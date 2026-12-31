@@ -217,7 +217,12 @@ import Testing
     case "read_job":
       let id = text("job_id")
       // Only one from before that the phone could know is asked for: about anything newer it cannot know better.
-      if how == .old, let old = shop.before.last(where: { $0.jobs.contains { $0.id == id } })?.jobs.first(where: { $0.id == id }), old.stateVersion <= told[id] ?? 0 { saw("older answer"); return (json(old), 200, (id, old)) }
+      if how == .old, let old = shop.before.last(where: { $0.jobs.contains { $0.id == id } })?.jobs.first(where: { $0.id == id }), old.stateVersion <= told[id] ?? 0 {
+        saw("older answer")
+        // The phone cannot know that there is a newer one.
+        if old.stateVersion < shop.work[id]!.job.stateVersion { missed = true }
+        return (json(old), 200, (id, old))
+      }
       guard let one = shop.work[id] else { return (Data("null".utf8), 200, (id, nil)) }
       return (json(one.job), 200, (id, one.job))
     case "find_records":
