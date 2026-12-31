@@ -350,10 +350,10 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
       if (!session.wait(entry)) throw noRoom();
       count();
     },
-    async cut() {
-      now.set({ cut: 'asked' });
+    async cut(when = 'now', jobId) {
+      now.set({ cut: 'asked', when });
       try {
-        const { cutId } = await api.cut('now');
+        const { cutId } = await api.cut(when, jobId);
         const look = async (): Promise<void> => {
           const { state } = await api.cutStatus(cutId);
           if (closed) return;

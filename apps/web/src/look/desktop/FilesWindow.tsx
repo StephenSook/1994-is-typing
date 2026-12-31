@@ -1,10 +1,15 @@
 import type { ReceiptView } from '@1994/contract';
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
+import { Guard } from '../../app/Guard';
+import { Download } from '../../desk/files/Download';
 import { Question } from '../../desk/Question';
 import { practising } from '../../app/now';
 import type { DeskState } from '../../desk/types';
 import { useWords } from '../../words/use';
 import { copiesOf } from './copies';
+
+const History = lazy(() => import('../../desk/history/History'));
+const OpenHistory = lazy(() => import('../../desk/history/OpenHistory'));
 
 /** Every saved entry made a full copy of the shop's files. Any of them can be put back. */
 export function FilesWindow({ state }: { state: DeskState }) {
@@ -12,14 +17,16 @@ export function FilesWindow({ state }: { state: DeskState }) {
   const [picked, setPicked] = useState<number>();
   /** The copy that the question is about, also when a newer one comes while it is open. */
   const [asking, setAsking] = useState<number>();
+  const [open, setOpen] = useState(false);
   const local = practising(state.now);
   // The practice copy keeps its newest book and no older one.
   const copies = copiesOf(state.now).slice(0, local ? 1 : undefined);
   const head = state.now.page?.headRev;
   const { restore, download } = state.act;
-  const file = local ? copies[0]?.file : undefined;
   const rev = copies.find((c) => c.rev === picked)?.rev ?? copies[0]?.rev;
-  if (rev === undefined) return <p className="win-empty">{t('filesEmpty')}</p>;
+  // The same one in both answers below, so it stays open while the list is empty for a moment.
+  const history = open && <Guard key="history" instead={null} onBreak={() => setOpen(false)}><Suspense><History state={state} onClose={() => setOpen(false)} /></Suspense></Guard>;
+  if (rev === undefined) return <><p className="win-empty">{t('filesEmpty')}</p>{history}</>;
   const change = ({ kind, rowsBefore, rowsAfter }: ReceiptView) => {
     const n = rowsBefore === undefined || rowsAfter === undefined ? 0 : rowsAfter - rowsBefore;
     return n ? `${n > 0 ? '+' : '-'}${number(Math.abs(n))}` : kind === 'edit' ? '=' : '';
@@ -42,9 +49,11 @@ export function FilesWindow({ state }: { state: DeskState }) {
       <div className="win-buttons">
         {/* With one copy there is nothing to go back to. A button that is only quiet keeps the keyboard, a disabled one loses it. */}
         {restore && copies.length > 1 && <button type="button" aria-disabled={rev === head} onClick={() => { if (rev !== head) setAsking(rev); }}>{t('buttonRestore')}</button>}
-        {download && file && <button type="button" onClick={() => download(file)}>{t('buttonDownload')} <bdi dir="ltr">{file}</bdi></button>}
+        <Guard instead={null}><Suspense><OpenHistory onOpen={() => setOpen(true)} /></Suspense></Guard>
+        <Download file={local ? copies[0]?.file : undefined} give={download} />
       </div>
-      <p className="win-note">{t(local ? 'practiceBook' : 'downloadLater')}</p>
+      {local && <p className="win-note">{t('practiceBook')}</p>}
+      {history}
       {asking !== undefined && <Question title={t('restoreAsk')} line={t('restoreHint')} no={t('buttonKeep')} yes={t('buttonRestore')} onNo={() => setAsking(undefined)} onYes={() => { setAsking(undefined); restore?.(asking); }} />}
     </>
   );

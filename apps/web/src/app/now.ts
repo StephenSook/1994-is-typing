@@ -1,5 +1,5 @@
 // Everything the page knows about the old computer, in one place. line.ts writes it, the page only reads it.
-import type { CutStatus, Form, JobInSnapshot, Key, ReceiptView, RecordRow, UndoPreview } from '@1994/contract';
+import type { CutRequest, CutStatus, Form, JobInSnapshot, Key, ReceiptView, RecordRow, UndoPreview } from '@1994/contract';
 import { proofOf } from '../phone/match';
 import type { Phone } from '../phone/says';
 import type { Page } from '../phone/store';
@@ -35,6 +35,8 @@ export interface Now {
   typed?: string;
   /** What became of the last time somebody cut the power. */
   cut?: CutStatus['state'];
+  /** The moment that was chosen for it. */
+  when?: CutRequest['when'];
   /** The shop cannot be reached since then. */
   lostAt?: number;
   /** The copy in this browser: it starts, it runs, or why it did not. Nothing until somebody asked for it. */
@@ -53,7 +55,8 @@ export const practising = ({ phone }: Pick<Now, 'phone'>) => phone.mode === 'pra
 /** What the page can ask for. Every one of these goes to a real server. */
 export interface Line {
   send(entry: Mine): Promise<void>;
-  cut(): Promise<void>;
+  /** A moment other than now needs the entry it is about. */
+  cut(when?: CutRequest['when'], jobId?: string): Promise<void>;
   takeKeyboard(): Promise<void>;
   giveKeyboard(): void;
   press(key: Key): void;

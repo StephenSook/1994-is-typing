@@ -1,4 +1,4 @@
-import type { BoxRule, Form, Key, LiveEvent } from '@1994/contract';
+import type { BoxRule, CutRequest, Form, Key, LiveEvent, UndoPreview } from '@1994/contract';
 import type { Now } from '../app/now';
 import type { ProgramNamed } from '../app/programs';
 import type { ScreenState } from '../look/crt/state';
@@ -39,11 +39,14 @@ export interface DeskState {
 
 /** Things a person can ask of the old computer here. One that is missing cannot be done now. */
 export interface DeskActs {
-  cut?: () => void;
+  cut?: (when?: CutRequest['when'], jobId?: string) => void;
   take?: () => void;
   give?: () => void;
   press?: (key: Key) => void;
   restore?: (rev: number) => void;
+  /** What would go with this entry. Undefined: no answer came, and the phone says so. */
+  previewUndo?: (jobId: string) => Promise<UndoPreview | undefined>;
+  undo?: (preview: UndoPreview) => Promise<void>;
   /** Starts the copy of the program in this browser. */
   practise?: (newBook?: boolean) => void;
   /** Takes away all that this page keeps in this browser. `unsent` says which entries no shop said yes to. */
