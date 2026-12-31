@@ -149,13 +149,13 @@ struct ProofView: View {
   private func check(_ right: Bool, _ text: String) -> some View {
     HStack(alignment: .firstTextBaseline, spacing: 12) {
       Image(systemName: right ? "checkmark" : "xmark").font(.body.bold()).foregroundStyle(right ? Paint.good : Paint.stop).accessibilityLabel(right ? "" : Words.failed)
-      Text(text).font(.body).foregroundStyle(Paint.text)
+      Text(text).font(.body).foregroundStyle(Paint.text).fixedSize(horizontal: false, vertical: true)
     }
     .accessibilityElement(children: .combine)
   }
   private func card(_ box: ReceiptView.Line) -> some View {
     VStack(alignment: .leading, spacing: 8) {
-      Text(form.fields.first { $0.key == box.key }.map(Words.label) ?? box.key).font(.headline).foregroundStyle(Paint.text)
+      Text(form.fields.first { $0.key == box.key }.map(Words.label) ?? box.key).font(.headline).foregroundStyle(Paint.text).fixedSize(horizontal: false, vertical: true)
       line(Words.sent, box.asked, old: false)
       line(Words.shown, box.shown, old: true)
       line(Words.found, box.found, old: true)
@@ -170,8 +170,8 @@ struct ProofView: View {
       VStack(alignment: .leading, spacing: 2) { name(label); value(text, old) }
     }
   }
-  private func name(_ label: String) -> some View { Text(label).font(.subheadline).foregroundStyle(Paint.muted) }
+  private func name(_ label: String) -> some View { Text(label).font(.subheadline).foregroundStyle(Paint.muted).fixedSize(horizontal: false, vertical: true) }
   @ViewBuilder private func value(_ text: String?, _ old: Bool) -> some View {
-    if old { PixelText(text ?? "", Paint.text, size: 8) } else { Text(text ?? "").font(.subheadline.weight(.medium)).foregroundStyle(Paint.text) }
+    if old { PixelText(text ?? "", Paint.text, size: 8) } else { Text(text ?? "").font(.subheadline.weight(.medium)).foregroundStyle(Paint.text).fixedSize(horizontal: false, vertical: true) }
   }
 }

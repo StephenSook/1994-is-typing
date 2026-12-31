@@ -113,7 +113,7 @@ struct SettingsView: View {
               }
             }
           if form.trouble != nil { Text(Words.didNotWork).foregroundStyle(Paint.stop) }
-        } footer: { Text(Words.deleteHint) }
+        } footer: { Text(Words.deleteHint).font(.footnote).foregroundStyle(Paint.muted).fixedSize(horizontal: false, vertical: true) }
       }
       .navigationTitle(Words.settings).navigationBarTitleDisplayMode(.inline)
       .toolbar { ToolbarItem(placement: .cancellationAction) { Button { dismiss() } label: { Label(Words.buttonClose, systemImage: "xmark") }.accessibilityIdentifier("close") } }

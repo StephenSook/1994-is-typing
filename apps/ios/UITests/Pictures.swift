@@ -145,6 +145,8 @@ final class Access: ShopCase {
     _ = see("answer-saved")
     try audit("saved")
     app.buttons["checks"].firstMatch.tap()
+    // Half open, the system draws the page a little smaller, and the audit then calls each line clipped.
+    app.swipeUp()
     Thread.sleep(forTimeInterval: 1)
     try audit("proof")
     app.buttons["close"].firstMatch.tap()

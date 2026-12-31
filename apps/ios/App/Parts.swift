@@ -25,7 +25,7 @@ struct SecondButton: ButtonStyle {
 struct QuietButton: ButtonStyle {
   var wide = true
   func makeBody(configuration: Configuration) -> some View {
-    configuration.label.font(.body.weight(.medium)).foregroundStyle(Paint.action).multilineTextAlignment(.center)
+    configuration.label.font(.body.weight(.medium)).foregroundStyle(Paint.action).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
       .frame(maxWidth: wide ? .infinity : nil, minHeight: 44).contentShape(.rect).opacity(configuration.isPressed ? 0.6 : 1)
   }
 }

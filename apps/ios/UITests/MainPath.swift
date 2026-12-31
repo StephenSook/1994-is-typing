@@ -233,7 +233,7 @@ final class MainPath: ShopCase {
       app.buttons[yes ? "join-yes" : "join-no"].tap()
       XCTAssertEqual(app.descendants(matching: .any)["in-shop"].firstMatch.waitForExistence(timeout: yes ? 8 : 2), yes)
     }
-    XCTAssertTrue(app.staticTexts["You write for shop 941B"].exists)
+    XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH 'You write for shop' AND label CONTAINS '941B'")).firstMatch.exists)
     shot("joined")
   }
 

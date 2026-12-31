@@ -379,6 +379,7 @@ import Testing
     let (world, other) = try world(), form = FormModel(world.station)
     try await world.station.openGuestShop()
     world.snapshot()
+    await until { world.server.paths.contains("wake") } // the quiet call of the opening
     let before = world.server.paths.count
     await form.invite("abcd-1234")
     try await Task.sleep(for: .milliseconds(30))
@@ -392,6 +393,7 @@ import Testing
     try await world.station.openGuestShop()
     world.snapshot()
     await world.station.setOffline(true)
+    await until { world.server.paths.contains("wake") } // the quiet call of the opening
     let form = await save(world, "PRIVATE NAME"), shown = form.shown, before = world.server.paths.count, kept = world.drawer.shop
     await form.invite("abcd-1234")
     #expect(form.invited?.unsent == 1)
@@ -435,6 +437,7 @@ import Testing
   @Test func a_join_label_in_front_of_a_box_changes_nothing() async throws {
     let (world, _) = try world(), form = FormModel(world.station)
     try await world.station.openGuestShop()
+    await until { world.server.paths.contains("wake") } // the quiet call of the opening
     let before = world.server.paths.count
     #expect(Scanned("1994:join:abcd-1234", form: form.form, fields: form.fields, reader: form.reader) == .invitation)
     #expect(Scanned(" 1994:join:abcd-1234\n", form: form.form, fields: form.fields, reader: form.reader) == .invitation)
