@@ -1,0 +1,14 @@
+## v4/signa, keys: Enter Enter Down Enter =1 Enter
+signa numbers of ours on the program's own screen: 2 [('83137', 9, 14), ('93174', 9, 42)]
+## v4-repeat/signa, keys: Enter Enter Down Enter =1 Enter
+signa numbers of ours on the program's own screen: 2 [('83137', 9, 14), ('93174', 9, 42)]
+## v4-repeat/sccv, keys: Enter =73100
+sccv numbers of ours on the program's own screen: 6 [('73100', 8, 22), ('83137', 9, 22), ('93174', 10, 22), ('73211', 11, 22), ('83248', 12, 22), ('73433', 16, 22)]
+## v4-repeat/alankar, keys: Down Down Down Down Down Enter
+alankar numbers of ours on the program's own screen: 11 [('83137', 6, 53), ('93174', 8, 14), ('73211', 9, 14), ('83248', 10, 14), ('93285', 11, 14), ('73322', 11, 54), ('83359', 12, 14), ('93396', 12, 55), ('73433', 14, 14), ('83470', 14, 49), ('93507', 16, 34)]
+## v4-repeat/camera3, keys: WAIT WAIT =MASTER WAIT Right Down Down Enter Enter =F Enter
+camera3 numbers of ours on the program's own screen: 10 [('73100', 7, 12), ('83137', 7, 55), ('93174', 9, 12), ('73211', 9, 55), ('83248', 11, 12), ('73433', 13, 40), ('93507', 17, 4), ('73544', 17, 46), ('83581', 20, 4), ('93618', 20, 46)]
+## control: first run (the deleted record), keys: Enter Enter Down Enter =1 Enter
+signa numbers of ours on the program's own screen: 0 []
+## control: untouched folder, same keys
+signa numbers of ours on the program's own screen: 0 []
