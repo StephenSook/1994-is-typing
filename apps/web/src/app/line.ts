@@ -175,7 +175,8 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
 
   /** Deletes the lines of shops that are over, when no entry of theirs is left on this page. */
   async function sweep(shopId: string) {
-    const left = new Set([shopId, ...session.mine().map((e) => e.shopId)]);
+    // The shop of the browser too: another tab can be in that one already.
+    const left = new Set([shopId, session.shop()?.shopId, ...session.mine().map((e) => e.shopId)]);
     for (const old of session.outboxes()) if (!left.has(old)) await dropDatabase(outboxOf(old)).then(() => session.forgetOutbox(old), onError);
   }
 

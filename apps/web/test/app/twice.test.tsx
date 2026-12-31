@@ -177,3 +177,26 @@ it('a kept change that a closed page left is asked about at the second look, whe
   expect(asked()).toBe(1);
   stays.line.close();
 });
+
+it('a page that begins in the shop before leaves the line of the shop that another page is in alone', async () => {
+  const { open, opened } = phone();
+  const old = open();
+  await old.is('busy');
+  const stays = open();
+  await stays.is('busy');
+  // The browser goes to another shop, and one page follows. The other begins once more, slowly, and still in the shop before.
+  const next = { shopId: B, guestCredential: 'y'.repeat(24), endsAt: '2099-01-01T00:00:00Z' };
+  stays.line.close();
+  old.session.join(next);
+  const here = open();
+  await here.is('busy');
+  old.session.keepShop({ ...next, shopId: opened[0]! });
+  const late = open();
+  await vi.waitFor(() => expect(late.now.get().shopId).toBe(opened[0]));
+  late.session.keepShop(next);
+  await late.is('busy');
+  await new Promise((done) => { setTimeout(done, 50); });
+  await here.save(mine(undefined, { shopId: B }));
+  await vi.waitFor(() => expect(here.session.mine()[0]).toMatchObject({ id: ID, taken: true }));
+  for (const tab of [old, here, late]) tab.line.close();
+});
