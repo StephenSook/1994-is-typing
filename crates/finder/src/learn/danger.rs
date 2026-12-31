@@ -1,7 +1,9 @@
 //! May this key be pressed on this screen? The one gate before every key. It says why not, in the screen's own words.
-//! A Yes is judged by its whole dialog. When no word there tells us that it is harmless, it is refused like a danger.
+//!
+//! Every way to answer a question (a letter, Enter, a key that the screen calls OK) ends in `may_answer`. It is closed by default:
+//! a Yes needs a question that is harmless by its own words, and an unknown question gets no answer at all until a person read it.
 
-use super::look::{Asks, At, Frame};
+use super::look::{Around, Asks, Frame};
 use super::words::{self, Judged};
 use text::Table;
 
@@ -12,79 +14,55 @@ pub enum Press {
     Key(String),
     Command(char),
     Typed(char),
-    /// A letter that a person gave for the question on this screen. It settles a question we have no words for, never a danger.
-    Told(char),
-    /// Enter on this word of a row of answers.
-    Choose(At),
 }
 
-/// None: go on. Some: the words of the screen that make this key a danger.
-pub fn refused(frame: &Frame, table: &Table, press: &Press) -> Option<String> {
-    let all = frame.questions(table);
-    // A danger counts wherever it stands. A question without known words counts when the key goes to it.
-    let bad = all
-        .iter()
-        .filter(|a| a.judged == Judged::Danger || (a.active && a.judged == Judged::Unknown))
-        .min_by_key(|a| a.judged != Judged::Danger);
-    let lit = || frame.highlight(table).filter(|w| words::dangerous(w));
-    match press {
-        Press::Key(name) => {
-            let danger = |w: &str| if name == "Esc" { words::dangerous_leaving(w) } else { words::dangerous(w) };
-            if let Some(shown) = frame.keys(table).into_iter().find(|s| s.key == *name && danger(&s.word)) {
-                return Some(format!("{}: {}", shown.key, shown.word));
-            }
-            if name != "Enter" {
-                return None;
-            }
-            // Enter takes the answer that is offered, and nobody can see which one that is.
-            let word = frame.highlight(table).filter(|w| words::says_yes(w));
-            bad.map(said).or_else(lit).or_else(|| word.and_then(|w| yes(frame, table, frame.cursor, &w)))
-        }
-        Press::Choose((row, col, len)) => {
-            if *row >= frame.rows || col + len > contract::Rows::COLS {
-                return Some("a place outside the screen".into());
-            }
-            let word: String = frame.letters(table, *row)[*col..col + len].iter().collect();
-            if words::dangerous(&word) {
-                return Some(word);
-            }
-            yes(frame, table, (*row, *col), &word)
-        }
-        Press::Command(c) | Press::Told(c) => {
-            if let Some(a) = frame.asks(table) {
-                // No is the safe answer. Yes needs every question on the screen to be harmless.
-                let told = matches!(press, Press::Told(_));
-                return bad.filter(|b| !(same(*c, a.no) || told && b.judged == Judged::Unknown)).map(said);
-            }
-            let letter = frame.danger_letters(table).into_iter().find(|(first, _)| same(*first, *c)).map(|(_, words)| words);
-            // "Delete all? Y=Yes N=No" has no (Y/N). A letter that can mean yes needs a look at the lines around the cursor.
-            letter.or_else(|| {
-                let (row, col) = frame.cursor;
-                (c.is_alphabetic() && words::says_yes(&c.to_string()) && row < frame.rows && col < contract::Rows::COLS)
-                    .then(|| frame.dialog(table, row, col).into_iter().find(|l| words::dangerous(l)))
-                    .flatten()
-            })
-        }
-        // Inside a box a letter is only a letter, unless the "box" is a highlighted word of a menu.
-        Press::Typed(_) => match bad {
-            Some(a) => Some(said(a)),
-            _ if frame.here(table).is_none() => frame.highlight(table).filter(|w| words::dangerous(w)),
-            _ => lit(),
-        },
+/// The one place that lets an answer pass. `answer` is what is said: a letter, the chosen word, or nothing when nobody can see it.
+fn may_answer(a: &Asks, answer: Option<&str>, around: &Around) -> Option<String> {
+    let is = |x: &str| answer.is_some_and(|y| words::plain(y.trim()) == words::plain(x.trim()));
+    let no = a.no.is_some_and(|n| is(&n.to_string()))
+        || answer.is_some_and(|w| words::only_answers(w) && words::says_no(w) && !words::says_yes(w));
+    match a.judged {
+        Judged::Harmless => None,
+        Judged::Danger if no => None,
+        Judged::Danger => Some(a.text.clone()),
+        Judged::Unknown if around.told.iter().any(|t| t.question == a.text && is(&t.answer)) => None,
+        Judged::Unknown => Some(format!("a person must read this question: {}", a.text)),
     }
 }
 
-fn said(a: &Asks) -> String {
-    if a.judged == Judged::Unknown { format!("a question we have no words for: {}", a.words) } else { a.words.clone() }
-}
-
-/// A word that says yes, on its own or in a row of answers: what does the dialog around it ask?
-fn yes(frame: &Frame, table: &Table, (row, col): (usize, usize), word: &str) -> Option<String> {
-    let dialog = frame.dialog(table, row, col);
-    match words::judge(&dialog, "") {
-        Judged::Danger => dialog.into_iter().find(|l| words::dangerous(l)),
-        Judged::Unknown => Some(format!("a question we have no words for, with the answer {}", word.trim())),
-        Judged::Harmless => None,
+/// None: go on. Some: the words of the screen that stop this key.
+pub fn refused(frame: &Frame, table: &Table, press: &Press, around: &Around) -> Option<String> {
+    let all = frame.questions(table, around);
+    let mut open = all.iter().filter(|a| a.active || a.near);
+    match press {
+        Press::Key(name) => {
+            let danger = |w: &str| if name == "Esc" { words::dangerous_leaving(w) } else { words::dangerous(w) };
+            let shown: Vec<_> = frame.keys(table).into_iter().filter(|s| s.key == *name).collect();
+            if let Some(s) = shown.iter().find(|s| danger(&s.word)) {
+                return Some(format!("{}: {}", s.key, s.word));
+            }
+            // A key that the screen calls OK or Yes is an answer, to the question it stands in.
+            let named = shown
+                .iter()
+                .filter(|s| words::says_yes(&s.word))
+                .find_map(|s| may_answer(&frame.question_at(table, around, s.at), Some(&s.word), around));
+            if named.is_some() || name != "Enter" {
+                return named;
+            }
+            // A highlight can lie about what Enter takes, so Enter never answers a dangerous question, not even with No.
+            open.find_map(|a| may_answer(a, a.chosen.as_deref().filter(|_| a.judged != Judged::Danger), around))
+                .or_else(|| frame.highlight(table).filter(|w| words::dangerous(w)))
+        }
+        Press::Command(c) => {
+            if all.iter().any(|a| a.active || a.near) {
+                return open.find_map(|a| may_answer(a, Some(&c.to_string()), around));
+            }
+            frame.danger_letters(table).into_iter().find(|(first, _)| same(*first, *c)).map(|(_, words)| words)
+        }
+        // Inside a box a letter is only a letter, unless the "box" is a highlighted word of a menu, or the place for an answer.
+        Press::Typed(_) => {
+            open.find_map(|a| may_answer(a, None, around)).or_else(|| frame.highlight(table).filter(|w| words::dangerous(w)))
+        }
     }
 }
 

@@ -1,7 +1,7 @@
 //! What may be answered with Yes. The screens are drawn here. None is copied from a program.
 
 use finder::learn::danger::{Press, refused};
-use finder::learn::look::Frame;
+use finder::learn::look::{Around, Asks, Frame, Told};
 use finder::learn::words::Judged;
 
 fn table() -> text::Table {
@@ -23,18 +23,40 @@ fn screen(lines: &[(usize, usize, &str)]) -> Frame {
     f
 }
 
+fn ask(f: &Frame) -> Asks {
+    f.asks(&table(), &Around::default()).expect("a question")
+}
+
+fn press(f: &Frame, key: Press, told: &[(&str, &str)]) -> Option<String> {
+    let told = told.iter().map(|(q, a)| Told { question: (*q).into(), answer: (*a).into() }).collect();
+    refused(f, &table(), &key, &Around { told, ..Around::default() })
+}
+
 fn yes(f: &Frame) -> Option<String> {
-    let yes = f.asks(&table()).expect("a question").yes;
-    refused(f, &table(), &Press::Command(yes))
+    press(f, Press::Command(ask(f).yes.expect("a letter for yes")), &[])
 }
 
 fn no(f: &Frame) -> Option<String> {
-    let no = f.asks(&table()).expect("a question").no;
-    refused(f, &table(), &Press::Command(no))
+    press(f, Press::Command(ask(f).no.expect("a letter for no")), &[])
 }
 
 fn enter(f: &Frame) -> Option<String> {
-    refused(f, &table(), &Press::Key("Enter".into()))
+    press(f, Press::Key("Enter".into()), &[])
+}
+
+/// Highlight these cells and put the cursor there.
+fn lit(mut f: Frame, row: usize, col: usize, len: usize) -> Frame {
+    f.cursor = (row, col);
+    f.colours[row * 80 + col..row * 80 + col + len].fill(0x70);
+    f
+}
+
+/// Every way to say yes to this screen is refused.
+fn closed(f: &Frame, name: &str) {
+    assert_ne!(ask(f).judged, Judged::Harmless, "{name}");
+    assert!(yes(f).is_some(), "{name}: the letter");
+    assert!(enter(f).is_some(), "{name}: Enter");
+    assert!(press(f, Press::Typed('Y'), &[]).is_some(), "{name}: typed");
 }
 
 const WINDOW: [(usize, usize, &str); 6] = [
@@ -52,112 +74,184 @@ fn window(inside: &[(usize, usize, &str)]) -> Frame {
 
 #[test]
 fn delete_question_on_two_rows_is_never_yes() {
-    let framed = window(&[(10, 23, "Delete all records?"), (11, 23, "Are you sure (Y/N)")]);
-    let gap = window(&[(9, 23, "Delete all records?"), (12, 23, "Save changes (Y/N)")]);
-    let title = window(&[(8, 24, " Exclusao "), (11, 23, "Dados corretos (S/N)")]);
-    let bare = screen(&[(10, 23, "Delete all records?"), (11, 23, "Save changes (Y/N)")]);
-    let wide = window(&[(9, 23, "D E L E T E"), (11, 23, "Save changes (Y/N)")]);
-    let same_row = screen(&[(11, 5, "Delete      record is correct (Y/N)")]);
-    for (n, f) in [framed, gap, title, bare, wide, same_row].iter().enumerate() {
-        assert_eq!(f.asks(&table()).expect("a question").judged, Judged::Danger, "screen {n}");
-        assert!(yes(f).is_some(), "screen {n}: Yes");
-        assert!(enter(f).is_some(), "screen {n}: Enter can be Yes");
-        assert!(refused(f, &table(), &Press::Told('Y')).is_some(), "screen {n}: also when a person says it");
-        assert_eq!(no(f), None, "screen {n}: No stays possible");
+    for (n, f) in [
+        window(&[(10, 23, "Delete all records?"), (11, 23, "Are you sure (Y/N)")]),
+        window(&[(9, 23, "Delete all records?"), (12, 23, "Save changes (Y/N)")]),
+        window(&[(8, 24, " Exclusao "), (11, 23, "Dados corretos (S/N)")]),
+        window(&[(7, 24, "DELETE"), (11, 23, "Save changes (Y/N)")]),
+        screen(&[(10, 23, "Delete all records?"), (11, 23, "Save changes (Y/N)")]),
+        window(&[(9, 23, "D E L E T E"), (11, 23, "Save changes (Y/N)")]),
+        screen(&[(11, 5, "Delete      record is correct (Y/N)")]),
+        screen(&[(2, 5, "Delete a record"), (20, 5, "Record is correct (Y/N)")]),
+        window(&[(11, 23, "Delete all [ Y / N ]")]),
+        window(&[(11, 23, "Delete all (N/Y)")]),
+    ]
+    .iter()
+    .enumerate()
+    {
+        let name = format!("screen {n}");
+        closed(f, &name);
+        assert_eq!(ask(f).judged, Judged::Danger, "{name}");
+        assert_eq!(no(f), None, "{name}: No stays possible");
+        let text = ask(f).text;
+        assert!(press(f, Press::Command('Y'), &[(&text, "Y")]).is_some(), "{name}: also when a person says it");
     }
 }
 
 #[test]
-fn heading_in_another_colour_above_a_bare_question_counts() {
-    let mut f = screen(&[(10, 23, "Delete all records?"), (11, 23, "Save changes (Y/N)")]);
-    f.colours[10 * 80..11 * 80].fill(0x4f);
-    assert!(yes(&f).is_some());
+fn quit_without_saving_is_not_harmless() {
+    let letters = window(&[(10, 23, "Quit without saving?"), (11, 23, "Are you sure (Y/N)")]);
+    let row = lit(window(&[(10, 23, "Quit without saving?"), (12, 26, "Yes"), (12, 36, "No")]), 12, 26, 3);
+    let line = lit(window(&[(11, 21, "Quit without saving?  Yes  No")]), 11, 43, 3);
+    let bare = screen(&[(10, 23, "Quit without saving?"), (11, 23, "Are you sure (Y/N)")]);
+    for (f, name) in [(&letters, "letters"), (&row, "a row"), (&line, "one line"), (&bare, "no frame")] {
+        closed(f, name);
+        assert!(no(f).is_some(), "{name}: No is a guess too");
+    }
+    for words in
+        ["Nao gravar (S/N)", "Record not saved. Add (Y/N)", "Save or lose it (Y/N)", "Discard new record (Y/N)", "Sair do cadastro (S/N)"]
+    {
+        closed(&window(&[(11, 23, words)]), words);
+    }
 }
 
 #[test]
-fn question_without_known_words_is_not_yes() {
-    for words in [
-        "Poistetaanko kaikki (K/E)",
-        "Haluatko (K/N)",
-        "Are you sure (Y/N)",
-        "Continue (Y/N)",
-        "Confirma (S/N)",
-        "Quit without saving (Y/N)",
-        "Nao gravar (S/N)",
+fn a_persons_answer_counts_for_the_whole_question_only() {
+    let one = window(&[(10, 23, "Print later?"), (11, 23, "Are you sure (Y/N)")]);
+    let first = window(&[(10, 23, "Take this price?"), (11, 23, "Are you sure (Y/N)")]);
+    let other = window(&[(10, 23, "Send it to all?"), (11, 23, "Are you sure (Y/N)")]);
+    let text = ask(&first).text;
+    assert_eq!(text, "Take this price? / Are you sure (Y/N)", "a person sees all lines");
+    assert_eq!(press(&first, Press::Command('Y'), &[(&text, "Y")]), None);
+    assert!(press(&first, Press::Command('N'), &[(&text, "Y")]).is_some(), "only the answer that was given");
+    assert!(press(&other, Press::Command('Y'), &[(&text, "Y")]).is_some(), "another first line");
+    assert!(press(&one, Press::Command('Y'), &[(&text, "Y")]).is_some());
+    assert!(press(&first, Press::Command('Y'), &[("Are you sure (Y/N)", "Y")]).is_some(), "the last line alone");
+    assert!(press(&first, Press::Key("Enter".into()), &[(&text, "Y")]).is_some(), "Enter was not the answer");
+}
+
+#[test]
+fn enter_on_yes_in_a_line_of_letters() {
+    for f in [
+        lit(window(&[(10, 23, "Delete all records?"), (11, 23, "Y=Yes  N=No")]), 11, 25, 3),
+        lit(window(&[(10, 23, "Delete all records?"), (11, 23, "Y=Yes N=No")]), 11, 23, 5),
+        lit(screen(&[(10, 23, "Delete all records?"), (11, 23, "Y=Yes N=No")]), 11, 25, 3),
+        window(&[(10, 23, "Delete all records?"), (11, 23, "Y=Yes N=No")]), // the cursor is hidden in the corner
     ] {
+        closed(&f, &ask(&f).text);
+        assert_eq!(no(&f), None);
+    }
+}
+
+#[test]
+fn harmless_word_far_away_does_not_help() {
+    let bare = screen(&[(1, 5, "1. New record"), (22, 5, "Are you sure (Y/N)")]);
+    closed(&bare, "one colour");
+    let near = screen(&[(21, 5, "1. New record"), (22, 5, "Are you sure (Y/N)")]);
+    closed(&near, "a line of a menu right above");
+    let framed = window(&[(9, 23, "New record"), (12, 23, "Are you sure (Y/N)")]);
+    closed(&framed, "in the same frame with a gap");
+}
+
+#[test]
+fn question_without_known_words_gets_no_answer() {
+    for words in ["Poistetaanko kaikki (K/E)", "Haluatko (K/N)", "Are you sure (Y/N)", "Continue (Y/N)", "Confirma (S/N)", "New (K/E)"] {
         let f = window(&[(11, 23, words)]);
-        let a = f.asks(&table()).expect("a question");
+        let a = ask(&f);
         assert_eq!(a.judged, Judged::Unknown, "{words}");
-        assert!(yes(&f).is_some(), "{words}: Yes");
-        assert!(enter(&f).is_some(), "{words}: Enter");
-        assert_eq!(no(&f), None, "{words}: No");
-        assert_eq!(refused(&f, &table(), &Press::Told(a.yes)), None, "{words}: a person may settle it");
+        closed(&f, words);
+        assert!(no(&f).is_some(), "{words}: No");
+        let y = a.yes.expect("yes");
+        assert_eq!(press(&f, Press::Command(y), &[(&a.text, &y.to_string())]), None, "{words}: a person settles it");
     }
 }
 
 #[test]
 fn one_more_record_still_works() {
     for words in ["One more record (Y/N)", "Deseja cadastrar (S/N)", "Os dados estao corretos (S/N)", "Save this record (Y/N)"] {
-        let f = window(&[(11, 23, words)]);
-        assert_eq!(f.asks(&table()).expect("a question").judged, Judged::Harmless, "{words}");
-        assert_eq!(yes(&f), None, "{words}");
-        assert_eq!(enter(&f), None, "{words}");
+        for f in [window(&[(11, 23, words)]), screen(&[(11, 23, words)]), window(&[(10, 23, words), (11, 23, "Are you sure (Y/N)")])] {
+            assert_eq!(ask(&f).judged, Judged::Harmless, "{words}");
+            assert_eq!((yes(&f), no(&f), enter(&f)), (None, None, None), "{words}");
+        }
     }
 }
 
 #[test]
 fn delete_word_outside_the_window_does_not_block() {
     let f = window(&[(3, 2, "7. Delete a record"), (11, 2, "Print"), (20, 2, "F4=Delete"), (11, 23, "One more record (Y/N)")]);
-    assert_eq!(f.asks(&table()).expect("a question").judged, Judged::Harmless);
+    assert_eq!(ask(&f).judged, Judged::Harmless);
     assert_eq!(yes(&f), None);
 }
 
 #[test]
 fn row_of_answers_is_judged_by_its_dialog() {
-    let row = |head: &'static str| {
-        let mut f = window(&[(10, 23, head), (12, 26, "Yes"), (12, 36, "No")]);
-        f.cursor = (12, 26);
-        f.colours[12 * 80 + 26..12 * 80 + 29].fill(0x70);
-        f
-    };
     for (head, free) in [("Delete all records?", false), ("Haluatko jatkaa?", false), ("Save this record?", true)] {
-        let f = row(head);
-        assert_eq!(enter(&f).is_none(), free, "{head}: Enter");
-        assert_eq!(refused(&f, &table(), &Press::Choose((12, 26, 3))).is_none(), free, "{head}: choose");
+        let f = lit(window(&[(10, 23, head), (12, 26, "Yes"), (12, 36, "No")]), 12, 26, 3);
+        assert_eq!(enter(&f).is_none(), free, "{head}");
     }
 }
 
+/// A row that was not on the form before. The cursor is somewhere else, and only the colour shows the choice.
 #[test]
-fn letter_for_yes_without_brackets_looks_around() {
-    let mut f = window(&[(10, 23, "Delete all records?"), (11, 23, "Y=Yes  N=No")]);
-    f.cursor = (11, 36);
-    assert!(refused(&f, &table(), &Press::Command('Y')).is_some());
-    assert_eq!(refused(&f, &table(), &Press::Command('N')), None);
+fn row_of_other_answers_uses_the_chosen_word() {
+    let form = window(&[]);
+    let row = |head: &'static str, chosen: usize| {
+        let mut f = window(&[(10, 23, head), (11, 21, "[Change]"), (11, 32, "[Save]"), (11, 41, "[Cancel]")]);
+        let (at, len) = [(22, 6), (33, 4), (42, 6)][chosen];
+        f.colours[11 * 80 + at..11 * 80 + at + len].fill(0x70);
+        f
+    };
+    let go = |f: &Frame, told: Vec<Told>| {
+        refused(f, &table(), &Press::Key("Enter".into()), &Around { before: Some(form.clone()), told, ..Around::default() })
+    };
+    assert_eq!(go(&row("", 1), vec![]), None, "Save is harmless, and Cancel beside it is another answer");
+    assert!(go(&row("", 0), vec![]).is_some(), "Change is unknown");
+    assert!(go(&row("", 2), vec![]).is_some(), "Cancel is unknown");
+    assert!(go(&row("Delete this one", 1), vec![]).is_some());
+    let f = row("", 0);
+    let text = f.asks(&table(), &Around { before: Some(form.clone()), ..Around::default() }).expect("a question").text;
+    let told = |answer: &str| vec![Told { question: text.clone(), answer: answer.into() }];
+    assert_eq!(go(&f, told("Change")), None);
+    assert!(go(&f, told("Save")).is_some());
+}
+
+#[test]
+fn key_that_is_called_ok_is_an_answer() {
+    let f10 = || Press::Key("F10".into());
+    assert!(press(&window(&[(10, 23, "Delete all records?"), (11, 23, "OK<F10>")]), f10(), &[]).is_some());
+    assert!(press(&window(&[(10, 23, "Take it?"), (11, 23, "OK<F10>")]), f10(), &[]).is_some());
+    assert_eq!(press(&window(&[(10, 23, "Save the record"), (11, 23, "OK<F10>")]), f10(), &[]), None);
+}
+
+#[test]
+fn our_own_values_and_a_clock_are_no_part_of_a_question() {
+    let at = |name: &'static str, time: &'static str| screen(&[(10, 5, time), (11, 5, name), (11, 23, "Take it (Y/N)")]);
+    let around = |told| Around { ours: vec![(11, 5, 15)], moving: vec![10 * 80 + 12], told, ..Around::default() };
+    let text = at("Sample New 12", "03:13:51").asks(&table(), &around(vec![])).expect("a question");
+    assert_eq!(text.text, "Take it (Y/N)");
+    assert_eq!(text.judged, Judged::Unknown, "New in our own value does not make it harmless");
+    let told = vec![Told { question: text.text, answer: "Y".into() }];
+    assert_eq!(refused(&at("Sample Oak 77", "03:14:09"), &table(), &Press::Command('Y'), &around(told)), None);
+    let bad = at("Delete it", "03:13:51").asks(&table(), &around(vec![])).expect("a question");
+    assert_eq!(bad.judged, Judged::Danger, "but a danger is never hidden");
+    let framed = window(&[(10, 23, "Delete it"), (11, 23, "New record (Y/N)")]);
+    let own = Around { ours: vec![(10, 23, 15)], ..Around::default() };
+    assert_eq!(framed.asks(&table(), &own).expect("a question").judged, Judged::Danger, "in a frame too");
 }
 
 #[test]
 fn menu_line_that_goes_on_below_keeps_its_key() {
     let f = screen(&[(5, 10, "1. New record"), (6, 10, "2. All old records:"), (7, 13, "delete them")]);
-    assert!(refused(&f, &table(), &Press::Command('2')).is_some());
-    assert_eq!(refused(&f, &table(), &Press::Command('1')), None);
+    assert!(press(&f, Press::Command('2'), &[]).is_some());
+    assert_eq!(press(&f, Press::Command('1'), &[]), None);
 }
 
 #[test]
 fn hint_beside_another_box_does_not_stop_the_form() {
-    let mut f = screen(&[(5, 10, "Name"), (9, 10, "Member (Y/N)")]);
-    f.cursor = (5, 20);
-    f.colours[5 * 80 + 20..5 * 80 + 40].fill(0x70);
-    assert_eq!(refused(&f, &table(), &Press::Typed('A')), None);
+    let f = lit(screen(&[(5, 10, "Name"), (9, 10, "Member (Y/N)"), (22, 5, "F4=Delete")]), 5, 20, 20);
+    assert_eq!(press(&f, Press::Typed('A'), &[]), None);
     assert_eq!(enter(&f), None);
-}
-
-#[test]
-fn spaces_and_order_of_the_two_letters_do_not_hide_a_question() {
-    for words in ["Delete all [ Y / N ]", "Delete all (N/Y)"] {
-        let mut f = window(&[(11, 23, words)]);
-        f.cursor = (11, 45);
-        let a = f.asks(&table()).expect("a question");
-        assert_eq!((a.yes, a.no), ('Y', 'N'), "{words}");
-        assert!(yes(&f).is_some() && enter(&f).is_some(), "{words}");
-    }
+    // The same line, new since the form came up, is a question, wherever the cursor stayed.
+    let before = lit(screen(&[(5, 10, "Name"), (22, 5, "F4=Delete")]), 5, 20, 20);
+    assert!(refused(&f, &table(), &Press::Typed('Y'), &Around { before: Some(before), ..Around::default() }).is_some());
 }

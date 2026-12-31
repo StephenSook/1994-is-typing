@@ -64,7 +64,7 @@ class Hands:
         self.stat()
         if "picture" in f:
             return f
-        return {"rows": f["rows"], "cursor": f["cursor"], "cells": f["cells"].hex(), "colours": f["colours"].hex()}
+        return {"rows": f["rows"], "cursor": f["cursor"], "changes": len(self.changes), "cells": f["cells"].hex(), "colours": f["colours"].hex()}
 
     def key(self, name=None, byte=None):
         """One key: a name, or one letter as its byte in the letter table."""

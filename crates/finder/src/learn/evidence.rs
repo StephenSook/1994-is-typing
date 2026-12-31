@@ -230,3 +230,9 @@ pub fn next_number(tables: &[Table], value: &str) -> bool {
         })
     })
 }
+
+/// Does an old record hold exactly this value? Typing it as a new key would open that record.
+pub fn taken(tables: &[Table], value: &str) -> bool {
+    let bare = |s: &str| s.trim().trim_start_matches('0').to_owned();
+    tables.iter().flat_map(|t| &t.rows).any(|r| r.values.values().any(|v| bare(v) == bare(value)))
+}

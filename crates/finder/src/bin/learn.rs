@@ -15,12 +15,15 @@ enum Ask {
     Look {
         frame: look::Frame,
         table: String,
-        before: Option<look::Frame>,
+        #[serde(default)]
+        around: look::Around,
     },
     May {
         frame: look::Frame,
         table: String,
         press: danger::Press,
+        #[serde(default)]
+        around: look::Around,
     },
     Value {
         want: invent::Want,
@@ -67,6 +70,11 @@ enum Ask {
         folder: PathBuf,
         table: String,
         texts: Vec<String>,
+    },
+    Taken {
+        folder: PathBuf,
+        table: String,
+        value: String,
     },
     NextNumber {
         folder: PathBuf,
@@ -163,7 +171,7 @@ fn one_table(folder: &Path, table: &str, file: &str) -> Result<contract::Table, 
 
 fn answer(ask: Ask) -> Result<Value, Failed> {
     Ok(match ask {
-        Ask::Look { frame, table, before } => {
+        Ask::Look { frame, table, around } => {
             whole(&frame)?;
             let t = letters(&table)?;
             let here = frame.here(&t);
@@ -172,14 +180,14 @@ fn answer(ask: Ask) -> Result<Value, Failed> {
                 "here": here,
                 "label": here.and_then(|b| frame.label(&t, b)),
                 "keys": frame.keys(&t),
-                "asks": frame.asks(&t),
-                "window": before.as_ref().is_some_and(|b| b.whole() && frame.window_since(&t, b)),
-                "answers": before.map(|b| frame.answers(&t, &b)).unwrap_or_default(),
+                "asks": frame.asks(&t, &around),
+                "window": around.before.as_ref().is_some_and(|b| b.whole() && frame.window_since(&t, b)),
+                "answers": around.before.filter(|b| b.whole() && b.rows == frame.rows).map(|b| frame.answers(&t, &b)).unwrap_or_default(),
             })
         }
-        Ask::May { frame, table, press } => {
+        Ask::May { frame, table, press, around } => {
             whole(&frame)?;
-            json!({ "refused": danger::refused(&frame, &letters(&table)?, &press) })
+            json!({ "refused": danger::refused(&frame, &letters(&table)?, &press, &around) })
         }
         Ask::Value { want, seed, way } => json!({ "value": invent::value(&want, seed, way) }),
         Ask::Bad { want } => json!({ "bad": invent::bad(&want) }),
@@ -237,6 +245,7 @@ fn answer(ask: Ask) -> Result<Value, Failed> {
             json!({ "values": evidence::borrow(&evidence::tables(&files(&folder)?, &table), &label, slots) })
         }
         Ask::Old { folder, table, texts } => json!({ "old": evidence::old_values(&evidence::tables(&files(&folder)?, &table), &texts) }),
+        Ask::Taken { folder, table, value } => json!({ "taken": evidence::taken(&evidence::tables(&files(&folder)?, &table), &value) }),
         Ask::NextNumber { folder, table, value } => {
             json!({ "next": evidence::next_number(&evidence::tables(&files(&folder)?, &table), &value) })
         }

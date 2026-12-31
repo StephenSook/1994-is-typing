@@ -74,39 +74,60 @@ const HARMLESS: &[&str] = &[
     "another", "altro", "altra", "outro", "outra", "otro", "otra", "autre", "ancora", "encore", // one more
 ];
 const HARMLESS_WHOLE: &[&str] = &["new", "add", "more", "mais", "neu", "noch"];
-/// With one of these in the question, Yes can mean "do not keep it".
-const TURNED: &[&str] =
-    &["without", "senza", "ohne", "sans", "aband", "cancel", "annul", "anul", "discard", "descart", "exit", "quit", "usci"];
-const TURNED_WHOLE: &[&str] = &["no", "not", "nao", "non", "nicht", "kein", "pas", "sem", "sin", "sair"];
+/// With one of these in a question, Yes can mean "do not keep it".
+const TURNED: &[&str] = &[
+    "without", "senza", "ohne", "sans", "discard", "descart", "scart", "verwerf", "lose", "loss", "lost", "losing", "perd", "verlier",
+    "verlor", "ignor",
+];
+const TURNED_WHOLE: &[&str] = &[
+    "no", "not", "nao", "non", "nicht", "kein", "keine", "pas", "sem", "sin", "nein", "never", "nunca", "mai", "don", "doesn", "won",
+    "dont",
+];
+/// Leaving turns a question too. As the name of a key in a legend, or as another answer beside the chosen one, it does not.
+const LEAVING: &[&str] = &["aband", "cancel", "annul", "anul", "exit", "quit", "usci", "sair", "leave", "abort", "salir"];
 /// A word that means yes, and says nothing about to what.
 const YES: &[&str] = &["conf", "accep", "accet", "acept", "akzept"];
 const YES_WHOLE: &[&str] = &["ok", "yes", "sim", "si", "ja", "oui", "y", "s", "j", "o"];
+const NO_WHOLE: &[&str] = &["no", "nao", "non", "nein", "n"];
 
-/// What we can say about a question from the words of its whole dialog.
+/// What we can say about a question.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Judged {
-    /// A word for delete, close, print and so on stands in it.
+    /// A word for delete, close, print and so on stands near it. Nobody says Yes, not even a person through us.
     Danger,
-    /// No word that we know makes a Yes harmless. That is as bad as a danger: nobody says Yes.
+    /// Anything we cannot tell. A person has to read it.
     Unknown,
     Harmless,
 }
 
-/// `dialog` holds every line of the window, `question` the line that asks.
-pub fn judge(dialog: &[String], question: &str) -> Judged {
-    let turned = words(question).any(|w| starts(&w, TURNED) || TURNED_WHOLE.contains(&w.as_str()));
-    if dialog.iter().any(|l| dangerous(l)) || dangerous(question) {
-        Judged::Danger
-    } else if !turned && dialog.iter().any(|l| words(l).any(|w| starts(&w, HARMLESS) || HARMLESS_WHOLE.contains(&w.as_str()))) {
-        Judged::Harmless
-    } else {
-        Judged::Unknown
-    }
-}
-
 pub fn says_yes(word: &str) -> bool {
     words(word).any(|w| starts(&w, YES) || YES_WHOLE.contains(&w.as_str()))
+}
+
+pub fn says_no(word: &str) -> bool {
+    words(word).any(|w| NO_WHOLE.contains(&w.as_str()))
+}
+
+/// Only words for yes and no, like "Y=Yes" or "No".
+pub fn only_answers(piece: &str) -> bool {
+    let mut some = false;
+    words(piece).all(|w| {
+        some = true;
+        YES_WHOLE.contains(&w.as_str()) || NO_WHOLE.contains(&w.as_str())
+    }) && some
+}
+
+pub fn harmless(text: &str) -> bool {
+    words(text).any(|w| starts(&w, HARMLESS) || HARMLESS_WHOLE.contains(&w.as_str()))
+}
+
+pub fn turned(text: &str) -> bool {
+    words(text).any(|w| starts(&w, TURNED) || TURNED_WHOLE.contains(&w.as_str()))
+}
+
+pub fn leaving(text: &str) -> bool {
+    any(text, LEAVING)
 }
 
 /// Titles are often written wide: "D E L E T E". Four single letters or more in a row are one word.

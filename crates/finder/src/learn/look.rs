@@ -4,6 +4,7 @@
 use super::words::{self, Judged, Role};
 use contract::Rows;
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeSet;
 use text::Table;
 
 const COLS: usize = Rows::COLS;
@@ -35,22 +36,52 @@ pub type At = (usize, usize, usize);
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Shown {
+    pub at: (usize, usize),
     pub word: String,
     pub key: String,
     pub role: Role,
 }
 
+/// What we know about a screen besides the screen.
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(default, rename_all = "camelCase", deny_unknown_fields)]
+pub struct Around {
+    /// The form before anything was asked. A line that stood there is a hint of the form, not a new question.
+    pub before: Option<Frame>,
+    /// Boxes that still show what we typed. Our own values are no part of a question.
+    pub ours: Vec<At>,
+    /// Places of a clock.
+    pub moving: Vec<usize>,
+    /// What a person said, each for the full text of one question.
+    pub told: Vec<Told>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Told {
+    pub question: String,
+    pub answer: String,
+}
+
+/// One question with everything that belongs to it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Asks {
     pub row: usize,
+    /// The line that asks.
     pub words: String,
-    pub yes: char,
-    pub no: char,
+    /// All its lines. A person sees this, and an answer counts for exactly this text.
+    pub text: String,
+    /// The letters for yes and no. A row of other answers has none.
+    pub yes: Option<char>,
+    pub no: Option<char>,
+    /// The answer that Enter takes, when the screen shows it.
+    pub chosen: Option<String>,
     pub more: bool,
-    /// Judged from the whole dialog, not from this line alone.
     pub judged: Judged,
     /// The keys go to this question, and not to a box somewhere else on the screen.
     pub active: bool,
+    /// A dangerous word stands in the question itself, not only somewhere on the screen.
+    pub near: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -192,8 +223,8 @@ impl Frame {
                     continue;
                 };
                 if word.chars().any(char::is_alphabetic) {
-                    let one = Shown { role: words::role(&word), word, key };
-                    if !got.contains(&one) {
+                    let one = Shown { at: (row, at), role: words::role(&word), word, key };
+                    if !got.iter().any(|s| (&s.word, &s.key) == (&one.word, &one.key)) {
                         got.push(one);
                     }
                 }
@@ -224,65 +255,154 @@ impl Frame {
         best
     }
 
-    /// Every line of the dialog that a place belongs to. With a frame: all in the frame, its title too.
-    /// Without one: the whole line, the lines beside it whatever their colour, and on from there as long as the ground colour is the same.
-    pub fn dialog(&self, table: &Table, row: usize, col: usize) -> Vec<String> {
-        let part = |r: usize, a: usize, b: usize| -> String {
-            self.letters(table, r)[a..=b].iter().map(|&c| if border(c) { ' ' } else { c }).collect::<String>().trim().to_owned()
+    /// Reads one question whole and judges it. Every way to answer goes through this. Closed by default.
+    ///
+    /// Its lines: all lines inside the frame around it, or without a frame the asking line and the two lines that touch it.
+    /// Danger: a dangerous word in the frame or on a line that touches the frame, and without a frame anywhere on the screen.
+    /// Harmless: a word for saving or adding on the asking line or on a line that belongs to it, and no word that turns the meaning in any line.
+    fn read(&self, table: &Table, around: &Around, (row, col): (usize, usize), chosen: Option<(usize, usize)>) -> Asks {
+        let window = self.frame_around(table, row, col);
+        let (t, l, b, r) = window.unwrap_or((row.saturating_sub(1), 0, (row + 1).min(self.rows - 1), COLS - 1));
+        let hidden = self.hidden(table, around);
+        let cut = |y: usize, all: bool| -> Vec<char> {
+            let line = self.letters(table, y);
+            (l..=r).map(|x| if border(line[x]) || (!all && hidden.contains(&(y * COLS + x))) { ' ' } else { line[x] }).collect()
         };
-        if let Some((t, l, b, r)) = self.frame_around(table, row, col) {
-            return (t..=b).map(|y| part(y, l, r)).filter(|x| !x.is_empty()).collect();
+        let flat = |v: &[char]| v.iter().collect::<String>().split_whitespace().collect::<Vec<_>>().join(" ");
+        let lines: Vec<(usize, Vec<char>)> = (t..=b).map(|y| (y, cut(y, false))).collect();
+
+        let reach = if window.is_some() { t.saturating_sub(1)..=(b + 1).min(self.rows - 1) } else { t..=b };
+        let near = reach.clone().any(|y| words::dangerous(&flat(&cut(y, true))));
+        let danger = near || (window.is_none() && (0..self.rows).any(|y| words::dangerous(&self.line(table, y))));
+
+        let turned = lines.iter().any(|(y, line)| {
+            let legend = !key_names(line).is_empty();
+            pieces(line).into_iter().any(|(start, piece)| {
+                let beside = chosen.is_some_and(|(c, _)| *y == row && l + start != c);
+                (words::turned(&piece) && !words::only_answers(&piece)) || (words::leaving(&piece) && !legend && !beside)
+            })
+        });
+        // The lines that belong to the asking line. When it holds nothing but answers, the question stands above it, maybe after a gap.
+        let bare = |y: usize| cut(y, false);
+        let answers_only = pieces(&bare(row)).iter().all(|(_, p)| words::only_answers(p) || p.chars().count() < 2);
+        let mut own = vec![row];
+        let mut y = row;
+        let mut gap = answers_only;
+        while y > t {
+            y -= 1;
+            match (flat(&bare(y)).is_empty(), gap) {
+                (true, true) => {}
+                (true, false) => break,
+                (false, _) => {
+                    own.push(y);
+                    gap = false;
+                }
+            }
         }
-        let ground = self.colour(row, col) >> 4;
-        let same = |r: usize| self.colour(r, col) >> 4 == ground;
-        let mut top = row.saturating_sub(1);
-        while top > 0 && same(top) {
-            top -= 1;
+        own.extend((row < b && !flat(&bare(row + 1)).is_empty()).then_some(row + 1));
+        let harmless = own.iter().any(|&y| {
+            let line = bare(y);
+            pieces(&line).into_iter().any(|(start, piece)| {
+                // "1. New record" is a line of a menu. "[Save]" helps only when it is the answer that is taken.
+                let other = chosen.is_some_and(|(c, _)| y == row && l + start != c) && !piece.contains(['?', ':']);
+                words::harmless(&piece) && !other && keyed(&piece).is_none()
+            })
+        });
+        let asking = flat(&bare(row));
+        let fresh = around.before.as_ref().is_some_and(|f| f.whole() && f.rows == self.rows && f.line(table, row) != self.line(table, row));
+        Asks {
+            row,
+            more: words::asks_for_more(&asking),
+            words: tail(&asking),
+            text: lines.iter().map(|(_, v)| flat(v)).filter(|x| !x.is_empty()).collect::<Vec<_>>().join(" / "),
+            yes: None,
+            no: None,
+            chosen: chosen.map(|(c, n)| self.letters(table, row)[c..c + n].iter().collect::<String>().trim().to_owned()),
+            judged: if danger {
+                Judged::Danger
+            } else if harmless && !turned {
+                Judged::Harmless
+            } else {
+                Judged::Unknown
+            },
+            active: chosen.is_some() || fresh || self.here(table).is_none_or(|b| b.0 == row),
+            near,
         }
-        let mut end = (row + 1).min(self.rows - 1);
-        while end + 1 < self.rows && same(end) {
-            end += 1;
-        }
-        (top..=end).map(|y| part(y, 0, COLS - 1)).filter(|x| !x.is_empty()).collect()
     }
 
-    /// All questions with two letters as answers on the screen: `(S/N)`, `[Y / N]`, `(K/E)`.
-    pub fn questions(&self, table: &Table) -> Vec<Asks> {
+    /// The question around a place that is not a question by its looks, like a key that is called OK.
+    pub fn question_at(&self, table: &Table, around: &Around, at: (usize, usize)) -> Asks {
+        self.read(table, around, at, None)
+    }
+
+    /// Cells that hold our own values or a clock, with the whole word of the clock.
+    fn hidden(&self, table: &Table, around: &Around) -> BTreeSet<usize> {
+        let mut got: BTreeSet<usize> = around.ours.iter().flat_map(|(r, c, n)| (0..*n).map(move |i| r * COLS + c + i)).collect();
+        for &m in around.moving.iter().filter(|&&m| m < self.cells.len()) {
+            let line = self.letters(table, m / COLS);
+            let word = |x: &usize| line[*x] != ' ' && !border(line[*x]);
+            let base = m / COLS * COLS;
+            got.insert(m);
+            got.extend((0..m % COLS).rev().take_while(word).chain((m % COLS + 1..COLS).take_while(word)).map(|x| base + x));
+        }
+        got
+    }
+
+    /// All questions on the screen: `(S/N)`, `[Y / N]`, `(K/E)`, a line with a yes and a no on it, and a row of answers with one chosen.
+    pub fn questions(&self, table: &Table, around: &Around) -> Vec<Asks> {
         let mut got = Vec::new();
-        let boxed = self.here(table);
         for row in 0..self.rows {
             let line = self.letters(table, row);
             for i in 0..COLS {
                 if let Some((yes, no)) = two_letters(&line[i..]) {
-                    let left: String = line[..i].iter().collect();
-                    // Up to the last border, however wide the gaps between the words are.
-                    let words = left.trim_end().rsplit(border).next().unwrap_or_default().split_whitespace().collect::<Vec<_>>().join(" ");
-                    got.push(Asks {
-                        row,
-                        more: words::asks_for_more(&words),
-                        // When neither letter is N, this is a language we do not know, whatever the words look like.
-                        judged: match words::judge(&self.dialog(table, row, i), &words) {
-                            Judged::Harmless if !matches!(no, 'n' | 'N') => Judged::Unknown,
-                            j => j,
-                        },
-                        words: tail(&words),
-                        yes,
-                        no,
-                        active: boxed.is_none_or(|b| b.0 == row),
-                    });
+                    let mut one = self.read(table, around, (row, i), None);
+                    // When neither letter is N, this is a language we do not know, whatever the words look like.
+                    if one.judged == Judged::Harmless && !matches!(no, 'n' | 'N') {
+                        one.judged = Judged::Unknown;
+                    }
+                    got.push(Asks { yes: Some(yes), no: Some(no), ..one });
                 }
+            }
+            if got.last().is_some_and(|a| a.row == row) {
+                continue;
+            }
+            let all = pieces(&line);
+            let first =
+                |yes: bool| all.iter().find(|(_, p)| words::only_answers(p) && if yes { words::says_yes(p) } else { words::says_no(p) });
+            let split =
+                all.iter().find(|(_, p)| words::only_answers(p) && words::says_yes(p) && words::says_no(p) && p.chars().count() > 3);
+            if let Some((at, yes, no)) = split
+                .map(|(at, p)| (*at, p.as_str(), p.rsplit(|c: char| !c.is_alphanumeric()).find(|w| words::says_no(w)).unwrap_or(p)))
+                .or_else(|| first(true).zip(first(false)).map(|(y, n)| (y.0, y.1.as_str(), n.1.as_str())))
+            {
+                let letter = |w: &str| w.chars().find(|c| c.is_alphabetic());
+                got.push(Asks { yes: letter(yes), no: letter(no), ..self.read(table, around, (row, at), None) });
+            }
+        }
+        // Which answer would Enter take? The one under the cursor, or the one in its own colour in a row that was not there before.
+        let row = around.before.as_ref().filter(|b| b.whole() && b.rows == self.rows).map(|b| self.answers(table, b)).unwrap_or_default();
+        let own = |r: usize, c: usize| around.ours.iter().any(|(y, x, n)| *y == r && (*x..x + n).contains(&c));
+        let lit = self
+            .lit(table)
+            .filter(|(r, c, _)| !own(*r, *c))
+            .filter(|(r, c, n)| words::says_yes(&self.letters(table, *r)[*c..c + n].iter().collect::<String>()));
+        if let Some((r, c, n)) = row.iter().find(|c| c.here).map(|c| c.at).or(lit) {
+            match got.iter_mut().find(|a| a.row == r) {
+                // Yes and No in a row: it is judged already, and now we know what Enter takes.
+                Some(a) => a.chosen = Some(self.letters(table, r)[c..c + n].iter().collect::<String>().trim().to_owned()),
+                None => got.push(self.read(table, around, (r, c), Some((c, n)))),
             }
         }
         got
     }
 
-    /// The question that waits for a key: the one on the line of the cursor first, then a dangerous one, then any.
-    /// `(S/N)` beside a box is only a hint while the cursor stands in a box of another line.
-    pub fn asks(&self, table: &Table) -> Option<Asks> {
-        self.questions(table)
+    /// The question that waits for a key: on the line of the cursor first, then a dangerous one, then any.
+    /// `(S/N)` beside a box is only a hint while the cursor stands in a box of another line and the line was there before.
+    pub fn asks(&self, table: &Table, around: &Around) -> Option<Asks> {
+        self.questions(table, around)
             .into_iter()
-            .filter(|a| a.active || a.judged == Judged::Danger)
-            .min_by_key(|a| (a.row != self.cursor.0, a.judged != Judged::Danger))
+            .filter(|a| a.active || a.near)
+            .min_by_key(|a| (!a.active, a.row != self.cursor.0, a.judged != Judged::Danger))
     }
 
     /// Answers that stand apart on one line, in brackets or in their own colour, with the cursor or the odd colour on one of them.
@@ -335,6 +455,11 @@ impl Frame {
 
     /// The words under a highlight. Enter chooses them, so Enter needs a look at them first.
     pub fn highlight(&self, table: &Table) -> Option<String> {
+        self.lit(table).map(|(r, c, n)| self.letters(table, r)[c..c + n].iter().collect::<String>().trim().to_owned())
+    }
+
+    /// Where the highlight is, without the spaces around its words.
+    fn lit(&self, table: &Table) -> Option<At> {
         let (row, col) = self.cursor;
         if row >= self.rows || col >= COLS {
             return None;
@@ -344,7 +469,10 @@ impl Frame {
         if (r > 0 && inside(r - 1)) && inside(r + 1) {
             return None; // the plain inside of a window
         }
-        Some(self.letters(table, r)[c..c + n].iter().collect::<String>().trim().to_owned()).filter(|w| w.chars().any(char::is_alphabetic))
+        let line = self.letters(table, r);
+        let from = (c..c + n).find(|&x| line[x] != ' ' && !border(line[x]))?;
+        let to = (c..c + n).rev().find(|&x| line[x] != ' ' && !border(line[x]))?;
+        line[from..=to].iter().any(|c| c.is_alphabetic()).then_some((r, from, to + 1 - from))
     }
 
     /// Menu lines that name a danger and the key in front of them: `7. Close Register`, `E - Exclui`, `[D]elete`.
@@ -358,12 +486,7 @@ impl Frame {
                 let end = start + part.chars().count();
                 let bare = part.trim_start_matches(['[', '(', '<', ' ']);
                 let first = bare.chars().next().filter(|c| c.is_alphanumeric());
-                let keyed = first.filter(|_| {
-                    let mark = bare.chars().nth(1);
-                    bare.len() < part.len()
-                        || matches!(mark, Some('.' | ')' | '-' | '=' | ':' | ']' | '>'))
-                        || bare.get(1..3).is_some_and(|x| x == " -" || x == " =")
-                });
+                let keyed = keyed(&part);
                 let owner = above.iter().find(|(a, b, _)| *a < end && start < *b).map(|o| o.2);
                 if words::dangerous(&part) {
                     let text: String = bare.chars().take(24).collect();
@@ -387,6 +510,35 @@ fn two_letters(cells: &[char]) -> Option<(char, char)> {
     let shape = cells[0] == open && matches!(open, '(' | '[' | '<') && slash == '/' && matches!(close, ')' | ']' | '>') && near;
     let first_no = matches!(a, 'n' | 'N') && !matches!(b, 'n' | 'N');
     (shape && a.is_alphabetic() && b.is_alphabetic()).then_some(if first_no { (b, a) } else { (a, b) })
+}
+
+/// The key in front of a menu line: `7. Close`, `E - Exclui`, `[D]elete`.
+fn keyed(part: &str) -> Option<char> {
+    let bare = part.trim_start_matches(['[', '(', '<', ' ']);
+    let first = bare.chars().next().filter(|c| c.is_alphanumeric())?;
+    let mut after = bare.chars().skip(1).skip_while(|c| *c == ' ');
+    let mark = after.next().is_some_and(|c| matches!(c, '.' | ')' | '-' | '=' | ':' | ']' | '>'));
+    mark.then_some(first)
+}
+
+/// Like `parts`, with the words between brackets and slashes as pieces of their own, so "[Yes] [No]" is two.
+fn pieces(line: &[char]) -> Vec<(usize, String)> {
+    let split = |c: char| matches!(c, '[' | ']' | '(' | ')' | '<' | '>' | '/');
+    let bare: Vec<char> = line.iter().map(|&c| if split(c) { ' ' } else { c }).collect();
+    let mut got = Vec::new();
+    for (start, part) in parts(&bare) {
+        // "Yes No" with one space is still two answers.
+        if words::only_answers(&part) && !part.contains('=') {
+            let mut at = start;
+            for w in part.split(' ') {
+                got.push((at, w.to_owned()));
+                at += w.chars().count() + 1;
+            }
+        } else {
+            got.push((start, part));
+        }
+    }
+    got
 }
 
 /// The pieces of a line between borders and gaps, with the column where each one starts.

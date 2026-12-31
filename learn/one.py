@@ -21,11 +21,11 @@ class Stuck(Exception):
 
 
 class Asked(Stuck):
-    """The screen asks something that we have no words for. A person has to answer."""
+    """The screen asks something that is not harmless by its own words. A person has to read all of it and answer."""
 
-    def __init__(self, words, answers):
-        super().__init__(f"the program asks something we have no words for: {words}")
-        self.open = dict(about="a question of the program", question=words, answers=answers, settles=["how to go on after this question"])
+    def __init__(self, text, answers):
+        super().__init__(f"a person must read this question: {text}")
+        self.open = dict(about="a question of the program", question=text, answers=answers, settles=["how to go on after this question"])
 
 
 class Brain:
@@ -62,7 +62,8 @@ def moved(a, b, idle=()):
 
 class Copy:
     def __init__(self, setup, out):
-        self.s, self.out, self.brain, self.idle, self.keys, self.t0 = setup, out, Brain(), set(setup.idle), [], time.time()
+        self.s, self.out, self.brain, self.idle, self.keys, self.t0, self.typed = setup, out, Brain(), set(setup.idle), [], time.time(), []
+        self.form, self.ours = None, {}
         self.hands = Hands(setup.folder, out)
         self.steps = []  # (press, frame before it): how the map gets its words to wait for
         self.trail = open(out / "trail.jsonl", "w", encoding="utf8")
@@ -96,12 +97,42 @@ class Copy:
                 s.write(f"[{time.time() - self.t0:.1f}] cursor {f['cursor']}\n" + "\n".join(f"{n:2d}|{x.rstrip()}" for n, x in enumerate(rows) if x.strip()) + "\n")
         return f
 
+    def around(self):
+        """What the gate has to know besides the screen: the form, our own values that still stand in it, the clock, what a person said."""
+        ours = [list(at) for at, shown in self.ours.items() if self.raw(at) == shown]
+        return dict(before=self.form, ours=ours, moving=sorted(self.idle), told=self.s.told)
+
+    def raw(self, at):
+        r, c, n = at
+        return cells(self.f)[r * 80 + c : r * 80 + c + n]
+
     def look(self, before=None):
-        return self.brain("look", frame=self.f, table=self.s.table, before=before)
+        around = self.around()
+        return self.brain("look", frame=self.f, table=self.s.table, around={**around, "before": before or around["before"]})
+
+    def new_words(self, before):
+        """The longest words that were not on the screen before: what a map waits for. No digits, nothing typed, no value of an old record."""
+        now, old = self.look()["lines"], self.brain("look", frame=before, table=self.s.table)["lines"]
+        found = []
+        for n, (a, b) in enumerate(zip(now, old)):
+            for piece in re.split(r"[\u2500-\u259f|]| {2,}", a):
+                piece = piece.strip()
+                if before is not self.f and piece in b or re.search(r"\d", piece) or len(re.findall(r"[^\W\d_]", piece)) < 5:
+                    continue
+                if not any(bare(v) in bare(piece) or bare(piece) in bare(v) for v in self.typed if len(bare(v)) > 2):
+                    found.append(piece)
+        hides = self.brain("old", folder=self.s.home, table=self.s.table, texts=found)["old"]
+        return max((f for f, h in zip(found, hides) if not h), key=len, default=None)
+
+    def asked_words(self, q):
+        """The words of a question as they stand on the screen, without the part before a wide gap."""
+        line = self.look()["lines"][q["row"]]
+        left = re.split(r"[(\[<]\s*[^\W\d_]\s*/", line)[0].rstrip()
+        return re.split(r"[\u2500-\u259f|]| {2,}", left)[-1].strip()
 
     # ---- press ----
     def _gate(self, press, name):
-        why = self.brain("may", frame=self.f, table=self.s.table, press=press)["refused"]
+        why = self.brain("may", frame=self.f, table=self.s.table, press=press, around=self.around())["refused"]
         if why:
             self.note("not pressed", key=name)
             raise Danger(f"{name} is called {why!r}")
@@ -124,8 +155,10 @@ class Copy:
     def type(self, at, text, ours=True):
         self._gate({"typed": text[0]}, "a letter")
         self.note("typed", at=at, **({"value": text} if ours else {"letters": len(text)}))
+        self.typed.append(text)
         got = self.hands("type", letters=[self.s.byte(c) for c in text], box=at)
         self.still()
+        self.ours[tuple(at)] = self.raw(at)
         return got
 
     def go(self, steps):
@@ -202,54 +235,57 @@ class Copy:
     def where(self, before, form, seen):
         """What stands on the screen now: a box, a question, a row of answers, a window, or nothing we know."""
         now = self.look(before=form)
-        if now["asks"] and now["asks"]["active"]:
+        if now["asks"] and now["asks"]["active"] and now["asks"]["yes"]:
             return "question", now
         if now["answers"]:
             return "answers", now
         n, lines = moved(self.f, before, self.idle)
-        if self.brain("look", frame=self.f, table=self.s.table, before=before)["window"]:
+        if self.look(before=before)["window"]:
             return "window", now
         if now["here"]:
             return "box", now
         return ("window" if n >= 60 and lines >= 3 else "other"), now
 
-    def answer(self, asks, yes):
-        """Yes or no to a question. Never yes to a danger: the gate refuses it.
+    def told(self, asks):
+        """What a person said to exactly this question, all its lines."""
+        return next((t["answer"] for t in self.s.told if t["question"] == asks["text"]), None)
 
-        A question we have no words for stops the copy: No can be as wrong as Yes. Only a person's answer settles it.
-        """
+    def ask_person(self, asks, answers):
+        """A line with a value of an old record is never written down, so such a question cannot be handed on."""
+        text = asks["text"]
+        if any(self.brain("old", folder=self.s.home, table=self.s.table, texts=text.split(" / "))["old"]):
+            raise Stuck("the program asks something, and a line of the question holds a value of an old record")
+        raise Asked(text, answers)
+
+    def answer(self, asks):
+        """One letter for a question. The gate decides again when the key is pressed. Unknown stops the copy: No can be as wrong as Yes."""
+        letter = self.told(asks) if asks["judged"] == "unknown" else asks["yes"] if asks["judged"] == "harmless" and not asks["more"] else asks["no"]
+        if letter is None:
+            self.ask_person(asks, [asks["yes"], asks["no"]])
         before = self.f
-        told = self.s.told.get(asks["words"])
-        if asks["judged"] == "unknown" and not asks["more"]:
-            if told is None:
-                raise Asked(asks["words"], [asks["yes"], asks["no"]])
-            self._gate({"told": told}, told)
-            self.keys.append(f"={told}")
-            self.note("answer", letter=told, told=True)
-            self.hands("key", byte=self.s.byte(told))
-            self.still()
-            return
-        self.command(asks["yes"] if yes else asks["no"])
+        self.command(letter)
         if moved(before, self.f, self.idle)[0] < 3:
             self.press("Enter")
+        return letter
 
-    def choose(self, answers, role="save"):
-        """Go to the word with this meaning in a row of answers and press Enter."""
-        keys = []
+    def choose(self, asks, answers):
+        """Go to one word in a row of answers and press Enter: the word that a person named, or the one that means save."""
+        want = self.told(asks) or next(a["word"].strip() for a in answers if a["role"] == "save")
         for _ in range(8):
             now = next((i for i, a in enumerate(answers) if a["here"]), 0)
-            want = next(i for i, a in enumerate(answers) if a["role"] == role)
-            if now == want:
-                self._gate({"choose": answers[want]["at"]}, answers[want]["word"])
+            goal = next((i for i, a in enumerate(answers) if a["word"].strip() == want), None)
+            if goal is None:
+                raise Stuck(f"no answer {want!r} in the row")
+            if now == goal:
+                asks = self.look()["asks"]
+                if asks and asks["judged"] == "unknown" and self.told(asks) != want:
+                    self.ask_person(asks, [a["word"].strip() for a in answers])
                 self.press("Enter")
-                return keys + ["Enter"]
-            k = "Right" if want > now else "Left"
-            self.press(k)
-            keys.append(k)
-            again = self.look(before=self.form)["answers"]
-            if not again:
+                return want
+            self.press("Right" if goal > now else "Left")
+            answers = self.look()["answers"]
+            if not answers:
                 raise Stuck("the row of answers went away")
-            answers = again
         raise Stuck("the row of answers does not move")
 
     # ---- files ----
