@@ -245,6 +245,7 @@ export default {
       many: "{count} de registros mais novos são digitados de novo.",
       other: "{count} registros mais novos são digitados de novo.",
     },
+    didNotWork: "Isso não funcionou. Tente de novo.",
     queue: {
       one: "{count} registro na frente",
       many: "{count} registros na frente",

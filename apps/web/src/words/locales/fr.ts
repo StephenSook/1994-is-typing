@@ -245,6 +245,7 @@ export default {
       many: "{count} de saisies plus récentes sont retapées.",
       other: "{count} saisies plus récentes sont retapées.",
     },
+    didNotWork: "Cela n'a pas marché. Veuillez réessayer.",
     queue: {
       one: "{count} fiche avant vous",
       many: "{count} fiches avant vous",

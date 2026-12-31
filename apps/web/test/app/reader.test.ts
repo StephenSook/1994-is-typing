@@ -2,7 +2,7 @@ import { Form } from '@1994/contract';
 import { expect, it } from 'vitest';
 import { exampleFor } from '../../src/app/example';
 import { customer } from '../../src/app/programs/sccv';
-import { datePattern, dateTyped, fieldsFor, firstBoxes, keysFor, readerFor, yesOrNo } from '../../src/app/reader';
+import { dateTyped, fieldsFor, firstBoxes, keysFor, latinDigits, readerFor, yesOrNo } from '../../src/app/reader';
 import { check } from '../../src/phone/rules';
 import { form as recorded } from '../phone/recorded';
 
@@ -18,7 +18,6 @@ it('the person writes a date in the order of their own country', () => {
   expect(readerFor('de', 'en-US')).toEqual({ locale: 'de', order: 'dmy' });
   expect(readerFor('hu', 'hu-HU').order).toBe('ymd');
   expect(readerFor('fa', 'fa-IR').order).toBe('ymd');
-  expect(datePattern('mdy', (p) => p[0]!)).toBe('mm/dd/yyyy');
 });
 
 it('a number pad without a slash can still write a date', () => {
@@ -29,6 +28,10 @@ it('a number pad without a slash can still write a date', () => {
   // Taking letters away never fights with the person.
   expect(dateTyped('14/03/', '14/03', 'dmy')).toBe('14/03');
   expect(dateTyped('', '14 March', 'dmy')).toBe('14 March');
+});
+
+it('digits of another script become 0 to 9', () => {
+  expect(latinDigits('\u06f0\u06f1\u06f9 \u0660\u0665\u0669 \u0966\u096f 0459 a')).toBe('019 059 09 0459 a');
 });
 
 it('each box opens the right keys', () => {

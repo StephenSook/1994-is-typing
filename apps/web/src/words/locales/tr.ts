@@ -242,6 +242,7 @@ export default {
       one: "{count} yeni kayıt yeniden yazılır.",
       other: "{count} yeni kayıt yeniden yazılır.",
     },
+    didNotWork: "Bu olmadı. Lütfen yeniden deneyin.",
     queue: {
       one: "Önünüzde {count} kayıt var",
       other: "Önünüzde {count} kayıt var",

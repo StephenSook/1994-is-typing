@@ -248,6 +248,7 @@ export default {
       many: "{count} novějšího záznamu se napíše znovu.",
       other: "{count} novějších záznamů se napíše znovu.",
     },
+    didNotWork: "To se nepovedlo. Zkuste to znovu.",
     queue: {
       one: "Před vámi {count} záznam",
       few: "Před vámi {count} záznamy",

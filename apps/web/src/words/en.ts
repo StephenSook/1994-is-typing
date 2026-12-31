@@ -241,6 +241,7 @@ export const en = {
     one: "{count} newer entry is typed again.",
     other: "{count} newer entries are typed again.",
   },
+  didNotWork: "That did not work. Please try again.",
   queue: {
     one: "{count} entry ahead",
     other: "{count} entries ahead",

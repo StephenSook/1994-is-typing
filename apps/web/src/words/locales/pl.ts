@@ -248,6 +248,7 @@ export default {
       many: "{count} nowszych wpisów zostanie wpisanych ponownie.",
       other: "{count} nowszego wpisu zostanie wpisane ponownie.",
     },
+    didNotWork: "To się nie udało. Spróbuj ponownie.",
     queue: {
       one: "Przed tobą {count} wpis",
       few: "Przed tobą {count} wpisy",

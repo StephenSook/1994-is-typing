@@ -254,6 +254,7 @@ export default {
       many: "{count} إدخالًا أحدث يُكتب من جديد.",
       other: "{count} إدخال أحدث يُكتب من جديد.",
     },
+    didNotWork: "لم ينجح ذلك. حاول مرة أخرى.",
     queue: {
       zero: "لا طلبات قبلك ({count})",
       one: "قبلك طلب واحد ({count})",

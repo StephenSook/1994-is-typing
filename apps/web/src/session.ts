@@ -19,11 +19,16 @@ export interface Mine {
   kind: JobKind;
   formId: string;
   formVersion: number;
+  /** As the person wrote them. */
   values: Vals;
+  /** As they go to the old program. */
+  send: Vals;
   /** The page typed this one by itself, to show how it works. */
   sample?: boolean;
   /** Set for a change of a record that was already there. */
   row?: { key: string; rowVersion: number; seenHash: string };
+  /** What the person saw on the old screen when the check could not tell. It is a note and changes nothing. */
+  noted?: 'there' | 'missing';
 }
 
 export interface Store { getItem(name: string): string | null; setItem(name: string, value: string): void; removeItem(name: string): void }

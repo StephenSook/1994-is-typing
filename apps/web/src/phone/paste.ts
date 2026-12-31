@@ -55,3 +55,6 @@ export function paste(form: Form, message: string, reader?: Reader) {
   }
   return { boxes: Object.fromEntries(boxes), unused };
 }
+
+/** What a pasted message filled in, and what was left over. */
+export type Suggestions = ReturnType<typeof paste>;

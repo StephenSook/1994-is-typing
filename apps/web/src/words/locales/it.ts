@@ -245,6 +245,7 @@ export default {
       many: "{count} di voci più recenti vengono digitate di nuovo.",
       other: "{count} voci più recenti vengono digitate di nuovo.",
     },
+    didNotWork: "Non ha funzionato. Riprova.",
     queue: {
       one: "{count} voce prima di te",
       many: "{count} voci prima di te",

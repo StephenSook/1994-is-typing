@@ -242,6 +242,7 @@ export default {
       one: "{count} újabb bejegyzést újra begépel.",
       other: "{count} újabb bejegyzést újra begépel.",
     },
+    didNotWork: "Ez nem sikerült. Próbálja újra.",
     queue: {
       one: "Ön előtt {count} bejegyzés",
       other: "Ön előtt {count} bejegyzés",

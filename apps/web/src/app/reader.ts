@@ -24,11 +24,12 @@ export function dateTyped(before: string, now: string, order: Order): string {
   return parts.join('/') + (full ? '/' : '');
 }
 
-const LETTERS = { d: 'day', m: 'month', y: 'year' } as const;
-/** "dd/mm/yyyy" in the letters of the person's language, as the browser writes them. */
-export function datePattern(order: Order, letter: (part: 'day' | 'month' | 'year') => string): string {
-  return [...order].map((k) => letter(LETTERS[k as keyof typeof LETTERS]).repeat(k === 'y' ? 4 : 2)).join('/');
-}
+/** Digits of any script as 0 to 9. A Persian or an Arabic keyboard has its own, and the old program does not know them. */
+export const latinDigits = (text: string): string => text.replace(/\p{Nd}/gu, (digit) => {
+  let zero = digit.codePointAt(0)!;
+  while (/\p{Nd}/u.test(String.fromCodePoint(zero - 1)) && digit.codePointAt(0)! - zero < 9) zero--;
+  return String(digit.codePointAt(0)! - zero);
+});
 
 /** Which keys the phone shows for a box. A pattern of digits opens the number pad. */
 export function keysFor({ kind, box }: Field): 'text' | 'numeric' | 'tel' | 'decimal' {

@@ -242,6 +242,7 @@ export default {
       one: "{count} neuerer Eintrag wird erneut getippt.",
       other: "{count} neuere Einträge werden erneut getippt.",
     },
+    didNotWork: "Das hat nicht geklappt. Bitte noch einmal versuchen.",
     queue: {
       one: "{count} Eintrag vor Ihnen",
       other: "{count} Einträge vor Ihnen",

@@ -242,6 +242,7 @@ export default {
       one: "{count} nieuwere invoer wordt opnieuw getypt.",
       other: "{count} keer nieuwere invoer wordt opnieuw getypt.",
     },
+    didNotWork: "Dat lukte niet. Probeer het opnieuw.",
     queue: {
       one: "{count} invoer voor u",
       other: "{count} invoeren voor u",

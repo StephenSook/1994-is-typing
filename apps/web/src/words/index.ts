@@ -9,6 +9,8 @@ export type { Key, Words } from './en';
 export { shopClock, usShop, stateZones, type Shop } from './zones';
 
 /** The name of this place. It is the same in every language. */
+/** What the cat says. It is the same in every language, and nobody has to hear it read out. */
+export const purr = 'prrr';
 export const brand = '1994 Is Typing';
 
 const preference = 'phone.language';

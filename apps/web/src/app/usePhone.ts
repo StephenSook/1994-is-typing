@@ -1,0 +1,152 @@
+import type { Field, Form, RecordRow, UndoPreview } from '@1994/contract';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { jobNumbers } from '../phone/jobs';
+import { paste, type Suggestions } from '../phone/paste';
+import type { BoxPhase } from '../desk/types';
+import { initial } from '../phone/store';
+import type { Mine, Session } from '../session';
+import type { Said } from '../words/use';
+import { nameOf } from '../words';
+import { checkAll, EMPTY, isEmpty, ready, type Draft } from './entry';
+import { exampleFor } from './example';
+import { boxNow, jobOf, settled, withAnswers, type Line, type Now, type NowStore } from './now';
+import type { ProgramNamed } from './programs';
+import { fieldsFor, readerFor } from './reader';
+
+/** How long the finished example stays before the empty form comes back by itself. */
+const EXAMPLE_STAYS = 6000;
+
+interface Options { store: NowStore; now: Now; session: Session; line: () => Promise<Line>; form: Form; program: ProgramNamed; words: Said }
+
+/** Everything the phone shows and does. The page around it only decides where the phone lies. */
+export function usePhone({ store, now, session, line, form, program, words }: Options) {
+  const [draft, setDraft] = useState<Draft>(EMPTY);
+  const [shown, setShown] = useState<string>();
+  /** The box that needs the person, after a tap on Save. `n` changes with each tap, so the keyboard goes there again. */
+  const [ask, setAsk] = useState<{ key?: string; same?: boolean; n: number }>({ n: 0 });
+  const [trouble, setTrouble] = useState<'full' | 'failed'>();
+  const [example, setExample] = useState<'before' | 'shown' | 'gone'>('before');
+  const [numbers] = useState(() => jobNumbers());
+  const turn = useRef(0);
+  const { t, lang } = words;
+
+  const reader = useMemo(() => readerFor(lang), [lang]);
+  const fields = useMemo(() => fieldsFor(form, 'guest'), [form]);
+  const checks = useMemo(() => checkAll(draft, form, fields, reader), [draft, form, fields, reader]);
+
+  // The example goes in by itself. The phone shows it only while the person has not begun, and gives the empty form back.
+  const sampleId = session.sample();
+  const sampleJob = sampleId ? jobOf(now, sampleId) : undefined;
+  const typing = !!sampleId && boxNow(now)?.jobId === sampleId;
+  const begun = !!shown || !isEmpty(draft);
+  if (example === 'before' && typing) setExample(begun ? 'gone' : 'shown');
+  const over = example === 'shown' && settled(sampleJob);
+  useEffect(() => {
+    if (!over) return;
+    const back = setTimeout(() => setExample('gone'), EXAMPLE_STAYS);
+    const stay = () => clearTimeout(back);
+    window.addEventListener('pointerdown', stay, { once: true });
+    window.addEventListener('keydown', stay, { once: true });
+    return () => { stay(); window.removeEventListener('pointerdown', stay); window.removeEventListener('keydown', stay); };
+  }, [over]);
+
+  const id = shown ?? (example === 'shown' ? sampleId ?? undefined : undefined);
+  const entry = id ? now.mine.find((m) => m.id === id) : undefined;
+
+  /** Runs something that needs the old computer. When it fails the page says so, once, in words. */
+  const run = useCallback(async <T,>(work: (l: Line) => Promise<T>): Promise<T | undefined> => {
+    setTrouble(undefined);
+    try {
+      return await work(await line());
+    } catch (error) {
+      console.error(error);
+      setTrouble('failed');
+      return undefined;
+    }
+  }, [line]);
+
+  const post = (next: Mine) => {
+    session.remember(next);
+    // First on this phone, then to the shop. So a phone that dies now has lost nothing.
+    const kept = session.wait(next);
+    store.set({ mine: session.mine(), waiting: store.get().waiting + 1, phone: { ...store.get().phone, waiting: store.get().waiting + 1 } });
+    setTrouble(kept ? undefined : 'full');
+    setExample('gone');
+    setShown(next.id);
+    if (store.get().link !== 'off') void run((l) => l.send(next));
+  };
+
+  const fresh = (values: Draft = EMPTY) => {
+    numbers.start('add_another');
+    setDraft(values);
+    setShown(undefined);
+    setExample('gone');
+    setTrouble(undefined);
+    setAsk((was) => ({ n: was.n }));
+  };
+
+  return {
+    form, fields, reader, program, old: nameOf(program), now,
+    draft, checks, ask, trouble, entry, run,
+    sample: !!entry?.sample,
+    status: entry && statusOf(now, entry.id, words, program),
+    job: entry && jobOf(now, entry.id),
+    phases: (entry && now.page?.boxes.get(entry.id)) ?? NOTHING,
+    change(key: string, value: string) {
+      setDraft((was) => ({ ...was, values: { ...was.values, [key]: value }, unsure: was.unsure.filter((k) => k !== key) }));
+      setExample('gone');
+      setAsk((was) => (was.key === key || was.same ? { n: was.n } : was));
+    },
+    save() {
+      const next = ready(draft, form, fields, checks, numbers.save());
+      if ('entry' in next) return post(next.entry);
+      setAsk((was) => ({ n: was.n + 1, ...('fix' in next ? { key: next.fix } : { same: true }) }));
+    },
+    useExample: () => setDraft({ values: exampleFor(form, fields, ++turn.current, reader), unsure: [] }),
+    another: () => fresh(),
+    /** Opens one entry of this phone again, with its answer. */
+    show: (jobId: string) => { setShown(jobId); if (!jobOf(now, jobId)) void run((l) => l.read(jobId)); },
+    changeIt: () => entry && fresh({ values: { ...entry.values }, unsure: [] }),
+    tryAgain() { if (entry) { numbers.start('add_another'); post({ ...entry, id: numbers.save(), noted: undefined, sample: undefined }); } },
+    keepMine: () => entry && void run((l) => l.keepMine(entry)).then((next) => { if (next) setShown(next); }),
+    note(noted: 'there' | 'missing') {
+      if (!entry) return;
+      session.remember({ ...entry, noted });
+      store.set({ mine: session.mine() });
+      void run(async (l) => l.look());
+    },
+    paste(message: string): Suggestions {
+      const found = paste({ ...form, fields: [...fields] }, message, reader);
+      const filled = Object.entries(found.boxes).filter(([, box]) => box.value);
+      setDraft((was) => ({ ...was, values: { ...was.values, ...Object.fromEntries(filled.map(([key, box]) => [key, box.value])) }, unsure: filled.filter(([, box]) => box.confidence !== 'sure').map(([key]) => key) }));
+      setExample('gone');
+      return found;
+    },
+    find: (query: string) => run((l) => l.find(form.id, query)),
+    open: (row: RecordRow) => fresh({ values: { ...row.values }, row, unsure: [] }),
+    previewUndo: (jobId: string) => run((l) => l.previewUndo(jobId)),
+    undo: (preview: UndoPreview) => run((l) => l.undo(preview)),
+    again: () => void run(async (l) => l.again()),
+    t,
+  };
+}
+export type PhoneModel = ReturnType<typeof usePhone>;
+const NOTHING: ReadonlyMap<string, BoxPhase> = new Map();
+
+/** What the phone says about one entry. Only the store and the database's own answers decide it. */
+export function statusOf(now: Now, id: string, words: Said, program: ProgramNamed) {
+  const { t, status } = words;
+  const page = withAnswers(now.page ?? initial(''), now.answers);
+  const job = jobOf(now, id);
+  const said = status(page, id, now.phone, program);
+  if (!settled(job) && (now.failed.has(id) || (now.link === 'ended' && !now.phone.waiting))) {
+    return { ...said, key: 'dropped' as const, title: t('dropped'), more: now.link === 'ended' ? t('droppedHint') : undefined };
+  }
+  const why = { off: t('notConnected'), busy: t('full'), closed: t('off'), lost: t('lostLine') }[now.link as 'off'];
+  if (said.key === 'waiting_on_phone' && why && !now.phone.offline) return { ...said, more: why };
+  if (said.key === 'machine_wait' && now.link === 'closed') return { ...said, title: t('off'), more: t('safe') };
+  return said;
+}
+export type StatusSaid = ReturnType<typeof statusOf>;
+
+export const fieldOf = (fields: readonly Field[], key: string) => fields.find((f) => f.key === key);
