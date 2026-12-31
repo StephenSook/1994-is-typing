@@ -15,9 +15,10 @@ begin
   raise exception using errcode = 'PT' || status, message = refuse.message, detail = refuse.word;
 end $$;
 
+-- The same rule as in the contract. An id that the machine could not read must not get into the line.
 create function private.as_uuid(word text) returns uuid
 language sql immutable set search_path = '' as $$
-  select case when word ~ '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$' then word::uuid end
+  select case when word ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$' then word::uuid end
 $$;
 
 -- UTC in ISO 8601 with a Z, as the contract wants it.
