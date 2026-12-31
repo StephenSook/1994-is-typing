@@ -156,6 +156,11 @@ export function openSession(open: () => Store = () => localStorage, now: () => n
     sent: (id: string) => write('waiting', waiting().filter((e) => e.id !== id)),
     /** The last jobs of this phone, the newest first. */
     mine,
+    /** What a page in this shop may show. When this browser went to another shop, the entries over there are for the page that is there. */
+    list(shopId?: string) {
+      const other = this.shop()?.shopId;
+      return mine().filter((e) => !shopId || !e.shopId || e.shopId === shopId || e.shopId !== other);
+    },
     /** The list is short, but one that no shop has yet never falls out of it. */
     remember(entry: Mine) {
       return keeps(entry) && write('mine', [entry, ...mine().filter((e) => e.id !== entry.id)].filter((e, i) => i < LAST_JOBS || unsent(e)));

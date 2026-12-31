@@ -74,7 +74,7 @@ export interface Line {
 }
 
 export const atRest = (connected: boolean, mine: readonly Mine[], waiting: number): Now => ({
-  link: connected ? 'resting' : 'off', shop: false, page: null, answers: new Map(), failed: new Map(), phone: { mode: 'cloud', waiting }, waiting, mine, sees: true,
+  link: connected ? 'resting' : 'off', shop: false, page: null, answers: new Map(), failed: new Map(), phone: { mode: 'cloud' }, waiting, mine, sees: true,
 });
 
 /**

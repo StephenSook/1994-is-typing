@@ -10,7 +10,7 @@ import { NoSuchJob, UnclearAnswer } from '../phone/answer';
 import { permanentReason } from '../phone/delivery';
 import { outboxOf, UNKNOWN, type Addresses, type Mine, type Session } from '../session';
 import { dropDatabase } from './forget';
-import type { Line, NowStore } from './now';
+import { jobOf, settled, type Line, type NowStore } from './now';
 import { goesByItself, type OpenShop } from './whichShop';
 import { withPage } from './withPage';
 
@@ -50,7 +50,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
   let failures = 0;
   let cancel: (() => void) | undefined;
 
-  const mine = () => now.set({ mine: session.mine() });
+  const mine = () => now.set({ mine: session.list(shop?.shopId) });
   /** An answer that is older than another one about the same entry is thrown away. */
   const answered = (job: JobInSnapshot) => {
     const { answers } = now.get();
@@ -65,10 +65,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
       if (job.state !== 'saved' || before === head()) return job;
     }
   }
-  const count = () => {
-    const waiting = session.toGo();
-    now.set({ waiting, phone: { ...now.get().phone, waiting } });
-  };
+  const count = () => now.set({ waiting: session.toGo(now.get().link === 'ended' ? '' : shop?.shopId) });
   /** The shop that takes entries now. Another tab can have moved this browser to a different one, and then nothing goes to this one. */
   const taking = (): OpenShop | null => {
     if (!shop || now.get().link === 'ended' || (session.shop() ?? shop).shopId !== shop.shopId) return null;
@@ -90,7 +87,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     // The door knows of the computer, but it is the computer itself that has to speak. Only "it is starting" is a reason to wait longer.
     const quietFrom = answer.source === 'aws' ? now.get().quietFrom ?? clock.now() : answer.source === 'starting' ? clock.now() : undefined;
     const link = answer.source === 'practice' ? (answer.reason === 'full' ? 'busy' : 'closed') : answer.source === 'old_app' ? 'old' : 'opening';
-    now.set({ link, quietFrom, lostAt: undefined, phone: { ...said, offline: phone.offline, waiting: phone.waiting }, sees: answer.source !== 'aws' || answer.sees === 'everything' });
+    now.set({ link, quietFrom, lostAt: undefined, phone: { ...said, offline: phone.offline }, sees: answer.source !== 'aws' || answer.sees === 'everything' });
     if (link === 'busy') later(20000, open);
   }
 
@@ -148,7 +145,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
       api.enter(shop);
       // Nothing that was said about the shop before may stand beside this one.
       if (now.get().shopId !== shop.shopId) now.set({ page: null, answers: new Map(), failed: new Map() });
-      now.set({ shop: true, shopId: shop.shopId, mine: session.mine() });
+      now.set({ shop: true, shopId: shop.shopId, mine: session.list(shop.shopId) });
       await openEntries(shop);
       if (closed) return;
       open();
@@ -173,7 +170,13 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     outbox = await openOutbox({
       shopId, onError, send: (job) => fresh(job.id, () => api.addJob(job)), readJob: (id) => fresh(id, () => api.readJob(id, shopId)),
       onChange: (_, answer) => { if (answer) { session.mark(answer.id, { taken: true, refused: undefined }); answered(answer); } count(); void refused(); },
-      mayGo: (id) => session.shop()?.shopId === shopId && session.mark(id, { tried: true }),
+      mayGo(id) {
+        if (session.shop()?.shopId !== shopId || !session.mark(id, { tried: true })) return false;
+        // From this moment on it does not wait on this phone any more, however long the answer takes.
+        mine();
+        count();
+        return true;
+      },
     });
     // The page went away while the database was opening.
     if (closed) return outbox.close();
@@ -199,7 +202,8 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     const failed = new Map(all.flatMap(({ job, reason }) => (job && typeof job === 'object' && 'id' in job ? [[String(job.id), reason] as const] : [])));
     // A clear no: from here on we know that the shop does not have it, also when its line is gone.
     for (const [id, reason] of failed) if (reason !== UNKNOWN && session.mine().some((e) => e.id === id && !e.refused)) session.mark(id, { tried: undefined, refused: true });
-    now.set({ failed, mine: session.mine() });
+    now.set({ failed });
+    mine();
     count();
   }
 
@@ -237,9 +241,12 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
    */
   async function asked(kind: Mine['kind'], of: string, run: (id: string) => Promise<JobInSnapshot>, from?: Mine): Promise<string> {
     const here = shop!.shopId;
-    const before = session.mine().find((e) => e.kind === kind && e.of === of && e.shopId === here && e.tried && !e.taken);
-    const id = before?.id ?? crypto.randomUUID();
+    const before = session.mine().find((e) => e.kind === kind && e.of === of && e.shopId === here && e.tried && !settled(jobOf(now.get(), e.id)));
     let job = before ? await known(before) : null;
+    // That one had its answer and is over, so this is a new wish.
+    const over = !!before?.taken && !!job && settled(job);
+    if (over) job = null;
+    const id = before && !over ? before.id : crypto.randomUUID();
     if (!job) {
       const entry: Mine = { formId: form.id, formVersion: form.version, values: {}, send: {}, ...from, id, kind, of, shopId: here, tried: true, taken: undefined, sample: undefined, noted: undefined, seen: undefined, refused: undefined };
       inThisShop(here);
@@ -259,8 +266,10 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
 
   const connected = () => now.set({ phone: { ...now.get().phone, offline: false } });
   const disconnected = () => now.set({ phone: { ...now.get().phone, offline: true } });
-  /** Another tab went to another shop. What is written here was meant for this one, so nothing goes on by itself. */
   const elsewhere = ({ key }: StorageEvent) => {
+    // Another tab wrote down what became of an entry. This one must not say any longer that it waits.
+    if (key === '1994:mine') { mine(); count(); }
+    // Another tab went to another shop. What is written here was meant for this one, so nothing goes on by itself.
     const stored = key === '1994:shop' ? session.shop() : null;
     if (shop && stored && stored.shopId !== shop.shopId && now.get().link !== 'ended') { ended(); mine(); }
   };

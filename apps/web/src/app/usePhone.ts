@@ -38,7 +38,7 @@ export function usePhone({ store, now, session, line, practise, form, program, w
   /** The shop was asked about this entry just now and still cannot tell. Only then may the same words go in under a new number, after a question. */
   const [twice, setTwice] = useState<string>();
   const [example, setExample] = useState<'before' | 'shown' | 'gone'>('before');
-  const [numbers] = useState(() => jobNumbers());
+  const [numbers, setNumbers] = useState(() => jobNumbers());
   const turn = useRef(0);
   const from = useRef<string>(undefined);
   const { t, lang } = words;
@@ -67,6 +67,9 @@ export function usePhone({ store, now, session, line, practise, form, program, w
 
   const id = shown ?? (example === 'shown' ? sampleId ?? undefined : undefined);
   const entry = id ? now.mine.find((m) => m.id === id) : undefined;
+
+  // The entry went away with its shop, in another tab. A form that comes back with its words and its number would send the same number twice.
+  if (shown && !entry) { setShown(undefined); setDraft(EMPTY); setNumbers(jobNumbers()); }
 
   /** Runs something that needs the old computer. When it fails the page says so, once, in words. */
   const run = useCallback(async <T,>(work: (l: Line) => Promise<T>): Promise<T | undefined> => {
@@ -104,8 +107,8 @@ export function usePhone({ store, now, session, line, practise, form, program, w
     if (from.current) session.mark(from.current, { seen: true });
     from.current = undefined;
     session.dropSeen(next.shopId ?? session.shop()?.shopId ?? '');
-    const waiting = practising(store.get()) ? 0 : session.toGo(store.get().shopId);
-    store.set({ mine: session.mine(), waiting, phone: { ...store.get().phone, waiting } });
+    const { shopId } = store.get();
+    store.set({ mine: session.list(shopId), waiting: practising(store.get()) ? 0 : session.toGo(shopId) });
     setTrouble(undefined);
     setExample('gone');
     setShown(next.id);
@@ -115,8 +118,11 @@ export function usePhone({ store, now, session, line, practise, form, program, w
 
   /** What a person writes is for the shop that is on the page while they write. An empty form is for none. */
   const written = (change: (was: Draft) => Draft) => setDraft((was) => change(isEmpty(was) ? { ...was, shopId: here() } : was));
-  /** The browser went to another shop under a form that is not empty. It goes nowhere before the person says so. */
-  const elsewhere = !shown && !isEmpty(draft) && now.shopId && draft.shopId && draft.shopId !== now.shopId;
+  /** The browser went to another shop under a form that is not empty, or words from before are now in a shop of other people. They go nowhere before the person says so. */
+  const elsewhere = () => {
+    const at = !entry && !isEmpty(draft) && here();
+    return !!at && draft.shopId !== at && (!!draft.shopId || session.joined() === at);
+  };
 
   /** `old` = these are the words of an entry of an ended shop. It stays until they are kept again. */
   const fresh = (values: Draft = EMPTY, old?: string) => {
@@ -135,7 +141,7 @@ export function usePhone({ store, now, session, line, practise, form, program, w
     form, fields, reader, program, old: nameOf(program), now,
     forgotten: forgetting.forgotten, unsent: forgetting.unsent,
     forget: () => forgetting.forget().catch((error: unknown) => { console.error(error); setTrouble('didNotWork'); }),
-    draft, checks, ask, trouble, entry, run, moves, elsewhere, twice: !!entry && twice === entry.id,
+    draft, checks, ask, trouble, entry, run, moves, elsewhere: elsewhere(), twice: !!entry && twice === entry.id,
     sample: !!entry?.sample, practising: practising(now),
     status,
     job: entry && jobOf(now, entry.id),
@@ -146,7 +152,8 @@ export function usePhone({ store, now, session, line, practise, form, program, w
       setAsk((was) => (was.key === key || was.same ? { n: was.n } : was));
     },
     save() {
-      if (elsewhere) return;
+      // Another tab can have gone to another shop since the page was drawn. Then it is drawn again, with the question.
+      if (elsewhere()) return setAsk((was) => ({ n: was.n + 1 }));
       const next = ready(draft, form, fields, checks, numbers.save(), program.fixed);
       if ('entry' in next) return post(next.entry);
       setAsk((was) => ({ n: was.n + 1, ...('fix' in next ? { key: next.fix } : { same: true }) }));
@@ -162,7 +169,8 @@ export function usePhone({ store, now, session, line, practise, form, program, w
     intoNewShop() {
       if (!entry) return;
       if (now.link === 'ended') void run(async (l) => l.again());
-      fresh({ values: wordsOf(entry), unsure: [] }, entry.id);
+      // The next shop is not known yet, or it is this one.
+      fresh({ values: wordsOf(entry), unsure: [], shopId: now.link === 'ended' ? undefined : here() }, entry.id);
     },
     /** An entry that no shop has is a form again, so its words are not lost. The person looks and taps Save. */
     practise(newBook?: boolean) {
@@ -173,7 +181,7 @@ export function usePhone({ store, now, session, line, practise, form, program, w
       else { setDraft((was) => ({ ...was, shopId: undefined })); setMoves((n) => n + 1); }
       practise(newBook);
     },
-    changeIt: () => entry && fresh(draftOf(entry)),
+    changeIt: () => entry && fresh({ shopId: here(), ...draftOf(entry) }),
     /** Nobody could tell, or the shop gave up. It can be there all the same, so the shop is asked about the old number before anything else. */
     tryAgain() {
       if (!entry) return;
@@ -194,7 +202,7 @@ export function usePhone({ store, now, session, line, practise, form, program, w
       if (!entry) return;
       setTwice(undefined);
       if (!session.remember({ ...entry, noted })) return setTrouble('phoneFull');
-      store.set({ mine: session.mine() });
+      store.set({ mine: session.list(store.get().shopId) });
       void run(async (l) => l.look());
     },
     /** Puts what a pasted message says into the boxes. */
