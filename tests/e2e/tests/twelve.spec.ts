@@ -386,3 +386,18 @@ test('the screen saver comes to an empty desk and goes at a touch', async ({ pag
   await page.mouse.move(300, 300);
   await expect(page.locator('.saver')).toHaveCount(0);
 });
+
+test('a chosen desk has its colours at once, also after a reload and before the desk itself has come', async ({ page, shop }) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await shop.afterExample();
+  const paint = () => page.locator('.desk').evaluate((el) => { const s = getComputedStyle(el, '::before'); return [s.backgroundColor, getComputedStyle(el).getPropertyValue('--ink')]; });
+  expect(await paint()).toEqual(['rgb(134, 184, 179)', '#12263f']);
+  await page.keyboard.press('t');
+  await page.getByRole('menuitemcheckbox', { name: 'Blueprint' }).click();
+  expect(await paint()).toEqual(['rgb(42, 90, 156)', '#0f2f5e']);
+  await page.route(/\/assets\/Desk-/, () => new Promise(() => undefined)); // the desk never comes
+  await page.reload({ waitUntil: 'commit' });
+  await expect(page.locator('.desk .office')).toBeAttached();
+  await expect(page.locator('.win')).toHaveCount(0);
+  expect(await paint()).toEqual(['rgb(42, 90, 156)', '#0f2f5e']);
+});

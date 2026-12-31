@@ -187,7 +187,7 @@ it('T leads from the room to the colours of the desktop', async () => {
   await user.keyboard('t');
   expect(screen.getByRole('button', { name: 'Look' }).getAttribute('aria-expanded')).toBe('true');
   await user.click(screen.getByRole('menuitemcheckbox', { name: 'Blueprint' }));
-  expect(document.querySelector<HTMLElement>('.desk')!.style.getPropertyValue('--desk')).toBe('#2a5a9c');
+  expect(document.querySelector<HTMLElement>('.desk')!.dataset.colours).toBe('blueprint');
 });
 
 it('N opens another entry only when the last one is settled, and never throws away words that are still needed', async () => {
