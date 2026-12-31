@@ -22,6 +22,8 @@ export interface Mine {
   taken?: boolean;
   /** It went out to that shop. Without an answer nobody can say that the shop does not have it. */
   tried?: boolean;
+  /** The person read that this one was not sent, or that nobody can tell. Only then may it go away with its shop. */
+  seen?: boolean;
   /** This browser went to another shop before that one had it. */
   left?: boolean;
   kind: JobKind;
@@ -91,6 +93,7 @@ export function openSession(open: () => Store = () => localStorage, now: () => n
   if (!deviceId) write('device', (deviceId = newId()));
   const waiting = () => read<Mine[]>('waiting', []);
   const mine = () => read<Mine[]>('mine', []);
+  const outboxes = () => read<string[]>('outboxes', []);
   const unsent = (e: Mine) => !e.taken && !e.sample && (e.kind === 'add' || e.kind === 'edit');
 
   return {
@@ -145,15 +148,21 @@ export function openSession(open: () => Store = () => localStorage, now: () => n
       const add = (e: Mine) => (e.id === id ? { ...e, ...more } : e);
       return (!waiting().some((e) => e.id === id) || write('waiting', waiting().map(add))) && write('mine', mine().map(add));
     },
-    /** A new copy was opened, so the ones before it are over. What they took is gone with them. What they never took stays, to be used again. */
-    leaveOldShops: (shopId: string) => void write('mine', mine().filter((e) => !e.taken || !e.shopId || e.shopId === shopId)),
+    /** The shops before this one are over. What they took is gone with them. What they never took stays, to be used again. */
+    leaveOldShops: (shopId: string) => void write('mine', mine().filter((e) => !e.shopId || e.shopId === shopId || unsent(e))),
+    /** Somebody else may sit here next. So what an old shop never took goes too, as soon as the person has seen it and went on. */
+    dropSeen: (shopId: string) => void write('mine', mine().filter((e) => !e.shopId || e.shopId === shopId || !e.seen)),
+    /** The shops that have a database in this browser. Not every browser can list them. */
+    outboxes,
+    keepOutbox: (shopId: string) => outboxes().includes(shopId) || write('outboxes', [...outboxes(), shopId]),
+    forgetOutbox: (shopId: string) => void write('outboxes', outboxes().filter((id) => id !== shopId)),
     /** The book that these entries were typed into is thrown away. */
     empty() { write('waiting', []); write('mine', []); },
     setting: (which: string) => store.getItem(`${name}:set:${which}`),
     /** The visitor is gone. Whatever still runs for this visit writes nothing any more. Gives the names of its databases. */
     end() {
       visit.over = true;
-      const shops = [read<GuestShop | null>('shop', null)?.shopId, ...mine().map((e) => e.shopId)].filter((id) => id !== undefined);
+      const shops = [...outboxes(), read<GuestShop | null>('shop', null)?.shopId, ...mine().map((e) => e.shopId)].filter((id) => id !== undefined);
       return ['1994:practice', ...new Set(shops.map(outboxOf))];
     },
     keepSetting(which: string, value: string) { if (!visit.over) try { store.setItem(`${name}:set:${which}`, value); } catch { /* It still works for this visit. */ } },

@@ -6,7 +6,8 @@ import { live } from '../phone/live';
 import { openOutbox } from '../phone/outbox';
 import { fromDoor } from '../phone/says';
 import type { Page } from '../phone/store';
-import { UNKNOWN, type Addresses, type Mine, type Session } from '../session';
+import { outboxOf, UNKNOWN, type Addresses, type Mine, type Session } from '../session';
+import { dropDatabase } from './forget';
 import type { Line, NowStore } from './now';
 import { goesByItself, type OpenShop } from './whichShop';
 import { withPage } from './withPage';
@@ -43,6 +44,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
   let socket: ReturnType<typeof live> | undefined;
   let outbox: Awaited<ReturnType<typeof openOutbox>> | undefined;
   let closed = false;
+  let visited = false;
   let failures = 0;
   let cancel: (() => void) | undefined;
 
@@ -125,6 +127,10 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     if (now.get().link !== 'lost') now.set({ link: 'opening', quietFrom: now.get().quietFrom ?? clock.now(), askedAt: now.get().askedAt ?? clock.now() });
     try {
       shop = session.shop();
+      session.leaveOldShops(shop?.shopId ?? '');
+      if (!visited) session.dropSeen(shop?.shopId ?? '');
+      visited = true;
+      mine();
       if (!shop) {
         made ??= await api.openGuestShop();
         if (closed) return;
@@ -139,6 +145,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
       await openEntries(shop);
       if (closed) return;
       open();
+      void sweep(shop.shopId);
     } catch (error) {
       if (closed) return;
       onError(error);
@@ -147,8 +154,15 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     }
   }
 
+  /** Deletes the lines of shops that are over, when no entry of theirs is left on this page. */
+  async function sweep(shopId: string) {
+    const left = new Set([shopId, ...session.mine().map((e) => e.shopId)]);
+    for (const old of session.outboxes()) if (!left.has(old)) await dropDatabase(outboxOf(old)).then(() => session.forgetOutbox(old), onError);
+  }
+
   async function openEntries({ shopId }: GuestShop) {
     outbox?.close();
+    if (!session.keepOutbox(shopId)) throw noRoom();
     outbox = await openOutbox({
       shopId, onError, send: (job) => fresh(job.id, () => api.addJob(job)), readJob: (id) => fresh(id, () => api.readJob(id, shopId)),
       onChange: (n, answer) => { count(n); if (answer) { session.mark(answer.id, { taken: true }); answered(answer); } void refused(); },
@@ -192,7 +206,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
   /** A job that this page asked for without the form. It is remembered under its own number. */
   async function asked(kind: Mine['kind'], run: (id: string) => Promise<JobInSnapshot>, from?: Mine): Promise<string> {
     const id = crypto.randomUUID();
-    const entry: Mine = { formId: form.id, formVersion: form.version, values: {}, send: {}, ...from, id, kind, shopId: shop?.shopId, sample: undefined, noted: undefined };
+    const entry: Mine = { formId: form.id, formVersion: form.version, values: {}, send: {}, ...from, id, kind, shopId: shop?.shopId, sample: undefined, noted: undefined, seen: undefined, tried: undefined };
     if (!session.remember(entry)) throw noRoom();
     mine();
     answered(await fresh(id, () => run(id)));
