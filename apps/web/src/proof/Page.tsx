@@ -1,6 +1,10 @@
 // The /proof page. It is turned into plain HTML at build time and needs no script.
 // No number is typed here: each one comes from docs/proof/numbers.json or from the recorded save.
 import { Fragment, type ReactNode } from 'react';
+import { Example } from './CostForm.tsx';
+import { Fold } from './Fold.tsx';
+import { Guide } from './Guide.tsx';
+import { storageTable } from './limits.ts';
 import type { Done, Numbers, Says } from './numbers.ts';
 import type { Save } from './save.ts';
 import { HIGH, WIDE } from './size.ts';
@@ -131,10 +135,14 @@ export function Page({ numbers, save }: { numbers: Numbers; save: Save }) {
           <h2 id="h-limits">What does not work yet</h2>
           <ul>{numbers.limits.map((l) => <li key={l.text}>{l.text} <span><Sources of={[l.source]} /></span></li>)}</ul>
         </section>
-        <section aria-labelledby="h-other" className="limits">
-          <h2 id="h-other">What is different here</h2>
-          <p>Other tools can show an old program on a phone, and some redraw it. Mine gives you one short form, types it into the unchanged program, and says Saved only after a separate check finds the record in the program's own file.</p>
-        </section>
+        <Guide home={HOME} />
+        <Example home={HOME} example={numbers.example} />
+        <Fold title="Compare two files">
+          <p>Files never leave your browser. Choose two DBF copies with the same layout, up to <a href={at({ file: 'apps/web/src/proof/limits.ts' })}>{numbers.fileMiB} MiB and {numbers.fileCells.toLocaleString('en-US')} cells</a> each.</p>
+          <p className="not">The <a href={at({ file: 'crates/book/src/compare.rs' })}>checker</a> compares rows by position and uses the first field as the key. {storageTable.toUpperCase()} letters. No separate memo files.</p>
+          <noscript>Turn on scripts to compare files.</noscript>
+          <iframe title="Compare DBF files" loading="lazy" src="/proof/compare.html" />
+        </Fold>
       </main>
       <footer>
         <p>Every number here comes from <a href={at({ file: 'docs/proof/numbers.json' })}>one file</a>. <a href={at({ file: 'apps/web/test/proof/proof.test.ts' })}>A test</a> opens each source again and fails when the page and the source differ.</p>

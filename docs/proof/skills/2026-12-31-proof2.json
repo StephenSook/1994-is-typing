@@ -1,0 +1,17 @@
+{
+  "date": "2026-12-31",
+  "tool": "Codex",
+  "skill": "aws-amplify",
+  "skillVersion": 3,
+  "rows": [
+    "19"
+  ],
+  "commit": "471dee5f0ba78daee5afc63f2acc7946274d3bda",
+  "related": [
+    "4e1d15e57a7121cf0e8111305ae9d68ead486b41",
+    "aaf197e949834a689a4c94b46aa71c139423fd33"
+  ],
+  "used": [
+    "Gen 3 static site build for /proof/"
+  ]
+}

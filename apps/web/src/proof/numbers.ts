@@ -19,6 +19,9 @@ const Program = z.strictObject({ id: z.string(), name: z.string(), shop: z.strin
 
 export const Numbers = z.strictObject({
   about: z.string(),
+  fileMiB: z.number().positive(),
+  fileCells: z.number().int().positive(),
+  example: z.strictObject({ minutes: z.number(), cents: z.number(), full: z.number(), sleep: z.number(), total: z.number(), seconds: z.number(), duration: z.number() }),
   picture: z.strictObject({ file: z.string(), box: z.string(), screen: Says, bytes: Says, form: z.array(z.string()), licence: z.strictObject({ name: z.string(), url: z.url() }) }),
   groups: z.array(z.strictObject({ id: z.string(), heading: z.string(), entries: z.array(z.union([Done, Waiting])).min(1) })).min(1),
   programs: z.array(Program).length(4),

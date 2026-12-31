@@ -1,0 +1,12 @@
+{
+  "emulator": {
+    "price": "60 euros per user name, once",
+    "source": "https://www.vdos.info/register.html",
+    "read": "Dec 31, 2026"
+  },
+  "consultant": {
+    "price": "$5,000 to $40,000 per project",
+    "source": "https://legacytomodern.com/virtualization",
+    "read": "Dec 31, 2026"
+  }
+}
