@@ -1,0 +1,59 @@
+//! When two keys name one record.
+//!
+//! A number is compared as a number and a text as text, and the column says which one it is. For a new record the rule is
+//! stricter: its key may not even look like another one, because nobody could say later which of the two is meant.
+use crate::{Reason, reason, values};
+use contract::{Column, FormMap, Row, Table};
+
+pub fn column<'a>(t: &'a Table, name: &str) -> Result<&'a Column, Reason> {
+    t.columns.iter().find(|c| c.name == name && !name.is_empty()).ok_or_else(|| reason("key", &t.file, "the key column is missing"))
+}
+
+/// `+023`, `23.0` and `23` are one number. None when it is no number, like the stars of a number that did not fit.
+fn number(s: &str) -> Option<String> {
+    let s = s.trim();
+    let digits = s.strip_prefix(['-', '+']).unwrap_or(s);
+    let (whole, part) = digits.split_once('.').unwrap_or((digits, ""));
+    if whole.len() + part.len() == 0 || !whole.bytes().chain(part.bytes()).all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    let (whole, part) = (whole.trim_start_matches('0'), part.trim_end_matches('0'));
+    let minus = if s.starts_with('-') && !(whole.is_empty() && part.is_empty()) { "-" } else { "" };
+    Some(format!("{minus}{whole}.{part}"))
+}
+
+fn is_number(c: &Column) -> bool {
+    !matches!(c.kind.as_str(), "C" | "D" | "L" | "M" | "text" | "text-nul" | "text-len" | "padding")
+}
+
+/// The key is a number to the program. The cash register keeps its stock numbers as text, but its index marks each item
+/// by the value of the number, so there a zero in front makes no other item.
+fn by_value(file: &str, c: &Column) -> bool {
+    is_number(c) || values::is_stock(file, c)
+}
+
+/// One name for every way to write this key. Every question about "the same record" goes through here.
+pub fn identity(file: &str, c: &Column, key: &str) -> String {
+    number(key).filter(|_| by_value(file, c)).unwrap_or_else(|| key.to_owned())
+}
+
+/// What a person, or the index of a program, can take for the same key: another case, or spaces at the ends.
+fn looks(file: &str, c: &Column, key: &str) -> String {
+    let name = identity(file, c, key);
+    if by_value(file, c) { name } else { name.trim().to_uppercase() }
+}
+
+/// The key of a new row belongs to nobody else, and its bytes are the ones that the program itself would write.
+pub fn is_new(before: &Table, map: &FormMap, c: &Column, new: &Row) -> Result<(), Reason> {
+    let wanted = looks(&before.file, c, &new.key);
+    if before.live().any(|r| r.number == new.number || looks(&before.file, c, &r.key) == wanted) {
+        return Err(reason("key", &before.file, "another record has this key, or one that looks the same"));
+    }
+    let raw = new.values.get(&c.name).ok_or_else(|| reason("key", &before.file, "the new key cannot be read"))?;
+    let as_written = !is_number(c) || values::plain_number(raw, c.places);
+    let same_bytes = values::stored(c, map, raw).is_none_or(|(_, whole)| new.bytes.get(&c.name) == Some(&text::raw_hex(&whole)));
+    if !as_written || !same_bytes {
+        return Err(reason("key", &before.file, "the new key is not written as the program writes it"));
+    }
+    Ok(())
+}

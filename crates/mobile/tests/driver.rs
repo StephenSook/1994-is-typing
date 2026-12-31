@@ -427,6 +427,78 @@ fn a_window_over_the_boxes_is_seen() {
     }
 }
 
+/// The question is answered and gone. The rest of the form is still the one we know, or no key leaves.
+#[test]
+fn after_an_answer_the_form_is_proven_again() {
+    for (row, col, words) in
+        [(23, 14, "Disco cheio"), (22, 5, "Disco cheio"), (2, 4, "Disco"), (4, 40, "x"), (19, 30, "Erro 5"), (15, 24, "7")]
+    {
+        let mut s = session();
+        let mut old = Program::new();
+        until(&mut s, &mut old, |old| old.at == At::Fill(1));
+        assert_eq!(old.keys.last(), Some(&Key::Text("S".into())));
+        let action = settled_end(&mut s, &with_words(&old.screen(), row, col, words));
+        assert!(matches!(&action, Action::NeedsPerson(stop) if !stop.save_was_pressed), "{row} {words} {action:?}");
+    }
+    // The form as it was, with the patterns that the program draws now, gets the name.
+    let mut s = session();
+    let mut old = Program::new();
+    until(&mut s, &mut old, |old| old.at == At::Fill(1));
+    assert_eq!(key(&settled(&mut s, &old.screen())), Some(Key::Text(values()["name"].clone())));
+}
+
+/// A full box asks at once, without Enter. After the answer the help line comes back that stood there before the question.
+#[test]
+fn the_line_under_a_question_may_come_back() {
+    let mut some = values();
+    some.insert("code".into(), "12345".into());
+    let mut s = Session::start(map(), job(&some), Mode::OldPc, walk()).unwrap();
+    let mut old = Program::new();
+    until(&mut s, &mut old, |old| old.at == At::Code);
+    let help: String = old.screen().text().split('\n').nth(23).unwrap().to_owned();
+    assert!(help.contains("Retorna"));
+    until(&mut s, &mut old, |old| old.keys.last() == Some(&Key::Text("12345".into())));
+    old.press(&enter()); // the program does this by itself
+    until(&mut s, &mut old, |old| old.at == At::Fill(1));
+    let screen = with_words(&old.screen(), 23, 0, &help);
+    assert_eq!(key(&settled(&mut s, &screen)), Some(Key::Text(values()["name"].clone())));
+}
+
+/// Right after an answer the program may draw its patterns. One key later the form is the known one again, and an empty
+/// box that changes then was changed by something else.
+#[test]
+fn an_empty_box_may_change_only_right_after_an_answer() {
+    let mut s = session();
+    let mut old = Program::new();
+    until(&mut s, &mut old, |old| old.at == At::Fill(2));
+    let action = settled_end(&mut s, &with_words(&old.screen(), 12, 22, "         "));
+    assert!(matches!(&action, Action::NeedsPerson(stop) if stop.why == Why::WrongPlace), "{action:?}");
+}
+
+/// After the save the program shows its question on the form, then the menu that this session saw at the start.
+#[test]
+fn after_the_save_every_key_needs_a_screen_we_know() {
+    for (at, row) in [(At::GoOn, 22), (At::GoOn, 4), (At::Menu, 23), (At::Menu, 22), (At::Menu, 12)] {
+        let mut s = session();
+        let mut old = Program::new();
+        until(&mut s, &mut old, |old| old.at == at && !old.book.is_empty());
+        let sent = old.keys.len();
+        let strange = with_words(&old.screen(), row, 30, "Disco cheio");
+        for _ in 0..QUIET * 3 {
+            assert_eq!(s.see(Look::Clear(&strange)), Action::Wait, "{at:?} {row}");
+        }
+        // It was only a message in between. The next key goes out when it is gone.
+        assert!(key(&settled(&mut s, &old.screen())).is_some());
+        assert_eq!(old.keys.len(), sent);
+        // When it stays, a person is asked.
+        let mut s = session();
+        let mut old = Program::new();
+        until(&mut s, &mut old, |old| old.at == at && !old.book.is_empty());
+        let end = (0..=PATIENCE).map(|_| s.see(Look::Clear(&strange))).last().unwrap();
+        assert!(matches!(end, Action::NeedsPerson(Stop { why: Why::UnknownScreen, save_was_pressed: true, .. })), "{end:?}");
+    }
+}
+
 /// Any moment of any job, and one thing wrong on the screen: no key leaves, however long it stays.
 #[test]
 fn no_key_leaves_while_something_is_wrong() {
@@ -438,7 +510,8 @@ fn no_key_leaves_while_something_is_wrong() {
         seed as usize % n
     };
     let mut tried = std::collections::BTreeMap::new();
-    for round in 0..600 {
+    let mut moments = std::collections::BTreeMap::new();
+    for round in 0..800 {
         let mut some = values();
         for k in ["address", "phone", "rg", "cic", "birthday"] {
             if next(2) == 0 {
@@ -462,9 +535,12 @@ fn no_key_leaves_while_something_is_wrong() {
         }
         let clean = old.screen();
         let in_form = matches!(old.at, At::Fill(_) | At::Date | At::IsRight);
-        let after_answer = old.keys.last() == Some(&Key::Text("S".into()));
+        // The very first screen of a program is new to us. From then on every line outside the boxes is known.
+        let first_screen = old.keys.is_empty();
+        let asks = matches!(old.at, At::IsNew | At::IsRight | At::GoOn);
         let (row, col) = (next(25) as u8, next(50) as u8);
-        let kind = round % 6;
+        // Every third round is about a strange line.
+        let kind = [0, 1, 5, 2, 3, 5, 4, 5][round % 8];
         // The line of the program's own question, which other words on it may hide.
         let row = if row == 23 { 22 } else { row };
         // On the way to the form no question of the map is ours yet. Later only the save question is never answered early.
@@ -476,7 +552,12 @@ fn no_key_leaves_while_something_is_wrong() {
             3 if in_form => with_words(&clean, 6, 25 + next(10) as u8, "#"),
             // The code and the name are there from the second box on.
             4 if matches!(old.at, At::Fill(2..) | At::Date | At::IsRight) => with_words(&clean, 8 + next(2) as u8, 23 + next(3) as u8, "#"),
-            5 if in_form && !after_answer => with_words(&clean, [2, 4, 19, 21, 22][next(5)], col, "Disco cheio"),
+            5 if !first_screen => {
+                *moments.entry(format!("{:?} {}", old.at, old.book.len())).or_insert(0) += 1;
+                // The line of a question that stands there belongs to the question.
+                let lines = [2, 4, 5, 19, 21, 22, 23];
+                with_words(&clean, lines[next(if asks { 6 } else { 7 })], col, ["Disco cheio", "Aguarde", "x"][next(3)])
+            }
             _ => continue,
         };
         if bad == clean {
@@ -485,10 +566,14 @@ fn no_key_leaves_while_something_is_wrong() {
         *tried.entry(kind).or_insert(0) += 1;
         for _ in 0..QUIET * 3 {
             let action = s.see(Look::Clear(&bad));
-            assert!(key(&action).is_none(), "kind {kind} at {:?}: {action:?}\n{}", old.at, bad.text());
+            assert!(key(&action).is_none(), "round {round} kind {kind} at {:?}: {action:?}\n{}", old.at, bad.text());
         }
     }
-    println!("{tried:?}");
+    println!("{tried:?} {moments:?}");
+    // The strange line came right after the answer, on the way through the boxes, and after the save.
+    for at in ["IsNew 0", "Fill(1) 0", "Fill(5) 0", "IsRight 0", "GoOn 1", "Menu 1", "Code 1"] {
+        assert!(moments.get(at).is_some_and(|n| *n > 3), "{at} {moments:?}");
+    }
     assert!(tried.len() == 6 && tried.values().all(|n| *n > 30), "{tried:?}");
 }
 

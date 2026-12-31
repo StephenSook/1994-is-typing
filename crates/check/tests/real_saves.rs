@@ -2,7 +2,7 @@ mod saves;
 
 use check::{Input, book_sha, check};
 use contract::BookSource;
-use saves::replay;
+use saves::{edited, replay};
 
 const STOCK: &str = "KEYSHOP.TBL";
 const NEW: usize = 977 * 120;
@@ -305,52 +305,6 @@ fn a_date_in_an_old_row_is_not_a_side_change() {
     assert_eq!(refused(&input, &parent, &after), "rows");
 }
 
-/// One letter of the address in the saved record is corrected.
-fn edited() -> (Input, BookSource, BookSource) {
-    let (add, _, parent) = replay("sccv");
-    let old = "RUA DO EXEMPLO, 7";
-    let new = "RUA DO EXEMPLO, 9";
-    let form: serde_json::Value = serde_json::from_str(include_str!("../../../programs/sccv/form.json")).expect("form");
-    let fields: Vec<contract::Field> = serde_json::from_value(form["fields"].clone()).expect("fields");
-    let book = book::read_book(&parent).expect("parent");
-    let row = book.tables[0].rows.last().expect("saved row");
-    let seen = fields
-        .iter()
-        .filter(|f| f.hidden_for.is_empty())
-        .map(|f| (f.key.clone(), check::display(&f.rule, &row.values[&f.rule.column]).expect("shown")))
-        .collect();
-    let mut after = parent.clone();
-    let data = after.files.get_mut("CVBCLIEN.DBF").expect("table");
-    let at = data.windows(old.len()).rposition(|w| w == old.as_bytes()).expect("address");
-    data[at..at + new.len()].copy_from_slice(new.as_bytes());
-    let mut i = serde_json::to_value(&add).expect("input");
-    let bytes: String = new.bytes().map(|b| format!("{b:02x}")).collect();
-    i["fields"] = form["fields"].clone();
-    i["rowVersion"] = 1.into();
-    i["parentSha"] = book_sha(&parent.files).into();
-    i["job"]["kind"] = "edit".into();
-    i["job"]["values"] = serde_json::json!({ "address": new });
-    i["job"]["editsRow"] = serde_json::json!({ "key": "23", "rowVersion": 1, "seenHash": check::seen_hash(&seen) });
-    let d = i["draft"].as_object_mut().expect("draft");
-    d.remove("oldRowsSame");
-    for (k, v) in [
-        ("kind", "edit".into()),
-        ("otherRowsSame", true.into()),
-        ("sha", book_sha(&after.files).into()),
-        ("rowsBefore", d["rowsAfter"].clone()),
-        ("otherFilesChanged", serde_json::json!([])),
-    ] {
-        d.insert(k.into(), v);
-    }
-    for k in ["asked", "found", "screenReadback"] {
-        d.insert(k.into(), serde_json::json!({ "address": new }));
-    }
-    for k in ["askedBytes", "foundBytes"] {
-        d.insert(k.into(), serde_json::json!({ "address": bytes }));
-    }
-    (serde_json::from_value(i).expect("edit"), parent, after)
-}
-
 #[test]
 fn an_edit_changes_one_box_of_one_row() {
     let (input, parent, after) = edited();
@@ -361,7 +315,8 @@ fn an_edit_changes_one_box_of_one_row() {
         let mut other = after.clone();
         let data = other.files.get_mut("CVBCLIEN.DBF").expect("table");
         assert_eq!(&data[at..at + 7], b"2026123");
-        data[at + 7] = b'2';
+        // Another day that exists: the 30th in place of the 31st, or the other way round.
+        data[at + 7] ^= 1;
         // The program may date the row it edits. It may not touch the date of anybody else.
         if row == 22 {
             let mut own = input.clone();
@@ -377,4 +332,43 @@ fn an_edit_changes_one_box_of_one_row() {
     let at = data.windows(8).rposition(|w| w == b"CAMPINAS").expect("city");
     data[at] = b'K';
     assert_eq!(refused(&input, &parent, &other), "field");
+}
+
+/// Nobody asked for these columns. A byte that is no letter cannot be read, and that is not the same as empty.
+#[test]
+fn a_new_row_has_no_value_that_nobody_asked_for() {
+    let (input, parent, after) = replay("camera3");
+    let row = parent.files["SOCIOS.DBF"].len() - 1;
+    // The number of films, the day of the last one, and the credit. The program writes 0, nothing and 0.
+    let cases: [(usize, &[u8; 3], &[u8; 3], &str); 5] = [
+        (286, b"  0", b"  7", "field"),
+        (286, b"  0", b" 0 ", "field"),
+        (289, b"   ", b"  \x01", "file"),
+        (289, b"   ", b"202", "field"),
+        (297, b"  0", b" 90", "field"),
+    ];
+    for (at, was, bad, why) in cases {
+        let mut other = after.clone();
+        let cell = &mut other.files.get_mut("SOCIOS.DBF").expect("members")[row + at..row + at + 3];
+        assert_eq!(cell, was, "{at}");
+        cell.copy_from_slice(bad);
+        assert_eq!(refused(&input, &parent, &other), why, "{at} {bad:?}");
+    }
+    let (input, parent, mut after) = replay("sccv");
+    let day = &mut after.files.get_mut("CVBCLIEN.DBF").expect("customers")[4334 + 149..4334 + 157];
+    assert_eq!(day, b"20261231");
+    day.copy_from_slice(b"20261331");
+    assert_eq!(refused(&input, &parent, &after), "field");
+}
+
+#[test]
+fn a_side_file_is_not_gone_and_not_cut() {
+    for (id, file) in [("sccv", "CVICLI1.NTX"), ("dhpos", "POLE.DAT"), ("kiosk-1", "KUNDEN.IDX"), ("marjan-1", "DISKNRS.DBF")] {
+        let (input, parent, mut after) = replay(id);
+        let size = parent.files[file].len();
+        after.files.get_mut(file).expect("file").truncate(size - 1);
+        assert_eq!(refused(&input, &parent, &after), "side", "{file} is cut");
+        after.files.remove(file);
+        assert_eq!(refused(&input, &parent, &after), "side", "{file} is gone");
+    }
 }
