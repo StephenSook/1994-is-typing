@@ -1,0 +1,160 @@
+import { ClientMessage, DoorAnswer, LiveEvent, type Door, type Key } from '@1994/contract';
+import { initial, receive, reconnect, type Page } from './store';
+
+type Socket = Pick<WebSocket, 'onmessage' | 'onclose' | 'onerror' | 'send' | 'close'>;
+type SocketClass = new (url: string, protocols?: string | string[]) => Socket;
+
+interface Options {
+  shopId: string;
+  door: () => Promise<DoorAnswer>;
+  Socket: SocketClass;
+  clock: { now: () => number; later: (ms: number, run: () => Promise<void>) => () => void };
+  onPage?: (page: Page) => void;
+  onDoor?: (answer: DoorAnswer) => void;
+  onError?: (error: unknown) => void;
+  connect?: (Socket: SocketClass, door: Door) => Socket;
+}
+
+/** AWS reads the key and the port from the socket's protocol list, so neither is ever in an address or a log. */
+function open8080(Socket: SocketClass, { url, token, port }: Door) {
+  return new Socket(url, ['lambda-microvms', `lambda-microvms.authentication.${token}`, `lambda-microvms.port.${port}`]);
+}
+
+function parse(data: unknown) {
+  if (typeof data !== 'string') return;
+  try {
+    return LiveEvent.safeParse(JSON.parse(data)).data;
+  } catch {
+    return;
+  }
+}
+
+export function live(options: Options) {
+  const { clock, Socket } = options;
+  let page = initial(options.shopId);
+  let socket: Socket | undefined;
+  let closed = false;
+  let failures = 0;
+  let badMessages = 0;
+  let cancel: (() => void) | undefined;
+  let generation = 0;
+  let cancelAsk: (() => void) | undefined; // set while a new snapshot is on its way
+  let lease = 0;
+  let pressed = 0;
+
+  function update(next: Page) {
+    page = next;
+    options.onPage?.(page);
+  }
+
+  function disconnect() {
+    generation++;
+    cancel?.();
+    cancelAsk?.();
+    cancel = cancelAsk = undefined;
+    const old = socket;
+    socket = undefined;
+    old?.close();
+  }
+
+  function schedule(ms: number) {
+    const id = generation;
+    cancel = clock.later(ms, async () => {
+      if (id === generation && !closed) await open();
+    });
+  }
+
+  function retry() {
+    disconnect();
+    update(reconnect(page));
+    if (!closed) schedule(Math.min(30000, 500 * 2 ** failures++));
+  }
+
+  /** false = it did not go out. A dead line starts again by itself. */
+  function send(message: ClientMessage) {
+    if (!socket) return false;
+    try {
+      socket.send(JSON.stringify(ClientMessage.parse(message)));
+      return true;
+    } catch {
+      retry();
+      return false;
+    }
+  }
+
+  function askSnapshot() {
+    if (cancelAsk || !send({ t: 'need_snapshot' })) return;
+    const id = generation;
+    cancelAsk = clock.later(5000, async () => { if (id === generation && !closed) retry(); });
+  }
+
+  function message(current: Socket, data: unknown) {
+    const event = parse(data);
+    if (!event || event.shopId !== options.shopId) {
+      badMessages++;
+      return;
+    }
+    const requested = page.needFullScreen && page.seq !== 0;
+    const next = receive(page, event, clock.now());
+    if (next === page) return;
+    update(next);
+    if (socket !== current) return;
+    // A machine that is going down cannot answer. Ask the door for the next one.
+    if (event.t === 'power' && event.state !== 'on') return retry();
+    if (next.needSnapshot) return askSnapshot();
+    if (event.t === 'snapshot') {
+      failures = 0;
+      cancelAsk?.();
+      cancelAsk = undefined;
+    }
+    if (next.needFullScreen && !requested) send({ t: 'need_full_screen' });
+  }
+
+  async function open() {
+    disconnect();
+    const id = generation;
+    if (page.seq) update(reconnect(page));
+    try {
+      const answer = DoorAnswer.parse(await options.door());
+      if (closed || id !== generation) return;
+      options.onDoor?.(answer);
+      if (closed || answer.source === 'practice' || answer.source === 'old_pc' || answer.source === 'old_app') return;
+      if (answer.source !== 'aws') return schedule(answer.retryAfterSeconds * 1000);
+      const endsAt = Date.parse(answer.endsAt);
+      const remaining = endsAt - clock.now();
+      if (remaining <= 0) return retry();
+      const current = (options.connect ?? open8080)(Socket, answer);
+      socket = current;
+      current.onmessage = e => {
+        if (socket !== current) return;
+        // A sleeping phone may receive buffered messages before the renewal timer runs.
+        if (clock.now() >= endsAt) return retry();
+        message(current, e.data);
+      };
+      current.onclose = current.onerror = () => { if (socket === current) retry(); };
+      schedule(remaining - Math.min(30000, remaining / 2));
+    } catch (error) {
+      if (closed || id !== generation) return;
+      retry();
+      options.onError?.(error);
+    }
+  }
+
+  return {
+    ready: open(),
+    get page() { return page; },
+    get badMessages() { return badMessages; },
+    send,
+    /** One key for the old program. Only the person who holds the keyboard has a lease, and each press has its number. */
+    press(press: Key) {
+      const { keyboard } = page;
+      if (keyboard?.holder !== 'person' || !keyboard.mine) return false;
+      if (keyboard.lease !== lease) [lease, pressed] = [keyboard.lease, 0];
+      return send({ t: 'press', jobId: keyboard.jobId, lease, n: ++pressed, press });
+    },
+    close() {
+      closed = true;
+      disconnect();
+    },
+  };
+}

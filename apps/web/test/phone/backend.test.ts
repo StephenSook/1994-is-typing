@@ -1,0 +1,130 @@
+import { expect, it, vi } from 'vitest';
+import { CloudJob, DoorRequest, CutAnswer, GuestShop, RecordRow, UndoPreview } from '@1994/contract';
+import { backend } from '../../src/phone/backend';
+import { add, snapshot, recorded } from './recorded';
+
+const session = DoorRequest.parse(recorded('requests/door'));
+const guest = GuestShop.parse(recorded('requests/guest-shop'));
+const job = snapshot.jobs.find(j => j.id === add.id)!;
+const row = RecordRow.parse(recorded('shapes/record-row'));
+const cut = CutAnswer.parse(recorded('requests/cut-answer'));
+function setup() {
+  const rpc = vi.fn(async (_name: string, _args: object): Promise<{ data: unknown; error: null | { code: string } }> =>
+    ({ data: job, error: null }));
+  const request = vi.fn(async (_url: string, _init: RequestInit) => Response.json(recorded('requests/wake-answer')));
+  const api = backend({ gate: '/gate', session, rpc, request });
+  return { api, request, rpc };
+}
+
+it('uses the installed SDK for a real RPC request with a test transport', async () => {
+  const transport = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json(guest));
+  const api = backend({ gate: '/gate', url: 'https://db.example.org', publishableKey: 'hpk_v1.local' });
+  expect(await api.openGuestShop()).toEqual(guest);
+  expect(transport.mock.calls.some(([url]) => String(url).includes('/rest/rpc/open_guest_shop'))).toBe(true);
+});
+it('opens a guest shop once and uses the returned credential for later calls', async () => {
+  const { api, rpc } = setup();
+  rpc.mockResolvedValueOnce({ data: guest, error: null });
+  expect(await api.openGuestShop()).toEqual(guest);
+  expect(rpc).toHaveBeenCalledWith('open_guest_shop', {});
+  expect(await api.addJob(add)).toEqual(job);
+  expect(rpc).toHaveBeenCalledWith('add_job', { job: add, guest_credential: guest.guestCredential });
+});
+it('rejects a practice or cross-shop request before contact', async () => {
+  const { api, rpc } = setup();
+  await expect(api.addJob(recorded('requests/practice-add') as CloudJob)).rejects.toThrow();
+  await expect(api.addJob({ ...add, shopId: crypto.randomUUID() })).rejects.toThrow();
+  expect(rpc).not.toHaveBeenCalled();
+});
+it('reads only checked jobs and rows and reports a sleeping database', async () => {
+  const { api, rpc } = setup();
+  expect(await api.readJob(job.id)).toEqual(job);
+  rpc.mockResolvedValueOnce({ data: [row], error: null });
+  expect(await api.findRecords(row.formId, 'Maria')).toEqual([row]);
+  rpc.mockResolvedValueOnce({ data: [{ ...row, hash: '?' }], error: null });
+  await expect(api.findRecords(row.formId, '')).rejects.toThrow();
+  rpc.mockResolvedValueOnce({ data: { ...job, state: 'saved' }, error: null });
+  await expect(api.readJob(job.id)).rejects.toThrow();
+  rpc.mockResolvedValueOnce({ data: job, error: { code: 'DB_UNAVAILABLE' } });
+  await expect(api.addJob(add)).rejects.toMatchObject({ code: 'DB_UNAVAILABLE' });
+  await expect(api.readJob(crypto.randomUUID())).rejects.toThrow();
+});
+it('maps each new request to its named function with the same id', async () => {
+  const { api, rpc } = setup();
+  const preview = UndoPreview.parse(recorded('shapes/undo-preview'));
+  rpc.mockResolvedValueOnce({ data: preview, error: null });
+  expect(await api.previewUndo(preview.targetJobId, preview.expectedHead)).toEqual(preview);
+  rpc.mockResolvedValueOnce({ data: preview, error: null });
+  await expect(api.previewUndo(crypto.randomUUID(), preview.expectedHead)).rejects.toThrow();
+  const ask = { request_id: job.id, guest_credential: session.guestCredential };
+  for (const kind of ['undo', 'restore', 'desk', 'edit'] as const) {
+    rpc.mockResolvedValueOnce({ data: { ...job, kind }, error: null });
+    switch (kind) {
+      case 'undo':
+        await api.requestUndo(job.id, preview.previewId);
+        expect(rpc).toHaveBeenCalledWith('request_undo', { ...ask, preview_id: preview.previewId });
+        break;
+      case 'restore':
+        await api.restoreCopy(job.id, 0, snapshot.headRev);
+        expect(rpc).toHaveBeenCalledWith('restore_copy', { ...ask, rev: 0, expected_head: snapshot.headRev });
+        break;
+      case 'desk':
+        await api.takeKeyboard(job.id);
+        expect(rpc).toHaveBeenCalledWith('take_keyboard', ask);
+        break;
+      case 'edit':
+        await api.keepMine(job.id, add.deviceId, row.rowVersion, row.hash);
+        expect(rpc).toHaveBeenCalledWith('keep_mine', { ...ask, job_id: add.deviceId, row_version: row.rowVersion, seen_hash: row.hash });
+        break;
+    }
+  }
+});
+it.each([['aws', 200], ['old-pc', 200], ['starting', 202], ['database', 202], ['wait', 202], ['old-app', 426], ['practice', 503]] as const)('checks %s Door responses', async (source, status) => {
+  const { api, request } = setup();
+  const value = recorded('requests/door-answer-' + source);
+  request.mockResolvedValueOnce(Response.json(value, { status }));
+  expect(await api.door()).toEqual(value);
+  expect(request).toHaveBeenCalledWith('/gate/door', expect.objectContaining({ method: 'POST', body: JSON.stringify(session) }));
+  request.mockResolvedValueOnce(Response.json(value, { status: 403 }));
+  await expect(api.door()).rejects.toThrow();
+});
+it('asks the Gatekeeper for power status and checks the cut number', async () => {
+  const { api, request } = setup();
+  request.mockResolvedValueOnce(Response.json(cut));
+  expect(await api.cut('typing', job.id)).toEqual(cut);
+  const status = recorded('requests/cut-status');
+  request.mockResolvedValueOnce(Response.json(status));
+  expect(await api.cutStatus(cut.cutId)).toEqual(status);
+  expect(request).toHaveBeenCalledWith('/gate/cut/' + cut.cutId, expect.objectContaining({ method: 'GET' }));
+  request.mockResolvedValueOnce(Response.json(status));
+  await expect(api.cutStatus(crypto.randomUUID())).rejects.toThrow();
+});
+it('wakes only once per accepted job and allows a separate page wake', async () => {
+  const { api, request } = setup();
+  await Promise.all([api.addJob(add), api.addJob(add)]);
+  await api.wake(add.id);
+  expect(request).toHaveBeenCalledOnce();
+  expect(JSON.parse(String(request.mock.calls[0]![1].body))).toEqual({ shopId: session.shopId, guestCredential: session.guestCredential, jobId: add.id });
+  await api.wake();
+  expect(request).toHaveBeenCalledTimes(2);
+});
+it('a missed wake retries without adding the job twice', async () => {
+  vi.useFakeTimers();
+  try {
+    const { api, request, rpc } = setup();
+    request.mockRejectedValueOnce(Error('offline'));
+    expect(await api.addJob(add)).toEqual(job);
+    await vi.runOnlyPendingTimersAsync();
+    expect(request).toHaveBeenCalledTimes(2);
+    expect(rpc).toHaveBeenCalledOnce();
+    await api.wake(job.id);
+    expect(request).toHaveBeenCalledTimes(2);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+it('rejects a row returned for a different form', async () => {
+  const { api, rpc } = setup();
+  rpc.mockResolvedValueOnce({ data: [row], error: null });
+  await expect(api.findRecords('another', '')).rejects.toThrow();
+});

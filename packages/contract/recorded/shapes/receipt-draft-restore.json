@@ -9,6 +9,7 @@
       "CVICLIEN.NTX"
     ],
     "kind": "restore",
-    "sameAsRev": 3
+    "sameAsRev": 3,
+    "place": "cloud"
   }
 }

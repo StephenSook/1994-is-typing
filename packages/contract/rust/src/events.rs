@@ -149,7 +149,8 @@ pub enum Said {
 }
 
 /// Everything the machine tells a page. `seq` counts per connection. A gap asks for a new snapshot.
-/// An older fence is ignored.
+/// An older fence is ignored. After every snapshot come one full screen, one keyboard event, and the box
+/// events of the running job so far. Screens and bytes go only to a page whose door says it sees everything.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LiveEvent {
@@ -180,9 +181,13 @@ impl Checked for LiveEvent {
     fn problems(&self) -> Vec<String> {
         let mut r = Rules::new();
         r.uuid(&self.shop_id).need(self.fence > 0 && self.seq > 0, "fence and seq start at 1");
+        if let Said::Screen { cursor, .. } = &self.said {
+            r.need(cursor.0 < 50 && cursor.1 < 80, "the cursor is off the screen");
+        }
         match &self.said {
-            Said::Snapshot { jobs, .. } => {
+            Said::Snapshot { jobs, head_rev, .. } => {
                 for j in jobs {
+                    r.need(j.receipt.as_ref().is_none_or(|v| v.rev <= *head_rev), "a receipt from after the head");
                     r.uuid(&j.id);
                     job_rules(&mut r, j.state, j.queue_position, j.receipt.as_ref());
                 }
@@ -213,8 +218,8 @@ impl Checked for LiveEvent {
             Said::Box { job_id, key, .. } => {
                 r.uuid(job_id).need(!key.is_empty(), "which box");
             }
-            Said::Job { id, state, queue_position, receipt, .. } => {
-                r.uuid(id);
+            Said::Job { id, state, queue_position, receipt, head_rev, .. } => {
+                r.uuid(id).need(receipt.as_ref().is_none_or(|v| v.rev <= *head_rev), "a receipt from after the head");
                 job_rules(&mut r, *state, *queue_position, receipt.as_ref());
             }
             Said::Record { op, hash, values, .. } => {
@@ -245,17 +250,18 @@ impl Checked for LiveEvent {
 pub enum ClientMessage {
     /// A job is waiting.
     Look,
+    /// After a gap in seq.
+    NeedSnapshot,
     NeedFullScreen,
-    TakeKeyboard {
-        request_id: String,
-    },
     GiveKeyboard {
         job_id: String,
         lease: u32,
     },
+    /// `n` counts the presses of this lease, so a repeated message types once.
     Press {
         job_id: String,
         lease: u32,
+        n: u32,
         press: Key,
     },
     Learn {
@@ -266,16 +272,13 @@ impl Checked for ClientMessage {
     fn problems(&self) -> Vec<String> {
         let mut r = Rules::new();
         match self {
-            Self::TakeKeyboard { request_id } => {
-                r.uuid(request_id);
-            }
             Self::GiveKeyboard { job_id, .. } => {
                 r.uuid(job_id);
             }
-            Self::Press { job_id, press, .. } => {
-                r.uuid(job_id).also(press.problems());
+            Self::Press { job_id, press, n, .. } => {
+                r.need(*n > 0, "presses count from 1").uuid(job_id).also(press.problems());
             }
-            Self::Look | Self::NeedFullScreen | Self::Learn { .. } => {}
+            Self::Look | Self::NeedSnapshot | Self::NeedFullScreen | Self::Learn { .. } => {}
         }
         r.done()
     }

@@ -1,0 +1,162 @@
+import { createClient } from '@aws-amplifygen3/backend-client-js';
+import {
+  CloudJob, CONTRACT_VERSION, CutAnswer, CutRequest, CutStatus, DoorAnswer, DoorRequest,
+  GuestShop, JobInSnapshot, RecordRow, UndoPreview, WakeAnswer, WakeRequest, type JobKind,
+} from '@1994/contract';
+
+type Rpc = (name: string, args: Record<string, unknown>) =>
+  PromiseLike<{ data: unknown; error: { code: string } | null }>;
+
+type Config = {
+  gate: string;
+  session?: DoorRequest;
+  request?: (url: string, init: RequestInit) => Promise<Response>;
+  onWakeError?: (error: unknown) => void;
+} & ({ url: string; publishableKey: string; rpc?: never } | { rpc: Rpc });
+
+const DOOR_STATUS = { aws: 200, old_pc: 200, starting: 202, wait: 202, old_app: 426, practice: 503 };
+
+function database(config: Config): Rpc {
+  if (config.rpc) return config.rpc;
+  const client = createClient(config.url, config.publishableKey);
+  return (name, args) => client.rpc(name, args);
+}
+
+export function backend(config: Config) {
+  const rpc = database(config);
+  let session = config.session && DoorRequest.parse(config.session);
+  const request = config.request ?? fetch;
+  const gate = config.gate.replace(/\/$/, '');
+  const wakes = new Map<string, Promise<WakeAnswer>>();
+  const retries = new Map<string, ReturnType<typeof setTimeout>>();
+
+  function stopWakes() {
+    for (const timer of retries.values()) clearTimeout(timer);
+    retries.clear();
+    wakes.clear();
+  }
+
+  function current() {
+    if (!session) throw Error('Open a shop first');
+    return session;
+  }
+
+  /** Who is asking. The door also needs the contract number, the other calls do not. */
+  function who() {
+    const { shopId, guestCredential } = current();
+    return { shopId, guestCredential };
+  }
+
+  async function call(name: string, args: Record<string, unknown>) {
+    if (name !== 'open_guest_shop') {
+      const guest = current().guestCredential;
+      if (guest) args = { ...args, guest_credential: guest };
+    }
+    const { data, error } = await rpc(name, args);
+    if (error) throw Object.assign(Error('Database request failed'), { code: error.code });
+    return data;
+  }
+
+  async function gateCall(path: string, body?: unknown) {
+    const headers = new Headers();
+    if (body) headers.set('Content-Type', 'application/json');
+    else if (current().guestCredential) headers.set('X-Guest-Credential', current().guestCredential!);
+    const response = await request(gate + path, {
+      method: body ? 'POST' : 'GET', headers, body: JSON.stringify(body),
+      credentials: 'include', cache: 'no-store', redirect: 'error',
+    });
+    if (!response.ok && !(path === '/door' && [426, 503].includes(response.status))) {
+      throw Object.assign(Error('Gatekeeper request failed'), { status: response.status });
+    }
+    return response;
+  }
+
+  function sendWake(jobId?: string, delay = 1000): Promise<WakeAnswer> {
+    const body = WakeRequest.parse({ ...who(), jobId });
+    const pending = jobId && wakes.get(jobId);
+    if (pending) return pending;
+    const sent = gateCall('/wake', body).then(async r => WakeAnswer.parse(await r.json())).catch(error => {
+      if (jobId && wakes.get(jobId) === sent) {
+        wakes.delete(jobId);
+        if (!error.status || error.status >= 500 || error.status === 429) {
+          retries.set(jobId, setTimeout(() => {
+            retries.delete(jobId);
+            void sendWake(jobId, Math.min(60000, delay * 2)).catch(() => undefined);
+          }, delay));
+        }
+      }
+      config.onWakeError?.(error);
+      throw error;
+    });
+    if (jobId) wakes.set(jobId, sent);
+    return sent;
+  }
+
+  async function job(name: string, args: Record<string, unknown>, id: string, kind?: JobKind) {
+    const answer = JobInSnapshot.parse(await call(name, args));
+    if (answer.id !== id || (kind && answer.kind !== kind)) throw Error('Wrong job');
+    if (answer.receipt && (answer.receipt.jobId !== id || answer.receipt.kind !== answer.kind)) throw Error('Wrong receipt');
+    // A failed wake must not put an accepted job back on the phone.
+    if (kind && answer.state === 'waiting') void sendWake(id).catch(() => undefined);
+    return answer;
+  }
+
+  return {
+    async openGuestShop() {
+      const guest = GuestShop.parse(await call('open_guest_shop', {}));
+      stopWakes();
+      session = { contract: CONTRACT_VERSION, shopId: guest.shopId, guestCredential: guest.guestCredential };
+      return guest;
+    },
+    async addJob(body: CloudJob) {
+      const value = CloudJob.parse(body);
+      if (value.shopId !== current().shopId) throw Error('Wrong shop');
+      return job('add_job', { job: value }, value.id, value.kind);
+    },
+    readJob(id: string) {
+      return job('read_job', { job_id: id }, id);
+    },
+    async findRecords(formId: string, query: string) {
+      const rows = RecordRow.array().parse(await call('find_records', { shop_id: current().shopId, form_id: formId, query }));
+      if (rows.some(row => row.formId !== formId)) throw Error('Wrong form');
+      return rows;
+    },
+    async door() {
+      const response = await gateCall('/door', current());
+      const answer = DoorAnswer.parse(await response.json());
+      if (response.status !== DOOR_STATUS[answer.source] || (answer.source === 'practice' && !current().guestCredential)) throw Error('Unexpected door answer');
+      return answer;
+    },
+    wake: (jobId?: string) => sendWake(jobId),
+    stopWakes,
+    async cut(when: CutRequest['when'], jobId?: string) {
+      const request = CutRequest.parse({ ...who(), when, jobId });
+      return CutAnswer.parse(await (await gateCall('/cut', request)).json());
+    },
+    async cutStatus(cutId: string) {
+      const response = await gateCall('/cut/' + CutAnswer.shape.cutId.parse(cutId));
+      const result = CutStatus.parse(await response.json());
+      if (result.cutId !== cutId) throw Error('Wrong cut');
+      return result;
+    },
+    takeKeyboard(id: string) {
+      return job('take_keyboard', { request_id: id }, id, 'desk');
+    },
+    keepMine(id: string, previous: string, rowVersion: number, seenHash: string) {
+      return job('keep_mine', { request_id: id, job_id: previous, row_version: rowVersion, seen_hash: seenHash }, id, 'edit');
+    },
+    requestUndo(id: string, previewId: string) {
+      return job('request_undo', { request_id: id, preview_id: previewId }, id, 'undo');
+    },
+    async previewUndo(target: string, head: number) {
+      const answer = UndoPreview.parse(await call('preview_undo', { target_job_id: target, expected_head: head }));
+      if (answer.expectedHead !== head || answer.targetJobId !== target) throw Error('Wrong preview');
+      return answer;
+    },
+    restoreCopy(id: string, rev: number, head: number) {
+      return job('restore_copy', { request_id: id, rev, expected_head: head }, id, 'restore');
+    },
+  };
+}
+
+export type Backend = ReturnType<typeof backend>;

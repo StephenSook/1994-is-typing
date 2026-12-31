@@ -1,0 +1,162 @@
+use crate::{Book, BookSource, BookTable, FileError, FileProblem, Folder, Reader, Table, error, field, read_tables};
+use contract::{Column, Vals};
+use std::collections::BTreeSet;
+
+pub struct Dbf;
+
+impl Book for Dbf {
+    fn read(source: &BookSource) -> Result<Folder, FileError> {
+        read_tables(source, read)
+    }
+}
+
+fn bad(file: &str, at: usize, why: &str) -> FileError {
+    error(file, FileProblem::BadHeader, Some(at), why)
+}
+
+fn short(file: &str, at: usize) -> FileError {
+    error(file, FileProblem::CutShort, Some(at), "the file ends early")
+}
+
+fn columns(file: &str, header: &[u8], letters: &text::Table) -> Result<Vec<Column>, FileError> {
+    let mut columns = Vec::new();
+    let mut names = BTreeSet::new();
+    let mut at = 32;
+    while header.get(at) != Some(&13) {
+        let f = header.get(at..at + 32).ok_or_else(|| bad(file, at, "the field list has no end mark"))?;
+        let end = f[..11].iter().position(|&b| b == 0).unwrap_or(11);
+        let name = field::letters(file, at, &f[..end], letters)?.trim_end_matches(' ').to_owned();
+        if name.is_empty() || !names.insert(name.clone()) {
+            return Err(bad(file, at, "a field name is empty or repeated"));
+        }
+        let kind = f[11];
+        // Clipper uses the decimal count as the high byte of a long text field.
+        let len = if kind == b'C' { u16::from_le_bytes([f[16], f[17]]) as u32 } else { u32::from(f[16]) };
+        let valid = match kind {
+            b'C' | b'N' | b'F' => len > 0,
+            b'D' => len == 8,
+            b'L' => len == 1,
+            b'M' => len == 10,
+            _ => return Err(error(file, FileProblem::UnknownType, Some(at + 11), "this field type is unknown")),
+        };
+        if !valid {
+            return Err(bad(file, at + 16, "the field has the wrong size"));
+        }
+        let places = if matches!(kind, b'N' | b'F') { f[17] } else { 0 };
+        columns.push(Column { name, kind: char::from(kind).to_string(), len, places });
+        at += 32;
+    }
+    if columns.is_empty() || header.len() > at + 2 {
+        return Err(bad(file, at, "the field list does not fit the header"));
+    }
+    Ok(columns)
+}
+
+pub(crate) fn read(source: &BookSource, spec: &BookTable, data: &[u8], letters: &text::Table) -> Result<Table, FileError> {
+    let file = &spec.file;
+    if spec.reader != Reader::Dbf {
+        return Err(error(file, FileProblem::NoLayout, None, "expected a DBF table"));
+    }
+    if data.len() < 32 {
+        return Err(short(file, data.len()));
+    }
+    if !matches!(data[0], 0x02 | 0x03 | 0x83 | 0xf5 | 0xfb) {
+        return Err(bad(file, 0, "this file version is unknown"));
+    }
+    let count = u32::from_le_bytes([data[4], data[5], data[6], data[7]]);
+    let start = u16::from_le_bytes([data[8], data[9]]) as usize;
+    let width = u16::from_le_bytes([data[10], data[11]]) as usize;
+    let header = data.get(..start).ok_or_else(|| short(file, data.len()))?;
+    let columns = columns(file, header, letters)?;
+    if 1 + columns.iter().map(|c| c.len as usize).sum::<usize>() != width {
+        return Err(bad(file, 10, "the row size does not match the fields"));
+    }
+    if !columns.iter().any(|c| c.name == spec.key_column) {
+        return Err(bad(file, 32, "the key field is missing"));
+    }
+    // Compare in 64 bits before indexing or reserving memory, including on wasm.
+    let end = start as u64 + u64::from(count) * width as u64;
+    if end > data.len() as u64 {
+        return Err(short(file, data.len()));
+    }
+    let end = end as usize;
+    if !matches!(&data[end..], [] | [26]) {
+        return Err(bad(file, 4, "the file has extra bytes after the stated row count"));
+    }
+    let mut rows = Vec::new();
+    for (index, record) in data[start..end].chunks_exact(width).enumerate() {
+        let base = start + index * width;
+        let deleted = match record[0] {
+            b' ' => false,
+            b'*' => true,
+            _ => return Err(bad(file, base, "the row has an unknown deletion mark")),
+        };
+        let mut values = Vals::new();
+        let mut bytes = Vals::new();
+        let mut offset = 1;
+        for col in &columns {
+            let raw = &record[offset..offset + col.len as usize];
+            let text = field::readable(field::letters(file, base + offset, raw, letters))?;
+            let mut kept = raw;
+            let value = match (col.kind.as_str(), text) {
+                (_, None) => None,
+                ("M", Some(pointer)) => {
+                    // Keep the memo's own bytes, not its place, so an edit is seen even in a memo that cannot be read.
+                    let (name, at, memo) = memo(source, file, base + offset, pointer.trim_matches(' '))?;
+                    kept = memo;
+                    field::readable(field::memo_letters(&name, at, memo, letters))?
+                }
+                ("C", Some(text)) => Some(text.trim_end_matches(' ').to_owned()),
+                (_, Some(text)) => Some(text.trim_matches(' ').to_owned()),
+            };
+            values.extend(value.map(|v| (col.name.clone(), v)));
+            bytes.insert(col.name.clone(), field::hex(kept));
+            offset += raw.len();
+        }
+        rows.push(field::row(index as u32 + 1, deleted, &spec.key_column, values, bytes));
+    }
+    Ok(Table { file: file.clone(), columns, rows })
+}
+
+/// The memo file, the place of the text in it, and the text as raw bytes.
+type Memo<'a> = (String, usize, &'a [u8]);
+
+fn memo<'a>(source: &'a BookSource, file: &str, at: usize, pointer: &str) -> Result<Memo<'a>, FileError> {
+    if pointer.is_empty() {
+        return Ok((String::new(), 0, &[]));
+    }
+    let block = pointer.parse::<usize>().map_err(|_| bad(file, at, "the memo block number is invalid"))?;
+    if block == 0 {
+        return Ok((String::new(), 0, &[]));
+    }
+    let stem = file.rsplit_once('.').map_or(file, |(stem, _)| stem);
+    let foxpro = source.files.get(file).and_then(|d| d.first()) == Some(&0xf5);
+    let name = format!("{stem}.{}", if foxpro { "FPT" } else { "DBT" });
+    let data = source.files.get(&name).ok_or_else(|| error(&name, FileProblem::Missing, None, "the memo file is missing"))?;
+    // Some Clipper programs write the dBase kind of memo under the FoxPro name. Its block size reads as zero.
+    if foxpro && data.get(4..8) != Some(&[0; 4]) {
+        return fox_memo(name, data, block);
+    }
+    let start = block.checked_mul(512).ok_or_else(|| bad(file, at, "the memo block is out of range"))?;
+    let rest = data.get(start..).ok_or_else(|| short(&name, data.len()))?;
+    let end = rest.iter().position(|&b| b == 26).ok_or_else(|| short(&name, data.len()))?;
+    Ok((name, start, &rest[..end]))
+}
+
+/// FoxPro keeps the block size in the memo file, and the kind and length before each text. All big end first.
+fn fox_memo(file: String, data: &[u8], block: usize) -> Result<Memo<'_>, FileError> {
+    let name = file.as_str();
+    let number = |at: usize| data.get(at..at + 4).map(|b| u32::from_be_bytes([b[0], b[1], b[2], b[3]]) as usize);
+    let size = data.get(6..8).map(|b| usize::from(u16::from_be_bytes([b[0], b[1]]))).ok_or_else(|| short(name, data.len()))?;
+    if size == 0 {
+        return Err(bad(name, 6, "the memo block size is zero"));
+    }
+    let start = block.checked_mul(size).filter(|s| *s < data.len()).ok_or_else(|| short(name, data.len()))?;
+    let kind = number(start).ok_or_else(|| short(name, data.len()))?;
+    let len = number(start + 4).ok_or_else(|| short(name, data.len()))?;
+    if kind != 1 {
+        return Err(error(name, FileProblem::UnknownType, Some(start), "this memo is not text"));
+    }
+    let text = data.get(start + 8..).and_then(|d| d.get(..len)).ok_or_else(|| short(name, data.len()))?;
+    Ok((file, start + 8, text))
+}
