@@ -13,13 +13,27 @@ WORK = "/tmp/c"
 KEYS = {**old.NAMED, "F11": (0x85, 0), "F12": (0x86, 0)}
 
 
+class Patient(old.Old):
+    """On a busy computer the emulator can say "timeout" to a look at its memory. A look changes nothing, so we look again.
+    A key is never sent a second time here: nobody knows whether the first one went in."""
+
+    def read(self, at, size, tries=4):
+        for left in reversed(range(tries)):
+            try:
+                return super().read(at, size)
+            except OSError as e:
+                if not left or "execute command: timeout" not in str(e):
+                    raise
+                time.sleep(0.25)
+
+
 class Hands:
     def __init__(self):
         self.p, self.seen, self.keys, self.changes = None, {}, 0, []
 
     def start(self, lines, letters, conf, keep=False):
         self.lines, self.letters, self.conf = lines, letters, conf
-        self.p = old.Old("/prog", lines, letters, {"machine": "svga_s3", **conf}, work=WORK, keep=keep, helper="/opt/x")
+        self.p = Patient("/prog", lines, letters, {"machine": "svga_s3", **conf}, work=WORK, keep=keep, helper="/opt/x")
         self.stat()
         self.changes = []
         return {}
@@ -116,4 +130,5 @@ def main():
         hands.p.stop()
 
 
-main()
+if __name__ == "__main__":
+    main()
