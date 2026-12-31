@@ -168,7 +168,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
   async function asked(kind: Mine['kind'], run: (id: string) => Promise<JobInSnapshot>, from?: Mine): Promise<string> {
     const id = crypto.randomUUID();
     const entry: Mine = { formId: form.id, formVersion: form.version, values: {}, send: {}, ...from, id, kind, shopId: shop?.shopId, sample: undefined, noted: undefined };
-    session.remember(entry);
+    if (!session.remember(entry)) throw Error('This browser has no room');
     mine();
     answered(await run(id));
     session.mark(id, { taken: true });

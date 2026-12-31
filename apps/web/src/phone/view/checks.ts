@@ -1,10 +1,10 @@
 import type { ReceiptView } from '@1994/contract';
 import type { Said } from '../../words/use';
+import { onlyLetters } from '../says';
 
 export interface Check { key: 'screen' | 'file' | 'rows' | 'again'; ok: boolean; words: string }
 type Box = ReceiptView['fields'][number];
 
-const onlyLetters = (text: string) => [...text].filter((c) => /[\p{L}\p{N}]/u.test(c)).join('');
 /** The old screen may put a box into its own pattern. The letters and numbers must be the same ones. */
 export const shownRight = ({ asked, shown }: Box) => asked !== undefined && shown !== undefined && onlyLetters(shown) === onlyLetters(asked);
 export const foundRight = ({ asked, found }: Box) => asked !== undefined && found === asked;

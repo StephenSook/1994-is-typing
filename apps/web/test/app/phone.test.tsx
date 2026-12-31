@@ -115,6 +115,31 @@ it('Saved is said only for a saved entry with a receipt', async () => {
   expect(said()).toMatchObject({ key: 'saved', title: 'Saved' });
 });
 
+it('a receipt with the same number and other words is not called Saved', async () => {
+  const { hear, store } = await openPage({ entries: [mine()] });
+  const words = await loadWords('en');
+  await hear(job(ID, 'saved', { receipt: receiptFor(ID, { ...mine().send, name: 'BEA' }) }));
+  expect(statusOf(store.get(), ID, words, sccv)).toMatchObject({ key: 'unsure', title: 'Could not tell' });
+  const { city: _city, ...less } = mine().send;
+  await hear(snapshot(), job(ID, 'saved', { receipt: receiptFor(ID, less) }));
+  expect(statusOf(store.get(), ID, words, sccv)).toMatchObject({ key: 'unsure' });
+});
+
+it.each(['the list of entries', 'the entry that waits'])('a phone without room for %s says so, sends nothing and keeps the form', async (what) => {
+  const { line, session, store } = await openPage();
+  await fillIn();
+  const real = { remember: session.remember, wait: session.wait };
+  if (what === 'the list of entries') session.remember = () => false; else session.wait = () => false;
+  await user.click(page.getByRole('button', { name: 'Save' }));
+  expect(line.send).not.toHaveBeenCalled();
+  expect(page.getByText('This phone has no room to keep it.')).toBeSeen();
+  expect(field('Name')).toHold('Ann');
+  expect([session.waiting(), session.mine(), store.get().waiting]).toEqual([[], [], 0]);
+  Object.assign(session, real);
+  await user.click(page.getByRole('button', { name: 'Save' }));
+  expect(line.send).toHaveBeenCalledOnce();
+});
+
 it('a saved entry keeps its ticks after a new start of the old computer, from its receipt', async () => {
   const { container, hear } = await openPage({ entries: [mine()] });
   await openLast();

@@ -1,4 +1,4 @@
-import type { DoorAnswer, JobState, Mode, ReceiptView } from '@1994/contract';
+import type { DoorAnswer, JobState, Mode, ReceiptView, Vals } from '@1994/contract';
 import type { Page } from './store';
 
 export interface Phone {
@@ -30,6 +30,17 @@ export interface Status {
   waiting: number;
   position?: number;
   line?: { key: ReceiptView['kind']; added?: number; unchanged?: number };
+}
+
+export const onlyLetters = (text = '') => text.replace(/[^\p{L}\p{N}]/gu, '');
+
+/** Is this the receipt of these words? The number alone does not say so. A program may add its own marks, and a practice copy takes zeros off a number. */
+export function isFor({ place, fields, hidden }: ReceiptView, send: Vals): boolean {
+  const words = (text?: string) => (place === 'practice' ? onlyLetters(text).replace(/^0+/, '') : onlyLetters(text));
+  return Object.entries(send).every(([key, value]) => {
+    const asked = fields.find((f) => f.key === key)?.asked;
+    return (hidden && asked === undefined) || words(asked) === words(value);
+  });
 }
 
 function receiptLine({ kind, rowsBefore, rowsAfter }: ReceiptView) {

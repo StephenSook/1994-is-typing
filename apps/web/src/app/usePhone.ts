@@ -2,6 +2,7 @@ import type { Field, Form, RecordRow, UndoPreview } from '@1994/contract';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { jobNumbers } from '../phone/jobs';
 import type { Suggestions } from '../phone/paste';
+import { isFor } from '../phone/says';
 import { initial } from '../phone/store';
 import type { Mine, Session } from '../session';
 import type { Said } from '../words/use';
@@ -81,11 +82,13 @@ export function usePhone({ store, now, session, line, practise, form, program, w
   const post = (written: Mine) => {
     // A record that was opened knows its shop already. Everything else is for the shop that is here now.
     const next = { ...written, shopId: written.shopId ?? store.get().shopId ?? session.joined() ?? undefined };
-    session.remember(next);
-    // First on this phone, then to the shop. So a phone that dies now has lost nothing.
-    const kept = session.wait(next);
+    // First on this phone, then to the shop. So a phone that dies now has lost nothing. What it cannot keep goes nowhere.
+    if (!session.wait(next) || !session.remember(next)) {
+      session.sent(next.id);
+      return setTrouble('full');
+    }
     store.set({ mine: session.mine(), waiting: store.get().waiting + 1, phone: { ...store.get().phone, waiting: store.get().waiting + 1 } });
-    setTrouble(kept ? undefined : 'full');
+    setTrouble(undefined);
     setExample('gone');
     setShown(next.id);
     setMoves((n) => n + 1);
@@ -146,7 +149,7 @@ export function usePhone({ store, now, session, line, practise, form, program, w
     keepMine: () => entry && void run((l) => l.keepMine(entry)).then((next) => { if (next) setShown(next); }),
     note(noted: 'there' | 'missing') {
       if (!entry) return;
-      session.remember({ ...entry, noted });
+      if (!session.remember({ ...entry, noted })) return setTrouble('full');
       store.set({ mine: session.mine() });
       void run(async (l) => l.look());
     },
@@ -177,6 +180,8 @@ export function statusOf(now: Now, id: string, words: Said, program: ProgramName
   if (!settled(job) && (now.failed.has(id) || ended)) {
     return { ...said, key: 'dropped' as const, title: t('dropped'), more: ended ? t(entry.left ? 'entryLeft' : 'droppedHint') : undefined };
   }
+  // A number whose words are others is the number of another entry.
+  if (job?.state === 'saved' && job.receipt && entry && !isFor(job.receipt, entry.send)) return { ...said, key: 'unsure' as const, line: undefined, title: t('unsure'), more: t('unsureHint') };
   if (practising(now)) {
     if (job) return said;
     if (now.practice === 'full' || now.practice === 'closed') return { ...said, key: 'set_aside' as const, title: t('set_aside'), more: t(now.practice === 'full' ? 'practiceNoRoom' : 'practiceClosed') };

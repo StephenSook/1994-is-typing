@@ -132,12 +132,12 @@ export function openSession(open: () => Store = () => localStorage, now: () => n
     mine,
     /** The list is short, but one that no shop has yet never falls out of it. */
     remember(entry: Mine) {
-      write('mine', [entry, ...mine().filter((e) => e.id !== entry.id)].filter((e, i) => i < LAST_JOBS || unsent(e)));
+      return write('mine', [entry, ...mine().filter((e) => e.id !== entry.id)].filter((e, i) => i < LAST_JOBS || unsent(e)));
     },
     /** How many entries of this visitor no shop ever took. */
     unsent: () => new Set([...mine(), ...waiting()].filter(unsent).map((e) => e.id)).size,
     /** Adds what became known about an entry later. */
-    mark: (id: string, more: Partial<Mine>) => void write('mine', mine().map((e) => (e.id === id ? { ...e, ...more } : e))),
+    mark: (id: string, more: Partial<Mine>) => write('mine', mine().map((e) => (e.id === id ? { ...e, ...more } : e))),
     /** A new copy was opened, so the ones before it are over. What they took is gone with them. What they never took stays, to be used again. */
     leaveOldShops: (shopId: string) => void write('mine', mine().filter((e) => !e.taken || !e.shopId || e.shopId === shopId)),
     /** The book that these entries were typed into is thrown away. */

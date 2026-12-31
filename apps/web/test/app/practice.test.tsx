@@ -177,6 +177,43 @@ describe('the page while the copy runs', () => {
     expect(document.querySelector('.last'), 'the old entries are gone with their book').toBeNull();
   });
 
+  it('an entry that this browser cannot remember is not typed, and the next one is never shown with its receipt', async () => {
+    const room = { full: false };
+    const { engine, started, session } = await openOff(standIn(), { room });
+    await user.type(field('Name'), 'ANA');
+    await user.type(field('Postcode'), '13010-000');
+    await user.click(button(START));
+    await started();
+    await user.selectOptions(page.getByRole('combobox', { name: 'State' }), 'SP');
+    room.full = true;
+    await user.click(button('Save'));
+    expect(engine.saved).toEqual([]);
+    expect(foot()).toRead('This phone has no room to keep it.');
+    expect(field('Name')).toHold('ANA');
+    room.full = false;
+    await user.clear(field('Name'));
+    await user.type(field('Name'), 'BEA');
+    await user.click(button('Save'));
+    await waitFor(() => expect(engine.saved.map((e) => e.values.name)).toEqual(['BEA']));
+    await engine.say('saved');
+    expect(foot()).toRead('Saved in this browser');
+    expect(session.practice().mine()).toHaveLength(1);
+  });
+
+  it('a receipt with the same number and other words is not the receipt of this entry', async () => {
+    const { engine, started } = await openOff();
+    await write();
+    await user.click(button(START));
+    await started();
+    await user.selectOptions(page.getByRole('combobox', { name: 'State' }), 'SP');
+    await user.click(button('Save'));
+    await waitFor(() => expect(engine.saved).toHaveLength(1));
+    engine.saved[0]!.values = { ...engine.saved[0]!.values, name: 'BEA' };
+    await engine.say('saved');
+    expect(foot().textContent).not.toMatch(/Saved/);
+    expect(foot()).toRead('Could not tell');
+  });
+
   it('shows one marked example, once in this browser', async () => {
     const { engine, session } = await openOff();
     await user.click(button(START));
