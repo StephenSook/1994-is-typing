@@ -1,0 +1,113 @@
+#!/usr/bin/env python3
+"""Change one row of PLAN.md without editing the table by hand.
+
+  ./scripts/plan ls [--mine | --active | --blocked | --stale]
+  ./scripts/plan claim 5
+  ./scripts/plan done 5 "all 71 SQL tests pass"
+  ./scripts/plan block 5 "waits for 2e"
+  ./scripts/plan handoff 5 Stephen
+
+Each change commits PLAN.md alone. Then you push.
+"""
+import datetime, pathlib, re, subprocess, sys
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+PLAN = ROOT / "PLAN.md"
+MARKS = {"todo": "\u2b1c", "doing": "\U0001f7e1", "done": "\u2705", "blocked": "\u26d4", "cut": "\u2702\ufe0f"}
+STALE_HOURS = 4
+
+
+def git(*args):
+    return subprocess.run(["git", *args], cwd=ROOT, check=True, capture_output=True, text=True).stdout.strip()
+
+
+def cells(line):
+    return [c.strip() for c in line.strip().strip("|").split("|")]
+
+
+def rows(text):
+    head = None
+    for n, line in enumerate(text.split("\n")):
+        if not line.startswith("|"):
+            head = None
+            continue
+        c = cells(line)
+        if head is None:
+            head = c
+            continue
+        if set("".join(c)) <= set("-: "):
+            continue
+        if "Status" in head and "Owner" in head and len(c) == len(head):
+            yield n, head, c
+
+
+def stamp():
+    return datetime.datetime.now().astimezone().strftime("%a %b %-d, %-I:%M %p %Z")
+
+
+def change(task, mark, note):
+    text = PLAN.read_text(encoding="utf-8")
+    lines = text.split("\n")
+    hit = [(n, h, c) for n, h, c in rows(text) if c[0] == task]
+    if len(hit) != 1:
+        sys.exit(f"row {task}: found {len(hit)}, expected 1")
+    n, head, c = hit[0]
+    c[head.index("Status")] = MARKS[mark]
+    k = head.index("Notes")
+    c[k] = (c[k] + " " if c[k] else "") + note.replace("|", "/")
+    lines[n] = "| " + " | ".join(c) + " |"
+    PLAN.write_text("\n".join(lines), encoding="utf-8")
+    return re.sub(r"\*\*", "", c[1])
+
+
+def commit(task, mark, words):
+    git("commit", "--only", "PLAN.md", "-m", f"status: {task} {MARKS[mark]} {words}"[:100])
+    print(git("log", "--oneline", "-1"))
+    print("Now: git push")
+
+
+def main(argv):
+    if not argv or argv[0] in ("-h", "--help"):
+        print(__doc__)
+        return
+    cmd, rest = argv[0], argv[1:]
+    if cmd == "ls":
+        flag = rest[0] if rest else ""
+        me = git("config", "user.name").split()[0]
+        for _, head, c in rows(PLAN.read_text(encoding="utf-8")):
+            state, owner = c[head.index("Status")], c[head.index("Owner")]
+            if flag == "--mine" and me.lower() not in owner.lower():
+                continue
+            if flag in ("--active", "--stale") and state != MARKS["doing"]:
+                continue
+            if flag == "--blocked" and state != MARKS["blocked"]:
+                continue
+            if not flag and state in (MARKS["done"], MARKS["cut"]):
+                continue
+            print(f"{state} {c[0]:<4} {re.sub(r'[*]', '', owner)[:34]:<34} {re.sub(r'[*]', '', c[1])[:80]}")
+        return
+    if not rest:
+        sys.exit("which row?")
+    task, note = rest[0], " ".join(rest[1:])
+    if git("diff", "--name-only", "--", "PLAN.md"):
+        sys.exit("PLAN.md has changes you did not commit yet. Commit or undo those first.")
+    if cmd == "claim":
+        change(task, "doing", f"Started {stamp()}."); commit(task, "doing", "started")
+    elif cmd == "done":
+        if not note:
+            sys.exit("say how you know it works")
+        change(task, "done", f"Done {stamp()}: {note}."); commit(task, "done", note)
+    elif cmd == "block":
+        if not note:
+            sys.exit("say what it waits for")
+        change(task, "blocked", f"Blocked {stamp()}: {note}."); commit(task, "blocked", note)
+    elif cmd == "handoff":
+        if not note:
+            sys.exit("to whom?")
+        change(task, "doing", f"\u2192 {note}, {stamp()}."); commit(task, "doing", f"handed to {note}")
+    else:
+        sys.exit(__doc__)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

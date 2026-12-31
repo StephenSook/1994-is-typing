@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Warns when you touch a folder that belongs to the other person, then runs the fast guards.
+# Turn on once per clone: git config core.hooksPath .githooks
+root="$(git rev-parse --show-toplevel)"
+python3 "$root/scripts/owners.py" --staged || true
+python3 "$root/scripts/guards.py" --staged

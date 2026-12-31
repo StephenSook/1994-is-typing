@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+if grep -qiE '^co-authored-by:|generated with \[?claude' "$1"; then
+  echo "Commit messages carry no co-author or tool lines."; exit 1
+fi
+if [ "$(head -1 "$1" | wc -m)" -gt 101 ]; then
+  echo "Keep the first line to 100 characters."; exit 1
+fi
