@@ -126,8 +126,8 @@ flowchart TD
 | # | Task | File(s) | Owner | Status | Deps | Accept | Notes |
 |---|---|---|---|---|---|---|---|
 | 0.1 | Repo, this plan, both task files, the detail docs | `PLAN.md`, `*_TASKS.md`, `docs/plan/` | Claude, **Stephen** checks | ✅ | n/a | Public, with a clean secret scan. Each task file matches this table row for row | Done Wed Dec 30, 11:08 PM EST: public, 81 commits scanned, no secret found. |
-| 0.2 | Your laptop works: clone, Node 24, pnpm 10, Rust stable with `wasm32-unknown-unknown`, Docker | n/a | everyone | ⬜ | H1 | `make check` passes, and you wrote your name in Notes | Windows: use WSL |
-| 0.3 | Read the contract and the database doc. Say what you'd change before code depends on them | `packages/contract/`, `docs/plan/DATABASE.md` | **Deem**, **Stephen** | ⬜ | 1 | "read, OK" or a question under Open Questions, from each of you | After that it's version 1 |
+| 0.2 | Your laptop works: clone, Node 24, pnpm 10, Rust stable with `wasm32-unknown-unknown`, Docker | n/a | everyone | 🟡 | H1 | `make check` passes, and you wrote your name in Notes | Windows: use WSL. Started Thu Dec 31, 5:39 PM EST. |
+| 0.3 | Read the contract and the database doc. Say what you'd change before code depends on them | `packages/contract/`, `docs/plan/DATABASE.md` | **Deem**, **Stephen** | 🟡 | 1 | "read, OK" or a question under Open Questions, from each of you | After that it's version 1. → Stephen: Deem has read it, five points under Q1, Thu Dec 31, 5:39 PM EST. |
 | 1 | Contract in TypeScript and Rust with recorded events, CI with guards, preview deploys, rollback steps | `packages/contract/`, `.github/`, `Makefile`, `docs/rollback.md` | Claude, **Stephen** checks | 🟡 | n/a | CI is green. Each guard was seen to fail once. Preview A, preview B, back to A, then B again | The Amplify skill was installed before the first commit: `docs/proof/` |
 
 ### Phase 1: the short tests (Thu Dec 31 to Sat Jan 2)
@@ -151,8 +151,8 @@ Each one answers a question we'd otherwise guess. Results go in `docs/spikes/<id
 |---|---|---|---|---|---|---|---|
 | 3 | Screen reader and file reader | `crates/text/`, `crates/screen/`, `crates/book/`, `crates/dbf/`, `crates/fixed/` | Claude | ✅ | 1 | One row added and the old rows are the same, on real files | The runner, the browser and the checker use this same code. Done Wed Dec 30, 11:08 PM EST: 40 of 42 real files read, 9,833 random edits all reported. |
 | 4 | The old programs: rights, clean sample books, maps | `programs/` | Claude, **Stephen** checks the rights | 🟡 | 3 for the maps | No original person's name is left in any byte. Each program has its licence and source | Started Wed Dec 30, 11:08 PM EST. |
-| 5 | **Tables, access rules, the line, the save rules** | `migrations/`, `tests/sql/`, `docs/design/` | **Deem** | ⬜ | 2e, 2f to finish | Every test named in Task 5 passes | Start on day one with the six small tables in `docs/design/` |
-| 6 | **The driver** | `crates/driver/` | **Deem** | ⬜ | 1 to start, 3 and 4 to finish | Wrong box stops before typing. A mismatch never saves | Starts on recorded screens |
+| 5 | **Tables, access rules, the line, the save rules** | `migrations/`, `tests/sql/`, `docs/design/` | **Deem** | 🟡 | 2e, 2f to finish | Every test named in Task 5 passes | Start on day one with the six small tables in `docs/design/`. Started Thu Dec 31, 5:39 PM EST. |
+| 6 | **The driver** | `crates/driver/` | **Deem** | 🟡 | 1 to start, 3 and 4 to finish | Wrong box stops before typing. A mismatch never saves | Starts on recorded screens. Started Thu Dec 31, 5:39 PM EST. |
 | 7a | **The machine: start, load, save, recover** | `crates/runner/`, `machine/` | **Deem** | ⬜ | 2a, 2b, 5, 6 | One customer goes in live. A second process downloads the file and finds the row | Passes together with 8a |
 | 7b | **The machine: keyboard restart and the 7 hour change-over** | `crates/runner/` | **Deem** | ⬜ | 11a | A swap at the age limit loses nothing |  |
 | 8a | **Checker, Gatekeeper, wake, cut, hourly sweep** | `functions/` | **Deem** | ⬜ | 1, 2b | A stored book with the wrong customer is refused. Two callers get one machine | Starts from two saved files |
@@ -305,8 +305,15 @@ None yet.
 ## Open Questions
 
 - [ ] **Q1:** Deem, what would you change in `packages/contract/` or `docs/plan/DATABASE.md`? Needs **Deem**, before he writes the first migration
-- [ ] **Q2:** Which hours can each of you not work before Jan 13? Needs both of you
-- [ ] **Q3:** Whose phone rings for the second alarm (row 26)? We wrote Deem. Needs **Deem**
+  - **Deem, Dec 31:** read, OK, with these points. Needs **Stephen**, a yes or no to each:
+  - **Q1a, blocks the first save (7a):** the phone sends no customer number (`code`), as settled in point 44. `crates/check/src/typed.rs` refuses an add when a box of the map is missing, and `programs/sccv/map.json` has `code` as a box. Can the checker let the box of the key column be missing, and take the number from the new row?
+  - **Q1b, CONTRACT:** `RecordRow.rev` is 1 or more, but the 22 starting records belong to revision 0. Can it be 0 or more?
+  - **Q1c:** point 51 says the runner has no way out to the internet, but it has to call the Data API. Proposal: only the runner's own user may go out. The emulator runs as another user with no network. The test `emulator_cannot_reach_internet_or_secret` stays.
+  - **Q1d:** `take_keyboard`, `restore_copy`, `preview_undo`, `pause_line` and `resume_line` do not say which shop. They get an optional `shop_id`, so today's calls keep working. A person in two shops has to send it.
+  - **Q1e, for row 17:** `crates/check` answers "unsupported job" to an undo. It needs the undo check by Thu Jan 7.
+- [ ] **Q2:** Which hours can each of you not work before Jan 13? Needs **Stephen**
+  - **Deem:** off the evening of Dec 31 and on Jan 1, busy on weekdays in the day, free otherwise
+- [x] **Q3:** Whose phone rings for the second alarm (row 26)? **Deem's.** Yes from Deem, Dec 31
 
 ---
 
