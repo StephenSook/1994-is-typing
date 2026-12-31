@@ -60,14 +60,15 @@ class BluetoothKeyboard(private val context: Context) : KeyRoad {
     fun connect(device: BluetoothDevice): Boolean = hid?.takeIf { said.value == KeyboardState.Ready || said.value == KeyboardState.Lost }?.connect(device) == true
 
     fun stop() {
-        hid?.let { h ->
-            to?.let { h.sendReport(it, KEYS.toInt(), NOTHING_PRESSED); h.disconnect(it) }
-            h.unregisterApp()
-            adapter?.closeProfileProxy(BluetoothProfile.HID_DEVICE, h)
-        }
+        val (service, device) = hid to to
+        // First, so that what the system says about the end changes nothing here.
         hid = null
         to = null
         said.value = KeyboardState.Off
+        if (service == null) return
+        if (device != null) { service.sendReport(device, KEYS.toInt(), NOTHING_PRESSED); service.disconnect(device) }
+        service.unregisterApp()
+        adapter?.closeProfileProxy(BluetoothProfile.HID_DEVICE, service)
     }
 
     private val services = object : BluetoothProfile.ServiceListener {
@@ -79,6 +80,7 @@ class BluetoothKeyboard(private val context: Context) : KeyRoad {
             if (!service.registerApp(card, null, null, context.mainExecutor, calls)) { stop(); said.value = KeyboardState.NotHere }
         }
         override fun onServiceDisconnected(profile: Int) {
+            if (hid == null) return
             hid = null
             to = null
             said.value = KeyboardState.NotHere
@@ -93,6 +95,7 @@ class BluetoothKeyboard(private val context: Context) : KeyRoad {
             if (!registered) to = null
         }
         override fun onConnectionStateChanged(device: BluetoothDevice, state: Int) {
+            if (hid == null) return
             if (state == BluetoothProfile.STATE_CONNECTED) { to = device; said.value = KeyboardState.Connected }
             else if (device == to) { to = null; said.value = KeyboardState.Lost }
         }
