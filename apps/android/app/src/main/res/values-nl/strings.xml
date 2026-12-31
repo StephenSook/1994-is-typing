@@ -11,15 +11,14 @@
     <string name="boxesMatch">%1$s van %2$s vakken kloppen</string>
     <string name="buttonAnother">Nog een</string>
     <string name="buttonChange">Wijzigen</string>
-    <string name="buttonChecks">4 controles tonen</string>
     <string name="buttonDelete">Verwijderen</string>
     <string name="buttonFill">Vakken vullen</string>
-    <string name="buttonHide">Controles verbergen</string>
     <string name="buttonJoin">Aansluiten</string>
     <string name="buttonKeep">Houden</string>
     <string name="buttonMine">Mijn versie</string>
     <string name="buttonMissing">Ontbreekt</string>
     <string name="buttonMore">Meer</string>
+    <string name="buttonNewShop">In de nieuwe winkel</string>
     <string name="buttonOmit">Weglaten</string>
     <string name="buttonPaste">Bericht plakken</string>
     <string name="buttonReload">Opnieuw laden</string>
@@ -32,7 +31,6 @@
     <string name="cameraOff">Deze app mag de camera niet gebruiken.</string>
     <string name="capitals">%1$s kent alleen hoofdletters.</string>
     <string name="century">Controleer het hele jaartal.</string>
-    <string name="checkAgain">Na heropenen nog aanwezig</string>
     <string name="checkFile">Klopt in het bestand (%1$s/%2$s)</string>
     <string name="checkRows">Aantal rijen klopt</string>
     <string name="checkScreen">Klopt op het scherm (%1$s/%2$s)</string>
@@ -122,6 +120,7 @@
         <item quantity="other">%1$s invoeren voor u</item>
     </plurals>
     <string name="read_back">Teruggelezen op het scherm</string>
+    <string name="receipt">Bon</string>
     <string name="refreshing">Opnieuw controleren</string>
     <string name="refused">Het oude programma weigerde (⁨The old program said no⁩)</string>
     <string name="required">Vul %1$s in.</string>
@@ -149,7 +148,6 @@
         <item quantity="one">%1$s oude rij gelijk.</item>
         <item quantity="other">%1$s oude rijen gelijk.</item>
     </plurals>
-    <string name="uncounted">Rijen niet geteld</string>
     <string name="undo">Invoer ongedaan gemaakt.</string>
     <string name="undoAsk">Deze invoer ongedaan maken?</string>
     <plurals name="undoLater" tools:ignore="ImpliedQuantity,MissingQuantity">

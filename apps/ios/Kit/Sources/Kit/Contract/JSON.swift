@@ -26,6 +26,18 @@ public enum JSON: Codable, Equatable, Sendable {
     }
   }
 
+  /// The web counts exactly only up to here, in both directions. Every number of the contract is a whole one.
+  static let largest = 9_007_199_254_740_991
+  /// False when any number in this value is beyond that.
+  var countable: Bool {
+    switch self {
+    case .number(let v): abs(v) <= Double(Self.largest)
+    case .list(let v): v.allSatisfy(\.countable)
+    case .object(let v): v.values.allSatisfy(\.countable)
+    case .null, .bool, .text: true
+    }
+  }
+
   /// Letter for letter. Swift calls "é" and "e" with a loose accent equal, the shop's file does not.
   public static func == (a: JSON, b: JSON) -> Bool {
     switch (a, b) {
@@ -63,6 +75,7 @@ public enum Contract {
     let decoder = JSONDecoder()
     let value = try decoder.decode(T.self, from: data)
     let given = try decoder.decode(JSON.self, from: data)
+    guard given.countable else { throw ContractError("\(T.self): a number that not every side can count to") }
     guard given == (try decoder.decode(JSON.self, from: write(value))) else { throw ContractError("\(T.self): a key or value we do not know") }
     try value.check()
     return value
@@ -91,8 +104,8 @@ func need(_ rule: Bool, _ why: @autoclosure () -> String) throws {
 enum Rule {
   static func id(_ v: String, _ name: String) throws { try need((1...80).contains(v.utf16.count), "\(name): 1 to 80 letters") }
   static func text(_ v: String, _ name: String) throws { try need(!v.isEmpty, "\(name) is empty") }
-  static func count(_ v: Int?, _ name: String) throws { if let v { try need(v >= 0, "\(name) is under 0") } }
-  static func positive(_ v: Int, _ name: String) throws { try need(v >= 1, "\(name) is under 1") }
+  static func count(_ v: Int?, _ name: String) throws { if let v { try need((0...JSON.largest).contains(v), "\(name) is under 0 or too large") } }
+  static func positive(_ v: Int, _ name: String) throws { try need((1...JSON.largest).contains(v), "\(name) is under 1 or too large") }
   static func byte(_ v: Int) throws { try need((0...255).contains(v), "not a byte") }
 
   static func uuid(_ v: String, _ name: String) throws {
@@ -120,10 +133,14 @@ enum Rule {
   }
 }
 
-/// "2027-01-08T20:15:00Z", with or without parts of a second. Always UTC.
+/// "2027-01-08T20:15:00Z", with up to 9 decimals of a second. Always UTC, and only a day and a time that exist. The same on Android.
 public func moment(_ text: String) -> Date? {
-  guard text.hasSuffix("Z") else { return nil }
-  return try? Date(text, strategy: Date.ISO8601FormatStyle(includingFractionalSeconds: text.contains(".")))
+  guard let parts = text.wholeMatch(of: /([0-9]{4})-([0-9]{2})-([0-9]{2})T([0-9]{2}):([0-9]{2}):([0-9]{2})(\.[0-9]{1,9})?Z/)?.output else { return nil }
+  var utc = Calendar(identifier: .gregorian)
+  utc.timeZone = .gmt
+  let day = DateComponents(calendar: utc, year: Int(parts.1), month: Int(parts.2), day: Int(parts.3), hour: Int(parts.4), minute: Int(parts.5), second: Int(parts.6))
+  guard day.isValidDate, let whole = day.date else { return nil }
+  return whole.addingTimeInterval(parts.7.flatMap { Double("0" + $0) } ?? 0)
 }
 
 /// A key that must be there and may hold null. A missing key is refused.

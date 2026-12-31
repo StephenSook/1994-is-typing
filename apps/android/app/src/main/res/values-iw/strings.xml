@@ -12,15 +12,14 @@
     <string name="boxesMatch">%1$s מתוך %2$s שדות תואמים</string>
     <string name="buttonAnother">עוד רשומה</string>
     <string name="buttonChange">לשנות</string>
-    <string name="buttonChecks">הצגת 4 בדיקות</string>
     <string name="buttonDelete">מחיקה</string>
     <string name="buttonFill">למלא את השדות</string>
-    <string name="buttonHide">הסתרת הבדיקות</string>
     <string name="buttonJoin">הצטרפות</string>
     <string name="buttonKeep">להשאיר</string>
     <string name="buttonMine">לשמור את שלי</string>
     <string name="buttonMissing">חסר</string>
     <string name="buttonMore">עוד</string>
+    <string name="buttonNewShop">להכניס לחנות החדשה</string>
     <string name="buttonOmit">דילוג</string>
     <string name="buttonPaste">הדבקת הודעה</string>
     <string name="buttonReload">לטעון שוב</string>
@@ -33,7 +32,6 @@
     <string name="cameraOff">לאפליקציה אין גישה למצלמה.</string>
     <string name="capitals">%1$s מכירה רק אותיות גדולות.</string>
     <string name="century">נא לבדוק את השנה המלאה.</string>
-    <string name="checkAgain">עדיין שם בפתיחה חוזרת</string>
     <string name="checkFile">התאמות בקובץ (%1$s/%2$s)</string>
     <string name="checkRows">מספר השורות מתאים</string>
     <string name="checkScreen">התאמות במסך (%1$s/%2$s)</string>
@@ -124,6 +122,7 @@
         <item quantity="other">לפניך %1$s רשומות</item>
     </plurals>
     <string name="read_back">נקרא שוב מהמסך</string>
+    <string name="receipt">אישור</string>
     <string name="refreshing">בדיקה חוזרת</string>
     <string name="refused">התוכנה הישנה סירבה (⁨The old program said no⁩)</string>
     <string name="required">נא למלא את השדה %1$s.</string>
@@ -152,7 +151,6 @@
         <item quantity="two">שורות ישנות ללא שינוי: %1$s.</item>
         <item quantity="other">%1$s שורות ישנות ללא שינוי.</item>
     </plurals>
-    <string name="uncounted">השורות לא נספרו</string>
     <string name="undo">הרשומה בוטלה.</string>
     <string name="undoAsk">לבטל את הרישום הזה?</string>
     <plurals name="undoLater" tools:ignore="ImpliedQuantity,MissingQuantity">

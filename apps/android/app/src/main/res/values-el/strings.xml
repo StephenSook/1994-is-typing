@@ -11,15 +11,14 @@
     <string name="boxesMatch">Συμφωνούν %1$s από %2$s πεδία</string>
     <string name="buttonAnother">Νέα εγγραφή</string>
     <string name="buttonChange">Αλλαγή</string>
-    <string name="buttonChecks">4 έλεγχοι</string>
     <string name="buttonDelete">Διαγραφή</string>
     <string name="buttonFill">Συμπλήρωση πεδίων</string>
-    <string name="buttonHide">Απόκρυψη ελέγχων</string>
     <string name="buttonJoin">Σύνδεση</string>
     <string name="buttonKeep">Να μείνει</string>
     <string name="buttonMine">Δική μου</string>
     <string name="buttonMissing">Λείπει</string>
     <string name="buttonMore">Περισσότερα</string>
+    <string name="buttonNewShop">Βάλ\' το στο νέο μαγαζί</string>
     <string name="buttonOmit">Παράλειψη</string>
     <string name="buttonPaste">Επικόλληση</string>
     <string name="buttonReload">Νέα φόρτωση</string>
@@ -32,7 +31,6 @@
     <string name="cameraOff">Η εφαρμογή δεν μπορεί να χρησιμοποιήσει την κάμερα.</string>
     <string name="capitals">%1$s έχει μόνο κεφαλαία.</string>
     <string name="century">Ελέγξτε ολόκληρο το έτος.</string>
-    <string name="checkAgain">Παραμένει μετά το άνοιγμα</string>
     <string name="checkFile">Συμφωνούν στο αρχείο (%1$s/%2$s)</string>
     <string name="checkRows">Σωστό πλήθος γραμμών</string>
     <string name="checkScreen">Συμφωνούν στην οθόνη (%1$s/%2$s)</string>
@@ -122,6 +120,7 @@
         <item quantity="other">%1$s εγγραφές πριν από εσάς</item>
     </plurals>
     <string name="read_back">Διαβάστηκε ξανά στην οθόνη</string>
+    <string name="receipt">Απόδειξη</string>
     <string name="refreshing">Νέος έλεγχος</string>
     <string name="refused">Το παλιό πρόγραμμα αρνήθηκε (⁨The old program said no⁩)</string>
     <string name="required">Συμπληρώστε το πεδίο %1$s.</string>
@@ -149,7 +148,6 @@
         <item quantity="one">%1$s παλιά γραμμή ίδια.</item>
         <item quantity="other">%1$s παλιές γραμμές ίδιες.</item>
     </plurals>
-    <string name="uncounted">Δεν μετρήθηκαν οι γραμμές</string>
     <string name="undo">Η εγγραφή αναιρέθηκε.</string>
     <string name="undoAsk">Αναίρεση αυτής της εγγραφής;</string>
     <plurals name="undoLater" tools:ignore="ImpliedQuantity,MissingQuantity">

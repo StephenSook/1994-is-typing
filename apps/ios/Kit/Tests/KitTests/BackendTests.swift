@@ -73,6 +73,8 @@ import Testing
     }
     _ = try await api.requestUndo(Self.job.id, previewId: preview.previewId)
     #expect(server.paths[0] == "request_undo" && body(0) == ["request_id": .text(Self.job.id), "preview_id": .text(preview.previewId), "guest_credential": guest])
+    // The machine is woken beside it. That call must not come in between.
+    await until { server.paths.contains("wake") }
     server.calls = []
     _ = try await api.keepMine(Self.job.id, over: "old", rowVersion: 4, seenHash: Self.row.hash)
     #expect(server.paths[0] == "keep_mine" && body(0) == ["request_id": .text(Self.job.id), "job_id": .text("old"), "row_version": .number(4), "seen_hash": .text(Self.row.hash), "guest_credential": guest])

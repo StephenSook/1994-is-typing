@@ -11,15 +11,14 @@
     <string name="boxesMatch">%2$s mezőből %1$s egyezik</string>
     <string name="buttonAnother">Új bejegyzés</string>
     <string name="buttonChange">Módosítás</string>
-    <string name="buttonChecks">4 ellenőrzés</string>
     <string name="buttonDelete">Törlés</string>
     <string name="buttonFill">Mezők kitöltése</string>
-    <string name="buttonHide">Elrejtés</string>
     <string name="buttonJoin">Csatlakozás</string>
     <string name="buttonKeep">Megtartom</string>
     <string name="buttonMine">Saját marad</string>
     <string name="buttonMissing">Hiányzik</string>
     <string name="buttonMore">Több</string>
+    <string name="buttonNewShop">Beírás az új boltba</string>
     <string name="buttonOmit">Kihagyás</string>
     <string name="buttonPaste">Beillesztés</string>
     <string name="buttonReload">Újratöltés</string>
@@ -32,7 +31,6 @@
     <string name="cameraOff">Az alkalmazás nem használhatja a kamerát.</string>
     <string name="capitals">%1$s csak nagybetűt ismer.</string>
     <string name="century">Ellenőrizze a teljes évszámot.</string>
-    <string name="checkAgain">Újranyitáskor is megvan</string>
     <string name="checkFile">Egyezés a fájlban (%1$s/%2$s)</string>
     <string name="checkRows">A sorok száma egyezik</string>
     <string name="checkScreen">Egyezés a képernyőn (%1$s/%2$s)</string>
@@ -122,6 +120,7 @@
         <item quantity="other">Ön előtt %1$s bejegyzés</item>
     </plurals>
     <string name="read_back">A képernyőről visszaolvasva</string>
+    <string name="receipt">Bizonylat</string>
     <string name="refreshing">Újabb ellenőrzés</string>
     <string name="refused">A régi program elutasította (⁨The old program said no⁩)</string>
     <string name="required">Töltse ki ezt a mezőt: %1$s.</string>
@@ -149,7 +148,6 @@
         <item quantity="one">%1$s régi sor változatlan.</item>
         <item quantity="other">%1$s régi sor változatlan.</item>
     </plurals>
-    <string name="uncounted">Sorok száma ismeretlen</string>
     <string name="undo">Bejegyzés visszavonva.</string>
     <string name="undoAsk">Visszavonja ezt a bejegyzést?</string>
     <plurals name="undoLater" tools:ignore="ImpliedQuantity,MissingQuantity">

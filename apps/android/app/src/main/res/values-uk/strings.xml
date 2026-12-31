@@ -13,15 +13,14 @@
     <string name="boxesMatch">Збігається полів: %1$s з %2$s</string>
     <string name="buttonAnother">Додати ще</string>
     <string name="buttonChange">Змінити</string>
-    <string name="buttonChecks">Усі 4 перевірки</string>
     <string name="buttonDelete">Видалити</string>
     <string name="buttonFill">Заповнити поля</string>
-    <string name="buttonHide">Сховати перевірки</string>
     <string name="buttonJoin">Приєднатися</string>
     <string name="buttonKeep">Залишити</string>
     <string name="buttonMine">Мій варіант</string>
     <string name="buttonMissing">Немає</string>
     <string name="buttonMore">Ще</string>
+    <string name="buttonNewShop">Додати до нової крамниці</string>
     <string name="buttonOmit">Пропустити</string>
     <string name="buttonPaste">Вставити текст</string>
     <string name="buttonReload">Завантажити знову</string>
@@ -34,7 +33,6 @@
     <string name="cameraOff">Застосунку не дозволено користуватися камерою.</string>
     <string name="capitals">%1$s має лише великі літери.</string>
     <string name="century">Перевірте рік повністю.</string>
-    <string name="checkAgain">Після повторного відкриття на місці</string>
     <string name="checkFile">Збігаються у файлі (%1$s/%2$s)</string>
     <string name="checkRows">Кількість рядків збігається</string>
     <string name="checkScreen">Збігаються на екрані (%1$s/%2$s)</string>
@@ -126,6 +124,7 @@
         <item quantity="other">Попереду %1$s запису</item>
     </plurals>
     <string name="read_back">Прочитано з екрана</string>
+    <string name="receipt">Квитанція</string>
     <string name="refreshing">Перевіряємо знову</string>
     <string name="refused">Стара програма відмовила (⁨The old program said no⁩)</string>
     <string name="required">Заповніть поле %1$s.</string>
@@ -155,7 +154,6 @@
         <item quantity="many">%1$s старих рядків без змін.</item>
         <item quantity="other">%1$s старого рядка без змін.</item>
     </plurals>
-    <string name="uncounted">Рядки не пораховано</string>
     <string name="undo">Запис скасовано.</string>
     <string name="undoAsk">Скасувати цей запис?</string>
     <plurals name="undoLater" tools:ignore="ImpliedQuantity,MissingQuantity">

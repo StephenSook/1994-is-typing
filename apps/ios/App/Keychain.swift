@@ -12,8 +12,12 @@ struct Keychain: ShopKeeping {
     return try? JSONDecoder().decode(KeptShop.self, from: data)
   }
   func write(_ shop: KeptShop?) {
-    SecItemDelete(what as CFDictionary)
-    guard let shop, let data = try? JSONEncoder().encode(shop) else { return }
-    SecItemAdd(what.merging([kSecValueData: data, kSecAttrAccessible: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly]) { $1 } as CFDictionary, nil)
+    guard let shop, let data = try? JSONEncoder().encode(shop) else {
+      SecItemDelete(what as CFDictionary)
+      return
+    }
+    // One step: a phone that dies here has the old shop or the new one, never none.
+    let new: [CFString: Any] = [kSecValueData: data, kSecAttrAccessible: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly]
+    if SecItemUpdate(what as CFDictionary, new as CFDictionary) == errSecItemNotFound { SecItemAdd(what.merging(new) { $1 } as CFDictionary, nil) }
   }
 }

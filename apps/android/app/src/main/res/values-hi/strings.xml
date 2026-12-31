@@ -11,15 +11,14 @@
     <string name="boxesMatch">%2$s में से %1$s खाने मेल खाते हैं</string>
     <string name="buttonAnother">एक और जोड़ें</string>
     <string name="buttonChange">बदलें</string>
-    <string name="buttonChecks">4 जाँच देखें</string>
     <string name="buttonDelete">मिटाएँ</string>
     <string name="buttonFill">खाने भरें</string>
-    <string name="buttonHide">जाँच छिपाएँ</string>
     <string name="buttonJoin">जुड़ें</string>
     <string name="buttonKeep">रहने दें</string>
     <string name="buttonMine">मेरा रखें</string>
     <string name="buttonMissing">नहीं दिखा</string>
     <string name="buttonMore">और</string>
+    <string name="buttonNewShop">नई दुकान में डालें</string>
     <string name="buttonOmit">छोड़ें</string>
     <string name="buttonPaste">संदेश चिपकाएँ</string>
     <string name="buttonReload">फिर लोड करें</string>
@@ -32,7 +31,6 @@
     <string name="cameraOff">इस ऐप को कैमरे की अनुमति नहीं है।</string>
     <string name="capitals">%1$s में केवल बड़े अक्षर हैं।</string>
     <string name="century">पूरा साल जाँचें।</string>
-    <string name="checkAgain">दोबारा खोलने पर भी मौजूद है</string>
     <string name="checkFile">फ़ाइल में मेल (%1$s/%2$s)</string>
     <string name="checkRows">पंक्तियों की संख्या सही है</string>
     <string name="checkScreen">स्क्रीन पर मेल (%1$s/%2$s)</string>
@@ -122,6 +120,7 @@
         <item quantity="other">आपसे पहले %1$s एंट्री हैं</item>
     </plurals>
     <string name="read_back">स्क्रीन से दोबारा पढ़ा गया</string>
+    <string name="receipt">रसीद</string>
     <string name="refreshing">दोबारा जाँच हो रही है</string>
     <string name="refused">पुराने प्रोग्राम ने मना कर दिया (⁨The old program said no⁩)</string>
     <string name="required">%1$s भरें।</string>
@@ -149,7 +148,6 @@
         <item quantity="one">%1$s पुरानी पंक्ति वैसी ही।</item>
         <item quantity="other">%1$s पुरानी पंक्तियाँ वैसी ही।</item>
     </plurals>
-    <string name="uncounted">पंक्तियाँ नहीं गिनी गईं</string>
     <string name="undo">एंट्री रद्द की गई।</string>
     <string name="undoAsk">यह प्रविष्टि वापस लें?</string>
     <plurals name="undoLater" tools:ignore="ImpliedQuantity,MissingQuantity">

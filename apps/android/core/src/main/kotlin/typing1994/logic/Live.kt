@@ -102,7 +102,7 @@ class Live(
     }
 
     private fun message(from: Wire, text: String) {
-        val event = Contract.liveEventOrNull(text)
+        val event = if (text.length > LONGEST_ANSWER) null else Contract.liveEventOrNull(text)
         if (event == null || event.shopId != shopId) { badMessages++; return }
         val next = receive(page, event, now())
         if (next === page) return

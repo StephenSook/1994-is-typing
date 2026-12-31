@@ -61,6 +61,27 @@ class ContractTest {
         assertEquals(emptyList<Issue>(), problems("LiveEvent", event.with("seq", JsonPrimitive(4))))
     }
 
+    /** The same list stands in the iPhone app (RulesTests). */
+    @Test fun `a time is taken only when the app can read it`() {
+        val shop = Recorded.value("requests/guest-shop")
+        fun takes(time: String) = problems("GuestShop", shop.with("endsAt", JsonPrimitive(time))).isEmpty()
+        for (time in listOf("2027-01-08T20:15:00Z", "2027-01-08T20:15:00.5Z", "2027-01-08T20:15:00.123Z", "2027-01-08T20:15:00.123456Z", "2028-02-29T23:59:59.123456789Z")) {
+            assertTrue(time, takes(time))
+            java.time.Instant.parse(time)
+        }
+        for (time in listOf("2027-01-08T20:15Z", "2027-01-08T20:15:00.0123456789Z", "2027-02-29T20:15:00Z", "2027-13-08T20:15:00Z", "2027-01-08T24:00:00Z", "2027-01-08T20:60:00Z", "2027-01-08T20:15:60Z",
+            "2027-01-08T20:15:00", "2027-01-08T20:15:00+00:00", "2027-01-08t20:15:00z", "2027-01-08 20:15:00Z", " 2027-01-08T20:15:00Z", "2027-1-8T20:15:00Z", "+12027-01-08T20:15:00Z", "2027-01-08T20:15:00.Z", "2027-01-08T20:15:00,5Z", ""))
+            assertTrue(time, !takes(time))
+    }
+
+    /** The same list stands in the iPhone app (RulesTests). */
+    @Test fun `a number is taken only when every side can count to it`() {
+        val typing = Recorded.value("events/box-started")
+        fun takes(number: String) = problems("LiveEvent", typing.with("seq", Json.parseToJsonElement(number))).isEmpty()
+        for (number in listOf("1", "4.0", "4e2", "9007199254740991")) assertTrue(number, takes(number))
+        for (number in listOf("-1", "4.5", "9007199254740992", "9223372036854775807", "9223372036854775808", "1e30", "1e999999999")) assertTrue(number, !takes(number))
+    }
+
     @Test fun `a letter that json cannot hold is not a message`() = assertEquals(null, Contract.liveEventOrNull("{\"t\":"))
 
     private fun withOneMore(e: JsonElement): List<JsonElement> = when (e) {

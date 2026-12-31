@@ -11,15 +11,14 @@
     <string name="boxesMatch">%2$s kutudan %1$s tanesi uyuyor</string>
     <string name="buttonAnother">Yeni kayıt</string>
     <string name="buttonChange">Değiştir</string>
-    <string name="buttonChecks">4 kontrolü gör</string>
     <string name="buttonDelete">Sil</string>
     <string name="buttonFill">Kutuları doldur</string>
-    <string name="buttonHide">Kontrolleri gizle</string>
     <string name="buttonJoin">Katıl</string>
     <string name="buttonKeep">Kalsın</string>
     <string name="buttonMine">Benimki</string>
     <string name="buttonMissing">Yok</string>
     <string name="buttonMore">Daha fazla</string>
+    <string name="buttonNewShop">Yeni dükkâna koy</string>
     <string name="buttonOmit">Atla</string>
     <string name="buttonPaste">Mesajı yapıştır</string>
     <string name="buttonReload">Yeniden yükle</string>
@@ -32,7 +31,6 @@
     <string name="cameraOff">Bu uygulama kamerayı kullanamıyor.</string>
     <string name="capitals">%1$s yalnızca büyük harf bilir.</string>
     <string name="century">Yılın tamamını kontrol edin.</string>
-    <string name="checkAgain">Yeniden açınca hâlâ orada</string>
     <string name="checkFile">Dosyada eşleşenler (%1$s/%2$s)</string>
     <string name="checkRows">Satır sayısı doğru</string>
     <string name="checkScreen">Ekranda eşleşenler (%1$s/%2$s)</string>
@@ -122,6 +120,7 @@
         <item quantity="other">Önünüzde %1$s kayıt var</item>
     </plurals>
     <string name="read_back">Ekrandan geri okundu</string>
+    <string name="receipt">Makbuz</string>
     <string name="refreshing">Tekrar kontrol ediliyor</string>
     <string name="refused">Eski program reddetti (⁨The old program said no⁩)</string>
     <string name="required">%1$s alanını doldurun.</string>
@@ -149,7 +148,6 @@
         <item quantity="one">%1$s eski satır aynı.</item>
         <item quantity="other">%1$s eski satır aynı.</item>
     </plurals>
-    <string name="uncounted">Satırlar sayılmadı</string>
     <string name="undo">Kayıt geri alındı.</string>
     <string name="undoAsk">Bu kayıt geri alınsın mı?</string>
     <plurals name="undoLater" tools:ignore="ImpliedQuantity,MissingQuantity">

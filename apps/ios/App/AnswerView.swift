@@ -56,7 +56,7 @@ struct AnswerView: View {
         .accessibilityElement(children: .combine)
     }
     if said.status.name == .saved, job?.receipt != nil {
-      Button { proof = true } label: { Text(Words.buttonChecks) }.buttonStyle(QuietButton(wide: false)).accessibilityIdentifier("checks").padding(.vertical, -8)
+      Button { proof = true } label: { Text(Words.receipt) }.buttonStyle(QuietButton(wide: false)).accessibilityIdentifier("checks").padding(.vertical, -8)
     }
     if entry.noted != nil, said.status.name == .unsure { Text(Words.noted).font(.subheadline).foregroundStyle(Paint.text) }
   }
@@ -67,15 +67,22 @@ struct AnswerView: View {
   @ViewBuilder private func steps(_ said: Said, _ job: JobInSnapshot?) -> some View {
     switch said.status.name {
     case .typing: EmptyView()
-    case .refused: main(Words.buttonChange) { form.changeIt() }
+    case .refused: if entry.mayChange { main(Words.buttonChange) { form.changeIt() } } else { main(Words.buttonAnother) { form.another() } }
     case .dropped:
       if station.link == .ended { main(Words.openShop) { Task { await form.openShop() } } }
-      second(Words.buttonChange) { form.changeIt() }
-    case .set_aside: main(Words.buttonRetry) { Task { await form.tryAgain() } }
+      // A record of a shop that is over cannot be changed any more.
+      if entry.mayChange, entry.kind == .add || station.link != .ended { second(Words.buttonChange) { form.changeIt() } } else { second(Words.buttonAnother) { form.another() } }
+    case .set_aside: if entry.mayChange { main(Words.buttonRetry) { Task { await form.tryAgain() } } } else { main(Words.buttonAnother) { form.another() } }
+    case .conflict where entry.row == nil: main(Words.buttonAnother) { form.another() }
     case .conflict: pair((Words.buttonTheirs, { form.another() }), (Words.buttonMine, { Task { await form.keepMine() } }), mainLast: true)
+    case .unsure where station.link == .ended:
+      main(Words.openShop) { Task { await form.openShop() } }
+      second(Words.buttonAnother) { form.another() }
+    // The same number asks again. A new one could type the entry twice.
+    case .unsure where said.asks: pair((Words.buttonAnother, { form.another() }), (Words.buttonRetry, { Task { await form.ask() } }), mainLast: true)
     case .unsure:
       if entry.noted == nil { pair((Words.buttonMissing, { note(.missing) }), (Words.buttonThere, { note(.there) }), mainLast: false) }
-      else if entry.noted == .missing { pair((Words.buttonAnother, { form.another() }), (Words.buttonRetry, { Task { await form.tryAgain() } }), mainLast: true) }
+      else if entry.noted == .missing, entry.mayChange { pair((Words.buttonAnother, { form.another() }), (Words.buttonRetry, { Task { await form.tryAgain() } }), mainLast: true) }
       else { main(Words.buttonAnother) { form.another() } }
     case .saved:
       main(Words.buttonAnother) { form.another() }
@@ -121,7 +128,7 @@ struct AnswerView: View {
   }
 }
 
-/// What stands behind Saved: four checks, and each box three times.
+/// What stands behind Saved: the checks that the receipt carries, and each box three times.
 struct ProofView: View {
   let receipt: ReceiptView, form: FormModel
   @Environment(\.dismiss) private var dismiss
@@ -131,11 +138,12 @@ struct ProofView: View {
     NavigationStack {
       ScrollView {
         VStack(alignment: .leading, spacing: 14) {
-          check(checks.screenRight, Words.checkScreen(shown: checks.shown, total: checks.seen) + (checks.hidden > 0 ? ". " + Words.hidden(count: checks.hidden) : ""))
-          check(checks.fileRight, Words.checkFile(found: checks.found, total: checks.total))
-          check(checks.rowsRight == true, checks.rowsRight == nil ? Words.uncounted : Words.checkRows)
-          // The contract takes no receipt without this one.
-          check(true, Words.checkAgain)
+          // Without its boxes the receipt cannot show these two.
+          if !receipt.hidden, checks.total > 0 {
+            check(checks.screenRight, Words.checkScreen(shown: checks.shown, total: checks.seen) + (checks.hidden > 0 ? ". " + Words.hidden(count: checks.hidden) : ""))
+            check(checks.fileRight, Words.checkFile(found: checks.found, total: checks.total))
+          }
+          if let right = checks.rowsRight { check(right, Words.checkRows) } else { Text(Words.uncounted).font(.subheadline).foregroundStyle(Paint.muted) }
           if receipt.hidden { Text(Words.proofHidden).font(.subheadline).foregroundStyle(Paint.muted) }
           else if receipt.kind == .add || receipt.kind == .edit { ForEach(receipt.fields, id: \.key) { card($0) } }
         }

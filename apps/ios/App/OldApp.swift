@@ -4,7 +4,7 @@ import SwiftUI
 @main struct OldApp: App {
   @UIApplicationDelegateAdaptor private var system: SystemCalls
   @Environment(\.scenePhase) private var phase
-  private let shop = Shop.shared
+  private let shop = Shop.shared, cover = Cover()
 
   var body: some Scene {
     WindowGroup {
@@ -12,11 +12,30 @@ import SwiftUI
         .task { await shop.begin() }
     }
     .onChange(of: phase) { _, now in
+      cover.show(now != .active)
       switch now {
       case .active: Task { await shop.here() }
       case .background: Task { await shop.away() }
       default: break
       }
+    }
+  }
+}
+
+/// Hides the app whenever it is not the active one, because the system then takes the picture that stands among the last apps.
+/// It is a window of its own, so it lies over every page that is open.
+@MainActor final class Cover {
+  private var windows: [UIWindow] = []
+  func show(_ now: Bool) {
+    guard now else { return windows = [] }
+    guard windows.isEmpty else { return }
+    windows = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.map { scene in
+      let window = UIWindow(windowScene: scene)
+      window.windowLevel = .alert + 1
+      window.rootViewController = UIHostingController(rootView: PixelText(Words.brand, Paint.text, size: 8).frame(maxWidth: .infinity, maxHeight: .infinity).background(Paint.sheet).ignoresSafeArea()
+        .accessibilityElement().accessibilityIdentifier("cover"))
+      window.isHidden = false
+      return window
     }
   }
 }
