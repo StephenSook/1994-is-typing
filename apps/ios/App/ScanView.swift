@@ -38,10 +38,10 @@ struct ScanView: View {
       // Without a camera there is nothing to hold a code in front of.
       if let line = says ?? (joining ? Words.joinHint : DataScannerViewController.isSupported ? Words.scanHint : nil) { Text(line).font(.body).foregroundStyle(says == nil ? Paint.muted : Paint.stop) }
       HStack(spacing: 10) {
-        TextField(Words.code, text: $typed).font(.body.weight(.medium)).textInputAutocapitalization(.never).autocorrectionDisabled().submitLabel(.done).onSubmit { heard(typed) }
+        TextField(Words.code, text: $typed).font(.body.weight(.medium)).textInputAutocapitalization(.never).autocorrectionDisabled().submitLabel(.done).onSubmit { heard(typed, byHand: true) }
           .padding(.horizontal, 14).frame(minHeight: 56).overlay { RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Paint.fieldLine) }
           .accessibilityIdentifier("code")
-        Button { heard(typed) } label: { Image(systemName: "arrow.forward").font(.body.bold()) }.buttonStyle(MainButton()).frame(width: 56).disabled(typed.isEmpty || working).accessibilityLabel(Words.buttonNext)
+        Button { heard(typed, byHand: true) } label: { Image(systemName: "arrow.forward").font(.body.bold()) }.buttonStyle(MainButton()).frame(width: 56).disabled(typed.isEmpty || working).accessibilityLabel(Words.buttonNext)
       }
     }
     if form.trouble != nil { Trouble(trouble: .failed) }
@@ -53,7 +53,7 @@ struct ScanView: View {
       note(Words.cameraOff, "camera")
       Button(Words.openSettings) { if let url = URL(string: UIApplication.openSettingsURLString) { open(url) } }.buttonStyle(SecondButton())
     } else if allowed == .authorized, asks == nil {
-      Scanner(joining: joining, heard: heard).frame(height: 300).clipShape(.rect(cornerRadius: 14, style: .continuous)).accessibilityLabel(Words.scanHint)
+      Scanner(joining: joining) { heard($0, byHand: false) }.frame(height: 300).clipShape(.rect(cornerRadius: 14, style: .continuous)).accessibilityLabel(Words.scanHint)
     }
   }
   private func note(_ text: String, _ symbol: String) -> some View {
@@ -80,19 +80,19 @@ struct ScanView: View {
     dismiss()
   }
 
-  private func heard(_ raw: String) {
+  private func heard(_ raw: String, byHand: Bool) {
     guard !working, asks == nil, !raw.isEmpty else { return }
     let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
     says = nil
     if joining {
-      // A code that is typed by hand has no "1994:join:" before it.
-      let label = Kit.Label(text) ?? Kit.Label("1994:join:" + text)
-      guard case .join(let invitation)? = label else { says = Words.badCode; return }
-      Task { await form.invite(invitation) }
+      let read = Invitation(link: text, site: form.site) ?? (byHand ? Invitation(typed: text) : nil)
+      guard case .token(let token)? = read else { says = Words.noInvitation; return }
+      Task { await form.invite(token) }
       return
     }
-    switch Scanned(text, form: form.form, fields: form.fields, reader: form.reader) {
+    switch Scanned(text, form: form.form, fields: form.fields, reader: form.reader, site: form.site) {
     case .invitation: says = Words.notAValue
+    case .noInvitation: says = Words.noInvitation
     case .record(let kind, let key): record(kind, key)
     case .fills(let box, let text): fill(box, text)
     case .asks(let text, let boxes): asks = (text, boxes, false)

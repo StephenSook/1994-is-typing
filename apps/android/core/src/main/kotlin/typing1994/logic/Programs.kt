@@ -19,7 +19,7 @@ data class Program(
  * S for the buying group opens a second form that no map types yet, so N goes in.
  */
 val SCCV = Program(
-    "sccv", "S.C.C.V.", 1994, "README.md of its repo: \"originalmente em CA-Clipper Summer '87 / DOS (1994)\". The program's own files name no year",
+    "sccv", "S.C.C.V.", 1994, "README.md of its repo: \"originalmente em CA-Clipper Summer '87 / DOS (1994)\". 34 of its source files carry a date in 1994 at the top, such as 20/05/94 in CVMTCLI.PRG",
     fixed = mapOf("group" to "N"), byMachine = setOf("code"),
 )
 

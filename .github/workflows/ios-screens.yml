@@ -1,0 +1,67 @@
+name: ios-screens
+# The iPhone app on a simulator. It is slow (the first start of a simulator takes minutes), so it has its own file and holds back no other check.
+on:
+  push:
+    branches: [main, release]
+    paths:
+      - apps/ios/**
+      - apps/web/src/words/**
+      - packages/contract/**
+      - programs/sccv/form.json
+      - .github/workflows/ios-screens.yml
+  pull_request:
+    paths:
+      - apps/ios/**
+      - apps/web/src/words/**
+      - packages/contract/**
+      - programs/sccv/form.json
+      - .github/workflows/ios-screens.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ios-screens-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+env:
+  DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+jobs:
+  build:
+    runs-on: xcode-27
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - run: brew install xcodegen
+      - run: xcodegen --spec apps/ios/project.yml
+      - name: Build once for all parts
+        run: xcodebuild -project apps/ios/Typing1994.xcodeproj -scheme Typing1994 -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/dd" ARCHS=arm64 -quiet build-for-testing
+      - run: tar -czf "$RUNNER_TEMP/tests.tgz" -C "$RUNNER_TEMP/dd/Build" Products
+      - uses: actions/upload-artifact@v7
+        with: { name: ios-tests, path: "${{ runner.temp }}/tests.tgz", retention-days: 1, compression-level: 0, if-no-files-found: error }
+  part:
+    needs: build
+    runs-on: xcode-27
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        # The last part runs everything that the others do not name, so a new test can never be left out.
+        part: [save, delete, scan, rest]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { name: ios-tests, path: "${{ runner.temp }}" }
+      - run: tar -xzf "$RUNNER_TEMP/tests.tgz" -C "$RUNNER_TEMP"
+      - name: Run this part
+        run: python3 apps/ios/screens.py "${{ matrix.part }}" "$RUNNER_TEMP/Products" "$RUNNER_TEMP/out"
+        env: { TEST_RUNNER_SLOW: "4" }
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with: { name: "ios-report-${{ matrix.part }}", path: "${{ runner.temp }}/out", retention-days: 5 }
+  # One name for the whole, green only when every part is.
+  ios-screens:
+    needs: [build, part]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - run: test "${{ needs.build.result }}" = success && test "${{ needs.part.result }}" = success
