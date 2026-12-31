@@ -131,6 +131,9 @@ impl Check<'_> {
             if !changed {
                 continue;
             }
+            if left.is_none() && !known_gaps(new, b.record(i), i.checked_sub(1).map(|n| b.record(n))) {
+                self.refuse(&format!("unused bytes are filled in new row {}", i + 1));
+            }
             let was = left.filter(|r| !r.deleted);
             let now = right.filter(|r| !r.deleted);
             let (list, row) = match (was, now) {
@@ -192,4 +195,16 @@ impl Check<'_> {
         }
         changed
     }
+}
+
+/// Bytes that no column names. In a new row nothing else would tell us that they hold something, so they must be
+/// empty or the same as in the row before it.
+fn known_gaps(table: &Table, record: &[u8], last: Option<&[u8]>) -> bool {
+    let mut at = 0;
+    table.columns.iter().all(|col| {
+        let from = at;
+        at += col.len as usize;
+        let gap = &record[from..at];
+        col.kind != "padding" || gap.iter().all(|&b| b == 0) || gap.iter().all(|&b| b == b' ') || last.is_some_and(|l| l[from..at] == *gap)
+    })
 }

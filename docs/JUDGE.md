@@ -45,6 +45,6 @@ Every number, its source and its limits: [proof/numbers.json](proof/numbers.json
 
 - No entry has gone from a phone through AWS to the file as one piece.
 - No real phone and no real shop has used it.
-- The practice copy runs one program, SCCV, and adds customers. The other 3 programs were tested apart, with new records only. Changing, deleting and undoing are not built.
+- The practice copy runs one program, SCCV, and adds customers. Six other old programs, with forms in Portuguese, English, German and Dutch, [were tested apart](spikes/w5.md), with new records only. For two of them a person has to settle the licence before we may share them. Changing, deleting and undoing are not built.
 - The camera reader has not seen a real photo. It refused all 21 hard test screens.
 - Our host cannot set security headers for a site made of plain files, so another site could show ours in a frame. The rules for scripts are inside the pages.

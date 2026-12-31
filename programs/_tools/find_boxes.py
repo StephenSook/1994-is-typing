@@ -58,6 +58,10 @@ def first_form(p):
         assert p.wait_for("MOVIMENTOS")
         p.press("Right", wait=0.5)
         p.press("Enter", wait=0.6)
+    elif NAME == "fluxo":
+        assert p.wait_for("Tecle <Enter>", 20)
+        p.press("Enter", wait=0.6)
+        p.press("Enter", "Enter", wait=0.6)
 
 
 def settle(p):
@@ -125,8 +129,8 @@ for step in range(40):
         break
 time.sleep(0.6)
 trace.append(" / ".join(re.sub(r"\s+", " ", row).strip()[:60] for row in p.text()[-3:]))
-if NAME == "camera3" or NAME == "alankar":  # a list of choices with one bright choice: take the word that means yes, told by a person
-    p.press(*(["Enter"] if NAME == "camera3" else ["Right", "Enter"]), wait=0.8)
+if NAME in ("camera3", "alankar", "fluxo"):  # a list of choices with one bright choice: take the word that means yes, told by a person
+    p.press(*(["Right", "Enter"] if NAME == "alankar" else ["Enter"]), wait=0.8)
 p.press("Esc", "Esc", wait=0.5)
 time.sleep(0.5)
 new = tables(p.work)

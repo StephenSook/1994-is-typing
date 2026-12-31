@@ -10,6 +10,7 @@ use text::Table;
 use words::Words;
 
 /// Public words from SCCV source and Camera3 help, with case preserved.
+/// The last one is from fluxo-caixa: its sign has another byte in table 857.
 pub const PORTUGUESE: &[&str] = &[
     "não",
     "Descrição",
@@ -23,6 +24,7 @@ pub const PORTUGUESE: &[&str] = &[
     "Organização",
     "serão",
     "deverão",
+    "Nº",
 ];
 
 #[derive(Default)]

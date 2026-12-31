@@ -40,7 +40,7 @@ fn columns(spec: &BookTable, layout: &FixedLayout) -> Result<Vec<Column>, FileEr
             return Err(layout_error(file, "a column overlaps another or does not fit its record"));
         }
         let width = match col.kind.as_str() {
-            "text" | "text-nul" | "bcd" | "digits" => col.len,
+            "text" | "text-nul" | "text-len" | "bcd" | "digits" => col.len,
             "u8" if col.places.unwrap_or_default() == 0 => 1,
             "u8" => return Err(layout_error(file, "a byte is a whole number")),
             "i16-le" => 2,
@@ -109,6 +109,11 @@ pub(crate) fn read(_: &BookSource, spec: &BookTable, data: &[u8], letters: &text
                     let end = if col.kind == "text-nul" { raw.iter().position(|&b| b == 0).unwrap_or(raw.len()) } else { raw.len() };
                     field::readable(field::letters(file, at, &raw[..end], letters))?.map(|t| t.trim_end_matches(' ').to_owned())
                 }
+                // Turbo Pascal: the first byte says how many letters follow. A length that does not fit is not guessed.
+                "text-len" => match raw.split_first().and_then(|(&len, rest)| rest.get(..usize::from(len))) {
+                    Some(said) => field::readable(field::letters(file, at + 1, said, letters))?,
+                    None => None,
+                },
                 kind => Some(numbers::read(kind, raw, col.places).map_err(|why| error(file, FileProblem::UnknownType, Some(at), why))?),
             };
             values.extend(value.map(|v| (col.name.clone(), v)));

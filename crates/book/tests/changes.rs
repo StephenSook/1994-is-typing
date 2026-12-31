@@ -244,3 +244,22 @@ fn equal_text_does_not_hide_a_byte_change() {
     assert_eq!(row.before, row.after);
     assert_ne!(row.before_bytes, row.after_bytes);
 }
+
+#[test]
+fn a_new_row_cannot_hide_bytes_that_no_column_names() {
+    let mut a = mixed();
+    let layout = a.tables[1].layout.as_mut().expect("layout");
+    let (width, start) = (layout.record_bytes as usize, layout.header_bytes as usize);
+    layout.columns.truncate(1); // only the key has a name now
+    let gap = layout.columns[0].len as usize..width;
+    let mut record = a.files[FIXED][start..start + width].to_vec();
+    record[0] ^= 1; // another key
+    for (fill, good) in [(0, true), (b' ', true), (b'X', false)] {
+        record[gap.clone()].fill(fill);
+        let mut b = a.clone();
+        b.files.get_mut(FIXED).expect("present").extend_from_slice(&record);
+        let diff = between(&a, &b, &[]);
+        assert_eq!(diff.added.len(), 1);
+        assert_eq!(diff.refused.is_empty(), good, "{fill}: {:?}", diff.refused);
+    }
+}
