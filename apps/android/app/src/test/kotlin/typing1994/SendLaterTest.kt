@@ -20,6 +20,8 @@ import org.robolectric.annotation.Config
 import typing1994.contract.JobKind
 import typing1994.logic.Mine
 
+private val WHOLE = mapOf("name" to "A", "postcode" to "13010000", "state" to "SP", "group" to "N")
+
 /** The work without a screen: when the shop does not answer, the phone wakes the app again by itself. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29, 36])
@@ -44,7 +46,7 @@ class SendLaterTest {
 
     @Test fun `it wakes later and later, sends, and then is quiet`() {
         shop.set("""{"net":"down"}""")
-        shop.parts.line.post(Mine("7f1c1f0e-3f5c-4d7a-9a43-0c5a3f1f0a01", JobKind.Add, "customer", shop.parts.form.version, mapOf("name" to "A"), mapOf("name" to "A")))
+        shop.parts.line.post(Mine("7f1c1f0e-3f5c-4d7a-9a43-0c5a3f1f0a01", JobKind.Add, "customer", shop.parts.form.version, mapOf("name" to "A"), WHOLE))
         for ((times, wait) in listOf(0 to 2.0, 1 to 4.0, 4 to 32.0, 9 to 60.0)) {
             assertEquals(Result.retry(), work(times))
             assertEquals(wait, minutes(), 0.1)
@@ -59,7 +61,7 @@ class SendLaterTest {
 
     @Test fun `delete takes the alarm away, and the alarm plans the work`() {
         shop.set("""{"net":"down"}""")
-        shop.parts.line.post(Mine("7f1c1f0e-3f5c-4d7a-9a43-0c5a3f1f0a02", JobKind.Add, "customer", shop.parts.form.version, mapOf("name" to "A"), mapOf("name" to "A")))
+        shop.parts.line.post(Mine("7f1c1f0e-3f5c-4d7a-9a43-0c5a3f1f0a02", JobKind.Add, "customer", shop.parts.form.version, mapOf("name" to "A"), WHOLE))
         work()
         SendLater.cancel(context)
         assertTrue(alarms.isEmpty())

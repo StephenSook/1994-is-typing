@@ -40,6 +40,7 @@
     <string name="checking">בדיקת הקובץ</string>
     <string name="checkingEntry">הרישום שלך בבדיקה.</string>
     <string name="choice">נא לבחור מהרשימה.</string>
+    <string name="code">קוד</string>
     <string name="conflict">מישהו שינה את הרשומה</string>
     <string name="conflictHint">זה לא מה שפתחת.</string>
     <string name="database_asleep">מסד הנתונים עולה</string>
@@ -59,6 +60,7 @@
     <string name="fieldAddress">כתובת</string>
     <string name="fieldBirthday">יום הולדת</string>
     <string name="fieldCity">עיר</string>
+    <string name="fieldCode">מספר לקוח</string>
     <string name="fieldGroup">קבוצת חיסכון</string>
     <string name="fieldId">תעודת זהות</string>
     <string name="fieldName">שם</string>

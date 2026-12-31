@@ -65,6 +65,28 @@ class RulesTest {
         assertEquals(listOf(Wrong.Mask), codes(check(postcode, text, "13010-0000")))
     }
 
+    /** SCCV keeps the postcode as a number at the right end of its pattern. */
+    private val postcode = field("credit") { it.copy(mask = "99999-999", maxBytes = 8, number = NumberRule(decimal = ".", places = 0, stored = "dbf-N")) }
+
+    @Test fun `a number with a pattern is shown as on the old screen`() {
+        for (written in listOf("13010000", "13010-000", "13010 000")) assertEquals(Checked("13010000", "13010-000", emptyList()), check(postcode, text, written))
+        assertNull(check(postcode, text, "13010-0000").send)
+        assertEquals(Wrong.Number, codes(check(postcode, text, "13a")).first())
+    }
+
+    @Test fun `a number loses its first zeros before Save`() {
+        assertEquals(Checked("1310100", "1310-100", emptyList()), check(postcode, text, "01310-100"))
+        assertEquals("7,00", check(credit, text, "007").send)
+        assertEquals("0,00", check(credit, text, "0").send)
+    }
+
+    @Test fun `small letters need only their capitals proven`() {
+        val capitals = text.copy(provenLetters = "AB\u00c9 ")
+        assertEquals(Checked("AB \u00c9", "AB \u00c9", emptyList()), check(field("name"), capitals, "ab \u00e9"))
+        assertEquals(listOf(Problem(Wrong.Letter, at = 2, letter = "c")), check(field("name"), capitals, "abc").problems)
+        assertEquals(2, check(name, capitals, "ab").problems.size)
+    }
+
     @Test fun minus_refused() {
         assertEquals(listOf(Wrong.Minus), codes(check(credit, text, "-5")))
         assertEquals("-5,00", check(credit, text, "-5", Reader(allowMinus = true)).send)

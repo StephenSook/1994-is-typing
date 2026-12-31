@@ -49,7 +49,7 @@ class LineTest {
     private var slow: String? = null
 
     private fun TestScope.line(at: Addresses? = Addresses("https://db.example.org", "k", "https://gate.example.org")) = Line(
-        at, session(), form, backgroundScope, { _, url, _, body -> url.substringAfterLast('/').let { asked += it to body; if (it == held) hold?.await(); if (it == slow) delay(50); answers[it]?.invoke(body) ?: throw OFFLINE } },
+        at, session(), form, SCCV, backgroundScope, { _, url, _, body -> url.substringAfterLast('/').let { asked += it to body; if (it == held) hold?.await(); if (it == slow) delay(50); answers[it]?.invoke(body) ?: throw OFFLINE } },
         { url, p, ears -> FakeWire(url, p, ears).also { wires += it } }, { id -> lines.getOrPut(id) { MemoryLines { lines.filterKeys { it != id }.values.forEach(MemoryLines::wipe) } } }, { start + currentTime + skip }, { UUID.randomUUID().toString() }, disk = StandardTestDispatcher(testScheduler), onError = { errors += it },
     )
     private fun TestScope.session() = Session(keep, safe, { start + currentTime + skip }) { ids.removeFirstOrNull() ?: Recorded.add.deviceId }
@@ -463,5 +463,26 @@ class LineTest {
         hold!!.complete(Unit); runCurrent()
         assertTrue("${keep.all}", keep.all.isEmpty())
         assertTrue(lines.isEmpty())
+    }
+
+    @Test fun `an entry without a box that the old program needs never reaches the line`() = runTest {
+        server()
+        val line = line()
+        val bare = entry().copy(values = emptyMap(), send = mapOf("phone" to "4045550100"))
+        assertTrue(runCatching { line.post(bare) }.exceptionOrNull() is IllegalArgumentException)
+        runCurrent()
+        assertTrue("nothing kept, nothing asked", session().waiting().isEmpty() && session().mine().isEmpty() && asked.isEmpty())
+        // One that an older app had kept. It is not typed, the person sees that, and the whole one behind it goes.
+        val whole = entry(UUID.randomUUID().toString())
+        session().wait(bare)
+        session().wait(whole)
+        val next = line()
+        assertTrue(next.sendWaiting())
+        runCurrent()
+        assertEquals(listOf(whole.id), sentIds())
+        assertTrue(session().waiting().isEmpty())
+        assertEquals(0, next.news.value.waiting)
+        assertEquals(Say.Dropped, next.news.value.said(bare.id).status.say)
+        assertEquals("its words are still here", bare.send, next.news.value.mine.first { it.id == bare.id }.send)
     }
 }

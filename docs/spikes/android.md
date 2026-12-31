@@ -12,10 +12,11 @@ Use JDK 21, from `apps/android`. The wrapper checks its own download.
 ./gradlew :core:test :app:testDebugUnitTest :app:lintRelease :app:assembleRelease
 ```
 
-Three settings connect it. Without them it stays "not connected yet".
+Three settings connect it. Without them it stays "not connected yet". The
+fourth is our web page: only its links can invite a phone into a shop.
 
 ```
-./gradlew :app:assembleRelease -PBACKEND_URL=https://... -PBACKEND_KEY=... -PGATE_URL=https://...
+./gradlew :app:assembleRelease -PBACKEND_URL=https://... -PBACKEND_KEY=... -PGATE_URL=https://... -PSITE_URL=https://...
 ```
 
 The words come from the web's list. After a change of words, run
@@ -32,15 +33,15 @@ The words come from the web's list. After a change of words, run
 The app needs these from the backend. Until then they are proposals, and only
 the test shop answers them.
 
-1. **Join.** `join_guest_shop {invitation}` answers like `open_guest_shop`.
-   The contract promises an invitation but names no function.
-2. **The code of an invitation.** `https://<our site>/join#<20 to 200 letters>`.
-   The part after `#` never reaches a web server's log. The app opens no web
-   link by itself, it only reads the code with its camera.
-3. **The name of a shop before the tap.** Nothing in the contract gives it. So
-   the screen says "The code does not say which shop it is", and a joined shop
-   is shown by the first four letters of its number. A question like
-   `look_at_invitation {invitation}` that answers with a name would fix this.
+1. **Join.** `join_guest_shop {invitation}` answers like `open_guest_shop`
+   (point 43 of docs/plan/DATABASE.md).
+2. **The code of an invitation.** `https://<our site>/join#<20 to 200 letters>`
+   (point 48). The app takes it only over https, from the host in `SITE_URL`
+   and with a whole token. A code that a person types is only the token. The
+   app opens no web link by itself.
+3. **The name of a shop before the tap** (point 42). No function for it is
+   named yet. So the screen says "The code does not say which shop it is", and
+   a joined shop is shown by the first four letters of its number.
 4. **Our label on a record.** `1994:record:<form>:<key>`.
 5. **Delete my account.** The app calls `end_guest_session` and then empties
    the phone. A signed-in account needs a function of its own.
@@ -49,6 +50,19 @@ the test shop answers them.
 
 When a late join or open answers after the person went on, the app gives the
 key back with `end_guest_session`. Please accept that at any time.
+
+## The form
+
+- The app carries the bytes of `programs/sccv/form.json`. A test fails when the
+  two files differ.
+- Name, postcode and state stand first, because the program needs them. The
+  others wait under "More".
+- The phone never sends the customer number. The machine finds the next free
+  one. The buying group always goes as N, and nobody is asked for it.
+- An entry with an empty box that the program needs does not reach the line:
+  the form asks for it, and the line itself refuses it too.
+- A postcode that starts with 0 loses that 0 in this program. The form shows
+  what 1994 writes before Save, and does not stop the person.
 
 ## How it keeps an entry
 

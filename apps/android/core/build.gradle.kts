@@ -17,8 +17,12 @@ dependencies {
 
 // The recorded examples are the contract itself. A test that did not see a new one would be worth nothing.
 val recorded = rootDir.resolve("../../packages/contract/recorded")
+// The form that the app carries must be the one that was proven on the running program.
+val programs = rootDir.resolve("../../programs")
 tasks.test {
     inputs.dir(recorded)
     systemProperty("recorded", recorded.canonicalPath)
+    inputs.files(programs.resolve("sccv/form.json"), programs.resolve("sccv/manifest.json"))
+    systemProperty("programs", programs.canonicalPath)
     testLogging { events("failed"); exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.SHORT }
 }

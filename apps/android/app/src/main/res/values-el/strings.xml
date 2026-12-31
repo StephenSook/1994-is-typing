@@ -39,6 +39,7 @@
     <string name="checking">Έλεγχος αρχείου</string>
     <string name="checkingEntry">Έλεγχος της εγγραφής σας.</string>
     <string name="choice">Επιλέξτε από τη λίστα.</string>
+    <string name="code">Κωδικός</string>
     <string name="conflict">Κάποιος άλλαξε την εγγραφή</string>
     <string name="conflictHint">Δεν είναι αυτό που ανοίξατε.</string>
     <string name="database_asleep">Εκκίνηση βάσης δεδομένων</string>
@@ -58,6 +59,7 @@
     <string name="fieldAddress">Διεύθυνση</string>
     <string name="fieldBirthday">Γενέθλια</string>
     <string name="fieldCity">Πόλη</string>
+    <string name="fieldCode">Αριθμός πελάτη</string>
     <string name="fieldGroup">Ομάδα αποταμίευσης</string>
     <string name="fieldId">Ταυτότητα</string>
     <string name="fieldName">Όνομα</string>
