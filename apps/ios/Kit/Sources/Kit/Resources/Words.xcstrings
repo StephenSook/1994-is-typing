@@ -6224,6 +6224,131 @@
     }
    }
   },
+  "buttonTwice": {
+   "extractionState": "manual",
+   "localizations": {
+    "ar": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "احفظه مرة أخرى"
+     }
+    },
+    "bg": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Запиши пак"
+     }
+    },
+    "cs": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Uložit znovu"
+     }
+    },
+    "de": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Nochmals speichern"
+     }
+    },
+    "el": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Αποθήκευση ξανά"
+     }
+    },
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Save it again"
+     }
+    },
+    "es": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Guardar otra vez"
+     }
+    },
+    "fa": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "دوباره ذخیره کن"
+     }
+    },
+    "fr": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Enregistrer encore"
+     }
+    },
+    "he": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "לשמור שוב"
+     }
+    },
+    "hi": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "फिर से सहेजें"
+     }
+    },
+    "hu": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Mentés újra"
+     }
+    },
+    "it": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Salva di nuovo"
+     }
+    },
+    "nl": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Nog eens opslaan"
+     }
+    },
+    "pl": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Zapisz jeszcze raz"
+     }
+    },
+    "pt-BR": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Salvar de novo"
+     }
+    },
+    "ru": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Сохранить ещё раз"
+     }
+    },
+    "sr": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Сачувај поново"
+     }
+    },
+    "tr": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Tekrar kaydet"
+     }
+    },
+    "uk": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Зберегти ще раз"
+     }
+    }
+   }
+  },
   "buttonUndo": {
    "extractionState": "manual",
    "localizations": {
@@ -31572,6 +31697,131 @@
     }
    }
   },
+  "sentNoAnswer": {
+   "extractionState": "manual",
+   "localizations": {
+    "ar": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "أُرسل، ولا رد بعد"
+     }
+    },
+    "bg": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Изпратено, още няма отговор"
+     }
+    },
+    "cs": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Odesláno, zatím bez odpovědi"
+     }
+    },
+    "de": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Gesendet, noch keine Antwort"
+     }
+    },
+    "el": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Στάλθηκε, δεν ήρθε απάντηση ακόμα"
+     }
+    },
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Sent, no answer yet"
+     }
+    },
+    "es": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Enviado, aún sin respuesta"
+     }
+    },
+    "fa": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "فرستاده شد، هنوز پاسخی نیست"
+     }
+    },
+    "fr": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Envoyé, pas encore de réponse"
+     }
+    },
+    "he": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "נשלח, עדיין אין תשובה"
+     }
+    },
+    "hi": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "भेजा गया, अभी जवाब नहीं आया"
+     }
+    },
+    "hu": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Elküldve, még nincs válasz"
+     }
+    },
+    "it": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Inviato, ancora nessuna risposta"
+     }
+    },
+    "nl": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Verstuurd, nog geen antwoord"
+     }
+    },
+    "pl": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Wysłane, jeszcze bez odpowiedzi"
+     }
+    },
+    "pt-BR": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Enviado, ainda sem resposta"
+     }
+    },
+    "ru": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Отправлено, ответа пока нет"
+     }
+    },
+    "sr": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Послато, још нема одговора"
+     }
+    },
+    "tr": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Gönderildi, henüz yanıt yok"
+     }
+    },
+    "uk": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Надіслано, відповіді ще немає"
+     }
+    }
+   }
+  },
   "setAsideHint": {
    "extractionState": "manual",
    "localizations": {
@@ -34943,6 +35193,256 @@
      "stringUnit": {
       "state": "needs_review",
       "value": "Цьому файлу потрібен новіший комп'ютер."
+     }
+    }
+   }
+  },
+  "twiceAsk": {
+   "extractionState": "manual",
+   "localizations": {
+    "ar": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "ربما حُفظ من قبل. هل تحفظه مرة أخرى؟"
+     }
+    },
+    "bg": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Може вече да е записано. Да се запише ли пак?"
+     }
+    },
+    "cs": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Možná už tam je. Uložit znovu?"
+     }
+    },
+    "de": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Vielleicht ist es schon drin. Noch einmal speichern?"
+     }
+    },
+    "el": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Ίσως υπάρχει ήδη. Να αποθηκευτεί ξανά;"
+     }
+    },
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "It may be in already. Save it again?"
+     }
+    },
+    "es": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Puede que ya esté guardado. ¿Guardarlo otra vez?"
+     }
+    },
+    "fa": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "شاید قبلاً ذخیره شده باشد. دوباره ذخیره شود؟"
+     }
+    },
+    "fr": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "C'est peut-être déjà enregistré. Enregistrer encore ?"
+     }
+    },
+    "he": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "אולי זה כבר נשמר. לשמור שוב?"
+     }
+    },
+    "hi": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "शायद यह पहले से दर्ज है। फिर से सहेजें?"
+     }
+    },
+    "hu": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Lehet, hogy már benne van. Mentsük újra?"
+     }
+    },
+    "it": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Forse c'è già. Salvare di nuovo?"
+     }
+    },
+    "nl": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Misschien staat het er al. Nog eens opslaan?"
+     }
+    },
+    "pl": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Może to już jest zapisane. Zapisać jeszcze raz?"
+     }
+    },
+    "pt-BR": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Talvez já esteja salvo. Salvar de novo?"
+     }
+    },
+    "ru": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Возможно, запись уже есть. Сохранить ещё раз?"
+     }
+    },
+    "sr": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Можда је већ унето. Сачувати поново?"
+     }
+    },
+    "tr": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Belki zaten kayıtlı. Tekrar kaydedilsin mi?"
+     }
+    },
+    "uk": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Можливо, запис уже є. Зберегти ще раз?"
+     }
+    }
+   }
+  },
+  "twiceHint": {
+   "extractionState": "manual",
+   "localizations": {
+    "ar": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "عندها قد يوجد مرتين."
+     }
+    },
+    "bg": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Тогава може да са два записа."
+     }
+    },
+    "cs": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Pak tam může být dvakrát."
+     }
+    },
+    "de": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Dann steht es vielleicht zweimal da."
+     }
+    },
+    "el": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Τότε μπορεί να υπάρχει δύο φορές."
+     }
+    },
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Then there may be two."
+     }
+    },
+    "es": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Entonces puede haber dos."
+     }
+    },
+    "fa": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "آن وقت شاید دو تا باشد."
+     }
+    },
+    "fr": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Il y en aura peut-être deux."
+     }
+    },
+    "he": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "אז אולי יהיו שניים."
+     }
+    },
+    "hi": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "तब शायद दो हो जाएँगे।"
+     }
+    },
+    "hu": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Akkor kettő lehet belőle."
+     }
+    },
+    "it": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Allora potrebbero essercene due."
+     }
+    },
+    "nl": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Dan staan er misschien twee."
+     }
+    },
+    "pl": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Wtedy mogą być dwa."
+     }
+    },
+    "pt-BR": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Aí pode haver dois."
+     }
+    },
+    "ru": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Тогда их может быть две."
+     }
+    },
+    "sr": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Онда их може бити два."
+     }
+    },
+    "tr": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "O zaman iki tane olabilir."
+     }
+    },
+    "uk": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Тоді їх може бути два."
      }
     }
    }
@@ -39264,6 +39764,131 @@
      "stringUnit": {
       "state": "needs_review",
       "value": "Вікна"
+     }
+    }
+   }
+  },
+  "wordsElsewhere": {
+   "extractionState": "manual",
+   "localizations": {
+    "ar": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "لم تُكتب هذه الكلمات لهذا المتجر."
+     }
+    },
+    "bg": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Тези думи не са писани за този магазин."
+     }
+    },
+    "cs": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Tato slova nebyla psána pro tento obchod."
+     }
+    },
+    "de": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Diese Wörter waren nicht für diesen Laden."
+     }
+    },
+    "el": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Αυτά δεν γράφτηκαν για αυτό το μαγαζί."
+     }
+    },
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "These words were not written for this shop."
+     }
+    },
+    "es": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Estas palabras no se escribieron para esta tienda."
+     }
+    },
+    "fa": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "این نوشته برای این مغازه نبود."
+     }
+    },
+    "fr": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Ces mots n'étaient pas pour ce magasin."
+     }
+    },
+    "he": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "המילים האלה לא נכתבו לחנות הזאת."
+     }
+    },
+    "hi": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "ये शब्द इस दुकान के लिए नहीं लिखे गए थे।"
+     }
+    },
+    "hu": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Ezek a szavak nem ennek a boltnak szóltak."
+     }
+    },
+    "it": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Queste parole non erano per questo negozio."
+     }
+    },
+    "nl": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Deze woorden waren niet voor deze winkel."
+     }
+    },
+    "pl": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Te słowa nie były pisane dla tego sklepu."
+     }
+    },
+    "pt-BR": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Estas palavras não eram para esta loja."
+     }
+    },
+    "ru": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Эти слова писались не для этого магазина."
+     }
+    },
+    "sr": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Ове речи нису писане за ову радњу."
+     }
+    },
+    "tr": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Bu sözler bu dükkân için yazılmadı."
+     }
+    },
+    "uk": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Ці слова писали не для цієї крамниці."
      }
     }
    }

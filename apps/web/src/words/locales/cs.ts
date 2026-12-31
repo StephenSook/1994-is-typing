@@ -291,6 +291,11 @@ export default {
     buttonHome: "Na první stránku",
     lostPage: "Na této adrese není stránka.",
     entryLeft: "Tento prohlížeč ten obchod opustil.",
+    wordsElsewhere: "Tato slova nebyla psána pro tento obchod.",
+    twiceAsk: "Možná už tam je. Uložit znovu?",
+    twiceHint: "Pak tam může být dvakrát.",
+    buttonTwice: "Uložit znovu",
+    sentNoAnswer: "Odesláno, zatím bez odpovědi",
     queue: {
       one: "Před vámi {count} záznam",
       few: "Před vámi {count} záznamy",

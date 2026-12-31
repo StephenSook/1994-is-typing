@@ -288,6 +288,11 @@ export default {
     buttonHome: "לדף הראשון",
     lostPage: "אין דף בכתובת הזאת.",
     entryLeft: "הדפדפן הזה עזב את החנות ההיא.",
+    wordsElsewhere: "המילים האלה לא נכתבו לחנות הזאת.",
+    twiceAsk: "אולי זה כבר נשמר. לשמור שוב?",
+    twiceHint: "אז אולי יהיו שניים.",
+    buttonTwice: "לשמור שוב",
+    sentNoAnswer: "נשלח, עדיין אין תשובה",
     queue: {
       one: "לפניך רשומה אחת ({count})",
       two: "לפניך שתי רשומות ({count})",

@@ -285,6 +285,11 @@ export default {
     buttonHome: "İlk sayfaya git",
     lostPage: "Bu adreste sayfa yok.",
     entryLeft: "Bu tarayıcı o dükkândan ayrıldı.",
+    wordsElsewhere: "Bu sözler bu dükkân için yazılmadı.",
+    twiceAsk: "Belki zaten kayıtlı. Tekrar kaydedilsin mi?",
+    twiceHint: "O zaman iki tane olabilir.",
+    buttonTwice: "Tekrar kaydet",
+    sentNoAnswer: "Gönderildi, henüz yanıt yok",
     queue: {
       one: "Önünüzde {count} kayıt var",
       other: "Önünüzde {count} kayıt var",
