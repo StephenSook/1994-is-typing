@@ -6,7 +6,7 @@ import type { Options, Practice, Why } from './practice';
 
 export type { Practice, SaveAnswer, Why } from './practice';
 /** What it downloads, in bytes, as sent with gzip. test/local measures the built files against it. */
-export const PRACTICE_BYTES = 950000;
+export const PRACTICE_BYTES = 916000;
 export const practiceSize = `${(PRACTICE_BYTES / 1e6).toFixed(1)} MB`;
 export const PRACTICE_LABEL = 'Practice copy in your browser';
 

@@ -16,11 +16,14 @@ const playwright = createRequire(import.meta.url)(process.env.PLAYWRIGHT_PACKAGE
 const out = (process.env.PRACTICE_SITE = mkdtempSync(join(tmpdir(), 'practice-')));
 await build({ configFile: fileURLToPath(new URL('./vite.config.ts', import.meta.url)), logLevel: 'error' });
 const TYPES = { html: 'text/html', js: 'text/javascript', css: 'text/css', png: 'image/png', woff2: 'font/woff2', txt: 'text/plain' };
+// As strict as our site can be: only its own files, and WebAssembly. No eval, no blob.
+const rules = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; object-src 'none'";
+const measuring = process.argv.at(-1) === 'measure';
 const server = createServer((req, res) => {
   const name = new URL(req.url, 'http://x').pathname;
   try {
     const body = readFileSync(join(out, name === '/' ? 'index.html' : name));
-    res.writeHead(200, { 'content-type': TYPES[name.split('.').at(-1)] ?? (name === '/' ? 'text/html' : 'application/octet-stream') }).end(body);
+    res.writeHead(200, { ...(!measuring && { 'content-security-policy': rules }), 'content-type': TYPES[name.split('.').at(-1)] ?? (name === '/' ? 'text/html' : 'application/octet-stream') }).end(body);
   } catch { res.writeHead(404).end(); }
 });
 await new Promise((done) => { server.listen(0, '127.0.0.1', done); });
@@ -233,9 +236,17 @@ async function measure() {
     for (let round = 0; round < 3; round++) {
       const context = await browser.newContext();
       const page = await context.newPage();
+      let hold;
       if (slow > 1) {
-        const cdp = await context.newCDPSession(page);
-        await cdp.send('Emulation.setCPUThrottlingRate', { rate: slow });
+        // The browser's own slowing does not reach a worker (measured: the sum there stays as fast). So the process that runs
+        // the page and its worker is held still for most of the time. The signals come a little late,
+        // so this makes it 5 to 7 times slower, not 4. The sum below says how much it really was.
+        const { processInfo } = await (await browser.newBrowserCDPSession()).send('SystemInfo.getProcessInfo');
+        const pids = processInfo.filter((p) => p.type === 'renderer').map((p) => p.id);
+        const all = (signal) => pids.forEach((pid) => { try { process.kill(pid, signal); } catch { /* it has ended */ } });
+        let part = 0;
+        hold = setInterval(() => all(part++ % (slow + 1) ? 'SIGSTOP' : 'SIGCONT'), 5);
+        hold.free = () => { clearInterval(hold); all('SIGCONT'); };
       }
       await page.goto(`${site}?plain`);
       // The same sum in the page and in a worker says whether the slowing reaches both.
@@ -252,15 +263,16 @@ async function measure() {
         assert.equal(end.state, 'saved');
         each.push(await page.evaluate(() => performance.now()) - t);
       }
+      hold?.free();
       await context.close();
     }
-    console.log(engine, browser.version(), `cpu 1/${slow}`, `pace ${pace} ms`, 'start', Math.round(middle(start)), 'ms, save', Math.round(middle(each)), 'ms, slowest', Math.round(Math.max(...each)), 'ms; same sum in page and worker', same.join(' and '), 'ms');
+    console.log(engine, browser.version(), slow > 1 ? 'process held still 4 parts of 5' : 'free', `pace ${pace} ms`, 'start', Math.round(middle(start)), 'ms, save', Math.round(middle(each)), 'ms, slowest', Math.round(Math.max(...each)), 'ms; same sum in page and worker', same.join(' and '), 'ms');
     await browser.close();
   }
 }
 
 let bad = 0;
-if (process.argv.at(-1) === 'measure') await measure();
+if (measuring) await measure();
 else for (const engine of (process.env.ENGINES ?? 'chromium,firefox,webkit').split(',')) {
   const browser = await playwright[engine].launch();
   for (const [name, test] of Object.entries(tests)) {
