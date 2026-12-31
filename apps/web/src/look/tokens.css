@@ -1,0 +1,429 @@
+/* Colours, sizes, times and easings of the whole page. test/look/contrast.test.ts reads this file.
+   On <html>: data-theme picks the colours of the old desktop, data-lamp="off" makes the room dark.
+   The phone keeps one light look. No token here ever colours the old program itself. */
+@import './fonts/fonts.css';
+
+:root {
+  color-scheme: light;
+
+  /* phone */
+  --phone-ground: #f6f5f0;
+  --phone-card: #ffffff;
+  --phone-text: #1c1e1b;
+  --phone-muted: #5b6058;
+  --field-line: #7d8279;
+  --action: #0b5d4b;
+  --action-press: #084838;
+  --action-wait: #1d1a16;
+  --action-ink: #ffffff;
+  --ok: #0b5d4b;
+  --ok-bg: #e2f1eb;
+  --warn-ink: #7a4a00;
+  --warn-bg: #fff1d6;
+  --stop: #9b1c1c;
+  --stop-bg: #fde8e6;
+  --focus: #1f5fd1;
+  /* the box being typed now, the same on both screens */
+  --link: #1a52b8;
+  --link-bg: #e6eefc;
+
+  /* room */
+  --room: #1d1a16;
+  --room-text: #f3efe6;
+  --room-muted: #c4bcae;
+  --room-focus: #ffd27a;
+  --led-on: #6ee7a8;
+  --led-wait: #ffb84d;
+  --crt-black: #050607;
+
+  /* letters */
+  --font-phone: 'Instrument Sans Variable', 'Instrument Sans near', system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', sans-serif;
+  --font-desk: 'Jersey 20', 'Jersey 20 near', 'Instrument Sans Variable', system-ui, sans-serif;
+  --size-small: 0.8125rem;
+  --size-label: 0.875rem;
+  --size-body: 1rem;
+  --size-title: 1.75rem;
+  --line-title: 2rem;
+  --weight-body: 450;
+  --weight-strong: 600;
+  --size-desk: 1.25rem;
+  --size-desk-title: 1.75rem;
+
+  /* spaces and fixed sizes */
+  --s-1: 0.25rem;
+  --s-2: 0.5rem;
+  --s-3: 0.75rem;
+  --s-4: 1rem;
+  --s-5: 1.5rem;
+  --s-6: 2rem;
+  --s-7: 3rem;
+  --touch: 2.75rem;
+  --field-high: 3.25rem;
+  --save-high: 3.5rem;
+  --radius-phone: 0.625rem;
+  --radius-desk: 0;
+  --title-bar: 22px;
+  --menu-bar: 28px;
+  --hard-shadow: 4px;
+  --glass-edge: 20px;
+
+  /* times and easings */
+  --t-press: 90ms;
+  --t-swap: 160ms;
+  --t-sheet: 240ms;
+  --t-screen-on: 380ms;
+  --t-screen-off: 280ms;
+  --t-lean-in: 500ms;
+  --t-lean-out: 560ms;
+  --t-slip: 320ms;
+  --t-print: 60ms;
+  --t-drawer: 420ms;
+  --t-chain: 1400ms;
+  --t-field-link: 120ms;
+  --e-press: cubic-bezier(0.2, 0, 0.2, 1);
+  --e-swap: cubic-bezier(0.2, 0, 0, 1);
+  --e-sheet: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --e-screen-on: cubic-bezier(0.25, 0.7, 0.25, 1);
+  --e-screen-off: cubic-bezier(0.6, 0, 0.9, 0.4);
+  --e-lean: cubic-bezier(0.45, 0.05, 0.2, 1);
+  --e-slip: cubic-bezier(0.5, 0, 0.9, 0.6);
+  --e-drawer: cubic-bezier(0.3, 0.9, 0.3, 1);
+}
+
+/* Shop: the desk takes its blue-green from the old program. The first theme. */
+:root:not([data-theme]), [data-theme='shop'] {
+  --desk: #86b8b3;
+  --desk-dot: #79ada8;
+  --desk-ink: #12263f;
+  --paper: #fdfdfa;
+  --ink: #12263f;
+  --ink-soft: #4d5e75;
+  --line: #12263f;
+  --head: #e4efed;
+  --bar: #fdfdfa;
+  --bar-ink: #12263f;
+  --pick: #12263f;
+  --pick-ink: #fdfdfa;
+  --shadow: #12263f;
+  --ring: #0f3f9e;
+  --good: #0b5d4b;
+  --warn: #7a4a00;
+  --bad: #9b1c1c;
+}
+:root:not([data-theme])[data-lamp='off'], [data-theme='shop'][data-lamp='off'] {
+  --desk: #15292e;
+  --desk-dot: #1a3237;
+  --desk-ink: #cfe3df;
+  --paper: #0d1a20;
+  --ink: #d8e8e4;
+  --ink-soft: #93aeab;
+  --line: #7fa9a4;
+  --head: #15292e;
+  --bar: #0d1a20;
+  --bar-ink: #d8e8e4;
+  --pick: #9fcac4;
+  --pick-ink: #0d1a20;
+  --shadow: #050c0f;
+  --ring: #ffd27a;
+  --good: #7fdcb4;
+  --warn: #f2be6b;
+  --bad: #ff9d93;
+}
+
+/* Ledger: brown paper and the grey of a bound account book. */
+[data-theme='ledger'] {
+  --desk: #b5a488;
+  --desk-dot: #ab997c;
+  --desk-ink: #231a1f;
+  --paper: #fbfaf4;
+  --ink: #2a2126;
+  --ink-soft: #655a5c;
+  --line: #2a2126;
+  --head: #ece7da;
+  --bar: #fbfaf4;
+  --bar-ink: #2a2126;
+  --pick: #2a2126;
+  --pick-ink: #fbfaf4;
+  --shadow: #2a2126;
+  --ring: #12408f;
+  --good: #1a5a3a;
+  --warn: #744600;
+  --bad: #961d1d;
+}
+[data-theme='ledger'][data-lamp='off'] {
+  --desk: #2a241c;
+  --desk-dot: #322b22;
+  --desk-ink: #e6dcc8;
+  --paper: #1a1613;
+  --ink: #ebe2d1;
+  --ink-soft: #b3a690;
+  --line: #a3947a;
+  --head: #2a241c;
+  --bar: #1a1613;
+  --bar-ink: #ebe2d1;
+  --pick: #d6c6a4;
+  --pick-ink: #1a1613;
+  --shadow: #080605;
+  --ring: #8fc1ff;
+  --good: #8fd6a8;
+  --warn: #f0bd70;
+  --bad: #ff9f94;
+}
+
+/* Amber: the one-colour monitors that came before colour ones. */
+[data-theme='amber'] {
+  --desk: #2f1d03;
+  --desk-dot: #372305;
+  --desk-ink: #ffbe45;
+  --paper: #150c02;
+  --ink: #ffb833;
+  --ink-soft: #cf9335;
+  --line: #d99a2b;
+  --head: #2a1a03;
+  --bar: #150c02;
+  --bar-ink: #ffb833;
+  --pick: #ffb833;
+  --pick-ink: #150c02;
+  --shadow: #d99a2b;
+  --ring: #fff0cc;
+  --good: #ffd98a;
+  --warn: #ffb833;
+  --bad: #ff9b6b;
+}
+[data-theme='amber'][data-lamp='off'] {
+  --desk: #140c02;
+  --desk-dot: #1a1003;
+  --desk-ink: #e59f27;
+  --paper: #0a0601;
+  --ink: #e59f27;
+  --ink-soft: #b27c22;
+  --line: #a8741d;
+  --head: #1a1003;
+  --bar: #0a0601;
+  --bar-ink: #e59f27;
+  --pick: #e59f27;
+  --pick-ink: #0a0601;
+  --shadow: #6b4a12;
+  --ring: #ffe3a8;
+  --good: #f0c978;
+  --warn: #e59f27;
+  --bad: #f58a5b;
+}
+
+/* Blue: white letters on blue, like the text programs of that time. */
+[data-theme='blue'] {
+  --desk: #081667;
+  --desk-dot: #0c1d78;
+  --desk-ink: #ffffff;
+  --paper: #0b1f8f;
+  --ink: #ffffff;
+  --ink-soft: #bcc8f5;
+  --line: #ffffff;
+  --head: #122aa8;
+  --bar: #081667;
+  --bar-ink: #ffffff;
+  --pick: #55ffff;
+  --pick-ink: #081667;
+  --shadow: #ffffff;
+  --ring: #ffff55;
+  --good: #8ff5c0;
+  --warn: #ffe07a;
+  --bad: #ffb3ad;
+}
+[data-theme='blue'][data-lamp='off'] {
+  --desk: #040b33;
+  --desk-dot: #060f40;
+  --desk-ink: #d5dcfa;
+  --paper: #071452;
+  --ink: #dde3fb;
+  --ink-soft: #9aa8df;
+  --line: #8c9be0;
+  --head: #0c1c66;
+  --bar: #040b33;
+  --bar-ink: #dde3fb;
+  --pick: #46d6d6;
+  --pick-ink: #040b33;
+  --shadow: #5a69ad;
+  --ring: #f0e65a;
+  --good: #7be0ad;
+  --warn: #f0d06a;
+  --bad: #ff9f98;
+}
+
+/* Green bar: the striped paper of the big printers. */
+[data-theme='greenbar'] {
+  --desk: #8fbf97;
+  --desk-dot: #84b58c;
+  --desk-ink: #10271a;
+  --paper: #fcfefb;
+  --ink: #14301f;
+  --ink-soft: #4b6353;
+  --line: #14301f;
+  --head: #dcefdc;
+  --bar: #fcfefb;
+  --bar-ink: #14301f;
+  --pick: #14301f;
+  --pick-ink: #fcfefb;
+  --shadow: #14301f;
+  --ring: #123f97;
+  --good: #0f5b34;
+  --warn: #734500;
+  --bad: #971b1b;
+}
+[data-theme='greenbar'][data-lamp='off'] {
+  --desk: #15281b;
+  --desk-dot: #1b3122;
+  --desk-ink: #cfe8d2;
+  --paper: #0c1710;
+  --ink: #d5ead7;
+  --ink-soft: #93b299;
+  --line: #7da585;
+  --head: #15281b;
+  --bar: #0c1710;
+  --bar-ink: #d5ead7;
+  --pick: #a6d4ad;
+  --pick-ink: #0c1710;
+  --shadow: #050a07;
+  --ring: #ffd27a;
+  --good: #86dba0;
+  --warn: #efbe6e;
+  --bad: #ff9e94;
+}
+
+/* Carbon: the pink bottom copy of a bill, with dark blue carbon letters. */
+[data-theme='carbon'] {
+  --desk: #dba3a0;
+  --desk-dot: #d19895;
+  --desk-ink: #221d44;
+  --paper: #fff7f5;
+  --ink: #262050;
+  --ink-soft: #5c5680;
+  --line: #262050;
+  --head: #f8dfdb;
+  --bar: #fff7f5;
+  --bar-ink: #262050;
+  --pick: #262050;
+  --pick-ink: #fff7f5;
+  --shadow: #262050;
+  --ring: #1c3fa3;
+  --good: #0d5a44;
+  --warn: #734300;
+  --bad: #93172a;
+}
+[data-theme='carbon'][data-lamp='off'] {
+  --desk: #2e1f26;
+  --desk-dot: #37262e;
+  --desk-ink: #f0d5d1;
+  --paper: #1b1319;
+  --ink: #f1dad6;
+  --ink-soft: #bb9fa1;
+  --line: #b08f92;
+  --head: #2e1f26;
+  --bar: #1b1319;
+  --bar-ink: #f1dad6;
+  --pick: #e8b1ab;
+  --pick-ink: #1b1319;
+  --shadow: #0a0609;
+  --ring: #a9c4ff;
+  --good: #8bd8b6;
+  --warn: #f0bd72;
+  --bad: #ff9fa0;
+}
+
+/* Slate: the grey of the computer case itself. */
+[data-theme='slate'] {
+  --desk: #9aa3aa;
+  --desk-dot: #90999f;
+  --desk-ink: #161c22;
+  --paper: #f7f8f8;
+  --ink: #1b2229;
+  --ink-soft: #535c65;
+  --line: #1b2229;
+  --head: #e1e5e8;
+  --bar: #f7f8f8;
+  --bar-ink: #1b2229;
+  --pick: #1b2229;
+  --pick-ink: #f7f8f8;
+  --shadow: #1b2229;
+  --ring: #0e3b94;
+  --good: #12573c;
+  --warn: #714400;
+  --bad: #931c1c;
+}
+[data-theme='slate'][data-lamp='off'] {
+  --desk: #22282d;
+  --desk-dot: #293036;
+  --desk-ink: #dbe1e5;
+  --paper: #14181b;
+  --ink: #dfe4e8;
+  --ink-soft: #9da8b1;
+  --line: #8b97a1;
+  --head: #22282d;
+  --bar: #14181b;
+  --bar-ink: #dfe4e8;
+  --pick: #c2ccd4;
+  --pick-ink: #14181b;
+  --shadow: #07090a;
+  --ring: #ffd27a;
+  --good: #86d8ac;
+  --warn: #efbe6e;
+  --bad: #ff9e95;
+}
+
+/* Plain: black and white, for the strongest contrast. */
+[data-theme='plain'] {
+  --desk: #ffffff;
+  --desk-dot: #e6e6e6;
+  --desk-ink: #000000;
+  --paper: #ffffff;
+  --ink: #000000;
+  --ink-soft: #3d3d3d;
+  --line: #000000;
+  --head: #ededed;
+  --bar: #ffffff;
+  --bar-ink: #000000;
+  --pick: #000000;
+  --pick-ink: #ffffff;
+  --shadow: #000000;
+  --ring: #0a3bb0;
+  --good: #004d2c;
+  --warn: #633b00;
+  --bad: #8a0f0f;
+}
+[data-theme='plain'][data-lamp='off'] {
+  --desk: #000000;
+  --desk-dot: #1c1c1c;
+  --desk-ink: #ffffff;
+  --paper: #000000;
+  --ink: #ffffff;
+  --ink-soft: #c9c9c9;
+  --line: #ffffff;
+  --head: #1f1f1f;
+  --bar: #000000;
+  --bar-ink: #ffffff;
+  --pick: #ffffff;
+  --pick-ink: #000000;
+  --shadow: #8c8c8c;
+  --ring: #ffe34d;
+  --good: #8ff0bb;
+  --warn: #ffd277;
+  --bad: #ffaaa2;
+}
+
+/* The program's own letters still appear. They are content, not movement. */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --t-press: 0ms;
+    --t-swap: 0ms;
+    --t-sheet: 100ms;
+    --t-screen-on: 0ms;
+    --t-screen-off: 0ms;
+    --t-lean-in: 0ms;
+    --t-lean-out: 0ms;
+    --t-slip: 0ms;
+    --t-print: 0ms;
+    --t-drawer: 0ms;
+    --t-chain: 0ms;
+    --t-field-link: 0ms;
+  }
+}
