@@ -192,6 +192,9 @@ side.
 | Shop does not answer, swiped away | Pixel 10 | Sent once, 12 s |
 | Cold start, debug build, five times | Pixel 10 | 509 to 543 ms |
 | Two whole entries by hand, Dec 31, against the test shop on the computer | Pixel 10 | Typed, Saved, receipt shown, each once in the shop |
+| The shop's answer is lost, app killed, opened again | Pixel 10, test shop | One entry in the shop, shown as Saved |
+| Shop unreachable, app killed, shop back, app opened | Pixel 10, test shop | Sent once, Saved |
+| Refused, and an undo | Pixel 10, test shop | The old program's own words; "This entry was undone" |
 | Lock screen card | Emulator, Pixel 10 | Android promotes it to a Live Update |
 | Register as a Bluetooth keyboard and leave again | Pixel 10 | Works, nothing was paired |
 
