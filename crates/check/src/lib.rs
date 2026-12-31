@@ -146,7 +146,9 @@ fn verify(i: &Input, parent: &BookSource, new: &BookSource, target: Option<&File
             let t = rows::table(&before, &gone.file)?;
             let name = new.tables.iter().find(|s| s.file == gone.file).map_or("", |s| s.key_column.as_str());
             let key = keys::column(t, name)?;
-            let same = |r: &contract::RowChange| r.file == gone.file && keys::identity(key, &r.key) == keys::identity(key, &gone.key);
+            let same = |r: &contract::RowChange| {
+                r.file == gone.file && keys::identity(&t.file, key, &r.key) == keys::identity(&t.file, key, &gone.key)
+            };
             if row_changes.added.iter().any(same) {
                 return Err(reason("key", &gone.file, "a key is written in another way than before"));
             }

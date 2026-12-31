@@ -189,8 +189,8 @@ pub fn may_become(own: SideKind, c: &Column, row: &Row) -> bool {
     }
 }
 
-pub fn is_stock(map: &FormMap, c: &Column) -> bool {
-    map.file == "KEYSHOP.TBL" && c.name == "STOCK"
+pub fn is_stock(file: &str, c: &Column) -> bool {
+    file == "KEYSHOP.TBL" && c.name == "STOCK"
 }
 
 fn holds_letters(c: &Column) -> bool {
@@ -218,7 +218,7 @@ pub fn stored(c: &Column, map: &FormMap, raw: &str) -> Option<(Vec<u8>, Vec<u8>)
         let width = c.len as usize;
         let fill = width.checked_sub(whole.len())?;
         whole.resize(width, if matches!(c.kind.as_str(), "text-nul" | "text-len") { 0 } else { b' ' });
-        if matches!(c.kind.as_str(), "N" | "F" | "digits") || is_stock(map, c) {
+        if matches!(c.kind.as_str(), "N" | "F" | "digits") || is_stock(&map.file, c) {
             whole.rotate_right(fill);
         }
     }

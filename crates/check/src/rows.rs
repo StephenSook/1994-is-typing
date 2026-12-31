@@ -10,7 +10,10 @@ pub fn read(source: &BookSource) -> Result<Folder, Reason> {
         let key = keys::column(table, &spec.key_column)?;
         let mut seen = BTreeSet::new();
         for row in table.live() {
-            if row.key.trim().is_empty() || !row.values.contains_key(&spec.key_column) || !seen.insert(keys::identity(key, &row.key)) {
+            if row.key.trim().is_empty()
+                || !row.values.contains_key(&spec.key_column)
+                || !seen.insert(keys::identity(&table.file, key, &row.key))
+            {
                 return Err(reason("key", &table.file, "a live key is missing, unreadable or repeated"));
             }
             count = count.checked_add(1).ok_or_else(|| reason("file", &table.file, "too many rows"))?;

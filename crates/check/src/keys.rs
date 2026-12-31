@@ -26,24 +26,27 @@ fn is_number(c: &Column) -> bool {
     !matches!(c.kind.as_str(), "C" | "D" | "L" | "M" | "text" | "text-nul" | "text-len" | "padding")
 }
 
-/// One name for every way to write this key.
-pub fn identity(c: &Column, key: &str) -> String {
-    if is_number(c) { number(key).unwrap_or_else(|| key.to_owned()) } else { key.to_owned() }
+/// The key is a number to the program. The cash register keeps its stock numbers as text, but its index marks each item
+/// by the value of the number, so there a zero in front makes no other item.
+fn by_value(file: &str, c: &Column) -> bool {
+    is_number(c) || values::is_stock(file, c)
+}
+
+/// One name for every way to write this key. Every question about "the same record" goes through here.
+pub fn identity(file: &str, c: &Column, key: &str) -> String {
+    number(key).filter(|_| by_value(file, c)).unwrap_or_else(|| key.to_owned())
 }
 
 /// What a person, or the index of a program, can take for the same key: another case, or spaces at the ends.
-/// The cash register finds a stock number by its value, so there a zero in front makes no other item.
-fn looks(c: &Column, map: &FormMap, key: &str) -> String {
-    if values::is_stock(map, c) {
-        return number(key).unwrap_or_else(|| key.to_owned());
-    }
-    if is_number(c) { identity(c, key) } else { key.trim().to_uppercase() }
+fn looks(file: &str, c: &Column, key: &str) -> String {
+    let name = identity(file, c, key);
+    if by_value(file, c) { name } else { name.trim().to_uppercase() }
 }
 
 /// The key of a new row belongs to nobody else, and its bytes are the ones that the program itself would write.
 pub fn is_new(before: &Table, map: &FormMap, c: &Column, new: &Row) -> Result<(), Reason> {
-    let wanted = looks(c, map, &new.key);
-    if before.live().any(|r| r.number == new.number || looks(c, map, &r.key) == wanted) {
+    let wanted = looks(&before.file, c, &new.key);
+    if before.live().any(|r| r.number == new.number || looks(&before.file, c, &r.key) == wanted) {
         return Err(reason("key", &before.file, "another record has this key, or one that looks the same"));
     }
     let raw = new.values.get(&c.name).ok_or_else(|| reason("key", &before.file, "the new key cannot be read"))?;
