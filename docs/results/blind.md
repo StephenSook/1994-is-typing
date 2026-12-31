@@ -46,3 +46,25 @@ What went wrong:
 - It typed free text into a menu where one letter starts an item. One of those items deletes all members after a question. No delete happened. A learner must never type there, and this one did.
 
 From here on this program is known to us. A repair can use it, but it is no blind test any more. The next blind test needs a new sealed program.
+
+# The second blind test
+
+Written and pushed while the learner is being repaired, and before the second program is opened. The rules above hold, with these changes.
+
+## The seal
+
+- The same agent went on with its search and took the next program that fits. It did not see the learner's code.
+- Nobody who works on the learner knows the name. We know this much: from 1993, it keeps personal money records, 13 boxes on its first form by its own files, an open licence, 17 files with 109,789 bytes.
+- The SHA-256 of the envelope is `e4f20e042e920e731d0743cc75117c00937dfb54b680162687fea2ab05317fac`.
+- It is harder than the first one. It does not write dBase files. It has record files of its own, and nothing in them says where a column starts. We keep it anyway, because to look for an easier one would spoil the test.
+
+## The rules that differ
+
+1. Only the first form is tested. The second one needs a record of the first.
+2. The learner does not get the source or the envelope.
+3. The person may give the layout of the record file, as `docs/learner.md` allows. The tester works it out from files that the program wrote on throw-away copies, never from the source. It counts as a gift, and the result says so in its first line.
+4. If the tester can not work out the layout, or the program does not start, that is written down, and it is no pass.
+
+## The second result
+
+Not run yet.
