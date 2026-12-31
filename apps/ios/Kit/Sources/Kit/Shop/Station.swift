@@ -297,13 +297,18 @@ public struct Found: Sendable, Equatable, Identifiable {
 
   private func heard(_ next: Page) {
     guard link != .ended else { return }
+    // A page that heard nothing yet has no power. Until its first picture nobody knows how the book stands, so every answer of the
+    // database is only for the time being. The entries that the picture leaves out, or knows less of, are asked about again.
+    let first = page?.power == nil && next.power != nil
+    let early = first ? answers.filter { (next.jobs[$0]?.stateVersion ?? 0) < $1.stateVersion }.map(\.key) : []
     // A book that went to another version can have undone an entry, so an old answer of the database counts no more.
     // One that is older than a state the machine once named does not come back either.
     let before = answers
-    // Version 0 is the first one of a new book. A page that heard nothing yet has no power.
-    answers = page.map { $0.power != nil && $0.headRev != next.headRev } == true ? [:] : answers.filter { $1.stateVersion >= next.omitted[$0] ?? 0 }
+    // Version 0 is the first one of a new book, so the head alone does not tell that there was a picture.
+    answers = first || page?.headRev != next.headRev ? [:] : answers.filter { $1.stateVersion >= next.omitted[$0] ?? 0 }
     page = next
-    if let looked, before[looked] != nil, answers[looked] == nil, next.jobs[looked] == nil { readQuietly(looked) }
+    for id in early where id != looked { askQuietly(id) }
+    if let looked, before[looked] != nil, answers[looked] == nil, next.jobs[looked] == nil { askQuietly(looked) }
     if next.screen != nil || !sees { askedAt = nil }
     for job in next.jobs.values { news(job) }
     for job in next.early.values { news(job) }
@@ -549,20 +554,26 @@ public struct Found: Sendable, Equatable, Identifiable {
   }
   /// Reads one job from the database, for an entry that the machine did not list.
   public func read(_ id: String) async throws {
-    guard let backend, shop != nil else { throw Misuse.noShop }
-    let turn = turn
+    guard backend != nil, shop != nil else { throw Misuse.noShop }
     looked = id
+    try await check(id)
+  }
+  private func check(_ id: String) async throws {
+    guard let backend else { throw Misuse.noShop }
+    let turn = turn
     // The book can change while the answer is on its way. Then the answer may be about the time before, and it is asked for again.
     for _ in 0..<4 {
-      let head = page?.headRev, answer = try await backend.readJob(id)
+      let (head, seen) = (page?.headRev, page?.power != nil), answer = try await backend.readJob(id)
       guard turn == self.turn else { return }
-      if head == page?.headRev { return took(answer) }
+      if head == page?.headRev, seen == (page?.power != nil) { return took(answer) }
       // It does not count as the state of now, but its version stays known, also when the next question gets lost.
       news(answer)
     }
     throw Unclear.answer("The book changes too fast")
   }
   private func readQuietly(_ id: String) { Task { do { try await read(id) } catch { onError(error) } } }
+  /// The same, and the entry that the person looks at stays the one it was.
+  private func askQuietly(_ id: String) { Task { do { try await check(id) } catch { onError(error) } } }
   /// "Try again" for an entry of which nobody knows the outcome. It asks with the same number, so nothing can be typed twice.
   public func ask(_ id: String) async throws {
     guard line[id] != nil else { return try await read(id) }
