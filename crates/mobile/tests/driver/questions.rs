@@ -89,3 +89,54 @@ fn only_a_mapped_clock_may_change_beside_the_prompt() {
         assert_eq!(key(&settled(&mut s, &screen)), allowed.then(|| Key::Text("S".into())), "col {col}");
     }
 }
+
+#[test]
+fn missing_question_lines_refuse_the_session_before_any_key() {
+    for (part, index, cue) in [("endKeys", 0, "waitFor"), ("afterSaveAnswers", 0, "whenShown"), ("afterSaveAnswers", 1, "whenShown")] {
+        let mut value = serde_json::to_value(map()).unwrap();
+        let step = &mut value[part][index];
+        step.as_object_mut().unwrap().remove("line");
+        let words = value[part][index][cue].as_str().unwrap();
+        // An older map is still readable, but the phone must not start typing it.
+        let old = contract::read(&value.to_string()).unwrap();
+        let reason = Session::start(old, job(&values()), Mode::OldPc, walk()).err();
+        assert!(matches!(&reason, Some(Refused::Map(why)) if why.contains("line") && why.contains(words)), "{reason:?}");
+    }
+}
+
+#[test]
+fn a_new_program_brings_its_own_question() {
+    let mut value = serde_json::to_value(map()).unwrap();
+    value["programId"] = "new-ledger".into();
+    value["endKeys"][0] = serde_json::json!({
+        "press": {"key": "Enter"}, "waitFor": "Keep entry",
+        "line": {"row": 23, "col": 14, "width": 66, "text": "Keep entry (Y/N)?"}
+    });
+    let learned: contract::FormMap = contract::read(&value.to_string()).unwrap();
+    for (body, allowed) in [("Keep   entry (Y/N)?", true), ("Keep entry (N/Y)?", false), ("Keep entry (Y/N)? X", false)] {
+        let mut s = Session::start(learned.clone(), job(&values()), Mode::OldPc, walk()).unwrap();
+        let mut old = Program::new();
+        until(&mut s, &mut old, |p| p.at == At::IsRight);
+        let screen = with_words(&old.screen(), 23, 14, &format!("{body:<66}"));
+        let action = settled(&mut s, &screen);
+        if allowed {
+            assert_eq!(key(&action), Some(enter()));
+        } else {
+            assert!(matches!(action, Action::NeedsPerson(Stop { why: Why::UnknownQuestion, save_was_pressed: false, .. })), "{action:?}");
+        }
+    }
+}
+
+#[test]
+fn navigation_questions_also_need_a_line() {
+    let mut m = map();
+    m.path_keys[0].wait_for = Some("Open?".into());
+    let reason = Session::start(m.clone(), job(&values()), Mode::OldPc, walk()).err();
+    assert!(matches!(reason, Some(Refused::Map(why)) if why.contains("line") && why.contains("Open?")));
+    m.path_keys[0].line = Some(contract::QuestionLine { row: 20, col: 0, width: 80, text: "Open? Y/N".into() });
+    for (label, allowed) in [("Open? Y/N", true), ("Open? N/Y", false)] {
+        let mut s = Session::start(m.clone(), job(&values()), Mode::OldPc, walk()).unwrap();
+        let menu = with_words(&Program::new().screen(), 20, 0, &format!("{label:<80}"));
+        assert_eq!(key(&settled(&mut s, &menu)), allowed.then(enter));
+    }
+}

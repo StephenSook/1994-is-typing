@@ -22,7 +22,14 @@ fn page(plan: &Plan, row: u8, col: u8, message: &str) -> Screen {
 
 fn rules(plan: &Plan, cue: Option<String>) -> Rules {
     Rules {
-        question: cue.is_some(),
+        line: cue.as_ref().and_then(|cue| {
+            plan.map
+                .end_keys
+                .iter()
+                .find(|s| s.wait_for.as_ref() == Some(cue))
+                .and_then(|s| s.line.clone())
+                .or_else(|| plan.map.after_save_answers.iter().find(|a| a.when_shown == *cue).and_then(|a| a.line.clone()))
+        }),
         own: cue,
         known: Known::Form(page(plan, 0, 0, ""), Others::Same),
         form: Some(0..0),
@@ -46,7 +53,8 @@ fn verify_line(plan: &Plan, cue: &str, row: u8, col: u8, words: &str) {
 
 #[test]
 fn picks_from_a_list() {
-    let camera = plan(include_str!("../../../programs/camera3/map.json"));
+    // The choices are in found.json. The next question is in spikes/2d/control/camera3.txt.
+    let camera = plan(include_str!("../../../../programs/camera3/map.json"));
     let save = camera.map.end_keys[0].wait_for.as_deref().unwrap();
     verify_line(&camera, save, 23, 2, "Escolha a Opção :  Confirmar   Modificar   Abandonar");
     verify_line(&camera, &camera.map.after_save_answers[0].when_shown, 23, 13, "DESEJA CADASTRAR MAIS UM SOCIO ?  Sim ou Não");
@@ -55,17 +63,28 @@ fn picks_from_a_list() {
 #[test]
 fn the_cash_book_puts_the_two_choices_side_by_side() {
     // FUNCOES.PRG puts the question at 2, Sim at 23 and Nao at 26.
-    let fluxo = plan(include_str!("../../../programs/fluxo/map.json"));
+    let fluxo = plan(include_str!("../../../../programs/fluxo/map.json"));
     verify_line(&fluxo, fluxo.map.end_keys[0].wait_for.as_deref().unwrap(), 22, 2, "Confirma Inclusão ?  SimNao");
 }
 
 #[test]
 fn the_stock_heading_is_fixed_even_when_it_is_the_save_cue() {
-    let stock = plan(include_str!("../../../programs/dhpos/map.json"));
+    let stock = plan(include_str!("../../../../programs/dhpos/map.json"));
     let title = page(&stock, 0, 0, "");
     for cue in [None, stock.map.end_keys[0].wait_for.clone()] {
         let rules = rules(&stock, cue);
         assert!(check(&stock, &title, &rules).is_ok());
         assert!(check(&stock, &page(&stock, 1, 35, "change"), &rules).is_err());
     }
+}
+
+#[test]
+fn a_line_on_a_heading_does_not_make_it_a_clearable_message() {
+    let mut stock = plan(include_str!("../../../../programs/dhpos/map.json"));
+    let title = &stock.map.expect_title;
+    stock.map.end_keys[0].line = Some(contract::QuestionLine { row: title.row, col: title.col, width: 79, text: title.text.clone() });
+    let screen = page(&stock, 0, 0, "");
+    let save = rules(&stock, Some(title.text.clone()));
+    assert!(matches!(check(&stock, &screen, &save), Ok(None)));
+    assert!(check(&stock, &screen, &rules(&stock, None)).is_ok());
 }

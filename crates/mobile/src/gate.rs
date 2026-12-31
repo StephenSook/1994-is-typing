@@ -5,7 +5,7 @@
 use crate::driver::Why;
 use crate::form::{Plan, Target};
 use crate::prompt::{self, Prompt};
-use contract::Key;
+use contract::{Key, QuestionLine};
 use screen::Screen;
 use std::collections::BTreeMap;
 use std::ops::{Deref, Range};
@@ -69,8 +69,8 @@ pub(crate) enum Known {
 pub(crate) struct Rules {
     /// The words of the map that this key belongs to. They must be there.
     pub own: Option<String>,
-    /// These words are a question of the program.
-    pub question: bool,
+    /// Only this step can say which words may replace the help text.
+    pub line: Option<QuestionLine>,
     /// The form is shown, and these boxes hold what was asked.
     pub form: Option<Range<usize>>,
     /// Only checked boxes and the verified prompt may differ from it.
@@ -145,26 +145,26 @@ pub(crate) fn check(plan: &Plan, now: &Screen, rules: &Rules) -> Result<Option<P
     // One line, one question, and it is the one this key answers. Another question of the map is a stop too.
     let foreign = |l: &&String| {
         let asks = l.matches('?').count();
-        if is_own(l) { asks > usize::from(rules.question) } else { asks > 0 || plan.is_known(l) }
+        if is_own(l) { asks > usize::from(rules.line.is_some()) } else { asks > 0 || plan.is_known(l) }
     };
     if let Some(line) = lines.iter().find(foreign) {
         return no(Why::UnknownQuestion, None, Some(line));
     }
-    let prompt = if rules.question {
-        let Some(cue) = rules.own.as_deref() else { return no(Why::UnknownQuestion, None, None) };
+    let heading = rules.form.is_some() && rules.own.as_ref() == Some(&plan.map.expect_title.text);
+    let prompt = if rules.line.is_some() || heading {
         let mut candidates = (0u8..).zip(&lines).filter(|(_, line)| is_own(line));
         let Some((row, line)) = candidates.next() else { return no(Why::UnknownScreen, None, None) };
         if candidates.next().is_some() {
             return no(Why::UnknownQuestion, None, Some(line));
         }
-        if cue == plan.map.expect_title.text && row == plan.map.expect_title.row && plan.has_title(now) {
-            // The stock list uses a fixed heading. Check every cell against the known form below.
-            None
-        } else {
-            let Some(prompt) = Prompt::read(plan, cue, row, line, rules.gone.contains_key(&row)) else {
+        if let Some(expected) = &rules.line {
+            let Some(prompt) = Prompt::read(plan, expected, row, line) else {
                 return no(Why::UnknownQuestion, None, Some(line));
             };
-            Some(prompt)
+            // A heading grants no cells that may change. The whole form is checked below.
+            (!heading).then_some(prompt)
+        } else {
+            None
         }
     } else {
         None

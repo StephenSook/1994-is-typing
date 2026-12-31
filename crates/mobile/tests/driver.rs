@@ -103,7 +103,7 @@ fn an_empty_box_is_passed_and_checked() {
 #[test]
 fn same_screen_before_and_after_save_gives_different_keys() {
     let mut m = map();
-    m.open_row.keys = vec![KeyStep { press: Key::Key(NamedKey::Down), wait_for: Some("Clientes".into()) }];
+    m.open_row.keys = vec![KeyStep { press: Key::Key(NamedKey::Down), wait_for: Some("Clientes".into()), line: None }];
     let mut s = Session::start(m, job(&values()), Mode::OldPc, walk()).unwrap();
     let mut old = Program::new();
     let menu = old.screen();
@@ -353,7 +353,11 @@ fn a_map_with_a_blind_or_dangerous_key_does_not_start() {
 #[test]
 fn every_step_after_the_form_waits_for_words() {
     let start = |m| Session::start(m, job(&values()), Mode::OldPc, walk()).err();
-    let step = |press: Key, words: Option<&str>| KeyStep { press, wait_for: words.map(str::to_owned) };
+    let step = |press: Key, words: Option<&str>| KeyStep {
+        press,
+        wait_for: words.map(str::to_owned),
+        line: words.filter(|w| !w.trim().is_empty()).map(|w| contract::QuestionLine { row: 23, col: 14, width: 66, text: w.into() }),
+    };
     for part in 0..3 {
         for words in [None, Some("  "), Some("Clientes")] {
             let mut m = map();
@@ -404,7 +408,7 @@ fn a_queued_key_is_checked_like_the_first() {
 fn a_step_without_words_looks_for_a_question() {
     for words in ["", "Apagar tudo (S/N)?", "Deseja continuar (S/N)?", "Os dados estao corretos"] {
         let mut m = map();
-        m.path_keys.push(KeyStep { press: enter(), wait_for: None });
+        m.path_keys.push(KeyStep { press: enter(), wait_for: None, line: None });
         let mut s = Session::start(m, job(&values()), Mode::OldPc, walk()).unwrap();
         let menu = Program::new().screen();
         assert_eq!(key(&settled(&mut s, &menu)), Some(enter()));
@@ -598,7 +602,11 @@ fn a_danger_word_in_a_box_stops_too() {
 fn the_ending_needs_the_form() {
     for (damage, why) in [(None, None), (Some((6, 27)), Some(Why::NotTheForm)), (Some((9, 23)), Some(Why::WrongPlace))] {
         let mut m = map();
-        m.end_keys.push(KeyStep { press: enter(), wait_for: Some("Gravando".into()) });
+        m.end_keys.push(KeyStep {
+            press: enter(),
+            wait_for: Some("Gravando".into()),
+            line: Some(contract::QuestionLine { row: 23, col: 13, width: 67, text: "Gravando".into() }),
+        });
         let mut s = Session::start(m, job(&values()), Mode::OldPc, walk()).unwrap();
         let mut old = Program::new();
         until(&mut s, &mut old, |old| old.at == At::IsRight);

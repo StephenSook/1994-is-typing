@@ -4,7 +4,7 @@ use screen::Screen;
 use std::collections::BTreeSet;
 
 #[cfg(test)]
-#[path = "prompt_tests.rs"]
+#[path = "../tests/driver/prompt_tests.rs"]
 mod prompt_tests;
 
 /// Why a session does not even start. The words name a box, never what is in it.
@@ -221,8 +221,12 @@ impl Plan {
     pub fn is_known(&self, line: &str) -> bool {
         let map = &self.map;
         map.after_save_answers.iter().any(|a| crate::prompt::mentions(line, &a.when_shown))
-            // A heading is present throughout entry. Its position and fixed words are checked with the form.
-            || map.end_keys.iter().filter_map(|s| s.wait_for.as_ref()).any(|w| *w != map.expect_title.text && crate::prompt::mentions(line, w))
+            || [&map.path_keys, &map.end_keys, &map.leave_keys, &map.open_row.keys]
+                .into_iter()
+                .flatten()
+                .filter(|s| s.line.is_some())
+                .filter_map(|s| s.wait_for.as_ref())
+                .any(|w| *w != map.expect_title.text && crate::prompt::mentions(line, w))
     }
 
     pub fn unknown_question(&self, lines: &[String]) -> Option<String> {
@@ -274,6 +278,25 @@ fn check_steps(map: &FormMap) -> Result<(), Refused> {
     let presses = || parts.iter().flat_map(|p| p.iter().map(|s| &s.press)).chain(answers().flat_map(|a| &a.press));
     // Every key that ends, leaves or opens needs words to wait for. On the way to the form the first one does.
     let blind = |s: &KeyStep| s.wait_for.as_ref().is_none_or(|w| w.trim().is_empty());
+    // A save cue can be a choice without a question mark. Only a fixed heading is already
+    // proved by the form itself. A later status message needs its own area too.
+    for answer in answers() {
+        if answer.line.is_none() {
+            return refuse(&format!("missing question line for whenShown '{}'", answer.when_shown));
+        }
+    }
+    for (steps, ending) in
+        [(&map.start_keys, false), (&map.path_keys, false), (&map.end_keys, true), (&map.leave_keys, false), (&map.open_row.keys, false)]
+    {
+        for step in steps {
+            if let Some(cue) = &step.wait_for
+                && step.line.is_none()
+                && (cue.contains('?') || (ending && cue != &map.expect_title.text))
+            {
+                return refuse(&format!("missing question line for waitFor '{cue}'"));
+            }
+        }
+    }
     if map.path_keys.first().is_some_and(blind) || parts[1..].iter().any(|p| p.iter().any(blind)) {
         return refuse("a key would go in without looking at the screen first");
     }
