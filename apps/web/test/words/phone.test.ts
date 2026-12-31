@@ -7,6 +7,7 @@ import { loadWords, isolate, chooseLanguage, browserLanguage, oldScreen, oldWord
 const base = receive(initial(add.shopId), snapshot, 0);
 const page = receive(base, { ...event('job-saved', 'job'), seq: 2 }, 1);
 const english = await loadWords('en');
+const program = { name: 'KASSE', year: 1988, yearProof: 'manual' };
 
 it('saved_only_for_a_checked_cloud_job', () => {
   expect(Object.entries(en).filter(([, line]) => /\bsaved\b/i.test(JSON.stringify(line))).map(([key]) => key).sort())
@@ -24,7 +25,8 @@ it('saved_only_for_a_checked_cloud_job', () => {
     const shown = status(next, add.id, { mode, storedJobId: add.id });
     expect(shown.title).toBe({ cloud: en.saved, practice: en.saved_in_browser, old_pc: en.read_back }[mode]);
     if (mode !== 'cloud') {
-      expect(shown.line).toBeUndefined();
+      if (mode === 'old_pc') expect(shown.more).toBeUndefined();
+      expect(shown.more ?? '').not.toContain(en.add);
       expect(status(next, add.id).title).not.toBe(en.saved);
     }
     if (mode === 'practice') expect(status(next, add.id, { mode }).title).toBe(en.practice);
@@ -38,12 +40,11 @@ it('uses receipt counts and only a proven year', () => {
   const job = page.jobs.get(add.id)!;
   const receipt = { ...job.receipt!, rowsBefore: 23, rowsAfter: 24 };
   const saved = { ...page, jobs: new Map([[add.id, { ...job, receipt }]]) };
-  expect(english.status(saved, add.id).line).toContain('23');
+  expect(english.status(saved, add.id).more).toBe("Found in the shop's file. 1 new row. 23 old rows the same.");
   const typing = receive(base, { ...event('job-typing', 'job'), seq: 2 }, 1);
-  const title = (yearProof: string) => english.status(typing, add.id, {}, { year: 1988, yearProof }).title;
-  expect(title('')).toBe('The old program is typing...');
-  expect(title('manual')).toContain('1988');
-  expect(title('manual')).not.toContain('1,988');
+  const title = (yearProof: string) => english.status(typing, add.id, {}, { name: 'KASSE', year: 1988, yearProof }).title;
+  expect(title('')).toBe('The old program is typing');
+  expect(title('manual')).toBe('1988 is typing');
 });
 
 it('queue_plurals', async () => {
@@ -82,7 +83,7 @@ it('keeps the program language separate from dates and numbers', async () => {
   const de = await loadWords('de');
   expect(de.number(1234.5)).toBe('1.234,5');
   expect(de.date(new Date('2025-05-06T23:00:00Z'), { timeZone: 'Europe/Berlin' })).toBe('7.5.2025');
-  expect(de.problem({ code: 'required' }, 'Descrição')).toContain(isolate('Descrição'));
+  expect(de.problem({ code: 'required' }, { label: 'Descrição', box: {} }, program)).toContain(isolate('Descrição'));
 });
 
 it('phone_mirrors_and_old_screen_does_not', async () => {
@@ -108,4 +109,18 @@ it('uses browser preferences until a reader chooses a language', async () => {
     await chooseLanguage(null);
   }
   expect(browserLanguage(['de-AT'])).toBe('de');
+});
+
+it('an entry that the old program never got says why', () => {
+  const dropped = receive(base, { ...event('job-dropped', 'job'), seq: 2 }, 1);
+  expect(english.status(dropped, add.id)).toMatchObject({ title: 'Not typed in', more: 'This copy of the shop has ended.' });
+});
+
+it('a box that needs a fix names the old program, the letter and the room', () => {
+  const plain = (text: string) => text.replace(/[\u2068\u2069]/g, '');
+  const box = { label: 'Name', box: { mask: '(9999)999-9999' } };
+  expect(plain(english.problem({ code: 'letter', at: 2, letter: '\u0142' }, box, program))).toBe('1988 has no letter \u0142');
+  expect(plain(english.problem({ code: 'letter', at: 2, letter: '\u0142' }, box, { ...program, yearProof: '' }))).toBe('KASSE has no letter \u0142');
+  expect(plain(english.problem({ code: 'length', bytes: 38, limit: 35 }, box, program))).toBe('Too long by 3. 1988 has room for 35.');
+  expect(plain(english.problem({ code: 'mask' }, box, program))).toBe('Follow the pattern (0000)000-0000.');
 });

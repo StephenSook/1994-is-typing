@@ -3,8 +3,8 @@ import { isDraft, type Pack } from './catalog';
 import { direction, isolate } from './direction';
 
 type Slot<T> = T extends `${string}{${infer Name}}${infer Rest}` ? Name | Slot<Rest> : never;
-type Names<K extends Key> = K extends 'queue' ? 'count' : Slot<typeof en[K]>;
-type Values<K extends Key> = { [P in Names<K>]: P extends 'label' | 'title' | 'letter' ? string : number };
+type Names<K extends Key> = typeof en[K] extends string ? Slot<typeof en[K]> : 'count';
+type Values<K extends Key> = { [P in Names<K>]: P extends 'label' | 'title' | 'letter' | 'program' | 'pattern' | 'file' ? string : number };
 export type Translate = <K extends Key>(key: K, ...args: Names<K> extends never ? [] : [Values<K>]) => string;
 
 export function format(pack: Pack) {

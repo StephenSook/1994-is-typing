@@ -4,36 +4,54 @@ import type { Page } from '../phone/store';
 import type { Checked } from '../phone/rules';
 import type { Translate } from './format';
 
-type Program = Pick<ProgramManifest, 'year' | 'yearProof'>;
+type Program = Pick<ProgramManifest, 'name' | 'year' | 'yearProof'>;
+type Boxed = { label: string; box: { mask?: string } };
 
-function receipt(t: Translate, line: NonNullable<Status['line']>) {
-  const text = t(line.key);
-  if (line.key !== 'add' || line.added === undefined || line.unchanged === undefined) return text;
-  return [text, t('added', { count: line.added }), t('unchanged', { count: line.unchanged })].join(' ');
-}
+/** The old program goes by its year, but only when its own files prove that year. */
+export const nameOf = ({ name, year, yearProof }: Program) => (year && yearProof.trim() ? String(year) : name);
+
+/** The pattern of an old box as an example: 0 for a number, A for a letter. */
+const pattern = (mask = '') => mask.replaceAll('9', '0');
 
 export function phoneWords(t: Translate) {
-  function problem(issue: Checked['problems'][number], label: string) {
+  function savedLine(line: NonNullable<Status['line']>) {
+    const text = t(line.key);
+    if (line.key !== 'add' || line.added === undefined || line.unchanged === undefined) return text;
+    return [text, t('added', { count: line.added }), t('unchanged', { count: line.unchanged })].join(' ');
+  }
+
+  function problem(issue: Checked['problems'][number], { label, box }: Boxed, program: Program) {
+    const old = nameOf(program);
     switch (issue.code) {
       case 'required': return t('required', { label });
-      case 'letter': return t('letter', { letter: issue.letter });
-      case 'length': return t('length', { limit: issue.limit });
+      case 'letter': return t('letter', { program: old, letter: issue.letter });
+      case 'length': return t('length', { program: old, over: issue.bytes - issue.limit, limit: issue.limit });
+      case 'mask': return t('mask', { pattern: pattern(box.mask) });
       default: return t(issue.code);
     }
   }
 
   // Only says can match the job to a current receipt for this place.
-  function status(page: Page, id: string, phone?: Phone, program?: Program): { title: string; line?: string } {
-    const { key, line, waiting, position } = says(page, id, phone);
+  function status(page: Page, id: string, phone?: Phone, program?: Program): Status & { title: string; more?: string } {
+    const said = says(page, id, phone);
+    const { key, line, waiting, position } = said;
+    const words = (title: string, more?: string) => ({ ...said, title, more });
     switch (key) {
-      case 'saved': return line ? { title: t(key), line: receipt(t, line) } : { title: t('refreshing') };
-      case 'waiting_on_phone': return { title: t(key, { count: waiting }), line: t('sendLater') };
-      case 'waiting': return { title: t(key), line: position === 1 ? t('next') : position ? t('queue', { count: position - 1 }) : undefined };
-      case 'typing': return { title: program?.year && program.yearProof.trim() ? t('typingYear', { year: program.year }) : t(key) };
-      case 'unsure': return { title: t(key), line: t('unsureHint') };
-      case 'offline': return { title: t(key), line: t('offlineHint') };
-      case 'practice': return { title: t(key), line: t('practiceHint') };
-      default: return { title: t(key) };
+      case 'saved': return line ? words(t(key), savedLine(line)) : words(t('refreshing'));
+      case 'waiting_on_phone': return words(t(key, { count: waiting }), t('sendLater'));
+      case 'waiting': return words(t(key), position === 1 ? t('next') : position ? t('queue', { count: position - 1 }) : undefined);
+      case 'typing': return words(program?.year && program.yearProof.trim() ? t('typingYear', { year: program.year }) : t(key), t('putDown'));
+      case 'unsure': return words(t(key), t('unsureHint'));
+      case 'conflict': return words(t(key), t('conflictHint'));
+      case 'set_aside': return words(t(key), t('setAsideHint'));
+      case 'dropped': return words(t(key), t('droppedHint'));
+      case 'offline': return words(t(key), t('offlineHint'));
+      case 'practice': case 'saved_in_browser': return words(t(key), t('practiceHint'));
+      case 'machine_starting': case 'machine_wait': return words(t(key), t('safe'));
+      case 'database_asleep': return words(t(key), t('moment'));
+      case 'power_cut': return words(t(key), t('checkingEntry'));
+      case 'line_paused': case 'keyboard_taken': return words(t(key), t('waits'));
+      default: return words(t(key));
     }
   }
 

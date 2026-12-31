@@ -3,9 +3,13 @@ import { format } from './format';
 import { phoneWords } from './phone';
 
 export { languages, loadPack, reviewHashes, type Language, type Pack } from './catalog';
+export { nameOf } from './phone';
 export { input, oldScreen, oldWords, isolate, direction } from './direction';
 export type { Key, Words } from './en';
 export { shopClock, usShop, stateZones, type Shop } from './zones';
+
+/** The name of this place. It is the same in every language. */
+export const brand = '1994 Is Typing';
 
 const preference = 'phone.language';
 
