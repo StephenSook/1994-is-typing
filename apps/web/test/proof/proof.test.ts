@@ -19,6 +19,13 @@ const numbers = readNumbers();
 const plain = (html: string) => html.replace(/<wbr\/?>|<!-- -->/g, '').replace(/<[^>]+>/g, ' ').replaceAll('&quot;', '"').replaceAll('&#x27;', "'").replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&amp;', '&').replace(/\s+/g, ' ');
 const squeeze = (words: string) => words.replace(/\s+/g, '');
 
+/** A copy with one commit cannot answer. On a stranger's computer that part is left out, on our own runner it is a fault. */
+function shallow(git: (...a: string[]) => string) {
+  const one = git('rev-parse', '--is-shallow-repository').trim() === 'true';
+  if (one && process.env.CI) throw Error('This test needs the whole history: fetch-depth 0 in ci.yml');
+  return one;
+}
+
 describe('the numbers', () => {
   it('every_number_is_in_its_source', () => {
     expect(done(numbers).length).toBeGreaterThanOrEqual(10);
@@ -51,7 +58,7 @@ describe('the numbers', () => {
     const git = (...a: string[]) => execFileSync('git', a, { cwd: REPO, encoding: 'utf8' }).trim();
     const days = done(numbers).flatMap((e) => ('commit' in e.when ? [e.when] : []));
     expect(days.length).toBeGreaterThan(0);
-    if (git('rev-parse', '--is-shallow-repository') === 'true') return; // CI fetches one commit only, so this part runs on a full copy
+    if (shallow(git)) return;
     for (const { date, commit, file } of days) {
       expect(git('log', '-1', '--format=%ad', '--date=format:%b %d, %Y', commit), file).toBe(date);
       expect(git('show', '--name-only', '--format=', commit).split('\n'), commit).toContain(file);
@@ -60,7 +67,7 @@ describe('the numbers', () => {
 
   it('each corrected sentence stood in its file before that commit, and not after it', () => {
     const git = (...a: string[]) => execFileSync('git', a, { cwd: REPO, encoding: 'utf8' });
-    if (git('rev-parse', '--is-shallow-repository').trim() === 'true') return; // as above: the history is needed
+    if (shallow(git)) return;
     for (const { date, commit, file, before, now } of numbers.corrected) {
       expect(git('log', '-1', '--format=%ad', '--date=format:%b %d, %Y', commit).trim(), commit).toBe(date);
       const [was, is] = [git('show', `${commit}^:${file}`), git('show', `${commit}:${file}`)];
