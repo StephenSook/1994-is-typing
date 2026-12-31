@@ -282,6 +282,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "driver"
+version = "1.0.0"
+dependencies = [
+ "check",
+ "contract",
+ "screen",
+ "serde_json",
+ "text",
+]
+
+[[package]]
 name = "equivalent"
 version = "1.0.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
