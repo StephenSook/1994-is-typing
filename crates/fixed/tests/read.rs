@@ -93,3 +93,29 @@ fn bounds_are_checked_before_slicing() {
     let e = read_book(&source).expect_err("truncated");
     assert_eq!((e.code, e.at), (FileProblem::CutShort, Some(8)));
 }
+
+#[test]
+fn digits_are_right_aligned_and_have_an_implied_point() {
+    assert_eq!(amount("digits", 2, b"    450"), "4.50");
+    assert_eq!(amount("digits", 2, b"      0"), "0.00");
+    assert_eq!(amount("digits", 3, b" 7"), "0.007");
+    assert_eq!(amount("digits", 0, b"1234567890123456789012345"), "1234567890123456789012345");
+}
+
+#[test]
+fn digits_refuse_bad_fill_signs_and_empty_prices() {
+    for raw in [b"  1 ".as_slice(), b" 1 2", b"1.23", b"  -1", b"  +1", b"  01", b"    ", b"\t123", b"\x00123", b"\xff123"] {
+        let e = read_book(&sample("digits", Some(2), raw)).expect_err("bad price");
+        assert_eq!(e.at, Some(7), "{raw:?}");
+    }
+}
+
+#[test]
+fn u8_is_one_unsigned_byte() {
+    for n in [0, 127, 128, 255] {
+        assert_eq!(amount("u8", 0, &[n]), n.to_string());
+    }
+    for source in [sample("u8", None, &[1, 2]), sample("u8", Some(1), &[1])] {
+        assert_eq!(read_book(&source).expect_err("bad byte layout").code, FileProblem::NoLayout);
+    }
+}

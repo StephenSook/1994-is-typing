@@ -1,0 +1,181 @@
+import Foundation
+
+/// What the runner and the checker say about one typed entry. The rules here are the meaning of "Saved".
+public struct TypedPart: Codable, Sendable, Equatable {
+  public var file: String, changedRowKey: String, fileRowKey: String, screenRowKey: String
+  /// As the file must hold it: capitals, pattern and letters already applied and approved.
+  public var asked: Vals
+  /// What the reopened screen showed, with the box's readBack rule taken off.
+  public var screenReadback: Vals
+  /// What the file holds, without the spaces that fill the column.
+  public var found: Vals
+  public var askedBytes: [String: String], foundBytes: [String: String]
+  /// Fields with a character the old screen hides.
+  public var notSeenOnScreen: [String]
+  public var reopenedSame: Bool, rowsBefore: Int, rowsAfter: Int
+
+  func problems(adds: Bool) -> [String] {
+    var out: [String] = []
+    if !same(changedRowKey, fileRowKey) || !same(fileRowKey, screenRowKey) { out.append("the three row keys are not the same row") }
+    if asked.isEmpty { out.append("nothing was asked") }
+    for (name, part) in [("screenReadback", screenReadback), ("found", found), ("askedBytes", askedBytes), ("foundBytes", foundBytes)] {
+      for key in asked.keys where part[key] == nil { out.append("\(name).\(key): a field is missing") }
+      for key in part.keys where asked[key] == nil { out.append("\(name).\(key): a field nobody asked for") }
+    }
+    for key in notSeenOnScreen where asked[key] == nil { out.append("\(key): a field nobody asked for") }
+    for (key, value) in asked {
+      if let shown = screenReadback[key], !same(shown, value), !notSeenOnScreen.contains(key) { out.append("\(key): the screen shows something else") }
+      if !value.isEmpty, askedBytes[key] == "" { out.append("\(key): a value without its bytes") }
+      if let held = found[key], !same(held, value) { out.append("\(key): the file holds something else") }
+      if let bytes = foundBytes[key], bytes != askedBytes[key] { out.append("\(key): the bytes are not the same") }
+    }
+    if rowsAfter != rowsBefore + (adds ? 1 : 0) { out.append("a wrong number of rows after") }
+    return out
+  }
+
+  func check(adds: Bool) throws {
+    for (v, n) in [(file, "file"), (changedRowKey, "changedRowKey"), (fileRowKey, "fileRowKey"), (screenRowKey, "screenRowKey")] { try Rule.text(v, n) }
+    for (v, n) in [(asked, "asked"), (screenReadback, "screenReadback"), (found, "found")] { try Rule.values(v, n) }
+    try Rule.hexes(askedBytes, "askedBytes")
+    try Rule.hexes(foundBytes, "foundBytes")
+    try need(reopenedSame, "it was not the same after opening it again")
+    try need((0..<Int.max).contains(rowsBefore) && rowsAfter >= 0, "a number of rows")
+    if let first = problems(adds: adds).first { throw ContractError(first) }
+  }
+}
+
+public enum ReceiptBody: Sendable, Equatable {
+  case add(TypedPart), edit(TypedPart), undo(goneRowKey: String), restore(sameAsRev: Int)
+  case desk(changedRowKeys: [String]), `import`(changedRowKeys: [String], newPlaceVersion: Int)
+
+  fileprivate enum Keys: CodingKey { case kind, oldRowsSame, otherRowsSame, goneRowKey, laterJobsSame, sameAsRev, changedRowKeys, newPlaceVersion }
+
+  fileprivate init(from decoder: any Decoder) throws {
+    let box = try decoder.container(keyedBy: Keys.self)
+    func mustBeTrue(_ key: Keys) throws { try need(try box.decode(Bool.self, forKey: key), "\(key.stringValue) is not true") }
+    switch try box.decode(JobKind.self, forKey: .kind) {
+    case .add:
+      try mustBeTrue(.oldRowsSame)
+      self = .add(try TypedPart(from: decoder))
+    case .edit:
+      try mustBeTrue(.otherRowsSame)
+      self = .edit(try TypedPart(from: decoder))
+    case .undo:
+      try mustBeTrue(.laterJobsSame)
+      self = .undo(goneRowKey: try box.decode(String.self, forKey: .goneRowKey))
+    case .restore: self = .restore(sameAsRev: try box.decode(Int.self, forKey: .sameAsRev))
+    case .desk: self = .desk(changedRowKeys: try box.decode([String].self, forKey: .changedRowKeys))
+    case .import: self = .import(changedRowKeys: try box.decode([String].self, forKey: .changedRowKeys), newPlaceVersion: try box.decode(Int.self, forKey: .newPlaceVersion))
+    }
+  }
+
+  fileprivate func encode(to encoder: any Encoder) throws {
+    var box = encoder.container(keyedBy: Keys.self)
+    switch self {
+    case .add(let typed):
+      try box.encode(JobKind.add, forKey: .kind)
+      try box.encode(true, forKey: .oldRowsSame)
+      try typed.encode(to: encoder)
+    case .edit(let typed):
+      try box.encode(JobKind.edit, forKey: .kind)
+      try box.encode(true, forKey: .otherRowsSame)
+      try typed.encode(to: encoder)
+    case .undo(let gone):
+      try box.encode(JobKind.undo, forKey: .kind)
+      try box.encode(gone, forKey: .goneRowKey)
+      try box.encode(true, forKey: .laterJobsSame)
+    case .restore(let rev):
+      try box.encode(JobKind.restore, forKey: .kind)
+      try box.encode(rev, forKey: .sameAsRev)
+    case .desk(let keys):
+      try box.encode(JobKind.desk, forKey: .kind)
+      try box.encode(keys, forKey: .changedRowKeys)
+    case .import(let keys, let version):
+      try box.encode(JobKind.import, forKey: .kind)
+      try box.encode(keys, forKey: .changedRowKeys)
+      try box.encode(version, forKey: .newPlaceVersion)
+    }
+  }
+
+  fileprivate func check() throws {
+    switch self {
+    case .add(let typed): try typed.check(adds: true)
+    case .edit(let typed): try typed.check(adds: false)
+    case .undo(let gone): try Rule.text(gone, "goneRowKey")
+    case .restore(let rev): try Rule.count(rev, "sameAsRev")
+    case .desk: break
+    case .import(_, let version): try need(version >= 2, "newPlaceVersion")
+    }
+  }
+}
+
+/// The whole proof. A visitor never gets this one, only a ReceiptView.
+public struct Receipt: Contracted, Equatable {
+  struct Seen: Codable, Sendable, Equatable { var jobId: String, shopId: String, place: Place, rev: Int, parentRev: Int, sha: String, ms: Int, otherFilesChanged: [String] }
+  let seen: Seen
+  public let body: ReceiptBody
+  public init(from decoder: any Decoder) throws { (seen, body) = (try Seen(from: decoder), try ReceiptBody(from: decoder)) }
+  public func encode(to encoder: any Encoder) throws {
+    try seen.encode(to: encoder)
+    try body.encode(to: encoder)
+  }
+  public func check() throws {
+    try Rule.uuid(seen.jobId, "jobId")
+    try Rule.uuid(seen.shopId, "shopId")
+    try Rule.count(seen.parentRev, "parentRev")
+    try Rule.sha(seen.sha, "sha")
+    try Rule.count(seen.ms, "ms")
+    try need(seen.rev >= 1 && seen.rev > seen.parentRev, "a revision comes after its parent")
+    try body.check()
+  }
+}
+
+/// From the runner. It has no revision, because the database gives it.
+public struct ReceiptDraft: Contracted, Equatable {
+  struct Seen: Codable, Sendable, Equatable { var jobId: String, place: Place, parentRev: Int, sha: String, ms: Int, otherFilesChanged: [String] }
+  let seen: Seen
+  public let body: ReceiptBody
+  public init(from decoder: any Decoder) throws { (seen, body) = (try Seen(from: decoder), try ReceiptBody(from: decoder)) }
+  public func encode(to encoder: any Encoder) throws {
+    try seen.encode(to: encoder)
+    try body.encode(to: encoder)
+  }
+  public func check() throws {
+    try Rule.uuid(seen.jobId, "jobId")
+    try Rule.count(seen.parentRev, "parentRev")
+    try Rule.sha(seen.sha, "sha")
+    try Rule.count(seen.ms, "ms")
+    try body.check()
+  }
+}
+
+/// What a visitor may see. place says where it was typed: a practice receipt is never called saved.
+public struct ReceiptView: Contracted, Equatable {
+  public struct Line: Codable, Sendable, Equatable { public var key: String, asked: String?, shown: String?, found: String?, notSeenOnScreen: Bool? }
+  public var jobId: String, place: Place, kind: JobKind, rev: Int, device: String, file: String?, rowsBefore: Int?, rowsAfter: Int?, ms: Int, fields: [Line]
+  /// True when fields were taken out for this role.
+  public var hidden: Bool
+  public func check() throws {
+    try Rule.uuid(jobId, "jobId")
+    try Rule.positive(rev, "rev")
+    try Rule.count(rowsBefore, "rowsBefore")
+    try Rule.count(rowsAfter, "rowsAfter")
+    try Rule.count(ms, "ms")
+    for f in fields { try Rule.id(f.key, "fields.key") }
+  }
+}
+
+/// One record as it stands in the head book. rev = the revision that last changed it.
+public struct RecordRow: Contracted, Equatable, Hashable, Identifiable {
+  public var rev: Int, formId: String, key: String, rowVersion: Int, hash: String, values: Vals, copy: String
+  public var id: String { key }
+  public func check() throws {
+    try Rule.positive(rev, "rev")
+    try Rule.id(formId, "formId")
+    try Rule.text(key, "key")
+    try Rule.positive(rowVersion, "rowVersion")
+    try Rule.sha(hash, "hash")
+    try Rule.values(values, "values")
+    try Rule.sha(copy, "copy")
+  }
+}

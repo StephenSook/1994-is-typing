@@ -1,5 +1,5 @@
 use crate::{Reason, reason};
-use contract::{BoxRule, Calendar, Column, DateOrder, DateRule, LetterOrder, Letters, ReadBack, Row, TextRule};
+use contract::{BoxRule, Calendar, Column, DateOrder, DateRule, FormMap, LetterOrder, Letters, ReadBack, Row};
 
 fn date(rule: &DateRule, s: &str) -> Option<String> {
     if s.len() != 8 || !s.bytes().all(|b| b.is_ascii_digit()) || rule.calendar != Calendar::Gregory {
@@ -104,7 +104,8 @@ pub fn fits(b: &BoxRule, s: &str) -> bool {
     letters.next().is_none()
 }
 
-pub fn read(b: &BoxRule, c: &Column, text: &TextRule, row: &Row, want: &str) -> Result<(String, String), Reason> {
+pub fn read(b: &BoxRule, c: &Column, map: &FormMap, row: &Row, want: &str) -> Result<(String, String), Reason> {
+    let text = &map.text;
     let bad = || reason("rule", &b.key, "the approved value or storage type breaks the box rule");
     let wrong = || reason("found", &b.key, "the file does not hold the approved value");
     if !fits(b, want)
@@ -123,8 +124,14 @@ pub fn read(b: &BoxRule, c: &Column, text: &TextRule, row: &Row, want: &str) -> 
     // Compare actual bytes including all fill before removing it for a receipt.
     // Never discard arbitrary bytes after a NUL or accept a shifted number.
     let bytes = match c.kind.as_str() {
-        "C" | "text" | "text-nul" | "D" | "N" | "F" | "L" | "M" => {
-            let data = text::encode(raw, &text.storage).map_err(|_| bad())?;
+        "C" | "text" | "text-nul" | "D" | "N" | "F" | "L" | "M" | "digits" => {
+            let data = if c.kind == "digits" {
+                let digits = raw.replace('.', "");
+                let significant = digits.trim_start_matches('0');
+                if significant.is_empty() { vec![b'0'] } else { significant.as_bytes().to_vec() }
+            } else {
+                text::encode(raw, &text.storage).map_err(|_| bad())?
+            };
             let mut padded = data.clone();
             if c.kind != "M" {
                 let width = c.len as usize;
@@ -133,7 +140,7 @@ pub fn read(b: &BoxRule, c: &Column, text: &TextRule, row: &Row, want: &str) -> 
                 }
                 let fill = width - padded.len();
                 padded.resize(width, if c.kind == "text-nul" { 0 } else { b' ' });
-                if matches!(c.kind.as_str(), "N" | "F") {
+                if matches!(c.kind.as_str(), "N" | "F" | "digits") || (map.file == "KEYSHOP.TBL" && c.name == "STOCK") {
                     padded.rotate_right(fill);
                 }
             }
@@ -155,7 +162,7 @@ fn storage_matches(b: &BoxRule, c: &Column) -> bool {
         let name = match c.kind.as_str() {
             "N" => "dbf-N",
             "F" => "dbf-F",
-            "i16-le" | "i32-le" | "currency-i64-le" | "bcd" | "f32-le" | "f64-le" | "mbf32" | "mbf64" => &c.kind,
+            "digits" | "u8" | "i16-le" | "i32-le" | "currency-i64-le" | "bcd" | "f32-le" | "f64-le" | "mbf32" | "mbf64" => &c.kind,
             _ => return false,
         };
         return n.stored == name && n.places == c.places;
