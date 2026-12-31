@@ -78,52 +78,6 @@ fn step_alone_goes_the_same_way() {
     assert!(matches!(after(5, 0).0, Action::Unsure(_)));
 }
 
-fn sample(program: &str) -> Vals {
-    match program {
-        "sccv" => vals(SCCV),
-        "alankar" => vals(&[
-            ("client", "MISC"),
-            ("department", ""),
-            ("name", "SAMPLE, MARIA MAPLE"),
-            ("address", "7 Example Road"),
-            ("address2", "Sample Nagar"),
-            ("address3", ""),
-            ("place", "ADYAR"),
-            ("city", "CHENNAI"),
-            ("pincode", "600020"),
-            ("phone", "044-5550199"),
-            ("fax", ""),
-            ("about", "FRIEND"),
-        ]),
-        "camera3" => vals(&[
-            ("name", "SAMPLE, MARIA MACIEIRA"),
-            ("address", "RUA DO EXEMPLO, 7"),
-            ("district", "CENTRO"),
-            ("city", "CAMPINAS"),
-            ("state", "SP"),
-            ("postcode", "13010"),
-            ("phone", "5550199"),
-            ("cpf", "11122239963"),
-            ("id", "1099"),
-            ("birthday", "05/06/62"),
-            ("person1", ""),
-            ("person2", ""),
-            ("person3", ""),
-            ("person4", ""),
-        ]),
-        "dhpos" => vals(&[("stock", "900099"), ("description", "SAMPLE NOTE BOARD"), ("tax", "0"), ("price", "4.50"), ("sale", "3.95")]),
-        "fluxo" => vals(&[
-            ("number", "1001"),
-            ("account", "SAMPLE POUPANÇA SÃO JOÃO"),
-            ("agency", "101"),
-            ("opening", "1234,56"),
-            ("now", "987,65"),
-            ("since", "05/06/2027"),
-        ]),
-        _ => Vals::new(),
-    }
-}
-
 /// Every map in `programs/` is taken, or it is refused with a reason that a person can read. The values are the samples of
 /// `programs/_tools/run_map.py`.
 #[test]
