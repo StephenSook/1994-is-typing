@@ -10,7 +10,8 @@ import { copiesOf } from './copies';
 export function FilesWindow({ state }: { state: DeskState }) {
   const { t, number } = useWords();
   const [picked, setPicked] = useState<number>();
-  const [asking, setAsking] = useState(false);
+  /** The copy that the question is about, also when a newer one comes while it is open. */
+  const [asking, setAsking] = useState<number>();
   const local = practising(state.now);
   // The practice copy keeps its newest book and no older one.
   const copies = copiesOf(state.now).slice(0, local ? 1 : undefined);
@@ -40,11 +41,11 @@ export function FilesWindow({ state }: { state: DeskState }) {
       </div>
       <div className="win-buttons">
         {/* With one copy there is nothing to go back to. */}
-        {restore && copies.length > 1 && <button type="button" disabled={rev === head} onClick={() => setAsking(true)}>{t('buttonRestore')}</button>}
+        {restore && copies.length > 1 && <button type="button" disabled={rev === head} onClick={() => setAsking(rev)}>{t('buttonRestore')}</button>}
         {download && file && <button type="button" onClick={() => download(file)}>{t('buttonDownload')} <bdi dir="ltr">{file}</bdi></button>}
       </div>
       <p className="win-note">{t(local ? 'practiceBook' : 'downloadLater')}</p>
-      {asking && <Question title={t('restoreAsk')} line={t('restoreHint')} no={t('buttonKeep')} yes={t('buttonRestore')} onNo={() => setAsking(false)} onYes={() => { setAsking(false); restore?.(rev); }} />}
+      {asking && <Question title={t('restoreAsk')} line={t('restoreHint')} no={t('buttonKeep')} yes={t('buttonRestore')} onNo={() => setAsking(undefined)} onYes={() => { setAsking(undefined); restore?.(asking); }} />}
     </>
   );
 }
