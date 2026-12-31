@@ -1,0 +1,172 @@
+import type { Page } from '@playwright/test';
+import { clean, expect, test, type Shop } from './shop.ts';
+
+test.use({ viewport: { width: 1440, height: 900 } });
+
+/** Two copies: the example, and one entry of this visitor. */
+async function twoCopies(shop: Shop) {
+  await shop.afterExample();
+  await shop.person('Test, Two');
+  await shop.save.click();
+  await expect(shop.answer).toContainText('Saved');
+}
+async function history(page: Page) {
+  await page.getByRole('button', { name: 'What changed' }).click();
+  return page.getByRole('dialog', { name: 'Shop history' });
+}
+
+test('the history compares any two copies, by keyboard too', async ({ page, shop }) => {
+  await twoCopies(shop);
+  await shop.sitDown();
+  const all = await history(page);
+  await expect(all.getByRole('radio')).toHaveCount(2);
+  await expect(all.getByRole('radio').first()).toBeChecked();
+  await expect(all.getByRole('heading', { level: 4 })).toHaveText([/New: .*TEST, TWO/]);
+  await expect(all.getByRole('row', { name: /^Postcode/ })).toContainText('50010000');
+  // This page saw both become saved, so both have a time.
+  await expect(all.locator('.hist-list label').first()).toContainText(/\d\d:\d\d/);
+  await all.getByLabel('Compare with').selectOption({ label: 'Copy 1' });
+  await expect(all.getByRole('heading', { level: 4 })).toHaveCount(2);
+  await clean(page, 'the history');
+  await all.getByRole('radio').first().focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(all.getByRole('heading', { level: 3 })).toHaveText('Copy 2');
+  await page.keyboard.press('Escape');
+  await expect(all).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'What changed' })).toBeFocused();
+});
+
+test('after a reload the time of a copy is not known, and the page says so', async ({ page, shop }) => {
+  await twoCopies(shop);
+  await page.reload();
+  await shop.sitDown();
+  const all = await history(page);
+  await expect(all).toContainText('Time not known');
+  await expect(all.locator('.hist-list')).not.toContainText(/\d\d:\d\d/);
+});
+
+test('an undo shows what goes first, and an outdated answer is asked for again', async ({ page, shop }) => {
+  await twoCopies(shop);
+  await shop.sitDown();
+  const all = await history(page);
+  await all.getByRole('radio').nth(1).check();
+  await all.getByRole('button', { name: 'Undo this entry' }).click();
+  const group = all.getByRole('group', { name: 'Undo this entry?' });
+  await expect(group).toContainText('SAMPLE');
+  await expect(group).toContainText('Later entries that stay: 1');
+  await clean(page, 'the question before an undo');
+  // The shop's files get a newer copy from somewhere else while the person thinks.
+  await shop.act('restore', { rev: 3 });
+  await shop.act('drop');
+  await expect(group).toHaveCount(0);
+  await expect(all).toContainText("The shop's files changed since then.");
+  expect((await shop.see()).jobs.filter((j) => j.kind === 'undo')).toEqual([]);
+  await all.getByRole('button', { name: 'Look again' }).click();
+  await group.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect(all).toContainText('Undo: Entry undone.');
+  const { jobs } = await shop.see();
+  expect(jobs.map((j) => [j.kind, j.state])).toEqual([['add', 'undone'], ['add', 'saved'], ['undo', 'saved']]);
+});
+
+test('a copy goes back after one question', async ({ page, shop }) => {
+  await twoCopies(shop);
+  await shop.sitDown();
+  const all = await history(page);
+  await all.getByRole('radio').nth(1).check();
+  await all.getByRole('button', { name: 'Put it back' }).click();
+  await expect(page.getByRole('alertdialog')).toContainText('Copy 2');
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Put it back' }).click();
+  await expect(all).toContainText('Copy put back: Copy restored.');
+  expect((await shop.see()).jobs.map((j) => [j.kind, j.state])).toEqual([['add', 'saved'], ['add', 'undone'], ['restore', 'saved']]);
+});
+
+test('the visitor picks the moment of the power cut, and that moment goes to the gate', async ({ page, shop }) => {
+  await shop.set({ letter: 40 });
+  const asked: unknown[] = [];
+  // The stand-in shop cuts at once, whatever moment is asked for. So the gate itself is played here: it takes the request and waits.
+  const cutId = '7d7d7d7d-42b8-4e89-b572-3596e1c9cede';
+  await page.route('**/gate/cut', async (route) => { asked.push(route.request().postDataJSON()); await route.fulfill({ status: 202, json: { cutId } }); });
+  await page.route(`**/gate/cut/${cutId}`, (route) => route.fulfill({ json: { cutId, state: 'asked' } }));
+  await page.goto('/');
+  await expect(shop.answer).toContainText('is typing');
+  await shop.button('Power').click();
+  await page.getByRole('radio', { name: 'Right after Save' }).check();
+  await clean(page, 'the question about the power');
+  await shop.button('Cut it').click();
+  await expect(page.getByText(/The power goes off: .*Right after Save/)).toBeVisible();
+  const [job] = (await shop.see()).jobs;
+  expect(asked).toEqual([expect.objectContaining({ when: 'after_save_key', jobId: job!.id })]);
+});
+
+test('without an entry only "Now" can be picked', async ({ page, shop }) => {
+  await shop.afterExample();
+  await shop.button('Power').click();
+  await expect(page.getByRole('radio', { name: 'Now' })).toBeChecked();
+  for (const name of ['While it types', 'Right after Save', 'Before the copy']) await expect(page.getByRole('radio', { name })).toBeDisabled();
+});
+
+test('what was seen last stays beside the shop\'s file, and then the page says what happened', async ({ page, shop }) => {
+  await shop.set({ letter: 60 });
+  await page.goto('/');
+  await page.locator('.ph [data-phase="matched"]').first().waitFor();
+  await shop.button('Power').click();
+  await shop.button('Cut it').click();
+  const card = page.getByRole('region', { name: 'Last seen before the power stopped' });
+  await expect(card.getByRole('row').first()).toContainText('SAMPLE');
+  await expect(card).toContainText('Copy 1');
+  await expect(card).toContainText('Not known yet');
+  await expect(shop.answer).not.toContainText('Saved');
+  await clean(page, 'the card about the power');
+  await expect(card).toContainText('It is typed again. What stood on the screen was thrown away.');
+  await expect(card).toContainText('Thrown away, then typed again. Now it is in the file.', { timeout: 15000 });
+  await expect(card).toContainText('Copy 2');
+  await card.getByRole('button', { name: 'Close' }).click();
+  await expect(card).toHaveCount(0);
+});
+
+test('on a phone the history is a whole page, and nothing is wider than the screen', async ({ page, shop }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await twoCopies(shop);
+  await shop.button('Windows').click();
+  await page.getByRole('menuitem', { name: 'Shop files' }).click();
+  const all = await history(page);
+  await expect(all.getByRole('heading', { level: 4 })).toHaveCount(1);
+  expect(await all.evaluate((el) => [el.getBoundingClientRect().width, el.scrollWidth <= el.clientWidth])).toEqual([390, true]);
+  const low = await all.locator('button:visible, select, label').evaluateAll((els) => els.filter((el) => el.getBoundingClientRect().height < 44).map((el) => el.textContent));
+  expect(low).toEqual([]);
+  await clean(page, 'the history on a phone');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog', { name: 'Shop files' })).toBeVisible();
+});
+
+test('on a phone the last sight before a power cut is one line, and a page after a tap', async ({ page, shop }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await shop.set({ letter: 60 });
+  await page.goto('/');
+  await page.locator('.ph [data-phase="matched"]').first().waitFor();
+  await shop.button('Desk').click();
+  await page.getByRole('menuitem', { name: 'Power' }).click();
+  await shop.button('Cut it').click();
+  await shop.button('Last seen before the power stopped').click();
+  await expect(page.getByRole('dialog', { name: 'Last seen before the power stopped' })).toContainText('SAMPLE');
+});
+
+for (const lang of ['en', 'ar', 'de']) {
+  test(`the card about the power covers neither the form nor the buttons under the glass: ${lang}`, async ({ page, shop }) => {
+    await page.addInitScript((l) => localStorage.setItem('phone.language', l), lang);
+    await shop.set({ letter: 60 });
+    await page.goto('/');
+    await page.locator('.ph [data-phase="matched"]').first().waitFor();
+    await page.locator('[data-tape=power]').click();
+    await page.locator('.ask button').last().click();
+    const card = page.locator('.cut-card');
+    await card.waitFor();
+    // The last sentence is the longest one.
+    await expect(card.locator('.cut-pair')).toContainText('23', { timeout: 15000 });
+    const over = await card.evaluate((el) => {
+      const a = el.getBoundingClientRect();
+      return ['.phone-slot', '[data-tape]'].flatMap((what) => [...document.querySelectorAll(what)]).filter((e) => { const b = e.getBoundingClientRect(); return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom; }).map((e) => e.className || e.textContent);
+    });
+    expect(over).toEqual([]);
+  });
+}
