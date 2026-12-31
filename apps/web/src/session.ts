@@ -118,13 +118,16 @@ export function openSession(open: () => Store = () => localStorage, now: () => n
     /** To the shop of an invitation. What the shop before never took stays here, and goes nowhere by itself. False: this browser has no room. */
     join(shop: GuestShop): boolean {
       const before = read<GuestShop | null>('shop', null)?.shopId ?? 'none';
-      // The mark first: a shop of other people must never look like a copy of this visitor.
-      if (!write('joined', shop.shopId) || !write('shop', shop)) return false;
+      const leave = (e: Mine): Mine => (unsent(e) && e.shopId !== shop.shopId ? { ...e, shopId: e.shopId ?? before, left: true } : e);
+      const [waits, last] = [waiting(), mine()];
+      // The marks first: a shop of other people must never look like a copy of this visitor, and nothing written before may go there.
+      if (!write('joined', shop.shopId) || !write('waiting', waits.map(leave)) || !write('mine', last.map(leave)) || !write('shop', shop)) {
+        write('waiting', waits);
+        write('mine', last);
+        return false;
+      }
       // Nobody asked for an example in the book of somebody else.
       if (!read('sample', '')) write('sample', 'none');
-      const leave = (e: Mine): Mine => (unsent(e) && e.shopId !== shop.shopId ? { ...e, shopId: e.shopId ?? before, left: true } : e);
-      write('waiting', waiting().map(leave));
-      write('mine', mine().map(leave));
       this.leaveOldShops(shop.shopId);
       return true;
     },
