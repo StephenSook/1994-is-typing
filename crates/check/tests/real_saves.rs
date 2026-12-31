@@ -4,7 +4,6 @@ use check::{Input, book_sha, check};
 use contract::BookSource;
 use saves::replay;
 
-const FLUXO: [&str; 5] = ["fluxo-1", "fluxo-2", "fluxo-3", "fluxo-4", "fluxo-5"];
 const STOCK: &str = "KEYSHOP.TBL";
 const NEW: usize = 977 * 120;
 
@@ -147,6 +146,9 @@ fn a_blank_dbf_key_still_fails() {
     assert_eq!(refused(&input, &parent, &after), "key");
 }
 
+/// Five records typed into fluxo-caixa. docs/spikes/w5.md says what each one is for.
+const FLUXO: [&str; 5] = ["fluxo-1", "fluxo-2", "fluxo-3", "fluxo-4", "fluxo-5"];
+
 /// The new row as bytes of the program's own file.
 fn new_row(id: &str) -> (Input, BookSource, BookSource, usize) {
     let (input, parent, after) = replay(id);
@@ -213,5 +215,8 @@ fn portuguese_letters_are_bytes_of_table_850() {
             after.files.get_mut("BANCO.DBF").expect("accounts")[at + i] = bytes[i];
         }
     }
-    assert_eq!(seen.into_iter().collect::<String>(), "\u{ba}\u{c0}\u{c1}\u{c2}\u{c3}\u{c7}\u{c9}\u{ca}\u{cd}\u{d3}\u{d4}\u{d5}\u{da}\u{dc}");
+    assert_eq!(
+        seen.into_iter().collect::<String>(),
+        "\u{ba}\u{c0}\u{c1}\u{c2}\u{c3}\u{c7}\u{c9}\u{ca}\u{cd}\u{d3}\u{d4}\u{d5}\u{da}\u{dc}"
+    );
 }
