@@ -264,6 +264,11 @@ export default {
     themeCarbon: "Копірка",
     themeBlueprint: "Креслення",
     themeNight: "Нічна зміна",
+    themePlain: "Чорне й біле",
+    themeBlue: "Біле на синьому",
+    themeSlate: "Комп'ютерний сірий",
+    coming: "Іду!",
+    ownCheck: "Наша перевірка. Не рахунок самої програми.",
     downloadLater: "Завантаження файлу ще не готове.",
     undoLater: {
       one: "{count} новіший запис буде введено знову.",

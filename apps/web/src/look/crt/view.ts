@@ -80,6 +80,8 @@ export class OldScreenView {
     this.addGlass();
     const listen = (on: EventTarget, name: string, run: () => void) => { on.addEventListener(name, run); this.watch.push(() => on.removeEventListener(name, run)); };
     listen(window, 'resize', () => this.layout());
+    // A window of the desk can have moved.
+    for (const name of ['pointerup', 'keyup', 'transitionend', 'animationend']) listen(window, name, () => this.ask());
     listen(document, 'visibilitychange', () => this.ask());
     if (typeof IntersectionObserver === 'function') {
       const seen = new IntersectionObserver((e) => { this.inView = e.at(-1)!.isIntersecting; this.ask(); }, { rootMargin: '80px' });
@@ -241,6 +243,7 @@ export class OldScreenView {
     if (moving?.done) this.tube = null;
     const tube: Tube = moving ?? (on ? RUNNING : DARK);
 
+    this.snap();
     const start = performance.now();
     let cells = 0;
     if (screen) {
@@ -275,6 +278,19 @@ export class OldScreenView {
     if (moving && !moving.done) this.ask();
     clearTimeout(this.blink);
     if (on && screen && !want.still) this.blink = window.setTimeout(() => this.ask(), CURSOR_MS - (now % CURSOR_MS) + 1);
+  }
+
+  /** At 90% or 110% zoom the corner of the picture can fall between two dots of the display. The browser then leaves one line of
+   *  dots out, or shows one twice. This moves the picture by less than one dot, onto the next whole one. */
+  private snap(): void {
+    const ratio = window.devicePixelRatio || 1;
+    let to = '';
+    if (!Number.isInteger(ratio)) {
+      const at = this.host.getBoundingClientRect();
+      // Not in a picture that is made larger or smaller as a whole: there a dot is not a dot.
+      if (Math.abs(at.width - parseFloat(this.host.style.width)) < 0.05) to = [at.left, at.top].map((v) => `${((Math.round(v * ratio) - v * ratio) / ratio).toFixed(4)}px`).join(' ');
+    }
+    for (const c of [this.flat, this.glassCanvas]) if (c && c.style.translate !== to) c.style.translate = to;
   }
 
   /** The follow mode moves in whole letters, a few each frame. Returns true while it is on its way. */

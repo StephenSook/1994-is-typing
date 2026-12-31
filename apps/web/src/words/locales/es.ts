@@ -262,6 +262,11 @@ export default {
     themeCarbon: "Papel carbón",
     themeBlueprint: "Plano",
     themeNight: "Turno de noche",
+    themePlain: "Blanco y negro",
+    themeBlue: "Blanco sobre azul",
+    themeSlate: "Gris de ordenador",
+    coming: "¡Ya voy!",
+    ownCheck: "Nuestra comprobación. No es la factura del programa.",
     downloadLater: "La descarga aún no está lista.",
     undoLater: {
       one: "{count} registro más nuevo se escribe otra vez.",

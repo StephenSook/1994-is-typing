@@ -262,6 +262,11 @@ export default {
     themeCarbon: "Индиго",
     themeBlueprint: "Нацрт",
     themeNight: "Ноћна смена",
+    themePlain: "Црно и бело",
+    themeBlue: "Бело на плавом",
+    themeSlate: "Рачунарски сива",
+    coming: "Стижем!",
+    ownCheck: "Наша провера. Није рачун самог програма.",
     downloadLater: "Преузимање још није спремно.",
     undoLater: {
       one: "{count} новији унос се поново куца.",

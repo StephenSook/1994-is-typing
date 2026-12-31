@@ -1,6 +1,6 @@
 // What the room shows, from the one store and nothing else: no receipt, no paper. No machine, no light.
 import type { ReceiptView } from '@1994/contract';
-import type { Now } from '../app/now';
+import { savedBy, type Now } from '../app/now';
 import type { ProgramNamed } from '../app/programs';
 import { typedBytes } from '../look/crt/state';
 import type { Disk, RoomState } from '../look/room';
@@ -9,14 +9,15 @@ import type { Said } from '../words/use';
 import { letterOf } from './oldText';
 import type { MachineState } from './types';
 
-/** The spike holds this many. More saved entries do not make it higher. */
+/** The spike holds this many. A longer line does not make it higher. */
 const SPIKE = 8;
 
-/** Only receipts of the place that this page shows now. */
-const receipts = ({ page, phone }: Now): ReceiptView[] =>
-  [...(page?.jobs.values() ?? [])].flatMap((job) => (job.state === 'saved' && job.receipt && job.receipt.place === phone.mode ? [job.receipt] : []));
+/** Only receipts that stand behind a Saved of the place that this page shows now. */
+const receipts = (now: Now): ReceiptView[] => [...(now.page?.jobs.values() ?? [])].flatMap((job) => savedBy(now, job) ?? []);
 
-export const papersOf = (now: Now) => Math.min(SPIKE, receipts(now).length);
+const IN_LINE = new Set(['waiting', 'typing', 'checking']);
+/** One slip for each entry in the line. It leaves when its entry is done, and an entry that is only on this phone has none. */
+export const papersOf = ({ page }: Now) => Math.min(SPIKE, [...(page?.jobs.values() ?? [])].filter((job) => IN_LINE.has(job.state)).length);
 
 export const powerOf = (machine: MachineState): Pick<RoomState, 'power' | 'cut'> => ({
   power: machine === 'on' || machine === 'starting' ? machine : 'stopped',
@@ -31,9 +32,9 @@ export const receiptIds = (now: Now): ReadonlySet<string> => new Set(receipts(no
 
 /** The paper of the printer has room for so many letters in a line. */
 const LINE = 36;
-const fit = (line: string) => line.split(' ').reduce<string[]>((lines, word) => {
+const fit = (line: string, wide = LINE) => line.split(' ').reduce<string[]>((lines, word) => {
   const last = lines.at(-1);
-  if (last !== undefined && last.length + 1 + word.length <= LINE) lines[lines.length - 1] = `${last} ${word}`;
+  if (last !== undefined && last.length + 1 + word.length <= wide) lines[lines.length - 1] = `${last} ${word}`;
   else lines.push(word);
   return lines;
 }, []);
@@ -44,8 +45,10 @@ export function printed(receipt: ReceiptView | undefined, program: ProgramNamed,
   const { file, rowsBefore, rowsAfter, fields } = receipt;
   const rows = rowsBefore === undefined || rowsAfter === undefined ? [] : [`${t('rows')} ${rowsBefore} > ${rowsAfter}`];
   const checks = fields.length ? fourChecks(receipt, t).filter((c) => c.ok).flatMap((c) => fit(c.words)) : [];
-  const only = receipt.place === 'practice' ? fit(t('practiceReceipt')) : [];
-  return [`${t('receipt')} ${receipt.rev}`, ...only, program.name, ...(file ? [file] : []), ...rows, '', ...checks].map((line) => line.replace(/[\u2066-\u2069]/g, ''));
+  // The old program can print a bill of its own. This is not that one, and the paper says so.
+  // The window cuts the paper off at its right side on most screens, so this stands in short lines.
+  const only = [...t('ownCheck').split(/(?<=[.\u0964]) /).flatMap((words) => fit(words, 16)), ...(receipt.place === 'practice' ? fit(t('practiceReceipt')) : [])];
+  return [`${t('receipt')} ${receipt.rev}`, ...only, '', program.name, ...(file ? [file] : []), ...rows, '', ...checks].map((line) => line.replace(/[\u2066-\u2069]/g, ''));
 }
 
 /** The program in use is a disk in the rack, when its country and its year are proven. */

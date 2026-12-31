@@ -1,4 +1,4 @@
-// Small marks for the phone, drawn here.
+// Small marks for the answer, drawn here.
 export function Tick({ label, size = 22 }: { label?: string; size?: number }) {
   return (
     <svg className="tick" width={size} height={size} viewBox="0 0 22 22" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" role={label ? 'img' : undefined} aria-label={label} aria-hidden={label ? undefined : true}>
@@ -9,13 +9,6 @@ export function Tick({ label, size = 22 }: { label?: string; size?: number }) {
 export function Cross({ size = 22 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 22 22" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><path d="M5.5 5.5 16.5 16.5M16.5 5.5 5.5 16.5" /></svg>
-  );
-}
-export function NoSignal({ size = 22 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 22 22" fill="currentColor" aria-hidden="true">
-      <path d="M2 15h3.4v4.5H2zM7 11.4h3.4v8.1H7zM12 7.6h3.4v11.9H12zM17 3.8h3.4v15.7H17z" opacity=".45" /><path d="M3 1.4 21 19.4l-1.8 1.8L1.2 3.2z" />
-    </svg>
   );
 }
 /** Paper slips on a pile, one for each entry ahead, and the person's own on top. */

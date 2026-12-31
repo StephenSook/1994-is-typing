@@ -1,5 +1,6 @@
 // What every test starts with: a page, and a pretend shop that belongs to this test alone.
 import { randomUUID } from 'node:crypto';
+import AxeBuilder from '@axe-core/playwright';
 import { test as base, type Page } from '@playwright/test';
 import type { Rules, World } from '../server/world.ts';
 
@@ -69,3 +70,21 @@ export const inView = (page: Page, selector: string) => page.locator(selector).f
   const { top, bottom, left, right, height } = el.getBoundingClientRect();
   return height > 0 && top >= 0 && left >= 0 && Math.floor(bottom) <= innerHeight && Math.floor(right) <= innerWidth;
 });
+
+/** axe finds nothing. The yellow line lies over the whole page, and the colour of the desk is a layer of its own. Both take no click, but axe cannot
+ *  see a colour under them and then says nothing at all about contrast. So they are away while axe looks, and the words of the phone must have been measured. */
+export async function clean(page: Page, where: string) {
+  await page.evaluate(() => {
+    const away = new CSSStyleSheet();
+    away.replaceSync('.thread, .desk::before { display: none !important; } .desk[data-layout=flat] { background: var(--desk); }');
+    document.adoptedStyleSheets = [away];
+  });
+  const { violations, passes, incomplete } = await new AxeBuilder({ page }).analyze();
+  await page.evaluate(() => { document.adoptedStyleSheets = []; });
+  const names = (all: typeof violations) => all.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`);
+  expect.soft(names(violations), where).toEqual([]);
+  const measured = [...violations, ...passes].filter((v) => v.id === 'color-contrast').flatMap((v) => v.nodes).length;
+  const missed = incomplete.filter((v) => v.id === 'color-contrast').flatMap((v) => v.nodes.map((n) => `${n.target.join(' ')} ${n.any[0]?.message ?? ''}`));
+  if (process.env.AXE) process.stderr.write(`${where}: ${measured} measured, not: ${missed.join(' | ')}\n`);
+  expect.soft(measured, `${where}: words whose contrast was measured`).toBeGreaterThan(4);
+}

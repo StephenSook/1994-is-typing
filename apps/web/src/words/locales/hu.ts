@@ -260,6 +260,11 @@ export default {
     themeCarbon: "Indigó",
     themeBlueprint: "Tervrajz",
     themeNight: "Éjszakai műszak",
+    themePlain: "Fekete-fehér",
+    themeBlue: "Fehér a kéken",
+    themeSlate: "Számítógépszürke",
+    coming: "Jövök már!",
+    ownCheck: "A mi ellenőrzésünk. Nem a program számlája.",
     downloadLater: "A letöltés még nem működik.",
     undoLater: {
       one: "{count} újabb bejegyzést újra begépel.",

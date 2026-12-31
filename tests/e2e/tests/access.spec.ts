@@ -1,11 +1,4 @@
-import AxeBuilder from '@axe-core/playwright';
-import type { Page } from '@playwright/test';
-import { expect, NO_ADDRESS, test } from './shop.ts';
-
-async function clean(page: Page, where: string) {
-  const { violations } = await new AxeBuilder({ page }).analyze();
-  expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`), where).toEqual([]);
-}
+import { clean, expect, NO_ADDRESS, test } from './shop.ts';
 
 test('axe finds nothing on a phone, in every state', async ({ page, shop }) => {
   await shop.set({ letter: 30, start: 2500 });
@@ -16,7 +9,7 @@ test('axe finds nothing on a phone, in every state', async ({ page, shop }) => {
   await clean(page, 'typing');
   await expect(shop.answer).toContainText('Saved');
   await clean(page, 'saved');
-  await shop.button('Receipt').click();
+  await shop.answer.locator('..').getByRole('button', { name: 'Receipt' }).click();
   await clean(page, 'the four checks');
   await shop.button('Your turn').click();
   await clean(page, 'the empty form');

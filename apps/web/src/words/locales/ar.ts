@@ -268,6 +268,11 @@ export default {
     themeCarbon: "نسخة كربونية",
     themeBlueprint: "مخطط",
     themeNight: "وردية الليل",
+    themePlain: "أسود وأبيض",
+    themeBlue: "أبيض على أزرق",
+    themeSlate: "رمادي الحاسوب",
+    coming: "أنا قادم!",
+    ownCheck: "هذا فحصنا. ليس فاتورة البرنامج نفسه.",
     downloadLater: "التنزيل غير جاهز بعد.",
     undoLater: {
       zero: "لا إدخالات أحدث ({count}).",

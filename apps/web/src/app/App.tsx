@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useS
 import type { DeskActs } from '../desk/types';
 import { machineOf } from '../desk/machine';
 import { layoutFor, roomFor, slabOf, useSize } from '../desk/useSize';
-import { THEMES, themeStyle, type ThemeKey } from '../look/desktop/themes';
+import type { ThemeKey } from '../look/desktop/themes';
 import { PhoneView } from '../phone/view/PhoneView';
 import type { Session } from '../session';
 import { chooseLanguage, type Language } from '../words';
@@ -11,13 +11,14 @@ import { Bones } from './Bones';
 import { handOver } from './download';
 import { isEmpty } from './entry';
 import { Guard } from './Guard';
-import { boxNow, practising, type NowStore } from './now';
+import { boxNow, practising, savedBy, settled, type NowStore } from './now';
 import { inWords } from './programs';
 import { customer, sccv } from './programs/sccv';
 import { useLine, type Connect, type Practise } from './useLine';
 import { usePhone } from './usePhone';
 import { useSample } from './useSample';
 import { useSounds } from './useSounds';
+import '../look/desktop/themes.css';
 import './app.css';
 
 const Desk = lazy(() => import('../desk/Desk'));
@@ -44,7 +45,7 @@ export function App({ session, store, connect, practise, words, onWords, forgott
   const layout = layoutFor(width, height, sitting);
   const root = useRef<HTMLDivElement>(null);
   const [under, setUnder] = useState<HTMLElement | null>(null);
-  const [theme, setTheme] = useState<ThemeKey>(() => THEMES.find((t) => t.key === session.setting('theme'))?.key ?? 'shop');
+  const [theme, setTheme] = useState(() => (session.setting('theme') ?? 'shop') as ThemeKey);
   const [night, setNight] = useState(() => session.setting('night') === 'on');
   const { t } = words;
   const learned = now.form ?? customer;
@@ -68,25 +69,29 @@ export function App({ session, store, connect, practise, words, onWords, forgott
   const { run } = phone;
   const keyboard = now.page?.keyboard;
   const mine = keyboard?.holder === 'person' && keyboard.mine;
-  const ready = !inBrowser && now.link === 'open' && machineOf(now) === 'on';
+  const runs = now.link === 'open' && machineOf(now) === 'on';
+  const ready = !inBrowser && runs;
+  // As the phone says it: another entry only when nothing of the last one is open. After a refusal the words are still needed.
+  const done = phone.job && (phone.sample ? settled(phone.job) : !!savedBy(now, phone.job) || phone.job.state === 'undone');
   const act: DeskActs = {
     practise: phone.practise,
     forget: { run: () => void phone.forget(), unsent },
     ...(now.practice === 'open' && { download: (file: string) => void run(async (l) => { const found = l.files?.().find(([name]) => name === file); if (found) handOver(...found); }) }),
-    ...(ready && { cut: () => void run((l) => l.cut()), restore: (rev: number) => void run((l) => l.restore(rev)) }),
+    ...((ready || (runs && now.practice === 'open')) && { cut: () => void run((l) => l.cut()) }),
+    ...(ready && { restore: (rev: number) => void run((l) => l.restore(rev)) }),
     ...(ready && !mine && { take: () => void run((l) => l.takeKeyboard()) }),
     ...(mine && { give: () => void run(async (l) => l.giveKeyboard()), press: (key) => void run(async (l) => l.press(key)) }),
   };
 
   return (
     <WordsContext value={words}>
-      <div className="desk" data-layout={layout} data-slab={layout === 'flat' ? slabOf(width, height) : undefined} data-from-room={sitting || undefined} data-night={night || undefined} ref={root} style={themeStyle(theme)}>
+      <div className="desk" data-layout={layout} data-slab={layout === 'flat' ? slabOf(width, height) : undefined} data-from-room={sitting || undefined} data-night={night || undefined} data-colours={theme} ref={root}>
         <Guard instead={<Bones layout={layout} now={now} />}>
           <Suspense fallback={<Bones layout={layout} now={now} />}>
             <Desk
               root={root} now={now} form={form} program={sccv} old={phone.old} boxKey={boxNow(now)?.key} act={act} layout={layout} width={width} height={height}
               theme={theme} onTheme={pickTheme} night={night} onNight={turnLamp} sound={sounds.on} onSound={sounds.set} play={sounds.play}
-              onSit={setSitting} under={under} onBell={() => { if (!phone.entry && isEmpty(phone.draft)) phone.useExample(); }}
+              onSit={setSitting} under={under} onBell={() => { if (!phone.entry && isEmpty(phone.draft)) phone.useExample(); }} onAnother={done ? phone.another : undefined}
             />
           </Suspense>
         </Guard>

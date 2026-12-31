@@ -262,6 +262,11 @@ export default {
     themeCarbon: "נייר העתקה",
     themeBlueprint: "שרטוט",
     themeNight: "משמרת לילה",
+    themePlain: "שחור ולבן",
+    themeBlue: "לבן על כחול",
+    themeSlate: "אפור מחשב",
+    coming: "מיד בא!",
+    ownCheck: "הבדיקה שלנו. לא החשבון של התוכנה.",
     downloadLater: "ההורדה עדיין לא מוכנה.",
     undoLater: {
       one: "רישום חדש יותר שיוקלד שוב: {count}.",

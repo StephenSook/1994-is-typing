@@ -4,7 +4,7 @@ import { CONTRACT_VERSION, type CloudJob, type DoorAnswer, type Form, type Guest
 import { backend } from '../phone/backend';
 import { live } from '../phone/live';
 import { openOutbox } from '../phone/outbox';
-import { fromDoor } from '../phone/says';
+import { fromDoor } from '../phone/door';
 import type { Page } from '../phone/store';
 import { outboxOf, UNKNOWN, type Addresses, type Mine, type Session } from '../session';
 import { dropDatabase } from './forget';

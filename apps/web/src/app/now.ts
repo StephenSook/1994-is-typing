@@ -1,6 +1,6 @@
 // Everything the page knows about the old computer, in one place. line.ts writes it, the page only reads it.
-import type { CutStatus, Form, JobInSnapshot, Key, RecordRow, UndoPreview } from '@1994/contract';
-import type { Phone } from '../phone/says';
+import type { CutStatus, Form, JobInSnapshot, Key, ReceiptView, RecordRow, UndoPreview } from '@1994/contract';
+import { agrees, isFor, type Phone } from '../phone/says';
 import type { Page } from '../phone/store';
 import type { Mine } from '../session';
 
@@ -111,6 +111,21 @@ export function withAnswers(page: Page, answers: Now['answers']): Page {
   return more.length ? { ...page, jobs: new Map([...page.jobs, ...more]) } : page;
 }
 
+/**
+ * What may be said of an entry that the machine calls saved. The phone, the desk and the room all ask this one rule, so none of them says more
+ * than another: 'unsure' when the receipt speaks against it, and nothing while the receipt is not there or belongs to something else.
+ */
+export function provenBy({ mine, phone, page }: Pick<Now, 'mine' | 'phone' | 'page'>, { id, kind, receipt }: JobInSnapshot): ReceiptView | 'unsure' | undefined {
+  if (!page || receipt?.jobId !== id || receipt.kind !== kind || receipt.place !== phone.mode || receipt.rev > page.headRev) return undefined;
+  const entry = mine.find((m) => m.id === id);
+  return agrees(receipt) && (!entry || isFor(receipt, entry.send)) ? receipt : 'unsure';
+}
+/** The receipt that stands behind Saved, or none. */
+export function savedBy(now: Pick<Now, 'mine' | 'phone' | 'page'>, job: JobInSnapshot | undefined): ReceiptView | undefined {
+  const proof = job?.state === 'saved' ? provenBy(now, job) : undefined;
+  return proof === 'unsure' ? undefined : proof;
+}
+
 type Phases = Page['boxes'] extends ReadonlyMap<string, infer P> ? P : never;
 const NOTHING: Phases = new Map();
 
@@ -118,9 +133,12 @@ const NOTHING: Phases = new Map();
 export function phasesOf(now: Now, id: string): Phases {
   const live = now.page?.boxes.get(id) ?? NOTHING;
   const job = jobOf(now, id);
-  if (job?.state !== 'saved' || !job.receipt) return live;
+  // Nobody could tell what is in the file, so no box has a tick.
+  if (job?.state === 'unsure' || (job?.state === 'saved' && provenBy(now, job) === 'unsure')) return new Map([...live].filter(([, phase]) => phase !== 'matched'));
+  const receipt = savedBy(now, job);
+  if (!receipt) return live;
   const all = new Map(live);
-  for (const { key, asked, found } of job.receipt.fields) if (asked !== undefined && found === asked && live.get(key) !== 'changed') all.set(key, 'matched');
+  for (const { key, asked, found } of receipt.fields) if (asked !== undefined && found === asked && live.get(key) !== 'changed') all.set(key, 'matched');
   return all;
 }
 

@@ -1,7 +1,8 @@
 import { expect, it } from 'vitest';
 import { DoorAnswer, JobState, JobKind } from '@1994/contract';
 import { initial, receive, reconnect } from '../../src/phone/store';
-import { fromDoor, says } from '../../src/phone/says';
+import { fromDoor } from '../../src/phone/door';
+import { says } from '../../src/phone/says';
 import { event, recorded, snapshot, add } from './recorded';
 
 const base = receive(initial(add.shopId), snapshot, 0);
@@ -36,6 +37,12 @@ it('line, power and keyboard have their own keys', () => {
   expect(says(receive(base, { ...event('line-paused', 'line'), seq: 2 }, 1), add.id).key).toBe('line_paused');
   expect(says(receive(base, { ...event('keyboard-other', 'keyboard'), seq: 2 }, 1), add.id).key).toBe('keyboard_taken');
 });
+it('a cut of the practice copy is said too, and what it kept stays kept', () => {
+  const page = (state: 'typing' | 'refused', power: 'stopped' | 'starting' | 'on') => ({ ...initial(add.shopId), power, needSnapshot: false, jobs: new Map([['a', { id: 'a', kind: 'add', state, stateVersion: 1 } as const]]) });
+  const key = (...of: Parameters<typeof page>) => says(page(...of), 'a', { mode: 'practice' }).key;
+  expect([key('typing', 'stopped'), key('typing', 'starting'), key('typing', 'on'), key('refused', 'stopped')]).toEqual(['power_cut', 'machine_starting', 'typing', 'refused']);
+});
+
 it.each(['cloud', 'practice', 'old_pc'] as const)('only a matching page uses a %s receipt', place => {
   const row = saved.jobs.get(add.id)!;
   const receipt = { ...row.receipt!, place };
