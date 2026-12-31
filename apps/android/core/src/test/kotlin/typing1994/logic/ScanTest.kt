@@ -49,7 +49,12 @@ class ScanTest {
     @Test fun `our own labels open a record or join a shop`() {
         assertEquals(OpenRecord("customer", "23"), scan("1994:record:customer:23"))
         val token = "a".repeat(24)
-        assertEquals(Join(token), scan("https://example.org/join#$token"))
+        val invitation = "https://example.org/join#$token"
+        // A sticker on a shelf must not move the phone to another shop.
+        assertEquals(StrayInvitation, scan(invitation))
+        assertEquals(StrayInvitation, scan(" $invitation\n"))
+        assertEquals(Join(token), scanned(invitation, CUSTOMER, CUSTOMER.fields, joins = true))
+        for (other in listOf("1994:record:customer:23", "1M8GDM9AXKP042788", "4006381333931", "https://example.org/other#$token", token)) assertEquals(NoInvitation, scanned(other, CUSTOMER, CUSTOMER.fields, joins = true))
         assertTrue("never without encryption", scan("http://example.org/join#$token") is Ask)
         assertTrue(scan("https://example.org/join#short") is Ask)
     }

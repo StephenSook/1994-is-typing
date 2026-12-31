@@ -79,7 +79,10 @@
     <string name="join">Приєднатися до іншої крамниці</string>
     <string name="joinAsk">Приєднатися до цієї крамниці?</string>
     <string name="joinFailed">Цей код більше не діє. Попросіть новий.</string>
-    <string name="joinHint">Телефон вийде з крамниці, у якій він зараз.</string>
+    <string name="joinHint">Телефон вийде з крамниці %1$s.</string>
+    <string name="joinNameless">Код не каже, яка це крамниця. Приєднуйтеся, лише якщо знаєте, хто його створив.</string>
+    <string name="joinNew">Нові записи відтепер ітимуть до іншої крамниці.</string>
+    <string name="joinedShop">Крамниця %1$s, за запрошенням</string>
     <string name="keyboardLost">Зв\'язок перервався. Спершу погляньте на старий екран.</string>
     <string name="keyboardNo">Цей телефон не може бути клавіатурою.</string>
     <string name="keyboard_taken">Клавіатура зайнята</string>
@@ -129,6 +132,8 @@
     <string name="safe">Ваш запис у безпеці.</string>
     <string name="saved">Збережено (⁨Saved⁩)</string>
     <string name="scan">Сканувати код</string>
+    <string name="scanInvitation">Це запрошення, а не значення для цього поля.</string>
+    <string name="scanNoInvitation">Це не запрошення.</string>
     <string name="scanNone">Цей код не вміщується в жодне поле.</string>
     <string name="scanWhich">Для якого це поля?</string>
     <string name="scanWrong">Цей номер кузова не сходиться. Скануйте ще раз.</string>

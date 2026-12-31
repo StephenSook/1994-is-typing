@@ -41,7 +41,7 @@ import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlin.coroutines.cancellation.CancellationException
 
-enum class Page { Form, Scan, Find, Paste, History, Settings, Language, Glass }
+enum class Page { Form, Scan, Join, Find, Paste, History, Settings, Language, Glass }
 
 class MainActivity : ComponentActivity() {
     override fun attachBaseContext(base: Context) = super.attachBaseContext(base.inLanguage(base.parts.language))
@@ -94,7 +94,7 @@ fun Pages() {
     val dark = isSystemInDarkTheme()
     val view = LocalView.current
     if (!view.isInEditMode) SideEffect {
-        (context as? android.app.Activity)?.window?.let { WindowCompat.getInsetsController(it, view).isAppearanceLightStatusBars = !(dark || glass || page == Page.Scan || page == Page.Glass) }
+        (context as? android.app.Activity)?.window?.let { WindowCompat.getInsetsController(it, view).isAppearanceLightStatusBars = !(dark || glass || page == Page.Scan || page == Page.Join || page == Page.Glass) }
     }
 
     // Back from an entry leads to the open form. The entry goes on by itself.
@@ -123,7 +123,7 @@ fun Pages() {
                 when (at) {
                     // It stays as it was while another screen is open: the same boxes, at the same place.
                     Page.Form -> kept.SaveableStateProvider(at) { FormScreen(now, go, sent) }
-                    Page.Scan -> ScanScreen(now) { while (stack.size > 1) stack.removeAt(stack.lastIndex) }
+                    Page.Scan, Page.Join -> ScanScreen(now, joins = at == Page.Join) { while (stack.size > 1) stack.removeAt(stack.lastIndex) }
                     Page.Find -> FindScreen(now, back)
                     Page.Paste -> PasteScreen(back)
                     Page.History -> HistoryScreen(now, back)

@@ -35,6 +35,7 @@ def now_iso(plus): return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.t
 
 class Shop:
     def __init__(self):
+        self.devices = []
         self.id, self.key, self.jobs, self.rows = str(uuid.uuid4()), "guest-" + uuid.uuid4().hex, {}, {}
         self.sockets = set()
         self.head, self.seq, self.ears, self.previews, self.row, self.frame = 0, 0, set(), {}, 22, 0
@@ -168,7 +169,9 @@ def rpc(name, a):
     s = shops.get(a.get("guest_credential"))
     if s is None: return 401, {"code": "42501"}
     if name == "end_guest_session": shops.pop(s.key); return 200, True
-    if name == "add_job": return 200, take(s, a["job"])
+    if name == "add_job":
+        s.devices.append(a["job"]["deviceId"])
+        return 200, take(s, a["job"])
     if name == "read_job": return (200, s.view(s.jobs[a["job_id"]])) if a["job_id"] in s.jobs else (404, {"code": "P0002"})
     if name == "find_records": return 200, [r for r in s.rows.values() if r["key"] == a["query"] or a["query"].upper() in " ".join(r["values"].values())]
     if name == "keep_mine":
@@ -242,7 +245,8 @@ async def client(reader, writer):
                 if data.get("cut"):  # every open line breaks
                     for s in shops.values():
                         for w in s.sockets: w.close()
-                status, answer = 200, {"control": control, "asked": asked, "jobs": [{**{k: j.get(k) for k in ("id", "kind", "state", "values")}, "shopId": s.id} for s in shops.values() for j in s.jobs.values()]}
+                status, answer = 200, {"control": control, "asked": asked, "jobs": [{**{k: j.get(k) for k in ("id", "kind", "state", "values")}, "shopId": s.id} for s in shops.values() for j in s.jobs.values()],
+                                       "devices": [d for s in shops.values() for d in s.devices], "keys": list(shops)}
             else:
                 asked.append(path)
                 if control["net"] == "down": return

@@ -25,6 +25,7 @@ class TestShop(private val connected: Boolean = true, private val before: () -> 
     private lateinit var server: Process
     private var port = 0
     lateinit var parts: Parts
+    val safe = TestSafe()
 
     override fun before() {
         before.invoke()
@@ -32,7 +33,7 @@ class TestShop(private val connected: Boolean = true, private val before: () -> 
         port = server.inputStream.bufferedReader().readLine().substringAfter("test shop on ").toInt()
         val app = ApplicationProvider.getApplicationContext<TypingApp>()
         WorkManagerTestInitHelper.initializeTestWorkManager(app)
-        parts = Parts(app, if (connected) Addresses("http://127.0.0.1:$port", "test", "http://127.0.0.1:$port") else null, "test.db")
+        parts = Parts(app, if (connected) Addresses("http://127.0.0.1:$port", "test", "http://127.0.0.1:$port") else null, "test.db", safe)
         app.instead = parts
     }
 
@@ -41,6 +42,9 @@ class TestShop(private val connected: Boolean = true, private val before: () -> 
     fun set(json: String): JsonObject = say("POST", json)
     fun state(): JsonObject = say("GET", null)
     fun jobs(): List<JsonObject> = state().getValue("jobs").jsonArray.map { it.jsonObject }
+    /** Of the shops that are still there: which phones wrote, and the keys. */
+    fun devices() = state().getValue("devices").jsonArray.map { it.jsonPrimitive.content }.distinct()
+    fun credentials() = state().getValue("keys").jsonArray.map { it.jsonPrimitive.content }
     fun asked(): List<String> = state().getValue("asked").jsonArray.map { it.jsonPrimitive.content }
 
     private fun say(method: String, body: String?): JsonObject {
@@ -49,6 +53,15 @@ class TestShop(private val connected: Boolean = true, private val before: () -> 
         if (body != null) { c.doOutput = true; c.outputStream.use { it.write(body.toByteArray()) } }
         return Json.parseToJsonElement(c.inputStream.bufferedReader().readText()).jsonObject
     }
+}
+
+/** Robolectric has no safe of the system. The real one is tested on a phone, in SafeTest. */
+class TestSafe : typing1994.logic.Safe {
+    var key: Int? = null
+    private fun turn(text: String, by: Int) = text.map { (it.code xor by).toChar() }.joinToString("")
+    override fun seal(plain: String) = turn(plain, key ?: 3.also { key = it })
+    override fun open(sealed: String) = key?.let { turn(sealed, it) }
+    override fun forget() { key = null }
 }
 
 /** Lets the real network and the pretended clock of the phone go on together until something is true. */

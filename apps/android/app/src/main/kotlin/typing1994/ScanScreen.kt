@@ -62,14 +62,16 @@ import typing1994.logic.Ask as WhichBox
 import typing1994.logic.BadVin
 import typing1994.logic.Fill
 import typing1994.logic.Join
+import typing1994.logic.NoInvitation
 import typing1994.logic.Now
 import typing1994.logic.OpenRecord
 import typing1994.logic.Scanned
+import typing1994.logic.StrayInvitation
 import typing1994.logic.scanned
 import zxingcpp.BarcodeReader
 
 @Composable
-fun ScanScreen(now: Now, onBack: () -> Unit) {
+fun ScanScreen(now: Now, joins: Boolean, onBack: () -> Unit) {
     val context = LocalContext.current
     val parts = LocalParts.current
     val words = LocalWords.current
@@ -88,12 +90,12 @@ fun ScanScreen(now: Now, onBack: () -> Unit) {
 
     fun take(text: String) {
         val open = found
-        if (busy || open != null && open !is BadVin) return // The person decides about the last one first.
-        val next = scanned(text, form, form.fields.filter { f -> parts.phone.fields.any { it.key == f.key } }, words.reader)
+        if (busy || open != null && open !is BadVin && open !is NoInvitation) return // The person decides about the last one first.
+        val next = scanned(text, form, form.fields.filter { f -> parts.phone.fields.any { it.key == f.key } }, words.reader, joins)
         if (next == open) return
         found = next
         trouble = null
-        feel.performHapticFeedback(if (next is BadVin) HapticFeedbackType.Reject else HapticFeedbackType.Confirm)
+        feel.performHapticFeedback(if (next is BadVin || next is StrayInvitation || next is NoInvitation) HapticFeedbackType.Reject else HapticFeedbackType.Confirm)
         when (next) {
             is Fill -> { parts.phone.change(next.key, next.value); onBack() }
             is OpenRecord -> {
@@ -108,12 +110,14 @@ fun ScanScreen(now: Now, onBack: () -> Unit) {
     }
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
-        if (allowed) Camera(::take)
+        if (allowed) parts.eye(::take)
         if (allowed && found == null) Aim(Modifier.align(Alignment.Center))
-        Box(Modifier.statusBarsPadding()) { TopLine(words.t(R.string.scan), onBack, Color.White) }
+        Box(Modifier.statusBarsPadding()) { TopLine(words.t(if (joins) R.string.join else R.string.scan), onBack, Color.White) }
         val panel: (@Composable () -> Unit)? = when (val f = found) {
             is WhichBox -> ({ Which(f, onRetry = { found = null }) { key -> parts.phone.change(key, f.value); onBack() } })
             is BadVin -> ({ Say(f.value, Type.value); Say(words.t(R.string.scanWrong)) })
+            StrayInvitation -> ({ Say(words.t(R.string.scanInvitation)); MainButton(words.t(R.string.buttonRetry)) { found = null } })
+            NoInvitation -> ({ Say(words.t(R.string.scanNoInvitation)) })
             is Join -> ({
                 Joining(now, busy, trouble, onNo = { found = null; trouble = null }) { sendLoose ->
                     busy = true
@@ -159,7 +163,9 @@ private fun Joining(now: Now, busy: Boolean, trouble: String?, onNo: () -> Unit,
     val loose = remember(now) { now.waiting - now.unsent }
     var send by remember { mutableStateOf<Boolean?>(null) }
     Say(words.t(R.string.joinAsk), Type.answer)
-    if (now.shop) Say(words.t(R.string.joinHint))
+    now.shopName?.let { Say(words.t(R.string.joinHint, it)) }
+    Say(words.t(R.string.joinNew))
+    Say(words.t(R.string.joinNameless))
     if (now.unsent > 0) Say(words.t(R.string.leaveUnsent, now.unsent), colour = look.warn)
     if (loose > 0) {
         Say(words.t(R.string.looseAsk, loose))
@@ -187,7 +193,7 @@ private fun Aim(modifier: Modifier) = Canvas(modifier.fillMaxWidth(0.8f).heightI
 }
 
 @Composable
-private fun Camera(onText: (String) -> Unit) {
+internal fun Camera(onText: (String) -> Unit) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
     val told by rememberUpdatedState(onText)

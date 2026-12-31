@@ -78,7 +78,10 @@
     <string name="join">Entrar en otra tienda</string>
     <string name="joinAsk">¿Entrar en esta tienda?</string>
     <string name="joinFailed">Este código ya no sirve. Pide uno nuevo.</string>
-    <string name="joinHint">Este teléfono deja la tienda en la que está ahora.</string>
+    <string name="joinHint">Este teléfono deja la tienda %1$s.</string>
+    <string name="joinNameless">El código no dice qué tienda es. Entra solo si sabes quién lo hizo.</string>
+    <string name="joinNew">Desde ahora, las entradas nuevas van a la otra tienda.</string>
+    <string name="joinedShop">En la tienda %1$s, por invitación</string>
     <string name="keyboardLost">Se cortó la conexión. Mira primero la pantalla antigua.</string>
     <string name="keyboardNo">Este teléfono no puede hacer de teclado.</string>
     <string name="keyboard_taken">Teclado en uso</string>
@@ -127,6 +130,8 @@
     <string name="safe">Tu registro está a salvo.</string>
     <string name="saved">Guardado (⁨Saved⁩)</string>
     <string name="scan">Escanear un código</string>
+    <string name="scanInvitation">Esto es una invitación, no un valor para esta casilla.</string>
+    <string name="scanNoInvitation">Esto no es una invitación.</string>
     <string name="scanNone">Este código no cabe en ningún campo.</string>
     <string name="scanWhich">¿Para qué campo es?</string>
     <string name="scanWrong">Este número de bastidor no cuadra. Escanéalo otra vez.</string>

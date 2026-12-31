@@ -28,6 +28,13 @@ class LineTest {
     private val guest = Contract.GUEST.read(Recorded.value("requests/guest-shop"))
     private val start = Instant.parse(guest.endsAt).toEpochMilli() - 3_600_000
     private val keep = MemoryKeep()
+    private val ids = mutableListOf<String>()
+    private val safe = object : Safe {
+        var has = true
+        override fun seal(plain: String) = "sealed:" + plain.reversed()
+        override fun open(sealed: String) = sealed.takeIf { has && it.startsWith("sealed:") }?.drop(7)?.reversed()
+        override fun forget() { has = false }
+    }
     private val lines = mutableMapOf<String, MemoryLines>()
     private val wires = mutableListOf<FakeWire>()
     private val errors = mutableListOf<Exception>()
@@ -45,7 +52,7 @@ class LineTest {
         at, session(), form, backgroundScope, { _, url, _, body -> url.substringAfterLast('/').let { asked += it to body; if (it == held) hold?.await(); if (it == slow) delay(50); answers[it]?.invoke(body) ?: throw OFFLINE } },
         { url, p, ears -> FakeWire(url, p, ears).also { wires += it } }, { id -> lines.getOrPut(id) { MemoryLines { lines.filterKeys { it != id }.values.forEach(MemoryLines::wipe) } } }, { start + currentTime + skip }, { UUID.randomUUID().toString() }, disk = StandardTestDispatcher(testScheduler), onError = { errors += it },
     )
-    private fun TestScope.session() = Session(keep, { start + currentTime + skip }) { Recorded.add.deviceId }
+    private fun TestScope.session() = Session(keep, safe, { start + currentTime + skip }) { ids.removeFirstOrNull() ?: Recorded.add.deviceId }
     private fun entry(id: String = Recorded.add.id) = Mine(id, JobKind.Add, form.id, form.version, mapOf("name" to "Maria"), mapOf("name" to "MARIA"))
     private fun server(opens: GuestShop = guest) {
         answers["open_guest_shop"] = { Reply(200, Contract.GUEST.write(opens).toString()) }
@@ -215,6 +222,20 @@ class LineTest {
         assertEquals(0, line.news.value.waiting)
     }
 
+    @Test fun `a joined shop is named as one, also after a restart, and one's own is not`() = runTest {
+        server(); joinB()
+        val line = line()
+        line.look(); runCurrent()
+        line.news.value.let { assertEquals(guest.shopId.take(4).uppercase() to false, it.shopName to it.joined) }
+        line.join(token, sendLoose = false); runCurrent()
+        val name = shopB.shopId.take(4).uppercase()
+        line.news.value.let { assertEquals(name to true, it.shopName to it.joined) }
+        line.close()
+        line().news.value.let { assertEquals("before any network", name to true, it.shopName to it.joined) }
+        session().forgetShop()
+        assertFalse(session().joined())
+    }
+
     @Test fun `an entry without a shop goes to a joined one only with a yes`() = runTest {
         for (yes in listOf(true, false)) {
             keep.clear(); lines.clear(); answers.clear()
@@ -296,6 +317,33 @@ class LineTest {
         assertEquals(setOf(shopC.shopId), lines.keys)
     }
 
+    @Test fun `the key of the shop is never in the file, and without the safe the person is asked first`() = runTest {
+        server()
+        answers["add_job"] = { Reply(503, "{}") }
+        val line = line()
+        line.post(entry()); runCurrent()
+        assertFalse(keep.all.toString().contains(guest.guestCredential))
+        assertEquals(guest, session().shop())
+        line.close(); safe.has = false; asked.clear()
+        val next = line()
+        next.look(); runCurrent()
+        assertEquals("unsent entries are not lost in silence", Link.Ended to 1, next.news.value.let { it.link to it.unsent })
+        assertTrue(asked.isEmpty())
+    }
+
+    @Test fun `an entry right after the deletion has a new number of the phone, without a restart`() = runTest {
+        server(); ids += listOf(UUID.randomUUID().toString(), UUID.randomUUID().toString())
+        val (old, new) = ids.toList()
+        answers["end_guest_session"] = { Reply(200, "true") }
+        val line = line()
+        line.post(entry()); runCurrent()
+        line.deleteAccount { lines.values.forEach { it.wipe() } }
+        safe.has = true; lines.clear()
+        line.post(entry(UUID.randomUUID().toString())); runCurrent()
+        val sent = asked.filter { it.first == "add_job" }.map { Contract.JOB.read(Contract.json.parseToJsonElement(it.second!!).jsonObject.getValue("job")).deviceId }
+        assertEquals(listOf(old, new), sent)
+    }
+
     @Test fun `a join that is refused keeps the shop of before`() = runTest {
         server()
         val line = line()
@@ -305,6 +353,8 @@ class LineTest {
         line.post(entry()); runCurrent()
         assertTrue(asked.last { it.first == "add_job" }.second!!.contains(guest.shopId))
         assertEquals(Link.Opening, line.news.value.link)
+        assertFalse(line.news.value.joined)
+        assertFalse(session().joined())
     }
 
     private val token = "t".repeat(24)

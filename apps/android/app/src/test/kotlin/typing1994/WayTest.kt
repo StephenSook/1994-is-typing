@@ -2,6 +2,7 @@ package typing1994
 
 import android.app.NotificationManager
 import android.content.Context
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -9,6 +10,7 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -36,6 +38,7 @@ private const val WHO = "Zebulon Quartermain"
 
 /** The main path and the promises around it, with the real app, its real file and the test shop, on the oldest and on a new Android. */
 @RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [29, 36], qualifiers = "en-w412dp-h915dp-420dpi")
 class WayTest {
     @get:Rule(order = 0) val shop = TestShop()
@@ -52,7 +55,7 @@ class WayTest {
     private fun offline(yes: Boolean) { shop.set("""{"net":"${if (yes) "down" else "good"}"}"""); rule.runOnUiThread { parts.line.setOnline(!yes) }; rule.waitForIdle() }
     private fun later(work: suspend () -> Unit) = rule.runOnUiThread { parts.scope.launchIn { try { work() } catch (_: java.io.IOException) { } catch (_: typing1994.logic.UnclearAnswer) { } } }
     /** Every file that this app has on the phone. */
-    private fun onPhone(words: String) = File(rule.activity.applicationInfo.dataDir).walk().filter(File::isFile).any { it.readBytes().toString(Charsets.ISO_8859_1).contains(words, ignoreCase = true) }
+    private fun onPhone(words: String) = rule.activity.run { listOf(File(applicationInfo.dataDir), cacheDir, codeCacheDir, filesDir, noBackupFilesDir, getDatabasePath("test.db").parentFile!!) }.flatMap { it.walk() }.filter(File::isFile).any { it.readBytes().toString(Charsets.ISO_8859_1).contains(words, ignoreCase = true) }
 
     @Test fun `write, save, see it typed, and the shop has it once`() {
         open()
@@ -145,6 +148,64 @@ class WayTest {
         assertTrue(shop.jobs().isEmpty())
     }
 
+    @Test fun `delete reaches everything, and the next entry comes from a new phone`() {
+        open()
+        write("name", WHO)
+        tap(R.string.buttonSave)
+        says(Say.Saved)
+        val old = shop.devices().single()
+        val at = parts.db.get("shop")!!
+        val shopId = kotlinx.serialization.json.Json.parseToJsonElement(at).jsonObject.getValue("shopId").jsonPrimitive.content
+        val credential = shop.credentials().single()
+        assertFalse("sealed", onPhone(credential))
+        offline(true)
+        // One that waits, one that must be read back and one that was refused, as the line writes them.
+        parts.db.store(shopId).run {
+            add("a", "a", """{"id":"a","name":"$WHO"}"""); fail(first()!!.n, "22000")
+            add("b", "b", """{"id":"b","name":"$WHO"}"""); mark(first()!!.n, checking = true)
+        }
+        tap(R.string.buttonAnother)
+        write("name", "$WHO again")
+        tap(R.string.buttonSave)
+        says(Say.WaitingOnPhone)
+        tap(R.string.buttonAnother)
+        write("name", "$WHO draft")
+        rule.waitForIdle()
+        rule.runOnUiThread { parts.phone.hold() }
+        val app = rule.activity.application
+        shadowOf(app).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        val shade = app.getSystemService(NotificationManager::class.java)
+        LiveUpdate.show(app, LiveUpdate.note(app, parts, typing1994.logic.LockCard(now.mine.first().id, typing1994.contract.JobState.Waiting, 0), now))
+        SendLater.plan(app)
+        File(app.cacheDir, "probe").writeText("the walk below sees the caches")
+        for (words in listOf("the walk below sees", old, shopId, "$WHO draft", "$WHO again")) assertTrue(words, onPhone(words))
+        for (table in listOf("line", "failed", "used", "kept")) assertTrue(table, rows(table) > 0)
+
+        shop.set("""{"net":"good"}""")
+        settings(R.string.deleteAll)
+        tap(R.string.buttonDelete)
+        rule.until("empty") { !now.shop && now.mine.isEmpty() && rows("kept") == 0 }
+
+        for (table in listOf("line", "failed", "used", "kept")) assertEquals(table, 0, rows(table))
+        for (words in listOf(WHO, old, shopId, credential)) assertFalse(words, onPhone(words))
+        assertNull("the key in the safe", shop.safe.key)
+        now.run { assertTrue(answers.isEmpty() && failed.isEmpty() && page == null && waiting == 0 && unsent == 0 && shopName == null) }
+        parts.phone.let { assertTrue(it.draft.isEmpty && it.shown == null && it.unused == null) }
+        assertEquals(0, shade.activeNotifications.size)
+        assertNull("the service of the lock screen", shadowOf(app).nextStartedService.takeIf { parts.following })
+        assertTrue(WorkManager.getInstance(app).getWorkInfosForUniqueWork("send").get().all { it.state.isFinished })
+        rule.runOnUiThread { parts.phone.hold() }
+        assertFalse("nor does the form write it back", onPhone(WHO))
+        rule.onNode(hasSetTextAction() and hasAnyAncestor(hasTestTag("box-name"))).assert(!androidx.compose.ui.test.hasText(WHO, substring = true))
+
+        rule.runOnUiThread { parts.line.setOnline(true) }
+        write("name", "Next Person")
+        tap(R.string.buttonSave)
+        rule.until("the new one is there") { shop.devices().isNotEmpty() }
+        assertNotEquals(old, shop.devices().single())
+    }
+    private fun rows(table: String) = parts.db.readableDatabase.rawQuery("SELECT count(*) FROM $table", null).use { it.moveToFirst(); it.getInt(0) }
+
     @Test fun `deleted while a send is on its way, and nothing comes back whatever the answer is`() {
         for (answer in listOf("good", "down", "unclear")) {
             rule.runOnUiThread { parts.line.look() }
@@ -186,6 +247,70 @@ class WayTest {
         assertNotEquals(first, parts.db.get("shop"))
     }
 
+    private var hold: (String) -> Unit = {}
+    private fun camera() { shadowOf(rule.activity.application).grantPermissions(android.Manifest.permission.CAMERA); parts.eye = { hold = it } }
+    private fun held(code: String) { rule.waitForIdle(); rule.runOnUiThread { hold(code) }; val end = System.nanoTime() + 200_000_000L; rule.until("it is drawn") { System.nanoTime() > end } }
+    private fun settings(id: Int) { tap(R.string.buttonMore); rule.onNodeWithText(word(R.string.settings)).performScrollTo().performClick(); rule.onNodeWithText(word(id)).performScrollTo().performClick(); rule.waitForIdle() }
+    private val sticker = "https://example.org/join#" + "s".repeat(24)
+    private fun joins() = shop.asked().count { it.endsWith("/join_guest_shop") }
+
+    @Test fun `a sticker with an invitation cannot move the phone while it scans for a box`() {
+        camera(); open()
+        write("name", WHO)
+        val before = parts.db.get("shop")
+        rule.onNodeWithContentDescription(word(R.string.scan)).performClick()
+        held(sticker)
+        rule.activity.picture("large", "28-stray")
+        rule.onNodeWithText(word(R.string.scanInvitation)).assertIsDisplayed()
+        rule.activity.picture("large", "28-stray")
+        assertEquals(0, rule.onAllNodesWithTextCount(word(R.string.buttonJoin)))
+        held(sticker) // Again and again, as a camera does.
+        assertEquals(0, joins())
+        assertEquals(before, parts.db.get("shop"))
+        assertEquals(mapOf("name" to WHO), parts.phone.draft.values.filterValues { it.isNotEmpty() })
+        rule.onNodeWithText(word(R.string.buttonRetry)).performClick()
+        held("1994 Ltd")
+        rule.onNodeWithText("1994 Ltd").assertIsDisplayed()
+    }
+
+    @Test fun `an invitation waits for a tap, back changes nothing, and a joined shop is named on the form`() {
+        camera(); open()
+        offline(true)
+        write("name", WHO)
+        tap(R.string.buttonSave)
+        says(Say.WaitingOnPhone)
+        shop.set("""{"net":"good"}""")
+        tap(R.string.buttonAnother)
+        val own = now.shopName!!
+        val before = parts.db.get("shop")
+        settings(R.string.join)
+        held("4006381333931")
+        rule.onNodeWithText(word(R.string.scanNoInvitation)).assertIsDisplayed()
+        held(sticker)
+        rule.activity.picture("large", "26-join")
+        for (line in listOf(Words(rule.activity).t(R.string.joinHint, own), word(R.string.joinNew), word(R.string.joinNameless), word(R.string.leaveUnsent, 1))) rule.onNodeWithText(line).assertIsDisplayed()
+        val end = System.nanoTime() + 1_000_000_000L
+        rule.until("a while") { System.nanoTime() > end }
+        assertEquals("nothing is asked before the tap", 0, joins())
+        rule.onNodeWithText(word(R.string.back)).performClick()
+        rule.waitForIdle()
+        assertEquals(before, parts.db.get("shop"))
+        assertEquals(1, now.unsent)
+        assertTrue(onPhone(WHO))
+        assertEquals(0, joins())
+
+        held(sticker)
+        tap(R.string.buttonJoin)
+        rule.until("joined") { now.joined }
+        assertEquals(1, joins())
+        rule.waitForIdle()
+        rule.onNodeWithText(Words(rule.activity).t(R.string.joinedShop, now.shopName!!)).assertIsDisplayed()
+        assertNotEquals(own, now.shopName)
+        write("name", "Someone")
+        rule.onNodeWithText(Words(rule.activity).t(R.string.joinedShop, now.shopName!!)).assertIsDisplayed()
+        rule.activity.picture("large", "27-joined")
+    }
+
     @Test fun `an ended shop warns before its entries go`() {
         open()
         offline(true)
@@ -208,7 +333,7 @@ class WayTest {
         write("name", WHO)
         rule.waitForIdle()
         rule.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.CREATED)
-        val again = Parts(rule.activity.applicationContext as Context, null, "test.db")
+        val again = Parts(rule.activity.applicationContext as Context, null, "test.db", shop.safe)
         assertEquals(WHO, again.phone.draft.values["name"])
         again.db.close()
     }
@@ -242,7 +367,7 @@ class NotConnectedTest {
         assertEquals(1, shop.parts.line.news.value.waiting)
         assertTrue(shop.asked().isEmpty())
         assertEquals(0, rule.onAllNodesWithTextCount("Saved"))
-        val again = Parts(rule.activity.applicationContext, null, "test.db")
+        val again = Parts(rule.activity.applicationContext, null, "test.db", shop.safe)
         assertEquals(1, again.line.news.value.waiting)
         again.db.close()
     }

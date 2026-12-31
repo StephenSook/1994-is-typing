@@ -77,7 +77,10 @@
     <string name="join">Einem anderen Laden beitreten</string>
     <string name="joinAsk">Diesem Laden beitreten?</string>
     <string name="joinFailed">Dieser Code gilt nicht mehr. Bitte um einen neuen.</string>
-    <string name="joinHint">Dieses Telefon verlässt den Laden, in dem es jetzt ist.</string>
+    <string name="joinHint">Dieses Telefon verlässt den Laden %1$s.</string>
+    <string name="joinNameless">Der Code sagt nicht, welcher Laden es ist. Nur beitreten, wenn du weißt, von wem er ist.</string>
+    <string name="joinNew">Neue Einträge gehen ab jetzt an den anderen Laden.</string>
+    <string name="joinedShop">Laden %1$s, per Einladung</string>
     <string name="keyboardLost">Die Verbindung ist abgerissen. Sieh zuerst auf den alten Bildschirm.</string>
     <string name="keyboardNo">Dieses Telefon kann keine Tastatur sein.</string>
     <string name="keyboard_taken">Tastatur belegt</string>
@@ -125,6 +128,8 @@
     <string name="safe">Ihr Eintrag ist sicher.</string>
     <string name="saved">Gespeichert (⁨Saved⁩)</string>
     <string name="scan">Code scannen</string>
+    <string name="scanInvitation">Das ist eine Einladung, kein Wert für dieses Feld.</string>
+    <string name="scanNoInvitation">Das ist keine Einladung.</string>
     <string name="scanNone">Dieser Code passt in kein Feld.</string>
     <string name="scanWhich">Für welches Feld ist das?</string>
     <string name="scanWrong">Diese Fahrgestellnummer geht nicht auf. Bitte noch einmal scannen.</string>

@@ -78,7 +78,10 @@
     <string name="join">Rejoindre un autre magasin</string>
     <string name="joinAsk">Rejoindre ce magasin ?</string>
     <string name="joinFailed">Ce code ne marche plus. Demandez-en un nouveau.</string>
-    <string name="joinHint">Ce téléphone quitte le magasin où il est maintenant.</string>
+    <string name="joinHint">Ce téléphone quitte le magasin %1$s.</string>
+    <string name="joinNameless">Le code ne dit pas de quel magasin il s\'agit. Rejoignez-le seulement si vous savez qui l\'a créé.</string>
+    <string name="joinNew">Les nouvelles fiches iront désormais à l\'autre magasin.</string>
+    <string name="joinedShop">Magasin %1$s, sur invitation</string>
     <string name="keyboardLost">La connexion est coupée. Regardez d\'abord l\'ancien écran.</string>
     <string name="keyboardNo">Ce téléphone ne peut pas servir de clavier.</string>
     <string name="keyboard_taken">Clavier occupé</string>
@@ -127,6 +130,8 @@
     <string name="safe">Votre saisie est en sécurité.</string>
     <string name="saved">Enregistré (⁨Saved⁩)</string>
     <string name="scan">Scanner un code</string>
+    <string name="scanInvitation">C\'est une invitation, pas une valeur pour cette case.</string>
+    <string name="scanNoInvitation">Ce n\'est pas une invitation.</string>
     <string name="scanNone">Aucune case ne peut contenir ce code.</string>
     <string name="scanWhich">Pour quelle case ?</string>
     <string name="scanWrong">Ce numéro de châssis est incohérent. Scannez-le encore.</string>

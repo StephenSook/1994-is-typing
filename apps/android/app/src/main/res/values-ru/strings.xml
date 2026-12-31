@@ -79,7 +79,10 @@
     <string name="join">Войти в другой магазин</string>
     <string name="joinAsk">Войти в этот магазин?</string>
     <string name="joinFailed">Этот код больше не действует. Попросите новый.</string>
-    <string name="joinHint">Телефон выйдет из магазина, в котором он сейчас.</string>
+    <string name="joinHint">Телефон выйдет из магазина %1$s.</string>
+    <string name="joinNameless">Код не говорит, какой это магазин. Входите, только если знаете, кто его создал.</string>
+    <string name="joinNew">Новые записи теперь будут попадать в другой магазин.</string>
+    <string name="joinedShop">Магазин %1$s, по приглашению</string>
     <string name="keyboardLost">Связь прервалась. Сначала посмотрите на старый экран.</string>
     <string name="keyboardNo">Этот телефон не может работать как клавиатура.</string>
     <string name="keyboard_taken">Клавиатура занята</string>
@@ -129,6 +132,8 @@
     <string name="safe">Ваша запись в безопасности.</string>
     <string name="saved">Сохранено (⁨Saved⁩)</string>
     <string name="scan">Сканировать код</string>
+    <string name="scanInvitation">Это приглашение, а не значение для этого поля.</string>
+    <string name="scanNoInvitation">Это не приглашение.</string>
     <string name="scanNone">Этот код не помещается ни в одно поле.</string>
     <string name="scanWhich">Для какого это поля?</string>
     <string name="scanWrong">Этот номер кузова не сходится. Отсканируйте ещё раз.</string>

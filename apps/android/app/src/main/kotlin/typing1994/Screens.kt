@@ -151,7 +151,7 @@ fun SettingsScreen(now: Now, onGo: (Page) -> Unit, onBack: () -> Unit) {
     var busy by remember { mutableStateOf(false) }
     Screen(words.t(R.string.settings), onBack) {
         GoRow(words.t(R.string.language), ownName(words.locale)) { onGo(Page.Language) }
-        if (parts.connected) GoRow(words.t(R.string.join)) { onGo(Page.Scan) }
+        if (parts.connected) GoRow(words.t(R.string.join)) { onGo(Page.Join) }
         if (!asked) return@Screen GoRow(words.t(R.string.deleteAll), colour = look.stop, mark = null) { asked = true }
         Column(Modifier.fillMaxWidth().background(look.stopSoft).padding(20.dp), Arrangement.spacedBy(12.dp)) {
             Say(words.t(R.string.deleteAsk), Type.answer, colour = look.stop)

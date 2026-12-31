@@ -77,7 +77,10 @@
     <string name="join">Naar een andere winkel</string>
     <string name="joinAsk">Bij deze winkel aansluiten?</string>
     <string name="joinFailed">Deze code werkt niet meer. Vraag een nieuwe.</string>
-    <string name="joinHint">Deze telefoon verlaat de winkel waar hij nu bij hoort.</string>
+    <string name="joinHint">Deze telefoon verlaat winkel %1$s.</string>
+    <string name="joinNameless">De code zegt niet welke winkel het is. Sluit alleen aan als je weet wie hem heeft gemaakt.</string>
+    <string name="joinNew">Nieuwe invoer gaat vanaf nu naar de andere winkel.</string>
+    <string name="joinedShop">Winkel %1$s, op uitnodiging</string>
     <string name="keyboardLost">De verbinding is verbroken. Kijk eerst op het oude scherm.</string>
     <string name="keyboardNo">Deze telefoon kan geen toetsenbord zijn.</string>
     <string name="keyboard_taken">Toetsenbord bezet</string>
@@ -125,6 +128,8 @@
     <string name="safe">Je invoer is veilig.</string>
     <string name="saved">Opgeslagen (⁨Saved⁩)</string>
     <string name="scan">Code scannen</string>
+    <string name="scanInvitation">Dit is een uitnodiging, geen waarde voor dit vak.</string>
+    <string name="scanNoInvitation">Dit is geen uitnodiging.</string>
     <string name="scanNone">Deze code past in geen enkel vak.</string>
     <string name="scanWhich">Voor welk vak is dit?</string>
     <string name="scanWrong">Dit chassisnummer klopt niet. Scan het nog eens.</string>

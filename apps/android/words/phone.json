@@ -9,7 +9,7 @@
   "phoneSettings": "Open the phone's settings",
   "join": "Join another shop",
   "joinAsk": "Join this shop?",
-  "joinHint": "This phone leaves the shop it is in now.",
+  "joinHint": "This phone leaves shop {shop}.",
   "joinFailed": "This code does not work any more. Ask for a new one.",
   "buttonJoin": "Join",
   "deleteAll": "Delete my account",
@@ -22,7 +22,12 @@
   "keyboardLost": "The connection broke. Look at the old screen first.",
   "leaveUnsent": "Not sent yet: {count}. They will be deleted.",
   "looseAsk": "Waiting without a shop: {count}. Send them to this one?",
-  "tooOld": "This app is too old. Please update it."
+  "tooOld": "This app is too old. Please update it.",
+  "joinNew": "New entries go to the other shop from now on.",
+  "joinNameless": "The code does not say which shop it is. Join only if you know who made it.",
+  "scanInvitation": "This is an invitation, not a value for this box.",
+  "scanNoInvitation": "This is not an invitation.",
+  "joinedShop": "Joined shop {shop}"
  },
  "pt-BR": {
   "settings": "Configurações",
@@ -34,7 +39,7 @@
   "phoneSettings": "Abrir as configurações do telefone",
   "join": "Entrar em outra loja",
   "joinAsk": "Entrar nesta loja?",
-  "joinHint": "Este telefone sai da loja em que está agora.",
+  "joinHint": "Este telefone sai da loja {shop}.",
   "joinFailed": "Este código não vale mais. Peça um novo.",
   "buttonJoin": "Entrar",
   "deleteAll": "Excluir minha conta",
@@ -47,7 +52,12 @@
   "keyboardLost": "A conexão caiu. Olhe primeiro a tela antiga.",
   "leaveUnsent": "Ainda não enviados: {count}. Eles serão apagados.",
   "looseAsk": "Esperando sem loja: {count}. Enviar para esta?",
-  "tooOld": "Este app é antigo demais. Atualize-o."
+  "tooOld": "Este app é antigo demais. Atualize-o.",
+  "joinNew": "A partir de agora, os novos registros vão para a outra loja.",
+  "joinNameless": "O código não diz qual é a loja. Entre só se você souber quem o criou.",
+  "scanInvitation": "Isto é um convite, não um valor para este campo.",
+  "scanNoInvitation": "Isto não é um convite.",
+  "joinedShop": "Na loja {shop}, por convite"
  },
  "es": {
   "settings": "Ajustes",
@@ -59,7 +69,7 @@
   "phoneSettings": "Abrir los ajustes del teléfono",
   "join": "Entrar en otra tienda",
   "joinAsk": "¿Entrar en esta tienda?",
-  "joinHint": "Este teléfono deja la tienda en la que está ahora.",
+  "joinHint": "Este teléfono deja la tienda {shop}.",
   "joinFailed": "Este código ya no sirve. Pide uno nuevo.",
   "buttonJoin": "Entrar",
   "deleteAll": "Eliminar mi cuenta",
@@ -72,7 +82,12 @@
   "keyboardLost": "Se cortó la conexión. Mira primero la pantalla antigua.",
   "leaveUnsent": "Sin enviar: {count}. Se borrarán.",
   "looseAsk": "Esperan sin tienda: {count}. ¿Enviarlos a esta?",
-  "tooOld": "Esta app es demasiado antigua. Actualízala."
+  "tooOld": "Esta app es demasiado antigua. Actualízala.",
+  "joinNew": "Desde ahora, las entradas nuevas van a la otra tienda.",
+  "joinNameless": "El código no dice qué tienda es. Entra solo si sabes quién lo hizo.",
+  "scanInvitation": "Esto es una invitación, no un valor para esta casilla.",
+  "scanNoInvitation": "Esto no es una invitación.",
+  "joinedShop": "En la tienda {shop}, por invitación"
  },
  "fr": {
   "settings": "Réglages",
@@ -84,7 +99,7 @@
   "phoneSettings": "Ouvrir les réglages du téléphone",
   "join": "Rejoindre un autre magasin",
   "joinAsk": "Rejoindre ce magasin ?",
-  "joinHint": "Ce téléphone quitte le magasin où il est maintenant.",
+  "joinHint": "Ce téléphone quitte le magasin {shop}.",
   "joinFailed": "Ce code ne marche plus. Demandez-en un nouveau.",
   "buttonJoin": "Rejoindre",
   "deleteAll": "Supprimer mon compte",
@@ -97,7 +112,12 @@
   "keyboardLost": "La connexion est coupée. Regardez d'abord l'ancien écran.",
   "leaveUnsent": "Pas encore envoyés : {count}. Ils seront supprimés.",
   "looseAsk": "En attente sans magasin : {count}. Les envoyer à celui-ci ?",
-  "tooOld": "Cette app est trop ancienne. Mettez-la à jour."
+  "tooOld": "Cette app est trop ancienne. Mettez-la à jour.",
+  "joinNew": "Les nouvelles fiches iront désormais à l'autre magasin.",
+  "joinNameless": "Le code ne dit pas de quel magasin il s'agit. Rejoignez-le seulement si vous savez qui l'a créé.",
+  "scanInvitation": "C'est une invitation, pas une valeur pour cette case.",
+  "scanNoInvitation": "Ce n'est pas une invitation.",
+  "joinedShop": "Magasin {shop}, sur invitation"
  },
  "de": {
   "settings": "Einstellungen",
@@ -109,7 +129,7 @@
   "phoneSettings": "Einstellungen des Telefons öffnen",
   "join": "Einem anderen Laden beitreten",
   "joinAsk": "Diesem Laden beitreten?",
-  "joinHint": "Dieses Telefon verlässt den Laden, in dem es jetzt ist.",
+  "joinHint": "Dieses Telefon verlässt den Laden {shop}.",
   "joinFailed": "Dieser Code gilt nicht mehr. Bitte um einen neuen.",
   "buttonJoin": "Beitreten",
   "deleteAll": "Mein Konto löschen",
@@ -122,7 +142,12 @@
   "keyboardLost": "Die Verbindung ist abgerissen. Sieh zuerst auf den alten Bildschirm.",
   "leaveUnsent": "Noch nicht gesendet: {count}. Sie werden gelöscht.",
   "looseAsk": "Warten ohne Laden: {count}. An diesen senden?",
-  "tooOld": "Diese App ist zu alt. Bitte aktualisieren."
+  "tooOld": "Diese App ist zu alt. Bitte aktualisieren.",
+  "joinNew": "Neue Einträge gehen ab jetzt an den anderen Laden.",
+  "joinNameless": "Der Code sagt nicht, welcher Laden es ist. Nur beitreten, wenn du weißt, von wem er ist.",
+  "scanInvitation": "Das ist eine Einladung, kein Wert für dieses Feld.",
+  "scanNoInvitation": "Das ist keine Einladung.",
+  "joinedShop": "Laden {shop}, per Einladung"
  },
  "it": {
   "settings": "Impostazioni",
@@ -134,7 +159,7 @@
   "phoneSettings": "Apri le impostazioni del telefono",
   "join": "Entra in un altro negozio",
   "joinAsk": "Entrare in questo negozio?",
-  "joinHint": "Questo telefono lascia il negozio in cui si trova ora.",
+  "joinHint": "Questo telefono lascia il negozio {shop}.",
   "joinFailed": "Questo codice non vale più. Chiedine uno nuovo.",
   "buttonJoin": "Entra",
   "deleteAll": "Elimina il mio account",
@@ -147,7 +172,12 @@
   "keyboardLost": "La connessione si è interrotta. Guarda prima il vecchio schermo.",
   "leaveUnsent": "Non ancora inviate: {count}. Saranno eliminate.",
   "looseAsk": "In attesa senza negozio: {count}. Inviarle a questo?",
-  "tooOld": "Questa app è troppo vecchia. Aggiornala."
+  "tooOld": "Questa app è troppo vecchia. Aggiornala.",
+  "joinNew": "Da ora le nuove voci vanno all'altro negozio.",
+  "joinNameless": "Il codice non dice quale negozio è. Entra solo se sai chi l'ha creato.",
+  "scanInvitation": "Questo è un invito, non un valore per questa casella.",
+  "scanNoInvitation": "Questo non è un invito.",
+  "joinedShop": "Nel negozio {shop}, su invito"
  },
  "nl": {
   "settings": "Instellingen",
@@ -159,7 +189,7 @@
   "phoneSettings": "Instellingen van de telefoon openen",
   "join": "Naar een andere winkel",
   "joinAsk": "Bij deze winkel aansluiten?",
-  "joinHint": "Deze telefoon verlaat de winkel waar hij nu bij hoort.",
+  "joinHint": "Deze telefoon verlaat winkel {shop}.",
   "joinFailed": "Deze code werkt niet meer. Vraag een nieuwe.",
   "buttonJoin": "Aansluiten",
   "deleteAll": "Mijn account verwijderen",
@@ -172,7 +202,12 @@
   "keyboardLost": "De verbinding is verbroken. Kijk eerst op het oude scherm.",
   "leaveUnsent": "Nog niet verstuurd: {count}. Ze worden verwijderd.",
   "looseAsk": "Wachten zonder winkel: {count}. Naar deze sturen?",
-  "tooOld": "Deze app is te oud. Werk hem bij."
+  "tooOld": "Deze app is te oud. Werk hem bij.",
+  "joinNew": "Nieuwe invoer gaat vanaf nu naar de andere winkel.",
+  "joinNameless": "De code zegt niet welke winkel het is. Sluit alleen aan als je weet wie hem heeft gemaakt.",
+  "scanInvitation": "Dit is een uitnodiging, geen waarde voor dit vak.",
+  "scanNoInvitation": "Dit is geen uitnodiging.",
+  "joinedShop": "Winkel {shop}, op uitnodiging"
  },
  "pl": {
   "settings": "Ustawienia",
@@ -184,7 +219,7 @@
   "phoneSettings": "Otwórz ustawienia telefonu",
   "join": "Dołącz do innego sklepu",
   "joinAsk": "Dołączyć do tego sklepu?",
-  "joinHint": "Ten telefon opuści sklep, w którym jest teraz.",
+  "joinHint": "Ten telefon opuści sklep {shop}.",
   "joinFailed": "Ten kod już nie działa. Poproś o nowy.",
   "buttonJoin": "Dołącz",
   "deleteAll": "Usuń moje konto",
@@ -197,7 +232,12 @@
   "keyboardLost": "Połączenie zostało przerwane. Najpierw spójrz na stary ekran.",
   "leaveUnsent": "Jeszcze niewysłane: {count}. Zostaną usunięte.",
   "looseAsk": "Czekają bez sklepu: {count}. Wysłać do tego?",
-  "tooOld": "Ta aplikacja jest za stara. Zaktualizuj ją."
+  "tooOld": "Ta aplikacja jest za stara. Zaktualizuj ją.",
+  "joinNew": "Nowe wpisy będą odtąd trafiać do drugiego sklepu.",
+  "joinNameless": "Kod nie mówi, który to sklep. Dołącz tylko, jeśli wiesz, kto go utworzył.",
+  "scanInvitation": "To jest zaproszenie, a nie wartość do tego pola.",
+  "scanNoInvitation": "To nie jest zaproszenie.",
+  "joinedShop": "Sklep {shop}, z zaproszenia"
  },
  "cs": {
   "settings": "Nastavení",
@@ -209,7 +249,7 @@
   "phoneSettings": "Otevřít nastavení telefonu",
   "join": "Připojit se k jinému obchodu",
   "joinAsk": "Připojit se k tomuto obchodu?",
-  "joinHint": "Telefon opustí obchod, ve kterém je teď.",
+  "joinHint": "Telefon opustí obchod {shop}.",
   "joinFailed": "Tento kód už neplatí. Požádejte o nový.",
   "buttonJoin": "Připojit",
   "deleteAll": "Smazat můj účet",
@@ -222,7 +262,12 @@
   "keyboardLost": "Spojení se přerušilo. Nejdřív se podívejte na starou obrazovku.",
   "leaveUnsent": "Ještě neodesláno: {count}. Bude to smazáno.",
   "looseAsk": "Čeká bez obchodu: {count}. Odeslat do tohoto?",
-  "tooOld": "Tato aplikace je příliš stará. Aktualizujte ji."
+  "tooOld": "Tato aplikace je příliš stará. Aktualizujte ji.",
+  "joinNew": "Nové záznamy půjdou odteď do druhého obchodu.",
+  "joinNameless": "Kód neříká, který obchod to je. Připoj se, jen když víš, kdo ho vytvořil.",
+  "scanInvitation": "Tohle je pozvánka, ne hodnota pro toto pole.",
+  "scanNoInvitation": "Tohle není pozvánka.",
+  "joinedShop": "Obchod {shop}, na pozvánku"
  },
  "hu": {
   "settings": "Beállítások",
@@ -234,7 +279,7 @@
   "phoneSettings": "A telefon beállításainak megnyitása",
   "join": "Csatlakozás másik bolthoz",
   "joinAsk": "Csatlakozol ehhez a bolthoz?",
-  "joinHint": "A telefon kilép abból a boltból, amelyikben most van.",
+  "joinHint": "A telefon kilép a(z) {shop} boltból.",
   "joinFailed": "Ez a kód már nem érvényes. Kérj újat.",
   "buttonJoin": "Csatlakozás",
   "deleteAll": "Fiókom törlése",
@@ -247,7 +292,12 @@
   "keyboardLost": "Megszakadt a kapcsolat. Előbb nézd meg a régi képernyőt.",
   "leaveUnsent": "Még nincs elküldve: {count}. Törlődni fog.",
   "looseAsk": "Bolt nélkül vár: {count}. Küldjük ebbe?",
-  "tooOld": "Ez az alkalmazás túl régi. Kérjük, frissítse."
+  "tooOld": "Ez az alkalmazás túl régi. Kérjük, frissítse.",
+  "joinNew": "Az új bejegyzések mostantól a másik boltba mennek.",
+  "joinNameless": "A kód nem mondja meg, melyik bolt ez. Csak akkor csatlakozz, ha tudod, ki készítette.",
+  "scanInvitation": "Ez egy meghívó, nem ennek a mezőnek az értéke.",
+  "scanNoInvitation": "Ez nem meghívó.",
+  "joinedShop": "{shop} bolt, meghívóval"
  },
  "tr": {
   "settings": "Ayarlar",
@@ -259,7 +309,7 @@
   "phoneSettings": "Telefonun ayarlarını aç",
   "join": "Başka bir dükkâna katıl",
   "joinAsk": "Bu dükkâna katılınsın mı?",
-  "joinHint": "Bu telefon şu anki dükkândan ayrılır.",
+  "joinHint": "Bu telefon {shop} dükkânından ayrılır.",
   "joinFailed": "Bu kod artık geçerli değil. Yenisini isteyin.",
   "buttonJoin": "Katıl",
   "deleteAll": "Hesabımı sil",
@@ -272,7 +322,12 @@
   "keyboardLost": "Bağlantı koptu. Önce eski ekrana bakın.",
   "leaveUnsent": "Henüz gönderilmedi: {count}. Silinecek.",
   "looseAsk": "Dükkânsız bekleyen: {count}. Buraya gönderilsin mi?",
-  "tooOld": "Bu uygulama çok eski. Lütfen güncelleyin."
+  "tooOld": "Bu uygulama çok eski. Lütfen güncelleyin.",
+  "joinNew": "Yeni kayıtlar bundan sonra diğer dükkâna gider.",
+  "joinNameless": "Kod hangi dükkân olduğunu söylemiyor. Yalnızca kimin hazırladığını biliyorsan katıl.",
+  "scanInvitation": "Bu bir davet, bu kutu için bir değer değil.",
+  "scanNoInvitation": "Bu bir davet değil.",
+  "joinedShop": "Dükkân {shop}, davetle"
  },
  "el": {
   "settings": "Ρυθμίσεις",
@@ -284,7 +339,7 @@
   "phoneSettings": "Άνοιγμα των ρυθμίσεων του τηλεφώνου",
   "join": "Σύνδεση με άλλο κατάστημα",
   "joinAsk": "Σύνδεση με αυτό το κατάστημα;",
-  "joinHint": "Το τηλέφωνο φεύγει από το κατάστημα όπου είναι τώρα.",
+  "joinHint": "Το τηλέφωνο φεύγει από το κατάστημα {shop}.",
   "joinFailed": "Ο κωδικός δεν ισχύει πια. Ζητήστε καινούργιο.",
   "buttonJoin": "Σύνδεση",
   "deleteAll": "Διαγραφή του λογαριασμού μου",
@@ -297,7 +352,12 @@
   "keyboardLost": "Η σύνδεση κόπηκε. Κοιτάξτε πρώτα την παλιά οθόνη.",
   "leaveUnsent": "Δεν στάλθηκαν ακόμα: {count}. Θα διαγραφούν.",
   "looseAsk": "Περιμένουν χωρίς κατάστημα: {count}. Να σταλούν σε αυτό;",
-  "tooOld": "Η εφαρμογή είναι πολύ παλιά. Ενημερώστε την."
+  "tooOld": "Η εφαρμογή είναι πολύ παλιά. Ενημερώστε την.",
+  "joinNew": "Οι νέες εγγραφές πηγαίνουν από εδώ και πέρα στο άλλο κατάστημα.",
+  "joinNameless": "Ο κωδικός δεν λέει ποιο κατάστημα είναι. Συνδέσου μόνο αν ξέρεις ποιος τον έφτιαξε.",
+  "scanInvitation": "Αυτό είναι πρόσκληση, όχι τιμή για αυτό το πεδίο.",
+  "scanNoInvitation": "Αυτό δεν είναι πρόσκληση.",
+  "joinedShop": "Κατάστημα {shop}, με πρόσκληση"
  },
  "ru": {
   "settings": "Настройки",
@@ -309,7 +369,7 @@
   "phoneSettings": "Открыть настройки телефона",
   "join": "Войти в другой магазин",
   "joinAsk": "Войти в этот магазин?",
-  "joinHint": "Телефон выйдет из магазина, в котором он сейчас.",
+  "joinHint": "Телефон выйдет из магазина {shop}.",
   "joinFailed": "Этот код больше не действует. Попросите новый.",
   "buttonJoin": "Войти",
   "deleteAll": "Удалить мой аккаунт",
@@ -322,7 +382,12 @@
   "keyboardLost": "Связь прервалась. Сначала посмотрите на старый экран.",
   "leaveUnsent": "Ещё не отправлено: {count}. Это будет удалено.",
   "looseAsk": "Ждут без магазина: {count}. Отправить в этот?",
-  "tooOld": "Приложение устарело. Обновите его."
+  "tooOld": "Приложение устарело. Обновите его.",
+  "joinNew": "Новые записи теперь будут попадать в другой магазин.",
+  "joinNameless": "Код не говорит, какой это магазин. Входите, только если знаете, кто его создал.",
+  "scanInvitation": "Это приглашение, а не значение для этого поля.",
+  "scanNoInvitation": "Это не приглашение.",
+  "joinedShop": "Магазин {shop}, по приглашению"
  },
  "uk": {
   "settings": "Налаштування",
@@ -334,7 +399,7 @@
   "phoneSettings": "Відкрити налаштування телефону",
   "join": "Приєднатися до іншої крамниці",
   "joinAsk": "Приєднатися до цієї крамниці?",
-  "joinHint": "Телефон вийде з крамниці, у якій він зараз.",
+  "joinHint": "Телефон вийде з крамниці {shop}.",
   "joinFailed": "Цей код більше не діє. Попросіть новий.",
   "buttonJoin": "Приєднатися",
   "deleteAll": "Видалити мій обліковий запис",
@@ -347,7 +412,12 @@
   "keyboardLost": "Зв'язок перервався. Спершу погляньте на старий екран.",
   "leaveUnsent": "Ще не надіслано: {count}. Це буде видалено.",
   "looseAsk": "Чекають без крамниці: {count}. Надіслати до цієї?",
-  "tooOld": "Застосунок застарів. Оновіть його."
+  "tooOld": "Застосунок застарів. Оновіть його.",
+  "joinNew": "Нові записи відтепер ітимуть до іншої крамниці.",
+  "joinNameless": "Код не каже, яка це крамниця. Приєднуйтеся, лише якщо знаєте, хто його створив.",
+  "scanInvitation": "Це запрошення, а не значення для цього поля.",
+  "scanNoInvitation": "Це не запрошення.",
+  "joinedShop": "Крамниця {shop}, за запрошенням"
  },
  "bg": {
   "settings": "Настройки",
@@ -359,7 +429,7 @@
   "phoneSettings": "Към настройките на телефона",
   "join": "Влизане в друг магазин",
   "joinAsk": "Да вляза ли в този магазин?",
-  "joinHint": "Телефонът напуска магазина, в който е сега.",
+  "joinHint": "Телефонът напуска магазин {shop}.",
   "joinFailed": "Този код вече не важи. Поискайте нов.",
   "buttonJoin": "Влизане",
   "deleteAll": "Изтриване на профила ми",
@@ -372,7 +442,12 @@
   "keyboardLost": "Връзката прекъсна. Първо погледнете стария екран.",
   "leaveUnsent": "Още неизпратени: {count}. Ще бъдат изтрити.",
   "looseAsk": "Чакат без магазин: {count}. Да ги изпратя ли в този?",
-  "tooOld": "Приложението е твърде старо. Обновете го."
+  "tooOld": "Приложението е твърде старо. Обновете го.",
+  "joinNew": "Новите записи отсега нататък отиват в другия магазин.",
+  "joinNameless": "Кодът не казва кой е магазинът. Влезте само ако знаете кой го е направил.",
+  "scanInvitation": "Това е покана, а не стойност за това поле.",
+  "scanNoInvitation": "Това не е покана.",
+  "joinedShop": "Магазин {shop}, с покана"
  },
  "sr": {
   "settings": "Подешавања",
@@ -384,7 +459,7 @@
   "phoneSettings": "Отвори подешавања телефона",
   "join": "Приступи другој радњи",
   "joinAsk": "Приступити овој радњи?",
-  "joinHint": "Телефон напушта радњу у којој је сада.",
+  "joinHint": "Телефон напушта радњу {shop}.",
   "joinFailed": "Овај код више не важи. Затражите нови.",
   "buttonJoin": "Приступи",
   "deleteAll": "Обриши мој налог",
@@ -397,7 +472,12 @@
   "keyboardLost": "Веза је прекинута. Прво погледајте стари екран.",
   "leaveUnsent": "Још није послато: {count}. Биће обрисано.",
   "looseAsk": "Чека без радње: {count}. Послати у ову?",
-  "tooOld": "Апликација је престара. Ажурирајте је."
+  "tooOld": "Апликација је престара. Ажурирајте је.",
+  "joinNew": "Нови уноси од сада иду у другу радњу.",
+  "joinNameless": "Код не каже која је то радња. Приступите само ако знате ко га је направио.",
+  "scanInvitation": "Ово је позивница, а не вредност за ово поље.",
+  "scanNoInvitation": "Ово није позивница.",
+  "joinedShop": "Радња {shop}, по позивници"
  },
  "he": {
   "settings": "הגדרות",
@@ -409,7 +489,7 @@
   "phoneSettings": "פתיחת הגדרות הטלפון",
   "join": "הצטרפות לחנות אחרת",
   "joinAsk": "להצטרף לחנות הזאת?",
-  "joinHint": "הטלפון יוצא מהחנות שהוא נמצא בה עכשיו.",
+  "joinHint": "הטלפון יוצא מחנות {shop}.",
   "joinFailed": "הקוד הזה כבר לא תקף. בקשו קוד חדש.",
   "buttonJoin": "הצטרפות",
   "deleteAll": "מחיקת החשבון שלי",
@@ -422,7 +502,12 @@
   "keyboardLost": "החיבור נותק. הסתכלו קודם על המסך הישן.",
   "leaveUnsent": "עדיין לא נשלחו: {count}. הם יימחקו.",
   "looseAsk": "ממתינים בלי חנות: {count}. לשלוח לחנות הזאת?",
-  "tooOld": "האפליקציה ישנה מדי. צריך לעדכן אותה."
+  "tooOld": "האפליקציה ישנה מדי. צריך לעדכן אותה.",
+  "joinNew": "מעכשיו רשומות חדשות הולכות לחנות האחרת.",
+  "joinNameless": "הקוד לא אומר איזו חנות זו. כדאי להצטרף רק אם ידוע לך מי יצר אותו.",
+  "scanInvitation": "זו הזמנה, לא ערך לשדה הזה.",
+  "scanNoInvitation": "זו לא הזמנה.",
+  "joinedShop": "חנות {shop}, לפי הזמנה"
  },
  "ar": {
   "settings": "الإعدادات",
@@ -434,7 +519,7 @@
   "phoneSettings": "فتح إعدادات الهاتف",
   "join": "الانضمام إلى متجر آخر",
   "joinAsk": "الانضمام إلى هذا المتجر؟",
-  "joinHint": "سيغادر هذا الهاتف المتجر الذي هو فيه الآن.",
+  "joinHint": "سيغادر هذا الهاتف المتجر {shop}.",
   "joinFailed": "لم يعد هذا الرمز صالحًا. اطلب رمزًا جديدًا.",
   "buttonJoin": "انضمام",
   "deleteAll": "حذف حسابي",
@@ -447,7 +532,12 @@
   "keyboardLost": "انقطع الاتصال. انظر إلى الشاشة القديمة أولًا.",
   "leaveUnsent": "لم تُرسل بعد: {count}. سيتم حذفها.",
   "looseAsk": "تنتظر بلا متجر: {count}. هل تُرسل إلى هذا المتجر؟",
-  "tooOld": "هذا التطبيق قديم جدًا. يرجى تحديثه."
+  "tooOld": "هذا التطبيق قديم جدًا. يرجى تحديثه.",
+  "joinNew": "من الآن تذهب الإدخالات الجديدة إلى المتجر الآخر.",
+  "joinNameless": "لا يذكر الرمز أي متجر هو. انضم فقط إذا كنت تعرف من أنشأه.",
+  "scanInvitation": "هذه دعوة، وليست قيمة لهذه الخانة.",
+  "scanNoInvitation": "هذه ليست دعوة.",
+  "joinedShop": "المتجر {shop}، بدعوة"
  },
  "fa": {
   "settings": "تنظیمات",
@@ -459,7 +549,7 @@
   "phoneSettings": "باز کردن تنظیمات گوشی",
   "join": "پیوستن به مغازه دیگر",
   "joinAsk": "به این مغازه می‌پیوندید؟",
-  "joinHint": "این گوشی از مغازه فعلی بیرون می‌آید.",
+  "joinHint": "این گوشی از مغازه {shop} بیرون می‌آید.",
   "joinFailed": "این کد دیگر کار نمی‌کند. کد تازه بخواهید.",
   "buttonJoin": "پیوستن",
   "deleteAll": "حذف حساب من",
@@ -472,7 +562,12 @@
   "keyboardLost": "اتصال قطع شد. اول به صفحه قدیمی نگاه کنید.",
   "leaveUnsent": "هنوز فرستاده نشده: {count}. حذف می‌شوند.",
   "looseAsk": "بدون مغازه در انتظار: {count}. به این مغازه فرستاده شوند؟",
-  "tooOld": "این برنامه خیلی قدیمی است. آن را به‌روز کنید."
+  "tooOld": "این برنامه خیلی قدیمی است. آن را به‌روز کنید.",
+  "joinNew": "از این پس ورودی‌های تازه به مغازه دیگر می‌روند.",
+  "joinNameless": "کد نمی‌گوید کدام مغازه است. فقط اگر می‌دانید چه کسی آن را ساخته بپیوندید.",
+  "scanInvitation": "این یک دعوت است، نه مقداری برای این خانه.",
+  "scanNoInvitation": "این دعوت نیست.",
+  "joinedShop": "مغازه {shop}، با دعوت"
  },
  "hi": {
   "settings": "सेटिंग",
@@ -484,7 +579,7 @@
   "phoneSettings": "फ़ोन की सेटिंग खोलें",
   "join": "दूसरी दुकान से जुड़ें",
   "joinAsk": "इस दुकान से जुड़ें?",
-  "joinHint": "यह फ़ोन अभी वाली दुकान छोड़ देगा।",
+  "joinHint": "यह फ़ोन दुकान {shop} छोड़ देगा।",
   "joinFailed": "यह कोड अब काम नहीं करता। नया कोड माँगें।",
   "buttonJoin": "जुड़ें",
   "deleteAll": "मेरा खाता मिटाएँ",
@@ -497,6 +592,11 @@
   "keyboardLost": "कनेक्शन टूट गया। पहले पुरानी स्क्रीन देखें।",
   "leaveUnsent": "अभी नहीं भेजी गईं: {count}। ये मिटा दी जाएँगी।",
   "looseAsk": "बिना दुकान के रुकी हैं: {count}। इसी दुकान को भेजें?",
-  "tooOld": "यह ऐप बहुत पुराना है। कृपया इसे अपडेट करें।"
+  "tooOld": "यह ऐप बहुत पुराना है। कृपया इसे अपडेट करें।",
+  "joinNew": "अब से नई प्रविष्टियाँ दूसरी दुकान में जाएँगी।",
+  "joinNameless": "कोड नहीं बताता कि यह कौन सी दुकान है। तभी जुड़ें जब आप जानते हों कि इसे किसने बनाया।",
+  "scanInvitation": "यह एक न्योता है, इस खाने के लिए मान नहीं।",
+  "scanNoInvitation": "यह न्योता नहीं है।",
+  "joinedShop": "दुकान {shop}, न्योते से"
  }
 }

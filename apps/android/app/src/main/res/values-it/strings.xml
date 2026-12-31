@@ -78,7 +78,10 @@
     <string name="join">Entra in un altro negozio</string>
     <string name="joinAsk">Entrare in questo negozio?</string>
     <string name="joinFailed">Questo codice non vale più. Chiedine uno nuovo.</string>
-    <string name="joinHint">Questo telefono lascia il negozio in cui si trova ora.</string>
+    <string name="joinHint">Questo telefono lascia il negozio %1$s.</string>
+    <string name="joinNameless">Il codice non dice quale negozio è. Entra solo se sai chi l\'ha creato.</string>
+    <string name="joinNew">Da ora le nuove voci vanno all\'altro negozio.</string>
+    <string name="joinedShop">Nel negozio %1$s, su invito</string>
     <string name="keyboardLost">La connessione si è interrotta. Guarda prima il vecchio schermo.</string>
     <string name="keyboardNo">Questo telefono non può fare da tastiera.</string>
     <string name="keyboard_taken">Tastiera occupata</string>
@@ -127,6 +130,8 @@
     <string name="safe">La tua voce è al sicuro.</string>
     <string name="saved">Salvato (⁨Saved⁩)</string>
     <string name="scan">Scansiona un codice</string>
+    <string name="scanInvitation">Questo è un invito, non un valore per questa casella.</string>
+    <string name="scanNoInvitation">Questo non è un invito.</string>
     <string name="scanNone">Questo codice non entra in nessun campo.</string>
     <string name="scanWhich">Per quale campo è?</string>
     <string name="scanWrong">Questo numero di telaio non torna. Scansionalo di nuovo.</string>

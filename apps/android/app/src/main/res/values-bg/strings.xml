@@ -77,7 +77,10 @@
     <string name="join">Влизане в друг магазин</string>
     <string name="joinAsk">Да вляза ли в този магазин?</string>
     <string name="joinFailed">Този код вече не важи. Поискайте нов.</string>
-    <string name="joinHint">Телефонът напуска магазина, в който е сега.</string>
+    <string name="joinHint">Телефонът напуска магазин %1$s.</string>
+    <string name="joinNameless">Кодът не казва кой е магазинът. Влезте само ако знаете кой го е направил.</string>
+    <string name="joinNew">Новите записи отсега нататък отиват в другия магазин.</string>
+    <string name="joinedShop">Магазин %1$s, с покана</string>
     <string name="keyboardLost">Връзката прекъсна. Първо погледнете стария екран.</string>
     <string name="keyboardNo">Този телефон не може да бъде клавиатура.</string>
     <string name="keyboard_taken">Клавиатурата е заета</string>
@@ -125,6 +128,8 @@
     <string name="safe">Вашият запис е в безопасност.</string>
     <string name="saved">Записано (⁨Saved⁩)</string>
     <string name="scan">Сканиране на код</string>
+    <string name="scanInvitation">Това е покана, а не стойност за това поле.</string>
+    <string name="scanNoInvitation">Това не е покана.</string>
     <string name="scanNone">Този код не се побира в никое поле.</string>
     <string name="scanWhich">За кое поле е това?</string>
     <string name="scanWrong">Този номер на рама не излиза. Сканирайте го отново.</string>

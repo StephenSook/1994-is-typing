@@ -79,7 +79,10 @@
     <string name="join">Připojit se k jinému obchodu</string>
     <string name="joinAsk">Připojit se k tomuto obchodu?</string>
     <string name="joinFailed">Tento kód už neplatí. Požádejte o nový.</string>
-    <string name="joinHint">Telefon opustí obchod, ve kterém je teď.</string>
+    <string name="joinHint">Telefon opustí obchod %1$s.</string>
+    <string name="joinNameless">Kód neříká, který obchod to je. Připoj se, jen když víš, kdo ho vytvořil.</string>
+    <string name="joinNew">Nové záznamy půjdou odteď do druhého obchodu.</string>
+    <string name="joinedShop">Obchod %1$s, na pozvánku</string>
     <string name="keyboardLost">Spojení se přerušilo. Nejdřív se podívejte na starou obrazovku.</string>
     <string name="keyboardNo">Tento telefon nemůže sloužit jako klávesnice.</string>
     <string name="keyboard_taken">Klávesnice obsazena</string>
@@ -129,6 +132,8 @@
     <string name="safe">Váš záznam je v bezpečí.</string>
     <string name="saved">Uloženo (⁨Saved⁩)</string>
     <string name="scan">Načíst kód</string>
+    <string name="scanInvitation">Tohle je pozvánka, ne hodnota pro toto pole.</string>
+    <string name="scanNoInvitation">Tohle není pozvánka.</string>
     <string name="scanNone">Tento kód se do žádného pole nevejde.</string>
     <string name="scanWhich">Do kterého pole to patří?</string>
     <string name="scanWrong">Toto číslo karoserie nesedí. Načtěte ho znovu.</string>

@@ -78,7 +78,10 @@
     <string name="join">הצטרפות לחנות אחרת</string>
     <string name="joinAsk">להצטרף לחנות הזאת?</string>
     <string name="joinFailed">הקוד הזה כבר לא תקף. בקשו קוד חדש.</string>
-    <string name="joinHint">הטלפון יוצא מהחנות שהוא נמצא בה עכשיו.</string>
+    <string name="joinHint">הטלפון יוצא מחנות %1$s.</string>
+    <string name="joinNameless">הקוד לא אומר איזו חנות זו. כדאי להצטרף רק אם ידוע לך מי יצר אותו.</string>
+    <string name="joinNew">מעכשיו רשומות חדשות הולכות לחנות האחרת.</string>
+    <string name="joinedShop">חנות %1$s, לפי הזמנה</string>
     <string name="keyboardLost">החיבור נותק. הסתכלו קודם על המסך הישן.</string>
     <string name="keyboardNo">הטלפון הזה לא יכול לשמש מקלדת.</string>
     <string name="keyboard_taken">המקלדת בשימוש</string>
@@ -127,6 +130,8 @@
     <string name="safe">הרישום שלך בטוח.</string>
     <string name="saved">נשמר (⁨Saved⁩)</string>
     <string name="scan">סריקת קוד</string>
+    <string name="scanInvitation">זו הזמנה, לא ערך לשדה הזה.</string>
+    <string name="scanNoInvitation">זו לא הזמנה.</string>
     <string name="scanNone">הקוד הזה לא נכנס לאף שדה.</string>
     <string name="scanWhich">לאיזה שדה זה מיועד?</string>
     <string name="scanWrong">מספר השלדה הזה לא מסתדר. נא לסרוק שוב.</string>

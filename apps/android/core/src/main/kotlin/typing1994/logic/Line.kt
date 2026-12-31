@@ -28,22 +28,40 @@ interface Keep { fun get(name: String): String?; fun set(name: String, value: St
 
 private const val LAST_JOBS = 12
 
-class Session(private val keep: Keep, private val now: () -> Long, private val newId: () -> String) {
+/** Locks the key of the shop, so that the file of the app alone opens nothing. Null when it cannot. */
+interface Safe { fun seal(plain: String): String?; fun open(sealed: String): String?; fun forget() }
+
+class Session(private val keep: Keep, private val safe: Safe, private val now: () -> Long, private val newId: () -> String) {
     private fun <T> read(name: String, type: KSerializer<T>): T? = keep.get(name)?.let { runCatching { Contract.json.decodeFromString(type, it) }.getOrNull() }
     private fun <T> write(name: String, type: KSerializer<T>, value: T) = keep.set(name, Contract.json.encodeToString(type, value))
 
     val deviceId: String get() = read("device", String.serializer()) ?: newId().also { write("device", String.serializer(), it) }
 
-    /** The last shop, also when its time is over. */
+    /** The last shop, also when its time is over. Its key is still sealed here. */
     fun last(): GuestShop? = read("shop", GuestShop.serializer())
     /** The shop of this phone, while it still runs. */
-    fun shop(): GuestShop? = last()?.takeIf { Instant.parse(it.endsAt).toEpochMilli() > now() }
-    fun keepShop(shop: GuestShop) = write("shop", GuestShop.serializer(), shop)
+    fun shop(): GuestShop? {
+        val at = last()?.takeIf { Instant.parse(it.endsAt).toEpochMilli() > now() } ?: return null
+        // A key that cannot be opened any more is the end of this shop for this phone. The person is told, as with every end.
+        val key = opened?.takeIf { it.first == at.guestCredential }?.second ?: safe.open(at.guestCredential)?.also { opened = at.guestCredential to it } ?: return null
+        return at.copy(guestCredential = key)
+    }
+    /** The system's safe is slow, so it opens each key once. */
+    private var opened: Pair<String, String>? = null
+    fun keepShop(shop: GuestShop) = safe.seal(shop.guestCredential)?.let { write("shop", GuestShop.serializer(), shop.copy(guestCredential = it)) } == true
+
+    /** True for the shop of somebody else, that this phone joined with an invitation. The form says so all the time. */
+    fun joined(): Boolean = last()?.let { it.shopId == read("joined", String.serializer()) } == true
+    fun markJoined(shopId: String) = write("joined", String.serializer(), shopId)
+    /** A shop has no name in the contract. The start of its number tells two shops apart. */
+    fun shopName(): String? = last()?.shopId?.take(4)?.uppercase()
 
     /** The shop goes, and with it everything that was written for it. Entries without a shop stay. */
     fun forgetShop() {
         val id = last()?.shopId ?: return
         keep.remove("shop")
+        opened = null
+        keep.remove("joined")
         write("waiting", ListSerializer(Mine.serializer()), waiting().filter { it.shopId != id })
         write("mine", ListSerializer(Mine.serializer()), waiting().filter { it.shopId == null }.reversed())
     }
@@ -66,7 +84,7 @@ class Session(private val keep: Keep, private val now: () -> Long, private val n
     fun remember(entry: Mine) = write("mine", ListSerializer(Mine.serializer()), (listOf(entry) + mine().filter { it.id != entry.id }).take(LAST_JOBS))
 
     /** Everything goes, also the number of this phone. */
-    fun clear() = keep.clear()
+    fun clear() { keep.clear(); opened = null; safe.forget() }
 }
 
 enum class Link {
@@ -78,6 +96,9 @@ enum class Link {
 data class Now(
     val link: Link,
     val shop: Boolean = false,
+    /** The short name of the shop that this phone is in, and whether it is the shop of somebody else. */
+    val shopName: String? = null,
+    val joined: Boolean = false,
     val page: Page? = null,
     /** Answers of the database about jobs that the machine did not speak about yet. */
     val answers: Map<String, JobInSnapshot> = emptyMap(),
@@ -134,7 +155,7 @@ class Line(
     private val disk: CoroutineDispatcher = Dispatchers.IO,
     private val onError: (Exception) -> Unit = {},
 ) {
-    private val state = MutableStateFlow(Now(if (addresses == null) Link.Off else Link.Resting, waiting = session.waiting().size, phone = Phone(waiting = session.waiting().size), mine = session.mine()))
+    private val state = MutableStateFlow(Now(if (addresses == null) Link.Off else Link.Resting, shopName = session.shopName(), joined = session.joined(), waiting = session.waiting().size, phone = Phone(waiting = session.waiting().size), mine = session.mine()))
     val news: StateFlow<Now> = state.asStateFlow()
 
     private var api: Backend? = null
@@ -205,7 +226,8 @@ class Line(
                 Unit.ifStill(asked)
             }
             if (kept == null) session.forgetShop()
-            check(session.keepShop(open)) { "The phone is full" }
+            // First the mark, so that the phone never shows a joined shop as its own.
+            check((join == null || session.markJoined(open.shopId)) && session.keepShop(open)) { "The phone is full" }
             if (join != null) session.decideLoose(open.shopId, sendLoose)
             closeLine()
             api = client
@@ -217,7 +239,7 @@ class Line(
                 scope.launch { refused() }
             }, onError = onError)
             outbox = line
-            state.update { it.copy(shop = true, page = null, answers = emptyMap()) }
+            state.update { it.copy(shop = true, shopName = session.shopName(), joined = session.joined(), page = null, answers = emptyMap()) }
             withContext(disk) { store.forgetOthers() }
             Unit.ifStill(asked)
             counted(line.count())

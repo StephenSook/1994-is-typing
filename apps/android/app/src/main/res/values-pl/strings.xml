@@ -79,7 +79,10 @@
     <string name="join">Dołącz do innego sklepu</string>
     <string name="joinAsk">Dołączyć do tego sklepu?</string>
     <string name="joinFailed">Ten kod już nie działa. Poproś o nowy.</string>
-    <string name="joinHint">Ten telefon opuści sklep, w którym jest teraz.</string>
+    <string name="joinHint">Ten telefon opuści sklep %1$s.</string>
+    <string name="joinNameless">Kod nie mówi, który to sklep. Dołącz tylko, jeśli wiesz, kto go utworzył.</string>
+    <string name="joinNew">Nowe wpisy będą odtąd trafiać do drugiego sklepu.</string>
+    <string name="joinedShop">Sklep %1$s, z zaproszenia</string>
     <string name="keyboardLost">Połączenie zostało przerwane. Najpierw spójrz na stary ekran.</string>
     <string name="keyboardNo">Ten telefon nie może działać jako klawiatura.</string>
     <string name="keyboard_taken">Klawiatura zajęta</string>
@@ -129,6 +132,8 @@
     <string name="safe">Twój wpis jest bezpieczny.</string>
     <string name="saved">Zapisano (⁨Saved⁩)</string>
     <string name="scan">Zeskanuj kod</string>
+    <string name="scanInvitation">To jest zaproszenie, a nie wartość do tego pola.</string>
+    <string name="scanNoInvitation">To nie jest zaproszenie.</string>
     <string name="scanNone">Ten kod nie mieści się w żadnym polu.</string>
     <string name="scanWhich">Do którego pola?</string>
     <string name="scanWrong">Ten numer nadwozia się nie zgadza. Zeskanuj go jeszcze raz.</string>

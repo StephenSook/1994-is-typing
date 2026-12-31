@@ -77,7 +77,10 @@
     <string name="join">Csatlakozás másik bolthoz</string>
     <string name="joinAsk">Csatlakozol ehhez a bolthoz?</string>
     <string name="joinFailed">Ez a kód már nem érvényes. Kérj újat.</string>
-    <string name="joinHint">A telefon kilép abból a boltból, amelyikben most van.</string>
+    <string name="joinHint">A telefon kilép a(z) %1$s boltból.</string>
+    <string name="joinNameless">A kód nem mondja meg, melyik bolt ez. Csak akkor csatlakozz, ha tudod, ki készítette.</string>
+    <string name="joinNew">Az új bejegyzések mostantól a másik boltba mennek.</string>
+    <string name="joinedShop">%1$s bolt, meghívóval</string>
     <string name="keyboardLost">Megszakadt a kapcsolat. Előbb nézd meg a régi képernyőt.</string>
     <string name="keyboardNo">Ez a telefon nem lehet billentyűzet.</string>
     <string name="keyboard_taken">A billentyűzet foglalt</string>
@@ -125,6 +128,8 @@
     <string name="safe">A bejegyzése biztonságban van.</string>
     <string name="saved">Mentve (⁨Saved⁩)</string>
     <string name="scan">Kód beolvasása</string>
+    <string name="scanInvitation">Ez egy meghívó, nem ennek a mezőnek az értéke.</string>
+    <string name="scanNoInvitation">Ez nem meghívó.</string>
     <string name="scanNone">Ez a kód egyik mezőbe sem fér be.</string>
     <string name="scanWhich">Melyik mezőbe kerüljön?</string>
     <string name="scanWrong">Ez az alvázszám nem stimmel. Olvasd be újra.</string>

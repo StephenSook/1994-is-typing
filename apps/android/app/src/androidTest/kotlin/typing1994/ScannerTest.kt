@@ -15,6 +15,7 @@ import typing1994.logic.CUSTOMER
 import typing1994.logic.Join
 import typing1994.logic.OpenRecord
 import typing1994.logic.Reader
+import typing1994.logic.StrayInvitation
 import typing1994.logic.scanned
 
 /** The real reader on a real processor. Another program draws the codes, so the reader does not check itself. */
@@ -28,7 +29,7 @@ class ScannerTest {
         return page
     }
     private fun read(picture: Bitmap, turn: Int = 0) = codeReader().read(picture, Rect(), turn).firstOrNull()?.text
-    private fun use(text: String) = scanned(text, CUSTOMER, CUSTOMER.fields, Reader())
+    private fun use(text: String, joins: Boolean = false) = scanned(text, CUSTOMER, CUSTOMER.fields, Reader(), joins)
 
     @Test fun carNumberFromADoorLabel() {
         val vin = "1M8GDM9AXKP042788" // The well known example of the check digit, no real car of a customer.
@@ -44,7 +45,9 @@ class ScannerTest {
 
     @Test fun ownLabelAndInvitation() {
         assertEquals(OpenRecord("customer", "23"), use(read(drawn("1994:record:customer:23", BarcodeFormat.QR_CODE, 300, 300))!!))
-        assertTrue(use(read(drawn("https://example.org/join#abcdefghijklmnopqrstuvwxyz", BarcodeFormat.QR_CODE, 400, 400))!!) is Join)
+        val invitation = read(drawn("https://example.org/join#abcdefghijklmnopqrstuvwxyz", BarcodeFormat.QR_CODE, 400, 400))!!
+        assertTrue(use(invitation) is StrayInvitation)
+        assertTrue(use(invitation, joins = true) is Join)
     }
 
     @Test fun whitePaperIsNoCode() = assertEquals(null, read(Bitmap.createBitmap(400, 400, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.WHITE) }))

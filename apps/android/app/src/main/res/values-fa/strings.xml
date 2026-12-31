@@ -77,7 +77,10 @@
     <string name="join">پیوستن به مغازه دیگر</string>
     <string name="joinAsk">به این مغازه می‌پیوندید؟</string>
     <string name="joinFailed">این کد دیگر کار نمی‌کند. کد تازه بخواهید.</string>
-    <string name="joinHint">این گوشی از مغازه فعلی بیرون می‌آید.</string>
+    <string name="joinHint">این گوشی از مغازه %1$s بیرون می‌آید.</string>
+    <string name="joinNameless">کد نمی‌گوید کدام مغازه است. فقط اگر می‌دانید چه کسی آن را ساخته بپیوندید.</string>
+    <string name="joinNew">از این پس ورودی‌های تازه به مغازه دیگر می‌روند.</string>
+    <string name="joinedShop">مغازه %1$s، با دعوت</string>
     <string name="keyboardLost">اتصال قطع شد. اول به صفحه قدیمی نگاه کنید.</string>
     <string name="keyboardNo">این گوشی نمی‌تواند صفحه‌کلید باشد.</string>
     <string name="keyboard_taken">صفحه‌کلید در دست دیگری است</string>
@@ -125,6 +128,8 @@
     <string name="safe">ثبت شما امن است.</string>
     <string name="saved">ذخیره شد (⁨Saved⁩)</string>
     <string name="scan">اسکن کد</string>
+    <string name="scanInvitation">این یک دعوت است، نه مقداری برای این خانه.</string>
+    <string name="scanNoInvitation">این دعوت نیست.</string>
     <string name="scanNone">این کد در هیچ خانه‌ای جا نمی‌شود.</string>
     <string name="scanWhich">این برای کدام خانه است؟</string>
     <string name="scanWrong">این شماره شاسی درست نیست. دوباره اسکن کنید.</string>

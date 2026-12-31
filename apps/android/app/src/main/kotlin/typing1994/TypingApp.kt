@@ -4,6 +4,7 @@ package typing1994
 import android.app.Application
 import android.app.LocaleManager
 import android.content.Context
+import androidx.compose.runtime.Composable
 import android.net.ConnectivityManager
 import android.net.Network
 import android.os.Build
@@ -21,6 +22,7 @@ import typing1994.logic.Http
 import typing1994.logic.Line
 import typing1994.logic.OldLetters
 import typing1994.logic.SCCV
+import typing1994.logic.Safe
 import typing1994.logic.Session
 import typing1994.logic.Wires
 
@@ -31,7 +33,7 @@ class TypingApp : Application() {
 }
 val Context.parts: Parts get() = (applicationContext as TypingApp).let { it.instead ?: it.parts }
 
-class Parts(private val context: Context, addresses: Addresses?, dbName: String = "line.db", net: ((CoroutineScope) -> Pair<Http, Wires>)? = null) {
+class Parts(private val context: Context, addresses: Addresses?, dbName: String = "line.db", safe: Safe = KeystoreSafe(), net: ((CoroutineScope) -> Pair<Http, Wires>)? = null) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     val connected = addresses != null
     val program = SCCV
@@ -41,6 +43,9 @@ class Parts(private val context: Context, addresses: Addresses?, dbName: String 
     /** The pictures of the old letters in three sizes, 8, 12 and 16 dots wide. */
     val dots by lazy { listOf(8, 12, 16).map { Dots.read(context, "spleen-${it}x${2 * it}.png", it, 2 * it, letters.across) } }
 
+    /** What looks for codes. A test holds a code in front of it without a camera. */
+    var eye: @Composable (onText: (String) -> Unit) -> Unit = { Camera(it) }
+
     /** Is a screen of the app open? */
     var open = false
     /** Is the lock screen showing an entry that is still on its way? Then the line stays, although the app is hidden. */
@@ -48,7 +53,7 @@ class Parts(private val context: Context, addresses: Addresses?, dbName: String 
 
     private val road = net?.invoke(scope) ?: Net(scope).let { it to it }
     val line = Line(
-        addresses, Session(db, System::currentTimeMillis, ::newId), form, scope, road.first, road.second, db::store, System::currentTimeMillis, ::newId,
+        addresses, Session(db, safe, System::currentTimeMillis, ::newId), form, scope, road.first, road.second, db::store, System::currentTimeMillis, ::newId,
         seen = { open || following }, letters = letters,
         // The name of the mistake is enough. Its message could hold words of the shop.
         onError = { Log.w("typing1994", it.javaClass.simpleName) },
@@ -84,8 +89,9 @@ class Parts(private val context: Context, addresses: Addresses?, dbName: String 
     suspend fun deleteEverything() = line.deleteAccount {
         SendLater.cancel(context)
         LiveUpdate.clear(context)
-        withContext(Dispatchers.IO) { db.wipe() }
+        // Before the file is emptied: an app that goes out of sight in this moment must not write the form back.
         phone.forget()
+        withContext(Dispatchers.IO) { db.wipe() }
     }
 }
 

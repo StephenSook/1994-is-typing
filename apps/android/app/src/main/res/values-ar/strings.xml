@@ -81,7 +81,10 @@
     <string name="join">الانضمام إلى متجر آخر</string>
     <string name="joinAsk">الانضمام إلى هذا المتجر؟</string>
     <string name="joinFailed">لم يعد هذا الرمز صالحًا. اطلب رمزًا جديدًا.</string>
-    <string name="joinHint">سيغادر هذا الهاتف المتجر الذي هو فيه الآن.</string>
+    <string name="joinHint">سيغادر هذا الهاتف المتجر %1$s.</string>
+    <string name="joinNameless">لا يذكر الرمز أي متجر هو. انضم فقط إذا كنت تعرف من أنشأه.</string>
+    <string name="joinNew">من الآن تذهب الإدخالات الجديدة إلى المتجر الآخر.</string>
+    <string name="joinedShop">المتجر %1$s، بدعوة</string>
     <string name="keyboardLost">انقطع الاتصال. انظر إلى الشاشة القديمة أولًا.</string>
     <string name="keyboardNo">لا يمكن لهذا الهاتف أن يعمل كلوحة مفاتيح.</string>
     <string name="keyboard_taken">لوحة المفاتيح مشغولة</string>
@@ -133,6 +136,8 @@
     <string name="safe">إدخالك في أمان.</string>
     <string name="saved">تم الحفظ (⁨Saved⁩)</string>
     <string name="scan">مسح رمز</string>
+    <string name="scanInvitation">هذه دعوة، وليست قيمة لهذه الخانة.</string>
+    <string name="scanNoInvitation">هذه ليست دعوة.</string>
     <string name="scanNone">لا تتسع أي خانة لهذا الرمز.</string>
     <string name="scanWhich">لأي خانة هذا؟</string>
     <string name="scanWrong">رقم الهيكل هذا غير صحيح. امسحه مرة أخرى.</string>

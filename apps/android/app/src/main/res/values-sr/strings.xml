@@ -78,7 +78,10 @@
     <string name="join">Приступи другој радњи</string>
     <string name="joinAsk">Приступити овој радњи?</string>
     <string name="joinFailed">Овај код више не важи. Затражите нови.</string>
-    <string name="joinHint">Телефон напушта радњу у којој је сада.</string>
+    <string name="joinHint">Телефон напушта радњу %1$s.</string>
+    <string name="joinNameless">Код не каже која је то радња. Приступите само ако знате ко га је направио.</string>
+    <string name="joinNew">Нови уноси од сада иду у другу радњу.</string>
+    <string name="joinedShop">Радња %1$s, по позивници</string>
     <string name="keyboardLost">Веза је прекинута. Прво погледајте стари екран.</string>
     <string name="keyboardNo">Овај телефон не може да буде тастатура.</string>
     <string name="keyboard_taken">Тастатура је заузета</string>
@@ -127,6 +130,8 @@
     <string name="safe">Ваш унос је на сигурном.</string>
     <string name="saved">Сачувано (⁨Saved⁩)</string>
     <string name="scan">Скенирај код</string>
+    <string name="scanInvitation">Ово је позивница, а не вредност за ово поље.</string>
+    <string name="scanNoInvitation">Ово није позивница.</string>
     <string name="scanNone">Овај код не стаје ни у једно поље.</string>
     <string name="scanWhich">За које поље је ово?</string>
     <string name="scanWrong">Овај број шасије није исправан. Скенирајте га поново.</string>

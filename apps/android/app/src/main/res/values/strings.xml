@@ -78,7 +78,10 @@
     <string name="join">Join another shop</string>
     <string name="joinAsk">Join this shop?</string>
     <string name="joinFailed">This code does not work any more. Ask for a new one.</string>
-    <string name="joinHint">This phone leaves the shop it is in now.</string>
+    <string name="joinHint">This phone leaves shop %1$s.</string>
+    <string name="joinNameless">The code does not say which shop it is. Join only if you know who made it.</string>
+    <string name="joinNew">New entries go to the other shop from now on.</string>
+    <string name="joinedShop">Joined shop %1$s</string>
     <string name="keyboardLost">The connection broke. Look at the old screen first.</string>
     <string name="keyboardNo">This phone cannot act as a keyboard.</string>
     <string name="keyboard_taken">Someone has the keyboard</string>
@@ -126,6 +129,8 @@
     <string name="safe">Your entry is safe.</string>
     <string name="saved">Saved</string>
     <string name="scan">Scan a code</string>
+    <string name="scanInvitation">This is an invitation, not a value for this box.</string>
+    <string name="scanNoInvitation">This is not an invitation.</string>
     <string name="scanNone">No box has room for this code.</string>
     <string name="scanWhich">Which box is this for?</string>
     <string name="scanWrong">This car number does not add up. Please scan it again.</string>

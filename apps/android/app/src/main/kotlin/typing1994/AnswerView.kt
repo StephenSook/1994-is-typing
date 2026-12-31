@@ -12,7 +12,6 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -45,7 +44,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -339,5 +337,3 @@ private fun Undo(id: String) {
         SecondButton(words.t(R.string.buttonUndo), side, !soon, LocalLook.current.stop) { ask { phone.undo(preview)?.let { phone.show(it) }; asked = null } }
     }
 }
-
-@Composable internal fun Clickable(modifier: Modifier, onClick: () -> Unit, content: @Composable () -> Unit) = Box(modifier.clickable(role = Role.Button, onClick = onClick)) { content() }

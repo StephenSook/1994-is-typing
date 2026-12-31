@@ -139,6 +139,7 @@ fun FormScreen(now: Now, onGo: (Page) -> Unit, onSent: () -> Unit) {
             Row(Modifier.fillMaxWidth().windowInsetsPadding(sides).padding(start = 20.dp, end = if (screen != null && !glass) 19.dp else 8.dp, top = 10.dp, bottom = 6.dp).defaultMinSize(minHeight = 56.dp), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Say(if ((entry?.row ?: phone.draft.row) != null) words.t(R.string.editing) else form.name, Type.title, Modifier.semantics { heading() })
+                    if (now.joined) now.shopName?.let { Say(words.t(R.string.joinedShop, it), Type.label, colour = look.action) }
                     words.draft?.let { Say(it, Type.small, colour = look.muted) }
                 }
                 if (entry == null) MarkButton(Marks.scan, words.t(R.string.scan)) { onGo(Page.Scan) }

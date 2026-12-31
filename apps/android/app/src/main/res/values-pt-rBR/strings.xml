@@ -78,7 +78,10 @@
     <string name="join">Entrar em outra loja</string>
     <string name="joinAsk">Entrar nesta loja?</string>
     <string name="joinFailed">Este código não vale mais. Peça um novo.</string>
-    <string name="joinHint">Este telefone sai da loja em que está agora.</string>
+    <string name="joinHint">Este telefone sai da loja %1$s.</string>
+    <string name="joinNameless">O código não diz qual é a loja. Entre só se você souber quem o criou.</string>
+    <string name="joinNew">A partir de agora, os novos registros vão para a outra loja.</string>
+    <string name="joinedShop">Na loja %1$s, por convite</string>
     <string name="keyboardLost">A conexão caiu. Olhe primeiro a tela antiga.</string>
     <string name="keyboardNo">Este telefone não pode servir de teclado.</string>
     <string name="keyboard_taken">Teclado em uso</string>
@@ -127,6 +130,8 @@
     <string name="safe">Seu registro está seguro.</string>
     <string name="saved">Salvo (⁨Saved⁩)</string>
     <string name="scan">Ler um código</string>
+    <string name="scanInvitation">Isto é um convite, não um valor para este campo.</string>
+    <string name="scanNoInvitation">Isto não é um convite.</string>
     <string name="scanNone">Este código não cabe em nenhum campo.</string>
     <string name="scanWhich">Para qual campo é isto?</string>
     <string name="scanWrong">Este número de chassi não confere. Leia de novo.</string>

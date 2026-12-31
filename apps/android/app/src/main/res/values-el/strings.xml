@@ -77,7 +77,10 @@
     <string name="join">Σύνδεση με άλλο κατάστημα</string>
     <string name="joinAsk">Σύνδεση με αυτό το κατάστημα;</string>
     <string name="joinFailed">Ο κωδικός δεν ισχύει πια. Ζητήστε καινούργιο.</string>
-    <string name="joinHint">Το τηλέφωνο φεύγει από το κατάστημα όπου είναι τώρα.</string>
+    <string name="joinHint">Το τηλέφωνο φεύγει από το κατάστημα %1$s.</string>
+    <string name="joinNameless">Ο κωδικός δεν λέει ποιο κατάστημα είναι. Συνδέσου μόνο αν ξέρεις ποιος τον έφτιαξε.</string>
+    <string name="joinNew">Οι νέες εγγραφές πηγαίνουν από εδώ και πέρα στο άλλο κατάστημα.</string>
+    <string name="joinedShop">Κατάστημα %1$s, με πρόσκληση</string>
     <string name="keyboardLost">Η σύνδεση κόπηκε. Κοιτάξτε πρώτα την παλιά οθόνη.</string>
     <string name="keyboardNo">Αυτό το τηλέφωνο δεν μπορεί να γίνει πληκτρολόγιο.</string>
     <string name="keyboard_taken">Το πληκτρολόγιο χρησιμοποιείται</string>
@@ -125,6 +128,8 @@
     <string name="safe">Η εγγραφή σας είναι ασφαλής.</string>
     <string name="saved">Αποθηκεύτηκε (⁨Saved⁩)</string>
     <string name="scan">Σάρωση κωδικού</string>
+    <string name="scanInvitation">Αυτό είναι πρόσκληση, όχι τιμή για αυτό το πεδίο.</string>
+    <string name="scanNoInvitation">Αυτό δεν είναι πρόσκληση.</string>
     <string name="scanNone">Ο κωδικός δεν χωράει σε κανένα πεδίο.</string>
     <string name="scanWhich">Για ποιο πεδίο είναι;</string>
     <string name="scanWrong">Αυτός ο αριθμός πλαισίου δεν βγαίνει σωστός. Σαρώστε τον ξανά.</string>

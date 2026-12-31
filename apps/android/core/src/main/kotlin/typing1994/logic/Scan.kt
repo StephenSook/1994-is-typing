@@ -8,7 +8,12 @@ import typing1994.contract.Form
 sealed interface Scanned
 data class Fill(val key: String, val value: String) : Scanned
 data class OpenRecord(val formId: String, val key: String) : Scanned
+/** Only a scan that was opened to join gives this. A sticker that somebody put on a shelf cannot. */
 data class Join(val invitation: String) : Scanned
+/** An invitation in front of a camera that looks for the value of a box. It changes nothing. */
+data object StrayInvitation : Scanned
+/** Another code in front of a camera that looks for an invitation. */
+data object NoInvitation : Scanned
 /** No box, or more than one. fits are the boxes that could take it. */
 data class Ask(val value: String, val fits: List<Field>) : Scanned
 /** 17 letters of a car number, but its check digit is wrong. So it was read wrong, or written wrong. */
@@ -34,10 +39,12 @@ private fun isVinBox(f: Field) = listOf(f.key, f.box.column, f.label, f.oldLabel
 /** A box with a pattern asks for this code only when the code fills it to the end. */
 private fun fillsPattern(f: Field, value: String) = f.box.mask?.let { m -> m.count { it in "9AX" } == value.count(Char::isLetterOrDigit) } ?: false
 
-fun scanned(raw: String, form: Form, fields: List<Field>, reader: Reader = Reader()): Scanned {
+fun scanned(raw: String, form: Form, fields: List<Field>, reader: Reader = Reader(), joins: Boolean = false): Scanned {
     val text = raw.trim()
+    val invitation = INVITATION.matchEntire(text)?.groupValues?.get(1)
+    if (joins) return if (invitation == null) NoInvitation else Join(invitation)
+    if (invitation != null) return StrayInvitation
     RECORD.matchEntire(text)?.let { return OpenRecord(it.groupValues[1], it.groupValues[2]) }
-    INVITATION.matchEntire(text)?.let { return Join(it.groupValues[1]) }
     // The bar code in a car door may start with an I for "import". It is no part of the number.
     val car = text.uppercase().let { if (it.length == 18 && it[0] == 'I') it.drop(1) else it }
     val vin = looksLikeVin(car)
