@@ -1,9 +1,13 @@
 """The second pair of eyes: did a record land? look.py <folder before> <folder of one copy, or of a whole run>...
 
 It shares no code with the script under test. It never prints what is in a record, only the numbers the script typed,
-because the old data may hold names of real people.
+because the old data may hold names of real people. The files are a stranger's: learn/fetch.py copies them out first, follows no
+link, and refuses what is no normal file or too big.
 """
-import os, pathlib, struct, sys
+import os, pathlib, struct, sys, tempfile
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "learn"))
+from fetch import Untrusted, fetch
 
 TYPED = [f"{7 + i % 3}{3100 + i * 37}".encode() for i in range(200)]  # every number the script can type
 
@@ -23,12 +27,19 @@ def inside(new, old):
     return [n.decode() for n in TYPED if n in new and n not in old]
 
 
+def normal_files(folder):
+    """Name -> bytes. Raises Untrusted for a link, a pipe, or too much."""
+    with tempfile.TemporaryDirectory() as t:
+        to = pathlib.Path(t) / "copy"
+        fetch(folder.parent.resolve(), folder.name, to)
+        return {p.relative_to(to).as_posix(): p.read_bytes() for p in to.rglob("*") if p.is_file()}
+
+
 def compare(before, after):
     """One line for each data file that changed."""
-    out = []
-    for path in sorted(p for p in after.rglob("*") if p.is_file()):
-        name = path.relative_to(after).as_posix()
-        was, now = (before / name).read_bytes() if (before / name).is_file() else b"", path.read_bytes()
+    out, old_files = [], normal_files(before)
+    for name, now in sorted(normal_files(after).items()):
+        was = old_files.get(name, b"")
         if was == now:
             continue
         a, b = table(was), table(now)
@@ -48,11 +59,17 @@ def compare(before, after):
 
 
 if __name__ == "__main__":
-    before = pathlib.Path(sys.argv[1])
+    before, refused = pathlib.Path(sys.argv[1]).resolve(), 0
     for arg in map(pathlib.Path, sys.argv[2:]):
         for copy in [arg] if (arg / "after").is_dir() else sorted(p for p in arg.iterdir() if (p / "after").is_dir()):
             print(f"== {arg.name}/{copy.name}")
-            for line in compare(before, copy / "after"):
+            try:
+                lines = compare(before, copy / "after")
+            except Untrusted as e:
+                refused, lines = refused + 1, []
+                print(f"   refused: {e}")
+            for line in lines:
                 holds = line.get("numbers_in_new_rows") or line.get("numbers_in_changed_rows") or line.get("numbers_anywhere")
                 if holds or os.environ.get("ALL"):
                     print("  ", line)
+    sys.exit(1 if refused else 0)

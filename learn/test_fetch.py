@@ -1,9 +1,11 @@
 """The files that come out of the container are a stranger's files. python3 learn/test_fetch.py"""
-import os, pathlib, sys, tempfile, unittest
+import importlib.util, os, pathlib, sys, tempfile, unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import box
 from fetch import Untrusted, fetch
+
+REPO = pathlib.Path(__file__).resolve().parents[1]
 
 
 class Fetch(unittest.TestCase):
@@ -82,6 +84,45 @@ class Fetch(unittest.TestCase):
             self.assertEqual(d.stat().st_mode & 0o777, 0o700)
         self.assertEqual(asked[asked.index("--user") + 1], f"{os.getuid()}:{os.getgid()}")
         self.assertTrue((h.out / "container.log").exists())
+
+
+class Older(unittest.TestCase):
+    """The scripts of the spikes run the same strangers, so they keep the same rules."""
+
+    def script(self, name):
+        spec = importlib.util.spec_from_file_location(name, REPO / f"spikes/2d/{name}.py")
+        m = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(m)
+        return m
+
+    def closed(self, words):
+        for want in ("--network none", "--cap-drop ALL", "no-new-privileges", "-m 2g", "--pids-limit 400", "--ulimit fsize=67108864", "--log-driver none"):
+            self.assertIn(want, words)
+
+    def test_the_box_of_the_blind_test_is_closed(self):
+        words = " ".join(self.script("run").command("a", REPO, REPO / "x.py", "/h", "/stage", "/shared", "box"))
+        self.closed(words)
+        self.assertIn(f"--user {os.getuid()}:{os.getgid()}", words)
+        self.assertNotIn("0o777", (REPO / "spikes/2d/run.py").read_text())
+
+    def test_the_box_of_proof_run_is_closed(self):
+        words = (REPO / "scripts/proof-run").read_text()
+        self.closed(words)
+        self.assertIn('--user "$(id -u):$(id -g)"', words)
+        self.assertIn('learn/fetch.py "$box" shared "$out"', words)
+
+    def test_the_second_look_follows_no_link(self):
+        look = self.script("look")
+        with tempfile.TemporaryDirectory() as t:
+            top = pathlib.Path(t)
+            for part in ("before", "copy/after"):
+                (top / part).mkdir(parents=True)
+                (top / part / "A.DAT").write_bytes(b"one")
+            self.assertEqual(look.compare(top / "before", top / "copy/after"), [])
+            (top / "secret").write_bytes(b"not for the program")
+            (top / "copy/after/B.DAT").symlink_to(top / "secret")
+            with self.assertRaises(look.Untrusted):
+                look.compare(top / "before", top / "copy/after")
 
 
 unittest.main()

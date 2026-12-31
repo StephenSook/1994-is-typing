@@ -4,11 +4,17 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-old_program() { # in the emulator's box: no internet, no rights, the repo read-only
-  local out; out=$(mktemp -d)
-  docker run --rm --init --network none --cap-drop ALL -v "$PWD/spikes:/s:ro" -v "$PWD/programs/_tools:/t:ro" -v "$PWD/programs:/m:ro" \
-    -v "$out:/out" -e PYTHONPATH=/s/2a -e TZ=EST5 1994-emulator:test python3 "$@"
+old_program() { # in the emulator's box: no internet, no rights, our own user, limits, the repo read-only
+  local box out code=0; box=$(mktemp -d); out=$(mktemp -d)/files   # both private to this user
+  mkdir -m 700 "$box/shared"
+  docker run --rm --init --network none --cap-drop ALL --security-opt no-new-privileges -m 2g --pids-limit 400 --ulimit fsize=67108864 --log-driver none \
+    --user "$(id -u):$(id -g)" -w /tmp -e HOME=/tmp -e PYTHONDONTWRITEBYTECODE=1 -e PYTHONPATH=/s/2a -e TZ=EST5 \
+    -v "$PWD/spikes:/s:ro" -v "$PWD/programs/_tools:/t:ro" -v "$PWD/programs:/m:ro" -v "$box/shared:/out" \
+    1994-emulator:test timeout -k 5 1200 python3 "$@" || code=$?
+  python3 -B learn/fetch.py "$box" shared "$out" # follows no link, takes only normal files, with a limit on size and number
+  python3 -c 'import shutil, sys; shutil.rmtree(sys.argv[1])' "$box"
   echo "The files are in $out"
+  return "$code"
 }
 
 case "${1:-}" in
