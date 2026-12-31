@@ -8,6 +8,7 @@ mod tables;
 
 mod codec;
 mod evidence;
+pub mod order;
 
 pub use codec::{TextError, decode, encode, encode_all_tables, encode_proven, raw_hex};
 pub use evidence::{count_words, tables_for_box_lines, telling_box_bytes};
