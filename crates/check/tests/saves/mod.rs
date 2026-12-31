@@ -74,3 +74,49 @@ pub fn replay(id: &str) -> (Input, BookSource, BookSource) {
     .expect("input");
     (input, parent, after)
 }
+
+/// One letter of the address in the saved record is corrected.
+pub fn edited() -> (Input, BookSource, BookSource) {
+    let (add, _, parent) = replay("sccv");
+    let old = "RUA DO EXEMPLO, 7";
+    let new = "RUA DO EXEMPLO, 9";
+    let form: serde_json::Value = serde_json::from_str(include_str!("../../../../programs/sccv/form.json")).expect("form");
+    let fields: Vec<contract::Field> = serde_json::from_value(form["fields"].clone()).expect("fields");
+    let book = book::read_book(&parent).expect("parent");
+    let row = book.tables[0].rows.last().expect("saved row");
+    let seen = fields
+        .iter()
+        .filter(|f| f.hidden_for.is_empty())
+        .map(|f| (f.key.clone(), check::display(&f.rule, &row.values[&f.rule.column]).expect("shown")))
+        .collect();
+    let mut after = parent.clone();
+    let data = after.files.get_mut("CVBCLIEN.DBF").expect("table");
+    let at = data.windows(old.len()).rposition(|w| w == old.as_bytes()).expect("address");
+    data[at..at + new.len()].copy_from_slice(new.as_bytes());
+    let mut i = serde_json::to_value(&add).expect("input");
+    let bytes: String = new.bytes().map(|b| format!("{b:02x}")).collect();
+    i["fields"] = form["fields"].clone();
+    i["rowVersion"] = 1.into();
+    i["parentSha"] = book_sha(&parent.files).into();
+    i["job"]["kind"] = "edit".into();
+    i["job"]["values"] = serde_json::json!({ "address": new });
+    i["job"]["editsRow"] = serde_json::json!({ "key": "23", "rowVersion": 1, "seenHash": check::seen_hash(&seen) });
+    let d = i["draft"].as_object_mut().expect("draft");
+    d.remove("oldRowsSame");
+    for (k, v) in [
+        ("kind", "edit".into()),
+        ("otherRowsSame", true.into()),
+        ("sha", book_sha(&after.files).into()),
+        ("rowsBefore", d["rowsAfter"].clone()),
+        ("otherFilesChanged", serde_json::json!([])),
+    ] {
+        d.insert(k.into(), v);
+    }
+    for k in ["asked", "found", "screenReadback"] {
+        d.insert(k.into(), serde_json::json!({ "address": new }));
+    }
+    for k in ["askedBytes", "foundBytes"] {
+        d.insert(k.into(), serde_json::json!({ "address": bytes }));
+    }
+    (serde_json::from_value(i).expect("edit"), parent, after)
+}

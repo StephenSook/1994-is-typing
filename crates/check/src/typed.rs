@@ -1,4 +1,4 @@
-use crate::{Input, Reason, reason, rows, seen_hash, values};
+use crate::{Input, Reason, keys, reason, rows, seen_hash, values};
 use contract::{Checked, Diff, Folder, Job, Proof, Row, SideKind, Table, Typed, Vals};
 use std::collections::BTreeSet;
 
@@ -11,7 +11,8 @@ fn edit(i: &Input, before: &Folder, after: &Folder, new: &Row, asked: &Vals) -> 
     let map = &i.map;
     let t = rows::table(before, &map.file)?;
     let old = row(t, &edits_row.key)?;
-    if old.number != new.number || new.key != edits_row.key {
+    // The same words in other bytes are a change of the key too.
+    if old.number != new.number || new.key != edits_row.key || old.bytes.get(&map.key_column) != new.bytes.get(&map.key_column) {
         return Err(reason("key", &map.file, "the wrong record was edited"));
     }
     if i.fields.len() != map.boxes.len()
@@ -63,14 +64,18 @@ pub fn proof(i: &Input, before: &Folder, after: &Folder, diff: &Diff) -> Result<
     if typed.changed_row_key != change.key
         || typed.file_row_key != new.key
         || typed.screen_row_key != new.key
-        || (add && rows::table(before, &map.file)?.live().any(|r| r.key == new.key || r.number == new.number))
+        || map.side_changes.iter().any(|s| s.file == map.file && s.column.as_ref() == Some(&map.key_column))
     {
         return Err(reason("key", &map.file, "the file, screen and changed row must identify one record"));
     }
-    let mut keys = BTreeSet::new();
+    let key = keys::column(table, &map.key_column)?;
+    if add {
+        keys::is_new(rows::table(before, &map.file)?, map, key, new)?;
+    }
+    let mut boxes = BTreeSet::new();
     let mut columns = BTreeSet::new();
     for b in &map.boxes {
-        if !keys.insert(&b.key)
+        if !boxes.insert(&b.key)
             || !columns.insert(&b.column)
             || b.at.0 >= 50
             || u16::from(b.at.1) + u16::from(b.at.2) > 80
@@ -96,7 +101,7 @@ pub fn proof(i: &Input, before: &Folder, after: &Folder, diff: &Diff) -> Result<
             }
         }
     }
-    if let Some(k) = asked.keys().find(|k| !keys.contains(k)) {
+    if let Some(k) = asked.keys().find(|k| !boxes.contains(k)) {
         return Err(reason("field", k, "unknown field"));
     }
     if asked.is_empty() || *asked != typed.asked {

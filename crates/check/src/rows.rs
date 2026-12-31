@@ -1,4 +1,4 @@
-use crate::{Reason, reason};
+use crate::{Reason, keys, reason};
 use contract::{BookSource, Diff, Folder, FormMap, Job, Proof, Row, RowChange, Table};
 use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet};
@@ -7,9 +7,10 @@ pub fn read(source: &BookSource) -> Result<Folder, Reason> {
     let folder = book::read_book(source).map_err(|e| reason("file", &e.file, &e.detail))?;
     let mut count = 0u32;
     for (table, spec) in folder.tables.iter().zip(&source.tables) {
-        let mut keys = BTreeSet::new();
+        let key = keys::column(table, &spec.key_column)?;
+        let mut seen = BTreeSet::new();
         for row in table.live() {
-            if row.key.trim().is_empty() || !row.values.contains_key(&spec.key_column) || !keys.insert(&row.key) {
+            if row.key.trim().is_empty() || !row.values.contains_key(&spec.key_column) || !seen.insert(keys::identity(key, &row.key)) {
                 return Err(reason("key", &table.file, "a live key is missing, unreadable or repeated"));
             }
             count = count.checked_add(1).ok_or_else(|| reason("file", &table.file, "too many rows"))?;

@@ -1,4 +1,5 @@
 //! Compare a frozen save with the database request and independent copies.
+mod keys;
 mod rows;
 mod typed;
 mod values;
@@ -131,6 +132,19 @@ fn verify(i: &Input, parent: &BookSource, new: &BookSource, target: Option<&File
         let own = diff.changed.first().map(|r| &r.key);
         if row_changes.changed.iter().any(|r| r.file == map.file && Some(&r.key) != own) {
             return Err(reason("rows", &map.file, "another row changed"));
+        }
+    }
+    // At the desk a person may delete and add. A number that only changed its spelling is one customer with two names,
+    // so our copy of the records would split in two. A restore gives back bytes that were accepted once.
+    if bulk && job.kind() != JobKind::Restore {
+        for gone in &row_changes.deleted {
+            let t = rows::table(&before, &gone.file)?;
+            let name = new.tables.iter().find(|s| s.file == gone.file).map_or("", |s| s.key_column.as_str());
+            let key = keys::column(t, name)?;
+            let same = |r: &contract::RowChange| r.file == gone.file && keys::identity(key, &r.key) == keys::identity(key, &gone.key);
+            if row_changes.added.iter().any(same) {
+                return Err(reason("key", &gone.file, "a key is written in another way than before"));
+            }
         }
     }
     let unchanged = diff.rows_before.saturating_sub((row_changes.changed.len() + row_changes.deleted.len()) as u32);
