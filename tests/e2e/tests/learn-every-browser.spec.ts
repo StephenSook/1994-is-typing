@@ -1,0 +1,119 @@
+// One real run of the learner, in the browser, from the first copy to the last test. Nothing here is recorded: the old program runs for real.
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Page } from '@playwright/test';
+
+const repo = join(import.meta.dirname, '../../..');
+const map = JSON.parse(readFileSync(join(repo, 'programs/sccv/map.json'), 'utf8')) as { boxes: { at: number[]; column: string }[] };
+const truth = map.boxes.map((b) => `${b.at.join()} ${b.column}`).sort();
+
+// A run takes about a minute. Several at once on one computer take longer.
+test.setTimeout(240000);
+
+// The old screens here are flat, without the graphics chip, so a browser without one would only do the same long runs again.
+test.beforeEach(() => { test.skip(test.info().project.name === 'firefox-no-graphics', 'the same page as in the other Firefox'); });
+
+const main = (page: Page) => page.locator('main');
+const ended = (page: Page) => expect(main(page)).toHaveAttribute('data-now', 'ended', { timeout: 200000 });
+const found = (page: Page) => page.locator('.phone button[data-column]').evaluateAll((all) => all.map((b) => `${(b as HTMLElement).dataset.at} ${(b as HTMLElement).dataset.column}`).sort());
+const noFaults = async (page: Page) => { expect((await new AxeBuilder({ page }).analyze()).violations.map((v) => `${v.id}: ${v.nodes.map((n) => `${n.target} ${n.html.slice(0, 80)} ${n.failureSummary}`).join()}`)).toEqual([]); };
+
+test('it learns the program in this browser, and finds the same places as the map made by hand', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('/learn/');
+  // Until the checks passed it never says learned, and no box has a place before a copy changed it.
+  await expect(page.locator('.badge')).toHaveText('Rough, still learning');
+  expect(await page.locator('.phone [data-column]').count()).toBe(0);
+  await expect(page.locator('.phone [data-found]').first()).toBeVisible({ timeout: 60000 });
+  await expect(page.locator('.badge')).toHaveText('Rough, still learning');
+  // It holds still while it is looked at: a word on its way leaves the page in the middle of the check.
+  await page.getByRole('button', { name: 'Pause' }).click();
+  await expect(page.locator('.chip')).toHaveCount(0);
+  await noFaults(page);
+  await page.getByRole('button', { name: 'Go on' }).click();
+  await ended(page);
+  expect(truth).toHaveLength(11);
+  expect(await found(page)).toEqual(truth);
+  await expect(page.locator('.badge')).toHaveText('Learned. Every check passed.');
+  await expect(page.locator('.tests dd')).toHaveText(['5 of 5', '1 of 1', '5 of 5']);
+  await expect(page.locator('.legend b')).toHaveText('178 of 178 bytes understood');
+  // The word in each box is the word that stands in the bytes of that box.
+  for (const box of await page.locator('.phone button').all()) {
+    const key = (await box.getAttribute('data-box'))!;
+    const bytes = await page.locator(`.bytes [data-box="${key}"]`).evaluateAll((all) => all.map((c) => c.textContent || ' ').join('').trim());
+    expect(bytes).toBe(await box.locator('b').innerText());
+  }
+  await noFaults(page);
+  expect(errors).toEqual([]);
+
+  // The program asked something that only a person may answer. After the answer every test runs again.
+  await page.getByRole('button', { name: /^Answer \W?S\W?$/ }).click();
+  await expect(page.getByRole('button', { name: 'Pause' })).toBeFocused();
+  await expect(page.locator('.badge')).toHaveText('Rough, still learning');
+  await ended(page);
+  await expect(page.locator('.badge')).toHaveText('Learned. Every check passed.');
+  await expect(page.locator('.tests dd')).toHaveText(['5 of 5', '1 of 1', '5 of 5']);
+  await expect(page.locator('.question')).toHaveCount(0);
+});
+
+test('a copy that dies in the middle is said, and a new one does its work', async ({ page }) => {
+  await page.addInitScript(() => {
+    const all: { name?: string; worker: Worker }[] = [];
+    Object.assign(window, { copiesOfTheTest: all, Worker: class extends Worker { constructor(url: string | URL, o?: WorkerOptions) { super(url, o); all.push({ name: o?.name, worker: this }); } } });
+  });
+  await page.goto('/learn/');
+  await expect(main(page)).toHaveAttribute('data-stage', 'boxes', { timeout: 60000 });
+  await expect(page.locator('.copy[data-lane="1"] b')).toBeVisible();
+  // Stopped from outside, without a word to the page: the page has to notice the silence.
+  expect(await page.evaluate(() => {
+    const it = (window as unknown as { copiesOfTheTest: { name?: string; worker: Worker }[] }).copiesOfTheTest.findLast((w) => w.name === 'copy 2');
+    it?.worker.terminate();
+    return !!it;
+  })).toBe(true);
+  await expect(page.locator('.now')).toContainText('Copy 2 stopped. A new one does its work.', { timeout: 40000 });
+  await ended(page);
+  expect(await found(page)).toEqual(truth);
+  await expect(page.locator('.badge')).toHaveText('Learned. Every check passed.');
+});
+
+test('it stops when the reader says so, and goes on from there', async ({ page }) => {
+  await page.goto('/learn/');
+  await expect(main(page)).toHaveAttribute('data-stage', 'same', { timeout: 60000 });
+  await page.getByRole('button', { name: 'Pause' }).press('Enter');
+  await expect(page.locator('.now')).toContainText('Paused');
+  await page.waitForTimeout(500);
+  const stage = await main(page).getAttribute('data-stage');
+  await page.waitForTimeout(5000);
+  expect(await main(page).getAttribute('data-stage')).toBe(stage);
+  await page.getByRole('button', { name: 'Go on' }).press('Enter');
+  await expect(page.locator('.phone [data-box]').first()).toBeVisible({ timeout: 60000 });
+});
+
+test('the failed program stands beside the others, in the same size', async ({ page }) => {
+  await page.goto('/learn/');
+  const cards = page.locator('.others li');
+  await expect(cards).toHaveCount(5);
+  await expect(cards.filter({ hasText: 'SIGNA' })).toContainText('Not learned');
+  const sizes = await cards.evaluateAll((all) => all.map((c) => [Math.round(c.getBoundingClientRect().width), getComputedStyle(c.querySelector('.verdict')!).fontSize].join()));
+  expect(new Set(sizes).size).toBe(1);
+  // A phone is not wide enough for a file, so it breaks into rows and nothing runs out of the page.
+  for (const width of [320, 390, 834, 1440]) {
+    await page.setViewportSize({ width, height: 844 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), String(width)).toBeLessThanOrEqual(0);
+  }
+});
+
+test('the page lets no text become code, and the first page loads nothing of it', () => {
+  for (const dist of ['dist-e2e', 'dist-e2e-off']) {
+    const read = (name: string) => readFileSync(join(repo, 'apps/web', dist, name), 'utf8');
+    const rules = /http-equiv="Content-Security-Policy" content="([^"]+)"/.exec(read('learn/index.html'))![1]!;
+    expect(rules).toContain("'wasm-unsafe-eval'");
+    expect(rules).not.toContain("'unsafe-eval'");
+    expect(/script-src [^;]*/.exec(rules)![0]).not.toMatch(/unsafe-inline|https:|\*/);
+    const mine = [...read('learn/index.html').matchAll(/assets\/learn-[^"]+/g)].map((m) => m[0]);
+    expect(mine.length).toBeGreaterThan(0);
+    for (const file of mine) expect(read('index.html')).not.toContain(file);
+  }
+});
