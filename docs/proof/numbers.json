@@ -185,9 +185,55 @@
           "not": "We repaired it while we looked at these same programs, so this says little about the next one. A person gives the start line, the letter table and the keys to the form."
         },
         {
+          "id": "sealed",
+          "asked": "Does it work out a program that none of us had seen?",
+          "result": "No. It failed 2 of 2 runs and wrote no form. It found all 6 boxes and saved the record, then took a menu line for one more box and did not see its own save. It did not say saved in either run.",
+          "tries": "2 runs on one sealed program, with the learner frozen and the rules public before it was opened",
+          "ran": "An emulator on one Mac",
+          "when": {
+            "date": "Dec 31, 2026",
+            "file": "docs/results/blind.md",
+            "line": 26,
+            "text": "We ran it twice on December 31, 2026"
+          },
+          "sources": [
+            {
+              "file": "docs/results/blind.md",
+              "line": 32,
+              "text": "| Form written | no | no |"
+            },
+            {
+              "file": "docs/results/blind.md",
+              "line": 33,
+              "text": "| Real boxes found | 6 of 6 | 6 of 6 |"
+            },
+            {
+              "file": "docs/results/blind.md",
+              "line": 38,
+              "text": "| False yes | 0 | 0 |"
+            }
+          ],
+          "more": [
+            {
+              "file": "docs/results/blind.md",
+              "line": 44,
+              "text": "The learner took the lit line of the menu for a seventh box and typed into it."
+            }
+          ],
+          "counts": {
+            "runs": 2,
+            "forms": 0,
+            "boxes": 6,
+            "falseYes": 0
+          },
+          "command": "./scripts/proof-run sealed <folder of ChessClubDB>",
+          "needs": "Docker, the image from emulator/ and the program's folder from github.com/smakonin/ChessClubDB",
+          "not": "One program is few. We know this one now, so it is no blind test any more. A shop should plan for a person at the first form."
+        },
+        {
           "id": "unseen",
-          "asked": "Does it learn a program it has not seen before?",
-          "result": "Not by itself. The first, blind try said saved 5 times, and 0 of 5 records were there. After four versions of general repairs the right record was in the file in 7 of 8 copies, twice. We opened one copy of each run again in the old program and saw it there.",
+          "asked": "How did our first script do on a program it had not seen?",
+          "result": "Badly at first. The blind try said saved 5 times, and 0 of 5 records were there. After four versions of general repairs the right record was in the file in 7 of 8 copies, twice. We opened one copy of each run again in the old program and saw it there.",
           "tries": "One sealed program, with the rules written down before it was opened",
           "ran": "An emulator on one Mac",
           "when": {

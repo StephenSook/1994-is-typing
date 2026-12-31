@@ -14,7 +14,7 @@ It writes `form.json`, `map.json`, `report.json` and `page.md`. When it cannot l
 - It wrote a tested form for our four programs. Each saved 5 of 5 test records, then 5 of 5 new ones, and the bad record was refused.
 - Its first try failed on every program. We repaired general faults while we looked at these same programs.
 - One more program was kept sealed until the learner ran. There it still fails: two boxes are not proven, so it writes no form.
-- So these results say little about a program that nobody has seen. A person helps where it is stuck.
+- So these results say little about a new program. On the first one that none of us had seen, it [failed 2 of 2 runs](results/blind.md). A person helps where it is stuck.
 - We ran all five programs twice on one commit, with no change between the runs. The four product programs passed 2 of 2. The sealed one failed 2 of 2, at the same two boxes.
 - To get there we ran more rounds, and they found two faults. A stricter checker refused `camera3` 2 of 2 times, because the learner took a name as the key. And one run of `sccv` failed, because the emulator was too busy to answer a look at the screen. Both are repaired, and the three red runs stay in the list.
 - Two runs are few. They do not say how often the tenth run passes.
