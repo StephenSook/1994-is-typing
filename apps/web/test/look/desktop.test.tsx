@@ -230,6 +230,7 @@ it('no part of the product uses the workshop files', () => {
   const files = readdirSync(src, { recursive: true, encoding: 'utf8' }).filter((f) => /\.(ts|tsx|css)$/.test(f));
   const product = files.filter((f) => !f.startsWith('draft'));
   expect(product.length).toBeGreaterThan(40);
+  // draft.tsx is the workshop page. Words that wait for a reader are also called drafts, and those are fine.
   const uses = (list: string[]) => list.filter((f) => /['"][^'"\n]*\/(draft|draft-assets)\b[^'"\n]*['"]/.test(readFileSync(join(src, f), 'utf8')));
   expect(uses(files)).toContain('draft.tsx');
   expect(uses(product)).toEqual([]);

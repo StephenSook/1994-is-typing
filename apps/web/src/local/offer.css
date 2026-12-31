@@ -1,0 +1,12 @@
+/* The offer of the practice copy. Same white paper, letters and button as the phone page. */
+.offer { display: grid; gap: 12px; padding: 24px 20px; background: #fff; color: #1c1e1b; font: 450 1.0625rem/1.375rem 'Instrument Sans Variable', system-ui, sans-serif; }
+.offer h2, .offer p { margin: 0; }
+.offer h2 { font-size: 1.625rem; line-height: 2rem; font-weight: 640; letter-spacing: -0.022em; text-wrap: balance; }
+.offer-problem { color: #9b1c1c; font-weight: 560; }
+.offer-problem:empty { display: none; }
+.offer button { min-height: 56px; margin-top: 8px; padding: 8px 16px; border: 0; border-radius: 14px; background: #0b5d4b; color: #fff; font: inherit; font-size: 1.125rem; font-weight: 620; cursor: pointer; touch-action: manipulation; }
+.offer button:active { background: #084838; }
+.offer button:disabled { background: #dfe2dc; color: #565b53; cursor: default; }
+.offer button:focus-visible, .offer a:focus-visible { outline: 3px solid #1f5fd1; outline-offset: 2px; }
+.offer .offer-notices { display: grid; gap: 4px; margin-top: 8px; color: #565b53; font-size: 0.875rem; line-height: 1.25rem; }
+.offer-notices a { color: #0b5d4b; }

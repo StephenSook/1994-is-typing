@@ -1,0 +1,154 @@
+# The practice copy: the real old program in the visitor's browser
+
+**Yes, it works.** js-dos 8.5.4 runs SCCV in Chromium, Firefox and Safari's engine. The page reads the 80 x 25 letters, their colours and the cursor from the emulator's memory. It never looks at a picture.
+
+A person fills in the phone form. SCCV types it in by itself. The browser then shows "Saved in this browser". On this Mac that takes 3 seconds at reading speed.
+
+```mermaid
+flowchart LR
+  A[Form] --> B[Entry kept in the browser]
+  B --> C[Old computer 1 types and reads each box back]
+  C --> D[Program closes its files. Take them out]
+  D --> E[Old computer 2 opens the record again]
+  E --> F[Shared checker compares both books]
+  F --> G[(Book and receipt, one transaction)]
+  G --> H["Saved in this browser"]
+```
+
+## Step 1, the proof
+
+Three ways were on the list. The first one worked, so the DOS helper program and the changed emulator were not needed and not tried.
+
+| Question | Answer | How it was checked |
+|---|---|---|
+| Letters, colours, cursor from memory? | Yes | `_dumpMemory` of js-dos gives the first megabyte as the old computer sees it. We search for the real place of that memory once and find exactly one. Direct reading and the js-dos copy differ in 0 bytes, over the screen and the first 640 KB |
+| Keys at our pace, letter table 860? | Yes | Each key goes into the old computer's own key buffer as a cp860 byte. The driver waits until the cursor moves |
+| Files out, frozen at the right moment? | Yes | After "Deseja continuar? N" SCCV closes its files. One second later they are still the same. Only `CVBCLIEN.DBF` and `CVICLI1.NTX` changed |
+| A book back in? | Yes | A new computer got the changed book, found the customer and showed every box |
+
+Run it: `python3 spikes/js-dos/prove.py <js-dos folder> <SCCV book> [chromium|firefox|webkit]`.
+
+Three things we learned:
+
+- The published js-dos never sets a name that its own memory copy needs (`HEAPU16`). We set it. Without that the call fails.
+- When SCCV is left with Alt+X it packs and sorts its files again. So the freeze moment is the menu, not the end of the program.
+- In Safari's engine no timer runs while js-dos sends itself messages. Our code waits on those messages too. Without that it never reached the first menu.
+
+## What the page calls
+
+```ts
+const practice = await openPractice({ onEvent: (e) => setPage((p) => receive(p, e, Date.now())) });
+const { id, problem } = await practice.save(values);
+says(page, id, { mode: 'practice', storedJobId: practice.stored().has(id) ? id : undefined });
+```
+
+- `apps/web/src/local/index.ts` is all that belongs in the first bundle. `PracticeOffer` is the card with the button "Start practice, 0.9 MB". Nothing is fetched before that tap.
+- The events are the contract's own: `snapshot`, `screen`, `keyboard`, `job`, `box`, `bytes`, `record`. In the contract the place is called `practice`, not `browser`.
+- `practiceForm` and `checkBox` in `sccv.ts` are the form for `PhoneView`.
+- `practice.clear()` empties the browser. The page needs a clear button for it.
+- After the start it needs no network at all.
+
+`set_aside` comes with a reason. `storage_full` means that the browser had no room. The general words "It failed twice" are wrong for that one, so the page needs its own line.
+
+## Rules it keeps
+
+- An entry goes into the browser's database first. If the tab closes, the entry is typed again from the old book. After two cut tries it is set aside.
+- Every box must show the approved value before the next one is typed. The fixed words of the form have a hash.
+- The checker is `crates/web`, the same code as in the cloud. Before it runs we also refuse a changed program file, a new or missing file, and any changed file that is not on the list.
+- The kept book has a hash. If one byte differs at the next start, nothing is typed into it.
+- One tab at a time.
+
+## Tests in real browsers
+
+`apps/web/test/local/browser.mjs`, with the real program, under a strict content policy (no eval, no blob). Chromium 161, Firefox 162 and WebKit 27.2.
+
+| Test | What it does |
+|---|---|
+| `amplify_down_practice_works` | Blocks everything but the page's own files, then goes from the tap to "Saved in this browser" |
+| `reload_keeps_it` | Same bytes after a reload, then two more entries in a line |
+| `storage_full_is_not_saved` | Room for the entry, not for the book. Chromium only |
+| `no_room_at_all_says_so` | Not even the first write fits. Chromium only |
+| `cut_during_save` | Closes the tab at 15 moments, on both sides of the write. Book and receipt are always both there or both absent, and the customer is there once |
+| `practice_never_sends` | Counts every request after the start: none |
+| `wrong_book_is_refused` | A wrong byte in the new row, in an old row, and in the kept book |
+| `every_letter_goes_through` | All 69 letters and signs the form allows, in capitals |
+| `second_tab_is_refused` | The second tab is told why |
+
+I broke the code in seven ways to see the tests fail: no hash check, no checker, a storage error ignored, book and receipt in two steps, no write at all, a request with the entry in it, and loading before the tap. All seven went red. The one without the checker passed at first, so I made that test stricter.
+
+These tests need browsers, so `pnpm test` does not run them, and CI does not run them yet.
+
+## Numbers
+
+Download: **916,102 bytes** with gzip. That is the emulator (501,023 and 30,681), the checker (212,744), SCCV with its book (159,716) and our code (about 12,000). The three big files are packed by us, so the size is the same on a host that does not pack WebAssembly.
+
+Middle of 3 starts and 9 saves, on an Apple M5 Pro, files from the same Mac:
+
+| Browser | Start | Save, 25 ms between letters | Save, as fast as it goes |
+|---|---:|---:|---:|
+| Chromium | 67 ms | 2,953 ms | 779 ms |
+| Firefox | 97 ms | 3,004 ms | 782 ms |
+| WebKit | 102 ms | 2,994 ms | 774 ms |
+| Chromium, held still 4 parts of 5 | about 475 ms | 4,866 ms | 3,360 ms |
+
+The last row is not exactly "4 times slower". The browser's own slowing does not reach a worker: a test sum in the worker took the same time with it. So the whole process was stopped and let go again many times a second. The same sum was then 5 to 7 times slower. With a gentler setting it was 3 times slower, and a save took 4,993 ms. The start time leaves out the download. No real phone was measured.
+
+## What it cannot do
+
+- Only a new customer. No change, undo or restore.
+- `AL` as a state is refused, because SCCV has a typing mistake in its own list. "S" for the buying group is refused, because it opens a second form.
+- Birthdays from 1900 to 1999 only. The old box has two digits for the year.
+- A postcode loses its zeros in front, because the old file keeps it as a number. The form shows this before Save.
+- The path "the old program said no" is written but was never seen with the real program, because our own form check stops such values first.
+- Safari may delete the data of a site that nobody visits for a week. We did not test that.
+
+## Licences
+
+SCCV is GPL-3.0 and js-dos is GPL-2.0. Both are separate, unchanged files with their licence and a link to their exact source on the offer card. Our own code talks to them by messages and memory. Whether that is enough for the MIT licence of this repo is the owner's decision. This is not legal advice.
+
+`python3 spikes/js-dos/build.py check` fails when a shipped file differs from the published one, or when the checker's Rust source has changed since the build.
+
+## A second home on GitHub Pages: a proposal, not turned on
+
+Amplify can stop the whole site at its request limit. Then a plain page elsewhere still works. Its build is the test page of this spike:
+
+```sh
+PRACTICE_SITE="$PWD/dist/practice" pnpm --filter web exec vite build -c test/local/vite.config.ts
+```
+
+It uses relative addresses, so it also works below `/1994-is-typing/`. For the workflow, save this as `.github/workflows/practice-pages.yml`:
+
+```yaml
+name: practice-pages
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: practice-pages
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: python3 spikes/js-dos/build.py check
+      - run: pnpm --filter web exec vite build -c test/local/vite.config.ts
+        env: { PRACTICE_SITE: "${{ github.workspace }}/dist/practice" }
+      - uses: actions/upload-pages-artifact@v5
+        with: { path: dist/practice }
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions: { pages: write, id-token: write }
+    environment: { name: github-pages, url: "${{ steps.page.outputs.page_url }}" }
+    steps:
+      - id: page
+        uses: actions/deploy-pages@v5
+```
+
+The owner's steps: in the repo settings choose Pages, source "GitHub Actions"; start the workflow by hand; open the page in a clean browser; then link it in the README. The workflow itself was never run.
