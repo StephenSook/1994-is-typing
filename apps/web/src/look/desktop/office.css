@@ -1,0 +1,130 @@
+/* The desktop of the old computer. Hard edges, one pixel letter, hard shadows. */
+.office { position: relative; min-width: 0; min-height: 0; overflow: hidden; color: var(--ink); font: 400 20px/24px 'Jersey 20', monospace; }
+.office p, .office h2, .office ul, .office ol, .office dl, .office dd, .office figure { margin: 0; padding: 0; }
+.office ul, .office ol { list-style: none; }
+.office button, .sheet button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; }
+
+/* Windows. The corner pixels are cut away, as if the frame was drawn by hand on a grid. */
+.win { position: absolute; left: 0; top: 0; max-width: calc(100% - 8px); outline: 0; }
+.win-frame { --n: 4px; background: var(--ink); padding: 2px; clip-path: polygon(var(--n) 0, calc(100% - var(--n)) 0, calc(100% - var(--n)) 2px, calc(100% - 2px) 2px, calc(100% - 2px) var(--n), 100% var(--n), 100% calc(100% - var(--n)), calc(100% - 2px) calc(100% - var(--n)), calc(100% - 2px) calc(100% - 2px), calc(100% - var(--n)) calc(100% - 2px), calc(100% - var(--n)) 100%, var(--n) 100%, var(--n) calc(100% - 2px), 2px calc(100% - 2px), 2px calc(100% - var(--n)), 0 calc(100% - var(--n)), 0 var(--n), 2px var(--n), 2px 2px, var(--n) 2px); }
+.win::before { content: ''; position: absolute; inset: 0; background: var(--ink); opacity: 0.28; transform: translate(4px, 4px); }
+.win[data-front]::before { opacity: 1; transform: translate(6px, 6px); }
+.win-frame { position: relative; }
+.win:focus-visible .win-frame { outline: 0; }
+.win:focus-visible::after { content: ''; position: absolute; inset: -5px; border: 3px solid var(--focus); outline: 2px solid var(--paper); pointer-events: none; }
+
+.win-bar { position: relative; display: flex; align-items: center; height: 30px; padding: 0 6px; gap: 8px; background: var(--paper); border-bottom: 2px solid var(--ink); cursor: grab; touch-action: none; user-select: none; }
+.win-bar:active { cursor: grabbing; }
+.win[data-front] .win-bar { background: linear-gradient(var(--ink) 2px, transparent 2px) 0 7px / 100% 4px content-box, var(--paper); background-clip: content-box, border-box; background-repeat: repeat-y, repeat; }
+.win[data-front] .win-bar { background: linear-gradient(var(--paper), var(--paper)) 0 0 / 100% 6px no-repeat, linear-gradient(var(--paper), var(--paper)) 0 100% / 100% 6px no-repeat, linear-gradient(90deg, var(--paper) 6px, transparent 6px calc(100% - 6px), var(--paper) calc(100% - 6px)), repeating-linear-gradient(var(--ink) 0 2px, var(--paper) 2px 4px); }
+.win-close { position: relative; flex: none; width: 18px; height: 18px; padding: 0; border: 2px solid var(--ink); background: var(--paper); box-shadow: 0 0 0 4px var(--paper); }
+.win-close::before { content: ''; position: absolute; inset: -15px; }
+.win-close:active { background: var(--ink); }
+.win-title { min-width: 0; margin: 0 auto; padding: 0 10px; height: 28px; border: 0; background: var(--paper); cursor: inherit; }
+.win-title h2 { font: inherit; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.win-close + .win-title { translate: -13px 0; }
+.win:not([data-front]) .win-title h2 { color: var(--soft); }
+.office button:focus-visible, .office input:focus-visible, .sheet button:focus-visible, .sheet input:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.win-body { background: var(--paper); }
+.win-empty { padding: 14px 16px 16px; color: var(--soft); text-wrap: pretty; }
+.office .win-empty { padding: 14px 16px 16px; }
+
+.win-buttons { display: flex; flex-wrap: wrap; gap: 10px; padding: 12px; }
+.win-buttons button { flex: 1; min-height: 44px; padding: 0 12px; border: 2px solid var(--ink); background: var(--paper); box-shadow: 2px 2px 0 var(--ink); white-space: nowrap; }
+.win-buttons button:active { transform: translate(2px, 2px); box-shadow: none; }
+.win-buttons button:disabled { border-style: dashed; color: var(--soft); box-shadow: none; cursor: default; transform: none; }
+@media (hover: hover) and (pointer: fine) { .win-buttons button:hover:not(:disabled) { background: var(--head); } }
+
+/* The old program */
+.program-glass { display: grid; place-items: center; padding: 8px 0; background: #000; }
+.program-foot { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 52px; padding: 0 12px; border-top: 2px solid var(--ink); }
+.program-foot > p { flex: none; }
+.bytes { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.bytes figcaption, .bytes-none { color: var(--soft); }
+.bytes-row { display: flex; overflow: hidden; }
+.bytes-row span { display: grid; width: 24px; justify-items: center; font-size: 20px; line-height: 20px; }
+.bytes-row b { font-weight: 400; min-height: 20px; white-space: pre; }
+.bytes-row i { font-style: normal; font-size: 20px; line-height: 18px; color: var(--soft); }
+.bytes-row span:nth-child(odd) { background: var(--head); }
+
+/* The line */
+.slips-list { padding: 6px 0; }
+.slips-list li { display: flex; justify-content: space-between; gap: 12px; padding: 5px 14px; min-height: 26px; }
+.slips-list li + li { border-top: 2px dotted color-mix(in srgb, var(--soft) 45%, transparent); }
+.slips-list span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.slips-list span:last-child { flex: none; color: var(--soft); }
+.slips-list li[data-state='typing'] { background: #ffe23d; color: #15181a; }
+.slips-list li[data-state='typing'] span:last-child { color: #15181a; }
+
+/* Shop files */
+.copies-scroll { max-height: 176px; overflow-y: auto; }
+.copies, .proof table { width: 100%; border-collapse: collapse; text-align: left; }
+.copies th, .proof th { font-weight: 400; }
+.copies thead, .proof thead { background: var(--head); }
+.copies th, .copies td { padding: 4px 6px; }
+.copies th:first-child { padding-left: 38px; }
+.copies td:first-child { padding-left: 12px; }
+.copies label { display: flex; align-items: center; gap: 10px; min-height: 28px; cursor: pointer; }
+.copies input { appearance: none; flex: none; width: 16px; height: 16px; margin: 0; border: 2px solid var(--ink); background: var(--paper); }
+.copies input:checked { box-shadow: inset 0 0 0 2px var(--paper), inset 0 0 0 8px var(--ink); }
+.copies tr[data-picked] { background: var(--head); }
+.copies thead tr { border-bottom: 2px solid var(--ink); }
+
+/* Learn a program */
+.learn { display: grid; grid-template-columns: 320px 1fr; gap: 16px; padding: 14px; }
+.learn-map { position: relative; width: 320px; height: 200px; background: #000; }
+.learn-map > i { position: absolute; box-shadow: 0 0 0 1px #000, 0 0 0 2px #fff; }
+.learn-map > i[data-on] { box-shadow: 0 0 0 1px #000, 0 0 0 4px #ffe23d; }
+.learn-words { margin: 8px 0 0 !important; }
+.learn-words button { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; min-height: 32px; padding: 2px 6px; border: 0; background: none; text-align: left; }
+.learn-words span:first-child { color: var(--soft); }
+.learn-words button[aria-pressed='true'] { background: var(--ink); color: var(--paper); }
+.learn-words button[aria-pressed='true'] span { color: inherit; }
+@media (hover: hover) and (pointer: fine) { .learn-words button:hover { background: var(--ink); color: var(--paper); } .learn-words button:hover span { color: inherit; } }
+@media (pointer: coarse) { .learn-words button { min-height: 44px; } }
+
+/* Proof */
+.proof th, .proof td { padding: 3px 8px; overflow-wrap: anywhere; }
+.proof th:first-child { padding-left: 14px; }
+.proof tbody th { color: var(--soft); white-space: nowrap; }
+.proof thead tr { border-bottom: 2px solid var(--ink); }
+.office .parts, .sheet .parts { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px 16px; padding: 10px 12px 12px; border-top: 2px solid var(--ink); }
+.proof table + .parts { margin-top: 6px !important; }
+.parts li { display: flex; align-items: center; gap: 12px; line-height: 20px; }
+.parts svg { flex: none; }
+
+.office .wont, .sheet .wont { padding: 6px 16px 14px; margin: 0; }
+.wont div { padding: 8px 0; }
+.wont div + div { border-top: 2px dotted color-mix(in srgb, var(--soft) 45%, transparent); }
+.wont dd { color: var(--soft); margin: 0; }
+
+/* Trash */
+.trash-in { display: grid; place-items: center; min-height: 132px; padding: 12px; }
+.trash-file { display: grid; justify-items: center; gap: 6px; padding: 8px; border: 0; background: none; max-width: 220px; }
+.office .trash > p, .sheet .trash > p { padding: 0 16px; text-align: center; min-height: 24px; }
+
+/* Icons on the desk */
+.icons { position: absolute; display: grid; }
+.office .icons { inset: auto auto 14px 10px; grid-template-columns: repeat(3, 106px); gap: 8px 0; }
+.icons button { display: grid; justify-items: center; gap: 4px; width: 100%; min-height: 80px; padding: 6px 2px; border: 0; background: none; }
+.icons button { align-content: start; }
+.icons span { max-width: 100px; box-sizing: border-box; padding: 0 5px; background: var(--paper); line-height: 20px; text-wrap: balance; }
+.icons button:active svg { transform: translateY(2px); }
+.icons button:focus-visible span { background: var(--ink); color: var(--paper); }
+@media (hover: hover) and (pointer: fine) { .icons button:hover span { background: var(--ink); color: var(--paper); } }
+
+/* Without the wide desk the icons stand in one row under the old program. */
+.flat:not([data-slab]) .icons { grid-template-columns: repeat(7, 92px); left: 8px; }
+.flat:not([data-slab]) .icons span { max-width: 90px; }
+
+@media (min-width: 1200px) and (max-width: 1419px) { .flat .office .icons { grid-template-columns: repeat(2, 92px); inset: 34px auto auto 6px; } .flat .office .icons span { max-width: 90px; } }
+
+/* The cat sleeps on the window that is warm. */
+.win-cat { position: absolute; right: 24px; bottom: calc(100% - 17px); z-index: 1; padding: 0; border: 0; background: none; line-height: 0; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .trash-file[data-back] { animation: back 420ms cubic-bezier(0.23, 1, 0.32, 1); }
+  .win { animation: win-open 160ms cubic-bezier(0.23, 1, 0.32, 1); }
+}
+@keyframes back { from { transform: translateY(-90px) rotate(-9deg); opacity: 0; } }
+@keyframes win-open { from { opacity: 0; scale: 0.97; } }
