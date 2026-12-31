@@ -39,8 +39,8 @@ export function FilesWindow({ state }: { state: DeskState }) {
         </table>
       </div>
       <div className="win-buttons">
-        {/* With one copy there is nothing to go back to. */}
-        {restore && copies.length > 1 && <button type="button" disabled={rev === head} onClick={() => setAsking(true)}>{t('buttonRestore')}</button>}
+        {/* With one copy there is nothing to go back to. A button that is only quiet keeps the keyboard, a disabled one loses it. */}
+        {restore && copies.length > 1 && <button type="button" aria-disabled={rev === head} onClick={() => { if (rev !== head) setAsking(true); }}>{t('buttonRestore')}</button>}
         {download && file && <button type="button" onClick={() => download(file)}>{t('buttonDownload')} <bdi dir="ltr">{file}</bdi></button>}
       </div>
       <p className="win-note">{t(local ? 'practiceBook' : 'downloadLater')}</p>

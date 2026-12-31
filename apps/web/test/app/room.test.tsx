@@ -5,7 +5,7 @@ import { sccv } from '../../src/app/programs/sccv';
 import { disksOf, lettersTyped, newReceipt, papersOf, powerOf, printed, receiptIds } from '../../src/desk/roomFacts';
 import { carry, framed, wayAt } from '../../src/desk/way';
 import { job, machine, receiptFor, screen, snapshot } from '../../src/draft-assets/recorded';
-import { loadWords } from '../../src/words';
+import { languages, loadWords } from '../../src/words';
 import { ID, maria, mine, openPage } from './open-page';
 
 const { t } = await loadWords('en');
@@ -50,9 +50,22 @@ describe('the room shows only what is true', () => {
 
   it('every number on the paper is a number of the receipt, and a check that failed is not printed', () => {
     const lines = printed(receipt(), sccv, t);
-    expect(lines).toEqual(['Receipt 2', 'Our check.', 'Not the', "program's bill.", '', 'S.C.C.V.', 'CVBCLIEN.DBF', 'Rows 22 > 23', '', 'Screen matches (7/7)', 'File matches (7/7)', 'Row count matches']);
-    expect(printed({ ...receipt(), rowsAfter: 22 }, sccv, t)).not.toContain('Row count matches');
+    expect(lines).toEqual(['Receipt 2', 'Our check.', 'Not the', "program's bill.", '', 'S.C.C.V.', 'CVBCLIEN.DBF', 'Rows 22 > 23', '', 'Screen matches', '(7/7)', 'File matches', '(7/7)', 'Row count', 'matches', '', '']);
+    expect(printed({ ...receipt(), rowsAfter: 22 }, sccv, t)).not.toContain('Row count');
     expect(printed(undefined, sccv, t)).toEqual([]);
+  });
+
+  // A window of 1280 or 1440 cuts the paper off at its right side. 15 letters are in the picture at both, measured on it.
+  it.each(languages)('every line of the paper is short enough to be seen, and its last line comes out of the printer, in %s', async (lang) => {
+    const { t: say } = await loadWords(lang);
+    const hidden = { ...receipt(), fields: receipt().fields.map((f, i) => (i ? f : { ...f, shown: undefined, notSeenOnScreen: true })) };
+    for (const slip of [receipt(), hidden, { ...receipt(), place: 'practice' }] as Parameters<typeof printed>[0][]) for (const name of ['S.C.C.V.', 'D H Cash Register', 'Konzessionsverwaltungsprogramm']) {
+      const lines = printed(slip, { ...sccv, name }, say);
+      expect(lines.length).toBeGreaterThan(8);
+      expect(lines.filter((line) => [...line].length > 15)).toEqual([]);
+      expect(lines.join('').replace(/\s/g, ''), 'no letter is lost').toContain(name.replace(/\s/g, ''));
+      expect(lines.slice(-2), 'the printer pushes the last line up into the light').toEqual(['', '']);
+    }
   });
 
   it('a computer that is not there is not a power cut', () => {
@@ -159,15 +172,15 @@ describe('the page with its room', () => {
     expect(says()).toContain(new Date().toLocaleDateString('en', { weekday: 'long' }));
   });
 
-  it('on a phone the four strips open the shop files and the receipt, and nobody has to sit down', async () => {
+  it('on a phone the four strips open the shop files and the proof, and nobody has to sit down', async () => {
     size(390, 844);
     vi.stubGlobal('IntersectionObserver', class { private readonly see: (e: { isIntersecting: boolean }[]) => void; constructor(see: (e: { isIntersecting: boolean }[]) => void) { this.see = see; } observe() { this.see([{ isIntersecting: true }]); } disconnect() { /* nothing to stop */ } });
     try {
       await openPage();
       await waitFor(() => expect(document.querySelector('.under-room .tapes')).not.toBeNull());
       const row = () => [...document.querySelectorAll('.under-room .tapes button')].map((b) => b.textContent);
-      expect(row()).toEqual(['Shop files', 'Receipt', 'Night', 'Power']);
-      for (const [strip, title] of [['Shop files', 'Shop files'], ['Receipt', 'Proof']] as const) {
+      expect(row()).toEqual(['Shop files', 'Proof', 'Night', 'Power']);
+      for (const [strip, title] of [['Shop files', 'Shop files'], ['Proof', 'Proof']] as const) {
         fireEvent.click([...document.querySelectorAll('.under-room .tapes button')].find((b) => b.textContent === strip)!);
         fireEvent.click(within(page.getByRole('dialog', { name: title })).getByRole('button', { name: 'Close' }));
       }

@@ -33,6 +33,17 @@ test.describe('printed report', () => {
     await expect(page.getByText(/Files never leave/)).toContainText(numbers.fileCells.toLocaleString('en-US'));
     await expect(page.locator('tr[data-state]')).toHaveCount(5);
     await expect(page.getByText('The old program said no')).toBeVisible();
+    const corrected = page.locator('#corrected > li');
+    await expect(corrected).toHaveCount(numbers.corrected.length);
+    for (const [i, c] of numbers.corrected.entries()) {
+      for (const words of [c.about, c.date, c.before, c.now]) await expect(corrected.nth(i)).toContainText(words);
+      await expect(corrected.nth(i).getByRole('link', { name: 'change ' + c.commit })).toBeVisible();
+    }
+    for (const p of numbers.troubles) {
+      const own = page.locator('#troubles').getByRole('region', { name: p.name });
+      for (const s of [...p.wrong, ...p.untried]) await expect(own.getByRole('listitem').filter({ hasText: s.text }).getByLabel(s.source.file + ', line ' + s.source.line, { exact: true })).toBeVisible();
+    }
+    for (const r of numbers.receipts) await expect(page.locator('#receipts tbody tr').filter({ hasText: r.what }).locator('td')).toHaveText([r.receipt, r.kept]);
     expect(await page.locator('body').evaluate(body => body.scrollWidth <= window.innerWidth)).toBe(true);
   });
 });

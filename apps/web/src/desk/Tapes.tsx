@@ -7,7 +7,7 @@ export interface TapesProps {
   sound: boolean;
   onSound: (on: boolean) => void;
   onSit: () => void;
-  /** On a phone nobody sits down: the old program is already at the top, and the sound is in the bar. The room opens the shop files and the receipt instead. */
+  /** On a phone nobody sits down: the old program is already at the top, and the sound is in the bar. The room opens the shop files and the proof instead. The entry above has a button with the word Receipt, so this one has the name of its window. */
   onLook?: (window: 'files' | 'proof') => void;
   /** Missing while there is no running computer to cut off. */
   onCut?: () => void;
@@ -20,7 +20,7 @@ export function Tapes({ night, onNight, sound, onSound, onSit, onLook, onCut, pl
   return (
     <div className="tapes" style={place}>
       {onLook
-        ? <><button type="button" onClick={() => onLook('files')}><span>{t('windowFiles')}</span></button><button type="button" onClick={() => onLook('proof')}><span>{t('receipt')}</span></button></>
+        ? <><button type="button" onClick={() => onLook('files')}><span>{t('windowFiles')}</span></button><button type="button" onClick={() => onLook('proof')}><span>{t('windowProof')}</span></button></>
         : <button type="button" data-tape="sit" onClick={onSit}><span>{t('buttonSit')}</span></button>}
       <button type="button" aria-pressed={night} onClick={() => onNight(!night)}><span>{t('buttonNight')}</span></button>
       {!onLook && <button type="button" aria-pressed={sound} onClick={() => onSound(!sound)}><span>{t('buttonSound')}</span></button>}
