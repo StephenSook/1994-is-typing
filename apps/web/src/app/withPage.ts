@@ -5,8 +5,9 @@ import { boxNow, type Now } from './now';
 
 /** What changes for the whole page when the machine said something new. */
 export function withPage(before: Now, page: Page, form: Form): Partial<Now> {
-  // A book that went to another version can have undone an entry, so an old answer of the database counts no more.
-  const answers = before.page && before.page.headRev !== page.headRev ? new Map<string, JobInSnapshot>() : before.answers;
+  // A book that went to another version can have undone an entry, so an old answer of the database counts no more. The first picture of a
+  // shop is such a change too: nobody knows which book the answers from before it were about.
+  const answers = before.page?.headRev !== page.headRev ? new Map<string, JobInSnapshot>() : before.answers;
   const box = boxNow({ ...before, page });
   const at = box && form.fields.find((f) => f.key === box.key)?.box.at;
   return {
