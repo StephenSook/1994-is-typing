@@ -188,6 +188,8 @@ class Day(private val context: Context, val seed: Long, private val talk: Boolea
         snapshot(shop.shot)
     }
 
+    /** A test can hold a question back here. */
+    var slow: suspend (name: String) -> Unit = {}
     private suspend fun called(name: String, body: JsonElement, fuse: Fuse): Reply {
         if (fuse.dead || offline) throw IOException("offline")
         val ask = body as? JsonObject ?: JsonObject(emptyMap())
@@ -199,6 +201,7 @@ class Day(private val context: Context, val seed: Long, private val talk: Boolea
             if (out[text("request_id")] == true) fail("C an undo went out again without a question")
             out[text("request_id")] = true
         }
+        slow(name)
         if (how == Bad.CallLost) { saw("lost call"); throw IOException("lost") }
         if (how == Bad.Broken) return Reply(503, "")
         val answer = answer(name, ask, ::text, how)

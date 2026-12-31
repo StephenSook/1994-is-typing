@@ -2,6 +2,7 @@ package typing1994
 
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
+import kotlinx.coroutines.CompletableDeferred
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -16,6 +17,7 @@ import typing1994.contract.JobKind
 import typing1994.contract.RecordRow
 import typing1994.logic.Found
 import typing1994.logic.Link
+import typing1994.logic.Mine
 import typing1994.logic.Reader
 import typing1994.contract.JobState
 import typing1994.logic.Stake
@@ -78,6 +80,41 @@ class PromiseAppTest {
         day.rest()
         assertEquals(2, now.mine.size)
         assertFalse(phone.mayDouble)
+    }
+
+    private var reads = 0
+    /** The shop does not know the number any more, and its answers come only when the test lets them go. */
+    private fun setAside(): Pair<Mine, List<CompletableDeferred<Unit>>> {
+        val id = save()
+        settle(id, ModelShop.End.Unsure)
+        day.here!!.work.clear()
+        val gates = List(2) { CompletableDeferred<Unit>() }
+        day.slow = { name -> if (name == "read_job") gates.getOrNull(reads++)?.await() }
+        // Its words may go once more: the shop itself says that it has no such number.
+        day.warned["ANN"] = 1
+        day.saving = day.wishes.getValue(id)
+        return entry(id) to gates
+    }
+    private fun took() { for (one in now.mine) if (one.id !in day.wishes) day.wishes[one.id] = day.saving!! }
+
+    @Test fun `two taps on try again are one new entry`() {
+        val (entry, gates) = setAside()
+        phone.tryAgain(entry); phone.tryAgain(entry); day.rest()
+        assertEquals("the first tap has taken the place before the shop is asked", 1, reads)
+        gates.forEach { it.complete(Unit) }; day.rest()
+        took()
+        assertEquals("the first one and one more", 2, now.mine.size)
+    }
+    @Test fun `a second tap from before makes no new entry when the old one is opened again`() {
+        val (entry, gates) = setAside()
+        phone.tryAgain(entry); phone.tryAgain(entry); day.rest()
+        gates[0].complete(Unit); day.rest()
+        took()
+        day.slow = {}
+        phone.show(entry.id); day.rest()
+        gates[1].complete(Unit); day.rest()
+        took()
+        assertEquals(2, now.mine.size)
     }
 
     /** What the machine says about a job, as the shop has it too. */
