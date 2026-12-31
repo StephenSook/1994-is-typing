@@ -2,7 +2,7 @@
 import type { Key } from './en';
 
 export default {
-  title: "Est-ce que ça marchera dans ma boutique ?",
+  title: "Ça marchera dans ma boutique ?",
   lead: "Déposez ici le dossier de votre vieux programme et répondez à quelques questions. Les fichiers sont lus sur cet ordinateur. Rien n'est envoyé.",
   folder: "Le dossier de votre programme",
   folderNote: "Prenez une copie. Jusqu'à {limit}.",

@@ -139,6 +139,7 @@ export default {
     windowProof: "Comprovação",
     howKnow: "Como vocês sabem?",
     windowLimits: "Não funciona se",
+    fitAsk: "Vai funcionar na minha loja?",
     windowTrash: "Lixeira",
     windowRecent: "O que acabou de acontecer",
     windows: "Janelas",
