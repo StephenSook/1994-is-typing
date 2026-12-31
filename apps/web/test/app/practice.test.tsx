@@ -177,6 +177,44 @@ describe('the page while the copy runs', () => {
     expect(document.querySelector('.last'), 'the old entries are gone with their book').toBeNull();
   });
 
+  it('"Try again" in the practice copy keeps the number, so no entry can get in twice', async () => {
+    const { engine, started, store } = await openOff();
+    await write();
+    await user.click(button(START));
+    await started();
+    await user.selectOptions(page.getByRole('combobox', { name: 'State' }), 'SP');
+    await user.click(button('Save'));
+    await waitFor(() => expect(engine.saved).toHaveLength(1));
+    await engine.say('set_aside', { reason: 'storage_closed' });
+    await user.click(button('Try again'));
+    await waitFor(() => expect(engine.saved).toHaveLength(2));
+    expect(engine.saved[1]).toEqual(engine.saved[0]);
+    expect(store.get().mine).toHaveLength(1);
+  });
+
+  it('an entry that could not be written down at first goes in under its own number when it can', async () => {
+    const engine = standIn();
+    let shut = true;
+    const real = engine.open.getMockImplementation()!;
+    engine.open.mockImplementation(async (options) => {
+      const practice = await real(options);
+      return { ...practice, save: (...tap) => (shut ? Promise.reject(Object.assign(Error('closed'), { why: 'closed' })) : practice.save(...tap)) };
+    });
+    const { started, store, session } = await openOff(engine);
+    await write();
+    await user.click(button(START));
+    await started();
+    await user.selectOptions(page.getByRole('combobox', { name: 'State' }), 'SP');
+    await user.click(button('Save'));
+    await waitFor(() => expect(store.get().practice).toBe('closed'));
+    shut = false;
+    await user.click(button('Try again'));
+    await waitFor(() => expect(engine.saved).toHaveLength(1));
+    expect(session.practice().waiting(), 'nothing is left that a reload would send once more').toEqual([]);
+    expect(engine.saved[0]!.id).toBe(session.practice().mine()[0]!.id);
+    expect(store.get().practice).toBe('open');
+  });
+
   it('an entry that this browser cannot remember is not typed, and the next one is never shown with its receipt', async () => {
     const room = { full: false };
     const { engine, started, session } = await openOff(standIn(), { room });

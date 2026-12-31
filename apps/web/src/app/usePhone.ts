@@ -163,7 +163,13 @@ export function usePhone({ store, now, session, line, practise, form, program, w
       practise(newBook);
     },
     changeIt: () => entry && fresh(draftOf(entry)),
-    tryAgain() { if (entry) { numbers.start('add_another'); post({ ...entry, id: numbers.save(), taken: undefined, tried: undefined, seen: undefined, noted: undefined, sample: undefined }); } },
+    tryAgain() {
+      if (!entry) return;
+      // The practice book itself knows what it has under this number, so there the same one is tried again. A shop needs a new number.
+      if (practising(now)) return void run((l) => l.send(entry));
+      numbers.start('add_another');
+      post({ ...entry, id: numbers.save(), taken: undefined, tried: undefined, seen: undefined, noted: undefined, sample: undefined });
+    },
     /** Asks what became of it. The number stays, so it can never go in twice. */
     askAgain: () => entry && void run((l) => l.ask(entry.id)),
     keepMine: () => entry && void run((l) => l.keepMine(entry)).then((next) => { if (next) setShown(next); }),

@@ -36,7 +36,7 @@ export async function openPracticeLine({ session, now, form: whole, newBook, ope
       if (problem) now.set({ failed: new Map(now.get().failed).set(entry.id, problem.code) });
       session.sent(entry.id);
       session.mark(entry.id, { taken: true, shopId: book.shopId });
-      now.set({ mine: session.mine() });
+      now.set({ mine: session.mine(), practice: 'open' });
     } catch (error) {
       const why = whyNot(error);
       if (why !== 'full' && why !== 'closed') throw error;
