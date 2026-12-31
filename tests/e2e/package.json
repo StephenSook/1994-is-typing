@@ -1,0 +1,20 @@
+{
+  "name": "e2e",
+  "version": "1.0.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "types": "tsc -p .",
+    "page": "node page.ts",
+    "serve": "node server/main.ts",
+    "e2e": "playwright test"
+  },
+  "dependencies": {
+    "@1994/contract": "workspace:*"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.66.1"
+  }
+}

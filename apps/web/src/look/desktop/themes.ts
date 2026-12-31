@@ -1,10 +1,11 @@
 import type { CSSProperties } from 'react';
+import type { Key } from '../../words';
 
 // Colours for the desktop around the old program. The program's own colours are never touched.
 // The pattern of each desk is something flat from a shop: a wall board, account paper, carbon copies, a drawing, the lamp at night.
 export interface Theme {
   key: string;
-  name: string;
+  name: Key;
   paper: string;
   ink: string;
   /** Second ink, for lines of less weight. Still 4.5 to 1 on paper. */
@@ -21,23 +22,23 @@ export interface Theme {
 
 export const THEMES = [
   {
-    key: 'shop', name: 'Shop', paper: '#fdfdfa', ink: '#12263f', soft: '#4a5a6d', head: '#e4efed', desk: '#86b8b3', focus: '#0b3fae',
+    key: 'shop', name: 'themeShop', paper: '#fdfdfa', ink: '#12263f', soft: '#4a5a6d', head: '#e4efed', desk: '#86b8b3', focus: '#0b3fae',
     pattern: 'radial-gradient(circle at 50% 50%, #75aaa5 0 2px, transparent 2.5px) 0 0 / 20px 20px',
   },
   {
-    key: 'ledger', name: 'Ledger', paper: '#fffffb', ink: '#1c3a29', soft: '#4b6353', head: '#e3f0e1', desk: '#cfe3cd', focus: '#0b3fae',
+    key: 'ledger', name: 'themeLedger', paper: '#fffffb', ink: '#1c3a29', soft: '#4b6353', head: '#e3f0e1', desk: '#cfe3cd', focus: '#0b3fae',
     pattern: 'repeating-linear-gradient(#cfe3cd 0 24px, #e6f1e2 24px 48px)',
   },
   {
-    key: 'carbon', name: 'Carbon copy', paper: '#fff8f8', ink: '#3d2347', soft: '#6c4f75', head: '#fbe3e8', desk: '#e9b7c3', focus: '#0b3fae',
+    key: 'carbon', name: 'themeCarbon', paper: '#fff8f8', ink: '#3d2347', soft: '#6c4f75', head: '#fbe3e8', desk: '#e9b7c3', focus: '#0b3fae',
     pattern: 'repeating-linear-gradient(135deg, #e9b7c3 0 10px, #e4adbb 10px 20px)',
   },
   {
-    key: 'blueprint', name: 'Blueprint', paper: '#f2f7ff', ink: '#0f2f5e', soft: '#45608a', head: '#dbe8fb', desk: '#2a5a9c', focus: '#0b3fae',
+    key: 'blueprint', name: 'themeBlueprint', paper: '#f2f7ff', ink: '#0f2f5e', soft: '#45608a', head: '#dbe8fb', desk: '#2a5a9c', focus: '#0b3fae',
     pattern: 'linear-gradient(#3767a8 1px, transparent 1px) 0 0 / 20px 20px, linear-gradient(90deg, #3767a8 1px, transparent 1px) 0 0 / 20px 20px',
   },
   {
-    key: 'night', name: 'Night shift', paper: '#1c1710', ink: '#ffbf5e', soft: '#c9964a', head: '#33291a', desk: '#0e0b07', focus: '#8fc2ff', cat: ['#4d3c20', '#75592a'],
+    key: 'night', name: 'themeNight', paper: '#1c1710', ink: '#ffbf5e', soft: '#c9964a', head: '#33291a', desk: '#0e0b07', focus: '#8fc2ff', cat: ['#4d3c20', '#75592a'],
     pattern: 'radial-gradient(circle at 50% 50%, #241c10 0 2px, transparent 2.5px) 0 0 / 20px 20px',
   },
 ] as const satisfies readonly Theme[];

@@ -113,6 +113,8 @@ describe('both screens', () => {
     const css = text('../../src/look/room/room.css');
     const part = /img \{ left: ([\d.]+)%; top: ([\d.]+)%; width: ([\d.]+)%; height: ([\d.]+)%/.exec(css)!.slice(1).map(Number);
     [(PHONE_CUT.x - PICTURE.x) / PICTURE.width, (PHONE_CUT.y - PICTURE.y) / PICTURE.height, PHONE_CUT.width / PICTURE.width, PHONE_CUT.height / PICTURE.height].forEach((want, i) => { expect(part[i]).toBeCloseTo(want * 100, 3); });
+    // A page that is read from the right obeys the right edge and not the left one, unless there is none.
+    expect(css).toMatch(/img \{ left: 23[^}]*right: auto/);
     expect(text('../../../../art/build.sh')).toContain(`-crop ${PHONE_CUT.width * 2}x${PHONE_CUT.height * 2}+${(PHONE_CUT.x - PICTURE.x) * 2}+${(PHONE_CUT.y - PICTURE.y) * 2} `);
   });
 
@@ -149,10 +151,10 @@ describe('room.css', () => {
   };
 
   it('puts the first picture where the script will put it', () => {
-    const steps = [...css.matchAll(/@container \(min-width: (\d+)px\) and \(min-height: (\d+)px\) \{ \.backroom-stage \{ --step: ([\d.]+)px/g)].map((m) => m.slice(1).map(Number) as [number, number, number]);
+    const steps = [...css.matchAll(/@container \(min-width: (\d+)px\) and \(min-height: (\d+)px\) \{ \.backroom-stage, \.on-picture \{ --step: ([\d.]+)px/g)].map((m) => m.slice(1).map(Number) as [number, number, number]);
     expect(steps.length).toBe(3);
-    const stage = block('.backroom-stage {');
-    const wide = block('.backroom-picture {');
+    const stage = block('.backroom-stage, .on-picture {');
+    const wide = block('.backroom-picture, .on-picture {');
     const narrow = css.slice(css.indexOf('@container (max-width: 1099.98px)')).split('}')[0]!;
     const phone = css.slice(css.indexOf('@container (max-width: 767.98px)'));
     for (const [w, h] of [...JUDGED, [390, 446], [767, 900], [1280, 720], [1024, 768], [768, 1024], [390, 844], [1100, 700], [3840, 2160], [3840, 2400], [1728, 1000], [2000, 1200]] as const) {

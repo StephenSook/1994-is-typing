@@ -1,5 +1,1 @@
 body { margin: 0; background: #fff; }
-.site { display: grid; grid-template-columns: minmax(0, 1fr); }
-.site h1 { margin: 0; padding: 10px 20px; background: #1c1e1b; color: #fff; font: 560 1rem/1.375rem 'Instrument Sans Variable', system-ui, sans-serif; }
-.site-screen { background: #000; display: grid; place-items: center; overflow: hidden; }
-@media (min-width: 700px) { .site { grid-template-columns: auto minmax(0, 390px); height: 100vh; grid-template-rows: auto 1fr; } .site h1 { grid-column: 1 / -1; } }

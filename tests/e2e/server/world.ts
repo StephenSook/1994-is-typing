@@ -1,0 +1,337 @@
+// One pretend shop for one test: its line, its records, its machine and its old screen. It speaks the contract and nothing else.
+import { randomUUID } from 'node:crypto';
+import { CloudJob, ClientMessage, LiveEvent, type DoorAnswer, type JobInSnapshot, type Key, type ReceiptView, type RecordRow } from '@1994/contract';
+import { customer, hex, inBox, say, screen, TABLE, write, type Picture } from './program.ts';
+
+const HOUR = 3600000;
+const SHA = 'a'.repeat(64);
+const b64 = (bytes: Uint8Array) => Buffer.from(bytes).toString('base64');
+const { fields } = customer;
+
+/** What a test can choose. */
+export interface Rules {
+  door: 'aws' | 'full' | 'off' | 'old_app' | 'lost' | 'ended';
+  /** Milliseconds from the first ask to the first picture. */
+  start: number;
+  /** Milliseconds for each letter. */
+  letter: number;
+  /** What the check says about the next entries. */
+  end: 'saved' | 'refused' | 'conflict' | 'unsure' | 'set_aside';
+  /** Stops before the check, until the test lets it go on. */
+  hold: boolean;
+  /** The database does not answer. */
+  database: 'on' | 'off';
+}
+const RULES: Rules = { door: 'aws', start: 300, letter: 12, end: 'saved', hold: false, database: 'on' };
+type Body = LiveEvent extends infer E ? (E extends unknown ? Omit<E, 'shopId' | 'fence' | 'seq'> : never) : never;
+export interface Page { send: (event: LiveEvent) => void; close: () => void; seq: number }
+
+const wait = (ms: number) => new Promise<void>((go) => { setTimeout(go, ms); });
+
+export class World {
+  rules = { ...RULES };
+  readonly shopId = randomUUID();
+  readonly credential = randomUUID() + randomUUID();
+  endsAt = new Date(Date.now() + HOUR).toISOString();
+  opened = 0;
+  /** Everything the page asked for, so a test can count it. */
+  readonly asked: string[] = [];
+  readonly pressed: Key[] = [];
+  private jobs = new Map<string, JobInSnapshot>();
+  private bodies = new Map<string, CloudJob>();
+  private pages = new Set<Page>();
+  private records: RecordRow[] = [];
+  private rows = 22;
+  private rev = 1;
+  private head = 1;
+  private fence = 1;
+  private frame = 1;
+  private picture: Picture = screen('main-menu');
+  private power: 'on' | 'stopped' | 'starting' = 'on';
+  private paused = false;
+  private person: { jobId: string; lease: number; until: string } | undefined;
+  private started = 0;
+  private running = false;
+  private cuts = new Map<string, 'asked' | 'stopped' | 'starting' | 'ready' | 'failed'>();
+  private previews = new Map<string, string>();
+
+  // ---------- the database ----------
+
+  open() { this.opened++; return { shopId: this.shopId, guestCredential: this.credential, endsAt: this.endsAt }; }
+
+  call(name: string, args: Record<string, unknown>): unknown {
+    this.asked.push(name);
+    if (name === 'open_guest_shop') return this.open();
+    if (args.guest_credential !== this.credential) throw Error('not your shop');
+    switch (name) {
+      case 'add_job': return this.add(CloudJob.parse(args.job));
+      case 'read_job': { const job = this.jobs.get(String(args.job_id)); if (!job) throw Error('no such job'); return this.answer(job); }
+      case 'find_records': return this.records.filter((r) => [r.key, ...Object.values(r.values)].some((v) => v.toUpperCase().includes(String(args.query).toUpperCase())));
+      case 'take_keyboard': return this.queue(String(args.request_id), 'desk');
+      case 'preview_undo': return this.preview(String(args.target_job_id), Number(args.expected_head));
+      case 'request_undo': return this.queue(String(args.request_id), 'undo', this.previews.get(String(args.preview_id)));
+      case 'restore_copy': return this.queue(String(args.request_id), 'restore', String(args.rev));
+      case 'keep_mine': {
+        const before = this.bodies.get(String(args.job_id));
+        if (!before || before.kind !== 'edit') throw Error('nothing to keep');
+        return this.add({ ...before, id: String(args.request_id), editsRow: { ...before.editsRow, rowVersion: Number(args.row_version), seenHash: String(args.seen_hash) } });
+      }
+      default: throw Error('no such call');
+    }
+  }
+
+  private answer = (job: JobInSnapshot) => job;
+
+  private add(body: CloudJob): JobInSnapshot {
+    const old = this.jobs.get(body.id);
+    if (old) return old;
+    this.bodies.set(body.id, body);
+    return this.queue(body.id, body.kind);
+  }
+
+  private targets = new Map<string, string>();
+  private queue(id: string, kind: JobInSnapshot['kind'], target?: string): JobInSnapshot {
+    if (target) this.targets.set(id, target);
+    const ahead = [...this.jobs.values()].filter((j) => ['waiting', 'typing', 'checking'].includes(j.state)).length;
+    const job: JobInSnapshot = { id, kind, state: 'waiting', stateVersion: 1, queuePosition: ahead };
+    this.jobs.set(id, job);
+    // The machine hears of a new entry a moment after the database has it.
+    setTimeout(() => { this.tellJob(job); void this.work(); }, 30);
+    return job;
+  }
+
+  private preview(target: string, expectedHead: number) {
+    const receipt = this.jobs.get(target)?.receipt;
+    const previewId = randomUUID();
+    this.previews.set(previewId, target);
+    const after = Object.fromEntries((receipt?.fields ?? []).map((f) => [f.key, f.found ?? '']));
+    return { previewId, targetJobId: target, expectedHead, gone: [{ file: 'CVBCLIEN.DBF', rowNumber: this.rows, key: String(900 + this.rows), before: null, after, beforeBytes: null, afterBytes: null }], laterJobs: this.head - (receipt?.rev ?? this.head), endsAt: this.endsAt };
+  }
+
+  // ---------- the gate ----------
+
+  async door(url: string): Promise<{ status: number; answer: DoorAnswer | { error: string } }> {
+    this.asked.push('door');
+    this.started ||= Date.now();
+    const { door, start } = this.rules;
+    if (door === 'lost') return { status: 500, answer: { error: 'broken' } };
+    if (door === 'ended') return { status: 404, answer: { error: 'no shop' } };
+    if (door === 'full' || door === 'off') return { status: 503, answer: { source: 'practice', reason: door } };
+    if (door === 'old_app') return { status: 426, answer: { source: 'old_app' } };
+    const left = this.started + start - Date.now();
+    if (left > 1000) return { status: 202, answer: { source: 'starting', waitingFor: 'machine', retryAfterSeconds: 1 } };
+    if (left > 0) await wait(left);
+    return { status: 200, answer: { source: 'aws', url, token: 'only-for-this-test', port: 8080, sees: 'everything', endsAt: this.endsAt } };
+  }
+
+  cut(): string {
+    this.asked.push('cut');
+    const id = randomUUID();
+    this.cuts.set(id, 'asked');
+    void this.powerCut(id);
+    return id;
+  }
+  cutState = (id: string) => this.cuts.get(id);
+
+  private async powerCut(id: string) {
+    await wait(250);
+    this.power = 'stopped';
+    this.tell({ t: 'power', state: 'stopped' });
+    this.cuts.set(id, 'stopped');
+    this.dropPages();
+    await wait(900);
+    this.cuts.set(id, 'starting');
+    this.power = 'starting';
+    this.fence++;
+    await wait(900);
+    this.power = 'on';
+    this.running = false;
+    this.picture = screen('main-menu');
+    this.cuts.set(id, 'ready');
+    this.tell({ t: 'power', state: 'on' });
+    this.tellScreen();
+    void this.work();
+  }
+
+  // ---------- the socket ----------
+
+  join(page: Page) { this.pages.add(page); this.snapshot(page); }
+  leave(page: Page) { this.pages.delete(page); }
+  dropPages() { for (const page of [...this.pages]) page.close(); }
+
+  hear(page: Page, text: string) {
+    const message = ClientMessage.parse(JSON.parse(text));
+    if (message.t === 'here') return this.to(page, { t: 'here' });
+    this.asked.push(message.t);
+    if (message.t === 'need_snapshot') this.snapshot(page);
+    if (message.t === 'need_full_screen') this.to(page, this.full());
+    if (message.t === 'press' && message.lease === this.person?.lease) this.press(message.press);
+    if (message.t === 'give_keyboard' && message.lease === this.person?.lease) this.giveBack();
+  }
+
+  private to(page: Page, body: Body) { page.send(LiveEvent.parse({ ...body, shopId: this.shopId, fence: this.fence, seq: ++page.seq })); }
+  private tell(body: Body) { for (const page of this.pages) this.to(page, body); }
+  private full = (): Body => ({ t: 'screen', full: true, frame: this.frame, rows: 25, cols: 80, cells: b64(this.picture.cells), colours: b64(this.picture.colours), cursor: this.picture.cursor, table: TABLE });
+
+  private snapshot(page: Page) {
+    this.to(page, { t: 'snapshot', headRev: this.head, eventNo: 1, power: this.power, paused: this.paused, jobs: [...this.jobs.values()] });
+    this.to(page, this.full());
+    this.to(page, this.holder());
+  }
+  private holder(): Body {
+    return this.person ? { t: 'keyboard', holder: 'person', mine: true, ...this.person } : { t: 'keyboard', holder: 'driver', mine: false };
+  }
+
+  private show(next: Picture) {
+    const before = this.picture;
+    this.picture = next;
+    this.frame++;
+    const row = (p: Uint8Array, r: number) => p.subarray(r * 80, r * 80 + 80);
+    const changed = Array.from({ length: 25 }, (_, r) => r).filter((r) => b64(row(before.cells, r)) !== b64(row(next.cells, r)) || b64(row(before.colours, r)) !== b64(row(next.colours, r)));
+    this.tell({ t: 'screen', full: false, frame: this.frame, baseFrame: this.frame - 1, changed: changed.map((r) => ({ row: r, cells: b64(row(next.cells, r)), colours: b64(row(next.colours, r)) })), cursor: next.cursor });
+  }
+  private tellScreen() { this.frame++; this.tell(this.full()); }
+
+  private tellJob(job: JobInSnapshot) {
+    const { queuePosition, ...rest } = job;
+    this.tell({ t: 'job', headRev: this.head, ...rest, ...(job.state === 'waiting' && { queuePosition }) } as Body);
+  }
+  private move(id: string, state: JobInSnapshot['state'], more: Partial<JobInSnapshot> = {}) {
+    const { queuePosition: _, ...job } = this.jobs.get(id)!;
+    const next = { ...job, ...more, state, stateVersion: job.stateVersion + 1 } as JobInSnapshot;
+    this.jobs.set(id, next);
+    this.tellJob(next);
+  }
+
+  // ---------- the machine ----------
+
+  /** Types the waiting entries, one after another. */
+  private async work() {
+    if (this.running || this.power !== 'on' || this.person || this.paused) return;
+    const next = [...this.jobs.values()].find((j) => j.state === 'waiting' || j.state === 'typing' || j.state === 'checking');
+    if (!next) return;
+    this.running = true;
+    const { fence } = this;
+    if (next.kind === 'desk') this.lend(next.id);
+    else if (next.kind === 'undo' || next.kind === 'restore') this.goBack(next);
+    else await this.type(next.id);
+    if (this.fence !== fence) return;
+    this.running = false;
+    [...this.jobs.values()].filter((j) => j.state === 'waiting').forEach((j, i) => { const moved = { ...j, queuePosition: i, stateVersion: j.stateVersion + 1 }; this.jobs.set(j.id, moved); this.tellJob(moved); });
+    void this.work();
+  }
+
+  private async type(id: string) {
+    const { fence } = this;
+    const gone = () => this.fence !== fence || this.power !== 'on';
+    const body = this.bodies.get(id)!;
+    const values = 'values' in body ? body.values : {};
+    this.move(id, 'typing');
+    this.show(screen('form-open'));
+    // The number of a new customer is the next free one. The machine that types finds it.
+    if (body.kind === 'add') this.show(write(this.picture, fields[0]!, String(901 + this.rows).padStart(5)));
+    if (body.kind === 'edit') for (const f of fields) { const old = f.key === 'code' ? body.editsRow.key.padStart(5) : this.records.find((r) => r.key === body.editsRow.key)?.values[f.key]; if (old) this.show(write(this.picture, f, inBox(f, old))); }
+    for (const field of fields) {
+      const sent = values[field.key];
+      if (!sent) continue;
+      const text = inBox(field, sent);
+      this.show({ ...this.picture, cursor: [field.box.at[0], field.box.at[1]] });
+      this.tell({ t: 'box', jobId: id, key: field.key, phase: 'started' });
+      for (let n = 1; n <= text.length; n++) {
+        await wait(this.rules.letter);
+        if (gone()) return;
+        this.show(write(this.picture, field, text, n));
+      }
+      await wait(this.rules.letter * 4);
+      if (gone()) return;
+      this.tell({ t: 'box', jobId: id, key: field.key, phase: 'matched' });
+    }
+    const seen = body.kind === 'edit' ? this.records.find((r) => r.key === body.editsRow.key) : undefined;
+    const end = body.kind === 'edit' && seen?.rowVersion !== body.editsRow.rowVersion ? 'conflict' : this.rules.end;
+    if (end === 'conflict' || end === 'refused') {
+      this.show(say(this.picture, 'CODIGO JA CADASTRADO'));
+      return this.move(id, end, { reason: end === 'refused' ? 'CODIGO JA CADASTRADO' : 'row_changed' });
+    }
+    this.show(say(this.picture, 'Os dados estao corretos  (S/N)?'));
+    this.move(id, 'checking');
+    await wait(this.rules.letter * 12);
+    while (this.rules.hold && !gone()) await wait(40);
+    if (gone()) return;
+    if (end !== 'saved') return this.move(id, end, { reason: end === 'unsure' ? 'strange_screen' : 'failed_twice' });
+    this.save(id, body, values);
+    this.show(screen('main-menu'));
+  }
+
+  private save(id: string, body: CloudJob, values: Record<string, string>) {
+    const add = body.kind === 'add';
+    const before = this.rows;
+    if (add) this.rows++;
+    this.head = ++this.rev;
+    const key = add ? String(900 + this.rows) : body.kind === 'edit' ? body.editsRow.key : '';
+    const old = this.records.find((r) => r.key === key);
+    const row: RecordRow = { rev: this.rev, formId: customer.id, key, rowVersion: (old?.rowVersion ?? 0) + 1, hash: SHA, values: { ...old?.values, ...values }, copy: SHA };
+    this.records = [...this.records.filter((r) => r.key !== key), row];
+    this.tell({ t: 'bytes', file: 'CVBCLIEN.DBF', at: 1154 + this.rows * 200, hex: hex(values.name ?? Object.values(values)[0] ?? ' ') });
+    const { rev: _r, copy: _c, ...seen } = row;
+    this.tell({ t: 'record', op: 'upsert', rev: this.rev, ...seen });
+    const shown = fields.filter((f) => values[f.key]);
+    const receipt: ReceiptView = {
+      jobId: id, place: 'cloud', kind: body.kind, rev: this.rev, device: 'Phone', file: 'CVBCLIEN.DBF', rowsBefore: before, rowsAfter: this.rows, ms: 4100, hidden: false,
+      fields: shown.map((f) => ({ key: f.key, asked: values[f.key]!, shown: inBox(f, values[f.key]!), found: values[f.key]! })),
+    };
+    this.move(id, 'saved', { receipt });
+  }
+
+  private goBack(job: JobInSnapshot) {
+    const target = this.targets.get(job.id)!;
+    this.move(job.id, 'typing');
+    const before = this.rows;
+    if (job.kind === 'undo') { this.rows--; this.move(target, 'undone'); } else this.restoreTo(Number(target));
+    this.head = ++this.rev;
+    this.move(job.id, 'saved', { receipt: { jobId: job.id, place: 'cloud', kind: job.kind, rev: this.rev, device: 'Phone', file: 'CVBCLIEN.DBF', rowsBefore: before, rowsAfter: this.rows, ms: 900, hidden: false, fields: [] } });
+  }
+  private restoreTo(rev: number) {
+    for (const j of this.jobs.values()) if (j.state === 'saved' && j.receipt && j.receipt.rev > rev) { this.rows--; this.move(j.id, 'undone'); }
+  }
+
+  // ---------- the keyboard ----------
+
+  private lend(jobId: string) {
+    this.move(jobId, 'typing');
+    this.person = { jobId, lease: 7, until: new Date(Date.now() + 60000).toISOString() };
+    this.tell(this.holder());
+  }
+  private giveBack() {
+    const { jobId } = this.person!;
+    this.person = undefined;
+    this.move(jobId, 'checking');
+    this.tell(this.holder());
+    this.head = ++this.rev;
+    this.move(jobId, 'saved', { receipt: { jobId, place: 'cloud', kind: 'desk', rev: this.rev, device: 'Phone', ms: 900, hidden: false, fields: [] } });
+    void this.work();
+  }
+  private press(key: Key) {
+    this.pressed.push(key);
+    const words = this.pressed.map((k) => ('text' in k ? k.text : `<${k.key}>`)).join('').slice(-40);
+    this.show(say(this.picture, words));
+  }
+
+  // ---------- what a test can do to it ----------
+
+  /** An old message that was on its way for a long time: this entry was saved, says a machine that is gone. */
+  late() {
+    const old = [...this.jobs.values()].find((j) => j.state === 'undone' && j.receipt);
+    if (!old) throw Error('nothing was undone');
+    for (const page of this.pages) {
+      const body = { shopId: this.shopId, t: 'job' as const, headRev: old.receipt!.rev, id: old.id, kind: old.kind, state: 'saved' as const, stateVersion: old.stateVersion + 5, receipt: old.receipt! };
+      page.send(LiveEvent.parse({ ...body, fence: this.fence - 1, seq: page.seq + 1 }));
+    }
+  }
+  /** Somebody else changes a record of the shop. */
+  changeRecord(key: string) { this.records = this.records.map((r) => (r.key === key ? { ...r, rowVersion: r.rowVersion + 1, hash: 'b'.repeat(64), values: { ...r.values, address: '99 RUA OUTRA' } } : r)); }
+  recordList = () => this.records.map(({ key, rowVersion, values }) => ({ key, rowVersion, values }));
+  /** The shop goes back to an older copy while a phone was away. */
+  restoreAway(rev: number) { this.restoreTo(rev); this.head = ++this.rev; this.fence++; }
+  pause(on: boolean) { this.paused = on; this.tell({ t: 'line', paused: on }); if (!on) void this.work(); }
+  jobList = () => [...this.jobs.values()].map(({ id, kind, state }) => ({ id, kind, state, values: (this.bodies.get(id) as { values?: Record<string, string> } | undefined)?.values }));
+}

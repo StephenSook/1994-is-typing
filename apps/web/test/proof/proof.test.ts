@@ -7,7 +7,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { proofHtml } from '../../src/proof/build.ts';
 import { type Numbers, readNumbers, REPO } from '../../src/proof/numbers.ts';
 import { readSave } from '../../src/proof/save.ts';
-import { dots, dotsOf, png } from '../../src/proof/screen.ts';
+import { dots, dotsOf, png } from './screen.ts';
 import { contrast, readTokens } from '../look/read-tokens.ts';
 import { digits, done, faults } from './checks.ts';
 

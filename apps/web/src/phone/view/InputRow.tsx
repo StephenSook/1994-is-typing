@@ -1,0 +1,96 @@
+import type { Field, Form } from '@1994/contract';
+import { useId, type ReactNode } from 'react';
+import { dateTyped, keysFor, latinDigits, yesOrNo, type Order } from '../../app/reader';
+import { PixelText } from '../../desk/PixelText';
+import { input } from '../../words';
+import { useWords } from '../../words/use';
+import type { Checked } from '../rules';
+import { replaceAt, twinOf } from './letters';
+
+interface Props {
+  field: Field;
+  form: Pick<Form, 'oldLanguage'>;
+  value: string;
+  checked?: Checked;
+  /** The problem in words, when there is one to show now. */
+  problem?: string;
+  /** What this one is called in a sentence: its year, or its name. */
+  old: string;
+  order: Order;
+  last: boolean;
+  /** A pasted message was not clear about this box. */
+  unsure?: boolean;
+  onChange: (value: string) => void;
+}
+
+/** One box of the form while it can still be changed. */
+export function InputRow({ field, form, value, checked, problem, old, order, last, unsure, onChange }: Props) {
+  const { t } = useWords();
+  const id = useId();
+  const more = `${id}-more`;
+  const { box, key, kind, label } = field;
+  const first = checked?.problems[0];
+  const letter = problem && first?.code === 'letter' ? first : undefined;
+  const twin = letter && twinOf(letter.letter);
+  // Say how the old program will write it, but only when that is more than capitals.
+  const other = checked && !first && value && checked.shown !== value && checked.shown !== value.toUpperCase() ? checked.shown : undefined;
+  const says = { 'aria-invalid': problem ? true : undefined, 'aria-describedby': problem || other || field.hint ? more : undefined } as const;
+
+  let control: ReactNode;
+  if (box.choices && box.choices.length <= 3) {
+    control = (
+      <div className="row-value row-picks" role="radiogroup" aria-labelledby={`${id}-label`} aria-required={box.required} {...says}>
+        {box.choices.map((choice) => {
+          const word = yesOrNo(choice, field, form);
+          return (
+            <label key={choice}>
+              {/* A second tap on the same one takes it back, when the box may stay empty. */}
+              <input type="radio" name={key} value={choice} checked={value === choice} onChange={() => onChange(choice)} onClick={() => { if (value === choice && !box.required) onChange(''); }} />
+              <span>{word ? t(word) : choice}</span>
+            </label>
+          );
+        })}
+      </div>
+    );
+  } else if (box.choices) {
+    control = (
+      <select id={id} name={key} className="row-value" value={value} required={box.required} {...says} onChange={(e) => onChange(e.target.value)}>
+        <option value="">{t('empty')}</option>
+        {box.choices.map((choice) => <option key={choice}>{choice}</option>)}
+      </select>
+    );
+  } else {
+    control = (
+      <input
+        id={id} name={key} className="row-value" value={value} {...input} {...says} autoComplete="off" spellCheck={false} autoCapitalize="words" enterKeyHint={last ? 'done' : 'next'}
+        inputMode={keysFor(field)} required={box.required} placeholder={kind === 'date' ? sampleDate(order) : undefined}
+        onChange={(e) => onChange(kind === 'date' ? dateTyped(value, latinDigits(e.target.value), order) : latinDigits(e.target.value))}
+      />
+    );
+  }
+
+  return (
+    <div className="row" data-open="" data-field={key} data-problem={problem ? first?.code : undefined} data-unsure={unsure || undefined}>
+      <label id={`${id}-label`} htmlFor={box.choices && box.choices.length <= 3 ? undefined : id} className="row-label">{label}</label>
+      {control}
+      {problem ? (
+        <div className="row-more row-problem" id={more}>
+          <p>{problem}</p>
+          {letter && (
+            <div className="row-choices">
+              {twin && <button type="button" onClick={() => onChange(replaceAt(value, letter.at, twin))}>{t('buttonUse', { letter: twin })}</button>}
+              <button type="button" onClick={() => onChange(replaceAt(value, letter.at, ''))}>{t('buttonOmit')}</button>
+            </div>
+          )}
+        </div>
+      ) : other ? (
+        <p className="row-more row-pattern" id={more}>
+          {/* A date is shown with its month as a word, so nobody reads the day as the month. */}
+          {kind === 'date' ? <strong>{other}</strong> : <><span>{t('preview', { program: old })}</span> <PixelText text={other} cell={8} /></>}
+        </p>
+      ) : field.hint && <p className="row-more row-pattern" id={more}>{field.hint}</p>}
+    </div>
+  );
+}
+
+const sampleDate = (order: Order) => [...order].map((k) => ({ d: '31', m: '12', y: '1994' })[k]).join('/');

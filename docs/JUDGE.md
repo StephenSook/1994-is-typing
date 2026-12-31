@@ -12,11 +12,11 @@ Other tools can show an old program on a phone, and some redraw it. Mine gives y
 ## Try it in 60 seconds, no account
 
 1. Open the link and press **Start practice**. The real program starts in your browser, about 0.9 MB.
-2. Press **Use an example**, then **Save**. Watch the old program's boxes fill.
+2. One example types itself in first. Press **Your turn**, **Use an example** and **Save**. Watch the old program's boxes fill.
 3. Read the answer: "Saved in this browser". It comes after the file check, not before.
 4. Open `/proof/` on the same address. It works with scripts turned off.
 
-Until the link is live, steps 1 to 3 run on your own computer: `pnpm install`, then `./scripts/proof-run try`. The main page does not have the button yet.
+Until the link is live, steps 1 to 3 run on your own computer: `pnpm install`, then `./scripts/proof-run try`.
 
 ## Where to look
 

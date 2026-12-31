@@ -1,14 +1,15 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
-import type { Crop } from './letters';
-import { bend, dotsAlong, freeBelow, straight, wayOut, type Dot } from './dots';
+import type { OldScreenView } from '../look/crt';
+import { bend, dotsAlong, freeBelow, straight, wayBack, wayOut, type Dot } from './dots';
 import type { BoxAt, OldPicture } from './types';
 import './thread.css';
 
 interface Props {
   /** The element that holds both screens. The line is drawn over it. */
   root: RefObject<HTMLElement | null>;
+  /** The old screen that is on the page now. It knows where its letters are. */
+  view: OldScreenView | null;
   picture?: OldPicture;
-  crop: Crop;
   /** The box being typed now. Without one there is no line. */
   box?: BoxAt;
   /** Changes with each new box, so the line is drawn again. */
@@ -18,25 +19,32 @@ interface Props {
 }
 
 /** Where the dots go right now, from the real places of the two boxes on the page. */
-function measure(root: HTMLElement, picture: OldPicture, crop: Crop, box: BoxAt, way: Props['way']): Dot[] {
-  const old = root.querySelector('[data-link="old"]')?.getBoundingClientRect();
-  const glass = root.querySelector('[data-link="old"]')?.closest('.old')?.getBoundingClientRect();
+function measure(root: HTMLElement, view: OldScreenView, picture: OldPicture, box: BoxAt, way: Props['way']): Dot[] {
   const row = root.querySelector('[data-link="phone"]')?.getBoundingClientRect();
   const page = root.querySelector('.ph')?.getBoundingClientRect();
-  if (!old || !glass || !row || !page || !old.width) return [];
+  if (!row || !page) return [];
   const base = root.getBoundingClientRect();
-  const cell = glass.width / crop.cols;
-  const y = old.top + old.height / 2 - base.top;
+  const { shows } = view;
+  const at = (r: number, c: number) => { const [x, y] = view.placeOf(r, c); return [x - base.left, y - base.top] as const; };
+  const middle = ([r, c]: readonly [number, number]): Dot => { const [x, y] = at(r + 0.5, c + 0.5); return { x, y, round: 0 }; };
+  // A row that is half out of view keeps the line inside the phone.
   const rowY = Math.min(Math.max(row.top + Math.min(row.height, 88) / 2, page.top + 8), page.bottom - 8) - base.top;
+  const [edge] = at(box[0], shows.col + shows.cols);
   if (way === 'across') {
-    const inside = wayOut(picture, box, crop).map(([r, c]): Dot => ({ x: glass.left - base.left + (c - crop.col + 0.5) * cell, y: glass.top - base.top + (r - crop.row + 0.5) * old.height, round: 0 }));
-    return [...inside, ...dotsAlong(bend([glass.right - base.left + 4, inside.at(-1)?.y ?? y], [row.left - base.left + 3, rowY], 'across'))];
+    const back = page.left + page.width / 2 - base.left < edge / 2;
+    const inside = (back ? wayBack : wayOut)(picture, box, shows).map(middle);
+    const y = inside.at(-1)?.y ?? at(box[0] + 0.5, 0)[1];
+    const [from, to] = back ? [at(box[0], shows.col)[0] - 4, page.right - base.left - 3] : [edge + 4, row.left - base.left + 3];
+    return [...inside, ...dotsAlong(bend([from, y], [to, rowY], 'across'))];
   }
-  const x = old.left - base.left + cell * 1.5;
-  const under = freeBelow(picture, box, box[1] + 1, crop).map((r): Dot => ({ x, y: glass.top - base.top + (r - crop.row + 0.5) * old.height, round: 0 }));
-  const gutter = page.left - base.left + 8;
+  if (box[0] < shows.row || box[0] >= shows.row + shows.rows) return [];
+  const [x] = at(0, box[1] + 1.5);
+  const under = freeBelow(picture, box, box[1] + 1, shows).map((r) => middle([r, box[1] + 1]));
+  const rtl = getComputedStyle(root).direction === 'rtl';
+  const gutter = (rtl ? page.right - 8 : page.left + 8) - base.left;
   const top = page.top - base.top;
-  return [...under, ...dotsAlong([...bend([x, glass.bottom - base.top + 4], [gutter, top + 14], 'down'), ...straight([gutter, top + 14], [gutter, Math.max(top + 14, row.top - base.top)])])];
+  const [, bottom] = at(shows.row + shows.rows, 0);
+  return [...under, ...dotsAlong([...bend([x, bottom + 4], [gutter, top + 14], 'down'), ...straight([gutter, top + 14], [gutter, Math.max(top + 14, row.top - base.top)])])];
 }
 
 /** Windows that lie over the old program hide the line too. */
@@ -50,23 +58,22 @@ function uncovered(root: HTMLElement, dots: Dot[]): Dot[] {
 
 const same = (a: Dot[], b: Dot[]) => a.length === b.length && a.every((d, i) => d.x === b[i]!.x && d.y === b[i]!.y);
 
-export function Thread({ root, picture, crop, box, name, way }: Props) {
+export function Thread({ root, view, picture, box, name, way }: Props) {
   const [dots, setDots] = useState<Dot[]>([]);
   const [going, setGoing] = useState<Dot[]>([]);
   const last = useRef<Dot[]>([]);
-  const { row, col, rows, cols } = crop;
 
   // While a box is being typed the two ends can move (a dragged window, a scroll), so look on every frame.
   useLayoutEffect(() => {
     let frame = 0;
     const look = () => {
-      const now = root.current && picture && box ? uncovered(root.current, measure(root.current, picture, { row, col, rows, cols }, box, way)) : [];
+      const now = root.current && view && picture && box ? uncovered(root.current, measure(root.current, view, picture, box, way)) : [];
       if (!same(now, last.current)) { last.current = now; setDots(now); }
       if (box) frame = requestAnimationFrame(look);
     };
     look();
     return () => cancelAnimationFrame(frame);
-  }, [root, picture, box, way, row, col, rows, cols]);
+  }, [root, view, picture, box, way]);
 
   // The old line runs home into the phone when its box is done.
   useEffect(() => {

@@ -1,88 +1,68 @@
 import type { ReceiptView } from '@1994/contract';
-import { useId, useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
+import type { PhoneModel } from '../../app/usePhone';
 import { PixelText } from '../../desk/PixelText';
-import { fourChecks } from './checks';
+import { oldWords } from '../../words';
+import { useWords } from '../../words/use';
 import { Cross, NoSignal, Slips, Tick } from './marks';
-import { nameOf, type OldAnswer, type OldProgram, type Status, type StatusKey } from './types';
-import { say } from './words';
-
-export interface AnswerActions {
-  onAnother?: () => void;
-  onChangeIt?: () => void;
-  onTryAgain?: () => void;
-  onKeepMine?: () => void;
-  onKeepTheirs?: () => void;
-  onThere?: () => void;
-  onNotThere?: () => void;
-}
+import { Proof } from './Proof';
+import { Undo } from './Undo';
 
 type Tone = 'plain' | 'old' | 'good' | 'warn' | 'stop';
-const TONES: Partial<Record<StatusKey, Tone>> = {
+type Key = NonNullable<PhoneModel['status']>['key'];
+const TONES: Partial<Record<Key, Tone>> = {
   typing: 'old', saved: 'good', saved_in_browser: 'good', read_back: 'good', refused: 'stop', conflict: 'warn', unsure: 'warn', set_aside: 'warn',
-  power_cut: 'warn', waiting_on_phone: 'warn', offline: 'warn',
+  power_cut: 'warn', waiting_on_phone: 'warn', offline: 'warn', dropped: 'warn', old_app: 'warn',
 };
+/** A code such as strange_screen is for us. Everything else is what the old program really said. */
+const isCode = (reason: string) => /^[a-z0-9_]+$/.test(reason);
 
-interface Props extends AnswerActions { status: Status; program: OldProgram; receipt?: ReceiptView; oldAnswer?: OldAnswer; sample?: boolean }
+/** Long words take the small letters, so they stay on one line. */
+const cellFor = (words: string) => (words.length > 22 ? 8 : 12);
 
 /** The foot of the phone after Save. One fact, one next step. */
-export function Answer({ status, program, receipt, oldAnswer, sample, ...act }: Props) {
-  const { title, line } = say(status, program);
-  const { key } = status;
-  const button = (label: string, onClick?: () => void, main = false): ReactNode => onClick && <button type="button" className={main ? 'ph-main' : 'ph-second'} onClick={onClick}>{label}</button>;
+export function Answer({ phone }: { phone: PhoneModel }) {
+  const { t } = useWords();
+  const { status, job, entry, sample } = phone;
+  if (!status || !entry) return null;
+  const { key, title, more } = status;
+  const reason = job?.reason;
+  // The browser is full. A new practice book is the only thing here that makes room.
+  const noRoom = key === 'set_aside' && phone.practising && (reason === 'storage_full' || phone.now.practice === 'full');
+  const said = key === 'refused' && reason && !isCode(reason) ? reason : undefined;
+  const button = (label: string, onClick: () => void, main = false): ReactNode => <button type="button" className={main ? 'ph-main' : 'ph-second'} onClick={onClick}>{label}</button>;
+  const next = button(sample ? t('buttonTurn') : t('buttonAnother'), phone.another, true);
 
-  if (key === 'typing') {
-    return (
-      <div className="answer" data-tone="old">
-        <div className="bubble" role="status">
-          <PixelText text={`${nameOf(program)} is typing`} colour="#ffffff" />
-          <span className="bubble-dots" aria-hidden="true"><i /><i /><i /></span>
-        </div>
-        {sample ? button('Your turn', act.onAnother, true) : <p className="answer-line">{line}</p>}
-      </div>
-    );
-  }
   return (
     <div className="answer" data-tone={TONES[key] ?? 'plain'} data-key={key}>
-      <div className="answer-say" role="status">
+      {/* This element stays while its words change, so a screen reader hears each change once. */}
+      <div className={key === 'typing' ? 'answer-say bubble' : 'answer-say'} role="status">
         {key === 'waiting' && <Slips ahead={(status.position ?? 1) - 1} />}
         {(key === 'waiting_on_phone' || key === 'offline') && <NoSignal size={28} />}
-        {key === 'refused' && <Cross size={26} />}
+        {(key === 'refused' || key === 'dropped') && <Cross size={26} />}
         {TONES[key] === 'good' && <Tick size={40} />}
-        <div>
-          <p className="answer-title">{title}</p>
-          {line && <p className="answer-line">{line}</p>}
-        </div>
+        {key === 'typing'
+          ? <><PixelText text={title} colour="#ffffff" cell={cellFor(title)} /><span className="bubble-dots" aria-hidden="true"><i /><i /><i /></span></>
+          : <div><p className="answer-title">{title}</p>{more && <p className="answer-line">{more}</p>}</div>}
       </div>
+      {key === 'typing' && !sample && more && <p className="answer-line">{more}</p>}
       {key === 'checking' && <i className="reading" aria-hidden="true" />}
-      {key === 'refused' && oldAnswer && (
-        <div className="old-words">
-          <PixelText text={oldAnswer.words} colour="#ffffff" cell={oldAnswer.words.length > 24 ? 8 : 12} />
-          {oldAnswer.meaning && <p>{oldAnswer.meaning}</p>}
-        </div>
-      )}
-      {key === 'saved' && receipt && <Checks receipt={receipt} />}
-      {key === 'saved' || key === 'saved_in_browser' || key === 'read_back' || key === 'undone' ? button(sample ? 'Your turn' : 'Add another', act.onAnother, true) : sample && button('Your turn', act.onAnother, true)}
-      {key === 'refused' && button('Change it', act.onChangeIt, true)}
-      {key === 'set_aside' && button('Try again', act.onTryAgain, true)}
-      {key === 'conflict' && <div className="answer-pair">{button('Keep theirs', act.onKeepTheirs)}{button('Keep mine', act.onKeepMine, true)}</div>}
-      {key === 'unsure' && <div className="answer-pair">{button('It is not there', act.onNotThere)}{button('It is there', act.onThere)}</div>}
-    </div>
-  );
-}
+      {said && <div className="old-words" {...oldWords(phone.form.oldLanguage)}><PixelText text={said} colour="#ffffff" cell={cellFor(said)} /></div>}
+      {(key === 'saved' || key === 'saved_in_browser') && job?.receipt && <Proof receipt={job.receipt as ReceiptView} fields={phone.form.fields} />}
+      {entry.noted && key === 'unsure' && <p className="answer-line">{t('noted')}</p>}
 
-function Checks({ receipt }: { receipt: ReceiptView }) {
-  const [open, setOpen] = useState(false);
-  const id = useId();
-  const checks = fourChecks(receipt);
-  return (
-    <div className="checks">
-      <button type="button" className="checks-open" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
-        <span>{open ? 'Hide the 4 checks' : 'See the 4 checks'}</span>
-        <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d={open ? 'M2.5 9 7 4.5 11.5 9' : 'M2.5 5 7 9.5 11.5 5'} /></svg>
-      </button>
-      <ol id={id} hidden={!open}>
-        {checks.map((c) => <li key={c.key} data-ok={c.ok}>{c.ok ? <Tick size={20} /> : <Cross size={20} />}<span>{c.words}</span></li>)}
-      </ol>
+      {(key === 'saved' || key === 'undone' || key === 'read_back' || key === 'saved_in_browser' || (sample && key !== 'typing')) && next}
+      {sample && key === 'typing' && next}
+      {!sample && key === 'dropped' && phone.ended && button(t('buttonNewShop'), phone.intoNewShop, true)}
+      {!sample && (key === 'refused' || (key === 'dropped' && !phone.ended)) && button(t('buttonChange'), phone.changeIt, true)}
+      {!sample && key === 'set_aside' && !noRoom && button(t('buttonRetry'), phone.tryAgain, true)}
+      {noRoom && <><p className="answer-line">{t('newBookHint')}</p>{button(t('buttonNewBook'), () => phone.practise(true), true)}</>}
+      {!sample && key === 'conflict' && <div className="answer-pair">{button(t('buttonTheirs'), phone.another)}{button(t('buttonMine'), phone.keepMine, true)}</div>}
+      {!sample && key === 'unsure' && !entry.noted && <div className="answer-pair">{button(t('buttonMissing'), () => phone.note('missing'))}{button(t('buttonThere'), () => phone.note('there'))}</div>}
+      {!sample && key === 'unsure' && entry.noted && <div className="answer-pair">{button(t('buttonAnother'), phone.another)}{entry.noted === 'missing' && button(t('buttonRetry'), phone.tryAgain)}</div>}
+      {!sample && !['typing', 'saved', 'undone', 'refused', 'dropped', 'set_aside', 'conflict', 'unsure', 'read_back', 'saved_in_browser', 'old_app'].includes(key) && button(t('buttonAnother'), phone.another)}
+      {key === 'old_app' && button(t('buttonReload'), () => location.reload(), true)}
+      {key === 'saved' && !sample && (entry.kind === 'add' || entry.kind === 'edit') && <Undo phone={phone} jobId={entry.id} />}
     </div>
   );
 }

@@ -39,6 +39,16 @@ const CURSOR_MS = 1000 / 1.9 / 2;
 const EDGE = 20;
 const BEND = 0.011;
 
+type Pair = readonly [number, number];
+/** The room glass at the place u shows the picture point bent(u). Both run from -1 to 1 over the whole glass, as in glass.ts. */
+export const bent = ([x, y]: Pair): Pair => [x * (1 + BEND * y * y), y * (1 + BEND * x * x)];
+/** The place on the glass where the picture point p is seen. */
+export function straightened(p: Pair): Pair {
+  let u = p;
+  for (let i = 0; i < 4; i++) u = [p[0] / (1 + BEND * u[1] * u[1]), p[1] / (1 + BEND * u[0] * u[0])];
+  return u;
+}
+
 export class OldScreenView {
   readonly flat = document.createElement('canvas');
   /** For measuring: pictures drawn, and what the last one cost. */
@@ -91,6 +101,28 @@ export class OldScreenView {
     if (old.glass !== this.want.glass || old.still !== this.want.still || old.zoom !== this.want.zoom || old.heavy !== this.want.heavy || old.room?.width !== this.want.room?.width || old.room?.rows !== this.want.room?.rows) this.layout();
     this.dirty = true;
     this.ask();
+  }
+
+  /** The part of the old screen that is shown now. */
+  get shows(): { row: number; col: number; rows: number; cols: number } {
+    const { fit, painter } = this;
+    return { ...this.corner, rows: painter ? painter.height / fit.h : this.screen?.rows ?? 25, cols: painter ? painter.width / fit.w : this.screen?.cols ?? 80 };
+  }
+
+  /** The top left corner of a letter's cell, in the units of getBoundingClientRect(). For a line from the page to a box. */
+  placeOf(row: number, col: number): [number, number] {
+    const { fit, corner, shows, want } = this;
+    const room = want.glass === 'room';
+    const edge = room ? parseFloat(this.host.style.getPropertyValue('--crt-edge')) || 0 : 0;
+    const [w, h] = [shows.cols * fit.cssWidth + 2 * edge, shows.rows * fit.cssHeight + 2 * edge];
+    let [x, y] = [edge + (col - corner.col) * fit.cssWidth, edge + (row - corner.row) * fit.cssHeight];
+    if (room && this.wantsGlass && this.glass) {
+      const [u, v] = straightened([(x / w) * 2 - 1, (y / h) * 2 - 1]);
+      [x, y] = [((u + 1) / 2) * w, ((v + 1) / 2) * h];
+    }
+    const at = this.host.getBoundingClientRect();
+    const scale = this.host.offsetWidth ? at.width / this.host.offsetWidth : 1;
+    return [at.left + x * scale, at.top + y * scale];
   }
 
   /** The mean colour of the picture, 0 to 255, black while it is dark. */

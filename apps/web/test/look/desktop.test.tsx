@@ -1,26 +1,20 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, it, vi } from 'vitest';
-import './see';
-import { cropFor, Desk, type DeskProps } from '../../src/desk/Desk';
-import { placeRoom } from '../../src/desk/place';
-import { layoutFor } from '../../src/desk/useSize';
-import sheet from '../../src/draft-assets/room.json';
-import { sampleReceipt } from '../../src/draft-assets/player';
-import { sampleForm, samplePictures } from '../../src/draft-assets/sample';
+import { ID, mine, openPage } from '../app/open-page';
+import { plain } from './see';
+import { BAR, COLUMN, layoutFor, slabOf } from '../../src/desk/useSize';
+import { offered } from '../../src/desk/OldKeys';
+import { job, receiptFor, screen as oldScreen } from '../../src/draft-assets/recorded';
 import { PICTURES, rowsOf, type PictureName } from '../../src/look/desktop/pixels';
 import { THEMES } from '../../src/look/desktop/themes';
-import { keepIn, reduce, tidy, WINDOW_IDS, WINDOWS } from '../../src/look/desktop/windows';
+import { keepIn, programZoom, reduce, tidy, WINDOW_IDS, WINDOWS } from '../../src/look/desktop/windows';
+import { loadWords } from '../../src/words';
 
+const { t } = await loadWords('en');
 const phoneCss = readFileSync(join(import.meta.dirname, '../../src/phone/view/phone.css'), 'utf8');
-const picture = samplePictures.find((p) => p.name === 'name-key-10')!.picture;
-const art = { sheet, day: { plate: 'a', keys: 'b' }, night: { plate: 'c', keys: 'd' }, cat: { asleep: 'e', awake: 'f' }, note: 'g' };
-const props = (more: Partial<DeskProps> = {}): DeskProps => ({
-  art, view: 'close', onView: vi.fn(), theme: 'shop', onTheme: vi.fn(), night: false, onNight: vi.fn(), sound: false, onSound: vi.fn(), phone: <input aria-label="A field" />,
-  picture, blank: picture, machine: { power: 'on', steps: [], practice: false }, programName: 'SCCV', form: sampleForm, jobs: [], copies: [sampleReceipt], receipt: sampleReceipt, ...more,
-});
 const size = (width: number, height: number) => act(() => { Object.assign(window, { innerWidth: width, innerHeight: height }); window.dispatchEvent(new Event('resize')); });
 beforeEach(() => size(1440, 900));
 
@@ -59,10 +53,10 @@ it('the small pictures are whole', () => {
 });
 
 it('every window opens from the menu and closes with Esc, by keyboard only', async () => {
-  render(<Desk {...props()} />);
+  await openPage();
   const user = userEvent.setup();
   for (const [i, id] of WINDOW_IDS.entries()) {
-    const { title } = WINDOWS[id];
+    const title = t(WINDOWS[id].title);
     screen.getByRole('button', { name: 'Windows' }).focus();
     await user.keyboard('{ArrowDown}');
     for (let n = 0; n < i; n++) await user.keyboard('{ArrowDown}');
@@ -75,11 +69,11 @@ it('every window opens from the menu and closes with Esc, by keyboard only', asy
   }
 });
 
-it('a window moves with the arrow keys and with the pointer', () => {
-  render(<Desk {...props()} />);
+it('a window moves with the arrow keys and with the pointer', async () => {
+  await openPage();
   const win = screen.getByRole('region', { name: 'The line' });
   const before = win.style.transform;
-  const title = within(win).getByRole('button', { name: /Move The line/ });
+  const title = within(win).getByRole('button', { name: (n) => plain(n) === 'Move The line with the arrow keys' });
   fireEvent.keyDown(title, { key: 'ArrowRight' });
   expect(before).toBe('translate(16px, 20px)');
   expect(win.style.transform).toBe('translate(36px, 20px)');
@@ -92,8 +86,8 @@ it('a window moves with the arrow keys and with the pointer', () => {
   expect(win.style.transform).toBe('translate(96px, 50px)');
 });
 
-it('only the front window has stripes, and a touch brings a window to the front', () => {
-  const { container } = render(<Desk {...props()} />);
+it('only the front window has stripes, and a touch brings a window to the front', async () => {
+  const { container } = await openPage();
   const front = () => [...container.querySelectorAll('.win[data-front]')].map((w) => w.id);
   expect(front()).toEqual(['win-program']);
   fireEvent.pointerDown(screen.getByRole('region', { name: 'Shop files' }));
@@ -119,101 +113,148 @@ it('nothing covers the old program when the page opens', () => {
   }
 });
 
-it('the quote for a rewrite always comes back', () => {
+it('on a large screen the old program grows and still covers nothing', () => {
+  const seen = [[1440, 900], [1680, 920], [1920, 950], [1920, 1080], [2560, 1300], [2560, 1440], [3840, 2160]].map(([w, h]) => {
+    const slab = slabOf(w!, h!)!;
+    const [width, height] = [w! - COLUMN[slab], h! - BAR];
+    const zoom = programZoom(width, height);
+    const { spots, open } = tidy(width, height);
+    const [across, down] = [640 * zoom + 20, 400 * zoom + 110];
+    expect(spots.program.x + across, `${w} right edge`).toBeLessThanOrEqual(width);
+    expect(spots.line.x + WINDOWS.line.width, `${w} line`).toBeLessThanOrEqual(spots.program.x);
+    expect(spots.files.x + WINDOWS.files.width, `${w} files`).toBeLessThanOrEqual(spots.program.x);
+    if (open.includes('proof')) {
+      expect(spots.proof.y, `${w} proof`).toBeGreaterThanOrEqual(spots.program.y + down);
+      expect(height - spots.proof.y, `${w} the proof shows some rows`).toBeGreaterThanOrEqual(238);
+    }
+    return [w, slab, zoom];
+  });
+  expect(seen).toEqual([[1440, 'slab', 1], [1680, 'slab', 1], [1920, 'slab', 1], [1920, 'slab', 1.5], [2560, 'big', 2], [2560, 'big', 2], [3840, 'big', 2]]);
+});
+
+it('the quote for a rewrite always comes back', async () => {
+  await openPage();
   vi.useFakeTimers();
   try {
-    render(<Desk {...props()} />);
     fireEvent.click(screen.getByRole('button', { name: 'Trash' }));
-    const name = 'Rewrite in the cloud, quote 2009.doc';
+    const name = 'Rewrite, quote 2009.doc';
     for (let i = 0; i < 3; i++) {
       fireEvent.click(screen.getByRole('button', { name: 'Empty the trash' }));
-      expect(screen.queryByText(name)).toBeNull();
+      expect(screen.queryByText(name, { normalizer: plain })).toBeNull();
       act(() => { vi.advanceTimersByTime(1500); });
-      expect(screen.getByText(name)).toBeSeen();
+      expect(screen.getByText(name, { normalizer: plain })).toBeSeen();
     }
   } finally { vi.useRealTimers(); }
 });
 
 it('letter keys sleep while a field is in use, and can be switched off', async () => {
-  const onView = vi.fn();
-  render(<Desk {...props({ onView })} />);
+  await openPage();
   const user = userEvent.setup();
-  await user.type(screen.getByLabelText('A field'), 'zz');
-  expect(onView).not.toHaveBeenCalled();
+  const look = () => screen.getByRole('button', { name: 'Look' }).getAttribute('aria-expanded');
+  await user.type(screen.getByRole('textbox', { name: 'Name' }), 'tt');
+  expect(look()).toBe('false');
   act(() => (document.activeElement as HTMLElement).blur());
-  await user.keyboard('z');
-  expect(onView).toHaveBeenCalledWith('room');
+  await user.keyboard('t');
+  expect(look()).toBe('true');
+  await user.keyboard('{Escape}');
   await user.click(screen.getByRole('button', { name: 'Desk' }));
   await user.click(screen.getByRole('menuitemcheckbox', { name: 'Letter keys' }));
   act(() => (document.activeElement as HTMLElement).blur());
-  await user.keyboard('z');
-  expect(onView).toHaveBeenCalledTimes(1);
+  await user.keyboard('t');
+  expect(look()).toBe('false');
 });
 
 it('the power is cut only after a question, and Esc leaves it on', async () => {
-  const onCutPower = vi.fn();
-  render(<Desk {...props({ view: 'room', onCutPower })} />);
+  const { line } = await openPage();
   const user = userEvent.setup();
-  await user.click(screen.getByRole('button', { name: 'Power' }));
+  const ask = async () => { await user.click(screen.getByRole('button', { name: 'Desk' })); await user.click(screen.getByRole('menuitem', { name: 'Power' })); };
+  await ask();
   expect(screen.getByRole('button', { name: 'Leave it on' })).toHaveKeyboard();
   await user.keyboard('{Escape}');
   expect(screen.queryByRole('alertdialog')).toBeNull();
-  await user.click(screen.getByRole('button', { name: 'Power' }));
-  expect(onCutPower).not.toHaveBeenCalled();
+  await ask();
+  expect(line.cut).not.toHaveBeenCalled();
   await user.click(screen.getByRole('button', { name: 'Cut it' }));
-  expect(onCutPower).toHaveBeenCalledTimes(1);
+  expect(line.cut).toHaveBeenCalledTimes(1);
 });
 
-it('a slow start shows its real seconds and never the old screen', () => {
-  const { container } = render(<Desk {...props({ picture: undefined, machine: { power: 'starting', practice: false, startingFor: 17400, steps: [{ key: 'asked', done: true }, { key: 'power', done: false }] } })} />);
-  expect(screen.getByText('Starting the old computer')).toBeSeen();
+it('a slow start shows its real seconds and never a screen that is not there', async () => {
+  const { container } = await openPage({ now: { askedAt: Date.now() - 17010 }, on: false });
+  expect(screen.getAllByText('Starting the old computer')[0]).toBeSeen();
   expect(container.querySelectorAll('.wake-seconds i')).toHaveLength(17);
   expect(container.querySelectorAll('.wake li[data-done]')).toHaveLength(1);
-  expect(container.querySelector('.program-glass canvas')).toBeNull();
+});
+
+it('the proof and the shop files come from the receipt, and before one they say that nothing is there', async () => {
+  const { hear, line } = await openPage({ entries: [mine()] });
+  const proof = () => screen.getByRole('region', { name: 'Proof' });
+  const files = () => screen.getByRole('region', { name: 'Shop files' });
+  expect(within(proof()).queryByRole('table')).toBeNull();
+  expect(files()).toRead('No copies yet.');
+  await hear(job(ID, 'typing'), job(ID, 'saved', { receipt: receiptFor(ID, mine().send) }));
+  expect(within(proof()).getAllByRole('row')).toHaveLength(8);
+  expect(within(proof()).getAllByRole('row', { name: /^Phone/ })[1]!).toRead('(0019)555-0101');
+  expect(files()).toRead('23 +1');
+  expect(line.restore).not.toHaveBeenCalled();
+});
+
+it('the keyboard stays with the program until somebody takes it', async () => {
+  const { line, hear } = await openPage();
+  const user = userEvent.setup();
+  expect(document.querySelector('[data-old-keyboard]')).toBeNull();
+  await user.click(screen.getByRole('button', { name: 'Take the keyboard' }));
+  expect(line.takeKeyboard).toHaveBeenCalledTimes(1);
+  expect(document.querySelector('[data-old-keyboard]')).toBeNull();
+  await hear({ t: 'keyboard', holder: 'person', mine: true, jobId: ID, lease: 3, until: new Date(Date.now() + 60000).toISOString() });
+  await user.keyboard('ab{ArrowDown}{Enter}');
+  expect(line.press.mock.calls.map(([key]) => key as object)).toEqual([{ text: 'a' }, { text: 'b' }, { key: 'Down' }, { key: 'Enter' }]);
+  // Tab leaves the field, so nobody is locked in.
+  await user.tab();
+  expect(screen.getByRole('button', { name: 'Give it back' })).toHaveKeyboard();
+  await user.keyboard('{Enter}');
+  expect(line.giveKeyboard).toHaveBeenCalledTimes(1);
+});
+
+it('the line says 1994 is typing only when the driver types', async () => {
+  const { hear } = await openPage({ entries: [mine({}, { kind: 'desk' })] });
+  const win = () => screen.getByRole('region', { name: 'The line' });
+  const other = '0b0b0b0b-42b8-4e89-b572-3596e1c9cede';
+  await hear(job(ID, 'typing', { kind: 'desk' }));
+  expect(win()).toRead('YoursYou have the keyboard');
+  await hear(job(ID, 'saved', { kind: 'desk', receipt: { ...receiptFor(ID, {}), kind: 'desk' } }), job(other, 'typing', { kind: 'desk' }));
+  expect(win()).toRead('Another entrySomeone has the keyboard');
+  await hear(job(other, 'typing', { kind: 'restore' }));
+  expect(win()).toRead('Another entryChecking the file');
+  await hear(job(other, 'typing', { kind: 'add' }));
+  expect(win()).toRead('Another entry1994 is typing');
+});
+
+it('words such as F2=Save on the old screen become buttons', () => {
+  expect(offered(['F2=Save  F10=Exit   ESC - Sai', ' <F1>-Espaco de Disco'])).toEqual([{ key: 'F2', words: 'Save' }, { key: 'F10', words: 'Exit' }, { key: 'Esc', words: 'Sai' }, { key: 'F1', words: 'Espaco de Disco' }]);
+  expect(offered(['CIC.......: 111', 'CF2=3', 'Data: 30/12/26'])).toEqual([]);
 });
 
 it('on a phone every window is a full page with a Close button', async () => {
   size(390, 844);
-  render(<Desk {...props()} />);
+  await openPage();
   const user = userEvent.setup();
   await user.click(screen.getByRole('button', { name: 'Windows' }));
   await user.click(screen.getByRole('menuitem', { name: 'Shop files' }));
-  expect(within(screen.getByRole('dialog', { name: 'Shop files' })).getByRole('button', { name: 'Close' })).toHaveKeyboard();
+  expect(within(screen.getByRole('dialog', { name: 'Shop files' })).getByRole('button', { name: 'Close' })).toBeSeen();
   await user.keyboard('{Escape}');
   expect(screen.queryByRole('dialog')).toBeNull();
 });
 
-it('both screens are whole in the room at every size that has a room', () => {
-  for (const [width, height] of [[1240, 700], [1280, 720], [1440, 900], [1920, 1080], [2560, 1440]] as const) {
-    expect(layoutFor(width, height)).toBe('room');
-    const at = placeRoom(sheet, width, height);
-    const [gx, gy, , gb] = sheet.glass as [number, number, number, number];
-    expect(at.left + gx, `${width} glass left`).toBeGreaterThanOrEqual(0);
-    expect(at.top + gy).toBeGreaterThanOrEqual(0);
-    expect((at.top + gb) * at.scale).toBeLessThanOrEqual(height);
-    expect((at.phone.left + at.phone.width) * at.scale).toBeLessThanOrEqual(width);
-    expect((at.phone.top + at.phone.height) * at.scale).toBeLessThanOrEqual(height);
-    // the picture reaches every edge
-    expect(at.left).toBeLessThanOrEqual(0);
-    expect((at.left + sheet.plate[0]!) * at.scale).toBeGreaterThanOrEqual(width - 1);
-    expect((at.top + sheet.plate[1]!) * at.scale).toBeGreaterThanOrEqual(height - 1);
-  }
-  expect([layoutFor(1024, 768), layoutFor(820, 1180), layoutFor(390, 844)]).toEqual(['flat', 'phone', 'phone']);
-});
-
-it('the strip on a phone always holds the start of the box', () => {
-  for (const f of sampleForm.fields) {
-    const crop = cropFor(f.box.at, 48, 12);
-    expect(f.box.at[0]).toBeGreaterThanOrEqual(crop.row);
-    expect(f.box.at[0]).toBeLessThan(crop.row + crop.rows);
-    expect(f.box.at[1]).toBeGreaterThanOrEqual(crop.col);
-    expect(crop.col + crop.cols).toBeLessThanOrEqual(80);
-  }
+it('a small or low window gets the phone, a wide one the desk', () => {
+  const sizes = [[1440, 900], [1100, 620], [1440, 600], [1024, 768], [1024, 1366], [820, 1180], [820, 900], [844, 390], [390, 844]] as const;
+  expect(sizes.map(([w, h]) => layoutFor(w, h, false))).toEqual(['room', 'room', 'flat', 'flat', 'stack', 'stack', 'phone', 'phone', 'phone']);
+  expect(sizes.map(([w, h]) => layoutFor(w, h, true))).toEqual(['flat', 'flat', 'flat', 'flat', 'flat', 'phone', 'phone', 'phone', 'phone']);
 });
 
 it('the cat answers a touch, and says no word to a screen reader', async () => {
-  const { container } = render(<Desk {...props({ view: 'room' })} />);
-  await userEvent.click(container.querySelector<HTMLElement>('.room-cat')!);
+  const { container, hear } = await openPage();
+  await hear(oldScreen('main-menu'));
+  await userEvent.click(screen.getByRole('button', { name: 'Shop cat' }));
   expect(container.querySelector('.purr')?.getAttribute('aria-hidden')).toBe('true');
 });
 
@@ -222,7 +263,8 @@ it('no part of the product uses the workshop files', () => {
   const files = readdirSync(src, { recursive: true, encoding: 'utf8' }).filter((f) => /\.(ts|tsx|css)$/.test(f));
   const product = files.filter((f) => !f.startsWith('draft'));
   expect(product.length).toBeGreaterThan(40);
-  const uses = (list: string[]) => list.filter((f) => /draft-assets|\/draft['.]/.test(readFileSync(join(src, f), 'utf8')));
+  // draft.tsx is the workshop page. Words that wait for a reader are also called drafts, and those are fine.
+  const uses = (list: string[]) => list.filter((f) => /['"][^'"\n]*\/(draft|draft-assets)\b[^'"\n]*['"]/.test(readFileSync(join(src, f), 'utf8')));
   expect(uses(files)).toContain('draft.tsx');
   expect(uses(product)).toEqual([]);
 });

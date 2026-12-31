@@ -1,151 +1,120 @@
-import { useMemo, useRef, useState, type ReactNode } from 'react';
-import { flushSync } from 'react-dom';
-import { Inside, Office, type OfficeState } from '../look/desktop/Office';
-import { Menu, type MenuItem } from '../look/desktop/Menu';
-import { PixelPicture } from '../look/desktop/PixelPicture';
-import { THEMES, themeStyle, type ThemeKey } from '../look/desktop/themes';
-import { useWindows, WINDOW_IDS, WINDOWS, type WindowId } from '../look/desktop/windows';
-import { OldScreen } from './OldScreen';
-import { usePurr } from './Purr';
-import { PowerQuestion, Room, type RoomArt } from './Room';
+// Everything of the old computer: the room, the bar, the glass, the windows and the line to the phone. Loaded after the phone's form.
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { createPortal } from 'react-dom';
+import { Bones } from '../app/Bones';
+import { Guard } from '../app/Guard';
+import { useClock } from '../app/useClock';
+import type { OldScreenView } from '../look/crt';
+import { Office } from '../look/desktop/Office';
+import { useWindows, type WindowId } from '../look/desktop/windows';
+import type { ThemeKey } from '../look/desktop/themes';
+import type { SoundName } from '../look/sound';
+import { direction } from '../words';
+import { useWords } from '../words/use';
+import { Bar } from './Bar';
+import { Hand } from './Hand';
+import { machineOf, silence } from './machine';
+import { ForgetQuestion, PowerQuestion } from './Question';
+import type { RoomViewProps } from './RoomView';
 import { Thread } from './Thread';
+import type { DeskActs, DeskState } from './types';
 import { useKeys } from './useKeys';
-import { layoutFor, useSize } from './useSize';
-import { WakeCard } from './WakeCard';
-import type { Crop } from './letters';
-import type { BoxAt } from './types';
+import { BAR, COLUMN, roomFor, roomHeight, slabOf, type Layout } from './useSize';
 import './desk.css';
 
-const WHOLE: Crop = { row: 0, col: 0, rows: 25, cols: 80 };
-const BAR = 46;
-const COLUMN = { slab: 408, flat: 352 };
+const RoomView = lazy(() => import('./RoomView'));
+const UnderRoom = lazy(() => import('./UnderRoom'));
 
-export interface DeskProps extends OfficeState {
-  art: RoomArt;
-  /** The phone form. The same one in every layout. */
-  phone: ReactNode;
-  view: 'room' | 'close';
-  onView: (view: 'room' | 'close') => void;
+export interface DeskProps extends Pick<DeskState, 'now' | 'form' | 'program' | 'old' | 'boxKey'> {
+  /** The element that holds the old computer and the phone. */
+  root: RefObject<HTMLElement | null>;
+  act: DeskActs;
+  layout: Layout;
+  width: number;
+  height: number;
+  /** To the old computer, or back to the room. */
+  onSit: (sitting: boolean) => void;
+  /** The place under the form on a phone. */
+  under: HTMLElement | null;
   theme: ThemeKey;
   onTheme: (theme: ThemeKey) => void;
   night: boolean;
   onNight: (on: boolean) => void;
   sound: boolean;
   onSound: (on: boolean) => void;
-  onCutPower?: () => void;
-  onPet?: () => void;
-  /** Starts another entry. Given only when the last one is settled. */
-  onAnother?: () => void;
+  play: (name: SoundName) => void;
+  onBell: () => void;
 }
 
-/** The part of the old screen that a phone can show at full size. The box is on the last row, so the line leaves it without crossing a word. */
-export function cropFor(box: BoxAt, cols: number, rows: number): Crop {
-  return { rows, cols, row: Math.max(0, Math.min(25 - rows, box[0] - rows + 1)), col: Math.max(0, Math.min(80 - cols, box[1] - 12)) };
-}
-
-export function Desk(p: DeskProps) {
-  const [width, height] = useSize();
-  const layout = layoutFor(width, height);
-  const view = layout === 'room' ? p.view : 'close';
-  const root = useRef<HTMLDivElement>(null);
-  const [asking, setAsking] = useState(false);
+export default function Desk(p: DeskProps) {
+  const { now, form, root, layout, width, height, act, night, onNight, sound, onSound, play, onSit } = p;
+  const [deskView, setDeskView] = useState<OldScreenView | null>(null);
+  const [roomView, setRoomView] = useState<OldScreenView | null>(null);
+  const [there, setThere] = useState<'desk' | 'screen'>('desk');
+  const [noRoom, setNoRoom] = useState(false);
+  const [asking, setAsking] = useState<'power' | 'forget'>();
   const [menu, setMenu] = useState<string>();
   const [letterKeys, setLetterKeys] = useState(true);
-  const [sheet, setSheet] = useState<WindowId>();
-  const slab = width >= 1200;
-  const windows = useWindows(width - (slab ? COLUMN.slab : COLUMN.flat), height - BAR);
-  const [pet, purr] = usePurr(p.onPet);
-  const off = p.machine.power === 'stopped';
+  const windows = useWindows(width - COLUMN[slabOf(width, height) ?? 'flat'], height - BAR, direction(useWords().lang) === 'rtl');
+  const machine = machineOf(now);
+  // The clock runs only while there is a picture that can grow old.
+  const silentFor = silence(now, useClock(machine === 'on' ? now.page?.lastSignal : undefined));
+  const box = useMemo(() => (machine === 'on' ? form.fields.find((f) => f.key === p.boxKey)?.box.at : undefined), [form, p.boxKey, machine]);
+  const state: DeskState = { now, form, program: p.program, old: p.old, machine, box, boxKey: box && p.boxKey, silentFor, act };
 
-  /** The camera leans in to the desk or back to the room. The old screen and the phone keep their place in the eye. */
-  const go = (to: 'room' | 'close') => {
-    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (still || !document.startViewTransition) return p.onView(to);
-    document.startViewTransition(() => flushSync(() => p.onView(to)));
-  };
-
+  const room = noRoom ? null : roomFor(width, height);
+  const standing = layout === 'room' || layout === 'stack';
+  const sit = () => onSit(true);
+  const stand = room && !standing ? () => { act.give?.(); onSit(false); } : undefined;
   useKeys(letterKeys, {
-    Escape: () => { if (sheet) setSheet(undefined); else if (view === 'close' && layout === 'room') go('room'); },
-    z: () => { if (layout === 'room') go(view === 'room' ? 'close' : 'room'); },
-    m: () => p.onSound(!p.sound),
-    t: () => { if (view === 'close' && layout !== 'phone') setMenu('look'); },
-    n: () => p.onAnother?.(),
+    m: () => onSound(!sound),
+    t: () => { if (layout === 'flat') setMenu('look'); },
+    z: () => { if (standing) sit(); else stand?.(); },
+    Escape: () => stand?.(),
   });
+  useFocusOnMove(root, standing);
 
-  const small = Math.floor(width / 8);
-  // A tablet has room for the whole old screen. A phone shows it small, and leans in while a box is being typed.
-  const whole = width >= 656;
-  const strip = useMemo(() => (p.box && !whole ? cropFor(p.box, small, 12) : WHOLE), [p.box, small, whole]);
-
-  const windowItems: MenuItem[] = [
-    ...WINDOW_IDS.map((id) => ({ key: id, label: WINDOWS[id].title, onPick: () => (layout === 'phone' ? setSheet(id) : windows.open(id)) })),
-    ...(layout === 'phone' ? [] : [{ key: 'tidy', label: 'Tidy up', onPick: windows.tidyUp }]),
-  ];
-  const deskItems: MenuItem[] = [
-    { key: 'sound', label: 'Sound', hint: 'M', checked: p.sound, onPick: () => p.onSound(!p.sound) },
-    { key: 'keys', label: 'Letter keys', checked: letterKeys, onPick: () => setLetterKeys(!letterKeys) },
-    ...(p.onCutPower ? [{ key: 'power', label: 'Cut the power', onPick: () => setAsking(true) }] : []),
-  ];
-  const lookItems: MenuItem[] = THEMES.map((t) => ({ key: t.key, label: t.name, checked: t.key === p.theme, onPick: () => p.onTheme(t.key) }));
-  const openMenu = (key: string) => (open: boolean) => setMenu((was) => (open ? key : was === key ? undefined : was));
-  const thread = (crop: Crop, way: 'across' | 'down') => <Thread root={root} picture={p.picture} crop={crop} box={p.box} name={p.box ? p.boxKey : undefined} way={way} />;
-
-  if (view === 'room') {
-    return (
-      <div className="desk" ref={root}>
-        <Room
-          art={p.art} width={width} height={height} picture={p.picture} machine={p.machine} box={p.box} boxName={p.form.fields.find((f) => f.key === p.boxKey)?.label} bytes={p.bytes} phone={p.phone}
-          night={p.night} sound={p.sound} asking={asking} onSit={() => go('close')} onNight={p.onNight} onSound={p.onSound} onAskPower={setAsking} onCutPower={p.onCutPower} onPet={p.onPet}
-        />
-        {thread(WHOLE, 'across')}
-      </div>
-    );
-  }
-
-  const bar = (
-    <header className="bar">
-      <h1><PixelPicture name="cat" size={1} />1994 Is Typing</h1>
-      <Menu label="Windows" items={windowItems} open={menu === 'windows'} onOpen={openMenu('windows')} />
-      {layout !== 'phone' && <Menu label="Look" items={lookItems} open={menu === 'look'} onOpen={openMenu('look')} />}
-      <Menu label="Desk" items={deskItems} open={menu === 'desk'} onOpen={openMenu('desk')} />
-      {layout === 'room' && <button type="button" className="bar-back" onClick={() => go('room')}>Stand up</button>}
-    </header>
+  const open = (id: WindowId) => { if (standing) sit(); windows.open(id); };
+  const onCut = act.cut && (() => setAsking('power'));
+  const shared: Omit<RoomViewProps, 'width' | 'height' | 'standing'> = { state, night, onNight, sound, onSound, onSit: sit, onCut, onOpen: open, onBell: p.onBell, play };
+  const bar = (sitter?: ReactNode) => (
+    <Bar
+      sitter={sitter} layout={layout} windows={windows} theme={p.theme} onTheme={p.onTheme} sound={sound} onSound={onSound} letterKeys={letterKeys} onLetterKeys={setLetterKeys}
+      night={night} onNight={onNight} onStand={stand} menu={menu} onMenu={setMenu} onTake={act.take} onCut={onCut} onForget={act.forget && (() => setAsking('forget'))}
+    />
   );
-  const question = asking && <PowerQuestion onNo={() => setAsking(false)} onYes={() => { setAsking(false); p.onCutPower?.(); }} />;
-
-  if (layout === 'phone') {
-    const starting = p.machine.power === 'starting';
-    return (
-      <div className="desk hand" ref={root} style={themeStyle(p.theme)}>
-        {bar}
-        <section className="strip" aria-label="The old computer" style={{ '--cols': strip.cols } as object}>
-          <button type="button" className="strip-cat" aria-label={off ? 'The shop cat, awake now' : 'Pet the shop cat, asleep on the warm monitor'} onClick={pet}><PixelPicture name={off ? 'catAwake' : 'cat'} size={2} />{purr}</button>
-          <div className="strip-glass" style={{ height: whole ? 416 : 200 }}>
-            <OldScreen picture={p.picture} crop={strip} zoom={p.box || whole ? 1 : 0.5} box={p.box} boxName={p.boxKey} silentFor={p.machine.silentFor} dark={off}>
-              {starting && <WakeCard startingFor={p.machine.startingFor} steps={p.machine.steps} />}
-            </OldScreen>
-          </div>
-        </section>
-        <div className="hand-phone">{p.phone}</div>
-        {thread(strip, 'down')}
-        {sheet && (
-          <section className="sheet" role="dialog" aria-modal="true" aria-label={WINDOWS[sheet].title} onKeyDown={(e) => { if (e.key === 'Escape') setSheet(undefined); }}>
-            <header><h2>{WINDOWS[sheet].title}</h2><button type="button" autoFocus onClick={() => setSheet(undefined)}>Close</button></header>
-            <div className="sheet-in"><Inside id={sheet} state={p} /></div>
-          </section>
-        )}
-        {question}
-      </div>
-    );
-  }
-
+  const purr = () => play('purr');
   return (
-    <div className="desk flat" ref={root} data-slab={slab || undefined} style={themeStyle(p.theme)}>
-      {bar}
-      <Office state={p} windows={windows} catAwake={off} onPet={p.onPet} />
-      <div className={slab ? 'flat-phone slab' : 'flat-phone'}>{p.phone}</div>
-      {thread(WHOLE, 'across')}
-      {question}
-    </div>
+    <>
+      {room && (
+        // Without its room the page is still whole: the visitor sits at the old computer at once.
+        <Guard instead={null} onBreak={() => { setNoRoom(true); onSit(true); }}>
+          <Suspense fallback={standing && <Bones layout={layout} now={now} />}>
+            <RoomView
+              {...shared} root={root} width={width} height={room === 'stack' ? roomHeight(height) : height} standing={standing} away={!standing && there === 'screen'}
+              onThere={setThere} onView={setRoomView}
+            />
+          </Suspense>
+        </Guard>
+      )}
+      {layout === 'phone' && <Hand state={state} bar={bar} width={width} onView={setDeskView} onPet={purr} windows={windows} />}
+      {layout === 'flat' && <>{bar()}<Office state={state} windows={windows} onView={setDeskView} onPet={purr} /></>}
+      <Thread root={root} view={standing ? roomView : deskView} picture={now.page?.screen} box={box} name={box && p.boxKey} way={layout === 'phone' || layout === 'stack' ? 'down' : 'across'} />
+      {asking === 'power' && <PowerQuestion onNo={() => setAsking(undefined)} onYes={() => { setAsking(undefined); act.cut?.(); }} />}
+      {asking === 'forget' && act.forget && <ForgetQuestion unsent={act.forget.unsent} onNo={() => setAsking(undefined)} onYes={() => { setAsking(undefined); act.forget!.run(); }} />}
+      {layout === 'phone' && !room && p.under && createPortal(<Guard instead={null}><Suspense><UnderRoom {...shared} width={width} onSit={() => scrollTo({ top: 0, behavior: 'smooth' })} /></Suspense></Guard>, p.under)}
+    </>
   );
+}
+
+/** The button that was pressed is gone after a move, so the keyboard goes to the one that leads back. */
+function useFocusOnMove(root: RefObject<HTMLElement | null>, standing: boolean) {
+  const last = useRef(standing);
+  useEffect(() => {
+    if (last.current === standing) return;
+    last.current = standing;
+    const has = document.activeElement;
+    if (has && has !== document.body && !has.closest('[inert]')) return;
+    root.current?.querySelector<HTMLElement>(standing ? '[data-tape="sit"]' : '.bar-stand')?.focus({ preventScroll: true });
+  }, [root, standing]);
 }
