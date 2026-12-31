@@ -2,7 +2,7 @@
 
 use finder::learn::danger::Press;
 use finder::learn::look::{Around, At, Frame};
-use finder::learn::place::{Form, No, Text, may};
+use finder::learn::place::{Form, No, Text, may, shows};
 use std::slice::from_ref;
 
 const PLAIN: u8 = 0x07;
@@ -56,7 +56,7 @@ fn seen(way: &[Frame], opened: &[Frame], had: usize, wrote: bool) -> Form {
 }
 
 fn text(at: At) -> Text {
-    Text { at, given: false, walked: None, first: None }
+    Text { at, given: false, walked: None, typed: None }
 }
 
 fn typed(f: &Frame, form: &Form, t: &Text) -> Result<(), No> {
@@ -67,12 +67,33 @@ fn enter(f: &Frame, form: &Form) -> Result<(), No> {
     may(f, &table(), &Press::Key("Enter".into()), &Around::default(), form, None)
 }
 
+#[test]
+fn the_ground_between_two_boxes_is_no_box() {
+    let two = at(at(screen(&[(9, 5, "Code"), (9, 40, "Section")]), (9, 12, 6)), (9, 50, 8));
+    assert_eq!(two.here(&table()), Some((9, 50, 8)), "the cursor is in the second box");
+    assert_eq!(cursor(two.clone(), 9, 18).here(&table()), Some((9, 12, 6)), "just behind the first one");
+}
+
+#[test]
+fn our_own_question_mark_is_no_question() {
+    let lines = [&LINES[..], &LABELS[..], &[(11, 40, "Street"), (11, 52, "why?")]].concat();
+    let f = cursor(at(at(at(screen(&lines), (11, 52, 20)), NAME), COLOUR), 12, 52);
+    let form = seen(&[menu(0)], &[cursor(form(), 10, 52)], 1, false);
+    let go = |ours: Vec<At>| may(&f, &table(), &Press::Typed('S'), &Around { ours, ..Around::default() }, &form, Some(&text(COLOUR)));
+    assert!(unknown(go(vec![])), "nobody typed it, so the program asks");
+    assert_eq!(go(vec![(11, 52, 20)]), Ok(()));
+}
+
 fn ended(got: Result<(), No>) -> bool {
     matches!(got, Err(No::Ended(_)))
 }
 
 fn unknown(got: Result<(), No>) -> bool {
     matches!(got, Err(No::Unknown(_)))
+}
+
+fn differs(got: Result<(), No>) -> bool {
+    matches!(got, Err(No::Differs(_)))
 }
 
 #[test]
@@ -194,17 +215,17 @@ fn one_lit_letter_needs_a_name_and_no_other_letters_around() {
 fn the_rest_waits_for_the_first_letter() {
     let after = |letter: &str| cursor(at(at(screen(&[&LINES[..], &LABELS[..], &[(10, 52, letter)]].concat()), COLOUR), NAME), 10, 53);
     let s = seen(&[menu(0)], &[form()], 0, false);
-    let rest = |now: &Frame| typed(now, &s, &Text { first: Some((form(), 's')), ..text(NAME) });
+    let rest = |now: &Frame| typed(now, &s, &Text { typed: Some((form(), "s".into())), ..text(NAME) });
     assert_eq!(rest(&after("s")), Ok(()));
     assert_eq!(rest(&after("S")), Ok(()), "a box can make capitals");
     assert!(matches!(rest(&form()), Err(No::Nothing(_))), "nothing happened");
-    assert!(unknown(rest(&after("x"))), "another letter");
+    assert!(differs(rest(&after("x"))), "another letter");
     assert!(unknown(rest(&cursor(after("s"), 12, 52))), "the cursor went away");
     let mut other = after("s");
     other.cells[20 * 80] = b'!';
     assert!(unknown(rest(&other)), "something else changed");
     let clock = Around { moving: vec![20 * 80], ..Around::default() };
-    let t = Text { first: Some((form(), 's')), ..text(NAME) };
+    let t = Text { typed: Some((form(), "s".into())), ..text(NAME) };
     assert_eq!(may(&other, &table(), &Press::Typed('S'), &clock, &s, Some(&t)), Ok(()), "a clock is nothing");
 }
 
@@ -216,10 +237,13 @@ fn a_given_text_stays_out_of_a_menu_too() {
     assert!(unknown(typed(&menu(0), &Form::default(), &given(LINE))));
     let mut star = cursor(word.clone(), 9, 16);
     star.cells[9 * 80 + 15] = b'*';
-    let rest = |now: &Frame| typed(now, &Form::default(), &Text { first: Some((word.clone(), 'x')), ..given((9, 15, 60)) });
+    let rest = |now: &Frame| typed(now, &Form::default(), &Text { typed: Some((word.clone(), "x".into())), ..given((9, 15, 60)) });
     assert_eq!(rest(&star), Ok(()));
     assert!(matches!(rest(&word), Err(No::Nothing(_))));
     assert!(unknown(rest(&cursor(star, 3, 3))));
+    let mut words = word.clone();
+    words.cells[9 * 80 + 15..9 * 80 + 19].copy_from_slice(b"View");
+    assert!(differs(rest(&words)), "words that nobody typed");
 }
 
 #[test]
@@ -254,4 +278,113 @@ fn a_box_that_was_emptied_for_a_new_record_is_a_box() {
 fn a_dangerous_word_still_comes_first() {
     let f = at(screen(&[(4, 5, "Delete a boat")]), (4, 5, 13));
     assert!(matches!(typed(&f, &seen(&[screen(&[])], from_ref(&f), 0, false), &text((4, 5, 13))), Err(No::Danger(_))));
+}
+
+const CHOICE: [(usize, usize, &str); 3] = [(4, 5, "A. Add"), (5, 5, "D. Delete all"), (9, 5, "Choice:")];
+
+/// The place as the first one of a form that just opened.
+fn first(lines: &[(usize, usize, &str)], place: At) -> Result<(), No> {
+    let f = at(screen(lines), place);
+    typed(&f, &seen(&[screen(&[])], from_ref(&f), 0, false), &text(place))
+}
+
+#[test]
+fn a_place_for_a_choice_takes_no_text_whatever_its_width() {
+    for n in [1, 2, 3, 4, 20] {
+        assert!(unknown(first(&CHOICE, (9, 16, n))), "{n} cells");
+        assert!(unknown(first(&[CHOICE[0], CHOICE[1], (9, 5, "Number:")], (9, 16, n))), "a list of keys, {n} cells");
+        assert!(unknown(first(&[(9, 5, "Your choice")], (9, 18, n))), "the words, {n} cells");
+    }
+    // Numbers in front of the names of boxes are no menu: each line has its own box.
+    let f = at(at(at(screen(&[(4, 5, "1. Name"), (5, 5, "2. Street"), (6, 5, "3. Town")]), (6, 16, 9)), (5, 16, 9)), (4, 16, 9));
+    assert_eq!(typed(&f, &seen(&[screen(&[])], from_ref(&f), 0, false), &text((4, 16, 9))), Ok(()));
+}
+
+#[test]
+fn a_row_of_numbers_needs_a_cursor_that_walks() {
+    assert!(matches!(first(&[(4, 5, "1001"), (5, 5, "1002")], (4, 5, 4)), Err(No::Walk(_))));
+    assert_eq!(first(&[(4, 5, "Price"), (4, 16, "   0.00")], (4, 16, 7)), Ok(()), "zeros are an empty box");
+}
+
+#[test]
+fn a_question_takes_no_text() {
+    for words in ["Overwrite all?", "Save?", "Save? (Y/N)", "Go on?", "Really go on? (Y/N)", "Save (Y/N)", "Delete it (Y/N)"] {
+        for n in [1, 4] {
+            assert!(first(&[(9, 5, words)], (9, 30, n)).is_err(), "{words} {n}");
+        }
+    }
+    assert!(first(&[(8, 5, "Go on with all of it?")], (9, 5, 1)).is_err(), "the question stands above");
+}
+
+#[test]
+fn a_yes_or_no_of_the_form_is_a_box() {
+    let ask = |words: &str, after: bool| {
+        let f = screen(&[(9, 5, words), (11, 5, "Town")]);
+        let f = at(if after { at(f, (11, 30, 9)) } else { f }, (9, 30, 1));
+        let around = Around { before: Some(f.clone()), ..Around::default() };
+        may(&f, &table(), &Press::Typed('N'), &around, &seen(&[screen(&[])], from_ref(&f), 0, false), Some(&text((9, 30, 1))))
+    };
+    assert_eq!(ask("Active (Y/N)", true), Ok(()));
+    assert!(ask("Active (Y/N)", false).is_err(), "nothing comes after it, so it can be the last question");
+    for words in ["Active? (Y/N)", "Save (Y/N)", "Delete (Y/N)"] {
+        assert!(ask(words, true).is_err(), "{words}");
+    }
+}
+
+#[test]
+fn the_place_shows_exactly_what_was_typed() {
+    let before = at(screen(&[(9, 5, "Name")]), (9, 16, 8));
+    let now = |shown: &str| cursor(at(screen(&[(9, 5, "Name"), (9, 16, shown)]), (9, 16, 8)), 9, 16 + shown.len().min(7));
+    let after = |typed_so_far: &str, shown: &str| {
+        let t = Text { typed: Some((before.clone(), typed_so_far.into())), ..text((9, 16, 8)) };
+        typed(&now(shown), &seen(&[], from_ref(&before), 0, false), &t)
+    };
+    assert_eq!(after("A", "A"), Ok(()));
+    let filled = at(screen(&[(9, 5, "Name"), (9, 16, "________")]), (9, 16, 8));
+    let one = cursor(at(screen(&[(9, 5, "Name"), (9, 16, "______19")]), (9, 16, 8)), 9, 23);
+    assert!(shows(&filled, &one, &table(), (9, 16, 8), "19") && !shows(&filled, &one, &table(), (9, 16, 8), "1"));
+    assert_eq!(after("del", "DEL"), Ok(()), "our own letters are no danger");
+    for (typed_so_far, shown) in [("A", "Add"), ("AB", "Delete"), ("AB", "A"), ("AB", "ABC"), ("AB", "ab"), ("X", "View"), ("1", "Add")] {
+        assert!(differs(after(typed_so_far, shown)), "{typed_so_far} and {shown}");
+    }
+}
+
+#[test]
+fn numbers_dates_and_sums_run_along() {
+    let step = |old: &str, typed_so_far: &str, shown: &str, sum: (&str, &str)| {
+        let f = |shown: &str, sum: &str| at(screen(&[(9, 5, "Price"), (9, 16, shown), (20, 5, sum)]), (9, 16, 8));
+        let (before, now) = (f(old, sum.0), cursor(f(shown, sum.1), 9, 20));
+        let t = Text { typed: Some((before.clone(), typed_so_far.into())), ..text((9, 16, 8)) };
+        typed(&now, &seen(&[], from_ref(&before), 0, false), &t)
+    };
+    assert_eq!(step("    0.00", "12.5", "   12.5 ", ("Total    0.00", "Total   12.50")), Ok(()));
+    assert_eq!(step("  /  /  ", "05", "05/  /  ", ("", "")), Ok(()));
+    assert!(step("    0.00", "1", "    1.00", ("Total    0.00", "Delete   0.00")).is_err());
+    assert!(step("    0.00", "1", "    1.00", ("Total", "Total   1 2 3")).is_err(), "no number stood there");
+}
+
+#[test]
+fn a_place_that_is_emptied_shows_less_and_nothing_new() {
+    let f = |shown: &str| at(screen(&[(9, 5, "Name"), (9, 16, shown)]), (9, 16, 4));
+    let after = |shown: &str| {
+        let t = Text { typed: Some((f("1234"), String::new())), ..text((9, 16, 4)) };
+        typed(&f(shown), &seen(&[], &[f("1234")], 0, false), &t)
+    };
+    assert_eq!((after("123"), after("234"), after("")), (Ok(()), Ok(()), Ok(())));
+    assert!(differs(after("View")) && differs(after("DEL")));
+}
+
+#[test]
+fn a_letter_in_the_place_of_a_clock_is_no_clock() {
+    let f = at(screen(&[(9, 0, "Delete? (Y/N)")]), (9, 16, 1));
+    let around = Around { moving: (9 * 80..9 * 80 + 13).collect(), ..Around::default() };
+    assert!(f.hidden(&table(), &around).iter().all(|i| !f.letters(&table(), 9)[i - 720].is_alphabetic()));
+}
+
+#[test]
+fn a_short_key_that_was_emptied_is_a_box() {
+    let place: At = (9, 16, 3);
+    let f = |shown: &str| at(screen(&[(9, 5, "ID"), (9, 16, shown), (11, 5, "Name")]), place);
+    assert_eq!(typed(&f(""), &seen(&[f("123")], &[f("")], 0, false), &text(place)), Ok(()));
+    assert!(ended(typed(&f("123"), &seen(&[f("123")], &[f("")], 0, false), &text(place))));
 }

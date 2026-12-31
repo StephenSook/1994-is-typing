@@ -4,18 +4,24 @@ One line of JSON in, one line of JSON out. It holds no rule about forms, boxes, 
 (`learn/one.py` and the Rust crate `finder`). Files of a copy go to /out. The other side does not believe
 what stands there (`learn/fetch.py`).
 """
-import hashlib, json, os, shutil, sys, time
+import contextlib, hashlib, json, os, shutil, signal, sys, time
 
 sys.path[:0] = ["/s/2a"]
 import old
 
 WORK = "/tmp/c"
 KEYS = {**old.NAMED, "F11": (0x85, 0), "F12": (0x86, 0)}
-
+RUN = 0.0005  # seconds the old program may run between two looks while a key waits for it
+TICKS = {*b" 0123456789:./-\\|", *range(176, 224)}  # what a clock or a turning bar is made of. A letter is never part of one
 
 class Patient(old.Old):
-    """On a busy computer the emulator can say "timeout" to a look at its memory. A look changes nothing, so we look again.
+    """An emulator that we can hold still: `put` compares the screen and sends the key while the old program does not run.
+
+    On a busy computer the emulator can say "timeout" to a look at its memory. A look changes nothing, so we look again.
     A key is never sent a second time here: nobody knows whether the first one went in."""
+
+    pid = mem = ram = video = None
+    gap = 0.0  # the longest time that the program ran without a look while a key of ours waited for it
 
     def read(self, at, size, tries=4):
         for left in reversed(range(tries)):
@@ -25,6 +31,121 @@ class Patient(old.Old):
                 if not left or "execute command: timeout" not in str(e):
                     raise
                 time.sleep(0.25)
+
+    # ---- the emulator held still ----
+    def find(self):
+        """Where the emulator keeps the memory of the old computer and its screen. A mark in a place that no program uses says it, and
+        goes away again. A place that is found twice or not at all is not used, and then no key can be sent."""
+        if self.pid is None:
+            all = {int(p): open(f"/proc/{p}/stat").read().rsplit(")", 1)[1].split() for p in os.listdir("/proc") if p.isdigit()}
+            [self.pid] = [p for p, stat in all.items() if int(stat[1]) == self.proc.pid]
+            self.mem = os.open(f"/proc/{self.pid}/mem", os.O_RDWR)
+        start, rows = int.from_bytes(self.read(old.PAGE_AT, 2), "little"), (self.read(old.ROWS, 1)[0] or 24) + 1
+        page = (0xB0000 if self.read(old.MODE, 1)[0] == 7 else 0xB8000) + start
+        self.ram = self.marked(0x4F0) - 0x4F0
+        self.video = self.marked(page + rows * 160) - rows * 160 - start
+
+    def marked(self, at):
+        """The place in the emulator of these 16 bytes of the old computer."""
+        was, mark = self.read(at, 16), os.urandom(16)
+        self.write(at, mark)
+        try:
+            found = []
+            with open(f"/proc/{self.pid}/maps") as maps:
+                parts = [line.split() for line in maps]
+            for where, rights, *_ in parts:
+                a, b = (int(x, 16) for x in where.split("-"))
+                keep = b""
+                while rights.startswith("rw") and a < b:
+                    try:
+                        part = os.pread(self.mem, min(1 << 22, b - a), a)
+                    except OSError:
+                        break
+                    if not part:
+                        break
+                    all = keep + part
+                    i = all.find(mark)
+                    while i >= 0:
+                        found.append(a - len(keep) + i)
+                        i = all.find(mark, i + 1)
+                    keep, a = all[-15:], a + len(part)
+            # Our own message to the emulator can still lie in its memory, so the place that follows the next write is the right one.
+            other = os.urandom(16)
+            self.write(at, other)
+            found = [x for x in found if os.pread(self.mem, 16, x) == other]
+        finally:
+            self.write(at, was)
+        if len(found) != 1:
+            raise OSError(f"the memory of the old computer is found {len(found)} times")
+        return found[0]
+
+    @contextlib.contextmanager
+    def held(self):
+        """The whole emulator stands still in here."""
+        os.kill(self.pid, signal.SIGSTOP)
+        try:
+            for task in os.listdir(f"/proc/{self.pid}/task"):
+                while open(f"/proc/{self.pid}/task/{task}/stat").read().rsplit(")", 1)[1].split()[0] != "T":
+                    pass
+            yield
+        finally:
+            os.kill(self.pid, signal.SIGCONT)
+
+    def held_frame(self):
+        """The same as `frame`, from the memory of the emulator itself. Its web address does not answer while it is held."""
+        web, self.read = self.read, lambda at, n: os.pread(self.mem, n, self.video + at - 0xB8000 if at >= 0xB8000 else self.video + at - 0xB0000 if at >= 0xB0000 else self.ram + at)
+        try:
+            return self.frame()
+        finally:
+            self.read = web
+
+    def put(self, code, same, limit=6.0):
+        """One key, only on the screen that `same` says yes to. "moved": it is another screen, and nothing went in.
+
+        The emulator is held while the screen is compared and the key is put in. Until the program takes the key, it runs only for a moment
+        between two looks. When it draws something else first, the key is taken back. "left": the program did not want the key, and it
+        is taken back too. The gap that stays is one such moment: the program can draw and take the key in it."""
+        if not self.drained(limit):
+            return "left"
+        if self.ram is None:
+            self.find()
+        ring = self.ram + old.RING
+        low, high = (int.from_bytes(self.read(old.LIMITS, 4)[i : i + 2], "little") for i in (0, 2))
+        if low != 0x1E or not low < high <= 0x100:
+            raise old.WrongMode("the keyboard ring is somewhere else")
+
+        def equal():
+            try:
+                return same(self.held_frame())
+            except old.WrongMode:
+                return False
+
+        number = lambda at: int.from_bytes(os.pread(self.mem, 2, at), "little")
+        with self.held():
+            tail = number(ring + 2)
+            fine = number(ring) == tail and low <= tail < high and equal()
+            if fine:
+                after = low if tail + 2 >= high else tail + 2
+                os.pwrite(self.mem, bytes([code[1], code[0]]), self.ram + 0x400 + tail)
+                os.pwrite(self.mem, after.to_bytes(2, "little"), ring + 2)
+        if not fine:
+            if not any(self.held_frame()["cells"] == self.frame()["cells"] for _ in range(4)):
+                self.ram = None  # the emulator keeps the screen somewhere else now, so it is looked for again
+            return "moved"
+        end, ran = time.time() + limit, time.monotonic()
+        while True:
+            time.sleep(RUN)
+            with self.held():
+                now = time.monotonic()
+                self.gap, ran = max(self.gap, now - ran), None
+                if number(ring) != tail or number(ring + 2) != after:
+                    return "taken"  # or thrown away with all keys that waited, and then nothing happens
+                late = time.time() > end
+                if late or not equal():
+                    if number(ring + 2) == after:
+                        os.pwrite(self.mem, tail.to_bytes(2, "little"), ring + 2)
+                    return "left" if late else "moved"
+            ran = time.monotonic()
 
 
 class Hands:
@@ -77,73 +198,43 @@ class Hands:
         return {"rows": f["rows"], "cursor": f["cursor"], "changes": len(self.changes), "cells": f["cells"].hex(), "colours": f["colours"].hex(), "print": self.print(f)}
 
     def parts(self, f, ignore):
-        """What has to be the same for the same screen. `ignore` holds the places of a clock."""
-        cells, colours = bytearray(f["cells"]), bytearray(f["colours"])
+        """What has to be the same for the same screen. `ignore` holds the places of a clock, and only its digits and marks may change
+        there: a letter that comes into such a place is another screen."""
+        cells = bytearray(f["cells"])
         for i in ignore:
-            cells[i] = colours[i] = 0
-        return bytes(cells), bytes(colours), tuple(f["cursor"])
+            if i < len(cells) and cells[i] in TICKS:
+                cells[i] = 0
+        return bytes(cells), bytes(f["colours"]), tuple(f["cursor"])
 
     def print(self, f):
         return hashlib.sha256(repr(self.parts(f, self.ignore)).encode()).hexdigest()
 
-    def moved(self, seen):
-        """Is this another screen than the one that the other side looked at when it allowed the key? A slow program can draw late."""
-        try:
-            return self.print(self.p.frame()) != seen
-        except old.WrongMode:
-            return True
-
-    def key(self, name=None, byte=None, seen=None):
-        """One key: a name, or one letter as its byte in the letter table. With `seen` it goes in only on that screen."""
-        if seen is not None and self.moved(seen):
-            return {"moved": True}
+    def key(self, seen, name=None, byte=None):
+        """One key: a name, or one letter as its byte in the letter table. It goes in only on the screen that was `seen`, the one that
+        the other side looked at when it allowed the key. This is the only way to send anything."""
         code = KEYS[name] if name else (old.scan_of(chr(byte)) if byte < 127 else 0, byte)
-        self.p.push([code])
-        self.keys += 1
-        return {"taken": self.p.drained(1.0)}
+        said = self.p.put(code, lambda f: self.print(f) == seen)
+        self.keys += said == "taken"
+        return {"moved": True} if said == "moved" else {"taken": said == "taken"}
 
-    def type(self, letters, box, seen, ignore=()):
-        """Letters into one box. The first goes in only on the screen that was `seen`, the others only while the cursor stands in the
-        box and nothing around it changes. Says how many went in, and what stood in the box before the last one."""
-        if self.moved(seen):
-            return {"moved": True}
-        row, col, size = box
-        silent, around, last = [], None, b""
-        a, b = row * 80 + col, row * 80 + col + size
-        for n, byte in enumerate(letters):
-            f = self.p.frame()
-            r, c = f["cursor"]
-            cells, colours, _ = self.parts(f, ignore)
-            now = cells[:a] + cells[b:], colours[:a] + colours[b:]
-            if r != row or not col <= c <= col + size or around not in (None, now):
-                return {"typed": n, "silent": silent, "last": last.hex()}
-            around, last, line = now, f["cells"][a:b], f["cells"][row * 80 : row * 80 + 80]
-            self.key(byte=byte)
-            end = time.time() + 0.2
-            while self.p.cursor() == (r, c) and self.p.frame()["cells"][row * 80 : row * 80 + 80] == line:
-                if time.time() > end:
-                    silent.append(n)  # refused, or lost because the program was still drawing
+    def letter(self, seen, byte, limit=0.2):
+        """One letter, and then a moment until it shows."""
+        got = self.key(seen, byte=byte)
+        end = time.time() + limit
+        while got.get("taken") and time.time() < end:
+            try:
+                if self.print(self.p.frame()) != seen:
                     break
-                time.sleep(0.004)
-        return {"typed": len(letters), "silent": silent, "last": last.hex()}
-
-    def wipe(self, name, times, box, seen):
-        """One key many times, like Backspace, only while the cursor stands in the box."""
-        if self.moved(seen):
-            return {"moved": True}
-        row, col, size = box
-        for n in range(times):
-            r, c = self.p.cursor()
-            if r != row or not col <= c <= col + size:
-                return {"pressed": n}
-            self.key(name=name)
-        return {"pressed": times}
+            except old.WrongMode:
+                break
+            time.sleep(0.004)
+        return got
 
     def keep(self, name):
         """A frozen copy of the shop's files, for the checker outside."""
         shutil.copytree(WORK, f"/out/{name}", symlinks=True)  # a link stays a link, and is refused outside
         self.stat()
-        return {"changes": self.changes, "keys": self.keys}
+        return {"changes": self.changes, "keys": self.keys, "gap": getattr(self.p, "gap", 0.0)}
 
     def stop(self):
         self.p.stop()

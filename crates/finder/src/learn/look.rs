@@ -130,9 +130,16 @@ impl Frame {
                 && (c == 0 || own(c - 1))
                 && (c + n == COLS || own(c + n))
                 && !self.letters(table, r)[c..c + n].iter().any(|&p| border(p))
-                && !self.window(r, c, n)
+                && !self.window(table, r, c, n)
         };
         let run = self.run(row, col);
+        // What stands on both sides of a full box is no box of its own, but the ground that it lies on. Between two boxes it is the other
+        // way round, so the ground is the colour that has more of the screen.
+        let full = (col > 0 && run.1 == col).then(|| self.run(row, col - 1)).filter(|b| b.1 > 0 && good(*b));
+        let size = |c: usize| self.colours.iter().filter(|x| **x == self.colour(row, c)).count();
+        if let Some(b) = full.filter(|b| self.colour(row, b.1 - 1) == self.colour(row, col) && size(col) > size(b.1)) {
+            return Some(b);
+        }
         if good(run) {
             return Some(run);
         }
@@ -140,8 +147,17 @@ impl Frame {
     }
 
     /// The inside of a window has the same run of colour on the line above or below, and words that go on. Boxes stand alone.
-    fn window(&self, r: usize, c: usize, n: usize) -> bool {
+    /// Wide boxes one under the other have a name in front of each of them.
+    fn window(&self, table: &Table, r: usize, c: usize, n: usize) -> bool {
         let same = |row: usize| row < self.rows && self.run(row, c) == (row, c, n);
+        let named = |row: usize| {
+            let line = self.letters(table, row);
+            let near = (0..c).rev().find(|x| line[*x] != ' ');
+            near.is_some_and(|x| !border(line[x]) && self.colour(row, x) != self.colour(row, c)) && name_in(&line[..c]).is_some()
+        };
+        if r > 0 && r + 1 < self.rows && (r - 1..=r + 1).all(named) {
+            return false;
+        }
         n >= 30 && ((r > 0 && same(r - 1)) as u8 + same(r + 1) as u8) == 2
     }
 
@@ -309,7 +325,9 @@ impl Frame {
             })
         });
         let asking = flat(&bare(row));
-        let fresh = around.before.as_ref().is_some_and(|f| f.whole() && f.rows == self.rows && f.line(table, row) != self.line(table, row));
+        // Our own value in a box of this line, or a clock, makes no new question.
+        let differs = |f: &Frame| (row * COLS..(row + 1) * COLS).any(|i| f.cells[i] != self.cells[i] && !hidden.contains(&i));
+        let fresh = around.before.as_ref().is_some_and(|f| f.whole() && f.rows == self.rows && differs(f));
         Asks {
             row,
             more: words::asks_for_more(&asking),
@@ -340,8 +358,12 @@ impl Frame {
         let mut got: BTreeSet<usize> = around.ours.iter().flat_map(|(r, c, n)| (0..*n).map(move |i| r * COLS + c + i)).collect();
         for &m in around.moving.iter().filter(|&&m| m < self.cells.len()) {
             let line = self.letters(table, m / COLS);
-            let word = |x: &usize| line[*x] != ' ' && !border(line[*x]);
+            // A clock has digits and marks. A letter that came into its place is no clock, and it is never hidden.
+            let word = |x: &usize| line[*x] != ' ' && !border(line[*x]) && !line[*x].is_alphabetic() && line[*x] != '?';
             let base = m / COLS * COLS;
+            if line[m % COLS].is_alphabetic() || line[m % COLS] == '?' {
+                continue;
+            }
             got.insert(m);
             got.extend((0..m % COLS).rev().take_while(word).chain((m % COLS + 1..COLS).take_while(word)).map(|x| base + x));
         }

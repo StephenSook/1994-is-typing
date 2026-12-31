@@ -1,5 +1,5 @@
 """What an empty box says about itself, and where a form ends. python3 learn/test_walk.py"""
-import pathlib, sys, types, unittest
+import contextlib, os, pathlib, sys, tempfile, types, unittest
 
 sys.path[:0] = [str(pathlib.Path(__file__).resolve().parent), str(pathlib.Path(__file__).resolve().parents[1] / "spikes/2a")]
 import hands, one
@@ -52,7 +52,7 @@ class Pages(unittest.TestCase):
 
     def test_the_first_place_after_a_save_is_no_box(self):
         no = lambda at: one.Ended("it waited there before") if at == self.MENU else None
-        self.assertEqual(self.walk([(4, 0, 14), (6, 0, 14), self.MENU], no, writes=2), ([(4, 0, 14), (6, 0, 14)], "saved"))
+        self.assertEqual(self.walk([(4, 0, 14), (6, 0, 14), self.MENU], no, writes=2), ([(4, 0, 14), (6, 0, 14)], "a file changed"))
         self.assertEqual(self.walk([(4, 0, 14), (6, 0, 14), self.MENU], no), ([(4, 0, 14), (6, 0, 14)], "the form is over"))
 
     def test_a_place_that_nobody_can_prove_stops_the_walk(self):
@@ -74,10 +74,10 @@ class Pages(unittest.TestCase):
 
 
 class Screen:
-    """An old program with one box and a menu line right of it. `leave`: after so many letters the menu has the cursor."""
+    """An old program with one box."""
 
-    def __init__(self, leave=99, other=99):
-        self.cells, self.at, self.got, self.leave, self.other = bytearray(b" " * 2000), (4, 10), [], leave, other
+    def __init__(self):
+        self.cells, self.at, self.got = bytearray(b" " * 2000), (4, 10), []
 
     def frame(self):
         return dict(rows=25, cells=bytes(self.cells), colours=b"\x07" * 2000, cursor=list(self.at))
@@ -85,48 +85,98 @@ class Screen:
     def cursor(self):
         return tuple(self.at)
 
-    def push(self, keys):
-        self.got += [k[1] for k in keys]
-        if keys[0][1] >= 32 and self.at[0] == 4:
-            self.cells[4 * 80 + self.at[1]] = keys[0][1]
+    def put(self, code, same):
+        """The held way: the look and the key are one step."""
+        if not same(self.frame()):
+            return "moved"
+        self.got.append(code[1])
+        if code[1] >= 32 and self.at[0] == 4:
+            self.cells[4 * 80 + self.at[1]] = code[1]
             self.at = (4, self.at[1] + 1)
-        if len(self.got) == self.other:
-            self.cells[9] = 33
-        if len(self.got) == self.leave:
-            self.at = (12, 3)
-
-    def drained(self, _):
-        return True
+        return "taken"
 
 
 class Fingers(unittest.TestCase):
-    """The last look before each key happens inside the container, because a program can go on between two questions."""
+    """The last look before each key happens inside the container, while the program is held."""
 
     def hands(self, p):
         h = hands.Hands()
         h.p = p
         return h, h.print(p.frame())
 
-    BOX = [4, 10, 8]
-
-    def test_a_whole_text_goes_in(self):
+    def test_a_key_goes_in_only_on_the_screen_that_was_seen(self):
         h, seen = self.hands(p := Screen())
-        self.assertEqual(h.type(list(b"ABCD"), self.BOX, seen), dict(typed=4, silent=[], last=b"ABC     ".hex()))
-        self.assertEqual(bytes(p.got), b"ABCD")
+        self.assertEqual([h.letter("old", 65), h.key("old", name="Enter")], [dict(moved=True)] * 2)
+        self.assertEqual(h.letter(seen, 65), dict(taken=True))
+        self.assertEqual([h.letter(seen, 66), h.key(seen, name="Delete")], [dict(moved=True)] * 2, "its own letter made another screen")
+        self.assertEqual((bytes(p.got), h.keys), (b"A", 1))
+
+    def test_nothing_can_be_sent_without_a_screen(self):
+        h, _ = self.hands(Screen())
+        for send in (lambda: h.key(name="Enter"), lambda: h.letter(byte=65)):
+            self.assertRaises(TypeError, send)
+
+    def test_only_digits_and_marks_are_a_clock(self):
+        h, _ = self.hands(p := Screen())
+        h.ignore = [5, 6]
+        p.cells[5:7] = b"59"
+        seen = h.print(p.frame())
+        p.cells[5:7] = b"00"
+        self.assertEqual(h.print(p.frame()), seen)
+        for new in (b"0D", b"?0"):
+            p.cells[5:7] = new
+            self.assertNotEqual(h.print(p.frame()), seen)
+
+
+class Held(unittest.TestCase):
+    """The key and the emulator's memory. The emulator is played by two pieces of memory, and `held` lets it go on."""
+
+    def patient(self, act):
+        p = hands.Patient.__new__(hands.Patient)
+        f = tempfile.TemporaryFile()
+        self.addCleanup(f.close)
+        f.write(bytes(8192))
+        f.flush()
+        p.mem, p.ram, p.video, p.turns = f.fileno(), 0, 4096, 0
+        for at, data in ((0x449, b"\x03"), (0x44A, b"\x50\x00"), (0x484, b"\x18"), (0x480, b"\x1e\x00\x3e\x00"), (0x41A, b"\x1e\x00\x1e\x00")):
+            os.pwrite(p.mem, data, at)
+        p.read = lambda at, n: os.pread(p.mem, n, 4096 + at - 0xB8000 if at >= 0xB8000 else at)
+
+        @contextlib.contextmanager
+        def held():
+            p.turns += 1
+            act(p)
+            yield
+
+        p.held, p.drained = held, lambda limit: True
+        return p
+
+    def ring(self, p):
+        return tuple(int.from_bytes(os.pread(p.mem, 2, at), "little") for at in (0x41A, 0x41C))
+
+    def take(self, p):
+        os.pwrite(p.mem, os.pread(p.mem, 2, 0x41C), 0x41A)
+
+    def test_a_key_that_the_program_takes(self):
+        p = self.patient(lambda p: p.turns == 3 and self.take(p))
+        self.assertEqual(p.put((0x1E, 65), lambda f: True), "taken")
+        self.assertEqual((os.pread(p.mem, 2, 0x41E), self.ring(p)), (b"A\x1e", (0x20, 0x20)))
 
     def test_nothing_goes_in_on_another_screen(self):
-        h, _ = self.hands(p := Screen())
-        self.assertEqual([h.type([65], self.BOX, "old"), h.key(name="Enter", seen="old"), h.wipe("Delete", 3, self.BOX, "old")], [dict(moved=True)] * 3)
-        self.assertEqual(p.got, [])
+        p = self.patient(lambda p: None)
+        self.assertEqual((p.put((0x1E, 65), lambda f: False), self.ring(p)), ("moved", (0x1E, 0x1E)))
 
-    def test_the_text_stops_when_the_cursor_leaves_or_something_else_changes(self):
-        for how in (dict(leave=2), dict(other=2)):
-            h, seen = self.hands(p := Screen(**how))
-            self.assertEqual((h.type(list(b"ABCD"), self.BOX, seen)["typed"], bytes(p.got)), (2, b"AB"), how)
+    def test_a_key_is_taken_back_when_the_program_draws_first(self):
+        p = self.patient(lambda p: p.turns == 4 and os.pwrite(p.mem, b"D", 4096))
+        self.assertEqual((p.put((0x1E, 65), lambda f: f["cells"][0] == 0), self.ring(p)), ("moved", (0x1E, 0x1E)))
 
-    def test_deleting_stops_when_the_cursor_leaves(self):
-        h, seen = self.hands(p := Screen(leave=2))
-        self.assertEqual((h.wipe("Delete", 9, self.BOX, seen), len(p.got)), (dict(pressed=2), 2))
+    def test_a_key_that_nobody_wants_is_taken_back(self):
+        p = self.patient(lambda p: None)
+        self.assertEqual((p.put((0x1E, 65), lambda f: True, limit=0.02), self.ring(p)), ("left", (0x1E, 0x1E)))
+
+    def test_no_key_goes_behind_another_one(self):
+        p = self.patient(lambda p: os.pwrite(p.mem, b"\x20\x00", 0x41C))
+        self.assertEqual((p.put((0x1E, 65), lambda f: True), self.ring(p)), ("moved", (0x1E, 0x20)))
 
 
 class Busy(unittest.TestCase):

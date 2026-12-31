@@ -84,14 +84,14 @@ class Walk:
                 if not lost:
                     break
             same = bare(shown) == bare(value) or (g["kind"] == "number" and re.sub(r"\D", "", shown).strip("0") == re.sub(r"\D", "", value).strip("0"))
-            if now["asks"] and now["asks"]["active"] and now["asks"]["yes"] and now["here"] != list(at):
+            if now["asks"] and now["asks"]["active"] and now["asks"]["yes"] and not now["field"] and now["here"] != list(at):
                 pass  # it asks something: the caller answers it
             elif value and now["here"] == list(at) and not same:
                 self.broke.setdefault(at, set()).add((whose, value if whose == "ours" else how))
                 continue
             if now["here"] == list(at):
                 try:
-                    c.press("Enter")
+                    c.press("Enter", at=list(at))
                 except Danger:  # with this value in it the box looks like an answer. Another value may do
                     self.broke.setdefault(at, set()).add((whose, value if whose == "ours" else how))
                     continue
@@ -112,9 +112,13 @@ class Walk:
             self.broke.setdefault(at, set()).add((whose, what))
 
     def gone(self, c):
-        """Less than half of the words of the form are left: this is another screen."""
-        fixed = [i for i, b in enumerate(cells(c.form)) if b not in (0, 32) and i not in c.idle and not any(r * 80 + k <= i < r * 80 + k + n for r, k, n in self.seen)]
-        return sum(cells(c.f)[i] == cells(c.form)[i] for i in fixed) * 2 < len(fixed)
+        """Less than half of the words of the form are left, counted line by line: this is another screen. One long line of help that
+        changes with every box is only one line."""
+        lines = {}
+        for i, b in enumerate(cells(c.form)):
+            if b not in (0, 32) and i not in c.idle and not any(r * 80 + k <= i < r * 80 + k + n for r, k, n in self.seen):
+                lines.setdefault(i // 80, []).append(cells(c.f)[i] == b)
+        return sum(sum(x) / len(x) for x in lines.values()) * 2 < len(lines)
 
     def run(self, c, limit=170):
         """Fill the form in this copy. Known boxes get what worked before.
@@ -137,11 +141,11 @@ class Walk:
             words, keys, changes = c.new_words(before), len(c.keys), c.f["changes"]
             if what in ("box", "other", "window") and self.gone(c):
                 self.over = words
-                return trail, "saved" if saved or c.changed() else "the form went away"
+                return trail, "a file changed" if saved or c.changed() else "the form went away"
             if what == "box" and now["here"]:
                 at = tuple(now["here"])
                 if saved or at in self.seen:
-                    return trail, "saved" if saved else "back in a box we had"
+                    return trail, "a file changed" if saved else "back in a box we had"
                 top = self.seen[0] if self.seen else at
                 if at[1:] == top[1:] and at[0] == top[0] + 1 and len(self.seen) > 1 and all(b[0] == top[0] for b in self.seen):
                     return trail, "the next row of a list"  # each row of this form is a record of its own
@@ -153,7 +157,7 @@ class Walk:
                     c.prove(at)
                 except Ended:
                     self.over = words
-                    return trail, "saved" if c.wrote else "the form is over"
+                    return trail, "a file changed" if c.wrote else "the form is over"
                 except (Unproven, Danger) as e:
                     return trail, f"a place that is no proven box: {e}"
                 self.seen.append(at)
@@ -164,7 +168,7 @@ class Walk:
                     if k["value"]:
                         c.type(list(at), k["value"], ours=k["whose"] in ("ours", "letter"))
                     if c.look()["here"] == list(at):
-                        c.press("Enter")
+                        c.press("Enter", at=list(at))
                     what, now = c.where(before, c.form, self.seen)
                     if what == "box" and tuple(now["here"]) == at:
                         raise Stuck("a box refused a value that it took before")
@@ -202,7 +206,7 @@ class Walk:
                 # After a save the lit line in it can be one of a menu.
                 if now["here"] and c.changed():
                     self.over = words
-                    return trail, "saved"
+                    return trail, "a file changed"
                 before = c.f
                 try:
                     c.press("Enter", quiet=0.4)
@@ -225,6 +229,6 @@ class Walk:
             else:
                 if c.changed():
                     self.over = words
-                return trail, "saved" if saved or c.changed() else "nothing we know"
+                return trail, "a file changed" if saved or c.changed() else "nothing we know"
             self.last = None
         return trail, "time"

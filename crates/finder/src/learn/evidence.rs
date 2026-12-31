@@ -78,7 +78,7 @@ pub fn same_value(kind: &str, stored: &str, typed: &str) -> Option<&'static str>
 
 /// The kinds that the readers show as a number: dBase, and the numbers of a fixed layout.
 pub fn is_number(kind: &str) -> bool {
-    !matches!(kind, "C" | "D" | "L" | "M" | "text" | "text-nul" | "padding")
+    !matches!(kind, "C" | "D" | "L" | "M" | "text" | "text-nul" | "text-len" | "padding")
 }
 
 fn number(s: &str) -> Option<String> {

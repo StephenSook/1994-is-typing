@@ -3,11 +3,12 @@
 use contract::Column;
 use finder::learn::danger::{Press, refused};
 use finder::learn::evidence::{self, Files};
-use finder::learn::gate::{Part, Try, publish};
+use finder::learn::gate::{Bad, Part, Stopped, Try, publish, refusal};
 use finder::learn::invent::{Kind, Want, bad, value};
 use finder::learn::look::{Around, Frame};
 use finder::learn::names::{Fix, name};
 use finder::learn::question::{Open, best};
+use finder::learn::saved::stands_alone;
 use finder::learn::words::dangerous;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -255,4 +256,43 @@ fn a_number_in_bytes_does_not_shorten_its_box() {
     assert_eq!(finder::learn::map::limit(7, "i32-le", 4), 7);
     assert_eq!(finder::learn::map::limit(7, "digits", 5), 5);
     assert_eq!(finder::learn::map::limit(30, "C", 20), 20);
+}
+
+/// 0: a letter was refused. 1: the program stayed in the box. 2: nothing was saved. 3: our check found something else.
+fn bad_run(what: usize) -> Bad {
+    let here = Some(Stopped { here: true, by_box: true });
+    match what {
+        0 => Bad { sent: 2, took: 0, of: 5, stopped: here, ..Bad::default() },
+        1 => Bad { sent: 5, took: 5, of: 5, stopped: here, ..Bad::default() },
+        2 => Bad { sent: 5, took: 5, of: 5, ..Bad::default() },
+        _ => Bad { sent: 5, took: 5, of: 5, rows: 1, wrong: true, ..Bad::default() },
+    }
+}
+
+#[test]
+fn a_bad_record_needs_a_real_no() {
+    for n in 0..4 {
+        assert!(refusal(&bad_run(n)).is_ok(), "{n}");
+        // The same end, but the wrong value never came to its box.
+        assert!(refusal(&Bad { sent: 0, took: 0, ..bad_run(n) }).is_err(), "{n}");
+        // The same letters, but the run ended somewhere else or for another reason, like a slow screen.
+        for s in [Stopped { here: false, by_box: true }, Stopped { here: true, by_box: false }, Stopped::default()] {
+            assert!(refusal(&Bad { stopped: Some(s), ..bad_run(n) }).is_err(), "{n}");
+        }
+    }
+    assert!(refusal(&Bad { took: 3, ..bad_run(2) }).is_err(), "only a part of it");
+    assert!(refusal(&Bad { wrong: false, ..bad_run(3) }).is_err(), "it is in the file");
+    assert!(refusal(&Bad { rows: 2, ..bad_run(3) }).is_err(), "two rows say nothing about it");
+}
+
+#[test]
+fn a_key_is_seen_only_when_it_stands_alone() {
+    let on = |line: &str, key: &str| stands_alone(&line.chars().collect::<Vec<_>>(), key);
+    for line in ["12", "No 12 Marlin", "(12)", "a 312 12", "Boat:12.", "12, 13"] {
+        assert!(on(line, "12"), "{line}");
+    }
+    for line in ["312", "120", "12.50", "1,12", "A12", "12A", "1 2", ""] {
+        assert!(!on(line, "12"), "{line}");
+    }
+    assert!(on("Ann Lee   7", "Ann Lee") && !on("Joann Lee", "Ann Lee") && !on("x", ""));
 }

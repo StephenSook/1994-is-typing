@@ -41,7 +41,7 @@ def steps_of(keys, wait=None):
 
 
 def number(column):
-    return column["type"] not in ("C", "D", "L", "M", "text", "text-nul", "padding")
+    return column["type"] not in ("C", "D", "L", "M", "text", "text-nul", "text-len", "padding")
 
 
 def digest(data):
@@ -205,7 +205,7 @@ class Learner:
                 why = e
                 self.say(f"walk {n + 1}: {e}")
                 continue
-            if end not in ("saved", "answered", "back in a box we had") and not trail[-1:] and n < ROUNDS - 1:
+            if end not in ("a file changed", "answered", "back in a box we had") and not trail[-1:] and n < ROUNDS - 1:
                 why = end
                 continue
             if boxes < 2:
@@ -297,7 +297,7 @@ class Learner:
         if self.answers["save"]:
             keys = steps_of(self.answers["save"])
             got += [("the keys that a person gave", keys, [], []), ("the keys that a person gave, and Esc", keys, [], esc)]
-        if self.end in ("saved", "the form is over") and not self.tail:
+        if self.end in ("a file changed", "the form is over") and not self.tail:
             # The last box itself saved. A map needs one key after it, and Esc is the one that adds no record.
             got.append(("Enter in the last box", steps_of(["Esc"], self.w.over), [], []))
         end, after = [], []
@@ -323,7 +323,7 @@ class Learner:
                 after = after + [dict(whenShown=words, press=[press_of(k) for k in keys])]
             else:
                 end = end + steps_of(keys)
-        got.update(name=name, plan=self.plan(end, after, leave), one=(name, end, after, leave), landed=self.landed(got, values), rows=self.ours_made(got, values))
+        got.update(name=name, values=values, plan=self.plan(end, after, leave), one=(name, end, after, leave), landed=self.landed(got, values), rows=self.ours_made(got, values))
         return got
 
     def ours_made(self, got, values):
@@ -361,9 +361,9 @@ class Learner:
                 if g["rows"] > 1 and not g["name"].count(", cut to "):
                     tries = self.cuts(g["one"]) + tries
         for g in self.tried_ends:
-            n = len(g["landed"]["found"]) if g["landed"] else 0
+            n, of = self.held(g)
             two = f"{g['rows']} living rows, so keys after the save made one too many"
-            self.say(f"ending {g['name']}: {f'a living row with {n} values' if n else two if g['rows'] > 1 else 'no record'}" + (f" ({g['stop']})" if g["stop"] else ""))
+            self.say(f"ending {g['name']}: {f'a living row with {'all' if n == of else 'only'} {n} of {of} values' if n else two if g['rows'] > 1 else 'no record'}" + (f" ({g['stop']})" if g["stop"] else ""))
         if not best:
             asked = [g["open"] for g in self.tried_ends if g["open"]]
             keys = [k["word"] + " = " + k["key"] for k in self.brain("look", frame=self.form, table=self.s.table)["keys"] if k["role"] != "danger"]
@@ -372,6 +372,11 @@ class Learner:
             raise NotLearned("every ending that saved also made a second living row" if two else "no ending that we may press left a living record", [{**o, "settles": which["settles"] + ["the question"]} for o in asked] or [which])
         self.good = self.uncut = max(best, key=lambda g: (not g["stop"], len(g["landed"]["found"])))
         self.shorten()
+
+    def held(self, g):
+        """How many of the typed values the new row holds, and how many were typed. Only all of them are a record. A row with some of them
+        helps to find the way, and the checker decides later."""
+        return len(g["landed"]["found"]) if g["landed"] else 0, sum(bool(v) for v in g["values"].values())
 
     def with_values(self, records):
         """Runs each record with the shortest ending. The ending was cut with one record, so where another record does not land,
@@ -498,25 +503,36 @@ class Learner:
     def prove_letters(self):
         """Only a letter that we typed, saw in the box and found in the file may ever be typed for a person."""
         # Not a box of one letter: that is a choice, and a letter that it refuses would lose the whole record.
-        places = [x for x in self.boxes if x["column"] and x["at"][2] > 1 and x["whose"] == "ours" and not x.get("choices") and x["guess"]["kind"] == "text" and not x["guess"].get("mask") and self.kinds[x["column"]]["type"] in ("C", "text")]
-        room = lambda x: min(x["at"][2], self.kinds[x["column"]]["len"])
+        places = [x for x in self.boxes if x["column"] and x["at"][2] > 1 and x["whose"] == "ours" and not x.get("choices") and x["guess"]["kind"] == "text" and not x["guess"].get("mask") and self.kinds[x["column"]]["type"] in ("C", "text", "text-nul", "text-len")]
+        room = lambda x: min(x["at"][2], self.kinds[x["column"]]["len"] - (self.kinds[x["column"]]["type"] == "text-len"))
         letters = "".join(bytes([b]).decode(f"cp{self.a.letters}", "ignore") for b in (*range(33, 127), *range(128, 176), *range(224, 255)))
         # Letters and digits before marks: on some keyboards ^ or ~ swallows the letter after it. Boxes that make capitals come last.
         proven, rest, self.proven = set(), sorted((x for x in letters if x.isprintable()), key=lambda x: not x.isalnum()), ""
         places.sort(key=lambda x: (x["capitals"], -room(x)))
-        for turn, size in enumerate((99, 99, 8, 3)):
+        if not places:
+            # A form with only numbers and dates: what was typed there, shown as typed, and found in the file.
+            some = [self.record(n) for n in range(21, 27)]
+            for v, g in [(self.base, self.pair[0]), *zip(some, self.with_values(some))]:
+                for x in self.boxes if g["landed"] else []:
+                    if x["column"] in g["landed"]["found"].get(x["key"], []) and g["shown"].get(tuple(x["at"]), "").strip() == v[x["key"]]:
+                        proven |= set(v[x["key"]])
+        odd = set()  # (box, letter): the text stopped at it, because the box did not show it as typed
+        for turn, size in enumerate((99, 99, 8, 8, 3, 3)):
             # One box in each copy gets them, and each turn it is another box: one that drops a letter must not hide the others.
-            jobs, left = [], list(rest)
-            while left and places and len(jobs) < 2 * AT_ONCE:
-                x = places[turn % len(places)]
+            x = places[turn % len(places)] if places else None
+            jobs, left = [], [a for a in rest if x and (x["key"], a) not in odd]
+            while left and len(jobs) < 2 * AT_ONCE:
                 n = min(size, room(x))
                 jobs.append({x["key"]: "".join(left[:n])})
                 left = left[n:]
             if not jobs:
-                break
+                if not rest or not places:
+                    break
+                continue  # this box takes none of them, and the next one may
             # The first plain record counts too: its values hold the space between two words.
             for job, g in [({}, self.pair[0]), *zip(jobs, self.with_values([{**self.base, **job} for job in jobs]))]:
                 row = self.my_row(g)
+                odd |= {(key, g["sent"][key]["last"]) for key in job if g["stop"] and g["at_box"] == key and g["sent"].get(key, {}).get("last")}
                 for x in places:
                     typed, shown = job.get(x["key"], self.base[x["key"]]), g["shown"].get(tuple(x["at"]), "")
                     proven |= {a for a, b, c in zip(typed, row.get(x["column"], ""), shown) if a == b == c}
@@ -589,6 +605,8 @@ class Learner:
         seen_boxes = []
         for x in self.boxes:
             g, day = x["guess"], self.kinds[x["column"]]["type"] == "D"
+            if day and g.get("mark", "/") != "/":
+                raise NotLearned(f"the box {x['key']} wants a date with '{g['mark']}' between its parts, and a map and the checker know only '/'")
             seen_boxes.append(dict(at=x["at"], column=x["column"], required=x["required"], capitals=x["capitals"], mask=g.get("mask"), choices=x.get("choices"), places=None,
                                    date=["mdy" if x["how"] == 1 else "dmy", g.get("yearDigits", 2)] if day else None,
                                    hint=f"like {self.base[x['key']]}" if day else "It must be one that the program knows already" if x["whose"] == "borrowed" or x.get("pool") else None))
@@ -676,8 +694,13 @@ class Learner:
                     again = open_again(self.setup(folder=str(made["after"])), m, values, self.new(part + "-again"), self.form_opened)
                 said = self.brain_new("saved", map=m, before=self.s.home, after=made["after"], asked=values, reopened=again["frame"])
             ok = bool(said.get("saved")) and not made["stop"]
-            # A copy that broke says nothing about a bad record: that is no refusal.
-            return dict(part=part, values=digest(values), map=sha, checked=ok, reopened=ok and said["shownAt"] is not None, refused=not ok and bool(made["after"]), why=made["stop"] or again["stop"] or said.get("why"), said=said, made=made)
+            no = dict(refused=False, how=None)
+            if part == "bad":
+                key = self.bad_note["box"]
+                stopped = dict(here=made["at_box"] == key, byBox=made["told_no"]) if made["stop"] else None
+                wrong = any(d["field"] == key and d["kind"] == "wrong" for d in said.get("differences", []))
+                no = self.brain_new("refusal", bad=dict(**{k: made["sent"].get(key, {}).get(k, 0) for k in ("sent", "took", "of")}, stopped=stopped, rows=said.get("rows", 0), wrong=wrong))
+            return dict(part=part, values=digest(values), map=sha, checked=ok, reopened=ok and said["shownAt"] is not None, refused=not ok and no["refused"], how=no["how"], why=made["stop"] or again["stop"] or said.get("why"), said=said, made=made)
 
         tries = [("test", self.record(s)) for s in range(11, 16)]
         bad, self.bad_note = self.bad_record()
@@ -685,7 +708,7 @@ class Learner:
         # Made only now, after the map is fixed and the test records are done.
         got += self.each([(one, "unseen", self.record(s)) for s in range(self.a.unseen, self.a.unseen + 5)])
         for g in got:
-            self.say(f"{g['part']}: {'found and seen again' if g['checked'] else f'not saved ({g['why']})'}")
+            self.say(f"{g['part']}: {'found and seen again' if g['checked'] else f'not saved ({g['why']})'}" + (f". {'Refused' if g['refused'] else 'Not refused'}: {g['how']}" if g["how"] else ""))
         self.tries = got
         self.verdict = self.brain("publish", tries=[{k: g[k] for k in ("part", "values", "map", "checked", "reopened", "refused")} for g in got])
 
@@ -730,14 +753,14 @@ class Learner:
         tries = []
         for g in get("tries", []):
             differ = g["said"].get("differences", [])
-            tries.append(dict(part=g["part"], saved=g["checked"], why=None if g["checked"] else g["why"], differences=differ, shownAt=g["said"].get("shownAt"), changes=[[f, g["made"]["keys"] - k] for f, k in g["made"]["changes"]]))
+            tries.append(dict(part=g["part"], saved=g["checked"], refused=g["refused"], how=g["how"], rowInTheFile=bool(g["said"].get("rows")), why=None if g["checked"] else g["why"], differences=differ, shownAt=g["said"].get("shownAt"), changes=[[f, g["made"]["keys"] - k] for f, k in g["made"]["changes"]]))
         verdict = get("verdict")
         return dict(private=PRIVATE, program=a.id, form=a.form, published=bool(verdict and verdict["published"]), why=str(fail) if fail else "; ".join(verdict["why"]) or None, ask=ask, verdict=verdict,
                     given=dict(run=a.run, letters=a.letters, conf=a.conf, start=a.start, menu=a.menu, show=a.show, texts=sorted(self.texts),
                        answers=self.s.told, names=bool(a.fixes), layout=bool(a.layout)),
                     boxes=boxes, leftAlone=[list(b) for b in get("kept_boxes", [])], filledByProgram=by_itself, noise=sorted(get("causes", {}).get("noise", [])),
                     stoppedAt=get("end"), refusedValues={str(list(at)): len(what) for at, what in (self.w.broke if get("w") else {}).items()},
-                    endings=[dict(name=g["name"], record=bool(g["landed"]), rows=g["rows"], stop=g["stop"]) for g in get("tried_ends", [])], reopen=[dict(way=n, worked=g, why=w) for n, g, w in get("reopens", [])],
+                    endings=[dict(name=g["name"], record=self.held(g)[0] == self.held(g)[1] > 0, values=list(self.held(g)), rows=g["rows"], stop=g["stop"]) for g in get("tried_ends", [])], reopen=[dict(way=n, worked=g, why=w) for n, g, w in get("reopens", [])],
                     badRecord=get("bad_note"), tries=tries, understood=under, letterTable=get("found_table"), shas=get("shas"), ownFiles=get("own_files", []), copies=self.copies,
                     seconds=round(time.time() - self.t0), staged=dict(files=len(self.given), sha=hashlib.sha256(json.dumps(self.given, sort_keys=True).encode()).hexdigest(), answerFiles=sum(pathlib.Path(f).name.lower() in ANSWERS for f in self.given)),
                     made=datetime.date.today().isoformat())
@@ -774,8 +797,9 @@ def page(r, form):
         good = lambda p: f"{sum(t['saved'] for t in r['tries'] if t['part'] == p)} of {sum(t['part'] == p for t in r['tries'])}"
         lines += [f"Test records saved: {good('test')}. New records that the learner never saw: {good('unseen')}.", ""]
         if r["badRecord"]:
-            saved = next(t for t in r["tries"] if t["part"] == "bad")["saved"]
-            lines += [f"A bad record ({r['badRecord']['what']}, in {r['badRecord']['box']}): {'saved, and that is wrong' if saved else 'refused or flagged'}.", ""]
+            bad = next(t for t in r["tries"] if t["part"] == "bad")
+            row = " An unfinished row without that value stayed in the file of that copy." if bad["refused"] and bad["rowInTheFile"] else ""
+            lines += [f"A bad record ({r['badRecord']['what']}, in {r['badRecord']['box']}): {'saved, and that is wrong' if bad['saved'] else 'refused' if bad['refused'] else 'not tested'}. {(bad['how'] or '')[:1].upper()}{(bad['how'] or '')[1:]}.{row}", ""]
     lines.append("Keys that the screen calls delete, post, close, purge, print or format are never pressed.")
     return "\n".join(lines) + "\n"
 

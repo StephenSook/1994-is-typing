@@ -19,6 +19,8 @@ pub struct Said {
     /// The old program showed the record, this many lines away from where it was typed.
     pub shown_at: Option<i32>,
     pub row: Option<u32>,
+    /// New living rows in the file, whatever they hold.
+    pub rows: usize,
     pub other_files: Vec<String>,
 }
 
@@ -102,6 +104,14 @@ fn bytes_for(b: &BoxRule, kind: &str, table: &text::Table, value: &str) -> Vec<S
             Err(_) => Vec::new(),
         };
     }
+    if let (Some(n), "u8" | "i16-le") = (&b.number, kind) {
+        // These count whole things, and the reader never moves a point in them.
+        return match (n.places, value.parse::<i16>()) {
+            (0, Ok(v)) if kind == "i16-le" => vec![text::raw_hex(&v.to_le_bytes())],
+            (0, Ok(v)) => u8::try_from(v).map(|v| vec![text::raw_hex(&[v])]).unwrap_or_default(),
+            _ => Vec::new(),
+        };
+    }
     let mut got = vec![hex(value)];
     if let Some(mask) = &b.mask {
         let mut left = value.chars();
@@ -124,6 +134,7 @@ pub fn saved(map: &FormMap, before: &Files, after: &Files, asked: &Vals, reopene
     let find = |t: &[Table]| t.iter().find(|t| t.file == map.file).cloned();
     let (Some(old), Some(new)) = (find(&old), find(&new)) else { return no(said, "the table cannot be read") };
     let fresh: Vec<&Row> = new.live().filter(|r| !old.live().any(|o| o.number == r.number)).collect();
+    said.rows = fresh.len();
     let [row] = fresh[..] else { return no(said, &format!("{} new living rows, and one is wanted", fresh.len())) };
     said.row = Some(row.number);
     let Some(key) = row.values.get(&map.key_column).cloned().filter(|k| !k.is_empty()) else { return no(said, "the new row has no key") };
@@ -139,6 +150,11 @@ pub fn saved(map: &FormMap, before: &Files, after: &Files, asked: &Vals, reopene
         let column = row.bytes.get(&b.column).cloned().unwrap_or_default();
         let kind = new.columns.iter().find(|c| c.name == b.column).map_or("", |c| c.kind.as_str());
         let ways = bytes_for(b, kind, &letters, &want);
+        // The first byte of a Turbo Pascal text says how many letters follow. The rest of the column is checked by the checker.
+        let column = match (kind, u8::from_str_radix(column.get(..2).unwrap_or("0"), 16)) {
+            ("text-len", Ok(n)) => column.get(2..2 + 2 * usize::from(n)).unwrap_or_default().to_owned(),
+            _ => column,
+        };
         bytes.insert(
             b.key.clone(),
             ways.iter().find(|w| trimmed(&column) == **w || column == **w).or(ways.first()).cloned().unwrap_or_default(),
@@ -150,11 +166,7 @@ pub fn saved(map: &FormMap, before: &Files, after: &Files, asked: &Vals, reopene
     };
     said.shown_at = Some(shift);
     // The key must stand on that screen too, in its box or where the program prints it.
-    let on_screen = (0..frame.rows).any(|r| {
-        frame.line(&letters, r).split(|c: char| !c.is_alphanumeric()).any(|w| w == key.trim())
-            || frame.line(&letters, r).contains(key.trim())
-    });
-    if !on_screen {
+    if !(0..frame.rows).any(|r| stands_alone(&frame.letters(&letters, r), key.trim())) {
         return no(said, "the screen after the new start does not show the key of the row");
     }
     let given = before.get(LAYOUTS).and_then(|j| serde_json::from_slice::<Vec<BookTable>>(j).ok()).unwrap_or_default();
@@ -213,6 +225,21 @@ pub fn saved(map: &FormMap, before: &Files, after: &Files, asked: &Vals, reopene
         Err(e) => said.why = e.first().map(|r| format!("the checker: {} {}: {}", r.code, r.about, r.why)),
     }
     said
+}
+
+/// Does this key stand in the line by itself? 12 is no part of 312, of 12.50 or of 12A.
+pub fn stands_alone(line: &[char], key: &str) -> bool {
+    let key: Vec<char> = key.chars().collect();
+    let number = !key.is_empty() && key.iter().all(char::is_ascii_digit);
+    let part = |at: Option<usize>, next: Option<usize>| {
+        let c = |i: Option<usize>| i.and_then(|i| line.get(i)).copied().unwrap_or(' ');
+        c(at).is_alphanumeric() || (number && matches!(c(at), '.' | ',') && c(next).is_ascii_digit())
+    };
+    !key.is_empty()
+        && line.windows(key.len()).enumerate().any(|(i, w)| {
+            let end = i + key.len();
+            w == key && !part(i.checked_sub(1), i.checked_sub(2)) && !part(Some(end), Some(end + 1))
+        })
 }
 
 /// Stored bytes without the spaces that fill the column.

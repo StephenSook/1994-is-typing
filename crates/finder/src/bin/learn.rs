@@ -30,6 +30,14 @@ enum Ask {
         #[serde(default)]
         text: Option<Box<place::Text>>,
     },
+    /// Does this place show exactly what was typed, and nothing that the program put there?
+    Shows {
+        before: look::Frame,
+        frame: look::Frame,
+        table: String,
+        at: look::At,
+        typed: String,
+    },
     Value {
         want: invent::Want,
         seed: u32,
@@ -141,6 +149,10 @@ enum Ask {
     Question {
         open: Vec<question::Open>,
     },
+    /// Did anybody say no to the wrong value of the bad record?
+    Refusal {
+        bad: gate::Bad,
+    },
     Publish {
         tries: Vec<gate::Try>,
     },
@@ -197,6 +209,7 @@ fn answer(ask: Ask) -> Result<Value, Failed> {
                 "label": here.and_then(|b| frame.label(&t, b)),
                 "keys": frame.keys(&t),
                 "asks": frame.asks(&t, &around),
+                "field": here.is_some_and(|at| place::without_answers(&frame, &t, &around, at).is_some()),
                 "window": around.before.as_ref().is_some_and(|b| b.whole() && frame.window_since(&t, b)),
                 "answers": around.before.filter(|b| b.whole() && b.rows == frame.rows).map(|b| frame.answers(&t, &b)).unwrap_or_default(),
             })
@@ -205,6 +218,14 @@ fn answer(ask: Ask) -> Result<Value, Failed> {
             whole(&frame)?;
             let t = letters(&table)?;
             json!({ "refused": place::may(&frame, &t, &press, &around, &form, text.as_deref()).err(), "idle": frame.hidden(&t, &look::Around { moving: around.moving, ..Default::default() }) })
+        }
+        Ask::Shows { before, frame, table, at, typed } => {
+            whole(&before)?;
+            whole(&frame)?;
+            if at.0 >= frame.rows.min(before.rows) || at.1 + at.2 > contract::Rows::COLS {
+                return Err("this place is not on the screen".into());
+            }
+            json!({ "shows": place::shows(&before, &frame, &letters(&table)?, at, &typed) })
         }
         Ask::Value { want, seed, way } => json!({ "value": invent::value(&want, seed, way) }),
         Ask::Bad { want } => json!({ "bad": invent::bad(&want) }),
@@ -299,6 +320,10 @@ fn answer(ask: Ask) -> Result<Value, Failed> {
             serde_json::to_value(evidence::understood(&one_table(&folder, &table, &file)?.columns, 1, &known))?
         }
         Ask::Question { open } => json!({ "ask": question::best(&open) }),
+        Ask::Refusal { bad } => match gate::refusal(&bad) {
+            Ok(by) => json!({ "refused": true, "how": by }),
+            Err(why) => json!({ "refused": false, "how": why }),
+        },
         Ask::Publish { tries } => serde_json::to_value(gate::publish(&tries))?,
     })
 }

@@ -28,6 +28,8 @@ class Stand:
             return dict(old=[False for _ in ask["texts"]])
         if op == "question":
             return dict(ask=None)
+        if op == "shows":
+            return dict(shows=True)
         raise AssertionError(op)
 
 
@@ -35,7 +37,7 @@ def copy(lines, texts):
     c = one.Copy.__new__(one.Copy)
     c.s = types.SimpleNamespace(home="", table="cp437", texts=texts, told=[], byte=ord, quiet=0)
     c.brain, c.f, c.form, c.ours, c.idle, c.typed, c.keys, c.steps, c.t0 = Stand(), dict(lines=lines, cells="", cursor=[0, 0], print="p", rows=25), None, {}, set(), [], [], [], 0
-    c.log, c.sent, c.clock = [], [], []
+    c.log, c.sent, c.shown, c.stood, c.tried, c.opened, c.way = [], [], {}, {}, {}, (), ()
     c.note = lambda what, **more: c.log.append(dict(what=what, **more))
     c._gate = lambda *_, **__: None
     c.still = lambda *_, **__: c.f
@@ -43,7 +45,8 @@ def copy(lines, texts):
 
     def hands(do, **more):
         c.sent.append(more)
-        return dict(typed=len(more.get("letters", "x")), silent=[])
+        c.f = dict(c.f, print=c.f["print"] + "+")  # each key makes another screen
+        return dict(taken=True)
 
     c.raw = lambda at: b""
     c.hands = hands
@@ -59,8 +62,8 @@ class Texts(unittest.TestCase):
     def test_the_real_text_goes_to_the_program_and_not_into_the_log(self):
         c = copy(["Password"], {"start-1": SECRET})
         c.go(["={start-1}"])
-        self.assertEqual("".join(chr(b) for s in c.sent for b in s["letters"]), SECRET)
-        self.assertNotIn(SECRET[1:], json.dumps([c.log, c.keys, [s[0] for s in c.steps]]), "the first letter goes in alone, so the rest counts too")
+        self.assertEqual("".join(chr(s["byte"]) for s in c.sent), SECRET)
+        self.assertNotIn(SECRET[1:], json.dumps([c.log, c.keys, [s[0] for s in c.steps]]), "nor a part of it")
         c = copy(["Password"], {"start-1": "7"})
         c.go(["={start-1}"])
         self.assertEqual(c.sent, [dict(byte=ord("7"), seen="p")])
@@ -209,37 +212,32 @@ class Lost(unittest.TestCase):
 
     def typed(self, back):
         c = copy([""], {"start-1": "ABCD"})
-        got, looks = [], []
-
-        def hands(do, letters=b"", **_):
-            some = letters[: 2 if len(letters) > 1 else None]
-            got.extend(some)
-            return dict(typed=len(some), silent=[])
+        looks = []
 
         def gate(press, name, text=None):
-            if text and "first" in text:
+            if text and "typed" in text and len(text["typed"][1]) == 2:
                 looks.append(1)
-                if not back or len(looks) == 2:  # gone for ever, or only for one look
+                if not back or len(looks) == 1:  # gone for ever, or only for one look
                     raise one.Unproven("the cursor is somewhere else")
 
-        c.hands, c._gate = hands, gate
+        c._gate, stop = gate, ""
         try:
             c.go(["={start-1}"])
         except one.Unproven:
-            got.append(ord("!"))
-        return bytes(got).decode()
+            stop = "!"
+        return "".join(chr(s["byte"]) for s in c.sent) + stop
 
     def test_the_rest_goes_in_when_the_cursor_is_back(self):
         self.assertEqual(self.typed(True), "ABCD")
 
     def test_nothing_more_goes_in_when_it_is_somewhere_else(self):
-        self.assertEqual(self.typed(False), "A!")
+        self.assertEqual(self.typed(False), "AB!")
 
 
 class Gate(unittest.TestCase):
     """Every key asks the gate, and it goes in only on the screen that the gate saw."""
 
-    def copy(self, say, moved=()):
+    def copy(self, say, moved=(), deaf=()):
         c = copy([""], {})
         del c._gate
         moved, c.hears = list(moved), []
@@ -248,14 +246,20 @@ class Gate(unittest.TestCase):
             if op == "may":
                 c.hears.append(("may", press, text))
                 no = say(press, text)
-                return dict(refused=no and dict(kind=no, why="no"), idle=[])
+                return dict(refused=no and dict(kind=no, why="no"))
+            if op == "shows":
+                return dict(shows=True)
             return dict(lines=[""], here=[0, 0, 9], asks=None, answers=[], keys=[])
 
         def hands(do, **more):
             if do == "still":
                 return dict(c.f)
-            c.hears.append((do, more.get("letters", more.get("name"))))
-            return dict(moved=True) if moved and moved.pop(0) else dict(typed=len(more.get("letters", "")), silent=[])
+            c.hears.append((do, more.get("byte", more.get("name"))))
+            if moved and moved.pop(0):
+                return dict(moved=True)
+            if more.get("byte") not in deaf:
+                c.f = dict(c.f, print=c.f["print"] + "+")
+            return dict(taken=True)
 
         c.brain, c.hands, c.around = brain, hands, lambda: {}
         c.still = lambda *_, **__: setattr(c, "f", dict(c.f)) or c.f
@@ -274,26 +278,31 @@ class Gate(unittest.TestCase):
                     self.assertIsInstance(e, error)
             self.assertEqual(self.sent(c), [], no)
 
-    def test_the_first_letter_goes_in_alone_and_the_rest_after_a_look(self):
+    def test_every_letter_asks_the_gate_with_all_that_went_in_before(self):
         c = self.copy(lambda *_: None)
-        c.type([0, 0, 9], "ABC")
-        self.assertEqual([h[0] for h in c.hears], ["may", "type", "may", "type"])
-        self.assertEqual(self.sent(c), [("type", [65]), ("type", [66, 67])])
-        self.assertIn("first", c.hears[2][2])
+        self.assertEqual(c.type([0, 0, 9], "ABC")["typed"], 3)
+        self.assertEqual([h[0] for h in c.hears], ["may", "letter"] * 3)
+        self.assertEqual(self.sent(c), [("letter", 65), ("letter", 66), ("letter", 67)])
+        self.assertEqual([h[2]["typed"][1] for h in c.hears[2::2]], ["A", "AB"])
 
-    def test_the_rest_stays_out_when_the_first_letter_did_something_else(self):
-        c = self.copy(lambda press, text: "unknown" if text and "first" in text else None)
-        with self.assertRaises(one.Unproven):
+    def test_the_rest_stays_out_when_a_letter_did_something_else(self):
+        c = self.copy(lambda press, text: "differs" if text and text.get("typed", ["", ""])[1] == "AB" else None)
+        with self.assertRaises(one.Differs):
             c.type([0, 0, 9], "ABC")
-        self.assertEqual(self.sent(c), [("type", [65])])
-        c = self.copy(lambda press, text: "nothing" if text and "first" in text else None)
-        self.assertEqual(c.type([0, 0, 9], "ABC")["typed"], 1)
-        self.assertEqual(self.sent(c), [("type", [65])], "a letter that did nothing is not followed by others")
+        self.assertEqual(self.sent(c), [("letter", 65), ("letter", 66)])
+
+    def test_a_letter_that_does_nothing_gets_one_more_chance_and_then_the_text_stops(self):
+        c = self.copy(lambda *_: None, deaf=[66])
+        got = c.type([0, 0, 9], "ABC")
+        self.assertEqual((got["typed"], got["silent"], c.tried["sent"], c.tried["took"]), (1, [1], 3, 1))
+        self.assertEqual(self.sent(c), [("letter", 65), ("letter", 66), ("letter", 66)])
+        c = self.copy(lambda *_: None, deaf=[66])
+        self.assertEqual(c.type([0, 0, 9], "ABC", skip=True)["typed"], 2, "only to learn which letters a box takes")
 
     def test_words_in_a_place_need_a_cursor_that_walks(self):
         c = self.copy(lambda press, text: "walk" if text and "walked" not in text else None)
         c.type([0, 0, 9], "A")
-        self.assertEqual(self.sent(c), [("key", "Right"), ("key", "Left"), ("type", [65])])
+        self.assertEqual(self.sent(c), [("key", "Right"), ("key", "Left"), ("letter", 65)])
         c = self.copy(lambda press, text: "walk" if text else None)
         with self.assertRaises(one.Unproven):
             c.type([0, 0, 9], "A")
@@ -314,12 +323,72 @@ class Gate(unittest.TestCase):
             c.type([0, 0, 9], "ABC")
 
 
+class Bad(unittest.TestCase):
+    """What counts as a refusal of the bad record. The runs are played, and only the numbers of a run go to the Rust side."""
+
+    def ask(self, made, said=None):
+        k = learn.Learner.__new__(learn.Learner)
+        k.s, k.form_opened, k.new, k.a, asked = types.SimpleNamespace(home=""), None, lambda name: name, types.SimpleNamespace(unseen=5), []
+        k.record, k.bad_record, k.say = lambda n: dict(price=str(n)), lambda: (dict(price="ABC"), dict(box="price", what="letters")), lambda *_: None
+        k.each, k.brain = lambda jobs: [f(*rest) for f, *rest in jobs], lambda op, **more: more
+
+        def brain(op, **more):
+            if op == "refusal":
+                asked.append(more["bad"])
+                return dict(refused=False, how="x")
+            return dict(saved=False, shownAt=None, **(said or {}))
+
+        k.brain_new = brain
+        real, learn.type_record = learn.type_record, lambda *_, **__: made
+        again, learn.open_again = learn.open_again, lambda *_: dict(frame=None, stop=None)
+        k.setup = lambda **_: None
+        try:
+            k.test(dict(map={}, form={}))
+        finally:
+            learn.type_record, learn.open_again = real, again
+        return asked, k
+
+    def test_a_run_that_never_typed_the_value_says_so(self):
+        asked, k = self.ask(dict(after="x", stop="waited too long", sent={}, at_box=None, told_no=True))
+        self.assertEqual(asked, [dict(sent=0, took=0, of=0, stopped=dict(here=False, byBox=True), rows=0, wrong=False)])
+        self.assertEqual([g["refused"] for g in k.tries], [False] * 11, "and a missing record alone is no refusal")
+
+    def test_the_numbers_of_its_own_box_go_along(self):
+        asked, _ = self.ask(dict(after="x", stop="s", sent=dict(price=dict(sent=2, took=0, of=3, at=[1])), at_box="price", told_no=True))
+        self.assertEqual(asked, [dict(sent=2, took=0, of=3, stopped=dict(here=True, byBox=True), rows=0, wrong=False)])
+
+    def test_a_part_of_the_values_is_no_record(self):
+        k = learn.Learner.__new__(learn.Learner)
+        g = dict(values=dict(a="1", b="2", c=""), landed=dict(found=dict(a=["A"])))
+        self.assertEqual((k.held(g), k.held(dict(g, landed=None))), ((1, 2), (0, 2)))
+
+
+class Letters(unittest.TestCase):
+    def test_one_letter_that_a_box_changes_does_not_hide_the_others(self):
+        k = learn.Learner.__new__(learn.Learner)
+        k.a, k.kinds, k.base, k.say = types.SimpleNamespace(letters=437), dict(A=dict(type="C", len=30)), dict(a="Plain one"), lambda *_: None
+        k.boxes = [dict(key="a", at=[3, 3, 30], column="A", whose="ours", capitals=False, guess=dict(kind="text"))]
+
+        def run(v):
+            """The box shows another letter for ^ and the text stops there."""
+            bad = v["a"].find("^")
+            if bad < 0:
+                return dict(after="x", stop=None, at_box=None, sent={}, shown={(3, 3, 30): v["a"]}, row=dict(A=v["a"]))
+            return dict(after="x", stop="s", at_box="a", sent=dict(a=dict(last="^")), shown={(3, 3, 30): v["a"][:bad] + "?"}, row={})
+
+        k.pair, k.with_values, k.my_row = [run(k.base)], lambda vs: [run(v) for v in vs], lambda g: g["row"]
+        k.prove_letters()
+        self.assertNotIn("^", k.proven)
+        self.assertEqual({chr(c) for c in range(33, 127)} - set(k.proven), {"^"})
+        self.assertGreater(len(k.proven), 150)
+
+
 class Ends(unittest.TestCase):
     """Which ending is taken. The old program is played by a function of the keys."""
 
     def learner(self, rows):
         k = learn.Learner.__new__(learn.Learner)
-        k.s, k.answers, k.end, k.tail, k.form = types.SimpleNamespace(table="cp437", home="", idle=[]), dict(save=None), "saved", [], None
+        k.s, k.answers, k.end, k.tail, k.form = types.SimpleNamespace(table="cp437", home="", idle=[]), dict(save=None), "a file changed", [], None
         k.w, k.boxes, k.tried, k.said_lines = types.SimpleNamespace(over=None), [dict(key="a")], [], []
         k.record, k.say = (lambda *_: dict(a="x")), k.said_lines.append
         k.brain = lambda op, **_: dict(keys=[])
@@ -330,7 +399,7 @@ class Ends(unittest.TestCase):
             keys = [s["press"]["key"] for s in end + leave]
             k.tried.append(keys)
             n = rows(keys)
-            return dict(name=name, one=self_one, landed=dict(found=dict(a=["A"])) if n == 1 else None, rows=n, stop=None, open=None)
+            return dict(name=name, values=dict(a="x"), one=self_one, landed=dict(found=dict(a=["A"])) if n == 1 else None, rows=n, stop=None, open=None)
 
         k.try_ending = try_ending
         return k
@@ -476,7 +545,7 @@ class Shows(unittest.TestCase):
         c = copy([""], {})
         c.values, c.look = {"last-name": "Olive", "sex": "F"}, lambda before=None: dict(lines=[""], here=None, keys=[], asks=None, answers=[])
         c.go(["={last-name}", "={sex}"])
-        self.assertEqual("".join(chr(b) for s in c.sent for b in s["letters"]), "OliveF")
+        self.assertEqual("".join(chr(s["byte"]) for s in c.sent), "OliveF")
         with self.assertRaises(one.Stuck):
             c.go(["={grade}"])
 
@@ -485,8 +554,8 @@ class Shows(unittest.TestCase):
             c = copy([""], {})
             c.values, pressed = {"last-name": "Olive"}, []
             c.look = lambda before=None: dict(lines=[""], here=[0, 0, 5], keys=[], asks=None, answers=[])
-            c.press = lambda k, quiet=0: pressed.append(k)
-            c.type = lambda *_, **__: c.f.update(cursor=cursor) or dict(silent=[])
+            c.press, c.in_box = lambda k, quiet=0: pressed.append(k), lambda at: cursor[0] == 0
+            c.type = lambda *_, **__: dict(silent=[])
             c.go(["={last-name}", "Enter"])
             self.assertEqual(pressed, sent)
 

@@ -1,11 +1,12 @@
 //! Is this place a box of the form that is being learned? Free text goes nowhere else.
 //!
 //! In a menu one letter can start "delete all", and the lit line of a menu looks just like a box. So a place has to prove what it is,
-//! and what is not proven is closed. `may` is the one gate: every text asks it twice, before its first letter and before the rest.
+//! and what is not proven is closed. `may` is the one gate, and every single letter asks it: the first one needs the proof of the place,
+//! and each later one needs a screen where nothing changed but the place, which shows exactly what was typed so far.
 
 use super::danger::{self, Press};
 use super::look::{Around, At, Frame, border};
-use super::words;
+use super::words::{self, Judged};
 use contract::Rows;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
@@ -32,15 +33,17 @@ pub struct Form {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Text {
     pub at: At,
-    /// A person gave this text and its place in the row of keys, like a password. There is no form yet.
+    /// A person typed this text on the command line, like a password, and chose its place in the row of keys. There is no form yet.
+    /// It is never set for a value of the record.
     #[serde(default)]
     pub given: bool,
     /// The screens after one step of the cursor inside the place, and after the step back.
     #[serde(default)]
     pub walked: Option<(Frame, Frame, Frame)>,
-    /// The screen before the first letter, and that letter. With it, the question is about the rest.
+    /// The screen before the first letter, and all letters since then. With it, the question is about the next letter.
+    /// No letters at all: the place is being emptied, key by key.
     #[serde(default)]
-    pub first: Option<(Frame, char)>,
+    pub typed: Option<(Frame, String)>,
 }
 
 /// Why a text or a key stays out.
@@ -55,8 +58,10 @@ pub enum No {
     Unknown(String),
     /// Only the cursor can tell: does it walk inside the place, as in a text?
     Walk(String),
-    /// The first letter did nothing at all. The place refused it, or it was lost.
+    /// The last letter did nothing at all. The place refused it, or it was lost.
     Nothing(String),
+    /// The place shows something else than what was typed so far.
+    Differs(String),
 }
 
 fn ended(why: &str) -> Result<(), No> {
@@ -69,27 +74,36 @@ fn unknown(why: &str) -> Result<(), No> {
 
 /// The one gate before a key or a text. `text` must come with every typed letter, or the letter stays out.
 pub fn may(frame: &Frame, table: &Table, press: &Press, around: &Around, form: &Form, text: Option<&Text>) -> Result<(), No> {
-    let seen = text.iter().flat_map(|t| t.first.iter().map(|f| &f.0).chain(t.walked.iter().flat_map(|w| [&w.0, &w.1, &w.2])));
+    let seen = text.iter().flat_map(|t| t.typed.iter().map(|f| &f.0).chain(t.walked.iter().flat_map(|w| [&w.0, &w.1, &w.2])));
     if !form.way.iter().chain(&form.opened).chain(seen).chain([frame]).all(Frame::whole) {
         return unknown("a screen is not whole");
     }
     if text.is_some_and(|t| t.at.0 >= frame.rows || t.at.2 == 0 || t.at.1 + t.at.2 > COLS) {
         return unknown("this place is not on the screen");
     }
-    // The first letter stands in the place now, and it is ours: a lone "s" there is no lit Yes.
-    let mut around = around.clone();
-    around.ours.extend(text.filter(|t| t.first.is_some()).map(|t| t.at));
-    let around = &around;
-    if let Some(why) = danger::refused(frame, table, press, around) {
+    if let Some((t, (before, typed))) = text.and_then(|t| t.typed.as_ref().map(|f| (t, f))) {
+        next_letter(before, frame, table, around, t, typed)?;
+        // The place shows what we typed and nothing else, so its words are ours. All others count.
+        let mut others = frame.clone();
+        let from = t.at.0 * COLS + t.at.1;
+        others.cells[from..from + t.at.2].fill(b' ');
+        let others = without_answers(&others, table, around, t.at).unwrap_or(others);
+        return danger::refused(&others, table, press, around).map_or(Ok(()), |why| Err(No::Danger(why)));
+    }
+    let field = text
+        .filter(|_| match press {
+            Press::Typed(_) => true,
+            Press::Key(k) => k == "Enter",
+            Press::Command(_) => false,
+        })
+        .and_then(|t| without_answers(frame, table, around, t.at));
+    if let Some(why) = danger::refused(field.as_ref().unwrap_or(frame), table, press, around) {
         return Err(No::Danger(why));
     }
     match (press, text) {
         (Press::Typed(_), None) => unknown("nobody proved the place"),
-        (Press::Typed(_), Some(t)) => match &t.first {
-            None if t.given => given(frame, table, t.at),
-            None => proof(frame, table, around, form, t),
-            Some((before, letter)) => one_letter(before, frame, table, around, t, *letter),
-        },
+        (Press::Typed(_), Some(t)) if t.given => given(frame, table, t.at),
+        (Press::Typed(_), Some(t)) => proof(frame, table, around, form, t),
         // Enter takes the lit line of a menu. When the program is back on a screen from before the form, that is no key of the form.
         (Press::Key(name), _) if name == "Enter" && !form.opened.is_empty() && frame.asks(table, around).is_none() => {
             match frame.here(table).filter(|at| waited(frame, table, form, *at)) {
@@ -109,8 +123,39 @@ fn cells(f: &Frame, (r, c, n): At) -> &[u8] {
     f.cells.get(r * COLS + c..r * COLS + c + n).unwrap_or_default()
 }
 
-fn words_in(f: &Frame, table: &Table, (r, c, n): At) -> bool {
-    f.letters(table, r).get(c..c + n).is_some_and(|w| w.iter().any(|p| p.is_alphabetic()))
+fn has(f: &Frame, table: &Table, (r, c, n): At, is: impl Fn(char) -> bool) -> bool {
+    f.letters(table, r).get(c..c + n).is_some_and(|w| w.iter().any(|p| is(*p)))
+}
+
+fn words_in(f: &Frame, table: &Table, at: At) -> bool {
+    has(f, table, at, char::is_alphabetic)
+}
+
+/// Is a yes or no of the form itself waiting here, like `Active (Y/N)`? The form showed it from its first moment, its words are no
+/// question and nothing about saving or danger, and an empty box of the same colour comes after it. A question at the end has none.
+/// Gives back the screen without the two answers, so that all other checks still run on it.
+pub fn without_answers(now: &Frame, table: &Table, around: &Around, at: At) -> Option<Frame> {
+    let (r, c, n) = at;
+    let opened = around.before.as_ref().filter(|b| b.whole() && b.rows == now.rows)?;
+    let line = now.letters(table, r);
+    let asked: Vec<_> = now.questions(table, around).into_iter().filter(|a| a.row == r && a.yes.is_some()).collect();
+    let [one] = &asked[..] else { return None };
+    let left: String = line[..c].iter().collect();
+    let fine = n == 1
+        && one.judged == Judged::Unknown
+        && !one.near
+        && !left.contains('?')
+        && !words::harmless(&left)
+        && opened.letters(table, r)[..c] == line[..c];
+    let lit = now.colours[r * COLS + c];
+    let empty = |i: usize| now.colours[i] == lit && matches!(now.cells[i], 0 | 32) && opened.colours[i] == lit;
+    let after = (r * COLS + c + n..now.cells.len()).any(|i| empty(i) && now.colours[i - 1] != lit);
+    let open = left.rfind(['(', '[', '<']).map(|i| left[..i].chars().count())?;
+    (fine && after).then(|| {
+        let mut other = now.clone();
+        other.cells[r * COLS + open..r * COLS + c].fill(b' ');
+        other
+    })
 }
 
 fn line_without(f: &Frame, (r, c, n): At) -> (&[u8], &[u8]) {
@@ -138,8 +183,13 @@ fn grid(f: &Frame, table: &Table, (r, c, n): At) -> bool {
 /// its small box for the choice, and so does a list with other words in its lit line. The line around the place is the same then.
 /// A wide place that held a word and is empty now is something else: the form of an old record that was emptied for a new one.
 fn waited(now: &Frame, table: &Table, form: &Form, at: At) -> bool {
+    let any = |f: &Frame| has(f, table, at, char::is_alphanumeric);
+    // The form itself opened with this place empty, and under the same name.
+    let emptied = |o: &Frame| {
+        any(o) && !any(now) && form.opened.iter().any(|f| f.rows == now.rows && !any(f) && f.label(table, at) == now.label(table, at))
+    };
     form.way.iter().filter(|o| o.rows == now.rows).any(|o| {
-        let back = cells(o, at) == cells(now, at) || at.2 <= 3 || words_in(now, table, at);
+        let back = cells(o, at) == cells(now, at) || (at.2 <= 3 && !emptied(o)) || words_in(now, table, at);
         inside(o, at) && back && line_without(o, at) == line_without(now, at)
     })
 }
@@ -161,7 +211,10 @@ fn inside(f: &Frame, (r, c, n): At) -> bool {
 
 fn proof(now: &Frame, table: &Table, around: &Around, form: &Form, t: &Text) -> Result<(), No> {
     let at = t.at;
-    if now.here(table) != Some(at) || !inside(now, at) {
+    // What we typed here ourselves says nothing about the place, and it can fill it up to the end.
+    let ours = around.ours.contains(&at);
+    let behind = ours && now.cursor == (at.0, at.1 + at.2);
+    if now.here(table) != Some(at) || !(inside(now, at) || behind) {
         return unknown("the cursor is not in this place");
     }
     let known: Vec<&Frame> = form.opened.iter().filter(|o| o.rows == now.rows).collect();
@@ -171,8 +224,6 @@ fn proof(now: &Frame, table: &Table, around: &Around, form: &Form, t: &Text) -> 
     if waited(now, table, form, at) {
         return ended("the program waited in this place before the form opened");
     }
-    // What we typed here ourselves says nothing about the place.
-    let ours = around.ours.contains(&at);
     let words = words_in(now, table, at) && !ours;
     if words && form.way.iter().any(|o| o.rows == now.rows && cells(o, at) == cells(now, at)) {
         // A form that first shows an old record can keep a word of it. A menu keeps its lines too. Only the file tells them apart.
@@ -194,16 +245,22 @@ fn proof(now: &Frame, table: &Table, around: &Around, form: &Form, t: &Text) -> 
     if form.wrote && !stood && (late || label.is_none()) {
         return ended("a file changed after the last box, and this place was not in the form when it opened");
     }
-    if at.2 <= 3 && label.as_deref().is_some_and(words::asks_to_choose) {
+    if label.as_deref().is_some_and(words::asks_to_choose) {
         return unknown("the words in front of this place ask for a choice, so this can be a menu");
     }
-    if at.2 <= 2 && (late || form.had.is_empty()) && menu_lines(now, table, known.iter().filter(|_| late).copied(), at.0) >= 2 {
+    if menu_lines(now, table, at) >= 2 {
         return unknown("a list of keys stands on the screen, so this can be its place for a choice");
     }
-    if !words {
+    if asks_beside(now, table, around, at)
+        || now.asks(table, around).is_some_and(|a| a.active && without_answers(now, table, around, at).is_none())
+    {
+        return unknown("the screen asks something here, and a text is no answer");
+    }
+    // Zeros are what an empty box for a number shows.
+    if ours || !has(now, table, at, |p| p.is_alphanumeric() && p != '0') {
         return Ok(());
     }
-    if !known.iter().any(|o| cells(o, at) == cells(now, at)) {
+    if words && !known.iter().any(|o| cells(o, at) == cells(now, at)) {
         return unknown("words came into this place after the form opened, so this can be the line of a menu");
     }
     if at.2 == 1 {
@@ -220,13 +277,27 @@ fn proof(now: &Frame, table: &Table, around: &Around, form: &Form, t: &Text) -> 
     }
 }
 
-/// Lines with a key in front, like "2. Delete" or "D) Delete", outside the line of the place. `not_in`: those of another screen do not count.
-fn menu_lines<'a>(now: &Frame, table: &Table, not_in: impl Iterator<Item = &'a Frame>, row: usize) -> usize {
-    let not_in: Vec<&Frame> = not_in.collect();
-    (0..now.rows)
-        .filter(|r| *r != row && !not_in.iter().any(|o| cells(o, (*r, 0, COLS)) == cells(now, (*r, 0, COLS))))
-        .map(|r| now.keyed_words(table, r))
-        .sum()
+/// Lines with a key in front, like "2. Delete" or "D) Delete", outside the line of the place. A line with a box behind its words is a
+/// box of a form with numbers: "2. Street".
+fn menu_lines(now: &Frame, table: &Table, (row, c, _): At) -> usize {
+    let lit = now.colours[row * COLS + c];
+    (0..now.rows).filter(|r| *r != row && !now.colours[r * COLS..(r + 1) * COLS].contains(&lit)).map(|r| now.keyed_words(table, r)).sum()
+}
+
+/// Does a line at this place ask something: words with a question mark behind them, on its own line or on a line that touches it?
+fn asks_beside(now: &Frame, table: &Table, around: &Around, at: At) -> bool {
+    let row = at.0;
+    (row.saturating_sub(1)..=(row + 1).min(now.rows - 1)).any(|r| {
+        let mut line = now.letters(table, r);
+        // What stands in this place, and what we typed into other boxes, is no question of the program.
+        for (_, c, n) in around.ours.iter().chain([&at]).filter(|o| o.0 == r) {
+            line.iter_mut().skip(*c).take(*n).for_each(|p| *p = ' ');
+        }
+        line.split(|p| border(*p)).any(|part| {
+            let mark = part.iter().rposition(|p| matches!(p, '?' | '\u{bf}'));
+            mark.is_some_and(|m| part[..m].iter().any(|p| p.is_alphabetic()))
+        })
+    })
 }
 
 /// One step inside the place and back, and nothing else on the screen changed. The bar of a menu jumps to another word.
@@ -252,24 +323,87 @@ fn changed(a: &Frame, b: &Frame, table: &Table, around: &Around) -> BTreeSet<usi
     (0..b.cells.len()).filter(|i| (a.cells[*i], a.colours[*i]) != (b.cells[*i], b.colours[*i]) && !idle.contains(i)).collect()
 }
 
-/// May the rest go in? The first letter stands in the place, the cursor is still there, and nothing else changed.
-fn one_letter(before: &Frame, now: &Frame, table: &Table, around: &Around, t: &Text, letter: char) -> Result<(), No> {
+/// May one more letter go in? The place shows exactly what was typed so far, the cursor is still there, and nothing else changed.
+fn next_letter(before: &Frame, now: &Frame, table: &Table, around: &Around, t: &Text, typed: &str) -> Result<(), No> {
     let (r, c, n) = t.at;
     let moved = changed(before, now, table, around);
-    if moved.is_empty() && before.cursor == now.cursor {
+    if moved.is_empty() && before.cursor == now.cursor && !typed.is_empty() {
         // The same letter can have stood there. Then nobody sees a change, and nobody can tell.
-        return Err(No::Nothing("the first letter did nothing".into()));
+        return Err(No::Nothing("the letter did nothing".into()));
     }
     // Just behind the last cell a program can wait too, when the box is full.
     if now.cursor.0 != r || !(c..=c + n).contains(&now.cursor.1) {
-        return unknown("the first letter led away from this place");
+        return unknown("the last key led away from this place");
     }
-    if t.given {
-        return Ok(()); // a password shows other signs, and the program can still be drawing around it
+    let place = r * COLS + c..r * COLS + c + n;
+    if moved.iter().any(|i| !place.contains(i) && !counts(before, now, table, *i)) {
+        return unknown("the last key changed something else on the screen");
     }
-    if moved.iter().any(|i| !(r * COLS + c..r * COLS + c + n).contains(i)) {
-        return unknown("the first letter changed something else on the screen");
+    if t.given && hides(before, now, table, t.at, typed) {
+        return Ok(());
     }
-    let shows = now.letters(table, r)[c..c + n].iter().any(|p| !border(*p) && p.to_uppercase().eq(letter.to_uppercase()));
-    if shows { Ok(()) } else { unknown("the first letter does not show in this place") }
+    if shows(before, now, table, t.at, typed) { Ok(()) } else { Err(No::Differs("this place does not show what was typed so far".into())) }
+}
+
+/// A sum beside an amount runs along with it. Only a number that stood there may change, and only into another number.
+fn counts(before: &Frame, now: &Frame, table: &Table, i: usize) -> bool {
+    let (row, col) = (i / COLS, i % COLS);
+    let part = |p: char| p.is_ascii_digit() || matches!(p, '.' | ',');
+    let (old, new) = (before.letters(table, row), now.letters(table, row));
+    let fine = |p: char| part(p) || p == ' ';
+    if before.colours[i] != now.colours[i] || !fine(old[col]) || !fine(new[col]) {
+        return false;
+    }
+    let either = |x: &usize| part(old[*x]) || part(new[*x]);
+    let run: Vec<usize> = (0..=col).rev().take_while(either).chain((col + 1..COLS).take_while(either)).collect();
+    run.iter().any(|x| old[*x].is_ascii_digit()) && run.iter().any(|x| new[*x].is_ascii_digit())
+}
+
+/// A password shows one sign for each letter, always the same, or nothing at all.
+fn hides(before: &Frame, now: &Frame, table: &Table, (r, c, n): At, typed: &str) -> bool {
+    let (old, new) = (&before.letters(table, r)[c..c + n], &now.letters(table, r)[c..c + n]);
+    let signs: Vec<char> = old.iter().zip(new).filter(|(a, b)| a != b).map(|(_, b)| *b).collect();
+    let one = signs.first().is_none_or(|s| !s.is_alphanumeric() && signs.iter().all(|x| x == s));
+    one && signs.len() <= typed.chars().count()
+}
+
+/// Does the place show exactly these letters, as typed or as capitals? Printed marks, spaces and the zeros of a number do not count,
+/// and an old value may still stand behind the letters. No letters: it shows what it had, or a part of it.
+pub fn shows(before: &Frame, now: &Frame, table: &Table, (r, c, n): At, typed: &str) -> bool {
+    let mark = |p: &char| matches!(p, '/' | '.' | '-' | '(' | ')' | '\'' | '"' | ':' | ',' | ' ');
+    // Some programs fill an empty box with a sign.
+    let stood = before.letters(table, r)[c..c + n].to_vec();
+    let fill = |p: &char| border(*p) || *p == '\u{a0}' || (stood.contains(p) && !p.is_alphanumeric() && !mark(p) && !typed.contains(*p));
+    let clean = |f: &Frame| f.letters(table, r)[c..c + n].iter().map(|p| if fill(p) { ' ' } else { *p }).collect::<Vec<char>>();
+    let (old, new) = (clean(before), clean(now));
+    let typed: Vec<char> = typed.chars().collect();
+    let is = |a: char, b: char| a == b || b.to_uppercase().eq([a]);
+    let same = |a: &[char], b: &[char]| a.len() == b.len() && a.iter().zip(b).all(|(a, b)| is(*a, *b));
+    let trim = |v: &[char]| v.iter().collect::<String>().trim().chars().collect::<Vec<char>>();
+    if typed.is_empty() {
+        let mut left = old.iter().filter(|p| p.is_alphanumeric());
+        return new.iter().filter(|p| p.is_alphanumeric() && **p != '0').all(|p| left.any(|o| o == p));
+    }
+    if same(&trim(&new), &trim(&typed)) {
+        return true;
+    }
+    // Over the old value, or in front of it.
+    let at = before.cursor.1.saturating_sub(c).min(n);
+    let put = |skip: usize| {
+        let rest = old.get((at + skip).min(n)..).unwrap_or_default();
+        old[..at].iter().chain(&typed).chain(rest).copied().take(n).collect::<Vec<char>>()
+    };
+    if typed.len() <= n - at && [typed.len(), 0].into_iter().any(|skip| same(&trim(&new), &trim(&put(skip)))) {
+        return true;
+    }
+    // The marks of a pattern stand there by themselves. Letters never pass here with other letters.
+    let bare = |v: &[char]| v.iter().filter(|p| !mark(p)).copied().collect::<Vec<char>>();
+    if old.iter().any(|p| mark(p) && *p != ' ') && same(&bare(&new), &bare(&typed)) {
+        return true;
+    }
+    let digits = |v: &[char]| {
+        let v = bare(v);
+        v.iter().all(char::is_ascii_digit).then(|| v.iter().collect::<String>().trim_matches('0').to_owned())
+    };
+    digits(&new).is_some_and(|d| digits(&typed) == Some(d))
 }

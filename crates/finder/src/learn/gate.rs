@@ -27,8 +27,53 @@ pub struct Try {
     pub checked: bool,
     /// The old program showed it after a new start.
     pub reopened: bool,
-    /// For a bad record: the program refused it, or the checker did.
+    /// For a bad record: `refusal` found a real no.
     pub refused: bool,
+}
+
+/// What happened to the one wrong value of a bad record.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Bad {
+    /// Letters that went to its own box, on a screen that the gate had proven.
+    pub sent: usize,
+    /// Letters that the box showed.
+    pub took: usize,
+    pub of: usize,
+    /// The run ended before its last key.
+    pub stopped: Option<Stopped>,
+    /// New living rows in the file.
+    pub rows: usize,
+    /// The one new row holds something else in the column of this box.
+    pub wrong: bool,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Stopped {
+    /// It ended in the box with the wrong value.
+    pub here: bool,
+    /// Because of what the box showed, or because the program stayed in it. Not a lost emulator, a slow screen, a danger or a question.
+    pub by_box: bool,
+}
+
+/// Who said no to the wrong value, and how. Err: nobody did, and why this run proves nothing.
+/// A run in which the value never came to its box is no refusal, and a run that broke is none.
+pub fn refusal(bad: &Bad) -> Result<String, String> {
+    let no = |why: &str| Err(why.to_owned());
+    if bad.sent == 0 || bad.of == 0 {
+        return no("the wrong value was never typed into its box");
+    }
+    match &bad.stopped {
+        Some(s) if !s.here => no("the run stopped somewhere else, so nobody said no to the wrong value"),
+        Some(s) if !s.by_box => no("the run stopped in the box for another reason than the wrong value"),
+        Some(_) if bad.took < bad.of => Ok(format!("its box did not take letter {} of {}", bad.took + 1, bad.of)),
+        Some(_) => Ok("all of it was typed, and the box did not keep it or did not let us go on".into()),
+        None if bad.took < bad.of => no("only a part of the wrong value was typed"),
+        None if bad.rows == 0 => Ok("all of it was typed, and at the end the file had no new living record".into()),
+        None if bad.rows == 1 && bad.wrong => Ok("all of it was typed, and our check found something else in the file".into()),
+        None => no("the wrong value was typed, and nobody said no to it"),
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]

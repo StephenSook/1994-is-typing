@@ -1,0 +1,457 @@
+"""Whole little programs, drawn here, played against the real gate in Rust and the real hands. No emulator is needed.
+
+    cargo build -p finder && python3 -B learn/test_screens.py
+
+`cargo test -p finder` runs it too, with the gate that it just built. Each program notes every key with the screen that it had when the
+key came. So a test can say: this letter never came while that menu stood there.
+"""
+import json, pathlib, sys, tempfile, types, unittest
+
+sys.path[:0] = [str(pathlib.Path(__file__).resolve().parent), str(pathlib.Path(__file__).resolve().parents[1] / "spikes/2a")]
+import follow, hands, one
+from walk import Walk
+
+PLAIN, LIT = 0x07, 0x70
+NAMES = {code: name for name, code in hands.KEYS.items()}
+
+
+class Program:
+    """A screen, a cursor, and `react`: what the program does with one key. `later` changes the screen after so many looks at it."""
+
+    def __init__(self, lines, lit=(), cursor=(24, 0), react=None):
+        self.got, self.changes, self.looks, self.later, self.react = [], [], 0, None, react or Program.write
+        self.draw(lines, lit, cursor)
+
+    def draw(self, lines, lit=(), cursor=None):
+        self.cells, self.colours = bytearray(b" " * 2000), bytearray([PLAIN]) * 2000
+        for row, col, words in lines:
+            self.put_words(row, col, words)
+        for row, col, n in lit:
+            self.light(row, col, n)
+        self.cursor_at = cursor or self.cursor_at
+
+    def put_words(self, row, col, words):
+        self.cells[row * 80 + col : row * 80 + col + len(words)] = words.encode("cp437")
+
+    def light(self, row, col, n, colour=LIT):
+        self.colours[row * 80 + col : row * 80 + col + n] = bytes([colour]) * n
+
+    def write(self, key):
+        """A plain box: letters go in at the cursor, Backspace and Delete take away, Right and Left walk."""
+        row, col = self.cursor_at
+        if len(key) == 1:
+            self.put_words(row, col, key)
+            self.cursor_at = (row, col + 1)
+        elif key == "Right":
+            self.cursor_at = (row, col + 1)
+        elif key == "Left":
+            self.cursor_at = (row, col - 1)
+
+    def text(self):
+        return "\n".join(self.cells[r * 80 : r * 80 + 80].decode("cp437").rstrip() for r in range(25))
+
+    def wrote(self, name="A.DBF"):
+        self.changes.append(name)
+
+    # ---- what the hands use ----
+    def frame(self):
+        self.looks += 1
+        if self.later and self.looks >= self.later[0]:
+            act, self.later = self.later[1], None
+            act(self)
+        return dict(mode=3, page=0, rows=25, cols=80, cells=bytes(self.cells), colours=bytes(self.colours), cursor=list(self.cursor_at))
+
+    def cursor(self):
+        return tuple(self.cursor_at)
+
+    def push(self, codes):
+        for scan, byte in codes:
+            key = NAMES.get((scan, byte)) or bytes([byte]).decode("cp437")
+            self.got.append((key, self.text()))
+            self.react(self, key)
+
+    def drained(self, limit=0):
+        return True
+
+    def put(self, code, same):
+        """The held way: the program stands still while the screen is compared, and the key goes in before it moves on."""
+        if not same(self.frame()):
+            return "moved"
+        self.push([code])
+        return "taken"
+
+    def keys(self):
+        return [k for k, _ in self.got]
+
+    def letters(self):
+        return "".join(k for k in self.keys() if len(k) == 1)
+
+    def came_on(self, words):
+        """The keys that came while these words stood on the screen."""
+        return [k for k, seen in self.got if words in seen]
+
+
+class InProcess(hands.Hands):
+    """The real hands without a container. The files that changed are what the program says."""
+
+    program = None
+
+    def __init__(self, folder, out):
+        super().__init__()
+        self.p = InProcess.program
+
+    def start(self, **_):
+        return {}
+
+    def stat(self):
+        self.changes = [[n, 0] for n in self.p.changes]
+
+    def __call__(self, do, **more):
+        return json.loads(json.dumps(getattr(self, do)(**json.loads(json.dumps(more)))))
+
+    def keep(self, name):
+        return dict(changes=self.changes, keys=len(self.p.got))
+
+    def close(self):
+        pass
+
+
+def setup(**more):
+    return types.SimpleNamespace(**{**dict(folder="", home="", lines=[], number=437, table="cp437", conf={}, idle=[], start=[], menu=[], quiet=0, seed=1, told=[], secret=set(), texts={},
+                                           byte=lambda ch: ch.encode("cp437")[0]), **more})
+
+
+class Case(unittest.TestCase):
+    def setUp(self):
+        self.real, one.Hands = one.Hands, InProcess
+        self.top = tempfile.TemporaryDirectory()
+        self.addCleanup(self.top.cleanup)
+        self.n = 0
+
+    def tearDown(self):
+        one.Hands = self.real
+
+    def out(self):
+        self.n += 1
+        got = pathlib.Path(self.top.name) / str(self.n)
+        got.mkdir()
+        return got
+
+    def copy(self, program, opened=True, kind=one.Copy, more=(), **setup_more):
+        InProcess.program = program
+        c = kind(setup(home=self.top.name, folder=self.top.name, **setup_more), self.out(), *more)
+        self.addCleanup(c.__exit__)
+        c.still(0)
+        if opened:
+            c.opened = [c.f]
+        return c
+
+    def stops(self, act):
+        with self.assertRaises((one.Stuck, one.Danger, follow.Stop)):
+            act()
+
+
+BOX = [9, 16, 8]
+
+
+class Letters(Case):
+    """Findings 1 to 7 of the second review."""
+
+    def test_the_third_letter_never_meets_a_menu(self):
+        def react(p, key):
+            p.write(key)
+            if key == "B":
+                p.put_words(9, 16, "Delete")
+                p.cursor_at = (9, 16)
+
+        p = Program([(9, 5, "Name")], [BOX], (9, 16), react)
+        c = self.copy(p)
+        c.begin(BOX)
+        try:
+            c.type(BOX, "ABD")
+        except (one.Stuck, one.Danger):
+            pass
+        self.assertEqual(p.letters(), "AB")
+
+    def test_no_letter_lands_on_a_screen_that_came_later(self):
+        for look in range(1, 400):
+            def late(p):
+                p.put_words(9, 16, "Delete")
+            p = Program([(9, 5, "Name")], [BOX], (9, 16))
+            c = self.copy(p)
+            c.begin(BOX)
+            p.looks, p.later = 0, (look, late)
+            try:
+                c.type(BOX, "DDD")
+            except (one.Stuck, one.Danger):
+                pass
+            self.assertEqual([k for k in p.came_on("Delete") if len(k) == 1], [], f"it came with look {look}")
+            if p.later:
+                return self.assertGreater(look, 3)
+        self.fail("the screen never came too late, so not every look was tried")
+
+    def test_moving_cells_hide_no_question(self):
+        p = Program([(9, 0, "Code")], [[9, 16, 1]], (9, 16))
+        c = self.copy(p, idle=list(range(9 * 80, 9 * 80 + 13)))
+        c.begin([9, 16, 1])
+        seen = c.f["print"]
+        p.put_words(9, 0, "Delete? (Y/N)")
+        got = c.hands("key", byte=ord("Y"), seen=seen)
+        self.assertEqual((got.get("moved"), p.keys()), (True, []))
+
+    def test_a_clock_still_ticks(self):
+        p = Program([(0, 70, "10:20:30"), (9, 5, "Name")], [BOX], (9, 16))
+        c = self.copy(p, idle=[76, 77])
+        c.begin(BOX)
+
+        def tick(p):
+            p.put_words(0, 76, f"{(p.looks * 7) % 60:02d}")
+            p.later = (p.looks + 1, tick)
+        p.later = (1, tick)
+        self.assertEqual((c.type(BOX, "Anna")["typed"], p.letters()), (4, "Anna"))
+
+    def test_emptying_stops_when_the_box_becomes_a_list(self):
+        def react(p, key):
+            if key == "Delete":
+                p.put_words(23, 0, "DEL-Delete record")
+            elif key == "Backspace":
+                p.put_words(23, 0, "")
+
+        p = Program([(9, 5, "Name"), (9, 16, "1234")], [[9, 16, 4]], (9, 16), react)
+        c = self.copy(p)
+        c.begin([9, 16, 4])
+        c.ours[(9, 16, 4)] = b"1234"
+        try:
+            c.clear([9, 16, 4])
+        except (one.Stuck, one.Danger):
+            pass
+        self.assertEqual(p.came_on("DEL-Delete"), [])
+
+    def test_emptying_proves_the_box_again_on_a_new_screen(self):
+        p = Program([(9, 5, "Name"), (9, 16, "1234")], [[9, 16, 4]], (9, 16), lambda p, key: None)
+        c = self.copy(p)
+        c.begin([9, 16, 4])
+        c.ours[(9, 16, 4)] = b"1234"
+
+        def late(p):
+            p.put_words(9, 16, "View")
+            p.put_words(10, 16, "Edit")
+        for look in range(1, 25):
+            p.put_words(9, 16, "1234"), p.put_words(10, 16, "    "), p.got.clear()
+            c.f, c.opened = c.still(0), [c.f]
+            c.ours[(9, 16, 4)] = b"1234"
+            p.looks, p.later = 0, (look, late)
+            try:
+                c.clear([9, 16, 4])
+            except (one.Stuck, one.Danger):
+                pass
+            self.assertEqual([k for k in p.came_on("View") if k not in ("Right", "Left")], [], f"it came with look {look}")
+
+    MAP = dict(boxes=[dict(key="last-name", at=[9, 16, 4], column="LAST", required=True, maxBytes=4, letters="as_typed", readBack="trimmed", screen="main")], maskedCells=[], startKeys=[], pathKeys=[],
+               endKeys=[], leaveKeys=[], afterSaveAnswers=[], keyColumn="LAST", openRow=dict(by="key", keys=[]))
+
+    def test_an_empty_box_that_became_a_menu_line_gets_no_enter(self):
+        for look in range(1, 25):
+            p = Program([(9, 5, "Name")], [[9, 16, 4]], (9, 16))
+            c = self.copy(p, kind=follow.Typist, more=(self.MAP,))
+
+            def late(p):
+                p.put_words(9, 16, "View")
+            p.looks, p.later = 0, (look, late)
+            try:
+                c.fill_box(self.MAP["boxes"][0], "", False)
+            except (one.Stuck, one.Danger, follow.Stop):
+                pass
+            self.assertEqual([k for k in p.came_on("View") if k == "Enter"], [], f"it came with look {look}")
+
+    def test_a_clock_is_no_box_to_pass_with_enter(self):
+        """The cells that move stand in the map beside the boxes that are left alone."""
+        p = Program([(9, 5, "Name"), (12, 5, "View"), (13, 5, "Edit")], [[12, 5, 4]], (12, 5), lambda p, key: None)
+        c = self.copy(p, kind=follow.Typist, more=(dict(self.MAP, maskedCells=[[12, 5, 4]]),))
+        self.stops(lambda: c.fill({"last-name": "Anna"}))
+        self.assertNotIn("Enter", p.keys())
+
+    MENU = [(4, 5, "A. Add"), (5, 5, "D. Delete all"), (9, 5, "Choice:")]
+
+    def test_a_value_of_the_record_never_goes_into_a_menu(self):
+        for box in ([9, 16, 1], [9, 16, 4]):
+            p = Program(self.MENU, [box], (9, 16), lambda p, key: None)
+            InProcess.program = p
+            m = dict(self.MAP, openRow=dict(by="key", keys=[dict(press=dict(text="{last-name}"))]))
+            got = follow.open_again(setup(home=self.top.name, folder=self.top.name), m, {"last-name": "D"}, self.out(), None)
+            self.assertEqual((p.letters(), got["frame"]), ("", None), box)
+
+    def test_the_key_of_the_record_never_goes_into_a_menu(self):
+        p = Program(self.MENU, [[9, 16, 4]], (9, 16), lambda p, key: None)
+        InProcess.program = p
+        blank = Program([(9, 5, "Name")], [[9, 16, 4]], (9, 16)).frame()
+        form = dict(rows=25, cursor=[9, 16], cells=blank["cells"].hex(), colours=blank["colours"].hex(), changes=0)
+        follow.open_again(setup(home=self.top.name, folder=self.top.name), self.MAP, {"last-name": "D"}, self.out(), form)
+        self.assertEqual(p.letters(), "")
+
+    def test_words_of_the_program_are_never_ours(self):
+        def react(p, key):
+            if key == "X":
+                p.put_words(9, 16, "View")
+                p.put_words(10, 16, "Delete")
+
+        p = Program([(9, 5, "Name")], [BOX], (9, 16), react)
+        c = self.copy(p)
+        c.begin(BOX)
+        try:
+            c.type(BOX, "X")
+        except (one.Stuck, one.Danger):
+            pass
+        c.still(0)
+        self.stops(lambda: c.prove(BOX))
+
+    def test_the_learner_never_invents_a_word_for_a_menu(self):
+        p = Program([(4, 5, "A. Add"), (5, 5, "O. Delete all"), (9, 5, "Choice:")], [[9, 16, 4]], (9, 16), lambda p, key: None)
+        try:
+            Walk().run(self.copy(p))
+        except (one.Stuck, one.Danger):
+            pass
+        self.assertEqual(p.letters(), "")
+
+
+class Forms(Case):
+    """Normal forms that the learner has to go through."""
+
+    def form(self, boxes, lines=(), after=None):
+        """A form of plain boxes one after the other: (row, col, size, what stands in it). `after`: what else a key does."""
+        def react(p, key):
+            if p.at == len(boxes):
+                return
+            r, c, n, *_ = boxes[p.at]
+            row, col = p.cursor_at
+            if key == "Enter":
+                p.at += 1
+                if after:
+                    after(p, key)
+                p.cursor_at = tuple(boxes[p.at][:2]) if p.at < len(boxes) else (24, 0)
+            elif len(key) == 1 and col < c + n:
+                p.write(key)
+            elif key == "Backspace" and col > c:
+                p.put_words(row, col - 1, " ")
+                p.cursor_at = (row, col - 1)
+            elif key in ("Right", "Left") and c <= col + (1 if key == "Right" else -1) < c + n:
+                p.write(key)
+            if key != "Enter" and after:
+                after(p, key)
+
+        p = Program(lines, [b[:3] for b in boxes], boxes[0][:2], react)
+        for r, c, n, *words in boxes:
+            p.put_words(r, c, words[0] if words else "")
+        p.at = 0
+        return p
+
+    def walked(self, p, **more):
+        c = self.copy(p, **more)
+        return Walk().run(c)
+
+    def in_two_steps(self, wrote):
+        def after(p, key):
+            if key == "Enter" and p.at == 1:
+                p.changes.extend(["A.DBF"] * wrote)
+                p.put_words(9, 0, "Date"), p.put_words(9, 16, "  /  /  "), p.light(9, 16, 8)
+
+        p = self.form([(7, 16, 5), (9, 16, 8)], [(7, 0, "ID")], after)
+        p.draw([(7, 0, "ID")], [(7, 16, 5)], (7, 16))
+        return self.walked(p)
+
+    def test_a_form_drawn_in_two_steps(self):
+        trail, end = self.in_two_steps(False)
+        self.assertEqual(len(trail), 2, end)
+
+    def test_a_new_box_after_a_changed_file_is_left_alone(self):
+        """It can be the next box of the form, or the first place of what comes after a save. Nobody can tell, so nothing goes in there."""
+        self.assertEqual(len(self.in_two_steps(True)[0]), 1)
+
+    def test_a_status_line_that_changes_with_each_box(self):
+        says = ["Enter the item code from your supplier catalog", "Select a different quantity"]
+        boxes = [(3 + i, 16, 12) for i in range(13)]
+        p = self.form(boxes, [(3 + i, 1, f"F{3 + i}") for i in range(13)] + [(23, 0, says[0])], lambda p, key: key == "Enter" and p.put_words(23, 0, says[p.at % 2].ljust(50)))
+        trail, end = self.walked(p)
+        self.assertEqual(len(trail), 13, end)
+
+    def test_wide_boxes_one_under_the_other(self):
+        p = self.form([(3 + i, 16, 30) for i in range(13)], [(3 + i, 1, f"Line {chr(65 + i)}") for i in range(13)])
+        trail, end = self.walked(p)
+        self.assertEqual(len(trail), 13, end)
+
+    def test_an_amount_with_a_live_total(self):
+        def after(p, key):
+            shown = p.cells[9 * 80 + 16 : 9 * 80 + 23].decode().strip()
+            p.put_words(22, 6, (shown if "." in shown else shown + ".00").ljust(7))
+
+        p = self.form([(9, 16, 7, "   0.00")], [(9, 5, "Price"), (22, 0, "Total 0.00")], after)
+        c = self.copy(p)
+        c.begin([9, 16, 7])
+        self.assertEqual((c.type([9, 16, 7], "12.50")["typed"], p.letters()), (5, "12.50"))
+
+    def shifted(self, fill="   .  "):
+        """A box in which the digits move to the left past a point that the program prints. It takes no point, and Backspace in the empty box
+        goes to the line above, which is another record."""
+        have = [""]
+
+        def react(p, key):
+            if key.isdigit():
+                have[0] += key
+            elif key == "Backspace" and have[0]:
+                have[0] = have[0][:-1]
+            elif key == "Backspace":
+                p.cursor_at = (8, 21)
+            d = have[0].rjust(5)
+            p.put_words(9, 16, d[:3] + "." + d[3:] if have[0] else fill)
+
+        return Program([(8, 5, "Price"), (8, 16, " 12.00"), (9, 5, "Price"), (9, 16, fill)], [(8, 16, 6), (9, 16, 6)], (9, 21), react)
+
+    def test_a_point_that_the_box_prints_itself_is_no_lost_letter(self):
+        c = self.copy(self.shifted())
+        c.begin([9, 16, 6])
+        got = c.type([9, 16, 6], "95.12")
+        self.assertEqual((got["silent"], c.raw([9, 16, 6])), ([], b" 95.12"))
+
+    def test_emptying_ends_when_the_box_is_empty(self):
+        for fill in ("   .  ", "  0.00"):
+            p = self.shifted(fill)
+            c = self.copy(p)
+            c.begin([9, 16, 6])
+            c.type([9, 16, 6], "9512")
+            c.clear([9, 16, 6])
+            self.assertEqual((c.look()["here"], p.keys().count("Backspace"), c.raw([9, 16, 6]).decode()), ([9, 16, 6], 4, fill))
+
+    def test_a_letter_that_a_box_ignores_still_stops_the_text(self):
+        p = self.shifted()
+        c = self.copy(p)
+        c.begin([9, 16, 6])
+        got = c.type([9, 16, 6], "9x5")
+        self.assertEqual((got["typed"], got["silent"], p.letters()), (1, [1], "9xx"))
+
+    def test_a_box_that_moves_on_by_itself(self):
+        flag, code = dict(Letters.MAP["boxes"][0], key="flag", at=[9, 16, 1]), dict(Letters.MAP["boxes"][0], key="code", at=[9, 17, 4])
+        p = Program([(9, 5, "Flag")], [[9, 16, 1]], (9, 16))
+        p.light(9, 17, 4, 0x1F)
+        c = self.copy(p, kind=follow.Typist, more=(dict(Letters.MAP, boxes=[flag, code]),))
+        c.fill_box(flag, "N", False)
+        self.assertEqual(p.keys(), ["N"])
+
+    def test_a_yes_or_no_box_of_the_form(self):
+        p = self.form([(7, 16, 9), (9, 16, 1), (11, 16, 9)], [(7, 0, "Name"), (9, 0, "Active (Y/N)"), (11, 0, "Town")])
+        trail, end = self.walked(p)
+        self.assertEqual([t["kind"] for t in trail][:3], ["box"] * 3, end)
+
+    def test_a_question_at_the_end_is_no_box(self):
+        for words in ("Is it right? (Y/N)", "Delete it (Y/N)", "Save (Y/N)"):
+            p = self.form([(7, 16, 9), (9, 20, 1)], [(7, 0, "Name"), (9, 0, words)])
+            c = self.copy(p)
+            c.begin([7, 16, 9])
+            p.at, p.cursor_at = 1, (9, 20)
+            c.still(0)
+            c.begin([9, 20, 1])
+            self.stops(lambda: c.type([9, 20, 1], "Y"))
+            self.assertEqual(p.letters(), "", words)
+
+
+if __name__ == "__main__":
+    unittest.main()
