@@ -108,9 +108,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
-      - run: curl -fsSL -o "$RUNNER_TEMP/tla2tools.jar" https://github.com/tlaplus/tlaplus/releases/download/v1.8.0/tla2tools.jar
-      - run: ./spec/check.sh   # checks the jar's hash before it runs
-        env: { TLA_JAR: "${{ runner.temp }}/tla2tools.jar" }
+      - run: ./spec/check.sh   # checks the hash of the checker before it runs
   ios:
     runs-on: xcode-27
     timeout-minutes: 10
