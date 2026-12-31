@@ -1,8 +1,8 @@
 """Test 2c: kill the machine at each point of a save, let a new one finish, and count lost and doubled records.
 
-  python3 plug.py --program <folder of SCCV> --out <new folder>            all rounds, then the two extra parts
+  python3 plug.py --program <folder of SCCV> --out <new folder>            all rounds, then the two other parts
   python3 plug.py ... --points typing,after-publish --rounds 2             a few rounds
-  python3 plug.py ... --only woken  (or: broken)                           only one of the two extra parts
+  python3 plug.py ... --only extra  (or: broken)                           only one of the two other parts
 """
 import argparse, collections, concurrent.futures, hashlib, json, os, pathlib, random, re, secrets, statistics, subprocess, sys, threading, time, uuid
 import verify
@@ -112,12 +112,13 @@ class Lab:
 class Round:
     """One shop with two sales in the line. The first machine dies at `point` while it holds sale A.
 
-    `kind` is plug, or woken (the first machine only froze and comes back during the takeover), or the name of a broken rule.
+    `kind` is plug, or woken (the first machine only froze and comes back during the takeover), or damaged (its checked copy
+    is cut in half before the takeover), or the name of a broken rule.
     """
 
     def __init__(self, lab, number, point, n, kind="plug"):
         self.lab, self.number, self.point, self.n, self.kind = lab, number, point, n, kind
-        self.woken, self.broken = kind == "woken", kind if kind not in ("plug", "woken") else None
+        self.woken, self.broken = kind == "woken", kind if kind not in ("plug", "woken", "damaged") else None
         self.tag = f"{kind}-{number:03d}-{point}"
         self.db, self.dir = "r_" + re.sub(r"\W", "_", self.tag), lab.out / self.tag
         self.shop, self.jobs, self.problems, self.machines = str(uuid.uuid4()), {}, [], []
@@ -240,6 +241,10 @@ class Round:
             self.need(len(stored) - 1 == (self.point in ("after-upload", "after-checker", "after-publish", "after-reply")), f"{len(stored) - 1} copies at the kill")
             self.need(checks == (self.point in ("after-checker", "after-publish", "after-reply")), f"{checks} checks at the kill")
             self.need(len(parts) == (self.point == "mid-upload"), f"{len(parts)} partial uploads at the kill")
+        if self.kind == "damaged":
+            copy = next(p for p in (self.dir / "store").glob("*.book") if p.name != "first.book")
+            copy.write_bytes(copy.read_bytes()[: copy.stat().st_size // 2])
+            del stored[copy.name]
         # The phone got no answer and sends the same tap again, while no machine runs.
         self.need(self.admin.call("add_job", self.shop, a["id"], a)["state"] == state, "the same tap did not get the job as it is")
         open_tries = self.admin.one("select to_jsonb(count(*)) from attempts where outcome is null")
@@ -290,8 +295,12 @@ class Round:
         self.need(all(now.get(k) == v for k, v in stored.items()), "a stored copy changed after it was written")
         saved = self.admin.one(f"select to_jsonb(extract(epoch from at)) from state_events where job_id = '{self.jobs['A']['id']}' and state = 'saved'")
         ready = self.admin.one("select to_jsonb(extract(epoch from ready_at)) from machines where fence = 2")
-        how = "nothing was left to do" if not claimed else "finished from the checked copy" if claimed["check"] else "typed again from the head" \
-            if claimed["attempt"] > 1 else "went on with the next sale" if claimed["job"] == self.jobs["B"]["id"] else "typed for the first time"
+        last = next((s for s in reversed(self.machines[1]["said"]) if s["say"] == "claimed" and s["job"] == self.jobs["A"]["id"]), None)
+        how = "finished from the checked copy" if last and last["check"] else "typed again from the head" if last and last["attempt"] > 1 else \
+            "typed for the first time" if last else "went on with the next sale" if claimed else "nothing was left to do"
+        if self.kind == "damaged":
+            ends = self.admin.one(f"select jsonb_agg(outcome order by attempt) from attempts where job_id = '{self.jobs['A']['id']}'")
+            self.need(ends == ["machine_lost", "machine_failed", "published"], f"the damaged copy was not dropped: {ends}")
         return {"round": self.number, "kind": self.kind, "point": self.point, "key": at.get("key"), "after_s": at.get("after_s"), "state": state, "lost": lost, "doubled": doubled, "problems": self.problems,
                 "late_refused": self.refused, "how": how, "ready_s": round(ready - dead, 2) if ready else None,
                 "saved_s": round(saved - dead, 2) if saved and saved > dead else None,
@@ -337,7 +346,7 @@ def main():
     p.add_argument("--points", default=",".join([*POINTS, *EXTRA]))
     p.add_argument("--rounds", type=int, default=10)
     p.add_argument("--workers", type=int, default=4, choices=(1, 2, 3, 4))
-    p.add_argument("--only", choices=("plug", "woken", "broken"))
+    p.add_argument("--only", choices=("plug", "extra", "broken"))
     a = p.parse_args()
     began, bad = time.time(), 0
     with Lab(a.program, a.out) as lab:
@@ -354,13 +363,16 @@ def main():
                   f"All {len(results)} rounds: {len(good)} without any problem, {sum(r['late_refused'] for r in results)} late calls refused.")
             print("What the second machine did:", dict(collections.Counter(r.get("how") for r in results)))
             bad += len(results) - len(good)
-        if a.only in (None, "woken"):
-            print("\nThe first machine only froze. It wakes up while the second one works and goes on where it stopped.")
-            plan = [(130 + k, point, k, "woken") for k, point in enumerate(3 * ["typing", "mid-upload", "after-checker"])]
-            results = run_all(lab, plan, min(a.workers, 2))  # two emulators in each of these rounds
-            print(f"{len(results)} rounds: lost {sum(r['lost'] for r in results)}, doubled {sum(r['doubled'] for r in results)}, "
-                  f"{sum(not r['problems'] for r in results)} without any problem.")
-            bad += sum(bool(r["problems"]) for r in results)
+        if a.only in (None, "extra"):
+            print("\nwoken: the first machine only froze, wakes up while the second one works and goes on where it stopped.\n"
+                  "damaged: the checked copy of the first machine is cut in half before the second one comes.")
+            plan = [(140 + k, point, k, "woken") for k, point in enumerate(3 * ["typing", "mid-upload", "after-checker"])]
+            plan += [(150 + k, "after-checker", k, "damaged") for k in range(3)]
+            results = run_all(lab, plan, min(a.workers, 2))  # a woken round has two emulators
+            for kind in ("woken", "damaged"):
+                rs = [r for r in results if r["kind"] == kind]
+                print(f"{kind}: {len(rs)} rounds, lost {sum(r['lost'] for r in rs)}, doubled {sum(r['doubled'] for r in rs)}, {sum(not r['problems'] for r in rs)} without any problem.")
+                bad += sum(bool(r["problems"]) for r in rs)
         if a.only in (None, "broken"):
             print("\nNow with one rule broken. Each of these must be caught.")
             want = {"head-first": "doubled", "state-first": "lost", "no-fence": "problems"}

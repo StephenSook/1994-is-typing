@@ -163,6 +163,11 @@ class Machine:
         if check is None:
             say("no check in time", state=self.ask("give_up", number, attempt, "unsure", "the checker did not answer")["state"])
             return
+        if not check["ok"] and job["check"]:
+            # The old machine's copy does not hold any more. Drop this try. The line gives the job out again, to be typed from the head.
+            state = self.ask("report_failure", number, attempt, "machine", "the stored copy of the last try does not hold")["state"]
+            say("copy dropped", why=check["result"].get("why"), state=state)
+            return
         if not check["ok"]:
             say("refused", why=check["result"].get("why"))
             self.ask("give_up", number, attempt, "refused", "the file is not as asked")
