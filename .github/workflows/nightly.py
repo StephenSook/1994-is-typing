@@ -1,0 +1,194 @@
+#!/usr/bin/env python3
+"""One part of the night: random days with start numbers that nobody tried before.
+
+  nightly.py web --part 1 --parts 6 --night 12            what the farm runs
+  nightly.py web --part 1 --parts 6 --night 12 --runs 20  the same, small
+  nightly.py --selftest                                   shows that a bad day is found and named
+
+The night is the number of the workflow run, so every run has days of its own, and a second try of the same run has the same days.
+A part that fails names one start number and the command that plays only that one, and plays it once more to see whether it fails again.
+"""
+import argparse, os, pathlib, re, subprocess, sys, tempfile, time
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+# Above every number that a test in this repo uses by itself.
+BASE = 1_000_000
+# After a failure: how long to look for the one day that did it.
+LOOK = 6 * 60
+# The tests also ask that the days were lively enough. That is about all days together, and no single one is to blame.
+DULL = "never happened: "
+
+
+class Kind:
+    """How to play some days, how to see that they were really played, and where a failure names its day."""
+
+    def __init__(self, folder, runs, command, env, played, bad, report=None):
+        self.folder, self.runs, self.command, self.env = folder, runs, command, env
+        self.played, self.bad, self.report = played, bad, report
+
+
+KINDS = {
+    "android": Kind(
+        "apps/android", 2500, ["./gradlew", "--console=plain", ":app:testDebugUnitTest", "--tests", "*RandomTest", "--rerun"],
+        ("RUNS", "FIRST"), r"RANDOM runs {runs} steps (\d+)", r"runs, seeds \[(\d+)",
+        "app/build/test-results/testDebugUnitTest/TEST-typing1994.RandomTest.xml"),
+    "iphone": Kind(
+        ".", 1500, ["swift", "test", "--package-path", "apps/ios/Kit", "--filter", "RandomTests"],
+        ("RUNS", "FIRST"), r"RANDOM runs {runs} steps (\d+)", r"runs, seeds \[(\d+)"),
+    "web": Kind(
+        ".", 4000, ["pnpm", "--filter", "web", "exec", "vitest", "run", "test/whole/whole.test.ts", "--reporter=verbose"],
+        ("WHOLE_RUNS", "WHOLE_SEED"), r"\u2713.*\b{runs} random stories()", r"\bseed (\d+), after"),
+    # One start number is one long walk here. A failure names the round, and the walk up to that round repeats it.
+    "rust": Kind(
+        ".", 400_000, ["rustup", "run", "stable", "cargo", "test", "--release", "--locked", "-p", "check", "--test", "random_saves", "--", "--nocapture"],
+        ("RANDOM_SAVES", "RANDOM_SEED"), r"\b{runs} saves, (\d+) accepted", r"WRONG .*\(round (\d+)\)"),
+}
+
+
+def first_of(name, night, part, parts, runs):
+    """No two parts and no two nights share a day. In rust each part is one walk, so its number only has to be new."""
+    turn = (night - 1) * parts + part - 1
+    return BASE + turn * (1 if name == "rust" else runs)
+
+
+def spelled(kind, runs, first):
+    inside = "" if kind.folder == "." else f"cd {kind.folder} && "
+    words = " ".join(f"'{w}'" if "*" in w else w for w in kind.command)
+    return f"{inside}{kind.env[0]}={runs} {kind.env[1]}={first} {words}"
+
+
+def play(kind, runs, first, limit=None):
+    """True when all days were good. The words of the test come back too. None: it did not end in time."""
+    env = dict(os.environ, NO_COLOR="1", **{kind.env[0]: str(runs), kind.env[1]: str(first)})
+    env.pop("FORCE_COLOR", None)
+    folder = ROOT / kind.folder
+    report = folder / kind.report if kind.report else None
+    before = report.stat().st_mtime_ns if report and report.exists() else 0
+    print(f"\n$ {spelled(kind, runs, first)}", flush=True)
+    with tempfile.TemporaryFile("w+", encoding="utf-8", errors="replace") as out:
+        try:
+            code = subprocess.run(kind.command, cwd=folder, env=env, stdout=out, stderr=subprocess.STDOUT, timeout=limit).returncode
+        except subprocess.TimeoutExpired:
+            code = None
+        out.seek(0)
+        said = out.read()
+    # Only a report of this run counts. One from before would say that all went well.
+    if report and report.exists() and report.stat().st_mtime_ns != before:
+        said += "\n" + report.read_text(encoding="utf-8", errors="replace")
+    return (None if code is None else code == 0), said
+
+
+def one_bad_day(kind, runs, first, said, until):
+    """The number that the test names. When it stopped without one, halves are tried until one day is left."""
+    if named := re.search(kind.bad, said):
+        return int(named.group(1))
+    if kind.env[1] == "RANDOM_SEED" or DULL in said:
+        return None
+    low, count = first, runs
+    while count > 1 and time.monotonic() < until:
+        half = count // 2
+        good, words = play(kind, half, low, max(1, until - time.monotonic()))
+        if good is None:
+            return None
+        if good or DULL in words:
+            low, count = low + half, count - half
+        elif named := re.search(kind.bad, words):
+            return int(named.group(1))
+        else:
+            count = half
+    return low if count == 1 else None
+
+
+def tell(words):
+    print(words, flush=True)
+    if path := os.environ.get("GITHUB_STEP_SUMMARY"):
+        with open(path, "a", encoding="utf-8") as f:
+            f.write(words + "\n\n")
+
+
+def night(name, kind, runs, first):
+    start = time.monotonic()
+    good, said = play(kind, runs, first)
+    print(said[-20_000:])
+    took = f"{time.monotonic() - start:.0f} s"
+    what = f"{name}: {runs} from {first}"
+    played = re.search(kind.played.format(runs=runs), said)
+    if good and played:
+        tell(f"{what}, all good, {took}.")
+        return 0
+    if good:
+        tell(f"::error::{what}: the command was green, but nothing shows that the days were played.")
+        return 1
+    until = time.monotonic() + LOOK
+    day = one_bad_day(kind, runs, first, said, until)
+    if day is None:
+        tell(f"::error::{what} failed after {took} and names no single number. The whole part: {spelled(kind, runs, first)}")
+        return 1
+    # In rust the number that starts it stays, and the walk ends at the bad round.
+    again = (day + 1, first) if kind.env[1] == "RANDOM_SEED" else (1, day)
+    second, words = play(kind, *again, max(60, until - time.monotonic()))
+    print(words[-6_000:])
+    # A very short walk in rust is also red when it brought too few good saves. That is not the same failure.
+    if second is False and kind.env[1] == "RANDOM_SEED" and not re.search(kind.bad, words):
+        second = True
+    sure = {False: "It failed again when played alone.", True: "Played alone it was good, so it also needs what came before it, or luck.", None: "Played alone it did not end in time."}[second]
+    tell(f"::error::{what} failed after {took}. Start number {again[1]} repeats it: {spelled(kind, *again)}  {sure}")
+    return 1
+
+
+def selftest():
+    """A stand-in for a test, with one bad day in it."""
+    code = (
+        "import os,sys\nruns,first=int(os.environ['RUNS']),int(os.environ['FIRST'])\nbad,how=int(sys.argv[1]),sys.argv[2]\n"
+        "hit=first<=bad<first+runs\n"
+        "if how=='silent' and hit: sys.exit('it broke')\n"
+        "if how=='dull': sys.exit('never happened: saved')\n"
+        "if how!='empty': print(f'RANDOM runs {runs} steps {runs*30}')\n"
+        "if hit: sys.exit(f'A promise: 1 runs, seeds [{bad}]')\n")
+    made = []
+
+    def fake(bad, how):
+        return Kind(".", 100, [sys.executable, "-c", code, str(bad), how], ("RUNS", "FIRST"), KINDS["iphone"].played, KINDS["iphone"].bad)
+
+    global tell
+    real, tell = tell, made.append
+    try:
+        assert night("fake", fake(0, "named"), 100, 500) == 0 and "all good" in made[-1]
+        assert night("fake", fake(537, "named"), 100, 500) == 1 and "Start number 537 repeats it: RUNS=1 FIRST=537" in made[-1] and "failed again" in made[-1], made[-1]
+        assert night("fake", fake(537, "silent"), 100, 500) == 1 and "Start number 537 repeats it" in made[-1], made[-1]
+        assert night("fake", fake(0, "empty"), 100, 500) == 1 and "nothing shows" in made[-1], made[-1]
+        assert night("fake", fake(0, "dull"), 100, 500) == 1 and "names no single number" in made[-1], made[-1]
+    finally:
+        tell = real
+    # What the real tests print when they fail.
+    for name, said, day in [
+        ("android", "A the phone said saved: 3 runs, seeds [77, 91]", 77), ("iphone", 'recorded an issue: "E words went: 1 runs, seeds [1000123]"', 1000123),
+        ("web", "2 of 200\nseed 1000007, after save cut\nexpected", 1000007), ("rust", "WRONG 2 sccv: a row twice: key (round 4711)", 4711)]:
+        assert int(re.search(KINDS[name].bad, said).group(1)) == day, name
+    for name, kind in KINDS.items():
+        parts = [(first_of(name, n, p, 4, kind.runs), kind.runs) for n in range(1, 4) for p in range(1, 5)]
+        step = 1 if name == "rust" else kind.runs
+        assert all(b[0] - a[0] == step for a, b in zip(parts, parts[1:])), f"{name}: parts share days or leave some out"
+    print("nightly: selftest ok, a bad day is found, named and played again")
+
+
+def main():
+    ask = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ask.add_argument("name", nargs="?", choices=KINDS)
+    ask.add_argument("--part", type=int, default=1)
+    ask.add_argument("--parts", type=int, default=1)
+    ask.add_argument("--night", type=int, default=1)
+    ask.add_argument("--runs", type=int, default=0, help="0 = as many as the farm plays")
+    ask.add_argument("--selftest", action="store_true")
+    a = ask.parse_args()
+    if a.selftest:
+        return selftest()
+    if not a.name or not 1 <= a.part <= a.parts or a.night < 1 or a.runs < 0:
+        ask.error("a name, a part from 1 to --parts, a night from 1 and no negative runs")
+    kind = KINDS[a.name]
+    # The place of a part is counted with the full size, so a small try never moves the days of the real nights.
+    return night(a.name, kind, a.runs or kind.runs, first_of(a.name, a.night, a.part, a.parts, kind.runs))
+
+
+if __name__ == "__main__":
+    sys.exit(main())
