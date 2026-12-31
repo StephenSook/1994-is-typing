@@ -92,6 +92,8 @@ public struct Found: Sendable, Equatable, Identifiable {
   private var mayGoOut: Bool { !phone.offline && !deleting }
   /// The entry that the person looked at last. When the book changes it is asked about again.
   @ObservationIgnored private var looked: String?
+  /// Questions that got no answer and are asked again after a while.
+  @ObservationIgnored private var asking: [String: Cancel] = [:]
   /// Entries whose news nobody was told, because a new snapshot was needed at that moment.
   @ObservationIgnored private var withheld: Set<String> = []
   /// Heard, but this phone had no room to write it down. The next time the shop says it, it is tried again.
@@ -302,14 +304,15 @@ public struct Found: Sendable, Equatable, Identifiable {
   private func heard(_ next: Page) {
     guard link != .ended else { return }
     // A page that heard nothing yet has no power. Until its first picture nobody knows how the book stands, so every answer of the
-    // database is only for the time being. The entries that the picture leaves out, or knows less of, are asked about again.
-    let first = page?.power == nil && next.power != nil
-    let early = first ? answers.filter { (next.jobs[$0]?.stateVersion ?? 0) < $1.stateVersion }.map(\.key) : []
+    // database is only for the time being. An entry on its way goes on without a new book, so an answer about it counts until the next
+    // picture. The entries that the picture leaves out, or knows less of, are asked about again.
+    let first = page?.power == nil && next.power != nil, picture = first || page?.eventNo != next.eventNo
+    let early = answers.filter { (first || picture && !$1.state.isSettled) && (next.jobs[$0]?.stateVersion ?? 0) < $1.stateVersion }.map(\.key)
     // A book that went to another version can have undone an entry, so an old answer of the database counts no more.
     // One that is older than a state the machine once named does not come back either.
     let before = answers
     // Version 0 is the first one of a new book, so the head alone does not tell that there was a picture.
-    answers = first || page?.headRev != next.headRev ? [:] : answers.filter { $1.stateVersion >= next.omitted[$0] ?? 0 }
+    answers = first || page?.headRev != next.headRev ? [:] : answers.filter { $1.stateVersion >= next.omitted[$0] ?? 0 && !(picture && !$1.state.isSettled) }
     page = next
     for id in early where id != looked { askQuietly(id) }
     if let looked, before[looked] != nil, answers[looked] == nil, next.jobs[looked] == nil { askQuietly(looked) }
@@ -338,6 +341,8 @@ public struct Found: Sendable, Equatable, Identifiable {
     live?.close()
     outbox?.close()
     backend?.leave()
+    for stop in asking.values { stop() }
+    asking = [:]
     (live, outbox, page, answers, failed, line, loose, looked, askedAt, withheld) = (nil, nil, nil, [:], [:], [:], [], nil, nil, [])
     phone = PhoneState(offline: phone.offline)
   }
@@ -565,6 +570,26 @@ public struct Found: Sendable, Equatable, Identifiable {
     try await check(id)
   }
   private func check(_ id: String) async throws {
+    do { try await checkNow(id) } catch {
+      askLater(id, after: error)
+      throw error
+    }
+  }
+  /// A question that got no answer is asked again, as long as nobody knows how the entry stands. Else the app would say for ever that it is checking.
+  private func askLater(_ id: String, after error: any Error) {
+    if case Unclear.noSuchJob = error { return }
+    if let status = (error as? ServerError)?.status, Outcome.shopOver.contains(status) { return }
+    guard let at = shop?.shopId, asking[id] == nil else { return }
+    asking[id] = clock.later(9) { [weak self] in
+      guard let self, shop?.shopId == at else { return }
+      asking[id] = nil
+      guard link != .ended, job(id) == nil, line[id] == nil else { return }
+      // Nobody looks, or there is no network: later.
+      if !seen || phone.offline { return askLater(id, after: error) }
+      askQuietly(id)
+    }
+  }
+  private func checkNow(_ id: String) async throws {
     guard let backend else { throw Misuse.noShop }
     let turn = turn
     // The book can change while the answer is on its way. Then the answer may be about the time before, and it is asked for again.
@@ -662,7 +687,7 @@ public struct Found: Sendable, Equatable, Identifiable {
     return nil
   }
   private func asked(_ entry: Entry, _ run: () async throws -> JobInSnapshot) async throws -> String {
-    let (turn, life) = (turn, life)
+    let (turn, life) = (turn, life), before = mine.contains { $0.id == entry.id }
     // Written down first: when the answer gets lost, the shop may have taken it, and the phone still knows its number.
     try await storage.remember(entry, life: life)
     await reread()
@@ -673,8 +698,9 @@ public struct Found: Sendable, Equatable, Identifiable {
       took(answer)
       return entry.id
     } catch {
-      // A clear no to the first try: there is nothing to remember.
-      if case .failed = Outcome(error, step: .new) {
+      // A clear no to the first try: there is nothing to remember. The words of one that went out before stay, because that first one can
+      // still be on its way. An undo has none.
+      if case .failed = Outcome(error, step: .new), !(before && entry.kind == .edit) {
         try await storage.drop(entry.id)
         await reread()
       }

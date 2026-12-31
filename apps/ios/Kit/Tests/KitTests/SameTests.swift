@@ -254,4 +254,114 @@ import Testing
     await second.value
     #expect(two.station.mine.count == 2)
   }
+
+  // MARK: What an older word may not bring back
+
+  /// An undo names itself and not the entry that it took back, and a record names no entry at all.
+  @Test(arguments: ["an undo", "a record"]) func a_change_that_is_heard_in_a_gap_makes_every_older_picture_too_old(_ what: String) async throws {
+    let two = try Two(), (_, id) = try await two.open()
+    await until { two.station.unanswered == 0 }
+    let good = two.good(id)
+    func picture(_ head: Int, _ number: Int, _ jobs: [JobInSnapshot]) -> LiveEvent.Body { .snapshot(.init(headRev: head, eventNo: number, power: .on, paused: false, jobs: jobs)) }
+    two.world.say(picture(41, 200, [good]), 2)
+    #expect(two.said(id) == .saved, "the control")
+    var undo = two.good(newNumber(), rev: 43)
+    (undo.kind, undo.receipt!.kind) = (.undo, .undo)
+    // Message 3 got lost.
+    two.world.say(what == "an undo" ? .job(.init(headRev: 43, job: undo)) : .record(.init(op: .delete, rev: 43, formId: "customer", key: "7", rowVersion: 2, hash: nil, values: nil)), 4)
+    #expect(two.said(id) != .saved && two.station.page?.seq == 4, "the control: it was heard, and nothing is said before the next picture")
+    two.world.say(picture(41, 201, [good]), 5)
+    #expect(two.said(id) != .saved, "this picture is from before the change")
+    #expect(two.station.page?.headRev == 43 && two.station.page?.needSnapshot == true)
+    undone(two, id)
+    two.world.say(picture(43, 202, []), 6)
+    try? await two.station.read(id)
+    #expect(two.said(id) == .undone)
+  }
+  @Test func a_saved_that_comes_with_an_older_book_leaves_its_version() {
+    var page = Page(shopId: "s")
+    let id = newNumber()
+    func hear(_ seq: Int, _ body: LiveEvent.Body) { page = page.receive(LiveEvent(shopId: "s", fence: 1, seq: seq, body: body), at: Date()) }
+    hear(1, .snapshot(.init(headRev: 50, eventNo: 1, power: .on, paused: false, jobs: [])))
+    hear(2, .job(.init(headRev: 41, job: JobInSnapshot(id: id, kind: .add, state: .saved, stateVersion: 4))))
+    #expect(page.needSnapshot && page.omitted[id] == 4)
+    hear(3, .snapshot(.init(headRev: 50, eventNo: 2, power: .on, paused: false, jobs: [JobInSnapshot(id: id, kind: .add, state: .typing, stateVersion: 3)])))
+    #expect(page.jobs[id] == nil)
+  }
+  @Test func what_the_shop_said_last_is_not_forgotten_when_an_older_word_comes_in_another_book() async throws {
+    let two = try Two(), (_, id) = try await two.open()
+    await until { two.station.unanswered == 0 }
+    let good = two.good(id)
+    undone(two, id)
+    try await two.station.read(id)
+    #expect(two.said(id) == .undone, "the control")
+    two.instead["read_job"] = { _ in (json(good), 200) }
+    for seq in [2, 3] {
+      two.world.say(.snapshot(.init(headRev: 43, eventNo: 200 + seq, power: .on, paused: false, jobs: [good])), seq)
+      #expect(two.said(id) != .saved)
+      // An answer that is just as old says nothing either.
+      try? await two.station.read(id)
+      #expect(two.said(id) != .saved)
+    }
+  }
+  @Test func an_old_answer_about_an_entry_on_its_way_ends_with_the_next_picture() async throws {
+    let two = try Two(), (_, id) = try await two.open()
+    await until { two.station.unanswered == 0 }
+    let checking = JobInSnapshot(id: id, kind: .add, state: .checking, stateVersion: 3), good = two.good(id)
+    two.world.jobs[id] = checking
+    two.world.snapshot(2)
+    try await two.station.read(id)
+    #expect(two.said(id) == .checking, "the control")
+    two.world.jobs[id] = good
+    two.world.snapshot(3)
+    #expect(two.said(id) != .checking)
+    await until { two.said(id) == .saved }
+    #expect(two.said(id) == .saved)
+  }
+
+  // MARK: Asking until there is an answer
+
+  @Test func a_question_that_got_no_answer_is_asked_again() async throws {
+    let two = try Two(), (_, id) = try await two.open()
+    await until { two.station.unanswered == 0 }
+    two.world.jobs[id] = two.good(id)
+    var times = 0
+    two.instead["read_job"] = { _ in times += 1; throw URLError(.timedOut) }
+    // The picture leaves the entry out, so the app asks by itself.
+    two.world.snapshot(2)
+    await until { two.world.timers.all.contains { !$0.cancelled && $0.seconds == 9 } }
+    for round in 1...2 {
+      #expect(times == round && two.said(id) != .saved)
+      let waits = two.world.timers.all.filter { !$0.cancelled && $0.seconds == 9 }
+      #expect(waits.count == 1)
+      if round == 2 { two.instead["read_job"] = nil }
+      for wait in waits { wait.cancelled = true; await wait.run() }
+      await until { round == 2 ? two.said(id) == .saved : times == 2 }
+      await until { round == 2 || two.world.timers.all.contains { !$0.cancelled && $0.seconds == 9 } }
+    }
+    #expect(two.said(id) == .saved)
+    #expect(!two.world.timers.all.contains { !$0.cancelled && $0.seconds == 9 }, "after an answer it is quiet")
+  }
+
+  @Test func a_kept_change_that_went_out_before_stays_after_a_clear_no() async throws {
+    let two = try Two(), (_, _) = try await two.open()
+    await until { two.station.unanswered == 0 }
+    var row = Recorded.read(RecordRow.self, "shapes/record-row"), change = two.station.mine[0]
+    row.formId = change.formId
+    let rows = [row]
+    (change.kind, change.row) = (.edit, .init(key: row.key, rowVersion: 1, seenHash: row.hash))
+    two.instead["find_records"] = { _ in (json(rows), 200) }
+    two.instead["keep_mine"] = { _ in throw URLError(.timedOut) }
+    _ = try? await two.station.keepMine(change)
+    let kept = try #require(two.station.mine.first { $0.kind == .edit })
+    // The shop does not know the number yet, and says no to the second try. The first one can still be on its way.
+    two.instead["keep_mine"] = { _ in (Data("{\"code\":\"22000\"}".utf8), 400) }
+    await #expect(throws: (any Error).self) { try await two.station.keepMine(change) }
+    #expect(two.station.mine.contains { $0.id == kept.id && $0.values == kept.values } && two.said(kept.id) == .unsure)
+    // A change that never went out before goes away after a clear no.
+    var other = change
+    other.id = newNumber()
+    await #expect(throws: (any Error).self) { try await two.station.keepMine(other) }
+    #expect(two.station.mine.filter { $0.kind == .edit }.map(\.id) == [kept.id])
+  }
 }

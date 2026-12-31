@@ -223,7 +223,12 @@ private let invitation = "abcd-1234"
   @Test func an_answer_from_before_the_book_changed_is_asked_again_also_when_nothing_was_known() async throws {
     let two = try Two(), (_, id) = try await two.open()
     await until { two.station.unanswered == 0 }
+    // The picture leaves the entry out, so the app asks, and the shop does not know the number yet. Now nothing is known.
+    var asked = false
+    two.instead["read_job"] = { _ in asked = true; return (Data("null".utf8), 200) }
     two.world.say(.snapshot(.init(headRev: 42, eventNo: 200, power: .on, paused: false, jobs: [])), 2)
+    await until { asked }
+    #expect(asked && two.station.answers.isEmpty)
     let old = two.good(id), gate = Gate()
     var undone = old, times = 0
     (undone.state, undone.stateVersion, undone.receipt) = (.undone, 5, nil)
