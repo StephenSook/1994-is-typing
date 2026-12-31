@@ -56,7 +56,7 @@ it('a form that was begun in one shop is not saved into the next one without a t
   await act(async () => store.set({ shopId: B }));
   await user.click(button('Save'));
   expect(line.send).not.toHaveBeenCalled();
-  expect(page.getByText('This browser has left that shop.')).toBeSeen();
+  expect(page.getByText('These words were not written for this shop.')).toBeSeen();
   await user.click(button('Put it in the new shop'));
   await user.click(button('Save'));
   expect(line.send.mock.calls).toMatchObject([[{ kind: 'add', shopId: B, send: { name: 'ANN' } }]]);
@@ -147,7 +147,7 @@ it('never sent, out without an answer, and refused are three different words', a
     return statusOf(store.get(), ID, words, sccv).title;
   };
   expect(said({})).toBe('1 waiting on this phone');
-  expect(said({ tried: true })).toBe('Checking again');
+  expect(said({ tried: true })).toBe('Sent, no answer yet');
   expect(store.get().waiting).toBe(0);
   expect(said({ refused: true })).toBe('Not typed in');
   expect(store.get().waiting).toBe(0);

@@ -73,7 +73,7 @@ it('refused words that are being changed do not follow the browser into another 
   await act(async () => store.set({ shopId: B }));
   await user.click(button('Save'));
   expect(line.send).not.toHaveBeenCalled();
-  expect(page.getByText('This browser has left that shop.')).toBeSeen();
+  expect(page.getByText('These words were not written for this shop.')).toBeSeen();
 });
 
 it('words that were written before there was a shop do not go to the shop of other people unasked', async () => {

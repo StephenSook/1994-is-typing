@@ -64,10 +64,10 @@ export function Answer({ phone }: { phone: PhoneModel }) {
       {!sample && key === 'conflict' && <div className="answer-pair">{button(t('buttonTheirs'), phone.another)}{button(t('buttonMine'), phone.keepMine, true)}</div>}
       {!sample && key === 'unsure' && !entry.noted && !twice && <div className="answer-pair">{button(t('buttonMissing'), () => phone.note('missing'))}{button(t('buttonThere'), () => phone.note('there'))}</div>}
       {!sample && twice && (
-        <div className="undo" role="group" aria-label={t('unsureHint')}>
-          <p className="undo-ask">{t('unsureHint')}</p>
-          <p className="answer-line">{t('buttonRetry')}: {t('added', { count: 2 })}</p>
-          <div className="answer-pair">{button(t('buttonThere'), () => phone.note('there'))}{button(t('buttonRetry'), phone.sendTwice)}</div>
+        <div className="undo" role="group" aria-label={t('twiceAsk')}>
+          <p className="undo-ask">{t('twiceAsk')}</p>
+          {entry.kind === 'add' && <p className="answer-line">{t('twiceHint')}</p>}
+          <div className="answer-pair">{button(t('buttonThere'), () => phone.note('there'))}{button(t('buttonTwice'), phone.sendTwice)}</div>
         </div>
       )}
       {!sample && key === 'unsure' && entry.noted && !twice && <div className="answer-pair">{button(t('buttonAnother'), phone.another)}{entry.noted === 'missing' && button(t('buttonRetry'), phone.tryAgain)}</div>}

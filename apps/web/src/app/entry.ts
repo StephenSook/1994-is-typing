@@ -3,7 +3,7 @@ import type { Field, Form, RecordRow, Vals } from '@1994/contract';
 import { check, type Checked, type Reader } from '../phone/rules';
 import type { Mine } from '../session';
 
-export interface Draft {
+export interface Draft extends Pick<Mine, 'kin' | 'heirs'> {
   values: Vals;
   /** The record that is being changed. Without it the entry is a new one. */
   row?: Pick<RecordRow, 'key' | 'rowVersion' | 'hash' | 'values'>;

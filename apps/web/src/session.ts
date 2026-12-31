@@ -28,6 +28,10 @@ export interface Mine {
   of?: string;
   /** The person read that this one was not sent, or that nobody can tell. Only then may it go away with its shop. */
   seen?: boolean;
+  /** The first entry that had these words. All that were made from it share its number here. */
+  kin?: string;
+  /** The numbers under which these words may be in the book. */
+  heirs?: string[];
   /** This browser went to another shop before that one had it. */
   left?: boolean;
   kind: JobKind;

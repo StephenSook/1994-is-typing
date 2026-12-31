@@ -208,12 +208,12 @@ it.each([
   // The shop has not answered yet, so nothing went and nothing is offered.
   expect(line.read.mock.calls).toEqual([[ID]]);
   expect(line.send).not.toHaveBeenCalled();
-  expect(page.queryByRole('group', { name: 'Please look at the screen. Is it there?' })).toBeNull();
+  expect(page.queryByRole('group', { name: 'It may be in already. Save it again?' })).toBeNull();
   await act(async () => there(true));
-  const question = page.getByRole('group', { name: 'Please look at the screen. Is it there?' });
-  expect(question).toRead('Try again: 2 new rows.');
+  const question = page.getByRole('group', { name: 'It may be in already. Save it again?' });
+  expect(question).toRead('Then there may be two.');
   expect(line.send).not.toHaveBeenCalled();
-  await user.click(within(question).getByRole('button', { name: 'Try again' }));
+  await user.click(within(question).getByRole('button', { name: 'Save it again' }));
   expect(line.send).toHaveBeenCalledTimes(1);
   const [sent] = line.send.mock.calls[0]! as [Mine];
   expect(sent.id).not.toBe(ID);
@@ -236,7 +236,7 @@ it('an entry that was set aside and is there now is shown as it is, and nothing 
   await user.click(page.getByRole('button', { name: 'Try again' }));
   await hear(job(ID, 'saved', { receipt: receiptFor(ID, mine().send) }));
   expect(answer().getByRole('status')).toRead(/^Saved/);
-  expect(page.queryByRole('group', { name: 'Please look at the screen. Is it there?' })).toBeNull();
+  expect(page.queryByRole('group', { name: 'It may be in already. Save it again?' })).toBeNull();
   expect(line.send).not.toHaveBeenCalled();
 });
 
@@ -346,7 +346,7 @@ it('a change for a shop that ended is not typed in, and a tap makes it a new ent
   // The record was of the shop before, so nothing goes to this one before the person says so.
   await user.click(page.getByRole('button', { name: 'Save' }));
   expect(line.send).not.toHaveBeenCalled();
-  expect(page.getByText('This browser has left that shop.')).toBeSeen();
+  expect(page.getByText('These words were not written for this shop.')).toBeSeen();
   expect(field('Address')).toHold('2 Way');
   await user.click(page.getByRole('button', { name: 'Put it in the new shop' }));
   expect(field('Address')).toHold('2 Way');
