@@ -38,7 +38,8 @@ export function Answer({ phone }: { phone: PhoneModel }) {
       {/* This element stays while its words change, so a screen reader hears each change once. */}
       <div className={key === 'typing' ? 'answer-say bubble' : 'answer-say'} role="status">
         {key === 'waiting' && <Slips ahead={(status.position ?? 1) - 1} />}
-        {(key === 'waiting_on_phone' || key === 'offline') && <NoSignal size={28} />}
+        {/* While an entry is on its way there is a signal. Only a phone without one, or a line that is down, shows the mark. */}
+        {(key === 'offline' || (key === 'waiting_on_phone' && more)) && <NoSignal size={28} />}
         {(key === 'refused' || key === 'dropped') && <Cross size={26} />}
         {TONES[key] === 'good' && <Tick size={40} />}
         {key === 'typing'

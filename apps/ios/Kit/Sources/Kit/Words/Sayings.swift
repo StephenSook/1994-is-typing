@@ -33,7 +33,7 @@ extension Words {
     let status = said.status
     switch status.name {
     case .saved: return status.line.map { Saying(saved, savedLine($0)) } ?? Saying(refreshing)
-    case .waiting_on_phone: return Saying(waiting_on_phone(count: status.waiting), said.why.flatMap(why) ?? sendLater)
+    case .waiting_on_phone: return Saying(waiting_on_phone(count: status.waiting), said.why.flatMap(why) ?? (status.offline ? sendLater : nil))
     case .waiting: return Saying(waiting, status.position == 1 ? next : status.position.map { queue(count: $0 - 1) })
     case .typing: return Saying(typing(program), putDown)
     case .checking: return Saying(checking)
