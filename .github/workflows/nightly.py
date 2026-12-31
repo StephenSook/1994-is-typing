@@ -136,6 +136,12 @@ def night(name, kind, runs, first):
     return 1
 
 
+def must(ok, why):
+    """Not assert: python -O leaves that out, and the test inside it with it."""
+    if not ok:
+        sys.exit(f"nightly: selftest failed: {why}")
+
+
 def selftest():
     """A stand-in for a test, with one bad day in it."""
     code = (
@@ -153,22 +159,25 @@ def selftest():
     global tell
     real, tell = tell, made.append
     try:
-        assert night("fake", fake(0, "named"), 100, 500) == 0 and "all good" in made[-1]
-        assert night("fake", fake(537, "named"), 100, 500) == 1 and "Start number 537 repeats it: RUNS=1 FIRST=537" in made[-1] and "failed again" in made[-1], made[-1]
-        assert night("fake", fake(537, "silent"), 100, 500) == 1 and "Start number 537 repeats it" in made[-1], made[-1]
-        assert night("fake", fake(0, "empty"), 100, 500) == 1 and "nothing shows" in made[-1], made[-1]
-        assert night("fake", fake(0, "dull"), 100, 500) == 1 and "names no single number" in made[-1], made[-1]
+        for bad, how, red, words in [
+            (0, "named", 0, ["all good"]),
+            (537, "named", 1, ["Start number 537 repeats it: RUNS=1 FIRST=537", "failed again"]),
+            (537, "silent", 1, ["Start number 537 repeats it"]),
+            (0, "empty", 1, ["nothing shows"]),
+            (0, "dull", 1, ["names no single number"]),
+        ]:
+            must(night("fake", fake(bad, how), 100, 500) == red and all(w in made[-1] for w in words), f"{how}: {made[-1:]}")
     finally:
         tell = real
     # What the real tests print when they fail.
     for name, said, day in [
         ("android", "A the phone said saved: 3 runs, seeds [77, 91]", 77), ("iphone", 'recorded an issue: "E words went: 1 runs, seeds [1000123]"', 1000123),
         ("web", "2 of 200\nseed 1000007, after save cut\nexpected", 1000007), ("rust", "WRONG 2 sccv: a row twice: key (round 4711)", 4711)]:
-        assert int(re.search(KINDS[name].bad, said).group(1)) == day, name
+        must(int(re.search(KINDS[name].bad, said).group(1)) == day, name)
     for name, kind in KINDS.items():
         parts = [(first_of(name, n, p, 4, kind.runs), kind.runs) for n in range(1, 4) for p in range(1, 5)]
         step = 1 if name == "rust" else kind.runs
-        assert all(b[0] - a[0] == step for a, b in zip(parts, parts[1:])), f"{name}: parts share days or leave some out"
+        must(all(b[0] - a[0] == step for a, b in zip(parts, parts[1:])), f"{name}: parts share days or leave some out")
     print("nightly: selftest ok, a bad day is found, named and played again")
 
 
