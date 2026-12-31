@@ -5,7 +5,7 @@ import type { Copies } from './copies';
 import type { Given, Known, Plan, Setup } from './copy';
 import type { Job, Outcome, Results, Stop } from './copy.worker';
 import type { Judge } from './judge';
-import type { At, Bytes, Column, Files, Frame, Guess, KeyName, Landed, Open, Try, Understood, Verdict } from './rules';
+import type { At, Bad, Bytes, Column, Files, Frame, Guess, KeyName, Landed, Open, Said, Try, Understood, Verdict } from './rules';
 
 export type Stage = 'same' | 'walk' | 'pair' | 'boxes' | 'more' | 'again' | 'test' | 'unseen';
 /** What one copy is busy with. `box` is the one box that is different this time. */
@@ -33,6 +33,14 @@ export type Tell = (told: Told) => void;
 
 /** The learner ends here, with a reason and sometimes one question for a person. */
 export class NotLearned extends Error { constructor(why: string, readonly open: Open[] = []) { super(why); } }
+
+/** What the rules have to know before they say that a bad record was refused. A run that only got stuck is none. */
+export function badOf(box: string, { stop, sent }: Pick<Outcome<'record'>, 'stop' | 'sent'>, said: Pick<Said, 'rows' | 'unread' | 'differences'>): Bad {
+  return {
+    ...(sent?.[box] ?? { sent: 0, took: 0, of: 0 }), stopped: stop ? { here: stop.box === box, byBox: stop.byBox ?? false } : null,
+    rows: said.rows, unread: said.unread, wrong: said.differences.some((d) => d.field === box && d.kind === 'wrong'),
+  };
+}
 
 interface Box { key: string; at: At; known: Known; guess: Guess; choices?: string[]; pool?: string[]; column?: string; required: boolean }
 interface Ending { end: KeyStep[]; answers: Plan['answers']; leave: KeyStep[] }
@@ -446,7 +454,7 @@ export class Learner {
     const { map } = built;
     const digest = (of: unknown) => this.judge.ask('digest', { of });
     const sha = await digest(map);
-    const one = async (part: Try['part'], values: Vals, what?: string): Promise<Try> => {
+    const one = async (part: Try['part'], values: Vals, wrong?: { box: string; what: string }): Promise<Try> => {
       const work: Work = { stage: part === 'unseen' ? 'unseen' : 'test' };
       const made = await this.run({ op: 'record', plan: this.mapPlan(map), values, explore: false }, work);
       const name = await this.keep(made.files);
@@ -454,13 +462,14 @@ export class Learner {
       const said = await this.judge.ask('saved', { map, before: 'book', after: name, asked: values, reopened: again?.got?.frame ?? null });
       this.judge.forget(name);
       const checked = said.saved && !made.stop;
-      const got: Try = { part, values: await digest(values), map: sha, checked, reopened: checked && said.shownAt !== null, refused: !checked };
-      this.tell({ t: 'try', part, ok: part === 'bad' ? got.refused : got.checked && got.reopened, why: made.stop?.why ?? again?.stop?.why ?? said.why ?? undefined, what });
+      const no = wrong && await this.judge.ask('refusal', { bad: badOf(wrong.box, made, said) });
+      const got: Try = { part, values: await digest(values), map: sha, checked, reopened: checked && said.shownAt !== null, refused: !checked && !!no?.refused };
+      this.tell({ t: 'try', part, ok: part === 'bad' ? got.refused : got.checked && got.reopened, why: no?.how ?? made.stop?.why ?? again?.stop?.why ?? said.why ?? undefined, what: wrong?.what });
       return got;
     };
     this.stage('test');
     const bad = await this.badRecord();
-    const tries = await Promise.all([...(await Promise.all([11, 12, 13, 14, 15].map((s) => this.record(s)))).map((v) => one('test', v)), ...(bad ? [one('bad', bad.values, bad.what)] : [])]);
+    const tries = await Promise.all([...(await Promise.all([11, 12, 13, 14, 15].map((s) => this.record(s)))).map((v) => one('test', v)), ...(bad ? [one('bad', bad.values, bad)] : [])]);
     // Made only now, after the map is fixed and the test records are done.
     this.stage('unseen');
     const from = 1000 + crypto.getRandomValues(new Uint16Array(1))[0]!;

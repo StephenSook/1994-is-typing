@@ -193,6 +193,10 @@ enum Ask {
     Question {
         open: Vec<question::Open>,
     },
+    /// Who said no to the wrong value of a bad record, or why this run proves nothing.
+    Refusal {
+        bad: gate::Bad,
+    },
     Publish {
         tries: Vec<gate::Try>,
     },
@@ -365,6 +369,10 @@ impl Rules {
             }
             Ask::Understood { folder, file, known } => out(evidence::understood(&self.0.table(&folder, &file)?.columns, 1, &known))?,
             Ask::Question { open } => json!(question::best(&open)),
+            Ask::Refusal { bad } => match gate::refusal(&bad) {
+                Ok(how) => json!({ "refused": true, "how": how }),
+                Err(how) => json!({ "refused": false, "how": how }),
+            },
             Ask::Publish { tries } => out(gate::publish(&tries))?,
             Ask::Encode { table, text } => {
                 let t = letters(&table)?;

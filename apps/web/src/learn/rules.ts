@@ -28,8 +28,10 @@ export interface Place { at: number; len: number }
 export interface Bytes { record: Place; columns: Record<string, Place>; bytes: number[]; differ: Place[] | null }
 export interface Named { key: string; oldLabel: string; label: string; at: At; byPerson: boolean }
 export interface Open { about: string; question: string; answers: string[]; settles: string[] }
-export interface Said { saved: boolean; why: string | null; key: string | null; shownAt: number | null; row: number | null; differences: { field: string; typed: string; stored: string; kind: string }[] }
+export interface Said { saved: boolean; why: string | null; key: string | null; shownAt: number | null; row: number | null; /** new living rows, and nothing when nobody could read the file */ rows: number; unread: boolean; differences: { field: string; typed: string; stored: string; kind: string }[] }
 export interface Try { part: 'test' | 'bad' | 'unseen'; values: string; map: string; checked: boolean; reopened: boolean; refused: boolean }
+/** What happened to the one wrong value of a bad record. The shape of `Bad` in crates/finder/src/learn/gate.rs. */
+export interface Bad { sent: number; took: number; of: number; stopped: { here: boolean; byBox: boolean } | null; rows: number; unread: boolean; wrong: boolean }
 export interface Verdict { published: boolean; why: string[]; test: [number, number]; bad: [number, number]; unseen: [number, number] }
 export interface Understood { bytes: number; of: number; unknown: Place[] }
 export interface Seen {
@@ -73,6 +75,7 @@ export interface Questions {
   saved: [{ map: FormMap; before: string; after: string; asked: Vals; reopened: Frame | null }, Said];
   understood: [{ folder: string; file: string; known: string[] }, Understood];
   question: [{ open: Open[] }, Open | null];
+  refusal: [{ bad: Bad }, { refused: boolean; how: string }];
   publish: [{ tries: Try[] }, Verdict];
   encode: [{ table: string; text: string }, number[] | null];
   letters: [{ table: string }, string[]];

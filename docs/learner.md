@@ -59,7 +59,7 @@ The record needs one column that names it. A number that the program gives out i
 
 A form is published only when all ten records land and the bad one is refused.
 
-The refusal has its own proof. The wrong value must have gone into its own box. Then the box did not take it, or the program stayed there, or our check found no such record in the file. A run that stopped somewhere else, or broke, proves nothing. The report keeps the reason, like `its box did not take letter 1 of 5`.
+The refusal has its own proof. The wrong value must have gone into its own box. Then the box did not take it, or the program stayed there, or our check found no such record in the file. A run that stopped somewhere else, or broke, proves nothing. The same holds when nobody could read the file after that. Then no form is written. The page that learns in the browser asks the same rule. The report keeps the reason, like `its box did not take letter 1 of 5`.
 
 A row with only some of the typed values is not called a record. It helps to find the way, and the checker decides.
 
@@ -74,6 +74,8 @@ A record is saved when three things are true:
 ## Keys and questions
 
 All keys go through one function in Rust. It knows the words for delete, post, close, purge, print and format in the languages of our programs. Such a key is not pressed.
+
+It finds the name of a key and the words beside it: `F2=Delete`, `<F2> Delete`, `Delete <F2>`, `Delete record<F2>`. When a line can be read in two ways, both keys are stopped. Tests ask this for every key that our hands and the browser page can send. It does not see a danger that stands on another line than its key, or a name of a key that it does not know.
 
 A question gets Yes only when its own words are harmless and nothing near it is dangerous. For words that we do not know, the learner presses nothing. A person must read the whole question.
 

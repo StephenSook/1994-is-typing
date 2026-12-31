@@ -18,10 +18,15 @@ export interface Plan { menu: KeyStep[]; boxes: { key: string; at: At; rule?: Bo
 export interface Typed { shown: Record<string, string>; extra: { kind: 'question' | 'answers'; words: string; keys: string[] }[] }
 
 /** The copy cannot go on. `ask` holds a question that a person must read. */
-export class Stuck extends Error { constructor(why: string, readonly ask?: { question: string; answers: string[] }) { super(why); } }
+export class Stuck extends Error {
+  /** `byBox`: because of what a box did with our value. Not a lost cursor, a slow program, a danger or a question. */
+  constructor(why: string, readonly ask?: { question: string; answers: string[] }, readonly byBox = false) { super(why); }
+}
+/** Letters of one value: sent to its box, shown by the box from the start on, and all there are. */
+export interface Sent { sent: number; took: number; of: number }
 
 /** Names to codes: scan code and letter, as the keyboard sends them. */
-const KEYS: Record<string, [scan: number, letter: number]> = {
+export const KEYS: Record<string, [scan: number, letter: number]> = {
   Enter: [0x1c, 13], Esc: [1, 27], Backspace: [0x0e, 8], Delete: [0x53, 0], Home: [0x47, 0], End: [0x4f, 0], PageUp: [0x49, 0], PageDown: [0x51, 0],
   Up: [0x48, 0], Down: [0x50, 0], Left: [0x4b, 0], Right: [0x4d, 0], Insert: [0x52, 0], CtrlW: [0x11, 23], CtrlEnd: [0x75, 0],
   ...Object.fromEntries(Array.from({ length: 10 }, (_, i) => [`F${i + 1}`, [0x3b + i, 0]])),
@@ -44,6 +49,9 @@ export class Copy {
   private keys: string[] = [];
   private f!: Screen;
   private disk = '';
+  /** What happened to the value of each box of the plan, and the box that the work is in now. */
+  readonly sent: Record<string, Sent> = {};
+  atBox?: string;
   private idle: Set<number>;
 
   constructor(private pc: Emulator, private rules: Rules, private setup: Setup, private note: (n: Note) => void) { this.idle = new Set(setup.idle); }
@@ -411,6 +419,7 @@ export class Copy {
     const todo = [...plan.boxes];
     for (let n = 0; todo.length; n++) {
       if (n > 3 * plan.boxes.length + 60) throw new Stuck(`the cursor never came to ${todo.length} boxes`);
+      this.atBox = undefined;
       await this.still();
       const here = this.boxHere(plan);
       if (!here || here === 'pass' || here.key !== todo[0]!.key) {
@@ -421,16 +430,26 @@ export class Copy {
         continue;
       }
       const value = values[here.key] ?? '';
-      if (value) await this.type(here.at, value);
-      else this.note({ t: 'box', at: here.at });
+      this.atBox = here.key;
+      let byBox = false;
+      if (value) {
+        const { typed } = await this.type(here.at, value);
+        const shows = this.content(here.at).toUpperCase();
+        let took = typed;
+        while (took && !shows.includes(value.slice(0, took).toUpperCase())) took--;
+        this.sent[here.key] = { sent: typed, took, of: value.length };
+        // When the cursor went away in the middle, the rest was never sent, and nobody said no to it.
+        byBox = typed === value.length || took < typed;
+      } else this.note({ t: 'box', at: here.at });
       if (this.boxHere(plan) === here) {
         await this.press('Enter');
-        if (value && this.boxHere(plan) === here && !(await this.known(plan)) && this.boxHere(plan) === here) throw new Stuck(`the program does not take ${value}`);
+        if (value && this.boxHere(plan) === here && !(await this.known(plan)) && this.boxHere(plan) === here) throw new Stuck(`the program does not take ${value}`, undefined, byBox);
       }
       shown[here.key] = this.content(here.at);
-      if (here.rule && this.rules.ask('read_box', { frame: this.frame, table: this.table, rule: here.rule }) !== value) throw new Stuck(`the box ${here.key} does not show what was typed`);
+      if (here.rule && this.rules.ask('read_box', { frame: this.frame, table: this.table, rule: here.rule }) !== value) throw new Stuck(`the box ${here.key} does not show what was typed`, undefined, byBox);
       todo.shift();
     }
+    this.atBox = undefined;
     this.note({ t: 'box', at: null });
     return { shown, extra: [] };
   }
