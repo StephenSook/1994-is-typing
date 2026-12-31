@@ -210,17 +210,12 @@ fn an_edit_changes_one_box_of_one_row() {
     let (input, parent, after) = edited();
     let answer = check(&input, &parent, &after, None).expect("edit");
     assert_eq!((answer.receipt, answer.unchanged), (input.draft.clone(), 22));
-    let today = b"20261230";
     let dates: Vec<_> = (0..23).map(|n| 418 + n * 178 + 149).collect();
-    let mut tried = 0;
     for (row, at) in dates.into_iter().enumerate() {
         let mut other = after.clone();
         let data = other.files.get_mut("CVBCLIEN.DBF").expect("table");
-        if &data[at..at + 8] != today {
-            continue;
-        }
-        data[at + 7] = b'1';
-        tried += 1;
+        assert_eq!(&data[at..at + 7], b"2026123");
+        data[at + 7] = b'2';
         // The program may date the row it edits. It may not touch the date of anybody else.
         if row == 22 {
             let mut own = input.clone();
@@ -230,7 +225,6 @@ fn an_edit_changes_one_box_of_one_row() {
             assert_eq!(refused(&input, &parent, &other), "rows", "row {row}");
         }
     }
-    assert_eq!(tried, 23);
     // A second box that nobody asked for.
     let mut other = after.clone();
     let data = other.files.get_mut("CVBCLIEN.DBF").expect("table");
