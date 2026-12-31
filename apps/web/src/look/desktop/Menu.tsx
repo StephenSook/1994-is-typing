@@ -34,8 +34,8 @@ export function Menu({ label, items, open, onOpen }: { label: string; items: rea
       {open && (
         <div className="menu-list" role="menu" id={id} aria-label={label}>
           {items.map((item) => (
-            <button key={item.key} type="button" tabIndex={-1} role={item.checked === undefined ? 'menuitem' : 'menuitemcheckbox'} aria-checked={item.checked} onClick={() => { item.onPick(); onOpen(false); }}>
-              <span>{item.label}</span>{item.hint && <kbd>{item.hint}</kbd>}
+            <button key={item.key} type="button" tabIndex={-1} role={item.checked === undefined ? 'menuitem' : 'menuitemcheckbox'} aria-checked={item.checked} aria-keyshortcuts={item.hint} onClick={() => { item.onPick(); onOpen(false); }}>
+              <span>{item.label}</span>{item.hint && <kbd aria-hidden="true">{item.hint}</kbd>}
             </button>
           ))}
         </div>

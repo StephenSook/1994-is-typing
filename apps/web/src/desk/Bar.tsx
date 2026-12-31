@@ -20,6 +20,8 @@ interface Props {
   onMenu: (menu: string | undefined) => void;
   onCut?: () => void;
   onForget?: () => void;
+  onBell: () => void;
+  onAnother?: () => void;
   onTake?: () => void;
   night: boolean;
   onNight: (on: boolean) => void;
@@ -39,11 +41,15 @@ export function Bar(p: Props) {
     ...(phone ? [] : [{ key: 'tidy', label: t('buttonTidy'), onPick: windows.tidyUp }]),
   ];
   const lookItems: MenuItem[] = THEMES.map((theme) => ({ key: theme.key, label: t(theme.name), checked: theme.key === p.theme, onPick: () => p.onTheme(theme.key) }));
+  // The keys stand beside their entries. T opens the menu of the colours, so it is named only here.
+  const key = (letter: string) => (phone || !p.letterKeys ? undefined : letter);
   const deskItems: MenuItem[] = [
-    ...(p.onStand ? [{ key: 'stand', label: t('buttonStand'), hint: phone ? undefined : 'Z', onPick: p.onStand }] : []),
-    { key: 'sound', label: t('buttonSound'), hint: 'M', checked: p.sound, onPick: () => p.onSound(!p.sound) },
+    ...(p.onAnother ? [{ key: 'another', label: t('buttonAnother'), hint: key('N'), onPick: p.onAnother }] : []),
+    ...(p.onStand ? [{ key: 'stand', label: t('buttonStand'), hint: key('Z'), onPick: p.onStand }] : []),
+    { key: 'sound', label: t('buttonSound'), hint: key('M'), checked: p.sound, onPick: () => p.onSound(!p.sound) },
     { key: 'night', label: t('buttonNight'), checked: p.night, onPick: () => p.onNight(!p.night) },
-    ...(phone ? [] : [{ key: 'keys', label: t('letterKeys'), checked: p.letterKeys, onPick: () => p.onLetterKeys(!p.letterKeys) }]),
+    { key: 'bell', label: t('bell'), onPick: p.onBell },
+    ...(phone ? [] : [{ key: 'keys', label: t('letterKeys'), hint: 'M N T Z', checked: p.letterKeys, onPick: () => p.onLetterKeys(!p.letterKeys) }]),
     ...(phone && p.onTake ? [{ key: 'take', label: t('buttonTake'), onPick: p.onTake }] : []),
     ...(p.onCut ? [{ key: 'power', label: t('buttonPower'), onPick: p.onCut }] : []),
     ...(p.onForget ? [{ key: 'forget', label: t('forget'), onPick: p.onForget }] : []),

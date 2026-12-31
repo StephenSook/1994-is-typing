@@ -40,7 +40,11 @@ const lay = (b: Box): CSSProperties => ({ left: b.x, top: b.y, width: b.width, h
 /** The dark border of the old screen. It has this width at every size of the letters. */
 const BORDER = 20;
 const DRAWER_MS = 420;
-const THINGS: Partial<Record<RoomAction, Key>> = { cat: 'cat', night: 'lamp', power: 'strip', drawer: 'drawer', receipt: 'printer', papers: 'spike', bell: 'bell' };
+const THINGS: Partial<Record<RoomAction, Key>> = { cat: 'cat', night: 'lamp', power: 'strip', drawer: 'drawer', receipt: 'printer', papers: 'spike', bell: 'bell', clock: 'clock' };
+/** The third ring in a row gets an answer. */
+const RINGS = 3;
+/** So long a word of the bell or the clock can be read. */
+const SAYS_MS = 2600;
 
 export default function RoomView(p: RoomViewProps) {
   const { state, width, height, standing, under, night, onThere, play } = p;
@@ -50,6 +54,12 @@ export default function RoomView(p: RoomViewProps) {
   const [view, setView] = useState<OldScreenView | null>(null);
   const [drawer, setDrawer] = useState(false);
   const [pet, purr] = usePurr();
+  const [says, setSays] = useState<{ thing: RoomAction; words: string }>();
+  useEffect(() => {
+    if (!says) return;
+    const quiet = setTimeout(() => setSays(undefined), SAYS_MS);
+    return () => clearTimeout(quiet);
+  }, [says]);
   const facts = useRoomFacts(state, view);
   useRoomMoves(room, state.now);
   const { onView } = p;
@@ -68,9 +78,12 @@ export default function RoomView(p: RoomViewProps) {
     else if (e.type === 'night') play(e.on ? 'switch-off' : 'switch-on');
     else if (e.type === 'drawer') play(e.open ? 'drawer-open' : 'drawer-close');
     else if (e.type === 'printer-line') play('print');
-    else if (e.type === 'paper-lands') play('slip');
     else if (e.type === 'cat-purrs') play('purr');
-    else if (e.type === 'bell') play('bell');
+    else if (e.type === 'bell') {
+      play('bell');
+      if (e.rings === RINGS) setSays({ thing: 'bell', words: t('coming') });
+    }
+    // A slip that lands has no sound here: the page plays it when the entry joins the line, also where no room is in view.
   };
 
   const openDrawer = () => {
@@ -81,6 +94,7 @@ export default function RoomView(p: RoomViewProps) {
   const act: Partial<Record<RoomAction, (() => void) | undefined>> = {
     cat: () => { room?.touchCat(); pet(); }, night: () => p.onNight(!night), power: p.onCut, drawer: openDrawer,
     receipt: () => p.onOpen('proof'), papers: () => p.onOpen('line'), bell: () => { room?.ring(); p.onBell(); },
+    clock: () => setSays({ thing: 'clock', words: new Date().toLocaleString(said.lang, { weekday: 'long', hour: 'numeric', minute: '2-digit' }) }),
   };
 
   const rest = placesFor(width, height);
@@ -109,6 +123,8 @@ export default function RoomView(p: RoomViewProps) {
             ><span>{t(name)}</span>{action === 'cat' && purr}</button>
           );
         })}
+        {/* Always there, so a screen reader hears the words when they come. */}
+        <p className="room-says" role="status" style={says && saysAt(room?.buttons().find((b) => b.action === says.thing)?.box, width)}>{says?.words}</p>
       </>
     );
   };
@@ -123,6 +139,10 @@ export default function RoomView(p: RoomViewProps) {
     </div>
   );
 }
+
+/** Above the thing that speaks, and never over the edge of the window. */
+const saysAt = (box: Box | undefined, width: number): CSSProperties | undefined =>
+  box && { left: Math.min(Math.max(box.x + box.width / 2, 110), width - 110), top: box.y > 60 ? box.y - 44 : box.y + box.height + 8 };
 
 /** At rest on whole pixels, as the room says. On the way to the glass the old screen grows with it. */
 function glassAt(at: Places, rest: Places, zoom: number): CSSProperties {

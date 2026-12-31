@@ -87,6 +87,7 @@ export function useWindows(width: number, height: number, rtl = false) {
   const [state, act] = useReducer(reduce, { moved: {}, stack: first.open });
   const spotOf = (id: WindowId) => keepIn(state.moved[id] ?? first.spots[id], widthOf(id, zoom), width, height);
   return {
+    width,
     height,
     zoom,
     icons: first.icons,

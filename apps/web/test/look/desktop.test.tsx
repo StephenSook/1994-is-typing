@@ -9,6 +9,7 @@ import { BAR, COLUMN, layoutFor, slabOf } from '../../src/desk/useSize';
 import { offered } from '../../src/desk/OldKeys';
 import { job, receiptFor, screen as oldScreen } from '../../src/draft-assets/recorded';
 import { PICTURES, rowsOf, type PictureName } from '../../src/look/desktop/pixels';
+import { IDLE_MS } from '../../src/look/desktop/idle';
 import { THEMES } from '../../src/look/desktop/themes';
 import { keepIn, programZoom, reduce, tidy, WINDOW_IDS, WINDOWS } from '../../src/look/desktop/windows';
 import { loadWords } from '../../src/words';
@@ -26,7 +27,8 @@ const contrast = (a: string, b: string) => { const [x, y] = [luminance(a), lumin
 
 it('every theme can be read', () => {
   expect(contrast('#ffffff', '#777777')).toBeCloseTo(4.48, 1);
-  expect(THEMES.length).toBeGreaterThanOrEqual(4);
+  expect(new Set(THEMES.map((t) => t.key)).size).toBe(8);
+  expect(new Set(THEMES.map((t) => t.desk)).size, 'eight that can be told apart').toBe(8);
   for (const t of THEMES) {
     for (const [ink, paper] of [[t.ink, t.paper], [t.soft, t.paper], [t.ink, t.head], [t.soft, t.head]] as const) expect(contrast(ink, paper), `${t.key} ${ink} on ${paper}`).toBeGreaterThanOrEqual(4.5);
     expect(contrast(t.focus, t.paper), `${t.key} focus`).toBeGreaterThanOrEqual(3);
@@ -163,6 +165,88 @@ it('letter keys sleep while a field is in use, and can be switched off', async (
   act(() => (document.activeElement as HTMLElement).blur());
   await user.keyboard('t');
   expect(look()).toBe('false');
+  // Esc is no letter. It goes on leading back.
+  await user.keyboard('{Escape}');
+  expect(document.querySelector<HTMLElement>('.desk')!.dataset.layout).toBe('room');
+  await user.keyboard('z');
+  expect(document.querySelector<HTMLElement>('.desk')!.dataset.layout).toBe('room');
+});
+
+it('T leads from the room to the colours of the desktop', async () => {
+  await openPage({ standing: true });
+  const user = userEvent.setup();
+  await user.keyboard('t');
+  expect(screen.getByRole('button', { name: 'Look' }).getAttribute('aria-expanded')).toBe('true');
+  await user.click(screen.getByRole('menuitemcheckbox', { name: 'Blueprint' }));
+  expect(document.querySelector<HTMLElement>('.desk')!.style.getPropertyValue('--desk')).toBe('#2a5a9c');
+});
+
+it('N opens another entry only when the last one is settled, and never throws away words that are still needed', async () => {
+  const { hear, session } = await openPage();
+  const user = userEvent.setup();
+  const heading = () => screen.queryByRole('heading', { name: 'New customer' });
+  const letGo = () => act(() => (document.activeElement as HTMLElement).blur());
+  for (const [box, text] of [['Name', 'Ann'], ['Postcode', '13010-000'], ['State', 'SP']] as const) await user.type(screen.getByRole('textbox', { name: box }), text);
+  letGo();
+  await user.keyboard('n');
+  expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Name' }), 'nothing was sent yet').toHold('Ann');
+  await user.click(screen.getByRole('button', { name: 'Save' }));
+  await vi.waitFor(() => expect(session.mine()).toHaveLength(1));
+  const { id } = session.mine()[0]!;
+  const empty = () => screen.queryByRole<HTMLInputElement>('textbox', { name: 'Name' })?.value === '';
+  const inMenu = async () => {
+    await user.click(screen.getByRole('button', { name: 'Desk' }));
+    const has = !!screen.queryByRole('menuitem', { name: 'Add another' });
+    await user.keyboard('{Escape}');
+    letGo();
+    return has;
+  };
+  for (const state of ['waiting', 'typing', 'checking', 'refused'] as const) {
+    await hear(job(id, state));
+    expect(await inMenu(), state).toBe(false);
+    await user.keyboard('n');
+    expect(empty(), state).toBe(false);
+  }
+  await hear(job(id, 'saved', { receipt: receiptFor(id, mine().send) }));
+  expect(await inMenu()).toBe(true);
+  await user.keyboard('n');
+  expect(heading()).toBeSeen();
+  expect(empty()).toBe(true);
+});
+
+it('the screen saver comes only to an empty desk with an empty line, and a touch ends it', async () => {
+  await import('../../src/look/desktop/Saver');
+  const calm = vi.fn(() => ({ matches: false, addEventListener: () => undefined, removeEventListener: () => undefined }));
+  const { hear, container } = await openPage();
+  const other = '0b0b0b0b-42b8-4e89-b572-3596e1c9cede';
+  const saver = () => container.querySelector('.saver');
+  vi.stubGlobal('matchMedia', calm);
+  vi.useFakeTimers();
+  const wait = () => act(async () => { vi.advanceTimersByTime(IDLE_MS + 100); await Promise.resolve(); });
+  try {
+    await wait();
+    expect(saver(), 'the windows are open').toBeNull();
+    await hear(job(ID, 'waiting'));
+    for (const close of container.querySelectorAll<HTMLElement>('.win-close')) fireEvent.click(close);
+    expect(container.querySelectorAll('.win')).toHaveLength(0);
+    await wait();
+    expect(saver(), 'somebody waits').toBeNull();
+    await hear(job(ID, 'refused'));
+    expect(saver(), 'not at once').toBeNull();
+    await wait();
+    expect(saver()!.getAttribute('aria-hidden')).toBe('true');
+    fireEvent.pointerMove(window);
+    expect(saver()).toBeNull();
+    await wait();
+    expect(saver()).not.toBeNull();
+    await hear(job(other, 'waiting'));
+    expect(saver(), 'a new entry ends it too').toBeNull();
+    // Less movement: it never comes.
+    calm.mockReturnValue({ matches: true, addEventListener: () => undefined, removeEventListener: () => undefined });
+    await hear(job(other, 'refused'));
+    await wait();
+    expect(saver()).toBeNull();
+  } finally { vi.useRealTimers(); vi.stubGlobal('matchMedia', undefined); }
 });
 
 it('the power is cut only after a question, and Esc leaves it on', async () => {

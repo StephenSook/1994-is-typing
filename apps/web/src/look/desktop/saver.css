@@ -1,0 +1,8 @@
+/* Always dark, in every theme: it is the glass at rest and no part of the desk. */
+.saver { --cat: #6b5a3f; --cat-light: #96805c; position: absolute; inset: 0; z-index: 40; overflow: hidden; background: #050607; color: #ffb84d; direction: ltr; }
+.saver-across, .saver-down { position: absolute; left: 0; top: 0; animation: 1s linear infinite alternate; }
+.saver-across { animation-name: saver-across; }
+.saver-down { display: grid; justify-items: center; width: 220px; padding: 12px 0; box-sizing: border-box; animation-name: saver-down; }
+.saver span { font-size: 28px; line-height: 32px; white-space: nowrap; }
+@keyframes saver-across { to { transform: translateX(var(--way)); } }
+@keyframes saver-down { to { transform: translateY(var(--way)); } }

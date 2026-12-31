@@ -9,14 +9,16 @@ import type { Said } from '../words/use';
 import { letterOf } from './oldText';
 import type { MachineState } from './types';
 
-/** The spike holds this many. More saved entries do not make it higher. */
+/** The spike holds this many. A longer line does not make it higher. */
 const SPIKE = 8;
 
 /** Only receipts of the place that this page shows now. */
 const receipts = ({ page, phone }: Now): ReceiptView[] =>
   [...(page?.jobs.values() ?? [])].flatMap((job) => (job.state === 'saved' && job.receipt && job.receipt.place === phone.mode ? [job.receipt] : []));
 
-export const papersOf = (now: Now) => Math.min(SPIKE, receipts(now).length);
+const IN_LINE = new Set(['waiting', 'typing', 'checking']);
+/** One slip for each entry in the line. It leaves when its entry is done, and an entry that is only on this phone has none. */
+export const papersOf = ({ page }: Now) => Math.min(SPIKE, [...(page?.jobs.values() ?? [])].filter((job) => IN_LINE.has(job.state)).length);
 
 export const powerOf = (machine: MachineState): Pick<RoomState, 'power' | 'cut'> => ({
   power: machine === 'on' || machine === 'starting' ? machine : 'stopped',
@@ -44,8 +46,9 @@ export function printed(receipt: ReceiptView | undefined, program: ProgramNamed,
   const { file, rowsBefore, rowsAfter, fields } = receipt;
   const rows = rowsBefore === undefined || rowsAfter === undefined ? [] : [`${t('rows')} ${rowsBefore} > ${rowsAfter}`];
   const checks = fields.length ? fourChecks(receipt, t).filter((c) => c.ok).flatMap((c) => fit(c.words)) : [];
-  const only = receipt.place === 'practice' ? fit(t('practiceReceipt')) : [];
-  return [`${t('receipt')} ${receipt.rev}`, ...only, program.name, ...(file ? [file] : []), ...rows, '', ...checks].map((line) => line.replace(/[\u2066-\u2069]/g, ''));
+  // The old program can print a bill of its own. This is not that one, and the paper says so.
+  const only = [...fit(t('ownCheck')), ...(receipt.place === 'practice' ? fit(t('practiceReceipt')) : [])];
+  return [`${t('receipt')} ${receipt.rev}`, ...only, '', program.name, ...(file ? [file] : []), ...rows, '', ...checks].map((line) => line.replace(/[\u2066-\u2069]/g, ''));
 }
 
 /** The program in use is a disk in the rack, when its country and its year are proven. */

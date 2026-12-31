@@ -44,6 +44,8 @@ export interface DeskProps extends Pick<DeskState, 'now' | 'form' | 'program' | 
   onSound: (on: boolean) => void;
   play: (name: SoundName) => void;
   onBell: () => void;
+  /** Another entry. Missing while the last one is still on its way, or when nothing was sent. */
+  onAnother?: () => void;
 }
 
 export default function Desk(p: DeskProps) {
@@ -68,7 +70,9 @@ export default function Desk(p: DeskProps) {
   const stand = room && !standing ? () => { act.give?.(); onSit(false); } : undefined;
   useKeys(letterKeys, {
     m: () => onSound(!sound),
-    t: () => { if (layout === 'flat') setMenu('look'); },
+    // The colours belong to the desktop, so from the room the way leads there first. A phone has no such menu.
+    t: () => { if (layout === 'phone') return; if (standing) sit(); setMenu('look'); },
+    n: () => p.onAnother?.(),
     z: () => { if (standing) sit(); else stand?.(); },
     Escape: () => stand?.(),
   });
@@ -81,6 +85,7 @@ export default function Desk(p: DeskProps) {
     <Bar
       sitter={sitter} layout={layout} windows={windows} theme={p.theme} onTheme={p.onTheme} sound={sound} onSound={onSound} letterKeys={letterKeys} onLetterKeys={setLetterKeys}
       night={night} onNight={onNight} onStand={stand} menu={menu} onMenu={setMenu} onTake={act.take} onCut={onCut} onForget={act.forget && (() => setAsking('forget'))}
+      onBell={() => { play('bell'); p.onBell(); }} onAnother={p.onAnother}
     />
   );
   const purr = () => play('purr');

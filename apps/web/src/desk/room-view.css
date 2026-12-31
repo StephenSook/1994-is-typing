@@ -27,6 +27,10 @@
 .thing:focus-visible > span:first-child { opacity: 1; }
 @media (hover: hover) and (pointer: fine) { .thing:hover > span:first-child { opacity: 1; } }
 
+/* What the bell and the clock say when they are asked. */
+.room-says { position: absolute; z-index: 1; margin: 0; padding: 4px 12px; translate: -50% 0; background: #fdfdfa; color: #15181a; box-shadow: 0 0 0 2px #15181a, 4px 4px 0 2px #15181a; font: 400 24px/28px 'Jersey 20', 'Jersey 20 near', monospace; white-space: nowrap; pointer-events: none; }
+.room-says:empty { box-shadow: none; padding: 0; }
+
 /* On a phone the room lies under the form, and the tapes are as large as a finger. Two and two, so the longest words fit. */
 .under-room { background: #14120f; }
 .under-room .room-place { position: relative; }

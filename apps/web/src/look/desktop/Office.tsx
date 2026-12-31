@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { lazy, Suspense, useCallback, useState } from 'react';
 import { practising } from '../../app/now';
 import { usePurr } from '../../desk/Purr';
 import type { DeskState } from '../../desk/types';
@@ -6,10 +6,13 @@ import { useWords } from '../../words/use';
 import type { OldScreenView } from '../crt';
 import { Inside } from './Inside';
 import { PixelPicture } from './PixelPicture';
+import { emptyDesk, useIdle } from './idle';
 import { Window } from './Window';
 import type { useWindows, WindowId } from './windows';
 import { WINDOW_IDS, WINDOWS } from './windows';
 import './office.css';
+
+const Saver = lazy(() => import('./Saver'));
 
 interface Props { state: DeskState; windows: ReturnType<typeof useWindows>; onView: (view: OldScreenView | null) => void; onPet?: () => void }
 
@@ -20,6 +23,7 @@ export function Office({ state, windows, onView, onPet }: Props) {
   const [pet, purr] = usePurr(onPet);
   const { stack, front, asked, spotOf, widthOf, open, close, toFront, move } = windows;
   const awake = state.machine === 'off';
+  const idle = useIdle(emptyDesk(state.now, stack));
   const shut = useCallback((id: WindowId) => {
     close(id);
     document.querySelector<HTMLElement>(`[data-icon="${id}"]`)?.focus();
@@ -44,6 +48,7 @@ export function Office({ state, windows, onView, onPet }: Props) {
           <Inside id={id} state={state} zoom={windows.zoom} onFull={setFull} onView={id === 'program' ? onView : undefined} />
         </Window>
       ))}
+      {idle && <Suspense><Saver width={windows.width} height={windows.height} /></Suspense>}
     </div>
   );
 }

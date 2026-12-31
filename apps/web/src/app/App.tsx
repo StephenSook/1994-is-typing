@@ -11,7 +11,7 @@ import { Bones } from './Bones';
 import { handOver } from './download';
 import { isEmpty } from './entry';
 import { Guard } from './Guard';
-import { boxNow, practising, type NowStore } from './now';
+import { boxNow, practising, settled, type NowStore } from './now';
 import { inWords } from './programs';
 import { customer, sccv } from './programs/sccv';
 import { useLine, type Connect, type Practise } from './useLine';
@@ -68,12 +68,16 @@ export function App({ session, store, connect, practise, words, onWords, forgott
   const { run } = phone;
   const keyboard = now.page?.keyboard;
   const mine = keyboard?.holder === 'person' && keyboard.mine;
-  const ready = !inBrowser && now.link === 'open' && machineOf(now) === 'on';
+  const runs = now.link === 'open' && machineOf(now) === 'on';
+  const ready = !inBrowser && runs;
+  // As the phone says it: another entry only when nothing of the last one is open. After a refusal the words are still needed.
+  const done = phone.job && (phone.sample ? settled(phone.job) : phone.job.state === 'saved' || phone.job.state === 'undone');
   const act: DeskActs = {
     practise: phone.practise,
     forget: { run: () => void phone.forget(), unsent },
     ...(now.practice === 'open' && { download: (file: string) => void run(async (l) => { const found = l.files?.().find(([name]) => name === file); if (found) handOver(...found); }) }),
-    ...(ready && { cut: () => void run((l) => l.cut()), restore: (rev: number) => void run((l) => l.restore(rev)) }),
+    ...((ready || (runs && now.practice === 'open')) && { cut: () => void run((l) => l.cut()) }),
+    ...(ready && { restore: (rev: number) => void run((l) => l.restore(rev)) }),
     ...(ready && !mine && { take: () => void run((l) => l.takeKeyboard()) }),
     ...(mine && { give: () => void run(async (l) => l.giveKeyboard()), press: (key) => void run(async (l) => l.press(key)) }),
   };
@@ -86,7 +90,7 @@ export function App({ session, store, connect, practise, words, onWords, forgott
             <Desk
               root={root} now={now} form={form} program={sccv} old={phone.old} boxKey={boxNow(now)?.key} act={act} layout={layout} width={width} height={height}
               theme={theme} onTheme={pickTheme} night={night} onNight={turnLamp} sound={sounds.on} onSound={sounds.set} play={sounds.play}
-              onSit={setSitting} under={under} onBell={() => { if (!phone.entry && isEmpty(phone.draft)) phone.useExample(); }}
+              onSit={setSitting} under={under} onBell={() => { if (!phone.entry && isEmpty(phone.draft)) phone.useExample(); }} onAnother={done ? phone.another : undefined}
             />
           </Suspense>
         </Guard>

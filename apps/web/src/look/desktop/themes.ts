@@ -38,6 +38,18 @@ export const THEMES = [
     pattern: 'linear-gradient(#3767a8 1px, transparent 1px) 0 0 / 20px 20px, linear-gradient(90deg, #3767a8 1px, transparent 1px) 0 0 / 20px 20px',
   },
   {
+    key: 'slate', name: 'themeSlate', paper: '#f7f8f8', ink: '#1b2229', soft: '#535c65', head: '#e1e5e8', desk: '#9aa3aa', focus: '#0b3fae',
+    pattern: 'repeating-linear-gradient(#9aa3aa 0 6px, #949da4 6px 12px)',
+  },
+  {
+    key: 'plain', name: 'themePlain', paper: '#ffffff', ink: '#000000', soft: '#3d3d3d', head: '#ededed', desk: '#ffffff', focus: '#0b3fae',
+    pattern: 'radial-gradient(circle at 50% 50%, #c9c9c9 0 1px, transparent 1.5px) 0 0 / 12px 12px',
+  },
+  {
+    key: 'blue', name: 'themeBlue', paper: '#0b1f8f', ink: '#ffffff', soft: '#bcc8f5', head: '#122aa8', desk: '#081667', focus: '#ffff55', cat: ['#2b3a8f', '#5063c4'],
+    pattern: 'none',
+  },
+  {
     key: 'night', name: 'themeNight', paper: '#1c1710', ink: '#ffbf5e', soft: '#c9964a', head: '#33291a', desk: '#0e0b07', focus: '#8fc2ff', cat: ['#4d3c20', '#75592a'],
     pattern: 'radial-gradient(circle at 50% 50%, #241c10 0 2px, transparent 2.5px) 0 0 / 20px 20px',
   },
