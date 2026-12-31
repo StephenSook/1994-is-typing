@@ -1,7 +1,7 @@
 //! What one screen shows: the box under the cursor, the boxes with their labels, the keys it offers, a question, a row of answers.
 //! Nothing here knows a program. A label can hold a value of an old record, so the caller must not write whole screens down.
 
-use super::words::{self, Role};
+use super::words::{self, Judged, Role};
 use contract::Rows;
 use serde::{Deserialize, Serialize};
 use text::Table;
@@ -47,7 +47,10 @@ pub struct Asks {
     pub yes: char,
     pub no: char,
     pub more: bool,
-    pub danger: bool,
+    /// Judged from the whole dialog, not from this line alone.
+    pub judged: Judged,
+    /// The keys go to this question, and not to a box somewhere else on the screen.
+    pub active: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -133,7 +136,9 @@ impl Frame {
         if let Some(name) = name_in(&line[start..c]) {
             return Some(name);
         }
-        // In a list, the heading stands above a line that goes across.
+        // In a list the lines above and below are other records, between the same borders. Its heading stands above a line that goes across.
+        let edge = |row: usize, col: Option<usize>| col.is_none_or(|x| x >= COLS || border(self.letters(table, row)[x]));
+        let bounded = |row: usize| edge(row, c.checked_sub(1)) && edge(row, Some(c + n));
         let across = (0..r).rev().find(|&row| self.letters(table, row)[c..c + n].iter().all(|&p| border(p)));
         let above = |row: usize| {
             let line = self.letters(table, row);
@@ -146,7 +151,21 @@ impl Frame {
             }
             name_in(&line[a..b])
         };
-        across.filter(|&row| row > 0).and_then(|row| above(row - 1)).or_else(|| (r > 0).then(|| above(r - 1)).flatten())
+        if r > 0 && bounded(r) && (bounded(r - 1) || across == Some(r - 1)) {
+            return across.filter(|&row| row > 0).and_then(|row| above(row - 1));
+        }
+        (r > 0).then(|| above(r - 1)).flatten()
+    }
+
+    /// Did a window open with the cursor in it? A new corner stands left above the cursor, and one right below.
+    pub fn window_since(&self, table: &Table, before: &Frame) -> bool {
+        let (row, col) = self.cursor;
+        let new = |r: usize, c: usize, is: &[char]| {
+            let p = self.letters(table, r)[c];
+            is.contains(&p) && before.letters(table, r)[c] != p
+        };
+        let left = (0..row.min(self.rows)).any(|r| (0..=col.min(COLS - 1)).any(|c| new(r, c, &['┌', '╔', '╒', '╓'])));
+        left && (row + 1..self.rows).any(|r| (col.min(COLS - 1)..COLS).any(|c| new(r, c, &['┘', '╝', '╛', '╜'])))
     }
 
     /// Keys that the screen itself names: `OK<F10>`, `F2-print`, `[F1]=Search`, `ESC-go to main menu`.
@@ -183,29 +202,87 @@ impl Frame {
         got
     }
 
-    /// A yes or no question: `(S/N)`, `[Y/N]`, `(s/n)`.
-    pub fn asks(&self, table: &Table) -> Option<Asks> {
+    /// The smallest window with whole sides around a place: top, left, bottom, right, with its frame.
+    /// Lines that only divide a window have no corners, so all parts of a divided window count as one.
+    fn frame_around(&self, table: &Table, row: usize, col: usize) -> Option<(usize, usize, usize, usize)> {
+        let lines: Vec<Vec<char>> = (0..self.rows).map(|r| self.letters(table, r)).collect();
+        let side = |c: usize, t: usize, b: usize| (t + 1..b).all(|r| border(lines[r][c]));
+        let mut best: Option<(usize, usize, usize, usize)> = None;
+        for t in 0..row {
+            for l in (0..col).filter(|&l| matches!(lines[t][l], '┌' | '╔' | '╒' | '╓')) {
+                for b in (row + 1..self.rows).filter(|&b| matches!(lines[b][l], '└' | '╚' | '╘' | '╙') && side(l, t, b)) {
+                    for r in (col + 1..COLS).filter(|&r| {
+                        matches!(lines[t][r], '┐' | '╗' | '╕' | '╖') && matches!(lines[b][r], '┘' | '╝' | '╛' | '╜') && side(r, t, b)
+                    }) {
+                        if best.is_none_or(|(a, c, d, e)| (b - t) * (r - l) < (d - a) * (e - c)) {
+                            best = Some((t, l, b, r));
+                        }
+                    }
+                }
+            }
+        }
+        best
+    }
+
+    /// Every line of the dialog that a place belongs to. With a frame: all in the frame, its title too.
+    /// Without one: the whole line, the lines beside it whatever their colour, and on from there as long as the ground colour is the same.
+    pub fn dialog(&self, table: &Table, row: usize, col: usize) -> Vec<String> {
+        let part = |r: usize, a: usize, b: usize| -> String {
+            self.letters(table, r)[a..=b].iter().map(|&c| if border(c) { ' ' } else { c }).collect::<String>().trim().to_owned()
+        };
+        if let Some((t, l, b, r)) = self.frame_around(table, row, col) {
+            return (t..=b).map(|y| part(y, l, r)).filter(|x| !x.is_empty()).collect();
+        }
+        let ground = self.colour(row, col) >> 4;
+        let same = |r: usize| self.colour(r, col) >> 4 == ground;
+        let mut top = row.saturating_sub(1);
+        while top > 0 && same(top) {
+            top -= 1;
+        }
+        let mut end = (row + 1).min(self.rows - 1);
+        while end + 1 < self.rows && same(end) {
+            end += 1;
+        }
+        (top..=end).map(|y| part(y, 0, COLS - 1)).filter(|x| !x.is_empty()).collect()
+    }
+
+    /// All questions with two letters as answers on the screen: `(S/N)`, `[Y / N]`, `(K/E)`.
+    pub fn questions(&self, table: &Table) -> Vec<Asks> {
+        let mut got = Vec::new();
+        let boxed = self.here(table);
         for row in 0..self.rows {
             let line = self.letters(table, row);
-            for i in 0..COLS - 4 {
-                let w = &line[i..i + 5];
-                let open = matches!(w[0], '(' | '[' | '<') && matches!(w[4], ')' | ']' | '>');
-                if open && w[2] == '/' && w[1].is_alphabetic() && matches!(w[3], 'n' | 'N') {
+            for i in 0..COLS {
+                if let Some((yes, no)) = two_letters(&line[i..]) {
                     let left: String = line[..i].iter().collect();
-                    let words =
-                        left.rsplit(border).next().unwrap_or_default().trim().rsplit("  ").next().unwrap_or_default().trim().to_owned();
-                    return Some(Asks {
+                    // Up to the last border, however wide the gaps between the words are.
+                    let words = left.trim_end().rsplit(border).next().unwrap_or_default().split_whitespace().collect::<Vec<_>>().join(" ");
+                    got.push(Asks {
                         row,
                         more: words::asks_for_more(&words),
-                        danger: words::dangerous(&words),
+                        // When neither letter is N, this is a language we do not know, whatever the words look like.
+                        judged: match words::judge(&self.dialog(table, row, i), &words) {
+                            Judged::Harmless if !matches!(no, 'n' | 'N') => Judged::Unknown,
+                            j => j,
+                        },
                         words: tail(&words),
-                        yes: w[1],
-                        no: w[3],
+                        yes,
+                        no,
+                        active: boxed.is_none_or(|b| b.0 == row),
                     });
                 }
             }
         }
-        None
+        got
+    }
+
+    /// The question that waits for a key: the one on the line of the cursor first, then a dangerous one, then any.
+    /// `(S/N)` beside a box is only a hint while the cursor stands in a box of another line.
+    pub fn asks(&self, table: &Table) -> Option<Asks> {
+        self.questions(table)
+            .into_iter()
+            .filter(|a| a.active || a.judged == Judged::Danger)
+            .min_by_key(|a| (a.row != self.cursor.0, a.judged != Judged::Danger))
     }
 
     /// Answers that stand apart on one line, in brackets or in their own colour, with the cursor or the odd colour on one of them.
@@ -271,19 +348,63 @@ impl Frame {
     }
 
     /// Menu lines that name a danger and the key in front of them: `7. Close Register`, `E - Exclui`, `[D]elete`.
+    /// A line without a key of its own belongs to the key of the line above it.
     pub fn danger_letters(&self, table: &Table) -> Vec<(char, String)> {
         let mut got = Vec::new();
+        let mut above: Vec<(usize, usize, char)> = Vec::new(); // where a menu line with a key stands, and its key
         for row in 0..self.rows {
-            let line: String = self.line(table, row).chars().map(|c| if border(c) { '|' } else { c }).collect();
-            for part in line.split('|').flat_map(|p| p.split("  ")).map(str::trim).filter(|p| words::dangerous(p)) {
-                let part = part.trim_start_matches(['[', '(', '<', ' ']);
-                if let Some(c) = part.chars().next().filter(|c| c.is_alphanumeric()) {
-                    got.push((c, part.chars().take(24).collect()));
+            let mut now = Vec::new();
+            for (start, part) in parts(&self.letters(table, row)) {
+                let end = start + part.chars().count();
+                let bare = part.trim_start_matches(['[', '(', '<', ' ']);
+                let first = bare.chars().next().filter(|c| c.is_alphanumeric());
+                let keyed = first.filter(|_| {
+                    let mark = bare.chars().nth(1);
+                    bare.len() < part.len()
+                        || matches!(mark, Some('.' | ')' | '-' | '=' | ':' | ']' | '>'))
+                        || bare.get(1..3).is_some_and(|x| x == " -" || x == " =")
+                });
+                let owner = above.iter().find(|(a, b, _)| *a < end && start < *b).map(|o| o.2);
+                if words::dangerous(&part) {
+                    let text: String = bare.chars().take(24).collect();
+                    got.extend(first.into_iter().chain(owner.filter(|_| keyed.is_none())).map(|c| (c, text.clone())));
+                }
+                if let Some(key) = keyed.or(owner) {
+                    now.push((start, end, key));
                 }
             }
+            above = now;
         }
         got
     }
+}
+
+/// `(S/N)`, `[Y / N]`, `(K/E)` at the start of these cells: the letter for yes and the letter for no.
+fn two_letters(cells: &[char]) -> Option<(char, char)> {
+    let mut rest = cells.iter().copied().filter(|c| *c != ' ');
+    let near = cells.iter().take(9).any(|c| matches!(c, ')' | ']' | '>'));
+    let (open, a, slash, b, close) = (rest.next()?, rest.next()?, rest.next()?, rest.next()?, rest.next()?);
+    let shape = cells[0] == open && matches!(open, '(' | '[' | '<') && slash == '/' && matches!(close, ')' | ']' | '>') && near;
+    let first_no = matches!(a, 'n' | 'N') && !matches!(b, 'n' | 'N');
+    (shape && a.is_alphabetic() && b.is_alphabetic()).then_some(if first_no { (b, a) } else { (a, b) })
+}
+
+/// The pieces of a line between borders and gaps, with the column where each one starts.
+fn parts(line: &[char]) -> Vec<(usize, String)> {
+    let mut got = Vec::new();
+    let mut i = 0;
+    while i < line.len() {
+        if line[i] == ' ' || border(line[i]) {
+            i += 1;
+            continue;
+        }
+        let start = i;
+        while i < line.len() && !border(line[i]) && !(line[i] == ' ' && line.get(i + 1).is_none_or(|&c| c == ' ')) {
+            i += 1;
+        }
+        got.push((start, line[start..i].iter().collect()));
+    }
+    got
 }
 
 fn answer_role(word: &str) -> Role {
@@ -304,6 +425,8 @@ pub fn border(c: char) -> bool {
 
 fn name_in(cells: &[char]) -> Option<String> {
     let text: String = cells.iter().map(|&c| if border(c) { ' ' } else { c }).collect();
+    // "Cat. : M": what stands behind the colon belongs to the box.
+    let text = text.rsplit_once(':').map_or(text.as_str(), |(name, _)| if name.chars().any(char::is_alphabetic) { name } else { &text });
     let text = text.trim_matches(|c: char| !c.is_alphanumeric() && c != '.').trim_end_matches(['.', ':', ' ']);
     let last = text.rsplit("   ").next().unwrap_or_default().trim();
     last.chars().any(char::is_alphabetic).then(|| last.split_whitespace().collect::<Vec<_>>().join(" "))

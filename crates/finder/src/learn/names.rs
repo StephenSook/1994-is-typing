@@ -41,8 +41,11 @@ fn key_of(label: &str) -> String {
     k.split_whitespace().collect::<Vec<_>>().join("-")
 }
 
+/// The label of a box, when it has one, and where the box stands.
+pub type Labelled = (Option<String>, (u8, u8, u8));
+
 /// Give each box a key and a name. A box with no words of its own takes the name of the box before it and a number.
-pub fn name(boxes: &[(Option<String>, (u8, u8, u8))], fixes: &[Fix]) -> Vec<Named> {
+pub fn name(boxes: &[Labelled], fixes: &[Fix]) -> Vec<Named> {
     let mut got: Vec<Named> = Vec::new();
     let mut base = String::from("Box");
     for (label, at) in boxes {

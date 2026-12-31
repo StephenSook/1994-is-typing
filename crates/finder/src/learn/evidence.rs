@@ -219,3 +219,14 @@ pub fn old_values(tables: &[Table], texts: &[String]) -> Vec<bool> {
         })
         .collect()
 }
+
+/// Is this number the next one of a list: one more than the highest that a column holds? Then the program counts, and the box keeps it.
+pub fn next_number(tables: &[Table], value: &str) -> bool {
+    let Ok(n) = value.trim().parse::<u64>() else { return false };
+    tables.iter().any(|t| {
+        t.columns.iter().any(|c| {
+            let all: Vec<u64> = t.live().filter_map(|r| r.values.get(&c.name)?.parse().ok()).collect();
+            all.len() >= 2 && all.len() == t.live().count() && all.iter().max().is_some_and(|m| m + 1 == n)
+        })
+    })
+}

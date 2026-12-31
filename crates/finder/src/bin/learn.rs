@@ -68,6 +68,11 @@ enum Ask {
         table: String,
         texts: Vec<String>,
     },
+    NextNumber {
+        folder: PathBuf,
+        table: String,
+        value: String,
+    },
     Names {
         boxes: Vec<(Option<String>, (u8, u8, u8))>,
         fixes: Vec<names::Fix>,
@@ -131,13 +136,13 @@ fn files(folder: &Path) -> Result<evidence::Files, Failed> {
             let kind = std::fs::symlink_metadata(&path)?;
             if kind.is_dir() {
                 todo.push(path);
-            } else if kind.is_file() {
+            } else if kind.is_file() && kind.len() <= 64 << 20 && got.len() < 2000 {
                 let name = path.strip_prefix(folder)?.to_string_lossy().to_uppercase();
                 if got.insert(name.clone(), std::fs::read(&path)?).is_some() {
                     return Err(format!("two files are called {name}").into());
                 }
             } else {
-                return Err("not a normal file".into());
+                return Err("not a normal file, or too much of it".into());
             }
         }
     }
@@ -168,6 +173,7 @@ fn answer(ask: Ask) -> Result<Value, Failed> {
                 "label": here.and_then(|b| frame.label(&t, b)),
                 "keys": frame.keys(&t),
                 "asks": frame.asks(&t),
+                "window": before.as_ref().is_some_and(|b| b.whole() && frame.window_since(&t, b)),
                 "answers": before.map(|b| frame.answers(&t, &b)).unwrap_or_default(),
             })
         }
@@ -231,6 +237,9 @@ fn answer(ask: Ask) -> Result<Value, Failed> {
             json!({ "values": evidence::borrow(&evidence::tables(&files(&folder)?, &table), &label, slots) })
         }
         Ask::Old { folder, table, texts } => json!({ "old": evidence::old_values(&evidence::tables(&files(&folder)?, &table), &texts) }),
+        Ask::NextNumber { folder, table, value } => {
+            json!({ "next": evidence::next_number(&evidence::tables(&files(&folder)?, &table), &value) })
+        }
         Ask::Names { boxes, fixes } => serde_json::to_value(names::name(&boxes, &fixes))?,
         Ask::Print { frame, table, holes } => {
             whole(&frame)?;

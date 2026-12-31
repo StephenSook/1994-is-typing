@@ -27,7 +27,8 @@ const DANGER: &[&str] = &[
     // delete, in English, Portuguese, Italian, Spanish, French, German
     "delet", "erase", "remov", "exclu", "apaga", "elimin", "cancell", "borra", "suprim", "supprim", "effac", "losch", "loesch", "entfern",
     // purge and pack
-    "purg", "reorgan", "compact", "limpa", "zera", "azzer", "vacia", "wipe", "reset", "svuota", // print
+    "purg", "reorgan", "compact", "limpa", "zera", "azzer", "vacia", "wipe", "reset", "svuota", "clear", "destr", "distru", "overwr",
+    "sovrasc", "sobresc", "sobregr", "zerstor", "uberschr", // print
     "print", "stampa", "imprim", "impress", "druck", "listagem", // format
     "format",
 ];
@@ -65,6 +66,67 @@ const LEAVE: &[&str] = &[
 const MORE: &[&str] =
     &["mais", "continu", "another", "more", "altro", "altra", "ancora", "otro", "outro", "outra", "again", "encore", "noch"];
 
+/// Words that say a question is about keeping or adding a record. Only these make a Yes harmless.
+/// "Sure", "confirm" and "continue" are not here: they stand behind a delete as often as behind a save.
+const HARMLESS: &[&str] = &[
+    "sav", "salv", "grav", "guard", "enreg", "speich", "corre", "richtig", // the record is right, keep it
+    "novo", "nova", "nuov", "nuev", "neue", "inser", "inclu", "cadast", "aggiun", "agreg", "ajout", "hinzu", // a new one
+    "another", "altro", "altra", "outro", "outra", "otro", "otra", "autre", "ancora", "encore", // one more
+];
+const HARMLESS_WHOLE: &[&str] = &["new", "add", "more", "mais", "neu", "noch"];
+/// With one of these in the question, Yes can mean "do not keep it".
+const TURNED: &[&str] =
+    &["without", "senza", "ohne", "sans", "aband", "cancel", "annul", "anul", "discard", "descart", "exit", "quit", "usci"];
+const TURNED_WHOLE: &[&str] = &["no", "not", "nao", "non", "nicht", "kein", "pas", "sem", "sin", "sair"];
+/// A word that means yes, and says nothing about to what.
+const YES: &[&str] = &["conf", "accep", "accet", "acept", "akzept"];
+const YES_WHOLE: &[&str] = &["ok", "yes", "sim", "si", "ja", "oui", "y", "s", "j", "o"];
+
+/// What we can say about a question from the words of its whole dialog.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Judged {
+    /// A word for delete, close, print and so on stands in it.
+    Danger,
+    /// No word that we know makes a Yes harmless. That is as bad as a danger: nobody says Yes.
+    Unknown,
+    Harmless,
+}
+
+/// `dialog` holds every line of the window, `question` the line that asks.
+pub fn judge(dialog: &[String], question: &str) -> Judged {
+    let turned = words(question).any(|w| starts(&w, TURNED) || TURNED_WHOLE.contains(&w.as_str()));
+    if dialog.iter().any(|l| dangerous(l)) || dangerous(question) {
+        Judged::Danger
+    } else if !turned && dialog.iter().any(|l| words(l).any(|w| starts(&w, HARMLESS) || HARMLESS_WHOLE.contains(&w.as_str()))) {
+        Judged::Harmless
+    } else {
+        Judged::Unknown
+    }
+}
+
+pub fn says_yes(word: &str) -> bool {
+    words(word).any(|w| starts(&w, YES) || YES_WHOLE.contains(&w.as_str()))
+}
+
+/// Titles are often written wide: "D E L E T E". Four single letters or more in a row are one word.
+fn wide(text: &str) -> Option<String> {
+    let mut got = String::new();
+    let mut run = String::new();
+    for w in words(text).chain(["  ".to_owned()]) {
+        if w.chars().count() == 1 {
+            run.push_str(&w);
+            continue;
+        }
+        if run.chars().count() >= 4 {
+            got.push_str(&run);
+            got.push(' ');
+        }
+        run.clear();
+    }
+    (!got.is_empty()).then_some(got)
+}
+
 fn starts(word: &str, list: &[&str]) -> bool {
     list.iter().any(|s| word.starts_with(s))
 }
@@ -75,7 +137,8 @@ fn any(text: &str, list: &[&str]) -> bool {
 
 /// Does the screen call this delete, post, close, purge, print or format?
 pub fn dangerous(text: &str) -> bool {
-    words(text).any(|w| starts(&w, DANGER) || DANGER_WHOLE.contains(&w.as_str())) || any(text, CLOSE)
+    let bad = |t: &str| words(t).any(|w| starts(&w, DANGER) || DANGER_WHOLE.contains(&w.as_str())) || any(t, CLOSE);
+    bad(text) || wide(text).is_some_and(|t| bad(&t))
 }
 
 /// The same, for the key Esc, that may close a window.
