@@ -5,7 +5,7 @@ import { Fold } from './Fold.tsx';
 
 const failures = [
   ['refused', 'The program rejects a field', 'Change the entry and try again.'],
-  ['set_aside', 'Practice runs out of retries', 'Retries stop. The next entry goes ahead.'],
+  ['set_aside', 'An entry fails twice, or there is no room to keep it', 'We stop trying. The next entry goes on.'],
   ['conflict', 'The record changed during your edit', 'Choose whose version to keep.'],
   ['unsure', 'The save is in doubt', 'Check the old screen before trying again.'],
   ['dropped', 'The shop copy ends before your turn', 'Nothing was typed.'],
