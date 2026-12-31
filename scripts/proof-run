@@ -15,6 +15,7 @@ case "${1:-}" in
   save) old_program /t/record_flow.py /out/flow.json ;;
   programs) for p in sccv alankar camera3 dhpos; do old_program /t/run_map.py "$p" repo "/out/$p"; done ;;
   plug) python3 -B spikes/2c/plug.py --program "${2:?the folder of SCCV}" --out "$(mktemp -d)/plug" ;;
+  unseen) python3 spikes/2d/run.py signa "${2:?the folder of SIGNA}" "$(mktemp -d)/unseen" spikes/2d/learn5.py "${3:?the folder with learn.py and find7.py}" ;;
   states) ./spec/check.sh && ./spec/check.sh --large ;;
   wake) python3 spikes/2b/check.py main ;;
   machines) python3 spikes/2b/check.py many 10 ;;
@@ -26,5 +27,5 @@ case "${1:-}" in
   try) # the practice copy on this computer: open the address it prints
     PRACTICE_SITE="$PWD/dist/practice" pnpm --filter web exec vite build -c test/local/vite.config.ts
     PRACTICE_SITE="$PWD/dist/practice" pnpm --filter web exec vite preview -c test/local/vite.config.ts ;;
-  *) echo "Which one? save, programs, filecheck, plug, states, wake, machines, access, practice, checker, camera or try" >&2; exit 2 ;;
+  *) echo "Which one? save, programs, unseen, filecheck, plug, states, wake, machines, access, practice, checker, camera or try" >&2; exit 2 ;;
 esac

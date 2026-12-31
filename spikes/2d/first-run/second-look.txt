@@ -1,0 +1,10 @@
+== first-run/copy-INS
+   {'file': 'ATLETI.DBF', 'kind': 'dBase', 'rows': [0, 1], 'old_rows_changed': 0, 'numbers_in_new_rows': [['83137', '93174']], 'new_rows_live': [False], 'landed': False, 'numbers_in_changed_rows': []}
+== first-run/copy-INS-F2
+   {'file': 'ATLETI.DBF', 'kind': 'dBase', 'rows': [0, 1], 'old_rows_changed': 0, 'numbers_in_new_rows': [['83137', '93174']], 'new_rows_live': [False], 'landed': False, 'numbers_in_changed_rows': []}
+== first-run/copy-INS-S
+   {'file': 'ATLETI.DBF', 'kind': 'dBase', 'rows': [0, 1], 'old_rows_changed': 0, 'numbers_in_new_rows': [['83137', '93174']], 'new_rows_live': [False], 'landed': False, 'numbers_in_changed_rows': []}
+== first-run/copy-INS-X
+   {'file': 'ATLETI.DBF', 'kind': 'dBase', 'rows': [0, 1], 'old_rows_changed': 0, 'numbers_in_new_rows': [['83137', '93174']], 'new_rows_live': [False], 'landed': False, 'numbers_in_changed_rows': []}
+== first-run/copy-INS-Y
+   {'file': 'ATLETI.DBF', 'kind': 'dBase', 'rows': [0, 1], 'old_rows_changed': 0, 'numbers_in_new_rows': [['83137', '93174']], 'new_rows_live': [False], 'landed': False, 'numbers_in_changed_rows': []}
