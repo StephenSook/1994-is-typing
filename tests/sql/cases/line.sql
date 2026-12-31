@@ -294,7 +294,7 @@ declare
   f record;
 begin
   for f in select p.oid::regprocedure as name from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-            where n.nspname = 'public' and p.proname in ('reserve_machine', 'machine_started', 'machine_stopping', 'machine_lost', 'present_machine', 'check_job', 'write_check') loop
+            where n.nspname = 'public' and p.proname in ('reserve_machine', 'machine_started', 'machine_stopping', 'machine_lost', 'present_machine', 'check_job', 'write_check', 'machine_copy', 'open_work') loop
     return next ok(not has_function_privilege('anon', f.name, 'execute') and not has_function_privilege('authenticated', f.name, 'execute')
                    and has_function_privilege('service_role', f.name, 'execute'), f.name::text);
   end loop;

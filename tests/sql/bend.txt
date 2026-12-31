@@ -141,3 +141,9 @@ if o.kind <> 'edit' or o.state <> 'conflict' then => if o.state <> 'conflict' th
 and o.at > now() - interval '1 hour') >= t.opens_an_hour => and o.at > now() - interval '1 hour') >= 1000
 if j.kind = 'desk' then => if false then
 any (array_remove(here, null)) then => any (here) then
+# copies and sweep
+from private.copies c where c.shop_id = s.id union all => from private.copies c union all
+if object is not null or new_sha !~ '^[0-9a-f]{64}$' then => if false then
+and (j.state in ('typing', 'checking') or (j.state = 'waiting' and t.paused_reason is null)) => and j.state in ('typing', 'checking', 'waiting')
+and (j.state in ('typing', 'checking') or (j.state = 'waiting' and t.paused_reason is null)) => and j.state = 'waiting' and t.paused_reason is null
+order by t.id for update skip locked loop perform private.is_over(s); => order by t.id for update skip locked loop
