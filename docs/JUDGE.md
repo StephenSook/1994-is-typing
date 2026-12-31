@@ -1,6 +1,6 @@
 # For a reviewer with two minutes
 
-**You fill in a short form on your phone, a real 1994 program types it in by itself, and the phone says Saved only after a separate check finds the record in the program's own file.**
+**Fill in a short form on your phone. A real 1994 program types it in by itself.**
 
 Other tools can show an old program on a phone, and some redraw it. Mine gives you one short form, types it into the unchanged program, and says Saved only after a separate check finds the record in the program's own file.
 
@@ -12,11 +12,11 @@ Other tools can show an old program on a phone, and some redraw it. Mine gives y
 ## Try it in 60 seconds, no account
 
 1. Open the link and press **Start practice**. The real program starts in your browser, about 0.9 MB.
-2. Fill in the form and press **Save**. Watch the old program fill its own boxes.
+2. Press **Use an example**, then **Save**. Watch the old program's boxes fill.
 3. Read the answer: "Saved in this browser". It comes after the file check, not before.
-4. Open `/proof` on the same address. It works with scripts turned off.
+4. Open `/proof/` on the same address. It works with scripts turned off.
 
-Until the link is live, steps 1 to 3 run on your own computer: [how the practice copy works](spikes/practice.md).
+Until the link is live, steps 1 to 3 run on your own computer: `pnpm install`, then `./scripts/proof-run try`. The main page does not have the button yet.
 
 ## Where to look
 
@@ -43,6 +43,5 @@ Every number, its source and its limits: [proof/numbers.json](proof/numbers.json
 
 - No entry has gone from a phone through AWS to the file as one piece.
 - No real phone and no real shop has used it.
-- It only adds new records. Changing, deleting and undoing are not built.
-- The cash register from 2001 takes a new item, but our file check still refuses its file.
+- It only adds new records, in all 4 programs. Changing, deleting and undoing are not built.
 - The camera reader has not seen a real photo. It refused all 21 hard test pictures.

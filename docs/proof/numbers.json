@@ -18,7 +18,11 @@
       "address",
       "city",
       "phone"
-    ]
+    ],
+    "licence": {
+      "name": "GPL-3.0",
+      "url": "https://github.com/lcarlin/SCCV/blob/7f1c3b4315c5f87582260874bcd546c6d806df31/LICENSE"
+    }
   },
   "groups": [
     {
@@ -78,29 +82,52 @@
             }
           ],
           "counts": {
-            "programs": 4,
-            "accepted": 3
+            "programs": 4
           },
           "command": "./scripts/proof-run programs",
           "needs": "Docker and the image from emulator/",
-          "not": "A person corrected each map by hand first. The file check accepts 3 of the 4 so far: it does not know the cash register's file yet.",
-          "more": [
+          "not": "A person corrected each map by hand first. Each program got one new record of one kind, not a day of work."
+        },
+        {
+          "id": "refuse",
+          "asked": "Does our file check notice when something else changed?",
+          "result": "Yes, in this test. It accepted all 4 saves. When we changed 1 byte or took away 1 rule, it refused every time.",
+          "tries": "One save from each program, and changed copies of it",
+          "ran": "One Mac",
+          "when": {
+            "date": "Dec 31, 2026",
+            "commit": "008c277",
+            "file": "crates/check/tests/real_saves.rs"
+          },
+          "sources": [
             {
               "file": "docs/spikes/2a.md",
-              "line": 109,
-              "text": "Alankar is accepted as it is."
+              "line": 116,
+              "text": "The checker now accepts all four captured saves."
             },
             {
-              "file": "docs/spikes/2a.md",
-              "line": 111,
-              "text": "With it both saves are accepted"
+              "file": "crates/check/tests/real_saves.rs",
+              "line": 11,
+              "text": "fn every_real_save_is_accepted()"
             },
             {
-              "file": "docs/spikes/2a.md",
-              "line": 112,
-              "text": "**The cash register is refused by the reader.**"
+              "file": "crates/check/tests/real_saves.rs",
+              "line": 64,
+              "text": "fn one_changed_byte_in_a_real_save_is_refused()"
+            },
+            {
+              "file": "crates/check/tests/real_saves.rs",
+              "line": 119,
+              "text": "fn each_changed_file_needs_its_own_rule()"
             }
-          ]
+          ],
+          "counts": {
+            "accepted": 4,
+            "bytes": 1
+          },
+          "command": "./scripts/proof-run filecheck",
+          "needs": "Rust",
+          "not": "We chose which bytes to change. The check compares the records, not the inside of the program's index."
         },
         {
           "id": "twin",
@@ -484,7 +511,7 @@
       "boxes": 11,
       "corrections": 12,
       "maker": "Wilson, Everton, Luiz and Oswaldo",
-      "check": true
+      "home": "https://github.com/lcarlin/SCCV/tree/7f1c3b4315c5f87582260874bcd546c6d806df31/legacy"
     },
     {
       "id": "alankar",
@@ -495,7 +522,7 @@
       "boxes": 12,
       "corrections": 6,
       "maker": "T.N.C. Venkata Rangan",
-      "check": true
+      "home": "https://github.com/venkatarangan/alankar/tree/57929a57a8bfb776d28bad8cfb59bacf8a81f981"
     },
     {
       "id": "camera3",
@@ -506,18 +533,18 @@
       "boxes": 14,
       "corrections": 7,
       "maker": "Marcelo Lv Cabral",
-      "check": true
+      "home": "https://github.com/lvcabral/CAMERA3/tree/5a2e2a90075f7f7306ff1819395f8650e31be0c8"
     },
     {
       "id": "dhpos",
-      "name": "DH Cash Register",
+      "name": "D H Cash Register",
       "shop": "Cash register",
       "country": "USA",
       "year": 2001,
       "boxes": 5,
       "corrections": 5,
       "maker": "Dale Harris",
-      "check": false
+      "home": "http://keyhut.com"
     }
   ],
   "limits": [
@@ -530,19 +557,11 @@
       }
     },
     {
-      "text": "Every map only adds a new record. Changing, deleting and undoing are not built.",
+      "text": "Every map only adds a new record. Changing, deleting and undoing are not built. That holds for all 4 programs, the cash register too.",
       "source": {
         "file": "docs/spikes/2c.md",
         "line": 158,
         "text": "It is one program, one form and only `add`. No edit, undo, restore, desk work or import."
-      }
-    },
-    {
-      "text": "The cash register from 2001 takes a new item, but our file check still refuses its file. So it may not say Saved yet.",
-      "source": {
-        "file": "docs/spikes/2a.md",
-        "line": 112,
-        "text": "**The cash register is refused by the reader.**"
       }
     },
     {

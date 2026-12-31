@@ -21,6 +21,10 @@ case "${1:-}" in
   access) python3 spikes/2e/run.py ;;
   practice) pnpm --package=playwright@1.66.1 dlx -c 'PLAYWRIGHT_PACKAGE="$(dirname "$(command -v playwright)")/../playwright" pnpm exec node apps/web/test/local/browser.mjs measure' ;;
   checker) make wasm compare-2g ;;
+  filecheck) rustup run stable cargo test --locked -p check --test real_saves ;;
   camera) rustup run stable cargo test -p eye --release --locked -- --nocapture --test-threads=1 ;;
-  *) echo "Which one? save, programs, plug, states, wake, machines, access, practice, checker or camera" >&2; exit 2 ;;
+  try) # the practice copy on this computer: open the address it prints
+    PRACTICE_SITE="$PWD/dist/practice" pnpm --filter web exec vite build -c test/local/vite.config.ts
+    PRACTICE_SITE="$PWD/dist/practice" pnpm --filter web exec vite preview -c test/local/vite.config.ts ;;
+  *) echo "Which one? save, programs, filecheck, plug, states, wake, machines, access, practice, checker, camera or try" >&2; exit 2 ;;
 esac

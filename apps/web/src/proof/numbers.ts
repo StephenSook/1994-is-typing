@@ -15,11 +15,11 @@ const Done = z.strictObject({
   command: z.string().min(1), needs: z.string().min(1), not: z.string().min(1),
 });
 const Waiting = z.strictObject({ id: z.string(), asked: z.string(), result: z.null(), waits: z.string().min(1) });
-const Program = z.strictObject({ id: z.string(), name: z.string(), shop: z.string(), country: z.string(), year: z.number(), boxes: z.number(), corrections: z.number(), maker: z.string(), check: z.boolean() });
+const Program = z.strictObject({ id: z.string(), name: z.string(), shop: z.string(), country: z.string(), year: z.number(), boxes: z.number(), corrections: z.number(), maker: z.string(), home: z.url() });
 
 export const Numbers = z.strictObject({
   about: z.string(),
-  picture: z.strictObject({ file: z.string(), box: z.string(), screen: Says, bytes: Says, form: z.array(z.string()) }),
+  picture: z.strictObject({ file: z.string(), box: z.string(), screen: Says, bytes: Says, form: z.array(z.string()), licence: z.strictObject({ name: z.string(), url: z.url() }) }),
   groups: z.array(z.strictObject({ id: z.string(), heading: z.string(), entries: z.array(z.union([Done, Waiting])).min(1) })).min(1),
   programs: z.array(Program).length(4),
   limits: z.array(z.strictObject({ text: z.string(), source: Says })).min(1),

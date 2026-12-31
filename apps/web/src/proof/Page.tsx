@@ -38,8 +38,10 @@ function OldScreen({ save, label }: { save: Save; label: string }) {
   ));
 }
 
-function Drawing({ save }: { save: Save }) {
+function Drawing({ save, numbers }: { save: Save; numbers: Numbers }) {
   const { marked, receipt } = save;
+  const { licence } = numbers.picture;
+  const program = numbers.programs[0]!;
   const hex = save.bytes.map((b) => b.toString(16).padStart(2, '0'));
   return (
     <figure>
@@ -59,7 +61,7 @@ function Drawing({ save }: { save: Save }) {
           <p className="where">{save.file}, from byte {save.at}. {receipt.rowsBefore} records before, {receipt.rowsAfter} after.</p>
         </div>
       </div>
-      <figcaption>One recorded save of an invented customer in SCCV, a car dealer's program from 1994. The screen and the bytes come from that run. The form is drawn here.</figcaption>
+      <figcaption>One recorded save of an invented customer in <a href={program.home}>{program.name}</a>, a car dealer's program from {program.year} by {program.maker} (<a href={licence.url}>{licence.name}</a>). The screen and the bytes come from that run. The form is drawn here.</figcaption>
     </figure>
   );
 }
@@ -68,13 +70,12 @@ function Programs({ list }: { list: Numbers['programs'] }) {
   return (
     <table role="table">
       <caption>The 4 old programs</caption>
-      <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Program</th><th scope="col" role="columnheader">Year</th><th scope="col" role="columnheader">Boxes in the form</th><th scope="col" role="columnheader">Corrected by hand</th><th scope="col" role="columnheader">Our file check</th></tr></thead>
+      <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Program</th><th scope="col" role="columnheader">Year</th><th scope="col" role="columnheader">Boxes in the form</th><th scope="col" role="columnheader">Corrected by hand</th></tr></thead>
       <tbody role="rowgroup">
         {list.map((p) => (
           <tr key={p.id} role="row">
-            <th scope="row" role="rowheader"><a href={at({ file: `programs/${p.id}/SOURCE.md` })}>{p.name}</a><span>{p.shop}, {p.country}. By {p.maker}.</span></th>
+            <th scope="row" role="rowheader"><a href={at({ file: `programs/${p.id}/SOURCE.md` })}>{p.name}</a><span>{p.shop}, {p.country}. By <a href={p.home}>{p.maker}</a>.</span></th>
             <td role="cell" data-head="Year">{p.year}</td><td role="cell" data-head="Boxes in the form">{p.boxes}</td><td role="cell" data-head="Corrected by hand">{p.corrections}</td>
-            <td role="cell" data-head="Our file check">{p.check ? 'Accepts it' : 'Refuses it so far'}</td>
           </tr>
         ))}
       </tbody>
@@ -112,7 +113,7 @@ export function Page({ numbers, save }: { numbers: Numbers; save: Save }) {
         <p className="lead">In the tests on this page, yes. Follow one name from the form, through the old program, into the program's own file. Only when it is found there may the phone say Saved. <a href="#h-limits">What does not work yet</a> is here too.</p>
       </header>
       <main>
-        <Drawing save={save} />
+        <Drawing save={save} numbers={numbers} />
         <div id="results">
           {numbers.groups.map((g) => (
             <section key={g.id} aria-labelledby={`h-${g.id}`}>

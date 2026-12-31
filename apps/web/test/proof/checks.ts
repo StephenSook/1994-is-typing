@@ -56,7 +56,8 @@ export function counted(n: Numbers): Record<string, Record<string, number>> {
 
   return {
     save: { boxes: same, oldRows: save.receipt.rowsBefore, newRows: save.receipt.rowsAfter - save.receipt.rowsBefore },
-    programs: { programs: n.programs.length, accepted: n.programs.filter((p) => p.check).length },
+    programs: { programs: n.programs.length },
+    refuse: { accepted: /for id in \[(.*?)\]/.exec(text('crates/check/tests/real_saves.rs'))![1]!.split(',').length, bytes: Number(/\^= (\d)/.exec(text('crates/check/tests/real_saves.rs'))![1]) },
     plug: { kills: kills.length, points: points.size, each: Math.min(...points.values()), lost: sum('lost'), doubled: sum('doubled') },
     spec: { states: row('docs/spikes/2f.md', 'E, larger')[1]!, dropped: spec.length, loses: spec.filter((l) => /NeverLost|NoLoss/.test(l)).length, doubles: spec.filter((l) => /NeverDoubled/.test(l)).length, replacements: Number(large[1]), sales: Number(/\bSales = (\d+)/.exec(text('spec/Save.cfg'))![1]) },
     wake: { wakes: wakes.length, slowest: Math.max(...wakes.map((w: { s: number }) => w.s)), same: wakes.filter((w: Record<string, boolean>) => w.same_screen && w.same_box && w.key_lands).length },
