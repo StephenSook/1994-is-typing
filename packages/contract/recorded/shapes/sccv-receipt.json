@@ -1,0 +1,86 @@
+{
+  "note": "Example full receipt for the flow. The hash and normalized value bytes are illustrative.",
+  "schema": "Receipt",
+  "value": {
+    "jobId": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
+    "shopId": "5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e01",
+    "rev": 2,
+    "parentRev": 1,
+    "sha": "389c7211728501740135cf7e41a272eb52fcd84bf8758b4e5173022ee30c3029",
+    "ms": 16194,
+    "otherFilesChanged": [
+      "CVICLI1.NTX"
+    ],
+    "file": "CVBCLIEN.DBF",
+    "changedRowKey": "23",
+    "fileRowKey": "23",
+    "screenRowKey": "23",
+    "asked": {
+      "name": "SAMPLE, MARIA MACIEIRA",
+      "address": "RUA DO EXEMPLO, 7",
+      "city": "CAMPINAS",
+      "postcode": "13010000",
+      "state": "SP",
+      "phone": "00195550199",
+      "rg": "1112223990",
+      "cic": "11122233399099",
+      "birthday": "05/06/62",
+      "group": "N"
+    },
+    "screenReadback": {
+      "name": "SAMPLE, MARIA MACIEIRA",
+      "address": "RUA DO EXEMPLO, 7",
+      "city": "CAMPINAS",
+      "postcode": "13010000",
+      "state": "SP",
+      "phone": "00195550199",
+      "rg": "1112223990",
+      "cic": "11122233399099",
+      "birthday": "05/06/62",
+      "group": "N"
+    },
+    "found": {
+      "name": "SAMPLE, MARIA MACIEIRA",
+      "address": "RUA DO EXEMPLO, 7",
+      "city": "CAMPINAS",
+      "postcode": "13010000",
+      "state": "SP",
+      "phone": "00195550199",
+      "rg": "1112223990",
+      "cic": "11122233399099",
+      "birthday": "05/06/62",
+      "group": "N"
+    },
+    "askedBytes": {
+      "name": "53414d504c452c204d41524941204d41434945495241",
+      "address": "52554120444f204558454d504c4f2c2037",
+      "city": "43414d50494e4153",
+      "postcode": "3133303130303030",
+      "state": "5350",
+      "phone": "3030313935353530313939",
+      "rg": "31313132323233393930",
+      "cic": "3131313232323333333939303939",
+      "birthday": "30352f30362f3632",
+      "group": "4e"
+    },
+    "foundBytes": {
+      "name": "53414d504c452c204d41524941204d41434945495241",
+      "address": "52554120444f204558454d504c4f2c2037",
+      "city": "43414d50494e4153",
+      "postcode": "3133303130303030",
+      "state": "5350",
+      "phone": "3030313935353530313939",
+      "rg": "31313132323233393930",
+      "cic": "3131313232323333333939303939",
+      "birthday": "30352f30362f3632",
+      "group": "4e"
+    },
+    "notSeenOnScreen": [],
+    "reopenedSame": true,
+    "kind": "add",
+    "rowsBefore": 22,
+    "rowsAfter": 23,
+    "oldRowsSame": true,
+    "place": "cloud"
+  }
+}

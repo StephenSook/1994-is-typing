@@ -91,3 +91,35 @@ fn bad_examples_are_refused() {
     }
     assert!(n >= 22, "walked only {n} examples");
 }
+
+#[test]
+fn sccv_shows_the_generated_key_and_every_submitted_value() {
+    let job = contract::read::<CloudJob>(
+        &include_str!("../../recorded/requests/sccv-customer.json").parse::<Value>().unwrap()["value"].to_string(),
+    )
+    .unwrap();
+    let full =
+        contract::read::<Receipt>(&include_str!("../../recorded/shapes/sccv-receipt.json").parse::<Value>().unwrap()["value"].to_string())
+            .unwrap();
+    let flow: Value = serde_json::from_str(include_str!("../../recorded/flows/sccv-add-customer.json")).unwrap();
+    let saved = contract::read::<LiveEvent>(&flow["value"].as_array().unwrap().last().unwrap().to_string()).unwrap();
+    let Said::Job { id, state: JobState::Saved, receipt: Some(view), .. } = saved.said else { panic!("expected saved") };
+    let Proof::Add { typed, .. } = full.draft.proof else { panic!("expected add") };
+    let values = job.0.values().unwrap();
+    assert_eq!(id, job.0.id());
+    assert_eq!(full.draft.job_id, id);
+    assert!(!values.contains_key("code"));
+    assert_eq!(values["group"], "N");
+    assert_eq!(&typed.asked, values);
+    assert_eq!([typed.changed_row_key, typed.file_row_key, typed.screen_row_key], ["23", "23", "23"]);
+    assert_eq!(view.fields.len(), values.len() + 1);
+    let code = view.fields.iter().find(|f| f.key == "code").unwrap();
+    assert_eq!(code.asked, None);
+    assert_eq!(code.shown.as_deref(), Some("23"));
+    assert_eq!(code.found.as_deref(), Some("23"));
+    for (key, value) in values {
+        let field = view.fields.iter().find(|f| &f.key == key).unwrap();
+        assert_eq!(field.asked.as_ref(), Some(value));
+        assert_eq!(field.found.as_ref(), Some(value));
+    }
+}

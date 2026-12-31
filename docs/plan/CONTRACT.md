@@ -41,6 +41,8 @@ One meaning for each, so two builders cannot read them in two ways.
 
 `values` in a job are what the person approved after every rule of the box: capitals, letters, the box's pattern, the old decimal mark. `asked` in the receipt is the same text. `screenReadback` is what the screen showed after opening the record again, with the box's `readBack` rule taken off (`trimmed`: without the fill; `masked`: without the pattern). It must equal `asked`, except for fields named in `notSeenOnScreen`. `found` and its bytes come from the file and must equal `asked` in every field.
 
+For an SCCV add the phone sends `group` as N and leaves out `code`. The machine picks the next number. The view shows `code` as `shown` and `found` without `asked`. The full receipt keeps it in `changedRowKey`, `fileRowKey` and `screenRowKey`. Only submitted fields belong in the value and byte maps.
+
 ## Who may do what
 
 The database refuses everything that is not in this table, whatever the page shows.

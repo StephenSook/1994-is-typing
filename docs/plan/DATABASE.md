@@ -124,3 +124,4 @@ From the security review of the phone apps:
 60. A step with `waitFor` or an answer with `whenShown` can have an optional `line` with the row, column, width and full question. The server driver should compare the same whole line with repeated spaces reduced to one before it sends a key.
 61. In one transaction, lock the shared draft in its shop and check its version. Return its existing job or claim the draft and create its one job, even if two phones send different numbers.
 62. Starting records have `rev = 0` and `row_version = 1`.
+63. On an SCCV add only the generated key box may be absent from the submitted values. Read its number from the new row and match all three receipt keys. Check every submitted field, including `group`.
