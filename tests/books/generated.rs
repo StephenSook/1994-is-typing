@@ -2,6 +2,9 @@
 use super::{compare, read_book, sample::*};
 use contract::{BookSource, Row, SideKind};
 
+#[path = "mutations.rs"]
+mod mutations;
+
 struct Seed(u32);
 
 impl Seed {
@@ -41,8 +44,12 @@ impl Seed {
             };
             fixed_rows.push(row.clone());
             row.deleted = deleted;
-            row.values.insert("NOTE".into(), String::new());
-            row.bytes.insert("NOTE".into(), String::new());
+            if deleted {
+                row.bytes.insert("NOTE".into(), hex(&[b' '; 10]));
+            } else {
+                row.values.insert("NOTE".into(), String::new());
+                row.bytes.insert("NOTE".into(), String::new());
+            }
             row.bytes.insert("ID".into(), hex(id.as_bytes()));
             dbf_rows.push(row);
         }

@@ -12,10 +12,11 @@ function target(fields: Field[], part: string) {
   const choices = fields.filter(f => f.box.choices?.includes(part));
   if (choices.length) return choices;
   if (/^\d{1,4}[./-]\d{1,2}[./-]\d{1,4}$/.test(part)) return fields.filter(f => f.kind === 'date');
-  if (/^[\d ()-]+$/.test(part) && part.replace(/\D/g, '').length >= 7) {
-    return fields.filter(f => f.key === 'phone' || (f.box.mask?.match(/9/g)?.length ?? 0) >= 7);
+  if (!part.startsWith('-') && /^[\d ()-]+$/.test(part) && part.replace(/\D/g, '').length >= 7) {
+    const phones = fields.filter(f => f.kind === 'text' && (f.key === 'phone' || (f.box.mask?.match(/9/g)?.length ?? 0) >= 7));
+    if (phones.length) return phones;
   }
-  if (/^-?\d+([.,]\d+)?$/.test(part)) return fields.filter(f => f.kind === 'number');
+  if (/^-?\d+([.,]\d+)*$/.test(part)) return fields.filter(f => f.kind === 'number');
   if (/^\d+\s+\p{L}/u.test(part)) return fields.filter(f => f.key === 'address');
   if (/^[\p{L} '-]+$/u.test(part)) return fields.filter(f => f.key === 'name');
   return [];
@@ -25,7 +26,8 @@ function target(fields: Field[], part: string) {
 export function paste(form: Form, message: string, reader?: Reader) {
   const boxes = new Map<string, Suggestion>();
   const unused: string[] = [];
-  for (const piece of message.split(/[\n;]|(?<!\d),|,(?!\d{1,2}\s*(?:$|[,;\n]))/)) {
+  // Keep even an invalid amount whole so its prefix cannot pass as a smaller amount.
+  for (const piece of message.split(/[\n;]|(?<!\d),|,(?!\d+(?:\.\d+)?\s*(?:$|[,;\n]))/)) {
     const part = piece.trim();
     if (!part) continue;
     const candidates = target(form.fields, part);
@@ -37,14 +39,15 @@ export function paste(form: Form, message: string, reader?: Reader) {
       continue;
     }
     let value = part.replace(/^[^:]+:\s*/, '');
-    if (field.box.mask && !/[AX]/.test(field.box.mask) && /^[\d ()-]+$/.test(value)) {
+    if (field.kind === 'text' && field.box.mask && !/[AX]/.test(field.box.mask) && /^[\d ()-]+$/.test(value) && !value.startsWith('-')) {
       value = value.replace(/\D/g, '');
       if (!value) {
         unused.push(part);
         continue;
       }
     }
-    const sure = match && candidates.length === 1 && !check(field, form.text, value, reader).problems.length;
+    const ambiguous = field.kind === 'number' && /[.,]\d{3}$/.test(value);
+    const sure = match && candidates.length === 1 && !ambiguous && !check(field, form.text, value, reader).problems.length;
     boxes.set(field.key, { value, confidence: sure ? 'sure' : 'unsure' });
   }
   for (const f of form.fields) {

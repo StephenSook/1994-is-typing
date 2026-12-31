@@ -71,3 +71,5 @@ The next ones come from the save model (`docs/spikes/2f.md`) and from the second
 16. A key is taken only from the connection whose session holds the lease. `mine: true` goes to that connection only.
 17. `publish` compares a restore's `sameAsRev` with the revision that was asked for, and accepts an undo only when its target is an `add`.
 18. A guest shop past its end time publishes nothing. Its open jobs end as `dropped`.
+19. `read_job` answers `null` for a number this shop does not have, also when another shop has it. The phone then sends the job again, which is safe because one number is one job.
+20. An ended sign-in answers 401. The jobs stay on the phone and wait. Every other refusal carries a code, and the phone keeps that job aside with the code, so one bad job never blocks the next.

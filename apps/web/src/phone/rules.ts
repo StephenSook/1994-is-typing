@@ -20,9 +20,10 @@ export interface Checked {
 function numberValue(raw: string, rule: NumberRule | undefined, reader: Reader) {
   if (rule?.stored !== 'dbf-N') return 'unsupported';
   if (raw.startsWith('-') && !reader.allowMinus) return 'minus';
-  const match = /^(-?\d+)(?:[.,](\d+))?$/.exec(raw);
+  const match = /^(-?\d+)(?:([.,])(\d+))?$/.exec(raw);
   if (!match) return 'number';
-  const fraction = match[2] ?? '';
+  const fraction = match[3] ?? '';
+  if (fraction.length === 3 && match[2] !== rule.decimal) return 'number';
   if (fraction.length > rule.places) return 'places';
   // Avoid a floating point round trip, including for long account balances.
   const value = match[1]! + (rule.places ? rule.decimal + fraction.padEnd(rule.places, '0') : '');
