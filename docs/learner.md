@@ -119,6 +119,7 @@ Some honest forms stay closed, because a repair would make the gate weaker:
 - A form beside two or more keyed lines, and a value whose first letter starts a dangerous line on the same screen.
 - A box where letters blink.
 - A date with `-` or `.` in a date column. The checker and the map know only `/`.
+- A text with its length in front and old letters behind it, as Turbo Pascal can leave them. The checker wants zeros there. Our second program failed on this first, and now it writes zeros.
 
 ## Private first
 
