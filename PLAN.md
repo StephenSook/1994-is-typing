@@ -136,20 +136,20 @@ Each one answers a question we'd otherwise guess. Results go in `docs/spikes/<id
 
 | # | Question | File(s) | Owner | Status | Deps | Accept | Notes |
 |---|---|---|---|---|---|---|---|
-| 2a | Can we read the old screen and type from outside the emulator? | `spikes/2a/` | Claude | 🟡 | n/a | Text right on three programs, 50 paced keys, 0 lost | Backup: xdotool Started Wed Dec 30, 11:08 PM EST. |
-| 2b | Does the machine work on AWS: wake, sleep, stop, age limit? | `spikes/2b/` | Claude, **Deem** reads it | ✅ | 1 | Wake under 3 s in 19 of 20, same screen, next key works | Backup: Fargate Done Wed Dec 30, 11:08 PM EST: 20 of 20 wakes, slowest 0.75 s. docs/spikes/2b.md. |
+| 2a | Can we read the old screen and type from outside the emulator? | `spikes/2a/` | Claude | 🟡 | n/a | Text right on three programs, 50 paced keys, 0 lost | Backup: xdotool. Started Wed Dec 30, 11:08 PM EST. |
+| 2b | Does the machine work on AWS: wake, sleep, stop, age limit? | `spikes/2b/` | Claude, **Deem** reads it | ✅ | 1 | Wake under 3 s in 19 of 20, same screen, next key works | Backup: Fargate. Done Wed Dec 30, 11:08 PM EST: 20 of 20 wakes, slowest 0.75 s. docs/spikes/2b.md. |
 | 2c | Kill it at 11 points. Is anything lost or doubled? | `spikes/2c/` | Claude, **Deem** reads it | 🟡 | 2a, 2f | 0 lost, 0 doubled, 10 kills at each point | Started Wed Dec 30, 11:08 PM EST. |
 | 2d | Does our script work on a program it never saw? | `spikes/2d/` | Claude | ⬜ | 2a | One record saved with start-up keys only | By Sun Jan 3. The first result is kept forever |
-| 2e | Do the access rules hold on the live Data API? | `spikes/2e/` | Claude with **Deem** | 🟡 | 1 | Every table and function, for every role, refuses what it should. A guest works with sign-in off | Own schema, never `migrations/` Started Wed Dec 30, 11:08 PM EST. |
-| 2f | Do the save rules hold in every order of events? | `spec/` | Claude, **Deem** reads it | ✅ | n/a | Designs A, B and C fail with a trace. E passes | TLA+ Done Wed Dec 30, 11:08 PM EST: A, B, C and D fail with a trace, E passes. docs/spikes/2f.md. |
+| 2e | Do the access rules hold on the live Data API? | `spikes/2e/` | Claude with **Deem** | 🟡 | 1 | Every table and function, for every role, refuses what it should. A guest works with sign-in off | Own schema, never `migrations/`. Started Wed Dec 30, 11:08 PM EST. |
+| 2f | Do the save rules hold in every order of events? | `spec/` | Claude, **Deem** reads it | ✅ | n/a | Designs A, B and C fail with a trace. E passes | TLA+. Done Wed Dec 30, 11:08 PM EST: A, B, C and D fail with a trace, E passes. docs/spikes/2f.md. |
 | 2g | Does one checker give the same answer in both places? | `spikes/2g/`, `crates/` | Claude | ⬜ | 3 | Same answer native and as WebAssembly on every saved file | Needed before the first live save |
-| 2h | Can we catch what the old program prints? | `spikes/2h/` | Claude | 🟡 | 2a | One real bill's text in a file, from a normal print | If not, the printed bill is cut Started Wed Dec 30, 11:08 PM EST. |
+| 2h | Can we catch what the old program prints? | `spikes/2h/` | Claude | 🟡 | 2a | One real bill's text in a file, from a normal print | If not, the printed bill is cut. Started Wed Dec 30, 11:08 PM EST. |
 
 ### Phase 2: the core loop (Thu Dec 31 to Wed Jan 6)
 
 | # | Task | File(s) | Owner | Status | Deps | Accept | Notes |
 |---|---|---|---|---|---|---|---|
-| 3 | Screen reader and file reader | `crates/text/`, `crates/screen/`, `crates/book/`, `crates/dbf/`, `crates/fixed/` | Claude | ✅ | 1 | One row added and the old rows are the same, on real files | The runner, the browser and the checker use this same code Done Wed Dec 30, 11:08 PM EST: 40 of 42 real files read, 9,833 random edits all reported. |
+| 3 | Screen reader and file reader | `crates/text/`, `crates/screen/`, `crates/book/`, `crates/dbf/`, `crates/fixed/` | Claude | ✅ | 1 | One row added and the old rows are the same, on real files | The runner, the browser and the checker use this same code. Done Wed Dec 30, 11:08 PM EST: 40 of 42 real files read, 9,833 random edits all reported. |
 | 4 | The old programs: rights, clean sample books, maps | `programs/` | Claude, **Stephen** checks the rights | 🟡 | 3 for the maps | No original person's name is left in any byte. Each program has its licence and source | Started Wed Dec 30, 11:08 PM EST. |
 | 5 | **Tables, access rules, the line, the save rules** | `migrations/`, `tests/sql/`, `docs/design/` | **Deem** | ⬜ | 2e, 2f to finish | Every test named in Task 5 passes | Start on day one with the six small tables in `docs/design/` |
 | 6 | **The driver** | `crates/driver/` | **Deem** | ⬜ | 1 to start, 3 and 4 to finish | Wrong box stops before typing. A mismatch never saves | Starts on recorded screens |
@@ -179,7 +179,7 @@ Each one answers a question we'd otherwise guess. Results go in `docs/spikes/<id
 
 | # | Task | File(s) | Owner | Status | Deps | Accept | Notes |
 |---|---|---|---|---|---|---|---|
-| W1 | Letter tables that are proven | `crates/text/` | Claude | ✅ | 1 | A wrong table is not saved. "Descrição" shows right on the old screen | Core. By Sun Jan 3 Done Wed Dec 30, 11:08 PM EST: 24 tables, each checked against two outside lists. |
+| W1 | Letter tables that are proven | `crates/text/` | Claude | ✅ | 1 | A wrong table is not saved. "Descrição" shows right on the old screen | Core. By Sun Jan 3. Done Wed Dec 30, 11:08 PM EST: 24 tables, each checked against two outside lists. |
 | W2 | Find a program's letter table | `crates/finder/src/table.rs` | Claude | ⬜ | W1, 14 | Two programs from Brazil, two different tables, both found |  |
 | W3 | The phone in 20 languages, every US state and time zone | `apps/web/src/words/` | **Stephen** | ⬜ | 1, 9 | CI fails on a word outside the list. Three languages fill one 1994 book |  |
 | W4 | Right to left | `crates/text/src/order.rs`, phone layout | **Stephen**, Claude the Rust half | ⬜ | W1, W3 | The phone turns around. The old screen never does |  |
