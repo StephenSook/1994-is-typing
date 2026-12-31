@@ -10,7 +10,7 @@ from mathutils import Vector
 import mats
 from ink import Sheet
 from shape import bend, block, card, facing, flat_uv, join, loft, lying, mesh, tube, turned
-from view import EYE, F, GLASS, PHONE, PHONE_D, PX, PY, world
+from view import EYE, F, GLASS, PAPER, PHONE, PHONE_D, PX, PY, world
 
 INK = (.09, .10, .20)
 BLACK = (.05, .045, .05)
@@ -50,7 +50,7 @@ class Look:
         self.cream = mats.paint("cream", (.78, .70, .54), chips=.3, rough=.4)
         self.cabinet = mats.paint("cabinet", (.155, .185, .155), chips=.9, rough=.42, coat=.15)
         self.wood = mats.paint("wood", (.40, .24, .115), (.55, .38, .22), .5, .55, .1)
-        self.led = mats.glow("led", (.12, 1, .22), 1.6)
+        self.led = mats.flat("led", (.035, .060, .038), .25, .5)          # out: the page lights it when the machine runs
         self.amber = mats.glow("amber", (1, .25, .02), 1.5)
         self.enamel = mats.flat("enamel", (.105, .075, .040), .4, .3)     # dark for its white, because the bulb is so near
         self.bulb = mats.glow("bulb", (1, .70, .36), 30)
@@ -81,22 +81,22 @@ def bench(look):
         s.stroke([(a, b), (a + rnd.uniform(-3, 3), b)], rnd.uniform(3, 12), (0, 1, 0), rnd.uniform(.2, .7))
     img = s.image("bench_marks")
     img.colorspace_settings.name = "Non-Color"
-    top = block("bench", (14, 11, .5), (0, 1.0, -.25), mats.bench(img), .03, 2)
+    top = block("bench", (24, 12.5, .5), (0, .25, -.25), mats.bench(img), .03, 2)
     flat_uv(top, 0, 1, (-5.5, -4.5, 5.5, 6.5))
     return [top]
 
 
 def wall(look):
-    y, x0, x1, z0, z1 = 6.2, -9.0, 9.0, -2.0, 8.0
-    s = Sheet(1440, 800, (0, 0, 0))
+    y, x0, x1, z0, z1 = 6.2, -11.5, 11.5, -2.0, 8.0
+    s = Sheet(1840, 800, (0, 0, 0))
     def at(px, py):
         d = y - EYE[1]
         return ((px_x(px, d) - x0) / (x1 - x0) * s.w, (px_z(py, d) - z0) / (z1 - z0) * s.h)
     # the pale place of a calendar that hung here for years, and its nail
-    a, b = at(1290, 262)
-    c, d = at(1412, 92)
+    a, b = at(1500, 212)
+    c, d = at(1622, 42)
     s.box(a, b, c, d, (1, 0, 0), .85)
-    m = at(1351, 84)
+    m = at(1561, 34)
     s.stroke([m, (m[0], m[1] + 1)], 5, (0, 1, 0), 1)
     # yellow tape corners that stayed
     img = s.image("wall_marks")
@@ -145,10 +145,9 @@ def monitor(look):
     for i in range(3):
         bits.append(block("btn", (.19, .06, .075), (px_x(700 + i * 44, d), -.115, zc), look.beige2, .018))
     bits.append(block("lampseat", (.12, .04, .07), (px_x(846, d), -.105, zc), look.smoke, .012))
-    led = move("led_monitor", block("led", (.07, .03, .035), (px_x(846, d), -.125, zc), look.led, .008))
-    vents = [block("vent", (.95, .02, .018), (px_x(290, d), -.101, zc - .055 + i * .055), look.hole, .004, 1) for i in range(3)]
+    led = block("led_monitor", (.07, .03, .035), (px_x(846, d), -.125, zc), look.led, .008)
     foot = loft("foot", [lying(cx, 1.6, 2.4, 2.4, .5, .66, 9), lying(cx, 1.6, 2.7, 2.7, .55, .70, 9), lying(cx, 1.55, 2.9, 2.9, .6, .76, 9)], look.beige2)
-    return [body, lip, tube_glass, foot, *bits, *vents, led]
+    return [body, lip, tube_glass, foot, *bits, led]
 
 
 def computer(look):
@@ -171,7 +170,8 @@ def computer(look):
     for i in range(8):
         parts.append(bay(172, 684 + i * 8.5, 150, 3.4, look.hole, .012, .003))
     parts += [bay(520, 684, 34, 22, look.beige2, .045, .01), bay(520, 719, 13, 13, look.smoke, .02, .01)]
-    leds = [move("led_power", bay(570, 688, 11, 6, look.led, .03, .004))]
+    leds = [bay(570, 688, 11, 6, look.led, .03, .004), bay(622, 699, 9, 5, look.led, .036, .003)]
+    leds[0].name, leds[1].name = "led_power", "led_disk"
     parts.append(bay(570, 702, 11, 6, look.smoke, .025, .004))
     # inventory sticker, half scraped off
     s = Sheet(256, 96, (.86, .84, .76))
@@ -210,6 +210,19 @@ ROWS = [
     [("CTRL", 1.5, 1), (None, 1, 0), ("ALT", 1.5, 1), ("", 7, 0), ("ALT", 1.5, 1), (None, 1, 0), ("CTRL", 1.5, 1)],
 ]
 PAD = [None, "789", "456", "123", "0.+", None]
+KEYS = {}           # name of a key -> the outline of its top, in the order of their numbers
+SPELLED = {"ESC": "Esc", "'": "`", "<-": "Bs", "TAB": "Tab", "*": "\\", "CAPS": "Caps", "ENTER": "Enter", "SHIFT": "Shift", "CTRL": "Ctrl", "ALT": "Alt", "": "Space"}
+
+
+def key_name(label, pad, seen):
+    """The names the page uses: what is printed on the key, N for the number block, R for the second of a pair."""
+    if pad:
+        return "N" + label
+    seen[label] = seen.get(label, 0) + 1
+    if label == "'" and seen[label] == 2:
+        return "'"
+    name = SPELLED.get(label, label)
+    return "R" + name if seen[label] == 2 else name
 
 
 def keyboard(look):
@@ -231,16 +244,19 @@ def keyboard(look):
     legends = Sheet(2048, 832, (1, 1, 1))
     sx, sy = legends.w / (x1 - x0), legends.h / (yb - yf)
     keys = {"key": [], "keydark": [], "keynew": []}
+    names, tops, seen_labels = [], [], {}
     rnd = random.Random(11)
-    def one(label, x, y, wide, kind):
+    def one(label, x, y, wide, kind, pad=False):
         w, h, z = wide * u - .018, u - .018, top(y) - .035
         lean = Vector((0, 0, 0))
         rings = []
         for k, (inset, up, r) in enumerate(((0, 0, .02), (.012, .055, .022), (.030, .108, .026), (.037, .117, .026))):
             rings.append([(px, py, z + up + (py - y) * slope) for px, py, _ in lying(x, y + .004 * k, w - 2 * inset, h - 2 * inset, r, 0, 2)])
         o = loft("k", rings, None, cap0=False, smooth=50)
-        # a shallow dish, so the light curls on every key
         keys[kind].append(o)
+        names.append(key_name(label, pad, seen_labels))
+        tops.append([tuple(v) for v in rings[-1]])
+        o.data.attributes.new("key", "INT", "POINT").data.foreach_set("value", [len(names)] * len(o.data.vertices))
         if label:
             size = 21 if len(label) == 1 else 13
             lx, ly = (x - w / 2 + .043 - x0) * sx, (y + h / 2 - .052 - yf) * sy - size
@@ -258,7 +274,7 @@ def keyboard(look):
             x += wide * u
         if PAD[r]:
             for i, c in enumerate(PAD[r]):
-                one(c, left + (15.32 + i + .5) * u, y, 1, "keydark" if c == "+" else "key")
+                one(c, left + (15.32 + i + .5) * u, y, 1, "keydark" if c == "+" else "key", True)
     img = legends.image("legends")
     out = []
     for kind, made in keys.items():
@@ -276,8 +292,10 @@ def keyboard(look):
         o.data.materials.clear()
         o.data.materials.append(m)
         out.append(o)
+    out = [move("keys", join("keys", out))]
+    KEYS.update(zip(names, tops))
     lights = [block("kl", (.05, .03, .012), (left + (15.5 + i) * u, first - .02, top(first) + .002), look.led if i == 1 else look.smoke, .004, 1) for i in range(3)]
-    lights[1] = move("led_keys", lights[1])
+    lights[1].name = "led_keys"
     cord = tube("cord", [(-.4, -.98, .16), (-.35, -.75, .10), (-.1, -.55, .035), (.55, -.40, .03), (1.25, -.1, .03), (1.5, .9, .03)], .032, look.beige2, 6, 5)
     return [*base, *out, *lights, cord]
 
@@ -411,7 +429,7 @@ def rack(look):
 
 def lamp(look):
     d = 15.25
-    c = Vector((px_x(74, d), d + EYE[1], px_z(196, d)))
+    c = Vector((px_x(34, d), d + EYE[1], px_z(196, d)))
     tilt = math.radians(-21)
     k = d / F
     prof = [(12, 58), (20, 57), (25, 50), (30, 34), (52, 16), (72, -14), (80, -36), (81.5, -38), (80, -38.5), (78.5, -36), (70, -14), (50, 13), (27, 30)]
@@ -422,11 +440,11 @@ def lamp(look):
     bulb = turned("bulb", [(5 * k, 30 * k), (13 * k, 22 * k), (21 * k, 4 * k), (24 * k, -10 * k), (20 * k, -22 * k), (10 * k, -30 * k), (2 * k, -32 * k)], look.bulb, c, 20, (tilt, 0, 0), 60)
     bulb.visible_shadow = False           # the real light sits inside it
     neck = c + R @ Vector((0, 0, 58 * k))
-    pts = [neck, neck + Vector((.02, .10, .30)), Vector((px_x(108, 16.2), .35, px_z(48, 16.2))), Vector((px_x(160, 17.6), 1.6, px_z(40, 17.6))), Vector((px_x(214, 18.8), 2.9, px_z(150, 18.8))), Vector((px_x(230, 19.4), 3.6, .05))]
+    pts = [neck, neck + Vector((.02, .10, .30)), Vector((px_x(46, 16.2), .35, px_z(44, 16.2))), Vector((px_x(76, 17.6), 1.6, px_z(36, 17.6))), Vector((px_x(104, 18.8), 2.9, px_z(140, 18.8))), Vector((px_x(112, 19.4), 3.6, .05))]
     n = 26 * (len(pts) - 1)
     goose = tube("goose", pts, .056, look.brass, 9, 26, 20, lambda t: 1.06 if round(t * n) % 2 else .92)
     cap = turned("lampcap", [(13 * k, 0), (15 * k, 3 * k), (14 * k, 13 * k), (8 * k, 17 * k)], look.brass, c + R @ Vector((0, 0, 55 * k)), 20, (tilt, 0, 0))
-    foot = turned("lampfoot", [(.6, 0), (.6, .08), (.2, .14)], look.green, (px_x(230, 19.4), 3.6, 0), 24)
+    foot = turned("lampfoot", [(.6, 0), (.6, .08), (.2, .14)], look.green, (px_x(112, 19.4), 3.6, 0), 24)
     # pull chain: small beads and a wooden drop
     top = c + R @ Vector((34 * k, -44 * k, -26 * k))
     beads = []
@@ -454,7 +472,10 @@ def strip(look):
     out.append(block("plug", (.25, .25, .23), (x, cy, z + .125), look.rubber, .05, 3))
     out.append(turned("plugneck", [(.075, 0), (.06, .12), (.045, .2)], look.rubber, (x, cy, z + .22), 14))
     out.append(tube("plugcord", [(x, cy, z + .38), (x + .02, cy + .02, z + .62), (x + .16, cy + .16, z + .70), (x + .34, cy + .46, z + .42), (x + .42, cy + .85, .10), (x + .55, cy + 1.3, .04), (x + .85, 1.6, .04)], .038, look.rubber, 8, 7))
-    out.append(tube("stripcord", [(x, y1 - .02, .06), (x - .05, y1 + .3, .04), (x - .4, y1 + .7, .04), (x - 1.6, y1 + 1.3, .04)], .045, look.cream, 8, 6))
+    c2 = cy + .44
+    out.append(block("plug2", (.20, .20, .17), (x, c2, z + .09), look.rubber, .04, 2))
+    out.append(tube("lampcord", [(x, c2, z + .16), (x - .02, c2 + .03, z + .34), (x - .16, c2 + .22, z + .36), (x - .34, c2 + .55, .10), (x - .42, c2 + 1.2, .035), (x - .3, 3.4, .035)], .028, look.rubber, 7, 6))
+    out.append(tube("stripcord", [(x, y1 - .02, .06), (x - .05, y1 + .3, .04), (x - .4, y1 + .7, .04), (x - 1.6, y1 + 1.3, .04), (x - 4.2, y1 + 2.1, .04), (x - 8, y1 + 2.4, .04)], .045, look.cream, 8, 6))
     return out
 
 
@@ -507,6 +528,86 @@ def bell(look):
     return [base, move("bell_dome", dome), move("bell_pin", pin)]
 
 
+def name_strip(look):
+    """A length of printer paper on two clips. The page writes the name on it, the cat sleeps in front."""
+    d = 17.6
+    px, py, pw, ph = PAPER
+    k = d / F
+    y = d + EYE[1]
+    s = Sheet(pw * 4, ph * 4, (.945, .94, .89))
+    for i in range(2):
+        s.box(0, (20 + i * 38) * 4, s.w, (39 + i * 38) * 4, (.80, .885, .82), .8)
+    s.blotch(240, .10, (.80, .72, .52), 4)
+    for v in (9, ph - 9):
+        x = 9
+        while x < pw:
+            s.stroke([(x * 4, v * 4), (x * 4 + .2, v * 4)], 6.4 * 4, (.13, .15, .15), .97)
+            x += 17.2
+        n = 0
+        while n < pw:
+            s.box(n * 4, (17 if v < 20 else ph - 17.6) * 4, (n + 2.2) * 4, (17.6 if v < 20 else ph - 17) * 4, (.62, .64, .60), .9)
+            n += 4.4
+    a, b, z0, z1 = px_x(px, d), px_x(px + pw, d), px_z(py + ph, d), px_z(py, d)
+    def lift(u, v):
+        # it hangs from two clips and was folded for years: a slow wave, never enough to bend a line of text
+        return Vector((0, .045 * math.sin(u * 7.2 + .6) * (1.15 - v) + .02 * math.cos(u * 19), .010 * math.sin(math.pi * min(1, max(0, (u - .11) / .7))) * -v))
+    paper = card("name_strip", ((a, y, z0), (b, y, z0), (b, y, z1), (a, y, z1)), mats.sheet("name_strip", s.image("name_strip"), .8, dirt=.05), n=28, lift=lift)
+    out = [paper]
+    for u in (.105, .80):
+        x = a + (b - a) * u
+        out.append(block("clip", (.17, .07, .10), (x, y + .01, z1 + .005), look.black, .018, 2))
+        out.append(tube("clipwire", [(x - .045, y, z1 + .05), (x - .05, y, z1 + .13), (x, y, z1 + .17), (x + .05, y, z1 + .13), (x + .045, y, z1 + .05)], .009, look.steel, 5, 5))
+        out.append(tube("string", [(x, y, z1 + .16), (x + .004, y + .02, z1 + 1.4), (x, y + .05, z1 + 2.9)], .008, look.beige2, 4, 3))
+    return out
+
+
+def far_ends(look):
+    """What a large window shows more of: the calendar and the files on the left, boxes on the right."""
+    out = []
+    # December 1994, on the wall
+    d = 22.1
+    s = Sheet(640, 860, (.90, .88, .80))
+    s.box(0, 560, 640, 860, (.17, .30, .30))
+    s.blotch(300, .2, (.62, .52, .34), 6)
+    s.write("1994", 320, 640, 150, 26, (.90, .88, .80), .04, .03, 2, centre=True)
+    s.write("DECEMBER", 320, 478, 48, 8, INK, .03, .03, 3, centre=True)
+    for n in range(31):
+        row, col = divmod(n + 4, 7)            # the first was a Thursday
+        s.write(str(n + 1), 62 + col * 86, 398 - row * 84, 30, 4.4, (.60, .10, .09) if col == 0 else INK, .03, .03, n, centre=True)
+    s.stroke([(560, 60), (610, 100), (596, 40), (548, 78)], 6, (.60, .08, .07), .9, .2)
+    x0, x1, z0, z1 = px_x(-214, d), px_x(-60, d), px_z(262, d), px_z(56, d)
+    y = d + EYE[1]
+    out.append(card("calendar", ((x0, y, z0), (x1, y, z0), (x1, y + .03, z1), (x0, y + .03, z1)), mats.sheet("calendar", s.image("calendar"), .8, dirt=.2), n=8, lift=lambda u, v: Vector((0, -.10 * (1 - v) ** 3 * (.4 + u), 0))))
+    # ledgers and box files behind the disks
+    d, x = 19.6, px_x(-330, 19.6)
+    tones = [(.30, .055, .045), (.06, .10, .20), (.30, .26, .19), (.055, .13, .10), (.30, .26, .19), (.09, .08, .075)]
+    for i, (t, wide, high) in enumerate(zip(tones, (.40, .34, .46, .40, .46, .36), (2.15, 2.05, 2.2, 2.1, 2.2, 1.95))):
+        m = mats.paint(f"file{i}", t, (.55, .47, .34), .7, .6, .05)
+        o = block("file", (wide - .02, 1.7, high), (x + wide / 2, d + EYE[1] + .85, high / 2), m, .03, 2)
+        out.append(o)
+        q = Sheet(160, 320, (.88, .85, .75))
+        q.write(str(89 + i), 80, 190, 70, 12, INK, .05, .05, i, centre=True)
+        f = d + EYE[1] - .004
+        lw, lz = wide * .56, high * .70
+        out.append(card("filelabel", ((x + wide / 2 - lw / 2, f, lz - lw * .9), (x + wide / 2 + lw / 2, f, lz - lw * .9), (x + wide / 2 + lw / 2, f, lz + lw * .9), (x + wide / 2 - lw / 2, f, lz + lw * .9)), mats.sheet(f"filelabel{i}", q.image(f"filelabel{i}"), .75)))
+        x += wide
+    # a mug that has seen many mornings
+    d = 15.6
+    at = (px_x(-168, d), d + EYE[1], 0)
+    mug = mats.plastic("mug", (.62, .58, .50), (.55, .46, .34), rough=.22, dirt_amount=.5)
+    out.append(turned("mug", [(.02, .02), (.23, .02), (.25, .05), (.25, .60), (.24, .62), (.225, .60), (.22, .12), (.02, .10)], mug, at, 36))
+    out.append(turned("coffee", [(.0, .44), (.222, .44)], mats.flat("coffee", (.018, .008, .004), .12, .5), at, 28))
+    out.append(tube("mughandle", [(at[0] - .24, at[1], .50), (at[0] - .40, at[1], .48), (at[0] - .42, at[1], .28), (at[0] - .25, at[1], .16)], .035, mug, 8, 6))
+    # boxes on the right, from another delivery
+    card_ = mats.paint("carton", (.36, .235, .125), (.46, .33, .20), .5, .8, 0)
+    for px_, d, w, h, dep in ((1822, 19.6, 1.9, 1.35, 1.5), (1800, 19.9, 1.5, 1.05, 1.3)):
+        zb = 0 if h > 1.2 else 1.35
+        c = (px_x(px_, d), d + EYE[1] + dep / 2, zb + h / 2)
+        out.append(block("carton", (w, dep, h), c, card_, .025, 2))
+        out.append(block("cartontape", (.26, dep + .006, h + .006), c, mats.flat("packtape", (.42, .29, .15), .3, .5), .02, 1))
+    return out
+
+
 PRINTER = {"x0": 3.02, "x1": 6.4, "y0": 1.15, "y1": 3.6, "h": 1.02}
 
 
@@ -553,7 +654,7 @@ def printer(look):
     out.append(block("panel", (.62, .03, .16), (p["x0"] + .56, p["y0"] - .003, .30), look.smoke, .012))
     for i in range(3):
         out.append(block("pb", (.12, .04, .055), (p["x0"] + .38 + i * .18, p["y0"] - .02, .285), look.beige2, .012))
-    out.append(move("led_printer", block("pl", (.04, .03, .02), (p["x0"] + .32, p["y0"] - .02, .35), look.led, .005, 1)))
+    out.append(block("led_printer", (.04, .03, .02), (p["x0"] + .32, p["y0"] - .02, .35), look.led, .005, 1))
     s = Sheet(512, 110, (.80, .71, .50))
     s.blotch(60, .3, (.60, .48, .28), 9)
     s.write("GO EASY. JAMS.", 26, 32, 40, 7, INK, .10, .08, 12, dry=.15, gap=.18)
@@ -576,19 +677,15 @@ def printer(look):
     return out, o, acc[-1]
 
 
-CLOCK = {"px": 792, "py": 88, "r": 35, "d": 16.62}
+CLOCK = {"px": 1334, "py": 112, "r": 46, "d": 22.05}       # on the wall
 
 
 def clock(look):
     c = CLOCK
     k = c["d"] / F
     x, y, z = px_x(c["px"], c["d"]), c["d"] + EYE[1], px_z(c["py"], c["d"])
-    base = 3.725
-    w = 98 * k
-    h = 2 * (z - base) - .03
+    w = h = 126 * k
     out = [loft("clock", [facing(x, z, w - .1, h - .1, .10, y + .42), facing(x, z, w, h, .13, y + .36), facing(x, z, w, h, .13, y + .03), facing(x, z, w - .02, h - .02, .125, y - .005), facing(x, z, w - .07, h - .07, .11, y - .02)], look.cream)]
-    for dx in (-.19, .19):
-        out.append(block("cf", (.07, .24, .04), (x + dx, y + .18, base + .008), look.rubber, .012, 1))
     s = Sheet(512, 512, (.93, .90, .80))
     s.blotch(170, .25, (.70, .56, .32), 3)
     for i in range(60):

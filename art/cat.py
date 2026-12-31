@@ -17,6 +17,11 @@ HEAD = Vector((-2.70, .38, 4.03))
 TURN = Euler((math.radians(-9), math.radians(13), math.radians(-14))).to_matrix()
 
 
+# She was drawn at the left end of the monitor. This puts her at the right end, before the paper.
+SIZE = .84
+PLACE = Matrix.Translation((-1.365, 0, TOP)) @ Matrix.Scale(SIZE, 4) @ Matrix.Translation((3.168, 0, -TOP))
+
+
 def smin(a, b, k):
     h = np.clip(.5 + .5 * (b - a) / k, 0, 1)
     return b * (1 - h) + a * h - k * h * (1 - h)

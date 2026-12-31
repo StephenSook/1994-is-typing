@@ -159,6 +159,12 @@ def primitive(o, part, name, shift):
     names = ["POSITION", "TEXCOORD_0", "TEXCOORD_1"]
     if name != "paper":
         cols, sizes, names = cols[:2], sizes[:2], names[:2]
+    if name == "keys":
+        n = np.empty(len(me.vertices), np.int32)
+        me.attributes["key"].data.foreach_get("value", n)
+        cols.append(n[lv[t]].astype(np.float32)[:, None] / 128)        # between 0 and 1, or the packer leaves it out
+        sizes.append(1)
+        names.append("_KEY")
     if name == "cat":
         w = np.empty(len(me.vertices) * 3, np.float32)
         me.attributes["_cat"].data.foreach_get("vector", w)
@@ -193,7 +199,7 @@ def write_glb(o, parts, shifts, pictures, path):
         total += len(idx) // 3
         attr = {}
         for n, a in at.items():
-            acc.append({"bufferView": add(a.tobytes(), 34962), "componentType": 5126, "count": len(a), "type": f"VEC{a.shape[1]}", **({"min": a.min(0).tolist(), "max": a.max(0).tolist()} if n == "POSITION" else {})})
+            acc.append({"bufferView": add(a.tobytes(), 34962), "componentType": 5126, "count": len(a), "type": "SCALAR" if a.shape[1] == 1 else f"VEC{a.shape[1]}", **({"min": a.min(0).tolist(), "max": a.max(0).tolist()} if n == "POSITION" else {})})
             attr[n] = len(acc) - 1
         small = len(at["POSITION"]) < 65535
         acc.append({"bufferView": add(idx.astype(np.uint16 if small else np.uint32).tobytes(), 34963), "componentType": 5123 if small else 5125, "count": len(idx), "type": "SCALAR"})
@@ -209,7 +215,7 @@ def write_glb(o, parts, shifts, pictures, path):
         "scene": 0, "scenes": [{"nodes": list(range(len(nodes)))}], "nodes": nodes, "meshes": meshes, "accessors": acc, "bufferViews": views,
         "images": images, "samplers": [{"magFilter": 9729, "minFilter": 9729, "wrapS": 33071, "wrapT": 33071}],
         "textures": [{"sampler": 0, "extensions": {"EXT_texture_webp": {"source": i}}} for i in range(len(images))],
-        "materials": [{"name": "light", "pbrMetallicRoughness": {"baseColorTexture": {"index": 0}}, "emissiveTexture": {"index": 1}, "extensions": {"KHR_materials_unlit": {}}}],
+        "materials": [{"name": "light", "pbrMetallicRoughness": {"baseColorTexture": {"index": 0}}, "emissiveTexture": {"index": 1}, "occlusionTexture": {"index": 2}, "extensions": {"KHR_materials_unlit": {}}}],
         "buffers": [{"byteLength": 0}],
     }
     while len(blob) % 4:
