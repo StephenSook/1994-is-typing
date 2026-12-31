@@ -1,0 +1,92 @@
+// The parts of the app and how they hang together. There is one of each for the whole process, so the open app and the work in the background share one line.
+package typing1994
+
+import android.app.Application
+import android.app.LocaleManager
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
+import android.os.Build
+import android.os.LocaleList
+import android.util.Log
+import java.util.UUID
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import typing1994.logic.Addresses
+import typing1994.logic.CUSTOMER
+import typing1994.logic.Http
+import typing1994.logic.Line
+import typing1994.logic.OldLetters
+import typing1994.logic.SCCV
+import typing1994.logic.Session
+import typing1994.logic.Wires
+
+class TypingApp : Application() {
+    val parts: Parts by lazy { Parts(this, Addresses.of(BuildConfig.BACKEND_URL, BuildConfig.BACKEND_KEY, BuildConfig.GATE_URL)) }
+    /** Set by tests only, before the first screen. */
+    internal var instead: Parts? = null
+}
+val Context.parts: Parts get() = (applicationContext as TypingApp).let { it.instead ?: it.parts }
+
+class Parts(private val context: Context, addresses: Addresses?, dbName: String = "line.db", net: ((CoroutineScope) -> Pair<Http, Wires>)? = null) {
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    val connected = addresses != null
+    val program = SCCV
+    val form = CUSTOMER
+    val db = Db(context, dbName)
+    val letters by lazy { OldLetters(context.assets.open("letters.json").bufferedReader().readText()) }
+    /** The pictures of the old letters in three sizes, 8, 12 and 16 dots wide. */
+    val dots by lazy { listOf(8, 12, 16).map { Dots.read(context, "spleen-${it}x${2 * it}.png", it, 2 * it, letters.across) } }
+
+    /** Is a screen of the app open? */
+    var open = false
+    /** Is the lock screen showing an entry that is still on its way? Then the line stays, although the app is hidden. */
+    var following = false
+
+    private val road = net?.invoke(scope) ?: Net(scope).let { it to it }
+    val line = Line(
+        addresses, Session(db, System::currentTimeMillis, ::newId), form, scope, road.first, road.second, db::store, System::currentTimeMillis, ::newId,
+        seen = { open || following }, letters = letters,
+        // The name of the mistake is enough. Its message could hold words of the shop.
+        onError = { Log.w("typing1994", it.javaClass.simpleName) },
+    )
+    val phone = PhoneModel(this)
+
+    /** On phones before Android 13 the app keeps the choice itself. */
+    var language: String?
+        get() = if (Build.VERSION.SDK_INT >= 33) context.getSystemService(LocaleManager::class.java).applicationLocales.takeIf { !it.isEmpty }?.get(0)?.toLanguageTag() else db.get("language")
+        set(tag) {
+            if (Build.VERSION.SDK_INT >= 33) context.getSystemService(LocaleManager::class.java).applicationLocales = tag?.let { LocaleList.forLanguageTags(it) } ?: LocaleList.getEmptyLocaleList()
+            else if (tag == null) db.remove("language") else db.set("language", tag)
+        }
+    val words get() = Words(context.inLanguage(language))
+
+    init {
+        val network = context.getSystemService(ConnectivityManager::class.java)
+        line.setOnline(network.activeNetwork != null)
+        network.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(at: Network) { scope.launch { line.setOnline(true) } }
+            override fun onLost(at: Network) { scope.launch { line.setOnline(false) } }
+        })
+    }
+
+    /** Called after a tap on Save. */
+    fun sent(id: String) {
+        if (!connected) return
+        SendLater.plan(context)
+        LiveUpdate.follow(context, id)
+    }
+
+    /** The shop at the server, then everything on this phone: entries, keys, drafts, waiting work and what the lock screen shows. */
+    suspend fun deleteEverything() = line.deleteAccount {
+        SendLater.cancel(context)
+        LiveUpdate.clear(context)
+        withContext(Dispatchers.IO) { db.wipe() }
+        phone.forget()
+    }
+}
+
+private fun newId() = UUID.randomUUID().toString()
