@@ -20,6 +20,8 @@ export default defineConfig({
   projects: [
     { name: 'e2e' },
     { name: 'firefox', testMatch: ALL_BROWSERS, use: { ...devices['Desktop Firefox'], viewport: { width: 1280, height: 800 } } },
+    // Firefox on a computer whose graphics do not work at all.
+    { name: 'firefox-no-graphics', testMatch: ALL_BROWSERS, use: { ...devices['Desktop Firefox'], viewport: { width: 1280, height: 800 }, launchOptions: { firefoxUserPrefs: { 'webgl.disabled': true } } } },
     { name: 'webkit', testMatch: ALL_BROWSERS, use: { ...devices['Desktop Safari'], viewport: { width: 1280, height: 800 } } },
   ],
   webServer: [serve(PORT, 'dist-e2e'), serve(PORT + 1, 'dist-e2e-off')],

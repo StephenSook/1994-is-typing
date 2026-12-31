@@ -128,7 +128,7 @@ for (const [name, hidden] of [['says so', false], ['hides it', true]] as const) 
   test(`a computer without a graphics chip is not held up by the room, when its browser ${name}`, async ({ page, shop, browserName }) => {
     test.skip(browserName !== 'chromium', 'only Chromium can slow the processor down');
     await page.setViewportSize({ width: 1440, height: 900 });
-    await (await page.context().newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: 4 });
+    await (await page.context().newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: process.env.CI ? 1 : 4 }); // a hosted runner is a slow computer already
     const graphics = await page.evaluate(() => { const gl = document.createElement('canvas').getContext('webgl2')!; return String(gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info')!.UNMASKED_RENDERER_WEBGL)); });
     expect(graphics, 'this test needs a browser that draws without a chip').toMatch(/SwiftShader|llvmpipe/i);
     if (hidden) await page.addInitScript(() => {

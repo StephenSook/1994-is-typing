@@ -19,7 +19,7 @@ export class Shop {
   /** The answer under the form. */
   get answer() { return this.#page.locator('.ph-foot').getByRole('status'); }
   /** The old screen that this page shows first. On a phone the room under the form has a second one. */
-  get old() { return this.#page.locator('.old .crt-glass').first(); }
+  get old() { return this.#page.locator('.old .crt-glass, .old .crt-flat').filter({ visible: true }).first(); } // the flat one stands in where the browser has no graphics
   field(name: string) { return this.#page.getByRole('textbox', { name, exact: true }); }
   button(name: string | RegExp) { return this.#page.getByRole('button', { name, exact: true }); }
   /** A new customer with the least that the old program asks for. */
