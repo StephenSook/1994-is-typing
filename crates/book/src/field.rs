@@ -13,6 +13,27 @@ pub(crate) fn letters(file: &str, at: usize, bytes: &[u8], table: &text::Table) 
         .collect()
 }
 
+/// A memo has real line breaks (CR LF) and soft ones (8D LF) where the old editor wrapped a line in place of a space.
+pub(crate) fn memo_letters(file: &str, at: usize, bytes: &[u8], table: &text::Table) -> Result<String, FileError> {
+    let (mut out, mut from, mut i) = (String::new(), 0, 0);
+    while i < bytes.len() {
+        let line_break = match bytes[i..] {
+            [0x0d, 0x0a, ..] => '\n',
+            [0x8d, 0x0a, ..] => ' ',
+            _ => {
+                i += 1;
+                continue;
+            }
+        };
+        out.push_str(&letters(file, at + from, &bytes[from..i], table)?);
+        out.push(line_break);
+        i += 2;
+        from = i;
+    }
+    out.push_str(&letters(file, at + from, &bytes[from..], table)?);
+    Ok(out)
+}
+
 /// One dirty byte in one old record must not close the whole book. A value that cannot be read is left out,
 /// never guessed. Its bytes are always kept, so a change is still seen and a new record without it is refused.
 pub(crate) fn readable(value: Result<String, FileError>) -> Result<Option<String>, FileError> {
