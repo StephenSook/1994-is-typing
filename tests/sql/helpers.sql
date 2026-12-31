@@ -59,3 +59,110 @@ create function t.edit_of(s t.shop, id uuid, row_key text, vals jsonb) returns j
     from private.records r where r.shop_id = s.id and r.form_id = 'customer' and r.key = row_key
 $$;
 create function t.state(shop uuid, id uuid) returns text language sql stable as $$ select j.state from private.jobs j where j.shop_id = shop and j.id = state.id $$;
+
+-- ---------- the machine side ----------
+
+create function t.gate() returns text language sql immutable as $$ select repeat('1', 64) $$;
+create function t.checker() returns text language sql immutable as $$ select repeat('2', 64) $$;
+create function t.keys() returns void language sql as $$
+  select private.put_caller('gatekeeper', encode(private.hash_of(t.gate()), 'hex')), private.put_caller('checker', encode(private.hash_of(t.checker()), 'hex'))
+$$;
+
+create type t.machine as (shop uuid, fence integer, secret text, reservation uuid);
+
+create function t.reserve(shop uuid) returns t.machine language plpgsql as $$
+declare
+  v_secret text := private.new_secret();
+  r jsonb := public.reserve_machine(shop, encode(private.hash_of(v_secret), 'hex'), t.gate());
+begin
+  if not (r ->> 'mustStart')::boolean then raise exception 'the shop has a machine: %', r; end if;
+  return (shop, (r ->> 'fence')::integer, v_secret, (r ->> 'reservationId')::uuid)::t.machine;
+end $$;
+
+create function t.ready(m t.machine) returns jsonb language sql as $$
+  select public.machine_ready(m.shop, m.fence, m.secret, m.reservation, c.rev, c.sha, 1)
+    from private.copies c join private.shops s on s.id = c.shop_id and s.head_rev = c.rev where s.id = m.shop
+$$;
+
+create function t.boot(shop uuid) returns t.machine language plpgsql as $$
+declare
+  m t.machine := t.reserve(shop);
+begin
+  perform public.machine_started(m.reservation, 'vm-' || m.fence, 'https://machine.example', t.gate());
+  perform t.ready(m);
+  return m;
+end $$;
+
+create function t.lose(m t.machine) returns jsonb language sql as $$ select public.machine_lost(m.reservation, t.gate()) $$;
+create function t.claim(m t.machine) returns jsonb language sql as $$ select public.claim_next(m.shop, m.fence, m.secret) $$;
+create function t.checking(m t.machine, c jsonb) returns jsonb language sql as $$
+  select public.start_checking(m.shop, m.fence, m.secret, (c ->> 'jobId')::uuid, (c ->> 'attempt')::integer)
+$$;
+
+create function t.hexes(vals jsonb) returns jsonb language sql immutable as $$
+  select coalesce(jsonb_object_agg(v.key, encode(convert_to(v.value, 'UTF8'), 'hex')), '{}') from jsonb_each_text(vals) v
+$$;
+
+-- What a good checker says about a good save of an add or an edit.
+create function t.verdict(c jsonb) returns jsonb language plpgsql as $$
+declare
+  j private.jobs;
+  v_add boolean := c ->> 'kind' = 'add';
+  v_sha text := encode(private.hash_of((c ->> 'jobId') || (c ->> 'parentRev')), 'hex');
+  v_asked jsonb := c #> '{request,values}';
+  v_key text := c #>> '{request,editsRow,key}';
+  v_vals jsonb;
+  n integer;
+begin
+  select * into strict j from private.jobs x where x.id = (c ->> 'jobId')::uuid and x.shop_id = (c #>> '{request,shopId}')::uuid;
+  select count(*) into n from private.records r where r.shop_id = j.shop_id;
+  if v_add then
+    select (max(r.key::integer) + 1)::text into v_key from private.copy_records r where r.shop_id = j.shop_id;
+    v_vals := v_asked || jsonb_build_object('code', v_key);
+  else
+    select r."values" || coalesce(p."values", '{}') || v_asked into v_vals
+      from private.records r left join private.record_private p using (shop_id, form_id, key) where r.shop_id = j.shop_id and r.key = v_key;
+  end if;
+  return jsonb_build_object('ok', true, 'parentRev', c -> 'parentRev', 'parentSha', c -> 'parentSha', 'sha', v_sha, 'object', 'shops/' || j.shop_id || '/' || v_sha,
+    'objectVersion', 'v1', 'mapVersion', c -> 'mapVersion', 'requestHash', encode(j.body_hash, 'hex'), 'diff', '{}'::jsonb, 'evidence', '{"title": "CLIENTES"}'::jsonb,
+    'rowChanges', jsonb_build_object('added', '[]'::jsonb, 'changed', '[]'::jsonb, 'deleted', '[]'::jsonb)
+      || jsonb_build_object(case when v_add then 'added' else 'changed' end, jsonb_build_array(jsonb_build_object('formId', 'customer', 'key', v_key, 'values', v_vals, 'other', '[]'::jsonb))),
+    'proof', jsonb_build_object('jobId', j.id, 'place', 'cloud', 'kind', j.kind, 'parentRev', c -> 'parentRev', 'sha', v_sha, 'ms', 7420, 'otherFilesChanged', '["CVICLI1.NTX"]'::jsonb,
+      'file', 'CVBCLIEN.DBF', 'changedRowKey', v_key, 'fileRowKey', v_key, 'screenRowKey', v_key, 'asked', v_asked, 'screenReadback', v_asked, 'found', v_asked,
+      'askedBytes', t.hexes(v_asked), 'foundBytes', t.hexes(v_asked), 'notSeenOnScreen', '[]'::jsonb, 'reopenedSame', true, 'rowsBefore', n, 'rowsAfter', n + v_add::integer)
+      || jsonb_build_object(case when v_add then 'oldRowsSame' else 'otherRowsSame' end, true));
+end $$;
+
+create function t.check(m t.machine, c jsonb, v jsonb) returns jsonb language sql as $$
+  select public.write_check(m.shop, m.fence, (c ->> 'jobId')::uuid, (c ->> 'attempt')::integer, v, t.checker())
+$$;
+create function t.publish(m t.machine, c jsonb, v jsonb) returns jsonb language sql as $$
+  select public.publish(m.shop, m.fence, m.secret, (c ->> 'jobId')::uuid, (c ->> 'attempt')::integer, (c ->> 'parentRev')::integer, v ->> 'sha', v -> 'proof')
+$$;
+-- From the line into the book, as far as the check.
+create function t.until_checked(m t.machine) returns jsonb language plpgsql as $$
+declare
+  c jsonb := t.claim(m);
+begin
+  perform t.checking(m, c), t.check(m, c, t.verdict(c));
+  return c;
+end $$;
+-- The next job of the line, all the way.
+create function t.save(m t.machine) returns jsonb language plpgsql as $$
+declare
+  c jsonb := t.claim(m);
+  v jsonb := t.verdict(c);
+begin
+  perform t.checking(m, c), t.check(m, c, v);
+  return t.publish(m, c, v);
+end $$;
+create function t.head(shop uuid) returns integer language sql stable as $$ select s.head_rev from private.shops s where s.id = shop $$;
+create function t.value(shop uuid, row_key text, field text) returns text language sql stable as $$
+  select r."values" ->> field from private.records r where r.shop_id = shop and r.key = row_key
+$$;
+-- Everything that a save may move, as one text. Two of them are the same when nothing moved.
+create function t.picture(shop uuid) returns text language sql stable as $$
+  select concat((select s::text from private.shops s where s.id = shop), (select jsonb_agg(j order by j.seq) from private.jobs j where j.shop_id = shop),
+    (select jsonb_agg(r order by r.key) from private.records r where r.shop_id = shop), (select jsonb_agg(e order by e.event_no) from private.state_events e where e.shop_id = shop),
+    (select count(*) from private.copies c where c.shop_id = shop), (select count(*) from private.copy_records c where c.shop_id = shop))
+$$;

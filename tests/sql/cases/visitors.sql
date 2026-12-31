@@ -1,7 +1,7 @@
 -- What a phone, a page or a stranger can do.
 set search_path = tap, public;
 
-create function cases.setup() returns void language sql as $$ select t.program() $$;
+create function cases.setup() returns void language sql as $$ select t.program(); select t.keys() $$;
 
 create function cases.guest_shop_opens_without_a_session() returns setof text language plpgsql as $$
 declare
