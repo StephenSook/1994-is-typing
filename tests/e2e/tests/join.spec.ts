@@ -40,9 +40,12 @@ for (const path of ['/join', '/join/']) {
     expect(await kept()).not.toContain(token);
     expect(said.join()).not.toContain(token);
     // No shop of its own was opened, and nobody put an example into the book of somebody else.
+    // An example only goes when the old computer is there, so this looks after that moment and not before it.
+    await expect(shop.button('Power')).toBeEnabled({ timeout: 20000 });
     await page.waitForTimeout(1500);
     const { opened, jobs } = await shop.see();
     expect([opened, jobs]).toEqual([0, []]);
+    expect(await page.evaluate(() => localStorage.getItem('1994:mine') ?? '[]')).toBe('[]');
     // What is written here does go there.
     await shop.person();
     await shop.save.click();
