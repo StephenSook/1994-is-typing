@@ -235,7 +235,7 @@ They never take time from 7a, 11a or 13.
 | H4 | AWS access for Deem: his own login with two-step sign-in, only for this project | **Stephen** makes it, **Deem** turns on two-step | Thu Dec 31 | ⬜ |
 | H5 | Two-step sign-in on GitHub and AWS, both of us | everyone | Thu Dec 31 | ⬜ |
 | H6 | Pick one draft of the room and one of the phone form (U0) | **Stephen** | Thu Dec 31 | ✅ |
-| H7 | An iPhone, and a Pixel or Samsung, on the desk for tests | **Stephen** | Thu Dec 31 | ⬜ |
+| H7 | An iPhone, and a Pixel or Samsung, on the desk for tests. The Pixel 10 is here, the iPhone is still missing | **Stephen** | Thu Dec 31 | 🟡 |
 | H8 | Apple push key, Google ID check, Firebase project | **Stephen** | Sat Jan 2 | ⬜ |
 | H9 | The keyboard board and its adapter, $15 to $40 (ESTIMATE) | **Stephen** | Sat Jan 2 | ⬜ |
 | H10 | Read the phone's words in Portuguese, Spanish and German on a real phone, 20 minutes each | people Stephen finds | Fri Jan 8 | ⬜ |
