@@ -4,9 +4,9 @@ import type { Field, Form, Vals } from '@1994/contract';
 import { check, type Reader } from '../phone/rules';
 
 const PEOPLE: readonly Vals[] = [
-  { name: 'Sample, Maria', address: '12 Rua do Exemplo', city: 'Campinas', phone: '00195550101', postcode: '13010000', state: 'SP', id: '1112223334', tax: '11122233344000', birthday: '1961-03-14' },
-  { name: 'Sample, Jo\u00e3o', address: '8 Rua da Amostra', city: 'Curitiba', phone: '00415550102', postcode: '80010000', state: 'PR', id: '2223334445', tax: '22233344455000', birthday: '1958-11-02' },
-  { name: 'Sample, Celina', address: '40 Rua do Modelo', city: 'Recife', phone: '00815550103', postcode: '50010000', state: 'PE', id: '3334445556', tax: '33344455566000', birthday: '1970-07-21' },
+  { name: 'Sample, Maria', address: '12 Rua do Exemplo', city: 'Campinas', phone: '00195550101', postcode: '13010-000', state: 'SP', id: '111.222.333-4', tax: '11122233344-000', birthday: '1961-03-14' },
+  { name: 'Sample, Jo\u00e3o', address: '8 Rua da Amostra', city: 'Curitiba', phone: '00415550102', postcode: '80010-000', state: 'PR', id: '222.333.444-5', tax: '22233344455-000', birthday: '1958-11-02' },
+  { name: 'Sample, Celina', address: '40 Rua do Modelo', city: 'Recife', phone: '00815550103', postcode: '50010-000', state: 'PE', id: '333.444.555-6', tax: '33344455566-000', birthday: '1970-07-21' },
 ];
 
 const inOrder = (iso: string, order: string) => { const [y, m, d] = iso.split('-'); return [...order].map((k) => ({ y, m, d })[k]).join('/'); };

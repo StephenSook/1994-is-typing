@@ -1,15 +1,18 @@
-import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { App } from './app/App';
+import { atRest, openNow } from './app/now';
+import type { Connect } from './app/useLine';
+import { addresses, openSession } from './session';
+import { loadWords } from './words';
 
 declare const __COMMIT__: string;
 
 const root = document.getElementById('root');
 if (root) {
   document.documentElement.dataset.commit = __COMMIT__;
-  createRoot(root).render(
-    <StrictMode>
-      <h1>1994 Is Typing</h1>
-      <p>Fill in a short form on your phone. A real 1994 program types it in by itself.</p>
-    </StrictMode>,
-  );
+  const where = addresses(import.meta.env, location.href);
+  const session = openSession();
+  const store = openNow(atRest(!!where, session.mine(), session.waiting().length));
+  const connect: Connect | null = where && ((options) => import('./app/line').then(({ openLine }) => openLine({ ...options, addresses: where })));
+  void loadWords().then((words) => createRoot(root).render(<App session={session} store={store} connect={connect} words={words} />));
 }
