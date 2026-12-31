@@ -3,6 +3,7 @@ import type { Field, Form, Vals } from '@1994/contract';
 import { check, type Reader } from '../phone/rules';
 import { SAMPLE, type Mine, type Session } from '../session';
 import { exampleFor } from './example';
+import type { Line, NowStore } from './now';
 
 /** True for one tab of this browser, and only the first time. A look and a note in the other store are two steps, and another tab can come between them. Adding one row is one step for all tabs. */
 const claim = (id: string) => new Promise<boolean>((done, fail) => {
@@ -29,14 +30,16 @@ const mayShow = (session: Session) => {
   return known;
 };
 
-interface Options { session: Session; form: Form; fields: readonly Field[]; fixed: Vals; reader: Reader; /** The person can have begun, or the shop can have gone, while this was on its way. */ late: () => unknown }
+interface Options { session: Session; store: NowStore; line: () => Promise<Line>; form: Form; fields: readonly Field[]; fixed: Vals; reader: Reader; /** The person can have begun, or the shop can have gone, while this was on its way. */ late: () => unknown }
 
-/** The example, written down, or nothing when it is not for this tab to send. */
-export async function takeSample({ session, form, fields, fixed, reader, late }: Options): Promise<Mine | undefined> {
+/** Writes the example down and sends it, or does nothing when it is not for this tab to send. */
+export async function takeSample({ session, store, line, form, fields, fixed, reader, late }: Options): Promise<void> {
   if (late() || !(await mayShow(session)) || late()) return;
   const values = exampleFor(form, fields, 0, reader);
   const send = { ...fixed, ...Object.fromEntries(fields.filter((f) => values[f.key]).map((f) => [f.key, check(f, form.text, values[f.key]!, reader).send ?? ''])) };
   const entry: Mine = { id: crypto.randomUUID(), kind: 'add', formId: form.id, formVersion: form.version, values, send, sample: true };
   // The mark comes first. A page that is closed right here has then sent none, never two.
-  return session.keepSample(entry.id) && session.remember(entry) ? entry : undefined;
+  if (!session.keepSample(entry.id) || !session.remember(entry)) return;
+  store.set({ mine: session.mine() });
+  await (await line()).send(entry);
 }

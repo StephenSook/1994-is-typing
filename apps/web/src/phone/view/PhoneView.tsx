@@ -111,7 +111,7 @@ function OpenForm({ phone, onLanguage, ask, later }: Props & { ask: PhoneModel['
           const quiet = issue && ask.key !== field.key && !['letter', 'length'].includes(issue.code);
           return (
             <InputRow
-              key={field.key} field={field} form={phone.form} value={draft.values[field.key] ?? ''} old={phone.old} order={phone.reader.order} last={i === seen.length - 1} Old={later?.PixelText} unsure={draft.unsure.includes(field.key)}
+              key={field.key} field={field} form={phone.form} value={draft.values[field.key] ?? ''} old={phone.old} order={phone.reader.order} last={i === seen.length - 1} later={later} unsure={draft.unsure.includes(field.key)}
               checked={quiet ? undefined : checked} problem={issue && !quiet ? problem(issue, field, phone.program) : undefined} onChange={(value) => phone.change(field.key, value)}
             />
           );

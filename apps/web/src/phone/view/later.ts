@@ -3,6 +3,7 @@ export { Answer } from './Answer';
 export { Extras } from './Extras';
 export { LastJobs } from './LastJobs';
 export { SentRow } from './SentRow';
+export { replaceAt, twinOf } from './letters';
 export { PixelText } from '../../desk/PixelText';
 export { exampleFor } from '../../app/example';
 export { reread } from '../../app/reread';

@@ -14,12 +14,7 @@ export function useSample({ now, store, session, line, form, fields, fixed, read
     const begun = () => session.sample() || session.mine().length;
     if (!ready || begun()) return;
     let left = false;
-    void import('../phone/view/later').then(async ({ takeSample }) => {
-      const entry = await takeSample({ session, form, fields, fixed, reader, late: () => left || begun() });
-      if (!entry) return;
-      store.set({ mine: session.mine() });
-      return line().then((l) => l.send(entry));
-    }).catch((error: unknown) => console.warn(error));
+    void import('../phone/view/later').then((later) => later.takeSample({ session, store, line, form, fields, fixed, reader, late: () => left || begun() })).catch(console.warn);
     return () => { left = true; };
   }, [ready, session, store, line, form, fields, fixed, reader]);
 }
