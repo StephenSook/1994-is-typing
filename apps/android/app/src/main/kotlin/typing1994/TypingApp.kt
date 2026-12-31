@@ -15,7 +15,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import typing1994.logic.Addresses
 import typing1994.logic.CUSTOMER
 import typing1994.logic.Http
@@ -26,6 +25,7 @@ import typing1994.logic.Safe
 import typing1994.logic.Session
 import typing1994.logic.Site
 import typing1994.logic.Wires
+import typing1994.logic.WouldLose
 
 class TypingApp : Application() {
     val parts: Parts by lazy { Parts(this, Addresses.of(BuildConfig.BACKEND_URL, BuildConfig.BACKEND_KEY, BuildConfig.GATE_URL), site = Site.of(BuildConfig.SITE_URL)) }
@@ -54,12 +54,12 @@ class Parts(private val context: Context, addresses: Addresses?, dbName: String 
 
     private val road = net?.invoke(scope) ?: Net(scope).let { it to it }
     val line = Line(
-        addresses, Session(db, safe, System::currentTimeMillis, ::newId), form, program, scope, road.first, road.second, db::store, System::currentTimeMillis, ::newId,
+        addresses, Session(db, safe, System::currentTimeMillis, db::store, ::newId), form, program, scope, road.first, road.second, System::currentTimeMillis, ::newId,
         seen = { open || following }, letters = letters,
         // The name of the mistake is enough. Its message could hold words of the shop.
         onError = { Log.w("typing1994", it.javaClass.simpleName) },
     )
-    val phone = PhoneModel(this)
+    val phone = PhoneModel(line, form, program, scope, onSent = ::sent)
 
     /** On phones before Android 13 the app keeps the choice itself. */
     var language: String?
@@ -87,12 +87,14 @@ class Parts(private val context: Context, addresses: Addresses?, dbName: String 
     }
 
     /** The shop at the server, then everything on this phone: entries, keys, drafts, waiting work and what the lock screen shows. */
-    suspend fun deleteEverything() = line.deleteAccount {
-        SendLater.cancel(context)
-        LiveUpdate.clear(context)
-        // Before the file is emptied: an app that goes out of sight in this moment must not write the form back.
+    suspend fun deleteEverything(agreed: Leaving) {
+        if (Leaving(agreed.stake, phone.writing).exceeds(agreed)) throw WouldLose(agreed.stake)
+        line.deleteAccount(agreed.stake) {
+            SendLater.cancel(context)
+            LiveUpdate.clear(context)
+        }
+        // Nothing waits between the empty file and this. So an app that goes out of sight cannot write the form back.
         phone.forget()
-        withContext(Dispatchers.IO) { db.wipe() }
     }
 }
 

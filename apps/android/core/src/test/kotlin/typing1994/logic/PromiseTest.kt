@@ -1,0 +1,356 @@
+package typing1994.logic
+
+import java.time.Instant
+import java.util.UUID
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.currentTime
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import typing1994.contract.*
+
+/** The rules A to G of docs/spikes/android.md, "The seven promises". The same cases as apps/ios/Kit/Tests/KitTests/PromiseTests.swift. */
+@OptIn(ExperimentalCoroutinesApi::class)
+class PromiseTest {
+    private val form = CUSTOMER
+    private val shopA = Contract.GUEST.read(Recorded.value("requests/guest-shop"))
+    private val shopB = shopA.copy(shopId = UUID.randomUUID().toString(), guestCredential = "b".repeat(shopA.guestCredential.length))
+    private val start = Instant.parse(shopA.endsAt).toEpochMilli() - 3_600_000
+    private val token = "t".repeat(24)
+    private val keep = MemoryKeep()
+    private val safe = object : Safe {
+        override fun seal(plain: String) = plain.reversed()
+        override fun open(sealed: String) = sealed.reversed()
+        override fun forget() = Unit
+    }
+    private val wires = mutableListOf<FakeWire>()
+    private val asked = mutableListOf<Pair<String, String>>()
+    private val answers = mutableMapOf<String, suspend (String) -> Reply>()
+    private var skip = 0L
+
+    private fun TestScope.line() = Line(
+        Addresses("https://db.example.org", "k", "https://gate.example.org"), Session(keep, safe, { start + currentTime + skip }, keep::store) { Recorded.add.deviceId }, form, SCCV, backgroundScope,
+        { _, url, _, body -> url.substringAfterLast('/').let { asked += it to body.orEmpty(); answers[it]?.invoke(body.orEmpty()) ?: throw OFFLINE } },
+        { url, p, ears -> FakeWire(url, p, ears).also { wires += it } }, { start + currentTime + skip }, { UUID.randomUUID().toString() }, disk = StandardTestDispatcher(testScheduler),
+    )
+    private fun say(job: JobInSnapshot?) = Reply(200, if (job == null) "null" else Contract.json.encodeToString(JobInSnapshot.serializer(), job))
+    private fun text(body: String, name: String) = Contract.json.parseToJsonElement(body).jsonObject.getValue(name).jsonPrimitive.content
+    private fun server() {
+        answers["open_guest_shop"] = { Reply(200, Contract.GUEST.write(shopA).toString()) }
+        answers["join_guest_shop"] = { Reply(200, Contract.GUEST.write(shopB).toString()) }
+        answers["door"] = { Reply(200, Contract.DOOR.write(Contract.DOOR.read(Recorded.value("requests/door-answer-aws")).copy(endsAt = shopA.endsAt)).toString()) }
+        answers["wake"] = { Reply(200, """{"state":"on"}""") }
+        answers["read_job"] = { say(null) }
+        answers["end_guest_session"] = { Reply(200, "null") }
+        answers["add_job"] = { body -> Contract.JOB.read(Contract.json.parseToJsonElement(body).jsonObject.getValue("job")).let { say(JobInSnapshot(it.id, it.kind, JobState.Waiting, 1, queuePosition = 0)) } }
+    }
+    private fun calls(name: String) = asked.filter { it.first == name }.map { it.second }
+    private fun entry(name: String = "ANN", id: String = Recorded.add.id) = Mine(id, JobKind.Add, form.id, form.version, mapOf("name" to name), mapOf("name" to name, "postcode" to "13010000", "state" to "SP", "group" to "N"))
+    private fun saved(entry: Mine = entry(), version: Long = 4): JobInSnapshot {
+        val fields = entry.send.map { (k, v) -> ReceiptField(k, v, v, v) } + ReceiptField("code", "7", "7", "7")
+        return JobInSnapshot(entry.id, JobKind.Add, JobState.Saved, version, receipt = ReceiptView(entry.id, Place.Cloud, JobKind.Add, 41, "aws", "CADCLI.DBF", 22, 23, 9000, fields, false))
+    }
+    private fun JobInSnapshot.with(change: ReceiptView.() -> ReceiptView) = copy(receipt = receipt!!.change())
+    private fun ReceiptView.box(key: String, change: ReceiptField.() -> ReceiptField) = copy(fields = fields.map { if (it.key == key) it.change() else it })
+    private fun snapshot(seq: Long, vararg jobs: JobInSnapshot) = wires.last().say(Recorded.snapshot.copy(shopId = shopA.shopId, seq = seq, headRev = 41 + seq, eventNo = 100 + seq, jobs = jobs.toList()))
+    private fun Line.says(id: String = entry().id) = news.value.said(id).status.say
+    private fun TestScope.settle(ms: Long = 1) { advanceTimeBy(ms); runCurrent() }
+
+    // ---------- B: Saved needs a receipt of these exact words ----------
+
+    @Test fun `a receipt with hidden boxes is still held against the words of this entry`() {
+        val good = saved().with { copy(hidden = true) }
+        assertEquals("the control", JobState.Saved, good.believed(entry()).state)
+        val wrong = mapOf(
+            "another person" to good.with { box("name") { ReceiptField("name", "BOB", "ANN", "BOB") } },
+            "another person on the screen" to good.with { box("name") { copy(shown = "BOB") } },
+            "another person in the file" to good.with { box("name") { copy(found = "BOB") } },
+            "the box is not in it" to good.with { copy(fields = fields.filter { it.key != "name" }) },
+            "nothing about the file" to good.with { box("name") { copy(found = null) } },
+            "a contradiction in a box that nobody sent" to good.with { box("code") { copy(found = "8") } },
+            "no receipt" to good.copy(receipt = null),
+        )
+        for ((why, job) in wrong) assertEquals(why, JobState.Unsure, job.believed(entry()).state)
+    }
+
+    @Test fun `signs count in a box of words, and a pattern only where the form has one`() {
+        fun state(key: String, shown: String, found: String) = saved(entry("A-B")).with { box(key) { copy(shown = shown, found = found) } }.believed(entry("A-B")).state
+        assertEquals(JobState.Unsure, state("name", "AB", "A-B"))
+        assertEquals(JobState.Unsure, state("name", "A-B", "AB"))
+        assertEquals("spaces at the end are what trimmed means", JobState.Saved, state("name", "A-B  ", "A-B"))
+        assertEquals("the pattern of the box", JobState.Saved, state("postcode", "13010-000", "13010000"))
+        assertEquals(JobState.Unsure, state("postcode", "13010-001", "13010000"))
+        assertEquals("another sign than the pattern has", JobState.Unsure, state("postcode", "13010.000", "13010000"))
+        assertEquals("a number", JobState.Saved, state("code", "00007", "7"))
+        assertEquals(JobState.Unsure, state("name", "A-B", "0A-B"))
+    }
+
+    @Test fun `a box that was emptied has to be empty in the file`() {
+        val edit = entry().copy(kind = JobKind.Edit, send = mapOf("city" to ""), row = EditsRow("7", 1, "a".repeat(64)))
+        val other = ReceiptField("name", "ANN", "ANN", "ANN")
+        fun receipt(vararg fields: ReceiptField) = ReceiptView(edit.id, Place.Cloud, JobKind.Edit, 1, "aws", "CADCLI.DBF", 22, 22, 1, fields.toList(), false)
+        assertTrue(agrees(receipt(other, ReceiptField("city", "", "", "")), edit))
+        assertFalse(agrees(receipt(other, ReceiptField("city", "", "", "SP")), edit))
+        assertFalse("it says nothing about the city", agrees(receipt(other), edit))
+    }
+
+    // ---------- F: what is lost with a shop is counted ----------
+
+    @Test fun `the three kinds are counted apart, and all of them hold the shop`() = runTest {
+        server()
+        val (refused, unknown, never) = List(3) { UUID.randomUUID().toString() }
+        answers["add_job"] = { body -> if (refused in body) Reply(409, """{"code":"23505"}""") else throw OFFLINE }
+        val line = line()
+        line.post(entry(id = refused)); settle()
+        assertEquals(Say.Dropped, line.says(refused))
+        assertEquals(Stake(refused = 1), line.news.value.stake)
+        line.post(entry(id = unknown)); settle()
+        line.post(entry(id = never)); settle()
+        assertEquals(Stake(1, 1, 1), line.news.value.stake)
+        for (told in listOf(Stake(1, 1, 0), Stake(1, 0, 1), Stake(0, 1, 1), Stake(3, 0, 0))) assertTrue("$told", runCatching { line.join(token, true, told) }.exceptionOrNull() is WouldLose)
+        assertTrue("the invitation works once, so it was not used", calls("join_guest_shop").isEmpty())
+        assertEquals(3, line.news.value.mine.size)
+        line.join(token, true, Stake(1, 1, 1)); settle()
+        assertEquals(shopB.shopId, line.shopId)
+        assertTrue(line.news.value.mine.isEmpty())
+    }
+
+    @Test fun `when it cannot count, nothing is deleted`() = runTest {
+        server()
+        val line = line()
+        line.post(entry()); settle()
+        keep.all["mine"] = "{"
+        assertTrue(runCatching { line.join(token, true, Stake(9, 9, 9)) }.isFailure)
+        assertTrue(runCatching { line.deleteAccount(Stake(9, 9, 9)) { } }.isFailure)
+        assertTrue(calls("join_guest_shop").isEmpty() && calls("end_guest_session").isEmpty())
+        assertEquals(shopA.shopId, line.shopId)
+        line.look(); settle()
+        assertNull("the screens see that there is no number", line().news.value.stake)
+    }
+
+    @Test fun `delete everything counts the entries that no shop has yet`() = runTest {
+        val line = line()
+        line.post(entry()); settle()
+        assertEquals(Stake(never = 1), line.news.value.everything)
+        assertTrue(runCatching { line.deleteAccount(Stake()) { } }.exceptionOrNull() is WouldLose)
+        assertEquals(1, line.news.value.mine.size)
+        line.deleteAccount(Stake(never = 1)) { }
+        assertTrue(line.news.value.mine.isEmpty())
+    }
+
+    // ---------- D: nothing is taken that cannot be kept ----------
+
+    @Test fun `a full phone takes no entry, and sends none that it cannot mark as sent`() = runTest {
+        server()
+        val line = line()
+        line.look(); settle()
+        keep.full = true
+        assertFalse(line.post(entry()))
+        assertFalse(line.hold(Held(DraftEntry(mapOf("name" to "ANN")))))
+        keep.full = false
+        answers["add_job"] = { throw OFFLINE }
+        line.setOnline(false)
+        assertTrue(line.post(entry())); settle()
+        keep.full = true
+        line.setOnline(true); settle(5000)
+        assertTrue("after a restart nobody would know that it went out", calls("add_job").isEmpty())
+    }
+
+    // ---------- E: words stay in their shop ----------
+
+    @Test fun `a draft that was put away never comes up in another shop`() = runTest {
+        server()
+        val line = line()
+        line.look(); settle()
+        assertTrue(line.hold(Held(DraftEntry(mapOf("name" to "ANN"), shopId = shopA.shopId))))
+        assertEquals("the control", "ANN", line().held()?.draft?.values?.get("name"))
+        line.join(token, true); settle()
+        assertNull(line().held())
+        // Also when an older file still holds one.
+        line.hold(Held(DraftEntry(mapOf("name" to "ANN"), shopId = shopA.shopId)))
+        assertTrue(line.held()!!.draft.isEmpty)
+    }
+
+    @Test fun `words written after the end of a joined shop do not go into it by themselves after a restart`() = runTest {
+        server()
+        val line = line()
+        line.join(token, false); settle()
+        val door = answers.getValue("door")
+        answers["door"] = { Reply(404, "") }
+        line.again(); settle()
+        assertEquals(Link.Ended, line.news.value.link)
+        assertTrue(line.post(entry())); settle()
+        line.close()
+        // The clock of the phone thinks that the shop still runs, and now its door opens again too.
+        answers["door"] = door
+        val next = line()
+        next.look(); settle()
+        assertTrue(calls("add_job").isEmpty())
+        wires.last().say(Recorded.snapshot.copy(shopId = shopB.shopId, seq = 1, jobs = emptyList())); settle()
+        assertEquals("it stays here until the person sends it", 1, next.news.value.held)
+        assertTrue(next.sendHeld(entry().id)); settle()
+        assertEquals(1, calls("add_job").size)
+    }
+
+    @Test fun `a search result carries the shop where it was found`() = runTest {
+        server()
+        val row = Recorded.value("shapes/record-row")
+        answers["find_records"] = { Reply(200, "[$row]") }
+        val line = line()
+        line.look(); settle()
+        assertEquals(listOf(shopA.shopId), line.find("x").map { it.shopId })
+        val change = entry().copy(kind = JobKind.Edit, row = EditsRow("23", 1, "0".repeat(64)), shopId = shopA.shopId)
+        line.join(token, true); settle()
+        assertTrue(runCatching { line.post(change) }.isFailure)
+        assertTrue(runCatching { line.keepMine(change) }.isFailure)
+    }
+
+    // ---------- A: the highest version that is known ----------
+
+    @Test fun `while a new snapshot is needed nothing says Saved, on no surface`() = runTest {
+        server()
+        val line = line()
+        line.post(entry()); settle()
+        snapshot(1, saved())
+        val card = LockCard(entry().id, JobState.Typing, 3)
+        assertEquals(Say.Saved, line.says())
+        assertEquals("the control", JobState.Saved, next(card, line.news.value)?.state)
+        line.again(); settle()
+        assertTrue(line.news.value.page!!.needSnapshot)
+        assertNotEquals(Say.Saved, line.says())
+        assertNotEquals(JobState.Saved, next(card, line.news.value)?.state)
+        assertNull(line.news.value.job(entry().id))
+    }
+
+    @Test fun `an entry that was undone does not come back as Saved, over a new connection and over a restart`() = runTest {
+        server()
+        val line = line()
+        line.post(entry()); settle()
+        snapshot(1, saved())
+        snapshot(2, JobInSnapshot(entry().id, JobKind.Add, JobState.Undone, 5))
+        assertEquals(Say.Undone, line.says())
+        line.again(); settle()
+        snapshot(1, saved())
+        assertNotEquals(Say.Saved, line.says())
+        line.close()
+        val next = line()
+        next.look(); settle()
+        snapshot(1, saved())
+        assertNotEquals(Say.Saved, next.says())
+        assertNotEquals(JobState.Saved, next(LockCard(entry().id, JobState.Typing, 3), next.news.value)?.state)
+        answers["read_job"] = { say(saved()) }
+        next.read(entry().id); settle()
+        assertNotEquals("also not by an old answer of the database", Say.Saved, next.says())
+    }
+
+    @Test fun `what a full phone heard is written down as soon as there is room, and never an older one`() = runTest {
+        server()
+        val line = line()
+        line.post(entry()); settle()
+        snapshot(1, saved())
+        keep.full = true
+        snapshot(2, JobInSnapshot(entry().id, JobKind.Add, JobState.Undone, 5))
+        keep.full = false
+        snapshot(3, saved())
+        line.close()
+        val next = line()
+        next.look(); settle()
+        snapshot(1, saved())
+        assertNotEquals(Say.Saved, next.says())
+    }
+
+    // ---------- C: asked before it is sent again ----------
+
+    @Test fun `after a stop in the middle of a send the phone asks first, and always under the same number`() = runTest {
+        server()
+        val hold = CompletableDeferred<Unit>()
+        answers["add_job"] = { hold.await(); throw OFFLINE }
+        val line = line()
+        line.post(entry()); settle()
+        assertEquals("it went out, and nobody knows", Stake(unknown = 1), line.news.value.stake)
+        line.close(); hold.complete(Unit); settle()
+        asked.clear()
+        server()
+        val next = line()
+        next.look(); settle()
+        assertEquals("read_job", asked.map { it.first }.first { it == "read_job" || it == "add_job" })
+        settle(1500)
+        assertEquals(listOf(entry().id), calls("add_job").map { Contract.JOB.read(Contract.json.parseToJsonElement(it).jsonObject.getValue("job")).id })
+        assertEquals(Stake(), next.news.value.stake)
+    }
+
+    @Test fun `a refusal after a try that got lost is final only when the shop does not know the number`() = runTest {
+        for (there in listOf(true, false)) {
+            keep.clear(); keep.lines.clear(); server()
+            var sends = 0
+            answers["add_job"] = { if (sends++ == 0) throw OFFLINE else Reply(409, "{}") }
+            val line = line()
+            line.post(entry()); settle(1500)
+            answers["read_job"] = { throw OFFLINE }
+            settle(3000)
+            assertEquals(2, sends)
+            assertEquals("nobody knows yet", Say.Unsure, line.says())
+            assertEquals(Stake(unknown = 1), line.news.value.stake)
+            answers["read_job"] = { say(if (there) saved() else null) }
+            settle(60_000)
+            assertEquals(if (there) Stake() else Stake(refused = 1), line.news.value.stake)
+            assertEquals(!there, line.says() == Say.Dropped)
+            assertEquals(2, sends)
+            line.close()
+        }
+    }
+
+    @Test fun `a wish with a lost answer is asked about before it goes again`() = runTest {
+        server()
+        val line = line()
+        line.post(entry()); settle()
+        snapshot(1, saved())
+        var number = ""
+        var tries = 0
+        answers["request_undo"] = { body -> number = text(body, "request_id"); tries++; throw OFFLINE }
+        answers["read_job"] = { body -> say(if (text(body, "job_id") == number) JobInSnapshot(number, JobKind.Undo, JobState.Waiting, 1, queuePosition = 0) else null) }
+        fun preview() = UndoPreview(UUID.randomUUID().toString(), entry().id, 42, emptyList(), 0, shopA.endsAt)
+        assertTrue(runCatching { line.undo(preview()) }.isFailure)
+        assertEquals(Say.Unsure, line.says(number))
+        assertEquals(Stake(unknown = 1), line.news.value.stake)
+        // Another preview has another number, and still it is the same wish.
+        val first = number
+        assertEquals(first, line.undo(preview()))
+        assertEquals(1, tries)
+        assertEquals(Stake(), line.news.value.stake)
+    }
+
+    @Test fun `a wish that the shop never got makes room in the same write as the next one`() {
+        val session = Session(keep, safe, { start }, keep::store) { "x" }
+        fun wish(id: String) = entry(id = id).copy(kind = JobKind.Undo, over = "o")
+        session.remember(wish("1")); session.remember(wish("2"))
+        assertEquals(listOf("2"), session.mine().map { it.id })
+        session.hear(JobInSnapshot("2", JobKind.Undo, JobState.Waiting, 1), 1)
+        session.remember(wish("3"))
+        assertEquals("one that the shop has stays", listOf("3", "2"), session.mine().map { it.id })
+    }
+
+    // ---------- G: digits ----------
+
+    @Test fun `a digit of any script is the right digit, or it stays as it was`() {
+        var seen = 0
+        for (code in 0x80..0x10ffff) {
+            if (code in 0xd800..0xdfff) continue
+            val text = String(Character.toChars(code))
+            if (Character.getType(code) == Character.DECIMAL_DIGIT_NUMBER.toInt()) { seen++; assertEquals("%x".format(code), "${Character.getNumericValue(code)}", latinDigits(text)) } else assertEquals("%x".format(code), text, latinDigits(text))
+        }
+        assertTrue("the control: $seen", seen > 600)
+        assertEquals("13010-000", latinDigits("\uD835\uDFD9\uD835\uDFDB\uD835\uDFD8\uD835\uDFD9\uD835\uDFD8-\uD835\uDFD8\uD835\uDFD8\uD835\uDFD8"))
+    }
+}

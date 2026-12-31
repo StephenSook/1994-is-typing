@@ -73,6 +73,10 @@
     <string name="formCustomer">Nowy klient</string>
     <string name="found">Plik zawiera</string>
     <string name="full">Wszystkie komputery są zajęte.</string>
+    <string name="goesAsk">Opuścić ten sklep?</string>
+    <string name="goesDraft">To, co teraz piszesz, zostanie usunięte.</string>
+    <string name="goesRefused">Odrzucone przez sklep: %1$s. Zostaną usunięte.</string>
+    <string name="goesUnknown">Wysłane, ale bez odpowiedzi: %1$s. Ten telefon o nich zapomni.</string>
     <string name="hidden">Ukryte na ekranie (%1$s)</string>
     <string name="idle">Gotowe</string>
     <string name="ifLost">Jeśli zgubisz telefon, to też przepadnie.</string>
@@ -83,6 +87,7 @@
     <string name="joinNameless">Kod nie mówi, który to sklep. Dołącz tylko, jeśli wiesz, kto go utworzył.</string>
     <string name="joinNew">Nowe wpisy będą odtąd trafiać do drugiego sklepu.</string>
     <string name="joinedShop">Sklep %1$s, z zaproszenia</string>
+    <string name="keepDraft">Zachowaj to, co piszę</string>
     <string name="keyboardLost">Połączenie zostało przerwane. Najpierw spójrz na stary ekran.</string>
     <string name="keyboardNo">Ten telefon nie może działać jako klawiatura.</string>
     <string name="keyboard_taken">Klawiatura zajęta</string>
@@ -145,6 +150,9 @@
     <string name="settings">Ustawienia</string>
     <string name="shown">Ekran pokazuje</string>
     <string name="tooOld">Ta aplikacja jest za stara. Zaktualizuj ją.</string>
+    <string name="twiceAsk">Wpisać jeszcze raz?</string>
+    <string name="twiceButton">Wpisz ponownie</string>
+    <string name="twiceHint">Może już tam jest. Wtedy byłby tam dwa razy.</string>
     <string name="typed">Wpisano</string>
     <string name="typing">Stary program wpisuje</string>
     <string name="typingYear">%1$s wpisuje</string>

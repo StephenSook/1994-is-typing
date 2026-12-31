@@ -75,6 +75,10 @@
     <string name="formCustomer">عميل جديد</string>
     <string name="found">يحتوي الملف</string>
     <string name="full">كل الحواسيب مشغولة.</string>
+    <string name="goesAsk">مغادرة هذا المتجر؟</string>
+    <string name="goesDraft">سيُحذف ما تكتبه الآن.</string>
+    <string name="goesRefused">رفضها المتجر: %1$s. ستُحذف.</string>
+    <string name="goesUnknown">أُرسلت لكن بلا رد: %1$s. سينساها هذا الهاتف.</string>
     <string name="hidden">مخفي على الشاشة (%1$s)</string>
     <string name="idle">جاهز</string>
     <string name="ifLost">إذا ضاع الهاتف ضاع هذا أيضًا.</string>
@@ -85,6 +89,7 @@
     <string name="joinNameless">لا يذكر الرمز أي متجر هو. انضم فقط إذا كنت تعرف من أنشأه.</string>
     <string name="joinNew">من الآن تذهب الإدخالات الجديدة إلى المتجر الآخر.</string>
     <string name="joinedShop">المتجر %1$s، بدعوة</string>
+    <string name="keepDraft">احتفظ بما أكتبه</string>
     <string name="keyboardLost">انقطع الاتصال. انظر إلى الشاشة القديمة أولًا.</string>
     <string name="keyboardNo">لا يمكن لهذا الهاتف أن يعمل كلوحة مفاتيح.</string>
     <string name="keyboard_taken">لوحة المفاتيح مشغولة</string>
@@ -149,6 +154,9 @@
     <string name="settings">الإعدادات</string>
     <string name="shown">تُظهر الشاشة</string>
     <string name="tooOld">هذا التطبيق قديم جدًا. يرجى تحديثه.</string>
+    <string name="twiceAsk">إدخاله مرة أخرى؟</string>
+    <string name="twiceButton">أدخله مجددًا</string>
+    <string name="twiceHint">ربما هو موجود بالفعل. عندها سيكون هناك مرتين.</string>
     <string name="typed">تمت الكتابة</string>
     <string name="typing">البرنامج القديم يكتب</string>
     <string name="typingYear">برنامج %1$s يكتب</string>

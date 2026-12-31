@@ -72,6 +72,10 @@
     <string name="formCustomer">Cliente nuevo</string>
     <string name="found">El archivo contiene</string>
     <string name="full">Todos los equipos están ocupados.</string>
+    <string name="goesAsk">¿Salir de esta tienda?</string>
+    <string name="goesDraft">Lo que está escribiendo se eliminará.</string>
+    <string name="goesRefused">Rechazados por la tienda: %1$s. Se eliminarán.</string>
+    <string name="goesUnknown">Enviados, pero sin respuesta: %1$s. Este teléfono los olvidará.</string>
     <string name="hidden">Ocultos en pantalla (%1$s)</string>
     <string name="idle">Listo</string>
     <string name="ifLost">Si se pierde el teléfono, esto también se pierde.</string>
@@ -82,6 +86,7 @@
     <string name="joinNameless">El código no dice qué tienda es. Entra solo si sabes quién lo hizo.</string>
     <string name="joinNew">Desde ahora, las entradas nuevas van a la otra tienda.</string>
     <string name="joinedShop">En la tienda %1$s, por invitación</string>
+    <string name="keepDraft">Conservar lo que escribo</string>
     <string name="keyboardLost">Se cortó la conexión. Mira primero la pantalla antigua.</string>
     <string name="keyboardNo">Este teléfono no puede hacer de teclado.</string>
     <string name="keyboard_taken">Teclado en uso</string>
@@ -143,6 +148,9 @@
     <string name="settings">Ajustes</string>
     <string name="shown">La pantalla muestra</string>
     <string name="tooOld">Esta app es demasiado antigua. Actualízala.</string>
+    <string name="twiceAsk">¿Teclearlo una vez más?</string>
+    <string name="twiceButton">Teclearlo otra vez</string>
+    <string name="twiceHint">Puede que ya esté ahí. Entonces estaría dos veces.</string>
     <string name="typed">Escrito</string>
     <string name="typing">El programa antiguo está escribiendo</string>
     <string name="typingYear">%1$s está escribiendo</string>

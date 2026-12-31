@@ -77,21 +77,20 @@ class TrustTest {
     private inner class Phone(private val scope: TestScope, val at: Servers, from: Stop? = null, val shift: Long = 0) {
         val stops = mutableListOf<Stop>()
         val keep: MemoryKeep = MemoryKeep { stopped() }
-        val lines = mutableMapOf<String, MemoryLines>()
+        val lines get() = keep.lines
         val wires = mutableListOf<FakeWire>()
         val errors = mutableListOf<Exception>()
         private val life = CoroutineScope(scope.backgroundScope.coroutineContext + SupervisorJob(scope.backgroundScope.coroutineContext[Work]))
         private var dead = false
-        private fun others(id: String): () -> Unit = { lines.filterKeys { it != id }.values.forEach(MemoryLines::wipe) }
         init {
-            from?.let { f -> keep.all += f.keep; f.lines.forEach { (id, l) -> lines[id] = l.copy(::stopped, others(id)) } }
+            from?.let { f -> keep.all += f.keep; f.lines.forEach { (id, l) -> lines[id] = l.copy(keep) } }
         }
         private fun stopped() { if (!dead) stops += Stop(keep.all.toMap(), lines.mapValues { it.value.copy() }, at.given.toList()) }
-        val session get() = Session(keep, safe, { start + scope.currentTime + shift }) { Recorded.add.deviceId }
+        val session get() = Session(keep, safe, { start + scope.currentTime + shift }, keep::store) { Recorded.add.deviceId }
         val line = Line(
             Addresses("https://db.example.org", "k", "https://gate.example.org"), session, form, SCCV, life,
             { _, url, _, body -> if (dead) throw OFFLINE else at.answer(url.substringAfterLast('/'), body ?: "null") },
-            { url, p, ears -> FakeWire(url, p, ears).also { wires += it } }, { id -> lines.getOrPut(id) { MemoryLines(::stopped, others(id)) } },
+            { url, p, ears -> FakeWire(url, p, ears).also { wires += it } }, 
             { start + scope.currentTime + shift }, { UUID.randomUUID().toString() }, disk = StandardTestDispatcher(scope.testScheduler), onError = { errors += it },
         )
         val now get() = line.news.value
@@ -175,7 +174,7 @@ class TrustTest {
             val later = Servers().apply { opens = shopB.copy(endsAt = far) }
             val next = Phone(this, later, stop, shift = 7_200_000)
             next.line.look(); settle(500)
-            if (next.now.link == Link.Ended) { next.line.again(); settle(500) }
+            if (next.now.link == Link.Ended) { next.line.openAnother(next.now.stake!!, takesDraft = false); settle(500) }
             val before = stop.given.filter { it.second.id == entry().id }.map { it.first }
             if (before.isNotEmpty()) assertEquals("write $n", emptyList<String>(), later.shopsOf(entry().id))
             // The last write before the send must already name the shop.
@@ -193,7 +192,7 @@ class TrustTest {
         phone.line.post(entry()); settle(1500)
         assertTrue(at.given.isNotEmpty())
         val background = phone.does { phone.line.sendWaiting() }
-        phone.line.join(token, sendLoose = true); runCurrent()
+        phone.line.join(token, sendLoose = true, losing = phone.now.stake!!); runCurrent()
         val sent = at.given.size
         settle(); background.join()
         phone.does { phone.line.sendWaiting() }; settle()
@@ -320,7 +319,7 @@ class TrustTest {
             phone.line.join(token, sendLoose = false); settle(500)
             assertEquals(Say.WaitingOnPhone, phone.says(entry().id))
             assertEquals(1, phone.now.held)
-            assertEquals("the next invitation does not ask about it again", 0, phone.line.loose)
+            assertEquals("the next invitation does not ask about it again", 0, phone.now.loose)
             assertTrue("the work in the background is done", phone.line.sendWaiting())
             if (send) assertTrue(phone.line.sendHeld(entry().id)) else phone.line.throwAway(entry().id)
             settle(500)
@@ -334,16 +333,17 @@ class TrustTest {
     @Test fun `stopped after any write from Save to the answer, the entry is there once, with its words, and is typed once`() = runTest {
         val at = Servers()
         val phone = Phone(this, at)
-        phone.line.post(entry(), mapOf("held" to "the form is empty")); settle(500)
+        phone.line.hold(Held(DraftEntry(mapOf("name" to "Maria")))); phone.line.post(entry()); settle(500)
         phone.kill()
         assertTrue("${phone.stops.size}", phone.stops.size > 5)
         for ((n, stop) in phone.stops.withIndex()) {
             if ("waiting" !in stop.keep) continue
-            assertEquals("write $n: the draft is cleared in the same step", "the form is empty", stop.keep["held"])
+            assertEquals("write $n: the draft is cleared in the same step", Contract.json.encodeToString(Held.serializer(), Held(shown = entry().id)), stop.keep["held"])
             // The servers remember what they were given before the phone stopped.
             val later = Servers().also { l -> stop.given.forEach { (_, j) -> l.jobs[j.id] = JobInSnapshot(j.id, j.kind, JobState.Waiting, 1, queuePosition = 0) } }
             val next = Phone(this, later, stop)
-            next.line.look(); settle(500)
+            // Long enough to ask the shop about it first, and then to send it.
+            next.line.look(); settle(5000)
             assertEquals("write $n", listOf(entry().id), next.now.mine.map { it.id })
             assertEquals("write $n", 0, next.now.waiting)
             assertEquals("write $n: always the same words", 1, (stop.given + later.given).map { it.second }.distinct().size)
@@ -388,7 +388,7 @@ class TrustTest {
         phone.line.look(); settle(500)
         val slow = CompletableDeferred<Unit>()
         at.instead["join_guest_shop"] = { slow.await(); Reply(200, Contract.GUEST.write(shopB).toString()) }
-        val join = phone.does { phone.line.join(token, sendLoose = true, losing = 0) }
+        val join = phone.does { phone.line.join(token, sendLoose = true, losing = Stake()) }
         runCurrent()
         phone.line.post(entry()); settle(500)
         slow.complete(Unit); settle(500); join.join()
@@ -409,7 +409,7 @@ class TrustTest {
         repeat(2) { assertTrue(runCatching { phone.line.undo(preview) }.isFailure) }
         assertEquals(2, asked.size); assertEquals(1, asked.distinct().size)
         asked.clear()
-        val change = entry().copy(kind = JobKind.Edit, row = EditsRow("7", 3, "a".repeat(64)))
+        val change = entry().copy(kind = JobKind.Edit, row = EditsRow("7", 3, "a".repeat(64)), shopId = shopA.shopId)
         at.instead["find_records"] = { Reply(200, """[{"rev":41,"formId":"${form.id}","key":"7","rowVersion":4,"hash":"${"b".repeat(64)}","values":{"name":"X"},"copy":"${"c".repeat(64)}"}]""") }
         at.instead["keep_mine"] = { b -> asked += at.text(b, "request_id"); throw OFFLINE }
         repeat(2) { assertTrue(runCatching { phone.line.keepMine(change) }.isFailure) }

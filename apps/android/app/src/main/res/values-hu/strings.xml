@@ -71,6 +71,10 @@
     <string name="formCustomer">Új ügyfél</string>
     <string name="found">A fájl tartalma</string>
     <string name="full">Minden gép foglalt.</string>
+    <string name="goesAsk">Elhagyja ezt a boltot?</string>
+    <string name="goesDraft">Amit éppen ír, törlődik.</string>
+    <string name="goesRefused">A bolt elutasította: %1$s. Törlődnek.</string>
+    <string name="goesUnknown">Elküldve, de nincs válasz: %1$s. Ez a telefon elfelejti őket.</string>
     <string name="hidden">A képernyőn rejtve (%1$s)</string>
     <string name="idle">Kész</string>
     <string name="ifLost">Ha a telefon elvész, ez is elvész.</string>
@@ -81,6 +85,7 @@
     <string name="joinNameless">A kód nem mondja meg, melyik bolt ez. Csak akkor csatlakozz, ha tudod, ki készítette.</string>
     <string name="joinNew">Az új bejegyzések mostantól a másik boltba mennek.</string>
     <string name="joinedShop">%1$s bolt, meghívóval</string>
+    <string name="keepDraft">Tartsa meg, amit írok</string>
     <string name="keyboardLost">Megszakadt a kapcsolat. Előbb nézd meg a régi képernyőt.</string>
     <string name="keyboardNo">Ez a telefon nem lehet billentyűzet.</string>
     <string name="keyboard_taken">A billentyűzet foglalt</string>
@@ -141,6 +146,9 @@
     <string name="settings">Beállítások</string>
     <string name="shown">A képernyő mutatja</string>
     <string name="tooOld">Ez az alkalmazás túl régi. Kérjük, frissítse.</string>
+    <string name="twiceAsk">Beírja még egyszer?</string>
+    <string name="twiceButton">Beírás újra</string>
+    <string name="twiceHint">Lehet, hogy már ott van. Akkor kétszer lenne ott.</string>
     <string name="typed">Begépelve</string>
     <string name="typing">A régi program gépel</string>
     <string name="typingYear">%1$s gépel</string>

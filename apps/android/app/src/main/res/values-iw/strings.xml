@@ -72,6 +72,10 @@
     <string name="formCustomer">לקוח חדש</string>
     <string name="found">נמצא בקובץ</string>
     <string name="full">כל המחשבים עסוקים.</string>
+    <string name="goesAsk">לעזוב את החנות הזאת?</string>
+    <string name="goesDraft">מה שנכתב עכשיו יימחק.</string>
+    <string name="goesRefused">נדחו על ידי החנות: %1$s. הם יימחקו.</string>
+    <string name="goesUnknown">נשלחו, אבל אין תשובה: %1$s. הטלפון הזה ישכח אותם.</string>
     <string name="hidden">מוסתרים במסך (%1$s)</string>
     <string name="idle">מוכן</string>
     <string name="ifLost">אם הטלפון יאבד, גם זה יאבד.</string>
@@ -82,6 +86,7 @@
     <string name="joinNameless">הקוד לא אומר איזו חנות זו. כדאי להצטרף רק אם ידוע לך מי יצר אותו.</string>
     <string name="joinNew">מעכשיו רשומות חדשות הולכות לחנות האחרת.</string>
     <string name="joinedShop">חנות %1$s, לפי הזמנה</string>
+    <string name="keepDraft">לשמור את מה שאני כותב</string>
     <string name="keyboardLost">החיבור נותק. הסתכלו קודם על המסך הישן.</string>
     <string name="keyboardNo">הטלפון הזה לא יכול לשמש מקלדת.</string>
     <string name="keyboard_taken">המקלדת בשימוש</string>
@@ -143,6 +148,9 @@
     <string name="settings">הגדרות</string>
     <string name="shown">מופיע במסך</string>
     <string name="tooOld">האפליקציה ישנה מדי. צריך לעדכן אותה.</string>
+    <string name="twiceAsk">להקליד עוד פעם?</string>
+    <string name="twiceButton">להקליד שוב</string>
+    <string name="twiceHint">אולי זה כבר שם. אז זה יופיע שם פעמיים.</string>
     <string name="typed">הוקלד</string>
     <string name="typing">התוכנה הישנה מקלידה</string>
     <string name="typingYear">%1$s מקלידה</string>

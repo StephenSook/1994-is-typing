@@ -71,6 +71,10 @@
     <string name="formCustomer">Nieuwe klant</string>
     <string name="found">Bestand bevat</string>
     <string name="full">Alle computers zijn bezet.</string>
+    <string name="goesAsk">Deze winkel verlaten?</string>
+    <string name="goesDraft">Wat u nu schrijft, wordt verwijderd.</string>
+    <string name="goesRefused">Geweigerd door de winkel: %1$s. Ze worden verwijderd.</string>
+    <string name="goesUnknown">Verzonden, maar geen antwoord: %1$s. Deze telefoon vergeet ze.</string>
     <string name="hidden">Verborgen op het scherm (%1$s)</string>
     <string name="idle">Klaar</string>
     <string name="ifLost">Raakt de telefoon kwijt, dan dit ook.</string>
@@ -81,6 +85,7 @@
     <string name="joinNameless">De code zegt niet welke winkel het is. Sluit alleen aan als je weet wie hem heeft gemaakt.</string>
     <string name="joinNew">Nieuwe invoer gaat vanaf nu naar de andere winkel.</string>
     <string name="joinedShop">Winkel %1$s, op uitnodiging</string>
+    <string name="keepDraft">Bewaar wat ik schrijf</string>
     <string name="keyboardLost">De verbinding is verbroken. Kijk eerst op het oude scherm.</string>
     <string name="keyboardNo">Deze telefoon kan geen toetsenbord zijn.</string>
     <string name="keyboard_taken">Toetsenbord bezet</string>
@@ -141,6 +146,9 @@
     <string name="settings">Instellingen</string>
     <string name="shown">Scherm toont</string>
     <string name="tooOld">Deze app is te oud. Werk hem bij.</string>
+    <string name="twiceAsk">Nog een keer intypen?</string>
+    <string name="twiceButton">Opnieuw intypen</string>
+    <string name="twiceHint">Misschien staat het er al. Dan staat het er twee keer.</string>
     <string name="typed">Getypt</string>
     <string name="typing">Het oude programma typt</string>
     <string name="typingYear">%1$s typt</string>

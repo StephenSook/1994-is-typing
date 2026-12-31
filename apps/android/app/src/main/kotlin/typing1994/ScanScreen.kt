@@ -106,7 +106,7 @@ fun ScanScreen(now: Now, joins: Boolean, onBack: () -> Unit) {
             is OpenRecord -> {
                 busy = true
                 scope.launch {
-                    val row = try { parts.phone.find(next.key)?.find { it.key == next.key && it.formId == next.formId } } finally { busy = false }
+                    val row = try { parts.phone.find(next.key)?.find { it.row.key == next.key && it.row.formId == next.formId } } finally { busy = false }
                     if (row != null) { parts.phone.open(row); onBack() } else { trouble = words.t(if (parts.phone.trouble != null) R.string.didNotWork else R.string.findNone); parts.phone.trouble = null; found = null }
                 }
             }
@@ -124,11 +124,11 @@ fun ScanScreen(now: Now, joins: Boolean, onBack: () -> Unit) {
             StrayInvitation -> ({ Say(words.t(R.string.scanInvitation)); MainButton(words.t(R.string.buttonRetry)) { found = null } })
             NoInvitation -> ({ Say(words.t(R.string.scanNoInvitation)); if (joins) ByHand(typed, { typed = it }) { take(typed, byHand = true) } })
             is Join -> ({
-                Joining(now, busy, trouble, onNo = { found = null; trouble = null }) { sendLoose ->
+                Joining(now, busy, trouble, onNo = { found = null; trouble = null }) { sendLoose, told ->
                     busy = true
-                    val told = now.unsent // What stands on the screen at this tap.
                     scope.launch {
-                        try { parts.line.join(f.invitation, sendLoose, told); parts.phone.another(); onBack() }
+                        // When more would go than stood on the screen at this tap, the new numbers stand there now.
+                        try { if (parts.phone.join(f.invitation, sendLoose, told)) onBack() }
                         catch (e: kotlinx.coroutines.CancellationException) { throw e }
                         catch (_: Exception) { trouble = words.t(R.string.joinFailed) }
                         finally { busy = false }
@@ -185,16 +185,17 @@ private fun Which(ask: WhichBox, onRetry: () -> Unit, onBox: (String) -> Unit) {
 }
 
 @Composable
-private fun Joining(now: Now, busy: Boolean, trouble: String?, onNo: () -> Unit, onYes: (sendLoose: Boolean) -> Unit) {
+private fun Joining(now: Now, busy: Boolean, trouble: String?, onNo: () -> Unit, onYes: (sendLoose: Boolean, told: Leaving) -> Unit) {
     val words = LocalWords.current
     val look = LocalLook.current
-    val loose = remember(now) { now.waiting - now.unsent }
+    val loose = now.loose
+    val goes = LocalParts.current.phone.leaving(now)
     var send by remember { mutableStateOf<Boolean?>(null) }
     Say(words.t(R.string.joinAsk), Type.answer)
     now.shopName?.let { Say(words.t(R.string.joinHint, it)) }
     Say(words.t(R.string.joinNew))
     Say(words.t(R.string.joinNameless))
-    if (now.unsent > 0) Say(words.t(R.string.leaveUnsent, now.unsent), colour = look.warn)
+    for (line in goes?.let { words.goes(it) }.orEmpty()) Say(line, colour = look.warn)
     if (loose > 0) {
         Say(words.t(R.string.looseAsk, loose))
         Pair { side ->
@@ -204,8 +205,9 @@ private fun Joining(now: Now, busy: Boolean, trouble: String?, onNo: () -> Unit,
         }
     }
     if (busy) Reading()
-    if (trouble != null) Say(trouble, colour = look.stop)
-    MainButton(words.t(R.string.buttonJoin), enabled = !busy && (loose == 0 || send != null)) { onYes(send == true) }
+    // Null = the phone cannot count what would go. Then nobody goes anywhere.
+    (trouble ?: words.t(R.string.didNotWork).takeIf { goes == null })?.let { Say(it, colour = look.stop) }
+    MainButton(words.t(R.string.buttonJoin), enabled = !busy && goes != null && (loose == 0 || send != null)) { goes?.let { onYes(send == true, it) } }
     SecondButton(words.t(R.string.back), Modifier.fillMaxWidth(), !busy, onClick = onNo)
 }
 

@@ -13,9 +13,10 @@ data class LockCard(val jobId: String, val state: JobState, val stateVersion: Lo
 fun pushed(text: String): LiveEvent? = try { Contract.liveEvent(Contract.json.parseToJsonElement(text)).takeIf { it is JobSaid || it is BoxSaid } } catch (_: SerializationException) { null } catch (_: NotTheContract) { null }
 
 /** Null = nothing new. The same message twice, an older state and a word about another entry change nothing. */
-fun next(card: LockCard, e: LiveEvent): LockCard? = when {
-    e is JobSaid && e.id == card.jobId && e.stateVersion > card.stateVersion ->
-        card.copy(state = e.job.believed(null).state, stateVersion = e.stateVersion, receipt = e.receipt?.takeIf { e.job.believed(null).state == JobState.Saved && it.place == Place.Cloud && it.jobId == e.id })
+fun next(card: LockCard, e: LiveEvent, entry: Mine): LockCard? = when {
+    e is JobSaid && e.id == card.jobId && e.id == entry.id && e.stateVersion > card.stateVersion -> e.job.believed(entry).let { job ->
+        card.copy(state = job.state, stateVersion = job.stateVersion, receipt = job.receipt?.takeIf { job.state == JobState.Saved && it.place == Place.Cloud && it.jobId == e.id })
+    }
     else -> null
 }
 

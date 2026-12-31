@@ -71,6 +71,10 @@
     <string name="formCustomer">Νέος πελάτης</string>
     <string name="found">Περιέχει το αρχείο</string>
     <string name="full">Όλοι οι υπολογιστές είναι απασχολημένοι.</string>
+    <string name="goesAsk">Έξοδος από αυτό το μαγαζί;</string>
+    <string name="goesDraft">Αυτό που γράφετε τώρα θα διαγραφεί.</string>
+    <string name="goesRefused">Απορρίφθηκαν από το μαγαζί: %1$s. Θα διαγραφούν.</string>
+    <string name="goesUnknown">Στάλθηκαν, αλλά χωρίς απάντηση: %1$s. Αυτό το τηλέφωνο θα τις ξεχάσει.</string>
     <string name="hidden">Κρυφά στην οθόνη (%1$s)</string>
     <string name="idle">Έτοιμο</string>
     <string name="ifLost">Αν χαθεί το κινητό, χάνεται κι αυτό.</string>
@@ -81,6 +85,7 @@
     <string name="joinNameless">Ο κωδικός δεν λέει ποιο κατάστημα είναι. Συνδέσου μόνο αν ξέρεις ποιος τον έφτιαξε.</string>
     <string name="joinNew">Οι νέες εγγραφές πηγαίνουν από εδώ και πέρα στο άλλο κατάστημα.</string>
     <string name="joinedShop">Κατάστημα %1$s, με πρόσκληση</string>
+    <string name="keepDraft">Να μείνει αυτό που γράφω</string>
     <string name="keyboardLost">Η σύνδεση κόπηκε. Κοιτάξτε πρώτα την παλιά οθόνη.</string>
     <string name="keyboardNo">Αυτό το τηλέφωνο δεν μπορεί να γίνει πληκτρολόγιο.</string>
     <string name="keyboard_taken">Το πληκτρολόγιο χρησιμοποιείται</string>
@@ -141,6 +146,9 @@
     <string name="settings">Ρυθμίσεις</string>
     <string name="shown">Δείχνει η οθόνη</string>
     <string name="tooOld">Η εφαρμογή είναι πολύ παλιά. Ενημερώστε την.</string>
+    <string name="twiceAsk">Να γραφτεί άλλη μία φορά;</string>
+    <string name="twiceButton">Γράψτε το ξανά</string>
+    <string name="twiceHint">Ίσως υπάρχει ήδη. Τότε θα υπήρχε δύο φορές.</string>
     <string name="typed">Γράφτηκε</string>
     <string name="typing">Το παλιό πρόγραμμα πληκτρολογεί</string>
     <string name="typingYear">Το %1$s πληκτρολογεί</string>

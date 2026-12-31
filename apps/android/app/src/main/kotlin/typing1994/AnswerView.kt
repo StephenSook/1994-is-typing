@@ -128,8 +128,12 @@ private fun Next(now: Now, entry: Mine, told: Told, onGo: (Page) -> Unit) {
             if (told.say == Say.Saved && (entry.kind == JobKind.Add || entry.kind == JobKind.Edit)) Undo(entry.id)
         }
         Say.Typing -> Unit
-        Say.Refused, Say.Dropped -> if (told.say == Say.Dropped && told.ended) Again(now) else if (entry.mayChange) MainButton(words.t(R.string.buttonChange)) { phone.changeIt(entry) } else MainButton(another, onClick = phone::another)
-        Say.SetAside -> if (entry.mayChange) MainButton(words.t(R.string.buttonRetry)) { phone.tryAgain(entry) } else MainButton(another, onClick = phone::another)
+        Say.Refused, Say.Dropped -> if (told.say == Say.Dropped && told.ended) {
+            Again(now)
+            // A record of a shop that is over cannot be changed any more.
+            if (entry.kind == JobKind.Add) SecondButton(words.t(R.string.buttonChange), Modifier.fillMaxWidth()) { phone.changeIt(entry) }
+        } else if (entry.mayChange) MainButton(words.t(R.string.buttonChange)) { phone.changeIt(entry) } else MainButton(another, onClick = phone::another)
+        Say.SetAside -> if (phone.mayDouble) Twice(entry) else if (entry.mayChange) MainButton(words.t(R.string.buttonRetry)) { phone.tryAgain(entry) } else MainButton(another, onClick = phone::another)
         Say.Conflict -> if (entry.row == null) MainButton(another, onClick = phone::another) else Pair { side ->
             SecondButton(words.t(R.string.buttonTheirs), side, onClick = phone::another)
             MainButton(words.t(R.string.buttonMine), side) { phone.keepMine(entry) }
@@ -138,7 +142,7 @@ private fun Next(now: Now, entry: Mine, told: Told, onGo: (Page) -> Unit) {
             SecondButton(another, side, onClick = phone::another)
             // The same number asks again. A new one could type the entry twice.
             MainButton(words.t(R.string.buttonRetry), side) { phone.ask(entry) }
-        } else Pair { side ->
+        } else if (phone.mayDouble) Twice(entry) else Pair { side ->
             if (entry.noted == null) {
                 SecondButton(words.t(R.string.buttonMissing), side) { phone.note(entry, "missing") }
                 SecondButton(words.t(R.string.buttonThere), side) { phone.note(entry, "there") }
@@ -151,6 +155,19 @@ private fun Next(now: Now, entry: Mine, told: Told, onGo: (Page) -> Unit) {
         else -> SecondButton(another, Modifier.fillMaxWidth(), onClick = phone::another)
     }
     if (told.say == Say.Unsure && now.page?.screen != null && now.sees) QuietButton(words.t(R.string.windowProgram)) { onGo(Page.Glass) }
+}
+
+/** The shop has the number of this entry, and nobody knows whether its words are in the book. So a second one is only made after this question. */
+@Composable
+private fun Twice(entry: Mine) {
+    val words = LocalWords.current
+    val phone = LocalParts.current.phone
+    Say(words.t(R.string.twiceAsk), Type.button)
+    Say(words.t(R.string.twiceHint), Type.label)
+    Pair { side ->
+        SecondButton(words.t(R.string.buttonKeep), side) { phone.mayDouble = false }
+        SecondButton(words.t(R.string.twiceButton), side, colour = LocalLook.current.stop) { phone.typeTwice(entry) }
+    }
 }
 
 /** An entry that the person did not want to send to the shop of somebody else. It stays until they send it or throw it away. */
@@ -173,13 +190,24 @@ private fun Held(now: Now, entry: Mine) {
     }
 }
 
-/** The way on after the end of a shop. What was never sent goes with it, so that is said first. */
+/** The way on after the end of a shop. What goes with it is said first, and it is asked for once more when that is something. */
 @Composable
 fun Again(now: Now) {
     val words = LocalWords.current
-    val parts = LocalParts.current
-    if (now.unsent > 0) Say(words.t(R.string.leaveUnsent, now.unsent), Type.label)
-    MainButton(words.t(R.string.buttonReload)) { parts.phone.another(); parts.line.again() }
+    val phone = LocalParts.current.phone
+    val goes = phone.wouldLose
+    if (goes == null) {
+        // Without a count nothing may go. The tap says so.
+        return MainButton(words.t(R.string.buttonReload), onClick = phone::openShop)
+    }
+    Say(words.t(R.string.goesAsk), Type.button)
+    // The words of a new entry can go into the next shop. A change of a record cannot, the record stays where it is.
+    for (line in words.goes(goes, draft = goes.writing == Writing.Change)) Say(line, Type.label)
+    if (goes.writing == Writing.Words) MainButton(words.t(R.string.keepDraft)) { phone.lose(goes, taking = true) }
+    Pair { side ->
+        SecondButton(words.t(R.string.buttonKeep), side) { phone.wouldLose = null }
+        SecondButton(words.t(R.string.buttonDelete), side, colour = LocalLook.current.stop) { phone.lose(goes, taking = false) }
+    }
 }
 
 /** The blue bubble of the old program, in its own letters. */
@@ -272,9 +300,7 @@ fun NoteLine(now: Now, form: Form) {
     val trouble = phone.trouble
     if (now.link == Link.Ended && trouble == null) {
         Say(words.t(R.string.droppedHint), Type.label, colour = look.warn)
-        if (now.unsent > 0) Say(words.t(R.string.leaveUnsent, now.unsent), Type.label)
-        SecondButton(words.t(R.string.buttonReload), Modifier.fillMaxWidth()) { if (phone.draft.row != null) phone.another(); parts.line.again() }
-        return
+        return Again(now)
     }
     var act: Pair<String, () -> Unit>? = null
     var warn = false

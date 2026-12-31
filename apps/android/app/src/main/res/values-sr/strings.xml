@@ -72,6 +72,10 @@
     <string name="formCustomer">Нови купац</string>
     <string name="found">У датотеци</string>
     <string name="full">Сви рачунари су заузети.</string>
+    <string name="goesAsk">Напустити ову радњу?</string>
+    <string name="goesDraft">То што сада пишете биће обрисано.</string>
+    <string name="goesRefused">Радња је одбила: %1$s. Биће обрисано.</string>
+    <string name="goesUnknown">Послато, али без одговора: %1$s. Овај телефон ће их заборавити.</string>
     <string name="hidden">Скривено на екрану (%1$s)</string>
     <string name="idle">Спремно</string>
     <string name="ifLost">Ако се телефон изгуби, губи се и ово.</string>
@@ -82,6 +86,7 @@
     <string name="joinNameless">Код не каже која је то радња. Приступите само ако знате ко га је направио.</string>
     <string name="joinNew">Нови уноси од сада иду у другу радњу.</string>
     <string name="joinedShop">Радња %1$s, по позивници</string>
+    <string name="keepDraft">Задржи то што пишем</string>
     <string name="keyboardLost">Веза је прекинута. Прво погледајте стари екран.</string>
     <string name="keyboardNo">Овај телефон не може да буде тастатура.</string>
     <string name="keyboard_taken">Тастатура је заузета</string>
@@ -143,6 +148,9 @@
     <string name="settings">Подешавања</string>
     <string name="shown">На екрану</string>
     <string name="tooOld">Апликација је престара. Ажурирајте је.</string>
+    <string name="twiceAsk">Унети још једном?</string>
+    <string name="twiceButton">Унеси поново</string>
+    <string name="twiceHint">Можда је већ тамо. Онда би био тамо двапут.</string>
     <string name="typed">Унето</string>
     <string name="typing">Стари програм куца</string>
     <string name="typingYear">%1$s куца</string>

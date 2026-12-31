@@ -5,23 +5,31 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
-import kotlinx.serialization.Serializable
-import typing1994.contract.Contract
 import typing1994.contract.EditsRow
+import typing1994.contract.Form
 import typing1994.contract.RecordRow
 import typing1994.contract.Role
 import typing1994.contract.UndoPreview
 import typing1994.logic.Confidence
 import typing1994.logic.DraftEntry
 import typing1994.logic.Fix
+import typing1994.logic.Found
 import typing1994.logic.Go
+import typing1994.logic.Held
 import typing1994.logic.JobNumbers
 import typing1994.logic.Line
 import typing1994.logic.Link
 import typing1994.logic.Mine
+import typing1994.logic.NoRoom
+import typing1994.logic.Now
+import typing1994.logic.Program
 import typing1994.logic.Reader
 import typing1994.logic.Same
+import typing1994.logic.Say
+import typing1994.logic.Stake
+import typing1994.logic.WouldLose
 import typing1994.logic.checkAll
 import typing1994.logic.fieldsFor
 import typing1994.logic.missing
@@ -32,11 +40,17 @@ enum class Trouble { Full, Failed }
 /** The box that needs the person after a tap on Save. n changes with each tap, so the keyboard goes there again. */
 data class Ask(val key: String? = null, val same: Boolean = false, val n: Int = 0)
 
-class PhoneModel(private val parts: Parts) {
-    @Serializable private data class Held(val draft: DraftEntry, val shown: String? = null)
+/** What is in the form at this moment: nothing, the words of a new entry, or a change of a record. A record never goes into another shop. */
+enum class Writing { Nothing, Words, Change }
+/** All that goes away with a shop. */
+data class Leaving(val stake: Stake, val writing: Writing) {
+    val isNone get() = stake.isNone && writing == Writing.Nothing
+    /** More than the person has seen. */
+    fun exceeds(agreed: Leaving) = stake.exceeds(agreed.stake) || writing != Writing.Nothing && writing != agreed.writing
+}
 
-    val line: Line get() = parts.line
-    val fields = fieldsFor(parts.form, Role.Guest)
+class PhoneModel(val line: Line, val form: Form, val program: Program, private val scope: CoroutineScope, newId: () -> String = { java.util.UUID.randomUUID().toString() }, private val onSent: (String) -> Unit = {}) {
+    val fields = fieldsFor(form, Role.Guest)
     var draft by mutableStateOf(DraftEntry()); private set
     /** The entry on the screen. Null = the open form. */
     var shown by mutableStateOf<String?>(null); private set
@@ -44,60 +58,76 @@ class PhoneModel(private val parts: Parts) {
     var trouble by mutableStateOf<Trouble?>(null)
     /** What a pasted message had that fits no box. */
     var unused by mutableStateOf<List<String>?>(null); private set
-    private val numbers = JobNumbers { java.util.UUID.randomUUID().toString() }
+    /** This would go away with the shop that is over. The person is asked, and lose goes on. */
+    var wouldLose by mutableStateOf<Leaving?>(null)
+    /** The shop knows the number of the entry on the screen. Its words under a new number can stand in the book twice, so the person is asked. */
+    var mayDouble by mutableStateOf(false)
+    private val numbers = JobNumbers(newId)
+    /** True while the disk holds a draft too. */
+    private var stored = false
 
     init {
         // What was being written when Android ended the app.
-        parts.db.get(HELD)?.let { runCatching { Contract.json.decodeFromString(Held.serializer(), it) }.getOrNull() }?.let { held ->
-            // A record of another shop means nothing in this one.
-            if (held.draft.row == null || held.draft.shopId == line.shopId) draft = held.draft
+        line.held()?.let { held ->
+            draft = held.draft
+            stored = !draft.isEmpty
             shown = held.shown?.takeIf { id -> line.news.value.mine.any { it.id == id } }
         }
     }
 
-    /** The app goes out of sight and may be ended any time. */
-    fun hold() { if (draft.isEmpty && shown == null) parts.db.remove(HELD) else parts.db.set(HELD, json(Held(draft, shown))) }
-    private fun json(held: Held) = Contract.json.encodeToString(Held.serializer(), held)
+    val writing get() = if (draft.row != null) Writing.Change else if (draft.isEmpty) Writing.Nothing else Writing.Words
+    /** What goes away with the shop of now. Null = it cannot be counted, and then nothing may go. */
+    fun leaving(now: Now = line.news.value): Leaving? = now.stake?.let { Leaving(it, writing) }
+    /** What goes away with "delete everything". */
+    fun everything(now: Now = line.news.value): Leaving? = now.everything?.let { Leaving(it, writing) }
 
-    fun forget() { fresh(); ask = Ask() }
+    /** The app goes out of sight and may be ended any time. False = this phone has no room for the words, and the form says so. */
+    fun hold(): Boolean {
+        val kept = line.hold(if (draft.isEmpty && shown == null) null else Held(draft, shown))
+        if (kept) stored = !draft.isEmpty else if (!draft.isEmpty || stored) trouble = Trouble.Full
+        return kept || draft.isEmpty && !stored
+    }
 
-    private fun launch(work: suspend (Line) -> Unit) = parts.scope.launch { run(work) }
+    /** Everything was deleted, so the form holds nothing either. */
+    fun forget() { stored = false; fresh(); ask = Ask(); wouldLose = null }
+
+    private fun launch(work: suspend (Line) -> Unit) = scope.launch { run(work) }
     /** Something that needs the old computer. When it fails the app says so, once, in words. */
     suspend fun <T> run(work: suspend (Line) -> T): T? {
         trouble = null
-        return try { work(line) } catch (e: CancellationException) { throw e } catch (_: Exception) { trouble = Trouble.Failed; null }
+        return try { work(line) } catch (e: CancellationException) { throw e } catch (e: Exception) { trouble = if (e is NoRoom) Trouble.Full else Trouble.Failed; null }
     }
 
+    private val over get() = line.news.value.link == Link.Ended
+    /** The first word tells the shop. When it is over, the words wait for the next one. */
+    private fun begun() = if (draft.isEmpty) draft.copy(shopId = if (over) null else line.shopId) else draft
+
     fun change(key: String, value: String) {
-        draft = draft.copy(values = draft.values + (key to value), unsure = draft.unsure - key)
+        draft = begun().let { it.copy(values = it.values + (key to value), unsure = it.unsure - key) }
         if (ask.key == key || ask.same) ask = Ask(n = ask.n)
     }
 
     /** True when an entry went out. */
     fun save(reader: Reader): Boolean {
-        // The shop of this record ended while it was open. Its change is never typed into another shop.
-        if (draft.row != null && draft.shopId != line.shopId) { fresh(); trouble = Trouble.Failed; return false }
-        return saved(reader)
-    }
-
-    private fun saved(reader: Reader): Boolean = when (val next = ready(draft, parts.form, fields, checkAll(draft, parts.form, fields, reader), numbers.save(), parts.program.fixed)) {
-        is Go -> post(next.entry)
-        is Fix -> { ask = Ask(key = next.key, n = ask.n + 1); false }
-        Same -> { ask = Ask(same = true, n = ask.n + 1); false }
-    }
-
-    /** False when a box that the old program needs is empty. Then the entry stands in the form again, with that box asking. */
-    private fun post(entry: Mine, again: Boolean = false): Boolean {
-        missing(entry, parts.form, parts.program)?.let { key ->
-            if (again) changeIt(entry)
-            ask = Ask(key = key, n = ask.n + 1)
-            return false
+        // These words were written for a shop that is over. The person says whether they come along, before they go anywhere.
+        if (over && draft.shopId != null) { openShop(); return false }
+        return when (val next = ready(draft, form, fields, checkAll(draft, form, fields, reader), numbers.save(), program.fixed)) {
+            is Go -> post(next.entry)
+            is Fix -> { ask = Ask(key = next.key, n = ask.n + 1); false }
+            Same -> { ask = Ask(same = true, n = ask.n + 1); false }
         }
-        // The entry and the empty form are one step on the disk. So after a restart the entry is shown, and never a second draft of it.
-        if (!line.post(entry, mapOf(HELD to json(Held(DraftEntry(), entry.id))))) { trouble = Trouble.Full; return false }
+    }
+
+    /** False when a box that the old program needs is empty, or when the entry could not be kept. Then the form stays as it is and says so. */
+    private fun post(entry: Mine): Boolean {
+        missing(entry, form, program)?.let { ask = Ask(key = it, n = ask.n + 1); return false }
+        val kept = try { line.post(entry) } catch (_: IllegalStateException) { trouble = Trouble.Failed; return false }
+        if (!kept) { trouble = Trouble.Full; return false }
+        // The draft went away with the same write. The form keeps nothing of it, so other words can never go under its number.
+        stored = false
         fresh()
         shown = entry.id
-        parts.sent(entry.id)
+        onSent(entry.id)
         return true
     }
 
@@ -107,48 +137,106 @@ class PhoneModel(private val parts: Parts) {
         shown = null
         trouble = null
         unused = null
+        mayDouble = false
         ask = Ask(n = ask.n)
+        if (stored) hold()
     }
 
-    fun another() = fresh()
-    fun open(row: RecordRow) = fresh(DraftEntry(row.values, row, shopId = line.shopId))
+    /** Back to the form. Words that were not saved yet are still in it. */
+    fun another() { if (shown != null && !draft.isEmpty) { shown = null; trouble = null; mayDouble = false } else fresh() }
+    /** Not into another shop than the one where it was found. */
+    fun open(found: Found) { if (found.shopId == line.shopId && !over) fresh(DraftEntry(found.row.values, found.row, shopId = found.shopId)) else trouble = Trouble.Failed }
 
     fun show(id: String) {
         shown = id
         trouble = null
+        mayDouble = false
         if (line.news.value.job(id) == null && line.news.value.link !in setOf(Link.Off, Link.Ended)) launch { it.read(id) }
     }
 
     /**
-     * The words go back into the form. A change stays a change of the same record as the person saw it, so the old program can still tell
-     * when somebody else changed it in the meantime.
+     * The words of an entry that is surely not in the book go back into the form. A change stays a change of the same record as the person saw
+     * it, so the old program can still tell when somebody else changed it in the meantime. The refused one makes room when the new one is kept.
      */
     fun changeIt(entry: Mine) {
-        if (!entry.mayChange) return
-        val row: EditsRow = entry.row ?: return fresh(DraftEntry(entry.values))
-        fun open(record: RecordRow) = fresh(DraftEntry(record.values + entry.values, record, shopId = entry.shopId))
+        if (!entry.mayChange || !line.news.value.surelyOver(entry.id)) return
+        val row: EditsRow = entry.row ?: return fresh(DraftEntry(entry.values, shopId = if (over) null else line.shopId, replaces = entry.id))
+        fun open(record: RecordRow) = fresh(DraftEntry(record.values + entry.values, record, shopId = entry.shopId, replaces = entry.id))
         entry.record?.let { return open(it) }
-        launch { l -> open(checkNotNull(l.find(row.key).find { it.key == row.key }).copy(rowVersion = row.rowVersion, hash = row.seenHash)) }
+        launch { l -> open(checkNotNull(l.find(row.key).find { it.row.key == row.key }).row.copy(rowVersion = row.rowVersion, hash = row.seenHash)) }
     }
 
     /** Asks about an entry that nobody knows about, with the number that it always had. */
     fun ask(entry: Mine) { launch { it.ask(entry.id) } }
-    fun sendHeld(entry: Mine) { trouble = if (line.sendHeld(entry.id)) null else Trouble.Failed; if (trouble == null) parts.sent(entry.id) }
-    fun throwAway(entry: Mine) { line.throwAway(entry.id); fresh() }
+    fun sendHeld(entry: Mine) { trouble = if (line.sendHeld(entry.id)) null else Trouble.Failed; if (trouble == null) onSent(entry.id) }
+    fun throwAway(entry: Mine) { launch { it.throwAway(entry.id); another() } }
 
-    fun tryAgain(entry: Mine) { if (!entry.mayChange) return; numbers.start(); post(entry.copy(id = numbers.save(), noted = null, taken = false), again = true) }
-    fun keepMine(entry: Mine) { launch { l -> shown = l.keepMine(entry) } }
-    fun note(entry: Mine, noted: String) = line.note(entry, noted)
-    suspend fun previewUndo(id: String): UndoPreview? = run { it.previewUndo(id) }
-    suspend fun undo(preview: UndoPreview): String? = run { it.undo(preview) }
-    suspend fun find(query: String): List<RecordRow>? = run { it.find(query) }
-
-    fun paste(message: String, reader: Reader) {
-        val found = paste(parts.form.copy(fields = fields), message, reader)
-        val filled = found.boxes.filterValues { it.value.isNotEmpty() }
-        draft = draft.copy(values = draft.values + filled.mapValues { it.value.value }, unsure = filled.filterValues { it.confidence != Confidence.Sure }.keys)
-        unused = found.unused
+    /** The same words under a new number. The shop is asked first. When it knows the number, the person has to say that they want it twice. */
+    fun tryAgain(entry: Mine) {
+        if (!entry.mayChange) return
+        launch { l ->
+            if (!l.isThere(entry.id)) again(entry)
+            // The answer can have settled it. Then there is nothing to try again.
+            else if (shown == entry.id && isOpen(entry.id)) mayDouble = true
+        }
+    }
+    /** The person saw the warning. */
+    fun typeTwice(entry: Mine) {
+        if (!mayDouble || !entry.mayChange || !isOpen(entry.id)) return
+        mayDouble = false
+        again(entry)
+    }
+    private fun isOpen(id: String) = line.news.value.said(id).status.say.let { it == Say.Unsure || it == Say.SetAside }
+    private fun again(entry: Mine) {
+        if (shown != entry.id) return
+        // Written by an older app that did not ask for a box that 1994 needs. So the words go into the form, with that box asking.
+        missing(entry, form, program)?.let { key ->
+            fresh(DraftEntry(entry.record?.values.orEmpty() + entry.values, entry.record, shopId = entry.shopId))
+            ask = Ask(key = key, n = ask.n + 1)
+            return
+        }
+        numbers.start()
+        post(entry.copy(id = numbers.save(), noted = null, taken = false, last = null, lastAt = null, replaces = null, over = null))
     }
 
-    private companion object { const val HELD = "held" }
+    /** A shop of one's own. When something of the shop before would go away, nothing happens until the person has seen what. */
+    fun openShop() = go(null, taking = true)
+    /** The person has seen what goes. taking = the words in the form come along. */
+    fun lose(agreed: Leaving, taking: Boolean) { wouldLose = null; go(agreed, taking) }
+    private fun go(agreed: Leaving?, taking: Boolean) {
+        if (!over) return line.again()
+        launch { l ->
+            // Words that belong to no shop yet go along by themselves.
+            val now = checkNotNull(leaving()) { "It cannot be counted" }.let { if (draft.shopId == null) it.copy(writing = Writing.Nothing) else it }
+            if (agreed?.let(now::exceeds) ?: !now.isNone) { wouldLose = now; return@launch }
+            val takes = taking && draft.row == null
+            if (takes && !draft.isEmpty && !hold()) return@launch
+            try { l.openAnother(now.stake, takes) } catch (e: WouldLose) { wouldLose = Leaving(e.stake, writing); return@launch }
+            // The change of shop wrote the draft too, in the same step.
+            shown = null
+            if (takes && !draft.isEmpty) draft = draft.copy(shopId = l.shopId, replaces = null) else { stored = false; fresh() }
+        }
+    }
+
+    /** The person said yes to the question before a phone goes into the shop of somebody else. False = more would go than they saw, so it is asked again. */
+    suspend fun join(invitation: String, sendLoose: Boolean, agreed: Leaving): Boolean {
+        if (checkNotNull(leaving()) { "It cannot be counted" }.exceeds(agreed)) return false
+        try { line.join(invitation, sendLoose, agreed.stake) } catch (_: WouldLose) { return false }
+        stored = false
+        fresh()
+        return true
+    }
+
+    fun keepMine(entry: Mine) { launch { l -> shown = l.keepMine(entry) } }
+    fun note(entry: Mine, noted: String) { launch { it.note(entry, noted) } }
+    suspend fun previewUndo(id: String): UndoPreview? = run { it.previewUndo(id) }
+    suspend fun undo(preview: UndoPreview): String? = run { it.undo(preview) }
+    suspend fun find(query: String): List<Found>? = run { it.find(query) }
+
+    fun paste(message: String, reader: Reader) {
+        val found = paste(form.copy(fields = fields), message, reader)
+        val filled = found.boxes.filterValues { it.value.isNotEmpty() }
+        draft = begun().let { it.copy(values = it.values + filled.mapValues { box -> box.value.value }, unsure = filled.filterValues { box -> box.confidence != Confidence.Sure }.keys) }
+        unused = found.unused
+    }
 }

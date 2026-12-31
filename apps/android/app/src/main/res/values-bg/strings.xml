@@ -71,6 +71,10 @@
     <string name="formCustomer">Нов клиент</string>
     <string name="found">Във файла</string>
     <string name="full">Всички компютри са заети.</string>
+    <string name="goesAsk">Да се напусне ли този магазин?</string>
+    <string name="goesDraft">Това, което пишете сега, ще бъде изтрито.</string>
+    <string name="goesRefused">Отказани от магазина: %1$s. Ще бъдат изтрити.</string>
+    <string name="goesUnknown">Изпратени, но без отговор: %1$s. Този телефон ще ги забрави.</string>
     <string name="hidden">Скрити на екрана (%1$s)</string>
     <string name="idle">Готово</string>
     <string name="ifLost">Ако телефонът се изгуби, губи се и това.</string>
@@ -81,6 +85,7 @@
     <string name="joinNameless">Кодът не казва кой е магазинът. Влезте само ако знаете кой го е направил.</string>
     <string name="joinNew">Новите записи отсега нататък отиват в другия магазин.</string>
     <string name="joinedShop">Магазин %1$s, с покана</string>
+    <string name="keepDraft">Запази това, което пиша</string>
     <string name="keyboardLost">Връзката прекъсна. Първо погледнете стария екран.</string>
     <string name="keyboardNo">Този телефон не може да бъде клавиатура.</string>
     <string name="keyboard_taken">Клавиатурата е заета</string>
@@ -141,6 +146,9 @@
     <string name="settings">Настройки</string>
     <string name="shown">На екрана</string>
     <string name="tooOld">Приложението е твърде старо. Обновете го.</string>
+    <string name="twiceAsk">Да се въведе ли още веднъж?</string>
+    <string name="twiceButton">Въведи отново</string>
+    <string name="twiceHint">Може вече да е там. Тогава ще е там два пъти.</string>
     <string name="typed">Въведено</string>
     <string name="typing">Старата програма пише</string>
     <string name="typingYear">%1$s пише</string>

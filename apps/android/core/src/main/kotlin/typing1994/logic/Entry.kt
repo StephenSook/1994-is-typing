@@ -21,11 +21,22 @@ import typing1994.contract.*
     val shopId: String? = null,
     /** The person said No to sending it to the shop of somebody else. It stays here until they send it or throw it away. */
     val held: Boolean = false,
-    /** A shop answered that it has this entry. */
+    /** Written by the first app only: a shop answered that it has this entry. Now `last` says it. */
     val taken: Boolean = false,
     /** The whole record as it stood when the person opened it. So "Change it" stays a change of that record. */
     val record: RecordRow? = null,
+    /** The last thing the shop said about it, and when. It is never shown as the present state. */
+    val last: JobInSnapshot? = null,
+    val lastAt: Long? = null,
+    /** The refused entry whose words the person took up again in this one. It makes room for this one in the same step. */
+    val replaces: String? = null,
+    /** The entry that this one takes back or insists on. So a second tap finds the first try, also under another number. */
+    val over: String? = null,
 ) {
+    /** Some shop spoke about it. */
+    val known get() = last != null || taken
+    /** With the newest thing the shop said, as far as its own evidence agrees with these words. The highest version stays, whatever comes late. */
+    fun heard(job: JobInSnapshot, at: Long): Mine = latest(last, job.believed(this)).let { if (it == last) this else copy(last = it, lastAt = at) }
     /** Only what the person wrote in the form can go back into it, or go out once more. Taking back an entry is no such thing. */
     val mayChange get() = kind == JobKind.Add || kind == JobKind.Edit && row != null
 }
@@ -39,7 +50,7 @@ fun bodyOf(e: Mine, shopId: String, deviceId: String) = Job(
     formId = e.formId, formVersion = e.formVersion, values = e.send, editsRow = e.row,
 )
 
-@Serializable data class DraftEntry(val values: Vals = emptyMap(), val row: RecordRow? = null, val unsure: Set<String> = emptySet(), /** The shop that the record is of. */ val shopId: String? = null) {
+@Serializable data class DraftEntry(val values: Vals = emptyMap(), val row: RecordRow? = null, val unsure: Set<String> = emptySet(), /** The shop where the record is, or where these words were written. Null = there was none. */ val shopId: String? = null, /** The refused entry whose words these were. */ val replaces: String? = null) {
     val isEmpty get() = row == null && values.values.none { it.isNotEmpty() }
 }
 
@@ -81,7 +92,7 @@ fun ready(draft: DraftEntry, form: Form, fields: List<Field>, checks: Map<String
         send[f.key] = checks.getValue(f.key).send.orEmpty()
     }
     if (draft.row != null && send.isEmpty()) return Same
-    return Go(Mine(id, if (draft.row == null) JobKind.Add else JobKind.Edit, form.id, form.version, values, send, draft.row?.let { EditsRow(it.key, it.rowVersion, it.hash) }, shopId = draft.shopId.takeIf { draft.row != null }, record = draft.row))
+    return Go(Mine(id, if (draft.row == null) JobKind.Add else JobKind.Edit, form.id, form.version, values, send, draft.row?.let { EditsRow(it.key, it.rowVersion, it.hash) }, shopId = draft.shopId, record = draft.row, replaces = draft.replaces))
 }
 
 /** Keeps one number for one intent. A second tap on Save sends the same job, a new intent gets a new number. */
@@ -113,7 +124,9 @@ fun dateTyped(before: String, now: String, order: String): String {
 /** Digits of any script as 0 to 9. A Persian or an Arabic keyboard has its own, and the old program does not know them. */
 fun latinDigits(text: String) = lettersOf(text).joinToString("") { c ->
     val code = c.codePointAt(0)
-    if (Character.getType(code) == Character.DECIMAL_DIGIT_NUMBER.toInt()) "${Character.digit(code, 10)}" else c
+    // One that this Android does not know stays as it is, and the check of the box refuses it.
+    val digit = if (Character.getType(code) == Character.DECIMAL_DIGIT_NUMBER.toInt()) Character.digit(code, 10) else -1
+    if (digit in 0..9) "$digit" else c
 }
 
 enum class Keys { Text, Numeric, Phone, Decimal }
@@ -165,39 +178,4 @@ fun stillToCome(mine: String, typed: String): String {
         else if (at < letters.size && !counts(letters[at])) at++
     }
     return letters.drop(at).joinToString("")
-}
-
-// ---------- the checks behind Saved ----------
-
-private fun onlyLetters(text: String) = lettersOf(text).filter(::counts).joinToString("")
-/** The old screen may put a box into its own pattern. The letters and numbers must be the same ones. */
-fun shownRight(b: ReceiptField) = b.asked != null && b.shown != null && onlyLetters(b.shown) == onlyLetters(b.asked)
-fun foundRight(b: ReceiptField) = b.asked != null && b.found == b.asked
-
-/**
- * Does the receipt itself say what "Saved" says? For an entry of this phone it must also hold the very words that this phone sent under
- * this number. A receipt whose words are hidden from this phone can only be held against what it does carry.
- */
-fun agrees(r: ReceiptView, entry: Mine?): Boolean {
-    if (r.kind != JobKind.Add && r.kind != JobKind.Edit) return true
-    if (r.rowsBefore != null && r.rowsAfter != null && r.rowsAfter != r.rowsBefore + if (r.kind == JobKind.Add) 1 else 0) return false
-    if (r.hidden) return r.fields.all { it.asked == null || it.found == null || foundRight(it) }
-    if (r.fields.isEmpty() || !r.fields.all { foundRight(it) && (it.notSeenOnScreen == true || shownRight(it)) }) return false
-    if (entry == null || entry.kind != r.kind) return entry == null
-    return entry.send.all { (key, value) -> r.fields.any { it.key == key && it.asked == value } }
-}
-
-/** What may be believed of a job. Saved without evidence that agrees is an open question, and never a success. */
-fun JobInSnapshot.believed(entry: Mine?): JobInSnapshot = if (state == JobState.Saved && receipt != null && !agrees(receipt, entry)) copy(state = JobState.Unsure) else this
-
-/** The checks, from the receipt and nothing else. added is null when the rows were not counted. */
-data class Checks(val shown: Int, val shownOf: Int, val hidden: Int, val found: Int, val of: Int, val added: Long?, val rowsRight: Boolean) {
-    val screenRight get() = shown == shownOf && of > 0
-    val fileRight get() = found == of && of > 0
-}
-fun checksOf(r: ReceiptView): Checks {
-    val seen = r.fields.filter { it.notSeenOnScreen != true }
-    val (before, after) = r.rowsBefore to r.rowsAfter
-    val added = if (before == null || after == null) null else after - before
-    return Checks(seen.count(::shownRight), seen.size, r.fields.size - seen.size, r.fields.count(::foundRight), r.fields.size, added, added == if (r.kind == JobKind.Add) 1L else 0L)
 }

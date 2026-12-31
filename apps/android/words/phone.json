@@ -28,7 +28,15 @@
   "scanInvitation": "This is an invitation, not a value for this box.",
   "scanNoInvitation": "This is not an invitation.",
   "joinedShop": "Joined shop {shop}",
-  "code": "Code"
+  "code": "Code",
+  "goesUnknown": "Sent, but no answer: {count}. This phone will forget them.",
+  "goesRefused": "Refused by the shop: {count}. They will be deleted.",
+  "goesDraft": "What you are writing will be deleted.",
+  "goesAsk": "Leave this shop?",
+  "keepDraft": "Keep what I am writing",
+  "twiceAsk": "Type it in once more?",
+  "twiceHint": "It may be there already. Then it would be there twice.",
+  "twiceButton": "Type it in again"
  },
  "pt-BR": {
   "settings": "Configurações",
@@ -59,7 +67,15 @@
   "scanInvitation": "Isto é um convite, não um valor para este campo.",
   "scanNoInvitation": "Isto não é um convite.",
   "joinedShop": "Na loja {shop}, por convite",
-  "code": "Código"
+  "code": "Código",
+  "goesUnknown": "Enviados, mas sem resposta: {count}. Este telefone vai esquecê-los.",
+  "goesRefused": "Recusados pela loja: {count}. Serão apagados.",
+  "goesDraft": "O que você está escrevendo será apagado.",
+  "goesAsk": "Sair desta loja?",
+  "keepDraft": "Manter o que estou escrevendo",
+  "twiceAsk": "Digitar mais uma vez?",
+  "twiceHint": "Talvez já esteja lá. Então ficaria lá duas vezes.",
+  "twiceButton": "Digitar de novo"
  },
  "es": {
   "settings": "Ajustes",
@@ -90,7 +106,15 @@
   "scanInvitation": "Esto es una invitación, no un valor para esta casilla.",
   "scanNoInvitation": "Esto no es una invitación.",
   "joinedShop": "En la tienda {shop}, por invitación",
-  "code": "Código"
+  "code": "Código",
+  "goesUnknown": "Enviados, pero sin respuesta: {count}. Este teléfono los olvidará.",
+  "goesRefused": "Rechazados por la tienda: {count}. Se eliminarán.",
+  "goesDraft": "Lo que está escribiendo se eliminará.",
+  "goesAsk": "¿Salir de esta tienda?",
+  "keepDraft": "Conservar lo que escribo",
+  "twiceAsk": "¿Teclearlo una vez más?",
+  "twiceHint": "Puede que ya esté ahí. Entonces estaría dos veces.",
+  "twiceButton": "Teclearlo otra vez"
  },
  "fr": {
   "settings": "Réglages",
@@ -121,7 +145,15 @@
   "scanInvitation": "C'est une invitation, pas une valeur pour cette case.",
   "scanNoInvitation": "Ce n'est pas une invitation.",
   "joinedShop": "Magasin {shop}, sur invitation",
-  "code": "Code"
+  "code": "Code",
+  "goesUnknown": "Envoyés, mais sans réponse : {count}. Ce téléphone les oubliera.",
+  "goesRefused": "Refusés par la boutique : {count}. Ils seront supprimés.",
+  "goesDraft": "Ce que vous écrivez sera supprimé.",
+  "goesAsk": "Quitter cette boutique ?",
+  "keepDraft": "Garder ce que j'écris",
+  "twiceAsk": "Le saisir encore une fois ?",
+  "twiceHint": "Il y est peut-être déjà. Il y serait alors deux fois.",
+  "twiceButton": "Le saisir à nouveau"
  },
  "de": {
   "settings": "Einstellungen",
@@ -152,7 +184,15 @@
   "scanInvitation": "Das ist eine Einladung, kein Wert für dieses Feld.",
   "scanNoInvitation": "Das ist keine Einladung.",
   "joinedShop": "Laden {shop}, per Einladung",
-  "code": "Code"
+  "code": "Code",
+  "goesUnknown": "Gesendet, aber ohne Antwort: {count}. Dieses Handy vergisst sie.",
+  "goesRefused": "Vom Laden abgelehnt: {count}. Sie werden gelöscht.",
+  "goesDraft": "Was Sie gerade schreiben, wird gelöscht.",
+  "goesAsk": "Diesen Laden verlassen?",
+  "keepDraft": "Behalten, was ich schreibe",
+  "twiceAsk": "Noch einmal eintippen?",
+  "twiceHint": "Vielleicht steht es schon da. Dann stünde es zweimal da.",
+  "twiceButton": "Nochmals eintippen"
  },
  "it": {
   "settings": "Impostazioni",
@@ -183,7 +223,15 @@
   "scanInvitation": "Questo è un invito, non un valore per questa casella.",
   "scanNoInvitation": "Questo non è un invito.",
   "joinedShop": "Nel negozio {shop}, su invito",
-  "code": "Codice"
+  "code": "Codice",
+  "goesUnknown": "Inviati, ma senza risposta: {count}. Questo telefono li dimenticherà.",
+  "goesRefused": "Rifiutati dal negozio: {count}. Saranno eliminati.",
+  "goesDraft": "Quello che stai scrivendo sarà eliminato.",
+  "goesAsk": "Lasciare questo negozio?",
+  "keepDraft": "Tieni quello che scrivo",
+  "twiceAsk": "Digitarlo ancora una volta?",
+  "twiceHint": "Forse c'è già. Allora ci sarebbe due volte.",
+  "twiceButton": "Digitalo di nuovo"
  },
  "nl": {
   "settings": "Instellingen",
@@ -214,7 +262,15 @@
   "scanInvitation": "Dit is een uitnodiging, geen waarde voor dit vak.",
   "scanNoInvitation": "Dit is geen uitnodiging.",
   "joinedShop": "Winkel {shop}, op uitnodiging",
-  "code": "Code"
+  "code": "Code",
+  "goesUnknown": "Verzonden, maar geen antwoord: {count}. Deze telefoon vergeet ze.",
+  "goesRefused": "Geweigerd door de winkel: {count}. Ze worden verwijderd.",
+  "goesDraft": "Wat u nu schrijft, wordt verwijderd.",
+  "goesAsk": "Deze winkel verlaten?",
+  "keepDraft": "Bewaar wat ik schrijf",
+  "twiceAsk": "Nog een keer intypen?",
+  "twiceHint": "Misschien staat het er al. Dan staat het er twee keer.",
+  "twiceButton": "Opnieuw intypen"
  },
  "pl": {
   "settings": "Ustawienia",
@@ -245,7 +301,15 @@
   "scanInvitation": "To jest zaproszenie, a nie wartość do tego pola.",
   "scanNoInvitation": "To nie jest zaproszenie.",
   "joinedShop": "Sklep {shop}, z zaproszenia",
-  "code": "Kod"
+  "code": "Kod",
+  "goesUnknown": "Wysłane, ale bez odpowiedzi: {count}. Ten telefon o nich zapomni.",
+  "goesRefused": "Odrzucone przez sklep: {count}. Zostaną usunięte.",
+  "goesDraft": "To, co teraz piszesz, zostanie usunięte.",
+  "goesAsk": "Opuścić ten sklep?",
+  "keepDraft": "Zachowaj to, co piszę",
+  "twiceAsk": "Wpisać jeszcze raz?",
+  "twiceHint": "Może już tam jest. Wtedy byłby tam dwa razy.",
+  "twiceButton": "Wpisz ponownie"
  },
  "cs": {
   "settings": "Nastavení",
@@ -276,7 +340,15 @@
   "scanInvitation": "Tohle je pozvánka, ne hodnota pro toto pole.",
   "scanNoInvitation": "Tohle není pozvánka.",
   "joinedShop": "Obchod {shop}, na pozvánku",
-  "code": "Kód"
+  "code": "Kód",
+  "goesUnknown": "Odesláno, ale bez odpovědi: {count}. Tento telefon je zapomene.",
+  "goesRefused": "Odmítnuto obchodem: {count}. Budou smazány.",
+  "goesDraft": "To, co právě píšete, bude smazáno.",
+  "goesAsk": "Opustit tento obchod?",
+  "keepDraft": "Ponechat, co píšu",
+  "twiceAsk": "Zapsat ještě jednou?",
+  "twiceHint": "Možná už tam je. Pak by tam byl dvakrát.",
+  "twiceButton": "Zapsat znovu"
  },
  "hu": {
   "settings": "Beállítások",
@@ -307,7 +379,15 @@
   "scanInvitation": "Ez egy meghívó, nem ennek a mezőnek az értéke.",
   "scanNoInvitation": "Ez nem meghívó.",
   "joinedShop": "{shop} bolt, meghívóval",
-  "code": "Kód"
+  "code": "Kód",
+  "goesUnknown": "Elküldve, de nincs válasz: {count}. Ez a telefon elfelejti őket.",
+  "goesRefused": "A bolt elutasította: {count}. Törlődnek.",
+  "goesDraft": "Amit éppen ír, törlődik.",
+  "goesAsk": "Elhagyja ezt a boltot?",
+  "keepDraft": "Tartsa meg, amit írok",
+  "twiceAsk": "Beírja még egyszer?",
+  "twiceHint": "Lehet, hogy már ott van. Akkor kétszer lenne ott.",
+  "twiceButton": "Beírás újra"
  },
  "tr": {
   "settings": "Ayarlar",
@@ -338,7 +418,15 @@
   "scanInvitation": "Bu bir davet, bu kutu için bir değer değil.",
   "scanNoInvitation": "Bu bir davet değil.",
   "joinedShop": "Dükkân {shop}, davetle",
-  "code": "Kod"
+  "code": "Kod",
+  "goesUnknown": "Gönderildi ama yanıt yok: {count}. Bu telefon onları unutacak.",
+  "goesRefused": "Dükkanın reddettiği: {count}. Silinecekler.",
+  "goesDraft": "Yazmakta olduğunuz şey silinecek.",
+  "goesAsk": "Bu dükkandan ayrılınsın mı?",
+  "keepDraft": "Yazdığım kalsın",
+  "twiceAsk": "Bir kez daha yazılsın mı?",
+  "twiceHint": "Belki zaten oradadır. O zaman iki kez olur.",
+  "twiceButton": "Yeniden yaz"
  },
  "el": {
   "settings": "Ρυθμίσεις",
@@ -369,7 +457,15 @@
   "scanInvitation": "Αυτό είναι πρόσκληση, όχι τιμή για αυτό το πεδίο.",
   "scanNoInvitation": "Αυτό δεν είναι πρόσκληση.",
   "joinedShop": "Κατάστημα {shop}, με πρόσκληση",
-  "code": "Κωδικός"
+  "code": "Κωδικός",
+  "goesUnknown": "Στάλθηκαν, αλλά χωρίς απάντηση: {count}. Αυτό το τηλέφωνο θα τις ξεχάσει.",
+  "goesRefused": "Απορρίφθηκαν από το μαγαζί: {count}. Θα διαγραφούν.",
+  "goesDraft": "Αυτό που γράφετε τώρα θα διαγραφεί.",
+  "goesAsk": "Έξοδος από αυτό το μαγαζί;",
+  "keepDraft": "Να μείνει αυτό που γράφω",
+  "twiceAsk": "Να γραφτεί άλλη μία φορά;",
+  "twiceHint": "Ίσως υπάρχει ήδη. Τότε θα υπήρχε δύο φορές.",
+  "twiceButton": "Γράψτε το ξανά"
  },
  "ru": {
   "settings": "Настройки",
@@ -400,7 +496,15 @@
   "scanInvitation": "Это приглашение, а не значение для этого поля.",
   "scanNoInvitation": "Это не приглашение.",
   "joinedShop": "Магазин {shop}, по приглашению",
-  "code": "Код"
+  "code": "Код",
+  "goesUnknown": "Отправлено, но нет ответа: {count}. Этот телефон их забудет.",
+  "goesRefused": "Отклонено магазином: {count}. Они будут удалены.",
+  "goesDraft": "То, что вы сейчас пишете, будет удалено.",
+  "goesAsk": "Покинуть этот магазин?",
+  "keepDraft": "Оставить то, что я пишу",
+  "twiceAsk": "Ввести ещё раз?",
+  "twiceHint": "Возможно, запись уже там. Тогда она будет там дважды.",
+  "twiceButton": "Ввести снова"
  },
  "uk": {
   "settings": "Налаштування",
@@ -431,7 +535,15 @@
   "scanInvitation": "Це запрошення, а не значення для цього поля.",
   "scanNoInvitation": "Це не запрошення.",
   "joinedShop": "Крамниця {shop}, за запрошенням",
-  "code": "Код"
+  "code": "Код",
+  "goesUnknown": "Надіслано, але немає відповіді: {count}. Цей телефон їх забуде.",
+  "goesRefused": "Відхилено крамницею: {count}. Їх буде видалено.",
+  "goesDraft": "Те, що ви зараз пишете, буде видалено.",
+  "goesAsk": "Залишити цю крамницю?",
+  "keepDraft": "Залишити те, що я пишу",
+  "twiceAsk": "Ввести ще раз?",
+  "twiceHint": "Можливо, запис уже там. Тоді він буде там двічі.",
+  "twiceButton": "Ввести знову"
  },
  "bg": {
   "settings": "Настройки",
@@ -462,7 +574,15 @@
   "scanInvitation": "Това е покана, а не стойност за това поле.",
   "scanNoInvitation": "Това не е покана.",
   "joinedShop": "Магазин {shop}, с покана",
-  "code": "Код"
+  "code": "Код",
+  "goesUnknown": "Изпратени, но без отговор: {count}. Този телефон ще ги забрави.",
+  "goesRefused": "Отказани от магазина: {count}. Ще бъдат изтрити.",
+  "goesDraft": "Това, което пишете сега, ще бъде изтрито.",
+  "goesAsk": "Да се напусне ли този магазин?",
+  "keepDraft": "Запази това, което пиша",
+  "twiceAsk": "Да се въведе ли още веднъж?",
+  "twiceHint": "Може вече да е там. Тогава ще е там два пъти.",
+  "twiceButton": "Въведи отново"
  },
  "sr": {
   "settings": "Подешавања",
@@ -493,7 +613,15 @@
   "scanInvitation": "Ово је позивница, а не вредност за ово поље.",
   "scanNoInvitation": "Ово није позивница.",
   "joinedShop": "Радња {shop}, по позивници",
-  "code": "Кôд"
+  "code": "Кôд",
+  "goesUnknown": "Послато, али без одговора: {count}. Овај телефон ће их заборавити.",
+  "goesRefused": "Радња је одбила: {count}. Биће обрисано.",
+  "goesDraft": "То што сада пишете биће обрисано.",
+  "goesAsk": "Напустити ову радњу?",
+  "keepDraft": "Задржи то што пишем",
+  "twiceAsk": "Унети још једном?",
+  "twiceHint": "Можда је већ тамо. Онда би био тамо двапут.",
+  "twiceButton": "Унеси поново"
  },
  "he": {
   "settings": "הגדרות",
@@ -524,7 +652,15 @@
   "scanInvitation": "זו הזמנה, לא ערך לשדה הזה.",
   "scanNoInvitation": "זו לא הזמנה.",
   "joinedShop": "חנות {shop}, לפי הזמנה",
-  "code": "קוד"
+  "code": "קוד",
+  "goesUnknown": "נשלחו, אבל אין תשובה: {count}. הטלפון הזה ישכח אותם.",
+  "goesRefused": "נדחו על ידי החנות: {count}. הם יימחקו.",
+  "goesDraft": "מה שנכתב עכשיו יימחק.",
+  "goesAsk": "לעזוב את החנות הזאת?",
+  "keepDraft": "לשמור את מה שאני כותב",
+  "twiceAsk": "להקליד עוד פעם?",
+  "twiceHint": "אולי זה כבר שם. אז זה יופיע שם פעמיים.",
+  "twiceButton": "להקליד שוב"
  },
  "ar": {
   "settings": "الإعدادات",
@@ -555,7 +691,15 @@
   "scanInvitation": "هذه دعوة، وليست قيمة لهذه الخانة.",
   "scanNoInvitation": "هذه ليست دعوة.",
   "joinedShop": "المتجر {shop}، بدعوة",
-  "code": "الرمز"
+  "code": "الرمز",
+  "goesUnknown": "أُرسلت لكن بلا رد: {count}. سينساها هذا الهاتف.",
+  "goesRefused": "رفضها المتجر: {count}. ستُحذف.",
+  "goesDraft": "سيُحذف ما تكتبه الآن.",
+  "goesAsk": "مغادرة هذا المتجر؟",
+  "keepDraft": "احتفظ بما أكتبه",
+  "twiceAsk": "إدخاله مرة أخرى؟",
+  "twiceHint": "ربما هو موجود بالفعل. عندها سيكون هناك مرتين.",
+  "twiceButton": "أدخله مجددًا"
  },
  "fa": {
   "settings": "تنظیمات",
@@ -586,7 +730,15 @@
   "scanInvitation": "این یک دعوت است، نه مقداری برای این خانه.",
   "scanNoInvitation": "این دعوت نیست.",
   "joinedShop": "مغازه {shop}، با دعوت",
-  "code": "کد"
+  "code": "کد",
+  "goesUnknown": "ارسال شده ولی بی‌پاسخ: {count}. این تلفن آن‌ها را فراموش می‌کند.",
+  "goesRefused": "فروشگاه نپذیرفت: {count}. حذف می‌شوند.",
+  "goesDraft": "آنچه اکنون می‌نویسید حذف می‌شود.",
+  "goesAsk": "این فروشگاه را ترک می‌کنید؟",
+  "keepDraft": "نوشته‌ام را نگه دار",
+  "twiceAsk": "یک بار دیگر وارد شود؟",
+  "twiceHint": "شاید از قبل آنجا باشد. آن وقت دو بار آنجا خواهد بود.",
+  "twiceButton": "دوباره وارد کن"
  },
  "hi": {
   "settings": "सेटिंग",
@@ -617,6 +769,14 @@
   "scanInvitation": "यह एक न्योता है, इस खाने के लिए मान नहीं।",
   "scanNoInvitation": "यह न्योता नहीं है।",
   "joinedShop": "दुकान {shop}, न्योते से",
-  "code": "कोड"
+  "code": "कोड",
+  "goesUnknown": "भेजे गए, पर जवाब नहीं: {count}. यह फ़ोन इन्हें भूल जाएगा।",
+  "goesRefused": "दुकान ने मना किया: {count}. ये मिटा दिए जाएँगे।",
+  "goesDraft": "आप अभी जो लिख रहे हैं वह मिटा दिया जाएगा।",
+  "goesAsk": "यह दुकान छोड़ें?",
+  "keepDraft": "मेरा लिखा हुआ रखें",
+  "twiceAsk": "एक बार और टाइप करें?",
+  "twiceHint": "शायद यह पहले से वहाँ है। तब यह वहाँ दो बार होगा।",
+  "twiceButton": "फिर से टाइप करें"
  }
 }

@@ -73,6 +73,10 @@
     <string name="formCustomer">Новий клієнт</string>
     <string name="found">У файлі</string>
     <string name="full">Усі комп\'ютери зайняті.</string>
+    <string name="goesAsk">Залишити цю крамницю?</string>
+    <string name="goesDraft">Те, що ви зараз пишете, буде видалено.</string>
+    <string name="goesRefused">Відхилено крамницею: %1$s. Їх буде видалено.</string>
+    <string name="goesUnknown">Надіслано, але немає відповіді: %1$s. Цей телефон їх забуде.</string>
     <string name="hidden">Приховано на екрані (%1$s)</string>
     <string name="idle">Готово</string>
     <string name="ifLost">Якщо телефон загубиться, це теж зникне.</string>
@@ -83,6 +87,7 @@
     <string name="joinNameless">Код не каже, яка це крамниця. Приєднуйтеся, лише якщо знаєте, хто його створив.</string>
     <string name="joinNew">Нові записи відтепер ітимуть до іншої крамниці.</string>
     <string name="joinedShop">Крамниця %1$s, за запрошенням</string>
+    <string name="keepDraft">Залишити те, що я пишу</string>
     <string name="keyboardLost">Зв\'язок перервався. Спершу погляньте на старий екран.</string>
     <string name="keyboardNo">Цей телефон не може бути клавіатурою.</string>
     <string name="keyboard_taken">Клавіатура зайнята</string>
@@ -145,6 +150,9 @@
     <string name="settings">Налаштування</string>
     <string name="shown">На екрані</string>
     <string name="tooOld">Застосунок застарів. Оновіть його.</string>
+    <string name="twiceAsk">Ввести ще раз?</string>
+    <string name="twiceButton">Ввести знову</string>
+    <string name="twiceHint">Можливо, запис уже там. Тоді він буде там двічі.</string>
     <string name="typed">Введено</string>
     <string name="typing">Стара програма друкує</string>
     <string name="typingYear">%1$s друкує</string>

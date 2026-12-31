@@ -73,6 +73,10 @@
     <string name="formCustomer">Nový zákazník</string>
     <string name="found">V souboru</string>
     <string name="full">Všechny počítače jsou obsazené.</string>
+    <string name="goesAsk">Opustit tento obchod?</string>
+    <string name="goesDraft">To, co právě píšete, bude smazáno.</string>
+    <string name="goesRefused">Odmítnuto obchodem: %1$s. Budou smazány.</string>
+    <string name="goesUnknown">Odesláno, ale bez odpovědi: %1$s. Tento telefon je zapomene.</string>
     <string name="hidden">Na obrazovce skryto (%1$s)</string>
     <string name="idle">Připraveno</string>
     <string name="ifLost">Když se telefon ztratí, ztratí se i toto.</string>
@@ -83,6 +87,7 @@
     <string name="joinNameless">Kód neříká, který obchod to je. Připoj se, jen když víš, kdo ho vytvořil.</string>
     <string name="joinNew">Nové záznamy půjdou odteď do druhého obchodu.</string>
     <string name="joinedShop">Obchod %1$s, na pozvánku</string>
+    <string name="keepDraft">Ponechat, co píšu</string>
     <string name="keyboardLost">Spojení se přerušilo. Nejdřív se podívejte na starou obrazovku.</string>
     <string name="keyboardNo">Tento telefon nemůže sloužit jako klávesnice.</string>
     <string name="keyboard_taken">Klávesnice obsazena</string>
@@ -145,6 +150,9 @@
     <string name="settings">Nastavení</string>
     <string name="shown">Na obrazovce</string>
     <string name="tooOld">Tato aplikace je příliš stará. Aktualizujte ji.</string>
+    <string name="twiceAsk">Zapsat ještě jednou?</string>
+    <string name="twiceButton">Zapsat znovu</string>
+    <string name="twiceHint">Možná už tam je. Pak by tam byl dvakrát.</string>
     <string name="typed">Zapsáno</string>
     <string name="typing">Starý program píše</string>
     <string name="typingYear">%1$s píše</string>

@@ -71,6 +71,10 @@
     <string name="formCustomer">مشتری جدید</string>
     <string name="found">محتوای پرونده</string>
     <string name="full">همه رایانه‌ها مشغولند.</string>
+    <string name="goesAsk">این فروشگاه را ترک می‌کنید؟</string>
+    <string name="goesDraft">آنچه اکنون می‌نویسید حذف می‌شود.</string>
+    <string name="goesRefused">فروشگاه نپذیرفت: %1$s. حذف می‌شوند.</string>
+    <string name="goesUnknown">ارسال شده ولی بی‌پاسخ: %1$s. این تلفن آن‌ها را فراموش می‌کند.</string>
     <string name="hidden">پنهان روی صفحه (%1$s)</string>
     <string name="idle">آماده</string>
     <string name="ifLost">اگر گوشی گم شود، این هم گم می‌شود.</string>
@@ -81,6 +85,7 @@
     <string name="joinNameless">کد نمی‌گوید کدام مغازه است. فقط اگر می‌دانید چه کسی آن را ساخته بپیوندید.</string>
     <string name="joinNew">از این پس ورودی‌های تازه به مغازه دیگر می‌روند.</string>
     <string name="joinedShop">مغازه %1$s، با دعوت</string>
+    <string name="keepDraft">نوشته‌ام را نگه دار</string>
     <string name="keyboardLost">اتصال قطع شد. اول به صفحه قدیمی نگاه کنید.</string>
     <string name="keyboardNo">این گوشی نمی‌تواند صفحه‌کلید باشد.</string>
     <string name="keyboard_taken">صفحه‌کلید در دست دیگری است</string>
@@ -141,6 +146,9 @@
     <string name="settings">تنظیمات</string>
     <string name="shown">صفحه نشان می‌دهد</string>
     <string name="tooOld">این برنامه خیلی قدیمی است. آن را به‌روز کنید.</string>
+    <string name="twiceAsk">یک بار دیگر وارد شود؟</string>
+    <string name="twiceButton">دوباره وارد کن</string>
+    <string name="twiceHint">شاید از قبل آنجا باشد. آن وقت دو بار آنجا خواهد بود.</string>
     <string name="typed">تایپ شد</string>
     <string name="typing">برنامه قدیمی در حال تایپ است</string>
     <string name="typingYear">برنامه %1$s در حال تایپ است</string>

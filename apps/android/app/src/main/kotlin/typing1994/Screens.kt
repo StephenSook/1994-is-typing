@@ -52,7 +52,7 @@ import androidx.compose.ui.unit.dp
 import java.util.Locale
 import kotlinx.coroutines.launch
 import typing1994.contract.JobKind
-import typing1994.contract.RecordRow
+import typing1994.logic.Found
 import typing1994.logic.Link
 import typing1994.logic.Now
 
@@ -79,7 +79,7 @@ fun FindScreen(now: Now, onBack: () -> Unit) {
     val focus = remember { FocusRequester() }
     val keyboard = LocalFocusManager.current
     var query by rememberSaveable { mutableStateOf("") }
-    var rows by remember { mutableStateOf<List<RecordRow>?>(null) }
+    var rows by remember { mutableStateOf<List<Found>?>(null) }
     var busy by remember { mutableStateOf(false) }
     // The box that names a record: the first one that must be filled in.
     val name = (parts.phone.fields.find { it.box.required } ?: parts.phone.fields.first()).key
@@ -102,7 +102,8 @@ fun FindScreen(now: Now, onBack: () -> Unit) {
             if (rows?.isEmpty() == true) Say(words.t(R.string.findNone), modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }, colour = LocalLook.current.muted)
             if (parts.phone.trouble != null) Say(words.t(R.string.didNotWork), colour = LocalLook.current.stop)
         }
-        rows.orEmpty().take(20).forEach { row -> GoRow(row.values[name] ?: row.key, row.key) { parts.phone.open(row); onBack() } }
+        // What was found in another shop is of no use in this one.
+        rows.orEmpty().filter { it.shopId == now.shopId }.take(20).forEach { found -> GoRow(found.row.values[name] ?: found.row.key, found.row.key) { parts.phone.open(found); onBack() } }
     }
 }
 
@@ -136,7 +137,7 @@ fun HistoryScreen(now: Now, onBack: () -> Unit) {
         if (now.mine.isEmpty()) Say(words.t(R.string.nothing), modifier = Modifier.padding(20.dp), colour = LocalLook.current.muted)
         for (m in now.mine) {
             val name = m.values.values.firstOrNull { it.isNotEmpty() } ?: words.t(if (m.kind == JobKind.Undo) R.string.buttonUndo else R.string.editing)
-            GoRow(name, words.told(now, m.id, parts.program).title) { parts.phone.show(m.id); onBack() }
+            GoRow(name, words.told(now, m.id, parts.program).let { it.was ?: it.title }) { parts.phone.show(m.id); onBack() }
         }
     }
 }
@@ -149,6 +150,8 @@ fun SettingsScreen(now: Now, onGo: (Page) -> Unit, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     var asked by rememberSaveable { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
+    // Null = the phone cannot count what would go. Then nothing is deleted.
+    val goes = parts.phone.everything(now)
     Screen(words.t(R.string.settings), onBack) {
         GoRow(words.t(R.string.language), ownName(words.locale)) { onGo(Page.Language) }
         if (parts.connected) GoRow(words.t(R.string.join)) { onGo(Page.Join) }
@@ -156,13 +159,13 @@ fun SettingsScreen(now: Now, onGo: (Page) -> Unit, onBack: () -> Unit) {
         Column(Modifier.fillMaxWidth().background(look.stopSoft).padding(20.dp), Arrangement.spacedBy(12.dp)) {
             Say(words.t(R.string.deleteAsk), Type.answer, colour = look.stop)
             Say(words.t(R.string.deleteHint))
-            if (now.waiting + now.held > 0) Say(words.t(R.string.leaveUnsent, now.waiting + now.held))
-            if (parts.phone.trouble != null) Say(words.t(R.string.didNotWork), Type.label, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, look.stop)
+            for (line in goes?.let { words.goes(it) }.orEmpty()) Say(line)
+            if (parts.phone.trouble != null || goes == null) Say(words.t(R.string.didNotWork), Type.label, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, look.stop)
             Pair { side ->
                 SecondButton(words.t(R.string.buttonKeep), side, !busy) { asked = false }
-                SecondButton(words.t(R.string.buttonDelete), side, !busy, look.stop) {
+                SecondButton(words.t(R.string.buttonDelete), side, !busy && goes != null, look.stop) {
                     busy = true
-                    scope.launch { try { if (parts.phone.run { parts.deleteEverything(); true } == true) onBack() } finally { busy = false } }
+                    scope.launch { try { if (parts.phone.run { parts.deleteEverything(checkNotNull(goes)); true } == true) onBack() } finally { busy = false } }
                 }
             }
         }

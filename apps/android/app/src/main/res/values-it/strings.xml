@@ -72,6 +72,10 @@
     <string name="formCustomer">Nuovo cliente</string>
     <string name="found">Nel file</string>
     <string name="full">Tutti i computer sono occupati.</string>
+    <string name="goesAsk">Lasciare questo negozio?</string>
+    <string name="goesDraft">Quello che stai scrivendo sarà eliminato.</string>
+    <string name="goesRefused">Rifiutati dal negozio: %1$s. Saranno eliminati.</string>
+    <string name="goesUnknown">Inviati, ma senza risposta: %1$s. Questo telefono li dimenticherà.</string>
     <string name="hidden">Nascosti sullo schermo (%1$s)</string>
     <string name="idle">Pronto</string>
     <string name="ifLost">Se perdi il telefono, perdi anche questo.</string>
@@ -82,6 +86,7 @@
     <string name="joinNameless">Il codice non dice quale negozio è. Entra solo se sai chi l\'ha creato.</string>
     <string name="joinNew">Da ora le nuove voci vanno all\'altro negozio.</string>
     <string name="joinedShop">Nel negozio %1$s, su invito</string>
+    <string name="keepDraft">Tieni quello che scrivo</string>
     <string name="keyboardLost">La connessione si è interrotta. Guarda prima il vecchio schermo.</string>
     <string name="keyboardNo">Questo telefono non può fare da tastiera.</string>
     <string name="keyboard_taken">Tastiera occupata</string>
@@ -143,6 +148,9 @@
     <string name="settings">Impostazioni</string>
     <string name="shown">Sullo schermo</string>
     <string name="tooOld">Questa app è troppo vecchia. Aggiornala.</string>
+    <string name="twiceAsk">Digitarlo ancora una volta?</string>
+    <string name="twiceButton">Digitalo di nuovo</string>
+    <string name="twiceHint">Forse c\'è già. Allora ci sarebbe due volte.</string>
     <string name="typed">Digitato</string>
     <string name="typing">Il vecchio programma scrive</string>
     <string name="typingYear">%1$s scrive</string>

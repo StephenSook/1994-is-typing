@@ -16,6 +16,8 @@ data class Page(
     val jobs: Map<String, JobInSnapshot> = emptyMap(),
     /** Versions of jobs that fell out of the snapshot, so that a late message cannot bring an old state back. */
     val omitted: Map<String, Long> = emptyMap(),
+    /** What the machine said about jobs while a new snapshot was on its way. It is never shown, but its versions count. */
+    val early: Map<String, JobInSnapshot> = emptyMap(),
     val boxes: Map<String, Map<String, BoxPhase>> = emptyMap(),
     val keyboard: KeyboardSaid? = null,
     val power: Power? = null,
@@ -64,7 +66,10 @@ fun receive(page: Page, e: LiveEvent, now: Long): Page {
     val gap = e.seq != base.seq + 1
     val next = base.copy(fence = e.fence, seq = e.seq, lastSignal = now, needFullScreen = base.needFullScreen || gap && base.screen != null)
     if (e is Snapshot) return snapshot(page, next, e)
-    if (base.needSnapshot || gap) return next.copy(needSnapshot = true, needFullScreen = next.needFullScreen || base.screen != null || e is ScreenSaid)
+    if (base.needSnapshot || gap) return next.copy(needSnapshot = true, needFullScreen = next.needFullScreen || base.screen != null || e is ScreenSaid).let { late ->
+        // Nothing is said from it before the snapshot. But its version is known now, so an older snapshot cannot bring back what was before it.
+        if (e !is JobSaid) late else late.copy(early = page.early + (e.id to latest(page.early[e.id], e.job)), omitted = page.omitted + (e.id to maxOf(page.omitted[e.id] ?: 0, e.stateVersion)))
+    }
     return when (e) {
         is Snapshot -> next
         is ScreenSaid -> screenUpdate(next, e)
@@ -94,12 +99,12 @@ fun receive(page: Page, e: LiveEvent, now: Long): Page {
 private fun snapshot(page: Page, next: Page, e: Snapshot): Page {
     if (e.eventNo < page.eventNo || e.headRev < page.headRev) return next.copy(needSnapshot = true)
     val omitted = page.omitted.toMutableMap()
-    for (job in page.jobs.values) omitted[job.id] = job.stateVersion
+    for (job in page.jobs.values) omitted[job.id] = maxOf(omitted[job.id] ?: 0, job.stateVersion)
     val jobs = linkedMapOf<String, JobInSnapshot>()
     for (job in e.jobs) {
         if ((page.omitted[job.id] ?: 0) > job.stateVersion) continue
         jobs[job.id] = latest(jobs[job.id] ?: page.jobs[job.id], job)
         omitted.remove(job.id)
     }
-    return next.copy(headRev = e.headRev, eventNo = e.eventNo, power = e.power, paused = e.paused, lineReason = null, boxes = emptyMap(), jobs = jobs, omitted = omitted, needSnapshot = false)
+    return next.copy(headRev = e.headRev, eventNo = e.eventNo, power = e.power, paused = e.paused, lineReason = null, boxes = emptyMap(), jobs = jobs, omitted = omitted, early = emptyMap(), needSnapshot = false)
 }

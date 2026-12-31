@@ -72,6 +72,10 @@
     <string name="formCustomer">New customer</string>
     <string name="found">File holds</string>
     <string name="full">All computers are busy.</string>
+    <string name="goesAsk">Leave this shop?</string>
+    <string name="goesDraft">What you are writing will be deleted.</string>
+    <string name="goesRefused">Refused by the shop: %1$s. They will be deleted.</string>
+    <string name="goesUnknown">Sent, but no answer: %1$s. This phone will forget them.</string>
     <string name="hidden">Hidden on screen (%1$s)</string>
     <string name="idle">Ready</string>
     <string name="ifLost">If the phone is lost, this is lost too.</string>
@@ -82,6 +86,7 @@
     <string name="joinNameless">The code does not say which shop it is. Join only if you know who made it.</string>
     <string name="joinNew">New entries go to the other shop from now on.</string>
     <string name="joinedShop">Joined shop %1$s</string>
+    <string name="keepDraft">Keep what I am writing</string>
     <string name="keyboardLost">The connection broke. Look at the old screen first.</string>
     <string name="keyboardNo">This phone cannot act as a keyboard.</string>
     <string name="keyboard_taken">Someone has the keyboard</string>
@@ -142,6 +147,9 @@
     <string name="settings">Settings</string>
     <string name="shown">Old screen shows</string>
     <string name="tooOld">This app is too old. Please update it.</string>
+    <string name="twiceAsk">Type it in once more?</string>
+    <string name="twiceButton">Type it in again</string>
+    <string name="twiceHint">It may be there already. Then it would be there twice.</string>
     <string name="typed">Typed</string>
     <string name="typing">The old program is typing</string>
     <string name="typingYear">%1$s is typing</string>
