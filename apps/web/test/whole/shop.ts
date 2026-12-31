@@ -11,6 +11,8 @@ interface Job {
   send: Vals; row?: { key: string; version: number };
   /** The entry that this one takes back, or that it puts over another one. */
   of?: string;
+  /** Another person made it. */
+  others?: boolean;
   receipt?: ReceiptView; reason?: string;
   /** Since which moment the book holds exactly these words, and until when. */
   good: [moment: number, yes: boolean][];
@@ -172,7 +174,7 @@ export class Shop {
   /** Somebody else takes an entry back, from another phone. */
   takenBack(id: string, named = false) {
     if (this.over || [...this.jobs.values()].some((j) => j.kind === 'undo' && j.of === id && j.state !== 'conflict')) return;
-    const job: Job = { id: this.by.uuid(), kind: 'undo', state: 'checking', stateVersion: 3, send: {}, of: id, good: [] };
+    const job: Job = { id: this.by.uuid(), kind: 'undo', state: 'checking', stateVersion: 3, send: {}, of: id, others: true, good: [] };
     this.jobs.set(job.id, job);
     this.takeBack(job);
     // It can name the entry itself too, after the undo.

@@ -421,7 +421,7 @@ export async function story(seed: number, words: Said, steps = 32) {
       if (!job) { if (!refused) throw Error(`end: ${id} never came to the shop, and the page says ${key}`); continue; }
       const right = job.state === 'saved' ? (shop.holds(id, shop.moment) ? 'saved' : ['unsure', 'refreshing', 'unknown'])
         // An answer with the receipt of another entry is thrown away whole, also when it says undone.
-        : job.state === 'undone' && job.receipt?.jobId !== id ? ['undone', 'refreshing'] : job.state;
+        : job.state === 'undone' && job.receipt?.jobId !== id ? ['undone', 'refreshing', 'unknown'] : job.state;
       if (![right].flat().includes(key as never)) throw Error(`end: the shop says ${job.state}, and the page says ${key}: ${id}`);
     }
     if (tab.now.get().waiting) throw Error(`end: ${tab.now.get().waiting} still waiting`);

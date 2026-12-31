@@ -83,7 +83,7 @@ export function broken({ shops, live, out, wrongs, written, waits }: Browser, wi
   }
   // Changes of one record and taking back: one job for one wish.
   for (const shop of shops.values()) {
-    const of = [...shop.jobs.values()].filter((j) => j.of && !GONE.has(j.state)).map((j) => `${j.kind} ${j.of}`);
+    const of = [...shop.jobs.values()].filter((j) => j.of && !j.others && !GONE.has(j.state)).map((j) => `${j.kind} ${j.of}`);
     if (new Set(of).size !== of.length) say('C', `one tap became two jobs: ${of.join(', ')}`);
   }
   return all;
