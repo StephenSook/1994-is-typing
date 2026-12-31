@@ -1,0 +1,223 @@
+//! The two halves together, through the same calls that Swift and Kotlin use. All pictures are drawn, none is from a camera.
+#![allow(clippy::unwrap_used)]
+#[path = "../../../tests/eye/camera.rs"]
+#[allow(dead_code)]
+mod camera;
+#[path = "../../../tests/eye/pages.rs"]
+#[allow(dead_code)]
+mod pages;
+mod program;
+
+use camera::{Camera, face};
+use contract::{GrayImage, Rows};
+use oldscreen::*;
+use pages::{Page, alphabet, page};
+use program::{Program, file, job_json, values};
+use text::Table;
+
+const INKS: [(u8, u8, u8); 7] =
+    [(7, 177, 44), (0x4f, 244, 84), (0x31, 60, 137), (8, 110, 44), (23, 177, 60), (31, 244, 60), (55, 177, 137)];
+
+fn inks() -> Vec<InkLevels> {
+    INKS.iter().map(|&(attribute, foreground, background)| InkLevels { attribute, foreground, background }).collect()
+}
+
+fn letters(table: Table) -> Vec<u8> {
+    // A full block in blue has the same dots as a blue space.
+    alphabet(table).into_iter().filter(|&b| table.picture(b) != Some('█')).collect()
+}
+
+fn reader(table: Table) -> ScreenReader {
+    ScreenReader::new(table.name(), &table.sha_hex(), 25, ShopLetters::Drawn { bytes: letters(table) }, inks()).unwrap()
+}
+
+fn grey(photo: &GrayImage) -> GreyPicture {
+    // Rows of a phone are longer than its picture. What lies behind the picture must not matter.
+    let row = photo.width + 32;
+    let mut bytes = Vec::with_capacity(row * photo.height);
+    for line in photo.pixels.chunks(photo.width) {
+        bytes.extend_from_slice(line);
+        bytes.extend([255; 32]);
+    }
+    GreyPicture { bytes, width: photo.width as u32, height: photo.height as u32, row_length: row as u32 }
+}
+
+fn sccv() -> Session {
+    Session::start(
+        &file("programs/sccv/map.json"),
+        &job_json("old_pc", &values()),
+        WriteMode::OldPc,
+        WalkRules { full_box_moves_on: true, pass_after: vec!["birthday".into()] },
+    )
+    .unwrap()
+}
+
+fn key(press: Press) -> contract::Key {
+    match press {
+        Press::Text { text } => contract::Key::Text(text),
+        Press::Named { key } => contract::Key::Key(serde_json::from_value(key.into()).unwrap()),
+    }
+}
+
+fn photo(old: &Program, seed: u32) -> GrayImage {
+    let (bytes, attrs) = old.page();
+    let p = Page { name: String::new(), rows: Rows::R25, table: program::table(), bytes, attrs };
+    Camera { seed, noise: 2., tilt: 0.4, blur: 0.08, ..Default::default() }.shoot(&p)
+}
+
+/// One whole job: picture, reader, session, key, the program, and again.
+#[test]
+fn one_job_with_only_pictures_in_between() {
+    let (eye, session, mut old) = (reader(program::table()), sccv(), Program::new());
+    let (mut taken, mut keys, mut unsure) = (0, 0, 0);
+    let mut shots: Vec<_> = (0..3).map(|seed| photo(&old, seed)).collect();
+    let end = loop {
+        taken += 1;
+        assert!(taken < 2_000);
+        let seen = eye.look(grey(&shots[taken as usize % 3]), taken).unwrap();
+        match session.see(seen).unwrap() {
+            Action::Send { press } => {
+                keys += 1;
+                old.press(&key(press));
+                eye.start_again().unwrap();
+                shots = (0..3).map(|seed| photo(&old, seed)).collect();
+            }
+            Action::Wait => {}
+            Action::Unsure => unsure += 1,
+            end => break end,
+        }
+    };
+    println!("{taken} pictures, {keys} keys, {unsure} not sure");
+    let Action::ReadBack { says, fields } = end else { panic!("{end:?}") };
+    assert_eq!((says.as_str(), fields.len(), old.book.len()), ("Read back on the screen", 11, 1));
+    assert!(fields.iter().all(|f| f.asked == f.shown));
+}
+
+/// Without `start_again` the screens are from before the key. The session must not take them.
+#[test]
+fn a_screen_from_before_the_key_is_not_used() {
+    let (eye, session, mut old) = (reader(program::table()), sccv(), Program::new());
+    // Until the Enter after the name. Nobody can see that one work, so the picture may stay the same.
+    let mut taken = 1_000;
+    while old.keys.len() < 6 {
+        taken += 1;
+        if let Action::Send { press } = session.see(eye.look(grey(&photo(&old, taken as u32 % 3)), taken).unwrap()).unwrap() {
+            old.press(&key(press));
+            if old.keys.len() < 6 {
+                eye.start_again().unwrap();
+            }
+        }
+    }
+    assert_eq!(old.keys.last(), Some(&contract::Key::Key(contract::NamedKey::Enter)));
+    let mut sent = 0;
+    for taken in 2_000..2_060 {
+        let seen = eye.look(grey(&photo(&old, taken as u32 % 3)), taken).unwrap();
+        match session.see(seen).unwrap() {
+            Action::Send { .. } => sent += 1,
+            other => assert_eq!(other, Action::Wait),
+        }
+    }
+    assert_eq!(sent, 0);
+    eye.start_again().unwrap();
+    let next = (3_000..3_020).find_map(|taken| match session.see(eye.look(grey(&photo(&old, 1)), taken).unwrap()).unwrap() {
+        Action::Send { press } => Some(key(press)),
+        _ => None,
+    });
+    assert_eq!(next, Some(contract::Key::Text(values()["address"].clone())));
+}
+
+fn chart(table: Table) -> (Page, Vec<u8>) {
+    let mut p = page(table, Rows::R25, 91);
+    p.attrs.fill(7);
+    let all = letters(table);
+    for (i, b) in p.bytes.iter_mut().enumerate() {
+        *b = all[i % all.len()];
+    }
+    let bytes = p.bytes.clone();
+    (p, bytes)
+}
+
+/// The shop's letters are learned from its own screen. The table of its map gives them their names.
+#[test]
+fn eye_uses_the_shop_table() {
+    let old = program::table();
+    let (p, bytes) = chart(old);
+    let picture = |seed| Camera { seed, noise: 2., ..Default::default() }.shoot(&p);
+    let mut lines = Vec::new();
+    for name in ["cp860", "cp850"] {
+        let table = Table::by_name(name).unwrap();
+        // The same picture of the same bytes. Only the table is another one.
+        let setup = ShopLetters::Chart { photo: grey(&picture(9)), bytes: bytes.clone(), ink: inks()[0] };
+        let eye = ScreenReader::new(name, &table.sha_hex(), 25, setup, inks()[..1].to_vec()).unwrap();
+        let mut last = None;
+        for seed in 0..3 {
+            last = Some(eye.look(grey(&picture(seed)), u64::from(seed)).unwrap());
+        }
+        let Some(Seen::Clear { screen }) = last else { panic!("{name}") };
+        lines.push(screen.lines().concat());
+        for (at, letter) in screen.lines().concat().chars().enumerate() {
+            // An empty cell always reads as a plain space.
+            assert!(table.picture(bytes[at]) == Some(letter) || (letter == ' ' && bytes[at] == 255), "{name} {at}");
+        }
+        let answer = sccv().see(Seen::Clear { screen });
+        // A session of one shop refuses a screen that was read with the table of another one.
+        assert_eq!(answer, if name == "cp860" { Ok(Action::Wait) } else { Err(CoreError::OtherTable) });
+    }
+    let at = bytes.iter().position(|&b| b == 0x84).unwrap();
+    assert_eq!(lines.iter().map(|l| l.chars().nth(at).unwrap()).collect::<String>(), "ãä");
+    // A name alone is not enough, and a wrong hash stops here.
+    let wrong =
+        ScreenReader::new("cp860", &Table::by_name("cp850").unwrap().sha_hex(), 25, ShopLetters::Drawn { bytes: vec![65, 66] }, inks());
+    assert_eq!(wrong.err(), Some(CoreError::UnknownTable));
+}
+
+/// This shop's machine draws O and 0 with the same dots. Both cells come back as not sure, and nothing is typed.
+#[test]
+fn look_alikes_are_listed_and_give_no_key() {
+    let old = program::table();
+    let mut p = page(old, Rows::R25, 5);
+    let mut font = face(&p);
+    font[usize::from(b'0')] = font[usize::from(b'O')];
+    let (known, bytes) = chart(old);
+    let shoot = |p: &Page, seed| Camera { seed, noise: 1., ..Default::default() }.draw(p, &font);
+    let setup = ShopLetters::Chart { photo: grey(&shoot(&known, 1)), bytes, ink: inks()[0] };
+    let eye = ScreenReader::new("cp860", &old.sha_hex(), 25, setup, inks()[..1].to_vec()).unwrap();
+    p.attrs.fill(7);
+    p.bytes.fill(b'A');
+    p.bytes[81] = b'O';
+    p.bytes[162] = b'0';
+    let session = sccv();
+    for seed in 0..8 {
+        let seen = eye.look(grey(&shoot(&p, seed)), u64::from(seed)).unwrap();
+        let Seen::NotSure { doubt, cells } = &seen else { panic!("a look-alike was read") };
+        assert_eq!((*doubt, cells.as_slice()), (Doubt::Cells, [Place { row: 1, col: 1 }, Place { row: 2, col: 2 }].as_slice()));
+        assert_eq!(session.see(seen), Ok(Action::Unsure));
+    }
+}
+
+#[test]
+fn the_same_picture_twice_is_one_look() {
+    let eye = reader(program::table());
+    let old = Program::new();
+    let shot = photo(&old, 1);
+    assert!(matches!(eye.look(grey(&shot), 7), Ok(Seen::NotSure { doubt: Doubt::Counting, .. })));
+    for taken in [7, 6, 0] {
+        assert_eq!(eye.look(grey(&shot), taken).err(), Some(CoreError::OldPicture));
+    }
+    assert!(matches!(eye.look(grey(&shot), 8), Ok(Seen::NotSure { doubt: Doubt::Counting, .. })));
+    assert!(matches!(eye.look(grey(&shot), 9), Ok(Seen::Clear { .. })));
+}
+
+/// A lamp in the glass, over the middle. They are listed, and no key goes out.
+#[test]
+fn glare_gives_no_key() {
+    let (eye, session, old) = (reader(program::table()), sccv(), Program::new());
+    let (bytes, attrs) = old.page();
+    let p = Page { name: String::new(), rows: Rows::R25, table: program::table(), bytes, attrs };
+    for taken in 0..8 {
+        let seen = eye.look(grey(&Camera { glare: Some(255), ..Default::default() }.shoot(&p)), taken).unwrap();
+        let Seen::NotSure { doubt: Doubt::Cells, cells } = &seen else { panic!("glare was read") };
+        assert!(cells.contains(&Place { row: 12, col: 41 }) && cells.len() < 200);
+        assert_eq!(session.see(seen), Ok(Action::Unsure));
+    }
+}

@@ -4,6 +4,9 @@ use std::collections::BTreeSet;
 
 pub struct Dbf;
 
+/// Text that one table may hold beyond the length of its own memo files. Many rows can point at the same text.
+const SHARED: usize = 16 << 20;
+
 pub(crate) fn known_version(version: u8) -> bool {
     matches!(version, 0x03 | 0x83 | 0xf5 | 0xfb)
 }
@@ -87,6 +90,7 @@ pub(crate) fn read(source: &BookSource, spec: &BookTable, data: &[u8], letters: 
     if !matches!(&data[end..], [] | [26]) {
         return Err(bad(file, 4, "the file has extra bytes after the stated row count"));
     }
+    let mut left = SHARED + source.files.values().map(Vec::len).sum::<usize>();
     let mut rows = Vec::new();
     for (index, record) in data[start..end].chunks_exact(width).enumerate() {
         let base = start + index * width;
@@ -106,6 +110,7 @@ pub(crate) fn read(source: &BookSource, spec: &BookTable, data: &[u8], letters: 
                 "M" if deleted => None,
                 "M" => {
                     let (name, at, memo) = memo(source, file, base + offset, raw)?;
+                    left = left.checked_sub(memo.len()).ok_or_else(|| bad(file, base + offset, "too many rows share one memo"))?;
                     kept = memo;
                     field::readable(field::memo_letters(&name, at, memo, letters))?
                 }

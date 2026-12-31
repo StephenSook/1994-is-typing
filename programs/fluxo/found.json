@@ -1,0 +1,89 @@
+{
+  "program": "fluxo",
+  "madeBy": "find_boxes.py",
+  "handChanges": 0,
+  "boxes": [
+    {
+      "at": [
+        9,
+        35,
+        null
+      ],
+      "label": "Número da Conta",
+      "typed": "73100",
+      "screen": "        70          ",
+      "column": null
+    },
+    {
+      "at": [
+        10,
+        35,
+        null
+      ],
+      "label": "Conta / Banco",
+      "typed": "83137",
+      "screen": "83137               ",
+      "column": null
+    },
+    {
+      "at": [
+        11,
+        35,
+        null
+      ],
+      "label": "Agência",
+      "typed": "93174",
+      "screen": "    9               ",
+      "column": null
+    },
+    {
+      "at": [
+        12,
+        40,
+        null
+      ],
+      "label": "Saldo Inicial",
+      "typed": "73211",
+      "screen": "73.211,00           ",
+      "column": null
+    },
+    {
+      "at": [
+        13,
+        35,
+        null
+      ],
+      "label": "Saldo Atual",
+      "typed": "83248",
+      "screen": "     83.248,00      ",
+      "column": null
+    },
+    {
+      "at": [
+        14,
+        35,
+        null
+      ],
+      "label": "Data",
+      "typed": "",
+      "screen": "  /70/1022          ",
+      "column": null
+    },
+    {
+      "at": [
+        14,
+        38,
+        null
+      ],
+      "label": "Data",
+      "typed": "73322",
+      "screen": "32/2022             ",
+      "column": null
+    }
+  ],
+  "grew": [],
+  "trace": [
+    "stopped at [14, 35, None]",
+    "║ ║ / ╚═══════════════════════════════════════════════════════════ / Esc-Sair Enter-Confirma F2-Consulta F5-Altera F6-Exclui -Mov"
+  ]
+}

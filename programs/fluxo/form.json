@@ -1,0 +1,194 @@
+{
+  "id": "account",
+  "programId": "fluxo",
+  "version": 1,
+  "name": "New account",
+  "oldLanguage": "pt",
+  "text": {
+    "input": {
+      "table": "cp850",
+      "tableSha": "f56ce60ee709ff68692d3d9b68d7936b1a6ee67218c6f73b0db68bfc7e396c4e",
+      "proof": "words",
+      "evidenceId": "docs/spikes/w5.md",
+      "order": "logical",
+      "shaped": false
+    },
+    "screen": {
+      "table": "cp850",
+      "tableSha": "f56ce60ee709ff68692d3d9b68d7936b1a6ee67218c6f73b0db68bfc7e396c4e",
+      "proof": "words",
+      "evidenceId": "docs/spikes/w5.md",
+      "order": "logical",
+      "shaped": false
+    },
+    "storage": {
+      "table": "cp850",
+      "tableSha": "f56ce60ee709ff68692d3d9b68d7936b1a6ee67218c6f73b0db68bfc7e396c4e",
+      "proof": "words",
+      "evidenceId": "docs/spikes/w5.md",
+      "order": "logical",
+      "shaped": false
+    },
+    "keyboard": "br 850",
+    "provenLetters": " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`{|}~ÁÀÂÃÄÅÉÈÊËÍÌÎÏÓÒÔÕÖÚÙÛÜÇÑÝ£ªº¿½¼¡«»"
+  },
+  "fields": [
+    {
+      "key": "number",
+      "label": "Account number",
+      "oldLabel": "Número da Conta",
+      "hint": "A free number, up to 10 digits",
+      "kind": "number",
+      "box": {
+        "key": "number",
+        "screen": "main",
+        "at": [
+          9,
+          35,
+          10
+        ],
+        "column": "NCONTA",
+        "required": true,
+        "maxBytes": 10,
+        "letters": "capitals",
+        "readBack": "trimmed",
+        "number": {
+          "decimal": ".",
+          "places": 0,
+          "stored": "dbf-N"
+        }
+      },
+      "hiddenFor": []
+    },
+    {
+      "key": "account",
+      "label": "Account or bank",
+      "oldLabel": "Conta / Banco",
+      "kind": "text",
+      "box": {
+        "key": "account",
+        "screen": "main",
+        "at": [
+          10,
+          35,
+          30
+        ],
+        "column": "BANCO",
+        "required": true,
+        "maxBytes": 30,
+        "letters": "capitals",
+        "readBack": "trimmed"
+      },
+      "hiddenFor": []
+    },
+    {
+      "key": "agency",
+      "label": "Branch number",
+      "oldLabel": "Agência",
+      "hint": "Up to 5 digits. 0 when there is none",
+      "kind": "number",
+      "box": {
+        "key": "agency",
+        "screen": "main",
+        "at": [
+          11,
+          35,
+          5
+        ],
+        "column": "AGENC",
+        "required": true,
+        "maxBytes": 5,
+        "letters": "capitals",
+        "readBack": "trimmed",
+        "number": {
+          "decimal": ".",
+          "places": 0,
+          "stored": "dbf-N"
+        }
+      },
+      "hiddenFor": []
+    },
+    {
+      "key": "opening",
+      "label": "Opening balance",
+      "oldLabel": "Saldo Inicial",
+      "hint": "With a comma, like 1234,56",
+      "kind": "number",
+      "box": {
+        "key": "opening",
+        "screen": "main",
+        "at": [
+          12,
+          35,
+          14
+        ],
+        "column": "SALINI",
+        "required": true,
+        "maxBytes": 12,
+        "letters": "capitals",
+        "readBack": "trimmed",
+        "number": {
+          "decimal": ",",
+          "places": 2,
+          "stored": "dbf-N"
+        }
+      },
+      "hiddenFor": []
+    },
+    {
+      "key": "now",
+      "label": "Balance now",
+      "oldLabel": "Saldo Atual",
+      "hint": "With a comma, like 1234,56",
+      "kind": "number",
+      "box": {
+        "key": "now",
+        "screen": "main",
+        "at": [
+          13,
+          35,
+          14
+        ],
+        "column": "SALATU",
+        "required": true,
+        "maxBytes": 12,
+        "letters": "capitals",
+        "readBack": "trimmed",
+        "number": {
+          "decimal": ",",
+          "places": 2,
+          "stored": "dbf-N"
+        }
+      },
+      "hiddenFor": []
+    },
+    {
+      "key": "since",
+      "label": "Date",
+      "oldLabel": "Data",
+      "hint": "Day, month, and four digits for the year",
+      "kind": "date",
+      "box": {
+        "key": "since",
+        "screen": "main",
+        "at": [
+          14,
+          35,
+          10
+        ],
+        "column": "DTA",
+        "required": true,
+        "maxBytes": 10,
+        "letters": "capitals",
+        "readBack": "trimmed",
+        "date": {
+          "order": "dmy",
+          "yearDigits": 4,
+          "century": null,
+          "calendar": "gregory"
+        }
+      },
+      "hiddenFor": []
+    }
+  ]
+}

@@ -124,7 +124,7 @@ pub fn read(b: &BoxRule, c: &Column, map: &FormMap, row: &Row, want: &str) -> Re
     // Compare actual bytes including all fill before removing it for a receipt.
     // Never discard arbitrary bytes after a NUL or accept a shifted number.
     let bytes = match c.kind.as_str() {
-        "C" | "text" | "text-nul" | "D" | "N" | "F" | "L" | "M" | "digits" => {
+        "C" | "text" | "text-nul" | "text-len" | "D" | "N" | "F" | "L" | "M" | "digits" => {
             let data = if c.kind == "digits" {
                 let digits = raw.replace('.', "");
                 let significant = digits.trim_start_matches('0');
@@ -133,13 +133,16 @@ pub fn read(b: &BoxRule, c: &Column, map: &FormMap, row: &Row, want: &str) -> Re
                 text::encode(raw, &text.storage).map_err(|_| bad())?
             };
             let mut padded = data.clone();
+            if c.kind == "text-len" {
+                padded.insert(0, u8::try_from(data.len()).map_err(|_| wrong())?);
+            }
             if c.kind != "M" {
                 let width = c.len as usize;
                 if padded.len() > width {
                     return Err(wrong());
                 }
                 let fill = width - padded.len();
-                padded.resize(width, if c.kind == "text-nul" { 0 } else { b' ' });
+                padded.resize(width, if matches!(c.kind.as_str(), "text-nul" | "text-len") { 0 } else { b' ' });
                 if matches!(c.kind.as_str(), "N" | "F" | "digits") || (map.file == "KEYSHOP.TBL" && c.name == "STOCK") {
                     padded.rotate_right(fill);
                 }
@@ -167,7 +170,7 @@ fn storage_matches(b: &BoxRule, c: &Column) -> bool {
         };
         return n.stored == name && n.places == c.places;
     }
-    matches!(c.kind.as_str(), "C" | "text" | "text-nul" | "M" | "L")
+    matches!(c.kind.as_str(), "C" | "text" | "text-nul" | "text-len" | "M" | "L")
 }
 
 #[cfg(test)]
