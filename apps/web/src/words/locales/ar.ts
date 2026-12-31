@@ -297,6 +297,11 @@ export default {
     buttonHome: "إلى الصفحة الأولى",
     lostPage: "لا توجد صفحة في هذا العنوان.",
     entryLeft: "غادر هذا المتصفح ذلك المتجر.",
+    wordsElsewhere: "لم تُكتب هذه الكلمات لهذا المتجر.",
+    twiceAsk: "ربما حُفظ من قبل. هل تحفظه مرة أخرى؟",
+    twiceHint: "عندها قد يوجد مرتين.",
+    buttonTwice: "احفظه مرة أخرى",
+    sentNoAnswer: "أُرسل، ولا رد بعد",
     queue: {
       zero: "لا طلبات قبلك ({count})",
       one: "قبلك طلب واحد ({count})",

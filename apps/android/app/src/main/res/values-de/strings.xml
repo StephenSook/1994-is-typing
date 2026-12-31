@@ -26,6 +26,7 @@
     <string name="buttonSave">Speichern</string>
     <string name="buttonTheirs">Ihr Stand</string>
     <string name="buttonThere">Vorhanden</string>
+    <string name="buttonTwice">Nochmals speichern</string>
     <string name="buttonUndo">Rückgängig</string>
     <string name="buttonUse">%1$s verwenden</string>
     <string name="cameraOff">Diese App darf die Kamera nicht nutzen.</string>
@@ -146,9 +147,8 @@
     <string name="settings">Einstellungen</string>
     <string name="shown">Am Bildschirm</string>
     <string name="tooOld">Diese App ist zu alt. Bitte aktualisieren.</string>
-    <string name="twiceAsk">Noch einmal eintippen?</string>
-    <string name="twiceButton">Nochmals eintippen</string>
-    <string name="twiceHint">Vielleicht steht es schon da. Dann stünde es zweimal da.</string>
+    <string name="twiceAsk">Vielleicht ist es schon drin. Noch einmal speichern?</string>
+    <string name="twiceHint">Dann steht es vielleicht zweimal da.</string>
     <string name="typed">Getippt</string>
     <string name="typing">Das alte Programm tippt</string>
     <string name="typingYear">%1$s tippt</string>

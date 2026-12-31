@@ -26,6 +26,7 @@
     <string name="buttonSave">Kaydet</string>
     <string name="buttonTheirs">Diğeri</string>
     <string name="buttonThere">Orada</string>
+    <string name="buttonTwice">Tekrar kaydet</string>
     <string name="buttonUndo">Geri al</string>
     <string name="buttonUse">%1$s kullan</string>
     <string name="cameraOff">Bu uygulama kamerayı kullanamıyor.</string>
@@ -146,9 +147,8 @@
     <string name="settings">Ayarlar</string>
     <string name="shown">Ekranda görünen</string>
     <string name="tooOld">Bu uygulama çok eski. Lütfen güncelleyin.</string>
-    <string name="twiceAsk">Bir kez daha yazılsın mı?</string>
-    <string name="twiceButton">Yeniden yaz</string>
-    <string name="twiceHint">Belki zaten oradadır. O zaman iki kez olur.</string>
+    <string name="twiceAsk">Belki zaten kayıtlı. Tekrar kaydedilsin mi?</string>
+    <string name="twiceHint">O zaman iki tane olabilir.</string>
     <string name="typed">Yazıldı</string>
     <string name="typing">Eski program yazıyor</string>
     <string name="typingYear">%1$s yazıyor</string>

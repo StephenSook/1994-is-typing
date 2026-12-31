@@ -266,8 +266,14 @@ async def long(seconds):
         after = m.http()[1]
         report["long"] = {"asleep_s": seconds, "wake_s": round(time.time() - t, 2), "same_screen": after["screen_sha"] == before["screen_sha"], "same_box": after["cursor"] == before["cursor"],
                           "wall_off_s": round(abs(datetime.datetime.fromisoformat(after["wall"]).timestamp() - time.time()), 1), "clock_fix": after["hooks"][-1].get("clock")}
+        report["long"]["box_before"], report["long"]["box_after"] = box(before), box(after)
+        t = time.time()
         typed = m.http("/do", {"type": "Z"})[1]
-        report["long"]["key_lands"] = "SAMPLEZ" in box(typed)
+        while box(typed) == box(after) and time.time() - t < 20:  # a key that comes late is not a lost key: say which
+            await asyncio.sleep(0.25)
+            typed = m.http()[1]
+        report["long"]["box_typed"], report["long"]["key_after_s"] = box(typed), round(time.time() - t, 2)
+        report["long"]["key_lands"] = box(typed).count("Z") == box(after).count("Z") + 1
         print(json.dumps(report["long"]))
     finally:
         m.stop()

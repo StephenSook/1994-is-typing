@@ -27,6 +27,7 @@
     <string name="buttonSave">Сачувај</string>
     <string name="buttonTheirs">Задржи њихов</string>
     <string name="buttonThere">Ту је</string>
+    <string name="buttonTwice">Сачувај поново</string>
     <string name="buttonUndo">Поништи</string>
     <string name="buttonUse">Употреби %1$s</string>
     <string name="cameraOff">Апликација не сме да користи камеру.</string>
@@ -148,9 +149,8 @@
     <string name="settings">Подешавања</string>
     <string name="shown">На екрану</string>
     <string name="tooOld">Апликација је престара. Ажурирајте је.</string>
-    <string name="twiceAsk">Унети још једном?</string>
-    <string name="twiceButton">Унеси поново</string>
-    <string name="twiceHint">Можда је већ тамо. Онда би био тамо двапут.</string>
+    <string name="twiceAsk">Можда је већ унето. Сачувати поново?</string>
+    <string name="twiceHint">Онда их може бити два.</string>
     <string name="typed">Унето</string>
     <string name="typing">Стари програм куца</string>
     <string name="typingYear">%1$s куца</string>

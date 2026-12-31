@@ -26,6 +26,7 @@
     <string name="buttonSave">Mentés</string>
     <string name="buttonTheirs">Másik marad</string>
     <string name="buttonThere">Ott van</string>
+    <string name="buttonTwice">Mentés újra</string>
     <string name="buttonUndo">Visszavonás</string>
     <string name="buttonUse">Legyen %1$s</string>
     <string name="cameraOff">Az alkalmazás nem használhatja a kamerát.</string>
@@ -146,9 +147,8 @@
     <string name="settings">Beállítások</string>
     <string name="shown">A képernyő mutatja</string>
     <string name="tooOld">Ez az alkalmazás túl régi. Kérjük, frissítse.</string>
-    <string name="twiceAsk">Beírja még egyszer?</string>
-    <string name="twiceButton">Beírás újra</string>
-    <string name="twiceHint">Lehet, hogy már ott van. Akkor kétszer lenne ott.</string>
+    <string name="twiceAsk">Lehet, hogy már benne van. Mentsük újra?</string>
+    <string name="twiceHint">Akkor kettő lehet belőle.</string>
     <string name="typed">Begépelve</string>
     <string name="typing">A régi program gépel</string>
     <string name="typingYear">%1$s gépel</string>

@@ -27,6 +27,7 @@
     <string name="buttonSave">Save</string>
     <string name="buttonTheirs">Keep theirs</string>
     <string name="buttonThere">It is there</string>
+    <string name="buttonTwice">Save it again</string>
     <string name="buttonUndo">Undo</string>
     <string name="buttonUse">Use %1$s</string>
     <string name="cameraOff">This app may not use the camera.</string>
@@ -147,9 +148,8 @@
     <string name="settings">Settings</string>
     <string name="shown">Old screen shows</string>
     <string name="tooOld">This app is too old. Please update it.</string>
-    <string name="twiceAsk">Type it in once more?</string>
-    <string name="twiceButton">Type it in again</string>
-    <string name="twiceHint">It may be there already. Then it would be there twice.</string>
+    <string name="twiceAsk">It may be in already. Save it again?</string>
+    <string name="twiceHint">Then there may be two.</string>
     <string name="typed">Typed</string>
     <string name="typing">The old program is typing</string>
     <string name="typingYear">%1$s is typing</string>

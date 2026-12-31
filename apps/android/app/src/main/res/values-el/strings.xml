@@ -26,6 +26,7 @@
     <string name="buttonSave">Αποθήκευση</string>
     <string name="buttonTheirs">Δική τους</string>
     <string name="buttonThere">Υπάρχει</string>
+    <string name="buttonTwice">Αποθήκευση ξανά</string>
     <string name="buttonUndo">Αναίρεση</string>
     <string name="buttonUse">Χρήση %1$s</string>
     <string name="cameraOff">Η εφαρμογή δεν μπορεί να χρησιμοποιήσει την κάμερα.</string>
@@ -146,9 +147,8 @@
     <string name="settings">Ρυθμίσεις</string>
     <string name="shown">Δείχνει η οθόνη</string>
     <string name="tooOld">Η εφαρμογή είναι πολύ παλιά. Ενημερώστε την.</string>
-    <string name="twiceAsk">Να γραφτεί άλλη μία φορά;</string>
-    <string name="twiceButton">Γράψτε το ξανά</string>
-    <string name="twiceHint">Ίσως υπάρχει ήδη. Τότε θα υπήρχε δύο φορές.</string>
+    <string name="twiceAsk">Ίσως υπάρχει ήδη. Να αποθηκευτεί ξανά;</string>
+    <string name="twiceHint">Τότε μπορεί να υπάρχει δύο φορές.</string>
     <string name="typed">Γράφτηκε</string>
     <string name="typing">Το παλιό πρόγραμμα πληκτρολογεί</string>
     <string name="typingYear">Το %1$s πληκτρολογεί</string>

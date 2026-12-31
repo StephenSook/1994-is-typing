@@ -54,6 +54,6 @@ export async function openPracticeLine({ session, now, form: whole, newBook, ope
       try { await book.cut(); now.set({ cut: 'ready' }); } catch (error) { now.set({ cut: 'failed' }); throw error; }
     },
     takeKeyboard: cannot, find: cannot, previewUndo: cannot, undo: cannot, restore: cannot, keepMine: cannot,
-    giveKeyboard: () => undefined, press: () => undefined, again: () => undefined, read: async () => undefined,
+    giveKeyboard: () => undefined, press: () => undefined, again: () => undefined, read: async () => true,
   };
 }

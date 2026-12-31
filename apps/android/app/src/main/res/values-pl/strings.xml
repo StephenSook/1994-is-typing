@@ -28,6 +28,7 @@
     <string name="buttonSave">Zapisz</string>
     <string name="buttonTheirs">Zostaw ich</string>
     <string name="buttonThere">Jest</string>
+    <string name="buttonTwice">Zapisz jeszcze raz</string>
     <string name="buttonUndo">Cofnij</string>
     <string name="buttonUse">Użyj %1$s</string>
     <string name="cameraOff">Ta aplikacja nie może używać aparatu.</string>
@@ -150,9 +151,8 @@
     <string name="settings">Ustawienia</string>
     <string name="shown">Ekran pokazuje</string>
     <string name="tooOld">Ta aplikacja jest za stara. Zaktualizuj ją.</string>
-    <string name="twiceAsk">Wpisać jeszcze raz?</string>
-    <string name="twiceButton">Wpisz ponownie</string>
-    <string name="twiceHint">Może już tam jest. Wtedy byłby tam dwa razy.</string>
+    <string name="twiceAsk">Może to już jest zapisane. Zapisać jeszcze raz?</string>
+    <string name="twiceHint">Wtedy mogą być dwa.</string>
     <string name="typed">Wpisano</string>
     <string name="typing">Stary program wpisuje</string>
     <string name="typingYear">%1$s wpisuje</string>

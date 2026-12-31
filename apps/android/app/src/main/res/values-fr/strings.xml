@@ -27,6 +27,7 @@
     <string name="buttonSave">Enregistrer</string>
     <string name="buttonTheirs">Leur version</string>
     <string name="buttonThere">Présent</string>
+    <string name="buttonTwice">Enregistrer encore</string>
     <string name="buttonUndo">Annuler</string>
     <string name="buttonUse">Utiliser %1$s</string>
     <string name="cameraOff">Cette appli ne peut pas utiliser l\'appareil photo.</string>
@@ -148,9 +149,8 @@
     <string name="settings">Réglages</string>
     <string name="shown">À l\'écran</string>
     <string name="tooOld">Cette app est trop ancienne. Mettez-la à jour.</string>
-    <string name="twiceAsk">Le saisir encore une fois ?</string>
-    <string name="twiceButton">Le saisir à nouveau</string>
-    <string name="twiceHint">Il y est peut-être déjà. Il y serait alors deux fois.</string>
+    <string name="twiceAsk">C\'est peut-être déjà enregistré. Enregistrer encore ?</string>
+    <string name="twiceHint">Il y en aura peut-être deux.</string>
     <string name="typed">Saisi</string>
     <string name="typing">L\'ancien logiciel saisit le texte</string>
     <string name="typingYear">%1$s saisit le texte</string>

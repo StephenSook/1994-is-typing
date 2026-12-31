@@ -26,6 +26,7 @@
     <string name="buttonSave">सहेजें</string>
     <string name="buttonTheirs">उनका रखें</string>
     <string name="buttonThere">दिख रहा है</string>
+    <string name="buttonTwice">फिर से सहेजें</string>
     <string name="buttonUndo">वापस लें</string>
     <string name="buttonUse">%1$s लगाएँ</string>
     <string name="cameraOff">इस ऐप को कैमरे की अनुमति नहीं है।</string>
@@ -146,9 +147,8 @@
     <string name="settings">सेटिंग</string>
     <string name="shown">स्क्रीन पर</string>
     <string name="tooOld">यह ऐप बहुत पुराना है। कृपया इसे अपडेट करें।</string>
-    <string name="twiceAsk">एक बार और टाइप करें?</string>
-    <string name="twiceButton">फिर से टाइप करें</string>
-    <string name="twiceHint">शायद यह पहले से वहाँ है। तब यह वहाँ दो बार होगा।</string>
+    <string name="twiceAsk">शायद यह पहले से दर्ज है। फिर से सहेजें?</string>
+    <string name="twiceHint">तब शायद दो हो जाएँगे।</string>
     <string name="typed">टाइप हुआ</string>
     <string name="typing">पुराना प्रोग्राम टाइप कर रहा है</string>
     <string name="typingYear">%1$s का प्रोग्राम टाइप कर रहा है</string>

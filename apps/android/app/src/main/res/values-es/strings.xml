@@ -27,6 +27,7 @@
     <string name="buttonSave">Guardar</string>
     <string name="buttonTheirs">Usar el otro</string>
     <string name="buttonThere">Está ahí</string>
+    <string name="buttonTwice">Guardar otra vez</string>
     <string name="buttonUndo">Deshacer</string>
     <string name="buttonUse">Usar %1$s</string>
     <string name="cameraOff">Esta app no puede usar la cámara.</string>
@@ -148,9 +149,8 @@
     <string name="settings">Ajustes</string>
     <string name="shown">La pantalla muestra</string>
     <string name="tooOld">Esta app es demasiado antigua. Actualízala.</string>
-    <string name="twiceAsk">¿Teclearlo una vez más?</string>
-    <string name="twiceButton">Teclearlo otra vez</string>
-    <string name="twiceHint">Puede que ya esté ahí. Entonces estaría dos veces.</string>
+    <string name="twiceAsk">Puede que ya esté guardado. ¿Guardarlo otra vez?</string>
+    <string name="twiceHint">Entonces puede haber dos.</string>
     <string name="typed">Escrito</string>
     <string name="typing">El programa antiguo está escribiendo</string>
     <string name="typingYear">%1$s está escribiendo</string>

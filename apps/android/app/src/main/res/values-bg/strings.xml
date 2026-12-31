@@ -26,6 +26,7 @@
     <string name="buttonSave">Запазване</string>
     <string name="buttonTheirs">Техният запис</string>
     <string name="buttonThere">Там е</string>
+    <string name="buttonTwice">Запиши пак</string>
     <string name="buttonUndo">Отмяна</string>
     <string name="buttonUse">Използвай %1$s</string>
     <string name="cameraOff">Приложението не може да ползва камерата.</string>
@@ -146,9 +147,8 @@
     <string name="settings">Настройки</string>
     <string name="shown">На екрана</string>
     <string name="tooOld">Приложението е твърде старо. Обновете го.</string>
-    <string name="twiceAsk">Да се въведе ли още веднъж?</string>
-    <string name="twiceButton">Въведи отново</string>
-    <string name="twiceHint">Може вече да е там. Тогава ще е там два пъти.</string>
+    <string name="twiceAsk">Може вече да е записано. Да се запише ли пак?</string>
+    <string name="twiceHint">Тогава може да са два записа.</string>
     <string name="typed">Въведено</string>
     <string name="typing">Старата програма пише</string>
     <string name="typingYear">%1$s пише</string>

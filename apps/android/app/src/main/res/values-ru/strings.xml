@@ -28,6 +28,7 @@
     <string name="buttonSave">Сохранить</string>
     <string name="buttonTheirs">Их вариант</string>
     <string name="buttonThere">Есть</string>
+    <string name="buttonTwice">Сохранить ещё раз</string>
     <string name="buttonUndo">Отменить</string>
     <string name="buttonUse">Взять %1$s</string>
     <string name="cameraOff">Приложению нельзя пользоваться камерой.</string>
@@ -150,9 +151,8 @@
     <string name="settings">Настройки</string>
     <string name="shown">На экране</string>
     <string name="tooOld">Приложение устарело. Обновите его.</string>
-    <string name="twiceAsk">Ввести ещё раз?</string>
-    <string name="twiceButton">Ввести снова</string>
-    <string name="twiceHint">Возможно, запись уже там. Тогда она будет там дважды.</string>
+    <string name="twiceAsk">Возможно, запись уже есть. Сохранить ещё раз?</string>
+    <string name="twiceHint">Тогда их может быть две.</string>
     <string name="typed">Введено</string>
     <string name="typing">Старая программа печатает</string>
     <string name="typingYear">%1$s печатает</string>

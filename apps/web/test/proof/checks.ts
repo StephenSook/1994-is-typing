@@ -11,9 +11,11 @@ export const done = (n: Numbers): Done[] => n.groups.flatMap((g) => g.entries).f
 /** The numbers in a text. "S3", "2d" and "proof-run" are names. A comma inside a number is dropped. */
 export const digits = (words: string) => [...words.matchAll(/(?<![\w./-])\d[\d,]*(?:\.\d+)?(?![\w/])/g)].map((m) => m[0].replaceAll(',', ''));
 
+const troubles = (n: Numbers) => n.troubles.flatMap((t) => [...t.wrong, ...t.untried]);
 const sources = (n: Numbers): Says[] => [
   ...done(n).flatMap((e) => [...e.sources, ...(e.more ?? []), ...('line' in e.when ? [e.when] : [])]),
   ...n.limits.map((l) => l.source), n.picture.screen, n.picture.bytes,
+  ...troubles(n).map((t) => t.source), ...n.receipts.map((r) => r.source), n.receiptRule,
 ];
 
 /** Each quoted text must stand on its line, word for word. */
@@ -99,4 +101,27 @@ export function wrongPrograms(n: Numbers): string[] {
   });
 }
 
-export const faults = (n: Numbers) => [...wrongLines(n), ...wrongCounts(n), ...looseNumbers(n), ...wrongPrograms(n)];
+/** The old sentence is gone from its file and the new one stands there. The list of corrections itself holds both, so it is left out. */
+export function wrongCorrections(n: Numbers): string[] {
+  return n.corrected.flatMap(({ file, before, now }) => {
+    const { corrected: _, ...rest } = n;
+    const words = file === 'docs/proof/numbers.json' ? done(rest as Numbers).flatMap((e) => [e.asked, e.result, e.not]).join('\n') : text(file);
+    return [...(words.includes(before) ? [`${file} still says "${before}"`] : []), ...(words.includes(now) ? [] : [`${file} does not say "${now}"`])];
+  });
+}
+
+/** A number in the words about a program stands in the line they come from. */
+export const looseTroubles = (n: Numbers) => troubles(n).flatMap((t) => digits(t.text).filter((d) => !digits(t.source.text).includes(d)).map((d) => `"${t.text}": ${d} has no source`));
+
+/** Each answer of the contract is recorded as an example. Has that example a receipt, and has it a reason? */
+export function wrongReceipts(n: Numbers): string[] {
+  return n.receipts.flatMap(({ id, state, receipt, kept }) => {
+    if (!state) return [];
+    const { value } = json(`packages/contract/recorded/events/job-${state.replace('_', '-')}.json`);
+    const has = value.receipt ? 'Yes' : 'No';
+    const reason = /^(The reason|Its own words)/.test(kept);
+    return [...(value.state === state && has === receipt ? [] : [`${id}: the page says ${receipt}, the recorded answer says ${has}`]), ...(reason === !!value.reason ? [] : [`${id}: a reason is ${value.reason ? '' : 'not '}there`])];
+  });
+}
+
+export const faults = (n: Numbers) => [...wrongLines(n), ...wrongCounts(n), ...looseNumbers(n), ...wrongPrograms(n), ...wrongCorrections(n), ...looseTroubles(n), ...wrongReceipts(n)];

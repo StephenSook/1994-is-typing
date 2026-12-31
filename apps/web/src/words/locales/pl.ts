@@ -291,6 +291,11 @@ export default {
     buttonHome: "Idź do pierwszej strony",
     lostPage: "Pod tym adresem nie ma strony.",
     entryLeft: "Ta przeglądarka opuściła tamten sklep.",
+    wordsElsewhere: "Te słowa nie były pisane dla tego sklepu.",
+    twiceAsk: "Może to już jest zapisane. Zapisać jeszcze raz?",
+    twiceHint: "Wtedy mogą być dwa.",
+    buttonTwice: "Zapisz jeszcze raz",
+    sentNoAnswer: "Wysłane, jeszcze bez odpowiedzi",
     queue: {
       one: "Przed tobą {count} wpis",
       few: "Przed tobą {count} wpisy",

@@ -166,7 +166,7 @@ private fun Twice(entry: Mine) {
     Say(words.t(R.string.twiceHint), Type.label)
     Pair { side ->
         SecondButton(words.t(R.string.buttonKeep), side) { phone.mayDouble = false }
-        SecondButton(words.t(R.string.twiceButton), side, colour = LocalLook.current.stop) { phone.typeTwice(entry) }
+        SecondButton(words.t(R.string.buttonTwice), side, colour = LocalLook.current.stop) { phone.typeTwice(entry) }
     }
 }
 

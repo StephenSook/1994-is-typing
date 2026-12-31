@@ -22,8 +22,16 @@ export interface Mine {
   taken?: boolean;
   /** It went out to that shop. Without an answer nobody can say that the shop does not have it. */
   tried?: boolean;
+  /** That shop said a clear no to it, so it is not there. */
+  refused?: boolean;
+  /** What a job without a form of its own is about: an entry to take back, a copy to put back. The same wish keeps the same number. */
+  of?: string;
   /** The person read that this one was not sent, or that nobody can tell. Only then may it go away with its shop. */
   seen?: boolean;
+  /** The first entry that had these words. All that were made from it share its number here. */
+  kin?: string;
+  /** The numbers under which these words may be in the book. */
+  heirs?: string[];
   /** This browser went to another shop before that one had it. */
   left?: boolean;
   kind: JobKind;
@@ -55,12 +63,16 @@ function safe(open: () => Store): Store {
   try {
     const store = open();
     store.setItem('1994:try', '1');
+    if (store.getItem('1994:try') !== '1') return inMemory();
     store.removeItem('1994:try');
     return store;
   } catch {
     return inMemory();
   }
 }
+
+/** Entries that no shop said yes to, apart: they never left this phone, they left it and nobody knows more, or the shop said no. */
+export interface Unsent { never: number; unknown: number; refused: number }
 
 const LAST_JOBS = 12;
 /** Why an entry is out of the line when nobody could say what became of it. It may be in the shop, so it keeps its number and is only asked about. */
@@ -82,8 +94,10 @@ export function openSession(open: () => Store = () => localStorage, now: () => n
   function write(part: string, value: unknown): boolean {
     if (visit.over) return false;
     try {
-      store.setItem(`${name}:${part}`, JSON.stringify(value));
-      return true;
+      const text = JSON.stringify(value);
+      store.setItem(`${name}:${part}`, text);
+      // Some browsers say yes and keep nothing.
+      return store.getItem(`${name}:${part}`) === text;
     } catch {
       return false;
     }
@@ -94,7 +108,13 @@ export function openSession(open: () => Store = () => localStorage, now: () => n
   const waiting = () => read<Mine[]>('waiting', []);
   const mine = () => read<Mine[]>('mine', []);
   const outboxes = () => read<string[]>('outboxes', []);
-  const unsent = (e: Mine) => !e.taken && !e.sample && (e.kind === 'add' || e.kind === 'edit');
+  const written = (e: Mine) => !e.sample && (e.kind === 'add' || e.kind === 'edit');
+  const unsent = (e: Mine) => !e.taken && written(e);
+  /** What a person wrote is only accepted where it outlives the page. The example, and a job without words of its own, may go with it. */
+  const keeps = (e: Mine) => store.lasting !== false || !written(e);
+
+  /** Of the shops before this one only these entries stay in the list. */
+  const stay = (shopId: string, may: (e: Mine) => boolean) => void write('mine', mine().filter((e) => !e.shopId || e.shopId === shopId || may(e)));
 
   return {
     deviceId,
@@ -136,25 +156,42 @@ export function openSession(open: () => Store = () => localStorage, now: () => n
     keepSample: (jobId: string) => write('sample', jobId),
     /** Entries that no shop has yet. */
     waiting,
-    wait: (entry: Mine) => write('waiting', [...waiting().filter((e) => e.id !== entry.id), entry]),
+    wait: (entry: Mine) => keeps(entry) && write('waiting', [...waiting().filter((e) => e.id !== entry.id), entry]),
     sent: (id: string) => write('waiting', waiting().filter((e) => e.id !== id)),
     /** The last jobs of this phone, the newest first. */
     mine,
+    /** What a page in this shop may show. When this browser went to another shop, the entries over there are for the page that is there. */
+    list(shopId?: string) {
+      const other = this.shop()?.shopId;
+      return mine().filter((e) => !shopId || !e.shopId || e.shopId === shopId || e.shopId !== other);
+    },
     /** The list is short, but one that no shop has yet never falls out of it. */
     remember(entry: Mine) {
-      return write('mine', [entry, ...mine().filter((e) => e.id !== entry.id)].filter((e, i) => i < LAST_JOBS || unsent(e)));
+      return keeps(entry) && write('mine', [entry, ...mine().filter((e) => e.id !== entry.id)].filter((e, i) => i < LAST_JOBS || unsent(e)));
     },
-    /** How many entries of this visitor no shop ever took. */
-    unsent: () => new Set([...mine(), ...waiting()].filter(unsent).map((e) => e.id)).size,
+    /** Takes one out of the list again. False: it is still there. */
+    drop: (id: string) => write('mine', mine().filter((e) => e.id !== id)),
+    /** How many entries are only on this phone and still go to this shop, or to the first one there is. One that went out is not among them. */
+    toGo(shopId?: string): number {
+      const here = shopId ?? this.shop()?.shopId;
+      return mine().filter((e) => unsent(e) && !e.tried && !e.refused && (!e.shopId || e.shopId === here)).length;
+    },
+    /** The entries of this visitor that no shop took, as far as this phone knows. */
+    unsent(): Unsent {
+      const all = [...new Map([...waiting(), ...mine()].filter(unsent).map((e) => [e.id, e])).values()];
+      const refused = all.filter((e) => e.refused).length;
+      const unknown = all.filter((e) => e.tried && !e.refused).length;
+      return { never: all.length - refused - unknown, unknown, refused };
+    },
     /** Adds what became known about an entry later, wherever it is kept. False: this browser has no room. */
     mark(id: string, more: Partial<Mine>) {
       const add = (e: Mine) => (e.id === id ? { ...e, ...more } : e);
       return (!waiting().some((e) => e.id === id) || write('waiting', waiting().map(add))) && write('mine', mine().map(add));
     },
     /** The shops before this one are over. What they took is gone with them. What they never took stays, to be used again. */
-    leaveOldShops: (shopId: string) => void write('mine', mine().filter((e) => !e.shopId || e.shopId === shopId || unsent(e))),
+    leaveOldShops: (shopId: string) => stay(shopId, unsent),
     /** Somebody else may sit here next. So what an old shop never took goes too, as soon as the person has seen it and went on. */
-    dropSeen: (shopId: string) => void write('mine', mine().filter((e) => !e.shopId || e.shopId === shopId || !e.seen)),
+    dropSeen: (shopId: string) => stay(shopId, (e) => !e.seen),
     /** The shops that have a database in this browser. Not every browser can list them. */
     outboxes,
     keepOutbox: (shopId: string) => outboxes().includes(shopId) || write('outboxes', [...outboxes(), shopId]),

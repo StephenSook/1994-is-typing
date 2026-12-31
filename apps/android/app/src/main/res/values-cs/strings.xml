@@ -28,6 +28,7 @@
     <string name="buttonSave">Uložit</string>
     <string name="buttonTheirs">Nechat jejich</string>
     <string name="buttonThere">Je tam</string>
+    <string name="buttonTwice">Uložit znovu</string>
     <string name="buttonUndo">Vrátit zpět</string>
     <string name="buttonUse">Použít %1$s</string>
     <string name="cameraOff">Tato aplikace nesmí používat fotoaparát.</string>
@@ -150,9 +151,8 @@
     <string name="settings">Nastavení</string>
     <string name="shown">Na obrazovce</string>
     <string name="tooOld">Tato aplikace je příliš stará. Aktualizujte ji.</string>
-    <string name="twiceAsk">Zapsat ještě jednou?</string>
-    <string name="twiceButton">Zapsat znovu</string>
-    <string name="twiceHint">Možná už tam je. Pak by tam byl dvakrát.</string>
+    <string name="twiceAsk">Možná už tam je. Uložit znovu?</string>
+    <string name="twiceHint">Pak tam může být dvakrát.</string>
     <string name="typed">Zapsáno</string>
     <string name="typing">Starý program píše</string>
     <string name="typingYear">%1$s píše</string>

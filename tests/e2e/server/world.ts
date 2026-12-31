@@ -80,7 +80,7 @@ export class World {
     if (args.guest_credential !== this.credential) throw Error('not your shop');
     switch (name) {
       case 'add_job': return this.add(CloudJob.parse(args.job));
-      case 'read_job': { const job = this.jobs.get(String(args.job_id)); if (!job) throw Error('no such job'); return this.answer(job); }
+      case 'read_job': { const job = this.jobs.get(String(args.job_id)); return job ? this.answer(job) : null; }
       case 'find_records': return this.records.filter((r) => [r.key, ...Object.values(r.values)].some((v) => v.toUpperCase().includes(String(args.query).toUpperCase())));
       case 'take_keyboard': return this.queue(String(args.request_id), 'desk');
       case 'preview_undo': return this.preview(String(args.target_job_id), Number(args.expected_head));
@@ -289,7 +289,8 @@ export class World {
     this.tell({ t: 'bytes', file: 'CVBCLIEN.DBF', at: 1154 + this.rows * 200, hex: hex(values.name ?? Object.values(values)[0] ?? ' ') });
     const { rev: _r, copy: _c, ...seen } = row;
     this.tell({ t: 'record', op: 'upsert', rev: this.rev, ...seen });
-    const shown = fields.filter((f) => values[f.key]);
+    // The check speaks about every box that was sent, also one that was emptied.
+    const shown = fields.filter((f) => f.key in values);
     const receipt: ReceiptView = {
       jobId: id, place: 'cloud', kind: body.kind, rev: this.rev, device: 'Phone', file: 'CVBCLIEN.DBF', rowsBefore: before, rowsAfter: this.rows, ms: 4100, hidden: false,
       fields: shown.map((f) => ({ key: f.key, asked: values[f.key]!, shown: inBox(f, values[f.key]!), found: values[f.key]! })),

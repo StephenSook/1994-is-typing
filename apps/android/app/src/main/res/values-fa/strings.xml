@@ -26,6 +26,7 @@
     <string name="buttonSave">ذخیره</string>
     <string name="buttonTheirs">نسخه آن‌ها</string>
     <string name="buttonThere">هست</string>
+    <string name="buttonTwice">دوباره ذخیره کن</string>
     <string name="buttonUndo">واگرد</string>
     <string name="buttonUse">استفاده از %1$s</string>
     <string name="cameraOff">این برنامه اجازه استفاده از دوربین را ندارد.</string>
@@ -146,9 +147,8 @@
     <string name="settings">تنظیمات</string>
     <string name="shown">صفحه نشان می‌دهد</string>
     <string name="tooOld">این برنامه خیلی قدیمی است. آن را به‌روز کنید.</string>
-    <string name="twiceAsk">یک بار دیگر وارد شود؟</string>
-    <string name="twiceButton">دوباره وارد کن</string>
-    <string name="twiceHint">شاید از قبل آنجا باشد. آن وقت دو بار آنجا خواهد بود.</string>
+    <string name="twiceAsk">شاید قبلاً ذخیره شده باشد. دوباره ذخیره شود؟</string>
+    <string name="twiceHint">آن وقت شاید دو تا باشد.</string>
     <string name="typed">تایپ شد</string>
     <string name="typing">برنامه قدیمی در حال تایپ است</string>
     <string name="typingYear">برنامه %1$s در حال تایپ است</string>

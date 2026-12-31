@@ -28,7 +28,7 @@ struct AnswerView: View {
     .accessibilityElement(children: .contain).accessibilityIdentifier("answer-" + said.status.name.rawValue)
     .onChange(of: entry.id) { preview = nil }
     .confirmationDialog(Words.twiceAsk, isPresented: Binding(get: { form.mayDouble }, set: { form.mayDouble = $0 }), titleVisibility: .visible) {
-      Button(Words.twiceButton, role: .destructive) { Task { await form.typeTwice(entry.id) } }.accessibilityIdentifier("twice")
+      Button(Words.buttonTwice, role: .destructive) { Task { await form.typeTwice(entry.id) } }.accessibilityIdentifier("twice")
     } message: { Text(Words.twiceHint) }
   }
 

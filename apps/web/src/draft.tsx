@@ -19,7 +19,7 @@ const connect: Connect = async () => {
   const line: Line = {
     async send(entry) {
       session.sent(entry.id);
-      store.set({ waiting: 0, phone: { mode: 'cloud', waiting: 0 } });
+      store.set({ waiting: 0, phone: { mode: 'cloud' } });
       for (const [wait, event] of recordedEntry(entry.id, entry.send)) {
         await new Promise((go) => { setTimeout(go, wait); });
         say(event);

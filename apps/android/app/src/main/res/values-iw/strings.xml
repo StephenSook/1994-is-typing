@@ -27,6 +27,7 @@
     <string name="buttonSave">שמירה</string>
     <string name="buttonTheirs">לשמור את שלהם</string>
     <string name="buttonThere">מופיע</string>
+    <string name="buttonTwice">לשמור שוב</string>
     <string name="buttonUndo">ביטול</string>
     <string name="buttonUse">שימוש ב-%1$s</string>
     <string name="cameraOff">לאפליקציה אין גישה למצלמה.</string>
@@ -148,9 +149,8 @@
     <string name="settings">הגדרות</string>
     <string name="shown">מופיע במסך</string>
     <string name="tooOld">האפליקציה ישנה מדי. צריך לעדכן אותה.</string>
-    <string name="twiceAsk">להקליד עוד פעם?</string>
-    <string name="twiceButton">להקליד שוב</string>
-    <string name="twiceHint">אולי זה כבר שם. אז זה יופיע שם פעמיים.</string>
+    <string name="twiceAsk">אולי זה כבר נשמר. לשמור שוב?</string>
+    <string name="twiceHint">אז אולי יהיו שניים.</string>
     <string name="typed">הוקלד</string>
     <string name="typing">התוכנה הישנה מקלידה</string>
     <string name="typingYear">%1$s מקלידה</string>

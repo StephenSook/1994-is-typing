@@ -285,6 +285,11 @@ export default {
     buttonHome: "Zur ersten Seite",
     lostPage: "Unter dieser Adresse ist keine Seite.",
     entryLeft: "Dieser Browser hat jenen Laden verlassen.",
+    wordsElsewhere: "Diese Wörter waren nicht für diesen Laden.",
+    twiceAsk: "Vielleicht ist es schon drin. Noch einmal speichern?",
+    twiceHint: "Dann steht es vielleicht zweimal da.",
+    buttonTwice: "Nochmals speichern",
+    sentNoAnswer: "Gesendet, noch keine Antwort",
     queue: {
       one: "{count} Eintrag vor Ihnen",
       other: "{count} Einträge vor Ihnen",

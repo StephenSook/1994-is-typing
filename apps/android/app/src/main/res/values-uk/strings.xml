@@ -28,6 +28,7 @@
     <string name="buttonSave">Зберегти</string>
     <string name="buttonTheirs">Їхній варіант</string>
     <string name="buttonThere">Є</string>
+    <string name="buttonTwice">Зберегти ще раз</string>
     <string name="buttonUndo">Скасувати</string>
     <string name="buttonUse">Взяти %1$s</string>
     <string name="cameraOff">Застосунку не дозволено користуватися камерою.</string>
@@ -150,9 +151,8 @@
     <string name="settings">Налаштування</string>
     <string name="shown">На екрані</string>
     <string name="tooOld">Застосунок застарів. Оновіть його.</string>
-    <string name="twiceAsk">Ввести ще раз?</string>
-    <string name="twiceButton">Ввести знову</string>
-    <string name="twiceHint">Можливо, запис уже там. Тоді він буде там двічі.</string>
+    <string name="twiceAsk">Можливо, запис уже є. Зберегти ще раз?</string>
+    <string name="twiceHint">Тоді їх може бути два.</string>
     <string name="typed">Введено</string>
     <string name="typing">Стара програма друкує</string>
     <string name="typingYear">%1$s друкує</string>

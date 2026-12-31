@@ -26,6 +26,7 @@
     <string name="buttonSave">Opslaan</string>
     <string name="buttonTheirs">Hun versie</string>
     <string name="buttonThere">Staat er</string>
+    <string name="buttonTwice">Nog eens opslaan</string>
     <string name="buttonUndo">Ongedaan maken</string>
     <string name="buttonUse">Gebruik %1$s</string>
     <string name="cameraOff">Deze app mag de camera niet gebruiken.</string>
@@ -146,9 +147,8 @@
     <string name="settings">Instellingen</string>
     <string name="shown">Scherm toont</string>
     <string name="tooOld">Deze app is te oud. Werk hem bij.</string>
-    <string name="twiceAsk">Nog een keer intypen?</string>
-    <string name="twiceButton">Opnieuw intypen</string>
-    <string name="twiceHint">Misschien staat het er al. Dan staat het er twee keer.</string>
+    <string name="twiceAsk">Misschien staat het er al. Nog eens opslaan?</string>
+    <string name="twiceHint">Dan staan er misschien twee.</string>
     <string name="typed">Getypt</string>
     <string name="typing">Het oude programma typt</string>
     <string name="typingYear">%1$s typt</string>

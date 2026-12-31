@@ -19,6 +19,9 @@ const WRONG = [
   ['another name in the file', box('name', { found: 'SOMEBODY ELSE' })],
   ['another name on the screen', box('name', { shown: 'SOMEBODY ELSE' })],
   ['no new row', { ...right, rowsAfter: right.rowsBefore }],
+  ['the same letters without a sign', receiptFor(ID, { ...mine().send, name: 'SAMPLE MARIA' })],
+  ['a box that was sent and is not there', { ...right, fields: right.fields.slice(1) }],
+  ['a box that was sent and is hidden', { ...right, hidden: true, fields: right.fields.slice(1) }],
   ['the words of another entry', receiptFor(ID, { ...mine().send, name: 'SOMEBODY ELSE' })],
 ] as const;
 
