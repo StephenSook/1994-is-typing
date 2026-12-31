@@ -418,6 +418,16 @@ class Learner:
         keys = lambda steps: " ".join(s["press"].get("key") or "=" + s["press"]["text"] for s in steps)
         self.say(f"the shortest ending that still saves: {keys(end)}, answers {len(after)}, then {keys(leave) or 'nothing'}")
 
+    def end_again(self):
+        """The ending once more, after a box was left alone. The first words that it waits for can belong to that box and never come again."""
+        name, end, after, leave = self.good["one"]
+        bare = [{k: v for k, v in end[0].items() if k != "waitFor"}, *end[1:]]
+        for keys in [end, bare] if bare != end else [end]:
+            self.good = self.uncut = self.try_ending((name, keys, after, leave), self.base)
+            if self.good["landed"] and not self.good["stop"]:
+                return
+        raise NotLearned("the record does not land when such a box is left alone")
+
     # ---- 5. one box at a time ----
     def learn_answers(self, got):
         """Other values can bring another question. What was answered on the way to a record belongs to the map from now on, and what
@@ -463,9 +473,7 @@ class Learner:
                 self.w.known[tuple(x["at"])]["shown"] = ""
                 self.say(f"the box {x['key']} does not keep or show what is typed, so it is left alone")
             self.base = self.record(1)
-            self.good = self.uncut = self.try_ending(self.good["one"], self.base)
-            if not self.good["landed"]:
-                raise NotLearned("the record does not land when such a box is left alone")
+            self.end_again()
             return self.one_by_one()
         self.columns = self.brain("columns", folder=a["after"], table=self.s.table, file=file, row=a["landed"]["row"], typed=[b["column"] for b in self.boxes if b["column"]])
         self.kinds = {c["name"]: c for c in self.columns["columns"]}

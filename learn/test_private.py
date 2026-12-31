@@ -365,6 +365,38 @@ class Bad(unittest.TestCase):
         self.assertEqual((note(a=["A"])["record"], note(a=["A"], b=["B"])["record"]), (False, True))
 
 
+class Ending(unittest.TestCase):
+    """A box is left alone after the ending was found. The words that came behind that box may never come again."""
+
+    def again(self, stops, lands=True):
+        k, ran = learn.Learner.__new__(learn.Learner), []
+        end = [dict(press={"key": "Esc"}, waitFor="Press Enter twice"), dict(press={"key": "Esc"}, waitFor="Main Menu")]
+        k.good, k.base, k.say = dict(one=("x", end, [], [])), {}, lambda *_: None
+
+        def try_ending(one, values):
+            ran.append([s.get("waitFor") for s in one[1]])
+            return dict(one=one, landed=lands or None, stop="waited for 'Press Enter twice'" if stops(one[1]) else None)
+
+        k.try_ending = try_ending
+        k.end_again()
+        return k, ran
+
+    def test_words_that_never_come_again_are_no_part_of_the_ending(self):
+        k, ran = self.again(lambda end: "waitFor" in end[0])
+        self.assertEqual(ran, [["Press Enter twice", "Main Menu"], [None, "Main Menu"]])
+        self.assertIsNone(k.good["stop"])
+        self.assertIs(k.uncut, k.good)
+
+    def test_words_that_still_come_stay(self):
+        self.assertEqual(self.again(lambda end: False)[1], [["Press Enter twice", "Main Menu"]])
+
+    def test_an_ending_that_still_stops_is_none(self):
+        with self.assertRaises(one.NotLearned):
+            self.again(lambda end: True)
+        with self.assertRaises(one.NotLearned):
+            self.again(lambda end: False, lands=False)
+
+
 class Letters(unittest.TestCase):
     def test_one_letter_that_a_box_changes_does_not_hide_the_others(self):
         k = learn.Learner.__new__(learn.Learner)
