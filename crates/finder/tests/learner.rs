@@ -284,6 +284,8 @@ fn a_bad_record_needs_a_real_no() {
     assert!(refusal(&Bad { took: 3, ..bad_run(2) }).is_err(), "only a part of it");
     assert!(refusal(&Bad { wrong: false, ..bad_run(3) }).is_err(), "it is in the file");
     assert!(refusal(&Bad { rows: 2, ..bad_run(3) }).is_err(), "two rows say nothing about it");
+    assert!(refusal(&Bad { unread: true, ..bad_run(2) }).is_err(), "nobody could read the file, and that is not an empty file");
+    assert!(refusal(&Bad { unread: true, ..bad_run(0) }).is_ok(), "the box said no before the file counted");
 }
 
 #[test]

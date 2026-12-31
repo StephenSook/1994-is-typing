@@ -40,6 +40,11 @@ def steps_of(keys, wait=None):
     return got
 
 
+def row_left(said):
+    """Did a new row stay in the file? None: nobody could read the file, so nobody knows."""
+    return None if said.get("unread", True) else bool(said["rows"])
+
+
 def number(column):
     return column["type"] not in ("C", "D", "L", "M", "text", "text-nul", "text-len", "padding")
 
@@ -712,7 +717,7 @@ class Learner:
                 key = self.bad_note["box"]
                 stopped = dict(here=made["at_box"] == key, byBox=made["told_no"]) if made["stop"] else None
                 wrong = any(d["field"] == key and d["kind"] == "wrong" for d in said.get("differences", []))
-                no = self.brain_new("refusal", bad=dict(**{k: made["sent"].get(key, {}).get(k, 0) for k in ("sent", "took", "of")}, stopped=stopped, rows=said.get("rows", 0), wrong=wrong))
+                no = self.brain_new("refusal", bad=dict(**{k: made["sent"].get(key, {}).get(k, 0) for k in ("sent", "took", "of")}, stopped=stopped, rows=said.get("rows", 0), wrong=wrong, unread=said.get("unread", True)))
             return dict(part=part, values=digest(values), map=sha, checked=ok, reopened=ok and said["shownAt"] is not None, refused=not ok and no["refused"], how=no["how"], why=made["stop"] or again["stop"] or said.get("why"), said=said, made=made)
 
         tries = [("test", self.record(s)) for s in range(11, 16)]
@@ -766,7 +771,7 @@ class Learner:
         tries = []
         for g in get("tries", []):
             differ = g["said"].get("differences", [])
-            tries.append(dict(part=g["part"], saved=g["checked"], refused=g["refused"], how=g["how"], rowInTheFile=bool(g["said"].get("rows")), why=None if g["checked"] else g["why"], differences=differ, shownAt=g["said"].get("shownAt"), changes=[[f, g["made"]["keys"] - k] for f, k in g["made"]["changes"]]))
+            tries.append(dict(part=g["part"], saved=g["checked"], refused=g["refused"], how=g["how"], rowInTheFile=row_left(g["said"]), why=None if g["checked"] else g["why"], differences=differ, shownAt=g["said"].get("shownAt"), changes=[[f, g["made"]["keys"] - k] for f, k in g["made"]["changes"]]))
         verdict = get("verdict")
         return dict(private=PRIVATE, program=a.id, form=a.form, published=bool(verdict and verdict["published"]), why=str(fail) if fail else "; ".join(verdict["why"]) or None, ask=ask, verdict=verdict,
                     given=dict(run=a.run, letters=a.letters, conf=a.conf, start=a.start, menu=a.menu, show=a.show, texts=sorted(self.texts),
@@ -812,7 +817,7 @@ def page(r, form):
         lines += [f"Test records saved: {good('test')}. New records that the learner never saw: {good('unseen')}.", ""]
         if r["badRecord"]:
             bad = next(t for t in r["tries"] if t["part"] == "bad")
-            row = " An unfinished row without that value stayed in the file of that copy." if bad["refused"] and bad["rowInTheFile"] else ""
+            row = {True: " An unfinished row without that value stayed in the file of that copy.", None: " Nobody could read the file of that copy after that, so a part of the row may be in it."}.get(bad["rowInTheFile"], "") if bad["refused"] else ""
             lines += [f"A bad record ({r['badRecord']['what']}, in {r['badRecord']['box']}): {'saved, and that is wrong' if bad['saved'] else 'refused' if bad['refused'] else 'not tested'}. {(bad['how'] or '')[:1].upper()}{(bad['how'] or '')[1:]}.{row}", ""]
     lines.append("Keys that the screen calls delete, post, close, purge, print or format are never pressed.")
     return "\n".join(lines) + "\n"

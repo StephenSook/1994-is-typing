@@ -44,6 +44,8 @@ pub struct Bad {
     pub stopped: Option<Stopped>,
     /// New living rows in the file.
     pub rows: usize,
+    /// Nobody could read the file, so `rows` says nothing.
+    pub unread: bool,
     /// The one new row holds something else in the column of this box.
     pub wrong: bool,
 }
@@ -70,6 +72,7 @@ pub fn refusal(bad: &Bad) -> Result<String, String> {
         Some(_) if bad.took < bad.of => Ok(format!("its box did not take letter {} of {}", bad.took + 1, bad.of)),
         Some(_) => Ok("all of it was typed, and the box did not keep it or did not let us go on".into()),
         None if bad.took < bad.of => no("only a part of the wrong value was typed"),
+        None if bad.unread => no("all of it was typed, and then nobody could read the file"),
         None if bad.rows == 0 => Ok("all of it was typed, and at the end the file had no new living record".into()),
         None if bad.rows == 1 && bad.wrong => Ok("all of it was typed, and our check found something else in the file".into()),
         None => no("the wrong value was typed, and nobody said no to it"),

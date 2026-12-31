@@ -336,7 +336,7 @@ class Bad(unittest.TestCase):
             if op == "refusal":
                 asked.append(more["bad"])
                 return dict(refused=False, how="x")
-            return dict(saved=False, shownAt=None, **(said or {}))
+            return dict(dict(saved=False, shownAt=None, unread=False), **(said or {}))
 
         k.brain_new = brain
         real, learn.type_record = learn.type_record, lambda *_, **__: made
@@ -350,12 +350,20 @@ class Bad(unittest.TestCase):
 
     def test_a_run_that_never_typed_the_value_says_so(self):
         asked, k = self.ask(dict(after="x", stop="waited too long", sent={}, at_box=None, told_no=True))
-        self.assertEqual(asked, [dict(sent=0, took=0, of=0, stopped=dict(here=False, byBox=True), rows=0, wrong=False)])
+        self.assertEqual(asked, [dict(sent=0, took=0, of=0, stopped=dict(here=False, byBox=True), rows=0, wrong=False, unread=False)])
         self.assertEqual([g["refused"] for g in k.tries], [False] * 11, "and a missing record alone is no refusal")
 
     def test_the_numbers_of_its_own_box_go_along(self):
         asked, _ = self.ask(dict(after="x", stop="s", sent=dict(price=dict(sent=2, took=0, of=3, at=[1])), at_box="price", told_no=True))
-        self.assertEqual(asked, [dict(sent=2, took=0, of=3, stopped=dict(here=True, byBox=True), rows=0, wrong=False)])
+        self.assertEqual(asked, [dict(sent=2, took=0, of=3, stopped=dict(here=True, byBox=True), rows=0, wrong=False, unread=False)])
+
+    def test_a_file_that_nobody_can_read_is_told(self):
+        made = dict(after="x", stop=None, sent=dict(price=dict(sent=3, took=3, of=3, at=[1])), at_box=None, told_no=False)
+        asked, _ = self.ask(made, dict(rows=0, unread=True))
+        self.assertTrue(asked[0]["unread"])
+        asked, _ = self.ask(dict(made, after=None))
+        self.assertTrue(asked[0]["unread"], "no files came back at all")
+        self.assertEqual([learn.row_left(x) for x in (dict(rows=0, unread=True), {}, dict(rows=1, unread=False), dict(rows=0, unread=False))], [None, None, True, False])
 
     def test_a_part_of_the_values_is_no_record(self):
         k = learn.Learner.__new__(learn.Learner)

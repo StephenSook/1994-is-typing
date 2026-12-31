@@ -44,7 +44,7 @@ def numbers(run):
     if bad:
         # A report from before the refusal had its own proof says only that the record was not saved.
         b = bad[0]
-        row = ", and an unfinished row without that value stayed in the file" if b.get("rowInTheFile") else ""
+        row = {True: ", and an unfinished row without that value stayed in the file", None: ", and our reader could not read the file after that, so a part of the row may be in it"}.get(b.get("rowInTheFile"), "")
         said = "saved, and that is wrong" if b["saved"] else OLDER if "refused" not in b else f"{'refused' if b['refused'] else 'not tested'}: {b['how']}{row}"
     return dict(published=r["published"], why=run["why"], saved=count("test"), unseen=count("unseen"), badRecord=said if bad else None, longestGapMs=r.get("longestGapMs"),
                 boxes=dict(found=len(r["boxes"]), withColumn=sum(bool(b["column"]) for b in r["boxes"]), leftAlone=len(r["leftAlone"])),

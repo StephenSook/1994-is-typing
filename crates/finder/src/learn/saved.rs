@@ -21,6 +21,8 @@ pub struct Said {
     pub row: Option<u32>,
     /// New living rows in the file, whatever they hold.
     pub rows: usize,
+    /// Nobody could read the file, so `rows` says nothing. The old program can leave a row there that breaks its own layout.
+    pub unread: bool,
     pub other_files: Vec<String>,
 }
 
@@ -129,10 +131,12 @@ pub fn saved(map: &FormMap, before: &Files, after: &Files, asked: &Vals, reopene
         said.why = Some(why.into());
         said
     };
-    let Some(letters) = text::Table::by_name(&map.text.storage.table) else { return no(said, "no such letter table") };
+    let Some(letters) = text::Table::by_name(&map.text.storage.table) else {
+        return no(Said { unread: true, ..said }, "no such letter table");
+    };
     let (old, new) = (tables(before, letters.name()), tables(after, letters.name()));
     let find = |t: &[Table]| t.iter().find(|t| t.file == map.file).cloned();
-    let (Some(old), Some(new)) = (find(&old), find(&new)) else { return no(said, "the table cannot be read") };
+    let (Some(old), Some(new)) = (find(&old), find(&new)) else { return no(Said { unread: true, ..said }, "the table cannot be read") };
     let fresh: Vec<&Row> = new.live().filter(|r| !old.live().any(|o| o.number == r.number)).collect();
     said.rows = fresh.len();
     let [row] = fresh[..] else { return no(said, &format!("{} new living rows, and one is wanted", fresh.len())) };

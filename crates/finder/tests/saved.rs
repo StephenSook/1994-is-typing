@@ -40,6 +40,11 @@ fn shown(values: [&str; 3]) -> Frame {
 }
 
 fn check(new: Vec<u8>, screen: [&str; 3]) -> Said {
+    after_the_map(new, screen, |after| after)
+}
+
+/// `spoil`: what happens to the files after the map is made and before anybody asks whether the record is saved.
+fn after_the_map(new: Vec<u8>, screen: [&str; 3], spoil: impl Fn(Files) -> Files) -> Said {
     let old = row("Pike", 11, 2);
     let (before, after) = (files(std::slice::from_ref(&old)), files(&[old, new]));
     let one = |at: (u8, u8, u8), column: &str| serde_json::json!({ "at": at, "column": column, "required": true, "capitals": false });
@@ -58,7 +63,7 @@ fn check(new: Vec<u8>, screen: [&str; 3]) -> Said {
     assert!(built.map.boxes[0].number.is_none() && built.map.boxes[1].number.is_some());
     let row = landed(&tables(&before, "cp437"), &tables(&after, "cp437"), &asked()).remove(0);
     assert_eq!(row.found.contains_key("name"), screen[0] == "Marlin", "the learner finds the column of a text");
-    saved(&built.map, &before, &after, &asked(), Some(&shown(screen)))
+    saved(&built.map, &before, &spoil(after), &asked(), Some(&shown(screen)))
 }
 
 #[test]
@@ -87,4 +92,15 @@ fn one_wrong_value_is_no_record() {
         assert!(!w.is_empty() && !w.contains("check file names"), "{n}: {w}");
     }
     assert!(said[3].starts_with("the checker:"), "{}", said[3]);
+}
+
+#[test]
+fn a_file_that_nobody_can_read_is_not_a_file_without_a_new_row() {
+    let (good, screen) = (row("Marlin", 312, 7), ["Marlin", "312", "7"]);
+    assert!(!check(good.clone(), screen).unread);
+    let said = after_the_map(good, screen, |mut files| {
+        files.get_mut("B.DAT").expect("the file").pop();
+        files
+    });
+    assert!(said.unread && said.rows == 0 && !said.saved, "{said:?}");
 }
