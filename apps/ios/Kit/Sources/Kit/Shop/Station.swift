@@ -90,6 +90,8 @@ public struct Found: Sendable, Equatable, Identifiable {
   @ObservationIgnored private var withheld: Set<String> = []
   /// Heard, but this phone had no room to write it down. The next time the shop says it, it is tried again.
   @ObservationIgnored private var unwritten: Set<String> = []
+  /// The moment of the file that the lists show.
+  @ObservationIgnored private var readAt = 0
   /// One change of shop at a time.
   @ObservationIgnored private var changing: Task<Void, Never>?
   @ObservationIgnored private var draftTurn = 0
@@ -393,7 +395,7 @@ public struct Found: Sendable, Equatable, Identifiable {
                       send: { try await backend.addJob($0) }, read: { try await backend.readJob($0, shopId: $1) },
                       onChange: { [weak self] _, answer in
                         // A result can be the repeat of an old one. Reading it beside the present book tells whether it still holds.
-                        if let answer { if answer.state.isSettled { self?.readQuietly(answer.id) } else { self?.took(answer) } }
+                        if let answer { if answer.state.isSettled { self?.news(answer); self?.readQuietly(answer.id) } else { self?.took(answer) } }
                         Task { await self?.reread() }
                       }, onError: { [weak self] in self?.onError($0) })
     outbox = next
@@ -461,7 +463,9 @@ public struct Found: Sendable, Equatable, Identifiable {
     let (turn, life) = (turn, life)
     do {
       let kept = try await storage.all(shop: shop?.shopId)
-      guard turn == self.turn, life == self.life else { return }
+      // Two reads can come back in another order than they were made.
+      guard turn == self.turn, life == self.life, kept.moment > readAt else { return }
+      readAt = kept.moment
       let before = Dictionary(mine.map { ($0.id, $0) }) { a, _ in a }
       mine = kept.mine.map { entry in
         // What was heard a moment ago may still be on its way to the disk.
@@ -492,7 +496,8 @@ public struct Found: Sendable, Equatable, Identifiable {
 
   /// Keeps the newest state beside the entry, with its time.
   private func news(_ job: JobInSnapshot) {
-    guard let i = mine.firstIndex(where: { $0.id == job.id }) else { return }
+    // The list in memory can be a moment behind the file. Whether the entry is ours is then for the file to say.
+    guard let i = mine.firstIndex(where: { $0.id == job.id }) else { return write(job, clock.now()) }
     let before = mine[i].last, at = clock.now()
     mine[i].hear(job, at: at)
     guard let newest = mine[i].last else { return }
@@ -503,10 +508,10 @@ public struct Found: Sendable, Equatable, Identifiable {
   private func write(_ job: JobInSnapshot, _ at: Date) {
     Task {
       do {
-        try await storage.hear(job, at: at)
+        let ours = try await storage.hear(job, at: at)
         unwritten.remove(job.id)
         // The shop has it, so it does not wait on this phone any more.
-        if line[job.id] != nil || failed[job.id] != nil { await reread() }
+        if ours && !mine.contains(where: { $0.id == job.id }) || line[job.id] != nil || failed[job.id] != nil { await reread() }
       } catch { unwritten.insert(job.id); onError(error) }
     }
   }
@@ -541,6 +546,8 @@ public struct Found: Sendable, Equatable, Identifiable {
       let head = page?.headRev, answer = try await backend.readJob(id)
       guard turn == self.turn else { return }
       if head == page?.headRev { return took(answer) }
+      // It does not count as the state of now, but its version stays known, also when the next question gets lost.
+      news(answer)
     }
     throw Unclear.answer("The book changes too fast")
   }

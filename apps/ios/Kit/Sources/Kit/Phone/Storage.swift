@@ -92,6 +92,8 @@ public struct Draft: Codable, Sendable, Equatable {
 /// Everything about the entries at one moment, so that no two lists can speak about different ones.
 public struct Kept: Sendable {
   public var mine: [Entry] = [], unsent: [Entry] = [], line: [String: Step] = [:], failed: [String: String] = [:]
+  /// Every read of the file has a higher one than the read before.
+  public var moment = 0
   /// All places in the line, also those that nobody can read.
   public var places = 0
 }
@@ -256,8 +258,11 @@ public actor Storage {
     stake.never += Int(row.int(0))
     return stake
   }
+  private var reads = 0
   public func all(shop: String?) throws -> Kept {
+    reads += 1
     var kept = Kept(mine: try mine(), unsent: try unsent())
+    kept.moment = reads
     guard let shop else { return kept }
     (kept.line, kept.places) = (try line(shop: shop), try count(shop: shop))
     kept.failed = Dictionary(try failed(shop: shop).compactMap { one in one.id.map { ($0, one.reason) } }) { _, b in b }
@@ -295,7 +300,12 @@ public actor Storage {
   public func drop(_ id: String) throws { try run("DELETE FROM mine WHERE id = ?", [.text(id)]) }
   /// The two things that change in an entry later. Each writes only its own part of what stands on the disk at that moment, so neither
   /// can take the other back. One that was taken away stays away.
-  public func hear(_ job: JobInSnapshot, at: Date) throws { try inOneStep { try write(news: job, at) } }
+  /// False = no entry of this phone.
+  @discardableResult public func hear(_ job: JobInSnapshot, at: Date) throws -> Bool {
+    guard try !rows("SELECT 1 FROM mine WHERE id = ?", [.text(job.id)]).isEmpty else { return false }
+    try inOneStep { try write(news: job, at) }
+    return true
+  }
   public func note(_ noted: Entry.Noted, on id: String) throws { try inOneStep { try change(id) { $0.noted = noted } } }
   private func change(_ id: String, _ change: (inout Entry) -> Void) throws {
     guard var entry = try rows("SELECT entry, shop FROM mine WHERE id = ?", [.text(id)]).first.flatMap(Self.entry) else { return }

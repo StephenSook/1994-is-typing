@@ -169,6 +169,41 @@ private let invitation = "abcd-1234"
     _ = try? await read.value
     #expect(two.said(id) == .undone)
   }
+  @Test func the_version_in_an_answer_stays_known_when_the_second_question_gets_lost() async throws {
+    let two = try Two(), (_, id) = try await two.open()
+    await until { two.station.waiting == 0 }
+    let saved = two.good(id), gate = Gate()
+    var times = 0
+    two.instead["read_job"] = { _ in
+      times += 1
+      if times > 1 { throw URLError(.timedOut) }
+      await gate.wait()
+      return (json(saved), 200)
+    }
+    let read = Task { try await two.station.read(id) }
+    await until { times == 1 }
+    two.world.say(.snapshot(.init(headRev: 42, eventNo: 200, power: .on, paused: false, jobs: [])), 2)
+    gate.release()
+    _ = try? await read.value
+    #expect(times >= 2 && two.said(id) != .saved, "it may be about the time before")
+    #expect(two.station.mine[0].last?.stateVersion == saved.stateVersion)
+    await until { (try? await two.station.storage.mine().first?.last?.stateVersion) == saved.stateVersion }
+    #expect(try await two.station.storage.mine()[0].last?.stateVersion == saved.stateVersion)
+  }
+  @Test func a_state_that_comes_before_the_list_was_read_again_is_kept() async throws {
+    let two = try Two()
+    _ = try await two.open()
+    await until { two.station.waiting == 0 }
+    // On the disk already, and not yet in the list in memory.
+    var entry = two.station.mine[0]
+    (entry.id, entry.last, entry.lastAt) = (newNumber(), nil, nil)
+    try await two.station.storage.remember(entry, life: 0)
+    let typing = JobInSnapshot(id: entry.id, kind: .add, state: .typing, stateVersion: 3)
+    two.world.say(.job(.init(headRev: 41, job: typing)), 2)
+    await until { two.station.mine.first { $0.id == entry.id }?.last?.stateVersion == 3 }
+    #expect(two.station.mine.first { $0.id == entry.id }?.last?.stateVersion == 3)
+    #expect(try await two.station.storage.mine().first { $0.id == entry.id }?.last?.stateVersion == 3)
+  }
   @Test func an_answer_from_before_the_book_changed_is_asked_again_also_when_nothing_was_known() async throws {
     let two = try Two(), (_, id) = try await two.open()
     await until { two.station.waiting == 0 }
