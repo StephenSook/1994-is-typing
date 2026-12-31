@@ -1,0 +1,70 @@
+# who is asking
+and g.ended_at is null and g.ends_at > clock_timestamp() and s.kind = 'guest' and s.ends_at > clock_timestamp() => and s.kind = 'guest'
+where shop is null or m.shop_id = shop; => ;
+if (select count(distinct f.shop_id) from unnest(found_shops) f) > 1 then => if false then
+if who.role is distinct from 'owner' and who.role is distinct from 'guest' then => if false then
+f where not f.hidden_for ? who => f
+f where f.hidden_for = '[]' => f
+where m.user_id = (select auth.uid()) and s.kind = 'shop' => where s.kind = 'shop'
+if coalesce(nullif(current_setting('request.method', true), ''), 'POST') <> 'POST' then => if false then
+# an entry
+if found and j.body_hash <> asked_before.body_hash then => if false then
+if j.id is not null then => if false then
+or v_kind is null or v_kind not in ('add', 'edit') or job - v_known <> '{}' => or v_kind is null or job - v_known <> '{}'
+or job ->> 'place' is distinct from 'cloud' => (nothing)
+if s.write_place <> 'cloud' or job ->> 'placeVersion' <> s.place_version::text then => if s.write_place <> 'cloud' then
+if s.write_place <> 'cloud' or job ->> 'placeVersion' <> s.place_version::text then => if job ->> 'placeVersion' <> s.place_version::text then
+or length(vals ->> f.key) > f.max_bytes => (nothing)
+or (f.required and btrim(vals ->> f.key) = '') => (nothing)
+if 'none' in (v_text #>> '{input,proof}', v_text #>> '{screen,proof}', v_text #>> '{storage,proof}') then => if false then
+or exists (select from regexp_split_to_table(vals ->> f.key, '') c where strpos(v_letters, c) = 0) then => then
+elsif whole and not f.is_key and => elsif false and
+if d.job_id is not null then => if false then
+if d.version::text is distinct from job #>> '{draft,version}' then => if false then
+insert into private.wakes (shop_id, job_id) values (shop.id, j.id); => (nothing)
+if j.kind = 'edit' and not private.still_the_same(shop.id, j.form_id, request -> 'editsRow') then => if false then
+and r.row_version::text = row_seen ->> 'rowVersion' and r.hash = row_seen ->> 'seenHash') => and r.hash = row_seen ->> 'seenHash')
+where f.is_key and job -> 'values' ? f.key) then => where false) then
+cross join lateral (select private.only_keys(r."values" || coalesce(p."values", '{}'), => cross join lateral (select (r."values" || coalesce(p."values", '{}') || jsonb_build_object('n', 1)) as vals, (
+>= t.opens_a_minute => >= 1000
+>= t.opens_for_everyone then => >= 1000 then
+# machines
+if m.state in ('reserved', 'starting', 'ready', 'stopping') then => if m.state in ('ready', 'stopping') then
+if m.state in ('reserved', 'starting') and m.reserved_at <= => if false and m.reserved_at <=
+and m.fence = as_machine.fence and m.state = any (in_states)) then => and m.fence = as_machine.fence) then
+where m.shop_id = shop and m.fence = as_machine.fence and m.secret_hash = v_hash) then => where m.shop_id = shop and m.fence = as_machine.fence) then
+if loaded_rev is distinct from c.rev or loaded_sha is distinct from c.sha => if false
+if j.interruptions >= 3 then => if j.interruptions >= 4 then
+if j.job_failures >= 2 then => if j.job_failures >= 3 then
+set job_failures = t.job_failures + 1, interruptions = 0 where => set job_failures = t.job_failures + 1 where
+and c.key_hash = private.secret_hash(only_caller.key)) then => ) then
+where c.name = only_caller.name and => where
+if s.ends_at is null or s.ends_at > clock_timestamp() then => if true then
+# the line
+if j.attempt < (select t.tries_in_all from private.settings t) then => if true then
+and t.parent_rev = s.head_rev => and false
+if s.paused_reason is not null then => if false then
+where t.shop_id = s.id and t.state = 'waiting' order by t.seq loop => where t.shop_id = s.id and t.state = 'waiting' order by t.id loop
+elsif j.kind = 'edit' and not private.still_the_same(s.id, j.form_id, j.request -> 'editsRow') then => elsif false then
+if give_up.state is null or give_up.state not in ('refused', 'conflict', 'unsure') then => if give_up.state is null then
+if give_up.state is null or give_up.state not in ('refused', 'conflict', 'unsure') then => if give_up.state not in ('refused', 'conflict', 'unsure') then
+and j.fence = s.fence and j.attempt = held.attempt and => and
+a.attempt = not_held.attempt and a.outcome is not null; => a.outcome is not null;
+# check and publish
+if v_sha is distinct from verdict ->> 'sha' or v_was_ok is distinct from coalesce(v_ok, false) then => if false then
+if verdict ->> 'parentRev' is distinct from s.head_rev::text then => if false then
+if j.state <> 'checking' then => if false then
+if publish.parent_rev is distinct from s.head_rev then => if publish.parent_rev <> s.head_rev then
+and t.parent_rev = h.rev and t.parent_sha = h.sha and t.sha = publish.sha => and t.parent_rev = h.rev and t.sha = publish.sha
+and t.parent_rev = h.rev and t.parent_sha = h.sha and t.sha = publish.sha => and t.parent_rev = h.rev and t.parent_sha = h.sha
+and t.map_version is not distinct from j.map_version and t.request_hash = encode(j.body_hash, 'hex'); => and t.request_hash = encode(j.body_hash, 'hex');
+if receipt_draft is distinct from k.proof then => if false then
+if v_problem is not null then => if false then
+return case when found then 'old_row' end; => return null;
+if not found or v_row ->> 'key' is distinct from j.request #>> '{editsRow,key}' then => if not found then
+where not v_wanted ? x.key and v_old -> x.key is distinct from v_row -> 'values' -> x.key) then => where false) then
+and c ->> 'column' = o.col)) then => )) then
+c ->> 'file' = v_map ->> 'file' and => (nothing)
+or v_row -> 'values' ->> a.key is distinct from a.value => (nothing)
+or p -> 'foundBytes' ->> a.key is distinct from p -> 'askedBytes' ->> a.key => (nothing)
+perform private.keep_copy(s.id, s.head_rev); => (nothing)

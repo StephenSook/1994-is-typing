@@ -4,6 +4,7 @@
   tests/sql/run.sh               everything
   tests/sql/run.sh claim publish only the case files whose name holds one of these words
   tests/sql/run.sh --all-names   also fails while a test that docs/plan/TASKS.md names is missing
+  tests/sql/run.sh --bend        breaks one rule after the other, and fails when no test notices. See bend.py
 
 It starts its own PostgreSQL in a temporary folder, without a network port, and never touches one that runs already.
 The migrations run as a plain owner and not as a superuser, because that is how Amplify runs them.
@@ -13,6 +14,7 @@ import concurrent.futures as cf, json, os, pathlib, re, shutil, subprocess, sys,
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 OWNER, BASE = "amplify_admin", "base"
+FOLDER = pathlib.Path(os.environ.get("BENT_MIGRATIONS", ROOT / "migrations"))
 NAME = re.compile(r"^\d{14}_[a-z0-9_]+\.sql$")
 
 
@@ -59,7 +61,7 @@ class Server:
 
 
 def migrations():
-    files = sorted((ROOT / "migrations").iterdir())
+    files = sorted(FOLDER.iterdir())
     bad = [f.name for f in files if not NAME.match(f.name)]
     if bad:
         sys.exit(f"not a name that Amplify takes: {', '.join(bad)}")
@@ -79,6 +81,8 @@ def up_down_up(pg, files):
     for f in files:
         pg.sql(BASE, "-1", "-f", f, user=OWNER)
         shapes.append(pg.shape(BASE))
+    if "BENT_MIGRATIONS" in os.environ:
+        return
     for n, f in reversed(list(enumerate(files))):
         pg.sql(BASE, "-1", "-f", HERE / "down" / f.name, user=OWNER)
         if pg.shape(BASE) != shapes[n]:
@@ -123,6 +127,8 @@ def named_in_plan():
 
 
 def main():
+    if "--bend" in sys.argv:
+        os.execv(sys.executable, [sys.executable, "-B", str(HERE / "bend.py"), *[a for a in sys.argv[1:] if a != "--bend"]])
     words = [a for a in sys.argv[1:] if not a.startswith("--")]
     files, cases = migrations(), sorted((HERE / "cases").glob("*.sql"))
     cases = [c for c in cases if not words or any(w in c.stem for w in words)]
