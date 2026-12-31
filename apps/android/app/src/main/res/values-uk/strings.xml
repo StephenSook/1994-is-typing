@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Made by apps/android/words/strings.py. Change the words there or in apps/web/src/words. -->
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <string name="add">Знайдено у файлі магазину.</string>
+    <string name="add">Знайдено у файлі крамниці.</string>
     <plurals name="added" tools:ignore="ImpliedQuantity,MissingQuantity">
         <item quantity="one">%1$s новий рядок.</item>
         <item quantity="few">%1$s нові рядки.</item>
@@ -32,8 +32,8 @@
     <string name="buttonUndo">Скасувати</string>
     <string name="buttonUse">Взяти %1$s</string>
     <string name="cameraOff">Застосунку не дозволено користуватися камерою.</string>
-    <string name="capitals">%1$s має лише великі літери.</string>
-    <string name="century">Перевірте рік повністю.</string>
+    <string name="capitals">%1$s перетворює звичайні літери на великі.</string>
+    <string name="century">Перевірте всі чотири цифри року.</string>
     <string name="checkFile">Збігаються у файлі (%1$s/%2$s)</string>
     <string name="checkRows">Кількість рядків збігається</string>
     <string name="checkScreen">Збігаються на екрані (%1$s/%2$s)</string>
@@ -48,13 +48,13 @@
     <string name="deleteAll">Видалити мій обліковий запис</string>
     <string name="deleteAsk">Видалити все?</string>
     <string name="deleteHint">Крамниця цього телефону і всі її записи зникнуть назавжди.</string>
-    <string name="desk">Зміни на робочому столі враховано.</string>
+    <string name="desk">Зміни на робочому столі зафіксовано.</string>
     <string name="didNotWork">Не вийшло. Спробуйте ще раз.</string>
     <string name="draft">Чернетка перекладу</string>
     <string name="dropped">Не введено</string>
     <string name="droppedHint">Ця копія крамниці закінчилася.</string>
     <string name="edit">Запис оновлено.</string>
-    <string name="editing">Змінити картку</string>
+    <string name="editing">Змінити запис</string>
     <string name="empty">Порожньо</string>
     <string name="failed">Не збігається</string>
     <string name="fieldAddress">Адреса</string>
@@ -62,13 +62,13 @@
     <string name="fieldCity">Місто</string>
     <string name="fieldCode">Номер клієнта</string>
     <string name="fieldGroup">Група заощаджень</string>
-    <string name="fieldId">Посвідчення</string>
+    <string name="fieldId">Посвідчення особи</string>
     <string name="fieldName">Ім\'я</string>
     <string name="fieldPhone">Телефон</string>
     <string name="fieldPostcode">Індекс</string>
     <string name="fieldState">Штат</string>
     <string name="fieldTax">Податковий номер</string>
-    <string name="find">Знайти картку</string>
+    <string name="find">Знайти запис</string>
     <string name="findLabel">Ім\'я або номер</string>
     <string name="findNone">Нічого не знайдено.</string>
     <string name="formCustomer">Новий клієнт</string>
@@ -106,12 +106,12 @@
     <string name="mask">Дотримуйтеся зразка: %1$s</string>
     <string name="minus">Приберіть мінус.</string>
     <string name="moment">Це триватиме хвильку.</string>
-    <string name="next">Ваша черга наступна.</string>
+    <string name="next">Ваш запис наступний у черзі.</string>
     <string name="no">Ні</string>
     <string name="noChange">Ще нічого не змінено.</string>
     <string name="notConnected">Старий комп\'ютер ще не під\'єднано.</string>
     <string name="noted">Занотовано.</string>
-    <string name="nothing">Друкувати нічого.</string>
+    <string name="nothing">Немає даних для введення.</string>
     <string name="number">Введіть число.</string>
     <string name="off">Сервіс вимкнено.</string>
     <string name="offline">Телефон без мережі</string>
@@ -122,7 +122,7 @@
     <string name="phoneSettings">Відкрити налаштування телефону</string>
     <string name="places">Забагато знаків після коми.</string>
     <string name="power_cut">Живлення вимкнено</string>
-    <string name="preview">%1$s пише</string>
+    <string name="preview">%1$s вводить</string>
     <string name="putDown">Телефон можна відкласти.</string>
     <plurals name="queue" tools:ignore="ImpliedQuantity,MissingQuantity">
         <item quantity="one">Попереду %1$s запис</item>
@@ -156,8 +156,8 @@
     <string name="twiceAsk">Можливо, запис уже є. Зберегти ще раз?</string>
     <string name="twiceHint">Тоді їх може бути два.</string>
     <string name="typed">Введено</string>
-    <string name="typing">Стара програма друкує</string>
-    <string name="typingYear">%1$s друкує</string>
+    <string name="typing">Стара програма вводить дані</string>
+    <string name="typingYear">%1$s вводить дані</string>
     <plurals name="unchanged" tools:ignore="ImpliedQuantity,MissingQuantity">
         <item quantity="one">%1$s старий рядок без змін.</item>
         <item quantity="few">%1$s старі рядки без змін.</item>
@@ -183,6 +183,6 @@
     <string name="windowProgram">Стара програма</string>
     <string name="wordsElsewhere">Ці слова писали не для цієї крамниці.</string>
     <string name="writeNow">Уже можна писати.</string>
-    <string name="wrote">%1$s записав</string>
+    <string name="wrote">Програма %1$s ввела</string>
     <string name="yes">Так</string>
 </resources>

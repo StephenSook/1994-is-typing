@@ -116,7 +116,7 @@ public enum Words {
   public static var cameraNone: String { String(localized: "cameraNone", table: "Words", bundle: .module) }
   /// The camera is off for this app.
   public static var cameraOff: String { String(localized: "cameraOff", table: "Words", bundle: .module) }
-  /// {program} only has capitals.
+  /// {program} turns plain letters into capitals.
   public static func capitals(program: String) -> String { String(localized: "capitals \(apart(program))", table: "Words", bundle: .module) }
   /// Shop cat
   public static var cat: String { String(localized: "cat", table: "Words", bundle: .module) }

@@ -17,7 +17,7 @@
     <string name="buttonFill">Wypełnij pola</string>
     <string name="buttonJoin">Dołącz</string>
     <string name="buttonKeep">Zostaw</string>
-    <string name="buttonMine">Zostaw mój</string>
+    <string name="buttonMine">Zachowaj moją wersję</string>
     <string name="buttonMissing">Nie ma</string>
     <string name="buttonMore">Więcej</string>
     <string name="buttonNewShop">Wpisz do nowego sklepu</string>
@@ -26,13 +26,13 @@
     <string name="buttonReload">Wczytaj ponownie</string>
     <string name="buttonRetry">Ponów</string>
     <string name="buttonSave">Zapisz</string>
-    <string name="buttonTheirs">Zostaw ich</string>
+    <string name="buttonTheirs">Zachowaj ich wersję</string>
     <string name="buttonThere">Jest</string>
     <string name="buttonTwice">Zapisz jeszcze raz</string>
     <string name="buttonUndo">Cofnij</string>
     <string name="buttonUse">Użyj %1$s</string>
     <string name="cameraOff">Ta aplikacja nie może używać aparatu.</string>
-    <string name="capitals">%1$s ma tylko wielkie litery.</string>
+    <string name="capitals">%1$s zamienia zwykłe litery na wielkie.</string>
     <string name="century">Sprawdź pełny rok.</string>
     <string name="checkFile">Zgodne w pliku (%1$s/%2$s)</string>
     <string name="checkRows">Liczba wierszy się zgadza</string>
@@ -54,7 +54,7 @@
     <string name="dropped">Nie wpisano</string>
     <string name="droppedHint">Ta kopia sklepu się skończyła.</string>
     <string name="edit">Wpis zmieniony.</string>
-    <string name="editing">Zmień rekord</string>
+    <string name="editing">Zmień wpis</string>
     <string name="empty">Puste</string>
     <string name="failed">Niezgodne</string>
     <string name="fieldAddress">Adres</string>
@@ -63,13 +63,13 @@
     <string name="fieldCode">Numer klienta</string>
     <string name="fieldGroup">Grupa oszczędnościowa</string>
     <string name="fieldId">Dowód osobisty</string>
-    <string name="fieldName">Nazwisko</string>
+    <string name="fieldName">Imię i nazwisko</string>
     <string name="fieldPhone">Telefon</string>
     <string name="fieldPostcode">Kod pocztowy</string>
     <string name="fieldState">Stan</string>
     <string name="fieldTax">Numer podatkowy</string>
-    <string name="find">Znajdź rekord</string>
-    <string name="findLabel">Nazwa lub numer</string>
+    <string name="find">Znajdź wpis</string>
+    <string name="findLabel">Imię i nazwisko lub numer</string>
     <string name="findNone">Nic nie znaleziono.</string>
     <string name="formCustomer">Nowy klient</string>
     <string name="found">Plik zawiera</string>
@@ -106,7 +106,7 @@
     <string name="mask">Użyj wzoru: %1$s</string>
     <string name="minus">Usuń minus.</string>
     <string name="moment">To chwilę potrwa.</string>
-    <string name="next">Teraz twoja kolej.</string>
+    <string name="next">Twój wpis jest następny w kolejce.</string>
     <string name="no">Nie</string>
     <string name="noChange">Nic jeszcze nie zmieniono.</string>
     <string name="notConnected">Stary komputer nie jest jeszcze podłączony.</string>
@@ -122,7 +122,7 @@
     <string name="phoneSettings">Otwórz ustawienia telefonu</string>
     <string name="places">Za dużo miejsc po przecinku.</string>
     <string name="power_cut">Brak zasilania</string>
-    <string name="preview">%1$s pisze</string>
+    <string name="preview">%1$s wpisuje</string>
     <string name="putDown">Możesz odłożyć telefon.</string>
     <plurals name="queue" tools:ignore="ImpliedQuantity,MissingQuantity">
         <item quantity="one">Przed tobą %1$s wpis</item>
@@ -156,8 +156,8 @@
     <string name="twiceAsk">Może to już jest zapisane. Zapisać jeszcze raz?</string>
     <string name="twiceHint">Wtedy mogą być dwa.</string>
     <string name="typed">Wpisano</string>
-    <string name="typing">Stary program wpisuje</string>
-    <string name="typingYear">%1$s wpisuje</string>
+    <string name="typing">Stary program wpisuje dane</string>
+    <string name="typingYear">%1$s wpisuje dane</string>
     <plurals name="unchanged" tools:ignore="ImpliedQuantity,MissingQuantity">
         <item quantity="one">%1$s stary wiersz bez zmian.</item>
         <item quantity="few">%1$s stare wiersze bez zmian.</item>
@@ -183,6 +183,6 @@
     <string name="windowProgram">Stary program</string>
     <string name="wordsElsewhere">Te słowa nie były pisane dla tego sklepu.</string>
     <string name="writeNow">Możesz już pisać.</string>
-    <string name="wrote">%1$s napisał</string>
+    <string name="wrote">Program %1$s wpisał</string>
     <string name="yes">Tak</string>
 </resources>
