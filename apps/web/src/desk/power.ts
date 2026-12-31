@@ -1,0 +1,104 @@
+// The moment of a power cut, and what the page knew before and after it. Every word comes from the machine or the database.
+import type { CutRequest, Form, JobInSnapshot } from '@1994/contract';
+import { jobOf, savedBy, settled, type Now } from '../app/now';
+import { copiesOf } from '../look/desktop/copies';
+import { boxesFor } from './history/rights';
+import { machineOf } from './machine';
+import { boxText, typedSoFar } from './oldText';
+import type { FileBytes } from './types';
+
+export type When = CutRequest['when'];
+export const MOMENTS: readonly When[] = ['now', 'typing', 'after_save_key', 'before_copy'];
+
+/** The entry that a chosen moment is about: the one in the machine if the moment is still ahead of it, else the next in line. None: the next one that comes. */
+export function entryFor(when: When, { page }: Pick<Now, 'page'>): string | undefined {
+  const all = [...(page?.jobs.values() ?? [])].filter((j) => j.kind === 'add' || j.kind === 'edit');
+  if (when === 'now') return undefined;
+  const busy = all.find((j) => j.state === 'typing' || (j.state === 'checking' && when === 'before_copy'));
+  return (busy ?? all.filter((j) => j.state === 'waiting').sort((a, b) => (a.queuePosition ?? 0) - (b.queuePosition ?? 0))[0])?.id;
+}
+
+export interface SeenBox { key: string; text: string; whole: boolean }
+export interface Seen { job?: Pick<JobInSnapshot, 'id' | 'state' | 'stateVersion'>; boxes: readonly SeenBox[]; bytes?: FileBytes; table?: string }
+export interface Book { rev: number; rows?: number }
+
+/**
+ * again = thrown away and typed once more. kept = not typed again, because it was complete. already = in the book before the power
+ * stopped. later = it is in the book, and this page did not see how. nothing = no entry was in the machine. Else the state it ended in.
+ */
+export type End = 'again' | 'kept' | 'already' | 'later' | 'nothing' | 'unsure' | Exclude<JobInSnapshot['state'], 'saved' | 'waiting' | 'typing' | 'checking'>;
+export interface Story {
+  /** asked = the power is still on. dark = it stopped. back = the computer runs again. */
+  at: 'asked' | 'dark' | 'back';
+  seen: Seen;
+  book?: Book;
+  /** The entry was typed after the cut. So what stood on the screen before is gone. */
+  thrown: boolean;
+  end?: End;
+  /** The book after the end. */
+  after?: Book;
+  /** The last picture that went in here. */
+  from: Pick<Now, 'page' | 'cut' | 'answers'>;
+}
+
+export function bookOf(now: Now): Book | undefined {
+  if (!now.page || now.page.needSnapshot) return undefined;
+  const rev = now.page.headRev;
+  return { rev, rows: copiesOf(now).find((c) => c.rev === rev)?.rowsAfter };
+}
+
+/** What stands on the old screen now, added to what was seen of the same entry before. */
+export function look(before: Seen, { page }: Now, form: Form): Seen {
+  if (!page || page.needSnapshot) return before;
+  const job = [...page.jobs.values()].find((j) => j.state === 'typing' || j.state === 'checking');
+  const { screen } = page;
+  // An answer without a picture is all that a role with hidden boxes gets. It has neither letters nor bytes.
+  const more = { bytes: page.bytes, table: screen?.table };
+  if (!job) return { boxes: [], ...more };
+  const had = before.job?.id === job.id ? before.boxes : [];
+  const here = { job: { id: job.id, state: job.state, stateVersion: job.stateVersion }, ...more };
+  // After the save key the old program shows other screens, and the same cells hold other words.
+  if (!screen || job.state !== 'typing') return { ...here, boxes: had };
+  const phases = page.boxes.get(job.id);
+  const boxes = boxesFor(form).flatMap((f): SeenBox[] => {
+    const old = had.find((b) => b.key === f.key);
+    const phase = phases?.get(f.key);
+    if (!phase || old?.whole) return old ? [old] : [];
+    return [phase === 'started' ? { key: f.key, text: typedSoFar(screen, f.box.at), whole: false } : { key: f.key, text: boxText(screen, f.box.at).trim(), whole: true }];
+  });
+  return { ...here, boxes };
+}
+
+/** From "checking" to "saved" the database counts one step, and one more when another machine takes the finished copy over. Typing again takes three. */
+const NOT_TYPED_AGAIN = 2;
+
+/** One step on, with everything that the page knows now. The same object comes back when nothing changed. */
+export function follow(was: Story | undefined, now: Now, form: Form): Story | undefined {
+  const from = { page: now.page, cut: now.cut, answers: now.answers };
+  if (!now.cut) return undefined;
+  const begins = !was || (now.cut === 'asked' && was.from.cut !== 'asked');
+  if (!begins && was.from.page === from.page && was.from.cut === from.cut && was.from.answers === from.answers) return was;
+  const story: Story = begins ? { at: 'asked', seen: { boxes: [] }, thrown: false, from } : { ...was, from };
+  if (story.end) return story;
+  if (story.at === 'asked') {
+    const off = machineOf(now) === 'off' || ['stopped', 'starting', 'ready'].includes(now.cut);
+    if (!off) return { ...story, seen: look(story.seen, now, form), book: bookOf(now) ?? story.book };
+    story.at = 'dark';
+  }
+  if (now.cut === 'ready' && machineOf(now) === 'on' && now.page && !now.page.needSnapshot) story.at = 'back';
+  const { job } = story.seen;
+  const done = (end: End): Story => ({ ...story, end, after: bookOf(now) });
+  if (!job) return story.at === 'back' ? done('nothing') : story;
+  const is = jobOf(now, job.id);
+  if (!is || is.stateVersion <= job.stateVersion) return story;
+  // Back in the line says nothing yet: the next computer looks first whether the finished copy is good.
+  if (is.state === 'typing') return { ...story, thrown: true };
+  if (!settled(is) || now.page?.needSnapshot) return story;
+  if (is.state === 'saved') {
+    if (!savedBy(now, is)) return story;
+    if (story.thrown) return done('again');
+    if (now.cut === 'stopped') return done('already');
+    return done(is.stateVersion - job.stateVersion <= NOT_TYPED_AGAIN ? 'kept' : 'later');
+  }
+  return done(is.state as End);
+}
