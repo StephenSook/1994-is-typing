@@ -1,0 +1,22 @@
+/* The two fonts of the page, served from our own site. Their licences are in public/fonts.
+   A browser loads only the letters a page uses, so the desktop font costs the phone nothing.
+   "near" = a font every computer has, scaled so that nothing moves when the real one arrives. */
+@import '@fontsource-variable/instrument-sans/index.css';
+@import '@fontsource/jersey-20/index.css';
+
+@font-face {
+  font-family: 'Instrument Sans near';
+  src: local('Arial'), local('Roboto'), local('Liberation Sans');
+  size-adjust: 103.25%;
+  ascent-override: 93.95%;
+  descent-override: 24.21%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Jersey 20 near';
+  src: local('Arial'), local('Roboto'), local('Liberation Sans');
+  size-adjust: 87.07%;
+  ascent-override: 91.2%;
+  descent-override: 23.65%;
+  line-gap-override: 0%;
+}

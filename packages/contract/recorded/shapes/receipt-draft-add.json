@@ -18,7 +18,7 @@
     },
     "screenReadback": {
       "name": "MARIA EXAMPLE",
-      "phone": "(4045)550-100"
+      "phone": "4045550100"
     },
     "found": {
       "name": "MARIA EXAMPLE",
@@ -37,6 +37,7 @@
     "kind": "add",
     "rowsBefore": 22,
     "rowsAfter": 23,
-    "oldRowsSame": true
+    "oldRowsSame": true,
+    "place": "cloud"
   }
 }

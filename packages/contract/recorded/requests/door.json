@@ -2,6 +2,7 @@
   "schema": "DoorRequest",
   "value": {
     "shopId": "5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e01",
-    "guestCredential": "guest-example-credential-0001"
+    "guestCredential": "guest-example-credential-0001",
+    "contract": 1
   }
 }

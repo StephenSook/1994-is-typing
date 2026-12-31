@@ -45,3 +45,62 @@ Owner: Deem (lane 2). Before any SQL, write the six small tables named in Task 5
 **A new shop** starts at revision 0 with a checked starting book that never changes. The machine gets the program number, manifest version, head revision and a key that can read only that shop's head and write only new copies. A missing or damaged starting copy stops the start with a visible error.
 
 **Other rules.** One active job per shop, by a unique index on `shop_id` where `state` is `typing` or `checking`. Functions are `security definer` with a fixed search path. No direct table writes from visitors. A request for another shop's record gets the same answer as a record that does not exist. Before an answer leaves for a visitor, fields that role may not read are taken out; a cut-down receipt is never used as proof.
+
+## Settled after a review of the contract (Dec 30)
+
+Two outside reviewers read the contract and this file. These points were open. Deem decides the form in SQL; the rule itself is fixed.
+
+1. A job that leaves the line before its turn ends as `dropped`. Nothing was typed. This covers a desk job whose session has gone.
+2. A job never stays in `checking` for ever. The runner waits for the checker's row up to a set time, then looks at the head and ends the job as `unsure`, and the line goes on.
+3. An `unsure` or `set_aside` job can be closed by the owner with a function of its own. Closing changes no book.
+4. `hash` of a record covers only the fields that every role may see. Hidden values stay in `record_private`, are copied and restored with their copy, and never reach a hash that staff can read.
+5. `row_version` only goes up, also after a delete and a restore.
+6. For an undo, "later jobs are the same" means the same keys and the same values. Places in the file may move.
+7. Guest sessions have a number of their own, a mark for the first session, and an end time. Invitations are rows with one use and five minutes. Only the first session can end the others.
+8. The name of a device in a receipt is the name on that day.
+
+The next ones come from the save model (`docs/spikes/2f.md`) and from the second review.
+
+9. An old receipt is history. After a gap or a new start the phone asks again before it shows Saved as the state of today. Test it with two phones: `undo_on_one_phone_reaches_the_other`.
+10. A third machine loss sets the job aside even when a good check is ready. The reason says so, and the owner can try again.
+11. An attempt is known by its fence and its number together. Taking over is not a loss by itself. A late loss report for an attempt that is over changes nothing.
+12. An old fence gets "old fence", never a job state. A visitor who asks again with the same request number gets the job as it is now, also when it is `undone`.
+13. `checks` keeps the S3 version number of the exact object it read, next to its hash. The same bytes in a later revision are a new revision.
+14. `add_job` checks the values against the form itself: no unknown key, no key hidden from that role, no empty required box, no value outside the choices, the length, or the letters. When a box's table has no proof, only A to Z, a to z, 0 to 9 and the space are allowed. The page checks the same, but a changed page can send anything.
+15. The machine sends a `job` event only after it has read that state from the database. So no page ever hears `saved` before `publish` is done.
+16. A key is taken only from the connection whose session holds the lease. `mine: true` goes to that connection only.
+17. `publish` compares a restore's `sameAsRev` with the revision that was asked for, and accepts an undo only when its target is an `add`.
+18. A guest shop past its end time publishes nothing. Its open jobs end as `dropped`.
+19. `read_job` answers `null` for a number this shop does not have, also when another shop has it. The phone then sends the job again, which is safe because one number is one job.
+20. An ended sign-in answers 401. The jobs stay on the phone and wait. Every other refusal carries a code, and the phone keeps that job aside with the code, so one bad job never blocks the next.
+
+These come from the access test on the live Data API (`docs/spikes/2e.md`, 310 of 310 answers as expected).
+
+21. The guest credential travels as the function argument `guest_credential` in the body of a POST. Never in the address: AWS writes the whole address into its access log. The functions refuse GET.
+22. No role gets a grant on a real table. The page uses only functions. The one leak in the test came through a direct table read. `guest_sessions` lives in the schema `private`.
+23. The key of `jobs` is `(shop_id, id)`. "Not yours" and "not there" end in the same line of code and give the same 404.
+24. `claim_next`, `publish` and the other machine functions need the fence and the one-shop secret. The public key alone gets 403.
+25. The limit on new guest shops sits inside `open_guest_shop` and reads the address only from `cloudfront-viewer-address`. It also needs a total for everyone. The free plan has no firewall rules of its own.
+26. A search looks only in fields that the role may see. Otherwise the number of rows gives a hidden value away.
+27. AWS's own check at deploy does not warn about a policy that lets everyone in. Every real function needs its own test that was seen to fail once.
+
+These come from the plug test (`docs/spikes/2c.md`): 110 kills at 11 points of an add, 0 lost, 0 doubled. Its SQL in `spikes/2c/` is a first version to start from, not the real thing.
+
+28. The save key alone writes nothing in SCCV. The record reaches the file when the program leaves the form. Freeze after that, and only when the emulator has no book file open. Each program's map says when its file is written.
+29. The evidence of the reopened record comes after `start_checking`, so it travels with the check request and is kept in `checks`. `checks` also keeps the name of the stored copy, because a copy that is taken over has the old fence in its name.
+30. `read_head` also returns the check of the present attempt. A machine that lost the checker's answer is stuck without it.
+31. `claim_next` sets the state of a job it takes over: `checking` only if the check is good, its parent is still the head, and the request and the map are the same. Otherwise `typing`.
+32. An attempt can be dropped, and an attempt can be taken over. Both are outcomes of their own. Neither adds to the count of losses, and neither sets it back.
+33. A fence number is not enough. A machine whose reservation is stopped is refused, also while its number is still the newest.
+34. After a machine publishes a copy it took over, its own book is old. It loads the new head before the next job.
+35. A stored copy that never got a check is an orphan. The cleaner removes it.
+36. Revision 0 is the book after one start and one exit of the program. SCCV rebuilds an index at its first start.
+37. The checker sees that an index changed and that the map allows it. It does not read inside the index. The reopened record on the old screen is what shows that the program itself can find it.
+38. The form says who picks a new record's code. SCCV asks for one: the driver takes the highest code plus 1 at the moment it types, and the receipt shows it.
+
+From the security review of the phone apps:
+
+39. A person can leave a shop on one phone, and a phone can delete its data while a join is still running. The server needs one call that ends a session or a joined device, so that an unused sign-in does not stay valid.
+40. `add_job` checks the shop in the job against the shop of the caller's sign-in and refuses any difference with the same 404 as "not there". The phones check it too, but the database is the one that decides.
+41. The free database sleeps after 5 quiet minutes and wakes by itself. After 7 unused days it pauses, and then a visit does not wake it: only `aws amplifygen3 backend resume` does. So one real save runs against the live site every day until judging ends on Feb 13, and it tells us when it fails.
+42. A phone asks before it joins a shop, and it has to say which one. So an invitation can be looked at without using it up: the answer is only the shop's name, whether it is a guest shop, and when the invitation ends. A wrong, used or ended invitation gets the same 404. Looking is limited like opening a guest shop, so nobody can try codes.

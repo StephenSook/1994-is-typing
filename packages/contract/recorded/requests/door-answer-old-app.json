@@ -1,0 +1,6 @@
+{
+  "schema": "DoorAnswer",
+  "value": {
+    "source": "old_app"
+  }
+}

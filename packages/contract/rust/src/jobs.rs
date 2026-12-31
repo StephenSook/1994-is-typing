@@ -1,4 +1,4 @@
-use crate::{Checked, Rules, Vals, is_hex};
+use crate::{Checked, Rules, Vals, is_hex, vals_fit};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -13,6 +13,8 @@ pub enum JobState {
     Unsure,
     SetAside,
     Undone,
+    /// It left the line before its turn, so nothing was typed.
+    Dropped,
 }
 impl JobState {
     /// The line is held by a job in one of these.
@@ -98,7 +100,11 @@ impl Job {
 impl Checked for Job {
     fn problems(&self) -> Vec<String> {
         let mut r = Rules::new();
-        r.uuid(self.id()).uuid(self.device_id()).uuid(self.shop_id()).need(self.place_version() > 0, "versions start at 1");
+        r.uuid(self.id())
+            .uuid(self.device_id())
+            .uuid(self.shop_id())
+            .need(self.place_version() > 0, "versions start at 1")
+            .need(self.values().is_none_or(vals_fit), "too many fields, or one too long");
         match self {
             Self::Add { form_version, .. } => {
                 r.need(*form_version > 0, "versions start at 1");
@@ -142,8 +148,11 @@ pub struct Typed {
     pub changed_row_key: String,
     pub file_row_key: String,
     pub screen_row_key: String,
+    /// As the file must hold it: capitals, pattern and letters already applied and approved.
     pub asked: Vals,
+    /// What the reopened screen showed, with the box's read-back rule taken off.
     pub screen_readback: Vals,
+    /// What the file holds, without the spaces that fill the column.
     pub found: Vals,
     /// Bytes as hex.
     pub asked_bytes: Vals,
@@ -172,7 +181,18 @@ impl Typed {
         ] {
             r.need(part.keys().eq(self.asked.keys()), &format!("{name} does not hold exactly the fields that were asked"));
         }
-        r.need(self.asked == self.found, "the file holds something else")
+        let hidden = |k: &String| self.not_seen_on_screen.contains(k);
+        r.need(self.not_seen_on_screen.iter().all(|k| self.asked.contains_key(k)), "a hidden field nobody asked for")
+            .need(
+                self.asked.iter().all(|(k, v)| hidden(k) || self.screen_readback.get(k).is_none_or(|s| s == v)),
+                "the screen shows something else",
+            )
+            .need(
+                self.asked.iter().all(|(k, v)| v.is_empty() || self.asked_bytes.get(k) != Some(&String::new())),
+                "a value without its bytes",
+            )
+            .need([&self.asked, &self.screen_readback, &self.found].into_iter().all(vals_fit), "too many fields, or one too long")
+            .need(self.asked == self.found, "the file holds something else")
             .need(self.asked_bytes == self.found_bytes, "the bytes are not the same")
             .need(self.asked_bytes.values().chain(self.found_bytes.values()).all(|h| is_hex(h)), "bytes are lower-case hex");
         r.done()
@@ -229,6 +249,7 @@ impl Checked for Proof {
 #[serde(rename_all = "camelCase")]
 pub struct ReceiptDraft {
     pub job_id: String,
+    pub place: Place,
     pub parent_rev: u32,
     pub sha: String,
     pub ms: u32,
@@ -279,6 +300,8 @@ pub struct ViewField {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ReceiptView {
     pub job_id: String,
+    /// Where it was typed. A practice receipt is never called saved.
+    pub place: Place,
     pub kind: JobKind,
     pub rev: u32,
     pub device: String,
@@ -301,7 +324,10 @@ impl Checked for ReceiptView {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+/// One record as it stands in the head book.
 pub struct RecordRow {
+    /// The revision that last changed it.
+    pub rev: u32,
     pub form_id: String,
     pub key: String,
     pub row_version: u32,
@@ -311,6 +337,11 @@ pub struct RecordRow {
 }
 impl Checked for RecordRow {
     fn problems(&self) -> Vec<String> {
-        Rules::new().need(self.row_version > 0, "versions start at 1").sha(&self.hash).sha(&self.copy).done()
+        Rules::new()
+            .need(self.row_version > 0 && self.rev > 0, "versions start at 1")
+            .need(vals_fit(&self.values), "too many fields, or one too long")
+            .sha(&self.hash)
+            .sha(&self.copy)
+            .done()
     }
 }

@@ -1,0 +1,38 @@
+{
+  "sccv": {
+    "cp850": {
+      "não": 0,
+      "DESCRIÇÃO": 0,
+      "Descrição": 0
+    },
+    "cp860": {
+      "não": 5,
+      "DESCRIÇÃO": 0,
+      "Descrição": 5
+    }
+  },
+  "camera3": {
+    "cp850": {
+      "não": 0,
+      "DESCRIÇÃO": 0,
+      "Descrição": 0
+    },
+    "cp860": {
+      "não": 21,
+      "DESCRIÇÃO": 15,
+      "Descrição": 0
+    }
+  },
+  "fluxo-caixa": {
+    "cp850": {
+      "não": 32,
+      "DESCRIÇÃO": 0,
+      "Descrição": 4
+    },
+    "cp860": {
+      "não": 0,
+      "DESCRIÇÃO": 0,
+      "Descrição": 0
+    }
+  }
+}

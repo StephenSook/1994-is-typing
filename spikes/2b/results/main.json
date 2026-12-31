@@ -1,0 +1,364 @@
+{
+ "at": "2026-12-31T03:53:21+00:00",
+ "start": {
+  "accepted_s": 0.4,
+  "first_answer_s": 3.58,
+  "emulator_ms": 1178,
+  "memory_mb": {
+   "MemTotal": 1991,
+   "MemAvailable": 1577
+  },
+  "cpus": 1,
+  "zone": "America/New_York",
+  "hooks": [
+   "ready",
+   "run"
+  ]
+ },
+ "date_on_screen": [
+  "Data: 30/12/26"
+ ],
+ "keys": {
+  "no_key": 403,
+  "bad_key": 403,
+  "page_key_on_hook_port": 403,
+  "page_key_on_page_port": 200
+ },
+ "socket": {
+  "protocol": null,
+  "round_trip_ms_median": 23.3,
+  "round_trip_ms_max": 28.8
+ },
+ "wakes": [
+  {
+   "by": "request",
+   "s": 0.7,
+   "sleep_s": 0.8,
+   "same_screen": true,
+   "same_box": true,
+   "key_lands": true,
+   "id_same": true,
+   "wall_off_s": 0.2,
+   "clock_fix": {
+    "behind_s": 5.1,
+    "missed_days": 0
+   },
+   "mono_gain": 5.5,
+   "boot_gain": 5.5
+  },
+  {
+   "by": "socket",
+   "s": 0.74,
+   "sleep_s": 0.9,
+   "same_screen": true,
+   "same_box": true,
+   "key_lands": true,
+   "id_same": true,
+   "wall_off_s": 0.2,
+   "clock_fix": {
+    "behind_s": 4.8,
+    "missed_days": 0
+   },
+   "mono_gain": 5.6,
+   "boot_gain": 5.6
+  },
+  {
+   "by": "request",
+   "s": 0.67,
+   "sleep_s": 0.9,
+   "same_screen": true,
+   "same_box": true,
+   "key_lands": true,
+   "id_same": true,
+   "wall_off_s": 0.2,
+   "clock_fix": {
+    "behind_s": 4.9,
+    "missed_days": 0
+   },
+   "mono_gain": 5.6,
+   "boot_gain": 5.6
+  },
+  {
+   "by": "socket",
+   "s": 0.75,
+   "sleep_s": 0.9,
+   "same_screen": true,
+   "same_box": true,
+   "key_lands": true,
+   "id_same": true,
+   "wall_off_s": 0.2,
+   "clock_fix": {
+    "behind_s": 4.8,
+    "missed_days": 0
+   },
+   "mono_gain": 5.6,
+   "boot_gain": 5.6
+  },
+  {
+   "by": "request",
+   "s": 0.63,
+   "sleep_s": 1.0,
+   "same_screen": true,
+   "same_box": true,
+   "key_lands": true,
+   "id_same": true,
+   "wall_off_s": 0.2,
+   "clock_fix": {
+    "behind_s": 4.8,
+    "missed_days": 0
+   },
+   "mono_gain": 5.6,
+   "boot_gain": 5.6
+  },
+  {
+   "by": "socket",
+   "s": 0.68,
+   "sleep_s": 1.1,
+   "same_screen": true,
+   "same_box": true,
+   "key_lands": true,
+   "id_same": true,
+   "wall_off_s": 0.2,
+   "clock_fix": {
+    "behind_s": 5.0,
+    "missed_days": 0
+   },
+   "mono_gain": 5.7,
+   "boot_gain": 5.7
+  },
+  {
+   "by": "request",
+   "s": 0.63,
+   "sleep_s": 3.5,
+   "same_screen": true,
+   "same_box": true,
+   "key_lands": true,
+   "id_same": true,
+   "wall_off_s": 0.2,
+   "clock_fix": {
+    "behind_s": 6.3,
+    "missed_days": 0
+   },
+   "mono_gain": 8.2,
+   "boot_gain": 8.2
+  },
+  {
+   "by": "socket",
+   "s": 0.69,
+   "sleep_s": 1.1,
+   "same_screen": true,
+   "same_box": true,
+   "key_lands": true,
+   "id_same": true,
+   "wall_off_s": 0.2,
+   "clock_fix": {
+    "behind_s": 4.9,
+    "missed_days": 0
+   },
+   "mono_gain": 5.8,
+   "boot_gain": 5.8
+  },
+  {
+   "by": "request",
+   "s": 0.63,
+   "sleep_s": 1.8,
+   "same_screen": true,
+   "same_box": true,
+   "key_lands": true,
+   "id_same": true,
+   "wall_off_s": 0.2,
+   "clock_fix": {
+    "behind_s": 5.7,
+    "missed_days": 0
+   },
+   "mono_gain": 6.4,
+   "boot_gain": 6.4
+  },
+  {
+   "by": "socket",
+   "s": 0.68,
+   "sleep_s": 1.9,
+   "same_screen": true,
+   "same_box": true,
+   "key_lands": true,
+   "id_same": true,
+   "wall_off_s": 0.2,
+   "clock_fix": {
+    "behind_s": 5.3,
+    "missed_days": 0
+   },
+   "mono_gain": 6.5,
+   "boot_gain": 6.5
+  },
+  {
+   "by": "request",
+   "s": 0.65,
+   "sleep_s": 1.6,
+   "same_screen": true,
+   "same_box": true,
+   "key_lands": true,
+   "id_same": true,
+   "wall_off_s": 0.2,
+   "clock_fix": {
+    "behind_s": 5.1,
+    "missed_days": 0
+   },
+   "mono_gain": 6.2,
+   "boot_gain": 6.2
+  },
+  {
+   "by": "socket",
+   "s": 0.72,
+   "sleep_s": 1.1,
+   "same_screen": true,
+   "same_box": true,
+   "key_lands": true,
+   "id_same": true,
+   "wall_off_s": 0.3,
+   "clock_fix": {
+    "behind_s": 5.0,
+    "missed_days": 0
+   },
+   "mono_gain": 5.8,
+   "boot_gain": 5.8
+  },
+  {
+   "by": "request",
+   "s": 0.64,
+   "sleep_s": 1.1,
+   "same_screen": true,
+   "same_box": true,
+   "key_lands": true,
+   "id_same": true,
+   "wall_off_s": 0.2,
+   "clock_fix": {
+    "behind_s": 4.9,
+    "missed_days": 0
+   },
+   "mono_gain": 5.7,
+   "boot_gain": 5.7
+  },
+  {
+   "by": "socket",
+   "s": 0.71,
+   "sleep_s": 1.0,
+   "same_screen": true,
+   "same_box": true,
+   "key_lands": true,
+   "id_same": true,
+   "wall_off_s": 0.3,
+   "clock_fix": {
+    "behind_s": 4.9,
+    "missed_days": 0
+   },
+   "mono_gain": 5.7,
+   "boot_gain": 5.7
+  },
+  {
+   "by": "request",
+   "s": 0.7,
+   "sleep_s": 0.9,
+   "same_screen": true,
+   "same_box": true,
+   "key_lands": true,
+   "id_same": true,
+   "wall_off_s": 0.2,
+   "clock_fix": {
+    "behind_s": 4.9,
+    "missed_days": 0
+   },
+   "mono_gain": 5.6,
+   "boot_gain": 5.6
+  },
+  {
+   "by": "socket",
+   "s": 0.75,
+   "sleep_s": 0.9,
+   "same_screen": true,
+   "same_box": true,
+   "key_lands": true,
+   "id_same": true,
+   "wall_off_s": 0.2,
+   "clock_fix": {
+    "behind_s": 4.8,
+    "missed_days": 0
+   },
+   "mono_gain": 5.6,
+   "boot_gain": 5.6
+  },
+  {
+   "by": "request",
+   "s": 0.63,
+   "sleep_s": 1.0,
+   "same_screen": true,
+   "same_box": true,
+   "key_lands": true,
+   "id_same": true,
+   "wall_off_s": 0.2,
+   "clock_fix": {
+    "behind_s": 4.8,
+    "missed_days": 0
+   },
+   "mono_gain": 5.6,
+   "boot_gain": 5.6
+  },
+  {
+   "by": "socket",
+   "s": 0.74,
+   "sleep_s": 0.8,
+   "same_screen": true,
+   "same_box": true,
+   "key_lands": true,
+   "id_same": true,
+   "wall_off_s": 0.2,
+   "clock_fix": {
+    "behind_s": 4.8,
+    "missed_days": 0
+   },
+   "mono_gain": 5.5,
+   "boot_gain": 5.5
+  },
+  {
+   "by": "request",
+   "s": 0.64,
+   "sleep_s": 0.8,
+   "same_screen": true,
+   "same_box": true,
+   "key_lands": true,
+   "id_same": true,
+   "wall_off_s": 0.2,
+   "clock_fix": {
+    "behind_s": 4.8,
+    "missed_days": 0
+   },
+   "mono_gain": 5.5,
+   "boot_gain": 5.5
+  },
+  {
+   "by": "socket",
+   "s": 0.7,
+   "sleep_s": 1.0,
+   "same_screen": true,
+   "same_box": true,
+   "key_lands": true,
+   "id_same": true,
+   "wall_off_s": 0.2,
+   "clock_fix": {
+    "behind_s": 4.9,
+    "missed_days": 0
+   },
+   "mono_gain": 5.7,
+   "boot_gain": 5.7
+  }
+ ],
+ "resume_by_api_s": 1.23,
+ "forced_stop": {
+  "heard": [
+   "terminate"
+  ],
+  "socket_ended_s": 60.48,
+  "how": "ConnectionClosedError",
+  "code": null,
+  "next_request": 502
+ }
+}

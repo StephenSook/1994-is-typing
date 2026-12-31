@@ -1,0 +1,284 @@
+import { expect, it, vi } from 'vitest';
+import { CloudJob, JobInSnapshot } from '@1994/contract';
+import { backend } from '../../src/phone/backend';
+import { NoSuchJob } from '../../src/phone/answer';
+import { openOutbox } from '../../src/phone/outbox';
+import { add, snapshot, recorded } from './recorded';
+
+function setup() {
+  const shopId = crypto.randomUUID();
+  const job = { ...add, shopId };
+  const answer = snapshot.jobs.find(j => j.id === job.id)!;
+  const send = vi.fn(async (body: CloudJob) => ({ ...answer, id: body.id }));
+  const readJob = vi.fn(async (_id: string, _shopId: string): Promise<JobInSnapshot> => answer);
+  const later = vi.fn((_ms: number, _run: () => void) => vi.fn());
+  const options = { shopId, send, readJob, later, online: false };
+  return { options, job, answer, send, later };
+}
+
+it('reload_keeps_the_line', async () => {
+  const { job, options, send, later } = setup();
+  const first = await openOutbox(options);
+  send.mockRejectedValueOnce(Error('reply lost'));
+  await first.enqueue(job);
+  await first.setOnline(true);
+  expect(send).toHaveBeenCalledWith(job);
+  expect(await first.count()).toBe(1);
+  expect(later).toHaveBeenCalledOnce();
+  first.close();
+  const second = await openOutbox(options);
+  expect(await second.count()).toBe(1);
+  await second.setOnline(true);
+  expect(send.mock.calls).toEqual([[job], [job]]);
+  expect(await second.count()).toBe(0);
+  second.close();
+});
+it('one attempt at a time, in order, including concurrent taps', async () => {
+  const { job, options, answer, send } = setup();
+  const line = await openOutbox(options);
+  const next = { ...job, id: crypto.randomUUID() };
+  await Promise.all([line.enqueue(job), line.enqueue(job), line.enqueue(next)]);
+  expect(await line.count()).toBe(2);
+  let finish!: () => void;
+  let signal!: () => void;
+  const sending = new Promise<void>(resolve => { signal = resolve; });
+  send.mockImplementationOnce(() => new Promise(resolve => {
+    finish = () => resolve(answer);
+    signal();
+  }));
+  const first = line.setOnline(true);
+  await sending;
+  const retry = line.setOnline(true);
+  expect(await line.count()).toBe(2);
+  expect(send).toHaveBeenCalledOnce();
+  finish();
+  await Promise.all([first, retry]);
+  expect(send.mock.calls).toEqual([[job], [next]]);
+  expect(await line.count()).toBe(0);
+  line.close();
+});
+it('same number with another body stops before and after acknowledgement', async () => {
+  const { job, options, send } = setup();
+  const line = await openOutbox(options);
+  const other = { ...job, placeVersion: job.placeVersion + 1 };
+  await line.enqueue(job);
+  await expect(line.enqueue(other)).rejects.toThrow(/body/);
+  expect(send).not.toHaveBeenCalled();
+  await line.setOnline(true);
+  line.close();
+  const reopened = await openOutbox({ ...options, online: true });
+  await reopened.enqueue(job);
+  await expect(reopened.enqueue(other)).rejects.toThrow(/body/);
+  expect(send).toHaveBeenCalledOnce();
+  reopened.close();
+});
+it('retries the first job with growing delays and wakes on return', async () => {
+  const { job, options, send, later } = setup();
+  send.mockRejectedValueOnce(Error()).mockRejectedValueOnce(Error());
+  const line = await openOutbox(options);
+  await line.enqueue(job);
+  await line.setOnline(true);
+  await later.mock.calls[0]![1]();
+  expect(later.mock.calls[1]![0]).toBeGreaterThan(later.mock.calls[0]![0]);
+  await line.setOnline(false);
+  expect(later.mock.results[1]!.value).toHaveBeenCalled();
+  await line.setOnline(true);
+  expect(await line.count()).toBe(0);
+  line.close();
+});
+it('only a matching database answer releases the job', async () => {
+  const { job, options, send, answer } = setup();
+  send.mockResolvedValueOnce({ ...answer, id: crypto.randomUUID() });
+  options.readJob.mockRejectedValueOnce(Error('offline'));
+  const line = await openOutbox(options);
+  await line.enqueue(job);
+  await line.setOnline(true);
+  expect(await line.count()).toBe(1);
+  expect(options.readJob).toHaveBeenCalledWith(job.id, job.shopId);
+  line.close();
+  const reopened = await openOutbox(options);
+  await reopened.setOnline(true);
+  expect(options.readJob).toHaveBeenCalledTimes(2);
+  expect(send).toHaveBeenCalledOnce();
+  expect(await reopened.count()).toBe(0);
+  reopened.close();
+});
+it('rejects practice jobs and jobs for another shop', async () => {
+  const { job, options, send } = setup();
+  const line = await openOutbox({ ...options, online: true });
+  await expect(line.enqueue(recorded('requests/practice-add') as CloudJob)).rejects.toThrow();
+  await expect(line.enqueue({ ...job, shopId: crypto.randomUUID() })).rejects.toThrow();
+  expect(await line.count()).toBe(0);
+  expect(send).not.toHaveBeenCalled();
+  line.close();
+});
+it('two handles in one browser do not race to deliver the same tap', async () => {
+  const { job, options, send } = setup();
+  const one = await openOutbox(options);
+  const two = await openOutbox(options);
+  await one.enqueue(job);
+  await Promise.all([one.setOnline(true), two.setOnline(true)]);
+  expect(send).toHaveBeenCalledOnce();
+  expect(await two.count()).toBe(0);
+  one.close();
+  two.close();
+});
+
+it.each([{ code: 'WRITE_CONFLICT' }, { code: '23505' }, { status: 400 }])('keeps a refused job and sends the rest in order (%o)', async error => {
+  const { job, options, send, later } = setup();
+  const next = { ...job, id: crypto.randomUUID() };
+  const last = { ...job, id: crypto.randomUUID() };
+  const onError = vi.fn();
+  const line = await openOutbox({ ...options, onError });
+  send.mockRejectedValueOnce(Object.assign(Error('refused'), error));
+  await Promise.all([line.enqueue(job), line.enqueue(next), line.enqueue(last)]);
+  await line.setOnline(true);
+  expect(send.mock.calls).toEqual([[job], [next], [last]]);
+  expect(onError).toHaveBeenCalledOnce();
+  expect(options.readJob).not.toHaveBeenCalled();
+  expect(later).not.toHaveBeenCalled();
+  expect(await line.count()).toBe(0);
+  line.close();
+  const reopened = await openOutbox(options);
+  await reopened.enqueue(job);
+  await reopened.setOnline(true);
+  expect(send).toHaveBeenCalledTimes(3);
+  expect(await reopened.failed()).toEqual([{ job, reason: String(error.code ?? error.status) }]);
+  reopened.close();
+});
+it.each([{ status: 429 }, { status: 503 }, { code: 'DB_UNAVAILABLE' }, { code: '40001' }, { code: 'ECONNRESET' }])(
+  'retries temporary failure %o before later jobs', async error => {
+    const { job, options, send, later } = setup();
+    const next = { ...job, id: crypto.randomUUID() };
+    const line = await openOutbox(options);
+    send.mockRejectedValueOnce(error);
+    await line.enqueue(job);
+    await line.enqueue(next);
+    await line.setOnline(true);
+    expect(send.mock.calls).toEqual([[job]]);
+    expect(await line.count()).toBe(2);
+    await later.mock.calls[0]![1]();
+    expect(send.mock.calls).toEqual([[job], [job], [next]]);
+    expect(await line.failed()).toEqual([]);
+    line.close();
+  },
+);
+it.each(['wrong job', 'invalid', 'wrong place'])('checks a %s answer against the database before moving on', async problem => {
+  const { job, options, answer, send, later } = setup();
+  const next = { ...job, id: crypto.randomUUID() };
+  const saved = snapshot.jobs.find(j => j.state === 'saved')!;
+  const wrongPlace = { ...saved, id: job.id, receipt: { ...saved.receipt!, jobId: job.id, place: 'practice' as const } };
+  const wrong = problem === 'wrong place' ? wrongPlace : problem === 'invalid' ? { ...answer, stateVersion: 0 } : { ...answer, id: next.id };
+  send.mockResolvedValueOnce(wrong);
+  const onChange = vi.fn();
+  const line = await openOutbox({ ...options, onChange });
+  await line.enqueue(job);
+  await line.enqueue(next);
+  await line.setOnline(true);
+  expect(options.readJob).toHaveBeenCalledWith(job.id, job.shopId);
+  expect(onChange).toHaveBeenCalledWith(1, answer);
+  expect(send.mock.calls).toEqual([[job], [next]]);
+  expect(later).not.toHaveBeenCalled();
+  expect(await line.failed()).toEqual([]);
+  line.close();
+});
+it('keeps the original if even the read returns another job', async () => {
+  const { job, options, answer, send } = setup();
+  const next = { ...job, id: crypto.randomUUID() };
+  send.mockResolvedValueOnce({ ...answer, kind: 'undo' });
+  options.readJob.mockResolvedValueOnce({ ...answer, id: next.id });
+  const line = await openOutbox(options);
+  await line.enqueue(job);
+  await line.enqueue(next);
+  await line.setOnline(true);
+  expect(options.readJob).toHaveBeenCalledOnce();
+  expect(send.mock.calls).toEqual([[job], [next]]);
+  expect(await line.failed()).toEqual([{ job, reason: 'Wrong job answer' }]);
+  line.close();
+});
+it('checks a parse failure raised inside send', async () => {
+  const { job, options, send } = setup();
+  send.mockImplementationOnce(async () => JobInSnapshot.parse(null));
+  const line = await openOutbox(options);
+  await line.enqueue(job);
+  await line.setOnline(true);
+  expect(options.readJob).toHaveBeenCalledWith(job.id, job.shopId);
+  expect(await line.count()).toBe(0);
+  line.close();
+});
+it('checks a truncated success response from the installed SDK before sending again', async () => {
+  const { job, options, answer } = setup();
+  const transport = vi.spyOn(globalThis, 'fetch')
+    .mockResolvedValueOnce(new Response('{', { status: 200 }))
+    .mockResolvedValue(Response.json(answer));
+  const api = backend({
+    gate: '/gate', session: { contract: 1, shopId: job.shopId },
+    url: 'https://db.example.org', publishableKey: 'hpk_v1.local',
+  });
+  const line = await openOutbox({ ...options, send: api.addJob, readJob: api.readJob });
+  await line.enqueue(job);
+  await line.setOnline(true);
+  expect(transport.mock.calls.map(([url]) => String(url).split('/').at(-1))).toEqual(['add_job', 'read_job', 'wake']);
+  expect(await line.count()).toBe(0);
+  line.close();
+});
+it('checks an unclear backend reply and keeps the job if the database refuses the read', async () => {
+  const { job, options } = setup();
+  const rpc = vi.fn(async (name: string) => name === 'add_job'
+    ? { data: null, error: null } : { data: null, error: { code: '42501' }, status: 403 });
+  const api = backend({ gate: '/gate', rpc, session: { contract: 1, shopId: job.shopId } });
+  const line = await openOutbox({ ...options, send: api.addJob, readJob: api.readJob });
+  await line.enqueue(job);
+  await line.setOnline(true);
+  expect(rpc.mock.calls.map(([name]) => name)).toEqual(['add_job', 'read_job']);
+  expect(await line.failed()).toEqual([{ job, reason: '42501' }]);
+  line.close();
+});
+it('upgrades the old line and keeps corrupt and wrong-shop entries out of the send path', async () => {
+  const { job, options, send } = setup();
+  const other = { ...job, shopId: crypto.randomUUID() };
+  await new Promise<void>((resolve, reject) => {
+    const open = indexedDB.open('1994:outbox:' + job.shopId, 1);
+    open.onupgradeneeded = () => {
+      const line = open.result.createObjectStore('line', { autoIncrement: true });
+      open.result.createObjectStore('ids');
+      line.add(null);
+      line.add(other);
+      line.add(job);
+    };
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => { open.result.close(); resolve(); };
+  });
+  const line = await openOutbox(options);
+  await line.setOnline(true);
+  expect(send.mock.calls).toEqual([[job]]);
+  expect(await line.failed()).toEqual([{ job: null, reason: 'Invalid job' }, { job: other, reason: 'Wrong shop' }]);
+  expect(await line.count()).toBe(0);
+  line.close();
+});
+
+it('sends again when the database never got the job', async () => {
+  const { job, options, send, answer, later } = setup();
+  send.mockResolvedValueOnce({ ...answer, id: crypto.randomUUID() });
+  options.readJob.mockRejectedValueOnce(new NoSuchJob('No such job'));
+  const line = await openOutbox(options);
+  await line.enqueue(job);
+  await line.setOnline(true);
+  expect(await line.count()).toBe(1);
+  expect(await line.failed()).toEqual([]);
+  await later.mock.calls[0]![1]();
+  expect(send).toHaveBeenCalledTimes(2);
+  expect(send).toHaveBeenLastCalledWith(job);
+  expect(await line.count()).toBe(0);
+  line.close();
+});
+it('keeps the line when the sign-in ran out, whatever code comes with it', async () => {
+  const { job, options, send } = setup();
+  send.mockRejectedValueOnce(Object.assign(Error(), { status: 401, code: 'invalid_credential' }));
+  const line = await openOutbox(options);
+  await line.enqueue(job);
+  await line.setOnline(true);
+  expect(await line.count()).toBe(1);
+  expect(await line.failed()).toEqual([]);
+  line.close();
+});

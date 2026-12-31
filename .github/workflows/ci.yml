@@ -48,4 +48,17 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: Swatinem/rust-cache@v2
-      - run: make wasm
+      - name: Build both packages and compare the native and browser answers
+        run: |
+          npm install -g pnpm@10.33.0
+          rustup run stable cargo install wasm-pack --version 0.15.2 --locked
+          pnpm dlx playwright@1.66.1 install --with-deps chromium firefox webkit
+          make wasm compare-2g
+  spec:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - run: curl -fsSL -o "$RUNNER_TEMP/tla2tools.jar" https://github.com/tlaplus/tlaplus/releases/download/v1.8.0/tla2tools.jar
+      - run: ./spec/check.sh   # checks the jar's hash before it runs
+        env: { TLA_JAR: "${{ runner.temp }}/tla2tools.jar" }
