@@ -37,9 +37,9 @@ it('the whole form works by keyboard only', async () => {
 
 it('capitals_shown_before_save', async () => {
   await openPage();
-  expect(page.queryByText('1994 only has capitals.', { normalizer: plain })).toBeNull();
+  expect(page.queryByText('1994 turns plain letters into capitals.', { normalizer: plain })).toBeNull();
   await user.type(field('Name'), 'Ann');
-  expect(says('1994 only has capitals.')).toBeSeen();
+  expect(says('1994 turns plain letters into capitals.')).toBeSeen();
   expect(field('Name')).toHold('Ann');
 });
 
