@@ -197,7 +197,7 @@ Each one answers a question we'd otherwise guess. Results go in `docs/spikes/<id
 | U3 | The office desktop: windows, themes, menu | `apps/web/src/look/desktop/` | **Stephen** | 🟡 | 10, U1 | Every window works by keyboard | Started Wed Dec 30, 11:08 PM EST. |
 | U4 | The 3D room | `art/`, `apps/web/src/look/room/` | **Stephen** | ✅ | U0 | Under 80,000 triangles and 1.2 MB. 0 frames drawn when nothing moves | Started Wed Dec 30, 11:08 PM EST. Done Thu Dec 31, 5:15 AM EST: graphics.spec.ts: under 80,000 triangles in every frame, parts under 1.2 MB, 0 frames in 10 s at rest. |
 | U5 | Desk objects that each do a real job | `apps/web/src/look/room/` | **Stephen** | 🟡 | U4, 13 | The power strip cuts the real machine | Started Thu Dec 31, 3:54 AM EST. |
-| U6 | Sound, all made in code | `apps/web/src/look/sound/` | **Stephen** | 🟡 | U1 | Silent before the first tap. One click per real letter | Started Wed Dec 30, 11:08 PM EST. |
+| U6 | Sound, all made in code | `apps/web/src/look/sound/` | **Stephen** | ✅ | U1 | Silent before the first tap. One click per real letter | Started Wed Dec 30, 11:08 PM EST. Done Thu Dec 31, 5:15 AM EST: sound.test.ts: silent before the first tap, one sound per letter, mute at once. |
 | U7 | Sleep, wake, screen saver, small screens | `apps/web/src/look/` | **Stephen** | 🟡 | U3, U4 | All 12 checks in `docs/look/BRIEF.md` part B13 | Started Thu Dec 31, 3:54 AM EST. |
 
 ### Phase 6: phone apps (Thu Dec 31 to Mon Jan 11)
