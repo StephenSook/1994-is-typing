@@ -40,7 +40,7 @@ function fakeScene() {
   const seen: Record<string, number>[] = [];
   const scene: SceneStage & { seen: typeof seen } = {
     seen,
-    draw: (d) => { seen.push({ lamp: d.lamp, light: d.light, view: d.view, drawer: d.drawer, note: d.note, eyes: d.eyes, papers: d.papers.filter((p) => p >= 1).length, key: Math.max(...d.keys), breath: d.breath, rocker: d.rocker }); },
+    draw: (d) => { seen.push({ lamp: d.lamp, light: d.light, view: d.view, drawer: d.drawer, note: d.note, eyes: d.eyes, papers: d.papers.filter((p) => p >= 1).length, lean: d.lean, key: Math.max(...d.keys), breath: d.breath, rocker: d.rocker }); },
     resize: vi.fn(), receipt: vi.fn(), pictures: vi.fn(), part: () => null, dispose: vi.fn(), cost: vi.fn(async () => 5),
     stats: () => ({ triangles: 25_000, calls: 40, pictures: seen.length }),
   };
@@ -137,7 +137,24 @@ describe('what the page tells the room', () => {
     expect(scene.seen.at(-1)).toMatchObject({ lamp: 1, note: 0, eyes: 0, light: 0.8 });
   });
 
-  it('drops one paper on the spike for one saved receipt', async () => {
+  it('the pile of papers leans from five on, and stands straight again under five', async () => {
+    const { r, scene } = await live({ state: { papers: 3 } });
+    r.set({ papers: 4 });
+    time.pass(2000);
+    expect(scene.seen.at(-1)).toMatchObject({ papers: 4, lean: 0 });
+    r.set({ papers: 5 });
+    time.pass(2000);
+    expect(scene.seen.at(-1)).toMatchObject({ papers: 5, lean: 1 });
+    const before = scene.seen.length;
+    time.pass(10_000);
+    expect(scene.seen.length, 'a pile that leans is still at rest').toBe(before);
+    r.set({ papers: 4 });
+    time.pass(2000);
+    expect(scene.seen.at(-1)).toMatchObject({ papers: 4, lean: 0 });
+    expect((await live({ state: { papers: 7 } })).scene.seen.at(-1)).toMatchObject({ lean: 1 });
+  });
+
+  it('drops one paper on the spike for one entry in the line', async () => {
     const { r, scene } = await live({ state: { papers: 2 } });
     r.set({ papers: 3 });
     expect(types()).toEqual([]);

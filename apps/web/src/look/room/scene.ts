@@ -192,6 +192,9 @@ async function build(renderer: WebGLRenderer, file: string, pictures: Pictures):
   const slips = [...parts.keys()].filter((n) => n.startsWith('slip_')).sort().map(find);
   const disks = [...parts.keys()].filter((n) => n.startsWith('disk_')).sort().map(find);
   const spin = new Matrix4();
+  /** The foot of the spike, under the middle of its first paper. The pile leans over from here. */
+  const foot = slips[0]!.middle.clone();
+  const lean = new Matrix4();
   const piles = slips.map((_, i) => cells(pile(i + 1)));
 
   /** Marks a thing as away from its place, from 0 to 1. The change-over is soft, so nothing pops. */
@@ -240,6 +243,7 @@ async function build(renderer: WebGLRenderer, file: string, pictures: Pictures):
 
     const top = d.papers.reduce((n, down, i) => (down > 0 ? i : n), 0);
     const landed = Math.min(1, Math.max(0, (d.papers[top] ?? 0) * 2.5 - 1.5));
+    around(foot, Z, 0.09 * d.lean, lean);
     slips.forEach((p, i) => {
       const down = d.papers[i] ?? 0;
       const [before, after] = p.paint.uniforms.uCells!.value as [Vector4, Vector4];
@@ -247,7 +251,7 @@ async function build(renderer: WebGLRenderer, file: string, pictures: Pictures):
       after.copy(piles[Math.max(i, top)]!);
       p.paint.uniforms.uUnder!.value = landed;
       p.mesh.visible = down > 0;
-      p.mesh.matrix.makeTranslation(0.12 * (1 - down), 1.5 * (1 - down), 0);
+      p.mesh.matrix.makeTranslation(0.12 * (1 - down), 1.5 * (1 - down), 0).premultiply(lean);
     });
 
     // paper: a blank piece hangs out at rest, and each line pushes it further
