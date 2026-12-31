@@ -528,10 +528,12 @@ import Testing
     #expect(TypingState.latest(state(.saved, 4), state(.refused, 4)) == state(.saved, 4))
     #expect(TypingState.latest(state(.waiting, 1, 3), state(.waiting, 1, 2)) == state(.waiting, 1, 2))
     #expect(TypingState.latest(state(.typing, 2), state(.saved, 4)) == state(.saved, 4))
+    #expect(state(.saved, 4).shown == .checking && !state(.saved, 4).isOver) // no receipt, so it is not called saved
+    #expect(TypingState(Recorded.event("job-saved").job.job).shown == .saved)
   }
   /// What goes to Apple for the lock screen holds no word of the entry.
   @Test func the_lock_screen_payload_has_only_these_keys() throws {
     guard case .object(let keys) = try JSONDecoder().decode(JSON.self, from: json(TypingState(Recorded.event("job-saved").job.job))) else { return }
-    #expect(Set(keys.keys) == ["id", "kind", "state", "stateVersion"])
+    #expect(Set(keys.keys) == ["id", "kind", "state", "stateVersion", "rev"])
   }
 }
