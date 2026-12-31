@@ -24,7 +24,9 @@ describe('good examples', () => {
 describe('bad examples', () => {
   it('there are enough of them', () => expect(bad.length).toBeGreaterThanOrEqual(25));
   it.each(bad)('$name is refused: $why', ({ schema, value }) => {
-    expect(SCHEMAS[schema].safeParse(value).success).toBe(false);
+    const issues = SCHEMAS[schema].safeParse(value).error?.issues ?? [];
+    expect(issues.length).toBeGreaterThan(0);
+    if (process.env.SHOW_BAD) console.warn(issues.map((i) => `${i.path.join('.')}: ${i.message}`).join(' | '));
   });
 });
 

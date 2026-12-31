@@ -6,7 +6,11 @@
 #[rustfmt::skip]
 mod tables;
 
-use contract::{BadByte, BadLetter, LetterMap, LetterWhy};
+mod codec;
+mod evidence;
+
+pub use codec::{TextError, decode, encode, encode_all_tables, encode_proven, raw_hex};
+pub use evidence::{count_words, tables_for_box_lines, telling_box_bytes};
 use sha2::{Digest, Sha256};
 
 /// What the old screen draws for bytes 0 to 31 and 127, in every table here.
@@ -37,7 +41,7 @@ impl Table {
     /// The letter a stored byte stands for. Control bytes are no letters.
     pub fn letter(&self, byte: u8) -> Option<char> {
         match byte {
-            0x20..=0x7e => Some(char::from(byte)),
+            0x20..=0x7e => Some(tables::printable(self.name, byte)),
             0x80.. => self.high[usize::from(byte - 0x80)],
             _ => None,
         }
@@ -66,41 +70,14 @@ impl Table {
     }
 
     pub fn sha_hex(&self) -> String {
-        self.sha().iter().map(|b| format!("{b:02x}")).collect()
+        raw_hex(&self.sha())
     }
-}
-
-/// Text to the bytes a program types or stores. Every letter that cannot go in is listed.
-pub fn encode(text: &str, map: &LetterMap) -> Result<Vec<u8>, Vec<BadLetter>> {
-    let table = Table::by_name(&map.table);
-    let mut out = Vec::with_capacity(text.len());
-    let mut bad = Vec::new();
-    for (at, c) in text.chars().enumerate() {
-        match table.and_then(|t| t.byte(c)) {
-            Some(b) => out.push(b),
-            None => bad.push(BadLetter { at, letter: c.to_string(), why: LetterWhy::NotInTable }),
-        }
-    }
-    if bad.is_empty() { Ok(out) } else { Err(bad) }
-}
-
-/// Stored bytes to text. Every byte that is no letter is listed.
-pub fn decode(bytes: &[u8], map: &LetterMap) -> Result<String, Vec<BadByte>> {
-    let table = Table::by_name(&map.table);
-    let mut out = String::with_capacity(bytes.len());
-    let mut bad = Vec::new();
-    for (at, b) in bytes.iter().enumerate() {
-        match table.and_then(|t| t.letter(*b)) {
-            Some(c) => out.push(c),
-            None => bad.push(BadByte { at, byte: *b }),
-        }
-    }
-    if bad.is_empty() { Ok(out) } else { Err(bad) }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use contract::{BadLetter, LetterMap, LetterWhy};
 
     #[test]
     fn portuguese_word_in_two_tables() {
@@ -121,7 +98,7 @@ mod tests {
             order: contract::LetterOrder::Logical,
             shaped: false,
         };
-        assert_eq!(encode("ł", &map), Err(vec![BadLetter { at: 0, letter: "ł".into(), why: LetterWhy::NotInTable }]));
+        assert_eq!(encode("ł", &map), Err(TextError::Letters(vec![BadLetter { at: 0, letter: "ł".into(), why: LetterWhy::NotInTable }])));
         assert_eq!(decode(&encode("não", &map).expect("fits"), &map).expect("letters"), "não");
     }
 }

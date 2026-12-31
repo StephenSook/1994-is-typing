@@ -1,0 +1,91 @@
+import { expect, it } from 'vitest';
+import { initial, receive, reconnect, signalAge } from '../../src/phone/store';
+import { event, snapshot, add } from './recorded';
+
+const fresh = receive(initial(add.shopId), snapshot, 0);
+const saved = event('job-saved', 'job');
+const undone = event('job-undone', 'job');
+const full = event('screen-full', 'screen');
+const part = event('screen-part', 'screen');
+
+it('seq_gap_asks_for_snapshot', () => {
+  const gap = receive(fresh, saved, 1);
+  expect(gap.needSnapshot).toBe(true);
+  expect(gap.jobs.get(add.id)?.state).toBe('waiting');
+  expect(receive(gap, { ...snapshot, seq: saved.seq + 1 }, 2).needSnapshot).toBe(false);
+});
+it('old_fence_is_ignored', () => {
+  expect(receive(fresh, { ...saved, seq: 2, fence: fresh.fence - 1 }, 100)).toBe(fresh);
+  expect(receive(fresh, { ...snapshot, fence: fresh.fence + 1, seq: 1 }, 10).fence).toBe(fresh.fence + 1);
+  expect(receive(fresh, { ...saved, shopId: crypto.randomUUID() }, 20)).toBe(fresh);
+});
+it('late_success_after_restore_is_not_shown_as_saved', () => {
+  const one = receive(fresh, { ...saved, seq: 2 }, 1);
+  expect(one.jobs.get(add.id)?.state).toBe('saved');
+  const two = receive(one, { ...undone, seq: 3, headRev: 9 }, 2);
+  expect(receive(two, { ...saved, seq: 4, headRev: 9 }, 3).jobs.get(add.id)?.state).toBe('undone');
+  const late = receive(reconnect(two), { ...snapshot, headRev: 9, jobs: [saved] }, 4);
+  expect(late.jobs.get(add.id)?.state).toBe('undone');
+  expect(late.headRev).toBe(9);
+});
+it('repeated seq cannot update the job or the clock', () => {
+  const first = receive(fresh, { ...saved, seq: 2 }, 10);
+  expect(receive(first, { ...undone, seq: 2 }, 20)).toBe(first);
+});
+it('asks for a snapshot when a record arrives ahead of a saved job', () => {
+  const checking = receive(fresh, { ...event('job-checking', 'job'), seq: 2 }, 1);
+  const ahead = receive(checking, { ...event('record-upsert', 'record'), seq: 3, rev: saved.headRev + 1 }, 2);
+  const late = receive(ahead, { ...saved, seq: 4 }, 3);
+  expect(late.needSnapshot).toBe(true);
+  expect(late.headRev).toBe(ahead.headRev);
+  expect(late.jobs.get(add.id)?.state).toBe('checking');
+  const current = receive(late, { ...snapshot, seq: 5, headRev: ahead.headRev, jobs: [saved] }, 4);
+  expect(current.needSnapshot).toBe(false);
+  expect(current.jobs.get(add.id)?.state).toBe('saved');
+});
+it('stale_screen_shows_its_age', () => {
+  expect(signalAge(initial(add.shopId), 5)).toBeNull();
+  const first = receive(fresh, full, 150);
+  expect(signalAge(first, 3150)).toBe(3000);
+});
+it.each([25, 43, 50] as const)('merges text and colour rows for %i rows', rows => {
+  if (!full.full || part.full) throw Error('fixtures');
+  const pad = btoa(' '.repeat(80 * rows));
+  const first = receive(fresh, { ...full, rows, cells: pad, colours: pad }, 100);
+  const second = receive(first, part, 200);
+  const row = part.changed[0]!;
+  for (const key of ['cells', 'colours'] as const) {
+    const offset = 80 * row.row;
+    expect(second.screen?.[key].length).toBe(rows * 80);
+    expect(second.screen?.[key].slice(offset, offset + 80)).toEqual(Uint8Array.from(atob(row[key]), c => c.charCodeAt(0)));
+    expect(second.screen?.[key][offset - 1]).toBe(32);
+    expect(first.screen?.[key][offset + 2]).toBe(32);
+  }
+  expect(second.screen?.cursor).toEqual(part.cursor);
+  expect(second.screen?.frame).toBe(part.frame);
+});
+it('missed_change_asks_for_full_screen', () => {
+  if (part.full) throw Error('fixture');
+  const first = receive(fresh, full, 1);
+  const bad = receive(first, { ...part, baseFrame: 8, frame: 9 }, 2);
+  expect(bad.needFullScreen).toBe(true);
+  expect(bad.screen).toBe(first.screen);
+  expect(receive(bad, { ...full, seq: 4, frame: 10 }, 3).needFullScreen).toBe(false);
+  expect(receive(first, { ...part, changed: [{ ...part.changed[0]!, row: 25 }] }, 3).needFullScreen).toBe(true);
+});
+it('tracks box phases independently, plus keyboard, line and power', () => {
+  const start = event('box-started', 'box');
+  const one = receive(receive(receive(fresh, full, 1), part, 2), start, 3);
+  const two = receive(one, event('box-matched', 'box'), 4);
+  const three = receive(two, { ...start, jobId: 'other', seq: 6 }, 5);
+  expect(three.boxes.get(start.jobId)?.get(start.key)).toBe('matched');
+  expect(three.boxes.get('other')?.get(start.key)).toBe('started');
+  const four = receive(three, { ...event('keyboard-mine', 'keyboard'), seq: 7 }, 6);
+  expect(four.keyboard?.mine).toBe(true);
+  const five = receive(four, { ...event('line-paused', 'line'), seq: 8 }, 7);
+  expect(five.paused).toBe(true);
+  expect(five.lineReason).toBe('closed_for_today');
+  const stopped = receive(five, { ...event('power-stopped', 'power'), seq: 9 }, 8);
+  expect(stopped.power).toBe('stopped');
+  expect(stopped.needSnapshot).toBe(true);
+});
