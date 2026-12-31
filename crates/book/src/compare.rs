@@ -167,6 +167,10 @@ impl Check<'_> {
                     self.refuse(&format!("unused bytes changed at byte {}", base + at));
                 } else if col.kind == "M" {
                     changed = true;
+                    // The row shows the text of a memo. If only its pointer moved, the row would look the same.
+                    if x.bytes.get(name) == y.bytes.get(name) {
+                        self.side(SideKind::Memo, Some(name), base + at, old.len());
+                    }
                 } else if x.bytes.get(name) != Some(&field::hex(old)) || y.bytes.get(name) != Some(&field::hex(new)) {
                     self.refuse("the stored bytes do not match the decoded fields");
                 } else if !x.deleted

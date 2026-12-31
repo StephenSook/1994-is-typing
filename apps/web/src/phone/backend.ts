@@ -109,8 +109,9 @@ export function backend(config: Config) {
   async function job(name: string, args: Record<string, unknown>, id: string, kind?: JobKind) {
     const generation = wakeGeneration;
     const answer = cloudAnswer(await call(name, args), id, kind);
-    // A failed wake must not put an accepted job back on the phone.
-    if (generation === wakeGeneration && kind && answer.state === 'waiting') void sendWake(id).catch(() => undefined);
+    // A failed wake must not put an accepted job back on the phone. A job whose first answer
+    // was lost is only seen here by reading it back, and it needs the machine just as much.
+    if (generation === wakeGeneration && answer.state === 'waiting') void sendWake(id).catch(() => undefined);
     return answer;
   }
 

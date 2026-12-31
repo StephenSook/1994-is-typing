@@ -138,11 +138,11 @@ Each one answers a question we'd otherwise guess. Results go in `docs/spikes/<id
 |---|---|---|---|---|---|---|---|
 | 2a | Can we read the old screen and type from outside the emulator? | `spikes/2a/` | Claude | 🟡 | n/a | Text right on three programs, 50 paced keys, 0 lost | Backup: xdotool. Started Wed Dec 30, 11:08 PM EST. |
 | 2b | Does the machine work on AWS: wake, sleep, stop, age limit? | `spikes/2b/` | Claude, **Deem** reads it | ✅ | 1 | Wake under 3 s in 19 of 20, same screen, next key works | Backup: Fargate. Done Wed Dec 30, 11:08 PM EST: 20 of 20 wakes, slowest 0.75 s. docs/spikes/2b.md. |
-| 2c | Kill it at 11 points. Is anything lost or doubled? | `spikes/2c/` | Claude, **Deem** reads it | 🟡 | 2a, 2f | 0 lost, 0 doubled, 10 kills at each point | Started Wed Dec 30, 11:08 PM EST. |
+| 2c | Kill it at 11 points. Is anything lost or doubled? | `spikes/2c/` | Claude, **Deem** reads it | ✅ | 2a, 2f | 0 lost, 0 doubled, 10 kills at each point | Started Wed Dec 30, 11:08 PM EST. Done Wed Dec 30, 11:48 PM EST: 110 kills at 11 points, 0 lost, 0 doubled, 3 broken rules were caught. Local, SCCV, add only. docs/spikes/2c.md. |
 | 2d | Does our script work on a program it never saw? | `spikes/2d/` | Claude | ⬜ | 2a | One record saved with start-up keys only | By Sun Jan 3. The first result is kept forever |
-| 2e | Do the access rules hold on the live Data API? | `spikes/2e/` | Claude with **Deem** | 🟡 | 1 | Every table and function, for every role, refuses what it should. A guest works with sign-in off | Own schema, never `migrations/`. Started Wed Dec 30, 11:08 PM EST. |
+| 2e | Do the access rules hold on the live Data API? | `spikes/2e/` | Claude with **Deem** | ✅ | 1 | Every table and function, for every role, refuses what it should. A guest works with sign-in off | Own schema, never `migrations/`. Started Wed Dec 30, 11:08 PM EST. Done Wed Dec 30, 11:32 PM EST: 310 of 310 answers right on the live Data API, one loosened rule was caught. docs/spikes/2e.md. |
 | 2f | Do the save rules hold in every order of events? | `spec/` | Claude, **Deem** reads it | ✅ | n/a | Designs A, B and C fail with a trace. E passes | TLA+. Done Wed Dec 30, 11:08 PM EST: A, B, C and D fail with a trace, E passes. docs/spikes/2f.md. |
-| 2g | Does one checker give the same answer in both places? | `spikes/2g/`, `crates/` | Claude | 🟡 | 3 | Same answer native and as WebAssembly on every saved file | Needed before the first live save. Started Wed Dec 30, 11:14 PM EST. |
+| 2g | Does one checker give the same answer in both places? | `spikes/2g/`, `crates/` | Claude | ✅ | 3 | Same answer native and as WebAssembly on every saved file | Needed before the first live save. Started Wed Dec 30, 11:14 PM EST. Done Wed Dec 30, 11:36 PM EST: 572 calls and 44 real old files, same answer native, in Node, Chromium, Firefox and WebKit. docs/spikes/2g.md. |
 | 2h | Can we catch what the old program prints? | `spikes/2h/` | Claude | 🟡 | 2a | One real bill's text in a file, from a normal print | If not, the printed bill is cut. Started Wed Dec 30, 11:08 PM EST. |
 
 ### Phase 2: the core loop (Thu Dec 31 to Wed Jan 6)
@@ -181,8 +181,8 @@ Each one answers a question we'd otherwise guess. Results go in `docs/spikes/<id
 |---|---|---|---|---|---|---|---|
 | W1 | Letter tables that are proven | `crates/text/` | Claude | ✅ | 1 | A wrong table is not saved. "Descrição" shows right on the old screen | Core. By Sun Jan 3. Done Wed Dec 30, 11:08 PM EST: 24 tables, each checked against two outside lists. |
 | W2 | Find a program's letter table | `crates/finder/src/table.rs` | Claude | ⬜ | W1, 14 | Two programs from Brazil, two different tables, both found |  |
-| W3 | The phone in 20 languages, every US state and time zone | `apps/web/src/words/` | **Stephen** | ⬜ | 1, 9 | CI fails on a word outside the list. Three languages fill one 1994 book |  |
-| W4 | Right to left | `crates/text/src/order.rs`, phone layout | **Stephen**, Claude the Rust half | ⬜ | W1, W3 | The phone turns around. The old screen never does |  |
+| W3 | The phone in 20 languages, every US state and time zone | `apps/web/src/words/` | **Stephen** | 🟡 | 1, 9 | CI fails on a word outside the list. Three languages fill one 1994 book | Started Wed Dec 30, 11:19 PM EST. |
+| W4 | Right to left | `crates/text/src/order.rs`, phone layout | **Stephen**, Claude the Rust half | 🟡 | W1, W3 | The phone turns around. The old screen never does | Started Wed Dec 30, 11:19 PM EST. |
 | W5 | Real old programs from other countries | `programs/` | Claude | ⬜ | W1, 6 | 5 of 5 records per language: typed, seen, stored, reopened |  |
 | W6 | **Machines near the shop** | `functions/template.yaml`, `docs/regions.md` | **Deem** | ⬜ | 8b | One real checked save in each region we name |  |
 | W7 | Japanese, one test | `docs/spikes/cjk.md` | Claude | ⬜ | Gate B | One line read, one word typed. If not, the page says so |  |
@@ -191,7 +191,7 @@ Each one answers a question we'd otherwise guess. Results go in `docs/spikes/<id
 
 | # | Task | File(s) | Owner | Status | Deps | Accept | Notes |
 |---|---|---|---|---|---|---|---|
-| U0 | Two drafts of the room and the phone form. Stephen picks | `art/drafts/` | **Stephen** | 🟡 | n/a | One of each is picked | Started Wed Dec 30, 11:08 PM EST. |
+| U0 | Two drafts of the room and the phone form. Stephen picks | `art/drafts/` | **Stephen** | ✅ | n/a | One of each is picked | Started Wed Dec 30, 11:08 PM EST. Done Wed Dec 30, 11:27 PM EST: Stephen picked draft A on Dec 30, from pictures of both side by side. |
 | U1 | Colours, type, icons | `apps/web/src/look/` | **Stephen** | ✅ | n/a | Contrast is computed for every pair | Done Wed Dec 30, 11:08 PM EST: 8 themes with the lamp on and off, every pair computed. |
 | U2 | The live old screen, sharp at every size | `apps/web/src/look/crt/` | **Stephen** | ✅ | 1, U1 | Our pixels equal the font's own at ratio 1, 1.5, 2 and 3 | Done Wed Dec 30, 11:08 PM EST: 0 wrong pixels at ratio 1, 1.5, 2 and 3. |
 | U3 | The office desktop: windows, themes, menu | `apps/web/src/look/desktop/` | **Stephen** | 🟡 | 10, U1 | Every window works by keyboard | Started Wed Dec 30, 11:08 PM EST. |
@@ -207,9 +207,9 @@ They never take time from 7a, 11a or 13.
 | # | Task | File(s) | Owner | Status | Deps | Accept | Notes |
 |---|---|---|---|---|---|---|---|
 | M1 | Six one-hour phone tests | `spikes/mobile/` | **Stephen** | ⬜ | H7 | The pass marks in `docs/plan/MOBILE.md` |  |
-| M2 | The camera reader and the shared Rust core | `crates/eye/`, `crates/mobile/` | Claude | ⬜ | 3, 6 | All 2,000 letters right on saved photos. Glare gives "not sure", never a guess |  |
-| M3 | iPhone app | `apps/ios/` | **Stephen** | ⬜ | 1, H7, H8 | Sign in, fill, scan, send later, lock screen |  |
-| M4 | Android app | `apps/android/` | **Stephen** | ⬜ | 1, H8 | The same, as a signed file on GitHub Releases |  |
+| M2 | The camera reader and the shared Rust core | `crates/eye/`, `crates/mobile/` | Claude | 🟡 | 3, 6 | All 2,000 letters right on saved photos. Glare gives "not sure", never a guess | Started Wed Dec 30, 11:19 PM EST. |
+| M3 | iPhone app | `apps/ios/` | **Stephen** | 🟡 | 1, H7, H8 | Sign in, fill, scan, send later, lock screen | Started Wed Dec 30, 11:58 PM EST. |
+| M4 | Android app | `apps/android/` | **Stephen** | 🟡 | 1, H8 | The same, as a signed file on GitHub Releases | Started Wed Dec 30, 11:58 PM EST. |
 | M5 | Type on a real old computer, and the keyboard bridge | `bridge/`, both apps | **Stephen** | ⬜ | M1, M2, H9 | 20 of 20 records right. Says "Read back on the screen", never Saved |  |
 | M6 | **Lock-screen sender** | `functions/notifier/` | **Deem** | ⬜ | 1 to start, 5 and H8 to finish | One message per change of state. An old message is ignored |  |
 
@@ -229,12 +229,12 @@ They never take time from 7a, 11a or 13.
 
 | # | What | Who | By | Status |
 |---|---|---|---|---|
-| H1 | Accept the GitHub invite to this repo | **Deem** | Thu Dec 31 | ⬜ |
-| H2 | Start the project on Builder Center and invite Deem there. Only the project lead can edit it | **Stephen** | Thu Dec 31 | ⬜ |
-| H3 | Accept that Builder Center invite. Your profile has to match your real age, country and job | **Deem** | Fri Jan 1 | ⬜ |
+| H1 | Accept the GitHub invite to this repo | **Deem** | Thu Dec 31 | ✅ |
+| H2 | Start the project on Builder Center and invite Deem there, once the product is built. Only the project lead can edit it | **Stephen** | Mon Jan 11 | ⬜ |
+| H3 | Accept that Builder Center invite. Your profile has to match your real age, country and job | **Deem** | Mon Jan 11 | ⬜ |
 | H4 | AWS access for Deem: his own login with two-step sign-in, only for this project | **Stephen** makes it, **Deem** turns on two-step | Thu Dec 31 | ⬜ |
 | H5 | Two-step sign-in on GitHub and AWS, both of us | everyone | Thu Dec 31 | ⬜ |
-| H6 | Pick one draft of the room and one of the phone form (U0) | **Stephen** | Thu Dec 31 | ⬜ |
+| H6 | Pick one draft of the room and one of the phone form (U0) | **Stephen** | Thu Dec 31 | ✅ |
 | H7 | An iPhone, and a Pixel or Samsung, on the desk for tests | **Stephen** | Thu Dec 31 | ⬜ |
 | H8 | Apple push key, Google ID check, Firebase project | **Stephen** | Sat Jan 2 | ⬜ |
 | H9 | The keyboard board and its adapter, $15 to $40 (ESTIMATE) | **Stephen** | Sat Jan 2 | ⬜ |
