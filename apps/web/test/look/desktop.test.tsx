@@ -217,13 +217,14 @@ it('N opens another entry only when the last one is settled, and never throws aw
 it('the screen saver comes only to an empty desk with an empty line, and a touch ends it', async () => {
   await import('../../src/look/desktop/Saver');
   const calm = vi.fn(() => ({ matches: false, addEventListener: () => undefined, removeEventListener: () => undefined }));
+  vi.stubGlobal('matchMedia', calm);
   const { hear, container } = await openPage();
   const other = '0b0b0b0b-42b8-4e89-b572-3596e1c9cede';
   const saver = () => container.querySelector('.saver');
-  vi.stubGlobal('matchMedia', calm);
   vi.useFakeTimers();
   const wait = () => act(async () => { vi.advanceTimersByTime(IDLE_MS + 100); await vi.dynamicImportSettled(); });
   try {
+    fireEvent.pointerMove(window); // so the wait is one of the clock of this test
     await wait();
     expect(saver(), 'the windows are open').toBeNull();
     await hear(job(ID, 'waiting'));
