@@ -35,9 +35,11 @@ def compare(before, after):
         if b and (a or not was):
             old, new = (a[2] if a else []), b[2]
             changed = sum(x != y for x, y in zip(old, new)) + max(0, len(old) - len(new))
+            # A star in the first byte of a row means: deleted. The first version of this file did not look at it (docs/spikes/2d.md).
             holds = [inside(r, was) for r in new[len(old):]]
+            live = [r[:1] != b"*" for r in new[len(old):]]
             filled = [inside(y, was) for x, y in zip(old, new) if x != y]
-            out.append(dict(file=name, kind="dBase", rows=[len(old), len(new)], old_rows_changed=changed, numbers_in_new_rows=holds, numbers_in_changed_rows=[f for f in filled if f]))
+            out.append(dict(file=name, kind="dBase", rows=[len(old), len(new)], old_rows_changed=changed, numbers_in_new_rows=holds, new_rows_live=live, landed=old != new and not changed and live == [True] and len(holds[0]) >= 2, numbers_in_changed_rows=[f for f in filled if f]))
         else:
             diff = [i for i in range(min(len(was), len(now))) if was[i] != now[i]]
             out.append(dict(file=name, kind="other", size=[len(was), len(now)], old_bytes_changed=len(diff), first_and_last=[diff[0], diff[-1]] if diff else None,
