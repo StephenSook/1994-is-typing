@@ -50,4 +50,5 @@ spec:
 	./spec/check.sh
 
 sql:
+	@test -f tests/sql/run.sh || { echo "make sql needs tests/sql/run.sh from the backend builder" >&2; exit 1; }
 	./tests/sql/run.sh

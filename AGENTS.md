@@ -8,11 +8,14 @@ One repo, two languages in the core. TypeScript for the web and the Lambdas, Rus
 git clone https://github.com/StephenSook/1994-is-typing && cd 1994-is-typing
 git config core.hooksPath .githooks
 rustup target add wasm32-unknown-unknown
+cargo install wasm-pack --version 0.15.2 --locked
 pnpm install
 make check
 ```
 
 You need Node 24, pnpm 10, stable Rust, Python 3.11 or later, and Docker for the database and the emulator. On Windows, use WSL.
+
+The backend builder creates `tests/sql/run.sh` for `make sql`.
 
 ## Commands
 
