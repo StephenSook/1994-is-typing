@@ -29,7 +29,7 @@ import Testing
   }
   func restart(connected: Bool = true) throws {
     let backend = connected ? Backend(BackendTests.there, later: timers.later, send: server.send) : nil
-    station = Station(storage: try Storage(folder.appending(path: "line.db")), backend: backend, keeper: drawer, deviceId: Recorded.add.job.deviceId, clock: timers.clock,
+    station = Station(storage: try Storage(folder.appending(path: "line.db")), backend: backend, keeper: drawer, device: Device(folder.appending(path: "device")), clock: timers.clock,
                       connect: { self.sockets.append(FakeSocket($0)); return self.sockets.last! })
     station.onError = { self.errors.append($0) }
     station.onNews = { self.news.append($0) }
@@ -194,6 +194,65 @@ import Testing
     #expect(world.station.mine.isEmpty && world.station.shop == nil && world.drawer.shop == nil && world.station.link == .resting)
     #expect(!world.onDisk("PRIVATE NAME"))
   }
+  /// Everything a person can leave behind, looked at in one place. The app's own places (Keychain, lock screen, files of the
+  /// background send) are looked at by the UI test with the same name.
+  @Test func delete_reaches_everything() async throws {
+    let world = try World(), form = form(world), usual = world.server.answer
+    try await world.station.openGuestShop()
+    world.snapshot()
+    func send(_ name: String) async -> String { form.another(); fill(form, name); await form.save(); return form.shown! }
+    // One with a receipt.
+    let saved = await send("NAME SAVED")
+    await until { world.jobs[saved] != nil }
+    world.say(.job(.init(headRev: 42, job: world.saved(saved))), 2)
+    await until { world.station.job(saved)?.receipt != nil }
+    // One that the server refused for good.
+    world.server.answer = { $0.path == "add_job" ? (Data(#"{"code":"23505"}"#.utf8), 400) : try await usual($0) }
+    let failed = await send("NAME FAILED")
+    await until { !world.station.failed.isEmpty }
+    // One without a clear answer, which waits to be read back, and one behind it in the line.
+    world.server.answer = { ["add_job", "read_job"].contains($0.path) ? (Data(), 0) : try await usual($0) }
+    let unclear = await send("NAME UNCLEAR")
+    await until { world.server.paths.last == "add_job" || world.server.paths.last == "read_job" }
+    let behind = await send("NAME BEHIND")
+    // One that never reached the line.
+    var loose = Entry(id: newNumber(), formId: "customer", formVersion: 1, values: ["name": "NAME LOOSE"], send: ["name": "NAME LOOSE"], at: world.timers.now)
+    loose.shopId = world.guest.shopId
+    try await world.station.storage.keep(loose, life: 0)
+    // An open question, and a draft.
+    await form.invite("invitation-1")
+    form.another()
+    fill(form, "NAME DRAFT")
+    let old = try #require(world.server.calls.last { $0.path == "add_job" }.flatMap { call -> String? in
+      guard case .object(let body) = call.body, case .object(let job)? = body["job"], case .text(let id)? = job["deviceId"] else { return nil }
+      return id
+    })
+    let marks = ["NAME ", old, world.guest.shopId, saved, failed, unclear, behind, loose.id]
+    for mark in marks { #expect(world.onDisk(mark), "\(mark) was never there, so its absence would prove nothing") }
+    #expect(world.drawer.shop != nil && world.station.waiting >= 2)
+
+    var state = "", told = 0
+    world.station.onNews = { _ in told += 1 }
+    world.station.onForget = { state = "\(world.station.shop == nil) \(world.station.outbox == nil) \(world.station.page == nil)" }
+    world.server.answer = usual
+    await form.deleteEverything()
+
+    #expect(form.trouble == nil && state == "true true true" && told == 0) // the lock screen forgets when nothing can come any more
+    for mark in marks + [world.guest.guestCredential] { #expect(!world.onDisk(mark), "\(mark) is still on the disk") }
+    #expect(world.drawer.shop == nil && world.station.backend?.session == nil)
+    #expect(world.station.mine.isEmpty && world.station.failed.isEmpty && world.station.answers.isEmpty && world.station.waiting == 0 && world.station.page == nil)
+    #expect(form.isEmpty && form.shown == nil && form.invited == nil)
+
+    // The same app goes on, and nothing ties the next entry to the old ones.
+    try await world.station.openGuestShop()
+    let next = await send("NEXT")
+    await until { world.jobs[next] != nil }
+    let sent = try #require(world.server.calls.last { $0.path == "add_job" })
+    guard case .object(let body) = sent.body, case .object(let job)? = body["job"], case .text(let new)? = job["deviceId"] else { Issue.record("no device"); return }
+    #expect(new != old && UUID(uuidString: new) != nil && !world.onDisk(old))
+    // It stays the same number from then on, also after a new start.
+    #expect(Device(world.folder.appending(path: "device")).id == new)
+  }
   @Test(arguments: [200, 400, 0]) func delete_while_a_send_is_under_way_stays_deleted(_ status: Int) async throws {
     let world = try World(), form = form(world), gate = Gate(), usual = world.server.answer
     try await world.station.openGuestShop()
@@ -315,17 +374,78 @@ import Testing
     #expect(!world.onDisk("PRIVATE NAME") && sentTo(world).isEmpty && world.station.shop != nil)
   }
 
-  @Test func the_form_asks_with_the_number_and_goes_on_only_after_a_yes() async throws {
+  /// A planted sticker must not move a phone to a stranger's shop, so the question comes also when nothing would be lost.
+  @Test func an_invitation_touches_nothing_before_the_yes() async throws {
+    let (world, other) = try world(), form = FormModel(world.station)
+    try await world.station.openGuestShop()
+    world.snapshot()
+    let before = world.server.paths.count
+    await form.invite("abcd-1234")
+    try await Task.sleep(for: .milliseconds(30))
+    #expect(form.invited == FormModel.Invited(invitation: "abcd-1234", unsent: 0))
+    #expect(world.server.paths.count == before && world.station.shop == world.guest && !world.station.joined)
+    await form.accept()
+    #expect(world.station.shop == other && world.station.joined && form.invited == nil)
+  }
+  @Test func a_no_leaves_the_shop_the_key_and_the_unsent_entries_as_they_were() async throws {
+    let (world, _) = try world()
+    try await world.station.openGuestShop()
+    world.snapshot()
+    await world.station.setOffline(true)
+    let form = await save(world, "PRIVATE NAME"), shown = form.shown, before = world.server.paths.count, kept = world.drawer.shop
+    await form.invite("abcd-1234")
+    #expect(form.invited?.unsent == 1)
+    form.decline()
+    await form.accept() // a late tap on a question that is gone
+    #expect(form.invited == nil && form.shown == shown && shown != nil && world.server.paths.count == before)
+    #expect(world.station.shop == world.guest && world.drawer.shop == kept && world.station.backend?.session?.guestCredential == world.guest.guestCredential)
+    #expect(world.station.waiting == 1 && world.onDisk("PRIVATE NAME"))
+  }
+  @Test func one_question_says_also_how_many_are_lost() async throws {
     let (world, other) = try world()
     try await world.station.openGuestShop()
     world.snapshot()
     await world.station.setOffline(true)
     let form = await save(world, "PRIVATE NAME")
-    await form.join("abcd-1234")
-    #expect(form.wouldLose == 1 && world.station.shop == world.guest && form.trouble == nil && form.shown != nil)
-    form.lose()
-    await until { world.station.shop == other }
-    #expect(form.wouldLose == nil && !world.onDisk("PRIVATE NAME"))
+    await form.invite("abcd-1234")
+    // One more entry since the question was asked: it asks again with the new number, and nothing has been used.
+    let half = Entry(id: newNumber(), formId: "customer", formVersion: 1, values: ["name": "HALF NAME"], send: ["name": "HALF NAME"], at: world.timers.now)
+    var late = half
+    late.shopId = world.guest.shopId
+    try await world.station.storage.keep(late, life: 0)
+    await form.accept()
+    #expect(form.invited?.unsent == 2 && form.wouldLose == nil && form.trouble == nil && world.station.shop == world.guest && !world.server.paths.contains("join_shop"))
+    await form.accept()
+    #expect(world.station.shop == other && form.invited == nil && !world.onDisk("PRIVATE NAME") && !world.onDisk("HALF NAME"))
+  }
+  @Test func a_second_invitation_does_not_change_the_question_on_the_screen() async throws {
+    let (world, _) = try world(), form = FormModel(world.station)
+    await form.invite("abcd-1234")
+    await form.invite("stranger-9")
+    #expect(form.invited?.invitation == "abcd-1234")
+  }
+  @Test func a_join_that_fails_keeps_the_question_and_the_shop() async throws {
+    let (world, _) = try world(), usual = world.server.answer, form = FormModel(world.station)
+    try await world.station.openGuestShop()
+    world.server.answer = { $0.path == "join_shop" ? (Data(), 404) : try await usual($0) }
+    await form.invite("abcd-1234")
+    await form.accept()
+    #expect(form.trouble == .failed && form.invited != nil && world.station.shop == world.guest)
+  }
+  @Test func a_join_label_in_front_of_a_box_changes_nothing() async throws {
+    let (world, _) = try world(), form = FormModel(world.station)
+    try await world.station.openGuestShop()
+    let before = world.server.paths.count
+    #expect(Scanned("1994:join:abcd-1234", form: form.form, fields: form.fields, reader: form.reader) == .invitation)
+    #expect(Scanned(" 1994:join:abcd-1234\n", form: form.form, fields: form.fields, reader: form.reader) == .invitation)
+    #expect(form.invited == nil && form.isEmpty && world.station.shop == world.guest && world.server.paths.count == before)
+  }
+  @Test func a_shop_has_a_short_mark_until_it_has_a_name() async throws {
+    let (world, other) = try world()
+    try await world.station.openGuestShop()
+    #expect(world.station.joinedMark == nil)
+    try await world.station.join("abcd-1234")
+    #expect(world.station.joinedMark == String(other.shopId.suffix(4)).uppercased())
   }
 
   @Test func delete_during_a_slow_join_leaves_no_credential_no_shop_and_no_entry() async throws {

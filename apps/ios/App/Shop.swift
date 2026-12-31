@@ -30,7 +30,7 @@ import UIKit
       storage = try! Storage(nil)
     }
     let backend = settings.addresses.map { Backend($0) }
-    station = Station(storage: storage, backend: backend, keeper: keeper, deviceId: Self.device(), connect: settings.connect)
+    station = Station(storage: storage, backend: backend, keeper: keeper, device: Device(folder.appending(path: "device")), connect: settings.connect)
     form = FormModel(station)
     sender = backend.map { Sender(backend: $0, folder: folder.appending(path: "sending", directoryHint: .isDirectory)) }
     station.onError = { Self.log.error("\(String(describing: type(of: $0)), privacy: .public)") }
@@ -38,15 +38,7 @@ import UIKit
     station.onForget = { [lock, sender] in
       await lock.forget()
       await sender?.stop()
-      UserDefaults.standard.removeObject(forKey: "device")
     }
-  }
-
-  private static func device() -> String {
-    if let id = UserDefaults.standard.string(forKey: "device") { return id }
-    let id = newNumber()
-    UserDefaults.standard.set(id, forKey: "device")
-    return id
   }
 
   /// Once for each start of the app, with or without a screen.
@@ -61,6 +53,8 @@ import UIKit
     if !active { await station.look(false) }
     await sender?.stop()
     await station.begin()
+    // The app ended in the middle of a deletion: nothing of it stays on the lock screen.
+    if station.shop == nil { await lock.forget() }
   }
 
   /// The system has news about a send. When it had closed the app, the app begins, sends what is left and hands over again.

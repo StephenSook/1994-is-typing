@@ -51,7 +51,8 @@ public struct WouldLose: Error, Equatable { public let entries: Int }
   @ObservationIgnored public var onError: (any Error) -> Void = { _ in }
   /// Called with every state of an entry that is newer than the last one.
   @ObservationIgnored public var onNews: (JobInSnapshot) -> Void = { _ in }
-  /// Called before everything is taken off this phone, so that other places can forget it too.
+  /// Called when a shop is left or everything is deleted, after nothing new can come from it: the lock screen and the files of the
+  /// background send forget it too.
   @ObservationIgnored public var onForget: () async -> Void = {}
 
   @ObservationIgnored public let storage: Storage
@@ -59,7 +60,7 @@ public struct WouldLose: Error, Equatable { public let entries: Int }
   @ObservationIgnored private let keeper: any ShopKeeping
   @ObservationIgnored private let clock: Clock
   @ObservationIgnored private let connect: (Door) -> any LiveSocket
-  @ObservationIgnored private let deviceId: String
+  @ObservationIgnored private let device: Device
   @ObservationIgnored private var live: Live?
   @ObservationIgnored public private(set) var outbox: Outbox?
   @ObservationIgnored private var cancel: Cancel?
@@ -75,8 +76,8 @@ public struct WouldLose: Error, Equatable { public let entries: Int }
   @ObservationIgnored private var joins = 0
   @ObservationIgnored private var deleting = false
 
-  public init(storage: Storage, backend: Backend?, keeper: any ShopKeeping, deviceId: String, clock: Clock = .real, connect: @escaping (Door) -> any LiveSocket = { WebSocket($0) }) {
-    (self.storage, self.backend, self.keeper, self.deviceId, self.clock, self.connect) = (storage, backend, keeper, deviceId, clock, connect)
+  public init(storage: Storage, backend: Backend?, keeper: any ShopKeeping, device: Device, clock: Clock = .real, connect: @escaping (Door) -> any LiveSocket = { WebSocket($0) }) {
+    (self.storage, self.backend, self.keeper, self.device, self.clock, self.connect) = (storage, backend, keeper, device, clock, connect)
     link = backend == nil ? .off : .resting
   }
 
@@ -123,7 +124,8 @@ public struct WouldLose: Error, Equatable { public let entries: Int }
 
   /// Goes into the shop of an invitation. The function join_shop is proposed, not yet part of the contract.
   /// `losing` as above. It is asked before the invitation is used, because an invitation works only once.
-  public func join(_ invitation: String, losing agreed: Int = 0) async throws {
+  /// Not public: the app reaches it only through FormModel.invite and a yes of the person.
+  func join(_ invitation: String, losing agreed: Int = 0) async throws {
     guard let backend, !deleting else { throw Misuse.noShop }
     joins += 1
     let ticket = joins, life = life
@@ -149,6 +151,9 @@ public struct WouldLose: Error, Equatable { public let entries: Int }
     await enter(next, joined: true)
     await start()
   }
+
+  /// How a shop of somebody else is called on this phone. The contract has no name for a shop yet, so it is the end of its number.
+  public var joinedMark: String? { joined ? shop.map { String($0.shopId.suffix(4)).uppercased() } : nil }
 
   /// Everything that must be together is written before the first wait.
   private func enter(_ next: GuestShop, joined: Bool) async {
@@ -259,6 +264,7 @@ public struct WouldLose: Error, Equatable { public let entries: Int }
     keeper.write(nil)
     link = backend == nil ? .off : .resting
     if let old { do { try await storage.forget(shop: old) } catch { onError(error) } }
+    await onForget()
     await reread()
     await recount()
   }
@@ -277,9 +283,9 @@ public struct WouldLose: Error, Equatable { public let entries: Int }
       }
     }
     life += 1
-    await onForget()
     await forgetShop()
     mine = []
+    device.forget()
     try await storage.forgetEverything(life: life)
     await reread()
     await recount()
@@ -339,7 +345,7 @@ public struct WouldLose: Error, Equatable { public let entries: Int }
   private static let firstPlace = 1
   private func body(_ entry: Entry, _ shopId: String) throws -> CloudJob {
     let what = Job.Entry(formId: entry.formId, formVersion: entry.formVersion, values: entry.send)
-    return try CloudJob(Job(id: entry.id, deviceId: deviceId, shopId: shopId, placeVersion: Self.firstPlace, place: .cloud, ask: entry.row.map { .edit(what, $0) } ?? .add(what)))
+    return try CloudJob(Job(id: entry.id, deviceId: device.id, shopId: shopId, placeVersion: Self.firstPlace, place: .cloud, ask: entry.row.map { .edit(what, $0) } ?? .add(what)))
   }
 
   /// The list from the disk, unless something was taken away while it was read.
