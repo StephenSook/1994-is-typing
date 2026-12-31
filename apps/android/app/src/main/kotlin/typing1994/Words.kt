@@ -117,7 +117,8 @@ class Words(private val context: Context) {
         val title: String
         var more: String? = null
         when (s.say) {
-            Say.Saved -> { title = t(R.string.saved); more = savedLine(s) }
+            // "Saved" over an entry that was just taken back reads as the opposite.
+            Say.Saved -> if (s.line?.kind == JobKind.Undo) title = t(R.string.undone) else { title = t(R.string.saved); more = savedLine(s) }
             Say.WaitingOnPhone -> {
                 title = t(R.string.waiting_on_phone, s.waiting)
                 more = if (s.offline) t(R.string.sendLater) else when (said.link) {

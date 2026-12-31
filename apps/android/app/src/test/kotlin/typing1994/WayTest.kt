@@ -82,6 +82,8 @@ class WayTest {
         rule.until("the question") { rule.onAllNodesWithTextCount(word(R.string.undoAsk)) == 1 }
         tap(R.string.buttonUndo)
         rule.until("two jobs") { shop.jobs().size == 2 && shop.jobs().first().getValue("state").jsonPrimitive.content == "undone" }
+        rule.until("it says so") { rule.onAllNodesWithTextCount(word(R.string.undone)) == 1 }
+        assertEquals("nothing says Saved after an undo", 0, rule.onAllNodesWithTextCount(word(R.string.saved)))
     }
 
     /** The question of the phone would cover the typing and the word Saved. */

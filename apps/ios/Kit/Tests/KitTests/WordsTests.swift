@@ -40,6 +40,12 @@ import Testing
     #expect(Words.typingYear(year: "1994") == "\u{2068}1994\u{2069} is typing")
     #expect(Words.length(over: 3, program: "1994", limit: 35) == "Too long by 3. \u{2068}1994\u{2069} has room for 35.")
   }
+  @Test func an_undo_that_is_in_the_file_never_says_saved() {
+    let program = Program(id: "sccv", name: "SCCV", year: 1994, yearProof: "")
+    func said(_ kind: JobKind) -> Saying { var s = Status(name: .saved, offline: false, waiting: 0); s.line = .init(kind: kind); return Words.say(Said(status: s), program) }
+    #expect(said(.undo).title == Words.undone && said(.undo).more == nil)
+    #expect(said(.edit).title == Words.saved)
+  }
   @Test func back_online_is_only_said_offline() {
     let program = Program(id: "sccv", name: "SCCV", year: 1994, yearProof: "")
     func more(offline: Bool, _ why: Station.Link?) -> String? { Words.say(Said(status: Status(name: .waiting_on_phone, offline: offline, waiting: 2), why: why), program).more }
