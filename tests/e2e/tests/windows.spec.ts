@@ -89,7 +89,7 @@ const PROGRAM = async (page: Page, own: string) => {
 };
 
 /** Two saves, so there is an older copy of the files to go back to. */
-async function twoSaves(page: Page, shop: { afterExample: () => Promise<void>; person: () => Promise<void>; save: { click: () => Promise<void> }; answer: ReturnType<Page['locator']> }) {
+async function twoSaves(shop: { afterExample: () => Promise<void>; person: () => Promise<void>; save: { click: () => Promise<void> }; answer: ReturnType<Page['locator']> }) {
   await shop.afterExample();
   await shop.person();
   await shop.save.click();
@@ -98,7 +98,7 @@ async function twoSaves(page: Page, shop: { afterExample: () => Promise<void>; p
 
 test('every window of the desk works by keyboard', async ({ page, shop }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await twoSaves(page, shop);
+  await twoSaves(shop);
   await shop.sitDown();
   const jobs: typeof JOBS = { 'The old program': PROGRAM, ...JOBS };
   await expect(page.locator('.icons button')).toHaveText(Object.keys(jobs));
@@ -126,7 +126,7 @@ test('every window of the desk works by keyboard', async ({ page, shop }) => {
 
 test('every window works by keyboard on a phone too, where each one is a page', async ({ page, shop }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await twoSaves(page, shop);
+  await twoSaves(shop);
   for (const [title, job] of Object.entries(JOBS)) {
     const own = `.sheet[aria-label="${title}"]`;
     await test.step(title, async () => {
