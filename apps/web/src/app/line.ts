@@ -50,7 +50,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     now.set({ waiting, phone: { ...now.get().phone, waiting } });
   };
   /** The shop that takes entries now. */
-  const taking = (): OpenShop | null => (shop && now.get().link !== 'ended' ? { shopId: shop.shopId, guest: 'guestCredential' in shop } : null);
+  const taking = (): OpenShop | null => (shop && now.get().link !== 'ended' ? { shopId: shop.shopId, guest: session.joined() !== shop.shopId } : null);
   /** Something of a shop that ended is never asked of another one. */
   function inThisShop(entry: Mine | undefined) {
     const here = taking();
@@ -64,8 +64,10 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     const { phone } = now.get();
     // The practice copy starts only after a tap. Until then the page says why no computer is free, and offers it.
     const said = answer.source === 'practice' ? { mode: 'cloud' as const, machine: 'wait' as const } : fromDoor(answer);
+    // The door knows of the computer, but it is the computer itself that has to speak. Only "it is starting" is a reason to wait longer.
+    const quietFrom = answer.source === 'aws' ? now.get().quietFrom ?? clock.now() : answer.source === 'starting' ? clock.now() : undefined;
     const link = answer.source === 'practice' ? (answer.reason === 'full' ? 'busy' : 'closed') : answer.source === 'old_app' ? 'old' : 'opening';
-    now.set({ link, lostAt: undefined, phone: { ...said, offline: phone.offline, waiting: phone.waiting }, sees: answer.source !== 'aws' || answer.sees === 'everything' });
+    now.set({ link, quietFrom, lostAt: undefined, phone: { ...said, offline: phone.offline, waiting: phone.waiting }, sees: answer.source !== 'aws' || answer.sees === 'everything' });
     if (link === 'busy') later(20000, open);
   }
 
@@ -96,7 +98,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
   function open() {
     if (closed || !shop) return;
     socket?.close();
-    now.set({ link: 'opening', askedAt: now.get().page?.screen ? undefined : now.get().askedAt ?? clock.now() });
+    now.set({ link: 'opening', askedAt: now.get().page?.screen ? undefined : now.get().askedAt ?? clock.now(), quietFrom: now.get().quietFrom ?? clock.now() });
     socket = live({ shopId: shop.shopId, door, Socket, clock, onPage, onDoor, onError });
     void api.wake().catch(() => undefined); // onWakeError already heard it
   }
@@ -104,7 +106,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
   async function start() {
     if (closed) return;
     // A new try after a lost one stays "lost", so the page does not blink between the two.
-    if (now.get().link !== 'lost') now.set({ link: 'opening', askedAt: now.get().askedAt ?? clock.now() });
+    if (now.get().link !== 'lost') now.set({ link: 'opening', quietFrom: now.get().quietFrom ?? clock.now(), askedAt: now.get().askedAt ?? clock.now() });
     try {
       shop = session.shop();
       if (!shop) {

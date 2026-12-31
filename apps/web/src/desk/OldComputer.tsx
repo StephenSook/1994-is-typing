@@ -6,7 +6,7 @@ import { useWords } from '../words/use';
 import { OldGlass } from './OldGlass';
 import type { DeskState } from './types';
 import { WakeCard } from './WakeCard';
-import { offersPractice, whyNone } from './whatNow';
+import { offersPractice, vainFrom, whyNone } from './whatNow';
 
 interface Props extends Pick<OldScreenProps, 'glass' | 'zoom' | 'follow'> {
   state: DeskState;
@@ -20,8 +20,8 @@ export function OldComputer({ state, tiny, onView, ...look }: Props) {
   const { t } = useWords();
   const { now, machine, form, silentFor, act } = state;
   const seconds = useClock(machine === 'starting' ? now.askedAt : undefined);
-  const lost = useClock(now.lostAt);
-  const offered = !tiny && act.practise && offersPractice(now, lost);
+  const inVain = useClock(vainFrom(now));
+  const offered = !tiny && act.practise && offersPractice(now, inVain);
   const silent = machine === 'on' ? silentFor : undefined;
   return (
     <OldGlass

@@ -93,7 +93,8 @@ describe('the offer', () => {
     ['the door says that the service is off', { link: 'closed' }, undefined, true],
     ['lost a moment ago', { link: 'lost' }, 5, false],
     ['lost for a while', { link: 'lost' }, 20, true],
-    ['the cloud computer starts', { link: 'opening' }, 90, false],
+    ['asked a moment ago', { link: 'opening' }, 11, false],
+    ['asked, and it says nothing', { link: 'opening' }, 12, true],
     ['it runs', { link: 'open' }, undefined, false],
   ])('%s', (_name, now, seconds, offered) => {
     expect(offersPractice(now as Now, seconds)).toBe(offered);

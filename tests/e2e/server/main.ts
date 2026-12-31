@@ -93,6 +93,7 @@ server.on('upgrade', (request, stream) => {
     return;
   }
   const world = worldOf(url.searchParams.get('world') ?? 'default');
+  if (world.rules.silent) return;
   const page: Page = { seq: 0, send: (event) => socket.send(JSON.stringify(event)), close: () => socket.close() };
   const socket = accept(request, stream, 'lambda-microvms', { onText: (text) => world.hear(page, text), onClose: () => world.leave(page) });
   world.join(page);

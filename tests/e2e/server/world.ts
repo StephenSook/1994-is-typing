@@ -11,6 +11,8 @@ const { fields } = customer;
 /** What a test can choose. */
 export interface Rules {
   door: 'aws' | 'full' | 'off' | 'old_app' | 'lost' | 'ended';
+  /** The socket is asked for, and nobody answers. */
+  silent: boolean;
   /** Milliseconds from the first ask to the first picture. */
   start: number;
   /** Milliseconds for each letter. */
@@ -22,7 +24,7 @@ export interface Rules {
   /** The database does not answer. */
   database: 'on' | 'off';
 }
-const RULES: Rules = { door: 'aws', start: 300, letter: 12, end: 'saved', hold: false, database: 'on' };
+const RULES: Rules = { door: 'aws', silent: false, start: 300, letter: 12, end: 'saved', hold: false, database: 'on' };
 type Body = LiveEvent extends infer E ? (E extends unknown ? Omit<E, 'shopId' | 'fence' | 'seq'> : never) : never;
 export interface Page { send: (event: LiveEvent) => void; close: () => void; seq: number }
 

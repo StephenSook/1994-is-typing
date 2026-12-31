@@ -14,5 +14,6 @@ export function withPage(before: Now, page: Page, form: Form): Partial<Now> {
     askedAt: page.screen || !before.sees ? undefined : before.askedAt,
     typed: at && page.screen ? typedSoFar(page.screen, at) : undefined,
     link: page.needSnapshot ? before.link : 'open',
+    quietFrom: page.needSnapshot ? before.quietFrom : undefined,
   };
 }
