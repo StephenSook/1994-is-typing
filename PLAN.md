@@ -168,7 +168,7 @@ Each one answers a question we'd otherwise guess. Results go in `docs/spikes/<id
 | # | Task | File(s) | Owner | Status | Deps | Accept | Notes |
 |---|---|---|---|---|---|---|---|
 | 13 | **Pull the plug** | `bench/plug/`, `apps/web/src/desk/power.ts` | **Deem**, the button is **Stephen's** | ⬜ | 11a | 110 confirmed cuts: 0 lost, 0 doubled, 0 surprise rows |  |
-| 14 | Learn a program | `crates/finder/`, `apps/web/src/desk/learn/` | Claude | ⬜ | 6, 7a | At least one form in each program, and 5 of 5 records it never saw |  |
+| 14 | Learn a program | `crates/finder/`, `apps/web/src/desk/learn/` | Claude | 🟡 | 6, 7a | At least one form in each program, and 5 of 5 records it never saw | Started Thu Dec 31, 2:59 AM EST. |
 | 15 | Person against machine | `bench/twin/` | Claude, **Stephen** types | ⬜ | 11a | 20 of 20 records the same. `make prove` prints the table from a clean clone |  |
 | 16 | Owner setup, upload, take your shop with you | `apps/web/src/setup/`, `apps/web/src/desk/files/`, **Deem's** half in `migrations/`, `functions/` | **Stephen** screens, **Deem** server | ⬜ | 5 to start, 11b and 14 to finish | A person who didn't build it opens the zip on a clean computer and finds the record |  |
 | 17 | **Edits, conflict, history, undo** | `crates/runner/src/replay.rs`, `migrations/`, screens in `apps/web/src/desk/history/` | **Deem**, screens **Stephen** | ⬜ | 11a | Five adds, undo the 2nd, four remain and nothing else differs |  |
