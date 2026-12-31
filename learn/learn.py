@@ -649,7 +649,7 @@ class Learner:
                 self.say(f"see it again by {name}: {'yes' if good else got}")
                 if good:
                     return got
-        raise NotLearned("the record is in the file, but the program did not show it after a new start", [self.show_question()])
+        raise NotLearned("the record is in the file, but after a new start no screen showed all its values in the places of the form", [self.show_question()])
 
     def show_question(self):
         return ask.question("show", settles=["the second look at every record"])

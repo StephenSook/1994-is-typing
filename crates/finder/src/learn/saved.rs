@@ -146,7 +146,7 @@ pub fn saved(map: &FormMap, before: &Files, after: &Files, asked: &Vals, reopene
     }
     let Some(frame) = reopened else { return no(said, "the old program was not opened again") };
     let Some((shift, readback)) = shown(frame, &letters, map, asked) else {
-        return no(said, "the old program did not show the record after a new start");
+        return no(said, "after a new start the screen did not show all values of the record in the places of the form");
     };
     said.shown_at = Some(shift);
     // The key must stand on that screen too, in its box or where the program prints it.
