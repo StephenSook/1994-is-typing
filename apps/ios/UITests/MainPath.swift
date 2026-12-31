@@ -1,0 +1,275 @@
+import XCTest
+
+@MainActor class ShopCase: XCTestCase {
+  var app: XCUIApplication!, server: ContractServer!
+  /// The language of the run, for example TEST_RUNNER_LANGUAGE=he.
+  static let env = ProcessInfo.processInfo.environment
+  var language: String { Self.env["LANGUAGE"] ?? "en" }
+
+  private static var warm = false
+
+  override func setUp() async throws {
+    continueAfterFailure = false
+    server = try ContractServer()
+    app = XCUIApplication()
+  }
+  override func tearDown() async throws {
+    server.stop()
+  }
+
+  func launch(server on: Bool = true, fresh: Bool = true, language: String? = nil, size: String? = nil) {
+    let language = language ?? self.language
+    app.launchEnvironment = (on ? ["TEST_SERVER": server.url] : [:]).merging(fresh ? ["TEST_FRESH": "1"] : [:]) { $1 }
+    app.launchArguments = ["-AppleLanguages", "(\(language))", "-AppleLocale", ["he": "he_IL", "de": "de_DE"][language] ?? "en_GB"]
+    if let size { app.launchArguments += ["-UIPreferredContentSizeCategoryName", size] }
+    // After the simulator starts, the system can wake the app by itself for old transfers, and then the first launch shows that copy without these settings.
+    if !Self.warm {
+      Self.warm = true
+      app.launch()
+      app.terminate()
+      Thread.sleep(forTimeInterval: 2)
+    }
+    app.launch()
+  }
+  /// Keeps a picture in the test's report, and in the folder of TEST_RUNNER_SHOTS when there is one.
+  func shot(_ name: String) {
+    let picture = XCUIScreen.main.screenshot(), kept = XCTAttachment(screenshot: picture)
+    (kept.name, kept.lifetime) = (name, .keepAlways)
+    add(kept)
+    if let folder = Self.env["SHOTS"] {
+      try? FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+      try? picture.pngRepresentation.write(to: URL(filePath: folder).appending(path: name + ".png"))
+    }
+  }
+  func see(_ id: String, _ seconds: TimeInterval = 8, file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
+    let one = app.descendants(matching: .any)[id].firstMatch
+    XCTAssertTrue(one.waitForExistence(timeout: seconds), "no \(id)", file: file, line: line)
+    return one
+  }
+  func fill(_ key: String, _ text: String) {
+    let box = see("box-" + key)
+    box.tap()
+    box.typeText(text)
+  }
+}
+
+final class MainPath: ShopCase {
+  func test_a_customer_is_typed_and_only_then_saved() {
+    launch(language: "en")
+    app.buttons["Open your own shop"].tap()
+    XCTAssertTrue(see("old-screen").exists)
+    fill("name", "Maria")
+    app.buttons["Save"].firstMatch.tap()
+    _ = see("answer-waiting")
+    XCTAssertEqual((server.calls.first { $0.path == "add_job" }?.body["job"] as? [String: Any])?["values"] as? [String: String], ["name": "MARIA"])
+    server.job("typing", version: 2)
+    server.type()
+    _ = see("answer-typing")
+    server.job("checking", version: 3)
+    _ = see("answer-checking")
+    XCTAssertFalse(app.staticTexts["Saved"].exists)
+    server.job("saved", version: 4)
+    _ = see("answer-saved")
+    // An older state that comes late changes nothing.
+    server.job("typing", version: 2)
+    Thread.sleep(forTimeInterval: 0.5)
+    _ = see("answer-saved")
+    app.buttons["See the 4 checks"].tap()
+    XCTAssertTrue(app.staticTexts["File matches (1/1)"].waitForExistence(timeout: 4))
+    app.buttons["Close"].firstMatch.tap()
+    app.buttons["Add another"].tap()
+    XCTAssertEqual(see("box-name").value as? String, "")
+  }
+
+  func test_without_an_address_it_says_so_and_keeps_the_entry() {
+    launch(server: false, language: "en")
+    XCTAssertTrue(app.staticTexts["The old computer is not connected yet."].waitForExistence(timeout: 8))
+    app.buttons["Use an example"].tap()
+    app.buttons["Save"].tap()
+    _ = see("answer-waiting_on_phone")
+    XCTAssertFalse(app.staticTexts["Saved"].exists)
+    shot("not-connected")
+    app.terminate()
+    launch(server: false, fresh: false, language: "en")
+    app.buttons["More"].firstMatch.tap()
+    app.buttons["My last entries"].tap()
+    XCTAssertTrue(app.staticTexts["1 waiting on this phone"].waitForExistence(timeout: 8))
+  }
+
+  func test_find_a_record_change_one_box_and_undo() {
+    server.records = [["formId": "customer", "key": "23", "rowVersion": 1, "hash": String(repeating: "a", count: 64), "copy": String(repeating: "b", count: 64), "rev": 8,
+                       "values": ["name": "SAMPLE, MARIA", "city": "RECIFE", "phone": "00815550103"]]]
+    launch(language: "en")
+    app.buttons["Open your own shop"].tap()
+    _ = see("old-screen")
+    app.buttons["More"].firstMatch.tap()
+    app.buttons["Find a record"].tap()
+    let field = app.searchFields.firstMatch
+    XCTAssertTrue(field.waitForExistence(timeout: 5))
+    field.tap()
+    field.typeText("maria")
+    let row = app.buttons.containing(NSPredicate(format: "label CONTAINS 'SAMPLE, MARIA'")).firstMatch
+    XCTAssertTrue(row.waitForExistence(timeout: 5))
+    shot("find")
+    row.tap()
+    XCTAssertTrue(app.staticTexts["Change a record"].waitForExistence(timeout: 5))
+    fill("address", "Rua Nova 1")
+    app.buttons["Save"].firstMatch.tap()
+    _ = see("answer-waiting")
+    let job = server.calls.last { $0.path == "add_job" }?.body["job"] as? [String: Any]
+    XCTAssertEqual(job?["values"] as? [String: String], ["address": "RUA NOVA 1"])
+    XCTAssertEqual(job?["kind"] as? String, "edit")
+    server.job("saved", version: 4)
+    _ = see("answer-saved")
+    app.buttons["Undo"].tap()
+    XCTAssertTrue(app.staticTexts["Undo this entry?"].waitForExistence(timeout: 5))
+    app.buttons["Undo"].tap()
+    _ = see("answer-waiting")
+    XCTAssertTrue(server.calls.contains { $0.path == "request_undo" })
+  }
+
+  /// Looks into every file that the system keeps for the app, before and after. The app's own memory is looked at by the Kit test of the same name.
+  func test_delete_reaches_everything() throws {
+    let mine = URL(filePath: NSHomeDirectory()), all = mine.deletingLastPathComponent()
+    let homes = try FileManager.default.contentsOfDirectory(at: all, includingPropertiesForKeys: nil).filter {
+      (NSDictionary(contentsOf: $0.appending(path: ".com.apple.mobile_container_manager.metadata.plist"))?["MCMMetadataIdentifier"] as? String)?.hasPrefix("app.oldtyping.phone") == true
+    }
+    XCTAssertFalse(homes.isEmpty)
+    var read = 0
+    func places(_ mark: String) -> [String] {
+      homes.flatMap { home in
+        (FileManager.default.enumerator(at: home, includingPropertiesForKeys: [.isRegularFileKey])?.allObjects as? [URL] ?? []).filter { file in
+          guard let data = try? Data(contentsOf: file) else { return false }
+          read += 1
+          return data.range(of: Data(mark.utf8)) != nil || file.lastPathComponent.contains(mark)
+        }.map { $0.path.replacing(home.path, with: "") }
+      }
+    }
+    launch(language: "en")
+    app.buttons["Open your own shop"].tap()
+    _ = see("old-screen")
+    fill("name", "Secretname")
+    app.buttons["Save"].firstMatch.tap()
+    _ = see("answer-waiting")
+    let job = try XCTUnwrap(server.calls.last { $0.path == "add_job" }?.body["job"] as? [String: Any]), device = try XCTUnwrap(job["deviceId"] as? String)
+    app.buttons["another"].firstMatch.tap()
+    server.down = true
+    fill("name", "Secondname")
+    app.buttons["Save"].firstMatch.tap()
+    _ = see("answer-waiting_on_phone")
+    XCUIDevice.shared.press(.home)
+    Thread.sleep(forTimeInterval: 10)
+    // The control: all of it is there, also the file of the background send.
+    for mark in ["SECRETNAME", "SECONDNAME", device, ContractServer.guest] { XCTAssertFalse(places(mark).isEmpty, mark) }
+    XCTAssertTrue(places("SECONDNAME").contains { $0.contains("/shop/sending/") }, "\(places("SECONDNAME"))")
+    app.activate()
+    server.down = false
+    app.buttons["Settings"].tap()
+    app.buttons["Delete everything"].firstMatch.tap()
+    app.buttons.matching(identifier: "Delete everything").allElementsBoundByIndex.last!.tap()
+    XCTAssertTrue(app.buttons["Open your own shop"].waitForExistence(timeout: 8))
+    XCUIDevice.shared.press(.home)
+    Thread.sleep(forTimeInterval: 2)
+    read = 0
+    for mark in ["SECRETNAME", "SECONDNAME", "Secretname", "Secondname", device, ContractServer.guest, "guest-of-the-test"] { XCTAssertEqual(places(mark), [], mark) }
+    XCTAssertGreaterThan(read, 7)
+    shot("after-delete")
+    // A new start finds no key, and the next entry has another number of the phone.
+    app.terminate()
+    launch(fresh: false, language: "en")
+    app.buttons["Open your own shop"].tap()
+    _ = see("old-screen")
+    fill("name", "Next")
+    app.buttons["Save"].firstMatch.tap()
+    _ = see("answer-waiting")
+    let next = (server.calls.last { $0.path == "add_job" }?.body["job"] as? [String: Any])?["deviceId"] as? String
+    XCTAssertNotNil(next)
+    XCTAssertNotEqual(next, device)
+  }
+
+  func test_delete_everything_ends_the_shop_and_starts_again() {
+    launch(language: "en")
+    app.buttons["Open your own shop"].tap()
+    _ = see("old-screen")
+    app.buttons["Settings"].tap()
+    app.buttons["Delete everything"].firstMatch.tap()
+    shot("delete")
+    app.buttons.matching(identifier: "Delete everything").allElementsBoundByIndex.last!.tap()
+    XCTAssertTrue(app.buttons["Open your own shop"].waitForExistence(timeout: 8))
+    XCTAssertTrue(server.calls.contains { $0.path == "end_guest_session" })
+  }
+
+  /// A sticker with an invitation, scanned by somebody who only wanted to fill a box.
+  func test_an_invitation_in_front_of_a_box_does_not_move_the_phone() {
+    launch(language: "en")
+    app.buttons["Open your own shop"].tap()
+    _ = see("old-screen")
+    app.buttons["Scan"].tap()
+    let code = see("code")
+    code.tap()
+    code.typeText("1994:join:good-invitation\n")
+    XCTAssertTrue(app.staticTexts["This is an invitation, not a value for this box."].waitForExistence(timeout: 5))
+    shot("scan-invitation")
+    app.buttons["close"].tap()
+    XCTAssertFalse(app.descendants(matching: .any)["in-shop"].exists)
+    XCTAssertFalse(server.calls.contains { $0.path == "join_shop" })
+  }
+
+  func test_joining_waits_for_a_yes_and_then_the_shop_stays_in_sight() {
+    launch(language: "en")
+    app.buttons["Open your own shop"].tap()
+    _ = see("old-screen")
+    for yes in [false, true] {
+      app.buttons["Settings"].tap()
+      app.buttons["Join a shop"].firstMatch.tap()
+      let code = see("code")
+      code.tap()
+      code.typeText("good-invitation\n")
+      XCTAssertTrue(app.staticTexts["This phone leaves your own shop."].waitForExistence(timeout: 5))
+      XCTAssertTrue(app.staticTexts["From now on, new entries go to the other shop."].exists)
+      XCTAssertFalse(server.calls.contains { $0.path == "join_shop" })
+      Thread.sleep(forTimeInterval: 0.6)
+      shot("join-asks")
+      app.buttons[yes ? "join-yes" : "join-no"].tap()
+      XCTAssertEqual(app.descendants(matching: .any)["in-shop"].firstMatch.waitForExistence(timeout: yes ? 8 : 2), yes)
+    }
+    XCTAssertTrue(app.staticTexts["You write for shop 941B"].exists)
+    shot("joined")
+  }
+
+  func test_a_code_that_fits_several_boxes_asks() {
+    launch(language: "en")
+    app.buttons["Open your own shop"].tap()
+    _ = see("old-screen")
+    app.buttons["Scan"].tap()
+    let code = see("code")
+    code.tap()
+    code.typeText("7891000100103")
+    app.buttons["Next field"].firstMatch.tap()
+    XCTAssertTrue(app.staticTexts["Which box is it for?"].waitForExistence(timeout: 5))
+    shot("scan-asks")
+    app.buttons["Address"].tap()
+    XCTAssertEqual(see("box-address").value as? String, "7891000100103")
+  }
+
+  /// The person saves without a way to the server and leaves. The system sends it when the server is back, while the app sleeps.
+  func test_an_entry_goes_out_while_the_app_is_away() {
+    launch(language: "en")
+    app.buttons["Open your own shop"].tap()
+    _ = see("old-screen")
+    server.down = true
+    fill("name", "Away")
+    app.buttons["Save"].firstMatch.tap()
+    _ = see("answer-waiting_on_phone")
+    XCUIDevice.shared.press(.home)
+    Thread.sleep(forTimeInterval: 11)
+    XCTAssertTrue(server.jobs.isEmpty)
+    server.down = false
+    let sent = expectation(for: NSPredicate { [server] _, _ in server!.jobs.count == 1 }, evaluatedWith: nil)
+    wait(for: [sent], timeout: 90)
+    XCTAssertNotEqual(app.state, .runningForeground)
+    app.activate()
+    _ = see("answer-waiting")
+    XCTAssertEqual(server.jobs.count, 1)
+  }
+}
