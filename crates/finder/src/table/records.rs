@@ -22,7 +22,7 @@ pub(super) fn read(mut source: BookSource, words: &Words, tables: &mut Vec<Table
     let folder = if source.tables.iter().all(|s| s.reader == Reader::Dbf) { Dbf::read(&source) } else { book::read_book(&source) }.ok()?;
     for table in &folder.tables {
         for col in &table.columns {
-            if !matches!(col.kind.as_str(), "C" | "M" | "text" | "text-nul") {
+            if !matches!(col.kind.as_str(), "C" | "M" | "text" | "text-nul" | "text-len") {
                 continue;
             }
             for row in table.live() {
@@ -34,6 +34,10 @@ pub(super) fn read(mut source: BookSource, words: &Words, tables: &mut Vec<Table
                         break;
                     }
                     bytes.push(byte);
+                }
+                if col.kind == "text-len" && !bytes.is_empty() {
+                    let said = usize::from(bytes.remove(0)); // what stands after the text is left over
+                    bytes.truncate(said);
                 }
                 evidence.records += words.narrow(&bytes, tables);
             }
