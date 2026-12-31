@@ -76,6 +76,12 @@ it('every window opens from the menu and closes with Esc, by keyboard only', asy
     expect(screen.getByRole('region', { name: title })).toHaveKeyboard();
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('region', { name: title })).toBeNull();
+    // The keyboard is back at the thing that opened the window: here the menu, and then the icon.
+    expect(screen.getByRole('button', { name: 'Windows' })).toHaveKeyboard();
+    document.querySelector<HTMLElement>(`[data-icon="${id}"]`)!.focus();
+    await user.keyboard('{Enter}');
+    expect(screen.getByRole('region', { name: title })).toHaveKeyboard();
+    await user.keyboard('{Escape}');
     expect(document.activeElement?.getAttribute('data-icon')).toBe(id);
   }
 });

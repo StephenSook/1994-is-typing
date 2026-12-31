@@ -35,8 +35,8 @@
 .win-button:active, .win-buttons button:active { transform: translate(2px, 2px); box-shadow: none; }
 .win-buttons:empty { display: none; }
 .win-note { padding: 0 14px 12px !important; color: var(--soft); }
-.win-buttons button:disabled { border-style: dashed; color: var(--soft); box-shadow: none; cursor: default; transform: none; }
-@media (hover: hover) and (pointer: fine) { .win-button:hover, .win-buttons button:hover:not(:disabled) { background: var(--head); } }
+.win-buttons button[aria-disabled='true'] { border-style: dashed; color: var(--soft); box-shadow: none; cursor: default; transform: none; }
+@media (hover: hover) and (pointer: fine) { .win-button:hover, .win-buttons button:hover:not([aria-disabled='true']) { background: var(--head); } }
 
 /* The old program */
 .program-glass { display: grid; place-items: center; padding: 8px 0; background: #000; }

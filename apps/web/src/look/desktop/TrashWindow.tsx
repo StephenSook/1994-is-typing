@@ -26,7 +26,7 @@ export function TrashWindow({ onFull }: { onFull?: (full: boolean) => void }) {
         )}
       </div>
       <p role="status">{gone ? t('trashEmpty') : read ? t('trashOld') : times > 0 && t('trashBack')}</p>
-      <div className="win-buttons"><button type="button" disabled={gone} onClick={() => { setRead(false); setGone(true); }}>{t('buttonEmpty')}</button></div>
+      <div className="win-buttons"><button type="button" aria-disabled={gone} onClick={() => { if (gone) return; setRead(false); setGone(true); }}>{t('buttonEmpty')}</button></div>
     </div>
   );
 }
