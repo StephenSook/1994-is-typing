@@ -12,7 +12,9 @@ import Testing
     let env = ProcessInfo.processInfo.environment
     let runs = env["RUNS"].flatMap(Int.init) ?? 60, first = env["FIRST"].flatMap(UInt64.init) ?? 1
     var bad: [String: [UInt64]] = [:], steps = 0, seen: [String: Int] = [:]
-    for seed in first..<first + UInt64(runs) {
+    // Two more that find what the first sixty do not: an undone entry that comes back, and a key that outlives "delete everything".
+    let more: [UInt64] = env["RUNS"] == nil ? [383, 1453] : []
+    for seed in Array(first..<first + UInt64(runs)) + more {
       let day = try Day(seed, talk: env["TALK"] != nil)
       if let broken = await day.run() { bad[broken, default: []].append(seed) }
       steps += day.steps
