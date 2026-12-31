@@ -13,9 +13,10 @@ export function machineOf({ cut, link, page }: Now): MachineState {
 }
 
 /** Milliseconds without a word, when that is long enough to matter. */
-export function silence({ page }: Now, seconds: number | undefined): number | undefined {
+export function silence({ page, phone }: Now, seconds: number | undefined): number | undefined {
   if (!page?.screen || seconds === undefined) return undefined;
+  const local = phone.mode === 'practice'; // A computer in this browser cannot lose its connection.
   const busy = [...page.jobs.values()].some((j) => j.state === 'typing' || j.state === 'checking');
   const quiet = seconds * 1000;
-  return quiet > (busy ? QUIET.busy : QUIET.resting) ? quiet : undefined;
+  return !local && quiet > (busy ? QUIET.busy : QUIET.resting) ? quiet : undefined;
 }

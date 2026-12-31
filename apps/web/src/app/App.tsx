@@ -8,12 +8,13 @@ import type { Session } from '../session';
 import { chooseLanguage, type Language } from '../words';
 import { WordsContext, type Said } from '../words/use';
 import { Bones } from './Bones';
+import { handOver } from './download';
 import { isEmpty } from './entry';
 import { Guard } from './Guard';
-import { boxNow, type NowStore } from './now';
+import { boxNow, practising, type NowStore } from './now';
 import { inWords } from './programs';
 import { customer, sccv } from './programs/sccv';
-import { useLine, type Connect } from './useLine';
+import { useLine, type Connect, type Practise } from './useLine';
 import { usePhone } from './usePhone';
 import { useSample } from './useSample';
 import { useSounds } from './useSounds';
@@ -26,11 +27,13 @@ interface Props {
   store: NowStore;
   /** Opens the line to the old computer. Null when this build has no address of one. */
   connect: Connect | null;
+  /** Starts the copy of the program in this browser, after a tap on its offer. */
+  practise: Practise;
   words: Said;
 }
 
 /** The one page: the old computer, and beside it or under it the phone. */
-export function App({ session, store, connect, words: first }: Props) {
+export function App({ session, store, connect, practise, words: first }: Props) {
   const [words, setWords] = useState(first);
   const now = useSyncExternalStore(store.subscribe, store.get);
   const [width, height] = useSize();
@@ -41,10 +44,14 @@ export function App({ session, store, connect, words: first }: Props) {
   const [theme, setTheme] = useState<ThemeKey>(() => THEMES.find((t) => t.key === session.setting('theme'))?.key ?? 'shop');
   const [night, setNight] = useState(() => session.setting('night') === 'on');
   const { t } = words;
-  const form = useMemo(() => inWords(customer, t), [t]);
-  const line = useLine(connect, session, store, customer);
-  const phone = usePhone({ store, now, session, line, form, program: sccv, words });
-  useSample({ now, store, session, line, form: customer, fields: phone.fields, reader: phone.reader });
+  const learned = now.form ?? customer;
+  const form = useMemo(() => inWords(learned, t), [learned, t]);
+  const { line, start } = useLine(connect, practise, session, store, customer);
+  const inBrowser = practising(now);
+  const own = useMemo(() => (inBrowser ? session.practice() : session), [inBrowser, session]);
+  const phone = usePhone({ store, now, session: own, line, practise: start, form, program: sccv, words });
+  // In the practice copy the person's own words go first: they asked for it, and one entry takes a while.
+  useSample({ now, store, session: own, line, form: learned, fields: phone.fields, reader: phone.reader, busy: inBrowser && (!!phone.entry || !isEmpty(phone.draft)) });
   const sounds = useSounds(store);
 
   useEffect(() => words.apply(), [words]);
@@ -55,8 +62,10 @@ export function App({ session, store, connect, words: first }: Props) {
   const { run } = phone;
   const keyboard = now.page?.keyboard;
   const mine = keyboard?.holder === 'person' && keyboard.mine;
-  const ready = now.link === 'open' && machineOf(now) === 'on';
+  const ready = !inBrowser && now.link === 'open' && machineOf(now) === 'on';
   const act: DeskActs = {
+    practise: phone.practise,
+    ...(now.practice === 'open' && { download: (file: string) => void run(async (l) => { const found = l.files?.().find(([name]) => name === file); if (found) handOver(...found); }) }),
     ...(ready && { cut: () => void run((l) => l.cut()), restore: (rev: number) => void run((l) => l.restore(rev)) }),
     ...(ready && !mine && { take: () => void run((l) => l.takeKeyboard()) }),
     ...(mine && { give: () => void run(async (l) => l.giveKeyboard()), press: (key) => void run(async (l) => l.press(key)) }),

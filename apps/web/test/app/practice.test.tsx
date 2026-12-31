@@ -1,0 +1,246 @@
+// The page with the copy of the program in this browser. The copy itself is a stand-in that speaks the contract;
+// the real one runs in real browsers in test/local/browser.mjs and tests/e2e.
+import { act, screen as page, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+import { LiveEvent, type ReceiptView } from '@1994/contract';
+import type { Now } from '../../src/app/now';
+import { narrowed, openPracticeLine } from '../../src/app/practiceLine';
+import { customer } from '../../src/app/programs/sccv';
+import type { Practise } from '../../src/app/useLine';
+import { offersPractice } from '../../src/desk/whatNow';
+import { screen, snapshot } from '../../src/draft-assets/recorded';
+import type { openPractice, Practice } from '../../src/local';
+import { practiceForm } from '../../src/local/sccv';
+import { check } from '../../src/phone/rules';
+import { plain } from '../look/see';
+import { openPage } from './open-page';
+
+const user = userEvent.setup();
+const SHOP = '7d1c5f1e-3a21-4c8e-9b63-1f0a2b3c4d5e';
+const button = (name: string) => page.getByRole('button', { name: (n) => plain(n) === name });
+const field = (name: string) => page.getByRole('textbox', { name });
+const foot = () => document.querySelector<HTMLElement>('.ph-foot')!;
+const START = 'Start practice, 0.9 MB';
+
+/** Stands where the engine is. The test says what becomes of each entry. */
+function standIn() {
+  const kept = new Set<string>();
+  const saved: { id: string; values: Record<string, string> }[] = [];
+  let tell: (event: Record<string, unknown>) => void = () => undefined;
+  let seq = 0;
+  let version = 0;
+  const calls = { cleared: 0, closed: 0 };
+  const open = vi.fn(async ({ onEvent }: Parameters<typeof openPractice>[0]) => {
+    seq = 0;
+    tell = (event) => onEvent(LiveEvent.parse({ ...event, shopId: SHOP, fence: 1, seq: ++seq }));
+    tell(snapshot());
+    tell(screen('main-menu'));
+    return {
+      shopId: SHOP, stored: () => new Set(kept), look: vi.fn(), records: () => [], clear: vi.fn(), close: () => { calls.closed++; },
+      files: () => [['CVBCLIEN.DBF', new Uint8Array([3, 126])], ['CVICLI1.NTX', new Uint8Array([6])]],
+      save: async (values: Record<string, string>, id: string) => {
+        saved.push({ id, values });
+        tell({ t: 'job', id, kind: 'add', state: 'waiting', stateVersion: ++version, headRev: 1, queuePosition: 0 });
+        return { id };
+      },
+    } as unknown as Practice;
+  });
+  const receipt = (id: string, values: Record<string, string>): ReceiptView => ({
+    jobId: id, place: 'practice', kind: 'add', rev: 2, device: 'This browser', file: 'CVBCLIEN.DBF', rowsBefore: 22, rowsAfter: 23, ms: 1, hidden: false,
+    fields: Object.entries(values).map(([key, asked]) => ({ key, asked, shown: asked, found: asked })),
+  });
+  return {
+    open, saved, kept, calls,
+    clear: async () => { calls.cleared++; kept.clear(); },
+    say: (state: string, more: Record<string, unknown> = {}) => act(async () => {
+      const { id, values } = saved.at(-1)!;
+      if (state === 'saved' && more.stored !== false) kept.add(id);
+      const { stored: _stored, ...rest } = more;
+      tell({ t: 'job', id, kind: 'add', state, stateVersion: ++version, headRev: state === 'saved' ? 2 : 1, ...(state === 'saved' && { receipt: receipt(id, values) }), ...rest });
+    }),
+  };
+}
+
+const off: Partial<Now> = { link: 'off', shop: false };
+async function openOff(engine = standIn(), more: Parameters<typeof openPage>[0] = {}) {
+  const practise = vi.fn<Practise>((options) => openPracticeLine({ ...options, open: engine.open, clear: engine.clear }));
+  const all = await openPage({ now: off, connected: false, on: false, practise, ...more });
+  /** The copy runs, and its first picture is on the glass. */
+  const started = () => waitFor(() => expect(all.store.get()).toMatchObject({ practice: 'open', link: 'open' }));
+  return { ...all, engine, practise, started };
+}
+
+
+describe('the offer', () => {
+  it('says first that there is no computer, then what runs here and how much it loads, and starts nothing before a tap', async () => {
+    const { practise } = await openOff();
+    const offer = document.querySelector<HTMLElement>('.offer')!;
+    expect(within(offer).getByRole('heading')).toRead('The old computer is not connected yet.');
+    expect(offer).toRead('No shop gets what you type.');
+    expect(within(offer).getAllByRole('link').map((a) => a.textContent)).toEqual(['GPL-3.0', 'source', 'GPL-2.0', 'source']);
+    expect(practise).not.toHaveBeenCalled();
+    await user.click(button(START));
+    expect(practise).toHaveBeenCalledOnce();
+    expect(practise.mock.calls[0]![0].newBook).toBe(false);
+  });
+
+  it.each<[string, Partial<Now>, number | undefined, boolean]>([
+    ['no address in this build', { link: 'off' }, undefined, true],
+    ['the door says that all are taken', { link: 'busy' }, undefined, true],
+    ['the door says that the service is off', { link: 'closed' }, undefined, true],
+    ['lost a moment ago', { link: 'lost' }, 5, false],
+    ['lost for a while', { link: 'lost' }, 20, true],
+    ['the cloud computer starts', { link: 'opening' }, 90, false],
+    ['it runs', { link: 'open' }, undefined, false],
+  ])('%s', (_name, now, seconds, offered) => {
+    expect(offersPractice(now as Now, seconds)).toBe(offered);
+  });
+
+  it('a damaged book is only thrown away by its own button', async () => {
+    const engine = standIn();
+    engine.open.mockRejectedValueOnce(Object.assign(Error('damaged'), { why: 'damaged' }));
+    const { practise, started } = await openOff(engine);
+    await user.click(button(START));
+    expect(await page.findByText(/Your practice book is damaged/)).toRead('Your old practice entries are thrown away.');
+    expect(engine.calls.cleared).toBe(0);
+    await user.click(button('Start a new book'));
+    expect(practise.mock.calls[1]![0].newBook).toBe(true);
+    await started();
+    expect(engine.calls.cleared).toBe(1);
+  });
+});
+
+describe('the page while the copy runs', () => {
+  it('amplify_down: one entry goes in, and it is never called plain Saved', async () => {
+    const { engine, started } = await openOff();
+    await user.type(field('Name'), 'Ann');
+    await user.click(button(START));
+    await started();
+    expect(field('Name'), 'the words of the person are still there').toHold('Ann');
+    expect(document.querySelector('.ph-head')).toRead('Practice copy in your browser');
+    await user.click(button('Save'));
+    // The copy asks for the state, and has a fixed list for it.
+    await user.selectOptions(page.getByRole('combobox', { name: 'State' }), 'SP');
+    await user.click(button('Save'));
+    await waitFor(() => expect(engine.saved).toHaveLength(1));
+    expect(engine.saved[0]!.values).toEqual({ name: 'ANN', state: 'SP' });
+    expect(foot()).toRead('Waiting');
+    await engine.say('typing');
+    expect(foot()).toRead('1994 is typing');
+    await engine.say('checking');
+    await engine.say('saved');
+    expect(foot()).toRead('Saved in this browser');
+    expect(foot()).toRead('Practice copy. No shop has it.');
+    expect(page.queryAllByText((_, el) => plain(el?.textContent ?? '') === 'Saved')).toEqual([]);
+    await user.click(button('See the 4 checks'));
+    expect(foot()).toRead('Row count matches');
+  });
+
+  it('says nothing good about a receipt that the browser did not keep', async () => {
+    const { engine, started } = await openOff();
+    await user.type(field('Name'), 'Ann');
+    await user.click(button(START));
+    await started();
+    await user.click(button('More'));
+    await user.selectOptions(page.getByRole('combobox', { name: 'State' }), 'SP');
+    await user.click(button('Save'));
+    await waitFor(() => expect(engine.saved).toHaveLength(1));
+    await engine.say('saved', { stored: false });
+    expect(document.body.textContent).not.toMatch(/Saved/);
+  });
+
+  it('storage_full_is_not_saved: it says why, and a new book makes room and keeps the words', async () => {
+    const { engine, started } = await openOff();
+    await user.type(field('Name'), 'Ann');
+    await user.click(button(START));
+    await started();
+    await user.click(button('More'));
+    await user.selectOptions(page.getByRole('combobox', { name: 'State' }), 'SP');
+    await user.click(button('Save'));
+    await waitFor(() => expect(engine.saved).toHaveLength(1));
+    await engine.say('set_aside', { reason: 'storage_full' });
+    expect(foot()).toRead('This browser has no room to keep it.');
+    expect(foot().textContent).not.toMatch(/We stopped trying|Saved/);
+    expect(page.queryByRole('button', { name: 'Try again' })).toBeNull();
+    await user.click(button('Start a new book'));
+    await waitFor(() => expect(engine.calls.cleared).toBe(1));
+    expect(field('Name')).toHold('Ann');
+    expect(document.querySelector('.last'), 'the old entries are gone with their book').toBeNull();
+  });
+
+  it('shows one marked example, once in this browser', async () => {
+    const { engine, session } = await openOff();
+    await user.click(button(START));
+    await waitFor(() => expect(engine.saved).toHaveLength(1));
+    expect(engine.saved[0]!.values.name).toBe('SAMPLE, MARIA');
+    expect(session.practice().sample()).toBe(engine.saved[0]!.id);
+    expect(session.practice().mine()[0]).toMatchObject({ sample: true, shopId: SHOP });
+  });
+
+  it('offers nothing that the copy cannot do', async () => {
+    const { engine, started } = await openOff();
+    await user.type(field('Name'), 'Ann');
+    await user.click(button(START));
+    await started();
+    await user.click(button('More'));
+    await user.selectOptions(page.getByRole('combobox', { name: 'State' }), 'SP');
+    await user.click(button('Save'));
+    await waitFor(() => expect(engine.saved).toHaveLength(1));
+    await engine.say('saved');
+    expect(page.queryByRole('button', { name: 'Undo' })).toBeNull();
+    await user.click(button('Add another'));
+    await user.click(button('More'));
+    expect(page.queryByRole('button', { name: 'Find a record' })).toBeNull();
+    expect(page.queryByRole('button', { name: 'Paste a message' })).not.toBeNull();
+  });
+});
+
+describe('the shop and the practice copy never mix', () => {
+  it('an entry for the shop stays on the phone for the shop, and its words are in the form again', async () => {
+    const { engine, session, started } = await openOff();
+    await user.type(field('Name'), 'Ann');
+    await user.click(button('Save'));
+    const [forShop] = session.waiting();
+    expect(foot()).toRead('The old computer is not connected yet.');
+    await user.click(button(START));
+    await started();
+    expect(field('Name')).toHold('Ann');
+    expect(engine.saved, 'nothing goes in without a tap on Save').toEqual([]);
+    expect(session.waiting()).toEqual([forShop]);
+    expect(session.practice().waiting()).toEqual([]);
+  });
+
+  it('a late answer of the cloud does not write into the copy', async () => {
+    let cloud: Parameters<NonNullable<Parameters<typeof openPage>[0]>['connect'] & object>[0] | undefined;
+    const close = vi.fn();
+    const { store, started } = await openOff(standIn(), {
+      now: { link: 'busy', shop: false }, connected: true,
+      connect: async (options) => { cloud = options; return { close } as never; },
+    });
+    await user.click(button(START));
+    await started();
+    expect(close).toHaveBeenCalledOnce();
+    act(() => cloud!.now.set({ link: 'lost', shopId: 'another' }));
+    expect(store.get()).toMatchObject({ link: 'open', shopId: SHOP });
+  });
+});
+
+describe('the form of the copy', () => {
+  const own = (key: string) => practiceForm.fields.find((f) => f.key === key)!;
+
+  it('the two forms name the same boxes, places and columns', () => {
+    const places = (form: typeof customer) => form.fields.map(({ key, box: { at, column, date } }) => ({ key, at, column, date: date && [date.order, date.yearDigits, date.century?.from] })).sort((a, b) => a.key.localeCompare(b.key));
+    const used = narrowed(customer);
+    expect(places(used)).toEqual(places(practiceForm));
+    for (const { key, box } of used.fields) expect([key, box.required, box.choices]).toEqual([key, own(key).box.required, own(key).box.choices]);
+  });
+
+  it('takes only a state that the program takes, and never asks what has one answer', () => {
+    const { fields, text } = narrowed(customer);
+    const state = fields.find((f) => f.key === 'state')!;
+    expect(check(state, text, 'sp').send).toBe('SP');
+    expect(check(state, text, 'AL').problems).toEqual([{ code: 'choice' }]);
+    expect(fields.find((f) => f.key === 'group')!.hiddenFor).toContain('guest');
+  });
+});

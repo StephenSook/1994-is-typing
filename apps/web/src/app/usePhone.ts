@@ -8,7 +8,7 @@ import type { Said } from '../words/use';
 import { nameOf } from '../words';
 import { checkAll, EMPTY, isEmpty, ready, type Draft } from './entry';
 import { exampleFor } from './example';
-import { boxNow, jobOf, phasesOf, settled, withAnswers, type Line, type Now, type NowStore } from './now';
+import { boxNow, jobOf, phasesOf, practising, settled, withAnswers, type Line, type Now, type NowStore } from './now';
 import type { ProgramNamed } from './programs';
 import { fieldsFor, readerFor } from './reader';
 import { shopEnded } from './whichShop';
@@ -16,10 +16,17 @@ import { shopEnded } from './whichShop';
 /** How long the finished example stays before the empty form comes back by itself. */
 const EXAMPLE_STAYS = 6000;
 
-interface Options { store: NowStore; now: Now; session: Session; line: () => Promise<Line>; form: Form; program: ProgramNamed; words: Said }
+interface Options {
+  store: NowStore; now: Now; form: Form; program: ProgramNamed; words: Said;
+  /** Keeps the entries of the shop in the cloud, or those of the practice copy. */
+  session: Session;
+  line: () => Promise<Line>;
+  /** Starts the copy in this browser. */
+  practise: (newBook?: boolean) => void;
+}
 
 /** Everything the phone shows and does. The page around it only decides where the phone lies. */
-export function usePhone({ store, now, session, line, form, program, words }: Options) {
+export function usePhone({ store, now, session, line, practise, form, program, words }: Options) {
   const [draft, setDraft] = useState<Draft>(EMPTY);
   const [shown, setShown] = useState<string>();
   /** The box that needs the person, after a tap on Save. `n` changes with each tap, so the keyboard goes there again. */
@@ -94,7 +101,7 @@ export function usePhone({ store, now, session, line, form, program, words }: Op
   return {
     form, fields, reader, program, old: nameOf(program), now,
     draft, checks, ask, trouble, entry, run, moves,
-    sample: !!entry?.sample,
+    sample: !!entry?.sample, practising: practising(now),
     status: entry && statusOf(now, entry.id, words, program),
     job: entry && jobOf(now, entry.id),
     phases: phasesOf(now, entry?.id ?? ''),
@@ -118,6 +125,13 @@ export function usePhone({ store, now, session, line, form, program, words }: Op
       if (!entry) return;
       if (now.link === 'ended') void run(async (l) => l.again());
       fresh({ values: { ...entry.values }, unsure: [] });
+    },
+    /** An entry that no shop has is a form again, so its words are not lost. The person looks and taps Save. */
+    practise(newBook?: boolean) {
+      if (entry && !entry.sample && !['saved', 'undone'].includes(jobOf(now, entry.id)?.state ?? '')) fresh({ values: { ...entry.values }, unsure: [] });
+      else if (entry) fresh();
+      else setMoves((n) => n + 1);
+      practise(newBook);
     },
     changeIt: () => entry && fresh({ values: { ...entry.values }, unsure: [] }),
     tryAgain() { if (entry) { numbers.start('add_another'); post({ ...entry, id: numbers.save(), taken: undefined, noted: undefined, sample: undefined }); } },
@@ -150,11 +164,16 @@ export function statusOf(now: Now, id: string, words: Said, program: ProgramName
   const { t, status } = words;
   const page = withAnswers(now.page ?? initial(''), now.answers);
   const job = jobOf(now, id);
-  const said = status(page, id, now.phone, program);
+  const said = status(page, id, { ...now.phone, storedJobId: now.stored?.has(id) ? id : undefined }, program);
   const entry = now.mine.find((m) => m.id === id);
   const ended = !!entry && shopEnded(now, entry);
   if (!settled(job) && (now.failed.has(id) || ended)) {
     return { ...said, key: 'dropped' as const, title: t('dropped'), more: ended ? t('droppedHint') : undefined };
+  }
+  if (practising(now)) {
+    if (job) return said;
+    if (now.practice === 'full' || now.practice === 'closed') return { ...said, key: 'set_aside' as const, title: t('set_aside'), more: t(now.practice === 'full' ? 'practiceNoRoom' : 'practiceClosed') };
+    return { ...said, key: 'machine_starting' as const, title: t('practiceStarting'), more: t('waits') };
   }
   const why = { off: t('notConnected'), busy: t('full'), closed: t('off'), lost: t('lostLine') }[now.link as 'off'];
   if (said.key === 'waiting_on_phone' && why && !now.phone.offline) return { ...said, more: why };

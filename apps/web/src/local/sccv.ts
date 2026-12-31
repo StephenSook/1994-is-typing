@@ -1,7 +1,9 @@
 // The customer form of SCCV, as the practice copy types and checks it. Rows and columns count from 0.
 // Every place was read from the running program and every column from its own file, CVBCLIEN.DBF.
 import type { BookTable, BoxRule, Field, Form, FormMap, LetterMap, SideChange, Vals } from '@1994/contract';
-import type { Checked, Problem } from '../phone/rules';
+import type { Checked } from '../phone/rules';
+
+type Problem = Checked['problems'][number];
 
 const letters: LetterMap = {
   table: 'cp860', tableSha: 'cf961b1029250876923555e4c303325a84da68c667b8d7c20ce1a3c583678620',

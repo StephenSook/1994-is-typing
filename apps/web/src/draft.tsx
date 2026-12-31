@@ -11,10 +11,10 @@ const memory = new Map<string, string>();
 const session = openSession(() => ({ getItem: (n) => memory.get(n) ?? null, setItem: (n, v) => void memory.set(n, v), removeItem: (n) => void memory.delete(n) }));
 const store = openNow(atRest(true, [], 0));
 
+const no = () => Promise.reject(Error('A recording cannot do this'));
 const connect: Connect = async () => {
   const say = machine(store);
   say(snapshot(), screen('main-menu'));
-  const no = () => Promise.reject(Error('A recording cannot do this'));
   const none = () => undefined;
   const line: Line = {
     async send(entry) {
@@ -31,4 +31,4 @@ const connect: Connect = async () => {
 };
 
 document.title = `Recording: ${document.title}`;
-void loadWords().then((words) => createRoot(document.getElementById('root')!).render(<App session={session} store={store} connect={connect} words={words} />));
+void loadWords().then((words) => createRoot(document.getElementById('root')!).render(<App session={session} store={store} connect={connect} practise={no} words={words} />));

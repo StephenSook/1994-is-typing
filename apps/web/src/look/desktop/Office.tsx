@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react';
+import { practising } from '../../app/now';
 import { usePurr } from '../../desk/Purr';
 import type { DeskState } from '../../desk/types';
 import { useWords } from '../../words/use';
@@ -37,7 +38,7 @@ export function Office({ state, windows, onView, onPet }: Props) {
       {/* Kept in one order on the page, so the Tab key does not jump when a window comes to the front. */}
       {WINDOW_IDS.filter((id) => stack.includes(id)).map((id) => (
         <Window
-          key={id} id={id} spot={spotOf(id)} order={stack.indexOf(id) + 1} room={windows.height - spotOf(id).y - 48} front={front === id} asked={asked?.id === id ? asked : undefined} onFront={toFront} onMove={move} onClose={shut}
+          key={id} id={id} title={t(id === 'program' && practising(state.now) ? 'practiceCopy' : WINDOWS[id].title)} spot={spotOf(id)} order={stack.indexOf(id) + 1} room={windows.height - spotOf(id).y - 48} front={front === id} asked={asked?.id === id ? asked : undefined} onFront={toFront} onMove={move} onClose={shut}
           sitter={id === 'program' && <button type="button" className="win-cat" aria-label={t('cat')} onClick={pet}><PixelPicture name={awake ? 'catAwake' : 'cat'} size={3} />{purr}</button>}
         >
           <Inside id={id} state={state} onFull={setFull} onView={id === 'program' ? onView : undefined} />

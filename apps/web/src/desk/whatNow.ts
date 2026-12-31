@@ -1,5 +1,11 @@
+import { practising } from '../app/now';
 import type { Said } from '../words/use';
 import type { DeskState } from './types';
+
+/** So many seconds without the shop, and the page stops hoping alone. */
+const LONG = 20;
+/** No old computer in the cloud is free for this visitor now, or for a while. Then the page offers the copy in this browser. */
+export const offersPractice = ({ link }: DeskState['now'], secondsLost = 0) => link === 'off' || link === 'busy' || link === 'closed' || (link === 'lost' && secondsLost >= LONG);
 
 /** Why there is nothing on the glass, when there is no old computer to show. */
 export function whyNone({ now }: Pick<DeskState, 'now'>, t: Said['t']): string {
@@ -19,7 +25,7 @@ export function whatNow(state: DeskState, t: Said['t']): string {
   if (now.cut === 'failed') return t('cutFailed');
   if (machine === 'none') return whyNone(state, t);
   if (machine === 'off') return t('power_cut');
-  if (machine === 'starting') return t('machine_starting');
+  if (machine === 'starting') return t(practising(now) ? 'practiceStarting' : 'machine_starting');
   const { keyboard, jobs, paused } = now.page!;
   if (keyboard?.holder === 'person') return t(keyboard.mine ? 'keyboardMine' : 'keyboard_taken');
   const field = form.fields.find((f) => f.key === boxKey);

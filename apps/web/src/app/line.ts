@@ -62,10 +62,10 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
 
   function onDoor(answer: DoorAnswer) {
     const { phone } = now.get();
-    // There is no practice copy in this browser. So the page says why no computer is free, and never that one runs here.
+    // The practice copy starts only after a tap. Until then the page says why no computer is free, and offers it.
     const said = answer.source === 'practice' ? { mode: 'cloud' as const, machine: 'wait' as const } : fromDoor(answer);
     const link = answer.source === 'practice' ? (answer.reason === 'full' ? 'busy' : 'closed') : answer.source === 'old_app' ? 'old' : 'opening';
-    now.set({ link, phone: { ...said, offline: phone.offline, waiting: phone.waiting }, sees: answer.source !== 'aws' || answer.sees === 'everything' });
+    now.set({ link, lostAt: undefined, phone: { ...said, offline: phone.offline, waiting: phone.waiting }, sees: answer.source !== 'aws' || answer.sees === 'everything' });
     if (link === 'busy') later(20000, open);
   }
 
@@ -76,10 +76,12 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
       return answer;
     } catch (error) {
       if ([401, 403, 404, 410].includes(status(error))) ended();
-      else now.set({ link: 'lost' });
+      else lost();
       throw error;
     }
   }
+
+  const lost = () => now.set({ link: 'lost', lostAt: now.get().lostAt ?? clock.now() });
 
   /** The shop of this visitor is gone. What waited for it was never typed in. */
   function ended() {
@@ -101,7 +103,8 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
 
   async function start() {
     if (closed) return;
-    now.set({ link: 'opening', askedAt: now.get().askedAt ?? clock.now() });
+    // A new try after a lost one stays "lost", so the page does not blink between the two.
+    if (now.get().link !== 'lost') now.set({ link: 'opening', askedAt: now.get().askedAt ?? clock.now() });
     try {
       shop = session.shop();
       if (!shop) {
@@ -117,7 +120,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     } catch (error) {
       if (closed) return;
       onError(error);
-      now.set({ link: 'lost' });
+      lost();
       later(Math.min(30000, 1000 * 2 ** failures++), () => void start());
     }
   }

@@ -3,6 +3,7 @@ import { act, fireEvent, render } from '@testing-library/react';
 import { vi, type Mock } from 'vitest';
 import '../look/see';
 import { App } from '../../src/app/App';
+import type { Connect, Practise } from '../../src/app/useLine';
 import { atRest, openNow, type Line, type Now } from '../../src/app/now';
 import { machine, screen, snapshot } from '../../src/draft-assets/recorded';
 import { openSession, type Mine } from '../../src/session';
@@ -23,13 +24,17 @@ interface Open {
   now?: Partial<Now>;
   entries?: Mine[];
   on?: boolean;
+  /** False: a page that knows no address of an old computer. */
+  connected?: boolean;
   line?: Partial<Line>;
+  connect?: Connect;
+  practise?: Practise;
   settings?: Record<string, string>;
   /** Large windows begin in the room. Most tests are about the desk, so they sit down first. */
   standing?: boolean;
 }
 
-export async function openPage({ now = {}, entries = [], on = true, line: own = {}, settings = {}, standing = false }: Open = {}) {
+export async function openPage({ now = {}, entries = [], on = true, line: own = {}, connected = true, connect, practise = () => Promise.reject(Error('No practice copy in this test')), settings = {}, standing = false }: Open = {}) {
   const kept = new Map<string, string>();
   const session = openSession(() => ({ getItem: (n) => kept.get(n) ?? null, setItem: (n, v) => void kept.set(n, v), removeItem: (n) => void kept.delete(n) }), Date.now, () => ID);
   // Without an entry of its own the page would send its example. A test that wants that one asks for it.
@@ -41,7 +46,7 @@ export async function openPage({ now = {}, entries = [], on = true, line: own = 
   const say = machine(store);
   const words = await loadWords('en');
   const hear = (...events: Parameters<typeof say>) => act(async () => say(...events));
-  const view = await act(async () => render(<App session={session} store={store} connect={async () => line as unknown as Line} words={words} />));
+  const view = await act(async () => render(<App session={session} store={store} connect={connected ? connect ?? (async () => line as unknown as Line) : null} practise={practise} words={words} />));
   // The desk is loaded after the phone.
   const wait = (what: string) => vi.waitFor(() => { const el = view.container.querySelector<HTMLElement>(what); if (!el) throw Error('The desk is still loading'); return el; }, { timeout: 5000 });
   const first = await wait('.bar button, [data-tape="sit"]');

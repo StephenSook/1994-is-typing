@@ -12,8 +12,9 @@ import type { MachineState } from './types';
 /** The spike holds this many. More saved entries do not make it higher. */
 const SPIKE = 8;
 
-const receipts = ({ page }: Now): ReceiptView[] =>
-  [...(page?.jobs.values() ?? [])].flatMap((job) => (job.state === 'saved' && job.receipt?.place === 'cloud' ? [job.receipt] : []));
+/** Only receipts of the place that this page shows now. */
+const receipts = ({ page, phone }: Now): ReceiptView[] =>
+  [...(page?.jobs.values() ?? [])].flatMap((job) => (job.state === 'saved' && job.receipt && job.receipt.place === phone.mode ? [job.receipt] : []));
 
 export const papersOf = (now: Now) => Math.min(SPIKE, receipts(now).length);
 
@@ -43,7 +44,8 @@ export function printed(receipt: ReceiptView | undefined, program: ProgramNamed,
   const { file, rowsBefore, rowsAfter, fields } = receipt;
   const rows = rowsBefore === undefined || rowsAfter === undefined ? [] : [`${t('rows')} ${rowsBefore} > ${rowsAfter}`];
   const checks = fields.length ? fourChecks(receipt, t).filter((c) => c.ok).flatMap((c) => fit(c.words)) : [];
-  return [`${t('receipt')} ${receipt.rev}`, program.name, ...(file ? [file] : []), ...rows, '', ...checks].map((line) => line.replace(/[\u2066-\u2069]/g, ''));
+  const only = receipt.place === 'practice' ? fit(t('practiceReceipt')) : [];
+  return [`${t('receipt')} ${receipt.rev}`, ...only, program.name, ...(file ? [file] : []), ...rows, '', ...checks].map((line) => line.replace(/[\u2066-\u2069]/g, ''));
 }
 
 /** The program in use is a disk in the rack, when its country and its year are proven. */

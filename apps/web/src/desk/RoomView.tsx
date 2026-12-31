@@ -1,6 +1,7 @@
 // The room behind the page, with the real old screen on its glass and a normal button on every thing.
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import { Name } from '../app/Name';
+import { practising } from '../app/now';
 import type { OldScreenView } from '../look/crt';
 import type { WindowId } from '../look/desktop/windows';
 import { RoomBehind, placesFor, type Box, type Places, type Room, type RoomAction, type RoomEvent } from '../look/room';
@@ -85,7 +86,7 @@ export default function RoomView(p: RoomViewProps) {
   const rest = placesFor(width, height);
   const zoom = rest.program.step >= 2 ? 2 : rest.program.step >= 1.5 ? 1.5 : rest.program.step > 0.75 ? 1 : 0.5;
   // Made once here, so a move of the camera does not draw the old screen again.
-  const glass: ReactNode = p.away ? null : <OldComputer state={state} glass="room" zoom={zoom} onView={keepView} />;
+  const glass: ReactNode = p.away ? null : <OldComputer state={state} glass="room" zoom={zoom} tiny={under} onView={keepView} />;
 
   // A person who marks words on the old screen to copy them does not want to sit down.
   const lean = () => { if (!getSelection()?.toString()) p.onSit(); };
@@ -93,7 +94,7 @@ export default function RoomView(p: RoomViewProps) {
     const still = at.view === 0;
     return (
       <>
-        {under ? <p className="name" style={lay(at.name)} aria-hidden="true"><b dir="ltr">{brand}</b></p> : <Name place={lay(at.name)} />}
+        {under ? <p className="name" style={lay(at.name)} aria-hidden="true"><b dir="ltr">{brand}</b></p> : <Name place={lay(at.name)} practising={practising(state.now)} />}
         <div className="room-glass" style={glassAt(at, rest, zoom)} onClick={standing && !under ? lean : undefined}>{glass}</div>
         {p.root && at.twoScreens && <Ride at={at} standing={standing} root={p.root} />}
         {!under && <Tapes {...p} place={{ transform: `translate(${at.tapes.x}px, ${at.tapes.y}px) scale(${Math.max(1, at.tapes.height / 44)})` }} />}

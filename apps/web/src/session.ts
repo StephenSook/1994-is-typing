@@ -56,57 +56,62 @@ function safe(open: () => Store): Store {
 
 const LAST_JOBS = 12;
 
-export function openSession(open: () => Store = () => localStorage, now: () => number = Date.now, newId: () => string = () => crypto.randomUUID()) {
+/** `name` keeps two of them apart in one browser: what was meant for a shop, and what was meant for the practice copy. */
+export function openSession(open: () => Store = () => localStorage, now: () => number = Date.now, newId: () => string = () => crypto.randomUUID(), name = '1994') {
   const store = safe(open);
-  function read<T>(name: string, none: T): T {
+  function read<T>(part: string, none: T): T {
     try {
-      return (JSON.parse(store.getItem(name) ?? 'null') as T | null) ?? none;
+      return (JSON.parse(store.getItem(`${name}:${part}`) ?? 'null') as T | null) ?? none;
     } catch {
       return none;
     }
   }
   /** False when the phone is full. The caller must then not promise that the entry is kept. */
-  function write(name: string, value: unknown): boolean {
+  function write(part: string, value: unknown): boolean {
     try {
-      store.setItem(name, JSON.stringify(value));
+      store.setItem(`${name}:${part}`, JSON.stringify(value));
       return true;
     } catch {
       return false;
     }
   }
 
-  let deviceId = read('1994:device', '');
-  if (!deviceId) write('1994:device', (deviceId = newId()));
-  const waiting = () => read<Mine[]>('1994:waiting', []);
+  let deviceId = read('device', '');
+  if (!deviceId) write('device', (deviceId = newId()));
+  const waiting = () => read<Mine[]>('waiting', []);
 
   return {
     deviceId,
+    /** The same browser, for the practice copy. No entry goes from one to the other. */
+    practice: () => openSession(open, now, newId, `${name}:practice`),
     /** The visitor's own copy of the shop, while it still runs. */
     shop(): GuestShop | null {
-      const shop = read<GuestShop | null>('1994:shop', null);
+      const shop = read<GuestShop | null>('shop', null);
       return shop && Date.parse(shop.endsAt) > now() ? shop : null;
     },
-    keepShop: (shop: GuestShop) => write('1994:shop', shop),
-    forgetShop: () => store.removeItem('1994:shop'),
+    keepShop: (shop: GuestShop) => write('shop', shop),
+    forgetShop: () => store.removeItem(`${name}:shop`),
     /** The one example that goes in by itself. Kept, so that a reload does not send a second one. */
-    sample: () => read<string | null>('1994:sample', null),
-    keepSample: (jobId: string) => write('1994:sample', jobId),
+    sample: () => read<string | null>('sample', null),
+    keepSample: (jobId: string) => write('sample', jobId),
     /** Entries that no shop has yet. */
     waiting,
-    wait: (entry: Mine) => write('1994:waiting', [...waiting().filter((e) => e.id !== entry.id), entry]),
-    sent: (id: string) => write('1994:waiting', waiting().filter((e) => e.id !== id)),
+    wait: (entry: Mine) => write('waiting', [...waiting().filter((e) => e.id !== entry.id), entry]),
+    sent: (id: string) => write('waiting', waiting().filter((e) => e.id !== id)),
     /** The last jobs of this phone, the newest first. */
-    mine: () => read<Mine[]>('1994:mine', []),
+    mine: () => read<Mine[]>('mine', []),
     remember(entry: Mine) {
-      const rest = read<Mine[]>('1994:mine', []).filter((e) => e.id !== entry.id);
-      write('1994:mine', [entry, ...rest].slice(0, LAST_JOBS));
+      const rest = read<Mine[]>('mine', []).filter((e) => e.id !== entry.id);
+      write('mine', [entry, ...rest].slice(0, LAST_JOBS));
     },
     /** Adds what became known about an entry later. */
-    mark: (id: string, more: Partial<Mine>) => void write('1994:mine', read<Mine[]>('1994:mine', []).map((e) => (e.id === id ? { ...e, ...more } : e))),
+    mark: (id: string, more: Partial<Mine>) => void write('mine', read<Mine[]>('mine', []).map((e) => (e.id === id ? { ...e, ...more } : e))),
     /** A new copy was opened, so the ones before it are over. What they took is gone with them. What they never took stays, to be used again. */
-    leaveOldShops: (shopId: string) => void write('1994:mine', read<Mine[]>('1994:mine', []).filter((e) => !e.taken || !e.shopId || e.shopId === shopId)),
-    setting: (name: string) => store.getItem(`1994:set:${name}`),
-    keepSetting(name: string, value: string) { try { store.setItem(`1994:set:${name}`, value); } catch { /* It still works for this visit. */ } },
+    leaveOldShops: (shopId: string) => void write('mine', read<Mine[]>('mine', []).filter((e) => !e.taken || !e.shopId || e.shopId === shopId)),
+    /** The book that these entries were typed into is thrown away. */
+    empty() { write('waiting', []); write('mine', []); },
+    setting: (which: string) => store.getItem(`${name}:set:${which}`),
+    keepSetting(which: string, value: string) { try { store.setItem(`${name}:set:${which}`, value); } catch { /* It still works for this visit. */ } },
   };
 }
 export type Session = ReturnType<typeof openSession>;

@@ -168,7 +168,7 @@ describe('the page with its room', () => {
 
   it('says why the glass is dark when there is no old computer', async () => {
     await openPage({ standing: true, on: false, entries: [mine(maria)], now: { link: 'off', shop: false } });
-    expect(document.querySelector('.old-none')).toRead(/not connected/i);
+    expect(document.querySelector('.offer h3')).toRead(/not connected/i);
     expect(button('Save'), 'the form still works').toBeSeen();
   });
 });

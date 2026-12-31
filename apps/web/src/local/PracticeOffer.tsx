@@ -1,38 +1,39 @@
-import { PRACTICE_LABEL, practiceSize, type Why } from '.';
+import { practiceSize } from '.';
+import type { NotStarted } from '../app/now';
+import type { Key } from '../words';
+import { useWords } from '../words/use';
 import { NOTICES } from './notices';
 import './offer.css';
 
 export interface PracticeOfferProps {
-  loading?: boolean;
-  /** Why it did not start. broken = anything else, such as a file that did not come. */
-  problem?: Why | 'broken';
-  onStart: () => void;
-  /** Throws the damaged book away and starts with the first one. */
-  onNewBook: () => void;
+  /** Why there is no computer in the cloud. */
+  why: string;
+  /** Why the copy did not start, after a tap. */
+  problem?: NotStarted;
+  /** `newBook` throws the damaged one away. */
+  onStart: (newBook?: boolean) => void;
 }
 
-const WORDS: Record<NonNullable<PracticeOfferProps['problem']>, string> = {
-  damaged: 'Your practice book is damaged, so nothing is typed into it.',
-  open_elsewhere: 'It is open in another tab.',
-  full: 'This browser has no room to keep it.',
-  closed: 'This browser does not let us keep anything.',
-  broken: 'It did not start.',
-};
+const WORDS = {
+  damaged: 'practiceDamaged', open_elsewhere: 'practiceElsewhere', full: 'practiceNoRoom', closed: 'practiceClosed', broken: 'practiceBroken',
+} as const satisfies Record<NotStarted, Key>;
 
-/** Nothing of the practice copy is fetched before the tap on this button, and the button says how much that is. */
-export function PracticeOffer({ loading, problem, onStart, onNewBook }: PracticeOfferProps) {
-  const again = problem === 'damaged';
+/** Stands on the dark glass. Nothing of the practice copy is fetched before the tap, and the button says how much that is. */
+export function PracticeOffer({ why, problem, onStart }: PracticeOfferProps) {
+  const { t } = useWords();
+  const newBook = problem === 'damaged' || problem === 'full';
   return (
-    <section className="offer" aria-labelledby="offer-name">
-      <h2 id="offer-name">{PRACTICE_LABEL}</h2>
-      <p>The real old program, on this device. No shop gets what you type.</p>
-      <p className="offer-problem" role="status">{problem && WORDS[problem]}</p>
-      <button type="button" disabled={loading} onClick={again ? onNewBook : onStart}>
-        {loading ? 'Loading' : again ? 'Start a new book' : problem ? 'Try again' : `Start practice, ${practiceSize}`}
+    <div className="offer">
+      <h3>{why}</h3>
+      <p role="status">{problem ? [t(WORDS[problem]), newBook ? t('newBookHint') : ''].filter(Boolean).join(' ') : t('practiceOffer')}</p>
+      <button type="button" onClick={(e) => { e.stopPropagation(); onStart(newBook); }}>
+        {newBook ? t('buttonNewBook') : problem ? t('buttonRetry') : t('buttonPractice', { count: practiceSize })}
       </button>
       <p className="offer-notices">
-        {NOTICES.map(({ name, licence, text, source }) => <span key={name}>{name}: <a href={text}>{licence}</a>, <a href={source}>source</a></span>)}
+        {NOTICES.map(({ name, licence, text, source }) => (
+          <span key={name}><bdi>{name}</bdi>: <a href={text}>{licence}</a>, <a href={source}>{t('source')}</a></span>
+        ))}
       </p>
-    </section>
+    </div>
   );
 }

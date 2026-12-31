@@ -1,5 +1,5 @@
 // Everything the page knows about the old computer, in one place. line.ts writes it, the page only reads it.
-import type { CutStatus, JobInSnapshot, Key, RecordRow, UndoPreview } from '@1994/contract';
+import type { CutStatus, Form, JobInSnapshot, Key, RecordRow, UndoPreview } from '@1994/contract';
 import type { Phone } from '../phone/says';
 import type { Page } from '../phone/store';
 import type { Mine } from '../session';
@@ -30,7 +30,20 @@ export interface Now {
   typed?: string;
   /** What became of the last time somebody cut the power. */
   cut?: CutStatus['state'];
+  /** The shop cannot be reached since then. */
+  lostAt?: number;
+  /** The copy in this browser: it starts, it runs, or why it did not. Nothing until somebody asked for it. */
+  practice?: 'starting' | 'open' | NotStarted;
+  /** Its form, when it takes less than the shop's own form. */
+  form?: Form;
+  /** Entries that this browser has written down together with their receipt. */
+  stored?: ReadonlySet<string>;
 }
+/** damaged = the kept book is not what was kept. elsewhere = another tab has it. broken = anything else, such as a file that did not come. */
+export type NotStarted = 'damaged' | 'open_elsewhere' | 'full' | 'closed' | 'broken';
+
+/** True while the old computer on this page runs in this browser and not in the cloud. */
+export const practising = ({ phone }: Pick<Now, 'phone'>) => phone.mode === 'practice';
 
 /** What the page can ask for. Every one of these goes to a real server. */
 export interface Line {
@@ -48,6 +61,8 @@ export interface Line {
   look(): void;
   /** Reads one job from the database, for an entry that the machine did not list. */
   read(jobId: string): Promise<void>;
+  /** The shop's files as they are now, name and bytes. Only the practice copy can give them so far. */
+  files?(): [name: string, bytes: Uint8Array][];
   /** Starts again after "busy", "closed" or the end of the shop. */
   again(): void;
   close(): void;

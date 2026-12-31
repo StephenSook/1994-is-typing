@@ -51,7 +51,7 @@ export function PhoneView({ phone, onLanguage }: Props) {
       <header className="ph-head">
         <div>
           <h2 tabIndex={-1}>{(entry ? entry.row : draft.row) ? t('editing') : phone.form.name}</h2>
-          {draftLabel && <small>{draftLabel}</small>}
+          {(phone.practising || draftLabel) && <small>{[phone.practising ? t('practiceCopy') : '', draftLabel].filter(Boolean).join(', ')}</small>}
         </div>
         {sample && <span className="ph-tag">{t('example')}</span>}
         {!entry && isEmpty(draft) && <button type="button" className="ph-quiet" onClick={phone.useExample}>{t('buttonExample')}</button>}
@@ -126,8 +126,8 @@ function nextBox(e: KeyboardEvent<HTMLFormElement>) {
   next.focus();
 }
 
-/** How the old program wrote a box, when that is more than capitals. From the receipt, or else not at all. */
+/** How the old program wrote a box, when it put marks of its own into it. From the receipt, or else not at all. */
 function patternOf({ job, entry }: PhoneModel, key: string): string | undefined {
   const shown = job?.receipt?.fields.find((f) => f.key === key)?.shown?.trim();
-  return shown && shown !== entry?.values[key]?.toUpperCase() ? shown : undefined;
+  return shown && /[^\p{L}\p{N} ]/u.test(shown) && shown !== entry?.values[key]?.toUpperCase() ? shown : undefined;
 }

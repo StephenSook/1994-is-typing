@@ -44,4 +44,8 @@ export interface DeskActs {
   give?: () => void;
   press?: (key: Key) => void;
   restore?: (rev: number) => void;
+  /** Starts the copy of the program in this browser. */
+  practise?: (newBook?: boolean) => void;
+  /** Hands out one of the shop's files as it is now. */
+  download?: (file: string) => void;
 }

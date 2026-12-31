@@ -10,6 +10,9 @@ type Boxed = { label: string; box: { mask?: string } };
 /** The old program goes by its year, but only when its own files prove that year. */
 export const nameOf = ({ name, year, yearProof }: Program) => (year && yearProof.trim() ? String(year) : name);
 
+/** Why the browser could not keep an entry. It was typed, and the program is fine, so "we stopped trying" would be wrong. */
+const ASIDE: Partial<Record<string, 'practiceNoRoom' | 'practiceClosed'>> = { storage_full: 'practiceNoRoom', storage_closed: 'practiceClosed' };
+
 /** The pattern of an old box as an example: 0 for a number, A for a letter. */
 const pattern = (mask = '') => mask.replaceAll('9', '0');
 
@@ -43,10 +46,11 @@ export function phoneWords(t: Translate) {
       case 'typing': return words(program?.year && program.yearProof.trim() ? t('typingYear', { year: program.year }) : t(key), t('putDown'));
       case 'unsure': return words(t(key), t('unsureHint'));
       case 'conflict': return words(t(key), t('conflictHint'));
-      case 'set_aside': return words(t(key), t('setAsideHint'));
+      case 'set_aside': return words(t(key), t(ASIDE[page.jobs.get(id)?.reason ?? ''] ?? 'setAsideHint'));
       case 'dropped': return words(t(key), t('droppedHint'));
       case 'offline': return words(t(key), t('offlineHint'));
-      case 'practice': case 'saved_in_browser': return words(t(key), t('practiceHint'));
+      case 'practice': return words(t(key), t('practiceHint'));
+      case 'saved_in_browser': return words(t(key), t('practiceReceipt'));
       case 'machine_starting': case 'machine_wait': return words(t(key), t('safe'));
       case 'database_asleep': return words(t(key), t('moment'));
       case 'power_cut': return words(t(key), t('checkingEntry'));
