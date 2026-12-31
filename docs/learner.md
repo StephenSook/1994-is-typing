@@ -29,11 +29,23 @@ Every run, with its reason, is in [finder.json](results/finder.json).
 
 All of this stands in the report under `given`.
 
+The learner asks one question at a time. Each question takes an answer: on the command line with `--answer "<question>=<answer>"`, or at the terminal, where the learner then starts again.
+
+| Question | Answer |
+|---|---|
+| A question of the program, also on the way to the form | The letter or the word that goes in |
+| Which key saves the record? | Keys, like `F10` or `Down Enter` |
+| Where does the program keep a box? | The name of the column, or `nowhere` |
+| Which letters does the shop use? | A table, like `860` |
+| Which keys show a saved record? | The same as `--show` |
+
+Some programs ask for a name before they show a record. Then `--show` names the box: `={last-name}` types what the saved record holds in the box `last-name`. When that value fills its place, the program goes on by itself, and an `Enter` after it stays out.
+
 ## The steps
 
 1. Two copies without any typing. What moves there moves by itself.
 2. One copy walks from box to box with invented values.
-3. One ending in each copy. An ending counts only when a new living row is in the file.
+3. One ending in each copy. An ending counts only when one new living row is in the file. Two rows mean that a key after the save made one too many, so fewer keys get a try in fresh copies.
 4. One key less in each copy, until the record does not land any more. Two copies must agree before a key goes.
 5. One box changes in each copy. This shows which column belongs to the box.
 6. Letters: only a letter that was typed, shown and stored may be typed for a person later.
@@ -57,6 +69,17 @@ A record is saved when three things are true:
 All keys go through one function in Rust. It knows the words for delete, post, close, purge, print and format in the languages of our programs. Such a key is not pressed.
 
 A question gets Yes only when its own words are harmless and nothing near it is dangerous. For words that we do not know, the learner presses nothing. A person must read the whole question.
+
+Text goes only into a proven box of the form. The lit line of a menu looks like a box, and one letter there can start "delete all". So the same gate asks for proof before each text:
+
+- The cursor stands in the place, and the learner saw the form open.
+- The program did not wait in this place before the form opened, and no words of an earlier screen stand there.
+- After a file changed, the place must have been in the form from its first moment.
+- When words stand in the place, the cursor must walk inside them. The bar of a menu jumps.
+
+Then the first letter goes in alone. It must show in the place, and nothing else may change. Only then the rest follows. Without proof nothing is sent, and the form ends there.
+
+The gate knows no meaning. It cannot tell a menu that it never saw, with an empty lit place and no words that ask for a choice, from a box. There one letter can go in.
 
 ## Private first
 
@@ -92,4 +115,9 @@ When one text is not proven, nothing goes out. The step names the field and not 
 - It learns one page. When a form goes on to another page, it learns the first page only.
 - A box that shows other words than were typed is left alone. Nobody could see later what was typed there.
 - It does not check indexes, counters and other files of the program. It lists them.
+- It wants all values of a record on one screen, in the places of the form. When a program shows them on two screens or in other places, the learner writes no form.
 - It does not make up the layout of a file that is not dBase.
+
+## A program of our own
+
+`learn/own/club.asm` is a small old-style program with made-up members. `python3 -B learn/own/own.py <folder outside the repo>` builds it and runs the learner on it. It is for work on the learner and says nothing about a real program.
