@@ -1,0 +1,64 @@
+html, body, #root { height: 100%; margin: 0; }
+.desk { position: relative; height: 100dvh; min-height: 480px; overflow: hidden; }
+
+/* The close view: the old desktop fills the page, and the phone lies beside it. */
+.flat { display: grid; grid-template: 40px minmax(0, 1fr) / minmax(0, 1fr) 352px; background: var(--pattern), var(--desk); }
+.flat[data-slab] { grid-template-columns: minmax(0, 1fr) 408px; }
+.flat > .bar { grid-column: 1 / -1; }
+.flat-phone { min-height: 0; }
+.flat-phone.slab { justify-self: start; align-self: center; margin: 14px 0 14px 8px; width: 376px; height: min(777px, calc(100% - 28px)); }
+.flat:not([data-slab]) .flat-phone { box-shadow: -2px 0 0 var(--ink); }
+
+.bar { position: relative; z-index: 50; display: flex; align-items: stretch; height: 40px; box-sizing: border-box; padding: 0 8px; background: var(--paper); color: var(--ink); border-bottom: 2px solid var(--ink); font: 400 20px/24px 'Jersey 20', monospace; }
+.bar h1 { display: flex; align-items: center; gap: 10px; margin: 0; padding: 0 14px 0 6px; font: inherit; white-space: nowrap; }
+.bar button { min-width: 44px; padding: 0 12px; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; touch-action: manipulation; }
+.bar button:focus-visible { outline: 3px solid var(--focus); outline-offset: -4px; }
+.menu > button[aria-expanded='true'] { background: var(--ink); color: var(--paper); }
+.menu { position: relative; display: flex; }
+.menu-list { position: absolute; top: calc(100% + 2px); left: 0; min-width: 210px; padding: 4px 0; background: var(--paper); box-shadow: 0 0 0 2px var(--ink), 6px 6px 0 2px var(--ink); }
+.menu-list button { display: flex; align-items: center; justify-content: space-between; gap: 20px; width: 100%; min-height: 34px; padding: 0 16px 0 34px; text-align: left; white-space: nowrap; }
+.menu-list button[aria-checked='true'] { background: linear-gradient(var(--ink), var(--ink)) 14px 50% / 10px 10px no-repeat; }
+.menu-list button:focus { background-color: var(--ink); color: var(--paper); outline: 0; }
+.menu-list button[aria-checked='true']:focus { background-image: linear-gradient(var(--paper), var(--paper)); }
+.menu-list kbd { font: inherit; opacity: 0.85; }
+@media (hover: hover) and (pointer: fine) { .menu-list button:hover { background-color: var(--head); } .menu-list button:focus:hover { background-color: var(--ink); } }
+@media (pointer: coarse) { .menu-list button { min-height: 44px; } }
+.bar-back { margin-left: auto; }
+
+.flat > .ask, .hand > .ask { position: absolute; left: 50%; top: 45%; }
+.hand > .ask { width: min(380px, calc(100% - 40px)); box-sizing: border-box; }
+
+/* On a phone: a strip of the old screen above, the form below. */
+.hand { display: grid; grid-template-rows: 44px auto minmax(0, 1fr); background: #fff; }
+.hand .bar { height: 44px; padding: 0 2px; }
+.hand .bar h1 { padding-right: 6px; margin-right: auto; }
+.hand .bar h1 svg { display: none; }
+.hand .menu:last-of-type .menu-list { left: auto; right: 0; }
+.strip { position: relative; padding: 8px 0 9px; background: linear-gradient(#e4d8c4, #cbbda6); border-bottom: 2px solid #3a3226; }
+.strip-glass { display: grid; place-items: center; overflow: hidden; background: #000; box-shadow: inset 0 0 0 2px #15120d; }
+.strip .old:has(.wake) { width: 100% !important; }
+.strip .wake { justify-content: center; padding: 0; font-size: 20px; line-height: 23px; }
+.strip .wake h3 { font-size: 30px; line-height: 32px; margin: 0; }
+.strip .wake-joke { display: none; }
+.strip .wake-seconds { min-height: 12px; max-width: 336px; }
+.strip .wake ul, .strip .wake-seconds { margin-top: 6px; }
+.strip-cat { position: absolute; left: 134px; bottom: calc(100% - 12px); z-index: 51; padding: 6px 4px 0; border: 0; background: none; line-height: 0; }
+.hand-phone { box-sizing: border-box; min-height: 0; width: 100%; max-width: 560px; justify-self: center; }
+.hand .ph-head { min-height: 54px; padding-block: 6px 4px; }
+.hand .row { min-height: 53px; }
+
+.sheet { position: absolute; inset: 0; z-index: 70; display: grid; grid-template-rows: 52px 1fr; background: var(--paper); color: var(--ink); font: 400 20px/24px 'Jersey 20', monospace; }
+.sheet > header { display: flex; align-items: center; justify-content: space-between; padding: 0 6px 0 16px; border-bottom: 2px solid var(--ink); }
+.sheet h2 { margin: 0; font: inherit; font-size: 30px; }
+.sheet > header button { min-height: 44px; padding: 0 12px; border: 0; background: none; }
+.sheet-in { overflow: auto; }
+.sheet p { margin: 0; }
+.sheet ul, .sheet ol { list-style: none; margin: 0; padding: 0; }
+
+/* The camera move between the room and the desk. */
+@media (prefers-reduced-motion: no-preference) {
+  .room-glass .old, .program-glass .old { view-transition-name: old-screen; }
+  .slab { view-transition-name: phone; }
+  ::view-transition-group(*) { animation-duration: 500ms; animation-timing-function: cubic-bezier(0.77, 0, 0.175, 1); }
+  ::view-transition-group(phone) { z-index: 2; }
+}
