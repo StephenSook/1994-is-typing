@@ -65,7 +65,7 @@ fn motion_after_an_uncertain_frame() {
     let mut r = sccv(&p);
     let mut score = Score::default();
     for (shift, reason) in [(0, Reason::Uncertain), (-6, Reason::Moved)] {
-        let img = Camera { shift, ..Default::default() }.shoot(&p);
+        let img = Camera { shift, glare: Some(222), ..Default::default() }.shoot(&p);
         score.check(&p, &r.inspect(&img).unwrap());
         assert_eq!(r.read(&img).unwrap_err().reason, reason);
     }
@@ -89,3 +89,48 @@ fn blue_block_and_blue_space_are_indistinguishable() {
         assert!(c.candidates.contains(&32) && c.candidates.contains(&219));
     }
 }
+
+#[test]
+fn strong_curve_tracks_the_dot_grid() {
+    let p = recorded().remove(6);
+    for tilt in [-1.63, 1.72] {
+        let camera = Camera {
+            tilt,
+            curve: 0.052,
+            noise: 8.,
+            blur: 0.38,
+            slope: 9.,
+            blocks: 4.,
+            moire: 5.,
+            scan: 5.,
+            band: Some(1.),
+            ..Default::default()
+        };
+        let grid = eye::Grid::find(&camera.shoot(&p), p.rows).unwrap();
+        let mut worst = 0f32;
+        for i in 0..=40 {
+            for j in 0..=25 {
+                let (x, y) = grid.point(i as f32 / 40., j as f32 / 25.);
+                let (u, v) = (x - 720., y - 480.);
+                let z = (1. + camera.curve * (u * u + v * v) / 409600.) / (1. + tilt * (0.000065 * u - 0.000038 * v));
+                worst = worst.max(((u + 0.046 * tilt * v) * z - 32. * (i as f32 - 20.)).abs());
+                worst = worst.max(((v - 0.033 * tilt * u) * z - 32. * (j as f32 - 12.5)).abs());
+            }
+        }
+        println!("worst grid error {worst}");
+        assert!(worst < 0.5);
+    }
+}
+
+#[test]
+fn impossible_outline_stops() {
+    let p = recorded().remove(0);
+    let mut image = Camera::default().shoot(&p);
+    for row in image.pixels.chunks_exact_mut(image.width).skip(200).take(240) {
+        row[..200].fill(7);
+    }
+    assert_eq!(sccv(&p).inspect(&image).unwrap_err(), Reason::Geometry);
+}
+
+#[path = "visibility.rs"]
+mod visibility;

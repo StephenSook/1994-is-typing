@@ -26,7 +26,13 @@ pub(super) fn trace(image: &GrayImage) -> Option<Vec<Edge>> {
     surround.extend_from_slice(&image.pixels[..w]);
     surround.extend_from_slice(&image.pixels[(h - 1) * w..]);
     let mid = surround.len() / 2;
-    let threshold = surround.select_nth_unstable(mid).1.saturating_add(16);
+    let dark = *surround.select_nth_unstable(mid).1;
+    // Use a lower threshold when the surround has little noise.
+    for v in &mut surround {
+        *v = v.abs_diff(dark);
+    }
+    let noise = *surround.select_nth_unstable(mid).1;
+    let threshold = dark.saturating_add(noise.saturating_mul(5).max(8));
     let mut corners = [(0, 0); 4];
     let mut best = [i32::MIN; 4];
     for (y, row) in image.pixels.chunks_exact(w).enumerate() {
@@ -67,10 +73,47 @@ pub(super) fn trace(image: &GrayImage) -> Option<Vec<Edge>> {
         let pad = (hi - lo) / 32;
         for i in lo + pad..hi - pad {
             let a = i as f64 + 0.5;
-            let b = *values.get(i)? as f64;
+            let boundary = *values.get(i)?;
+            let extent = if vertical { w } else { h };
+            if boundary < 3 || boundary + 3 >= extent {
+                return None;
+            }
+            let at = |j: usize| f64::from(image.pixels[if vertical { i * w + j } else { j * w + i }]);
+            let rise = |j: usize| side * (at(j - 1) - at(j));
+            // Blur can lift the last dark pixel above threshold. Interpolate
+            // the peak of the local derivative, including its two shoulders.
+            let j = (boundary - 1..=boundary + 1).max_by(|&j, &k| rise(j).total_cmp(&rise(k)))?;
+            let (l, c, r) = (rise(j - 1), rise(j), rise(j + 1));
+            let b = j as f64 + (0.5 * (r - l) / (2. * c - l - r).max(1.)).clamp(-0.5, 0.5);
             let (x, y) = if vertical { (b, a) } else { (a, b) };
             edges.push(Edge { x, y, vertical, side });
         }
     }
     Some(edges)
+}
+
+// Light spilling onto the surround measures the one-pixel blur kernel.
+// At two camera pixels per dot about half the samples touch each neighbour.
+pub(super) fn spread(photo: &GrayImage, edges: &[Edge]) -> f32 {
+    let mut ratios = Vec::new();
+    for e in edges {
+        let (at, limit) = if e.vertical { (e.x.round() as usize, photo.width) } else { (e.y.round() as usize, photo.height) };
+        if at < 2 || at + 2 >= limit {
+            continue;
+        }
+        let value = |j| f32::from(photo.pixels[if e.vertical { e.y as usize * photo.width + j } else { j * photo.width + e.x as usize }]);
+        let [dark, halo, lit, inner] = if e.side < 0. {
+            [value(at - 2), value(at - 1), value(at), value(at + 1)]
+        } else {
+            [value(at + 1), value(at), value(at - 1), value(at - 2)]
+        };
+        if inner - dark > 24. && (lit - inner).abs() < 0.4 * (inner - dark) {
+            ratios.push((halo - dark) / (inner - dark));
+        }
+    }
+    let mid = ratios.len() / 2;
+    if ratios.is_empty() {
+        return 0.;
+    }
+    (*ratios.select_nth_unstable_by(mid, f32::total_cmp).1 * 0.5).clamp(0., 0.1)
 }

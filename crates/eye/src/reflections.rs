@@ -36,7 +36,10 @@ pub(crate) fn mask(cells: &mut [Cell], reflections: Vec<usize>) {
         }
         for (cell, visible) in cells.iter_mut().zip(outside) {
             if !visible {
-                *cell = Cell::default();
+                cell.byte = None;
+                cell.attribute = None;
+                cell.hidden = None;
+                cell.candidates.clear();
             }
         }
     }
