@@ -33,7 +33,7 @@ export const latinDigits = (text: string): string => text.replace(/\p{Nd}/gu, (d
 
 /** Which keys the phone shows for a box. A pattern of digits opens the number pad. */
 export function keysFor({ kind, box }: Field): 'text' | 'numeric' | 'tel' | 'decimal' {
-  if (kind === 'number') return 'decimal';
+  if (kind === 'number') return box.number?.places ? 'decimal' : 'numeric';
   if (kind === 'date') return 'numeric';
   if (!box.mask || /[AX]/.test(box.mask)) return 'text';
   return box.mask.startsWith('(') ? 'tel' : 'numeric';

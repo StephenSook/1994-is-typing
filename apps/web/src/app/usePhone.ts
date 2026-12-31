@@ -111,7 +111,7 @@ export function usePhone({ store, now, session, line, practise, form, program, w
       setAsk((was) => (was.key === key || was.same ? { n: was.n } : was));
     },
     save() {
-      const next = ready(draft, form, fields, checks, numbers.save());
+      const next = ready(draft, form, fields, checks, numbers.save(), program.fixed);
       if ('entry' in next) return post(next.entry);
       setAsk((was) => ({ n: was.n + 1, ...('fix' in next ? { key: next.fix } : { same: true }) }));
     },

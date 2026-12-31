@@ -29,7 +29,7 @@ const server = createServer((req, res) => {
 await new Promise((done) => { server.listen(0, '127.0.0.1', done); });
 const site = `http://127.0.0.1:${server.address().port}/`;
 
-const JOAO = { name: 'SAMPLE, João', address: 'Rua da Amostra 8', city: 'São Paulo', postcode: '13010-000', state: 'SP', phone: '0019 555-0101', id: '', tax: '', birthday: '14/03/1961', group: 'N' };
+const JOAO = { name: 'SAMPLE, João', address: 'Rua da Amostra 8', city: 'São Paulo', postcode: '13010-000', state: 'SP', phone: '0019 555-0101', rg: '', cic: '', birthday: '14/03/1961', group: 'N' };
 const START_ROWS = 22;
 const ENGINE = /wdosbox|sccv|web_bg|pc\.worker|\/load-/;
 

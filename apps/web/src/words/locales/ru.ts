@@ -241,6 +241,7 @@ export default {
     skip: "К форме",
     noted: "Отмечено.",
     formCustomer: "Новый клиент",
+    fieldCode: "Номер клиента",
     fieldName: "Имя",
     fieldAddress: "Адрес",
     fieldCity: "Город",

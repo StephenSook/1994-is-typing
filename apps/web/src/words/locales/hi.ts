@@ -237,6 +237,7 @@ export default {
     skip: "फ़ॉर्म पर जाएँ",
     noted: "नोट किया।",
     formCustomer: "नया ग्राहक",
+    fieldCode: "ग्राहक नंबर",
     fieldName: "नाम",
     fieldAddress: "पता",
     fieldCity: "शहर",

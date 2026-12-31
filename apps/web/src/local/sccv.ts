@@ -1,6 +1,6 @@
 // The customer form of SCCV, as the practice copy types and checks it. Rows and columns count from 0.
 // Every place was read from the running program and every column from its own file, CVBCLIEN.DBF.
-import type { BookTable, BoxRule, Field, Form, FormMap, LetterMap, SideChange, Vals } from '@1994/contract';
+import type { BookTable, BoxRule, Form, FormMap, LetterMap, SideChange, Vals } from '@1994/contract';
 import type { Checked } from '../phone/rules';
 
 type Problem = Checked['problems'][number];
@@ -21,11 +21,11 @@ export const BOXES: readonly OldBox[] = [
   { key: 'name', at: [9, 22, 35], column: 'NOMCLI', required: true },
   { key: 'address', at: [10, 22, 45], column: 'ENDCLI' },
   { key: 'city', at: [11, 22, 20], column: 'CIDCLI' },
-  { key: 'postcode', at: [12, 22, 9], column: 'CEPCLI', pattern: '99999-999', kind: 'number' },
+  { key: 'postcode', at: [12, 22, 9], column: 'CEPCLI', pattern: '99999-999', kind: 'number', required: true },
   { key: 'state', at: [13, 22, 2], column: 'UFCLI', required: true, choices: STATES },
   { key: 'phone', at: [14, 22, 14], column: 'TELCLI', pattern: '(XXXX)XXX-XXXX' },
-  { key: 'id', at: [15, 22, 13], column: 'RGCLI', pattern: 'XXX.XXX.XXX-X' },
-  { key: 'tax', at: [16, 22, 15], column: 'CICCLI', pattern: 'XXXXXXXXXXX-XXX' },
+  { key: 'rg', at: [15, 22, 13], column: 'RGCLI', pattern: 'XXX.XXX.XXX-X' },
+  { key: 'cic', at: [16, 22, 15], column: 'CICCLI', pattern: 'XXXXXXXXXXX-XXX' },
   { key: 'birthday', at: [17, 22, 8], column: 'NASCLI', pattern: '99/99/99', kind: 'date' },
   // S opens a second form that this copy does not type, so only N goes in.
   { key: 'group', at: [16, 64, 1], column: 'CONSOR', required: true, choices: ['N'] },
@@ -71,17 +71,16 @@ export const map: FormMap = {
   handFixes: 0,
 };
 
-const LABELS: Record<string, [label: string, old: string]> = {
-  name: ['Name', 'Nome'], address: ['Address', 'Endereco'], city: ['City', 'Cidade'], postcode: ['Postcode', 'CEP'], state: ['State', 'U.F.'],
-  phone: ['Phone', 'Telefone'], id: ['ID card', 'R.G.'], tax: ['Tax number', 'CIC'], birthday: ['Birthday', 'Nascimento'], group: ['Buying group', 'Participa de Consorcio'],
-};
-/** The same form for the phone page. Its boxes are the ones the driver types into. */
-export const practiceForm: Form = {
-  id: map.formId, programId: map.programId, version: map.version, name: 'New customer', oldLanguage: 'pt', text: map.text,
-  fields: BOXES.map((box, i): Field => ({
-    key: box.key, label: LABELS[box.key]![0], oldLabel: LABELS[box.key]![1], kind: box.choices ? 'choice' : box.kind ?? 'text', box: map.boxes[i]!, hiddenFor: [],
-  })),
-};
+/** The copy takes less than the program in a shop: some boxes have a fixed list here. A list of one is no question, so nobody is asked. */
+export const forPractice = (form: Form): Form => ({
+  ...form,
+  text: { ...form.text, provenLetters: [...form.text.provenLetters].filter((c) => map.text.provenLetters.includes(c)).join('') },
+  fields: form.fields.map((field) => {
+    const { choices } = BOXES.find((b) => b.key === field.key) ?? {};
+    if (!choices) return field;
+    return { ...field, kind: 'choice', box: { ...field.box, choices }, hiddenFor: choices.length > 1 ? field.hiddenFor : ['owner', 'staff', 'guest'] };
+  }),
+});
 export const tables: BookTable[] = [{ file: FILE, reader: 'dbf', keyColumn: 'CODCLI' }];
 
 const fill = (pattern: string, value: string) => {

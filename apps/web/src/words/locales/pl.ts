@@ -241,6 +241,7 @@ export default {
     skip: "Przejdź do formularza",
     noted: "Zanotowano.",
     formCustomer: "Nowy klient",
+    fieldCode: "Numer klienta",
     fieldName: "Nazwisko",
     fieldAddress: "Adres",
     fieldCity: "Miasto",

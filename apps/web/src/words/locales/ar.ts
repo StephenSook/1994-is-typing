@@ -245,6 +245,7 @@ export default {
     skip: "إلى النموذج",
     noted: "تم التدوين.",
     formCustomer: "عميل جديد",
+    fieldCode: "رقم الزبون",
     fieldName: "الاسم",
     fieldAddress: "العنوان",
     fieldCity: "المدينة",

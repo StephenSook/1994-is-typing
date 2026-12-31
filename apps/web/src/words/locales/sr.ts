@@ -239,6 +239,7 @@ export default {
     skip: "На образац",
     noted: "Забележено.",
     formCustomer: "Нови купац",
+    fieldCode: "Број купца",
     fieldName: "Име",
     fieldAddress: "Адреса",
     fieldCity: "Град",

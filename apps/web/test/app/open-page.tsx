@@ -10,7 +10,7 @@ import { openSession, type Mine } from '../../src/session';
 import { loadWords } from '../../src/words';
 
 export const ID = '5fa9664a-42b8-4e89-b572-3596e1c9cede';
-export const maria = { name: 'Sample, Maria', address: '12 Rua do Exemplo', city: 'Campinas', phone: '00195550101', tax: '11122233344000' };
+export const maria = { name: 'Sample, Maria', address: '12 Rua do Exemplo', city: 'Campinas', phone: '00195550101', postcode: '13010-000', state: 'SP', cic: '11122233344000' };
 export const mine = (values: Record<string, string> = maria, more: Partial<Mine> = {}): Mine => ({
   id: ID, kind: 'add', formId: 'customer', formVersion: 1, values, send: Object.fromEntries(Object.entries(values).map(([k, v]) => [k, v.toUpperCase()])), ...more,
 });

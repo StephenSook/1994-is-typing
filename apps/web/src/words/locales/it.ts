@@ -239,6 +239,7 @@ export default {
     skip: "Vai al modulo",
     noted: "Annotato.",
     formCustomer: "Nuovo cliente",
+    fieldCode: "Numero cliente",
     fieldName: "Nome",
     fieldAddress: "Indirizzo",
     fieldCity: "Città",

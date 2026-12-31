@@ -2,7 +2,7 @@
 // around it stays the same. Loaded only after somebody tapped on the offer.
 import type { Form } from '@1994/contract';
 import { clearPractice, openPractice, whyNot, type Practice } from '../local';
-import { practiceForm } from '../local/sccv';
+import { forPractice } from '../local/sccv';
 import { initial, receive } from '../phone/store';
 import type { Mine, Session } from '../session';
 import type { Line, NowStore } from './now';
@@ -10,21 +10,10 @@ import { withPage } from './withPage';
 
 interface Options { session: Session; now: NowStore; form: Form; newBook?: boolean; open?: typeof openPractice; clear?: typeof clearPractice }
 
-/** The copy takes less than the program in a shop: some boxes have a fixed list there. A list of one is no question, so nobody is asked. */
-export const narrowed = (form: Form): Form => ({
-  ...form,
-  fields: form.fields.map((field) => {
-    const only = practiceForm.fields.find((f) => f.key === field.key)?.box;
-    if (!only?.choices) return field;
-    const { mask: _mask, ...box } = field.box;
-    return { ...field, kind: 'choice', box: { ...box, required: only.required, choices: only.choices }, hiddenFor: only.choices.length > 1 ? field.hiddenFor : ['owner', 'staff', 'guest'] };
-  }),
-});
-
 const cannot = () => Promise.reject(Error('The practice copy cannot do this'));
 
 export async function openPracticeLine({ session, now, form: whole, newBook, open = openPractice, clear = clearPractice }: Options): Promise<Line> {
-  const form = narrowed(whole);
+  const form = forPractice(whole);
   now.set({ form });
   let practice: Practice | undefined;
   try {

@@ -63,7 +63,7 @@ export function recordedEntry(id: string, sent: Record<string, string>): (readon
   return [
     [300, job(id, 'typing')], [200, screen('form-open')], [400, box(id, 'name', 'started')], ...letters.map((step) => [125, screen(step)] as const), [260, box(id, 'name', 'matched')],
     ...typed('address', 'box-address'), ...typed('city', 'box-city'), ...typed('postcode', 'box-postcode'), ...typed('state', 'box-state'), ...typed('phone', 'box-phone'),
-    ...typed('id', 'box-rg'), ...typed('tax', 'box-cic'), ...typed('birthday', 'box-birthday'), [240, screen('question-correct')], [700, job(id, 'checking')],
+    ...typed('rg', 'box-rg'), ...typed('cic', 'box-cic'), ...typed('birthday', 'box-birthday'), [240, screen('question-correct')], [700, job(id, 'checking')],
     [900, { t: 'bytes', file: 'CVBCLIEN.DBF', at: 5754, hex: [...name].map((b) => b.toString(16).padStart(2, '0')).join('') }],
     [900, job(id, 'saved', { receipt: receiptFor(id, sent) })], [300, screen('main-menu')],
   ];

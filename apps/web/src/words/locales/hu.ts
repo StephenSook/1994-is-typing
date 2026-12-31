@@ -237,6 +237,7 @@ export default {
     skip: "Ugrás az űrlaphoz",
     noted: "Feljegyezve.",
     formCustomer: "Új ügyfél",
+    fieldCode: "Ügyfélszám",
     fieldName: "Név",
     fieldAddress: "Cím",
     fieldCity: "Város",

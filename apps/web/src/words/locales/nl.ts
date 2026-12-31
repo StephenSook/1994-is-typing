@@ -237,6 +237,7 @@ export default {
     skip: "Naar het formulier",
     noted: "Genoteerd.",
     formCustomer: "Nieuwe klant",
+    fieldCode: "Klantnummer",
     fieldName: "Naam",
     fieldAddress: "Adres",
     fieldCity: "Plaats",

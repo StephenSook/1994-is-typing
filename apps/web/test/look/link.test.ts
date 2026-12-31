@@ -51,7 +51,7 @@ it('the line never covers a letter of the old program', () => {
   for (const { picture: p } of pictures) for (const field of customer.fields) for (const r of freeBelow(p, field.box.at, field.box.at[1] + 1, whole)) expect(p.cells[r * 80 + field.box.at[1] + 1]).toBeOneOf([0, 32]);
   expect(freeBelow(picture('box-cic'), at('name'), 23, whole).length).toBeLessThan(15);
   // the tax number has other words on its row, so there must be gaps
-  const cells = freeCells(picture('box-cic'), at('tax'), whole, 'right');
+  const cells = freeCells(picture('box-cic'), at('cic'), whole, 'right');
   expect(cells.length).toBeGreaterThan(10);
   expect(cells.length).toBeLessThan(80 - 37);
 });
@@ -71,8 +71,8 @@ it('the line leaves from its own box, and never seems to start at another one', 
   // The name has nothing beside it: straight out along its own row.
   expect(wayOut(p, at('name'), whole).every(([row]) => row === at('name')[0])).toBe(true);
   // The tax number has more words and one more box beside it: out by the row below.
-  const [row, col, length] = at('tax');
-  const out = wayOut(p, at('tax'), whole);
+  const [row, col, length] = at('cic');
+  const out = wayOut(p, at('cic'), whole);
   expect(out[0]).toEqual([row + 1, col + length - 1]);
   expect(out.every(([r]) => r === row + 1)).toBe(true);
   for (let i = 1; i < out.length; i++) expect(out[i]![1] - out[i - 1]![1]).toBeLessThanOrEqual(3);

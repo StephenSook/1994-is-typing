@@ -5,13 +5,13 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { LiveEvent, type ReceiptView } from '@1994/contract';
 import type { Now } from '../../src/app/now';
-import { narrowed, openPracticeLine } from '../../src/app/practiceLine';
+import { openPracticeLine } from '../../src/app/practiceLine';
 import { customer } from '../../src/app/programs/sccv';
 import type { Practise } from '../../src/app/useLine';
 import { offersPractice } from '../../src/desk/whatNow';
 import { screen, snapshot } from '../../src/draft-assets/recorded';
 import type { openPractice, Practice } from '../../src/local';
-import { practiceForm } from '../../src/local/sccv';
+import { approve, BOXES, forPractice, map } from '../../src/local/sccv';
 import { check } from '../../src/phone/rules';
 import { plain } from '../look/see';
 import { openPage } from './open-page';
@@ -21,6 +21,8 @@ const SHOP = '7d1c5f1e-3a21-4c8e-9b63-1f0a2b3c4d5e';
 const button = (name: string) => page.getByRole('button', { name: (n) => plain(n) === name });
 const field = (name: string) => page.getByRole('textbox', { name });
 const foot = () => document.querySelector<HTMLElement>('.ph-foot')!;
+/** Name and postcode. The state is a list in the copy, so it comes after the start. */
+const write = async () => { await user.type(field('Name'), 'Ann'); await user.type(field('Postcode'), '13010-000'); };
 const START = 'Start practice, 0.9 MB';
 
 /** Stands where the engine is. The test says what becomes of each entry. */
@@ -114,7 +116,7 @@ describe('the offer', () => {
 describe('the page while the copy runs', () => {
   it('amplify_down: one entry goes in, and it is never called plain Saved', async () => {
     const { engine, started } = await openOff();
-    await user.type(field('Name'), 'Ann');
+    await write();
     await user.click(button(START));
     await started();
     expect(field('Name'), 'the words of the person are still there').toHold('Ann');
@@ -124,7 +126,7 @@ describe('the page while the copy runs', () => {
     await user.selectOptions(page.getByRole('combobox', { name: 'State' }), 'SP');
     await user.click(button('Save'));
     await waitFor(() => expect(engine.saved).toHaveLength(1));
-    expect(engine.saved[0]!.values).toEqual({ name: 'ANN', state: 'SP' });
+    expect(engine.saved[0]!.values).toEqual({ name: 'ANN', postcode: '13010000', state: 'SP', group: 'N' });
     expect(foot()).toRead('Waiting');
     await engine.say('typing');
     expect(foot()).toRead('1994 is typing');
@@ -139,10 +141,9 @@ describe('the page while the copy runs', () => {
 
   it('says nothing good about a receipt that the browser did not keep', async () => {
     const { engine, started } = await openOff();
-    await user.type(field('Name'), 'Ann');
+    await write();
     await user.click(button(START));
     await started();
-    await user.click(button('More'));
     await user.selectOptions(page.getByRole('combobox', { name: 'State' }), 'SP');
     await user.click(button('Save'));
     await waitFor(() => expect(engine.saved).toHaveLength(1));
@@ -152,10 +153,9 @@ describe('the page while the copy runs', () => {
 
   it('storage_full_is_not_saved: it says why, and a new book makes room and keeps the words', async () => {
     const { engine, started } = await openOff();
-    await user.type(field('Name'), 'Ann');
+    await write();
     await user.click(button(START));
     await started();
-    await user.click(button('More'));
     await user.selectOptions(page.getByRole('combobox', { name: 'State' }), 'SP');
     await user.click(button('Save'));
     await waitFor(() => expect(engine.saved).toHaveLength(1));
@@ -180,10 +180,9 @@ describe('the page while the copy runs', () => {
 
   it('offers nothing that the copy cannot do', async () => {
     const { engine, started } = await openOff();
-    await user.type(field('Name'), 'Ann');
+    await write();
     await user.click(button(START));
     await started();
-    await user.click(button('More'));
     await user.selectOptions(page.getByRole('combobox', { name: 'State' }), 'SP');
     await user.click(button('Save'));
     await waitFor(() => expect(engine.saved).toHaveLength(1));
@@ -199,7 +198,8 @@ describe('the page while the copy runs', () => {
 describe('the shop and the practice copy never mix', () => {
   it('an entry for the shop stays on the phone for the shop, and its words are in the form again', async () => {
     const { engine, session, started } = await openOff();
-    await user.type(field('Name'), 'Ann');
+    await write();
+    await user.type(field('State'), 'sp');
     await user.click(button('Save'));
     const [forShop] = session.waiting();
     expect(foot()).toRead('The old computer is not connected yet.');
@@ -227,20 +227,33 @@ describe('the shop and the practice copy never mix', () => {
 });
 
 describe('the form of the copy', () => {
-  const own = (key: string) => practiceForm.fields.find((f) => f.key === key)!;
+  // One source: programs/sccv/form.json. The copy has its own driver, so this is where the two must agree.
+  const used = forPractice(customer);
+  const box = (key: string) => BOXES.find((b) => b.key === key)!;
 
-  it('the two forms name the same boxes, places and columns', () => {
-    const places = (form: typeof customer) => form.fields.map(({ key, box: { at, column, date } }) => ({ key, at, column, date: date && [date.order, date.yearDigits, date.century?.from] })).sort((a, b) => a.key.localeCompare(b.key));
-    const used = narrowed(customer);
-    expect(places(used)).toEqual(places(practiceForm));
-    for (const { key, box } of used.fields) expect([key, box.required, box.choices]).toEqual([key, own(key).box.required, own(key).box.choices]);
+  it('the copy types into the same boxes and columns that were proven for the shop', () => {
+    const proven = customer.fields.filter((f) => f.key !== 'code');
+    expect(proven).toHaveLength(10);
+    expect(BOXES.map((b) => b.key), 'in the same order').toEqual(proven.map((f) => f.key));
+    for (const { key, box: rule } of proven) {
+      const { at, column, required, date, number } = map.boxes.find((b) => b.key === key)!;
+      expect({ key, at, column, required, date: date && [date.order, date.yearDigits, date.century?.from], number: number && [number.places, number.stored] })
+        .toEqual({ key, at: rule.at, column: rule.column, required: rule.required, date: rule.date && [rule.date.order, rule.date.yearDigits, rule.date.century?.from], number: rule.number && [rule.number.places, rule.number.stored] });
+      if (rule.mask) expect(box(key).pattern!.replaceAll('X', '9'), key).toBe(rule.mask);
+    }
+  });
+
+  it('what the page approves, the copy approves', () => {
+    const sent: Record<string, string> = { name: 'João', address: 'Rua 1', city: 'Campinas', postcode: '13010-000', state: 'sp', phone: '00195550101', rg: '1112223990', cic: '11122233344000', birthday: '14/03/1961', group: 'N' };
+    const values = Object.fromEntries(used.fields.filter((f) => f.key !== 'code').map((f) => [f.key, check(f, used.text, sent[f.key]!).send!]));
+    expect(Object.values(values)).not.toContain(null);
+    expect(approve(values).values).toMatchObject({ name: 'JO\u00c3O', postcode: '13010000', birthday: '14/03/61', phone: '(0019)555-0101' });
   });
 
   it('takes only a state that the program takes, and never asks what has one answer', () => {
-    const { fields, text } = narrowed(customer);
-    const state = fields.find((f) => f.key === 'state')!;
-    expect(check(state, text, 'sp').send).toBe('SP');
-    expect(check(state, text, 'AL').problems).toEqual([{ code: 'choice' }]);
-    expect(fields.find((f) => f.key === 'group')!.hiddenFor).toContain('guest');
+    const state = used.fields.find((f) => f.key === 'state')!;
+    expect(check(state, used.text, 'sp').send).toBe('SP');
+    expect(check(state, used.text, 'AL').problems).toEqual([{ code: 'choice' }]);
+    for (const key of ['code', 'group']) expect(used.fields.find((f) => f.key === key)!.hiddenFor).toContain('guest');
   });
 });

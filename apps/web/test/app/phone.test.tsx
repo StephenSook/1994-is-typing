@@ -15,21 +15,23 @@ const user = userEvent.setup();
 const answer = () => within(document.querySelector<HTMLElement>('.ph-foot')!);
 const says = (words: string) => page.getByText(words, { normalizer: plain });
 const field = (name: string) => page.getByRole('textbox', { name });
+/** What the old program asks for before it takes a new customer. */
+const fillIn = async () => { for (const [box, text] of [['Name', 'Ann'], ['Postcode', '13010-000'], ['State', 'SP']] as const) await user.type(field(box), text); };
 /** Opens an entry of this phone from its own list. */
 const openLast = () => user.click(document.querySelector<HTMLElement>('.last button')!);
 
 it('has one field for each first box, with its own label, and one Save', async () => {
   await openPage();
-  for (const label of ['Name', 'Address', 'City', 'Phone']) expect(field(label)).toHold('');
+  for (const label of ['Name', 'Address', 'Postcode', 'State']) expect(field(label)).toHold('');
   expect(page.getAllByRole('button', { name: 'Save' })).toHaveLength(1);
 });
 
 it('the whole form works by keyboard only', async () => {
   const { line } = await openPage();
   field('Name').focus();
-  for (const text of ['Ann', '1 Way', 'Recife', '00815550103']) await user.keyboard(`${text}{Enter}`);
+  for (const text of ['Ann', '1 Way', '50010-000', 'pe']) await user.keyboard(`${text}{Enter}`);
   expect(line.send).toHaveBeenCalledTimes(1);
-  expect(line.send.mock.calls[0]![0]).toMatchObject({ kind: 'add', values: { name: 'Ann', address: '1 Way' }, send: { name: 'ANN', address: '1 WAY', city: 'RECIFE', phone: '00815550103' } });
+  expect(line.send.mock.calls[0]![0]).toMatchObject({ kind: 'add', values: { name: 'Ann', address: '1 Way' }, send: { name: 'ANN', address: '1 WAY', postcode: '50010000', state: 'PE' } });
   expect(document.activeElement?.className).toBe('ph-foot');
 });
 
@@ -43,6 +45,7 @@ it('capitals_shown_before_save', async () => {
 
 it('the old pattern is shown before Save', async () => {
   await openPage();
+  await user.click(page.getByRole('button', { name: 'More' }));
   await user.type(field('Phone'), '00195550101');
   expect(field('Phone')).toBeExplained('1994 writes (0019)555-0101');
 });
@@ -132,7 +135,7 @@ it('Saved shows one new row, and the four checks behind one tap', async () => {
   expect(answer().getByRole('status')).toRead("SavedFound in the shop's file. 1 new row. 22 old rows the same.");
   expect(answer().getByText('Still there after reopening').closest('[hidden]')).not.toBeNull();
   await user.click(page.getByRole('button', { name: 'See the 4 checks' }));
-  for (const line of ['Screen matches (5/5)', 'File matches (5/5)', 'Row count matches', 'Still there after reopening']) expect(answer().getByText(line)).toBeSeen();
+  for (const line of ['Screen matches (7/7)', 'File matches (7/7)', 'Row count matches', 'Still there after reopening']) expect(answer().getByText(line)).toBeSeen();
 });
 
 it('the four checks come from the receipt, so a lost letter or a lost row shows', async () => {
@@ -142,7 +145,7 @@ it('the four checks come from the receipt, so a lost letter or a lost row shows'
   const lost = { ...whole, rowsAfter: whole.rowsBefore, fields: whole.fields.map((f) => (f.key === 'name' ? { ...f, shown: 'SAMPLE, MARI', found: 'SAMPLE, MARI' } : f)) };
   expect(fourChecks(lost, t).map((c) => c.ok)).toEqual([false, false, false, true]);
   const hides = { ...whole, fields: whole.fields.map(({ shown, ...f }) => (f.key === 'name' ? { ...f, notSeenOnScreen: true } : { ...f, shown })) };
-  expect(fourChecks(hides, t)[0]).toMatchObject({ ok: true, words: expect.stringContaining('4/4') as string });
+  expect(fourChecks(hides, t)[0]).toMatchObject({ ok: true, words: expect.stringContaining('6/6') as string });
 });
 
 it('old_refusal_stays_in_its_language', async () => {
@@ -168,7 +171,7 @@ it('a new try after a refusal has a new number, and what the person saw changes 
 
 it('offline says how many entries are only on this phone', async () => {
   const { store } = await openPage();
-  await user.type(field('Name'), 'Ann');
+  await fillIn();
   store.set({ phone: { ...store.get().phone, offline: true } });
   await user.click(page.getByRole('button', { name: 'Save' }));
   expect(answer().getByRole('status')).toRead('1 waiting on this phone');
@@ -178,7 +181,7 @@ it('offline says how many entries are only on this phone', async () => {
 it('without an address of an old computer the page says so, keeps the entry and sends nothing', async () => {
   const { line, session } = await openPage({ now: { link: 'off', shop: false }, on: false });
   expect(document.querySelector('.old-none, .wake, .old')).toRead(/not connected/i);
-  await user.type(field('Name'), 'Ann');
+  await fillIn();
   await user.click(page.getByRole('button', { name: 'Save' }));
   expect(session.waiting()).toMatchObject([{ values: { name: 'Ann' } }]);
   expect(line.send).not.toHaveBeenCalled();
@@ -220,7 +223,7 @@ it('a change for a shop that ended is not typed in, and a tap makes it a new ent
   expect(answer().getByRole('status')).toRead(/^Not typed in.*This copy of the shop has ended/);
   await user.click(page.getByRole('button', { name: 'Put it in the new shop' }));
   expect(field('Address')).toHold('2 Way');
-  await user.type(field('Name'), 'Ann');
+  await fillIn();
   await user.click(page.getByRole('button', { name: 'Save' }));
   const sent = line.send.mock.calls[1]![0] as Mine;
   expect(sent).toMatchObject({ kind: 'add', shopId: b, send: { name: 'ANN', address: '2 WAY' } });
@@ -230,7 +233,7 @@ it('a change for a shop that ended is not typed in, and a tap makes it a new ent
 it('after the end of the shop a tap opens the next one, and nothing goes by itself', async () => {
   const shopId = '5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e01';
   const { line, session } = await openPage({ now: { link: 'ended', shop: false, shopId }, on: false });
-  await user.type(field('Name'), 'Ann');
+  await fillIn();
   await user.click(page.getByRole('button', { name: 'Save' }));
   expect(session.mine()[0]).toMatchObject({ kind: 'add', shopId });
   expect(answer().getByRole('status')).toRead(/^Not typed in/);

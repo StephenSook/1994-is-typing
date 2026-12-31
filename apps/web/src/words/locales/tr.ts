@@ -237,6 +237,7 @@ export default {
     skip: "Forma git",
     noted: "Not edildi.",
     formCustomer: "Yeni müşteri",
+    fieldCode: "Müşteri no",
     fieldName: "Ad",
     fieldAddress: "Adres",
     fieldCity: "Şehir",

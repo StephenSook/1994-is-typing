@@ -173,7 +173,7 @@ it('the proof and the shop files come from the receipt, and before one they say 
   expect(within(proof()).queryByRole('table')).toBeNull();
   expect(files()).toRead('No copies yet.');
   await hear(job(ID, 'typing'), job(ID, 'saved', { receipt: receiptFor(ID, mine().send) }));
-  expect(within(proof()).getAllByRole('row')).toHaveLength(6);
+  expect(within(proof()).getAllByRole('row')).toHaveLength(8);
   expect(within(proof()).getAllByRole('row', { name: /^Phone/ })[1]!).toRead('(0019)555-0101');
   expect(files()).toRead('23 +1');
   expect(line.restore).not.toHaveBeenCalled();

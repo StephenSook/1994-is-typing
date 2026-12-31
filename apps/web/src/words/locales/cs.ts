@@ -241,6 +241,7 @@ export default {
     skip: "Přejít na formulář",
     noted: "Zapsáno.",
     formCustomer: "Nový zákazník",
+    fieldCode: "Číslo zákazníka",
     fieldName: "Jméno",
     fieldAddress: "Adresa",
     fieldCity: "Město",

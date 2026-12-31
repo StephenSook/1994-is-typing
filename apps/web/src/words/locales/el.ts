@@ -237,6 +237,7 @@ export default {
     skip: "Στη φόρμα",
     noted: "Σημειώθηκε.",
     formCustomer: "Νέος πελάτης",
+    fieldCode: "Αριθμός πελάτη",
     fieldName: "Όνομα",
     fieldAddress: "Διεύθυνση",
     fieldCity: "Πόλη",

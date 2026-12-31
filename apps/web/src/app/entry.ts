@@ -25,11 +25,12 @@ export function checkAll(draft: Draft, form: Pick<Form, 'text'>, fields: readonl
 }
 
 /** An entry ready to go, or the first box that needs the person. "same" = nothing to change in the record. */
-export function ready(draft: Draft, form: Form, fields: readonly Field[], checks: Readonly<Record<string, Checked>>, id: string): { entry: Mine } | { fix: string } | { same: true } {
+export function ready(draft: Draft, form: Form, fields: readonly Field[], checks: Readonly<Record<string, Checked>>, id: string, fixed: Vals = {}): { entry: Mine } | { fix: string } | { same: true } {
   const bad = fields.find((f) => checks[f.key]?.problems.length);
   if (bad) return { fix: bad.key };
   const values: Vals = {};
-  const send: Vals = {};
+  // What nobody is asked for goes only into a new record.
+  const send: Vals = draft.row ? {} : { ...fixed };
   for (const f of sends(draft, fields)) {
     const raw = draft.values[f.key] ?? '';
     // An emptied box of an old record is a change too. An empty box of a new one is nothing.

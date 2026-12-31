@@ -239,6 +239,7 @@ export default {
     skip: "אל הטופס",
     noted: "נרשם.",
     formCustomer: "לקוח חדש",
+    fieldCode: "מספר לקוח",
     fieldName: "שם",
     fieldAddress: "כתובת",
     fieldCity: "עיר",

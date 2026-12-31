@@ -236,6 +236,7 @@ export const en = {
   skip: "Go to the form",
   noted: "Noted.",
   formCustomer: "New customer",
+  fieldCode: "Customer number",
   fieldName: "Name",
   fieldAddress: "Address",
   fieldCity: "City",

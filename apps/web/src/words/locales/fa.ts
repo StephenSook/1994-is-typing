@@ -237,6 +237,7 @@ export default {
     skip: "رفتن به فرم",
     noted: "یادداشت شد.",
     formCustomer: "مشتری جدید",
+    fieldCode: "شماره مشتری",
     fieldName: "نام",
     fieldAddress: "نشانی",
     fieldCity: "شهر",

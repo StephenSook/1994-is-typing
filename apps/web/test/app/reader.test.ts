@@ -51,16 +51,16 @@ it('two letters of the old language become yes and no', () => {
 });
 
 it('four boxes are seen first, and never fewer than the ones that must be filled in', () => {
-  expect(firstBoxes(customer.fields).map((f) => f.key)).toEqual(['name', 'address', 'city', 'phone']);
-  const must = (keys: string[]) => customer.fields.map((f) => ({ ...f, box: { ...f.box, required: keys.includes(f.key) } }));
+  expect(firstBoxes(fieldsFor(customer, 'guest')).map((f) => f.key)).toEqual(['name', 'address', 'postcode', 'state']);
+  const must = (keys: string[]) => fieldsFor(customer, 'guest').map((f) => ({ ...f, box: { ...f.box, required: keys.includes(f.key) } }));
   expect(firstBoxes(must(['birthday'])).map((f) => f.key)).toEqual(['name', 'address', 'city', 'birthday']);
-  expect(firstBoxes(must(customer.fields.map((f) => f.key)))).toHaveLength(customer.fields.length);
+  expect(firstBoxes(must(fieldsFor(customer, 'guest').map((f) => f.key)))).toHaveLength(9);
 });
 
 it('a guest never gets a box that the owner hides', () => {
-  const hidden = { ...customer, fields: customer.fields.map((f) => (f.key === 'tax' ? { ...f, hiddenFor: ['guest' as const] } : f)) };
-  expect(fieldsFor(hidden, 'guest').map((f) => f.key)).not.toContain('tax');
-  expect(fieldsFor(hidden, 'owner').map((f) => f.key)).toContain('tax');
+  const hidden = { ...customer, fields: customer.fields.map((f) => (f.key === 'cic' ? { ...f, hiddenFor: ['guest' as const] } : f)) };
+  expect(fieldsFor(hidden, 'guest').map((f) => f.key)).not.toContain('cic');
+  expect(fieldsFor(hidden, 'owner').map((f) => f.key)).toContain('cic');
 });
 
 it('every example fits the old boxes, in every order of dates and for any form', () => {
