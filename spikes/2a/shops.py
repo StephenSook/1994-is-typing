@@ -44,21 +44,21 @@ def open_form(p, program, code="902"):
     elif program == "alankar":
         assert p.wait_for("ADDRESS BOOK"), "no menu"
         p.press("Down", "Down", "Down", "Down", "Down", "Enter")
-        for _ in range(2):  # it makes its own empty tables the first time and says so
-            if p.wait_for("not found", 1.5):
-                p.press("Enter", wait=0.4)
-        assert p.wait_for("INS-insert"), "no address book"
+        while not p.wait_for("INS-insert", 0.3):  # it makes its own empty tables the first time and says so, twice
+            assert p.wait_for("not found", 3), "no address book"
+            p.press("Enter", wait=0.4)
         p.press("Insert", wait=0.3)
         p.fill((6, 18, 10), "MISC")
         p.fill((6, 53, 15), "")
         assert p.cursor_in(at(program, "name")), "no form"
     elif program == "camera3":
-        assert p.wait_for("DIGITE A SENHA", 20), "no password question"
-        assert p.cursor_in((22, 46, 6)), "no password box"
-        p.type("MASTER")
-        assert p.wait_for("MOVIMENTOS"), "no menu"
-        p.press("Right", wait=0.3)
-        assert p.wait_for("Cadastramento"), "no second menu"
+        if not p.wait_for("Cadastramento", 0.2):  # after a save it stands on this menu already
+            assert p.wait_for("DIGITE A SENHA", 20), "no password question"
+            assert p.cursor_in((22, 46, 6)), "no password box"
+            p.type("MASTER")
+            assert p.wait_for("MOVIMENTOS"), "no menu"
+            p.press("Right", wait=0.3)
+            assert p.wait_for("Cadastramento"), "no second menu"
         p.press("Enter")
         assert p.cursor_in(at(program, "name")), "no form"
 
