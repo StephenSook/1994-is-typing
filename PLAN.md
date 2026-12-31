@@ -221,7 +221,7 @@ They never take time from 7a, 11a or 13.
 | 23 | One fixed release, outside review, security scan | `docs/release/` | Claude, everyone reads | ⬜ | all | No open serious fault on the visitor's path. A stranger can run the README |  |
 | 24 | The film | `film/` | **Stephen** | ⬜ | 23 | Opens signed out |  |
 | 25 | README, article, project page | `README.md`, `docs/claims.md` | **Stephen**, **Deem** reads the backend half | ⬜ | 23 | Every claim has its file |  |
-| 26 | Stay alive: a real save every day, two alarms | `.github/workflows/alive.yml` | Claude, **Deem** gets the second alarm | ⬜ | first deploy | A wrong address makes both alarms ring | Through Sat Feb 13 |
+| 26 | Stay alive: a real save every day, two alarms | `.github/workflows/alive.yml` | Claude, **Deem** gets the second alarm | 🟡 | first deploy | A wrong address makes both alarms ring | Through Sat Feb 13. Started Thu Dec 31, 4:47 AM EST. |
 
 ---
 
