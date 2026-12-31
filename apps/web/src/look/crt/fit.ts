@@ -19,8 +19,9 @@ export interface Fit {
   cssHeight: number;
 }
 
-/** zoom 1 = letters 8 units wide, zoom 2 = 16. A strange pixel ratio rounds up, so a letter is never narrower than that. */
-export function fitCell(ratio: number, zoom: number): Fit {
+/** zoom 1 = letters 8 units wide, zoom 2 = 16. A strange pixel ratio rounds up, so a letter is never narrower than that.
+ *  heavy: the 8x16 letters with bigger dots, as thick as on the first monitors, where the display has room for them. */
+export function fitCell(ratio: number, zoom: number, heavy = false): Fit {
   const w = Math.max(8, Math.ceil(8 * zoom * ratio - 0.001));
   let best: { font: FontSize; size: number; times: number } = { font: '8x16', size: 8, times: 1 };
   for (const [font, size] of FONTS) {
@@ -28,6 +29,7 @@ export function fitCell(ratio: number, zoom: number): Fit {
     // the same width from a finer font wins
     if (times > 0 && size * times >= best.size * best.times) best = { font, size, times };
   }
+  if (heavy && w >= 16) best = { font: '8x16', size: 8, times: Math.floor(w / 8) };
   const used = best.size * best.times;
   return { font: best.font, times: best.times, w, h: 2 * w, left: (w - used) >> 1, top: w - used, cssWidth: w / ratio, cssHeight: (2 * w) / ratio };
 }

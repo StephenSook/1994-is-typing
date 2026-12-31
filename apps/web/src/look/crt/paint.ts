@@ -32,7 +32,7 @@ export class Painter {
   private readonly seen: Uint32Array;
   private readonly masks = new Map<number, Uint8Array>();
 
-  constructor(private readonly atlas: Atlas, private readonly fit: Fit, readonly cols: number, readonly rows: number) {
+  constructor(private readonly atlas: Atlas, readonly fit: Fit, readonly cols: number, readonly rows: number) {
     this.width = cols * fit.w;
     this.height = rows * fit.h;
     const buffer = new ArrayBuffer(this.width * this.height * 4);
