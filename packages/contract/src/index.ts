@@ -488,6 +488,19 @@ export type Diff = z.infer<typeof Diff>;
 export const UndoPreview = z.strictObject({ previewId: Uuid, targetJobId: Uuid, expectedHead: Int.min(1), gone: z.array(RowChange), laterJobs: Count, endsAt: z.iso.datetime() });
 export type UndoPreview = z.infer<typeof UndoPreview>;
 
+// Function arguments, before adding the caller's credential.
+const shop = { shop_id: Uuid.optional() };
+export const TakeKeyboard = z.strictObject({ ...shop, request_id: Uuid });
+export const RestoreCopy = z.strictObject({ ...shop, request_id: Uuid, rev: Count, expected_head: Count });
+export const PreviewUndo = z.strictObject({ ...shop, target_job_id: Uuid, expected_head: Count });
+export const PauseLine = z.strictObject({ ...shop, reason: z.string() });
+export const ResumeLine = z.strictObject(shop);
+export type TakeKeyboard = z.infer<typeof TakeKeyboard>;
+export type RestoreCopy = z.infer<typeof RestoreCopy>;
+export type PreviewUndo = z.infer<typeof PreviewUndo>;
+export type PauseLine = z.infer<typeof PauseLine>;
+export type ResumeLine = z.infer<typeof ResumeLine>;
+
 export const ScreenError = z.discriminatedUnion('code', [
   z.strictObject({ code: z.literal('odd_size'), rows: Count, cols: Count }),
   z.strictObject({ code: z.literal('unknown_mode'), mode: Count }),
@@ -515,6 +528,6 @@ export type ScreenEvidence = z.infer<typeof ScreenEvidence>;
 export const SCHEMAS = {
   LetterMap, TextRule, DateRule, NumberRule, BoxRule, Field, Form, Key, KeyStep, SideChange, FormMap, FixedLayout, BookTable, ProgramManifest,
   CloudJob, PracticeJob, OldPcJob, Receipt, ReceiptDraft, ReceiptView, RecordRow, LiveEvent, ClientMessage, DoorRequest, DoorAnswer,
-  CutRequest, CutAnswer, CutStatus, WakeRequest, WakeAnswer, GuestShop, Diff, UndoPreview, ScreenError, FileError, BadByte, BadLetter, Phase, ScreenEvidence,
+  CutRequest, CutAnswer, CutStatus, WakeRequest, WakeAnswer, GuestShop, Diff, TakeKeyboard, RestoreCopy, PreviewUndo, PauseLine, ResumeLine, UndoPreview, ScreenError, FileError, BadByte, BadLetter, Phase, ScreenEvidence,
 } as const;
 export type SchemaName = keyof typeof SCHEMAS;

@@ -1,0 +1,7 @@
+{
+  "schema": "ResumeLine",
+  "value": {
+    "shop_id": null
+  },
+  "why": "omit shop_id to use the only shop"
+}

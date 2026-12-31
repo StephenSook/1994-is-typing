@@ -66,3 +66,13 @@ The database refuses everything that is not in this table, whatever the page sho
 - `publish` refuses when the receipt's `jobId`, `kind`, `parentRev` or `sha` is not the one it was called with, when `asked` is not the job's own `values`, or when the checker's row is for another request, map or parent.
 - A job made before a change of place never runs after it: `place_version` is compared at intake, at claim and at publish.
 - Every receipt in a job event or snapshot must match that job on both `jobId` and `kind`.
+
+## Proof for an undo
+
+An undo job carries `targetJobId`, `expectedHead` and `previewId`, and never changes. The checker reads the stored preview and the saved add itself, in the same shop. It refuses when target, head or approval do not agree, and it takes the key of the row from the full receipt of the add.
+
+It reads the parent book and the new book on its own. The hash of the new book must be the one that the database keeps in `previews.sha`. Only the added row may be gone, no later job may have touched it, and every later row must be there with the same values. Only then it writes `goneRowKey` and `laterJobsSame: true`.
+
+## Choosing a shop
+
+`take_keyboard`, `restore_copy`, `preview_undo`, `pause_line` and `resume_line` take an optional `shop_id`. Only somebody with one shop may leave it out. Every call checks the right in that shop.

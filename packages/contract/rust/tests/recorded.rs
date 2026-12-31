@@ -38,6 +38,11 @@ fn go(schema: &str, v: &Value) -> Option<Result<Value, String>> {
         "ReceiptDraft" => round::<ReceiptDraft>(v),
         "ReceiptView" => round::<ReceiptView>(v),
         "RecordRow" => round::<RecordRow>(v),
+        "TakeKeyboard" => round::<TakeKeyboard>(v),
+        "RestoreCopy" => round::<RestoreCopy>(v),
+        "PreviewUndo" => round::<PreviewUndo>(v),
+        "PauseLine" => round::<PauseLine>(v),
+        "ResumeLine" => round::<ResumeLine>(v),
         "LiveEvent" => round::<LiveEvent>(v),
         "ClientMessage" => round::<ClientMessage>(v),
         "Diff" => round::<Diff>(v),
@@ -78,7 +83,7 @@ fn good_examples_come_back_the_same() {
         n += 1;
     }
     assert!(n >= 70, "walked only {n} examples");
-    assert_eq!(seen.len(), 30, "every Rust type has an example");
+    assert_eq!(seen.len(), 35, "every Rust type has an example");
 }
 
 #[test]

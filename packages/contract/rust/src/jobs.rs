@@ -349,3 +349,36 @@ impl Checked for RecordRow {
             .done()
     }
 }
+
+// A missing shop can be inferred for a caller with one shop. Explicit null is invalid.
+fn supplied_shop<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<String>, D::Error> {
+    String::deserialize(d).map(Some)
+}
+
+macro_rules! shop_call {
+    ($name:ident { $($field:ident : $ty:ty),* } $(, $id:ident)?) => {
+        #[derive(Debug, Serialize, Deserialize)]
+        #[serde(deny_unknown_fields)]
+        pub struct $name {
+            #[serde(default, deserialize_with = "supplied_shop", skip_serializing_if = "Option::is_none")]
+            pub shop_id: Option<String>,
+            $(pub $field: $ty,)*
+        }
+        impl Checked for $name {
+            fn problems(&self) -> Vec<String> {
+                let mut rules = Rules::new();
+                if let Some(shop) = &self.shop_id {
+                    rules.uuid(shop);
+                }
+                $(rules.uuid(&self.$id);)?
+                rules.done()
+            }
+        }
+    };
+}
+
+shop_call!(TakeKeyboard { request_id: String }, request_id);
+shop_call!(RestoreCopy { request_id: String, rev: u32, expected_head: u32 }, request_id);
+shop_call!(PreviewUndo { target_job_id: String, expected_head: u32 }, target_job_id);
+shop_call!(PauseLine { reason: String });
+shop_call!(ResumeLine {});
