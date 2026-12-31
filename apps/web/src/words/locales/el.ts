@@ -228,6 +228,7 @@ export default {
     buttonUndo: "Αναίρεση",
     undoAsk: "Αναίρεση αυτής της εγγραφής;",
     buttonKeep: "Να μείνει",
+    buttonThrowAway: "Διαγραφή",
     restoreAsk: "Να μπει ξανά αυτό το αντίγραφο;",
     restoreHint: "Οι νεότερες εγγραφές αφαιρούνται.",
     pasteLabel: "Ένα μήνυμα με τα στοιχεία",

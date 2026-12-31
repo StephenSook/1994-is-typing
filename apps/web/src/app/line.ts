@@ -3,7 +3,7 @@
 import { CONTRACT_VERSION, type CloudJob, type DoorAnswer, type Form, type GuestShop, type JobInSnapshot } from '@1994/contract';
 import { backend } from '../phone/backend';
 import { live } from '../phone/live';
-import { openOutbox } from '../phone/outbox';
+import { eraseRows, openOutbox } from '../phone/outbox';
 import { fromDoor } from '../phone/door';
 import type { Page } from '../phone/store';
 import { NoSuchJob, UnclearAnswer } from '../phone/answer';
@@ -170,11 +170,14 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     }
   }
 
-  /** Deletes the lines of shops that are over, when no entry of theirs is left on this page. */
+  /** Deletes the lines of shops that are over. Where an entry of such a shop is still in the list, all but that one goes: nobody would see the rest. */
   async function sweep(shopId: string) {
     // The shop of the browser too: another tab can be in that one already.
-    const left = new Set([shopId, session.shop()?.shopId, ...session.mine().map((e) => e.shopId)]);
-    for (const old of session.outboxes()) if (!left.has(old)) await dropDatabase(outboxOf(old)).then(() => session.forgetOutbox(old), onError);
+    const open = [shopId, session.shop()?.shopId];
+    for (const old of session.outboxes().filter((id) => !open.includes(id))) {
+      const left = new Set(session.mine().filter((e) => e.shopId === old).map((e) => e.id));
+      await (left.size ? eraseRows(old, (id) => !id || !left.has(id)) : dropDatabase(outboxOf(old)).then(() => session.forgetOutbox(old))).catch(onError);
+    }
   }
 
   async function openEntries({ shopId }: GuestShop, over: () => boolean) {

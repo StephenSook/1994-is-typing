@@ -230,6 +230,7 @@ export default {
     buttonUndo: "ביטול",
     undoAsk: "לבטל את הרישום הזה?",
     buttonKeep: "להשאיר",
+    buttonThrowAway: "מחיקה",
     restoreAsk: "להחזיר את העותק הזה?",
     restoreHint: "רישומים חדשים יותר יוסרו.",
     pasteLabel: "הודעה אחת עם הפרטים",

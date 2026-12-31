@@ -1,4 +1,4 @@
-import { act, screen as page, within } from '@testing-library/react';
+import { act, screen as page, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, it, vi } from 'vitest';
 import { statusOf } from '../../src/app/usePhone';
@@ -372,7 +372,7 @@ it('an entry of an ended shop goes away when its words are in the next shop, and
   expect(session.mine()[0]).toMatchObject({ id: ID });
   await user.click(page.getByRole('button', { name: 'Save' }));
   expect(line.send).toHaveBeenCalledOnce();
-  expect(session.mine()).toMatchObject([{ shopId: now, values: { name: maria.name } }]);
+  await waitFor(() => expect(session.mine()).toMatchObject([{ shopId: now, values: { name: maria.name } }]));
 });
 
 it('after the end of the shop a tap opens the next one, and nothing goes by itself', async () => {

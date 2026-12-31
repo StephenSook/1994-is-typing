@@ -228,6 +228,7 @@ export default {
     buttonUndo: "واگرد",
     undoAsk: "این ثبت واگرد شود؟",
     buttonKeep: "بماند",
+    buttonThrowAway: "حذف",
     restoreAsk: "این نسخه برگردانده شود؟",
     restoreHint: "ثبت‌های جدیدتر برداشته می‌شوند.",
     pasteLabel: "یک پیام با جزئیات",

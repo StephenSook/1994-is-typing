@@ -232,6 +232,7 @@ export default {
     buttonUndo: "Vrátit zpět",
     undoAsk: "Vrátit tento záznam zpět?",
     buttonKeep: "Nechat",
+    buttonThrowAway: "Smazat",
     restoreAsk: "Vrátit tuto kopii?",
     restoreHint: "Novější záznamy zmizí.",
     pasteLabel: "Jedna zpráva s údaji",

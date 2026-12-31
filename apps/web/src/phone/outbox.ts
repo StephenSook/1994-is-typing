@@ -75,6 +75,28 @@ function exclusive(name: string, deliver: () => Promise<void>) {
   return work;
 }
 
+/** Takes entries out of the line to a shop for good, whatever became of them. An entry without a number is given as undefined. */
+export async function eraseRows(shopId: string, gone: (id: string | undefined) => boolean) {
+  const db = await open(outboxOf(shopId));
+  try {
+    await transaction(db, 'readwrite', (line, ids) => {
+      const each = (store: IDBObjectStore, idOf: (row: IDBCursorWithValue) => unknown) => {
+        const rows = store.openCursor();
+        rows.onsuccess = () => {
+          const row = rows.result;
+          if (!row) return;
+          const id = idOf(row);
+          if (gone(typeof id === 'string' ? id : undefined)) row.delete();
+          row.continue();
+        };
+      };
+      each(line, ({ value }) => (inLine(value).body as CloudJob | null)?.id);
+      each(line.transaction.objectStore('failed'), ({ value }) => ((value as FailedJob).job as CloudJob | null)?.id);
+      each(ids, ({ key }) => key);
+    });
+  } finally { db.close(); }
+}
+
 export async function openOutbox(options: Options) {
   const name = outboxOf(options.shopId);
   const db = await open(name);

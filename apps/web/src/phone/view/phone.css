@@ -169,6 +169,7 @@ input.row-value, select.row-value { width: 100%; height: 48px; border: 0; backgr
 .last span { flex: none; max-width: 60%; color: var(--muted); font-size: 0.9375rem; line-height: 1.25rem; text-align: end; }
 .last [data-key='saved'] span { color: var(--ok); }
 .last :is([data-key='refused'], [data-key='conflict'], [data-key='unsure'], [data-key='set_aside'], [data-key='dropped'], [data-key='waiting_on_phone']) span { color: var(--warn); }
+.ph .last-more { margin: 0; padding: 0 20px; }
 .ph .forget { display: block; margin: 4px 0 0; padding: 0 20px; width: 100%; min-height: 52px; color: var(--muted); font-weight: 500; text-align: start; }
 .forget-ask { margin-top: 8px; padding: 16px 20px 20px; border-top: 1px solid var(--line); }
 .forget-ask .answer-line { color: var(--muted); }

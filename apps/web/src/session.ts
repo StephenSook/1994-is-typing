@@ -164,8 +164,9 @@ export function openSession(open: () => Store = () => localStorage, now: () => n
     remember(entry: Mine) {
       return keeps(entry) && write('mine', [entry, ...mine().filter((e) => e.id !== entry.id)].filter((e, i) => i < LAST_JOBS || unsent(e)));
     },
-    /** Takes one out: it could not be kept, or its words are kept again under another number. Nothing else takes an entry away that no shop has. */
-    drop(id: string) { write('mine', mine().filter((e) => e.id !== id)); write('waiting', waiting().filter((e) => e.id !== id)); },
+    /** Takes one out: it could not be kept, its words are kept again under another number, or a person throws it away. Nothing else takes an entry
+     *  away that no shop has. False: it is still in the list. */
+    drop: (id: string) => write('waiting', waiting().filter((e) => e.id !== id)) && write('mine', mine().filter((e) => e.id !== id)),
     /** How many entries are only on this phone and still go to this shop, or to the first one there is. One that went out is not among them. */
     toGo(shopId?: string): number {
       const here = shopId ?? this.shop()?.shopId;

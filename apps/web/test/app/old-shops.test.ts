@@ -2,7 +2,11 @@
 import { expect, it, vi } from 'vitest';
 import { openSession } from '../../src/session';
 import { ID, mine } from './open-page';
-import { LATER, phone } from './real-line';
+import { openOutbox } from '../../src/phone/outbox';
+import { add } from '../phone/recorded';
+import { LATER, phone, rows } from './real-line';
+
+const LEFT = '5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e77';
 
 const names = async () => (await indexedDB.databases()).map((d) => d.name);
 const box = (shopId: string) => `1994:outbox:${shopId}`;
@@ -47,8 +51,15 @@ it('an entry that nobody answered stays through each visit until its words are k
   await vi.waitFor(() => expect(first.now.get().shopId).toBe(opened[1]));
   await first.is('busy');
   first.line.close();
+  // Something that no list shows any more was left behind in the same line.
+  const line = await openOutbox({ shopId: opened[0]!, online: false, send: () => Promise.reject(Error()), readJob: () => Promise.reject(Error()) });
+  await line.enqueue({ ...add, id: LEFT, shopId: opened[0]! });
+  line.close();
+  expect(await rows(opened[0]!)).toContain(LEFT);
   const second = open();
   await second.is('busy');
+  await vi.waitFor(async () => expect(await rows(opened[0]!)).not.toContain(LEFT));
+  expect(await rows(opened[0]!)).toContain(ID);
   expect(second.session.mine()).toMatchObject([{ id: ID, shopId: opened[0] }]);
   expect(await names()).toContain(box(opened[0]!));
   second.line.close();

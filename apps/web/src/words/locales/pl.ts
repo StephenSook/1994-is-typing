@@ -232,6 +232,7 @@ export default {
     buttonUndo: "Cofnij",
     undoAsk: "Cofnąć ten wpis?",
     buttonKeep: "Zostaw",
+    buttonThrowAway: "Usuń",
     restoreAsk: "Przywrócić tę kopię?",
     restoreHint: "Nowsze wpisy zostaną usunięte.",
     pasteLabel: "Jedna wiadomość z danymi",

@@ -227,6 +227,7 @@ export const en = {
   buttonUndo: "Undo",
   undoAsk: "Undo this entry?",
   buttonKeep: "Keep it",
+  buttonThrowAway: "Delete",
   restoreAsk: "Put this copy back?",
   restoreHint: "Newer entries are taken out.",
   pasteLabel: "One message with the details",

@@ -93,6 +93,9 @@ export function usePhone({ store, now, session, line, practise, form, program, w
   const status = entry && statusOf(now, entry.id, words, program);
   const ended = !!entry && shopEnded(now, entry);
 
+  const listed = () => { const { shopId } = store.get(); store.set({ mine: session.list(shopId), waiting: practising(store.get()) ? 0 : session.toGo(shopId) }); };
+  const throwAway = (old: string) => import('./throwAway').then((m) => m.throwAway(session, old)).then(listed)
+    .catch((error: unknown) => { console.error(error); setTrouble('didNotWork'); });
   const here = () => store.get().shopId ?? session.joined() ?? undefined;
   /** `rest` = the other numbers that these words had, when they are taken up again. `form` = they come from the form, which is empty then. */
   const post = (written: Mine, rest?: string[], form?: Draft) => {
@@ -104,11 +107,11 @@ export function usePhone({ store, now, session, line, practise, form, program, w
       session.drop(next.id);
       return setTrouble(session.lasting ? 'phoneFull' : 'practiceClosed');
     }
-    if (form?.from) session.drop(form.from);
     if (form) setDraft(EMPTY);
     numbers.start('add_another');
-    const { shopId } = store.get();
-    store.set({ mine: session.list(shopId), waiting: practising(store.get()) ? 0 : session.toGo(shopId) });
+    listed();
+    // Its words are kept now under the new number.
+    if (form?.from) void throwAway(form.from);
     setTrouble(undefined);
     setDoubt(false);
     setExample('gone');
@@ -195,6 +198,8 @@ export function usePhone({ store, now, session, line, practise, form, program, w
       // The next shop is not known yet, or it is this one.
       fresh({ ...originOf(entry), values: wordsOf(entry), unsure: [], shopId: now.link === 'ended' ? undefined : here(), from: entry.id });
     },
+    /** No shop has it, and nothing will type it in any more. So the person may throw it away, and only the person. */
+    throwAway: entry && !entry.sample && !practising(now) && (status?.key === 'dropped' || (ended && status?.key === 'unknown')) ? () => throwAway(entry.id) : undefined,
     /** An entry that no shop has is a form again, so its words are not lost. The person looks and taps Save. */
     practise(newBook?: boolean) {
       if (entry && !entry.sample && !['saved', 'undone'].includes(jobOf(now, entry.id)?.state ?? '')) fresh({ ...originOf(entry), values: wordsOf(entry), unsure: [], from: ended ? entry.id : undefined });
