@@ -282,3 +282,66 @@ it('keeps the line when the sign-in ran out, whatever code comes with it', async
   expect(await line.failed()).toEqual([]);
   line.close();
 });
+
+/** Empties the line behind the back of the outbox, as another part of the page does when a person deletes a shop. */
+async function removeRows(shopId: string) {
+  const db = await new Promise<IDBDatabase>((resolve, reject) => {
+    const request = indexedDB.open('1994:outbox:' + shopId);
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => resolve(request.result);
+  });
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction('line', 'readwrite');
+    tx.objectStore('line').clear();
+    tx.oncomplete = () => resolve();
+    tx.onabort = () => reject(tx.error);
+  });
+  db.close();
+}
+
+it.each(['failed', 'send again', 'pending read', 'answer'])('a row removed during the send does not come back: %s', async (kind) => {
+  const { job, options, send, answer, later } = setup();
+  const onChange = vi.fn();
+  const onError = vi.fn();
+  send.mockImplementationOnce(async () => {
+    if (kind === 'failed') { await removeRows(job.shopId); throw Object.assign(Error(), { status: 400, code: '42501' }); }
+    if (kind === 'pending read') { await removeRows(job.shopId); throw new SyntaxError('cut off'); }
+    if (kind === 'answer') { await removeRows(job.shopId); return answer; }
+    throw new SyntaxError('cut off');
+  });
+  options.readJob.mockImplementation(async () => {
+    await removeRows(job.shopId);
+    throw new NoSuchJob('No such job');
+  });
+  const line = await openOutbox({ ...options, onChange, onError });
+  await line.enqueue(job);
+  onChange.mockClear();
+  await line.setOnline(true);
+  expect(await line.count()).toBe(0);
+  expect(await line.failed()).toEqual([]);
+  expect(send).toHaveBeenCalledOnce();
+  expect(options.readJob).toHaveBeenCalledTimes(kind === 'send again' ? 1 : 0);
+  // The page is told that the line is empty. It gets no error and no answer for something that is gone.
+  expect(later).not.toHaveBeenCalled();
+  expect(onError).not.toHaveBeenCalled();
+  expect(onChange.mock.calls).toEqual([[0, undefined]]);
+  line.close();
+});
+
+it('the next entry still goes out when the one before it was removed', async () => {
+  const { job, options, send } = setup();
+  const line = await openOutbox(options);
+  const next = { ...job, id: crypto.randomUUID() };
+  await line.enqueue(job);
+  send.mockImplementationOnce(async () => {
+    await removeRows(job.shopId);
+    void line.enqueue(next);
+    await vi.waitFor(async () => expect(await line.count()).toBe(1));
+    throw Object.assign(Error(), { status: 400, code: '42501' });
+  });
+  await line.setOnline(true);
+  expect(send.mock.calls).toEqual([[job], [next]]);
+  expect(await line.count()).toBe(0);
+  expect(await line.failed()).toEqual([]);
+  line.close();
+});

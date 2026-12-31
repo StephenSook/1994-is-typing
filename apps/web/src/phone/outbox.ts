@@ -107,37 +107,42 @@ export async function openOutbox(options: Options) {
       if (!first || !online || closed) return;
       const result = await deliverOne(first.value, options);
       if (closed) return;
-      if ('sendAgain' in result) {
-        await transaction<undefined>(db, 'readwrite', (line, _, done) => {
-          line.put(result.sendAgain, first.key);
-          done(undefined);
-        });
-      }
-      if ('retry' in result || 'sendAgain' in result) {
-        if (online) {
-          const delay = Math.min(60000, 1000 * 2 ** failures++);
-          cancel = (options.later ?? later)(delay, () => {
-            cancel = undefined;
-            return drain().catch(report);
-          });
-        }
-        if ('retry' in result) options.onError?.(result.retry);
+      if ('retry' in result) {
+        waitAndDrain();
+        options.onError?.(result.retry);
         return;
       }
-      await transaction<undefined>(db, 'readwrite', (line, _, done) => {
-        // Remember the check across reloads. Never resend just because a read failed.
-        if ('pendingRead' in result) line.put(result, first.key);
-        else {
-          if ('failed' in result) line.transaction.objectStore('failed').add(result.failed, first.key);
-          line.delete(first.key);
-        }
-        done(undefined);
+      // The send took time. If the row is gone by now, a person deleted it or the shop ended: nothing of it may come back.
+      const kept = await transaction<boolean>(db, 'readwrite', (line, _, done) => {
+        const row = line.getKey(first.key);
+        row.onsuccess = () => {
+          if (row.result === undefined) return done(false);
+          // Remember the check across reloads. Never resend just because a read failed.
+          if ('sendAgain' in result) line.put(result.sendAgain, first.key);
+          else if ('pendingRead' in result) line.put(result, first.key);
+          else {
+            if ('failed' in result) line.transaction.objectStore('failed').add(result.failed, first.key);
+            line.delete(first.key);
+          }
+          done(true);
+        };
       });
-      if ('pendingRead' in result) continue;
+      if (kept && 'sendAgain' in result) return waitAndDrain();
+      if (kept && 'pendingRead' in result) continue;
       failures = 0;
-      if (!closed && 'failed' in result) options.onError?.(Error(result.failed.reason));
-      if (!closed && options.onChange) options.onChange(await count(), 'answer' in result ? result.answer : undefined);
+      if (closed) return;
+      if (kept && 'failed' in result) options.onError?.(Error(result.failed.reason));
+      options.onChange?.(await count(), kept && 'answer' in result ? result.answer : undefined);
     }
+  }
+
+  function waitAndDrain() {
+    if (!online) return;
+    const delay = Math.min(60000, 1000 * 2 ** failures++);
+    cancel = (options.later ?? later)(delay, () => {
+      cancel = undefined;
+      return drain().catch(report);
+    });
   }
 
   function report(error: unknown) {
