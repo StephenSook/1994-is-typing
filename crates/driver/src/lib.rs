@@ -6,6 +6,7 @@
 //! [`Action::Reopen`], the keys to the record, [`Action::ScreenVerified`].
 
 #![allow(dead_code)] // The steps that use these checks come next.
+mod page;
 mod plan;
 mod words;
 
