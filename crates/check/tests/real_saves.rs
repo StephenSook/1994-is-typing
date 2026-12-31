@@ -9,7 +9,7 @@ const NEW: usize = 977 * 120;
 
 #[test]
 fn every_real_save_is_accepted() {
-    for id in ["sccv", "alankar", "camera3", "dhpos"].into_iter().chain(FLUXO).chain(KIOSK) {
+    for id in ["sccv", "alankar", "camera3", "dhpos"].into_iter().chain(FLUXO).chain(KIOSK).chain(MARJAN) {
         let (input, parent, after) = replay(id);
         let answer = check(&input, &parent, &after, None).expect(id);
         assert_eq!(answer.receipt, input.draft);
@@ -62,7 +62,7 @@ fn refused(input: &Input, before: &BookSource, after: &BookSource) -> &'static s
 
 #[test]
 fn one_changed_byte_in_a_real_save_is_refused() {
-    for id in ["sccv", "alankar", "camera3"].into_iter().chain(FLUXO).chain(KIOSK) {
+    for id in ["sccv", "alankar", "camera3"].into_iter().chain(FLUXO).chain(KIOSK).chain(MARJAN) {
         let (input, parent, mut after) = replay(id);
         check(&input, &parent, &after, None).expect(id);
         let table = after.files.get_mut(&input.map.file).expect("table");
@@ -150,6 +150,8 @@ fn a_blank_dbf_key_still_fails() {
 const FLUXO: [&str; 5] = ["fluxo-1", "fluxo-2", "fluxo-3", "fluxo-4", "fluxo-5"];
 /// Five customers typed into Kiosk, rebuilt in 2026 from its source of 1993. The program is not in this repo.
 const KIOSK: [&str; 5] = ["kiosk-1", "kiosk-2", "kiosk-3", "kiosk-4", "kiosk-5"];
+/// Five programs typed into Marjan from the Netherlands, 1992, unchanged.
+const MARJAN: [&str; 5] = ["marjan-1", "marjan-2", "marjan-3", "marjan-4", "marjan-5"];
 
 /// The new row as bytes of the program's own file.
 fn new_row(id: &str) -> (Input, BookSource, BookSource, usize) {
@@ -265,4 +267,27 @@ fn german_customer_saved_with_umlauts() {
         }
     }
     assert_eq!(seen.into_iter().collect::<String>(), "\u{c4}\u{d6}\u{dc}\u{df}\u{e4}\u{f6}\u{fc}");
+}
+
+#[test]
+fn dutch_letters_are_kept() {
+    let mut seen = std::collections::BTreeSet::new();
+    let table = text::Table::by_name("cp437").expect("table");
+    for id in MARJAN {
+        let (input, parent, mut after) = replay(id);
+        check(&input, &parent, &after, None).expect(id);
+        let name = input.job.values().expect("values")["name"].clone();
+        let from = parent.files["PROGRAMS.DBF"].len(); // the new row starts at the old end mark, and its first byte is the delete mark
+        for (i, c) in name.chars().enumerate() {
+            let byte = table.byte(c).expect("letter");
+            assert_eq!(after.files["PROGRAMS.DBF"][from + i], byte, "{id} {c}");
+            if !c.is_ascii() {
+                seen.insert(c);
+                after.files.get_mut("PROGRAMS.DBF").expect("programs")[from + i] = b'e';
+                assert_eq!(refused(&input, &parent, &after), "key", "{id} {c}");
+                after.files.get_mut("PROGRAMS.DBF").expect("programs")[from + i] = byte;
+            }
+        }
+    }
+    assert_eq!(seen.into_iter().collect::<String>(), "\u{c4}\u{c9}\u{d6}\u{dc}\u{e0}\u{e8}\u{e9}\u{ea}\u{eb}\u{ef}\u{f6}\u{fc}\u{192}");
 }

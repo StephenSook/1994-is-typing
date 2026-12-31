@@ -1,0 +1,53 @@
+{
+  "id": "marjan",
+  "version": 1,
+  "name": "Marjan 3.50",
+  "maker": "Michel de Rooij",
+  "year": 1992,
+  "yearProof": "Its last words are \"(c) 1990,1991,1992 M.de Rooy, NL.\", and its source files carry the date 1/15/92",
+  "country": "NL",
+  "language": "nl",
+  "licence": "MIT",
+  "source": "https://github.com/michelderooij/LegacyDOS/tree/102d3598a89a950b8d8716cc696a995cf349b1a0/Marjan/350",
+  "mayShare": true,
+  "mayHost": true,
+  "mayFilm": true,
+  "start": {
+    "command": "MARJAN.EXE",
+    "dosCountry": 1,
+    "keyboard": "us",
+    "machine": "svga_s3",
+    "conf": {}
+  },
+  "typing": "scan_code",
+  "fixedFiles": {
+    "HELPIDX.NTX": "b238758505cf77d623d29cb4f52fb65fbb06815634ab0c44a73e5ce7e1ff361d",
+    "HELPTEXT.DBF": "ce8ee1c874a5bcb45d47f9a8254f012d94c0a844f85c6fbc8c76ff84d2f028f6",
+    "HELPTEXT.DBT": "c0c64bb1a00b2c94fda8ff4fa2cc7f74a5847cbd9a1044a056ed287d5759b973",
+    "MARJAN.CFG": "aff4b6a341400e596e4a9dc2b5cd93bc8c6af95f1ec3c9fd262d42b6974bbe63",
+    "MARJAN.EXE": "306efc9ded5ac5a799dcdd6415fb2f95bc85baa5c6551d4d58d57e2cd44729cf"
+  },
+  "bookFiles": [
+    "ARCNR.NTX",
+    "ARCNRS.DBF",
+    "CATEGORY.DBF",
+    "CATEGORY.NTX",
+    "DISKNR.NTX",
+    "DISKNRS.DBF",
+    "PROGCAT.NTX",
+    "PROGDISK.NTX",
+    "PROGNAME.NTX",
+    "PROGRAMS.DBF",
+    "TYPENR.NTX",
+    "TYPENRS.DBF"
+  ],
+  "tables": [
+    {
+      "file": "PROGRAMS.DBF",
+      "reader": "dbf",
+      "keyColumn": "NAME"
+    }
+  ],
+  "originalSha": "8d857dc7003a5cef67b62fe7ef000abfa50b0889fa8f21f0bdddf128777e909d",
+  "cleanBookSha": "7fc17e5b6324d25823142ed61d16ffb3e82e63f49b411f1e08e3e60d80f88339"
+}

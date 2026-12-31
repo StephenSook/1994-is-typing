@@ -1,7 +1,5 @@
 {
   "formId": "customer",
-  "programId": "kiosk",
-  "version": 1,
   "startKeys": [
     {
       "press": {
@@ -142,14 +140,11 @@
       }
     }
   ],
-  "afterSaveAnswers": [],
   "expectTitle": {
     "row": 3,
     "col": 32,
     "text": "Kundensatz"
   },
-  "screenPrint": "0000000000000000000000000000000000000000000000000000000000000000",
-  "maskedCells": [],
   "file": "KUNDEN.DAT",
   "keyColumn": "NAME",
   "openRow": {
@@ -195,6 +190,20 @@
       "note": "its own list by name, written when the program ends"
     }
   ],
+  "dangerKeys": [
+    {
+      "label": "Entf Entfernen",
+      "press": {
+        "key": "Delete"
+      }
+    }
+  ],
+  "programId": "kiosk",
+  "version": 1,
+  "afterSaveAnswers": [],
+  "screenPrint": "0000000000000000000000000000000000000000000000000000000000000000",
+  "maskedCells": [],
+  "handFixes": 5,
   "text": {
     "input": {
       "table": "cp437",
@@ -222,14 +231,5 @@
     },
     "keyboard": "us",
     "provenLetters": " &(),-/0123456789ABDEGHJKLMPSWabcdefghilmnoprstuwzÄÖÜßäöü"
-  },
-  "dangerKeys": [
-    {
-      "label": "Entf Entfernen",
-      "press": {
-        "key": "Delete"
-      }
-    }
-  ],
-  "handFixes": 5
+  }
 }
