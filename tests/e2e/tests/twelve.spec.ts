@@ -284,9 +284,7 @@ for (const [width, height] of [[1280, 800], [390, 844]] as const) {
     await page.keyboard.press('Enter');
     await expect(shop.answer).toContainText('Power is off');
     await expect(shop.answer).toContainText('Saved', { timeout: 15000 });
-    // On a phone the strip under the form has the same word. The one of this entry stands in its answer.
     await tabTo(page, 'Receipt');
-    for (let i = 0; i < 3 && !(await page.evaluate(() => document.activeElement!.matches('.checks-open'))); i++) { await page.keyboard.press('Tab'); await tabTo(page, 'Receipt'); }
     await page.keyboard.press('Enter');
     await expect(page.locator('.checks li').first()).toBeVisible();
     if (width > 700) { await tabTo(page, 'Disk drawer'); await page.keyboard.press('Enter'); }

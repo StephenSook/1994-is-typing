@@ -45,11 +45,12 @@ export function Window({ id, title, spot, width, order, room, front, asked, onFr
     onMove(id, { x: spot.x + step[0], y: spot.y + step[1] });
   };
 
+  // While a person types in the old program, Esc is a key of that program. It is then already used, and the window stays.
   return (
     <section
       ref={self} className="win" id={`win-${id}`} data-front={front || undefined} aria-label={title} tabIndex={-1}
       style={{ '--room': `${room}px`, width, zIndex: order, transform: `translate(${spot.x}px, ${spot.y}px)` } as CSSProperties} onPointerDownCapture={() => onFront(id)} onFocusCapture={() => onFront(id)}
-      onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); onClose(id); } }}
+      onKeyDown={(e) => { if (e.key === 'Escape' && !e.defaultPrevented) { e.stopPropagation(); onClose(id); } }}
     >
       {sitter}
       <div className="win-frame">

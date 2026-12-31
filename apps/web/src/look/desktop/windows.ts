@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useReducer } from 'react';
+import { useCallback, useMemo, useReducer, useRef } from 'react';
 import type { Key } from '../../words';
 import { fitCell } from '../crt/fit';
 import type { PictureName } from './pixels';
@@ -90,6 +90,7 @@ export function useWindows(width: number, height: number, rtl = false) {
   const zoom = programZoom(width, height);
   const first = useMemo(() => { const { spots, ...more } = tidy(width, height); return { ...more, spots: rtl ? turned(spots, width, zoom) : spots }; }, [width, height, zoom, rtl]);
   const [state, act] = useReducer(reduce, { moved: {}, stack: first.open });
+  const openers = useRef(new Map<WindowId, HTMLElement>());
   const spotOf = (id: WindowId) => keepIn(state.moved[id] ?? first.spots[id], widthOf(id, zoom), width, height);
   return {
     width,
@@ -101,7 +102,14 @@ export function useWindows(width: number, height: number, rtl = false) {
     asked: state.asked,
     front: state.stack.at(-1),
     spotOf,
-    open: useCallback((id: WindowId) => act({ do: 'open', id }), []),
+    open: useCallback((id: WindowId) => {
+      const from = document.activeElement;
+      if (from instanceof HTMLElement && from !== document.body) openers.current.set(id, from);
+      else openers.current.delete(id);
+      act({ do: 'open', id });
+    }, []),
+    /** What had the keyboard when a person opened this window. */
+    openerOf: useCallback((id: WindowId) => openers.current.get(id), []),
     close: useCallback((id: WindowId) => act({ do: 'close', id }), []),
     toFront: useCallback((id: WindowId) => act({ do: 'front', id }), []),
     move: useCallback((id: WindowId, to: Spot) => act({ do: 'move', id, to }), []),

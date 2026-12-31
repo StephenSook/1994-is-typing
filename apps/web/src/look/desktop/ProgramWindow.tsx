@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import type { OldScreenProps, OldScreenView } from '../crt';
 import { OldComputer } from '../../desk/OldComputer';
 import { OldKeys } from '../../desk/OldKeys';
@@ -14,6 +15,13 @@ export function ProgramWindow({ state, zoom, onView }: { state: DeskState; zoom?
   const offered = useOffer(state);
   const keyboard = now.page?.keyboard;
   const mine = keyboard?.holder === 'person' && keyboard.mine;
+  const take = useRef<HTMLButtonElement>(null);
+  const had = useRef(mine);
+  // The keys go away when the old keyboard is given back. If they had the focus, it goes to the button that stands there now.
+  useEffect(() => {
+    if (had.current && !mine && (!document.activeElement || document.activeElement === document.body)) take.current?.focus();
+    had.current = mine;
+  }, [mine]);
   const bytes = machine === 'on' && now.sees ? now.page?.bytes : undefined;
   const jobs = [...(now.page?.jobs.values() ?? [])];
   // While nothing runs the changed file says more than "nothing to type". The words stay for people who listen.
@@ -26,7 +34,7 @@ export function ProgramWindow({ state, zoom, onView }: { state: DeskState; zoom?
         <div className="program-foot">
           <p role="status" className={rests ? 'sr-only' : undefined}>{whatNow(state, t)}</p>
           {machine === 'on' && now.sees && (rests || !bytes) && <ByteStrip bytes={bytes} table={form.text.storage.table} />}
-          {act.take && <button type="button" className="win-button" onClick={act.take}>{t('buttonTake')}</button>}
+          {act.take && <button type="button" ref={take} className="win-button" onClick={act.take}>{t('buttonTake')}</button>}
         </div>
       )}
     </div>
