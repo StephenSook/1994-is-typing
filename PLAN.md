@@ -185,7 +185,7 @@ Each one answers a question we'd otherwise guess. Results go in `docs/spikes/<id
 | W4 | Right to left | `crates/text/src/order.rs`, phone layout | **Stephen**, Claude the Rust half | 🟡 | W1, W3 | The phone turns around. The old screen never does | Started Wed Dec 30, 11:19 PM EST. |
 | W5 | Real old programs from other countries | `programs/` | Claude | 🟡 | W1, 6 | 5 of 5 records per language: typed, seen, stored, reopened | Thu Dec 31, 4:27 AM EST: Portuguese, German and Dutch 5 of 5 each, also by the real checker. Persian not run, licence not clear. Kiosk and Marjan are not in the repo: docs/spikes/w5.md |
 | W6 | **Machines near the shop** | `functions/template.yaml`, `docs/regions.md` | **Deem** | ⬜ | 8b | One real checked save in each region we name |  |
-| W7 | Japanese, one test | `docs/spikes/cjk.md` | Claude | ⬜ | Gate B | One line read, one word typed. If not, the page says so |  |
+| W7 | Japanese, one test | `docs/spikes/cjk.md` | Claude | ✅ | Gate B | One line read, one word typed. If not, the page says so | Started Thu Dec 31, 5:37 PM EST. Done Thu Dec 31, 5:37 PM EST: One line read and one word typed in a Japanese text editor of 1993, 4 of 4 starts, docs/spikes/cjk.md. No shop program tried, not supported in the product. |
 
 ### Phase 5: the look (Thu Dec 31 to Sun Jan 10)
 
@@ -304,13 +304,18 @@ None yet.
 
 ## Open Questions
 
-- [ ] **Q1:** Deem, what would you change in `packages/contract/` or `docs/plan/DATABASE.md`? Needs **Deem**, before he writes the first migration
-  - **Deem, Dec 31:** read, OK, with these points. Needs **Stephen**, a yes or no to each:
+- [x] **Q1:** Deem, what would you change in `packages/contract/` or `docs/plan/DATABASE.md`? Needs **Deem**, before he writes the first migration
+  - **Deem, Dec 31:** read, OK, with these points. All five are answered below each one:
   - **Q1a, blocks the first save (7a):** the phone sends no customer number (`code`), as settled in point 44. `crates/check/src/typed.rs` refuses an add when a box of the map is missing, and `programs/sccv/map.json` has `code` as a box. Can the checker let the box of the key column be missing, and take the number from the new row?
+    - **Stephen, Dec 31: yes.** Only the box of the key column may be missing, and only on an add. Every other missing box is refused as today. In work on our side, in `crates/check`. You can build on it.
   - **Q1b, CONTRACT:** `RecordRow.rev` is 1 or more, but the 22 starting records belong to revision 0. Can it be 0 or more?
+    - **Stephen, Dec 31: yes.** 0 or more. `rowVersion` stays 1 or more. In work on our side, in both languages.
   - **Q1c:** point 51 says the runner has no way out to the internet, but it has to call the Data API. Proposal: only the runner's own user may go out. The emulator runs as another user with no network. The test `emulator_cannot_reach_internet_or_secret` stays.
+    - **Stephen, Dec 31: yes.** Only the runner's own user, and only to the addresses it needs. Point 51 gets the new words.
   - **Q1d:** `take_keyboard`, `restore_copy`, `preview_undo`, `pause_line` and `resume_line` do not say which shop. They get an optional `shop_id`, so today's calls keep working. A person in two shops has to send it.
+    - **Stephen, Dec 31: yes.** Optional `shop_id` in all five.
   - **Q1e, for row 17:** `crates/check` answers "unsupported job" to an undo. It needs the undo check by Thu Jan 7.
+    - **Stephen, Dec 31: yes.** We build the undo check by Thu Jan 7.
 - [ ] **Q2:** Which hours can each of you not work before Jan 13? Needs **Stephen**
   - **Deem:** off the evening of Dec 31 and on Jan 1, busy on weekdays in the day, free otherwise
 - [x] **Q3:** Whose phone rings for the second alarm (row 26)? **Deem's.** Yes from Deem, Dec 31
