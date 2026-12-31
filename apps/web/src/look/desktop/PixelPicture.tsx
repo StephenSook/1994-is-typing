@@ -1,7 +1,7 @@
 import { rowsOf, type PictureName } from './pixels';
 
 const COLOURS: Record<string, string> = {
-  '#': 'var(--pic-ink, #12263f)', w: 'var(--pic-paper, #fdfdfa)', g: '#a9adab', b: '#0000aa', r: '#aa0000', y: '#ffe23d', k: 'var(--cat-light, #3a3d42)', p: '#c9807d',
+  '#': 'var(--pic-ink, #12263f)', w: 'var(--pic-paper, #fdfdfa)', g: '#a9adab', b: '#0000aa', r: '#aa0000', y: '#ffe23d', k: 'var(--cat-light, #3a3d42)', p: '#c9807d', d: '#12263f',
 };
 
 /** One path for each colour, so a whole icon is only a few shapes. */
