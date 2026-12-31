@@ -113,6 +113,8 @@ def empty_box(w, h):
 def build():
     low, named = tables()
     needed = sorted(set(low + "⌂" + "".join(map(chr, range(32, 127))) + "".join(t["high"] + "".join(t.get("other", {}).values()) for t in named.values())) - {NONE})
+    # Append Arabic so a cached picture still has the other letters in the same cells.
+    needed.sort(key=lambda c: "\u0600" <= c <= "\u06ff" or "\ufe70" <= c <= "\ufeff")
     files, have = {}, None
     for w, h in SIZES:
         font, drawn = spleen(w, h), own(w, h)
