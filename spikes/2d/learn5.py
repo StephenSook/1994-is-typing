@@ -14,7 +14,13 @@ No rule here names a program, one of its words, or a place on its screen.
   R7  Cells that change while no key is pressed (a clock) are not looked at.
   R9  (version 2) Printed marks inside a box, like / - ( ) . ' are part of it: 12/03/94 is one box and not three.
   R10 (version 2) Borrow first from the column whose name starts most like the label.
+  R11 (version 3) A row of answers with a save word in it, like [Save] [Change]: go to that word and press Enter, or press its first letter.
+  R12 (version 3) A box that shows a date mask gets a made-up date. A value that left no mark in the box is not an answer.
   R8  Back in a box we had before: the form is full. Stop, so that one copy makes one record.
+
+What it writes down: its own made-up values. For a value from the old records or one that stood in the box, only the kind
+and the length. For the screen, only labels with such values taken out, and words from the fixed lists below.
+Old records can hold real people.
 """
 import json, os, re, struct, sys, time, unicodedata
 from multiprocessing import Pool
@@ -22,13 +28,14 @@ from multiprocessing import Pool
 from find7 import P, press
 from lib import Dos, sync_playwright
 
-VERSION = 2
+VERSION = 3
 FILL = 150  # seconds for filling one form
 ENDS = [[], ["S"], ["F2"], ["Y"], ["X"], ["shown1"], ["shown2"], ["shown3"]]
 YES_NO = re.compile(r"[(\[]\s*(\w)\s*/\s*(\w)\s*[)\]]")
 KEY_NAME = r"F\d{1,2}|PgDn|End|Ins|Enter|Invio|Return"
 SHOWN = [re.compile(rf"([^\W\d_]{{2,}})\s*[<(\[]\s*({KEY_NAME})\s*[>)\]]", re.I), re.compile(rf"\b({KEY_NAME})\b[>)\]]?\s*[-=:]\s*([^\W\d_]{{2,}})", re.I)]
 SAVE = re.compile(r"^(ok|sav|salv|grav|conf|regis|guard|enreg|speich|accep|accet|acept|valid|fine|end|done|post)", re.I)
+PICK = re.compile(r"^(ok|sav|salv|grav|confir|regis|guard|enreg|speich|accep|accet|acept)", re.I)
 LIST = re.compile(r"^(look|list|elenc|cerc|busc|proc|sear|find|selec|selez|scel|esco|pick|choo|tabel)", re.I)
 NEVER = re.compile(r"^(esc|esci|exit|quit|sai|usci|abort|aband|annul|cancel|canc|del|dele|elim|exclu|apag|borra|clear|purge|print|stamp|imprim|help|aiuto|ajuda|ayuda|calc|space|espa|close|chiud|fech)", re.I)
 NO = re.compile(r"inv[aá]lid|\berro|error|not found|n[aã]o |non |errat", re.I)
@@ -95,9 +102,16 @@ def keys_shown(lines):
     return list(dict.fromkeys((w, name(k)) for w, k in got if not NEVER.match(w)))
 
 
+def scrub(text, old):
+    """Take every old value out of a label."""
+    for v in sorted((v for v in old if len(v) >= 3 and v in text), key=len, reverse=True):
+        text = text.replace(v, "[old]")
+    return text
+
+
 class Copy:
     def __init__(self, d):
-        self.d, self.idle = d, set()
+        self.d, self.idle, self.old = d, set(), set()
 
     def look(self):
         lines = self.d.settle(4, 0.07)
@@ -148,6 +162,27 @@ def window(now, before):
     return len(rows) >= 3 and differ(now, before) >= 40
 
 
+def answers(c, now, before):
+    """R11. A row of words that was not on the form, with a save word in it. Returns True when that word was chosen."""
+    for n, (a, b) in enumerate(zip(now[0], before[0])):
+        words = [(m.start(), m.end(), m[0]) for m in re.finditer(r"[^\W\d_]{2,}", a) if a != b and m[0] not in b]
+        good = next((w for w in words if PICK.match(w[2])), None)
+        if not good or len(words) < 2:
+            continue
+        for _ in range(6):
+            row, col = c.d.p.cursor()
+            on = next((w for w in words if row == n and w[0] - 1 <= col <= w[1]), None)
+            if on is None:
+                c.d.key(plain(good[2])[0])
+                return True
+            if on[2] == good[2]:
+                c.d.key("ENTER")
+                return True
+            c.d.key("RIGHT" if col < good[0] else "LEFT")
+            time.sleep(0.1)
+    return False
+
+
 def label(line, col):
     return re.split(r"[:.]{1,}\s*[^:.]*$", line[:col])[0][-16:].strip(" │║|") or "box"
 
@@ -160,12 +195,14 @@ def one_box(c, T, cp, i, trace):
     held = held if re.search(r"\w", held) else ""
     line = before[0][at[0]] if at[0] < 25 else " " * 80
     typed, wide = c.put(probe(i), at, line)
+    most = wide
     after = c.look()
-    name = label(before[0][at[0]], at[1]) if at[0] < 25 else "box"
+    name = scrub(label(before[0][at[0]], at[1]), c.old) if at[0] < 25 else "box"
+    date = [("010180", "date")] if re.match(r"[ \d]{2}/[ \d]{2}/[ \d]{2}", line[at[1] :]) else []
 
     def left():
         now = c.look()
-        if inside(now[2], at, wide):
+        if inside(now[2], at, most):
             d.key("ENTER")
             now = c.look()
         if window(now, before) and not inside(now[2], at, 16):  # a list, or a new page
@@ -174,19 +211,23 @@ def one_box(c, T, cp, i, trace):
             d.key("ENTER")
             now = c.look()
             return "yes" if not inside(now[2], at, 16) and not any(NO.search(a) and a != b for a, b in zip(now[0], before[0])) else "no"
-        return "no" if inside(now[2], at, wide) else "yes"
+        return "no" if inside(now[2], at, most) else "yes"
 
     shown = any(ch in "".join(after[0])[at[0] * 80 + at[1] : at[0] * 80 + at[1] + 14] for ch in typed)
     if shown or not inside(after[2], at, wide):
         if left() != "no":
             return name, typed, "ours"
-    tries = [(held, "kept")] * bool(held) + [(v, "borrowed") for v in borrow(T, name, cp)] + [("", "empty")] + [(chr(65 + n), "letter") for n in range(26)]
+    tries = date + [(held, "kept")] * bool(held) + [(v, "borrowed") for v in borrow(T, name, cp)] + [("", "empty")] + [(chr(65 + n), "letter") for n in range(26)]
     for value, how in tries:
         for _ in range(3):
             d.key("HOME")
         for _ in range(16):
             d.key("DEL")
         typed, wide = c.put(value, at, line)
+        most = max(most, wide)
+        mark = "".join(c.look()[0])[at[0] * 80 + at[1] :][:20]
+        if value and how != "letter" and inside(c.d.p.cursor(), at, 0) and not any(ch in mark.upper() for ch in typed.upper()):
+            continue
         if value and how == "letter" and inside(d.p.cursor(), at, 0) and before[0] == c.look()[0]:
             continue  # it did not take the letter
         if left() != "no":
@@ -207,6 +248,8 @@ def fill(c, T, cp, t0):
     boxes, seen, start, i, answered, trace = [], [], c.look(), 0, [], []
     while time.time() - t0 < FILL and i < 34:
         now = c.look()
+        if boxes and answers(c, now, start):
+            return boxes, trace + ["chose the save word of a row"], start
         y = question(now, start)
         if y and answered[-2:] != [y, y]:
             c.d.key(y)
@@ -225,7 +268,8 @@ def fill(c, T, cp, t0):
         i += 1
         if got is None:
             return boxes, trace, start
-        boxes.append(dict(label=got[0], at=now[2], value=got[1], how=got[2]))
+        own = got[2] in ("ours", "letter", "date")
+        boxes.append(dict(label=got[0], at=now[2], how=got[2], **(dict(value=got[1]) if own else dict(letters=len(got[1])))))
     return boxes, trace + ["time"], start
 
 
@@ -245,6 +289,7 @@ def run(a):
                 press(d, [add])
             c.find_clock()
             form = c.look()
+            c.old = {v.decode(cp, "replace").strip() for _, rows in T.values() for _, r in rows for v in r.values()}
             offers = sorted(keys_shown(form[0]), key=lambda x: (not SAVE.match(x[0]), bool(LIST.match(x[0]))))
             offers = [k for k in dict.fromkeys(k for _, k in offers) if k in ("F1", "F2", "F3", "F4", "F5", "F10", "PGDN", "END", "ENTER")]
             keys = save
@@ -255,9 +300,8 @@ def run(a):
                 keys = [offers[n]]
             boxes, trace, _ = fill(c, T, cp, t0)
             end = c.look()
-            if len(boxes) >= 2:  # a choice or a question may stand open now
-                words = [m for l, o in zip(end[0], form[0]) if l != o for m in re.findall(r"[^\W\d_]{4,}", l)]
-                trace.append("words at the end " + str(words[-4:]))
+            fixed = [w for l, o in zip(end[0], form[0]) if l != o for w in re.findall(r"[^\W\d_]{2,}", l) if PICK.match(w)]
+            trace.append(f"at the end: question {bool(question(end, form))}, save words {[scrub(w, c.old) for w in fixed][:4]}")
             press(d, keys or ["ENTER"])
             y = question(c.look(), form)
             if y:
@@ -272,7 +316,7 @@ def run(a):
             hit = found(files, got, [b["value"] for b in boxes if b["how"] == "ours" and len(b["value"]) >= 3])
             return dict(add=add, save=keys, asked=copy, hit=hit, boxes=boxes, trace=trace, t=round(time.time() - t0))
     except Exception as e:
-        return dict(add=add, save=save, asked=copy, err=f"{type(e).__name__} {e}"[:200], t=round(time.time() - t0))
+        return dict(add=add, save=save, asked=copy, err=f"{type(e).__name__} in line {e.__traceback__.tb_lineno}", t=round(time.time() - t0))
 
 
 def found(files, got, typed):
@@ -284,7 +328,7 @@ def found(files, got, typed):
     for f, (_, rows) in now.items():
         was = old.get(f, (None, []))[1]
         for alive, r in rows[len(was) :]:
-            where = {k: v.decode("ascii", "replace").strip() for k, v in r.items() if any(t.encode() in v for t in typed)}
+            where = {k: next(t for t in typed if t.encode() in v) for k, v in r.items() if any(t.encode() in v for t in typed)}
             if where and (best is None or (alive, len(where)) > (best["alive"], len(best["columns"]))):
                 best = dict(file=f, alive=alive, columns=where, rows=[len(was), len(rows)], old_same=rows[: len(was)] == was)
     return best
