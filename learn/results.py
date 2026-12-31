@@ -1,6 +1,10 @@
 """Writes docs/results/finder.json from the private reports of the learner. It counts, and it judges nothing.
 
-    python3 -B learn/results.py <runs.json>
+    python3 -B learn/results.py <runs.json> [--after <finder.json>]
+
+With --after the runs come behind the ones that this older result file lists, and the old lines stay as they are. So nobody has to keep
+or read the private reports of runs that are counted already.
+
 
 runs.json lists every run in its order, also the ones that broke: {program, folder or null, changed, why, commit, round}. `round` stands
 only at the runs of a full round, where nothing changed between the runs. `why` is written by
@@ -14,7 +18,8 @@ from compare import compare
 
 REPO = pathlib.Path(__file__).resolve().parents[1]
 PRODUCT, MADE_ON, SEALED = ["sccv", "alankar", "camera3", "dhpos"], ["sccv", "alankar", "camera3"], ["signa"]
-PRACTICE = {"chessclub": "it was the blind test once, and then the learner was repaired while we looked at it", "own-club": "our own small program, made to repeat the faults of that test"}
+PRACTICE = {"chessclub": "it was the blind test once, and then the learner was repaired while we looked at it", "own-club": "our own small program, made to repeat the faults of that test",
+            "own-boats": "our second small program, with ordinary things that a careful typing gate can take for a danger"}
 
 
 def load(p):
@@ -40,7 +45,7 @@ def numbers(run):
         # A report from before the refusal had its own proof says only that the record was not saved.
         b = bad[0]
         row = ", and an unfinished row without that value stayed in the file" if b.get("rowInTheFile") else ""
-        said = "saved, and that is wrong" if b["saved"] else "not saved, and this older report does not say who refused it" if "refused" not in b else f"{'refused' if b['refused'] else 'not tested'}: {b['how']}{row}"
+        said = "saved, and that is wrong" if b["saved"] else OLDER if "refused" not in b else f"{'refused' if b['refused'] else 'not tested'}: {b['how']}{row}"
     return dict(published=r["published"], why=run["why"], saved=count("test"), unseen=count("unseen"), badRecord=said if bad else None, longestGapMs=r.get("longestGapMs"),
                 boxes=dict(found=len(r["boxes"]), withColumn=sum(bool(b["column"]) for b in r["boxes"]), leftAlone=len(r["leftAlone"])),
                 understood=u and dict(bytes=u["bytes"], of=u["of"], unknown=[[x["at"], x["len"]] for x in u["unknown"]]), copies=r["copies"], seconds=r["seconds"], asks=r["ask"] and kind_of(r["ask"]["about"]),
@@ -73,8 +78,24 @@ def again(mine):
     return [dict(commit=c, passed=f"{sum(p)} of {len(p)}") for c, p in got.items()]
 
 
-def program(name, runs):
+OLDER = "not saved, and this older report does not say who refused it"
+
+
+def before(name, old):
+    """What an older result file says about a program. Its reports kept no proof of a refusal, so the word goes."""
+    found = next((p for k in ("product", "evaluation", "practice") for p in (old or {}).get(k, []) if p["program"] == name and p.get("runs")), None)
+    if found:
+        for k in ("firstTry", "firstRunThatEnded", "final"):
+            if found[k].get("badRecord") == "refused or flagged":
+                found[k]["badRecord"] = OLDER
+    return found
+
+
+def program(name, runs, old=None):
+    old = before(name, old)
     mine = [r for r in runs if r["program"] == name]
+    if not mine and old:
+        return {k: v for k, v in old.items() if k != "role"}
     if not mine:
         return dict(program=name, published=False, why="never run")
     last = pathlib.Path(mine[-1]["folder"] or "none")
@@ -82,17 +103,21 @@ def program(name, runs):
     out = share(last, name) if done and hand and numbers(mine[-1])["published"] else dict(shared=False, fieldsNotProven=[])
     # The untouched first try is the very first run, also when it broke on a fault of our own. Beside it stands the first run that came to an end.
     whole = next((r for r in mine if r["folder"]), mine[0])
-    return dict(program=name, published=numbers(mine[-1])["published"], again=again(mine), firstTry=numbers(mine[0]), firstRunThatEnded=numbers(whole), final=numbers(mine[-1]), runs=[dict(run=n, changed=r["changed"], commit=r.get("commit"), **{k: numbers(r)[k] for k in ("published", "saved", "unseen", "why")}) for n, r in enumerate(mine, 1)],
+    first = (old["firstTry"], old["firstRunThatEnded"]) if old else (numbers(mine[0]), numbers(whole))
+    lines = old["runs"] if old else []
+    lines = lines + [dict(run=n, changed=r["changed"], commit=r.get("commit"), **{k: numbers(r)[k] for k in ("published", "saved", "unseen", "why")}) for n, r in enumerate(mine, len(lines) + 1)]
+    return dict(program=name, published=numbers(mine[-1])["published"], again=(old["again"] if old else []) + again(mine), firstTry=first[0], firstRunThatEnded=first[1], final=numbers(mine[-1]), runs=lines,
                 share=out, againstHand=against(done, hand, out["shared"]) if done and hand else dict(why="no map was learned" if hand else "nobody made a map by hand"))
 
 
 def main():
     runs = json.loads(pathlib.Path(sys.argv[1]).read_text("utf8"))
-    lists = dict(product=[program(p, runs) for p in PRODUCT], evaluation=[dict(program(p, runs), role="the script was made on this one" if p in MADE_ON else "sealed until the blind test of spike 2d") for p in MADE_ON + SEALED])
+    old = json.loads(pathlib.Path(sys.argv[3]).read_text("utf8")) if sys.argv[2:3] == ["--after"] else None
+    lists = dict(product=[program(p, runs, old) for p in PRODUCT], evaluation=[dict(program(p, runs, old), role="the script was made on this one" if p in MADE_ON else "sealed until the blind test of spike 2d") for p in MADE_ON + SEALED])
     good = lambda some: f"{sum(p['published'] for p in some)} of {len(some)}"
     out = dict(published={k: good(v) for k, v in lists.items()}, notPublished={k: [dict(program=p["program"], why=p["final"]["why"]) for p in v if not p["published"]] for k, v in lists.items()},
                answerKey="The learner gets a copy of files/ and book/ only. Files called map, form, corrections, found or manifest are taken out of the copy, and the process ends when it opens one of them under programs/. The comparison below was made by another script after the last run. The person who wrote the learner had read the maps.",
-               **lists, practice=[dict(program(p, runs), role=role) for p, role in PRACTICE.items() if any(r["program"] == p for r in runs)])
+               **lists, practice=[dict(program(p, runs, old), role=role) for p, role in PRACTICE.items() if before(p, old) or any(r["program"] == p for r in runs)])
     to = REPO / "docs/results/finder.json"
     to.parent.mkdir(parents=True, exist_ok=True)
     to.write_text(json.dumps(out, ensure_ascii=False, indent=1) + "\n", "utf8")

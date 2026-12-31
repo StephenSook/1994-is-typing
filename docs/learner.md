@@ -51,13 +51,17 @@ Some programs ask for a name before they show a record. Then `--show` names the 
 3. One ending in each copy. An ending counts only when one new living row is in the file. Two rows mean that a key after the save made one too many, so fewer keys get a try in fresh copies.
 4. One key less in each copy, until the record does not land any more. Two copies must agree before a key goes.
 5. One box changes in each copy. This shows which column belongs to the box.
-6. Letters: only a letter that was typed, shown and stored may be typed for a person later.
+6. Letters: only a letter that was typed, shown and stored may be typed for a person later. A letter that a box changes is left out, and the others get another try.
 7. A new start of the program. The record must stand on the screen again.
 8. Five test records and one bad record. Then five more records, made after the map is fixed.
 
 The record needs one column that names it. A number that the program gives out itself comes first, because nobody typed it. Then comes a typed column. A name is a weak choice, because two people can have the same one.
 
-A form is published only when all ten records land and the bad one is refused or flagged.
+A form is published only when all ten records land and the bad one is refused.
+
+The refusal has its own proof. The wrong value must have gone into its own box. Then the box did not take it, or the program stayed there, or our check found no such record in the file. A run that stopped somewhere else, or broke, proves nothing. The report keeps the reason, like `its box did not take letter 1 of 5`.
+
+A row with only some of the typed values is not called a record. It helps to find the way, and the checker decides.
 
 ## Saved
 
@@ -80,9 +84,41 @@ Text goes only into a proven box of the form. The lit line of a menu looks like 
 - After a file changed, the place must have been in the form from its first moment.
 - When words stand in the place, the cursor must walk inside them. The bar of a menu jumps.
 
-Then the first letter goes in alone. It must show in the place, and nothing else may change. Only then the rest follows. Without proof nothing is sent, and the form ends there.
+- No words in front of the place ask for a choice, no list of keyed lines like `2. Delete` stands on the screen, and no open question. The colour of these words does not matter. A keyed line counts as a box of the form only when a real box stands behind its words.
+- The first letter must not be the letter of a dangerous line, like the `D` of `D. Delete all`.
 
-The gate knows no meaning. It cannot tell a menu that it never saw, with an empty lit place and no words that ask for a choice, from a box. There one letter can go in.
+Without proof nothing is sent, and the form ends there.
+
+### One rule for each letter
+
+Each letter goes in only after the whole screen was compared with the one that the gate said yes to, box included. After each letter the box must show exactly what was typed so far, as typed or in capitals, or the text stops.
+
+- Fill, printed marks and the zeros of a number do not count. An old value may still stand behind the letters.
+- Beside the box only a number may change, like a sum that runs along. The digits and marks of a clock may change too. A letter never may.
+- Enter and the keys that empty a box follow the same rule.
+- A letter that does nothing gets one second try, because a key can be lost. Then the text stops.
+- When the program does not take a key at all, the key is taken back, counts for nothing, and the run stops. It is not sent again.
+- A box in `--show` that holds a value of the record needs the same proof. Only a text that a person wrote on the command line goes in on the way to the form.
+
+### The small gap
+
+The emulator is held still while the screen is compared and the key goes into its keyboard buffer. Until the old program takes the key, the emulator runs only in short moments of about half a millisecond, with a held look between them. When the screen changes first, the key is taken back.
+
+One gap stays: within one such moment the program can draw something new and take the key. Each report holds the longest moment as `longestGapMs`, and [finder.json](results/finder.json) holds it for the last run of each program. We do not claim that the gap is closed.
+
+The buffer cannot tell a key that was read from one that the program threw away.
+
+### What the gate leaves out on purpose
+
+The gate knows no meaning. It cannot tell a menu that it never saw, with an empty lit place and no words that ask for a choice or name a key, from a box. There one letter can go in.
+
+Some honest forms stay closed, because a repair would make the gate weaker:
+
+- A form that writes a file after the first boxes and then draws new ones. Nobody can tell them from the screen after a save.
+- A yes or no as the last box, and a label with a question mark, like `Paid?`. They look like a last question.
+- A form beside two or more keyed lines, and a value whose first letter starts a dangerous line on the same screen.
+- A box where letters blink.
+- A date with `-` or `.` in a date column. The checker and the map know only `/`.
 
 ## Private first
 
@@ -121,6 +157,6 @@ When one text is not proven, nothing goes out. The step names the field and not 
 - It wants all values of a record on one screen, in the places of the form. When a program shows them on two screens or in other places, the learner writes no form.
 - It does not make up the layout of a file that is not dBase.
 
-## A program of our own
+## Two programs of our own
 
-`learn/own/club.asm` is a small old-style program with made-up members. `python3 -B learn/own/own.py <folder outside the repo>` builds it and runs the learner on it. It is for work on the learner and says nothing about a real program.
+`learn/own/club.asm` is a small old-style program with made-up members. `learn/own/boats.asm` is a second one, with ordinary things that a careful gate can take for a danger. `python3 -B learn/own/own.py club <folder outside the repo>` builds the first and runs the learner on it, and `boats` does the same with the second. They are for work on the learner and say nothing about a real program.
