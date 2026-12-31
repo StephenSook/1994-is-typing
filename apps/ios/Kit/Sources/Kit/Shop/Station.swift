@@ -44,8 +44,10 @@ public struct Found: Sendable, Equatable, Identifiable {
   public private(set) var phone = PhoneState()
   /// Entries that the shop refused to take at all, with its code. They were never typed.
   public private(set) var failed: [String: String] = [:]
-  /// Entries that are only on this phone.
+  /// Entries that never left this phone.
   public private(set) var waiting = 0
+  /// These, and the ones that went out and have no answer yet. As long as there is one, the line has something to do.
+  public private(set) var unanswered = 0
   /// Those of them that stand in the line of this shop, each with how far it is.
   private var line: [String: Step] = [:]
   /// Entries that are in no line yet.
@@ -489,7 +491,7 @@ public struct Found: Sendable, Equatable, Identifiable {
         return entry
       }
       (failed, line, loose) = (kept.failed, kept.line, Set(kept.unsent.map(\.id)))
-      waiting = kept.unsent.count + kept.places
+      (waiting, unanswered) = (kept.unsent.count + kept.fresh, kept.unsent.count + kept.places)
       phone.waiting = waiting
       unasked = joined ? kept.unsent.count { $0.shopId == nil } : 0
     } catch { onError(error) }
@@ -740,8 +742,9 @@ public struct Found: Sendable, Equatable, Identifiable {
     }
     page.jobs[id] = job
     var phone = phone
-    // The others wait on this phone, and this one does not: the shop has spoken about it.
-    if line[id] == nil, entry?.last != nil { phone.waiting = 0 }
+    let went = line[id]?.wentOut == true
+    // The others wait on this phone. This one does not when it went out, or when the shop has spoken about it.
+    if went || line[id] == nil && entry?.last != nil { phone.waiting = 0 }
     func say(_ name: Status.Name, asks: Bool = false, sent: Bool = false) -> Said { Said(status: Status(name: name, offline: phone.offline, waiting: phone.waiting), why: link == .ended ? .ended : nil, asks: asks, sent: sent) }
     let settled = (job ?? before?.0)?.state.isSettled == true, over = link == .ended
     // The shop calls it saved, and its receipt does not hold these words.
@@ -750,10 +753,11 @@ public struct Found: Sendable, Equatable, Identifiable {
     if !settled, job == nil, before == nil, entry != nil, line[id] == nil, !loose.contains(id) { return say(.unsure, asks: !over, sent: true) } // asked for, and the answer got lost
     if !settled, over {
       // An entry that went out can stand in the file, also when nobody can be asked any more.
-      if job != nil || before != nil || line[id].map({ !$0.maySend }) == true { return say(.unsure) }
+      if job != nil || before != nil || went { return say(.unsure) }
       if line[id] != nil || entry?.shopId != nil { return say(.dropped) }
     }
-    if !settled, job == nil, line[id] == .ask { return say(.unsure, asks: true, sent: true) }
+    // It went out and no answer came. While that answer can still come there is nothing for the person to do.
+    if !settled, job == nil, before == nil, went, phone.machine != .old_app { return say(.unsure, asks: line[id] != .sent, sent: true) }
     let status = says(page, id, phone)
     if let before, over || [.refreshing, .offline, .idle].contains(status.name) {
       // What was known is shown with its time, and never as the present state.
