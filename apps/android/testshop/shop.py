@@ -20,7 +20,7 @@ START = {
     "speed": 0.03,       # seconds for one letter
     "ahead": 2,          # how many are before a job that stays waiting
     "door": "aws",       # aws practice off old_app starting ended
-    "net": "good",       # good down unclear (it is done, but the answer is lost) garbled (done, but nobody can read the answer) slow
+    "net": "good",       # good down refuse (no job is taken, and it says so) unclear (it is done, but the answer is lost) garbled (done, but nobody can read the answer) slow
     "slow": 2.0,         # seconds that every answer takes when net is slow
     "stop_at": None,     # the box where a job in mode typing or power stands still
     "stop_after": 6,     # after so many letters
@@ -258,6 +258,7 @@ async def client(reader, writer):
                 if control["net"] == "down": return
                 if path == "/door": status, answer = door(next((s for s in shops.values() if s.id == data["shopId"] and s.key == data.get("guestCredential")), None))
                 elif path == "/wake": status, answer = 200, {"state": "on"}
+                elif control["net"] == "refuse" and path.endswith("_job") and "job" in data: status, answer = 400, {"code": "23514"}
                 elif path.startswith("/rest/rpc/"): status, answer = rpc(path[10:], data)
                 else: status, answer = 404, {}
                 if control["net"] == "slow": await asyncio.sleep(control["slow"])

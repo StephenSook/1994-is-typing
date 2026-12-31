@@ -314,13 +314,11 @@ class WayTest {
         val seen = typing1994.contract.RecordRow(41, parts.form.id, "7", 3, "a".repeat(64), mapOf("name" to "OLD NAME", "city" to "CAMPINAS"), "c".repeat(64))
         rule.runOnUiThread {
             parts.phone.open(Found(seen, now.shopId!!)); parts.phone.change("name", WHO)
-            shop.set("""{"net":"down"}""")
+            shop.set("""{"net":"refuse"}""")
             assertTrue(parts.phone.save(Words(rule.activity).reader))
             val entry = now.mine.single { it.id == parts.phone.shown }
             parts.phone.changeIt(entry)
             assertEquals("it can still be typed in, so its words are not used twice", entry.id, parts.phone.shown)
-            parts.db.store(now.shopId!!).run { while (true) fail((first() ?: break).n, "23514") }
-            parts.line.look()
         }
         rule.until("refused") { now.mine.single().id in now.failed }
         rule.runOnUiThread {
