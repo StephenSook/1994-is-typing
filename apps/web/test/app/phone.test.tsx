@@ -260,7 +260,8 @@ it('of an old record only the changed boxes go out', async () => {
 it.each(['refused by the old program', 'refused by the shop', 'after a reload'])('"Change it" after a refused change is still a change of that record: %s', async (how) => {
   const shopId = '5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e01';
   const row = { rev: 1, formId: customer.id, key: '923', rowVersion: 4, hash: 'a'.repeat(64), copy: 'a'.repeat(64), values: { name: 'SAMPLE, ANN', address: '1 WAY', city: 'RECIFE', postcode: '50010-000', state: 'PE' } };
-  let { line, hear, store, session, unmount } = await openPage({ now: { shopId }, line: { find: vi.fn(async () => [row]) } });
+  const opened = await openPage({ now: { shopId }, line: { find: vi.fn(async () => [row]) } });
+  let { line, hear, store } = opened;
   await user.click(page.getByRole('button', { name: 'More' }));
   await user.click(page.getByRole('button', { name: 'Find a record' }));
   await user.keyboard('ann{Enter}');
@@ -271,9 +272,9 @@ it.each(['refused by the old program', 'refused by the shop', 'after a reload'])
   await user.click(page.getByRole('button', { name: 'Save' }));
   const first = line.send.mock.calls[0]![0] as Mine;
   if (how === 'after a reload') {
-    const entries = session.mine();
-    unmount();
-    ({ line, hear, store, session, unmount } = await openPage({ now: { shopId }, entries: [...entries] }));
+    const entries = opened.session.mine();
+    opened.unmount();
+    ({ line, hear, store } = await openPage({ now: { shopId }, entries: [...entries] }));
     await openLast();
   }
   if (how === 'refused by the shop') await act(async () => store.set({ failed: new Map([[first.id, 'P0001']]) }));
