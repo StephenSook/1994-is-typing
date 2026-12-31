@@ -124,3 +124,10 @@ it('a box that needs a fix names the old program, the letter and the room', () =
   expect(plain(english.problem({ code: 'length', bytes: 38, limit: 35 }, box, program))).toBe('Too long by 3. 1988 has room for 35.');
   expect(plain(english.problem({ code: 'mask' }, box, program))).toBe('Follow the pattern (0000)000-0000.');
 });
+
+it('back_online_is_only_said_offline', () => {
+  const title = '2 waiting on this phone';
+  expect(english.status(base, 'new', { waiting: 2, offline: true })).toMatchObject({ title, more: en.sendLater });
+  // The entry is on its way. Nothing is wrong with this phone.
+  expect(english.status(base, 'new', { waiting: 2 })).toMatchObject({ title, more: undefined });
+});

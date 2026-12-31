@@ -7,8 +7,8 @@ import shops
 from old import NotInBox, SCAN, _SHIFT, table
 
 OUT, NAME, *WAYS = sys.argv[1:]
-FREE = {"sccv": ["name", "address", "city"], "alankar": ["address", "address2", "address3"], "camera3": ["address", "district"]}[NAME]
-MUST = {"sccv": {"state": "SP", "group": "N"}, "alankar": {"name": "SAMPLE"}, "camera3": {"name": "SAMPLE", "cpf": "11111111111"}}[NAME]
+FREE = {"sccv": ["name", "address", "city"], "alankar": ["address", "address2", "address3"], "camera3": ["address", "district"], "fluxo": ["account"]}[NAME]
+MUST = {"sccv": {"state": "SP", "group": "N"}, "alankar": {"name": "SAMPLE"}, "camera3": {"name": "SAMPLE", "cpf": "11111111111"}, "fluxo": {}}[NAME]
 letters = table(shops.PROGRAMS[NAME]["letters"])
 
 
@@ -26,7 +26,7 @@ def batch(codes, way, code):
     for box in shops.BOXES[NAME]:
         at = shops.at(NAME, box)
         if box not in FREE:
-            p.fill(at, MUST.get(box, ""))
+            p.fill(at, str(code) if box == "number" else MUST.get(box, ""))
             continue
         p.cursor_in(at)
         p.push([(SCAN["x"], ord("X"))])  # a first letter, so a space or a refused key is never at the start

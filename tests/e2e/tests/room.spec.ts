@@ -110,18 +110,21 @@ test('sitting down goes from the room to the desk without a dark moment between 
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
   await expect(shop.answer).toContainText('Saved');
-  const seen = await page.evaluate(() => new Promise<{ colour: number; windows: number }[]>((done) => {
+  // The movement is stopped and read every 10 ms of its own time, so a slow computer sees the same as a quick one.
+  const seen = await page.evaluate(async () => {
     document.querySelector<HTMLButtonElement>('button[data-tape="sit"]')!.click();
+    while (!document.querySelector('.desk[data-from-room]')) await new Promise(requestAnimationFrame);
+    const moves = document.getAnimations().filter((a) => a instanceof CSSAnimation && a.animationName === 'desk-comes');
+    for (const move of moves) move.pause();
+    const see = (at: string, part?: string) => Number(getComputedStyle(document.querySelector(at)!, part).opacity);
     const out: { colour: number; windows: number }[] = [];
-    const start = performance.now();
-    const look = () => {
-      const [desk, office] = [document.querySelector('.desk[data-from-room]'), document.querySelector('.office')];
-      if (desk && office) out.push({ colour: Number(getComputedStyle(desk, '::before').opacity), windows: Number(getComputedStyle(office).opacity) });
-      if (performance.now() - start < 900) requestAnimationFrame(look); else done(out);
-    };
-    look();
-  }));
-  expect(seen.length).toBeGreaterThan(5);
+    for (let ms = 0; ms <= 600; ms += 10) {
+      for (const move of moves) move.currentTime = ms;
+      out.push({ colour: see('.desk', '::before'), windows: see('.office') });
+    }
+    return out;
+  });
+  expect(seen[0]).toEqual({ colour: 0, windows: 0 });
   // The windows only come when the colour of the desk already covers the room.
   for (const { colour, windows } of seen) if (windows > 0.02) expect(colour).toBeGreaterThan(0.95);
   expect(seen.at(-1)).toEqual({ colour: 1, windows: 1 });

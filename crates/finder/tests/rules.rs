@@ -121,13 +121,23 @@ fn no_evidence_or_conflict_blocks_typing() {
 
 #[test]
 fn fixed_text_ends_at_its_terminator() {
+    ends_after_the_first_word("text-nul", b"n\x84o\0n\xc6o\0");
+}
+
+#[test]
+fn text_with_a_length_ends_where_it_says() {
+    ends_after_the_first_word("text-len", b"\x03n\x84o\0n\xc6o");
+    ends_after_the_first_word("text-len", b"\x03n\x84o n\xc6o");
+}
+
+fn ends_after_the_first_word(kind: &str, raw: &[u8; 8]) {
     let layout = contract::FixedLayout {
-        record_bytes: 7,
+        record_bytes: 8,
         header_bytes: 0,
-        columns: vec![contract::FixedColumn { name: "K".into(), at: 0, len: 7, kind: "text-nul".into(), places: None }],
+        columns: vec![contract::FixedColumn { name: "K".into(), at: 0, len: 8, kind: kind.into(), places: None }],
     };
     let book = BookSource {
-        files: [("TEST.DAT".into(), b"n\x84o\0n\xc6o".to_vec())].into(),
+        files: [("TEST.DAT".into(), raw.to_vec())].into(),
         tables: vec![BookTable { file: "TEST.DAT".into(), reader: Reader::Fixed, key_column: "K".into(), layout: Some(layout) }],
         storage_table: String::new(),
     };

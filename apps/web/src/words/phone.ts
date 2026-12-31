@@ -41,7 +41,7 @@ export function phoneWords(t: Translate) {
     const words = (title: string, more?: string) => ({ ...said, title, more });
     switch (key) {
       case 'saved': return line ? words(t(key), savedLine(line)) : words(t('refreshing'));
-      case 'waiting_on_phone': return words(t(key, { count: waiting }), t('sendLater'));
+      case 'waiting_on_phone': return words(t(key, { count: waiting }), said.offline ? t('sendLater') : undefined);
       case 'waiting': return words(t(key), position === 1 ? t('next') : position ? t('queue', { count: position - 1 }) : undefined);
       case 'typing': return words(program?.year && program.yearProof.trim() ? t('typingYear', { year: program.year }) : t(key), t('putDown'));
       case 'unsure': return words(t(key), t('unsureHint'));

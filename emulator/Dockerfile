@@ -5,18 +5,18 @@
 #           -v <program folder>:/program:ro 1994-emulator start.sh /program /tmp/c "keyboard_layout=us" "PROGRAM.EXE"
 # The web address of the emulator has no password. It listens on 127.0.0.1 inside the machine only. Never publish its port.
 
-FROM debian:trixie-slim AS helper
+FROM debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979 AS helper
 RUN --mount=type=tmpfs,target=/var/lib/apt/lists apt-get update && apt-get install -y --no-install-recommends nasm
 COPY prncatch.asm /
 RUN nasm -f bin -w+error -o /PRNCATCH.COM /prncatch.asm
 
-FROM debian:trixie-slim AS fetch
+FROM debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979 AS fetch
 RUN --mount=type=tmpfs,target=/var/lib/apt/lists apt-get update && apt-get install -y --no-install-recommends ca-certificates curl xz-utils
 RUN curl -fsSL -o /d.tar.xz https://github.com/dosbox-staging/dosbox-staging/releases/download/v0.83.1/dosbox-staging-linux-x86_64-v0.83.1.tar.xz \
  && echo "3c7c925e28a5c88ae9f9f1a315ad07d91176b135fbe5f6f240eeee148ed176b0  /d.tar.xz" | sha256sum -c - \
  && mkdir -p /opt/dosbox && tar -xJf /d.tar.xz -C /opt/dosbox --strip-components=1
 
-FROM debian:trixie-slim AS machine
+FROM debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979 AS machine
 RUN --mount=type=tmpfs,target=/var/lib/apt/lists apt-get update && apt-get install -y --no-install-recommends \
       procps tzdata libasound2t64 libgl1 libegl1 libx11-6 libxext6 libxi6 libxcursor1 \
       libxrandr2 libxss1 libxkbcommon0 libpulse0 libudev1 libdbus-1-3

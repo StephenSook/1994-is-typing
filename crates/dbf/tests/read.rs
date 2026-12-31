@@ -247,3 +247,18 @@ fn empty_memo_pointers_need_no_file() {
         assert_eq!(row.bytes["NOTE"], "");
     }
 }
+
+// One long memo that a thousand rows point at would grow from a small file into gigabytes.
+#[test]
+fn one_memo_shared_by_many_rows_does_not_grow_without_end() {
+    let shared = |rows: usize| {
+        let mut source = sample(&[("ID", b'C', 1), ("NOTE", b'M', 10)], &vec![&b" A         1"[..]; rows], false);
+        let mut memo = vec![0; 512];
+        memo.extend(vec![b'x'; 100_000]);
+        memo.push(26);
+        source.files.insert("SAMPLE.DBT".into(), memo);
+        Dbf::read(&source)
+    };
+    assert_eq!(shared(100).expect("some rows may share one").tables[0].rows.len(), 100);
+    assert_eq!(shared(1000).expect_err("too much text").code, FileProblem::BadHeader);
+}

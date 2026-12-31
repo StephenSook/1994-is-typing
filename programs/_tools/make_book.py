@@ -17,8 +17,9 @@ KEEP = {
     "sccv": ["SCCV.EXE"],
     "camera3": ["CAM3.EXE", "CAM3.HLP", "CAM3.PIC", "CAM3.CFG", "GENERO_F.DBF", "PRECOS.DBF"],  # its settings, film kinds and prices name nobody
     "alankar": ["ALANKAR.EXE", "COLORS.DBF", "FARES.TXT", "FORMAT.TXT"],
+    "fluxo": ["FCAIXA.EXE", "IMPRESS.DBF"],  # its three kinds of printer name nobody
 }[NAME]
-EMPTY = NAME != "alankar"  # Alankar makes its own empty tables
+EMPTY = NAME in ("sccv", "camera3")  # the other two make their own empty tables
 
 
 def clean_folder(to):
@@ -42,8 +43,31 @@ def clean_folder(to):
 HEADER = ["                         SAMPLE TRAVELS", "                    Cars for hire, day and night", "                10 Example Road, Sample Nagar, Chennai", "                          Phone: 044-5550100", "", "_" * 70]
 
 
+def every_table(p):
+    """Open and leave each form of fluxo-caixa once, so that the program makes all its tables and lists itself."""
+    assert p.wait_for("Tecle <Enter>", 20)
+    p.press("Enter", wait=0.6)
+    for downs in range(1, 4):  # the accounts come with the first record
+        p.press("Enter", *["Down"] * downs, "Enter", wait=0.5)
+        p.show(f"list {downs}")
+        p.press("Esc", "Esc", wait=0.5)
+    for downs in range(3):
+        p.press("Right", "Enter", *["Down"] * downs, "Enter", wait=0.5)
+        p.show(f"movement {downs}")
+        p.press("Esc", "Esc", "Left", wait=0.5)
+
+
 def add(p, i):
     person = getattr(people, NAME)(i)
+    if NAME == "fluxo":
+        shops.open_form(p, NAME)
+        for box in ("opening", "now", "since") if i == 0 else shops.BOXES[NAME]:
+            at = shops.at(NAME, box)
+            assert p.cursor_in(at), f"not in {box}"
+            p.type(person[box])
+            if p.cursor_in(at, 0.12):  # in the first record a full money box does not move on by itself
+                p.press("Enter", wait=0.05)
+        return shops.save(p, NAME)
     shops.open_form(p, NAME, code=str(i + 1))
     for box in shops.BOXES[NAME]:
         p.fill(shops.at(NAME, box), person[box])
@@ -58,6 +82,8 @@ if __name__ == "__main__":
     print("empty folder:", " ".join(sorted(os.listdir("/tmp/clean"))))
     spec = shops.PROGRAMS[NAME]
     p = Old("/tmp/clean", spec["start"], spec["letters"], spec["conf"])
+    if NAME == "fluxo":
+        every_table(p)
     for i in range(22):
         t = time.time()
         try:
