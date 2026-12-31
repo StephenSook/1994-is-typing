@@ -143,7 +143,7 @@ Each one answers a question we'd otherwise guess. Results go in `docs/spikes/<id
 | 2e | Do the access rules hold on the live Data API? | `spikes/2e/` | Claude with **Deem** | 🟡 | 1 | Every table and function, for every role, refuses what it should. A guest works with sign-in off | Own schema, never `migrations/` Started Wed Dec 30, 11:08 PM EST. |
 | 2f | Do the save rules hold in every order of events? | `spec/` | Claude, **Deem** reads it | ⬜ | n/a | Designs A, B and C fail with a trace. E passes | TLA+ |
 | 2g | Does one checker give the same answer in both places? | `spikes/2g/`, `crates/` | Claude | ⬜ | 3 | Same answer native and as WebAssembly on every saved file | Needed before the first live save |
-| 2h | Can we catch what the old program prints? | `spikes/2h/` | Claude | ⬜ | 2a | One real bill's text in a file, from a normal print | If not, the printed bill is cut |
+| 2h | Can we catch what the old program prints? | `spikes/2h/` | Claude | 🟡 | 2a | One real bill's text in a file, from a normal print | If not, the printed bill is cut Started Wed Dec 30, 11:08 PM EST. |
 
 ### Phase 2: the core loop (Thu Dec 31 to Wed Jan 6)
 
