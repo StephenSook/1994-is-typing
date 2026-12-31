@@ -115,6 +115,19 @@ it('after a clear no the next try of the same wish is a new one', async () => {
   tab.line.close();
 });
 
+it('a clear no to a "Keep mine" that went out before keeps the entry in the list, because the first one can still be on its way', async () => {
+  const { open, opened, others, database } = phone();
+  const tab = open();
+  await tab.is('busy');
+  others.find_records = async () => [row];
+  const codes = [{ status: 503 }, { status: 409, code: 'WRITE_CONFLICT' }];
+  others.keep_mine = async () => { throw codes.shift(); };
+  database.read_job = async () => null;
+  for (let i = 0; i < 2; i++) await expect(tab.line.keepMine(edit(opened[0]!))).rejects.toBeTruthy();
+  expect(tab.session.mine()).toEqual([expect.objectContaining({ kind: 'edit', refused: true })]);
+  tab.line.close();
+});
+
 it('an entry whose line this browser lost is asked about when the page comes back', async () => {
   const { open, opened, database, sentTo, calls } = phone();
   const first = open();

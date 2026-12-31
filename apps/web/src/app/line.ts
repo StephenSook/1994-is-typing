@@ -277,10 +277,13 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
   }
   async function settle(entry: Mine) {
     const job = await known(entry);
-    if (job) { session.mark(job.id, { taken: true, refused: undefined }); answered(job); }
-    // Words of a person stay until the person knows. An undo has none.
-    else if (entry.kind === 'edit') session.mark(entry.id, { tried: undefined, refused: true });
-    else session.drop(entry.id);
+    if (job) { session.mark(job.id, { taken: true, refused: undefined }); answered(job); mine(); }
+    else notThere(entry);
+  }
+  /** Words of a person stay until the person knows. An undo has none. */
+  function notThere({ id, kind }: Pick<Mine, 'id' | 'kind'>) {
+    if (kind === 'edit') session.mark(id, { tried: undefined, refused: true });
+    else session.drop(id);
     mine();
   }
 
@@ -304,8 +307,8 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
       if (!session.remember(entry)) throw noRoom();
       mine();
       try { job = await fresh(id, () => run(id)); } catch (error) {
-        // After a clear no there is nothing to ask about, and the next try is a new one.
-        if (!(error instanceof UnclearAnswer) && permanentReason(error)) { session.drop(id); mine(); }
+        // After a clear no the next try is a new one. One that went out before stays in the list, because that first one can still be on its way.
+        if (!(error instanceof UnclearAnswer) && permanentReason(error)) notThere(id === before?.id ? before : { id, kind: 'undo' });
         throw error;
       }
     }
