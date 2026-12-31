@@ -134,6 +134,10 @@ describe('the page while the copy runs', () => {
     await engine.say('saved');
     expect(foot()).toRead('Saved in this browser');
     expect(foot()).toRead('Practice copy. No shop has it.');
+    // Not on the phone, and not in any window of the desk.
+    await user.click(button('Windows'));
+    await user.click(page.getByRole('menuitem', { name: 'The line' }));
+    expect(page.getByRole('region', { name: 'The line' })).toRead('AnnSaved in this browser');
     expect(page.queryAllByText((_, el) => plain(el?.textContent ?? '') === 'Saved')).toEqual([]);
     await user.click(button('See the 4 checks'));
     expect(foot()).toRead('Row count matches');

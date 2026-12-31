@@ -98,7 +98,8 @@
 .win .proof { display: flex; flex-direction: column; max-height: max(230px, var(--room)); }
 .proof-boxes { overflow-y: auto; }
 .proof-boxes thead { position: sticky; top: 0; }
-.win .proof .parts { flex: none; }
+.win .proof :is(.parts, .win-note) { flex: none; }
+.win .proof .win-note { padding-block: 10px 12px !important; border-top: 2px solid var(--ink); }
 .proof th, .proof td { padding: 3px 8px; overflow-wrap: anywhere; }
 .proof th:first-child { padding-inline-start: 14px; }
 .proof tbody th { color: var(--soft); white-space: nowrap; }

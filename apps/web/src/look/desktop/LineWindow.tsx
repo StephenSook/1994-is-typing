@@ -1,4 +1,5 @@
 import type { JobInSnapshot } from '@1994/contract';
+import { practising } from '../../app/now';
 import type { DeskState } from '../../desk/types';
 import type { Said } from '../../words/use';
 import { useWords } from '../../words/use';
@@ -25,7 +26,7 @@ export function LineWindow({ state: { now, program } }: { state: DeskState }) {
         const name = mine && Object.values(mine.values).find(Boolean);
         return (
           <li key={job.id} data-state={job.state} data-mine={mine ? true : undefined}>
-            <bdi>{mine ? name ?? t('yours') : t('another')}</bdi><span>{place(job, t, program.yearProof.trim() ? program.year ?? undefined : undefined)}</span>
+            <bdi>{mine ? name ?? t('yours') : t('another')}</bdi><span>{job.state === 'saved' && practising(now) ? t(now.stored?.has(job.id) ? 'saved_in_browser' : 'checking') : place(job, t, program.yearProof.trim() ? program.year ?? undefined : undefined)}</span>
           </li>
         );
       })}
