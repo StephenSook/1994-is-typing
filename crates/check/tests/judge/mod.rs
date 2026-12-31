@@ -1,0 +1,224 @@
+//! The second reader. It only knows bytes, and it is simple on purpose: it must not repeat a mistake of the first one.
+use check::Input;
+use contract::{BookSource, BookTable, Proof, Reader, SideKind};
+
+struct Cell {
+    name: String,
+    kind: String,
+    at: usize,
+    len: usize,
+}
+
+fn number(d: &[u8]) -> usize {
+    d.iter().rev().fold(0, |n, &b| n * 256 + usize::from(b))
+}
+
+fn cells(table: &BookTable, data: &[u8]) -> Vec<Cell> {
+    if table.reader == Reader::Fixed {
+        let layout = table.layout.as_ref().expect("layout");
+        return layout
+            .columns
+            .iter()
+            .map(|c| Cell { name: c.name.clone(), kind: c.kind.clone(), at: c.at as usize, len: c.len as usize })
+            .collect();
+    }
+    let mut at = 1;
+    data[32..]
+        .chunks(32)
+        .take_while(|f| f[0] != 13)
+        .map(|f| {
+            let name = f[..11].iter().take_while(|b| **b != 0).map(|&b| char::from(b)).collect();
+            let cell = Cell { name, kind: char::from(f[11]).to_string(), at, len: usize::from(f[16]) };
+            at += cell.len;
+            cell
+        })
+        .collect()
+}
+
+/// Start of the rows, bytes in a row, number of rows, and place and length of the key.
+pub fn shape(table: &BookTable, data: &[u8]) -> (usize, usize, usize, (usize, usize)) {
+    let key = cells(table, data).into_iter().find(|c| c.name == table.key_column).expect("key");
+    let (start, width) = match &table.layout {
+        Some(l) => (l.header_bytes as usize, l.record_bytes as usize),
+        None => (number(&data[8..10]), number(&data[10..12])),
+    };
+    let rows = if table.layout.is_some() { (data.len() - start) / width } else { number(&data[4..8]) };
+    (start, width, rows, (key.at, key.len))
+}
+
+fn from_hex(s: &str) -> Vec<u8> {
+    (0..s.len() / 2).map(|i| u8::from_str_radix(&s[2 * i..2 * i + 2], 16).expect("hex")).collect()
+}
+
+/// The bytes of a column that holds this text, in the way the program fills the rest.
+fn filled(c: &Cell, stock: bool, text: &[u8]) -> Option<Vec<u8>> {
+    if text.len() + usize::from(c.kind == "text-len") > c.len {
+        return None;
+    }
+    let mut out = vec![b' '; c.len];
+    let right = matches!(c.kind.as_str(), "N" | "F" | "digits") || stock && c.name == "STOCK";
+    if c.kind == "text-len" {
+        out.fill(0);
+        out[0] = text.len() as u8;
+        out[1..=text.len()].copy_from_slice(text);
+    } else if right {
+        out[c.len - text.len()..].copy_from_slice(text);
+    } else {
+        out[..text.len()].copy_from_slice(text);
+    }
+    Some(out)
+}
+
+/// A whole number without a zero or a sign in front, as every old program here writes one.
+fn plain(n: &[u8]) -> bool {
+    n == b"0" || (!n.is_empty() && n[0] != b'0' && n.iter().all(u8::is_ascii_digit))
+}
+
+fn a_day(d: &[u8]) -> bool {
+    let n = |r: std::ops::Range<usize>| std::str::from_utf8(&d[r]).ok().and_then(|s| s.parse::<u32>().ok()).unwrap_or(0);
+    d.iter().all(u8::is_ascii_digit) && n(0..4) > 0 && {
+        let last = [31, if n(0..4) % 4 == 0 { 29 } else { 28 }, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+        last.get((n(4..6) as usize).wrapping_sub(1)).is_some_and(|last| (1..=*last).contains(&n(6..8)))
+    }
+}
+
+/// What a person takes for the same key.
+fn alike(kind: &str, stock: bool, key: &[u8]) -> String {
+    let text: String = key.iter().filter(|b| **b != 0).map(|&b| char::from(b)).collect();
+    let text = if kind == "text-len" { text.chars().skip(1).collect() } else { text };
+    let text = text.trim();
+    match text.parse::<f64>() {
+        Ok(n) if stock || matches!(kind, "N" | "F") => format!("{n:.4}"),
+        _ => text.to_ascii_uppercase(),
+    }
+}
+
+/// `real` is the save as it was, `i` is what the runner says about `new`.
+pub fn holds_what_was_asked(real: &Input, i: &Input, old: &BookSource, new: &BookSource) -> Result<(), String> {
+    let no = |why: &str| Err(why.to_owned());
+    let map = &real.map;
+    if !old.files.keys().eq(new.files.keys()) {
+        return no("other files");
+    }
+    let stock = map.file == "KEYSHOP.TBL";
+    for (name, before) in old.files.iter().filter(|(n, _)| **n != map.file) {
+        let after = &new.files[name];
+        let rule = map.side_changes.iter().any(|s| s.file == *name && s.column.is_none());
+        if before != after && (!rule || after.len() < before.len()) {
+            return Err(format!("{name} changed"));
+        }
+    }
+    let table = old.tables.iter().find(|t| t.file == map.file).expect("table");
+    let (a, b) = (&old.files[&map.file], &new.files[&map.file]);
+    let edit = matches!(real.draft.proof, Proof::Edit { .. });
+    let (start, width, rows, _) = shape(table, a);
+    let dbf = table.layout.is_none();
+    if b.len() < start || dbf && (a[0] != b[0] || a[8..start] != b[8..start]) || !dbf && a[..start] != b[..start] {
+        return no("header");
+    }
+    let more = usize::from(!edit && !stock);
+    if b.len() != a.len() + more * width || dbf && (number(&b[4..8]) != rows + more || b.last() != a.last()) {
+        return no("size");
+    }
+    let row = |d: &[u8], n: usize| d[start + n * width..start + (n + 1) * width].to_vec();
+    let differs: Vec<usize> = (0..rows).filter(|&n| row(a, n) != row(b, n)).collect();
+    let place = match (&differs[..], more) {
+        ([], 1) => rows,
+        ([n], 0) => *n,
+        _ => return no("old rows"),
+    };
+    if dbf && b[start + place * width] != b' ' {
+        return no("deletion mark");
+    }
+    let (Proof::Add { typed, .. } | Proof::Edit { typed, .. }) = &i.draft.proof else { return no("proof") };
+    let (Proof::Add { typed: truth, .. } | Proof::Edit { typed: truth, .. }) = &real.draft.proof else { return no("proof") };
+    let now = row(b, place);
+    let was = if more == 1 { row(a, rows - 1) } else { row(a, place) };
+    let columns = cells(table, b);
+    let named = |at: usize| columns.iter().any(|c| (c.at..c.at + c.len).contains(&at));
+    // Bytes that no column names: as in the row before, or empty.
+    let gaps: Vec<usize> = (usize::from(dbf)..width).filter(|&n| !named(n)).collect();
+    let one = |gap: &[usize]| {
+        let same = gap.iter().all(|&n| now[n] == was[n]);
+        same || more == 1 && (gap.iter().all(|&n| now[n] == 0) || gap.iter().all(|&n| now[n] == b' '))
+    };
+    if !gaps.chunk_by(|a, b| a + 1 == *b).all(one) {
+        return no("unused bytes");
+    }
+    let asked = i.job.values().expect("values");
+    for c in &columns {
+        let cell = &now[c.at..c.at + c.len];
+        let rule = map.side_changes.iter().find(|s| s.file == map.file && s.column.as_ref() == Some(&c.name)).map(|s| s.kind);
+        let the_box = map.boxes.iter().find(|b| b.column == c.name);
+        let is_key = c.name == map.key_column;
+        let is = |text: &[u8]| filled(c, stock, text).is_some_and(|whole| whole == cell);
+        let good = match (the_box.filter(|b| asked.contains_key(&b.key)), rule) {
+            (Some(b), _) => {
+                // The bytes that were captured on the old computer, or the letters of a key that the dice changed.
+                let same = real.job.values().expect("values").get(&b.key) == asked.get(&b.key);
+                let text = if same { from_hex(&truth.asked_bytes[&b.key]) } else { asked[&b.key].clone().into_bytes() };
+                let whole = b.number.as_ref().is_some_and(|n| n.places == 0 && b.mask.is_none());
+                is(&text)
+                    && (!whole || same || plain(&text))
+                    && (!stock || !is_key || text.iter().all(u8::is_ascii_digit))
+                    && asked[&b.key].chars().all(|l| map.text.proven_letters.contains(l))
+            }
+            (None, Some(SideKind::Date)) => a_day(cell) || *cell == was[c.at..c.at + c.len] || !edit && *cell == vec![b' '; c.len],
+            (None, Some(_)) if edit => true,
+            (None, Some(_)) => {
+                let (nul, blank) =
+                    (cell.iter().all(|&x| x == 0), cell.iter().all(|&x| x == b' ') && !c.kind.contains("-le") && c.kind != "u8");
+                blank || !dbf && nul || c.kind == "L" && cell == b"F" || c.kind != "L" && is(b"0")
+            }
+            (None, None) if edit => *cell == was[c.at..c.at + c.len],
+            (None, None) if is_key => {
+                let text = cell.trim_ascii();
+                plain(text) && is(text)
+            }
+            (None, None) => cell.iter().all(|&x| x == b' '),
+        };
+        if !good {
+            return Err(format!("column {} of the row", c.name));
+        }
+        if is_key {
+            if (0..rows)
+                .filter(|&n| n != place)
+                .any(|n| alike(&c.kind, stock, &row(b, n)[c.at..c.at + c.len]) == alike(&c.kind, stock, cell))
+            {
+                return no("the key is taken");
+            }
+            let captured = the_box.and_then(|b| truth.asked_bytes.get(&b.key));
+            let same = is(&captured.map_or_else(|| truth.file_row_key.clone().into_bytes(), |hex| from_hex(hex)));
+            let said = if same {
+                truth.file_row_key.clone().into_bytes()
+            } else if c.kind == "text-len" {
+                cell[1..].iter().copied().take(usize::from(cell[0])).collect()
+            } else {
+                cell.trim_ascii().to_vec()
+            };
+            if [&typed.changed_row_key, &typed.file_row_key, &typed.screen_row_key].iter().any(|k| k.as_bytes() != said) {
+                return no("the runner names another row");
+            }
+        }
+    }
+    if stock {
+        let key = String::from_utf8_lossy(&now[50..64]).trim().parse::<u64>().unwrap_or(0);
+        let mut index = old.files["KEYSHOP.IDX"].clone();
+        index[place] = (key % 256) as u8;
+        if index != new.files["KEYSHOP.IDX"] {
+            return no("the index");
+        }
+    }
+    let count = |d: &[u8]| if stock { (0..rows).filter(|&n| row(d, n)[50..64] != [b' '; 14]).count() } else { rows } as u32;
+    let (before, after) = (count(a), if stock { count(b) } else { (rows + more) as u32 });
+    if (typed.rows_before, typed.rows_after) != (before, after)
+        || !typed.reopened_same
+        || typed.asked != *asked
+        || typed.found != *asked
+        || typed.screen_readback != *asked
+        || typed.asked_bytes != typed.found_bytes
+    {
+        return no("the runner says something else");
+    }
+    Ok(())
+}
