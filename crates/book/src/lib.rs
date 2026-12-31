@@ -5,6 +5,7 @@ use std::collections::BTreeSet;
 
 mod compare;
 mod field;
+pub mod ntx;
 mod regions;
 pub use compare::compare;
 // The format crates depend on book. Compile their readers once here so the
