@@ -214,4 +214,115 @@ class SameTest {
         line.setOnline(false)
         check("without a network")
     }
+
+    // ---------- what an older word may not bring back ----------
+
+    /** An undo names itself and not the entry that it took back, and a record names no entry at all. */
+    @Test fun `a change that is heard in a gap makes every older picture too old`() = runTest {
+        for (record in listOf(false, true)) {
+            keep.clear(); server()
+            val line = line()
+            line.post(entry()); settle()
+            picture(1, 41, saved())
+            assertEquals("the control", Say.Saved, line.says())
+            // Message 2 got lost.
+            val fence = Recorded.snapshot.fence
+            if (record) wires.last().say(RecordSaid(shop.shopId, fence, 3, "record", "delete", 43, form.id, "7", 2))
+            else {
+                val undo = saved(entry(id = "0f0e0d0c-0b0a-4900-8807-060504030201")).with { copy(kind = JobKind.Undo, rev = 43) }
+                wires.last().say(JobSaid(shop.shopId, fence, 3, "job", undo.id, JobKind.Undo, JobState.Saved, 4, headRev = 43, receipt = undo.receipt))
+            }
+            assertNotEquals("nothing is said before the next picture", Say.Saved, line.says())
+            assertEquals("the control: it was heard", 3L, line.news.value.page?.seq)
+            picture(4, 41, saved())
+            assertNotEquals("this picture is from before the change", Say.Saved, line.says())
+            assertEquals(43L to true, line.news.value.page?.let { it.headRev to it.needSnapshot })
+            answers["read_job"] = { say(undone) }
+            picture(5, 43); line.read(entry().id); settle()
+            assertEquals(Say.Undone, line.says())
+            line.close()
+        }
+    }
+
+    @Test fun `a saved that comes with an older book leaves its version`() {
+        var page = receive(Page(shop.shopId), Recorded.snapshot.copy(shopId = shop.shopId, seq = 1, headRev = 50, eventNo = 1, jobs = emptyList()), 1)
+        page = receive(page, JobSaid(shop.shopId, page.fence, 2, "job", entry().id, JobKind.Add, JobState.Saved, 4, headRev = 41), 2)
+        assertEquals(true to 4L, page.needSnapshot to page.omitted[entry().id])
+        page = receive(page, Recorded.snapshot.copy(shopId = shop.shopId, seq = 3, headRev = 50, eventNo = 2, jobs = listOf(JobInSnapshot(entry().id, JobKind.Add, JobState.Typing, 3))), 3)
+        assertEquals(null, page.jobs[entry().id])
+    }
+
+    @Test fun `what the shop said last is not forgotten when an older word comes in another book`() = runTest {
+        server()
+        val line = line()
+        line.post(entry()); settle()
+        picture(1, 41)
+        answers["read_job"] = { say(undone) }
+        line.read(entry().id); settle()
+        assertEquals("the control", Say.Undone, line.says())
+        answers["read_job"] = { say(saved()) }
+        for (seq in 2L..3L) {
+            picture(seq, 43, saved())
+            assertNotEquals(Say.Saved, line.says())
+            // An answer that is just as old says nothing either.
+            try { line.read(entry().id) } catch (_: UnclearAnswer) { /* the book moved */ }
+            settle()
+            assertNotEquals(Say.Saved, line.says())
+        }
+    }
+
+    @Test fun `an old answer about an entry on its way ends with the next picture`() = runTest {
+        server()
+        val line = line()
+        line.post(entry()); settle()
+        picture(1, 41)
+        answers["read_job"] = { say(JobInSnapshot(entry().id, JobKind.Add, JobState.Checking, 3)) }
+        line.read(entry().id); settle()
+        assertEquals("the control", Say.Checking, line.says())
+        answers["read_job"] = { say(saved()) }
+        picture(2, 41)
+        assertNotEquals(Say.Checking, line.says())
+        settle()
+        assertEquals(Say.Saved, line.says())
+    }
+
+    // ---------- asking until there is an answer ----------
+
+    @Test fun `a question that got no answer is asked again`() = runTest {
+        server()
+        val line = line()
+        line.post(entry()); settle()
+        picture(1, 41); settle()
+        var times = 0
+        answers["read_job"] = { times++; throw OFFLINE }
+        assertTrue(runCatching { line.read(entry().id) }.isFailure)
+        settle(8000)
+        assertEquals("not at once", 1, times)
+        settle(1100)
+        assertEquals(2, times)
+        answers["read_job"] = { times++; say(saved()) }
+        settle(9000)
+        assertEquals(3 to Say.Saved, times to line.says())
+        settle(60_000)
+        assertEquals("after an answer it is quiet", 3, times)
+    }
+
+    @Test fun `a kept change that went out before stays after a clear no`() = runTest {
+        server()
+        answers["find_records"] = { Reply(200, "[${Recorded.value("shapes/record-row")}]") }
+        answers["keep_mine"] = { throw OFFLINE }
+        val line = line()
+        line.post(entry()); settle()
+        val change = entry().copy(kind = JobKind.Edit, row = EditsRow("23", 9, "0".repeat(64)), shopId = shop.shopId)
+        assertTrue(runCatching { line.keepMine(change) }.isFailure)
+        val kept = line.news.value.mine.first { it.kind == JobKind.Edit }
+        // The shop does not know the number yet, and says no to the second try. The first one can still be on its way.
+        answers["keep_mine"] = { Reply(400, """{"code":"22000"}""") }
+        assertTrue(runCatching { line.keepMine(change) }.isFailure)
+        assertEquals(kept.send, line.news.value.mine.find { it.id == kept.id }?.send)
+        assertEquals(Say.Unsure, line.says(kept.id))
+        // A change that never went out before goes away after a clear no.
+        assertTrue(runCatching { line.keepMine(change.copy(id = "0f0e0d0c-0b0a-4900-8807-060504030201")) }.isFailure)
+        assertEquals(listOf(kept.id), line.news.value.mine.filter { it.kind == JobKind.Edit }.map { it.id })
+    }
 }

@@ -68,7 +68,10 @@ fun receive(page: Page, e: LiveEvent, now: Long): Page {
     if (e is Snapshot) return snapshot(page, next, e)
     if (base.needSnapshot || gap) return next.copy(needSnapshot = true, needFullScreen = next.needFullScreen || base.screen != null || e is ScreenSaid).let { late ->
         // Nothing is said from it before the snapshot. But its version is known now, so an older snapshot cannot bring back what was before it.
-        if (e !is JobSaid) late else late.copy(early = page.early + (e.id to latest(page.early[e.id], e.job)), omitted = page.omitted + (e.id to maxOf(page.omitted[e.id] ?: 0, e.stateVersion)))
+        // An undo names itself and not what it took back, and a record names no entry at all. After those every picture of an older book is too old.
+        val rev = when (e) { is RecordSaid -> e.rev; is JobSaid -> if (changesOthers(e)) e.headRev else 0; else -> 0 }
+        val known = late.copy(headRev = maxOf(page.headRev, rev))
+        if (e !is JobSaid) known else known.copy(early = page.early + (e.id to latest(page.early[e.id], e.job)), omitted = page.omitted + (e.id to maxOf(page.omitted[e.id] ?: 0, e.stateVersion)))
     }
     return when (e) {
         is Snapshot -> next
@@ -80,11 +83,11 @@ fun receive(page: Page, e: LiveEvent, now: Long): Page {
             val job = latest(old, e.job)
             when {
                 job === old || e.stateVersion <= (page.omitted[e.id] ?: 0) -> next
-                e.state == JobState.Saved && e.headRev < page.headRev -> next.copy(needSnapshot = true)
+                e.state == JobState.Saved && e.headRev < page.headRev -> next.copy(needSnapshot = true, omitted = page.omitted + (e.id to e.stateVersion))
                 else -> next.copy(
                     jobs = page.jobs + (e.id to job), headRev = maxOf(page.headRev, e.headRev),
                     // A restore or an undo can also change jobs that nobody spoke about yet.
-                    needSnapshot = e.state == JobState.Saved && (e.kind == JobKind.Restore || e.kind == JobKind.Undo),
+                    needSnapshot = changesOthers(e),
                 )
             }
         }
@@ -95,6 +98,8 @@ fun receive(page: Page, e: LiveEvent, now: Long): Page {
         is BytesSaid, is HereSaid -> next
     }
 }
+
+private fun changesOthers(e: JobSaid) = e.state == JobState.Saved && (e.kind == JobKind.Restore || e.kind == JobKind.Undo)
 
 private fun snapshot(page: Page, next: Page, e: Snapshot): Page {
     if (e.eventNo < page.eventNo || e.headRev < page.headRev) return next.copy(needSnapshot = true)

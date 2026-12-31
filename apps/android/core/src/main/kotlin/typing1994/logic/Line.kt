@@ -18,6 +18,8 @@ import kotlinx.coroutines.sync.withLock
 import typing1994.contract.*
 
 private const val READS = 4
+/** How long after a question that got no answer it is asked again. */
+private const val ASK_AGAIN = 9_000L
 
 enum class Link {
     /** This build has no address of an old computer. */
@@ -294,6 +296,7 @@ class Line(
         closeLine()
         unwritten.clear()
         looked = null
+        askNoMore()
         state.update { it.copy(page = null, answers = emptyMap()) }
         return openLine(client, next)
     }
@@ -428,9 +431,10 @@ class Line(
         for (job in page.jobs.values + page.early.values) heard(job)
         // Something that a full phone heard, and this picture leaves the entry out or knows less of it. There may be room again.
         if (unwritten.isNotEmpty()) refresh()
-        // Every answer from before the first picture was only for the time being. The entries that the picture leaves out, or knows less of,
-        // are asked about again.
-        val early = if (before.page?.power == null && page.power != null) before.answers.filter { (id, job) -> (page.jobs[id]?.stateVersion ?: 0) < job.stateVersion }.keys else emptySet()
+        // Every answer from before the first picture was only for the time being, and one about an entry on its way counts until the next
+        // picture. The entries that the picture leaves out, or knows less of, are asked about again.
+        val first = before.page?.power == null && page.power != null
+        val early = before.answers.filter { (id, job) -> (first || before.page?.eventNo != page.eventNo && !job.state.settled) && (page.jobs[id]?.stateVersion ?: 0) < job.stateVersion }.keys
         for (id in early) if (id != looked) scope.launch { quietly { check(id) } }
         val id = looked ?: return
         if (id in before.answers && id !in state.value.answers && id !in page.jobs) scope.launch { quietly { check(id) } }
@@ -440,7 +444,10 @@ class Line(
         // A book that went to another version can have undone an entry, so an old answer of the database counts no more.
         // Until the first picture nobody knows how the book stands. Version 0 is the first one of a new book, and a page that heard nothing yet
         // has no power, so that tells the first picture and not the head.
-        val answers = if (was.page?.power == null && page.power != null || was.page?.headRev != page.headRev) emptyMap() else was.answers.filter { (id, job) -> job.stateVersion >= (page.omitted[id] ?: 0) }
+        val answers = if (was.page?.power == null && page.power != null || was.page?.headRev != page.headRev) emptyMap() else was.answers.filter { (id, job) ->
+            // An entry on its way goes on without a new book. So after each picture only what was over by then is still known.
+            job.stateVersion >= (page.omitted[id] ?: 0) && (job.state.settled || was.page.eventNo == page.eventNo)
+        }
         val next = was.copy(page = page, answers = answers, link = if (page.needSnapshot) was.link else Link.Open)
         val at = next.box?.let { (_, key) -> form.fields.find { it.key == key }?.box?.at }
         next.copy(typed = if (at != null && page.screen != null) letters?.typedSoFar(page.screen, at) else null)
@@ -523,7 +530,23 @@ class Line(
         looked = jobId
         check(jobId)
     }
-    private suspend fun check(jobId: String) {
+    private suspend fun check(jobId: String) = try { checkNow(jobId) } catch (e: CancellationException) { throw e } catch (e: Exception) { askLater(jobId, e); throw e }
+    /** Questions that got no answer and are asked again after a while. */
+    private val asking = mutableMapOf<String, kotlinx.coroutines.Job>()
+    /** As long as nobody knows how the entry stands, it is asked again. Else the app would say for ever that it is checking. */
+    private fun askLater(jobId: String, after: Exception) {
+        val at = shop?.shopId ?: return
+        if (after is NoSuchJob || after is Refusal && after.status in SHOP_OVER || jobId in asking) return
+        asking[jobId] = scope.launch {
+            // Nobody looks, or there is no network: later.
+            do delay(ASK_AGAIN) while (!seen() || !online)
+            asking -= jobId
+            val now = state.value
+            if (shop?.shopId == at && now.link != Link.Ended && now.job(jobId) == null && jobId !in now.line) quietly { check(jobId) }
+        }
+    }
+    private fun askNoMore() { asking.values.forEach { it.cancel() }; asking.clear() }
+    private suspend fun checkNow(jobId: String) {
         val asked = life
         // The book can change while the answer is on its way. Then the answer may be about the time before, and it is asked for again.
         repeat(READS) {
@@ -564,14 +587,16 @@ class Line(
     }
     private suspend fun wish(entry: Mine, run: suspend (Backend) -> JobInSnapshot): String {
         val asked = life
+        val before = state.value.mine.any { it.id == entry.id }
         // Written down first: when the answer gets lost, the shop may have taken it, and the phone still knows its number.
         session.remember(entry)
         refresh()
         try {
             answered(run(checkNotNull(api)).ifStill(asked))
         } catch (e: Refusal) {
-            // A clear no to the first try: there is nothing to remember.
-            if (asked == life && permanentReason(e) != null) { session.drop(entry.id); refresh() }
+            // A clear no to the first try: there is nothing to remember. The words of one that went out before stay, because that first one can
+            // still be on its way. An undo has none.
+            if (asked == life && permanentReason(e) != null && !(before && entry.kind == JobKind.Edit)) { session.drop(entry.id); refresh() }
             throw e
         }
         return entry.id
@@ -640,6 +665,7 @@ class Line(
     private fun closeLine() {
         retry?.cancel()
         retry = null
+        askNoMore()
         api?.stopWakes()
         live?.close()
         outbox?.close()
