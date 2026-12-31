@@ -178,6 +178,9 @@ class Line(
     private var live: Live? = null
     private var outbox: Outbox? = null
     private var online = true
+    private var deleting = false
+    /** Nothing goes out while the phone is offline, or while the person deletes everything. */
+    private val mayGoOut get() = online && !deleting
     private var failures = 0
     private var retry: kotlinx.coroutines.Job? = null
     private val opening = Mutex()
@@ -252,7 +255,7 @@ class Line(
         online = value
         state.update { it.copy(phone = it.phone.copy(offline = !value)) }
         scope.launch {
-            if (state.value.link != Link.Ended) outbox?.setOnline(value)
+            if (state.value.link != Link.Ended) outbox?.setOnline(mayGoOut)
             if (value && addresses != null && (live == null || state.value.link == Link.Lost)) { failures = 0; if (live == null) begin() else live?.open() }
         }
     }
@@ -304,7 +307,7 @@ class Line(
     private fun openLine(client: Backend, at: GuestShop): Outbox {
         api = client
         shop = at
-        val line = Outbox(Delivery(at.shopId, client::addJob, client::readJob), stores(at.shopId), scope, online, disk, onChange = { _, answer ->
+        val line = Outbox(Delivery(at.shopId, client::addJob, client::readJob), stores(at.shopId), scope, mayGoOut, disk, onChange = { _, answer ->
             // An answer about something finished may have been on its way while the book changed. So it is asked for once more.
             answer?.let { if (it.state.settled) { heard(it); scope.launch { quietly { read(it.id) } } } else answered(it) }
             refresh()
@@ -508,11 +511,12 @@ class Line(
     /** The work in the background: sends what waits, without a socket. True when nothing is left. */
     suspend fun sendWaiting(): Boolean {
         if (addresses == null) return true
+        if (deleting) return false // That can still fail, and then they go on waiting.
         refresh()
         if (state.value.unanswered == 0 && session.shop() == null) return true
         val line = ensureShop() ?: return true // It waits for the person, not for the network.
         moveWaiting(line)
-        line.setOnline(true)
+        line.setOnline(!deleting)
         return line.count() == 0 && session.waiting().none { !it.held && !session.unasked(it) }
     }
 
@@ -635,7 +639,31 @@ class Line(
         life++ // A join or an opening that is still on its way brings nothing back.
         // Nothing more goes out for a shop that is over.
         val line = outbox
-        line?.setOnline(false)
+        deleting = true
+        try {
+            line?.setOnline(false)
+            end()
+            life++
+            forget()
+            try { session.clear() } catch (e: Exception) {
+                // The shop is over, but its entries are still on this phone, and the app goes on saying so.
+                closeLine()
+                over()
+                throw e
+            }
+            closeLine()
+        } finally {
+            deleting = false
+            // The server said no, so what waits goes on.
+            if (state.value.link != Link.Ended) scope.launch { outbox?.setOnline(mayGoOut) }
+        }
+        unwritten.clear()
+        looked = null
+        state.value = Now(if (addresses == null) Link.Off else Link.Resting, phone = Phone(offline = !online))
+        refresh()
+    }
+
+    private suspend fun end() {
         // As long as there is a key, the server is asked. That the shop is over may be only what this phone thinks: its clock can be wrong,
         // and the server can have moved the time.
         val at = session.withKey()
@@ -643,21 +671,8 @@ class Line(
             (api ?: Backend(addresses, http, scope, DoorRequest(CONTRACT_VERSION, at.shopId, at.guestCredential), onError)).endGuestSession()
         } catch (e: Exception) {
             // A shop that is already over cannot be ended, and that keeps nothing on this phone.
-            if (e !is Refusal || e.status !in SHOP_OVER) { if (state.value.link != Link.Ended) scope.launch { line?.setOnline(online) }; throw e }
+            if (e !is Refusal || e.status !in SHOP_OVER) throw e
         }
-        life++
-        forget()
-        try { session.clear() } catch (e: Exception) {
-            // The shop is over, but its entries are still on this phone, and the app goes on saying so.
-            closeLine()
-            over()
-            throw e
-        }
-        closeLine()
-        unwritten.clear()
-        looked = null
-        state.value = Now(if (addresses == null) Link.Off else Link.Resting, phone = Phone(offline = !online))
-        refresh()
     }
 
     fun close() { life++; closeLine() }

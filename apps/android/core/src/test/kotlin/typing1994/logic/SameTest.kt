@@ -286,6 +286,34 @@ class SameTest {
         assertEquals(Say.Saved, line.says())
     }
 
+    // ---------- while everything is deleted ----------
+
+    /** The network comes back, or the work in the background starts, while the server is still asked to end the shop. */
+    @Test fun `nothing goes out while everything is deleted`() = runTest {
+        for (background in listOf(false, true)) {
+            keep.clear(); server()
+            var adds = 0
+            val taken = answers.getValue("add_job")
+            answers["add_job"] = { adds++; taken(it) }
+            val line = line()
+            settle()
+            line.setOnline(false)
+            line.post(entry()); settle()
+            assertEquals("the control", 0, adds)
+            val end = CompletableDeferred<Unit>()
+            answers["end_guest_session"] = { end.await(); throw OFFLINE }
+            val delete = backgroundScope.launch { try { line.deleteAccount(line.news.value.stake) { } } catch (_: java.io.IOException) { /* no network */ } }
+            settle()
+            line.setOnline(true)
+            if (background) backgroundScope.launch { line.sendWaiting() }
+            settle()
+            assertEquals("background $background", 0, adds)
+            end.complete(Unit); delete.join(); settle()
+            assertEquals("it could not be deleted, so it goes on, background $background", 1, adds)
+            line.close()
+        }
+    }
+
     // ---------- asking until there is an answer ----------
 
     @Test fun `a question that got no answer is asked again`() = runTest {

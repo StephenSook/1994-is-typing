@@ -200,13 +200,13 @@ class Outbox(
                 // From here on nobody can know whether the shop has it, so that stands on the disk before it goes.
                 store.first()?.also { if (it.step.maySend && !closed) store.mark(it.n, Step.Sent) }
             } ?: return
-            // The person may have gone to another shop while the disk was busy.
+            if (kept.step.maySend && !closed && online) changed(null) // From now on it counts as one that went out.
+            // The person may have gone to another shop, or the network went, while the disk was busy.
             if (closed || !online) {
                 // It did not go out after all.
-                if (kept.step.maySend) write { store.mark(kept.n, kept.step) }
+                if (kept.step.maySend) { write { store.mark(kept.n, kept.step) }; changed(null) }
                 return
             }
-            if (kept.step.maySend) changed(null) // From now on it counts as one that went out.
             val result = deliverOne(kept, to)
             if (closed) return
             when (result) {
