@@ -176,9 +176,8 @@ class Walk:
                 chosen = c.choose(now["asks"], now["answers"])
                 c.still(0.4)
                 event("answers", before, keys, changes, asks=chosen)
-                what, now = c.where(before, c.form, self.seen)
-                if what == "answers":
-                    return trail, "the answers did not go away"
+                # The word that saves was taken. Some programs write only when the form is left, so the files say nothing yet.
+                return trail, "answered"
             elif what == "window":
                 # A list or a message over the form. Enter takes its line. When that leads on, the box is done.
                 before = c.f

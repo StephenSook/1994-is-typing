@@ -71,6 +71,13 @@ enum Ask {
         table: String,
         texts: Vec<String>,
     },
+    Mine {
+        before: PathBuf,
+        after: PathBuf,
+        table: String,
+        file: String,
+        row: u32,
+    },
     Taken {
         folder: PathBuf,
         table: String,
@@ -153,6 +160,9 @@ fn files(folder: &Path) -> Result<evidence::Files, Failed> {
                 return Err("not a normal file, or too much of it".into());
             }
         }
+    }
+    if let Some(given) = std::env::var_os("LEARN_LAYOUTS") {
+        got.insert(evidence::LAYOUTS.into(), std::fs::read(given)?);
     }
     Ok(got)
 }
@@ -245,6 +255,11 @@ fn answer(ask: Ask) -> Result<Value, Failed> {
             json!({ "values": evidence::borrow(&evidence::tables(&files(&folder)?, &table), &label, slots) })
         }
         Ask::Old { folder, table, texts } => json!({ "old": evidence::old_values(&evidence::tables(&files(&folder)?, &table), &texts) }),
+        Ask::Mine { before, after, table, file, row } => {
+            let old = evidence::tables(&files(&before)?, &table);
+            let new = evidence::tables(&files(&after)?, &table);
+            json!({ "values": evidence::mine(&old, &new, &file, row).ok_or("this row is not ours")? })
+        }
         Ask::Taken { folder, table, value } => json!({ "taken": evidence::taken(&evidence::tables(&files(&folder)?, &table), &value) }),
         Ask::NextNumber { folder, table, value } => {
             json!({ "next": evidence::next_number(&evidence::tables(&files(&folder)?, &table), &value) })

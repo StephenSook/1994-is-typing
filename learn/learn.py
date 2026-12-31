@@ -42,6 +42,10 @@ def steps_of(keys, wait=None):
     return got
 
 
+def number(column):
+    return column["type"] not in ("C", "D", "L", "M", "text", "text-nul", "padding")
+
+
 def runs(places):
     """Single cells to (row, column, length)."""
     got = []
@@ -155,7 +159,7 @@ class Learner:
                 why = e
                 self.say(f"walk {n + 1}: {e}")
                 continue
-            if end not in ("saved", "back in a box we had") and not trail[-1:] and n < ROUNDS - 1:
+            if end not in ("saved", "answered", "back in a box we had") and not trail[-1:] and n < ROUNDS - 1:
                 why = end
                 continue
             if boxes < 2:
@@ -282,8 +286,23 @@ class Learner:
             keys = [k for k, o in zip(keys, self.old(keys)) if not o]
             which = dict(about="the save key", question="Which key saves the record?", answers=keys if len(keys) > 1 else [], settles=[b["key"] for b in self.boxes])
             raise NotLearned("no ending that we may press left a living record", [{**o, "settles": which["settles"] + ["the question"]} for o in asked] or [which])
-        self.good = max(best, key=lambda g: len(g["landed"]["found"]))
+        self.good = self.uncut = max(best, key=lambda g: len(g["landed"]["found"]))
         self.shorten()
+
+    def with_values(self, records):
+        """Runs each record with the shortest ending. The ending was cut with one record, so where another record does not land,
+        the uncut ending gets the same record. When that one lands, the cut was too short, and the uncut ending is used from then on."""
+        got = self.each([(self.try_ending, self.good["one"], v) for v in records])
+        lost = [i for i, g in enumerate(got) if not g["landed"]]
+        if self.good is self.uncut or not lost:
+            return got
+        for i, g in zip(lost, self.each([(self.try_ending, self.uncut["one"], records[i]) for i in lost])):
+            if g["landed"]:
+                if self.good is not self.uncut:
+                    self.say("the short ending does not save every record, so the uncut one stays")
+                    self.good = self.uncut
+                got[i] = g
+        return got
 
     def shorten(self):
         """Take one key away at a time, as long as the same record still lands."""
@@ -306,9 +325,9 @@ class Learner:
 
     # ---- 5. one box at a time ----
     def one_by_one(self):
-        one, file = self.good["one"], self.good["landed"]["file"]
+        file = self.good["landed"]["file"]
         other = [self.record(2, only=b["key"]) for b in self.boxes]
-        a, b, *rest = self.each([(self.try_ending, one, self.base)] * 2 + [(self.try_ending, one, v) for v in other])
+        a, b, *rest = self.with_values([self.base, self.base, *other])
         if not (a["landed"] and b["landed"]):
             raise NotLearned("the same keys saved once and not again")
         self.pair, self.file = (a, b), file
@@ -331,15 +350,53 @@ class Learner:
         self.say(f"columns: {sum(bool(b['column']) for b in self.boxes)} of {len(self.boxes)} boxes, {len(self.causes['noise'])} columns change by themselves")
         for x in self.boxes:
             c = self.kinds.get(x["column"] or "")
-            if c and x["guess"]["kind"] in ("text", "digits") and c["kind"] in "NF":
+            if c and x["guess"]["kind"] in ("text", "digits") and number(c):
                 x["guess"] = dict(x["guess"], kind="number", places=c["places"])
         self.choices()
         self.empties()
+        self.prove_letters()
+
+    def prove_letters(self):
+        """Only a letter that we typed, saw in the box and found in the file may ever be typed for a person."""
+        places = [x for x in self.boxes if x["column"] and x["whose"] == "ours" and not x.get("choices") and x["guess"]["kind"] == "text" and not x["guess"].get("mask") and self.kinds[x["column"]]["type"] in ("C", "text")]
+        room = lambda x: min(x["at"][2], self.kinds[x["column"]]["len"])
+        letters = "".join(bytes([b]).decode(f"cp{self.a.letters}", "ignore") for b in (*range(33, 127), *range(128, 176), *range(224, 255)))
+        proven, rest, self.proven = set(), [x for x in letters if x.isprintable()], ""
+        for size in (99, 99, 8, 3):  # the ones that got lost go again in shorter pieces, so that one bad letter does not hide the others
+            jobs, left = [], list(rest)
+            while left and places and len(jobs) < 2 * AT_ONCE:
+                job = {}
+                for x in places:
+                    n = min(size, room(x))
+                    if left:
+                        job[x["key"]], left = "".join(left[:n]), left[n:]
+                jobs.append(job)
+            if not jobs:
+                break
+            before = len(proven)
+            for job, g in zip(jobs, self.with_values([{**self.base, **job} for job in jobs])):
+                row = self.my_row(g)
+                for x in places:
+                    typed, shown = job.get(x["key"], self.base[x["key"]]), g["shown"].get(tuple(x["at"]), "")
+                    proven |= {a for a, b, c in zip(typed, row.get(x["column"], ""), shown) if a == b == c}
+            rest = [x for x in rest if x not in proven]
+            if len(proven) == before and size == 8:
+                break
+        self.proven = "".join(sorted(proven))
+        self.say(f"letters that were typed, shown and stored: {len(self.proven)}")
+
+    def my_row(self, g):
+        """The values of the row that this copy made. The Rust side refuses a row that was there before."""
+        if not g["after"]:
+            return {}
+        rows = self.brain("landed", before=self.s.home, after=g["after"], table=self.s.table, typed={})["landed"]
+        new = [r for r in rows if r["file"] == self.file and r["alive"] == 1 and r["oldRowsSame"]]
+        return self.brain("mine", before=self.s.home, after=g["after"], table=self.s.table, file=self.file, row=new[0]["row"])["values"] if new else {}
 
     def choices(self):
         """A box for one letter: which letters does it take? Q and Z are the control."""
         todo = [(x, v) for x in self.boxes if x["whose"] == "letter" and x["at"][2] == 1 for v in dict.fromkeys([x["first"], *"SNYXMFQZ"])]
-        got = self.each([(self.try_ending, self.good["one"], {**self.base, x["key"]: v}) for x, v in todo])
+        got = self.with_values([{**self.base, x["key"]: v} for x, v in todo])
         for x in self.boxes:
             took = [v for (y, v), g in zip(todo, got) if y is x and g["landed"] and not g["stop"] and x["column"] in g["landed"]["found"].get(x["key"], [])]
             if took and not {"Q", "Z"} <= set(took):
@@ -349,10 +406,10 @@ class Learner:
     def empties(self):
         """Leave one box empty in each copy. A number is stored as 0 then, so it stays a box that must be filled."""
         todo = [x for x in self.boxes if x["column"]]
-        got = self.each([(self.try_ending, self.good["one"], {**self.base, x["key"]: ""}) for x in todo])
+        got = self.with_values([{**self.base, x["key"]: ""} for x in todo])
         for x, g in zip(todo, got):
             enough = len(self.good["landed"]["found"]) - 1
-            x["required"] = not (g["landed"] and not g["stop"] and len(g["landed"]["found"]) >= enough and self.kinds[x["column"]]["kind"] not in "NF")
+            x["required"] = not (g["landed"] and not g["stop"] and len(g["landed"]["found"]) >= enough and not number(self.kinds[x["column"]]))
 
     # ---- 6. the map, and a new start ----
     def opened(self):
@@ -374,7 +431,7 @@ class Learner:
             raise NotLearned(f"no column is proven for: {', '.join(lost)}", [dict(about=f"the box {k}", question=f"Where does the program keep {k}?", answers=[], settles=[k]) for k in lost])
         seen_boxes = []
         for x in self.boxes:
-            g, day = x["guess"], self.kinds[x["column"]]["kind"] == "D"
+            g, day = x["guess"], self.kinds[x["column"]]["type"] == "D"
             seen_boxes.append(dict(at=x["at"], column=x["column"], required=x["required"], capitals=x["capitals"], mask=g.get("mask"), choices=x.get("choices"), places=None,
                                    date=["mdy" if x["how"] == 1 else "dmy", g.get("yearDigits", 2)] if day else None,
                                    hint=f"like {self.base[x['key']]}" if day else "It must be one that the program knows already" if x["whose"] == "borrowed" else None))
@@ -391,7 +448,7 @@ class Learner:
         danger = [dict(label=k["word"], press=dict(key=k["key"])) for k in look["keys"] if k["role"] == "danger" and k["key"] not in ("F11", "F12")]
         name = f"{self.a.id}-{self.a.form}"
         seen = dict(formId=name, formName=self.a.name or title["text"], programId=self.a.id, language=self.a.language, table=self.s.table, tableProof=self.table_proof, keyboard=self.s.conf.get("keyboard_layout", "us"),
-                    evidenceId=f"learner-{name}", provenLetters="", startKeys=self.start_steps, pathKeys=self.menu_steps, boxes=seen_boxes, names=self.names, endKeys=plan["endKeys"], leaveKeys=plan["leaveKeys"],
+                    evidenceId=f"learner-{name}", provenLetters=self.proven, startKeys=self.start_steps, pathKeys=self.menu_steps, boxes=seen_boxes, names=self.names, endKeys=plan["endKeys"], leaveKeys=plan["leaveKeys"],
                     afterSaveAnswers=plan["afterSaveAnswers"], title=title, screenPrint=self.brain_new("print", frame=frame, table=self.s.table, holes=covered)["print"], maskedCells=plan["maskedCells"], file=self.file,
                     keyColumn=keys[0], openRow=open_row, dangerKeys=danger)
         built = self.brain_new("build", seen=seen, before=self.s.home, afters=[g["after"] for g in (*self.pair, self.good)])
@@ -511,7 +568,7 @@ class Learner:
             tries.append(dict(part=g["part"], saved=g["checked"], why=None if g["checked"] else g["why"], differences=differ, shownAt=g["said"].get("shownAt"), changes=[[f, g["made"]["keys"] - k] for f, k in g["made"]["changes"]]))
         verdict = get("verdict")
         return dict(program=a.id, form=a.form, published=bool(verdict and verdict["published"]), why=str(fail) if fail else "; ".join(verdict["why"]) or None, ask=ask, verdict=verdict,
-                    given=dict(run=a.run, letters=a.letters, conf=a.conf, start=[s if len(s) < 3 or not s.startswith("=") else "= and a text" for s in a.start], menu=a.menu, show=a.show, answers=self.s.told, names=bool(a.fixes)),
+                    given=dict(run=a.run, letters=a.letters, conf=a.conf, start=[s if len(s) < 3 or not s.startswith("=") else "= and a text" for s in a.start], menu=a.menu, show=a.show, answers=self.s.told, names=bool(a.fixes), layout=bool(a.layout)),
                     boxes=boxes, leftAlone=[list(b) for b in get("kept_boxes", [])], filledByProgram=by_itself, noise=sorted(get("causes", {}).get("noise", [])),
                     refusedValues={str(list(at)): len(what) for at, what in (self.w.broke if get("w") else {}).items()},
                     endings=[dict(name=g["name"], record=bool(g["landed"]), stop=g["stop"]) for g in get("tried_ends", [])], reopen=[dict(way=n, worked=g, why=w) for n, g, w in get("reopens", [])],
@@ -571,6 +628,7 @@ def main():
     p.add_argument("--menu", nargs="*", default=[], help="keys from there to the form")
     p.add_argument("--show", nargs="*", default=[], help="keys that show a saved record, when the learner asks for them")
     p.add_argument("--answer", nargs="*", default=[], help="the whole text of a question, as the report shows it, then = and the answer")
+    p.add_argument("--layout", type=pathlib.Path, help="how the records of a file that is not dBase are laid out. The learner never makes this up")
     p.add_argument("--quiet", type=float, default=0.6, help="seconds a screen must stand still on the way to the form")
     p.add_argument("--fixes", type=pathlib.Path, help='a person\'s names: {"fixes": [{oldLabel, at, label}]}')
     p.add_argument("--unseen", type=int, default=0, help="where the last five records start. 0: a new place every time")
@@ -585,6 +643,8 @@ def main():
         sys.exit("the copies hold the shop's files, so they never go into the repo")
     if a.fixes is None and (a.out / "fixes.json").exists():
         a.fixes = a.out / "fixes.json"
+    if a.layout:
+        os.environ["LEARN_LAYOUTS"] = str(a.layout.resolve())
     sys.addaudithook(keep_away)
     k = Learner(a)
     built, fail = None, None

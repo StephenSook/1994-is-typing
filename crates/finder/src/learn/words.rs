@@ -52,6 +52,9 @@ const DANGER_WHOLE: &[&str] = &[
 /// Close, as in close the day or close the register. With Esc it only closes a window.
 const CLOSE: &[&str] = &["close", "closing", "fecha", "chiud", "chius", "cerrar", "cierre", "clotur", "abschluss", "schliess"];
 
+/// German puts words together: "Tagesabschluss", "Ausdrucken", "Datenlöschung". These count anywhere in a word.
+const INSIDE: &[&str] = &["abschluss", "druck", "losch", "loesch"];
+
 const SAVE: &[&str] =
     &["ok", "sav", "salv", "grav", "conf", "regis", "guard", "enreg", "speich", "accep", "accet", "acept", "valid", "store", "write"];
 const ADD: &[&str] =
@@ -158,7 +161,11 @@ fn any(text: &str, list: &[&str]) -> bool {
 
 /// Does the screen call this delete, post, close, purge, print or format?
 pub fn dangerous(text: &str) -> bool {
-    let bad = |t: &str| words(t).any(|w| starts(&w, DANGER) || DANGER_WHOLE.contains(&w.as_str())) || any(t, CLOSE);
+    let bad = |t: &str| {
+        words(t).any(|w| starts(&w, DANGER) || DANGER_WHOLE.contains(&w.as_str()))
+            || any(t, CLOSE)
+            || words(t).any(|w| INSIDE.iter().any(|i| w.contains(i)))
+    };
     bad(text) || wide(text).is_some_and(|t| bad(&t))
 }
 

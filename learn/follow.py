@@ -53,7 +53,7 @@ class Typist(Copy):
                 return True
         return False
 
-    def steps(self, steps, between=None):
+    def play(self, steps, between=None):
         for step in steps:
             self.ask_nothing()
             if between:
@@ -73,8 +73,8 @@ class Typist(Copy):
 
     def open_form(self, check=False):
         self.still(quiet=1.0, limit=10)
-        self.steps(self.map["startKeys"])
-        self.steps(self.map["pathKeys"])
+        self.play(self.map["startKeys"])
+        self.play(self.map["pathKeys"])
         self.still(self.s.quiet)
         while self.ask_nothing():
             pass
@@ -129,7 +129,7 @@ class Typist(Copy):
 
     def save(self, explore=False):
         """The keys of the ending. With `explore` the learner also answers what the map does not know yet, and hands it back."""
-        self.steps(self.map["endKeys"])
+        self.play(self.map["endKeys"])
         self.extra = []
         for _ in range(4):
             if self.ask_nothing():
@@ -147,7 +147,7 @@ class Typist(Copy):
                 break
             self.extra.append((what, words, self.keys[keys:]))
             self.still(0.4)
-        self.steps(self.map["leaveKeys"])
+        self.play(self.map["leaveKeys"])
         self.still(0.5)
 
 
@@ -164,9 +164,10 @@ def type_record(setup, map, values, out, check=False, loose=False):
             except (Stop, Stuck, Danger) as e:
                 stop, open = str(e), e.open if isinstance(e, Asked) else None
             kept = c.keep()
-            return dict(after=out / "after", stop=stop, open=open, extra=c.extra, changes=kept["changes"], keys=kept["keys"], answered=c.answered, frame=c.f)
+            shown = {at: raw.decode(setup.table, "replace") for at, raw in c.ours.items()}
+            return dict(shown=shown, after=out / "after", stop=stop, open=open, extra=c.extra, changes=kept["changes"], keys=kept["keys"], answered=c.answered, frame=c.f)
     except (Gone, RuntimeError) as e:
-        return dict(after=None, stop=f"the emulator: {e}", open=None, extra=[], changes=[], keys=0, answered=[], frame=None)
+        return dict(shown={}, after=None, stop=f"the emulator: {e}", open=None, extra=[], changes=[], keys=0, answered=[], frame=None)
 
 
 def open_again(setup, map, key, out):
@@ -186,8 +187,8 @@ def open_again(setup, map, key, out):
 
             try:
                 c.still(quiet=1.0, limit=10)
-                c.steps(map["startKeys"])
-                c.steps(map["openRow"]["keys"], type_key)
+                c.play(map["startKeys"])
+                c.play(map["openRow"]["keys"], type_key)
                 c.still(c.s.quiet)
                 type_key()
                 c.still(c.s.quiet)

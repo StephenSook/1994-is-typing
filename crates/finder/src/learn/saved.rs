@@ -1,7 +1,7 @@
 //! Is the record saved? Three things, never less: the real checker in `crates/check` finds one new living row,
 //! each stored value is what was typed, and the old program showed the record after a new start.
 
-use super::{Frame, evidence::Files, evidence::same_value, evidence::tables, look::border};
+use super::{Frame, evidence::Files, evidence::LAYOUTS, evidence::same_value, evidence::tables, look::border};
 use check::{Input, book_sha};
 use contract::*;
 use serde::Serialize;
@@ -75,7 +75,7 @@ pub fn shown(frame: &Frame, table: &text::Table, map: &FormMap, asked: &Vals) ->
 }
 
 /// The bytes that the approved value must become. Two forms, because some programs keep the marks in the file.
-fn bytes_for(b: &BoxRule, table: &text::Table, value: &str) -> Vec<String> {
+fn bytes_for(b: &BoxRule, kind: &str, table: &text::Table, value: &str) -> Vec<String> {
     let hex = |s: &str| text::raw_hex(&s.chars().filter_map(|c| table.byte(c)).collect::<Vec<_>>());
     if value.is_empty() {
         return vec![String::new()];
@@ -90,6 +90,17 @@ fn bytes_for(b: &BoxRule, table: &text::Table, value: &str) -> Vec<String> {
         };
         let year = if d.year_digits == 2 { format!("19{year}") } else { year.to_owned() };
         return vec![hex(&format!("{year}{month}{day}"))];
+    }
+    if let (Some(n), "digits" | "i32-le") = (&b.number, kind) {
+        // The point is not stored: 12.50 is 1250 cents.
+        let (whole, part) = value.split_once('.').unwrap_or((value, ""));
+        let cents = format!("{whole}{part:0<width$}", width = usize::from(n.places));
+        let digits = cents.trim_start_matches('0').to_owned();
+        return match cents.parse::<i32>() {
+            Ok(c) if kind == "i32-le" => vec![text::raw_hex(&c.to_le_bytes())],
+            Ok(_) => vec![hex(&cents), hex(&digits)],
+            Err(_) => Vec::new(),
+        };
     }
     let mut got = vec![hex(value)];
     if let Some(mask) = &b.mask {
@@ -126,8 +137,12 @@ pub fn saved(map: &FormMap, before: &Files, after: &Files, asked: &Vals, reopene
             said.differences.push(Difference { field: b.key.clone(), typed: want.clone(), stored, kind: kind.into() });
         }
         let column = row.bytes.get(&b.column).cloned().unwrap_or_default();
-        let ways = bytes_for(b, &letters, &want);
-        bytes.insert(b.key.clone(), ways.iter().find(|w| trimmed(&column) == **w).or(ways.first()).cloned().unwrap_or_default());
+        let kind = new.columns.iter().find(|c| c.name == b.column).map_or("", |c| c.kind.as_str());
+        let ways = bytes_for(b, kind, &letters, &want);
+        bytes.insert(
+            b.key.clone(),
+            ways.iter().find(|w| trimmed(&column) == **w || column == **w).or(ways.first()).cloned().unwrap_or_default(),
+        );
     }
     let Some(frame) = reopened else { return no(said, "the old program was not opened again") };
     let Some((shift, readback)) = shown(frame, &letters, map, asked) else {
@@ -142,8 +157,11 @@ pub fn saved(map: &FormMap, before: &Files, after: &Files, asked: &Vals, reopene
     if !on_screen {
         return no(said, "the screen after the new start does not show the key of the row");
     }
-    let spec = vec![BookTable { file: map.file.clone(), reader: Reader::Dbf, key_column: map.key_column.clone(), layout: None }];
-    let book = |files: &Files| BookSource { files: files.clone(), tables: spec.clone(), storage_table: letters.name().into() };
+    let given = before.get(LAYOUTS).and_then(|j| serde_json::from_slice::<Vec<BookTable>>(j).ok()).unwrap_or_default();
+    let dbase = BookTable { file: map.file.clone(), reader: Reader::Dbf, key_column: map.key_column.clone(), layout: None };
+    let spec = vec![given.into_iter().find(|t| t.file == map.file).unwrap_or(dbase)];
+    let real = |files: &Files| files.iter().filter(|(n, _)| *n != LAYOUTS).map(|(n, d)| (n.clone(), d.clone())).collect();
+    let book = |files: &Files| BookSource { files: real(files), tables: spec.clone(), storage_table: letters.name().into() };
     let (parent, saved) = (book(before), book(after));
     let id = |n: u8| format!("00000000-0000-4000-8000-0000000000{n:02x}");
     let rows = old.live().count() as u32;

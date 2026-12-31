@@ -1,7 +1,7 @@
 //! Puts the map and the form together from what was seen, in the shapes of the contract. Nothing is guessed here:
 //! a box with no proven column does not get in.
 
-use super::evidence::{Files, changed_files, tables};
+use super::evidence::{Files, changed_files, is_number, tables};
 use super::{Frame, look::border, names::Named};
 use contract::*;
 use serde::{Deserialize, Serialize};
@@ -162,10 +162,10 @@ pub fn build(seen: Seen, before: &Files, afters: &[Files]) -> Result<Built, Stri
             century: (year_digits == 2).then(|| Century { from: 1900, evidence_id: seen.evidence_id.clone() }),
             calendar: Calendar::Gregory,
         });
-        let number = (date.is_none() && matches!(c.kind.as_str(), "N" | "F")).then(|| NumberRule {
+        let number = (date.is_none() && is_number(&c.kind)).then(|| NumberRule {
             decimal: ".".into(),
             places: c.places,
-            stored: format!("dbf-{}", c.kind),
+            stored: if matches!(c.kind.as_str(), "N" | "F") { format!("dbf-{}", c.kind) } else { c.kind.clone() },
         });
         let mask = b.mask.clone().filter(|_| date.is_none());
         rules.push(BoxRule {

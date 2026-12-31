@@ -9,8 +9,24 @@ use std::collections::{BTreeMap, BTreeSet};
 
 pub type Files = BTreeMap<String, Vec<u8>>;
 
+/// The layouts that a person gave go along with the files under a name that no old file can have.
+pub const LAYOUTS: &str = "*LAYOUTS";
+
 /// Every file that the real reader can open as a dBase table. The first column stands in as the key.
+/// A table of another kind is read only when a person gave its layout. The learner never makes a layout up.
 pub fn tables(files: &Files, letters: &str) -> Vec<Table> {
+    let given: Vec<BookTable> = files.get(LAYOUTS).and_then(|j| serde_json::from_slice(j).ok()).unwrap_or_default();
+    let read = |spec| {
+        let mut files = files.clone();
+        files.remove(LAYOUTS);
+        read_book(&BookSource { files, tables: vec![spec], storage_table: letters.into() }).ok()?.tables.pop()
+    };
+    let mut got: Vec<Table> = given.into_iter().filter(|t| t.reader == Reader::Fixed).filter_map(read).collect();
+    got.extend(dbase(files, letters));
+    got
+}
+
+fn dbase(files: &Files, letters: &str) -> Vec<Table> {
     files
         .iter()
         .filter_map(|(name, data)| {
@@ -50,7 +66,7 @@ pub fn same_value(kind: &str, stored: &str, typed: &str) -> Option<&'static str>
     if s == t {
         return Some("same");
     }
-    if matches!(kind, "N" | "F") {
+    if is_number(kind) {
         return (number(s)? == number(t)?).then_some("number");
     }
     if plain(s) == plain(t) {
@@ -58,6 +74,11 @@ pub fn same_value(kind: &str, stored: &str, typed: &str) -> Option<&'static str>
     }
     let bare = |x: &str| x.chars().filter(|c| c.is_alphanumeric()).collect::<String>();
     (bare(s) == bare(t) && !bare(t).is_empty()).then_some("marks")
+}
+
+/// The kinds that the readers show as a number: dBase, and the numbers of a fixed layout.
+pub fn is_number(kind: &str) -> bool {
+    !matches!(kind, "C" | "D" | "L" | "M" | "text" | "text-nul" | "padding")
 }
 
 fn number(s: &str) -> Option<String> {
@@ -235,4 +256,12 @@ pub fn next_number(tables: &[Table], value: &str) -> bool {
 pub fn taken(tables: &[Table], value: &str) -> bool {
     let bare = |s: &str| s.trim().trim_start_matches('0').to_owned();
     tables.iter().flat_map(|t| &t.rows).any(|r| r.values.values().any(|v| bare(v) == bare(value)))
+}
+
+/// The values of one row that was not there before. A row of the shop is never handed out.
+pub fn mine(before: &[Table], after: &[Table], file: &str, row: u32) -> Option<std::collections::BTreeMap<String, String>> {
+    let find = |tables: &[Table]| tables.iter().find(|t| t.file == file).and_then(|t| t.rows.iter().find(|r| r.number == row).cloned());
+    let new = find(after)?;
+    let old = find(before);
+    (!new.deleted && old.is_none_or(|o| o.deleted)).then(|| new.values.into_iter().collect())
 }
