@@ -5,6 +5,8 @@ import { initial, receive, reconnect, signalAge, type Page } from './store';
 /** AWS cuts a socket after 60 silent seconds, and counts each message as somebody being there. */
 const HERE_EVERY = 20000;
 const LOST_AFTER = 45000;
+/** After a look away of this length the browser may have dropped messages, also when the socket still looks open. */
+const SHORT_LOOK = 5000;
 /** A browser takes a wait of more than about 25 days for no wait at all. */
 const LONGEST = 3600000;
 
@@ -60,6 +62,7 @@ export function live(options: Options) {
   let cancelConnect: (() => void) | undefined;
   let cancelHere: (() => void) | undefined;
   let resting = false; // hidden with no socket: wait until somebody looks
+  let away: number | undefined; // since when nobody looks
   let askedFullScreen = false;
   let cancelAsk: (() => void) | undefined; // set while a new snapshot is on its way
   let lease = 0;
@@ -122,11 +125,18 @@ export function live(options: Options) {
   }
 
   const unwatch = sight.watch(() => {
-    if (closed || !sight.seen()) return;
+    if (closed) return;
+    if (!sight.seen()) { away ??= clock.now(); return; }
+    const slept = away !== undefined && clock.now() - away > SHORT_LOOK;
+    away = undefined;
     if (resting) {
       failures = 0;
       void open();
-    } else if (page.seq && send({ t: 'here' })) sayHere();
+    } else if (page.seq && send({ t: 'here' })) {
+      sayHere();
+      // Nothing old is shown as the present until the machine has told it all again.
+      if (slept) { update({ ...page, needSnapshot: true }); askSnapshot(); }
+    }
   });
 
   function askSnapshot() {

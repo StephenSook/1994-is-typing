@@ -281,6 +281,24 @@ it('a hidden page says nothing, does not wake the machine, and comes back when s
   client.close();
   expect(unwatch).toHaveBeenCalledOnce();
 });
+it('a page that slept longer than a short look away believes nothing it knew before a new picture comes', async () => {
+  const { client, sockets, look, now } = setup();
+  await client.ready;
+  const socket = sockets[0]!;
+  socket.message(snapshot);
+  expect(client.page.needSnapshot).toBe(false);
+  look(false);
+  socket.send.mockClear();
+  now.mockReturnValue(end - 90000 + 30000);
+  look(true);
+  // The browser may have dropped what came meanwhile, and the socket still looks open.
+  expect(client.page.needSnapshot).toBe(true);
+  expect(socket.send).toHaveBeenCalledWith(JSON.stringify({ t: 'need_snapshot' }));
+  socket.message({ ...snapshot, seq: 2 });
+  expect(client.page.needSnapshot).toBe(false);
+  expect(sockets).toHaveLength(1);
+  client.close();
+});
 it('a page opened in a hidden tab waits, and a short look away keeps its socket', async () => {
   const { client, sockets, look } = setup();
   await client.ready;
