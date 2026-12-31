@@ -34,6 +34,34 @@ jobs:
       - run: pnpm lint
       - run: pnpm test
       - run: pnpm exec vitest run programs/_tools/contract.test.ts
+  # The real page in real browsers, in parts side by side, so that each one stays under three minutes.
+  e2e:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { part: page 1 of 4, browsers: chromium, run: pnpm --filter e2e run e2e --project=e2e --shard=1/4 }
+          - { part: page 2 of 4, browsers: chromium, run: pnpm --filter e2e run e2e --project=e2e --shard=2/4 }
+          - { part: page 3 of 4, browsers: chromium, run: pnpm --filter e2e run e2e --project=e2e --shard=3/4 }
+          - { part: page 4 of 4, browsers: chromium, run: pnpm --filter e2e run e2e --project=e2e --shard=4/4 }
+          - { part: other browsers, browsers: firefox webkit, run: pnpm --filter e2e run e2e --project=firefox --project=webkit }
+          - { part: practice copy in chromium, browsers: chromium, run: ENGINES=chromium node apps/web/test/local/browser.mjs }
+          - { part: practice copy in firefox, browsers: firefox, run: ENGINES=firefox node apps/web/test/local/browser.mjs }
+          - { part: practice copy in webkit, browsers: webkit, run: ENGINES=webkit node apps/web/test/local/browser.mjs }
+    name: e2e (${{ matrix.part }})
+    env: { PLAYWRIGHT_PACKAGE: "${{ github.workspace }}/tests/e2e/node_modules/@playwright/test" }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter e2e exec playwright install --with-deps ${{ matrix.browsers }}
+      - if: ${{ !startsWith(matrix.part, 'practice') }}
+        run: pnpm --filter e2e run page
+      - run: ${{ matrix.run }}
   rust:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
