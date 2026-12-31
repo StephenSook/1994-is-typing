@@ -327,7 +327,9 @@ class Day(private val context: Context, val seed: Long, private val talk: Boolea
         if (stake.never > open.count { out[it] != true }) fail("F an entry that went out counts as never sent")
         if (stake.refused > open.count { it in refused }) fail("F an entry counts as refused that nobody refused")
         // Two records for one wish only after a warning.
-        for ((name, works) in shops.values.flatMap { it.work.values }.filter { it.job.kind == JobKind.Add }.groupBy { it.send["name"] }) if (works.size > 1 + (warned[name] ?: 0)) fail("C two records for one entry without a warning")
+        // One that the shop refused is no record, and when the phone has heard so its words may go again under a new number.
+        fun gone(job: JobInSnapshot) = job.state == JobState.Refused && (told[job.id] ?: 0) >= job.stateVersion
+        for ((name, works) in shops.values.flatMap { it.work.values }.filter { it.job.kind == JobKind.Add && !gone(it.job) }.groupBy { it.send["name"] }) if (works.size > 1 + (warned[name] ?: 0)) fail("C two records for one entry without a warning")
         // The words in the form are of this shop, or of none.
         phone.draft.values["name"]?.let { name -> if (phone.shown == null && words[name] != null && words[name] != now.shopId && now.link != Link.Ended) fail("E words of another shop are in the form") }
     }
