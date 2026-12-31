@@ -11,6 +11,7 @@ create table private.settings (
   opens_an_hour integer not null default 30,              -- from one address
   opens_for_everyone integer not null default 400,        -- in one hour
   waiting_jobs integer not null default 60,               -- in one line
+  tries_in_all integer not null default 8,                -- of one job, whatever the reason
   start_time interval not null default '90 seconds'       -- a machine that is not ready by then has failed
 );
 insert into private.settings default values;
