@@ -19,7 +19,7 @@ export interface Now {
   phone: Phone;
   /** Entries that the shop refused to take at all, with its code. They were never typed. UNKNOWN: nobody could tell. */
   failed: ReadonlyMap<string, string>;
-  /** Entries that are only on this phone. */
+  /** Entries that are only on this phone. One that went out and has no answer is not among them. */
   waiting: number;
   /** This visitor's last entries, the newest first. */
   mine: readonly Mine[];
@@ -62,9 +62,9 @@ export interface Line {
   keepMine(entry: Mine): Promise<string>;
   /** Asks for the present state again. */
   look(): void;
-  /** Reads one job from the database, for an entry that the machine did not list. */
-  read(jobId: string): Promise<void>;
-  /** Asks again what became of an entry, with the same number. */
+  /** Reads one job from the database now. False: this shop has no job with that number. */
+  read(jobId: string): Promise<boolean>;
+  /** Asks again what became of an entry, and sends it once more with the same number when the shop does not have it. */
   ask(jobId: string): Promise<void>;
   /** The shop's files as they are now, name and bytes. Only the practice copy can give them so far. */
   files?(): [name: string, bytes: Uint8Array][];

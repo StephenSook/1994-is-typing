@@ -60,12 +60,14 @@ function Find({ phone, onDone }: { phone: PhoneModel; onDone: () => void }) {
   const { t } = useWords();
   const id = useId();
   const [query, setQuery] = useState('');
-  const [rows, setRows] = useState<readonly RecordRow[]>();
+  const [found, setFound] = useState<{ shopId: string; rows: readonly RecordRow[] }>();
+  // Records of a shop that this browser has left are gone from the page too.
+  const rows = found?.shopId === phone.now.shopId ? found?.rows : undefined;
   const [busy, setBusy] = useState(false);
   const look = () => {
     if (!query.trim() || busy) return;
     setBusy(true);
-    void phone.find(query.trim()).then((found) => { setBusy(false); setRows(found); });
+    void phone.find(query.trim()).then((found) => { setBusy(false); setFound(found || undefined); });
   };
   // The box that names a record: the first one that must be filled in.
   const name = (phone.fields.find((f) => f.box.required) ?? phone.fields[0])?.key ?? '';
@@ -80,7 +82,7 @@ function Find({ phone, onDone }: { phone: PhoneModel; onDone: () => void }) {
       {rows && rows.length > 0 && (
         <ul className="found">
           {rows.slice(0, 8).map((row) => (
-            <li key={row.key}><button type="button" onClick={() => { phone.open(row); onDone(); }}><bdi>{row.values[name] ?? row.key}</bdi><small><bdi>{row.key}</bdi></small></button></li>
+            <li key={row.key}><button type="button" onClick={() => { phone.open(row, found!.shopId); onDone(); }}><bdi>{row.values[name] ?? row.key}</bdi><small><bdi>{row.key}</bdi></small></button></li>
           ))}
         </ul>
       )}

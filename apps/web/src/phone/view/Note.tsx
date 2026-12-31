@@ -8,9 +8,10 @@ type Kind = 'offline' | 'warn' | 'plain';
 interface Noted { kind: Kind; title: string; more?: string; act?: { label: string; run: () => void } }
 
 /** The one line above Save. Two facts are never mixed: this phone, and the old computer. */
-export function noteFor({ now, trouble, ask, old, form, draft, again, forgotten }: PhoneModel, t: Said['t']): Noted | undefined {
+export function noteFor({ now, trouble, ask, old, form, draft, again, forgotten, elsewhere, moveHere }: PhoneModel, t: Said['t']): Noted | undefined {
   const { link, phone, waiting } = now;
-  if (trouble) return { kind: 'warn', title: t(trouble === 'full' ? 'phoneFull' : 'didNotWork') };
+  if (trouble) return { kind: 'warn', title: t(trouble) };
+  if (elsewhere) return { kind: 'warn', title: t('entryLeft'), act: { label: t('buttonNewShop'), run: moveHere } };
   if (forgotten && isEmpty(draft)) return { kind: 'plain', title: t('forgotten') };
   if (ask.same) return { kind: 'plain', title: t('noChange') };
   if (waiting > 0 && (phone.offline || link !== 'open')) return { kind: 'offline', title: t('waiting_on_phone', { count: waiting }), more: t('ifLost') };

@@ -23,7 +23,8 @@ const temporary = new Set([
   'ETIMEDOUT', 'ECONNRESET', 'ECONNREFUSED', 'ENOTFOUND', 'ERR_NETWORK',
 ]);
 
-function permanentReason(error: unknown) {
+/** Why a shop said a clear no, or nothing when the same thing can still go well later. */
+export function permanentReason(error: unknown) {
   if (!error || typeof error !== 'object') return;
   const status = 'status' in error && typeof error.status === 'number' ? error.status : undefined;
   const code = 'code' in error && typeof error.code === 'string' ? error.code : '';

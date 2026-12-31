@@ -65,7 +65,8 @@ it.each(['by the event', 'before the event came'])('a tab that stayed open sends
   await vi.waitFor(() => expect(sentTo()).toHaveLength(1));
   const waits = mine(undefined, { id: crypto.randomUUID(), shopId: opened[0] });
   void old.save(waits);
-  await vi.waitFor(() => expect(old.now.get().waiting).toBeGreaterThan(1));
+  // The first one went out, so it does not wait on this phone any more.
+  await vi.waitFor(() => expect(old.now.get().waiting).toBe(1));
   database.add_job = add;
   const shop = theirs();
   const other = open();

@@ -28,6 +28,8 @@ export function phone({ computer = false } = {}) {
     add_job: async (job: Job): Promise<unknown> => waitingJob(job),
     read_job: async (_id: string): Promise<unknown> => null,
   };
+  /** Any other call of the database, by its name. */
+  const others: Record<string, (args: Record<string, unknown>) => Promise<unknown>> = {};
   const failure = (error: unknown) => ({ data: null, error: { code: '', ...(error as object) }, status: (error as { status?: number }).status });
   const rpc = async (name: string, args: Record<string, unknown>) => {
     if (name === 'open_guest_shop') {
@@ -36,7 +38,7 @@ export function phone({ computer = false } = {}) {
     }
     calls.push([name, args]);
     try {
-      const data = name === 'add_job' ? await database.add_job(args.job as Job) : name === 'read_job' ? await database.read_job(args.job_id as string) : [];
+      const data = name === 'add_job' ? await database.add_job(args.job as Job) : name === 'read_job' ? await database.read_job(args.job_id as string) : others[name] ? await others[name]!(args) : [];
       return { data, error: null };
     } catch (error) { return failure(error); }
   };
@@ -79,7 +81,7 @@ export function phone({ computer = false } = {}) {
     return { session, now, line, is, save, end, hear, newSocket };
   }
   const sentTo = () => calls.filter(([name]) => name === 'add_job').map(([, { job }]) => { const { id, shopId, kind } = job as Job; return { id, shopId, kind }; });
-  return { open, opened, calls, sentTo, database, full, over, all };
+  return { open, opened, calls, sentTo, database, others, full, over, all };
 }
 
 export const table = (jobs: JobInSnapshot[], headRev: number, eventNo = headRev): Bare => ({ t: 'snapshot', headRev, eventNo, power: 'on', paused: false, jobs });

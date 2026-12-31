@@ -3,6 +3,7 @@ import type { DeskActs } from '../desk/types';
 import { machineOf } from '../desk/machine';
 import { layoutFor, roomFor, slabOf, useSize } from '../desk/useSize';
 import type { ThemeKey } from '../look/desktop/themes';
+import { unsentWords } from '../phone/left';
 import { PhoneView } from '../phone/view/PhoneView';
 import type { Session } from '../session';
 import { chooseLanguage, type Language } from '../words';
@@ -55,7 +56,7 @@ export function App({ session, store, connect, practise, words, onWords, forgott
   const own = useMemo(() => (inBrowser ? session.practice() : session), [inBrowser, session]);
   // The line goes first, so that nothing is on its way when the stores are emptied.
   const forget = () => { leave(); return onForget(); };
-  const unsent = session.unsent();
+  const unsent = unsentWords(session.unsent(), t);
   const phone = usePhone({ store, now, session: own, line, practise: start, form, program: sccv, words, forgotten, forget, unsent });
   // In the practice copy the person's own words go first: they asked for it, and one entry takes a while.
   useSample({ now, store, session: own, line, form: learned, fields: phone.fields, fixed: sccv.fixed, reader: phone.reader, busy: inBrowser && (!!phone.entry || !isEmpty(phone.draft)) });
