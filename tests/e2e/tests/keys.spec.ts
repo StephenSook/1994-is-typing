@@ -34,8 +34,10 @@ test('giving back the keyboard returns focus to Desk', async ({ shop }) => {
 
 test('giving back the keyboard leaves focus on a form field', async ({ shop }) => {
   const give = await take(shop);
+  await expect(give).toBeVisible();
   const name = shop.field('Name');
   await name.focus();
+  await expect(name).toBeFocused();
   await give.evaluate(el => (el as HTMLElement).click());
   await expect(give).toHaveCount(0);
   await expect(name).toBeFocused();
