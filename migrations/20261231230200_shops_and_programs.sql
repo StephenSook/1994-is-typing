@@ -167,9 +167,9 @@ end $$;
 
 -- The boxes of one form, in their order. `is_key`: the machine picks this number when the request holds none.
 create function private.fields_of(of_program text, of_form text, of_version integer)
-returns table (n bigint, key text, required boolean, max_bytes integer, choices jsonb, hidden_for jsonb, is_key boolean)
+returns table (n bigint, key text, col text, required boolean, max_bytes integer, choices jsonb, hidden_for jsonb, is_key boolean)
 language sql stable set search_path = '' as $$
-  select x.n, x.f ->> 'key', (x.f #>> '{box,required}')::boolean, (x.f #>> '{box,maxBytes}')::integer, x.f #> '{box,choices}', x.f -> 'hiddenFor',
+  select x.n, x.f ->> 'key', x.f #>> '{box,column}', (x.f #>> '{box,required}')::boolean, (x.f #>> '{box,maxBytes}')::integer, x.f #> '{box,choices}', x.f -> 'hiddenFor',
          x.f #>> '{box,column}' = m.map ->> 'keyColumn'
     from private.forms o
     join private.form_maps m using (program_id, form_id, version)

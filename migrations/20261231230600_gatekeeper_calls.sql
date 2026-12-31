@@ -44,13 +44,6 @@ $$;
 
 -- ---------- the visitor at the door ----------
 
--- The old screen shows every box. Somebody who may not see one box may not see the screen.
-create function private.sees_all(program text, who text) returns boolean
-language sql stable set search_path = '' as $$
-  select not exists (select from private.forms f cross join lateral jsonb_array_elements(f.form -> 'fields') x(f)
-                      where f.program_id = program and f.version = private.newest_form(f.program_id, f.form_id) and x.f -> 'hiddenFor' ? who)
-$$;
-
 create function private.session_of(who private.caller) returns text
 language sql immutable set search_path = '' as $$ select coalesce(who.session_id::text, who.user_id) $$;
 
@@ -87,8 +80,11 @@ begin
     perform private.refuse(422, 'bad_hash', 'the hash of a secret is needed');
   end if;
   select * into s from private.shops t where t.id = reserve_machine.shop_id for update;
-  if not found or private.is_over(s) then
+  if not found then
     perform private.refuse(404, 'not_found', 'not found');
+  end if;
+  if private.is_over(s) then
+    return jsonb_build_object('over', true);               -- an error would take back what `is_over` has just ended
   end if;
   if s.write_place <> 'cloud' then
     perform private.refuse(409, 'place_moved', 'this shop types on its own computer');
@@ -154,6 +150,7 @@ create function public.machine_lost(reservation_id uuid, caller_key text) return
 language plpgsql volatile security definer set search_path = '' as $$
 declare
   m private.machines;
+  s private.shops;
   j private.jobs;
   v_counted boolean := false;
 begin
@@ -166,6 +163,10 @@ begin
     if v_counted then
       j := private.count_loss(j);
     end if;
+  end if;
+  select * into strict s from private.shops t where t.id = m.shop_id;
+  if private.is_over(s) then
+    select * into j from private.jobs t where t.shop_id = j.shop_id and t.id = j.id;
   end if;
   return jsonb_build_object('counted', v_counted, 'alarm', v_counted and j.state = 'set_aside', 'jobId', j.id, 'jobState', j.state);
 end $$;

@@ -53,8 +53,6 @@ declare
 begin
   perform private.only_owner(who);
   update private.shops t set paused_reason = null where t.id = who.shop_id;
-  update private.wakes w set asked_at = now(), done_at = null from private.jobs j
-   where w.shop_id = who.shop_id and j.shop_id = w.shop_id and j.id = w.job_id and j.state = 'waiting';
   return jsonb_build_object('paused', false, 'work', private.has_work(who.shop_id));
 end $$;
 

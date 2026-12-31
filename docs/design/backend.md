@@ -7,18 +7,21 @@ These are the rules the migrations have to keep. The reasons are in [the databas
 | From | To | Who | When |
 |---|---|---|---|
 | (new) | `waiting` | `add_job` and the other visitor functions | The request is good. A wake is written in the same step |
-| (new) | `conflict` | `add_job`, `keep_mine` | An edit of a record that has moved since the person saw it |
+| (new) | `conflict` | `add_job`, `keep_mine`, `request_undo`, `restore_copy` | The record or the book has moved since the person saw it |
 | `waiting` | `typing` | `claim_next` | It is the oldest one, no job is active, the line is not paused |
-| `waiting` | `conflict` | `claim_next` | The record or the head that the request names has moved. Nothing was typed |
+| `waiting` | `conflict` | `claim_next` | The record, the head or the place that the request names has moved. Nothing was typed |
 | `waiting` | `dropped` | `claim_next`, the end of a guest shop | The desk session has gone, or the shop is over (pt 1, pt 18) |
 | `typing` | `checking` | `start_checking` | Right after the save key |
 | `typing`, `checking` | `typing` | `claim_next` | A takeover without a check that still holds (pt 31) |
 | `typing`, `checking` | `checking` | `claim_next` | A takeover with a good check, the same parent, request and map |
+| `typing` | `unsure` | `start_checking` | Desk work: the time at the keyboard was over before it was given back |
+| `typing`, `checking` | `unsure` | `claim_next`, `report_failure` | Desk work that was lost. Nobody can type again what a person typed |
+| `typing`, `checking` | `conflict` | `claim_next` | A takeover after the shop went to another place |
 | `typing`, `checking` | `waiting` | `report_failure` | The try failed and the limits are not reached |
 | `typing`, `checking` | `set_aside` | `report_failure`, `machine_lost` | 2 failures caused by the job, or 3 machine losses in a row (pt 10) |
 | `typing`, `checking` | `set_aside` | `claim_next` | 8 tries, whatever the reason. A runner that falls over on one entry must not do it for ever |
 | `typing`, `checking` | `refused`, `conflict`, `unsure` | `give_up` | The runner says so. It can never say `saved` |
-| `typing`, `checking` | `dropped` | the end of a guest shop | pt 18 |
+| `waiting`, `typing`, `checking` | `dropped` | the end of a guest shop: `claim_next`, `reserve_machine`, `machine_lost` | pt 18 |
 | `checking` | `saved` | **`publish`, and nothing else** | The checker's row fits in every column |
 | `saved` | `undone` | `publish` of an undo or a restore | The new head no longer holds it |
 | `undone` | `saved` | `publish` of a restore | The chosen copy holds it |
@@ -26,7 +29,7 @@ These are the rules the migrations have to keep. The reasons are in [the databas
 - `typing` and `checking` hold the line. A unique index allows one of them per shop.
 - `saved` and `undone` change only together with the head. `refused`, `conflict`, `unsure`, `set_aside` and `dropped` never change again. A new try is a new request with a new number.
 - Closing an `unsure` or `set_aside` job (pt 3) writes the time it was closed. Its state stays, because the state says what happened.
-- Every change goes through one function, so the version goes up and the event is written each time.
+- Every change goes through one function, so the version goes up and the event is written each time. A job that waits always has an open wake, also when it comes back into the line.
 
 ## 2. Permissions
 
@@ -34,20 +37,23 @@ No role has a right on any table. All tables are in the schema `private`, which 
 
 | Function | Database role | Second lock | Owner | Staff | Guest |
 |---|---|---|---|---|---|
-| `open_guest_shop`, `join_guest_shop` | `anon`, `authenticated` | a limit per address and for everyone | | | anyone |
+| `open_guest_shop` | `anon`, `authenticated` | a limit per address and for everyone | | | anyone |
+| `end_guest_session` | same | the guest credential | | | own session |
 | `add_job`, `read_job`, `find_records` | same | member or guest credential | yes | yes, without hidden fields | yes |
 | `keep_mine`, `preview_undo`, `request_undo` | same | same | yes | own jobs | yes |
 | `take_keyboard` | same | same | yes | only if no field is hidden from staff | yes |
 | `restore_copy`, `pause_line`, `resume_line`, `close_job` | same | same | yes | no | yes |
 | `may_open` | `anon`, `authenticated` | the visitor's own sign-in or key, which the Gatekeeper passes on | yes | yes | yes |
 | `reserve_machine`, `machine_started`, `machine_stopping`, `machine_lost`, `present_machine` | `service_role` | the Gatekeeper's key | no | no | no |
-| `check_job`, `write_check` | `service_role` | the checker's key | no | no | no |
-| `machine_ready`, `read_head`, `claim_next`, `start_checking`, `publish`, `give_up`, `report_failure`, `shop_picture` | `anon` | shop, fence and one-shop secret | no | no | no |
+| `check_job`, `write_check` | `service_role` | the checker's key. `check_job` also wants the secret of the machine that asks | no | no | no |
+| `machine_ready`, `read_head`, `claim_next`, `start_checking`, `renew_keyboard`, `publish`, `give_up`, `report_failure`, `shop_picture`, `next_preview`, `preview_made` | `anon` | shop, fence and one-shop secret | no | no | no |
 
 - `service_role` needs an AWS signature. The Gatekeeper and the checker both have one, so each also has a key of its own. The checker cannot reserve a machine, and the Gatekeeper cannot write a check.
 - "Not yours" and "not there" end in the same line of code: 404.
+- `shop_id` may be left out in most calls. Then a guest credential says which shop it is, also when the caller has signed in, and one that is over gives 404. Without a credential it is the caller's only shop.
 - A job number that the caller's own shop does not have: `null`, not 404 (pt 19). All three clients send the entry again on `null`, and give up on 404.
 - A field that is hidden and a field that does not exist get the same words.
+- Somebody who may not see one field does not get the words of the old program either, because they can hold a value. They get our own words, and in the preview of an undo only the columns they may see.
 
 | Answer | Meaning |
 |---|---|
@@ -114,7 +120,7 @@ An undo does the same for one job: that one becomes `undone`, every other one st
 
 ## Reasons
 
-`reason` of a job is one of our own words, such as `record_moved`, or a sentence of the old program. Our words have only small letters, digits and `_`, so a page can tell the two apart and translate ours.
+`reason` of a job is one of our own words, such as `record_moved`, or a sentence of the old program. Our words have only small letters, digits and at least one `_`, so a page can tell the two apart and translate ours.
 
 | Word | State | Meaning |
 |---|---|---|
@@ -122,6 +128,8 @@ An undo does the same for one job: that one becomes `undone`, every other one st
 | `program_stopped_twice` | `set_aside` | The old program died or hung on this entry two times |
 | `machine_stopped_3_times`, `tried_too_often` | `set_aside` | Our machine failed. Nothing is wrong with the entry |
 | `shop_over` | `dropped` | The guest shop has ended |
+| `person_gone` | `dropped` | It was their turn at the keyboard, and they had left. Nothing was typed |
+| `lease_over`, `typing_lost` | `unsure` | Somebody typed at the desk. The time was over before the files were frozen, or the machine failed |
 
 ## Settled here
 
@@ -132,3 +140,11 @@ These were open in the plan. The rule stays; this is only its form.
 3. **The checker sends values by the form's own field names,** as a person reads them. The database splits off the hidden ones and makes the hash itself, so no hidden value can reach a hash that staff can read (pt 4).
 4. **`publish` accepts only the receipt that the checker made.** The runner's draft has to be the same, field for field.
 5. **`row_version` of a record that comes back** is one more than the highest it ever had (pt 5).
+6. **A verdict comes whole or not at all.** `write_check` refuses one with a part missing or of another type, with 422, and writes nothing. A missing part would otherwise read as "nothing is wrong".
+7. **A table without a form,** like a counter of the program, comes in `rowChanges` with `file` and no `formId`. It may move only when the map lists that file in `sideChanges`. It is no record.
+8. **The preview of an undo is made by a machine.** So the first `preview_undo` answers `null`: ask again in a moment. The three clients do not expect that yet. To settle before row 17.
+9. **A lease at the keyboard** is 2 minutes, and `renew_keyboard` makes it longer while the person is there. A lease that is over cannot come back.
+
+## Not built yet
+
+`join_guest_shop` and invitations, drafts, `import`, and the cleaning of old shops. `publish` refuses an `import` until its row of the plan.

@@ -6,7 +6,7 @@ A line that starts with @races is about calls at the same moment, so the tests w
   tests/sql/run.sh --bend          all of them
   tests/sql/run.sh --bend fence    only the lines with this word
 """
-import concurrent.futures as cf, sys
+import concurrent.futures as cf, re, sys
 
 import races, run
 
@@ -15,12 +15,14 @@ def bent(pg, n, line):
     old, new = (x.strip() for x in line.removeprefix("@races ").split(" => "))
     new = "" if new == "(nothing)" else new
     texts = [f.read_text(encoding="utf-8") for f in run.migrations()]
-    if sum(t.count(old) for t in texts) != 1:
+    # Lines may end anywhere in the migration.
+    old = re.compile(r"\s+".join(re.escape(x) for x in old.split()))
+    if sum(len(old.findall(t)) for t in texts) != 1:
         return line, "BAD LINE: it has to stand in one place"
     db = f"bent_{n}"
     pg.run("createdb", "-U", "postgres", "-T", "blank", "-O", run.OWNER, db)
     try:
-        pg.sql(db, "-1", "-f", "-", user=run.OWNER, stdin="\n".join(t.replace(old, new) for t in texts))
+        pg.sql(db, "-1", "-f", "-", user=run.OWNER, stdin="\n".join(old.sub(lambda _: new, t) for t in texts))
         run.tools(pg, db)
     except SystemExit as e:
         return line, "BAD LINE: it does not load. " + str(e)[-300:]

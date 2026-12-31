@@ -3,7 +3,8 @@
 -- ---------- for the checker ----------
 
 -- Everything the checker needs, from here and not from the machine.
-create function public.check_job(shop_id uuid, fence integer, job_id uuid, attempt integer, caller_key text) returns jsonb
+-- The checker passes on the secret that it got, so nobody else can make it look at a job or write a verdict about one.
+create function public.check_job(shop_id uuid, fence integer, secret text, job_id uuid, attempt integer, caller_key text) returns jsonb
 language plpgsql volatile security definer set search_path = '' as $$
 declare
   s private.shops;
@@ -11,7 +12,7 @@ declare
   c private.copies;
 begin
   perform private.only_caller('checker', caller_key);
-  select * into s from private.shops t where t.id = check_job.shop_id and t.fence = check_job.fence;
+  s := private.as_machine(check_job.shop_id, check_job.fence, check_job.secret);
   j := private.held(s, check_job.job_id, check_job.attempt);
   if j.id is null or j.state <> 'checking' then
     perform private.refuse(409, 'not_held', 'this try is not being checked');
@@ -27,13 +28,62 @@ begin
                 where j.kind = 'restore' and t.shop_id = s.id and t.rev::text = j.request ->> 'targetRev'));
 end $$;
 
+-- True when each of these parts is there, with this type.
+create function private.has_parts(v jsonb, parts jsonb) returns boolean
+language sql immutable set search_path = '' as $$
+  select not exists (select from jsonb_each_text(parts) p where jsonb_typeof(v -> p.key) is distinct from p.value)
+$$;
+
+create function private.only_text(v jsonb) returns boolean
+language sql immutable set search_path = '' as $$ select not exists (select from jsonb_each(v) x where jsonb_typeof(x.value) <> 'string') $$;
+
+-- What the contract promises about a verdict. A part that is missing would read as "nothing is wrong" further down, so it stops here.
+create function private.is_whole(kind text, v jsonb) returns boolean
+language plpgsql immutable set search_path = '' as $$
+declare
+  p jsonb := v -> 'proof';
+  part text;
+  r jsonb;
+begin
+  if v -> 'ok' = 'false' then
+    return private.has_parts(v, '{"reasons": "array"}');
+  end if;
+  if v -> 'ok' is distinct from 'true' or not private.has_parts(v, '{"parentSha": "string", "sha": "string", "object": "string", "requestHash": "string", "diff": "object", "rowChanges": "object", "proof": "object"}')
+     or not private.is_count(v -> 'parentRev') or not (coalesce(v -> 'mapVersion', 'null') = 'null' or private.is_count(v -> 'mapVersion', 1))
+     or not private.has_parts(v -> 'rowChanges', '{"added": "array", "changed": "array", "deleted": "array"}')
+     or not private.has_parts(p, '{"jobId": "string", "place": "string", "kind": "string", "sha": "string", "otherFilesChanged": "array"}')
+     or not private.is_count(p -> 'parentRev') or not private.is_count(p -> 'ms') then
+    return false;
+  end if;
+  for r in select x from jsonb_array_elements((v #> '{rowChanges,added}') || (v #> '{rowChanges,changed}') || (v #> '{rowChanges,deleted}')) x loop
+    if not private.has_parts(r, '{"key": "string", "values": "object", "other": "array"}') or not (private.has_parts(r, '{"formId": "string"}') or private.has_parts(r, '{"file": "string"}'))
+       or not private.only_text(r -> 'values') then
+      return false;
+    end if;
+  end loop;
+  if kind in ('add', 'edit') then
+    if not private.has_parts(p, '{"file": "string", "changedRowKey": "string", "fileRowKey": "string", "screenRowKey": "string", "asked": "object", "screenReadback": "object", "found": "object",
+                                  "askedBytes": "object", "foundBytes": "object", "notSeenOnScreen": "array", "reopenedSame": "boolean"}')
+       or not private.is_count(p -> 'rowsBefore') or not private.is_count(p -> 'rowsAfter') then
+      return false;
+    end if;
+    foreach part in array array['asked', 'screenReadback', 'found', 'askedBytes', 'foundBytes'] loop
+      if not private.only_text(p -> part) then
+        return false;
+      end if;
+    end loop;
+  end if;
+  return private.has_parts(p, case kind when 'desk' then '{"changedRowKeys": "array"}' when 'undo' then '{"goneRowKey": "string", "laterJobsSame": "boolean"}'
+                                        when 'restore' then '{"sameAsRev": "number"}' else '{}' end::jsonb);
+end $$;
+
 -- One verdict for each try, and it stays. A bad one goes to another table, where `publish` never looks.
 create function public.write_check(shop_id uuid, fence integer, job_id uuid, attempt integer, verdict jsonb, caller_key text) returns jsonb
 language plpgsql volatile security definer set search_path = '' as $$
 declare
   s private.shops;
   j private.jobs;
-  v_ok boolean := verdict -> 'ok' = 'true';
+  v_ok boolean := coalesce(verdict -> 'ok' = 'true', false);
   v_sha text;
   v_was_ok boolean;
 begin
@@ -46,12 +96,15 @@ begin
   if j.id is null or j.state <> 'checking' then
     perform private.refuse(409, 'not_held', 'this try is not being checked');
   end if;
+  if not private.is_whole(j.kind, verdict) then
+    perform private.refuse(422, 'bad_verdict', 'a part of this verdict is missing or wrong');
+  end if;
   select x.sha, x.ok into v_sha, v_was_ok from (
     select k.sha, true from private.checks k where k.shop_id = s.id and k.job_id = j.id and k.fence = j.fence and k.attempt = j.attempt
     union all
     select f.sha, false from private.check_failures f where f.shop_id = s.id and f.job_id = j.id and f.fence = j.fence and f.attempt = j.attempt) x(sha, ok);
   if found then
-    if v_sha is distinct from verdict ->> 'sha' or v_was_ok is distinct from coalesce(v_ok, false) then
+    if v_sha is distinct from verdict ->> 'sha' or v_was_ok <> v_ok then
       perform private.refuse(409, 'checked_already', 'this try has another verdict already');
     end if;
     return jsonb_build_object('ok', v_was_ok);
@@ -65,12 +118,25 @@ begin
             (verdict ->> 'mapVersion')::integer, verdict ->> 'requestHash', verdict -> 'diff', verdict -> 'rowChanges', verdict -> 'proof', verdict -> 'evidence');
   else
     insert into private.check_failures (shop_id, job_id, fence, attempt, sha, object, reasons)
-    values (s.id, j.id, j.fence, j.attempt, verdict ->> 'sha', verdict ->> 'object', coalesce(verdict -> 'reasons', '[]'));
+    values (s.id, j.id, j.fence, j.attempt, verdict ->> 'sha', verdict ->> 'object', verdict -> 'reasons');
   end if;
-  return jsonb_build_object('ok', coalesce(v_ok, false));
+  return jsonb_build_object('ok', v_ok);
 end $$;
 
 -- ---------- what a good receipt is ----------
+
+-- The rows that are records of a form. The others are tables that the program keeps for itself, like a counter.
+create function private.form_rows(rows jsonb) returns jsonb
+language sql immutable set search_path = '' as $$ select jsonb_path_query_array(rows, '$[*] ? (exists (@.formId))') $$;
+
+-- True when a table without a form moved and this map does not say that it may.
+create function private.strange_table(of_program text, of_form text, of_version integer, rows jsonb) returns boolean
+language sql stable set search_path = '' as $$
+  select exists (select from jsonb_array_elements((rows -> 'added') || (rows -> 'changed') || (rows -> 'deleted')) r
+                  where not r ? 'formId' and not exists (
+                    select from private.form_maps m cross join lateral jsonb_array_elements(m.map -> 'sideChanges') c
+                     where m.program_id = of_program and m.form_id = of_form and m.version = of_version and c ->> 'file' = r ->> 'file'))
+$$;
 
 -- The rules of `receiptProblems` in the contract, and the request that we stored. Null when all is well.
 create function private.typed_problem(s private.shops, j private.jobs, k private.checks) returns text
@@ -80,13 +146,15 @@ declare
   v_asked jsonb := k.proof -> 'asked';
   v_wanted jsonb := j.request -> 'values';
   v_add boolean := j.kind = 'add';
-  v_row jsonb := k.row_changes -> case when j.kind = 'add' then 'added' else 'changed' end -> 0;
+  v_added jsonb := private.form_rows(k.row_changes -> 'added');
+  v_changed jsonb := private.form_rows(k.row_changes -> 'changed');
+  v_row jsonb := case when j.kind = 'add' then v_added else v_changed end -> 0;
   v_old jsonb;
   v_map jsonb;
   part text;
 begin
-  if jsonb_array_length(k.row_changes -> 'added') <> v_add::integer or jsonb_array_length(k.row_changes -> 'changed') <> (not v_add)::integer
-     or jsonb_array_length(k.row_changes -> 'deleted') <> 0 or v_row ->> 'formId' is distinct from j.form_id then
+  if jsonb_array_length(v_added) <> v_add::integer or jsonb_array_length(v_changed) <> (not v_add)::integer or k.row_changes -> 'deleted' <> '[]'
+     or v_row ->> 'formId' is distinct from j.form_id or private.strange_table(s.program_id, j.form_id, j.map_version, k.row_changes) then
     return 'rows';
   end if;
   if (v_row ->> 'key') is null or array[p ->> 'changedRowKey', p ->> 'fileRowKey', p ->> 'screenRowKey'] is distinct from array_fill(v_row ->> 'key', array[3]) then
@@ -108,6 +176,9 @@ begin
       return part;
     end if;
   end loop;
+  if exists (select from jsonb_array_elements_text(p -> 'notSeenOnScreen') x(key) where not v_asked ? x.key) then
+    return 'notSeenOnScreen';
+  end if;
   if exists (select from jsonb_each_text(v_asked) a
               where p -> 'found' ->> a.key is distinct from a.value
                  or v_row -> 'values' ->> a.key is distinct from a.value
@@ -128,7 +199,11 @@ begin
     from private.records r left join private.record_private h using (shop_id, form_id, key)
    where r.shop_id = s.id and r.form_id = j.form_id and r.key = v_row ->> 'key';
   if v_add then
-    return case when found then 'old_row' end;             -- it looks like the new one, but it was there before
+    return case when found then 'old_row'                   -- it looks like the new one, but it was there before
+                -- A box that nobody sent stays empty, but for the number and for what the map says the program fills in itself.
+                when exists (select from private.fields_of(s.program_id, j.form_id, j.map_version) f
+                              where not f.is_key and not v_asked ? f.key and coalesce(v_row -> 'values' ->> f.key, '') <> ''
+                                and not exists (select from jsonb_array_elements(v_map -> 'sideChanges') c where c ->> 'file' = v_map ->> 'file' and c ->> 'column' = f.col)) then 'unasked_change' end;
   end if;
   if not found or v_row ->> 'key' is distinct from j.request #>> '{editsRow,key}' then
     return 'other_record';
@@ -199,6 +274,9 @@ begin
   if j.state <> 'checking' then
     perform private.refuse(409, 'not_checking', 'start_checking comes first');
   end if;
+  if private.has_moved(s, j) then
+    perform private.refuse(409, 'place_moved', 'this shop works in another place now');
+  end if;
   if publish.parent_rev is distinct from s.head_rev then
     perform private.refuse(409, 'wrong_parent', 'the book has moved');
   end if;
@@ -232,5 +310,5 @@ begin
   return private.job_now(j) || jsonb_build_object('rev', s.head_rev);
 end $$;
 
-grant execute on function public.check_job(uuid, integer, uuid, integer, text), public.write_check(uuid, integer, uuid, integer, jsonb, text) to service_role;
-grant execute on function public.publish(uuid, integer, text, uuid, integer, integer, text, jsonb) to anon, authenticated;
+grant execute on function public.check_job(uuid, integer, text, uuid, integer, text), public.write_check(uuid, integer, uuid, integer, jsonb, text) to service_role;
+grant execute on function public.publish(uuid, integer, text, uuid, integer, integer, text, jsonb) to anon;
