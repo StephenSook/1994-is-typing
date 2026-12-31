@@ -1,0 +1,210 @@
+//! Is the record saved? Three things, never less: the real checker in `crates/check` finds one new living row,
+//! each stored value is what was typed, and the old program showed the record after a new start.
+
+use super::{Frame, evidence::Files, evidence::same_value, evidence::tables, look::border};
+use check::{Input, book_sha};
+use contract::*;
+use serde::Serialize;
+
+/// Facts for the caller. `saved` is true only when the real checker said yes.
+#[derive(Debug, Clone, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Said {
+    pub saved: bool,
+    /// The checker's own reason when it said no.
+    pub why: Option<String>,
+    /// Every difference between a typed value and the stored one, also those that the marks explain.
+    pub differences: Vec<Difference>,
+    pub key: Option<String>,
+    /// The old program showed the record, this many lines away from where it was typed.
+    pub shown_at: Option<i32>,
+    pub row: Option<u32>,
+    pub other_files: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Difference {
+    pub field: String,
+    /// Our own typed value, never one of an old record.
+    pub typed: String,
+    pub stored: String,
+    /// "marks", "capitals", "number", a date order, or "wrong".
+    pub kind: String,
+}
+
+/// What a box shows, without fill and without the printed marks of its pattern.
+pub fn read_box(frame: &Frame, table: &text::Table, b: &BoxRule, shift: i32) -> Option<String> {
+    let row = usize::try_from(i32::from(b.at.0) + shift).ok().filter(|r| *r < frame.rows)?;
+    let (c, n) = (usize::from(b.at.1), usize::from(b.at.2));
+    let start = row * Rows::COLS + c;
+    let shown: String = frame.cells.get(start..start + n)?.iter().map(|&x| fill_as_space(x, table)).collect();
+    Some(without_marks(b.mask.as_deref(), b.date.is_some(), &shown))
+}
+
+pub fn fill_as_space(byte: u8, table: &text::Table) -> char {
+    match table.picture(byte) {
+        Some(p) if byte >= 32 && !border(p) && p != '\u{a0}' => p,
+        _ => ' ',
+    }
+}
+
+pub fn without_marks(mask: Option<&str>, date: bool, shown: &str) -> String {
+    let bare = match mask {
+        Some(m) => m
+            .chars()
+            .zip(shown.chars().chain(std::iter::repeat(' ')))
+            .filter(|(m, _)| matches!(m, '9' | 'A' | 'X'))
+            .map(|(_, c)| c)
+            .collect(),
+        None => shown.to_owned(),
+    };
+    if date && !bare.chars().any(|c| c.is_ascii_digit()) {
+        return String::new();
+    }
+    bare.trim().to_owned()
+}
+
+/// Look for the whole record on the screen: the same boxes, all on the same number of lines up or down.
+pub fn shown(frame: &Frame, table: &text::Table, map: &FormMap, asked: &Vals) -> Option<(i32, Vals)> {
+    let mut shifts: Vec<i32> = (-24..=24).collect();
+    shifts.sort_by_key(|s| s.abs());
+    shifts.into_iter().find_map(|s| {
+        let got: Vals = map.boxes.iter().filter_map(|b| Some((b.key.clone(), read_box(frame, table, b, s)?))).collect();
+        (got == *asked).then_some((s, got))
+    })
+}
+
+/// The bytes that the approved value must become. Two forms, because some programs keep the marks in the file.
+fn bytes_for(b: &BoxRule, table: &text::Table, value: &str) -> Vec<String> {
+    let hex = |s: &str| text::raw_hex(&s.chars().filter_map(|c| table.byte(c)).collect::<Vec<_>>());
+    if value.is_empty() {
+        return vec![String::new()];
+    }
+    if let Some(d) = &b.date {
+        let p: Vec<&str> = value.split('/').collect();
+        let [a, m, z] = p[..] else { return Vec::new() };
+        let (day, month, year) = match d.order {
+            DateOrder::Dmy => (a, m, z),
+            DateOrder::Mdy => (m, a, z),
+            DateOrder::Ymd => (z, m, a),
+        };
+        let year = if d.year_digits == 2 { format!("19{year}") } else { year.to_owned() };
+        return vec![hex(&format!("{year}{month}{day}"))];
+    }
+    let mut got = vec![hex(value)];
+    if let Some(mask) = &b.mask {
+        let mut left = value.chars();
+        let marked: String = mask.chars().map(|m| if matches!(m, '9' | 'A' | 'X') { left.next().unwrap_or(' ') } else { m }).collect();
+        got.push(hex(marked.trim_end()));
+    }
+    got
+}
+
+/// The one place that can say "saved". `reopened` is the screen of the old program after a new start.
+pub fn saved(map: &FormMap, before: &Files, after: &Files, asked: &Vals, reopened: Option<&Frame>) -> Said {
+    let mut said = Said { other_files: super::evidence::changed_files(before, after), ..Said::default() };
+    said.other_files.retain(|f| *f != map.file);
+    let no = |mut said: Said, why: &str| {
+        said.why = Some(why.into());
+        said
+    };
+    let Some(letters) = text::Table::by_name(&map.text.storage.table) else { return no(said, "no such letter table") };
+    let (old, new) = (tables(before, letters.name()), tables(after, letters.name()));
+    let find = |t: &[Table]| t.iter().find(|t| t.file == map.file).cloned();
+    let (Some(old), Some(new)) = (find(&old), find(&new)) else { return no(said, "the table cannot be read") };
+    let fresh: Vec<&Row> = new.live().filter(|r| !old.live().any(|o| o.number == r.number)).collect();
+    let [row] = fresh[..] else { return no(said, &format!("{} new living rows, and one is wanted", fresh.len())) };
+    said.row = Some(row.number);
+    let Some(key) = row.values.get(&map.key_column).cloned().filter(|k| !k.is_empty()) else { return no(said, "the new row has no key") };
+    said.key = Some(key.clone());
+    let mut bytes = Vals::new();
+    for b in &map.boxes {
+        let want = asked.get(&b.key).cloned().unwrap_or_default();
+        let stored = row.values.get(&b.column).cloned().unwrap_or_default();
+        if stored != want {
+            let kind = new.columns.iter().find(|c| c.name == b.column).and_then(|c| same_value(&c.kind, &stored, &want)).unwrap_or("wrong");
+            said.differences.push(Difference { field: b.key.clone(), typed: want.clone(), stored, kind: kind.into() });
+        }
+        let column = row.bytes.get(&b.column).cloned().unwrap_or_default();
+        let ways = bytes_for(b, &letters, &want);
+        bytes.insert(b.key.clone(), ways.iter().find(|w| trimmed(&column) == **w).or(ways.first()).cloned().unwrap_or_default());
+    }
+    let Some(frame) = reopened else { return no(said, "the old program was not opened again") };
+    let Some((shift, readback)) = shown(frame, &letters, map, asked) else {
+        return no(said, "the old program did not show the record after a new start");
+    };
+    said.shown_at = Some(shift);
+    // The key must stand on that screen too, in its box or where the program prints it.
+    let on_screen = (0..frame.rows).any(|r| {
+        frame.line(&letters, r).split(|c: char| !c.is_alphanumeric()).any(|w| w == key.trim())
+            || frame.line(&letters, r).contains(key.trim())
+    });
+    if !on_screen {
+        return no(said, "the screen after the new start does not show the key of the row");
+    }
+    let spec = vec![BookTable { file: map.file.clone(), reader: Reader::Dbf, key_column: map.key_column.clone(), layout: None }];
+    let book = |files: &Files| BookSource { files: files.clone(), tables: spec.clone(), storage_table: letters.name().into() };
+    let (parent, saved) = (book(before), book(after));
+    let id = |n: u8| format!("00000000-0000-4000-8000-0000000000{n:02x}");
+    let rows = old.live().count() as u32;
+    let typed = Typed {
+        file: map.file.clone(),
+        changed_row_key: key.clone(),
+        file_row_key: key.clone(),
+        screen_row_key: key,
+        asked: asked.clone(),
+        screen_readback: readback,
+        found: asked.clone(),
+        asked_bytes: bytes.clone(),
+        found_bytes: bytes,
+        not_seen_on_screen: Vec::new(),
+        reopened_same: true,
+        rows_before: rows,
+        rows_after: rows + 1,
+    };
+    let input = Input {
+        job: Job::Add {
+            id: id(1),
+            device_id: id(2),
+            shop_id: id(3),
+            place: Place::Cloud,
+            place_version: 1,
+            form_id: map.form_id.clone(),
+            form_version: map.version,
+            values: asked.clone(),
+            draft: None,
+        },
+        map: map.clone(),
+        fields: Vec::new(),
+        parent_rev: 0,
+        parent_sha: book_sha(&parent.files),
+        row_version: None,
+        target_rev: None,
+        draft: ReceiptDraft {
+            job_id: id(1),
+            place: Place::Cloud,
+            parent_rev: 0,
+            sha: book_sha(&saved.files),
+            ms: 1,
+            other_files_changed: said.other_files.clone(),
+            proof: Proof::Add { typed, old_rows_same: true },
+        },
+    };
+    match check::check(&input, &parent, &saved, None) {
+        Ok(_) => said.saved = true,
+        Err(e) => said.why = e.first().map(|r| format!("the checker: {} {}: {}", r.code, r.about, r.why)),
+    }
+    said
+}
+
+/// Stored bytes without the spaces that fill the column.
+fn trimmed(hex: &str) -> &str {
+    let mut h = hex;
+    while let Some(rest) = h.strip_suffix("20").filter(|r| r.len().is_multiple_of(2)) {
+        h = rest;
+    }
+    while let Some(rest) = h.strip_prefix("20") {
+        h = rest;
+    }
+    h
+}

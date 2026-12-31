@@ -1,0 +1,278 @@
+//! Answers the questions of `learn/`, one line of JSON at a time. All decisions are in the library. This only opens files.
+
+use contract::{BookSource, BookTable, FormMap, Reader, Vals};
+use finder::learn::{danger, evidence, gate, invent, look, map, names, question, saved};
+use finder::table;
+use serde::Deserialize;
+use serde_json::{Value, json};
+use std::collections::{BTreeMap, BTreeSet};
+use std::io::{BufRead, Write};
+use std::path::{Path, PathBuf};
+
+#[derive(Deserialize)]
+#[serde(tag = "op", rename_all = "snake_case", rename_all_fields = "camelCase", deny_unknown_fields)]
+enum Ask {
+    Look {
+        frame: look::Frame,
+        table: String,
+        before: Option<look::Frame>,
+    },
+    May {
+        frame: look::Frame,
+        table: String,
+        press: danger::Press,
+    },
+    Value {
+        want: invent::Want,
+        seed: u32,
+        way: u32,
+    },
+    Bad {
+        want: invent::Want,
+    },
+    LetterTable {
+        folder: PathBuf,
+        help: Vec<PathBuf>,
+        screens: Vec<String>,
+    },
+    Landed {
+        before: PathBuf,
+        after: PathBuf,
+        table: String,
+        typed: BTreeMap<String, String>,
+    },
+    Causes {
+        table: String,
+        file: String,
+        row: u32,
+        one: PathBuf,
+        two: PathBuf,
+        changed: Vec<(String, PathBuf, u32)>,
+    },
+    /// Kinds and sizes of the columns, the possible keys, and values that stand in every row. Never a value.
+    Columns {
+        folder: PathBuf,
+        table: String,
+        file: String,
+        row: u32,
+    },
+    /// Values the shop used before, to be typed and never written down.
+    Borrow {
+        folder: PathBuf,
+        table: String,
+        label: String,
+        slots: usize,
+    },
+    Old {
+        folder: PathBuf,
+        table: String,
+        texts: Vec<String>,
+    },
+    Names {
+        boxes: Vec<(Option<String>, (u8, u8, u8))>,
+        fixes: Vec<names::Fix>,
+    },
+    Print {
+        frame: look::Frame,
+        table: String,
+        holes: Vec<(u8, u8, u8)>,
+    },
+    Title {
+        frame: look::Frame,
+        table: String,
+        first: (u8, u8, u8),
+        covered: Vec<(u8, u8, u8)>,
+    },
+    Build {
+        seen: Box<map::Seen>,
+        before: PathBuf,
+        afters: Vec<PathBuf>,
+    },
+    ReadBox {
+        frame: look::Frame,
+        table: String,
+        rule: Box<contract::BoxRule>,
+    },
+    Shown {
+        frame: look::Frame,
+        table: String,
+        map: Box<FormMap>,
+        asked: Vals,
+    },
+    Saved {
+        map: Box<FormMap>,
+        before: PathBuf,
+        after: PathBuf,
+        asked: Vals,
+        reopened: Option<look::Frame>,
+    },
+    Understood {
+        folder: PathBuf,
+        table: String,
+        file: String,
+        known: BTreeSet<String>,
+    },
+    Question {
+        open: Vec<question::Open>,
+    },
+    Publish {
+        tries: Vec<gate::Try>,
+    },
+}
+
+type Failed = Box<dyn std::error::Error>;
+
+fn files(folder: &Path) -> Result<evidence::Files, Failed> {
+    let mut got = evidence::Files::new();
+    let mut todo = vec![folder.to_path_buf()];
+    while let Some(dir) = todo.pop() {
+        for entry in std::fs::read_dir(&dir)? {
+            let path = entry?.path();
+            let kind = std::fs::symlink_metadata(&path)?;
+            if kind.is_dir() {
+                todo.push(path);
+            } else if kind.is_file() {
+                let name = path.strip_prefix(folder)?.to_string_lossy().to_uppercase();
+                if got.insert(name.clone(), std::fs::read(&path)?).is_some() {
+                    return Err(format!("two files are called {name}").into());
+                }
+            } else {
+                return Err("not a normal file".into());
+            }
+        }
+    }
+    Ok(got)
+}
+
+fn letters(name: &str) -> Result<text::Table, Failed> {
+    text::Table::by_name(name).ok_or_else(|| format!("no letter table {name}").into())
+}
+
+fn whole(f: &look::Frame) -> Result<(), Failed> {
+    if f.whole() { Ok(()) } else { Err("the screen is not whole".into()) }
+}
+
+fn one_table(folder: &Path, table: &str, file: &str) -> Result<contract::Table, Failed> {
+    evidence::tables(&files(folder)?, table).into_iter().find(|t| t.file == file).ok_or_else(|| "the table cannot be read".into())
+}
+
+fn answer(ask: Ask) -> Result<Value, Failed> {
+    Ok(match ask {
+        Ask::Look { frame, table, before } => {
+            whole(&frame)?;
+            let t = letters(&table)?;
+            let here = frame.here(&t);
+            json!({
+                "lines": (0..frame.rows).map(|r| frame.line(&t, r)).collect::<Vec<_>>(),
+                "here": here,
+                "label": here.and_then(|b| frame.label(&t, b)),
+                "keys": frame.keys(&t),
+                "asks": frame.asks(&t),
+                "answers": before.map(|b| frame.answers(&t, &b)).unwrap_or_default(),
+            })
+        }
+        Ask::May { frame, table, press } => {
+            whole(&frame)?;
+            json!({ "refused": danger::refused(&frame, &letters(&table)?, &press) })
+        }
+        Ask::Value { want, seed, way } => json!({ "value": invent::value(&want, seed, way) }),
+        Ask::Bad { want } => json!({ "bad": invent::bad(&want) }),
+        Ask::LetterTable { folder, help, screens } => {
+            let all = files(&folder)?;
+            let tables = evidence::tables(&all, "cp437")
+                .into_iter()
+                .filter_map(|t| {
+                    Some(BookTable { file: t.file, reader: Reader::Dbf, key_column: t.columns.first()?.name.clone(), layout: None })
+                })
+                .collect();
+            let help = help.iter().map(std::fs::read).collect::<Result<Vec<_>, _>>()?;
+            let help: Vec<&[u8]> = help.iter().map(Vec::as_slice).collect();
+            let screens: Vec<Vec<u8>> = screens
+                .iter()
+                .map(|s| (0..s.len() / 2).filter_map(|i| u8::from_str_radix(&s[2 * i..2 * i + 2], 16).ok()).collect())
+                .collect();
+            let screens: Vec<&[u8]> = screens.iter().map(Vec::as_slice).collect();
+            let book = BookSource { files: all, tables, storage_table: String::new() };
+            match table::find(table::Samples { book: Some(book), help: &help, screens: &screens, ..Default::default() }, table::PORTUGUESE)
+            {
+                table::Answer::Proven { table, .. } => json!({ "proven": table.name() }),
+                table::Answer::Ask { question, .. } => {
+                    json!({ "ask": question.choices.iter().map(|c| c.table.name()).collect::<Vec<_>>() })
+                }
+                table::Answer::Unknown => json!({ "unknown": true }),
+            }
+        }
+        Ask::Landed { before, after, table, typed } => {
+            let (a, b) = (files(&before)?, files(&after)?);
+            json!({
+                "landed": evidence::landed(&evidence::tables(&a, &table), &evidence::tables(&b, &table), &typed),
+                "changed": evidence::changed_files(&a, &b),
+            })
+        }
+        Ask::Causes { table, file, row, one, two, changed } => {
+            let get = |dir: &Path, n: u32| -> Result<contract::Row, Failed> {
+                one_table(dir, &table, &file)?
+                    .rows
+                    .into_iter()
+                    .find(|r| r.number == n && !r.deleted)
+                    .ok_or_else(|| "the row is missing".into())
+            };
+            let changed = changed.into_iter().map(|(b, d, n)| Ok((b, get(&d, n)?))).collect::<Result<Vec<_>, Failed>>()?;
+            serde_json::to_value(evidence::causes(&get(&one, row)?, &get(&two, row)?, &changed))?
+        }
+        Ask::Columns { folder, table, file, row } => {
+            let t = one_table(&folder, &table, &file)?;
+            let new = t.rows.iter().find(|r| r.number == row).ok_or("the row is missing")?;
+            let filled: Vec<_> =
+                t.columns.iter().filter(|c| new.values.get(&c.name).is_none_or(|v| !v.is_empty())).map(|c| &c.name).collect();
+            json!({ "columns": t.columns, "keys": evidence::keys(&t), "filled": filled, "rows": t.rows.len(), "live": t.live().count() })
+        }
+        Ask::Borrow { folder, table, label, slots } => {
+            json!({ "values": evidence::borrow(&evidence::tables(&files(&folder)?, &table), &label, slots) })
+        }
+        Ask::Old { folder, table, texts } => json!({ "old": evidence::old_values(&evidence::tables(&files(&folder)?, &table), &texts) }),
+        Ask::Names { boxes, fixes } => serde_json::to_value(names::name(&boxes, &fixes))?,
+        Ask::Print { frame, table, holes } => {
+            whole(&frame)?;
+            json!({ "print": map::screen_print(&frame, &letters(&table)?, &holes) })
+        }
+        Ask::Title { frame, table, first, covered } => {
+            whole(&frame)?;
+            json!({ "title": map::title(&frame, &letters(&table)?, first, &covered) })
+        }
+        Ask::Build { seen, before, afters } => {
+            let afters = afters.iter().map(|d| files(d)).collect::<Result<Vec<_>, _>>()?;
+            serde_json::to_value(map::build(*seen, &files(&before)?, &afters)?)?
+        }
+        Ask::ReadBox { frame, table, rule } => {
+            whole(&frame)?;
+            json!({ "shown": saved::read_box(&frame, &letters(&table)?, &rule, 0) })
+        }
+        Ask::Shown { frame, table, map, asked } => {
+            whole(&frame)?;
+            json!({ "shift": saved::shown(&frame, &letters(&table)?, &map, &asked).map(|s| s.0) })
+        }
+        Ask::Saved { map, before, after, asked, reopened } => {
+            if let Some(f) = &reopened {
+                whole(f)?;
+            }
+            serde_json::to_value(saved::saved(&map, &files(&before)?, &files(&after)?, &asked, reopened.as_ref()))?
+        }
+        Ask::Understood { folder, table, file, known } => {
+            serde_json::to_value(evidence::understood(&one_table(&folder, &table, &file)?.columns, 1, &known))?
+        }
+        Ask::Question { open } => json!({ "ask": question::best(&open) }),
+        Ask::Publish { tries } => serde_json::to_value(gate::publish(&tries))?,
+    })
+}
+
+fn main() -> Result<(), Failed> {
+    let mut out = std::io::stdout().lock();
+    for line in std::io::stdin().lock().lines() {
+        let got = serde_json::from_str::<Ask>(&line?).map_err(Failed::from).and_then(answer);
+        let got = got.unwrap_or_else(|e| json!({ "error": e.to_string() }));
+        writeln!(out, "{got}")?;
+        out.flush()?;
+    }
+    Ok(())
+}

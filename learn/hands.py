@@ -1,0 +1,113 @@
+"""The hands: one old program in one closed container. It runs inside the container and does only what it is told.
+
+One line of JSON in, one line of JSON out. It holds no rule about forms, boxes, saving or danger: those live outside
+(`learn/one.py` and the Rust crate `finder`). Files of a copy go to /out, which only this computer can read.
+"""
+import base64, json, os, shutil, sys, time
+
+sys.path[:0] = ["/s/2a"]
+import old
+
+WORK = "/tmp/c"
+KEYS = {**old.NAMED, "F11": (0x85, 0), "F12": (0x86, 0)}
+
+
+class Hands:
+    def __init__(self):
+        self.p, self.seen, self.keys, self.changes = None, {}, 0, []
+
+    def start(self, lines, letters, conf, keep=False):
+        self.lines, self.letters, self.conf = lines, letters, conf
+        self.p = old.Old("/prog", lines, letters, {"machine": "svga_s3", **conf}, work=WORK, keep=keep, helper="/opt/x")
+        self.stat()
+        self.changes = []
+        return {}
+
+    def again(self):
+        """Start the program again on the files of this copy, as after a night."""
+        self.p.stop()
+        return self.start(self.lines, self.letters, self.conf, keep=True)
+
+    def stat(self):
+        """Which files changed since the last look, and after which key. A hint for the save key, never proof."""
+        now = {}
+        for top, _, names in os.walk(WORK):
+            for n in names:
+                s = os.stat(os.path.join(top, n))
+                now[os.path.relpath(os.path.join(top, n), WORK).upper()] = (s.st_size, s.st_mtime_ns)
+        for n, s in now.items():
+            if self.seen.get(n) != s:
+                self.changes.append([n, self.keys])
+        self.seen = now
+
+    def still(self, limit=6.0, ignore=(), quiet=0.1):
+        """The screen once nothing moved for a moment. `ignore` holds the places of a clock."""
+        end, since, last, f = time.time() + limit, time.time(), None, None
+        while time.time() < end:
+            try:
+                f = self.p.frame()
+            except old.WrongMode as e:
+                f, last = {"picture": str(e)}, None
+                time.sleep(0.05)
+                continue
+            cells = bytearray(f["cells"])
+            colours = bytearray(f["colours"])
+            for i in ignore:
+                cells[i] = colours[i] = 0
+            now = (bytes(cells), bytes(colours), f["cursor"])
+            if now != last:
+                last, since = now, time.time()
+            elif time.time() - since > quiet:
+                break
+            time.sleep(0.01)
+        self.stat()
+        if "picture" in f:
+            return f
+        return {"rows": f["rows"], "cursor": f["cursor"], "cells": f["cells"].hex(), "colours": f["colours"].hex()}
+
+    def key(self, name=None, byte=None):
+        """One key: a name, or one letter as its byte in the letter table."""
+        code = KEYS[name] if name else (old.scan_of(chr(byte)) if byte < 127 else 0, byte)
+        self.p.push([code])
+        self.keys += 1
+        return {"taken": self.p.drained(1.0)}
+
+    def type(self, letters, box):
+        """Letters into one box, only while the cursor stands in it. Says how many went in."""
+        row, col, size = box
+        for n, byte in enumerate(letters):
+            r, c = self.p.cursor()
+            if r != row or not col <= c <= col + size:
+                return {"typed": n}
+            self.key(byte=byte)
+            end = time.time() + 0.05
+            while self.p.cursor() == (r, c) and time.time() < end:
+                time.sleep(0.004)
+        return {"typed": len(letters)}
+
+    def keep(self, name):
+        """A frozen copy of the shop's files, for the checker outside."""
+        shutil.copytree(WORK, f"/out/{name}", dirs_exist_ok=True)
+        self.stat()
+        return {"changes": self.changes, "keys": self.keys}
+
+    def stop(self):
+        self.p.stop()
+        return {}
+
+
+def main():
+    hands, answer = Hands(), os.dup(1)
+    os.dup2(2, 1)  # nothing but answers may reach the other side
+    for line in sys.stdin:
+        ask = json.loads(line)
+        try:
+            got = getattr(hands, ask.pop("do"))(**ask)
+        except (Exception, SystemExit) as e:
+            got = {"error": f"{type(e).__name__}: {e}"}
+        os.write(answer, (json.dumps(got) + "\n").encode())
+    if hands.p:
+        hands.p.stop()
+
+
+main()
