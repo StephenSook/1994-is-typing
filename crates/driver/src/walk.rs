@@ -245,18 +245,15 @@ fn stuck(page: &Page, i: usize) -> Next {
     Later(Action::Refuse(format!("the old program does not take the value in the box {}", name(page, i))))
 }
 
-/// Box `i` was typed. Read it, and leave it if a full box did not move on by itself.
+/// Box `i` was typed. A full box can move on by itself, and then the next step reads it. Else read it here and leave it.
 fn typed(page: &Page, i: usize) -> Next {
-    if !page.holds(i) {
-        return tell(page, page.check(i, None).err().unwrap_or(Trouble::Box(i)), None);
-    }
     let then = phase(Step::Fill, 2 * (i + 1));
     if page.cursor_box() != Some(i) {
         return Go(then);
     }
     match page.check(i + 1, None) {
         Ok(()) => press(page, &ENTER, then),
-        Err(trouble) => tell(page, trouble, Some(i)),
+        Err(trouble) => tell(page, trouble, None),
     }
 }
 
