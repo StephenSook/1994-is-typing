@@ -125,6 +125,14 @@ fn verify(i: &Input, parent: &BookSource, new: &BookSource, target: Option<&File
     let before = rows::read(parent)?;
     let after = rows::read(new)?;
     let (diff, row_changes) = rows::changes(&before, &after, map, bulk)?;
+    // The receipt says that every other row stayed the same. So a date or a counter that the program moves
+    // by itself is only allowed in the row of this entry, or in a table of its own.
+    if !bulk {
+        let own = diff.changed.first().map(|r| &r.key);
+        if row_changes.changed.iter().any(|r| r.file == map.file && Some(&r.key) != own) {
+            return Err(reason("rows", &map.file, "another row changed"));
+        }
+    }
     let unchanged = diff.rows_before.saturating_sub((row_changes.changed.len() + row_changes.deleted.len()) as u32);
     let proof = if bulk { row_changes.proof(job)? } else { typed::proof(i, &before, &after, &diff)? };
     let names: BTreeSet<_> = parent.files.keys().chain(new.files.keys()).collect();

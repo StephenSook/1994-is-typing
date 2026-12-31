@@ -145,3 +145,90 @@ fn a_blank_dbf_key_still_fails() {
     after.files.get_mut("CVBCLIEN.DBF").expect("customers")[419..424].fill(b' ');
     assert_eq!(refused(&input, &parent, &after), "key");
 }
+
+// A column the program fills in by itself may only move in the row that this entry is about.
+#[test]
+fn a_date_in_an_old_row_is_not_a_side_change() {
+    const TABLE: &str = "CVBCLIEN.DBF";
+    let (input, parent, mut after) = replay("sccv");
+    check(&input, &parent, &after, None).expect("real save");
+    let first = 418 + 149;
+    let data = after.files.get_mut(TABLE).expect("table");
+    assert_eq!(&data[first..first + 8], b"20261230");
+    data[first + 7] = b'1';
+    assert_eq!(refused(&input, &parent, &after), "rows");
+}
+
+/// One letter of the address in the saved record is corrected.
+fn edited() -> (Input, BookSource, BookSource) {
+    let (add, _, parent) = replay("sccv");
+    let old = "RUA DO EXEMPLO, 7";
+    let new = "RUA DO EXEMPLO, 9";
+    let form: serde_json::Value = serde_json::from_str(include_str!("../../../programs/sccv/form.json")).expect("form");
+    let fields: Vec<contract::Field> = serde_json::from_value(form["fields"].clone()).expect("fields");
+    let book = book::read_book(&parent).expect("parent");
+    let row = book.tables[0].rows.last().expect("saved row");
+    let seen = fields
+        .iter()
+        .filter(|f| f.hidden_for.is_empty())
+        .map(|f| (f.key.clone(), check::display(&f.rule, &row.values[&f.rule.column]).expect("shown")))
+        .collect();
+    let mut after = parent.clone();
+    let data = after.files.get_mut("CVBCLIEN.DBF").expect("table");
+    let at = data.windows(old.len()).rposition(|w| w == old.as_bytes()).expect("address");
+    data[at..at + new.len()].copy_from_slice(new.as_bytes());
+    let mut i = serde_json::to_value(&add).expect("input");
+    let bytes: String = new.bytes().map(|b| format!("{b:02x}")).collect();
+    i["fields"] = form["fields"].clone();
+    i["rowVersion"] = 1.into();
+    i["parentSha"] = book_sha(&parent.files).into();
+    i["job"]["kind"] = "edit".into();
+    i["job"]["values"] = serde_json::json!({ "address": new });
+    i["job"]["editsRow"] = serde_json::json!({ "key": "23", "rowVersion": 1, "seenHash": check::seen_hash(&seen) });
+    let d = i["draft"].as_object_mut().expect("draft");
+    d.remove("oldRowsSame");
+    for (k, v) in [
+        ("kind", "edit".into()),
+        ("otherRowsSame", true.into()),
+        ("sha", book_sha(&after.files).into()),
+        ("rowsBefore", d["rowsAfter"].clone()),
+        ("otherFilesChanged", serde_json::json!([])),
+    ] {
+        d.insert(k.into(), v);
+    }
+    for k in ["asked", "found", "screenReadback"] {
+        d.insert(k.into(), serde_json::json!({ "address": new }));
+    }
+    for k in ["askedBytes", "foundBytes"] {
+        d.insert(k.into(), serde_json::json!({ "address": bytes }));
+    }
+    (serde_json::from_value(i).expect("edit"), parent, after)
+}
+
+#[test]
+fn an_edit_changes_one_box_of_one_row() {
+    let (input, parent, after) = edited();
+    let answer = check(&input, &parent, &after, None).expect("edit");
+    assert_eq!((answer.receipt, answer.unchanged), (input.draft.clone(), 22));
+    let dates: Vec<_> = (0..23).map(|n| 418 + n * 178 + 149).collect();
+    for (row, at) in dates.into_iter().enumerate() {
+        let mut other = after.clone();
+        let data = other.files.get_mut("CVBCLIEN.DBF").expect("table");
+        assert_eq!(&data[at..at + 7], b"2026123");
+        data[at + 7] = b'2';
+        // The program may date the row it edits. It may not touch the date of anybody else.
+        if row == 22 {
+            let mut own = input.clone();
+            own.draft.sha = book_sha(&other.files);
+            check(&own, &parent, &other, None).expect("own date");
+        } else {
+            assert_eq!(refused(&input, &parent, &other), "rows", "row {row}");
+        }
+    }
+    // A second box that nobody asked for.
+    let mut other = after.clone();
+    let data = other.files.get_mut("CVBCLIEN.DBF").expect("table");
+    let at = data.windows(8).rposition(|w| w == b"CAMPINAS").expect("city");
+    data[at] = b'K';
+    assert_eq!(refused(&input, &parent, &other), "field");
+}
