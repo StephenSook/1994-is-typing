@@ -82,7 +82,7 @@ import Observation
     } catch {
       // Not kept on this phone, so the form stays as it is and says so.
       station.onError(error)
-      if station.mine.contains(where: { $0.id == entry.id }) { shown = entry.id } else { trouble = .full }
+      if station.mine.contains(where: { $0.id == entry.id }) { shown = entry.id } else { trouble = error is StorageError ? .full : .failed }
     }
   }
 

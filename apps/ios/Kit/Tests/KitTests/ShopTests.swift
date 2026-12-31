@@ -3,9 +3,9 @@ import Testing
 @testable import Kit
 
 @MainActor final class Drawer: ShopKeeping {
-  var shop: GuestShop?
-  func read() -> GuestShop? { shop }
-  func write(_ shop: GuestShop?) { self.shop = shop }
+  var shop: KeptShop?
+  func read() -> KeptShop? { shop }
+  func write(_ shop: KeptShop?) { self.shop = shop }
 }
 
 /// The whole app without a screen, against a server that keeps jobs as the real one does.
@@ -81,13 +81,13 @@ import Testing
     try world.restart()
     await world.station.begin()
     #expect(world.station.waiting == 1)
-    await world.station.openGuestShop()
+    try await world.station.openGuestShop()
     await until { world.station.waiting == 0 }
     #expect(world.server.paths.filter { $0 == "add_job" }.count == 1 && world.jobs[id] != nil && world.station.waiting == 0)
   }
   @Test func from_save_to_saved() async throws {
     let world = try World(), form = form(world)
-    await world.station.openGuestShop()
+    try await world.station.openGuestShop()
     world.snapshot()
     fill(form, "Maria")
     await form.save()
@@ -109,7 +109,7 @@ import Testing
   }
   @Test func a_restart_goes_on_in_the_same_shop_and_shows_what_was_known_with_its_time() async throws {
     let world = try World(), form = form(world)
-    await world.station.openGuestShop()
+    try await world.station.openGuestShop()
     world.snapshot()
     fill(form, "Maria")
     await form.save()
@@ -126,7 +126,7 @@ import Testing
   }
   @Test func a_shop_that_ended_is_said_and_never_saved() async throws {
     let world = try World(), form = form(world)
-    await world.station.openGuestShop()
+    try await world.station.openGuestShop()
     world.snapshot()
     fill(form, "Maria")
     await form.save()
@@ -134,19 +134,19 @@ import Testing
     world.server.answer = { _ in (Data(), 404) }
     world.sockets.last!.onClose?()
     await world.timers.all.last { !$0.cancelled && $0.seconds == 0.5 }!.run()
-    #expect(world.station.link == .ended && world.drawer.shop == nil)
+    #expect(world.station.link == .ended)
     #expect(world.station.said(form.shown!) == Said(status: Status(name: .dropped, offline: false, waiting: 0), why: .ended))
   }
   @Test(arguments: [("full", Station.Link.busy), ("off", .closed)]) func no_free_computer_is_said_and_nothing_pretends(_ why: String, _ link: Station.Link) async throws {
     let world = try World(), old = world.server.answer
     world.server.answer = { call in call.path == "door" ? (Data(#"{"source":"practice","reason":"\#(why)"}"#.utf8), 503) : try await old(call) }
-    await world.station.openGuestShop()
+    try await world.station.openGuestShop()
     #expect(world.station.link == link && world.sockets.isEmpty)
     #expect(world.station.phone.mode == .cloud && world.station.said("x").status.name == .machine_wait && world.station.said("x").why == link)
   }
   @Test func offline_waits_and_goes_when_the_phone_is_back() async throws {
     let world = try World(), form = form(world)
-    await world.station.openGuestShop()
+    try await world.station.openGuestShop()
     world.snapshot()
     await world.station.setOffline(true)
     fill(form, "Maria")
@@ -160,7 +160,7 @@ import Testing
   /// A slow network never holds the screen: the answer page is there as soon as the entry is on the disk.
   @Test func save_does_not_wait_for_the_network() async throws {
     let world = try World(), form = form(world), gate = Gate(), usual = world.server.answer
-    await world.station.openGuestShop()
+    try await world.station.openGuestShop()
     world.snapshot()
     world.server.answer = { call in
       if call.path == "add_job" { await gate.wait() }
@@ -178,7 +178,7 @@ import Testing
 
   @Test func delete_ends_the_shop_first_and_leaves_nothing() async throws {
     let world = try World(), form = form(world)
-    await world.station.openGuestShop()
+    try await world.station.openGuestShop()
     world.snapshot()
     fill(form, "PRIVATE NAME")
     await form.save()
@@ -196,7 +196,7 @@ import Testing
   }
   @Test(arguments: [200, 400, 0]) func delete_while_a_send_is_under_way_stays_deleted(_ status: Int) async throws {
     let world = try World(), form = form(world), gate = Gate(), usual = world.server.answer
-    await world.station.openGuestShop()
+    try await world.station.openGuestShop()
     world.snapshot()
     world.server.answer = { call in
       if call.path != "add_job" { return try await usual(call) }
@@ -217,7 +217,7 @@ import Testing
   /// The socket or the database can still speak about an entry that was just taken away.
   @Test func late_news_about_a_deleted_entry_is_not_told() async throws {
     let world = try World(), form = form(world)
-    await world.station.openGuestShop()
+    try await world.station.openGuestShop()
     world.snapshot()
     fill(form, "PRIVATE NAME")
     await form.save()
@@ -227,6 +227,159 @@ import Testing
     socket.say(LiveEvent(shopId: world.guest.shopId, fence: 7, seq: 2, body: .job(.init(headRev: 42, job: world.saved(id)))))
     try await Task.sleep(for: .milliseconds(30))
     #expect(world.news.count == told && world.station.page == nil && !world.onDisk("PRIVATE NAME"))
+  }
+}
+
+/// Which shop an entry may go to, and what a slow answer may still do after the person left.
+@MainActor @Suite struct ShopChangeTests {
+  /// A world where "join_shop" gives another shop, and where each call can be held back.
+  func world(connected: Bool = true) throws -> (World, GuestShop) {
+    let world = try World(connected: connected), usual = world.server.answer
+    var other = world.guest
+    (other.shopId, other.guestCredential) = ("0f0e0d0c-0b0a-4900-8807-060504030201", String(other.guestCredential.reversed()))
+    world.server.answer = { call in call.path == "join_shop" ? (json(other), 200) : try await usual(call) }
+    return (world, other)
+  }
+  func save(_ world: World, _ name: String) async -> FormModel {
+    let form = FormModel(world.station, reader: Reader(order: .dmy))
+    form.change(form.fields[0], to: name)
+    await form.save()
+    return form
+  }
+  func sentTo(_ world: World) -> [String] {
+    world.server.calls.filter { $0.path == "add_job" }.map { call in
+      guard case .object(let body) = call.body, case .object(let job)? = body["job"], case .text(let shop)? = job["shopId"] else { return "?" }
+      return shop
+    }
+  }
+  func ended(_ world: World) -> [String] {
+    world.server.calls.filter { $0.path == "end_guest_session" }.map { call in
+      guard case .object(let body) = call.body, case .text(let key)? = body["guest_credential"] else { return "?" }
+      return key
+    }
+  }
+
+  @Test func entries_of_one_shop_never_go_to_another() async throws {
+    let (world, other) = try world()
+    try await world.station.openGuestShop()
+    world.snapshot()
+    await world.station.setOffline(true)
+    _ = await save(world, "PRIVATE NAME")
+    // Also one that never reached the line, as when the phone died between the two writes.
+    let half = Entry(id: newNumber(), formId: "customer", formVersion: 1, values: ["name": "HALF NAME"], send: ["name": "HALF NAME"], at: world.timers.now)
+    var forA = half
+    forA.shopId = world.guest.shopId
+    try await world.station.storage.keep(forA, life: 0)
+    // It says how many would be lost before it uses the invitation, and changes nothing.
+    await #expect(throws: WouldLose(entries: 2)) { try await world.station.join("abcd-1234") }
+    #expect(!world.server.paths.contains("join_shop") && world.station.shop == world.guest && world.onDisk("HALF NAME"))
+    try await world.station.join("abcd-1234", losing: 2)
+    await world.station.setOffline(false)
+    try await Task.sleep(for: .milliseconds(30))
+    #expect(world.station.shop == other && world.station.joined && world.station.waiting == 0 && world.station.mine.isEmpty)
+    #expect(sentTo(world).isEmpty && !world.onDisk("PRIVATE NAME") && !world.onDisk("HALF NAME"))
+    // The way is open, so nothing above is empty because nothing goes at all.
+    _ = await save(world, "Maria")
+    await until { world.station.waiting == 0 }
+    #expect(sentTo(world) == [other.shopId])
+  }
+  @Test func an_entry_from_before_any_shop_asks_before_it_goes_to_a_joined_one() async throws {
+    let (world, other) = try world()
+    let form = await save(world, "Maria")
+    #expect(world.station.waiting == 1)
+    try await world.station.join("abcd-1234")
+    try await Task.sleep(for: .milliseconds(30))
+    #expect(world.station.unasked == 1 && world.station.waiting == 1 && sentTo(world).isEmpty)
+    // Also not after a restart: the phone still knows that the shop is somebody else's.
+    try world.restart()
+    await world.station.begin()
+    try await Task.sleep(for: .milliseconds(30))
+    #expect(world.station.joined && world.station.unasked == 1 && sentTo(world).isEmpty)
+    try await world.station.sendUnasked()
+    await until { world.station.waiting == 0 }
+    #expect(sentTo(world) == [other.shopId] && world.station.unasked == 0 && world.station.mine[0].id == form.shown && world.station.mine[0].shopId == other.shopId)
+  }
+  @Test func a_shop_that_ran_out_keeps_its_unsent_entries_until_the_person_agrees() async throws {
+    let (world, _) = try world()
+    try await world.station.openGuestShop()
+    world.snapshot()
+    await world.station.setOffline(true)
+    _ = await save(world, "PRIVATE NAME")
+    world.timers.now += 7200
+    try world.restart()
+    await world.station.begin()
+    #expect(world.station.link == .ended && world.onDisk("PRIVATE NAME"))
+    await #expect(throws: WouldLose(entries: 1)) { try await world.station.openGuestShop() }
+    #expect(world.onDisk("PRIVATE NAME"))
+    try await world.station.openGuestShop(losing: 1)
+    #expect(!world.onDisk("PRIVATE NAME") && sentTo(world).isEmpty && world.station.shop != nil)
+  }
+
+  @Test func delete_during_a_slow_join_leaves_no_credential_no_shop_and_no_entry() async throws {
+    let (world, other) = try world(), gate = Gate(), usual = world.server.answer
+    try await world.station.openGuestShop()
+    world.snapshot()
+    _ = await save(world, "PRIVATE NAME")
+    await until { world.station.waiting == 0 }
+    world.server.answer = { call in
+      if call.path == "join_shop" { await gate.wait() }
+      return try await usual(call)
+    }
+    let join = Task { try await world.station.join("abcd-1234") }
+    await until { world.server.paths.contains("join_shop") }
+    try await world.station.deleteEverything()
+    gate.release()
+    await #expect(throws: Misuse.anotherShop) { try await join.value }
+    #expect(world.station.shop == nil && world.drawer.shop == nil && world.station.backend?.session == nil && world.station.link == .resting)
+    #expect(world.station.mine.isEmpty && !world.onDisk("PRIVATE NAME"))
+    #expect(ended(world) == [world.guest.guestCredential, other.guestCredential]) // both sessions are over on the server
+  }
+  @Test func delete_while_a_guest_shop_opens_leaves_no_credential() async throws {
+    let (world, _) = try world(), gate = Gate(), usual = world.server.answer
+    world.server.answer = { call in
+      if call.path == "open_guest_shop" { await gate.wait() }
+      return try await usual(call)
+    }
+    let open = Task { try await world.station.openGuestShop() }
+    await until { world.server.paths.contains("open_guest_shop") }
+    try await world.station.deleteEverything()
+    gate.release()
+    try await open.value
+    #expect(world.station.shop == nil && world.drawer.shop == nil && world.station.backend?.session == nil && world.sockets.isEmpty)
+    #expect(ended(world) == [world.guest.guestCredential])
+  }
+  @Test func two_joins_at_once_end_with_the_last_one() async throws {
+    let (world, other) = try world(), usual = world.server.answer, first = Gate()
+    var third = other
+    (third.shopId, third.guestCredential) = ("1f0e0d0c-0b0a-4900-8807-060504030201", "Z" + other.guestCredential.dropFirst())
+    world.server.answer = { call in
+      guard call.path == "join_shop" else { return try await usual(call) }
+      guard case .object(let body) = call.body, body["invitation"] == .text("first-one") else { return (json(third), 200) }
+      await first.wait()
+      return (json(other), 200)
+    }
+    let slow = Task { try await world.station.join("first-one") }
+    await until { world.server.paths.contains("join_shop") }
+    try await world.station.join("second-one")
+    first.release()
+    await #expect(throws: Misuse.anotherShop) { try await slow.value }
+    #expect(world.station.shop == third && world.drawer.shop == KeptShop(third, joined: true) && world.station.backend?.session?.shopId == third.shopId)
+    #expect(ended(world) == [other.guestCredential])
+  }
+  /// The door of the shop before says "no such shop". That is not about the present one.
+  @Test func a_late_no_from_the_shop_before_does_not_end_the_new_one() async throws {
+    let (world, other) = try world(), gate = Gate(), usual = world.server.answer
+    world.server.answer = { call in
+      guard call.path == "door", case .object(let body) = call.body, body["shopId"] == .text(world.guest.shopId) else { return try await usual(call) }
+      await gate.wait()
+      return (Data(), 404)
+    }
+    let open = Task { try await world.station.openGuestShop() }
+    await until { world.server.paths.contains("door") }
+    try await world.station.join("abcd-1234")
+    gate.release()
+    try await open.value
+    #expect(world.station.shop == other && world.station.link != .ended)
   }
 }
 

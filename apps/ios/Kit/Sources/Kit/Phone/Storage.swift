@@ -76,8 +76,8 @@ public actor Storage {
       CREATE TABLE IF NOT EXISTS line (place INTEGER PRIMARY KEY AUTOINCREMENT, shop TEXT NOT NULL, body BLOB NOT NULL, checking INTEGER NOT NULL DEFAULT 0);
       CREATE TABLE IF NOT EXISTS ids (shop TEXT NOT NULL, id TEXT NOT NULL, digest BLOB NOT NULL, PRIMARY KEY (shop, id)) WITHOUT ROWID;
       CREATE TABLE IF NOT EXISTS failed (place INTEGER PRIMARY KEY, shop TEXT NOT NULL, id TEXT, body BLOB NOT NULL, reason TEXT NOT NULL);
-      CREATE TABLE IF NOT EXISTS unsent (place INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT NOT NULL UNIQUE, entry BLOB NOT NULL);
-      CREATE TABLE IF NOT EXISTS mine (id TEXT PRIMARY KEY, at REAL NOT NULL, entry BLOB NOT NULL);
+      CREATE TABLE IF NOT EXISTS unsent (place INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT NOT NULL UNIQUE, shop TEXT, entry BLOB NOT NULL);
+      CREATE TABLE IF NOT EXISTS mine (id TEXT PRIMARY KEY, at REAL NOT NULL, shop TEXT, entry BLOB NOT NULL);
       """, nil, nil, nil)
     guard ready == SQLITE_OK else { throw StorageError(code: ready) }
     if var folder = file?.deletingLastPathComponent() {
@@ -103,6 +103,8 @@ public actor Storage {
       try run("INSERT INTO ids VALUES (?, ?, ?)", [.text(shop), .text(id), .data(digest)])
       try run("INSERT INTO line (shop, body) VALUES (?, ?)", [.text(shop), .data(body)])
       try run("DELETE FROM unsent WHERE id = ?", [.text(id)])
+      // From now on the entry belongs to this shop, and goes away with it.
+      try run("UPDATE mine SET shop = ? WHERE id = ?", [.text(shop), .text(id)])
     }
   }
   public func first(shop: String) throws -> Waiting? {
@@ -126,34 +128,46 @@ public actor Storage {
 
   // MARK: Entries
 
-  /// Entries that no shop has yet, the oldest first.
-  public func unsent() throws -> [Entry] { try rows("SELECT entry FROM unsent ORDER BY place", []).compactMap { try? Self.entry($0.data(0)) } }
+  /// Entries that are in no line yet, the oldest first. The shop they were written for stands in each, or nil when there was none.
+  public func unsent() throws -> [Entry] { try rows("SELECT entry, shop FROM unsent ORDER BY place", []).compactMap(Self.entry) }
+  /// How many entries of this shop would never be sent if the phone left it now.
+  public func atStake(shop: String) throws -> Int {
+    try count(shop: shop) + Int(try rows("SELECT count(*) FROM unsent WHERE shop = ?", [.text(shop)])[0].int(0))
+  }
   /// Kept on this phone before anything goes out, in both lists in one step.
   public func keep(_ entry: Entry, life: Int) throws {
-    guard life == self.life else { throw Misuse.closed }
+    try mayWrite(entry, life)
     try inOneStep {
-      try run("INSERT INTO unsent (id, entry) VALUES (?, ?) ON CONFLICT (id) DO NOTHING", [.text(entry.id), .data(try JSONEncoder().encode(entry))])
+      try run("INSERT INTO unsent (id, shop, entry) VALUES (?, ?, ?) ON CONFLICT (id) DO NOTHING", [.text(entry.id), Self.shop(entry), .data(try JSONEncoder().encode(entry))])
       try write(entry)
     }
   }
   /// This phone's last entries, the newest first.
-  public func mine() throws -> [Entry] { try rows("SELECT entry FROM mine ORDER BY at DESC", []).compactMap { try? Self.entry($0.data(0)) } }
+  public func mine() throws -> [Entry] { try rows("SELECT entry, shop FROM mine ORDER BY at DESC", []).compactMap(Self.entry) }
   public func remember(_ entry: Entry, life: Int) throws {
-    guard life == self.life else { throw Misuse.closed }
+    try mayWrite(entry, life)
     try inOneStep { try write(entry) }
   }
   /// Changes an entry that is still here. One that was taken away stays away.
   public func update(_ entry: Entry) throws { try run("UPDATE mine SET entry = ? WHERE id = ?", [.data(try JSONEncoder().encode(entry)), .text(entry.id)]) }
+  private func mayWrite(_ entry: Entry, _ life: Int) throws {
+    guard life == self.life, entry.shopId.map({ !left.contains($0) }) ?? true else { throw Misuse.closed }
+  }
+  private static func shop(_ entry: Entry) -> Value { entry.shopId.map(Value.text) ?? .null }
   private func write(_ entry: Entry) throws {
-    try run("INSERT INTO mine VALUES (?, ?, ?) ON CONFLICT (id) DO UPDATE SET entry = excluded.entry", [.text(entry.id), .real(entry.at.timeIntervalSince1970), .data(try JSONEncoder().encode(entry))])
+    try run("INSERT INTO mine VALUES (?, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET entry = excluded.entry", [.text(entry.id), .real(entry.at.timeIntervalSince1970), Self.shop(entry), .data(try JSONEncoder().encode(entry))])
     try run("DELETE FROM mine WHERE id NOT IN (SELECT id FROM mine ORDER BY at DESC LIMIT ?) AND id NOT IN (SELECT id FROM unsent)", [.int(Int64(Self.lastEntries))])
   }
-  private static func entry(_ data: Data) throws -> Entry { try JSONDecoder().decode(Entry.self, from: data) }
+  private static func entry(_ row: Row) -> Entry? {
+    var entry = try? JSONDecoder().decode(Entry.self, from: row.data(0))
+    entry?.shopId = row.optionalText(1)
+    return entry
+  }
 
-  /// Takes the line of one shop off this phone, for good. What is still under way for it writes nothing more.
+  /// Takes one shop and all its entries off this phone, for good. What is still under way for it writes nothing more.
   public func forget(shop: String) throws {
     left.insert(shop)
-    try inOneStep { for table in ["line", "ids", "failed"] { try run("DELETE FROM \(table) WHERE shop = ?", [.text(shop)]) } }
+    try inOneStep { for table in ["line", "ids", "failed", "unsent", "mine"] { try run("DELETE FROM \(table) WHERE shop = ?", [.text(shop)]) } }
     _ = try rows("PRAGMA wal_checkpoint(TRUNCATE)", [])
   }
   /// The phone goes into a shop again, for example by the same invitation.

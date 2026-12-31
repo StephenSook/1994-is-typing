@@ -121,14 +121,31 @@ public struct Clock {
     opening += 1
     let attempt = opening
     let guest = try Contract.read(GuestShop.self, from: try await call("open_guest_shop", [:]))
-    guard attempt == opening else { throw Misuse.anotherShop }
+    guard attempt == opening else {
+      await end(guest)
+      throw Misuse.anotherShop
+    }
     enter(guest)
     return guest
   }
 
   public func enter(_ guest: GuestShop) {
     stopWakes()
+    opening += 1
     session = DoorRequest(shopId: guest.shopId, guestCredential: guest.guestCredential)
+  }
+
+  /// Holds no key any more. A shop that is still being opened is not entered when it comes.
+  public func leave() {
+    stopWakes()
+    opening += 1
+    session = nil
+  }
+
+  /// Ends a session that this phone got and will not use. It runs out by itself when the server cannot be reached.
+  public func end(_ guest: GuestShop) async {
+    guard let request = try? bare("end_guest_session", ["guest_credential": .text(guest.guestCredential)]) else { return }
+    _ = try? await reach(request)
   }
 
   /// Proposed name and answer: the credential of a shop that somebody invited this phone to.

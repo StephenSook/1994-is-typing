@@ -5,9 +5,17 @@ import Observation
 
 /// Where the guest's shop is kept between two starts. The app uses the Keychain, because it holds a key.
 @MainActor public protocol ShopKeeping {
-  func read() -> GuestShop?
-  func write(_ shop: GuestShop?)
+  func read() -> KeptShop?
+  func write(_ shop: KeptShop?)
 }
+public struct KeptShop: Codable, Sendable, Equatable {
+  public var shop: GuestShop
+  /// True for somebody else's shop, by invitation. False for one that this phone opened for itself.
+  public var joined: Bool
+  public init(_ shop: GuestShop, joined: Bool) { (self.shop, self.joined) = (shop, joined) }
+}
+/// Leaving the shop would take away entries that were never sent. The person has to agree to this number first.
+public struct WouldLose: Error, Equatable { public let entries: Int }
 
 @MainActor @Observable public final class Station {
   public enum Link: Sendable, Equatable {
@@ -20,6 +28,10 @@ import Observation
 
   public private(set) var link: Link
   public private(set) var shop: GuestShop?
+  /// True when the shop is somebody else's.
+  public private(set) var joined = false
+  /// Entries that were written before this phone joined the shop. They go there only after the person says so.
+  public private(set) var unasked = 0
   /// What the machine and the database said. Nothing until the shop is open.
   public private(set) var page: Page?
   /// Answers of the database about jobs that the machine did not speak about yet.
@@ -53,9 +65,15 @@ import Observation
   @ObservationIgnored private var cancel: Cancel?
   @ObservationIgnored private var failures = 0
   @ObservationIgnored private var seen = true
-  @ObservationIgnored private var starting = false
   /// See Storage: what began before "delete everything" writes nothing after it.
   @ObservationIgnored private var life = 0
+  /// Goes up whenever this phone goes into a shop or out of one. Everything that waited for an answer meanwhile belongs to
+  /// the shop before, so it looks here first and then does nothing.
+  @ObservationIgnored private var turn = 0
+  /// The turn in which a start is under way.
+  @ObservationIgnored private var starting: Int?
+  @ObservationIgnored private var joins = 0
+  @ObservationIgnored private var deleting = false
 
   public init(storage: Storage, backend: Backend?, keeper: any ShopKeeping, deviceId: String, clock: Clock = .real, connect: @escaping (Door) -> any LiveSocket = { WebSocket($0) }) {
     (self.storage, self.backend, self.keeper, self.deviceId, self.clock, self.connect) = (storage, backend, keeper, deviceId, clock, connect)
@@ -66,58 +84,99 @@ import Observation
 
   /// Reads what this phone kept, and goes on with the shop that still runs.
   public func begin() async {
-    mine = (try? await storage.mine()) ?? []
+    await reread()
     await recount()
-    guard let kept = keeper.read(), let backend else { return }
-    if let ends = moment(kept.endsAt), ends > clock.now() {
-      shop = kept
-      backend.enter(kept)
+    guard shop == nil, let kept = keeper.read(), let backend else { return }
+    turn += 1
+    (shop, joined) = (kept.shop, kept.joined)
+    if let ends = moment(kept.shop.endsAt), ends > clock.now() {
+      backend.enter(kept.shop)
       await start()
-    } else { await forgetShop() }
+    } else {
+      // Its time ran out while the app was away. What was never sent stays until the person has seen how many.
+      end()
+      let turn = turn
+      if await atStake() == 0, turn == self.turn { await forgetShop() } else { await recount() }
+    }
+  }
+
+  /// How many entries would never be sent if the phone left its shop now.
+  public func atStake() async -> Int {
+    guard let shop else { return 0 }
+    return (try? await storage.atStake(shop: shop.shopId)) ?? 0
   }
 
   /// A new shop of this visitor's own. Real, on a real machine, for a short time.
-  public func openGuestShop() async {
-    guard backend != nil, shop == nil || link == .ended else { return }
-    if link == .ended { await forgetShop() }
+  /// `losing` is the number of unsent entries of the shop before that the person agreed to lose. With more of them it throws and changes nothing.
+  public func openGuestShop(losing agreed: Int = 0) async throws {
+    guard backend != nil, !deleting, shop == nil || link == .ended else { return }
+    if link == .ended {
+      let turn = turn, stake = await atStake()
+      guard turn == self.turn else { return }
+      if stake > agreed { throw WouldLose(entries: stake) }
+      let life = life
+      await forgetShop()
+      guard life == self.life, shop == nil else { return }
+    }
     await start()
   }
 
   /// Goes into the shop of an invitation. The function join_shop is proposed, not yet part of the contract.
-  public func join(_ invitation: String) async throws {
-    guard let backend else { throw Misuse.noShop }
-    let joined = try await backend.join(invitation)
-    if shop?.shopId != joined.shopId { await forgetShop() }
-    backend.enter(joined)
-    await enter(joined)
+  /// `losing` as above. It is asked before the invitation is used, because an invitation works only once.
+  public func join(_ invitation: String, losing agreed: Int = 0) async throws {
+    guard let backend, !deleting else { throw Misuse.noShop }
+    joins += 1
+    let ticket = joins, life = life
+    func stillWanted() -> Bool { ticket == joins && life == self.life && !deleting }
+    var stake = await atStake()
+    guard stillWanted() else { throw Misuse.anotherShop }
+    if stake > agreed { throw WouldLose(entries: stake) }
+    let next = try await backend.join(invitation)
+    if stillWanted(), shop?.shopId != next.shopId {
+      stake = await atStake()
+      if stillWanted(), stake > agreed {
+        await backend.end(next)
+        throw WouldLose(entries: stake)
+      }
+      if stillWanted() { await forgetShop() }
+    }
+    guard stillWanted() else {
+      await backend.end(next)
+      throw Misuse.anotherShop
+    }
+    turn += 1
+    backend.enter(next)
+    await enter(next, joined: true)
     await start()
   }
 
-  private func enter(_ next: GuestShop) async {
-    shop = next
-    keeper.write(next)
+  /// Everything that must be together is written before the first wait.
+  private func enter(_ next: GuestShop, joined: Bool) async {
+    (shop, self.joined) = (next, joined)
+    keeper.write(KeptShop(next, joined: joined))
     await storage.enter(shop: next.shopId)
   }
 
   private func start() async {
-    guard let backend, !starting else { return }
-    starting = true
-    defer { starting = false }
-    let life = life
+    guard let backend, starting != turn else { return }
+    let turn = turn
+    starting = turn
+    defer { if starting == turn { starting = nil } }
     cancel?()
     link = .opening
     askedAt = askedAt ?? clock.now()
     do {
       if shop == nil {
         let opened = try await backend.openGuestShop()
-        guard life == self.life else { return }
-        await enter(opened)
+        guard turn == self.turn else { return await backend.end(opened) }
+        await enter(opened, joined: false)
+        guard turn == self.turn else { return }
       }
       try await openEntries()
-      guard life == self.life else { return }
+      guard turn == self.turn else { return }
       await open()
     } catch {
-      guard life == self.life else { return }
+      guard turn == self.turn else { return }
       onError(error)
       if let status = (error as? ServerError)?.status, [401, 403, 404, 410].contains(status), shop != nil { return end() }
       link = .lost
@@ -139,13 +198,13 @@ import Observation
   }
 
   private func door() async throws -> DoorAnswer {
-    let life = life
+    let turn = turn
     do {
       let answer = try await backend!.door()
-      failures = 0
+      if turn == self.turn { failures = 0 }
       return answer
     } catch {
-      if life == self.life {
+      if turn == self.turn {
         if let status = (error as? ServerError)?.status, [401, 403, 404, 410].contains(status) { end() } else { link = .lost }
       }
       throw error
@@ -177,34 +236,41 @@ import Observation
     }
   }
 
-  /// The shop of this visitor is gone. What waited for it was never typed in.
+  /// The shop of this visitor is gone. What waited for it was never typed in. It stays remembered until the person opens
+  /// another one, so that its unsent entries are never without an owner.
   private func end() {
     live?.close()
-    keeper.write(nil)
     (link, askedAt) = (.ended, nil)
   }
 
   private func leave() {
+    turn += 1
     cancel?()
     live?.close()
     outbox?.close()
-    backend?.stopWakes()
+    backend?.leave()
     (live, outbox, page, answers, failed, askedAt) = (nil, nil, nil, [:], [:], nil)
     phone = PhoneState(offline: phone.offline)
   }
   private func forgetShop() async {
-    let old = shop?.shopId ?? keeper.read()?.shopId
+    let old = shop?.shopId ?? keeper.read()?.shop.shopId
     leave()
-    shop = nil
+    (shop, joined) = (nil, false)
     keeper.write(nil)
     link = backend == nil ? .off : .resting
     if let old { do { try await storage.forget(shop: old) } catch { onError(error) } }
+    await reread()
     await recount()
   }
 
   /// Ends the shop on the server first and then takes everything off this phone. When the server cannot be reached nothing is
   /// taken away, so that the person is never told that something is gone when it is not.
   public func deleteEverything() async throws {
+    guard !deleting else { return }
+    deleting = true
+    defer { deleting = false }
+    // An invitation that is still being answered is not wanted any more.
+    joins += 1
     if shop != nil, link != .ended, let backend {
       do { try await backend.endGuestSession() } catch let error as ServerError where [401, 410].contains(error.status) {
         // It was gone already.
@@ -215,6 +281,7 @@ import Observation
     await forgetShop()
     mine = []
     try await storage.forgetEverything(life: life)
+    await reread()
     await recount()
   }
 
@@ -230,21 +297,40 @@ import Observation
                         Task { await self?.recount() }
                       }, onError: { [weak self] in self?.onError($0) })
     outbox = next
-    // Entries that were written before there was a shop. The same number goes with them.
-    for entry in try await storage.unsent() { try await next.enqueue(body(entry, shop.shopId)) }
+    // Entries that did not reach the line yet. The same number goes with them. Never one that was written for another shop.
+    for entry in try await storage.unsent() where mayGo(entry) { try await next.enqueue(body(entry, shop.shopId)) }
+    guard next === outbox else { return }
+    await reread()
     await recount()
     let online = !phone.offline
     Task { await next.setOnline(online) }
   }
 
+  /// An entry goes to the shop it was written for. One from before there was a shop goes by itself only into the visitor's own.
+  private func mayGo(_ entry: Entry) -> Bool {
+    guard let shop else { return false }
+    return entry.shopId.map { $0 == shop.shopId } ?? !joined
+  }
+
+  /// The person said yes: what was written before goes to the joined shop too.
+  public func sendUnasked() async throws {
+    guard let shop, let outbox, joined, link != .ended else { throw Misuse.noShop }
+    for entry in try await storage.unsent() where entry.shopId == nil { try await outbox.enqueue(body(entry, shop.shopId)) }
+    await reread()
+    await recount()
+  }
+
   /// First on this phone, then to the shop. So a phone that dies now has lost nothing. Throws when this phone is full.
   public func post(_ entry: Entry) async throws {
     var entry = entry
-    entry.shopId = shop?.shopId
+    let life = life
+    // A shop that is over takes nothing, so the entry waits for the next one.
+    entry.shopId = link == .ended ? nil : shop?.shopId
     try await storage.keep(entry, life: life)
-    mine = try await storage.mine()
+    await reread()
     await recount()
-    guard let outbox, let shop, link != .ended else { return }
+    guard life == self.life else { throw Misuse.closed }
+    guard let outbox, let shop, link != .ended, mayGo(entry) else { return }
     try await outbox.enqueue(body(entry, shop.shopId))
     await recount()
   }
@@ -256,15 +342,26 @@ import Observation
     return try CloudJob(Job(id: entry.id, deviceId: deviceId, shopId: shopId, placeVersion: Self.firstPlace, place: .cloud, ask: entry.row.map { .edit(what, $0) } ?? .add(what)))
   }
 
+  /// The list from the disk, unless something was taken away while it was read.
+  private func reread() async {
+    let (turn, life) = (turn, life)
+    guard let next = try? await storage.mine(), turn == self.turn, life == self.life else { return }
+    mine = next
+  }
+
   private func recount() async {
-    var all = (try? await storage.unsent().count) ?? 0
+    let (turn, life) = (turn, life)
+    let unsent = (try? await storage.unsent()) ?? []
+    var all = unsent.count
     var codes: [String: String] = [:]
     if let shop {
       all += (try? await storage.count(shop: shop.shopId)) ?? 0
       let refused = (try? await storage.failed(shop: shop.shopId)) ?? []
       codes = Dictionary(refused.compactMap { one in one.id.map { ($0, one.reason) } }) { _, b in b }
     }
+    guard turn == self.turn, life == self.life else { return }
     (waiting, phone.waiting, failed) = (all, all, codes)
+    unasked = joined ? unsent.count { $0.shopId == nil } : 0
   }
 
   /// An answer of the database about one job.
@@ -297,50 +394,57 @@ import Observation
 
   public func find(_ formId: String, _ query: String) async throws -> [RecordRow] {
     guard let backend, shop != nil else { throw Misuse.noShop }
-    return try await backend.findRecords(formId, query)
+    let turn = turn, rows = try await backend.findRecords(formId, query)
+    guard turn == self.turn else { throw Misuse.anotherShop }
+    return rows
   }
   /// Reads one job from the database, for an entry that the machine did not list.
   public func read(_ id: String) async throws {
     guard let backend, shop != nil else { throw Misuse.noShop }
-    let life = life
+    let turn = turn
     let answer = try await backend.readJob(id)
-    if life == self.life { took(answer) }
+    if turn == self.turn { took(answer) }
   }
   /// The person saw the other change and still wants their own. The record is read again, so that they answer the newest one.
   public func keepMine(_ entry: Entry) async throws -> String {
-    guard let backend, let row = entry.row else { throw Misuse.noShop }
-    let life = life
+    guard let backend, let row = entry.row, entry.shopId == shop?.shopId else { throw Misuse.noShop }
+    let turn = turn
     guard let now = try await backend.findRecords(entry.formId, row.key).first(where: { same($0.key, row.key) }) else { throw Misuse.wrongAnswer }
+    guard turn == self.turn else { throw Misuse.anotherShop }
     var next = entry
     (next.id, next.row, next.last, next.lastAt, next.noted, next.at) = (newNumber(), .init(key: now.key, rowVersion: now.rowVersion, seenHash: now.hash), nil, nil, nil, clock.now())
     let id = next.id
-    return try await asked(next, life) { try await backend.keepMine(id, over: entry.id, rowVersion: now.rowVersion, seenHash: now.hash) }
+    return try await asked(next) { try await backend.keepMine(id, over: entry.id, rowVersion: now.rowVersion, seenHash: now.hash) }
   }
   public func previewUndo(_ id: String) async throws -> UndoPreview {
     guard let backend, let page else { throw Misuse.noShop }
-    return try await backend.previewUndo(id, head: page.headRev)
+    let turn = turn, preview = try await backend.previewUndo(id, head: page.headRev)
+    guard turn == self.turn else { throw Misuse.anotherShop }
+    return preview
   }
   public func undo(_ preview: UndoPreview, of entry: Entry) async throws -> String {
-    guard let backend else { throw Misuse.noShop }
+    guard let backend, entry.shopId == shop?.shopId else { throw Misuse.noShop }
     var next = entry
     (next.id, next.kind, next.last, next.lastAt, next.noted, next.at) = (newNumber(), .undo, nil, nil, nil, clock.now())
     let id = next.id
-    return try await asked(next, life) { try await backend.requestUndo(id, previewId: preview.previewId) }
+    return try await asked(next) { try await backend.requestUndo(id, previewId: preview.previewId) }
   }
-  private func asked(_ entry: Entry, _ life: Int, _ run: () async throws -> JobInSnapshot) async throws -> String {
+  private func asked(_ entry: Entry, _ run: () async throws -> JobInSnapshot) async throws -> String {
+    let (turn, life) = (turn, life)
     let answer = try await run()
     try await storage.remember(entry, life: life)
-    mine = try await storage.mine()
+    await reread()
+    guard turn == self.turn else { throw Misuse.anotherShop }
     took(answer)
     return entry.id
   }
 
   // MARK: The phone itself
 
-  /// Starts again after "lost", "busy", "closed" or the end of the shop.
+  /// Starts again after "lost", "busy" or "closed". After the end of a shop only openGuestShop or join goes on.
   public func again() async {
     failures = 0
-    if link == .ended { await openGuestShop() } else if shop != nil, outbox == nil { await start() } else { await open() }
+    if link == .ended { return } else if shop != nil, outbox == nil { await start() } else { await open() }
   }
 
   public func setOffline(_ offline: Bool) async {
