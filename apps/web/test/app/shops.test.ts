@@ -125,6 +125,28 @@ it('what the old shop did take leaves the list with it', async () => {
   line.close();
 });
 
+it('in a joined shop only what is written there goes out, and nothing from before', async () => {
+  const { open, opened, sentTo } = phone();
+  const before = open();
+  await before.is('busy');
+  await before.end();
+  const old = mine(undefined, { shopId: opened[0] });
+  before.session.remember(old);
+  before.session.wait(old);
+  before.line.close();
+  const theirs = crypto.randomUUID();
+  before.session.join({ shopId: theirs, guestCredential: 'y'.repeat(24), endsAt: LATER });
+  const { session, is, now, save, line } = open();
+  await is('busy');
+  expect([opened.length, now.get().shopId, session.waiting()]).toEqual([1, theirs, []]);
+  expect(sentTo()).toEqual([]);
+  // Written on the page of that shop, so it is meant for it.
+  const fresh = mine(undefined, { id: crypto.randomUUID(), shopId: theirs });
+  await save(fresh);
+  await vi.waitFor(() => expect(sentTo()).toEqual([{ id: fresh.id, shopId: theirs, kind: 'add' }]));
+  line.close();
+});
+
 it('without a tap an entry goes only to its own shop, or from no shop to a guest shop', () => {
   const guest = { shopId: 'b', guest: true };
   const real = { shopId: 'b', guest: false };

@@ -30,6 +30,12 @@ it('opens a guest shop once and uses the returned credential for later calls', a
   expect(await api.addJob(add)).toEqual(job);
   expect(rpc).toHaveBeenCalledWith('add_job', { job: add, guest_credential: guest.guestCredential });
 });
+it('uses an invitation without a word about the shop that the phone is in', async () => {
+  const { api, rpc } = setup();
+  rpc.mockResolvedValueOnce({ data: guest, error: null });
+  expect(await api.joinGuestShop('one-use')).toEqual(guest);
+  expect(rpc.mock.calls).toEqual([['join_guest_shop', { invitation: 'one-use' }]]);
+});
 it('rejects a practice or cross-shop request before contact', async () => {
   const { api, rpc } = setup();
   await expect(api.addJob(recorded('requests/practice-add') as CloudJob)).rejects.toThrow();
