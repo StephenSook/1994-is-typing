@@ -15,7 +15,9 @@ It writes `form.json`, `map.json`, `report.json` and `page.md`. When it cannot l
 - Its first try failed on every program. We repaired general faults while we looked at these same programs.
 - One more program was kept sealed until the learner ran. There it still fails: two boxes are not proven, so it writes no form.
 - So these results say little about a program that nobody has seen. A person helps where it is stuck.
-- Each result is one run that passed. We did not count how often a second run passes.
+- We ran all five programs twice on one commit, with no change between the runs. The four product programs passed 2 of 2. The sealed one failed 2 of 2, at the same two boxes.
+- To get there we ran more rounds, and they found two faults. A stricter checker refused `camera3` 2 of 2 times, because the learner took a name as the key. And one run of `sccv` failed, because the emulator was too busy to answer a look at the screen. Both are repaired, and the three red runs stay in the list.
+- Two runs are few. They do not say how often the tenth run passes.
 
 Every run, with its reason, is in [finder.json](results/finder.json).
 
@@ -37,6 +39,8 @@ All of this stands in the report under `given`.
 6. Letters: only a letter that was typed, shown and stored may be typed for a person later.
 7. A new start of the program. The record must stand on the screen again.
 8. Five test records and one bad record. Then five more records, made after the map is fixed.
+
+The record needs one column that names it. A number that the program gives out itself comes first, because nobody typed it. Then comes a typed column. A name is a weak choice, because two people can have the same one.
 
 A form is published only when all ten records land and the bad one is refused or flagged.
 

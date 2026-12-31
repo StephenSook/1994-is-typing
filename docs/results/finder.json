@@ -17,6 +17,20 @@
   {
    "program": "sccv",
    "published": true,
+   "again": [
+    {
+     "commit": "00d4a90",
+     "passed": "2 of 2"
+    },
+    {
+     "commit": "031b4e4",
+     "passed": "0 of 1"
+    },
+    {
+     "commit": "c3a2b4e",
+     "passed": "2 of 2"
+    }
+   ],
    "firstTry": {
     "published": false,
     "why": "the learner broke on a fault of our own",
@@ -69,7 +83,7 @@
      "unknown": []
     },
     "copies": 130,
-    "seconds": 641,
+    "seconds": 647,
     "asks": "a question",
     "givenByPerson": {
      "keysToTheForm": 1,
@@ -131,6 +145,51 @@
      "run": 6,
      "changed": "answers and typed texts are guarded, the result is private, and letters are proven one box at a time",
      "commit": "d7fab55",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 7,
+     "changed": "the stricter checker, and nothing in the learner",
+     "commit": "00d4a90",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 8,
+     "changed": "nothing: the same commit once more",
+     "commit": "00d4a90",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 9,
+     "changed": "a number that the program gives out itself is the key",
+     "commit": "031b4e4",
+     "published": false,
+     "saved": "4 of 5",
+     "unseen": "5 of 5",
+     "why": "4 of 5 test records passed: in one copy the emulator was too busy to answer a look at the screen, and the learner did not look again"
+    },
+    {
+     "run": 10,
+     "changed": "a look at the screen is done again when the emulator is busy",
+     "commit": "c3a2b4e",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 11,
+     "changed": "nothing: the same commit once more",
+     "commit": "c3a2b4e",
      "published": true,
      "saved": "5 of 5",
      "unseen": "5 of 5",
@@ -227,6 +286,20 @@
   {
    "program": "alankar",
    "published": true,
+   "again": [
+    {
+     "commit": "00d4a90",
+     "passed": "2 of 2"
+    },
+    {
+     "commit": "031b4e4",
+     "passed": "1 of 1"
+    },
+    {
+     "commit": "c3a2b4e",
+     "passed": "2 of 2"
+    }
+   ],
    "firstTry": {
     "published": false,
     "why": "the learner broke on a fault of our own",
@@ -280,7 +353,7 @@
      ]
     },
     "copies": 72,
-    "seconds": 491,
+    "seconds": 475,
     "asks": null,
     "givenByPerson": {
      "keysToTheForm": 6,
@@ -324,6 +397,51 @@
      "run": 4,
      "changed": "letters are proven one box at a time",
      "commit": "d7fab55",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 5,
+     "changed": "the stricter checker, and nothing in the learner",
+     "commit": "00d4a90",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 6,
+     "changed": "nothing: the same commit once more",
+     "commit": "00d4a90",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 7,
+     "changed": "a number that the program gives out itself is the key",
+     "commit": "031b4e4",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 8,
+     "changed": "a look at the screen is done again when the emulator is busy",
+     "commit": "c3a2b4e",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 9,
+     "changed": "nothing: the same commit once more",
+     "commit": "c3a2b4e",
      "published": true,
      "saved": "5 of 5",
      "unseen": "5 of 5",
@@ -433,6 +551,20 @@
   {
    "program": "camera3",
    "published": true,
+   "again": [
+    {
+     "commit": "00d4a90",
+     "passed": "0 of 2"
+    },
+    {
+     "commit": "031b4e4",
+     "passed": "2 of 2"
+    },
+    {
+     "commit": "c3a2b4e",
+     "passed": "2 of 2"
+    }
+   ],
    "firstTry": {
     "published": false,
     "why": "a plural in brackets in a menu was taken for a question",
@@ -505,7 +637,7 @@
      ]
     },
     "copies": 98,
-    "seconds": 792,
+    "seconds": 764,
     "asks": null,
     "givenByPerson": {
      "keysToTheForm": 3,
@@ -616,6 +748,60 @@
      "saved": "5 of 5",
      "unseen": "5 of 5",
      "why": null
+    },
+    {
+     "run": 12,
+     "changed": "the stricter checker, and nothing in the learner",
+     "commit": "00d4a90",
+     "published": false,
+     "saved": "0 of 5, not reached",
+     "unseen": "0 of 5, not reached",
+     "why": "the stricter checker refused the record, and it was right: the learner took the name of the member as the key, and not the number that the program gives out"
+    },
+    {
+     "run": 13,
+     "changed": "nothing: the same commit once more",
+     "commit": "00d4a90",
+     "published": false,
+     "saved": "0 of 5, not reached",
+     "unseen": "0 of 5, not reached",
+     "why": "the stricter checker refused the record, and it was right: the learner took the name of the member as the key, and not the number that the program gives out"
+    },
+    {
+     "run": 14,
+     "changed": "a number that the program gives out itself is the key",
+     "commit": "031b4e4",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 15,
+     "changed": "nothing: the same commit once more",
+     "commit": "031b4e4",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 16,
+     "changed": "a look at the screen is done again when the emulator is busy",
+     "commit": "c3a2b4e",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 17,
+     "changed": "nothing: the same commit once more",
+     "commit": "c3a2b4e",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
     }
    ],
    "share": {
@@ -644,7 +830,7 @@
      "/map/boxes/5/column",
      "/map/boxes/7/column",
      "/map/boxes/8/column",
-     "/map/sideChanges/5/column"
+     "/map/sideChanges/4/column"
     ]
    },
    "againstHand": {
@@ -653,8 +839,8 @@
      "onlyLearner": 0,
      "onlyHand": []
     },
-    "agreements": 121,
-    "differences": 12,
+    "agreements": 122,
+    "differences": 11,
     "list": [
      {
       "where": "name",
@@ -690,11 +876,6 @@
       "where": "person4",
       "what": "letters",
       "hand": "as_typed"
-     },
-     {
-      "where": "map",
-      "what": "keyColumn",
-      "hand": "NUME_SOCIO"
      },
      {
       "where": "map",
@@ -735,6 +916,20 @@
   {
    "program": "dhpos",
    "published": true,
+   "again": [
+    {
+     "commit": "00d4a90",
+     "passed": "2 of 2"
+    },
+    {
+     "commit": "031b4e4",
+     "passed": "1 of 1"
+    },
+    {
+     "commit": "c3a2b4e",
+     "passed": "2 of 2"
+    }
+   ],
    "firstTry": {
     "published": false,
     "why": "the learner walked into the next row of the list",
@@ -819,7 +1014,7 @@
      ]
     },
     "copies": 76,
-    "seconds": 1273,
+    "seconds": 1181,
     "asks": null,
     "givenByPerson": {
      "keysToTheForm": 9,
@@ -912,6 +1107,51 @@
      "saved": "5 of 5",
      "unseen": "5 of 5",
      "why": null
+    },
+    {
+     "run": 10,
+     "changed": "the stricter checker, and nothing in the learner",
+     "commit": "00d4a90",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 11,
+     "changed": "nothing: the same commit once more",
+     "commit": "00d4a90",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 12,
+     "changed": "a number that the program gives out itself is the key",
+     "commit": "031b4e4",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 13,
+     "changed": "a look at the screen is done again when the emulator is busy",
+     "commit": "c3a2b4e",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 14,
+     "changed": "nothing: the same commit once more",
+     "commit": "c3a2b4e",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
     }
    ],
    "share": {
@@ -929,9 +1169,9 @@
      "/map/boxes/2/column",
      "/map/boxes/2/key",
      "/map/file",
-     "/map/openRow/keys/0/waitFor",
+     "/map/openRow/keys/1/waitFor",
      "/map/openRow/keys/5/waitFor",
-     "/map/pathKeys/0/waitFor",
+     "/map/pathKeys/1/waitFor",
      "/map/pathKeys/5/waitFor",
      "/map/sideChanges/0/file",
      "/map/sideChanges/1/file",
@@ -1013,6 +1253,20 @@
   {
    "program": "sccv",
    "published": true,
+   "again": [
+    {
+     "commit": "00d4a90",
+     "passed": "2 of 2"
+    },
+    {
+     "commit": "031b4e4",
+     "passed": "0 of 1"
+    },
+    {
+     "commit": "c3a2b4e",
+     "passed": "2 of 2"
+    }
+   ],
    "firstTry": {
     "published": false,
     "why": "the learner broke on a fault of our own",
@@ -1065,7 +1319,7 @@
      "unknown": []
     },
     "copies": 130,
-    "seconds": 641,
+    "seconds": 647,
     "asks": "a question",
     "givenByPerson": {
      "keysToTheForm": 1,
@@ -1127,6 +1381,51 @@
      "run": 6,
      "changed": "answers and typed texts are guarded, the result is private, and letters are proven one box at a time",
      "commit": "d7fab55",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 7,
+     "changed": "the stricter checker, and nothing in the learner",
+     "commit": "00d4a90",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 8,
+     "changed": "nothing: the same commit once more",
+     "commit": "00d4a90",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 9,
+     "changed": "a number that the program gives out itself is the key",
+     "commit": "031b4e4",
+     "published": false,
+     "saved": "4 of 5",
+     "unseen": "5 of 5",
+     "why": "4 of 5 test records passed: in one copy the emulator was too busy to answer a look at the screen, and the learner did not look again"
+    },
+    {
+     "run": 10,
+     "changed": "a look at the screen is done again when the emulator is busy",
+     "commit": "c3a2b4e",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 11,
+     "changed": "nothing: the same commit once more",
+     "commit": "c3a2b4e",
      "published": true,
      "saved": "5 of 5",
      "unseen": "5 of 5",
@@ -1224,6 +1523,20 @@
   {
    "program": "alankar",
    "published": true,
+   "again": [
+    {
+     "commit": "00d4a90",
+     "passed": "2 of 2"
+    },
+    {
+     "commit": "031b4e4",
+     "passed": "1 of 1"
+    },
+    {
+     "commit": "c3a2b4e",
+     "passed": "2 of 2"
+    }
+   ],
    "firstTry": {
     "published": false,
     "why": "the learner broke on a fault of our own",
@@ -1277,7 +1590,7 @@
      ]
     },
     "copies": 72,
-    "seconds": 491,
+    "seconds": 475,
     "asks": null,
     "givenByPerson": {
      "keysToTheForm": 6,
@@ -1321,6 +1634,51 @@
      "run": 4,
      "changed": "letters are proven one box at a time",
      "commit": "d7fab55",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 5,
+     "changed": "the stricter checker, and nothing in the learner",
+     "commit": "00d4a90",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 6,
+     "changed": "nothing: the same commit once more",
+     "commit": "00d4a90",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 7,
+     "changed": "a number that the program gives out itself is the key",
+     "commit": "031b4e4",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 8,
+     "changed": "a look at the screen is done again when the emulator is busy",
+     "commit": "c3a2b4e",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 9,
+     "changed": "nothing: the same commit once more",
+     "commit": "c3a2b4e",
      "published": true,
      "saved": "5 of 5",
      "unseen": "5 of 5",
@@ -1431,6 +1789,20 @@
   {
    "program": "camera3",
    "published": true,
+   "again": [
+    {
+     "commit": "00d4a90",
+     "passed": "0 of 2"
+    },
+    {
+     "commit": "031b4e4",
+     "passed": "2 of 2"
+    },
+    {
+     "commit": "c3a2b4e",
+     "passed": "2 of 2"
+    }
+   ],
    "firstTry": {
     "published": false,
     "why": "a plural in brackets in a menu was taken for a question",
@@ -1503,7 +1875,7 @@
      ]
     },
     "copies": 98,
-    "seconds": 792,
+    "seconds": 764,
     "asks": null,
     "givenByPerson": {
      "keysToTheForm": 3,
@@ -1614,6 +1986,60 @@
      "saved": "5 of 5",
      "unseen": "5 of 5",
      "why": null
+    },
+    {
+     "run": 12,
+     "changed": "the stricter checker, and nothing in the learner",
+     "commit": "00d4a90",
+     "published": false,
+     "saved": "0 of 5, not reached",
+     "unseen": "0 of 5, not reached",
+     "why": "the stricter checker refused the record, and it was right: the learner took the name of the member as the key, and not the number that the program gives out"
+    },
+    {
+     "run": 13,
+     "changed": "nothing: the same commit once more",
+     "commit": "00d4a90",
+     "published": false,
+     "saved": "0 of 5, not reached",
+     "unseen": "0 of 5, not reached",
+     "why": "the stricter checker refused the record, and it was right: the learner took the name of the member as the key, and not the number that the program gives out"
+    },
+    {
+     "run": 14,
+     "changed": "a number that the program gives out itself is the key",
+     "commit": "031b4e4",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 15,
+     "changed": "nothing: the same commit once more",
+     "commit": "031b4e4",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 16,
+     "changed": "a look at the screen is done again when the emulator is busy",
+     "commit": "c3a2b4e",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 17,
+     "changed": "nothing: the same commit once more",
+     "commit": "c3a2b4e",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
     }
    ],
    "share": {
@@ -1642,7 +2068,7 @@
      "/map/boxes/5/column",
      "/map/boxes/7/column",
      "/map/boxes/8/column",
-     "/map/sideChanges/5/column"
+     "/map/sideChanges/4/column"
     ]
    },
    "againstHand": {
@@ -1651,8 +2077,8 @@
      "onlyLearner": 0,
      "onlyHand": []
     },
-    "agreements": 121,
-    "differences": 12,
+    "agreements": 122,
+    "differences": 11,
     "list": [
      {
       "where": "name",
@@ -1688,11 +2114,6 @@
       "where": "person4",
       "what": "letters",
       "hand": "as_typed"
-     },
-     {
-      "where": "map",
-      "what": "keyColumn",
-      "hand": "NUME_SOCIO"
      },
      {
       "where": "map",
@@ -1734,6 +2155,20 @@
   {
    "program": "signa",
    "published": false,
+   "again": [
+    {
+     "commit": "00d4a90",
+     "passed": "0 of 2"
+    },
+    {
+     "commit": "031b4e4",
+     "passed": "0 of 1"
+    },
+    {
+     "commit": "c3a2b4e",
+     "passed": "0 of 2"
+    }
+   ],
    "firstTry": {
     "published": false,
     "why": "the line that names the keys was taken for a question",
@@ -1834,7 +2269,7 @@
      ]
     },
     "copies": 58,
-    "seconds": 488,
+    "seconds": 493,
     "asks": "a box",
     "givenByPerson": {
      "keysToTheForm": 3,
@@ -1878,6 +2313,51 @@
      "run": 4,
      "changed": "letters are proven one box at a time, and all repairs made for the other programs",
      "commit": "d7fab55",
+     "published": false,
+     "saved": "0 of 5, not reached",
+     "unseen": "0 of 5, not reached",
+     "why": "no column is proven for two boxes: one box takes only a code of the list and could not be changed, and one stored year was not the typed year"
+    },
+    {
+     "run": 5,
+     "changed": "the stricter checker, and nothing in the learner",
+     "commit": "00d4a90",
+     "published": false,
+     "saved": "0 of 5, not reached",
+     "unseen": "0 of 5, not reached",
+     "why": "no column is proven for two boxes: one box takes only a code of the list and could not be changed, and one stored year was not the typed year"
+    },
+    {
+     "run": 6,
+     "changed": "nothing: the same commit once more",
+     "commit": "00d4a90",
+     "published": false,
+     "saved": "0 of 5, not reached",
+     "unseen": "0 of 5, not reached",
+     "why": "no column is proven for two boxes: one box takes only a code of the list and could not be changed, and one stored year was not the typed year"
+    },
+    {
+     "run": 7,
+     "changed": "a number that the program gives out itself is the key",
+     "commit": "031b4e4",
+     "published": false,
+     "saved": "0 of 5, not reached",
+     "unseen": "0 of 5, not reached",
+     "why": "no column is proven for two boxes: one box takes only a code of the list and could not be changed, and one stored year was not the typed year"
+    },
+    {
+     "run": 8,
+     "changed": "a look at the screen is done again when the emulator is busy",
+     "commit": "c3a2b4e",
+     "published": false,
+     "saved": "0 of 5, not reached",
+     "unseen": "0 of 5, not reached",
+     "why": "no column is proven for two boxes: one box takes only a code of the list and could not be changed, and one stored year was not the typed year"
+    },
+    {
+     "run": 9,
+     "changed": "nothing: the same commit once more",
+     "commit": "c3a2b4e",
      "published": false,
      "saved": "0 of 5, not reached",
      "unseen": "0 of 5, not reached",
