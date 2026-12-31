@@ -175,3 +175,95 @@ We tried each fault with the three tuning entries to see that the test really pl
 None.
 
 <!-- results: written by bench/twin/run.mjs -->
+
+## Results
+
+Ran on 2026-12-31, Chromium 161.0.8219.4, Apple M5 Pro. No person typed.
+
+Load of the computer over all runs: 8.2 to 21.1 programs waiting or running, on 15 cores. Each run's own load is in twin.json.
+
+**Ours failed here:** record changed at the desk, 3 of 3. The details are below.
+
+### Part 1. 20 ordinary jobs
+
+|  | Plain typer | Ours | A person |
+|---|---|---|---|
+| Round 1, right records | 20 of 20 | 20 of 20 | not run yet |
+| Round 2, right records | 20 of 20 | 20 of 20 |  |
+| Round 3, right records | 20 of 20 | 20 of 20 |  |
+| Customers that open the same in the old program at the end | 42 of 42, 42 of 42, 42 of 42 | 42 of 42, 42 of 42, 42 of 42 |  |
+| Entries that needed a second try | it has none | 0 |  |
+
+Books compared byte by byte after each job, plain typer against ours: 6 of 60 pairs are the same in every byte, 54 differ only in how an empty box with a pattern is written, 0 differ in something else.
+
+### Part 2. Planted faults
+
+| Fault | Plain: right | stopped | got through | Ours: right | stopped | got through |
+|---|---|---|---|---|---|---|
+| Wrong box | 0 | 0 | 3 | 2 | 1 | 0 |
+| Surprise question | 0 | 0 | 3 | 0 | 3 | 0 |
+| Name too long | 0 | 0 | 3 | 0 | 3 | 0 |
+| Lost signal | 0 | 0 | 3 | 3 | 0 | 0 |
+| Stop while typing | 3 | 0 | 0 | 3 | 0 | 0 |
+| Record changed at the desk | 1 | 0 | 2 | 0 | 0 | 3 |
+| Two customers with the same name | 3 | 0 | 0 | 3 | 0 | 0 |
+| All | 7 | 0 | 14 | 11 | 7 | 3 |
+
+### Each fault, and the first step where the two differ
+
+| Run | Plain typer | Ours | First step that differs |
+|---|---|---|---|
+| box-1 | Got through: customer 23 "SAMPLE, AMELIA ACEROLA" is there, and nobody asked for it like this: address "" and not "RUA DA AMOSTRA, 1", city "RUA DA AMOSTRA, 1" and not "CAMPINAS", postcode "0" and not "13010000" | Right. It stopped, and its second try went in | Key 29. Plain presses R in the box city. Ours presses nothing more. It had stopped (stopped: stays) |
+| box-2 | Got through: it says done, and the entry is not in the book | Stopped. Not saved. refused: address | Key 44. Plain presses S in the box address. Ours presses nothing more. It had stopped (refused: address) |
+| box-3 | Got through: customer 23 "SAMPLE, DIOGO DENDÊ" is there, and nobody asked for it like this: postcode "0" and not "50010000" | Right. It stopped, and its second try went in | Key 51. Plain presses 5 in the box state. Ours presses nothing more. It had stopped (stopped: stays) |
+| question-1 | Got through: it says done, and the entry is not in the book | Stopped. Not saved. refused: letter | Key 8. Plain presses M outside every box. Ours presses nothing more. It had stopped (refused: letter) |
+| question-2 | Got through: it says done, and the entry is not in the book | Stopped. Not saved. refused: letter | Key 47. Plain presses O outside every box. Ours presses nothing more. It had stopped (refused: letter) |
+| question-3 | Got through: it says done, and the entry is not in the book | Stopped. Not saved. refused: letter | Key 103. Plain presses 0 outside every box. Ours presses nothing more. It had stopped (refused: letter) |
+| long-1 | Got through: customer 23 "SAMPLE, AMELIA ACEROLA DA AMOSTRA L" is there, and nobody asked for it like this: name "SAMPLE, AMELIA ACEROLA DA AMOSTRA L" and not "SAMPLE, AMELIA ACEROLA DA AMOSTRA LIMA", address "IMARUA DA AMOSTRA, 1" and not "RUA DA AMOSTRA, 1" | Stopped. Not sent. name: length | Key 1. Plain presses Enter in the menu. Ours presses nothing more. It says: Not sent. name: length |
+| long-2 | Got through: customer 23 "SAMPLE, JÚLIO JENIPAPO DA AMOSTRA J" is there, and nobody asked for it like this: name "SAMPLE, JÚLIO JENIPAPO DA AMOSTRA J" and not "SAMPLE, JÚLIO JENIPAPO DA AMOSTRA JR", address "RRUA DA AMOSTRA, 10" and not "RUA DA AMOSTRA, 10" | Stopped. Not sent. name: length | Key 1. Plain presses Enter in the menu. Ours presses nothing more. It says: Not sent. name: length |
+| long-3 | Got through: customer 23 "SAMPLE, INÊS INGAZEIRO DO MODELO E" is there, and nobody asked for it like this: name "SAMPLE, INÊS INGAZEIRO DO MODELO E" and not "SAMPLE, INÊS INGAZEIRO DO MODELO E DA AMOSTRA", address "DA AMOSTRA" and not "" | Stopped. Not sent. name: length | Key 1. Plain presses Enter in the menu. Ours presses nothing more. It says: Not sent. name: length |
+| signal-1 | Got through: customer 23 "MPLE, AMELIA ACEROLALA" is there, and nobody asked for it like this: name "MPLE, AMELIA ACEROLALA" and not "SAMPLE, AMELIA ACEROLA" | Right | Key 111. Plain presses Enter in the menu. Ours presses nothing more. It says: Saved in this browser |
+| signal-2 | Got through: customer 23 "MPLE & FILHOSOS" is there, and nobody asked for it like this: name "MPLE & FILHOSOS" and not "SAMPLE & FILHOS" | Right | Key 106. Plain presses Enter in the menu. Ours presses nothing more. It says: Saved in this browser |
+| signal-3 | Got through: customer 23 "MPLE, NAIR NOZ-PECÃCÃ" is there, and nobody asked for it like this: name "MPLE, NAIR NOZ-PECÃCÃ" and not "SAMPLE, NAIR NOZ-PECÃ" | Right | Key 115. Plain presses Enter in the menu. Ours presses nothing more. It says: Saved in this browser |
+| stop-1 | Right. Typed again from the top | Right. Typed again from the top | None. Both pressed the same keys |
+| stop-2 | Right. Typed again from the top | Right. Typed again from the top | None. Both pressed the same keys |
+| stop-3 | Right. Typed again from the top | Right. Typed again from the top | None. Both pressed the same keys |
+| desk-1 | Got through: the customer of the desk, "SAMPLE, BALCÃO BURITI", is not in the book as the desk typed it; customer 23 "MPLE, AMELIA ACEROLAI" is there, and nobody asked for it like this: name "MPLE, AMELIA ACEROLAI" and not "SAMPLE, AMELIA ACEROLA" | Got through: the customer of the desk, "SAMPLE, BALCÃO BURITI", is not in the book as the desk typed it | Key 5. Plain presses S at the question "Cliente ja cadastrado <A>ltera; <R>etorna; <E>xclui R". Ours presses nothing more. It had stopped (stopped: the customer number is taken) |
+| desk-2 | Got through: the customer of the desk, "SAMPLE, BALCÃO BUTIÁ", is not in the book as the desk typed it; customer 23 "MPLE, PENHA PEQUITIÁ" is there, and nobody asked for it like this: name "MPLE, PENHA PEQUITIÁ" and not "SAMPLE, PENHA PEQUI", city "VITÓRIAS" and not "VITÓRIA", rg "111.222.601-1" and not "   .   .   -", cic "11122260101-001" and not "           -" | Got through: the customer of the desk, "SAMPLE, BALCÃO BUTIÁ", is not in the book as the desk typed it | Key 5. Plain presses S at the question "Cliente ja cadastrado <A>ltera; <R>etorna; <E>xclui R". Ours presses nothing more. It had stopped (stopped: the customer number is taken) |
+| desk-3 | Right | Got through: what the desk changed in customer 5 "SAMPLE, ELISA EUCALIPTO" is lost | Key 137. Plain presses nothing more. Ours had said no to its own first try and begins again |
+| same-1 | Right | Right | None. Both pressed the same keys |
+| same-2 | Right | Right | None. Both pressed the same keys |
+| same-3 | Right | Right | None. Both pressed the same keys |
+
+### Can the judge say no?
+
+| The judge gets | Its answer | The shared checker |
+|---|---|---|
+| the right book | right | accepted |
+| the right book, but the side says not done | got through | accepted |
+| the old book, and the side says done | got through | refused: 0 new customers, not 1 |
+| one letter of the new customer is wrong | got through | refused: it does not open again |
+| one letter of old customer 3 is wrong | got through | refused: rows: CVBCLIEN.DBF: expected one business change in this table |
+| one byte of the parts file is wrong | got through | refused: CVBPECAS.DBF must not change |
+
+The person's 20 jobs: not run yet.
+
+## What this says, and what it does not
+
+**What ours got wrong.** When somebody types at the old computer while an entry waits, the practice copy loses that work, 3 of 3 times, and still says "Saved in this browser". It does notice. The customer number is taken, or an old customer is not the same any more, so it stops. Then it throws that old computer away and types the entry again into the book it kept, and that book never had the work of the desk (`run` and `failed` in `apps/web/src/local/practice.ts`). In the change of an old customer (`desk-3`) the plain typer did better: it kept both.
+
+In the practice copy a visitor cannot reach that keyboard: only our driver presses keys there, so the test had to do it from the inside. The machine in the cloud has its own rules for the desk. They were not tested here, so this page says nothing good about them.
+
+**Where the plain typer is as good.** On the 20 ordinary jobs, when the power goes, and with two customers of the same name. On a good day there is no difference in the book.
+
+**Where it is not.** In 14 of 21 faults a wrong book or a lost entry got through, always with the word "done". A lost reply is the clearest one: sent again, the number is taken, so the program asks what to do with that customer. The A of "SAMPLE" answers "change it", and the rest of the name is typed over the good one. With another first name the program would get other answers, so the damage would be another one.
+
+**Not tested here**
+
+- A person. The 20 jobs of a person are not run yet.
+- The cloud, a phone, a change of an old record by ours (the practice copy only adds), and any other old program.
+- Other browsers than Chromium, and other faults than these. We chose the faults, and ours was built with most of them in mind.
+- The plain typer has no second try and no one who looks. A person who watches it would catch some of this.
+- Ours stopped 7 times. Then a person has to act: shorten the name, or send again.
+
+One thing for the person's part: an empty phone, RG or CIC is written with its marks by ours and as nothing by Enter. A person's file will differ there too, in the way the rules above allow.
