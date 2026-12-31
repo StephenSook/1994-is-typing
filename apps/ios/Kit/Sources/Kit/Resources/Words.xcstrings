@@ -974,6 +974,131 @@
     }
    }
   },
+  "battery %lld": {
+   "extractionState": "manual",
+   "localizations": {
+    "ar": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "البطارية %1$lld%%."
+     }
+    },
+    "bg": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Батерия %1$lld%%."
+     }
+    },
+    "cs": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Baterie %1$lld %%."
+     }
+    },
+    "de": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Akku bei %1$lld %%."
+     }
+    },
+    "el": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Μπαταρία %1$lld%%."
+     }
+    },
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Battery %1$lld%%."
+     }
+    },
+    "es": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Batería al %1$lld%%."
+     }
+    },
+    "fa": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "باتری %1$lld٪."
+     }
+    },
+    "fr": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Batterie à %1$lld %%."
+     }
+    },
+    "he": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "סוללה: %1$lld%%."
+     }
+    },
+    "hi": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "बैटरी %1$lld%%।"
+     }
+    },
+    "hu": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Akkumulátor: %1$lld%%."
+     }
+    },
+    "it": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Batteria al %1$lld%%."
+     }
+    },
+    "nl": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Batterij %1$lld%%."
+     }
+    },
+    "pl": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Bateria %1$lld%%."
+     }
+    },
+    "pt-BR": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Bateria em %1$lld%%."
+     }
+    },
+    "ru": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Батарея: %1$lld%%."
+     }
+    },
+    "sr": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Батерија %1$lld%%."
+     }
+    },
+    "tr": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Pil: %%%1$lld."
+     }
+    },
+    "uk": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Батарея: %1$lld%%."
+     }
+    }
+   }
+  },
   "bell": {
    "extractionState": "manual",
    "localizations": {

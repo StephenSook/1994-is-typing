@@ -35,6 +35,10 @@ import Testing
       for (lang, unit) in Self.catalog[name]! where lang != "en" { #expect(Self.texts(unit)[0].contains("(\u{2068}"), "\(lang) \(name)") }
     }
   }
+  @Test func a_battery_is_low_from_15_percent_down_while_nobody_charges_it() {
+    #expect(lowBattery(0.16, unplugged: true) == nil && lowBattery(0.15, unplugged: true) == 15 && lowBattery(0.09, unplugged: true) == 9 && lowBattery(0, unplugged: true) == 0)
+    #expect(lowBattery(0.09, unplugged: false) == nil && lowBattery(-1, unplugged: true) == nil)
+  }
   @Test func numbers_and_plurals() {
     #expect(Words.added(count: 1) == "1 new row." && Words.added(count: 2) == "2 new rows.")
     #expect(Words.typingYear(year: "1994") == "\u{2068}1994\u{2069} is typing")

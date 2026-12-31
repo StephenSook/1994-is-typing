@@ -44,6 +44,7 @@ struct AnswerView: View {
       VStack(alignment: .leading, spacing: 3) {
         Text(saying.title).font(.title2.bold()).foregroundStyle(tone.ink)
         if let more = saying.more { Text(more).font(.subheadline).foregroundStyle(tone == .plain ? Paint.muted : Paint.text) }
+        if said.status.name == .waiting_on_phone { BatteryLine() }
         // Nobody can be asked now. So this is what was known, with its time.
         if let known = said.known {
           Text("\(Words.title(known.state, form.program)), \(known.at.formatted(date: .omitted, time: .shortened))").font(.subheadline).foregroundStyle(Paint.muted)
@@ -129,6 +130,22 @@ struct AnswerView: View {
       VStack(spacing: 10) { second(a.0, a.1); if mainLast { main(b.0, b.1) } else { second(b.0, b.1) } }
     }
   }
+}
+
+/// Shown only while the battery is low and nobody charges it. It follows the battery for as long as the answer is open.
+private struct BatteryLine: View {
+  @State private var low: Int?
+  var body: some View {
+    VStack { if let low { Text(Words.battery(count: low)).font(.subheadline.weight(.semibold)).foregroundStyle(Paint.warn) } }
+      .onAppear {
+        UIDevice.current.isBatteryMonitoringEnabled = true
+        read()
+      }
+      .onDisappear { UIDevice.current.isBatteryMonitoringEnabled = false }
+      .onReceive(NotificationCenter.default.publisher(for: UIDevice.batteryLevelDidChangeNotification)) { _ in read() }
+      .onReceive(NotificationCenter.default.publisher(for: UIDevice.batteryStateDidChangeNotification)) { _ in read() }
+  }
+  private func read() { low = Shop.shared.battery() }
 }
 
 /// What stands behind Saved: the checks that the receipt carries, and each box three times.

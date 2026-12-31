@@ -12,12 +12,14 @@ import UIKit
   private var beginning: Task<Void, Never>?, round: Task<Void, Never>?
   private var active = false
   private let offline: Bool
+  /// See lowBattery.
+  let battery: () -> Int?
   /// Only what kind of thing went wrong. Never a name, a key or a word of an entry.
   private static let log = Logger(subsystem: "app.oldtyping.phone", category: "shop")
 
   private init() {
     let settings = Settings.read()
-    offline = settings.offline
+    (offline, battery) = (settings.offline, settings.battery)
     let folder = URL.applicationSupportDirectory.appending(path: "shop", directoryHint: .isDirectory)
     let keeper = Keychain()
     if settings.fresh { try? FileManager.default.removeItem(at: folder) }
@@ -127,6 +129,7 @@ import UIKit
   var addresses: Addresses?, site: Site?, fresh = false
   /// Only a test sets this: a phone without a signal.
   var offline = false
+  var battery: () -> Int? = { lowBattery(UIDevice.current.batteryLevel, unplugged: UIDevice.current.batteryState == .unplugged) }
   var connect: (Door) -> any LiveSocket = { WebSocket($0) }
 
   static func read() -> Settings {
@@ -141,6 +144,8 @@ import UIKit
     }
     settings.fresh = test["TEST_FRESH"] != nil
     settings.offline = test["TEST_OFFLINE"] != nil
+    // A simulator has no battery.
+    if let level = test["TEST_BATTERY"].flatMap(Float.init) { settings.battery = { lowBattery(level / 100, unplugged: true) } }
     if let site = test["TEST_SITE"] { settings.site = Site(site) }
     #endif
     return settings

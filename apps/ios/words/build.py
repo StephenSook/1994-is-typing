@@ -20,6 +20,8 @@ NUMBERS = {"count", "over", "limit", "shown", "total", "found"}
 # With a draft, the English word stands behind these three, because they must never be misread.
 DOUBLE = ("saved", "refused", "unsure")
 
+FROM_ANDROID = ("battery",)
+
 STRING = r'"((?:[^"\\]|\\.)*)"'
 
 
@@ -66,6 +68,10 @@ def main():
     if len(english) < 200:
         raise SystemExit(f"read only {len(english)} words from {WEB / 'en.ts'}")
     extra = app.words()
+    # Words that only a phone needs and that the Android app has already. They have one home, its list.
+    phone = json.loads((IOS.parent / "android/words/phone.json").read_text(encoding="utf-8"))
+    for lang in app.LANGS:
+        extra[lang].update({key: phone[lang][key] for key in FROM_ANDROID})
     twice = set(english) & set(extra["en"])
     if twice:
         raise SystemExit(f"these are in the web's list now, take them out of words/app.py: {sorted(twice)}")
