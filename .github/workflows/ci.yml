@@ -55,6 +55,23 @@ jobs:
           rustup run stable cargo install wasm-pack --version 0.15.2 --locked
           pnpm dlx playwright@1.66.1 install --with-deps chromium firefox webkit
           make wasm compare-2g
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: 21 }
+      - uses: gradle/actions/setup-gradle@v6
+      - uses: actions/cache@v6
+        with: { path: ~/.m2/repository/org/robolectric, key: "robolectric-${{ hashFiles('apps/android/gradle/libs.versions.toml') }}" }
+      - name: The words are the ones of the web
+        run: |
+          if [ -f apps/web/src/words/en.ts ]; then python3 apps/android/words/strings.py --check
+          else echo "::warning::the word list of the web is not on this branch, so the words were not compared"; fi
+      - name: Rules, screens, lint and the small unsigned build
+        working-directory: apps/android
+        run: ./gradlew --console=plain :core:test :app:testDebugUnitTest :app:lintRelease :app:assembleRelease
   spec:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
