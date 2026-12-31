@@ -9,7 +9,7 @@ from box import REPO, Gone, Hands
 
 BRAIN = REPO / "target" / "debug" / "learn"
 SCREENS = os.environ.get("LEARN_SCREENS") == "1"  # whole screens can hold old records: only for work on the learner, only outside the repo
-LAST_KEYS = ["Enter", "PageDown", "F10", "F2", "CtrlEnd", "CtrlW"]
+LAST_KEYS = ["Enter", "PageDown", "F10", "F2", "CtrlEnd", "CtrlW", "Esc"]  # some programs write a line when it is left
 
 
 class Danger(Exception):
@@ -226,17 +226,28 @@ class Copy:
                     lost = self.type(at, left[0], ours=False)["silent"]
                     if not lost:
                         break
-                if left[1:]:
-                    self.type(at, left[1:], ours=False)
+                left = left[1:]
+                for _ in range(4):
+                    if not left:
+                        break
+                    # A program that still draws moves the cursor away for a moment. Go on only when it comes back to this box.
+                    left = left[self.type(at, left, ours=False)["typed"] :]
+                    row, col = self.f["cursor"]
+                    if row != at[0] or not at[1] <= col <= at[1] + at[2]:
+                        break
                 self.still(self.s.quiet)
 
-    def open(self):
-        """Wait for the first screen, then the person's keys to the form."""
+    def first_screen(self):
+        """A program that still loads shows nothing, and an empty screen stands still too. It loses the keys that come too early."""
         self.still(quiet=1.0, limit=10)
         for _ in range(20):
             if sum(b not in (0, 32) for b in cells(self.f)) > 60:
                 break
             self.still(quiet=0.5)
+
+    def open(self):
+        """Wait for the first screen, then the person's keys to the form."""
+        self.first_screen()
         self.go(self.s.start + self.s.menu)
         self.steps.append((None, self.f))
 

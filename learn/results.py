@@ -64,9 +64,9 @@ def program(name, runs):
     last = pathlib.Path(mine[-1]["folder"] or "none")
     done, hand = load(last / "map.json"), load(REPO / "programs" / name / "map.json")
     out = share(last, name) if done and hand and numbers(mine[-1])["published"] else dict(shared=False, fieldsNotProven=[])
-    # The untouched first try is the first run that came to an end by itself. Runs that broke on a fault of our own stand in the list too.
+    # The untouched first try is the very first run, also when it broke on a fault of our own. Beside it stands the first run that came to an end.
     whole = next((r for r in mine if r["folder"]), mine[0])
-    return dict(program=name, published=numbers(mine[-1])["published"], firstTry=numbers(whole), final=numbers(mine[-1]), runs=[dict(run=n, changed=r["changed"], **{k: numbers(r)[k] for k in ("published", "saved", "unseen", "why")}) for n, r in enumerate(mine, 1)],
+    return dict(program=name, published=numbers(mine[-1])["published"], firstTry=numbers(mine[0]), firstRunThatEnded=numbers(whole), final=numbers(mine[-1]), runs=[dict(run=n, changed=r["changed"], **{k: numbers(r)[k] for k in ("published", "saved", "unseen", "why")}) for n, r in enumerate(mine, 1)],
                 share=out, againstHand=against(done, hand, out["shared"]) if done and hand else dict(why="no map was learned" if hand else "nobody made a map by hand"))
 
 

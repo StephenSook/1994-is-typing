@@ -15,6 +15,7 @@ from walk import Walk
 ANSWERS = {"map.json", "form.json", "corrections.json", "found.json", "manifest.json"}
 PRIVATE = "Private to the shop. This can hold words from the shop's book. Only `scripts/learn share` decides what may go out."
 AT_ONCE = 4  # emulators
+CLOCK = 200  # more cells than this are no clock, but another screen
 ROUNDS = 8  # copies that may get stuck before we give up
 
 
@@ -144,13 +145,20 @@ class Learner:
                 return form, idle, c.keep()["changes"]
 
         try:
-            a, b = self.each([(one, self.new("unchanged")) for _ in range(2)])
+            for _ in range(3):
+                a, b = self.each([(one, self.new("unchanged")) for _ in range(2)])
+                differ = {i for i, (x, y) in enumerate(zip(cells(a[0]), cells(b[0]))) if x != y}
+                if len(set(a[1]) | set(b[1]) | differ) <= CLOCK:
+                    break
+                self.s.quiet *= 2  # so much is no clock: a copy was read before its screen was finished
+                self.say(f"two unchanged copies do not show the same screen, so each step now waits for {self.s.quiet:.1f} still seconds")
+            else:
+                raise NotLearned("two unchanged copies never showed the same screen")
         except Asked as e:
             raise NotLearned(str(e), [e.open]) from None
         except (Stuck, Danger, Gone) as e:
             asked = str(e).partition("a person must read this question: ")[2].rstrip("'\"")
             raise NotLearned(f"the way to the form does not work: {e}", [dict(about="a question on the way to the form", question=asked, answers=[], settles=["the form"])] if asked else []) from None
-        differ = {i for i, (x, y) in enumerate(zip(cells(a[0]), cells(b[0]))) if x != y}
         self.s.idle = sorted(set(a[1]) | set(b[1]) | differ)
         self.own_files = sorted({f for f, _ in a[2]} & {f for f, _ in b[2]})
         self.first_form = a[0]
@@ -264,8 +272,9 @@ class Learner:
         for salt in range(40):
             v = self.brain("value", want=g, seed=seed + 100 * salt, way=b["how"])["value"]
             v = v.upper() if b["capitals"] else v
-            # A short number that an old record has already would open that record.
-            if not (v.isdigit() and self.brain("taken", folder=self.s.home, table=self.s.table, value=v)["taken"]):
+            # A short number that an old record has already would open that record. A box of one or two places is no such key:
+            # so small a number is always in the book somewhere.
+            if b["at"][2] <= 2 or not (v.isdigit() and self.brain("taken", folder=self.s.home, table=self.s.table, value=v)["taken"]):
                 return v
         raise NotLearned(f"no new value for the box {b['key']}")
 
@@ -396,6 +405,22 @@ class Learner:
             else:
                 x["column"], x["proof"] = None, f"changed {by or 'nothing'}, and no column of these holds what was typed"
             used.add(x["column"])
+        other_shown = lambda x: bare(self.w.known[tuple(x["at"])]["shown"]) != bare(x["first"])
+        idle = [i for i, x in enumerate(self.boxes) if x["whose"] == "letter" and (not x["column"] or other_shown(x))]
+        if idle and len(idle) < len(self.boxes):
+            # The box took one letter, only because it had to take something. The letter went nowhere, or the box shows other words
+            # than were typed, so nobody could see again what was typed. Nobody types there.
+            for i in reversed(idle):
+                x = self.boxes.pop(i)
+                self.names.pop(i)
+                self.kept_boxes.append(tuple(x["at"]))
+                self.w.known[tuple(x["at"])]["shown"] = ""
+                self.say(f"the box {x['key']} does not keep or show what is typed, so it is left alone")
+            self.base = self.record(1)
+            self.good = self.uncut = self.try_ending(self.good["one"], self.base)
+            if not self.good["landed"]:
+                raise NotLearned("the record does not land when such a box is left alone")
+            return self.one_by_one()
         self.columns = self.brain("columns", folder=a["after"], table=self.s.table, file=file, row=a["landed"]["row"])
         self.kinds = {c["name"]: c for c in self.columns["columns"]}
         self.say(f"columns: {sum(bool(b['column']) for b in self.boxes)} of {len(self.boxes)} boxes, {len(self.causes['noise'])} columns change by themselves")
@@ -410,7 +435,8 @@ class Learner:
 
     def prove_letters(self):
         """Only a letter that we typed, saw in the box and found in the file may ever be typed for a person."""
-        places = [x for x in self.boxes if x["column"] and x["whose"] == "ours" and not x.get("choices") and x["guess"]["kind"] == "text" and not x["guess"].get("mask") and self.kinds[x["column"]]["type"] in ("C", "text")]
+        # Not a box of one letter: that is a choice, and a letter that it refuses would lose the whole record.
+        places = [x for x in self.boxes if x["column"] and x["at"][2] > 1 and x["whose"] == "ours" and not x.get("choices") and x["guess"]["kind"] == "text" and not x["guess"].get("mask") and self.kinds[x["column"]]["type"] in ("C", "text")]
         room = lambda x: min(x["at"][2], self.kinds[x["column"]]["len"])
         letters = "".join(bytes([b]).decode(f"cp{self.a.letters}", "ignore") for b in (*range(33, 127), *range(128, 176), *range(224, 255)))
         proven, rest, self.proven = set(), [x for x in letters if x.isprintable()], ""
@@ -456,9 +482,9 @@ class Learner:
                 self.say(f"the box {x['key']} takes {' '.join(took)}")
 
     def short_lists(self):
-        """A box of two or three letters often takes only what the program has in a list, like the states of a country. Which of our
+        """A box of one to three letters often takes only what the program has in a list, like the states of a country. Which of our
         values does it take? The tests use only these, and the form says so."""
-        todo = [(x, v) for x in self.boxes if x["whose"] == "ours" and x["guess"]["kind"] == "text" and 2 <= x["at"][2] <= 3 and x["column"] for v in dict.fromkeys(self.value(x, n) for n in range(1, 11))]
+        todo = [(x, v) for x in self.boxes if x["whose"] == "ours" and x["guess"]["kind"] == "text" and x["at"][2] <= 3 and x["column"] for v in dict.fromkeys(self.value(x, n) for n in range(1, 11))]
         got = self.with_values([{**self.base, x["key"]: v} for x, v in todo])
         for x in self.boxes:
             all = [v for y, v in todo if y is x]
@@ -485,8 +511,14 @@ class Learner:
                 c.add()
                 return c.f
 
-        a, b = self.each([(one, self.new("form")) for _ in range(2)])
-        self.s.idle = sorted(set(self.s.idle) | {i for i, (x, y) in enumerate(zip(cells(a), cells(b))) if x != y})
+        for _ in range(3):
+            a, b = self.each([(one, self.new("form")) for _ in range(2)])
+            differ = {i for i, (x, y) in enumerate(zip(cells(a), cells(b))) if x != y}
+            if len(differ) <= CLOCK:
+                break
+        else:
+            raise NotLearned("two copies never opened the same form")
+        self.s.idle = sorted(set(self.s.idle) | differ)
         self.form_opened = a
 
     def build(self, open_row):
@@ -536,10 +568,13 @@ class Learner:
             built = self.build(way)
             m = built["map"]
             key = self.key_of(m, self.base)
-            if way["by"] == "key" and key is None and "a person" not in str(out):
+            if way["by"] == "key" and key is None:
                 way["by"] = "last"
             got = open_again(self.setup(folder=str(after)), m, key, out)
             said = self.brain_new("saved", map=m, before=self.s.home, after=after, asked=self.base, reopened=got["frame"])
+            if said["saved"] and way["by"] == "key" and not got["typed"]:
+                way["by"] = "last"  # nobody asked for a key on this way, so it shows the last record
+                built = self.build(way)
             return built if said["saved"] else (got["stop"] or said["why"])
 
         self.reopens = []

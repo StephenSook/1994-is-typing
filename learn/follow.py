@@ -72,7 +72,7 @@ class Typist(Copy):
         return next(({"pass": m} for m in self.map["maskedCells"] if row == m[0] and m[1] <= col < m[1] + m[2]), None)
 
     def open_form(self, check=False):
-        self.still(quiet=1.0, limit=10)
+        self.first_screen()
         self.play(self.map["startKeys"])
         self.play(self.map["pathKeys"])
         self.still(self.s.quiet)
@@ -162,6 +162,7 @@ def type_record(setup, map, values, out, check=False, loose=False):
                 c.fill(values, loose)
                 c.save(explore=loose)
             except (Stop, Stuck, Danger) as e:
+                c.note("stopped", why=str(e))
                 stop, open = str(e), e.open if isinstance(e, Asked) else None
             kept = c.keep()
             shown = {at: raw.decode(setup.table, "replace") for at, raw in c.ours.items()}
@@ -186,7 +187,7 @@ def open_again(setup, map, key, out):
                     done.append(1)
 
             try:
-                c.still(quiet=1.0, limit=10)
+                c.first_screen()
                 c.play(map["startKeys"])
                 c.play(map["openRow"]["keys"], type_key)
                 c.still(c.s.quiet)
@@ -194,6 +195,6 @@ def open_again(setup, map, key, out):
                 c.still(c.s.quiet)
             except (Stop, Stuck, Danger) as e:
                 return dict(frame=None, stop=str(e))
-            return dict(frame=c.f, stop=None)
+            return dict(frame=c.f, stop=None, typed=bool(done))
     except (Gone, RuntimeError) as e:
         return dict(frame=None, stop=f"the emulator: {e}")

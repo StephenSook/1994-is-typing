@@ -43,7 +43,7 @@ def copy(lines, texts):
 
     def hands(do, **more):
         c.sent.append(more)
-        return dict(typed=1, silent=[])
+        return dict(typed=len(more.get("letters", "x")), silent=[])
 
     c.hands = hands
     return c
@@ -146,6 +146,29 @@ class Texts(unittest.TestCase):
         with tempfile.TemporaryDirectory() as t, self.assertRaises(SystemExit) as e:
             self.learner(pathlib.Path(t).resolve(), start=["=p\u0141ss"])
         self.assertNotIn("\u0141", str(e.exception))
+
+
+class Lost(unittest.TestCase):
+    """A program that still draws takes the cursor away while a given text goes in."""
+
+    def typed(self, back):
+        c = copy([""], {"start-1": "ABCD"})
+        got = []
+
+        def type_one(at, text, ours=True):
+            got.append(text[: 2 if text == "BCD" else None])
+            c.f = dict(c.f, cursor=[0, 3] if back else [5, 0])
+            return dict(typed=len(got[-1]), silent=[])
+
+        c.type = type_one
+        c.go(["={start-1}"])
+        return "".join(got)
+
+    def test_the_rest_goes_in_when_the_cursor_is_back(self):
+        self.assertEqual(self.typed(True), "ABCD")
+
+    def test_nothing_more_goes_in_when_it_is_somewhere_else(self):
+        self.assertEqual(self.typed(False), "ABC")
 
 
 class Questions(unittest.TestCase):

@@ -26,6 +26,8 @@ def guess(content, label):
     if mask and not re.search(r"[A-Za-z]", content):
         if re.search(r"\d", text) and NUMBER.fullmatch(content) and len(text) - 1 - max(text.find("."), text.find(",")) <= 3:
             return dict(want, kind="number", places=len(text) - 1 - max(text.find("."), text.find(",")))
+        if re.fullmatch(r"9*[.,]9{1,2}", mask):  # one mark with one or two places after it: a price, also when the box is empty
+            return dict(want, kind="number", places=len(re.split("[.,]", mask)[1]))
         slots = mask.count("9")
         return dict(want, kind="time" if re.search(r"['\":]", mask) and slots in (4, 6) else "digits", slots=slots, mask=mask)
     if re.fullmatch(r"\d+", content) and n > 1:
@@ -141,6 +143,9 @@ class Walk:
                 top = self.seen[0] if self.seen else at
                 if at[1:] == top[1:] and at[0] == top[0] + 1 and len(self.seen) > 1 and all(b[0] == top[0] for b in self.seen):
                     return trail, "the next row of a list"  # each row of this form is a record of its own
+                if any(b[0] == at[0] and b[1] < at[1] + at[2] and at[1] < b[1] + b[2] for b in self.seen):
+                    # A box stands where another box stood, so the form went on to another page. One map is one page.
+                    return trail, "the form goes on to another page, and only the first page is learned"
                 self.seen.append(at)
                 before = c.f
                 if at in self.known:
