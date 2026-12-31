@@ -39,7 +39,7 @@ def compare(before, after):
             holds = [inside(r, was) for r in new[len(old):]]
             live = [r[:1] != b"*" for r in new[len(old):]]
             filled = [inside(y, was) for x, y in zip(old, new) if x != y]
-            out.append(dict(file=name, kind="dBase", rows=[len(old), len(new)], old_rows_changed=changed, numbers_in_new_rows=holds, new_rows_live=live, landed=old != new and not changed and live == [True] and len(holds[0]) >= 2, numbers_in_changed_rows=[f for f in filled if f]))
+            out.append(dict(file=name, kind="dBase", rows=[len(old), len(new)], old_rows_changed=changed, numbers_in_new_rows=holds, new_rows_live=live, landed=not changed and live.count(True) == 1 and len(holds[live.index(True)]) >= 2, numbers_in_changed_rows=[f for f in filled if f]))
         else:
             diff = [i for i in range(min(len(was), len(now))) if was[i] != now[i]]
             out.append(dict(file=name, kind="other", size=[len(was), len(now)], old_bytes_changed=len(diff), first_and_last=[diff[0], diff[-1]] if diff else None,
