@@ -1,8 +1,7 @@
 import { createClient } from '@aws-amplifygen3/backend-client-js';
-import { z } from 'zod';
 import {
-  CloudJob, CutAnswer, CutRequest, CutStatus, Diff, DoorAnswer, DoorRequest,
-  GuestShop, JobInSnapshot, RecordRow, WakeRequest, type JobKind,
+  CloudJob, CONTRACT_VERSION, CutAnswer, CutRequest, CutStatus, DoorAnswer, DoorRequest,
+  GuestShop, JobInSnapshot, RecordRow, UndoPreview, WakeAnswer, WakeRequest, type JobKind,
 } from '@1994/contract';
 
 type Rpc = (name: string, args: Record<string, unknown>) =>
@@ -15,11 +14,7 @@ type Config = {
   onWakeError?: (error: unknown) => void;
 } & ({ url: string; publishableKey: string; rpc?: never } | { rpc: Rpc });
 
-// DATABASE.md describes these fields. The shared contract has no preview envelope yet.
-const Preview = z.strictObject({
-  previewId: z.uuid(), expectedHead: z.int().nonnegative(), diff: Diff,
-  sha: RecordRow.shape.hash, endsAt: z.iso.datetime(),
-});
+const DOOR_STATUS = { aws: 200, old_pc: 200, starting: 202, wait: 202, old_app: 426, practice: 503 };
 
 function database(config: Config): Rpc {
   if (config.rpc) return config.rpc;
@@ -32,7 +27,7 @@ export function backend(config: Config) {
   let session = config.session && DoorRequest.parse(config.session);
   const request = config.request ?? fetch;
   const gate = config.gate.replace(/\/$/, '');
-  const wakes = new Map<string, Promise<void>>();
+  const wakes = new Map<string, Promise<WakeAnswer>>();
   const retries = new Map<string, ReturnType<typeof setTimeout>>();
 
   function stopWakes() {
@@ -44,6 +39,12 @@ export function backend(config: Config) {
   function current() {
     if (!session) throw Error('Open a shop first');
     return session;
+  }
+
+  /** Who is asking. The door also needs the contract number, the other calls do not. */
+  function who() {
+    const { shopId, guestCredential } = current();
+    return { shopId, guestCredential };
   }
 
   async function call(name: string, args: Record<string, unknown>) {
@@ -64,17 +65,17 @@ export function backend(config: Config) {
       method: body ? 'POST' : 'GET', headers, body: JSON.stringify(body),
       credentials: 'include', cache: 'no-store', redirect: 'error',
     });
-    if (!response.ok && !(path === '/door' && response.status === 503)) {
+    if (!response.ok && !(path === '/door' && [426, 503].includes(response.status))) {
       throw Object.assign(Error('Gatekeeper request failed'), { status: response.status });
     }
     return response;
   }
 
-  function sendWake(jobId?: string, delay = 1000): Promise<void> {
-    const body = WakeRequest.parse({ ...current(), jobId });
+  function sendWake(jobId?: string, delay = 1000): Promise<WakeAnswer> {
+    const body = WakeRequest.parse({ ...who(), jobId });
     const pending = jobId && wakes.get(jobId);
     if (pending) return pending;
-    const sent = gateCall('/wake', body).then(() => undefined).catch(error => {
+    const sent = gateCall('/wake', body).then(async r => WakeAnswer.parse(await r.json())).catch(error => {
       if (jobId && wakes.get(jobId) === sent) {
         wakes.delete(jobId);
         if (!error.status || error.status >= 500 || error.status === 429) {
@@ -104,7 +105,7 @@ export function backend(config: Config) {
     async openGuestShop() {
       const guest = GuestShop.parse(await call('open_guest_shop', {}));
       stopWakes();
-      session = { shopId: guest.shopId, guestCredential: guest.guestCredential };
+      session = { contract: CONTRACT_VERSION, shopId: guest.shopId, guestCredential: guest.guestCredential };
       return guest;
     },
     async addJob(body: CloudJob) {
@@ -123,14 +124,13 @@ export function backend(config: Config) {
     async door() {
       const response = await gateCall('/door', current());
       const answer = DoorAnswer.parse(await response.json());
-      const status = { aws: 200, starting: 202, wait: 202, practice: 503 }[answer.source];
-      if (response.status !== status || (answer.source === 'practice' && !current().guestCredential)) throw Error('Unexpected door answer');
+      if (response.status !== DOOR_STATUS[answer.source] || (answer.source === 'practice' && !current().guestCredential)) throw Error('Unexpected door answer');
       return answer;
     },
     wake: (jobId?: string) => sendWake(jobId),
     stopWakes,
     async cut(when: CutRequest['when'], jobId?: string) {
-      const request = CutRequest.parse({ ...current(), when, jobId });
+      const request = CutRequest.parse({ ...who(), when, jobId });
       return CutAnswer.parse(await (await gateCall('/cut', request)).json());
     },
     async cutStatus(cutId: string) {
@@ -149,8 +149,8 @@ export function backend(config: Config) {
       return job('request_undo', { request_id: id, preview_id: previewId }, id, 'undo');
     },
     async previewUndo(target: string, head: number) {
-      const answer = Preview.parse(await call('preview_undo', { target_job_id: target, expected_head: head }));
-      if (answer.expectedHead !== head) throw Error('Wrong preview revision');
+      const answer = UndoPreview.parse(await call('preview_undo', { target_job_id: target, expected_head: head }));
+      if (answer.expectedHead !== head || answer.targetJobId !== target) throw Error('Wrong preview');
       return answer;
     },
     restoreCopy(id: string, rev: number, head: number) {

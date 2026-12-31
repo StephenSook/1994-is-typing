@@ -1,8 +1,8 @@
 import { expect, it } from 'vitest';
-import { JobState, JobKind } from '@1994/contract';
+import { DoorAnswer, JobState, JobKind } from '@1994/contract';
 import { initial, receive, reconnect } from '../../src/phone/store';
-import { says } from '../../src/phone/says';
-import { event, snapshot, add } from './recorded';
+import { fromDoor, says } from '../../src/phone/says';
+import { event, recorded, snapshot, add } from './recorded';
 
 const base = receive(initial(add.shopId), snapshot, 0);
 const job = (state: JobState) => event('job-' + state.replace('_', '-'), 'job');
@@ -62,4 +62,12 @@ it('omitting an undone job cannot revive a late receipt', () => {
   const undone = receive(saved, { ...job('undone'), seq: 3, headRev: 9 }, 2);
   const omitted = receive(undone, { ...snapshot, seq: 4, jobs: [], headRev: 9 }, 3);
   expect(says(receive(omitted, { ...job('saved'), seq: 5, headRev: 9 }, 4), add.id).key).not.toBe('saved');
+});
+
+it.each([
+  ['aws', 'waiting'], ['starting', 'machine_starting'], ['database', 'database_asleep'],
+  ['wait', 'machine_wait'], ['practice', 'waiting'], ['old-app', 'old_app'],
+] as const)('the door says %s, the page says %s', (answer, key) => {
+  const phone = fromDoor(DoorAnswer.parse(recorded('requests/door-answer-' + answer)));
+  expect(says(stateFor('waiting'), add.id, phone).key).toBe(key);
 });

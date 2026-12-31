@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import { DoorAnswer } from '@1994/contract';
+import { ClientMessage, DoorAnswer } from '@1994/contract';
 import { live } from '../../src/phone/live';
 import { add, event, recorded, snapshot } from './recorded';
 
@@ -26,10 +26,10 @@ function setup(...answers: unknown[]) {
     return cancel;
   };
   const door = vi.fn(async () => DoorAnswer.parse(answers.shift() ?? aws));
-  const onSource = vi.fn();
+  const onDoor = vi.fn();
   const now = vi.fn(() => end - 90000);
-  const client = live({ shopId: add.shopId, door, Socket, clock: { now, later }, onSource });
-  return { client, sockets, timers, door, onSource, now };
+  const client = live({ shopId: add.shopId, door, Socket, clock: { now, later }, onDoor });
+  return { client, sockets, timers, door, onDoor, now };
 }
 
 it('validates every message and requests a full screen for a missing frame', async () => {
@@ -37,7 +37,8 @@ it('validates every message and requests a full screen for a missing frame', asy
   await client.ready;
   const socket = sockets[0]!;
   expect(socket.url).toBe(aws.url);
-  expect(socket.protocol).toBe(aws.token);
+  expect(socket.protocol).toEqual(['lambda-microvms', 'lambda-microvms.authentication.' + aws.token, 'lambda-microvms.port.8080']);
+  expect(socket.url).not.toContain(aws.token);
   socket.message(snapshot);
   socket.message({ ...event('job-saved', 'job'), seq: 2, receipt: undefined });
   socket.message(null);
@@ -63,13 +64,13 @@ it('rejects a queued success if the phone slept past renewal', async () => {
   client.close();
 });
 it('waits for starting and wait, then offers practice without a cloud socket', async () => {
-  const { client, sockets, timers, onSource } = setup(...['starting', 'wait', 'practice'].map(s => recorded('requests/door-answer-' + s)));
+  const { client, sockets, timers, onDoor } = setup(...['starting', 'wait', 'practice'].map(s => recorded('requests/door-answer-' + s)));
   await client.ready;
   expect(timers[0]?.ms).toBe(2000);
   await timers[0]!.run();
   expect(timers[1]?.ms).toBe(15000);
   await timers[1]!.run();
-  expect(onSource.mock.calls.map(c => c[0])).toEqual(['starting', 'wait', 'practice']);
+  expect(onDoor.mock.calls.map(c => c[0].source)).toEqual(['starting', 'wait', 'practice']);
   expect(sockets).toHaveLength(0);
   expect(timers).toHaveLength(2);
   client.close();
@@ -93,7 +94,7 @@ it('renews before expiry and ignores old socket callbacks', async () => {
   await timers[1]!.run();
   expect(door).toHaveBeenCalledTimes(2);
 });
-it('reconnects with increasing pauses and gets a fresh snapshot after a gap', async () => {
+it('reconnects with increasing pauses and gets a fresh snapshot after a cut', async () => {
   const { client, sockets, timers } = setup();
   await client.ready;
   sockets[0]!.drop();
@@ -104,11 +105,63 @@ it('reconnects with increasing pauses and gets a fresh snapshot after a gap', as
   expect(timers.at(-1)!.ms).toBeGreaterThan(retry.ms);
   await timers.at(-1)!.run();
   sockets[2]!.message(snapshot);
-  sockets[2]!.message(event('job-saved', 'job'));
+  sockets[2]!.message({ ...event('power-stopped', 'power'), seq: snapshot.seq + 1 });
   expect(client.page.needSnapshot).toBe(true);
   expect(sockets[2]!.close).toHaveBeenCalledOnce();
   await timers.at(-1)!.run();
   sockets[3]!.message(snapshot);
   expect(client.page.needSnapshot).toBe(false);
+  client.close();
+});
+
+it('asks once for a snapshot after a gap and keeps the line', async () => {
+  const { client, sockets, timers } = setup();
+  await client.ready;
+  const socket = sockets[0]!;
+  socket.message(snapshot);
+  socket.message({ ...event('job-saved', 'job'), seq: snapshot.seq + 5 });
+  socket.message({ ...event('job-saved', 'job'), seq: snapshot.seq + 6 });
+  expect(client.page.needSnapshot).toBe(true);
+  expect(socket.send.mock.calls).toEqual([[JSON.stringify({ t: 'need_snapshot' })]]);
+  expect(socket.close).not.toHaveBeenCalled();
+  const wait = timers.at(-1)!;
+  socket.message({ ...snapshot, seq: snapshot.seq + 7 });
+  expect(client.page.needSnapshot).toBe(false);
+  expect(wait.cancel).toHaveBeenCalled();
+  client.close();
+});
+it('starts again when the snapshot it asked for never comes', async () => {
+  const { client, sockets, timers } = setup();
+  await client.ready;
+  sockets[0]!.message(snapshot);
+  sockets[0]!.message({ ...event('job-saved', 'job'), seq: snapshot.seq + 5 });
+  await timers.at(-1)!.run();
+  expect(sockets[0]!.close).toHaveBeenCalledOnce();
+  client.close();
+});
+it.each(['old-pc', 'old-app'])('opens no socket when the door says %s', async source => {
+  const { client, sockets, timers } = setup(recorded('requests/door-answer-' + source));
+  await client.ready;
+  expect([sockets.length, timers.length]).toEqual([0, 0]);
+  client.close();
+});
+it('sends a key only with my own lease and numbers every press', async () => {
+  const { client, sockets } = setup();
+  await client.ready;
+  const socket = sockets[0]!;
+  const key = ClientMessage.parse(recorded('requests/client-press'));
+  if (key.t !== 'press') throw Error('fixture');
+  socket.message(snapshot);
+  expect(client.press(key.press)).toBe(false);
+  socket.message({ ...event('keyboard-other', 'keyboard'), seq: snapshot.seq + 1 });
+  expect(client.press(key.press)).toBe(false);
+  const mine = event('keyboard-mine', 'keyboard');
+  socket.message({ ...mine, seq: snapshot.seq + 2 });
+  expect([client.press(key.press), client.press(key.press)]).toEqual([true, true]);
+  expect(socket.send.mock.calls.map(c => JSON.parse(c[0]).n)).toEqual([1, 2]);
+  if (!('lease' in mine)) throw Error('fixture');
+  socket.message({ ...mine, seq: snapshot.seq + 3, lease: mine.lease + 1 });
+  client.press(key.press);
+  expect(JSON.parse(socket.send.mock.lastCall![0])).toMatchObject({ n: 1, lease: mine.lease + 1 });
   client.close();
 });

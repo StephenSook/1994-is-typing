@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import { CloudJob, DoorRequest, CutAnswer, GuestShop, RecordRow } from '@1994/contract';
+import { CloudJob, DoorRequest, CutAnswer, GuestShop, RecordRow, UndoPreview } from '@1994/contract';
 import { backend } from '../../src/phone/backend';
 import { add, snapshot, recorded } from './recorded';
 
@@ -11,7 +11,7 @@ const cut = CutAnswer.parse(recorded('requests/cut-answer'));
 function setup() {
   const rpc = vi.fn(async (_name: string, _args: object): Promise<{ data: unknown; error: null | { code: string } }> =>
     ({ data: job, error: null }));
-  const request = vi.fn(async (_url: string, _init: RequestInit) => new Response(null, { status: 204 }));
+  const request = vi.fn(async (_url: string, _init: RequestInit) => Response.json(recorded('requests/wake-answer')));
   const api = backend({ gate: '/gate', session, rpc, request });
   return { api, request, rpc };
 }
@@ -51,10 +51,11 @@ it('reads only checked jobs and rows and reports a sleeping database', async () 
 });
 it('maps each new request to its named function with the same id', async () => {
   const { api, rpc } = setup();
-  const preview = { previewId: crypto.randomUUID(), expectedHead: snapshot.headRev, sha: row.hash,
-    diff: recorded('shapes/diff-one-added'), endsAt: guest.endsAt };
+  const preview = UndoPreview.parse(recorded('shapes/undo-preview'));
   rpc.mockResolvedValueOnce({ data: preview, error: null });
-  expect(await api.previewUndo(job.id, snapshot.headRev)).toEqual(preview);
+  expect(await api.previewUndo(preview.targetJobId, preview.expectedHead)).toEqual(preview);
+  rpc.mockResolvedValueOnce({ data: preview, error: null });
+  await expect(api.previewUndo(crypto.randomUUID(), preview.expectedHead)).rejects.toThrow();
   const ask = { request_id: job.id, guest_credential: session.guestCredential };
   for (const kind of ['undo', 'restore', 'desk', 'edit'] as const) {
     rpc.mockResolvedValueOnce({ data: { ...job, kind }, error: null });
@@ -78,7 +79,7 @@ it('maps each new request to its named function with the same id', async () => {
     }
   }
 });
-it.each([['aws', 200], ['starting', 202], ['wait', 202], ['practice', 503]] as const)('checks %s Door responses', async (source, status) => {
+it.each([['aws', 200], ['old-pc', 200], ['starting', 202], ['database', 202], ['wait', 202], ['old-app', 426], ['practice', 503]] as const)('checks %s Door responses', async (source, status) => {
   const { api, request } = setup();
   const value = recorded('requests/door-answer-' + source);
   request.mockResolvedValueOnce(Response.json(value, { status }));
@@ -103,7 +104,7 @@ it('wakes only once per accepted job and allows a separate page wake', async () 
   await Promise.all([api.addJob(add), api.addJob(add)]);
   await api.wake(add.id);
   expect(request).toHaveBeenCalledOnce();
-  expect(JSON.parse(String(request.mock.calls[0]![1].body))).toEqual({ ...session, jobId: add.id });
+  expect(JSON.parse(String(request.mock.calls[0]![1].body))).toEqual({ shopId: session.shopId, guestCredential: session.guestCredential, jobId: add.id });
   await api.wake();
   expect(request).toHaveBeenCalledTimes(2);
 });

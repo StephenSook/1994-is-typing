@@ -1,4 +1,4 @@
-import type { JobState, Mode, ReceiptView } from '@1994/contract';
+import type { DoorAnswer, JobState, Mode, ReceiptView } from '@1994/contract';
 import type { Page } from './store';
 
 export interface Phone {
@@ -7,12 +7,22 @@ export interface Phone {
   waiting?: number;
   offline?: boolean;
   databaseAsleep?: boolean;
-  machine?: 'starting' | 'wait' | 'aws';
+  machine?: 'starting' | 'wait' | 'aws' | 'old_app';
+}
+
+/** What the door's answer means for the words on the page. */
+export function fromDoor(answer: DoorAnswer): Phone {
+  switch (answer.source) {
+    case 'practice': return { mode: 'practice' };
+    case 'old_pc': return { mode: 'old_pc' };
+    case 'starting': return { mode: 'cloud', machine: 'starting', databaseAsleep: answer.waitingFor === 'database' };
+    default: return { mode: 'cloud', machine: answer.source };
+  }
 }
 
 type StatusKey = JobState | 'waiting_on_phone' | 'offline' | 'machine_starting' | 'machine_wait'
   | 'database_asleep' | 'power_cut' | 'line_paused' | 'keyboard_taken' | 'practice'
-  | 'saved_in_browser' | 'refreshing' | 'read_back' | 'idle';
+  | 'old_app' | 'saved_in_browser' | 'refreshing' | 'read_back' | 'idle';
 
 export interface Status {
   key: StatusKey;
@@ -34,6 +44,7 @@ export function says(page: Page, id: string, phone: Phone = {}): Status {
   const status = (key: StatusKey): Status => ({ key, offline, waiting });
   const job = page.jobs.get(id);
   if (mode === 'cloud') {
+    if (phone.machine === 'old_app') return status('old_app');
     if (!job && waiting) return status('waiting_on_phone');
     if (offline && job?.state !== 'typing' && job?.state !== 'checking') return status('offline');
     if (phone.databaseAsleep) return status('database_asleep');
