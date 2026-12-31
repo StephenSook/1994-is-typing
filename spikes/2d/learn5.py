@@ -28,7 +28,7 @@ from multiprocessing import Pool
 from find7 import P, press
 from lib import Dos, sync_playwright
 
-VERSION = 3
+VERSION = 4
 FILL = 150  # seconds for filling one form
 ENDS = [[], ["S"], ["F2"], ["Y"], ["X"], ["shown1"], ["shown2"], ["shown3"]]
 YES_NO = re.compile(r"[(\[]\s*(\w)\s*/\s*(\w)\s*[)\]]")
@@ -164,11 +164,17 @@ def window(now, before):
 
 def answers(c, now, before):
     """R11. A row of words that was not on the form, with a save word in it. Returns True when that word was chosen."""
+    rows = []
     for n, (a, b) in enumerate(zip(now[0], before[0])):
-        words = [(m.start(), m.end(), m[0]) for m in re.finditer(r"[^\W\d_]{2,}", a) if a != b and m[0] not in b]
-        good = next((w for w in words if PICK.match(w[2])), None)
-        if not good or len(words) < 2:
+        if a == b:
             continue
+        # (version 4) Answers stand apart: in brackets, or with two spaces or more between them. A title is one phrase.
+        for order, shape in enumerate((r"(?<=[\[<])\s*[^\W\d_][^\[\]<>]*(?=[\]>])", r"[^\W\d_]+(?: [^\W\d_]+)*")):
+            words = [(m.start(), m.end(), m[0].strip()) for m in re.finditer(shape, a) if m[0] not in b]
+            good = next((w for w in words if PICK.match(w[2])), None)
+            if good and len(words) >= 2:
+                rows.append((order, n, words, good))
+    for _, n, words, good in sorted(rows)[:1]:
         for _ in range(6):
             row, col = c.d.p.cursor()
             on = next((w for w in words if row == n and w[0] - 1 <= col <= w[1]), None)
