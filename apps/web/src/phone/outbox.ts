@@ -107,7 +107,13 @@ export async function openOutbox(options: Options) {
       if (!first || !online || closed) return;
       const result = await deliverOne(first.value, options);
       if (closed) return;
-      if ('retry' in result) {
+      if ('sendAgain' in result) {
+        await transaction<undefined>(db, 'readwrite', (line, _, done) => {
+          line.put(result.sendAgain, first.key);
+          done(undefined);
+        });
+      }
+      if ('retry' in result || 'sendAgain' in result) {
         if (online) {
           const delay = Math.min(60000, 1000 * 2 ** failures++);
           cancel = (options.later ?? later)(delay, () => {
@@ -115,7 +121,7 @@ export async function openOutbox(options: Options) {
             return drain().catch(report);
           });
         }
-        options.onError?.(result.retry);
+        if ('retry' in result) options.onError?.(result.retry);
         return;
       }
       await transaction<undefined>(db, 'readwrite', (line, _, done) => {

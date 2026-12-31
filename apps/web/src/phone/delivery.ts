@@ -1,6 +1,6 @@
 import { CloudJob, type JobInSnapshot } from '@1994/contract';
 import { ZodError } from 'zod';
-import { cloudAnswer, UnclearAnswer } from './answer';
+import { cloudAnswer, NoSuchJob, UnclearAnswer } from './answer';
 
 export interface Delivery {
   shopId: string;
@@ -14,7 +14,7 @@ export interface FailedJob {
   reason: string;
 }
 
-type Result = { answer: JobInSnapshot } | { failed: FailedJob } | { pendingRead: CloudJob } | { retry: unknown };
+type Result = { answer: JobInSnapshot } | { failed: FailedJob } | { pendingRead: CloudJob } | { sendAgain: CloudJob } | { retry: unknown };
 
 const temporary = new Set([
   'DB_UNAVAILABLE', 'DATABASE_UNAVAILABLE', 'DATABASE_CONNECTION_LIMIT', 'DB_ASLEEP',
@@ -26,7 +26,8 @@ function permanentReason(error: unknown) {
   if (!error || typeof error !== 'object') return;
   const status = 'status' in error && typeof error.status === 'number' ? error.status : undefined;
   const code = 'code' in error && typeof error.code === 'string' ? error.code : '';
-  if (status === 0 || status === 408 || status === 429 || (status && status >= 500)) return;
+  // 401: the sign-in ran out. The jobs wait on the phone until the person signs in again.
+  if (status === 0 || status === 401 || status === 408 || status === 429 || (status && status >= 500)) return;
   if (temporary.has(code) || code.startsWith('08')) return;
   // Keep database codes, never raw error text that could contain private data.
   if (code) return code;
@@ -42,6 +43,8 @@ export async function deliverOne(entry: unknown, options: Delivery): Promise<Res
     const reply = checking ? await options.readJob(job.id, job.shopId) : await options.send(job);
     return { answer: cloudAnswer(reply, job.id, job.kind) };
   } catch (error) {
+    // The database keeps one job for each number, so sending it again is safe.
+    if (checking && error instanceof NoSuchJob) return { sendAgain: job };
     if (error instanceof UnclearAnswer || error instanceof ZodError || error instanceof SyntaxError) {
       if (!checking) return { pendingRead: job };
       return { failed: { job, reason: error instanceof UnclearAnswer ? error.message : 'Invalid job answer' } };

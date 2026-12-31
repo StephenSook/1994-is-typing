@@ -1,6 +1,7 @@
 import { expect, it, vi } from 'vitest';
 import { CloudJob, JobInSnapshot } from '@1994/contract';
 import { backend } from '../../src/phone/backend';
+import { NoSuchJob } from '../../src/phone/answer';
 import { openOutbox } from '../../src/phone/outbox';
 import { add, snapshot, recorded } from './recorded';
 
@@ -253,5 +254,31 @@ it('upgrades the old line and keeps corrupt and wrong-shop entries out of the se
   expect(send.mock.calls).toEqual([[job]]);
   expect(await line.failed()).toEqual([{ job: null, reason: 'Invalid job' }, { job: other, reason: 'Wrong shop' }]);
   expect(await line.count()).toBe(0);
+  line.close();
+});
+
+it('sends again when the database never got the job', async () => {
+  const { job, options, send, answer, later } = setup();
+  send.mockResolvedValueOnce({ ...answer, id: crypto.randomUUID() });
+  options.readJob.mockRejectedValueOnce(new NoSuchJob('No such job'));
+  const line = await openOutbox(options);
+  await line.enqueue(job);
+  await line.setOnline(true);
+  expect(await line.count()).toBe(1);
+  expect(await line.failed()).toEqual([]);
+  await later.mock.calls[0]![1]();
+  expect(send).toHaveBeenCalledTimes(2);
+  expect(send).toHaveBeenLastCalledWith(job);
+  expect(await line.count()).toBe(0);
+  line.close();
+});
+it('keeps the line when the sign-in ran out, whatever code comes with it', async () => {
+  const { job, options, send } = setup();
+  send.mockRejectedValueOnce(Object.assign(Error(), { status: 401, code: 'invalid_credential' }));
+  const line = await openOutbox(options);
+  await line.enqueue(job);
+  await line.setOnline(true);
+  expect(await line.count()).toBe(1);
+  expect(await line.failed()).toEqual([]);
   line.close();
 });
