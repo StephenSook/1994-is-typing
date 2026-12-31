@@ -31,6 +31,8 @@ struct Sheet: Sendable {
 
 public enum OldType {
   public static let letters: OldLetters? = Bundle.module.url(forResource: "letters", withExtension: "json").flatMap { try? OldLetters(Data(contentsOf: $0)) }
+  /// The terms of the Spleen font, which go with every copy of it.
+  public static let licence = Bundle.module.url(forResource: "SPLEEN-LICENSE", withExtension: "txt").flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? ""
   static let sheets: [Sheet] = {
     let across = letters?.across ?? 32
     return [(8, 16), (12, 24), (16, 32)].compactMap { Sheet("spleen-\($0)x\($1)", width: $0, height: $1, across: across) }

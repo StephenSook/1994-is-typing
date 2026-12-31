@@ -312,3 +312,36 @@ import Testing
     #expect(numbers.save() == "2" && numbers.save() == "2")
   }
 }
+
+/// The send that the system does while the app is away asks in the same words and reads the answer in the same way.
+@MainActor @Suite struct AwayTests {
+  @Test func asks_the_same_as_the_app_itself() async throws {
+    let server = FakeServer(), session = DoorRequest(shopId: Recorded.add.job.shopId, guestCredential: Recorded.read(GuestShop.self, "requests/guest-shop").guestCredential)
+    server.answer = { _ in (json(JobInSnapshot(id: Recorded.add.job.id, kind: .add, state: .waiting, stateVersion: 1, queuePosition: 0, reason: nil, receipt: nil)), 200) }
+    let backend = Backend(BackendTests.there, session: session, send: server.send)
+    _ = try await backend.addJob(Recorded.add)
+    _ = try await backend.readJob(Recorded.add.job.id)
+    let asked = server.calls.filter { $0.path != "wake" }
+    for (call, checking) in zip(asked, [false, true]) {
+      let request = try Outbox.request(Waiting(place: 1, body: Data(), checking: checking), Recorded.add, backend)
+      #expect(request.url?.lastPathComponent == call.path && request.allHTTPHeaderFields == call.headers)
+      #expect(try JSONDecoder().decode(JSON.self, from: request.httpBody!) == call.body)
+    }
+    #expect(asked.count == 2)
+  }
+  @Test func reads_every_kind_of_answer() {
+    let id = Recorded.add.job.id
+    func outcome(_ text: String, _ status: Int, _ checking: Bool = false, _ error: (any Error)? = nil) -> String {
+      switch Outbox.outcome(Data(text.utf8), status, error, id: id, kind: .add, checking: checking) {
+      case .answer: "answer"
+      case .failed(let why): why
+      case .pendingRead: "read"
+      case .sendAgain: "again"
+      case .retry: "retry"
+      }
+    }
+    let good = String(decoding: json(JobInSnapshot(id: id, kind: .add, state: .waiting, stateVersion: 1, queuePosition: 0, reason: nil, receipt: nil)), as: UTF8.self)
+    #expect(outcome(good, 200) == "answer" && outcome("", 0, false, URLError(.timedOut)) == "retry" && outcome("<html>", 200) == "read")
+    #expect(outcome("null", 200, true) == "again" && outcome(#"{"code":"23505"}"#, 400) == "23505" && outcome("", 503) == "retry")
+  }
+}

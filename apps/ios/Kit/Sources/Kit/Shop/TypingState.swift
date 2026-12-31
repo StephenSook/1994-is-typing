@@ -17,6 +17,12 @@ public struct TypingState: Codable, Sendable, Hashable {
     return old.stateVersion == next.stateVersion && old.state == .waiting && next.state == .waiting ? next : old
   }
 
+  /// Which entry the one place on the lock screen speaks about. The one that is being typed goes first, and one that is over makes room.
+  public static func next(_ old: TypingState?, _ news: TypingState) -> TypingState {
+    guard let old, old.id != news.id else { return latest(old, news) }
+    return old.isOver || news.state == .typing || news.state == .checking && old.state == .waiting ? news : old
+  }
+
   public var isOver: Bool { shown.isSettled }
   /// After this time without news the lock screen says that it is checking again, and no longer that something is typing.
   public static let trusted: TimeInterval = 120

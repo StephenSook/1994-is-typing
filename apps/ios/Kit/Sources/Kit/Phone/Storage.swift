@@ -32,6 +32,7 @@ public struct Waiting: Sendable, Equatable {
   public var place: Int64, body: Data
   /// True when the answer to the first send was unclear, so the database is asked before anything is sent again.
   public var checking: Bool
+  public init(place: Int64, body: Data, checking: Bool) { (self.place, self.body, self.checking) = (place, body, checking) }
 }
 public struct Failed: Sendable, Equatable { public let id: String?, body: Data, reason: String }
 public struct StorageError: Error { public let code: Int32 }

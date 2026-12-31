@@ -315,6 +315,19 @@ import Testing
     #expect(!world.onDisk("PRIVATE NAME") && sentTo(world).isEmpty && world.station.shop != nil)
   }
 
+  @Test func the_form_asks_with_the_number_and_goes_on_only_after_a_yes() async throws {
+    let (world, other) = try world()
+    try await world.station.openGuestShop()
+    world.snapshot()
+    await world.station.setOffline(true)
+    let form = await save(world, "PRIVATE NAME")
+    await form.join("abcd-1234")
+    #expect(form.wouldLose == 1 && world.station.shop == world.guest && form.trouble == nil && form.shown != nil)
+    form.lose()
+    await until { world.station.shop == other }
+    #expect(form.wouldLose == nil && !world.onDisk("PRIVATE NAME"))
+  }
+
   @Test func delete_during_a_slow_join_leaves_no_credential_no_shop_and_no_entry() async throws {
     let (world, other) = try world(), gate = Gate(), usual = world.server.answer
     try await world.station.openGuestShop()
@@ -530,6 +543,16 @@ import Testing
     #expect(TypingState.latest(state(.typing, 2), state(.saved, 4)) == state(.saved, 4))
     #expect(state(.saved, 4).shown == .checking && !state(.saved, 4).isOver) // no receipt, so it is not called saved
     #expect(TypingState(Recorded.event("job-saved").job.job).shown == .saved)
+  }
+  @Test func the_lock_screen_speaks_about_the_entry_that_is_typed() {
+    func state(_ id: String, _ s: JobState, _ v: Int = 1) -> TypingState {
+      TypingState(JobInSnapshot(id: id, kind: .add, state: s, stateVersion: v, queuePosition: nil, reason: nil, receipt: nil))
+    }
+    #expect(TypingState.next(state("a", .typing), state("b", .waiting)).id == "a")
+    #expect(TypingState.next(state("a", .waiting), state("b", .typing)).id == "b")
+    #expect(TypingState.next(state("a", .refused), state("b", .waiting)).id == "b")
+    #expect(TypingState.next(state("a", .checking), state("a", .typing, 1)).state == .checking)
+    #expect(TypingState.next(nil, state("a", .waiting)).id == "a")
   }
   /// What goes to Apple for the lock screen holds no word of the entry.
   @Test func the_lock_screen_payload_has_only_these_keys() throws {

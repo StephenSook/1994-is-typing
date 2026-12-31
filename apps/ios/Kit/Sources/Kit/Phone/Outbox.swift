@@ -134,7 +134,8 @@ public enum Outcome: Sendable {
   }
 
   /// Writes down what a try meant. True = the next job may go. Every way to send ends here, also the one in the background.
-  @discardableResult public func settle(_ waiting: Waiting, _ outcome: Outcome) async throws -> Bool {
+  /// `id` is needed when the body is not at hand.
+  @discardableResult public func settle(_ waiting: Waiting, _ outcome: Outcome, id: String? = nil) async throws -> Bool {
     switch outcome {
     case .retry(let error):
       failures += 1
@@ -149,7 +150,7 @@ public enum Outcome: Sendable {
       try await storage.mark(waiting.place, checking: true)
       return true
     case .failed(let reason):
-      let id = (try? Contract.read(CloudJob.self, from: waiting.body))?.job.id
+      let id = id ?? (try? Contract.read(CloudJob.self, from: waiting.body))?.job.id
       try await storage.fail(waiting.place, id: id, reason: reason)
       failures = 0
       if !closed { onChange(try await count(), nil) }
@@ -159,6 +160,15 @@ public enum Outcome: Sendable {
       if !closed { onChange(try await count(), answer) }
     }
     return true
+  }
+
+  /// The request for one try, and its answer. For a send that the system does while the app is away. Both ways ask and read the same.
+  public static func request(_ waiting: Waiting, _ job: CloudJob, _ backend: Backend) throws -> URLRequest {
+    waiting.checking ? try backend.request("read_job", ["job_id": .text(job.job.id)]) : try backend.request("add_job", Backend.addArguments(job))
+  }
+  public nonisolated static func outcome(_ data: Data, _ status: Int, _ failure: (any Error)?, id: String, kind: JobKind, checking: Bool) -> Outcome {
+    if failure != nil { return Outcome(ServerError(status: 0), checking: checking) }
+    do { return .answer(try cloudAnswer(try Backend.body(data, status), id: id, kind: checking ? nil : kind)) } catch { return Outcome(error, checking: checking) }
   }
 
   /// The next job for a send while the app is not on the screen. A damaged one is put aside first.

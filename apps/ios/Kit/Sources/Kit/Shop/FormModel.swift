@@ -19,6 +19,9 @@ import Observation
   /// The entry whose answer is on the screen.
   public private(set) var shown: String?
   public var trouble: Trouble?
+  /// So many unsent entries would go away with the shop. The person is asked, and `lose` goes on.
+  public var wouldLose: Int?
+  @ObservationIgnored private var afterLosing: ((Int) async -> Void)?
   @ObservationIgnored private let station: Station
   @ObservationIgnored private let now: () -> Date
   @ObservationIgnored private let numbers: JobNumbers
@@ -122,6 +125,32 @@ import Observation
     guard let entry else { return }
     await run { self.shown = try await self.station.undo(preview, of: entry) }
   }
+  /// The two ways into a shop. When unsent entries would be lost, nothing happens until the person has seen how many.
+  public func openShop(losing agreed: Int = 0) async {
+    await run(asking: { [weak self] in await self?.openShop(losing: $0) }) { try await self.station.openGuestShop(losing: agreed) }
+  }
+  public func join(_ invitation: String, losing agreed: Int = 0) async {
+    await run(asking: { [weak self] in await self?.join(invitation, losing: $0) }) { try await self.station.join(invitation, losing: agreed) }
+    if trouble == nil, wouldLose == nil { fresh() }
+  }
+  public func lose() {
+    guard let count = wouldLose, let go = afterLosing else { return }
+    (wouldLose, afterLosing) = (nil, nil)
+    Task { await go(count) }
+  }
+  private func run(asking again: @escaping (Int) async -> Void, _ work: () async throws -> Void) async {
+    await run {
+      do { try await work() } catch let would as WouldLose { (wouldLose, afterLosing) = (would.entries, again) }
+    }
+  }
+  /// Everything is deleted, so the form holds nothing either.
+  public func deleteEverything() async {
+    await run {
+      try await self.station.deleteEverything()
+      self.fresh()
+    }
+  }
+
   /// Runs something that needs the old computer. When it fails the app says so, once, in words.
   public func run(_ work: () async throws -> Void) async {
     trouble = nil
