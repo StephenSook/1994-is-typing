@@ -40,7 +40,7 @@ class Typist:
         start = self.manifest["start"]
         conf = {**start["conf"], "machine": start["machine"], "keyboard_layout": start["keyboard"], "country": str(start["dosCountry"])}
         number = int(self.map["text"]["screen"]["table"][2:])
-        self.on, self.answered = on, []
+        self.on, self.answered, self.gap = on, [], 0.0  # gap: seconds between two letters
         self.p = Old(book, start["command"].split(";"), number, conf, helper=helper, work=work, keep=keep)
 
     def still(self, limit=6.0):
@@ -154,7 +154,7 @@ class Typist:
         r, c, n = b["at"]
         if value:
             self.on("typed", value)
-            self.p.type(value)
+            self.p.type(value, gap=self.gap)
         self.still()
         row, col = self.p.cursor()
         if row == r and c <= col <= c + n:  # a full box moves on by itself

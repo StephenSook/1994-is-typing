@@ -39,3 +39,54 @@ describe.each(programs)('%s', (id) => {
     for (const f of have) expect(bookFiles, f).toContain(f);
   });
 });
+
+describe('the recorded save of S.C.C.V.', () => {
+  const flow = JSON.parse(readFileSync(join(root, '../packages/contract/recorded/flows/sccv-add-customer.json'), 'utf8'));
+  type Line = { row: number; cells: string; colours: string };
+  const events: { t: string; seq: number; [k: string]: unknown }[] = flow.value;
+
+  it('every_event_is_a_live_event', () => {
+    for (const e of events) expect(SCHEMAS.LiveEvent.safeParse(e).error?.issues ?? [], `seq ${e.seq}`).toEqual([]);
+    expect(events.map((e) => e.seq)).toEqual(events.map((_, i) => i + 1));
+    expect(flow.ms).toHaveLength(events.length);
+    expect(flow.ms).toEqual([...flow.ms].sort((a: number, b: number) => a - b));
+  });
+
+  it('starts_with_what_every_connection_gets', () => expect(events.slice(0, 3).map((e) => e.t)).toEqual(['snapshot', 'screen', 'keyboard']));
+
+  it('the_job_goes_from_waiting_to_saved', () => {
+    expect(events.filter((e) => e.t === 'job').map((e) => e.state)).toEqual(['waiting', 'typing', 'checking', 'saved']);
+    const keys = read('sccv', 'map.json').boxes.map((b: { key: string }) => b.key);
+    for (const phase of ['started', 'matched']) expect(events.filter((e) => e.t === 'box' && e.phase === phase).map((e) => e.key)).toEqual(keys);
+    expect(events.at(-1)).toMatchObject({ t: 'job', state: 'saved' });
+  });
+
+  it('parts_build_the_screens_that_the_receipt_speaks_of', () => {
+    let cells = Buffer.alloc(2000);
+    let frame = 0;
+    let name = '';
+    for (const e of events.filter((x) => x.t === 'screen')) {
+      if (e.full) cells = Buffer.from(e.cells as string, 'base64');
+      else {
+        expect(e.baseFrame).toBe(frame);
+        for (const l of e.changed as Line[]) Buffer.from(l.cells, 'base64').copy(cells, l.row * 80);
+      }
+      frame = e.frame as number;
+      name = cells.toString('latin1', 9 * 80 + 22, 9 * 80 + 57).trim() || name;
+      if (name === 'SAMPLE, MARIA MACIEIRA') return;
+    }
+    throw new Error(`the name was never whole on the screen, last ${name}`);
+  });
+
+  it('the_receipt_is_true_to_the_file', () => {
+    const { receipt } = events.at(-1) as unknown as { receipt: { file: string; rowsBefore: number; rowsAfter: number; fields: Record<string, string>[] } };
+    expect(receipt.rowsAfter).toBe(receipt.rowsBefore + 1);
+    const typed = events.filter((e) => e.t === 'bytes' && e.file === receipt.file).map((e) => Buffer.from(e.hex as string, 'hex').toString('latin1')).join('');
+    const bare = typed.replace(/[-.()]/g, '');
+    for (const f of receipt.fields) {
+      expect(f.found, f.key).toBe(f.asked);
+      if (f.key !== 'birthday') expect(bare, f.key).toContain(f.asked!.replace(/[-.()]/g, ''));
+    }
+    expect(typed).toContain('19620605');
+  });
+});
