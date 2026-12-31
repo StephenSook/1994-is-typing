@@ -33,6 +33,7 @@ jobs:
       - run: pnpm types
       - run: pnpm lint
       - run: pnpm test
+      - run: pnpm exec vitest run programs/_tools/contract.test.ts
   rust:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
