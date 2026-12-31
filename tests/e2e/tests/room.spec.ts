@@ -122,3 +122,41 @@ test('without an address the page says so and keeps what is written', async ({ p
   await expect(page.locator('.last')).toContainText('Sample, Ann');
   await expect(page.locator('.ph')).not.toContainText('Saved');
 });
+
+// Chromium without a window draws with the processor here and on a hosted runner. That is the slow computer this is about.
+for (const [name, hidden] of [['says so', false], ['hides it', true]] as const) {
+  test(`a computer without a graphics chip is not held up by the room, when its browser ${name}`, async ({ page, shop, browserName }) => {
+    test.skip(browserName !== 'chromium', 'only Chromium can slow the processor down');
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await (await page.context().newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: 4 });
+    const graphics = await page.evaluate(() => { const gl = document.createElement('canvas').getContext('webgl2')!; return String(gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info')!.UNMASKED_RENDERER_WEBGL)); });
+    expect(graphics, 'this test needs a browser that draws without a chip').toMatch(/SwiftShader|llvmpipe/i);
+    if (hidden) await page.addInitScript(() => {
+      const real = WebGL2RenderingContext.prototype.getParameter;
+      WebGL2RenderingContext.prototype.getParameter = function (this: WebGL2RenderingContext, which: number) { return which === 0x9246 || which === 0x1f01 ? 'a card' : real.call(this, which) as unknown; };
+    });
+    const parts: string[] = [];
+    page.on('request', (r) => { if (/\/assets\/scene|room\.glb/.test(r.url())) parts.push(r.url()); });
+    await shop.set({ letter: 60 });
+    await page.goto('/');
+    await expect.poll(() => page.evaluate(() => sessionStorage.getItem('1994:room')), { timeout: 12000 }).toBe('still');
+    expect(parts.length > 0, 'the 3D code is only loaded where the name says nothing').toBe(hidden);
+    await expect(page.locator('.backroom-live')).toHaveCount(0);
+    // From here on a click is heard at once, also while the old program types.
+    const waits = await page.evaluate(() => new Promise<number[]>((done) => {
+      const seen: number[] = [];
+      let last = performance.now();
+      const look = () => { const now = performance.now(); seen.push(now - last); last = now; if (seen.length < 60) setTimeout(look, 25); else done(seen); };
+      setTimeout(look, 25);
+    }));
+    expect(Math.max(...waits.slice(1))).toBeLessThan(200);
+    await shop.button('Night').click();
+    await expect(shop.button('Night')).toHaveAttribute('aria-pressed', 'true');
+    // The same visit does not try again.
+    parts.length = 0;
+    await page.reload();
+    await expect(shop.answer).toContainText('Saved', { timeout: 20000 });
+    await page.waitForTimeout(1500);
+    expect(parts).toEqual([]);
+  });
+}
