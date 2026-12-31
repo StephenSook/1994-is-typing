@@ -2,6 +2,8 @@ import Foundation
 import Testing
 @testable import Kit
 
+private let token = "abcdefghij_KLMNOPQRST-0123"
+
 /// A name, and the two other boxes that the old program needs.
 @MainActor private func fillIn(_ form: FormModel, _ name: String) {
   for (key, value) in [("name", name), ("postcode", "13010-000"), ("state", "SP")] { form.change(form.fields.first { $0.key == key }!, to: value) }
@@ -296,12 +298,12 @@ import Testing
 
 /// Which shop an entry may go to, and what a slow answer may still do after the person left.
 @MainActor @Suite struct ShopChangeTests {
-  /// A world where "join_shop" gives another shop, and where each call can be held back.
+  /// A world where "join_guest_shop" gives another shop, and where each call can be held back.
   func world(connected: Bool = true) throws -> (World, GuestShop) {
     let world = try World(connected: connected), usual = world.server.answer
     var other = world.guest
     (other.shopId, other.guestCredential) = ("0f0e0d0c-0b0a-4900-8807-060504030201", String(other.guestCredential.reversed()))
-    world.server.answer = { call in call.path == "join_shop" ? (json(other), 200) : try await usual(call) }
+    world.server.answer = { call in call.path == "join_guest_shop" ? (json(other), 200) : try await usual(call) }
     return (world, other)
   }
   func save(_ world: World, _ name: String) async -> FormModel {
@@ -336,7 +338,7 @@ import Testing
     try await world.station.storage.keep(forA, life: 0)
     // It says how many would be lost before it uses the invitation, and changes nothing.
     await #expect(throws: WouldLose(entries: 2)) { try await world.station.join("abcd-1234") }
-    #expect(!world.server.paths.contains("join_shop") && world.station.shop == world.guest && world.onDisk("HALF NAME"))
+    #expect(!world.server.paths.contains("join_guest_shop") && world.station.shop == world.guest && world.onDisk("HALF NAME"))
     try await world.station.join("abcd-1234", losing: 2)
     await world.station.setOffline(false)
     try await Task.sleep(for: .milliseconds(30))
@@ -421,7 +423,7 @@ import Testing
     late.shopId = world.guest.shopId
     try await world.station.storage.keep(late, life: 0)
     await form.accept()
-    #expect(form.invited?.unsent == 2 && form.wouldLose == nil && form.trouble == nil && world.station.shop == world.guest && !world.server.paths.contains("join_shop"))
+    #expect(form.invited?.unsent == 2 && form.wouldLose == nil && form.trouble == nil && world.station.shop == world.guest && !world.server.paths.contains("join_guest_shop"))
     await form.accept()
     #expect(world.station.shop == other && form.invited == nil && !world.onDisk("PRIVATE NAME") && !world.onDisk("HALF NAME"))
   }
@@ -434,7 +436,7 @@ import Testing
   @Test func a_join_that_fails_keeps_the_question_and_the_shop() async throws {
     let (world, _) = try world(), usual = world.server.answer, form = FormModel(world.station)
     try await world.station.openGuestShop()
-    world.server.answer = { $0.path == "join_shop" ? (Data(), 404) : try await usual($0) }
+    world.server.answer = { $0.path == "join_guest_shop" ? (Data(), 404) : try await usual($0) }
     await form.invite("abcd-1234")
     await form.accept()
     #expect(form.trouble == .failed && form.invited != nil && world.station.shop == world.guest)
@@ -444,8 +446,10 @@ import Testing
     try await world.station.openGuestShop()
     await until { world.server.paths.contains("wake") } // the quiet call of the opening
     let before = world.server.paths.count
-    #expect(Scanned("1994:join:abcd-1234", form: form.form, fields: form.fields, reader: form.reader) == .invitation)
-    #expect(Scanned(" 1994:join:abcd-1234\n", form: form.form, fields: form.fields, reader: form.reader) == .invitation)
+    func read(_ text: String) -> Scanned { Scanned(text, form: form.form, fields: form.fields, reader: form.reader, site: Site("https://1994.example")) }
+    #expect(read("https://1994.example/join#" + token) == .invitation && read(" https://1994.example/join#\(token)\n") == .invitation)
+    // A sticker of somebody else is no invitation, and it goes into no box either.
+    #expect(read("https://other.example/join#" + token) == .noInvitation && read("https://1994.example/join#") == .noInvitation)
     #expect(form.invited == nil && form.isEmpty && world.station.shop == world.guest && world.server.paths.count == before)
   }
   @Test func a_shop_has_a_short_mark_until_it_has_a_name() async throws {
@@ -463,11 +467,11 @@ import Testing
     _ = await save(world, "PRIVATE NAME")
     await until { world.station.waiting == 0 }
     world.server.answer = { call in
-      if call.path == "join_shop" { await gate.wait() }
+      if call.path == "join_guest_shop" { await gate.wait() }
       return try await usual(call)
     }
     let join = Task { try await world.station.join("abcd-1234") }
-    await until { world.server.paths.contains("join_shop") }
+    await until { world.server.paths.contains("join_guest_shop") }
     try await world.station.deleteEverything()
     gate.release()
     await #expect(throws: Misuse.anotherShop) { try await join.value }
@@ -494,13 +498,13 @@ import Testing
     var third = other
     (third.shopId, third.guestCredential) = ("1f0e0d0c-0b0a-4900-8807-060504030201", "Z" + other.guestCredential.dropFirst())
     world.server.answer = { call in
-      guard call.path == "join_shop" else { return try await usual(call) }
+      guard call.path == "join_guest_shop" else { return try await usual(call) }
       guard case .object(let body) = call.body, body["invitation"] == .text("first-one") else { return (json(third), 200) }
       await first.wait()
       return (json(other), 200)
     }
     let slow = Task { try await world.station.join("first-one") }
-    await until { world.server.paths.contains("join_shop") }
+    await until { world.server.paths.contains("join_guest_shop") }
     try await world.station.join("second-one")
     first.release()
     await #expect(throws: Misuse.anotherShop) { try await slow.value }
@@ -620,6 +624,13 @@ import Testing
     let folder = Recorded.repo.appending(path: "programs/sccv")
     #expect(try Data(contentsOf: folder.appending(path: "form.json")) == Data(contentsOf: #require(Form.sccvFile)))
     let form = Form.sccvCustomer
+    guard case .object(let own) = try JSONDecoder().decode(JSON.self, from: Data(contentsOf: folder.appending(path: "form.json"))), case .list(let boxes)? = own["fields"] else { Issue.record("no form"); return }
+    let order = boxes.map { box -> String in
+      guard case .object(let field) = box, case .object(let rule)? = field["box"], case .text(let key)? = field["key"], case .bool(let must)? = rule["required"] else { return "?" }
+      return key + (must ? "!" : "")
+    }
+    #expect(form.fields.map { $0.key + ($0.box.required ? "!" : "") } == order && order.count == 11)
+    #expect(form.fields(for: .guest).filter(\.box.required).map(\.key) == ["name", "postcode", "state"])
     #expect(form.fields(for: .guest).map(\.key) == ["name", "address", "city", "postcode", "state", "phone", "rg", "cic", "birthday"])
     guard case .object(let manifest) = try JSONDecoder().decode(JSON.self, from: Data(contentsOf: folder.appending(path: "manifest.json"))) else { Issue.record("no manifest"); return }
     #expect([manifest["id"], manifest["name"], manifest["yearProof"]] == [Program.sccv.id, Program.sccv.name, Program.sccv.yearProof].map { .text($0) })
@@ -649,21 +660,42 @@ import Testing
     }
   }
   @Test func our_labels() {
-    #expect(Label("1994:join:abcd-1234") == .join("abcd-1234"))
     #expect(Label("1994:record:customer:A:7") == .record(form: "customer", key: "A:7"))
-    for bad in ["1994:join:", "1994:join:a b c d e f", "1994:other:abcdefgh", "1995:join:abcdefgh", "https://example.org", "1994:record:customer:"] { #expect(Label(bad) == nil) }
-    #expect(Label(Label.join("abcd-1234").text) == .join("abcd-1234"))
+    for bad in ["1994:join:abcd-1234", "1994:other:abcdefgh", "1995:record:customer:A", "https://example.org", "1994:record:customer:"] { #expect(Label(bad) == nil) }
+    #expect(Label(Label.record(form: "customer", key: "A:7").text) == .record(form: "customer", key: "A:7"))
+  }
+  @Test func an_invitation_is_a_link_to_our_own_site() {
+    let site = Site("https://1994.example")
+    #expect(site != nil && Site("https://1994.example/") == site && Site(" https://1994.EXAMPLE:443 ") == site)
+    func read(_ text: String) -> Invitation? { Invitation(link: text, site: site) }
+    #expect(read("https://1994.example/join#" + token) == .token(token) && read("HTTPS://1994.Example/join#" + token) == .token(token))
+    for bad in ["https://other.example/join#" + token, "https://1994.example.other.example/join#" + token, "https://sub.1994.example/join#" + token, "https://1994.example:8443/join#" + token,
+                "https://1994.example@other.example/join#" + token, "https://me@1994.example/join#" + token, "http://1994.example/join#" + token,
+                "https://1994.example/join#", "https://1994.example/join", "https://1994.example/join#short", "https://1994.example/join#" + String(repeating: "a", count: 201),
+                "https://1994.example/join#" + token + "%20", "https://1994.example/join#" + token + "/x", "https://1994.example/join?a=1#" + token, "https://1994.example/join/#" + token] {
+      #expect(read(bad) == .notOurs, "\(bad)")
+    }
+    for other in ["https://1994.example/other#" + token, "1994:join:" + token, token, "7891000100103", "", "ftp://1994.example/join#" + token] { #expect(read(other) == nil, "\(other)") }
+  }
+  /// Without an address in the build no link can be ours. Nothing is guessed.
+  @Test func without_a_site_no_link_invites() {
+    for address in [nil, "", "http://1994.example", "https://", "1994.example", "https://1994.example/page", "https://a@1994.example"] { #expect(Site(address) == nil) }
+    #expect(Invitation(link: "https://1994.example/join#" + token, site: nil) == .notOurs)
+  }
+  @Test func typed_by_hand_is_only_the_token() {
+    #expect(Invitation(typed: " \(token)\n") == .token(token))
+    for bad in ["", "short", token + " x", token + "\u{301}", "https://1994.example/join#" + token, "1994:join:" + token] { #expect(Invitation(typed: bad) == nil) }
   }
   @Test func a_scan_that_is_not_clear_asks() {
     var form = Form.sccvCustomer
     let reader = Reader()
-    guard case .asks("7891000100103", let boxes) = Scanned("7891000100103", form: form, fields: form.fields, reader: reader) else { Issue.record("should ask"); return }
+    guard case .asks("7891000100103", let boxes) = Scanned("7891000100103", form: form, fields: form.fields, reader: reader, site: nil) else { Issue.record("should ask"); return }
     #expect(boxes.map(\.key).contains("name") && !boxes.map(\.key).contains("state"))
-    #expect(Scanned("\u{1f98a}", form: form, fields: form.fields, reader: reader) == .fitsNothing("\u{1f98a}"))
+    #expect(Scanned("\u{1f98a}", form: form, fields: form.fields, reader: reader, site: nil) == .fitsNothing("\u{1f98a}"))
     form.fields[2].key = "vin"
     form.fields[2].box.key = "vin"
-    #expect(Scanned("1m8gdm9axkp042788", form: form, fields: form.fields, reader: reader) == .fills(form.fields[2], "1M8GDM9AXKP042788"))
-    #expect(Scanned("1M8GDM9A1KP042788", form: form, fields: form.fields, reader: reader) == .doubtful(VIN("1M8GDM9A1KP042788")!, [form.fields[2]]))
+    #expect(Scanned("1m8gdm9axkp042788", form: form, fields: form.fields, reader: reader, site: nil) == .fills(form.fields[2], "1M8GDM9AXKP042788"))
+    #expect(Scanned("1M8GDM9A1KP042788", form: form, fields: form.fields, reader: reader, site: nil) == .doubtful(VIN("1M8GDM9A1KP042788")!, [form.fields[2]]))
   }
   @Test func the_lock_screen_never_goes_back() {
     func state(_ s: JobState, _ v: Int, _ q: Int? = nil) -> TypingState {

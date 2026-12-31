@@ -1,11 +1,17 @@
 import XCTest
 
+extension XCUIElement {
+  /// Waits longer on a slow machine. TEST_RUNNER_SLOW=4 makes each wait four times as long; a fast answer still takes no time.
+  @MainActor func comes(_ seconds: TimeInterval) -> Bool { waitForExistence(timeout: seconds * ShopCase.slow) }
+}
+
 @MainActor class ShopCase: XCTestCase {
   var app: XCUIApplication!, server: ContractServer!
   /// The language of the run, for example TEST_RUNNER_LANGUAGE=he.
   static let env = ProcessInfo.processInfo.environment
   var language: String { Self.env["LANGUAGE"] ?? "en" }
 
+  static let slow = env["SLOW"].flatMap(Double.init) ?? 1
   private static var warm = false
 
   override func setUp() async throws {
@@ -14,12 +20,14 @@ import XCTest
     app = XCUIApplication()
   }
   override func tearDown() async throws {
+    // What the server was asked tells a lost call from a slow screen.
+    if (testRun?.failureCount ?? 0) > 0 { add(XCTAttachment(string: server.calls.map(\.path).joined(separator: " "))); print("asked of the server:", server.calls.map(\.path).joined(separator: " ")) }
     server.stop()
   }
 
   func launch(server on: Bool = true, fresh: Bool = true, language: String? = nil, size: String? = nil) {
     let language = language ?? self.language
-    app.launchEnvironment = (on ? ["TEST_SERVER": server.url] : [:]).merging(fresh ? ["TEST_FRESH": "1"] : [:]) { $1 }
+    app.launchEnvironment = (on ? ["TEST_SERVER": server.url] : [:]).merging(fresh ? ["TEST_FRESH": "1"] : [:]) { $1 }.merging(["TEST_SITE": "https://1994.example"]) { $1 }
     app.launchArguments = ["-AppleLanguages", "(\(language))", "-AppleLocale", ["he": "he_IL", "de": "de_DE"][language] ?? "en_GB"]
     if let size { app.launchArguments += ["-UIPreferredContentSizeCategoryName", size] }
     // After the simulator starts, the system can wake the app by itself for old transfers, and then the first launch shows that copy without these settings.
@@ -43,7 +51,7 @@ import XCTest
   }
   func see(_ id: String, _ seconds: TimeInterval = 8, file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
     let one = app.descendants(matching: .any)[id].firstMatch
-    XCTAssertTrue(one.waitForExistence(timeout: seconds), "no \(id)", file: file, line: line)
+    XCTAssertTrue(one.comes(seconds), "no \(id)", file: file, line: line)
     return one
   }
   /// The three boxes that the old program needs.
@@ -81,7 +89,7 @@ final class MainPath: ShopCase {
     Thread.sleep(forTimeInterval: 0.5)
     _ = see("answer-saved")
     app.buttons["See the 4 checks"].tap()
-    XCTAssertTrue(app.staticTexts["File matches (3/3)"].waitForExistence(timeout: 4))
+    XCTAssertTrue(app.staticTexts["File matches (3/3)"].comes(4))
     app.buttons["Close"].firstMatch.tap()
     app.buttons["Add another"].tap()
     XCTAssertEqual(see("box-name").value as? String, "")
@@ -89,7 +97,7 @@ final class MainPath: ShopCase {
 
   func test_without_an_address_it_says_so_and_keeps_the_entry() {
     launch(server: false, language: "en")
-    XCTAssertTrue(app.staticTexts["The old computer is not connected yet."].waitForExistence(timeout: 8))
+    XCTAssertTrue(app.staticTexts["The old computer is not connected yet."].comes(8))
     app.buttons["Use an example"].tap()
     app.buttons["Save"].tap()
     _ = see("answer-waiting_on_phone")
@@ -99,7 +107,7 @@ final class MainPath: ShopCase {
     launch(server: false, fresh: false, language: "en")
     app.buttons["More"].firstMatch.tap()
     app.buttons["My last entries"].tap()
-    XCTAssertTrue(app.staticTexts["1 waiting on this phone"].waitForExistence(timeout: 8))
+    XCTAssertTrue(app.staticTexts["1 waiting on this phone"].comes(8))
   }
 
   func test_find_a_record_change_one_box_and_undo() {
@@ -111,14 +119,14 @@ final class MainPath: ShopCase {
     app.buttons["More"].firstMatch.tap()
     app.buttons["Find a record"].tap()
     let field = app.searchFields.firstMatch
-    XCTAssertTrue(field.waitForExistence(timeout: 5))
+    XCTAssertTrue(field.comes(5))
     field.tap()
     field.typeText("maria")
     let row = app.buttons.containing(NSPredicate(format: "label CONTAINS 'SAMPLE, MARIA'")).firstMatch
-    XCTAssertTrue(row.waitForExistence(timeout: 5))
+    XCTAssertTrue(row.comes(5))
     shot("find")
     row.tap()
-    XCTAssertTrue(app.staticTexts["Change a record"].waitForExistence(timeout: 5))
+    XCTAssertTrue(app.staticTexts["Change a record"].comes(5))
     fill("address", "Rua Nova 1")
     app.buttons["Save"].firstMatch.tap()
     _ = see("answer-waiting")
@@ -128,7 +136,7 @@ final class MainPath: ShopCase {
     server.job("saved", version: 4)
     _ = see("answer-saved")
     app.buttons["Undo"].tap()
-    XCTAssertTrue(app.staticTexts["Undo this entry?"].waitForExistence(timeout: 5))
+    XCTAssertTrue(app.staticTexts["Undo this entry?"].comes(5))
     app.buttons["Undo"].tap()
     _ = see("answer-waiting")
     XCTAssertTrue(server.calls.contains { $0.path == "request_undo" })
@@ -166,7 +174,7 @@ final class MainPath: ShopCase {
     app.buttons["Save"].firstMatch.tap()
     _ = see("answer-waiting_on_phone")
     XCUIDevice.shared.press(.home)
-    Thread.sleep(forTimeInterval: 10)
+    for _ in 0..<Int(20 * Self.slow) where !places("SECONDNAME").contains(where: { $0.contains("/shop/sending/") }) { Thread.sleep(forTimeInterval: 1) }
     // The control: all of it is there, also the file of the background send.
     for mark in ["SECRETNAME", "SECONDNAME", device, ContractServer.guest] { XCTAssertFalse(places(mark).isEmpty, mark) }
     XCTAssertTrue(places("SECONDNAME").contains { $0.contains("/shop/sending/") }, "\(places("SECONDNAME"))")
@@ -177,7 +185,7 @@ final class MainPath: ShopCase {
     app.buttons["Settings"].tap()
     app.buttons["Delete everything"].firstMatch.tap()
     app.buttons.matching(identifier: "Delete everything").allElementsBoundByIndex.last!.tap()
-    XCTAssertTrue(app.buttons["Open your own shop"].waitForExistence(timeout: 8))
+    XCTAssertTrue(app.buttons["Open your own shop"].comes(8))
     XCUIDevice.shared.press(.home)
     Thread.sleep(forTimeInterval: 2)
     read = 0
@@ -205,7 +213,7 @@ final class MainPath: ShopCase {
     app.buttons["Delete everything"].firstMatch.tap()
     shot("delete")
     app.buttons.matching(identifier: "Delete everything").allElementsBoundByIndex.last!.tap()
-    XCTAssertTrue(app.buttons["Open your own shop"].waitForExistence(timeout: 8))
+    XCTAssertTrue(app.buttons["Open your own shop"].comes(8))
     XCTAssertTrue(server.calls.contains { $0.path == "end_guest_session" })
   }
 
@@ -217,12 +225,22 @@ final class MainPath: ShopCase {
     app.buttons["Scan"].tap()
     let code = see("code")
     code.tap()
-    code.typeText("1994:join:good-invitation\n")
-    XCTAssertTrue(app.staticTexts["This is an invitation, not a value for this box."].waitForExistence(timeout: 5))
+    code.typeText("https://1994.example/join#good-invitation-0123456789\n")
+    XCTAssertTrue(app.staticTexts["This is an invitation, not a value for this box."].comes(5))
     shot("scan-invitation")
     app.buttons["close"].tap()
+    // On the page for joining: a link of another site is not an invitation, and the page says so.
+    app.buttons["Settings"].tap()
+    app.buttons["Join a shop"].firstMatch.tap()
+    let other = see("code")
+    other.tap()
+    other.typeText("https://other.example/join#good-invitation-0123456789\n")
+    XCTAssertTrue(app.staticTexts["This is not an invitation."].comes(5))
+    XCTAssertFalse(app.buttons["join-yes"].exists)
+    shot("join-other-site")
+    app.buttons["close"].tap()
     XCTAssertFalse(app.descendants(matching: .any)["in-shop"].exists)
-    XCTAssertFalse(server.calls.contains { $0.path == "join_shop" })
+    XCTAssertFalse(server.calls.contains { $0.path == "join_guest_shop" })
   }
 
   func test_joining_waits_for_a_yes_and_then_the_shop_stays_in_sight() {
@@ -234,14 +252,14 @@ final class MainPath: ShopCase {
       app.buttons["Join a shop"].firstMatch.tap()
       let code = see("code")
       code.tap()
-      code.typeText("good-invitation\n")
-      XCTAssertTrue(app.staticTexts["This phone leaves your own shop."].waitForExistence(timeout: 5))
+      code.typeText("good-invitation-0123456789\n")
+      XCTAssertTrue(app.staticTexts["This phone leaves your own shop."].comes(5))
       XCTAssertTrue(app.staticTexts["From now on, new entries go to the other shop."].exists)
-      XCTAssertFalse(server.calls.contains { $0.path == "join_shop" })
+      XCTAssertFalse(server.calls.contains { $0.path == "join_guest_shop" })
       Thread.sleep(forTimeInterval: 0.6)
       shot("join-asks")
       app.buttons[yes ? "join-yes" : "join-no"].tap()
-      XCTAssertEqual(app.descendants(matching: .any)["in-shop"].firstMatch.waitForExistence(timeout: yes ? 8 : 2), yes)
+      XCTAssertEqual(app.descendants(matching: .any)["in-shop"].firstMatch.comes(yes ? 8 : 1), yes)
     }
     XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH 'You write for shop' AND label CONTAINS '941B'")).firstMatch.exists)
     shot("joined")
@@ -256,7 +274,7 @@ final class MainPath: ShopCase {
     code.tap()
     code.typeText("7891000100103")
     app.buttons["Next field"].firstMatch.tap()
-    XCTAssertTrue(app.staticTexts["Which box is it for?"].waitForExistence(timeout: 5))
+    XCTAssertTrue(app.staticTexts["Which box is it for?"].comes(5))
     shot("scan-asks")
     app.buttons["Address"].tap()
     XCTAssertEqual(see("box-address").value as? String, "7891000100103")
@@ -276,7 +294,7 @@ final class MainPath: ShopCase {
     XCTAssertTrue(server.jobs.isEmpty)
     server.down = false
     let sent = expectation(for: NSPredicate { [server] _, _ in server!.jobs.count == 1 }, evaluatedWith: nil)
-    wait(for: [sent], timeout: 90)
+    wait(for: [sent], timeout: min(90 * Self.slow, 240))
     XCTAssertNotEqual(app.state, .runningForeground)
     app.activate()
     _ = see("answer-waiting")

@@ -974,131 +974,6 @@
     }
    }
   },
-  "badCode": {
-   "extractionState": "manual",
-   "localizations": {
-    "ar": {
-     "stringUnit": {
-      "state": "needs_review",
-      "value": "هذا الرمز ليس من متجر."
-     }
-    },
-    "bg": {
-     "stringUnit": {
-      "state": "needs_review",
-      "value": "Този код не е от магазин."
-     }
-    },
-    "cs": {
-     "stringUnit": {
-      "state": "needs_review",
-      "value": "Tento kód není z obchodu."
-     }
-    },
-    "de": {
-     "stringUnit": {
-      "state": "needs_review",
-      "value": "Dieser Code ist von keinem Laden."
-     }
-    },
-    "el": {
-     "stringUnit": {
-      "state": "needs_review",
-      "value": "Αυτός ο κωδικός δεν είναι από μαγαζί."
-     }
-    },
-    "en": {
-     "stringUnit": {
-      "state": "translated",
-      "value": "This code is not from a shop."
-     }
-    },
-    "es": {
-     "stringUnit": {
-      "state": "needs_review",
-      "value": "Este código no es de una tienda."
-     }
-    },
-    "fa": {
-     "stringUnit": {
-      "state": "needs_review",
-      "value": "این کد از یک فروشگاه نیست."
-     }
-    },
-    "fr": {
-     "stringUnit": {
-      "state": "needs_review",
-      "value": "Ce code ne vient pas d'une boutique."
-     }
-    },
-    "he": {
-     "stringUnit": {
-      "state": "needs_review",
-      "value": "הקוד הזה לא של חנות."
-     }
-    },
-    "hi": {
-     "stringUnit": {
-      "state": "needs_review",
-      "value": "यह कोड किसी दुकान का नहीं है।"
-     }
-    },
-    "hu": {
-     "stringUnit": {
-      "state": "needs_review",
-      "value": "Ez a kód nem bolttól van."
-     }
-    },
-    "it": {
-     "stringUnit": {
-      "state": "needs_review",
-      "value": "Questo codice non è di un negozio."
-     }
-    },
-    "nl": {
-     "stringUnit": {
-      "state": "needs_review",
-      "value": "Deze code is niet van een winkel."
-     }
-    },
-    "pl": {
-     "stringUnit": {
-      "state": "needs_review",
-      "value": "Ten kod nie pochodzi ze sklepu."
-     }
-    },
-    "pt-BR": {
-     "stringUnit": {
-      "state": "needs_review",
-      "value": "Este código não é de uma loja."
-     }
-    },
-    "ru": {
-     "stringUnit": {
-      "state": "needs_review",
-      "value": "Этот код не от магазина."
-     }
-    },
-    "sr": {
-     "stringUnit": {
-      "state": "needs_review",
-      "value": "Овај кôд није од радње."
-     }
-    },
-    "tr": {
-     "stringUnit": {
-      "state": "needs_review",
-      "value": "Bu kod bir dükkana ait değil."
-     }
-    },
-    "uk": {
-     "stringUnit": {
-      "state": "needs_review",
-      "value": "Цей код не від крамниці."
-     }
-    }
-   }
-  },
   "bell": {
    "extractionState": "manual",
    "localizations": {
@@ -21470,6 +21345,131 @@
      "stringUnit": {
       "state": "needs_review",
       "value": "Ще нічого не змінено."
+     }
+    }
+   }
+  },
+  "noInvitation": {
+   "extractionState": "manual",
+   "localizations": {
+    "ar": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "هذه ليست دعوة."
+     }
+    },
+    "bg": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Това не е покана."
+     }
+    },
+    "cs": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Tohle není pozvánka."
+     }
+    },
+    "de": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Das ist keine Einladung."
+     }
+    },
+    "el": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Αυτό δεν είναι πρόσκληση."
+     }
+    },
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "This is not an invitation."
+     }
+    },
+    "es": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Esto no es una invitación."
+     }
+    },
+    "fa": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "این دعوت نیست."
+     }
+    },
+    "fr": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Ce n'est pas une invitation."
+     }
+    },
+    "he": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "זו לא הזמנה."
+     }
+    },
+    "hi": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "यह न्योता नहीं है।"
+     }
+    },
+    "hu": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Ez nem meghívó."
+     }
+    },
+    "it": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Questo non è un invito."
+     }
+    },
+    "nl": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Dit is geen uitnodiging."
+     }
+    },
+    "pl": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "To nie jest zaproszenie."
+     }
+    },
+    "pt-BR": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Isto não é um convite."
+     }
+    },
+    "ru": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Это не приглашение."
+     }
+    },
+    "sr": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Ово није позивница."
+     }
+    },
+    "tr": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Bu bir davet değil."
+     }
+    },
+    "uk": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Це не запрошення."
      }
     }
    }

@@ -12,8 +12,6 @@ public enum Words {
   public static var alphabet: String { String(localized: "alphabet", table: "Words", bundle: .module) }
   /// Another entry
   public static var another: String { String(localized: "another", table: "Words", bundle: .module) }
-  /// This code is not from a shop.
-  public static var badCode: String { String(localized: "badCode", table: "Words", bundle: .module) }
   /// Counter bell
   public static var bell: String { String(localized: "bell", table: "Words", bundle: .module) }
   /// {found} of {total} boxes match
@@ -340,6 +338,8 @@ public enum Words {
   public static var no: String { String(localized: "no", table: "Words", bundle: .module) }
   /// Nothing is changed yet.
   public static var noChange: String { String(localized: "noChange", table: "Words", bundle: .module) }
+  /// This is not an invitation.
+  public static var noInvitation: String { String(localized: "noInvitation", table: "Words", bundle: .module) }
   /// This is an invitation, not a value for this box.
   public static var notAValue: String { String(localized: "notAValue", table: "Words", bundle: .module) }
   /// The old computer is not connected yet.
