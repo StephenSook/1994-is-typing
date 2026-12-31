@@ -150,7 +150,7 @@ Each one answers a question we'd otherwise guess. Results go in `docs/spikes/<id
 | # | Task | File(s) | Owner | Status | Deps | Accept | Notes |
 |---|---|---|---|---|---|---|---|
 | 3 | Screen reader and file reader | `crates/text/`, `crates/screen/`, `crates/book/`, `crates/dbf/`, `crates/fixed/` | Claude | ⬜ | 1 | One row added and the old rows are the same, on real files | The runner, the browser and the checker use this same code |
-| 4 | The old programs: rights, clean sample books, maps | `programs/` | Claude, **Stephen** checks the rights | ⬜ | 3 for the maps | No original person's name is left in any byte. Each program has its licence and source |  |
+| 4 | The old programs: rights, clean sample books, maps | `programs/` | Claude, **Stephen** checks the rights | 🟡 | 3 for the maps | No original person's name is left in any byte. Each program has its licence and source | Started Wed Dec 30, 11:08 PM EST. |
 | 5 | **Tables, access rules, the line, the save rules** | `migrations/`, `tests/sql/`, `docs/design/` | **Deem** | ⬜ | 2e, 2f to finish | Every test named in Task 5 passes | Start on day one with the six small tables in `docs/design/` |
 | 6 | **The driver** | `crates/driver/` | **Deem** | ⬜ | 1 to start, 3 and 4 to finish | Wrong box stops before typing. A mismatch never saves | Starts on recorded screens |
 | 7a | **The machine: start, load, save, recover** | `crates/runner/`, `machine/` | **Deem** | ⬜ | 2a, 2b, 5, 6 | One customer goes in live. A second process downloads the file and finds the row | Passes together with 8a |
