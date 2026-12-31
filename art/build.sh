@@ -36,7 +36,7 @@ magick "$work/stills/still-glow.png" -resize 2240x -depth 8 "PNG24:$work/s.png"
 avifenc -s 3 -y 420 -q 55 --cicp 1/13/6 "$work/s.png" "$out/room-glow.avif" >/dev/null
 cwebp -quiet -m 6 -q 72 "$work/s.png" -o "$out/room-glow.webp"
 # for the room without 3D: papers on the spike, and the cut. Seen only where something changed
-cwebp -quiet -m 6 -q 78 -sharp_yuv "$work/bits/room-bits.png" -o "$out/room-bits.webp"
+cwebp -quiet -m 6 -q 76 -sharp_yuv "$work/bits/room-bits.png" -o "$out/room-bits.webp"
 
 $pack meshopt "$work/bake/room-plain.glb" "$work/bake/room.glb" --level medium
 cp "$work/bake/room.glb" "$out/room.glb"

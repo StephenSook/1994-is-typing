@@ -2,7 +2,7 @@
 // windows with room for both screens. It draws when it is told to, never by itself.
 import {
   BufferGeometry, Color, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, NearestFilter, PerspectiveCamera, Quaternion,
-  Scene as Three, Texture, Vector3, WebGLRenderTarget, WebGLRenderer, type ShaderMaterial,
+  Scene as Three, Texture, Vector3, WebGLRenderTarget, WebGLRenderer, type ShaderMaterial, type Vector4,
 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
@@ -10,7 +10,7 @@ import { lens, viewAt, type View } from './camera.ts';
 import type { Dials, Stage } from './moves.ts';
 import { LINES, REST, drawReceipt } from './paper.ts';
 import { PICTURE, PLACES, type Box, type Frame } from './places.ts';
-import { CAT_HEAD, CAT_TAIL, MOST_KEYS, bitUniforms, roomMaterial, sharedUniforms, whoMaterial } from './shader.ts';
+import { CAT_HEAD, CAT_TAIL, MOST_KEYS, bitUniforms, cells, roomMaterial, sharedUniforms, whoMaterial, type Small } from './shader.ts';
 import { BITS, spikeBit, type Pictures } from './still.ts';
 
 export interface SceneStage extends Stage {
@@ -62,8 +62,8 @@ function lift(up: number, into: Matrix4): Matrix4 {
   return around(NECK, Z, -0.20 * up, into).premultiply(around(NECK, Y, 0.34 * up, turn)).premultiply(around(NECK, X, -0.10 * up, turn)).premultiply(turn.makeTranslation(-0.02 * up, 0.15 * up, 0.04 * up));
 }
 
-/** The n-th paper wears the picture in which it lies on top. */
-const slipBits = (n: number) => bitUniforms({ at: BITS.spike.at, day: spikeBit(n, 0).sheet, night: spikeBit(n, 1).sheet });
+/** The spike with n papers on it. A paper wears the picture of the whole pile, so it has the shadow of the one above. */
+const pile = (n: number): Small => ({ at: BITS.spike.at, day: spikeBit(n, 0).sheet, night: spikeBit(n, 1).sheet });
 const CAT_AWAKE = { at: BITS.cat.at, day: BITS.catDay.sheet, night: BITS.cat.sheet };
 const NOTE_DOWN = { at: BITS.note.at, day: BITS.note.sheet, night: BITS.note.sheet };
 const SWITCH_OFF = { at: BITS.rocker.at, day: BITS.rocker.sheet, night: BITS.rocker.sheet };
@@ -139,7 +139,7 @@ async function build(renderer: WebGLRenderer, file: string, pictures: Pictures):
       ...(kind === 'keys' ? { uKeys: { value: keys } } : {}),
       ...(kind === 'cat' ? { uHead: { value: head }, uHeadUp: { value: headUp }, uCat: { value: cat }, uAwake: awake, ...bitUniforms(CAT_AWAKE) } : {}),
       ...(kind === 'plain' ? bitUniforms(CAT_AWAKE, NOTE_DOWN, SWITCH_OFF) : {}),
-      ...(kind === 'slip' ? slipBits(Number(name.slice(5)) + 1) : {}),
+      ...(kind === 'slip' ? { ...bitUniforms(pile(1), pile(1)), uUnder: { value: 0 } } : {}),
     });
     const face = kind === 'cat' && !geometry.getAttribute('_cat');
     if (face) paint.defines.FACE = '';      // the face goes with the head, all of it
@@ -157,6 +157,8 @@ async function build(renderer: WebGLRenderer, file: string, pictures: Pictures):
     if (!p) throw new Error(`room.glb has no part called ${name}`);
     return p;
   };
+
+  shared.uNote.value = find('note').group;
 
   // Who stands where on the still picture. Drawn once from the first eye.
   const whole: Frame = { scale: 1, left: PICTURE.x, top: PICTURE.y, width: PICTURE.width, height: PICTURE.height };
@@ -186,6 +188,7 @@ async function build(renderer: WebGLRenderer, file: string, pictures: Pictures):
   const slips = [...parts.keys()].filter((n) => n.startsWith('slip_')).sort().map(find);
   const disks = [...parts.keys()].filter((n) => n.startsWith('disk_')).sort().map(find);
   const spin = new Matrix4();
+  const piles = slips.map((_, i) => cells(pile(i + 1)));
 
   /** Marks a thing as away from its place, from 0 to 1. The change-over is soft, so nothing pops. */
   const moved = (p: Part | number, much: number) => { shared.uMoved.value[typeof p === 'number' ? p : p.group] = Math.min(1, Math.abs(much) * 12); };
@@ -231,8 +234,14 @@ async function build(renderer: WebGLRenderer, file: string, pictures: Pictures):
       moved(p, d.disks[i] ?? 0);
     });
 
+    const top = d.papers.reduce((n, down, i) => (down > 0 ? i : n), 0);
+    const landed = Math.min(1, Math.max(0, (d.papers[top] ?? 0) * 2.5 - 1.5));
     slips.forEach((p, i) => {
       const down = d.papers[i] ?? 0;
+      const [before, after] = p.paint.uniforms.uCells!.value as [Vector4, Vector4];
+      before.copy(piles[Math.max(i, top - 1)]!);
+      after.copy(piles[Math.max(i, top)]!);
+      p.paint.uniforms.uUnder!.value = landed;
       p.mesh.visible = down > 0;
       p.mesh.matrix.makeTranslation(0.12 * (1 - down), 1.5 * (1 - down), 0);
     });

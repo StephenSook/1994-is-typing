@@ -357,7 +357,7 @@ def bits_plan(info):
         return [x0, y0, math.ceil(max(p[0] for p in pts) + grow) - x0, math.ceil(max(p[1] for p in pts) + grow) - y0]
     slips = info["slips"]
     spots = {"spike": around([v.co for o in slips for v in o.data.vertices], 16)}
-    left = math.ceil(view.PHONE[0] + view.PHONE[2] + 11)      # not on the phone
+    left = math.ceil(view.PHONE[0] + view.PHONE[2] + 1)      # up to the glass of the phone
     x, y, w, h = spots["spike"]
     spots["spike"] = [max(x, left), y, x + w - max(x, left), h]
     def name(n):
@@ -490,6 +490,8 @@ def live(out, size, samples):
     drawer = things.MOVES["drawer"]
     drawer.data.transform(Matrix.Translation((0, -DRAWER_OUT, 0)))      # open while the light is measured, so its inside is lit
     things.MOVES["note"].data.transform(Matrix.Translation((0, -NOTE_OUT, 0)))         # away from the case, so the case behind it is lit
+    no_shadow(things.MOVES["note"])
+    no_shadow(bpy.data.objects["bulb"])       # one object can be told so, but the bake makes one object of everything
     made = lights(sc, info["lamp"])
     room, parts = bake.merge(list(things.MOVES))
     bake.unwrap(room)
@@ -502,6 +504,21 @@ def live(out, size, samples):
         bake.webp(out / f"light-{which}.png", out / f"light-{which}.webp", 72)
         pictures.append((f"light-{which}", out / f"light-{which}.webp"))
     bake.write_glb(room, parts, {"drawer": (0, DRAWER_OUT, 0), "note": (0, NOTE_OUT, 0)}, pictures, out / "room-plain.glb")
+
+
+def no_shadow(o):
+    """Light goes through it, so it is lit itself but darkens nothing behind it."""
+    for m in o.data.materials:
+        t = m.node_tree
+        end = next(n for n in t.nodes if n.type == "OUTPUT_MATERIAL").inputs["Surface"]
+        ray, either, clear, mix = (t.nodes.new(k) for k in ("ShaderNodeLightPath", "ShaderNodeMath", "ShaderNodeBsdfTransparent", "ShaderNodeMixShader"))
+        either.operation = "MAXIMUM"
+        t.links.new(ray.outputs["Is Shadow Ray"], either.inputs[0])
+        t.links.new(ray.outputs["Is Diffuse Ray"], either.inputs[1])
+        t.links.new(either.outputs[0], mix.inputs[0])
+        t.links.new(end.links[0].from_socket, mix.inputs[1])
+        t.links.new(clear.outputs[0], mix.inputs[2])
+        t.links.new(mix.outputs[0], end)
 
 
 DRAWER_OUT = .52

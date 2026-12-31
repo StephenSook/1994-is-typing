@@ -33,6 +33,7 @@ export interface SharedUniforms {
   uWho: IUniform<Texture | null>;
   uMoved: IUniform<Float32Array>;
   uShow: IUniform<Float32Array>;
+  uNote: IUniform<number>;
   uLamp: IUniform<number>;
   uAway: IUniform<number>;
 }
@@ -51,6 +52,7 @@ export const sharedUniforms = (): SharedUniforms => ({
   uWho: { value: null },
   uMoved: { value: new Float32Array(MOST_MOVERS) },
   uShow: { value: new Float32Array(BOXES) },
+  uNote: { value: 0 },
   uLamp: { value: 1 },
   uAway: { value: 0 },
 });
@@ -60,6 +62,7 @@ uniform mat4 uRest;
 uniform mat4 uBase;
 out vec2 vLight;
 out vec4 vRest;
+out vec4 vNow; // where the first eye would see this point now, after it moved
 #ifdef PAPER
 out vec2 vPath;
 in vec2 uv1;
@@ -99,6 +102,7 @@ void main() {
   p.y += w.z * w.z * uCat.y * 0.12;
   p.x += w.z * w.z * uCat.y * 0.05;
 #endif
+  vNow = uRest * modelMatrix * vec4(p, 1.0);
   gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(p, 1.0);
 }`;
 
@@ -107,10 +111,11 @@ precision highp float;
 uniform sampler2D uStillOn, uStillOff, uStillGlow, uLightOn, uLightOff, uLightGlow, uWho;
 uniform vec4 uPart; // the part of the whole picture that uStillOn and uStillOff hold
 uniform float uMoved[${MOST_MOVERS}];
-uniform float uLamp, uGlow, uAway, uOwn, uMe, uLook;
+uniform float uLamp, uGlow, uAway, uOwn, uMe, uLook, uNote;
 uniform vec3 uTint;
 in vec2 vLight;
 in vec4 vRest;
+in vec4 vNow;
 #ifdef PAPER
 in vec2 vPath;
 uniform sampler2D uPrint;
@@ -121,6 +126,7 @@ uniform sampler2D uBits;
 uniform vec4 uCells[BITS]; // moves a place in the room to its place on the sheet: by day, by night
 uniform vec4 uAt[BITS];    // the part of the room it shows
 uniform float uShow[${BOXES}];
+uniform float uUnder; // 1 when a newer paper lies on this one
 const vec2 SHEET = vec2(${BITS.width}.0, ${BITS.height}.0);
 vec3 bit(int n, vec2 t, out float within) {
   vec4 at = uAt[n], cells = uCells[n];
@@ -161,11 +167,11 @@ float seen(vec3 r, vec2 s) {
     if (look && i == 8 && depthOf(w) < d - 0.0020) here = 0.0;
   }
 #ifndef CAT
-  // fur stands out further than the shape under it
-  if (uMoved[${CAT_HEAD}] + uMoved[${CAT_TAIL}] > 0.0) for (int i = 0; i < 12; i++) {
+  // fur stands out further than the shape under it, and the note has a shadow
+  if (uMoved[${CAT_HEAD}] + uMoved[${CAT_TAIL}] + uMoved[int(uNote)] > 0.0) for (int i = 0; i < 12; i++) {
     float a = float(i) * 0.5236;
-    int id = int(who(s + vec2(cos(a), sin(a)) * px * (i % 2 == 0 ? 11.0 : 8.0)).r * 255.0 + 0.5);
-    if (id >= ${CAT_HEAD}) here = min(here, 1.0 - uMoved[id]);
+    int id = int(who(s + vec2(cos(a), sin(a)) * px * (i % 3 == 0 ? 14.0 : i % 3 == 1 ? 11.0 : 8.0)).r * 255.0 + 0.5);
+    if (id != int(uMe) && (id >= ${CAT_HEAD} || id == int(uNote))) here = min(here, 1.0 - uMoved[id]);
   }
 #endif
   return here;
@@ -198,11 +204,12 @@ void main() {
   vec3 awake = bit(0, vec2(up.x, 1.0 - up.y), within);
   c = mix(c, awake, uAwake * within);
 #elif defined(SLIP)
-  c = bit(0, t, within);
+  c = mix(bit(0, t, within), bit(1, t, within), uUnder);
   still = inside;
 #else
+  vec2 now = vNow.xy / vNow.w * 0.5 + 0.5;
   for (int i = 0; i < BITS; i++) if (uShow[i] > 0.0) {
-    vec3 b = bit(i, t, within);
+    vec3 b = bit(i, vec2(now.x, 1.0 - now.y), within);
     c = mix(c, b, uShow[i] * within);
   }
 #endif
@@ -213,15 +220,17 @@ void main() {
 
 export type Kind = 'plain' | 'cat' | 'paper' | 'keys' | 'slip';
 
-const DEFINES: Record<Kind, Record<string, unknown>> = { plain: { BITS: BOXES }, cat: { CAT: '', BITS: 1 }, paper: { PAPER: '' }, keys: { KEYS: MOST_KEYS }, slip: { SLIP: '', BITS: 1 } };
+const DEFINES: Record<Kind, Record<string, unknown>> = { plain: { BITS: BOXES }, cat: { CAT: '', BITS: 1 }, paper: { PAPER: '' }, keys: { KEYS: MOST_KEYS }, slip: { SLIP: '', BITS: 2 } };
 
 /** A small picture: the part of the room it shows, and where it lies on the sheet by day and by night. */
 export interface Small { at: readonly number[]; day: readonly number[]; night: readonly number[] }
 
+export const cells = ({ at, day, night }: Small): Vector4 => new Vector4(day[0]! - at[0]!, day[1]! - at[1]!, night[0]! - at[0]!, night[1]! - at[1]!);
+
 export function bitUniforms(...all: Small[]): Record<string, IUniform> {
   return {
     uAt: { value: all.map(({ at }) => new Vector4(at[0], at[1], at[2], at[3])) },
-    uCells: { value: all.map(({ at, day, night }) => new Vector4(day[0]! - at[0]!, day[1]! - at[1]!, night[0]! - at[0]!, night[1]! - at[1]!)) },
+    uCells: { value: all.map(cells) },
   };
 }
 
