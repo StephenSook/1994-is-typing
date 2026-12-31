@@ -38,7 +38,7 @@ class ModelShop(val shop: GuestShop, val own: Boolean, private val now: () -> Lo
     private var eventNo = 1L
     private var nextKey = 100
     private var ended = false
-    private val endsAt = java.time.Instant.parse(shop.endsAt).toEpochMilli()
+    var endsAt = java.time.Instant.parse(shop.endsAt).toEpochMilli()
     val over get() = ended || now() >= endsAt
     fun end() { ended = true }
     /** What it could have said at each moment before now. */

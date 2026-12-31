@@ -152,6 +152,9 @@ class Line(
     private val state = MutableStateFlow(Now(if (addresses == null) Link.Off else Link.Resting))
     val news: StateFlow<Now> = state.asStateFlow()
 
+    /** The shop of the words that stand in the open form and nobody saved. A full phone has them nowhere else. */
+    var inForm: () -> String? = { null }
+
     private var api: Backend? = null
     private var shop: GuestShop? = null
     private var live: Live? = null
@@ -251,7 +254,7 @@ class Line(
             val old = session.last()
             val kept = session.shop()
             if (old != null && kept == null) {
-                val left = !session.stake(old.shopId).isNone || session.mine().any { it.shopId == old.shopId } || session.held()?.draft?.shopId == old.shopId
+                val left = !session.stake(old.shopId).isNone || session.mine().any { it.shopId == old.shopId } || session.held()?.draft?.shopId == old.shopId || inForm() == old.shopId
                 if (left) { over(); return null }
             }
             val client = Backend(checkNotNull(addresses), http, scope, kept?.let { DoorRequest(CONTRACT_VERSION, it.shopId, it.guestCredential) }, onError)
@@ -556,7 +559,7 @@ class Line(
     }
 
     /**
-     * Ends the shop at the database first. Only when it said yes is everything on this phone taken away, in one step.
+     * Ends the shop at the database first. Only when it said yes, or that the shop is over, is everything on this phone taken away, in one step.
      * losing = what the person was told (Now.everything), null = nobody was asked. forget = the parts that are not in the file.
      */
     suspend fun deleteAccount(losing: Stake? = null, forget: suspend () -> Unit) {
@@ -565,12 +568,14 @@ class Line(
         // Nothing more goes out for a shop that is over.
         val line = outbox
         line?.setOnline(false)
-        val at = session.shop()
-        if (at != null && addresses != null && state.value.link != Link.Ended) try {
+        // As long as there is a key, the server is asked. That the shop is over may be only what this phone thinks: its clock can be wrong,
+        // and the server can have moved the time.
+        val at = session.withKey()
+        if (at != null && addresses != null) try {
             (api ?: Backend(addresses, http, scope, DoorRequest(CONTRACT_VERSION, at.shopId, at.guestCredential), onError)).endGuestSession()
         } catch (e: Exception) {
             // A shop that is already over cannot be ended, and that keeps nothing on this phone.
-            if (e !is Refusal || e.status !in SHOP_OVER) { scope.launch { line?.setOnline(online) }; throw e }
+            if (e !is Refusal || e.status !in SHOP_OVER) { if (state.value.link != Link.Ended) scope.launch { line?.setOnline(online) }; throw e }
         }
         life++
         forget()

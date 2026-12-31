@@ -337,12 +337,15 @@ private class Walk(val day: Day) {
         light()
         day.say("deletes everything")
         deleting = true
+        val was = day.here
+        if (day.news.link == Link.Ended && was?.over == false) day.saw("deleted what only the phone thinks is over")
         val gone = day.does { day.line.deleteAccount(goes.stake) {}; phone.forget() }
         // It is one write. So there is all of it or nothing.
         if (fuse.dead) return
         deleting = false
         if (gone?.isSuccess != true) return
         day.saw("deleted")
+        if (was?.over == false) day.fail("the key still works on the server after everything was deleted")
         day.wishes.clear()
         draft = null
         if (!phone.draft.isEmpty) day.fail("E words stay in the form after everything was deleted")

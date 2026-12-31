@@ -149,6 +149,27 @@ class PromiseTest {
         assertTrue(line.news.value.mine.isEmpty())
     }
 
+    @Test fun `delete everything ends the session at the server, also when this phone thinks that the shop is over`() = runTest {
+        for (why in listOf("the clock", "the door", "the server says so too")) for (reached in listOf(false, true)) {
+            server(); keep.clear(); asked.clear(); skip = 0
+            var line = line()
+            line.post(entry()); settle()
+            if (why == "the clock") { line.close(); skip = 7_200_000; line = line(); line.look(); settle() }
+            else { answers["door"] = { Reply(404, "") }; line.again(); settle() }
+            assertEquals(why, Link.Ended, line.news.value.link)
+            if (why == "the server says so too") answers["end_guest_session"] = { Reply(404, "") }
+            if (!reached) answers["end_guest_session"] = { throw OFFLINE }
+            val done = runCatching { line.deleteAccount { } }
+            settle()
+            assertEquals(why, listOf(shopA.guestCredential), calls("end_guest_session").map { text(it, "guest_credential") })
+            assertEquals("not reached, so nothing is claimed: $why", reached, done.isSuccess)
+            assertEquals(if (reached) 0 else 1, line.news.value.mine.size)
+            assertEquals(!reached, "shop" in keep.all)
+            if (!reached) assertEquals("it still says that the shop is over", Link.Ended, line.news.value.link)
+            line.close()
+        }
+    }
+
     // ---------- D: nothing is taken that cannot be kept ----------
 
     @Test fun `a full phone takes no entry, and sends none that it cannot mark as sent`() = runTest {
@@ -180,6 +201,21 @@ class PromiseTest {
         // Also when an older file still holds one.
         line.hold(Held(DraftEntry(mapOf("name" to "ANN"), shopId = shopA.shopId)))
         assertTrue(line.held()!!.draft.isEmpty)
+    }
+
+    @Test fun `words that stand only in the form hold a shop whose time ran out`() = runTest {
+        for (written in listOf(true, false)) {
+            server(); keep.clear(); skip = 0
+            line().run { look(); settle(); close() }
+            skip = 7_200_000
+            val line = line()
+            line.inForm = { shopA.shopId.takeIf { written } }
+            answers["open_guest_shop"] = { Reply(200, Contract.GUEST.write(shopB.copy(endsAt = "2099-01-01T00:00:00Z")).toString()) }
+            line.look(); settle()
+            assertEquals(if (written) Link.Ended else Link.Opening, line.news.value.link)
+            assertEquals(if (written) shopA.shopId else shopB.shopId, line.shopId)
+            line.close()
+        }
     }
 
     @Test fun `words written after the end of a joined shop do not go into it by themselves after a restart`() = runTest {

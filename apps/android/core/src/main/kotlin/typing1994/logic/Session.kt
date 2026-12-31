@@ -65,8 +65,10 @@ class Session(private val keep: Keep, private val safe: Safe, private val now: (
     /** The last shop, also when its time is over. Its key is still sealed here. */
     fun last(): GuestShop? = read("shop", GuestShop.serializer())
     /** The shop of this phone, while it still runs. */
-    fun shop(): GuestShop? {
-        val at = last()?.takeIf { runCatching { Instant.parse(it.endsAt).toEpochMilli() }.getOrDefault(0) > now() } ?: return null
+    fun shop(): GuestShop? = withKey()?.takeIf { runCatching { Instant.parse(it.endsAt).toEpochMilli() }.getOrDefault(0) > now() }
+    /** The last shop with its key, whatever the clock of this phone says. Null when there is no key that can be opened. */
+    fun withKey(): GuestShop? {
+        val at = last() ?: return null
         // A key that cannot be opened any more is the end of this shop for this phone. The person is told, as with every end.
         val key = opened?.takeIf { it.first == at.guestCredential }?.second ?: safe.open(at.guestCredential)?.also { opened = at.guestCredential to it } ?: return null
         return at.copy(guestCredential = key)

@@ -67,6 +67,7 @@ class PhoneModel(val line: Line, val form: Form, val program: Program, private v
     private var stored = false
 
     init {
+        line.inForm = { draft.takeUnless { it.isEmpty }?.shopId }
         // What was being written when Android ended the app.
         line.held()?.let { held ->
             draft = held.draft

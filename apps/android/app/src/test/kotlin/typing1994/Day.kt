@@ -222,9 +222,11 @@ class Day(private val context: Context, val seed: Long, private val talk: Boolea
         when (name) {
             "open_guest_shop", "join_guest_shop" -> {
                 if (how == Bad.Refused) return Answer(400, """{"code":"23505"}""")
-                val lives = if (dice.chance(10)) 1200L else 10_800L
+                val lives = if (dice.chance(10)) 60L else 10_800L
                 val guest = GuestShop(UUID.nameUUIDFromBytes("$seed shop ${shops.size}".encodeToByteArray()).toString(), "guest-example-credential-${1000 + shops.size}", Instant.ofEpochMilli(now).plusSeconds(lives).toString())
                 shops[guest.shopId] = ModelShop(guest, own = name == "open_guest_shop") { now }
+                // The server gave this one more time than the phone was told.
+                if (lives < 10_800) shops.getValue(guest.shopId).endsAt += 10_740_000
                 return Answer(200, Contract.json.encodeToString(GuestShop.serializer(), guest))
             }
             "door" -> return if (shops[text("shopId")]?.over != false) Answer(404, "") else Answer(200, """{"source":"aws","url":"wss://machine.example.com/live","token":"t","port":8080,"endsAt":"${Instant.ofEpochMilli(now).plusSeconds(100_000)}","sees":"everything"}""")
