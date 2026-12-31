@@ -5,8 +5,10 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
+    "build": "node ../shared/bundle.ts",
     "types": "tsc -p .",
-    "test": "vitest run"
+    "test": "vitest run --exclude 'test/real/**'",
+    "test:real": "vitest run test/real"
   },
   "dependencies": {
     "@1994/contract": "workspace:*",
