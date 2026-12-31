@@ -1,0 +1,39 @@
+[package]
+name = "mobile"
+description = "The part that both phone apps share: read an old screen through the camera, and type on it with care."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+# The phones need a static and a shared library. scripts/mobile-core asks for those kinds itself,
+# so that a normal test run does not link them.
+[lib]
+name = "oldscreen"
+
+# These two write the Kotlin and the Swift side, on the computer. They are never on a phone.
+[[bin]]
+name = "uniffi-bindgen"
+path = "bindgen/kotlin.rs"
+required-features = ["bindgen"]
+
+[[bin]]
+name = "uniffi-bindgen-swift"
+path = "bindgen/swift.rs"
+required-features = ["bindgen"]
+
+[features]
+bindgen = ["uniffi/cli", "uniffi/cargo-metadata"]
+
+[dependencies]
+contract.workspace = true
+eye = { path = "../eye" }
+screen = { path = "../screen" }
+serde.workspace = true
+serde_json.workspace = true
+text = { path = "../text" }
+uniffi = { version = "=0.33.0", default-features = false, features = ["macro-scaffolding"] }
+
+[lints]
+workspace = true
