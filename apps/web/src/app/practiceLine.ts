@@ -8,17 +8,24 @@ import type { Mine, Session } from '../session';
 import type { Line, NowStore } from './now';
 import { withPage } from './withPage';
 
-interface Options { session: Session; now: NowStore; form: Form; newBook?: boolean; open?: typeof openPractice; clear?: typeof clearPractice }
+interface Options { session: Session; now: NowStore; form: Form; newBook?: boolean; onGone?: (error: unknown) => void; open?: typeof openPractice; clear?: typeof clearPractice }
 
+/** Changes with each new book, so that the other tabs hear of it. */
+const BOOK = 'book';
 const cannot = () => Promise.reject(Error('The practice copy cannot do this'));
 
-export async function openPracticeLine({ session, now, form: whole, newBook, open = openPractice, clear = clearPractice }: Options): Promise<Line> {
+export async function openPracticeLine({ session, now, form: whole, newBook, onGone, open = openPractice, clear = clearPractice }: Options): Promise<Line> {
   const form = forPractice(whole);
   now.set({ form });
   let practice: Practice | undefined;
+  // Another tab began a new book, or this one was asleep and heard nothing of it. Then the answers here are about a book that is gone.
+  const look = () => { if (document.visibilityState === 'visible') void practice?.check(); };
+  const heard = ({ key }: StorageEvent) => { if (key?.endsWith(`:${BOOK}`)) void practice?.check(); };
+  const stopLooking = () => { document.removeEventListener('visibilitychange', look); window.removeEventListener('storage', heard); };
   try {
-    if (newBook) { await clear(); session.empty(); now.set({ mine: [] }); }
+    if (newBook) { await clear(); session.empty(); session.keepSetting(BOOK, crypto.randomUUID()); now.set({ mine: [] }); }
     practice = await open({
+      onGone() { stopLooking(); onGone?.(Object.assign(Error('Another tab threw the practice book away'), { why: 'open_elsewhere' })); },
       onEvent(event) {
         const page = receive(now.get().page ?? initial(event.shopId), event, Date.now());
         now.set({ ...withPage(now.get(), page, form), shopId: event.shopId, ...(practice && { stored: practice.stored() }) });
@@ -28,6 +35,8 @@ export async function openPracticeLine({ session, now, form: whole, newBook, ope
     throw Object.assign(Error('The practice copy did not start', { cause: error }), { why: whyNot(error) });
   }
   const book = practice;
+  document.addEventListener('visibilitychange', look);
+  window.addEventListener('storage', heard);
 
   async function send(entry: Mine) {
     try {
@@ -39,6 +48,8 @@ export async function openPracticeLine({ session, now, form: whole, newBook, ope
       now.set({ mine: session.mine(), practice: 'open' });
     } catch (error) {
       const why = whyNot(error);
+      // The page has left this book. The entry is written down and goes into the next one.
+      if (why === 'open_elsewhere') return;
       if (why !== 'full' && why !== 'closed') throw error;
       now.set({ practice: why });
     }
@@ -48,7 +59,7 @@ export async function openPracticeLine({ session, now, form: whole, newBook, ope
   // Written while it was still starting, or when the page was closed too early.
   for (const entry of session.waiting()) await send(entry);
   return {
-    send, ask: cannot, look: book.look, close: book.close, files: book.files,
+    send, ask: cannot, look: book.look, close() { stopLooking(); book.close(); }, files: book.files,
     async cut() {
       now.set({ cut: 'asked' });
       try { await book.cut(); now.set({ cut: 'ready' }); } catch (error) { now.set({ cut: 'failed' }); throw error; }

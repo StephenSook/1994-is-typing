@@ -53,13 +53,21 @@ const database = () => `practice ${n++}`;
 async function tab(name: string, { typing, change = (keep) => keep }: { typing?: () => Promise<void>; change?: (keep: Keep) => Keep } = {}) {
   const keep = change(await openKeep(name));
   let page = initial('');
+  const gone = vi.fn();
   const practice = await runPractice({ keep, checker, computers: computers(typing), program, book }, {
+    onGone: gone,
     onEvent(event: LiveEvent) { if (!page.shopId) page = initial(event.shopId); page = receive(page, event, 0); },
   });
   const job = (id: string): JobInSnapshot | undefined => page.jobs.get(id);
-  return { practice, keep, job, state: (id: string) => job(id)?.state, page: () => page };
+  return { practice, keep, job, state: (id: string) => job(id)?.state, page: () => page, gone };
 }
-const kept = async (name: string) => { const keep = await openKeep(name); const all = await keep.load(); keep.close(); return all; };
+const kept = async (name: string) => {
+  const keep = await openKeep(name);
+  await keep.shop({ shopId: 'nobody', deviceId: 'nobody' }); // gives the number of the book that is there
+  const all = await keep.load();
+  keep.close();
+  return all;
+};
 const gate = () => { let open!: () => void; const shut = new Promise<void>((done) => { open = done; }); return { shut, open }; };
 const full = async () => { throw new KeepError('full'); };
 
@@ -160,4 +168,26 @@ it('a browser that fills up before the first letter says so, and the next entry 
   await new Promise((done) => setTimeout(done, 30));
   expect(rowsOf(later.practice.files()).map((r) => r.values.NOMCLI)).toEqual(['BEA', 'ANA']);
   later.practice.close();
+});
+
+/** Another tab throws the book away and begins a new one. */
+const newBook = async (name: string) => { const keep = await openKeep(name); await keep.clear(); keep.close(); return tab(name); };
+it.each(['look', 'save', 'typing'] as const)('a tab whose book was thrown away finds that out, and writes nothing into the next book: %s', async (how) => {
+  const name = database();
+  const slow = gate();
+  const old = await tab(name, { typing: () => (how === 'typing' ? slow.shut : Promise.resolve()) });
+  if (how !== 'look') await old.practice.save(values('ANA'), ONE);
+  if (how === 'save') await vi.waitFor(() => expect(old.state(ONE)).toBe('saved'));
+  if (how === 'typing') await vi.waitFor(() => expect(old.state(ONE)).toBe('typing'));
+  const next = await newBook(name);
+  expect(next.practice.shopId).not.toBe(old.practice.shopId);
+  expect(old.gone).not.toHaveBeenCalled();
+  if (how === 'look') await old.practice.check();
+  if (how === 'save') await expect(old.practice.save(values('BEA'), TWO)).rejects.toMatchObject({ why: 'open_elsewhere' });
+  slow.open();
+  await vi.waitFor(() => expect(old.gone).toHaveBeenCalledOnce());
+  expect(await kept(name)).toEqual({ head: undefined, line: [] });
+  await next.practice.check();
+  expect(next.gone).not.toHaveBeenCalled();
+  next.practice.close();
 });

@@ -32,15 +32,17 @@ function standIn() {
   let tell: (event: Record<string, unknown>) => void = () => undefined;
   let seq = 0;
   let version = 0;
-  const calls = { cleared: 0, closed: 0, cut: 0 };
+  const calls = { cleared: 0, closed: 0, cut: 0, checked: 0 };
+  /** Another tab threw the book away. This one hears of it only when it looks. */
+  const book = { gone: false };
   let back: () => void = () => undefined;
-  const open = vi.fn(async ({ onEvent }: Parameters<typeof openPractice>[0]) => {
+  const open = vi.fn(async ({ onEvent, onGone }: Parameters<typeof openPractice>[0]) => {
     seq = 0;
     tell = (event) => onEvent(LiveEvent.parse({ ...event, shopId: SHOP, fence: 1, seq: ++seq }));
     tell(snapshot());
     tell(screen('main-menu'));
     return {
-      shopId: SHOP, stored: () => new Set(kept), look: vi.fn(), cut: () => new Promise<void>((done) => { calls.cut++; back = done; }), records: () => [], clear: vi.fn(), close: () => { calls.closed++; },
+      shopId: SHOP, stored: () => new Set(kept), look: vi.fn(), check: async () => { calls.checked++; if (book.gone) onGone?.(); }, cut: () => new Promise<void>((done) => { calls.cut++; back = done; }), records: () => [], clear: vi.fn(), close: () => { calls.closed++; },
       files: () => [['CVBCLIEN.DBF', new Uint8Array([3, 126])], ['CVICLI1.NTX', new Uint8Array([6])]],
       save: async (values: Record<string, string>, id: string) => {
         saved.push({ id, values });
@@ -54,7 +56,7 @@ function standIn() {
     fields: Object.entries(values).map(([key, asked]) => ({ key, asked, shown: asked, found: asked })),
   });
   return {
-    open, saved, kept, calls,
+    open, saved, kept, calls, book,
     /** As the engine tells it: the whole state again, with the entry back in the line. */
     power: (power: 'stopped' | 'starting' | 'on') => act(async () => {
       const { id } = saved.at(-1)!;
@@ -183,6 +185,43 @@ describe('the page while the copy runs', () => {
     await waitFor(() => expect(engine.calls.cleared).toBe(1));
     expect(field('Name')).toHold('Ann');
     expect(document.querySelector('.last'), 'the old entries are gone with their book').toBeNull();
+  });
+
+  it.each([
+    ['the other tab says so', () => window.dispatchEvent(new StorageEvent('storage', { key: '1994:practice:set:book', newValue: '"x"' }))],
+    ['somebody comes back to this tab', () => document.dispatchEvent(new Event('visibilitychange'))],
+  ])('a tab whose book was thrown away in another tab says Saved no longer: %s', async (_, hears) => {
+    const { engine, started, store } = await openOff();
+    await write();
+    await user.click(button(START));
+    await started();
+    await user.selectOptions(page.getByRole('combobox', { name: 'State' }), 'SP');
+    await user.click(button('Save'));
+    await waitFor(() => expect(engine.saved).toHaveLength(1));
+    await engine.say('saved');
+    expect(foot()).toRead('Saved in this browser');
+    await act(async () => { hears(); });
+    expect(foot(), 'the book is still there').toRead('Saved in this browser');
+    engine.book.gone = true;
+    await act(async () => { hears(); });
+    expect(foot().textContent).not.toMatch(/Saved/);
+    expect(store.get()).toMatchObject({ practice: 'open_elsewhere', phone: { mode: 'cloud' }, stored: undefined, page: null });
+    expect(document.querySelector('.offer')).toRead('It is open in another tab.');
+    // It has left that book, so it asks no more.
+    const { checked } = engine.calls;
+    await act(async () => { hears(); });
+    expect(engine.calls.checked).toBe(checked);
+  });
+
+  it('a new book tells the other tabs, each time with another word', async () => {
+    const engine = standIn();
+    engine.open.mockRejectedValueOnce(Object.assign(Error('damaged'), { why: 'damaged' }));
+    const { session, started } = await openOff(engine);
+    await user.click(button(START));
+    expect(session.practice().setting('book')).toBeNull();
+    await user.click(await page.findByRole('button', { name: 'Start a new book' }));
+    await started();
+    expect(session.practice().setting('book')).toMatch(/^[0-9a-f-]{36}$/);
   });
 
   it('"Try again" in the practice copy keeps the number, so no entry can get in twice', async () => {
