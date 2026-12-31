@@ -279,6 +279,25 @@ class TrustTest {
         phone.kill()
     }
 
+    @Test fun `the version in an answer stays known when the second question gets lost`() = runTest {
+        val at = Servers()
+        val phone = Phone(this, at)
+        phone.line.look(); runCurrent()
+        phone.line.post(entry()); runCurrent()
+        phone.snapshot(1, 41)
+        val hold = CompletableDeferred<Unit>()
+        var times = 0
+        at.instead["read_job"] = { if (times++ == 0) { hold.await(); at.say(saved(entry(), 4)) } else throw java.io.IOException("lost") }
+        val read = phone.does { try { phone.line.read(entry().id) } catch (_: Exception) { } }
+        runCurrent()
+        phone.snapshot(2, 42)
+        hold.complete(Unit); runCurrent(); read.join()
+        assertTrue(times >= 2)
+        assertNotEquals("it may be about the time before", Say.Saved, phone.says(entry().id))
+        assertEquals(4L, phone.line.news.value.mine.single().last?.stateVersion)
+        phone.kill()
+    }
+
     // ---------- 11: Saved only with evidence that agrees ----------
 
     @Test fun `saved is shown only when the receipt holds the words of this entry`() = runTest {

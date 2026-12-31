@@ -498,6 +498,8 @@ class Line(
             val head = state.value.page?.headRev
             val job = checkNotNull(api).readJob(jobId).ifStill(asked)
             if (state.value.page?.headRev == head) return answered(job)
+            // It does not count as the state of now, but its version stays known, also when the next question gets lost.
+            heard(job)
         }
         throw UnclearAnswer("The book changes too fast")
     }
