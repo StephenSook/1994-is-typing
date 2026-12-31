@@ -1,7 +1,7 @@
 // The practice copy. It runs the real program in this browser and gives the page the same messages as the cloud.
 // One entry: type it, let the program close its files, take them out, open them again in a second old computer,
 // read the record there, check both books, and only then keep the book and its receipt in one step.
-import type { JobInSnapshot, LiveEvent, PracticeJob, ReceiptDraft, ReceiptView, Vals } from '@1994/contract';
+import type { JobInSnapshot, LiveEvent, Power, PracticeJob, ReceiptDraft, ReceiptView, Vals } from '@1994/contract';
 import { bookSha, hex, Refusal, seenHash, type Checker } from './checker';
 import type { Computer, Computers, Seen } from './computer';
 import { Stop, type Plan } from './driver';
@@ -22,6 +22,8 @@ export interface Options {
   onEvent(event: LiveEvent): void;
   /** Milliseconds between two letters. 0 is as fast as the program takes them. */
   pace?: number;
+  /** Milliseconds that the old computer stays off after a cut, so a person sees that it is off. */
+  dark?: number;
 }
 export type SaveAnswer = { id: string; problem?: undefined } | { id?: undefined; problem: NonNullable<Approved['problem']> };
 export interface Practice {
@@ -35,6 +37,9 @@ export interface Practice {
   records(): { key: string; values: Vals }[];
   /** The book as it is now, for a download. */
   files(): Files;
+  /** Pulls the plug of the running computer, in the middle of a letter if need be. Then it starts again from the kept book,
+   *  and an entry that was not kept yet is typed again. Done when it runs. */
+  cut(): Promise<void>;
   /** Empties this browser of the practice copy and ends it. */
   clear(): Promise<void>;
   close(): void;
@@ -45,7 +50,7 @@ const MAX_TRIES = 2;
 const base64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes));
 const digits = (text: string) => Uint8Array.from(text, (c) => c.charCodeAt(0));
 
-export async function runPractice(parts: Parts, { onEvent, pace = 25 }: Options): Promise<Practice> {
+export async function runPractice(parts: Parts, { onEvent, pace = 25, dark = 1500 }: Options): Promise<Practice> {
   const { keep, checker, computers, program, book } = parts;
   let shop: Shop;
   let line: Entry[];
@@ -63,6 +68,8 @@ export async function runPractice(parts: Parts, { onEvent, pace = 25 }: Options)
   let ended = false;
   let seq = 0;
   let working: Promise<void> | undefined;
+  let power: Power = 'on';
+  let cuts = 0;
   let desk: { computer: Computer; rev: number } | undefined; // the computer that stands on the desk with the head book
   const emit = (body: Body<LiveEvent>) => { if (!ended) onEvent({ ...body, shopId: shop.shopId, fence: 1, seq: ++seq } as LiveEvent); };
 
@@ -96,7 +103,7 @@ export async function runPractice(parts: Parts, { onEvent, pace = 25 }: Options)
 
   function look() {
     for (const e of line.filter(active)) if (e.view.state === 'waiting') e.view.queuePosition = place(e);
-    emit({ t: 'snapshot', headRev: head.rev, eventNo: line.reduce((n, e) => n + e.view.stateVersion, 0), power: 'on', paused: false, jobs: line.map((e) => e.view) });
+    emit({ t: 'snapshot', headRev: head.rev, eventNo: line.reduce((n, e) => n + e.view.stateVersion, 0), power, paused: false, jobs: line.map((e) => e.view) });
     wholeScreen();
     emit({ t: 'keyboard', holder: 'driver', mine: false });
   }
@@ -161,6 +168,9 @@ export async function runPractice(parts: Parts, { onEvent, pace = 25 }: Options)
   async function run(entry: Entry) {
     const job = entry.job as Extract<PracticeJob, { kind: 'add' }>;
     const parent = head;
+    const before = cuts;
+    /** Every new step asks this first. So nothing goes on in secret after the plug was pulled. */
+    const powered = () => { if (cuts !== before) throw new Stop('stopped', 'the power was cut'); };
     entry.tries++;
     step(entry, { state: 'typing' });
     await keep.put(entry); // so a page that closes now knows it was tried
@@ -174,6 +184,7 @@ export async function runPractice(parts: Parts, { onEvent, pace = 25 }: Options)
         if ('key' in s) emit({ t: 'box', jobId: job.id, key: s.key, phase: s.phase });
         else { step(entry, { state: 'checking' }); tellJob(entry); }
       };
+      powered();
       const ready = desk?.rev === parent.rev ? desk.computer : undefined;
       if (desk) { const old = desk.computer; desk = undefined; if (!ready) old.end(); }
       listen = tell;
@@ -182,6 +193,7 @@ export async function runPractice(parts: Parts, { onEvent, pace = 25 }: Options)
       const files = await take(pc, parent.files);
       pc.end();
       pc = undefined;
+      powered();
       second = await computer(files);
       const shown = await second.open(plan);
       const again = await take(second, files);
@@ -197,6 +209,7 @@ export async function runPractice(parts: Parts, { onEvent, pace = 25 }: Options)
       const saved: Entry = { ...entry, view: { ...entry.view } };
       step(saved, { state: 'saved', receipt: view(verdict.receipt as Extract<ReceiptDraft, { kind: 'add' }>, rev) });
       const nextHead = { rev, sha, files };
+      powered();
       await keep.save(nextHead, saved, parent);
       // From here on it is true: the browser has finished writing both.
       line[line.indexOf(entry)] = saved;
@@ -205,12 +218,14 @@ export async function runPractice(parts: Parts, { onEvent, pace = 25 }: Options)
       const { values } = job;
       emit({ t: 'record', op: 'upsert', rev, formId: map.formId, key: verdict.receipt.kind === 'add' ? verdict.receipt.fileRowKey : '', rowVersion: 1, hash: await seenHash(values), values });
       tellJob(saved);
+      // Cut in this last moment: the entry is kept, and only its computer is gone.
+      if (cuts !== before) return;
       // The second computer already holds the new book, so it stays on the desk for the next entry.
       desk = { computer: second, rev };
       second = undefined;
       await desk.computer.rest().catch(() => { drop(); });
     } catch (error) {
-      await failed(entry, error);
+      await failed(entry, error, cuts !== before);
     } finally {
       if (pc) pc.end();
       if (second) second.end();
@@ -219,10 +234,12 @@ export async function runPractice(parts: Parts, { onEvent, pace = 25 }: Options)
   let listen: Seen['tell'] = () => {};
   const drop = () => { if (desk) desk.computer.end(); desk = undefined; };
 
-  async function failed(entry: Entry, error: unknown) {
+  async function failed(entry: Entry, error: unknown, wasCut: boolean) {
     if (ended) return;
     if (error instanceof KeepError) step(entry, { state: 'set_aside', reason: error.why === 'full' ? 'storage_full' : `storage_${error.why}` });
     else if (error instanceof Stop && error.how === 'refused') step(entry, { state: 'refused', reason: error.reason });
+    // A person who pulls the plug takes no try away from the entry.
+    else if (wasCut) { entry.tries--; step(entry, { state: 'waiting' }); }
     else if (entry.tries < MAX_TRIES) { console.warn('The practice copy tries again.', error); step(entry, { state: 'waiting' }); }
     else step(entry, { state: 'set_aside', reason: error instanceof Error ? error.message : String(error) });
     if (entry.view.state === 'waiting') entry.view.queuePosition = place(entry);
@@ -251,14 +268,39 @@ export async function runPractice(parts: Parts, { onEvent, pace = 25 }: Options)
   }
 
   function work() {
+    if (power !== 'on') return;
     working ??= (async () => {
-      for (let e = next(); e && !ended; e = next()) {
+      for (let e = next(); e && !ended && power === 'on'; e = next()) {
         await run(e);
         line.filter(active).forEach((w) => { if (w.view.state === 'waiting') { step(w, { state: 'waiting', queuePosition: place(w) }); tellJob(w); } });
       }
     })().finally(() => { working = undefined; });
     // An entry that came in the last moment starts the line again.
     void working.then(() => { if (next() && !ended) work(); }, (error: unknown) => { console.error(error); });
+  }
+
+  const say = (to: Power) => { power = to; look(); };
+  async function cut() {
+    if (power !== 'on' || ended) return;
+    cuts++;
+    desk = undefined;
+    picture = undefined;
+    computers.end();
+    say('stopped');
+    // The entry that was in it goes back to the line before anything starts again.
+    await working?.catch(() => {});
+    await new Promise((done) => { setTimeout(done, dark); });
+    if (ended) return;
+    say('starting');
+    let pc: Computer | undefined;
+    // The new worker reads the engine again. Without a network that can fail, so it goes on trying and the page goes on saying "starting".
+    while (!pc && !ended) pc = await computer(head.files).catch((error: unknown) => { console.warn('The practice copy did not start again.', error); return new Promise<undefined>((done) => { setTimeout(done, 3000); }); });
+    if (!pc || ended) return pc?.end();
+    desk = { computer: pc, rev: head.rev };
+    // An entry that comes while it goes to rest waits for "on".
+    if (!next()) await pc.rest();
+    say('on');
+    work();
   }
 
   const close = () => {
@@ -281,7 +323,7 @@ export async function runPractice(parts: Parts, { onEvent, pace = 25 }: Options)
   if (next()) work();
 
   return {
-    shopId: shop.shopId, look, close,
+    shopId: shop.shopId, look, close, cut,
     stored: () => new Set(line.filter((e) => e.view.state === 'saved').map((e) => e.view.id)),
     records: () => checker.rows(head.files).map((r) => ({ key: r.key, values: Object.fromEntries(BOXES.map((b) => [b.key, readColumn(b, r.values[b.column]!)])) })),
     files: () => head.files.map(([name, bytes]) => [name, bytes.slice()]),

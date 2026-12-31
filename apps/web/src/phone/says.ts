@@ -57,6 +57,8 @@ export function says(page: Page, id: string, phone: Phone = {}): Status {
       if (page.keyboard?.holder === 'person') return status('keyboard_taken');
     }
   }
+  // The copy in the browser has a plug too. What it kept stays kept.
+  if (mode === 'practice' && (job?.state === 'waiting' || job?.state === 'typing' || job?.state === 'checking') && page.power && page.power !== 'on') return status(page.power === 'starting' ? 'machine_starting' : 'power_cut');
   if (!job) return status(mode === 'practice' ? 'practice' : 'idle');
   if (job.state === 'waiting') return { ...status('waiting'), position: job.queuePosition! + 1 };
   if (job.state !== 'saved') return status(job.state);

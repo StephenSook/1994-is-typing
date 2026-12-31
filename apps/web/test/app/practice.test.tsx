@@ -32,14 +32,15 @@ function standIn() {
   let tell: (event: Record<string, unknown>) => void = () => undefined;
   let seq = 0;
   let version = 0;
-  const calls = { cleared: 0, closed: 0 };
+  const calls = { cleared: 0, closed: 0, cut: 0 };
+  let back: () => void = () => undefined;
   const open = vi.fn(async ({ onEvent }: Parameters<typeof openPractice>[0]) => {
     seq = 0;
     tell = (event) => onEvent(LiveEvent.parse({ ...event, shopId: SHOP, fence: 1, seq: ++seq }));
     tell(snapshot());
     tell(screen('main-menu'));
     return {
-      shopId: SHOP, stored: () => new Set(kept), look: vi.fn(), records: () => [], clear: vi.fn(), close: () => { calls.closed++; },
+      shopId: SHOP, stored: () => new Set(kept), look: vi.fn(), cut: () => new Promise<void>((done) => { calls.cut++; back = done; }), records: () => [], clear: vi.fn(), close: () => { calls.closed++; },
       files: () => [['CVBCLIEN.DBF', new Uint8Array([3, 126])], ['CVICLI1.NTX', new Uint8Array([6])]],
       save: async (values: Record<string, string>, id: string) => {
         saved.push({ id, values });
@@ -54,6 +55,13 @@ function standIn() {
   });
   return {
     open, saved, kept, calls,
+    /** As the engine tells it: the whole state again, with the entry back in the line. */
+    power: (power: 'stopped' | 'starting' | 'on') => act(async () => {
+      const { id } = saved.at(-1)!;
+      version++;
+      tell({ ...snapshot([{ id, kind: 'add', state: 'waiting', stateVersion: version, queuePosition: 0 }]), eventNo: version, power });
+      if (power === 'on') back();
+    }),
     clear: async () => { calls.cleared++; kept.clear(); },
     say: (state: string, more: Record<string, unknown> = {}) => act(async () => {
       const { id, values } = saved.at(-1)!;
@@ -184,6 +192,34 @@ describe('the page while the copy runs', () => {
     expect(engine.saved[0]!.values.name).toBe('SAMPLE, MARIA');
     expect(session.practice().sample()).toBe(engine.saved[0]!.id);
     expect(session.practice().mine()[0]).toMatchObject({ sample: true, shopId: SHOP });
+  });
+
+  it('the power of the copy can be cut, and the page says what is true meanwhile', async () => {
+    const { engine, store, started } = await openOff();
+    await write();
+    await user.click(button(START));
+    await started();
+    await user.selectOptions(page.getByRole('combobox', { name: 'State' }), 'SP');
+    await user.click(button('Save'));
+    await waitFor(() => expect(engine.saved).toHaveLength(1));
+    await engine.say('typing');
+    await user.click(button('Desk'));
+    await user.click(page.getByRole('menuitem', { name: 'Power' }));
+    await user.click(button('Cut it'));
+    expect(engine.calls.cut).toBe(1);
+    await engine.power('stopped');
+    expect(foot()).toRead('Power is off');
+    expect(document.querySelector('.win-cat')).not.toBeNull();
+    await user.click(button('Desk'));
+    expect(page.queryByRole('menuitem', { name: 'Power' }), 'what is off cannot be cut').toBeNull();
+    await user.keyboard('{Escape}');
+    await engine.power('starting');
+    expect(foot()).toRead('Starting the old computer');
+    await engine.power('on');
+    await waitFor(() => expect(store.get().cut).toBe('ready'));
+    await engine.say('typing');
+    await engine.say('saved');
+    expect(foot()).toRead('Saved in this browser');
   });
 
   it('offers nothing that the copy cannot do', async () => {

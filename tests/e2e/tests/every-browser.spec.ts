@@ -49,3 +49,33 @@ test('the real old program runs in this browser, and says so', async ({ page, sh
   await shop.sitDown();
   await expect(await shop.window('Shop files')).toContainText('24');
 });
+
+test('the power strip cuts the real program in this browser, and the entry is typed again from clean files', async ({ page, shop }) => {
+  test.setTimeout(120000);
+  const workers: string[] = [];
+  page.on('worker', (w) => workers.push(w.url()));
+  await page.goto(NO_ADDRESS);
+  await shop.field('Name').fill('Sample, Ann');
+  await shop.field('Postcode').fill('50010000');
+  await expect(shop.button('Power strip')).toBeDisabled();
+  await shop.button(/^Start practice/).click();
+  await expect(shop.button('Power strip')).toBeEnabled({ timeout: 40000 });
+  await page.getByRole('combobox', { name: 'State' }).selectOption('PE');
+  await shop.save.click();
+  // Twice, because an entry that fails twice by itself is set aside. A person who pulls the plug takes no try away.
+  for (const time of [1, 2]) {
+    await expect(shop.answer).toContainText('is typing', { timeout: 40000 });
+    const before = workers.length;
+    await shop.button('Power strip').click();
+    await shop.button('Cut it').click();
+    await expect(shop.answer).toContainText('Power is off');
+    await expect(shop.button('Power strip')).toBeDisabled();
+    // The computer itself is gone, and another one comes. This is no picture of a cut.
+    await expect.poll(() => workers.length, { message: `a new computer after cut ${time}`, timeout: 40000 }).toBe(before + 1);
+  }
+  await expect(shop.answer).toContainText('Saved in this browser', { timeout: 40000 });
+  await shop.sitDown();
+  // 22 old rows and this one: typed three times, and in the file once.
+  await expect(await shop.window('Shop files')).toContainText('23');
+  await expect(await shop.window('The line')).toContainText('Ann');
+});
