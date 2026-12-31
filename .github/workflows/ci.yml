@@ -47,7 +47,7 @@ jobs:
           - { part: page 2 of 4, browsers: chromium, run: pnpm --filter e2e run e2e --project=e2e --shard=2/4 }
           - { part: page 3 of 4, browsers: chromium, run: pnpm --filter e2e run e2e --project=e2e --shard=3/4 }
           - { part: page 4 of 4, browsers: chromium, run: pnpm --filter e2e run e2e --project=e2e --shard=4/4 }
-          - { part: other browsers, browsers: firefox webkit, run: pnpm --filter e2e run e2e --project=firefox --project=webkit }
+          - { part: other browsers, browsers: firefox webkit, run: pnpm --filter e2e run e2e --project=firefox --project=firefox-no-graphics --project=webkit }
           - { part: practice copy in chromium, browsers: chromium, run: ENGINES=chromium node apps/web/test/local/browser.mjs }
           - { part: practice copy in firefox, browsers: firefox, run: ENGINES=firefox node apps/web/test/local/browser.mjs }
           - { part: practice copy in webkit, browsers: webkit, run: ENGINES=webkit node apps/web/test/local/browser.mjs }
