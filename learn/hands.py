@@ -1,7 +1,8 @@
 """The hands: one old program in one closed container. It runs inside the container and does only what it is told.
 
 One line of JSON in, one line of JSON out. It holds no rule about forms, boxes, saving or danger: those live outside
-(`learn/one.py` and the Rust crate `finder`). Files of a copy go to /out, which only this computer can read.
+(`learn/one.py` and the Rust crate `finder`). Files of a copy go to /out. The other side does not believe
+what stands there (`learn/fetch.py`).
 """
 import base64, json, os, shutil, sys, time
 
@@ -75,19 +76,24 @@ class Hands:
     def type(self, letters, box):
         """Letters into one box, only while the cursor stands in it. Says how many went in."""
         row, col, size = box
+        silent = []
         for n, byte in enumerate(letters):
             r, c = self.p.cursor()
             if r != row or not col <= c <= col + size:
-                return {"typed": n}
+                return {"typed": n, "silent": silent}
+            line = self.p.frame()["cells"][row * 80 : row * 80 + 80]
             self.key(byte=byte)
-            end = time.time() + 0.05
-            while self.p.cursor() == (r, c) and time.time() < end:
+            end = time.time() + 0.2
+            while self.p.cursor() == (r, c) and self.p.frame()["cells"][row * 80 : row * 80 + 80] == line:
+                if time.time() > end:
+                    silent.append(n)  # refused, or lost because the program was still drawing
+                    break
                 time.sleep(0.004)
-        return {"typed": len(letters)}
+        return {"typed": len(letters), "silent": silent}
 
     def keep(self, name):
         """A frozen copy of the shop's files, for the checker outside."""
-        shutil.copytree(WORK, f"/out/{name}", dirs_exist_ok=True)
+        shutil.copytree(WORK, f"/out/{name}", symlinks=True)  # a link stays a link, and is refused outside
         self.stat()
         return {"changes": self.changes, "keys": self.keys}
 

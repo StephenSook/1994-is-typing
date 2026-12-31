@@ -28,6 +28,8 @@ def guess(content, label):
             return dict(want, kind="number", places=len(text) - 1 - max(text.find("."), text.find(",")))
         slots = mask.count("9")
         return dict(want, kind="time" if re.search(r"['\":]", mask) and slots in (4, 6) else "digits", slots=slots, mask=mask)
+    if re.fullmatch(r"\d+", content) and n > 1:
+        return dict(want, kind="digits")
     if re.fullmatch(r" *0", content) and n > 1:
         return dict(want, kind="number", places=0)
     return want
@@ -37,13 +39,14 @@ class Walk:
     """What the copies learned so far about the boxes, by place."""
 
     def __init__(self):
-        self.known, self.broke, self.order, self.tail = {}, {}, [], []
+        self.known, self.broke, self.last = {}, {}, None
 
     def tries(self, c, at, g):
         """(value, whose, how) for one box, best idea first."""
         broke = self.broke.get(at, set())
         held = re.search(r"[1-9A-Za-z]", c.content(list(at)))
-        if held and g["kind"] in ("date", "time"):
+        counted = re.fullmatch(r"\d+", c.content(list(at)).strip()) and c.brain("next_number", folder=c.s.folder, table=c.s.table, value=c.content(list(at)).strip())["next"]
+        if held and (counted or g["kind"] in ("date", "time")):
             yield "", "kept", "the program filled it"
         for way in range(4):
             v = c.brain("value", want={k: x for k, x in g.items() if k not in ("mask",)}, seed=c.s.seed, way=way)["value"]
@@ -65,32 +68,44 @@ class Walk:
         before = c.f
         content = c.content(list(at))
         g = guess(content, label)
-        first = True
         for value, whose, how in self.tries(c, at, g):
-            if not first:
-                c.clear(list(at))
-                if c.look()["here"] != list(at):
-                    raise Stuck(f"clearing the box {label or at} left it")
-            first = False
-            typed = c.type(list(at), value, ours=whose in ("ours", "letter")) if value else 0
-            now = c.look()
-            shown = c.content(list(at))
+            self.last = (at, whose, value if whose == "ours" else how)
+            for again in range(2):
+                if c.content(list(at)) != content:
+                    c.clear(list(at))
+                    if c.look()["here"] != list(at):
+                        raise Stuck(f"clearing the box {label or at} left it")
+                typed = c.type(list(at), value, ours=whose in ("ours", "letter")) if value else dict(typed=0, silent=[])
+                now = c.look()
+                shown = c.content(list(at))
+                lost = typed["silent"] and len(typed["silent"]) < len(value) and now["here"] == list(at)
+                if not lost:
+                    break
             same = bare(shown) == bare(value) or (g["kind"] == "number" and re.sub(r"\D", "", shown).strip("0") == re.sub(r"\D", "", value).strip("0"))
             if value and now["here"] == list(at) and not same:
                 self.broke.setdefault(at, set()).add((whose, value if whose == "ours" else how))
                 continue
             if now["here"] == list(at):
-                mark = (at, whose, value if whose == "ours" else how)
-                self.last = mark
-                c.press("Enter")
+                try:
+                    c.press("Enter")
+                except Danger:  # with this value in it the box looks like an answer. Another value may do
+                    self.broke.setdefault(at, set()).add((whose, value if whose == "ours" else how))
+                    continue
             what, now = c.where(before, c.form, seen)
             if what == "box" and tuple(now["here"]) == at:
                 self.broke.setdefault(at, set()).add((whose, value if whose == "ours" else how))
                 continue
-            spec = dict(at=at, label=label, guess=g, content=content, whose=whose, value=value, how=how, typed=typed, shown=shown,
+            spec = dict(at=at, label=label, guess=g, content=content, whose=whose, value=value, how=how, shown=shown,
                         capitals=bool(value) and shown.strip() != value and shown.strip() == value.upper())
             return spec, what
         raise Stuck(f"the box {label or at} takes nothing that we tried")
+
+    def failed(self):
+        """A copy got stuck right after this try. The next copy leaves it out."""
+        if self.last:
+            at, whose, what = self.last
+            self.known.pop(at, None)
+            self.broke.setdefault(at, set()).add((whose, what))
 
     def run(self, c, limit=170):
         """Fill the form in this copy. Known boxes get what worked before. Returns the trail of boxes and questions."""
@@ -125,11 +140,11 @@ class Walk:
                 trail.append(("box", at))
             elif what == "question":
                 q = now["asks"]
-                trail.append(("question", q["words"], "no" if q["more"] or q["danger"] else "yes"))
+                trail.append(("question", q["words"], "no" if q["more"] or q["judged"] == "danger" else "yes" if q["judged"] == "harmless" else "a person"))
                 if len([t for t in trail if t[0] == "question"]) > 6:
                     return trail, "too many questions"
                 before = c.f
-                c.answer(q, yes=not (q["more"] or q["danger"]))
+                c.answer(q, yes=not q["more"] and q["judged"] == "harmless")
                 what, now = c.where(before, c.form, seen)
             elif what == "window":
                 # A list or a message over the form. Enter takes its line. When that leads on, the box is done.
@@ -150,4 +165,5 @@ class Walk:
                     return trail, "windows that do not go away"
             else:
                 return trail, what
+            self.last = None
         return trail, "time"

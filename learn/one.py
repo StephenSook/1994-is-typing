@@ -20,6 +20,14 @@ class Stuck(Exception):
     """The learner cannot go on in this copy."""
 
 
+class Asked(Stuck):
+    """The screen asks something that we have no words for. A person has to answer."""
+
+    def __init__(self, words, answers):
+        super().__init__(f"the program asks something we have no words for: {words}")
+        self.open = dict(about="a question of the program", question=words, answers=answers, settles=["how to go on after this question"])
+
+
 class Brain:
     """The Rust side. One process for each copy, so that copies run at the same time."""
 
@@ -116,9 +124,9 @@ class Copy:
     def type(self, at, text, ours=True):
         self._gate({"typed": text[0]}, "a letter")
         self.note("typed", at=at, **({"value": text} if ours else {"letters": len(text)}))
-        n = self.hands("type", letters=[self.s.byte(c) for c in text], box=at)["typed"]
+        got = self.hands("type", letters=[self.s.byte(c) for c in text], box=at)
         self.still()
-        return n
+        return got
 
     def go(self, steps):
         """Keys that a person gave: a name, or =text."""
@@ -130,7 +138,14 @@ class Copy:
                 self.command(step[1], quiet=self.s.quiet)
             else:
                 here = self.look()["here"]
-                self.type(here or [*self.f["cursor"], 79 - self.f["cursor"][1]], step[1:], ours=False)
+                at = here or [*self.f["cursor"], 79 - self.f["cursor"][1]]
+                left = step[1:]
+                for _ in range(4):  # a program that still draws its first screen loses the first keys
+                    lost = self.type(at, left[0], ours=False)["silent"]
+                    if not lost:
+                        break
+                if left[1:]:
+                    self.type(at, left[1:], ours=False)
                 self.still(self.s.quiet)
 
     def open(self):
@@ -142,6 +157,15 @@ class Copy:
             self.still(quiet=0.5)
         self.go(self.s.start + self.s.menu)
         self.steps.append((None, self.f))
+
+    def add(self):
+        """A form that only shows records offers a key for a new one, like INS-insert. Press it."""
+        offers = [k for k in self.look()["keys"] if k["role"] == "add"]
+        if offers:
+            self.steps[-1:] = [(offers[0]["key"], self.f)]
+            self.press(offers[0]["key"], quiet=self.s.quiet)
+            self.steps.append((None, self.f))
+            return offers[0]["key"]
 
     def watch(self, seconds=2.4):
         """Cells that move while no key is pressed: a clock."""
@@ -161,38 +185,50 @@ class Copy:
         return "".join(" " if b < 32 or 176 <= b <= 223 or b == 255 else ch for ch, b in zip(line, raw))
 
     def clear(self, at):
-        for how in (["Home"] + ["Delete"] * at[2], ["End"] + ["Backspace"] * at[2]):
+        """Empty the box. Backspace first, because it never leaves a box. Home and End can jump away in a list."""
+        for how in (["Backspace"] * at[2], ["Home"] + ["Delete"] * at[2], ["End"] + ["Backspace"] * at[2]):
             try:
                 for k in how:
                     self._gate({"key": k}, k)
-                    if self.hands("still", quiet=0.02, ignore=sorted(self.idle))["cursor"][0] != at[0]:
-                        break
                     self.hands("key", name=k)
+                    if k in ("Home", "End") and self.still(0.02)["cursor"][0] != at[0]:
+                        return
             except Danger:
                 continue
             self.still()
-            if self.look()["here"] != at:
-                return
-            if not re.search(r"[1-9A-Za-z]", self.content(at)):
+            if self.look()["here"] != at or not re.search(r"[1-9A-Za-z]", self.content(at)):
                 return
 
     def where(self, before, form, seen):
         """What stands on the screen now: a box, a question, a row of answers, a window, or nothing we know."""
         now = self.look(before=form)
-        if now["asks"]:
+        if now["asks"] and now["asks"]["active"]:
             return "question", now
         if now["answers"]:
             return "answers", now
         n, lines = moved(self.f, before, self.idle)
-        if now["here"] and tuple(now["here"]) in seen:
-            return "box", now
-        if n >= 60 and lines >= 3:
+        if self.brain("look", frame=self.f, table=self.s.table, before=before)["window"]:
             return "window", now
-        return ("box" if now["here"] else "other"), now
+        if now["here"]:
+            return "box", now
+        return ("window" if n >= 60 and lines >= 3 else "other"), now
 
     def answer(self, asks, yes):
-        """Yes or no to a question. Never yes to a danger: the gate refuses it."""
+        """Yes or no to a question. Never yes to a danger: the gate refuses it.
+
+        A question we have no words for stops the copy: No can be as wrong as Yes. Only a person's answer settles it.
+        """
         before = self.f
+        told = self.s.told.get(asks["words"])
+        if asks["judged"] == "unknown" and not asks["more"]:
+            if told is None:
+                raise Asked(asks["words"], [asks["yes"], asks["no"]])
+            self._gate({"told": told}, told)
+            self.keys.append(f"={told}")
+            self.note("answer", letter=told, told=True)
+            self.hands("key", byte=self.s.byte(told))
+            self.still()
+            return
         self.command(asks["yes"] if yes else asks["no"])
         if moved(before, self.f, self.idle)[0] < 3:
             self.press("Enter")
@@ -204,6 +240,7 @@ class Copy:
             now = next((i for i, a in enumerate(answers) if a["here"]), 0)
             want = next(i for i, a in enumerate(answers) if a["role"] == role)
             if now == want:
+                self._gate({"choose": answers[want]["at"]}, answers[want]["word"])
                 self.press("Enter")
                 return keys + ["Enter"]
             k = "Right" if want > now else "Left"
@@ -217,7 +254,7 @@ class Copy:
 
     # ---- files ----
     def keep(self, name="after"):
-        got = self.hands("keep", name=name)
+        got = self.hands.keep(name)
         self.note("files", changes=got["changes"][-40:], keys=got["keys"])
         return got
 

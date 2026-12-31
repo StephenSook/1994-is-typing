@@ -7,6 +7,7 @@ check: guards web rust wasm
 guards:
 	python3 scripts/guards.py --selftest
 	python3 scripts/guards.py
+	python3 -B learn/test_fetch.py
 
 web:
 	pnpm install --frozen-lockfile
