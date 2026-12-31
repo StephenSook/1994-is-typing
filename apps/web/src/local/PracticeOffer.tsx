@@ -2,7 +2,7 @@ import { practiceSize } from '.';
 import type { NotStarted } from '../app/now';
 import type { Key } from '../words';
 import { useWords } from '../words/use';
-import { NOTICES } from './notices';
+import { Notices } from './notices';
 import './offer.css';
 
 export interface PracticeOfferProps {
@@ -29,11 +29,7 @@ export function PracticeOffer({ why, problem, onStart }: PracticeOfferProps) {
       <button type="button" className="offer-start" onClick={(e) => { e.stopPropagation(); onStart(newBook); }}>
         {newBook ? t('buttonNewBook') : problem ? t('buttonRetry') : t('buttonPractice', { count: practiceSize })}
       </button>
-      <p className="offer-notices">
-        {NOTICES.map(({ name, licence, text, source }) => (
-          <span key={name}><bdi>{name}</bdi>: <a href={text}>{licence}</a>, <a href={source}>{t('source')}</a></span>
-        ))}
-      </p>
+      <Notices sourceLabel={t('source')} />
     </div>
   );
 }
