@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { act, fireEvent, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { ID, mine, openPage } from '../app/open-page';
@@ -216,12 +216,11 @@ it('N opens another entry only when the last one is settled, and never throws aw
 
 it('the screen saver comes only to an empty desk with an empty line, and a touch ends it', async () => {
   await import('../../src/look/desktop/Saver');
-  const calm = vi.fn(() => ({ matches: false, addEventListener: () => undefined, removeEventListener: () => undefined }));
-  vi.stubGlobal('matchMedia', calm);
   const { hear, container } = await openPage();
   const other = '0b0b0b0b-42b8-4e89-b572-3596e1c9cede';
   const saver = () => container.querySelector('.saver');
-  vi.useFakeTimers();
+  // Only these two. React keeps its own work on the others, and would never do it again.
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   const wait = () => act(async () => { vi.advanceTimersByTime(IDLE_MS + 100); await vi.dynamicImportSettled(); });
   try {
     fireEvent.pointerMove(window); // so the wait is one of the clock of this test
@@ -243,11 +242,17 @@ it('the screen saver comes only to an empty desk with an empty line, and a touch
     await hear(job(other, 'waiting'));
     expect(saver(), 'a new entry ends it too').toBeNull();
     // Less movement: it never comes.
-    calm.mockReturnValue({ matches: true, addEventListener: () => undefined, removeEventListener: () => undefined });
+    vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: () => undefined, removeEventListener: () => undefined }));
     await hear(job(other, 'refused'));
     await wait();
     expect(saver()).toBeNull();
-  } finally { vi.useRealTimers(); vi.stubGlobal('matchMedia', undefined); }
+  } finally {
+    // The page goes first, and then the clock runs out. A frame that waits on this clock would hold up every frame of the next tests.
+    cleanup();
+    vi.advanceTimersByTime(1000);
+    vi.useRealTimers();
+    vi.stubGlobal('matchMedia', undefined);
+  }
 });
 
 it('the power is cut only after a question, and Esc leaves it on', async () => {
