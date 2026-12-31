@@ -13,6 +13,8 @@ Task 1 writes `packages/contract/src/index.ts`, with zod checks at run time, and
 - Answers of `/door` (`DoorAnswer`): 200 `aws` or `old_pc`; 202 `starting` (says if the database or the machine is waking) or `wait`; 503 `practice` (guest); 426 `old_app`; 401 no session and no credential; 404 no such shop, and the same 404 for a shop that is not yours; 429 too many.
 - `POST /cut` gives back a number. `GET /cut/<number>` on the Gatekeeper answers asked, stopped, starting, ready or failed, and only to the visitor who asked for the cut. It does not need the machine's own connection. Only its "stopped" plays the power-cut sound. Only the visitor's own guest machine can be cut.
 - Machine ports: 8080 live socket, 9000 AWS hooks (never in a visitor's key).
+- **Still there (measured in 2b).** AWS cuts a socket after 60 silent seconds and gives no closing code. While the page is on the screen it sends `here` every 20 seconds, and the machine answers `here` with the next `seq`. The page treats 45 seconds without any message as a lost machine. A hidden page sends nothing and does not connect again by itself, so the machine may sleep.
+- **Before it goes, the machine says so.** On `suspend` and on `terminate` it sends its last `power` event and closes every socket itself. AWS would keep a dead socket open for 60 more seconds.
 - A saved receipt proves what happened at its own revision. It does not prove that the record is still in today's book; only the record itself in `records` at `headRev` does that, because a later change at the desk can remove it.
 
 ## Units and starting points

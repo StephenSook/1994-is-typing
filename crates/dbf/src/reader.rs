@@ -4,6 +4,10 @@ use std::collections::BTreeSet;
 
 pub struct Dbf;
 
+pub(crate) fn known_version(version: u8) -> bool {
+    matches!(version, 0x03 | 0x83 | 0xf5 | 0xfb)
+}
+
 impl Book for Dbf {
     fn read(source: &BookSource) -> Result<Folder, FileError> {
         read_tables(source, read)
@@ -57,11 +61,11 @@ pub(crate) fn read(source: &BookSource, spec: &BookTable, data: &[u8], letters: 
     if spec.reader != Reader::Dbf {
         return Err(error(file, FileProblem::NoLayout, None, "expected a DBF table"));
     }
+    if data.first().is_some_and(|&version| !known_version(version)) {
+        return Err(bad(file, 0, "this file version is unknown"));
+    }
     if data.len() < 32 {
         return Err(short(file, data.len()));
-    }
-    if !matches!(data[0], 0x02 | 0x03 | 0x83 | 0xf5 | 0xfb) {
-        return Err(bad(file, 0, "this file version is unknown"));
     }
     let count = u32::from_le_bytes([data[4], data[5], data[6], data[7]]);
     let start = u16::from_le_bytes([data[8], data[9]]) as usize;
@@ -96,18 +100,17 @@ pub(crate) fn read(source: &BookSource, spec: &BookTable, data: &[u8], letters: 
         let mut offset = 1;
         for col in &columns {
             let raw = &record[offset..offset + col.len as usize];
-            let text = field::readable(field::letters(file, base + offset, raw, letters))?;
             let mut kept = raw;
-            let value = match (col.kind.as_str(), text) {
-                (_, None) => None,
-                ("M", Some(pointer)) => {
-                    // Keep the memo's own bytes, not its place, so an edit is seen even in a memo that cannot be read.
-                    let (name, at, memo) = memo(source, file, base + offset, pointer.trim_matches(' '))?;
+            let value = match col.kind.as_str() {
+                // A deleted row's block may now belong to another row. Keep only the pointer.
+                "M" if deleted => None,
+                "M" => {
+                    let (name, at, memo) = memo(source, file, base + offset, raw)?;
                     kept = memo;
                     field::readable(field::memo_letters(&name, at, memo, letters))?
                 }
-                ("C", Some(text)) => Some(text.trim_end_matches(' ').to_owned()),
-                (_, Some(text)) => Some(text.trim_matches(' ').to_owned()),
+                kind => field::readable(field::letters(file, base + offset, raw, letters))?
+                    .map(|text| if kind == "C" { text.trim_end_matches(' ').to_owned() } else { text.trim_matches(' ').to_owned() }),
             };
             values.extend(value.map(|v| (col.name.clone(), v)));
             bytes.insert(col.name.clone(), field::hex(kept));
@@ -121,26 +124,38 @@ pub(crate) fn read(source: &BookSource, spec: &BookTable, data: &[u8], letters: 
 /// The memo file, the place of the text in it, and the text as raw bytes.
 type Memo<'a> = (String, usize, &'a [u8]);
 
-fn memo<'a>(source: &'a BookSource, file: &str, at: usize, pointer: &str) -> Result<Memo<'a>, FileError> {
+fn memo<'a>(source: &'a BookSource, file: &str, at: usize, raw: &[u8]) -> Result<Memo<'a>, FileError> {
+    if raw == [0; 10] {
+        return Ok((String::new(), 0, &[]));
+    }
+    let invalid = || bad(file, at, "the memo block number is invalid");
+    let pointer = std::str::from_utf8(raw).map_err(|_| invalid())?.trim_matches(' ');
     if pointer.is_empty() {
         return Ok((String::new(), 0, &[]));
     }
-    let block = pointer.parse::<usize>().map_err(|_| bad(file, at, "the memo block number is invalid"))?;
+    if !pointer.bytes().all(|b| b.is_ascii_digit()) {
+        return Err(invalid());
+    }
+    let block = pointer.parse::<usize>().map_err(|_| invalid())?;
     if block == 0 {
         return Ok((String::new(), 0, &[]));
     }
-    let stem = file.rsplit_once('.').map_or(file, |(stem, _)| stem);
+    let (stem, _) = crate::split_extension(file);
     let foxpro = source.files.get(file).and_then(|d| d.first()) == Some(&0xf5);
     let name = format!("{stem}.{}", if foxpro { "FPT" } else { "DBT" });
-    let data = source.files.get(&name).ok_or_else(|| error(&name, FileProblem::Missing, None, "the memo file is missing"))?;
+    let (name, data) = source
+        .files
+        .iter()
+        .find(|(path, _)| path.eq_ignore_ascii_case(&name))
+        .ok_or_else(|| error(&name, FileProblem::Missing, None, "the memo file is missing"))?;
     // Some Clipper programs write the dBase kind of memo under the FoxPro name. Its block size reads as zero.
-    if foxpro && data.get(4..8) != Some(&[0; 4]) {
-        return fox_memo(name, data, block);
+    if foxpro && data.get(6..8) != Some(&[0, 0]) {
+        return fox_memo(name.clone(), data, block);
     }
     let start = block.checked_mul(512).ok_or_else(|| bad(file, at, "the memo block is out of range"))?;
-    let rest = data.get(start..).ok_or_else(|| short(&name, data.len()))?;
-    let end = rest.iter().position(|&b| b == 26).ok_or_else(|| short(&name, data.len()))?;
-    Ok((name, start, &rest[..end]))
+    let rest = data.get(start..).ok_or_else(|| short(name, data.len()))?;
+    let end = rest.iter().position(|&b| b == 26).ok_or_else(|| short(name, data.len()))?;
+    Ok((name.clone(), start, &rest[..end]))
 }
 
 /// FoxPro keeps the block size in the memo file, and the kind and length before each text. All big end first.

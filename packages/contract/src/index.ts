@@ -390,6 +390,7 @@ export const LiveEvent = z.union([
   z.strictObject({ ...wire, t: z.literal('keyboard'), holder: z.literal('person'), mine: z.literal(false), until: z.iso.datetime() }),
   z.strictObject({ ...wire, t: z.literal('keyboard'), holder: z.literal('person'), mine: z.literal(true), jobId: Uuid, lease: Int.min(1), until: z.iso.datetime() }),
   z.strictObject({ ...wire, t: z.literal('line'), paused: z.boolean(), reason: z.string().optional() }),
+  z.strictObject({ ...wire, t: z.literal('here') }), // the answer to a page's `here`
 ]).superRefine((e, ctx) => {
   const receipts = e.t === 'snapshot' ? e.jobs.map((j) => j.receipt) : e.t === 'job' && 'receipt' in e ? [e.receipt] : [];
   if ('headRev' in e) for (const r of receipts) if (r && r.rev > e.headRev) ctx.addIssue({ code: 'custom', message: 'a receipt from after the head', path: ['headRev'] });
@@ -412,6 +413,7 @@ export const ClientMessage = z.discriminatedUnion('t', [
   z.strictObject({ t: z.literal('give_keyboard'), jobId: Uuid, lease: Int.min(1) }),
   z.strictObject({ t: z.literal('press'), jobId: Uuid, lease: Int.min(1), n: Int.min(1), press: Key }), // n counts the presses of this lease, so a repeated message types once
   z.strictObject({ t: z.literal('learn'), programId: Id }),
+  z.strictObject({ t: z.literal('here') }), // every 20 s while the page is on the screen. AWS cuts a silent socket after 60 s
 ]);
 export type ClientMessage = z.infer<typeof ClientMessage>;
 

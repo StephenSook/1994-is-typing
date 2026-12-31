@@ -1,0 +1,146 @@
+/* The phone from today: white, quiet, one button. Every size is in rem, so text can grow to 200%. */
+.ph {
+  --text: #1c1e1b; --muted: #565b53; --line: #dfe2dc; --field-line: #7d8279;
+  --action: #0b5d4b; --action-press: #084838; --ok: #0b5d4b; --ok-soft: #e2f1eb;
+  --warn: #7a4a00; --warn-soft: #fff1d6; --stop: #9b1c1c; --stop-soft: #fde8e6;
+  --link: #ffe23d; --old-blue: #0000aa; --focus: #1f5fd1;
+  --out: cubic-bezier(0.23, 1, 0.32, 1);
+  container: phone / inline-size;
+  display: flex; flex-direction: column; height: 100%; box-sizing: border-box; margin: 0;
+  overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none;
+  background: #fff; color: var(--text);
+  font: 450 1.0625rem/1.375rem 'Instrument Sans Variable', system-ui, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+.ph *, .ph *::before, .ph *::after { box-sizing: border-box; }
+.ph > * { flex: none; }
+.ph p, .ph h2, .ph ol { margin: 0; padding: 0; }
+.ph button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; touch-action: manipulation; }
+.ph button:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+.ph-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: 12px; padding: 14px 20px 8px; min-height: 66px; }
+.ph-head h2 { font-size: 1.625rem; line-height: 2rem; font-weight: 640; letter-spacing: -0.022em; text-wrap: balance; }
+.ph .ph-quiet { min-height: 44px; margin: 0 -10px; padding: 0 10px; border-radius: 8px; color: var(--action); font-size: 1rem; font-weight: 560; }
+
+/* Marked as an example, so nobody takes it for a real customer. */
+.ph .ph-lead { padding: 0 20px 12px; margin-top: -4px; color: var(--muted); }
+.ph-tag { padding: 2px 10px; border-radius: 6px; box-shadow: inset 0 0 0 1.5px var(--field-line); color: var(--muted); font-size: 0.9375rem; line-height: 1.25rem; }
+
+/* One ruled sheet, the same shape as the old screen: the label on the left, the box on the right. */
+.ph-rows { border-top: 1px solid var(--line); }
+.row { position: relative; display: grid; grid-template-columns: 6rem minmax(0, 1fr) auto; align-items: center; min-height: 56px; padding: 0 20px; border-bottom: 1px solid var(--line); }
+.row-label { padding: 12px 8px 12px 0; color: var(--muted); font-size: 0.9375rem; line-height: 1.25rem; }
+.row-value { min-width: 0; min-height: 44px; padding: 0; font: inherit; font-weight: 500; }
+input.row-value { width: 100%; height: 44px; border: 0; background: none; color: var(--text); caret-color: var(--action); outline: 0; appearance: none; border-radius: 0; }
+/* An open box has a dark line under it, dark enough to be found. After Save the line goes, because the box is closed. */
+.row:has(input)::after { content: ''; position: absolute; left: calc(20px + 6rem); right: 20px; bottom: -1px; height: 1px; background: var(--field-line); }
+.row:has(input:focus-visible) { box-shadow: inset 0 0 0 2px var(--focus); z-index: 1; }
+.row:has(input:focus-visible) .row-label { color: var(--text); }
+.row-still { display: flex; align-items: center; padding: 8px 0; overflow-wrap: anywhere; }
+.row-none { color: var(--muted); font-weight: 450; }
+.row .tick { color: var(--ok); margin-left: 10px; }
+.row .tick path { stroke-dasharray: 1; animation: tick 240ms var(--out) both; }
+@keyframes tick { from { stroke-dashoffset: 1; } }
+
+/* The word on its way to 1994: old letters, the old cursor, then what is still to come. */
+.row[data-phase='started'] { background: var(--link); border-bottom-color: var(--link); box-shadow: 0 -1px 0 var(--link); z-index: 1; }
+.row[data-phase='started'] .row-label { color: #3a3300; }
+.row-crossing { display: flex; align-items: center; white-space: pre; overflow: hidden; }
+.row-cursor { flex: none; align-self: center; width: 11px; height: 3px; margin: 20px 2px 0 0; background: #15181a; }
+.row-rest { overflow: hidden; }
+
+.ph .row-more { grid-column: 1 / -1; padding: 0 0 12px 6rem; font-size: 0.9375rem; line-height: 1.25rem; }
+.ph .row-pattern { display: grid; grid-template-columns: 6rem minmax(0, 1fr); align-items: center; margin-top: -6px; padding: 0 0 13px; color: var(--muted); font-size: 0.875rem; line-height: 1rem; }
+.row-problem { color: var(--stop); font-weight: 560; }
+.row[data-problem] { background: var(--stop-soft); border-bottom-color: #efc9c5; }
+.row[data-problem] .row-label { color: #5d3a36; }
+.row-choices { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.ph .row-choices button { min-height: 44px; padding: 0 16px; border-radius: 10px; background: #fff; color: var(--text); font-weight: 560; box-shadow: inset 0 0 0 1px var(--field-line); }
+
+.ph-foot { margin-top: auto; padding: 16px 20px max(20px, env(safe-area-inset-bottom)); display: grid; gap: 12px; }
+.ph-aside { color: var(--muted); font-size: 0.9375rem; line-height: 1.25rem; text-align: center; }
+.ph-note { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 0.9375rem; line-height: 1.25rem; text-align: center; text-wrap: balance; color: var(--muted); }
+.ph-note svg { flex: none; }
+.ph-note[data-kind='offline'] { color: var(--warn); text-align: left; }
+
+.ph .ph-main { width: 100%; min-height: 56px; padding: 8px 16px; border-radius: 14px; background: var(--action); color: #fff; font-size: 1.125rem; font-weight: 620; transition: transform 120ms var(--out), background-color 120ms ease; }
+.ph .ph-second { width: 100%; min-height: 56px; padding: 8px 12px; border-radius: 14px; background: #fff; box-shadow: inset 0 0 0 1.5px var(--field-line); font-weight: 580; transition: transform 120ms var(--out); }
+.ph .ph-main:active, .ph .ph-second:active { transform: scale(0.97); }
+.ph .ph-main:active { background: var(--action-press); }
+@media (hover: hover) and (pointer: fine) {
+  .ph .ph-main:hover { background: var(--action-press); }
+  .ph .ph-quiet:hover { background: var(--ok-soft); }
+}
+
+/* What the phone says after Save. */
+.answer { display: grid; gap: 14px; margin: 0 -20px calc(-1 * max(20px, env(safe-area-inset-bottom))); padding: 18px 20px max(20px, env(safe-area-inset-bottom)); border-top: 1px solid var(--line); }
+.answer-say { display: flex; align-items: center; gap: 14px; }
+.answer-say > svg { flex: none; }
+.answer-title { font-size: 1.5rem; line-height: 1.75rem; font-weight: 640; letter-spacing: -0.018em; text-wrap: balance; }
+.answer .answer-line { margin-top: 2px; line-height: 1.375rem; color: var(--muted); }
+.answer-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.answer[data-tone='good'] { background: var(--ok-soft); border-top-color: var(--ok-soft); }
+.answer[data-tone='good'] .answer-say > svg { color: var(--ok); }
+.answer[data-tone='good'] .answer-say path { stroke-dasharray: 1; animation: tick 300ms 80ms var(--out) both; }
+.answer[data-tone='good'] .answer-line { color: #33483f; }
+.answer[data-tone='warn'] { background: var(--warn-soft); border-top-color: var(--warn-soft); }
+.answer[data-tone='warn'] .answer-title, .answer[data-tone='warn'] .answer-say > svg { color: var(--warn); }
+.answer[data-tone='warn'] .answer-line { color: #5e4210; }
+.answer[data-tone='stop'] { background: var(--stop-soft); border-top-color: var(--stop-soft); }
+.answer[data-tone='stop'] .answer-title, .answer[data-tone='stop'] .answer-say > svg { color: var(--stop); }
+
+/* A chat message from a computer that never had chat. */
+.answer[data-tone='old'] { justify-items: start; gap: 8px; }
+.bubble { position: relative; display: flex; align-items: center; gap: 10px; padding: 14px 16px; background: var(--old-blue); margin: 0 4px; }
+.bubble::before { content: ''; position: absolute; inset: 4px -4px; background: var(--old-blue); z-index: -1; }
+.bubble { isolation: isolate; }
+.bubble::after { content: ''; position: absolute; left: -12px; bottom: 8px; width: 4px; height: 4px; background: var(--old-blue); box-shadow: 4px 0 var(--old-blue), 4px -4px var(--old-blue), 0 0 var(--old-blue), -4px 4px var(--old-blue), 0 4px var(--old-blue), 4px 4px var(--old-blue); }
+.bubble-dots { display: flex; gap: 6px; }
+.bubble-dots i { width: 6px; height: 6px; background: #fff; animation: dot 1.05s steps(1) infinite; }
+.bubble-dots i:nth-child(2) { animation-delay: 0.15s; }
+.bubble-dots i:nth-child(3) { animation-delay: 0.3s; }
+@keyframes dot { 0%, 100% { transform: none; } 15% { transform: translateY(-6px); } 45% { transform: none; } }
+
+.old-words { display: grid; gap: 10px; }
+.old-words > span { padding: 10px 12px; box-sizing: content-box; background: #000; justify-self: start; }
+
+.reading { display: block; height: 6px; background: repeating-linear-gradient(90deg, var(--field-line) 0 6px, transparent 6px 12px); clip-path: inset(0); position: relative; }
+.reading::after { content: ''; position: absolute; inset: 0 auto 0 0; width: 48px; background: repeating-linear-gradient(90deg, var(--old-blue) 0 6px, #fff 6px 12px); animation: reading 1.6s steps(22) infinite; }
+@keyframes reading { from { transform: translateX(-48px); } to { transform: translateX(312px); } }
+
+.slips { flex: none; }
+.slip { fill: #fff; stroke: #7d8279; stroke-width: 1.5; }
+.slip-mine { fill: var(--action); }
+
+.ph .checks-open { display: flex; align-items: center; gap: 8px; min-height: 44px; margin: -6px -8px; padding: 0 8px; border-radius: 8px; color: var(--ok); font-weight: 580; }
+.checks ol { list-style: none; display: grid; gap: 10px; padding: 10px 0 2px; }
+.checks ol[hidden] { display: none; }
+.checks li { display: grid; grid-template-columns: 20px 1fr; gap: 10px; font-size: 1rem; line-height: 1.25rem; }
+.checks li svg { color: var(--ok); }
+.checks li[data-ok='false'] svg { color: var(--stop); }
+
+/* The answer and Save stay in view while the boxes scroll. Not with very large text: then they would cover the boxes. */
+@container phone (width >= 18rem) { .ph-foot { position: sticky; bottom: 0; z-index: 2; background: #fff; } }
+
+/* On a big screen the phone has room, so the rows open up. */
+@media (min-width: 1200px) and (min-height: 860px) {
+  .row { min-height: 84px; }
+  .row-value { font-size: 1.25rem; line-height: 1.625rem; }
+}
+
+/* Large text: the label goes above its box. */
+@container phone (width < 18rem) {
+  .row { grid-template-columns: minmax(0, 1fr) auto; padding-block: 6px; }
+  .row-label { grid-column: 1 / -1; padding: 4px 0 0; }
+  .row:has(input)::after { left: 20px; }
+  .ph .row-more { padding-left: 0; }
+  .ph .row-pattern { grid-template-columns: auto; }
+  .answer-pair { grid-template-columns: 1fr; }
+  .answer-say { flex-wrap: wrap; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ph *, .ph *::before, .ph *::after { animation: none !important; transition: none !important; }
+  .reading::after { width: 100%; }
+}
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }

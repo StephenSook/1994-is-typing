@@ -1,0 +1,22 @@
+/* The old screen. Its size comes from the letters, so nothing here may stretch it.
+   No clipping on .crt: at pixel ratio 1.5 a browser can place the clip one pixel beside the picture. */
+.crt { position: relative; display: block; background: var(--crt-black, #050607); direction: ltr; contain: size layout style; }
+.crt[data-glass='room'] { background: none; }
+.crt canvas { position: absolute; display: block; image-rendering: pixelated; pointer-events: none; }
+.crt .crt-flat { left: var(--crt-edge, 0); top: var(--crt-edge, 0); transform-origin: 50% 50%; }
+.crt .crt-glass { inset: 0 auto auto 0; }
+.crt:not([data-glass='off']) .crt-flat { visibility: hidden; }
+.crt[data-glass='off'] .crt-glass { display: none; }
+
+/* The same words as real text: for screen readers, for copying, and as the picture when the letters did not load. */
+.crt-words {
+  position: absolute; left: var(--crt-edge, 0); top: var(--crt-edge, 0); right: var(--crt-edge, 0); bottom: var(--crt-edge, 0);
+  margin: 0; overflow: hidden;
+  font: 13.333px/16px 'Courier New', Courier, 'Liberation Mono', monospace; white-space: pre; color: transparent;
+  pointer-events: none; user-select: none;
+}
+.crt-words[data-can-copy] { pointer-events: auto; user-select: text; cursor: text; }
+.crt-words[data-can-copy]::selection { color: #000; background: #ffb84d; }
+.crt[data-letters='none'] .crt-words { color: #d8d8d8; background: var(--crt-black, #050607); z-index: 1; }
+.crt[data-letters='none'] canvas { display: none; }
+.crt-say { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

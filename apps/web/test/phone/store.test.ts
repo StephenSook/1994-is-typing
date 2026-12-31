@@ -32,6 +32,17 @@ it('repeated seq cannot update the job or the clock', () => {
   const first = receive(fresh, { ...saved, seq: 2 }, 10);
   expect(receive(first, { ...undone, seq: 2 }, 20)).toBe(first);
 });
+it('asks for a snapshot when a record arrives ahead of a saved job', () => {
+  const checking = receive(fresh, { ...event('job-checking', 'job'), seq: 2 }, 1);
+  const ahead = receive(checking, { ...event('record-upsert', 'record'), seq: 3, rev: saved.headRev + 1 }, 2);
+  const late = receive(ahead, { ...saved, seq: 4 }, 3);
+  expect(late.needSnapshot).toBe(true);
+  expect(late.headRev).toBe(ahead.headRev);
+  expect(late.jobs.get(add.id)?.state).toBe('checking');
+  const current = receive(late, { ...snapshot, seq: 5, headRev: ahead.headRev, jobs: [saved] }, 4);
+  expect(current.needSnapshot).toBe(false);
+  expect(current.jobs.get(add.id)?.state).toBe('saved');
+});
 it('stale_screen_shows_its_age', () => {
   expect(signalAge(initial(add.shopId), 5)).toBeNull();
   const first = receive(fresh, full, 150);
