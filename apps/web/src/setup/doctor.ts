@@ -1,0 +1,123 @@
+// The start-up doctor. It looks for known troubles in the bytes of a program's folder. It never runs anything, and it says only what it saw.
+import type { Finding } from '../extras/fit/verdict';
+import type { Files, Frame, Rules } from '../learn/rules';
+
+/** What the old computer has for programs: 640 KB without our own printer helper. */
+export const TOP = 640 * 1024 - 16_880;
+/** The most that a program of ours asks for at its start: POS.EXE of the cash register. The test works it out again from the file. */
+export const RUN = 511_050;
+const kb = (bytes: number) => Math.ceil(bytes / 1024);
+
+const latin = new TextDecoder('latin1');
+const base = (path: string) => path.split(/[\\/]/).at(-1)!.toUpperCase();
+const PROGRAM = /\.(EXE|COM|OVL|OVR)$/;
+/** Names of the makers of such keys, as they write them, and plain words for them. */
+const KEY = /(?<![A-Za-z])(HASP|HARDLOCK|Hardlock|SENTINEL|SuperPro|SUPERPRO|DESkey|KEYLOK|[Dd]ongle|DONGLE|[Hh]ardware [Kk]ey|HARDWARE KEY)(?![A-Za-z])/;
+const KEY_FILE = /^(HASP|HARDLOCK|SENTINEL|KEYLOK)/;
+/** The start of the unit CRT of Turbo Pascal 7: not ax, not dx, mov cx 55, div cx. On a fast computer the result has no room, and that is error 200. */
+const CRT = '\xf7\xd0\xf7\xd2\xb9\x37\x00\xf7\xf1';
+const EXTENDER = /DOS\/4GW?|DOS\/16M|DPMI16BI|PMODE\/W|CWSDPMI|Phar Lap/;
+const SERIAL = /(?<![A-Za-z0-9.])COM[1-4](?![A-Za-z0-9])/;
+const PRINTER = /^(DOSPRN|PRN2FILE|PRINTFIL|LPT2FILE)/;
+/** A line of a start file that sends something to the printer itself. */
+const PRINTS = /^\s*@?\s*(PRINT\s|(COPY|TYPE|ECHO)\b.*(>|\s)\s*(PRN|LPT[1-3])\b)/im;
+
+interface Program { name: string; text: string; kind: 'dos' | 'windows' | 'above'; needs: number; packed: boolean }
+
+/** What the head of a program file says about it. */
+function program(name: string, b: Uint8Array): Program {
+  const text = latin.decode(b);
+  const v = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  const it: Program = { name, text, kind: 'dos', needs: b.length + 256, packed: false };
+  if (b.length < 28 || !/^(MZ|ZM)/.test(text)) return it;
+  const [last, pages, head, least] = [v.getUint16(2, true), v.getUint16(4, true), v.getUint16(8, true) * 16, v.getUint16(10, true) * 16];
+  it.needs = pages * 512 - (last ? 512 - last : 0) - head + least + 256;
+  it.packed = /^(LZ09|LZ91)/.test(text.slice(28, 32)) || /PKLITE|UPX!/.test(text.slice(0, 1024));
+  // A new kind of program has a small DOS part in front that only says "not in DOS".
+  const next = b.length >= 64 && v.getUint16(24, true) >= 0x40 ? v.getUint32(60, true) : 0;
+  const mark = next ? text.slice(next, next + 4) : '';
+  if (/^(LE|LX)/.test(mark) || EXTENDER.test(text)) it.kind = 'above';
+  else if (/^(NE|PE\0\0)/.test(mark)) it.kind = 'windows';
+  return it;
+}
+
+/** The first match in any of these files, with the name of the file. */
+function seen(files: { name: string; text: string }[], what: RegExp): string | undefined {
+  for (const { name, text } of files) { const m = what.exec(text); if (m) return `${m[1] ?? m[0]} (${name})`; }
+}
+
+export function examine(files: Files): Finding[] {
+  const all = files.map(([path, bytes]) => ({ name: base(path), bytes }));
+  const programs = all.filter((f) => PROGRAM.test(f.name)).map((f) => program(f.name, f.bytes));
+  const scripts = all.filter((f) => /\.(BAT|CFG|INI|SYS)$/.test(f.name) && f.bytes.length < 256 * 1024).map((f) => ({ name: f.name, text: latin.decode(f.bytes) }));
+  const main = programs.filter((p) => /\.(EXE|COM)$/.test(p.name));
+  const dos = main.filter((p) => p.kind !== 'windows');
+  const out: Finding[] = [];
+  const say = (point: Finding['point'], when: string, values?: Finding['values']) => { out.push({ point, when, values }); };
+
+  // The largest program is most likely the one that people start.
+  const big = dos.toSorted((a, b) => b.needs - a.needs)[0];
+  if (!main.length) say('system', 'none');
+  else if (!big) say('system', 'windows', { what: main[0]!.name });
+  else say('system', big.packed ? 'packed' : 'dos', { what: big.name });
+
+  const above = dos.find((p) => p.kind === 'above');
+  if (above) say('memory', 'above', { what: above.name });
+  else if (big) {
+    const when = big.needs <= RUN ? 'fits' : dos.every((p) => p.needs > TOP) ? 'tooMuch' : 'more';
+    say('memory', when, { what: big.name, n: kb(big.needs), of: kb(RUN) });
+  }
+
+  const key = seen(programs, KEY) ?? all.find((f) => KEY_FILE.test(f.name))?.name;
+  if (key) say('key', 'seen', { what: key });
+  const pascal = dos.find((p) => p.text.includes(CRT));
+  if (pascal) say('error200', 'seen', { what: pascal.name });
+  const serial = seen([...programs, ...scripts], SERIAL);
+  if (serial) say('serial', 'seen', { what: serial });
+  const print = all.find((f) => PRINTER.test(f.name))?.name ?? scripts.find((s) => s.name.endsWith('.BAT') && PRINTS.test(s.text))?.name;
+  if (print) say('print', 'seen', { what: print });
+  return out;
+}
+
+const stem = (path: string) => path.replace(/\.[^.\\/]*$/, '').toUpperCase();
+/** Is this the head of a dBase table? The name does not tell: Alankar calls its tables .TRP. */
+function dbase(b: Uint8Array): boolean {
+  if (b.length < 65 || ![0x03, 0x04, 0x30, 0x43, 0x63, 0x83, 0x8b, 0xcb, 0xf5].includes(b[0]!)) return false;
+  const v = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  const [rows, head, row] = [v.getUint32(4, true), v.getUint16(8, true), v.getUint16(10, true)];
+  return head >= 65 && head <= b.length && row >= 2 && head + rows * row <= b.length + 1 && b[1] !== 0 && b[2]! <= 12 && b[3]! <= 31;
+}
+
+/** Opens each table with the reader that the checker uses too. */
+export function tables(files: Files, rules: Rules): Finding {
+  const found = files.filter(([, b]) => dbase(b));
+  let read = 0;
+  for (const [path, bytes] of found) {
+    // Each table stands alone with its memo file. Together they would be copied once for every table.
+    const memo = files.filter(([p]) => p !== path && stem(p) === stem(path) && /\.(DBT|FPT)$/i.test(p));
+    try {
+      rules.keep('one', 'cp437', [[base(path), bytes], ...memo.map(([p, b]): Files[number] => [base(p), b])]);
+      if (rules.ask('columns', { folder: 'one', file: base(path), row: 1, typed: [] }).columns.length) read++;
+    } catch { /* This one cannot be read, and the count says so. */ }
+    rules.forget('one');
+  }
+  const values = { n: read, of: found.length };
+  return { point: 'files', when: !found.length ? 'other' : read === found.length ? 'dbase' : 'some', values };
+}
+
+/** One saved screen: is it an error that we know, and does it tell its keys? */
+export function screen(lines: string[], rules: Rules): Finding[] {
+  const text = lines.join('\n');
+  const out: Finding[] = [{ point: 'screen', when: 'letters' }];
+  if (/runtime error 200\b/i.test(text)) out.push({ point: 'error200', when: 'said' });
+  if (/(not enough|insufficient|out of) memory|too big to fit in memory|runtime error 203\b/i.test(text)) out.push({ point: 'memory', when: 'said' });
+  const key = KEY.exec(text)?.[1];
+  if (key) out.push({ point: 'key', when: 'seen', values: { what: key } });
+  if (out.length > 1) return out;
+  const cells = Array.from({ length: 25 }, (_, r) => Array.from((lines[r] ?? '').slice(0, 80).padEnd(80), (c) => (c.codePointAt(0)! < 256 ? c.codePointAt(0)! : 63).toString(16).padStart(2, '0')).join('')).join('');
+  const frame: Frame = { rows: 25, cursor: [0, 0], cells, colours: '07'.repeat(2000) };
+  const keys = rules.ask('look', { frame, table: 'cp437' }).keys;
+  const what = [...new Set(keys.map((k) => `${k.key} ${k.word}`.trim()))].slice(0, 4).join(', ');
+  out.push(keys.length ? { point: 'keys', when: 'some', values: { what } } : { point: 'keys', when: 'none' });
+  return out;
+}
