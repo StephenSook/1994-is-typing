@@ -508,7 +508,11 @@ public struct Found: Sendable, Equatable, Identifiable {
     let before = mine[i].last, at = clock.now()
     mine[i].hear(job, at: at)
     guard let newest = mine[i].last else { return }
-    if newest == before { if unwritten.contains(job.id) { write(newest, at) }; return }
+    if newest == before {
+      if unwritten.contains(job.id) { write(newest, at) }
+      if withheld.contains(job.id) { tell(newest) }
+      return
+    }
     write(job, at)
     tell(newest)
   }
@@ -704,7 +708,7 @@ public struct Found: Sendable, Equatable, Identifiable {
     if let live, live.stateVersion >= highest(id) {
       let job = live.believed(for: entry)
       // A book that this phone has not seen can have undone it.
-      if job.state == .saved, page?.needSnapshot != false || link == .ended { return .before(job, entry?.lastAt ?? clock.now()) }
+      if job.state == .saved, page?.needSnapshot != false || link == .ended || live.proof(for: entry, head: page?.headRev) != .good { return .before(job, entry?.lastAt ?? clock.now()) }
       return .now(job)
     }
     if let last = entry?.last, let at = entry?.lastAt { return .before(last, at) }

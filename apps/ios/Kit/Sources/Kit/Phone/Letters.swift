@@ -114,27 +114,3 @@ extension Form {
   /// The rules of the boxes that an entry was written for. Without them only the very same letters agree.
   static func of(_ entry: Entry) -> Form? { sccvCustomer.id == entry.formId && sccvCustomer.version == entry.formVersion ? sccvCustomer : nil }
 }
-
-extension ReceiptView {
-  /// Does the evidence agree with itself, and with the entry that this phone sent? Boxes that the machine filled by itself may stand there too.
-  func agrees(with entry: Entry?) -> Bool {
-    if let entry, entry.kind != kind { return false }
-    guard kind == .add || kind == .edit else { return true }
-    let form = entry.map(Form.of) ?? .sccvCustomer
-    if ReceiptChecks(self, form).rowsRight == false { return false }
-    // For this role some boxes can be taken out. What is left must not speak against itself, and a box that was sent is never one of them.
-    guard hidden || !fields.isEmpty, fields.allSatisfy({ hidden ? !$0.contradicts(form) : $0.proves(form) }) else { return false }
-    guard let entry else { return true }
-    return !entry.send.isEmpty && entry.send.allSatisfy { key, value in fields.contains { $0.key == key && $0.asked.map { same($0, value) } == true && $0.proves(form) } }
-  }
-}
-
-extension JobInSnapshot {
-  /// What may be believed of a job. Saved without evidence that agrees is an open question, and never a success.
-  func believed(for entry: Entry?) -> JobInSnapshot {
-    guard state == .saved, receipt?.agrees(with: entry) != true else { return self }
-    var job = self
-    job.state = .unsure
-    return job
-  }
-}

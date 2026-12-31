@@ -156,7 +156,7 @@ private func newId() -> String { UUID().uuidString.lowercased() }
   }
   @Test(arguments: JobKind.allCases) func receipt_line_comes_from_this_job(_ kind: JobKind) {
     var row = page(.saved).jobs[id]!
-    (row.kind, row.receipt!.kind, row.receipt!.rowsBefore, row.receipt!.rowsAfter) = (kind, kind, 45, 46)
+    (row.kind, row.receipt!.kind, row.receipt!.rowsBefore, row.receipt!.rowsAfter) = (kind, kind, 45, kind == .add ? 46 : 45)
     let head = row.receipt!.rev
     #expect(says(shot { $0.headRev = head; $0.jobs = [row] }, id).line == (kind == .add ? .init(kind: kind, added: 1, unchanged: 45) : .init(kind: kind)))
     row.receipt!.jobId = newId()
