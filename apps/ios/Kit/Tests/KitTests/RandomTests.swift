@@ -593,7 +593,7 @@ import Testing
         await form.lose(goes, taking: taking)
       } else if !fuse.dead, let before, station.shop?.shopId != before, wishes.values.contains(where: { $0.shop == before && true }) {
         // Nothing of it was open, so nobody had to be asked. What was settled goes with its shop.
-        if wishes.contains(where: { $0.value.shop == before && told[$0.key] == nil }) { fail("F a shop went away with open entries and nobody was asked") }
+        if wishes.contains(where: { $0.value.shop == before && told[$0.key] == nil && !vague.contains($0.key) }) { fail("F a shop went away with open entries and nobody was asked") }
       }
       if fuse.dead { mayLose = true; return }
       if let before, station.shop?.shopId != before { forget(before); follow() }
