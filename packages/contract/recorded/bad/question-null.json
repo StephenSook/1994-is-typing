@@ -1,0 +1,11 @@
+{
+  "schema": "KeyStep",
+  "value": {
+    "press": {
+      "key": "Enter"
+    },
+    "waitFor": "Sim",
+    "line": null
+  },
+  "why": "a present line must be an object"
+}

@@ -141,7 +141,13 @@
       "press": {
         "key": "Enter"
       },
-      "waitFor": "Confirma Inclusão"
+      "waitFor": "Confirma Inclusão",
+      "line": {
+        "row": 22,
+        "col": 2,
+        "width": 77,
+        "text": "Confirma Inclusão ? SimNao"
+      }
     }
   ],
   "leaveKeys": [

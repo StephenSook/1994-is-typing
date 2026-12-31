@@ -1,0 +1,9 @@
+{
+  "schema": "KeyStep",
+  "value": {
+    "press": { "key": "Enter" },
+    "waitFor": "Keep",
+    "line": { "row": 12, "col": 2, "width": 50, "text": "Keep\u0085entry?" }
+  },
+  "why": "a next-line character splits the question"
+}
