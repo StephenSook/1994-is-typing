@@ -3,7 +3,7 @@
 //! A number is compared as a number and a text as text, and the column says which one it is. For a new record the rule is
 //! stricter: its key may not even look like another one, because nobody could say later which of the two is meant.
 use crate::{Reason, reason, values};
-use contract::{Column, FormMap, Row, Table};
+use contract::{Column, FormMap, Row, RowChange, Table};
 use std::collections::BTreeSet;
 
 pub fn column<'a>(t: &'a Table, name: &str) -> Result<&'a Column, Reason> {
@@ -63,10 +63,33 @@ pub fn is_new(before: &Table, map: &FormMap, c: &Column, new: &Row) -> Result<()
         return Err(reason("key", &before.file, "another record occupies this row"));
     }
     let raw = new.values.get(&c.name).ok_or_else(|| reason("key", &before.file, "the new key cannot be read"))?;
-    let as_written = !is_number(c) || values::plain_number(raw, c.places);
-    let same_bytes = values::stored(c, map, raw).is_none_or(|(_, whole)| new.bytes.get(&c.name) == Some(&text::raw_hex(&whole)));
-    if !as_written || !same_bytes {
-        return Err(reason("key", &before.file, "the new key is not written as the program writes it"));
+    if !as_written(c, map, raw, new.bytes.get(&c.name)) {
+        return Err(reason("key", &before.file, NOT_AS_WRITTEN));
+    }
+    Ok(())
+}
+
+const NOT_AS_WRITTEN: &str = "the new key is not written as the program writes it";
+
+fn as_written(c: &Column, map: &FormMap, raw: &str, bytes: Option<&String>) -> bool {
+    (!is_number(c) || values::plain_number(raw, c.places))
+        && values::stored(c, map, raw).is_none_or(|(_, whole)| bytes == Some(&text::raw_hex(&whole)))
+}
+
+/// A number that a job about the whole book brings into the key column. At the desk the program wrote it, so it has the
+/// shape the program gives it. A book from outside may be older than the program, but its new keys must be numbers.
+/// A key that was there before with the same bytes stays as it is.
+pub fn brought(c: &Column, map: &FormMap, at_desk: bool, change: &RowChange) -> Result<(), Reason> {
+    let bytes = change.after_bytes.as_ref().and_then(|b| b.get(&c.name));
+    if !is_number(c) || change.before_bytes.as_ref().is_some_and(|b| b.get(&c.name) == bytes) {
+        return Ok(());
+    }
+    let raw = change.after.as_ref().and_then(|v| v.get(&c.name)).map_or("", String::as_str);
+    if number(raw).is_none() {
+        return Err(reason("key", &change.file, "a new key is not a number"));
+    }
+    if at_desk && !as_written(c, map, raw, bytes) {
+        return Err(reason("key", &change.file, NOT_AS_WRITTEN));
     }
     Ok(())
 }

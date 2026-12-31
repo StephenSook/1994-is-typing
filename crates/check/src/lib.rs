@@ -140,10 +140,18 @@ fn verify(i: &Input, parent: &BookSource, new: &BookSource, target: Option<&File
         }
     }
     // A restore gives back bytes that were accepted once.
+    let desk = job.kind() == JobKind::Desk;
     if bulk && job.kind() != JobKind::Restore {
+        if let Some(r) = book::whole_book(desk.then_some(&before), &after).first() {
+            return Err(reason("side", &r.file, &r.why));
+        }
         for (table, spec) in before.tables.iter().zip(&parent.tables) {
             let added = row_changes.added.iter().filter(|r| r.file == table.file).map(|r| r.key.as_str());
-            keys::distinct(table, keys::column(table, &spec.key_column)?, added)?;
+            let key = keys::column(table, &spec.key_column)?;
+            keys::distinct(table, key, added)?;
+            for change in row_changes.added.iter().chain(&row_changes.changed).filter(|r| r.file == table.file) {
+                keys::brought(key, map, desk, change)?;
+            }
         }
     }
     let unchanged = diff.rows_before.saturating_sub((row_changes.changed.len() + row_changes.deleted.len()) as u32);

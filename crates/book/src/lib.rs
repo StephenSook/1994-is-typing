@@ -7,7 +7,7 @@ mod compare;
 mod field;
 pub mod ntx;
 mod regions;
-pub use compare::compare;
+pub use compare::{compare, whole_book};
 // The format crates depend on book. Compile their readers once here so the
 // dispatcher can use both without adding a dependency in the other direction.
 #[path = "../../dbf/src/reader.rs"]

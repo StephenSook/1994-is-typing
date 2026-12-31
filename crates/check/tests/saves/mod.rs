@@ -1,6 +1,6 @@
 //! Replay just the changed ranges of the captured files on the clean books.
 //! Both hashes and the expected field bytes came from the captures, independently of the reader.
-use check::{Input, book_sha};
+use check::{Input, book_sha, check};
 use contract::{BookSource, ProgramManifest, Vals};
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -84,8 +84,9 @@ pub fn edited() -> (Input, BookSource, BookSource) {
 /// The saved record of a capture gets other words in one box.
 pub fn edit_of(id: &str, field: &str, old: &str, new: &str) -> (Input, BookSource, BookSource) {
     let (add, _, parent) = replay(id);
+    let program = id.split_once('-').map_or(id, |(program, _)| program);
     let form: serde_json::Value =
-        serde_json::from_str(&fs::read_to_string(format!("../../programs/{id}/form.json")).expect("form file")).expect("form");
+        serde_json::from_str(&fs::read_to_string(format!("../../programs/{program}/form.json")).expect("form file")).expect("form");
     let fields: Vec<contract::Field> = serde_json::from_value(form["fields"].clone()).expect("fields");
     let book = book::read_book(&parent).expect("parent");
     let key = serde_json::to_value(&add.draft).expect("draft")["fileRowKey"].as_str().expect("key").to_owned();
@@ -97,10 +98,13 @@ pub fn edit_of(id: &str, field: &str, old: &str, new: &str) -> (Input, BookSourc
         .collect();
     let mut after = parent.clone();
     let data = after.files.get_mut(&add.map.file).expect("table");
-    let at = data.windows(old.len()).rposition(|w| w == old.as_bytes()).expect("address");
-    data[at..at + new.len()].copy_from_slice(new.as_bytes());
+    let table = text::Table::by_name(&add.map.text.storage.table).expect("letters");
+    let stored = |words: &str| words.chars().map(|c| table.byte(c).expect("letter")).collect::<Vec<u8>>();
+    let (was, now) = (stored(old), stored(new));
+    let at = data.windows(was.len()).rposition(|w| w == was).expect("address");
+    data[at..at + now.len()].copy_from_slice(&now);
     let mut i = serde_json::to_value(&add).expect("input");
-    let bytes: String = new.bytes().map(|b| format!("{b:02x}")).collect();
+    let bytes = text::raw_hex(&now);
     i["fields"] = form["fields"].clone();
     i["rowVersion"] = 1.into();
     i["parentSha"] = book_sha(&parent.files).into();
@@ -125,4 +129,28 @@ pub fn edit_of(id: &str, field: &str, old: &str, new: &str) -> (Input, BookSourc
         d.insert(k.into(), serde_json::json!({ field: bytes }));
     }
     (serde_json::from_value(i).expect("edit"), parent, after)
+}
+
+/// A job about the whole book, with the rows that changed: first the new ones, then the ones that are gone.
+#[allow(dead_code)]
+pub fn whole_book(kind: &str, input: &Input, before: &BookSource, after: &BookSource, keys: &[&str]) -> Result<(), &'static str> {
+    let mut i = serde_json::to_value(input).expect("input");
+    let sha = book_sha(&after.files);
+    let others: Vec<_> = after.files.iter().filter(|(n, b)| **n != input.map.file && before.files[*n] != **b).map(|(n, _)| n).collect();
+    let job = i["job"].as_object_mut().expect("job");
+    job.retain(|k, _| ["id", "deviceId", "shopId", "place", "placeVersion"].contains(&k.as_str()));
+    let version = job["placeVersion"].as_u64().expect("version");
+    let more = if kind == "desk" { json!({"sessionId": "visit"}) } else { json!({"uploadSha": sha, "expectedHead": 0}) };
+    job.extend(more.as_object().expect("object").clone());
+    job.insert("kind".into(), kind.into());
+    let mut draft = json!({
+        "kind": kind, "jobId": job["id"], "place": job["place"], "parentRev": 0, "ms": 1,
+        "sha": sha, "otherFilesChanged": others, "changedRowKeys": keys
+    });
+    if kind == "import" {
+        draft["newPlaceVersion"] = (version + 1).into();
+    }
+    i["draft"] = draft;
+    i["parentSha"] = book_sha(&before.files).into();
+    check(&serde_json::from_value(i).expect("input"), before, after, None).map(drop).map_err(|e| e[0].code)
 }

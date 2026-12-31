@@ -120,6 +120,12 @@ pub fn holds_what_was_asked(real: &Input, i: &Input, old: &BookSource, new: &Boo
     if b.len() != a.len() + more * width || dbf && (number(&b[4..8]) != rows + more || b.last() != a.last()) {
         return no("size");
     }
+    if dbf && a[1..4] != b[1..4] {
+        let last = [31, if b[1] % 4 == 0 { 29 } else { 28 }, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+        if !(1..=12).contains(&b[2]) || b[3] == 0 || b[3] > last[usize::from(b[2]) - 1] {
+            return no("the day of the header");
+        }
+    }
     let row = |d: &[u8], n: usize| d[start + n * width..start + (n + 1) * width].to_vec();
     let differs: Vec<usize> = (0..rows).filter(|&n| row(a, n) != row(b, n)).collect();
     let place = match (&differs[..], more) {
