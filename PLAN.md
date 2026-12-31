@@ -142,7 +142,7 @@ Each one answers a question we'd otherwise guess. Results go in `docs/spikes/<id
 | 2d | Does our script work on a program it never saw? | `spikes/2d/` | Claude | ⬜ | 2a | One record saved with start-up keys only | By Sun Jan 3. The first result is kept forever |
 | 2e | Do the access rules hold on the live Data API? | `spikes/2e/` | Claude with **Deem** | 🟡 | 1 | Every table and function, for every role, refuses what it should. A guest works with sign-in off | Own schema, never `migrations/`. Started Wed Dec 30, 11:08 PM EST. |
 | 2f | Do the save rules hold in every order of events? | `spec/` | Claude, **Deem** reads it | ✅ | n/a | Designs A, B and C fail with a trace. E passes | TLA+. Done Wed Dec 30, 11:08 PM EST: A, B, C and D fail with a trace, E passes. docs/spikes/2f.md. |
-| 2g | Does one checker give the same answer in both places? | `spikes/2g/`, `crates/` | Claude | ⬜ | 3 | Same answer native and as WebAssembly on every saved file | Needed before the first live save |
+| 2g | Does one checker give the same answer in both places? | `spikes/2g/`, `crates/` | Claude | 🟡 | 3 | Same answer native and as WebAssembly on every saved file | Needed before the first live save. Started Wed Dec 30, 11:14 PM EST. |
 | 2h | Can we catch what the old program prints? | `spikes/2h/` | Claude | 🟡 | 2a | One real bill's text in a file, from a normal print | If not, the printed bill is cut. Started Wed Dec 30, 11:08 PM EST. |
 
 ### Phase 2: the core loop (Thu Dec 31 to Wed Jan 6)
@@ -181,8 +181,8 @@ Each one answers a question we'd otherwise guess. Results go in `docs/spikes/<id
 |---|---|---|---|---|---|---|---|
 | W1 | Letter tables that are proven | `crates/text/` | Claude | ✅ | 1 | A wrong table is not saved. "Descrição" shows right on the old screen | Core. By Sun Jan 3. Done Wed Dec 30, 11:08 PM EST: 24 tables, each checked against two outside lists. |
 | W2 | Find a program's letter table | `crates/finder/src/table.rs` | Claude | ⬜ | W1, 14 | Two programs from Brazil, two different tables, both found |  |
-| W3 | The phone in 20 languages, every US state and time zone | `apps/web/src/words/` | **Stephen** | ⬜ | 1, 9 | CI fails on a word outside the list. Three languages fill one 1994 book |  |
-| W4 | Right to left | `crates/text/src/order.rs`, phone layout | **Stephen**, Claude the Rust half | ⬜ | W1, W3 | The phone turns around. The old screen never does |  |
+| W3 | The phone in 20 languages, every US state and time zone | `apps/web/src/words/` | **Stephen** | 🟡 | 1, 9 | CI fails on a word outside the list. Three languages fill one 1994 book | Started Wed Dec 30, 11:19 PM EST. |
+| W4 | Right to left | `crates/text/src/order.rs`, phone layout | **Stephen**, Claude the Rust half | 🟡 | W1, W3 | The phone turns around. The old screen never does | Started Wed Dec 30, 11:19 PM EST. |
 | W5 | Real old programs from other countries | `programs/` | Claude | ⬜ | W1, 6 | 5 of 5 records per language: typed, seen, stored, reopened |  |
 | W6 | **Machines near the shop** | `functions/template.yaml`, `docs/regions.md` | **Deem** | ⬜ | 8b | One real checked save in each region we name |  |
 | W7 | Japanese, one test | `docs/spikes/cjk.md` | Claude | ⬜ | Gate B | One line read, one word typed. If not, the page says so |  |
@@ -207,7 +207,7 @@ They never take time from 7a, 11a or 13.
 | # | Task | File(s) | Owner | Status | Deps | Accept | Notes |
 |---|---|---|---|---|---|---|---|
 | M1 | Six one-hour phone tests | `spikes/mobile/` | **Stephen** | ⬜ | H7 | The pass marks in `docs/plan/MOBILE.md` |  |
-| M2 | The camera reader and the shared Rust core | `crates/eye/`, `crates/mobile/` | Claude | ⬜ | 3, 6 | All 2,000 letters right on saved photos. Glare gives "not sure", never a guess |  |
+| M2 | The camera reader and the shared Rust core | `crates/eye/`, `crates/mobile/` | Claude | 🟡 | 3, 6 | All 2,000 letters right on saved photos. Glare gives "not sure", never a guess | Started Wed Dec 30, 11:19 PM EST. |
 | M3 | iPhone app | `apps/ios/` | **Stephen** | ⬜ | 1, H7, H8 | Sign in, fill, scan, send later, lock screen |  |
 | M4 | Android app | `apps/android/` | **Stephen** | ⬜ | 1, H8 | The same, as a signed file on GitHub Releases |  |
 | M5 | Type on a real old computer, and the keyboard bridge | `bridge/`, both apps | **Stephen** | ⬜ | M1, M2, H9 | 20 of 20 records right. Says "Read back on the screen", never Saved |  |
@@ -229,7 +229,7 @@ They never take time from 7a, 11a or 13.
 
 | # | What | Who | By | Status |
 |---|---|---|---|---|
-| H1 | Accept the GitHub invite to this repo | **Deem** | Thu Dec 31 | ⬜ |
+| H1 | Accept the GitHub invite to this repo | **Deem** | Thu Dec 31 | ✅ |
 | H2 | Start the project on Builder Center and invite Deem there. Only the project lead can edit it | **Stephen** | Thu Dec 31 | ⬜ |
 | H3 | Accept that Builder Center invite. Your profile has to match your real age, country and job | **Deem** | Fri Jan 1 | ⬜ |
 | H4 | AWS access for Deem: his own login with two-step sign-in, only for this project | **Stephen** makes it, **Deem** turns on two-step | Thu Dec 31 | ⬜ |
