@@ -38,6 +38,8 @@ import Observation
   @ObservationIgnored private let numbers: JobNumbers
   @ObservationIgnored private var turn = 0
   @ObservationIgnored private var posting = false
+  /// Entries whose words are being sent once more. Each takes its place before the shop is asked, so a second tap finds it taken.
+  @ObservationIgnored private var retrying: Set<String> = []
   /// Steps under way that take the words out of the form. A draft that is written in the middle of one would bring the words back later.
   @ObservationIgnored private var taking = 0
   @ObservationIgnored private var waits: [CheckedContinuation<Void, Never>] = []
@@ -213,7 +215,8 @@ import Observation
   }
   /// The same words under a new number. The shop is asked first. When it knows the number, the person has to say that they want it twice.
   public func tryAgain() async {
-    guard let entry, entry.mayChange else { return }
+    guard let entry, entry.mayChange, retrying.insert(entry.id).inserted else { return }
+    defer { retrying.remove(entry.id) }
     await run {
       if try await self.station.isThere(entry.id) {
         // The answer can have settled it. Then there is nothing to try again.
@@ -226,7 +229,8 @@ import Observation
   }
   /// The person saw the warning.
   public func typeTwice(_ id: String) async {
-    guard let entry, entry.id == id, entry.mayChange, [.unsure, .set_aside].contains(station.said(id).status.name) else { return }
+    guard let entry, entry.id == id, entry.mayChange, [.unsure, .set_aside].contains(station.said(id).status.name), retrying.insert(id).inserted else { return }
+    defer { retrying.remove(id) }
     mayDouble = false
     await again(entry)
   }
