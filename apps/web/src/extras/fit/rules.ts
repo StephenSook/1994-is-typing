@@ -53,6 +53,7 @@ export const RULES: readonly Rule[] = [
 
   { point: 'files', when: 'dbase', mark: 'works', why: 'wDbase', from: from('docs/spikes/2d.md', 'all four are dBase programs with text screens') },
   { point: 'files', when: 'some', mark: 'partly', why: 'wSome', from: from(COUNTRIES, 'Our checker reads tables with rows of one size only.') },
+  { point: 'files', when: 'damaged', mark: 'partly', why: 'wDamaged', from: from('programs/fluxo/SOURCE.md', '`IMPRESS.DBF` has a broken third row since we got it. Our reader refuses that file.') },
   { point: 'files', when: 'other', mark: 'partly', why: 'wLayout', from: from(LEARNER, 'It does not make up the layout of a file that is not dBase.') },
   { point: 'files', when: 'unread', mark: 'notTried', why: 'wNoFolder', from: from(LEARNER, 'It does not make up the layout of a file that is not dBase.') },
 

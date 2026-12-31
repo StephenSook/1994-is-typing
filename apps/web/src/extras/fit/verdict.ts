@@ -30,7 +30,7 @@ export function weigh(answers: Answers, folder?: Finding[], screen?: Finding[]):
     return [rowOf({ point, when: point === 'letters' ? LETTERS[when as Letters] : when })];
   });
   const at = (point: Point) => found.filter((f) => f.point === point);
-  points.push(rowOf(at('files')[0] ?? { point: 'files', when: 'unread' }), ...at('keys').map(rowOf));
+  points.push(...(at('files').length ? at('files') : [{ point: 'files' as const, when: 'unread' }]).map(rowOf), ...at('keys').map(rowOf));
 
   // The person says yes: then the line above says it all, and a trace of it in the files adds nothing.
   const doctor = DOCTOR.flatMap((point) => (point === 'key' && said.key === 'yes' ? [] : at(point).map(rowOf)));

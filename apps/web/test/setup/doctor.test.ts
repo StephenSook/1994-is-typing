@@ -5,20 +5,27 @@ import { resolve } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { readScreen } from '../../src/extras/fit/screen';
-import { examine, RUN, screen, tables, TOP } from '../../src/setup/doctor';
+import { read_book, default as startChecker } from '../../src/local/checker/web.js';
+import { examine, open, RUN, screen, tables as sort, TOP, troubleWith } from '../../src/setup/doctor';
 import { loadRules, type Files, type Rules } from '../../src/learn/rules';
 
 const web = resolve(import.meta.dirname, '../..');
 const programs = resolve(web, '../../programs');
 let rules: Rules;
-beforeAll(async () => { rules = await loadRules(await WebAssembly.compile(new Uint8Array(gunzipSync(readFileSync(resolve(web, 'src/learn/rules/watch_bg.wasm.pack')))))); });
+const compile = (pack: string) => WebAssembly.compile(new Uint8Array(gunzipSync(readFileSync(resolve(web, pack)))));
+beforeAll(async () => {
+  rules = await loadRules(await compile('src/learn/rules/watch_bg.wasm.pack'));
+  await startChecker({ module_or_path: await compile('src/local/checker/web_bg.wasm.pack') });
+});
+/** As the worker does it. */
+const tables = (files: Files, by = rules) => sort(open(files, by), (one) => troubleWith(read_book, one));
 
 const bytes = (text: string) => Uint8Array.from(text, (c) => c.charCodeAt(0));
 const real = (id: string): Files => ['files', 'book'].flatMap((part) => {
   const folder = resolve(programs, id, part);
   return existsSync(folder) ? readdirSync(folder).map((name): Files[number] => [`${id}/${name}`, new Uint8Array(readFileSync(resolve(folder, name)))]) : [];
 });
-const says = (files: Files) => Object.fromEntries([tables(files, rules), ...examine(files)].map((f) => [f.point, `${f.when} ${f.values?.what ?? ''}`.trim()]));
+const says = (files: Files) => Object.fromEntries([...tables(files), ...examine(files)].map((f) => [f.point, `${f.when} ${f.values?.what ?? ''}`.trim()]));
 
 /** A program file with a true head. `needs` is what it asks for, in bytes. */
 function exe({ needs = 100_000, body = '', next = '' } = {}): Uint8Array {
@@ -39,9 +46,9 @@ describe('the five programs that we ran', () => {
     expect(says(real('sccv'))).toEqual({ files: 'dbase', system: 'dos SCCV.EXE', memory: 'fits SCCV.EXE' });
     expect(says(real('alankar'))).toEqual({ files: 'dbase', system: 'dos ALANKAR.EXE', memory: 'fits ALANKAR.EXE' });
     expect(says(real('camera3'))).toEqual({ files: 'dbase', system: 'dos CAM3.EXE', memory: 'fits CAM3.EXE' });
-    // Our reader does not open one of its tables, IMPRESS.DBF.
-    expect(says(real('fluxo'))).toEqual({ files: 'some', system: 'dos FCAIXA.EXE', memory: 'fits FCAIXA.EXE' });
-    expect(tables(real('fluxo'), rules).values).toEqual({ n: 6, of: 7 });
+    // The third row of this table is broken since we got it: programs/fluxo/SOURCE.md.
+    expect(says(real('fluxo'))).toEqual({ files: 'damaged IMPRESS.DBF', system: 'dos FCAIXA.EXE', memory: 'fits FCAIXA.EXE' });
+    expect(tables(real('fluxo'))).toEqual([{ point: 'files', when: 'damaged', values: { n: 6, of: 7, what: 'IMPRESS.DBF' } }]);
   });
   it('sees the serial port and the own files of the cash register', () => {
     expect(says(real('dhpos'))).toMatchObject({ files: 'other', system: 'dos POS.EXE', memory: 'fits POS.EXE', serial: expect.stringMatching(/^seen COM1 \(\w+\.EXE\)$/) as string });
@@ -51,6 +58,51 @@ describe('the five programs that we ran', () => {
     const b = readFileSync(resolve(programs, 'dhpos/files', start));
     const last = b.readUInt16LE(2);
     expect(RUN).toBe(b.readUInt16LE(4) * 512 - (last && 512 - last) - b.readUInt16LE(8) * 16 + b.readUInt16LE(10) * 16 + 256);
+  });
+});
+
+describe('a table that our reader does not open', () => {
+  const impress = real('fluxo').find(([n]) => n.endsWith('IMPRESS.DBF'))![1];
+  const change = (at: number, ...to: number[]) => { const b = impress.slice(); b.set(to, at); return b; };
+  /** The same table with its broken mark repaired. Nothing else is wrong with it. */
+  const whole = change(161 + 2 * 72, 0x20);
+
+  it('IMPRESS.DBF is damaged in one byte: the end mark of a file stands where row 3 has its own mark', () => {
+    expect(impress[161 + 2 * 72]).toBe(0x1a);
+    expect(tables([['A.DBF', whole]])).toEqual([{ point: 'files', when: 'dbase', values: { n: 1 } }]);
+  });
+  it('tells damage from another kind of table, and can say both', () => {
+    const [cut, kind, field] = [whole.slice(0, 300), whole.slice(), whole.slice()];
+    kind[0] = 0x30; // Visual FoxPro
+    field[43] = 0x54; // a field with date and time
+    const when = (b: Uint8Array) => tables([['A.DBF', b]])[0]!.when;
+    expect(when(kind)).toBe('some');
+    expect(when(field)).toBe('some');
+    expect(when(impress)).toBe('damaged');
+    // A table that is cut short does not even look like one, so it is not counted.
+    expect(when(cut)).toBe('other');
+    expect(tables([['A.DBF', whole], ['B.DBF', impress], ['C.DBF', kind]])).toEqual([
+      { point: 'files', when: 'damaged', values: { n: 1, of: 3, what: 'B.DBF' } }, { point: 'files', when: 'some', values: { n: 1, of: 3, what: 'C.DBF' } },
+    ]);
+  });
+  it('an empty table is no trouble', () => {
+    const empty = new Uint8Array([...whole.slice(0, 161), 0x1a]);
+    empty.set([0, 0, 0, 0], 4);
+    expect(tables([['A.DBF', empty]])).toEqual([{ point: 'files', when: 'dbase', values: { n: 1 } }]);
+  });
+  it('a table without its memo file is not whole', () => {
+    const memo = whole.slice();
+    memo[0] = 0x83;
+    memo[107] = 0x4d; memo[112] = 10; // the third field is a memo now, 20 letters shorter
+    new DataView(memo.buffer).setUint16(10, 52, true);
+    for (let row = 0; row < 3; row++) memo.set(bytes(' 1EPSON     ' + '1'.padStart(10) + ' '.repeat(30)), 161 + row * 52);
+    const one: Files = [['A.DBF', memo.slice(0, 161 + 3 * 52)]];
+    let said = '';
+    expect(troubleWith((meta, all) => (said = read_book(meta, all)), one)).toBe('damaged');
+    expect(said).toContain('"code":"missing"');
+  });
+  it('names three at most', () => {
+    expect(tables(['A', 'B', 'C', 'D'].map((n) => [`${n}.DBF`, impress]))[0]!.values).toEqual({ n: 0, of: 4, what: 'A.DBF, B.DBF, C.DBF, ...' });
   });
 });
 
@@ -98,10 +150,10 @@ describe('known troubles', () => {
     new DataView(lying.buffer).setUint32(4, 0xffffffff, true);
     for (const b of [new Uint8Array(0), bytes('MZ'), exe().slice(0, 27), table.slice(0, 40), table.slice(0, 400), lying]) {
       expect(() => examine([['A.EXE', b]])).not.toThrow();
-      expect(tables([['A.DBF', b]], rules).when).not.toBe('dbase');
+      expect(tables([['A.DBF', b]])[0]!.when).not.toBe('dbase');
     }
     // After all that, the reader still reads.
-    expect(tables(real('sccv'), rules).when).toBe('dbase');
+    expect(tables(real('sccv'))).toEqual([{ point: 'files', when: 'dbase', values: { n: 23 } }]);
   });
   it('reads a folder near the limit in good time', () => {
     const table = real('sccv').find(([n]) => n.endsWith('CVBCLIEN.DBF'))![1];
@@ -113,7 +165,7 @@ describe('known troubles', () => {
     big[big.length - 1] = 0x1a;
     new DataView(big.buffer).setUint32(4, rows, true);
     const from = performance.now();
-    expect(tables([['A.DBF', big], ['B.DBF', big]], rules)).toMatchObject({ when: 'dbase', values: { n: 2 } });
+    expect(tables([['A.DBF', big], ['B.DBF', big]])).toMatchObject([{ when: 'dbase', values: { n: 2 } }]);
     expect(performance.now() - from).toBeLessThan(20_000);
   }, 40_000);
 });

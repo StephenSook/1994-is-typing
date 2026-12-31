@@ -88,21 +88,56 @@ function dbase(b: Uint8Array): boolean {
   return head >= 65 && head <= b.length && row >= 2 && head + rows * row <= b.length + 1 && b[1] !== 0 && b[2]! <= 12 && b[3]! <= 31;
 }
 
+/** The dBase tables of a folder, and each one that our reader would not open, with its memo file. */
+export interface Tables { of: number; refused: Files[] }
+/** What the checker's reader says about one table. `undefined`: nothing is wrong with it. */
+export type Trouble = 'some' | 'damaged' | undefined;
+
 /** Opens each table with the reader that the checker uses too. */
-export function tables(files: Files, rules: Rules): Finding {
+export function open(files: Files, rules: Rules): Tables {
   const found = files.filter(([, b]) => dbase(b));
-  let read = 0;
+  const refused: Files[] = [];
   for (const [path, bytes] of found) {
     // Each table stands alone with its memo file. Together they would be copied once for every table.
     const memo = files.filter(([p]) => p !== path && stem(p) === stem(path) && /\.(DBT|FPT)$/i.test(p));
+    const one: Files = [[base(path), bytes], ...memo.map(([p, b]): Files[number] => [base(p), b])];
     try {
-      rules.keep('one', 'cp437', [[base(path), bytes], ...memo.map(([p, b]): Files[number] => [base(p), b])]);
-      if (rules.ask('columns', { folder: 'one', file: base(path), row: 1, typed: [] }).columns.length) read++;
-    } catch { /* This one cannot be read, and the count says so. */ }
+      rules.keep('one', 'cp437', one);
+      rules.ask('columns', { folder: 'one', file: one[0]![0], row: 1, typed: [] });
+    } catch { refused.push(one); }
     rules.forget('one');
   }
-  const values = { n: read, of: found.length };
-  return { point: 'files', when: !found.length ? 'other' : read === found.length ? 'dbase' : 'some', values };
+  return { of: found.length, refused };
+}
+
+/** Which tables can be read, and what the reader has against the others. An empty table is refused above, because it has no row 1, and is fine here. */
+export function tables({ of, refused }: Tables, trouble: (one: Files) => Trouble): Finding[] {
+  if (!of) return [{ point: 'files', when: 'other' }];
+  const bad = refused.map((one) => ({ name: one[0]![0], when: trouble(one) })).filter((b) => b.when);
+  const n = of - bad.length;
+  if (!bad.length) return [{ point: 'files', when: 'dbase', values: { n } }];
+  return (['damaged', 'some'] as const).flatMap((when): Finding[] => {
+    const names = bad.filter((b) => b.when === when).map((b) => b.name);
+    // A long list would push the rest off the printed page.
+    const what = names.slice(0, 3).join(', ') + (names.length > 3 ? ', ...' : '');
+    return names.length ? [{ point: 'files', when, values: { n, of, what } }] : [];
+  });
+}
+
+/** Asks the checker's own reader (crates/dbf) why it refuses a table. Its codes are those of FileProblem in the contract. */
+export function troubleWith(readBook: (meta: string, bytes: Uint8Array) => string, one: Files): Trouble {
+  const [file, table] = one[0]!;
+  const end = table.indexOf(0, 32);
+  const meta = {
+    storageTable: 'cp437', files: one.map(([name, b]) => [name, b.length]),
+    tables: [{ file, reader: 'dbf', keyColumn: latin.decode(table.subarray(32, Math.min(43, end < 0 ? 43 : end))).trimEnd() }],
+  };
+  const all = new Uint8Array(one.reduce((n, [, b]) => n + b.length, 0));
+  one.reduce((at, [, b]) => { all.set(b, at); return at + b.length; }, 0);
+  const { Err: no } = JSON.parse(readBook(JSON.stringify(meta), all)) as { Err?: { code: string; at?: number } };
+  if (!no) return undefined;
+  // Byte 0 tells the kind of table. A field or a memo of a kind that we do not know is no damage either.
+  return no.code === 'unknown_type' || (no.code === 'bad_header' && no.at === 0) ? 'some' : 'damaged';
 }
 
 /** One saved screen: is it an error that we know, and does it tell its keys? */

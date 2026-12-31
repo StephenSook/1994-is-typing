@@ -24,7 +24,7 @@ describe('the table', () => {
     'pcs one': 'works', 'pcs several': 'leave', 'pcs unsure': 'limits', 'own bought': 'works', 'own free': 'works', 'own rent': 'leave', 'own unsure': 'limits',
     'job add': 'works', 'job change': 'limits', 'years no': 'works', 'years yes': 'limits', 'years unsure': 'limits',
     'letters en': 'works', 'letters pt': 'works', 'letters de': 'works', 'letters nl': 'works', 'letters stored': 'limits', 'letters rtl': 'limits', 'letters other': 'limits',
-    'files dbase': 'works', 'files some': 'limits', 'files other': 'limits', 'files unread': 'limits', 'keys some': 'works', 'keys none': 'limits',
+    'files dbase': 'works', 'files some': 'limits', 'files damaged': 'limits', 'files other': 'limits', 'files unread': 'limits', 'keys some': 'works', 'keys none': 'limits',
     'system dos': 'works', 'system windows': 'leave', 'system none': 'limits', 'system packed': 'limits', 'error200 seen': 'limits', 'error200 said': 'limits',
     'memory fits': 'works', 'memory more': 'limits', 'memory tooMuch': 'leave', 'memory above': 'limits', 'memory said': 'limits', 'serial seen': 'limits', 'print seen': 'limits',
   };
@@ -76,6 +76,10 @@ describe('the answer', () => {
       expect(points[0]!.rule.point).toBe('own');
       expect(verdict).toBe('works');
     }
+  });
+  it('shows damaged tables and tables of another kind as two lines', () => {
+    const both: Finding[] = ['damaged', 'some'].map((when) => ({ point: 'files', when, values: { n: 1, of: 3, what: 'A.DBF' } }));
+    expect(weigh(good, [...clean.filter((f) => f.point !== 'files'), ...both]).points.filter((r) => r.rule.point === 'files')).toHaveLength(2);
   });
   it('names each trouble it did not see', () => { expect(weigh(good, clean).notSeen).toEqual(DOCTOR.filter((p: Point) => p !== 'system' && p !== 'memory')); });
 });
