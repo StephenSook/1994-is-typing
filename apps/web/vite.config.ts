@@ -2,10 +2,11 @@ import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vitest/config';
 import { firstRoom } from './first-room.ts';
 import { withPolicy } from './policy.ts';
+import { withProof } from './src/proof/build.ts';
 
 const commit = process.env.COMMIT_ID ?? 'local';
 
-export default defineConfig({
+export default withProof(defineConfig({
   plugins: [
     react(),
     { name: 'commit', transformIndexHtml: (html) => html.replace('%COMMIT%', commit).replace('%ROOM%', firstRoom()) },
@@ -16,4 +17,4 @@ export default defineConfig({
   // Without the preload helper for very old browsers: they load the same files, only a little later.
   build: { target: 'es2022', sourcemap: true, assetsInlineLimit: 0, modulePreload: { polyfill: false } },
   test: { environment: 'jsdom', setupFiles: ['./test/setup.ts'], restoreMocks: true },
-});
+}));
