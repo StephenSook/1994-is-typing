@@ -1,0 +1,83 @@
+{
+  "id": "sccv",
+  "version": 1,
+  "name": "S.C.C.V.",
+  "maker": "Wilson, Everton, Luiz and Oswaldo, published by Luiz Carlin",
+  "year": 1994,
+  "yearProof": "README.md of its repo: \"originalmente em CA-Clipper Summer '87 / DOS (1994)\". The program's own files name no year",
+  "country": "BR",
+  "language": "pt",
+  "licence": "GPL-3.0",
+  "source": "https://github.com/lcarlin/SCCV/tree/7f1c3b4315c5f87582260874bcd546c6d806df31/legacy",
+  "mayShare": true,
+  "mayHost": true,
+  "mayFilm": true,
+  "start": {
+    "command": "set CLIPPER=F40;SCCV.EXE",
+    "dosCountry": 55,
+    "keyboard": "po 860",
+    "machine": "svga_s3",
+    "conf": {
+      "cpu_cycles": "20000",
+      "startup_verbosity": "quiet",
+      "nosound": "on"
+    }
+  },
+  "typing": "scan_code",
+  "originalSha": "ec64d0f1e1ba6b332beb5b2d8911f1acd0fbd76d96161d57d98cf3a93f78be09",
+  "fixedFiles": {
+    "SCCV.EXE": "0fe5dbcfa8dfff4433d4068b765827d23b221192b52e4a0fc316cf003dac1125"
+  },
+  "bookFiles": [
+    "CVALMOX.DBF",
+    "CVBALMOX.DBF",
+    "CVBCLIEN.DBF",
+    "CVBFORNE.DBF",
+    "CVBFORNE.DBT",
+    "CVBFROTA.DBF",
+    "CVBFUNC.DBF",
+    "CVBGRUCO.DBF",
+    "CVBGRUPO.DBF",
+    "CVBPECAS.DBF",
+    "CVBPEDID.DBF",
+    "CVBPENT.DBF",
+    "CVCLIENT.DBF",
+    "CVFORNEC.DBF",
+    "CVFORNEC.DBT",
+    "CVFROTA.DBF",
+    "CVFUNC.DBF",
+    "CVGRUCON.DBF",
+    "CVGRUPO.DBF",
+    "CVIALM1.NTX",
+    "CVICLI1.NTX",
+    "CVIFOR1.NTX",
+    "CVIFRO1.NTX",
+    "CVIFUN1.NTX",
+    "CVIGRA1.NTX",
+    "CVIGRAP1.NTX",
+    "CVIGRAV1.NTX",
+    "CVIGRU1.NTX",
+    "CVIGRU2.NTX",
+    "CVIGRUC1.NTX",
+    "CVIPEC1.NTX",
+    "CVIPENT1.NTX",
+    "CVIREP1.NTX",
+    "CVIVPEC1.NTX",
+    "CVMGRUPO.MEM",
+    "CVPECAS.DBF",
+    "CVPRONVE.DBF",
+    "CVREPAR.DBF",
+    "CVREPAR.DBT",
+    "CVVCAR.DBF",
+    "CVVENPEC.DBF",
+    "CVVPEC.DBF"
+  ],
+  "tables": [
+    {
+      "file": "CVBCLIEN.DBF",
+      "reader": "dbf",
+      "keyColumn": "CODCLI"
+    }
+  ],
+  "cleanBookSha": "ca71c885c51257267d42b18b9f9cfad8b512c96a8bf00a4a887e4710af725ef4"
+}

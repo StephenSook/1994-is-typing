@@ -1,0 +1,57 @@
+{
+  "program": "dhpos",
+  "rawMap": null,
+  "why": "found.json is what find_boxes.py wrote, never edited. map.json is the corrected map. Each line below is one correction by hand.",
+  "corrections": [
+    {
+      "box": "stock",
+      "what": "box added",
+      "found": null,
+      "now": [
+        4,
+        0,
+        14
+      ]
+    },
+    {
+      "box": "description",
+      "what": "box added",
+      "found": null,
+      "now": [
+        4,
+        15,
+        24
+      ]
+    },
+    {
+      "box": "tax",
+      "what": "box added",
+      "found": null,
+      "now": [
+        4,
+        40,
+        3
+      ]
+    },
+    {
+      "box": "price",
+      "what": "box added",
+      "found": null,
+      "now": [
+        4,
+        44,
+        7
+      ]
+    },
+    {
+      "box": "sale",
+      "what": "box added",
+      "found": null,
+      "now": [
+        4,
+        52,
+        7
+      ]
+    }
+  ]
+}

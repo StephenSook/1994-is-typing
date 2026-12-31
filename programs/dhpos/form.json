@@ -1,0 +1,162 @@
+{
+  "id": "stock-item",
+  "programId": "dhpos",
+  "version": 1,
+  "name": "New stock item",
+  "oldLanguage": "en",
+  "text": {
+    "input": {
+      "table": "cp437",
+      "tableSha": "2348ffabbba261e506d445a3308b920fc485d48a8578b5403367eb15627678e7",
+      "proof": "words",
+      "evidenceId": "docs/spikes/2a.md",
+      "order": "logical",
+      "shaped": false
+    },
+    "screen": {
+      "table": "cp437",
+      "tableSha": "2348ffabbba261e506d445a3308b920fc485d48a8578b5403367eb15627678e7",
+      "proof": "words",
+      "evidenceId": "docs/spikes/2a.md",
+      "order": "logical",
+      "shaped": false
+    },
+    "storage": {
+      "table": "cp437",
+      "tableSha": "2348ffabbba261e506d445a3308b920fc485d48a8578b5403367eb15627678e7",
+      "proof": "words",
+      "evidenceId": "docs/spikes/2a.md",
+      "order": "logical",
+      "shaped": false
+    },
+    "keyboard": "us 437",
+    "provenLetters": " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜ¢£¥áíóúñÑªº¿½¼¡«»"
+  },
+  "fields": [
+    {
+      "key": "stock",
+      "label": "Stock number",
+      "oldLabel": "STOCK NUMBER",
+      "hint": "The number on the thing, up to 14 digits",
+      "kind": "text",
+      "box": {
+        "key": "stock",
+        "screen": "main",
+        "at": [
+          4,
+          0,
+          14
+        ],
+        "column": "STOCK",
+        "required": true,
+        "maxBytes": 14,
+        "letters": "as_typed",
+        "readBack": "trimmed"
+      },
+      "hiddenFor": []
+    },
+    {
+      "key": "description",
+      "label": "What is it",
+      "oldLabel": "DESCRIPTION",
+      "kind": "text",
+      "box": {
+        "key": "description",
+        "screen": "main",
+        "at": [
+          4,
+          15,
+          24
+        ],
+        "column": "DESC",
+        "required": true,
+        "maxBytes": 24,
+        "letters": "as_typed",
+        "readBack": "trimmed"
+      },
+      "hiddenFor": []
+    },
+    {
+      "key": "tax",
+      "label": "Tax",
+      "oldLabel": "TAX",
+      "hint": "0 is no tax",
+      "kind": "choice",
+      "box": {
+        "key": "tax",
+        "screen": "main",
+        "at": [
+          4,
+          40,
+          3
+        ],
+        "column": "TAX",
+        "required": true,
+        "maxBytes": 1,
+        "letters": "as_typed",
+        "readBack": "trimmed",
+        "choices": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "4"
+        ]
+      },
+      "hiddenFor": []
+    },
+    {
+      "key": "price",
+      "label": "Price",
+      "oldLabel": "R PRICE",
+      "kind": "number",
+      "box": {
+        "key": "price",
+        "screen": "main",
+        "at": [
+          4,
+          44,
+          7
+        ],
+        "column": "PRICE",
+        "required": true,
+        "maxBytes": 7,
+        "letters": "as_typed",
+        "readBack": "trimmed",
+        "number": {
+          "decimal": ".",
+          "places": 2,
+          "stored": "digits"
+        }
+      },
+      "hiddenFor": []
+    },
+    {
+      "key": "sale",
+      "label": "Sale price",
+      "oldLabel": "S PRICE",
+      "hint": "0.00 when there is no sale",
+      "kind": "number",
+      "box": {
+        "key": "sale",
+        "screen": "main",
+        "at": [
+          4,
+          52,
+          7
+        ],
+        "column": "SALE",
+        "required": true,
+        "maxBytes": 7,
+        "letters": "as_typed",
+        "readBack": "trimmed",
+        "number": {
+          "decimal": ".",
+          "places": 2,
+          "stored": "i32-le"
+        }
+      },
+      "hiddenFor": []
+    }
+  ]
+}

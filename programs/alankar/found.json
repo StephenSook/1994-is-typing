@@ -1,0 +1,191 @@
+{
+  "program": "alankar",
+  "madeBy": "find_boxes.py",
+  "handChanges": 0,
+  "boxes": [
+    {
+      "at": [
+        6,
+        18,
+        10
+      ],
+      "label": "Client Code",
+      "typed": "MISC",
+      "screen": "MISC      ",
+      "column": "CLIENTID",
+      "file": "ADDRESS.TRP"
+    },
+    {
+      "at": [
+        6,
+        53,
+        15
+      ],
+      "label": "Department",
+      "typed": "83137",
+      "screen": "83137          ",
+      "column": "DEPT",
+      "file": "ADDRESS.TRP"
+    },
+    {
+      "at": [
+        8,
+        14,
+        40
+      ],
+      "label": "Name",
+      "typed": "93174",
+      "screen": "93174                                   ",
+      "column": "NAME",
+      "file": "ADDRESS.TRP"
+    },
+    {
+      "at": [
+        9,
+        14,
+        35
+      ],
+      "label": "Address",
+      "typed": "73211",
+      "screen": "73211                              ",
+      "column": "ADDRESS1",
+      "file": "ADDRESS.TRP"
+    },
+    {
+      "at": [
+        10,
+        14,
+        30
+      ],
+      "label": "",
+      "typed": "83248",
+      "screen": "83248                         ",
+      "column": "ADDRESS2",
+      "file": "ADDRESS.TRP"
+    },
+    {
+      "at": [
+        11,
+        14,
+        25
+      ],
+      "label": "",
+      "typed": "93285",
+      "screen": "93285                    ",
+      "column": "ADDRESS3",
+      "file": "ADDRESS.TRP"
+    },
+    {
+      "at": [
+        11,
+        54,
+        20
+      ],
+      "label": "Place",
+      "typed": "73322",
+      "screen": "73322               ",
+      "column": "PLACE",
+      "file": "ADDRESS.TRP"
+    },
+    {
+      "at": [
+        12,
+        14,
+        15
+      ],
+      "label": "City",
+      "typed": "83359",
+      "screen": "83359          ",
+      "column": "CITY",
+      "file": "ADDRESS.TRP"
+    },
+    {
+      "at": [
+        12,
+        54,
+        6
+      ],
+      "label": "Pincode",
+      "typed": "93396",
+      "screen": "     9",
+      "column": null
+    },
+    {
+      "at": [
+        14,
+        14,
+        25
+      ],
+      "label": "Phone",
+      "typed": "73433",
+      "screen": "73433                    ",
+      "column": "PHONE",
+      "file": "ADDRESS.TRP"
+    },
+    {
+      "at": [
+        14,
+        49,
+        25
+      ],
+      "label": "Fax",
+      "typed": "83470",
+      "screen": "83470                    ",
+      "column": "FAX",
+      "file": "ADDRESS.TRP"
+    },
+    {
+      "at": [
+        16,
+        34,
+        10
+      ],
+      "label": "Description for this address",
+      "typed": "93507",
+      "screen": "93507     ",
+      "column": "DESC",
+      "file": "ADDRESS.TRP"
+    },
+    {
+      "at": [
+        14,
+        23,
+        9
+      ],
+      "label": "Phone",
+      "typed": "MISC",
+      "screen": "         ",
+      "column": "CLIENTID",
+      "file": "ADDRESS.TRP"
+    },
+    {
+      "at": [
+        8,
+        54,
+        23
+      ],
+      "label": "Name",
+      "typed": "83581",
+      "screen": "           <no tag>    ",
+      "column": null
+    },
+    {
+      "at": [
+        15,
+        37,
+        2
+      ],
+      "label": "",
+      "typed": "",
+      "screen": "  ",
+      "column": null
+    }
+  ],
+  "grew": [
+    "ADDRESS.TRP"
+  ],
+  "trace": [
+    "stopped at [8, 54, 23]",
+    "▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓ / ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓ / F2-print F4-edit F7-select DEL-delete INS-insert ESC-go to m"
+  ]
+}

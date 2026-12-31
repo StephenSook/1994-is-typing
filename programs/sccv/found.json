@@ -1,0 +1,155 @@
+{
+  "program": "sccv",
+  "madeBy": "find_boxes.py",
+  "handChanges": 0,
+  "boxes": [
+    {
+      "at": [
+        8,
+        22,
+        5
+      ],
+      "label": "Codigo",
+      "typed": "73100",
+      "screen": "73100",
+      "column": "CODCLI",
+      "file": "CVBCLIEN.DBF"
+    },
+    {
+      "at": [
+        9,
+        22,
+        35
+      ],
+      "label": "Nome",
+      "typed": "93174",
+      "screen": "93174                              ",
+      "column": "NOMCLI",
+      "file": "CVBCLIEN.DBF"
+    },
+    {
+      "at": [
+        10,
+        22,
+        45
+      ],
+      "label": "Endereco",
+      "typed": "73211",
+      "screen": "73211                                        ",
+      "column": "ENDCLI",
+      "file": "CVBCLIEN.DBF"
+    },
+    {
+      "at": [
+        11,
+        22,
+        20
+      ],
+      "label": "Cidade",
+      "typed": "83248",
+      "screen": "83248               ",
+      "column": "CIDCLI",
+      "file": "CVBCLIEN.DBF"
+    },
+    {
+      "at": [
+        12,
+        22,
+        9
+      ],
+      "label": "CEP",
+      "typed": "93285",
+      "screen": "   93-285",
+      "column": "CEPCLI",
+      "file": "CVBCLIEN.DBF"
+    },
+    {
+      "at": [
+        13,
+        22,
+        2
+      ],
+      "label": "U.F",
+      "typed": "PE",
+      "screen": "PE",
+      "column": null
+    },
+    {
+      "at": [
+        14,
+        22,
+        14
+      ],
+      "label": "Telefone",
+      "typed": "83359",
+      "screen": "(8335)9  -    ",
+      "column": "TELCLI",
+      "file": "CVBCLIEN.DBF"
+    },
+    {
+      "at": [
+        15,
+        22,
+        13
+      ],
+      "label": "R.G",
+      "typed": "93396",
+      "screen": "933.96 .   - ",
+      "column": "RGCLI",
+      "file": "CVBCLIEN.DBF"
+    },
+    {
+      "at": [
+        16,
+        22,
+        15
+      ],
+      "label": "CIC",
+      "typed": "73433",
+      "screen": "73433      -   ",
+      "column": "CICCLI",
+      "file": "CVBCLIEN.DBF"
+    },
+    {
+      "at": [
+        17,
+        22,
+        8
+      ],
+      "label": "Nascimento",
+      "typed": "50010000",
+      "screen": "  /  /  ",
+      "column": null
+    },
+    {
+      "at": [
+        13,
+        56,
+        8
+      ],
+      "label": "Data",
+      "typed": "50010000",
+      "screen": "  /  /  ",
+      "column": null
+    },
+    {
+      "at": [
+        16,
+        64,
+        1
+      ],
+      "label": "Participa de Consorcio",
+      "typed": "SAMPLE, VITOR VIDEIRAL",
+      "screen": "S",
+      "column": null
+    }
+  ],
+  "grew": [
+    "CVBCLIEN.DBF"
+  ],
+  "trace": [
+    "answered Mensagens..:  Codigo novo! Deseja cadastrar (S/N)?",
+    "answered Mensagens..:  Os dados estao corretos  (S/N)?",
+    "<F1>-Espaco de Disco <F2>-Calculadora <ALT>+<X>-Sair / Mensagens..: <ESC>-Retorna ; <ENTER>-Tabela de codigos / "
+  ]
+}
