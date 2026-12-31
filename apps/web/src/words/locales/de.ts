@@ -260,6 +260,11 @@ export default {
     themeCarbon: "Durchschlag",
     themeBlueprint: "Bauplan",
     themeNight: "Nachtschicht",
+    themePlain: "Schwarz und weiß",
+    themeBlue: "Weiß auf Blau",
+    themeSlate: "Computergrau",
+    coming: "Komme schon!",
+    ownCheck: "Unsere Prüfung. Keine Rechnung des Programms.",
     downloadLater: "Herunterladen geht noch nicht.",
     undoLater: {
       one: "{count} neuerer Eintrag wird erneut getippt.",

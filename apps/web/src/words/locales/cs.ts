@@ -264,6 +264,11 @@ export default {
     themeCarbon: "Kopírák",
     themeBlueprint: "Výkres",
     themeNight: "Noční směna",
+    themePlain: "Černá a bílá",
+    themeBlue: "Bílá na modré",
+    themeSlate: "Počítačová šedá",
+    coming: "Už jdu!",
+    ownCheck: "Naše kontrola. Ne účet z programu.",
     downloadLater: "Stahování ještě není hotové.",
     undoLater: {
       one: "{count} novější záznam se napíše znovu.",

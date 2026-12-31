@@ -259,6 +259,11 @@ export const en = {
   themeCarbon: "Carbon copy",
   themeBlueprint: "Blueprint",
   themeNight: "Night shift",
+  themePlain: "Black and white",
+  themeBlue: "White on blue",
+  themeSlate: "Computer grey",
+  coming: "Coming!",
+  ownCheck: "Our check. Not the program's bill.",
   downloadLater: "Downloading is not ready yet.",
   undoLater: {
     one: "{count} newer entry is typed again.",

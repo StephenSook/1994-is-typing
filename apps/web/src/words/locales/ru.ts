@@ -264,6 +264,11 @@ export default {
     themeCarbon: "Копирка",
     themeBlueprint: "Чертёж",
     themeNight: "Ночная смена",
+    themePlain: "Чёрное и белое",
+    themeBlue: "Белое на синем",
+    themeSlate: "Компьютерный серый",
+    coming: "Иду!",
+    ownCheck: "Наша проверка. Не счёт самой программы.",
     downloadLater: "Скачивание пока не готово.",
     undoLater: {
       one: "{count} более новая запись будет введена снова.",

@@ -264,6 +264,11 @@ export default {
     themeCarbon: "Kalka",
     themeBlueprint: "Projekt",
     themeNight: "Nocna zmiana",
+    themePlain: "Czerń i biel",
+    themeBlue: "Białe na niebieskim",
+    themeSlate: "Szary jak komputer",
+    coming: "Już idę!",
+    ownCheck: "Nasze sprawdzenie. To nie rachunek programu.",
     downloadLater: "Pobieranie nie jest jeszcze gotowe.",
     undoLater: {
       one: "{count} nowszy wpis zostanie wpisany ponownie.",

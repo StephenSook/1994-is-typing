@@ -260,6 +260,11 @@ export default {
     themeCarbon: "कार्बन कॉपी",
     themeBlueprint: "नक्शा",
     themeNight: "रात की पाली",
+    themePlain: "काला और सफ़ेद",
+    themeBlue: "नीले पर सफ़ेद",
+    themeSlate: "कंप्यूटर वाला स्लेटी",
+    coming: "आ रहे हैं!",
+    ownCheck: "यह हमारी जाँच है। प्रोग्राम का अपना बिल नहीं।",
     downloadLater: "डाउनलोड अभी तैयार नहीं है।",
     undoLater: {
       one: "{count} नई प्रविष्टि फिर टाइप होगी।",

@@ -260,6 +260,11 @@ export default {
     themeCarbon: "کاغذ کاربن",
     themeBlueprint: "نقشه",
     themeNight: "شیفت شب",
+    themePlain: "سیاه و سفید",
+    themeBlue: "سفید روی آبی",
+    themeSlate: "خاکستری رایانه",
+    coming: "آمدم!",
+    ownCheck: "بررسی ما. صورت‌حساب خود برنامه نیست.",
     downloadLater: "دانلود هنوز آماده نیست.",
     undoLater: {
       one: "{count} ثبت جدیدتر دوباره تایپ می‌شود.",

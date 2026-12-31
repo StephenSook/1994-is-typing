@@ -262,6 +262,11 @@ export default {
     themeCarbon: "Carta carbone",
     themeBlueprint: "Progetto",
     themeNight: "Turno di notte",
+    themePlain: "Bianco e nero",
+    themeBlue: "Bianco su blu",
+    themeSlate: "Grigio computer",
+    coming: "Arrivo!",
+    ownCheck: "Il nostro controllo. Non la fattura del programma.",
     downloadLater: "Lo scaricamento non è ancora pronto.",
     undoLater: {
       one: "{count} voce più recente viene digitata di nuovo.",

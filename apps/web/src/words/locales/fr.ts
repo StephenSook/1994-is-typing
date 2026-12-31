@@ -262,6 +262,11 @@ export default {
     themeCarbon: "Papier carbone",
     themeBlueprint: "Plan",
     themeNight: "Équipe de nuit",
+    themePlain: "Noir et blanc",
+    themeBlue: "Blanc sur bleu",
+    themeSlate: "Gris ordinateur",
+    coming: "J'arrive !",
+    ownCheck: "Notre contrôle. Pas la facture du programme.",
     downloadLater: "Le téléchargement n'est pas encore prêt.",
     undoLater: {
       one: "{count} saisie plus récente est retapée.",

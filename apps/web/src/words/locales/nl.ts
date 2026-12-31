@@ -260,6 +260,11 @@ export default {
     themeCarbon: "Doorslag",
     themeBlueprint: "Bouwtekening",
     themeNight: "Nachtdienst",
+    themePlain: "Zwart en wit",
+    themeBlue: "Wit op blauw",
+    themeSlate: "Computergrijs",
+    coming: "Ik kom eraan!",
+    ownCheck: "Onze controle. Niet de rekening van het programma.",
     downloadLater: "Downloaden kan nog niet.",
     undoLater: {
       one: "{count} nieuwere invoer wordt opnieuw getypt.",
