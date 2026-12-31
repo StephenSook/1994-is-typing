@@ -102,6 +102,7 @@ struct SettingsView: View {
         }
         Section {
           Button(role: .destructive) { asking = true } label: { HStack { Text(Words.deleteAll).foregroundStyle(Paint.stop); if working { Spacer(); ProgressView() } } }.disabled(working)
+            .listRowSeparator(.hidden)
             .confirmationDialog(Words.deleteAsk, isPresented: $asking, titleVisibility: .visible) {
               Button(Words.deleteAll, role: .destructive) {
                 working = true
@@ -112,8 +113,9 @@ struct SettingsView: View {
                 }
               }
             }
+          Text(Words.deleteHint).font(.subheadline).foregroundStyle(Paint.muted)
           if form.trouble != nil { Text(Words.didNotWork).foregroundStyle(Paint.stop) }
-        } footer: { Text(Words.deleteHint).font(.footnote).foregroundStyle(Paint.muted).fixedSize(horizontal: false, vertical: true) }
+        }
       }
       .navigationTitle(Words.settings).navigationBarTitleDisplayMode(.inline)
       .toolbar { ToolbarItem(placement: .cancellationAction) { Button { dismiss() } label: { Label(Words.buttonClose, systemImage: "xmark") }.accessibilityIdentifier("close") } }

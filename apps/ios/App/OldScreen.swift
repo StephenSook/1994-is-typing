@@ -69,6 +69,7 @@ struct OldScreenView: View {
   @State private var large = false
   @Environment(\.dismiss) private var dismiss
   @Environment(\.displayScale) private var dots
+  @Environment(\.verticalSizeClass) private var height
 
   var body: some View {
     NavigationStack {
@@ -89,6 +90,8 @@ struct OldScreenView: View {
           .accessibilityLabel(Words.windowProgram).accessibilityValue(text(screen)).accessibilityIdentifier("whole-screen")
         }
       }
+      // On its side the phone has room left and right for the two buttons, so the screen takes the whole height.
+      .ignoresSafeArea(.container, edges: height == .compact ? .vertical : [])
       .background(.black)
       .toolbar {
         ToolbarItem(placement: .cancellationAction) { Button { dismiss() } label: { Label(Words.buttonClose, systemImage: "xmark") }.accessibilityIdentifier("close") }

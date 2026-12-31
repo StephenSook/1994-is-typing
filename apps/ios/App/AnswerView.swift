@@ -4,7 +4,8 @@ import SwiftUI
 /// The foot of the sheet after Save. One fact and one next step.
 struct AnswerView: View {
   let entry: Entry, station: Station, form: FormModel
-  @State private var proof = false
+  /// Lives in the sheet: this view is made anew when the letters grow, and an open receipt must stay open.
+  @Binding var proof: Bool
   @State private var preview: UndoPreview?
   @State private var asking = false
 
@@ -25,8 +26,7 @@ struct AnswerView: View {
     .background { Rectangle().fill(tone.sheet).ignoresSafeArea(edges: .bottom) }
     .overlay(alignment: .top) { if tone == .plain { Rectangle().fill(Paint.line).frame(height: 1) } }
     .accessibilityElement(children: .contain).accessibilityIdentifier("answer-" + said.status.name.rawValue)
-    .sheet(isPresented: $proof) { if let receipt = job?.receipt { ProofView(receipt: receipt, form: form) } }
-    .onChange(of: entry.id) { (proof, preview) = (false, nil) }
+    .onChange(of: entry.id) { preview = nil }
   }
 
   @ViewBuilder private func fact(_ said: Said, _ saying: Saying, _ tone: Tone, _ job: JobInSnapshot?) -> some View {
@@ -125,6 +125,7 @@ struct AnswerView: View {
 struct ProofView: View {
   let receipt: ReceiptView, form: FormModel
   @Environment(\.dismiss) private var dismiss
+  @Environment(\.dynamicTypeSize) private var letters
   var body: some View {
     let checks = ReceiptChecks(receipt)
     NavigationStack {
@@ -165,9 +166,11 @@ struct ProofView: View {
     .accessibilityElement(children: .combine)
   }
   private func line(_ label: String, _ text: String?, old: Bool) -> some View {
-    ViewThatFits(in: .horizontal) {
-      HStack(alignment: .firstTextBaseline, spacing: 12) { name(label); Spacer(minLength: 0); value(text, old) }
-      VStack(alignment: .leading, spacing: 2) { name(label); value(text, old) }
+    let way = letters.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 12))
+    return way {
+      name(label)
+      if !letters.isAccessibilitySize { Spacer(minLength: 0) }
+      value(text, old)
     }
   }
   private func name(_ label: String) -> some View { Text(label).font(.subheadline).foregroundStyle(Paint.muted).fixedSize(horizontal: false, vertical: true) }

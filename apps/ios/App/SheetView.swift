@@ -8,6 +8,7 @@ struct SheetView: View {
   let openScreen: () -> Void
   @FocusState private var box: String?
   @State private var more = false
+  @State private var proof = false
   @Environment(\.verticalSizeClass) private var height
   private var entry: Entry? { form.entry }
   /// With very large letters there is no room for three parts at once. Then the old screen, the answer and the boxes are one long page.
@@ -42,7 +43,8 @@ struct SheetView: View {
     .safeAreaInset(edge: .bottom, spacing: 0) { if entry == nil ? box == nil : !onePage { foot } }
     .toolbar { ToolbarItemGroup(placement: .keyboard) { keys } }
     .onChange(of: form.asks) { reveal(form.ask) }
-    .onChange(of: form.shown) { box = nil; more = false }
+    .onChange(of: form.shown) { box = nil; more = false; proof = false }
+    .sheet(isPresented: $proof) { if let entry, let receipt = station.job(entry.id)?.receipt { ProofView(receipt: receipt, form: form) } }
     .sensoryFeedback(trigger: feeling) { _, now in now }
     .sensoryFeedback(.selection, trigger: matched)
     .onChange(of: entry.map { Words.say(station.said($0.id), form.program).title }) { _, title in
@@ -118,7 +120,7 @@ struct SheetView: View {
   // MARK: The foot
 
   @ViewBuilder private var foot: some View {
-    if let entry { AnswerView(entry: entry, station: station, form: form) } else {
+    if let entry { AnswerView(entry: entry, station: station, form: form, proof: $proof) } else {
       VStack(spacing: 12) {
         FootNote(station: station, form: form)
         Button(Words.buttonSave) { save() }.buttonStyle(MainButton()).accessibilityIdentifier("save")
