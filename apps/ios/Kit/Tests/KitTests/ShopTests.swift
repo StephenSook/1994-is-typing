@@ -738,6 +738,11 @@ private let token = "abcdefghij_KLMNOPQRST-0123"
     #expect(TypingState.latest(state(.typing, 2), state(.saved, 4)) == state(.saved, 4))
     #expect(state(.saved, 4).shown == .checking && !state(.saved, 4).isOver) // no receipt, so it is not called saved
     #expect(TypingState(Recorded.event("job-saved").job.job).shown == .saved)
+    var undo = TypingState(Recorded.event("job-saved").job.job)
+    undo.kind = .undo
+    #expect(undo.shown == .undone && undo.isOver)
+    undo.rev = nil
+    #expect(undo.shown == .checking && !undo.isOver)
   }
   @Test func the_lock_screen_speaks_about_the_entry_that_is_typed() {
     func state(_ id: String, _ s: JobState, _ v: Int = 1) -> TypingState {
