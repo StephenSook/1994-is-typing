@@ -1,0 +1,121 @@
+# Six tables before any SQL
+
+These are the rules the migrations have to keep. The reasons are in [the database plan](../plan/DATABASE.md); "pt 12" means settled point 12 there. If a migration and this page disagree, one of them is wrong and gets fixed in the same commit.
+
+## 1. Job states: who may move a job, and from where
+
+| From | To | Who | When |
+|---|---|---|---|
+| (new) | `waiting` | `add_job` and the other visitor functions | The request is good. A wake is written in the same step |
+| (new) | `conflict` | `add_job`, `keep_mine` | An edit of a record that has moved since the person saw it |
+| `waiting` | `typing` | `claim_next` | It is the oldest one, no job is active, the line is not paused |
+| `waiting` | `conflict` | `claim_next` | The record or the head that the request names has moved. Nothing was typed |
+| `waiting` | `dropped` | `claim_next`, the end of a guest shop | The desk session has gone, or the shop is over (pt 1, pt 18) |
+| `typing` | `checking` | `start_checking` | Right after the save key |
+| `typing`, `checking` | `typing` | `claim_next` | A takeover without a check that still holds (pt 31) |
+| `typing`, `checking` | `checking` | `claim_next` | A takeover with a good check, the same parent, request and map |
+| `typing`, `checking` | `waiting` | `report_failure` | The try failed and the limits are not reached |
+| `typing`, `checking` | `set_aside` | `report_failure`, `machine_lost` | 2 failures caused by the job, or 3 machine losses in a row (pt 10) |
+| `typing`, `checking` | `refused`, `conflict`, `unsure` | `give_up` | The runner says so. It can never say `saved` |
+| `typing`, `checking` | `dropped` | the end of a guest shop | pt 18 |
+| `checking` | `saved` | **`publish`, and nothing else** | The checker's row fits in every column |
+| `saved` | `undone` | `publish` of an undo or a restore | The new head no longer holds it |
+| `undone` | `saved` | `publish` of a restore | The chosen copy holds it |
+
+- `typing` and `checking` hold the line. A unique index allows one of them per shop.
+- `saved` and `undone` change only together with the head. `refused`, `conflict`, `unsure`, `set_aside` and `dropped` never change again. A new try is a new request with a new number.
+- Closing an `unsure` or `set_aside` job (pt 3) writes the time it was closed. Its state stays, because the state says what happened.
+- Every change goes through one function, so the version goes up and the event is written each time.
+
+## 2. Permissions
+
+No role has a right on any table. All tables are in the schema `private`, which the Data API does not serve. Row level security is on for each of them as a second wall.
+
+| Function | Database role | Second lock | Owner | Staff | Guest |
+|---|---|---|---|---|---|
+| `open_guest_shop`, `join_guest_shop` | `anon`, `authenticated` | a limit per address and for everyone | | | anyone |
+| `add_job`, `read_job`, `find_records` | same | member or guest credential | yes | yes, without hidden fields | yes |
+| `keep_mine`, `preview_undo`, `request_undo` | same | same | yes | own jobs | yes |
+| `take_keyboard` | same | same | yes | only if no field is hidden from staff | yes |
+| `restore_copy`, `pause_line`, `resume_line`, `close_job` | same | same | yes | no | yes |
+| `may_open`, `reserve_machine`, `machine_started`, `machine_lost` | `service_role` | the Gatekeeper's key | no | no | no |
+| `check_job`, `write_check` | `service_role` | the checker's key | no | no | no |
+| `machine_ready`, `read_head`, `claim_next`, `start_checking`, `publish`, `give_up`, `report_failure`, `shop_picture` | `anon` | shop, fence and one-shop secret | no | no | no |
+
+- `service_role` needs an AWS signature. The Gatekeeper and the checker both have one, so each also has a key of its own. The checker cannot reserve a machine, and the Gatekeeper cannot write a check.
+- "Not yours" and "not there" end in the same line of code: 404.
+- A job number that the caller's own shop does not have: `null`, not 404 (pt 19). All three clients send the entry again on `null`, and give up on 404.
+- A field that is hidden and a field that does not exist get the same words.
+
+| Answer | Meaning |
+|---|---|
+| 401 | No sign-in and no credential |
+| 403 | A role that may not do this, or an old fence |
+| 404 | No such shop, or not yours, or it is over |
+| 405 | Not a POST |
+| 409 | The number was used for another request, or the machine is out of step. `details` has one word for the runner |
+| 413, 422 | Too long, or not an entry this form can take |
+| 429 | Too many. The answer has no `Retry-After` |
+
+## 3. Events
+
+One row in `state_events` for each change of a job, written in the same transaction, also for the jobs that a restore moves.
+
+| Column | Meaning |
+|---|---|
+| `event_no` | Goes up by one inside the shop, with no gap. `eventNo` in the snapshot |
+| `state_version` | Goes up by one inside the job. An older one is ignored |
+| `body` | `{id, kind, state, stateVersion, rev, queuePosition?}` and nothing else (pt 47). No name and no value |
+
+A client that needs more asks `read_job`, which takes out what its role may not see.
+
+## 4. Machine states
+
+| State | Set by | Meaning |
+|---|---|---|
+| `reserved` | `reserve_machine` | One caller was told to start it |
+| `starting` | `machine_started` | AWS has accepted it. Its id and address are known |
+| `ready` | `machine_ready` | It has loaded the book of the present head |
+| `stopping` | the Gatekeeper | A stop was asked for |
+| `stopped` | `machine_lost` | AWS says it is gone |
+| `failed` | `reserve_machine` | It never became ready in time. The next caller gets a new one |
+
+- Each reservation gets a new fence. The fence only goes up.
+- A machine is heard only when its fence is the newest, its secret fits, and its state is not `stopped` or `failed` (pt 33).
+- A lost machine is counted once for each try, by the key of `attempts`. A late report after a takeover changes nothing (pt 11).
+- `taken_over` and `dropped_try` are outcomes that do not count as a loss and do not set the count back (pt 32).
+
+## 5. What a restore changes
+
+| Thing | After the restore |
+|---|---|
+| Head | A new revision, with the bytes of the chosen copy. Old revisions stay |
+| Records and hidden values | Those of the chosen copy. Each record that differs gets a higher `row_version`, so an edit that was opened before ends as `conflict` |
+| Jobs the copy holds | `saved` |
+| Published jobs the copy lacks | `undone` |
+| The restore job | `saved`, and part of the new revision |
+| `waiting`, `refused`, `conflict`, `unsure`, `set_aside`, `dropped` | Not touched |
+| Receipts | Never erased. An old receipt is history |
+
+An undo does the same for one job: that one becomes `undone`, every other one stays.
+
+## 6. Places
+
+| | `cloud` | `practice` | `old_pc` |
+|---|---|---|---|
+| Where the program runs | Our machine on AWS | The visitor's browser | The shop's own computer |
+| Who decides the end | `publish` | The page's own checker | The person's screen |
+| What the phone may say | Saved | Saved in this browser | Read back on the screen |
+| Reaches this database | yes | never. `add_job` refuses it | never. `add_job` refuses it |
+
+`write_place` and `place_version` of a shop change together, and only in an `import`. A job with an older `placeVersion` is refused when it comes in, and ends as `conflict` when it is claimed.
+
+## Settled here
+
+These were open in the plan. The rule stays; this is only its form.
+
+1. **The evidence of the screen goes to the checker,** not into `start_checking` (pt 29). `checks` keeps it.
+2. **The box of the key column may be missing in an add** (pt 38, pt 44). The machine picks the number. If a request does hold one, it is checked like any other box.
+3. **The checker sends values by the form's own field names,** as a person reads them. The database splits off the hidden ones and makes the hash itself, so no hidden value can reach a hash that staff can read (pt 4).
+4. **`publish` accepts only the receipt that the checker made.** The runner's draft has to be the same, field for field.
+5. **`row_version` of a record that comes back** is one more than the highest it ever had (pt 5).
