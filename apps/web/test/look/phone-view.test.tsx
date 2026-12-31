@@ -107,13 +107,15 @@ it('Saved shows one new row, and the four checks behind one tap', async () => {
   expect(screen.getByRole('status')).toRead("SavedFound in the shop's file. 1 new row. 22 old rows the same.");
   expect(screen.queryByRole('list')).toBeNull();
   await userEvent.click(screen.getByRole('button', { name: 'See the 4 checks' }));
-  expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual(['The old screen shows 5 of 5 right', 'The file holds 5 of 5, byte for byte', '1 new row, 22 old rows the same', 'Still there after a new start']);
+  expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual(['The old screen shows 5 of 5 right', 'The file holds 5 of 5, byte for byte', '1 new row, 22 old rows the same', 'Opened again, still there']);
 });
 
 it('the four checks come from the receipt, so a lost letter or a lost row shows', () => {
   const lost: ReceiptView = { ...sampleReceipt, rowsAfter: 22, fields: sampleReceipt.fields.map((f) => (f.key === 'name' ? { ...f, shown: 'SAMPLE, MARI', found: 'SAMPLE, MARI' } : f)) };
   expect(fourChecks(lost).map((c) => c.ok)).toEqual([false, false, false, true]);
   expect(fourChecks(olderReceipt).every((c) => c.ok)).toBe(true);
+  const hides: ReceiptView = { ...sampleReceipt, fields: sampleReceipt.fields.map(({ shown, ...f }) => (f.key === 'name' ? { ...f, notSeenOnScreen: true } : { ...f, shown })) };
+  expect(fourChecks(hides)[0]).toMatchObject({ ok: true, words: 'The old screen shows 4 of 4 right, 1 it cannot show' });
 });
 
 it('old_refusal_stays_in_its_language', () => {
