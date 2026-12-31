@@ -113,6 +113,8 @@ describe('both screens', () => {
     const css = text('../../src/look/room/room.css');
     const part = /img \{ left: ([\d.]+)%; top: ([\d.]+)%; width: ([\d.]+)%; height: ([\d.]+)%/.exec(css)!.slice(1).map(Number);
     [(PHONE_CUT.x - PICTURE.x) / PICTURE.width, (PHONE_CUT.y - PICTURE.y) / PICTURE.height, PHONE_CUT.width / PICTURE.width, PHONE_CUT.height / PICTURE.height].forEach((want, i) => { expect(part[i]).toBeCloseTo(want * 100, 3); });
+    // A page that is read from the right obeys the right edge and not the left one, unless there is none.
+    expect(css).toMatch(/img \{ left: 23[^}]*right: auto/);
     expect(text('../../../../art/build.sh')).toContain(`-crop ${PHONE_CUT.width * 2}x${PHONE_CUT.height * 2}+${(PHONE_CUT.x - PICTURE.x) * 2}+${(PHONE_CUT.y - PICTURE.y) * 2} `);
   });
 

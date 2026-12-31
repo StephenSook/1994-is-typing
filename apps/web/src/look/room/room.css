@@ -60,7 +60,7 @@
 /* that cut is a smaller file of its own. The light of the screen is always the whole picture */
 @media (max-width: 767.98px) {
   /* right: auto, or a page that is read from the right would take the right edge and lose the picture */
-  .backroom-still:not(.backroom-glow) img { left: 23.3929%; right: auto; top: 14.2857%; width: 33.9286%; height: 69.0476%; }
+  .backroom-still:not(.backroom-glow) img { left: 23.3929%; top: 14.2857%; width: 33.9286%; height: 69.0476%; right: auto; }
 }
 
 /* the old screen's light, laid over the picture the way light adds up */
