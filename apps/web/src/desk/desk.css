@@ -42,7 +42,7 @@ html:has([data-layout='phone'] .sheet) { overflow: hidden; }
 .strip .old { width: 100%; }
 .strip .wake { width: 100%; box-sizing: border-box; padding-inline: 16px; font-size: 20px; line-height: 23px; }
 .strip .old-card { padding-inline: 0; }
-.strip .wake h3 { font-size: 30px; line-height: 32px; margin: 0; }
+.strip .wake h2 { font-size: 30px; line-height: 32px; margin: 0; }
 .strip .wake-seconds { min-height: 12px; max-width: none; margin-top: 6px; gap: 3px; }
 .strip .wake-seconds i { width: 8px; height: 8px; }
 .strip .wake ul { margin-top: 6px; }

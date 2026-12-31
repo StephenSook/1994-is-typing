@@ -242,3 +242,9 @@ it('after the end of the shop a tap opens the next one, and nothing goes by itse
   expect(line.send).toHaveBeenCalledTimes(1);
   expect(field('Name')).toHold('Ann');
 });
+
+it('an empty form says in words that the power is off', async () => {
+  const { store } = await openPage();
+  await act(async () => store.set({ cut: 'stopped', link: 'lost' }));
+  expect(answer().getByRole('status')).toRead('Power is off');
+});

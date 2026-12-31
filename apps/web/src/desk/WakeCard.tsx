@@ -10,7 +10,7 @@ export function WakeCard({ now, seconds }: { now: Now; seconds?: number }) {
   const steps = practising(now) ? [] : [['stepShop', now.shop], ['stepMachine', !!now.page && !now.page.needSnapshot], ['stepProgram', !!now.page?.screen && now.cut === undefined]] as const;
   return (
     <div className="wake">
-      <h3>{t(practising(now) ? 'practiceStarting' : 'machine_starting')}</h3>
+      <h2>{t(practising(now) ? 'practiceStarting' : 'machine_starting')}</h2>
       {seconds !== undefined && <p>{t('soFar', { count: seconds })}</p>}
       <div className="wake-seconds" aria-hidden="true">{Array.from({ length: Math.min(seconds ?? 0, SHOWN) }, (_, i) => <i key={i} />)}</div>
       {steps.length > 0 && <ul>{steps.map(([key, done]) => <li key={key} data-done={done || undefined}>{t(key)}{!done && <span className="sr-only"> ({t('notYet')})</span>}</li>)}</ul>}

@@ -7,7 +7,7 @@
 
 /* The card on the glass while there is no picture. It says what is true and nothing else. */
 .old-card { position: absolute; inset: 0; display: grid; align-content: center; justify-items: start; gap: 2px; padding-inline: 88px; color: #d9d4c7; font: 400 24px/30px 'Jersey 20', monospace; }
-.old-card h3 { margin: 0 0 6px; font: inherit; font-size: 40px; line-height: 44px; color: #fff; text-wrap: balance; }
+.old-card h2 { margin: 0 0 6px; font: inherit; font-size: 40px; line-height: 44px; color: #fff; text-wrap: balance; }
 .old-card p { margin: 0; text-wrap: pretty; }
 .old-card ul { list-style: none; margin: 14px 0 0; padding: 0; color: #a9a496; }
 .old-card li { display: flex; align-items: center; gap: 12px; }

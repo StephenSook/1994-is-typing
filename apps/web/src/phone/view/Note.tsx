@@ -1,3 +1,4 @@
+import { machineOf } from '../../desk/machine';
 import { isEmpty } from '../../app/entry';
 import type { PhoneModel } from '../../app/usePhone';
 import type { Said } from '../../words/use';
@@ -14,6 +15,8 @@ export function noteFor({ now, trouble, ask, old, form, draft, again, forgotten 
   if (ask.same) return { kind: 'plain', title: t('noChange') };
   if (waiting > 0 && (phone.offline || link !== 'open')) return { kind: 'offline', title: t('waiting_on_phone', { count: waiting }), more: t('ifLost') };
   if (phone.offline) return { kind: 'offline', title: t('offline'), more: t('offlineHint') };
+  // Who cut it sees the room go dark. Somebody who listens to the page has to hear it.
+  if (machineOf(now) === 'off') return { kind: 'plain', title: t('power_cut') };
   switch (link) {
     // The old computer's own glass says why it is not there. The phone says what a person can do.
     case 'off': case 'busy': case 'lost': case 'opening': return { kind: 'plain', title: t('writeNow') };

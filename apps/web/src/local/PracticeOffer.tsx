@@ -24,7 +24,7 @@ export function PracticeOffer({ why, problem, onStart }: PracticeOfferProps) {
   const newBook = problem === 'damaged' || problem === 'full';
   return (
     <div className="offer">
-      <h3>{why}</h3>
+      <h2>{why}</h2>
       <p role="status">{problem ? [t(WORDS[problem]), newBook ? t('newBookHint') : ''].filter(Boolean).join(' ') : t('practiceOffer')}</p>
       <button type="button" className="offer-start" onClick={(e) => { e.stopPropagation(); onStart(newBook); }}>
         {newBook ? t('buttonNewBook') : problem ? t('buttonRetry') : t('buttonPractice', { count: practiceSize })}
