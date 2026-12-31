@@ -24,7 +24,7 @@
 
 - The main menu goes back to its first line after every visit.
 - A missing table brings a box "is not found" with [Ok]. Press Enter, and the program makes the table.
-- Leave the form with Esc before you read the file. The number of rows is written then.
+- Leave the form with Esc before you read the file. The address book writes the new row only then.
 - The address book has no dates. The trip sheet fills in today with the right century. A typed 27 becomes 1927.
 - Opening the bill register writes the whole bill to `TEMP.PRN` by itself, without a printer. That is the bill we show.
 - The bill has the fixed words "for ALANKAR TRAVELS".
