@@ -180,7 +180,7 @@ Each one answers a question we'd otherwise guess. Results go in `docs/spikes/<id
 | # | Task | File(s) | Owner | Status | Deps | Accept | Notes |
 |---|---|---|---|---|---|---|---|
 | W1 | Letter tables that are proven | `crates/text/` | Claude | ✅ | 1 | A wrong table is not saved. "Descrição" shows right on the old screen | Core. By Sun Jan 3. Done Wed Dec 30, 11:08 PM EST: 24 tables, each checked against two outside lists. |
-| W2 | Find a program's letter table | `crates/finder/src/table.rs` | Claude | ⬜ | W1, 14 | Two programs from Brazil, two different tables, both found |  |
+| W2 | Find a program's letter table | `crates/finder/src/table.rs` | Claude | 🟡 | W1, 14 | Two programs from Brazil, two different tables, both found | Started Thu Dec 31, 2:45 AM EST. |
 | W3 | The phone in 20 languages, every US state and time zone | `apps/web/src/words/` | **Stephen** | 🟡 | 1, 9 | CI fails on a word outside the list. Three languages fill one 1994 book | Started Wed Dec 30, 11:19 PM EST. |
 | W4 | Right to left | `crates/text/src/order.rs`, phone layout | **Stephen**, Claude the Rust half | 🟡 | W1, W3 | The phone turns around. The old screen never does | Started Wed Dec 30, 11:19 PM EST. |
 | W5 | Real old programs from other countries | `programs/` | Claude | ⬜ | W1, 6 | 5 of 5 records per language: typed, seen, stored, reopened |  |
