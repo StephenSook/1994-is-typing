@@ -10,6 +10,8 @@ type SocketClass = new (url: string, protocols?: string | string[]) => Socket;
 
 interface Options {
   shopId: string;
+  /** What an earlier line of the same shop knew. An older picture is then not believed. */
+  known?: Page;
   door: () => Promise<DoorAnswer>;
   Socket: SocketClass;
   clock: { now: () => number; later: (ms: number, run: () => Promise<void>) => () => void };
@@ -45,7 +47,7 @@ function parse(data: unknown) {
 
 export function live(options: Options) {
   const { clock, Socket, sight = ownSight } = options;
-  let page = initial(options.shopId);
+  let page = options.known?.shopId === options.shopId ? options.known : initial(options.shopId);
   let socket: Socket | undefined;
   let closed = false;
   let failures = 0;

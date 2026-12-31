@@ -200,6 +200,15 @@ it('a new try after a refusal has a new number, and what the person saw changes 
   expect((line.send.mock.calls[0]![0] as { id: string }).id).not.toBe(ID);
 });
 
+it('an entry that the machine no longer lists is read from the database, and never shows an old state as the present one', async () => {
+  const { hear, line } = await openPage({ entries: [mine(maria, { taken: true })] });
+  await hear(job(ID, 'refused', { reason: 'NO' }));
+  await openLast();
+  expect(line.read).not.toHaveBeenCalled();
+  await hear(snapshot());
+  expect(line.read.mock.calls).toEqual([[ID]]);
+});
+
 it('offline says how many entries are only on this phone', async () => {
   const { store } = await openPage();
   await fillIn();

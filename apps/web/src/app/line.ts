@@ -44,7 +44,20 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
   let cancel: (() => void) | undefined;
 
   const mine = () => now.set({ mine: session.mine() });
-  const answered = (job: JobInSnapshot) => now.set({ answers: new Map(now.get().answers).set(job.id, job) });
+  /** An answer that is older than another one about the same entry is thrown away. */
+  const answered = (job: JobInSnapshot) => {
+    const { answers } = now.get();
+    if (job.stateVersion >= (answers.get(job.id)?.stateVersion ?? 0)) now.set({ answers: new Map(answers).set(job.id, job) });
+  };
+  const head = () => now.get().page?.headRev ?? 0;
+  /** A good answer that was on its way while the book changed can be out of date, so the database is asked again. */
+  async function fresh(id: string, ask: () => Promise<JobInSnapshot>): Promise<JobInSnapshot> {
+    for (let next = ask; ; next = () => api.readJob(id)) {
+      const before = head();
+      const job = await next();
+      if (job.state !== 'saved' || before === head()) return job;
+    }
+  }
   const count = (inOutbox: number) => {
     const waiting = inOutbox + session.waiting().length;
     now.set({ waiting, phone: { ...now.get().phone, waiting } });
@@ -99,7 +112,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     if (closed || !shop) return;
     socket?.close();
     now.set({ link: 'opening', askedAt: now.get().page?.screen ? undefined : now.get().askedAt ?? clock.now(), quietFrom: now.get().quietFrom ?? clock.now() });
-    socket = live({ shopId: shop.shopId, door, Socket, clock, onPage, onDoor, onError });
+    socket = live({ shopId: shop.shopId, known: socket?.page, door, Socket, clock, onPage, onDoor, onError });
     void api.wake().catch(() => undefined); // onWakeError already heard it
   }
 
@@ -130,7 +143,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
   async function openEntries({ shopId }: GuestShop) {
     outbox?.close();
     outbox = await openOutbox({
-      shopId, send: api.addJob, readJob: api.readJob, onError,
+      shopId, onError, send: (job) => fresh(job.id, () => api.addJob(job)), readJob: (id) => fresh(id, () => api.readJob(id, shopId)),
       onChange: (n, answer) => { count(n); if (answer) { session.mark(answer.id, { taken: true }); answered(answer); } void refused(); },
     });
     // The page went away while the database was opening.
@@ -170,12 +183,11 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     const entry: Mine = { formId: form.id, formVersion: form.version, values: {}, send: {}, ...from, id, kind, shopId: shop?.shopId, sample: undefined, noted: undefined };
     if (!session.remember(entry)) throw Error('This browser has no room');
     mine();
-    answered(await run(id));
+    answered(await fresh(id, () => run(id)));
     session.mark(id, { taken: true });
     return id;
   }
 
-  const head = () => now.get().page?.headRev ?? 0;
   const connected = () => now.set({ phone: { ...now.get().phone, offline: false } });
   const disconnected = () => now.set({ phone: { ...now.get().phone, offline: true } });
   window.addEventListener('online', connected);
@@ -230,7 +242,12 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
       return asked('edit', (id) => api.keepMine(id, entry.id, row.rowVersion, row.hash), { ...entry, row: { key: row.key, rowVersion: row.rowVersion, seenHash: row.hash }, was: row.values });
     },
     look: () => void socket?.send({ t: 'need_snapshot' }),
-    async read(jobId) { answered(await api.readJob(jobId)); },
+    async read(jobId) {
+      const at = shop;
+      const job = await fresh(jobId, () => api.readJob(jobId));
+      // A page that went to another shop meanwhile shows nothing of this one.
+      if (shop === at) answered(job);
+    },
     again() {
       failures = 0;
       if (now.get().link === 'ended') { shop = null; outbox?.close(); outbox = undefined; now.set({ page: null, shopId: undefined, answers: new Map() }); void start(); } else open();

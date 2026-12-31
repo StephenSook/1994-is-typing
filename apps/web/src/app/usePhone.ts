@@ -79,6 +79,11 @@ export function usePhone({ store, now, session, line, practise, form, program, w
     }
   }, [line]);
 
+  const known = !!entry && !!jobOf(now, entry.id);
+  // The machine lists only the last jobs. One that fell out of its list is read from the database.
+  const lost = entry?.taken && !known && now.shop && now.link !== 'opening' ? entry.id : undefined;
+  useEffect(() => { if (lost) line().then((l) => l.read(lost)).catch((error: unknown) => console.warn(error)); }, [lost, line]);
+
   const post = (written: Mine) => {
     // A record that was opened knows its shop already. Everything else is for the shop that is here now.
     const next = { ...written, shopId: written.shopId ?? store.get().shopId ?? session.joined() ?? undefined };
@@ -127,7 +132,7 @@ export function usePhone({ store, now, session, line, practise, form, program, w
     useExample: () => setDraft({ values: exampleFor(form, fields, ++turn.current, reader), unsure: [] }),
     another: () => fresh(),
     /** Opens one entry of this phone again, with its answer. */
-    show: (jobId: string) => { setShown(jobId); setMoves((n) => n + 1); if (!jobOf(now, jobId)) void run((l) => l.read(jobId)); },
+    show: (jobId: string) => { setShown(jobId); setMoves((n) => n + 1); if (!jobOf(now, jobId) && !now.mine.find((m) => m.id === jobId)?.taken) void run((l) => l.read(jobId)); },
     /** Its shop has ended: the same words as a new entry, for the shop that is here now or comes next. The person looks and taps Save. */
     ended: !!entry && shopEnded(now, entry),
     intoNewShop() {
