@@ -1,6 +1,7 @@
 package typing1994
 
 import android.app.Application
+import android.database.sqlite.SQLiteDatabase
 import androidx.test.core.app.ApplicationProvider
 import java.io.File
 import org.junit.Assert.assertEquals
@@ -14,6 +15,7 @@ import org.robolectric.annotation.Config
 import typing1994.logic.Added
 import typing1994.logic.Failed
 import typing1994.logic.Kept
+import typing1994.logic.NoRoom
 import typing1994.logic.Step
 
 /** The real SQLite file, on the oldest and on a new Android. The rules are the ones that LineTest and OutboxTest ask of a store. */
@@ -51,7 +53,7 @@ class DbTest {
         a.add("1", "d1", "one")
         a.fail(1, "23514")
         assertEquals(0, a.count())
-        assertEquals(listOf(Failed("one", "23514")), a.failed())
+        assertEquals(listOf(Failed("1", "one", "23514")), a.failed())
     }
 
     @Test fun `one shop never touches the entries of another`() {
@@ -61,11 +63,9 @@ class DbTest {
         b.done(n); b.fail(n, "x"); b.mark(n, Step.Ask)
         assertEquals(Kept(n, "one", Step.New), a.first())
         assertTrue(b.failed().isEmpty() && a.failed().isEmpty())
-        b.forgetOthers()
-        assertNull(a.first())
-        assertEquals("two", b.first()!!.body)
         b.forget()
         assertEquals(0, b.count())
+        assertEquals("one", a.first()!!.body)
     }
 
     @Test fun `after a wipe a late answer writes nothing, and no word is left in the file`() {
@@ -75,7 +75,7 @@ class DbTest {
         a.fail(2, name)
         db.set("held", name)
         assertTrue("the search can find it", onDisk(name))
-        db.wipe()
+        db.clear()
         a.fail(1, "late"); a.mark(1, Step.Ask); a.done(1)
         assertNull(a.first())
         assertTrue(a.failed().isEmpty())
@@ -97,8 +97,48 @@ class DbTest {
         val line = db.store("A")
         line.add("one", "d", "one"); line.add("two", "d", "two")
         line.mark(line.first()!!.n, Step.Sent)
-        assertEquals(mapOf("one" to Step.Sent), db.store("A").tried())
-        assertEquals(emptyMap<String, Step>(), db.store("B").tried())
+        assertEquals(mapOf("one" to Step.Sent, "two" to Step.New), db.store("A").steps())
+        assertEquals(emptyMap<String, Step>(), db.store("B").steps())
+    }
+
+    @Test fun `a refusal that is not final yet is kept beside the entry`() {
+        a.add("1", "d1", "one")
+        a.doubt(1, "23505")
+        restart()
+        assertEquals(Step.Ask to "23505", a.first()!!.step to a.refusal(1))
+        assertTrue(a.failed().isEmpty())
+        a.fail(1, a.refusal(1)!!)
+        assertEquals(listOf(Failed("1", "one", "23505")), a.failed())
+        a.refuse("2", "two", "incomplete")
+        a.forget("1")
+        assertEquals(listOf("2"), a.failed().map { it.id })
+        assertEquals("its number stays used", Added.Same, a.add("1", "d1", "one"))
+    }
+
+    @Test fun `a step is written whole or not at all, also with a line in it`() {
+        a.add("1", "d1", "one")
+        db.set("x", "1")
+        assertTrue(runCatching { db.step { a.done(1); db.set("x", "2"); throw NoRoom() } }.exceptionOrNull() is NoRoom)
+        assertEquals("one" to "1", a.first()?.body to db.get("x"))
+        db.step { a.done(1); db.set("x", "2") }
+        assertEquals(null to "2", a.first()?.body to db.get("x"))
+    }
+
+    @Test fun `the file of the first app is taken over with everything in it`() {
+        db.close()
+        context.deleteDatabase("t.db")
+        SQLiteDatabase.openOrCreateDatabase(context.getDatabasePath("t.db").also { it.parentFile!!.mkdirs() }, null).use { old ->
+            old.execSQL("CREATE TABLE kept (name TEXT PRIMARY KEY, value TEXT NOT NULL)")
+            old.execSQL("CREATE TABLE line (n INTEGER PRIMARY KEY AUTOINCREMENT, shop TEXT NOT NULL, id TEXT NOT NULL, body TEXT NOT NULL, checking INTEGER NOT NULL DEFAULT 0)")
+            old.execSQL("CREATE TABLE used (shop TEXT NOT NULL, id TEXT NOT NULL, digest TEXT NOT NULL, PRIMARY KEY (shop, id))")
+            old.execSQL("CREATE TABLE failed (n INTEGER PRIMARY KEY AUTOINCREMENT, shop TEXT NOT NULL, body TEXT NOT NULL, reason TEXT NOT NULL)")
+            old.execSQL("INSERT INTO line (shop, id, body, checking) VALUES ('shop-a', '1', 'one', 2)")
+            old.execSQL("INSERT INTO failed (shop, body, reason) VALUES ('shop-a', '{\"id\":\"2\"}', '23514'), ('shop-a', 'broken', 'Invalid job')")
+            old.version = 1
+        }
+        db = Db(context, "t.db")
+        assertEquals(mapOf("1" to Step.Sent), a.steps())
+        assertEquals(listOf("2", null), a.failed().map { it.id })
     }
 
     @Test fun `small things are written over and taken away`() {

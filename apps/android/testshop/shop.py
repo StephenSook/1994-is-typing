@@ -178,7 +178,7 @@ def rpc(name, a):
         if a["job"]["kind"] == "add" and (not all(v.get(k, "").strip() for k in NEEDED) or "code" in v): return 400, {"code": "22000"}
         s.devices.append(a["job"]["deviceId"])
         return 200, take(s, a["job"])
-    if name == "read_job": return (200, s.view(s.jobs[a["job_id"]])) if a["job_id"] in s.jobs else (404, {"code": "P0002"})
+    if name == "read_job": return (200, s.view(s.jobs[a["job_id"]])) if a["job_id"] in s.jobs else (200, None)
     if name == "find_records": return 200, [r for r in s.rows.values() if r["key"] == a["query"] or a["query"].upper() in " ".join(r["values"].values())]
     if name == "keep_mine":
         old = s.jobs[a["job_id"]]

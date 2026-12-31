@@ -26,6 +26,7 @@
     <string name="buttonSave">Запазване</string>
     <string name="buttonTheirs">Техният запис</string>
     <string name="buttonThere">Там е</string>
+    <string name="buttonTwice">Запиши пак</string>
     <string name="buttonUndo">Отмяна</string>
     <string name="buttonUse">Използвай %1$s</string>
     <string name="cameraOff">Приложението не може да ползва камерата.</string>
@@ -71,6 +72,10 @@
     <string name="formCustomer">Нов клиент</string>
     <string name="found">Във файла</string>
     <string name="full">Всички компютри са заети.</string>
+    <string name="goesAsk">Да се напусне ли този магазин?</string>
+    <string name="goesDraft">Това, което пишете сега, ще бъде изтрито.</string>
+    <string name="goesRefused">Отказани от магазина: %1$s. Ще бъдат изтрити.</string>
+    <string name="goesUnknown">Изпратени, но без отговор: %1$s. Този телефон ще ги забрави.</string>
     <string name="hidden">Скрити на екрана (%1$s)</string>
     <string name="idle">Готово</string>
     <string name="ifLost">Ако телефонът се изгуби, губи се и това.</string>
@@ -81,6 +86,7 @@
     <string name="joinNameless">Кодът не казва кой е магазинът. Влезте само ако знаете кой го е направил.</string>
     <string name="joinNew">Новите записи отсега нататък отиват в другия магазин.</string>
     <string name="joinedShop">Магазин %1$s, с покана</string>
+    <string name="keepDraft">Запази това, което пиша</string>
     <string name="keyboardLost">Връзката прекъсна. Първо погледнете стария екран.</string>
     <string name="keyboardNo">Този телефон не може да бъде клавиатура.</string>
     <string name="keyboard_taken">Клавиатурата е заета</string>
@@ -136,11 +142,14 @@
     <string name="scanWrong">Този номер на рама не излиза. Сканирайте го отново.</string>
     <string name="sendLater">Ще се изпрати при възстановяване на връзката.</string>
     <string name="sent">Телефонът изпрати</string>
+    <string name="sentNoAnswer">Изпратено, още няма отговор</string>
     <string name="setAsideHint">Спряхме да опитваме. Продължава следващият запис.</string>
     <string name="set_aside">Отложено</string>
     <string name="settings">Настройки</string>
     <string name="shown">На екрана</string>
     <string name="tooOld">Приложението е твърде старо. Обновете го.</string>
+    <string name="twiceAsk">Може вече да е записано. Да се запише ли пак?</string>
+    <string name="twiceHint">Тогава може да са два записа.</string>
     <string name="typed">Въведено</string>
     <string name="typing">Старата програма пише</string>
     <string name="typingYear">%1$s пише</string>
@@ -163,6 +172,7 @@
     <string name="waiting_on_phone">Изчакват на телефона (%1$s)</string>
     <string name="waits">Вашият запис чака.</string>
     <string name="windowProgram">Стара програма</string>
+    <string name="wordsElsewhere">Тези думи не са писани за този магазин.</string>
     <string name="writeNow">Вече можете да пишете.</string>
     <string name="wrote">%1$s написа</string>
     <string name="yes">Да</string>

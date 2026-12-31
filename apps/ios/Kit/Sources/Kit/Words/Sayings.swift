@@ -39,6 +39,7 @@ extension Words {
     case .checking: return Saying(checking)
     case .refused: return Saying(refused)
     case .undone: return Saying(undone)
+    case .unsure where said.sent: return Saying(sentNoAnswer, said.why == .ended ? droppedHint : status.offline ? offlineHint : nil)
     case .unsure: return Saying(unsure, unsureHint)
     case .conflict: return Saying(conflict, conflictHint)
     case .set_aside: return Saying(set_aside, setAsideHint)
@@ -52,7 +53,8 @@ extension Words {
     case .line_paused: return Saying(line_paused, waits)
     case .keyboard_taken: return Saying(keyboard_taken, waits)
     case .old_app: return Saying(updateApp, safe)
-    case .refreshing: return Saying(refreshing)
+    // Nobody checks any more when the shop is over.
+    case .refreshing: return Saying(said.why == .ended ? droppedHint : refreshing)
     case .read_back: return Saying(read_back)
     case .idle: return Saying(idle)
     }

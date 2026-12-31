@@ -1,0 +1,128 @@
+// The truth for RandomTests: a small shop that keeps jobs and records as the real one does, and remembers what it was sent.
+// It judges nothing about the app. It only knows what it was asked, what it answered, and what stands in its book.
+import Foundation
+@testable import Kit
+
+struct Dice: RandomNumberGenerator {
+  private var state: UInt64
+  init(_ seed: UInt64) { state = seed }
+  mutating func next() -> UInt64 {
+    state &+= 0x9e37_79b9_7f4a_7c15
+    var z = state
+    z = (z ^ (z >> 30)) &* 0xbf58_476d_1ce4_e5b9
+    z = (z ^ (z >> 27)) &* 0x94d0_49bb_1331_11eb
+    return z ^ (z >> 31)
+  }
+  mutating func roll(_ sides: Int) -> Int { Int.random(in: 0..<sides, using: &self) }
+  mutating func chance(_ percent: Int) -> Bool { roll(100) < percent }
+}
+
+@MainActor final class ModelShop {
+  struct Work { var job: JobInSnapshot, send: Vals, target: String?, key: String?, rowVersion: Int?, right = true }
+  struct Row { var key: String, version: Int, words: Vals, by: String }
+  struct Shot { var headRev: Int, eventNo: Int, jobs: [JobInSnapshot] }
+  let shop: GuestShop, own: Bool
+  var work: [String: Work] = [:], order: [String] = [], rows: [Row] = []
+  var headRev = 1, eventNo = 1, over = false, nextKey = 100
+  /// What it could have said at each moment before now.
+  var before: [Shot] = []
+  init(_ shop: GuestShop, own: Bool) { (self.shop, self.own) = (shop, own) }
+
+  var shot: Shot { Shot(headRev: headRev, eventNo: eventNo, jobs: order.suffix(30).map { work[$0]!.job }) }
+  private func changed() { before.append(shot); eventNo += 1 }
+
+  func take(_ job: Job) -> JobInSnapshot {
+    if let known = work[job.id] { return known.job }
+    var send: Vals = [:], row: Job.Row?
+    switch job.ask {
+    case .add(let entry): send = entry.values
+    case .edit(let entry, let it): (send, row) = (entry.values, it)
+    default: break
+    }
+    return add(Work(job: JobInSnapshot(id: job.id, kind: job.kind, state: .waiting, stateVersion: 1, queuePosition: 0, reason: nil, receipt: nil), send: send, target: nil, key: row?.key, rowVersion: row?.rowVersion))
+  }
+  func undo(_ id: String, _ target: String) -> JobInSnapshot {
+    if let known = work[id] { return known.job }
+    return add(Work(job: JobInSnapshot(id: id, kind: .undo, state: .waiting, stateVersion: 1, queuePosition: 0, reason: nil, receipt: nil), send: [:], target: target, key: nil, rowVersion: nil))
+  }
+  private func add(_ one: Work) -> JobInSnapshot {
+    changed()
+    work[one.job.id] = one
+    order.append(one.job.id)
+    return one.job
+  }
+  private func set(_ id: String, _ state: JobState, _ receipt: ReceiptView? = nil) {
+    work[id]!.job.state = state
+    work[id]!.job.stateVersion += 1
+    work[id]!.job.queuePosition = state == .waiting ? 0 : nil
+    work[id]!.job.receipt = receipt
+  }
+
+  /// How the machine ends with a job. In the three wrong ones the book holds other words and the machine still calls it saved: the check
+  /// read something else, the machine was asked for something else, or the box is not on the receipt at all.
+  enum End: CaseIterable {
+    case saved, refused, unsure, wrongFound, wrongAsked, missing
+    var wrong: Bool { [.wrongFound, .wrongAsked, .missing].contains(self) }
+  }
+  /// The machine takes the next job and goes one step on. It returns the jobs that have a new state.
+  func step(_ end: End) -> [JobInSnapshot] {
+    guard !over, let id = order.first(where: { [.waiting, .typing].contains(work[$0]!.job.state) }) else { return [] }
+    changed()
+    let one = work[id]!
+    if one.job.state == .waiting { set(id, .typing); return [work[id]!.job] }
+    if let target = one.target {
+      guard work[target]?.job.state == .saved else { set(id, .refused); return [work[id]!.job] }
+      headRev += 1
+      rows.removeAll { $0.by == target }
+      set(target, .undone)
+      set(id, .saved, receipt(id, []))
+      return [work[target]!.job, work[id]!.job]
+    }
+    var end = end
+    if let key = one.key, rows.first(where: { $0.key == key })?.version != one.rowVersion { end = .refused }
+    switch end {
+    case .refused: set(id, .refused)
+    case .unsure: set(id, .unsure)
+    default:
+      headRev += 1
+      var words = one.send
+      if end.wrong { (words["name"], work[id]!.right) = ((words["name"] ?? "") + "X", false) }
+      if let key = one.key, let i = rows.firstIndex(where: { $0.key == key }) {
+        rows[i].version += 1
+        rows[i].words.merge(words) { $1 }
+        rows[i].by = id
+      } else {
+        rows.append(Row(key: String(nextKey), version: 1, words: words, by: id))
+        nextKey += 1
+      }
+      set(id, .saved, receipt(id, one.send.sorted { $0.key < $1.key }.filter { end != .missing || $0.key != "name" }.map { key, value in
+        end == .wrongAsked ? .init(key: key, asked: words[key], shown: value, found: words[key], notSeenOnScreen: nil) : .init(key: key, asked: value, shown: words[key], found: words[key], notSeenOnScreen: nil)
+      }, hidden: end.wrong))
+    }
+    return [work[id]!.job]
+  }
+  private func receipt(_ id: String, _ lines: [ReceiptView.Line], hidden: Bool = false) -> ReceiptView {
+    let kind = work[id]!.job.kind
+    return ReceiptView(jobId: id, place: .cloud, kind: kind, rev: headRev, device: "yard", file: nil, rowsBefore: 22, rowsAfter: kind == .add ? 23 : kind == .edit ? 22 : 21, ms: 1, fields: lines, hidden: hidden)
+  }
+  /// The book holds exactly these words now, because of this job.
+  func holds(_ id: String) -> Bool { work[id].map { $0.job.state == .saved && $0.right } ?? false }
+}
+
+/// A phone that can die after any write. Its storage, its drawer and its calls all ask here.
+final class Fuse: @unchecked Sendable {
+  private let lock = NSLock()
+  private var left: Int?, gone = false, count = 0
+  func light(_ writes: Int?) { lock.withLock { left = writes } }
+  func blow() { lock.withLock { gone = true } }
+  var dead: Bool { lock.withLock { gone } }
+  var writes: Int { lock.withLock { count } }
+  func wrote() {
+    lock.withLock {
+      count += 1
+      guard !gone, let now = left else { return }
+      left = now - 1
+      if now <= 1 { gone = true }
+    }
+  }
+}

@@ -50,7 +50,10 @@ class OutboxTest {
         first.close() // the app was killed here
         val second = line()
         assertEquals(1, second.count())
+        reads += { throw NoSuchJob() }
         second.setOnline(true)
+        assertEquals("it went out once, so the shop is asked first", listOf(job) to listOf(job.id), sent to read)
+        advanceTimeBy(1001); runCurrent()
         assertEquals("same number, same job", listOf(job, job), sent)
         assertEquals(0, second.count())
     }
@@ -85,21 +88,24 @@ class OutboxTest {
         assertEquals(1, sent.size)
     }
 
-    @Test fun `retries the first job with growing delays and wakes on return`() = runTest {
-        repeat(2) { replies += { throw OFFLINE } }
+    @Test fun `asks about the first job with growing delays and wakes on return`() = runTest {
+        replies += { throw OFFLINE }
+        repeat(2) { reads += { throw OFFLINE } }
         val line = line()
         line.enqueue(job)
         line.setOnline(true)
-        assertEquals(1, sent.size)
+        assertEquals(1 to 0, sent.size to read.size)
         advanceTimeBy(1001); runCurrent()
-        assertEquals(2, sent.size)
+        assertEquals("the answer got lost, so it is asked for", 1 to 1, sent.size to read.size)
         advanceTimeBy(1500); runCurrent()
-        assertEquals("the second pause is longer", 2, sent.size)
+        assertEquals("the second pause is longer", 1, read.size)
         line.setOnline(false)
         advanceTimeBy(60_000); runCurrent()
-        assertEquals("nothing goes out without a network", 2, sent.size)
+        assertEquals("nothing goes out without a network", 1 to 1, sent.size to read.size)
         line.setOnline(true)
-        assertEquals(0, line.count())
+        assertEquals(2, read.size)
+        advanceTimeBy(4001); runCurrent()
+        assertEquals("the shop had it all the time", 1 to 0, sent.size to line.count())
     }
 
     @Test fun `only a matching answer releases the job, and an unclear one is read before it is sent again`() = runTest {
@@ -158,11 +164,14 @@ class OutboxTest {
             sent.clear()
             val line = line(store = MemoryLines())
             replies += { throw e }
+            reads += { throw NoSuchJob() }
             line.enqueue(job); line.enqueue(next)
             line.setOnline(true)
             assertEquals(listOf(job), sent)
             assertEquals(2, line.count())
             advanceTimeBy(1001); runCurrent()
+            assertEquals("the shop is asked before anything goes again", listOf(job), sent)
+            advanceTimeBy(2001); runCurrent()
             assertEquals(listOf(job, job, next), sent)
             assertTrue(line.failed().isEmpty())
         }
@@ -177,7 +186,7 @@ class OutboxTest {
         assertEquals(1, read.size)
         assertEquals(listOf(job), sent)
         assertTrue("nobody knows, so it is no failure", line.failed().isEmpty())
-        assertEquals(mapOf(job.id to Step.Ask), store.tried())
+        assertEquals(mapOf(job.id to Step.Ask, next.id to Step.New), store.steps())
         advanceTimeBy(1001); runCurrent()
         assertEquals(listOf(job.id, job.id), read)
         assertEquals(listOf(job, next), sent)
@@ -220,7 +229,7 @@ class OutboxTest {
     @Test fun `tells what is left after every answer`() = runTest {
         val line = line(online = true)
         line.enqueue(job)
-        assertEquals(listOf(1 to null, 0 to answer), changes)
+        assertEquals("in the line, on its way, answered", listOf(1 to null, 1 to null, 0 to answer), changes)
         assertTrue(currentTime == 0L)
     }
 

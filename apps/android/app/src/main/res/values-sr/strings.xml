@@ -27,6 +27,7 @@
     <string name="buttonSave">Сачувај</string>
     <string name="buttonTheirs">Задржи њихов</string>
     <string name="buttonThere">Ту је</string>
+    <string name="buttonTwice">Сачувај поново</string>
     <string name="buttonUndo">Поништи</string>
     <string name="buttonUse">Употреби %1$s</string>
     <string name="cameraOff">Апликација не сме да користи камеру.</string>
@@ -72,6 +73,10 @@
     <string name="formCustomer">Нови купац</string>
     <string name="found">У датотеци</string>
     <string name="full">Сви рачунари су заузети.</string>
+    <string name="goesAsk">Напустити ову радњу?</string>
+    <string name="goesDraft">То што сада пишете биће обрисано.</string>
+    <string name="goesRefused">Радња је одбила: %1$s. Биће обрисано.</string>
+    <string name="goesUnknown">Послато, али без одговора: %1$s. Овај телефон ће их заборавити.</string>
     <string name="hidden">Скривено на екрану (%1$s)</string>
     <string name="idle">Спремно</string>
     <string name="ifLost">Ако се телефон изгуби, губи се и ово.</string>
@@ -82,6 +87,7 @@
     <string name="joinNameless">Код не каже која је то радња. Приступите само ако знате ко га је направио.</string>
     <string name="joinNew">Нови уноси од сада иду у другу радњу.</string>
     <string name="joinedShop">Радња %1$s, по позивници</string>
+    <string name="keepDraft">Задржи то што пишем</string>
     <string name="keyboardLost">Веза је прекинута. Прво погледајте стари екран.</string>
     <string name="keyboardNo">Овај телефон не може да буде тастатура.</string>
     <string name="keyboard_taken">Тастатура је заузета</string>
@@ -138,11 +144,14 @@
     <string name="scanWrong">Овај број шасије није исправан. Скенирајте га поново.</string>
     <string name="sendLater">Слање чим се веза врати.</string>
     <string name="sent">Телефон је послао</string>
+    <string name="sentNoAnswer">Послато, још нема одговора</string>
     <string name="setAsideHint">Престали смо да покушавамо. Иде следећи унос.</string>
     <string name="set_aside">Остављено по страни</string>
     <string name="settings">Подешавања</string>
     <string name="shown">На екрану</string>
     <string name="tooOld">Апликација је престара. Ажурирајте је.</string>
+    <string name="twiceAsk">Можда је већ унето. Сачувати поново?</string>
+    <string name="twiceHint">Онда их може бити два.</string>
     <string name="typed">Унето</string>
     <string name="typing">Стари програм куца</string>
     <string name="typingYear">%1$s куца</string>
@@ -167,6 +176,7 @@
     <string name="waiting_on_phone">Чека на телефону (%1$s)</string>
     <string name="waits">Ваш унос чека.</string>
     <string name="windowProgram">Стари програм</string>
+    <string name="wordsElsewhere">Ове речи нису писане за ову радњу.</string>
     <string name="writeNow">Већ можете да пишете.</string>
     <string name="wrote">%1$s је написао</string>
     <string name="yes">Да</string>

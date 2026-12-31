@@ -28,7 +28,12 @@
   "scanInvitation": "This is an invitation, not a value for this box.",
   "scanNoInvitation": "This is not an invitation.",
   "joinedShop": "Joined shop {shop}",
-  "code": "Code"
+  "code": "Code",
+  "goesUnknown": "Sent, but no answer: {count}. This phone will forget them.",
+  "goesRefused": "Refused by the shop: {count}. They will be deleted.",
+  "goesDraft": "What you are writing will be deleted.",
+  "goesAsk": "Leave this shop?",
+  "keepDraft": "Keep what I am writing"
  },
  "pt-BR": {
   "settings": "Configurações",
@@ -59,7 +64,12 @@
   "scanInvitation": "Isto é um convite, não um valor para este campo.",
   "scanNoInvitation": "Isto não é um convite.",
   "joinedShop": "Na loja {shop}, por convite",
-  "code": "Código"
+  "code": "Código",
+  "goesUnknown": "Enviados, mas sem resposta: {count}. Este telefone vai esquecê-los.",
+  "goesRefused": "Recusados pela loja: {count}. Serão apagados.",
+  "goesDraft": "O que você está escrevendo será apagado.",
+  "goesAsk": "Sair desta loja?",
+  "keepDraft": "Manter o que estou escrevendo"
  },
  "es": {
   "settings": "Ajustes",
@@ -90,7 +100,12 @@
   "scanInvitation": "Esto es una invitación, no un valor para esta casilla.",
   "scanNoInvitation": "Esto no es una invitación.",
   "joinedShop": "En la tienda {shop}, por invitación",
-  "code": "Código"
+  "code": "Código",
+  "goesUnknown": "Enviados, pero sin respuesta: {count}. Este teléfono los olvidará.",
+  "goesRefused": "Rechazados por la tienda: {count}. Se eliminarán.",
+  "goesDraft": "Lo que está escribiendo se eliminará.",
+  "goesAsk": "¿Salir de esta tienda?",
+  "keepDraft": "Conservar lo que escribo"
  },
  "fr": {
   "settings": "Réglages",
@@ -121,7 +136,12 @@
   "scanInvitation": "C'est une invitation, pas une valeur pour cette case.",
   "scanNoInvitation": "Ce n'est pas une invitation.",
   "joinedShop": "Magasin {shop}, sur invitation",
-  "code": "Code"
+  "code": "Code",
+  "goesUnknown": "Envoyés, mais sans réponse : {count}. Ce téléphone les oubliera.",
+  "goesRefused": "Refusés par la boutique : {count}. Ils seront supprimés.",
+  "goesDraft": "Ce que vous écrivez sera supprimé.",
+  "goesAsk": "Quitter cette boutique ?",
+  "keepDraft": "Garder ce que j'écris"
  },
  "de": {
   "settings": "Einstellungen",
@@ -152,7 +172,12 @@
   "scanInvitation": "Das ist eine Einladung, kein Wert für dieses Feld.",
   "scanNoInvitation": "Das ist keine Einladung.",
   "joinedShop": "Laden {shop}, per Einladung",
-  "code": "Code"
+  "code": "Code",
+  "goesUnknown": "Gesendet, aber ohne Antwort: {count}. Dieses Handy vergisst sie.",
+  "goesRefused": "Vom Laden abgelehnt: {count}. Sie werden gelöscht.",
+  "goesDraft": "Was Sie gerade schreiben, wird gelöscht.",
+  "goesAsk": "Diesen Laden verlassen?",
+  "keepDraft": "Behalten, was ich schreibe"
  },
  "it": {
   "settings": "Impostazioni",
@@ -183,7 +208,12 @@
   "scanInvitation": "Questo è un invito, non un valore per questa casella.",
   "scanNoInvitation": "Questo non è un invito.",
   "joinedShop": "Nel negozio {shop}, su invito",
-  "code": "Codice"
+  "code": "Codice",
+  "goesUnknown": "Inviati, ma senza risposta: {count}. Questo telefono li dimenticherà.",
+  "goesRefused": "Rifiutati dal negozio: {count}. Saranno eliminati.",
+  "goesDraft": "Quello che stai scrivendo sarà eliminato.",
+  "goesAsk": "Lasciare questo negozio?",
+  "keepDraft": "Tieni quello che scrivo"
  },
  "nl": {
   "settings": "Instellingen",
@@ -214,7 +244,12 @@
   "scanInvitation": "Dit is een uitnodiging, geen waarde voor dit vak.",
   "scanNoInvitation": "Dit is geen uitnodiging.",
   "joinedShop": "Winkel {shop}, op uitnodiging",
-  "code": "Code"
+  "code": "Code",
+  "goesUnknown": "Verzonden, maar geen antwoord: {count}. Deze telefoon vergeet ze.",
+  "goesRefused": "Geweigerd door de winkel: {count}. Ze worden verwijderd.",
+  "goesDraft": "Wat u nu schrijft, wordt verwijderd.",
+  "goesAsk": "Deze winkel verlaten?",
+  "keepDraft": "Bewaar wat ik schrijf"
  },
  "pl": {
   "settings": "Ustawienia",
@@ -245,7 +280,12 @@
   "scanInvitation": "To jest zaproszenie, a nie wartość do tego pola.",
   "scanNoInvitation": "To nie jest zaproszenie.",
   "joinedShop": "Sklep {shop}, z zaproszenia",
-  "code": "Kod"
+  "code": "Kod",
+  "goesUnknown": "Wysłane, ale bez odpowiedzi: {count}. Ten telefon o nich zapomni.",
+  "goesRefused": "Odrzucone przez sklep: {count}. Zostaną usunięte.",
+  "goesDraft": "To, co teraz piszesz, zostanie usunięte.",
+  "goesAsk": "Opuścić ten sklep?",
+  "keepDraft": "Zachowaj to, co piszę"
  },
  "cs": {
   "settings": "Nastavení",
@@ -276,7 +316,12 @@
   "scanInvitation": "Tohle je pozvánka, ne hodnota pro toto pole.",
   "scanNoInvitation": "Tohle není pozvánka.",
   "joinedShop": "Obchod {shop}, na pozvánku",
-  "code": "Kód"
+  "code": "Kód",
+  "goesUnknown": "Odesláno, ale bez odpovědi: {count}. Tento telefon je zapomene.",
+  "goesRefused": "Odmítnuto obchodem: {count}. Budou smazány.",
+  "goesDraft": "To, co právě píšete, bude smazáno.",
+  "goesAsk": "Opustit tento obchod?",
+  "keepDraft": "Ponechat, co píšu"
  },
  "hu": {
   "settings": "Beállítások",
@@ -307,7 +352,12 @@
   "scanInvitation": "Ez egy meghívó, nem ennek a mezőnek az értéke.",
   "scanNoInvitation": "Ez nem meghívó.",
   "joinedShop": "{shop} bolt, meghívóval",
-  "code": "Kód"
+  "code": "Kód",
+  "goesUnknown": "Elküldve, de nincs válasz: {count}. Ez a telefon elfelejti őket.",
+  "goesRefused": "A bolt elutasította: {count}. Törlődnek.",
+  "goesDraft": "Amit éppen ír, törlődik.",
+  "goesAsk": "Elhagyja ezt a boltot?",
+  "keepDraft": "Tartsa meg, amit írok"
  },
  "tr": {
   "settings": "Ayarlar",
@@ -338,7 +388,12 @@
   "scanInvitation": "Bu bir davet, bu kutu için bir değer değil.",
   "scanNoInvitation": "Bu bir davet değil.",
   "joinedShop": "Dükkân {shop}, davetle",
-  "code": "Kod"
+  "code": "Kod",
+  "goesUnknown": "Gönderildi ama yanıt yok: {count}. Bu telefon onları unutacak.",
+  "goesRefused": "Dükkanın reddettiği: {count}. Silinecekler.",
+  "goesDraft": "Yazmakta olduğunuz şey silinecek.",
+  "goesAsk": "Bu dükkandan ayrılınsın mı?",
+  "keepDraft": "Yazdığım kalsın"
  },
  "el": {
   "settings": "Ρυθμίσεις",
@@ -369,7 +424,12 @@
   "scanInvitation": "Αυτό είναι πρόσκληση, όχι τιμή για αυτό το πεδίο.",
   "scanNoInvitation": "Αυτό δεν είναι πρόσκληση.",
   "joinedShop": "Κατάστημα {shop}, με πρόσκληση",
-  "code": "Κωδικός"
+  "code": "Κωδικός",
+  "goesUnknown": "Στάλθηκαν, αλλά χωρίς απάντηση: {count}. Αυτό το τηλέφωνο θα τις ξεχάσει.",
+  "goesRefused": "Απορρίφθηκαν από το μαγαζί: {count}. Θα διαγραφούν.",
+  "goesDraft": "Αυτό που γράφετε τώρα θα διαγραφεί.",
+  "goesAsk": "Έξοδος από αυτό το μαγαζί;",
+  "keepDraft": "Να μείνει αυτό που γράφω"
  },
  "ru": {
   "settings": "Настройки",
@@ -400,7 +460,12 @@
   "scanInvitation": "Это приглашение, а не значение для этого поля.",
   "scanNoInvitation": "Это не приглашение.",
   "joinedShop": "Магазин {shop}, по приглашению",
-  "code": "Код"
+  "code": "Код",
+  "goesUnknown": "Отправлено, но нет ответа: {count}. Этот телефон их забудет.",
+  "goesRefused": "Отклонено магазином: {count}. Они будут удалены.",
+  "goesDraft": "То, что вы сейчас пишете, будет удалено.",
+  "goesAsk": "Покинуть этот магазин?",
+  "keepDraft": "Оставить то, что я пишу"
  },
  "uk": {
   "settings": "Налаштування",
@@ -431,7 +496,12 @@
   "scanInvitation": "Це запрошення, а не значення для цього поля.",
   "scanNoInvitation": "Це не запрошення.",
   "joinedShop": "Крамниця {shop}, за запрошенням",
-  "code": "Код"
+  "code": "Код",
+  "goesUnknown": "Надіслано, але немає відповіді: {count}. Цей телефон їх забуде.",
+  "goesRefused": "Відхилено крамницею: {count}. Їх буде видалено.",
+  "goesDraft": "Те, що ви зараз пишете, буде видалено.",
+  "goesAsk": "Залишити цю крамницю?",
+  "keepDraft": "Залишити те, що я пишу"
  },
  "bg": {
   "settings": "Настройки",
@@ -462,7 +532,12 @@
   "scanInvitation": "Това е покана, а не стойност за това поле.",
   "scanNoInvitation": "Това не е покана.",
   "joinedShop": "Магазин {shop}, с покана",
-  "code": "Код"
+  "code": "Код",
+  "goesUnknown": "Изпратени, но без отговор: {count}. Този телефон ще ги забрави.",
+  "goesRefused": "Отказани от магазина: {count}. Ще бъдат изтрити.",
+  "goesDraft": "Това, което пишете сега, ще бъде изтрито.",
+  "goesAsk": "Да се напусне ли този магазин?",
+  "keepDraft": "Запази това, което пиша"
  },
  "sr": {
   "settings": "Подешавања",
@@ -493,7 +568,12 @@
   "scanInvitation": "Ово је позивница, а не вредност за ово поље.",
   "scanNoInvitation": "Ово није позивница.",
   "joinedShop": "Радња {shop}, по позивници",
-  "code": "Кôд"
+  "code": "Кôд",
+  "goesUnknown": "Послато, али без одговора: {count}. Овај телефон ће их заборавити.",
+  "goesRefused": "Радња је одбила: {count}. Биће обрисано.",
+  "goesDraft": "То што сада пишете биће обрисано.",
+  "goesAsk": "Напустити ову радњу?",
+  "keepDraft": "Задржи то што пишем"
  },
  "he": {
   "settings": "הגדרות",
@@ -524,7 +604,12 @@
   "scanInvitation": "זו הזמנה, לא ערך לשדה הזה.",
   "scanNoInvitation": "זו לא הזמנה.",
   "joinedShop": "חנות {shop}, לפי הזמנה",
-  "code": "קוד"
+  "code": "קוד",
+  "goesUnknown": "נשלחו, אבל אין תשובה: {count}. הטלפון הזה ישכח אותם.",
+  "goesRefused": "נדחו על ידי החנות: {count}. הם יימחקו.",
+  "goesDraft": "מה שנכתב עכשיו יימחק.",
+  "goesAsk": "לעזוב את החנות הזאת?",
+  "keepDraft": "לשמור את מה שאני כותב"
  },
  "ar": {
   "settings": "الإعدادات",
@@ -555,7 +640,12 @@
   "scanInvitation": "هذه دعوة، وليست قيمة لهذه الخانة.",
   "scanNoInvitation": "هذه ليست دعوة.",
   "joinedShop": "المتجر {shop}، بدعوة",
-  "code": "الرمز"
+  "code": "الرمز",
+  "goesUnknown": "أُرسلت لكن بلا رد: {count}. سينساها هذا الهاتف.",
+  "goesRefused": "رفضها المتجر: {count}. ستُحذف.",
+  "goesDraft": "سيُحذف ما تكتبه الآن.",
+  "goesAsk": "مغادرة هذا المتجر؟",
+  "keepDraft": "احتفظ بما أكتبه"
  },
  "fa": {
   "settings": "تنظیمات",
@@ -586,7 +676,12 @@
   "scanInvitation": "این یک دعوت است، نه مقداری برای این خانه.",
   "scanNoInvitation": "این دعوت نیست.",
   "joinedShop": "مغازه {shop}، با دعوت",
-  "code": "کد"
+  "code": "کد",
+  "goesUnknown": "ارسال شده ولی بی‌پاسخ: {count}. این تلفن آن‌ها را فراموش می‌کند.",
+  "goesRefused": "فروشگاه نپذیرفت: {count}. حذف می‌شوند.",
+  "goesDraft": "آنچه اکنون می‌نویسید حذف می‌شود.",
+  "goesAsk": "این فروشگاه را ترک می‌کنید؟",
+  "keepDraft": "نوشته‌ام را نگه دار"
  },
  "hi": {
   "settings": "सेटिंग",
@@ -617,6 +712,11 @@
   "scanInvitation": "यह एक न्योता है, इस खाने के लिए मान नहीं।",
   "scanNoInvitation": "यह न्योता नहीं है।",
   "joinedShop": "दुकान {shop}, न्योते से",
-  "code": "कोड"
+  "code": "कोड",
+  "goesUnknown": "भेजे गए, पर जवाब नहीं: {count}. यह फ़ोन इन्हें भूल जाएगा।",
+  "goesRefused": "दुकान ने मना किया: {count}. ये मिटा दिए जाएँगे।",
+  "goesDraft": "आप अभी जो लिख रहे हैं वह मिटा दिया जाएगा।",
+  "goesAsk": "यह दुकान छोड़ें?",
+  "keepDraft": "मेरा लिखा हुआ रखें"
  }
 }

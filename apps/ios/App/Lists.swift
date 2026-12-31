@@ -5,15 +5,17 @@ import SwiftUI
 struct FindView: View {
   let form: FormModel, station: Station, done: () -> Void
   @State private var query = ""
-  @State private var rows: [RecordRow]?
+  @State private var rows: [Found]?
   @State private var broken = false
 
   var body: some View {
     List {
       if broken { Text(Words.didNotWork).foregroundStyle(Paint.stop) }
-      ForEach(rows ?? []) { row in
+      // What was found in one shop is somebody else in another.
+      ForEach((rows ?? []).filter { $0.shopId == station.shop?.shopId }) { found in
+        let row = found.row
         Button {
-          form.open(row)
+          form.open(found)
           done()
         } label: {
           let words = form.fields.compactMap { row.values[$0.key] }.filter { !$0.isEmpty }
@@ -79,7 +81,8 @@ struct EntriesView: View {
 /// The shop, the language and the way out. Signing in comes here, in the first section, once the server has it.
 struct SettingsView: View {
   let station: Station, form: FormModel, join: () -> Void
-  @State private var asking = false
+  /// What goes, as the person reads it. Nothing is asked and nothing is deleted while that cannot be counted.
+  @State private var goes: FormModel.Leaving?
   @State private var working = false
   @Environment(\.dismiss) private var dismiss
   @Environment(\.openURL) private var open
@@ -101,18 +104,18 @@ struct SettingsView: View {
           NavigationLink(Words.licence) { LicenceView() }
         }
         Section {
-          Button(role: .destructive) { asking = true } label: { HStack { Text(Words.deleteAll).foregroundStyle(Paint.stop); if working { Spacer(); ProgressView() } } }.disabled(working)
+          Button(role: .destructive) { Task { goes = await form.leaving() } } label: { HStack { Text(Words.deleteAll).foregroundStyle(Paint.stop); if working { Spacer(); ProgressView() } } }.disabled(working)
             .listRowSeparator(.hidden)
-            .confirmationDialog(Words.deleteAsk, isPresented: $asking, titleVisibility: .visible) {
+            .confirmationDialog(Words.deleteAsk, isPresented: Binding(get: { goes != nil }, set: { if !$0 { goes = nil } }), titleVisibility: .visible, presenting: goes) { seen in
               Button(Words.deleteAll, role: .destructive) {
                 working = true
                 Task {
-                  await form.deleteEverything()
+                  let gone = await form.deleteEverything(losing: seen)
                   working = false
-                  if form.trouble == nil { dismiss() }
+                  if gone { dismiss() }
                 }
               }
-            }
+            } message: { seen in Text(seen.lines().joined(separator: "\n")) }
           Text(Words.deleteHint).font(.subheadline).foregroundStyle(Paint.muted)
           if form.trouble != nil { Text(Words.didNotWork).foregroundStyle(Paint.stop) }
         }

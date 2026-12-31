@@ -18,7 +18,7 @@ struct AnswerView: View {
           if let more = saying.more { Text(more).font(.subheadline).foregroundStyle(Paint.muted) }
         }
       } else { fact(said, saying, tone, job) }
-      if form.trouble != nil { Trouble(trouble: .failed) }
+      if let trouble = form.trouble { Trouble(trouble: trouble) }
       if let preview { undo(preview) } else { steps(said, job) }
     }
     .frame(maxWidth: .infinity, alignment: .leading)
@@ -27,6 +27,9 @@ struct AnswerView: View {
     .overlay(alignment: .top) { if tone == .plain { Rectangle().fill(Paint.line).frame(height: 1) } }
     .accessibilityElement(children: .contain).accessibilityIdentifier("answer-" + said.status.name.rawValue)
     .onChange(of: entry.id) { preview = nil }
+    .confirmationDialog(Words.twiceAsk, isPresented: Binding(get: { form.mayDouble }, set: { form.mayDouble = $0 }), titleVisibility: .visible) {
+      Button(Words.buttonTwice, role: .destructive) { Task { await form.typeTwice(entry.id) } }.accessibilityIdentifier("twice")
+    } message: { Text(Words.twiceHint) }
   }
 
   @ViewBuilder private func fact(_ said: Said, _ saying: Saying, _ tone: Tone, _ job: JobInSnapshot?) -> some View {
@@ -77,7 +80,7 @@ struct AnswerView: View {
     case .conflict: pair((Words.buttonTheirs, { form.another() }), (Words.buttonMine, { Task { await form.keepMine() } }), mainLast: true)
     case .unsure where station.link == .ended:
       main(Words.openShop) { Task { await form.openShop() } }
-      second(Words.buttonAnother) { form.another() }
+      if entry.kind == .add { second(Words.buttonNewShop) { form.changeIt() } } else { second(Words.buttonAnother) { form.another() } }
     // The same number asks again. A new one could type the entry twice.
     case .unsure where said.asks: pair((Words.buttonAnother, { form.another() }), (Words.buttonRetry, { Task { await form.ask() } }), mainLast: true)
     case .unsure:
@@ -134,7 +137,7 @@ struct ProofView: View {
   @Environment(\.dismiss) private var dismiss
   @Environment(\.dynamicTypeSize) private var letters
   var body: some View {
-    let checks = ReceiptChecks(receipt)
+    let checks = ReceiptChecks(receipt, form.form)
     NavigationStack {
       ScrollView {
         VStack(alignment: .leading, spacing: 14) {

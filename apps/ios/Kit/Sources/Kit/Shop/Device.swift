@@ -3,16 +3,20 @@ import Foundation
 
 @MainActor public final class Device {
   private let file: URL
-  /// Kept here too, so that a full phone does not get a new number for each entry.
   private var known: String?
   public init(_ file: URL) { self.file = file }
 
   /// Read again for each entry. After forget() the next one gets a new number, without a new start of the app.
-  public var id: String {
+  /// It throws when a new number cannot be kept: the same entry with another phone's number would be another body under one number.
+  public func kept() throws -> String {
     if let known { return known }
-    let id = (try? String(contentsOf: file, encoding: .utf8)).flatMap { UUID(uuidString: $0) == nil ? nil : $0 } ?? newNumber()
-    try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-    try? Data(id.utf8).write(to: file, options: .atomic)
+    if let old = try? String(contentsOf: file, encoding: .utf8), UUID(uuidString: old) != nil {
+      known = old
+      return old
+    }
+    let id = newNumber()
+    try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+    try Data(id.utf8).write(to: file, options: .atomic)
     known = id
     return id
   }

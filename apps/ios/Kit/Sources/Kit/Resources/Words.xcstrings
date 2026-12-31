@@ -15974,6 +15974,506 @@
     }
    }
   },
+  "goesAsk": {
+   "extractionState": "manual",
+   "localizations": {
+    "ar": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "مغادرة هذا المتجر؟"
+     }
+    },
+    "bg": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Да се напусне ли този магазин?"
+     }
+    },
+    "cs": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Opustit tento obchod?"
+     }
+    },
+    "de": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Diesen Laden verlassen?"
+     }
+    },
+    "el": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Έξοδος από αυτό το μαγαζί;"
+     }
+    },
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Leave this shop?"
+     }
+    },
+    "es": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "¿Salir de esta tienda?"
+     }
+    },
+    "fa": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "این فروشگاه را ترک می‌کنید؟"
+     }
+    },
+    "fr": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Quitter cette boutique ?"
+     }
+    },
+    "he": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "לעזוב את החנות הזאת?"
+     }
+    },
+    "hi": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "यह दुकान छोड़ें?"
+     }
+    },
+    "hu": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Elhagyja ezt a boltot?"
+     }
+    },
+    "it": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Lasciare questo negozio?"
+     }
+    },
+    "nl": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Deze winkel verlaten?"
+     }
+    },
+    "pl": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Opuścić ten sklep?"
+     }
+    },
+    "pt-BR": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Sair desta loja?"
+     }
+    },
+    "ru": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Покинуть этот магазин?"
+     }
+    },
+    "sr": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Напустити ову радњу?"
+     }
+    },
+    "tr": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Bu dükkandan ayrılınsın mı?"
+     }
+    },
+    "uk": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Залишити цю крамницю?"
+     }
+    }
+   }
+  },
+  "goesDraft": {
+   "extractionState": "manual",
+   "localizations": {
+    "ar": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "سيُحذف ما تكتبه الآن."
+     }
+    },
+    "bg": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Това, което пишете сега, ще бъде изтрито."
+     }
+    },
+    "cs": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "To, co právě píšete, bude smazáno."
+     }
+    },
+    "de": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Was Sie gerade schreiben, wird gelöscht."
+     }
+    },
+    "el": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Αυτό που γράφετε τώρα θα διαγραφεί."
+     }
+    },
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "What you are writing will be deleted."
+     }
+    },
+    "es": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Lo que está escribiendo se eliminará."
+     }
+    },
+    "fa": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "آنچه اکنون می‌نویسید حذف می‌شود."
+     }
+    },
+    "fr": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Ce que vous écrivez sera supprimé."
+     }
+    },
+    "he": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "מה שנכתב עכשיו יימחק."
+     }
+    },
+    "hi": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "आप अभी जो लिख रहे हैं वह मिटा दिया जाएगा।"
+     }
+    },
+    "hu": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Amit éppen ír, törlődik."
+     }
+    },
+    "it": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Quello che stai scrivendo sarà eliminato."
+     }
+    },
+    "nl": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Wat u nu schrijft, wordt verwijderd."
+     }
+    },
+    "pl": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "To, co teraz piszesz, zostanie usunięte."
+     }
+    },
+    "pt-BR": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "O que você está escrevendo será apagado."
+     }
+    },
+    "ru": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "То, что вы сейчас пишете, будет удалено."
+     }
+    },
+    "sr": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "То што сада пишете биће обрисано."
+     }
+    },
+    "tr": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Yazmakta olduğunuz şey silinecek."
+     }
+    },
+    "uk": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Те, що ви зараз пишете, буде видалено."
+     }
+    }
+   }
+  },
+  "goesRefused %lld": {
+   "extractionState": "manual",
+   "localizations": {
+    "ar": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "رفضها المتجر: %1$lld. ستُحذف."
+     }
+    },
+    "bg": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Отказани от магазина: %1$lld. Ще бъдат изтрити."
+     }
+    },
+    "cs": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Odmítnuto obchodem: %1$lld. Budou smazány."
+     }
+    },
+    "de": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Vom Laden abgelehnt: %1$lld. Sie werden gelöscht."
+     }
+    },
+    "el": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Απορρίφθηκαν από το μαγαζί: %1$lld. Θα διαγραφούν."
+     }
+    },
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Refused by the shop: %1$lld. They will be deleted."
+     }
+    },
+    "es": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Rechazados por la tienda: %1$lld. Se eliminarán."
+     }
+    },
+    "fa": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "فروشگاه نپذیرفت: %1$lld. حذف می‌شوند."
+     }
+    },
+    "fr": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Refusés par la boutique : %1$lld. Ils seront supprimés."
+     }
+    },
+    "he": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "נדחו על ידי החנות: %1$lld. הם יימחקו."
+     }
+    },
+    "hi": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "दुकान ने मना किया: %1$lld. ये मिटा दिए जाएँगे।"
+     }
+    },
+    "hu": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "A bolt elutasította: %1$lld. Törlődnek."
+     }
+    },
+    "it": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Rifiutati dal negozio: %1$lld. Saranno eliminati."
+     }
+    },
+    "nl": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Geweigerd door de winkel: %1$lld. Ze worden verwijderd."
+     }
+    },
+    "pl": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Odrzucone przez sklep: %1$lld. Zostaną usunięte."
+     }
+    },
+    "pt-BR": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Recusados pela loja: %1$lld. Serão apagados."
+     }
+    },
+    "ru": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Отклонено магазином: %1$lld. Они будут удалены."
+     }
+    },
+    "sr": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Радња је одбила: %1$lld. Биће обрисано."
+     }
+    },
+    "tr": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Dükkanın reddettiği: %1$lld. Silinecekler."
+     }
+    },
+    "uk": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Відхилено крамницею: %1$lld. Їх буде видалено."
+     }
+    }
+   }
+  },
+  "goesUnknown %lld": {
+   "extractionState": "manual",
+   "localizations": {
+    "ar": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "أُرسلت لكن بلا رد: %1$lld. سينساها هذا الهاتف."
+     }
+    },
+    "bg": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Изпратени, но без отговор: %1$lld. Този телефон ще ги забрави."
+     }
+    },
+    "cs": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Odesláno, ale bez odpovědi: %1$lld. Tento telefon je zapomene."
+     }
+    },
+    "de": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Gesendet, aber ohne Antwort: %1$lld. Dieses Handy vergisst sie."
+     }
+    },
+    "el": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Στάλθηκαν, αλλά χωρίς απάντηση: %1$lld. Αυτό το τηλέφωνο θα τις ξεχάσει."
+     }
+    },
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Sent, but no answer: %1$lld. This phone will forget them."
+     }
+    },
+    "es": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Enviados, pero sin respuesta: %1$lld. Este teléfono los olvidará."
+     }
+    },
+    "fa": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "ارسال شده ولی بی‌پاسخ: %1$lld. این تلفن آن‌ها را فراموش می‌کند."
+     }
+    },
+    "fr": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Envoyés, mais sans réponse : %1$lld. Ce téléphone les oubliera."
+     }
+    },
+    "he": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "נשלחו, אבל אין תשובה: %1$lld. הטלפון הזה ישכח אותם."
+     }
+    },
+    "hi": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "भेजे गए, पर जवाब नहीं: %1$lld. यह फ़ोन इन्हें भूल जाएगा।"
+     }
+    },
+    "hu": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Elküldve, de nincs válasz: %1$lld. Ez a telefon elfelejti őket."
+     }
+    },
+    "it": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Inviati, ma senza risposta: %1$lld. Questo telefono li dimenticherà."
+     }
+    },
+    "nl": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Verzonden, maar geen antwoord: %1$lld. Deze telefoon vergeet ze."
+     }
+    },
+    "pl": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Wysłane, ale bez odpowiedzi: %1$lld. Ten telefon o nich zapomni."
+     }
+    },
+    "pt-BR": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Enviados, mas sem resposta: %1$lld. Este telefone vai esquecê-los."
+     }
+    },
+    "ru": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Отправлено, но нет ответа: %1$lld. Этот телефон их забудет."
+     }
+    },
+    "sr": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Послато, али без одговора: %1$lld. Овај телефон ће их заборавити."
+     }
+    },
+    "tr": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Gönderildi ama yanıt yok: %1$lld. Bu telefon onları unutacak."
+     }
+    },
+    "uk": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Надіслано, але немає відповіді: %1$lld. Цей телефон їх забуде."
+     }
+    }
+   }
+  },
   "hidden %lld": {
    "extractionState": "manual",
    "localizations": {
@@ -19099,6 +19599,131 @@
     }
    }
   },
+  "keepDraft": {
+   "extractionState": "manual",
+   "localizations": {
+    "ar": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "احتفظ بما أكتبه"
+     }
+    },
+    "bg": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Запази това, което пиша"
+     }
+    },
+    "cs": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Ponechat, co píšu"
+     }
+    },
+    "de": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Behalten, was ich schreibe"
+     }
+    },
+    "el": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Να μείνει αυτό που γράφω"
+     }
+    },
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Keep what I am writing"
+     }
+    },
+    "es": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Conservar lo que escribo"
+     }
+    },
+    "fa": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "نوشته‌ام را نگه دار"
+     }
+    },
+    "fr": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Garder ce que j'écris"
+     }
+    },
+    "he": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "לשמור את מה שאני כותב"
+     }
+    },
+    "hi": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "मेरा लिखा हुआ रखें"
+     }
+    },
+    "hu": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Tartsa meg, amit írok"
+     }
+    },
+    "it": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Tieni quello che scrivo"
+     }
+    },
+    "nl": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Bewaar wat ik schrijf"
+     }
+    },
+    "pl": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Zachowaj to, co piszę"
+     }
+    },
+    "pt-BR": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Manter o que estou escrevendo"
+     }
+    },
+    "ru": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Оставить то, что я пишу"
+     }
+    },
+    "sr": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Задржи то што пишем"
+     }
+    },
+    "tr": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Yazdığım kalsın"
+     }
+    },
+    "uk": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Залишити те, що я пишу"
+     }
+    }
+   }
+  },
   "keyboardMine": {
    "extractionState": "manual",
    "localizations": {
@@ -21224,131 +21849,6 @@
     }
    }
   },
-  "loseAsk %lld": {
-   "extractionState": "manual",
-   "localizations": {
-    "ar": {
-     "stringUnit": {
-      "state": "needs_review",
-      "value": "لم تُرسل بعد: %1$lld. حذفها؟"
-     }
-    },
-    "bg": {
-     "stringUnit": {
-      "state": "needs_review",
-      "value": "Още неизпратени: %1$lld. Да се изтрият ли?"
-     }
-    },
-    "cs": {
-     "stringUnit": {
-      "state": "needs_review",
-      "value": "Dosud neodesláno: %1$lld. Smazat?"
-     }
-    },
-    "de": {
-     "stringUnit": {
-      "state": "needs_review",
-      "value": "Noch nicht gesendet: %1$lld. Löschen?"
-     }
-    },
-    "el": {
-     "stringUnit": {
-      "state": "needs_review",
-      "value": "Δεν στάλθηκαν ακόμη: %1$lld. Διαγραφή;"
-     }
-    },
-    "en": {
-     "stringUnit": {
-      "state": "translated",
-      "value": "Not sent yet: %1$lld. Delete them?"
-     }
-    },
-    "es": {
-     "stringUnit": {
-      "state": "needs_review",
-      "value": "Aún sin enviar: %1$lld. ¿Eliminarlos?"
-     }
-    },
-    "fa": {
-     "stringUnit": {
-      "state": "needs_review",
-      "value": "هنوز ارسال نشده: %1$lld. حذف شوند؟"
-     }
-    },
-    "fr": {
-     "stringUnit": {
-      "state": "needs_review",
-      "value": "Pas encore envoyés : %1$lld. Les supprimer ?"
-     }
-    },
-    "he": {
-     "stringUnit": {
-      "state": "needs_review",
-      "value": "עוד לא נשלחו: %1$lld. למחוק?"
-     }
-    },
-    "hi": {
-     "stringUnit": {
-      "state": "needs_review",
-      "value": "अभी नहीं भेजे गए: %1$lld। मिटाएँ?"
-     }
-    },
-    "hu": {
-     "stringUnit": {
-      "state": "needs_review",
-      "value": "Még nincs elküldve: %1$lld. Törli?"
-     }
-    },
-    "it": {
-     "stringUnit": {
-      "state": "needs_review",
-      "value": "Non ancora inviati: %1$lld. Eliminarli?"
-     }
-    },
-    "nl": {
-     "stringUnit": {
-      "state": "needs_review",
-      "value": "Nog niet verstuurd: %1$lld. Verwijderen?"
-     }
-    },
-    "pl": {
-     "stringUnit": {
-      "state": "needs_review",
-      "value": "Jeszcze niewysłane: %1$lld. Usunąć?"
-     }
-    },
-    "pt-BR": {
-     "stringUnit": {
-      "state": "needs_review",
-      "value": "Ainda não enviados: %1$lld. Apagar?"
-     }
-    },
-    "ru": {
-     "stringUnit": {
-      "state": "needs_review",
-      "value": "Ещё не отправлено: %1$lld. Удалить?"
-     }
-    },
-    "sr": {
-     "stringUnit": {
-      "state": "needs_review",
-      "value": "Још није послато: %1$lld. Обрисати?"
-     }
-    },
-    "tr": {
-     "stringUnit": {
-      "state": "needs_review",
-      "value": "Henüz gönderilmedi: %1$lld. Silinsin mi?"
-     }
-    },
-    "uk": {
-     "stringUnit": {
-      "state": "needs_review",
-      "value": "Ще не надіслано: %1$lld. Видалити?"
-     }
-    }
-   }
-  },
   "loseButton": {
    "extractionState": "manual",
    "localizations": {
@@ -21470,131 +21970,6 @@
      "stringUnit": {
       "state": "needs_review",
       "value": "Видалити"
-     }
-    }
-   }
-  },
-  "loseHint": {
-   "extractionState": "manual",
-   "localizations": {
-    "ar": {
-     "stringUnit": {
-      "state": "needs_review",
-      "value": "كُتبت للمتجر الذي تغادره."
-     }
-    },
-    "bg": {
-     "stringUnit": {
-      "state": "needs_review",
-      "value": "Написани са за магазина, който напускате."
-     }
-    },
-    "cs": {
-     "stringUnit": {
-      "state": "needs_review",
-      "value": "Patří obchodu, který opouštíte."
-     }
-    },
-    "de": {
-     "stringUnit": {
-      "state": "needs_review",
-      "value": "Sie sind für den Laden, den Sie verlassen."
-     }
-    },
-    "el": {
-     "stringUnit": {
-      "state": "needs_review",
-      "value": "Γράφτηκαν για το μαγαζί που αφήνετε."
-     }
-    },
-    "en": {
-     "stringUnit": {
-      "state": "translated",
-      "value": "They were written for the shop you leave."
-     }
-    },
-    "es": {
-     "stringUnit": {
-      "state": "needs_review",
-      "value": "Se escribieron para la tienda que deja."
-     }
-    },
-    "fa": {
-     "stringUnit": {
-      "state": "needs_review",
-      "value": "برای فروشگاهی نوشته شده‌اند که ترک می‌کنید."
-     }
-    },
-    "fr": {
-     "stringUnit": {
-      "state": "needs_review",
-      "value": "Ils ont été écrits pour la boutique que vous quittez."
-     }
-    },
-    "he": {
-     "stringUnit": {
-      "state": "needs_review",
-      "value": "הם נכתבו לחנות שעוזבים."
-     }
-    },
-    "hi": {
-     "stringUnit": {
-      "state": "needs_review",
-      "value": "ये उस दुकान के लिए लिखे गए थे जिसे आप छोड़ रहे हैं।"
-     }
-    },
-    "hu": {
-     "stringUnit": {
-      "state": "needs_review",
-      "value": "Annak a boltnak szólnak, amelyet elhagy."
-     }
-    },
-    "it": {
-     "stringUnit": {
-      "state": "needs_review",
-      "value": "Sono stati scritti per il negozio che lasci."
-     }
-    },
-    "nl": {
-     "stringUnit": {
-      "state": "needs_review",
-      "value": "Ze zijn voor de winkel die u verlaat."
-     }
-    },
-    "pl": {
-     "stringUnit": {
-      "state": "needs_review",
-      "value": "Napisano je dla sklepu, który opuszczasz."
-     }
-    },
-    "pt-BR": {
-     "stringUnit": {
-      "state": "needs_review",
-      "value": "Foram escritos para a loja que você deixa."
-     }
-    },
-    "ru": {
-     "stringUnit": {
-      "state": "needs_review",
-      "value": "Они написаны для магазина, который вы покидаете."
-     }
-    },
-    "sr": {
-     "stringUnit": {
-      "state": "needs_review",
-      "value": "Написани су за радњу коју напуштате."
-     }
-    },
-    "tr": {
-     "stringUnit": {
-      "state": "needs_review",
-      "value": "Ayrıldığınız dükkan için yazıldılar."
-     }
-    },
-    "uk": {
-     "stringUnit": {
-      "state": "needs_review",
-      "value": "Їх написано для крамниці, яку ви залишаєте."
      }
     }
    }

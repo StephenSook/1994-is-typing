@@ -28,6 +28,7 @@
     <string name="buttonSave">Зберегти</string>
     <string name="buttonTheirs">Їхній варіант</string>
     <string name="buttonThere">Є</string>
+    <string name="buttonTwice">Зберегти ще раз</string>
     <string name="buttonUndo">Скасувати</string>
     <string name="buttonUse">Взяти %1$s</string>
     <string name="cameraOff">Застосунку не дозволено користуватися камерою.</string>
@@ -73,6 +74,10 @@
     <string name="formCustomer">Новий клієнт</string>
     <string name="found">У файлі</string>
     <string name="full">Усі комп\'ютери зайняті.</string>
+    <string name="goesAsk">Залишити цю крамницю?</string>
+    <string name="goesDraft">Те, що ви зараз пишете, буде видалено.</string>
+    <string name="goesRefused">Відхилено крамницею: %1$s. Їх буде видалено.</string>
+    <string name="goesUnknown">Надіслано, але немає відповіді: %1$s. Цей телефон їх забуде.</string>
     <string name="hidden">Приховано на екрані (%1$s)</string>
     <string name="idle">Готово</string>
     <string name="ifLost">Якщо телефон загубиться, це теж зникне.</string>
@@ -83,6 +88,7 @@
     <string name="joinNameless">Код не каже, яка це крамниця. Приєднуйтеся, лише якщо знаєте, хто його створив.</string>
     <string name="joinNew">Нові записи відтепер ітимуть до іншої крамниці.</string>
     <string name="joinedShop">Крамниця %1$s, за запрошенням</string>
+    <string name="keepDraft">Залишити те, що я пишу</string>
     <string name="keyboardLost">Зв\'язок перервався. Спершу погляньте на старий екран.</string>
     <string name="keyboardNo">Цей телефон не може бути клавіатурою.</string>
     <string name="keyboard_taken">Клавіатура зайнята</string>
@@ -140,11 +146,14 @@
     <string name="scanWrong">Цей номер кузова не сходиться. Скануйте ще раз.</string>
     <string name="sendLater">Надішлемо, коли з\'явиться зв\'язок.</string>
     <string name="sent">Телефон надіслав</string>
+    <string name="sentNoAnswer">Надіслано, відповіді ще немає</string>
     <string name="setAsideHint">Ми більше не пробуємо. Іде наступний запис.</string>
     <string name="set_aside">Відкладено</string>
     <string name="settings">Налаштування</string>
     <string name="shown">На екрані</string>
     <string name="tooOld">Застосунок застарів. Оновіть його.</string>
+    <string name="twiceAsk">Можливо, запис уже є. Зберегти ще раз?</string>
+    <string name="twiceHint">Тоді їх може бути два.</string>
     <string name="typed">Введено</string>
     <string name="typing">Стара програма друкує</string>
     <string name="typingYear">%1$s друкує</string>
@@ -171,6 +180,7 @@
     <string name="waiting_on_phone">На телефоні чекають на відправку (%1$s)</string>
     <string name="waits">Ваш запис чекає.</string>
     <string name="windowProgram">Стара програма</string>
+    <string name="wordsElsewhere">Ці слова писали не для цієї крамниці.</string>
     <string name="writeNow">Уже можна писати.</string>
     <string name="wrote">%1$s записав</string>
     <string name="yes">Так</string>

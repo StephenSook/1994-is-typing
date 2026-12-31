@@ -27,6 +27,7 @@
     <string name="buttonSave">Save</string>
     <string name="buttonTheirs">Keep theirs</string>
     <string name="buttonThere">It is there</string>
+    <string name="buttonTwice">Save it again</string>
     <string name="buttonUndo">Undo</string>
     <string name="buttonUse">Use %1$s</string>
     <string name="cameraOff">This app may not use the camera.</string>
@@ -72,6 +73,10 @@
     <string name="formCustomer">New customer</string>
     <string name="found">File holds</string>
     <string name="full">All computers are busy.</string>
+    <string name="goesAsk">Leave this shop?</string>
+    <string name="goesDraft">What you are writing will be deleted.</string>
+    <string name="goesRefused">Refused by the shop: %1$s. They will be deleted.</string>
+    <string name="goesUnknown">Sent, but no answer: %1$s. This phone will forget them.</string>
     <string name="hidden">Hidden on screen (%1$s)</string>
     <string name="idle">Ready</string>
     <string name="ifLost">If the phone is lost, this is lost too.</string>
@@ -82,6 +87,7 @@
     <string name="joinNameless">The code does not say which shop it is. Join only if you know who made it.</string>
     <string name="joinNew">New entries go to the other shop from now on.</string>
     <string name="joinedShop">Joined shop %1$s</string>
+    <string name="keepDraft">Keep what I am writing</string>
     <string name="keyboardLost">The connection broke. Look at the old screen first.</string>
     <string name="keyboardNo">This phone cannot act as a keyboard.</string>
     <string name="keyboard_taken">Someone has the keyboard</string>
@@ -137,11 +143,14 @@
     <string name="scanWrong">This car number does not add up. Please scan it again.</string>
     <string name="sendLater">Will send when back online.</string>
     <string name="sent">Phone sent</string>
+    <string name="sentNoAnswer">Sent, no answer yet</string>
     <string name="setAsideHint">We stopped trying. The next entry goes on.</string>
     <string name="set_aside">Set aside</string>
     <string name="settings">Settings</string>
     <string name="shown">Old screen shows</string>
     <string name="tooOld">This app is too old. Please update it.</string>
+    <string name="twiceAsk">It may be in already. Save it again?</string>
+    <string name="twiceHint">Then there may be two.</string>
     <string name="typed">Typed</string>
     <string name="typing">The old program is typing</string>
     <string name="typingYear">%1$s is typing</string>
@@ -164,6 +173,7 @@
     <string name="waiting_on_phone">%1$s waiting on this phone</string>
     <string name="waits">Your entry waits.</string>
     <string name="windowProgram">The old program</string>
+    <string name="wordsElsewhere">These words were not written for this shop.</string>
     <string name="writeNow">You can write now.</string>
     <string name="wrote">%1$s wrote</string>
     <string name="yes">Yes</string>

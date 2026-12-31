@@ -28,6 +28,7 @@
     <string name="buttonSave">Сохранить</string>
     <string name="buttonTheirs">Их вариант</string>
     <string name="buttonThere">Есть</string>
+    <string name="buttonTwice">Сохранить ещё раз</string>
     <string name="buttonUndo">Отменить</string>
     <string name="buttonUse">Взять %1$s</string>
     <string name="cameraOff">Приложению нельзя пользоваться камерой.</string>
@@ -73,6 +74,10 @@
     <string name="formCustomer">Новый клиент</string>
     <string name="found">В файле</string>
     <string name="full">Все компьютеры заняты.</string>
+    <string name="goesAsk">Покинуть этот магазин?</string>
+    <string name="goesDraft">То, что вы сейчас пишете, будет удалено.</string>
+    <string name="goesRefused">Отклонено магазином: %1$s. Они будут удалены.</string>
+    <string name="goesUnknown">Отправлено, но нет ответа: %1$s. Этот телефон их забудет.</string>
     <string name="hidden">Скрыто на экране (%1$s)</string>
     <string name="idle">Готово</string>
     <string name="ifLost">Если телефон потеряется, это тоже пропадёт.</string>
@@ -83,6 +88,7 @@
     <string name="joinNameless">Код не говорит, какой это магазин. Входите, только если знаете, кто его создал.</string>
     <string name="joinNew">Новые записи теперь будут попадать в другой магазин.</string>
     <string name="joinedShop">Магазин %1$s, по приглашению</string>
+    <string name="keepDraft">Оставить то, что я пишу</string>
     <string name="keyboardLost">Связь прервалась. Сначала посмотрите на старый экран.</string>
     <string name="keyboardNo">Этот телефон не может работать как клавиатура.</string>
     <string name="keyboard_taken">Клавиатура занята</string>
@@ -140,11 +146,14 @@
     <string name="scanWrong">Этот номер кузова не сходится. Отсканируйте ещё раз.</string>
     <string name="sendLater">Отправим, когда появится связь.</string>
     <string name="sent">Телефон отправил</string>
+    <string name="sentNoAnswer">Отправлено, ответа пока нет</string>
     <string name="setAsideHint">Мы больше не пробуем. Идёт следующая запись.</string>
     <string name="set_aside">Отложено</string>
     <string name="settings">Настройки</string>
     <string name="shown">На экране</string>
     <string name="tooOld">Приложение устарело. Обновите его.</string>
+    <string name="twiceAsk">Возможно, запись уже есть. Сохранить ещё раз?</string>
+    <string name="twiceHint">Тогда их может быть две.</string>
     <string name="typed">Введено</string>
     <string name="typing">Старая программа печатает</string>
     <string name="typingYear">%1$s печатает</string>
@@ -171,6 +180,7 @@
     <string name="waiting_on_phone">На телефоне ждут отправки (%1$s)</string>
     <string name="waits">Ваша запись ждёт.</string>
     <string name="windowProgram">Старая программа</string>
+    <string name="wordsElsewhere">Эти слова писались не для этого магазина.</string>
     <string name="writeNow">Уже можно писать.</string>
     <string name="wrote">%1$s записал</string>
     <string name="yes">Да</string>

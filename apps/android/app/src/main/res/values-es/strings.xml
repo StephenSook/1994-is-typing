@@ -27,6 +27,7 @@
     <string name="buttonSave">Guardar</string>
     <string name="buttonTheirs">Usar el otro</string>
     <string name="buttonThere">Está ahí</string>
+    <string name="buttonTwice">Guardar otra vez</string>
     <string name="buttonUndo">Deshacer</string>
     <string name="buttonUse">Usar %1$s</string>
     <string name="cameraOff">Esta app no puede usar la cámara.</string>
@@ -72,6 +73,10 @@
     <string name="formCustomer">Cliente nuevo</string>
     <string name="found">El archivo contiene</string>
     <string name="full">Todos los equipos están ocupados.</string>
+    <string name="goesAsk">¿Salir de esta tienda?</string>
+    <string name="goesDraft">Lo que está escribiendo se eliminará.</string>
+    <string name="goesRefused">Rechazados por la tienda: %1$s. Se eliminarán.</string>
+    <string name="goesUnknown">Enviados, pero sin respuesta: %1$s. Este teléfono los olvidará.</string>
     <string name="hidden">Ocultos en pantalla (%1$s)</string>
     <string name="idle">Listo</string>
     <string name="ifLost">Si se pierde el teléfono, esto también se pierde.</string>
@@ -82,6 +87,7 @@
     <string name="joinNameless">El código no dice qué tienda es. Entra solo si sabes quién lo hizo.</string>
     <string name="joinNew">Desde ahora, las entradas nuevas van a la otra tienda.</string>
     <string name="joinedShop">En la tienda %1$s, por invitación</string>
+    <string name="keepDraft">Conservar lo que escribo</string>
     <string name="keyboardLost">Se cortó la conexión. Mira primero la pantalla antigua.</string>
     <string name="keyboardNo">Este teléfono no puede hacer de teclado.</string>
     <string name="keyboard_taken">Teclado en uso</string>
@@ -138,11 +144,14 @@
     <string name="scanWrong">Este número de bastidor no cuadra. Escanéalo otra vez.</string>
     <string name="sendLater">Se enviará al volver la conexión.</string>
     <string name="sent">El teléfono envió</string>
+    <string name="sentNoAnswer">Enviado, aún sin respuesta</string>
     <string name="setAsideHint">Dejamos de intentarlo. Sigue el próximo registro.</string>
     <string name="set_aside">Apartado</string>
     <string name="settings">Ajustes</string>
     <string name="shown">La pantalla muestra</string>
     <string name="tooOld">Esta app es demasiado antigua. Actualízala.</string>
+    <string name="twiceAsk">Puede que ya esté guardado. ¿Guardarlo otra vez?</string>
+    <string name="twiceHint">Entonces puede haber dos.</string>
     <string name="typed">Escrito</string>
     <string name="typing">El programa antiguo está escribiendo</string>
     <string name="typingYear">%1$s está escribiendo</string>
@@ -167,6 +176,7 @@
     <string name="waiting_on_phone">Pendientes en este teléfono (%1$s)</string>
     <string name="waits">Tu registro espera.</string>
     <string name="windowProgram">Programa antiguo</string>
+    <string name="wordsElsewhere">Estas palabras no se escribieron para esta tienda.</string>
     <string name="writeNow">Ya puedes escribir.</string>
     <string name="wrote">%1$s escribió</string>
     <string name="yes">Sí</string>

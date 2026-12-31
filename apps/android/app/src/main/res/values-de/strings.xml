@@ -26,6 +26,7 @@
     <string name="buttonSave">Speichern</string>
     <string name="buttonTheirs">Ihr Stand</string>
     <string name="buttonThere">Vorhanden</string>
+    <string name="buttonTwice">Nochmals speichern</string>
     <string name="buttonUndo">Rückgängig</string>
     <string name="buttonUse">%1$s verwenden</string>
     <string name="cameraOff">Diese App darf die Kamera nicht nutzen.</string>
@@ -71,6 +72,10 @@
     <string name="formCustomer">Neuer Kunde</string>
     <string name="found">In der Datei</string>
     <string name="full">Alle Rechner sind belegt.</string>
+    <string name="goesAsk">Diesen Laden verlassen?</string>
+    <string name="goesDraft">Was Sie gerade schreiben, wird gelöscht.</string>
+    <string name="goesRefused">Vom Laden abgelehnt: %1$s. Sie werden gelöscht.</string>
+    <string name="goesUnknown">Gesendet, aber ohne Antwort: %1$s. Dieses Handy vergisst sie.</string>
     <string name="hidden">Am Bildschirm verborgen (%1$s)</string>
     <string name="idle">Bereit</string>
     <string name="ifLost">Geht das Handy verloren, ist auch das verloren.</string>
@@ -81,6 +86,7 @@
     <string name="joinNameless">Der Code sagt nicht, welcher Laden es ist. Nur beitreten, wenn du weißt, von wem er ist.</string>
     <string name="joinNew">Neue Einträge gehen ab jetzt an den anderen Laden.</string>
     <string name="joinedShop">Laden %1$s, per Einladung</string>
+    <string name="keepDraft">Behalten, was ich schreibe</string>
     <string name="keyboardLost">Die Verbindung ist abgerissen. Sieh zuerst auf den alten Bildschirm.</string>
     <string name="keyboardNo">Dieses Telefon kann keine Tastatur sein.</string>
     <string name="keyboard_taken">Tastatur belegt</string>
@@ -136,11 +142,14 @@
     <string name="scanWrong">Diese Fahrgestellnummer geht nicht auf. Bitte noch einmal scannen.</string>
     <string name="sendLater">Versand bei erneuter Verbindung.</string>
     <string name="sent">Vom Handy gesendet</string>
+    <string name="sentNoAnswer">Gesendet, noch keine Antwort</string>
     <string name="setAsideHint">Wir haben aufgehört. Der nächste Eintrag ist dran.</string>
     <string name="set_aside">Zurückgestellt</string>
     <string name="settings">Einstellungen</string>
     <string name="shown">Am Bildschirm</string>
     <string name="tooOld">Diese App ist zu alt. Bitte aktualisieren.</string>
+    <string name="twiceAsk">Vielleicht ist es schon drin. Noch einmal speichern?</string>
+    <string name="twiceHint">Dann steht es vielleicht zweimal da.</string>
     <string name="typed">Getippt</string>
     <string name="typing">Das alte Programm tippt</string>
     <string name="typingYear">%1$s tippt</string>
@@ -163,6 +172,7 @@
     <string name="waiting_on_phone">Auf diesem Handy in der Warteschlange (%1$s)</string>
     <string name="waits">Ihr Eintrag wartet.</string>
     <string name="windowProgram">Altes Programm</string>
+    <string name="wordsElsewhere">Diese Wörter waren nicht für diesen Laden.</string>
     <string name="writeNow">Sie können schon schreiben.</string>
     <string name="wrote">%1$s schrieb</string>
     <string name="yes">Ja</string>

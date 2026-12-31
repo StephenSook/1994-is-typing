@@ -40,8 +40,7 @@ struct SheetView: View {
         .onChange(of: station.page?.boxNow?.key) { _, key in if entry != nil, !onePage, let key { withAnimation { scroll.scrollTo(key, anchor: .center) } } }
       }
     }
-    .safeAreaInset(edge: .bottom, spacing: 0) { if entry == nil ? box == nil : !onePage { foot } }
-    .toolbar { ToolbarItemGroup(placement: .keyboard) { keys } }
+    .safeAreaInset(edge: .bottom, spacing: 0) { if entry == nil, box != nil { keys } else if entry == nil || !onePage { foot } }
     .onChange(of: form.asks) { reveal(form.ask) }
     .onChange(of: form.shown) { box = nil; more = false; proof = false }
     .sheet(isPresented: $proof) { if let entry, let receipt = station.job(entry.id)?.receipt { ProofView(receipt: receipt, form: form) } }
@@ -105,12 +104,18 @@ struct SheetView: View {
     guard let key else { return }
     box = key
   }
-  @ViewBuilder private var keys: some View {
+  /// Lies on the keyboard. It is our own row and not a toolbar of the keyboard: with that one the system logs "Invalid frame dimension"
+  /// each time a box is tapped.
+  private var keys: some View {
     let list = seen.filter { $0.box.choices == nil }.map(\.key)
-    Button { next(-1) } label: { Image(systemName: "chevron.up") }.disabled(box == list.first).accessibilityLabel(Words.previous)
-    Button { next(1) } label: { Image(systemName: "chevron.down") }.disabled(box == list.last).accessibilityLabel(Words.buttonNext)
-    Spacer()
-    Button(Words.buttonSave) { save() }.fontWeight(.semibold).accessibilityIdentifier("save")
+    return HStack(spacing: 20) {
+      Button { next(-1) } label: { Image(systemName: "chevron.up").frame(minWidth: 44, minHeight: 44) }.disabled(box == list.first).accessibilityLabel(Words.previous)
+      Button { next(1) } label: { Image(systemName: "chevron.down").frame(minWidth: 44, minHeight: 44) }.disabled(box == list.last).accessibilityLabel(Words.buttonNext)
+      Spacer(minLength: 0)
+      Button(Words.buttonSave) { save() }.fontWeight(.semibold).frame(minHeight: 44).accessibilityIdentifier("save")
+    }
+    .font(.body).tint(Paint.action).padding(.horizontal, 12).background(Paint.sheet)
+    .overlay(alignment: .top) { Rectangle().fill(Paint.line).frame(height: 1) }
   }
   private func save() {
     box = nil
@@ -133,7 +138,7 @@ struct SheetView: View {
   // MARK: What the hand feels
 
   private var feeling: SensoryFeedback? {
-    if form.asks > 0, form.shown == nil, form.ask != nil { return .error }
+    if form.asks > 0, form.shown == nil, form.ask != nil || form.doubt { return .error }
     guard let entry else { return nil }
     return switch station.said(entry.id).status.name {
     case .saved: .success
@@ -150,6 +155,14 @@ struct FootNote: View {
   let station: Station, form: FormModel
   var body: some View {
     if let trouble = form.trouble { Trouble(trouble: trouble) }
+    else if form.doubt {
+      VStack(spacing: 2) {
+        line(Words.twiceAsk, nil, Paint.warn)
+        // A change that is written twice makes no second record.
+        if form.row == nil { line(Words.twiceHint) }
+        Button(Words.buttonTwice) { Task { await form.saveTwice() } }.buttonStyle(QuietButton()).accessibilityIdentifier("save-twice")
+      }
+    }
     else if form.nothingChanged { line(Words.noChange) }
     else if station.phone.offline { line(Words.offline + ". " + Words.sendLater, "wifi.slash", Paint.warn) }
     else if station.link == .ended {

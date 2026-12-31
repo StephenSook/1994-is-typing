@@ -12,13 +12,16 @@ private let invitation = "abcd-1234"
   /// A world with a second shop, and with answers that a test can put in the place of the usual ones.
   @MainActor final class Two {
     let world: World
+    /// The answers of the shop itself, whatever `instead` says.
+    var usual: @MainActor (FakeServer.Call) async throws -> (Data, Int) = { _ in (Data(), 500) }
     var other: GuestShop
     var instead: [String: @MainActor (FakeServer.Call) async throws -> (Data, Int)] = [:]
     init(connected: Bool = true) throws {
       world = try World(connected: connected)
       other = world.guest
       (other.shopId, other.guestCredential) = ("0f0e0d0c-0b0a-4900-8807-060504030201", String(other.guestCredential.reversed()))
-      let usual = world.server.answer
+      usual = world.server.answer
+      let usual = usual
       world.server.answer = { call in
         if let mine = self.instead[call.path] { return try await mine(call) }
         return call.path == "join_guest_shop" ? (json(self.other), 200) : try await usual(call)
@@ -120,7 +123,10 @@ private let invitation = "abcd-1234"
     }
     let (_, id) = try await two.open()
     await until { times == 1 && two.world.timers.all.contains { !$0.cancelled && $0.seconds == 1 } }
+    // First it is asked about, and the shop does not know the number. Then it goes out again.
     await two.again()
+    await until { two.world.timers.all.contains { !$0.cancelled && $0.seconds == 2 } }
+    if let timer = two.world.timers.all.last(where: { !$0.cancelled && $0.seconds == 2 }) { timer.cancelled = true; await timer.run() }
     await until { times == 2 }
     try await Task.sleep(for: .milliseconds(20))
     #expect(times == 2 && two.said(id) != .dropped)
@@ -162,6 +168,57 @@ private let invitation = "abcd-1234"
     gate.release()
     _ = try? await read.value
     #expect(two.said(id) == .undone)
+  }
+  @Test func the_version_in_an_answer_stays_known_when_the_second_question_gets_lost() async throws {
+    let two = try Two(), (_, id) = try await two.open()
+    await until { two.station.waiting == 0 }
+    let saved = two.good(id), gate = Gate()
+    var times = 0
+    two.instead["read_job"] = { _ in
+      times += 1
+      if times > 1 { throw URLError(.timedOut) }
+      await gate.wait()
+      return (json(saved), 200)
+    }
+    let read = Task { try await two.station.read(id) }
+    await until { times == 1 }
+    two.world.say(.snapshot(.init(headRev: 42, eventNo: 200, power: .on, paused: false, jobs: [])), 2)
+    gate.release()
+    _ = try? await read.value
+    #expect(times >= 2 && two.said(id) != .saved, "it may be about the time before")
+    #expect(two.station.mine[0].last?.stateVersion == saved.stateVersion)
+    await until { (try? await two.station.storage.mine().first?.last?.stateVersion) == saved.stateVersion }
+    #expect(try await two.station.storage.mine()[0].last?.stateVersion == saved.stateVersion)
+  }
+  @Test func an_answer_that_comes_after_the_line_was_opened_again_leaves_its_version() async throws {
+    let two = try Two(), gate = Gate()
+    try await two.station.openGuestShop()
+    two.world.snapshot()
+    two.instead["add_job"] = { call in await gate.wait(); return try await two.usual(call) }
+    // The new line asks for the entry, and that question gets lost.
+    two.instead["read_job"] = { _ in throw URLError(.timedOut) }
+    let (_, id) = try await two.save()
+    await until { two.sent().count == 1 }
+    try await two.station.openEntries()
+    gate.release()
+    await until { two.station.mine.first?.last != nil }
+    #expect(two.station.mine.first?.id == id && two.station.mine.first?.last?.state == .waiting)
+    await until { (try? await two.station.storage.mine().first?.last) != nil }
+    #expect(try await two.station.storage.mine().first?.last?.state == .waiting && two.sent().count == 1)
+  }
+  @Test func a_state_that_comes_before_the_list_was_read_again_is_kept() async throws {
+    let two = try Two()
+    _ = try await two.open()
+    await until { two.station.waiting == 0 }
+    // On the disk already, and not yet in the list in memory.
+    var entry = two.station.mine[0]
+    (entry.id, entry.last, entry.lastAt) = (newNumber(), nil, nil)
+    try await two.station.storage.remember(entry, life: 0)
+    let typing = JobInSnapshot(id: entry.id, kind: .add, state: .typing, stateVersion: 3)
+    two.world.say(.job(.init(headRev: 41, job: typing)), 2)
+    await until { two.station.mine.first { $0.id == entry.id }?.last?.stateVersion == 3 }
+    #expect(two.station.mine.first { $0.id == entry.id }?.last?.stateVersion == 3)
+    #expect(try await two.station.storage.mine().first { $0.id == entry.id }?.last?.stateVersion == 3)
   }
   @Test func an_answer_from_before_the_book_changed_is_asked_again_also_when_nothing_was_known() async throws {
     let two = try Two(), (_, id) = try await two.open()
@@ -246,20 +303,26 @@ private let invitation = "abcd-1234"
   // MARK: 13. Change it
 
   @Test func change_it_after_a_refused_change_is_still_a_change_of_the_same_record() async throws {
-    let (world, form) = try form.form()
+    let two = try Two(), world = two.world, form = FormModel(two.station, reader: Reader(order: .dmy))
+    two.instead["add_job"] = { _ in (Data(#"{"code":"23505"}"#.utf8), 400) }
+    try await two.station.openGuestShop()
     var row = Recorded.read(RecordRow.self, "shapes/record-row")
     row.values = ["name": "MARIA", "city": "RECIFE"]
-    form.open(row)
+    form.open(Found(row: row, shopId: world.station.shop!.shopId))
     form.change(form.fields.first { $0.key == "city" }!, to: "Olinda")
     await form.save()
     let first = try #require(form.shown)
+    form.changeIt()
+    #expect(form.shown == first, "nobody knows yet what became of it")
+    await until { two.station.failed[first] != nil }
     form.changeIt()
     #expect(form.shown == nil && form.row == row && form.values == ["name": "MARIA", "city": "Olinda"])
     form.change(form.fields.first { $0.key == "city" }!, to: "Natal")
     await form.save()
     let entry = try #require(form.entry)
     #expect(entry.id != first && entry.kind == .edit && entry.send == ["city": "NATAL"] && entry.row == .init(key: row.key, rowVersion: row.rowVersion, seenHash: row.hash))
-    #expect(world.station.mine.count == 2)
+    // The refused one made room for it.
+    #expect(world.station.mine.map(\.id) == [entry.id])
   }
 
   // MARK: 14. No digit goes away in silence
@@ -291,7 +354,7 @@ private let invitation = "abcd-1234"
     _ = try await two.open()
     await until { !two.sent().isEmpty }
     let old = two.station.outbox!, count = two.sent().count
-    try await two.station.join(invitation, losing: 1)
+    try await two.station.join(invitation, losing: Stake(unknown: 1))
     await two.again()
     await old.setOnline(true)
     await old.drain()
@@ -349,7 +412,7 @@ private let invitation = "abcd-1234"
     let form = FormModel(two.station, reader: Reader(order: .dmy))
     var row = Recorded.read(RecordRow.self, "shapes/record-row")
     row.values = ["name": "MARIA", "city": "RECIFE"]
-    form.open(row)
+    form.open(Found(row: row, shopId: two.world.guest.shopId))
     form.change(form.fields.first { $0.key == "city" }!, to: "Olinda")
     try await two.station.join(invitation)
     await form.save()
@@ -363,7 +426,7 @@ private let invitation = "abcd-1234"
     let form = FormModel(two.station, reader: Reader(order: .dmy))
     var row = Recorded.read(RecordRow.self, "shapes/record-row")
     row.values = ["name": "MARIA", "city": "RECIFE"]
-    form.open(row)
+    form.open(Found(row: row, shopId: two.world.guest.shopId))
     form.change(form.fields.first { $0.key == "city" }!, to: "Olinda")
     let usual = two.world.server.answer
     two.world.server.answer = { _ in (Data(), 404) }
@@ -371,10 +434,12 @@ private let invitation = "abcd-1234"
     await two.world.timers.all.last { !$0.cancelled && $0.seconds == 0.5 }!.run()
     #expect(two.station.link == .ended)
     await form.save()
-    #expect(form.trouble == .failed && form.shown == nil && form.values["city"] == "Olinda" && two.station.mine.isEmpty)
+    #expect(form.wouldLose?.writing == .change && form.shown == nil && form.values["city"] == "Olinda" && two.station.mine.isEmpty)
     two.world.server.answer = usual
     two.world.guest.shopId = two.other.shopId
     await form.openShop()
+    #expect(form.wouldLose == .init(stake: Stake(), writing: .change) && two.station.shop?.shopId != two.other.shopId && form.values["city"] == "Olinda")
+    await form.lose(form.wouldLose!)
     #expect(two.station.shop?.shopId == two.other.shopId && form.row == nil && form.isEmpty && two.sent().isEmpty)
   }
   @Test func a_number_or_a_time_that_not_every_side_can_read_is_refused() throws {
@@ -500,21 +565,21 @@ private let invitation = "abcd-1234"
   /// A phone that can die after each write: a copy of its disk and of its key from every one of those moments.
   final class Stops: @unchecked Sendable {
     let folder: URL, lock = NSLock()
-    var shop: KeptShop?, copies: [(folder: URL, shop: KeptShop?)] = []
+    var shops: [KeptShop] = [], copies: [(folder: URL, shops: [KeptShop])] = []
     init(_ folder: URL) { self.folder = folder }
     func copy() {
       lock.withLock {
         let next = folder.deletingLastPathComponent().appending(path: folder.lastPathComponent + "-\(copies.count)")
         try? FileManager.default.copyItem(at: folder, to: next)
-        copies.append((next, shop))
+        copies.append((next, shops))
       }
     }
   }
   final class Watched: ShopKeeping {
     let stops: Stops
     init(_ stops: Stops) { self.stops = stops }
-    func read() -> KeptShop? { stops.lock.withLock { stops.shop } }
-    func write(_ shop: KeptShop?) { stops.lock.withLock { stops.shop = shop }; stops.copy() }
+    func read() -> [KeptShop] { stops.lock.withLock { stops.shops } }
+    func write(_ shops: [KeptShop]) { stops.lock.withLock { stops.shops = shops }; stops.copy() }
   }
   enum Way: String, CaseIterable { case save_in_my_own_shop, save_with_a_lost_answer, save_then_join, join_then_yes, join_and_lose_what_waits }
 
@@ -554,7 +619,7 @@ private let invitation = "abcd-1234"
       try await two.station.openGuestShop()
       await two.station.setOffline(true)
       id = try await two.save().1
-      try await two.station.join(invitation, losing: 1)
+      try await two.station.join(invitation, losing: Stake(never: 1))
       await two.station.setOffline(false)
     }
     try await Task.sleep(for: .milliseconds(20))
@@ -563,7 +628,7 @@ private let invitation = "abcd-1234"
     var kept = 0
     for (n, copy) in copies.enumerated() {
       let before = two.sent().count, drawer = Drawer()
-      drawer.shop = copy.shop
+      drawer.shops = copy.shops
       let station = try start(copy.folder, drawer)
       await station.begin()
       if station.shop == nil, way != .join_and_lose_what_waits, way != .save_then_join, way != .join_then_yes { try await station.openGuestShop() }

@@ -44,7 +44,7 @@ struct ScanView: View {
         Button { heard(typed, byHand: true) } label: { Image(systemName: "arrow.forward").font(.body.bold()) }.buttonStyle(MainButton()).frame(width: 56).disabled(typed.isEmpty || working).accessibilityLabel(Words.buttonNext)
       }
     }
-    if form.trouble != nil { Trouble(trouble: .failed) }
+    if let trouble = form.trouble { Trouble(trouble: trouble) }
   }
 
   @ViewBuilder private var camera: some View {
@@ -105,8 +105,8 @@ struct ScanView: View {
     working = true
     Task {
       await form.run {
-        if let row = try await station.find(kind, key).first(where: { $0.key == key }) {
-          form.open(row)
+        if let found = try await station.find(kind, key).first(where: { $0.row.key == key }) {
+          form.open(found)
           home()
           dismiss()
         } else { says = Words.findNone }
@@ -125,8 +125,8 @@ struct InvitationView: View {
       if station.shop != nil { Text(station.joinedMark.map { Words.inviteLeaveShop(shop: $0) } ?? Words.inviteLeaveOwn) }
       Text(Words.inviteGoes)
       Text(Words.inviteUnknown).font(.body).foregroundStyle(Paint.warn)
-      if asked.unsent > 0 { Text(Words.inviteLose(count: asked.unsent)).font(.body.weight(.medium)).foregroundStyle(Paint.stop) }
-      if form.trouble != nil { Trouble(trouble: .failed) }
+      ForEach(asked.leaving.lines(), id: \.self) { Text($0).font(.body.weight(.medium)).foregroundStyle(Paint.stop) }
+      if let trouble = form.trouble { Trouble(trouble: trouble) }
       VStack(spacing: 10) {
         Button(Words.join) { Task { await form.accept(); if form.invited == nil { done() } } }.buttonStyle(MainButton()).disabled(form.joining).accessibilityIdentifier("join-yes")
         Button(Words.inviteStay) { form.decline(); done() }.buttonStyle(SecondButton()).disabled(form.joining).accessibilityIdentifier("join-no")

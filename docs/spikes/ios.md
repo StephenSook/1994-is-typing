@@ -33,6 +33,51 @@ On GitHub the screen tests have their own file, `.github/workflows/ios-screens.y
 - **The lock screen is driven by the app for now.** It moves on only while the app runs. After 120 seconds without news it says that the state is old. The state it takes (`id, kind, state, stateVersion, queuePosition, rev`) is ready for a push, and an older `stateVersion` is ignored.
 - **The camera reader has a place and no pretence:** `Kit/Sources/Kit/Shop/ScreenReading.swift` is only a protocol for `crates/eye` through UniFFI.
 
+## The seven promises
+
+Both apps keep the same seven, and both hold them in the same way.
+
+| | Promise | Where |
+|---|---|---|
+| A | One function says what is known about an entry. Form, list, history and lock screen all ask it. The highest version stays beside the entry, over a new connection and a restart. While a new snapshot is needed, nothing says Saved. | `Station.known`, `Station.said` |
+| B | Saved needs a receipt of these exact words. Every letter and sign counts. Only a box whose form names a pattern or a number rule allows for signs and leading zeros. A sent box that is missing on the receipt is no agreement, and `hidden` excuses no contradiction. | `Letters.swift` |
+| C | What went out once is asked about before it goes again, under the same number. A new number for the same words needs a "not known" from the shop, or a yes to the question that there may be two. A refusal after an earlier try counts only when the shop does not know the number. | `Outbox.swift`, `Station.isThere` |
+| D | Nothing is taken that cannot be kept. The form keeps the words and says that the phone is full. | `Storage.keep`, `FormModel.hold` |
+| E | Draft, open record, search result, history and refused entry carry their shop. The change of shop and all that happens to them is one write. | `Storage.move` |
+| F | Three numbers: never left the phone, went out and unknown, refused. All three hold the shop, and a count that fails stops the deletion. | `Storage.atStake` |
+| G | A digit of any script becomes the right digit or is refused. | `latinDigits` |
+
+Words that go out again are asked about too, the same way as in `apps/web/src/app/twice.ts`. Each entry knows the first entry with its words and every number they got since. The new number is written beside all of them in the write that keeps the new entry, so before it goes out. When one of these numbers can be in a book, Save sends nothing and asks. Only "Save it again" is a yes, a second tap on Save is not. This holds after a restart and in the next shop. A number that fell out of the list counts as one that can be in.
+
+`PromiseTests` holds one case for each. `RandomTests` walks random days on the real storage: save, change, undo, lost and late answers, old snapshots, a new connection, death after any write, a full phone, joins, ends, wrong receipts and drafts. A small shop in the test is the truth, and the promises are checked after every step. 60 days run with every test run, and two more that find the rarest old faults. More of them, or one of them with every step:
+
+```
+RUNS=10000 FIRST=1 swift test --package-path apps/ios/Kit --filter RandomTests
+RUNS=1 FIRST=77 TALK=1 swift test --package-path apps/ios/Kit --filter RandomTests
+```
+
+2026-12-31: 10,080 days on the last code, 346,692 steps, in 14 copies at once, none failed. 12,040 days and 414,699 steps on the code just before it, none failed. A seed walks the same day only as long as the test does not change. These failed first, and the app was changed:
+
+| Seeds | What went wrong | Now |
+|---|---|---|
+| 187, 292, 356 | A draft written in the middle of a save came back as a second entry | No draft is written while a save runs |
+| 16, 37, 52, 150, 175 | Words written in a shop that ended went silently into the next one | The person is asked |
+| 27, 52, 53 | A version heard during a gap was forgotten | It is kept beside the entry |
+| 89, 146, 174 | An entry that the shop had spoken about still counted as unknown | Any word of the shop settles that |
+| 2555, 2774, 3169, 2606, 5928 | A state heard by a full phone was not written down later | It is written with the next word about it |
+| 6675 | Death between two tries to undo lost the first wish | One write |
+| 3838, 3843 | Seen once, on a busy computer, and not again: a version that was heard was missing. Two gaps in the code can do that, and each has a test of its own | Every answer leaves its version beside the entry, also one that is asked again and one that comes before the list was read |
+
+Seeds 2973, 3419, 8572 and 9310 failed only with many copies at once: the test looked before the last write was done. It now waits for that write up to two seconds, and one that never comes still fails.
+
+A second look at the web's late faults found four more, each with a test of its own in `PromiseTests`: a slow failure of the door opened a shop that was over, two taps on undo made two jobs, "Keep mine" could be written twice, and an answer from book version 0 was still believed in a later book.
+
+Seeds 528, 4064, 4646, 5835 and 9554 were mistakes of the test's own shop.
+
+## The keyboard and "Invalid frame dimension"
+
+The warning came from the bar that the system puts over the keyboard (`ToolbarItemGroup(placement: .keyboard)`): one warning with it, none without it, at the moment when the keyboard opens on the name box. No size of ours was wrong. The buttons are now a row of our own above the keyboard. The number of rows of the old screen can also no longer be below 0.
+
 ## What only a real phone can show
 
 | State | Simulator | Real phone |
@@ -47,7 +92,7 @@ On GitHub the screen tests have their own file, `.github/workflows/ios-screens.y
 
 ## Privacy: what "Delete everything" reaches
 
-The shop on the server first. If the server cannot be reached, nothing is deleted and the app says so. Then the line, refused entries, entries waiting to be read back, receipts, last entries, the draft, the number of the phone, the key in the Keychain, the lock screen and the files of the background send. One test looks at the memory and the disk of the Kit, and one looks into every file the system keeps for the app. Both first prove that the words were there.
+The shop on the server first, for every key that this phone still has, also when the phone thinks that the shop is over: its clock can be wrong, and the server can have moved the time. The server's own "over" counts as done. If the server cannot be reached, nothing is deleted and the app says so. Then the line, refused entries, entries waiting to be read back, receipts, last entries, the draft, the number of the phone, the key in the Keychain, the lock screen and the files of the background send. One test looks at the memory and the disk of the Kit, and one looks into every file the system keeps for the app. Both first prove that the words were there.
 
 ## Invitations
 

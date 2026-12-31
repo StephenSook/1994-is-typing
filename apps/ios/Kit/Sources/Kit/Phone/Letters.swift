@@ -51,6 +51,32 @@ public func stillToCome(_ mine: String, typed: String) -> String {
 
 // MARK: The receipt
 
+/// Is that the same as what was asked for in this box? Letters and signs count. Only what the form itself says about the box is allowed
+/// for: spaces at the end, the signs of its pattern, and zeros in front of a number.
+func agrees(_ asked: String, _ other: String, _ field: Field?) -> Bool {
+  if same(asked, other) { return true }
+  guard let field else { return false }
+  func plain(_ s: String) -> String {
+    var s = s
+    if field.box.readBack != .same { while s.hasSuffix(" ") { s.removeLast() } }
+    if field.box.readBack == .masked, let mask = field.box.mask { s = unmasked(s, mask, fromRight: field.kind == .number) }
+    guard field.kind == .number, field.box.number != nil else { return s }
+    s = String(s.drop { $0 == " " })
+    return String(s.replacing(/^(-?)0+(?=[0-9])/) { $0.1 })
+  }
+  return same(plain(asked), plain(other))
+}
+/// The letters without the signs that the pattern of the box puts between them. A sign anywhere else is one of the letters.
+private func unmasked(_ shown: String, _ mask: String, fromRight: Bool) -> String {
+  let slots = Array(fromRight ? String(mask.reversed()) : mask), letters = Array(fromRight ? String(shown.reversed()) : shown)
+  var out: [Character] = [], at = 0
+  for slot in slots where at < letters.count {
+    if "9AX".contains(slot) { out.append(letters[at]); at += 1 } else if letters[at] == slot { at += 1 }
+  }
+  out += letters[at...]
+  return String(fromRight ? out.reversed() : out)
+}
+
 /// The checks behind Saved, from the receipt and nothing else.
 public struct ReceiptChecks: Sendable, Equatable {
   public var shown: Int, seen: Int, hidden: Int, found: Int, total: Int
@@ -59,45 +85,54 @@ public struct ReceiptChecks: Sendable, Equatable {
   public var screenRight: Bool { shown == seen && total > 0 }
   public var fileRight: Bool { found == total && total > 0 }
 
-  public init(_ receipt: ReceiptView) {
+  public init(_ receipt: ReceiptView, _ form: Form? = .sccvCustomer) {
     // The old screen hides some letters. Such a box is counted apart, never as right and never as wrong.
     let visible = receipt.fields.filter { $0.notSeenOnScreen != true }
-    shown = visible.count(where: \.shownRight)
+    shown = visible.count { $0.shownRight(form) }
     seen = visible.count
     hidden = receipt.fields.count - visible.count
-    found = receipt.fields.count(where: \.foundRight)
+    found = receipt.fields.count { $0.foundRight(form) }
     total = receipt.fields.count
     if let before = receipt.rowsBefore, let after = receipt.rowsAfter { rowsRight = after - before == (receipt.kind == .add ? 1 : 0) }
   }
 }
 
 extension ReceiptView.Line {
-  /// On the old screen the box has its own signs between the letters, so only letters and digits count.
-  var shownRight: Bool {
-    func letters(_ s: String) -> String { String(String.UnicodeScalarView(s.unicodeScalars.filter { $0.isLetter || $0.isNumber })) }
-    guard let asked, let shown else { return false }
-    return same(letters(asked), letters(shown))
+  private func field(_ form: Form?) -> Field? { form?.fields.first { $0.key == key } }
+  func shownRight(_ form: Form?) -> Bool { if let asked, let shown { Kit.agrees(asked, shown, field(form)) } else { false } }
+  func foundRight(_ form: Form?) -> Bool { if let asked, let found { Kit.agrees(asked, found, field(form)) } else { false } }
+  /// The whole evidence for one box.
+  func proves(_ form: Form?) -> Bool { foundRight(form) && (notSeenOnScreen == true ? !contradicts(form) : shownRight(form)) }
+  /// Two things that stand there and are not the same.
+  func contradicts(_ form: Form?) -> Bool {
+    let there = [asked, shown, found].compactMap { $0 }
+    return there.dropFirst().contains { !Kit.agrees(there[0], $0, field(form)) }
   }
-  var foundRight: Bool { if let asked, let found { same(asked, found) } else { false } }
+}
+
+extension Form {
+  /// The rules of the boxes that an entry was written for. Without them only the very same letters agree.
+  static func of(_ entry: Entry) -> Form? { sccvCustomer.id == entry.formId && sccvCustomer.version == entry.formVersion ? sccvCustomer : nil }
 }
 
 extension ReceiptView {
   /// Does the evidence agree with itself, and with the entry that this phone sent? Boxes that the machine filled by itself may stand there too.
   func agrees(with entry: Entry?) -> Bool {
+    if let entry, entry.kind != kind { return false }
     guard kind == .add || kind == .edit else { return true }
-    if ReceiptChecks(self).rowsRight == false { return false }
-    // For this role some boxes were taken out. What is left must not speak against it.
-    if hidden { return fields.allSatisfy { $0.asked == nil || $0.found == nil || $0.foundRight } }
-    guard !fields.isEmpty, fields.allSatisfy({ $0.foundRight && ($0.notSeenOnScreen == true || $0.shownRight) }) else { return false }
+    let form = entry.map(Form.of) ?? .sccvCustomer
+    if ReceiptChecks(self, form).rowsRight == false { return false }
+    // For this role some boxes can be taken out. What is left must not speak against itself, and a box that was sent is never one of them.
+    guard hidden || !fields.isEmpty, fields.allSatisfy({ hidden ? !$0.contradicts(form) : $0.proves(form) }) else { return false }
     guard let entry else { return true }
-    return entry.kind == kind && entry.send.allSatisfy { key, value in fields.contains { $0.key == key && $0.asked.map { same($0, value) } == true } }
+    return !entry.send.isEmpty && entry.send.allSatisfy { key, value in fields.contains { $0.key == key && $0.asked.map { same($0, value) } == true && $0.proves(form) } }
   }
 }
 
 extension JobInSnapshot {
   /// What may be believed of a job. Saved without evidence that agrees is an open question, and never a success.
   func believed(for entry: Entry?) -> JobInSnapshot {
-    guard state == .saved, let receipt, !receipt.agrees(with: entry) else { return self }
+    guard state == .saved, receipt?.agrees(with: entry) != true else { return self }
     var job = self
     job.state = .unsure
     return job

@@ -252,6 +252,14 @@ public enum Words {
   public static var found: String { String(localized: "found", table: "Words", bundle: .module) }
   /// All computers are busy.
   public static var full: String { String(localized: "full", table: "Words", bundle: .module) }
+  /// Leave this shop?
+  public static var goesAsk: String { String(localized: "goesAsk", table: "Words", bundle: .module) }
+  /// What you are writing will be deleted.
+  public static var goesDraft: String { String(localized: "goesDraft", table: "Words", bundle: .module) }
+  /// Refused by the shop: {count}. They will be deleted.
+  public static func goesRefused(count: Int) -> String { String(localized: "goesRefused \(count)", table: "Words", bundle: .module) }
+  /// Sent, but no answer: {count}. This phone will forget them.
+  public static func goesUnknown(count: Int) -> String { String(localized: "goesUnknown \(count)", table: "Words", bundle: .module) }
   /// Hidden on screen ({count})
   public static func hidden(count: Int) -> String { String(localized: "hidden \(count)", table: "Words", bundle: .module) }
   /// How do you know?
@@ -302,6 +310,8 @@ public enum Words {
   public static var joinStays: String { String(localized: "joinStays", table: "Words", bundle: .module) }
   /// Joining the shop
   public static var joining: String { String(localized: "joining", table: "Words", bundle: .module) }
+  /// Keep what I am writing
+  public static var keepDraft: String { String(localized: "keepDraft", table: "Words", bundle: .module) }
   /// You have the keyboard
   public static var keyboardMine: String { String(localized: "keyboardMine", table: "Words", bundle: .module) }
   /// Someone has the keyboard
@@ -336,12 +346,8 @@ public enum Words {
   public static var line_paused: String { String(localized: "line_paused", table: "Words", bundle: .module) }
   /// Look
   public static var look: String { String(localized: "look", table: "Words", bundle: .module) }
-  /// Not sent yet: {count}. Delete them?
-  public static func loseAsk(count: Int) -> String { String(localized: "loseAsk \(count)", table: "Words", bundle: .module) }
   /// Delete
   public static var loseButton: String { String(localized: "loseButton", table: "Words", bundle: .module) }
-  /// They were written for the shop you leave.
-  public static var loseHint: String { String(localized: "loseHint", table: "Words", bundle: .module) }
   /// The connection is lost. Trying again.
   public static var lostLine: String { String(localized: "lostLine", table: "Words", bundle: .module) }
   /// There is no page at this address.
