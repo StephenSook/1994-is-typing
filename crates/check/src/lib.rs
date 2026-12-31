@@ -1,10 +1,12 @@
 //! Compare a frozen save with the database request and independent copies.
 mod indexes;
 mod keys;
+mod own;
 mod rows;
 mod typed;
 mod undo;
 mod values;
+pub use own::MachineDays;
 pub use undo::Undoes;
 pub use values::{display, fits};
 
@@ -31,6 +33,9 @@ pub struct Input {
     /// Only for an undo. `target_rev` is then the revision that the add made.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub undoes: Option<Undoes>,
+    /// The clock of the computer that did the typing. Without it nothing that the program dates is accepted.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub machine_days: Option<MachineDays>,
     pub draft: ReceiptDraft,
 }
 
@@ -169,6 +174,10 @@ fn verify(i: &Input, parent: &BookSource, new: &BookSource, target: Option<&File
     let proof = if bulk { row_changes.proof(job)? } else { typed::proof(i, &before, &after, &diff)? };
     if job.kind() != JobKind::Restore {
         indexes::check(&before, &after, map)?;
+    }
+    // A book from outside carries the days of another computer, and a restore gives back days that were accepted once.
+    if !matches!(job.kind(), JobKind::Restore | JobKind::Import) {
+        own::check(i, &before, &after, &diff, &row_changes.changed)?;
     }
     let names: BTreeSet<_> = parent.files.keys().chain(new.files.keys()).collect();
     let other_files_changed = names.into_iter().filter(|s| **s != map.file && parent.files.get(*s) != new.files.get(*s)).cloned().collect();

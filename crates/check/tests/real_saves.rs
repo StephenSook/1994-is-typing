@@ -114,7 +114,7 @@ fn saved_key(input: &Input) -> &str {
 #[test]
 fn a_header_day_that_does_not_exist_is_refused() {
     for (id, table) in [("sccv", "CVBCLIEN.DBF"), ("alankar", "ADDRESS.TRP"), ("camera3", "SOCIOS.DBF"), ("fluxo-1", "BANCO.DBF")] {
-        let (input, parent, mut after) = replay(id);
+        let (mut input, parent, mut after) = replay(id);
         for (day, good) in [
             ([27, 1, 1], true),
             ([28, 2, 29], true),
@@ -130,6 +130,8 @@ fn a_header_day_that_does_not_exist_is_refused() {
         ] {
             after.files.get_mut(table).expect("table")[1..4].copy_from_slice(&day);
             if good {
+                let end = format!("20{:02}{:02}{:02}", day[0] % 100, day[1], day[2]);
+                input.machine_days = Some(check::MachineDays { start: "20261231".into(), end });
                 let mut own = input.clone();
                 own.draft.sha = book_sha(&after.files);
                 check(&own, &parent, &after, None).expect("a day");
@@ -360,6 +362,8 @@ fn an_edit_changes_one_box_of_one_row() {
         if row == 22 {
             let mut own = input.clone();
             own.draft.sha = book_sha(&other.files);
+            assert_eq!(refused(&own, &parent, &other), "day", "the 30th was not the day of the computer");
+            own.machine_days = Some(check::MachineDays { start: "20261230".into(), end: "20261231".into() });
             check(&own, &parent, &other, None).expect("own date");
         } else {
             assert_eq!(refused(&input, &parent, &other), "rows", "row {row}");

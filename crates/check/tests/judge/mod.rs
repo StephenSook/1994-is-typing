@@ -76,14 +76,6 @@ fn plain(n: &[u8]) -> bool {
     n == b"0" || (!n.is_empty() && n[0] != b'0' && n.iter().all(u8::is_ascii_digit))
 }
 
-fn a_day(d: &[u8]) -> bool {
-    let n = |r: std::ops::Range<usize>| std::str::from_utf8(&d[r]).ok().and_then(|s| s.parse::<u32>().ok()).unwrap_or(0);
-    d.iter().all(u8::is_ascii_digit) && n(0..4) > 0 && {
-        let last = [31, if n(0..4) % 4 == 0 { 29 } else { 28 }, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
-        last.get((n(4..6) as usize).wrapping_sub(1)).is_some_and(|last| (1..=*last).contains(&n(6..8)))
-    }
-}
-
 /// What a person takes for the same key.
 fn alike(kind: &str, stock: bool, key: &[u8]) -> String {
     let text: String = key.iter().filter(|b| **b != 0).map(|&b| char::from(b)).collect();
@@ -123,8 +115,7 @@ pub fn holds_what_was_asked(real: &Input, i: &Input, old: &BookSource, new: &Boo
         return no("size");
     }
     if dbf && a[1..4] != b[1..4] {
-        let last = [31, if b[1] % 4 == 0 { 29 } else { 28 }, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
-        if !(1..=12).contains(&b[2]) || b[3] == 0 || b[3] > last[usize::from(b[2]) - 1] {
+        if ![[26, 12, 31], [126, 12, 31]].contains(&[b[1], b[2], b[3]]) {
             return no("the day of the header");
         }
     }
@@ -171,14 +162,17 @@ pub fn holds_what_was_asked(real: &Input, i: &Input, old: &BookSource, new: &Boo
                     && (!stock || !is_key || text.iter().all(u8::is_ascii_digit))
                     && asked[&b.key].chars().all(|l| map.text.proven_letters.contains(l))
             }
-            (None, Some(SideKind::Date)) => a_day(cell) || *cell == was[c.at..c.at + c.len] || !edit && *cell == vec![b' '; c.len],
+            (None, Some(SideKind::Date)) => cell == b"20261231" || edit && *cell == was[c.at..c.at + c.len],
             (None, Some(_)) if edit => true,
             // The register stores these counters in binary. A printed '0' would mean 48.
             (None, Some(SideKind::Counter)) if stock => cell.iter().all(|&byte| byte == 0),
             (None, Some(_)) => {
                 let (nul, blank) =
                     (cell.iter().all(|&x| x == 0), cell.iter().all(|&x| x == b' ') && !c.kind.contains("-le") && c.kind != "u8");
-                blank || !dbf && nul || c.kind == "L" && cell == b"F" || c.kind != "L" && is(b"0")
+                blank && !["N", "F", "L"].contains(&c.kind.as_str())
+                    || !dbf && nul
+                    || c.kind == "L" && cell == b"F"
+                    || c.kind != "L" && is(b"0")
             }
             (None, None) if edit => *cell == was[c.at..c.at + c.len],
             (None, None) if is_key => {

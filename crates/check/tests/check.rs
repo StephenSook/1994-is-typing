@@ -39,7 +39,8 @@ fn add() -> (Input, BookSource, BookSource) {
     draft["rowsAfter"] = json!(4);
     draft["sha"] = json!(book_sha(&new.files));
     let input = serde_json::from_value(json!({
-        "job":job,"map":map,"draft":draft,"parentRev":draft["parentRev"],"parentSha":book_sha(&parent.files)
+        "job":job,"map":map,"draft":draft,"parentRev":draft["parentRev"],"parentSha":book_sha(&parent.files),
+        "machineDays":{"start":"20261231","end":"20261231"}
     }))
     .expect("input");
     (input, parent, new)

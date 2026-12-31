@@ -19,6 +19,10 @@ fn day(s: &str) -> Option<(u32, u32, u32)> {
     (year > 0 && day > 0 && day <= last).then_some((year, month, day))
 }
 
+pub fn is_day(s: &str) -> bool {
+    day(s).is_some()
+}
+
 fn date(rule: &DateRule, s: &str) -> Option<String> {
     let (year, month, day) = day(s).filter(|_| rule.calendar == Calendar::Gregory)?;
     let y = match rule.year_digits {
@@ -160,8 +164,10 @@ pub fn starts_clean(own: Option<SideKind>, c: &Column, row: &Row) -> bool {
     }
     let Some(hex) = row.bytes.get(&c.name) else { return false };
     let all = |byte: &str| hex.as_bytes().chunks(2).all(|b| b == byte.as_bytes());
+    // The map lists a number or a mark because the program fills it in. Then an empty one was not left by the program.
+    let filled_in = own == Some(SideKind::Counter) && matches!(c.kind.as_str(), "N" | "F" | "L");
     // In a binary number a space is the number 32.
-    if all("00") || (all("20") && holds_letters(c)) {
+    if all("00") || (all("20") && holds_letters(c) && !filled_in) {
         return true;
     }
     let value = row.values.get(&c.name).map_or("", String::as_str);

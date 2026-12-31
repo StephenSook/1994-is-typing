@@ -31,7 +31,13 @@ fn undo(add: &Input, published: &BookSource, head: &BookSource, undone: &BookSou
     let others: Vec<_> =
         undone.files.iter().filter(|(n, b)| **n != add.map.file && head.files.get(*n) != Some(b)).map(|(n, _)| n).collect();
     let Proof::Add { typed, .. } = &add.draft.proof else { panic!("an add") };
+    // The day of the side copy. The old computer that makes it again gets the days of the jobs that it types.
+    let day = match &undone.files[&add.map.file][..4] {
+        [3, year, month, day] => format!("20{year:02}{month:02}{day:02}"),
+        _ => saves::DAY.to_owned(),
+    };
     let mut i = json!({
+        "machineDays": { "start": day, "end": day },
         "job": job, "map": add.map, "parentRev": 1 + later, "parentSha": book_sha(&head.files),
         "rowVersion": 1, "targetRev": 1, "undoes": { "receipt": add.draft, "rowVersion": 1 },
         "draft": {
@@ -160,11 +166,12 @@ fn an_undo_leaves_the_other_files_alone_and_the_index_right() {
         other.files.remove(name);
         assert!(undo(&add, &published, &head, &other, 4, as_it_is).is_err(), "{name}");
     }
-    // The day of the header may move, to a day that exists. Nothing else in the header may.
-    for (at, byte, good) in [(3, 30, true), (2, 13, false), (0, 0x83, false), (28, 1, false), (32, b'X', false)] {
+    // The day of the header is the one of the old computer. Nothing else in the header may move.
+    for (at, byte, good) in [(3, 31, true), (3, 29, false), (2, 13, false), (0, 0x83, false), (28, 1, false), (32, b'X', false)] {
         let mut other = undone.clone();
         file(&mut other, TABLE)[at] = byte;
-        assert_eq!(undo(&add, &published, &head, &other, 4, as_it_is).is_ok(), good, "byte {at}");
+        let midnight = |i: &mut Value| i["machineDays"] = json!({ "start": "20261230", "end": "20261231" });
+        assert_eq!(undo(&add, &published, &head, &other, 4, midnight).is_ok(), good, "byte {at} {byte}");
     }
     let mut other = undone.clone();
     file(&mut other, TABLE).pop();
@@ -233,7 +240,9 @@ fn with_a_second_table() -> (Input, BookSource, BookSource, BookSource) {
 
 #[test]
 fn an_undo_leaves_the_rows_of_every_other_table_alone() {
-    let (add, published, head, undone) = with_a_second_table();
+    let (mut add, published, head, undone) = with_a_second_table();
+    // The memo file may change. The texts in it that a row points to may not.
+    add.map.side_changes.push(allow("SAMPLE.DBT", SideKind::Memo));
     assert_eq!(undo(&add, &published, &head, &undone, 4, as_it_is), Ok("23".into()));
     let changes: [(&str, &dyn Fn(&mut BookSource)); 6] = [
         ("a changed row", &|b| file(b, sample::DBF)[134] = b'S'),

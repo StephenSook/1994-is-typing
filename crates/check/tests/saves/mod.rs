@@ -17,6 +17,9 @@ struct Save {
     changes: BTreeMap<String, Vec<(usize, String)>>,
 }
 
+/// All captures were made on this day, and the old computer had the same day.
+pub const DAY: &str = "20261231";
+
 /// `fluxo-3` is the third capture of the program `fluxo`.
 pub fn replay(id: &str) -> (Input, BookSource, BookSource) {
     let program = id.split_once('-').map_or(id, |(program, _)| program);
@@ -62,6 +65,7 @@ pub fn replay(id: &str) -> (Input, BookSource, BookSource) {
     let others: Vec<_> = save.changes.keys().filter(|name| **name != map.file).collect();
     let input = serde_json::from_value(json!({
         "job": job, "map": map, "parentRev": 0, "parentSha": save.parent,
+        "machineDays": { "start": DAY, "end": DAY },
         "draft": {
             "kind": "add", "place": job["place"], "jobId": job["id"], "parentRev": 0,
             "sha": save.sha, "ms": save.run["ms"], "file": map.file, "otherFilesChanged": others,

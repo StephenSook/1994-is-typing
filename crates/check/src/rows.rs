@@ -72,6 +72,11 @@ impl<'a> Raw<'a> {
         self.records.len()
     }
 
+    /// The day of the last change, in the head of a DBF file.
+    pub fn head_day(&self) -> Option<[u8; 3]> {
+        self.header.get(1..4)?.try_into().ok()
+    }
+
     /// Everything around the rows, but for the day and the number of rows in a DBF header.
     pub fn same_frame(&self, other: &Self) -> bool {
         let header = |d: &'a [u8]| if self.dbf { (d.get(..1), d.get(8..)) } else { (Some(d), None) };

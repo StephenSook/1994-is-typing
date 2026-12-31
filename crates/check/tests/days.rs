@@ -1,0 +1,152 @@
+//! The program writes the day by itself. Only the day of the computer that it ran on is right.
+mod saves;
+
+use check::{Input, MachineDays, book_sha, check};
+use contract::BookSource;
+use saves::{edit_of, edited, replay, whole_book};
+
+const TABLE: &str = "CVBCLIEN.DBF";
+/// Where the day of the new customer stands.
+const STAMP: usize = 4334 + 149;
+
+fn answer(input: &Input, parent: &BookSource, after: &BookSource) -> Result<(), &'static str> {
+    let mut i = input.clone();
+    i.parent_sha = book_sha(&parent.files);
+    i.draft.sha = book_sha(&after.files);
+    check(&i, parent, after, None).map(drop).map_err(|e| e[0].code)
+}
+
+fn on(input: &Input, start: &str, end: &str) -> Input {
+    Input { machine_days: Some(MachineDays { start: start.into(), end: end.into() }), ..input.clone() }
+}
+
+/// The save with this day in the new row and in the head.
+fn dated(after: &BookSource, row: &[u8; 8], head: [u8; 3]) -> BookSource {
+    let mut book = after.clone();
+    let table = book.files.get_mut(TABLE).expect("customers");
+    assert_eq!(&table[STAMP..STAMP + 8], b"20261231");
+    table[STAMP..STAMP + 8].copy_from_slice(row);
+    table[1..4].copy_from_slice(&head);
+    book
+}
+
+#[test]
+fn the_day_is_the_one_of_the_computer() {
+    let (input, parent, after) = replay("sccv");
+    assert_eq!(answer(&input, &parent, &after), Ok(()));
+    for (row, head) in [
+        (b"20261230", [26, 12, 31]),
+        (b"20270101", [26, 12, 31]),
+        (b"19261231", [26, 12, 31]),
+        (b"        ", [26, 12, 31]),
+        (b"20261231", [26, 12, 29]),
+        (b"20261231", [27, 1, 1]),
+        (b"20261231", [127, 12, 31]),
+    ] {
+        assert_eq!(answer(&input, &parent, &dated(&after, row, head)), Err("day"), "{row:?} {head:?}");
+    }
+    // The other way to write the year in the head.
+    assert_eq!(answer(&input, &parent, &dated(&after, b"20261231", [126, 12, 31])), Ok(()));
+}
+
+#[test]
+fn a_save_can_pass_midnight() {
+    let (input, parent, after) = replay("sccv");
+    let night = on(&input, "20261231", "20270101");
+    for (row, head, good) in [
+        (b"20261231", [26, 12, 31], true),
+        (b"20261231", [27, 1, 1], true),
+        (b"20270101", [27, 1, 1], true),
+        (b"20270102", [27, 1, 1], false),
+        (b"20261230", [26, 12, 31], false),
+    ] {
+        assert_eq!(answer(&night, &parent, &dated(&after, row, head)).is_ok(), good, "{row:?} {head:?}");
+    }
+    // Two days that are far apart are still only two days.
+    let far = on(&input, "20261230", "20270102");
+    assert_eq!(answer(&far, &parent, &after), Err("day"));
+}
+
+#[test]
+fn a_clock_in_an_old_year_is_the_clock_of_that_computer() {
+    let (input, parent, after) = replay("sccv");
+    let old = dated(&after, b"19991231", [99, 12, 31]);
+    assert_eq!(answer(&on(&input, "19991231", "19991231"), &parent, &old), Ok(()));
+    assert_eq!(answer(&input, &parent, &old), Err("day"));
+    assert_eq!(answer(&on(&input, "19991231", "19991231"), &parent, &after), Err("day"));
+}
+
+#[test]
+fn nobody_guesses_the_day() {
+    for id in ["sccv", "alankar", "camera3", "fluxo-1", "dhpos"] {
+        let (mut input, parent, after) = replay(id);
+        // S.C.C.V. dates the row and the head. Fluxo was last changed on the same day, and the register keeps no day at all.
+        input.machine_days = None;
+        let good = ["fluxo-1", "dhpos"].contains(&id);
+        assert_eq!(answer(&input, &parent, &after), if good { Ok(()) } else { Err("day") }, "{id}");
+    }
+    let (input, parent, after) = replay("sccv");
+    for (start, end) in [("", ""), ("20261331", "20261331"), ("2026-12-31", "2026-12-31"), ("20261231", "20261230"), ("261231", "261231")] {
+        assert_eq!(answer(&on(&input, start, end), &parent, &after), Err("day"), "{start} {end}");
+    }
+}
+
+#[test]
+fn an_edit_leaves_the_day_or_writes_the_one_of_the_computer() {
+    let (input, parent, after) = edited();
+    let row = after.files[TABLE].len() - 1 - 178 + 149;
+    let with = |day: &[u8; 8]| {
+        let mut book = after.clone();
+        book.files.get_mut(TABLE).expect("customers")[row..row + 8].copy_from_slice(day);
+        book
+    };
+    assert_eq!(answer(&input, &parent, &after), Ok(()));
+    let next = on(&input, "20270105", "20270105");
+    assert_eq!(answer(&next, &parent, &after), Ok(()), "the program does not touch the day of an old row");
+    assert_eq!(answer(&next, &parent, &with(b"20270105")), Ok(()));
+    assert_eq!(answer(&next, &parent, &with(b"20270104")), Err("day"));
+    assert_eq!(answer(&next, &parent, &with(b"        ")), Err("field"));
+}
+
+/// A visit at the desk can go on for days. People type dates there too, so only the head is compared.
+#[test]
+fn a_visit_at_the_desk_writes_a_day_of_the_visit() {
+    let (input, parent, after) = replay("sccv");
+    let visit = on(&input, "20261230", "20270102");
+    for (head, good) in
+        [([26, 12, 31], true), ([27, 1, 1], true), ([127, 1, 2], true), ([27, 1, 3], false), ([26, 12, 29], false), ([99, 1, 1], false)]
+    {
+        let book = dated(&after, b"19800101", head);
+        assert_eq!(whole_book("desk", &visit, &parent, &book, &["23"]), if good { Ok(()) } else { Err("day") }, "{head:?}");
+        // An import has the days of the computer that it came from.
+        assert_eq!(whole_book("import", &visit, &parent, &book, &["23"]), Ok(()), "{head:?}");
+    }
+    let unknown = Input { machine_days: None, ..input };
+    assert_eq!(whole_book("desk", &unknown, &parent, &after, &["23"]), Err("day"));
+}
+
+/// The program writes 0 into the counters of a new member, and an empty one is not what it writes.
+#[test]
+fn a_counter_of_a_new_row_starts_at_zero() {
+    let (input, parent, after) = replay("camera3");
+    let row = after.files["SOCIOS.DBF"].len() - 1 - 300;
+    for (at, cell, good) in [(286, b"  0", true), (286, b"   ", false), (286, b"  1", false), (297, b"   ", false)] {
+        let mut book = after.clone();
+        book.files.get_mut("SOCIOS.DBF").expect("members")[row + at..row + at + 3].copy_from_slice(cell);
+        assert_eq!(answer(&input, &parent, &book), if good { Ok(()) } else { Err("field") }, "{at} {cell:?}");
+    }
+}
+
+/// Camera 3 counts the films that a member has at home. An edit may move that by one, and by no more.
+#[test]
+fn a_counter_of_an_old_row_goes_one_step() {
+    let (input, parent, after) = edit_of("camera3", "address", "RUA DO EXEMPLO, 7", "RUA DO EXEMPLO, 9");
+    let at = after.files["SOCIOS.DBF"].len() - 1 - 300 + 286;
+    for (films, good) in [(b"  0", true), (b"  1", true), (b"  2", false), (b" 16", false), (b" -1", false)] {
+        let mut book = after.clone();
+        let cell = &mut book.files.get_mut("SOCIOS.DBF").expect("members")[at..at + 3];
+        assert_eq!(cell, b"  0");
+        cell.copy_from_slice(films);
+        assert_eq!(answer(&input, &parent, &book), if good { Ok(()) } else { Err("counter") }, "{films:?}");
+    }
+}
