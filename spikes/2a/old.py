@@ -4,7 +4,7 @@ It runs inside the container, next to the emulator, and talks to it only
 through the emulator's own web address on 127.0.0.1:8086. It never touches the
 program: it reads the text screen and puts keys into the old keyboard ring.
 """
-import base64, http.client, os, re, shutil, subprocess, time
+import base64, http.client, os, re, shutil, stat, subprocess, time
 
 PORT = 8086
 TABLES = "/opt/dosbox/resources/"
@@ -33,6 +33,28 @@ class WrongMode(Exception):
     pass
 
 
+class UnsafeFolder(Exception):
+    pass
+
+
+def only_plain_files(folder):
+    """Refuse a program folder that holds anything but normal files and folders (no links, no devices).
+
+    A link inside a downloaded folder could make the copy, or the old program, reach a file outside it.
+    """
+    def look(path):
+        kind = os.lstat(path).st_mode
+        if stat.S_ISDIR(kind):
+            for name in sorted(os.listdir(path)):
+                look(os.path.join(path, name))
+        elif not stat.S_ISREG(kind):
+            raise UnsafeFolder(f"not a normal file: {os.path.relpath(path, folder)}")
+
+    if not stat.S_ISDIR(os.lstat(folder).st_mode):
+        raise UnsafeFolder("the program folder itself is not a normal folder")
+    look(folder)
+
+
 def table(number):
     """The 256 letters of one table, from the emulator's own files. cp860 = 860."""
     for folder in ("mapping-unicode.org", "mapping-freedos.org", "mapping-wikipedia.org"):
@@ -56,10 +78,14 @@ def scan_of(ch, way="scan_code"):
 
 
 class Old:
-    def __init__(self, folder, start, letters=437, conf=None, work="/tmp/c", log="/tmp/dosbox.log", keep=False):
-        """Copy `folder` to a new place, start the emulator on the copy and run `start`."""
+    def __init__(self, folder, start, letters=437, conf=None, work="/tmp/c", log="/tmp/dosbox.log", keep=False, lock=True):
+        """Copy `folder` to a new place, start the emulator on the copy and run `start`.
+
+        `lock` is only ever False in the test that shows what the lock does.
+        """
         self.work, self.letters = work, table(letters)
         if not keep:
+            only_plain_files(folder)
             shutil.rmtree(work, ignore_errors=True)
             shutil.copytree(folder, work, ignore=shutil.ignore_patterns(".gitkeep"))
         subprocess.run(["chmod", "-R", "u+w", work], check=True)
@@ -67,7 +93,9 @@ class Old:
         args = ["dosbox", "--noprimaryconf", "--nolocalconf"]
         for k, v in sets.items():
             args += ["--set", f"{k}={v}"]
-        for line in [f"mount c {work}", "c:", *start]:
+        # After the one mount, and before any old program runs: no more mounts and no config changes.
+        locked = ["config -securemode"] if lock else []
+        for line in [f"mount c {work}", "c:", *locked, *start]:
             args += ["-c", line]
         env = {**os.environ, "SDL_VIDEODRIVER": os.environ.get("SDL_VIDEODRIVER", "dummy")}
         self.log = log
@@ -182,7 +210,7 @@ class Old:
     def show(self, tag=""):
         print(f"--- {tag} cursor {self.frame()['cursor']}")
         for i, line in enumerate(self.text()):
-            if line.strip():
+            if line.strip("▓░ │║"):
                 print(f"{i:2d}|{line}")
 
     def wait_for(self, words, limit=10.0):
