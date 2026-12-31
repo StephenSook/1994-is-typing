@@ -1,0 +1,47 @@
+// What every test starts with: a page, and a pretend shop that belongs to this test alone.
+import { randomUUID } from 'node:crypto';
+import { test as base, type Page } from '@playwright/test';
+import type { Rules, World } from '../server/world.ts';
+
+interface Seen { asked: string[]; pressed: object[]; jobs: ReturnType<World['jobList']>; records: ReturnType<World['recordList']>; opened: number }
+type Act = 'drop' | 'restore' | 'late' | 'change' | 'pause' | 'go';
+
+export class Shop {
+  readonly #page: Page;
+  constructor(page: Page) { this.#page = page; }
+  async #control(data: object): Promise<Seen> { return (await this.#page.context().request.post('/control', { data })).json() as Promise<Seen>; }
+  set = (rules: Partial<Rules>) => this.#control({ set: rules });
+  act = (act: Act, more: { rev?: number; key?: string } = {}) => this.#control({ act, ...more });
+  see = () => this.#control({});
+
+  // ---------- the page ----------
+  get save() { return this.#page.getByRole('button', { name: 'Save', exact: true }); }
+  /** The answer under the form. */
+  get answer() { return this.#page.locator('.ph-foot').getByRole('status'); }
+  field(name: string) { return this.#page.getByRole('textbox', { name, exact: true }); }
+  button(name: string | RegExp) { return this.#page.getByRole('button', { name, exact: true }); }
+  /** Opens the page and lets the example go by. */
+  async afterExample() {
+    await this.#page.goto('/');
+    await this.answer.filter({ hasText: 'Saved' }).waitFor();
+    await this.button('Your turn').click();
+  }
+}
+
+export const test = base.extend<{ shop: Shop; world: string }>({
+  world: async ({}, give) => give(randomUUID()), // eslint-disable-line no-empty-pattern -- playwright reads the names from here
+  extraHTTPHeaders: async ({ world }, give) => give({ 'x-world': world }),
+  shop: async ({ page }, give) => {
+    const broken: string[] = [];
+    page.on('pageerror', (error) => broken.push(String(error)));
+    await give(new Shop(page));
+    test.expect(broken, 'errors of the page').toEqual([]);
+  },
+});
+export const { expect } = test;
+
+/** Is all of it on the screen, without a scroll? */
+export const inView = (page: Page, selector: string) => page.locator(selector).first().evaluate((el) => {
+  const { top, bottom, left, right, height } = el.getBoundingClientRect();
+  return height > 0 && top >= 0 && left >= 0 && Math.floor(bottom) <= innerHeight && Math.floor(right) <= innerWidth;
+});
