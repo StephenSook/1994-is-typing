@@ -420,14 +420,19 @@ class Line(
         // The shop of somebody else runs after all. So what was written when it seemed to be over stays here until the person sends it.
         if (state.value.link == Link.Open && state.value.joined && state.value.loose > 0) try { session.holdBack(); refresh() } catch (e: Exception) { onError(e) }
         for (job in page.jobs.values + page.early.values) heard(job)
+        // Every answer from before the first picture was only for the time being. The entries that the picture leaves out, or knows less of,
+        // are asked about again.
+        val early = if (before.page?.power == null && page.power != null) before.answers.filter { (id, job) -> (page.jobs[id]?.stateVersion ?: 0) < job.stateVersion }.keys else emptySet()
+        for (id in early) if (id != looked) scope.launch { quietly { check(id) } }
         val id = looked ?: return
-        if (id in before.answers && id !in state.value.answers && id !in page.jobs) scope.launch { quietly { read(id) } }
+        if (id in before.answers && id !in state.value.answers && id !in page.jobs) scope.launch { quietly { check(id) } }
     }
 
     private fun onPageNow(page: Page) = state.update { was ->
         // A book that went to another version can have undone an entry, so an old answer of the database counts no more.
-        // Version 0 is the first one of a new book. A page that heard nothing yet has no power.
-        val answers = if (was.page?.power != null && was.page.headRev != page.headRev) emptyMap() else was.answers.filter { (id, job) -> job.stateVersion >= (page.omitted[id] ?: 0) }
+        // Until the first picture nobody knows how the book stands. Version 0 is the first one of a new book, and a page that heard nothing yet
+        // has no power, so that tells the first picture and not the head.
+        val answers = if (was.page?.power == null && page.power != null || was.page?.headRev != page.headRev) emptyMap() else was.answers.filter { (id, job) -> job.stateVersion >= (page.omitted[id] ?: 0) }
         val next = was.copy(page = page, answers = answers, link = if (page.needSnapshot) was.link else Link.Open)
         val at = next.box?.let { (_, key) -> form.fields.find { it.key == key }?.box?.at }
         next.copy(typed = if (at != null && page.screen != null) letters?.typedSoFar(page.screen, at) else null)
@@ -507,13 +512,17 @@ class Line(
     }
 
     suspend fun read(jobId: String) {
-        val asked = life
         looked = jobId
+        check(jobId)
+    }
+    private suspend fun check(jobId: String) {
+        val asked = life
         // The book can change while the answer is on its way. Then the answer may be about the time before, and it is asked for again.
         repeat(READS) {
-            val head = state.value.page?.headRev
+            fun book() = state.value.page.let { it?.headRev to (it?.power != null) }
+            val before = book()
             val job = checkNotNull(api).readJob(jobId).ifStill(asked)
-            if (state.value.page?.headRev == head) return answered(job)
+            if (book() == before) return answered(job)
             // It does not count as the state of now, but its version stays known, also when the next question gets lost.
             heard(job)
         }
