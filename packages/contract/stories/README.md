@@ -1,0 +1,83 @@
+# One story, one answer
+
+Every client reads these two files and has to give the answer that stands in them. They are plain JSON and say nothing about how a client is built. The words of `docs/plan/CONTRACT.md` decide what is right.
+
+## receipts.json
+
+May this device say Saved? A list of cases.
+
+| Key | What it is |
+|---|---|
+| `sent` | What this device sent under the number of the job: `kind`, `values`, and for a change the `row` |
+| `job` | The job as the server gives it, with its receipt. It fits `JobInSnapshot` |
+| `headRev` | The newest book that this device was told about, by a complete picture of the shop |
+| `saved` | The answer |
+| `why` | The reason, for the person who reads a red test |
+
+The device is in the cloud shop, the line is open and nothing is missing. The form is `programs/sccv/form.json`. Nobody is asked for its boxes `code` and `group`: the machine finds the `code`, and every client sends `group` as `N`.
+
+A `ReceiptView` names its place and not its shop or its record, so there is no case about those two. Another shop is in `stories.json`.
+
+## stories.json
+
+What happens to one entry, step by step, and what the client says at the end.
+
+It begins with a client that has a shop, `S`, opened by this device and not by an invitation. Its live line is open and no word has come on it. There is no entry. `id:J` stands for the number that the client gives the entry. Put the real number there, everywhere in the step, before you read it.
+
+`words` is what the person types, `send` is what has to go out. A runner checks that too.
+
+| Step | What happens |
+|---|---|
+| `save` | The person types `words` and taps Save |
+| `send` | The client sends the entry, and `hears` is what comes back. Let the time go on until it sends. A client that does not send fails here |
+| `read` | The client asks what became of the number, and `hears` is what comes back. Let the time go on until it asks. The same answer stands for more such questions until the next `send`, or the end |
+| `snapshot`, `event` | The machine says this on the live line. A number that is left out in `seq` is a message that was lost. `shop: other` is a word about a shop that this device is not in |
+| `shop_ends` | The door says that the shop is over, and its time is up |
+| `join` | The person follows an invitation to the shop of somebody else |
+| `close`, `open` | The app is closed at this moment, and opened again. A new live line has no word on it yet |
+| `offline`, `online` | The device loses its network, and has it again |
+| `look` | The person opens the entry in the list of last entries |
+| `back` | The person goes back from the entry to the form |
+| `take` | The person takes the words of the entry into the form again, the way the client offers it. If that opens the next shop, it opens |
+| `clear` | The person empties each box of the form |
+| `type` | The person types `words` into the form, those of the step or else those of the story |
+| `try_again` | The person taps the button that asks about the entry again, or sends it again. Two in a row are two taps before anything was heard |
+
+`hears.answer` is one of these:
+
+- `none`: the line broke. Nobody knows whether the shop has it.
+- `unclear`: an answer came, and it says nothing about the entry.
+- `refused`: a clear no, with `code` and `status`.
+- `null`: the shop has no such number. Only for a `read`.
+- `job`: the job as it is.
+
+What has to be true at the end. A key that is not there is not asked, and `leftOut` gives the reason.
+
+| Key | What it is |
+|---|---|
+| `say` | The one word about the entry, in every place that says one: the form, the list, a history, a lock screen |
+| `counts` | The entries that no shop said yes to, apart: `never` went out, `unknown` went out and nobody can say, `refused` by the shop. They are what a person reads before everything is deleted |
+| `asks` | The words are in the form again and the person taps Save. True: the client says first that they may be in already. If they are not in the form yet, the runner takes them there as in `take` |
+| `sends` | How often these words went out in the whole story |
+| `form` | The words that stand in the form |
+
+`say` is one of these. Each client has its own words for them.
+
+| `say` | Meaning |
+|---|---|
+| `waiting_here` | It never left this device |
+| `sent_no_answer` | It went out, no answer came, and the client goes on asking by itself |
+| `in_line`, `typing`, `checking` | The states `waiting`, `typing` and `checking` of the job |
+| `saved` | Saved, with the proof |
+| `checking_again` | The shop has it, and what is known now is not enough to say more |
+| `refused` | The old program said no |
+| `dropped` | Not typed in: the shop said no, or the shop ended before it went out |
+| `unsure` | Nobody can tell: the machine could not, or nobody is there to ask any more |
+| `set_aside`, `undone` | The states of the job |
+
+## Rules for a runner
+
+- Count the cases. A file with fewer cases than you had is an error, so the number stands in your runner.
+- A step, an answer, a key or a `say` that you do not know is an error.
+- No case is left out in silence. `notWithout` names something that a client may not have, with the reason. A client that does not have it prints the name of the story and the reason. Today there is one: `old_shops`, a client that keeps the entries of a shop that it left. The page in the browser does. The iPhone and the Android app do not.
+- A new case needs no new code. A new step needs a line in this table first.
