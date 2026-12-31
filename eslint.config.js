@@ -4,7 +4,7 @@ import hooks from 'eslint-plugin-react-hooks';
 import ts from 'typescript-eslint';
 
 export default ts.config(
-  { ignores: ['**/dist/**', '**/target/**', '**/pkg/**', '**/node_modules/**', 'programs/**', 'apps/web/public/**', 'apps/ios/**', 'apps/android/**', 'spikes/**'] },
+  { ignores: ['**/dist/**', '**/dist-*/**', '**/target/**', '**/pkg/**', '**/node_modules/**', 'programs/**', 'apps/web/public/**', 'apps/ios/**', 'apps/android/**', 'spikes/**'] },
   js.configs.recommended,
   ...ts.configs.strict,
   { languageOptions: { globals: { ...globals.browser, ...globals.node } } },

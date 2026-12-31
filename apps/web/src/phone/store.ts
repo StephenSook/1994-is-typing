@@ -26,6 +26,8 @@ export interface Page {
   lineReason?: string;
   lastSignal?: number;
   screen?: Screen;
+  /** The last bytes that changed in the shop's file, with the place where they are. */
+  bytes?: Pick<EventOf<'bytes'>, 'file' | 'at' | 'hex'>;
   needSnapshot: boolean;
   needFullScreen: boolean;
 }
@@ -121,7 +123,7 @@ export function receive(page: Page, e: LiveEvent, now: number): Page {
     case 'keyboard': return { ...next, keyboard: e };
     case 'line': return { ...next, paused: e.paused, lineReason: e.reason };
     case 'record': return { ...next, headRev: Math.max(page.headRev, e.rev) };
-    case 'bytes':
+    case 'bytes': return { ...next, bytes: { file: e.file, at: e.at, hex: e.hex } };
     case 'here': return next;
   }
 }

@@ -1,0 +1,191 @@
+{
+  "program": "camera3",
+  "madeBy": "find_boxes.py",
+  "handChanges": 0,
+  "boxes": [
+    {
+      "at": [
+        7,
+        12,
+        33
+      ],
+      "label": "NOME",
+      "typed": "73100",
+      "screen": "73100                            ",
+      "column": "NOME_SOCIO",
+      "file": "SOCIOS.DBF"
+    },
+    {
+      "at": [
+        7,
+        55,
+        5
+      ],
+      "label": "NUMERO",
+      "typed": "83137",
+      "screen": "   83",
+      "column": null
+    },
+    {
+      "at": [
+        9,
+        12,
+        33
+      ],
+      "label": "ENDER",
+      "typed": "93174",
+      "screen": "93174                            ",
+      "column": "ENDE_SOCIO",
+      "file": "SOCIOS.DBF"
+    },
+    {
+      "at": [
+        9,
+        55,
+        21
+      ],
+      "label": "BAIRRO",
+      "typed": "73211",
+      "screen": "73211                ",
+      "column": "BAIR_SOCIO",
+      "file": "SOCIOS.DBF"
+    },
+    {
+      "at": [
+        11,
+        12,
+        21
+      ],
+      "label": "CIDADE",
+      "typed": "83248",
+      "screen": "83248                ",
+      "column": "CIDA_SOCIO",
+      "file": "SOCIOS.DBF"
+    },
+    {
+      "at": [
+        11,
+        43,
+        2
+      ],
+      "label": "ESTADO",
+      "typed": "93",
+      "screen": "93",
+      "column": null
+    },
+    {
+      "at": [
+        11,
+        55,
+        6
+      ],
+      "label": "C.E.P",
+      "typed": "73322",
+      "screen": "73.322",
+      "column": "CEP__SOCIO",
+      "file": "SOCIOS.DBF"
+    },
+    {
+      "at": [
+        11,
+        68,
+        8
+      ],
+      "label": "FONE",
+      "typed": "83359",
+      "screen": "833-59  ",
+      "column": "FONE_SOCIO",
+      "file": "SOCIOS.DBF"
+    },
+    {
+      "at": [
+        13,
+        12,
+        14
+      ],
+      "label": "C.P.F",
+      "typed": "111.222.321-52",
+      "screen": "111.222.321-52",
+      "column": "CPF__SOCIO",
+      "file": "SOCIOS.DBF"
+    },
+    {
+      "at": [
+        13,
+        40,
+        14
+      ],
+      "label": "IDENTIDADE",
+      "typed": "73433",
+      "screen": "73433         ",
+      "column": "IDEN_SOCIO",
+      "file": "SOCIOS.DBF"
+    },
+    {
+      "at": [
+        13,
+        68,
+        8
+      ],
+      "label": "DATA NASC",
+      "typed": "LANAMENTO",
+      "screen": "  /  /  ",
+      "column": null
+    },
+    {
+      "at": [
+        17,
+        4,
+        30
+      ],
+      "label": "",
+      "typed": "93507",
+      "screen": "93507                         ",
+      "column": "DEP1_SOCIO",
+      "file": "SOCIOS.DBF"
+    },
+    {
+      "at": [
+        17,
+        46,
+        30
+      ],
+      "label": "",
+      "typed": "73544",
+      "screen": "73544                         ",
+      "column": "DEP2_SOCIO",
+      "file": "SOCIOS.DBF"
+    },
+    {
+      "at": [
+        20,
+        4,
+        30
+      ],
+      "label": "",
+      "typed": "83581",
+      "screen": "83581                         ",
+      "column": "DEP3_SOCIO",
+      "file": "SOCIOS.DBF"
+    },
+    {
+      "at": [
+        20,
+        46,
+        30
+      ],
+      "label": "",
+      "typed": "93618",
+      "screen": "93618                         ",
+      "column": "DEP4_SOCIO",
+      "file": "SOCIOS.DBF"
+    }
+  ],
+  "grew": [
+    "SOCIOS.DBF"
+  ],
+  "trace": [
+    "stopped at [23, 30, 49]",
+    "┌─────────────────────────────────────────────────────────── / │ Escolha a Opção : Confirmar Modificar Abandonar │ / └───────────────────────────────────────────────────────────"
+  ]
+}

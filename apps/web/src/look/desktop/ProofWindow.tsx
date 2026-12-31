@@ -1,0 +1,33 @@
+import { practising } from '../../app/now';
+import type { DeskState } from '../../desk/types';
+import { useWords } from '../../words/use';
+import { copiesOf, lastProof } from './copies';
+import { PixelPicture } from './PixelPicture';
+
+const PARTS = [{ icon: 'typist', words: 'partTypes' }, { icon: 'reader', words: 'partReads' }, { icon: 'plug', words: 'partPower' }] as const;
+
+/** The last saved entry, three times: as it was sent, as the old screen showed it, as the file holds it. */
+export function ProofWindow({ state: { now, form } }: { state: DeskState }) {
+  const { t } = useWords();
+  const receipt = lastProof(now);
+  const hidden = !receipt && copiesOf(now).some((r) => r.hidden);
+  return (
+    <div className="proof">
+      {receipt ? (
+        <div className="proof-boxes" tabIndex={0} role="group" aria-label={t('windowProof')}><table>
+          <thead><tr><td /><th>{t('sent')}</th><th>{t('shown')}</th><th>{t('found')}</th></tr></thead>
+          <tbody>
+            {receipt.fields.map((f) => (
+              <tr key={f.key}>
+                <th scope="row">{form.fields.find((x) => x.key === f.key)?.label ?? f.key}</th>
+                <td data-head={t('sent')}><bdi>{f.asked}</bdi></td><td data-head={t('shown')}><bdi>{f.shown}</bdi></td><td data-head={t('found')}><bdi>{f.found}</bdi></td>
+              </tr>
+            ))}
+          </tbody>
+        </table></div>
+      ) : <p className="win-empty">{t(hidden ? 'proofHidden' : 'proofEmpty')}</p>}
+      {/* The three parts are three machines in the cloud. The practice copy has none of them. */}
+      {practising(now) ? <p className="win-note">{t('practiceReceipt')}</p> : <ul className="parts">{PARTS.map((p) => <li key={p.icon}><PixelPicture name={p.icon} />{t(p.words)}</li>)}</ul>}
+    </div>
+  );
+}

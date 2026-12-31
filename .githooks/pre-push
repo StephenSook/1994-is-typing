@@ -4,3 +4,5 @@ set -e
 [ -d node_modules ] || { echo "pre-push: run pnpm install first"; exit 1; }
 pnpm -s types
 pnpm -s lint
+# The whole history, so that a secret stops here and not on a public page.
+if command -v gitleaks >/dev/null; then gitleaks git --no-banner --redact . ; else echo "pre-push: gitleaks is not installed, GitHub will scan"; fi

@@ -1,0 +1,62 @@
+{
+  "id": "camera3",
+  "version": 1,
+  "name": "Camera 3",
+  "maker": "Marcelo Lv Cabral",
+  "year": 1992,
+  "yearProof": "the top of its own first screen: \"Versão 1.1 1992\"",
+  "country": "BR",
+  "language": "pt",
+  "licence": "MIT",
+  "source": "https://github.com/lvcabral/CAMERA3/tree/5a2e2a90075f7f7306ff1819395f8650e31be0c8",
+  "mayShare": true,
+  "mayHost": true,
+  "mayFilm": true,
+  "start": {
+    "command": "set CLIPPER=F40;CAM3.EXE",
+    "dosCountry": 55,
+    "keyboard": "po 860",
+    "machine": "svga_s3",
+    "conf": {
+      "cpu_cycles": "20000",
+      "startup_verbosity": "quiet",
+      "nosound": "on"
+    }
+  },
+  "typing": "scan_code",
+  "originalSha": "29f1b5e56312046a54eaa18cef778dc76988d684bd07e8452e887dad1f1b60f5",
+  "fixedFiles": {
+    "CAM3.EXE": "90eff0ce1a85736cc6c175f549e52ff3fc5e6da7dfb50ec727af4f52ceda72b2",
+    "CAM3.HLP": "2ee9ed4bcad16fef9621cb40e5e09be4b84082060b929ebc41ab478819f4376f",
+    "CAM3.PIC": "8074113780f771c6d9f5379d127c85e091cd00a0c4c51fbe719843a7bbe27899"
+  },
+  "bookFiles": [
+    "CAM3.CFG",
+    "COMPR01.CDX",
+    "COMPR02.CDX",
+    "COMPROV.DBF",
+    "CONTROLE.CDX",
+    "CONTROLE.DBF",
+    "FITAS.DBF",
+    "FITAS.FPT",
+    "FITAS01.CDX",
+    "FITAS02.CDX",
+    "FITAS03.CDX",
+    "GENERO_F.CDX",
+    "GENERO_F.DBF",
+    "MOVIMENT.DBF",
+    "PRECOS.CDX",
+    "PRECOS.DBF",
+    "SOCIOS.DBF",
+    "SOCIOS01.CDX",
+    "SOCIOS02.CDX"
+  ],
+  "tables": [
+    {
+      "file": "SOCIOS.DBF",
+      "reader": "dbf",
+      "keyColumn": "NUME_SOCIO"
+    }
+  ],
+  "cleanBookSha": "770b530a01015a65b004983e2bc9f239fa472ea91cfba76515f30e3b9d39225f"
+}

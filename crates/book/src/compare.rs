@@ -1,4 +1,4 @@
-use crate::{field, regions::Regions};
+use crate::{field, fixed::register, regions::Regions};
 use contract::{Diff, Folder, Refused, Row, RowChange, SideChange, SideChanges, SideKind, SideSeen, Table};
 use std::collections::BTreeSet;
 
@@ -22,6 +22,7 @@ pub fn compare(before: &Folder, after: &Folder, allowed: &SideChanges) -> Diff {
             _ => check.refuse("a table or its data file appeared or disappeared"),
         }
     }
+    register::check_changes(before, after, allowed, &mut diff);
     diff
 }
 
@@ -167,6 +168,10 @@ impl Check<'_> {
                     self.refuse(&format!("unused bytes changed at byte {}", base + at));
                 } else if col.kind == "M" {
                     changed = true;
+                    // The row shows the text of a memo. If only its pointer moved, the row would look the same.
+                    if x.bytes.get(name) == y.bytes.get(name) {
+                        self.side(SideKind::Memo, Some(name), base + at, old.len());
+                    }
                 } else if x.bytes.get(name) != Some(&field::hex(old)) || y.bytes.get(name) != Some(&field::hex(new)) {
                     self.refuse("the stored bytes do not match the decoded fields");
                 } else if !x.deleted

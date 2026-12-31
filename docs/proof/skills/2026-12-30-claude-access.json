@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-30",
+  "tool": "Claude Code (Claude Opus 5.6)",
+  "skill": "aws-amplify",
+  "skillVersion": 3,
+  "rows": [
+    "2e"
+  ],
+  "commit": "75d31c5",
+  "used": [
+    "see docs/spikes/2e.md"
+  ]
+}

@@ -1,0 +1,371 @@
+{
+  "formId": "address",
+  "programId": "alankar",
+  "version": 1,
+  "startKeys": [],
+  "pathKeys": [
+    {
+      "press": {
+        "key": "Down"
+      },
+      "waitFor": "ADDRESS BOOK"
+    },
+    {
+      "press": {
+        "key": "Down"
+      }
+    },
+    {
+      "press": {
+        "key": "Down"
+      }
+    },
+    {
+      "press": {
+        "key": "Down"
+      }
+    },
+    {
+      "press": {
+        "key": "Down"
+      }
+    },
+    {
+      "press": {
+        "key": "Enter"
+      }
+    },
+    {
+      "press": {
+        "key": "Insert"
+      },
+      "waitFor": "INS-insert"
+    }
+  ],
+  "boxes": [
+    {
+      "key": "client",
+      "screen": "main",
+      "at": [
+        6,
+        18,
+        10
+      ],
+      "column": "CLIENTID",
+      "required": true,
+      "maxBytes": 10,
+      "letters": "as_typed",
+      "readBack": "trimmed",
+      "choices": [
+        "MISC"
+      ]
+    },
+    {
+      "key": "department",
+      "screen": "main",
+      "at": [
+        6,
+        53,
+        15
+      ],
+      "column": "DEPT",
+      "required": false,
+      "maxBytes": 15,
+      "letters": "as_typed",
+      "readBack": "trimmed"
+    },
+    {
+      "key": "name",
+      "screen": "main",
+      "at": [
+        8,
+        14,
+        40
+      ],
+      "column": "NAME",
+      "required": true,
+      "maxBytes": 40,
+      "letters": "as_typed",
+      "readBack": "trimmed"
+    },
+    {
+      "key": "address",
+      "screen": "main",
+      "at": [
+        9,
+        14,
+        35
+      ],
+      "column": "ADDRESS1",
+      "required": false,
+      "maxBytes": 35,
+      "letters": "as_typed",
+      "readBack": "trimmed"
+    },
+    {
+      "key": "address2",
+      "screen": "main",
+      "at": [
+        10,
+        14,
+        30
+      ],
+      "column": "ADDRESS2",
+      "required": false,
+      "maxBytes": 30,
+      "letters": "as_typed",
+      "readBack": "trimmed"
+    },
+    {
+      "key": "address3",
+      "screen": "main",
+      "at": [
+        11,
+        14,
+        25
+      ],
+      "column": "ADDRESS3",
+      "required": false,
+      "maxBytes": 25,
+      "letters": "as_typed",
+      "readBack": "trimmed"
+    },
+    {
+      "key": "place",
+      "screen": "main",
+      "at": [
+        11,
+        54,
+        20
+      ],
+      "column": "PLACE",
+      "required": false,
+      "maxBytes": 20,
+      "letters": "as_typed",
+      "readBack": "trimmed"
+    },
+    {
+      "key": "city",
+      "screen": "main",
+      "at": [
+        12,
+        14,
+        15
+      ],
+      "column": "CITY",
+      "required": false,
+      "maxBytes": 15,
+      "letters": "as_typed",
+      "readBack": "trimmed"
+    },
+    {
+      "key": "pincode",
+      "screen": "main",
+      "at": [
+        12,
+        54,
+        6
+      ],
+      "column": "PINCODE",
+      "required": true,
+      "maxBytes": 6,
+      "letters": "as_typed",
+      "readBack": "trimmed",
+      "number": {
+        "decimal": ".",
+        "places": 0,
+        "stored": "dbf-N"
+      }
+    },
+    {
+      "key": "phone",
+      "screen": "main",
+      "at": [
+        14,
+        14,
+        25
+      ],
+      "column": "PHONE",
+      "required": false,
+      "maxBytes": 25,
+      "letters": "as_typed",
+      "readBack": "trimmed"
+    },
+    {
+      "key": "fax",
+      "screen": "main",
+      "at": [
+        14,
+        49,
+        25
+      ],
+      "column": "FAX",
+      "required": false,
+      "maxBytes": 25,
+      "letters": "as_typed",
+      "readBack": "trimmed"
+    },
+    {
+      "key": "about",
+      "screen": "main",
+      "at": [
+        16,
+        34,
+        10
+      ],
+      "column": "DESC",
+      "required": false,
+      "maxBytes": 10,
+      "letters": "as_typed",
+      "readBack": "trimmed"
+    }
+  ],
+  "endKeys": [
+    {
+      "press": {
+        "key": "Right"
+      },
+      "waitFor": "[Save]"
+    },
+    {
+      "press": {
+        "key": "Enter"
+      }
+    }
+  ],
+  "leaveKeys": [
+    {
+      "press": {
+        "key": "Esc"
+      },
+      "waitFor": "INS-insert"
+    }
+  ],
+  "afterSaveAnswers": [
+    {
+      "whenShown": "is not found",
+      "press": [
+        {
+          "key": "Enter"
+        }
+      ]
+    }
+  ],
+  "expectTitle": {
+    "row": 1,
+    "col": 60,
+    "text": "INSERT MODE"
+  },
+  "screenPrint": "53dc03051068a211fbd63514ea02979538362f6abd65a587deebc1e008262980",
+  "maskedCells": [],
+  "file": "ADDRESS.TRP",
+  "keyColumn": "NAME",
+  "openRow": {
+    "by": "key",
+    "keys": [
+      {
+        "press": {
+          "key": "Down"
+        },
+        "waitFor": "ADDRESS BOOK"
+      },
+      {
+        "press": {
+          "key": "Down"
+        }
+      },
+      {
+        "press": {
+          "key": "Down"
+        }
+      },
+      {
+        "press": {
+          "key": "Down"
+        }
+      },
+      {
+        "press": {
+          "key": "Down"
+        }
+      },
+      {
+        "press": {
+          "key": "Enter"
+        }
+      },
+      {
+        "press": {
+          "key": "F7"
+        },
+        "waitFor": "F7-select"
+      },
+      {
+        "press": {
+          "text": "MISC"
+        },
+        "waitFor": "SELECT MODE"
+      },
+      {
+        "press": {
+          "key": "Enter"
+        }
+      }
+    ]
+  },
+  "sideChanges": [
+    {
+      "file": "ADDRESS.TRP",
+      "kind": "header",
+      "note": "the date of the last change and the number of rows"
+    },
+    {
+      "file": "ADDRESS.TRP",
+      "kind": "counter",
+      "column": "TAGGED",
+      "note": "the program writes F: not marked for printing"
+    },
+    {
+      "file": "ADDRESS.CDX",
+      "kind": "index",
+      "note": "its own sorted lists"
+    }
+  ],
+  "text": {
+    "input": {
+      "table": "cp437",
+      "tableSha": "2348ffabbba261e506d445a3308b920fc485d48a8578b5403367eb15627678e7",
+      "proof": "words",
+      "evidenceId": "docs/spikes/2a.md",
+      "order": "logical",
+      "shaped": false
+    },
+    "screen": {
+      "table": "cp437",
+      "tableSha": "2348ffabbba261e506d445a3308b920fc485d48a8578b5403367eb15627678e7",
+      "proof": "words",
+      "evidenceId": "docs/spikes/2a.md",
+      "order": "logical",
+      "shaped": false
+    },
+    "storage": {
+      "table": "cp437",
+      "tableSha": "2348ffabbba261e506d445a3308b920fc485d48a8578b5403367eb15627678e7",
+      "proof": "words",
+      "evidenceId": "docs/spikes/2a.md",
+      "order": "logical",
+      "shaped": false
+    },
+    "keyboard": "us 437",
+    "provenLetters": " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜ¢£¥áíóúñÑªº¿½¼¡«»"
+  },
+  "dangerKeys": [
+    {
+      "label": "DEL-delete",
+      "press": {
+        "key": "Delete"
+      }
+    }
+  ],
+  "handFixes": 6
+}

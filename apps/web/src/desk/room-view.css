@@ -1,0 +1,49 @@
+/* The room's own things of the page: the old screen on its glass, four tapes, and a button on every thing. */
+.room-place[data-away] { visibility: hidden; }
+.room-glass { position: absolute; left: 0; top: 0; transform-origin: 0 0; cursor: zoom-in; }
+.under-room .room-glass { cursor: auto; }
+
+.tapes { position: absolute; left: 0; top: 0; height: 44px; transform-origin: 0 0; display: flex; align-items: center; gap: 2px; width: max-content; }
+.tapes :is(button, a) { display: grid; place-items: center; min-width: 48px; min-height: 44px; padding: 0 2px; border: 0; background: none; color: inherit; font: 400 20px/24px 'Jersey 20', 'Jersey 20 near', monospace; cursor: pointer; touch-action: manipulation; text-decoration: none; }
+/* A strip of label tape: raised white letters on blue plastic. */
+.tapes span { display: block; padding: 0 9px; background: linear-gradient(#24456e, #1a3352); color: #f4f7fb; box-shadow: 0 1px 2px rgb(0 0 0 / 0.55), inset 0 1px 0 rgb(255 255 255 / 0.18); white-space: nowrap; }
+.tapes button[aria-pressed='true'] span { background: #ffe23d; color: #15181a; }
+.tapes a { margin-inline-start: 12px; }
+.tapes a span { background: #ece5d3; color: #2b2418; text-decoration: underline 1px; text-underline-offset: 4px; }
+.tapes :is(button, a):active span { translate: 0 1px; box-shadow: none; }
+.tapes button:disabled { cursor: default; }
+.tapes button:disabled span { background: #3a4450; color: #c3c9d1; }
+.tapes :is(button, a):focus-visible, .thing:focus-visible { outline: 3px solid #ffe23d; outline-offset: 0; box-shadow: 0 0 0 6px #15181a; }
+@media (hover: hover) and (pointer: fine) {
+  .tapes button:hover:not(:disabled, [aria-pressed='true']) span { background: linear-gradient(#305a8d, #234369); }
+  .tapes a:hover span { background: #fffaf0; }
+}
+
+/* The things on the desk are drawn in the picture. The button on each one shows its name when it is asked. */
+.thing { position: absolute; padding: 0; border: 0; border-radius: 10px; background: none; color: inherit; cursor: pointer; touch-action: manipulation; font: 400 20px/24px 'Jersey 20', 'Jersey 20 near', monospace; }
+.thing:disabled { cursor: default; }
+.thing > span:first-child { position: absolute; inset-inline-start: 50%; bottom: 6px; translate: -50% 0; padding: 0 9px; background: #fdfdfa; color: #15181a; box-shadow: 0 0 0 2px #15181a; white-space: nowrap; opacity: 0; pointer-events: none; }
+[dir='rtl'] .thing > span:first-child { translate: 50% 0; }
+.thing:focus-visible > span:first-child { opacity: 1; }
+@media (hover: hover) and (pointer: fine) { .thing:hover > span:first-child { opacity: 1; } }
+
+/* On a phone the room lies under the form, and the tapes are as large as a finger. Two and two, so the longest words fit. */
+.under-room { background: #14120f; }
+.under-room .room-place { position: relative; }
+.under-room .tapes { position: static; display: grid; grid-template-columns: repeat(2, minmax(0, 210px)); justify-content: center; width: auto; height: auto; gap: 4px 8px; padding: 14px 16px 24px; }
+.under-room .tapes :is(button, a) { min-height: 48px; padding: 0; place-items: center stretch; text-align: center; }
+.under-room .tapes a { grid-column: 1 / -1; margin: 0; }
+.under-room .tapes a span { background: none; color: #ece5d3; box-shadow: none; }
+.under-room .tapes span { font-size: 24px; line-height: 40px; padding: 0 6px; overflow: hidden; text-overflow: ellipsis; }
+
+/* On its way between the room and the desktop the form keeps the frame of its phone. */
+.phone-slot[data-rides] { transform-origin: 0 0; will-change: transform; }
+[data-layout='room'] > .phone-slot[data-rides] { border-radius: calc(var(--p) * 38); box-shadow: 0 0 0 10px #17181a; }
+
+/* The desktop comes while the eye is still on its way to the glass. Its colour comes first: near the glass the room beside the
+   monitor is almost black, and the windows would be seen twice over the old screen. */
+@media (prefers-reduced-motion: no-preference) {
+  .desk[data-from-room]::before { animation: desk-comes 170ms 130ms both; }
+  [data-from-room] > .bar, [data-from-room] > .office { animation: desk-comes 150ms 270ms both; }
+}
+@keyframes desk-comes { from { opacity: 0; } }

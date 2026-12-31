@@ -73,3 +73,42 @@ The next ones come from the save model (`docs/spikes/2f.md`) and from the second
 18. A guest shop past its end time publishes nothing. Its open jobs end as `dropped`.
 19. `read_job` answers `null` for a number this shop does not have, also when another shop has it. The phone then sends the job again, which is safe because one number is one job.
 20. An ended sign-in answers 401. The jobs stay on the phone and wait. Every other refusal carries a code, and the phone keeps that job aside with the code, so one bad job never blocks the next.
+
+These come from the access test on the live Data API (`docs/spikes/2e.md`, 310 of 310 answers as expected).
+
+21. The guest credential travels as the function argument `guest_credential` in the body of a POST. Never in the address: AWS writes the whole address into its access log. The functions refuse GET.
+22. No role gets a grant on a real table. The page uses only functions. The one leak in the test came through a direct table read. `guest_sessions` lives in the schema `private`.
+23. The key of `jobs` is `(shop_id, id)`. "Not yours" and "not there" end in the same line of code and give the same 404.
+24. `claim_next`, `publish` and the other machine functions need the fence and the one-shop secret. The public key alone gets 403.
+25. The limit on new guest shops sits inside `open_guest_shop` and reads the address only from `cloudfront-viewer-address`. It also needs a total for everyone. The free plan has no firewall rules of its own.
+26. A search looks only in fields that the role may see. Otherwise the number of rows gives a hidden value away.
+27. AWS's own check at deploy does not warn about a policy that lets everyone in. Every real function needs its own test that was seen to fail once.
+
+These come from the plug test (`docs/spikes/2c.md`): 110 kills at 11 points of an add, 0 lost, 0 doubled. Its SQL in `spikes/2c/` is a first version to start from, not the real thing.
+
+28. The save key alone writes nothing in SCCV. The record reaches the file when the program leaves the form. Freeze after that, and only when the emulator has no book file open. Each program's map says when its file is written.
+29. The evidence of the reopened record comes after `start_checking`, so it travels with the check request and is kept in `checks`. `checks` also keeps the name of the stored copy, because a copy that is taken over has the old fence in its name.
+30. `read_head` also returns the check of the present attempt. A machine that lost the checker's answer is stuck without it.
+31. `claim_next` sets the state of a job it takes over: `checking` only if the check is good, its parent is still the head, and the request and the map are the same. Otherwise `typing`.
+32. An attempt can be dropped, and an attempt can be taken over. Both are outcomes of their own. Neither adds to the count of losses, and neither sets it back.
+33. A fence number is not enough. A machine whose reservation is stopped is refused, also while its number is still the newest.
+34. After a machine publishes a copy it took over, its own book is old. It loads the new head before the next job.
+35. A stored copy that never got a check is an orphan. The cleaner removes it.
+36. Revision 0 is the book after one start and one exit of the program. SCCV rebuilds an index at its first start.
+37. The checker sees that an index changed and that the map allows it. It does not read inside the index. The reopened record on the old screen is what shows that the program itself can find it.
+38. The form says who picks a new record's code. SCCV asks for one: the driver takes the highest code plus 1 at the moment it types, and the receipt shows it.
+
+From the security review of the phone apps:
+
+39. A person can leave a shop on one phone, and a phone can delete its data while a join is still running. The server needs one call that ends a session or a joined device, so that an unused sign-in does not stay valid.
+40. `add_job` checks the shop in the job against the shop of the caller's sign-in and refuses any difference with the same 404 as "not there". The phones check it too, but the database is the one that decides.
+41. The free database sleeps after 5 quiet minutes and wakes by itself. After 7 unused days it pauses, and then a visit does not wake it: only `aws amplifygen3 backend resume` does. So one real save runs against the live site every day until judging ends on Feb 13, and it tells us when it fails.
+42. A phone asks before it joins a shop, and it has to say which one. So an invitation can be looked at without using it up: the answer is only the shop's name, whether it is a guest shop, and when the invitation ends. A wrong, used or ended invitation gets the same 404. Looking is limited like opening a guest shop, so nobody can try codes.
+43. The iPhone app is built against these calls, so please keep the names or tell us the new ones: `end_guest_session {guest_credential}` and `join_guest_shop {invitation}`, which answers a `GuestShop`. The Android app uses the same two. Both are proposals, they are not in the contract yet. `GuestShop` also needs the shop's name: the form shows it, so that a wrong shop is noticed.
+44. The phone never sends the customer number (`code`). The machine finds the next free one. The buying group is always sent as N for a new record.
+45. "Delete my data" calls the server first. When the server cannot be reached, nothing is deleted and the app says so. An account needs `delete_my_account`, also only a proposal.
+46. No function gives a learned form to a phone yet. The apps carry the form of SCCV and need a call for any other program.
+47. A push to a phone holds only `{id, kind, state, stateVersion, queuePosition, rev}`: no name, no value of a box. An older `stateVersion` is ignored.
+48. An invitation is a normal link, `https://<our site>/join#<token>`, and the QR code holds that link. So a phone without the app can open it in its browser. The token stands after the `#`, because a browser does not send that part to a server and it stays out of logs. A label on a shelf or a folder is `1994:record:<form>:<key>`.
+49. A phone registers for pushes with one call and takes itself out with another. "Delete my data" takes it out too.
+50. Sleeping is not free. One sleep and wake costs up to 1.07 cents when all 2 GB are written and read, as much as about 17 minutes awake at rest (3.7 cents an hour, x86, Virginia, our sum from AWS's price list of December 31, 2026). So a machine should sleep only when nobody has used it for a while, and the time before sleep is a setting, not a fixed number. Please look at the first real bill before we trust this sum.

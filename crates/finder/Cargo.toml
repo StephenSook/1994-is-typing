@@ -1,0 +1,20 @@
+[package]
+name = "finder"
+description = "Finds the letter table of an old program."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+book = { path = "../book" }
+contract.workspace = true
+dbf = { path = "../dbf" }
+text = { path = "../text" }
+
+[dev-dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true

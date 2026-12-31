@@ -1,0 +1,19 @@
+/* The old screen never turns around, whatever the page does. Only our own words on the glass do. */
+.old { position: relative; display: grid; place-items: center; flex: none; direction: ltr; }
+.old-box { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+/* Drawn outside the cells: the line is centred on their edge, and a dark one under it keeps it apart from a yellow program. */
+.old-box path { fill: none; stroke: var(--link-line, #ffe23d); stroke-width: 2; paint-order: stroke; }
+.old-silent { position: absolute; inset-inline: 0; bottom: 0; margin: 0; padding: 6px 12px; background: #000; color: #ffe23d; font: 400 20px/24px 'Jersey 20', monospace; text-align: center; }
+
+/* The card on the glass while there is no picture. It says what is true and nothing else. */
+.old-card { position: absolute; inset: 0; display: grid; align-content: center; justify-items: start; gap: 2px; padding-inline: 88px; color: #d9d4c7; font: 400 24px/30px 'Jersey 20', monospace; }
+.old-card h2 { margin: 0 0 6px; font: inherit; font-size: 40px; line-height: 44px; color: #fff; text-wrap: balance; }
+.old-card p { margin: 0; text-wrap: pretty; }
+.old-card ul { list-style: none; margin: 14px 0 0; padding: 0; color: #a9a496; }
+.old-card li { display: flex; align-items: center; gap: 12px; }
+.old-card li::before { content: ''; width: 12px; height: 12px; box-shadow: inset 0 0 0 2px currentcolor; }
+.old-card li[data-done] { color: #fff; }
+.old-card li[data-done]::before { background: currentcolor; }
+.wake-seconds { display: flex; flex-wrap: wrap; gap: 4px; width: 100%; max-width: 464px; min-height: 28px; margin-top: 8px; }
+.wake-seconds i { width: 12px; height: 12px; background: #ffe23d; }
+.wake-seconds i:nth-child(10n) { margin-inline-end: 8px; }

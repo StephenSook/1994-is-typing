@@ -30,6 +30,12 @@ it('opens a guest shop once and uses the returned credential for later calls', a
   expect(await api.addJob(add)).toEqual(job);
   expect(rpc).toHaveBeenCalledWith('add_job', { job: add, guest_credential: guest.guestCredential });
 });
+it('uses an invitation without a word about the shop that the phone is in', async () => {
+  const { api, rpc } = setup();
+  rpc.mockResolvedValueOnce({ data: guest, error: null });
+  expect(await api.joinGuestShop('one-use')).toEqual(guest);
+  expect(rpc.mock.calls).toEqual([['join_guest_shop', { invitation: 'one-use' }]]);
+});
 it('rejects a practice or cross-shop request before contact', async () => {
   const { api, rpc } = setup();
   await expect(api.addJob(recorded('requests/practice-add') as CloudJob)).rejects.toThrow();
@@ -107,6 +113,14 @@ it('wakes only once per accepted job and allows a separate page wake', async () 
   expect(JSON.parse(String(request.mock.calls[0]![1].body))).toEqual({ shopId: session.shopId, guestCredential: session.guestCredential, jobId: add.id });
   await api.wake();
   expect(request).toHaveBeenCalledTimes(2);
+});
+it('a waiting job found by reading it back wakes the machine once', async () => {
+  const { api, request, rpc } = setup();
+  rpc.mockResolvedValue({ data: { ...job, state: 'waiting' }, error: null });
+  await api.readJob(job.id);
+  await api.readJob(job.id);
+  expect(request).toHaveBeenCalledOnce();
+  expect(JSON.parse(String(request.mock.calls[0]![1].body)).jobId).toBe(job.id);
 });
 it('a missed wake retries without adding the job twice', async () => {
   vi.useFakeTimers();

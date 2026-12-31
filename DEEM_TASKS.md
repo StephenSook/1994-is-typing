@@ -29,7 +29,7 @@ These are the latest dates. Earlier is better.
 | When | What | Why it matters |
 |---|---|---|
 | Thu Dec 31 | H1, H5, 0.2, 0.3, Q1 to Q3. Start 5: the six tables, then the first migration. Start 6 on recorded screens | Everyone builds on the contract, so your changes have to come first |
-| Fri Jan 1 | H3. 5: tables, row rules, `open_guest_shop`, `add_job`, `claim_next`. 8a: the checker on two saved files | A real machine has to store one copy today, and your checker reads it |
+| Fri Jan 1 | 5: tables, row rules, `open_guest_shop`, `add_job`, `claim_next`. 8a: the checker on two saved files | A real machine has to store one copy today, and your checker reads it |
 | Sat Jan 2 | 5: `start_checking`, `publish`, `give_up`, `report_failure`. 6 finished on the first real map. 7a and 8a joined. Read our results for 2b, 2c, 2e and 2f | **Gate A** |
 | **Sun Jan 3** | 7a and 8a pass their live tests together | **The first whole save on the live address.** This is the day that matters most |
 | Mon Jan 4 | Recovery: a dead machine, a lost reply, `machine_lost`, the hourly sweep | A second phone has to find the record |
@@ -37,7 +37,7 @@ These are the latest dates. Earlier is better.
 | Wed Jan 6 | 7b, 8b under load. Your half of 11b | **Gate B**, ten real people |
 | Thu Jan 7 to Fri Jan 8 | 13 (110 cuts), 17 (undo and history), your half of 16 | The two claims people will doubt most |
 | Sat Jan 9 to Sun Jan 10 | M6, W6, your half of 18 | |
-| Mon Jan 11 | Read every backend claim in the README and the article against your own code | You know what's true there |
+| Mon Jan 11 | H3. Read every backend claim in the README and the article against your own code | You know what's true there |
 | Tue Jan 12 | Stay near your phone from 7 PM | We publish |
 | To Sat Feb 13 | The second alarm is yours (Q3) | People look at it for weeks after |
 

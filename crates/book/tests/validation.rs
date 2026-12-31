@@ -76,15 +76,22 @@ fn unreadable_counter_or_date_is_a_changed_row() {
 }
 
 #[test]
-fn a_moved_memo_lists_the_row_with_equal_bytes() {
+fn a_moved_memo_is_never_silent() {
     let mut source = mixed();
     let memo = source.files.get_mut("SAMPLE.DBT").expect("memo");
     memo.resize(1024, 0);
     memo.extend(b"sample\x1a");
     let before = read_book(&source).expect("sample");
     source.files.get_mut(DBF).expect("table")[149] = b'2';
-    let diff = compare(&before, &read_book(&source).expect("moved"), &vec![]);
-    assert!(diff.refused.is_empty() && diff.side.is_empty());
+    let after = read_book(&source).expect("moved");
+    let refused = compare(&before, &after, &vec![]).refused;
+    assert_eq!(refused.len(), 1);
+    assert!(refused[0].why.contains("Memo change at byte 140"), "{refused:?}");
+    let mut rule = allow(DBF, SideKind::Memo);
+    rule.column = Some("NOTE".into());
+    let diff = compare(&before, &after, &vec![rule]);
+    assert!(diff.refused.is_empty());
+    assert_eq!((diff.side.len(), diff.side[0].at, diff.side[0].len), (1, 140, 10));
     assert_eq!(diff.changed.len(), 1);
     let row = &diff.changed[0];
     assert_eq!((row.file.as_str(), row.row_number), (DBF, 1));

@@ -1,0 +1,177 @@
+// The rules of the form on the phone: what is checked, what goes out, and what a record looks like when it is opened.
+package typing1994.logic
+
+import java.text.Normalizer
+import java.util.Locale
+import kotlinx.serialization.Serializable
+import typing1994.contract.*
+
+/** One entry of this person. The words stay on this phone, so that "Change it" works after a restart. */
+@Serializable data class Mine(
+    val id: String, val kind: JobKind, val formId: String, val formVersion: Int,
+    /** As the person wrote them. */
+    val values: Vals = emptyMap(),
+    /** As they go to the old program. */
+    val send: Vals = emptyMap(),
+    /** Set for a change of a record that was already there. */
+    val row: EditsRow? = null,
+    /** What the person saw on the old screen when the check could not tell: "there" or "missing". It is a note and changes nothing. */
+    val noted: String? = null,
+    /** The shop it was written for. It never goes to another one. Null = there was no shop yet. */
+    val shopId: String? = null,
+)
+
+/** Goes up with every change of the shop's place. A guest shop is new, so it stands at its first one. */
+const val FIRST_PLACE = 1
+
+/** The job that the shop gets. Everything in it stood in the entry before, so sending it twice sends the same. */
+fun bodyOf(e: Mine, shopId: String, deviceId: String) = Job(
+    id = e.id, deviceId = deviceId, shopId = shopId, placeVersion = FIRST_PLACE, place = Place.Cloud, kind = e.kind,
+    formId = e.formId, formVersion = e.formVersion, values = e.send, editsRow = e.row,
+)
+
+@Serializable data class DraftEntry(val values: Vals = emptyMap(), val row: RecordRow? = null, val unsure: Set<String> = emptySet()) {
+    val isEmpty get() = row == null && values.values.none { it.isNotEmpty() }
+}
+
+/** The boxes this draft sends. Of an old record only the changed ones go, so nothing else in it can be touched. */
+fun sends(draft: DraftEntry, fields: List<Field>): List<Field> = fields.filter { f -> draft.row?.let { draft.values[f.key].orEmpty() != it.values[f.key].orEmpty() } ?: true }
+
+fun checkAll(draft: DraftEntry, form: Form, fields: List<Field>, reader: Reader): Map<String, Checked> =
+    sends(draft, fields).associate { it.key to check(it, form.text, draft.values[it.key].orEmpty(), reader) }
+
+sealed interface Ready
+data class Go(val entry: Mine) : Ready
+data class Fix(val key: String) : Ready
+data object Same : Ready
+
+/**
+ * The first box that the old program needs and that this entry would leave empty. Null = it can be typed.
+ * A change of a record sends only some boxes, so there only an emptied one counts.
+ */
+fun missing(entry: Mine, form: Form, program: Program): String? = form.fields.filter { it.box.required && it.key !in program.byMachine }.find { f ->
+    when (entry.kind) {
+        JobKind.Add -> entry.send[f.key].isNullOrBlank()
+        JobKind.Edit -> entry.send[f.key]?.isBlank() == true
+        else -> false
+    }
+}?.key
+
+/** An entry ready to go, or the first box that needs the person. */
+fun ready(draft: DraftEntry, form: Form, fields: List<Field>, checks: Map<String, Checked>, id: String, fixed: Vals = emptyMap()): Ready {
+    fields.find { checks[it.key]?.problems?.isNotEmpty() == true }?.let { return Fix(it.key) }
+    val values = linkedMapOf<String, String>()
+    val send = linkedMapOf<String, String>()
+    // What nobody is asked for goes only into a new record.
+    if (draft.row == null) send += fixed
+    for (f in sends(draft, fields)) {
+        val raw = draft.values[f.key].orEmpty()
+        // An emptied box of an old record is a change too. An empty box of a new one is nothing.
+        if (raw.isBlank() && draft.row == null) continue
+        values[f.key] = raw
+        send[f.key] = checks.getValue(f.key).send.orEmpty()
+    }
+    if (draft.row != null && send.isEmpty()) return Same
+    return Go(Mine(id, if (draft.row == null) JobKind.Add else JobKind.Edit, form.id, form.version, values, send, draft.row?.let { EditsRow(it.key, it.rowVersion, it.hash) }))
+}
+
+/** Keeps one number for one intent. A second tap on Save sends the same job, a new intent gets a new number. */
+class JobNumbers(private val next: () -> String) {
+    private var current: String? = null
+    fun save(): String = current ?: next().also { current = it }
+    fun start(): String = next().also { current = it }
+}
+
+// ---------- small helps for the boxes of any learned form ----------
+
+/** Every box that must be filled in, or the first four when there is none. The others wait behind "More". */
+fun firstBoxes(fields: List<Field>): List<Field> = fields.filter { it.box.required }.ifEmpty { fields.take(4) }
+
+fun fieldsFor(form: Form, role: Role) = form.fields.filter { role !in it.hiddenFor }
+
+/** A number pad has no slash. So the app puts it in while the person types, and never when they take letters away. */
+fun dateTyped(before: String, now: String, order: String): String {
+    if (now.length < before.length || now.any { it !in '0'..'9' && it != '/' }) return now
+    val sizes = order.map { if (it == 'y') 4 else 2 }
+    if ('/' in now && now.split('/').withIndex().any { (i, part) -> i < 2 && part.length < sizes[i] }) return now
+    var rest = now.filter { it != '/' }
+    val parts = sizes.map { size -> rest.take(size).also { rest = rest.drop(size) } }.filter { it.isNotEmpty() }
+    val full = parts.isNotEmpty() && parts.size < 3 && parts.last().length == sizes[parts.size - 1]
+    return parts.joinToString("/") + if (full) "/" else ""
+}
+
+/** Digits of any script as 0 to 9. A Persian or an Arabic keyboard has its own, and the old program does not know them. */
+fun latinDigits(text: String) = lettersOf(text).joinToString("") { c ->
+    val code = c.codePointAt(0)
+    if (Character.getType(code) == Character.DECIMAL_DIGIT_NUMBER.toInt()) "${Character.digit(code, 10)}" else c
+}
+
+enum class Keys { Text, Numeric, Phone, Decimal }
+/** Which keys the phone shows for a box. A pattern of digits opens the number pad. */
+fun keysFor(field: Field): Keys {
+    val mask = field.box.mask
+    return when {
+        field.kind == FieldKind.Number -> if ((field.box.number?.places ?: 0) > 0) Keys.Decimal else Keys.Numeric
+        field.kind == FieldKind.Date -> Keys.Numeric
+        mask.isNullOrEmpty() || mask.any { it in "AX" } -> Keys.Text
+        else -> if (mask.startsWith("(")) Keys.Phone else Keys.Numeric
+    }
+}
+
+private val YES = mapOf("pt" to "SN", "es" to "SN", "it" to "SN", "en" to "YN", "fr" to "ON", "de" to "JN", "nl" to "JN", "pl" to "TN", "cs" to "AN")
+/** True or false when the two choices of a box are yes and no in the old program's language, else null. */
+fun yesOrNo(choice: String, field: Field, form: Form): Boolean? {
+    val pair = YES[form.oldLanguage.substringBefore('-')] ?: return null
+    val first = field.box.choices?.map { it.uppercase(Locale.ROOT).firstOrNull() } ?: return null
+    if (first.size != 2 || !pair.all { it in first }) return null
+    return choice.uppercase(Locale.ROOT).firstOrNull() == pair[0]
+}
+
+private val TWINS = mapOf(
+    "\u0142" to "l", "\u0141" to "L", "\u00f8" to "o", "\u00d8" to "O", "\u0111" to "d", "\u0110" to "D", "\u00df" to "ss", "\u00e6" to "ae", "\u00c6" to "AE",
+    "\u0153" to "oe", "\u0152" to "OE", "\u0131" to "i", "\u2019" to "'", "\u2018" to "'", "\u2013" to "-", "\u2014" to "-",
+)
+private val MARKS = Regex("\\p{M}")
+
+/** A plain letter to offer in place of one that the old program does not have. The person still chooses. */
+fun twinOf(letter: String): String? {
+    TWINS[letter]?.let { return it }
+    val plain = Normalizer.normalize(letter, Normalizer.Form.NFD).replace(MARKS, "")
+    return plain.takeIf { it != letter && it.isNotEmpty() && it.all { c -> c in ' '..'~' } }
+}
+
+fun replaceAt(value: String, at: Int, by: String) = lettersOf(value).toMutableList().apply { set(at, by) }.joinToString("")
+
+/** A letter without its accent and its case, so that an accent on the phone meets a plain capital in 1994. */
+private fun plain(letter: String) = Normalizer.normalize(letter, Normalizer.Form.NFD).replace(MARKS, "").uppercase(Locale.ROOT)
+private fun counts(letter: String) = Character.isLetterOrDigit(letter.codePointAt(0))
+
+/** The part of the phone's word that the old program does not have yet. Marks that the old box prints by itself are no letters of the word. */
+fun stillToCome(mine: String, typed: String): String {
+    val letters = lettersOf(mine)
+    var at = 0
+    for (old in lettersOf(typed)) {
+        if (counts(old)) (at until letters.size).firstOrNull { counts(letters[it]) && plain(letters[it]) == plain(old) }?.let { at = it + 1 }
+        else if (at < letters.size && !counts(letters[at])) at++
+    }
+    return letters.drop(at).joinToString("")
+}
+
+// ---------- the checks behind Saved ----------
+
+private fun onlyLetters(text: String) = lettersOf(text).filter(::counts).joinToString("")
+/** The old screen may put a box into its own pattern. The letters and numbers must be the same ones. */
+fun shownRight(b: ReceiptField) = b.asked != null && b.shown != null && onlyLetters(b.shown) == onlyLetters(b.asked)
+fun foundRight(b: ReceiptField) = b.asked != null && b.found == b.asked
+
+/** The four checks, from the receipt and nothing else. added is null when the rows were not counted. */
+data class Checks(val shown: Int, val shownOf: Int, val hidden: Int, val found: Int, val of: Int, val added: Long?, val rowsRight: Boolean) {
+    val screenRight get() = shown == shownOf && of > 0
+    val fileRight get() = found == of && of > 0
+}
+fun checksOf(r: ReceiptView): Checks {
+    val seen = r.fields.filter { it.notSeenOnScreen != true }
+    val (before, after) = r.rowsBefore to r.rowsAfter
+    val added = if (before == null || after == null) null else after - before
+    return Checks(seen.count(::shownRight), seen.size, r.fields.size - seen.size, r.fields.count(::foundRight), r.fields.size, added, added == if (r.kind == JobKind.Add) 1L else 0L)
+}

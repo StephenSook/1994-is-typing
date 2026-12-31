@@ -89,3 +89,12 @@ it('tracks box phases independently, plus keyboard, line and power', () => {
   expect(stopped.power).toBe('stopped');
   expect(stopped.needSnapshot).toBe(true);
 });
+it('the last changed bytes of the file stay on the page', () => {
+  const e = event('bytes', 'bytes');
+  expect(fresh.bytes).toBeUndefined();
+  const next = receive(fresh, { ...e, seq: 2 }, 1);
+  expect(next.bytes).toEqual({ file: e.file, at: e.at, hex: e.hex });
+  // Another message does not take them away, and a new connection does not either: the file still holds them.
+  expect(receive(next, { ...event('box-started', 'box'), seq: 3 }, 2).bytes).toBe(next.bytes);
+  expect(reconnect(next).bytes).toBe(next.bytes);
+});

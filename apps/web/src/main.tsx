@@ -1,15 +1,24 @@
-import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { atRest, openNow } from './app/now';
+import type { Connect, Practise } from './app/useLine';
+import { Visit } from './app/Visit';
+import { addresses, openSession } from './session';
+import { loadWords } from './words';
 
 declare const __COMMIT__: string;
+
+// The checks of the contract may not make code from text: the policy of the page forbids it, and so does this switch of zod.
+Object.assign(globalThis, { __zod_globalConfig: { jitless: true } });
 
 const root = document.getElementById('root');
 if (root) {
   document.documentElement.dataset.commit = __COMMIT__;
-  createRoot(root).render(
-    <StrictMode>
-      <h1>1994 Is Typing</h1>
-      <p>Fill in a short form on your phone. A real 1994 program types it in by itself.</p>
-    </StrictMode>,
-  );
+  const where = addresses(import.meta.env, location.href);
+  const begin = () => {
+    const session = openSession();
+    return { session, store: openNow(atRest(!!where, session.mine(), session.waiting().length)) };
+  };
+  const connect: Connect | null = where && ((options) => import('./app/line').then(({ openLine }) => openLine({ ...options, addresses: where })));
+  const practise: Practise = (options) => import('./app/practiceLine').then(({ openPracticeLine }) => openPracticeLine(options));
+  void loadWords().then((words) => createRoot(root).render(<Visit begin={begin} connect={connect} practise={practise} words={words} />));
 }

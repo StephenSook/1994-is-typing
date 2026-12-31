@@ -52,7 +52,8 @@ export function backend(config: Config) {
   }
 
   async function call(name: string, args: Record<string, unknown>) {
-    if (name !== 'open_guest_shop') {
+    // These two are asked by somebody who has no shop yet, or who leaves the one there is.
+    if (name !== 'open_guest_shop' && name !== 'join_guest_shop') {
       const guest = current().guestCredential;
       if (guest) args = { ...args, guest_credential: guest };
     }
@@ -109,8 +110,9 @@ export function backend(config: Config) {
   async function job(name: string, args: Record<string, unknown>, id: string, kind?: JobKind) {
     const generation = wakeGeneration;
     const answer = cloudAnswer(await call(name, args), id, kind);
-    // A failed wake must not put an accepted job back on the phone.
-    if (generation === wakeGeneration && kind && answer.state === 'waiting') void sendWake(id).catch(() => undefined);
+    // A failed wake must not put an accepted job back on the phone. A job whose first answer
+    // was lost is only seen here by reading it back, and it needs the machine just as much.
+    if (generation === wakeGeneration && answer.state === 'waiting') void sendWake(id).catch(() => undefined);
     return answer;
   }
 
@@ -122,6 +124,10 @@ export function backend(config: Config) {
       stopWakes();
       session = { contract: CONTRACT_VERSION, shopId: guest.shopId, guestCredential: guest.guestCredential };
       return guest;
+    },
+    /** Uses an invitation up. The shop that this phone was in hears nothing of it. */
+    async joinGuestShop(invitation: string) {
+      return GuestShop.parse(await call('join_guest_shop', { invitation }));
     },
     async addJob(body: CloudJob) {
       const value = CloudJob.parse(body);

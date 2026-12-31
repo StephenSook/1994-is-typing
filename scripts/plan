@@ -54,7 +54,8 @@ def change(task, mark, note):
     n, head, c = hit[0]
     c[head.index("Status")] = MARKS[mark]
     k = head.index("Notes")
-    c[k] = (c[k] + " " if c[k] else "") + note.replace("|", "/")
+    old = c[k] + ("" if c[k][-1:] in ("", ".", "!", "?") else ".")
+    c[k] = f"{old} {note}".strip().replace("|", "/")
     lines[n] = "| " + " | ".join(c) + " |"
     PLAN.write_text("\n".join(lines), encoding="utf-8")
     return re.sub(r"\*\*", "", c[1])

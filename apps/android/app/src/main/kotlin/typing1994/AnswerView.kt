@@ -1,0 +1,344 @@
+// The foot of the phone after Save. One fact, one next step.
+package typing1994
+
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.BatteryManager
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
+import typing1994.contract.Field
+import typing1994.contract.Form
+import typing1994.contract.JobKind
+import typing1994.contract.Letters
+import typing1994.contract.ReceiptView
+import typing1994.contract.UndoPreview
+import typing1994.logic.Link
+import typing1994.logic.Mine
+import typing1994.logic.Now
+import typing1994.logic.Say
+import typing1994.logic.checksOf
+import typing1994.logic.foundRight
+import typing1994.logic.shownRight
+
+private enum class Tone { Plain, Good, Warn, Stop }
+private fun toneOf(say: Say) = when (say) {
+    Say.Saved, Say.ReadBack -> Tone.Good
+    Say.Refused -> Tone.Stop
+    Say.Conflict, Say.Unsure, Say.SetAside, Say.PowerCut, Say.WaitingOnPhone, Say.Offline, Say.Dropped, Say.OldApp -> Tone.Warn
+    else -> Tone.Plain
+}
+/** A code such as strange_screen is for us. Everything else is what the old program really said. */
+private val CODE = Regex("[a-z0-9_]+")
+
+@Composable
+fun Answer(now: Now, entry: Mine, told: Told, fields: List<Field>, scrolls: Boolean, onGo: (Page) -> Unit) {
+    val look = LocalLook.current
+    val words = LocalWords.current
+    val phone = LocalParts.current.phone
+    val say = told.say
+    val job = now.job(entry.id)
+    val tone = toneOf(say)
+    val (ground, ink) = when (tone) { Tone.Good -> look.okSoft to look.text; Tone.Warn -> look.warnSoft to look.warn; Tone.Stop -> look.stopSoft to look.stop; Tone.Plain -> look.paper to look.text }
+    val feel = LocalHapticFeedback.current
+    LaunchedEffect(say) { if (say == Say.Saved) feel.performHapticFeedback(HapticFeedbackType.Confirm) else if (say == Say.Refused) feel.performHapticFeedback(HapticFeedbackType.Reject) }
+
+    Column(Modifier.fillMaxWidth().testTag("answer")) {
+        if (tone == Tone.Plain) Line()
+        Column(Modifier.fillMaxWidth().background(ground).then(if (scrolls) Modifier.verticalScroll(rememberScrollState()) else Modifier).footSpace().padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 14.dp), Arrangement.spacedBy(12.dp)) {
+            // This stays while its words change, so a screen reader says each change once.
+            Row(Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }, Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
+                when (say) {
+                    Say.Waiting -> Slips((told.status.position ?: 1) - 1)
+                    Say.WaitingOnPhone, Say.Offline -> Mark(Marks.noSignal, 28.dp, ink)
+                    Say.Refused, Say.Dropped -> Mark(Marks.cross, 26.dp, ink)
+                    Say.Saved, Say.ReadBack -> Mark(Marks.tick, 40.dp, look.ok)
+                    else -> Unit
+                }
+                if (say == Say.Typing) Bubble(told.title)
+                else Column(Modifier.weight(1f)) {
+                    Say(told.title, Type.answer, colour = ink)
+                    told.more?.let { Say(it, Type.label, Modifier.padding(top = 2.dp), if (tone == Tone.Plain || tone == Tone.Good) look.muted else look.text) }
+                }
+            }
+            if (say == Say.Typing) told.more?.let { Say(it, Type.label, colour = look.muted) }
+            if (say == Say.Checking || say == Say.Refreshing) Reading()
+            if (say == Say.WaitingOnPhone) Battery()
+            if (say == Say.Refused) job?.reason?.takeIf { !CODE.matches(it) }?.let { reason ->
+                Box(Modifier.background(Color.Black).padding(horizontal = 12.dp, vertical = 9.dp)) { PixelText(reason, Color.White, cell = if (reason.length > 22) 8 else 12) }
+            }
+            if (say == Say.Saved) job?.receipt?.let { Proof(it, entry) }
+            if (say == Say.Unsure && entry.noted != null) Say(words.t(R.string.noted), Type.label)
+            phone.trouble?.let { Say(words.t(if (it == Trouble.Full) R.string.phoneFull else R.string.didNotWork), Type.label, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, look.stop) }
+            Next(now, entry, told, onGo)
+        }
+    }
+}
+
+@Composable
+private fun Next(now: Now, entry: Mine, told: Told, onGo: (Page) -> Unit) {
+    val words = LocalWords.current
+    val phone = LocalParts.current.phone
+    val another = words.t(R.string.buttonAnother)
+    when (told.say) {
+        Say.Saved, Say.Undone, Say.ReadBack -> {
+            MainButton(another, onClick = phone::another)
+            if (told.say == Say.Saved && (entry.kind == JobKind.Add || entry.kind == JobKind.Edit)) Undo(entry.id)
+        }
+        Say.Typing -> Unit
+        Say.Refused -> MainButton(words.t(R.string.buttonChange)) { phone.changeIt(entry) }
+        Say.Dropped -> if (told.ended) Again(now) else MainButton(words.t(R.string.buttonChange)) { phone.changeIt(entry) }
+        Say.SetAside -> MainButton(words.t(R.string.buttonRetry)) { phone.tryAgain(entry) }
+        Say.Conflict -> Pair { side ->
+            SecondButton(words.t(R.string.buttonTheirs), side, onClick = phone::another)
+            MainButton(words.t(R.string.buttonMine), side) { phone.keepMine(entry) }
+        }
+        Say.Unsure -> Pair { side ->
+            if (entry.noted == null) {
+                SecondButton(words.t(R.string.buttonMissing), side) { phone.note(entry, "missing") }
+                SecondButton(words.t(R.string.buttonThere), side) { phone.note(entry, "there") }
+            } else {
+                SecondButton(another, side, onClick = phone::another)
+                if (entry.noted == "missing") SecondButton(words.t(R.string.buttonRetry), side) { phone.tryAgain(entry) }
+            }
+        }
+        // The old screen shows what the person can compare. Everything else only waits.
+        else -> SecondButton(another, Modifier.fillMaxWidth(), onClick = phone::another)
+    }
+    if (told.say == Say.Unsure && now.page?.screen != null && now.sees) QuietButton(words.t(R.string.windowProgram)) { onGo(Page.Glass) }
+}
+
+/** The way on after the end of a shop. What was never sent goes with it, so that is said first. */
+@Composable
+fun Again(now: Now) {
+    val words = LocalWords.current
+    val parts = LocalParts.current
+    if (now.unsent > 0) Say(words.t(R.string.leaveUnsent, now.unsent), Type.label)
+    MainButton(words.t(R.string.buttonReload)) { parts.phone.another(); parts.line.again() }
+}
+
+/** The blue bubble of the old program, in its own letters. */
+@Composable
+private fun Bubble(title: String) {
+    val blue = LocalLook.current.blue
+    val step = 4.dp
+    val turn = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
+    Row(
+        Modifier.padding(start = step * 2).drawBehind {
+            val s = step.toPx()
+            drawRect(blue, Offset(0f, s), Size(size.width, size.height - 2 * s))
+            drawRect(blue, Offset(s, 0f), Size(size.width - 2 * s, size.height))
+            for (i in 0..2) { val w = s * (3 - i); val y = size.height - s * (3 - i) + s; drawRect(blue, Offset(if (turn) size.width else -s * i, y - s), Size(if (turn) s * i else s * i + s, s)); if (w < 0) return@drawBehind }
+        }.padding(horizontal = 16.dp, vertical = 12.dp),
+        Arrangement.spacedBy(8.dp), Alignment.CenterVertically,
+    ) {
+        PixelText(title, Color.White, Modifier.weight(1f, fill = false))
+        TypingDots()
+    }
+}
+
+@Composable
+private fun TypingDots() {
+    val turn = rememberInfiniteTransition(label = "dots")
+    val at by turn.animateFloat(0f, 4f, infiniteRepeatable(tween(1200, easing = LinearEasing), RepeatMode.Restart), label = "at")
+    Canvas(Modifier.size(28.dp, 14.dp)) {
+        val s = 5.dp.toPx()
+        // Steps, as on a computer that has no half dots.
+        for (i in 0..2) drawRect(Color.White, Offset(i * (s + 4.dp.toPx()), size.height / 2 - s / 2 - if (at.toInt() == i) 4.dp.toPx() else 0f), Size(s, s))
+    }
+}
+
+/** The file is read: blue dots that go through the row. */
+@Composable
+fun Reading() {
+    val look = LocalLook.current
+    val turn = rememberInfiniteTransition(label = "reading")
+    val at by turn.animateFloat(0f, 1f, infiniteRepeatable(tween(1600, easing = LinearEasing), RepeatMode.Restart), label = "at")
+    val lit = if (look.paper.red > 0.5f) look.blue else Color(0xFF5555FF)
+    Canvas(Modifier.fillMaxWidth().height(6.dp)) {
+        val s = 6.dp.toPx()
+        val n = (size.width / (s * 1.6f)).toInt()
+        val head = (at * (n + 5)).toInt()
+        for (i in 0 until n) drawRect(if (i in head - 5..head) lit else look.line, Offset(i * s * 1.6f, 0f), Size(s, s))
+    }
+}
+
+/** Paper slips on a pile, one for each entry ahead, and the person's own on top. */
+@Composable
+private fun Slips(ahead: Int) {
+    val look = LocalLook.current
+    val under = ahead.coerceIn(0, 5)
+    Canvas(Modifier.size(56.dp, (14 + under * 7).dp)) {
+        val u = 1.dp.toPx()
+        for (i in 0 until under) {
+            val at = Offset((if (i % 2 == 1) 1 else 5) * u, size.height - (8 + i * 7) * u)
+            drawRect(look.paper, at, Size(50 * u, 7 * u))
+            drawRect(look.fieldLine, at, Size(50 * u, 7 * u), style = Stroke(u))
+        }
+        drawRect(look.main, Offset(2 * u, size.height - (13 + under * 7) * u), Size(50 * u, 12 * u))
+    }
+}
+
+/** Entries that wait on a phone that is nearly empty can be lost. So the phone says how full it is. */
+@Composable
+private fun Battery() {
+    val context = LocalContext.current
+    val words = LocalWords.current
+    val level = remember {
+        context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))?.let { i ->
+            val (is_, of) = i.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) to i.getIntExtra(BatteryManager.EXTRA_SCALE, -1)
+            if (is_ < 0 || of <= 0 || i.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0) null else is_ * 100 / of
+        }
+    }
+    if (level != null && level <= 15) Say(words.t(R.string.battery, level), Type.label, colour = LocalLook.current.warn)
+}
+
+// ---------- the one line above Save ----------
+
+/** Two facts are never mixed: this phone, and the old computer. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun NoteLine(now: Now, form: Form) {
+    val look = LocalLook.current
+    val words = LocalWords.current
+    val parts = LocalParts.current
+    val phone = parts.phone
+    val offline = now.phone.offline
+    val trouble = phone.trouble
+    if (now.link == Link.Ended && trouble == null) {
+        Say(words.t(R.string.droppedHint), Type.label, colour = look.warn)
+        if (now.unsent > 0) Say(words.t(R.string.leaveUnsent, now.unsent), Type.label)
+        SecondButton(words.t(R.string.buttonReload), Modifier.fillMaxWidth()) { parts.line.again() }
+        return
+    }
+    var act: Pair<String, () -> Unit>? = null
+    var warn = false
+    val text: String? = when {
+        trouble != null -> words.t(if (trouble == Trouble.Full) R.string.phoneFull else R.string.didNotWork).also { warn = true }
+        phone.ask.same -> words.t(R.string.noChange)
+        now.waiting > 0 && (offline || now.link != Link.Open) -> words.t(R.string.waiting_on_phone, now.waiting) + ". " + words.t(R.string.ifLost)
+        offline -> words.t(R.string.offline) + ". " + words.t(R.string.offlineHint)
+        else -> when (now.link) {
+            Link.Off -> words.t(R.string.notConnected)
+            Link.Busy -> words.t(R.string.full)
+            Link.Lost -> words.t(R.string.lostLine)
+            Link.Opening, Link.Resting -> words.t(R.string.writeNow)
+            Link.Closed -> { act = words.t(R.string.buttonRetry) to parts.line::again; words.t(R.string.off) }
+            Link.OldApp -> words.t(R.string.tooOld)
+            else -> if (phone.draft.values.values.any { it.isNotEmpty() } && form.fields.all { it.box.letters == Letters.Capitals }) words.t(R.string.capitals, words.name(parts.program)) else null
+        }
+    }
+    if (text == null) return
+    val waits = trouble == null && (offline || now.waiting > 0 && now.link != Link.Open)
+    FlowRow(Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }, Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), Arrangement.Center, Alignment.CenterVertically) {
+        if (waits) Box(Modifier.padding(top = 1.dp)) { Mark(Marks.noSignal, 18.dp, look.warn) }
+        Say(text, Type.label, Modifier.weight(1f, fill = false), if (warn) look.stop else if (waits) look.warn else look.muted, centred = !waits)
+        act?.let { (label, run) -> QuietButton(label, onClick = run) }
+    }
+}
+
+// ---------- what stands behind Saved ----------
+
+/** The four checks, and each box three times: sent, on the old screen, in the file. Closed until somebody wants to know. */
+@Composable
+private fun Proof(r: ReceiptView, entry: Mine) {
+    val look = LocalLook.current
+    val words = LocalWords.current
+    val form = LocalParts.current.form
+    // Also the boxes that nobody was asked for.
+    val fields = remember(words) { words.inWords(form).fields }
+    var open by rememberSaveable { mutableStateOf(false) }
+    QuietButton(words.t(if (open) R.string.buttonHide else R.string.buttonChecks), Modifier.padding(start = 0.dp), mark = if (open) Marks.up else Marks.down) { open = !open }
+    if (!open) return
+    val c = remember(r) { checksOf(r) }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        val screen = words.t(R.string.checkScreen, c.shown, c.shownOf) + if (c.hidden > 0) ". " + words.t(R.string.hidden, c.hidden) else ""
+        for ((right, text) in listOf(
+            c.screenRight to screen, c.fileRight to words.t(R.string.checkFile, c.found, c.of),
+            c.rowsRight to words.t(if (c.added == null) R.string.uncounted else R.string.checkRows), true to words.t(R.string.checkAgain),
+        )) Row(Modifier.semantics(mergeDescendants = true) { }, Arrangement.spacedBy(10.dp)) {
+            Mark(if (right) Marks.tick else Marks.cross, 20.dp, if (right) look.ok else look.stop, if (right) null else words.t(R.string.failed))
+            Say(text, Type.label)
+        }
+    }
+    if (r.fields.isEmpty() || r.hidden || r.kind != JobKind.Add && r.kind != JobKind.Edit) return
+    Say(words.t(R.string.boxesMatch, r.fields.count { (it.notSeenOnScreen == true || shownRight(it)) && foundRight(it) }, r.fields.size), Type.button)
+    for (b in r.fields) Column(Modifier.fillMaxWidth().background(look.paper, androidx.compose.foundation.shape.RoundedCornerShape(10.dp)).padding(14.dp), Arrangement.spacedBy(8.dp)) {
+        Say(fields.find { it.key == b.key }?.label ?: b.key, Type.button)
+        // The machine finds the customer number itself, so this phone never sent it.
+        if (b.key in entry.send) Fact(words.t(R.string.sent), null) { Say(b.asked.orEmpty(), Type.value) }
+        Fact(words.t(R.string.shown), b.notSeenOnScreen == true || shownRight(b)) { Box(Modifier.background(Color.Black).padding(horizontal = 8.dp, vertical = 5.dp)) { PixelText(b.shown.orEmpty().ifEmpty { " " }, Color.White, cell = 8) } }
+        Fact(words.t(R.string.found), foundRight(b)) { Say(b.found.orEmpty(), Type.value) }
+    }
+}
+
+@Composable
+private fun Fact(label: String, right: Boolean?, value: @Composable () -> Unit) {
+    val look = LocalLook.current
+    Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { }, Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+        Column(Modifier.weight(1f), Arrangement.spacedBy(2.dp)) { Say(label, Type.small, colour = look.muted); value() }
+        if (right != null) Mark(if (right) Marks.tick else Marks.cross, 20.dp, if (right) look.ok else look.stop, LocalWords.current.t(if (right) R.string.typed else R.string.failed))
+    }
+}
+
+/** Takes one entry back. First it shows what would go, from the shop's own answer. */
+@Composable
+private fun Undo(id: String) {
+    val words = LocalWords.current
+    val phone = LocalParts.current.phone
+    val scope = rememberCoroutineScope()
+    var asked by remember(id) { mutableStateOf<UndoPreview?>(null) }
+    var soon by remember(id) { mutableStateOf(false) }
+    fun ask(work: suspend () -> Unit) { soon = true; scope.launch { try { work() } finally { soon = false } } }
+    val preview = asked
+    if (preview == null) return QuietButton(words.t(R.string.buttonUndo), enabled = !soon) { ask { asked = phone.previewUndo(id) } }
+    Say(words.t(R.string.undoAsk), Type.button)
+    // What a person knows it by, in the order of the form. A row of another file has other boxes.
+    for (row in preview.gone) (row.after ?: row.before).orEmpty().let { all -> Say(phone.fields.mapNotNull { all[it.key] }.ifEmpty { all.values }.filter { it.isNotEmpty() }.take(2).joinToString(", ") { isolate(it) }, Type.value) }
+    if (preview.laterJobs > 0) Say(words.n(R.plurals.undoLater, preview.laterJobs.toLong()), Type.label)
+    Pair { side ->
+        SecondButton(words.t(R.string.buttonKeep), side, !soon) { asked = null }
+        SecondButton(words.t(R.string.buttonUndo), side, !soon, LocalLook.current.stop) { ask { phone.undo(preview)?.let { phone.show(it) }; asked = null } }
+    }
+}

@@ -2,7 +2,7 @@
 // screen   from applyScreen(old, event), event = the contract's 'screen' message. null = dark glass, nothing came yet.
 // glass    'window' (default), 'room' (bent, 20 units of dark border) or 'off' (plain, and always so with reduced motion).   zoom   1 or 2, letters 8 or 16 wide.
 // heavy    thicker letters with bigger dots, from pixel ratio 2 on.
-// follow   { rows: 13 } on narrow phones: whole columns only, as many as the parent has room for, moving to `box`.
+// follow   { rows: 13 } on narrow phones: whole columns only, as many as the parent has room for, moving to `box`, or without one to `near`.
 // box      { row, col, length } of the box being typed (BoxRule.at).   power   'off' closes the tube, 'on' warms it up.
 // age      seconds since the last signal. From 2 on the picture is dimmed. The page itself writes "12 s old".
 // label, lang   for screen readers: what this is, and the old program's language.   canCopy   its text can be selected.
@@ -19,9 +19,10 @@ export interface OldScreenProps {
   label: string;
   lang?: string;
   glass?: Wishes['glass'];
-  zoom?: 1 | 2;
+  /** 0.5 only from pixel ratio 2 on: a letter needs 8 display pixels. */
+  zoom?: 0.5 | 1 | 1.5 | 2;
   heavy?: boolean;
-  follow?: { rows: number } | null;
+  follow?: { rows: number; near?: Box | null } | null;
   box?: Box | null;
   power?: Wishes['power'];
   age?: number;
@@ -70,9 +71,11 @@ export function OldScreen({ screen, label, lang, glass = 'window', zoom = 1, hea
   }, [followRows]);
 
   const [row, col, length] = box ? [box.row, box.col, box.length] : [-1, 0, 0];
+  const near = follow?.near;
+  const [nearRow, nearCol, nearLength] = near ? [near.row, near.col, near.length] : [-1, 0, 0];
   useLayoutEffect(() => {
-    view.current?.set({ glass, zoom, heavy, power, age, still, room: followRows && width > 0 ? { width, rows: followRows } : null, box: row < 0 ? null : { row, col, length } });
-  }, [glass, zoom, heavy, power, age, still, followRows, width, row, col, length, onView]);
+    view.current?.set({ glass, zoom, heavy, power, age, still, room: followRows && width > 0 ? { width, rows: followRows } : null, box: row < 0 ? null : { row, col, length }, near: nearRow < 0 ? null : { row: nearRow, col: nearCol, length: nearLength } });
+  }, [glass, zoom, heavy, power, age, still, followRows, width, row, col, length, nearRow, nearCol, nearLength, onView]);
   useLayoutEffect(() => view.current?.show(screen), [screen, onView]);
 
   const words = useQuietWords(screen);

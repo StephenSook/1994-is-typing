@@ -1,0 +1,50 @@
+// The rules of the form on the phone: what is checked, what goes out, and what a record looks like when it is opened.
+import type { Field, Form, RecordRow, Vals } from '@1994/contract';
+import { check, type Checked, type Reader } from '../phone/rules';
+import type { Mine } from '../session';
+
+export interface Draft {
+  values: Vals;
+  /** The record that is being changed. Without it the entry is a new one. */
+  row?: RecordRow;
+  /** The shop where that record was read. */
+  shopId?: string;
+  /** Boxes that were filled from a message and need a look. */
+  unsure: readonly string[];
+}
+export const EMPTY: Draft = { values: {}, unsure: [] };
+
+export const isEmpty = (draft: Draft) => !draft.row && !Object.values(draft.values).some(Boolean);
+
+/** The boxes this draft sends. Of an old record only the changed ones go, so nothing else in it can be touched. */
+export const sends = (draft: Draft, fields: readonly Field[]): readonly Field[] =>
+  fields.filter((f) => (draft.row ? (draft.values[f.key] ?? '') !== (draft.row.values[f.key] ?? '') : true));
+
+export function checkAll(draft: Draft, form: Pick<Form, 'text'>, fields: readonly Field[], reader: Reader): Readonly<Record<string, Checked>> {
+  return Object.fromEntries(sends(draft, fields).map((f) => [f.key, check(f, form.text, draft.values[f.key] ?? '', reader)]));
+}
+
+/** An entry ready to go, or the first box that needs the person. "same" = nothing to change in the record. */
+export function ready(draft: Draft, form: Form, fields: readonly Field[], checks: Readonly<Record<string, Checked>>, id: string, fixed: Vals = {}): { entry: Mine } | { fix: string } | { same: true } {
+  const bad = fields.find((f) => checks[f.key]?.problems.length);
+  if (bad) return { fix: bad.key };
+  const values: Vals = {};
+  // What nobody is asked for goes only into a new record.
+  const send: Vals = draft.row ? {} : { ...fixed };
+  for (const f of sends(draft, fields)) {
+    const raw = draft.values[f.key] ?? '';
+    // An emptied box of an old record is a change too. An empty box of a new one is nothing.
+    if (!raw.trim() && !draft.row) continue;
+    values[f.key] = raw;
+    send[f.key] = checks[f.key]!.send ?? '';
+  }
+  if (draft.row && !Object.keys(send).length) return { same: true };
+  const { row } = draft;
+  return {
+    entry: {
+      id, kind: row ? 'edit' : 'add', formId: form.id, formVersion: form.version, values, send,
+      ...(draft.shopId && { shopId: draft.shopId }),
+      ...(row && { row: { key: row.key, rowVersion: row.rowVersion, seenHash: row.hash } }),
+    },
+  };
+}

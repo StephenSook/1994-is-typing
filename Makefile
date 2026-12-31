@@ -13,6 +13,7 @@ web:
 	pnpm types
 	pnpm lint
 	pnpm test
+	pnpm exec vitest run programs/_tools/contract.test.ts
 
 rust:
 	$(CARGO) fmt --all --check
@@ -21,6 +22,24 @@ rust:
 
 wasm:
 	$(CARGO) build -p text -p screen -p book -p dbf -p fixed --target wasm32-unknown-unknown --locked
+	$(MAKE) wasm-packages
+
+.PHONY: wasm-packages compare-2g
+wasm-packages:
+	test "$$(wasm-pack --version)" = 'wasm-pack 0.15.2'
+	# Keep generated glue in pkg, the workspace's generated output directory.
+	mkdir -p crates/web/pkg/web crates/web/pkg/node
+	cd crates/web && (test -e pkg-web || ln -s pkg/web pkg-web) && (test -e pkg-node || ln -s pkg/node pkg-node)
+	rustup run stable wasm-pack build crates/web --release --target web --out-dir pkg-web --no-opt -- --locked
+	rustup run stable wasm-pack build crates/web --release --target nodejs --out-dir pkg-node --no-opt -- --locked
+
+compare-2g:
+	$(CARGO) build --locked -p web --example two_places
+ifdef PLAYWRIGHT_PACKAGE
+	pnpm exec node spikes/2g/run.mjs
+else
+	pnpm --package=playwright@1.66.1 dlx -c 'PLAYWRIGHT_PACKAGE="$$(dirname "$$(command -v playwright)")/../playwright" pnpm exec node spikes/2g/run.mjs'
+endif
 
 spec:
 	./spec/check.sh

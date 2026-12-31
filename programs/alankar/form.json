@@ -1,0 +1,300 @@
+{
+  "id": "address",
+  "programId": "alankar",
+  "version": 1,
+  "name": "New address",
+  "oldLanguage": "en",
+  "text": {
+    "input": {
+      "table": "cp437",
+      "tableSha": "2348ffabbba261e506d445a3308b920fc485d48a8578b5403367eb15627678e7",
+      "proof": "words",
+      "evidenceId": "docs/spikes/2a.md",
+      "order": "logical",
+      "shaped": false
+    },
+    "screen": {
+      "table": "cp437",
+      "tableSha": "2348ffabbba261e506d445a3308b920fc485d48a8578b5403367eb15627678e7",
+      "proof": "words",
+      "evidenceId": "docs/spikes/2a.md",
+      "order": "logical",
+      "shaped": false
+    },
+    "storage": {
+      "table": "cp437",
+      "tableSha": "2348ffabbba261e506d445a3308b920fc485d48a8578b5403367eb15627678e7",
+      "proof": "words",
+      "evidenceId": "docs/spikes/2a.md",
+      "order": "logical",
+      "shaped": false
+    },
+    "keyboard": "us 437",
+    "provenLetters": " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜ¢£¥áíóúñÑªº¿½¼¡«»"
+  },
+  "fields": [
+    {
+      "key": "client",
+      "label": "Client code",
+      "oldLabel": "Client Code",
+      "hint": "MISC: a person who is not in the customer list",
+      "kind": "choice",
+      "box": {
+        "key": "client",
+        "screen": "main",
+        "at": [
+          6,
+          18,
+          10
+        ],
+        "column": "CLIENTID",
+        "required": true,
+        "maxBytes": 10,
+        "letters": "as_typed",
+        "readBack": "trimmed",
+        "choices": [
+          "MISC"
+        ]
+      },
+      "hiddenFor": []
+    },
+    {
+      "key": "department",
+      "label": "Department",
+      "oldLabel": "Department",
+      "kind": "text",
+      "box": {
+        "key": "department",
+        "screen": "main",
+        "at": [
+          6,
+          53,
+          15
+        ],
+        "column": "DEPT",
+        "required": false,
+        "maxBytes": 15,
+        "letters": "as_typed",
+        "readBack": "trimmed"
+      },
+      "hiddenFor": []
+    },
+    {
+      "key": "name",
+      "label": "Name",
+      "oldLabel": "Name",
+      "kind": "text",
+      "box": {
+        "key": "name",
+        "screen": "main",
+        "at": [
+          8,
+          14,
+          40
+        ],
+        "column": "NAME",
+        "required": true,
+        "maxBytes": 40,
+        "letters": "as_typed",
+        "readBack": "trimmed"
+      },
+      "hiddenFor": []
+    },
+    {
+      "key": "address",
+      "label": "Address",
+      "oldLabel": "Address",
+      "kind": "text",
+      "box": {
+        "key": "address",
+        "screen": "main",
+        "at": [
+          9,
+          14,
+          35
+        ],
+        "column": "ADDRESS1",
+        "required": false,
+        "maxBytes": 35,
+        "letters": "as_typed",
+        "readBack": "trimmed"
+      },
+      "hiddenFor": []
+    },
+    {
+      "key": "address2",
+      "label": "Address, line 2",
+      "oldLabel": "",
+      "kind": "text",
+      "box": {
+        "key": "address2",
+        "screen": "main",
+        "at": [
+          10,
+          14,
+          30
+        ],
+        "column": "ADDRESS2",
+        "required": false,
+        "maxBytes": 30,
+        "letters": "as_typed",
+        "readBack": "trimmed"
+      },
+      "hiddenFor": []
+    },
+    {
+      "key": "address3",
+      "label": "Address, line 3",
+      "oldLabel": "",
+      "kind": "text",
+      "box": {
+        "key": "address3",
+        "screen": "main",
+        "at": [
+          11,
+          14,
+          25
+        ],
+        "column": "ADDRESS3",
+        "required": false,
+        "maxBytes": 25,
+        "letters": "as_typed",
+        "readBack": "trimmed"
+      },
+      "hiddenFor": []
+    },
+    {
+      "key": "place",
+      "label": "Part of town",
+      "oldLabel": "Place",
+      "kind": "text",
+      "box": {
+        "key": "place",
+        "screen": "main",
+        "at": [
+          11,
+          54,
+          20
+        ],
+        "column": "PLACE",
+        "required": false,
+        "maxBytes": 20,
+        "letters": "as_typed",
+        "readBack": "trimmed"
+      },
+      "hiddenFor": []
+    },
+    {
+      "key": "city",
+      "label": "City",
+      "oldLabel": "City",
+      "kind": "text",
+      "box": {
+        "key": "city",
+        "screen": "main",
+        "at": [
+          12,
+          14,
+          15
+        ],
+        "column": "CITY",
+        "required": false,
+        "maxBytes": 15,
+        "letters": "as_typed",
+        "readBack": "trimmed"
+      },
+      "hiddenFor": []
+    },
+    {
+      "key": "pincode",
+      "label": "Pincode",
+      "oldLabel": "Pincode",
+      "hint": "6 digits",
+      "kind": "number",
+      "box": {
+        "key": "pincode",
+        "screen": "main",
+        "at": [
+          12,
+          54,
+          6
+        ],
+        "column": "PINCODE",
+        "required": true,
+        "maxBytes": 6,
+        "letters": "as_typed",
+        "readBack": "trimmed",
+        "number": {
+          "decimal": ".",
+          "places": 0,
+          "stored": "dbf-N"
+        }
+      },
+      "hiddenFor": []
+    },
+    {
+      "key": "phone",
+      "label": "Phone",
+      "oldLabel": "Phone",
+      "kind": "text",
+      "box": {
+        "key": "phone",
+        "screen": "main",
+        "at": [
+          14,
+          14,
+          25
+        ],
+        "column": "PHONE",
+        "required": false,
+        "maxBytes": 25,
+        "letters": "as_typed",
+        "readBack": "trimmed"
+      },
+      "hiddenFor": []
+    },
+    {
+      "key": "fax",
+      "label": "Fax",
+      "oldLabel": "Fax",
+      "kind": "text",
+      "box": {
+        "key": "fax",
+        "screen": "main",
+        "at": [
+          14,
+          49,
+          25
+        ],
+        "column": "FAX",
+        "required": false,
+        "maxBytes": 25,
+        "letters": "as_typed",
+        "readBack": "trimmed"
+      },
+      "hiddenFor": []
+    },
+    {
+      "key": "about",
+      "label": "What is this address",
+      "oldLabel": "Description for this address",
+      "hint": "Like HOME or OFFICE",
+      "kind": "text",
+      "box": {
+        "key": "about",
+        "screen": "main",
+        "at": [
+          16,
+          34,
+          10
+        ],
+        "column": "DESC",
+        "required": false,
+        "maxBytes": 10,
+        "letters": "as_typed",
+        "readBack": "trimmed"
+      },
+      "hiddenFor": []
+    }
+  ]
+}

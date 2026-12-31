@@ -1,0 +1,143 @@
+use crate::{Input, Reason, reason, rows, seen_hash, values};
+use contract::{Checked, Diff, Folder, Job, Proof, Row, SideKind, Table, Typed, Vals};
+use std::collections::BTreeSet;
+
+fn row<'a>(t: &'a Table, key: &str) -> Result<&'a Row, Reason> {
+    t.live().find(|r| r.key == key).ok_or_else(|| reason("key", &t.file, "the row is missing"))
+}
+
+fn edit(i: &Input, before: &Folder, after: &Folder, new: &Row, asked: &Vals) -> Result<(), Reason> {
+    let Job::Edit { edits_row, .. } = &i.job else { return Ok(()) };
+    let map = &i.map;
+    let t = rows::table(before, &map.file)?;
+    let old = row(t, &edits_row.key)?;
+    if old.number != new.number || new.key != edits_row.key {
+        return Err(reason("key", &map.file, "the wrong record was edited"));
+    }
+    if i.fields.len() != map.boxes.len()
+        || !map.boxes.iter().all(|b| i.fields.iter().any(|f| f.key == b.key && f.rule == *b && f.problems().is_empty()))
+    {
+        return Err(reason("map", "fields", "need the matching form to check visible fields"));
+    }
+    let mut public = Vals::new();
+    for f in &i.fields {
+        if f.hidden_for.is_empty() {
+            let value = old.values.get(&f.rule.column).ok_or_else(|| reason("conflict", &f.key, "cannot read the previous value"))?;
+            public.insert(f.key.clone(), values::display(&f.rule, value)?);
+        }
+    }
+    if i.row_version != Some(edits_row.row_version) || seen_hash(&public) != edits_row.seen_hash {
+        return Err(reason("conflict", &map.file, "the row version or visible values changed"));
+    }
+    for c in &t.columns {
+        let name = &c.name;
+        let moved = old.bytes.get(name) != new.bytes.get(name)
+            || (c.kind == "M" && rows::memo_pointer(before, t, old, name) != rows::memo_pointer(after, t, new, name));
+        let approved = map.boxes.iter().any(|b| b.column == *name && asked.contains_key(&b.key));
+        let side = map.side_changes.iter().any(|s| {
+            s.file == map.file && matches!(s.kind, SideKind::Counter | SideKind::Date) && s.column.as_ref() == Some(name) && c.kind != "M"
+        });
+        if moved && !approved && !side {
+            return Err(reason("field", name, "an unasked column changed"));
+        }
+    }
+    Ok(())
+}
+
+pub fn proof(i: &Input, before: &Folder, after: &Folder, diff: &Diff) -> Result<Proof, Reason> {
+    let map = &i.map;
+    let (form, version, asked, typed, add) = match (&i.job, &i.draft.proof) {
+        (Job::Add { form_id, form_version, values, .. }, Proof::Add { typed, .. }) => (form_id, form_version, values, typed, true),
+        (Job::Edit { form_id, form_version, values, .. }, Proof::Edit { typed, .. }) => (form_id, form_version, values, typed, false),
+        _ => return Err(reason("request", "kind", "expected a typed job")),
+    };
+    if form != &map.form_id || version != &map.version || map.form_id.is_empty() {
+        return Err(reason("map", "formId", "wrong form or version"));
+    }
+    let change = match (&diff.added[..], &diff.changed[..], &diff.deleted[..], add) {
+        ([r], [], [], true) | ([], [r], [], false) if r.file == map.file => r,
+        _ => return Err(reason("rows", &map.file, "expected one business change in this table")),
+    };
+    let table = rows::table(after, &map.file)?;
+    let new = row(table, &change.key)?;
+    if typed.changed_row_key != change.key
+        || typed.file_row_key != new.key
+        || typed.screen_row_key != new.key
+        || (add && rows::table(before, &map.file)?.live().any(|r| r.key == new.key || r.number == new.number))
+    {
+        return Err(reason("key", &map.file, "the file, screen and changed row must identify one record"));
+    }
+    let mut keys = BTreeSet::new();
+    let mut columns = BTreeSet::new();
+    for b in &map.boxes {
+        if !keys.insert(&b.key)
+            || !columns.insert(&b.column)
+            || b.at.0 >= 50
+            || u16::from(b.at.1) + u16::from(b.at.2) > 80
+            || !table.columns.iter().any(|c| c.name == b.column && !b.column.is_empty())
+            || map.side_changes.iter().any(|s| s.file == map.file && s.column.as_ref() == Some(&b.column))
+        {
+            return Err(reason("map", &b.key, "check screen coordinates and unique business columns"));
+        }
+        if add && !asked.contains_key(&b.key) {
+            return Err(reason("field", &b.key, "missing field, even an empty box must be sent"));
+        }
+    }
+    if add {
+        for c in &table.columns {
+            let listed = map.side_changes.iter().any(|s| {
+                s.file == map.file
+                    && s.column.as_ref() == Some(&c.name)
+                    && matches!(s.kind, SideKind::Counter | SideKind::Date)
+                    && c.kind != "M"
+            });
+            if c.name != map.key_column && !columns.contains(&c.name) && !listed && new.values.get(&c.name).is_some_and(|v| !v.is_empty()) {
+                return Err(reason("field", &c.name, "new row has a value nobody asked for"));
+            }
+        }
+    }
+    if let Some(k) = asked.keys().find(|k| !keys.contains(k)) {
+        return Err(reason("field", k, "unknown field"));
+    }
+    if asked.is_empty() || *asked != typed.asked {
+        return Err(reason("asked", "asked", "the approved fields differ from the request"));
+    }
+    if !typed.reopened_same
+        || !asked.keys().eq(typed.screen_readback.keys())
+        || typed.not_seen_on_screen.iter().any(|k| !asked.contains_key(k))
+    {
+        return Err(reason("screen", "screenReadback", "missing or unexpected screen evidence"));
+    }
+    edit(i, before, after, new, asked)?;
+    let mut found = Vals::new();
+    let mut found_bytes = Vals::new();
+    for b in &map.boxes {
+        let Some(want) = asked.get(&b.key) else { continue };
+        let col = table.columns.iter().find(|c| c.name == b.column).ok_or_else(|| reason("map", &b.key, "missing column"))?;
+        let (value, bytes) = values::read(b, col, map, new, want)?;
+        if !typed.not_seen_on_screen.contains(&b.key) && typed.screen_readback.get(&b.key) != Some(want) {
+            return Err(reason("screen", &b.key, "the reopened box differs from the approved text"));
+        }
+        if typed.asked_bytes.get(&b.key) != Some(&bytes) {
+            return Err(reason("bytes", &b.key, "asked bytes differ from storage"));
+        }
+        found.insert(b.key.clone(), value);
+        found_bytes.insert(b.key.clone(), bytes);
+    }
+    let typed = Typed {
+        file: map.file.clone(),
+        changed_row_key: change.key.clone(),
+        file_row_key: new.key.clone(),
+        screen_row_key: typed.screen_row_key.clone(),
+        asked: asked.clone(),
+        screen_readback: typed.screen_readback.clone(),
+        found,
+        asked_bytes: found_bytes.clone(),
+        found_bytes,
+        not_seen_on_screen: typed.not_seen_on_screen.clone(),
+        reopened_same: true,
+        rows_before: diff.rows_before,
+        rows_after: diff.rows_after,
+    };
+    Ok(if add { Proof::Add { typed, old_rows_same: true } } else { Proof::Edit { typed, other_rows_same: true } })
+}
