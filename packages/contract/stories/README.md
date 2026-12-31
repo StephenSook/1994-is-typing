@@ -30,7 +30,7 @@ It begins with a client that has a shop, `S`, opened by this device and not by a
 |---|---|
 | `save` | The person types `words` and taps Save |
 | `send` | The client sends the entry, and `hears` is what comes back. Let the time go on until it sends. A client that does not send fails here |
-| `read` | The client asks what became of the number, and `hears` is what comes back. Let the time go on until it asks. The same answer stands for more such questions until the next `send`, or the end |
+| `read` | The client asks what became of the number, and `hears` is what comes back. Let the time go on until it asks. The same answer stands for more such questions until the next `send`, `snapshot` or `event`. After that a question waits for a `read` of its own, and at the end of a story it can still be waiting |
 | `snapshot`, `event` | The machine says this on the live line. A number that is left out in `seq` is a message that was lost. `shop: other` is a word about a shop that this device is not in |
 | `shop_ends` | The door says that the shop is over, and its time is up |
 | `join` | The person follows an invitation to the shop of somebody else |
