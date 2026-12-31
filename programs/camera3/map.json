@@ -239,7 +239,13 @@
       "press": {
         "key": "Enter"
       },
-      "waitFor": "Confirmar"
+      "waitFor": "Confirmar",
+      "line": {
+        "row": 23,
+        "col": 2,
+        "width": 77,
+        "text": "Escolha a Opção : Confirmar Modificar Abandonar"
+      }
     }
   ],
   "leaveKeys": [],
@@ -253,7 +259,13 @@
         {
           "key": "Enter"
         }
-      ]
+      ],
+      "line": {
+        "row": 23,
+        "col": 13,
+        "width": 66,
+        "text": "DESEJA CADASTRAR MAIS UM SOCIO ? Sim ou Não"
+      }
     }
   ],
   "expectTitle": {

@@ -199,7 +199,13 @@
       "press": {
         "text": "S"
       },
-      "waitFor": "Os dados estao corretos"
+      "waitFor": "Os dados estao corretos",
+      "line": {
+        "row": 23,
+        "col": 14,
+        "width": 66,
+        "text": "Os dados estao corretos (S/N)?"
+      }
     }
   ],
   "leaveKeys": [],
@@ -210,7 +216,13 @@
         {
           "text": "S"
         }
-      ]
+      ],
+      "line": {
+        "row": 23,
+        "col": 14,
+        "width": 66,
+        "text": "Codigo novo! Deseja cadastrar (S/N)?"
+      }
     },
     {
       "whenShown": "Deseja continuar",
@@ -218,7 +230,13 @@
         {
           "text": "N"
         }
-      ]
+      ],
+      "line": {
+        "row": 23,
+        "col": 14,
+        "width": 66,
+        "text": "Deseja continuar (S/N)?"
+      }
     }
   ],
   "expectTitle": {

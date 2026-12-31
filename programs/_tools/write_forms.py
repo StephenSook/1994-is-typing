@@ -41,6 +41,12 @@ def corrections(raw, boxes):
     return out
 
 
+def with_line(f, words, step):
+    """The whole question line, for the steps where a recording or the source shows it."""
+    line = f.get("lines", {}).get(words)
+    return {**step, "line": dict(zip(("row", "col", "width", "text"), line))} if line else step
+
+
 def write(path, value):
     with open(path, "w", encoding="utf8") as f:
         json.dump(value, f, ensure_ascii=False, indent=2)
@@ -63,8 +69,8 @@ def main(root, raws):
         write(f"{home}/form.json", {"id": f["id"], "programId": program, "version": 1, "name": f["name"], "oldLanguage": f["language"], "text": text, "fields": f["fields"]})
         row, title = f["title"]
         write(f"{home}/map.json", {
-            "formId": f["id"], "programId": program, "version": 1, "startKeys": f["startKeys"], "pathKeys": f["pathKeys"], "boxes": boxes, "endKeys": f["endKeys"], "leaveKeys": f["leaveKeys"],
-            "afterSaveAnswers": [{"whenShown": w, "press": p} for w, p in f["answers"]], "expectTitle": {"row": row, "col": TITLE_COLUMN[program], "text": title}, "screenPrint": PRINTS[program],
+            "formId": f["id"], "programId": program, "version": 1, "startKeys": f["startKeys"], "pathKeys": f["pathKeys"], "boxes": boxes, "endKeys": [with_line(f, s.get("waitFor"), s) for s in f["endKeys"]], "leaveKeys": f["leaveKeys"],
+            "afterSaveAnswers": [with_line(f, w, {"whenShown": w, "press": p}) for w, p in f["answers"]], "expectTitle": {"row": row, "col": TITLE_COLUMN[program], "text": title}, "screenPrint": PRINTS[program],
             "maskedCells": f["masked"], "file": f["file"], "keyColumn": f["keyColumn"], "openRow": f["openRow"], "sideChanges": f["side"], "text": text,
             "dangerKeys": [{"label": a, "press": b} for a, b in f["danger"]], "handFixes": len(fixes),
         })
