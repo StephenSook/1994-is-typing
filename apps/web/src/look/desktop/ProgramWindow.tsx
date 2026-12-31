@@ -1,4 +1,4 @@
-import type { OldScreenView } from '../crt';
+import type { OldScreenProps, OldScreenView } from '../crt';
 import { OldComputer } from '../../desk/OldComputer';
 import { OldKeys } from '../../desk/OldKeys';
 import type { DeskState } from '../../desk/types';
@@ -7,7 +7,7 @@ import { useWords } from '../../words/use';
 import { ByteStrip } from './ByteStrip';
 
 /** The old program itself, and under it one line on what it does now. */
-export function ProgramWindow({ state, onView }: { state: DeskState; onView?: (view: OldScreenView | null) => void }) {
+export function ProgramWindow({ state, zoom, onView }: { state: DeskState; zoom?: OldScreenProps['zoom']; onView?: (view: OldScreenView | null) => void }) {
   const { t } = useWords();
   const { now, act, form, machine } = state;
   const keyboard = now.page?.keyboard;
@@ -18,7 +18,7 @@ export function ProgramWindow({ state, onView }: { state: DeskState; onView?: (v
   const rests = !!bytes && now.link === 'open' && !jobs.some((j) => j.state === 'waiting' || j.state === 'typing' || j.state === 'checking');
   return (
     <div className="program">
-      <div className="program-glass"><OldComputer state={state} onView={onView} /></div>
+      <div className="program-glass"><OldComputer state={state} zoom={zoom} onView={onView} /></div>
       {/* When there is no computer the glass itself says why. */}
       {machine === 'none' ? null : mine && act.press ? <OldKeys state={state} /> : (
         <div className="program-foot">

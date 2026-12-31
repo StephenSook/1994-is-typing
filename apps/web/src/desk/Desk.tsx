@@ -19,7 +19,7 @@ import type { RoomViewProps } from './RoomView';
 import { Thread } from './Thread';
 import type { DeskActs, DeskState } from './types';
 import { useKeys } from './useKeys';
-import { BAR, COLUMN, isSlab, roomFor, roomHeight, type Layout } from './useSize';
+import { BAR, COLUMN, roomFor, roomHeight, slabOf, type Layout } from './useSize';
 import './desk.css';
 
 const RoomView = lazy(() => import('./RoomView'));
@@ -55,8 +55,7 @@ export default function Desk(p: DeskProps) {
   const [asking, setAsking] = useState<'power' | 'forget'>();
   const [menu, setMenu] = useState<string>();
   const [letterKeys, setLetterKeys] = useState(true);
-  const slab = isSlab(width);
-  const windows = useWindows(width - (slab ? COLUMN.slab : COLUMN.flat), height - BAR, direction(useWords().lang) === 'rtl');
+  const windows = useWindows(width - COLUMN[slabOf(width, height) ?? 'flat'], height - BAR, direction(useWords().lang) === 'rtl');
   const machine = machineOf(now);
   // The clock runs only while there is a picture that can grow old.
   const silentFor = silence(now, useClock(machine === 'on' ? now.page?.lastSignal : undefined));

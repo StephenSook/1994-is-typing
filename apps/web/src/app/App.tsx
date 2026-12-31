@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { DeskActs } from '../desk/types';
 import { machineOf } from '../desk/machine';
-import { isSlab, layoutFor, roomFor, useSize } from '../desk/useSize';
+import { layoutFor, roomFor, slabOf, useSize } from '../desk/useSize';
 import { THEMES, themeStyle, type ThemeKey } from '../look/desktop/themes';
 import { PhoneView } from '../phone/view/PhoneView';
 import type { Session } from '../session';
@@ -80,7 +80,7 @@ export function App({ session, store, connect, practise, words, onWords, forgott
 
   return (
     <WordsContext value={words}>
-      <div className="desk" data-layout={layout} data-slab={(layout === 'flat' && isSlab(width)) || undefined} data-from-room={sitting || undefined} data-night={night || undefined} ref={root} style={themeStyle(theme)}>
+      <div className="desk" data-layout={layout} data-slab={layout === 'flat' ? slabOf(width, height) : undefined} data-from-room={sitting || undefined} data-night={night || undefined} ref={root} style={themeStyle(theme)}>
         <Guard instead={<Bones layout={layout} now={now} />}>
           <Suspense fallback={<Bones layout={layout} now={now} />}>
             <Desk

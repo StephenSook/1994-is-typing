@@ -5,12 +5,12 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { ID, mine, openPage } from '../app/open-page';
 import { plain } from './see';
-import { layoutFor } from '../../src/desk/useSize';
+import { BAR, COLUMN, layoutFor, slabOf } from '../../src/desk/useSize';
 import { offered } from '../../src/desk/OldKeys';
 import { job, receiptFor, screen as oldScreen } from '../../src/draft-assets/recorded';
 import { PICTURES, rowsOf, type PictureName } from '../../src/look/desktop/pixels';
 import { THEMES } from '../../src/look/desktop/themes';
-import { keepIn, reduce, tidy, WINDOW_IDS, WINDOWS } from '../../src/look/desktop/windows';
+import { keepIn, programZoom, reduce, tidy, WINDOW_IDS, WINDOWS } from '../../src/look/desktop/windows';
 import { loadWords } from '../../src/words';
 
 const { t } = await loadWords('en');
@@ -113,6 +113,25 @@ it('nothing covers the old program when the page opens', () => {
   }
 });
 
+it('on a large screen the old program grows and still covers nothing', () => {
+  const seen = [[1440, 900], [1680, 920], [1920, 950], [1920, 1080], [2560, 1300], [2560, 1440], [3840, 2160]].map(([w, h]) => {
+    const slab = slabOf(w!, h!)!;
+    const [width, height] = [w! - COLUMN[slab], h! - BAR];
+    const zoom = programZoom(width, height);
+    const { spots, open } = tidy(width, height);
+    const [across, down] = [640 * zoom + 20, 400 * zoom + 110];
+    expect(spots.program.x + across, `${w} right edge`).toBeLessThanOrEqual(width);
+    expect(spots.line.x + WINDOWS.line.width, `${w} line`).toBeLessThanOrEqual(spots.program.x);
+    expect(spots.files.x + WINDOWS.files.width, `${w} files`).toBeLessThanOrEqual(spots.program.x);
+    if (open.includes('proof')) {
+      expect(spots.proof.y, `${w} proof`).toBeGreaterThanOrEqual(spots.program.y + down);
+      expect(height - spots.proof.y, `${w} the proof shows some rows`).toBeGreaterThanOrEqual(238);
+    }
+    return [w, slab, zoom];
+  });
+  expect(seen).toEqual([[1440, 'slab', 1], [1680, 'slab', 1], [1920, 'slab', 1], [1920, 'slab', 1.5], [2560, 'big', 2], [2560, 'big', 2], [3840, 'big', 2]]);
+});
+
 it('the quote for a rewrite always comes back', async () => {
   await openPage();
   vi.useFakeTimers();
@@ -194,6 +213,20 @@ it('the keyboard stays with the program until somebody takes it', async () => {
   expect(screen.getByRole('button', { name: 'Give it back' })).toHaveKeyboard();
   await user.keyboard('{Enter}');
   expect(line.giveKeyboard).toHaveBeenCalledTimes(1);
+});
+
+it('the line says 1994 is typing only when the driver types', async () => {
+  const { hear } = await openPage({ entries: [mine({}, { kind: 'desk' })] });
+  const win = () => screen.getByRole('region', { name: 'The line' });
+  const other = '0b0b0b0b-42b8-4e89-b572-3596e1c9cede';
+  await hear(job(ID, 'typing', { kind: 'desk' }));
+  expect(win()).toRead('YoursYou have the keyboard');
+  await hear(job(ID, 'saved', { kind: 'desk', receipt: { ...receiptFor(ID, {}), kind: 'desk' } }), job(other, 'typing', { kind: 'desk' }));
+  expect(win()).toRead('Another entrySomeone has the keyboard');
+  await hear(job(other, 'typing', { kind: 'restore' }));
+  expect(win()).toRead('Another entryChecking the file');
+  await hear(job(other, 'typing', { kind: 'add' }));
+  expect(win()).toRead('Another entry1994 is typing');
 });
 
 it('words such as F2=Save on the old screen become buttons', () => {

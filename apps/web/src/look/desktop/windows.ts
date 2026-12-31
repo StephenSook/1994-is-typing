@@ -15,24 +15,36 @@ export const WINDOWS = {
 export type WindowId = keyof typeof WINDOWS;
 export const WINDOW_IDS = Object.keys(WINDOWS) as WindowId[];
 
+/** The glass is 80 by 25 letters of 8 by 16, and the frame and the lines around it need this much more. */
+const AROUND = { width: 20, height: 110 };
+/** How large the old program can be on this desk with the short windows beside it and a piece of the proof under it. */
+export const programZoom = (width: number, height: number): 1 | 1.5 | 2 =>
+  ([2, 1.5] as const).find((z) => width >= 640 * z + AROUND.width + 372 && height >= 400 * z + AROUND.height + 52 + 238) ?? 1;
+const widthOf = (id: WindowId, zoom: number) => (id === 'program' || id === 'proof' ? 640 * zoom + AROUND.width : WINDOWS[id].width);
+
 export interface Spot { x: number; y: number }
 type Spots = Record<WindowId, Spot>;
 
 /** The first places of the windows: nothing covers the old program, and the program is next to the phone. */
-export function tidy(width: number, height: number): { spots: Spots; open: WindowId[] } {
-  const programX = Math.max(6, width - WINDOWS.program.width - 14);
+export function tidy(width: number, height: number): { spots: Spots; open: WindowId[]; roomy: boolean } {
+  const zoom = programZoom(width, height);
+  const programX = Math.max(6, width - widthOf('program', zoom) - 14);
   const wide = width >= 1010;
   const tall = height >= 760;
+  // On a very wide desk the icons have the left side for themselves, and all windows stand together near the phone.
+  const besideX = programX - WINDOWS.line.width - 24;
+  const roomy = besideX >= 350;
+  const x = roomy ? besideX : 16;
   const spots: Spots = {
     program: { x: programX, y: 42 },
-    line: wide ? { x: 16, y: 20 } : { x: 14, y: height - 190 },
-    files: wide ? { x: 16, y: 196 } : { x: Math.max(14, width - 340), y: height - 212 },
-    proof: { x: programX, y: tall && wide ? 562 : 200 },
+    line: wide ? { x, y: roomy ? 42 : 20 } : { x: 14, y: height - 190 },
+    files: wide ? { x, y: roomy ? 218 : 196 } : { x: Math.max(14, width - 340), y: height - 212 },
+    proof: { x: programX, y: tall && wide ? 400 * zoom + AROUND.height + 52 : 200 },
     learn: { x: Math.max(6, programX - 60), y: 120 },
     wont: { x: Math.max(6, programX - 40), y: 150 },
     trash: { x: Math.max(6, programX + 40), y: 210 },
   };
-  return { spots, open: wide ? (tall ? ['files', 'line', 'proof', 'program'] : ['files', 'line', 'program']) : ['program'] };
+  return { spots, roomy, open: wide ? (tall ? ['files', 'line', 'proof', 'program'] : ['files', 'line', 'program']) : ['program'] };
 }
 
 interface State { moved: Partial<Spots>; /** Open windows, the front one last. */ stack: WindowId[]; /** The window a person just asked for. It takes the keyboard. */ asked?: { id: WindowId } }
@@ -57,15 +69,19 @@ export const keepIn = (spot: Spot, own: number, width: number, height: number): 
 });
 
 /** For a page that reads from right to left the whole desk is turned around: the icons and the phone change sides too. */
-export const turned = (spots: Spots, width: number): Spots =>
-  Object.fromEntries(WINDOW_IDS.map((id) => [id, { x: width - WINDOWS[id].width - spots[id].x, y: spots[id].y }])) as Spots;
+export const turned = (spots: Spots, width: number, zoom = 1): Spots =>
+  Object.fromEntries(WINDOW_IDS.map((id) => [id, { x: width - widthOf(id, zoom) - spots[id].x, y: spots[id].y }])) as Spots;
 
 export function useWindows(width: number, height: number, rtl = false) {
-  const first = useMemo(() => { const { spots, open } = tidy(width, height); return { open, spots: rtl ? turned(spots, width) : spots }; }, [width, height, rtl]);
+  const zoom = programZoom(width, height);
+  const first = useMemo(() => { const { spots, ...more } = tidy(width, height); return { ...more, spots: rtl ? turned(spots, width, zoom) : spots }; }, [width, height, zoom, rtl]);
   const [state, act] = useReducer(reduce, { moved: {}, stack: first.open });
-  const spotOf = (id: WindowId) => keepIn(state.moved[id] ?? first.spots[id], WINDOWS[id].width, width, height);
+  const spotOf = (id: WindowId) => keepIn(state.moved[id] ?? first.spots[id], widthOf(id, zoom), width, height);
   return {
     height,
+    zoom,
+    roomy: first.roomy,
+    widthOf: (id: WindowId) => widthOf(id, zoom),
     stack: state.stack,
     asked: state.asked,
     front: state.stack.at(-1),

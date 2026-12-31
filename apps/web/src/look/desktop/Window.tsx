@@ -1,12 +1,12 @@
 import { useEffect, useRef, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 import type { Spot, WindowId } from './windows';
 import { useWords } from '../../words/use';
-import { WINDOWS } from './windows';
 
 interface Props {
   id: WindowId;
   title: string;
   spot: Spot;
+  width: number;
   order: number;
   /** Height that is free under the title bar, down to the end of the desk. */
   room: number;
@@ -23,9 +23,8 @@ interface Props {
 
 const STEPS: Record<string, readonly [number, number]> = { ArrowLeft: [-20, 0], ArrowRight: [20, 0], ArrowUp: [0, -20], ArrowDown: [0, 20] };
 
-export function Window({ id, title, spot, order, room, front, asked, onFront, onMove, onClose, sitter, children }: Props) {
+export function Window({ id, title, spot, width, order, room, front, asked, onFront, onMove, onClose, sitter, children }: Props) {
   const { t } = useWords();
-  const { width } = WINDOWS[id];
   const self = useRef<HTMLElement>(null);
   const grip = useRef<{ x: number; y: number }>(undefined);
 

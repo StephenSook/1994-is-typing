@@ -73,6 +73,9 @@ body { background: #fff; color: #1c1e1b; }
   box-shadow: inset 0 0 0 1.5px #6b6d70, inset 0 0 0 3px #0c0d0e, 0 18px 40px rgb(8 8 10 / 0.35);
 }
 .desk[data-slab] .ph { border-radius: 34px; }
+.desk[data-slab='big'] { grid-template-columns: minmax(0, 1fr) 612px; }
+.desk[data-slab='big'] > .phone-slot { width: 564px; height: min(1166px, calc(100% - 28px)); margin-inline-start: 12px; padding: 18px; border-radius: 69px; }
+.desk[data-slab='big'] .ph { zoom: 1.5; }
 
 /* On a phone: a strip of the old screen above, the form below. */
 .desk[data-layout='phone'] { height: 100svh; grid-template: 48px auto minmax(0, 1fr) / minmax(0, 1fr); background: #fff; }

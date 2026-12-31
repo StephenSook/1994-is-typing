@@ -121,6 +121,7 @@
 /* Icons on the desk */
 .icons { position: absolute; display: grid; }
 .office .icons { inset-block-end: 14px; inset-inline-start: 10px; grid-template-columns: repeat(3, 106px); gap: 8px 0; }
+.office[data-roomy] .icons { inset-block: 42px auto; }
 .icons button { display: grid; justify-items: center; gap: 4px; width: 100%; min-height: 80px; padding: 6px 2px; border: 0; background: none; }
 .icons button { align-content: start; }
 .icons span { max-width: 100px; box-sizing: border-box; padding: 0 5px; background: var(--paper); line-height: 20px; text-wrap: balance; }

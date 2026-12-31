@@ -20,9 +20,9 @@ export type Layout = 'room' | 'stack' | 'flat' | 'phone';
 
 /** The height of the bar, and the width of the phone's place beside the desk. app.css holds the same numbers. */
 export const BAR = 48;
-export const COLUMN = { slab: 408, flat: 352 };
-/** From here on the phone lies on the desk as a thing with its own frame. */
-export const isSlab = (width: number) => width >= 1200;
+export const COLUMN = { big: 612, slab: 408, flat: 352 };
+/** From here on the phone lies on the desk as a thing with its own frame. On a very large screen it is half as large again, as it is in the room. */
+export const slabOf = (width: number, height: number): 'big' | 'slab' | undefined => (width >= 2400 && height >= 1250 ? 'big' : width >= 1200 ? 'slab' : undefined);
 
 /** How a window of this size shows the whole room. Null: there is no space for it beside or above the form. */
 export function roomFor(width: number, height: number): 'room' | 'stack' | null {
