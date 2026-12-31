@@ -33,6 +33,10 @@ class WrongMode(Exception):
     pass
 
 
+class NotInBox(Exception):
+    pass
+
+
 class UnsafeFolder(Exception):
     pass
 
@@ -70,10 +74,11 @@ def table(number):
 
 
 def scan_of(ch, way="scan_code"):
-    if way == "zero_scan_code" or ord(ch) > 126:
-        return 0
+    """The three ways to send a letter. A letter above 126 has no key of its own on a US keyboard, so it goes with 0."""
     if way == "space_scan_code":
         return 0x39
+    if way == "zero_scan_code" or ord(ch) > 126:
+        return 0
     return SCAN.get(_SHIFT.get(ch, ch.lower()), 0)
 
 
@@ -101,7 +106,6 @@ class Old:
         self.log = log
         self.t0 = time.time()
         self.proc = subprocess.Popen(["timeout", "-k", "2", "900", *args], stdout=open(log, "wb"), stderr=subprocess.STDOUT, env=env)
-        self.web = None
         for _ in range(100):
             try:
                 self.read(MODE, 1)
@@ -112,16 +116,17 @@ class Old:
 
     # ---- memory ----
     def _call(self, method, path, body=None, headers=None):
-        for again in (True, False):
-            try:
-                self.web = self.web or http.client.HTTPConnection("127.0.0.1", PORT, timeout=8)
-                self.web.request(method, path, body, headers or {})
-                r = self.web.getresponse()
-                return r.status, r.read()
-            except (http.client.HTTPException, OSError):
-                self.web = None
-                if not again or method != "GET":
-                    raise
+        # A new connection for each call: 1.3 ms. On a kept connection the emulator sends its answer in two
+        # pieces and the second one waits 42 ms for our side to say it got the first.
+        web = http.client.HTTPConnection("127.0.0.1", PORT, timeout=8)
+        try:
+            web.request(method, path, body, {"Connection": "close", **(headers or {})})
+            r = web.getresponse()
+            return r.status, r.read()
+        except http.client.HTTPException as e:
+            raise OSError(str(e)) from e
+        finally:
+            web.close()
 
     def read(self, at, size):
         status, body = self._call("GET", f"/api/v1/memory/{at}/{size}")
@@ -189,6 +194,48 @@ class Old:
             time.sleep(gap)
         time.sleep(wait)
 
+    def cursor(self):
+        """Row and column on page 0. All the programs we tried stay on page 0."""
+        col, row = self.read(CURSORS, 2)
+        return row, col
+
+    def cursor_in(self, at, limit=4.0):
+        """Wait until the cursor stands inside the box `at` (row, column, length), twice in a row."""
+        row, col, size = at
+        end, seen = time.time() + limit, 0
+        while time.time() < end:
+            r, c = self.cursor()
+            seen = seen + 1 if r == row and col <= c < col + size else 0
+            if seen == 2:
+                return True
+            time.sleep(0.03)
+        return False
+
+    def fill(self, at, text, way="scan_code", enter=True):
+        """Type `text` into the box `at` and leave the box. Three rules, each learned from a mistake:
+
+        1. Look where the cursor is first. A key the program took is not a key the box took.
+        2. After each letter wait until the cursor moves, or the letter was refused.
+        3. Press Enter only if the cursor is still in the box. A full box moves on by itself.
+        """
+        if not self.cursor_in(at):
+            raise NotInBox(f"the cursor is at {self.cursor()}, the box is at {at}")
+        for i, ch in enumerate(text):
+            before = self.cursor()
+            self.push([(scan_of(ch, way), self.letters.index(ch))])
+            end = time.time() + 1.5
+            while self.cursor() == before:
+                if time.time() > end:
+                    raise NotInBox(f"letter {i + 1} of {text!r} did not move the cursor from {before}")
+                time.sleep(0.002)
+        time.sleep(0.03)
+        if enter and self.cursor_in(at, 0.12):
+            self.press("Enter", wait=0.05)
+
+    def box(self, at):
+        row, col, size = at
+        return self.text()[row].ljust(80)[col : col + size].rstrip()
+
     # ---- screen ----
     def frame(self):
         mode, cols, page = self.read(MODE, 1)[0], int.from_bytes(self.read(COLS, 2), "little"), self.read(PAGE, 1)[0]
@@ -225,7 +272,6 @@ class Old:
         return False
 
     def stop(self):
-        self.web = None
         subprocess.run(["pkill", "-TERM", "-P", str(self.proc.pid)])
         try:
             self.proc.wait(5)
