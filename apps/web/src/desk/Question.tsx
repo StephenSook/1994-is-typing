@@ -15,7 +15,7 @@ export function Question({ title, line, no, yes, onNo, onYes }: { title: string;
     (document.activeElement === a ? b : a)?.focus();
   };
   return (
-    <div className="ask" ref={self} role="alertdialog" aria-modal="true" aria-labelledby="ask-title" aria-describedby="ask-line" onKeyDown={keys}>
+    <div className="ask on-picture" ref={self} role="alertdialog" aria-modal="true" aria-labelledby="ask-title" aria-describedby="ask-line" onKeyDown={keys}>
       <h2 id="ask-title">{title}</h2>
       <p id="ask-line">{line}</p>
       <div><button type="button" ref={first} onClick={onNo}>{no}</button><button type="button" onClick={onYes}>{yes}</button></div>

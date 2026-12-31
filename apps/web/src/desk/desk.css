@@ -11,7 +11,9 @@
 .menu-list kbd { font: inherit; opacity: 0.85; }
 @media (hover: hover) and (pointer: fine) { .menu-list button:hover { background-color: var(--head); } .menu-list button:focus:hover { background-color: var(--ink); } }
 @media (pointer: coarse) { .menu-list button { min-height: 48px; } }
+.bar .bar-stand { margin-inline-start: auto; }
 .bar .bar-sound { display: grid; place-items: center; margin-inline-start: auto; }
+.bar .bar-stand + .bar-sound { margin-inline-start: 0; }
 [data-layout='phone'] .bar .bar-sound { margin-inline-start: 0; padding: 0; }
 [data-layout='phone'] .bar .menu > button { padding: 0 9px; }
 /* The bar is 48 pixels with its line. A finger may also use the line. */
@@ -22,6 +24,12 @@
   position: absolute; z-index: 60; inset: 0; margin: auto; box-sizing: border-box; width: min(380px, calc(100% - 40px)); height: fit-content; padding: 22px 24px 20px;
   background: var(--paper, #fdfdfa); color: var(--ink, #1c1e1b); box-shadow: 0 0 0 2px var(--ink, #12263f), 8px 8px 0 var(--ink, #12263f); font: 400 20px/24px 'Jersey 20', 'Jersey 20 near', monospace;
 }
+/* In the room a question lies on the old computer it asks about. */
+[data-layout='room'] > .ask { inset: auto; left: calc(var(--p) * 526 - var(--left)); top: calc(var(--p) * 388 - var(--top)); translate: -50% -50%; margin: 0; }
+[data-layout='stack'] > .ask { inset: calc(var(--room) / 2) 0 auto; margin: 0 auto; translate: 0 -50%; }
+/* On a phone the page can be scrolled, so a question and a page of the desk stay with the window. */
+[data-layout='phone'] > .ask, [data-layout='phone'] .sheet { position: fixed; }
+html:has([data-layout='phone'] .sheet) { overflow: hidden; }
 .ask h2 { margin: 0 0 6px; font-size: 40px; line-height: 40px; font-weight: 400; text-wrap: balance; }
 .ask p { margin: 0 0 18px; }
 .ask div { display: flex; flex-wrap: wrap; gap: 12px; }

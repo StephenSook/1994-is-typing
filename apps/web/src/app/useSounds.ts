@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import type { NowStore } from './now';
+import type { SoundName } from '../look/sound';
 import type { Sounds } from './sounds';
 
 const nobody = () => () => undefined;
@@ -14,5 +15,5 @@ export function useSounds(store: NowStore) {
     return () => { gone = true; made?.end(); };
   }, [store]);
   const on = useSyncExternalStore(sounds?.subscribe ?? nobody, () => !!sounds && !sounds.now().muted);
-  return { on, set: useCallback((to: boolean) => sounds?.mute(!to), [sounds]), purr: useCallback(() => sounds?.play('purr'), [sounds]) };
+  return { on, set: useCallback((to: boolean) => sounds?.mute(!to), [sounds]), play: useCallback((name: SoundName) => sounds?.play(name), [sounds]) };
 }

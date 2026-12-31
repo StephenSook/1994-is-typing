@@ -20,6 +20,10 @@ interface Props {
   onMenu: (menu: string | undefined) => void;
   onCut?: () => void;
   onTake?: () => void;
+  night: boolean;
+  onNight: (on: boolean) => void;
+  /** Back to the room. Missing where this window has no space for it. */
+  onStand?: () => void;
   /** Sits on the edge of the bar, where the words leave room. */
   sitter?: ReactNode;
 }
@@ -35,7 +39,9 @@ export function Bar(p: Props) {
   ];
   const lookItems: MenuItem[] = THEMES.map((theme) => ({ key: theme.key, label: t(theme.name), checked: theme.key === p.theme, onPick: () => p.onTheme(theme.key) }));
   const deskItems: MenuItem[] = [
+    ...(p.onStand ? [{ key: 'stand', label: t('buttonStand'), hint: phone ? undefined : 'Z', onPick: p.onStand }] : []),
     { key: 'sound', label: t('buttonSound'), hint: 'M', checked: p.sound, onPick: () => p.onSound(!p.sound) },
+    { key: 'night', label: t('buttonNight'), checked: p.night, onPick: () => p.onNight(!p.night) },
     ...(phone ? [] : [{ key: 'keys', label: t('letterKeys'), checked: p.letterKeys, onPick: () => p.onLetterKeys(!p.letterKeys) }]),
     ...(phone && p.onTake ? [{ key: 'take', label: t('buttonTake'), onPick: p.onTake }] : []),
     ...(p.onCut ? [{ key: 'power', label: t('buttonPower'), onPick: p.onCut }] : []),
@@ -50,6 +56,7 @@ export function Bar(p: Props) {
       {one('windows', t('windows'), windowItems)}
       {!phone && one('look', t('look'), lookItems)}
       {one('desk', t('desktop'), deskItems)}
+      {!phone && p.onStand && <button type="button" className="bar-stand" onClick={p.onStand}>{t('buttonStand')}</button>}
       <SoundButton on={p.sound} onChange={p.onSound} />
     </header>
   );

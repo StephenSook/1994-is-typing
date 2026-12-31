@@ -1,13 +1,15 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { DeskActs } from '../desk/types';
 import { machineOf } from '../desk/machine';
-import { layoutFor, isSlab, useSize } from '../desk/useSize';
+import { isSlab, layoutFor, roomFor, useSize } from '../desk/useSize';
 import { THEMES, themeStyle, type ThemeKey } from '../look/desktop/themes';
 import { PhoneView } from '../phone/view/PhoneView';
 import type { Session } from '../session';
 import { chooseLanguage, type Language } from '../words';
 import { WordsContext, type Said } from '../words/use';
 import { Bones } from './Bones';
+import { isEmpty } from './entry';
+import { Guard } from './Guard';
 import { boxNow, type NowStore } from './now';
 import { inWords } from './programs';
 import { customer, sccv } from './programs/sccv';
@@ -32,9 +34,12 @@ export function App({ session, store, connect, words: first }: Props) {
   const [words, setWords] = useState(first);
   const now = useSyncExternalStore(store.subscribe, store.get);
   const [width, height] = useSize();
-  const layout = layoutFor(width, height);
+  const [sitting, setSitting] = useState(false);
+  const layout = layoutFor(width, height, sitting);
   const root = useRef<HTMLDivElement>(null);
+  const [under, setUnder] = useState<HTMLElement | null>(null);
   const [theme, setTheme] = useState<ThemeKey>(() => THEMES.find((t) => t.key === session.setting('theme'))?.key ?? 'shop');
+  const [night, setNight] = useState(() => session.setting('night') === 'on');
   const { t } = words;
   const form = useMemo(() => inWords(customer, t), [t]);
   const line = useLine(connect, session, store, customer);
@@ -45,6 +50,7 @@ export function App({ session, store, connect, words: first }: Props) {
   useEffect(() => words.apply(), [words]);
   const speak = useCallback((lang: Language) => void chooseLanguage(lang).then(setWords), []);
   const pickTheme = (to: ThemeKey) => { session.keepSetting('theme', to); setTheme(to); };
+  const turnLamp = (dark: boolean) => { session.keepSetting('night', dark ? 'on' : 'off'); setNight(dark); };
 
   const { run } = phone;
   const keyboard = now.page?.keyboard;
@@ -58,15 +64,19 @@ export function App({ session, store, connect, words: first }: Props) {
 
   return (
     <WordsContext value={words}>
-      <div className="desk" data-layout={layout} data-slab={(layout === 'flat' && isSlab(width)) || undefined} ref={root} style={themeStyle(theme)}>
-        <Suspense fallback={<Bones layout={layout} now={now} />}>
-          <Desk
-            root={root} now={now} form={form} program={sccv} old={phone.old} boxKey={boxNow(now)?.key} act={act} layout={layout} width={width} height={height}
-            theme={theme} onTheme={pickTheme} sound={sounds.on} onSound={sounds.set} onPet={sounds.purr}
-          />
-        </Suspense>
-        <main className="phone-slot"><PhoneView phone={phone} onLanguage={speak} /></main>
+      <div className="desk" data-layout={layout} data-slab={(layout === 'flat' && isSlab(width)) || undefined} data-from-room={sitting || undefined} data-night={night || undefined} ref={root} style={themeStyle(theme)}>
+        <Guard instead={<Bones layout={layout} now={now} />}>
+          <Suspense fallback={<Bones layout={layout} now={now} />}>
+            <Desk
+              root={root} now={now} form={form} program={sccv} old={phone.old} boxKey={boxNow(now)?.key} act={act} layout={layout} width={width} height={height}
+              theme={theme} onTheme={pickTheme} night={night} onNight={turnLamp} sound={sounds.on} onSound={sounds.set} play={sounds.play}
+              onSit={setSitting} under={under} onBell={() => { if (!phone.entry && isEmpty(phone.draft)) phone.useExample(); }}
+            />
+          </Suspense>
+        </Guard>
+        <main className="phone-slot on-picture"><PhoneView phone={phone} onLanguage={speak} /></main>
       </div>
+      {layout === 'phone' && !roomFor(width, height) && <div ref={setUnder} />}
     </WordsContext>
   );
 }

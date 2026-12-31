@@ -1,5 +1,5 @@
 // Opens the real page for a test. The test speaks as the machine, through the contract and the real store.
-import { act, render } from '@testing-library/react';
+import { act, fireEvent, render } from '@testing-library/react';
 import { vi, type Mock } from 'vitest';
 import '../look/see';
 import { App } from '../../src/app/App';
@@ -19,12 +19,23 @@ vi.stubGlobal('fetch', () => new Promise(() => undefined));
 
 const none = ['send', 'cut', 'takeKeyboard', 'giveKeyboard', 'press', 'find', 'previewUndo', 'undo', 'restore', 'keepMine', 'look', 'read', 'again', 'close'] as const;
 
-export async function openPage({ now = {}, entries = [], on = true, line: own = {} }: { now?: Partial<Now>; entries?: Mine[]; on?: boolean; line?: Partial<Line> } = {}) {
+interface Open {
+  now?: Partial<Now>;
+  entries?: Mine[];
+  on?: boolean;
+  line?: Partial<Line>;
+  settings?: Record<string, string>;
+  /** Large windows begin in the room. Most tests are about the desk, so they sit down first. */
+  standing?: boolean;
+}
+
+export async function openPage({ now = {}, entries = [], on = true, line: own = {}, settings = {}, standing = false }: Open = {}) {
   const kept = new Map<string, string>();
   const session = openSession(() => ({ getItem: (n) => kept.get(n) ?? null, setItem: (n, v) => void kept.set(n, v), removeItem: (n) => void kept.delete(n) }), Date.now, () => ID);
   // Without an entry of its own the page would send its example. A test that wants that one asks for it.
   session.keepSample(entries.find((e) => e.sample)?.id ?? 'none');
   for (const entry of entries) session.remember(entry);
+  for (const [name, value] of Object.entries(settings)) session.keepSetting(name, value);
   const store = openNow({ ...atRest(true, session.mine(), 0), shop: true, link: 'opening', ...now });
   const line = { ...Object.fromEntries(none.map((name) => [name, vi.fn(async () => undefined)])), ...own } as unknown as Record<(typeof none)[number], Mock>;
   const say = machine(store);
@@ -32,7 +43,14 @@ export async function openPage({ now = {}, entries = [], on = true, line: own = 
   const hear = (...events: Parameters<typeof say>) => act(async () => say(...events));
   const view = await act(async () => render(<App session={session} store={store} connect={async () => line as unknown as Line} words={words} />));
   // The desk is loaded after the phone.
-  await vi.waitFor(() => { if (!view.container.querySelector('.bar button')) throw Error('The desk is still loading'); }, { timeout: 5000 });
+  const wait = (what: string) => vi.waitFor(() => { const el = view.container.querySelector<HTMLElement>(what); if (!el) throw Error('The desk is still loading'); return el; }, { timeout: 5000 });
+  const first = await wait('.bar button, [data-tape="sit"]');
+  if (first.dataset.tape && !standing) {
+    act(() => void fireEvent.click(first));
+    await wait('.bar button');
+    // The camera needs a moment. Then the room is out of the way, and the old screen is on the page once.
+    await wait('.room-place[data-away]');
+  }
   if (on) await hear(snapshot(), screen('main-menu'));
   return { ...view, session, store, line, hear };
 }

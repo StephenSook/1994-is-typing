@@ -213,7 +213,9 @@ it('on a phone every window is a full page with a Close button', async () => {
 });
 
 it('a small or low window gets the phone, a wide one the desk', () => {
-  expect([layoutFor(1440, 900), layoutFor(1024, 768), layoutFor(820, 1180), layoutFor(844, 390), layoutFor(390, 844)]).toEqual(['flat', 'flat', 'phone', 'phone', 'phone']);
+  const sizes = [[1440, 900], [1100, 620], [1440, 600], [1024, 768], [1024, 1366], [820, 1180], [820, 900], [844, 390], [390, 844]] as const;
+  expect(sizes.map(([w, h]) => layoutFor(w, h, false))).toEqual(['room', 'room', 'flat', 'flat', 'stack', 'stack', 'phone', 'phone', 'phone']);
+  expect(sizes.map(([w, h]) => layoutFor(w, h, true))).toEqual(['flat', 'flat', 'flat', 'flat', 'flat', 'phone', 'phone', 'phone', 'phone']);
 });
 
 it('the cat answers a touch, and says no word to a screen reader', async () => {
