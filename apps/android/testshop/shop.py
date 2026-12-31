@@ -21,7 +21,7 @@ START = {
     "speed": 0.03,       # seconds for one letter
     "ahead": 2,          # how many are before a job that stays waiting
     "door": "aws",       # aws practice off old_app starting ended
-    "net": "good",       # good down unclear (it is done, but the answer is lost) slow
+    "net": "good",       # good down unclear (it is done, but the answer is lost) garbled (done, but nobody can read the answer) slow
     "slow": 2.0,         # seconds that every answer takes when net is slow
     "stop_at": None,     # the box where a job in mode typing or power stands still
     "stop_after": 6,     # after so many letters
@@ -36,6 +36,7 @@ def now_iso(plus): return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.t
 class Shop:
     def __init__(self):
         self.id, self.key, self.jobs, self.rows = str(uuid.uuid4()), "guest-" + uuid.uuid4().hex, {}, {}
+        self.sockets = set()
         self.head, self.seq, self.ears, self.previews, self.row, self.frame = 0, 0, set(), {}, 22, 0
         self.power, self.cells, self.colours, self.cursor = "on", None, None, None
         self.show("main-menu")
@@ -205,6 +206,7 @@ async def live(reader, writer, shop, headers):
         writer.write(bytes([0x80 | code]) + (bytes([n]) if n < 126 else b"\x7e" + struct.pack(">H", n) if n < 65536 else b"\x7f" + struct.pack(">Q", n)) + data)
 
     shop.ears.add(say)
+    shop.sockets.add(writer)
     say(json.dumps(shop.event(**shop.snapshot())))
     say(json.dumps(shop.event(**shop.screen())))
     try:
@@ -222,7 +224,7 @@ async def live(reader, writer, shop, headers):
             if t == "here": say(json.dumps(shop.event(t="here")))
             elif t == "need_snapshot": say(json.dumps(shop.event(**shop.snapshot())))
             elif t == "need_full_screen": say(json.dumps(shop.event(**shop.screen())))
-    finally: shop.ears.discard(say)
+    finally: shop.ears.discard(say); shop.sockets.discard(writer)
 
 
 async def client(reader, writer):
@@ -235,10 +237,11 @@ async def client(reader, writer):
             data = json.loads(body) if body else {}
             if path.startswith("/live/") and "sec-websocket-key" in headers: return await live(reader, writer, lines[path[6:]], headers)
             if path == "/test":
-                if method == "POST": control.update(START if data.get("reset") else data)
+                if method == "POST": control.update({**(START if data.get("reset") else {}), **{k: v for k, v in data.items() if k in START}})
                 if data.get("reset"): asked.clear()
                 if data.get("cut"):  # every open line breaks
-                    for s in shops.values(): s.ears.clear()
+                    for s in shops.values():
+                        for w in s.sockets: w.close()
                 status, answer = 200, {"control": control, "asked": asked, "jobs": [{**{k: j.get(k) for k in ("id", "kind", "state", "values")}, "shopId": s.id} for s in shops.values() for j in s.jobs.values()]}
             else:
                 asked.append(path)
@@ -250,6 +253,7 @@ async def client(reader, writer):
                 if control["net"] == "slow": await asyncio.sleep(control["slow"])
                 if control["net"] == "unclear" and path.endswith("/add_job"): return
             text = json.dumps(answer).encode()
+            if control["net"] == "garbled" and path.endswith("/add_job"): text = text[:20]
             writer.write(f"HTTP/1.1 {status} X\r\nContent-Type: application/json\r\nContent-Length: {len(text)}\r\n\r\n".encode() + text)
             await writer.drain()
     except (asyncio.IncompleteReadError, ConnectionError): pass
@@ -257,7 +261,9 @@ async def client(reader, writer):
 
 
 async def main():
+    global PORT
     server = await asyncio.start_server(client, "127.0.0.1", PORT)
+    PORT = server.sockets[0].getsockname()[1]  # 0 = any free one
     print(f"test shop on {PORT}", flush=True)
     async with server: await server.serve_forever()
 

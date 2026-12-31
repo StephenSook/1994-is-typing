@@ -9,7 +9,6 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.work.testing.WorkManagerTestInitHelper
 import java.io.File
 import java.net.HttpURLConnection
-import java.net.ServerSocket
 import java.net.URI
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
@@ -24,13 +23,13 @@ import typing1994.logic.Addresses
 /** The small shop of testshop/shop.py, on this computer, and an app that talks to it through the real network code. */
 class TestShop(private val connected: Boolean = true, private val before: () -> Unit = {}) : ExternalResource() {
     private lateinit var server: Process
-    private val port = ServerSocket(0).use { it.localPort }
+    private var port = 0
     lateinit var parts: Parts
 
     override fun before() {
         before.invoke()
-        server = ProcessBuilder("python3", File(System.getProperty("testshop")!!, "shop.py").path, "$port", "127.0.0.1").redirectErrorStream(true).start()
-        check(server.inputStream.bufferedReader().readLine().startsWith("test shop on"))
+        server = ProcessBuilder("python3", File(System.getProperty("testshop")!!, "shop.py").path, "0", "127.0.0.1").redirectErrorStream(true).start()
+        port = server.inputStream.bufferedReader().readLine().substringAfter("test shop on ").toInt()
         val app = ApplicationProvider.getApplicationContext<TypingApp>()
         WorkManagerTestInitHelper.initializeTestWorkManager(app)
         parts = Parts(app, if (connected) Addresses("http://127.0.0.1:$port", "test", "http://127.0.0.1:$port") else null, "test.db")
