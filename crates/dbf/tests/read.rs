@@ -172,3 +172,78 @@ fn memo_line_breaks_are_read_and_a_dirty_memo_keeps_its_bytes() {
     assert_eq!(rows[1].values.get("NOTE"), None);
     assert_eq!(rows[1].bytes["NOTE"], "62616407");
 }
+
+#[test]
+fn dbase_two_is_an_unknown_version() {
+    let mut source = sample(&[("ID", b'C', 1)], &[b" A"], false);
+    source.files.get_mut(FILE).expect("table")[0] = 2;
+    let err = Dbf::read(&source).expect_err("wrong version even if the layout fits");
+    assert_eq!((err.code, err.at, err.detail.as_str()), (FileProblem::BadHeader, Some(0), "this file version is unknown"));
+}
+
+fn with_memo(pointer: &[u8; 10]) -> BookSource {
+    let record = [&b" A"[..], pointer].concat();
+    let mut source = sample(&[("ID", b'C', 1), ("NOTE", b'M', 10)], &[&record], false);
+    let mut memo = vec![0; 512];
+    memo.extend(b"note\x1a");
+    source.files.insert("SAMPLE.DBT".into(), memo);
+    source
+}
+
+#[test]
+fn memo_names_ignore_case_and_dots_in_folders() {
+    for (table, memo, version) in [
+        ("sales.dbf", "SaLeS.dbt", 0x83),
+        ("sales.dbf", "sales.fpt", 0xf5),
+        ("dir.v1/SALES", "dir.v1/SALES.DBT", 0x83),
+        (r"dir.v1\SALES", r"dir.v1\SALES.DBT", 0x83),
+    ] {
+        let mut source = with_memo(b"         1");
+        let mut data = source.files.remove(FILE).expect("table");
+        data[0] = version;
+        source.tables[0].file = table.into();
+        source.files.insert(table.into(), data);
+        let body = source.files.remove("SAMPLE.DBT").expect("memo");
+        source.files.insert(memo.into(), body);
+        assert_eq!(Dbf::read(&source).expect("read memo").tables[0].rows[0].values["NOTE"], "note");
+    }
+}
+
+#[test]
+fn zero_block_size_alone_selects_dbase() {
+    let mut source = with_memo(b"         1");
+    source.files.get_mut(FILE).expect("table")[0] = 0xf5;
+    let mut memo = source.files.remove("SAMPLE.DBT").expect("memo");
+    memo[4..6].copy_from_slice(&[1, 2]);
+    source.files.insert("SAMPLE.FPT".into(), memo);
+    assert_eq!(Dbf::read(&source).expect("dBase").tables[0].rows[0].values["NOTE"], "note");
+}
+
+#[test]
+fn deleted_memos_keep_only_the_pointer() {
+    let source = sample(&[("ID", b'C', 1), ("NOTE", b'M', 10)], &[b"*A         9", b"*B   invalid"], false);
+    let rows = &Dbf::read(&source).expect("no memo file needed").tables[0].rows;
+    assert_eq!(rows[0].bytes["NOTE"], "20202020202020202039");
+    assert_eq!(rows[1].bytes["NOTE"], "202020696e76616c6964");
+    assert!(rows.iter().all(|row| !row.values.contains_key("NOTE")));
+}
+
+#[test]
+fn only_digits_and_outer_spaces_in_memo_pointers() {
+    assert_eq!(Dbf::read(&with_memo(b"  001     ")).expect("padded").tables[0].rows[0].values["NOTE"], "note");
+    for pointer in [b"        +1", b"       0 1", b"        \t1", b"        \x001", b"        \xff1"] {
+        let err = Dbf::read(&with_memo(pointer)).expect_err("invalid pointer");
+        assert_eq!((err.code, err.at), (FileProblem::BadHeader, Some(99)));
+    }
+}
+
+#[test]
+fn empty_memo_pointers_need_no_file() {
+    for pointer in [b"          ", b"0000000000", &[0; 10]] {
+        let mut source = with_memo(pointer);
+        source.files.remove("SAMPLE.DBT");
+        let row = &Dbf::read(&source).expect("empty memo").tables[0].rows[0];
+        assert_eq!(row.values["NOTE"], "");
+        assert_eq!(row.bytes["NOTE"], "");
+    }
+}

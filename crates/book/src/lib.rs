@@ -47,6 +47,11 @@ fn read_tables(
     Ok(Folder { tables, files: source.files.clone() })
 }
 
+// DOS paths can use either separator, even on a host that only knows one.
+fn split_extension(file: &str) -> (&str, &str) {
+    file.rsplit_once('.').filter(|(_, ext)| !ext.contains(['/', '\\'])).unwrap_or((file, ""))
+}
+
 fn error(file: &str, code: FileProblem, at: Option<usize>, detail: &str) -> FileError {
     FileError { file: file.into(), code, at: at.map(|n| n as u64), detail: detail.into() }
 }
