@@ -1,0 +1,279 @@
+// The practice copy in real browsers, with the real program. Nothing here is recorded or played back.
+//   pnpm --package=playwright@1.66.1 dlx -c 'PLAYWRIGHT_PACKAGE="$(dirname "$(command -v playwright)")/../playwright" pnpm exec node apps/web/test/local/browser.mjs'
+// ONLY=name runs one test, ENGINES=chromium one browser. `measure` as the last word measures size and time instead.
+/* eslint-disable no-console */
+import assert from 'node:assert/strict';
+import { mkdtempSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { gzipSync } from 'node:zlib';
+import { build } from 'vite';
+
+const playwright = createRequire(import.meta.url)(process.env.PLAYWRIGHT_PACKAGE || 'playwright');
+const out = (process.env.PRACTICE_SITE = mkdtempSync(join(tmpdir(), 'practice-')));
+await build({ configFile: fileURLToPath(new URL('./vite.config.ts', import.meta.url)), logLevel: 'error' });
+const TYPES = { html: 'text/html', js: 'text/javascript', css: 'text/css', png: 'image/png', woff2: 'font/woff2', txt: 'text/plain' };
+const server = createServer((req, res) => {
+  const name = new URL(req.url, 'http://x').pathname;
+  try {
+    const body = readFileSync(join(out, name === '/' ? 'index.html' : name));
+    res.writeHead(200, { 'content-type': TYPES[name.split('.').at(-1)] ?? (name === '/' ? 'text/html' : 'application/octet-stream') }).end(body);
+  } catch { res.writeHead(404).end(); }
+});
+await new Promise((done) => { server.listen(0, '127.0.0.1', done); });
+const site = `http://127.0.0.1:${server.address().port}/`;
+
+const JOAO = { name: 'SAMPLE, João', address: 'Rua da Amostra 8', city: 'São Paulo', postcode: '13010-000', state: 'SP', phone: '0019 555-0101', id: '', tax: '', birthday: '14/03/1961', group: 'N' };
+const START_ROWS = 22;
+const ENGINE = /wdosbox|sccv|web_bg|pc\.worker|\/load-/;
+
+async function open(context, begin = true, pace = 0) {
+  const page = await context.newPage();
+  await page.goto(`${site}?plain`);
+  if (begin) await page.evaluate((p) => window.begin(p), pace);
+  return page;
+}
+const save = (page, values = JOAO) => page.evaluate((v) => window.practice.save(v), values).then((a) => { assert.ok(a.id, JSON.stringify(a)); return a.id; });
+const reached = (page, id, states) => page.waitForFunction(([i, s]) => window.events.find((e) => e.t === 'job' && e.id === i && s.includes(e.state)), [id, states], { timeout: 60000, polling: 20 }).then((h) => h.jsonValue());
+const DONE = ['saved', 'refused', 'set_aside'];
+const kept = (page) => page.evaluate(() => ({ rows: window.practice.records().length, stored: [...window.practice.stored()], names: window.practice.records().map((r) => r.values.name) }));
+const clean = async (page) => assert.deepEqual(await page.evaluate(() => window.wrong), [], 'every message keeps the contract');
+/** What the browser's database itself holds, read without our code. */
+const database = (page) => page.evaluate(() => new Promise((done, fail) => {
+  const ask = indexedDB.open('1994:practice');
+  ask.onerror = () => fail(ask.error);
+  ask.onsuccess = () => {
+    const tx = ask.result.transaction(['book', 'line']);
+    const [head, line] = [tx.objectStore('book').get('head'), tx.objectStore('line').getAll()];
+    tx.oncomplete = () => { ask.result.close(); done({ rev: head.result?.rev ?? 0, states: line.result.map((e) => e.view.state), receipts: line.result.filter((e) => e.view.receipt).length }); };
+  };
+}));
+
+const tests = {
+  async amplify_down_practice_works({ context }) {
+    const asked = [];
+    // Everything but the page's own files is gone: no door, no database, no machine.
+    await context.route('**/*', (route) => { asked.push(route.request().url()); return route.request().url().startsWith(site) ? route.continue() : route.abort(); });
+    const page = await context.newPage();
+    await page.goto(site);
+    const button = page.getByRole('button', { name: /^Start practice, \d\.\d MB$/ });
+    await button.waitFor();
+    assert.deepEqual(asked.filter((u) => ENGINE.test(u)), [], 'nothing of the practice copy comes before the tap');
+    await button.click();
+    await page.getByRole('heading', { name: 'Practice copy in your browser' }).waitFor();
+    await page.getByRole('button', { name: 'Use an example' }).click();
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await page.getByText('Saved in this browser').waitFor({ timeout: 60000 });
+    assert.equal(await page.getByText('Saved', { exact: true }).count(), 0, 'never plain Saved');
+    const { rows, names } = await kept(page);
+    assert.equal(rows, START_ROWS + 1);
+    assert.equal(names.at(-1), 'SAMPLE, JOÃO');
+    await clean(page);
+  },
+
+  async reload_keeps_it({ context }) {
+    const page = await open(context);
+    const id = await save(page);
+    assert.equal((await reached(page, id, DONE)).state, 'saved');
+    const before = await page.evaluate(() => window.practice.files().map(([n, b]) => [n, [...b]]));
+    await page.reload();
+    await page.evaluate(() => window.begin(0));
+    assert.deepEqual(await page.evaluate(() => window.practice.files().map(([n, b]) => [n, [...b]])), before, 'the same bytes');
+    assert.equal(await page.evaluate((i) => window.say(i).key, id), 'saved_in_browser');
+    // Nobody waits for the first one to finish: the second and third go into the same line.
+    const ids = [await save(page, { ...JOAO, name: 'Second' }), await save(page, { ...JOAO, name: 'Third', birthday: '', postcode: '', phone: '' })];
+    for (const i of ids) assert.equal((await reached(page, i, DONE)).state, 'saved');
+    assert.deepEqual((await kept(page)).names.slice(-3), ['SAMPLE, JOÃO', 'SECOND', 'THIRD']);
+    assert.equal((await database(page)).rev, 3);
+    await clean(page);
+  },
+
+  async storage_full_is_not_saved({ context, engine }) {
+    if (engine !== 'chromium') return 'only Chromium lets a test make the storage small';
+    // An empty database already counts as 74 KB. So here there is room for an entry of the line, but not for the book of 40 KB.
+    const page = await open(context, false);
+    const cdp = await context.newCDPSession(page);
+    await cdp.send('Storage.overrideQuotaForOrigin', { origin: new URL(site).origin, quotaSize: 90000 });
+    await page.evaluate(() => window.begin(0));
+    const id = await save(page);
+    const end = await reached(page, id, DONE);
+    assert.deepEqual([end.state, end.reason], ['set_aside', 'storage_full']);
+    assert.notEqual(await page.evaluate((i) => window.say(i).key, id), 'saved_in_browser');
+    assert.deepEqual(await kept(page).then(({ rows, stored }) => [rows, stored]), [START_ROWS, []]);
+    assert.deepEqual(await database(page).then(({ rev, receipts }) => [rev, receipts]), [0, 0]);
+    await clean(page);
+  },
+
+  async no_room_at_all_says_so({ context, engine }) {
+    if (engine !== 'chromium') return 'only Chromium lets a test make the storage small';
+    const page = await open(context, false);
+    const cdp = await context.newCDPSession(page);
+    await cdp.send('Storage.overrideQuotaForOrigin', { origin: new URL(site).origin, quotaSize: 50000 });
+    assert.equal(await page.evaluate(() => window.begin(0).then(() => 'opened', window.whyNot)), 'full');
+  },
+
+  async cut_during_save({ context }) {
+    const seen = new Set();
+    // Closed at many moments, the last ones around the write itself. Each round starts from an empty browser.
+    for (const [when, wait] of [['typing', 0], ['typing', 150], ['checking', 0], ...Array.from({ length: 12 }, (_, i) => ['checking', 60 + 25 * i])]) {
+      let page = await open(context);
+      const id = await save(page);
+      await reached(page, id, [when]);
+      await page.waitForTimeout(wait);
+      await page.close();
+      page = await open(context, false);
+      const { rev, states, receipts } = await database(page);
+      assert.equal(receipts, rev, 'a book without its receipt, or a receipt without its book');
+      assert.equal(states[0] === 'saved', rev === 1);
+      seen.add(rev);
+      await page.evaluate(() => window.begin(0));
+      if (rev === 0) assert.equal((await reached(page, id, DONE)).state, 'saved', 'it is typed again from the old book');
+      assert.deepEqual(await kept(page), { rows: START_ROWS + 1, stored: [id], names: (await kept(page)).names }, 'once, not twice');
+      await clean(page);
+      await page.evaluate(() => window.practice.clear());
+      await page.close();
+    }
+    assert.deepEqual([...seen].sort(), [0, 1], 'the cuts must fall on both sides of the write');
+    return 'cut 15 times';
+  },
+
+  async practice_never_sends({ context }) {
+    const page = await open(context);
+    const sent = [];
+    context.on('request', (r) => sent.push(`${r.method()} ${r.url()}`));
+    page.on('websocket', (w) => sent.push(`socket ${w.url()}`));
+    await page.evaluate(() => fetch('/control')); // the ear must hear something first
+    assert.equal(sent.length, 1);
+    await page.route('**/*', (route) => route.abort());
+    assert.equal((await reached(page, await save(page), DONE)).state, 'saved');
+    assert.deepEqual(sent.slice(1), [], 'not one request, so it also works when our site is gone');
+  },
+
+  async wrong_book_is_refused({ context }) {
+    const page = await open(context);
+    // A computer that gives back a wrong file. at = place in the new customer's row, or in the first customer's.
+    const bend = (at) => page.evaluate((place) => {
+      const old = Object.getOwnPropertyDescriptor(MessageEvent.prototype, 'data');
+      window.unbend = () => Object.defineProperty(MessageEvent.prototype, 'data', old);
+      window.bent = 0;
+      Object.defineProperty(MessageEvent.prototype, 'data', { ...old, get() {
+        const d = old.get.call(this);
+        const file = d?.t === 'done' && Array.isArray(d.result) && d.result.find(([n]) => n === 'CVBCLIEN.DBF')?.[1];
+        if (file && !this.bent) { this.bent = true; window.bent++; const head = file[8] | (file[9] << 8); const row = file[10] | (file[11] << 8); const n = file[4] | (file[5] << 8); file[head + (place === 'new' ? n - 1 : 0) * row + 8] ^= 1; }
+        return d;
+      } });
+    }, at);
+    for (const at of ['new', 'old']) {
+      await bend(at);
+      const end = await reached(page, await save(page), DONE);
+      assert.equal(end.state, 'set_aside', `a wrong byte in the ${at} row`);
+      assert.ok(await page.evaluate(() => window.bent) >= 2, 'the test must really change the file');
+      await page.evaluate(() => window.unbend());
+      assert.deepEqual(await database(page).then(({ rev, receipts }) => [rev, receipts]), [0, 0]);
+    }
+    assert.equal((await reached(page, await save(page), DONE)).state, 'saved', 'an honest computer still saves');
+    // Then somebody changes one byte of the kept book.
+    await page.evaluate(() => { window.practice.close(); return new Promise((done, fail) => {
+      const ask = indexedDB.open('1994:practice');
+      ask.onsuccess = () => {
+        const tx = ask.result.transaction('book', 'readwrite');
+        const store = tx.objectStore('book');
+        store.get('head').onsuccess = (e) => { const head = e.target.result; head.files.find(([n]) => n === 'CVBCLIEN.DBF')[1][400] ^= 1; store.put(head, 'head'); };
+        tx.oncomplete = () => { ask.result.close(); done(); };
+        tx.onabort = () => fail(tx.error);
+      };
+    }); });
+    assert.equal(await page.evaluate(() => window.begin(0).then(() => 'opened', window.whyNot)), 'damaged');
+    await page.evaluate(() => window.clearPractice());
+    await page.evaluate(() => window.begin(0));
+    assert.equal((await kept(page)).rows, START_ROWS);
+  },
+
+  async every_letter_goes_through({ context }) {
+    const page = await open(context);
+    const all = [...new Set((await page.evaluate(() => window.letters)).toUpperCase().replace(' ', ''))].join('');
+    for (let at = 0; at < all.length; at += 33) {
+      const name = `A${all.slice(at, at + 33)}`;
+      assert.equal((await reached(page, await save(page, { ...JOAO, name }), DONE)).state, 'saved', name);
+      assert.equal((await kept(page)).names.at(-1), name);
+    }
+    return `${all.length} letters`;
+  },
+
+  async second_tab_is_refused({ context }) {
+    const first = await open(context);
+    const second = await open(context, false);
+    assert.equal(await second.evaluate(() => window.begin(0).then(() => 'opened', window.whyNot)), 'open_elsewhere');
+    await first.close();
+    await second.waitForTimeout(200);
+    assert.equal(await second.evaluate(() => window.begin(0).then(() => 'opened', window.whyNot)), 'opened');
+  },
+};
+
+async function measure() {
+  const files = readdirSync(join(out, 'assets')).map((name) => [name, readFileSync(join(out, 'assets', name))]);
+  const { PRACTICE_BYTES } = { PRACTICE_BYTES: Number(/PRACTICE_BYTES = (\d+)/.exec(readFileSync(new URL('../../src/local/index.ts', import.meta.url), 'utf8'))[1]) };
+  let sum = 0;
+  for (const [name, raw] of files.filter(([n]) => ENGINE.test(`/${n}`) || n.startsWith('keep-'))) {
+    const sent = name.endsWith('.pack') ? raw.length : gzipSync(raw, { level: 6 }).length;
+    sum += sent;
+    console.log(String(statSync(join(out, 'assets', name)).size).padStart(9), String(sent).padStart(8), name);
+  }
+  console.log('download', sum, 'bytes with gzip, named', PRACTICE_BYTES);
+  assert.ok(Math.abs(sum - PRACTICE_BYTES) < 50000, 'the size on the button is wrong');
+  const middle = (list) => list.sort((a, b) => a - b)[list.length >> 1];
+  for (const engine of (process.env.ENGINES ?? 'chromium,firefox,webkit').split(',')) for (const slow of engine === 'chromium' ? [1, 4] : [1]) for (const pace of [0, 25]) {
+    const browser = await playwright[engine].launch();
+    const start = [];
+    const each = [];
+    let same;
+    for (let round = 0; round < 3; round++) {
+      const context = await browser.newContext();
+      const page = await context.newPage();
+      if (slow > 1) {
+        const cdp = await context.newCDPSession(page);
+        await cdp.send('Emulation.setCPUThrottlingRate', { rate: slow });
+      }
+      await page.goto(`${site}?plain`);
+      // The same sum in the page and in a worker says whether the slowing reaches both.
+      same = await page.evaluate(async () => {
+        const work = 'const t = performance.now(); let x = 0; for (let i = 0; i < 3e7; i++) x = (x * 31 + i) | 0; const ms = performance.now() - t;';
+        const here = new Function(`${work} return x === 1 ? 0 : ms;`)();
+        const there = await new Promise((done) => { new Worker(URL.createObjectURL(new Blob([`${work} postMessage(x === 1 ? 0 : ms)`]))).onmessage = (e) => done(e.data); });
+        return [here, there].map(Math.round);
+      });
+      start.push(await page.evaluate(async (p) => { const t = performance.now(); await window.begin(p); return performance.now() - t; }, pace));
+      for (let i = 0; i < 3; i++) {
+        const t = await page.evaluate(() => performance.now());
+        const end = await reached(page, await save(page), DONE);
+        assert.equal(end.state, 'saved');
+        each.push(await page.evaluate(() => performance.now()) - t);
+      }
+      await context.close();
+    }
+    console.log(engine, browser.version(), `cpu 1/${slow}`, `pace ${pace} ms`, 'start', Math.round(middle(start)), 'ms, save', Math.round(middle(each)), 'ms, slowest', Math.round(Math.max(...each)), 'ms; same sum in page and worker', same.join(' and '), 'ms');
+    await browser.close();
+  }
+}
+
+let bad = 0;
+if (process.argv.at(-1) === 'measure') await measure();
+else for (const engine of (process.env.ENGINES ?? 'chromium,firefox,webkit').split(',')) {
+  const browser = await playwright[engine].launch();
+  for (const [name, test] of Object.entries(tests)) {
+    if (process.env.ONLY && process.env.ONLY !== name) continue;
+    const context = await browser.newContext();
+    const start = Date.now();
+    try {
+      const note = await Promise.race([test({ context, engine }), new Promise((_, fail) => { setTimeout(() => fail(Error('took over 2 minutes')), 120000).unref(); })]);
+      console.log(note?.startsWith('only') ? 'SKIP' : 'pass', engine, name, `${Date.now() - start} ms`, note ?? '');
+    } catch (error) { bad++; console.log('FAIL', engine, name, error.message); }
+    await context.close();
+  }
+  await browser.close();
+}
+server.close();
+process.exit(bad ? 1 : 0);
