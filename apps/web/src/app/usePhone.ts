@@ -7,7 +7,6 @@ import { UNKNOWN, type Mine, type Session } from '../session';
 import type { Said } from '../words/use';
 import { nameOf } from '../words';
 import { checkAll, draftOf, EMPTY, isEmpty, ready, wordsOf, type Draft } from './entry';
-import { exampleFor } from './example';
 import { boxNow, jobOf, phasesOf, practising, settled, withAnswers, wordsBehind, type Line, type Now, type NowStore } from './now';
 import type { ProgramNamed } from './programs';
 import { fieldsFor, readerFor } from './reader';
@@ -154,7 +153,7 @@ export function usePhone({ store, now, session, line, practise, form, program, w
     },
     /** The same words for the shop that is here now. A record of the other shop is not here, so they are a new entry. */
     moveHere: () => setDraft(({ values, unsure }) => ({ values, unsure, shopId: here() })),
-    useExample: () => setDraft({ shopId: here(), values: exampleFor(form, fields, ++turn.current, reader), unsure: [] }),
+    useExample: () => void import('../phone/view/later').then(({ exampleFor }) => setDraft((was) => (isEmpty(was) ? { shopId: here(), values: exampleFor(form, fields, ++turn.current, reader), unsure: [] } : was))),
     another: () => fresh(),
     /** Opens one entry of this phone again, with its answer. */
     show: (jobId: string) => { setShown(jobId); setMoves((n) => n + 1); const old = now.mine.find((m) => m.id === jobId); if (old?.tried && !old.taken && !now.failed.has(jobId) && !shopEnded(now, old)) void run((l) => l.ask(jobId)); },

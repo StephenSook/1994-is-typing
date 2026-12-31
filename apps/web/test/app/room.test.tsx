@@ -141,10 +141,12 @@ describe('the page with its room', () => {
     const name = page.getByRole<HTMLInputElement>('textbox', { name: 'Name' });
     fireEvent.change(name, { target: { value: 'Ann' } });
     fireEvent.click(button('Counter bell'));
+    // The words of the example come a moment later, so a person can be faster.
+    await act(async () => undefined);
     expect(name).toHold('Ann');
     fireEvent.change(name, { target: { value: '' } });
     fireEvent.click(button('Counter bell'));
-    expect(name.value).not.toBe('');
+    await vi.waitFor(() => expect(name.value).not.toBe(''));
   });
 
   it('the third ring in a row gets an answer, and the clock says the time of the visitor', async () => {
@@ -178,7 +180,7 @@ describe('the page with its room', () => {
     await openPage();
     fireEvent.click(button('Desk'));
     fireEvent.click(page.getByRole('menuitem', { name: 'Counter bell' }));
-    expect(page.getByRole<HTMLInputElement>('textbox', { name: 'Name' }).value).not.toBe('');
+    await vi.waitFor(() => expect(page.getByRole<HTMLInputElement>('textbox', { name: 'Name' }).value).not.toBe(''));
   });
 
   it('night is kept for the next visit, and the lamp and the tape say the same', async () => {
