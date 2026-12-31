@@ -169,6 +169,7 @@ struct ProofView: View {
             Text(Words.boxesMatch(found: checks.right, total: checks.total)).font(.headline).foregroundStyle(Paint.text).padding(.top, 4)
             ForEach(receipt.fields, id: \.key) { card($0) }
           }
+          if let page = form.site?.proof { Link(Words.howKnow, destination: page).buttonStyle(QuietButton(wide: false)).accessibilityIdentifier("how-know") }
         }
         .padding(20)
       }
