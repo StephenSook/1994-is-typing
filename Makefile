@@ -8,6 +8,7 @@ guards:
 	python3 scripts/guards.py --selftest
 	python3 scripts/guards.py
 	python3 spikes/js-dos/build.py check
+	python3 crates/watch/pack.py check
 	python3 -B learn/test_fetch.py
 	python3 -B learn/test_private.py
 	python3 -B learn/test_share.py
@@ -50,4 +51,5 @@ spec:
 	./spec/check.sh
 
 sql:
+	@test -f tests/sql/run.sh || { echo "make sql needs tests/sql/run.sh from the backend builder" >&2; exit 1; }
 	./tests/sql/run.sh

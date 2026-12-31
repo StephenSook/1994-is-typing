@@ -74,7 +74,11 @@ def main(argv):
     cmd, rest = argv[0], argv[1:]
     if cmd == "ls":
         flag = rest[0] if rest else ""
-        me = git("config", "user.name").split()[0]
+        if flag == "--mine":
+            try:
+                me = git("config", "user.name").split()[0]
+            except (subprocess.CalledProcessError, IndexError):
+                sys.exit("--mine needs git config user.name")
         for _, head, c in rows(PLAN.read_text(encoding="utf-8")):
             state, owner = c[head.index("Status")], c[head.index("Owner")]
             if flag == "--mine" and me.lower() not in owner.lower():
