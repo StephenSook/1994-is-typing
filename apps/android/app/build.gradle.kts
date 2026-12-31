@@ -59,9 +59,13 @@ val oldScreenFiles = tasks.register<OldScreenFiles>("oldScreenFiles") {
 androidComponents { onVariants { v -> v.sources.assets?.addGeneratedSourceDirectory(oldScreenFiles, OldScreenFiles::to) } }
 
 val recorded = rootDir.resolve("../../packages/contract/recorded")
+// What happened, and what every client has to say then. The page and the iPhone answer the same files.
+val stories = rootDir.resolve("../../packages/contract/stories")
 tasks.withType<Test>().configureEach {
     inputs.dir(recorded)
     systemProperty("recorded", recorded.canonicalPath)
+    inputs.dir(stories)
+    systemProperty("stories", stories.canonicalPath)
     inputs.dir(rootDir.resolve("testshop"))
     systemProperty("testshop", rootDir.resolve("testshop").path)
     systemProperty("pictures", layout.buildDirectory.dir("pictures").get().asFile.path)

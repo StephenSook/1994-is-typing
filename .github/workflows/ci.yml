@@ -50,6 +50,9 @@ jobs:
           - { part: page 4 of 4, browsers: chromium, run: pnpm --filter e2e run e2e --project=e2e --shard=4/4 }
           - { part: slow computer, browsers: chromium, run: pnpm --filter e2e run e2e --project=alone --workers=1 }
           - { part: other browsers, browsers: firefox webkit, run: pnpm --filter e2e run e2e --project=firefox --project=firefox-no-graphics --project=webkit }
+          - { part: learner in chromium, browsers: chromium, run: pnpm --filter e2e run e2e --project=learn-chromium --workers=1 }
+          - { part: learner in firefox, browsers: firefox, run: pnpm --filter e2e run e2e --project=learn-firefox --workers=1 }
+          - { part: learner in webkit, browsers: webkit, run: pnpm --filter e2e run e2e --project=learn-webkit --workers=1 }
           - { part: practice copy in chromium, browsers: chromium, run: ENGINES=chromium node apps/web/test/local/browser.mjs }
           - { part: practice copy in firefox, browsers: firefox, run: ENGINES=firefox node apps/web/test/local/browser.mjs }
           - { part: practice copy in webkit, browsers: webkit, run: ENGINES=webkit node apps/web/test/local/browser.mjs }

@@ -91,3 +91,13 @@ export function phone({ computer = false } = {}) {
 }
 
 export const table = (jobs: JobInSnapshot[], headRev: number, eventNo = headRev): Bare => ({ t: 'snapshot', headRev, eventNo, power: 'on', paused: false, jobs });
+
+/** All rows of the line to a shop, as this browser keeps them. */
+export const rows = (shopId: string) => new Promise<string>((done) => {
+  const ask = indexedDB.open(`1994:outbox:${shopId}`);
+  ask.onsuccess = () => {
+    const tx = ask.result.transaction(['line', 'ids', 'failed']);
+    const all = ['line', 'ids', 'failed'].flatMap((s) => [tx.objectStore(s).getAll(), tx.objectStore(s).getAllKeys()]);
+    tx.oncomplete = () => { ask.result.close(); done(JSON.stringify(all.map((r) => r.result))); };
+  };
+});

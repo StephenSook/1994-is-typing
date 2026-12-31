@@ -1,0 +1,2045 @@
+[
+  {
+    "name": "a new customer",
+    "sent": {"kind": "add", "values": {"name": "ANN SAMPLE", "address": "RUA 1, N. 2-B", "postcode": "13010000", "state": "SP", "phone": "00195550101", "group": "N"}},
+    "job": {
+      "id": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+      "kind": "add",
+      "state": "saved",
+      "stateVersion": 4,
+      "receipt": {
+        "jobId": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+        "place": "cloud",
+        "kind": "add",
+        "rev": 8,
+        "device": "phone",
+        "file": "CVBCLIEN.DBF",
+        "rowsBefore": 22,
+        "rowsAfter": 23,
+        "ms": 7420,
+        "fields": [
+          {"key": "name", "asked": "ANN SAMPLE", "shown": "ANN SAMPLE", "found": "ANN SAMPLE"},
+          {"key": "address", "asked": "RUA 1, N. 2-B", "shown": "RUA 1, N. 2-B", "found": "RUA 1, N. 2-B"},
+          {"key": "postcode", "asked": "13010000", "shown": "13010000", "found": "13010000"},
+          {"key": "state", "asked": "SP", "shown": "SP", "found": "SP"},
+          {"key": "phone", "asked": "00195550101", "shown": "00195550101", "found": "00195550101"},
+          {"key": "group", "asked": "N", "shown": "N", "found": "N"}
+        ],
+        "hidden": false
+      }
+    },
+    "headRev": 8,
+    "saved": true,
+    "why": "Every box that was sent stands in the receipt as it was sent, in the file and on the screen, and there is one row more."
+  },
+  {
+    "name": "a change of a customer",
+    "sent": {
+      "kind": "edit",
+      "values": {"address": "RUA 9", "phone": ""},
+      "row": {"key": "23", "rowVersion": 2, "seenHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}
+    },
+    "job": {
+      "id": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+      "kind": "edit",
+      "state": "saved",
+      "stateVersion": 4,
+      "receipt": {
+        "jobId": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+        "place": "cloud",
+        "kind": "edit",
+        "rev": 8,
+        "device": "phone",
+        "file": "CVBCLIEN.DBF",
+        "rowsBefore": 23,
+        "rowsAfter": 23,
+        "ms": 7420,
+        "fields": [{"key": "address", "asked": "RUA 9", "shown": "RUA 9", "found": "RUA 9"}, {"key": "phone", "asked": "", "shown": "", "found": ""}],
+        "hidden": false
+      }
+    },
+    "headRev": 8,
+    "saved": true,
+    "why": "Only the changed boxes are sent. The emptied one is found empty, and no row is new."
+  },
+  {
+    "name": "an entry taken back",
+    "sent": {"kind": "undo", "values": {}},
+    "job": {
+      "id": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+      "kind": "undo",
+      "state": "saved",
+      "stateVersion": 4,
+      "receipt": {
+        "jobId": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+        "place": "cloud",
+        "kind": "undo",
+        "rev": 8,
+        "device": "phone",
+        "file": "CVBCLIEN.DBF",
+        "ms": 7420,
+        "fields": [],
+        "hidden": false
+      }
+    },
+    "headRev": 8,
+    "saved": true,
+    "why": "An undo has no boxes. Its own number, kind, place and revision are all there is to check."
+  },
+  {
+    "name": "the book went on",
+    "sent": {"kind": "add", "values": {"name": "ANN SAMPLE", "address": "RUA 1, N. 2-B", "postcode": "13010000", "state": "SP", "phone": "00195550101", "group": "N"}},
+    "job": {
+      "id": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+      "kind": "add",
+      "state": "saved",
+      "stateVersion": 4,
+      "receipt": {
+        "jobId": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+        "place": "cloud",
+        "kind": "add",
+        "rev": 8,
+        "device": "phone",
+        "file": "CVBCLIEN.DBF",
+        "rowsBefore": 22,
+        "rowsAfter": 23,
+        "ms": 7420,
+        "fields": [
+          {"key": "name", "asked": "ANN SAMPLE", "shown": "ANN SAMPLE", "found": "ANN SAMPLE"},
+          {"key": "address", "asked": "RUA 1, N. 2-B", "shown": "RUA 1, N. 2-B", "found": "RUA 1, N. 2-B"},
+          {"key": "postcode", "asked": "13010000", "shown": "13010000", "found": "13010000"},
+          {"key": "state", "asked": "SP", "shown": "SP", "found": "SP"},
+          {"key": "phone", "asked": "00195550101", "shown": "00195550101", "found": "00195550101"},
+          {"key": "group", "asked": "N", "shown": "N", "found": "N"}
+        ],
+        "hidden": false
+      }
+    },
+    "headRev": 40,
+    "saved": true,
+    "why": "Later changes of the book do not take this one back. Only a job state that says undone does."
+  },
+  {
+    "name": "a role that may not see the row counts",
+    "sent": {"kind": "add", "values": {"name": "ANN SAMPLE", "address": "RUA 1, N. 2-B", "postcode": "13010000", "state": "SP", "phone": "00195550101", "group": "N"}},
+    "job": {
+      "id": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+      "kind": "add",
+      "state": "saved",
+      "stateVersion": 4,
+      "receipt": {
+        "jobId": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+        "place": "cloud",
+        "kind": "add",
+        "rev": 8,
+        "device": "phone",
+        "file": "CVBCLIEN.DBF",
+        "ms": 7420,
+        "fields": [
+          {"key": "name", "asked": "ANN SAMPLE", "shown": "ANN SAMPLE", "found": "ANN SAMPLE"},
+          {"key": "address", "asked": "RUA 1, N. 2-B", "shown": "RUA 1, N. 2-B", "found": "RUA 1, N. 2-B"},
+          {"key": "postcode", "asked": "13010000", "shown": "13010000", "found": "13010000"},
+          {"key": "state", "asked": "SP", "shown": "SP", "found": "SP"},
+          {"key": "phone", "asked": "00195550101", "shown": "00195550101", "found": "00195550101"},
+          {"key": "group", "asked": "N", "shown": "N", "found": "N"}
+        ],
+        "hidden": false
+      }
+    },
+    "headRev": 8,
+    "saved": true,
+    "why": "A count that is not there says nothing against it."
+  },
+  {
+    "name": "the receipt of another job",
+    "sent": {"kind": "add", "values": {"name": "ANN SAMPLE", "address": "RUA 1, N. 2-B", "postcode": "13010000", "state": "SP", "phone": "00195550101", "group": "N"}},
+    "job": {
+      "id": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+      "kind": "add",
+      "state": "saved",
+      "stateVersion": 4,
+      "receipt": {
+        "jobId": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
+        "place": "cloud",
+        "kind": "add",
+        "rev": 8,
+        "device": "phone",
+        "file": "CVBCLIEN.DBF",
+        "rowsBefore": 22,
+        "rowsAfter": 23,
+        "ms": 7420,
+        "fields": [
+          {"key": "name", "asked": "ANN SAMPLE", "shown": "ANN SAMPLE", "found": "ANN SAMPLE"},
+          {"key": "address", "asked": "RUA 1, N. 2-B", "shown": "RUA 1, N. 2-B", "found": "RUA 1, N. 2-B"},
+          {"key": "postcode", "asked": "13010000", "shown": "13010000", "found": "13010000"},
+          {"key": "state", "asked": "SP", "shown": "SP", "found": "SP"},
+          {"key": "phone", "asked": "00195550101", "shown": "00195550101", "found": "00195550101"},
+          {"key": "group", "asked": "N", "shown": "N", "found": "N"}
+        ],
+        "hidden": false
+      }
+    },
+    "headRev": 8,
+    "saved": false,
+    "why": "It proves something about another entry."
+  },
+  {
+    "name": "the receipt of another kind",
+    "sent": {"kind": "add", "values": {"name": "ANN SAMPLE", "address": "RUA 1, N. 2-B", "postcode": "13010000", "state": "SP", "phone": "00195550101", "group": "N"}},
+    "job": {
+      "id": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+      "kind": "add",
+      "state": "saved",
+      "stateVersion": 4,
+      "receipt": {
+        "jobId": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+        "place": "cloud",
+        "kind": "edit",
+        "rev": 8,
+        "device": "phone",
+        "file": "CVBCLIEN.DBF",
+        "rowsBefore": 23,
+        "rowsAfter": 23,
+        "ms": 7420,
+        "fields": [
+          {"key": "name", "asked": "ANN SAMPLE", "shown": "ANN SAMPLE", "found": "ANN SAMPLE"},
+          {"key": "address", "asked": "RUA 1, N. 2-B", "shown": "RUA 1, N. 2-B", "found": "RUA 1, N. 2-B"},
+          {"key": "postcode", "asked": "13010000", "shown": "13010000", "found": "13010000"},
+          {"key": "state", "asked": "SP", "shown": "SP", "found": "SP"},
+          {"key": "phone", "asked": "00195550101", "shown": "00195550101", "found": "00195550101"},
+          {"key": "group", "asked": "N", "shown": "N", "found": "N"}
+        ],
+        "hidden": false
+      }
+    },
+    "headRev": 8,
+    "saved": false,
+    "why": "The job is a new customer and the receipt is of a change."
+  },
+  {
+    "name": "a job of another kind than the one that was sent",
+    "sent": {
+      "kind": "edit",
+      "values": {"address": "RUA 9", "phone": ""},
+      "row": {"key": "23", "rowVersion": 2, "seenHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}
+    },
+    "job": {
+      "id": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+      "kind": "add",
+      "state": "saved",
+      "stateVersion": 4,
+      "receipt": {
+        "jobId": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+        "place": "cloud",
+        "kind": "add",
+        "rev": 8,
+        "device": "phone",
+        "file": "CVBCLIEN.DBF",
+        "rowsBefore": 22,
+        "rowsAfter": 23,
+        "ms": 7420,
+        "fields": [{"key": "address", "asked": "RUA 9", "shown": "RUA 9", "found": "RUA 9"}, {"key": "phone", "asked": "", "shown": "", "found": ""}],
+        "hidden": false
+      }
+    },
+    "headRev": 8,
+    "saved": false,
+    "why": "This device sent a change under this number, and job and receipt speak of a new customer."
+  },
+  {
+    "name": "a receipt of the practice copy",
+    "sent": {"kind": "add", "values": {"name": "ANN SAMPLE", "address": "RUA 1, N. 2-B", "postcode": "13010000", "state": "SP", "phone": "00195550101", "group": "N"}},
+    "job": {
+      "id": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+      "kind": "add",
+      "state": "saved",
+      "stateVersion": 4,
+      "receipt": {
+        "jobId": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+        "place": "practice",
+        "kind": "add",
+        "rev": 8,
+        "device": "phone",
+        "file": "CVBCLIEN.DBF",
+        "rowsBefore": 22,
+        "rowsAfter": 23,
+        "ms": 7420,
+        "fields": [
+          {"key": "name", "asked": "ANN SAMPLE", "shown": "ANN SAMPLE", "found": "ANN SAMPLE"},
+          {"key": "address", "asked": "RUA 1, N. 2-B", "shown": "RUA 1, N. 2-B", "found": "RUA 1, N. 2-B"},
+          {"key": "postcode", "asked": "13010000", "shown": "13010000", "found": "13010000"},
+          {"key": "state", "asked": "SP", "shown": "SP", "found": "SP"},
+          {"key": "phone", "asked": "00195550101", "shown": "00195550101", "found": "00195550101"},
+          {"key": "group", "asked": "N", "shown": "N", "found": "N"}
+        ],
+        "hidden": false
+      }
+    },
+    "headRev": 8,
+    "saved": false,
+    "why": "It was typed in a browser and not in this shop."
+  },
+  {
+    "name": "a receipt of the shop's own old computer",
+    "sent": {"kind": "add", "values": {"name": "ANN SAMPLE", "address": "RUA 1, N. 2-B", "postcode": "13010000", "state": "SP", "phone": "00195550101", "group": "N"}},
+    "job": {
+      "id": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+      "kind": "add",
+      "state": "saved",
+      "stateVersion": 4,
+      "receipt": {
+        "jobId": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+        "place": "old_pc",
+        "kind": "add",
+        "rev": 8,
+        "device": "phone",
+        "file": "CVBCLIEN.DBF",
+        "rowsBefore": 22,
+        "rowsAfter": 23,
+        "ms": 7420,
+        "fields": [
+          {"key": "name", "asked": "ANN SAMPLE", "shown": "ANN SAMPLE", "found": "ANN SAMPLE"},
+          {"key": "address", "asked": "RUA 1, N. 2-B", "shown": "RUA 1, N. 2-B", "found": "RUA 1, N. 2-B"},
+          {"key": "postcode", "asked": "13010000", "shown": "13010000", "found": "13010000"},
+          {"key": "state", "asked": "SP", "shown": "SP", "found": "SP"},
+          {"key": "phone", "asked": "00195550101", "shown": "00195550101", "found": "00195550101"},
+          {"key": "group", "asked": "N", "shown": "N", "found": "N"}
+        ],
+        "hidden": false
+      }
+    },
+    "headRev": 8,
+    "saved": false,
+    "why": "It was typed in another place than the one this entry was sent to."
+  },
+  {
+    "name": "a revision that this device has not heard of",
+    "sent": {"kind": "add", "values": {"name": "ANN SAMPLE", "address": "RUA 1, N. 2-B", "postcode": "13010000", "state": "SP", "phone": "00195550101", "group": "N"}},
+    "job": {
+      "id": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+      "kind": "add",
+      "state": "saved",
+      "stateVersion": 4,
+      "receipt": {
+        "jobId": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+        "place": "cloud",
+        "kind": "add",
+        "rev": 9,
+        "device": "phone",
+        "file": "CVBCLIEN.DBF",
+        "rowsBefore": 22,
+        "rowsAfter": 23,
+        "ms": 7420,
+        "fields": [
+          {"key": "name", "asked": "ANN SAMPLE", "shown": "ANN SAMPLE", "found": "ANN SAMPLE"},
+          {"key": "address", "asked": "RUA 1, N. 2-B", "shown": "RUA 1, N. 2-B", "found": "RUA 1, N. 2-B"},
+          {"key": "postcode", "asked": "13010000", "shown": "13010000", "found": "13010000"},
+          {"key": "state", "asked": "SP", "shown": "SP", "found": "SP"},
+          {"key": "phone", "asked": "00195550101", "shown": "00195550101", "found": "00195550101"},
+          {"key": "group", "asked": "N", "shown": "N", "found": "N"}
+        ],
+        "hidden": false
+      }
+    },
+    "headRev": 8,
+    "saved": false,
+    "why": "The receipt is from after the newest book this device knows. It has to ask for the new picture first."
+  },
+  {
+    "name": "the receipt of a job that was taken back",
+    "sent": {"kind": "add", "values": {"name": "ANN SAMPLE", "address": "RUA 1, N. 2-B", "postcode": "13010000", "state": "SP", "phone": "00195550101", "group": "N"}},
+    "job": {
+      "id": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+      "kind": "add",
+      "state": "undone",
+      "stateVersion": 4,
+      "receipt": {
+        "jobId": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+        "place": "cloud",
+        "kind": "add",
+        "rev": 8,
+        "device": "phone",
+        "file": "CVBCLIEN.DBF",
+        "rowsBefore": 22,
+        "rowsAfter": 23,
+        "ms": 7420,
+        "fields": [
+          {"key": "name", "asked": "ANN SAMPLE", "shown": "ANN SAMPLE", "found": "ANN SAMPLE"},
+          {"key": "address", "asked": "RUA 1, N. 2-B", "shown": "RUA 1, N. 2-B", "found": "RUA 1, N. 2-B"},
+          {"key": "postcode", "asked": "13010000", "shown": "13010000", "found": "13010000"},
+          {"key": "state", "asked": "SP", "shown": "SP", "found": "SP"},
+          {"key": "phone", "asked": "00195550101", "shown": "00195550101", "found": "00195550101"},
+          {"key": "group", "asked": "N", "shown": "N", "found": "N"}
+        ],
+        "hidden": false
+      }
+    },
+    "headRev": 8,
+    "saved": false,
+    "why": "The receipt was true once. The state of the job is the newer word."
+  },
+  {
+    "name": "the receipt of a job that is still being checked",
+    "sent": {"kind": "add", "values": {"name": "ANN SAMPLE", "address": "RUA 1, N. 2-B", "postcode": "13010000", "state": "SP", "phone": "00195550101", "group": "N"}},
+    "job": {
+      "id": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+      "kind": "add",
+      "state": "checking",
+      "stateVersion": 4,
+      "receipt": {
+        "jobId": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+        "place": "cloud",
+        "kind": "add",
+        "rev": 8,
+        "device": "phone",
+        "file": "CVBCLIEN.DBF",
+        "rowsBefore": 22,
+        "rowsAfter": 23,
+        "ms": 7420,
+        "fields": [
+          {"key": "name", "asked": "ANN SAMPLE", "shown": "ANN SAMPLE", "found": "ANN SAMPLE"},
+          {"key": "address", "asked": "RUA 1, N. 2-B", "shown": "RUA 1, N. 2-B", "found": "RUA 1, N. 2-B"},
+          {"key": "postcode", "asked": "13010000", "shown": "13010000", "found": "13010000"},
+          {"key": "state", "asked": "SP", "shown": "SP", "found": "SP"},
+          {"key": "phone", "asked": "00195550101", "shown": "00195550101", "found": "00195550101"},
+          {"key": "group", "asked": "N", "shown": "N", "found": "N"}
+        ],
+        "hidden": false
+      }
+    },
+    "headRev": 8,
+    "saved": false,
+    "why": "Only the state saved can be Saved."
+  },
+  {
+    "name": "a box that was sent has no find in the file",
+    "sent": {"kind": "add", "values": {"name": "ANN SAMPLE", "address": "RUA 1, N. 2-B", "postcode": "13010000", "state": "SP", "phone": "00195550101", "group": "N"}},
+    "job": {
+      "id": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+      "kind": "add",
+      "state": "saved",
+      "stateVersion": 4,
+      "receipt": {
+        "jobId": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+        "place": "cloud",
+        "kind": "add",
+        "rev": 8,
+        "device": "phone",
+        "file": "CVBCLIEN.DBF",
+        "rowsBefore": 22,
+        "rowsAfter": 23,
+        "ms": 7420,
+        "fields": [
+          {"key": "name", "asked": "ANN SAMPLE", "shown": "ANN SAMPLE"},
+          {"key": "address", "asked": "RUA 1, N. 2-B", "shown": "RUA 1, N. 2-B", "found": "RUA 1, N. 2-B"},
+          {"key": "postcode", "asked": "13010000", "shown": "13010000", "found": "13010000"},
+          {"key": "state", "asked": "SP", "shown": "SP", "found": "SP"},
+          {"key": "phone", "asked": "00195550101", "shown": "00195550101", "found": "00195550101"},
+          {"key": "group", "asked": "N", "shown": "N", "found": "N"}
+        ],
+        "hidden": false
+      }
+    },
+    "headRev": 8,
+    "saved": false,
+    "why": "Nobody looked for it in the file, so nobody knows."
+  },
+  {
+    "name": "a box that was sent has no picture",
+    "sent": {"kind": "add", "values": {"name": "ANN SAMPLE", "address": "RUA 1, N. 2-B", "postcode": "13010000", "state": "SP", "phone": "00195550101", "group": "N"}},
+    "job": {
+      "id": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+      "kind": "add",
+      "state": "saved",
+      "stateVersion": 4,
+      "receipt": {
+        "jobId": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+        "place": "cloud",
+        "kind": "add",
+        "rev": 8,
+        "device": "phone",
+        "file": "CVBCLIEN.DBF",
+        "rowsBefore": 22,
+        "rowsAfter": 23,
+        "ms": 7420,
+        "fields": [
+          {"key": "name", "asked": "ANN SAMPLE", "found": "ANN SAMPLE"},
+          {"key": "address", "asked": "RUA 1, N. 2-B", "shown": "RUA 1, N. 2-B", "found": "RUA 1, N. 2-B"},
+          {"key": "postcode", "asked": "13010000", "shown": "13010000", "found": "13010000"},
+          {"key": "state", "asked": "SP", "shown": "SP", "found": "SP"},
+          {"key": "phone", "asked": "00195550101", "shown": "00195550101", "found": "00195550101"},
+          {"key": "group", "asked": "N", "shown": "N", "found": "N"}
+        ],
+        "hidden": false
+      }
+    },
+    "headRev": 8,
+    "saved": false,
+    "why": "The screen is evidence for this box, and the receipt has none."
+  },
+  {
+    "name": "a box that was sent was never asked for",
+    "sent": {"kind": "add", "values": {"name": "ANN SAMPLE", "address": "RUA 1, N. 2-B", "postcode": "13010000", "state": "SP", "phone": "00195550101", "group": "N"}},
+    "job": {
+      "id": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+      "kind": "add",
+      "state": "saved",
+      "stateVersion": 4,
+      "receipt": {
+        "jobId": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+        "place": "cloud",
+        "kind": "add",
+        "rev": 8,
+        "device": "phone",
+        "file": "CVBCLIEN.DBF",
+        "rowsBefore": 22,
+        "rowsAfter": 23,
+        "ms": 7420,
+        "fields": [
+          {"key": "name", "shown": "ANN SAMPLE", "found": "ANN SAMPLE"},
+          {"key": "address", "asked": "RUA 1, N. 2-B", "shown": "RUA 1, N. 2-B", "found": "RUA 1, N. 2-B"},
+          {"key": "postcode", "asked": "13010000", "shown": "13010000", "found": "13010000"},
+          {"key": "state", "asked": "SP", "shown": "SP", "found": "SP"},
+          {"key": "phone", "asked": "00195550101", "shown": "00195550101", "found": "00195550101"},
+          {"key": "group", "asked": "N", "shown": "N", "found": "N"}
+        ],
+        "hidden": false
+      }
+    },
+    "headRev": 8,
+    "saved": false,
+    "why": "Without the words that were typed there is nothing to compare."
+  },
+  {
+    "name": "a box that was sent is not in the receipt",
+    "sent": {"kind": "add", "values": {"name": "ANN SAMPLE", "address": "RUA 1, N. 2-B", "postcode": "13010000", "state": "SP", "phone": "00195550101", "group": "N"}},
+    "job": {
+      "id": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+      "kind": "add",
+      "state": "saved",
+      "stateVersion": 4,
+      "receipt": {
+        "jobId": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+        "place": "cloud",
+        "kind": "add",
+        "rev": 8,
+        "device": "phone",
+        "file": "CVBCLIEN.DBF",
+        "rowsBefore": 22,
+        "rowsAfter": 23,
+        "ms": 7420,
+        "fields": [
+          {"key": "name", "asked": "ANN SAMPLE", "shown": "ANN SAMPLE", "found": "ANN SAMPLE"},
+          {"key": "postcode", "asked": "13010000", "shown": "13010000", "found": "13010000"},
+          {"key": "state", "asked": "SP", "shown": "SP", "found": "SP"},
+          {"key": "phone", "asked": "00195550101", "shown": "00195550101", "found": "00195550101"},
+          {"key": "group", "asked": "N", "shown": "N", "found": "N"}
+        ],
+        "hidden": false
+      }
+    },
+    "headRev": 8,
+    "saved": false,
+    "why": "One box without a word is enough."
+  },
+  {
+    "name": "no box at all",
+    "sent": {"kind": "add", "values": {"name": "ANN SAMPLE", "address": "RUA 1, N. 2-B", "postcode": "13010000", "state": "SP", "phone": "00195550101", "group": "N"}},
+    "job": {
+      "id": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+      "kind": "add",
+      "state": "saved",
+      "stateVersion": 4,
+      "receipt": {
+        "jobId": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+        "place": "cloud",
+        "kind": "add",
+        "rev": 8,
+        "device": "phone",
+        "file": "CVBCLIEN.DBF",
+        "rowsBefore": 22,
+        "rowsAfter": 23,
+        "ms": 7420,
+        "fields": [],
+        "hidden": false
+      }
+    },
+    "headRev": 8,
+    "saved": false,
+    "why": "A receipt without boxes proves nothing about the words."
+  },
+  {
+    "name": "hidden, and only the request is left",
+    "sent": {"kind": "add", "values": {"name": "ANN SAMPLE", "address": "RUA 1, N. 2-B", "postcode": "13010000", "state": "SP", "phone": "00195550101", "group": "N"}},
+    "job": {
+      "id": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+      "kind": "add",
+      "state": "saved",
+      "stateVersion": 4,
+      "receipt": {
+        "jobId": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+        "place": "cloud",
+        "kind": "add",
+        "rev": 8,
+        "device": "phone",
+        "file": "CVBCLIEN.DBF",
+        "rowsBefore": 22,
+        "rowsAfter": 23,
+        "ms": 7420,
+        "fields": [
+          {"key": "name", "asked": "ANN SAMPLE"},
+          {"key": "address", "asked": "RUA 1, N. 2-B"},
+          {"key": "postcode", "asked": "13010000"},
+          {"key": "state", "asked": "SP"},
+          {"key": "phone", "asked": "00195550101"},
+          {"key": "group", "asked": "N"}
+        ],
+        "hidden": true
+      }
+    },
+    "headRev": 8,
+    "saved": false,
+    "why": "hidden can only take out what this device did not send itself. Its own words need the whole evidence."
+  },
+  {
+    "name": "hidden, and one sent box has no find",
+    "sent": {"kind": "add", "values": {"name": "ANN SAMPLE", "address": "RUA 1, N. 2-B", "postcode": "13010000", "state": "SP", "phone": "00195550101", "group": "N"}},
+    "job": {
+      "id": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+      "kind": "add",
+      "state": "saved",
+      "stateVersion": 4,
+      "receipt": {
+        "jobId": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+        "place": "cloud",
+        "kind": "add",
+        "rev": 8,
+        "device": "phone",
+        "file": "CVBCLIEN.DBF",
+        "rowsBefore": 22,
+        "rowsAfter": 23,
+        "ms": 7420,
+        "fields": [
+          {"key": "name", "asked": "ANN SAMPLE", "shown": "ANN SAMPLE", "found": "ANN SAMPLE"},
+          {"key": "address", "asked": "RUA 1, N. 2-B", "shown": "RUA 1, N. 2-B", "found": "RUA 1, N. 2-B"},
+          {"key": "postcode", "asked": "13010000", "shown": "13010000", "found": "13010000"},
+          {"key": "state", "asked": "SP", "shown": "SP", "found": "SP"},
+          {"key": "phone", "asked": "00195550101", "shown": "00195550101"},
+          {"key": "group", "asked": "N", "shown": "N", "found": "N"}
+        ],
+        "hidden": true
+      }
+    },
+    "headRev": 8,
+    "saved": false,
+    "why": "The same for one box."
+  },
+  {
+    "name": "hidden, and one sent box has no picture",
+    "sent": {"kind": "add", "values": {"name": "ANN SAMPLE", "address": "RUA 1, N. 2-B", "postcode": "13010000", "state": "SP", "phone": "00195550101", "group": "N"}},
+    "job": {
+      "id": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+      "kind": "add",
+      "state": "saved",
+      "stateVersion": 4,
+      "receipt": {
+        "jobId": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+        "place": "cloud",
+        "kind": "add",
+        "rev": 8,
+        "device": "phone",
+        "file": "CVBCLIEN.DBF",
+        "rowsBefore": 22,
+        "rowsAfter": 23,
+        "ms": 7420,
+        "fields": [
+          {"key": "name", "asked": "ANN SAMPLE", "shown": "ANN SAMPLE", "found": "ANN SAMPLE"},
+          {"key": "address", "asked": "RUA 1, N. 2-B", "shown": "RUA 1, N. 2-B", "found": "RUA 1, N. 2-B"},
+          {"key": "postcode", "asked": "13010000", "shown": "13010000", "found": "13010000"},
+          {"key": "state", "asked": "SP", "shown": "SP", "found": "SP"},
+          {"key": "phone", "asked": "00195550101", "found": "00195550101"},
+          {"key": "group", "asked": "N", "shown": "N", "found": "N"}
+        ],
+        "hidden": true
+      }
+    },
+    "headRev": 8,
+    "saved": false,
+    "why": "The same for the screen."
+  },
+  {
+    "name": "hidden, and one sent box is left out",
+    "sent": {"kind": "add", "values": {"name": "ANN SAMPLE", "address": "RUA 1, N. 2-B", "postcode": "13010000", "state": "SP", "phone": "00195550101", "group": "N"}},
+    "job": {
+      "id": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+      "kind": "add",
+      "state": "saved",
+      "stateVersion": 4,
+      "receipt": {
+        "jobId": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+        "place": "cloud",
+        "kind": "add",
+        "rev": 8,
+        "device": "phone",
+        "file": "CVBCLIEN.DBF",
+        "rowsBefore": 22,
+        "rowsAfter": 23,
+        "ms": 7420,
+        "fields": [
+          {"key": "name", "asked": "ANN SAMPLE", "shown": "ANN SAMPLE", "found": "ANN SAMPLE"},
+          {"key": "address", "asked": "RUA 1, N. 2-B", "shown": "RUA 1, N. 2-B", "found": "RUA 1, N. 2-B"},
+          {"key": "postcode", "asked": "13010000", "shown": "13010000", "found": "13010000"},
+          {"key": "state", "asked": "SP", "shown": "SP", "found": "SP"},
+          {"key": "group", "asked": "N", "shown": "N", "found": "N"}
+        ],
+        "hidden": true
+      }
+    },
+    "headRev": 8,
+    "saved": false,
+    "why": "The device sent it, so nothing about it is a secret from the device."
+  },
+  {
+    "name": "hidden, and all sent boxes are there",
+    "sent": {"kind": "add", "values": {"name": "ANN SAMPLE", "address": "RUA 1, N. 2-B", "postcode": "13010000", "state": "SP", "phone": "00195550101", "group": "N"}},
+    "job": {
+      "id": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+      "kind": "add",
+      "state": "saved",
+      "stateVersion": 4,
+      "receipt": {
+        "jobId": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+        "place": "cloud",
+        "kind": "add",
+        "rev": 8,
+        "device": "phone",
+        "file": "CVBCLIEN.DBF",
+        "rowsBefore": 22,
+        "rowsAfter": 23,
+        "ms": 7420,
+        "fields": [
+          {"key": "name", "asked": "ANN SAMPLE", "shown": "ANN SAMPLE", "found": "ANN SAMPLE"},
+          {"key": "address", "asked": "RUA 1, N. 2-B", "shown": "RUA 1, N. 2-B", "found": "RUA 1, N. 2-B"},
+          {"key": "postcode", "asked": "13010000", "shown": "13010000", "found": "13010000"},
+          {"key": "state", "asked": "SP", "shown": "SP", "found": "SP"},
+          {"key": "phone", "asked": "00195550101", "shown": "00195550101", "found": "00195550101"},
+          {"key": "group", "asked": "N", "shown": "N", "found": "N"}
+        ],
+        "hidden": true
+      }
+    },
+    "headRev": 8,
+    "saved": true,
+    "why": "What was taken out is about other boxes."
+  },
+  {
+    "name": "the screen cannot show this box",
+    "sent": {"kind": "add", "values": {"name": "ANN SAMPLE", "address": "RUA 1, N. 2-B", "postcode": "13010000", "state": "SP", "phone": "00195550101", "group": "N"}},
+    "job": {
+      "id": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+      "kind": "add",
+      "state": "saved",
+      "stateVersion": 4,
+      "receipt": {
+        "jobId": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+        "place": "cloud",
+        "kind": "add",
+        "rev": 8,
+        "device": "phone",
+        "file": "CVBCLIEN.DBF",
+        "rowsBefore": 22,
+        "rowsAfter": 23,
+        "ms": 7420,
+        "fields": [
+          {"key": "name", "asked": "ANN SAMPLE", "shown": "ANN SAMPLE", "found": "ANN SAMPLE"},
+          {"key": "address", "asked": "RUA 1, N. 2-B", "shown": "RUA 1, N. 2-B", "found": "RUA 1, N. 2-B"},
+          {"key": "postcode", "asked": "13010000", "shown": "13010000", "found": "13010000"},
+          {"key": "state", "asked": "SP", "shown": "SP", "found": "SP"},
+          {"key": "phone", "asked": "00195550101", "shown": "00195550101", "found": "00195550101"},
+          {"key": "group", "asked": "N", "found": "N", "notSeenOnScreen": true}
+        ],
+        "hidden": false
+      }
+    },
+    "headRev": 8,
+    "saved": true,
+    "why": "The receipt says so with notSeenOnScreen. The file is still asked."
+  },
+  {
+    "name": "the screen cannot show this box, and an empty text stands there",
+    "sent": {"kind": "add", "values": {"name": "ANN SAMPLE", "address": "RUA 1, N. 2-B", "postcode": "13010000", "state": "SP", "phone": "00195550101", "group": "N"}},
+    "job": {
+      "id": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+      "kind": "add",
+      "state": "saved",
+      "stateVersion": 4,
+      "receipt": {
+        "jobId": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+        "place": "cloud",
+        "kind": "add",
+        "rev": 8,
+        "device": "phone",
+        "file": "CVBCLIEN.DBF",
+        "rowsBefore": 22,
+        "rowsAfter": 23,
+        "ms": 7420,
+        "fields": [
+          {"key": "name", "asked": "ANN SAMPLE", "shown": "ANN SAMPLE", "found": "ANN SAMPLE"},
+          {"key": "address", "asked": "RUA 1, N. 2-B", "shown": "RUA 1, N. 2-B", "found": "RUA 1, N. 2-B"},
+          {"key": "postcode", "asked": "13010000", "shown": "13010000", "found": "13010000"},
+          {"key": "state", "asked": "SP", "shown": "SP", "found": "SP"},
+          {"key": "phone", "asked": "00195550101", "shown": "00195550101", "found": "00195550101"},
+          {"key": "group", "asked": "N", "shown": "", "found": "N", "notSeenOnScreen": true}
+        ],
+        "hidden": false
+      }
+    },
+    "headRev": 8,
+    "saved": true,
+    "why": "What the screen says of such a box is no evidence, for or against."
+  },
+  {
+    "name": "the screen cannot show this box, and the file has something else",
+    "sent": {"kind": "add", "values": {"name": "ANN SAMPLE", "address": "RUA 1, N. 2-B", "postcode": "13010000", "state": "SP", "phone": "00195550101", "group": "N"}},
+    "job": {
+      "id": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+      "kind": "add",
+      "state": "saved",
+      "stateVersion": 4,
+      "receipt": {
+        "jobId": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+        "place": "cloud",
+        "kind": "add",
+        "rev": 8,
+        "device": "phone",
+        "file": "CVBCLIEN.DBF",
+        "rowsBefore": 22,
+        "rowsAfter": 23,
+        "ms": 7420,
+        "fields": [
+          {"key": "name", "asked": "ANN SAMPLE", "shown": "ANN SAMPLE", "found": "ANN SAMPLE"},
+          {"key": "address", "asked": "RUA 1, N. 2-B", "shown": "RUA 1, N. 2-B", "found": "RUA 1, N. 2-B"},
+          {"key": "postcode", "asked": "13010000", "shown": "13010000", "found": "13010000"},
+          {"key": "state", "asked": "SP", "shown": "SP", "found": "SP"},
+          {"key": "phone", "asked": "00195550101", "shown": "00195550101", "found": "00195550101"},
+          {"key": "group", "asked": "N", "found": "S", "notSeenOnScreen": true}
+        ],
+        "hidden": false
+      }
+    },
+    "headRev": 8,
+    "saved": false,
+    "why": "The file is evidence for every box."
+  },
+  {
+    "name": "the file has another name",
+    "sent": {"kind": "add", "values": {"name": "ANN SAMPLE", "address": "RUA 1, N. 2-B", "postcode": "13010000", "state": "SP", "phone": "00195550101", "group": "N"}},
+    "job": {
+      "id": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+      "kind": "add",
+      "state": "saved",
+      "stateVersion": 4,
+      "receipt": {
+        "jobId": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+        "place": "cloud",
+        "kind": "add",
+        "rev": 8,
+        "device": "phone",
+        "file": "CVBCLIEN.DBF",
+        "rowsBefore": 22,
+        "rowsAfter": 23,
+        "ms": 7420,
+        "fields": [
+          {"key": "name", "asked": "ANN SAMPLE", "shown": "ANN SAMPLE", "found": "ANN SAMPLES"},
+          {"key": "address", "asked": "RUA 1, N. 2-B", "shown": "RUA 1, N. 2-B", "found": "RUA 1, N. 2-B"},
+          {"key": "postcode", "asked": "13010000", "shown": "13010000", "found": "13010000"},
+          {"key": "state", "asked": "SP", "shown": "SP", "found": "SP"},
+          {"key": "phone", "asked": "00195550101", "shown": "00195550101", "found": "00195550101"},
+          {"key": "group", "asked": "N", "shown": "N", "found": "N"}
+        ],
+        "hidden": false
+      }
+    },
+    "headRev": 8,
+    "saved": false,
+    "why": "Found is not what was asked for."
+  },
+  {
+    "name": "the screen has another name",
+    "sent": {"kind": "add", "values": {"name": "ANN SAMPLE", "address": "RUA 1, N. 2-B", "postcode": "13010000", "state": "SP", "phone": "00195550101", "group": "N"}},
+    "job": {
+      "id": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+      "kind": "add",
+      "state": "saved",
+      "stateVersion": 4,
+      "receipt": {
+        "jobId": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+        "place": "cloud",
+        "kind": "add",
+        "rev": 8,
+        "device": "phone",
+        "file": "CVBCLIEN.DBF",
+        "rowsBefore": 22,
+        "rowsAfter": 23,
+        "ms": 7420,
+        "fields": [
+          {"key": "name", "asked": "ANN SAMPLE", "shown": "ANN SAMPLES", "found": "ANN SAMPLE"},
+          {"key": "address", "asked": "RUA 1, N. 2-B", "shown": "RUA 1, N. 2-B", "found": "RUA 1, N. 2-B"},
+          {"key": "postcode", "asked": "13010000", "shown": "13010000", "found": "13010000"},
+          {"key": "state", "asked": "SP", "shown": "SP", "found": "SP"},
+          {"key": "phone", "asked": "00195550101", "shown": "00195550101", "found": "00195550101"},
+          {"key": "group", "asked": "N", "shown": "N", "found": "N"}
+        ],
+        "hidden": false
+      }
+    },
+    "headRev": 8,
+    "saved": false,
+    "why": "Shown is not what was asked for."
+  },
+  {
+    "name": "another name was asked for",
+    "sent": {"kind": "add", "values": {"name": "ANN SAMPLE", "address": "RUA 1, N. 2-B", "postcode": "13010000", "state": "SP", "phone": "00195550101", "group": "N"}},
+    "job": {
+      "id": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+      "kind": "add",
+      "state": "saved",
+      "stateVersion": 4,
+      "receipt": {
+        "jobId": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+        "place": "cloud",
+        "kind": "add",
+        "rev": 8,
+        "device": "phone",
+        "file": "CVBCLIEN.DBF",
+        "rowsBefore": 22,
+        "rowsAfter": 23,
+        "ms": 7420,
+        "fields": [
+          {"key": "name", "asked": "BOB", "shown": "BOB", "found": "BOB"},
+          {"key": "address", "asked": "RUA 1, N. 2-B", "shown": "RUA 1, N. 2-B", "found": "RUA 1, N. 2-B"},
+          {"key": "postcode", "asked": "13010000", "shown": "13010000", "found": "13010000"},
+          {"key": "state", "asked": "SP", "shown": "SP", "found": "SP"},
+          {"key": "phone", "asked": "00195550101", "shown": "00195550101", "found": "00195550101"},
+          {"key": "group", "asked": "N", "shown": "N", "found": "N"}
+        ],
+        "hidden": false
+      }
+    },
+    "headRev": 8,
+    "saved": false,
+    "why": "The receipt agrees with itself, and it is about somebody else."
+  },
+  {
+    "name": "another name was asked for, and something is hidden",
+    "sent": {"kind": "add", "values": {"name": "ANN SAMPLE", "address": "RUA 1, N. 2-B", "postcode": "13010000", "state": "SP", "phone": "00195550101", "group": "N"}},
+    "job": {
+      "id": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+      "kind": "add",
+      "state": "saved",
+      "stateVersion": 4,
+      "receipt": {
+        "jobId": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+        "place": "cloud",
+        "kind": "add",
+        "rev": 8,
+        "device": "phone",
+        "file": "CVBCLIEN.DBF",
+        "rowsBefore": 22,
+        "rowsAfter": 23,
+        "ms": 7420,
+        "fields": [
+          {"key": "name", "asked": "BOB", "shown": "BOB", "found": "BOB"},
+          {"key": "address", "asked": "RUA 1, N. 2-B", "shown": "RUA 1, N. 2-B", "found": "RUA 1, N. 2-B"},
+          {"key": "postcode", "asked": "13010000", "shown": "13010000", "found": "13010000"},
+          {"key": "state", "asked": "SP", "shown": "SP", "found": "SP"},
+          {"key": "phone", "asked": "00195550101", "shown": "00195550101", "found": "00195550101"},
+          {"key": "group", "asked": "N", "shown": "N", "found": "N"}
+        ],
+        "hidden": true
+      }
+    },
+    "headRev": 8,
+    "saved": false,
+    "why": "hidden excuses nothing that stands there."
+  },
+  {
+    "name": "an emptied box is not empty",
+    "sent": {
+      "kind": "edit",
+      "values": {"address": "RUA 9", "phone": ""},
+      "row": {"key": "23", "rowVersion": 2, "seenHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}
+    },
+    "job": {
+      "id": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+      "kind": "edit",
+      "state": "saved",
+      "stateVersion": 4,
+      "receipt": {
+        "jobId": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+        "place": "cloud",
+        "kind": "edit",
+        "rev": 8,
+        "device": "phone",
+        "file": "CVBCLIEN.DBF",
+        "rowsBefore": 23,
+        "rowsAfter": 23,
+        "ms": 7420,
+        "fields": [
+          {"key": "address", "asked": "RUA 9", "shown": "RUA 9", "found": "RUA 9"},
+          {"key": "phone", "asked": "00195550101", "shown": "00195550101", "found": "00195550101"}
+        ],
+        "hidden": false
+      }
+    },
+    "headRev": 8,
+    "saved": false,
+    "why": "The change was to empty it, and the file still has a number."
+  },
+  {
+    "name": "one box twice with two names",
+    "sent": {"kind": "add", "values": {"name": "ANN SAMPLE", "address": "RUA 1, N. 2-B", "postcode": "13010000", "state": "SP", "phone": "00195550101", "group": "N"}},
+    "job": {
+      "id": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+      "kind": "add",
+      "state": "saved",
+      "stateVersion": 4,
+      "receipt": {
+        "jobId": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+        "place": "cloud",
+        "kind": "add",
+        "rev": 8,
+        "device": "phone",
+        "file": "CVBCLIEN.DBF",
+        "rowsBefore": 22,
+        "rowsAfter": 23,
+        "ms": 7420,
+        "fields": [
+          {"key": "name", "asked": "ANN SAMPLE", "shown": "ANN SAMPLE", "found": "ANN SAMPLE"},
+          {"key": "address", "asked": "RUA 1, N. 2-B", "shown": "RUA 1, N. 2-B", "found": "RUA 1, N. 2-B"},
+          {"key": "postcode", "asked": "13010000", "shown": "13010000", "found": "13010000"},
+          {"key": "state", "asked": "SP", "shown": "SP", "found": "SP"},
+          {"key": "phone", "asked": "00195550101", "shown": "00195550101", "found": "00195550101"},
+          {"key": "group", "asked": "N", "shown": "N", "found": "N"},
+          {"key": "name", "asked": "BOB", "shown": "BOB", "found": "BOB"}
+        ],
+        "hidden": false
+      }
+    },
+    "headRev": 8,
+    "saved": false,
+    "why": "One of the two speaks against this entry."
+  },
+  {
+    "name": "one box twice with the same name",
+    "sent": {"kind": "add", "values": {"name": "ANN SAMPLE", "address": "RUA 1, N. 2-B", "postcode": "13010000", "state": "SP", "phone": "00195550101", "group": "N"}},
+    "job": {
+      "id": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+      "kind": "add",
+      "state": "saved",
+      "stateVersion": 4,
+      "receipt": {
+        "jobId": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+        "place": "cloud",
+        "kind": "add",
+        "rev": 8,
+        "device": "phone",
+        "file": "CVBCLIEN.DBF",
+        "rowsBefore": 22,
+        "rowsAfter": 23,
+        "ms": 7420,
+        "fields": [
+          {"key": "name", "asked": "ANN SAMPLE", "shown": "ANN SAMPLE", "found": "ANN SAMPLE"},
+          {"key": "address", "asked": "RUA 1, N. 2-B", "shown": "RUA 1, N. 2-B", "found": "RUA 1, N. 2-B"},
+          {"key": "postcode", "asked": "13010000", "shown": "13010000", "found": "13010000"},
+          {"key": "state", "asked": "SP", "shown": "SP", "found": "SP"},
+          {"key": "phone", "asked": "00195550101", "shown": "00195550101", "found": "00195550101"},
+          {"key": "group", "asked": "N", "shown": "N", "found": "N"},
+          {"key": "name", "asked": "ANN SAMPLE", "shown": "ANN SAMPLE", "found": "ANN SAMPLE"}
+        ],
+        "hidden": false
+      }
+    },
+    "headRev": 8,
+    "saved": false,
+    "why": "A receipt has each box once. Two of them are not a receipt that we know how to read."
+  },
+  {
+    "name": "a box that was not sent, twice",
+    "sent": {"kind": "add", "values": {"name": "ANN SAMPLE", "address": "RUA 1, N. 2-B", "postcode": "13010000", "state": "SP", "phone": "00195550101", "group": "N"}},
+    "job": {
+      "id": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+      "kind": "add",
+      "state": "saved",
+      "stateVersion": 4,
+      "receipt": {
+        "jobId": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+        "place": "cloud",
+        "kind": "add",
+        "rev": 8,
+        "device": "phone",
+        "file": "CVBCLIEN.DBF",
+        "rowsBefore": 22,
+        "rowsAfter": 23,
+        "ms": 7420,
+        "fields": [
+          {"key": "name", "asked": "ANN SAMPLE", "shown": "ANN SAMPLE", "found": "ANN SAMPLE"},
+          {"key": "address", "asked": "RUA 1, N. 2-B", "shown": "RUA 1, N. 2-B", "found": "RUA 1, N. 2-B"},
+          {"key": "postcode", "asked": "13010000", "shown": "13010000", "found": "13010000"},
+          {"key": "state", "asked": "SP", "shown": "SP", "found": "SP"},
+          {"key": "phone", "asked": "00195550101", "shown": "00195550101", "found": "00195550101"},
+          {"key": "group", "asked": "N", "shown": "N", "found": "N"},
+          {"key": "code", "asked": "23", "shown": "23", "found": "23"},
+          {"key": "code", "asked": "24", "shown": "24", "found": "24"}
+        ],
+        "hidden": false
+      }
+    },
+    "headRev": 8,
+    "saved": false,
+    "why": "The same for a box that the machine filled."
+  },
+  {
+    "name": "a box that the person left empty is filled",
+    "sent": {"kind": "add", "values": {"name": "ANN SAMPLE", "address": "RUA 1, N. 2-B", "postcode": "13010000", "state": "SP", "phone": "00195550101", "group": "N"}},
+    "job": {
+      "id": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+      "kind": "add",
+      "state": "saved",
+      "stateVersion": 4,
+      "receipt": {
+        "jobId": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+        "place": "cloud",
+        "kind": "add",
+        "rev": 8,
+        "device": "phone",
+        "file": "CVBCLIEN.DBF",
+        "rowsBefore": 22,
+        "rowsAfter": 23,
+        "ms": 7420,
+        "fields": [
+          {"key": "name", "asked": "ANN SAMPLE", "shown": "ANN SAMPLE", "found": "ANN SAMPLE"},
+          {"key": "address", "asked": "RUA 1, N. 2-B", "shown": "RUA 1, N. 2-B", "found": "RUA 1, N. 2-B"},
+          {"key": "postcode", "asked": "13010000", "shown": "13010000", "found": "13010000"},
+          {"key": "state", "asked": "SP", "shown": "SP", "found": "SP"},
+          {"key": "phone", "asked": "00195550101", "shown": "00195550101", "found": "00195550101"},
+          {"key": "group", "asked": "N", "shown": "N", "found": "N"},
+          {"key": "city", "asked": "RECIFE", "shown": "RECIFE", "found": "RECIFE"}
+        ],
+        "hidden": false
+      }
+    },
+    "headRev": 8,
+    "saved": false,
+    "why": "The new customer has a city that nobody wrote."
+  },
+  {
+    "name": "a box that the person left empty is filled, and only the file says so",
+    "sent": {"kind": "add", "values": {"name": "ANN SAMPLE", "address": "RUA 1, N. 2-B", "postcode": "13010000", "state": "SP", "phone": "00195550101", "group": "N"}},
+    "job": {
+      "id": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+      "kind": "add",
+      "state": "saved",
+      "stateVersion": 4,
+      "receipt": {
+        "jobId": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+        "place": "cloud",
+        "kind": "add",
+        "rev": 8,
+        "device": "phone",
+        "file": "CVBCLIEN.DBF",
+        "rowsBefore": 22,
+        "rowsAfter": 23,
+        "ms": 7420,
+        "fields": [
+          {"key": "name", "asked": "ANN SAMPLE", "shown": "ANN SAMPLE", "found": "ANN SAMPLE"},
+          {"key": "address", "asked": "RUA 1, N. 2-B", "shown": "RUA 1, N. 2-B", "found": "RUA 1, N. 2-B"},
+          {"key": "postcode", "asked": "13010000", "shown": "13010000", "found": "13010000"},
+          {"key": "state", "asked": "SP", "shown": "SP", "found": "SP"},
+          {"key": "phone", "asked": "00195550101", "shown": "00195550101", "found": "00195550101"},
+          {"key": "group", "asked": "N", "shown": "N", "found": "N"},
+          {"key": "city", "found": "RECIFE"}
+        ],
+        "hidden": true
+      }
+    },
+    "headRev": 8,
+    "saved": false,
+    "why": "hidden took the request out, and what is left still says that there is a city."
+  },
+  {
+    "name": "a box that the person left empty is empty",
+    "sent": {"kind": "add", "values": {"name": "ANN SAMPLE", "address": "RUA 1, N. 2-B", "postcode": "13010000", "state": "SP", "phone": "00195550101", "group": "N"}},
+    "job": {
+      "id": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+      "kind": "add",
+      "state": "saved",
+      "stateVersion": 4,
+      "receipt": {
+        "jobId": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+        "place": "cloud",
+        "kind": "add",
+        "rev": 8,
+        "device": "phone",
+        "file": "CVBCLIEN.DBF",
+        "rowsBefore": 22,
+        "rowsAfter": 23,
+        "ms": 7420,
+        "fields": [
+          {"key": "name", "asked": "ANN SAMPLE", "shown": "ANN SAMPLE", "found": "ANN SAMPLE"},
+          {"key": "address", "asked": "RUA 1, N. 2-B", "shown": "RUA 1, N. 2-B", "found": "RUA 1, N. 2-B"},
+          {"key": "postcode", "asked": "13010000", "shown": "13010000", "found": "13010000"},
+          {"key": "state", "asked": "SP", "shown": "SP", "found": "SP"},
+          {"key": "phone", "asked": "00195550101", "shown": "00195550101", "found": "00195550101"},
+          {"key": "group", "asked": "N", "shown": "N", "found": "N"},
+          {"key": "city", "asked": "", "shown": "", "found": ""},
+          {"key": "rg", "asked": "", "shown": "", "found": ""}
+        ],
+        "hidden": false
+      }
+    },
+    "headRev": 8,
+    "saved": true,
+    "why": "That is what the person wrote."
+  },
+  {
+    "name": "a box that the person left empty is hidden",
+    "sent": {"kind": "add", "values": {"name": "ANN SAMPLE", "address": "RUA 1, N. 2-B", "postcode": "13010000", "state": "SP", "phone": "00195550101", "group": "N"}},
+    "job": {
+      "id": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+      "kind": "add",
+      "state": "saved",
+      "stateVersion": 4,
+      "receipt": {
+        "jobId": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+        "place": "cloud",
+        "kind": "add",
+        "rev": 8,
+        "device": "phone",
+        "file": "CVBCLIEN.DBF",
+        "rowsBefore": 22,
+        "rowsAfter": 23,
+        "ms": 7420,
+        "fields": [
+          {"key": "name", "asked": "ANN SAMPLE", "shown": "ANN SAMPLE", "found": "ANN SAMPLE"},
+          {"key": "address", "asked": "RUA 1, N. 2-B", "shown": "RUA 1, N. 2-B", "found": "RUA 1, N. 2-B"},
+          {"key": "postcode", "asked": "13010000", "shown": "13010000", "found": "13010000"},
+          {"key": "state", "asked": "SP", "shown": "SP", "found": "SP"},
+          {"key": "phone", "asked": "00195550101", "shown": "00195550101", "found": "00195550101"},
+          {"key": "group", "asked": "N", "shown": "N", "found": "N"},
+          {"key": "city"}
+        ],
+        "hidden": true
+      }
+    },
+    "headRev": 8,
+    "saved": true,
+    "why": "Nothing stands there, so nothing speaks against it."
+  },
+  {
+    "name": "a box that no form knows is filled",
+    "sent": {"kind": "add", "values": {"name": "ANN SAMPLE", "address": "RUA 1, N. 2-B", "postcode": "13010000", "state": "SP", "phone": "00195550101", "group": "N"}},
+    "job": {
+      "id": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+      "kind": "add",
+      "state": "saved",
+      "stateVersion": 4,
+      "receipt": {
+        "jobId": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+        "place": "cloud",
+        "kind": "add",
+        "rev": 8,
+        "device": "phone",
+        "file": "CVBCLIEN.DBF",
+        "rowsBefore": 22,
+        "rowsAfter": 23,
+        "ms": 7420,
+        "fields": [
+          {"key": "name", "asked": "ANN SAMPLE", "shown": "ANN SAMPLE", "found": "ANN SAMPLE"},
+          {"key": "address", "asked": "RUA 1, N. 2-B", "shown": "RUA 1, N. 2-B", "found": "RUA 1, N. 2-B"},
+          {"key": "postcode", "asked": "13010000", "shown": "13010000", "found": "13010000"},
+          {"key": "state", "asked": "SP", "shown": "SP", "found": "SP"},
+          {"key": "phone", "asked": "00195550101", "shown": "00195550101", "found": "00195550101"},
+          {"key": "group", "asked": "N", "shown": "N", "found": "N"},
+          {"key": "discount", "asked": "50", "shown": "50", "found": "50"}
+        ],
+        "hidden": false
+      }
+    },
+    "headRev": 8,
+    "saved": false,
+    "why": "This form has no such box, so the receipt is about something else."
+  },
+  {
+    "name": "a box that nobody is asked for is filled",
+    "sent": {"kind": "add", "values": {"name": "ANN SAMPLE", "address": "RUA 1, N. 2-B", "postcode": "13010000", "state": "SP", "phone": "00195550101", "group": "N"}},
+    "job": {
+      "id": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+      "kind": "add",
+      "state": "saved",
+      "stateVersion": 4,
+      "receipt": {
+        "jobId": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+        "place": "cloud",
+        "kind": "add",
+        "rev": 8,
+        "device": "phone",
+        "file": "CVBCLIEN.DBF",
+        "rowsBefore": 22,
+        "rowsAfter": 23,
+        "ms": 7420,
+        "fields": [
+          {"key": "name", "asked": "ANN SAMPLE", "shown": "ANN SAMPLE", "found": "ANN SAMPLE"},
+          {"key": "address", "asked": "RUA 1, N. 2-B", "shown": "RUA 1, N. 2-B", "found": "RUA 1, N. 2-B"},
+          {"key": "postcode", "asked": "13010000", "shown": "13010000", "found": "13010000"},
+          {"key": "state", "asked": "SP", "shown": "SP", "found": "SP"},
+          {"key": "phone", "asked": "00195550101", "shown": "00195550101", "found": "00195550101"},
+          {"key": "group", "asked": "N", "shown": "N", "found": "N"},
+          {"key": "code", "asked": "23", "shown": "23", "found": "23"}
+        ],
+        "hidden": false
+      }
+    },
+    "headRev": 8,
+    "saved": true,
+    "why": "The machine finds the number of a new customer by itself."
+  },
+  {
+    "name": "a box that nobody is asked for, and it is hidden",
+    "sent": {"kind": "add", "values": {"name": "ANN SAMPLE", "address": "RUA 1, N. 2-B", "postcode": "13010000", "state": "SP", "phone": "00195550101", "group": "N"}},
+    "job": {
+      "id": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+      "kind": "add",
+      "state": "saved",
+      "stateVersion": 4,
+      "receipt": {
+        "jobId": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+        "place": "cloud",
+        "kind": "add",
+        "rev": 8,
+        "device": "phone",
+        "file": "CVBCLIEN.DBF",
+        "rowsBefore": 22,
+        "rowsAfter": 23,
+        "ms": 7420,
+        "fields": [
+          {"key": "name", "asked": "ANN SAMPLE", "shown": "ANN SAMPLE", "found": "ANN SAMPLE"},
+          {"key": "address", "asked": "RUA 1, N. 2-B", "shown": "RUA 1, N. 2-B", "found": "RUA 1, N. 2-B"},
+          {"key": "postcode", "asked": "13010000", "shown": "13010000", "found": "13010000"},
+          {"key": "state", "asked": "SP", "shown": "SP", "found": "SP"},
+          {"key": "phone", "asked": "00195550101", "shown": "00195550101", "found": "00195550101"},
+          {"key": "group", "asked": "N", "shown": "N", "found": "N"},
+          {"key": "code"}
+        ],
+        "hidden": true
+      }
+    },
+    "headRev": 8,
+    "saved": true,
+    "why": "It is not one of ours, and nothing of it is there."
+  },
+  {
+    "name": "a box that nobody is asked for speaks against itself",
+    "sent": {"kind": "add", "values": {"name": "ANN SAMPLE", "address": "RUA 1, N. 2-B", "postcode": "13010000", "state": "SP", "phone": "00195550101", "group": "N"}},
+    "job": {
+      "id": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+      "kind": "add",
+      "state": "saved",
+      "stateVersion": 4,
+      "receipt": {
+        "jobId": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+        "place": "cloud",
+        "kind": "add",
+        "rev": 8,
+        "device": "phone",
+        "file": "CVBCLIEN.DBF",
+        "rowsBefore": 22,
+        "rowsAfter": 23,
+        "ms": 7420,
+        "fields": [
+          {"key": "name", "asked": "ANN SAMPLE", "shown": "ANN SAMPLE", "found": "ANN SAMPLE"},
+          {"key": "address", "asked": "RUA 1, N. 2-B", "shown": "RUA 1, N. 2-B", "found": "RUA 1, N. 2-B"},
+          {"key": "postcode", "asked": "13010000", "shown": "13010000", "found": "13010000"},
+          {"key": "state", "asked": "SP", "shown": "SP", "found": "SP"},
+          {"key": "phone", "asked": "00195550101", "shown": "00195550101", "found": "00195550101"},
+          {"key": "group", "asked": "N", "shown": "N", "found": "N"},
+          {"key": "code", "shown": "23", "found": "24"}
+        ],
+        "hidden": true
+      }
+    },
+    "headRev": 8,
+    "saved": false,
+    "why": "The file and the screen have two different numbers."
+  },
+  {
+    "name": "a change with other boxes beside it",
+    "sent": {
+      "kind": "edit",
+      "values": {"address": "RUA 9", "phone": ""},
+      "row": {"key": "23", "rowVersion": 2, "seenHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}
+    },
+    "job": {
+      "id": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+      "kind": "edit",
+      "state": "saved",
+      "stateVersion": 4,
+      "receipt": {
+        "jobId": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+        "place": "cloud",
+        "kind": "edit",
+        "rev": 8,
+        "device": "phone",
+        "file": "CVBCLIEN.DBF",
+        "rowsBefore": 23,
+        "rowsAfter": 23,
+        "ms": 7420,
+        "fields": [
+          {"key": "address", "asked": "RUA 9", "shown": "RUA 9", "found": "RUA 9"},
+          {"key": "phone", "asked": "", "shown": "", "found": ""},
+          {"key": "city", "asked": "RECIFE", "shown": "RECIFE", "found": "RECIFE"}
+        ],
+        "hidden": false
+      }
+    },
+    "headRev": 8,
+    "saved": true,
+    "why": "The rest of an old record is what it was. A change says nothing about it."
+  },
+  {
+    "name": "a new customer and no new row",
+    "sent": {"kind": "add", "values": {"name": "ANN SAMPLE", "address": "RUA 1, N. 2-B", "postcode": "13010000", "state": "SP", "phone": "00195550101", "group": "N"}},
+    "job": {
+      "id": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+      "kind": "add",
+      "state": "saved",
+      "stateVersion": 4,
+      "receipt": {
+        "jobId": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+        "place": "cloud",
+        "kind": "add",
+        "rev": 8,
+        "device": "phone",
+        "file": "CVBCLIEN.DBF",
+        "rowsBefore": 22,
+        "rowsAfter": 22,
+        "ms": 7420,
+        "fields": [
+          {"key": "name", "asked": "ANN SAMPLE", "shown": "ANN SAMPLE", "found": "ANN SAMPLE"},
+          {"key": "address", "asked": "RUA 1, N. 2-B", "shown": "RUA 1, N. 2-B", "found": "RUA 1, N. 2-B"},
+          {"key": "postcode", "asked": "13010000", "shown": "13010000", "found": "13010000"},
+          {"key": "state", "asked": "SP", "shown": "SP", "found": "SP"},
+          {"key": "phone", "asked": "00195550101", "shown": "00195550101", "found": "00195550101"},
+          {"key": "group", "asked": "N", "shown": "N", "found": "N"}
+        ],
+        "hidden": false
+      }
+    },
+    "headRev": 8,
+    "saved": false,
+    "why": "Then nothing was added."
+  },
+  {
+    "name": "a new customer and two new rows",
+    "sent": {"kind": "add", "values": {"name": "ANN SAMPLE", "address": "RUA 1, N. 2-B", "postcode": "13010000", "state": "SP", "phone": "00195550101", "group": "N"}},
+    "job": {
+      "id": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+      "kind": "add",
+      "state": "saved",
+      "stateVersion": 4,
+      "receipt": {
+        "jobId": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+        "place": "cloud",
+        "kind": "add",
+        "rev": 8,
+        "device": "phone",
+        "file": "CVBCLIEN.DBF",
+        "rowsBefore": 22,
+        "rowsAfter": 24,
+        "ms": 7420,
+        "fields": [
+          {"key": "name", "asked": "ANN SAMPLE", "shown": "ANN SAMPLE", "found": "ANN SAMPLE"},
+          {"key": "address", "asked": "RUA 1, N. 2-B", "shown": "RUA 1, N. 2-B", "found": "RUA 1, N. 2-B"},
+          {"key": "postcode", "asked": "13010000", "shown": "13010000", "found": "13010000"},
+          {"key": "state", "asked": "SP", "shown": "SP", "found": "SP"},
+          {"key": "phone", "asked": "00195550101", "shown": "00195550101", "found": "00195550101"},
+          {"key": "group", "asked": "N", "shown": "N", "found": "N"}
+        ],
+        "hidden": false
+      }
+    },
+    "headRev": 8,
+    "saved": false,
+    "why": "Then something else was added too."
+  },
+  {
+    "name": "a change and a new row",
+    "sent": {
+      "kind": "edit",
+      "values": {"address": "RUA 9", "phone": ""},
+      "row": {"key": "23", "rowVersion": 2, "seenHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}
+    },
+    "job": {
+      "id": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+      "kind": "edit",
+      "state": "saved",
+      "stateVersion": 4,
+      "receipt": {
+        "jobId": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+        "place": "cloud",
+        "kind": "edit",
+        "rev": 8,
+        "device": "phone",
+        "file": "CVBCLIEN.DBF",
+        "rowsBefore": 23,
+        "rowsAfter": 24,
+        "ms": 7420,
+        "fields": [{"key": "address", "asked": "RUA 9", "shown": "RUA 9", "found": "RUA 9"}, {"key": "phone", "asked": "", "shown": "", "found": ""}],
+        "hidden": false
+      }
+    },
+    "headRev": 8,
+    "saved": false,
+    "why": "A change adds nothing."
+  },
+  {
+    "name": "the marks of a pattern on the screen",
+    "sent": {"kind": "add", "values": {"name": "ANN SAMPLE", "address": "RUA 1, N. 2-B", "postcode": "13010000", "state": "SP", "phone": "00195550101", "group": "N"}},
+    "job": {
+      "id": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+      "kind": "add",
+      "state": "saved",
+      "stateVersion": 4,
+      "receipt": {
+        "jobId": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+        "place": "cloud",
+        "kind": "add",
+        "rev": 8,
+        "device": "phone",
+        "file": "CVBCLIEN.DBF",
+        "rowsBefore": 22,
+        "rowsAfter": 23,
+        "ms": 7420,
+        "fields": [
+          {"key": "name", "asked": "ANN SAMPLE", "shown": "ANN SAMPLE", "found": "ANN SAMPLE"},
+          {"key": "address", "asked": "RUA 1, N. 2-B", "shown": "RUA 1, N. 2-B", "found": "RUA 1, N. 2-B"},
+          {"key": "postcode", "asked": "13010000", "shown": "13010-000", "found": "13010000"},
+          {"key": "state", "asked": "SP", "shown": "SP", "found": "SP"},
+          {"key": "phone", "asked": "00195550101", "shown": "(0019)555-0101", "found": "00195550101"},
+          {"key": "group", "asked": "N", "shown": "N", "found": "N"}
+        ],
+        "hidden": false
+      }
+    },
+    "headRev": 8,
+    "saved": true,
+    "why": "The form declares these patterns, and the program prints the marks itself."
+  },
+  {
+    "name": "marks that are not of the pattern",
+    "sent": {"kind": "add", "values": {"name": "ANN SAMPLE", "address": "RUA 1, N. 2-B", "postcode": "13010000", "state": "SP", "phone": "00195550101", "group": "N"}},
+    "job": {
+      "id": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+      "kind": "add",
+      "state": "saved",
+      "stateVersion": 4,
+      "receipt": {
+        "jobId": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+        "place": "cloud",
+        "kind": "add",
+        "rev": 8,
+        "device": "phone",
+        "file": "CVBCLIEN.DBF",
+        "rowsBefore": 22,
+        "rowsAfter": 23,
+        "ms": 7420,
+        "fields": [
+          {"key": "name", "asked": "ANN SAMPLE", "shown": "ANN SAMPLE", "found": "ANN SAMPLE"},
+          {"key": "address", "asked": "RUA 1, N. 2-B", "shown": "RUA 1, N. 2-B", "found": "RUA 1, N. 2-B"},
+          {"key": "postcode", "asked": "13010000", "shown": "13010000", "found": "13010000"},
+          {"key": "state", "asked": "SP", "shown": "SP", "found": "SP"},
+          {"key": "phone", "asked": "00195550101", "shown": "0019/555/0101", "found": "00195550101"},
+          {"key": "group", "asked": "N", "shown": "N", "found": "N"}
+        ],
+        "hidden": false
+      }
+    },
+    "headRev": 8,
+    "saved": false,
+    "why": "The form declares other marks for this box."
+  },
+  {
+    "name": "marks in a box without a pattern",
+    "sent": {"kind": "add", "values": {"name": "ANN SAMPLE", "address": "RUA 1, N. 2-B", "postcode": "13010000", "state": "SP", "phone": "00195550101", "group": "N"}},
+    "job": {
+      "id": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+      "kind": "add",
+      "state": "saved",
+      "stateVersion": 4,
+      "receipt": {
+        "jobId": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+        "place": "cloud",
+        "kind": "add",
+        "rev": 8,
+        "device": "phone",
+        "file": "CVBCLIEN.DBF",
+        "rowsBefore": 22,
+        "rowsAfter": 23,
+        "ms": 7420,
+        "fields": [
+          {"key": "name", "asked": "ANN SAMPLE", "shown": "ANN-SAMPLE", "found": "ANN SAMPLE"},
+          {"key": "address", "asked": "RUA 1, N. 2-B", "shown": "RUA 1, N. 2-B", "found": "RUA 1, N. 2-B"},
+          {"key": "postcode", "asked": "13010000", "shown": "13010000", "found": "13010000"},
+          {"key": "state", "asked": "SP", "shown": "SP", "found": "SP"},
+          {"key": "phone", "asked": "00195550101", "shown": "00195550101", "found": "00195550101"},
+          {"key": "group", "asked": "N", "shown": "N", "found": "N"}
+        ],
+        "hidden": false
+      }
+    },
+    "headRev": 8,
+    "saved": false,
+    "why": "The form declares no pattern for a name, so a dash is a letter of the name."
+  },
+  {
+    "name": "a sign lost in a box without a pattern",
+    "sent": {"kind": "add", "values": {"name": "ANN SAMPLE", "address": "RUA 1, N. 2-B", "postcode": "13010000", "state": "SP", "phone": "00195550101", "group": "N"}},
+    "job": {
+      "id": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+      "kind": "add",
+      "state": "saved",
+      "stateVersion": 4,
+      "receipt": {
+        "jobId": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+        "place": "cloud",
+        "kind": "add",
+        "rev": 8,
+        "device": "phone",
+        "file": "CVBCLIEN.DBF",
+        "rowsBefore": 22,
+        "rowsAfter": 23,
+        "ms": 7420,
+        "fields": [
+          {"key": "name", "asked": "ANN SAMPLE", "shown": "ANN SAMPLE", "found": "ANN SAMPLE"},
+          {"key": "address", "asked": "RUA 1, N. 2-B", "shown": "RUA 1 N. 2-B", "found": "RUA 1, N. 2-B"},
+          {"key": "postcode", "asked": "13010000", "shown": "13010000", "found": "13010000"},
+          {"key": "state", "asked": "SP", "shown": "SP", "found": "SP"},
+          {"key": "phone", "asked": "00195550101", "shown": "00195550101", "found": "00195550101"},
+          {"key": "group", "asked": "N", "shown": "N", "found": "N"}
+        ],
+        "hidden": false
+      }
+    },
+    "headRev": 8,
+    "saved": false,
+    "why": "A comma in an address is one of the letters."
+  },
+  {
+    "name": "the marks of a pattern in the file",
+    "sent": {"kind": "add", "values": {"name": "ANN SAMPLE", "address": "RUA 1, N. 2-B", "postcode": "13010000", "state": "SP", "phone": "00195550101", "group": "N"}},
+    "job": {
+      "id": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+      "kind": "add",
+      "state": "saved",
+      "stateVersion": 4,
+      "receipt": {
+        "jobId": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+        "place": "cloud",
+        "kind": "add",
+        "rev": 8,
+        "device": "phone",
+        "file": "CVBCLIEN.DBF",
+        "rowsBefore": 22,
+        "rowsAfter": 23,
+        "ms": 7420,
+        "fields": [
+          {"key": "name", "asked": "ANN SAMPLE", "shown": "ANN SAMPLE", "found": "ANN SAMPLE"},
+          {"key": "address", "asked": "RUA 1, N. 2-B", "shown": "RUA 1, N. 2-B", "found": "RUA 1, N. 2-B"},
+          {"key": "postcode", "asked": "13010000", "shown": "13010000", "found": "13010-000"},
+          {"key": "state", "asked": "SP", "shown": "SP", "found": "SP"},
+          {"key": "phone", "asked": "00195550101", "shown": "00195550101", "found": "00195550101"},
+          {"key": "group", "asked": "N", "shown": "N", "found": "N"}
+        ],
+        "hidden": false
+      }
+    },
+    "headRev": 8,
+    "saved": false,
+    "why": "The contract says that found is the same text as asked, in every box."
+  },
+  {
+    "name": "the marks of a pattern in the request",
+    "sent": {"kind": "add", "values": {"name": "ANN SAMPLE", "address": "RUA 1, N. 2-B", "postcode": "13010000", "state": "SP", "phone": "00195550101", "group": "N"}},
+    "job": {
+      "id": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+      "kind": "add",
+      "state": "saved",
+      "stateVersion": 4,
+      "receipt": {
+        "jobId": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+        "place": "cloud",
+        "kind": "add",
+        "rev": 8,
+        "device": "phone",
+        "file": "CVBCLIEN.DBF",
+        "rowsBefore": 22,
+        "rowsAfter": 23,
+        "ms": 7420,
+        "fields": [
+          {"key": "name", "asked": "ANN SAMPLE", "shown": "ANN SAMPLE", "found": "ANN SAMPLE"},
+          {"key": "address", "asked": "RUA 1, N. 2-B", "shown": "RUA 1, N. 2-B", "found": "RUA 1, N. 2-B"},
+          {"key": "postcode", "asked": "13010-000", "shown": "13010-000", "found": "13010-000"},
+          {"key": "state", "asked": "SP", "shown": "SP", "found": "SP"},
+          {"key": "phone", "asked": "00195550101", "shown": "00195550101", "found": "00195550101"},
+          {"key": "group", "asked": "N", "shown": "N", "found": "N"}
+        ],
+        "hidden": false
+      }
+    },
+    "headRev": 8,
+    "saved": false,
+    "why": "The contract says that asked is the same text as what was sent."
+  },
+  {
+    "name": "zeros in front of a number on the screen",
+    "sent": {"kind": "add", "values": {"name": "ANN SAMPLE", "address": "RUA 1, N. 2-B", "postcode": "1310100", "state": "SP", "phone": "00195550101", "group": "N"}},
+    "job": {
+      "id": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+      "kind": "add",
+      "state": "saved",
+      "stateVersion": 4,
+      "receipt": {
+        "jobId": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+        "place": "cloud",
+        "kind": "add",
+        "rev": 8,
+        "device": "phone",
+        "file": "CVBCLIEN.DBF",
+        "rowsBefore": 22,
+        "rowsAfter": 23,
+        "ms": 7420,
+        "fields": [
+          {"key": "name", "asked": "ANN SAMPLE", "shown": "ANN SAMPLE", "found": "ANN SAMPLE"},
+          {"key": "address", "asked": "RUA 1, N. 2-B", "shown": "RUA 1, N. 2-B", "found": "RUA 1, N. 2-B"},
+          {"key": "postcode", "asked": "1310100", "shown": "01310-100", "found": "1310100"},
+          {"key": "state", "asked": "SP", "shown": "SP", "found": "SP"},
+          {"key": "phone", "asked": "00195550101", "shown": "00195550101", "found": "00195550101"},
+          {"key": "group", "asked": "N", "shown": "N", "found": "N"}
+        ],
+        "hidden": false
+      }
+    },
+    "headRev": 8,
+    "saved": true,
+    "why": "The form says that the postcode is a number. The program may fill it with zeros."
+  },
+  {
+    "name": "zeros in front of a telephone number are missing",
+    "sent": {"kind": "add", "values": {"name": "ANN SAMPLE", "address": "RUA 1, N. 2-B", "postcode": "13010000", "state": "SP", "phone": "00195550101", "group": "N"}},
+    "job": {
+      "id": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+      "kind": "add",
+      "state": "saved",
+      "stateVersion": 4,
+      "receipt": {
+        "jobId": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+        "place": "cloud",
+        "kind": "add",
+        "rev": 8,
+        "device": "phone",
+        "file": "CVBCLIEN.DBF",
+        "rowsBefore": 22,
+        "rowsAfter": 23,
+        "ms": 7420,
+        "fields": [
+          {"key": "name", "asked": "ANN SAMPLE", "shown": "ANN SAMPLE", "found": "ANN SAMPLE"},
+          {"key": "address", "asked": "RUA 1, N. 2-B", "shown": "RUA 1, N. 2-B", "found": "RUA 1, N. 2-B"},
+          {"key": "postcode", "asked": "13010000", "shown": "13010000", "found": "13010000"},
+          {"key": "state", "asked": "SP", "shown": "SP", "found": "SP"},
+          {"key": "phone", "asked": "00195550101", "shown": "195550101", "found": "00195550101"},
+          {"key": "group", "asked": "N", "shown": "N", "found": "N"}
+        ],
+        "hidden": false
+      }
+    },
+    "headRev": 8,
+    "saved": false,
+    "why": "The form says that a telephone number is text, so a zero is one of its letters."
+  },
+  {
+    "name": "zeros in front of a number in the text of an address",
+    "sent": {"kind": "add", "values": {"name": "ANN SAMPLE", "address": "007 WAY", "postcode": "13010000", "state": "SP", "phone": "00195550101", "group": "N"}},
+    "job": {
+      "id": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+      "kind": "add",
+      "state": "saved",
+      "stateVersion": 4,
+      "receipt": {
+        "jobId": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+        "place": "cloud",
+        "kind": "add",
+        "rev": 8,
+        "device": "phone",
+        "file": "CVBCLIEN.DBF",
+        "rowsBefore": 22,
+        "rowsAfter": 23,
+        "ms": 7420,
+        "fields": [
+          {"key": "name", "asked": "ANN SAMPLE", "shown": "ANN SAMPLE", "found": "ANN SAMPLE"},
+          {"key": "address", "asked": "007 WAY", "shown": "7 WAY", "found": "007 WAY"},
+          {"key": "postcode", "asked": "13010000", "shown": "13010000", "found": "13010000"},
+          {"key": "state", "asked": "SP", "shown": "SP", "found": "SP"},
+          {"key": "phone", "asked": "00195550101", "shown": "00195550101", "found": "00195550101"},
+          {"key": "group", "asked": "N", "shown": "N", "found": "N"}
+        ],
+        "hidden": false
+      }
+    },
+    "headRev": 8,
+    "saved": false,
+    "why": "An address is text."
+  },
+  {
+    "name": "the fill at the end of a box",
+    "sent": {"kind": "add", "values": {"name": "ANN SAMPLE", "address": "RUA 1, N. 2-B", "postcode": "13010000", "state": "SP", "phone": "00195550101", "group": "N"}},
+    "job": {
+      "id": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+      "kind": "add",
+      "state": "saved",
+      "stateVersion": 4,
+      "receipt": {
+        "jobId": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+        "place": "cloud",
+        "kind": "add",
+        "rev": 8,
+        "device": "phone",
+        "file": "CVBCLIEN.DBF",
+        "rowsBefore": 22,
+        "rowsAfter": 23,
+        "ms": 7420,
+        "fields": [
+          {"key": "name", "asked": "ANN SAMPLE", "shown": "ANN SAMPLE     ", "found": "ANN SAMPLE"},
+          {"key": "address", "asked": "RUA 1, N. 2-B", "shown": "RUA 1, N. 2-B", "found": "RUA 1, N. 2-B"},
+          {"key": "postcode", "asked": "13010000", "shown": "13010000", "found": "13010000"},
+          {"key": "state", "asked": "SP", "shown": "SP", "found": "SP"},
+          {"key": "phone", "asked": "00195550101", "shown": "00195550101", "found": "00195550101"},
+          {"key": "group", "asked": "N", "shown": "N", "found": "N"}
+        ],
+        "hidden": false
+      }
+    },
+    "headRev": 8,
+    "saved": true,
+    "why": "The form says trimmed: the program fills the rest of the box with spaces."
+  },
+  {
+    "name": "a space inside a name is missing",
+    "sent": {"kind": "add", "values": {"name": "ANN SAMPLE", "address": "RUA 1, N. 2-B", "postcode": "13010000", "state": "SP", "phone": "00195550101", "group": "N"}},
+    "job": {
+      "id": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+      "kind": "add",
+      "state": "saved",
+      "stateVersion": 4,
+      "receipt": {
+        "jobId": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+        "place": "cloud",
+        "kind": "add",
+        "rev": 8,
+        "device": "phone",
+        "file": "CVBCLIEN.DBF",
+        "rowsBefore": 22,
+        "rowsAfter": 23,
+        "ms": 7420,
+        "fields": [
+          {"key": "name", "asked": "ANN SAMPLE", "shown": "ANNSAMPLE", "found": "ANN SAMPLE"},
+          {"key": "address", "asked": "RUA 1, N. 2-B", "shown": "RUA 1, N. 2-B", "found": "RUA 1, N. 2-B"},
+          {"key": "postcode", "asked": "13010000", "shown": "13010000", "found": "13010000"},
+          {"key": "state", "asked": "SP", "shown": "SP", "found": "SP"},
+          {"key": "phone", "asked": "00195550101", "shown": "00195550101", "found": "00195550101"},
+          {"key": "group", "asked": "N", "shown": "N", "found": "N"}
+        ],
+        "hidden": false
+      }
+    },
+    "headRev": 8,
+    "saved": false,
+    "why": "Only the fill at the end belongs to the program."
+  },
+  {
+    "name": "small letters in the file",
+    "sent": {"kind": "add", "values": {"name": "ANN SAMPLE", "address": "RUA 1, N. 2-B", "postcode": "13010000", "state": "SP", "phone": "00195550101", "group": "N"}},
+    "job": {
+      "id": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+      "kind": "add",
+      "state": "saved",
+      "stateVersion": 4,
+      "receipt": {
+        "jobId": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+        "place": "cloud",
+        "kind": "add",
+        "rev": 8,
+        "device": "phone",
+        "file": "CVBCLIEN.DBF",
+        "rowsBefore": 22,
+        "rowsAfter": 23,
+        "ms": 7420,
+        "fields": [
+          {"key": "name", "asked": "ANN SAMPLE", "shown": "ANN SAMPLE", "found": "Ann Sample"},
+          {"key": "address", "asked": "RUA 1, N. 2-B", "shown": "RUA 1, N. 2-B", "found": "RUA 1, N. 2-B"},
+          {"key": "postcode", "asked": "13010000", "shown": "13010000", "found": "13010000"},
+          {"key": "state", "asked": "SP", "shown": "SP", "found": "SP"},
+          {"key": "phone", "asked": "00195550101", "shown": "00195550101", "found": "00195550101"},
+          {"key": "group", "asked": "N", "shown": "N", "found": "N"}
+        ],
+        "hidden": false
+      }
+    },
+    "headRev": 8,
+    "saved": false,
+    "why": "The form says capitals, and capitals were sent."
+  },
+  {
+    "name": "small letters on the screen",
+    "sent": {"kind": "add", "values": {"name": "ANN SAMPLE", "address": "RUA 1, N. 2-B", "postcode": "13010000", "state": "SP", "phone": "00195550101", "group": "N"}},
+    "job": {
+      "id": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+      "kind": "add",
+      "state": "saved",
+      "stateVersion": 4,
+      "receipt": {
+        "jobId": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+        "place": "cloud",
+        "kind": "add",
+        "rev": 8,
+        "device": "phone",
+        "file": "CVBCLIEN.DBF",
+        "rowsBefore": 22,
+        "rowsAfter": 23,
+        "ms": 7420,
+        "fields": [
+          {"key": "name", "asked": "ANN SAMPLE", "shown": "Ann Sample", "found": "ANN SAMPLE"},
+          {"key": "address", "asked": "RUA 1, N. 2-B", "shown": "RUA 1, N. 2-B", "found": "RUA 1, N. 2-B"},
+          {"key": "postcode", "asked": "13010000", "shown": "13010000", "found": "13010000"},
+          {"key": "state", "asked": "SP", "shown": "SP", "found": "SP"},
+          {"key": "phone", "asked": "00195550101", "shown": "00195550101", "found": "00195550101"},
+          {"key": "group", "asked": "N", "shown": "N", "found": "N"}
+        ],
+        "hidden": false
+      }
+    },
+    "headRev": 8,
+    "saved": false,
+    "why": "The same for the screen."
+  },
+  {
+    "name": "a date as the form writes it",
+    "sent": {
+      "kind": "add",
+      "values": {"name": "ANN SAMPLE", "address": "RUA 1, N. 2-B", "postcode": "13010000", "state": "SP", "phone": "00195550101", "group": "N", "birthday": "02/03/27"}
+    },
+    "job": {
+      "id": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+      "kind": "add",
+      "state": "saved",
+      "stateVersion": 4,
+      "receipt": {
+        "jobId": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+        "place": "cloud",
+        "kind": "add",
+        "rev": 8,
+        "device": "phone",
+        "file": "CVBCLIEN.DBF",
+        "rowsBefore": 22,
+        "rowsAfter": 23,
+        "ms": 7420,
+        "fields": [
+          {"key": "name", "asked": "ANN SAMPLE", "shown": "ANN SAMPLE", "found": "ANN SAMPLE"},
+          {"key": "address", "asked": "RUA 1, N. 2-B", "shown": "RUA 1, N. 2-B", "found": "RUA 1, N. 2-B"},
+          {"key": "postcode", "asked": "13010000", "shown": "13010000", "found": "13010000"},
+          {"key": "state", "asked": "SP", "shown": "SP", "found": "SP"},
+          {"key": "phone", "asked": "00195550101", "shown": "00195550101", "found": "00195550101"},
+          {"key": "group", "asked": "N", "shown": "N", "found": "N"},
+          {"key": "birthday", "asked": "02/03/27", "shown": "02/03/27", "found": "02/03/27"}
+        ],
+        "hidden": false
+      }
+    },
+    "headRev": 8,
+    "saved": true,
+    "why": "Day, month and two digits of the year, as it was sent."
+  },
+  {
+    "name": "a date in another order",
+    "sent": {
+      "kind": "add",
+      "values": {"name": "ANN SAMPLE", "address": "RUA 1, N. 2-B", "postcode": "13010000", "state": "SP", "phone": "00195550101", "group": "N", "birthday": "02/03/27"}
+    },
+    "job": {
+      "id": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+      "kind": "add",
+      "state": "saved",
+      "stateVersion": 4,
+      "receipt": {
+        "jobId": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+        "place": "cloud",
+        "kind": "add",
+        "rev": 8,
+        "device": "phone",
+        "file": "CVBCLIEN.DBF",
+        "rowsBefore": 22,
+        "rowsAfter": 23,
+        "ms": 7420,
+        "fields": [
+          {"key": "name", "asked": "ANN SAMPLE", "shown": "ANN SAMPLE", "found": "ANN SAMPLE"},
+          {"key": "address", "asked": "RUA 1, N. 2-B", "shown": "RUA 1, N. 2-B", "found": "RUA 1, N. 2-B"},
+          {"key": "postcode", "asked": "13010000", "shown": "13010000", "found": "13010000"},
+          {"key": "state", "asked": "SP", "shown": "SP", "found": "SP"},
+          {"key": "phone", "asked": "00195550101", "shown": "00195550101", "found": "00195550101"},
+          {"key": "group", "asked": "N", "shown": "N", "found": "N"},
+          {"key": "birthday", "asked": "02/03/27", "shown": "03/02/27", "found": "02/03/27"}
+        ],
+        "hidden": false
+      }
+    },
+    "headRev": 8,
+    "saved": false,
+    "why": "The same digits the other way round are another day."
+  },
+  {
+    "name": "a date without its marks",
+    "sent": {
+      "kind": "add",
+      "values": {"name": "ANN SAMPLE", "address": "RUA 1, N. 2-B", "postcode": "13010000", "state": "SP", "phone": "00195550101", "group": "N", "birthday": "02/03/27"}
+    },
+    "job": {
+      "id": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+      "kind": "add",
+      "state": "saved",
+      "stateVersion": 4,
+      "receipt": {
+        "jobId": "5fa9664a-42b8-4e89-b572-3596e1c9cede",
+        "place": "cloud",
+        "kind": "add",
+        "rev": 8,
+        "device": "phone",
+        "file": "CVBCLIEN.DBF",
+        "rowsBefore": 22,
+        "rowsAfter": 23,
+        "ms": 7420,
+        "fields": [
+          {"key": "name", "asked": "ANN SAMPLE", "shown": "ANN SAMPLE", "found": "ANN SAMPLE"},
+          {"key": "address", "asked": "RUA 1, N. 2-B", "shown": "RUA 1, N. 2-B", "found": "RUA 1, N. 2-B"},
+          {"key": "postcode", "asked": "13010000", "shown": "13010000", "found": "13010000"},
+          {"key": "state", "asked": "SP", "shown": "SP", "found": "SP"},
+          {"key": "phone", "asked": "00195550101", "shown": "00195550101", "found": "00195550101"},
+          {"key": "group", "asked": "N", "shown": "N", "found": "N"},
+          {"key": "birthday", "asked": "02/03/27", "shown": "02/03/27", "found": "020327"}
+        ],
+        "hidden": false
+      }
+    },
+    "headRev": 8,
+    "saved": false,
+    "why": "The form declares no pattern for the date, so the marks are part of the text."
+  }
+]

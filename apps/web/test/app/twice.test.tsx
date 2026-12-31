@@ -77,6 +77,21 @@ it('a question that stands does not hold for the next form', async () => {
   expect(sent(line)).toMatchObject([{ send: { name: 'ANN' } }]);
 });
 
+it('the same words typed again after the form was emptied are still the same words', async () => {
+  const { line, session } = await openPage({ now: { shopId: B }, entries: [mine({ name: maria.name, postcode: maria.postcode, state: 'SP' }, { shopId: A, tried: true })] });
+  await openOld();
+  await user.click(button('Put it in the new shop'));
+  for (const box of page.getAllByRole('textbox')) await user.clear(box);
+  for (const [name, text] of [['Name', maria.name], ['Postcode', maria.postcode], ['State', 'SP']] as const) await user.type(page.getByRole('textbox', { name }), text!);
+  await user.click(button('Save'));
+  expect(page.getByText(ASKS)).toBeSeen();
+  expect(sent(line)).toEqual([]);
+  await user.click(button('Save it again'));
+  expect(sent(line)).toHaveLength(1);
+  // The old entry was not taken up again, so it is still here.
+  expect(session.mine().map((e) => e.id)).toContain(ID);
+});
+
 it.each(['never sent', 'sent, and no answer came'])('a page that stays open brings in what a closed one left: %s', async (how) => {
   const { open, opened, sentTo, database, calls } = phone();
   const stays = open();

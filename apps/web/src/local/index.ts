@@ -14,11 +14,14 @@ export async function openPractice(options: Options): Promise<Practice> {
   const { load } = await import('./load');
   return load(options);
 }
-/** Empties this browser of the practice copy without starting it. For a book that is damaged. */
+/** Empties this browser of the practice copy without starting it. For a book that is damaged. Not while another tab has it open. */
 export async function clearPractice() {
-  const { openKeep } = await import('./keep');
-  const keep = await openKeep();
-  try { await keep.clear(); } finally { keep.close(); }
+  const { onlyHere, openKeep } = await import('./keep');
+  const letGo = await onlyHere();
+  try {
+    const keep = await openKeep();
+    try { await keep.clear(); } finally { keep.close(); }
+  } finally { letGo(); }
 }
 /** Why it did not start, for the offer. */
 export const whyNot = (error: unknown): Why | 'broken' => (error instanceof Error && 'why' in error ? (error.why as Why) : 'broken');

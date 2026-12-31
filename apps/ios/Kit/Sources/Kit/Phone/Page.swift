@@ -77,6 +77,12 @@ public struct Page: Sendable, Equatable {
         next.early[j.job.id] = Self.latest(early[j.job.id], j.job)
         next.omitted[j.job.id] = max(omitted[j.job.id] ?? 0, j.job.stateVersion)
       }
+      // An undo names itself and not what it took back, and a record names no entry at all. After those every picture of an older book is too old.
+      switch e.body {
+      case .job(let j) where Self.changesOthers(j.job): next.headRev = max(headRev, j.headRev)
+      case .record(let r): next.headRev = max(headRev, r.rev)
+      default: break
+      }
       return next
     }
 
@@ -95,12 +101,13 @@ public struct Page: Sendable, Equatable {
       if job == old || j.job.stateVersion <= omitted[j.job.id] ?? 0 { return next }
       if j.job.state == .saved, j.headRev < headRev {
         next.needSnapshot = true
+        next.omitted[j.job.id] = max(omitted[j.job.id] ?? 0, j.job.stateVersion)
         return next
       }
       next.jobs[j.job.id] = job
       next.headRev = max(headRev, j.headRev)
       // A restore or undo can also change jobs we have not heard about yet.
-      next.needSnapshot = j.job.state == .saved && (j.job.kind == .restore || j.job.kind == .undo)
+      next.needSnapshot = Self.changesOthers(j.job)
     case .power(let power): (next.power, next.needSnapshot) = (power, power != .on)
     case .keyboard(let k): next.keyboard = k
     case .line(let line): (next.paused, next.lineReason) = (line.paused, line.reason)
@@ -109,6 +116,8 @@ public struct Page: Sendable, Equatable {
     }
     return next
   }
+
+  private static func changesOthers(_ job: JobInSnapshot) -> Bool { job.state == .saved && (job.kind == .restore || job.kind == .undo) }
 
   private mutating func merge(_ part: LiveEvent.PartScreen) {
     guard var now = screen, !needFullScreen, now.frame == part.baseFrame, part.changed.allSatisfy({ $0.row < now.rows }) else {

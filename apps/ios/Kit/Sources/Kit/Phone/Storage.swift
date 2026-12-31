@@ -61,8 +61,10 @@ extension Job.Row {
 /// was unclear. again = it went out before, and since then the shop said that it does not know the number. The numbers are on the disk.
 public enum Step: Int64, Codable, Sendable {
   case new, ask, sent, again
-  /// Only these two may go out. Every other one is asked about first, also after the app was closed.
+  /// May it be sent now? Only these two may. Every other one is asked about first, also after the app was closed.
   public var maySend: Bool { self == .new || self == .again }
+  /// Was it ever sent? Then the shop can have it, whatever was said since, and it does not wait on this phone any more.
+  public var wentOut: Bool { self != .new }
 }
 public struct Waiting: Sendable, Equatable {
   public var place: Int64, body: Data, step: Step
@@ -99,8 +101,8 @@ public struct Kept: Sendable {
   public var mine: [Entry] = [], unsent: [Entry] = [], line: [String: Step] = [:], failed: [String: String] = [:]
   /// Every read of the file has a higher one than the read before.
   public var moment = 0
-  /// All places in the line, also those that nobody can read.
-  public var places = 0
+  /// All places in the line, also those that nobody can read, and those of them that never went out.
+  public var places = 0, fresh = 0
 }
 public struct Failed: Sendable, Equatable { public let id: String?, body: Data, reason: String }
 public struct StorageError: Error { public let code: Int32 }
@@ -246,7 +248,7 @@ public actor Storage {
       guard let row = try rows(sql, [.text(shop)]).first else { throw StorageError(code: SQLITE_ERROR) }
       return Int(row.int(0))
     }
-    let out = "checking IN (\(Step.ask.rawValue), \(Step.sent.rawValue))"
+    let out = "checking <> \(Step.new.rawValue)"
     return Stake(
       never: try count("SELECT count(*) FROM unsent WHERE shop = ?") + count("SELECT count(*) FROM line WHERE shop = ? AND NOT \(out)"),
       // Also a wish to take something back, or to insist on it, whose answer got lost. It stands only among the last entries.
@@ -270,6 +272,7 @@ public actor Storage {
     kept.moment = reads
     guard let shop else { return kept }
     (kept.line, kept.places) = (try line(shop: shop), try count(shop: shop))
+    kept.fresh = Int(try rows("SELECT count(*) FROM line WHERE shop = ? AND checking = ?", [.text(shop), .int(Step.new.rawValue)])[0].int(0))
     kept.failed = Dictionary(try failed(shop: shop).compactMap { one in one.id.map { ($0, one.reason) } }) { _, b in b }
     return kept
   }
@@ -286,7 +289,7 @@ public actor Storage {
       }
       try run("INSERT INTO unsent (id, shop, entry) VALUES (?, ?, ?) ON CONFLICT (id) DO NOTHING", [.text(entry.id), Self.shop(entry), .data(try JSONEncoder().encode(entry))])
       // Its words live on in this one. But never one that can have reached the shop.
-      if let old = entry.replaces, try rows("SELECT 1 FROM line WHERE \(Self.number) = ? AND checking IN (?, ?)", [.text(old), .int(Step.ask.rawValue), .int(Step.sent.rawValue)]).isEmpty {
+      if let old = entry.replaces, try rows("SELECT 1 FROM line WHERE \(Self.number) = ? AND checking <> ?", [.text(old), .int(Step.new.rawValue)]).isEmpty {
         let waits = try !rows("SELECT id FROM failed WHERE id = ?1 UNION ALL SELECT id FROM unsent WHERE id = ?1 UNION ALL SELECT '' FROM line WHERE \(Self.number) = ?1", [.text(old)]).isEmpty
         if waits { for table in ["failed", "unsent", "mine"] { try run("DELETE FROM \(table) WHERE id = ?", [.text(old)]) } }
         try run("DELETE FROM line WHERE \(Self.number) = ?", [.text(old)])

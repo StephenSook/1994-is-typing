@@ -22,15 +22,17 @@ class Dice(private var state: Long) {
     fun <T> one(of: List<T>): T? = if (of.isEmpty()) null else of[roll(of.size)]
 }
 
-class ModelShop(val shop: GuestShop, val own: Boolean, private val now: () -> Long) {
+/** `lists` = how many of the last jobs a picture has. A small one leaves some out that the phone knows. */
+class ModelShop(val shop: GuestShop, val own: Boolean, private val lists: Int = 30, private val now: () -> Long) {
     class Work(var job: JobInSnapshot, val send: Vals, val target: String? = null, val key: String? = null, val rowVersion: Long? = null, var right: Boolean = true)
     class Row(val key: String, var version: Long, var words: Vals, var by: String)
     class Shot(val headRev: Long, val eventNo: Long, val jobs: List<JobInSnapshot>)
     /**
-     * How the machine ends with a job. In the three wrong ones the book holds other words and the machine still calls it saved: the check read
-     * something else, the machine was asked for something else, or the box is not on the receipt at all.
+     * How the machine ends with a job. In the wrong ones the book holds other words and the machine still calls it saved: the check read
+     * something else, the machine was asked for something else, the box is not on the receipt at all, it is there twice, a box that nobody
+     * filled is there too, or it is the receipt of another job.
      */
-    enum class End { Saved, Refused, Unsure, WrongFound, WrongAsked, Missing; val wrong get() = this >= WrongFound }
+    enum class End { Saved, Refused, Unsure, WrongFound, WrongAsked, Missing, Twice, Extra, OtherJob; val wrong get() = this >= WrongFound }
 
     val work = linkedMapOf<String, Work>()
     val rows = mutableListOf<Row>()
@@ -43,7 +45,7 @@ class ModelShop(val shop: GuestShop, val own: Boolean, private val now: () -> Lo
     fun end() { ended = true }
     /** What it could have said at each moment before now. */
     val before = mutableListOf<Shot>()
-    val shot get() = Shot(headRev, eventNo, work.values.toList().takeLast(30).map { it.job })
+    val shot get() = Shot(headRev, eventNo, work.values.toList().takeLast(lists).map { it.job })
     private fun changed() { before += shot; eventNo++ }
 
     fun take(job: JsonObject): JobInSnapshot {
@@ -62,7 +64,7 @@ class ModelShop(val shop: GuestShop, val own: Boolean, private val now: () -> Lo
     }
 
     /** The machine takes the next job and goes one step on. It returns the jobs that have a new state. */
-    fun step(wanted: End): List<JobInSnapshot> {
+    fun step(asked: End): List<JobInSnapshot> {
         if (over) return emptyList()
         val (id, one) = work.entries.firstOrNull { it.value.job.state in setOf(JobState.Waiting, JobState.Typing) } ?: return emptyList()
         changed()
@@ -77,6 +79,8 @@ class ModelShop(val shop: GuestShop, val own: Boolean, private val now: () -> Lo
             return listOf(target.job, one.job)
         }
         val row = rows.find { it.key == one.key }
+        // A change says nothing about the rest of an old record, so another box beside it is no fault.
+        val wanted = if (asked == End.Extra && one.key != null) End.Twice else asked
         when (if (one.key != null && row?.version != one.rowVersion) End.Refused else wanted) {
             End.Refused -> set(id, JobState.Refused)
             End.Unsure -> set(id, JobState.Unsure)
@@ -85,9 +89,20 @@ class ModelShop(val shop: GuestShop, val own: Boolean, private val now: () -> Lo
                 val words = if (wanted.wrong) one.send + ("name" to one.send["name"].orEmpty() + "X") else one.send
                 one.right = !wanted.wrong
                 if (row != null) { row.version++; row.words += words; row.by = id } else rows += Row("${nextKey++}", 1, words, id)
-                set(id, JobState.Saved, receipt(id, one.send.toSortedMap().filterKeys { wanted != End.Missing || it != "name" }.map { (key, value) ->
-                    if (wanted == End.WrongAsked) ReceiptField(key, words[key], value, words[key]) else ReceiptField(key, value, words[key], words[key])
-                }, hidden = wanted.wrong))
+                val lines = one.send.toSortedMap().filterKeys { wanted != End.Missing || it != "name" }.map { (key, value) ->
+                    when (wanted) {
+                        // These look right in each box, so only the count of the boxes and the number of the job tell.
+                        End.Twice, End.Extra, End.OtherJob -> ReceiptField(key, value, value, value)
+                        End.WrongAsked -> ReceiptField(key, words[key], value, words[key])
+                        else -> ReceiptField(key, value, words[key], words[key])
+                    }
+                } + when (wanted) {
+                    End.Twice -> listOf(words["name"].let { ReceiptField("name", it, it, it) })
+                    End.Extra -> listOf(ReceiptField("obs1", "X", "X", "X"))
+                    else -> emptyList()
+                }
+                val proof = receipt(id, lines, hidden = wanted in setOf(End.WrongFound, End.WrongAsked, End.Missing))
+                set(id, JobState.Saved, if (wanted == End.OtherJob) proof.copy(jobId = java.util.UUID.nameUUIDFromBytes("another $id".encodeToByteArray()).toString()) else proof)
             }
         }
         return listOf(one.job)

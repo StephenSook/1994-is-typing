@@ -43,8 +43,10 @@ fun cloudAnswer(data: JsonElement, id: String, kind: JobKind? = null): JobInSnap
  */
 enum class Step {
     New, Ask, Sent, Again;
-    /** Only these two may go out. Every other one is asked about first, also after the app was closed. */
+    /** May it be sent now? Only these two may. Every other one is asked about first, also after the app was closed. */
     val maySend get() = this == New || this == Again
+    /** Was it ever sent? Then the shop can have it, whatever was said since, and it does not wait on this phone any more. */
+    val wentOut get() = this != New
 }
 data class Kept(val n: Long, val body: String, val step: Step)
 /** The entry stays readable for the person, also when it is damaged. */
@@ -198,13 +200,13 @@ class Outbox(
                 // From here on nobody can know whether the shop has it, so that stands on the disk before it goes.
                 store.first()?.also { if (it.step.maySend && !closed) store.mark(it.n, Step.Sent) }
             } ?: return
-            // The person may have gone to another shop while the disk was busy.
+            if (kept.step.maySend && !closed && online) changed(null) // From now on it counts as one that went out.
+            // The person may have gone to another shop, or the network went, while the disk was busy.
             if (closed || !online) {
                 // It did not go out after all.
-                if (kept.step.maySend) write { store.mark(kept.n, kept.step) }
+                if (kept.step.maySend) { write { store.mark(kept.n, kept.step) }; changed(null) }
                 return
             }
-            if (kept.step.maySend) changed(null) // From now on it counts as one that went out.
             val result = deliverOne(kept, to)
             if (closed) return
             when (result) {

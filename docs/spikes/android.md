@@ -93,12 +93,12 @@ Both apps keep the same seven, and both hold them in the same way.
 
 | | Promise | Where |
 |---|---|---|
-| A | One function says what is known about an entry. Form, list, history and lock screen all ask it. The highest version stays beside the entry, over a new connection and a restart. While a new snapshot is needed, nothing says Saved. | `Now.known`, `Now.said` |
-| B | Saved needs a receipt of these exact words. Every letter and sign counts. Only a box whose form names a pattern or a number rule allows for signs and leading zeros. A sent box that is missing on the receipt is no agreement, and `hidden` excuses no contradiction. | `Receipt.kt` |
-| C | What went out once is asked about before it goes again, under the same number. A new number for the same words needs a "not known" from the shop, or a yes to the question that there may be two. A refusal after an earlier try counts only when the shop does not know the number. | `Outbox.kt`, `Line.isThere` |
+| A | One function says what is known about an entry. Form, list, history and lock screen all ask it. The highest version stays beside the entry, over a new connection and a restart. While a new snapshot is needed, nothing says Saved. An answer from before the first picture is only for the time being, and it is asked again when the picture leaves the entry out. An answer about an entry on its way ends with the next picture. An undo or a record makes every picture of an older book too old, also when it is heard in a gap. A question that got no answer is asked again after 9 seconds, as long as nobody knows how the entry stands. | `Now.known`, `Now.said` |
+| B | Saved needs the receipt of this very entry: its number, its kind, its place, and a revision that the phone has seen. Every sent box stands there once with these exact words, and in a new record no other box is filled. In the file every letter counts. Only for what stood on the screen does a box with a pattern or a number rule allow for signs and leading zeros. One function decides it for the form, the list, the lock screen, the history and the disk. | `Proof.kt`, `Receipt.kt` |
+| C | What went out once is asked about before it goes again, under the same number. A new number for the same words needs a "not known" from the shop, or a yes to the question that there may be two. A try takes its place before that question, so two taps are one. A refusal after an earlier try counts only when the shop does not know the number. | `Outbox.kt`, `Line.isThere` |
 | D | Nothing is taken that cannot be kept. The form keeps the words and says that the phone is full. | `Session.keep`, `PhoneModel.hold` |
 | E | Draft, open record, search result, history and refused entry carry their shop. The change of shop and all that happens to them is one write. | `Session.enter` |
-| F | Three numbers: never left the phone, went out and unknown, refused. All three hold the shop, and a count that fails stops the deletion. | `Session.stake` |
+| F | Three numbers: never left the phone, went out and unknown, refused. All three hold the shop, and a count that fails stops the deletion. "Was it ever sent" and "may it be sent now" are two questions. Only what never went out waits on this phone. | `Session.stake` |
 | G | A digit of any script becomes the right digit or is refused. | `latinDigits` |
 
 Words that go out again are asked about too, the same way as in
@@ -111,8 +111,10 @@ number that fell out of the list counts as one that can be in.
 
 `PromiseTest` holds one case for each. `RandomTest` walks random days on the
 real file: save, change, undo, lost and late answers, old snapshots, a new
-connection, death after any write, a full phone, joins, ends, wrong receipts and
-drafts. A small shop in the test is the truth, and the promises are checked
+connection, death after any write, a full phone, joins, ends, wrong receipts of
+six kinds, a first picture that comes late or leaves an entry out, a record that
+somebody else takes back, an end while an entry waits to go again, two taps on
+Try again, and drafts. A small shop in the test is the truth, and the promises are checked
 after every step. 400 days run with every test run. More of them, or one of them
 with every step:
 
@@ -121,8 +123,7 @@ RUNS=12000 FIRST=1 ./gradlew :app:testDebugUnitTest --tests '*RandomTest' --reru
 RUNS=1 FIRST=61 TALK=1 ./gradlew :app:testDebugUnitTest --tests '*RandomTest' --rerun
 ```
 
-2026-12-31: 10,000 days on the last code, 344,793 steps, none failed. 20,000 days
-and 689,398 steps on the code just before it, none failed.
+2026-12-31: 12,000 fresh days on the last code, 414,334 steps, none failed.
 A seed walks the same day only as long as the test does not change. These failed
 first, and the app was changed:
 
@@ -131,6 +132,10 @@ first, and the app was changed:
 | 61, 85, 87, 133 | Words written after the end of a joined shop went into it after a restart | They stay here until the person sends them |
 | 958, 1950 | A state heard by a full phone was not written down later, or an older one was | The newest known state is written with the next word about it |
 | 10669 | Death between two tries to undo lost the first wish | One write |
+| 1002228, 1009183 | A state heard by a full phone was not written down when the next picture left the entry out | It is written with the next picture, whatever that one lists |
+| 3001014 | A full phone could not clear the form, and its old words went into the next shop | Only words that nobody has saved yet come along |
+| found by reading | The network came back while everything was being deleted, and words still went out | Nothing goes out until the deletion is over |
+| found by reading | A line that stopped just before a send still sent | It looks once more, and the entry stands as never sent |
 | 11649 | Words that only the form of a full phone held did not stop a new shop | They hold the shop like a stored draft |
 
 Seeds 36, 2540, 4512, 5324, 31399, 36597, 1030 and 11183 were mistakes of the
@@ -140,6 +145,41 @@ A second look at the web's late faults found four more, each with a test of its
 own in `PromiseTest`: a slow failure of the door opened a shop that was over, two
 taps on undo made two jobs, "Keep mine" could be written twice, and an answer
 from book version 0 was still believed in a later book.
+
+### One story, one answer
+
+`packages/contract/stories` holds 62 receipts and 38 stories that every client
+answers in the same way. `ReceiptTableTest` asks the form, the list, the lock
+screen and the disk about each receipt. `StoryTest` plays each story with the
+real file, line and form, on a clock that the test moves. Both count the cases,
+and a word that they do not know is an error.
+
+- One story is not for the phones: they ask before they join another shop and
+  delete the entries of the shop before, so nobody can look at such an entry
+  later. The test proves the question and the deletion, and prints the reason.
+- One question in the story "refused for good, and then the first send arrives
+  after all" is not asked here. The picture just before it had told the phone the
+  same state. The test prints that too.
+
+These old faults were put back one at a time, and the random days failed for six
+of them: an answer from before the first picture stays, the receipt of another
+job, a box twice, a box too many, "goes again" counts as never sent, "waiting"
+counts what went out. The seventh, no place taken for a try, never made two
+entries in this app, only two questions. `SameTest` holds that one.
+
+### Five more faults of the web
+
+| The fault | In this app |
+|---|---|
+| An undo or a record heard in a gap left older pictures good, so Saved came back | It was here. The same for a saved entry that came with an older book |
+| "Undone" was forgotten when the book moved | It was not here: the highest version stays beside the entry |
+| An old "checking" stayed after a newer picture without the entry | It was here |
+| A question without an answer was never asked again | It was here |
+| "Keep mine" that went out before was dropped after a clear no | It was here. An undo is still dropped, because it has no words |
+
+Each has a test in `SameTest` that failed on the code before. After a person
+clears the form, the phones still ask about the entry before. That is the safer
+side.
 
 ## What was tried
 
@@ -151,12 +191,19 @@ from book version 0 was still believed in a later book.
 | Shop does not answer, app killed | Pixel 10, Android 17 | Sent once, 65 s |
 | Shop does not answer, swiped away | Pixel 10 | Sent once, 12 s |
 | Cold start, debug build, five times | Pixel 10 | 509 to 543 ms |
+| Two whole entries by hand, Dec 31, against the test shop on the computer | Pixel 10 | Typed, Saved, receipt shown, each once in the shop |
+| The shop's answer is lost, app killed, opened again | Pixel 10, test shop | One entry in the shop, shown as Saved |
+| Shop unreachable, app killed, shop back, app opened | Pixel 10, test shop | Sent once, Saved |
+| Refused, and an undo | Pixel 10, test shop | The old program's own words; "This entry was undone" |
 | Lock screen card | Emulator, Pixel 10 | Android promotes it to a Live Update |
 | Register as a Bluetooth keyboard and leave again | Pixel 10 | Works, nothing was paired |
 
 Two of these failed at first. After a quick restart WorkManager did not wake,
 so the app has a receiver of its own. And a Pixel kept a lone retry back for
 over 31 minutes, so the app sets an alarm: after 2, 4, 8 minutes, then hourly.
+
+On that phone, Android's question about notes stood over the old screen while it
+typed. It now comes when the first saved entry is left.
 
 Android 10 and 16 were only tried in Robolectric, on the computer. Nobody has
 listened to TalkBack yet. Every button has a name and is at least 48 dp high.

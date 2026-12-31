@@ -3,6 +3,8 @@ import { defineConfig, devices } from '@playwright/test';
 const PORT = Number(process.env.PORT ?? 4194);
 const chrome = devices['Desktop Chrome'];
 const ALL_BROWSERS = /every-browser/;
+/** Whole runs of the learner. Each takes minutes on a hosted runner, so each browser has a job of its own there. */
+const LEARN = /learn\.spec/;
 const serve = (port: number, dist: string) => ({ command: 'pnpm run serve', url: `https://localhost:${port}`, ignoreHTTPSErrors: true, reuseExistingServer: !process.env.CI, env: { PORT: String(port), DIST: dist } });
 
 export default defineConfig({
@@ -19,12 +21,15 @@ export default defineConfig({
   // The room and the practice copy lean on what a browser can do, so they run in all three.
   projects: [
     // These measure how fast a click is heard. Other browsers beside them on the same computer would be measured too.
-    { name: 'e2e', grepInvert: /@alone/ },
-    { name: 'alone', grep: /@alone/, workers: 1 },
+    { name: 'e2e', grepInvert: /@alone/, testIgnore: LEARN },
+    { name: 'alone', grep: /@alone/, testIgnore: LEARN, workers: 1 },
     { name: 'firefox', testMatch: ALL_BROWSERS, use: { ...devices['Desktop Firefox'], viewport: { width: 1280, height: 800 } } },
     // Firefox on a computer whose graphics do not work at all.
     { name: 'firefox-no-graphics', testMatch: ALL_BROWSERS, use: { ...devices['Desktop Firefox'], viewport: { width: 1280, height: 800 }, launchOptions: { firefoxUserPrefs: { 'webgl.disabled': true } } } },
     { name: 'webkit', testMatch: ALL_BROWSERS, use: { ...devices['Desktop Safari'], viewport: { width: 1280, height: 800 } } },
+    { name: 'learn-chromium', testMatch: LEARN },
+    { name: 'learn-firefox', testMatch: LEARN, use: { ...devices['Desktop Firefox'], viewport: { width: 1280, height: 800 } } },
+    { name: 'learn-webkit', testMatch: LEARN, use: { ...devices['Desktop Safari'], viewport: { width: 1280, height: 800 } } },
   ],
   webServer: [serve(PORT, 'dist-e2e'), serve(PORT + 1, 'dist-e2e-off')],
 });

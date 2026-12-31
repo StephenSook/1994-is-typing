@@ -228,6 +228,7 @@ export default {
     buttonUndo: "Отмяна",
     undoAsk: "Да се отмени ли този запис?",
     buttonKeep: "Остави го",
+    buttonThrowAway: "Изтриване",
     restoreAsk: "Да се върне ли това копие?",
     restoreHint: "По-новите записи се махат.",
     pasteLabel: "Едно съобщение с данните",

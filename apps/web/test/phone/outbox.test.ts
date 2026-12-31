@@ -431,3 +431,16 @@ it('an entry of another shop does not get into this line, also not to be asked a
   expect([options.readJob.mock.calls, send.mock.calls, await box.failed(), await box.count()]).toEqual([[], [], [], 0]);
   box.close();
 });
+it('that an entry went out stays on the disk when it may go again, and a later no is not the last word', async () => {
+  const { job, options, send } = setup();
+  options.readJob.mockRejectedValueOnce(new NoSuchJob('No such job'));
+  const again = await deliverOne({ tried: job }, options);
+  expect(again).toEqual({ again: job });
+  send.mockRejectedValueOnce(Object.assign(Error('no'), { code: 'P0001', status: 400 }));
+  const doubted = await deliverOne(again, options);
+  expect(doubted).toEqual({ pendingRead: job, refused: 'P0001' });
+  // The shop has it after all, or it does not: only now the no counts.
+  expect(await deliverOne(doubted, options)).toMatchObject({ answer: { id: job.id } });
+  options.readJob.mockRejectedValueOnce(new NoSuchJob('No such job'));
+  expect(await deliverOne(doubted, options)).toEqual({ failed: { job, reason: 'P0001' } });
+});

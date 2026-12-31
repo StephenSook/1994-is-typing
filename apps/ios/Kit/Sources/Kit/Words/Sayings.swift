@@ -32,6 +32,8 @@ extension Words {
   public static func say(_ said: Said, _ program: Program) -> Saying {
     let status = said.status
     switch status.name {
+    // "Saved" over an entry that was just taken back reads as the opposite.
+    case .saved where status.line?.kind == .undo: return Saying(undone)
     case .saved: return status.line.map { Saying(saved, savedLine($0)) } ?? Saying(refreshing)
     case .waiting_on_phone: return Saying(waiting_on_phone(count: status.waiting), said.why.flatMap(why) ?? (status.offline ? sendLater : nil))
     case .waiting: return Saying(waiting, status.position == 1 ? next : status.position.map { queue(count: $0 - 1) })

@@ -83,3 +83,26 @@ test('the power strip cuts the real program in this browser, and the entry is ty
   await expect(await shop.window('Shop files')).toContainText('23');
   await expect(await shop.window('The line')).toContainText('Ann');
 });
+
+test('a second tab leaves the practice book alone, and a tab whose book is gone no longer says Saved', async ({ page, shop, context }) => {
+  test.setTimeout(90000);
+  await page.goto(NO_ADDRESS);
+  await shop.button(/^Start practice/).click();
+  await expect(shop.answer).toContainText('Saved in this browser', { timeout: 40000 });
+  const other = await context.newPage();
+  await other.goto(NO_ADDRESS);
+  await other.getByRole('button', { name: /^Start practice/ }).click();
+  await expect(other.locator('.offer')).toContainText('It is open in another tab.');
+  await expect(shop.answer).toContainText('Saved in this browser');
+  // A browser that cannot lock would let the other tab begin a new book. This is what the page writes then.
+  await other.evaluate(() => new Promise<void>((done) => {
+    const ask = indexedDB.open('1994:practice');
+    ask.onsuccess = () => {
+      const tx = ask.result.transaction(['shop', 'book', 'line'], 'readwrite');
+      for (const name of ['shop', 'book', 'line']) tx.objectStore(name).clear();
+      tx.oncomplete = () => { ask.result.close(); localStorage.setItem('1994:practice:set:book', JSON.stringify(crypto.randomUUID())); done(); };
+    };
+  }));
+  await expect(page.locator('.offer')).toContainText('It is open in another tab.');
+  await expect(page.getByText('Saved in this browser')).toHaveCount(0);
+});

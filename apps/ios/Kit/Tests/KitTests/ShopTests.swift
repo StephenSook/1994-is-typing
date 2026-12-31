@@ -96,8 +96,8 @@ private let token = "abcdefghij_KLMNOPQRST-0123"
     await world.station.begin()
     #expect(world.station.waiting == 1)
     try await world.station.openGuestShop()
-    await until { world.station.waiting == 0 }
-    #expect(world.server.paths.filter { $0 == "add_job" }.count == 1 && world.jobs[id] != nil && world.station.waiting == 0)
+    await until { world.station.unanswered == 0 }
+    #expect(world.server.paths.filter { $0 == "add_job" }.count == 1 && world.jobs[id] != nil && world.station.unanswered == 0)
   }
   @Test func from_save_to_saved() async throws {
     let world = try World(), form = form(world)
@@ -144,7 +144,7 @@ private let token = "abcdefghij_KLMNOPQRST-0123"
     world.snapshot()
     fill(form, "Maria")
     await form.save()
-    await until { world.station.waiting == 0 }
+    await until { world.station.unanswered == 0 }
     world.server.answer = { _ in (Data(), 404) }
     world.sockets.last!.onClose?()
     await world.timers.all.last { !$0.cancelled && $0.seconds == 0.5 }!.run()
@@ -167,7 +167,7 @@ private let token = "abcdefghij_KLMNOPQRST-0123"
     await form.save()
     #expect(world.station.waiting == 1 && world.station.said(form.shown!).status.name == .waiting_on_phone && world.jobs.isEmpty)
     await world.station.setOffline(false)
-    await until { world.station.waiting == 0 }
+    await until { world.station.unanswered == 0 }
     #expect(world.jobs.count == 1)
   }
 
@@ -184,7 +184,7 @@ private let token = "abcdefghij_KLMNOPQRST-0123"
     await form.save()
     #expect(form.shown != nil && world.station.waiting == 1 && world.jobs.isEmpty)
     gate.release()
-    await until { world.station.waiting == 0 }
+    await until { world.station.unanswered == 0 }
     #expect(world.jobs.count == 1)
   }
 
@@ -243,7 +243,7 @@ private let token = "abcdefghij_KLMNOPQRST-0123"
     })
     let marks = ["NAME ", old, world.guest.shopId, saved, failed, unclear, behind, loose.id]
     for mark in marks { #expect(world.onDisk(mark), "\(mark) was never there, so its absence would prove nothing") }
-    #expect(world.drawer.shop != nil && world.station.waiting >= 2)
+    #expect(world.drawer.shop != nil && world.station.unanswered >= 2)
 
     var state = "", told = 0
     world.station.onNews = { _ in told += 1 }
@@ -254,7 +254,7 @@ private let token = "abcdefghij_KLMNOPQRST-0123"
     #expect(form.trouble == nil && state == "true true true" && told == 0) // the lock screen forgets when nothing can come any more
     for mark in marks + [world.guest.guestCredential] { #expect(!world.onDisk(mark), "\(mark) is still on the disk") }
     #expect(world.drawer.shop == nil && world.station.backend?.session == nil)
-    #expect(world.station.mine.isEmpty && world.station.failed.isEmpty && world.station.answers.isEmpty && world.station.waiting == 0 && world.station.page == nil)
+    #expect(world.station.mine.isEmpty && world.station.failed.isEmpty && world.station.answers.isEmpty && world.station.unanswered == 0 && world.station.page == nil)
     #expect(form.isEmpty && form.shown == nil && form.invited == nil)
 
     // The same app goes on, and nothing ties the next entry to the old ones.
@@ -284,7 +284,7 @@ private let token = "abcdefghij_KLMNOPQRST-0123"
     gate.release()
     await save.value
     try await Task.sleep(for: .milliseconds(30))
-    #expect(world.station.mine.isEmpty && world.station.failed.isEmpty && world.station.waiting == 0)
+    #expect(world.station.mine.isEmpty && world.station.failed.isEmpty && world.station.unanswered == 0)
     #expect(!world.onDisk("PRIVATE NAME"))
   }
   /// The socket or the database can still speak about an entry that was just taken away.
@@ -349,11 +349,11 @@ private let token = "abcdefghij_KLMNOPQRST-0123"
     try await world.station.join("abcd-1234", losing: Stake(never: 2))
     await world.station.setOffline(false)
     try await Task.sleep(for: .milliseconds(30))
-    #expect(world.station.shop == other && world.station.joined && world.station.waiting == 0 && world.station.mine.isEmpty)
+    #expect(world.station.shop == other && world.station.joined && world.station.unanswered == 0 && world.station.mine.isEmpty)
     #expect(sentTo(world).isEmpty && !world.onDisk("PRIVATE NAME") && !world.onDisk("HALF NAME"))
     // The way is open, so nothing above is empty because nothing goes at all.
     _ = await save(world, "Maria")
-    await until { world.station.waiting == 0 }
+    await until { world.station.unanswered == 0 }
     #expect(sentTo(world) == [other.shopId])
   }
   @Test func an_entry_from_before_any_shop_asks_before_it_goes_to_a_joined_one() async throws {
@@ -369,7 +369,7 @@ private let token = "abcdefghij_KLMNOPQRST-0123"
     try await Task.sleep(for: .milliseconds(30))
     #expect(world.station.joined && world.station.unasked == 1 && sentTo(world).isEmpty)
     try await world.station.sendUnasked()
-    await until { world.station.waiting == 0 }
+    await until { world.station.unanswered == 0 }
     #expect(sentTo(world) == [other.shopId] && world.station.unasked == 0 && world.station.mine[0].id == form.shown && world.station.mine[0].shopId == other.shopId)
   }
   @Test func a_shop_that_ran_out_keeps_its_unsent_entries_until_the_person_agrees() async throws {
@@ -473,7 +473,7 @@ private let token = "abcdefghij_KLMNOPQRST-0123"
     try await world.station.openGuestShop()
     world.snapshot()
     _ = await save(world, "PRIVATE NAME")
-    await until { world.station.waiting == 0 }
+    await until { world.station.unanswered == 0 }
     world.server.answer = { call in
       if call.path == "join_guest_shop" { await gate.wait() }
       return try await usual(call)
@@ -553,7 +553,7 @@ private let token = "abcdefghij_KLMNOPQRST-0123"
   @Test func save_goes_to_the_first_box_that_needs_the_person() async throws {
     let (world, form) = try form()
     await form.save()
-    #expect(form.ask == "name" && form.asks == 1 && form.shown == nil && world.station.waiting == 0)
+    #expect(form.ask == "name" && form.asks == 1 && form.shown == nil && world.station.unanswered == 0)
     fillIn(form, "Maria")
     #expect(form.ask == nil)
     form.change(field(form, "city"), to: "\u{141}\u{f3}d\u{17a}")
@@ -581,7 +581,7 @@ private let token = "abcdefghij_KLMNOPQRST-0123"
     row.values = ["name": "MARIA", "city": "RECIFE"]
     form.open(Found(row: row, shopId: world.station.shop!.shopId))
     await form.save()
-    #expect(form.nothingChanged && world.station.waiting == 0)
+    #expect(form.nothingChanged && world.station.unanswered == 0)
     form.change(field(form, "city"), to: "")
     await form.save()
     let entry = world.station.mine[0]
@@ -604,7 +604,7 @@ private let token = "abcdefghij_KLMNOPQRST-0123"
     #expect(form.shown == first && form.trouble == .failed, "nobody can be asked, so nothing goes out twice")
     try await world.station.openGuestShop()
     world.snapshot()
-    await until { world.station.waiting == 0 }
+    await until { world.station.unanswered == 0 }
     world.snapshot(2, [{ var job = world.saved(first); (job.state, job.receipt) = (.unsure, nil); return job }()])
     // The shop knows the number: the person is warned, and nothing happens before the yes.
     await form.tryAgain()
@@ -613,7 +613,7 @@ private let token = "abcdefghij_KLMNOPQRST-0123"
     #expect(form.shown != first && world.station.mine.count == 2 && world.station.mine.allSatisfy { $0.send["name"] == "MARIA" })
     // The shop does not know the number, and the first one was refused meanwhile: the same words go under a new one without a question.
     let second = form.shown!
-    await until { world.station.waiting == 0 }
+    await until { world.station.unanswered == 0 }
     world.say(.job(.init(headRev: 42, job: JobInSnapshot(id: first, kind: .add, state: .refused, stateVersion: 9, queuePosition: nil, reason: nil, receipt: nil))), 3)
     world.jobs[second] = nil
     await form.tryAgain()
@@ -738,6 +738,11 @@ private let token = "abcdefghij_KLMNOPQRST-0123"
     #expect(TypingState.latest(state(.typing, 2), state(.saved, 4)) == state(.saved, 4))
     #expect(state(.saved, 4).shown == .checking && !state(.saved, 4).isOver) // no receipt, so it is not called saved
     #expect(TypingState(Recorded.event("job-saved").job.job).shown == .saved)
+    var undo = TypingState(Recorded.event("job-saved").job.job)
+    undo.kind = .undo
+    #expect(undo.shown == .undone && undo.isOver)
+    undo.rev = nil
+    #expect(undo.shown == .checking && !undo.isOver)
   }
   @Test func the_lock_screen_speaks_about_the_entry_that_is_typed() {
     func state(_ id: String, _ s: JobState, _ v: Int = 1) -> TypingState {

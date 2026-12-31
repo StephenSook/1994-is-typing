@@ -5,7 +5,7 @@ import { openLine } from '../../src/app/line';
 import { atRest, openNow, type Line, type NowStore } from '../../src/app/now';
 import { customer, sccv } from '../../src/app/programs/sccv';
 import { usePhone, type PhoneModel } from '../../src/app/usePhone';
-import { openSession, type Mine, type Session, type Store } from '../../src/session';
+import { openSession, outboxOf, type Mine, type Session, type Store } from '../../src/session';
 import type { Said } from '../../src/words/use';
 import type { Chance } from './chance';
 import { LATER, no, Shop, type Typed, type Word } from './shop';
@@ -28,11 +28,12 @@ class Wire {
   open = true;
   /** It began with an old picture. The machine tells the newer one when it has caught up. */
   behind = false;
-  constructor(readonly shop: Shop) {}
+  constructor(readonly shop: Shop, private readonly slow: () => boolean) {}
   send(text: string) {
     if (!this.open || this.shop.over) return;
     const { t } = JSON.parse(text) as { t: string };
-    if (t === 'need_snapshot') this.pipe.push(this.shop.picture());
+    // A picture that was already on its way comes instead of the new one, and the new one a little later.
+    if (t === 'need_snapshot') { this.behind = this.slow(); this.pipe.push(this.behind ? this.shop.old.at(-1)! : this.shop.picture()); }
     // A page that hears nothing for too long takes the line for dead.
     if (t === 'here') this.pipe.push({ moment: this.shop.moment, about: [], event: { t: 'here' } });
   }
@@ -68,11 +69,13 @@ export function browser(by: Chance, words: Said, { lasting = true } = {}) {
   const tabs: Tab[] = [];
   const late: { tab: Tab; run: () => void }[] = [];
   /** Each request that carried an entry out, and each clear word that a shop does not have it. */
-  const out = new Map<string, 'went' | 'not there'>();
+  const out = new Map<string, 'went' | 'not there' | 'no, but it went before'>();
+  const sends = new Map<string, number>();
+  const happened = new Set<string>();
   const wrongs: string[] = [];
   /** Some lines are bad and some are good. */
   const bad = by.of([0.2, 1, 2]);
-  const world = { full: false, offline: false, faults: true, dying: 0, writes: 0, tellTabs: false };
+  const world = { full: false, offline: false, faults: true, dying: 0, writes: 0, tellTabs: false, loseAnswers: false };
 
   const live = () => tabs.filter((tab) => !tab.dead);
   const tell = (shop: Shop, word: Word) => { for (const tab of live()) if (tab.socket?.open && tab.socket.shop === shop) tab.socket.pipe.push(word); };
@@ -127,7 +130,7 @@ export function browser(by: Chance, words: Said, { lasting = true } = {}) {
       const goes = name === 'add_job' || name === 'keep_mine' || name === 'request_undo';
       if (tab.dead) return done(BROKEN);
       if (goes && out.get(id!) === 'went') wrongs.push(`C: ${name} went out again before anybody asked about ${id}`);
-      if (goes) out.set(id!, 'went');
+      if (goes) { out.set(id!, 'went'); sends.set(id!, (sends.get(id!) ?? 0) + 1); }
       const run = (): Answer => { try { return { data: ask(own, name, args), error: null }; } catch (error) { return { data: null, error: error as { code: string }, status: (error as { status?: number }).status ?? 500 }; } };
       const give = (answer: Answer, moment = own?.moment ?? 0) => {
         stirs++;
@@ -135,11 +138,12 @@ export function browser(by: Chance, words: Said, { lasting = true } = {}) {
         const said = answer.data as { id?: string } | null;
         if (!answer.error && said?.id) tab.heard.set(said.id, Math.max(moment, tab.heard.get(said.id) ?? 0));
         if (name === 'read_job' && !answer.error && answer.data === null) out.set(id!, 'not there');
-        if (goes && answer.error?.code) out.set(id!, 'not there');
+        // A no to a later send says nothing about the one before.
+        if (goes && answer.error?.code) { const before = name === 'add_job' && sends.get(id!)! > 1; if (before) happened.add('a no after an earlier send'); out.set(id!, before ? 'no, but it went before' : 'not there'); }
         done(answer);
       };
       if (world.offline) return give(BROKEN);
-      const how = world.faults ? by.pick({ good: 60 / bad, lost: 8, answerLost: 9, late: 6, held: 5, strange: 1, no: goes ? 1 : 0 }) : 'good';
+      const how = world.loseAnswers && goes ? 'answerLost' : world.faults ? by.pick({ good: 60 / bad, lost: 8, answerLost: 9, late: 6, held: 5, strange: 1, no: goes ? (sends.get(id!)! > 1 ? 8 : 1) : 0 }) : 'good';
       if (how === 'lost') return give(BROKEN);
       if (how === 'answerLost') { run(); return give(BROKEN); }
       if (how === 'strange') { run(); return give({ data: null, error: { code: '' }, status: 200 }); }
@@ -163,7 +167,7 @@ export function browser(by: Chance, words: Said, { lasting = true } = {}) {
     class Socket extends Wire {
       constructor() {
         const shop = shops.get(now.get().shopId!)!;
-        super(shop);
+        super(shop, () => world.faults && !!shop.old.length && by.luck(20));
         stirs++;
         if (tab.dead) return;
         tab.socket = this;
@@ -208,7 +212,7 @@ export function browser(by: Chance, words: Said, { lasting = true } = {}) {
       const { event, moment, about } = wire.pipe.shift()!;
       stirs++;
       wire.seq++;
-      if (world.faults && by.luck(3)) continue;
+      if (world.faults && by.luck(5)) continue;
       const ids = about === 'all' ? [...wire.shop.jobs.keys()] : about;
       for (const id of ids) tab.heard.set(id, Math.max(moment, tab.heard.get(id) ?? 0));
       wire.onmessage?.call(wire as unknown as WebSocket, new MessageEvent('message', { data: JSON.stringify({ ...event, shopId: wire.shop.id, fence: 2, seq: wire.seq }) }));
@@ -216,8 +220,25 @@ export function browser(by: Chance, words: Said, { lasting = true } = {}) {
   }
 
   return {
-    world, shops, tabs, kept, late, out, wrongs, live, open, quiet, hear, newShop, die,
+    world, shops, tabs, kept, late, out, happened, wrongs, live, open, quiet, hear, newShop, die,
     drop(tab: Tab) { const wire = tab.socket; if (wire?.open) { wire.open = false; wire.onclose?.call(wire as unknown as WebSocket, new CloseEvent('close')); } },
+    /** Every entry that is in a line to a shop, as text. Only the number of one that was sent stays there, without its words. */
+    async lines(): Promise<string[]> {
+      const rows: string[] = [];
+      for (const shop of shops.keys()) {
+        if (!(await indexedDB.databases()).some((d) => d.name === outboxOf(shop))) continue;
+        await new Promise<void>((done, fail) => {
+          const ask = indexedDB.open(outboxOf(shop));
+          ask.onerror = () => fail(ask.error);
+          ask.onsuccess = () => {
+            const tx = ask.result.transaction(['line', 'failed']);
+            const all = ['line', 'failed'].map((name) => tx.objectStore(name).getAll());
+            tx.oncomplete = () => { ask.result.close(); rows.push(...all.flatMap((r) => (r.result as unknown[]).map((row) => JSON.stringify(row)))); done(); };
+          };
+        });
+      }
+      return rows;
+    },
     /** What this browser has written down, also when no page is open. */
     written: () => JSON.parse(kept.get('1994:mine') ?? '[]') as Mine[],
     waits: () => JSON.parse(kept.get('1994:waiting') ?? '[]') as Mine[],

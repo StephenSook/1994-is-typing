@@ -112,7 +112,7 @@ public enum Outcome: Sendable {
   private func deliver() async throws {
     while online, !closed, cancel == nil {
       more = false
-      guard let first = try await toSend(), online, !closed else { return }
+      guard let first = try await toSend() else { return }
       let outcome = await attempt(first)
       if closed {
         // The line was opened again meanwhile. The version still counts, when the entry is still here.
@@ -137,9 +137,19 @@ public enum Outcome: Sendable {
 
   /// The first in line. When it may go out, the disk says "sent" before it does: from then on nobody can know whether the shop has it.
   private func toSend() async throws -> Waiting? {
-    guard let first = try await storage.first(shop: shopId) else { return nil }
-    if first.step.maySend, online, !closed { try await storage.mark(first.place, .sent) }
-    return first
+    guard let first = try await storage.first(shop: shopId), online, !closed else { return nil }
+    guard first.step.maySend else { return first }
+    try await storage.mark(first.place, .sent)
+    if online, !closed {
+      onChange(try await count(), nil) // From now on it counts as one that went out.
+      if online, !closed { return first }
+    }
+    // A closed line leaves it as it is: a new line of the same shop may have sent it already.
+    if closed { return nil }
+    // The network went away while the disk was busy. It did not go out after all.
+    try await storage.mark(first.place, first.step)
+    if !closed { onChange(try await count(), nil) }
+    return nil
   }
 
   /// The wait after the last failure. It grows to a minute.
@@ -211,7 +221,10 @@ public enum Outcome: Sendable {
     while !closed, let first = try await storage.first(shop: shopId) {
       switch good(first) {
       case .success(let job):
-        if first.step.maySend { try await storage.mark(first.place, .sent) }
+        if first.step.maySend {
+          try await storage.mark(first.place, .sent)
+          if !closed { onChange(try await count(), nil) }
+        }
         return closed ? nil : (Waiting(place: first.place, body: first.body, step: first.step.maySend ? .again : .ask), job)
       case .failure(let why): try await settle(first, .failed(why.reason))
       }

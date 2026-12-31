@@ -112,7 +112,7 @@ class Session(private val keep: Keep, private val safe: Safe, private val now: (
         val waiting = strictly("waiting").filter { it.shopId == shopId && it.id !in line }
         // Also a wish to take something back, or to insist on it, whose answer got lost. It stands only among the last entries.
         val wishes = strictly("mine").count { m -> m.shopId == shopId && !m.known && m.id !in line && waiting.none { it.id == m.id } && failed.none { it.id == m.id } }
-        return Stake(waiting.size + line.count { it.value.maySend }, line.count { !it.value.maySend } + wishes, failed.size)
+        return Stake(waiting.size + line.count { !it.value.wentOut }, line.count { it.value.wentOut } + wishes, failed.size)
     }
     /** What goes with "delete everything": also the entries that no shop has yet. */
     fun everything(): Stake = (last()?.let { stake(it.shopId) } ?: Stake()).let { s -> s.copy(never = s.never + strictly("waiting").count { it.shopId == null }) }
@@ -144,7 +144,7 @@ class Session(private val keep: Keep, private val safe: Safe, private val now: (
         val store = last()?.let { stores(it.shopId) }
         entry.replaces?.let { old ->
             val step = store?.steps()?.get(old)
-            if (step?.maySend == false) return@let
+            if (step?.wentOut == true) return@let
             if (step != null || waiting.any { it.id == old } || store?.failed().orEmpty().any { it.id == old }) {
                 waiting = waiting.filter { it.id != old }
                 mine = mine.filter { it.id != old }
