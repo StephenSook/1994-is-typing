@@ -109,8 +109,9 @@ class Backend(private val at: Addresses, private val http: Http, private val sco
     private suspend fun job(name: String, id: String, kind: JobKind?, args: JsonObject): JobInSnapshot {
         val generation = wakeGeneration
         val answer = cloudAnswer(call(name, args), id, kind)
-        // A wake that fails must not put an accepted job back on the phone.
-        if (generation == wakeGeneration && kind != null && answer.state == JobState.Waiting) sendWake(id, 1000).start()
+        // A wake that fails must not put an accepted job back on the phone. A job whose first answer was lost
+        // is only seen here by reading it back, and it needs the machine just as much.
+        if (generation == wakeGeneration && answer.state == JobState.Waiting) sendWake(id, 1000).start()
         return answer
     }
 
