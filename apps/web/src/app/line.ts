@@ -227,7 +227,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
       if (!entry.row) throw Error('Only a change of a record can be kept over another one');
       const row = (await api.findRecords(entry.formId, entry.row.key)).find((r) => r.key === entry.row!.key);
       if (!row) throw Error('The record is gone');
-      return asked('edit', (id) => api.keepMine(id, entry.id, row.rowVersion, row.hash), { ...entry, row: { key: row.key, rowVersion: row.rowVersion, seenHash: row.hash } });
+      return asked('edit', (id) => api.keepMine(id, entry.id, row.rowVersion, row.hash), { ...entry, row: { key: row.key, rowVersion: row.rowVersion, seenHash: row.hash }, was: row.values });
     },
     look: () => void socket?.send({ t: 'need_snapshot' }),
     async read(jobId) { answered(await api.readJob(jobId)); },

@@ -6,7 +6,7 @@ import { initial } from '../phone/store';
 import type { Mine, Session } from '../session';
 import type { Said } from '../words/use';
 import { nameOf } from '../words';
-import { checkAll, EMPTY, isEmpty, ready, type Draft } from './entry';
+import { checkAll, draftOf, EMPTY, isEmpty, ready, wordsOf, type Draft } from './entry';
 import { exampleFor } from './example';
 import { boxNow, jobOf, phasesOf, practising, settled, withAnswers, type Line, type Now, type NowStore } from './now';
 import type { ProgramNamed } from './programs';
@@ -130,16 +130,18 @@ export function usePhone({ store, now, session, line, practise, form, program, w
     intoNewShop() {
       if (!entry) return;
       if (now.link === 'ended') void run(async (l) => l.again());
-      fresh({ values: { ...entry.values }, unsure: [] });
+      fresh({ values: wordsOf(entry), unsure: [] });
     },
     /** An entry that no shop has is a form again, so its words are not lost. The person looks and taps Save. */
     practise(newBook?: boolean) {
-      if (entry && !entry.sample && !['saved', 'undone'].includes(jobOf(now, entry.id)?.state ?? '')) fresh({ values: { ...entry.values }, unsure: [] });
+      if (entry && !entry.sample && !['saved', 'undone'].includes(jobOf(now, entry.id)?.state ?? '')) fresh({ values: wordsOf(entry), unsure: [] });
       else if (entry) fresh();
+      // A record of the shop is not in the practice book, so its words can only be a new entry there.
+      else if (draft.row) fresh({ values: draft.values, unsure: [] });
       else setMoves((n) => n + 1);
       practise(newBook);
     },
-    changeIt: () => entry && fresh({ values: { ...entry.values }, unsure: [] }),
+    changeIt: () => entry && fresh(draftOf(entry)),
     tryAgain() { if (entry) { numbers.start('add_another'); post({ ...entry, id: numbers.save(), taken: undefined, noted: undefined, sample: undefined }); } },
     keepMine: () => entry && void run((l) => l.keepMine(entry)).then((next) => { if (next) setShown(next); }),
     note(noted: 'there' | 'missing') {

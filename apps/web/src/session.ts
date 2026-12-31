@@ -33,6 +33,8 @@ export interface Mine {
   sample?: boolean;
   /** Set for a change of a record that was already there. */
   row?: { key: string; rowVersion: number; seenHash: string };
+  /** All of that record as it was opened, so that a refused change can go on where it was. */
+  was?: Vals;
   /** What the person saw on the old screen when the check could not tell. It is a note and changes nothing. */
   noted?: 'there' | 'missing';
 }

@@ -206,6 +206,39 @@ it('of an old record only the changed boxes go out', async () => {
   expect(Object.keys((line.send.mock.calls[0]![0] as { send: object }).send)).toEqual(['address']);
 });
 
+it.each(['refused by the old program', 'refused by the shop', 'after a reload'])('"Change it" after a refused change is still a change of that record: %s', async (how) => {
+  const shopId = '5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e01';
+  const row = { rev: 1, formId: customer.id, key: '923', rowVersion: 4, hash: 'a'.repeat(64), copy: 'a'.repeat(64), values: { name: 'SAMPLE, ANN', address: '1 WAY', city: 'RECIFE', postcode: '50010-000', state: 'PE' } };
+  let { line, hear, store, session, unmount } = await openPage({ now: { shopId }, line: { find: vi.fn(async () => [row]) } });
+  await user.click(page.getByRole('button', { name: 'More' }));
+  await user.click(page.getByRole('button', { name: 'Find a record' }));
+  await user.keyboard('ann{Enter}');
+  await user.click(await page.findByRole('button', { name: /SAMPLE, ANN/ }));
+  await user.clear(field('Address'));
+  await user.type(field('Address'), '2 Way');
+  await user.clear(field('City'));
+  await user.click(page.getByRole('button', { name: 'Save' }));
+  const first = line.send.mock.calls[0]![0] as Mine;
+  if (how === 'after a reload') {
+    const entries = session.mine();
+    unmount();
+    ({ line, hear, store, session, unmount } = await openPage({ now: { shopId }, entries: [...entries] }));
+    await openLast();
+  }
+  if (how === 'refused by the shop') await act(async () => store.set({ failed: new Map([[first.id, 'P0001']]) }));
+  else await hear(job(first.id, 'refused', { kind: 'edit', reason: 'ENDERECO INVALIDO' }));
+  await user.click(page.getByRole('button', { name: 'Change it' }));
+  expect(page.getByRole('heading', { name: 'Change a record' })).toBeSeen();
+  for (const [box, text] of [['Name', 'SAMPLE, ANN'], ['Address', '2 Way'], ['City', ''], ['State', 'PE']] as const) expect(field(box)).toHold(text);
+  await user.clear(field('Address'));
+  await user.type(field('Address'), '3 Way');
+  await user.click(page.getByRole('button', { name: 'Save' }));
+  const again = line.send.mock.calls.at(-1)![0] as Mine;
+  expect(again).toMatchObject({ kind: 'edit', shopId, send: { address: '3 WAY', city: '' }, row: { key: '923', rowVersion: 4, seenHash: row.hash } });
+  expect(Object.keys(again.send).sort()).toEqual(['address', 'city']);
+  expect(again.id).not.toBe(first.id);
+});
+
 it('a change for a shop that ended is not typed in, and a tap makes it a new entry for the new shop', async () => {
   const [a, b] = ['5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e01', '5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e02'];
   const row = { rev: 1, formId: customer.id, key: '923', rowVersion: 1, hash: 'a'.repeat(64), copy: 'a'.repeat(64), values: { name: 'SAMPLE, ANN', address: '1 WAY' } };
@@ -223,10 +256,13 @@ it('a change for a shop that ended is not typed in, and a tap makes it a new ent
   expect(answer().getByRole('status')).toRead(/^Not typed in.*This copy of the shop has ended/);
   await user.click(page.getByRole('button', { name: 'Put it in the new shop' }));
   expect(field('Address')).toHold('2 Way');
-  await fillIn();
+  // The new shop has no such record, so all its words go along.
+  expect(field('Name')).toHold('SAMPLE, ANN');
+  await user.type(field('Postcode'), '13010-000');
+  await user.type(field('State'), 'SP');
   await user.click(page.getByRole('button', { name: 'Save' }));
   const sent = line.send.mock.calls[1]![0] as Mine;
-  expect(sent).toMatchObject({ kind: 'add', shopId: b, send: { name: 'ANN', address: '2 WAY' } });
+  expect(sent).toMatchObject({ kind: 'add', shopId: b, send: { name: 'SAMPLE, ANN', address: '2 WAY' } });
   expect(sent.row).toBeUndefined();
 });
 

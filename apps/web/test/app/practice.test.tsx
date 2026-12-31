@@ -219,6 +219,26 @@ describe('the shop and the practice copy never mix', () => {
     expect(session.practice().waiting()).toEqual([]);
   });
 
+  it('an open change of a record of the shop is no change in the practice book: all its words become a new entry there', async () => {
+    const row = { rev: 1, formId: customer.id, key: '923', rowVersion: 1, hash: 'a'.repeat(64), copy: 'a'.repeat(64), values: { name: 'SAMPLE, ANN', city: 'RECIFE', postcode: '50010-000', state: 'PE' } };
+    const engine = standIn();
+    // The offer stands on the page when the shop cannot be reached for a while.
+    const { store, started, session } = await openOff(engine, { connected: true, now: { link: 'open', shopId: SHOP }, line: { find: vi.fn(async () => [row]) } });
+    await user.click(button('More'));
+    await user.click(button('Find a record'));
+    await user.keyboard('ann{Enter}');
+    await user.click(await page.findByRole('button', { name: /SAMPLE, ANN/ }));
+    await user.type(field('Address'), '2 Way');
+    await act(async () => store.set({ link: 'busy' }));
+    await user.click(button(START));
+    await started();
+    expect(page.queryByRole('heading', { name: 'Change a record' })).toBeNull();
+    await user.click(button('Save'));
+    await waitFor(() => expect(engine.saved).toHaveLength(1));
+    expect(engine.saved[0]!.values).toMatchObject({ name: 'SAMPLE, ANN', city: 'RECIFE', address: '2 WAY' });
+    expect(session.practice().mine()[0]).toMatchObject({ kind: 'add' });
+  });
+
   it('a late answer of the cloud does not write into the copy', async () => {
     let cloud: Parameters<NonNullable<Parameters<typeof openPage>[0]>['connect'] & object>[0] | undefined;
     const close = vi.fn();
