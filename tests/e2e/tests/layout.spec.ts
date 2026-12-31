@@ -23,6 +23,52 @@ for (const [width, height] of [[360, 740], [390, 844], [768, 1024], [1024, 768],
   });
 }
 
+// The answer stays at the bottom of the phone while the boxes scroll, so a box can be under it and still count as "in view" for the browser.
+for (const [width, height] of [[360, 640], [390, 844], [820, 1180], [1100, 700], [1440, 900]] as const) {
+  test(`the box that is being typed is never under the answer at ${width}`, async ({ page, shop }) => {
+    await page.setViewportSize({ width, height });
+    await shop.set({ letter: 40 });
+    await page.goto('/');
+    await expect(shop.answer).toContainText('is typing');
+    const seen = await page.evaluate(() => new Promise<Record<string, number>>((done) => {
+      const covered: Record<string, number> = {};
+      const look = () => {
+        const row = document.querySelector('.ph [data-phase="started"]');
+        const name = row?.querySelector('.row-label')?.textContent;
+        // The last picture of each box counts. The first ones may still move.
+        if (name) covered[name] = Math.max(0, Math.round(row!.getBoundingClientRect().bottom - document.querySelector('.ph-foot')!.getBoundingClientRect().top));
+        if (document.querySelector('.ph-foot')?.textContent.includes('Saved')) done(covered);
+        else requestAnimationFrame(look);
+      };
+      look();
+    }));
+    expect(Object.keys(seen).length, 'boxes seen').toBeGreaterThanOrEqual(7);
+    expect(seen).toEqual(Object.fromEntries(Object.keys(seen).map((name) => [name, 0])));
+  });
+}
+
+test('the Tab key never lands under the Save button', async ({ page, shop }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await shop.afterExample();
+  await shop.button('More').click();
+  await shop.field('Name').focus();
+  const places: string[] = [];
+  for (let i = 0; i < 20; i++) {
+    const at = await page.evaluate(() => {
+      const el = document.activeElement!;
+      const foot = document.querySelector('.ph-foot')!;
+      if (foot.contains(el)) return null;
+      const under = Math.round(el.getBoundingClientRect().bottom - foot.getBoundingClientRect().top);
+      return `${el.getAttribute('name') ?? el.textContent} ${under > 0 ? `is ${under} under` : 'is free'}`;
+    });
+    if (!at) break;
+    places.push(at);
+    await page.keyboard.press('Tab');
+  }
+  expect(places.length).toBeGreaterThanOrEqual(9);
+  expect(places.filter((place) => !place.endsWith('is free'))).toEqual([]);
+});
+
 // A browser at 200% gives the page half the pixels.
 for (const [width, height] of [[720, 450], [640, 400], [320, 568]] as const) {
   test(`at 200% zoom nothing is lost: ${width}`, async ({ page, shop }) => {
