@@ -57,20 +57,26 @@ fn recorded_sccv() {
     let mut score = Score::default();
     let mut elapsed = std::time::Duration::ZERO;
     for p in recorded() {
-        let r = sccv(&p);
+        let mut r = sccv(&p);
         let photo = Camera::default().shoot(&p);
         let start = Instant::now();
         let o = r.inspect(&photo).unwrap();
         elapsed += start.elapsed();
         score.check(&p, &o);
-        for (i, c) in o.cells.iter().enumerate() {
-            if p.bytes[i] == 32 && p.attrs[i] != 79 {
-                assert_eq!(c.attribute, None);
+        assert_eq!(r.read(&photo).unwrap_err().reason, Reason::Waiting);
+        for seed in 1..=2 {
+            let next = Camera { seed, noise: 1., ..Default::default() }.shoot(&p);
+            let result = r.read(&next);
+            if seed == 1 {
+                assert_eq!(result.unwrap_err().reason, Reason::Waiting);
+            } else {
+                assert_eq!(result.unwrap(), score::expected(&p));
             }
         }
     }
     score.report("sccv");
     assert_eq!(score.letters, 21 * 2000);
+    assert_eq!(score.exact, 21 * 2000);
     println!("sccv mean per frame {:?}", elapsed / 21);
 }
 
@@ -114,7 +120,7 @@ fn eye_uses_the_shop_table() {
             let expected = &groups[&images[p.bytes[k] as usize].unwrap()];
             assert_eq!(&c.candidates, expected, "{name} {k}");
             if expected.len() == 1 {
-                assert_eq!((c.byte, c.attribute), (Some(p.bytes[k]), Some(p.attrs[k])));
+                assert_eq!((c.byte, c.attribute), (Some(p.bytes[k]), Some(score::visible(p.table, p.bytes[k], p.attrs[k]).1)));
             } else {
                 tied += 1;
                 assert_eq!((c.byte, c.attribute, c.margin), (None, None, 0));
@@ -146,8 +152,7 @@ fn portuguese_letters() {
                 let screen = result.unwrap();
                 assert_eq!(screen.byte_at(0, 0), Some(tilde));
                 assert!(screen.row_text(0).unwrap().starts_with("ãçáó"));
-                let data: Vec<_> = p.bytes.iter().zip(&p.attrs).flat_map(|(&b, &a)| [b, a]).collect();
-                assert_eq!(screen, screen::Screen::from_vram(&data, p.rows, &p.table).unwrap());
+                assert_eq!(screen, score::expected(&p));
             }
         }
         score.report(table);
@@ -305,7 +310,8 @@ fn look_alikes_are_doubt() {
 }
 
 #[test]
-fn held_out() {
+fn former_holdout_tuning() {
+    let mut counts = [0; 5];
     let mut score = Score::default();
     for (i, p) in recorded().into_iter().enumerate() {
         let photo = Camera {
@@ -324,6 +330,15 @@ fn held_out() {
         .shoot(&p);
         match sccv(&p).inspect(&photo) {
             Ok(o) => {
+                for c in &o.cells {
+                    if c.byte.is_none() {
+                        counts[0] += 1;
+                        counts[1] += usize::from(c.candidates.is_empty());
+                        counts[2] += usize::from(c.margin < eye::Cell::MIN_LEAD);
+                        counts[3] += usize::from(c.error > eye::Cell::MAX_ERROR);
+                        counts[4] += usize::from(c.separation < eye::Cell::MIN_SEPARATION);
+                    }
+                }
                 let previous = score.wrong;
                 score.check(&p, &o);
                 if score.wrong > previous {
@@ -336,7 +351,13 @@ fn held_out() {
             }
         }
     }
-    score.report("held out");
+    println!("doubt, masked, lead, RMS, separation {counts:?}");
+    score.report("tuning");
+    assert!(score.exact > 41000);
 }
 
 mod regressions;
+
+mod blind;
+mod calibration;
+mod holdout;

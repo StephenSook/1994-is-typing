@@ -1,12 +1,13 @@
-//! Fit a projective map with one radial division coefficient.
+//! Fit a projective map with one radial coefficient.
 use crate::{Reason, edges};
 use contract::{GrayImage, Rows};
 
 #[derive(Debug, Clone)]
 pub struct Grid {
-    map: [f64; 9],
-    width: f64,
-    height: f64,
+    pub(super) map: [f64; 9],
+    pub(super) width: f64,
+    pub(super) height: f64,
+    pub(super) blur: f32,
 }
 
 impl Grid {
@@ -14,36 +15,11 @@ impl Grid {
         let samples = edges::trace(photo).ok_or(Reason::Geometry)?;
         let w = photo.width as f64;
         let h = photo.height as f64;
-        let mut normal = [[0.; 10]; 9];
-        for e in &samples {
-            let x = (e.x - w / 2.) / w;
-            let y = (e.y - h / 2.) / w;
-            let s = e.side;
-            // On a vertical edge U = +/-1. On a horizontal edge V = +/-1.
-            // Both share D = 1 + gx + hy + k(x*x + y*y).
-            let mut row = [0., 0., 0., 0., 0., 0., -s * x, -s * y, -s * (x * x + y * y), s];
-            let start = if e.vertical { 0 } else { 3 };
-            row[start..start + 3].copy_from_slice(&[x, y, 1.]);
-            for (line, &a) in normal.iter_mut().zip(&row) {
-                for (v, b) in line.iter_mut().zip(row) {
-                    *v += a * b;
-                }
-            }
-        }
-        let map = solve(normal).ok_or(Reason::Geometry)?;
-        let grid = Self { map, width: w, height: h };
+        let mut grid =
+            Self { map: [2., 0., 0., 0., 2. * w / h, 0., 0., 0., 0.], width: w, height: h, blur: edges::spread(photo, &samples) };
+        grid.fit(&samples, photo, rows).ok_or(Reason::Geometry)?;
         if !grid.sound(rows) {
             return Err(Reason::Geometry);
-        }
-        for e in samples {
-            let x = (e.x - w / 2.) / w;
-            let y = (e.y - h / 2.) / w;
-            let [a, b, c, d, f, j, g, l, k] = map;
-            let denom = 1. + g * x + l * y + k * (x * x + y * y);
-            let (num, slope) = if e.vertical { (a * x + b * y + c, a) } else { (d * x + f * y + j, f) };
-            if (num - e.side * denom).abs() * w > 1.25 * slope.abs() {
-                return Err(Reason::Geometry);
-            }
         }
         Ok(grid)
     }
@@ -52,20 +28,26 @@ impl Grid {
     pub fn point(&self, u: f32, v: f32) -> (f32, f32) {
         let [a, b, c, d, e, f, g, h, k] = self.map;
         let (u, v) = (2. * u as f64 - 1., 2. * v as f64 - 1.);
-        let (a, b, d, e) = (a - u * g, b - u * h, d - v * g, e - v * h);
-        let det = a * e - d * b;
-        let x0 = ((u - c) * e - (v - f) * b) / det;
-        let y0 = ((v - f) * a - (u - c) * d) / det;
-        let rx = k * (u * e - v * b) / det;
-        let ry = k * (v * a - u * d) / det;
-        let mut x = x0;
-        let mut y = y0;
-        for _ in 0..5 {
-            let radius = x * x + y * y;
-            x = x0 + rx * radius;
-            y = y0 + ry * radius;
+        let mut scale = 1.;
+        let mut x = 0.;
+        let mut y = 0.;
+        for _ in 0..7 {
+            let (a, b, d, e) = (a * scale - u * g, b * scale - u * h, d * scale - v * g, e * scale - v * h);
+            let det = a * e - d * b;
+            x = ((u - c) * e - (v - f) * b) / det;
+            y = ((v - f) * a - (u - c) * d) / det;
+            scale = 1. + k * (x * x + y * y);
         }
         (((x + 0.5) * self.width) as f32, (y * self.width + self.height / 2.) as f32)
+    }
+
+    pub(super) fn inside(&self, x: usize, y: usize) -> bool {
+        let [a, b, c, d, e, f, g, h, k] = self.map;
+        let x = x as f64 / self.width - 0.5;
+        let y = (y as f64 - self.height / 2.) / self.width;
+        let r = 1. + k * (x * x + y * y);
+        let limit = 0.98 * (1. + g * x + h * y);
+        ((a * x + b * y) * r + c).abs() < limit && ((d * x + e * y) * r + f).abs() < limit
     }
 
     fn sound(&self, rows: Rows) -> bool {
@@ -107,47 +89,33 @@ impl Grid {
         let u = (i % 80) as f32;
         let v = (i / 80) as f32;
         let mut patch = [0; 128];
+        let height = (self.point(u / 80., (v + 1.) / rows.count() as f32).1 - self.point(u / 80., v / rows.count() as f32).1) / 16.;
         for (j, line) in patch.as_chunks_mut::<8>().0.iter_mut().enumerate() {
             let t = (v + (j as f32 + 0.5) / 16.) / rows.count() as f32;
             let (x, y) = self.point(u / 80., t);
             let (x1, y1) = self.point((u + 1.) / 80., t);
             for (k, dot) in line.iter_mut().enumerate() {
                 let s = (k as f32 + 0.5) / 8.;
-                *dot = sample(image, x + (x1 - x) * s, y + (y1 - y) * s);
+                *dot = sample(image, x + (x1 - x) * s, y + (y1 - y) * s, (x1 - x) / 8., height, self.blur);
             }
         }
         patch
     }
 }
 
-fn sample(image: &GrayImage, x: f32, y: f32) -> u8 {
+fn sample(image: &GrayImage, x: f32, y: f32, width: f32, height: f32, blur: f32) -> u8 {
     let x = (x - 0.5).clamp(0., (image.width - 2) as f32);
     let y = (y - 0.5).clamp(0., (image.height - 2) as f32);
     let at = y as usize * image.width + x as usize;
-    let line = |i| image.pixels[i] as f32 * (1. - x.fract()) + image.pixels[i + 1] as f32 * x.fract();
-    (line(at) * (1. - y.fract()) + line(at + image.width) * y.fract()).round() as u8
-}
-
-fn solve(mut a: [[f64; 10]; 9]) -> Option<[f64; 9]> {
-    for i in 0..9 {
-        let p = (i..9).max_by(|&j, &k| a[j][i].abs().total_cmp(&a[k][i].abs()))?;
-        a.swap(i, p);
-        let scale = a[i][i];
-        if scale.abs() < 1e-9 {
-            return None;
-        }
-        for x in &mut a[i] {
-            *x /= scale;
-        }
-        let pivot = a[i];
-        for (j, line) in a.iter_mut().enumerate() {
-            if i != j {
-                let factor = line[i];
-                for (x, y) in line.iter_mut().zip(pivot) {
-                    *x -= y * factor;
-                }
-            }
-        }
+    // On a sharp exposure the nearest pixel lies inside the dot. Mixing
+    // a neighbouring stroke into it causes errors even without noise.
+    if blur < 1. / 64. {
+        return image.pixels[at + usize::from(x.fract() >= 0.5) + image.width * usize::from(y.fract() >= 0.5)];
     }
-    Some(a.map(|line| line[9]))
+    // Share the weight when both centres fall well inside the dot.
+    // This reduces alternating scan lines without mixing adjacent dots.
+    let weight = |v: f32, pitch: f32| (0.5 + (v.fract() - 0.5) * (3. - pitch).max(0.)).clamp(0., 1.);
+    let (wx, wy) = (weight(x, width), weight(y, height));
+    let line = |i| image.pixels[i] as f32 * (1. - wx) + image.pixels[i + 1] as f32 * wx;
+    (line(at) * (1. - wy) + line(at + image.width) * wy).round() as u8
 }
