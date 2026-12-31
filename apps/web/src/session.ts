@@ -1,0 +1,99 @@
+// Who is visiting, and where the servers are. Everything that must outlive a reload of the page is kept here.
+import type { GuestShop, JobKind, Vals } from '@1994/contract';
+
+export interface Addresses { url: string; key: string; gate: string }
+
+/** The addresses come from the build. Without all three there is no old computer to talk to, and the page says so. */
+export function addresses(env: Record<string, unknown>, here: string): Addresses | null {
+  const text = (name: string) => (typeof env[name] === 'string' ? env[name].trim() : '');
+  const [url, key, gate] = [text('VITE_BACKEND_URL'), text('VITE_BACKEND_KEY'), text('VITE_GATE_URL')];
+  if (!url || !key || !gate) return null;
+  // "/gate" means the same host as the page.
+  const whole = (address: string) => new URL(address, here).href.replace(/\/$/, '');
+  return { url: whole(url), key, gate: whole(gate) };
+}
+
+/** One entry of this visitor. The values stay on this phone, so that "Change it" works after a reload. */
+export interface Mine {
+  id: string;
+  kind: JobKind;
+  formId: string;
+  formVersion: number;
+  values: Vals;
+  /** The page typed this one by itself, to show how it works. */
+  sample?: boolean;
+  /** Set for a change of a record that was already there. */
+  row?: { key: string; rowVersion: number; seenHash: string };
+}
+
+export interface Store { getItem(name: string): string | null; setItem(name: string, value: string): void; removeItem(name: string): void }
+
+/** A private window can refuse to keep anything. Then the page remembers until it is closed. */
+function inMemory(): Store {
+  const all = new Map<string, string>();
+  return { getItem: (n) => all.get(n) ?? null, setItem: (n, v) => void all.set(n, v), removeItem: (n) => void all.delete(n) };
+}
+
+function safe(open: () => Store): Store {
+  try {
+    const store = open();
+    store.setItem('1994:try', '1');
+    store.removeItem('1994:try');
+    return store;
+  } catch {
+    return inMemory();
+  }
+}
+
+const LAST_JOBS = 12;
+
+export function openSession(open: () => Store = () => localStorage, now: () => number = Date.now, newId: () => string = () => crypto.randomUUID()) {
+  const store = safe(open);
+  function read<T>(name: string, none: T): T {
+    try {
+      return (JSON.parse(store.getItem(name) ?? 'null') as T | null) ?? none;
+    } catch {
+      return none;
+    }
+  }
+  /** False when the phone is full. The caller must then not promise that the entry is kept. */
+  function write(name: string, value: unknown): boolean {
+    try {
+      store.setItem(name, JSON.stringify(value));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  let deviceId = read('1994:device', '');
+  if (!deviceId) write('1994:device', (deviceId = newId()));
+  const waiting = () => read<Mine[]>('1994:waiting', []);
+
+  return {
+    deviceId,
+    /** The visitor's own copy of the shop, while it still runs. */
+    shop(): GuestShop | null {
+      const shop = read<GuestShop | null>('1994:shop', null);
+      return shop && Date.parse(shop.endsAt) > now() ? shop : null;
+    },
+    keepShop: (shop: GuestShop) => write('1994:shop', shop),
+    forgetShop: () => store.removeItem('1994:shop'),
+    /** The one example that goes in by itself. Kept, so that a reload does not send a second one. */
+    sample: () => read<string | null>('1994:sample', null),
+    keepSample: (jobId: string) => write('1994:sample', jobId),
+    /** Entries that no shop has yet. */
+    waiting,
+    wait: (entry: Mine) => write('1994:waiting', [...waiting().filter((e) => e.id !== entry.id), entry]),
+    sent: (id: string) => write('1994:waiting', waiting().filter((e) => e.id !== id)),
+    /** The last jobs of this phone, the newest first. */
+    mine: () => read<Mine[]>('1994:mine', []),
+    remember(entry: Mine) {
+      const rest = read<Mine[]>('1994:mine', []).filter((e) => e.id !== entry.id);
+      write('1994:mine', [entry, ...rest].slice(0, LAST_JOBS));
+    },
+    setting: (name: string) => store.getItem(`1994:set:${name}`),
+    keepSetting(name: string, value: string) { try { store.setItem(`1994:set:${name}`, value); } catch { /* It still works for this visit. */ } },
+  };
+}
+export type Session = ReturnType<typeof openSession>;
