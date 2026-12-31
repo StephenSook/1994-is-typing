@@ -1,34 +1,31 @@
 import type { ReceiptView } from '@1994/contract';
 import type { Said } from '../../words/use';
-import { onlyLetters } from '../says';
+import { foundRight, newRows, shownRight } from '../says';
 
-export interface Check { key: 'screen' | 'file' | 'rows' | 'again'; ok: boolean; words: string }
-type Box = ReceiptView['fields'][number];
+export { foundRight, shownRight };
 
-/** The old screen may put a box into its own pattern. The letters and numbers must be the same ones. */
-export const shownRight = ({ asked, shown }: Box) => asked !== undefined && shown !== undefined && onlyLetters(shown) === onlyLetters(asked);
-export const foundRight = ({ asked, found }: Box) => asked !== undefined && found === asked;
+export interface Check { key: 'screen' | 'file' | 'rows'; ok: boolean; words: string }
 
 /** Boxes that are right in the file, and on the screen where the screen can show them. */
 export const boxesRight = ({ fields }: ReceiptView) => fields.filter((f) => foundRight(f) && (f.notSeenOnScreen || shownRight(f))).length;
 
 /**
- * The four checks behind Saved, from the receipt and nothing else.
- * The last one has no number of its own: the contract takes no receipt without `reopenedSame`.
+ * The checks behind Saved, from the receipt and nothing else. A check that the receipt does not carry has no line:
+ * rows that were not counted, and the reopening, which the contract gives to no page yet.
  */
 export function fourChecks(receipt: ReceiptView, t: Said['t']): Check[] {
-  const { fields, rowsBefore, rowsAfter } = receipt;
+  const { fields, kind } = receipt;
+  const told = (f: ReceiptView['fields'][number], value?: string) => !receipt.hidden || (f.asked !== undefined && value !== undefined);
   // The old screen hides some letters. Such a box is counted apart, never as right and never as wrong.
-  const seen = fields.filter((f) => !f.notSeenOnScreen);
-  const hidden = fields.length - seen.length;
+  const masked = fields.filter((f) => f.notSeenOnScreen).length;
+  const seen = fields.filter((f) => !f.notSeenOnScreen && told(f, f.shown));
+  const filed = fields.filter((f) => told(f, f.found));
   const shown = seen.filter(shownRight).length;
-  const found = fields.filter(foundRight).length;
-  const all = fields.length;
-  const added = rowsBefore === undefined || rowsAfter === undefined ? undefined : rowsAfter - rowsBefore;
+  const found = filed.filter(foundRight).length;
+  const added = kind === 'add' || kind === 'edit' ? newRows(receipt) : undefined;
   return [
-    { key: 'screen', ok: shown === seen.length && all > 0, words: [t('checkScreen', { shown, total: seen.length }), hidden ? t('hidden', { count: hidden }) : ''].filter(Boolean).join('. ') },
-    { key: 'file', ok: found === all && all > 0, words: t('checkFile', { found, total: all }) },
-    { key: 'rows', ok: added === (receipt.kind === 'add' ? 1 : 0), words: added === undefined ? t('uncounted') : t('checkRows') },
-    { key: 'again', ok: true, words: t('checkAgain') },
+    ...(seen.length || masked ? [{ key: 'screen' as const, ok: shown === seen.length, words: [t('checkScreen', { shown, total: seen.length }), masked ? t('hidden', { count: masked }) : ''].filter(Boolean).join('. ') }] : []),
+    ...(filed.length ? [{ key: 'file' as const, ok: found === filed.length, words: t('checkFile', { found, total: filed.length }) }] : []),
+    ...(added === undefined ? [] : [{ key: 'rows' as const, ok: added === (kind === 'add' ? 1 : 0), words: t('checkRows') }]),
   ];
 }

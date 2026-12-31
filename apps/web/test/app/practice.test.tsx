@@ -140,7 +140,7 @@ describe('the page while the copy runs', () => {
     await user.click(page.getByRole('menuitem', { name: 'The line' }));
     expect(page.getByRole('region', { name: 'The line' })).toRead('AnnSaved in this browser');
     expect(page.queryAllByText((_, el) => plain(el?.textContent ?? '') === 'Saved')).toEqual([]);
-    await user.click(button('See the 4 checks'));
+    await user.click(button('Receipt'));
     expect(foot()).toRead('Row count matches');
     // The box that nobody is asked for is in the proof too, with its name and not with its key.
     expect(within(foot()).getByText('Savings group')).toBeSeen();
