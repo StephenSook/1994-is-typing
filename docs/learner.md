@@ -19,6 +19,7 @@ It writes `form.json`, `map.json`, `report.json` and `page.md`. When it cannot l
 - To get there we ran more rounds, and they found two faults. A stricter checker refused `camera3` 2 of 2 times, because the learner took a name as the key. And one run of `sccv` failed, because the emulator was too busy to answer a look at the screen. Both are repaired, and the three red runs stay in the list.
 - Two runs are few. They do not say how often the tenth run passes.
 - After the blind test we repaired the faults it showed. The program of that test is a practice program now. On it, the learner finds six real boxes and no false one, types nothing into the menu, and proves six columns. It still writes no form: the program shows a saved record in other places than the form, and it leaves one value out.
+- With the repaired learner we ran all programs twice more on one commit. The four product programs passed 2 of 2, and the sealed one failed 2 of 2 at the same two boxes. The practice program failed 2 of 2.
 - Nobody has tried the repaired learner on a program that none of us has seen.
 
 Every run, with its reason, is in [finder.json](results/finder.json).
