@@ -1,12 +1,13 @@
 // The page's side of one old computer. Each one is used for one job and then thrown away, so nothing of a failed try is left.
-import { Stop, type Plan } from './driver';
+import { Stop, type Plan, type Shown } from './driver';
 import type { Answer, Ask, Files, Start } from './pc.worker';
 
 export interface Seen { frame(f: Extract<Answer, { t: 'frame' }>): void; tell(step: Extract<Answer, { t: 'tell' }>['step']): void }
 export interface Computer {
   start(files: Files, today: Date): Promise<void>;
   type(plan: Plan): Promise<void>;
-  open(plan: Plan): Promise<{ code: Uint8Array; boxes: Uint8Array[] }>;
+  /** Nothing when the program says that it has no such customer. */
+  open(plan: Plan): Promise<Shown | undefined>;
   files(): Promise<Files>;
   /** Stops its clock, so a computer that waits costs nothing. */
   rest(): Promise<void>;

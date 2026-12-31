@@ -4,7 +4,7 @@
 import type { JobInSnapshot, LiveEvent, Power, PracticeJob, ReceiptDraft, ReceiptView, Vals } from '@1994/contract';
 import { bookSha, hex, Refusal, seenHash, type Checker } from './checker';
 import type { Computer, Computers, Seen } from './computer';
-import { Stop, type Plan } from './driver';
+import { Stop, type Plan, type Shown } from './driver';
 import { KeepError, type Entry, type Head, type Keep, type Shop } from './keep';
 import type { Files } from './pc.worker';
 import { approve, BOXES, columnFor, keysFor, map, readBox, readColumn, shownFor, type Approved } from './sccv';
@@ -27,6 +27,15 @@ export interface Options {
   /** Milliseconds that the old computer stays off after a cut, so a person sees that it is off. */
   dark?: number;
 }
+/** Somebody who gets in the way of one entry, once. It reaches the files at one place only: after the program closed them and before
+ *  anything looked at them. From there on they go the same way as the files of every other entry. */
+export interface Hand {
+  touch(files: Files): Files;
+  /** It was not kept. `error` says who stopped it, `own` what this code saw besides, `draft` what the file and the screen said, and `cut` that the power went. */
+  stopped(why: { error: unknown; cut: boolean; own?: Refusal; draft?: ReceiptDraft }): void;
+  /** It was kept with its receipt. */
+  kept(): void;
+}
 export type SaveAnswer = { id: string; problem?: undefined } | { id?: undefined; problem: NonNullable<Approved['problem']> };
 export interface Practice {
   shopId: string;
@@ -34,6 +43,8 @@ export interface Practice {
   stored(): ReadonlySet<string>;
   /** Takes the values of the form. The entry is kept in the browser first, so a cut only makes it wait. */
   save(values: Vals, id?: string): Promise<SaveAnswer>;
+  /** Lets a hand at the files of the entry with this number, the next time it is typed and only then. A reload forgets it. */
+  meddle(id: string, hand: Hand): void;
   /** Sends the snapshot and the whole screen again. */
   look(): void;
   /** Is the book still the one that this tab has open? When it is gone, `onGone` hears it. */
@@ -144,31 +155,34 @@ export async function runPractice(parts: Parts, { onEvent, onGone, pace = 25, da
     };
   }
 
-  /** What the file, the reopened screen and the request say, each from its own source. The checker compares them. */
-  function draftFor(job: Extract<PracticeJob, { kind: 'add' }>, parent: Head, files: Files, sha: string, shown: { code: Uint8Array; boxes: Uint8Array[] }, ms: number): ReceiptDraft {
+  /** What the file, the reopened screen and the request say, each from its own source. The checker compares them, and believes none of it.
+   *  `own` is what we saw to be wrong ourselves. The checker is asked all the same, and with an `own` nothing is kept whatever it says. */
+  function draftFor(job: Extract<PracticeJob, { kind: 'add' }>, parent: Head, files: Files, sha: string, shown: Shown | undefined, ms: number): { draft: ReceiptDraft; own?: Refusal } {
     const before = checker.rows(parent.files);
     const after = checker.rows(files);
     const added = after.filter((r) => !before.some((b) => b.key === r.key));
-    if (added.length !== 1) throw new Refusal('rows', map.file, 'expected one new row');
-    const row = added[0]!;
+    const row = added[0];
     const pairs = <T>(give: (box: (typeof BOXES)[number], i: number) => T) => Object.fromEntries(BOXES.map((box, i) => [box.key, give(box, i)]));
-    const oldRowsSame = before.every((b) => after.some((r) => r.number === b.number && JSON.stringify(r.bytes) === JSON.stringify(b.bytes)));
-    if (!oldRowsSame) throw new Refusal('rows', map.file, 'an old row changed');
-    const screenKey = checker.decode(shown.code);
-    return {
+    const moved = before.find((b) => !after.some((r) => r.number === b.number && JSON.stringify(r.bytes) === JSON.stringify(b.bytes)));
+    const own = moved ? new Refusal('old_row', moved.key, 'an old row changed')
+      : added.length !== 1 ? new Refusal('new_row', map.file, 'expected one new row')
+      : !shown ? new Refusal('screen', map.file, 'the program does not find the new customer') : undefined;
+    const key = row?.key ?? '';
+    return { own, draft: {
       jobId: job.id, place: 'practice', kind: 'add', parentRev: parent.rev, sha, ms,
       otherFilesChanged: files.filter(([name, bytes]) => name !== map.file && hex(bytes) !== hex(parent.files.find(([n]) => n === name)![1])).map(([name]) => name).sort(),
-      file: map.file, changedRowKey: row.key, fileRowKey: row.key, screenRowKey: screenKey,
+      file: map.file, changedRowKey: key, fileRowKey: key, screenRowKey: shown ? checker.decode(shown.code) : '',
       asked: job.values,
-      screenReadback: pairs((box, i) => readBox(box, checker.decode(shown.boxes[i]!))),
-      found: pairs((box) => readColumn(box, row.values[box.column]!)),
+      screenReadback: shown ? pairs((box, i) => readBox(box, checker.decode(shown.boxes[i]!))) : {},
+      found: row ? pairs((box) => readColumn(box, row.values[box.column]!)) : {},
       askedBytes: pairs((box) => hex(checker.encode(columnFor(box, job.values[box.key]!)))),
       // As they stand in the file, without the spaces that fill the column: before a number, after everything else.
-      foundBytes: pairs((box) => row.bytes[box.column]!.replace(box.kind === 'number' ? /^(20)+/ : /(20)+$/, '')),
+      foundBytes: row ? pairs((box) => row.bytes[box.column]!.replace(box.kind === 'number' ? /^(20)+/ : /(20)+$/, '')) : {},
       notSeenOnScreen: [], reopenedSame: true, oldRowsSame: true, rowsBefore: before.length, rowsAfter: after.length,
-    };
+    } };
   }
 
+  const hands = new Map<string, Hand>();
   const allowed = new Set(map.sideChanges.map((s) => s.file));
 
   async function run(entry: Entry) {
@@ -178,6 +192,9 @@ export async function runPractice(parts: Parts, { onEvent, onGone, pace = 25, da
     /** Every new step asks this first. So nothing goes on in secret after the plug was pulled. */
     const powered = () => { if (cuts !== before) throw new Stop('stopped', 'the power was cut'); };
     entry.tries++;
+    const hand = hands.get(job.id);
+    hands.delete(job.id);
+    let said: ReturnType<typeof draftFor> | undefined;
     step(entry, { state: 'typing' });
     let pc: Computer | undefined;
     let second: Computer | undefined;
@@ -196,7 +213,8 @@ export async function runPractice(parts: Parts, { onEvent, onGone, pace = 25, da
       listen = tell;
       pc = ready ?? await computer(parent.files);
       await pc.type(plan);
-      const files = await take(pc, parent.files);
+      const typed = await take(pc, parent.files);
+      const files = hand ? hand.touch(typed) : typed;
       pc.end();
       pc = undefined;
       powered();
@@ -205,10 +223,12 @@ export async function runPractice(parts: Parts, { onEvent, onGone, pace = 25, da
       const again = await take(second, files);
       const sha = await bookSha(files);
       if ((await bookSha(again)) !== sha) throw new Refusal('files', map.file, 'the files changed while we only looked');
-      const draft = draftFor(job, parent, files, sha, shown, Math.round(performance.now() - started));
+      said = draftFor(job, parent, files, sha, shown, Math.round(performance.now() - started));
+      const { draft, own } = said;
       const strange = draft.otherFilesChanged.find((name) => !allowed.has(name));
       if (strange) throw new Refusal('files', strange, 'this file must not change');
       const verdict = checker.check({ job, map, parentRev: parent.rev, parentSha: parent.sha, draft }, parent.files, files);
+      if (own) throw own;
       if (verdict.sha !== sha) throw new Refusal('sha', map.file, 'the checker counted another book');
 
       const rev = parent.rev + 1;
@@ -224,6 +244,7 @@ export async function runPractice(parts: Parts, { onEvent, onGone, pace = 25, da
       const { values } = job;
       emit({ t: 'record', op: 'upsert', rev, formId: map.formId, key: verdict.receipt.kind === 'add' ? verdict.receipt.fileRowKey : '', rowVersion: 1, hash: await seenHash(values), values });
       tellJob(saved);
+      hand?.kept();
       // Cut in this last moment: the entry is kept, and only its computer is gone.
       if (cuts !== before) return;
       // The second computer already holds the new book, so it stays on the desk for the next entry.
@@ -231,7 +252,8 @@ export async function runPractice(parts: Parts, { onEvent, onGone, pace = 25, da
       second = undefined;
       await desk.computer.rest().catch(() => { drop(); });
     } catch (error) {
-      await failed(entry, error, cuts !== before);
+      if (!ended) hand?.stopped({ error, cut: cuts !== before, ...said });
+      await failed(entry, error, cuts !== before || !!hand);
     } finally {
       if (pc) pc.end();
       if (second) second.end();
@@ -260,7 +282,7 @@ export async function runPractice(parts: Parts, { onEvent, onGone, pace = 25, da
     return true;
   };
 
-  async function failed(entry: Entry, error: unknown, wasCut: boolean) {
+  async function failed(entry: Entry, error: unknown, inTheWay: boolean) {
     if (ended) return;
     if (moved(error)) {
       try { return await takeOver(); } catch (closed) { error = closed; }
@@ -268,8 +290,8 @@ export async function runPractice(parts: Parts, { onEvent, onGone, pace = 25, da
     if (gone(error)) return;
     if (error instanceof KeepError) step(entry, { state: 'set_aside', reason: error.why === 'full' ? 'storage_full' : `storage_${error.why}` });
     else if (error instanceof Stop && error.how === 'refused') step(entry, { state: 'refused', reason: error.reason });
-    // A person who pulls the plug takes no try away from the entry.
-    else if (wasCut) { entry.tries--; step(entry, { state: 'waiting' }); }
+    // A person who pulls the plug or changes the files takes no try away from the entry.
+    else if (inTheWay) { entry.tries--; step(entry, { state: 'waiting' }); }
     else if (entry.tries < MAX_TRIES) { console.warn('The practice copy tries again.', error); step(entry, { state: 'waiting' }); }
     else step(entry, { state: 'set_aside', reason: error instanceof Error ? error.message : String(error) });
     if (entry.view.state === 'waiting') entry.view.queuePosition = place(entry);
@@ -357,6 +379,7 @@ export async function runPractice(parts: Parts, { onEvent, onGone, pace = 25, da
 
   return {
     shopId: shop.shopId, look, close, cut,
+    meddle: (id, hand) => { hands.set(id, hand); },
     check: () => (ended ? Promise.resolve() : keep.here()).catch((error: unknown) => { if (!gone(error)) console.warn(error); }),
     stored: () => new Set(line.filter((e) => e.view.state === 'saved').map((e) => e.view.id)),
     records: () => checker.rows(head.files).map((r) => ({ key: r.key, values: Object.fromEntries(BOXES.map((b) => [b.key, readColumn(b, r.values[b.column]!)])) })),

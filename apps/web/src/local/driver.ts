@@ -172,9 +172,10 @@ export async function typeCustomer(pc: Pc, plan: Plan, tell: Tell) {
   await menu(pc);
 }
 
-/** Opens the customer again and gives back what each box shows. Nothing is changed. */
-export async function openCustomer(pc: Pc, plan: Plan): Promise<{ code: Uint8Array; boxes: Uint8Array[] }> {
-  if (!(await enterCode(pc, plan.code, 0))) throw new Stop('stopped', 'the program does not find the new customer');
+export interface Shown { code: Uint8Array; boxes: Uint8Array[] }
+/** Opens the customer again and gives back what each box shows, or nothing when the program does not find it. Nothing is changed. */
+export async function openCustomer(pc: Pc, plan: Plan): Promise<Shown | undefined> {
+  if (!(await enterCode(pc, plan.code, 0))) return undefined;
   const f = await until(pc, (now) => has(line(now, 23), WORDS.known), 'the record is not open');
   if ((await screenPrint(f, plan.boxes.map((b) => b.at))) !== plan.print) throw new Stop('stopped', 'this is not the form we know');
   return { code: boxBytes(f, CODE, true), boxes: plan.boxes.map((b) => boxBytes(f, b.at)) };
