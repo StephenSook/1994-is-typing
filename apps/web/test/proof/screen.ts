@@ -1,17 +1,18 @@
+// Only the test needs this: it draws the picture of the proof page again and compares every dot.
 // Draws a text screen as a small PNG, with the old program's own letters and its own 16 colours.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { crc32, deflateSync, inflateSync } from 'node:zlib';
-import { VGA } from '../desk/letters.ts';
-import type { Picture } from './save.ts';
-import { HIGH, WIDE } from './size.ts';
+import { COLOURS } from '../../src/look/crt/paint.ts';
+import type { Picture } from '../../src/proof/save.ts';
+import { HIGH, WIDE } from '../../src/proof/size.ts';
 
 const LINE = WIDE / 2 + 1; // two dots in each byte, after one byte that says "no filter"
 const PNG = Buffer.from('89504e470d0a1a0a', 'hex');
 
 /** The dots of the picture, line by line, as a PNG keeps them before it packs them. */
 export function dots({ cells, colours }: Picture): Buffer {
-  const sheet = JSON.parse(readFileSync(join(import.meta.dirname, '../desk/spleen-cp860.json'), 'utf8')) as Record<'16x32', string>;
+  const sheet = JSON.parse(readFileSync(join(import.meta.dirname, 'spleen-cp860.json'), 'utf8')) as Record<'16x32', string>;
   const letters = Buffer.from(sheet['16x32'], 'base64');
   const out = Buffer.alloc(LINE * HIGH);
   for (let y = 0; y < HIGH; y++) {
@@ -38,7 +39,7 @@ export function png(picture: Picture): Buffer {
   head.writeUInt32BE(WIDE, 0);
   head.writeUInt32BE(HIGH, 4);
   head.set([4, 3, 0, 0, 0], 8); // 4 bits a dot, colours from the list
-  return Buffer.concat([PNG, part('IHDR', head), part('PLTE', Buffer.from(VGA.join('').replaceAll('#', ''), 'hex')), part('IDAT', deflateSync(dots(picture), { level: 9 })), part('IEND', Buffer.alloc(0))]);
+  return Buffer.concat([PNG, part('IHDR', head), part('PLTE', Buffer.from(COLOURS.join('').replaceAll('#', ''), 'hex')), part('IDAT', deflateSync(dots(picture), { level: 9 })), part('IEND', Buffer.alloc(0))]);
 }
 
 /** The dots of a picture made by `png`. */

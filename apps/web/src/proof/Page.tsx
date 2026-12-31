@@ -47,15 +47,15 @@ function Drawing({ save, numbers }: { save: Save; numbers: Numbers }) {
     <figure>
       <div className="three">
         <div className="asked">
-          <h3>The form asks</h3>
+          <h2>The form asks</h2>
           <dl>{save.fields.map((f) => <div key={f.key}><dt>{f.label}</dt><dd>{f.key === marked.key ? <mark>{f.asked}</mark> : f.asked}</dd></div>)}</dl>
         </div>
         <div className="shown">
-          <h3>The old program shows it, opened again</h3>
+          <h2>The old program shows it, opened again</h2>
           <OldScreen save={save} label={`The customer form of the old program. Beside Nome stands ${marked.shown}, with the other boxes filled in below it.`} />
         </div>
         <div className="held">
-          <h3>Its own file holds it</h3>
+          <h2>Its own file holds it</h2>
           <p className="sr">{`The bytes spell ${marked.found}.`}</p>
           <ol aria-hidden="true">{hex.map((h, n) => <li key={n}><span>{String.fromCharCode(save.bytes[n]!)}</span><code>{h}</code></li>)}</ol>
           <p className="where">{save.file}, from byte {save.at}. {receipt.rowsBefore} records before, {receipt.rowsAfter} after.</p>
