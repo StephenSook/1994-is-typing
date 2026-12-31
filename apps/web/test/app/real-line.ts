@@ -28,6 +28,10 @@ export function phone({ computer = false } = {}) {
     add_job: async (job: Job): Promise<unknown> => waitingJob(job),
     read_job: async (_id: string): Promise<unknown> => null,
   };
+  /** Any other call of the database, by its name. */
+  const others: Record<string, (args: Record<string, unknown>) => Promise<unknown>> = {};
+  /** The next time the door is asked, this is its answer. */
+  const gate: { door?: () => Promise<Response> } = {};
   const failure = (error: unknown) => ({ data: null, error: { code: '', ...(error as object) }, status: (error as { status?: number }).status });
   const rpc = async (name: string, args: Record<string, unknown>) => {
     if (name === 'open_guest_shop') {
@@ -36,12 +40,13 @@ export function phone({ computer = false } = {}) {
     }
     calls.push([name, args]);
     try {
-      const data = name === 'add_job' ? await database.add_job(args.job as Job) : name === 'read_job' ? await database.read_job(args.job_id as string) : [];
+      const data = name === 'add_job' ? await database.add_job(args.job as Job) : name === 'read_job' ? await database.read_job(args.job_id as string) : others[name] ? await others[name]!(args) : [];
       return { data, error: null };
     } catch (error) { return failure(error); }
   };
   const request = async (url: string, init: RequestInit) => {
     const { shopId } = JSON.parse(String(init.body)) as { shopId: string };
+    if (gate.door && url.endsWith('/door')) return gate.door();
     if (over.has(shopId)) return new Response(null, { status: 410 });
     if (!url.endsWith('/door')) return Response.json({ state: 'starting' }, { status: 202 });
     if (computer) return Response.json({ source: 'aws', url: 'wss://machine.example/live', token: 'only-for-this-test', port: 8080, endsAt: LATER, sees: 'everything' });
@@ -59,9 +64,10 @@ export function phone({ computer = false } = {}) {
       send = vi.fn();
       constructor() { sockets.push(this); }
     }
+    const waits: { ms: number; run: () => Promise<void> }[] = [];
     const line = openLine({
       addresses: { url: '', key: '', gate: 'https://gate.example' }, session, now, form: { id: 'customer', version: 1, fields: [] } as never,
-      rpc, request, Socket, clock: { now: Date.now, later: () => () => undefined },
+      rpc, request, Socket, clock: { now: Date.now, later(ms, run) { const one = { ms, run }; waits.push(one); return () => { if (waits.includes(one)) waits.splice(waits.indexOf(one), 1); }; } },
     });
     const is = (link: string) => vi.waitFor(() => expect(now.get().link).toBe(link));
     /** What the page does with a tap on Save. */
@@ -76,10 +82,12 @@ export function phone({ computer = false } = {}) {
     };
     /** The next socket counts from one again. */
     const newSocket = async () => { const n = sockets.length; seq = 0; line.again(); await vi.waitFor(() => expect(sockets.length).toBeGreaterThan(n)); };
-    return { session, now, line, is, save, end, hear, newSocket };
+    /** The time goes on until the page looks for what other tabs left. */
+    const look = async () => { await waits.splice(waits.findIndex((w) => w.ms === 15000), 1)[0]!.run(); };
+    return { look, session, now, line, is, save, end, hear, newSocket };
   }
   const sentTo = () => calls.filter(([name]) => name === 'add_job').map(([, { job }]) => { const { id, shopId, kind } = job as Job; return { id, shopId, kind }; });
-  return { open, opened, calls, sentTo, database, full, over, all };
+  return { gate, open, opened, calls, sentTo, database, others, full, over, all };
 }
 
 export const table = (jobs: JobInSnapshot[], headRev: number, eventNo = headRev): Bare => ({ t: 'snapshot', headRev, eventNo, power: 'on', paused: false, jobs });

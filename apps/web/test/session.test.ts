@@ -51,10 +51,10 @@ it('a full phone does not promise to keep the entry', () => {
   expect(s.wait(entry('a'))).toBe(false);
 });
 
-it('a window that keeps nothing still works until it is closed', () => {
-  const s = openSession(() => { throw new DOMException('no', 'SecurityError'); });
-  s.wait(entry('a'));
-  expect(s.waiting()).toHaveLength(1);
+it('a window that keeps nothing still shows the page and its shop until it is closed', () => {
+  const s = openSession(() => { throw new DOMException('no', 'SecurityError'); }, () => 0);
+  expect(s.keepShop(shop)).toBe(true);
+  expect(s.shop()).toEqual(shop);
 });
 
 it('an invitation moves the browser to the other shop, and what the first one never took goes nowhere', () => {
@@ -137,7 +137,28 @@ it('an entry that no shop has never falls out of the list, and is counted once',
   s.remember({ ...entry('example'), sample: true });
   for (let i = 0; i < 20; i++) s.remember({ ...entry(String(i)), taken: true });
   expect(s.mine().at(-1)!.id).toBe('first');
-  expect(s.unsent()).toBe(1);
+  expect(s.unsent()).toEqual({ never: 1, unknown: 0, refused: 0 });
+});
+
+it('what never left, what went out without an answer, and what the shop refused are three counts', () => {
+  const s = openSession(box);
+  for (const [id, more] of [['a', {}], ['b', { tried: true }], ['c', { tried: true }], ['d', { refused: true }], ['e', { taken: true }], ['f', { tried: true, taken: true }]] as const) s.remember({ ...entry(id), ...more });
+  // Written down in both lists, and known better in one of them.
+  s.wait(entry('b'));
+  s.mark('b', { tried: true });
+  expect(s.unsent()).toEqual({ never: 1, unknown: 2, refused: 1 });
+});
+
+it.each([
+  ['refuses the first write', () => ({ ...box(), setItem: () => { throw new DOMException('no', 'SecurityError'); } })],
+  ['cannot be opened', () => { throw Error('no'); }],
+  ['says yes and keeps nothing', () => ({ ...box(), setItem: () => undefined })],
+] as [string, () => Store][])('a browser that %s accepts no entry', (_, open) => {
+  const s = openSession(open);
+  expect([s.lasting, s.wait(entry('a')), s.remember(entry('a'))]).toEqual([false, false, false]);
+  expect([s.waiting(), s.mine()]).toEqual([[], []]);
+  // The example of the page may still show how it works.
+  expect(s.remember({ ...entry('example'), sample: true })).toBe(true);
 });
 
 it('broken words in the store are treated as nothing', () => {

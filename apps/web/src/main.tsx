@@ -16,7 +16,7 @@ if (root) {
   const where = addresses(import.meta.env, location.href);
   const begin = () => {
     const session = openSession();
-    return { session, store: openNow(atRest(!!where, session.mine(), session.waiting().length)) };
+    return { session, store: openNow(atRest(!!where, session.mine(), session.toGo())) };
   };
   const connect: Connect | null = where && ((options) => import('./app/line').then(({ openLine }) => openLine({ ...options, addresses: where })));
   const practise: Practise = (options) => import('./app/practiceLine').then(({ openPracticeLine }) => openPracticeLine(options));

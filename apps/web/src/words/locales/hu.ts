@@ -285,6 +285,11 @@ export default {
     buttonHome: "Az első oldalra",
     lostPage: "Ezen a címen nincs oldal.",
     entryLeft: "Ez a böngésző elhagyta azt a boltot.",
+    wordsElsewhere: "Ezek a szavak nem ennek a boltnak szóltak.",
+    twiceAsk: "Lehet, hogy már benne van. Mentsük újra?",
+    twiceHint: "Akkor kettő lehet belőle.",
+    buttonTwice: "Mentés újra",
+    sentNoAnswer: "Elküldve, még nincs válasz",
     queue: {
       one: "Ön előtt {count} bejegyzés",
       other: "Ön előtt {count} bejegyzés",

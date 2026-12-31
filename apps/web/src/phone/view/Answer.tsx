@@ -29,6 +29,7 @@ export function Answer({ phone }: { phone: PhoneModel }) {
   const { key, title, more } = status;
   const reason = job?.reason;
   // The browser is full. A new practice book is the only thing here that makes room.
+  const twice = phone.twice && (key === 'unsure' || key === 'set_aside');
   const noRoom = key === 'set_aside' && phone.practising && (reason === 'storage_full' || phone.now.practice === 'full');
   const said = key === 'refused' && reason && !isCode(reason) ? reason : undefined;
   const button = (label: string, onClick: () => void, main = false): ReactNode => <button type="button" className={main ? 'ph-main' : 'ph-second'} onClick={onClick}>{label}</button>;
@@ -51,18 +52,25 @@ export function Answer({ phone }: { phone: PhoneModel }) {
       {key === 'checking' && <i className="reading" aria-hidden="true" />}
       {said && <div className="old-words" {...oldWords(phone.form.oldLanguage)}><PixelText text={said} colour="#ffffff" cell={cellFor(said)} /></div>}
       {(key === 'saved' || key === 'saved_in_browser') && job?.receipt && <Proof receipt={job.receipt as ReceiptView} fields={phone.form.fields} />}
-      {entry.noted && key === 'unsure' && <p className="answer-line">{t('noted')}</p>}
+      {entry.noted && (key === 'unsure' || key === 'set_aside') && <p className="answer-line">{t('noted')}</p>}
 
       {(key === 'saved' || key === 'undone' || key === 'read_back' || key === 'saved_in_browser' || (sample && key !== 'typing')) && next}
       {sample && key === 'typing' && next}
       {!sample && (key === 'dropped' || key === 'unknown') && phone.ended && button(t('buttonNewShop'), phone.intoNewShop, true)}
       {!sample && (key === 'refused' || (key === 'dropped' && !phone.ended)) && button(t('buttonChange'), phone.changeIt, true)}
       {!sample && key === 'unknown' && !phone.ended && button(t('buttonRetry'), phone.askAgain, true)}
-      {!sample && key === 'set_aside' && !noRoom && button(t('buttonRetry'), phone.tryAgain, true)}
+      {!sample && key === 'set_aside' && !noRoom && !twice && (entry.noted === 'there' ? next : button(t('buttonRetry'), phone.tryAgain, true))}
       {noRoom && <><p className="answer-line">{t('newBookHint')}</p>{button(t('buttonNewBook'), () => phone.practise(true), true)}</>}
       {!sample && key === 'conflict' && <div className="answer-pair">{button(t('buttonTheirs'), phone.another)}{button(t('buttonMine'), phone.keepMine, true)}</div>}
-      {!sample && key === 'unsure' && !entry.noted && <div className="answer-pair">{button(t('buttonMissing'), () => phone.note('missing'))}{button(t('buttonThere'), () => phone.note('there'))}</div>}
-      {!sample && key === 'unsure' && entry.noted && <div className="answer-pair">{button(t('buttonAnother'), phone.another)}{entry.noted === 'missing' && button(t('buttonRetry'), phone.tryAgain)}</div>}
+      {!sample && key === 'unsure' && !entry.noted && !twice && <div className="answer-pair">{button(t('buttonMissing'), () => phone.note('missing'))}{button(t('buttonThere'), () => phone.note('there'))}</div>}
+      {!sample && twice && (
+        <div className="undo" role="group" aria-label={t('twiceAsk')}>
+          <p className="undo-ask">{t('twiceAsk')}</p>
+          {entry.kind === 'add' && <p className="answer-line">{t('twiceHint')}</p>}
+          <div className="answer-pair">{button(t('buttonThere'), () => phone.note('there'))}{button(t('buttonTwice'), phone.sendTwice)}</div>
+        </div>
+      )}
+      {!sample && key === 'unsure' && entry.noted && !twice && <div className="answer-pair">{button(t('buttonAnother'), phone.another)}{entry.noted === 'missing' && button(t('buttonRetry'), phone.tryAgain)}</div>}
       {!sample && !['typing', 'saved', 'undone', 'refused', 'dropped', 'set_aside', 'conflict', 'unsure', 'read_back', 'saved_in_browser', 'old_app'].includes(key) && button(t('buttonAnother'), phone.another)}
       {key === 'old_app' && button(t('buttonReload'), () => location.reload(), true)}
       {key === 'saved' && !sample && (entry.kind === 'add' || entry.kind === 'edit') && <Undo phone={phone} jobId={entry.id} />}

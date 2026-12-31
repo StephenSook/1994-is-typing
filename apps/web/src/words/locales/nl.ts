@@ -285,6 +285,11 @@ export default {
     buttonHome: "Naar de eerste pagina",
     lostPage: "Op dit adres is geen pagina.",
     entryLeft: "Deze browser heeft die winkel verlaten.",
+    wordsElsewhere: "Deze woorden waren niet voor deze winkel.",
+    twiceAsk: "Misschien staat het er al. Nog eens opslaan?",
+    twiceHint: "Dan staan er misschien twee.",
+    buttonTwice: "Nog eens opslaan",
+    sentNoAnswer: "Verstuurd, nog geen antwoord",
     queue: {
       one: "{count} invoer voor u",
       other: "{count} invoeren voor u",

@@ -3,6 +3,7 @@ import { useState, type ReactNode } from 'react';
 import type { Session } from '../session';
 import { Card, HomeLink } from '../side/Card';
 import type { Said } from '../words/use';
+import { unsentWords } from '../phone/left';
 import { isGone } from './invitation';
 
 interface Props {
@@ -39,13 +40,13 @@ export function Join({ words, invitation, session, ask, onIn }: Props) {
     }
   };
   const busy = step === 'joining';
-  const unsent = session.unsent();
+  const unsent = unsentWords(session.unsent(), t);
   return say(
     step === 'again' ? t('didNotWork') : t('invitedAsk'),
     <>
       {session.shop() && <p>{t('joinLeaves')}</p>}
       <p>{t('joinGoes')}</p>
-      {unsent > 0 && <p className="side-unsent">{t('forgetUnsent', { count: unsent })}. {t('joinStays')}</p>}
+      {unsent && <p className="side-unsent">{unsent}. {t('joinStays')}</p>}
     </>,
     <>
       <button type="button" className="side-main" disabled={busy} onClick={() => void join()}>{t(busy ? 'joining' : step === 'again' ? 'buttonRetry' : 'invitedJoin')}</button>

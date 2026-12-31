@@ -23,7 +23,8 @@ const temporary = new Set([
   'ETIMEDOUT', 'ECONNRESET', 'ECONNREFUSED', 'ENOTFOUND', 'ERR_NETWORK',
 ]);
 
-function permanentReason(error: unknown) {
+/** Why a shop said a clear no, or nothing when the same thing can still go well later. */
+export function permanentReason(error: unknown) {
   if (!error || typeof error !== 'object') return;
   const status = 'status' in error && typeof error.status === 'number' ? error.status : undefined;
   const code = 'code' in error && typeof error.code === 'string' ? error.code : '';
@@ -35,33 +36,35 @@ function permanentReason(error: unknown) {
   if (status && status >= 400) return String(status);
 }
 
-/** An entry in the line: as it was written, or with what is known about an earlier send. `tried` = it went out, and no clear answer came. */
+/**
+ * An entry in the line: as it was written, or with what is known about an earlier send. `tried` = it went out, and no answer came
+ * before the page ended or the line broke. `pendingRead` = an answer came that says nothing. Both are asked about before anything goes again.
+ */
 export function inLine(entry: unknown) {
   const known = entry !== null && typeof entry === 'object' ? entry : {};
-  if ('pendingRead' in known) return { checking: true, tried: true, body: known.pendingRead };
-  if ('tried' in known) return { checking: false, tried: true, body: known.tried };
-  return { checking: false, tried: false, body: entry };
+  if ('pendingRead' in known) return { went: 'unclear' as const, body: known.pendingRead };
+  if ('tried' in known) return { went: 'silent' as const, body: known.tried };
+  return { went: undefined, body: entry };
 }
 
 export async function deliverOne(entry: unknown, options: Delivery): Promise<Result> {
-  const { checking, tried, body } = inLine(entry);
+  const { went, body } = inLine(entry);
   const job = CloudJob.safeParse(body).data;
   if (!job) return { failed: { job: body, reason: 'Invalid job' } };
   if (job.shopId !== options.shopId) return { failed: { job, reason: 'Wrong shop' } };
   try {
-    const reply = checking ? await options.readJob(job.id, job.shopId) : await options.send(job);
+    const reply = went ? await options.readJob(job.id, job.shopId) : await options.send(job);
     return { answer: cloudAnswer(reply, job.id, job.kind) };
   } catch (error) {
-    // The database keeps one job for each number, so sending it again is safe.
-    if (checking && error instanceof NoSuchJob) return { sendAgain: job };
+    // Only now is it known that the shop does not have it. The number stays the same.
+    if (went && error instanceof NoSuchJob) return { sendAgain: job };
     if (error instanceof UnclearAnswer || error instanceof ZodError || error instanceof SyntaxError) {
-      if (!checking) return { pendingRead: job };
+      if (!went) return { pendingRead: job };
       return { failed: { job, reason: UNKNOWN } };
     }
     const reason = permanentReason(error);
     if (!reason) return { retry: error };
     // A shop that says no now can still have the entry from an earlier send. Only an answer about that number settles it.
-    if (checking) return { failed: { job, reason: UNKNOWN } };
-    return tried ? { pendingRead: job } : { failed: { job, reason } };
+    return { failed: { job, reason: went ? UNKNOWN : reason } };
   }
 }

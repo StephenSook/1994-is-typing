@@ -284,6 +284,11 @@ export const en = {
   buttonHome: "Go to the first page",
   lostPage: "There is no page at this address.",
   entryLeft: "This browser has left that shop.",
+  wordsElsewhere: "These words were not written for this shop.",
+  twiceAsk: "It may be in already. Save it again?",
+  twiceHint: "Then there may be two.",
+  buttonTwice: "Save it again",
+  sentNoAnswer: "Sent, no answer yet",
   queue: {
     one: "{count} entry ahead",
     other: "{count} entries ahead",

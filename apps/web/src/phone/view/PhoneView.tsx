@@ -72,7 +72,7 @@ export function PhoneView({ phone, onLanguage }: Props) {
             <button type="submit" className="ph-main">{t('buttonSave')}</button>
           </>
         )}
-        {entry && phone.trouble && <p className="ph-note" role="alert">{t(phone.trouble === 'full' ? 'phoneFull' : 'didNotWork')}</p>}
+        {entry && phone.trouble && <p className="ph-note" role="alert">{t(phone.trouble)}</p>}
       </footer>
     </form>
   );

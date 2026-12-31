@@ -14,7 +14,7 @@ export function Forget({ phone }: { phone: PhoneModel }) {
     <div className="undo forget-ask" role="group" aria-label={t('forgetAsk')}>
       <p className="undo-ask">{t('forgetAsk')}</p>
       <p className="answer-line">{t('forgetHint')}</p>
-      {phone.unsent > 0 && <p className="forget-lost">{t('forgetUnsent', { count: phone.unsent })}</p>}
+      {phone.unsent && <p className="forget-lost">{phone.unsent}</p>}
       <div className="answer-pair">
         <button type="button" className="ph-second" autoFocus onClick={() => { back.current = true; setAsked(false); }}>{t('buttonKeep')}</button>
         <button type="button" className="ph-second" disabled={asked === 'soon'} onClick={() => { setAsked('soon'); void phone.forget().then(() => setAsked(false)); }}>{t('buttonForget')}</button>

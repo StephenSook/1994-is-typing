@@ -96,6 +96,8 @@ public enum Words {
   public static var buttonTidy: String { String(localized: "buttonTidy", table: "Words", bundle: .module) }
   /// Your turn
   public static var buttonTurn: String { String(localized: "buttonTurn", table: "Words", bundle: .module) }
+  /// Save it again
+  public static var buttonTwice: String { String(localized: "buttonTwice", table: "Words", bundle: .module) }
   /// Undo
   public static var buttonUndo: String { String(localized: "buttonUndo", table: "Words", bundle: .module) }
   /// Use {letter}
@@ -496,6 +498,8 @@ public enum Words {
   public static var sendLater: String { String(localized: "sendLater", table: "Words", bundle: .module) }
   /// Phone sent
   public static var sent: String { String(localized: "sent", table: "Words", bundle: .module) }
+  /// Sent, no answer yet
+  public static var sentNoAnswer: String { String(localized: "sentNoAnswer", table: "Words", bundle: .module) }
   /// We stopped trying. The next entry goes on.
   public static var setAsideHint: String { String(localized: "setAsideHint", table: "Words", bundle: .module) }
   /// Set aside
@@ -550,6 +554,10 @@ public enum Words {
   public static var trashFile: String { String(localized: "trashFile", table: "Words", bundle: .module) }
   /// This file needs a newer computer.
   public static var trashOld: String { String(localized: "trashOld", table: "Words", bundle: .module) }
+  /// It may be in already. Save it again?
+  public static var twiceAsk: String { String(localized: "twiceAsk", table: "Words", bundle: .module) }
+  /// Then there may be two.
+  public static var twiceHint: String { String(localized: "twiceHint", table: "Words", bundle: .module) }
   /// Typed
   public static var typed: String { String(localized: "typed", table: "Words", bundle: .module) }
   /// The old program is typing
@@ -608,6 +616,8 @@ public enum Words {
   public static var windowTrash: String { String(localized: "windowTrash", table: "Words", bundle: .module) }
   /// Windows
   public static var windows: String { String(localized: "windows", table: "Words", bundle: .module) }
+  /// These words were not written for this shop.
+  public static var wordsElsewhere: String { String(localized: "wordsElsewhere", table: "Words", bundle: .module) }
   /// You can write now.
   public static var writeNow: String { String(localized: "writeNow", table: "Words", bundle: .module) }
   /// {program} wrote

@@ -121,7 +121,10 @@ it('a receipt with the same number and other words is not called Saved', async (
   await hear(job(ID, 'saved', { receipt: receiptFor(ID, { ...mine().send, name: 'BEA' }) }));
   expect(statusOf(store.get(), ID, words, sccv)).toMatchObject({ key: 'unsure', title: 'Could not tell' });
   const { city: _city, ...less } = mine().send;
+  // A list that is older than the book gives no answer at all. One of today does.
   await hear(snapshot(), job(ID, 'saved', { receipt: receiptFor(ID, less) }));
+  expect(statusOf(store.get(), ID, words, sccv)).toMatchObject({ key: 'refreshing' });
+  await hear({ ...snapshot(), headRev: 2 } as ReturnType<typeof snapshot>, job(ID, 'saved', { receipt: receiptFor(ID, less) }));
   expect(statusOf(store.get(), ID, words, sccv)).toMatchObject({ key: 'unsure' });
 });
 
@@ -190,16 +193,51 @@ it('old_refusal_stays_in_its_language', async () => {
   expect(field('Name')).toHold('Sample, Maria');
 });
 
-it('a new try after a refusal has a new number, and what the person saw changes nothing', async () => {
-  const { hear, line, session } = await openPage({ entries: [mine()] });
+it.each([
+  ['nobody could tell', { state: 'unsure', reason: 'strange_screen' }],
+  ['the receipt does not agree', { state: 'saved', receipt: { ...receiptFor(ID, mine().send), fields: receiptFor(ID, mine().send).fields.slice(1) } }],
+] as const)('a new number only after the shop was asked about the old one, and after a question that says there can be two: %s', async (_, { state, ...more }) => {
+  let there!: (known: boolean) => void;
+  const { hear, line, session } = await openPage({ entries: [mine(maria, { taken: true })], line: { read: vi.fn(() => new Promise<boolean>((done) => { there = done; })) } });
+  await hear(job(ID, 'typing'), job(ID, state, more));
   await openLast();
-  await hear(job(ID, 'typing'), job(ID, 'unsure', { reason: 'strange_screen' }));
+  expect(answer().getByRole('status')).toRead(/^Could not tell/);
   await user.click(page.getByRole('button', { name: 'It is not there' }));
   expect(session.mine()[0]).toMatchObject({ id: ID, noted: 'missing' });
-  expect(line.send).not.toHaveBeenCalled();
   await user.click(page.getByRole('button', { name: 'Try again' }));
+  // The shop has not answered yet, so nothing went and nothing is offered.
+  expect(line.read.mock.calls).toEqual([[ID]]);
+  expect(line.send).not.toHaveBeenCalled();
+  expect(page.queryByRole('group', { name: 'It may be in already. Save it again?' })).toBeNull();
+  await act(async () => there(true));
+  const question = page.getByRole('group', { name: 'It may be in already. Save it again?' });
+  expect(question).toRead('Then there may be two.');
+  expect(line.send).not.toHaveBeenCalled();
+  await user.click(within(question).getByRole('button', { name: 'Save it again' }));
   expect(line.send).toHaveBeenCalledTimes(1);
-  expect((line.send.mock.calls[0]![0] as { id: string }).id).not.toBe(ID);
+  const [sent] = line.send.mock.calls[0]! as [Mine];
+  expect(sent.id).not.toBe(ID);
+  expect(sent.send).toEqual(mine().send);
+  expect([sent.taken, sent.tried, sent.noted]).toEqual([undefined, undefined, undefined]);
+});
+
+it('a shop that does not have the old number gets the same number again, and no new one', async () => {
+  const { hear, line } = await openPage({ entries: [mine(maria, { taken: true })], line: { read: vi.fn(async () => false) } });
+  await hear(job(ID, 'typing'), job(ID, 'set_aside', { reason: 'failed_twice' }));
+  await openLast();
+  await user.click(page.getByRole('button', { name: 'Try again' }));
+  expect([line.read.mock.calls, line.ask.mock.calls, line.send.mock.calls]).toEqual([[[ID]], [[ID]], []]);
+});
+
+it('an entry that was set aside and is there now is shown as it is, and nothing is sent', async () => {
+  const { hear, line } = await openPage({ entries: [mine(maria, { taken: true })], line: { read: vi.fn(async () => true) } });
+  await hear(job(ID, 'typing'), job(ID, 'set_aside', { reason: 'failed_twice' }));
+  await openLast();
+  await user.click(page.getByRole('button', { name: 'Try again' }));
+  await hear(job(ID, 'saved', { receipt: receiptFor(ID, mine().send) }));
+  expect(answer().getByRole('status')).toRead(/^Saved/);
+  expect(page.queryByRole('group', { name: 'It may be in already. Save it again?' })).toBeNull();
+  expect(line.send).not.toHaveBeenCalled();
 });
 
 it('an entry that the machine no longer lists is read from the database, and never shows an old state as the present one', async () => {
@@ -243,7 +281,7 @@ it('without an address of an old computer the page says so, keeps the entry and 
 
 it('of an old record only the changed boxes go out', async () => {
   const row = { rev: 1, formId: customer.id, key: '923', rowVersion: 1, hash: 'a'.repeat(64), copy: 'a'.repeat(64), values: { name: 'SAMPLE, ANN', address: '1 WAY' } };
-  const { line } = await openPage({ line: { find: vi.fn(async () => [row]) } });
+  const { line } = await openPage({ now: { shopId: '5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e01' }, line: { find: vi.fn(async () => [row]) } });
   await user.click(page.getByRole('button', { name: 'More' }));
   await user.click(page.getByRole('button', { name: 'Find a record' }));
   await user.keyboard('ann{Enter}');
@@ -305,9 +343,11 @@ it('a change for a shop that ended is not typed in, and a tap makes it a new ent
   await user.type(field('Address'), '2 Way');
   // The shop ends and the next one opens while the form is still open.
   await act(async () => store.set({ shopId: b }));
+  // The record was of the shop before, so nothing goes to this one before the person says so.
   await user.click(page.getByRole('button', { name: 'Save' }));
-  expect(line.send.mock.calls[0]![0]).toMatchObject({ kind: 'edit', shopId: a });
-  expect(answer().getByRole('status')).toRead(/^Not typed in.*This copy of the shop has ended/);
+  expect(line.send).not.toHaveBeenCalled();
+  expect(page.getByText('These words were not written for this shop.')).toBeSeen();
+  expect(field('Address')).toHold('2 Way');
   await user.click(page.getByRole('button', { name: 'Put it in the new shop' }));
   expect(field('Address')).toHold('2 Way');
   // The new shop has no such record, so all its words go along.
@@ -315,7 +355,7 @@ it('a change for a shop that ended is not typed in, and a tap makes it a new ent
   await user.type(field('Postcode'), '13010-000');
   await user.type(field('State'), 'SP');
   await user.click(page.getByRole('button', { name: 'Save' }));
-  const sent = line.send.mock.calls[1]![0] as Mine;
+  const sent = line.send.mock.calls[0]![0] as Mine;
   expect(sent).toMatchObject({ kind: 'add', shopId: b, send: { name: 'SAMPLE, ANN', address: '2 WAY' } });
   expect(sent.row).toBeUndefined();
 });

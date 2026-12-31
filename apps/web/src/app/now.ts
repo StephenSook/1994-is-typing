@@ -1,6 +1,7 @@
 // Everything the page knows about the old computer, in one place. line.ts writes it, the page only reads it.
 import type { CutStatus, Form, JobInSnapshot, Key, ReceiptView, RecordRow, UndoPreview } from '@1994/contract';
-import { agrees, isFor, type Phone } from '../phone/says';
+import { proofOf } from '../phone/match';
+import type { Phone } from '../phone/says';
 import type { Page } from '../phone/store';
 import type { Mine } from '../session';
 
@@ -18,7 +19,7 @@ export interface Now {
   phone: Phone;
   /** Entries that the shop refused to take at all, with its code. They were never typed. UNKNOWN: nobody could tell. */
   failed: ReadonlyMap<string, string>;
-  /** Entries that are only on this phone. */
+  /** Entries that are only on this phone. One that went out and has no answer is not among them. */
   waiting: number;
   /** This visitor's last entries, the newest first. */
   mine: readonly Mine[];
@@ -61,9 +62,9 @@ export interface Line {
   keepMine(entry: Mine): Promise<string>;
   /** Asks for the present state again. */
   look(): void;
-  /** Reads one job from the database, for an entry that the machine did not list. */
-  read(jobId: string): Promise<void>;
-  /** Asks again what became of an entry, with the same number. */
+  /** Reads one job from the database now. False: this shop has no job with that number. */
+  read(jobId: string): Promise<boolean>;
+  /** Asks again what became of an entry, and sends it once more with the same number when the shop does not have it. */
   ask(jobId: string): Promise<void>;
   /** The shop's files as they are now, name and bytes. Only the practice copy can give them so far. */
   files?(): [name: string, bytes: Uint8Array][];
@@ -73,17 +74,22 @@ export interface Line {
 }
 
 export const atRest = (connected: boolean, mine: readonly Mine[], waiting: number): Now => ({
-  link: connected ? 'resting' : 'off', shop: false, page: null, answers: new Map(), failed: new Map(), phone: { mode: 'cloud', waiting }, waiting, mine, sees: true,
+  link: connected ? 'resting' : 'off', shop: false, page: null, answers: new Map(), failed: new Map(), phone: { mode: 'cloud' }, waiting, mine, sees: true,
 });
 
-/** The one source of truth. A very small store, so that the first page needs no library for it. */
+/**
+ * The one source of truth. A very small store, so that the first page needs no library for it.
+ * The database can know more of an entry than the live line said. The newer of the two is put in here, once, so the phone, the
+ * windows, the room and the sounds can never read two different states of one entry.
+ */
 export function openNow(first: Now) {
-  let now = first;
+  const whole = (next: Now) => (next.page ? { ...next, page: withAnswers(next.page, next.answers) } : next);
+  let now = whole(first);
   const heard = new Set<() => void>();
   return {
     get: () => now,
     set(change: Partial<Now>) {
-      now = { ...now, ...change };
+      now = whole({ ...now, ...change });
       for (const run of heard) run();
     },
     subscribe(run: () => void) {
@@ -98,7 +104,7 @@ const SETTLED = new Set(['saved', 'refused', 'conflict', 'unsure', 'set_aside', 
 
 /** Does this answer of the database say more than the machine did? The page keeps the version of a job also when it is no longer in the list. */
 const newer = ({ jobs, omitted }: Page, { id, stateVersion }: JobInSnapshot) => stateVersion > (jobs.get(id)?.stateVersion ?? (omitted.get(id) ?? 0) - 1);
-/** One job as we know it now, from the one of the two that is newer. */
+/** One job as we know it now, from the one of the two that is newer. Without a picture of the shop there is only the answer. */
 export function jobOf({ page, answers }: Pick<Now, 'page' | 'answers'>, id: string): JobInSnapshot | undefined {
   const answer = answers.get(id);
   return answer && (!page || newer(page, answer)) ? answer : page?.jobs.get(id);
@@ -111,17 +117,14 @@ export function withAnswers(page: Page, answers: Now['answers']): Page {
   return more.length ? { ...page, jobs: new Map([...page.jobs, ...more]) } : page;
 }
 
-/**
- * What may be said of an entry that the machine calls saved. The phone, the desk and the room all ask this one rule, so none of them says more
- * than another: 'unsure' when the receipt speaks against it, and nothing while the receipt is not there or belongs to something else.
- */
-export function provenBy({ mine, phone, page }: Pick<Now, 'mine' | 'phone' | 'page'>, { id, kind, receipt }: JobInSnapshot): ReceiptView | 'unsure' | undefined {
-  if (!page || receipt?.jobId !== id || receipt.kind !== kind || receipt.place !== phone.mode || receipt.rev > page.headRev) return undefined;
-  const entry = mine.find((m) => m.id === id);
-  return agrees(receipt) && (!entry || isFor(receipt, entry.send)) ? receipt : 'unsure';
-}
+type Known = Pick<Now, 'mine' | 'phone' | 'page' | 'form'>;
+/** The words of this phone behind a number, and the form of the boxes they went into. */
+export const wordsBehind = ({ mine, form }: Pick<Now, 'mine' | 'form'>, id: string) => ({ send: mine.find((m) => m.id === id)?.send, boxes: form?.fields });
+/** The one rule about a receipt, for the phone, the desk and the room. */
+export const provenBy = (now: Known, job: JobInSnapshot): ReceiptView | 'unsure' | undefined =>
+  now.page ? proofOf(job, { page: now.page, mode: now.phone.mode, ...wordsBehind(now, job.id) }) : undefined;
 /** The receipt that stands behind Saved, or none. */
-export function savedBy(now: Pick<Now, 'mine' | 'phone' | 'page'>, job: JobInSnapshot | undefined): ReceiptView | undefined {
+export function savedBy(now: Known, job: JobInSnapshot | undefined): ReceiptView | undefined {
   const proof = job?.state === 'saved' ? provenBy(now, job) : undefined;
   return proof === 'unsure' ? undefined : proof;
 }

@@ -55,7 +55,7 @@ export function useLine(connect: Connect | null, practise: Practise, session: Se
     open((options) => practise({ ...options, newBook }), own).catch((error: unknown) => {
       console.warn(error);
       leave();
-      now.set({ ...atRest(!!connect, session.mine(), session.waiting().length), ...blank, link, practice: why(error) });
+      now.set({ ...atRest(!!connect, session.mine(), session.toGo()), ...blank, link, practice: why(error) });
       if (connect) cloud().catch(() => undefined);
     });
   }, [cloud, connect, leave, now, open, practise, session]);

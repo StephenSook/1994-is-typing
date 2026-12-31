@@ -23,9 +23,9 @@ export function Question({ title, line, no, yes, onNo, onYes }: { title: string;
   );
 }
 
-export function ForgetQuestion({ unsent, onNo, onYes }: { unsent: number; onNo: () => void; onYes: () => void }) {
+export function ForgetQuestion({ unsent, onNo, onYes }: { unsent: string; onNo: () => void; onYes: () => void }) {
   const { t } = useWords();
-  const line = <>{t('forgetHint')}{unsent > 0 && <strong>{t('forgetUnsent', { count: unsent })}</strong>}</>;
+  const line = <>{t('forgetHint')}{unsent && <strong>{unsent}</strong>}</>;
   return <Question title={t('forgetAsk')} line={line} no={t('buttonKeep')} yes={t('buttonForget')} onNo={onNo} onYes={onYes} />;
 }
 
