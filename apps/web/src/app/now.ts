@@ -16,6 +16,8 @@ export interface Now {
   page: Page | null;
   /** Answers of the database about jobs that the machine did not speak about yet. */
   answers: ReadonlyMap<string, JobInSnapshot>;
+  /** The highest version that the database named of each entry. It outlives the answer. */
+  heard?: ReadonlyMap<string, number>;
   phone: Phone;
   /** Entries that the shop refused to take at all, with its code. They were never typed. UNKNOWN: nobody could tell. */
   failed: ReadonlyMap<string, string>;

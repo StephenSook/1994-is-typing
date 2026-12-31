@@ -43,7 +43,7 @@ function latest(old: JobInSnapshot | undefined, next: JobInSnapshot) {
 }
 
 /** The highest version of each job that this page heard of, whatever comes late. */
-const highest = (known: ReadonlyMap<string, number>, jobs: Iterable<JobInSnapshot>) => {
+export const highest = (known: ReadonlyMap<string, number>, jobs: Iterable<JobInSnapshot>) => {
   const all = new Map(known);
   for (const { id, stateVersion } of jobs) all.set(id, Math.max(stateVersion, all.get(id) ?? 0));
   return all;
