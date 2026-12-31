@@ -451,7 +451,8 @@ class Learner:
                 left = left[n:]
             if not jobs:
                 break
-            for job, g in zip(jobs, self.with_values([{**self.base, **job} for job in jobs])):
+            # The first plain record counts too: its values hold the space between two words.
+            for job, g in [({}, self.pair[0]), *zip(jobs, self.with_values([{**self.base, **job} for job in jobs]))]:
                 row = self.my_row(g)
                 for x in places:
                     typed, shown = job.get(x["key"], self.base[x["key"]]), g["shown"].get(tuple(x["at"]), "")
