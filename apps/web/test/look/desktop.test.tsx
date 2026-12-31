@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -209,4 +209,20 @@ it('the strip on a phone always holds the start of the box', () => {
     expect(f.box.at[1]).toBeGreaterThanOrEqual(crop.col);
     expect(crop.col + crop.cols).toBeLessThanOrEqual(80);
   }
+});
+
+it('the cat answers a touch, and says no word to a screen reader', async () => {
+  const { container } = render(<Desk {...props({ view: 'room' })} />);
+  await userEvent.click(container.querySelector<HTMLElement>('.room-cat')!);
+  expect(container.querySelector('.purr')?.getAttribute('aria-hidden')).toBe('true');
+});
+
+it('no part of the product uses the workshop files', () => {
+  const src = join(import.meta.dirname, '../../src');
+  const files = readdirSync(src, { recursive: true, encoding: 'utf8' }).filter((f) => /\.(ts|tsx|css)$/.test(f));
+  const product = files.filter((f) => !f.startsWith('draft'));
+  expect(product.length).toBeGreaterThan(40);
+  const uses = (list: string[]) => list.filter((f) => /draft/.test(readFileSync(join(src, f), 'utf8')));
+  expect(uses(files)).toContain('draft.tsx');
+  expect(uses(product)).toEqual([]);
 });
