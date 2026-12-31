@@ -12,7 +12,7 @@ public struct Program: Sendable, Equatable {
 
   /// From programs/sccv/manifest.json.
   public static let sccv = Program(id: "sccv", name: "S.C.C.V.", year: 1994,
-                                   yearProof: "README.md of its repo: \"originalmente em CA-Clipper Summer '87 / DOS (1994)\". The program's own files name no year", fixed: ["group": "N"])
+                                   yearProof: "README.md of its repo: \"originalmente em CA-Clipper Summer '87 / DOS (1994)\". 34 of its source files carry a date in 1994 at the top, such as 20/05/94 in CVMTCLI.PRG", fixed: ["group": "N"])
 }
 
 extension Form {

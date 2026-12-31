@@ -40,6 +40,7 @@
     <string name="checking">Checking the file</string>
     <string name="checkingEntry">Checking your entry.</string>
     <string name="choice">Choose from the list.</string>
+    <string name="code">Code</string>
     <string name="conflict">Someone changed this</string>
     <string name="conflictHint">It is not what you opened.</string>
     <string name="database_asleep">Waking up</string>
@@ -59,6 +60,7 @@
     <string name="fieldAddress">Address</string>
     <string name="fieldBirthday">Birthday</string>
     <string name="fieldCity">City</string>
+    <string name="fieldCode">Customer number</string>
     <string name="fieldGroup">Savings group</string>
     <string name="fieldId">ID card</string>
     <string name="fieldName">Name</string>

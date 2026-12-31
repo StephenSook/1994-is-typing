@@ -6,7 +6,7 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
-/** Where the servers are. Empty until the backend is live, and then the app says that it is not connected yet. */
+/** Where the servers and our web page are. Empty until the backend is live, and then the app says that it is not connected yet. */
 fun address(name: String) = "\"" + (providers.gradleProperty(name).orElse(providers.environmentVariable(name)).getOrElse("")) + "\""
 
 android {
@@ -20,7 +20,7 @@ android {
         versionCode = 1
         versionName = "0.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        for (name in listOf("BACKEND_URL", "BACKEND_KEY", "GATE_URL")) buildConfigField("String", name, address(name))
+        for (name in listOf("BACKEND_URL", "BACKEND_KEY", "GATE_URL", "SITE_URL")) buildConfigField("String", name, address(name))
     }
     buildFeatures { compose = true; buildConfig = true }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }

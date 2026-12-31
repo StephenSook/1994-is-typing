@@ -3,7 +3,7 @@
 // is the same as frame() in art/view.py, and a test compares the two.
 //
 // Places are counted in points: page pixels at scale 1, from the top left of a 1440 x 900 window.
-import data from './places.data.json';
+import data from './places.data.json' with { type: 'json' };
 
 export interface Box { x: number; y: number; width: number; height: number }
 export interface Screen extends Box { radius: number }

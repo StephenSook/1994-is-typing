@@ -40,6 +40,7 @@
     <string name="checking">Провера датотеке</string>
     <string name="checkingEntry">Провера вашег уноса.</string>
     <string name="choice">Изаберите са списка.</string>
+    <string name="code">Кôд</string>
     <string name="conflict">Неко је изменио унос</string>
     <string name="conflictHint">То није оно што сте отворили.</string>
     <string name="database_asleep">Покретање базе података</string>
@@ -59,6 +60,7 @@
     <string name="fieldAddress">Адреса</string>
     <string name="fieldBirthday">Рођендан</string>
     <string name="fieldCity">Град</string>
+    <string name="fieldCode">Број купца</string>
     <string name="fieldGroup">Штедна група</string>
     <string name="fieldId">Лична карта</string>
     <string name="fieldName">Име</string>

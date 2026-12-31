@@ -19,6 +19,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import org.junit.rules.ExternalResource
 import org.robolectric.Shadows.shadowOf
 import typing1994.logic.Addresses
+import typing1994.logic.Site
 
 /** The small shop of testshop/shop.py, on this computer, and an app that talks to it through the real network code. */
 class TestShop(private val connected: Boolean = true, private val before: () -> Unit = {}) : ExternalResource() {
@@ -33,7 +34,7 @@ class TestShop(private val connected: Boolean = true, private val before: () -> 
         port = server.inputStream.bufferedReader().readLine().substringAfter("test shop on ").toInt()
         val app = ApplicationProvider.getApplicationContext<TypingApp>()
         WorkManagerTestInitHelper.initializeTestWorkManager(app)
-        parts = Parts(app, if (connected) Addresses("http://127.0.0.1:$port", "test", "http://127.0.0.1:$port") else null, "test.db", safe)
+        parts = Parts(app, if (connected) Addresses("http://127.0.0.1:$port", "test", "http://127.0.0.1:$port") else null, "test.db", safe, Site.of("https://1994.example"))
         app.instead = parts
     }
 

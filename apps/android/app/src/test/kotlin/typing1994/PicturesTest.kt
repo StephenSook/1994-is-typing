@@ -41,7 +41,8 @@ class PicturesTest(private val name: String, private val phone: String, private 
     private fun word(id: Int, vararg with: Any) = rule.activity.getString(id, *with)
     private fun keep(state: String) { rule.waitForIdle(); rule.activity.picture(name, state) }
     private fun write(key: String, text: String) = rule.onNode(hasSetTextAction() and hasAnyAncestor(hasTestTag("box-$key"))).performScrollTo().performTextReplacement(text)
-    private fun fill() { write("name", "Sample, Maria"); write("address", "12 Rua do Exemplo"); write("city", "Campinas"); write("phone", "00195550101") }
+    private fun needed() { write("name", "Sample, Maria"); write("postcode", "13010000"); write("state", "SP") }
+    private fun fill() { needed(); tap(R.string.buttonMore); write("address", "12 Rua do Exemplo"); write("city", "Campinas"); write("phone", "00195550101") }
     private fun tap(id: Int) = rule.onNodeWithText(word(id)).let { n -> runCatching { n.performScrollTo() }.let { n.performClick() } }
     private fun says(what: Say) = rule.until("$what in $name") { parts.phone.shown?.let { rule.activity.let { a -> Words(a).told(now, parts.phone.shown!!, parts.program).say } } == what }
     private fun go(mode: String, more: String = "") { shop.set("""{"mode":"$mode","speed":0.002$more}""") }
@@ -50,10 +51,12 @@ class PicturesTest(private val name: String, private val phone: String, private 
     @Test fun everyState() {
         rule.until("open") { now.link == Link.Open && now.page?.screen != null }
         keep("01-empty")
-        fill()
+        tap(R.string.buttonSave); keep("02-needed")
+        needed()
         write("name", "Sample, Mari\u0142a")
         keep("02-letter")
-        write("name", "Sample, Maria")
+        write("postcode", "01310-100"); keep("03-zero")
+        fill()
         keep("03-filled")
 
         go("waiting"); tap(R.string.buttonSave); says(Say.Waiting); keep("04-waiting")

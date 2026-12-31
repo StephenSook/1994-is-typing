@@ -27,6 +27,8 @@ import typing1994.contract.*
 interface Keep { fun get(name: String): String?; fun set(name: String, value: String): Boolean; fun remove(name: String); fun clear() }
 
 private const val LAST_JOBS = 12
+/** Why an entry was never sent, beside the codes of the shop. */
+private const val INCOMPLETE = "incomplete"
 
 /** Locks the key of the shop, so that the file of the app alone opens nothing. Null when it cannot. */
 interface Safe { fun seal(plain: String): String?; fun open(sealed: String): String?; fun forget() }
@@ -144,6 +146,7 @@ class Line(
     private val addresses: Addresses?,
     private val session: Session,
     private val form: Form,
+    private val program: Program,
     private val scope: CoroutineScope,
     private val http: Http,
     private val wires: Wires,
@@ -254,7 +257,8 @@ class Line(
         val all = from.failed()
         if (from !== outbox) return
         val failed = all.mapNotNull { f -> runCatching { Contract.json.parseToJsonElement(f.body).jsonObject.getValue("id").jsonPrimitive.content }.getOrNull()?.let { it to f.reason } }.toMap()
-        state.update { it.copy(failed = failed) }
+        val never = session.mine().filter { missing(it, form, program) != null }.associate { it.id to INCOMPLETE }
+        state.update { it.copy(failed = never + failed) }
     }
 
     /**
@@ -266,6 +270,15 @@ class Line(
         val here = checkNotNull(shop).shopId
         for (entry in session.waiting()) {
             if (entry.shopId != null && entry.shopId != here) continue
+            // The old program would stop at an empty box that it needs. So it is never asked, and the person sees that nothing was typed.
+            if (missing(entry, form, program) != null) {
+                session.remember(entry.copy(shopId = here))
+                session.sent(entry.id)
+                refused()
+                counted(line.count())
+                Unit.ifStill(asked)
+                continue
+            }
             try {
                 moving = entry.id
                 line.keep(bodyOf(entry, here, session.deviceId))
@@ -345,8 +358,12 @@ class Line(
         next.copy(typed = if (at != null && page.screen != null) letters?.typedSoFar(page.screen, at) else null)
     }
 
-    /** First on this phone, then to the shop. So a phone that dies now has lost nothing. False = the phone is full. */
+    /**
+     * First on this phone, then to the shop. So a phone that dies now has lost nothing. False = the phone is full.
+     * An entry without a box that the old program needs is a mistake of the app. The form asks for it first.
+     */
     fun post(new: Mine): Boolean {
+        require(missing(new, form, program) == null) { "A box that the old program needs is empty" }
         val entry = new.copy(shopId = session.shop()?.shopId?.takeIf { state.value.link != Link.Ended })
         session.remember(entry)
         val kept = session.wait(entry)

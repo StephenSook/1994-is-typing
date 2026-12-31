@@ -39,6 +39,7 @@
     <string name="checking">Bestand controleren</string>
     <string name="checkingEntry">Je invoer wordt gecontroleerd.</string>
     <string name="choice">Kies uit de lijst.</string>
+    <string name="code">Code</string>
     <string name="conflict">Iemand heeft dit gewijzigd</string>
     <string name="conflictHint">Dit is niet meer wat je opende.</string>
     <string name="database_asleep">De database start op</string>
@@ -58,6 +59,7 @@
     <string name="fieldAddress">Adres</string>
     <string name="fieldBirthday">Verjaardag</string>
     <string name="fieldCity">Plaats</string>
+    <string name="fieldCode">Klantnummer</string>
     <string name="fieldGroup">Spaargroep</string>
     <string name="fieldId">Identiteitskaart</string>
     <string name="fieldName">Naam</string>

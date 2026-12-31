@@ -39,6 +39,7 @@
     <string name="checking">در حال بررسی پرونده</string>
     <string name="checkingEntry">ثبت شما بررسی می‌شود.</string>
     <string name="choice">از فهرست انتخاب کنید.</string>
+    <string name="code">کد</string>
     <string name="conflict">کسی این مورد را تغییر داد</string>
     <string name="conflictHint">این همان نیست که باز کردید.</string>
     <string name="database_asleep">پایگاه داده در حال راه‌اندازی است</string>
@@ -58,6 +59,7 @@
     <string name="fieldAddress">نشانی</string>
     <string name="fieldBirthday">تاریخ تولد</string>
     <string name="fieldCity">شهر</string>
+    <string name="fieldCode">شماره مشتری</string>
     <string name="fieldGroup">گروه پس‌انداز</string>
     <string name="fieldId">کارت شناسایی</string>
     <string name="fieldName">نام</string>

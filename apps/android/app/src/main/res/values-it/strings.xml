@@ -40,6 +40,7 @@
     <string name="checking">Controllo del file</string>
     <string name="checkingEntry">Controllo della tua voce.</string>
     <string name="choice">Scegli dalla lista.</string>
+    <string name="code">Codice</string>
     <string name="conflict">Qualcuno ha modificato la voce</string>
     <string name="conflictHint">Non è quello che hai aperto.</string>
     <string name="database_asleep">Avvio della banca dati</string>
@@ -59,6 +60,7 @@
     <string name="fieldAddress">Indirizzo</string>
     <string name="fieldBirthday">Compleanno</string>
     <string name="fieldCity">Città</string>
+    <string name="fieldCode">Numero cliente</string>
     <string name="fieldGroup">Gruppo di risparmio</string>
     <string name="fieldId">Documento</string>
     <string name="fieldName">Nome</string>

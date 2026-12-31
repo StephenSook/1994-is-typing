@@ -1,24 +1,28 @@
 import type { Form } from '@1994/contract';
 import { useState } from 'react';
-import { OldScreen } from '../../desk/OldScreen';
-import type { OldPicture } from '../../desk/types';
+import { useWords } from '../../words/use';
 
 /** What was learned about this program: each box of its screen, and the word the phone uses for it. */
-export function LearnWindow({ form, screen, program }: { form: Form; screen?: OldPicture; program: string }) {
+export function LearnWindow({ form, old }: { form: Form; old: string }) {
+  const { t } = useWords();
   const [on, setOn] = useState<string>();
-  const cell = 4;
   return (
     <div className="learn">
-      <div className="learn-map">
-        <OldScreen picture={screen} zoom={0.5}>{screen ? undefined : <p className="win-empty">This program has not been read yet.</p>}</OldScreen>
-        {screen && form.fields.map((f) => <i key={f.key} data-on={on === f.key || undefined} style={{ left: f.box.at[1] * cell, top: f.box.at[0] * cell * 2, width: f.box.at[2] * cell, height: cell * 2 }} />)}
-      </div>
-      <div>
-        <p>{program} calls it this. Your phone calls it that.</p>
-        <ul className="learn-words">
+      {/* A plan of the old screen, 80 by 25 cells. The boxes are the learned ones, so it needs no picture. */}
+      <svg className="learn-map" viewBox="0 0 80 50" aria-hidden="true">
+        {form.fields.map(({ key, oldLabel, box: { at: [row, col, length] } }) => (
+          <g key={key} data-on={on === key || undefined}>
+            <text x={col - 1.5} y={row * 2 + 1.6} textAnchor="end">{oldLabel}</text>
+            <rect x={col} y={row * 2 + 0.2} width={length} height={1.6} />
+          </g>
+        ))}
+      </svg>
+      <div className="learn-words">
+        <p><span>{old}</span><span>{t('phone')}</span></p>
+        <ul>
           {form.fields.map((f) => (
             <li key={f.key}>
-              <button type="button" aria-pressed={on === f.key} onClick={() => setOn(on === f.key ? undefined : f.key)} onPointerEnter={() => setOn(f.key)} onPointerLeave={() => setOn(undefined)}>
+              <button type="button" aria-pressed={on === f.key} onClick={() => setOn(on === f.key ? undefined : f.key)} onPointerEnter={(e) => { if (e.pointerType === 'mouse') setOn(f.key); }}>
                 <span lang={form.oldLanguage}>{f.oldLabel}</span><span>{f.label}</span>
               </button>
             </li>

@@ -2,7 +2,9 @@
 import { expect } from 'vitest';
 
 const say = (pass: boolean, what: string) => ({ pass, message: () => `expected the element ${pass ? 'not ' : ''}to ${what}` });
-const text = (el: Element) => (el.textContent ?? '').replace(/\s+/g, ' ').trim();
+/** A name inside a sentence stands between two marks that keep its reading direction. Nobody sees them. */
+export const plain = (words: string) => words.replace(/[\u2066-\u2069]/g, '').replace(/\s+/g, ' ').trim();
+const text = (el: Element) => plain(el.textContent ?? '');
 const seen = (el: Element): boolean => el.isConnected && getComputedStyle(el).display !== 'none' && !el.closest('[hidden]');
 
 expect.extend({

@@ -19,7 +19,8 @@ export interface OldScreenProps {
   label: string;
   lang?: string;
   glass?: Wishes['glass'];
-  zoom?: 1 | 2;
+  /** 0.5 only from pixel ratio 2 on: a letter needs 8 display pixels. */
+  zoom?: 0.5 | 1 | 1.5 | 2;
   heavy?: boolean;
   follow?: { rows: number } | null;
   box?: Box | null;

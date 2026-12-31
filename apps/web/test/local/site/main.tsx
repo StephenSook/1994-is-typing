@@ -1,68 +1,42 @@
-// The practice copy on a plain page of its own: the real phone form, the real old screen, the page's real store.
+// The practice copy for real browsers. The visible page is the page that we ship, without the address of a shop.
 // ?plain gives only the functions, for the measurements and the tests.
-import { LiveEvent, type Vals } from '@1994/contract';
-import { StrictMode, useEffect, useState } from 'react';
+import { LiveEvent } from '@1994/contract';
 import { createRoot } from 'react-dom/client';
-import { clearPractice, openPractice, PRACTICE_LABEL, whyNot, type Practice } from '../../../src/local';
-import { PracticeOffer, type PracticeOfferProps } from '../../../src/local/PracticeOffer';
-import { BOXES, checkBox, map, practiceForm } from '../../../src/local/sccv';
-import { OldScreen } from '../../../src/look/crt';
+import { atRest, openNow } from '../../../src/app/now';
+import { openPracticeLine } from '../../../src/app/practiceLine';
+import { Visit } from '../../../src/app/Visit';
+import { clearPractice, openPractice, whyNot, type Practice } from '../../../src/local';
+import { map } from '../../../src/local/sccv';
 import { says } from '../../../src/phone/says';
 import { initial, receive, type Page } from '../../../src/phone/store';
-import { PhoneView } from '../../../src/phone/view/PhoneView';
-import type { Status } from '../../../src/phone/view/types';
+import { openSession } from '../../../src/session';
+import { loadWords } from '../../../src/words';
 import './site.css';
 
 const events: LiveEvent[] = [];
 const wrong: unknown[] = [];
 let page: Page | undefined;
-let changed = () => {};
-function onEvent(e: LiveEvent) {
+function check(e: LiveEvent) {
   const read = LiveEvent.safeParse(e);
   if (!read.success) wrong.push([e, read.error.issues]);
   events.push(e);
   page = receive(page ?? initial(e.shopId), e, Date.now());
-  changed();
 }
-const say = (practice: Practice, id: string) => says(page!, id, { mode: 'practice', storedJobId: practice.stored().has(id) ? id : undefined });
-async function begin(pace?: number) {
-  const practice = await openPractice({ onEvent, pace });
+/** The real one, and the test hears what it says. */
+const open: typeof openPractice = async (options) => {
+  const practice = await openPractice({ ...options, onEvent(e) { check(e); options.onEvent(e); } });
   Object.assign(window, { practice });
   return practice;
-}
-Object.assign(window, { events, wrong, letters: map.text.provenLetters, begin: async (pace?: number) => (await begin(pace)).shopId, clearPractice, whyNot, say: (id: string) => say((window as unknown as { practice: Practice }).practice, id), page: () => page });
+};
+const say = (practice: Practice, id: string) => says(page!, id, { mode: 'practice', storedJobId: practice.stored().has(id) ? id : undefined });
+Object.assign(window, {
+  events, wrong, letters: map.text.provenLetters, clearPractice, whyNot, page: () => page,
+  begin: async (pace?: number) => (await open({ onEvent: () => undefined, pace })).shopId,
+  say: (id: string) => say((window as unknown as { practice: Practice }).practice, id),
+});
 
-function Site() {
-  const [practice, setPractice] = useState<Practice>();
-  const [offer, setOffer] = useState<Pick<PracticeOfferProps, 'loading' | 'problem'>>({});
-  const [values, setValues] = useState<Vals>({});
-  const [id, setId] = useState<string>();
-  const [askFor, setAskFor] = useState<string>();
-  const [, draw] = useState(0);
-  useEffect(() => { changed = () => draw((n) => n + 1); return () => { changed = () => {}; }; }, []);
-  async function start() {
-    setOffer({ loading: true });
-    try { setPractice(await begin()); setOffer({}); } catch (error) { setOffer({ problem: whyNot(error) }); }
-  }
-  if (!practice || !page) return <PracticeOffer {...offer} onStart={() => void start()} onNewBook={() => void clearPractice().then(start)} />;
-
-  const phases = page.boxes.get(id ?? '') ?? new Map();
-  const now = [...phases].find(([, p]) => p === 'started')?.[0];
-  const at = BOXES.find((b) => b.key === now)?.at;
-  const checks = Object.fromEntries(BOXES.map((b) => [b.key, checkBox(b, values[b.key] ?? '')]));
-  return (
-    <main className="site">
-      <h1>{PRACTICE_LABEL}</h1>
-      <div className="site-screen"><OldScreen screen={page.screen ?? null} label="The old program" lang="pt" follow={innerWidth < 700 ? { rows: 13 } : null} box={at ? { row: at[0], col: at[1], length: at[2] } : null} /></div>
-      <PhoneView
-        form={practiceForm} program={{ name: 'SCCV', year: null }} values={values} checks={checks} sent={!!id} practice phases={phases} askFor={askFor}
-        status={(id ? say(practice, id) : { key: 'practice', offline: false, waiting: 0 }) as Status} receipt={page.jobs.get(id ?? '')?.receipt}
-        onChange={(key, value) => setValues((v) => ({ ...v, [key]: value }))}
-        onExample={() => setValues({ name: 'SAMPLE, João', address: 'Rua da Amostra 8', city: 'São Paulo', postcode: '13010-000', state: 'SP', phone: '0019 555-0101', birthday: '14/03/1961', group: 'N' })}
-        onSave={() => void practice.save(values).then((a) => (a.problem ? setAskFor(a.problem.key) : setId(a.id)))}
-        onAnother={() => { setId(undefined); setValues({}); }}
-      />
-    </main>
-  );
+if (!location.search.includes('plain')) {
+  void loadWords().then((words) => createRoot(document.getElementById('root')!).render(
+    <Visit begin={() => { const session = openSession(); return { session, store: openNow(atRest(false, session.mine(), 0)) }; }} connect={null} practise={(options) => openPracticeLine({ ...options, open })} words={words} />,
+  ));
 }
-if (!location.search.includes('plain')) createRoot(document.getElementById('root')!).render(<StrictMode><Site /></StrictMode>);

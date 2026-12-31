@@ -1,7 +1,6 @@
 // The line between the old box and the same field on the phone.
 // It starts as square dots, one per empty cell of the old screen, and ends as one smooth line.
-import type { Crop } from './letters';
-import type { BoxAt, OldPicture } from './types';
+import type { BoxAt, Crop, OldPicture } from './types';
 
 export interface Dot { x: number; y: number; round: number }
 export interface Rect { left: number; top: number; right: number; bottom: number }
@@ -24,6 +23,9 @@ export function freeCells(picture: OldPicture, [row, col, length]: BoxAt, crop: 
   else for (let c = col - 1; c >= crop.col; c--) if (free(c)) out.push(c);
   return out;
 }
+
+/** The cells the line takes to the left edge, for a page that is read from right to left. The words of the box stand there, so it only uses the free ones. */
+export const wayBack = (picture: OldPicture, box: BoxAt, crop: Crop): [number, number][] => freeCells(picture, box, crop, 'left').map((c) => [box[0], c]);
 
 /** The cells the line takes to the right edge. It uses the box's own row when nothing stands beside the box, or else the nearest quiet row, so it never seems to start at another box. */
 export function wayOut(picture: OldPicture, box: BoxAt, crop: Crop): [number, number][] {

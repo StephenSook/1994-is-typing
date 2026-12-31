@@ -1,74 +1,86 @@
-html, body, #root { height: 100%; margin: 0; }
-.desk { position: relative; height: 100dvh; min-height: 480px; overflow: hidden; }
-
-/* The close view: the old desktop fills the page, and the phone lies beside it. */
-.flat { display: grid; grid-template: 46px minmax(0, 1fr) / minmax(0, 1fr) 352px; background: var(--pattern), var(--desk); }
-.flat[data-slab] { grid-template-columns: minmax(0, 1fr) 408px; }
-.flat > .bar { grid-column: 1 / -1; }
-.flat-phone { min-height: 0; }
-.flat-phone.slab { justify-self: start; align-self: center; margin: 14px 0 14px 8px; width: 376px; height: min(777px, calc(100% - 28px)); }
-.flat:not([data-slab]) .flat-phone { box-shadow: -2px 0 0 var(--ink); }
-
-.bar { position: relative; z-index: 50; display: flex; align-items: stretch; height: 46px; box-sizing: border-box; padding: 0 8px; background: var(--paper); color: var(--ink); border-bottom: 2px solid var(--ink); font: 400 20px/24px 'Jersey 20', monospace; }
-.bar h1 { display: flex; align-items: center; gap: 10px; margin: 0; padding: 0 14px 0 6px; font: inherit; white-space: nowrap; }
-.bar button { min-width: 44px; padding: 0 12px; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; touch-action: manipulation; }
+/* The menus, the questions and the pages of the old computer. */
+.bar button { min-width: 48px; padding: 0 12px; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; touch-action: manipulation; }
 .bar button:focus-visible { outline: 3px solid var(--focus); outline-offset: -4px; }
 .menu > button[aria-expanded='true'] { background: var(--ink); color: var(--paper); }
 .menu { position: relative; display: flex; }
-.menu-list { position: absolute; top: calc(100% + 2px); left: 0; min-width: 210px; padding: 4px 0; background: var(--paper); box-shadow: 0 0 0 2px var(--ink), 6px 6px 0 2px var(--ink); }
-.menu-list button { display: flex; align-items: center; justify-content: space-between; gap: 20px; width: 100%; min-height: 34px; padding: 0 16px 0 34px; text-align: left; white-space: nowrap; }
-.menu-list button[aria-checked='true'] { background: linear-gradient(var(--ink), var(--ink)) 14px 50% / 10px 10px no-repeat; }
-.menu-list button:focus { background-color: var(--ink); color: var(--paper); outline: 0; }
-.menu-list button[aria-checked='true']:focus { background-image: linear-gradient(var(--paper), var(--paper)); }
+.menu-list { position: absolute; top: calc(100% + 2px); inset-inline-start: 0; min-width: 210px; padding: 4px 0; background: var(--paper); box-shadow: 0 0 0 2px var(--ink), 6px 6px 0 2px var(--ink); }
+.menu-list button { display: flex; align-items: center; justify-content: space-between; gap: 20px; width: 100%; min-height: 36px; padding: 0; padding-inline: 34px 16px; text-align: start; white-space: nowrap; }
+.menu-list button[aria-checked]::before { content: ''; position: absolute; inset-inline-start: 14px; width: 10px; height: 10px; }
+.menu-list button[aria-checked='true']::before { background: currentcolor; }
+.menu-list button:focus { background: var(--ink); color: var(--paper); outline: 0; }
 .menu-list kbd { font: inherit; opacity: 0.85; }
 @media (hover: hover) and (pointer: fine) { .menu-list button:hover { background-color: var(--head); } .menu-list button:focus:hover { background-color: var(--ink); } }
-@media (pointer: coarse) { .menu-list button { min-height: 44px; } }
-.bar-back { margin-left: auto; }
+@media (pointer: coarse) { .menu-list button { min-height: 48px; } }
+.bar .bar-stand { margin-inline-start: auto; }
+.bar .bar-sound { display: grid; place-items: center; margin-inline-start: auto; }
+.bar .bar-stand + .bar-sound { margin-inline-start: 0; }
+[data-layout='phone'] .bar .bar-sound { margin-inline-start: 0; padding: 0; }
+[data-layout='phone'] .bar .menu > button { padding: 0 9px; }
+/* The bar is 48 pixels with its line. A finger may also use the line. */
+[data-layout='phone'] .bar button { min-height: 48px; }
+[data-layout='phone'] .menu-list { inset-inline: auto 0; }
 
-.flat > .ask, .hand > .ask { position: absolute; left: 50%; top: 45%; }
-.hand > .ask { width: min(380px, calc(100% - 40px)); box-sizing: border-box; }
+.ask {
+  position: absolute; z-index: 60; inset: 0; margin: auto; box-sizing: border-box; width: min(380px, calc(100% - 40px)); height: fit-content; padding: 22px 24px 20px;
+  background: var(--paper, #fdfdfa); color: var(--ink, #1c1e1b); box-shadow: 0 0 0 2px var(--ink, #12263f), 8px 8px 0 var(--ink, #12263f); font: 400 20px/24px 'Jersey 20', 'Jersey 20 near', monospace;
+}
+/* In the room a question lies on the old computer it asks about. */
+[data-layout='room'] > .ask { inset: auto; left: calc(var(--p) * 526 - var(--left)); top: calc(var(--p) * 388 - var(--top)); translate: -50% -50%; margin: 0; }
+[data-layout='stack'] > .ask { inset: calc(var(--room) / 2) 0 auto; margin: 0 auto; translate: 0 -50%; }
+/* On a phone the page can be scrolled, so a question and a page of the desk stay with the window. */
+[data-layout='phone'] > .ask, [data-layout='phone'] .sheet { position: fixed; }
+html:has([data-layout='phone'] .sheet) { overflow: hidden; }
+.ask h2 { margin: 0 0 6px; font-size: 40px; line-height: 40px; font-weight: 400; text-wrap: balance; }
+.ask p { margin: 0 0 18px; }
+.ask strong { display: block; margin-top: 8px; }
+.ask div { display: flex; flex-wrap: wrap; gap: 12px; }
+.ask button { flex: 1; min-height: 48px; padding: 0 10px; border: 0; background: var(--paper, #fdfdfa); color: inherit; font: inherit; cursor: pointer; box-shadow: 0 0 0 2px var(--ink, #12263f); }
+.ask button:active { background: var(--ink, #12263f); color: var(--paper, #fdfdfa); }
+.ask button:focus-visible { outline: 3px solid var(--focus, #1f5fd1); outline-offset: 4px; }
 
-/* On a phone: a strip of the old screen above, the form below. */
-.hand { display: grid; grid-template-rows: 46px auto minmax(0, 1fr); background: #fff; }
-.hand .bar { padding: 0 2px; }
-.hand .bar h1 { padding-right: 6px; margin-right: auto; }
-.hand .bar h1 svg { display: none; }
-.hand .menu-list { left: auto; right: 0; }
-.strip { position: relative; padding: 8px 0 9px; background: linear-gradient(#e4d8c4, #cbbda6); border-bottom: 2px solid #3a3226; }
-.strip-glass { display: grid; place-items: center; overflow: hidden; background: #000; box-shadow: inset 0 0 0 2px #15120d; }
-.strip .old:has(.wake) { width: 100% !important; }
-.strip .wake { justify-content: center; padding: 0; font-size: 20px; line-height: 23px; }
-.strip .wake h3 { font-size: 30px; line-height: 32px; margin: 0; }
-.strip .wake-joke { display: none; }
-.strip .wake-seconds { min-height: 12px; max-width: 336px; }
-.strip .wake ul, .strip .wake-seconds { margin-top: 6px; }
-.strip-cat { position: absolute; left: 134px; bottom: calc(100% - 12px); z-index: 51; padding: 6px 4px 0; border: 0; background: none; line-height: 0; }
-.strip-cat::before { content: ''; position: absolute; inset: -6px 0 0; }
-.hand-phone { box-sizing: border-box; min-height: 0; width: 100%; max-width: 560px; justify-self: center; }
-.hand .ph-head { min-height: 54px; padding-block: 6px 4px; }
-.hand .row { min-height: 53px; }
+/* The strip on a phone. The old screen takes as many columns as fit in the whole width. */
+.strip .old { width: 100%; }
+.strip .wake { width: 100%; box-sizing: border-box; padding-inline: 16px; font-size: 20px; line-height: 23px; }
+.strip .old-card { padding-inline: 0; }
+.strip .wake h2 { font-size: 30px; line-height: 32px; margin: 0; }
+.strip .wake-seconds { min-height: 12px; max-width: none; margin-top: 6px; gap: 3px; }
+.strip .wake-seconds i { width: 8px; height: 8px; }
+.strip .wake ul { margin-top: 6px; }
+.strip .old:has(.old-card) { width: 100%; height: 100%; }
+.strip .old:has(.old-card) .crt { visibility: hidden; }
+.old-card .old-none { justify-self: center; font-size: 40px; line-height: 44px; color: #fff; text-align: center; text-wrap: balance; }
+.strip .old-card .old-none { padding-inline: 24px; font-size: 30px; line-height: 32px; }
+/* The cat takes the room between the name and the menus. Where long words need that room, there is no cat. */
+.bar-sitter { flex: 1 1 0; min-width: 0; display: flex; justify-content: center; container-type: inline-size; }
+.bar .bar-cat { display: none; align-self: flex-end; flex: none; padding: 0 4px; margin-bottom: -12px; min-height: 50px; align-items: flex-end; line-height: 0; }
+@container (min-width: 76px) { .bar .bar-cat { display: flex; } }
 
-.sheet { position: absolute; inset: 0; z-index: 70; display: grid; grid-template-rows: 52px 1fr; background: var(--paper); color: var(--ink); font: 400 20px/24px 'Jersey 20', monospace; }
-.sheet > header { display: flex; align-items: center; justify-content: space-between; padding: 0 6px 0 16px; border-bottom: 2px solid var(--ink); }
+/* The old keyboard while it belongs to this visitor. */
+.old-keys { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 10px; background: var(--paper); border-top: 2px solid var(--ink); color: var(--ink); font: 400 20px/24px 'Jersey 20', 'Jersey 20 near', monospace; }
+.old-keys input { flex: 1 1 calc(100% - 200px); min-width: 120px; padding: 0 12px; min-height: 48px; box-sizing: border-box; border: 2px solid var(--ink); background: #ffe23d; color: #15181a; font: inherit; }
+.old-keys input:focus { outline: 3px solid var(--focus); outline-offset: 1px; }
+.old-keys button { display: inline-flex; align-items: center; gap: 6px; min-width: 48px; min-height: 48px; justify-content: center; padding: 0 8px; border: 2px solid var(--ink); background: var(--paper); color: inherit; font: inherit; cursor: pointer; touch-action: manipulation; }
+.old-keys button:active { background: var(--ink); color: var(--paper); }
+.old-keys button:focus-visible { outline: 3px solid var(--focus); outline-offset: 1px; }
+.old-keys > div { display: flex; gap: 6px; }
+.old-keys kbd { font: inherit; }
+.old-keys button > span { color: var(--soft); }
+.old-keys input::placeholder { color: inherit; opacity: 1; }
+.old-keys .old-keys-give { flex: 0 0 auto; padding: 0 14px; background: var(--ink); color: var(--paper); }
+.old-keys .old-keys-give > span { min-width: 1.4em; color: #ffe23d; text-align: end; }
+
+.sheet { position: absolute; inset: 0; z-index: 70; display: grid; grid-template-rows: 56px 1fr; background: var(--paper); color: var(--ink); font: 400 20px/24px 'Jersey 20', 'Jersey 20 near', monospace; outline: 0; }
+.sheet > .sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-inline: 16px 6px; border-bottom: 2px solid var(--ink); }
 .sheet h2 { margin: 0; font: inherit; font-size: 30px; }
-.sheet > header button { min-height: 44px; padding: 0 12px; border: 0; background: none; }
+.sheet > .sheet-head button { min-height: 48px; padding: 0 12px; border: 0; background: none; }
 .sheet-in { overflow: auto; }
 .sheet p { margin: 0; }
 .sheet ul, .sheet ol { list-style: none; margin: 0; padding: 0; }
 
 /* Wide tables and pairs stand on end on a phone. */
-.sheet .learn { grid-template-columns: 1fr; justify-items: center; }
-.sheet .learn > div:last-child { width: 100%; }
+.sheet .learn { grid-template-columns: 1fr; }
 .sheet .proof thead { display: none; }
 .sheet .proof tr { display: grid; padding: 10px 16px; border-bottom: 2px dotted color-mix(in srgb, var(--soft) 45%, transparent); }
-.sheet .proof tbody th { padding: 0 0 2px; color: var(--ink); text-align: left; }
-.sheet .proof td { display: grid; grid-template-columns: 9em 1fr; padding: 0; }
+.sheet .proof tbody th { padding: 0 0 2px; color: var(--ink); text-align: start; }
+.sheet .proof td { display: grid; grid-template-columns: minmax(0, 9em) minmax(0, 1fr); gap: 8px; padding: 0; }
 .sheet .proof td::before { content: attr(data-head); color: var(--soft); }
-
-/* The camera move between the room and the desk. */
-@media (prefers-reduced-motion: no-preference) {
-  .room-glass .old, .program-glass .old { view-transition-name: old-screen; }
-  .slab { view-transition-name: phone; }
-  ::view-transition-group(*) { animation-duration: 500ms; animation-timing-function: cubic-bezier(0.77, 0, 0.175, 1); }
-  ::view-transition-group(phone) { z-index: 2; }
-}

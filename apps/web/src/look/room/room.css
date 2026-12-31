@@ -1,5 +1,7 @@
 /* The still picture lies exactly where frameFor() in places.ts says, with no script at all.
-   So the first paint is already in its final place. A test compares the two. */
+   So the first paint is already in its final place. A test compares the two.
+   .on-picture is for things of the page that lie on the picture before the room has loaded. They may use
+   --p, --left and --top: point x of the picture is at calc(var(--p) * x - var(--left)) of the same container. */
 .backroom {
   position: relative;
   overflow: hidden;
@@ -7,22 +9,23 @@
   background: #14120f;
 }
 
-.backroom-stage {
+.backroom-stage, .on-picture {
   /* one point of the picture, in page pixels: whole letter steps on big windows, a little less on small ones */
   --step: clamp(0.945px, min(calc(100cqh / 772), calc(100cqw / 1120)), 1px);
   --p: max(var(--step), calc(100cqw / 2240), calc(100cqh / 1260));
-  position: absolute;
-  inset: 0;
 }
+.backroom-stage { position: absolute; inset: 0; }
 
-@container (min-width: 1920px) and (min-height: 1158px) { .backroom-stage { --step: 1.5px; } }
-@container (min-width: 2560px) and (min-height: 1544px) { .backroom-stage { --step: 2px; } }
-@container (min-width: 3840px) and (min-height: 2316px) { .backroom-stage { --step: 3px; } }
+@container (min-width: 1920px) and (min-height: 1158px) { .backroom-stage, .on-picture { --step: 1.5px; } }
+@container (min-width: 2560px) and (min-height: 1544px) { .backroom-stage, .on-picture { --step: 2px; } }
+@container (min-width: 3840px) and (min-height: 2316px) { .backroom-stage, .on-picture { --step: 3px; } }
 
-.backroom-picture {
+.backroom-picture, .on-picture {
   /* the place at the top left of the window, times the scale */
   --left: min(clamp(var(--p) * -400, max(var(--p) * 702 - 50cqw, var(--p) * 1404 - 100cqw), var(--p) * 140), var(--p) * 1840 - 100cqw);
   --top: min(clamp(var(--p) * -180, var(--p) * 447 - 50cqh, var(--p) * 10), var(--p) * 1080 - 100cqh);
+}
+.backroom-picture {
   position: absolute;
   left: calc(var(--p) * -400 - var(--left));
   top: calc(var(--p) * -180 - var(--top));
@@ -33,7 +36,7 @@
 
 /* one screen only: the monitor in the middle */
 @container (max-width: 1099.98px) {
-  .backroom-picture {
+  .backroom-picture, .on-picture {
     --left: min(var(--p) * 526 - 50cqw, var(--p) * 1840 - 100cqw);
     --top: min(clamp(var(--p) * -180, var(--p) * 387 - 50cqh, var(--p) * 10), var(--p) * 1080 - 100cqh);
   }
@@ -50,13 +53,14 @@
 
 /* a phone: its own cut, with the name, the cat, the whole monitor and the keys */
 @container (max-width: 767.98px) {
-  .backroom-stage { --p: calc(100cqw / 760); }
-  .backroom-picture { --left: calc(var(--p) * 124); --top: 0px; }
+  .backroom-stage, .on-picture { --p: calc(100cqw / 760); }
+  .backroom-picture, .on-picture { --left: calc(var(--p) * 124); --top: 0px; }
 }
 
 /* that cut is a smaller file of its own. The light of the screen is always the whole picture */
 @media (max-width: 767.98px) {
-  .backroom-still:not(.backroom-glow) img { left: 23.3929%; top: 14.2857%; width: 33.9286%; height: 69.0476%; }
+  /* right: auto, or a page that is read from the right would take the right edge and lose the picture */
+  .backroom-still:not(.backroom-glow) img { left: 23.3929%; top: 14.2857%; width: 33.9286%; height: 69.0476%; right: auto; }
 }
 
 /* the old screen's light, laid over the picture the way light adds up */

@@ -29,7 +29,7 @@ const server = createServer((req, res) => {
 await new Promise((done) => { server.listen(0, '127.0.0.1', done); });
 const site = `http://127.0.0.1:${server.address().port}/`;
 
-const JOAO = { name: 'SAMPLE, João', address: 'Rua da Amostra 8', city: 'São Paulo', postcode: '13010-000', state: 'SP', phone: '0019 555-0101', id: '', tax: '', birthday: '14/03/1961', group: 'N' };
+const JOAO = { name: 'SAMPLE, João', address: 'Rua da Amostra 8', city: 'São Paulo', postcode: '13010-000', state: 'SP', phone: '0019 555-0101', rg: '', cic: '', birthday: '14/03/1961', group: 'N' };
 const START_ROWS = 22;
 const ENGINE = /wdosbox|sccv|web_bg|pc\.worker|\/load-/;
 
@@ -66,14 +66,17 @@ const tests = {
     await button.waitFor();
     assert.deepEqual(asked.filter((u) => ENGINE.test(u)), [], 'nothing of the practice copy comes before the tap');
     await button.click();
-    await page.getByRole('heading', { name: 'Practice copy in your browser' }).waitFor();
+    await page.getByText('Practice copy in your browser').first().waitFor();
+    // One marked example goes in by itself. Then it is the visitor's turn.
+    const answer = page.locator('.ph-foot');
+    await answer.getByText('Saved in this browser').waitFor({ timeout: 60000 });
+    await page.getByRole('button', { name: 'Your turn' }).click();
     await page.getByRole('button', { name: 'Use an example' }).click();
     await page.getByRole('button', { name: 'Save', exact: true }).click();
-    await page.getByText('Saved in this browser').waitFor({ timeout: 60000 });
+    await page.waitForFunction((n) => window.practice.records().length === n, START_ROWS + 2, { timeout: 60000 });
+    await answer.getByText('Saved in this browser').waitFor();
     assert.equal(await page.getByText('Saved', { exact: true }).count(), 0, 'never plain Saved');
-    const { rows, names } = await kept(page);
-    assert.equal(rows, START_ROWS + 1);
-    assert.equal(names.at(-1), 'SAMPLE, JOÃO');
+    assert.deepEqual((await kept(page)).names.slice(-2), ['SAMPLE, MARIA', 'SAMPLE, JOÃO']);
     await clean(page);
   },
 
@@ -87,7 +90,7 @@ const tests = {
     assert.deepEqual(await page.evaluate(() => window.practice.files().map(([n, b]) => [n, [...b]])), before, 'the same bytes');
     assert.equal(await page.evaluate((i) => window.say(i).key, id), 'saved_in_browser');
     // Nobody waits for the first one to finish: the second and third go into the same line.
-    const ids = [await save(page, { ...JOAO, name: 'Second' }), await save(page, { ...JOAO, name: 'Third', birthday: '', postcode: '', phone: '' })];
+    const ids = [await save(page, { ...JOAO, name: 'Second' }), await save(page, { ...JOAO, name: 'Third', birthday: '', phone: '' })];
     for (const i of ids) assert.equal((await reached(page, i, DONE)).state, 'saved');
     assert.deepEqual((await kept(page)).names.slice(-3), ['SAMPLE, JOÃO', 'SECOND', 'THIRD']);
     assert.equal((await database(page)).rev, 3);

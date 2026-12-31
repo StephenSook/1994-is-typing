@@ -39,6 +39,7 @@
     <string name="checking">Проверка на файла</string>
     <string name="checkingEntry">Проверка на вашия запис.</string>
     <string name="choice">Изберете от списъка.</string>
+    <string name="code">Код</string>
     <string name="conflict">Някой промени записа</string>
     <string name="conflictHint">Това не е отвореното от вас.</string>
     <string name="database_asleep">Стартиране на базата данни</string>
@@ -58,6 +59,7 @@
     <string name="fieldAddress">Адрес</string>
     <string name="fieldBirthday">Рожден ден</string>
     <string name="fieldCity">Град</string>
+    <string name="fieldCode">Номер на клиента</string>
     <string name="fieldGroup">Спестовна група</string>
     <string name="fieldId">Лична карта</string>
     <string name="fieldName">Име</string>

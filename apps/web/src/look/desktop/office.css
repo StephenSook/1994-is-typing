@@ -1,5 +1,5 @@
 /* The desktop of the old computer. Hard edges, one pixel letter, hard shadows. */
-.office { position: relative; min-width: 0; min-height: 0; overflow: hidden; color: var(--ink); font: 400 20px/24px 'Jersey 20', monospace; }
+.office { position: relative; min-width: 0; min-height: 0; overflow: hidden; color: var(--ink); font: 400 20px/24px 'Jersey 20', 'Jersey 20 near', monospace; }
 .office p, .office h2, .office ul, .office ol, .office dl, .office dd, .office figure { margin: 0; padding: 0; }
 .office ul, .office ol { list-style: none; }
 .office button, .sheet button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; }
@@ -23,6 +23,7 @@
 .win-title { min-width: 0; margin: 0 auto; padding: 0 10px; height: 28px; border: 0; background: var(--paper); cursor: inherit; }
 .win-title h2 { font: inherit; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .win-close + .win-title { translate: -13px 0; }
+[dir='rtl'] .win-close + .win-title { translate: 13px 0; }
 .win:not([data-front]) .win-title h2 { color: var(--soft); }
 .office button:focus-visible, .office input:focus-visible, .sheet button:focus-visible, .sheet input:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .win-body { background: var(--paper); }
@@ -30,18 +31,21 @@
 .office .win-empty { padding: 14px 16px 16px; }
 
 .win-buttons { display: flex; flex-wrap: wrap; gap: 10px; padding: 12px; }
-.win-buttons button { flex: 1; min-height: 44px; padding: 0 12px; border: 2px solid var(--ink); background: var(--paper); box-shadow: 2px 2px 0 var(--ink); white-space: nowrap; }
-.win-buttons button:active { transform: translate(2px, 2px); box-shadow: none; }
+.win-button, .win-buttons button { flex: 1; min-height: 48px; padding: 0 12px; border: 2px solid var(--ink); background: var(--paper); box-shadow: 2px 2px 0 var(--ink); white-space: nowrap; }
+.win-button:active, .win-buttons button:active { transform: translate(2px, 2px); box-shadow: none; }
+.win-buttons:empty { display: none; }
+.win-note { padding: 0 14px 12px !important; color: var(--soft); }
 .win-buttons button:disabled { border-style: dashed; color: var(--soft); box-shadow: none; cursor: default; transform: none; }
-@media (hover: hover) and (pointer: fine) { .win-buttons button:hover:not(:disabled) { background: var(--head); } }
+@media (hover: hover) and (pointer: fine) { .win-button:hover, .win-buttons button:hover:not(:disabled) { background: var(--head); } }
 
 /* The old program */
 .program-glass { display: grid; place-items: center; padding: 8px 0; background: #000; }
-.program-foot { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 52px; padding: 0 12px; border-top: 2px solid var(--ink); }
-.program-foot > p { flex: none; }
+.program-foot { display: flex; align-items: center; gap: 16px; min-height: 60px; padding: 0 12px; border-top: 2px solid var(--ink); }
+.program-foot > p:first-child:not(.sr-only), .program-foot > .bytes { flex: 1 1 auto; }
+.program-foot > .win-button { flex: none; }
 .bytes { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .bytes figcaption, .bytes-none { color: var(--soft); }
-.bytes-row { display: flex; overflow: hidden; }
+.bytes-row { display: flex; gap: 2px; overflow: hidden; }
 .bytes-row span { display: grid; width: 24px; justify-items: center; font-size: 20px; line-height: 20px; }
 .bytes-row b { font-weight: 400; min-height: 20px; white-space: pre; }
 .bytes-row i { font-style: normal; font-size: 20px; line-height: 18px; color: var(--soft); }
@@ -51,19 +55,19 @@
 .slips-list { padding: 6px 0; }
 .slips-list li { display: flex; justify-content: space-between; gap: 12px; padding: 5px 14px; min-height: 26px; }
 .slips-list li + li { border-top: 2px dotted color-mix(in srgb, var(--soft) 45%, transparent); }
-.slips-list span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.slips-list bdi { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .slips-list span:last-child { flex: none; color: var(--soft); }
 .slips-list li[data-state='typing'] { background: #ffe23d; color: #15181a; }
 .slips-list li[data-state='typing'] span:last-child { color: #15181a; }
 
 /* Shop files */
 .copies-scroll { max-height: 176px; overflow-y: auto; }
-.copies, .proof table { width: 100%; border-collapse: collapse; text-align: left; }
-.copies th, .proof th { font-weight: 400; }
+.copies, .proof table { width: 100%; border-collapse: collapse; text-align: start; }
+.copies th, .proof th { font-weight: 400; text-align: start; }
 .copies thead, .proof thead { background: var(--head); }
 .copies th, .copies td { padding: 4px 6px; }
-.copies th:first-child { padding-left: 38px; }
-.copies td:first-child { padding-left: 12px; }
+.copies th:first-child { padding-inline-start: 38px; }
+.copies td:first-child { padding-inline-start: 12px; }
 .copies label { display: flex; align-items: center; gap: 10px; min-height: 28px; cursor: pointer; }
 .copies input { appearance: none; flex: none; width: 16px; height: 16px; margin: 0; border: 2px solid var(--ink); background: var(--paper); }
 .copies input:checked { box-shadow: inset 0 0 0 2px var(--paper), inset 0 0 0 8px var(--ink); }
@@ -71,24 +75,33 @@
 .copies thead tr { border-bottom: 2px solid var(--ink); }
 
 /* Learn a program */
-.learn { display: grid; grid-template-columns: 320px 1fr; gap: 16px; padding: 14px; }
-.learn-map { position: relative; width: 320px; height: 200px; background: #000; }
-.learn-map > i { position: absolute; box-shadow: 0 0 0 1px #000, 0 0 0 2px #fff; }
-.learn-map > i[data-on] { box-shadow: 0 0 0 1px #000, 0 0 0 4px #ffe23d; }
-.learn-words { margin: 8px 0 0 !important; }
-.learn-words button { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; min-height: 32px; padding: 2px 6px; border: 0; background: none; text-align: left; }
-.learn-words span:first-child { color: var(--soft); }
+.learn { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 16px; padding: 14px; }
+.learn-map { display: block; width: 100%; aspect-ratio: 8 / 5; background: #000; direction: ltr; }
+.learn-map text { font: 400 2.2px 'Jersey 20', 'Jersey 20 near', monospace; fill: #a9adab; }
+.learn-map rect { fill: none; stroke: #fff; stroke-width: 0.3; }
+.learn-map g[data-on] rect { fill: #ffe23d; stroke: #ffe23d; }
+.learn-map g[data-on] text { fill: #ffe23d; }
+.learn-words p, .learn-words button { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.learn-words p { padding: 0 6px 4px; border-bottom: 2px solid var(--ink); }
+.learn-words button { width: 100%; min-height: 32px; padding: 2px 6px; align-items: center; border: 0; background: none; text-align: start; }
+.learn-words button span:first-child { color: var(--soft); }
 .learn-words button[aria-pressed='true'] { background: var(--ink); color: var(--paper); }
 .learn-words button[aria-pressed='true'] span { color: inherit; }
 @media (hover: hover) and (pointer: fine) { .learn-words button:hover { background: var(--ink); color: var(--paper); } .learn-words button:hover span { color: inherit; } }
 @media (pointer: coarse) {
-  .learn-words button, .copies label { min-height: 44px; }
-  .win-bar { height: 44px; }
+  .learn-words button, .copies label { min-height: 48px; }
+  .win-bar { height: 48px; }
+  .win-close::before { inset: -17px; }
 }
 
-/* Proof */
+/* Proof. A long entry scrolls inside its window, and the three parts stay in view. */
+.win .proof { display: flex; flex-direction: column; max-height: max(230px, var(--room)); }
+.proof-boxes { overflow-y: auto; }
+.proof-boxes thead { position: sticky; top: 0; }
+.win .proof :is(.parts, .win-note) { flex: none; }
+.win .proof .win-note { padding-block: 10px 12px !important; border-top: 2px solid var(--ink); }
 .proof th, .proof td { padding: 3px 8px; overflow-wrap: anywhere; }
-.proof th:first-child { padding-left: 14px; }
+.proof th:first-child { padding-inline-start: 14px; }
 .proof tbody th { color: var(--soft); white-space: nowrap; }
 .proof thead tr { border-bottom: 2px solid var(--ink); }
 .office .parts, .sheet .parts { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px 16px; padding: 10px 12px 12px; border-top: 2px solid var(--ink); }
@@ -97,9 +110,8 @@
 .parts svg { flex: none; }
 
 .office .wont, .sheet .wont { padding: 6px 16px 14px; margin: 0; }
-.wont div { padding: 8px 0; }
-.wont div + div { border-top: 2px dotted color-mix(in srgb, var(--soft) 45%, transparent); }
-.wont dd { color: var(--soft); margin: 0; }
+.wont li { padding: 8px 0; }
+.wont li + li { border-top: 2px dotted color-mix(in srgb, var(--soft) 45%, transparent); }
 
 /* Trash */
 .trash-in { display: grid; place-items: center; min-height: 132px; padding: 12px; }
@@ -108,7 +120,8 @@
 
 /* Icons on the desk */
 .icons { position: absolute; display: grid; }
-.office .icons { inset: auto auto 14px 10px; grid-template-columns: repeat(3, 106px); gap: 8px 0; }
+.office .icons { inset-block-end: 14px; inset-inline-start: 10px; grid-template-columns: repeat(3, 106px); gap: 8px 0; }
+.office[data-roomy] .icons { inset-block: 42px auto; }
 .icons button { display: grid; justify-items: center; gap: 4px; width: 100%; min-height: 80px; padding: 6px 2px; border: 0; background: none; }
 .icons button { align-content: start; }
 .icons span { max-width: 100px; box-sizing: border-box; padding: 0 5px; background: var(--paper); line-height: 20px; text-wrap: balance; }
@@ -117,13 +130,13 @@
 @media (hover: hover) and (pointer: fine) { .icons button:hover span { background: var(--ink); color: var(--paper); } }
 
 /* Without the wide desk the icons stand in one row under the old program. */
-.flat:not([data-slab]) .icons { grid-template-columns: repeat(7, 92px); left: 8px; }
-.flat:not([data-slab]) .icons span { max-width: 90px; }
+[data-layout='flat']:not([data-slab]) .icons { grid-template-columns: repeat(7, 92px); inset-inline-start: 8px; }
+[data-layout='flat']:not([data-slab]) .icons span { max-width: 90px; }
 
-@media (min-width: 1200px) and (max-width: 1419px) { .flat .office .icons { grid-template-columns: repeat(2, 92px); inset: 34px auto auto 6px; } .flat .office .icons span { max-width: 90px; } }
+@media (min-width: 1200px) and (max-width: 1419px) { .office .icons { grid-template-columns: repeat(2, 92px); inset-block: 34px auto; inset-inline-start: 6px; } .office .icons span { max-width: 90px; } }
 
 /* The cat sleeps on the window that is warm. */
-.win-cat { position: absolute; right: 24px; bottom: calc(100% - 17px); z-index: 1; padding: 0; border: 0; background: none; line-height: 0; }
+.win-cat { position: absolute; inset-inline-end: 24px; cursor: pointer; bottom: calc(100% - 17px); z-index: 1; padding: 0; border: 0; background: none; line-height: 0; }
 
 @media (prefers-reduced-motion: no-preference) {
   .trash-file[data-back] { animation: back 420ms cubic-bezier(0.23, 1, 0.32, 1); }
