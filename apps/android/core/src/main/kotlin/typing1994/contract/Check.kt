@@ -1,7 +1,7 @@
 package typing1994.contract
 
 import java.math.BigDecimal
-import java.time.LocalDate
+import java.time.Instant
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -43,9 +43,10 @@ internal val sha = rule("a sha-256 in lower-case hex") { v -> v.text?.let { it.l
 internal val hex = rule("bytes as lower-case hex") { v -> v.text?.let { it.length % 2 == 0 && it.all(::isHex) } == true }
 internal val base64 = rule("base64") { v -> v.text?.let { s -> s.length % 4 == 0 && s.trimEnd('=').let { b -> s.length - b.length <= 2 && b.all { c -> c in 'a'..'z' || c in 'A'..'Z' || c in '0'..'9' || c == '+' || c == '/' } } } == true }
 
-private val TIME = Regex("([0-9]{4}-[0-9]{2}-[0-9]{2})T([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9](\\.[0-9]+)?)?Z")
+/** The web takes a time without seconds too, and any number of decimals. No server of ours writes those, and Instant cannot read them. */
+private val TIME = Regex("[0-9]{4}-[0-9]{2}-[0-9]{2}T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{1,9})?Z")
 internal val moment = rule("a moment in world time") { v ->
-    v.text?.let { TIME.matchEntire(it) }?.let { m -> runCatching { LocalDate.parse(m.groupValues[1]) }.isSuccess } == true
+    v.text?.let { TIME.matches(it) && runCatching { Instant.parse(it) }.isSuccess } == true
 }
 internal fun address(vararg schemes: String) = rule("an address") { v ->
     v.text?.let { runCatching { java.net.URI(it) }.getOrNull() }?.let { it.scheme != null && !it.host.isNullOrEmpty() && (schemes.isEmpty() || it.scheme in schemes) } == true

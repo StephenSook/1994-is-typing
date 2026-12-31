@@ -19,6 +19,7 @@ import okhttp3.WebSocket
 import okhttp3.WebSocketListener
 import typing1994.logic.Ears
 import typing1994.logic.Http
+import typing1994.logic.LONGEST_ANSWER
 import typing1994.logic.Reply
 import typing1994.logic.Wire
 import typing1994.logic.Wires
@@ -36,7 +37,11 @@ class Net(private val scope: CoroutineScope) : Http, Wires {
         call.enqueue(object : Callback {
             override fun onFailure(call: Call, e: IOException) { if (waiting.isActive) waiting.resumeWithException(e) }
             override fun onResponse(call: Call, response: Response) {
-                val reply = try { response.use { Reply(it.code, it.body.string()) } } catch (e: IOException) { return onFailure(call, e) }
+                val reply = try { response.use { r ->
+                    // Only what a true answer can hold is read, so a wrong one cannot fill the memory. One letter more tells the line that it is too long.
+                    val source = r.body.source()
+                    if (source.request(LONGEST_ANSWER + 1L)) Reply(r.code, " ".repeat(LONGEST_ANSWER + 1)) else Reply(r.code, r.body.string())
+                } } catch (e: IOException) { return onFailure(call, e) }
                 if (waiting.isActive) waiting.resume(reply)
             }
         })
@@ -44,7 +49,7 @@ class Net(private val scope: CoroutineScope) : Http, Wires {
 
     override fun open(url: String, protocols: List<String>, ears: Ears): Wire {
         val socket = sockets.newWebSocket(Request.Builder().url(socketAddress(url)).header("Sec-WebSocket-Protocol", protocols.joinToString(", ")).build(), object : WebSocketListener() {
-            override fun onMessage(webSocket: WebSocket, text: String) { scope.launch { ears.message(text) } }
+            override fun onMessage(webSocket: WebSocket, text: String) { if (text.length <= LONGEST_ANSWER) scope.launch { ears.message(text) } }
             override fun onClosing(webSocket: WebSocket, code: Int, reason: String) { webSocket.close(1000, null) }
             override fun onClosed(webSocket: WebSocket, code: Int, reason: String) { scope.launch { ears.gone() } }
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) { scope.launch { ears.gone() } }

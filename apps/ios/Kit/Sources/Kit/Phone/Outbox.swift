@@ -1,10 +1,11 @@
 // The line on this phone. One job at a time and in order. An unclear answer is read back before anything is sent again.
 // The same rules as apps/web/src/phone/{outbox,delivery}.ts.
+import CryptoKit
 import Foundation
 
 /// What became of one try.
 public enum Outcome: Sendable {
-  case answer(JobInSnapshot), failed(String), pendingRead, sendAgain, retry(any Error)
+  case answer(JobInSnapshot), failed(String), pendingRead, sendAgain(Step), retry(any Error)
 
   private static let temporary: Set<String> = [
     "DB_UNAVAILABLE", "DATABASE_UNAVAILABLE", "DATABASE_CONNECTION_LIMIT", "DB_ASLEEP",
@@ -12,15 +13,21 @@ public enum Outcome: Sendable {
     "ETIMEDOUT", "ECONNRESET", "ECONNREFUSED", "ENOTFOUND", "ERR_NETWORK",
   ]
 
-  /// The meaning of an error for one job. `checking` = the job was only read back.
-  public init(_ error: any Error, checking: Bool) {
-    // The database keeps one job for each number, so sending it again is safe.
-    if checking, error as? Unclear == .noSuchJob { self = .sendAgain; return }
-    if error is Unclear || error is ContractError || error is DecodingError {
-      guard checking else { self = .pendingRead; return }
-      if case .answer(let why)? = error as? Unclear { self = .failed(why) } else { self = .failed("Invalid job answer") }
+  /// The shop does not know this phone any more. That tells nothing about an entry which went out before.
+  static let shopOver: Set<Int> = [401, 403, 404, 410]
+
+  /// The meaning of an error for one job. `step` = how far the job was before this try.
+  public init(_ error: any Error, step: Step) {
+    let status = (error as? ServerError)?.status
+    if step == .ask {
+      // The database keeps one job for each number, so sending it again is safe. After "null" the job is as new. After a 404
+      // either the job or the shop is not there, and only sending it again tells which.
+      // Whatever else is wrong with the question, it is no answer about the job.
+      self = error as? Unclear == .noSuchJob ? .sendAgain(.new) : status == 404 ? .sendAgain(.sent) : .retry(error)
       return
     }
+    if error is Unclear || error is ContractError || error is DecodingError { self = .pendingRead; return }
+    if step == .sent, let status, Self.shopOver.contains(status) { self = .retry(error); return }
     self = Self.permanentReason(error).map(Outcome.failed) ?? .retry(error)
   }
 
@@ -99,7 +106,7 @@ public enum Outcome: Sendable {
   private func deliver() async throws {
     while online, !closed, cancel == nil {
       more = false
-      guard let first = try await storage.first(shop: shopId), online, !closed else { return }
+      guard let first = try await toSend(), online, !closed else { return }
       let outcome = await attempt(first)
       if closed { return }
       let goOn = try await settle(first, outcome)
@@ -115,6 +122,13 @@ public enum Outcome: Sendable {
     }
   }
 
+  /// The first in line. When it was never sent, the disk says "sent" before it goes: from then on nobody can know whether the shop has it.
+  private func toSend() async throws -> Waiting? {
+    guard let first = try await storage.first(shop: shopId) else { return nil }
+    if first.step == .new, online, !closed { try await storage.mark(first.place, .sent) }
+    return first
+  }
+
   /// The wait after the last failure. It grows to a minute.
   public var pause: TimeInterval { min(60, pow(2, Double(max(0, failures - 1)))) }
 
@@ -124,7 +138,7 @@ public enum Outcome: Sendable {
     case .success(let it): job = it
     case .failure(let why): return .failed(why.reason)
     }
-    do { return .answer(try await waiting.checking ? read(job.job.id, shopId) : send(job)) } catch { return Outcome(error, checking: waiting.checking) }
+    do { return .answer(try await waiting.step == .ask ? read(job.job.id, shopId) : send(job)) } catch { return Outcome(error, step: waiting.step) }
   }
 
   struct Damaged: Error { let reason: String }
@@ -141,13 +155,15 @@ public enum Outcome: Sendable {
       failures += 1
       onError(error)
       return false
-    case .sendAgain:
+    case .sendAgain(let step):
       failures += 1
-      try await storage.mark(waiting.place, checking: false)
+      try await storage.mark(waiting.place, step)
+      if !closed { onChange(try await count(), nil) }
       return false
     case .pendingRead:
       // Remembered across a restart. Never sent again just because a read failed.
-      try await storage.mark(waiting.place, checking: true)
+      try await storage.mark(waiting.place, .ask)
+      if !closed { onChange(try await count(), nil) }
       return true
     case .failed(let reason):
       let id = id ?? (try? Contract.read(CloudJob.self, from: waiting.body))?.job.id
@@ -164,18 +180,21 @@ public enum Outcome: Sendable {
 
   /// The request for one try, and its answer. For a send that the system does while the app is away. Both ways ask and read the same.
   public static func request(_ waiting: Waiting, _ job: CloudJob, _ backend: Backend) throws -> URLRequest {
-    waiting.checking ? try backend.request("read_job", ["job_id": .text(job.job.id)]) : try backend.request("add_job", Backend.addArguments(job))
+    waiting.step == .ask ? try backend.request("read_job", ["job_id": .text(job.job.id)]) : try backend.request("add_job", Backend.addArguments(job))
   }
-  public nonisolated static func outcome(_ data: Data, _ status: Int, _ failure: (any Error)?, id: String, kind: JobKind, checking: Bool) -> Outcome {
-    if failure != nil { return Outcome(ServerError(status: 0), checking: checking) }
-    do { return .answer(try cloudAnswer(try Backend.body(data, status), id: id, kind: checking ? nil : kind)) } catch { return Outcome(error, checking: checking) }
+  public nonisolated static func outcome(_ data: Data, _ status: Int, _ failure: (any Error)?, id: String, kind: JobKind, step: Step) -> Outcome {
+    if failure != nil { return Outcome(ServerError(status: 0), step: step) }
+    do { return .answer(try cloudAnswer(try Backend.body(data, status), id: id, kind: step == .ask ? nil : kind)) } catch { return Outcome(error, step: step) }
   }
 
   /// The next job for a send while the app is not on the screen. A damaged one is put aside first.
+  /// The system can repeat such a send by itself, so it counts as one that went out before.
   public func next() async throws -> (Waiting, CloudJob)? {
     while !closed, let first = try await storage.first(shop: shopId) {
       switch good(first) {
-      case .success(let job): return (first, job)
+      case .success(let job):
+        if first.step == .new { try await storage.mark(first.place, .sent) }
+        return closed ? nil : (Waiting(place: first.place, body: first.body, step: first.step == .ask ? .ask : .sent), job)
       case .failure(let why): try await settle(first, .failed(why.reason))
       }
     }
@@ -195,3 +214,9 @@ public enum Outcome: Sendable {
   public func start() { current = next() }
 }
 public func newNumber() -> String { UUID().uuidString.lowercased() }
+/// The same number each time for the same wish, so that a second tap after a lost answer asks for the same thing.
+func number(for wish: String...) -> String {
+  var b = Array(SHA256.hash(data: Data(wish.map { "\($0.utf8.count):\($0)" }.joined().utf8)).prefix(16))
+  (b[6], b[8]) = (b[6] & 0x0f | 0x80, b[8] & 0x3f | 0x80)
+  return UUID(uuid: (b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7], b[8], b[9], b[10], b[11], b[12], b[13], b[14], b[15])).uuidString.lowercased()
+}

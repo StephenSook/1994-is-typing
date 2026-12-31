@@ -27,6 +27,8 @@ On GitHub the screen tests have their own file, `.github/workflows/ios-screens.y
 
 - **The line is SQLite, not SwiftData.** The number of an entry, its body and its place must be written in one step before Save answers, and a deletion must take the bytes off the disk (`secure_delete`, `VACUUM`). SwiftData gives no control over either.
 - **Send later is a background URLSession, not BGTask.** The system sends when there is a signal. A BGTask runs when the system likes. One job at a time goes out, from a file. The next one goes only after the answer of the one before.
+- **An unknown outcome stays unknown.** The line writes down "sent" before the first send. After a lost or unclear answer the app says "Could not tell" and asks again with the same number. "Saved" needs a receipt whose boxes and rows agree with the entry.
+- **The app covers itself whenever it is not the active one,** so the picture among the last apps holds no words of a customer. The keyboard is a window of the system and stays visible over the cover.
 - **The app opens no shop by itself, and an invitation joins nothing by itself.** A yes on one screen is needed. A scan for a box cannot join: the code does not get the invitation.
 - **The lock screen is driven by the app for now.** It moves on only while the app runs. After 120 seconds without news it says that the state is old. The state it takes (`id, kind, state, stateVersion, queuePosition, rev`) is ready for a push, and an older `stateVersion` is ignored.
 - **The camera reader has a place and no pretence:** `Kit/Sources/Kit/Shop/ScreenReading.swift` is only a protocol for `crates/eye` through UniFFI.

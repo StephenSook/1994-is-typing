@@ -37,8 +37,9 @@ fun cloudAnswer(data: JsonElement, id: String, kind: JobKind? = null): JobInSnap
     return answer
 }
 
-/** One entry on the disk. checking = the last reply was unclear, so it is read back before it goes again. */
-data class Kept(val n: Long, val body: String, val checking: Boolean)
+/** How far an entry in the line is. Ask = the last reply was unclear, so it is read back before it goes again. The numbers are on the disk. */
+enum class Step { New, Ask, Sent }
+data class Kept(val n: Long, val body: String, val step: Step)
 /** The entry stays readable for the person, also when it is damaged. */
 data class Failed(val body: String, val reason: String)
 enum class Added { New, Same, OtherBody }
@@ -51,12 +52,14 @@ enum class Added { New, Same, OtherBody }
 interface LineStore {
     fun add(id: String, digest: String, body: String): Added
     fun first(): Kept?
-    fun mark(n: Long, checking: Boolean)
+    fun mark(n: Long, step: Step)
     fun done(n: Long)
     fun fail(n: Long, reason: String)
     fun count(): Int
     /** The entries that this shop refused to take. */
     fun failed(): List<Failed>
+    /** The numbers of those that went out at least once and have no clear answer yet. */
+    fun tried(): Map<String, Step>
     /** Takes everything of this shop away. */
     fun forget()
     /** Takes everything of every other shop away. */
@@ -81,9 +84,12 @@ private fun permanentReason(error: Exception): String? {
 internal sealed interface Delivered
 internal data class Answered(val answer: JobInSnapshot) : Delivered
 internal data class Refused(val reason: String) : Delivered
-internal data object ReadIt : Delivered
-internal data object SendAgain : Delivered
+internal data class ReadIt(val error: Exception) : Delivered
+internal data class SendAgain(val step: Step) : Delivered
 internal data class Later(val error: Exception) : Delivered
+
+/** The shop does not know this phone any more. That tells nothing about an entry which went out before. */
+internal val SHOP_OVER = setOf(401, 403, 404, 410)
 
 class Delivery(val shopId: String, val send: suspend (Job) -> JobInSnapshot, val read: suspend (String, String) -> JobInSnapshot)
 
@@ -91,17 +97,22 @@ internal suspend fun deliverOne(kept: Kept, to: Delivery): Delivered {
     val job = try { Contract.cloudJob(Contract.json.parseToJsonElement(kept.body)) } catch (_: SerializationException) { null } catch (_: NotTheContract) { null } ?: return Refused("Invalid job")
     if (job.shopId != to.shopId) return Refused("Wrong shop")
     return try {
-        val answer = if (kept.checking) to.read(job.id, job.shopId) else to.send(job)
+        val answer = if (kept.step == Step.Ask) to.read(job.id, job.shopId) else to.send(job)
         if (answer.id != job.id || answer.kind != job.kind) throw UnclearAnswer("Wrong job answer")
         Answered(answer)
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
-        val unclear = e is UnclearAnswer || e is NotTheContract || e is SerializationException
+        val gone = e is Refusal && e.status in SHOP_OVER
         when {
-            kept.checking && e is NoSuchJob -> SendAgain // The database keeps one job for each number, so this is safe.
-            unclear && !kept.checking -> ReadIt
-            unclear -> Refused(if (e is UnclearAnswer) e.message!! else "Invalid job answer")
+            // The database keeps one job for each number, so sending it again is safe.
+            kept.step == Step.Ask && e is NoSuchJob -> SendAgain(Step.New)
+            // The number is not there, or the shop is not. Only sending it again tells which.
+            kept.step == Step.Ask && e is Refusal && e.status == 404 -> SendAgain(Step.Sent)
+            // Whatever else is wrong with the question, it is no answer about the entry.
+            kept.step == Step.Ask -> Later(e)
+            e is UnclearAnswer || e is NotTheContract || e is SerializationException -> ReadIt(e)
+            gone && kept.step == Step.Sent -> Later(e)
             else -> permanentReason(e)?.let(::Refused) ?: Later(e)
         }
     }
@@ -161,12 +172,17 @@ class Outbox(
     /** Sends what waits, one at a time and in order. Does nothing while a pause runs. */
     suspend fun drain() = lock.withLock {
         while (online && !closed && pause == null) {
-            val kept = withContext(disk) { store.first() } ?: return@withLock
+            val kept = withContext(disk) {
+                // From here on nobody can know whether the shop has it, so that stands on the disk before it goes.
+                store.first()?.also { if (it.step == Step.New && !closed) store.mark(it.n, Step.Sent) }
+            } ?: return@withLock
+            // The person may have gone to another shop while the disk was busy.
+            if (closed || !online) return@withLock
             val result = deliverOne(kept, to)
             if (closed) return@withLock
             when (result) {
-                ReadIt -> withContext(disk) { store.mark(kept.n, checking = true) }
-                SendAgain -> { withContext(disk) { store.mark(kept.n, checking = false) }; retryLater() }
+                is ReadIt -> { withContext(disk) { store.mark(kept.n, Step.Ask) }; changed(null) }
+                is SendAgain -> { withContext(disk) { store.mark(kept.n, result.step) }; retryLater(); changed(null) }
                 is Later -> { retryLater(); onError(result.error) }
                 is Refused -> { withContext(disk) { store.fail(kept.n, result.reason) }; failures = 0; onError(Exception(result.reason)); changed(null) }
                 is Answered -> { withContext(disk) { store.done(kept.n) }; failures = 0; changed(result.answer) }

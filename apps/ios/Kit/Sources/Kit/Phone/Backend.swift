@@ -60,14 +60,22 @@ public struct Clock {
     (self.addresses, self.session, self.later, self.send) = (addresses, session, later, send)
   }
 
-  /// No cookies, no cache, no following to another address.
+  /// No answer of ours is near this size.
+  public nonisolated static let longest = 1 << 20
+
+  /// No cookies, no cache, no following to another address. An answer that does not end is cut off, one byte over the limit.
   public static let network: Send = {
     let config = URLSessionConfiguration.ephemeral
     config.requestCachePolicy = .reloadIgnoringLocalCacheData
     config.timeoutIntervalForRequest = 20
     let session = URLSession(configuration: config, delegate: NoRedirect(), delegateQueue: nil)
     return { request in
-      let (data, response) = try await session.data(for: request)
+      let (bytes, response) = try await session.bytes(for: request)
+      var data = Data()
+      for try await byte in bytes {
+        data.append(byte)
+        if data.count > Backend.longest { bytes.task.cancel(); break }
+      }
       return (data, (response as? HTTPURLResponse)?.statusCode ?? 0)
     }
   }()
@@ -94,7 +102,9 @@ public struct Clock {
   }
 
   /// The body of a good answer. A refusal keeps its status and its code and nothing else.
+  /// One that is too long is not read at all, so it says nothing: neither yes nor no.
   nonisolated public static func body(_ data: Data, _ status: Int) throws -> Data {
+    guard data.count <= longest else { throw Unclear.answer("Too long") }
     if (200..<300).contains(status) { return data }
     struct Refusal: Decodable { var code: String? }
     throw ServerError(status: status, code: (try? JSONDecoder().decode(Refusal.self, from: data))?.code)
@@ -197,6 +207,7 @@ public struct Clock {
     request.setValue("application/json", forHTTPHeaderField: "Content-Type")
     request.httpBody = try Contract.write(body)
     let (data, status) = try await reach(request)
+    guard data.count <= Self.longest else { throw Unclear.answer("Too long") }
     guard (200..<300).contains(status) || (path == "door" && [426, 503].contains(status)) else { throw ServerError(status: status) }
     return (data, status)
   }

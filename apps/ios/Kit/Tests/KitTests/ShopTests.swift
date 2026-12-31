@@ -68,6 +68,11 @@ private let token = "abcdefghij_KLMNOPQRST-0123"
   func saved(_ id: String, rev: Int = 42) -> JobInSnapshot {
     var job = Recorded.event("job-saved").job.job
     (job.id, job.receipt!.jobId, job.receipt!.rev) = (id, id, rev)
+    // The machine typed exactly this entry, and filled one box by itself.
+    if let entry = station.mine.first(where: { $0.id == id }) {
+      job.receipt!.fields = (Array(entry.send) + [("code", "7")]).map { .init(key: $0.0, asked: $0.1, shown: $0.1, found: $0.1, notSeenOnScreen: nil) }
+      (job.receipt!.rowsBefore, job.receipt!.rowsAfter) = (22, entry.kind == .add ? 23 : 22)
+    }
     return job
   }
 }
@@ -142,7 +147,7 @@ private let token = "abcdefghij_KLMNOPQRST-0123"
     world.sockets.last!.onClose?()
     await world.timers.all.last { !$0.cancelled && $0.seconds == 0.5 }!.run()
     #expect(world.station.link == .ended)
-    #expect(world.station.said(form.shown!) == Said(status: Status(name: .dropped, offline: false, waiting: 0), why: .ended))
+    #expect(world.station.said(form.shown!) == Said(status: Status(name: .unsure, offline: false, waiting: 0), why: .ended))
   }
   @Test(arguments: [("full", Station.Link.busy), ("off", .closed)]) func no_free_computer_is_said_and_nothing_pretends(_ why: String, _ link: Station.Link) async throws {
     let world = try World(), old = world.server.answer

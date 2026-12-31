@@ -33,6 +33,11 @@ data class Addresses(val url: String, val key: String, val gate: String) {
     }
 }
 
+/** No true answer is longer. Everything longer is thrown away unread, by whoever gets it first. */
+const val LONGEST_ANSWER = 1 shl 20
+/** What it said about an entry is unknown then, so this is no failure of the entry. */
+private fun readable(reply: Reply) { if (reply.body.length > LONGEST_ANSWER) throw UnclearAnswer("The answer is too long") }
+
 private val DOOR_STATUS = mapOf(DoorSource.Aws to 200, DoorSource.OldPc to 200, DoorSource.Starting to 202, DoorSource.Wait to 202, DoorSource.OldApp to 426, DoorSource.Practice to 503)
 
 class Backend(private val at: Addresses, private val http: Http, private val scope: CoroutineScope, private var session: DoorRequest?, private val onWakeError: (Exception) -> Unit = {}) {
@@ -57,6 +62,7 @@ class Backend(private val at: Addresses, private val http: Http, private val sco
         val body = if (guest == null) args else JsonObject(args + ("guest_credential" to JsonPrimitive(guest)))
         val headers = mapOf("apikey" to at.key, "Content-Type" to "application/json")
         val reply = http.call("POST", "${at.url}/rest/rpc/$name", headers, body.toString())
+        readable(reply)
         val data = try { Contract.json.parseToJsonElement(reply.body) } catch (_: SerializationException) { null }
         if (reply.status in 200..299) return data ?: throw UnclearAnswer("Invalid database answer")
         throw Refusal(((data as? JsonObject)?.get("code") as? JsonPrimitive)?.contentOrNull, reply.status)
@@ -67,6 +73,7 @@ class Backend(private val at: Addresses, private val http: Http, private val sco
             if (body != null) put("Content-Type", "application/json") else current().guestCredential?.let { put("X-Guest-Credential", it) }
         }
         val reply = http.call(if (body == null) "GET" else "POST", at.gate + path, headers, body?.toString())
+        readable(reply)
         if (reply.status !in 200..299 && !(path == "/door" && (reply.status == 426 || reply.status == 503))) throw Refusal(null, reply.status)
         return reply
     }

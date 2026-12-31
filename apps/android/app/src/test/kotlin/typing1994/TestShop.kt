@@ -22,7 +22,7 @@ import typing1994.logic.Addresses
 import typing1994.logic.Site
 
 /** The small shop of testshop/shop.py, on this computer, and an app that talks to it through the real network code. */
-class TestShop(private val connected: Boolean = true, private val before: () -> Unit = {}) : ExternalResource() {
+class TestShop(private val connected: Boolean = true, private val net: String = "good", private val before: () -> Unit = {}) : ExternalResource() {
     private lateinit var server: Process
     private var port = 0
     lateinit var parts: Parts
@@ -32,6 +32,7 @@ class TestShop(private val connected: Boolean = true, private val before: () -> 
         before.invoke()
         server = ProcessBuilder("python3", File(System.getProperty("testshop")!!, "shop.py").path, "0", "127.0.0.1").redirectErrorStream(true).start()
         port = server.inputStream.bufferedReader().readLine().substringAfter("test shop on ").toInt()
+        if (net != "good") set("""{"net":"$net"}""")
         val app = ApplicationProvider.getApplicationContext<TypingApp>()
         WorkManagerTestInitHelper.initializeTestWorkManager(app)
         parts = Parts(app, if (connected) Addresses("http://127.0.0.1:$port", "test", "http://127.0.0.1:$port") else null, "test.db", safe, Site.of("https://1994.example"))

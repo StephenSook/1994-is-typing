@@ -62,12 +62,44 @@ public struct ReceiptChecks: Sendable, Equatable {
   public init(_ receipt: ReceiptView) {
     // The old screen hides some letters. Such a box is counted apart, never as right and never as wrong.
     let visible = receipt.fields.filter { $0.notSeenOnScreen != true }
-    func letters(_ s: String) -> String { String(String.UnicodeScalarView(s.unicodeScalars.filter { $0.isLetter || $0.isNumber })) }
-    shown = visible.count { f in if let a = f.asked, let s = f.shown { same(letters(a), letters(s)) } else { false } }
+    shown = visible.count(where: \.shownRight)
     seen = visible.count
     hidden = receipt.fields.count - visible.count
-    found = receipt.fields.count { f in if let a = f.asked, let h = f.found { same(a, h) } else { false } }
+    found = receipt.fields.count(where: \.foundRight)
     total = receipt.fields.count
     if let before = receipt.rowsBefore, let after = receipt.rowsAfter { rowsRight = after - before == (receipt.kind == .add ? 1 : 0) }
+  }
+}
+
+extension ReceiptView.Line {
+  /// On the old screen the box has its own signs between the letters, so only letters and digits count.
+  var shownRight: Bool {
+    func letters(_ s: String) -> String { String(String.UnicodeScalarView(s.unicodeScalars.filter { $0.isLetter || $0.isNumber })) }
+    guard let asked, let shown else { return false }
+    return same(letters(asked), letters(shown))
+  }
+  var foundRight: Bool { if let asked, let found { same(asked, found) } else { false } }
+}
+
+extension ReceiptView {
+  /// Does the evidence agree with itself, and with the entry that this phone sent? Boxes that the machine filled by itself may stand there too.
+  func agrees(with entry: Entry?) -> Bool {
+    guard kind == .add || kind == .edit else { return true }
+    if ReceiptChecks(self).rowsRight == false { return false }
+    // For this role some boxes were taken out. What is left must not speak against it.
+    if hidden { return fields.allSatisfy { $0.asked == nil || $0.found == nil || $0.foundRight } }
+    guard !fields.isEmpty, fields.allSatisfy({ $0.foundRight && ($0.notSeenOnScreen == true || $0.shownRight) }) else { return false }
+    guard let entry else { return true }
+    return entry.kind == kind && entry.send.allSatisfy { key, value in fields.contains { $0.key == key && $0.asked.map { same($0, value) } == true } }
+  }
+}
+
+extension JobInSnapshot {
+  /// What may be believed of a job. Saved without evidence that agrees is an open question, and never a success.
+  func believed(for entry: Entry?) -> JobInSnapshot {
+    guard state == .saved, let receipt, !receipt.agrees(with: entry) else { return self }
+    var job = self
+    job.state = .unsure
+    return job
   }
 }

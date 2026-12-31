@@ -49,13 +49,15 @@ class PhoneModel(private val parts: Parts) {
     init {
         // What was being written when Android ended the app.
         parts.db.get(HELD)?.let { runCatching { Contract.json.decodeFromString(Held.serializer(), it) }.getOrNull() }?.let { held ->
-            draft = held.draft
+            // A record of another shop means nothing in this one.
+            if (held.draft.row == null || held.draft.shopId == line.shopId) draft = held.draft
             shown = held.shown?.takeIf { id -> line.news.value.mine.any { it.id == id } }
         }
     }
 
     /** The app goes out of sight and may be ended any time. */
-    fun hold() { if (draft.isEmpty && shown == null) parts.db.remove(HELD) else parts.db.set(HELD, Contract.json.encodeToString(Held.serializer(), Held(draft, shown))) }
+    fun hold() { if (draft.isEmpty && shown == null) parts.db.remove(HELD) else parts.db.set(HELD, json(Held(draft, shown))) }
+    private fun json(held: Held) = Contract.json.encodeToString(Held.serializer(), held)
 
     fun forget() { fresh(); ask = Ask() }
 
@@ -72,7 +74,13 @@ class PhoneModel(private val parts: Parts) {
     }
 
     /** True when an entry went out. */
-    fun save(reader: Reader): Boolean = when (val next = ready(draft, parts.form, fields, checkAll(draft, parts.form, fields, reader), numbers.save(), parts.program.fixed)) {
+    fun save(reader: Reader): Boolean {
+        // The shop of this record ended while it was open. Its change is never typed into another shop.
+        if (draft.row != null && draft.shopId != line.shopId) { fresh(); trouble = Trouble.Failed; return false }
+        return saved(reader)
+    }
+
+    private fun saved(reader: Reader): Boolean = when (val next = ready(draft, parts.form, fields, checkAll(draft, parts.form, fields, reader), numbers.save(), parts.program.fixed)) {
         is Go -> post(next.entry)
         is Fix -> { ask = Ask(key = next.key, n = ask.n + 1); false }
         Same -> { ask = Ask(same = true, n = ask.n + 1); false }
@@ -85,11 +93,11 @@ class PhoneModel(private val parts: Parts) {
             ask = Ask(key = key, n = ask.n + 1)
             return false
         }
-        val kept = line.post(entry)
-        trouble = if (kept) null else Trouble.Full
-        unused = null
+        // The entry and the empty form are one step on the disk. So after a restart the entry is shown, and never a second draft of it.
+        if (!line.post(entry, mapOf(HELD to json(Held(DraftEntry(), entry.id))))) { trouble = Trouble.Full; return false }
+        fresh()
         shown = entry.id
-        if (kept) parts.sent(entry.id)
+        parts.sent(entry.id)
         return true
     }
 
@@ -103,7 +111,7 @@ class PhoneModel(private val parts: Parts) {
     }
 
     fun another() = fresh()
-    fun open(row: RecordRow) = fresh(DraftEntry(row.values, row))
+    fun open(row: RecordRow) = fresh(DraftEntry(row.values, row, shopId = line.shopId))
 
     fun show(id: String) {
         shown = id
@@ -111,16 +119,24 @@ class PhoneModel(private val parts: Parts) {
         if (line.news.value.job(id) == null && line.news.value.link !in setOf(Link.Off, Link.Ended)) launch { it.read(id) }
     }
 
-    /** The words go back into the form. A changed record is found again first, so the change is made on what stands there now. */
+    /**
+     * The words go back into the form. A change stays a change of the same record as the person saw it, so the old program can still tell
+     * when somebody else changed it in the meantime.
+     */
     fun changeIt(entry: Mine) {
+        if (!entry.mayChange) return
         val row: EditsRow = entry.row ?: return fresh(DraftEntry(entry.values))
-        launch { l ->
-            val there = checkNotNull(l.find(row.key).find { it.key == row.key })
-            fresh(DraftEntry(there.values + entry.values, there))
-        }
+        fun open(record: RecordRow) = fresh(DraftEntry(record.values + entry.values, record, shopId = entry.shopId))
+        entry.record?.let { return open(it) }
+        launch { l -> open(checkNotNull(l.find(row.key).find { it.key == row.key }).copy(rowVersion = row.rowVersion, hash = row.seenHash)) }
     }
 
-    fun tryAgain(entry: Mine) { numbers.start(); post(entry.copy(id = numbers.save(), noted = null), again = true) }
+    /** Asks about an entry that nobody knows about, with the number that it always had. */
+    fun ask(entry: Mine) { launch { it.ask(entry.id) } }
+    fun sendHeld(entry: Mine) { trouble = if (line.sendHeld(entry.id)) null else Trouble.Failed; if (trouble == null) parts.sent(entry.id) }
+    fun throwAway(entry: Mine) { line.throwAway(entry.id); fresh() }
+
+    fun tryAgain(entry: Mine) { if (!entry.mayChange) return; numbers.start(); post(entry.copy(id = numbers.save(), noted = null, taken = false), again = true) }
     fun keepMine(entry: Mine) { launch { l -> shown = l.keepMine(entry) } }
     fun note(entry: Mine, noted: String) = line.note(entry, noted)
     suspend fun previewUndo(id: String): UndoPreview? = run { it.previewUndo(id) }
