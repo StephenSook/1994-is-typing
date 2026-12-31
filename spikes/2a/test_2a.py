@@ -9,7 +9,7 @@ from old import Old, RingFull, WrongMode, LIMITS, RING, SCAN, scan_of, table
 OUT = sys.argv[1]
 only = sys.argv[2:]
 results = {}
-PLACES = shops.PROGRAMS
+PLACES = {k: v for k, v in shops.PROGRAMS.items() if k != "dhpos"}  # the cash register is a list, not a form. It has its own tests: test_dhpos.py
 
 
 def com(*parts):
