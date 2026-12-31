@@ -102,4 +102,4 @@ From the security review of the phone apps:
 
 39. A person can leave a shop on one phone, and a phone can delete its data while a join is still running. The server needs one call that ends a session or a joined device, so that an unused sign-in does not stay valid.
 40. `add_job` checks the shop in the job against the shop of the caller's sign-in and refuses any difference with the same 404 as "not there". The phones check it too, but the database is the one that decides.
-
+41. The free database sleeps after 5 quiet minutes and wakes by itself. After 7 unused days it pauses, and then a visit does not wake it: only `aws amplifygen3 backend resume` does. So one real save runs against the live site every day until judging ends on Feb 13, and it tells us when it fails.
