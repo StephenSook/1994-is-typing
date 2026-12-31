@@ -13,9 +13,9 @@
 
 **Start with:**
 
-1. **H2**: start the project on Builder Center and invite Deem. Only the project lead can edit it, so it has to be yours.
+1. **H2**: when the product is built, by Mon Jan 11, start the project on Builder Center and invite Deem. Only the project lead can edit it, so it has to be yours.
 2. **H4**: make Deem's own AWS login, only for this project. He can't deploy without it.
-3. **H6**: pick one draft of the room and one of the phone form. Every screen after that follows your pick.
+3. **H6**: done. Look A was picked, for the room and the phone form. Every screen follows it.
 4. **H7**: an iPhone and a Pixel or Samsung on the desk.
 5. **0.3**: read the contract once and say "read, OK".
 
@@ -23,7 +23,7 @@
 
 | When | What | Why it matters |
 |---|---|---|
-| Thu Dec 31 | H2, H4, H5, H6, H7, 0.3, Q2 | Deem and the look both wait on these |
+| Thu Dec 31 | H4, H5, H7, 0.3, Q2 | Deem waits on H4 |
 | Fri Jan 1 | 9 and 10 on recorded events, U1, U2 | A finished flat page comes before any 3D |
 | Sat Jan 2 | H8, H9, M1. **Gate A** | The phone apps need the keys and the parts |
 | **Sun Jan 3** | 11a with Deem | **The first whole save on the live address** |
@@ -31,14 +31,14 @@
 | Wed Jan 6 | You run **Gate B**: ten people, their own phones, no help from you | It shows what we can't see ourselves |
 | Thu Jan 7 to Fri Jan 8 | U5, U6, W3, W4, H10, your 20 typed jobs for 15 | |
 | Sat Jan 9 to Sun Jan 10 | U7, 16, 18, 19, M3, M4, M5 | |
-| Mon Jan 11 | 22: yes or no to each of the 8 main states | |
+| Mon Jan 11 | H2. 22: yes or no to each of the 8 main states | |
 | Tue Jan 12 | 24, 25, H12 at 7 PM | |
 
 ## Steps only you can do
 
 | # | What | Latest |
 |---|---|---|
-| H2 | Start the project on Builder Center, invite Deem | Thu Dec 31 |
+| H2 | Start the project on Builder Center, invite Deem | Mon Jan 11 |
 | H4 | Deem's AWS login | Thu Dec 31 |
 | H5 | Two-step sign-in on GitHub and AWS | Thu Dec 31 |
 | H6 | Pick the room and the phone form | Thu Dec 31 |

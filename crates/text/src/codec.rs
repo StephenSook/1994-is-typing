@@ -3,6 +3,7 @@ use contract::{BadByte, BadLetter, LetterMap, LetterProof, LetterWhy, TextRule};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum TextError {
+    DirectionRequired,
     NoTables,
     UnknownTable(String),
     TableShaMismatch(String),
@@ -18,7 +19,7 @@ fn checked(map: &LetterMap) -> Result<Table, TextError> {
     Ok(table)
 }
 
-fn encode_letters(text: &str, byte: impl Fn(char) -> Result<u8, LetterWhy>) -> Result<Vec<u8>, TextError> {
+fn encode_letters<T>(text: &str, byte: impl Fn(char) -> Result<T, LetterWhy>) -> Result<Vec<T>, TextError> {
     let mut out = Vec::with_capacity(text.len());
     let mut bad = Vec::new();
     for (at, c) in text.chars().enumerate() {
@@ -36,10 +37,8 @@ pub fn encode(text: &str, map: &LetterMap) -> Result<Vec<u8>, TextError> {
     encode_letters(text, |c| table.byte(c).ok_or(LetterWhy::NotInTable))
 }
 
-/// The three maps can differ. Only the input map supplies the bytes to type.
 /// A file mark alone is a hint, so even tested keys are limited to letters A-Z, a-z and digits.
-pub fn encode_proven(text: &str, rule: &TextRule) -> Result<Vec<u8>, TextError> {
-    let input = checked(&rule.input)?;
+pub(super) fn proven<T>(text: &str, rule: &TextRule, byte: impl Fn(char) -> Option<T>) -> Result<Vec<T>, TextError> {
     checked(&rule.screen)?;
     checked(&rule.storage)?;
     let uncertain = [&rule.input, &rule.screen, &rule.storage].iter().any(|m| matches!(m.proof, LetterProof::None | LetterProof::Mark));
@@ -47,8 +46,17 @@ pub fn encode_proven(text: &str, rule: &TextRule) -> Result<Vec<u8>, TextError> 
         if !rule.proven_letters.contains(c) || (uncertain && !c.is_ascii_alphanumeric()) {
             return Err(LetterWhy::NotProven);
         }
-        input.byte(c).ok_or(LetterWhy::NotInTable)
+        byte(c).ok_or(LetterWhy::NotInTable)
     })
+}
+
+/// For visual or shaped fields use order::encode_proven_in_direction.
+pub fn encode_proven(text: &str, rule: &TextRule) -> Result<Vec<u8>, TextError> {
+    let input = checked(&rule.input)?;
+    if [&rule.input, &rule.screen, &rule.storage].iter().any(|m| m.shaped || m.order == contract::LetterOrder::Visual) {
+        return Err(TextError::DirectionRequired);
+    }
+    proven(text, rule, |c| input.byte(c))
 }
 
 /// Check the finder's remaining candidates. Agreement alone does not prove a key.
