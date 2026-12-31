@@ -1,8 +1,8 @@
 """Make the clean starting book of the DH cash register. make_dhpos.py <program folder> <sample store folder> <out folder>
 
-1. A new register is made with the program's own POSCONFG: shop "SAMPLE SHOP", a stock table of 1,000 lines, inventory on.
+1. A new register is made with the program's own POSCONFG: shop "SAMPLE SHOP", a stock table of 2,000 lines, inventory on.
    Nothing is taken from the maker's KEYSHOP.POS and KEYSHOP.REC: they hold first names, an address and a phone number.
-2. The stock table and its index come from the maker's sample store. They hold 954 things (keys, tags, tapes), no people.
+2. The stock table and its index come from the maker's sample store. They hold 711 things (keys, tags, batteries), no people.
 3. Categories and 22 invented things are typed in through the program.
 Runs in the container, because it runs the old program.
 """
@@ -14,7 +14,8 @@ from old import Old, only_plain_files
 
 PROGRAM, STORE, OUT = sys.argv[1:4]
 KEEP = [n for n in sorted(os.listdir(PROGRAM)) if n.upper().endswith((".EXE", ".BAT")) or n == "POLE.DAT"]
-CATEGORIES = ("KITCHEN", "GIFTS", "TOYS", "PAPER")
+SIZE = "2"  # 1,000 lines hold only 24 more than the sample store has. Near the end of the list the empty line is no longer on row 4
+CATEGORIES = ("GENERAL", "KITCHEN", "GIFTS", "TOYS", "PAPER")  # a thing with no category gets the first one
 THINGS = ["TEA CUP", "MILK JUG", "SOUP BOWL", "BREAD KNIFE", "WOODEN SPOON", "SALT SHAKER", "CANDLE, WHITE", "PHOTO FRAME", "KEY RING, BLUE", "GIFT BOX 10X10",
           "RIBBON, RED", "TOY TRAIN", "PUZZLE 100 PCS", "TEDDY BEAR", "SPINNING TOP", "KITE", "NOTEBOOK A5", "PENCIL HB", "ENVELOPES 25", "PAPER BAG", "CALENDAR", "LAMP SHADE"]
 
@@ -22,7 +23,7 @@ THINGS = ["TEA CUP", "MILK JUG", "SOUP BOWL", "BREAD KNIFE", "WOODEN SPOON", "SA
 def item(i):
     """Thing number i. Every description starts with SAMPLE."""
     return {"stock": str(900001 + i), "description": f"SAMPLE {THINGS[i]}", "tax": "0", "price": f"{(195 + 137 * i) / 100:.2f}", "sale": "0.00" if i % 3 else f"{(150 + 137 * i) / 100:.2f}",
-            "category": str(min(i // 6, 3)), "inventory": str(4 + i)}
+            "category": str(1 + min(i // 6, 3)), "inventory": str(4 + i)}
 
 
 def go_to(p, help_line):
@@ -75,7 +76,7 @@ def new_register(folder):
     printer(p)
     go_to(p, "Setting up a stock table")
     assert p.wait_for("Maximum number of different items"), p.show("not the stock table page")
-    p.type("1", wait=0.2)
+    p.type(SIZE, wait=0.2)
     p.press("Down", "Down", "Tab", wait=0.3)
     assert "YES Do you wish to track your inventory" in p.text()[8], p.show("inventory is not on")
     p.press("Esc", wait=0.6)
@@ -95,8 +96,12 @@ if __name__ == "__main__":
     for name in os.listdir(made):
         if name not in KEEP:
             shutil.copyfile(f"{made}/{name}", f"/tmp/clean/{name}")
-    for name in ("KEYSHOP.TBL", "KEYSHOP.IDX"):
-        shutil.copyfile(f"{STORE}/{name}", f"/tmp/clean/{name}")
+    # The maker's 1,000 lines go in the place of our first 1,000 empty ones. Our own first record stays: its byte 8 says how long
+    # the list is (11 for 1,000 lines, 12 for 2,000), and with the wrong number the program cuts the list.
+    for name, first, line in (("KEYSHOP.TBL", 120, 120), ("KEYSHOP.IDX", 0, 1)):
+        ours, theirs = open(f"/tmp/clean/{name}", "rb").read(), open(f"{STORE}/{name}", "rb").read()
+        end = first + 1000 * line
+        open(f"/tmp/clean/{name}", "wb").write(ours[:first] + theirs[first:end] + ours[end:])
 
     p = Old("/tmp/clean", ["POS.EXE"], 437, {"keyboard_layout": "us"}, work="/tmp/c2")
     shops.maintenance(p, "4", "Merchandise Categories")
