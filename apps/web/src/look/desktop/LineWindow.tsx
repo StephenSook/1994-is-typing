@@ -5,7 +5,10 @@ import type { Said } from '../../words/use';
 import { useWords } from '../../words/use';
 
 const LIVE = new Set(['typing', 'checking', 'waiting']);
-const place = (job: JobInSnapshot, t: Said['t'], year: number | undefined) => {
+const place = (job: JobInSnapshot, mine: boolean, t: Said['t'], year: number | undefined) => {
+  // A person at the keyboard and a copy that goes back run in the same line, but there the driver types nothing.
+  if (job.state === 'typing' && job.kind === 'desk') return t(mine ? 'keyboardMine' : 'keyboard_taken');
+  if (job.state === 'typing' && job.kind === 'restore') return t('checking');
   if (job.state === 'typing') return year ? t('typingYear', { year }) : t('typing');
   if (job.state !== 'waiting') return t(job.state);
   return job.queuePosition ? t('queue', { count: job.queuePosition }) : t('nextUp');
@@ -26,7 +29,7 @@ export function LineWindow({ state: { now, program } }: { state: DeskState }) {
         const name = mine && Object.values(mine.values).find(Boolean);
         return (
           <li key={job.id} data-state={job.state} data-mine={mine ? true : undefined}>
-            <bdi>{mine ? name ?? t('yours') : t('another')}</bdi><span>{job.state === 'saved' && practising(now) ? t(now.stored?.has(job.id) ? 'saved_in_browser' : 'checking') : place(job, t, program.yearProof.trim() ? program.year ?? undefined : undefined)}</span>
+            <bdi>{mine ? name ?? t('yours') : t('another')}</bdi><span>{job.state === 'saved' && practising(now) ? t(now.stored?.has(job.id) ? 'saved_in_browser' : 'checking') : place(job, !!mine, t, program.yearProof.trim() ? program.year ?? undefined : undefined)}</span>
           </li>
         );
       })}

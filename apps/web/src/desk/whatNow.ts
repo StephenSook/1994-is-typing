@@ -32,7 +32,7 @@ export function whatNow(state: DeskState, t: Said['t']): string {
   if (field) return t('typingBox', { label: field.oldLabel });
   const all = [...jobs.values()];
   const busy = all.find((j) => j.state === 'typing' || j.state === 'checking');
-  if (busy) return t(busy.state === 'typing' ? 'typing' : 'checking');
+  if (busy) return t(busy.state === 'typing' && busy.kind !== 'restore' ? 'typing' : 'checking');
   if (paused) return t('line_paused');
   const waiting = all.filter((j) => j.state === 'waiting').length;
   return waiting ? t('queue', { count: waiting }) : t('nothing');
