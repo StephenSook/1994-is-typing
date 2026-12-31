@@ -55,9 +55,11 @@ function safe(open: () => Store): Store {
 }
 
 const LAST_JOBS = 12;
+/** The database with the entries that are on their way to one shop. */
+export const outboxOf = (shopId: string) => `1994:outbox:${shopId}`;
 
 /** `name` keeps two of them apart in one browser: what was meant for a shop, and what was meant for the practice copy. */
-export function openSession(open: () => Store = () => localStorage, now: () => number = Date.now, newId: () => string = () => crypto.randomUUID(), name = '1994') {
+export function openSession(open: () => Store = () => localStorage, now: () => number = Date.now, newId: () => string = () => crypto.randomUUID(), name = '1994', visit = { over: false }) {
   const store = safe(open);
   function read<T>(part: string, none: T): T {
     try {
@@ -68,6 +70,7 @@ export function openSession(open: () => Store = () => localStorage, now: () => n
   }
   /** False when the phone is full. The caller must then not promise that the entry is kept. */
   function write(part: string, value: unknown): boolean {
+    if (visit.over) return false;
     try {
       store.setItem(`${name}:${part}`, JSON.stringify(value));
       return true;
@@ -79,11 +82,13 @@ export function openSession(open: () => Store = () => localStorage, now: () => n
   let deviceId = read('device', '');
   if (!deviceId) write('device', (deviceId = newId()));
   const waiting = () => read<Mine[]>('waiting', []);
+  const mine = () => read<Mine[]>('mine', []);
+  const unsent = (e: Mine) => !e.taken && !e.sample && (e.kind === 'add' || e.kind === 'edit');
 
   return {
     deviceId,
     /** The same browser, for the practice copy. No entry goes from one to the other. */
-    practice: () => openSession(open, now, newId, `${name}:practice`),
+    practice: () => openSession(open, now, newId, `${name}:practice`, visit),
     /** The visitor's own copy of the shop, while it still runs. */
     shop(): GuestShop | null {
       const shop = read<GuestShop | null>('shop', null);
@@ -99,19 +104,27 @@ export function openSession(open: () => Store = () => localStorage, now: () => n
     wait: (entry: Mine) => write('waiting', [...waiting().filter((e) => e.id !== entry.id), entry]),
     sent: (id: string) => write('waiting', waiting().filter((e) => e.id !== id)),
     /** The last jobs of this phone, the newest first. */
-    mine: () => read<Mine[]>('mine', []),
+    mine,
+    /** The list is short, but one that no shop has yet never falls out of it. */
     remember(entry: Mine) {
-      const rest = read<Mine[]>('mine', []).filter((e) => e.id !== entry.id);
-      write('mine', [entry, ...rest].slice(0, LAST_JOBS));
+      write('mine', [entry, ...mine().filter((e) => e.id !== entry.id)].filter((e, i) => i < LAST_JOBS || unsent(e)));
     },
+    /** How many entries of this visitor no shop ever took. */
+    unsent: () => new Set([...mine(), ...waiting()].filter(unsent).map((e) => e.id)).size,
     /** Adds what became known about an entry later. */
-    mark: (id: string, more: Partial<Mine>) => void write('mine', read<Mine[]>('mine', []).map((e) => (e.id === id ? { ...e, ...more } : e))),
+    mark: (id: string, more: Partial<Mine>) => void write('mine', mine().map((e) => (e.id === id ? { ...e, ...more } : e))),
     /** A new copy was opened, so the ones before it are over. What they took is gone with them. What they never took stays, to be used again. */
-    leaveOldShops: (shopId: string) => void write('mine', read<Mine[]>('mine', []).filter((e) => !e.taken || !e.shopId || e.shopId === shopId)),
+    leaveOldShops: (shopId: string) => void write('mine', mine().filter((e) => !e.taken || !e.shopId || e.shopId === shopId)),
     /** The book that these entries were typed into is thrown away. */
     empty() { write('waiting', []); write('mine', []); },
     setting: (which: string) => store.getItem(`${name}:set:${which}`),
-    keepSetting(which: string, value: string) { try { store.setItem(`${name}:set:${which}`, value); } catch { /* It still works for this visit. */ } },
+    /** The visitor is gone. Whatever still runs for this visit writes nothing any more. Gives the names of its databases. */
+    end() {
+      visit.over = true;
+      const shops = [read<GuestShop | null>('shop', null)?.shopId, ...mine().map((e) => e.shopId)].filter((id) => id !== undefined);
+      return ['1994:practice', ...new Set(shops.map(outboxOf))];
+    },
+    keepSetting(which: string, value: string) { if (!visit.over) try { store.setItem(`${name}:set:${which}`, value); } catch { /* It still works for this visit. */ } },
   };
 }
 export type Session = ReturnType<typeof openSession>;

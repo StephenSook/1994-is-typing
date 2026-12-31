@@ -345,3 +345,18 @@ it('the next entry still goes out when the one before it was removed', async () 
   expect(await line.failed()).toEqual([]);
   line.close();
 });
+
+it('a line that is open does not hold up the end of its database, and writes nothing after it', async () => {
+  const { job, options, answer, send } = setup();
+  let finish!: () => void;
+  const line = await openOutbox({ ...options, online: true });
+  send.mockImplementationOnce(() => new Promise((done) => { finish = () => done(answer); }));
+  void line.enqueue(job).catch(() => undefined);
+  await vi.waitFor(() => expect(send).toHaveBeenCalledOnce());
+  const name = `1994:outbox:${options.shopId}`;
+  await new Promise<void>((done, fail) => { const ask = indexedDB.deleteDatabase(name); ask.onsuccess = () => done(); ask.onblocked = () => fail(Error('blocked')); });
+  finish();
+  await new Promise((done) => { setTimeout(done, 20); });
+  expect((await indexedDB.databases()).map((d) => d.name)).not.toContain(name);
+  await expect(line.enqueue({ ...job, id: crypto.randomUUID() })).rejects.toThrow(/closed/);
+});

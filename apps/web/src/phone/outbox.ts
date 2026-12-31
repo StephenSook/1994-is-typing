@@ -1,4 +1,5 @@
 import { CloudJob, type JobInSnapshot } from '@1994/contract';
+import { outboxOf } from '../session';
 import { deliverOne, type Delivery, type FailedJob } from './delivery';
 
 interface Options extends Delivery {
@@ -73,7 +74,7 @@ function exclusive(name: string, deliver: () => Promise<void>) {
 }
 
 export async function openOutbox(options: Options) {
-  const name = '1994:outbox:' + options.shopId;
+  const name = outboxOf(options.shopId);
   const db = await open(name);
   let online = options.online ?? navigator.onLine;
   let closed = false;
@@ -196,6 +197,8 @@ export async function openOutbox(options: Options) {
     db.close();
   }
 
+  // Somebody deletes everything of this browser, here or in another tab. A line that stays open would hold it up.
+  db.onversionchange = close;
   window.addEventListener('online', connected);
   window.addEventListener('offline', disconnected);
   void drain().catch(report);

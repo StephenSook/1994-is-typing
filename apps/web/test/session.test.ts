@@ -59,10 +59,20 @@ it('a window that keeps nothing still works until it is closed', () => {
 
 it('remembers only the last jobs, the newest first', () => {
   const s = openSession(box);
-  for (let i = 0; i < 20; i++) s.remember(entry(String(i)));
-  s.remember(entry('18'));
+  for (let i = 0; i < 20; i++) s.remember({ ...entry(String(i)), taken: true });
+  s.remember({ ...entry('18'), taken: true });
   expect(s.mine()).toHaveLength(12);
   expect(s.mine().slice(0, 3).map((e) => e.id)).toEqual(['18', '19', '17']);
+});
+
+it('an entry that no shop has never falls out of the list, and is counted once', () => {
+  const s = openSession(box);
+  s.remember(entry('first'));
+  s.wait(entry('first'));
+  s.remember({ ...entry('example'), sample: true });
+  for (let i = 0; i < 20; i++) s.remember({ ...entry(String(i)), taken: true });
+  expect(s.mine().at(-1)!.id).toBe('first');
+  expect(s.unsent()).toBe(1);
 });
 
 it('broken words in the store are treated as nothing', () => {
