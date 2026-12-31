@@ -47,5 +47,5 @@ const plugin: Plugin = {
 export const withLearn = <T extends UserConfig>(config: T): T => {
   const rolldownOptions = config.build?.rolldownOptions;
   const input = { ...(rolldownOptions?.input as Record<string, string>), learn: 'learn/index.html' };
-  return { ...config, plugins: [...(config.plugins ?? []), plugin], worker: { ...config.worker, format: 'es' }, build: { ...config.build, rolldownOptions: { ...rolldownOptions, input } } };
+  return { ...config, plugins: [...(config.plugins ?? []), plugin], build: { ...config.build, rolldownOptions: { ...rolldownOptions, input } } };
 };

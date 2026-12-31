@@ -31,6 +31,19 @@ it('gives the work of a silent copy to a new one, once', async () => {
   copies.end();
 });
 
+it('starts each old computer in a new worker, so the memory of the last one is free', async () => {
+  const copies = make(1);
+  const jobs = [copies.run({ op: 'visit' }, {} as never, 'x'), copies.run({ op: 'visit' }, {} as never, 'y')];
+  await vi.advanceTimersByTimeAsync(10);
+  Fake.all[0]!.say({ t: 'done', id: 1, outcome: { files: [] } });
+  await vi.advanceTimersByTimeAsync(10);
+  expect([Fake.all[0]!.off, Fake.all[0]!.jobs, Fake.all[1]!.jobs]).toEqual([true, 1, 1]);
+  Fake.all[1]!.say({ t: 'done', id: 2, outcome: { files: [] } });
+  await Promise.all(jobs);
+  expect(lost).not.toHaveBeenCalled();
+  copies.end();
+});
+
 it('ends the run when the second copy is silent too', async () => {
   const copies = make(2);
   const both = Promise.allSettled([copies.run({ op: 'visit' }, {} as never, 'x'), copies.run({ op: 'visit' }, {} as never, 'y')]);

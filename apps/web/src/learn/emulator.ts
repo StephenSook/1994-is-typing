@@ -104,7 +104,7 @@ ${lines.join('\n')}
     this.tell('wc-run');
   }
 
-  /** Switched off: it gets no answer any more, and its memory is given back. */
+  /** Switched off: it gets no answer any more. Its memory goes when the worker goes. */
   end() { if (session === this.own) session = ''; this.sleepers.clear(); }
 
   private tell(name: string) { this.M.messageHandler({ data: { name, props: { sessionId: this.own } } }); }

@@ -51,6 +51,7 @@ h1 { font: 400 clamp(2.5rem, 1.6rem + 3.6vw, 4.25rem)/0.92 var(--font-desk); let
   .intro { gap: var(--s-2); }
   .intro p { font-size: 1rem; line-height: 1.4; }
   h1 { font-size: 2.375rem; }
+  .badge { font-size: 1.25rem; }
   .now { line-height: 1.4; min-height: 2.8em; font-size: var(--size-label); }
 }
 
@@ -75,7 +76,7 @@ h1 { font: 400 clamp(2.5rem, 1.6rem + 3.6vw, 4.25rem)/0.92 var(--font-desk); let
 .bytes [data-box] { background: var(--known); color: var(--known-ink); }
 .bytes [data-first] { box-shadow: inset 2px 0 0 var(--line); }
 .bytes [data-lit] { background: var(--marker); color: var(--marker-ink); }
-.legend { display: flex; flex-wrap: wrap; gap: 0 var(--s-4); min-height: 1.5rem; font-size: var(--size-label); color: var(--ink-soft); }
+.legend { display: flex; flex-wrap: wrap; gap: 0 var(--s-4); min-height: 5.75rem; font-size: var(--size-label); color: var(--ink-soft); align-content: start; }
 .legend b { color: var(--ink); font-weight: var(--weight-strong); }
 .legend [data-key]::before { content: ''; display: inline-block; width: 0.75rem; height: 0.75rem; margin-inline-end: 0.4rem; background: var(--grey); outline: 1px solid var(--ink-soft); }
 .legend [data-key='own']::before { background: var(--head); }
@@ -151,7 +152,8 @@ h1 { font: 400 clamp(2.5rem, 1.6rem + 3.6vw, 4.25rem)/0.92 var(--font-desk); let
   .desk { margin-inline: 0; padding: var(--s-4) var(--s-4) var(--s-2); }
   .copies { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-4); }
   .state { grid-template-columns: auto 1fr auto; }
-  .now { grid-column: 2; grid-row: 1; min-height: 0; }
+  .now { grid-column: 2; grid-row: 1; display: grid; align-content: center; min-height: 3em; }
+  .legend { min-height: 3rem; }
   .state button { grid-column: 3; grid-row: 1; }
   .bytes { grid-template-columns: repeat(auto-fill, minmax(1rem, 1fr)); min-height: calc(4 * 2rem + 6px); }
   .bytes span { height: 2rem; font-size: 1.5rem; line-height: 2rem; }

@@ -1,4 +1,4 @@
-// The copies of the old program that run side by side, one worker each. A copy that says nothing for a while is taken for dead:
+// The copies of the old program that run side by side, each in a worker of its own. A copy that says nothing for a while is taken for dead:
 // a new worker takes its place and does the same job once more, and the page is told.
 import type { Answer, Ask, Job, Outcome } from './copy.worker';
 import type { Setup } from './copy';
@@ -49,7 +49,9 @@ export class Copies<W> {
       else if (data.t === 'screen' || data.t === 'note') this.watcher.seen(n, data);
       else if (data.t === 'done') {
         const { wait } = lane;
-        lane.wait = undefined;
+        // A worker keeps the memory of every old computer that ran in it, 16 of them in one run. So each one gets a worker of its own.
+        worker.terminate();
+        this.lanes[n] = this.plug(n);
         this.watcher.done(n, data.outcome.stop?.why);
         wait?.done(data.outcome as never);
         this.next();
