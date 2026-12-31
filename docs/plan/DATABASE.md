@@ -45,3 +45,31 @@ Owner: Deem (lane 2). Before any SQL, write the six small tables named in Task 5
 **A new shop** starts at revision 0 with a checked starting book that never changes. The machine gets the program number, manifest version, head revision and a key that can read only that shop's head and write only new copies. A missing or damaged starting copy stops the start with a visible error.
 
 **Other rules.** One active job per shop, by a unique index on `shop_id` where `state` is `typing` or `checking`. Functions are `security definer` with a fixed search path. No direct table writes from visitors. A request for another shop's record gets the same answer as a record that does not exist. Before an answer leaves for a visitor, fields that role may not read are taken out; a cut-down receipt is never used as proof.
+
+## Settled after a review of the contract (Dec 30)
+
+Two outside reviewers read the contract and this file. These points were open. Deem decides the form in SQL; the rule itself is fixed.
+
+1. A job that leaves the line before its turn ends as `dropped`. Nothing was typed. This covers a desk job whose session has gone.
+2. A job never stays in `checking` for ever. The runner waits for the checker's row up to a set time, then looks at the head and ends the job as `unsure`, and the line goes on.
+3. An `unsure` or `set_aside` job can be closed by the owner with a function of its own. Closing changes no book.
+4. `hash` of a record covers only the fields that every role may see. Hidden values stay in `record_private`, are copied and restored with their copy, and never reach a hash that staff can read.
+5. `row_version` only goes up, also after a delete and a restore.
+6. For an undo, "later jobs are the same" means the same keys and the same values. Places in the file may move.
+7. Guest sessions have a number of their own, a mark for the first session, and an end time. Invitations are rows with one use and five minutes. Only the first session can end the others.
+8. The name of a device in a receipt is the name on that day.
+
+The next ones come from the save model (`docs/spikes/2f.md`) and from the second review.
+
+9. An old receipt is history. After a gap or a new start the phone asks again before it shows Saved as the state of today. Test it with two phones: `undo_on_one_phone_reaches_the_other`.
+10. A third machine loss sets the job aside even when a good check is ready. The reason says so, and the owner can try again.
+11. An attempt is known by its fence and its number together. Taking over is not a loss by itself. A late loss report for an attempt that is over changes nothing.
+12. An old fence gets "old fence", never a job state. A visitor who asks again with the same request number gets the job as it is now, also when it is `undone`.
+13. `checks` keeps the S3 version number of the exact object it read, next to its hash. The same bytes in a later revision are a new revision.
+14. `add_job` checks the values against the form itself: no unknown key, no key hidden from that role, no empty required box, no value outside the choices, the length, or the letters. When a box's table has no proof, only A to Z, a to z, 0 to 9 and the space are allowed. The page checks the same, but a changed page can send anything.
+15. The machine sends a `job` event only after it has read that state from the database. So no page ever hears `saved` before `publish` is done.
+16. A key is taken only from the connection whose session holds the lease. `mine: true` goes to that connection only.
+17. `publish` compares a restore's `sameAsRev` with the revision that was asked for, and accepts an undo only when its target is an `add`.
+18. A guest shop past its end time publishes nothing. Its open jobs end as `dropped`.
+19. `read_job` answers `null` for a number this shop does not have, also when another shop has it. The phone then sends the job again, which is safe because one number is one job.
+20. An ended sign-in answers 401. The jobs stay on the phone and wait. Every other refusal carries a code, and the phone keeps that job aside with the code, so one bad job never blocks the next.

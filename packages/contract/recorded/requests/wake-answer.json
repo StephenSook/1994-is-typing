@@ -1,0 +1,6 @@
+{
+  "schema": "WakeAnswer",
+  "value": {
+    "state": "starting"
+  }
+}

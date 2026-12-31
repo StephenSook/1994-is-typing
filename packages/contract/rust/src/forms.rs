@@ -40,7 +40,14 @@ pub struct LetterMap {
 }
 impl Checked for LetterMap {
     fn problems(&self) -> Vec<String> {
-        Rules::new().need(!self.table.is_empty(), "a letter table needs a name").sha(&self.table_sha).done()
+        Rules::new()
+            .need(!self.table.is_empty(), "a letter table needs a name")
+            .need(
+                self.proof == LetterProof::None || self.evidence_id.as_ref().is_some_and(|e| !e.is_empty()),
+                "a proven table names its evidence",
+            )
+            .sha(&self.table_sha)
+            .done()
     }
 }
 
@@ -273,7 +280,7 @@ pub enum Key {
 }
 impl Checked for Key {
     fn problems(&self) -> Vec<String> {
-        Rules::new().need(!matches!(self, Key::Text(t) if t.is_empty()), "no text to type").done()
+        Rules::new().need(!matches!(self, Key::Text(t) if t.is_empty() || t.chars().count() > 80), "1 to 80 letters in one press").done()
     }
 }
 
@@ -386,6 +393,7 @@ impl Checked for FormMap {
             .need(!self.boxes.is_empty(), "a map needs boxes")
             .need(!self.end_keys.is_empty(), "a map needs its save key")
             .need(!self.open_row.keys.is_empty(), "a map needs a way to open the row again")
+            .need(self.open_row.by != OpenBy::Column || self.open_row.column.as_ref().is_some_and(|c| !c.is_empty()), "which column")
             .need(!self.expect_title.text.is_empty(), "a map needs the screen's title")
             .sha(&self.screen_print)
             .also(self.text.problems());

@@ -31,6 +31,7 @@ GoogleService-Info.plist
 # node
 node_modules/
 dist/
+dist-*/
 build/
 .turbo/
 *.tsbuildinfo
@@ -81,3 +82,5 @@ machine/state/
 .idea/
 *.swp
 *.log
+/dist/
+apps/web/dist-draft/

@@ -10,7 +10,7 @@
     "text": {
       "input": {
         "table": "cp860",
-        "tableSha": "699d7324c76458276476687748713f868a66fdbabff41b2d9cca79ebe893745b",
+        "tableSha": "cf961b1029250876923555e4c303325a84da68c667b8d7c20ce1a3c583678620",
         "proof": "words",
         "evidenceId": "docs/spikes/letters.md",
         "order": "logical",
@@ -18,7 +18,7 @@
       },
       "screen": {
         "table": "cp860",
-        "tableSha": "699d7324c76458276476687748713f868a66fdbabff41b2d9cca79ebe893745b",
+        "tableSha": "cf961b1029250876923555e4c303325a84da68c667b8d7c20ce1a3c583678620",
         "proof": "words",
         "evidenceId": "docs/spikes/letters.md",
         "order": "logical",
@@ -26,7 +26,7 @@
       },
       "storage": {
         "table": "cp860",
-        "tableSha": "699d7324c76458276476687748713f868a66fdbabff41b2d9cca79ebe893745b",
+        "tableSha": "cf961b1029250876923555e4c303325a84da68c667b8d7c20ce1a3c583678620",
         "proof": "words",
         "evidenceId": "docs/spikes/letters.md",
         "order": "logical",

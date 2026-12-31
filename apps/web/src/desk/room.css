@@ -1,0 +1,60 @@
+.room { position: absolute; inset: 0; overflow: hidden; background: #1d1a16; }
+.room-stage { position: absolute; inset: 0; transform-origin: 0 0; }
+.room-plate { position: absolute; background-size: 100% 100%; }
+.room-plate > *, .room-stage > .slab { position: absolute; }
+.room-banner { width: max-content; transform: rotate(-0.5deg); transform-origin: 0 100%; }
+.room[data-night] .room-banner { filter: brightness(0.45) saturate(0.8); }
+
+/* The glass. A little shade at the edges and one soft light from the window, never over the letters' colours. */
+.room-glass { display: grid; place-items: center; background: #050505; border-radius: 9px / 7px; overflow: hidden; }
+.room-glass::after { content: ''; position: absolute; inset: 0; pointer-events: none; border-radius: inherit; box-shadow: inset 0 0 26px 4px #000, inset 0 0 0 1px rgb(255 255 255 / 0.05); }
+
+.room-keys { pointer-events: none; }
+.room-keys i { position: absolute; inset: 0; background-size: 100% 100%; }
+
+.room-led { width: 9px; height: 7px; margin: -4px 0 0 -4px; border-radius: 1px; pointer-events: none; }
+.room-led[data-on='on'] { background: #6ee7a8; box-shadow: 0 0 7px 1px #6ee7a8; }
+.room-led[data-on='disk'] { opacity: 0; animation: disk 480ms steps(1) both; }
+@keyframes disk { 0%, 40% { opacity: 1; } 20%, 60%, 100% { opacity: 0; } }
+.room-led[data-on='wait'], .room-led[data-on='disk'] { background: #ffb84d; box-shadow: 0 0 7px 1px #ffb84d; }
+
+.room-cat { padding: 0; border: 0; background: none; pointer-events: none; cursor: pointer; }
+.room-cat img { display: block; pointer-events: none; transform: scale(0.88); transform-origin: 58% 42%; }
+/* Only the cat itself takes the pointer, not the air around it. */
+.room-cat::after { content: ''; position: absolute; left: 176px; top: 44px; width: 268px; height: 112px; pointer-events: auto; border-radius: 40px; }
+.room-cat:focus-visible { outline: 0; }
+.room-cat:focus-visible::after { outline: 3px solid #ffd27a; outline-offset: 2px; }
+.room-note { pointer-events: none; }
+
+.room-tapes { display: flex; gap: 6px; margin-left: -2px; }
+.tape { display: grid; place-items: center; min-width: 44px; height: 44px; padding: 0; border: 0; background: none; cursor: pointer; touch-action: manipulation; }
+.tape span { padding: 0 9px; background: linear-gradient(#24456e, #1c3759 55%, #18304f); color: #f4f7fb; font: 650 14px/24px 'Instrument Sans Variable', system-ui, sans-serif; letter-spacing: 0.05em; text-shadow: 0 0 2px #fff6, 0 1px 0 #0b1a2d; box-shadow: 0 1px 0 #4a6b95 inset, 0 1px 2px rgb(40 30 15 / 0.6); }
+.tape:nth-child(odd) span { rotate: -0.6deg; }
+.tape:nth-child(2) span { rotate: 0.7deg; }
+.tape:active span { transform: scale(0.96); }
+.tape[aria-pressed='true'] span { background: linear-gradient(#ffe88a, #f3ce4c); color: #2b2200; text-shadow: 0 1px 0 #fff6; box-shadow: 0 1px 0 #fff3bd inset, 0 0 12px rgb(255 214 90 / 0.45); }
+.tape:focus-visible { outline: 0; }
+.tape:focus-visible span { outline: 3px solid #1f5fd1; outline-offset: 3px; }
+@media (hover: hover) and (pointer: fine) { .tape:hover span { filter: brightness(1.18); } }
+
+/* The phone from today. The room picture already holds its light, its shadow and its reflection. */
+.slab { box-sizing: border-box; padding: 12px; border-radius: 46px; background: #17181a; box-shadow: inset 0 0 0 1.5px #6b6d70, inset 0 0 0 3px #0c0d0e, 0 18px 40px rgb(8 8 10 / 0.35); }
+.slab > .ph { border-radius: 34px; }
+/* The banner on the wall already says it. */
+.room .ph-lead { display: none; }
+
+.ask { z-index: 60; width: 380px; padding: 22px 24px 20px; translate: -50% -50%; background: #fdfdfa; color: #1c1e1b; box-shadow: 0 0 0 2px #12263f, 8px 8px 0 #12263f; font: 400 20px/24px 'Jersey 20', monospace; }
+.ask h2 { margin: 0 0 6px; font-size: 40px; line-height: 40px; font-weight: 400; }
+.ask p { margin: 0 0 18px; }
+.ask div { display: flex; gap: 12px; }
+.ask button { flex: 1; min-height: 44px; border: 0; background: #fdfdfa; color: inherit; font: inherit; cursor: pointer; box-shadow: 0 0 0 2px #12263f; }
+.ask button:active { background: #12263f; color: #fdfdfa; }
+.ask button:focus-visible { outline: 3px solid #1f5fd1; outline-offset: 4px; }
+
+@media (prefers-reduced-motion: reduce) { .room-led[data-on='disk'] { animation: none; } }
+@media (prefers-reduced-motion: no-preference) {
+  .tape span { transition: transform 120ms cubic-bezier(0.23, 1, 0.32, 1); }
+  .room-plate { transition: background-image 300ms ease; }
+  .room-note { transform-origin: 40% 6%; transition: transform 700ms cubic-bezier(0.5, 0, 0.9, 0.5), opacity 120ms 620ms linear; }
+}
+.room-note[data-fell] { transform: translate(18px, 330px) rotate(64deg); opacity: 0; }
