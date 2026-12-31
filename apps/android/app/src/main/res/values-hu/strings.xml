@@ -142,6 +142,7 @@
     <string name="scanWrong">Ez az alvázszám nem stimmel. Olvasd be újra.</string>
     <string name="sendLater">Ha lesz kapcsolat, a telefon elküldi.</string>
     <string name="sent">A telefon küldte</string>
+    <string name="sentNoAnswer">Elküldve, még nincs válasz</string>
     <string name="setAsideHint">Nem próbáljuk tovább. A következő bejegyzés jön.</string>
     <string name="set_aside">Félretéve</string>
     <string name="settings">Beállítások</string>
@@ -171,6 +172,7 @@
     <string name="waiting_on_phone">Ezen a telefonon vár (%1$s)</string>
     <string name="waits">A bejegyzése vár.</string>
     <string name="windowProgram">Régi program</string>
+    <string name="wordsElsewhere">Ezek a szavak nem ennek a boltnak szóltak.</string>
     <string name="writeNow">Már írhat.</string>
     <string name="wrote">%1$s így írta</string>
     <string name="yes">Igen</string>

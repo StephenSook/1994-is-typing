@@ -17,6 +17,7 @@ import typing1994.contract.RecordRow
 import typing1994.logic.Found
 import typing1994.logic.Link
 import typing1994.logic.Reader
+import typing1994.contract.JobState
 import typing1994.logic.Stake
 
 /** What the open form owes the person, on the real file. The rest of the seven promises is in PromiseTest of core. */
@@ -60,7 +61,7 @@ class PromiseAppTest {
         join()
         phone.open(found)
         assertNull(phone.draft.row)
-        assertEquals(Trouble.Failed, phone.trouble)
+        assertEquals(Trouble.Elsewhere, phone.trouble)
     }
 
     @Test fun `the same words under a new number only after the shop was asked and the person saw the warning`() {
@@ -77,6 +78,75 @@ class PromiseAppTest {
         day.rest()
         assertEquals(2, now.mine.size)
         assertFalse(phone.mayDouble)
+    }
+
+    /** What the machine says about a job, as the shop has it too. */
+    private fun settle(id: String, end: ModelShop.End) {
+        do { val said = day.here!!.step(end); said.forEach(day::news) } while (said.none { it.id == id && it.state != JobState.Typing && it.state != JobState.Checking })
+        day.rest()
+    }
+    private fun entry(id: String) = now.mine.first { it.id == id }
+    private fun askedAgain() {
+        val before = now.mine.size
+        day.saving = Wish("ANN", now.shopId, JobKind.Add)
+        repeat(2) {
+            assertFalse(phone.save(Reader())); day.rest()
+            assertTrue("a second tap on Save is no yes", phone.doubt && phone.shown == null)
+            assertEquals(before, now.mine.size)
+        }
+    }
+
+    @Test fun `refused words that are taken up a second time ask first`() {
+        val first = save()
+        settle(first, ModelShop.End.Refused)
+        phone.show(first); day.rest()
+        phone.changeIt(entry(first))
+        day.saving = Wish("ANN", now.shopId, JobKind.Add)
+        assertTrue("the control: once is no question", phone.save(Reader()))
+        val second = phone.shown!!
+        day.wishes[second] = day.saving!!
+        day.rest()
+        assertEquals("the old entry knows the new number", listOf(second), entry(first).heirs)
+        settle(second, ModelShop.End.Saved)
+        // The refused one still stands in the list, and its words are in the book by now.
+        phone.show(first); day.rest()
+        phone.changeIt(entry(first))
+        askedAgain()
+        phone.change("name", "ANNA"); phone.change("name", "ANN")
+        assertFalse("the question was about the words that stood there", phone.doubt)
+        // It holds after the app was closed too.
+        assertTrue(phone.hold())
+        day.stop(); day.start(); day.rest()
+        askedAgain()
+        day.warned["ANN"] = 1
+        assertTrue(phone.saveTwice(Reader()))
+        day.wishes[phone.shown!!] = day.saving!!
+        day.rest()
+        assertEquals(3, now.mine.size)
+    }
+
+    @Test fun `words that went out under two numbers ask about both, also in the next shop`() {
+        val first = save()
+        settle(first, ModelShop.End.Unsure)
+        phone.tryAgain(entry(first)); day.rest()
+        assertTrue(phone.mayDouble)
+        day.warned["ANN"] = 1
+        day.saving = day.wishes.getValue(first)
+        phone.typeTwice(entry(first))
+        val second = phone.shown!!
+        day.wishes[second] = day.saving!!
+        day.rest()
+        settle(second, ModelShop.End.Refused)
+        phone.show(second); day.rest()
+        phone.changeIt(entry(second))
+        askedAgain()
+        day.here!!.end(); day.cut(); day.time(1)
+        assertFalse(phone.save(Reader())); day.rest()
+        val goes = phone.wouldLose!!
+        day.wishes.clear()
+        phone.lose(goes, taking = true); day.rest()
+        assertEquals("ANN", phone.draft.values["name"])
+        askedAgain()
     }
 
     @Test fun `a full phone says that it cannot keep the draft, and goes on showing it`() {

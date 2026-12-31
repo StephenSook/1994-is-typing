@@ -146,6 +146,7 @@
     <string name="scanWrong">Ten numer nadwozia się nie zgadza. Zeskanuj go jeszcze raz.</string>
     <string name="sendLater">Telefon wyśle po odzyskaniu połączenia.</string>
     <string name="sent">Telefon wysłał</string>
+    <string name="sentNoAnswer">Wysłane, jeszcze bez odpowiedzi</string>
     <string name="setAsideHint">Przestaliśmy próbować. Następny wpis idzie dalej.</string>
     <string name="set_aside">Odłożono</string>
     <string name="settings">Ustawienia</string>
@@ -179,6 +180,7 @@
     <string name="waiting_on_phone">Czeka na tym telefonie (%1$s)</string>
     <string name="waits">Twój wpis czeka.</string>
     <string name="windowProgram">Stary program</string>
+    <string name="wordsElsewhere">Te słowa nie były pisane dla tego sklepu.</string>
     <string name="writeNow">Możesz już pisać.</string>
     <string name="wrote">%1$s napisał</string>
     <string name="yes">Tak</string>

@@ -110,7 +110,7 @@ fun Answer(now: Now, entry: Mine, told: Told, fields: List<Field>, scrolls: Bool
             }
             if (say == Say.Saved) job?.receipt?.let { Proof(it, entry) }
             if (say == Say.Unsure && entry.noted != null) Say(words.t(R.string.noted), Type.label)
-            phone.trouble?.let { Say(words.t(if (it == Trouble.Full) R.string.phoneFull else R.string.didNotWork), Type.label, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, look.stop) }
+            phone.trouble?.let { Say(words.t(sayOf(it)), Type.label, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, look.stop) }
             Next(now, entry, told, onGo)
         }
     }
@@ -169,6 +169,8 @@ private fun Twice(entry: Mine) {
         SecondButton(words.t(R.string.buttonTwice), side, colour = LocalLook.current.stop) { phone.typeTwice(entry) }
     }
 }
+
+private fun sayOf(trouble: Trouble) = when (trouble) { Trouble.Full -> R.string.phoneFull; Trouble.Failed -> R.string.didNotWork; Trouble.Elsewhere -> R.string.wordsElsewhere }
 
 /** An entry that the person did not want to send to the shop of somebody else. It stays until they send it or throw it away. */
 @Composable
@@ -298,6 +300,12 @@ fun NoteLine(now: Now, form: Form) {
     val phone = parts.phone
     val offline = now.phone.offline
     val trouble = phone.trouble
+    if (phone.doubt && trouble == null) return Column(Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }, Arrangement.spacedBy(4.dp), Alignment.CenterHorizontally) {
+        Say(words.t(R.string.twiceAsk), Type.button, colour = look.warn)
+        // A change that is written twice makes no second record.
+        if (phone.draft.row == null) Say(words.t(R.string.twiceHint), Type.label)
+        QuietButton(words.t(R.string.buttonTwice)) { phone.saveTwice(words.reader) }
+    }
     if (now.link == Link.Ended && trouble == null) {
         Say(words.t(R.string.droppedHint), Type.label, colour = look.warn)
         return Again(now)
@@ -305,7 +313,7 @@ fun NoteLine(now: Now, form: Form) {
     var act: Pair<String, () -> Unit>? = null
     var warn = false
     val text: String? = when {
-        trouble != null -> words.t(if (trouble == Trouble.Full) R.string.phoneFull else R.string.didNotWork).also { warn = true }
+        trouble != null -> words.t(sayOf(trouble)).also { warn = true }
         phone.ask.same -> words.t(R.string.noChange)
         now.waiting > 0 && (offline || now.link != Link.Open) -> words.t(R.string.waiting_on_phone, now.waiting) + ". " + words.t(R.string.ifLost)
         offline -> words.t(R.string.offline) + ". " + words.t(R.string.offlineHint)

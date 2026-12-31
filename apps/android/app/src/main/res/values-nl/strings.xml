@@ -142,6 +142,7 @@
     <string name="scanWrong">Dit chassisnummer klopt niet. Scan het nog eens.</string>
     <string name="sendLater">Verzending zodra er weer verbinding is.</string>
     <string name="sent">Telefoon stuurde</string>
+    <string name="sentNoAnswer">Verstuurd, nog geen antwoord</string>
     <string name="setAsideHint">We zijn gestopt. De volgende invoer gaat door.</string>
     <string name="set_aside">Apart gezet</string>
     <string name="settings">Instellingen</string>
@@ -171,6 +172,7 @@
     <string name="waiting_on_phone">Wacht op deze telefoon (%1$s)</string>
     <string name="waits">Je invoer wacht.</string>
     <string name="windowProgram">Oud programma</string>
+    <string name="wordsElsewhere">Deze woorden waren niet voor deze winkel.</string>
     <string name="writeNow">Je kunt al schrijven.</string>
     <string name="wrote">%1$s schreef</string>
     <string name="yes">Ja</string>

@@ -142,6 +142,7 @@
     <string name="scanWrong">Bu şasi numarası tutmuyor. Lütfen yeniden tarayın.</string>
     <string name="sendLater">Bağlantı gelince gönderilir.</string>
     <string name="sent">Telefonun gönderdiği</string>
+    <string name="sentNoAnswer">Gönderildi, henüz yanıt yok</string>
     <string name="setAsideHint">Denemeyi bıraktık. Sıradaki kayıt devam ediyor.</string>
     <string name="set_aside">Ayrıldı</string>
     <string name="settings">Ayarlar</string>
@@ -171,6 +172,7 @@
     <string name="waiting_on_phone">Bu telefonda bekleyenler (%1$s)</string>
     <string name="waits">Kaydınız bekliyor.</string>
     <string name="windowProgram">Eski program</string>
+    <string name="wordsElsewhere">Bu sözler bu dükkân için yazılmadı.</string>
     <string name="writeNow">Şimdi yazabilirsiniz.</string>
     <string name="wrote">%1$s böyle yazdı</string>
     <string name="yes">Evet</string>

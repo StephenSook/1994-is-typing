@@ -142,6 +142,7 @@
     <string name="scanWrong">این شماره شاسی درست نیست. دوباره اسکن کنید.</string>
     <string name="sendLater">با وصل شدن اینترنت ارسال می‌شود.</string>
     <string name="sent">گوشی فرستاد</string>
+    <string name="sentNoAnswer">فرستاده شد، هنوز پاسخی نیست</string>
     <string name="setAsideHint">دیگر تلاش نکردیم. ثبت بعدی ادامه دارد.</string>
     <string name="set_aside">کنار گذاشته شد</string>
     <string name="settings">تنظیمات</string>
@@ -171,6 +172,7 @@
     <string name="waiting_on_phone">در انتظار ارسال روی این گوشی (%1$s)</string>
     <string name="waits">ثبت شما منتظر است.</string>
     <string name="windowProgram">برنامه قدیمی</string>
+    <string name="wordsElsewhere">این نوشته برای این مغازه نبود.</string>
     <string name="writeNow">همین حالا می‌توانید بنویسید.</string>
     <string name="wrote">%1$s نوشت</string>
     <string name="yes">بله</string>

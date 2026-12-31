@@ -144,6 +144,7 @@
     <string name="scanWrong">Este número de chassi não confere. Leia de novo.</string>
     <string name="sendLater">O envio é automático quando a conexão voltar.</string>
     <string name="sent">O celular enviou</string>
+    <string name="sentNoAnswer">Enviado, ainda sem resposta</string>
     <string name="setAsideHint">Paramos de tentar. O próximo registro continua.</string>
     <string name="set_aside">De lado por enquanto</string>
     <string name="settings">Configurações</string>
@@ -175,6 +176,7 @@
     <string name="waiting_on_phone">Neste celular, aguardando envio (%1$s)</string>
     <string name="waits">Seu registro espera.</string>
     <string name="windowProgram">Programa antigo</string>
+    <string name="wordsElsewhere">Estas palavras não eram para esta loja.</string>
     <string name="writeNow">Você já pode escrever.</string>
     <string name="wrote">%1$s escreveu</string>
     <string name="yes">Sim</string>

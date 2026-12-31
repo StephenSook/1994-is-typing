@@ -144,6 +144,7 @@
     <string name="scanWrong">Овај број шасије није исправан. Скенирајте га поново.</string>
     <string name="sendLater">Слање чим се веза врати.</string>
     <string name="sent">Телефон је послао</string>
+    <string name="sentNoAnswer">Послато, још нема одговора</string>
     <string name="setAsideHint">Престали смо да покушавамо. Иде следећи унос.</string>
     <string name="set_aside">Остављено по страни</string>
     <string name="settings">Подешавања</string>
@@ -175,6 +176,7 @@
     <string name="waiting_on_phone">Чека на телефону (%1$s)</string>
     <string name="waits">Ваш унос чека.</string>
     <string name="windowProgram">Стари програм</string>
+    <string name="wordsElsewhere">Ове речи нису писане за ову радњу.</string>
     <string name="writeNow">Већ можете да пишете.</string>
     <string name="wrote">%1$s је написао</string>
     <string name="yes">Да</string>

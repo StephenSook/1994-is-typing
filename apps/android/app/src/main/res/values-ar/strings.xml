@@ -150,6 +150,7 @@
     <string name="scanWrong">رقم الهيكل هذا غير صحيح. امسحه مرة أخرى.</string>
     <string name="sendLater">سيُرسل عند عودة الاتصال.</string>
     <string name="sent">أرسل الهاتف</string>
+    <string name="sentNoAnswer">أُرسل، ولا رد بعد</string>
     <string name="setAsideHint">توقفنا عن المحاولة. الإدخال التالي مستمر.</string>
     <string name="set_aside">وُضع جانبًا</string>
     <string name="settings">الإعدادات</string>
@@ -187,6 +188,7 @@
     <string name="waiting_on_phone">بانتظار الإرسال من هذا الهاتف (%1$s)</string>
     <string name="waits">إدخالك ينتظر.</string>
     <string name="windowProgram">البرنامج القديم</string>
+    <string name="wordsElsewhere">لم تُكتب هذه الكلمات لهذا المتجر.</string>
     <string name="writeNow">يمكنك الكتابة الآن.</string>
     <string name="wrote">كتب %1$s</string>
     <string name="yes">نعم</string>

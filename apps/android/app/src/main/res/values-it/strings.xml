@@ -144,6 +144,7 @@
     <string name="scanWrong">Questo numero di telaio non torna. Scansionalo di nuovo.</string>
     <string name="sendLater">Invio automatico al ritorno della connessione.</string>
     <string name="sent">Inviato dal telefono</string>
+    <string name="sentNoAnswer">Inviato, ancora nessuna risposta</string>
     <string name="setAsideHint">Abbiamo smesso di provare. Tocca alla prossima voce.</string>
     <string name="set_aside">Messo da parte</string>
     <string name="settings">Impostazioni</string>
@@ -175,6 +176,7 @@
     <string name="waiting_on_phone">In attesa sul telefono (%1$s)</string>
     <string name="waits">La tua voce aspetta.</string>
     <string name="windowProgram">Vecchio programma</string>
+    <string name="wordsElsewhere">Queste parole non erano per questo negozio.</string>
     <string name="writeNow">Puoi già scrivere.</string>
     <string name="wrote">%1$s ha scritto</string>
     <string name="yes">Sì</string>

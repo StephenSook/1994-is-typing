@@ -420,7 +420,7 @@ class LineTest {
         val now = line.news.value.mine.first()
         assertEquals(id, now.id)
         assertEquals(1L, now.row?.rowVersion)
-        assertTrue(runCatching { line.keepMine(old.copy(row = EditsRow("99", 1, "0".repeat(64)))) }.isFailure)
+        assertTrue(runCatching { line.keepMine(old.copy(id = UUID.randomUUID().toString(), row = EditsRow("99", 1, "0".repeat(64)))) }.isFailure)
     }
 
     @Test fun `joining takes the other shop and its line`() = runTest {

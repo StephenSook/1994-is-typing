@@ -32,6 +32,9 @@ import typing1994.contract.*
     val replaces: String? = null,
     /** The entry that this one takes back or insists on. So a second tap finds the first try, also under another number. */
     val over: String? = null,
+    /** The first entry with these words, and every number under which they may be in a book. Set when they were taken up again. */
+    val kin: String? = null,
+    val heirs: List<String>? = null,
 ) {
     /** Some shop spoke about it. */
     val known get() = last != null || taken
@@ -50,7 +53,7 @@ fun bodyOf(e: Mine, shopId: String, deviceId: String) = Job(
     formId = e.formId, formVersion = e.formVersion, values = e.send, editsRow = e.row,
 )
 
-@Serializable data class DraftEntry(val values: Vals = emptyMap(), val row: RecordRow? = null, val unsure: Set<String> = emptySet(), /** The shop where the record is, or where these words were written. Null = there was none. */ val shopId: String? = null, /** The refused entry whose words these were. */ val replaces: String? = null) {
+@Serializable data class DraftEntry(val values: Vals = emptyMap(), val row: RecordRow? = null, val unsure: Set<String> = emptySet(), /** The shop where the record is, or where these words were written. Null = there was none. */ val shopId: String? = null, /** The refused entry whose words these were. */ val replaces: String? = null, /** Set when these words were in an entry before. */ val origin: Origin? = null) {
     val isEmpty get() = row == null && values.values.none { it.isNotEmpty() }
 }
 

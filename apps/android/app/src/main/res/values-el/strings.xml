@@ -142,6 +142,7 @@
     <string name="scanWrong">Αυτός ο αριθμός πλαισίου δεν βγαίνει σωστός. Σαρώστε τον ξανά.</string>
     <string name="sendLater">Αυτόματη αποστολή μόλις επανέλθει η σύνδεση.</string>
     <string name="sent">Έστειλε το κινητό</string>
+    <string name="sentNoAnswer">Στάλθηκε, δεν ήρθε απάντηση ακόμα</string>
     <string name="setAsideHint">Σταματήσαμε να προσπαθούμε. Συνεχίζει η επόμενη.</string>
     <string name="set_aside">Στην άκρη</string>
     <string name="settings">Ρυθμίσεις</string>
@@ -171,6 +172,7 @@
     <string name="waiting_on_phone">Σε αναμονή στο κινητό (%1$s)</string>
     <string name="waits">Η εγγραφή σας περιμένει.</string>
     <string name="windowProgram">Παλιό πρόγραμμα</string>
+    <string name="wordsElsewhere">Αυτά δεν γράφτηκαν για αυτό το μαγαζί.</string>
     <string name="writeNow">Μπορείτε ήδη να γράψετε.</string>
     <string name="wrote">%1$s έγραψε</string>
     <string name="yes">Ναι</string>

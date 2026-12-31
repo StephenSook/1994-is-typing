@@ -24,6 +24,7 @@ import typing1994.logic.Link
 import typing1994.logic.Mine
 import typing1994.logic.NoRoom
 import typing1994.logic.Now
+import typing1994.logic.Origin
 import typing1994.logic.Program
 import typing1994.logic.Reader
 import typing1994.logic.Same
@@ -32,11 +33,13 @@ import typing1994.logic.Stake
 import typing1994.logic.WouldLose
 import typing1994.logic.checkAll
 import typing1994.logic.fieldsFor
+import typing1994.logic.mayBeIn
 import typing1994.logic.missing
+import typing1994.logic.originOf
 import typing1994.logic.paste
 import typing1994.logic.ready
 
-enum class Trouble { Full, Failed }
+enum class Trouble { Full, Failed, /** These words are of another shop. */ Elsewhere }
 /** The box that needs the person after a tap on Save. n changes with each tap, so the keyboard goes there again. */
 data class Ask(val key: String? = null, val same: Boolean = false, val n: Int = 0)
 
@@ -62,6 +65,8 @@ class PhoneModel(val line: Line, val form: Form, val program: Program, private v
     var wouldLose by mutableStateOf<Leaving?>(null)
     /** The shop knows the number of the entry on the screen. Its words under a new number can stand in the book twice, so the person is asked. */
     var mayDouble by mutableStateOf(false)
+    /** Save was tapped on words that may be in already. Only saveTwice goes on, another tap on Save is no yes. */
+    var doubt by mutableStateOf(false); private set
     private val numbers = JobNumbers(newId)
     /** True while the disk holds a draft too. */
     private var stored = false
@@ -106,14 +111,24 @@ class PhoneModel(val line: Line, val form: Form, val program: Program, private v
     fun change(key: String, value: String) {
         draft = begun().let { it.copy(values = it.values + (key to value), unsure = it.unsure - key) }
         if (ask.key == key || ask.same) ask = Ask(n = ask.n)
+        doubt = false
     }
 
     /** True when an entry went out. */
-    fun save(reader: Reader): Boolean {
+    fun save(reader: Reader): Boolean = save(reader, sure = false)
+    /** The person read that there may be two. */
+    fun saveTwice(reader: Reader): Boolean = doubt && save(reader, sure = true)
+    private fun save(reader: Reader, sure: Boolean): Boolean {
+        doubt = false
         // These words were written for a shop that is over. The person says whether they come along, before they go anywhere.
         if (over && draft.shopId != null) { openShop(); return false }
         return when (val next = ready(draft, form, fields, checkAll(draft, form, fields, reader), numbers.save(), program.fixed)) {
-            is Go -> post(next.entry)
+            is Go -> {
+                val origin = draft.origin ?: return post(next.entry)
+                val rest = line.news.value.mayBeIn(origin).filter { it != next.entry.id }
+                if (rest.isNotEmpty() && !sure) { doubt = true; ask = Ask(n = ask.n + 1); return false }
+                post(next.entry.copy(kin = origin.kin, heirs = rest + next.entry.id))
+            }
             is Fix -> { ask = Ask(key = next.key, n = ask.n + 1); false }
             Same -> { ask = Ask(same = true, n = ask.n + 1); false }
         }
@@ -122,7 +137,7 @@ class PhoneModel(val line: Line, val form: Form, val program: Program, private v
     /** False when a box that the old program needs is empty, or when the entry could not be kept. Then the form stays as it is and says so. */
     private fun post(entry: Mine): Boolean {
         missing(entry, form, program)?.let { ask = Ask(key = it, n = ask.n + 1); return false }
-        val kept = try { line.post(entry) } catch (_: IllegalStateException) { trouble = Trouble.Failed; return false }
+        val kept = try { line.post(entry) } catch (_: IllegalStateException) { trouble = if (entry.shopId != null && entry.shopId != line.shopId) Trouble.Elsewhere else Trouble.Failed; return false }
         if (!kept) { trouble = Trouble.Full; return false }
         // The draft went away with the same write. The form keeps nothing of it, so other words can never go under its number.
         stored = false
@@ -139,6 +154,7 @@ class PhoneModel(val line: Line, val form: Form, val program: Program, private v
         trouble = null
         unused = null
         mayDouble = false
+        doubt = false
         ask = Ask(n = ask.n)
         if (stored) hold()
     }
@@ -146,7 +162,7 @@ class PhoneModel(val line: Line, val form: Form, val program: Program, private v
     /** Back to the form. Words that were not saved yet are still in it. */
     fun another() { if (shown != null && !draft.isEmpty) { shown = null; trouble = null; mayDouble = false } else fresh() }
     /** Not into another shop than the one where it was found. */
-    fun open(found: Found) { if (found.shopId == line.shopId && !over) fresh(DraftEntry(found.row.values, found.row, shopId = found.shopId)) else trouble = Trouble.Failed }
+    fun open(found: Found) { if (found.shopId == line.shopId && !over) fresh(DraftEntry(found.row.values, found.row, shopId = found.shopId)) else trouble = if (over) Trouble.Failed else Trouble.Elsewhere }
 
     fun show(id: String) {
         shown = id
@@ -161,8 +177,10 @@ class PhoneModel(val line: Line, val form: Form, val program: Program, private v
      */
     fun changeIt(entry: Mine) {
         if (!entry.mayChange || !line.news.value.surelyOver(entry.id)) return
-        val row: EditsRow = entry.row ?: return fresh(DraftEntry(entry.values, shopId = if (over) null else line.shopId, replaces = entry.id))
-        fun open(record: RecordRow) = fresh(DraftEntry(record.values + entry.values, record, shopId = entry.shopId, replaces = entry.id))
+        // This one is surely not in, and it goes off the list when the next one is kept.
+        val origin = originOf(entry).let { o -> Origin(o.kin, line.news.value.mayBeIn(o.copy(heirs = o.heirs - entry.id))) }
+        val row: EditsRow = entry.row ?: return fresh(DraftEntry(entry.values, shopId = if (over) null else line.shopId, replaces = entry.id, origin = origin))
+        fun open(record: RecordRow) = fresh(DraftEntry(record.values + entry.values, record, shopId = entry.shopId, replaces = entry.id, origin = origin))
         entry.record?.let { return open(it) }
         launch { l -> open(checkNotNull(l.find(row.key).find { it.row.key == row.key }).row.copy(rowVersion = row.rowVersion, hash = row.seenHash)) }
     }
@@ -176,7 +194,8 @@ class PhoneModel(val line: Line, val form: Form, val program: Program, private v
     fun tryAgain(entry: Mine) {
         if (!entry.mayChange) return
         launch { l ->
-            if (!l.isThere(entry.id)) again(entry)
+            // The shop may not know this number, while the same words went out under another one too.
+            if (!l.isThere(entry.id)) { if (l.news.value.mayBeIn(originOf(entry)).all { it == entry.id }) again(entry) else if (shown == entry.id) mayDouble = true }
             // The answer can have settled it. Then there is nothing to try again.
             else if (shown == entry.id && isOpen(entry.id)) mayDouble = true
         }
@@ -192,12 +211,13 @@ class PhoneModel(val line: Line, val form: Form, val program: Program, private v
         if (shown != entry.id) return
         // Written by an older app that did not ask for a box that 1994 needs. So the words go into the form, with that box asking.
         missing(entry, form, program)?.let { key ->
-            fresh(DraftEntry(entry.record?.values.orEmpty() + entry.values, entry.record, shopId = entry.shopId))
+            fresh(DraftEntry(entry.record?.values.orEmpty() + entry.values, entry.record, shopId = entry.shopId, origin = originOf(entry)))
             ask = Ask(key = key, n = ask.n + 1)
             return
         }
         numbers.start()
-        post(entry.copy(id = numbers.save(), noted = null, taken = false, last = null, lastAt = null, replaces = null, over = null))
+        val (id, origin) = numbers.save() to originOf(entry)
+        post(entry.copy(id = id, noted = null, taken = false, last = null, lastAt = null, replaces = null, over = null, kin = origin.kin, heirs = line.news.value.mayBeIn(origin) + id))
     }
 
     /** A shop of one's own. When something of the shop before would go away, nothing happens until the person has seen what. */
@@ -239,5 +259,6 @@ class PhoneModel(val line: Line, val form: Form, val program: Program, private v
         val filled = found.boxes.filterValues { it.value.isNotEmpty() }
         draft = begun().let { it.copy(values = it.values + filled.mapValues { box -> box.value.value }, unsure = filled.filterValues { box -> box.confidence != Confidence.Sure }.keys) }
         unused = found.unused
+        doubt = false
     }
 }

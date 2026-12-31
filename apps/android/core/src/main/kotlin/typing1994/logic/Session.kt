@@ -136,7 +136,8 @@ class Session(private val keep: Keep, private val safe: Safe, private val now: (
 
     /**
      * Kept on this phone before anything goes out. The draft with the same words goes away in the same step, or it would come back as a second
-     * entry. The refused one whose words these were makes room, but never one that can have reached the shop.
+     * entry. The refused one whose words these were makes room, but never one that can have reached the shop. Every entry with these words
+     * learns the new number in this step too, so before that number goes out.
      */
     fun keep(entry: Mine) = keep.step {
         var (waiting, mine) = waiting() to mine()
@@ -150,7 +151,9 @@ class Session(private val keep: Keep, private val safe: Safe, private val now: (
                 store?.forget(old)
             }
         }
-        lists(waiting.filter { it.id != entry.id } + entry, mine.with(entry))
+        val family = entry.kin?.let { kin -> mine.family(kin).map { it.id } }.orEmpty().toSet()
+        fun List<Mine>.told() = map { if (it.id in family) it.copy(kin = entry.kin, heirs = entry.heirs) else it }
+        lists(waiting.filter { it.id != entry.id }.told() + entry, mine.told().with(entry))
         put(mapOf("held" to json(Held.serializer(), Held(shown = entry.id))))
     }
 

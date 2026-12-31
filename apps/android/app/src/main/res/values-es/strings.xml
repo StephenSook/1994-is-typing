@@ -144,6 +144,7 @@
     <string name="scanWrong">Este número de bastidor no cuadra. Escanéalo otra vez.</string>
     <string name="sendLater">Se enviará al volver la conexión.</string>
     <string name="sent">El teléfono envió</string>
+    <string name="sentNoAnswer">Enviado, aún sin respuesta</string>
     <string name="setAsideHint">Dejamos de intentarlo. Sigue el próximo registro.</string>
     <string name="set_aside">Apartado</string>
     <string name="settings">Ajustes</string>
@@ -175,6 +176,7 @@
     <string name="waiting_on_phone">Pendientes en este teléfono (%1$s)</string>
     <string name="waits">Tu registro espera.</string>
     <string name="windowProgram">Programa antiguo</string>
+    <string name="wordsElsewhere">Estas palabras no se escribieron para esta tienda.</string>
     <string name="writeNow">Ya puedes escribir.</string>
     <string name="wrote">%1$s escribió</string>
     <string name="yes">Sí</string>

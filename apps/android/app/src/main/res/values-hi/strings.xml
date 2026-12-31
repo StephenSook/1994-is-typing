@@ -142,6 +142,7 @@
     <string name="scanWrong">यह चेसिस नंबर सही नहीं बैठता। फिर से स्कैन करें।</string>
     <string name="sendLater">कनेक्शन आते ही भेज दिया जाएगा।</string>
     <string name="sent">फ़ोन ने भेजा</string>
+    <string name="sentNoAnswer">भेजा गया, अभी जवाब नहीं आया</string>
     <string name="setAsideHint">हमने कोशिश रोक दी। अगली प्रविष्टि आगे बढ़ती है।</string>
     <string name="set_aside">अलग रखा गया</string>
     <string name="settings">सेटिंग</string>
@@ -171,6 +172,7 @@
     <string name="waiting_on_phone">इस फ़ोन पर भेजने के लिए बाकी (%1$s)</string>
     <string name="waits">आपकी प्रविष्टि इंतज़ार में है।</string>
     <string name="windowProgram">पुराना प्रोग्राम</string>
+    <string name="wordsElsewhere">ये शब्द इस दुकान के लिए नहीं लिखे गए थे।</string>
     <string name="writeNow">आप अभी लिख सकते हैं।</string>
     <string name="wrote">%1$s ने लिखा</string>
     <string name="yes">हाँ</string>

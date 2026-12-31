@@ -142,6 +142,7 @@
     <string name="scanWrong">Този номер на рама не излиза. Сканирайте го отново.</string>
     <string name="sendLater">Ще се изпрати при възстановяване на връзката.</string>
     <string name="sent">Телефонът изпрати</string>
+    <string name="sentNoAnswer">Изпратено, още няма отговор</string>
     <string name="setAsideHint">Спряхме да опитваме. Продължава следващият запис.</string>
     <string name="set_aside">Отложено</string>
     <string name="settings">Настройки</string>
@@ -171,6 +172,7 @@
     <string name="waiting_on_phone">Изчакват на телефона (%1$s)</string>
     <string name="waits">Вашият запис чака.</string>
     <string name="windowProgram">Стара програма</string>
+    <string name="wordsElsewhere">Тези думи не са писани за този магазин.</string>
     <string name="writeNow">Вече можете да пишете.</string>
     <string name="wrote">%1$s написа</string>
     <string name="yes">Да</string>

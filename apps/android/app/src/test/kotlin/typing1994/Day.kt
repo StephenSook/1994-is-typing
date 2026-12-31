@@ -155,8 +155,11 @@ class Day(private val context: Context, val seed: Long, private val talk: Boolea
 
     // ---------- what reaches the phone ----------
 
+    /** The shop said no to these, and the phone heard it, also when it could not write that down before it died. */
+    private val heardNo = mutableSetOf<String>()
     private fun hear(job: JobInSnapshot) {
         told[job.id] = maxOf(told[job.id] ?: 0, job.stateVersion)
+        if (job.state == JobState.Refused) heardNo += job.id
         if (full) soft += job.id else { soft -= job.id; vague -= job.id }
     }
     /** On the open line. A phone that is dead or off hears nothing. */
@@ -260,7 +263,7 @@ class Day(private val context: Context, val seed: Long, private val talk: Boolea
                 previews[preview.previewId] = target
                 Answer(200, Contract.json.encodeToString(UndoPreview.serializer(), preview))
             }
-            "request_undo" -> previews[text("preview_id")].let { target -> if (how == Bad.Refused || target == null) saidNo(text("request_id")) else saidOf(shop.undo(text("request_id"), target)) }
+            "request_undo" -> previews[text("preview_id")].let { target -> if (how == Bad.Refused || target == null) saidNo(text("request_id")).also { out -= text("request_id") /* A clear no to the first try: it is not there. */ } else saidOf(shop.undo(text("request_id"), target)) }
             else -> Answer(400, "{}")
         }
     }
@@ -328,7 +331,7 @@ class Day(private val context: Context, val seed: Long, private val talk: Boolea
         if (stake.refused > open.count { it in refused }) fail("F an entry counts as refused that nobody refused")
         // Two records for one wish only after a warning.
         // One that the shop refused is no record, and when the phone has heard so its words may go again under a new number.
-        fun gone(job: JobInSnapshot) = job.state == JobState.Refused && (told[job.id] ?: 0) >= job.stateVersion
+        fun gone(job: JobInSnapshot) = job.state == JobState.Refused && job.id in heardNo
         for ((name, works) in shops.values.flatMap { it.work.values }.filter { it.job.kind == JobKind.Add && !gone(it.job) }.groupBy { it.send["name"] }) if (works.size > 1 + (warned[name] ?: 0)) fail("C two records for one entry without a warning")
         // The words in the form are of this shop, or of none.
         phone.draft.values["name"]?.let { name -> if (phone.shown == null && words[name] != null && words[name] != now.shopId && now.link != Link.Ended) fail("E words of another shop are in the form") }

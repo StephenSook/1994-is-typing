@@ -7,6 +7,8 @@ package typing1994
 
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -40,7 +42,7 @@ class RandomTest {
         assertTrue(sum + bad.map { (what, seeds) -> "\n$what: ${seeds.size} runs, seeds ${seeds.take(12)}" }.joinToString(""), bad.isEmpty())
         // A walk that never gets anywhere would find nothing either.
         assertTrue(steps >= runs * 25)
-        if (runs >= 60) for (what in listOf("saved", "join", "kill in a write", "lost answer", "full", "undone", "wrong receipt", "older snapshot", "asked before a second one", "draft came back"))
+        if (runs >= 60) for (what in listOf("saved", "join", "kill in a write", "lost answer", "full", "undone", "wrong receipt", "older snapshot", "asked before a second one", "old words asked first", "draft came back"))
             assertTrue("never happened: $what", (seen[what] ?: 0) > 0)
     }
 }
@@ -151,6 +153,7 @@ private class Walk(val day: Day) {
         phone.change("state", "SP")
     }
     private fun save() {
+        if (dice.chance(40)) day.news.mine.find { it.mayChange && day.news.surelyOver(it.id) }?.let { return again(it.id) }
         light()
         if (phone.shown != null || phone.draft.isEmpty) {
             val row = if (dice.chance(25)) dice.one(day.here?.rows.orEmpty()) else null
@@ -168,7 +171,16 @@ private class Walk(val day: Day) {
         replacing = replaces
         day.saving = Wish(name, day.words[name] ?: if (over()) null else day.session.shop()?.shopId, if (edit) JobKind.Edit else JobKind.Add)
         day.say("save $name ${if (edit) "a change " else ""}for ${day.saving!!.shop?.take(4) ?: "no shop"}")
-        val good = day.tap { phone.save(Reader()) } ?: return
+        var good = day.tap { phone.save(Reader()) } ?: return
+        if (phone.doubt) {
+            day.saw("old words asked first")
+            if (dice.chance(30)) day.tap { phone.save(Reader()) } ?: return
+            if (!phone.doubt || phone.shown != null) day.fail("C a second tap on Save was taken for a yes")
+            if (dice.chance(70)) {
+                day.warned[name] = (day.warned[name] ?: 0) + 1
+                good = day.tap { phone.saveTwice(Reader()) } ?: return
+            }
+        }
         val id = phone.shown
         if (good && id != null) {
             if (day.full) day.fail("D it took an entry without room for it")
@@ -199,7 +211,7 @@ private class Walk(val day: Day) {
     private fun machine() {
         val shop = day.here ?: return
         for (i in 0..dice.roll(4)) {
-            val end = if (dice.chance(60)) ModelShop.End.Saved else ModelShop.End.entries[dice.roll(6)]
+            val end = if (dice.chance(60)) ModelShop.End.Saved else (ModelShop.End.entries + List(3) { ModelShop.End.Refused })[dice.roll(9)]
             val news = shop.step(end)
             if (news.isNotEmpty()) day.say("machine ${news.map { it.state }} $end")
             if (news.isNotEmpty() && end.wrong) day.saw("wrong receipt")
@@ -287,8 +299,11 @@ private class Walk(val day: Day) {
         day.saw("sent one that stayed")
     }
     /** Goes on with one entry: asks, tries once more, or takes the words of a refused one again. */
-    private fun again() {
-        val entry = dice.one(day.news.mine.filter { it.kind != JobKind.Undo }) ?: return
+    private fun again(id: String? = null) {
+        // Every second time one that was refused, because only its words go back into the form.
+        val old = day.news.mine.filter { it.kind != JobKind.Undo }
+        val no = old.filter { day.news.surelyOver(it.id) }
+        val entry = (if (id != null) old.find { it.id == id } else dice.one(if (dice.chance(50) && no.isNotEmpty()) no else old)) ?: return
         light()
         day.tap { phone.show(entry.id) }
         if (fuse.dead) return
@@ -299,11 +314,19 @@ private class Walk(val day: Day) {
             entry.send["name"]?.let { carried += it }
             day.tap { phone.changeIt(entry) } ?: return
             if (phone.shown != null) return
+            // The person changes the words, or saves the same ones once more. Those can be in the book already.
+            if (dice.chance(50) && phone.draft.values["name"] == entry.send["name"]) {
+                day.words[entry.send.getValue("name")] = phone.draft.shopId
+                saveWritten()
+                // The refused one still stands in the list, and it is easy to take it up again.
+                if (!fuse.dead && dice.chance(60)) { machine(); day.rest(); again(entry.id) }
+                return
+            }
             write()
             saveWritten()
         } else if (say == Say.Unsure || say == Say.SetAside) {
             day.tap { phone.ask(entry) } ?: return
-            if (!dice.chance(60)) return
+            if (!dice.chance(90)) return
             day.tap { phone.note(entry, "missing") } ?: return
             val new = Wish(entry.send["name"].orEmpty(), if (entry.kind == JobKind.Edit) entry.shopId else day.news.shopId, entry.kind)
             day.saving = new
@@ -323,8 +346,11 @@ private class Walk(val day: Day) {
         light()
         day.say("takes back ${entry.send["name"]}")
         day.saving = Wish("", entry.shopId, JobKind.Undo, over = entry.id)
-        day.does { phone.undo(preview) }
+        val before = day.wishes.keys.toSet()
+        val twice = dice.chance(30)
+        day.does { if (twice) coroutineScope { launch { phone.undo(preview) }; launch { phone.undo(preview) } } else phone.undo(preview) }
         if (fuse.dead) return
+        if (day.session.mine().count { it.kind == JobKind.Undo && it.id !in before } > 1) day.fail("C two taps on undo are two jobs")
         for (one in day.session.mine()) if (one.kind == JobKind.Undo && one.id !in day.wishes) took(one.id, day.saving!!, null)
         // A clear no to the first try is forgotten: there is nothing to remember.
         day.wishes.entries.removeAll { (id, wish) -> wish.kind == JobKind.Undo && day.told[id] == null && day.session.mine().none { it.id == id } }

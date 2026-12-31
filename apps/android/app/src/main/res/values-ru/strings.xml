@@ -146,6 +146,7 @@
     <string name="scanWrong">Этот номер кузова не сходится. Отсканируйте ещё раз.</string>
     <string name="sendLater">Отправим, когда появится связь.</string>
     <string name="sent">Телефон отправил</string>
+    <string name="sentNoAnswer">Отправлено, ответа пока нет</string>
     <string name="setAsideHint">Мы больше не пробуем. Идёт следующая запись.</string>
     <string name="set_aside">Отложено</string>
     <string name="settings">Настройки</string>
@@ -179,6 +180,7 @@
     <string name="waiting_on_phone">На телефоне ждут отправки (%1$s)</string>
     <string name="waits">Ваша запись ждёт.</string>
     <string name="windowProgram">Старая программа</string>
+    <string name="wordsElsewhere">Эти слова писались не для этого магазина.</string>
     <string name="writeNow">Уже можно писать.</string>
     <string name="wrote">%1$s записал</string>
     <string name="yes">Да</string>

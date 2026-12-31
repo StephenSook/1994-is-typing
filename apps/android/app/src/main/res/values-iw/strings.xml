@@ -144,6 +144,7 @@
     <string name="scanWrong">מספר השלדה הזה לא מסתדר. נא לסרוק שוב.</string>
     <string name="sendLater">השליחה תתבצע כשהחיבור יחזור.</string>
     <string name="sent">נשלח מהטלפון</string>
+    <string name="sentNoAnswer">נשלח, עדיין אין תשובה</string>
     <string name="setAsideHint">הפסקנו לנסות. הרישום הבא ממשיך.</string>
     <string name="set_aside">הונח בצד</string>
     <string name="settings">הגדרות</string>
@@ -175,6 +176,7 @@
     <string name="waiting_on_phone">בהמתנה בטלפון הזה (%1$s)</string>
     <string name="waits">הרישום שלך ממתין.</string>
     <string name="windowProgram">התוכנה הישנה</string>
+    <string name="wordsElsewhere">המילים האלה לא נכתבו לחנות הזאת.</string>
     <string name="writeNow">אפשר כבר לכתוב.</string>
     <string name="wrote">%1$s כתבה</string>
     <string name="yes">כן</string>

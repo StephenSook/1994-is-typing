@@ -142,6 +142,7 @@
     <string name="scanWrong">Diese Fahrgestellnummer geht nicht auf. Bitte noch einmal scannen.</string>
     <string name="sendLater">Versand bei erneuter Verbindung.</string>
     <string name="sent">Vom Handy gesendet</string>
+    <string name="sentNoAnswer">Gesendet, noch keine Antwort</string>
     <string name="setAsideHint">Wir haben aufgehört. Der nächste Eintrag ist dran.</string>
     <string name="set_aside">Zurückgestellt</string>
     <string name="settings">Einstellungen</string>
@@ -171,6 +172,7 @@
     <string name="waiting_on_phone">Auf diesem Handy in der Warteschlange (%1$s)</string>
     <string name="waits">Ihr Eintrag wartet.</string>
     <string name="windowProgram">Altes Programm</string>
+    <string name="wordsElsewhere">Diese Wörter waren nicht für diesen Laden.</string>
     <string name="writeNow">Sie können schon schreiben.</string>
     <string name="wrote">%1$s schrieb</string>
     <string name="yes">Ja</string>

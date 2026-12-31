@@ -4,6 +4,8 @@ import java.time.Instant
 import java.util.UUID
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -375,6 +377,118 @@ class PromiseTest {
         session.hear(JobInSnapshot("2", JobKind.Undo, JobState.Waiting, 1), 1)
         session.remember(wish("3"))
         assertEquals("one that the shop has stays", listOf("3", "2"), session.mine().map { it.id })
+    }
+
+    // ---------- C: old wishes and late answers ----------
+
+    @Test fun `one wish is one job, also with two taps and after it was done`() = runTest {
+        server()
+        val row = Recorded.value("shapes/record-row")
+        val line = line()
+        line.post(entry()); settle()
+        snapshot(1, saved())
+        val numbers = mutableListOf<String>()
+        fun takes(kind: JobKind): suspend (String) -> Reply = { body ->
+            val id = text(body, "request_id")
+            numbers += id
+            delay(100)
+            say(JobInSnapshot(id, kind, JobState.Waiting, 1, queuePosition = 0))
+        }
+        answers["request_undo"] = takes(JobKind.Undo)
+        answers["keep_mine"] = takes(JobKind.Edit)
+        answers["find_records"] = { Reply(200, "[$row]") }
+        fun preview() = UndoPreview(UUID.randomUUID().toString(), entry().id, 42, emptyList(), 0, shopA.endsAt)
+        val made = mutableListOf<String>()
+        repeat(2) { backgroundScope.launch { made += line.undo(preview()) } }
+        settle(1000)
+        assertEquals("two taps at once", listOf(1, 1, 2), listOf(numbers.size, made.distinct().size, made.size))
+        assertEquals("one more while it waits", made[0], line.undo(preview()))
+        assertEquals(1, numbers.size)
+
+        numbers.clear()
+        val change = entry().copy(kind = JobKind.Edit, row = EditsRow("23", 9, "0".repeat(64)), shopId = shopA.shopId)
+        val kept = line.keepMine(change)
+        fun kept(state: JobState, version: Long) = JobInSnapshot(kept, JobKind.Edit, state, version)
+        snapshot(2, kept(JobState.Typing, 3))
+        assertEquals("the shop has it already", kept, line.keepMine(change))
+        assertEquals(1, numbers.size)
+        // The shop said no to it, so this is a new wish.
+        snapshot(3, kept(JobState.Conflict, 5))
+        answers["find_records"] = { Reply(200, "[" + row.toString().replace("\"rowVersion\":1", "\"rowVersion\":2") + "]") }
+        assertTrue(kept != line.keepMine(change))
+        assertEquals(2, numbers.size)
+    }
+
+    @Test fun `a late failure of the door does not open a shop that is over`() = runTest {
+        server()
+        val line = line()
+        line.post(entry()); settle()
+        var asks = 0
+        answers["door"] = { if (++asks == 1) { delay(5000); throw OFFLINE } else Reply(404, "") }
+        line.again(); settle()
+        line.again(); settle()
+        assertEquals("the control", Link.Ended, line.news.value.link)
+        settle(10_000)
+        assertEquals(Link.Ended, line.news.value.link)
+    }
+
+    @Test fun `an answer from the shop before does not bring it back`() = runTest {
+        server()
+        val line = line()
+        line.post(entry()); settle()
+        snapshot(1, saved())
+        val door = answers.getValue("door")
+        answers["door"] = { delay(5000); Reply(404, "") }
+        line.again(); settle()
+        answers["door"] = door
+        line.join(token, sendLoose = false); settle()
+        assertEquals(shopB.shopId, line.shopId)
+        settle(10_000)
+        assertEquals(shopB.shopId, line.shopId)
+        assertTrue("that was about the shop before", line.news.value.link != Link.Ended)
+    }
+
+    @Test fun `a late answer beats an old no`() = runTest {
+        server()
+        answers["add_job"] = { Reply(400, """{"code":"22000"}""") }
+        val line = line()
+        line.post(entry()); settle()
+        assertEquals("the control", Say.Dropped, line.says())
+        snapshot(1, saved())
+        assertEquals(Say.Saved, line.says())
+        assertEquals(Stake(), line.news.value.stake)
+    }
+
+    @Test fun `a kept change that never arrived stays with its words`() = runTest {
+        server()
+        answers["find_records"] = { Reply(200, "[${Recorded.value("shapes/record-row")}]") }
+        answers["keep_mine"] = { throw OFFLINE }
+        val line = line()
+        line.post(entry()); settle()
+        assertTrue(runCatching { line.keepMine(entry().copy(kind = JobKind.Edit, row = EditsRow("23", 9, "0".repeat(64)), shopId = shopA.shopId)) }.isFailure)
+        val kept = line.news.value.mine.first { it.kind == JobKind.Edit }
+        assertEquals(Say.Unsure to entry().send, line.says(kept.id) to kept.send)
+        assertTrue("the shop does not know it, and the app says so", runCatching { line.ask(kept.id) }.isFailure)
+        assertTrue(line.news.value.mine.any { it.id == kept.id })
+        // The next try gets a clear no. The first change still stands there with its words, and the call says that it failed.
+        answers["keep_mine"] = { Reply(400, """{"code":"22000"}""") }
+        assertTrue(runCatching { line.keepMine(entry().copy(kind = JobKind.Edit, row = EditsRow("23", 9, "0".repeat(64)), shopId = shopA.shopId)) }.isFailure)
+        assertEquals(entry().send, line.news.value.mine.first { it.id == entry().id }.send)
+    }
+
+    /** The first version of a new book is 0, and it counts like every other one. */
+    @Test fun `an answer from book version 0 does not say saved in a later book`() = runTest {
+        server()
+        val line = line()
+        line.post(entry()); settle()
+        fun book(seq: Long, head: Long) = wires.last().say(Recorded.snapshot.copy(shopId = shopA.shopId, seq = seq, headRev = head, eventNo = 100 + seq, jobs = emptyList()))
+        book(1, 0)
+        answers["read_job"] = { say(saved().with { copy(rev = 1) }) }
+        line.read(entry().id)
+        assertEquals("the control", JobState.Saved, line.news.value.job(entry().id)?.state)
+        answers["read_job"] = { throw OFFLINE }
+        book(2, 2); settle()
+        assertTrue("the book went on, and this entry can have been taken back in it", line.says() != Say.Saved)
     }
 
     // ---------- G: digits ----------

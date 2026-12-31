@@ -144,6 +144,7 @@
     <string name="scanWrong">Ce numéro de châssis est incohérent. Scannez-le encore.</string>
     <string name="sendLater">Envoi automatique au retour de la connexion.</string>
     <string name="sent">Envoi du téléphone</string>
+    <string name="sentNoAnswer">Envoyé, pas encore de réponse</string>
     <string name="setAsideHint">Nous avons arrêté d\'essayer. La saisie suivante continue.</string>
     <string name="set_aside">Mis de côté</string>
     <string name="settings">Réglages</string>
@@ -175,6 +176,7 @@
     <string name="waiting_on_phone">En attente sur ce téléphone (%1$s)</string>
     <string name="waits">Votre saisie attend.</string>
     <string name="windowProgram">Ancien logiciel</string>
+    <string name="wordsElsewhere">Ces mots n\'étaient pas pour ce magasin.</string>
     <string name="writeNow">Vous pouvez déjà écrire.</string>
     <string name="wrote">%1$s a écrit</string>
     <string name="yes">Oui</string>
