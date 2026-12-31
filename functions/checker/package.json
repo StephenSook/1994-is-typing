@@ -5,6 +5,7 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
+    "build": "node ../shared/bundle.ts ../../crates/web/pkg-node/web.js ../../crates/web/pkg-node/web_bg.wasm",
     "types": "tsc -p .",
     "test": "vitest run --exclude 'test/real/**'",
     "test:real": "vitest run test/real"
