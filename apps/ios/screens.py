@@ -10,8 +10,9 @@ import json, pathlib, re, subprocess, sys
 
 PARTS = {
     "save": ["MainPath/test_a_customer_is_typed_and_only_then_saved", "MainPath/test_an_entry_goes_out_while_the_app_is_away", "MainPath/test_without_an_address_it_says_so_and_keeps_the_entry"],
-    "delete": ["MainPath/test_delete_reaches_everything", "MainPath/test_delete_everything_ends_the_shop_and_starts_again"],
-    "scan": ["MainPath/test_a_code_that_fits_several_boxes_asks", "MainPath/test_an_invitation_in_front_of_a_box_does_not_move_the_phone", "MainPath/test_joining_waits_for_a_yes_and_then_the_shop_stays_in_sight"],
+    "delete": ["MainPath/test_delete_reaches_everything", "MainPath/test_delete_everything_ends_the_shop_and_starts_again", "Truths/test_an_entry_without_a_signal_waits_here_until_the_server_answers"],
+    "scan": ["MainPath/test_a_code_that_fits_several_boxes_asks", "MainPath/test_an_invitation_in_front_of_a_box_does_not_move_the_phone", "MainPath/test_joining_waits_for_a_yes_and_then_the_shop_stays_in_sight",
+             "Truths/test_the_receipt_counts_the_boxes_that_match", "Truths/test_the_receipt_says_sent_only_of_a_box_that_was_sent"],
 }
 NOT_TESTS = "Pictures"
 
