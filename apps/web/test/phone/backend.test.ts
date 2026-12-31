@@ -108,6 +108,14 @@ it('wakes only once per accepted job and allows a separate page wake', async () 
   await api.wake();
   expect(request).toHaveBeenCalledTimes(2);
 });
+it('a waiting job found by reading it back wakes the machine once', async () => {
+  const { api, request, rpc } = setup();
+  rpc.mockResolvedValue({ data: { ...job, state: 'waiting' }, error: null });
+  await api.readJob(job.id);
+  await api.readJob(job.id);
+  expect(request).toHaveBeenCalledOnce();
+  expect(JSON.parse(String(request.mock.calls[0]![1].body)).jobId).toBe(job.id);
+});
 it('a missed wake retries without adding the job twice', async () => {
   vi.useFakeTimers();
   try {
