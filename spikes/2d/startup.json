@@ -1,5 +1,6 @@
 {
   "sccv": {"lines": ["set CLIPPER=F40", "SCCV.EXE"], "letters": 860, "conf": {"keyboard_layout": "po 860"}, "startKeys": [], "menuChoice": ["ENTER"]},
   "alankar": {"lines": ["set CLIPPER=F40", "ALANKAR.EXE"], "letters": 437, "conf": {"keyboard_layout": "us 437"}, "startKeys": [], "menuChoice": ["DOWN", "DOWN", "DOWN", "DOWN", "DOWN", "ENTER"]},
-  "camera3": {"lines": ["set CLIPPER=F40", "CAM3.EXE"], "letters": 860, "conf": {"keyboard_layout": "po 860"}, "startKeys": ["WAIT", "WAIT", "WAIT", "WAIT", "\"MASTER", "WAIT"], "menuChoice": ["RIGHT", "ENTER"]}
+  "camera3": {"lines": ["set CLIPPER=F40", "CAM3.EXE"], "letters": 860, "conf": {"keyboard_layout": "po 860"}, "startKeys": ["WAIT", "WAIT", "WAIT", "WAIT", "\"MASTER", "WAIT"], "menuChoice": ["RIGHT", "ENTER"]},
+  "signa": {"lines": ["set CLIPPER=F40", "SIGNA.EXE"], "letters": 850, "conf": {"keyboard_layout": "it 850"}, "startKeys": ["WAIT", "ENTER"], "menuChoice": ["ENTER", "ENTER"]}
 }
