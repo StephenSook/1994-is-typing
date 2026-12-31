@@ -139,6 +139,52 @@
           "waits": "Task 15"
         },
         {
+          "id": "learn",
+          "asked": "Does it work out a form that nobody mapped for it?",
+          "result": "Yes for our 4 programs, after repairs. In each one, 5 of 5 test records and 5 of 5 new ones were in the file, and the bad record did not get through. The first try failed in all 4.",
+          "tries": "Two full runs of each program with the same code, 2 of 2 passed",
+          "ran": "An emulator on one Mac",
+          "when": {
+            "date": "Dec 31, 2026",
+            "commit": "a6d45e1",
+            "file": "docs/results/finder.json"
+          },
+          "sources": [
+            {
+              "file": "docs/learner.md",
+              "line": 14,
+              "text": "Each saved 5 of 5 test records, then 5 of 5 new ones, and the bad record was refused."
+            },
+            {
+              "file": "docs/learner.md",
+              "line": 15,
+              "text": "Its first try failed on every program."
+            },
+            {
+              "file": "docs/learner.md",
+              "line": 18,
+              "text": "The four product programs passed 2 of 2."
+            }
+          ],
+          "more": [
+            {
+              "file": "docs/learner.md",
+              "line": 19,
+              "text": "the three red runs stay in the list"
+            }
+          ],
+          "counts": {
+            "programs": 4,
+            "tests": 5,
+            "fresh": 5,
+            "firstTry": 0,
+            "passed": 2
+          },
+          "command": "./scripts/proof-run learn",
+          "needs": "Docker and the image from emulator/",
+          "not": "We repaired it while we looked at these same programs, so this says little about the next one. A person gives the start line, the letter table and the keys to the form."
+        },
+        {
           "id": "unseen",
           "asked": "Does it learn a program it has not seen before?",
           "result": "Not by itself. The first, blind try said saved 5 times, and 0 of 5 records were there. After four versions of general repairs the right record was in the file in 7 of 8 copies, twice. We opened one copy of each run again in the old program and saw it there.",
@@ -814,17 +860,17 @@
             "line": 137,
             "text": "cannot tell whether their contents are correct"
           }
+        },
+        {
+          "text": "A person had to give our learner the layout of its files. It understands 51 bytes of a record, and not the rest.",
+          "source": {
+            "file": "docs/results/finder.json",
+            "line": 995,
+            "text": "\"bytes\": 51"
+          }
         }
       ],
       "untried": [
-        {
-          "text": "Our form finder. A person made this map by hand.",
-          "source": {
-            "file": "programs/dhpos/SOURCE.md",
-            "line": 22,
-            "text": "Our finder was not run on it"
-          }
-        },
         {
           "text": "A busy shop with two computers. We tried two at once, one time each way.",
           "source": {
