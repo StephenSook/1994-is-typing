@@ -9,7 +9,12 @@ pub(super) struct Edge {
     pub side: f64,
 }
 
-pub(super) fn trace(image: &GrayImage) -> Option<Vec<Edge>> {
+pub(super) struct Border {
+    pub samples: Vec<Edge>,
+    pub rectangle: Option<[usize; 4]>,
+}
+
+pub(super) fn trace(image: &GrayImage) -> Option<Border> {
     let (w, h) = (image.width, image.height);
     if w < 640 || h < 400 || w.max(h) > 16384 || image.pixels.len() != w * h {
         return None;
@@ -62,6 +67,15 @@ pub(super) fn trace(image: &GrayImage) -> Option<Vec<Edge>> {
         }
     }
     let [tl, tr, br, bl] = corners;
+    // Preserve the exact outline before fitting gradients. A stroke one
+    // pixel inside the screen can be stronger than the border itself.
+    let rectangle = (tl.0 < tr.0
+        && tl.1 < bl.1
+        && left[tl.1..=bl.1].iter().all(|&v| v == tl.0)
+        && right[tl.1..=bl.1].iter().all(|&v| v == tr.0)
+        && top[tl.0..tr.0].iter().all(|&v| v == tl.1)
+        && bottom[tl.0..tr.0].iter().all(|&v| v == bl.1 + 1))
+    .then_some([tl.0, tr.0, tl.1, bl.1 + 1]);
     let mut edges = Vec::new();
     // Drop the ends where an adjacent side can be mistaken for this one.
     for (vertical, side, lo, hi, values) in
@@ -89,7 +103,7 @@ pub(super) fn trace(image: &GrayImage) -> Option<Vec<Edge>> {
             edges.push(Edge { x, y, vertical, side });
         }
     }
-    Some(edges)
+    Some(Border { samples: edges, rectangle })
 }
 
 // Light spilling onto the surround measures the one-pixel blur kernel.

@@ -44,7 +44,7 @@ says(page, id, { mode: 'practice', storedJobId: practice.stored().has(id) ? id :
 
 - `apps/web/src/local/index.ts` is all that belongs in the first bundle. `PracticeOffer` is the card with the button "Start practice, 0.9 MB". Nothing is fetched before that tap.
 - The events are the contract's own: `snapshot`, `screen`, `keyboard`, `job`, `box`, `bytes`, `record`. In the contract the place is called `practice`, not `browser`.
-- `practiceForm` and `checkBox` in `sccv.ts` are the form for `PhoneView`.
+- `forPractice` and `checkBox` in `sccv.ts` fit the form of the program to the practice copy.
 - `practice.clear()` empties the browser. The page needs a clear button for it.
 - After the start it needs no network at all.
 
@@ -60,7 +60,7 @@ says(page, id, { mode: 'practice', storedJobId: practice.stored().has(id) ? id :
 
 ## Tests in real browsers
 
-`apps/web/test/local/browser.mjs`, with the real program, under a strict content policy (no eval, no blob). Chromium 161, Firefox 162 and WebKit 27.2.
+`apps/web/test/local/browser.mjs`, with the real program, under a strict content policy (no `eval`, no scripts from a `blob:` address). Chromium 161, Firefox 162 and WebKit 27.2.
 
 | Test | What it does |
 |---|---|
@@ -76,7 +76,7 @@ says(page, id, { mode: 'practice', storedJobId: practice.stored().has(id) ? id :
 
 I broke the code in seven ways to see the tests fail: no hash check, no checker, a storage error ignored, book and receipt in two steps, no write at all, a request with the entry in it, and loading before the tap. All seven went red. The one without the checker passed at first, so I made that test stricter.
 
-These tests need browsers, so `pnpm test` does not run them, and CI does not run them yet.
+These tests need browsers, so `pnpm test` does not run them. CI runs them in all three browsers.
 
 ## Numbers
 

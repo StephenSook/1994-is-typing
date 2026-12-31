@@ -4,18 +4,18 @@
     <string name="add">Se encontró en el archivo de la tienda.</string>
     <plurals name="added" tools:ignore="ImpliedQuantity,MissingQuantity">
         <item quantity="one">%1$s fila nueva.</item>
-        <item quantity="many">%1$s de filas nuevas.</item>
+        <item quantity="many">%1$s filas nuevas.</item>
         <item quantity="other">%1$s filas nuevas.</item>
     </plurals>
     <string name="back">Atrás</string>
     <string name="battery">Batería al %1$s%%.</string>
-    <string name="boxesMatch">Coinciden %1$s de %2$s casillas</string>
+    <string name="boxesMatch">Campos que coinciden: %1$s de %2$s</string>
     <string name="buttonAnother">Añadir otro</string>
     <string name="buttonChange">Cambiarlo</string>
     <string name="buttonDelete">Eliminar</string>
-    <string name="buttonFill">Rellenar casillas</string>
+    <string name="buttonFill">Rellenar los campos</string>
     <string name="buttonJoin">Entrar</string>
-    <string name="buttonKeep">Conservarlo</string>
+    <string name="buttonKeep">Dejar como está</string>
     <string name="buttonMine">Usar el mío</string>
     <string name="buttonMissing">No está ahí</string>
     <string name="buttonMore">Más</string>
@@ -31,7 +31,7 @@
     <string name="buttonUndo">Deshacer</string>
     <string name="buttonUse">Usar %1$s</string>
     <string name="cameraOff">Esta app no puede usar la cámara.</string>
-    <string name="capitals">%1$s solo tiene mayúsculas.</string>
+    <string name="capitals">%1$s convierte las letras sin acento en mayúsculas.</string>
     <string name="century">Revisa el año completo.</string>
     <string name="checkFile">Coinciden en el archivo (%1$s/%2$s)</string>
     <string name="checkRows">Coincide el total de filas</string>
@@ -61,7 +61,7 @@
     <string name="fieldCity">Ciudad</string>
     <string name="fieldCode">Número de cliente</string>
     <string name="fieldGroup">Grupo de ahorro</string>
-    <string name="fieldId">Documento</string>
+    <string name="fieldId">Documento de identidad</string>
     <string name="fieldName">Nombre</string>
     <string name="fieldPhone">Teléfono</string>
     <string name="fieldPostcode">Código postal</string>
@@ -72,7 +72,7 @@
     <string name="findNone">No se encontró nada.</string>
     <string name="formCustomer">Cliente nuevo</string>
     <string name="found">El archivo contiene</string>
-    <string name="full">Todos los equipos están ocupados.</string>
+    <string name="full">Todos los ordenadores están ocupados.</string>
     <string name="goesAsk">¿Salir de esta tienda?</string>
     <string name="goesDraft">Lo que está escribiendo se eliminará.</string>
     <string name="goesRefused">Rechazados por la tienda: %1$s. Se eliminarán.</string>
@@ -94,13 +94,13 @@
     <string name="language">Idioma</string>
     <string name="lastJobs">Mis últimos registros</string>
     <string name="leaveUnsent">Sin enviar: %1$s. Se borrarán.</string>
-    <string name="length">Sobran %1$s. En %2$s caben %3$s.</string>
+    <string name="length">Exceso: %1$s. Límite de %2$s: %3$s.</string>
     <string name="letter">%1$s no tiene la letra %2$s</string>
     <string name="line_paused">Cola en pausa</string>
     <string name="looseAsk">Esperan sin tienda: %1$s. ¿Enviarlos a esta?</string>
     <string name="lostLine">Se perdió la conexión. Probando otra vez.</string>
-    <string name="machine_starting">Iniciando el equipo antiguo</string>
-    <string name="machine_wait">El equipo antiguo está ocupado</string>
+    <string name="machine_starting">Iniciando el ordenador antiguo</string>
+    <string name="machine_wait">El ordenador antiguo está ocupado</string>
     <string name="mask">Sigue el formato: %1$s</string>
     <string name="minus">Quita el signo menos.</string>
     <string name="moment">Esto tarda un momento.</string>
@@ -114,7 +114,7 @@
     <string name="off">Servicio apagado.</string>
     <string name="offline">Teléfono sin conexión</string>
     <string name="offlineHint">Puedes seguir llenando el formulario.</string>
-    <string name="old_app">Esta página es antigua</string>
+    <string name="old_app">Esta página está desactualizada</string>
     <string name="pasteLabel">Un mensaje con los datos</string>
     <string name="phoneFull">No hay espacio en este teléfono para guardarlo.</string>
     <string name="phoneSettings">Abrir los ajustes del teléfono</string>
@@ -156,15 +156,15 @@
     <string name="typing">El programa antiguo está escribiendo</string>
     <string name="typingYear">%1$s está escribiendo</string>
     <plurals name="unchanged" tools:ignore="ImpliedQuantity,MissingQuantity">
-        <item quantity="one">%1$s fila antigua igual.</item>
-        <item quantity="many">%1$s de filas antiguas iguales.</item>
-        <item quantity="other">%1$s filas antiguas iguales.</item>
+        <item quantity="one">%1$s fila antigua sin cambios.</item>
+        <item quantity="many">%1$s filas antiguas sin cambios.</item>
+        <item quantity="other">%1$s filas antiguas sin cambios.</item>
     </plurals>
     <string name="undo">Registro deshecho.</string>
     <string name="undoAsk">¿Deshacer este registro?</string>
     <plurals name="undoLater" tools:ignore="ImpliedQuantity,MissingQuantity">
         <item quantity="one">%1$s registro más nuevo se escribe otra vez.</item>
-        <item quantity="many">%1$s de registros más nuevos se escriben otra vez.</item>
+        <item quantity="many">%1$s registros más nuevos se escriben otra vez.</item>
         <item quantity="other">%1$s registros más nuevos se escriben otra vez.</item>
     </plurals>
     <string name="undone">Se deshizo este registro</string>
