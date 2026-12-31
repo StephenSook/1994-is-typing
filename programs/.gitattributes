@@ -1,0 +1,4 @@
+# Old programs and their data are bytes, never text: Alankar finds no fares when its lines lose their CR.
+*/files/** -text -diff
+*/book/** -text -diff
+*/source/** -text -diff

@@ -1,0 +1,50 @@
+{
+  "id": "alankar",
+  "version": 1,
+  "name": "Alankar Travels",
+  "maker": "T.N.C. Venkata Rangan",
+  "year": 1995,
+  "yearProof": "MAIN.PRG line 108 in its repo, shown when the program ends: \"(c) 1995, T.N.C.Venkata Rangan.\"",
+  "country": "IN",
+  "language": "en",
+  "licence": "MIT",
+  "source": "https://github.com/venkatarangan/alankar/tree/57929a57a8bfb776d28bad8cfb59bacf8a81f981",
+  "mayShare": true,
+  "mayHost": true,
+  "mayFilm": true,
+  "start": {
+    "command": "set CLIPPER=F40;ALANKAR.EXE",
+    "dosCountry": 91,
+    "keyboard": "us 437",
+    "machine": "svga_s3",
+    "conf": {
+      "cpu_cycles": "20000",
+      "startup_verbosity": "quiet",
+      "nosound": "on"
+    }
+  },
+  "typing": "scan_code",
+  "originalSha": "4918f3ec0a09d59264cadc084a0ebb14a5e17ea0e7be9fe6816448acc4d503c4",
+  "fixedFiles": {
+    "ALANKAR.EXE": "2dc0a54aac47c1a7b0fae51b752c2c81a0e9eabdbca663d30aaecc00033f9eb7",
+    "FARES.TXT": "25b8fb323eb1125e46fe23bdb365b4b43c0ebb631337aec904dac6c1a5a13769",
+    "FORMAT.TXT": "f5f8e45a54293b77b13cbe532ffa86daa150afafc1f8b319d88f97340f827c8e"
+  },
+  "bookFiles": [
+    "ADDRESS.CDX",
+    "ADDRESS.TRP",
+    "CLIENT.CDX",
+    "CLIENT.FPT",
+    "CLIENT.TRP",
+    "COLORS.DBF",
+    "HEADER.TXT"
+  ],
+  "tables": [
+    {
+      "file": "ADDRESS.TRP",
+      "reader": "dbf",
+      "keyColumn": "NAME"
+    }
+  ],
+  "cleanBookSha": "354f57c8c94620ee53f24fbabaf80ff348209157b3f169ddc7c7626b597842c1"
+}

@@ -1,0 +1,68 @@
+// Where the practice copy keeps its book: this browser's own database, and nowhere else.
+import type { JobInSnapshot, PracticeJob } from '@1994/contract';
+import type { Files } from './pc.worker';
+
+export interface Head { rev: number; sha: string; files: Files }
+export interface Entry { n: number; job: PracticeJob; view: JobInSnapshot; tries: number }
+export interface Shop { shopId: string; deviceId: string }
+
+/** full = the browser has no room. closed = it lets us keep nothing. moved = another page changed the book. */
+export class KeepError extends Error {
+  constructor(readonly why: 'full' | 'closed' | 'moved') { super(`the browser did not keep it: ${why}`); }
+}
+const wrong = (error: DOMException | Error | null) => (error instanceof KeepError ? error : new KeepError(error?.name === 'QuotaExceededError' ? 'full' : 'closed'));
+
+export type Keep = Awaited<ReturnType<typeof openKeep>>;
+export async function openKeep(name = '1994:practice') {
+  const db = await new Promise<IDBDatabase>((done, fail) => {
+    const ask = indexedDB.open(name, 1);
+    ask.onupgradeneeded = () => {
+      ask.result.createObjectStore('shop');
+      ask.result.createObjectStore('book');
+      ask.result.createObjectStore('line', { keyPath: 'view.id' });
+    };
+    ask.onerror = () => fail(wrong(ask.error));
+    ask.onblocked = () => fail(new KeepError('closed'));
+    ask.onsuccess = () => done(ask.result);
+  });
+  db.onversionchange = () => db.close();
+
+  /** Done means the browser has finished the whole transaction, not only taken the question. */
+  const within = <T = undefined>(mode: IDBTransactionMode, work: (store: (name: 'shop' | 'book' | 'line') => IDBObjectStore, give: (result: T) => void, stop: (error: Error) => void) => void) =>
+    new Promise<T>((done, fail) => {
+      let tx: IDBTransaction;
+      let result: T;
+      let stopped: Error | undefined;
+      try {
+        tx = db.transaction(['shop', 'book', 'line'], mode, { durability: 'strict' });
+      } catch (error) { return fail(wrong(error as DOMException)); }
+      tx.oncomplete = () => done(result);
+      tx.onabort = () => fail(wrong(stopped ?? tx.error));
+      const stop = (error: Error) => { stopped ??= error; try { tx.abort(); } catch { /* it has ended by itself */ } };
+      try { work((s) => tx.objectStore(s), (r) => { result = r; }, stop); } catch (error) { stop(error as Error); }
+    });
+
+  return {
+    shop: (fresh: Shop) => within<Shop>('readwrite', (store, give) => {
+      const ask = store('shop').get('own') as IDBRequest<Shop | undefined>;
+      ask.onsuccess = () => { if (!ask.result) store('shop').put(fresh, 'own'); give(ask.result ?? fresh); };
+    }),
+    load: () => within<{ head?: Head; line: Entry[] }>('readonly', (store, give) => {
+      const head = store('book').get('head') as IDBRequest<Head | undefined>;
+      const line = store('line').getAll() as IDBRequest<Entry[]>;
+      line.onsuccess = () => give({ head: head.result, line: line.result.sort((a, b) => a.n - b.n) });
+    }),
+    put: (entry: Entry) => within('readwrite', (store) => { store('line').put(entry); }),
+    /** The new book and its receipt together, or neither. Only on top of the book that was typed into. */
+    save: (head: Head, entry: Entry, parent: { rev: number; sha: string }) => within('readwrite', (store, _give, stop) => {
+      const now = store('book').get('head') as IDBRequest<Head | undefined>;
+      now.onsuccess = () => {
+        if (now.result ? now.result.rev !== parent.rev || now.result.sha !== parent.sha : parent.rev !== 0) return stop(new KeepError('moved'));
+        store('book').put(head, 'head');
+        store('line').put(entry);
+      };
+    }),
+    clear: () => within('readwrite', (store) => { for (const s of ['shop', 'book', 'line'] as const) store(s).clear(); }),
+    close: () => db.close(),
+  };
+}

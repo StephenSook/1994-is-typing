@@ -1,0 +1,8 @@
+<!doctype html><meta charset="utf-8"><title>probe</title>
+<script>
+const w = new Worker('probe-worker.js'); const open = new Map(); let n = 0;
+w.onmessage = (e) => { const p = open.get(e.data.n); if (!p) return; open.delete(e.data.n); 'bad' in e.data ? p[1](Error(e.data.bad)) : p[0](e.data.ok); };
+w.onerror = (e) => console.log('worker', e.message);
+window.ask = (op, arg) => new Promise((a, b) => { open.set(++n, [a, b]); w.postMessage({ n, op, arg }); });
+window.sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+</script>

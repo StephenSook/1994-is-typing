@@ -1,0 +1,305 @@
+{
+  "formId": "customer",
+  "programId": "sccv",
+  "version": 1,
+  "startKeys": [],
+  "pathKeys": [
+    {
+      "press": {
+        "key": "Enter"
+      },
+      "waitFor": "Clientes"
+    }
+  ],
+  "boxes": [
+    {
+      "key": "code",
+      "screen": "main",
+      "at": [
+        8,
+        22,
+        5
+      ],
+      "column": "CODCLI",
+      "required": true,
+      "maxBytes": 5,
+      "letters": "capitals",
+      "readBack": "trimmed",
+      "number": {
+        "decimal": ".",
+        "places": 0,
+        "stored": "dbf-N"
+      }
+    },
+    {
+      "key": "name",
+      "screen": "main",
+      "at": [
+        9,
+        22,
+        35
+      ],
+      "column": "NOMCLI",
+      "required": true,
+      "maxBytes": 35,
+      "letters": "capitals",
+      "readBack": "trimmed"
+    },
+    {
+      "key": "address",
+      "screen": "main",
+      "at": [
+        10,
+        22,
+        45
+      ],
+      "column": "ENDCLI",
+      "required": false,
+      "maxBytes": 45,
+      "letters": "capitals",
+      "readBack": "trimmed"
+    },
+    {
+      "key": "city",
+      "screen": "main",
+      "at": [
+        11,
+        22,
+        20
+      ],
+      "column": "CIDCLI",
+      "required": false,
+      "maxBytes": 20,
+      "letters": "capitals",
+      "readBack": "trimmed"
+    },
+    {
+      "key": "postcode",
+      "screen": "main",
+      "at": [
+        12,
+        22,
+        9
+      ],
+      "column": "CEPCLI",
+      "required": true,
+      "maxBytes": 8,
+      "letters": "capitals",
+      "readBack": "masked",
+      "number": {
+        "decimal": ".",
+        "places": 0,
+        "stored": "dbf-N"
+      },
+      "mask": "99999-999"
+    },
+    {
+      "key": "state",
+      "screen": "main",
+      "at": [
+        13,
+        22,
+        2
+      ],
+      "column": "UFCLI",
+      "required": true,
+      "maxBytes": 2,
+      "letters": "capitals",
+      "readBack": "trimmed"
+    },
+    {
+      "key": "phone",
+      "screen": "main",
+      "at": [
+        14,
+        22,
+        14
+      ],
+      "column": "TELCLI",
+      "required": false,
+      "maxBytes": 11,
+      "letters": "capitals",
+      "readBack": "masked",
+      "mask": "(9999)999-9999"
+    },
+    {
+      "key": "rg",
+      "screen": "main",
+      "at": [
+        15,
+        22,
+        13
+      ],
+      "column": "RGCLI",
+      "required": false,
+      "maxBytes": 10,
+      "letters": "capitals",
+      "readBack": "masked",
+      "mask": "999.999.999-9"
+    },
+    {
+      "key": "cic",
+      "screen": "main",
+      "at": [
+        16,
+        22,
+        15
+      ],
+      "column": "CICCLI",
+      "required": false,
+      "maxBytes": 14,
+      "letters": "capitals",
+      "readBack": "masked",
+      "mask": "99999999999-999"
+    },
+    {
+      "key": "birthday",
+      "screen": "main",
+      "at": [
+        17,
+        22,
+        8
+      ],
+      "column": "NASCLI",
+      "required": false,
+      "maxBytes": 8,
+      "letters": "capitals",
+      "readBack": "trimmed",
+      "date": {
+        "order": "dmy",
+        "yearDigits": 2,
+        "century": {
+          "from": 1900,
+          "evidenceId": "docs/spikes/2a.md"
+        },
+        "calendar": "gregory"
+      }
+    },
+    {
+      "key": "group",
+      "screen": "main",
+      "at": [
+        16,
+        64,
+        1
+      ],
+      "column": "CONSOR",
+      "required": true,
+      "maxBytes": 1,
+      "letters": "capitals",
+      "readBack": "trimmed",
+      "choices": [
+        "S",
+        "N"
+      ]
+    }
+  ],
+  "endKeys": [
+    {
+      "press": {
+        "text": "S"
+      },
+      "waitFor": "Os dados estao corretos"
+    }
+  ],
+  "leaveKeys": [],
+  "afterSaveAnswers": [
+    {
+      "whenShown": "Codigo novo! Deseja cadastrar",
+      "press": [
+        {
+          "text": "S"
+        }
+      ]
+    },
+    {
+      "whenShown": "Deseja continuar",
+      "press": [
+        {
+          "text": "N"
+        }
+      ]
+    }
+  ],
+  "expectTitle": {
+    "row": 6,
+    "col": 25,
+    "text": "Manutencao    de    Clientes"
+  },
+  "screenPrint": "eeb6d9bf836b2255437ea270556c378d89d400a2d3e830644a8bac717a0a5b2e",
+  "maskedCells": [
+    [
+      13,
+      56,
+      8
+    ]
+  ],
+  "file": "CVBCLIEN.DBF",
+  "keyColumn": "CODCLI",
+  "openRow": {
+    "by": "key",
+    "keys": [
+      {
+        "press": {
+          "key": "Enter"
+        },
+        "waitFor": "Clientes"
+      }
+    ]
+  },
+  "sideChanges": [
+    {
+      "file": "CVBCLIEN.DBF",
+      "kind": "header",
+      "note": "the date of the last change and the number of rows"
+    },
+    {
+      "file": "CVBCLIEN.DBF",
+      "kind": "date",
+      "column": "DATCLI",
+      "note": "the program fills in today itself, with the right century. Never type it: a typed 27 becomes 1927"
+    },
+    {
+      "file": "CVICLI1.NTX",
+      "kind": "index",
+      "note": "its own list of customer numbers"
+    }
+  ],
+  "text": {
+    "input": {
+      "table": "cp860",
+      "tableSha": "cf961b1029250876923555e4c303325a84da68c667b8d7c20ce1a3c583678620",
+      "proof": "words",
+      "evidenceId": "docs/spikes/2a.md",
+      "order": "logical",
+      "shaped": false
+    },
+    "screen": {
+      "table": "cp860",
+      "tableSha": "cf961b1029250876923555e4c303325a84da68c667b8d7c20ce1a3c583678620",
+      "proof": "words",
+      "evidenceId": "docs/spikes/2a.md",
+      "order": "logical",
+      "shaped": false
+    },
+    "storage": {
+      "table": "cp860",
+      "tableSha": "cf961b1029250876923555e4c303325a84da68c667b8d7c20ce1a3c583678620",
+      "proof": "words",
+      "evidenceId": "docs/spikes/2a.md",
+      "order": "logical",
+      "shaped": false
+    },
+    "keyboard": "po 860",
+    "provenLetters": " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`{|}~ÇÁÊÍÔÃÂÉÀÈÚÌÕÜ¢£ÙÓÑªº¿Ò½¼¡«»"
+  },
+  "dangerKeys": [
+    {
+      "label": "Exclui",
+      "press": {
+        "text": "E"
+      }
+    }
+  ],
+  "handFixes": 12
+}
