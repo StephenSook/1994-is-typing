@@ -111,7 +111,8 @@ def case(pg, f):
     names = {m[2]: m[1] == "ok" for m in (re.match(r"^(ok|not ok) \d+ - cases\.(\w+)", x) for x in lines) if m}
     ok = r.returncode == 0 and bool(names) and all(names.values()) and re.search(rf"^1\.\.{len(names)}$", r.stdout, re.M)
     # Only the lines that explain a failure.
-    why = "" if ok else "\n".join(x for x in lines if re.match(r"^\s*(not ok|#)", x) and "Subtest" not in x)[-6000:] + r.stderr[-3000:]
+    noise = re.compile(r"Subtest|CONTEXT:|_runner\(|\"runtests\"|private\.refuse\(|Looks like|^# Failed test")
+    why = "" if ok else "\n".join(x for x in lines if re.match(r"^\s*(not ok|#)", x) and not noise.search(x))[:9000] + r.stderr[-3000:]
     return f.name, names, bool(ok), why
 
 
