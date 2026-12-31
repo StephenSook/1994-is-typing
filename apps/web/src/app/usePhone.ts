@@ -197,8 +197,8 @@ export type PhoneModel = ReturnType<typeof usePhone>;
 /** What the phone says about one entry. Only the store and the database's own answers decide it. */
 export function statusOf(now: Now, id: string, words: Said, program: ProgramNamed) {
   const { t, status } = words;
-  const page = withAnswers(now.page ?? initial(''), now.answers);
   const job = jobOf(now, id);
+  const page = now.page ?? withAnswers(initial(''), now.answers);
   const said = status(page, id, { ...now.phone, storedJobId: now.stored?.has(id) ? id : undefined, words: wordsBehind(now, id) }, program);
   const entry = now.mine.find((m) => m.id === id);
   const ended = !!entry && shopEnded(now, entry);

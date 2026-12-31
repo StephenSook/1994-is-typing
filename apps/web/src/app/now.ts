@@ -77,14 +77,19 @@ export const atRest = (connected: boolean, mine: readonly Mine[], waiting: numbe
   link: connected ? 'resting' : 'off', shop: false, page: null, answers: new Map(), failed: new Map(), phone: { mode: 'cloud', waiting }, waiting, mine, sees: true,
 });
 
-/** The one source of truth. A very small store, so that the first page needs no library for it. */
+/**
+ * The one source of truth. A very small store, so that the first page needs no library for it.
+ * The database can know more of an entry than the live line said. The newer of the two is put in here, once, so the phone, the
+ * windows, the room and the sounds can never read two different states of one entry.
+ */
 export function openNow(first: Now) {
-  let now = first;
+  const whole = (next: Now) => (next.page ? { ...next, page: withAnswers(next.page, next.answers) } : next);
+  let now = whole(first);
   const heard = new Set<() => void>();
   return {
     get: () => now,
     set(change: Partial<Now>) {
-      now = { ...now, ...change };
+      now = whole({ ...now, ...change });
       for (const run of heard) run();
     },
     subscribe(run: () => void) {
@@ -99,7 +104,7 @@ const SETTLED = new Set(['saved', 'refused', 'conflict', 'unsure', 'set_aside', 
 
 /** Does this answer of the database say more than the machine did? The page keeps the version of a job also when it is no longer in the list. */
 const newer = ({ jobs, omitted }: Page, { id, stateVersion }: JobInSnapshot) => stateVersion > (jobs.get(id)?.stateVersion ?? (omitted.get(id) ?? 0) - 1);
-/** One job as we know it now, from the one of the two that is newer. */
+/** One job as we know it now, from the one of the two that is newer. Without a picture of the shop there is only the answer. */
 export function jobOf({ page, answers }: Pick<Now, 'page' | 'answers'>, id: string): JobInSnapshot | undefined {
   const answer = answers.get(id);
   return answer && (!page || newer(page, answer)) ? answer : page?.jobs.get(id);

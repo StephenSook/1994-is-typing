@@ -53,7 +53,9 @@ export interface Reading { page: Page; mode?: Mode; send?: Vals; boxes?: Boxes }
  * than another: 'unsure' when the receipt speaks against it, and nothing while the receipt is not there, belongs to something else,
  * or the page waits for a new picture of the shop.
  */
-export function proofOf({ id, kind, receipt }: JobInSnapshot, { page, mode, send, boxes }: Reading): ReceiptView | 'unsure' | undefined {
+export function proofOf({ id, kind, receipt, stateVersion }: JobInSnapshot, { page, mode, send, boxes }: Reading): ReceiptView | 'unsure' | undefined {
+  // An older word about this entry proves nothing any more.
+  if ((page.jobs.get(id)?.stateVersion ?? 0) > stateVersion) return undefined;
   if (page.needSnapshot || receipt?.jobId !== id || receipt.kind !== kind || receipt.place !== mode || receipt.rev > page.headRev) return undefined;
   return agrees(receipt, boxes) && (!send || isFor(receipt, send, boxes)) ? receipt : 'unsure';
 }
