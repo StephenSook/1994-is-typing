@@ -110,8 +110,9 @@ extension Words {
     case "phone": fieldPhone
     case "postcode": fieldPostcode
     case "state": fieldState
-    case "id": fieldId
-    case "tax": fieldTax
+    case "code": fieldCode
+    case "rg": fieldId
+    case "cic": fieldTax
     case "birthday": fieldBirthday
     case "group": fieldGroup
     default: field.label

@@ -1,46 +1,31 @@
 // The customer form of SCCV, the program of the guest shop, until the server sends the learned form itself.
-// A copy of apps/web/src/app/programs/sccv.ts. A test holds the two against each other.
+// The same choices as apps/web/src/app/programs/sccv.ts.
 import Foundation
 
 public struct Program: Sendable, Equatable {
   public var id: String, name: String, year: Int?, yearProof: String
+  /// What goes into boxes of a new record that nobody is asked for.
+  public var fixed: Vals = [:]
   /// The old program goes by its year, but only when its own files prove that year.
   public var provenYear: Int? { yearProof.trimmed.isEmpty ? nil : year }
   public var called: String { provenYear.map(String.init) ?? name }
 
-  /// The year stands in the program's own files, which are dated May 1994.
-  public static let sccv = Program(id: "sccv", name: "SCCV", year: 1994, yearProof: "SCCV.EXE, May 1994")
+  /// From programs/sccv/manifest.json.
+  public static let sccv = Program(id: "sccv", name: "S.C.C.V.", year: 1994,
+                                   yearProof: "README.md of its repo: \"originalmente em CA-Clipper Summer '87 / DOS (1994)\". The program's own files name no year", fixed: ["group": "N"])
 }
 
 extension Form {
-  private static let sccvLetters = LetterMap(table: "cp860", tableSha: "cf961b1029250876923555e4c303325a84da68c667b8d7c20ce1a3c583678620",
-                                             proof: .words, evidenceId: "docs/spikes/2a.md", order: .logical, shaped: false)
+  /// programs/sccv/form.json, read from the running program and proven there. A test holds the two files against each other.
+  static let sccvFile = Bundle.module.url(forResource: "sccv", withExtension: "json")
+  /// Two boxes that nobody is asked for. The number of a new customer is the next free one, and only the machine that types can see it.
+  /// S for the savings group opens a second form that no map types yet, so N goes in.
+  private static let notAsked: Set<String> = ["code", "group"]
 
-  /// Every place, length, pattern and column was read from the running program and from its file in spike 2a.
   public static let sccvCustomer: Form = {
-    func box(_ key: String, _ label: String, _ oldLabel: String, _ at: [Int], _ column: String, _ kind: Field.Kind = .text,
-             required: Bool = false, mask: String? = nil, date: DateRule? = nil, choices: [String]? = nil) -> Field {
-      Field(key: key, label: label, oldLabel: oldLabel, hint: nil, kind: kind,
-            box: BoxRule(key: key, screen: "customer", at: at, column: column, required: required, maxBytes: at[2], letters: .capitals,
-                         date: date, number: nil, choices: choices, mask: mask, readBack: mask == nil ? .trimmed : .masked), hiddenFor: [])
-    }
-    return Form(
-      id: "customer", programId: "sccv", version: 1, name: "New customer", oldLanguage: "pt",
-      text: TextRule(input: sccvLetters, screen: sccvLetters, storage: sccvLetters, keyboard: "us 860", fontSha: nil,
-                     provenLetters: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 .,;:/-+*#%&()'\"!?@_=\u{c7}\u{c3}\u{d5}\u{c1}\u{c9}\u{cd}\u{d3}\u{da}\u{c2}\u{ca}\u{d4}\u{c0}\u{dc}\u{e7}\u{e3}\u{f5}\u{e1}\u{e9}\u{ed}\u{f3}\u{fa}\u{e2}\u{ea}\u{f4}\u{e0}\u{fc}"),
-      fields: [
-        box("name", "Name", "Nome", [9, 22, 35], "NOMCLI", required: true),
-        box("address", "Address", "Endereco", [10, 22, 45], "ENDCLI"),
-        box("city", "City", "Cidade", [11, 22, 20], "CIDCLI"),
-        box("phone", "Phone", "Telefone", [14, 22, 14], "TELCLI", mask: "(9999)999-9999"),
-        box("postcode", "Postcode", "CEP", [12, 22, 9], "CEPCLI", mask: "99999-999"),
-        box("state", "State", "U.F.", [13, 22, 2], "UFCLI", mask: "AA"),
-        box("id", "ID card", "R.G.", [15, 22, 13], "RGCLI", mask: "999.999.999-9"),
-        box("tax", "Tax number", "CIC", [16, 22, 15], "CICCLI", mask: "99999999999-999"),
-        box("birthday", "Birthday", "Nascimento", [17, 22, 8], "NASCLI", .date, mask: "99/99/99",
-            date: DateRule(order: .dmy, yearDigits: 2, century: .init(from: 1900, evidenceId: "docs/spikes/2a.md"), calendar: .gregory)),
-        box("group", "Savings group", "Participa de Consorcio", [16, 64, 1], "CONSOR", .choice, choices: ["S", "N"]),
-      ])
+    guard let file = sccvFile, let data = try? Data(contentsOf: file), var form = try? Contract.read(Form.self, from: data) else { fatalError("the app has no form") }
+    for at in form.fields.indices where notAsked.contains(form.fields[at].key) { form.fields[at].hiddenFor = [.owner, .staff, .guest] }
+    return form
   }()
 
   /// What this person may see. A guest never gets a box that the owner hides.
@@ -63,7 +48,7 @@ extension Field {
   public enum Keys: Sendable { case text, digits, phone, decimal }
   /// Which keys the phone shows for a box. A pattern of digits opens the number pad.
   public var keys: Keys {
-    if kind == .number { return .decimal }
+    if kind == .number { return (box.number?.places ?? 0) > 0 ? .decimal : .digits }
     if kind == .date { return .digits }
     guard let mask = box.mask, !mask.contains(where: { "AX".contains($0) }) else { return .text }
     return mask.hasPrefix("(") ? .phone : .digits
@@ -119,9 +104,9 @@ public func latinDigits(_ text: String) -> String {
 /// They are typed for real, as any other entry.
 public enum Example {
   private static let people: [Vals] = [
-    ["name": "Sample, Maria", "address": "12 Rua do Exemplo", "city": "Campinas", "phone": "00195550101", "postcode": "13010-000", "state": "SP", "id": "111.222.333-4", "tax": "11122233344-000", "birthday": "1961-03-14"],
-    ["name": "Sample, Jo\u{e3}o", "address": "8 Rua da Amostra", "city": "Curitiba", "phone": "00415550102", "postcode": "80010-000", "state": "PR", "id": "222.333.444-5", "tax": "22233344455-000", "birthday": "1958-11-02"],
-    ["name": "Sample, Celina", "address": "40 Rua do Modelo", "city": "Recife", "phone": "00815550103", "postcode": "50010-000", "state": "PE", "id": "333.444.555-6", "tax": "33344455566-000", "birthday": "1970-07-21"],
+    ["name": "Sample, Maria", "address": "12 Rua do Exemplo", "city": "Campinas", "phone": "00195550101", "postcode": "13010-000", "state": "SP", "rg": "111.222.333-4", "cic": "11122233344-000", "birthday": "1961-03-14"],
+    ["name": "Sample, Jo\u{e3}o", "address": "8 Rua da Amostra", "city": "Curitiba", "phone": "00415550102", "postcode": "80010-000", "state": "PR", "rg": "222.333.444-5", "cic": "22233344455-000", "birthday": "1958-11-02"],
+    ["name": "Sample, Celina", "address": "40 Rua do Modelo", "city": "Recife", "phone": "00815550103", "postcode": "50010-000", "state": "PE", "rg": "333.444.555-6", "cic": "33344455566-000", "birthday": "1970-07-21"],
   ]
 
   /// One whole example for any learned form. A person who does not fit a box gives way to a plain word that does.

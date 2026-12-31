@@ -68,7 +68,8 @@ import Observation
       (ask, asks) = (bad.key, asks + 1)
       return
     }
-    var written: Vals = [:], send: Vals = [:]
+    // What nobody is asked for goes only into a new record.
+    var written: Vals = [:], send = row == nil ? program.fixed : [:]
     for field in sends {
       let raw = values[field.key] ?? ""
       // An emptied box of an old record is a change too. An empty box of a new one is nothing.

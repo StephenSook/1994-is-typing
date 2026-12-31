@@ -2,6 +2,11 @@ import Foundation
 import Testing
 @testable import Kit
 
+/// A name, and the two other boxes that the old program needs.
+@MainActor private func fillIn(_ form: FormModel, _ name: String) {
+  for (key, value) in [("name", name), ("postcode", "13010-000"), ("state", "SP")] { form.change(form.fields.first { $0.key == key }!, to: value) }
+}
+
 @MainActor final class Drawer: ShopKeeping {
   var shop: KeptShop?
   func read() -> KeptShop? { shop }
@@ -67,7 +72,7 @@ import Testing
 
 @MainActor @Suite struct StationTests {
   func form(_ world: World) -> FormModel { FormModel(world.station, reader: Reader(order: .dmy)) }
-  func fill(_ form: FormModel, _ name: String) { form.change(form.fields[0], to: name) }
+  func fill(_ form: FormModel, _ name: String) { fillIn(form, name) }
 
   @Test func without_an_address_it_says_so_and_keeps_the_entry() async throws {
     let world = try World(connected: false), form = form(world)
@@ -301,7 +306,7 @@ import Testing
   }
   func save(_ world: World, _ name: String) async -> FormModel {
     let form = FormModel(world.station, reader: Reader(order: .dmy))
-    form.change(form.fields[0], to: name)
+    fillIn(form, name)
     await form.save()
     return form
   }
@@ -530,7 +535,7 @@ import Testing
     let (world, form) = try form()
     await form.save()
     #expect(form.ask == "name" && form.asks == 1 && form.shown == nil && world.station.waiting == 0)
-    form.change(field(form, "name"), to: "Maria")
+    fillIn(form, "Maria")
     #expect(form.ask == nil)
     form.change(field(form, "city"), to: "\u{141}\u{f3}d\u{17a}")
     await form.save()
@@ -538,13 +543,14 @@ import Testing
   }
   @Test func empty_boxes_of_a_new_entry_are_not_sent() async throws {
     let (world, form) = try form()
-    form.change(field(form, "name"), to: "Jo\u{e3}o")
+    fillIn(form, "Jo\u{e3}o")
     await form.save()
-    #expect(world.station.mine[0].send == ["name": "JO\u{c3}O"] && world.station.mine[0].values == ["name": "Jo\u{e3}o"])
+    #expect(world.station.mine[0].send == ["name": "JO\u{c3}O", "postcode": "13010000", "state": "SP", "group": "N"])
+    #expect(world.station.mine[0].values == ["name": "Jo\u{e3}o", "postcode": "13010-000", "state": "SP"])
   }
   @Test func two_quick_taps_are_one_entry() async throws {
     let (world, form) = try form()
-    form.change(field(form, "name"), to: "Maria")
+    fillIn(form, "Maria")
     async let a: Void = form.save()
     async let b: Void = form.save()
     _ = await (a, b)
@@ -562,9 +568,17 @@ import Testing
     let entry = world.station.mine[0]
     #expect(entry.kind == .edit && entry.send == ["city": ""] && entry.row == .init(key: row.key, rowVersion: row.rowVersion, seenHash: row.hash))
   }
+  /// Nobody is asked for the savings group, and the old program needs an answer. A changed record sends only what changed.
+  @Test func what_nobody_is_asked_for_goes_only_into_a_new_record() async throws {
+    let (world, form) = try form()
+    fillIn(form, "Maria")
+    await form.save()
+    #expect(world.station.mine.first?.send["group"] == "N" && world.station.mine.first?.values["group"] == nil)
+    #expect(world.station.mine.first?.send["code"] == nil)
+  }
   @Test func trying_again_and_another_entry_get_new_numbers() async throws {
     let (world, form) = try form()
-    form.change(field(form, "name"), to: "Maria")
+    fillIn(form, "Maria")
     await form.save()
     let first = form.shown!
     await form.tryAgain()
@@ -575,9 +589,9 @@ import Testing
   @Test func an_example_fits_every_box_and_says_that_it_is_one() throws {
     for order in [DateRule.Order.dmy, .mdy, .ymd] {
       for turn in 0..<3 {
-        let form = Form.sccvCustomer, reader = Reader(order: order), values = Example.values(form, form.fields, turn: turn, reader)
-        #expect(values.count == form.fields.count && values["name"]!.hasPrefix("Sample"))
-        for field in form.fields { #expect(check(field, form.text, values[field.key]!, reader).problems == []) }
+        let form = Form.sccvCustomer, fields = form.fields(for: .guest), reader = Reader(order: order), values = Example.values(form, fields, turn: turn, reader)
+        #expect(values.count == fields.count && values["name"]!.hasPrefix("Sample"))
+        for field in fields { #expect(check(field, form.text, values[field.key]!, reader).problems == []) }
       }
     }
   }
@@ -597,25 +611,20 @@ import Testing
   }
   @Test func first_boxes_and_yes_or_no() {
     let form = Form.sccvCustomer
-    #expect(form.fields.first.map(\.key) == ["name", "address", "city", "phone"])
+    #expect(form.fields(for: .guest).first.map(\.key) == ["name", "address", "postcode", "state"])
+    #expect(form.fields.first { $0.key == "postcode" }?.keys == .digits)
     #expect(form.fields.last!.means("S", in: form) == true && form.fields.last!.means("N", in: form) == false)
   }
-  /// The web's list is the first one. This reads it and looks at every box.
-  @Test func the_form_is_the_same_as_on_the_web() throws {
-    let file = Recorded.repo.appending(path: "apps/web/src/app/programs/sccv.ts")
-    guard let source = try? String(contentsOf: file, encoding: .utf8) else {
-      withKnownIssue("the web's form is not merged into this branch yet") { Issue.record("no sccv.ts") }
-      return
-    }
+  /// programs/sccv is the first place: its form was read from the running program. The app carries the same bytes.
+  @Test func the_form_is_the_programs_own() throws {
+    let folder = Recorded.repo.appending(path: "programs/sccv")
+    #expect(try Data(contentsOf: folder.appending(path: "form.json")) == Data(contentsOf: #require(Form.sccvFile)))
     let form = Form.sccvCustomer
-    let boxes = source.matches(of: /box\('(\w+)', '([^']+)', '([^']+)', \[(\d+), (\d+), (\d+)\], '(\w+)'(.*)/)
-    #expect(boxes.count == form.fields.count)
-    for (box, field) in zip(boxes, form.fields) {
-      #expect([box.1, box.2, box.3, box.7].map(String.init) == [field.key, field.label, field.oldLabel, field.box.column])
-      #expect([box.4, box.5, box.6].map { Int($0) } == field.box.at)
-      #expect(box.8.contains("required: true") == field.box.required)
-      if let mask = field.box.mask { #expect(source.contains("mask: '\(mask)'")) }
-    }
+    #expect(form.fields(for: .guest).map(\.key) == ["name", "address", "city", "postcode", "state", "phone", "rg", "cic", "birthday"])
+    guard case .object(let manifest) = try JSONDecoder().decode(JSON.self, from: Data(contentsOf: folder.appending(path: "manifest.json"))) else { Issue.record("no manifest"); return }
+    #expect([manifest["id"], manifest["name"], manifest["yearProof"]] == [Program.sccv.id, Program.sccv.name, Program.sccv.yearProof].map { .text($0) })
+    #expect(Program.sccv.year == 1994)
+    #expect(Program.sccv.fixed == ["group": "N"])
     try form.check()
   }
 }

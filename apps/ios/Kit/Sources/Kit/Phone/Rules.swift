@@ -36,13 +36,13 @@ public func check(_ field: Field, _ text: TextRule, _ raw: String, _ reader: Rea
   var formatted = false
 
   if field.kind == .date || field.kind == .number {
-    switch field.kind == .date ? dateValue(raw, box.date, reader) : numberValue(raw, box.number, reader) {
+    switch field.kind == .date ? dateValue(raw, box.date, reader) : numberValue(raw, box.number, reader, box.mask) {
     case .success(let made): (value, shown, formatted) = (made.value, made.shown, true)
     case .failure(let problem): problems.append(problem.problem)
     }
   } else if let mask = box.mask, !mask.contains("X") {
     // The program prints the marks of a pattern itself. So a number may be written with its own marks or spaces.
-    value = String(String.UnicodeScalarView(value.unicodeScalars.filter { $0.isLetter || $0.isNumber }))
+    value = value.onlyLetters
   }
   if (field.kind == .choice || box.choices != nil) && !(box.choices ?? []).contains(where: { same($0, value) }) { problems.append(.choice) }
 
@@ -50,13 +50,13 @@ public func check(_ field: Field, _ text: TextRule, _ raw: String, _ reader: Rea
   let proven = Set(text.provenLetters.unicodeScalars)
   func fits(_ c: Unicode.Scalar) -> Bool { (!plain || c.isPlain) && proven.contains(c) }
   for (at, letter) in (formatted ? value : raw).unicodeScalars.enumerated() {
-    if !fits(letter) || !capital(String(letter)).unicodeScalars.allSatisfy(fits) { problems.append(.letter(at: at, String(letter))) }
+    if !capital(String(letter)).unicodeScalars.allSatisfy(fits) { problems.append(.letter(at: at, String(letter))) }
   }
   // Each approved DOS table entry is one byte. The marks of a pattern are printed by the program.
   let bytes = value.unicodeScalars.count
   if bytes > box.maxBytes { problems.append(.length(bytes: bytes, limit: box.maxBytes)) }
   if let mask = box.mask {
-    if let preview = masked(value, mask, formatted) {
+    if let preview = field.kind == .number ? fromRight(value, mask) : masked(value, mask, formatted) {
       if field.kind != .date { shown = preview }
     } else { problems.append(.mask) }
   }
@@ -69,8 +69,10 @@ private struct Wrong: Error {
   init(_ problem: Problem) { self.problem = problem }
 }
 
-private func numberValue(_ raw: String, _ rule: NumberRule?, _ reader: Reader) -> Result<Made, Wrong> {
+private func numberValue(_ written: String, _ rule: NumberRule?, _ reader: Reader, _ mask: String?) -> Result<Made, Wrong> {
   guard let rule, rule.stored == "dbf-N" else { return .failure(Wrong(.unsupported)) }
+  // The program prints the marks of a pattern itself, so they may be written or left out.
+  let raw = mask != nil && rule.places == 0 ? written.onlyLetters : written
   if raw.hasPrefix("-"), !reader.allowMinus { return .failure(Wrong(.minus)) }
   guard let match = raw.wholeMatch(of: /(-?[0-9]+)(?:([.,])([0-9]+))?/) else { return .failure(Wrong(.number)) }
   let fraction = String(match.3 ?? "")
@@ -78,7 +80,8 @@ private func numberValue(_ raw: String, _ rule: NumberRule?, _ reader: Reader) -
   if fraction.count == 3, match.2.map(String.init) != rule.decimal { return .failure(Wrong(.number)) }
   if fraction.count > rule.places { return .failure(Wrong(.places)) }
   // No way through a floating point number, also for a long balance.
-  let value = match.1 + (rule.places > 0 ? rule.decimal + fraction.padding(toLength: rule.places, withPad: "0", startingAt: 0) : "")
+  // A number in the old file has no zeros in front.
+  let value = match.1.replacing(/^(-?)0+(?=[0-9])/) { $0.1 } + (rule.places > 0 ? rule.decimal + fraction.padding(toLength: rule.places, withPad: "0", startingAt: 0) : "")
   return .success(Made(value: String(value), shown: String(value)))
 }
 
@@ -116,6 +119,13 @@ private func dateValue(_ raw: String, _ rule: DateRule?, _ reader: Reader) -> Re
   let long = String(repeating: "0", count: 4 - String(year).count) + String(year)
   let values: [Character: String] = ["d": two(d), "m": two(m), "y": String(long.suffix(rule.yearDigits))]
   return .success(Made(value: rule.order.rawValue.map { values[$0]! }.joined(separator: "/"), shown: "\(day) \(word.string(from: date)) \(year)"))
+}
+
+/// A number stands at the right end of its pattern.
+private func fromRight(_ digits: String, _ pattern: String) -> String? {
+  var left = Array(digits), shown: [Character] = []
+  for slot in pattern.reversed() where !left.isEmpty { shown.append(slot == "9" || left.last == slot ? left.removeLast() : slot) }
+  return left.isEmpty ? String(shown.reversed()) : nil
 }
 
 private func masked(_ value: String, _ pattern: String, _ formatted: Bool) -> String? {
@@ -161,5 +171,7 @@ extension Unicode.Scalar {
   }
 }
 extension String {
+  /// Letters and digits, as the old pattern keeps them.
+  var onlyLetters: String { String(String.UnicodeScalarView(unicodeScalars.filter { $0.isLetter || $0.isNumber })) }
   var trimmed: String { trimmingCharacters(in: .whitespacesAndNewlines) }
 }

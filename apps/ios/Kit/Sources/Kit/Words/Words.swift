@@ -38,6 +38,8 @@ public enum Words {
   public static var buttonExample: String { String(localized: "buttonExample", table: "Words", bundle: .module) }
   /// Fill the boxes
   public static var buttonFill: String { String(localized: "buttonFill", table: "Words", bundle: .module) }
+  /// Forget everything
+  public static var buttonForget: String { String(localized: "buttonForget", table: "Words", bundle: .module) }
   /// Give it back
   public static var buttonGive: String { String(localized: "buttonGive", table: "Words", bundle: .module) }
   /// Hide the 4 checks
@@ -202,6 +204,8 @@ public enum Words {
   public static var fieldBirthday: String { String(localized: "fieldBirthday", table: "Words", bundle: .module) }
   /// City
   public static var fieldCity: String { String(localized: "fieldCity", table: "Words", bundle: .module) }
+  /// Customer number
+  public static var fieldCode: String { String(localized: "fieldCode", table: "Words", bundle: .module) }
   /// Savings group
   public static var fieldGroup: String { String(localized: "fieldGroup", table: "Words", bundle: .module) }
   /// ID card
@@ -226,6 +230,16 @@ public enum Words {
   public static var findNone: String { String(localized: "findNone", table: "Words", bundle: .module) }
   /// No box can hold this.
   public static var fitsNothing: String { String(localized: "fitsNothing", table: "Words", bundle: .module) }
+  /// Forget everything on this browser
+  public static var forget: String { String(localized: "forget", table: "Words", bundle: .module) }
+  /// Forget everything here?
+  public static var forgetAsk: String { String(localized: "forgetAsk", table: "Words", bundle: .module) }
+  /// Your entries, the practice copy and your settings go. A shop keeps what it has.
+  public static var forgetHint: String { String(localized: "forgetHint", table: "Words", bundle: .module) }
+  /// Never sent: {count}
+  public static func forgetUnsent(count: Int) -> String { String(localized: "forgetUnsent \(count)", table: "Words", bundle: .module) }
+  /// This browser has forgotten everything.
+  public static var forgotten: String { String(localized: "forgotten", table: "Words", bundle: .module) }
   /// New customer
   public static var formCustomer: String { String(localized: "formCustomer", table: "Words", bundle: .module) }
   /// File holds

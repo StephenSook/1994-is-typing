@@ -77,7 +77,7 @@ final class ContractServer: @unchecked Sendable {
 
   private static let boxes: [(String, Int, Int, String?)] = [
     ("name", 9, 35, nil), ("address", 10, 45, nil), ("city", 11, 20, nil), ("postcode", 12, 9, "99999-999"), ("state", 13, 2, nil), ("phone", 14, 14, "(9999)999-9999"),
-    ("id", 15, 13, "999.999.999-9"), ("tax", 16, 15, "99999999999-999"), ("birthday", 17, 8, "99/99/99"),
+    ("rg", 15, 13, "999.999.999-9"), ("cic", 16, 15, "99999999999-999"), ("birthday", 17, 8, "99/99/99"),
   ]
   private static func masked(_ value: String, _ mask: String?) -> String {
     guard let mask, !value.contains(where: { "-/(.".contains($0) }) else { return value }

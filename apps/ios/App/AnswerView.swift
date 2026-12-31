@@ -155,7 +155,7 @@ struct ProofView: View {
   }
   private func card(_ box: ReceiptView.Line) -> some View {
     VStack(alignment: .leading, spacing: 8) {
-      Text(form.fields.first { $0.key == box.key }.map(Words.label) ?? box.key).font(.headline).foregroundStyle(Paint.text).fixedSize(horizontal: false, vertical: true)
+      Text(form.form.fields.first { $0.key == box.key }.map(Words.label) ?? box.key).font(.headline).foregroundStyle(Paint.text).fixedSize(horizontal: false, vertical: true)
       line(Words.sent, box.asked, old: false)
       line(Words.shown, box.shown, old: true)
       line(Words.found, box.found, old: true)

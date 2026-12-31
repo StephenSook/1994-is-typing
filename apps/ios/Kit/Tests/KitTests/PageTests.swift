@@ -11,6 +11,31 @@ private let full = Recorded.event("screen-full"), part = Recorded.event("screen-
 private func newId() -> String { UUID().uuidString.lowercased() }
 
 @Suite struct PageTests {
+  /// One whole save that was recorded from the real program: every event in its order, from the empty form to the receipt.
+  @Test func a_real_save_from_the_first_key_to_the_receipt() throws {
+    let flow = try #require(Recorded.load("flows").first { $0.name == "flows/sccv-add-customer" })
+    guard case .list(let list) = flow.value else { Issue.record("no events"); return }
+    let events = try list.map { try Contract.read(LiveEvent.self, from: $0) }
+    #expect(events.count >= 150)
+    let form = Form.sccvCustomer, table = try #require(OldType.letters?.table("cp860"))
+    var page = Page(shopId: events[0].shopId), states: [JobState] = [], typed: [String: String] = [:], receipt: ReceiptView?
+    for event in events {
+      page = page.receive(event, at: t0)
+      #expect(!page.needSnapshot && !page.needFullScreen)
+      if case .job(let news) = event.body { (states, receipt) = (states + [news.job.state], news.job.receipt) }
+      if case .box(let box) = event.body, box.phase == .matched, let field = form.fields.first(where: { $0.key == box.key }), let screen = page.screen {
+        typed[box.key] = typedSoFar(screen, table, at: field.box.at)
+      }
+    }
+    #expect(states == [.waiting, .typing, .checking, .saved])
+    let proof = try #require(receipt), checks = ReceiptChecks(proof)
+    #expect(checks.screenRight && checks.fileRight && checks.rowsRight == true)
+    // Every box that the machine called right is right in the picture that the phone draws too.
+    #expect(typed.count == proof.fields.count)
+    for line in proof.fields { #expect(typed[line.key]?.trimmed == line.shown?.trimmed, "\(line.key)") }
+    let boxes = Set(form.fields.map(\.key))
+    #expect(proof.fields.allSatisfy { boxes.contains($0.key) })
+  }
   @Test func seq_gap_asks_for_snapshot() {
     let gap = fresh.receive(saved, at: t0)
     #expect(saved.seq > 2 && gap.needSnapshot && gap.jobs[id]?.state == .waiting)

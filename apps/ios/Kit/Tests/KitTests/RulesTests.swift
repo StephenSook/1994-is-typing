@@ -54,6 +54,34 @@ import Testing
       #expect(letters(check(name, rule, "\u{e9}.")) == ["\u{e9}", "."])
     }
   }
+  @Test func a_pattern_may_be_written_with_its_own_marks() {
+    let postcode = field("name") { ($0.box.mask, $0.box.maxBytes) = ("99999-999", 9) }
+    for written in ["13010000", "13010-000", "13010 000", " 13010-000 "] { #expect(check(postcode, text, written) == Checked(send: "13010000", shown: "13010-000", problems: [])) }
+    #expect(check(postcode, text, "13010-0000").problems == [.mask])
+  }
+  /// SCCV keeps the postcode as a number at the right end of its pattern.
+  private var postcode: Field {
+    field("credit") {
+      $0.kind = .number
+      ($0.box.mask, $0.box.maxBytes, $0.box.number) = ("99999-999", 8, NumberRule(decimal: ".", places: 0, stored: "dbf-N"))
+    }
+  }
+  @Test func a_number_with_a_pattern_is_shown_as_on_the_old_screen() {
+    for written in ["13010000", "13010-000", "13010 000"] { #expect(check(postcode, text, written) == Checked(send: "13010000", shown: "13010-000", problems: [])) }
+    #expect(check(postcode, text, "13010-0000").send == nil)
+    #expect(check(postcode, text, "13a").problems.first == .number)
+  }
+  @Test func a_number_loses_its_first_zeros_before_save() {
+    #expect(check(postcode, text, "01310-100") == Checked(send: "1310100", shown: "1310-100", problems: []))
+    #expect(check(field("credit"), text, "007").send == "7,00" && check(field("credit"), text, "0").send == "0,00")
+  }
+  @Test func small_letters_need_only_their_capitals_proven() {
+    var capitals = text
+    capitals.provenLetters = "AB\u{c9} "
+    #expect(check(field("name"), capitals, "ab \u{e9}") == Checked(send: "AB \u{c9}", shown: "AB \u{c9}", problems: []))
+    #expect(check(field("name"), capitals, "abc").problems == [.letter(at: 2, "c")])
+    #expect(check(name, capitals, "ab").problems.count == 2)
+  }
   @Test func old_pattern_is_shown() {
     #expect(check(field("phone"), text, "4045550100") == Checked(send: "4045550100", shown: "(4045)550-100", problems: []))
     let mixed = field("name") { $0.box.mask = "A9-X" }
