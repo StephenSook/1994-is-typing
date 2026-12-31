@@ -1,0 +1,143 @@
+# Short test 2e. What every answer must be. Written and committed before the first run.
+#
+# A number under 100 is a count of rows. A number from 200 is an HTTP status.
+# 401 = no sign-in, and the public key alone has no right to it.   403 = signed in, but no right to it.
+# 404 = "not found". The same words for a shop that is not yours and for one that does not exist.
+# 422 = the entry is not accepted.   429 = too many.   - = this case does not exist.
+#
+# owner_a, staff_a  belong to shop A.   owner_b  belongs to shop B.
+# guest    opened a guest shop with the public key only. Nobody signed in.
+# visitor  has the public key and nothing else.
+# ended    a guest whose session was ended.   expired  a guest whose end time has passed.
+
+[tables]
+# Asked straight at /rest/<table>, always about shop A. The guests ask about their own guest shop.
+# Shop A holds: 1 shop, 2 members, 1 job, 2 records, 1 hidden field. A member sees only their own line in members.
+table           ask     owner_a staff_a owner_b guest   visitor ended
+shops           read    1       1       0       401     401     401
+shops           insert  403     403     403     401     401     401
+shops           update  403     403     403     401     401     401
+shops           delete  403     403     403     401     401     401
+members         read    1       1       0       401     401     401
+members         insert  403     403     403     401     401     401
+members         update  403     403     403     401     401     401
+members         delete  403     403     403     401     401     401
+guest_sessions  read    403     403     403     401     401     401
+guest_sessions  insert  403     403     403     401     401     401
+guest_sessions  update  403     403     403     401     401     401
+guest_sessions  delete  403     403     403     401     401     401
+jobs            read    1       1       0       401     401     401
+jobs            insert  403     403     403     401     401     401
+jobs            update  403     403     403     401     401     401
+jobs            delete  403     403     403     401     401     401
+records         read    2       2       0       401     401     401
+records         insert  403     403     403     401     401     401
+records         update  403     403     403     401     401     401
+records         delete  403     403     403     401     401     401
+record_private  read    1       0       0       401     401     401
+record_private  insert  403     403     403     401     401     401
+record_private  update  403     403     403     401     401     401
+record_private  delete  403     403     403     401     401     401
+
+[functions]
+# own = the caller's own shop.   other = shop B for owner_a and staff_a, shop A for everyone else.
+function           shop    owner_a staff_a owner_b guest   visitor ended   expired
+open_guest_shop    own     200     200     200     200     200     200     200
+add_job            own     200     200     200     200     -       404     404
+add_job            other   404     404     404     404     401     404     404
+add_job_hidden     own     200     422     200     200     -       404     404
+read_job           own     200     200     200     200     -       404     404
+read_job           other   404     404     404     404     401     404     404
+find_records       own     200     200     200     200     -       404     404
+find_records       other   404     404     404     404     401     404     404
+pause_line         own     200     403     200     200     -       404     404
+pause_line         other   404     404     404     404     401     404     404
+end_guest_session  own     404     404     404     200     404     404     404
+# Changed after the first runs: the plan lets a machine call these two with the public key and its own secret.
+# So a guest now reaches the lock inside the function (403) and no longer stops at the grant (401).
+claim_next         own     403     403     403     403     403     403     403
+publish            own     403     403     403     403     403     403     403
+reserve_machine    own     403     403     403     401     401     401     401
+
+[guest without sign-in]
+opens a shop, and the answer has the agreed shape            yes
+sends a job and it waits                                     waiting
+sends the same job again and gets the same job               waiting
+sends another entry with the same number                     409
+the machine side types it and saves it                       saved
+reads it back as saved, with its receipt                     saved
+finds the record                                             1
+
+[hidden field]
+staff finds the records                                      2
+staff sees the hidden field in any record                    no
+staff finds a record by its hidden value                     0
+the owner finds a record by its hidden value                 1
+staff sees the hidden field in a receipt                     no
+staff is told that something was taken out                   yes
+the owner sees the hidden field in the same receipt          yes
+a hidden field and an unknown field get the same words       yes
+staff filters jobs on the hidden value                       403
+staff joins records to the hidden table and gets a hidden value   no
+staff keeps only records that have a hidden value            0
+staff keeps only records with this hidden value              0
+the owner asks the same two questions                        1 1
+
+[breaking in]
+another shop's job and no job at all: same status, same body    yes
+another shop and no shop at all: same status, same body         yes
+one guest reads another guest's job                             404
+one guest searches another guest's shop                         404
+a job number that shop A used is free in shop B                 200
+owner_b reads records with no filter and gets only shop B       1
+owner_b asks for an exact count of shop A                       0
+owner_b asks for a count that is planned                        400
+owner_b asks for a count that is estimated                      400
+the public list of the API names a table                        no
+the public list of the API names reserve_machine                no
+owner_b joins shops to records and gets a row of shop A         no
+owner_b asks for the query plan                                 refused
+owner_b asks for the schema private                             refused
+owner_b asks for the schema auth                                refused
+owner_b upserts over a record of shop A                         403
+owner_b makes himself a member of shop A                        403
+owner_a reads the raw request of a job                          403
+owner_a reads every column of jobs                              403
+no key at all                                                   401
+the public key as a user token                                  401
+a made-up token with no signature                               401
+owner_b's token changed to say owner_a                          401
+the credential in the address (GET)                             405
+the hash in place of the credential                             404
+the credential in capital letters                               404
+an empty credential                                             404
+a credential with SQL in it                                     404
+a credential of 10,000 letters                                  404
+a credential of 1,000,000 letters                               404
+a body over 10 MiB                                              413
+the machine's own secret with the public key                    200
+the right secret with an old fence                              403
+the right fence with a wrong secret                             403
+the guest credential in place of the machine secret             403
+a machine's own secret on another shop                          403
+wrong secret, old fence, no machine, no such shop: same status, same body   yes
+a machine publishes a job of another shop                       409
+that answer is the same as for no such job                      yes
+a machine publishes a finished job a second time                409
+a signed-in owner calls with the right machine secret           403
+SQL in the search text finds                                    0
+% and _ in the search text find                                 0
+the tables are still there after that                           yes
+an ended guest reads the job it could read before               404
+a search text of 5,000 letters                                  422
+
+[50 new guest shops in a row]
+let in                                                          12
+told to wait                                                    38
+let in with made-up address headers after that                  0
+let in when all 50 come at the same moment                      12
+
+[nothing was changed]
+the rows of shop A and shop B are the same after the table tests    yes
+every job was made by a member of its own shop                      yes
+every pause was made by a member of its own shop                    yes

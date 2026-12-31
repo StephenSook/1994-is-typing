@@ -1,0 +1,23 @@
+[package]
+name = "eye"
+description = "Reads a calibrated DOS display from grey camera frames."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+contract.workspace = true
+screen = { path = "../screen" }
+text = { path = "../text" }
+
+[dev-dependencies]
+serde_json.workspace = true
+
+[[test]]
+name = "photos"
+path = "../../tests/eye/photos.rs"
+
+[lints]
+workspace = true

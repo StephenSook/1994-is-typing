@@ -78,6 +78,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "eye"
+version = "1.0.0"
+dependencies = [
+ "contract",
+ "screen",
+ "serde_json",
+ "text",
+]
+
+[[package]]
 name = "fixed"
 version = "1.0.0"
 dependencies = [
