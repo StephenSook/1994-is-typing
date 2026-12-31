@@ -63,10 +63,10 @@ class Words(private val context: Context) {
         return if (locale.country.isEmpty()) phone.find { it.language == locale.language && it.country.isNotEmpty() } ?: locale else locale
     }
 
-    /** The same form with its labels in the reader's language. A box without a common word keeps the label that was learned with it. */
+    /** The same form with its labels in the reader's language. A box without a common word keeps the label that was learned with it. The hints were learned in English, so only a reader of English gets them. */
     fun inWords(form: Form): Form = form.copy(
         name = if (form.id == "customer") t(R.string.formCustomer) else form.name,
-        fields = form.fields.map { f -> FIELDS[f.key]?.let { f.copy(label = t(it)) } ?: f },
+        fields = form.fields.map { f -> (FIELDS[f.key]?.let { f.copy(label = t(it)) } ?: f).let { if (locale.language == "en") it else it.copy(hint = null) } },
     )
 
     fun problem(issue: Problem, field: Field, program: Program): String {
@@ -137,7 +137,7 @@ class Words(private val context: Context) {
     private companion object {
         val FIELDS = mapOf(
             "name" to R.string.fieldName, "address" to R.string.fieldAddress, "city" to R.string.fieldCity, "phone" to R.string.fieldPhone, "postcode" to R.string.fieldPostcode,
-            "state" to R.string.fieldState, "id" to R.string.fieldId, "tax" to R.string.fieldTax, "birthday" to R.string.fieldBirthday, "group" to R.string.fieldGroup,
+            "state" to R.string.fieldState, "code" to R.string.fieldCode, "rg" to R.string.fieldId, "cic" to R.string.fieldTax, "birthday" to R.string.fieldBirthday, "group" to R.string.fieldGroup,
         )
     }
 }

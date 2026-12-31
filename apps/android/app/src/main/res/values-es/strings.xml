@@ -40,6 +40,7 @@
     <string name="checking">Comprobando el archivo</string>
     <string name="checkingEntry">Comprobando tu registro.</string>
     <string name="choice">Elige de la lista.</string>
+    <string name="code">Código</string>
     <string name="conflict">Alguien cambió este registro</string>
     <string name="conflictHint">No es lo que abriste.</string>
     <string name="database_asleep">Iniciando la base de datos</string>
@@ -59,6 +60,7 @@
     <string name="fieldAddress">Dirección</string>
     <string name="fieldBirthday">Cumpleaños</string>
     <string name="fieldCity">Ciudad</string>
+    <string name="fieldCode">Número de cliente</string>
     <string name="fieldGroup">Grupo de ahorro</string>
     <string name="fieldId">Documento</string>
     <string name="fieldName">Nombre</string>

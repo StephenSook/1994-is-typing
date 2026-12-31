@@ -41,6 +41,7 @@
     <string name="checking">Sprawdzanie pliku</string>
     <string name="checkingEntry">Sprawdzanie wpisu.</string>
     <string name="choice">Wybierz z listy.</string>
+    <string name="code">Kod</string>
     <string name="conflict">Ktoś zmienił ten wpis</string>
     <string name="conflictHint">To nie jest to, co otwarto.</string>
     <string name="database_asleep">Uruchamianie bazy danych</string>
@@ -60,6 +61,7 @@
     <string name="fieldAddress">Adres</string>
     <string name="fieldBirthday">Urodziny</string>
     <string name="fieldCity">Miasto</string>
+    <string name="fieldCode">Numer klienta</string>
     <string name="fieldGroup">Grupa oszczędnościowa</string>
     <string name="fieldId">Dowód osobisty</string>
     <string name="fieldName">Nazwisko</string>

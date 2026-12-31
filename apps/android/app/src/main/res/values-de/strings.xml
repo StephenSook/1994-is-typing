@@ -39,6 +39,7 @@
     <string name="checking">Datei wird geprüft</string>
     <string name="checkingEntry">Ihr Eintrag wird geprüft.</string>
     <string name="choice">Aus der Liste wählen.</string>
+    <string name="code">Code</string>
     <string name="conflict">Jemand hat den Eintrag geändert</string>
     <string name="conflictHint">Es ist nicht mehr das, was Sie geöffnet haben.</string>
     <string name="database_asleep">Datenbank startet</string>
@@ -58,6 +59,7 @@
     <string name="fieldAddress">Adresse</string>
     <string name="fieldBirthday">Geburtstag</string>
     <string name="fieldCity">Stadt</string>
+    <string name="fieldCode">Kundennummer</string>
     <string name="fieldGroup">Spargruppe</string>
     <string name="fieldId">Ausweis</string>
     <string name="fieldName">Name</string>

@@ -27,7 +27,8 @@
   "joinNameless": "The code does not say which shop it is. Join only if you know who made it.",
   "scanInvitation": "This is an invitation, not a value for this box.",
   "scanNoInvitation": "This is not an invitation.",
-  "joinedShop": "Joined shop {shop}"
+  "joinedShop": "Joined shop {shop}",
+  "code": "Code"
  },
  "pt-BR": {
   "settings": "Configurações",
@@ -57,7 +58,8 @@
   "joinNameless": "O código não diz qual é a loja. Entre só se você souber quem o criou.",
   "scanInvitation": "Isto é um convite, não um valor para este campo.",
   "scanNoInvitation": "Isto não é um convite.",
-  "joinedShop": "Na loja {shop}, por convite"
+  "joinedShop": "Na loja {shop}, por convite",
+  "code": "Código"
  },
  "es": {
   "settings": "Ajustes",
@@ -87,7 +89,8 @@
   "joinNameless": "El código no dice qué tienda es. Entra solo si sabes quién lo hizo.",
   "scanInvitation": "Esto es una invitación, no un valor para esta casilla.",
   "scanNoInvitation": "Esto no es una invitación.",
-  "joinedShop": "En la tienda {shop}, por invitación"
+  "joinedShop": "En la tienda {shop}, por invitación",
+  "code": "Código"
  },
  "fr": {
   "settings": "Réglages",
@@ -117,7 +120,8 @@
   "joinNameless": "Le code ne dit pas de quel magasin il s'agit. Rejoignez-le seulement si vous savez qui l'a créé.",
   "scanInvitation": "C'est une invitation, pas une valeur pour cette case.",
   "scanNoInvitation": "Ce n'est pas une invitation.",
-  "joinedShop": "Magasin {shop}, sur invitation"
+  "joinedShop": "Magasin {shop}, sur invitation",
+  "code": "Code"
  },
  "de": {
   "settings": "Einstellungen",
@@ -147,7 +151,8 @@
   "joinNameless": "Der Code sagt nicht, welcher Laden es ist. Nur beitreten, wenn du weißt, von wem er ist.",
   "scanInvitation": "Das ist eine Einladung, kein Wert für dieses Feld.",
   "scanNoInvitation": "Das ist keine Einladung.",
-  "joinedShop": "Laden {shop}, per Einladung"
+  "joinedShop": "Laden {shop}, per Einladung",
+  "code": "Code"
  },
  "it": {
   "settings": "Impostazioni",
@@ -177,7 +182,8 @@
   "joinNameless": "Il codice non dice quale negozio è. Entra solo se sai chi l'ha creato.",
   "scanInvitation": "Questo è un invito, non un valore per questa casella.",
   "scanNoInvitation": "Questo non è un invito.",
-  "joinedShop": "Nel negozio {shop}, su invito"
+  "joinedShop": "Nel negozio {shop}, su invito",
+  "code": "Codice"
  },
  "nl": {
   "settings": "Instellingen",
@@ -207,7 +213,8 @@
   "joinNameless": "De code zegt niet welke winkel het is. Sluit alleen aan als je weet wie hem heeft gemaakt.",
   "scanInvitation": "Dit is een uitnodiging, geen waarde voor dit vak.",
   "scanNoInvitation": "Dit is geen uitnodiging.",
-  "joinedShop": "Winkel {shop}, op uitnodiging"
+  "joinedShop": "Winkel {shop}, op uitnodiging",
+  "code": "Code"
  },
  "pl": {
   "settings": "Ustawienia",
@@ -237,7 +244,8 @@
   "joinNameless": "Kod nie mówi, który to sklep. Dołącz tylko, jeśli wiesz, kto go utworzył.",
   "scanInvitation": "To jest zaproszenie, a nie wartość do tego pola.",
   "scanNoInvitation": "To nie jest zaproszenie.",
-  "joinedShop": "Sklep {shop}, z zaproszenia"
+  "joinedShop": "Sklep {shop}, z zaproszenia",
+  "code": "Kod"
  },
  "cs": {
   "settings": "Nastavení",
@@ -267,7 +275,8 @@
   "joinNameless": "Kód neříká, který obchod to je. Připoj se, jen když víš, kdo ho vytvořil.",
   "scanInvitation": "Tohle je pozvánka, ne hodnota pro toto pole.",
   "scanNoInvitation": "Tohle není pozvánka.",
-  "joinedShop": "Obchod {shop}, na pozvánku"
+  "joinedShop": "Obchod {shop}, na pozvánku",
+  "code": "Kód"
  },
  "hu": {
   "settings": "Beállítások",
@@ -297,7 +306,8 @@
   "joinNameless": "A kód nem mondja meg, melyik bolt ez. Csak akkor csatlakozz, ha tudod, ki készítette.",
   "scanInvitation": "Ez egy meghívó, nem ennek a mezőnek az értéke.",
   "scanNoInvitation": "Ez nem meghívó.",
-  "joinedShop": "{shop} bolt, meghívóval"
+  "joinedShop": "{shop} bolt, meghívóval",
+  "code": "Kód"
  },
  "tr": {
   "settings": "Ayarlar",
@@ -327,7 +337,8 @@
   "joinNameless": "Kod hangi dükkân olduğunu söylemiyor. Yalnızca kimin hazırladığını biliyorsan katıl.",
   "scanInvitation": "Bu bir davet, bu kutu için bir değer değil.",
   "scanNoInvitation": "Bu bir davet değil.",
-  "joinedShop": "Dükkân {shop}, davetle"
+  "joinedShop": "Dükkân {shop}, davetle",
+  "code": "Kod"
  },
  "el": {
   "settings": "Ρυθμίσεις",
@@ -357,7 +368,8 @@
   "joinNameless": "Ο κωδικός δεν λέει ποιο κατάστημα είναι. Συνδέσου μόνο αν ξέρεις ποιος τον έφτιαξε.",
   "scanInvitation": "Αυτό είναι πρόσκληση, όχι τιμή για αυτό το πεδίο.",
   "scanNoInvitation": "Αυτό δεν είναι πρόσκληση.",
-  "joinedShop": "Κατάστημα {shop}, με πρόσκληση"
+  "joinedShop": "Κατάστημα {shop}, με πρόσκληση",
+  "code": "Κωδικός"
  },
  "ru": {
   "settings": "Настройки",
@@ -387,7 +399,8 @@
   "joinNameless": "Код не говорит, какой это магазин. Входите, только если знаете, кто его создал.",
   "scanInvitation": "Это приглашение, а не значение для этого поля.",
   "scanNoInvitation": "Это не приглашение.",
-  "joinedShop": "Магазин {shop}, по приглашению"
+  "joinedShop": "Магазин {shop}, по приглашению",
+  "code": "Код"
  },
  "uk": {
   "settings": "Налаштування",
@@ -417,7 +430,8 @@
   "joinNameless": "Код не каже, яка це крамниця. Приєднуйтеся, лише якщо знаєте, хто його створив.",
   "scanInvitation": "Це запрошення, а не значення для цього поля.",
   "scanNoInvitation": "Це не запрошення.",
-  "joinedShop": "Крамниця {shop}, за запрошенням"
+  "joinedShop": "Крамниця {shop}, за запрошенням",
+  "code": "Код"
  },
  "bg": {
   "settings": "Настройки",
@@ -447,7 +461,8 @@
   "joinNameless": "Кодът не казва кой е магазинът. Влезте само ако знаете кой го е направил.",
   "scanInvitation": "Това е покана, а не стойност за това поле.",
   "scanNoInvitation": "Това не е покана.",
-  "joinedShop": "Магазин {shop}, с покана"
+  "joinedShop": "Магазин {shop}, с покана",
+  "code": "Код"
  },
  "sr": {
   "settings": "Подешавања",
@@ -477,7 +492,8 @@
   "joinNameless": "Код не каже која је то радња. Приступите само ако знате ко га је направио.",
   "scanInvitation": "Ово је позивница, а не вредност за ово поље.",
   "scanNoInvitation": "Ово није позивница.",
-  "joinedShop": "Радња {shop}, по позивници"
+  "joinedShop": "Радња {shop}, по позивници",
+  "code": "Кôд"
  },
  "he": {
   "settings": "הגדרות",
@@ -507,7 +523,8 @@
   "joinNameless": "הקוד לא אומר איזו חנות זו. כדאי להצטרף רק אם ידוע לך מי יצר אותו.",
   "scanInvitation": "זו הזמנה, לא ערך לשדה הזה.",
   "scanNoInvitation": "זו לא הזמנה.",
-  "joinedShop": "חנות {shop}, לפי הזמנה"
+  "joinedShop": "חנות {shop}, לפי הזמנה",
+  "code": "קוד"
  },
  "ar": {
   "settings": "الإعدادات",
@@ -537,7 +554,8 @@
   "joinNameless": "لا يذكر الرمز أي متجر هو. انضم فقط إذا كنت تعرف من أنشأه.",
   "scanInvitation": "هذه دعوة، وليست قيمة لهذه الخانة.",
   "scanNoInvitation": "هذه ليست دعوة.",
-  "joinedShop": "المتجر {shop}، بدعوة"
+  "joinedShop": "المتجر {shop}، بدعوة",
+  "code": "الرمز"
  },
  "fa": {
   "settings": "تنظیمات",
@@ -567,7 +585,8 @@
   "joinNameless": "کد نمی‌گوید کدام مغازه است. فقط اگر می‌دانید چه کسی آن را ساخته بپیوندید.",
   "scanInvitation": "این یک دعوت است، نه مقداری برای این خانه.",
   "scanNoInvitation": "این دعوت نیست.",
-  "joinedShop": "مغازه {shop}، با دعوت"
+  "joinedShop": "مغازه {shop}، با دعوت",
+  "code": "کد"
  },
  "hi": {
   "settings": "सेटिंग",
@@ -597,6 +616,7 @@
   "joinNameless": "कोड नहीं बताता कि यह कौन सी दुकान है। तभी जुड़ें जब आप जानते हों कि इसे किसने बनाया।",
   "scanInvitation": "यह एक न्योता है, इस खाने के लिए मान नहीं।",
   "scanNoInvitation": "यह न्योता नहीं है।",
-  "joinedShop": "दुकान {shop}, न्योते से"
+  "joinedShop": "दुकान {shop}, न्योते से",
+  "code": "कोड"
  }
 }

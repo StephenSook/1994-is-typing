@@ -40,6 +40,7 @@
     <string name="checking">Vérification du fichier</string>
     <string name="checkingEntry">Vérification de votre saisie.</string>
     <string name="choice">Choisissez dans la liste.</string>
+    <string name="code">Code</string>
     <string name="conflict">Quelqu\'un a modifié cette fiche</string>
     <string name="conflictHint">Ce n\'est plus ce que vous avez ouvert.</string>
     <string name="database_asleep">Démarrage de la base de données</string>
@@ -59,6 +60,7 @@
     <string name="fieldAddress">Adresse</string>
     <string name="fieldBirthday">Anniversaire</string>
     <string name="fieldCity">Ville</string>
+    <string name="fieldCode">Numéro du client</string>
     <string name="fieldGroup">Groupe d\'épargne</string>
     <string name="fieldId">Pièce d\'identité</string>
     <string name="fieldName">Nom</string>

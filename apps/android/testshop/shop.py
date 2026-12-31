@@ -11,10 +11,9 @@ import asyncio, base64, hashlib, json, os, pathlib, struct, sys, time, uuid
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8787
 HOST = sys.argv[2] if len(sys.argv) > 2 else "10.0.2.2"
 SCREENS = json.loads((pathlib.Path(__file__).parent / "screens.json").read_text())
-FIELDS = {  # the same boxes as Programs.kt: row, column, width, mask
-    "name": (9, 22, 35, None), "address": (10, 22, 45, None), "city": (11, 22, 20, None), "phone": (14, 22, 14, "(9999)999-9999"), "postcode": (12, 22, 9, "99999-999"),
-    "state": (13, 22, 2, None), "id": (15, 22, 13, "999.999.999-9"), "tax": (16, 22, 15, "99999999999-999"), "birthday": (17, 22, 8, "99/99/99"), "group": (16, 64, 1, None),
-}
+FORM = json.loads((pathlib.Path(__file__).parents[3] / "programs/sccv/form.json").read_text())  # the boxes of the real program, in its order
+FIELDS = {f["key"]: (*f["box"]["at"], f["box"].get("mask"), f["kind"] == "number") for f in FORM["fields"]}
+NEEDED = [f["key"] for f in FORM["fields"] if f["box"]["required"] and f["key"] != "code"]
 CODES = {"refused": "CODIGO JA CADASTRADO", "conflict": "row_changed", "unsure": "strange_screen", "set_aside": "failed_twice"}
 START = {
     "mode": "saved",     # how a job ends: saved refused conflict unsure set_aside dropped, or where it stays: waiting typing checking power
@@ -73,8 +72,12 @@ class Shop:
 def row_hash(values): return hashlib.sha256(json.dumps(values, sort_keys=True).encode()).hexdigest()
 
 
-def masked(text, mask):
+def masked(text, mask, number=False):
     if not mask: return text
+    if number:  # it stands at the right end of its pattern
+        out, rest = "", list(text)
+        for m in reversed(mask): out = (rest.pop() if m == "9" and rest else m if rest else " ") + out
+        return out
     out, rest = "", list(text)
     for m in mask:
         if not rest: break
@@ -93,11 +96,12 @@ async def work(shop, j):
     if j["kind"] in ("add", "edit"):
         shop.show("form-open")
         shop.tell(**shop.screen())
-        for key, (row, col, width, mask) in FIELDS.items():
-            value = j["values"].get(key)
+        if j["kind"] == "add": j["code"] = str(shop.row + 1)  # the next free number, which only the machine can see
+        for key, (row, col, width, mask, number) in FIELDS.items():
+            value = j["code"] if key == "code" and j["kind"] == "add" else j["values"].get(key)
             if not value: continue
             shop.tell(t="box", jobId=j["id"], key=key, phase="started")
-            shown = masked(value, mask)[:width]
+            shown = masked(value, mask, number)[:width]
             for i, letter in enumerate(shown):
                 if c["mode"] in ("typing", "power") and c["stop_at"] == key and i >= c["stop_after"]:
                     if c["mode"] == "power":
@@ -134,10 +138,10 @@ async def work(shop, j):
     else:
         if j["kind"] == "add":
             shop.row += 1
-            j["row"], values = str(shop.row), j["values"]
+            j["row"], values = j["code"], {"code": j["code"], **j["values"]}
         else: j["row"], values = j["editsRow"]["key"], {**shop.rows[j["editsRow"]["key"]]["values"], **j["values"]}
         put(shop, j["row"], values)
-        receipt["fields"] = [dict(key=k, asked=v, shown=masked(v, FIELDS[k][3]), found=v) for k, v in j["values"].items() if v]
+        receipt["fields"] = [dict(key=k, asked=v, shown=masked(v, *FIELDS[k][3:]).strip(), found=v) for k, v in (values if j["kind"] == "add" else j["values"]).items() if v]
     receipt.update(rowsBefore=before, rowsAfter=len(shop.rows) + 22)
     shop.state(j, "saved", receipt=receipt)
 
@@ -170,6 +174,8 @@ def rpc(name, a):
     if s is None: return 401, {"code": "42501"}
     if name == "end_guest_session": shops.pop(s.key); return 200, True
     if name == "add_job":
+        v = a["job"]["values"]
+        if a["job"]["kind"] == "add" and (not all(v.get(k, "").strip() for k in NEEDED) or "code" in v): return 400, {"code": "22000"}
         s.devices.append(a["job"]["deviceId"])
         return 200, take(s, a["job"])
     if name == "read_job": return (200, s.view(s.jobs[a["job_id"]])) if a["job_id"] in s.jobs else (404, {"code": "P0002"})

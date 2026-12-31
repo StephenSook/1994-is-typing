@@ -39,6 +39,7 @@
     <string name="checking">Fájl ellenőrzése</string>
     <string name="checkingEntry">A bejegyzés ellenőrzése.</string>
     <string name="choice">Válasszon a listából.</string>
+    <string name="code">Kód</string>
     <string name="conflict">Valaki módosította a bejegyzést</string>
     <string name="conflictHint">Ez már nem az, amit megnyitott.</string>
     <string name="database_asleep">Indul az adatbázis</string>
@@ -58,6 +59,7 @@
     <string name="fieldAddress">Cím</string>
     <string name="fieldBirthday">Születésnap</string>
     <string name="fieldCity">Város</string>
+    <string name="fieldCode">Ügyfélszám</string>
     <string name="fieldGroup">Takarékcsoport</string>
     <string name="fieldId">Igazolvány</string>
     <string name="fieldName">Név</string>

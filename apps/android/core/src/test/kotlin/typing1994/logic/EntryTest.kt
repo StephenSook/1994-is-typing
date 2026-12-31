@@ -2,6 +2,10 @@ package typing1994.logic
 
 import java.io.File
 import java.util.UUID
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -41,10 +45,9 @@ class EntryTest {
         assertFalse(first == numbers.start())
     }
 
-    @Test fun `four boxes first, and every one that must be filled in`() {
-        val must = form.fields.map { it.copy(box = it.box.copy(required = true)) }
-        assertEquals(4, firstBoxes(form.fields).size)
-        assertEquals(must, firstBoxes(must))
+    @Test fun `every box that must be filled in stands first, or four when there is none`() {
+        assertEquals(form.fields.filter { it.box.required }, firstBoxes(form.fields))
+        assertEquals(4, firstBoxes(form.fields.map { it.copy(box = it.box.copy(required = false)) }).size)
     }
 
     @Test fun `the slash of a date comes by itself and goes away again`() {
@@ -102,15 +105,60 @@ class EntryTest {
 }
 
 class ProgramsTest {
-    @Test fun `the form of the guest shop keeps to the contract`() {
+    private val folder = File(checkNotNull(System.getProperty("programs")) { "no programs" }, "sccv")
+    private val guest = fieldsFor(CUSTOMER, Role.Guest)
+    private fun save(vararg typed: Pair<String, String>) = DraftEntry(mapOf(*typed)).let { ready(it, CUSTOMER, guest, checkAll(it, CUSTOMER, guest, Reader()), "id", SCCV.fixed) }
+
+    @Test fun `the form is the program's own, byte for byte`() {
+        assertArrayEquals(folder.resolve("form.json").readBytes(), sccvForm())
+        assertEquals(emptyList<Issue>(), problems("Form", Contract.json.parseToJsonElement(sccvForm().decodeToString())))
         assertEquals(emptyList<Issue>(), problems("Form", Contract.json.encodeToJsonElement(Form.serializer(), CUSTOMER)))
-        assertEquals(10, CUSTOMER.fields.size)
+        val manifest = Contract.json.parseToJsonElement(folder.resolve("manifest.json").readText()).jsonObject
+        assertEquals(listOf(SCCV.id, SCCV.name, "${SCCV.year}", SCCV.yearProof), listOf("id", "name", "year", "yearProof").map { manifest.getValue(it).jsonPrimitive.content })
         assertEquals(1994, SCCV.proven)
         assertNull(SCCV.copy(yearProof = " ").proven)
-        val typed = mapOf("name" to "Sample, Maria", "phone" to "00195550101", "tax" to "11122233344000", "birthday" to "3/2/61", "group" to "s")
-        val checks = checkAll(DraftEntry(typed), CUSTOMER, CUSTOMER.fields, Reader())
-        assertTrue(checks.values.all { it.problems.isEmpty() })
-        assertEquals("(0019)555-0101", checks["phone"]?.shown)
-        assertEquals("03/02/61", checks["birthday"]?.send)
+    }
+
+    @Test fun `nobody is asked for the customer number or the buying group, and what must be filled in comes first`() {
+        assertEquals(listOf("name", "address", "city", "postcode", "state", "phone", "rg", "cic", "birthday"), guest.map { it.key })
+        assertEquals(listOf("name", "postcode", "state"), firstBoxes(guest).map { it.key })
+        assertEquals(Keys.Numeric, keysFor(guest.first { it.key == "postcode" }))
+        for (role in Role.entries) assertTrue(fieldsFor(CUSTOMER, role).none { it.key == "code" || it.key == "group" })
+    }
+
+    @Test fun `the group always goes as N, the number never goes`() {
+        val entry = (save("name" to "Maria", "postcode" to "13010-000", "state" to "sp", "code" to "7", "group" to "S") as Go).entry
+        assertEquals(mapOf("group" to "N", "name" to "MARIA", "postcode" to "13010000", "state" to "SP"), entry.send)
+        assertEquals("the person did not write it", setOf("name", "postcode", "state"), entry.values.keys)
+        // A changed record sends only what changed.
+        val row = Contract.ROW.read(Recorded.value("shapes/record-row")).copy(values = mapOf("code" to "7", "name" to "MARIA", "group" to "S"))
+        val draft = DraftEntry(row.values + ("name" to "Ana"), row)
+        assertEquals(mapOf("name" to "ANA"), (ready(draft, CUSTOMER, guest, checkAll(draft, CUSTOMER, guest, Reader()), "id", SCCV.fixed) as Go).entry.send)
+    }
+
+    @Test fun `each box that the program needs asks for itself`() {
+        val whole = arrayOf("name" to "Maria", "postcode" to "13010000", "state" to "SP")
+        for ((key, _) in whole) assertEquals(Fix(key), save(*whole.filter { it.first != key }.toTypedArray()))
+        for ((key, _) in whole) assertEquals(Fix(key), save(*whole.map { if (it.first == key) key to "  " else it }.toTypedArray()))
+        val entry = (save(*whole) as Go).entry
+        assertNull(missing(entry, CUSTOMER, SCCV))
+        for (key in entry.send.keys) {
+            assertEquals(key, missing(entry.copy(send = entry.send - key), CUSTOMER, SCCV))
+            assertEquals(key, missing(entry.copy(send = entry.send + (key to " ")), CUSTOMER, SCCV))
+        }
+        val edit = entry.copy(kind = JobKind.Edit, send = mapOf("city" to ""))
+        assertNull("a change sends only some boxes", missing(edit, CUSTOMER, SCCV))
+        assertEquals("state", missing(edit.copy(send = mapOf("state" to "")), CUSTOMER, SCCV))
+    }
+
+    /** One whole save that was recorded from the real program. What a person writes here is what that program took. */
+    @Test fun `the phone sends what the real program took, all but the number that the machine finds`() {
+        val events = Recorded.value("flows/sccv-add-customer").jsonArray.map(Contract::liveEvent)
+        val receipt = events.filterIsInstance<JobSaid>().last().job.receipt!!
+        val asked = receipt.fields.associate { it.key to it.asked.orEmpty() }
+        assertEquals(CUSTOMER.fields.map { it.key }.toSet(), asked.keys)
+        assertEquals(asked - "code", (save(*guest.map { it.key to asked.getValue(it.key) }.toTypedArray()) as Go).entry.send)
+        for (f in guest.filter { it.kind != FieldKind.Date }) assertEquals(f.key, receipt.fields.first { it.key == f.key }.shown?.trim(), check(f, CUSTOMER.text, asked.getValue(f.key)).shown)
+        assertEquals(events.filterIsInstance<BoxSaid>().map { it.key }.distinct(), CUSTOMER.fields.map { it.key })
     }
 }

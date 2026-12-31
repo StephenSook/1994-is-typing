@@ -41,6 +41,7 @@
     <string name="checking">Kontrola souboru</string>
     <string name="checkingEntry">Kontrola vašeho záznamu.</string>
     <string name="choice">Vyberte ze seznamu.</string>
+    <string name="code">Kód</string>
     <string name="conflict">Někdo změnil záznam</string>
     <string name="conflictHint">Není to to, co jste otevřeli.</string>
     <string name="database_asleep">Spouští se databáze</string>
@@ -60,6 +61,7 @@
     <string name="fieldAddress">Adresa</string>
     <string name="fieldBirthday">Narozeniny</string>
     <string name="fieldCity">Město</string>
+    <string name="fieldCode">Číslo zákazníka</string>
     <string name="fieldGroup">Spořicí skupina</string>
     <string name="fieldId">Občanský průkaz</string>
     <string name="fieldName">Jméno</string>

@@ -39,6 +39,7 @@
     <string name="checking">फ़ाइल की जाँच हो रही है</string>
     <string name="checkingEntry">आपकी प्रविष्टि की जाँच हो रही है।</string>
     <string name="choice">सूची से चुनें।</string>
+    <string name="code">कोड</string>
     <string name="conflict">किसी ने यह रिकॉर्ड बदल दिया</string>
     <string name="conflictHint">यह वह नहीं है जो आपने खोला था।</string>
     <string name="database_asleep">डेटाबेस शुरू हो रहा है</string>
@@ -58,6 +59,7 @@
     <string name="fieldAddress">पता</string>
     <string name="fieldBirthday">जन्मदिन</string>
     <string name="fieldCity">शहर</string>
+    <string name="fieldCode">ग्राहक नंबर</string>
     <string name="fieldGroup">बचत समूह</string>
     <string name="fieldId">पहचान पत्र</string>
     <string name="fieldName">नाम</string>

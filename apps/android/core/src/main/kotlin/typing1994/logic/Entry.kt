@@ -45,11 +45,25 @@ data class Go(val entry: Mine) : Ready
 data class Fix(val key: String) : Ready
 data object Same : Ready
 
+/**
+ * The first box that the old program needs and that this entry would leave empty. Null = it can be typed.
+ * A change of a record sends only some boxes, so there only an emptied one counts.
+ */
+fun missing(entry: Mine, form: Form, program: Program): String? = form.fields.filter { it.box.required && it.key !in program.byMachine }.find { f ->
+    when (entry.kind) {
+        JobKind.Add -> entry.send[f.key].isNullOrBlank()
+        JobKind.Edit -> entry.send[f.key]?.isBlank() == true
+        else -> false
+    }
+}?.key
+
 /** An entry ready to go, or the first box that needs the person. */
-fun ready(draft: DraftEntry, form: Form, fields: List<Field>, checks: Map<String, Checked>, id: String): Ready {
+fun ready(draft: DraftEntry, form: Form, fields: List<Field>, checks: Map<String, Checked>, id: String, fixed: Vals = emptyMap()): Ready {
     fields.find { checks[it.key]?.problems?.isNotEmpty() == true }?.let { return Fix(it.key) }
     val values = linkedMapOf<String, String>()
     val send = linkedMapOf<String, String>()
+    // What nobody is asked for goes only into a new record.
+    if (draft.row == null) send += fixed
     for (f in sends(draft, fields)) {
         val raw = draft.values[f.key].orEmpty()
         // An emptied box of an old record is a change too. An empty box of a new one is nothing.
@@ -70,11 +84,8 @@ class JobNumbers(private val next: () -> String) {
 
 // ---------- small helps for the boxes of any learned form ----------
 
-/** The first four boxes and every box that must be filled in. The others wait behind "More". */
-fun firstBoxes(fields: List<Field>): List<Field> {
-    var free = maxOf(0, 4 - fields.count { it.box.required })
-    return fields.filter { it.box.required || free-- > 0 }
-}
+/** Every box that must be filled in, or the first four when there is none. The others wait behind "More". */
+fun firstBoxes(fields: List<Field>): List<Field> = fields.filter { it.box.required }.ifEmpty { fields.take(4) }
 
 fun fieldsFor(form: Form, role: Role) = form.fields.filter { role !in it.hiddenFor }
 
@@ -100,7 +111,7 @@ enum class Keys { Text, Numeric, Phone, Decimal }
 fun keysFor(field: Field): Keys {
     val mask = field.box.mask
     return when {
-        field.kind == FieldKind.Number -> Keys.Decimal
+        field.kind == FieldKind.Number -> if ((field.box.number?.places ?: 0) > 0) Keys.Decimal else Keys.Numeric
         field.kind == FieldKind.Date -> Keys.Numeric
         mask.isNullOrEmpty() || mask.any { it in "AX" } -> Keys.Text
         else -> if (mask.startsWith("(")) Keys.Phone else Keys.Numeric

@@ -42,16 +42,20 @@ fun lettersOf(text: String): List<String> = buildList {
     while (at < text.length) { val size = Character.charCount(text.codePointAt(at)); add(text.substring(at, at + size)); at += size }
 }
 
+private val ZEROS = Regex("^(-?)0+(?=[0-9])")
 private val AMOUNT = Regex("(-?[0-9]+)(?:([.,])([0-9]+))?")
 
-private fun numberValue(raw: String, rule: NumberRule?, reader: Reader): Made {
+private fun numberValue(written: String, rule: NumberRule?, reader: Reader, mask: String?): Made {
     if (rule?.stored != "dbf-N") return No(Wrong.Unsupported)
+    // The program prints the marks of a pattern itself, so they may be written or left out.
+    val raw = if (mask != null && rule.places == 0) withoutMarks(written) else written
     if (raw.startsWith("-") && !reader.allowMinus) return No(Wrong.Minus)
     val (whole, mark, fraction) = (AMOUNT.matchEntire(raw) ?: return No(Wrong.Number)).destructured
     if (fraction.length == 3 && mark != rule.decimal) return No(Wrong.Number) // it could be a thousands mark
     if (fraction.length > rule.places) return No(Wrong.Places)
     // Text only, so that a long balance never passes through a rounded number.
-    val value = whole + if (rule.places > 0) rule.decimal + fraction.padEnd(rule.places, '0') else ""
+    // A number in the old file has no zeros in front.
+    val value = whole.replace(ZEROS, "$1") + if (rule.places > 0) rule.decimal + fraction.padEnd(rule.places, '0') else ""
     return Formatted(value, value)
 }
 
@@ -110,21 +114,29 @@ private fun masked(value: String, pattern: String, formatted: Boolean): String? 
     return if (at == chars.size) shown.append(printed).toString() else null
 }
 
+/** A number stands at the right end of its pattern. */
+private fun fromRight(digits: String, pattern: String): String? {
+    val left = digits.toMutableList()
+    val shown = StringBuilder()
+    for (slot in pattern.reversed()) if (left.isNotEmpty()) shown.append(if (slot == '9' || left.last() == slot) left.removeAt(left.lastIndex) else slot)
+    return if (left.isEmpty()) shown.reverse().toString() else null
+}
+
 fun check(field: Field, text: TextRule, raw: String, reader: Reader = Reader()): Checked {
     val box = field.box
     if (raw.isBlank()) return if (box.required) Checked(null, "", listOf(Problem(Wrong.Required))) else Checked("", "", emptyList())
     val problems = mutableListOf<Problem>()
     fun capital(s: String) = if (box.letters == Letters.Capitals) s.uppercase(Locale.ROOT) else s
+    val mask = box.mask?.takeIf { it.isNotEmpty() }
     var value = capital(raw)
     var shown = value
-    val made = when (field.kind) { FieldKind.Date -> dateValue(raw, box.date, reader); FieldKind.Number -> numberValue(raw, box.number, reader); else -> null }
+    val made = when (field.kind) { FieldKind.Date -> dateValue(raw, box.date, reader); FieldKind.Number -> numberValue(raw, box.number, reader, mask); else -> null }
     val formatted = made as? Formatted
-    val mask = box.mask?.takeIf { it.isNotEmpty() }
     when {
         made is No -> problems += Problem(made.code)
         formatted != null -> { value = formatted.value; shown = formatted.shown }
         // The program prints the marks of a pattern itself. So a number may be written with its own marks or spaces.
-        mask != null && 'X' !in mask -> value = lettersOf(value).filter { isLetter(it) || Character.getType(it.codePointAt(0)) in NUMBERS }.joinToString("")
+        mask != null && 'X' !in mask -> value = withoutMarks(value)
     }
     if ((field.kind == FieldKind.Choice || box.choices != null) && box.choices?.contains(value) != true) problems += Problem(Wrong.Choice)
 
@@ -132,15 +144,16 @@ fun check(field: Field, text: TextRule, raw: String, reader: Reader = Reader()):
     val plain = listOf(text.input, text.screen, text.storage).any { it.proof == "none" }
     fun fits(c: String) = (!plain || c.length == 1 && (c[0] in 'A'..'Z' || c[0] in 'a'..'z' || c[0] in '0'..'9' || c[0] == ' ')) && c in text.provenLetters
     lettersOf(if (formatted != null) value else raw).forEachIndexed { at, letter ->
-        if (!fits(letter) || !lettersOf(capital(letter)).all(::fits)) problems += Problem(Wrong.Letter, at = at, letter = letter)
+        if (!lettersOf(capital(letter)).all(::fits)) problems += Problem(Wrong.Letter, at = at, letter = letter)
     }
     // Each proven letter of an old table is one byte.
     val bytes = lettersOf(value).size
     if (bytes > box.maxBytes) problems += Problem(Wrong.Length, bytes = bytes, limit = box.maxBytes)
     if (mask != null) {
-        val preview = masked(value, mask, formatted != null)
+        val preview = if (field.kind == FieldKind.Number) fromRight(value, mask) else masked(value, mask, formatted != null)
         if (preview == null) problems += Problem(Wrong.Mask) else if (field.kind != FieldKind.Date) shown = preview
     }
     return Checked(if (problems.isEmpty()) value else null, shown, problems)
 }
+private fun withoutMarks(text: String) = lettersOf(text).filter { isLetter(it) || Character.getType(it.codePointAt(0)) in NUMBERS }.joinToString("")
 private val NUMBERS = setOf(Character.DECIMAL_DIGIT_NUMBER.toInt(), Character.LETTER_NUMBER.toInt(), Character.OTHER_NUMBER.toInt())

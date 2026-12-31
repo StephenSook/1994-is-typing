@@ -43,6 +43,7 @@
     <string name="checking">جار فحص الملف</string>
     <string name="checkingEntry">جارٍ فحص إدخالك.</string>
     <string name="choice">اختر من القائمة.</string>
+    <string name="code">الرمز</string>
     <string name="conflict">غيّر شخص آخر هذا السجل</string>
     <string name="conflictHint">ليس هذا ما فتحته.</string>
     <string name="database_asleep">بدء تشغيل قاعدة البيانات</string>
@@ -62,6 +63,7 @@
     <string name="fieldAddress">العنوان</string>
     <string name="fieldBirthday">تاريخ الميلاد</string>
     <string name="fieldCity">المدينة</string>
+    <string name="fieldCode">رقم الزبون</string>
     <string name="fieldGroup">مجموعة ادخار</string>
     <string name="fieldId">بطاقة الهوية</string>
     <string name="fieldName">الاسم</string>
