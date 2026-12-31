@@ -1,9 +1,12 @@
 import { ClientMessage, DoorAnswer, LiveEvent, type Door, type Key } from '@1994/contract';
+import { MOST } from './limit';
 import { initial, receive, reconnect, signalAge, type Page } from './store';
 
 /** AWS cuts a socket after 60 silent seconds, and counts each message as somebody being there. */
 const HERE_EVERY = 20000;
 const LOST_AFTER = 45000;
+/** A browser takes a wait of more than about 25 days for no wait at all. */
+const LONGEST = 3600000;
 
 type Socket = Pick<WebSocket, 'onmessage' | 'onclose' | 'onerror' | 'send' | 'close'>;
 type SocketClass = new (url: string, protocols?: string | string[]) => Socket;
@@ -37,7 +40,7 @@ function open8080(Socket: SocketClass, { url, token, port }: Door) {
 }
 
 function parse(data: unknown) {
-  if (typeof data !== 'string') return;
+  if (typeof data !== 'string' || data.length > MOST) return;
   try {
     return LiveEvent.safeParse(JSON.parse(data)).data;
   } catch {
@@ -82,8 +85,11 @@ export function live(options: Options) {
 
   function schedule(ms: number) {
     const id = generation;
-    cancel = clock.later(ms, async () => {
-      if (id === generation && !closed) await open();
+    const until = clock.now() + ms;
+    cancel = clock.later(Math.min(ms, LONGEST), async () => {
+      if (id !== generation || closed) return;
+      if (ms > LONGEST && clock.now() < until) schedule(until - clock.now());
+      else await open();
     });
   }
 
