@@ -157,7 +157,7 @@ Each one answers a question we'd otherwise guess. Results go in `docs/spikes/<id
 | 7b | **The machine: keyboard restart and the 7 hour change-over** | `crates/runner/` | **Deem** | ⬜ | 11a | A swap at the age limit loses nothing |  |
 | 8a | **Checker, Gatekeeper, wake, cut, hourly sweep** | `functions/` | **Deem** | ⬜ | 1, 2b | A stored book with the wrong customer is refused. Two callers get one machine | Starts from two saved files |
 | 8b | **Limits, cleaning, full house** | `functions/gatekeeper/`, `functions/cleaner/` | **Deem** | ⬜ | 7a, 8a | Ten visitors on one network. Guest data is gone within 24 hours |  |
-| 9 | The phone form, every state | `apps/web/src/phone/` | **Stephen** | ⬜ | 1 | Every state from recorded events. Saved is in view at 390 x 844 without scrolling |  |
+| 9 | The phone form, every state | `apps/web/src/phone/` | **Stephen** | 🟡 | 1 | Every state from recorded events. Saved is in view at 390 x 844 without scrolling | Started Wed Dec 30, 11:08 PM EST. |
 | 10 | The desk page, flat and finished | `apps/web/src/desk/` | **Stephen** | ⬜ | 1 | Six widths with no sideways scroll. Works with scripts off for the first line |  |
 | 11a | First whole save, then edits, clash, keyboard hand-over, restore path | `apps/web/src/main.tsx`, `apps/web/src/session.ts`, `tests/e2e/`, and **Deem's** half in `migrations/`, `crates/runner/` | **Stephen** and **Deem** | ⬜ | 7a, 8a, 9, 10 | A guest saves on the live address. A second browser finds the row within 2 s of Saved |  |
 | 11b | Roles, ten phones, shared drafts | same | **Stephen** and **Deem** | ⬜ | 7b, 8b | 50 jobs from 10 phones make 50 rows. Ten repeated taps add none |  |
