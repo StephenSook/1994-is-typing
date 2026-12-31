@@ -19,7 +19,7 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
   };
   return (
     <section className="sheet" ref={self} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} onKeyDown={keys}>
-      <header><h2>{title}</h2><button type="button" onClick={onClose}>{t('buttonClose')}</button></header>
+      <div className="sheet-head"><h2>{title}</h2><button type="button" onClick={onClose}>{t('buttonClose')}</button></div>
       <div className="sheet-in">{children}</div>
     </section>
   );

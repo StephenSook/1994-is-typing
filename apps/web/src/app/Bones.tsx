@@ -8,7 +8,7 @@ export function Bones({ layout, now }: { layout: Layout; now: Now }) {
   const { t } = useWords();
   return (
     <>
-      <header className="bar"><h1>{brand}</h1></header>
+      <header className="bar"><h1><bdi dir="ltr">{brand}</bdi></h1></header>
       {layout === 'phone'
         ? <section className="strip"><div className="strip-glass"><p className="strip-wait">{t(now.link === 'off' ? 'notConnected' : 'machine_starting')}</p></div></section>
         : <div className="office" />}

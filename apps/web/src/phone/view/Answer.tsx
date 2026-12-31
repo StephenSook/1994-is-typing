@@ -17,6 +17,9 @@ const TONES: Partial<Record<Key, Tone>> = {
 /** A code such as strange_screen is for us. Everything else is what the old program really said. */
 const isCode = (reason: string) => /^[a-z0-9_]+$/.test(reason);
 
+/** Long words take the small letters, so they stay on one line. */
+const cellFor = (words: string) => (words.length > 22 ? 8 : 12);
+
 /** The foot of the phone after Save. One fact, one next step. */
 export function Answer({ phone }: { phone: PhoneModel }) {
   const { t } = useWords();
@@ -37,12 +40,12 @@ export function Answer({ phone }: { phone: PhoneModel }) {
         {(key === 'refused' || key === 'dropped') && <Cross size={26} />}
         {TONES[key] === 'good' && <Tick size={40} />}
         {key === 'typing'
-          ? <><PixelText text={title} colour="#ffffff" /><span className="bubble-dots" aria-hidden="true"><i /><i /><i /></span></>
+          ? <><PixelText text={title} colour="#ffffff" cell={cellFor(title)} /><span className="bubble-dots" aria-hidden="true"><i /><i /><i /></span></>
           : <div><p className="answer-title">{title}</p>{more && <p className="answer-line">{more}</p>}</div>}
       </div>
       {key === 'typing' && !sample && more && <p className="answer-line">{more}</p>}
       {key === 'checking' && <i className="reading" aria-hidden="true" />}
-      {said && <div className="old-words" {...oldWords(phone.form.oldLanguage)}><PixelText text={said} colour="#ffffff" cell={said.length > 24 ? 8 : 12} /></div>}
+      {said && <div className="old-words" {...oldWords(phone.form.oldLanguage)}><PixelText text={said} colour="#ffffff" cell={cellFor(said)} /></div>}
       {key === 'saved' && job?.receipt && <Proof receipt={job.receipt as ReceiptView} fields={phone.fields} />}
       {entry.noted && key === 'unsure' && <p className="answer-line">{t('noted')}</p>}
 

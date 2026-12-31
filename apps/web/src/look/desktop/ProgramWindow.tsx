@@ -19,7 +19,8 @@ export function ProgramWindow({ state, onView }: { state: DeskState; onView?: (v
   return (
     <div className="program">
       <div className="program-glass"><OldComputer state={state} onView={onView} /></div>
-      {mine && act.press ? <OldKeys state={state} /> : (
+      {/* When there is no computer the glass itself says why. */}
+      {machine === 'none' ? null : mine && act.press ? <OldKeys state={state} /> : (
         <div className="program-foot">
           <p role="status" className={rests ? 'sr-only' : undefined}>{whatNow(state, t)}</p>
           {machine === 'on' && now.sees && (rests || !bytes) && <ByteStrip bytes={bytes} table={form.text.storage.table} />}

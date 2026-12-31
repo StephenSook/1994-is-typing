@@ -4,6 +4,7 @@ import { THEMES, type ThemeKey } from '../look/desktop/themes';
 import { WINDOW_IDS, WINDOWS, type useWindows } from '../look/desktop/windows';
 import { brand } from '../words';
 import { useWords } from '../words/use';
+import type { ReactNode } from 'react';
 import type { Layout } from './useSize';
 
 interface Props {
@@ -19,6 +20,8 @@ interface Props {
   onMenu: (menu: string | undefined) => void;
   onCut?: () => void;
   onTake?: () => void;
+  /** Sits on the edge of the bar, where the words leave room. */
+  sitter?: ReactNode;
 }
 
 /** The bar on top: the name, and three short menus. */
@@ -42,7 +45,8 @@ export function Bar(p: Props) {
   );
   return (
     <header className="bar">
-      <h1><PixelPicture name="cat" size={1} />{brand}</h1>
+      <h1><PixelPicture name="cat" size={1} /><bdi dir="ltr">{brand}</bdi></h1>
+      {p.sitter && <div className="bar-sitter">{p.sitter}</div>}
       {one('windows', t('windows'), windowItems)}
       {!phone && one('look', t('look'), lookItems)}
       {one('desk', t('desktop'), deskItems)}

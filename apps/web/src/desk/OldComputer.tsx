@@ -22,7 +22,7 @@ export function OldComputer({ state, onView, ...look }: Props) {
       {...look} label={t('windowProgram')} lang={form.oldLanguage} picture={now.page?.screen} box={machine === 'on' ? state.box : undefined} dark={machine === 'off'} canCopy onView={onView}
       silentFor={silent} silentWords={silent === undefined ? undefined : t('silent', { count: Math.floor(silent / 1000) })}
     >
-      {machine === 'starting' ? <WakeCard now={now} seconds={seconds} /> : machine === 'none' ? <p className="old-none">{whyNone(state, t)}</p> : undefined}
+      {machine === 'starting' ? <WakeCard now={now} seconds={seconds} /> : machine === 'none' ? <p className="old-none" role="status">{whyNone(state, t)}</p> : undefined}
     </OldGlass>
   );
 }

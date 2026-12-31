@@ -20,6 +20,7 @@ export async function drawWords(canvas: HTMLCanvasElement, text: string, cell: n
   const atlas = await loadAtlas(font);
   if (tooLate()) return;
   const letters = [...text];
+  if (!letters.every((l) => GLYPHS.has(l))) throw Error('The old letters cannot write this');
   canvas.width = letters.length * cell;
   canvas.height = cell * 2;
   const ctx = canvas.getContext('2d');

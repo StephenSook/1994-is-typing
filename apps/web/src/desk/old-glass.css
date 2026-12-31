@@ -1,4 +1,5 @@
-.old { position: relative; display: grid; place-items: center; flex: none; }
+/* The old screen never turns around, whatever the page does. Only our own words on the glass do. */
+.old { position: relative; display: grid; place-items: center; flex: none; direction: ltr; }
 .old-box { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 /* Drawn outside the cells: the line is centred on their edge, and a dark one under it keeps it apart from a yellow program. */
 .old-box path { fill: none; stroke: var(--link-line, #ffe23d); stroke-width: 2; paint-order: stroke; }

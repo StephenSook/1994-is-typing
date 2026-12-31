@@ -20,13 +20,13 @@ body { background: #fff; color: #1c1e1b; }
 .desk[data-slab] .ph { border-radius: 34px; }
 
 /* On a phone: a strip of the old screen above, the form below. */
-.desk[data-layout='phone'] { grid-template-rows: 48px auto minmax(0, 1fr); background: #fff; }
+.desk[data-layout='phone'] { grid-template: 48px auto minmax(0, 1fr) / minmax(0, 1fr); background: #fff; }
 [data-layout='phone'] > .bar { padding: 0 2px; }
-[data-layout='phone'] > .bar h1 { padding-inline-end: 6px; margin-inline-end: auto; }
+[data-layout='phone'] > .bar h1 { padding-inline-end: 6px; }
 [data-layout='phone'] > .bar h1 svg { display: none; }
 [data-layout='phone'] > .phone-slot { box-sizing: border-box; width: 100%; max-width: 560px; justify-self: center; }
 .strip { position: relative; padding: 8px 0 9px; background: linear-gradient(#e4d8c4, #cbbda6); border-bottom: 2px solid #3a3226; }
-.strip-glass { display: grid; place-items: center; height: 200px; overflow: hidden; background: #000; box-shadow: inset 0 0 0 2px #15120d; }
+.strip-glass { direction: ltr; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; height: 200px; overflow: hidden; background: #000; box-shadow: inset 0 0 0 2px #15120d; }
 .strip-wait { margin: 0; padding: 0 24px; color: #fff; font: 400 30px/32px 'Jersey 20', 'Jersey 20 near', monospace; text-align: center; text-wrap: balance; }
 @media (min-width: 656px) { [data-layout='phone'] .strip-glass { height: 416px; } }
 

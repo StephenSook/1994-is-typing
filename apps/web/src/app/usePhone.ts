@@ -29,6 +29,8 @@ export function usePhone({ store, now, session, line, form, program, words }: Op
   const [numbers] = useState(() => jobNumbers());
   const turn = useRef(0);
   const { t, lang } = words;
+  /** Counts each time the person goes on to something else, so the keyboard can go there too. */
+  const [moves, setMoves] = useState(0);
 
   const reader = useMemo(() => readerFor(lang), [lang]);
   const fields = useMemo(() => fieldsFor(form, 'guest'), [form]);
@@ -73,6 +75,7 @@ export function usePhone({ store, now, session, line, form, program, words }: Op
     setTrouble(kept ? undefined : 'full');
     setExample('gone');
     setShown(next.id);
+    setMoves((n) => n + 1);
     if (store.get().link !== 'off') void run((l) => l.send(next));
   };
 
@@ -80,6 +83,7 @@ export function usePhone({ store, now, session, line, form, program, words }: Op
     numbers.start('add_another');
     setDraft(values);
     setShown(undefined);
+    setMoves((n) => n + 1);
     setExample('gone');
     setTrouble(undefined);
     setAsk((was) => ({ n: was.n }));
@@ -87,7 +91,7 @@ export function usePhone({ store, now, session, line, form, program, words }: Op
 
   return {
     form, fields, reader, program, old: nameOf(program), now,
-    draft, checks, ask, trouble, entry, run,
+    draft, checks, ask, trouble, entry, run, moves,
     sample: !!entry?.sample,
     status: entry && statusOf(now, entry.id, words, program),
     job: entry && jobOf(now, entry.id),
@@ -105,7 +109,7 @@ export function usePhone({ store, now, session, line, form, program, words }: Op
     useExample: () => setDraft({ values: exampleFor(form, fields, ++turn.current, reader), unsure: [] }),
     another: () => fresh(),
     /** Opens one entry of this phone again, with its answer. */
-    show: (jobId: string) => { setShown(jobId); if (!jobOf(now, jobId)) void run((l) => l.read(jobId)); },
+    show: (jobId: string) => { setShown(jobId); setMoves((n) => n + 1); if (!jobOf(now, jobId)) void run((l) => l.read(jobId)); },
     changeIt: () => entry && fresh({ values: { ...entry.values }, unsure: [] }),
     tryAgain() { if (entry) { numbers.start('add_another'); post({ ...entry, id: numbers.save(), noted: undefined, sample: undefined }); } },
     keepMine: () => entry && void run((l) => l.keepMine(entry)).then((next) => { if (next) setShown(next); }),

@@ -56,8 +56,12 @@ export const keepIn = (spot: Spot, own: number, width: number, height: number): 
   y: Math.round(Math.min(Math.max(spot.y, 0), height - 40)),
 });
 
-export function useWindows(width: number, height: number) {
-  const first = useMemo(() => tidy(width, height), [width, height]);
+/** For a page that reads from right to left the whole desk is turned around: the icons and the phone change sides too. */
+export const turned = (spots: Spots, width: number): Spots =>
+  Object.fromEntries(WINDOW_IDS.map((id) => [id, { x: width - WINDOWS[id].width - spots[id].x, y: spots[id].y }])) as Spots;
+
+export function useWindows(width: number, height: number, rtl = false) {
+  const first = useMemo(() => { const { spots, open } = tidy(width, height); return { open, spots: rtl ? turned(spots, width) : spots }; }, [width, height, rtl]);
   const [state, act] = useReducer(reduce, { moved: {}, stack: first.open });
   const spotOf = (id: WindowId) => keepIn(state.moved[id] ?? first.spots[id], WINDOWS[id].width, width, height);
   return {

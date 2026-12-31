@@ -15,7 +15,7 @@ const SMALL_ROWS = 12;
 
 interface Props {
   state: DeskState;
-  bar: ReactNode;
+  bar: (sitter: ReactNode) => ReactNode;
   width: number;
   windows: ReturnType<typeof useWindows>;
   onView: (view: OldScreenView | null) => void;
@@ -35,9 +35,8 @@ export function Hand({ state, bar, width, windows, onView, onPet }: Props) {
   const off = machine === 'off';
   return (
     <>
-      {bar}
+      {bar(<button type="button" className="bar-cat" aria-label={t('cat')} onClick={pet}><PixelPicture name={off ? 'catAwake' : 'cat'} size={2} />{purr}</button>)}
       <section className="strip" aria-label={t('computer')} data-whole={whole || undefined}>
-        <button type="button" className="strip-cat" aria-label={t('cat')} onClick={pet}><PixelPicture name={off ? 'catAwake' : 'cat'} size={2} />{purr}</button>
         <div className="strip-glass">
           <OldComputer state={state} zoom={small ? 0.5 : 1} follow={whole || small ? null : { rows: SMALL_ROWS }} onView={onView} />
         </div>

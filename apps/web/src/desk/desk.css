@@ -14,6 +14,8 @@
 .bar .bar-sound { display: grid; place-items: center; margin-inline-start: auto; }
 [data-layout='phone'] .bar .bar-sound { margin-inline-start: 0; padding: 0; }
 [data-layout='phone'] .bar .menu > button { padding: 0 9px; }
+/* The bar is 48 pixels with its line. A finger may also use the line. */
+[data-layout='phone'] .bar button { min-height: 48px; }
 [data-layout='phone'] .menu-list { inset-inline: auto 0; }
 
 .ask {
@@ -37,10 +39,12 @@
 .strip .wake ul { margin-top: 6px; }
 .strip .old:has(.old-card) { width: 100%; height: 100%; }
 .strip .old:has(.old-card) .crt { visibility: hidden; }
-.strip .old-none { padding-inline: 24px; justify-self: center; font-size: 30px; line-height: 32px; text-align: center; text-wrap: balance; }
-.strip-cat { position: absolute; inset-inline-start: 134px; bottom: calc(100% - 12px); z-index: 51; padding: 6px 4px 0; border: 0; background: none; line-height: 0; cursor: pointer; }
-.strip-cat::before { content: ''; position: absolute; inset: -6px 0 0; }
-.strip-cat:focus-visible { outline: 3px solid var(--focus); }
+.old-card .old-none { justify-self: center; font-size: 40px; line-height: 44px; color: #fff; text-align: center; text-wrap: balance; }
+.strip .old-card .old-none { padding-inline: 24px; font-size: 30px; line-height: 32px; }
+/* The cat takes the room between the name and the menus. Where long words need that room, there is no cat. */
+.bar-sitter { flex: 1 1 0; min-width: 0; display: flex; justify-content: center; container-type: inline-size; }
+.bar .bar-cat { display: none; align-self: flex-end; flex: none; padding: 0 4px; margin-bottom: -12px; min-height: 50px; align-items: flex-end; line-height: 0; }
+@container (min-width: 76px) { .bar .bar-cat { display: flex; } }
 
 /* The old keyboard while it belongs to this visitor. */
 .old-keys { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 10px; background: var(--paper); border-top: 2px solid var(--ink); color: var(--ink); font: 400 20px/24px 'Jersey 20', 'Jersey 20 near', monospace; }
@@ -57,9 +61,9 @@
 .old-keys .old-keys-give > span { min-width: 1.4em; color: #ffe23d; text-align: end; }
 
 .sheet { position: absolute; inset: 0; z-index: 70; display: grid; grid-template-rows: 56px 1fr; background: var(--paper); color: var(--ink); font: 400 20px/24px 'Jersey 20', 'Jersey 20 near', monospace; outline: 0; }
-.sheet > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-inline: 16px 6px; border-bottom: 2px solid var(--ink); }
+.sheet > .sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-inline: 16px 6px; border-bottom: 2px solid var(--ink); }
 .sheet h2 { margin: 0; font: inherit; font-size: 30px; }
-.sheet > header button { min-height: 48px; padding: 0 12px; border: 0; background: none; }
+.sheet > .sheet-head button { min-height: 48px; padding: 0 12px; border: 0; background: none; }
 .sheet-in { overflow: auto; }
 .sheet p { margin: 0; }
 .sheet ul, .sheet ol { list-style: none; margin: 0; padding: 0; }

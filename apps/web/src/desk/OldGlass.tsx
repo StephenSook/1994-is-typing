@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { OldScreen, type OldScreenProps } from '../look/crt';
 import type { OldScreenView } from '../look/crt';
+import { direction } from '../words';
+import { useWords } from '../words/use';
 import type { BoxAt, OldPicture } from './types';
 import './old-glass.css';
 
@@ -24,6 +26,7 @@ interface Props extends Pick<OldScreenProps, 'glass' | 'zoom' | 'follow' | 'canC
 export function OldGlass({ picture, label, box, silentFor, silentWords, dark, onView, children, ...look }: Props) {
   const [view, setView] = useState<OldScreenView | null>(null);
   const tell = useCallback((v: OldScreenView | null) => { setView(v); onView?.(v); }, [onView]);
+  const side = direction(useWords().lang);
   const on = !dark && !children;
   const [row, col, length] = box ?? [];
   return (
@@ -33,8 +36,8 @@ export function OldGlass({ picture, label, box, silentFor, silentWords, dark, on
         box={row === undefined ? null : { row, col: col!, length: length! }}
       />
       {on && box && view && <BoxFrame view={view} box={box} />}
-      {children && <div className="old-card">{children}</div>}
-      {silentWords && on && <p className="old-silent">{silentWords}</p>}
+      {children && <div className="old-card" dir={side}>{children}</div>}
+      {silentWords && on && <p className="old-silent" dir={side}>{silentWords}</p>}
     </div>
   );
 }

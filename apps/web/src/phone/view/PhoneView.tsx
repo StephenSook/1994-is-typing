@@ -33,18 +33,15 @@ export function PhoneView({ phone, onLanguage }: Props) {
   const over = settled(phone.job);
   useEffect(() => { if (over) page.current?.scrollTo?.({ top: 0 }); }, [over]);
 
-  // Save goes away when the answer comes. The person's place on the page goes to the answer, not back to the top.
-  // A record that was found opens at its start too.
-  const sent = entry && !sample ? entry.id : undefined;
-  const place = sent ?? draft.row?.key;
-  const before = useRef(place);
+  // The button that was used goes away. The keyboard goes to what came instead: the answer, or the head of the form.
+  const { moves } = phone;
+  const seen = useRef(moves);
   useEffect(() => {
-    if (before.current === place) return;
-    before.current = place;
-    if (sent) page.current?.querySelector<HTMLElement>('.ph-foot')?.focus({ preventScroll: true });
-    else page.current?.querySelector<HTMLElement>('.ph-head h2')?.focus({ preventScroll: true });
+    if (seen.current === moves) return;
+    seen.current = moves;
+    page.current?.querySelector<HTMLElement>(entry ? '.ph-foot' : '.ph-head h2')?.focus({ preventScroll: true });
     page.current?.scrollTo?.({ top: 0 });
-  }, [sent, place]);
+  }, [moves, entry]);
 
   return (
     <form
@@ -52,10 +49,12 @@ export function PhoneView({ phone, onLanguage }: Props) {
       onSubmit={(e: FormEvent) => { e.preventDefault(); if (!entry) phone.save(); }} onKeyDown={nextBox}
     >
       <header className="ph-head">
-        <h2 tabIndex={-1}>{(entry ? entry.row : draft.row) ? t('editing') : phone.form.name}</h2>
+        <div>
+          <h2 tabIndex={-1}>{(entry ? entry.row : draft.row) ? t('editing') : phone.form.name}</h2>
+          {draftLabel && <small>{draftLabel}</small>}
+        </div>
         {sample && <span className="ph-tag">{t('example')}</span>}
-        {draftLabel && !sample && <span className="ph-tag">{draftLabel}</span>}
-        {!entry && isEmpty(draft) && !draftLabel && <button type="button" className="ph-quiet" onClick={phone.useExample}>{t('buttonExample')}</button>}
+        {!entry && isEmpty(draft) && <button type="button" className="ph-quiet" onClick={phone.useExample}>{t('buttonExample')}</button>}
       </header>
       {entry ? (
         <div className="ph-rows" data-many={Object.values(entry.values).filter(Boolean).length > 5 || undefined}>
