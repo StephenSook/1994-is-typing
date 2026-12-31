@@ -7,17 +7,19 @@
 
 create type private.caller as (shop_id uuid, role text, user_id text, session_id uuid);
 
--- Every shop this caller may open, with the role in it. The one place that decides this.
-create function private.my_shops(credential text) returns setof private.caller
+-- The shops this caller may open, with the role in each. The one place that decides this.
+-- Without a shop: a guest key says which one it is, also when the caller has signed in. A key that is over opens nothing then,
+-- so what was meant for a guest shop can never reach a real one.
+create function private.my_shops(shop uuid, credential text) returns setof private.caller
 language sql stable set search_path = '' as $$
   select m.shop_id, m.role, m.user_id, null::uuid
     from private.members m join private.shops s on s.id = m.shop_id
-   where m.user_id = (select auth.uid()) and s.kind = 'shop'
+   where m.user_id = (select auth.uid()) and s.kind = 'shop' and case when shop is null then credential is null else m.shop_id = shop end
   union all
   -- Found by the hash of 244 random bits. The time spent in the index says nothing about the credential.
   select g.shop_id, 'guest', null, g.id
     from private.guest_sessions g join private.shops s on s.id = g.shop_id
-   where g.credential_hash = private.secret_hash(credential)
+   where g.credential_hash = private.secret_hash(credential) and (shop is null or g.shop_id = shop)
      and g.ended_at is null and g.ends_at > clock_timestamp() and s.kind = 'guest' and s.ends_at > clock_timestamp()
 $$;
 
@@ -40,12 +42,11 @@ begin
   if credential is null and (select auth.uid()) is null then
     perform private.refuse(401, 'no_sign_in', 'sign in or open a guest shop');
   end if;
-  select array_agg(m) into found_shops from private.my_shops(credential) m where shop is null or m.shop_id = shop;
+  select array_agg(m) into found_shops from private.my_shops(shop, credential) m;
   if found_shops is null then
     perform private.refuse(404, 'not_found', 'not found');
   end if;
-  -- A person can be a member and hold a guest key too. The sign-in counts more, and it stands first.
-  if (select count(distinct f.shop_id) from unnest(found_shops) f) > 1 then
+  if cardinality(found_shops) > 1 then
     perform private.refuse(422, 'which_shop', 'say which shop');
   end if;
   return found_shops[1];
@@ -100,12 +101,31 @@ language sql stable set search_path = '' as $$
          where s.id = j.shop_id) x
 $$;
 
+-- The old screen shows every box. Somebody who may not see one box may not see the screen.
+create function private.sees_all(program text, who text) returns boolean
+language sql stable set search_path = '' as $$
+  select not exists (select from private.forms f cross join lateral jsonb_array_elements(f.form -> 'fields') x(f)
+                      where f.program_id = program and f.version = private.newest_form(f.program_id, f.form_id) and x.f -> 'hiddenFor' ? who)
+$$;
+
+-- A reason of ours always has a `_` in it. Anything else are the words of the old program, and they can hold a value.
+create function private.seen_reason(j private.jobs, who text) returns text
+language sql stable set search_path = '' as $$
+  select j.reason where j.reason ~ '^[a-z0-9]+(_[a-z0-9]+)+$' or private.sees_all((select s.program_id from private.shops s where s.id = j.shop_id), who)
+$$;
+
 -- JobInSnapshot of the contract.
 create function private.job_view(j private.jobs, who text) returns jsonb
 language sql stable set search_path = '' as $$
-  select jsonb_strip_nulls(jsonb_build_object('id', j.id, 'kind', j.kind, 'state', j.state, 'stateVersion', j.state_version, 'reason', j.reason,
+  select jsonb_strip_nulls(jsonb_build_object('id', j.id, 'kind', j.kind, 'state', j.state, 'stateVersion', j.state_version, 'reason', private.seen_reason(j, who),
            'queuePosition', case when j.state = 'waiting' then private.place_in_line(j) end))
          || case when j.receipt is not null then jsonb_build_object('receipt', private.receipt_view(j, who)) else '{}' end
+$$;
+
+-- A whole number of JSON, not a text that looks like one, and not below `lowest`.
+create function private.is_count(v jsonb, lowest integer default 0) returns boolean
+language sql immutable set search_path = '' as $$
+  select coalesce(jsonb_typeof(v) = 'number' and v #>> '{}' ~ '^[0-9]{1,9}$' and (v #>> '{}')::integer >= lowest, false)
 $$;
 
 -- ---------- a new book ----------
@@ -263,18 +283,22 @@ language sql stable set search_path = '' as $$
                     and r.row_version::text = row_seen ->> 'rowVersion' and r.hash = row_seen ->> 'seenHash')
 $$;
 
+-- The book has gone to another place since this job was asked for.
+create function private.has_moved(s private.shops, j private.jobs) returns boolean
+language sql immutable set search_path = '' as $$ select s.write_place <> 'cloud' or j.request ->> 'placeVersion' is distinct from s.place_version::text $$;
+
 -- What stands in the way of a job: {state, reason}. Null when it may go. Asked when it comes in, and again when it is its turn.
 -- `here`: the sessions that are connected to the machine now. Null when nobody asked.
 create function private.in_the_way(s private.shops, j private.jobs, here text[] default null) returns text[]
 language plpgsql stable set search_path = '' as $$
 begin
-  if s.write_place <> 'cloud' or j.request ->> 'placeVersion' <> s.place_version::text then
+  if private.has_moved(s, j) then
     return array['conflict', 'place_moved'];
   elsif j.kind = 'edit' and not private.still_the_same(s.id, j.form_id, j.request -> 'editsRow') then
     return array['conflict', 'record_moved'];
   elsif j.kind in ('undo', 'restore', 'import') and j.request ->> 'expectedHead' is distinct from s.head_rev::text then
     return array['conflict', 'book_moved'];
-  elsif j.kind = 'desk' and here is not null and not j.request ->> 'sessionId' = any (here) then
+  elsif j.kind = 'desk' and here is not null and not j.request ->> 'sessionId' = any (array_remove(here, null)) then
     return array['dropped', 'person_gone'];
   end if;
   return null;
@@ -344,7 +368,7 @@ begin
   if v_kind = 'edit' then v_known := array_append(v_known, 'editsRow'); end if;
   if v_id is null or private.as_uuid(job ->> 'deviceId') is null or job ->> 'place' is distinct from 'cloud'
      or v_kind is null or v_kind not in ('add', 'edit') or job - v_known <> '{}'
-     or coalesce(job ->> 'formVersion', '') !~ '^[1-9][0-9]{0,8}$' or coalesce(job ->> 'placeVersion', '') !~ '^[1-9][0-9]{0,8}$'
+     or not private.is_count(job -> 'formVersion', 1) or not private.is_count(job -> 'placeVersion', 1)
      or jsonb_typeof(job -> 'formId') is distinct from 'string' then
     perform private.refuse(422, 'not_an_entry', 'not an entry this shop can take');
   end if;
@@ -360,7 +384,7 @@ begin
   end if;
   perform private.check_values(s.program_id, job ->> 'formId', (job ->> 'formVersion')::integer, who.role, job -> 'values', v_kind = 'add');
   if v_kind = 'edit' then
-    if jsonb_typeof(job #> '{editsRow,key}') is distinct from 'string' or coalesce(job #>> '{editsRow,rowVersion}', '') !~ '^[1-9][0-9]{0,8}$'
+    if jsonb_typeof(job #> '{editsRow,key}') is distinct from 'string' or not private.is_count(job #> '{editsRow,rowVersion}', 1)
        or coalesce(job #>> '{editsRow,seenHash}', '') !~ '^[0-9a-f]{64}$' or (job -> 'editsRow') - array['key', 'rowVersion', 'seenHash'] <> '{}'
        or exists (select from private.fields_of(s.program_id, job ->> 'formId', (job ->> 'formVersion')::integer) f where f.is_key and job -> 'values' ? f.key) then
       perform private.refuse(422, 'not_an_entry', 'a change needs the record it is about, and cannot give it another number');
@@ -399,7 +423,7 @@ begin
     perform private.refuse(401, 'no_sign_in', 'sign in or open a guest shop');
   end if;
   -- Somebody with two shops may leave the shop out here, because the number of the job says enough.
-  select array_agg(m) into v_shops from private.my_shops(guest_credential) m where read_job.shop_id is null or m.shop_id = read_job.shop_id;
+  select array_agg(m) into v_shops from private.my_shops(read_job.shop_id, guest_credential) m;
   if v_shops is null then
     perform private.refuse(404, 'not_found', 'not found');
   end if;

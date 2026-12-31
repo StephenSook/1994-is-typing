@@ -135,6 +135,8 @@ begin
     if j.attempt >= (select t.tries_in_all from private.settings t) then
       -- A runner that falls over again and again on one entry must not do it for ever.
       perform private.set_state(s.id, j.id, 'set_aside', 'tried_too_often');
+    elsif private.has_moved(s, j) then
+      perform private.set_state(s.id, j.id, 'conflict', 'place_moved');
     elsif k.shop_id is not null then
       return private.begin_try(s, j, 'checking') || jsonb_build_object('takeOver', private.check_view(k));
     elsif j.kind = 'desk' and not private.lease_lives(s, j) then
@@ -253,6 +255,11 @@ begin
   if j.id is null then
     return private.not_held(s, report_failure.job_id, report_failure.attempt);
   end if;
+  if j.kind = 'desk' then
+    -- A person typed, and nobody can type that again.
+    perform private.end_attempt(j, 'unsure');
+    return private.job_now(private.set_state(s.id, j.id, 'unsure', 'typing_lost')) || jsonb_build_object('rev', s.head_rev);
+  end if;
   if report_failure.cause = 'machine' then
     if private.end_attempt(j, 'machine_failed') then
       j := private.count_loss(j);
@@ -288,4 +295,4 @@ end $$;
 grant execute on function public.machine_ready(uuid, integer, text, uuid, integer, text, integer), public.read_head(uuid, integer, text, uuid),
   public.claim_next(uuid, integer, text, text[]), public.start_checking(uuid, integer, text, uuid, integer), public.renew_keyboard(uuid, integer, text, uuid, integer, integer),
   public.give_up(uuid, integer, text, uuid, integer, text, text), public.report_failure(uuid, integer, text, uuid, integer, text, text),
-  public.shop_picture(uuid, integer, text, text) to anon, authenticated;
+  public.shop_picture(uuid, integer, text, text) to anon;

@@ -86,6 +86,15 @@ begin
   return null;
 end $$;
 
+-- One RowChange of the contract, as this role may see it. A column that no box stands for is only for those who see everything.
+create function private.seen_change(s private.shops, form text, version integer, who text, r jsonb) returns jsonb
+language sql stable set search_path = '' as $$
+  select case when private.sees_all(s.program_id, who) then r else r || (
+    select jsonb_object_agg(p.part, case when jsonb_typeof(r -> p.part) = 'object' then private.only_keys(r -> p.part, c.cols) else 'null' end)
+      from unnest(array['before', 'after', 'beforeBytes', 'afterBytes']) p(part),
+           (select array_agg(f.col) as cols from private.fields_of(s.program_id, form, version) f where f.key in (select private.seen_keys(s.program_id, form, who))) c) end
+$$;
+
 -- What an undo would do. A machine makes it on a side copy, so the first answer is null: ask again in a moment.
 create function public.preview_undo(target_job_id uuid, expected_head integer, guest_credential text default null, shop_id uuid default null) returns jsonb
 language plpgsql volatile security definer set search_path = '' as $$
@@ -121,7 +130,8 @@ begin
     perform private.refuse(409, 'cannot_rebuild', coalesce(p.reason, 'this entry cannot be taken back'));
   end if;
   update private.previews t set seen_at = coalesce(t.seen_at, clock_timestamp()) where t.shop_id = s.id and t.id = p.id;
-  return jsonb_build_object('previewId', p.id, 'targetJobId', o.id, 'expectedHead', p.expected_head, 'gone', p.diff -> 'deleted',
+  return jsonb_build_object('previewId', p.id, 'targetJobId', o.id, 'expectedHead', p.expected_head, 
+    'gone', (select coalesce(jsonb_agg(private.seen_change(s, o.form_id, o.map_version, who.role, r)), '[]') from jsonb_array_elements(p.diff -> 'deleted') r),
     'laterJobs', (select count(*) from private.jobs x where x.shop_id = s.id and x.state = 'saved' and x.kind in ('add', 'edit', 'desk') and (x.receipt ->> 'rev')::integer > (o.receipt ->> 'rev')::integer),
     'endsAt', private.utc(p.ends_at));
 end $$;
@@ -144,6 +154,10 @@ language plpgsql volatile security definer set search_path = '' as $$
 declare
   s private.shops := private.as_machine(preview_made.shop_id, preview_made.fence, preview_made.secret);
 begin
+  if not coalesce(case when made ? 'sha' then made ->> 'sha' ~ '^[0-9a-f]{64}$' and private.has_parts(made, '{"object": "string", "diff": "object"}') and private.has_parts(made -> 'diff', '{"deleted": "array"}')
+                       else private.has_parts(made, '{"reason": "string"}') end, false) then
+    perform private.refuse(422, 'bad_preview', 'a part of this preview is missing or wrong');
+  end if;
   update private.previews p set state = case when made ? 'sha' then 'ready' else 'refused' end, sha = made ->> 'sha', object = made ->> 'object',
          object_version = made ->> 'objectVersion', diff = made -> 'diff', reason = left(made ->> 'reason', 200)
    where p.shop_id = s.id and p.id = preview_made.preview_id and p.state = 'asked';
@@ -193,7 +207,8 @@ begin
     return private.why_no_undo(s, o);
   elsif not exists (select from private.previews p where p.shop_id = s.id and p.id = (j.request ->> 'previewId')::uuid and p.target_job_id = o.id and p.sha = k.sha) then
     return 'other_preview';                                 -- only the very files that the person said yes to
-  elsif jsonb_array_length(k.row_changes -> 'added') <> 0 or jsonb_array_length(k.row_changes -> 'changed') <> 0 or jsonb_array_length(v_gone) <> 1
+  elsif private.form_rows(k.row_changes -> 'added') <> '[]' or private.form_rows(k.row_changes -> 'changed') <> '[]' or jsonb_array_length(v_gone) <> 1
+     or private.strange_table(s.program_id, o.form_id, o.map_version, k.row_changes)
      or v_gone #>> '{0,formId}' is distinct from o.form_id or v_gone #>> '{0,key}' is distinct from o.receipt ->> 'fileRowKey'
      or k.proof ->> 'goneRowKey' is distinct from o.receipt ->> 'fileRowKey' or k.proof -> 'laterJobsSame' is distinct from 'true' then
     return 'rows';
@@ -267,5 +282,5 @@ begin
 end $$;
 
 grant execute on function public.keep_mine(uuid, uuid, integer, text, text, uuid), public.preview_undo(uuid, integer, text, uuid),
-  public.request_undo(uuid, uuid, text, uuid), public.restore_copy(uuid, integer, integer, text, uuid),
-  public.next_preview(uuid, integer, text), public.preview_made(uuid, integer, text, uuid, jsonb) to anon, authenticated;
+  public.request_undo(uuid, uuid, text, uuid), public.restore_copy(uuid, integer, integer, text, uuid) to anon, authenticated;
+grant execute on function public.next_preview(uuid, integer, text), public.preview_made(uuid, integer, text, uuid, jsonb) to anon;

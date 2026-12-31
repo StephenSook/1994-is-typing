@@ -8,7 +8,6 @@ drop function public.reserve_machine(uuid, text, text);
 drop function private.machine_view(private.machines);
 drop function public.may_open(uuid, text);
 drop function private.session_of(private.caller);
-drop function private.sees_all(text, text);
 drop function private.has_work(uuid);
 drop function private.is_over(private.shops);
 drop function private.only_caller(text, text);

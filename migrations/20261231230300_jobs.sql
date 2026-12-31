@@ -116,9 +116,8 @@ begin
   insert into private.state_events (shop_id, event_no, job_id, state_version, body)
   values (shop, v_event, job, j.state_version, jsonb_build_object('id', j.id, 'kind', j.kind, 'state', j.state, 'stateVersion', j.state_version, 'rev', v_rev)
           || case when j.state = 'waiting' then jsonb_build_object('queuePosition', private.place_in_line(j)) else '{}' end);
-  if j.state <> 'waiting' then
-    update private.wakes w set done_at = now() where w.shop_id = shop and w.job_id = job and w.done_at is null;
-  end if;
+  -- A job that waits always has an open wake, also when it comes back into the line.
+  update private.wakes w set done_at = case when j.state <> 'waiting' then now() end where w.shop_id = shop and w.job_id = job and (w.done_at is null) <> (j.state = 'waiting');
   return j;
 end $$;
 

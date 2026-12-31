@@ -7,6 +7,7 @@ drop function public.request_undo(uuid, uuid, text, uuid);
 drop function public.preview_made(uuid, integer, text, uuid, jsonb);
 drop function public.next_preview(uuid, integer, text);
 drop function public.preview_undo(uuid, integer, text, uuid);
+drop function private.seen_change(private.shops, text, integer, text, jsonb);
 drop function private.why_no_undo(private.shops, private.jobs);
 drop function private.only_own(private.caller, private.jobs);
 drop function public.keep_mine(uuid, uuid, integer, text, text, uuid);
