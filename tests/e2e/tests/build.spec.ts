@@ -38,8 +38,23 @@ for (const dist of ['dist-e2e', 'dist-e2e-off']) {
     }
   });
 
+  test(`the maps of the code name no folder and no person of ours: ${dist}`, () => {
+    const maps = files.filter((f) => f.endsWith('.map'));
+    expect(maps.length).toBeGreaterThan(20);
+    const outside = (path: string) => /^(\/|[a-z]:|file:)/i.test(path);
+    // The rule does see such a path, so finding none means something.
+    expect(outside(join(web, 'src/main.tsx'))).toBe(true);
+    const home = process.env.HOME!;
+    expect(home.length).toBeGreaterThan(3);
+    for (const file of files) expect(read(file).includes(home), file).toBe(false);
+    for (const file of maps) {
+      const { sources, sourceRoot } = JSON.parse(read(file)) as { sources: string[]; sourceRoot?: string };
+      expect([sourceRoot ?? '', sources.filter(outside)], file).toEqual(['', []]);
+    }
+  });
+
   test(`the rules of the page let no text become code: ${dist}`, () => {
-    for (const page of ['index.html', 'proof/index.html']) {
+    for (const page of ['index.html', 'proof/index.html', 'join/index.html', '404.html']) {
       const rules = /http-equiv="Content-Security-Policy" content="([^"]+)"/.exec(read(page))![1]!;
       expect(rules).toContain("'wasm-unsafe-eval'");
       expect(rules).not.toContain("'unsafe-eval'");
