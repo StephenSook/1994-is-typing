@@ -191,7 +191,7 @@ Each one answers a question we'd otherwise guess. Results go in `docs/spikes/<id
 
 | # | Task | File(s) | Owner | Status | Deps | Accept | Notes |
 |---|---|---|---|---|---|---|---|
-| U0 | Two drafts of the room and the phone form. Stephen picks | `art/drafts/` | **Stephen** | ⬜ | n/a | One of each is picked |  |
+| U0 | Two drafts of the room and the phone form. Stephen picks | `art/drafts/` | **Stephen** | 🟡 | n/a | One of each is picked | Started Wed Dec 30, 11:08 PM EST. |
 | U1 | Colours, type, icons | `apps/web/src/look/` | **Stephen** | ⬜ | n/a | Contrast is computed for every pair |  |
 | U2 | The live old screen, sharp at every size | `apps/web/src/look/crt/` | **Stephen** | ⬜ | 1, U1 | Our pixels equal the font's own at ratio 1, 1.5, 2 and 3 |  |
 | U3 | The office desktop: windows, themes, menu | `apps/web/src/look/desktop/` | **Stephen** | ⬜ | 10, U1 | Every window works by keyboard |  |
