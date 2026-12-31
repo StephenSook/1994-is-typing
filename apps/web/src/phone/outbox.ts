@@ -1,8 +1,7 @@
-import { CloudJob, JobInSnapshot } from '@1994/contract';
+import { CloudJob, type JobInSnapshot } from '@1994/contract';
+import { deliverOne, type Delivery, type FailedJob } from './delivery';
 
-interface Options {
-  shopId: string;
-  send: (job: CloudJob) => Promise<JobInSnapshot>;
+interface Options extends Delivery {
   online?: boolean;
   later?: (ms: number, run: () => void) => () => void;
   onChange?: (count: number, answer?: JobInSnapshot) => void;
@@ -11,10 +10,13 @@ interface Options {
 
 function open(name: string): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
-    const request = indexedDB.open(name, 1);
-    request.onupgradeneeded = () => {
-      request.result.createObjectStore('line', { autoIncrement: true });
-      request.result.createObjectStore('ids');
+    const request = indexedDB.open(name, 2);
+    request.onupgradeneeded = event => {
+      if (event.oldVersion === 0) {
+        request.result.createObjectStore('line', { autoIncrement: true });
+        request.result.createObjectStore('ids');
+      }
+      request.result.createObjectStore('failed');
     };
     request.onerror = () => reject(request.error);
     request.onsuccess = () => resolve(request.result);
@@ -25,7 +27,7 @@ function open(name: string): Promise<IDBDatabase> {
 function transaction<T>(db: IDBDatabase, mode: IDBTransactionMode,
   start: (line: IDBObjectStore, ids: IDBObjectStore, done: (result: T) => void) => void): Promise<T> {
   return new Promise((resolve, reject) => {
-    const tx = db.transaction(['line', 'ids'], mode);
+    const tx = db.transaction(['line', 'ids', 'failed'], mode);
     let result: T;
     tx.oncomplete = () => resolve(result);
     tx.onabort = () => reject(tx.error ?? Error('Outbox transaction aborted'));
@@ -88,6 +90,13 @@ export async function openOutbox(options: Options) {
     });
   }
 
+  function failed() {
+    return transaction<FailedJob[]>(db, 'readonly', (line, _, done) => {
+      const request = line.transaction.objectStore('failed').getAll();
+      request.onsuccess = () => done(request.result);
+    });
+  }
+
   async function deliver() {
     while (online && !closed && !cancel) {
       more = false;
@@ -96,30 +105,32 @@ export async function openOutbox(options: Options) {
         request.onsuccess = () => done(request.result);
       });
       if (!first || !online || closed) return;
-      const job = CloudJob.parse(first.value);
-      if (job.shopId !== options.shopId) throw Error('Wrong shop');
-      let answer: JobInSnapshot;
-      try {
-        answer = JobInSnapshot.parse(await options.send(job));
-        if (answer.id !== job.id || answer.kind !== job.kind) throw Error('Wrong job answer');
-      } catch (error) {
-        if (online && !closed) {
+      const result = await deliverOne(first.value, options);
+      if (closed) return;
+      if ('retry' in result) {
+        if (online) {
           const delay = Math.min(60000, 1000 * 2 ** failures++);
           cancel = (options.later ?? later)(delay, () => {
             cancel = undefined;
             return drain().catch(report);
           });
         }
-        options.onError?.(error);
+        options.onError?.(result.retry);
         return;
       }
-      if (closed) return;
       await transaction<undefined>(db, 'readwrite', (line, _, done) => {
-        line.delete(first.key);
+        // Remember the check across reloads. Never resend just because a read failed.
+        if ('pendingRead' in result) line.put(result, first.key);
+        else {
+          if ('failed' in result) line.transaction.objectStore('failed').add(result.failed, first.key);
+          line.delete(first.key);
+        }
         done(undefined);
       });
+      if ('pendingRead' in result) continue;
       failures = 0;
-      if (!closed && options.onChange) options.onChange(await count(), answer);
+      if (!closed && 'failed' in result) options.onError?.(Error(result.failed.reason));
+      if (!closed && options.onChange) options.onChange(await count(), 'answer' in result ? result.answer : undefined);
     }
   }
 
@@ -177,5 +188,5 @@ export async function openOutbox(options: Options) {
   window.addEventListener('online', connected);
   window.addEventListener('offline', disconnected);
   void drain().catch(report);
-  return { enqueue, count, setOnline, close };
+  return { enqueue, count, failed, setOnline, close };
 }
