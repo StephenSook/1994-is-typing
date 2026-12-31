@@ -68,7 +68,7 @@ class Machine:
     def point(self, name, **more):
         if name == KILL_AT and self.first:
             say("at", point=name, **more)
-            while not (os.environ.get("WAKE") and os.path.exists("/round/go")):
+            while not (os.environ.get("WAKE") and os.path.exists("/round/signal/go")):
                 time.sleep(0.05)
 
     # ---- the book ----

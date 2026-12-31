@@ -9,8 +9,7 @@ COLUMNS = {"name": "NOMCLI", "address": "ENDCLI", "city": "CIDCLI", "postcode": 
            "cic": "CICCLI", "birthday": "NASCLI", "since": "DATCLI", "plan": "CONSOR"}
 
 
-def read_copy(path, want_sha):
-    raw = path.read_bytes()
+def read_copy(raw, want_sha):
     assert hashlib.sha256(raw).hexdigest() == want_sha, "the stored copy is not the one the database names"
     names, at = [], 0
     while at < len(raw):

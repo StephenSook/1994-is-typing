@@ -7,6 +7,7 @@
 import argparse, collections, concurrent.futures, hashlib, json, os, pathlib, random, re, secrets, statistics, subprocess, sys, threading, time, uuid
 import verify
 from pg import NAME, Pg, Refused
+from shared import read_shared, write_shared
 
 HERE = pathlib.Path(__file__).resolve().parent
 NET, IMAGE = "plug-net", "plug-runner:1"
@@ -16,6 +17,7 @@ POINTS = {"after-load": "waiting", "after-claim": "typing", "typing": "typing", 
           "after-publish": "saved", "after-reply": "saved"}
 # Two more. At `random` the runner does not stop anywhere: the kill comes 0 to 5 seconds after the book was loaded.
 EXTRA = {"mid-upload": "checking", "random": None}
+SHARED = {"store": "", "asks": "", "phone": "", "signal": ":ro"}  # what a container sees of its round
 KEYS = [1, 12, 23, 34, 45, 56, 67, 78, 89, 101]  # after which key of the form the kill comes. A form takes a few more than 101
 FIRST = ["ANA", "BRUNO", "CARLA", "DIEGO", "ELISA", "FABIO", "GILDA", "HEITOR", "IRENE", "JORGE"]
 LAST = ["ALFA", "BRISA", "COBRE", "DUNA", "ESTRELA", "FAROL", "GAIVOTA", "HORTA", "ILHA", "JANELA", "LARANJA", "MARE", "NUVEM"]
@@ -85,18 +87,22 @@ class Lab:
         sh("docker", "exec", "-i", NAME, "psql", "-X", "-q", "-1", "-v", "ON_ERROR_STOP=1", "-U", "postgres", "-d", database, input=path.read_text())
 
     def container(self, name, round_dir, network, *command, env=None):
-        """Not root, no rights, no internet, its own disk in memory, a time limit. The program folder is read only."""
-        env = env or {}
+        """Not root, no rights, no internet, its own disk in memory, a time limit. The program folder is read only.
+
+        It sees the shared folders of its round and never the round folder itself: our logs and results are in there.
+        """
+        env, shared = env or {}, [d for d in SHARED if (round_dir / d).is_dir()]
         return ["docker", "run", "--rm", "--name", name, "--platform", "linux/amd64", "--network", network, "--cap-drop", "ALL",
                 "--security-opt", "no-new-privileges", "--read-only", "--tmpfs", "/tmp:size=64m,uid=1000", "--memory", "512m", "--pids-limit", "64",
-                *[x for k in env for x in ("-e", k)], "-v", f"{HERE}:/code:ro", "-v", f"{self.program}:/program:ro", "-v", f"{round_dir}:/round",
+                *[x for k in env for x in ("-e", k)], "-v", f"{HERE}:/code:ro", "-v", f"{self.program}:/program:ro",
+                *[x for d in shared for x in ("-v", f"{round_dir / d}:/round/{d}{SHARED[d]}")],
                 IMAGE, "timeout", "-k", "3", "90", "python3", "-B", "/code/runner.py", *command]
 
     def first_book(self):
         folder = self.out / "base"
         (folder / "store").mkdir(parents=True)
         print("first book:", json.loads(sh(*self.container("plug-base", folder, "none", "--base")))["sha"])
-        self.book = (folder / "store/first.book").read_bytes()
+        self.book = read_shared(folder / "store/first.book")
 
     def wait_for_room(self):
         """Never start another emulator while the Mac is short of memory."""
@@ -121,6 +127,7 @@ class Round:
         self.woken, self.broken = kind == "woken", kind if kind not in ("plug", "woken", "damaged") else None
         self.tag = f"{kind}-{number:03d}-{point}"
         self.db, self.dir = "r_" + re.sub(r"\W", "_", self.tag), lab.out / self.tag
+        self.host = self.dir / "host"  # logs and the result. Never mounted into a container
         self.shop, self.jobs, self.problems, self.machines = str(uuid.uuid4()), {}, [], []
 
     def need(self, ok, why):
@@ -137,13 +144,13 @@ class Round:
                "PGPASSWORD": self.lab.password["machine"], **more, **({"TWO_STEPS": "1"} if self.broken in ("head-first", "state-first") else {})}
         name = f"plug-{self.db}-{fence}"
         run = subprocess.Popen(self.lab.container(name, self.dir, NET, env=env), env={**os.environ, **env}, stdout=subprocess.PIPE,
-                               stderr=open(self.dir / f"machine-{fence}.err", "w"), text=True)
+                               stderr=open(self.host / f"machine-{fence}.err", "w"), text=True)
         self.machines.append({"name": name, "fence": fence, "secret": secret, "reservation": seat["reservation"], "run": run, "said": []})
         return self.machines[-1]
 
     def listen(self, m, until=None):
         for line in m["run"].stdout:
-            with open(self.dir / f"machine-{m['fence']}.log", "a") as f:
+            with open(self.host / f"machine-{m['fence']}.log", "a") as f:
                 f.write(line)
             m["said"].append(json.loads(line))
             if m["said"][-1]["say"] == until:
@@ -158,7 +165,7 @@ class Round:
         return [self.admin.run(f"select coalesce(jsonb_agg(to_jsonb(t) order by to_jsonb(t)::text), '[]') from {t} t")[0] for t in tables]
 
     def stored(self):
-        return {p.name: sha(p.read_bytes()) for p in (self.dir / "store").glob("[!.]*")}
+        return {p.name: sha(read_shared(p)) for p in (self.dir / "store").glob("[!.]*")}
 
     def late(self, when):
         """The dead machine comes back with its old fence and tries every function it has."""
@@ -177,7 +184,7 @@ class Round:
         self.need(self.admin.call("machine_lost", m["reservation"]) == {"counted": False}, f"{when}: the same loss was counted twice")
 
     def run(self):
-        for part in ("store", "asks", "phone"):
+        for part in (*SHARED, "host"):
             (self.dir / part).mkdir(parents=True)
         with self.lab.lock:
             self.lab.root.run(f"create database {self.db} template plug_rules")
@@ -194,7 +201,7 @@ class Round:
                 self.jobs[who] = {"id": number, "deviceId": str(uuid.uuid4()), "shopId": self.shop, "place": "cloud", "placeVersion": 1, "kind": "add",
                                   "formId": "customer", "formVersion": 1, "values": values(self.number, who)}
                 self.admin.call("add_job", self.shop, number, self.jobs[who])
-            eyes = subprocess.Popen([sys.executable, "-B", HERE / "checker.py", self.db, self.dir, self.shop], stdout=open(self.dir / "checker.log", "w"),
+            eyes = subprocess.Popen([sys.executable, "-B", HERE / "checker.py", self.db, self.dir, self.shop], stdout=open(self.host / "checker.log", "w"),
                                     stderr=subprocess.STDOUT)
             result = self.plug()
         finally:
@@ -209,7 +216,7 @@ class Round:
                 s.close()
             with self.lab.lock:
                 self.lab.root.run(f"drop database {self.db} with (force)")
-        (self.dir / "result.json").write_text(json.dumps(result, indent=1))
+        (self.host / "result.json").write_text(json.dumps(result, indent=1))
         return result
 
     def plug(self):
@@ -243,7 +250,8 @@ class Round:
             self.need(len(parts) == (self.point == "mid-upload"), f"{len(parts)} partial uploads at the kill")
         if self.kind == "damaged":
             copy = next(p for p in (self.dir / "store").glob("*.book") if p.name != "first.book")
-            copy.write_bytes(copy.read_bytes()[: copy.stat().st_size // 2])
+            raw = read_shared(copy)
+            write_shared(copy, raw[: len(raw) // 2])
             del stored[copy.name]
         # The phone got no answer and sends the same tap again, while no machine runs.
         self.need(self.admin.call("add_job", self.shop, a["id"], a)["state"] == state, "the same tap did not get the job as it is")
@@ -255,10 +263,10 @@ class Round:
         if claimed:
             self.late("during the takeover")
         if self.woken:
-            (self.dir / "go").touch()
+            (self.dir / "signal/go").touch()
             sh("docker", "unpause", first["name"])
             self.listen(first)
-            self.need(first["run"].wait(20) == 1 and "old fence" in (self.dir / "machine-1.err").read_text(), "the woken machine was not stopped by its old fence")
+            self.need(first["run"].wait(20) == 1 and "old fence" in (self.host / "machine-1.err").read_text(), "the woken machine was not stopped by its old fence")
             self.need(second["run"].poll() is None, "the woken machine came back only after the end")
         self.listen(second)
         self.need(second["run"].wait(20) == 0 and second["said"][-1]["say"] == "line empty", f"the second machine did not finish: {second['said'][-1:]}")
@@ -272,8 +280,8 @@ class Round:
         """The verdict. Only the stored head book and the database tables speak here."""
         shop = self.admin.one(f"select to_jsonb(s) from shops s where id = '{self.shop}'")
         copies = self.admin.one("select jsonb_agg(to_jsonb(c) order by rev) from copies c")
-        head = verify.read_copy(self.dir / "store" / copies[-1]["object"], copies[-1]["sha"])
-        first = verify.read_copy(self.dir / "store/first.book", sha(self.lab.book))
+        head = verify.read_copy(read_shared(self.dir / "store" / copies[-1]["object"]), copies[-1]["sha"])
+        first = verify.read_copy(read_shared(self.dir / "store/first.book"), sha(self.lab.book))
         times, problems = verify.look(first, head, {j["id"]: j["values"] for j in self.jobs.values()})
         self.problems += problems
         lost = doubled = 0

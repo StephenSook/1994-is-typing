@@ -2,10 +2,11 @@
 
   PROGRAM=<folder of SCCV> OUT=<new folder> python3 -B test_rules.py
 """
-import hashlib, json, os, pathlib, subprocess, unittest, uuid
-import verify
+import hashlib, os, unittest, uuid
+import checker, verify
 from pg import Pg, Refused
-from plug import HERE, Lab, sha, values
+from plug import SHARED, Lab, sha, values
+from shared import NotPlain, read_shared, write_shared
 
 LAB = Lab(os.environ["PROGRAM"], os.environ["OUT"])
 
@@ -172,11 +173,45 @@ class Rules(unittest.TestCase):
         self.refuses("permission denied", self.eyes.call, "publish", *key, job["job"], 1, 0, "b" * 64, {})
 
 
+    def test_a_planted_link_is_never_followed(self):
+        """What a hostile container could leave in the store: a link, under the name of a whole copy."""
+        key = self.new_machine()
+        job = self.runner.call("claim_next", *key)
+        self.runner.call("start_checking", *key, job["job"], 1)
+        shop = LAB.out / f"planted-{uuid.uuid4().hex[:6]}"
+        (shop / "store").mkdir(parents=True)
+        (shop / "store/first.book").write_bytes(LAB.book)
+        ours = shop / "ours.txt"
+        ours.write_text("a file of the host")
+        name = f"{job['job']}-1-1.book"
+        link, pipe = shop / "store" / name, shop / "store/pipe.book"
+        link.symlink_to(ours)
+        os.mkfifo(pipe)
+        for planted in (link, pipe, shop / "store"):
+            with self.assertRaises(NotPlain):
+                read_shared(planted)
+        with self.assertRaises(NotPlain):
+            write_shared(link, b"gone")
+        self.assertEqual(ours.read_text(), "a file of the host")
+        self.assertEqual(read_shared(shop / "store/first.book"), LAB.book)  # a plain file is read as before
+        checker.look(self.eyes, self.shop, shop / "store", {"job": job["job"], "fence": 1, "attempt": 1, "object": name, "sha": "b" * 64, "evidence": {}})
+        check = self.runner.call("read_head", *key, job["job"])["check"]
+        self.assertEqual((check["ok"], check["result"]["why"]), (False, [f"{name} is not a plain file"]))
+
+    def test_a_container_never_sees_our_logs(self):
+        folder = LAB.out / f"seen-{uuid.uuid4().hex[:6]}"
+        for part in (*SHARED, "host"):
+            (folder / part).mkdir(parents=True)
+        line = LAB.container("plug-x", folder, "none")
+        seen = [line[i + 1] for i, x in enumerate(line) if x == "-v" and str(folder) in line[i + 1]]
+        self.assertEqual(seen, [f"{folder}/store:/round/store", f"{folder}/asks:/round/asks", f"{folder}/phone:/round/phone", f"{folder}/signal:/round/signal:ro"])
+
+
 class Readers(unittest.TestCase):
     """Books made wrong on purpose. The product's checker and the independent look must both see it."""
 
     def setUp(self):
-        self.first = verify.read_copy(LAB.out / "base/store/first.book", sha(LAB.book))
+        self.first = verify.read_copy(LAB.book, sha(LAB.book))
         self.values = values(1, "A")
 
     def add(self, book, rows):
@@ -191,8 +226,7 @@ class Readers(unittest.TestCase):
         path = LAB.out / f"{uuid.uuid4()}.book"
         path.write_bytes(raw[: len(raw) // 2] if cut else raw)
         question = {"parentSha": sha(LAB.book), "sha": sha(path.read_bytes()), "values": self.values, "columns": verify.COLUMNS}
-        run = subprocess.run([HERE / "check/target/release/check", LAB.out / "base/store/first.book", path], input=json.dumps(question), capture_output=True, text=True)
-        return json.loads(run.stdout)
+        return checker.compare(LAB.out / "base/store/first.book", path, question)
 
     def look(self, book):
         times, problems = verify.look(self.first, book, {"A": self.values})
