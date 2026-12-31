@@ -522,6 +522,26 @@ class Forms(Case):
         got = c.type([9, 16, 6], "95.12")
         self.assertEqual((got["silent"], c.raw([9, 16, 6])), ([], b" 95.12"))
 
+    def test_a_cursor_in_the_last_place_walks_the_other_way(self):
+        """Right does nothing in the last place of a box. In the line of a menu Left does nothing either."""
+        def react(walks):
+            def act(p, key):
+                row, col = p.cursor_at
+                if walks and key in ("Right", "Left"):
+                    p.cursor_at = (row, max(16, min(19, col + (1 if key == "Right" else -1))))
+            return act
+
+        for walks in (True, False):
+            p = Program([(9, 5, "Year"), (9, 16, "1913")], [(9, 16, 4)], (9, 19), react(walks))
+            c = self.copy(p)
+            c.begin((9, 16, 4))
+            if walks:
+                c.press("Enter", at=[9, 16, 4])
+                self.assertEqual(p.keys()[-1], "Enter")
+            else:
+                self.stops(lambda: c.press("Enter", at=[9, 16, 4]))
+                self.assertNotIn("Enter", p.keys())
+
     def test_emptying_ends_when_the_box_is_empty(self):
         for fill in ("   .  ", "  0.00"):
             p = self.shifted(fill)

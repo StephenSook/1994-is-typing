@@ -289,12 +289,16 @@ class Copy:
         text = dict(at=list(at), given=given)
         if self._gate({"typed": letter}, "a text", text) != "walk":
             return
-        seen = [self.f]
-        for k in ("Right", "Left"):
-            seen.append(self.press(k))
+        seen, keys = [self.f], ["Right", "Left"]
+        while keys:
+            was, key = self.f, keys.pop(0)
+            seen.append(self.press(key))
             row, col = self.f["cursor"]
             if row != at[0] or not at[1] <= col < at[1] + at[2]:
                 break
+            if key == "Right" and keys and col == at[1] + at[2] - 1 > at[1] and [was["cursor"], was.get("print")] == [self.f["cursor"], self.f.get("print")]:
+                # In the last place of a box Right does nothing. Then it walks the other way, and the gate asks for the same proof.
+                seen, keys = [self.f], ["Left", "Right"]
         if len(seen) < 3 or self._gate({"typed": letter}, "a text", dict(text, walked=seen)):
             raise Unproven("a text stays out: the cursor does not walk inside this place, so it is no box for text")
 
