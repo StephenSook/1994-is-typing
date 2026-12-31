@@ -27,9 +27,18 @@ class Wire {
   seq = 0;
   open = true;
   constructor(readonly shop: Shop) {}
-  send(text: string) { if (this.open && !this.shop.over && (JSON.parse(text) as { t: string }).t === 'need_snapshot') this.pipe.push(this.shop.picture()); }
+  send(text: string) {
+    if (!this.open || this.shop.over) return;
+    const { t } = JSON.parse(text) as { t: string };
+    if (t === 'need_snapshot') this.pipe.push(this.shop.picture());
+    // A page that hears nothing for too long takes the line for dead.
+    if (t === 'here') this.pipe.push({ moment: this.shop.moment, about: [], event: { t: 'here' } });
+  }
   close() { this.open = false; }
 }
+
+/** The time of the story. The line keeps the clock of the computer otherwise, and then the time of day goes on while a story stands still. */
+const clock = { now: () => Date.now(), later: (ms: number, run: () => Promise<void>) => { const t = setTimeout(() => void run(), ms); return () => clearTimeout(t); } };
 
 /** Counts what happens, so the test knows when a browser has become quiet. */
 let stirs = 0;
@@ -161,7 +170,7 @@ export function browser(by: Chance, words: Said, { lasting = true } = {}) {
       }
     }
     Object.assign(tab, { session, now });
-    tab.line = openLine({ addresses: { url: '', key: '', gate: 'https://gate.example' }, session, now, form: customer, rpc, request, Socket });
+    tab.line = openLine({ addresses: { url: '', key: '', gate: 'https://gate.example' }, session, now, form: customer, rpc, request, Socket, clock });
     const line = async () => { if (tab.dead) throw Error('This page is gone'); return tab.line; };
     const nothing = async () => undefined;
     function Phone() {

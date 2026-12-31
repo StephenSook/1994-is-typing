@@ -284,6 +284,9 @@ export async function story(seed: number, words: Said, steps = 32) {
       for (let k = 0; k < 12; k++) shop?.work(false);
       await does(() => b.hear(tab));
       await does(() => { time(20000); });
+      // A machine that says nothing for so long is asked for everything again.
+      await b.quiet();
+      await does(() => b.hear(tab));
       await check('end');
     }
     const shop = shopOf(tab);

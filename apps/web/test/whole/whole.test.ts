@@ -5,6 +5,7 @@ import { writeFileSync } from 'node:fs';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { loadWords } from '../../src/words';
 import { watchDatabase } from './browser';
+import { chance } from './chance';
 import { story } from './story';
 
 const FIRST = Number(process.env.WHOLE_SEED ?? 1);
@@ -17,18 +18,22 @@ let leave: () => void;
 beforeAll(() => {
   leave = watchDatabase();
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
-  // The real one answers from another thread, at a moment that nobody can play again.
-  vi.spyOn(crypto.subtle, 'digest').mockImplementation(async (_, data) => new Uint8Array(createHash('sha256').update(new Uint8Array(data as ArrayBuffer)).digest()).buffer);
 });
 afterAll(() => leave());
 
 it(`${RUNS} random stories, and after every step nothing is said that the shop does not know`, async () => {
-  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'], now: 0 });
+  // The real one answers from another thread, at a moment that nobody can play again.
+  vi.spyOn(crypto.subtle, 'digest').mockImplementation(async (_, data) => new Uint8Array(createHash('sha256').update(new Uint8Array(data as ArrayBuffer)).digest()).buffer);
   for (const name of ['error', 'warn'] as const) vi.spyOn(console, name).mockImplementation(() => undefined);
   const wrong: string[] = [];
   const seen = new Map<string, number>();
   try {
     for (let seed = FIRST; seed < FIRST + RUNS; seed++) {
+      // Numbers and the time of day are part of the story too, so that it can be played again.
+      const numbers = chance(-seed);
+      vi.spyOn(crypto, 'randomUUID').mockImplementation(() => numbers.uuid() as ReturnType<typeof crypto.randomUUID>);
+      vi.setSystemTime(Date.UTC(2027, 0, 1));
       const { run, clock, seen: here } = await story(seed, words);
       clock((ms) => { vi.advanceTimersByTime(ms); });
       await run().catch((error: Error) => { wrong.push(error.message); });

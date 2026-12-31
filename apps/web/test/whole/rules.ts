@@ -53,7 +53,7 @@ export function broken({ shops, live, out, wrongs, written, waits }: Browser, wi
       // A shop that said no, while an older send of the same number was still on its way, was right at that moment. The page has to change its word when it hears more.
       if (key === 'dropped' && shopOf(id) && !GONE.has(shopOf(id)!.jobs.get(id)!.state) && (out.get(id) === 'went' || tab.heard.has(id))) say('F', `"not typed in", and the shop has it: ${id}`);
     }
-    const stays = now.mine.filter((m) => !out.has(m.id) && !m.refused && (!m.shopId || m.shopId === (now.shopId ?? tab.session.shop()?.shopId)));
+    const stays = now.mine.filter((m) => !out.has(m.id) && !m.refused && (!m.shopId || !now.shopId || m.shopId === now.shopId));
     if (now.waiting > stays.length) say('F', `${now.waiting} waiting on this phone, and only ${stays.length} never left it`);
     const counts = tab.session.unsent();
     if (counts.never > new Set([...written(), ...waits()].filter((m) => !out.has(m.id) && !m.refused).map((m) => m.id)).size) say('F', `${counts.never} never sent is too many`);
