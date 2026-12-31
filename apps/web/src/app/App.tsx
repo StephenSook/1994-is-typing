@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useS
 import type { DeskActs } from '../desk/types';
 import { machineOf } from '../desk/machine';
 import { layoutFor, roomFor, slabOf, useSize } from '../desk/useSize';
-import { THEMES, themeStyle, type ThemeKey } from '../look/desktop/themes';
+import type { ThemeKey } from '../look/desktop/themes';
 import { PhoneView } from '../phone/view/PhoneView';
 import type { Session } from '../session';
 import { chooseLanguage, type Language } from '../words';
@@ -18,6 +18,7 @@ import { useLine, type Connect, type Practise } from './useLine';
 import { usePhone } from './usePhone';
 import { useSample } from './useSample';
 import { useSounds } from './useSounds';
+import '../look/desktop/themes.css';
 import './app.css';
 
 const Desk = lazy(() => import('../desk/Desk'));
@@ -44,7 +45,7 @@ export function App({ session, store, connect, practise, words, onWords, forgott
   const layout = layoutFor(width, height, sitting);
   const root = useRef<HTMLDivElement>(null);
   const [under, setUnder] = useState<HTMLElement | null>(null);
-  const [theme, setTheme] = useState<ThemeKey>(() => THEMES.find((t) => t.key === session.setting('theme'))?.key ?? 'shop');
+  const [theme, setTheme] = useState(() => (session.setting('theme') ?? 'shop') as ThemeKey);
   const [night, setNight] = useState(() => session.setting('night') === 'on');
   const { t } = words;
   const learned = now.form ?? customer;
@@ -84,7 +85,7 @@ export function App({ session, store, connect, practise, words, onWords, forgott
 
   return (
     <WordsContext value={words}>
-      <div className="desk" data-layout={layout} data-slab={layout === 'flat' ? slabOf(width, height) : undefined} data-from-room={sitting || undefined} data-night={night || undefined} ref={root} style={themeStyle(theme)}>
+      <div className="desk" data-layout={layout} data-slab={layout === 'flat' ? slabOf(width, height) : undefined} data-from-room={sitting || undefined} data-night={night || undefined} data-colours={theme} ref={root}>
         <Guard instead={<Bones layout={layout} now={now} />}>
           <Suspense fallback={<Bones layout={layout} now={now} />}>
             <Desk

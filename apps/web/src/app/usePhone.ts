@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { jobNumbers } from '../phone/jobs';
 import type { Suggestions } from '../phone/paste';
 import { isFor } from '../phone/says';
-import { initial } from '../phone/store';
+import { initial } from '../phone/page';
 import { UNKNOWN, type Mine, type Session } from '../session';
 import type { Said } from '../words/use';
 import { nameOf } from '../words';

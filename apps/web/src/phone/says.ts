@@ -1,4 +1,4 @@
-import type { DoorAnswer, JobState, Mode, ReceiptView, Vals } from '@1994/contract';
+import type { JobState, Mode, ReceiptView, Vals } from '@1994/contract';
 import type { Page } from './store';
 
 export interface Phone {
@@ -8,16 +8,6 @@ export interface Phone {
   offline?: boolean;
   databaseAsleep?: boolean;
   machine?: 'starting' | 'wait' | 'aws' | 'old_app';
-}
-
-/** What the door's answer means for the words on the page. */
-export function fromDoor(answer: DoorAnswer): Phone {
-  switch (answer.source) {
-    case 'practice': return { mode: 'practice' };
-    case 'old_pc': return { mode: 'old_pc' };
-    case 'starting': return { mode: 'cloud', machine: 'starting', databaseAsleep: answer.waitingFor === 'database' };
-    default: return { mode: 'cloud', machine: answer.source };
-  }
 }
 
 type StatusKey = JobState | 'waiting_on_phone' | 'offline' | 'machine_starting' | 'machine_wait'

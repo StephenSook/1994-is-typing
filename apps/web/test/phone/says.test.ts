@@ -1,7 +1,8 @@
 import { expect, it } from 'vitest';
 import { DoorAnswer, JobState, JobKind } from '@1994/contract';
 import { initial, receive, reconnect } from '../../src/phone/store';
-import { fromDoor, says } from '../../src/phone/says';
+import { fromDoor } from '../../src/phone/door';
+import { says } from '../../src/phone/says';
 import { event, recorded, snapshot, add } from './recorded';
 
 const base = receive(initial(add.shopId), snapshot, 0);

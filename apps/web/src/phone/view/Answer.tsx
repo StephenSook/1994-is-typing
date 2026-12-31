@@ -4,7 +4,8 @@ import type { PhoneModel } from '../../app/usePhone';
 import { PixelText } from '../../desk/PixelText';
 import { oldWords } from '../../words';
 import { useWords } from '../../words/use';
-import { Cross, NoSignal, Slips, Tick } from './marks';
+import { Cross, Slips, Tick } from './marks';
+import { NoSignal } from './NoSignal';
 import { Proof } from './Proof';
 import { Undo } from './Undo';
 

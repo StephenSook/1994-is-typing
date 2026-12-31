@@ -28,8 +28,17 @@ const contrast = (a: string, b: string) => { const [x, y] = [luminance(a), lumin
 it('every theme can be read', () => {
   expect(contrast('#ffffff', '#777777')).toBeCloseTo(4.48, 1);
   expect(new Set(THEMES.map((t) => t.key)).size).toBe(8);
-  expect(new Set(THEMES.map((t) => t.desk)).size, 'eight that can be told apart').toBe(8);
-  for (const t of THEMES) {
+  const css = readFileSync(join(import.meta.dirname, '../../src/look/desktop/themes.css'), 'utf8');
+  // The first desk needs no name. A desk without a rule of its own would look like that one, so its rule must be there.
+  const coloursOf = (key: string) => {
+    const rule = css.split(key === 'shop' ? '\n.desk {' : `\n.desk[data-colours='${key}'] {`)[1]?.split('\n}')[0] ?? '';
+    const colour = (name: string) => new RegExp(`--${name}: (#[0-9a-f]{6});`).exec(rule)![1]!;
+    return { key, paper: colour('paper'), ink: colour('ink'), soft: colour('soft'), head: colour('head'), desk: colour('desk'), focus: colour('focus') };
+  };
+  const all = THEMES.map((theme) => coloursOf(theme.key));
+  expect(css.match(/data-colours=/g), 'no rule for a desk that nobody can choose').toHaveLength(7);
+  expect(new Set(all.map((t) => t.desk)).size, 'eight that can be told apart').toBe(8);
+  for (const t of all) {
     for (const [ink, paper] of [[t.ink, t.paper], [t.soft, t.paper], [t.ink, t.head], [t.soft, t.head]] as const) expect(contrast(ink, paper), `${t.key} ${ink} on ${paper}`).toBeGreaterThanOrEqual(4.5);
     expect(contrast(t.focus, t.paper), `${t.key} focus`).toBeGreaterThanOrEqual(3);
   }
