@@ -87,6 +87,19 @@ export function withAnswers(page: Page, answers: Now['answers']): Page {
   return missing.length ? { ...page, jobs: new Map([...page.jobs, ...missing]) } : page;
 }
 
+type Phases = Page['boxes'] extends ReadonlyMap<string, infer P> ? P : never;
+const NOTHING: Phases = new Map();
+
+/** What happened to each box of one job. The live line forgets it at every new start, so a saved job reads it from its receipt. */
+export function phasesOf(now: Now, id: string): Phases {
+  const live = now.page?.boxes.get(id) ?? NOTHING;
+  const job = jobOf(now, id);
+  if (job?.state !== 'saved' || !job.receipt) return live;
+  const all = new Map(live);
+  for (const { key, asked, found } of job.receipt.fields) if (asked !== undefined && found === asked && live.get(key) !== 'changed') all.set(key, 'matched');
+  return all;
+}
+
 /** The box that the machine types into at this moment, and the job it is for. */
 export function boxNow({ page }: Now): { jobId: string; key: string } | undefined {
   if (!page || page.needSnapshot) return undefined;

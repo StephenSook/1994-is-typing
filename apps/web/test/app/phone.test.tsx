@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { expect, it, vi } from 'vitest';
 import { statusOf } from '../../src/app/usePhone';
 import { customer, sccv } from '../../src/app/programs/sccv';
-import { box, job, receiptFor, screen } from '../../src/draft-assets/recorded';
+import { box, job, receiptFor, screen, snapshot } from '../../src/draft-assets/recorded';
 import { fourChecks } from '../../src/phone/view/checks';
 import { replaceAt, twinOf } from '../../src/phone/view/letters';
 import type { Mine } from '../../src/session';
@@ -110,6 +110,19 @@ it('Saved is said only for a saved entry with a receipt', async () => {
   }
   await hear(job(ID, 'saved', { receipt: receiptFor(ID, mine().send) }));
   expect(said()).toMatchObject({ key: 'saved', title: 'Saved' });
+});
+
+it('a saved entry keeps its ticks after a new start of the old computer, from its receipt', async () => {
+  const { container, hear } = await openPage({ entries: [mine()] });
+  await openLast();
+  const receipt = receiptFor(ID, mine().send);
+  const ticks = () => container.querySelectorAll('.row .tick').length;
+  // A new connection begins with a snapshot. It names no boxes, and an entry that is not saved has no tick from nowhere.
+  await hear(snapshot([{ id: ID, kind: 'add', state: 'checking', stateVersion: 4 }]));
+  expect(ticks()).toBe(0);
+  await hear(snapshot([{ id: ID, kind: 'add', state: 'saved', stateVersion: 5, receipt: { ...receipt, rev: 1, fields: receipt.fields.map((f) => (f.key === 'city' ? { ...f, found: 'RECIF' } : f)) } }]));
+  expect(ticks()).toBe(receipt.fields.length - 1);
+  expect(container.querySelector('[data-field="city"] .tick')).toBeNull();
 });
 
 it('Saved shows one new row, and the four checks behind one tap', async () => {

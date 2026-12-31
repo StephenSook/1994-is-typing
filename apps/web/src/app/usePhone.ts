@@ -2,14 +2,13 @@ import type { Field, Form, RecordRow, UndoPreview } from '@1994/contract';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { jobNumbers } from '../phone/jobs';
 import { paste, type Suggestions } from '../phone/paste';
-import type { BoxPhase } from '../desk/types';
 import { initial } from '../phone/store';
 import type { Mine, Session } from '../session';
 import type { Said } from '../words/use';
 import { nameOf } from '../words';
 import { checkAll, EMPTY, isEmpty, ready, type Draft } from './entry';
 import { exampleFor } from './example';
-import { boxNow, jobOf, settled, withAnswers, type Line, type Now, type NowStore } from './now';
+import { boxNow, jobOf, phasesOf, settled, withAnswers, type Line, type Now, type NowStore } from './now';
 import type { ProgramNamed } from './programs';
 import { fieldsFor, readerFor } from './reader';
 import { shopEnded } from './whichShop';
@@ -98,7 +97,7 @@ export function usePhone({ store, now, session, line, form, program, words }: Op
     sample: !!entry?.sample,
     status: entry && statusOf(now, entry.id, words, program),
     job: entry && jobOf(now, entry.id),
-    phases: (entry && now.page?.boxes.get(entry.id)) ?? NOTHING,
+    phases: phasesOf(now, entry?.id ?? ''),
     change(key: string, value: string) {
       setDraft((was) => ({ ...was, values: { ...was.values, [key]: value }, unsure: was.unsure.filter((k) => k !== key) }));
       setExample('gone');
@@ -145,7 +144,6 @@ export function usePhone({ store, now, session, line, form, program, words }: Op
   };
 }
 export type PhoneModel = ReturnType<typeof usePhone>;
-const NOTHING: ReadonlyMap<string, BoxPhase> = new Map();
 
 /** What the phone says about one entry. Only the store and the database's own answers decide it. */
 export function statusOf(now: Now, id: string, words: Said, program: ProgramNamed) {
