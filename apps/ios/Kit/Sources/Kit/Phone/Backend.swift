@@ -37,11 +37,13 @@ public struct Clock {
   public var now: @MainActor () -> Date, later: Later
   public init(now: @escaping @MainActor () -> Date, later: @escaping Later) { (self.now, self.later) = (now, later) }
   @MainActor public static let real = Clock(now: { Date() }) { seconds, run in
-    let task = Task { @MainActor in
-      try? await Task.sleep(for: .seconds(seconds))
-      if !Task.isCancelled { await run() }
+    let wait = Task { @MainActor in try? await Task.sleep(for: .seconds(seconds)) }
+    // The work is not in the task that waits: putting the timer away stops the wait, never work that has begun, even when that work does it.
+    Task { @MainActor in
+      await wait.value
+      if !wait.isCancelled { await run() }
     }
-    return { task.cancel() }
+    return { wait.cancel() }
   }
 }
 

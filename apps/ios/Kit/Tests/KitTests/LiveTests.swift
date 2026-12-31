@@ -25,6 +25,21 @@ import Testing
   }
   func state(_ live: Live) -> JobState? { live.page.jobs[Recorded.add.job.id]?.state }
 
+  /// The real clock, because a pretended one hides this: the door is asked again from inside a timer, and asking puts that timer away.
+  @Test func a_timer_that_is_put_away_by_its_own_work_does_not_stop_that_work() async throws {
+    var asked: [Bool] = []
+    let live = Live(shopId: Recorded.shopId, clock: Clock(now: { Self.end - 90 }) { Clock.real.later(min($0, 0.01), $1) },
+                    door: { asked.append(Task.isCancelled); return asked.count < 3 ? .starting(waitingFor: .machine, retryAfterSeconds: 1) : .old_pc })
+    await live.open()
+    for _ in 0..<200 where asked.count < 3 { try await Task.sleep(for: .milliseconds(10)) }
+    #expect(asked == [false, false, false])
+  }
+  @Test func a_timer_that_is_put_away_in_time_never_runs() async throws {
+    var ran = false
+    Clock.real.later(0.02) { ran = true }()
+    try await Task.sleep(for: .milliseconds(80))
+    #expect(!ran)
+  }
   @Test func the_key_is_in_the_protocol_list_and_never_in_the_address() {
     #expect(WebSocket.protocols(Self.aws) == ["lambda-microvms", "lambda-microvms.authentication." + Self.aws.token, "lambda-microvms.port.8080"])
     #expect(!Self.aws.url.contains(Self.aws.token))
