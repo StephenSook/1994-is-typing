@@ -156,7 +156,7 @@ fun SettingsScreen(now: Now, onGo: (Page) -> Unit, onBack: () -> Unit) {
         Column(Modifier.fillMaxWidth().background(look.stopSoft).padding(20.dp), Arrangement.spacedBy(12.dp)) {
             Say(words.t(R.string.deleteAsk), Type.answer, colour = look.stop)
             Say(words.t(R.string.deleteHint))
-            if (now.waiting > 0) Say(words.t(R.string.leaveUnsent, now.waiting))
+            if (now.waiting + now.held > 0) Say(words.t(R.string.leaveUnsent, now.waiting + now.held))
             if (parts.phone.trouble != null) Say(words.t(R.string.didNotWork), Type.label, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, look.stop)
             Pair { side ->
                 SecondButton(words.t(R.string.buttonKeep), side, !busy) { asked = false }

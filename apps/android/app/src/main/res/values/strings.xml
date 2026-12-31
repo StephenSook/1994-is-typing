@@ -12,15 +12,14 @@
     <string name="boxesMatch">%1$s of %2$s boxes match</string>
     <string name="buttonAnother">Add another</string>
     <string name="buttonChange">Change it</string>
-    <string name="buttonChecks">See the 4 checks</string>
     <string name="buttonDelete">Delete</string>
     <string name="buttonFill">Fill the boxes</string>
-    <string name="buttonHide">Hide the 4 checks</string>
     <string name="buttonJoin">Join</string>
     <string name="buttonKeep">Keep it</string>
     <string name="buttonMine">Keep mine</string>
     <string name="buttonMissing">It is not there</string>
     <string name="buttonMore">More</string>
+    <string name="buttonNewShop">Put it in the new shop</string>
     <string name="buttonOmit">Leave it out</string>
     <string name="buttonPaste">Paste a message</string>
     <string name="buttonReload">Load it again</string>
@@ -33,7 +32,6 @@
     <string name="cameraOff">This app may not use the camera.</string>
     <string name="capitals">%1$s only has capitals.</string>
     <string name="century">Check the full year.</string>
-    <string name="checkAgain">Still there after reopening</string>
     <string name="checkFile">File matches (%1$s/%2$s)</string>
     <string name="checkRows">Row count matches</string>
     <string name="checkScreen">Screen matches (%1$s/%2$s)</string>
@@ -123,6 +121,7 @@
         <item quantity="other">%1$s entries ahead</item>
     </plurals>
     <string name="read_back">Read back on the screen</string>
+    <string name="receipt">Receipt</string>
     <string name="refreshing">Checking again</string>
     <string name="refused">The old program said no</string>
     <string name="required">Fill in %1$s.</string>
@@ -150,7 +149,6 @@
         <item quantity="one">%1$s old row the same.</item>
         <item quantity="other">%1$s old rows the same.</item>
     </plurals>
-    <string name="uncounted">Rows not counted</string>
     <string name="undo">Entry undone.</string>
     <string name="undoAsk">Undo this entry?</string>
     <plurals name="undoLater" tools:ignore="ImpliedQuantity,MissingQuantity">

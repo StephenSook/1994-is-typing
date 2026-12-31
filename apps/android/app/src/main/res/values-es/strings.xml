@@ -12,15 +12,14 @@
     <string name="boxesMatch">Coinciden %1$s de %2$s casillas</string>
     <string name="buttonAnother">Añadir otro</string>
     <string name="buttonChange">Cambiarlo</string>
-    <string name="buttonChecks">Ver 4 controles</string>
     <string name="buttonDelete">Eliminar</string>
     <string name="buttonFill">Rellenar casillas</string>
-    <string name="buttonHide">Ocultar controles</string>
     <string name="buttonJoin">Entrar</string>
     <string name="buttonKeep">Conservarlo</string>
     <string name="buttonMine">Usar el mío</string>
     <string name="buttonMissing">No está ahí</string>
     <string name="buttonMore">Más</string>
+    <string name="buttonNewShop">Ponerlo en la tienda nueva</string>
     <string name="buttonOmit">Omitir</string>
     <string name="buttonPaste">Pegar mensaje</string>
     <string name="buttonReload">Cargar de nuevo</string>
@@ -33,7 +32,6 @@
     <string name="cameraOff">Esta app no puede usar la cámara.</string>
     <string name="capitals">%1$s solo tiene mayúsculas.</string>
     <string name="century">Revisa el año completo.</string>
-    <string name="checkAgain">Sigue ahí al volver a abrir</string>
     <string name="checkFile">Coinciden en el archivo (%1$s/%2$s)</string>
     <string name="checkRows">Coincide el total de filas</string>
     <string name="checkScreen">Coinciden en pantalla (%1$s/%2$s)</string>
@@ -124,6 +122,7 @@
         <item quantity="other">%1$s registros por delante</item>
     </plurals>
     <string name="read_back">Leído de nuevo en pantalla</string>
+    <string name="receipt">Comprobante</string>
     <string name="refreshing">Comprobando de nuevo</string>
     <string name="refused">El programa antiguo lo rechazó (⁨The old program said no⁩)</string>
     <string name="required">Completa %1$s.</string>
@@ -152,7 +151,6 @@
         <item quantity="many">%1$s de filas antiguas iguales.</item>
         <item quantity="other">%1$s filas antiguas iguales.</item>
     </plurals>
-    <string name="uncounted">Filas sin contar</string>
     <string name="undo">Registro deshecho.</string>
     <string name="undoAsk">¿Deshacer este registro?</string>
     <plurals name="undoLater" tools:ignore="ImpliedQuantity,MissingQuantity">
