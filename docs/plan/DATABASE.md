@@ -45,3 +45,16 @@ Owner: Deem (lane 2). Before any SQL, write the six small tables named in Task 5
 **A new shop** starts at revision 0 with a checked starting book that never changes. The machine gets the program number, manifest version, head revision and a key that can read only that shop's head and write only new copies. A missing or damaged starting copy stops the start with a visible error.
 
 **Other rules.** One active job per shop, by a unique index on `shop_id` where `state` is `typing` or `checking`. Functions are `security definer` with a fixed search path. No direct table writes from visitors. A request for another shop's record gets the same answer as a record that does not exist. Before an answer leaves for a visitor, fields that role may not read are taken out; a cut-down receipt is never used as proof.
+
+## Settled after a review of the contract (Dec 30)
+
+Two outside reviewers read the contract and this file. These points were open. Deem decides the form in SQL; the rule itself is fixed.
+
+1. A job that leaves the line before its turn ends as `dropped`. Nothing was typed. This covers a desk job whose session has gone.
+2. A job never stays in `checking` for ever. The runner waits for the checker's row up to a set time, then looks at the head and ends the job as `unsure`, and the line goes on.
+3. An `unsure` or `set_aside` job can be closed by the owner with a function of its own. Closing changes no book.
+4. `hash` of a record covers only the fields that every role may see. Hidden values stay in `record_private`, are copied and restored with their copy, and never reach a hash that staff can read.
+5. `row_version` only goes up, also after a delete and a restore.
+6. For an undo, "later jobs are the same" means the same keys and the same values. Places in the file may move.
+7. Guest sessions have a number of their own, a mark for the first session, and an end time. Invitations are rows with one use and five minutes. Only the first session can end the others.
+8. The name of a device in a receipt is the name on that day.

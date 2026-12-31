@@ -10,6 +10,7 @@
     ],
     "kind": "undo",
     "goneRowKey": "23",
-    "laterJobsSame": true
+    "laterJobsSame": true,
+    "place": "cloud"
   }
 }

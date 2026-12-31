@@ -1,0 +1,10 @@
+{
+  // The site is built and tested first, then the same files are sent up (scripts/deploy).
+  "name": "1994-is-typing",
+  "deploy": {
+    "install": "pnpm install --frozen-lockfile",
+    "build": "pnpm --filter web build",
+    "output_directory": "apps/web/dist"
+  },
+  "env": { "preview": {}, "production": {} }
+}

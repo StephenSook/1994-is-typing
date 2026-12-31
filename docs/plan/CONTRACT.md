@@ -10,7 +10,50 @@ Task 1 writes `packages/contract/src/index.ts`, with zod checks at run time, and
 
 - First visit: the page calls the database function `open_guest_shop()`. It is the only call that works with no credential at all. It makes one private guest shop and returns its number and a private guest credential. Every later guest call carries that credential and works when Amplify sign-in is down. A shop number alone opens nothing. How the database receives the credential is settled in Task 2e before any other access test: how it travels, how long it lives, how it is ended, and that it opens one shop only. Then `POST /door`. The same guest gets the same shop and machine after a reload. Two different guests never share either.
 - A second phone of the same visitor joins with a QR invitation: one use, valid 5 minutes, makes its own session, never shows the first credential. The first visitor can end it.
-- Answers of `/door`: 200 `Door`; 202 `DoorStarting` or `DoorWait`; 503 `DoorBusy` (guest); 401 no session and no credential; 403 not your shop; 429 too many.
-- `POST /cut` gives back a number. `GET /cut/<number>` on the Gatekeeper answers asked, stopped, starting or ready. It does not need the machine's own connection. Only its "stopped" plays the power-cut sound. Only the visitor's own guest machine can be cut.
+- Answers of `/door` (`DoorAnswer`): 200 `aws` or `old_pc`; 202 `starting` (says if the database or the machine is waking) or `wait`; 503 `practice` (guest); 426 `old_app`; 401 no session and no credential; 404 no such shop, and the same 404 for a shop that is not yours; 429 too many.
+- `POST /cut` gives back a number. `GET /cut/<number>` on the Gatekeeper answers asked, stopped, starting, ready or failed, and only to the visitor who asked for the cut. It does not need the machine's own connection. Only its "stopped" plays the power-cut sound. Only the visitor's own guest machine can be cut.
 - Machine ports: 8080 live socket, 9000 AWS hooks (never in a visitor's key).
 - A saved receipt proves what happened at its own revision. It does not prove that the record is still in today's book; only the record itself in `records` at `headRev` does that, because a later change at the desk can remove it.
+
+## Units and starting points
+
+One meaning for each, so two builders cannot read them in two ways.
+
+| Thing | Meaning |
+|---|---|
+| `cursor`, `BoxRule.at`, `maskedCells`, `expectTitle`, `ScreenError` places | row first, then column, both from 0. A length is in cells |
+| `RowChange.rowNumber` | place of the row in the file, from 1, as dBase counts |
+| `at` in `bytes`, `Diff.side`, `FileError`, `FixedColumn` | bytes from 0, from the start of the file (for a column: of its record) |
+| `at` in `BadByte` and `BadLetter` | place in the value, from 0: bytes for the first, letters for the second |
+| `queuePosition` | 0 is next |
+| `ms`, `endsAt`, `until` | milliseconds; times are UTC in ISO 8601 with a `Z` |
+| `century.from` | the first year of the hundred years that two digits can mean. `from: 1930` reads 29 as 2029 and 30 as 1930 |
+| `provenLetters` | a plain list of letters. No ranges |
+| `Vals` | text exactly as approved. An empty box is `""` and is never left out |
+| `sha` of a book | SHA-256 over every file, sorted by its name in capitals: length of the name, name, length of the bytes, bytes. Lengths are 8 bytes, little end first |
+| `DoorAnswer.url` | complete, with its port. `port` only says which port the key opens |
+| `jobId` and all other numbers | lower-case UUIDs. `(shop_id, id)` is the key of a job |
+
+## What was asked, shown and found
+
+`values` in a job are what the person approved after every rule of the box: capitals, letters, the box's pattern, the old decimal mark. `asked` in the receipt is the same text. `screenReadback` is what the screen showed after opening the record again, with the box's `readBack` rule taken off (`trimmed`: without the fill; `masked`: without the pattern). It must equal `asked`, except for fields named in `notSeenOnScreen`. `found` and its bytes come from the file and must equal `asked` in every field.
+
+## Who may do what
+
+The database refuses everything that is not in this table, whatever the page shows.
+
+| Function or message | Owner | Staff | Guest, in their own guest shop |
+|---|---|---|---|
+| `add_job` (only `add` and `edit`; other kinds have their own function) | yes | yes, never with a field that is hidden from staff | yes |
+| `read_job`, `find_records` | yes | yes, without hidden fields | yes |
+| `keep_mine` | yes | their own job | yes |
+| `take_keyboard`, then `press` and `give_keyboard` | yes | only if no field is hidden from staff | yes |
+| `preview_undo`, `request_undo` | yes | their own job | yes |
+| `restore_copy`, `pause_line`, `resume_line` | yes | no | yes |
+| import, download, learn, invite | yes | no | learn and invite only |
+| `POST /cut` | no | no | yes |
+
+- The screen and the bytes show every field. So the door gives a page `sees: no_screen` when a field is hidden from its role, and the machine sends that page no `screen` and no `bytes`. The page shows the steps in words.
+- `open_guest_shop` has a limit for all visitors together and one for each address, because it works with no credential.
+- `publish` refuses when the receipt's `jobId`, `parentRev` or `sha` is not the one it was called with, when `asked` is not the job's own `values`, or when the checker's row is for another request, map or parent.
+- A job made before a change of place never runs after it: `place_version` is compared at intake, at claim and at publish.

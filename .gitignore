@@ -81,3 +81,5 @@ machine/state/
 .idea/
 *.swp
 *.log
+/dist/
+apps/web/dist-draft/
