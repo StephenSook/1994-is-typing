@@ -16,7 +16,7 @@ import type { DeskState } from './types';
 import { useRoomFacts, useRoomMoves } from './useRoomFacts';
 import './room-view.css';
 
-export interface RoomViewProps extends Omit<TapesProps, 'place'> {
+export interface RoomViewProps extends Omit<TapesProps, 'place' | 'onLook'> {
   state: DeskState;
   /** The element that holds the room and the form. */
   root?: RefObject<HTMLElement | null>;
@@ -135,7 +135,7 @@ export default function RoomView(p: RoomViewProps) {
         {...facts} width={width} height={height} night={night} view={standing ? 'desk' : 'screen'} drawer={drawer ? 'open' : 'closed'}
         onEvent={hear} onRoom={setRoom} live={under ? 'never' : 'auto'} style={{ background: 'none' }}
       >{over}</RoomBehind>
-      {under && <Tapes {...p} />}
+      {under && <Tapes {...p} onLook={p.onOpen} />}
     </div>
   );
 }

@@ -39,7 +39,8 @@ export function FilesWindow({ state }: { state: DeskState }) {
         </table>
       </div>
       <div className="win-buttons">
-        {restore && <button type="button" disabled={rev === head} onClick={() => setAsking(true)}>{t('buttonRestore')}</button>}
+        {/* With one copy there is nothing to go back to. */}
+        {restore && copies.length > 1 && <button type="button" disabled={rev === head} onClick={() => setAsking(true)}>{t('buttonRestore')}</button>}
         {download && file && <button type="button" onClick={() => download(file)}>{t('buttonDownload')} <bdi dir="ltr">{file}</bdi></button>}
       </div>
       <p className="win-note">{t(local ? 'practiceBook' : 'downloadLater')}</p>

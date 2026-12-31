@@ -33,9 +33,9 @@ export const receiptIds = (now: Now): ReadonlySet<string> => new Set(receipts(no
 
 /** The paper of the printer has room for so many letters in a line. */
 const LINE = 36;
-const fit = (line: string) => line.split(' ').reduce<string[]>((lines, word) => {
+const fit = (line: string, wide = LINE) => line.split(' ').reduce<string[]>((lines, word) => {
   const last = lines.at(-1);
-  if (last !== undefined && last.length + 1 + word.length <= LINE) lines[lines.length - 1] = `${last} ${word}`;
+  if (last !== undefined && last.length + 1 + word.length <= wide) lines[lines.length - 1] = `${last} ${word}`;
   else lines.push(word);
   return lines;
 }, []);
@@ -47,7 +47,8 @@ export function printed(receipt: ReceiptView | undefined, program: ProgramNamed,
   const rows = rowsBefore === undefined || rowsAfter === undefined ? [] : [`${t('rows')} ${rowsBefore} > ${rowsAfter}`];
   const checks = fields.length ? fourChecks(receipt, t).filter((c) => c.ok).flatMap((c) => fit(c.words)) : [];
   // The old program can print a bill of its own. This is not that one, and the paper says so.
-  const only = [...fit(t('ownCheck')), ...(receipt.place === 'practice' ? fit(t('practiceReceipt')) : [])];
+  // The window cuts the paper off at its right side on most screens, so this stands in short lines.
+  const only = [...t('ownCheck').split(/(?<=[.\u0964]) /).flatMap((words) => fit(words, 16)), ...(receipt.place === 'practice' ? fit(t('practiceReceipt')) : [])];
   return [`${t('receipt')} ${receipt.rev}`, ...only, '', program.name, ...(file ? [file] : []), ...rows, '', ...checks].map((line) => line.replace(/[\u2066-\u2069]/g, ''));
 }
 

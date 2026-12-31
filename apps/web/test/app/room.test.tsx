@@ -1,4 +1,4 @@
-import { act, fireEvent, screen as page } from '@testing-library/react';
+import { act, fireEvent, screen as page, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { atRest, openNow } from '../../src/app/now';
 import { sccv } from '../../src/app/programs/sccv';
@@ -50,7 +50,7 @@ describe('the room shows only what is true', () => {
 
   it('every number on the paper is a number of the receipt, and a check that failed is not printed', () => {
     const lines = printed(receipt(), sccv, t);
-    expect(lines).toEqual(['Receipt 2', "Our check. Not the program's bill.", '', 'S.C.C.V.', 'CVBCLIEN.DBF', 'Rows 22 > 23', '', 'Screen matches (7/7)', 'File matches (7/7)', 'Row count matches', 'Still there after reopening']);
+    expect(lines).toEqual(['Receipt 2', 'Our check.', 'Not the', "program's bill.", '', 'S.C.C.V.', 'CVBCLIEN.DBF', 'Rows 22 > 23', '', 'Screen matches (7/7)', 'File matches (7/7)', 'Row count matches', 'Still there after reopening']);
     expect(printed({ ...receipt(), rowsAfter: 22 }, sccv, t)).not.toContain('Row count matches');
     expect(printed(undefined, sccv, t)).toEqual([]);
   });
@@ -157,6 +157,21 @@ describe('the page with its room', () => {
     expect(says()).toBe('Coming!');
     fireEvent.click(button('Wall clock'));
     expect(says()).toContain(new Date().toLocaleDateString('en', { weekday: 'long' }));
+  });
+
+  it('on a phone the four strips open the shop files and the receipt, and nobody has to sit down', async () => {
+    size(390, 844);
+    vi.stubGlobal('IntersectionObserver', class { private readonly see: (e: { isIntersecting: boolean }[]) => void; constructor(see: (e: { isIntersecting: boolean }[]) => void) { this.see = see; } observe() { this.see([{ isIntersecting: true }]); } disconnect() { /* nothing to stop */ } });
+    try {
+      await openPage();
+      await waitFor(() => expect(document.querySelector('.under-room .tapes')).not.toBeNull());
+      const row = () => [...document.querySelectorAll('.under-room .tapes button')].map((b) => b.textContent);
+      expect(row()).toEqual(['Shop files', 'Receipt', 'Night', 'Power']);
+      for (const [strip, title] of [['Shop files', 'Shop files'], ['Receipt', 'Proof']] as const) {
+        fireEvent.click([...document.querySelectorAll('.under-room .tapes button')].find((b) => b.textContent === strip)!);
+        fireEvent.click(within(page.getByRole('dialog', { name: title })).getByRole('button', { name: 'Close' }));
+      }
+    } finally { vi.unstubAllGlobals(); }
   });
 
   it('on the desktop the bell is in the menu', async () => {
