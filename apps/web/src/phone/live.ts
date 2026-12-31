@@ -38,6 +38,8 @@ export function live(options: Options) {
   let badMessages = 0;
   let cancel: (() => void) | undefined;
   let generation = 0;
+  let cancelConnect: (() => void) | undefined;
+  let askedFullScreen = false;
   let cancelAsk: (() => void) | undefined; // set while a new snapshot is on its way
   let lease = 0;
   let pressed = 0;
@@ -51,7 +53,9 @@ export function live(options: Options) {
     generation++;
     cancel?.();
     cancelAsk?.();
-    cancel = cancelAsk = undefined;
+    cancelConnect?.();
+    cancel = cancelAsk = cancelConnect = undefined;
+    askedFullScreen = false;
     const old = socket;
     socket = undefined;
     old?.close();
@@ -94,7 +98,6 @@ export function live(options: Options) {
       badMessages++;
       return;
     }
-    const requested = page.needFullScreen && page.seq !== 0;
     const next = receive(page, event, clock.now());
     if (next === page) return;
     update(next);
@@ -105,9 +108,11 @@ export function live(options: Options) {
     if (event.t === 'snapshot') {
       failures = 0;
       cancelAsk?.();
-      cancelAsk = undefined;
+      cancelConnect?.();
+      cancelAsk = cancelConnect = undefined;
     }
-    if (next.needFullScreen && !requested) send({ t: 'need_full_screen' });
+    if (!next.needFullScreen) askedFullScreen = false;
+    else if (!askedFullScreen) askedFullScreen = send({ t: 'need_full_screen' });
   }
 
   async function open() {
@@ -133,6 +138,9 @@ export function live(options: Options) {
       };
       current.onclose = current.onerror = () => { if (socket === current) retry(); };
       schedule(remaining - Math.min(30000, remaining / 2));
+      cancelConnect = clock.later(8000, async () => {
+        if (socket === current && cancelConnect) retry();
+      });
     } catch (error) {
       if (closed || id !== generation) return;
       retry();

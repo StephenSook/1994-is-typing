@@ -39,7 +39,7 @@ export function initial(shopId: string): Page {
 
 // Sequence numbers restart on every connection. Keep job versions across connections.
 export function reconnect(page: Page): Page {
-  return { ...page, seq: 0, needSnapshot: true, keyboard: undefined, needFullScreen: !!page.screen };
+  return { ...page, seq: 0, needSnapshot: true, keyboard: undefined, needFullScreen: page.needFullScreen || !!page.screen };
 }
 
 export function signalAge(page: Page, now: number) {
@@ -80,7 +80,9 @@ export function receive(page: Page, e: LiveEvent, now: number): Page {
   if (e.shopId !== page.shopId || e.fence < page.fence) return page;
   if (e.fence === page.fence && e.seq <= page.seq) return page;
   const base = e.fence > page.fence ? reconnect(page) : page;
-  const next = { ...base, fence: e.fence, seq: e.seq, lastSignal: now };
+  const gap = e.seq !== base.seq + 1;
+  const needFullScreen = base.needFullScreen || (gap && !!base.screen);
+  const next = { ...base, fence: e.fence, seq: e.seq, lastSignal: now, needFullScreen };
   if (e.t === 'snapshot') {
     if (e.eventNo < page.eventNo || e.headRev < page.headRev) return { ...next, needSnapshot: true };
     // Keep only version numbers for jobs that fell out of the snapshot.
@@ -97,7 +99,9 @@ export function receive(page: Page, e: LiveEvent, now: number): Page {
       lineReason: undefined, boxes: new Map(), jobs, omitted, needSnapshot: false,
     };
   }
-  if (base.needSnapshot || e.seq !== base.seq + 1) return { ...next, needSnapshot: true, needFullScreen: !!page.screen };
+  if (base.needSnapshot || gap) {
+    return { ...next, needSnapshot: true, needFullScreen: needFullScreen || !!base.screen || e.t === 'screen' };
+  }
   switch (e.t) {
     case 'screen': return screenUpdate(next, e);
     case 'box': {
@@ -108,7 +112,7 @@ export function receive(page: Page, e: LiveEvent, now: number): Page {
       const old = page.jobs.get(e.id);
       const job = latest(old, e);
       if (job === old || e.stateVersion <= (page.omitted.get(e.id) ?? 0)) return next;
-      if (e.state === 'saved' && e.headRev < page.headRev) return next;
+      if (e.state === 'saved' && e.headRev < page.headRev) return { ...next, needSnapshot: true };
       // A restore or undo can also change jobs we have not heard about yet.
       const needSnapshot = e.state === 'saved' && (e.kind === 'restore' || e.kind === 'undo');
       return { ...next, jobs: new Map(page.jobs).set(e.id, job), headRev: Math.max(page.headRev, e.headRev), needSnapshot };

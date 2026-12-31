@@ -139,6 +139,67 @@ it('starts again when the snapshot it asked for never comes', async () => {
   expect(sockets[0]!.close).toHaveBeenCalledOnce();
   client.close();
 });
+it('gives each socket eight seconds for its first snapshot and backs off until one arrives', async () => {
+  const { client, sockets, timers } = setup();
+  await client.ready;
+  let pause = 0;
+  for (const index of [0, 1]) {
+    const deadline = timers.at(-1)!;
+    expect(deadline.ms).toBe(8000);
+    sockets[index]!.message({ ...snapshot, shopId: crypto.randomUUID() });
+    await deadline.run();
+    expect(sockets[index]!.close).toHaveBeenCalledOnce();
+    const retry = timers.at(-1)!;
+    expect(retry.ms).toBeGreaterThan(pause);
+    pause = retry.ms;
+    await retry.run();
+  }
+  const deadline = timers.at(-1)!;
+  sockets[2]!.message(snapshot);
+  expect(deadline.cancel).toHaveBeenCalledOnce();
+  await deadline.run();
+  expect(sockets[2]!.close).not.toHaveBeenCalled();
+  client.close();
+});
+it('requests a full screen when the snapshot itself follows a gap', async () => {
+  const { client, sockets } = setup();
+  await client.ready;
+  const socket = sockets[0]!;
+  socket.message(snapshot);
+  socket.message(event('screen-full', 'screen'));
+  socket.message({ ...snapshot, seq: 4 });
+  expect(client.page.needSnapshot).toBe(false);
+  expect(socket.send.mock.calls).toEqual([[JSON.stringify({ t: 'need_full_screen' })]]);
+  client.close();
+});
+it.each(['gap', 'reconnect', 'early screen'])('asks once per missing full screen after %s', async reason => {
+  const { client, sockets, timers } = setup();
+  await client.ready;
+  const first = sockets[0]!;
+  if (reason !== 'early screen') {
+    first.message(snapshot);
+    first.message(event('screen-full', 'screen'));
+  }
+  if (reason === 'reconnect') {
+    first.drop();
+    await timers.at(-1)!.run();
+  }
+  const socket = sockets.at(-1)!;
+  const part = event('screen-part', 'screen');
+  const seq = reason === 'gap' ? 4 : 1;
+  socket.message({ ...part, seq });
+  expect(socket.send.mock.calls).toEqual([[JSON.stringify({ t: 'need_snapshot' })]]);
+  socket.message({ ...snapshot, seq: seq + 1 });
+  const ask = JSON.stringify({ t: 'need_full_screen' });
+  expect(socket.send.mock.calls[1]).toEqual([ask]);
+  socket.message({ ...part, seq: seq + 2 });
+  socket.message({ ...part, seq: seq + 3 });
+  expect(socket.send).toHaveBeenCalledTimes(2);
+  socket.message({ ...event('screen-full', 'screen'), seq: seq + 4 });
+  socket.message({ ...part, baseFrame: 80, frame: 81, seq: seq + 5 });
+  expect(socket.send.mock.calls.slice(1)).toEqual([[ask], [ask]]);
+  client.close();
+});
 it.each(['old-pc', 'old-app'])('opens no socket when the door says %s', async source => {
   const { client, sockets, timers } = setup(recorded('requests/door-answer-' + source));
   await client.ready;
