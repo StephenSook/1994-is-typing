@@ -345,6 +345,18 @@ impl Frame {
             got.insert(m);
             got.extend((0..m % COLS).rev().take_while(word).chain((m % COLS + 1..COLS).take_while(word)).map(|x| base + x));
         }
+        // A time like 04:24:57 is a clock, also when nobody saw it move yet. A question must read the same a minute later.
+        for row in 0..self.rows {
+            let line = self.letters(table, row);
+            let mut start = 0;
+            for word in line.split(|c| !c.is_ascii_digit() && *c != ':') {
+                let parts: Vec<&[char]> = word.split(|c| *c == ':').collect();
+                if matches!(parts.len(), 2 | 3) && parts.iter().all(|p| p.len() == 2) {
+                    got.extend((start..start + word.len()).map(|x| row * COLS + x));
+                }
+                start += word.len() + 1;
+            }
+        }
         got
     }
 
@@ -429,7 +441,9 @@ impl Frame {
                 while i < COLS && (line[i].is_alphanumeric() || (line[i] == ' ' && i + 1 < COLS && line[i + 1].is_alphanumeric())) {
                     i += 1;
                 }
-                if line[start..i] != was[start..i] && line[start].is_alphabetic() {
+                // "Choose one:" is what the row asks, and no answer.
+                let head = line[i..].iter().find(|c| **c != ' ') == Some(&':');
+                if line[start..i] != was[start..i] && line[start].is_alphabetic() && !head {
                     words.push((start, i));
                 }
             }
@@ -442,7 +456,8 @@ impl Frame {
                 .position(|c| colours.iter().filter(|x| *x == c).count() == 1)
                 .filter(|_| colours.len() > 2 || colours[0] != colours[1]);
             let on = |w: &(usize, usize)| self.cursor.0 == row && w.0 <= self.cursor.1 + 1 && self.cursor.1 <= w.1;
-            let current = words.iter().position(on).or(if colours.len() > 2 { odd } else { None });
+            // A program can leave the cursor anywhere, so one word in its own colour counts before the cursor.
+            let current = odd.filter(|_| colours.len() > 2).or_else(|| words.iter().position(on));
             let got: Vec<Choice> = words
                 .iter()
                 .enumerate()

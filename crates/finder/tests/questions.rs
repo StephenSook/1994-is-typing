@@ -265,3 +265,24 @@ fn a_letter_in_brackets_inside_a_sentence_is_no_answer() {
     assert!(menu("Exclui Socio(s) do Cadastro").is_some(), "a dangerous line stays one");
     assert!(menu("S").is_some());
 }
+
+/// The cursor stands on the second answer, and the colour is on the first. The words in front of the colon ask, they are no answer.
+#[test]
+fn the_colour_shows_the_chosen_answer_before_the_cursor_does() {
+    let form = window(&[]);
+    let mut f = window(&[(11, 21, "Pick one : Save   Change   Leave")]);
+    f.colours[11 * 80 + 32..11 * 80 + 36].fill(0x70);
+    f.cursor = (11, 40);
+    let got: Vec<(String, bool)> = f.answers(&table(), &form).into_iter().map(|c| (c.word, c.here)).collect();
+    assert_eq!(got, [("Save".to_owned(), true), ("Change".to_owned(), false), ("Leave".to_owned(), false)]);
+}
+
+#[test]
+fn a_time_is_no_part_of_a_question() {
+    let at = |time: &'static str| {
+        let f = window(&[(10, 23, "Haluatko jatkaa (K/E)"), (11, 23, time)]);
+        f.asks(&table(), &Around::default()).expect("a question").text
+    };
+    assert_eq!(at("04:24:57"), at("04:25"));
+    assert_ne!(at("Room 12"), at("Room 13"), "another number is another question");
+}

@@ -138,6 +138,9 @@ class Walk:
                 at = tuple(now["here"])
                 if saved or at in self.seen:
                     return trail, "saved" if saved else "back in a box we had"
+                top = self.seen[0] if self.seen else at
+                if at[1:] == top[1:] and at[0] == top[0] + 1 and len(self.seen) > 1 and all(b[0] == top[0] for b in self.seen):
+                    return trail, "the next row of a list"  # each row of this form is a record of its own
                 self.seen.append(at)
                 before = c.f
                 if at in self.known:

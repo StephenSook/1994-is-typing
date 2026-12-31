@@ -1,11 +1,13 @@
-"""Writes docs/results/finder.json from the reports of the learner. It counts, and it judges nothing.
+"""Writes docs/results/finder.json from the private reports of the learner. It counts, and it judges nothing.
 
     python3 -B learn/results.py <runs.json>
 
-runs.json lists every run in its order, also the ones that broke: {program, folder or null, changed, broke}.
-The comparison with the maps corrected by hand is made here, after all learning is done.
+runs.json lists every run in its order, also the ones that broke: {program, folder or null, changed, why}. `why` is written by
+a person who read the private report, because the words of a report stay private. Only numbers are taken from it here.
+Maps go to docs/results/learned only through `share.py`. The comparison with the maps corrected by hand is made here, after
+all learning is done.
 """
-import json, pathlib, shutil, sys
+import json, pathlib, subprocess, sys
 
 from compare import compare
 
@@ -20,13 +22,31 @@ def load(p):
 def numbers(run):
     r = load(pathlib.Path(run["folder"]) / "report.json") if run["folder"] else None
     if r is None:
-        return dict(published=False, why=run["broke"], saved=None, unseen=None)
+        return dict(published=False, why=run["why"], saved="0 of 5, not reached", unseen="0 of 5, not reached")
     count = lambda part: f"{sum(t['saved'] for t in r['tries'] if t['part'] == part)} of 5" if r["tries"] else "0 of 5, not reached"
     bad = [t for t in r["tries"] if t["part"] == "bad"]
-    u = r["understood"]
-    return dict(published=r["published"], why=r["why"], saved=count("test"), unseen=count("unseen"), badRecord=None if not bad else "saved, and that is wrong" if bad[0]["saved"] else "refused or flagged",
+    u, g = r["understood"], r["given"]
+    return dict(published=r["published"], why=run["why"], saved=count("test"), unseen=count("unseen"), badRecord=None if not bad else "saved, and that is wrong" if bad[0]["saved"] else "refused or flagged",
                 boxes=dict(found=len(r["boxes"]), withColumn=sum(bool(b["column"]) for b in r["boxes"]), leftAlone=len(r["leftAlone"])),
-                understood=u and dict(bytes=u["bytes"], of=u["of"], unknown=u["unknown"]), copies=r["copies"], seconds=r["seconds"], ask=r["ask"], given=r["given"], answerFilesStaged=r["staged"]["answerFiles"])
+                understood=u and dict(bytes=u["bytes"], of=u["of"], unknown=[[x["at"], x["len"]] for x in u["unknown"]]), copies=r["copies"], seconds=r["seconds"], asks=r["ask"] and r["ask"]["about"],
+                givenByPerson=dict(keysToTheForm=len(g["start"]) + len(g["menu"]), keysToShowARecord=len(g["show"]), answers=len(g["answers"]), names=g["names"], layout=g.get("layout", False), texts=len(g.get("texts", []))),
+                answerFilesStaged=r["staged"]["answerFiles"])
+
+
+def share(folder, name):
+    """Asks the share step. Its words name fields only, so they can stand here."""
+    r = subprocess.run([sys.executable, "-B", str(REPO / "learn/share.py"), str(folder), "--to", str(REPO / "docs/results/learned" / name)], capture_output=True, text=True)
+    fields = [x for x in r.stdout.splitlines() if x.startswith("/")]
+    return dict(shared=r.returncode == 0, fieldsNotProven=fields)
+
+
+def against(done, hand, shared):
+    """A map that may not go out shows here only where it differs, not what stands there."""
+    got = compare(done, hand)
+    if not shared:
+        got["list"] = [{k: v for k, v in d.items() if k != "learner"} for d in got["list"]]
+        got["boxes"]["onlyLearner"] = len(got["boxes"]["onlyLearner"])
+    return got
 
 
 def program(name, runs):
@@ -35,15 +55,11 @@ def program(name, runs):
         return dict(program=name, published=False, why="never run")
     last = pathlib.Path(mine[-1]["folder"] or "none")
     done, hand = load(last / "map.json"), load(REPO / "programs" / name / "map.json")
-    if done and name not in SEALED:
-        to = REPO / "docs/results/learned" / name
-        to.mkdir(parents=True, exist_ok=True)
-        for f in ("map.json", "form.json", "report.json", "page.md"):
-            shutil.copyfile(last / f, to / f)
+    out = share(last, name) if done and hand and numbers(mine[-1])["published"] else dict(shared=False, fieldsNotProven=[])
     # The untouched first try is the first run that came to an end by itself. Runs that broke on a fault of our own stand in the list too.
     whole = next((r for r in mine if r["folder"]), mine[0])
     return dict(program=name, published=numbers(mine[-1])["published"], firstTry=numbers(whole), final=numbers(mine[-1]), runs=[dict(run=n, changed=r["changed"], **{k: numbers(r)[k] for k in ("published", "saved", "unseen", "why")}) for n, r in enumerate(mine, 1)],
-                againstHand=compare(done, hand) if done and hand else dict(why="no map was learned" if hand else "nobody made a map by hand"))
+                share=out, againstHand=against(done, hand, out["shared"]) if done and hand else dict(why="no map was learned" if hand else "nobody made a map by hand"))
 
 
 def main():

@@ -148,7 +148,8 @@ class Learner:
         except Asked as e:
             raise NotLearned(str(e), [e.open]) from None
         except (Stuck, Danger, Gone) as e:
-            raise NotLearned(f"the way to the form does not work: {e}") from None
+            asked = str(e).partition("a person must read this question: ")[2].rstrip("'\"")
+            raise NotLearned(f"the way to the form does not work: {e}", [dict(about="a question on the way to the form", question=asked, answers=[], settles=["the form"])] if asked else []) from None
         differ = {i for i, (x, y) in enumerate(zip(cells(a[0]), cells(b[0]))) if x != y}
         self.s.idle = sorted(set(a[1]) | set(b[1]) | differ)
         self.own_files = sorted({f for f, _ in a[2]} & {f for f, _ in b[2]})
