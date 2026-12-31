@@ -108,10 +108,23 @@ public struct Key: Contracted, Equatable {
     if let text { try need((1...80).contains(text.utf16.count), "text: 1 to 80 letters") }
   }
 }
+/// The whole line of a question: its first letter, how wide its place is, and every word with one space between.
+public struct QuestionLine: Codable, Sendable, Equatable {
+  public var row: Int, col: Int, width: Int, text: String
+  func check(cue: String?) throws {
+    try need((0...49).contains(row) && (0...79).contains(col) && (1...80).contains(width) && col + width <= 80, "the question runs off the screen")
+    let words = text.unicodeScalars.split(separator: " ", omittingEmptySubsequences: false)
+    try need(words.allSatisfy { word in !word.isEmpty && !word.contains { $0.properties.isWhitespace } }, "words with one space between")
+    try need(text.unicodeScalars.count <= width, "the question is wider than its area")
+    let named = cue.map { !$0.unicodeScalars.allSatisfy(\.properties.isWhitespace) && text.range(of: $0, options: .literal) != nil } ?? false
+    try need(named, "the question must contain its cue")
+  }
+}
+
 /// waitFor: words that must be on the screen before the key goes in.
 public struct KeyStep: Contracted, Equatable {
-  public var press: Key, waitFor: String?
-  public func check() throws { try press.check() }
+  public var press: Key, waitFor: String?, line: QuestionLine?
+  public func check() throws { try press.check(); try line?.check(cue: waitFor) }
 }
 
 public struct SideChange: Contracted, Equatable {
@@ -121,7 +134,7 @@ public struct SideChange: Contracted, Equatable {
 }
 
 public struct FormMap: Contracted, Equatable {
-  public struct AfterSave: Codable, Sendable, Equatable { public var whenShown: String, press: [Key] }
+  public struct AfterSave: Codable, Sendable, Equatable { public var whenShown: String, press: [Key], line: QuestionLine? }
   public struct Title: Codable, Sendable, Equatable { public var row: Int, col: Int, text: String }
   public struct OpenRow: Codable, Sendable, Equatable {
     public enum By: String, Codable, Sendable { case key, column, last }
@@ -143,6 +156,7 @@ public struct FormMap: Contracted, Equatable {
       try Rule.text(a.whenShown, "whenShown")
       try need(!a.press.isEmpty, "press is empty")
       try a.press.check()
+      try a.line?.check(cue: a.whenShown)
     }
     try Rule.count(expectTitle.row, "row")
     try Rule.count(expectTitle.col, "col")
