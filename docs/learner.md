@@ -67,5 +67,7 @@ When one text is not proven, nothing goes out. The step names the field and not 
 ## What it does not do
 
 - It does not find the way through the menus. A person gives it.
+- It learns one page. When a form goes on to another page, it learns the first page only.
+- A box that shows other words than were typed is left alone. Nobody could see later what was typed there.
 - It does not check indexes, counters and other files of the program. It lists them.
 - It does not make up the layout of a file that is not dBase.

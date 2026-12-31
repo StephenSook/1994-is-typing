@@ -439,12 +439,14 @@ class Learner:
         places = [x for x in self.boxes if x["column"] and x["at"][2] > 1 and x["whose"] == "ours" and not x.get("choices") and x["guess"]["kind"] == "text" and not x["guess"].get("mask") and self.kinds[x["column"]]["type"] in ("C", "text")]
         room = lambda x: min(x["at"][2], self.kinds[x["column"]]["len"])
         letters = "".join(bytes([b]).decode(f"cp{self.a.letters}", "ignore") for b in (*range(33, 127), *range(128, 176), *range(224, 255)))
-        proven, rest, self.proven = set(), [x for x in letters if x.isprintable()], ""
-        for size in (99, 99, 8, 3):  # the ones that got lost go again in shorter pieces, so that one bad letter does not hide the others
+        # Letters and digits before marks: on some keyboards ^ or ~ swallows the letter after it. Boxes that make capitals come last.
+        proven, rest, self.proven = set(), sorted((x for x in letters if x.isprintable()), key=lambda x: not x.isalnum()), ""
+        places.sort(key=lambda x: x["capitals"])
+        for turn, size in enumerate((99, 99, 8, 3)):  # the ones that got lost go again in shorter pieces, so that one bad letter does not hide the others
             jobs, left = [], list(rest)
             while left and places and len(jobs) < 2 * AT_ONCE:
-                job = {}
-                for x in places:
+                job, k = {}, (turn + len(jobs)) % len(places)
+                for x in places[k:] + places[:k]:  # a letter that one box refuses or changes meets another box the next time
                     n = min(size, room(x))
                     if left:
                         job[x["key"]], left = "".join(left[:n]), left[n:]
