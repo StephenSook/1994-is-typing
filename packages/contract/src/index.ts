@@ -122,9 +122,27 @@ export type NamedKey = z.infer<typeof NamedKey>;
 /** One named key, or text typed letter by letter through the program's own letter table. */
 export const Key = z.union([z.strictObject({ key: NamedKey }), z.strictObject({ text: z.string().min(1).max(80) })]);
 export type Key = z.infer<typeof Key>;
+
+/** The message area starts at the first letter. Its width includes the remaining blank cells. */
+const QuestionLine = z.strictObject({
+  row: Count.max(49), col: Count.max(79), width: Int.min(1).max(80),
+  // Use the same Unicode whitespace set as Rust, including the next-line character.
+  text: z.string().regex(/^\P{White_Space}+( \P{White_Space}+)*$/u),
+}).refine((l) => l.col + l.width <= 80, 'the question runs off the screen')
+  .refine((l) => Array.from(l.text).length <= l.width, 'the question is wider than its area');
+export type QuestionLine = z.infer<typeof QuestionLine>;
+
+function hasCue(line: QuestionLine | undefined, cue: string | undefined) {
+  return !line || (cue !== undefined && /\P{White_Space}/u.test(cue) && line.text.includes(cue));
+}
+
 /** waitFor: words that must be on the screen before the key goes in. */
-export const KeyStep = z.strictObject({ press: Key, waitFor: z.string().optional() });
+export const KeyStep = z.strictObject({ press: Key, waitFor: z.string().optional(), line: QuestionLine.optional() })
+  .refine((s) => hasCue(s.line, s.waitFor), 'the question must contain its waitFor cue');
 export type KeyStep = z.infer<typeof KeyStep>;
+
+const Answer = z.strictObject({ whenShown: z.string().min(1), press: z.array(Key).min(1), line: QuestionLine.optional() })
+  .refine((a) => hasCue(a.line, a.whenShown), 'the question must contain its whenShown cue');
 
 export const SideChange = z.strictObject({
   file: z.string().min(1),
@@ -144,7 +162,7 @@ export const FormMap = z.strictObject({
   boxes: z.array(BoxRule).min(1),
   endKeys: z.array(KeyStep).min(1),
   leaveKeys: z.array(KeyStep),
-  afterSaveAnswers: z.array(z.strictObject({ whenShown: z.string().min(1), press: z.array(Key).min(1) })),
+  afterSaveAnswers: z.array(Answer),
   expectTitle: z.strictObject({ row: Count, col: Count, text: z.string().min(1) }),
   screenPrint: Sha, // of the fixed words on the screen, with boxes and clocks masked out
   maskedCells: z.array(z.tuple([Count, Count, Int.min(1)])),

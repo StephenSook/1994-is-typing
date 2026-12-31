@@ -1,0 +1,80 @@
+// What must be true after every step of the random test, whatever happened before.
+import type { ReceiptView } from '@1994/contract';
+import { jobOf, phasesOf, savedBy } from '../../src/app/now';
+import { sccv } from '../../src/app/programs/sccv';
+import { statusOf } from '../../src/app/usePhone';
+import { receiptIds } from '../../src/desk/roomFacts';
+import { copiesOf } from '../../src/look/desktop/copies';
+import type { Said } from '../../src/words/use';
+import type { Browser } from './browser';
+
+/** What one person wanted to have in the book once. */
+export interface Wish {
+  tag: string;
+  /** The shops that the person wrote it for. 'first' = there was none yet, so a copy of their own, and no shop of other people. */
+  for: Set<string>;
+  /** Every number that these words got after a tap on Save. */
+  ids: Set<string>;
+  /** How often the person read that there can be two, and wanted it. */
+  twice: number;
+}
+/** An entry in such a state is not in the book, and never will be. */
+export const GONE = new Set(['refused', 'undone', 'dropped', 'conflict']);
+/** Words that stand over Saved when the page has something more urgent to say. */
+const LOUDER = new Set(['offline', 'power_cut', 'machine_starting', 'machine_wait', 'refreshing', 'database_asleep']);
+
+export function broken({ shops, live, out, wrongs, written, waits }: Browser, wishes: ReadonlyMap<string, Wish>, told: ReadonlySet<string>, words: Said): string[] {
+  const all = [...wrongs];
+  const say = (rule: string, what: string) => all.push(`${rule}: ${what}`);
+  const shopOf = (id: string) => [...shops.values()].find((s) => s.jobs.has(id));
+
+  for (const tab of live()) {
+    const now = tab.now.get();
+    const receipts = receiptIds(now);
+    const copies = new Set(copiesOf(now).map((r: ReceiptView) => r.jobId));
+    // E. Nothing of another shop is on this page.
+    for (const id of new Set([...now.page?.jobs.keys() ?? [], ...now.answers.keys()])) if (!shops.get(now.shopId ?? '')?.jobs.has(id)) say('E', `an entry of another shop is on the page: ${id}`);
+    for (const { id } of now.mine) {
+      const { key } = statusOf(now, id, words, sccv);
+      const proof = savedBy(now, jobOf(now, id));
+      const saved = key === 'saved';
+      // A. Every part of the page says the same, and nothing says Saved while the page waits for a new picture.
+      if (saved !== !!proof && !(proof && LOUDER.has(key))) say('A', `the form says ${key} and the rule says ${proof ? 'saved' : 'not saved'}: ${id}`);
+      if (receipts.has(id) && !proof) say('A', `the printer has a paper for ${id} and the form says ${key}`);
+      if (copies.has(id) && !proof && jobOf(now, id)?.state === 'saved') say('A', `the copies name ${id} and the form says ${key}`);
+      if (proof && (!now.page || now.page.needSnapshot)) say('A', `saved while a new picture is needed: ${id}`);
+      if (tab.phone.entry?.id === id && tab.phone.status?.key !== key && tab.phone.now === now) say('A', `the form and the list differ: ${tab.phone.status?.key} and ${key}`);
+      // B. Saved is true at the newest moment that this page was told about.
+      if ((saved || proof) && !shopOf(id)?.holds(id, tab.heard.get(id) ?? 0)) say('B', `saved, and the shop does not hold these words: ${id}`);
+      if (!proof && saved !== false) say('B', `saved without a receipt: ${id}`);
+      if (!proof && shopOf(id)?.jobs.get(id)?.state === 'saved' && !now.page?.boxes.get(id) && [...phasesOf(now, id).values()].includes('matched')) say('A', `a tick without a receipt: ${id}`);
+      // F. The three are told apart.
+      if (key === 'waiting_on_phone' && out.has(id)) say('F', `"waiting on this phone", and it went out: ${id}`);
+      // A shop that said no, while an older send of the same number was still on its way, was right at that moment. The page has to change its word when it hears more.
+      if (key === 'dropped' && shopOf(id) && !GONE.has(shopOf(id)!.jobs.get(id)!.state) && (out.get(id) === 'went' || tab.heard.has(id))) say('F', `"not typed in", and the shop has it: ${id}`);
+    }
+    const stays = now.mine.filter((m) => !out.has(m.id) && !m.refused && (!m.shopId || !now.shopId || m.shopId === now.shopId));
+    if (now.waiting > stays.length) say('F', `${now.waiting} waiting on this phone, and only ${stays.length} never left it`);
+    const counts = tab.session.unsent();
+    if (counts.never > new Set([...written(), ...waits()].filter((m) => !out.has(m.id) && !m.refused).map((m) => m.id)).size) say('F', `${counts.never} never sent is too many`);
+  }
+
+  for (const [tag, wish] of wishes) {
+    const there = [...shops.values()].map((shop) => ({ shop, jobs: [...shop.jobs.values()].filter((j) => Object.values(j.send).some((v) => v.startsWith(`${tag} `))) }));
+    for (const { shop, jobs } of there) {
+      // C. The same words are there once, but for each time that the person read of two and wanted them.
+      const more = jobs.filter((j) => !GONE.has(j.state)).length;
+      if (more > 1 + wish.twice) say('C', `${more} times "${tag}" in one shop, and the person was asked ${wish.twice} times`);
+      // E. Words go only where the person wrote them for.
+      if (jobs.length && !wish.for.has(shop.id) && !(wish.for.has('first') && !shop.others)) say('E', `"${tag}" came into a shop that it was not written for`);
+    }
+    // Nothing is lost without a word: it is in the shop, or still here, or the person read what became of it.
+    for (const id of wish.ids) if (!shopOf(id) && !written().some((m) => m.id === id) && !told.has(id)) say('D', `"${tag}" is gone and nobody said so: ${id}`);
+  }
+  // Changes of one record and taking back: one job for one wish.
+  for (const shop of shops.values()) {
+    const of = [...shop.jobs.values()].filter((j) => j.of && !GONE.has(j.state)).map((j) => `${j.kind} ${j.of}`);
+    if (new Set(of).size !== of.length) say('C', `one tap became two jobs: ${of.join(', ')}`);
+  }
+  return all;
+}

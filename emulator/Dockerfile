@@ -2,7 +2,7 @@
 # One old DOS program in one small machine: DOSBox Staging 0.83.1 for x86-64, our print helper, nothing else.
 # Build:  docker build --platform linux/amd64 -t 1994-emulator emulator
 # Run:    docker run --init --network none --cap-drop ALL --security-opt no-new-privileges -m 512m -e TZ=<time zone of the shop> \
-#           -v <program folder>:/program:ro 1994-emulator start.sh /program /tmp/c "keyboard_layout=us" "PROGRAM.EXE"
+#           -v <program folder>:/program:ro 1994-emulator start.sh /program /tmp/c "keyboard_layout=us:437" "PROGRAM.EXE"
 # The web address of the emulator has no password. It listens on 127.0.0.1 inside the machine only. Never publish its port.
 
 FROM debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979 AS helper

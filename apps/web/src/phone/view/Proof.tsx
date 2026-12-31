@@ -9,7 +9,7 @@ export function Proof({ receipt, fields }: { receipt: ReceiptView; fields: reado
   const { t } = useWords();
   const [open, setOpen] = useState(false);
   const id = useId();
-  const checks = fourChecks(receipt, t);
+  const checks = fourChecks(receipt, t, fields);
   if (!checks.length) return null;
   const cards = receipt.kind === 'add' || receipt.kind === 'edit' ? receipt.fields : [];
   return (
@@ -22,14 +22,14 @@ export function Proof({ receipt, fields }: { receipt: ReceiptView; fields: reado
         <ol>{checks.map((c) => <li key={c.key} data-ok={c.ok}>{c.ok ? <Tick size={20} /> : <Cross size={20} />}<span>{c.words}</span></li>)}</ol>
         {cards.length > 0 && !receipt.hidden && (
           <>
-            <p className="cards-sum">{t('boxesMatch', { found: boxesRight(receipt), total: cards.length })}</p>
+            <p className="cards-sum">{t('boxesMatch', { found: boxesRight(receipt, fields), total: cards.length })}</p>
             <ul className="cards">
               {cards.map((f) => (
                 <li key={f.key}>
                   <strong>{fields.find((x) => x.key === f.key)?.label ?? f.key}</strong>
                   <dl>
                     <div><dt>{t('sent')}</dt><dd><bdi>{f.asked}</bdi></dd></div>
-                    <div data-ok={f.notSeenOnScreen || shownRight(f)}><dt>{t('shown')}</dt><dd><bdi>{f.shown}</bdi></dd></div>
+                    <div data-ok={f.notSeenOnScreen || shownRight(f, fields)}><dt>{t('shown')}</dt><dd><bdi>{f.shown}</bdi></dd></div>
                     <div data-ok={foundRight(f)}><dt>{t('found')}</dt><dd><bdi>{f.found}</bdi></dd></div>
                   </dl>
                 </li>

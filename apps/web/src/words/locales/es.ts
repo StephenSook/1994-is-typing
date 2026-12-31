@@ -288,6 +288,11 @@ export default {
     buttonHome: "Ir a la primera página",
     lostPage: "No hay ninguna página en esta dirección.",
     entryLeft: "Este navegador dejó esa tienda.",
+    wordsElsewhere: "Estas palabras no se escribieron para esta tienda.",
+    twiceAsk: "Puede que ya esté guardado. ¿Guardarlo otra vez?",
+    twiceHint: "Entonces puede haber dos.",
+    buttonTwice: "Guardar otra vez",
+    sentNoAnswer: "Enviado, aún sin respuesta",
     queue: {
       one: "{count} registro por delante",
       many: "{count} registros por delante",

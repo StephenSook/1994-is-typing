@@ -102,25 +102,42 @@ export async function openOutbox(options: Options) {
     });
   }
 
-  /** Puts what nobody could tell back into the line. It is asked about first, and sent again only when the shop has no such number. */
-  async function askAgain(id?: string) {
-    if (closed) return;
+  /**
+   * Puts what nobody could tell back into the line. It is asked about first, and sent again only when the shop has no such number.
+   * With a body it is about that one entry: it is asked about also when this line lost it, and it does not wait for its turn.
+   * After a clear no only a person can ask again.
+   */
+  async function askAgain(body?: CloudJob, person = false) {
+    if (closed || (body && body.shopId !== options.shopId)) return;
+    const id = body?.id;
     const moved = await transaction<boolean>(db, 'readwrite', (line, _, done) => {
-      const cursor = line.transaction.objectStore('failed').openCursor();
+      const rows = line.transaction.objectStore('failed').openCursor();
       let any = false;
-      cursor.onsuccess = () => {
-        const row = cursor.result;
-        if (!row) return done(any);
+      rows.onsuccess = () => {
+        const row = rows.result;
+        if (!row) {
+          if (!body || any) return done(any);
+          const all = line.getAll();
+          all.onsuccess = () => {
+            const here = (all.result as unknown[]).some((entry) => (inLine(entry).body as CloudJob | null)?.id === id);
+            if (!here) line.add({ pendingRead: body });
+            done(!here);
+          };
+          return;
+        }
         const { job, reason } = row.value as FailedJob;
-        if (reason === UNKNOWN && (!id || (job as CloudJob).id === id)) {
+        if (id ? (job as CloudJob | null)?.id === id : reason === UNKNOWN) {
           any = true;
-          line.put({ pendingRead: job }, row.key);
-          row.delete();
+          if (reason === UNKNOWN || person) {
+            line.put({ pendingRead: job }, row.key);
+            row.delete();
+          }
         }
         row.continue();
       };
     });
     if (moved && !closed) options.onChange?.(await count());
+    if (id) { cancel?.(); cancel = undefined; }
     await drain();
   }
 
@@ -140,10 +157,10 @@ export async function openOutbox(options: Options) {
         request.onsuccess = () => done(request.result);
       });
       if (!first || !online || closed) return;
-      const { body, tried } = inLine(first.value);
+      const { body, went } = inLine(first.value);
       const job = CloudJob.safeParse(body).data;
       if (job && options.mayGo && !options.mayGo(job.id)) return waitAndDrain();
-      if (job && !tried && !(await going(first.key, body))) continue;
+      if (job && !went && !(await going(first.key, body))) continue;
       if (closed) return;
       const result = await deliverOne(first.value, options);
       if (closed) return;
@@ -167,7 +184,8 @@ export async function openOutbox(options: Options) {
           done(true);
         };
       });
-      if (kept && 'sendAgain' in result) return waitAndDrain();
+      // After a broken line the wait is already over. After an answer that says nothing the shop gets some time.
+      if (kept && 'sendAgain' in result) { if (went === 'silent') continue; return waitAndDrain(); }
       if (kept && 'pendingRead' in result) continue;
       failures = 0;
       if (closed) return;

@@ -245,7 +245,7 @@
             "sales": 2
           },
           "command": "./scripts/proof-run states",
-          "needs": "Java, and TLA_JAR set to the TLA+ tools",
+          "needs": "Java",
           "not": "It is a model, not the program. It covers 1 shop, 2 sales and 4 machine losses.",
           "more": [
             {

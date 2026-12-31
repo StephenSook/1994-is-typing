@@ -33,7 +33,7 @@ class LiveTest {
         var asked = 0
         var shown = true
         var slept = 0L
-        val live = Live(add.shopId, scope.backgroundScope, { asked++; this.answers.removeFirstOrNull() ?: aws }, { url, p, ears -> FakeWire(url, p, ears).also { wires += it } },
+        val live = Live(Page(add.shopId), scope.backgroundScope, { asked++; this.answers.removeFirstOrNull() ?: aws }, { url, p, ears -> FakeWire(url, p, ears).also { wires += it } },
             { end - 90_000 + scope.currentTime + slept }, { shown }, onDoor = { doors += it.source })
         init { live.open(); scope.runCurrent() }
         fun pass(ms: Long) { scope.advanceTimeBy(ms); scope.runCurrent() }

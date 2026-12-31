@@ -6,14 +6,16 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteException
 import android.database.sqlite.SQLiteOpenHelper
+import org.json.JSONObject
 import typing1994.logic.Added
 import typing1994.logic.Failed
 import typing1994.logic.Keep
 import typing1994.logic.Kept
 import typing1994.logic.LineStore
+import typing1994.logic.NoRoom
 import typing1994.logic.Step
 
-class Db(context: Context, name: String = "line.db") : SQLiteOpenHelper(context, name, null, 1), Keep {
+class Db(context: Context, name: String = "line.db") : SQLiteOpenHelper(context, name, null, 2), Keep {
     init { setWriteAheadLoggingEnabled(false) }
 
     override fun onConfigure(db: SQLiteDatabase) {
@@ -23,36 +25,48 @@ class Db(context: Context, name: String = "line.db") : SQLiteOpenHelper(context,
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE kept (name TEXT PRIMARY KEY, value TEXT NOT NULL)")
-        db.execSQL("CREATE TABLE line (n INTEGER PRIMARY KEY AUTOINCREMENT, shop TEXT NOT NULL, id TEXT NOT NULL, body TEXT NOT NULL, checking INTEGER NOT NULL DEFAULT 0)")
-        db.execSQL("CREATE TABLE failed (n INTEGER PRIMARY KEY AUTOINCREMENT, shop TEXT NOT NULL, body TEXT NOT NULL, reason TEXT NOT NULL)")
+        db.execSQL("CREATE TABLE line (n INTEGER PRIMARY KEY AUTOINCREMENT, shop TEXT NOT NULL, id TEXT NOT NULL, body TEXT NOT NULL, checking INTEGER NOT NULL DEFAULT 0, refusal TEXT)")
+        db.execSQL("CREATE TABLE failed (n INTEGER PRIMARY KEY AUTOINCREMENT, shop TEXT NOT NULL, id TEXT, body TEXT NOT NULL, reason TEXT NOT NULL)")
         // Which number went out with which words. It outlives the entry, so the same number never carries other words.
         db.execSQL("CREATE TABLE used (shop TEXT NOT NULL, id TEXT NOT NULL, digest TEXT NOT NULL, PRIMARY KEY (shop, id))")
     }
 
-    override fun onUpgrade(db: SQLiteDatabase, from: Int, to: Int) = Unit // There is only the first version.
-
-    private fun <T> all(work: SQLiteDatabase.() -> T): T = writableDatabase.run {
-        beginTransaction()
-        try { work().also { setTransactionSuccessful() } } finally { endTransaction() }
+    /** Version 2 knows which entry was refused, and a refusal that is not final yet. */
+    override fun onUpgrade(db: SQLiteDatabase, from: Int, to: Int) {
+        db.execSQL("ALTER TABLE line ADD COLUMN refusal TEXT")
+        db.execSQL("ALTER TABLE failed ADD COLUMN id TEXT")
+        val old = db.rawQuery("SELECT n, body FROM failed", null).use { c -> buildList { while (c.moveToNext()) add(c.getLong(0) to c.getString(1)) } }
+        for ((n, body) in old) runCatching { JSONObject(body).getString("id") }.getOrNull()?.let { db.execSQL("UPDATE failed SET id = ? WHERE n = ?", arrayOf<Any>(it, n)) }
     }
 
-    override fun get(name: String): String? = readableDatabase.rawQuery("SELECT value FROM kept WHERE name = ?", arrayOf(name)).use { if (it.moveToFirst()) it.getString(0) else null }
-    override fun set(name: String, value: String): Boolean = try {
-        writableDatabase.execSQL("INSERT INTO kept (name, value) VALUES (?, ?) ON CONFLICT (name) DO UPDATE SET value = excluded.value", arrayOf(name, value))
-        true
-    } catch (_: SQLiteException) {
-        false // The phone is full. The one who asked says so.
+    /** Only for tests: called when something stands on the disk for good. A phone can die at each of these moments. */
+    internal var written: () -> Unit = {}
+    /** Only for tests: a phone that is dead reads and writes nothing more. */
+    internal var dead: () -> Boolean = { false }
+    private val at: SQLiteDatabase get() { if (dead()) throw SQLiteException("dead"); return writableDatabase }
+
+    override fun <T> step(work: () -> T): T = all { work() }
+    private fun <T> all(work: SQLiteDatabase.() -> T): T = try {
+        at.run {
+            beginTransaction()
+            val out = try { work().also { setTransactionSuccessful() } } finally { endTransaction() }
+            if (!inTransaction()) written()
+            out
+        }
+    } catch (e: SQLiteException) {
+        throw NoRoom(e)
     }
-    override fun remove(name: String) { writableDatabase.delete("kept", "name = ?", arrayOf(name)) }
-    override fun clear() { writableDatabase.delete("kept", null, null) }
+
+    override fun get(name: String): String? = at.rawQuery("SELECT value FROM kept WHERE name = ?", arrayOf(name)).use { if (it.moveToFirst()) it.getString(0) else null }
+    override fun set(name: String, value: String): Boolean = write(mapOf(name to value))
+    override fun remove(name: String) = all { delete("kept", "name = ?", arrayOf(name)); Unit }
+    override fun clear() = all { for (table in TABLES) delete(table, null, null) }
     override fun write(values: Map<String, String?>): Boolean = try {
-        all { for ((name, value) in values) if (value == null) remove(name) else execSQL("INSERT INTO kept (name, value) VALUES (?, ?) ON CONFLICT (name) DO UPDATE SET value = excluded.value", arrayOf(name, value)) }
+        all { for ((name, value) in values) if (value == null) delete("kept", "name = ?", arrayOf(name)) else execSQL("INSERT INTO kept (name, value) VALUES (?, ?) ON CONFLICT (name) DO UPDATE SET value = excluded.value", arrayOf(name, value)) }
         true
-    } catch (_: SQLiteException) {
-        false // Nothing of it was written.
+    } catch (_: NoRoom) {
+        false // Nothing of it was written. The one who asked says so.
     }
-
-    fun wipe() = all { for (table in TABLES) delete(table, null, null) }
 
     fun store(shop: String): LineStore = Store(shop)
 
@@ -65,26 +79,29 @@ class Db(context: Context, name: String = "line.db") : SQLiteOpenHelper(context,
             Added.New
         }
 
-        override fun first(): Kept? = readableDatabase.rawQuery("SELECT n, body, checking FROM line WHERE shop = ? ORDER BY n LIMIT 1", arrayOf(shop))
+        override fun first(): Kept? = at.rawQuery("SELECT n, body, checking FROM line WHERE shop = ? ORDER BY n LIMIT 1", arrayOf(shop))
             .use { if (it.moveToFirst()) Kept(it.getLong(0), it.getString(1), Step.entries.getOrElse(it.getInt(2)) { Step.Ask }) else null }
 
-        override fun mark(n: Long, step: Step) = writableDatabase.execSQL("UPDATE line SET checking = ? WHERE n = ? AND shop = ?", arrayOf<Any>(step.ordinal, n, shop))
-        override fun done(n: Long) = writableDatabase.execSQL("DELETE FROM line WHERE n = ? AND shop = ?", arrayOf<Any>(n, shop))
+        override fun mark(n: Long, step: Step) = all { execSQL("UPDATE line SET checking = ? WHERE n = ? AND shop = ?", arrayOf<Any>(step.ordinal, n, shop)) }
+        override fun done(n: Long) = all { execSQL("DELETE FROM line WHERE n = ? AND shop = ?", arrayOf<Any>(n, shop)) }
+        override fun doubt(n: Long, reason: String) = all { execSQL("UPDATE line SET checking = ?, refusal = ? WHERE n = ? AND shop = ?", arrayOf<Any>(Step.Ask.ordinal, reason, n, shop)) }
+        override fun refusal(n: Long): String? = at.rawQuery("SELECT refusal FROM line WHERE n = $n AND shop = ?", arrayOf(shop)).use { if (it.moveToFirst()) it.getString(0) else null }
+        override fun refuse(id: String, body: String, reason: String) = all { execSQL("INSERT INTO failed (shop, id, body, reason) VALUES (?, ?, ?, ?)", arrayOf(shop, id, body, reason)) }
+        override fun forget(id: String) = all { for (table in listOf("line", "failed")) delete(table, "shop = ? AND id = ?", arrayOf(shop, id)) }
 
         override fun fail(n: Long, reason: String) = all {
-            execSQL("INSERT INTO failed (shop, body, reason) SELECT shop, body, ? FROM line WHERE n = ? AND shop = ?", arrayOf<Any>(reason, n, shop))
+            execSQL("INSERT INTO failed (shop, id, body, reason) SELECT shop, id, body, ? FROM line WHERE n = ? AND shop = ?", arrayOf<Any>(reason, n, shop))
             execSQL("DELETE FROM line WHERE n = ? AND shop = ?", arrayOf<Any>(n, shop))
         }
 
-        override fun count(): Int = readableDatabase.rawQuery("SELECT count(*) FROM line WHERE shop = ?", arrayOf(shop)).use { it.moveToFirst(); it.getInt(0) }
-        override fun failed(): List<Failed> = readableDatabase.rawQuery("SELECT body, reason FROM failed WHERE shop = ? ORDER BY n", arrayOf(shop))
-            .use { c -> buildList { while (c.moveToNext()) add(Failed(c.getString(0), c.getString(1))) } }
+        override fun count(): Int = at.rawQuery("SELECT count(*) FROM line WHERE shop = ?", arrayOf(shop)).use { it.moveToFirst(); it.getInt(0) }
+        override fun failed(): List<Failed> = at.rawQuery("SELECT id, body, reason FROM failed WHERE shop = ? ORDER BY n", arrayOf(shop))
+            .use { c -> buildList { while (c.moveToNext()) add(Failed(c.getString(0), c.getString(1), c.getString(2))) } }
 
-        override fun tried(): Map<String, Step> = readableDatabase.rawQuery("SELECT id, checking FROM line WHERE shop = ? AND checking != 0", arrayOf(shop))
+        override fun steps(): Map<String, Step> = at.rawQuery("SELECT id, checking FROM line WHERE shop = ? ORDER BY n", arrayOf(shop))
             .use { c -> buildMap { while (c.moveToNext()) put(c.getString(0), Step.entries.getOrElse(c.getInt(1)) { Step.Ask }) } }
 
-        override fun forget() = all { for (table in OF_SHOP) delete(table, "shop = ?", arrayOf(shop)) }.let { }
-        override fun forgetOthers() = all { for (table in OF_SHOP) delete(table, "shop != ?", arrayOf(shop)) }.let { }
+        override fun forget() = all { for (table in OF_SHOP) delete(table, "shop = ?", arrayOf(shop)) }
     }
 
     private companion object {

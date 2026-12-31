@@ -288,6 +288,11 @@ export default {
     buttonHome: "Vai alla prima pagina",
     lostPage: "A questo indirizzo non c'è una pagina.",
     entryLeft: "Questo browser ha lasciato quel negozio.",
+    wordsElsewhere: "Queste parole non erano per questo negozio.",
+    twiceAsk: "Forse c'è già. Salvare di nuovo?",
+    twiceHint: "Allora potrebbero essercene due.",
+    buttonTwice: "Salva di nuovo",
+    sentNoAnswer: "Inviato, ancora nessuna risposta",
     queue: {
       one: "{count} voce prima di te",
       many: "{count} voci prima di te",

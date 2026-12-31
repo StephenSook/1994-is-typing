@@ -9,11 +9,14 @@ import androidx.annotation.PluralsRes
 import androidx.annotation.StringRes
 import java.text.DateFormatSymbols
 import java.text.NumberFormat
+import java.text.DateFormat
+import java.util.Date
 import java.util.Locale
 import typing1994.contract.Calendar
 import typing1994.contract.Field
 import typing1994.contract.Form
 import typing1994.contract.JobKind
+import typing1994.contract.JobState
 import typing1994.logic.Link
 import typing1994.logic.MonthWord
 import typing1994.logic.Now
@@ -24,12 +27,11 @@ import typing1994.logic.Said
 import typing1994.logic.Say
 import typing1994.logic.Status
 import typing1994.logic.Wrong
-import typing1994.logic.said
 
 val LANGUAGES = listOf("en", "pt-BR", "es", "fr", "de", "it", "nl", "pl", "cs", "hu", "tr", "el", "ru", "uk", "bg", "sr", "he", "ar", "fa", "hi")
 
 /** title and more are what a person reads. say is what the app decides with. */
-data class Told(val say: Say, val title: String, val more: String? = null, val status: Status, val ended: Boolean, val asks: Boolean = false)
+data class Told(val say: Say, val title: String, val more: String? = null, val status: Status, val ended: Boolean, val asks: Boolean = false, /** The last thing a shop that is over said, with its time. */ val was: String? = null)
 
 class Words(private val context: Context) {
     val locale: Locale = context.resources.configuration.locales[0]
@@ -95,6 +97,20 @@ class Words(private val context: Context) {
         if (line.kind != JobKind.Add || added == null || unchanged == null) text else "$text ${n(R.plurals.added, added)} ${n(R.plurals.unchanged, unchanged)}"
     }
 
+    private fun title(state: JobState, program: Program): String = when (state) {
+        JobState.Waiting -> t(R.string.waiting); JobState.Typing -> typing(program); JobState.Checking -> t(R.string.checking); JobState.Saved -> t(R.string.saved)
+        JobState.Refused -> t(R.string.refused); JobState.Conflict -> t(R.string.conflict); JobState.Unsure -> t(R.string.unsure); JobState.SetAside -> t(R.string.set_aside)
+        JobState.Undone -> t(R.string.undone); JobState.Dropped -> t(R.string.dropped)
+    }
+
+    /** What goes away with a shop, one line for each kind, because each means something else to the person. */
+    fun goes(all: Leaving, draft: Boolean = true): List<String> = buildList {
+        if (all.stake.never > 0) add(t(R.string.leaveUnsent, all.stake.never))
+        if (all.stake.unknown > 0) add(t(R.string.goesUnknown, all.stake.unknown))
+        if (all.stake.refused > 0) add(t(R.string.goesRefused, all.stake.refused))
+        if (draft && all.writing != Writing.Nothing) add(t(R.string.goesDraft))
+    }
+
     fun told(now: Now, id: String, program: Program): Told {
         val said: Said = now.said(id)
         val s = said.status
@@ -114,7 +130,10 @@ class Words(private val context: Context) {
             Say.Checking -> title = t(R.string.checking)
             Say.Refused -> title = t(R.string.refused)
             Say.Conflict -> { title = t(R.string.conflict); more = t(R.string.conflictHint) }
-            Say.Unsure -> { title = t(R.string.unsure); more = if (said.ended) t(R.string.droppedHint) else if (said.asks) null else t(R.string.unsureHint) }
+            Say.Unsure -> if (said.sent) {
+                title = t(R.string.sentNoAnswer)
+                more = if (said.ended) t(R.string.droppedHint) else if (s.offline) t(R.string.offlineHint) else null
+            } else { title = t(R.string.unsure); more = if (said.ended) t(R.string.droppedHint) else if (said.asks) null else t(R.string.unsureHint) }
             Say.SetAside -> { title = t(R.string.set_aside); more = t(R.string.setAsideHint) }
             Say.Undone -> title = t(R.string.undone)
             Say.Dropped -> { title = t(R.string.dropped); more = if (said.ended) t(R.string.droppedHint) else null }
@@ -128,10 +147,12 @@ class Words(private val context: Context) {
             Say.OldApp -> title = t(R.string.old_app)
             Say.ReadBack -> title = t(R.string.read_back)
             // This app has no practice copy, so these two can only come from a mistake. "Checking again" promises nothing.
-            Say.Refreshing, Say.Practice, Say.SavedInBrowser -> title = t(R.string.refreshing)
+            Say.Refreshing, Say.Practice, Say.SavedInBrowser -> title = t(if (said.ended) R.string.droppedHint else R.string.refreshing)
             Say.Idle -> title = t(R.string.idle)
         }
-        return Told(s.say, title, more, s, said.ended, said.asks)
+        // Nobody can be asked any more. So this is what was known, with its time.
+        val was = said.before?.let { state -> title(state, program) + said.at?.let { ", " + DateFormat.getTimeInstance(DateFormat.SHORT, regional()).format(Date(it)) }.orEmpty() }
+        return Told(s.say, title, more ?: was, s, said.ended, said.asks, was)
     }
 
     private companion object {

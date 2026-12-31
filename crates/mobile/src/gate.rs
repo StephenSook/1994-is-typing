@@ -4,9 +4,10 @@
 //! and that screen is used up by it. So every key, also the second one of a step, has its own look at the newest screen.
 use crate::driver::Why;
 use crate::form::{Plan, Target};
-use contract::Key;
+use crate::prompt::{self, Prompt};
+use contract::{Key, QuestionLine};
 use screen::Screen;
-use std::collections::BTreeSet;
+use std::collections::BTreeMap;
 use std::ops::{Deref, Range};
 
 /// Equal looks in a row before a key. A question can come a moment after the letters.
@@ -68,14 +69,14 @@ pub(crate) enum Known {
 pub(crate) struct Rules {
     /// The words of the map that this key belongs to. They must be there.
     pub own: Option<String>,
-    /// These words are a question of the program.
-    pub question: bool,
+    /// Only this step can say which words may replace the help text.
+    pub line: Option<QuestionLine>,
     /// The form is shown, and these boxes hold what was asked.
     pub form: Option<Range<usize>>,
-    /// Only those boxes and the line of the own words may differ from it.
+    /// Only checked boxes and the verified prompt may differ from it.
     pub known: Known,
-    /// Lines on which a question stood that is answered now. They are as we know them, or the question is wiped out.
-    pub gone: BTreeSet<u8>,
+    /// Only the area where the question stood may be cleared after its answer.
+    pub gone: BTreeMap<u8, Prompt>,
 }
 
 pub(crate) struct Refusal {
@@ -112,16 +113,23 @@ impl Gate {
     }
 
     /// `visible`: the key must change the screen before the next one.
-    pub fn clear(&mut self, plan: &Plan, now: Settled, rules: &Rules, key: Key, visible: bool) -> Result<Cleared, Refusal> {
-        check(plan, &now, rules)?;
+    pub fn clear(
+        &mut self,
+        plan: &Plan,
+        now: Settled,
+        rules: &Rules,
+        key: Key,
+        visible: bool,
+    ) -> Result<(Cleared, Option<Prompt>), Refusal> {
+        let answered = check(plan, &now, rules)?;
         self.must_change = visible.then(|| now.0.clone());
         self.forget();
-        Ok(Cleared(key))
+        Ok((Cleared(key), answered))
     }
 }
 
 /// Everything that must be true for one key, on this one screen.
-pub(crate) fn check(plan: &Plan, now: &Screen, rules: &Rules) -> Result<(), Refusal> {
+pub(crate) fn check(plan: &Plan, now: &Screen, rules: &Rules) -> Result<Option<Prompt>, Refusal> {
     let no = |why, field: Option<&str>, says: Option<&str>| {
         Err(Refusal { why, field: field.map(str::to_owned), says: says.map(|s| s.trim().to_owned()) })
     };
@@ -130,24 +138,37 @@ pub(crate) fn check(plan: &Plan, now: &Screen, rules: &Rules) -> Result<(), Refu
     if let Some(row) = plan.danger_line(now) {
         return no(Why::DangerKey, None, lines.get(row).map(String::as_str));
     }
-    let is_own = |line: &str| rules.own.as_ref().is_some_and(|own| line.contains(own));
+    let is_own = |line: &str| rules.own.as_ref().is_some_and(|own| prompt::mentions(line, own));
     if rules.own.is_some() && !lines.iter().any(|l| is_own(l)) {
         return no(Why::UnknownScreen, None, None);
     }
     // One line, one question, and it is the one this key answers. Another question of the map is a stop too.
     let foreign = |l: &&String| {
         let asks = l.matches('?').count();
-        if is_own(l) { asks > usize::from(rules.question) } else { asks > 0 || plan.is_known(l) }
+        if is_own(l) { asks > usize::from(rules.line.is_some()) } else { asks > 0 || plan.is_known(l) }
     };
     if let Some(line) = lines.iter().find(foreign) {
         return no(Why::UnknownQuestion, None, Some(line));
     }
-    // The same question twice is no screen we know.
-    if rules.question
-        && let Some(line) = lines.iter().filter(|l| is_own(l)).nth(1)
-    {
-        return no(Why::UnknownQuestion, None, Some(line));
-    }
+    let heading = rules.form.is_some() && rules.own.as_ref() == Some(&plan.map.expect_title.text);
+    let prompt = if rules.line.is_some() || heading {
+        let mut candidates = (0u8..).zip(&lines).filter(|(_, line)| is_own(line));
+        let Some((row, line)) = candidates.next() else { return no(Why::UnknownScreen, None, None) };
+        if candidates.next().is_some() {
+            return no(Why::UnknownQuestion, None, Some(line));
+        }
+        if let Some(expected) = &rules.line {
+            let Some(prompt) = Prompt::read(plan, expected, row, line) else {
+                return no(Why::UnknownQuestion, None, Some(line));
+            };
+            // A heading grants no cells that may change. The whole form is checked below.
+            (!heading).then_some(prompt)
+        } else {
+            None
+        }
+    } else {
+        None
+    };
     let held = match &rules.form {
         Some(_) if !plan.has_title(now) => return no(Why::NotTheForm, None, None),
         Some(range) => plan.boxes.get(range.clone()).unwrap_or_default(),
@@ -156,15 +177,15 @@ pub(crate) fn check(plan: &Plan, now: &Screen, rules: &Rules) -> Result<(), Refu
     if let Some(b) = held.iter().find(|b| !b.holds(now)) {
         return no(Why::WrongPlace, Some(&b.key), None);
     }
-    let strange = |seen: &Screen, others: Option<Others>| strange(plan, (seen, now), rules, held, others, &lines);
+    let strange = |seen: &Screen, others: Option<Others>| strange(plan, (seen, now), rules, held, others, &lines, prompt.as_ref());
     match &rules.known {
-        Known::FirstTime => Ok(()),
-        Known::Form(seen, others) => strange(seen, Some(*others)).map_or(Ok(()), Err),
+        Known::FirstTime => Ok(prompt),
+        Known::Form(seen, others) => strange(seen, Some(*others)).map_or(Ok(prompt), Err),
         Known::Before(all) => {
             let mut first = None;
             for seen in all {
                 match strange(seen, None) {
-                    None => return Ok(()),
+                    None => return Ok(prompt),
                     refusal => first = first.or(refusal),
                 }
             }
@@ -181,8 +202,8 @@ fn strange(
     held: &[Target],
     others: Option<Others>,
     lines: &[String],
+    prompt: Option<&Prompt>,
 ) -> Option<Refusal> {
-    let own = |line: &str| (rules.question || others.is_some()) && rules.own.as_ref().is_some_and(|own| line.contains(own));
     for (row, col) in plan.changed(seen, now, false) {
         let line = lines.get(usize::from(row)).map_or("", String::as_str);
         if let Some(others) = others {
@@ -201,8 +222,8 @@ fn strange(
                 return Some(Refusal { why: Why::WrongPlace, field: None, says: None });
             }
         }
-        let wiped = rules.gone.contains(&row) && now.letter_at(row, col) == Some(' ');
-        if !wiped && !own(line) {
+        let wiped = rules.gone.get(&row).is_some_and(|p| p.covers(row, col)) && now.letter_at(row, col) == Some(' ');
+        if !wiped && !prompt.is_some_and(|p| p.covers(row, col)) {
             return Some(Refusal { why: Why::UnknownScreen, field: None, says: Some(line.trim().to_owned()) });
         }
     }

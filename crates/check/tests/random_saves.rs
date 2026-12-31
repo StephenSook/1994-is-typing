@@ -228,6 +228,20 @@ fn follow(input: &mut Input, before: &BookSource, after: &BookSource) {
         names.into_iter().filter(|n| **n != input.map.file && before.files.get(*n) != after.files.get(*n)).cloned().collect();
 }
 
+#[test]
+fn the_category_is_a_byte_not_a_printed_digit() {
+    let (input, parent, mut after) = replay("dhpos");
+    let at = 977 * 120 + 31;
+    assert_eq!(after.files["KEYSHOP.TBL"][at], 0);
+    assert_eq!(judge::holds_what_was_asked(&input, &input, &parent, &after), Ok(()));
+    assert!(check(&input, &parent, &after, None).is_ok());
+    after.files.get_mut("KEYSHOP.TBL").expect("stock")[at] = b'0';
+    let mut changed = input.clone();
+    follow(&mut changed, &parent, &after);
+    assert_eq!(check(&changed, &parent, &after, None).expect_err("category 48")[0].code, "side");
+    assert_eq!(judge::holds_what_was_asked(&input, &changed, &parent, &after), Err("column CATEGORY of the row".into()));
+}
+
 fn run(rounds: usize, seed: u64) {
     let mut cases: Vec<Case> = SAVES
         .iter()

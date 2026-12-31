@@ -288,6 +288,11 @@ export default {
     buttonHome: "Aller à la première page",
     lostPage: "Il n'y a pas de page à cette adresse.",
     entryLeft: "Ce navigateur a quitté ce magasin.",
+    wordsElsewhere: "Ces mots n'étaient pas pour ce magasin.",
+    twiceAsk: "C'est peut-être déjà enregistré. Enregistrer encore ?",
+    twiceHint: "Il y en aura peut-être deux.",
+    buttonTwice: "Enregistrer encore",
+    sentNoAnswer: "Envoyé, pas encore de réponse",
     queue: {
       one: "{count} fiche avant vous",
       many: "{count} fiches avant vous",

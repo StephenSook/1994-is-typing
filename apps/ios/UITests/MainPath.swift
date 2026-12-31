@@ -95,6 +95,41 @@ final class MainPath: ShopCase {
     XCTAssertEqual(see("box-name").value as? String, "")
   }
 
+  /// Words that may be in the book already go there again only after a yes, and a second tap on Save is none.
+  func test_refused_words_that_are_taken_up_twice_ask_first() {
+    launch(language: "en")
+    app.buttons["Open your own shop"].tap()
+    _ = see("old-screen")
+    customer("Maria")
+    app.buttons["Save"].firstMatch.tap()
+    _ = see("answer-waiting")
+    server.job("refused", version: 3)
+    _ = see("answer-refused")
+    app.buttons["Change it"].firstMatch.tap()
+    app.buttons["Save"].firstMatch.tap()
+    _ = see("answer-waiting")
+    server.job("typing", version: 2)
+    server.type()
+    server.job("saved", version: 4)
+    _ = see("answer-saved")
+    app.buttons["more"].firstMatch.tap()
+    app.buttons["entries"].firstMatch.tap()
+    let old = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "The old program said no")).firstMatch
+    XCTAssertTrue(old.comes(5))
+    old.tap()
+    _ = see("answer-refused")
+    app.buttons["Change it"].firstMatch.tap()
+    for _ in 0..<2 {
+      app.buttons["Save"].firstMatch.tap()
+      XCTAssertTrue(app.staticTexts["It may be in already. Save it again?"].comes(4))
+    }
+    shot("old-words")
+    XCTAssertEqual(server.calls.filter { $0.path == "add_job" }.count, 2)
+    app.buttons["Save it again"].tap()
+    _ = see("answer-waiting")
+    XCTAssertEqual(server.calls.filter { $0.path == "add_job" }.count, 3)
+  }
+
   /// The picture among the last apps is taken when the app stops being the active one. No word of a customer may stand in it,
   /// also not with a page or the whole old screen open over the form.
   func test_the_app_is_covered_whenever_it_is_not_active() {
@@ -196,11 +231,14 @@ final class MainPath: ShopCase {
     customer("Secondname")
     app.buttons["Save"].firstMatch.tap()
     _ = see("answer-waiting_on_phone")
+    // It went out once, so the system first asks about its number. The file of that send is named after it.
     XCUIDevice.shared.press(.home)
-    for _ in 0..<Int(20 * Self.slow) where !places("SECONDNAME").contains(where: { $0.contains("/shop/sending/") }) { Thread.sleep(forTimeInterval: 1) }
+    func sending() -> [String] { homes().flatMap { (try? FileManager.default.contentsOfDirectory(atPath: $0.appending(path: "Library/Application Support/shop/sending").path)) ?? [] } }
+    for _ in 0..<Int(20 * Self.slow) where sending().isEmpty { Thread.sleep(forTimeInterval: 1) }
+    let second = try XCTUnwrap(sending().first, "nothing was handed to the system")
     // The control: all of it is there, also the file of the background send.
-    for mark in ["SECRETNAME", "SECONDNAME", device, ContractServer.guest] { XCTAssertFalse(places(mark).isEmpty, mark) }
-    XCTAssertTrue(places("SECONDNAME").contains { $0.contains("/shop/sending/") }, "\(places("SECONDNAME"))")
+    for mark in ["SECRETNAME", "SECONDNAME", second, device, ContractServer.guest] { XCTAssertFalse(places(mark).isEmpty, mark) }
+    XCTAssertTrue(places(second).contains { $0.contains("/shop/sending/") }, "\(places(second))")
     server.down = false
     app.activate()
     // The app is really back: the entry that could not go is in the line now.
@@ -212,7 +250,7 @@ final class MainPath: ShopCase {
     XCUIDevice.shared.press(.home)
     Thread.sleep(forTimeInterval: 2)
     read = 0
-    for mark in ["SECRETNAME", "SECONDNAME", "Secretname", "Secondname", device, ContractServer.guest, "guest-of-the-test"] { XCTAssertEqual(places(mark), [], mark) }
+    for mark in ["SECRETNAME", "SECONDNAME", "Secretname", "Secondname", second, device, ContractServer.guest, "guest-of-the-test"] { XCTAssertEqual(places(mark), [], mark) }
     XCTAssertGreaterThan(read, 7)
     shot("after-delete")
     // A new start finds no key, and the next entry has another number of the phone.

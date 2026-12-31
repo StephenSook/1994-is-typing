@@ -67,7 +67,9 @@ test('it says what is left behind, and an entry of the shop before stays here', 
   const card = page.getByRole('main');
   await expect(card).toContainText('This browser leaves the shop it is in now.');
   await expect(card).toContainText('New entries go to the other shop.');
-  await expect(card).toContainText(/Never sent: .?1.?\. They stay in this browser\./);
+  // It went out and no answer came. That is not the same as never sent.
+  await expect(card).toContainText(/Could not tell: 1\. They stay in this browser\./);
+  await expect(card).not.toContainText('Never sent');
   // A database that is away uses nothing up.
   await shop.button('Join the shop').click();
   await expect(heading(page)).toHaveText('That did not work. Please try again.');

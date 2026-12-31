@@ -226,6 +226,77 @@ fn a_desk_visit_or_an_import_does_not_respell_a_stock_number() {
     }
 }
 
+fn set_name(book: &mut BookSource, at: usize, name: &str) {
+    let cell = &mut book.files.get_mut("ADDRESS.TRP").expect("people")[at..at + 40];
+    cell.fill(b' ');
+    cell[..name.len()].copy_from_slice(name.as_bytes());
+}
+
+#[test]
+fn a_whole_book_cannot_add_a_second_spelling_of_a_name() {
+    let (input, parent, mut after) = replay("alankar");
+    let at = parent.files["ADDRESS.TRP"].len() - 1 + 36;
+    let twin = "sample, anil mango";
+    for kind in ["desk", "import"] {
+        set_name(&mut after, at, "SAMPLE, MARIA MAPLE");
+        assert_eq!(whole_book(kind, &input, &parent, &after, &["SAMPLE, MARIA MAPLE"]), Ok(()));
+        set_name(&mut after, at, twin);
+        assert_eq!(whole_book(kind, &input, &parent, &after, &[twin]), Err("key"), "{kind}");
+        assert_eq!(whole_book(kind, &input, &after, &after, &[]), Ok(()), "old pair in {kind}");
+    }
+}
+
+#[test]
+fn new_names_are_compared_with_each_other_and_with_removed_names() {
+    let (input, parent, mut after) = replay("alankar");
+    let first = 450 + 36;
+    for kind in ["desk", "import"] {
+        for (name, expected) in [("sample, maria maple", Err("key")), ("sample, anil mango", Err("key")), ("sample, maria maples", Ok(()))]
+        {
+            set_name(&mut after, first, name);
+            let keys = ["SAMPLE, MARIA MAPLE", name, "SAMPLE, ANIL MANGO"];
+            assert_eq!(whole_book(kind, &input, &parent, &after, &keys), expected, "{kind} {name}");
+        }
+    }
+}
+
+/// Change the spelling of a real name. Half the time add a digit that makes it a different name.
+#[test]
+fn random_names_in_whole_books() {
+    let (input, parent, mut after) = replay("alankar");
+    let data = &parent.files["ADDRESS.TRP"];
+    let width = usize::from(u16::from_le_bytes([data[10], data[11]]));
+    let start = usize::from(u16::from_le_bytes([data[8], data[9]]));
+    let names: Vec<_> = data[start..].chunks_exact(width).map(|row| std::str::from_utf8(&row[36..76]).expect("name").trim()).collect();
+    assert!(names.iter().all(|name| !name.contains(|c: char| c.is_ascii_digit())));
+    let rounds = std::env::var("RANDOM_KEYS").map_or(256, |s| s.parse::<usize>().expect("rounds"));
+    let mut seed = 0x1994_2026_u64;
+    let mut next = || {
+        seed ^= seed << 13;
+        seed ^= seed >> 7;
+        seed ^= seed << 17;
+        seed as usize
+    };
+    let mut good = 0;
+    for i in 0..rounds {
+        let old = names[next() % names.len()];
+        let mut name = " ".repeat(next() % 4);
+        name.extend(old.chars().map(|c| if next() % 2 == 0 { c.to_ascii_lowercase() } else { c }));
+        let expected = if next() % 2 == 0 {
+            name.push(char::from(b'0' + (next() % 10) as u8));
+            good += 1;
+            Ok(())
+        } else {
+            Err("key")
+        };
+        set_name(&mut after, data.len() - 1 + 36, &name);
+        let kind = ["desk", "import"][i % 2];
+        assert_eq!(whole_book(kind, &input, &parent, &after, &[&name]), expected, "{i} {kind} {name:?}");
+    }
+    assert!(good > 0 && good < rounds);
+    println!("{good} distinct names accepted, {} ambiguous names refused", rounds - good);
+}
+
 /// A job about the whole book, with the rows that changed: first the new ones, then the ones that are gone.
 fn whole_book(kind: &str, input: &Input, before: &BookSource, after: &BookSource, keys: &[&str]) -> Result<(), &'static str> {
     let mut i = serde_json::to_value(input).expect("input");

@@ -12,7 +12,7 @@ const TOKEN = 'an-invitation-of-somebody';
 async function open({ lasting = true, room = true, answer = async () => shop }: { lasting?: boolean; room?: boolean; answer?: () => Promise<GuestShop> } = {}) {
   const ask = vi.fn(answer);
   const onIn = vi.fn();
-  const session = { shop: () => null, unsent: () => 0, lasting, join: vi.fn(() => room) };
+  const session = { shop: () => null, unsent: () => ({ never: 0, unknown: 0, refused: 0 }), lasting, join: vi.fn(() => room) };
   render(<Join words={await loadWords('en')} invitation={TOKEN} session={session} ask={ask} onIn={onIn} />);
   return { ask, onIn, session };
 }

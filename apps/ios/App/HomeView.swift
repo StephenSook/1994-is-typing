@@ -36,10 +36,15 @@ struct HomeView: View {
     .fullScreenCover(isPresented: Binding(get: { over == .screen }, set: { if !$0 { over = nil } })) { OldScreenView(station: station, form: form) }
     // An invitation that did not come from the scan page, as from a link later, meets the same question.
     .onChange(of: form.invited != nil) { _, asked in if asked { over = .scanJoin } }
-    .confirmationDialog(Words.loseAsk(count: form.wouldLose ?? 0), isPresented: Binding(get: { form.wouldLose != nil }, set: { if !$0 { form.wouldLose = nil } }), titleVisibility: .visible) {
-      Button(Words.loseButton, role: .destructive) { form.lose() }
-    } message: { Text(Words.loseHint) }
+    .confirmationDialog(Words.goesAsk, isPresented: Binding(get: { form.wouldLose != nil }, set: { if !$0 { form.wouldLose = nil } }), titleVisibility: .visible, presenting: form.wouldLose) { goes in
+      // The words of a new entry can go into the next shop. A change of a record cannot, the record stays where it is.
+      if goes.writing == .words { Button(Words.keepDraft) { lose(goes, taking: true) }.accessibilityIdentifier("keep-draft") }
+      Button(Words.loseButton, role: .destructive) { lose(goes, taking: false) }.accessibilityIdentifier("lose")
+    } message: { goes in Text(goes.lines(saysDraft: goes.writing == .change).joined(separator: "\n")) }
   }
+
+  /// The dialog takes the question away when it closes, so the answer carries what the person has read.
+  private func lose(_ goes: FormModel.Leaving, taking: Bool) { Task { await form.lose(goes, taking: taking) } }
 
   @ToolbarContentBuilder private var tools: some ToolbarContent {
     ToolbarItem(placement: .topBarLeading) { tool("settings", Words.settings, "gearshape") { over = .settings } }
@@ -89,10 +94,22 @@ struct WelcomeView: View {
   }
 }
 
+extension FormModel.Leaving {
+  /// What goes away with a shop, one line for each kind, because each means something else to the person.
+  func lines(saysDraft: Bool = true) -> [String] {
+    var lines: [String] = []
+    if stake.never > 0 { lines.append(Words.inviteLose(count: stake.never)) }
+    if stake.unknown > 0 { lines.append(Words.goesUnknown(count: stake.unknown)) }
+    if stake.refused > 0 { lines.append(Words.goesRefused(count: stake.refused)) }
+    if saysDraft, writing != .nothing { lines.append(Words.goesDraft) }
+    return lines
+  }
+}
+
 /// Something did not work, in one line.
 struct Trouble: View {
   let trouble: FormModel.Trouble
   var body: some View {
-    Text(trouble == .full ? Words.phoneFull : Words.didNotWork).font(.subheadline.weight(.medium)).foregroundStyle(Paint.stop).frame(maxWidth: .infinity, alignment: .leading)
+    Text(trouble == .full ? Words.phoneFull : trouble == .elsewhere ? Words.wordsElsewhere : Words.didNotWork).font(.subheadline.weight(.medium)).foregroundStyle(Paint.stop).frame(maxWidth: .infinity, alignment: .leading)
   }
 }

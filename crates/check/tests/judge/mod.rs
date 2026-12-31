@@ -165,6 +165,8 @@ pub fn holds_what_was_asked(real: &Input, i: &Input, old: &BookSource, new: &Boo
             }
             (None, Some(SideKind::Date)) => a_day(cell) || *cell == was[c.at..c.at + c.len] || !edit && *cell == vec![b' '; c.len],
             (None, Some(_)) if edit => true,
+            // The register stores these counters in binary. A printed '0' would mean 48.
+            (None, Some(SideKind::Counter)) if stock => cell.iter().all(|&byte| byte == 0),
             (None, Some(_)) => {
                 let (nul, blank) =
                     (cell.iter().all(|&x| x == 0), cell.iter().all(|&x| x == b' ') && !c.kind.contains("-le") && c.kind != "u8");

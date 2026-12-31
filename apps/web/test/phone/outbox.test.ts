@@ -2,6 +2,7 @@ import { expect, it, vi } from 'vitest';
 import { CloudJob, JobInSnapshot } from '@1994/contract';
 import { backend } from '../../src/phone/backend';
 import { NoSuchJob } from '../../src/phone/answer';
+import { deliverOne } from '../../src/phone/delivery';
 import { openOutbox } from '../../src/phone/outbox';
 import { add, snapshot, recorded } from './recorded';
 
@@ -16,7 +17,7 @@ function setup() {
   return { options, job, answer, send, later };
 }
 
-it('reload_keeps_the_line', async () => {
+it('reload_keeps_the_line, and asks about an entry that went out before it sends anything again', async () => {
   const { job, options, send, later } = setup();
   const first = await openOutbox(options);
   send.mockRejectedValueOnce(Error('reply lost'));
@@ -29,8 +30,46 @@ it('reload_keeps_the_line', async () => {
   const second = await openOutbox(options);
   expect(await second.count()).toBe(1);
   await second.setOnline(true);
+  expect(options.readJob.mock.calls).toEqual([[job.id, job.shopId]]);
+  expect(send).toHaveBeenCalledOnce();
+  expect(await second.count()).toBe(0);
+  second.close();
+});
+it('an entry that went out and never arrived goes again with the same number, after the shop said so', async () => {
+  const { job, options, send } = setup();
+  const did: string[] = [];
+  send.mockImplementationOnce(async () => { did.push('send'); throw Error('reply lost'); }).mockImplementationOnce(async () => { did.push('send'); return { ...snapshot.jobs[0]!, id: job.id }; });
+  options.readJob.mockImplementation(async () => { did.push('read'); throw new NoSuchJob('No such job'); });
+  const first = await openOutbox(options);
+  await first.enqueue(job);
+  await first.setOnline(true);
+  first.close();
+  const second = await openOutbox(options);
+  await second.setOnline(true);
+  expect(did).toEqual(['send', 'read', 'send']);
   expect(send.mock.calls).toEqual([[job], [job]]);
   expect(await second.count()).toBe(0);
+  second.close();
+});
+it('a page that dies right after the entry left asks first when it comes back', async () => {
+  const { job, options, send } = setup();
+  let left!: () => void;
+  const out = new Promise<void>((done) => { left = done; });
+  send.mockImplementationOnce(() => { left(); return new Promise(() => undefined); });
+  const first = await openOutbox({ ...options, online: true });
+  void first.enqueue(job);
+  await out;
+  first.close();
+  // The tab is gone, and its lock with it.
+  const second = await openOutbox({ ...options, shopId: job.shopId });
+  const line = await new Promise<unknown[]>((done) => {
+    const ask = indexedDB.open('1994:outbox:' + job.shopId);
+    ask.onsuccess = () => { const all = ask.result.transaction('line').objectStore('line').getAll(); all.onsuccess = () => { done(all.result); ask.result.close(); }; };
+  });
+  expect(line).toEqual([{ tried: job }]);
+  expect(await deliverOne(line[0], options)).toMatchObject({ answer: { id: job.id } });
+  expect(options.readJob).toHaveBeenCalledOnce();
+  expect(send).toHaveBeenCalledOnce();
   second.close();
 });
 it('one attempt at a time, in order, including concurrent taps', async () => {
@@ -74,7 +113,8 @@ it('same number with another body stops before and after acknowledgement', async
 });
 it('retries the first job with growing delays and wakes on return', async () => {
   const { job, options, send, later } = setup();
-  send.mockRejectedValueOnce(Error()).mockRejectedValueOnce(Error());
+  send.mockRejectedValueOnce(Error());
+  options.readJob.mockRejectedValueOnce(Error()).mockRejectedValueOnce(new NoSuchJob('No such job'));
   const line = await openOutbox(options);
   await line.enqueue(job);
   await line.setOnline(true);
@@ -152,12 +192,14 @@ it.each([{ status: 429 }, { status: 503 }, { code: 'DB_UNAVAILABLE' }, { code: '
     const next = { ...job, id: crypto.randomUUID() };
     const line = await openOutbox(options);
     send.mockRejectedValueOnce(error);
+    options.readJob.mockRejectedValueOnce(new NoSuchJob('No such job'));
     await line.enqueue(job);
     await line.enqueue(next);
     await line.setOnline(true);
     expect(send.mock.calls).toEqual([[job]]);
     expect(await line.count()).toBe(2);
     await later.mock.calls[0]![1]();
+    expect(options.readJob).toHaveBeenCalledOnce();
     expect(send.mock.calls).toEqual([[job], [job], [next]]);
     expect(await line.failed()).toEqual([]);
     line.close();
@@ -366,4 +408,26 @@ it('a line that is open does not hold up the end of its database, and writes not
   await new Promise((done) => { setTimeout(done, 20); });
   expect((await indexedDB.databases()).map((d) => d.name)).not.toContain(name);
   await expect(line.enqueue({ ...job, id: crypto.randomUUID() })).rejects.toThrow(/closed/);
+});
+it('a clear no stays until a person asks, and an answer that comes later takes it away', async () => {
+  const { job, answer, options, send } = setup();
+  send.mockRejectedValueOnce({ code: 'P0001', status: 400 });
+  const box = await openOutbox({ ...options, online: true });
+  await box.enqueue(job);
+  expect((await box.failed()).map((f) => f.reason)).toEqual(['P0001']);
+  // The page looks after its open entries by itself. That is nobody's tap.
+  await box.askAgain(job);
+  expect([options.readJob.mock.calls.length, send.mock.calls.length, (await box.failed()).length]).toEqual([0, 1, 1]);
+  options.readJob.mockResolvedValue({ ...answer, id: job.id });
+  await box.askAgain(job, true);
+  expect([options.readJob.mock.calls.length, send.mock.calls.length, await box.failed(), await box.count()]).toEqual([1, 1, [], 0]);
+  box.close();
+});
+it('an entry of another shop does not get into this line, also not to be asked about', async () => {
+  const { job, options, send } = setup();
+  const box = await openOutbox({ ...options, online: true });
+  await box.askAgain({ ...job, shopId: crypto.randomUUID() });
+  await box.askAgain({ ...job, shopId: crypto.randomUUID() }, true);
+  expect([options.readJob.mock.calls, send.mock.calls, await box.failed(), await box.count()]).toEqual([[], [], [], 0]);
+  box.close();
 });

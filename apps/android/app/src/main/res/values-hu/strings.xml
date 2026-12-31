@@ -26,6 +26,7 @@
     <string name="buttonSave">Mentés</string>
     <string name="buttonTheirs">Másik marad</string>
     <string name="buttonThere">Ott van</string>
+    <string name="buttonTwice">Mentés újra</string>
     <string name="buttonUndo">Visszavonás</string>
     <string name="buttonUse">Legyen %1$s</string>
     <string name="cameraOff">Az alkalmazás nem használhatja a kamerát.</string>
@@ -71,6 +72,10 @@
     <string name="formCustomer">Új ügyfél</string>
     <string name="found">A fájl tartalma</string>
     <string name="full">Minden gép foglalt.</string>
+    <string name="goesAsk">Elhagyja ezt a boltot?</string>
+    <string name="goesDraft">Amit éppen ír, törlődik.</string>
+    <string name="goesRefused">A bolt elutasította: %1$s. Törlődnek.</string>
+    <string name="goesUnknown">Elküldve, de nincs válasz: %1$s. Ez a telefon elfelejti őket.</string>
     <string name="hidden">A képernyőn rejtve (%1$s)</string>
     <string name="idle">Kész</string>
     <string name="ifLost">Ha a telefon elvész, ez is elvész.</string>
@@ -81,6 +86,7 @@
     <string name="joinNameless">A kód nem mondja meg, melyik bolt ez. Csak akkor csatlakozz, ha tudod, ki készítette.</string>
     <string name="joinNew">Az új bejegyzések mostantól a másik boltba mennek.</string>
     <string name="joinedShop">%1$s bolt, meghívóval</string>
+    <string name="keepDraft">Tartsa meg, amit írok</string>
     <string name="keyboardLost">Megszakadt a kapcsolat. Előbb nézd meg a régi képernyőt.</string>
     <string name="keyboardNo">Ez a telefon nem lehet billentyűzet.</string>
     <string name="keyboard_taken">A billentyűzet foglalt</string>
@@ -136,11 +142,14 @@
     <string name="scanWrong">Ez az alvázszám nem stimmel. Olvasd be újra.</string>
     <string name="sendLater">Ha lesz kapcsolat, a telefon elküldi.</string>
     <string name="sent">A telefon küldte</string>
+    <string name="sentNoAnswer">Elküldve, még nincs válasz</string>
     <string name="setAsideHint">Nem próbáljuk tovább. A következő bejegyzés jön.</string>
     <string name="set_aside">Félretéve</string>
     <string name="settings">Beállítások</string>
     <string name="shown">A képernyő mutatja</string>
     <string name="tooOld">Ez az alkalmazás túl régi. Kérjük, frissítse.</string>
+    <string name="twiceAsk">Lehet, hogy már benne van. Mentsük újra?</string>
+    <string name="twiceHint">Akkor kettő lehet belőle.</string>
     <string name="typed">Begépelve</string>
     <string name="typing">A régi program gépel</string>
     <string name="typingYear">%1$s gépel</string>
@@ -163,6 +172,7 @@
     <string name="waiting_on_phone">Ezen a telefonon vár (%1$s)</string>
     <string name="waits">A bejegyzése vár.</string>
     <string name="windowProgram">Régi program</string>
+    <string name="wordsElsewhere">Ezek a szavak nem ennek a boltnak szóltak.</string>
     <string name="writeNow">Már írhat.</string>
     <string name="wrote">%1$s így írta</string>
     <string name="yes">Igen</string>

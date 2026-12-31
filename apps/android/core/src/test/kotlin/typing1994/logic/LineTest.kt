@@ -35,7 +35,7 @@ class LineTest {
         override fun open(sealed: String) = sealed.takeIf { has && it.startsWith("sealed:") }?.drop(7)?.reversed()
         override fun forget() { has = false }
     }
-    private val lines = mutableMapOf<String, MemoryLines>()
+    private val lines get() = keep.lines
     private val wires = mutableListOf<FakeWire>()
     private val errors = mutableListOf<Exception>()
     private val asked = mutableListOf<Pair<String, String?>>()
@@ -50,9 +50,9 @@ class LineTest {
 
     private fun TestScope.line(at: Addresses? = Addresses("https://db.example.org", "k", "https://gate.example.org")) = Line(
         at, session(), form, SCCV, backgroundScope, { _, url, _, body -> url.substringAfterLast('/').let { asked += it to body; if (it == held) hold?.await(); if (it == slow) delay(50); answers[it]?.invoke(body) ?: throw OFFLINE } },
-        { url, p, ears -> FakeWire(url, p, ears).also { wires += it } }, { id -> lines.getOrPut(id) { MemoryLines(others = { lines.filterKeys { it != id }.values.forEach(MemoryLines::wipe) }) } }, { start + currentTime + skip }, { UUID.randomUUID().toString() }, disk = StandardTestDispatcher(testScheduler), onError = { errors += it },
+        { url, p, ears -> FakeWire(url, p, ears).also { wires += it } }, { start + currentTime + skip }, { UUID.randomUUID().toString() }, disk = StandardTestDispatcher(testScheduler), onError = { errors += it },
     )
-    private fun TestScope.session() = Session(keep, safe, { start + currentTime + skip }) { ids.removeFirstOrNull() ?: Recorded.add.deviceId }
+    private fun TestScope.session() = Session(keep, safe, { start + currentTime + skip }, keep::store) { ids.removeFirstOrNull() ?: Recorded.add.deviceId }
     private fun entry(id: String = Recorded.add.id) = Mine(id, JobKind.Add, form.id, form.version, mapOf("name" to "Maria"), mapOf("name" to "MARIA"))
     private fun server(opens: GuestShop = guest) {
         answers["open_guest_shop"] = { Reply(200, Contract.GUEST.write(opens).toString()) }
@@ -147,7 +147,7 @@ class LineTest {
         server()
         answers["add_job"] = { Reply(503, "{}") }
         val line = line()
-        session().wait(entry())
+        session().keep(entry())
         assertFalse(line.sendWaiting())
         assertEquals(1, line.news.value.waiting)
     }
@@ -166,7 +166,7 @@ class LineTest {
         line.post(entry())
         runCurrent()
         assertEquals(Link.Ended, line.news.value.link)
-        assertEquals(1, line.news.value.unsent)
+        assertEquals("the shop was over before it could go out", Stake(never = 1), line.news.value.stake)
         assertEquals(Say.Dropped, line.news.value.said(entry().id).status.say)
         assertTrue(line.news.value.said(entry().id).ended)
         advanceTimeBy(60_000); runCurrent()
@@ -174,6 +174,10 @@ class LineTest {
         server(shopB)
         asked.clear()
         line.again(); runCurrent()
+        assertTrue("nothing goes before the person has seen what", asked.isEmpty())
+        assertTrue(runCatching { line.openAnother(Stake(), takesDraft = false) }.exceptionOrNull() is WouldLose)
+        assertTrue(asked.isEmpty())
+        line.openAnother(Stake(never = 1), takesDraft = false); runCurrent()
         assertEquals(1, asked.count { it.first == "open_guest_shop" })
         assertTrue("an entry of shop A never goes to shop B", sentIds().isEmpty())
         assertNothingOfA()
@@ -200,9 +204,9 @@ class LineTest {
         second.look(); runCurrent()
         assertTrue(asked.isEmpty())
         assertEquals(Link.Ended, second.news.value.link)
-        assertEquals(1, second.news.value.unsent)
+        assertEquals(Stake(unknown = 1), second.news.value.stake)
         assertEquals(1, second.news.value.waiting)
-        second.again(); runCurrent()
+        second.openAnother(Stake(unknown = 1), takesDraft = false); runCurrent()
         assertTrue(sentIds().isEmpty())
         assertNothingOfA()
     }
@@ -212,10 +216,12 @@ class LineTest {
         answers["add_job"] = { Reply(503, "{}") }
         val line = line()
         line.post(entry()); runCurrent()
-        assertEquals(1, line.news.value.unsent)
-        assertEquals("it has a shop, so it is no loose one", 0, line.loose)
+        assertEquals(Stake(unknown = 1), line.news.value.stake)
+        assertEquals("it has a shop, so it is no loose one", 0, line.news.value.loose)
         server(); joinB(); asked.clear()
-        line.join(token, sendLoose = true); runCurrent()
+        assertTrue(runCatching { line.join(token, sendLoose = true) }.exceptionOrNull() is WouldLose)
+        assertTrue("the invitation works once, so it is not used", asked.none { it.first == "join_guest_shop" })
+        line.join(token, sendLoose = true, losing = Stake(unknown = 1)); runCurrent()
         advanceTimeBy(120_000); runCurrent()
         assertTrue(sentIds().isEmpty())
         assertNothingOfA()
@@ -233,8 +239,6 @@ class LineTest {
         line.news.value.let { assertEquals(name to true, it.shopName to it.joined) }
         line.close()
         line().news.value.let { assertEquals("before any network", name to true, it.shopName to it.joined) }
-        session().forgetShop()
-        assertFalse(session().joined())
     }
 
     @Test fun `an entry without a shop goes to a joined one only with a yes`() = runTest {
@@ -242,7 +246,7 @@ class LineTest {
             keep.clear(); lines.clear(); answers.clear()
             val line = line()
             line.post(entry()); runCurrent()
-            assertEquals(1, line.loose)
+            assertEquals(1, line.news.value.loose)
             server(); joinB(); asked.clear()
             line.join(token, sendLoose = yes); runCurrent()
             assertEquals(if (yes) listOf(entry().id) else emptyList<String>(), sentIds())
@@ -266,7 +270,7 @@ class LineTest {
             hold = CompletableDeferred(); held = "join_guest_shop"
             val join = launch { quietly { line.join(token, sendLoose = true) } }
             runCurrent()
-            line.deleteAccount { keep.clear(); lines.values.forEach { it.wipe() } }
+            line.deleteAccount { }
             hold!!.complete(Unit); join.join(); runCurrent()
             advanceTimeBy(120_000); runCurrent()
             assertTrue("$before ${keep.all}", keep.all.isEmpty())
@@ -285,7 +289,7 @@ class LineTest {
         hold = CompletableDeferred(); held = "join_guest_shop"; slow = "end_guest_session"
         val join = launch { quietly { line.join(token, sendLoose = true) } }
         runCurrent()
-        val delete = launch { line.deleteAccount { keep.clear() } }
+        val delete = launch { line.deleteAccount { } }
         runCurrent()
         hold!!.complete(Unit); runCurrent()
         assertTrue("not even for a moment", shopB.shopId !in keep.all.toString() && shopB.shopId !in lines)
@@ -295,7 +299,7 @@ class LineTest {
 
     @Test fun `an entry marked for another shop stays where it is`() = runTest {
         server()
-        session().wait(entry().copy(shopId = shopB.shopId))
+        session().keep(entry().copy(shopId = shopB.shopId))
         val line = line()
         line.look(); runCurrent()
         assertFalse(line.sendWaiting())
@@ -330,7 +334,7 @@ class LineTest {
         line.close(); safe.has = false; asked.clear()
         val next = line()
         next.look(); runCurrent()
-        assertEquals("unsent entries are not lost in silence", Link.Ended to 1, next.news.value.let { it.link to it.unsent })
+        assertEquals("unsent entries are not lost in silence", Link.Ended to Stake(unknown = 1), next.news.value.let { it.link to it.stake })
         assertTrue(asked.isEmpty())
     }
 
@@ -340,7 +344,7 @@ class LineTest {
         answers["end_guest_session"] = { Reply(200, "true") }
         val line = line()
         line.post(entry()); runCurrent()
-        line.deleteAccount { lines.values.forEach { it.wipe() } }
+        line.deleteAccount { }
         safe.has = true; lines.clear()
         line.post(entry(UUID.randomUUID().toString())); runCurrent()
         val sent = asked.filter { it.first == "add_job" }.map { Contract.JOB.read(Contract.json.parseToJsonElement(it.second!!).jsonObject.getValue("job")).deviceId }
@@ -392,10 +396,10 @@ class LineTest {
         val line = line()
         line.post(entry()); runCurrent()
         answers["end_guest_session"] = { Reply(503, "{}") }
-        assertTrue(runCatching { line.deleteAccount(keep::clear) }.isFailure)
+        assertTrue(runCatching { line.deleteAccount { } }.isFailure)
         assertTrue(keep.all.isNotEmpty())
         answers["end_guest_session"] = { Reply(200, "null") }
-        line.deleteAccount(keep::clear)
+        line.deleteAccount { }
         assertTrue(keep.all.isEmpty())
         assertNull(line.news.value.job(entry().id))
         assertTrue(line.news.value.mine.isEmpty())
@@ -411,12 +415,12 @@ class LineTest {
         }
         val line = line()
         line.look(); runCurrent()
-        val old = entry().copy(kind = JobKind.Edit, row = EditsRow("23", 9, "0".repeat(64)))
+        val old = entry().copy(kind = JobKind.Edit, row = EditsRow("23", 9, "0".repeat(64)), shopId = guest.shopId)
         val id = line.keepMine(old)
         val now = line.news.value.mine.first()
         assertEquals(id, now.id)
         assertEquals(1L, now.row?.rowVersion)
-        assertTrue(runCatching { line.keepMine(old.copy(row = EditsRow("99", 1, "0".repeat(64)))) }.isFailure)
+        assertTrue(runCatching { line.keepMine(old.copy(id = UUID.randomUUID().toString(), row = EditsRow("99", 1, "0".repeat(64)))) }.isFailure)
     }
 
     @Test fun `joining takes the other shop and its line`() = runTest {
@@ -447,7 +451,7 @@ class LineTest {
             assertEquals("$name: it is on its way", held, asked.last { it.first == held }.first)
             val store = lines.values.single()
             assertEquals(1, store.count())
-            line.deleteAccount { keep.clear(); store.wipe() }
+            line.deleteAccount { }
             hold!!.complete(Unit); runCurrent()
             advanceTimeBy(120_000); runCurrent()
             assertEquals("$name $checking", listOf(0, 0), listOf(store.count(), store.failed().size))
@@ -462,7 +466,7 @@ class LineTest {
         hold = CompletableDeferred(); held = "open_guest_shop"
         val line = line()
         line.post(entry()); runCurrent()
-        line.deleteAccount(keep::clear)
+        line.deleteAccount { }
         hold!!.complete(Unit); runCurrent()
         assertTrue("${keep.all}", keep.all.isEmpty())
         assertTrue(lines.isEmpty())
@@ -477,8 +481,8 @@ class LineTest {
         assertTrue("nothing kept, nothing asked", session().waiting().isEmpty() && session().mine().isEmpty() && asked.isEmpty())
         // One that an older app had kept. It is not typed, the person sees that, and the whole one behind it goes.
         val whole = entry(UUID.randomUUID().toString())
-        session().wait(bare)
-        session().wait(whole)
+        session().keep(bare)
+        session().keep(whole)
         val next = line()
         assertTrue(next.sendWaiting())
         runCurrent()

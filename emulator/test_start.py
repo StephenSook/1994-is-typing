@@ -57,6 +57,11 @@ with tempfile.TemporaryDirectory() as d:
     say("a_link_is_refused", code == 3 and "LINK.DBF" in said and not os.path.exists("/tmp/two"), said)
     os.unlink(f"{d}/LINK.DBF")
 
+    for n, bad_one in enumerate(["webserver_bind_address=0.0.0.0", "webserver_port=80", "capture_dir=/etc", "serial1=modem", "ipx=on", "cpu_cycles=max",
+                                 "cpu_cycles=9999999", "country=", "860", "keyboard_layout=../x", "keyboard_layout=*", "keyboard_layout=po:86x", "keyboard_layout=a:b:860", "machine=svga_s3,x", "nosound=off"]):
+        code, said = ends(start(d, f"/tmp/set{n}", f"country=55 {bad_one}", "dir"))
+        say("a_setting_that_is_not_on_the_list_is_refused", code == 3 and bad_one in said and not os.path.exists(f"/tmp/set{n}"), said)
+
     t = time.time()
     code, said = ends(start(d, "/tmp/three", "", "dir", limit="4"))
     say("the_time_limit_stops_it", code == 124 and 3 < time.time() - t < 12, f"ended with {code} after {time.time() - t:.1f} s")
@@ -64,7 +69,7 @@ with tempfile.TemporaryDirectory() as d:
 whole = "/tmp/whole"
 for part in ("files", "book"):
     shutil.copytree(f"/m/sccv/{part}", whole, dirs_exist_ok=True)
-p = start(whole, "/tmp/four", "keyboard_layout=po country=55", "set CLIPPER=F40", "SCCV.EXE")
+p = start(whole, "/tmp/four", "keyboard_layout=po:860 country=55", "set CLIPPER=F40", "SCCV.EXE")
 say("a_real_program_starts", p.wait_for("Clientes", 20), "S.C.C.V. shows its menu")
 p.stop()
 sys.exit(1 if bad else 0)

@@ -7,6 +7,7 @@
 pub mod driver;
 pub mod form;
 mod gate;
+mod prompt;
 pub mod reader;
 
 use contract::{FormMap, Key, Mode, OldPcJob, Rows};

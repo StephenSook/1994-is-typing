@@ -26,6 +26,7 @@
     <string name="buttonSave">Opslaan</string>
     <string name="buttonTheirs">Hun versie</string>
     <string name="buttonThere">Staat er</string>
+    <string name="buttonTwice">Nog eens opslaan</string>
     <string name="buttonUndo">Ongedaan maken</string>
     <string name="buttonUse">Gebruik %1$s</string>
     <string name="cameraOff">Deze app mag de camera niet gebruiken.</string>
@@ -71,6 +72,10 @@
     <string name="formCustomer">Nieuwe klant</string>
     <string name="found">Bestand bevat</string>
     <string name="full">Alle computers zijn bezet.</string>
+    <string name="goesAsk">Deze winkel verlaten?</string>
+    <string name="goesDraft">Wat u nu schrijft, wordt verwijderd.</string>
+    <string name="goesRefused">Geweigerd door de winkel: %1$s. Ze worden verwijderd.</string>
+    <string name="goesUnknown">Verzonden, maar geen antwoord: %1$s. Deze telefoon vergeet ze.</string>
     <string name="hidden">Verborgen op het scherm (%1$s)</string>
     <string name="idle">Klaar</string>
     <string name="ifLost">Raakt de telefoon kwijt, dan dit ook.</string>
@@ -81,6 +86,7 @@
     <string name="joinNameless">De code zegt niet welke winkel het is. Sluit alleen aan als je weet wie hem heeft gemaakt.</string>
     <string name="joinNew">Nieuwe invoer gaat vanaf nu naar de andere winkel.</string>
     <string name="joinedShop">Winkel %1$s, op uitnodiging</string>
+    <string name="keepDraft">Bewaar wat ik schrijf</string>
     <string name="keyboardLost">De verbinding is verbroken. Kijk eerst op het oude scherm.</string>
     <string name="keyboardNo">Deze telefoon kan geen toetsenbord zijn.</string>
     <string name="keyboard_taken">Toetsenbord bezet</string>
@@ -136,11 +142,14 @@
     <string name="scanWrong">Dit chassisnummer klopt niet. Scan het nog eens.</string>
     <string name="sendLater">Verzending zodra er weer verbinding is.</string>
     <string name="sent">Telefoon stuurde</string>
+    <string name="sentNoAnswer">Verstuurd, nog geen antwoord</string>
     <string name="setAsideHint">We zijn gestopt. De volgende invoer gaat door.</string>
     <string name="set_aside">Apart gezet</string>
     <string name="settings">Instellingen</string>
     <string name="shown">Scherm toont</string>
     <string name="tooOld">Deze app is te oud. Werk hem bij.</string>
+    <string name="twiceAsk">Misschien staat het er al. Nog eens opslaan?</string>
+    <string name="twiceHint">Dan staan er misschien twee.</string>
     <string name="typed">Getypt</string>
     <string name="typing">Het oude programma typt</string>
     <string name="typingYear">%1$s typt</string>
@@ -163,6 +172,7 @@
     <string name="waiting_on_phone">Wacht op deze telefoon (%1$s)</string>
     <string name="waits">Je invoer wacht.</string>
     <string name="windowProgram">Oud programma</string>
+    <string name="wordsElsewhere">Deze woorden waren niet voor deze winkel.</string>
     <string name="writeNow">Je kunt al schrijven.</string>
     <string name="wrote">%1$s schreef</string>
     <string name="yes">Ja</string>

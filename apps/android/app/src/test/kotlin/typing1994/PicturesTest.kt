@@ -8,6 +8,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -73,6 +74,14 @@ class PicturesTest(private val name: String, private val phone: String, private 
         for ((state, say) in listOf("refused" to Say.Refused, "unsure" to Say.Unsure, "set_aside" to Say.SetAside, "dropped" to Say.Dropped)) {
             go(state); fill(); tap(R.string.buttonSave); says(say); keep("10-$state"); again()
         }
+        // The words of a refused entry, taken up a second time.
+        go("refused"); fill(); tap(R.string.buttonSave); says(Say.Refused)
+        val refused = parts.phone.shown!!
+        go("saved"); tap(R.string.buttonChange); tap(R.string.buttonSave); says(Say.Saved)
+        rule.runOnUiThread { parts.phone.show(refused) }; says(Say.Refused)
+        tap(R.string.buttonChange); tap(R.string.buttonSave); tap(R.string.buttonSave); keep("10-twice")
+        assertEquals(listOf(null, true), listOf(parts.phone.shown, parts.phone.doubt))
+        tap(R.string.buttonTwice); says(Say.Saved); again()
         go("power", ""","stop_at":"address","stop_after":3"""); fill(); tap(R.string.buttonSave); says(Say.PowerCut); keep("11-power")
         go("saved"); says(Say.Saved); again()
 

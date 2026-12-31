@@ -26,6 +26,7 @@
     <string name="buttonSave">Αποθήκευση</string>
     <string name="buttonTheirs">Δική τους</string>
     <string name="buttonThere">Υπάρχει</string>
+    <string name="buttonTwice">Αποθήκευση ξανά</string>
     <string name="buttonUndo">Αναίρεση</string>
     <string name="buttonUse">Χρήση %1$s</string>
     <string name="cameraOff">Η εφαρμογή δεν μπορεί να χρησιμοποιήσει την κάμερα.</string>
@@ -71,6 +72,10 @@
     <string name="formCustomer">Νέος πελάτης</string>
     <string name="found">Περιέχει το αρχείο</string>
     <string name="full">Όλοι οι υπολογιστές είναι απασχολημένοι.</string>
+    <string name="goesAsk">Έξοδος από αυτό το μαγαζί;</string>
+    <string name="goesDraft">Αυτό που γράφετε τώρα θα διαγραφεί.</string>
+    <string name="goesRefused">Απορρίφθηκαν από το μαγαζί: %1$s. Θα διαγραφούν.</string>
+    <string name="goesUnknown">Στάλθηκαν, αλλά χωρίς απάντηση: %1$s. Αυτό το τηλέφωνο θα τις ξεχάσει.</string>
     <string name="hidden">Κρυφά στην οθόνη (%1$s)</string>
     <string name="idle">Έτοιμο</string>
     <string name="ifLost">Αν χαθεί το κινητό, χάνεται κι αυτό.</string>
@@ -81,6 +86,7 @@
     <string name="joinNameless">Ο κωδικός δεν λέει ποιο κατάστημα είναι. Συνδέσου μόνο αν ξέρεις ποιος τον έφτιαξε.</string>
     <string name="joinNew">Οι νέες εγγραφές πηγαίνουν από εδώ και πέρα στο άλλο κατάστημα.</string>
     <string name="joinedShop">Κατάστημα %1$s, με πρόσκληση</string>
+    <string name="keepDraft">Να μείνει αυτό που γράφω</string>
     <string name="keyboardLost">Η σύνδεση κόπηκε. Κοιτάξτε πρώτα την παλιά οθόνη.</string>
     <string name="keyboardNo">Αυτό το τηλέφωνο δεν μπορεί να γίνει πληκτρολόγιο.</string>
     <string name="keyboard_taken">Το πληκτρολόγιο χρησιμοποιείται</string>
@@ -136,11 +142,14 @@
     <string name="scanWrong">Αυτός ο αριθμός πλαισίου δεν βγαίνει σωστός. Σαρώστε τον ξανά.</string>
     <string name="sendLater">Αυτόματη αποστολή μόλις επανέλθει η σύνδεση.</string>
     <string name="sent">Έστειλε το κινητό</string>
+    <string name="sentNoAnswer">Στάλθηκε, δεν ήρθε απάντηση ακόμα</string>
     <string name="setAsideHint">Σταματήσαμε να προσπαθούμε. Συνεχίζει η επόμενη.</string>
     <string name="set_aside">Στην άκρη</string>
     <string name="settings">Ρυθμίσεις</string>
     <string name="shown">Δείχνει η οθόνη</string>
     <string name="tooOld">Η εφαρμογή είναι πολύ παλιά. Ενημερώστε την.</string>
+    <string name="twiceAsk">Ίσως υπάρχει ήδη. Να αποθηκευτεί ξανά;</string>
+    <string name="twiceHint">Τότε μπορεί να υπάρχει δύο φορές.</string>
     <string name="typed">Γράφτηκε</string>
     <string name="typing">Το παλιό πρόγραμμα πληκτρολογεί</string>
     <string name="typingYear">Το %1$s πληκτρολογεί</string>
@@ -163,6 +172,7 @@
     <string name="waiting_on_phone">Σε αναμονή στο κινητό (%1$s)</string>
     <string name="waits">Η εγγραφή σας περιμένει.</string>
     <string name="windowProgram">Παλιό πρόγραμμα</string>
+    <string name="wordsElsewhere">Αυτά δεν γράφτηκαν για αυτό το μαγαζί.</string>
     <string name="writeNow">Μπορείτε ήδη να γράψετε.</string>
     <string name="wrote">%1$s έγραψε</string>
     <string name="yes">Ναι</string>

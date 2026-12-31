@@ -30,6 +30,7 @@
     <string name="buttonSave">حفظ</string>
     <string name="buttonTheirs">اعتماد نسختهم</string>
     <string name="buttonThere">موجود</string>
+    <string name="buttonTwice">احفظه مرة أخرى</string>
     <string name="buttonUndo">تراجع</string>
     <string name="buttonUse">استخدام %1$s</string>
     <string name="cameraOff">لا يمكن لهذا التطبيق استخدام الكاميرا.</string>
@@ -75,6 +76,10 @@
     <string name="formCustomer">عميل جديد</string>
     <string name="found">يحتوي الملف</string>
     <string name="full">كل الحواسيب مشغولة.</string>
+    <string name="goesAsk">مغادرة هذا المتجر؟</string>
+    <string name="goesDraft">سيُحذف ما تكتبه الآن.</string>
+    <string name="goesRefused">رفضها المتجر: %1$s. ستُحذف.</string>
+    <string name="goesUnknown">أُرسلت لكن بلا رد: %1$s. سينساها هذا الهاتف.</string>
     <string name="hidden">مخفي على الشاشة (%1$s)</string>
     <string name="idle">جاهز</string>
     <string name="ifLost">إذا ضاع الهاتف ضاع هذا أيضًا.</string>
@@ -85,6 +90,7 @@
     <string name="joinNameless">لا يذكر الرمز أي متجر هو. انضم فقط إذا كنت تعرف من أنشأه.</string>
     <string name="joinNew">من الآن تذهب الإدخالات الجديدة إلى المتجر الآخر.</string>
     <string name="joinedShop">المتجر %1$s، بدعوة</string>
+    <string name="keepDraft">احتفظ بما أكتبه</string>
     <string name="keyboardLost">انقطع الاتصال. انظر إلى الشاشة القديمة أولًا.</string>
     <string name="keyboardNo">لا يمكن لهذا الهاتف أن يعمل كلوحة مفاتيح.</string>
     <string name="keyboard_taken">لوحة المفاتيح مشغولة</string>
@@ -144,11 +150,14 @@
     <string name="scanWrong">رقم الهيكل هذا غير صحيح. امسحه مرة أخرى.</string>
     <string name="sendLater">سيُرسل عند عودة الاتصال.</string>
     <string name="sent">أرسل الهاتف</string>
+    <string name="sentNoAnswer">أُرسل، ولا رد بعد</string>
     <string name="setAsideHint">توقفنا عن المحاولة. الإدخال التالي مستمر.</string>
     <string name="set_aside">وُضع جانبًا</string>
     <string name="settings">الإعدادات</string>
     <string name="shown">تُظهر الشاشة</string>
     <string name="tooOld">هذا التطبيق قديم جدًا. يرجى تحديثه.</string>
+    <string name="twiceAsk">ربما حُفظ من قبل. هل تحفظه مرة أخرى؟</string>
+    <string name="twiceHint">عندها قد يوجد مرتين.</string>
     <string name="typed">تمت الكتابة</string>
     <string name="typing">البرنامج القديم يكتب</string>
     <string name="typingYear">برنامج %1$s يكتب</string>
@@ -179,6 +188,7 @@
     <string name="waiting_on_phone">بانتظار الإرسال من هذا الهاتف (%1$s)</string>
     <string name="waits">إدخالك ينتظر.</string>
     <string name="windowProgram">البرنامج القديم</string>
+    <string name="wordsElsewhere">لم تُكتب هذه الكلمات لهذا المتجر.</string>
     <string name="writeNow">يمكنك الكتابة الآن.</string>
     <string name="wrote">كتب %1$s</string>
     <string name="yes">نعم</string>

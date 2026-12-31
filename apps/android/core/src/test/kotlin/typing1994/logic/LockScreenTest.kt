@@ -9,25 +9,27 @@ import typing1994.contract.*
 class LockScreenTest {
     private val add = Recorded.add
     private fun push(name: String) = pushed(Recorded.value("events/$name").toString())!!
+    private val entry = Mine(add.id, add.kind, checkNotNull(add.formId), checkNotNull(add.formVersion), send = checkNotNull(add.values))
+    private fun told(card: LockCard, e: LiveEvent) = next(card, e, entry)
     private val card = LockCard(add.id, JobState.Waiting, 1)
 
     @Test fun `a push of the contract moves the card`() {
-        val typing = next(card, push("job-typing"))!!
+        val typing = told(card, push("job-typing"))!!
         assertEquals(JobState.Typing, typing.state)
-        val saved = next(typing, push("job-saved"))!!
+        val saved = told(typing, push("job-saved"))!!
         assertNotNull(saved.receipt)
         assertEquals(true, saved.over)
     }
 
-    @Test fun same_message_twice() = assertNull(next(next(card, push("job-typing"))!!, push("job-typing")))
+    @Test fun same_message_twice() = assertNull(told(told(card, push("job-typing"))!!, push("job-typing")))
 
     @Test fun saved_after_undone_is_ignored() {
-        val undone = next(card, push("job-undone"))!!
-        assertNull(next(undone, push("job-saved")))
-        assertNull(next(undone, push("job-typing")))
+        val undone = told(card, push("job-undone"))!!
+        assertNull(told(undone, push("job-saved")))
+        assertNull(told(undone, push("job-typing")))
     }
 
-    @Test fun `a word about another entry changes nothing`() = assertNull(next(card.copy(jobId = "other"), push("job-typing")))
+    @Test fun `a word about another entry changes nothing`() = assertNull(told(card.copy(jobId = "other"), push("job-typing")))
 
     @Test fun `anything that is not the contract is no push`() {
         assertNull(pushed("{"))
@@ -43,6 +45,6 @@ class LockScreenTest {
         val now = Now(Link.Open, page = boxes)
         assertEquals(LockCard(add.id, JobState.Typing, 2, done = 1), next(card, now))
         // The app's own state can be older than a push. Then the card stays.
-        assertNull(next(next(card, push("job-undone"))!!, now))
+        assertNull(next(told(card, push("job-undone"))!!, now))
     }
 }

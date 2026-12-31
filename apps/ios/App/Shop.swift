@@ -20,14 +20,14 @@ import UIKit
     if settings.fresh { try? FileManager.default.removeItem(at: folder) }
     if settings.fresh || !UserDefaults.standard.bool(forKey: "begun") {
       // The Keychain outlives the app. A new install starts with nothing.
-      keeper.write(nil)
+      try? keeper.write([])
       UserDefaults.standard.set(true, forKey: "begun")
     }
     let storage: Storage
     do { storage = try Storage(folder.appending(path: "line.db")) } catch {
-      // Without a file the entries live only as long as the app. That happens when the phone is full, and Save then says so.
+      // Without a file nothing can be kept, so nothing is taken either: Save says that the phone is full, and the words stay in the form.
       Self.log.error("no storage")
-      storage = try! Storage(nil)
+      storage = .refusing()
     }
     let backend = settings.addresses.map { Backend($0) }
     station = Station(storage: storage, backend: backend, keeper: keeper, device: Device(folder.appending(path: "device")), connect: settings.connect)
@@ -53,6 +53,7 @@ import UIKit
     if !active { await station.look(false) }
     await sender?.stop()
     await station.begin()
+    await form.restore()
     // The app ended in the middle of a deletion: nothing of it stays on the lock screen.
     if station.shop == nil { await lock.forget() }
   }
@@ -77,6 +78,8 @@ import UIKit
   /// while the app sleeps, also when the signal is back only later.
   func away() async {
     active = false
+    // First the words in the form: the system may close the app at any moment from now on.
+    await form.hold()
     await station.look(false)
     guard station.waiting > 0, let sender, let outbox = station.outbox else { return }
     var task = UIBackgroundTaskIdentifier.invalid

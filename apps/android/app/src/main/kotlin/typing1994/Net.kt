@@ -13,6 +13,7 @@ import okhttp3.Callback
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import okhttp3.WebSocket
@@ -24,6 +25,17 @@ import typing1994.logic.Reply
 import typing1994.logic.Wire
 import typing1994.logic.Wires
 
+private val JSON = "application/json".toMediaType()
+
+/** OkHttp sends a request again by itself when the line breaks after it went out. An entry must not go out twice before the shop was asked about it. */
+private class Once(text: String) : RequestBody() {
+    private val whole = text.toRequestBody(JSON)
+    override fun contentType() = whole.contentType()
+    override fun contentLength() = whole.contentLength()
+    override fun writeTo(sink: okio.BufferedSink) = whole.writeTo(sink)
+    override fun isOneShot() = true
+}
+
 /** scope runs on the main thread, and so does everything that the socket says. */
 class Net(private val scope: CoroutineScope) : Http, Wires {
     // Following a redirect could carry the key of the shop to another server.
@@ -31,7 +43,7 @@ class Net(private val scope: CoroutineScope) : Http, Wires {
     private val sockets = client.newBuilder().callTimeout(0, TimeUnit.SECONDS).readTimeout(0, TimeUnit.SECONDS).build()
 
     override suspend fun call(method: String, url: String, headers: Map<String, String>, body: String?): Reply = suspendCancellableCoroutine { waiting ->
-        val request = Request.Builder().url(url).apply { headers.forEach { (name, value) -> header(name, value) } }.method(method, body?.toRequestBody(JSON)).build()
+        val request = Request.Builder().url(url).apply { headers.forEach { (name, value) -> header(name, value) } }.method(method, body?.let(::Once)).build()
         val call = client.newCall(request)
         waiting.invokeOnCancellation { call.cancel() }
         call.enqueue(object : Callback {
@@ -59,6 +71,4 @@ class Net(private val scope: CoroutineScope) : Http, Wires {
             override fun close() { if (!socket.close(1000, null)) socket.cancel() }
         }
     }
-
-    private companion object { val JSON = "application/json".toMediaType() }
 }

@@ -28,9 +28,10 @@ import Foundation
   /// Set while a new snapshot is on its way.
   private var cancelAsk: Cancel?
 
-  public init(shopId: String, seen: Bool = true, clock: Clock = .real, door: @escaping () async throws -> DoorAnswer, connect: @escaping (Door) -> any LiveSocket = { WebSocket($0) },
+  /// `known` = what the connection before knew of the same shop. Without it an old snapshot would bring old states back.
+  public init(shopId: String, known: Page? = nil, seen: Bool = true, clock: Clock = .real, door: @escaping () async throws -> DoorAnswer, connect: @escaping (Door) -> any LiveSocket = { WebSocket($0) },
               onPage: @escaping (Page) -> Void = { _ in }, onDoor: @escaping (DoorAnswer) -> Void = { _ in }, onError: @escaping (any Error) -> Void = { _ in }) {
-    page = Page(shopId: shopId)
+    page = known.flatMap { $0.shopId == shopId ? $0.reconnected() : nil } ?? Page(shopId: shopId)
     (self.shopId, self.seen, self.clock, self.door, self.connect, self.onPage, self.onDoor, self.onError) = (shopId, seen, clock, door, connect, onPage, onDoor, onError)
   }
 

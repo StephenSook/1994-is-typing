@@ -4,14 +4,22 @@ import Foundation
 import Observation
 
 @MainActor @Observable public final class FormModel {
-  public enum Trouble: Sendable, Equatable { case full, failed }
+  public enum Trouble: Sendable, Equatable { case full, failed, elsewhere }
 
   public let form: Form, program: Program, fields: [Field], reader: Reader, site: Site?
   public private(set) var values: Vals = [:]
   /// The record that is being changed. Without it the entry is a new one.
   public private(set) var row: RecordRow?
-  /// The shop where that record is.
-  @ObservationIgnored private var rowShop: String?
+  /// The shop where that record is, or where these words were written. nil when there was none.
+  @ObservationIgnored private(set) var wordsShop: String?
+  /// The refused entry whose words these were.
+  @ObservationIgnored private var replaces: String?
+  /// Set when these words were in an entry before. Then they may be in a book already.
+  @ObservationIgnored private var origin: Origin?
+  /// Save was tapped on words that may be in already. Only `saveTwice` goes on, another tap on Save is no yes.
+  public private(set) var doubt = false
+  /// True while the disk holds these words too.
+  @ObservationIgnored private var held = false
   /// The box that needs the person, after a tap on Save.
   public private(set) var ask: String?
   /// Save was tapped on a record where nothing is changed.
@@ -21,14 +29,18 @@ import Observation
   /// The entry whose answer is on the screen.
   public private(set) var shown: String?
   public var trouble: Trouble?
-  /// So many unsent entries would go away with the shop. The person is asked, and `lose` goes on.
-  public var wouldLose: Int?
-  @ObservationIgnored private var afterLosing: ((Int) async -> Void)?
+  /// This would go away with the shop. The person is asked, and `lose` goes on.
+  public var wouldLose: Leaving?
+  /// The shop knows the number of the entry on the screen. Its words under a new number can stand in the book twice, so the person is asked.
+  public var mayDouble = false
   @ObservationIgnored private let station: Station
   @ObservationIgnored private let now: () -> Date
   @ObservationIgnored private let numbers: JobNumbers
   @ObservationIgnored private var turn = 0
   @ObservationIgnored private var posting = false
+  /// Steps under way that take the words out of the form. A draft that is written in the middle of one would bring the words back later.
+  @ObservationIgnored private var taking = 0
+  @ObservationIgnored private var waits: [CheckedContinuation<Void, Never>] = []
 
   public init(_ station: Station, form: Form = .sccvCustomer, program: Program = .sccv, reader: Reader = .here(), site: Site? = nil, numbers: JobNumbers? = nil, now: @escaping () -> Date = Date.init) {
     (self.station, self.form, self.program, self.reader, self.site, self.now) = (station, form, program, reader, site, now)
@@ -36,11 +48,20 @@ import Observation
     fields = form.fields(for: .guest)
   }
 
+  /// What is in the form at this moment: nothing, the words of a new entry, or a change of a record. A record never goes into another shop.
+  public enum Writing: Sendable, Equatable { case nothing, words, change }
+  public var writing: Writing { row != nil ? .change : isEmpty ? .nothing : .words }
+  /// All that goes away with a shop.
+  public struct Leaving: Equatable, Sendable {
+    public internal(set) var stake: Stake, writing: Writing
+    var isNone: Bool { stake.isNone && writing == .nothing }
+    /// More than the person has seen.
+    func exceeds(_ agreed: Leaving) -> Bool { stake.exceeds(agreed.stake) || (writing != .nothing && writing != agreed.writing) }
+  }
   /// The question before a phone goes into another shop.
   public struct Invited: Equatable, Sendable {
     public let invitation: String
-    /// So many entries of the present shop were never sent and go with it.
-    public internal(set) var unsent: Int
+    public internal(set) var leaving: Leaving
   }
   public private(set) var invited: Invited?
   public private(set) var joining = false
@@ -59,13 +80,23 @@ import Observation
     var next = field.keys == .text ? raw : latinDigits(raw)
     if field.kind == .date { next = dateTyped(before: before, now: next, order: reader.order ?? .dmy) }
     if same(next, before), same(next, raw) { return }
+    // The first word tells the shop. When it is over, the words wait for the next one.
+    if isEmpty { wordsShop = station.link == .ended ? nil : station.shop?.shopId }
     values[field.key] = next
     if ask == field.key { ask = nil }
-    nothingChanged = false
+    (nothingChanged, doubt) = (false, false)
   }
 
-  public func save() async {
+  public func save() async { await save(sure: false) }
+  /// The person read that there may be two.
+  public func saveTwice() async {
+    if doubt { await save(sure: true) }
+  }
+  private func save(sure: Bool) async {
     if posting { return }
+    doubt = false
+    // These words were written for a shop that is over. The person says whether they come along, before they go anywhere.
+    if station.link == .ended, wordsShop != nil { return await openShop() }
     if let bad = fields.first(where: { checked($0)?.problems.isEmpty == false }) {
       (ask, asks) = (bad.key, asks + 1)
       return
@@ -84,13 +115,22 @@ import Observation
       return
     }
     var entry = Entry(id: numbers.save(), kind: row == nil ? .add : .edit, formId: form.id, formVersion: form.version, values: written, send: send, record: row, at: now())
-    entry.shopId = rowShop
+    (entry.shopId, entry.replaces) = (wordsShop, replaces)
+    if let origin {
+      let rest = station.mayBeIn(origin).filter { $0 != entry.id }
+      if !rest.isEmpty, !sure {
+        (doubt, asks) = (true, asks + 1)
+        return
+      }
+      (entry.kin, entry.heirs) = (origin.kin, rest + [entry.id])
+    }
     await post(entry)
   }
 
   private func post(_ entry: Entry) async {
     posting = true
-    defer { posting = false }
+    begin()
+    defer { posting = false; end() }
     trouble = nil
     do {
       try await station.post(entry)
@@ -98,39 +138,107 @@ import Observation
     } catch {
       // Not kept on this phone, so the form stays as it is and says so.
       station.onError(error)
-      if station.mine.contains(where: { $0.id == entry.id && $0.sameJob(entry) }) { gone(entry) } else { trouble = error is StorageError ? .full : .failed }
+      if station.mine.contains(where: { $0.id == entry.id && $0.sameJob(entry) }) { gone(entry) } else { trouble = error is StorageError ? .full : error as? Misuse == .anotherShop ? .elsewhere : .failed }
     }
   }
 
-  /// The entry is on its way. The form keeps nothing of it, so other words can never go under its number.
+  /// The entry is on its way, and the draft went away with the same write. The form keeps nothing of it, so other words can never go under its number.
   private func gone(_ entry: Entry) {
+    held = false
     fresh()
     shown = entry.id
   }
 
-  private func fresh(_ next: Vals = [:], row: RecordRow? = nil) {
+  private func begin() { taking += 1 }
+  private func end() {
+    taking -= 1
+    guard taking == 0 else { return }
+    for one in waits { one.resume() }
+    waits = []
+  }
+
+  private func fresh(_ next: Vals = [:], row: RecordRow? = nil, of shop: String? = nil) {
     numbers.start()
-    rowShop = row == nil ? nil : station.shop?.shopId
-    (values, self.row, shown, ask, nothingChanged, trouble) = (next, row, nil, nil, false, nil)
+    (values, self.row, shown, ask, nothingChanged, trouble, replaces, mayDouble) = (next, row, nil, nil, false, nil, nil, false)
+    (origin, doubt) = (nil, false)
+    wordsShop = isEmpty ? nil : shop ?? (station.link == .ended ? nil : station.shop?.shopId)
+    if held { Task { await hold() } }
+  }
+
+  /// Keeps what the person is writing, before the app leaves the screen. False = this phone has no room, and the form says so.
+  @discardableResult public func hold() async -> Bool {
+    while taking > 0 { await withCheckedContinuation { waits.append($0) } }
+    let draft = writing == .nothing ? nil : Draft(values: values, record: row, replaces: replaces, shopId: wordsShop, origin: origin)
+    if draft == nil, !held { return true }
+    do {
+      try await station.hold(draft)
+      held = draft != nil
+      return true
+    } catch {
+      station.onError(error)
+      trouble = .full
+      return false
+    }
+  }
+  /// The words from before the app was closed, in the shop where they were written.
+  public func restore() async {
+    guard let draft = await station.draft(), isEmpty, shown == nil else { return }
+    (values, row, wordsShop, replaces, origin, held) = (draft.values, draft.record, draft.shopId, draft.replaces, draft.origin, true)
   }
 
   public func useExample() {
     turn += 1
     fresh(Example.values(form, fields, turn: turn, reader))
   }
-  public func another() { fresh() }
-  /// The words of the entry again, for a new try. A change stays a change of the same record in the version that the person saw.
+  /// Back to the form. Words that were not saved yet are still in it.
+  public func another() { if shown != nil, !isEmpty { (shown, trouble, mayDouble) = (nil, nil, false) } else { fresh() } }
+  /// The words of an entry that is surely not in the book, for a new try. A change stays a change of the same record in the version that
+  /// the person saw. The refused one makes room when the new one is kept.
   public func changeIt() {
     guard let entry, entry.mayChange else { return }
-    fresh((entry.record?.values ?? [:]).merging(entry.values) { $1 }, row: entry.record)
-    if entry.kind == .edit { rowShop = entry.shopId }
+    // Nobody can say any more whether this one is in. Its words can go into the next shop, and its number goes with them, so Save asks.
+    let unknown = station.link == .ended && entry.kind == .add && station.said(entry.id).status.name == .unsure
+    guard unknown || station.isSurelyOver(entry.id) else { return }
+    fresh((entry.record?.values ?? [:]).merging(entry.values) { $1 }, row: entry.record, of: entry.kind == .edit ? entry.shopId : nil)
+    if unknown { origin = Origin(kin: entry.origin.kin, heirs: station.mayBeIn(entry.origin)); return }
+    replaces = entry.id
+    // This one is surely not in, and it goes off the list when the next one is kept.
+    let (kin, heirs) = (entry.origin.kin, entry.origin.heirs.filter { $0 != entry.id })
+    origin = Origin(kin: kin, heirs: station.mayBeIn(Origin(kin: kin, heirs: heirs)))
   }
-  public func open(_ row: RecordRow) { fresh(row.values, row: row) }
-  /// A new number for the same words. The first try is over and will not be typed any more.
+  /// Not into another shop than the one where it was found.
+  public func open(_ found: Found) {
+    guard found.shopId == station.shop?.shopId else { trouble = .elsewhere; return }
+    fresh(found.row.values, row: found.row, of: found.shopId)
+  }
+  /// The same words under a new number. The shop is asked first. When it knows the number, the person has to say that they want it twice.
   public func tryAgain() async {
-    guard var entry, entry.mayChange else { return }
+    guard let entry, entry.mayChange else { return }
+    await run {
+      if try await self.station.isThere(entry.id) {
+        // The answer can have settled it. Then there is nothing to try again.
+        if self.shown == entry.id, [.unsure, .set_aside].contains(self.station.said(entry.id).status.name) { self.mayDouble = true }
+      } else if self.others(entry).isEmpty { await self.again(entry) } else if self.shown == entry.id {
+        // The shop does not know this number, but the same words went out under another one too.
+        self.mayDouble = true
+      }
+    }
+  }
+  /// The person saw the warning.
+  public func typeTwice(_ id: String) async {
+    guard let entry, entry.id == id, entry.mayChange, [.unsure, .set_aside].contains(station.said(id).status.name) else { return }
+    mayDouble = false
+    await again(entry)
+  }
+  /// The other numbers under which the words of this entry may be in.
+  private func others(_ entry: Entry) -> [String] { station.mayBeIn(entry.origin).filter { $0 != entry.id } }
+  private func again(_ entry: Entry) async {
+    guard shown == entry.id else { return }
+    let kin = entry.origin.kin, rest = station.mayBeIn(entry.origin)
+    var entry = entry
     numbers.start()
-    (entry.id, entry.noted, entry.last, entry.lastAt, entry.at) = (numbers.save(), nil, nil, nil, now())
+    (entry.id, entry.noted, entry.last, entry.lastAt, entry.at, entry.replaces, entry.over) = (numbers.save(), nil, nil, nil, now(), nil, nil)
+    (entry.kin, entry.heirs) = (kin, rest + [entry.id])
     await post(entry)
   }
   /// Opens one entry of this phone again, with its answer.
@@ -155,54 +263,74 @@ import Observation
     guard let entry else { return }
     await run { self.shown = try await self.station.undo(preview, of: entry) }
   }
-  /// A shop of one's own. When unsent entries would be lost, nothing happens until the person has seen how many.
-  public func openShop(losing agreed: Int = 0) async {
-    await run(asking: { [weak self] in await self?.openShop(losing: $0) }) {
-      try await self.station.openGuestShop(losing: agreed)
-      // A record of the shop before is not in the new one.
-      if self.row != nil, self.rowShop != self.station.shop?.shopId { self.fresh() }
+  /// A shop of one's own. When something of the shop before would go away, nothing happens until the person has seen what.
+  public func openShop() async { await openShop(agreed: nil, taking: true) }
+  private func openShop(agreed: Leaving?, taking: Bool) async {
+    begin()
+    defer { end() }
+    await run {
+      do {
+        guard self.station.link == .ended else { return try await self.station.openGuestShop() }
+        // Words that belong to no shop yet go along by themselves.
+        let now = Leaving(stake: try await self.station.atStake(), writing: self.wordsShop == nil ? .nothing : self.writing)
+        if agreed.map(now.exceeds) ?? !now.isNone { self.wouldLose = now; return }
+        let takes = taking && self.row == nil
+        try await self.station.hold(takes && !self.isEmpty ? Draft(values: self.values, record: nil, replaces: self.replaces, shopId: self.wordsShop, origin: self.origin) : nil)
+        self.held = takes && !self.isEmpty
+        try await self.station.openGuestShop(losing: now.stake, takesDraft: takes)
+        if !takes { self.fresh() } else if !self.isEmpty { self.wordsShop = self.station.shop?.shopId }
+      } catch let more as WouldLose { self.wouldLose = Leaving(stake: more.stake, writing: self.writing) }
     }
+  }
+  /// The person has seen what goes. `taking` = the words in the form come along.
+  public func lose(_ agreed: Leaving, taking: Bool = false) async {
+    wouldLose = nil
+    await openShop(agreed: agreed, taking: taking)
   }
   /// An invitation that was read, from a scan, from typed letters or later from a link. This is the only way in, and it uses nothing:
   /// no call goes out and nothing changes before the person says yes to a question that stays as it was asked.
   public func invite(_ invitation: String) async {
     guard invited == nil else { return }
-    let unsent = await station.atStake()
-    guard invited == nil else { return }
-    (trouble, invited) = (nil, Invited(invitation: invitation, unsent: unsent))
+    await run {
+      let stake = try await self.station.atStake()
+      if self.invited == nil { self.invited = Invited(invitation: invitation, leaving: Leaving(stake: stake, writing: self.writing)) }
+    }
   }
   public func accept() async {
     guard let asked = invited, !joining else { return }
     joining = true
-    defer { joining = false }
+    begin()
+    defer { joining = false; end() }
     await run {
+      if self.writing != .nothing, self.writing != asked.leaving.writing { self.invited?.leaving.writing = self.writing; return }
       do {
-        try await self.station.join(asked.invitation, losing: asked.unsent)
-        self.invited = nil
+        try await self.station.join(asked.invitation, losing: asked.leaving.stake)
+        // The change of shop took the draft off the disk too.
+        (self.invited, self.held) = (nil, false)
         self.fresh()
-      } catch let more as WouldLose { self.invited?.unsent = more.entries }
+      } catch let more as WouldLose { self.invited?.leaving.stake = more.stake }
     }
   }
   public func decline() {
     if !joining { (invited, trouble) = (nil, nil) }
   }
-  public func lose() {
-    guard let count = wouldLose, let go = afterLosing else { return }
-    (wouldLose, afterLosing) = (nil, nil)
-    Task { await go(count) }
+  /// What goes with "delete everything". nil when it cannot be counted, and then nothing is deleted.
+  public func leaving() async -> Leaving? {
+    var now: Leaving?
+    await run { now = Leaving(stake: try await self.station.everything(), writing: self.writing) }
+    return now
   }
-  private func run(asking again: @escaping (Int) async -> Void, _ work: () async throws -> Void) async {
+  /// Everything is deleted, so the form holds nothing either. False = more would go than the person has seen, or it did not work.
+  @discardableResult public func deleteEverything(losing agreed: Leaving? = nil) async -> Bool {
+    begin()
+    defer { end() }
     await run {
-      do { try await work() } catch let would as WouldLose { (wouldLose, afterLosing) = (would.entries, again) }
-    }
-  }
-  /// Everything is deleted, so the form holds nothing either.
-  public func deleteEverything() async {
-    await run {
-      try await self.station.deleteEverything()
-      self.invited = nil
+      if let agreed, self.writing != .nothing, self.writing != agreed.writing { throw WouldLose(stake: Stake()) }
+      try await self.station.deleteEverything(losing: agreed?.stake)
+      (self.invited, self.held) = (nil, false)
       self.fresh()
     }
+    return trouble == nil
   }
 
   /// Runs something that needs the old computer. When it fails the app says so, once, in words.

@@ -23,7 +23,8 @@ private const val LOST_AFTER = 45_000L
 internal fun protocols(door: DoorAnswer) = listOf("lambda-microvms", "lambda-microvms.authentication.${door.token}", "lambda-microvms.port.${door.port}")
 
 class Live(
-    private val shopId: String,
+    /** What this phone knows already, also from before a new connection or a restart. Nothing older comes back with this one. */
+    known: Page,
     private val scope: CoroutineScope,
     private val door: suspend () -> DoorAnswer,
     private val wires: Wires,
@@ -34,7 +35,8 @@ class Live(
     private val onDoor: (DoorAnswer) -> Unit = {},
     private val onError: (Exception) -> Unit = {},
 ) {
-    var page = Page(shopId); private set
+    private val shopId = known.shopId
+    var page = known; private set
     var badMessages = 0; private set
     private var wire: Wire? = null
     private var closed = false

@@ -31,8 +31,10 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import typing1994.logic.Found
 import typing1994.logic.Link
 import typing1994.logic.Say
+import typing1994.logic.Stake
 import typing1994.logic.Step
 
 private const val WHO = "Zebulon Quartermain"
@@ -100,8 +102,10 @@ class WayTest {
 
     @Test fun `an entry of an older app without such a box comes back into the form on Try again`() {
         open()
-        val old = typing1994.logic.Mine("7f1c1f0e-3f5c-4d7a-9a43-0c5a3f1f0a09", typing1994.contract.JobKind.Add, "customer", 1, mapOf("name" to WHO), mapOf("name" to "ZEBULON QUARTERMAIN"))
-        rule.runOnUiThread { parts.phone.tryAgain(old) }
+        val old = typing1994.logic.Mine("7f1c1f0e-3f5c-4d7a-9a43-0c5a3f1f0a09", typing1994.contract.JobKind.Add, "customer", 1, mapOf("name" to WHO), mapOf("name" to "ZEBULON QUARTERMAIN"), shopId = now.shopId)
+        typing1994.logic.Session(parts.db, shop.safe, System::currentTimeMillis, parts.db::store) { "x" }.remember(old)
+        rule.runOnUiThread { parts.line.look(); parts.phone.show(old.id); parts.phone.tryAgain(old) }
+        rule.until("the shop does not know it, ${parts.phone.trouble} ${shop.asked()}") { parts.phone.ask.key != null }
         assertNull(parts.phone.shown)
         assertEquals("postcode", parts.phone.ask.key)
         assertEquals(WHO, parts.phone.draft.values["name"])
@@ -119,7 +123,7 @@ class WayTest {
 
     @Test fun `an answer that gets lost or cannot be read does not make a second record`() {
         open()
-        for ((net, asks) in listOf("unclear" to "/add_job", "garbled" to "/read_job")) {
+        for (net in listOf("unclear", "garbled")) {
             shop.set("""{"reset":true,"net":"$net"}""")
             val before = shop.jobs().size
             person(WHO)
@@ -129,7 +133,7 @@ class WayTest {
             says(Say.Saved)
             rule.until("nothing waits") { now.waiting == 0 }
             assertEquals(net, before + 1, shop.jobs().size)
-            assertTrue("$net: ${shop.asked()}", shop.asked().filter { it.startsWith("/rest") }.last().endsWith(asks))
+            assertEquals("$net: ${shop.asked()}", 1, shop.asked().count { it.endsWith("/add_job") })
             tap(R.string.buttonAnother)
         }
     }
@@ -215,7 +219,7 @@ class WayTest {
         for (table in listOf("line", "failed", "used", "kept")) assertEquals(table, 0, rows(table))
         for (words in listOf(WHO, old, shopId, credential)) assertFalse(words, onPhone(words))
         assertNull("the key in the safe", shop.safe.key)
-        now.run { assertTrue(answers.isEmpty() && failed.isEmpty() && page == null && waiting == 0 && unsent == 0 && shopName == null) }
+        now.run { assertTrue(answers.isEmpty() && failed.isEmpty() && page == null && waiting == 0 && stake == Stake() && shopName == null) }
         parts.phone.let { assertTrue(it.draft.isEmpty && it.shown == null && it.unused == null) }
         assertEquals(0, shade.activeNotifications.size)
         assertNull("the service of the lock screen", shadowOf(app).nextStartedService.takeIf { parts.following })
@@ -241,11 +245,11 @@ class WayTest {
             tap(R.string.buttonSave)
             rule.until("it is on its way") { shop.asked().any { it.endsWith("/add_job") } }
             assertTrue(onPhone(WHO))
-            later { parts.deleteEverything() }
+            later { parts.deleteEverything(parts.phone.everything()!!) }
             shop.set("""{"net":"$answer"}""")
             val end = System.nanoTime() + 1_500_000_000L
             rule.until("a while") { System.nanoTime() > end }
-            if (answer == "down") { shop.set("""{"net":"good"}"""); later { parts.deleteEverything() }; rule.until("asked again") { now.mine.isEmpty() } }
+            if (answer == "down") { shop.set("""{"net":"good"}"""); later { parts.deleteEverything(parts.phone.everything()!!) }; rule.until("asked again") { now.mine.isEmpty() } }
             rule.until("the way back is over: $answer") { !onPhone(WHO) }
             assertTrue(answer, now.mine.isEmpty())
             val app = rule.activity.applicationContext
@@ -261,9 +265,9 @@ class WayTest {
         tap(R.string.buttonSave)
         says(Say.WaitingOnPhone)
         val first = parts.db.get("shop")
-        assertEquals(1, now.unsent)
+        assertEquals(1, now.stake!!.let { it.never + it.unknown })
         shop.set("""{"net":"good"}""")
-        later { parts.line.join("invitation-of-another-shop", false) }
+        later { parts.phone.join("invitation-of-another-shop", false, parts.phone.leaving()!!) }
         rule.until("the other shop") { parts.db.get("shop") != first && parts.db.get("shop") != null }
         rule.runOnUiThread { parts.line.setOnline(true) }
         open()
@@ -309,10 +313,16 @@ class WayTest {
         open()
         val seen = typing1994.contract.RecordRow(41, parts.form.id, "7", 3, "a".repeat(64), mapOf("name" to "OLD NAME", "city" to "CAMPINAS"), "c".repeat(64))
         rule.runOnUiThread {
-            parts.phone.open(seen); parts.phone.change("name", WHO)
-            shop.set("""{"net":"down"}""")
+            parts.phone.open(Found(seen, now.shopId!!)); parts.phone.change("name", WHO)
+            shop.set("""{"net":"refuse"}""")
             assertTrue(parts.phone.save(Words(rule.activity).reader))
             val entry = now.mine.single { it.id == parts.phone.shown }
+            parts.phone.changeIt(entry)
+            assertEquals("it can still be typed in, so its words are not used twice", entry.id, parts.phone.shown)
+        }
+        rule.until("refused") { now.mine.single().id in now.failed }
+        rule.runOnUiThread {
+            val entry = now.mine.single()
             parts.phone.changeIt(entry)
             // At once and without the network, and with the version that the person had seen.
             assertNull(parts.phone.shown)
@@ -325,7 +335,7 @@ class WayTest {
             assertEquals(typing1994.contract.EditsRow("7", 3, "a".repeat(64)), next.row)
             // Taking back an entry is no entry that could go out once more.
             parts.phone.tryAgain(next.copy(kind = typing1994.contract.JobKind.Undo, row = null))
-            assertEquals(2, now.mine.size)
+            assertEquals("the refused one made room", 1, now.mine.size)
         }
     }
 
@@ -393,7 +403,7 @@ class WayTest {
         rule.onNodeWithText(word(R.string.back)).performClick()
         rule.waitForIdle()
         assertEquals(before, parts.db.get("shop"))
-        assertEquals(1, now.unsent)
+        assertEquals(1, now.stake!!.never)
         assertTrue(onPhone(WHO))
         assertEquals(0, joins())
 
@@ -436,13 +446,20 @@ class WayTest {
         person(WHO)
         tap(R.string.buttonSave)
         says(Say.WaitingOnPhone)
+        // One that was refused before is still here too.
+        parts.db.store(now.shopId!!).refuse("7f1c1f0e-3f5c-4d7a-9a43-0c5a3f1f0a08", "{}", "23514")
         shop.set("""{"net":"good","door":"ended","cut":true}""")
         rule.runOnUiThread { parts.line.setOnline(true) }
         rule.until("ended") { now.link == Link.Ended }
         rule.runOnUiThread { parts.phone.another() }
-        if (now.unsent > 0) rule.onNodeWithText(word(R.string.leaveUnsent, now.unsent)).assertIsDisplayed()
         shop.set("""{"door":"aws"}""")
+        val goes = parts.phone.leaving()!!
+        assertEquals(1, goes.stake.refused)
+        val before = now.shopId
         tap(R.string.buttonReload)
+        for (line in Words(rule.activity).goes(goes)) rule.onNodeWithText(line).assertIsDisplayed()
+        assertEquals("nothing goes before the second tap", before, now.shopId)
+        tap(R.string.buttonDelete)
         open()
         assertEquals(0, now.waiting)
     }
