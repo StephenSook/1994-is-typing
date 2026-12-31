@@ -150,7 +150,7 @@ test('without an address the page says so and keeps what is written', async ({ p
 
 // Chromium without a window draws with the processor here and on a hosted runner. That is the slow computer this is about.
 for (const [name, hidden] of [['says so', false], ['hides it', true]] as const) {
-  test(`a computer without a graphics chip is not held up by the room, when its browser ${name}`, async ({ page, shop, browserName }) => {
+  test(`a computer without a graphics chip is not held up by the room, when its browser ${name}`, { tag: '@alone' }, async ({ page, shop, browserName }) => {
     test.skip(browserName !== 'chromium', 'only Chromium can slow the processor down');
     await page.setViewportSize({ width: 1440, height: 900 });
     await (await page.context().newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: process.env.CI ? 1 : 4 }); // a hosted runner is a slow computer already
