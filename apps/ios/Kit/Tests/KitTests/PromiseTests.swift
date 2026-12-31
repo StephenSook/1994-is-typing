@@ -437,6 +437,30 @@ import Testing
     await form.save()
     #expect(form.doubt && two.sent().count == 2)
   }
+  @Test func words_of_an_unknown_entry_go_into_the_next_shop_only_with_a_question() async throws {
+    let two = try Two(), (form, first) = try await two.open()
+    await until { two.said(first) == .waiting }
+    // While the shop is open it is asked, and the words stay where they are.
+    form.changeIt()
+    #expect(form.shown == first)
+    two.instead["door"] = { _ in (Data(), 404) }
+    await two.station.again()
+    await until { two.station.link == .ended }
+    two.instead["door"] = nil
+    two.world.guest = two.other
+    form.changeIt()
+    #expect(form.shown == nil && form.values["name"] == "Maria")
+    await form.save()
+    #expect(form.doubt && form.wouldLose == nil)
+    await form.openShop()
+    // The shop had taken this entry, so nothing of the phone is lost with the old shop.
+    #expect(form.wouldLose == nil)
+    #expect(two.station.shop?.shopId == two.other.shopId && form.values["name"] == "Maria")
+    await form.save()
+    #expect(form.doubt && two.sent().count == 1)
+    await form.saveTwice()
+    await until { two.sent().count == 2 }
+  }
   @Test func one_wish_is_one_job_also_with_two_taps_and_after_it_was_done() async throws {
     let two = try Two(), (_, id) = try await two.open()
     await until { two.station.waiting == 0 }

@@ -80,7 +80,7 @@ struct AnswerView: View {
     case .conflict: pair((Words.buttonTheirs, { form.another() }), (Words.buttonMine, { Task { await form.keepMine() } }), mainLast: true)
     case .unsure where station.link == .ended:
       main(Words.openShop) { Task { await form.openShop() } }
-      second(Words.buttonAnother) { form.another() }
+      if entry.kind == .add { second(Words.buttonNewShop) { form.changeIt() } } else { second(Words.buttonAnother) { form.another() } }
     // The same number asks again. A new one could type the entry twice.
     case .unsure where said.asks: pair((Words.buttonAnother, { form.another() }), (Words.buttonRetry, { Task { await form.ask() } }), mainLast: true)
     case .unsure:

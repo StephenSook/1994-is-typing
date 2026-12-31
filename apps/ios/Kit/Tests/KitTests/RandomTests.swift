@@ -578,10 +578,12 @@ import Testing
     await form.show(entry.id)
     let status = station.said(entry.id).status.name
     say("goes on with \(entry.send["name"] ?? "") \(status)")
-    if [.refused, .dropped].contains(status), form.entry?.mayChange == true, wishes[entry.id] != nil {
+    // Nobody can be asked any more, and the words go into the next shop.
+    let goesOn = status == .unsure && station.link == .ended && entry.kind == .add
+    if goesOn || [.refused, .dropped].contains(status), form.entry?.mayChange == true, wishes[entry.id] != nil {
       form.changeIt()
       guard form.shown == nil else { return }
-      replacing = entry.id
+      if goesOn { saw("unknown words went along") } else { replacing = entry.id }
       let edit = form.row != nil
       // The person changes the words, or saves the same ones once more. Those can be in the book already.
       if dice.chance(50), let name = entry.send["name"], form.values["name"] == name {

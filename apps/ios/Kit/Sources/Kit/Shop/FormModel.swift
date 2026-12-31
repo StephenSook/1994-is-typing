@@ -195,8 +195,12 @@ import Observation
   /// The words of an entry that is surely not in the book, for a new try. A change stays a change of the same record in the version that
   /// the person saw. The refused one makes room when the new one is kept.
   public func changeIt() {
-    guard let entry, entry.mayChange, station.isSurelyOver(entry.id) else { return }
+    guard let entry, entry.mayChange else { return }
+    // Nobody can say any more whether this one is in. Its words can go into the next shop, and its number goes with them, so Save asks.
+    let unknown = station.link == .ended && entry.kind == .add && station.said(entry.id).status.name == .unsure
+    guard unknown || station.isSurelyOver(entry.id) else { return }
     fresh((entry.record?.values ?? [:]).merging(entry.values) { $1 }, row: entry.record, of: entry.kind == .edit ? entry.shopId : nil)
+    if unknown { origin = Origin(kin: entry.origin.kin, heirs: station.mayBeIn(entry.origin)); return }
     replaces = entry.id
     // This one is surely not in, and it goes off the list when the next one is kept.
     let (kin, heirs) = (entry.origin.kin, entry.origin.heirs.filter { $0 != entry.id })
