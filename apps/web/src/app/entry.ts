@@ -7,6 +7,8 @@ export interface Draft {
   values: Vals;
   /** The record that is being changed. Without it the entry is a new one. */
   row?: RecordRow;
+  /** The shop where that record was read. */
+  shopId?: string;
   /** Boxes that were filled from a message and need a look. */
   unsure: readonly string[];
 }
@@ -40,6 +42,7 @@ export function ready(draft: Draft, form: Form, fields: readonly Field[], checks
   return {
     entry: {
       id, kind: row ? 'edit' : 'add', formId: form.id, formVersion: form.version, values, send,
+      ...(draft.shopId && { shopId: draft.shopId }),
       ...(row && { row: { key: row.key, rowVersion: row.rowVersion, seenHash: row.hash } }),
     },
   };

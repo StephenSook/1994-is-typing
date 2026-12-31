@@ -95,6 +95,7 @@ export default {
     buttonAnother: "Nog een",
     buttonChange: "Wijzigen",
     buttonRetry: "Opnieuw",
+    buttonNewShop: "In de nieuwe winkel",
     buttonMine: "Mijn versie",
     buttonTheirs: "Hun versie",
     buttonThere: "Staat er",

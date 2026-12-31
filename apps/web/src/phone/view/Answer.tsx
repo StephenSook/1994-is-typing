@@ -51,7 +51,8 @@ export function Answer({ phone }: { phone: PhoneModel }) {
 
       {(key === 'saved' || key === 'undone' || key === 'read_back' || key === 'saved_in_browser' || (sample && key !== 'typing')) && next}
       {sample && key === 'typing' && next}
-      {!sample && (key === 'refused' || key === 'dropped') && button(t('buttonChange'), phone.changeIt, true)}
+      {!sample && key === 'dropped' && phone.ended && button(t('buttonNewShop'), phone.intoNewShop, true)}
+      {!sample && (key === 'refused' || (key === 'dropped' && !phone.ended)) && button(t('buttonChange'), phone.changeIt, true)}
       {!sample && key === 'set_aside' && button(t('buttonRetry'), phone.tryAgain, true)}
       {!sample && key === 'conflict' && <div className="answer-pair">{button(t('buttonTheirs'), phone.another)}{button(t('buttonMine'), phone.keepMine, true)}</div>}
       {!sample && key === 'unsure' && !entry.noted && <div className="answer-pair">{button(t('buttonMissing'), () => phone.note('missing'))}{button(t('buttonThere'), () => phone.note('there'))}</div>}

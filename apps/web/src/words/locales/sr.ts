@@ -97,6 +97,7 @@ export default {
     buttonAnother: "Додај још",
     buttonChange: "Измени",
     buttonRetry: "Покушај опет",
+    buttonNewShop: "Стави у нову радњу",
     buttonMine: "Задржи мој",
     buttonTheirs: "Задржи њихов",
     buttonThere: "Ту је",

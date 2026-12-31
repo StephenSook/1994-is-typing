@@ -95,6 +95,7 @@ export default {
     buttonAnother: "Νέα εγγραφή",
     buttonChange: "Αλλαγή",
     buttonRetry: "Ξανά",
+    buttonNewShop: "Βάλ' το στο νέο μαγαζί",
     buttonMine: "Δική μου",
     buttonTheirs: "Δική τους",
     buttonThere: "Υπάρχει",

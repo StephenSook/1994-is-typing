@@ -95,6 +95,7 @@ export default {
     buttonAnother: "Yeni kayıt",
     buttonChange: "Değiştir",
     buttonRetry: "Tekrar dene",
+    buttonNewShop: "Yeni dükkâna koy",
     buttonMine: "Benimki",
     buttonTheirs: "Diğeri",
     buttonThere: "Orada",

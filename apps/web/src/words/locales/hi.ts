@@ -95,6 +95,7 @@ export default {
     buttonAnother: "एक और जोड़ें",
     buttonChange: "बदलें",
     buttonRetry: "फिर कोशिश करें",
+    buttonNewShop: "नई दुकान में डालें",
     buttonMine: "मेरा रखें",
     buttonTheirs: "उनका रखें",
     buttonThere: "दिख रहा है",

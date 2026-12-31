@@ -95,6 +95,7 @@ export default {
     buttonAnother: "Още един",
     buttonChange: "Промяна",
     buttonRetry: "Опитай пак",
+    buttonNewShop: "Добави в новия магазин",
     buttonMine: "Моят запис",
     buttonTheirs: "Техният запис",
     buttonThere: "Там е",

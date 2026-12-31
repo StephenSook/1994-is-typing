@@ -99,6 +99,7 @@ export default {
     buttonAnother: "Přidat další",
     buttonChange: "Změnit",
     buttonRetry: "Zkusit znovu",
+    buttonNewShop: "Zapsat do nového obchodu",
     buttonMine: "Nechat můj",
     buttonTheirs: "Nechat jejich",
     buttonThere: "Je tam",

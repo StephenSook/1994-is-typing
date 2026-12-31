@@ -1,4 +1,4 @@
-import { screen as page, within } from '@testing-library/react';
+import { act, screen as page, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, it, vi } from 'vitest';
 import { statusOf } from '../../src/app/usePhone';
@@ -6,6 +6,7 @@ import { customer, sccv } from '../../src/app/programs/sccv';
 import { box, job, receiptFor, screen } from '../../src/draft-assets/recorded';
 import { fourChecks } from '../../src/phone/view/checks';
 import { replaceAt, twinOf } from '../../src/phone/view/letters';
+import type { Mine } from '../../src/session';
 import { loadWords } from '../../src/words';
 import { plain } from '../look/see';
 import { ID, maria, mine, openPage } from './open-page';
@@ -187,4 +188,41 @@ it('of an old record only the changed boxes go out', async () => {
   await user.click(page.getByRole('button', { name: 'Save' }));
   expect(line.send.mock.calls[0]![0]).toMatchObject({ kind: 'edit', send: { address: '2 WAY' }, row: { key: '923', rowVersion: 1 } });
   expect(Object.keys((line.send.mock.calls[0]![0] as { send: object }).send)).toEqual(['address']);
+});
+
+it('a change for a shop that ended is not typed in, and a tap makes it a new entry for the new shop', async () => {
+  const [a, b] = ['5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e01', '5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e02'];
+  const row = { rev: 1, formId: customer.id, key: '923', rowVersion: 1, hash: 'a'.repeat(64), copy: 'a'.repeat(64), values: { name: 'SAMPLE, ANN', address: '1 WAY' } };
+  const { line, store } = await openPage({ now: { shopId: a }, line: { find: vi.fn(async () => [row]) } });
+  await user.click(page.getByRole('button', { name: 'More' }));
+  await user.click(page.getByRole('button', { name: 'Find a record' }));
+  await user.keyboard('ann{Enter}');
+  await user.click(await page.findByRole('button', { name: /SAMPLE, ANN/ }));
+  await user.clear(field('Address'));
+  await user.type(field('Address'), '2 Way');
+  // The shop ends and the next one opens while the form is still open.
+  await act(async () => store.set({ shopId: b }));
+  await user.click(page.getByRole('button', { name: 'Save' }));
+  expect(line.send.mock.calls[0]![0]).toMatchObject({ kind: 'edit', shopId: a });
+  expect(answer().getByRole('status')).toRead(/^Not typed in.*This copy of the shop has ended/);
+  await user.click(page.getByRole('button', { name: 'Put it in the new shop' }));
+  expect(field('Address')).toHold('2 Way');
+  await user.type(field('Name'), 'Ann');
+  await user.click(page.getByRole('button', { name: 'Save' }));
+  const sent = line.send.mock.calls[1]![0] as Mine;
+  expect(sent).toMatchObject({ kind: 'add', shopId: b, send: { name: 'ANN', address: '2 WAY' } });
+  expect(sent.row).toBeUndefined();
+});
+
+it('after the end of the shop a tap opens the next one, and nothing goes by itself', async () => {
+  const shopId = '5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e01';
+  const { line, session } = await openPage({ now: { link: 'ended', shop: false, shopId }, on: false });
+  await user.type(field('Name'), 'Ann');
+  await user.click(page.getByRole('button', { name: 'Save' }));
+  expect(session.mine()[0]).toMatchObject({ kind: 'add', shopId });
+  expect(answer().getByRole('status')).toRead(/^Not typed in/);
+  await user.click(page.getByRole('button', { name: 'Put it in the new shop' }));
+  expect(line.again).toHaveBeenCalledTimes(1);
+  expect(line.send).toHaveBeenCalledTimes(1);
+  expect(field('Name')).toHold('Ann');
 });

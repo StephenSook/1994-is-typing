@@ -95,6 +95,7 @@ export default {
     buttonAnother: "افزودن مورد",
     buttonChange: "تغییر",
     buttonRetry: "تلاش دوباره",
+    buttonNewShop: "گذاشتن در مغازه جدید",
     buttonMine: "نسخه من",
     buttonTheirs: "نسخه آن‌ها",
     buttonThere: "هست",

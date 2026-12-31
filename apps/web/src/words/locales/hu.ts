@@ -95,6 +95,7 @@ export default {
     buttonAnother: "Új bejegyzés",
     buttonChange: "Módosítás",
     buttonRetry: "Újra",
+    buttonNewShop: "Beírás az új boltba",
     buttonMine: "Saját marad",
     buttonTheirs: "Másik marad",
     buttonThere: "Ott van",

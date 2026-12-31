@@ -97,6 +97,7 @@ export default {
     buttonAnother: "עוד רשומה",
     buttonChange: "לשנות",
     buttonRetry: "ניסיון חוזר",
+    buttonNewShop: "להכניס לחנות החדשה",
     buttonMine: "לשמור את שלי",
     buttonTheirs: "לשמור את שלהם",
     buttonThere: "מופיע",

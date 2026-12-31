@@ -16,6 +16,10 @@ export function addresses(env: Record<string, unknown>, here: string): Addresses
 /** One entry of this visitor. The values stay on this phone, so that "Change it" works after a reload. */
 export interface Mine {
   id: string;
+  /** The shop it was written for, open or just ended. None: this phone had no shop yet. */
+  shopId?: string;
+  /** That shop has it. From here on only the shop knows what became of it. */
+  taken?: boolean;
   kind: JobKind;
   formId: string;
   formVersion: number;
@@ -97,6 +101,10 @@ export function openSession(open: () => Store = () => localStorage, now: () => n
       const rest = read<Mine[]>('1994:mine', []).filter((e) => e.id !== entry.id);
       write('1994:mine', [entry, ...rest].slice(0, LAST_JOBS));
     },
+    /** Adds what became known about an entry later. */
+    mark: (id: string, more: Partial<Mine>) => void write('1994:mine', read<Mine[]>('1994:mine', []).map((e) => (e.id === id ? { ...e, ...more } : e))),
+    /** A new copy was opened, so the ones before it are over. What they took is gone with them. What they never took stays, to be used again. */
+    leaveOldShops: (shopId: string) => void write('1994:mine', read<Mine[]>('1994:mine', []).filter((e) => !e.taken || !e.shopId || e.shopId === shopId)),
     setting: (name: string) => store.getItem(`1994:set:${name}`),
     keepSetting(name: string, value: string) { try { store.setItem(`1994:set:${name}`, value); } catch { /* It still works for this visit. */ } },
   };

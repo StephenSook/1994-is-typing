@@ -99,6 +99,7 @@ export default {
     buttonAnother: "Добавить ещё",
     buttonChange: "Изменить",
     buttonRetry: "Повторить",
+    buttonNewShop: "Добавить в новый магазин",
     buttonMine: "Мой вариант",
     buttonTheirs: "Их вариант",
     buttonThere: "Есть",

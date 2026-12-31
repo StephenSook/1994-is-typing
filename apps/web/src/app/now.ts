@@ -9,6 +9,8 @@ export interface Now {
   link: 'off' | 'resting' | 'opening' | 'open' | 'lost' | 'ended' | 'busy' | 'closed' | 'old';
   /** The visitor has a shop of their own. */
   shop: boolean;
+  /** That shop. It stays here when the shop has ended, until the next one opens. */
+  shopId?: string;
   /** What the machine and the database said. Nothing until the shop is open. */
   page: Page | null;
   /** Answers of the database about jobs that the machine did not speak about yet. */

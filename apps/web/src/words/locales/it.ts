@@ -97,6 +97,7 @@ export default {
     buttonAnother: "Aggiungi voce",
     buttonChange: "Cambia",
     buttonRetry: "Riprova",
+    buttonNewShop: "Metti nel nuovo negozio",
     buttonMine: "Tieni la mia",
     buttonTheirs: "Tieni la loro",
     buttonThere: "C'è",

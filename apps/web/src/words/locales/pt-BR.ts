@@ -97,6 +97,7 @@ export default {
     buttonAnother: "Adicionar outro",
     buttonChange: "Mudar",
     buttonRetry: "Tente de novo",
+    buttonNewShop: "Colocar na loja nova",
     buttonMine: "Manter o meu",
     buttonTheirs: "Manter o outro",
     buttonThere: "Está lá",

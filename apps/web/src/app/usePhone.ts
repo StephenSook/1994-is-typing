@@ -12,6 +12,7 @@ import { exampleFor } from './example';
 import { boxNow, jobOf, settled, withAnswers, type Line, type Now, type NowStore } from './now';
 import type { ProgramNamed } from './programs';
 import { fieldsFor, readerFor } from './reader';
+import { shopEnded } from './whichShop';
 
 /** How long the finished example stays before the empty form comes back by itself. */
 const EXAMPLE_STAYS = 6000;
@@ -67,7 +68,9 @@ export function usePhone({ store, now, session, line, form, program, words }: Op
     }
   }, [line]);
 
-  const post = (next: Mine) => {
+  const post = (written: Mine) => {
+    // A record that was opened knows its shop already. Everything else is for the shop that is here now.
+    const next = { ...written, shopId: written.shopId ?? store.get().shopId };
     session.remember(next);
     // First on this phone, then to the shop. So a phone that dies now has lost nothing.
     const kept = session.wait(next);
@@ -110,8 +113,15 @@ export function usePhone({ store, now, session, line, form, program, words }: Op
     another: () => fresh(),
     /** Opens one entry of this phone again, with its answer. */
     show: (jobId: string) => { setShown(jobId); setMoves((n) => n + 1); if (!jobOf(now, jobId)) void run((l) => l.read(jobId)); },
+    /** Its shop has ended: the same words as a new entry, for the shop that is here now or comes next. The person looks and taps Save. */
+    ended: !!entry && shopEnded(now, entry),
+    intoNewShop() {
+      if (!entry) return;
+      if (now.link === 'ended') void run(async (l) => l.again());
+      fresh({ values: { ...entry.values }, unsure: [] });
+    },
     changeIt: () => entry && fresh({ values: { ...entry.values }, unsure: [] }),
-    tryAgain() { if (entry) { numbers.start('add_another'); post({ ...entry, id: numbers.save(), noted: undefined, sample: undefined }); } },
+    tryAgain() { if (entry) { numbers.start('add_another'); post({ ...entry, id: numbers.save(), taken: undefined, noted: undefined, sample: undefined }); } },
     keepMine: () => entry && void run((l) => l.keepMine(entry)).then((next) => { if (next) setShown(next); }),
     note(noted: 'there' | 'missing') {
       if (!entry) return;
@@ -127,7 +137,7 @@ export function usePhone({ store, now, session, line, form, program, words }: Op
       return found;
     },
     find: (query: string) => run((l) => l.find(form.id, query)),
-    open: (row: RecordRow) => fresh({ values: { ...row.values }, row, unsure: [] }),
+    open: (row: RecordRow) => fresh({ values: { ...row.values }, row, shopId: now.shopId, unsure: [] }),
     previewUndo: (jobId: string) => run((l) => l.previewUndo(jobId)),
     undo: (preview: UndoPreview) => run((l) => l.undo(preview)),
     again: () => void run(async (l) => l.again()),
@@ -143,8 +153,10 @@ export function statusOf(now: Now, id: string, words: Said, program: ProgramName
   const page = withAnswers(now.page ?? initial(''), now.answers);
   const job = jobOf(now, id);
   const said = status(page, id, now.phone, program);
-  if (!settled(job) && (now.failed.has(id) || (now.link === 'ended' && !now.phone.waiting))) {
-    return { ...said, key: 'dropped' as const, title: t('dropped'), more: now.link === 'ended' ? t('droppedHint') : undefined };
+  const entry = now.mine.find((m) => m.id === id);
+  const ended = !!entry && shopEnded(now, entry);
+  if (!settled(job) && (now.failed.has(id) || ended)) {
+    return { ...said, key: 'dropped' as const, title: t('dropped'), more: ended ? t('droppedHint') : undefined };
   }
   const why = { off: t('notConnected'), busy: t('full'), closed: t('off'), lost: t('lostLine') }[now.link as 'off'];
   if (said.key === 'waiting_on_phone' && why && !now.phone.offline) return { ...said, more: why };

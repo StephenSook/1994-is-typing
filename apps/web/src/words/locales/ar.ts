@@ -103,6 +103,7 @@ export default {
     buttonAnother: "إضافة آخر",
     buttonChange: "تعديل",
     buttonRetry: "حاول مجددًا",
+    buttonNewShop: "ضعه في المتجر الجديد",
     buttonMine: "اعتماد نسختي",
     buttonTheirs: "اعتماد نسختهم",
     buttonThere: "موجود",

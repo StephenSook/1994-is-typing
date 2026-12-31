@@ -94,6 +94,7 @@ export const en = {
   buttonAnother: "Add another",
   buttonChange: "Change it",
   buttonRetry: "Try again",
+  buttonNewShop: "Put it in the new shop",
   buttonMine: "Keep mine",
   buttonTheirs: "Keep theirs",
   buttonThere: "It is there",

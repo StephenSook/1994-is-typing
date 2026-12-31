@@ -99,6 +99,7 @@ export default {
     buttonAnother: "Додати ще",
     buttonChange: "Змінити",
     buttonRetry: "Повторити",
+    buttonNewShop: "Додати до нової крамниці",
     buttonMine: "Мій варіант",
     buttonTheirs: "Їхній варіант",
     buttonThere: "Є",
