@@ -1,0 +1,384 @@
+import Foundation
+import Testing
+@testable import Kit
+
+@MainActor final class Drawer: ShopKeeping {
+  var shop: GuestShop?
+  func read() -> GuestShop? { shop }
+  func write(_ shop: GuestShop?) { self.shop = shop }
+}
+
+/// The whole app without a screen, against a server that keeps jobs as the real one does.
+/// Its closures hold it, because a slow call can end after the test.
+@MainActor final class World {
+  let server = FakeServer(), timers = Timers(), drawer = Drawer()
+  let folder = FileManager.default.temporaryDirectory.appending(path: "1994-" + newNumber())
+  var sockets: [FakeSocket] = [], errors: [any Error] = [], news: [JobInSnapshot] = []
+  var jobs: [String: JobInSnapshot] = [:]
+  var door = "aws"
+  var guest = Recorded.read(GuestShop.self, "requests/guest-shop")
+  var station: Station!
+
+  init(connected: Bool = true) throws {
+    let ends = timers.now + 3600
+    guest.endsAt = ISO8601DateFormatter().string(from: ends)
+    timers.now = moment(LiveTests.aws.endsAt)! - 600
+    guest.endsAt = ISO8601DateFormatter().string(from: timers.now + 3600)
+    server.answer = { try self.answer($0) }
+    try restart(connected: connected)
+  }
+  func restart(connected: Bool = true) throws {
+    let backend = connected ? Backend(BackendTests.there, later: timers.later, send: server.send) : nil
+    station = Station(storage: try Storage(folder.appending(path: "line.db")), backend: backend, keeper: drawer, deviceId: Recorded.add.job.deviceId, clock: timers.clock,
+                      connect: { self.sockets.append(FakeSocket($0)); return self.sockets.last! })
+    station.onError = { self.errors.append($0) }
+    station.onNews = { self.news.append($0) }
+  }
+  private func answer(_ call: FakeServer.Call) throws -> (Data, Int) {
+    guard case .object(let body) = call.body else { return (Data(), 400) }
+    func text(_ key: String) -> String { if case .text(let t)? = body[key] { t } else { "" } }
+    switch call.path {
+    case "open_guest_shop": return (json(guest), 200)
+    case "door":
+      let status = ["aws": 200, "old-pc": 200, "starting": 202, "database": 202, "wait": 202, "old-app": 426, "practice": 503][door]!
+      return (json(Recorded.value("requests/door-answer-" + door)), status)
+    case "wake": return (json(Recorded.value("requests/wake-answer")), 200)
+    case "add_job":
+      let job = try Contract.read(CloudJob.self, from: body["job"]!).job
+      let made = jobs[job.id] ?? JobInSnapshot(id: job.id, kind: job.kind, state: .waiting, stateVersion: 1, queuePosition: 0, reason: nil, receipt: nil)
+      jobs[job.id] = made
+      return (json(made), 200)
+    case "read_job": return (jobs[text("job_id")].map(json) ?? Data("null".utf8), 200)
+    default: return (Data("{}".utf8), 200)
+    }
+  }
+  func say(_ body: LiveEvent.Body, _ seq: Int) { sockets.last!.say(LiveEvent(shopId: guest.shopId, fence: 7, seq: seq, body: body)) }
+  func snapshot(_ seq: Int = 1, _ jobs: [JobInSnapshot] = []) { say(.snapshot(.init(headRev: 41, eventNo: 100 + seq, power: .on, paused: false, jobs: jobs)), seq) }
+  func onDisk(_ letters: String) -> Bool {
+    let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
+    return files.contains { (try? Data(contentsOf: $0))?.range(of: Data(letters.utf8)) != nil }
+  }
+  func saved(_ id: String, rev: Int = 42) -> JobInSnapshot {
+    var job = Recorded.event("job-saved").job.job
+    (job.id, job.receipt!.jobId, job.receipt!.rev) = (id, id, rev)
+    return job
+  }
+}
+
+@MainActor @Suite struct StationTests {
+  func form(_ world: World) -> FormModel { FormModel(world.station, reader: Reader(order: .dmy)) }
+  func fill(_ form: FormModel, _ name: String) { form.change(form.fields[0], to: name) }
+
+  @Test func without_an_address_it_says_so_and_keeps_the_entry() async throws {
+    let world = try World(connected: false), form = form(world)
+    await world.station.begin()
+    fill(form, "Maria")
+    await form.save()
+    let id = try #require(form.shown)
+    #expect(world.station.link == .off && world.station.waiting == 1 && world.server.calls.isEmpty)
+    #expect(world.station.said(id).status.name == .waiting_on_phone && world.station.said(id).why == .off)
+    // A later build that has an address sends the same entry with the same number.
+    try world.restart()
+    await world.station.begin()
+    #expect(world.station.waiting == 1)
+    await world.station.openGuestShop()
+    await until { world.station.waiting == 0 }
+    #expect(world.server.paths.filter { $0 == "add_job" }.count == 1 && world.jobs[id] != nil && world.station.waiting == 0)
+  }
+  @Test func from_save_to_saved() async throws {
+    let world = try World(), form = form(world)
+    await world.station.openGuestShop()
+    world.snapshot()
+    fill(form, "Maria")
+    await form.save()
+    let id = try #require(form.shown)
+    await until { world.station.said(id).status.name == .waiting }
+    var job = world.jobs[id]!
+    (job.state, job.stateVersion, job.queuePosition) = (.typing, 2, nil)
+    world.say(.job(.init(headRev: 41, job: job)), 2)
+    world.say(.box(.init(jobId: id, key: "name", phase: .started)), 3)
+    #expect(world.station.said(id).status.name == .typing && world.station.page?.boxNow?.key == "name")
+    world.say(.job(.init(headRev: 42, job: { var s = world.saved(id); s.stateVersion = 4; return s }())), 4)
+    #expect(world.station.said(id).status.name == .saved && world.station.said(id).status.line != nil)
+    // A late "typing" changes nothing, and nobody is told about it.
+    let told = world.news.count
+    world.say(.job(.init(headRev: 42, job: job)), 5)
+    #expect(world.station.said(id).status.name == .saved && world.news.count == told)
+    #expect(world.news.last?.state == .saved)
+    #expect(world.station.mine[0].last?.state == .saved)
+  }
+  @Test func a_restart_goes_on_in_the_same_shop_and_shows_what_was_known_with_its_time() async throws {
+    let world = try World(), form = form(world)
+    await world.station.openGuestShop()
+    world.snapshot()
+    fill(form, "Maria")
+    await form.save()
+    let id = form.shown!
+    world.say(.job(.init(headRev: 42, job: world.saved(id))), 2)
+    await until { (try? await world.station.storage.mine().first?.last?.state) == .saved }
+    try world.restart()
+    await world.station.begin()
+    #expect(world.server.paths.filter { $0 == "open_guest_shop" }.count == 1)
+    let said = world.station.said(id)
+    #expect(said.status.name == .refreshing && said.known?.state == .saved)
+    world.snapshot(1, [world.saved(id, rev: 40)])
+    #expect(world.station.said(id).status.name == .saved && world.station.said(id).known == nil)
+  }
+  @Test func a_shop_that_ended_is_said_and_never_saved() async throws {
+    let world = try World(), form = form(world)
+    await world.station.openGuestShop()
+    world.snapshot()
+    fill(form, "Maria")
+    await form.save()
+    await until { world.station.waiting == 0 }
+    world.server.answer = { _ in (Data(), 404) }
+    world.sockets.last!.onClose?()
+    await world.timers.all.last { !$0.cancelled && $0.seconds == 0.5 }!.run()
+    #expect(world.station.link == .ended && world.drawer.shop == nil)
+    #expect(world.station.said(form.shown!) == Said(status: Status(name: .dropped, offline: false, waiting: 0), why: .ended))
+  }
+  @Test(arguments: [("full", Station.Link.busy), ("off", .closed)]) func no_free_computer_is_said_and_nothing_pretends(_ why: String, _ link: Station.Link) async throws {
+    let world = try World(), old = world.server.answer
+    world.server.answer = { call in call.path == "door" ? (Data(#"{"source":"practice","reason":"\#(why)"}"#.utf8), 503) : try await old(call) }
+    await world.station.openGuestShop()
+    #expect(world.station.link == link && world.sockets.isEmpty)
+    #expect(world.station.phone.mode == .cloud && world.station.said("x").status.name == .machine_wait && world.station.said("x").why == link)
+  }
+  @Test func offline_waits_and_goes_when_the_phone_is_back() async throws {
+    let world = try World(), form = form(world)
+    await world.station.openGuestShop()
+    world.snapshot()
+    await world.station.setOffline(true)
+    fill(form, "Maria")
+    await form.save()
+    #expect(world.station.waiting == 1 && world.station.said(form.shown!).status.name == .waiting_on_phone && world.jobs.isEmpty)
+    await world.station.setOffline(false)
+    await until { world.station.waiting == 0 }
+    #expect(world.jobs.count == 1)
+  }
+
+  /// A slow network never holds the screen: the answer page is there as soon as the entry is on the disk.
+  @Test func save_does_not_wait_for_the_network() async throws {
+    let world = try World(), form = form(world), gate = Gate(), usual = world.server.answer
+    await world.station.openGuestShop()
+    world.snapshot()
+    world.server.answer = { call in
+      if call.path == "add_job" { await gate.wait() }
+      return try await usual(call)
+    }
+    fill(form, "Maria")
+    await form.save()
+    #expect(form.shown != nil && world.station.waiting == 1 && world.jobs.isEmpty)
+    gate.release()
+    await until { world.station.waiting == 0 }
+    #expect(world.jobs.count == 1)
+  }
+
+  // MARK: Delete everything
+
+  @Test func delete_ends_the_shop_first_and_leaves_nothing() async throws {
+    let world = try World(), form = form(world)
+    await world.station.openGuestShop()
+    world.snapshot()
+    fill(form, "PRIVATE NAME")
+    await form.save()
+    #expect(world.onDisk("PRIVATE NAME"))
+    var forgot = 0
+    world.station.onForget = { forgot += 1 }
+    world.server.answer = { _ in throw URLError(.notConnectedToInternet) }
+    await #expect(throws: ServerError(status: 0)) { try await world.station.deleteEverything() }
+    #expect(world.onDisk("PRIVATE NAME") && forgot == 0) // not reached, so nothing is taken away and nothing is claimed
+    world.server.answer = { _ in (Data("null".utf8), 200) }
+    try await world.station.deleteEverything()
+    #expect(world.server.paths.last == "end_guest_session" && forgot == 1)
+    #expect(world.station.mine.isEmpty && world.station.shop == nil && world.drawer.shop == nil && world.station.link == .resting)
+    #expect(!world.onDisk("PRIVATE NAME"))
+  }
+  @Test(arguments: [200, 400, 0]) func delete_while_a_send_is_under_way_stays_deleted(_ status: Int) async throws {
+    let world = try World(), form = form(world), gate = Gate(), usual = world.server.answer
+    await world.station.openGuestShop()
+    world.snapshot()
+    world.server.answer = { call in
+      if call.path != "add_job" { return try await usual(call) }
+      await gate.wait()
+      if status == 0 { throw URLError(.timedOut) }
+      return status == 200 ? try await usual(call) : (Data(#"{"code":"23505"}"#.utf8), status)
+    }
+    fill(form, "PRIVATE NAME")
+    let save = Task { await form.save() }
+    await until { world.server.paths.contains("add_job") }
+    try await world.station.deleteEverything()
+    gate.release()
+    await save.value
+    try await Task.sleep(for: .milliseconds(30))
+    #expect(world.station.mine.isEmpty && world.station.failed.isEmpty && world.station.waiting == 0)
+    #expect(!world.onDisk("PRIVATE NAME"))
+  }
+  /// The socket or the database can still speak about an entry that was just taken away.
+  @Test func late_news_about_a_deleted_entry_is_not_told() async throws {
+    let world = try World(), form = form(world)
+    await world.station.openGuestShop()
+    world.snapshot()
+    fill(form, "PRIVATE NAME")
+    await form.save()
+    let id = form.shown!, socket = world.sockets.last!
+    try await world.station.deleteEverything()
+    let told = world.news.count
+    socket.say(LiveEvent(shopId: world.guest.shopId, fence: 7, seq: 2, body: .job(.init(headRev: 42, job: world.saved(id)))))
+    try await Task.sleep(for: .milliseconds(30))
+    #expect(world.news.count == told && world.station.page == nil && !world.onDisk("PRIVATE NAME"))
+  }
+}
+
+@MainActor @Suite struct FormTests {
+  func form() throws -> (World, FormModel) {
+    let world = try World(connected: false)
+    return (world, FormModel(world.station, reader: Reader(order: .dmy)))
+  }
+  func field(_ form: FormModel, _ key: String) -> Field { form.fields.first { $0.key == key }! }
+
+  @Test func save_goes_to_the_first_box_that_needs_the_person() async throws {
+    let (world, form) = try form()
+    await form.save()
+    #expect(form.ask == "name" && form.asks == 1 && form.shown == nil && world.station.waiting == 0)
+    form.change(field(form, "name"), to: "Maria")
+    #expect(form.ask == nil)
+    form.change(field(form, "city"), to: "\u{141}\u{f3}d\u{17a}")
+    await form.save()
+    #expect(form.ask == "city")
+  }
+  @Test func empty_boxes_of_a_new_entry_are_not_sent() async throws {
+    let (world, form) = try form()
+    form.change(field(form, "name"), to: "Jo\u{e3}o")
+    await form.save()
+    #expect(world.station.mine[0].send == ["name": "JO\u{c3}O"] && world.station.mine[0].values == ["name": "Jo\u{e3}o"])
+  }
+  @Test func two_quick_taps_are_one_entry() async throws {
+    let (world, form) = try form()
+    form.change(field(form, "name"), to: "Maria")
+    async let a: Void = form.save()
+    async let b: Void = form.save()
+    _ = await (a, b)
+    #expect(world.station.waiting == 1 && world.station.mine.count == 1)
+  }
+  @Test func of_an_old_record_only_the_changed_boxes_go() async throws {
+    let (world, form) = try form()
+    var row = Recorded.read(RecordRow.self, "shapes/record-row")
+    row.values = ["name": "MARIA", "city": "RECIFE"]
+    form.open(row)
+    await form.save()
+    #expect(form.nothingChanged && world.station.waiting == 0)
+    form.change(field(form, "city"), to: "")
+    await form.save()
+    let entry = world.station.mine[0]
+    #expect(entry.kind == .edit && entry.send == ["city": ""] && entry.row == .init(key: row.key, rowVersion: row.rowVersion, seenHash: row.hash))
+  }
+  @Test func trying_again_and_another_entry_get_new_numbers() async throws {
+    let (world, form) = try form()
+    form.change(field(form, "name"), to: "Maria")
+    await form.save()
+    let first = form.shown!
+    await form.tryAgain()
+    #expect(form.shown != first && world.station.mine.count == 2 && world.station.mine.allSatisfy { $0.send["name"] == "MARIA" })
+    form.another()
+    #expect(form.isEmpty && form.shown == nil)
+  }
+  @Test func an_example_fits_every_box_and_says_that_it_is_one() throws {
+    for order in [DateRule.Order.dmy, .mdy, .ymd] {
+      for turn in 0..<3 {
+        let form = Form.sccvCustomer, reader = Reader(order: order), values = Example.values(form, form.fields, turn: turn, reader)
+        #expect(values.count == form.fields.count && values["name"]!.hasPrefix("Sample"))
+        for field in form.fields { #expect(check(field, form.text, values[field.key]!, reader).problems == []) }
+      }
+    }
+  }
+  @Test func the_slash_comes_by_itself_and_goes_away_again() {
+    #expect(dateTyped(before: "0", now: "03", order: .dmy) == "03/")
+    #expect(dateTyped(before: "03/", now: "03", order: .dmy) == "03")
+    #expect(dateTyped(before: "03/0", now: "03/02", order: .dmy) == "03/02/")
+    #expect(dateTyped(before: "3/", now: "3/2", order: .dmy) == "3/2")
+    #expect(dateTyped(before: "199", now: "1994", order: .ymd) == "1994/")
+    #expect(dateTyped(before: "", now: "03021994", order: .dmy) == "03/02/1994")
+  }
+  @Test func digits_of_other_scripts_become_the_old_ones() {
+    #expect(latinDigits("\u{6f1}\u{6f9}\u{6f9}\u{6f4} \u{0664} \u{096b}") == "1994 4 5")
+  }
+  @Test func the_order_of_a_date_comes_from_the_persons_region() {
+    #expect(Reader.here(Locale(identifier: "en_US")).order == .mdy && Reader.here(Locale(identifier: "de_DE")).order == .dmy && Reader.here(Locale(identifier: "hu_HU")).order == .ymd)
+  }
+  @Test func first_boxes_and_yes_or_no() {
+    let form = Form.sccvCustomer
+    #expect(form.fields.first.map(\.key) == ["name", "address", "city", "phone"])
+    #expect(form.fields.last!.means("S", in: form) == true && form.fields.last!.means("N", in: form) == false)
+  }
+  /// The web's list is the first one. This reads it and looks at every box.
+  @Test func the_form_is_the_same_as_on_the_web() throws {
+    let file = Recorded.repo.appending(path: "apps/web/src/app/programs/sccv.ts")
+    guard let source = try? String(contentsOf: file, encoding: .utf8) else {
+      withKnownIssue("the web's form is not merged into this branch yet") { Issue.record("no sccv.ts") }
+      return
+    }
+    let form = Form.sccvCustomer
+    let boxes = source.matches(of: /box\('(\w+)', '([^']+)', '([^']+)', \[(\d+), (\d+), (\d+)\], '(\w+)'(.*)/)
+    #expect(boxes.count == form.fields.count)
+    for (box, field) in zip(boxes, form.fields) {
+      #expect([box.1, box.2, box.3, box.7].map(String.init) == [field.key, field.label, field.oldLabel, field.box.column])
+      #expect([box.4, box.5, box.6].map { Int($0) } == field.box.at)
+      #expect(box.8.contains("required: true") == field.box.required)
+      if let mask = field.box.mask { #expect(source.contains("mask: '\(mask)'")) }
+    }
+    try form.check()
+  }
+}
+
+@Suite struct ScanTests {
+  @Test func a_vin_proves_itself() {
+    #expect(VIN("1M8GDM9AXKP042788")?.proven == true) // the example of 49 CFR 565.15
+    #expect(VIN("11111111111111111")?.proven == true)
+    #expect(VIN("1M8GDM9A1KP042788")?.proven == false)
+    #expect(VIN("I1M8GDM9AXKP042788")?.text == "1M8GDM9AXKP042788")
+    #expect(VIN("1M8GDM9AXKP04278O") == nil && VIN("1M8GDM9AXKP04278") == nil && VIN("") == nil)
+  }
+  /// One wrong letter anywhere is seen, except where two letters have the same value.
+  @Test func one_wrong_digit_is_always_seen() {
+    let good = Array("1M8GDM9AXKP042788")
+    for i in good.indices where i != 8 && good[i].isNumber {
+      for d in "0123456789" where d != good[i] {
+        var bad = good
+        bad[i] = d
+        #expect(VIN(String(bad))?.proven == false)
+      }
+    }
+  }
+  @Test func our_labels() {
+    #expect(Label("1994:join:abcd-1234") == .join("abcd-1234"))
+    #expect(Label("1994:record:customer:A:7") == .record(form: "customer", key: "A:7"))
+    for bad in ["1994:join:", "1994:join:a b c d e f", "1994:other:abcdefgh", "1995:join:abcdefgh", "https://example.org", "1994:record:customer:"] { #expect(Label(bad) == nil) }
+    #expect(Label(Label.join("abcd-1234").text) == .join("abcd-1234"))
+  }
+  @Test func a_scan_that_is_not_clear_asks() {
+    var form = Form.sccvCustomer
+    let reader = Reader()
+    guard case .asks("7891000100103", let boxes) = Scanned("7891000100103", form: form, fields: form.fields, reader: reader) else { Issue.record("should ask"); return }
+    #expect(boxes.map(\.key).contains("name") && !boxes.map(\.key).contains("state"))
+    #expect(Scanned("\u{1f98a}", form: form, fields: form.fields, reader: reader) == .fitsNothing("\u{1f98a}"))
+    form.fields[2].key = "vin"
+    form.fields[2].box.key = "vin"
+    #expect(Scanned("1m8gdm9axkp042788", form: form, fields: form.fields, reader: reader) == .fills(form.fields[2], "1M8GDM9AXKP042788"))
+    #expect(Scanned("1M8GDM9A1KP042788", form: form, fields: form.fields, reader: reader) == .doubtful(VIN("1M8GDM9A1KP042788")!, [form.fields[2]]))
+  }
+  @Test func the_lock_screen_never_goes_back() {
+    func state(_ s: JobState, _ v: Int, _ q: Int? = nil) -> TypingState {
+      TypingState(JobInSnapshot(id: "a", kind: .add, state: s, stateVersion: v, queuePosition: q, reason: nil, receipt: nil))
+    }
+    #expect(TypingState.latest(state(.saved, 4), state(.typing, 2)) == state(.saved, 4))
+    #expect(TypingState.latest(state(.saved, 4), state(.refused, 4)) == state(.saved, 4))
+    #expect(TypingState.latest(state(.waiting, 1, 3), state(.waiting, 1, 2)) == state(.waiting, 1, 2))
+    #expect(TypingState.latest(state(.typing, 2), state(.saved, 4)) == state(.saved, 4))
+  }
+  /// What goes to Apple for the lock screen holds no word of the entry.
+  @Test func the_lock_screen_payload_has_only_these_keys() throws {
+    guard case .object(let keys) = try JSONDecoder().decode(JSON.self, from: json(TypingState(Recorded.event("job-saved").job.job))) else { return }
+    #expect(Set(keys.keys) == ["id", "kind", "state", "stateVersion"])
+  }
+}

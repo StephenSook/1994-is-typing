@@ -56,13 +56,14 @@ public enum Outcome: Sendable {
   public func count() async throws -> Int { try await storage.count(shop: shopId) }
   public func failed() async throws -> [Failed] { try await storage.failed(shop: shopId) }
 
+  /// Returns when the job is on the disk. The sending goes on by itself, so a slow network never holds the screen.
   public func enqueue(_ job: CloudJob) async throws {
     try job.check()
     guard !closed else { throw Misuse.closed }
     guard job.job.shopId == shopId else { throw Misuse.wrongShop }
     try await storage.enqueue(job, life: life)
     if !closed { onChange(try await count(), nil) }
-    await drain()
+    Task { await drain() }
   }
 
   public func setOnline(_ value: Bool) async {

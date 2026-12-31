@@ -1,0 +1,23 @@
+// What the lock screen knows about one entry. No name, no number and no word of the entry is in it.
+import Foundation
+
+public struct TypingState: Codable, Sendable, Hashable {
+  public var id: String, kind: JobKind, state: JobState, stateVersion: Int, queuePosition: Int?
+
+  public init(_ job: JobInSnapshot) { (id, kind, state, stateVersion, queuePosition) = (job.id, job.kind, job.state, job.stateVersion, job.queuePosition) }
+
+  /// The one to show. An older state never replaces a newer one, also when a push comes late.
+  public static func latest(_ old: TypingState?, _ next: TypingState) -> TypingState {
+    guard let old, old.id == next.id, old.stateVersion >= next.stateVersion else { return next }
+    return old.stateVersion == next.stateVersion && old.state == .waiting && next.state == .waiting ? next : old
+  }
+
+  public var isOver: Bool { state.isSettled }
+  /// After this time without news the lock screen says that it is checking again, and no longer that something is typing.
+  public static let trusted: TimeInterval = 120
+}
+
+extension JobState {
+  /// Nothing more happens to it by itself.
+  public var isSettled: Bool { ![.waiting, .typing, .checking].contains(self) }
+}

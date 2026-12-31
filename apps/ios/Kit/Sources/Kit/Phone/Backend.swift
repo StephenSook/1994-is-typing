@@ -79,6 +79,10 @@ public struct Clock {
       guard let session else { throw Misuse.noShop }
       if let guest = session.guestCredential { args["guest_credential"] = .text(guest) }
     }
+    return try bare(name, args)
+  }
+
+  private func bare(_ name: String, _ args: [String: JSON]) throws -> URLRequest {
     var request = URLRequest(url: addresses.url.appending(path: "rest/rpc/" + name))
     request.httpMethod = "POST"
     request.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -125,6 +129,12 @@ public struct Clock {
   public func enter(_ guest: GuestShop) {
     stopWakes()
     session = DoorRequest(shopId: guest.shopId, guestCredential: guest.guestCredential)
+  }
+
+  /// Proposed name and answer: the credential of a shop that somebody invited this phone to.
+  public func join(_ invitation: String) async throws -> GuestShop {
+    let (data, status) = try await reach(bare("join_shop", ["invitation": .text(invitation)]))
+    return try Contract.read(GuestShop.self, from: Self.body(data, status))
   }
 
   /// The guest's shop ends now, not only when its time is over.
