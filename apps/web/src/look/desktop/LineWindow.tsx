@@ -3,7 +3,7 @@ import type { LineJob } from '../../desk/types';
 
 const WORDS: Record<JobState, string> = {
   waiting: 'Waiting', typing: 'Being typed', checking: 'Checking the file', saved: 'Saved', refused: 'Refused', conflict: 'Someone changed it',
-  unsure: 'Look at the screen', set_aside: 'Set aside', undone: 'Undone',
+  unsure: 'Look at the screen', set_aside: 'Set aside', undone: 'Undone', dropped: 'Not typed in',
 };
 const place = (job: LineJob) => (job.state !== 'waiting' ? WORDS[job.state] : job.queuePosition === 0 ? 'Next' : `${job.queuePosition} ahead`);
 

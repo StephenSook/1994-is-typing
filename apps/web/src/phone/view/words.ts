@@ -31,6 +31,7 @@ export function say(status: Status, program: OldProgram): Said {
     unsure: { title: 'Could not tell', line: 'Please look at the screen. Is it there?' },
     set_aside: { title: 'Set aside', line: 'It failed twice. The next entry goes on.' },
     undone: { title: 'This entry was undone' },
+    dropped: { title: 'Not typed in', line: 'This copy of the shop has ended.' },
     waiting_on_phone: { title: `${status.waiting} waiting on this phone`, line: status.waiting === 1 ? 'It goes out by itself when the signal is back.' : 'They go out by themselves when the signal is back.' },
     offline: { title: 'Your phone is offline', line: 'You can still fill in the form.' },
     machine_starting: { title: 'Waiting for the old computer', line: 'It is starting. Your entry is safe.' },
