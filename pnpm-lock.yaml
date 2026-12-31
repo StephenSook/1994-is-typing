@@ -116,17 +116,52 @@ importers:
         specifier: 5.1.2
         version: 5.1.2(@types/node@24.19.5)(jsdom@31.3.0(@noble/hashes@2.5.1))(vite@8.4.6(@types/node@24.19.5))
 
+  functions/gatekeeper:
+    dependencies:
+      '@1994/contract':
+        specifier: workspace:*
+        version: link:../../packages/contract
+      '@1994/lambda':
+        specifier: workspace:*
+        version: link:../shared
+      '@aws-sdk/client-s3':
+        specifier: 3.1200.0
+        version: 3.1200.0
+      '@aws-sdk/s3-request-presigner':
+        specifier: 3.1200.0
+        version: 3.1200.0
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+    devDependencies:
+      vitest:
+        specifier: 5.1.2
+        version: 5.1.2(@types/node@24.19.5)(jsdom@31.3.0(@noble/hashes@2.5.1))(vite@8.4.6(@types/node@24.19.5))
+
   functions/shared:
     dependencies:
       '@aws-amplifygen3/backend-client-js':
         specifier: 1.0.0
         version: 1.0.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@5.1.2(@types/node@24.19.5)(jsdom@31.3.0(@noble/hashes@2.5.1))(vite@8.4.6(@types/node@24.19.5)))
+      '@aws-sdk/client-lambda-microvms':
+        specifier: 3.1200.0
+        version: 3.1200.0
       '@aws-sdk/client-ssm':
         specifier: 3.1200.0
         version: 3.1200.0
       '@aws-sdk/credential-providers':
         specifier: 3.1200.0
         version: 3.1200.0
+    devDependencies:
+      vitest:
+        specifier: 5.1.2
+        version: 5.1.2(@types/node@24.19.5)(jsdom@31.3.0(@noble/hashes@2.5.1))(vite@8.4.6(@types/node@24.19.5))
+
+  functions/sweep:
+    dependencies:
+      '@1994/lambda':
+        specifier: workspace:*
+        version: link:../shared
     devDependencies:
       vitest:
         specifier: 5.1.2
@@ -179,6 +214,10 @@ packages:
 
   '@aws-sdk/checksums@3.1003.3':
     resolution: {integrity: sha512-Lt1SvTXWBIigHFytv6HVE8Q6wLOvzDvDESq2GpeSt2r9B9dfGUtdjzS5axVxUzwmp+wYPEimrLSLAdLQmZBEBg==}
+    engines: {node: '>=20.0.0'}
+
+  '@aws-sdk/client-lambda-microvms@3.1200.0':
+    resolution: {integrity: sha512-yY3H1pddlZI8PklMQrWjovvDtfc0IHWTD9cL8g2pVWscwSn6Np9d8u3v+ylQUiTEGZNI8/GKglfuN4IPq6OirQ==}
     engines: {node: '>=20.0.0'}
 
   '@aws-sdk/client-s3@3.1200.0':
@@ -239,6 +278,10 @@ packages:
 
   '@aws-sdk/nested-clients@3.998.13':
     resolution: {integrity: sha512-7sXcmUaD/KL0z3sb7VH8Pln3TznhnoxSNgU5LPl9LOsw5YmgGQA8Ggrg3bEsU7Ye5AeZuMKG5tMlWVk8P7kibg==}
+    engines: {node: '>=20.0.0'}
+
+  '@aws-sdk/s3-request-presigner@3.1200.0':
+    resolution: {integrity: sha512-sH7imI+xkhlUCsJ55o8qYo2anK/p5ZJJW5iQQ+IEtqi0mAfFeT46EJRJVj9Jy1/gm8ajh+aghddjdc+tdPXatg==}
     engines: {node: '>=20.0.0'}
 
   '@aws-sdk/signature-v4-multi-region@3.996.56':
@@ -1913,6 +1956,17 @@ snapshots:
       '@smithy/types': 4.22.0
       tslib: 2.8.1
 
+  '@aws-sdk/client-lambda-microvms@3.1200.0':
+    dependencies:
+      '@aws-sdk/core': 3.982.5
+      '@aws-sdk/credential-provider-node': 3.973.5
+      '@aws-sdk/types': 3.975.3
+      '@smithy/core': 3.44.0
+      '@smithy/fetch-http-handler': 5.8.1
+      '@smithy/node-http-handler': 4.14.3
+      '@smithy/types': 4.22.0
+      tslib: 2.8.1
+
   '@aws-sdk/client-s3@3.1200.0':
     dependencies:
       '@aws-sdk/checksums': 3.1003.3
@@ -2079,6 +2133,15 @@ snapshots:
       '@smithy/core': 3.44.0
       '@smithy/fetch-http-handler': 5.8.1
       '@smithy/node-http-handler': 4.14.3
+      '@smithy/types': 4.22.0
+      tslib: 2.8.1
+
+  '@aws-sdk/s3-request-presigner@3.1200.0':
+    dependencies:
+      '@aws-sdk/core': 3.982.5
+      '@aws-sdk/signature-v4-multi-region': 3.996.56
+      '@aws-sdk/types': 3.975.3
+      '@smithy/core': 3.44.0
       '@smithy/types': 4.22.0
       tslib: 2.8.1
 
