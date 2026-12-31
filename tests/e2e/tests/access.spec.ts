@@ -9,7 +9,7 @@ test('axe finds nothing on a phone, in every state', async ({ page, shop }) => {
   await clean(page, 'typing');
   await expect(shop.answer).toContainText('Saved');
   await clean(page, 'saved');
-  await shop.button('Receipt').click();
+  await shop.answer.locator('..').getByRole('button', { name: 'Receipt' }).click();
   await clean(page, 'the four checks');
   await shop.button('Your turn').click();
   await clean(page, 'the empty form');
