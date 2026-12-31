@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
 import type { Crop } from './letters';
-import { bend, dotsAlong, freeBelow, freeCells, straight, type Dot } from './dots';
+import { bend, dotsAlong, freeBelow, straight, wayOut, type Dot } from './dots';
 import type { BoxAt, OldPicture } from './types';
 import './thread.css';
 
@@ -29,8 +29,8 @@ function measure(root: HTMLElement, picture: OldPicture, crop: Crop, box: BoxAt,
   const y = old.top + old.height / 2 - base.top;
   const rowY = Math.min(Math.max(row.top + Math.min(row.height, 88) / 2, page.top + 8), page.bottom - 8) - base.top;
   if (way === 'across') {
-    const inside = freeCells(picture, box, crop, 'right').map((c): Dot => ({ x: glass.left - base.left + (c - crop.col + 0.5) * cell, y, round: 0 }));
-    return [...inside, ...dotsAlong(bend([glass.right - base.left + 4, y], [row.left - base.left + 3, rowY], 'across'))];
+    const inside = wayOut(picture, box, crop).map(([r, c]): Dot => ({ x: glass.left - base.left + (c - crop.col + 0.5) * cell, y: glass.top - base.top + (r - crop.row + 0.5) * old.height, round: 0 }));
+    return [...inside, ...dotsAlong(bend([glass.right - base.left + 4, inside.at(-1)?.y ?? y], [row.left - base.left + 3, rowY], 'across'))];
   }
   const x = old.left - base.left + cell * 1.5;
   const under = freeBelow(picture, box, box[1] + 1, crop).map((r): Dot => ({ x, y: glass.top - base.top + (r - crop.row + 0.5) * old.height, round: 0 }));

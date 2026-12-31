@@ -17,7 +17,7 @@ import type { BoxAt } from './types';
 import './desk.css';
 
 const WHOLE: Crop = { row: 0, col: 0, rows: 25, cols: 80 };
-const BAR = 40;
+const BAR = 46;
 const COLUMN = { slab: 408, flat: 352 };
 
 export interface DeskProps extends OfficeState {

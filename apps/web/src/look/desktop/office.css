@@ -81,7 +81,10 @@
 .learn-words button[aria-pressed='true'] { background: var(--ink); color: var(--paper); }
 .learn-words button[aria-pressed='true'] span { color: inherit; }
 @media (hover: hover) and (pointer: fine) { .learn-words button:hover { background: var(--ink); color: var(--paper); } .learn-words button:hover span { color: inherit; } }
-@media (pointer: coarse) { .learn-words button { min-height: 44px; } }
+@media (pointer: coarse) {
+  .learn-words button, .copies label { min-height: 44px; }
+  .win-bar { height: 44px; }
+}
 
 /* Proof */
 .proof th, .proof td { padding: 3px 8px; overflow-wrap: anywhere; }

@@ -11,18 +11,36 @@ const blank = (byte: number | undefined) => byte === 32 || byte === 0;
 const drawn = (byte: number | undefined) => byte !== undefined && byte >= 176 && byte <= 223;
 
 /** Columns of the box's row where a dot covers no letter: from the box to the edge of the picture. The space between two words is not free. */
-export function freeCells(picture: OldPicture, [row, col, length]: BoxAt, crop: Crop, side: 'right' | 'left'): number[] {
+export function freeCells(picture: OldPicture, [row, col, length]: BoxAt, crop: Crop, side: 'right' | 'left', boxRow = row): number[] {
   const byte = (c: number) => (c < 0 || c >= picture.cols ? undefined : picture.cells[row * picture.cols + c]);
   const quiet = (c: number) => (c >= col && c < col + length) || byte(c) === undefined || blank(byte(c)) || drawn(byte(c));
   // Another box on the same row is not free either, when the program shows its boxes in a colour of their own.
-  const paper = (c: number) => (picture.colours[row * picture.cols + c]! >> 4) & 7;
-  const boxPaper = paper(col);
-  const other = (c: number) => boxPaper !== paper(picture.cols - 1) && paper(c) === boxPaper;
+  const paper = (r: number, c: number) => (picture.colours[r * picture.cols + c]! >> 4) & 7;
+  const boxPaper = paper(boxRow, col);
+  const other = (c: number) => boxPaper !== paper(row, picture.cols - 1) && paper(row, c) === boxPaper;
   const free = (c: number) => blank(byte(c)) && quiet(c - 1) && quiet(c + 1) && !other(c);
   const out: number[] = [];
   if (side === 'right') { for (let c = col + length; c < crop.col + crop.cols; c++) if (free(c)) out.push(c); }
   else for (let c = col - 1; c >= crop.col; c--) if (free(c)) out.push(c);
   return out;
+}
+
+/** The cells the line takes to the right edge. It uses the box's own row when nothing stands beside the box, or else the nearest quiet row, so it never seems to start at another box. */
+export function wayOut(picture: OldPicture, box: BoxAt, crop: Crop): [number, number][] {
+  const [row, col, length] = box;
+  const last = col + length - 1;
+  const at = (r: number, c: number) => picture.cells[r * picture.cols + c];
+  const along = (r: number): BoxAt => (r === row ? box : [r, last, 0]);
+  const inTheWay = (r: number) => {
+    let n = 0;
+    for (let c = r === row ? last + 1 : last; c < crop.col + crop.cols; c++) if (!blank(at(r, c)) && !drawn(at(r, c))) n++;
+    return n;
+  };
+  const own = (r: number) => freeCells(picture, along(r), crop, 'right', row).map((c): [number, number] => [r, c]);
+  if (!inTheWay(row)) return own(row);
+  const near = [row + 1, row - 1, row + 2, row - 2].find((r) => r >= crop.row && r < crop.row + crop.rows && !inTheWay(r) && (Math.abs(r - row) === 1 || blank(at((r + row) / 2, last))));
+  if (near === undefined) return own(row);
+  return [...(Math.abs(near - row) === 2 ? [[(near + row) / 2, last] as [number, number]] : []), ...own(near)];
 }
 
 /** Rows under the box where a dot in this column covers no letter. */

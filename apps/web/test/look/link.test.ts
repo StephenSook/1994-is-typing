@@ -2,7 +2,7 @@ import { LiveEvent } from '@1994/contract';
 import { expect, it } from 'vitest';
 import { boxText, stillToCome, typedSoFar } from '../../src/desk/crossing';
 import { keyOf, lettersTyped } from '../../src/desk/keys';
-import { bend, dotsAlong, freeBelow, freeCells } from '../../src/desk/dots';
+import { bend, dotsAlong, freeBelow, freeCells, wayOut } from '../../src/desk/dots';
 import { sampleForm, samplePictures } from '../../src/draft-assets/sample';
 
 const at = (key: string) => sampleForm.fields.find((f) => f.key === key)!.box.at;
@@ -70,4 +70,17 @@ it('the line starts square and far apart, and ends smooth and joined', () => {
   expect(gap(1)).toBeGreaterThan(5);
   expect(gap(dots.length - 1)).toBeLessThan(3);
   expect(Math.hypot(dots.at(-1)!.x - 900, dots.at(-1)!.y - 180)).toBeLessThan(3);
+});
+
+it('the line leaves from its own box, and never seems to start at another one', () => {
+  const p = picture('box-cic');
+  // The name has nothing beside it: straight out along its own row.
+  expect(wayOut(p, at('name'), whole).every(([row]) => row === at('name')[0])).toBe(true);
+  // The tax number has more words and one more box beside it: out by the row below.
+  const [row, col, length] = at('tax');
+  const out = wayOut(p, at('tax'), whole);
+  expect(out[0]).toEqual([row + 1, col + length - 1]);
+  expect(out.every(([r]) => r === row + 1)).toBe(true);
+  for (let i = 1; i < out.length; i++) expect(out[i]![1] - out[i - 1]![1]).toBeLessThanOrEqual(3);
+  for (const { picture: q, name } of samplePictures) for (const field of sampleForm.fields) for (const [r, c] of wayOut(q, field.box.at, whole)) expect(q.cells[r * 80 + c], `${name} ${field.key}`).toBeOneOf([0, 32]);
 });
