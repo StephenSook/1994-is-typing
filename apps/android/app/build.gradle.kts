@@ -1,0 +1,104 @@
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.kotlin.serialization)
+}
+
+/** Where the servers are. Empty until the backend is live, and then the app says that it is not connected yet. */
+fun address(name: String) = "\"" + (providers.gradleProperty(name).orElse(providers.environmentVariable(name)).getOrElse("")) + "\""
+
+android {
+    namespace = "typing1994"
+    compileSdk = 37
+    buildToolsVersion = "36.0.0"
+    defaultConfig {
+        applicationId = "app.typing1994.phone"
+        minSdk = 29
+        targetSdk = 36
+        versionCode = 1
+        versionName = "0.1"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        for (name in listOf("BACKEND_URL", "BACKEND_KEY", "GATE_URL")) buildConfigField("String", name, address(name))
+    }
+    buildFeatures { compose = true; buildConfig = true }
+    compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
+    buildTypes {
+        debug { applicationIdSuffix = ".debug" }
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard.pro")
+            // No signing here. The owner keeps the key.
+        }
+    }
+    // The person may choose a language in the app, so every download has all of them.
+    bundle { language { enableSplit = false } }
+    testOptions { unitTests { isIncludeAndroidResources = true } }
+    lint { abortOnError = true; checkReleaseBuilds = true; disable += setOf("GradleDependency", "NewerVersionAvailable", "AndroidGradlePluginVersion", "OldTargetApi", "ModifierParameter") }
+    packaging { resources.excludes += setOf("META-INF/{AL2.0,LGPL2.1}", "DebugProbesKt.bin") }
+}
+
+kotlin { compilerOptions { jvmTarget = JvmTarget.JVM_17; allWarningsAsErrors = true } }
+
+/** The letters of the old screen and their pictures have one home, the web app. They are copied in when the app is built. */
+abstract class OldScreenFiles : DefaultTask() {
+    @get:InputFiles @get:PathSensitive(PathSensitivity.NAME_ONLY) abstract val from: ConfigurableFileCollection
+    @get:OutputDirectory abstract val to: DirectoryProperty
+    @TaskAction fun copy() {
+        val folder = to.get().asFile
+        folder.deleteRecursively()
+        for (file in from.files) file.copyTo(folder.resolve(file.name))
+    }
+}
+val web = rootDir.resolve("../web")
+val oldScreenFiles = tasks.register<OldScreenFiles>("oldScreenFiles") {
+    from.from(web.resolve("src/look/crt/letters.json"), listOf("spleen-8x16.png", "spleen-12x24.png", "spleen-16x32.png", "SPLEEN-LICENSE.txt", "INSTRUMENT-SANS-LICENSE.txt").map { web.resolve("public/fonts/$it") })
+}
+androidComponents { onVariants { v -> v.sources.assets?.addGeneratedSourceDirectory(oldScreenFiles, OldScreenFiles::to) } }
+
+val recorded = rootDir.resolve("../../packages/contract/recorded")
+tasks.withType<Test>().configureEach {
+    inputs.dir(recorded)
+    systemProperty("recorded", recorded.canonicalPath)
+    inputs.dir(rootDir.resolve("testshop"))
+    systemProperty("testshop", rootDir.resolve("testshop").path)
+    systemProperty("pictures", layout.buildDirectory.dir("pictures").get().asFile.path)
+    maxHeapSize = "2g"
+    testLogging { events("failed"); exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.SHORT }
+}
+
+dependencies {
+    implementation(project(":core"))
+    implementation(platform(libs.compose.bom))
+    implementation(libs.compose.ui)
+    implementation(libs.compose.foundation)
+    implementation(libs.compose.ripple)
+    implementation(libs.activity.compose)
+    implementation(libs.core.ktx)
+    implementation(libs.lifecycle.compose)
+    implementation(libs.coroutines.android)
+    implementation(libs.work)
+    implementation(libs.camera.camera2)
+    implementation(libs.camera.lifecycle)
+    implementation(libs.camera.view)
+    implementation(libs.zxing.cpp)
+    implementation(libs.okhttp)
+    debugImplementation(platform(libs.compose.bom))
+    debugImplementation(libs.compose.ui.test.manifest)
+
+    testImplementation(platform(libs.compose.bom))
+    testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.compose.ui.test)
+    testImplementation(libs.test.ext)
+    testImplementation(libs.work.testing)
+    testImplementation(libs.coroutines.test)
+
+    androidTestImplementation(platform(libs.compose.bom))
+    androidTestImplementation(libs.compose.ui.test)
+    androidTestImplementation(libs.test.runner)
+    androidTestImplementation(libs.test.ext)
+    androidTestImplementation(libs.zxing.core)
+}

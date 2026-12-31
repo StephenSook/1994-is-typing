@@ -1,0 +1,219 @@
+// The open line to the old computer. The same rules as apps/web/src/phone/live.ts.
+import Foundation
+
+@MainActor public protocol LiveSocket: AnyObject {
+  var onMessage: ((String) -> Void)? { get set }
+  var onClose: (() -> Void)? { get set }
+  /// Throws when the socket is already known to be dead.
+  func send(_ text: String) throws
+  func close()
+}
+
+@MainActor public final class Live {
+  /// AWS cuts a socket after 60 silent seconds, and counts each message as somebody being there.
+  public static let hereEvery: TimeInterval = 20, lostAfter: TimeInterval = 45
+
+  public private(set) var page: Page
+  public private(set) var badMessages = 0
+  private let shopId: String, door: () async throws -> DoorAnswer, connect: (Door) -> any LiveSocket, clock: Clock
+  private let onPage: (Page) -> Void, onDoor: (DoorAnswer) -> Void, onError: (any Error) -> Void
+
+  private var socket: (any LiveSocket)?
+  private var closed = false, seen: Bool
+  /// Hidden with no socket: wait until somebody looks.
+  private var resting = false
+  private var askedFullScreen = false
+  private var failures = 0, generation = 0
+  private var cancel: Cancel?, cancelConnect: Cancel?, cancelHere: Cancel?
+  /// Set while a new snapshot is on its way.
+  private var cancelAsk: Cancel?
+
+  public init(shopId: String, seen: Bool = true, clock: Clock = .real, door: @escaping () async throws -> DoorAnswer, connect: @escaping (Door) -> any LiveSocket = { WebSocket($0) },
+              onPage: @escaping (Page) -> Void = { _ in }, onDoor: @escaping (DoorAnswer) -> Void = { _ in }, onError: @escaping (any Error) -> Void = { _ in }) {
+    page = Page(shopId: shopId)
+    (self.shopId, self.seen, self.clock, self.door, self.connect, self.onPage, self.onDoor, self.onError) = (shopId, seen, clock, door, connect, onPage, onDoor, onError)
+  }
+
+  public func open() async {
+    disconnect()
+    let id = generation
+    if page.seq > 0 { update(page.reconnected()) }
+    resting = !seen
+    if resting { return }
+    do {
+      let answer = try await door()
+      if closed || id != generation { return }
+      onDoor(answer)
+      if closed { return }
+      switch answer {
+      case .practice, .old_pc, .old_app: return
+      case .starting(_, let seconds), .wait(let seconds): return schedule(TimeInterval(seconds))
+      case .aws(let door): connected(door)
+      }
+    } catch {
+      if closed || id != generation { return }
+      retry()
+      onError(error)
+    }
+  }
+
+  private func connected(_ door: Door) {
+    guard let endsAt = moment(door.endsAt) else { return retry() }
+    let remaining = endsAt.timeIntervalSince(clock.now())
+    if remaining <= 0 { return retry() }
+    let current = connect(door)
+    socket = current
+    current.onMessage = { [weak self, unowned current] text in
+      guard let self, self.socket === current else { return }
+      // A sleeping phone may receive buffered messages before the renewal timer runs.
+      if self.clock.now() >= endsAt { return self.retry() }
+      self.heard(text, from: current)
+    }
+    current.onClose = { [weak self, unowned current] in
+      guard let self, self.socket === current else { return }
+      self.retry()
+    }
+    schedule(remaining - min(30, remaining / 2))
+    cancelConnect = clock.later(8) { [weak self, weak current] in
+      guard let self, let current, self.socket === current, self.cancelConnect != nil else { return }
+      self.retry()
+    }
+  }
+
+  /// Is the app on the screen? A hidden app says nothing and does not come back by itself, so the machine may sleep.
+  public func look(_ now: Bool) async {
+    seen = now
+    if closed || !now { return }
+    if resting {
+      failures = 0
+      await open()
+    } else if page.seq > 0, send(.here) { sayHere() }
+  }
+
+  /// false = it did not go out. A dead line starts again by itself.
+  @discardableResult public func send(_ message: ClientMessage) -> Bool {
+    guard let socket else { return false }
+    do {
+      try message.check()
+      try socket.send(String(decoding: Contract.write(message), as: UTF8.self))
+      return true
+    } catch {
+      retry()
+      return false
+    }
+  }
+
+  public func close() {
+    closed = true
+    disconnect()
+  }
+
+  private func heard(_ text: String, from current: any LiveSocket) {
+    guard let event = try? Contract.read(LiveEvent.self, from: Data(text.utf8)), event.shopId == shopId else {
+      badMessages += 1
+      return
+    }
+    let next = page.receive(event, at: clock.now())
+    if next == page { return }
+    update(next)
+    guard socket === current else { return }
+    // A machine that is going down cannot answer. Ask the door for the next one.
+    if case .power(let power) = event.body, power != .on { return retry() }
+    if next.needSnapshot { return askSnapshot() }
+    if case .snapshot = event.body {
+      failures = 0
+      cancelAsk?()
+      cancelConnect?()
+      (cancelAsk, cancelConnect) = (nil, nil)
+      sayHere()
+    }
+    if !next.needFullScreen { askedFullScreen = false } else if !askedFullScreen { askedFullScreen = send(.need_full_screen) }
+  }
+
+  private func askSnapshot() {
+    guard cancelAsk == nil, send(.need_snapshot) else { return }
+    let id = generation
+    cancelAsk = clock.later(5) { [weak self] in
+      guard let self, id == self.generation, !self.closed else { return }
+      self.retry()
+    }
+  }
+
+  private func sayHere() {
+    cancelHere?()
+    let id = generation
+    cancelHere = clock.later(Self.hereEvery) { [weak self] in
+      guard let self, id == self.generation, !self.closed else { return }
+      if self.page.signalAge(at: self.clock.now()) ?? 0 > Self.lostAfter { return self.retry() }
+      if !self.seen || self.send(.here) { self.sayHere() }
+    }
+  }
+
+  private func update(_ next: Page) {
+    page = next
+    onPage(next)
+  }
+
+  private func disconnect() {
+    generation += 1
+    for stop in [cancel, cancelAsk, cancelConnect, cancelHere] { stop?() }
+    (cancel, cancelAsk, cancelConnect, cancelHere) = (nil, nil, nil, nil)
+    askedFullScreen = false
+    let old = socket
+    socket = nil
+    old?.close()
+  }
+
+  private func schedule(_ seconds: TimeInterval) {
+    let id = generation
+    cancel = clock.later(seconds) { [weak self] in
+      guard let self, id == self.generation, !self.closed else { return }
+      await self.open()
+    }
+  }
+
+  private func retry() {
+    disconnect()
+    update(page.reconnected())
+    if closed { return }
+    schedule(min(30, 0.5 * pow(2, Double(failures))))
+    failures += 1
+  }
+}
+
+/// AWS reads the key and the port from the socket's protocol list, so neither is ever in an address or a log.
+@MainActor public final class WebSocket: LiveSocket {
+  public var onMessage: ((String) -> Void)?
+  public var onClose: (() -> Void)?
+  private let task: URLSessionWebSocketTask
+  private static let session = URLSession(configuration: .ephemeral)
+
+  public nonisolated static func protocols(_ door: Door) -> [String] {
+    ["lambda-microvms", "lambda-microvms.authentication." + door.token, "lambda-microvms.port.\(door.port)"]
+  }
+
+  public init(_ door: Door, url: URL? = nil) {
+    task = Self.session.webSocketTask(with: url ?? URL(string: door.url)!, protocols: Self.protocols(door))
+    // A full screen of 50 rows is about 11 KB. A megabyte is far more than any message needs.
+    task.maximumMessageSize = 1 << 20
+    task.resume()
+    Task { [weak self, task] in
+      while true {
+        guard let message = try? await task.receive() else { break }
+        guard let self else { return }
+        if case .string(let text) = message { self.onMessage?(text) }
+      }
+      self?.onClose?()
+    }
+  }
+
+  public func send(_ text: String) throws {
+    guard task.closeCode == .invalid else { throw ServerError(status: 0) }
+    task.send(.string(text)) { _ in } // A send that fails also ends the receiving loop above.
+  }
+
+  public func close() {
+    (onMessage, onClose) = (nil, nil)
+    task.cancel(with: .goingAway, reason: nil)
+  }
+}

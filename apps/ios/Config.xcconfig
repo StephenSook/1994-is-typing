@@ -1,0 +1,9 @@
+// Where the old computer is. Empty in the repo: then the app says "not connected yet" and keeps entries on the phone.
+// The owner puts the real ones in Local.xcconfig, which git does not see. Write // as /$()/ because // starts a comment here.
+//   BACKEND_URL = https:/$()/host
+//   BACKEND_KEY = the public key of the database API
+//   GATE_URL = https:/$()/host
+BACKEND_URL =
+BACKEND_KEY =
+GATE_URL =
+#include? "Local.xcconfig"

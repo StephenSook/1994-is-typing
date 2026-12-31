@@ -1,0 +1,301 @@
+{
+  "id": "customer",
+  "programId": "sccv",
+  "version": 1,
+  "name": "New customer",
+  "oldLanguage": "pt",
+  "text": {
+    "input": {
+      "table": "cp860",
+      "tableSha": "cf961b1029250876923555e4c303325a84da68c667b8d7c20ce1a3c583678620",
+      "proof": "words",
+      "evidenceId": "docs/spikes/2a.md",
+      "order": "logical",
+      "shaped": false
+    },
+    "screen": {
+      "table": "cp860",
+      "tableSha": "cf961b1029250876923555e4c303325a84da68c667b8d7c20ce1a3c583678620",
+      "proof": "words",
+      "evidenceId": "docs/spikes/2a.md",
+      "order": "logical",
+      "shaped": false
+    },
+    "storage": {
+      "table": "cp860",
+      "tableSha": "cf961b1029250876923555e4c303325a84da68c667b8d7c20ce1a3c583678620",
+      "proof": "words",
+      "evidenceId": "docs/spikes/2a.md",
+      "order": "logical",
+      "shaped": false
+    },
+    "keyboard": "po 860",
+    "provenLetters": " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`{|}~ÇÁÊÍÔÃÂÉÀÈÚÌÕÜ¢£ÙÓÑªº¿Ò½¼¡«»"
+  },
+  "fields": [
+    {
+      "key": "code",
+      "label": "Customer number",
+      "oldLabel": "Codigo",
+      "hint": "A free number",
+      "kind": "number",
+      "box": {
+        "key": "code",
+        "screen": "main",
+        "at": [
+          8,
+          22,
+          5
+        ],
+        "column": "CODCLI",
+        "required": true,
+        "maxBytes": 5,
+        "letters": "capitals",
+        "readBack": "trimmed",
+        "number": {
+          "decimal": ".",
+          "places": 0,
+          "stored": "dbf-N"
+        }
+      },
+      "hiddenFor": []
+    },
+    {
+      "key": "name",
+      "label": "Name",
+      "oldLabel": "Nome",
+      "kind": "text",
+      "box": {
+        "key": "name",
+        "screen": "main",
+        "at": [
+          9,
+          22,
+          35
+        ],
+        "column": "NOMCLI",
+        "required": true,
+        "maxBytes": 35,
+        "letters": "capitals",
+        "readBack": "trimmed"
+      },
+      "hiddenFor": []
+    },
+    {
+      "key": "address",
+      "label": "Address",
+      "oldLabel": "Endereco",
+      "kind": "text",
+      "box": {
+        "key": "address",
+        "screen": "main",
+        "at": [
+          10,
+          22,
+          45
+        ],
+        "column": "ENDCLI",
+        "required": false,
+        "maxBytes": 45,
+        "letters": "capitals",
+        "readBack": "trimmed"
+      },
+      "hiddenFor": []
+    },
+    {
+      "key": "city",
+      "label": "City",
+      "oldLabel": "Cidade",
+      "kind": "text",
+      "box": {
+        "key": "city",
+        "screen": "main",
+        "at": [
+          11,
+          22,
+          20
+        ],
+        "column": "CIDCLI",
+        "required": false,
+        "maxBytes": 20,
+        "letters": "capitals",
+        "readBack": "trimmed"
+      },
+      "hiddenFor": []
+    },
+    {
+      "key": "postcode",
+      "label": "Postcode",
+      "oldLabel": "CEP",
+      "hint": "8 digits. This program cannot keep one that starts with 0",
+      "kind": "number",
+      "box": {
+        "key": "postcode",
+        "screen": "main",
+        "at": [
+          12,
+          22,
+          9
+        ],
+        "column": "CEPCLI",
+        "required": true,
+        "maxBytes": 8,
+        "letters": "capitals",
+        "readBack": "masked",
+        "number": {
+          "decimal": ".",
+          "places": 0,
+          "stored": "dbf-N"
+        },
+        "mask": "99999-999"
+      },
+      "hiddenFor": []
+    },
+    {
+      "key": "state",
+      "label": "State",
+      "oldLabel": "U.F",
+      "hint": "Two letters, like SP",
+      "kind": "text",
+      "box": {
+        "key": "state",
+        "screen": "main",
+        "at": [
+          13,
+          22,
+          2
+        ],
+        "column": "UFCLI",
+        "required": true,
+        "maxBytes": 2,
+        "letters": "capitals",
+        "readBack": "trimmed"
+      },
+      "hiddenFor": []
+    },
+    {
+      "key": "phone",
+      "label": "Phone",
+      "oldLabel": "Telefone",
+      "hint": "4 digits of the area, then 7",
+      "kind": "text",
+      "box": {
+        "key": "phone",
+        "screen": "main",
+        "at": [
+          14,
+          22,
+          14
+        ],
+        "column": "TELCLI",
+        "required": false,
+        "maxBytes": 11,
+        "letters": "capitals",
+        "readBack": "masked",
+        "mask": "(9999)999-9999"
+      },
+      "hiddenFor": []
+    },
+    {
+      "key": "rg",
+      "label": "Identity card",
+      "oldLabel": "R.G",
+      "kind": "text",
+      "box": {
+        "key": "rg",
+        "screen": "main",
+        "at": [
+          15,
+          22,
+          13
+        ],
+        "column": "RGCLI",
+        "required": false,
+        "maxBytes": 10,
+        "letters": "capitals",
+        "readBack": "masked",
+        "mask": "999.999.999-9"
+      },
+      "hiddenFor": []
+    },
+    {
+      "key": "cic",
+      "label": "Tax number",
+      "oldLabel": "CIC",
+      "kind": "text",
+      "box": {
+        "key": "cic",
+        "screen": "main",
+        "at": [
+          16,
+          22,
+          15
+        ],
+        "column": "CICCLI",
+        "required": false,
+        "maxBytes": 14,
+        "letters": "capitals",
+        "readBack": "masked",
+        "mask": "99999999999-999"
+      },
+      "hiddenFor": []
+    },
+    {
+      "key": "birthday",
+      "label": "Birthday",
+      "oldLabel": "Nascimento",
+      "hint": "1900 to 1999. This program has two digits for the year",
+      "kind": "date",
+      "box": {
+        "key": "birthday",
+        "screen": "main",
+        "at": [
+          17,
+          22,
+          8
+        ],
+        "column": "NASCLI",
+        "required": false,
+        "maxBytes": 8,
+        "letters": "capitals",
+        "readBack": "trimmed",
+        "date": {
+          "order": "dmy",
+          "yearDigits": 2,
+          "century": {
+            "from": 1900,
+            "evidenceId": "docs/spikes/2a.md"
+          },
+          "calendar": "gregory"
+        }
+      },
+      "hiddenFor": []
+    },
+    {
+      "key": "group",
+      "label": "Buying group",
+      "oldLabel": "Participa de Consorcio",
+      "hint": "S is yes, N is no",
+      "kind": "choice",
+      "box": {
+        "key": "group",
+        "screen": "main",
+        "at": [
+          16,
+          64,
+          1
+        ],
+        "column": "CONSOR",
+        "required": true,
+        "maxBytes": 1,
+        "letters": "capitals",
+        "readBack": "trimmed",
+        "choices": [
+          "S",
+          "N"
+        ]
+      },
+      "hiddenFor": []
+    }
+  ]
+}
