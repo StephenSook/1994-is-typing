@@ -7,6 +7,9 @@ import { loadWords } from './words';
 
 declare const __COMMIT__: string;
 
+// The checks of the contract may not make code from text: the policy of the page forbids it, and so does this switch of zod.
+Object.assign(globalThis, { __zod_globalConfig: { jitless: true } });
+
 const root = document.getElementById('root');
 if (root) {
   document.documentElement.dataset.commit = __COMMIT__;
