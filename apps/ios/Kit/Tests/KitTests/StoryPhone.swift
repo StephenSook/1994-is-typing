@@ -53,7 +53,7 @@ extension JSON {
       self.timers.append(wait)
       return { self.timers.removeAll { $0 === wait } }
     }
-    let backend = Backend(BackendTests.there, later: clock.later) { request in
+    let backend = Backend(BackendTests.there, later: clock.later) { @MainActor request in
       if fuse.dead { throw URLError(.cancelled) }
       return try await self.called(request.url!.lastPathComponent, try JSONDecoder().decode(JSON.self, from: request.httpBody ?? Data("null".utf8)))
     }

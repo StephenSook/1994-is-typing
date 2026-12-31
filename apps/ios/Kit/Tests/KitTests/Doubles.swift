@@ -34,7 +34,7 @@ import Testing
   var answer: @MainActor (Call) async throws -> (Data, Int) = { _ in (Data("null".utf8), 200) }
   var paths: [String] { calls.map(\.path) }
   var send: Backend.Send {
-    { request in
+    { @MainActor request in
       let call = Call(path: request.url!.lastPathComponent, body: try JSONDecoder().decode(JSON.self, from: request.httpBody ?? Data("null".utf8)),
                       headers: request.allHTTPHeaderFields ?? [:], method: request.httpMethod ?? "")
       return try await self.take(call)

@@ -95,7 +95,8 @@ import Testing
     let fuse = Fuse(), storage = try Storage(folder.appending(path: "line.db"))
     (self.fuse, self.storage, socket, dead) = (fuse, storage, nil, false)
     (pictured, missed) = (false, true)
-    let backend = Backend(BackendTests.there, later: timers.later) { request in
+    // On the main actor, so a request counts from the moment it is handed over. Else `rest` can end while one is on its way.
+    let backend = Backend(BackendTests.there, later: timers.later) { @MainActor request in
       let call = FakeServer.Call(path: request.url!.lastPathComponent, body: try JSONDecoder().decode(JSON.self, from: request.httpBody ?? Data("null".utf8)), headers: [:], method: "")
       return try await self.called(call, fuse)
     }
