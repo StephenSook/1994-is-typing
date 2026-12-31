@@ -5,7 +5,7 @@
   scripts/deploy --env production --yes-production
   scripts/deploy --check URL [--commit ID]   only check an address against a commit
 """
-import argparse, gzip, os, pathlib, re, shutil, subprocess, sys, time, urllib.request
+import argparse, gzip, os, pathlib, re, shutil, subprocess, sys, time, urllib.error, urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 DIST = ROOT / "apps" / "web" / "dist"
@@ -19,10 +19,14 @@ def run(*cmd, env=None):
 
 def get(url, encoding="identity"):
     req = urllib.request.Request(url, headers={"Accept-Encoding": encoding, "User-Agent": "site-check"})
-    with urllib.request.urlopen(req, timeout=20) as r:
-        body = r.read()
-        kind = r.headers.get("Content-Encoding", "")
-        return r.status, kind, body
+    # A new version needs some seconds to reach every AWS edge, so an error is an answer to try again, not a crash.
+    try:
+        with urllib.request.urlopen(req, timeout=20) as r:
+            return r.status, r.headers.get("Content-Encoding", ""), r.read()
+    except urllib.error.HTTPError as e:
+        return e.code, "", b""
+    except OSError as e:
+        return str(e)[:80], "", b""
 
 
 def text(kind, body):
