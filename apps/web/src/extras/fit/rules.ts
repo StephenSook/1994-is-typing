@@ -2,7 +2,8 @@
 // test/setup/rules.test.ts looks each of them up. A line without a proof does not belong here.
 import type { Key } from '../../setup/words/en';
 
-export type Mark = 'works' | 'partly' | 'notFound' | 'notTried';
+/** `yourWord`: we checked nothing, the owner said so. It is no reason against, and no proof either. */
+export type Mark = 'works' | 'yourWord' | 'partly' | 'notFound' | 'notTried';
 export type Point = 'screen' | 'key' | 'pcs' | 'own' | 'job' | 'years' | 'letters' | 'files' | 'keys' | 'system' | 'error200' | 'memory' | 'serial' | 'print';
 /** `stop`: with this one, leave the program where it is. */
 export interface Rule { point: Point; when: string; mark: Mark; stop?: true; why: Key; from: { file: string; says: string } }
@@ -30,8 +31,8 @@ export const RULES: readonly Rule[] = [
   { point: 'pcs', when: 'several', mark: 'notFound', stop: true, why: 'wSeveral', from: from(TYPING, 'That is one try each way, not a proof for a busy shop.') },
   { point: 'pcs', when: 'unsure', mark: 'notTried', why: 'wUnsure', from: WONT('several PCs that write to the same files') },
 
-  { point: 'own', when: 'bought', mark: 'works', why: 'wOwn', from: WONT('who made it and what does the licence say') },
-  { point: 'own', when: 'free', mark: 'works', why: 'wOwn', from: WONT('who made it and what does the licence say') },
+  { point: 'own', when: 'bought', mark: 'yourWord', why: 'wOwn', from: WONT('who made it and what does the licence say') },
+  { point: 'own', when: 'free', mark: 'yourWord', why: 'wOwn', from: WONT('who made it and what does the licence say') },
   { point: 'own', when: 'rent', mark: 'notFound', stop: true, why: 'wRent', from: WONT('a program you only rent') },
   { point: 'own', when: 'unsure', mark: 'notTried', why: 'wUnsure', from: WONT('a program you only rent') },
 

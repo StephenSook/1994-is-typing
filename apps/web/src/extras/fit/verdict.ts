@@ -9,7 +9,7 @@ export type Verdict = 'open' | 'works' | 'limits' | 'leave';
 export interface Sheet { verdict: Verdict; open: number; points: Row[]; doctor: Row[]; notSeen: Point[] }
 
 /** The lines that decide come first. */
-const ORDER: Rule['mark'][] = ['notFound', 'partly', 'notTried', 'works'];
+const ORDER: Rule['mark'][] = ['notFound', 'partly', 'notTried', 'yourWord', 'works'];
 const decisive = (rows: Row[]) => rows.toSorted((a, b) => ORDER.indexOf(a.rule.mark) - ORDER.indexOf(b.rule.mark));
 const ASKED = [...Object.keys(QUESTIONS), 'letters'] as (Asked | 'letters')[];
 
@@ -36,6 +36,6 @@ export function weigh(answers: Answers, folder?: Finding[], screen?: Finding[]):
   const doctor = DOCTOR.flatMap((point) => (point === 'key' && said.key === 'yes' ? [] : at(point).map(rowOf)));
   const open = ASKED.filter((point) => said[point] === undefined).length;
   const all = [...points, ...doctor];
-  const verdict = all.some((r) => r.rule.stop) ? 'leave' : open ? 'open' : all.every((r) => r.rule.mark === 'works') ? 'works' : 'limits';
+  const verdict = all.some((r) => r.rule.stop) ? 'leave' : open ? 'open' : all.every((r) => r.rule.mark === 'works' || r.rule.mark === 'yourWord') ? 'works' : 'limits';
   return { verdict, open, points: decisive(points), doctor: decisive(doctor), notSeen: folder ? DOCTOR.filter((p) => !at(p).length && !(p === 'key' && said.key === 'yes')) : [] };
 }

@@ -9,12 +9,13 @@ export const POINT: Record<Point, Key> = {
   screen: 'pScreen', key: 'pKey', pcs: 'pPcs', own: 'pOwn', job: 'pJob', years: 'pYears', letters: 'pLetters', files: 'pFiles', keys: 'pKeys',
   system: 'pSystem', error200: 'pError', memory: 'pMemory', serial: 'pSerial', print: 'pPrint',
 };
-const MARK: Record<Mark, Key> = { works: 'markWorks', partly: 'markPartly', notFound: 'markNotFound', notTried: 'markNotTried' };
-/** Four shapes, so nobody needs the colours. */
+const MARK: Record<Mark, Key> = { works: 'markWorks', partly: 'markPartly', notFound: 'markNotFound', notTried: 'markNotTried', yourWord: 'markYourWord' };
+/** Five shapes, so nobody needs the colours. */
 const SHAPE: Record<Mark, ReactNode> = {
   works: <path d="M3 8.5 6.5 12 13 4.5" />,
   partly: <><circle cx="8" cy="8" r="5.5" /><path d="M8 2.5a5.5 5.5 0 0 1 0 11z" fill="currentColor" /></>,
   notFound: <path d="m4 4 8 8M12 4l-8 8" />,
+  yourWord: <path d="M2.5 3.5h11v7h-6L4.5 13v-2.5h-2z" strokeLinejoin="round" />,
   notTried: <circle cx="8" cy="8" r="5.5" strokeDasharray="2.4 2.2" />,
 };
 const HOME = 'https://github.com/StephenSook/1994-is-typing/blob/main/';

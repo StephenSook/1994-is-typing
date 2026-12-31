@@ -69,6 +69,14 @@ describe('the answer', () => {
   it('puts the line that decides on top', () => {
     expect(weigh({ ...good, own: 'rent', job: 'change' }, clean).points.slice(0, 3).map((r) => r.rule.mark)).toEqual(['notFound', 'partly', 'works']);
   });
+  it('does not call a licence good that only the owner has read', () => {
+    for (const own of ['bought', 'free'] as const) {
+      const { points, verdict } = weigh({ ...good, own }, clean);
+      expect(points.find((r) => r.rule.point === 'own')!.rule.mark).toBe('yourWord');
+      expect(points[0]!.rule.point).toBe('own');
+      expect(verdict).toBe('works');
+    }
+  });
   it('names each trouble it did not see', () => { expect(weigh(good, clean).notSeen).toEqual(DOCTOR.filter((p: Point) => p !== 'system' && p !== 'memory')); });
 });
 

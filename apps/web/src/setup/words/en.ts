@@ -42,8 +42,8 @@ export const en = {
 
   answer: "The answer",
   open: "Questions left: {n}",
-  works: "Works",
-  limits: "Works with limits",
+  works: "Should work",
+  limits: "Should work, with limits",
   leave: "Leave it alone, or replace it",
   person: "Nobody has run your program here yet. Its first form needs a person: our learner failed on the one program none of us knew.",
   print: "Print this sheet",
@@ -53,6 +53,7 @@ export const en = {
   markPartly: "partly",
   markNotFound: "no way found",
   markNotTried: "not tried",
+  markYourWord: "your word",
   pScreen: "Screens",
   pKey: "Hardware key",
   pPcs: "Computers",

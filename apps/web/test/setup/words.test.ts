@@ -16,8 +16,10 @@ it('every language of the site has every line, with the same places for words', 
       expect(words[key].trim(), `${lang} ${key}`).not.toBe('');
       expect(words[key], `${lang} ${key}`).not.toMatch(/[\u2013\u2014\u201c\u201d]/);
     }
-    // The grid tells four marks apart by their words too.
-    expect(new Set([words.markWorks, words.markPartly, words.markNotFound, words.markNotTried]).size, lang).toBe(4);
+    // The grid tells five marks apart by their words too.
+    expect(new Set([words.markWorks, words.markYourWord, words.markPartly, words.markNotFound, words.markNotTried]).size, lang).toBe(5);
+    // Nobody has run the shop's program, so the heading never says the plain word of a tested point.
+    for (const answer of [words.works, words.limits]) expect(answer.toLocaleLowerCase(lang).split(/[ ,\u060c]+/)[0], lang).not.toBe(words.markWorks.toLocaleLowerCase(lang).split(' ')[0]);
     expect(new Set([words.works, words.limits, words.leave]).size, lang).toBe(3);
     expect(say(lang, words).draft).toBe(true);
   }
