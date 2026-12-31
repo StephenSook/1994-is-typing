@@ -10,6 +10,8 @@ import Observation
   public private(set) var values: Vals = [:]
   /// The record that is being changed. Without it the entry is a new one.
   public private(set) var row: RecordRow?
+  /// The shop where that record is.
+  @ObservationIgnored private var rowShop: String?
   /// The box that needs the person, after a tap on Save.
   public private(set) var ask: String?
   /// Save was tapped on a record where nothing is changed.
@@ -81,8 +83,9 @@ import Observation
       (nothingChanged, asks) = (true, asks + 1)
       return
     }
-    await post(Entry(id: numbers.save(), kind: row == nil ? .add : .edit, formId: form.id, formVersion: form.version, values: written, send: send,
-                     row: row.map { .init(key: $0.key, rowVersion: $0.rowVersion, seenHash: $0.hash) }, at: now()))
+    var entry = Entry(id: numbers.save(), kind: row == nil ? .add : .edit, formId: form.id, formVersion: form.version, values: written, send: send, record: row, at: now())
+    entry.shopId = rowShop
+    await post(entry)
   }
 
   private func post(_ entry: Entry) async {
@@ -91,16 +94,23 @@ import Observation
     trouble = nil
     do {
       try await station.post(entry)
-      shown = entry.id
+      gone(entry)
     } catch {
       // Not kept on this phone, so the form stays as it is and says so.
       station.onError(error)
-      if station.mine.contains(where: { $0.id == entry.id }) { shown = entry.id } else { trouble = error is StorageError ? .full : .failed }
+      if station.mine.contains(where: { $0.id == entry.id && $0.sameJob(entry) }) { gone(entry) } else { trouble = error is StorageError ? .full : .failed }
     }
+  }
+
+  /// The entry is on its way. The form keeps nothing of it, so other words can never go under its number.
+  private func gone(_ entry: Entry) {
+    fresh()
+    shown = entry.id
   }
 
   private func fresh(_ next: Vals = [:], row: RecordRow? = nil) {
     numbers.start()
+    rowShop = row == nil ? nil : station.shop?.shopId
     (values, self.row, shown, ask, nothingChanged, trouble) = (next, row, nil, nil, false, nil)
   }
 
@@ -109,11 +119,16 @@ import Observation
     fresh(Example.values(form, fields, turn: turn, reader))
   }
   public func another() { fresh() }
-  public func changeIt() { if let entry { fresh(entry.values) } }
+  /// The words of the entry again, for a new try. A change stays a change of the same record in the version that the person saw.
+  public func changeIt() {
+    guard let entry, entry.mayChange else { return }
+    fresh((entry.record?.values ?? [:]).merging(entry.values) { $1 }, row: entry.record)
+    if entry.kind == .edit { rowShop = entry.shopId }
+  }
   public func open(_ row: RecordRow) { fresh(row.values, row: row) }
   /// A new number for the same words. The first try is over and will not be typed any more.
   public func tryAgain() async {
-    guard var entry else { return }
+    guard var entry, entry.mayChange else { return }
     numbers.start()
     (entry.id, entry.noted, entry.last, entry.lastAt, entry.at) = (numbers.save(), nil, nil, nil, now())
     await post(entry)
@@ -122,6 +137,11 @@ import Observation
   public func show(_ id: String) async {
     shown = id
     if station.job(id) == nil, station.shop != nil { try? await station.read(id) }
+  }
+  /// Asks once more what became of the entry on the screen, with its own number.
+  public func ask() async {
+    guard let entry else { return }
+    await run { try await self.station.ask(entry.id) }
   }
   public func keepMine() async {
     guard let entry else { return }
@@ -137,7 +157,11 @@ import Observation
   }
   /// A shop of one's own. When unsent entries would be lost, nothing happens until the person has seen how many.
   public func openShop(losing agreed: Int = 0) async {
-    await run(asking: { [weak self] in await self?.openShop(losing: $0) }) { try await self.station.openGuestShop(losing: agreed) }
+    await run(asking: { [weak self] in await self?.openShop(losing: $0) }) {
+      try await self.station.openGuestShop(losing: agreed)
+      // A record of the shop before is not in the new one.
+      if self.row != nil, self.rowShop != self.station.shop?.shopId { self.fresh() }
+    }
   }
   /// An invitation that was read, from a scan, from typed letters or later from a link. This is the only way in, and it uses nothing:
   /// no call goes out and nothing changes before the person says yes to a question that stays as it was asked.

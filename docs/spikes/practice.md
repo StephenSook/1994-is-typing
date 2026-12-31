@@ -54,7 +54,7 @@ says(page, id, { mode: 'practice', storedJobId: practice.stored().has(id) ? id :
 
 - An entry goes into the browser's database first. If the tab closes, the entry is typed again from the old book. After two cut tries it is set aside.
 - Every box must show the approved value before the next one is typed. The fixed words of the form have a hash.
-- The checker is `crates/web`, the same code as in the cloud. Before it runs we also refuse a changed program file, a new or missing file, and any changed file that is not on the list.
+- The checker is `crates/web`, the code that the cloud will use too. Before it runs we also refuse a changed program file, a new or missing file, and any changed file that is not on the list.
 - The kept book has a hash. If one byte differs at the next start, nothing is typed into it.
 - One tab at a time.
 

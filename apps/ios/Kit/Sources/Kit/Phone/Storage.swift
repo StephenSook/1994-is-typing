@@ -15,6 +15,8 @@ public struct Entry: Codable, Sendable, Equatable, Identifiable {
   public var values: Vals, send: Vals
   /// Set for a change of a record that was already there.
   public var row: Job.Row?
+  /// That record as it was opened, so that "Change it" goes on with the same record in the same version.
+  public var record: RecordRow?
   /// What the person saw on the old screen when the check could not tell. It is a note and changes nothing.
   public var noted: Noted?
   public var at: Date
@@ -23,16 +25,30 @@ public struct Entry: Codable, Sendable, Equatable, Identifiable {
   public var lastAt: Date?
   public var shopId: String?
 
-  public init(id: String, kind: JobKind = .add, formId: String, formVersion: Int, values: Vals, send: Vals, row: Job.Row? = nil, at: Date) {
-    (self.id, self.kind, self.formId, self.formVersion, self.values, self.send, self.row, self.at) = (id, kind, formId, formVersion, values, send, row, at)
+  public init(id: String, kind: JobKind = .add, formId: String, formVersion: Int, values: Vals, send: Vals, record: RecordRow? = nil, at: Date) {
+    (self.id, self.kind, self.formId, self.formVersion, self.values, self.send, self.record, self.at) = (id, kind, formId, formVersion, values, send, record, at)
+    row = record.map(Job.Row.init)
+  }
+
+  /// Can its words be changed or sent once more? What takes back another entry has no words of its own.
+  public var mayChange: Bool { kind == .add || (kind == .edit && record != nil) }
+  /// What goes to the old program under this number. It never changes.
+  func sameJob(_ other: Entry) -> Bool {
+    kind == other.kind && formId == other.formId && formVersion == other.formVersion && row == other.row && send.count == other.send.count
+      && send.allSatisfy { key, value in other.send[key].map { same($0, value) } ?? false }
   }
 }
 
+extension Job.Row {
+  init(_ record: RecordRow) { self.init(key: record.key, rowVersion: record.rowVersion, seenHash: record.hash) }
+}
+
+/// How far a job in the line is. new = it never went out. ask = the last answer was unclear, so the database is asked before anything
+/// is sent again. sent = it went out at least once, and nobody knows whether it arrived. The numbers are on the disk.
+public enum Step: Int64, Codable, Sendable { case new, ask, sent }
 public struct Waiting: Sendable, Equatable {
-  public var place: Int64, body: Data
-  /// True when the answer to the first send was unclear, so the database is asked before anything is sent again.
-  public var checking: Bool
-  public init(place: Int64, body: Data, checking: Bool) { (self.place, self.body, self.checking) = (place, body, checking) }
+  public var place: Int64, body: Data, step: Step
+  public init(place: Int64, body: Data, step: Step) { (self.place, self.body, self.step) = (place, body, step) }
 }
 public struct Failed: Sendable, Equatable { public let id: String?, body: Data, reason: String }
 public struct StorageError: Error { public let code: Int32 }
@@ -109,10 +125,16 @@ public actor Storage {
     }
   }
   public func first(shop: String) throws -> Waiting? {
-    try rows("SELECT place, body, checking FROM line WHERE shop = ? ORDER BY place LIMIT 1", [.text(shop)]).first.map { Waiting(place: $0.int(0), body: $0.data(1), checking: $0.int(2) == 1) }
+    try rows("SELECT place, body, checking FROM line WHERE shop = ? ORDER BY place LIMIT 1", [.text(shop)]).first.map { Waiting(place: $0.int(0), body: $0.data(1), step: Step(rawValue: $0.int(2)) ?? .ask) }
   }
   public func count(shop: String) throws -> Int { Int(try rows("SELECT count(*) FROM line WHERE shop = ?", [.text(shop)])[0].int(0)) }
-  public func mark(_ place: Int64, checking: Bool) throws { try run("UPDATE line SET checking = ? WHERE place = ?", [.int(checking ? 1 : 0), .int(place)]) }
+  /// The numbers of the jobs in the line, each with how far it is.
+  public func line(shop: String) throws -> [String: Step] {
+    Dictionary(try rows("SELECT \(Self.number), checking FROM line WHERE shop = ?", [.text(shop)]).compactMap { row in row.optionalText(0).map { ($0, Step(rawValue: row.int(1)) ?? .ask) } }) { _, b in b }
+  }
+  /// The number inside a body, or nothing for a damaged one.
+  private static let number = "CASE WHEN json_valid(CAST(body AS TEXT)) THEN json_extract(CAST(body AS TEXT), '$.id') END"
+  public func mark(_ place: Int64, _ step: Step) throws { try run("UPDATE line SET checking = ? WHERE place = ?", [.int(step.rawValue), .int(place)]) }
   public func finish(_ place: Int64) throws { try run("DELETE FROM line WHERE place = ?", [.int(place)]) }
   /// Copies the job from the line in the same step. When the line was wiped or the job is settled there is nothing to copy, and nothing is written.
   public func fail(_ place: Int64, id: String?, reason: String) throws {
@@ -127,6 +149,8 @@ public actor Storage {
   /// Only for tests: something in the line that no version of the app wrote.
   func damage(shop: String, body: Data) throws { try run("INSERT INTO line (shop, body) VALUES (?, ?)", [.text(shop), .data(body)]) }
 
+  func damage(entry: Data, shop: String) throws { try run("INSERT INTO mine VALUES ('damaged', 0, ?, ?)", [.text(shop), .data(entry)]) }
+
   // MARK: Entries
 
   /// Entries that are in no line yet, the oldest first. The shop they were written for stands in each, or nil when there was none.
@@ -135,10 +159,15 @@ public actor Storage {
   public func atStake(shop: String) throws -> Int {
     try count(shop: shop) + Int(try rows("SELECT count(*) FROM unsent WHERE shop = ?", [.text(shop)])[0].int(0))
   }
-  /// Kept on this phone before anything goes out, in both lists in one step.
+  /// Kept on this phone before anything goes out, in both lists in one step. The same entry again changes nothing, and other words under
+  /// a number that is taken are refused.
   public func keep(_ entry: Entry, life: Int) throws {
     try mayWrite(entry, life)
     try inOneStep {
+      if let known = try rows("SELECT entry, shop FROM mine WHERE id = ?", [.text(entry.id)]).first.flatMap(Self.entry) {
+        guard known.sameJob(entry) else { throw Misuse.sameNumberOtherBody }
+        return
+      }
       try run("INSERT INTO unsent (id, shop, entry) VALUES (?, ?, ?) ON CONFLICT (id) DO NOTHING", [.text(entry.id), Self.shop(entry), .data(try JSONEncoder().encode(entry))])
       try write(entry)
     }
@@ -149,6 +178,8 @@ public actor Storage {
     try mayWrite(entry, life)
     try inOneStep { try write(entry) }
   }
+  /// Takes away one that was only remembered, because the shop refused what it asked for.
+  public func drop(_ id: String) throws { try run("DELETE FROM mine WHERE id = ?", [.text(id)]) }
   /// Changes an entry that is still here. One that was taken away stays away.
   public func update(_ entry: Entry) throws { try run("UPDATE mine SET entry = ? WHERE id = ?", [.data(try JSONEncoder().encode(entry)), .text(entry.id)]) }
   private func mayWrite(_ entry: Entry, _ life: Int) throws {
@@ -157,7 +188,11 @@ public actor Storage {
   private static func shop(_ entry: Entry) -> Value { entry.shopId.map(Value.text) ?? .null }
   private func write(_ entry: Entry) throws {
     try run("INSERT INTO mine VALUES (?, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET entry = excluded.entry", [.text(entry.id), .real(entry.at.timeIntervalSince1970), Self.shop(entry), .data(try JSONEncoder().encode(entry))])
-    try run("DELETE FROM mine WHERE id NOT IN (SELECT id FROM mine ORDER BY at DESC LIMIT ?) AND id NOT IN (SELECT id FROM unsent)", [.int(Int64(Self.lastEntries))])
+    // Never one that did not reach the shop: its words are nowhere else.
+    try run("""
+      DELETE FROM mine WHERE id NOT IN (SELECT id FROM mine ORDER BY at DESC LIMIT ?) AND id NOT IN (SELECT id FROM unsent)
+        AND NOT EXISTS (SELECT 1 FROM line WHERE \(Self.number) = mine.id) AND NOT EXISTS (SELECT 1 FROM failed WHERE failed.id = mine.id)
+      """, [.int(Int64(Self.lastEntries))])
   }
   private static func entry(_ row: Row) -> Entry? {
     var entry = try? JSONDecoder().decode(Entry.self, from: row.data(0))
@@ -193,6 +228,10 @@ public actor Storage {
     func data(_ i: Int) -> Data { if case .data(let v) = values[i] { v } else { Data() } }
   }
 
+  /// Only for tests: called when something stands on the disk for good. A phone can die at each of these moments.
+  private var written: @Sendable () -> Void = {}
+  func onWrite(_ run: @escaping @Sendable () -> Void) { written = run }
+
   private func inOneStep(_ work: () throws -> Void) throws {
     try run("BEGIN IMMEDIATE", [])
     do {
@@ -203,7 +242,10 @@ public actor Storage {
       throw error
     }
   }
-  private func run(_ sql: String, _ values: [Value]) throws { _ = try rows(sql, values) }
+  private func run(_ sql: String, _ values: [Value]) throws {
+    _ = try rows(sql, values)
+    if sqlite3_get_autocommit(db) != 0 { written() }
+  }
   private func rows(_ sql: String, _ values: [Value]) throws -> [Row] {
     var statement: OpaquePointer?
     let prepared = sqlite3_prepare_v2(db, sql, -1, &statement, nil)

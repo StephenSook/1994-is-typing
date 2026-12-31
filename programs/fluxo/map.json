@@ -1,0 +1,248 @@
+{
+  "formId": "account",
+  "programId": "fluxo",
+  "version": 1,
+  "startKeys": [
+    {
+      "press": {
+        "key": "Enter"
+      },
+      "waitFor": "Tecle <Enter>"
+    }
+  ],
+  "pathKeys": [
+    {
+      "press": {
+        "key": "Enter"
+      },
+      "waitFor": "Cadastro"
+    },
+    {
+      "press": {
+        "key": "Enter"
+      },
+      "waitFor": "Fornecedores"
+    }
+  ],
+  "boxes": [
+    {
+      "key": "number",
+      "screen": "main",
+      "at": [
+        9,
+        35,
+        10
+      ],
+      "column": "NCONTA",
+      "required": true,
+      "maxBytes": 10,
+      "letters": "capitals",
+      "readBack": "trimmed",
+      "number": {
+        "decimal": ".",
+        "places": 0,
+        "stored": "dbf-N"
+      }
+    },
+    {
+      "key": "account",
+      "screen": "main",
+      "at": [
+        10,
+        35,
+        30
+      ],
+      "column": "BANCO",
+      "required": true,
+      "maxBytes": 30,
+      "letters": "capitals",
+      "readBack": "trimmed"
+    },
+    {
+      "key": "agency",
+      "screen": "main",
+      "at": [
+        11,
+        35,
+        5
+      ],
+      "column": "AGENC",
+      "required": true,
+      "maxBytes": 5,
+      "letters": "capitals",
+      "readBack": "trimmed",
+      "number": {
+        "decimal": ".",
+        "places": 0,
+        "stored": "dbf-N"
+      }
+    },
+    {
+      "key": "opening",
+      "screen": "main",
+      "at": [
+        12,
+        35,
+        14
+      ],
+      "column": "SALINI",
+      "required": true,
+      "maxBytes": 12,
+      "letters": "capitals",
+      "readBack": "trimmed",
+      "number": {
+        "decimal": ",",
+        "places": 2,
+        "stored": "dbf-N"
+      }
+    },
+    {
+      "key": "now",
+      "screen": "main",
+      "at": [
+        13,
+        35,
+        14
+      ],
+      "column": "SALATU",
+      "required": true,
+      "maxBytes": 12,
+      "letters": "capitals",
+      "readBack": "trimmed",
+      "number": {
+        "decimal": ",",
+        "places": 2,
+        "stored": "dbf-N"
+      }
+    },
+    {
+      "key": "since",
+      "screen": "main",
+      "at": [
+        14,
+        35,
+        10
+      ],
+      "column": "DTA",
+      "required": true,
+      "maxBytes": 10,
+      "letters": "capitals",
+      "readBack": "trimmed",
+      "date": {
+        "order": "dmy",
+        "yearDigits": 4,
+        "century": null,
+        "calendar": "gregory"
+      }
+    }
+  ],
+  "endKeys": [
+    {
+      "press": {
+        "key": "Enter"
+      },
+      "waitFor": "Confirma Inclusão"
+    }
+  ],
+  "leaveKeys": [
+    {
+      "press": {
+        "key": "Esc"
+      },
+      "waitFor": "Cadastro de Contas"
+    },
+    {
+      "press": {
+        "key": "Esc"
+      },
+      "waitFor": "Fornecedores"
+    }
+  ],
+  "afterSaveAnswers": [],
+  "expectTitle": {
+    "row": 2,
+    "col": 51,
+    "text": "Cadastro de Contas"
+  },
+  "screenPrint": "fa6586854358878b0a6a234430e75c51e35f580766875b1877dac666a74e1152",
+  "maskedCells": [
+    [
+      0,
+      1,
+      10
+    ]
+  ],
+  "file": "BANCO.DBF",
+  "keyColumn": "NCONTA",
+  "openRow": {
+    "by": "key",
+    "keys": [
+      {
+        "press": {
+          "key": "Enter"
+        },
+        "waitFor": "Cadastro"
+      },
+      {
+        "press": {
+          "key": "Enter"
+        },
+        "waitFor": "Fornecedores"
+      }
+    ]
+  },
+  "sideChanges": [
+    {
+      "file": "BANCO.DBF",
+      "kind": "header",
+      "note": "the date of the last change and the number of rows"
+    },
+    {
+      "file": "BANNRO.NTX",
+      "kind": "index",
+      "note": "its own list by number"
+    },
+    {
+      "file": "BANCONT.NTX",
+      "kind": "index",
+      "note": "its own list by name"
+    }
+  ],
+  "text": {
+    "input": {
+      "table": "cp850",
+      "tableSha": "f56ce60ee709ff68692d3d9b68d7936b1a6ee67218c6f73b0db68bfc7e396c4e",
+      "proof": "words",
+      "evidenceId": "docs/spikes/w5.md",
+      "order": "logical",
+      "shaped": false
+    },
+    "screen": {
+      "table": "cp850",
+      "tableSha": "f56ce60ee709ff68692d3d9b68d7936b1a6ee67218c6f73b0db68bfc7e396c4e",
+      "proof": "words",
+      "evidenceId": "docs/spikes/w5.md",
+      "order": "logical",
+      "shaped": false
+    },
+    "storage": {
+      "table": "cp850",
+      "tableSha": "f56ce60ee709ff68692d3d9b68d7936b1a6ee67218c6f73b0db68bfc7e396c4e",
+      "proof": "words",
+      "evidenceId": "docs/spikes/w5.md",
+      "order": "logical",
+      "shaped": false
+    },
+    "keyboard": "br 850",
+    "provenLetters": " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`{|}~ÁÀÂÃÄÅÉÈÊËÍÌÎÏÓÒÔÕÖÚÙÛÜÇÑÝ£ªº¿½¼¡«»"
+  },
+  "dangerKeys": [
+    {
+      "label": "F6-Exclui",
+      "press": {
+        "key": "F6"
+      }
+    }
+  ],
+  "handFixes": 17
+}

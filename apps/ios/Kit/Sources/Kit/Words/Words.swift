@@ -140,6 +140,8 @@ public enum Words {
   public static func closeWindow(title: String) -> String { String(localized: "closeWindow \(apart(title))", table: "Words", bundle: .module) }
   /// Code
   public static var code: String { String(localized: "code", table: "Words", bundle: .module) }
+  /// Coming!
+  public static var coming: String { String(localized: "coming", table: "Words", bundle: .module) }
   /// Old computer
   public static var computer: String { String(localized: "computer", table: "Words", bundle: .module) }
   /// Cut the power?
@@ -398,6 +400,8 @@ public enum Words {
   public static var openShop: String { String(localized: "openShop", table: "Words", bundle: .module) }
   /// A real old computer, only for you. No sign-in.
   public static var openShopHint: String { String(localized: "openShopHint", table: "Words", bundle: .module) }
+  /// Our check. Not the program's bill.
+  public static var ownCheck: String { String(localized: "ownCheck", table: "Words", bundle: .module) }
   /// This part cuts the power. Nothing else.
   public static var partPower: String { String(localized: "partPower", table: "Words", bundle: .module) }
   /// This part reads the file. It cannot type.
@@ -522,6 +526,8 @@ public enum Words {
   public static var stepShop: String { String(localized: "stepShop", table: "Words", bundle: .module) }
   /// Power strip
   public static var strip: String { String(localized: "strip", table: "Words", bundle: .module) }
+  /// White on blue
+  public static var themeBlue: String { String(localized: "themeBlue", table: "Words", bundle: .module) }
   /// Blueprint
   public static var themeBlueprint: String { String(localized: "themeBlueprint", table: "Words", bundle: .module) }
   /// Carbon copy
@@ -530,8 +536,12 @@ public enum Words {
   public static var themeLedger: String { String(localized: "themeLedger", table: "Words", bundle: .module) }
   /// Night shift
   public static var themeNight: String { String(localized: "themeNight", table: "Words", bundle: .module) }
+  /// Black and white
+  public static var themePlain: String { String(localized: "themePlain", table: "Words", bundle: .module) }
   /// Shop
   public static var themeShop: String { String(localized: "themeShop", table: "Words", bundle: .module) }
+  /// Computer grey
+  public static var themeSlate: String { String(localized: "themeSlate", table: "Words", bundle: .module) }
   /// It always comes back.
   public static var trashBack: String { String(localized: "trashBack", table: "Words", bundle: .module) }
   /// The trash is empty.

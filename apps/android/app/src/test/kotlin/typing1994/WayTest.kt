@@ -33,6 +33,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import typing1994.logic.Link
 import typing1994.logic.Say
+import typing1994.logic.Step
 
 private const val WHO = "Zebulon Quartermain"
 /** What the old program needs beside a name. */
@@ -187,7 +188,7 @@ class WayTest {
         // One that waits, one that must be read back and one that was refused, as the line writes them.
         parts.db.store(shopId).run {
             add("a", "a", """{"id":"a","name":"$WHO"}"""); fail(first()!!.n, "22000")
-            add("b", "b", """{"id":"b","name":"$WHO"}"""); mark(first()!!.n, checking = true)
+            add("b", "b", """{"id":"b","name":"$WHO"}"""); mark(first()!!.n, Step.Ask)
         }
         tap(R.string.buttonAnother)
         person("$WHO again")
@@ -270,6 +271,75 @@ class WayTest {
         assertFalse(onPhone(WHO.uppercase()))
         assertTrue(shop.jobs().isEmpty())
         assertNotEquals(first, parts.db.get("shop"))
+    }
+
+    @Test fun `an answer that never ends is cut off, and says nothing about the entry`() {
+        val far = java.net.ServerSocket(0)
+        val sender = kotlin.concurrent.thread {
+            far.accept().use { s ->
+                val out = s.getOutputStream()
+                out.write("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n\r\n".toByteArray())
+                try { while (true) out.write(ByteArray(65536) { ' '.code.toByte() }) } catch (_: java.io.IOException) { }
+            }
+        }
+        val net = Net(parts.scope)
+        val reply = kotlinx.coroutines.runBlocking { net.call("GET", "http://127.0.0.1:${far.localPort}/", emptyMap(), null) }
+        assertTrue(reply.body.length > typing1994.logic.LONGEST_ANSWER)
+        sender.join(5000)
+        assertFalse("it hung up", sender.isAlive)
+        far.close()
+    }
+
+    private fun restarted() = Parts(rule.activity.applicationContext, null, "test.db", shop.safe)
+
+    @Test fun `after a restart the form shows the entry that went out, and no second draft of it`() {
+        open()
+        offline(true)
+        person(WHO)
+        rule.runOnUiThread { parts.phone.hold() } // The app was hidden once while the form was being filled in.
+        tap(R.string.buttonSave)
+        rule.waitForIdle()
+        val again = restarted() // Killed here, without going out of sight first.
+        assertEquals(parts.phone.shown, again.phone.shown)
+        assertTrue("${again.phone.draft}", again.phone.draft.isEmpty)
+        again.db.close()
+    }
+
+    @Test fun `Change it after a refused change is still a change of the same record, as the person saw it`() {
+        open()
+        val seen = typing1994.contract.RecordRow(41, parts.form.id, "7", 3, "a".repeat(64), mapOf("name" to "OLD NAME", "city" to "CAMPINAS"), "c".repeat(64))
+        rule.runOnUiThread {
+            parts.phone.open(seen); parts.phone.change("name", WHO)
+            shop.set("""{"net":"down"}""")
+            assertTrue(parts.phone.save(Words(rule.activity).reader))
+            val entry = now.mine.single { it.id == parts.phone.shown }
+            parts.phone.changeIt(entry)
+            // At once and without the network, and with the version that the person had seen.
+            assertNull(parts.phone.shown)
+            assertEquals(seen, parts.phone.draft.row)
+            assertEquals(mapOf("name" to WHO, "city" to "CAMPINAS"), parts.phone.draft.values)
+            assertTrue(parts.phone.save(Words(rule.activity).reader))
+            val next = now.mine.single { it.id == parts.phone.shown }
+            assertNotEquals(entry.id, next.id)
+            assertEquals(typing1994.contract.JobKind.Edit, next.kind)
+            assertEquals(typing1994.contract.EditsRow("7", 3, "a".repeat(64)), next.row)
+            // Taking back an entry is no entry that could go out once more.
+            parts.phone.tryAgain(next.copy(kind = typing1994.contract.JobKind.Undo, row = null))
+            assertEquals(2, now.mine.size)
+        }
+    }
+
+    @Test fun `on a full phone the words stay in the form and nothing is said to be kept`() {
+        open()
+        person(WHO)
+        parts.db.writableDatabase.execSQL("CREATE TRIGGER full BEFORE INSERT ON kept WHEN NEW.name = 'waiting' BEGIN SELECT RAISE(ABORT, 'full'); END")
+        tap(R.string.buttonSave)
+        rule.waitForIdle()
+        assertNull(parts.phone.shown)
+        assertEquals(WHO, parts.phone.draft.values["name"])
+        assertEquals(Trouble.Full, parts.phone.trouble)
+        assertTrue(now.mine.isEmpty())
+        assertTrue(shop.jobs().isEmpty())
     }
 
     private var hold: (String) -> Unit = {}
@@ -396,6 +466,67 @@ class WayTest {
         rule.onNodeWithText(word(R.string.buttonFill)).assertIsEnabled().performClick()
         assertEquals(WHO, parts.phone.draft.values["name"])
         assertTrue(shop.jobs().isEmpty())
+    }
+}
+
+/** An entry from before there was a shop, and a person who does not want to give it to the shop of somebody else. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [29, 36], qualifiers = "en-w412dp-h915dp-420dpi")
+class HeldTest {
+    @get:Rule(order = 0) val shop = TestShop(net = "down")
+    @get:Rule(order = 1) val rule = createAndroidComposeRule<MainActivity>()
+    private val now get() = shop.parts.line.news.value
+    private fun tap(id: Int) = rule.onNodeWithText(rule.activity.getString(id)).performScrollTo().performClick()
+
+    private fun refused() {
+        for ((key, value) in mapOf("name" to WHO) + NEEDED) rule.onNode(hasSetTextAction() and hasAnyAncestor(hasTestTag("box-$key"))).performScrollTo().performTextReplacement(value)
+        rule.onNodeWithText(rule.activity.getString(R.string.buttonSave)).performClick()
+        rule.until("kept") { now.waiting == 1 }
+        shop.set("""{"net":"good"}""")
+        rule.runOnUiThread { shop.parts.scope.launchIn { shop.parts.line.join("invitation-of-another-shop", false) } }
+        rule.until("the other shop") { now.link == Link.Open }
+        rule.until("it stays") { now.held == 1 }
+        assertTrue(shop.jobs().isEmpty())
+    }
+
+    @Test fun `thrown away only after a question`() {
+        refused()
+        rule.activity.picture("large", "26-held")
+        tap(R.string.buttonDelete)
+        rule.onNodeWithText(rule.activity.getString(R.string.leaveUnsent, 1)).assertIsDisplayed()
+        tap(R.string.buttonKeep)
+        assertEquals(1, now.held)
+        tap(R.string.buttonDelete); tap(R.string.buttonDelete)
+        rule.until("gone") { now.held == 0 && now.mine.isEmpty() }
+        assertTrue(shop.jobs().isEmpty())
+    }
+
+    @Test fun `sent to the shop of now only with a tap`() {
+        refused()
+        tap(R.string.buttonNewShop)
+        rule.until("typed") { shop.jobs().size == 1 }
+        assertEquals(0, now.held)
+    }
+}
+
+/** Notes what the app tells the system about its picture among the last apps. */
+@org.robolectric.annotation.Implements(android.app.Activity::class)
+class WatchedActivity : org.robolectric.shadows.ShadowActivity() {
+    @org.robolectric.annotation.Implementation(minSdk = 33) fun setRecentsScreenshotEnabled(yes: Boolean) { recents += yes }
+    companion object { val recents = mutableListOf<Boolean>() }
+}
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [33, 36], shadows = [WatchedActivity::class])
+class LastAppsTest {
+    @get:Rule(order = 0) val shop = TestShop(before = { WatchedActivity.recents.clear() })
+    @get:Rule(order = 1) val rule = createAndroidComposeRule<MainActivity>()
+
+    @Test fun `the picture among the last apps shows no customer, and a normal picture is still allowed`() {
+        rule.waitForIdle()
+        assertEquals(listOf(false), WatchedActivity.recents)
+        assertEquals(0, rule.activity.window.attributes.flags and android.view.WindowManager.LayoutParams.FLAG_SECURE)
     }
 }
 

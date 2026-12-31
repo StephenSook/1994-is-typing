@@ -260,6 +260,11 @@ export default {
     themeCarbon: "Καρμπόν",
     themeBlueprint: "Σχέδιο",
     themeNight: "Νυχτερινή βάρδια",
+    themePlain: "Μαύρο και άσπρο",
+    themeBlue: "Άσπρο σε μπλε",
+    themeSlate: "Γκρι υπολογιστή",
+    coming: "Έρχομαι!",
+    ownCheck: "Ο δικός μας έλεγχος. Όχι ο λογαριασμός του προγράμματος.",
     downloadLater: "Η λήψη δεν είναι ακόμη έτοιμη.",
     undoLater: {
       one: "{count} νεότερη εγγραφή γράφεται ξανά.",

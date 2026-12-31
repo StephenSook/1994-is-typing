@@ -262,6 +262,11 @@ export default {
     themeCarbon: "Papel carbono",
     themeBlueprint: "Planta",
     themeNight: "Turno da noite",
+    themePlain: "Preto e branco",
+    themeBlue: "Branco no azul",
+    themeSlate: "Cinza de computador",
+    coming: "Já vou!",
+    ownCheck: "Nossa conferência. Não é a nota do programa.",
     downloadLater: "O download ainda não está pronto.",
     undoLater: {
       one: "{count} registro mais novo é digitado de novo.",

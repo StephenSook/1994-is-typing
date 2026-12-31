@@ -126,8 +126,9 @@ fun ScanScreen(now: Now, joins: Boolean, onBack: () -> Unit) {
             is Join -> ({
                 Joining(now, busy, trouble, onNo = { found = null; trouble = null }) { sendLoose ->
                     busy = true
+                    val told = now.unsent // What stands on the screen at this tap.
                     scope.launch {
-                        try { parts.line.join(f.invitation, sendLoose); parts.phone.another(); onBack() }
+                        try { parts.line.join(f.invitation, sendLoose, told); parts.phone.another(); onBack() }
                         catch (e: kotlinx.coroutines.CancellationException) { throw e }
                         catch (_: Exception) { trouble = words.t(R.string.joinFailed) }
                         finally { busy = false }

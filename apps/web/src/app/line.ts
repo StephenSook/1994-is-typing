@@ -4,9 +4,10 @@ import { CONTRACT_VERSION, type CloudJob, type DoorAnswer, type Form, type Guest
 import { backend } from '../phone/backend';
 import { live } from '../phone/live';
 import { openOutbox } from '../phone/outbox';
-import { fromDoor } from '../phone/says';
+import { fromDoor } from '../phone/door';
 import type { Page } from '../phone/store';
-import type { Addresses, Mine, Session } from '../session';
+import { outboxOf, UNKNOWN, type Addresses, type Mine, type Session } from '../session';
+import { dropDatabase } from './forget';
 import type { Line, NowStore } from './now';
 import { goesByItself, type OpenShop } from './whichShop';
 import { withPage } from './withPage';
@@ -29,6 +30,7 @@ const ownClock: Clock = {
   later: (ms, run) => { const t = setTimeout(() => void run(), ms); return () => clearTimeout(t); },
 };
 const CUT_ENDS = new Set(['ready', 'failed']);
+const noRoom = () => new DOMException('This browser has no room', 'QuotaExceededError');
 const status = (error: unknown) => (error && typeof error === 'object' && 'status' in error ? Number(error.status) : 0);
 
 export function openLine({ addresses, session, now, form, onError = () => undefined, clock = ownClock, request, rpc, Socket = WebSocket }: Options): Line {
@@ -37,14 +39,30 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
   const kept = session.shop();
   const api = backend(rpc ? { ...place, rpc, session: who(kept) } : { ...place, url: addresses.url, publishableKey: addresses.key, session: who(kept) });
   let shop: GuestShop | null = null;
+  /** Opened for this visitor, and not written down yet. */
+  let made: GuestShop | undefined;
   let socket: ReturnType<typeof live> | undefined;
   let outbox: Awaited<ReturnType<typeof openOutbox>> | undefined;
   let closed = false;
+  let visited = false;
   let failures = 0;
   let cancel: (() => void) | undefined;
 
   const mine = () => now.set({ mine: session.mine() });
-  const answered = (job: JobInSnapshot) => now.set({ answers: new Map(now.get().answers).set(job.id, job) });
+  /** An answer that is older than another one about the same entry is thrown away. */
+  const answered = (job: JobInSnapshot) => {
+    const { answers } = now.get();
+    if (job.stateVersion >= (answers.get(job.id)?.stateVersion ?? 0)) now.set({ answers: new Map(answers).set(job.id, job) });
+  };
+  const head = () => now.get().page?.headRev ?? 0;
+  /** A good answer that was on its way while the book changed can be out of date, so the database is asked again. */
+  async function fresh(id: string, ask: () => Promise<JobInSnapshot>): Promise<JobInSnapshot> {
+    for (let next = ask; ; next = () => api.readJob(id)) {
+      const before = head();
+      const job = await next();
+      if (job.state !== 'saved' || before === head()) return job;
+    }
+  }
   const count = (inOutbox: number) => {
     const waiting = inOutbox + session.waiting().length;
     now.set({ waiting, phone: { ...now.get().phone, waiting } });
@@ -99,7 +117,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     if (closed || !shop) return;
     socket?.close();
     now.set({ link: 'opening', askedAt: now.get().page?.screen ? undefined : now.get().askedAt ?? clock.now(), quietFrom: now.get().quietFrom ?? clock.now() });
-    socket = live({ shopId: shop.shopId, door, Socket, clock, onPage, onDoor, onError });
+    socket = live({ shopId: shop.shopId, known: socket?.page, door, Socket, clock, onPage, onDoor, onError });
     void api.wake().catch(() => undefined); // onWakeError already heard it
   }
 
@@ -109,16 +127,25 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     if (now.get().link !== 'lost') now.set({ link: 'opening', quietFrom: now.get().quietFrom ?? clock.now(), askedAt: now.get().askedAt ?? clock.now() });
     try {
       shop = session.shop();
+      session.leaveOldShops(shop?.shopId ?? '');
+      if (!visited) session.dropSeen(shop?.shopId ?? '');
+      visited = true;
+      mine();
       if (!shop) {
-        shop = await api.openGuestShop();
+        made ??= await api.openGuestShop();
         if (closed) return;
-        session.leaveOldShops(shop.shopId);
+        // Another tab can have gone to a shop meanwhile. One browser is in one shop.
+        shop = session.shop() ?? made;
       }
-      session.keepShop(shop);
+      if (!session.keepShop(shop)) throw noRoom();
+      made = undefined;
+      session.leaveOldShops(shop.shopId);
+      api.enter(shop);
       now.set({ shop: true, shopId: shop.shopId, mine: session.mine() });
       await openEntries(shop);
       if (closed) return;
       open();
+      void sweep(shop.shopId);
     } catch (error) {
       if (closed) return;
       onError(error);
@@ -127,11 +154,19 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     }
   }
 
+  /** Deletes the lines of shops that are over, when no entry of theirs is left on this page. */
+  async function sweep(shopId: string) {
+    const left = new Set([shopId, ...session.mine().map((e) => e.shopId)]);
+    for (const old of session.outboxes()) if (!left.has(old)) await dropDatabase(outboxOf(old)).then(() => session.forgetOutbox(old), onError);
+  }
+
   async function openEntries({ shopId }: GuestShop) {
     outbox?.close();
+    if (!session.keepOutbox(shopId)) throw noRoom();
     outbox = await openOutbox({
-      shopId, send: api.addJob, readJob: api.readJob, onError,
+      shopId, onError, send: (job) => fresh(job.id, () => api.addJob(job)), readJob: (id) => fresh(id, () => api.readJob(id, shopId)),
       onChange: (n, answer) => { count(n); if (answer) { session.mark(answer.id, { taken: true }); answered(answer); } void refused(); },
+      mayGo: (id) => session.shop()?.shopId === shopId && session.mark(id, { tried: true }),
     });
     // The page went away while the database was opening.
     if (closed) return outbox.close();
@@ -139,7 +174,8 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     await refused();
     // Entries that were written before there was a shop. The same job number goes with them.
     for (const entry of session.waiting()) {
-      if (goesByItself(entry, taking()!)) await enqueue(entry);
+      // One that cannot go now stays on this phone, and does not hold up the next one.
+      if (goesByItself(entry, taking()!)) await enqueue(entry).catch(onError);
       else if (entry.shopId) await stopWaiting(entry);
     }
   }
@@ -147,12 +183,15 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
   async function refused() {
     const all = (await outbox?.failed()) ?? [];
     const failed = new Map(all.flatMap(({ job, reason }) => (job && typeof job === 'object' && 'id' in job ? [[String(job.id), reason] as const] : [])));
-    if (failed.size !== now.get().failed.size) now.set({ failed });
+    // A clear no: from here on we know that the shop does not have it.
+    for (const [id, reason] of failed) if (reason !== UNKNOWN && session.mine().some((e) => e.id === id && e.tried)) session.mark(id, { tried: undefined });
+    now.set({ failed, mine: session.mine() });
   }
 
   async function enqueue(entry: Mine) {
     if (!outbox || !shop) return;
-    session.mark(entry.id, { shopId: shop.shopId });
+    // Before it goes, this browser knows which shop it goes to. After that no other shop gets it.
+    if (!session.mark(entry.id, { shopId: shop.shopId })) throw noRoom();
     mine();
     await outbox.enqueue(bodyOf(entry, shop.shopId, session.deviceId));
     await stopWaiting(entry);
@@ -167,17 +206,22 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
   /** A job that this page asked for without the form. It is remembered under its own number. */
   async function asked(kind: Mine['kind'], run: (id: string) => Promise<JobInSnapshot>, from?: Mine): Promise<string> {
     const id = crypto.randomUUID();
-    const entry: Mine = { formId: form.id, formVersion: form.version, values: {}, send: {}, ...from, id, kind, shopId: shop?.shopId, sample: undefined, noted: undefined };
-    session.remember(entry);
+    const entry: Mine = { formId: form.id, formVersion: form.version, values: {}, send: {}, ...from, id, kind, shopId: shop?.shopId, sample: undefined, noted: undefined, seen: undefined, tried: undefined };
+    if (!session.remember(entry)) throw noRoom();
     mine();
-    answered(await run(id));
+    answered(await fresh(id, () => run(id)));
     session.mark(id, { taken: true });
     return id;
   }
 
-  const head = () => now.get().page?.headRev ?? 0;
   const connected = () => now.set({ phone: { ...now.get().phone, offline: false } });
   const disconnected = () => now.set({ phone: { ...now.get().phone, offline: true } });
+  /** Another tab went to another shop. What is written here was meant for this one, so nothing goes on by itself. */
+  const elsewhere = ({ key }: StorageEvent) => {
+    const stored = key === '1994:shop' ? session.shop() : null;
+    if (shop && stored && stored.shopId !== shop.shopId && now.get().link !== 'ended') { ended(); mine(); }
+  };
+  window.addEventListener('storage', elsewhere);
   window.addEventListener('online', connected);
   window.addEventListener('offline', disconnected);
   void start();
@@ -227,10 +271,19 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
       if (!entry.row) throw Error('Only a change of a record can be kept over another one');
       const row = (await api.findRecords(entry.formId, entry.row.key)).find((r) => r.key === entry.row!.key);
       if (!row) throw Error('The record is gone');
-      return asked('edit', (id) => api.keepMine(id, entry.id, row.rowVersion, row.hash), { ...entry, row: { key: row.key, rowVersion: row.rowVersion, seenHash: row.hash } });
+      return asked('edit', (id) => api.keepMine(id, entry.id, row.rowVersion, row.hash), { ...entry, row: { key: row.key, rowVersion: row.rowVersion, seenHash: row.hash }, was: row.values });
+    },
+    async ask(jobId) {
+      inThisShop(session.mine().find((e) => e.id === jobId));
+      await outbox?.askAgain(jobId);
     },
     look: () => void socket?.send({ t: 'need_snapshot' }),
-    async read(jobId) { answered(await api.readJob(jobId)); },
+    async read(jobId) {
+      const at = shop;
+      const job = await fresh(jobId, () => api.readJob(jobId));
+      // A page that went to another shop meanwhile shows nothing of this one.
+      if (shop === at) answered(job);
+    },
     again() {
       failures = 0;
       if (now.get().link === 'ended') { shop = null; outbox?.close(); outbox = undefined; now.set({ page: null, shopId: undefined, answers: new Map() }); void start(); } else open();
@@ -238,6 +291,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     close() {
       closed = true;
       cancel?.();
+      window.removeEventListener('storage', elsewhere);
       window.removeEventListener('online', connected);
       window.removeEventListener('offline', disconnected);
       api.stopWakes();

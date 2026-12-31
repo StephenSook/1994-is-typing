@@ -167,14 +167,19 @@ import Testing
     #expect(calls.changes.contains { $0.0 == 1 && $0.1 == Self.yes(jobs[0].job.id) })
     #expect(try await line.failed().isEmpty)
   }
-  @Test func keeps_the_original_if_even_the_read_returns_another_job() async throws {
+  /// Unlike the web: an answer that nobody can use says nothing about the entry, so it stays an open question.
+  @Test func asks_again_if_even_the_read_returns_another_job() async throws {
     let jobs = [job(), job()], line = try open()
     calls.sends = [{ job in var a = Self.yes(job.job.id); a.kind = .undo; return a }]
     calls.reads = [{ _ in Self.yes(newNumber()) }]
     for one in jobs { try await line.enqueue(one) }
     await line.setOnline(true)
-    #expect(calls.read.count == 1 && calls.sent == jobs)
-    #expect(try await line.failed().map(\.reason) == ["Wrong job answer"])
+    #expect(calls.read.count == 1 && calls.sent == [jobs[0]])
+    #expect(try await line.failed().isEmpty)
+    #expect(try await Storage(file).line(shop: shopId) == [jobs[0].job.id: .ask, jobs[1].job.id: .new])
+    await timers.all.last!.run()
+    #expect(calls.read.count == 2 && calls.sent == jobs)
+    #expect(try await line.count() == 0)
   }
   @Test func sends_again_when_the_database_never_got_the_job() async throws {
     let one = job(), line = try open()
@@ -207,12 +212,12 @@ import Testing
     for one in jobs { try await line.enqueue(one) }
     let (waiting, first) = try #require(try await line.next())
     #expect(first == jobs[0])
-    #expect(try await line.settle(waiting, Outcome(Unclear.answer("cut"), checking: false)))
+    #expect(try await line.settle(waiting, Outcome(Unclear.answer("cut"), step: waiting.step)))
     let (checking, _) = try #require(try await line.next())
-    #expect(checking.checking && checking.place == waiting.place)
-    #expect(try await line.settle(checking, Outcome(Unclear.noSuchJob, checking: true)) == false)
+    #expect(waiting.step == .sent && checking.step == .ask && checking.place == waiting.place)
+    #expect(try await line.settle(checking, Outcome(Unclear.noSuchJob, step: checking.step)) == false)
     let (again, _) = try #require(try await line.next())
-    #expect(!again.checking)
+    #expect(again.step == .sent)
     #expect(try await line.settle(again, .answer(Self.yes(first.job.id))))
     #expect(try await line.next()?.1 == jobs[1])
     #expect(calls.sent.isEmpty)
@@ -278,7 +283,7 @@ import Testing
     gate.release()
     await send.value
     // The same answers from a send in the background, which does not go through the loop above.
-    for outcome in [Outcome.failed("23505"), .answer(Self.yes(one.job.id)), .pendingRead, .sendAgain, .retry(ServerError(status: 0))] { try await line.settle(waiting, outcome) }
+    for outcome in [Outcome.failed("23505"), .answer(Self.yes(one.job.id)), .pendingRead, .sendAgain(.new), .retry(ServerError(status: 0))] { try await line.settle(waiting, outcome) }
     #expect(try await line.failed().isEmpty)
     #expect(try await line.count() == 0)
     #expect(onDisk("PRIVATE NAME").isEmpty)
@@ -322,8 +327,8 @@ import Testing
     _ = try await backend.addJob(Recorded.add)
     _ = try await backend.readJob(Recorded.add.job.id)
     let asked = server.calls.filter { $0.path != "wake" }
-    for (call, checking) in zip(asked, [false, true]) {
-      let request = try Outbox.request(Waiting(place: 1, body: Data(), checking: checking), Recorded.add, backend)
+    for (call, step) in zip(asked, [Step.new, .ask]) {
+      let request = try Outbox.request(Waiting(place: 1, body: Data(), step: step), Recorded.add, backend)
       #expect(request.url?.lastPathComponent == call.path && request.allHTTPHeaderFields == call.headers)
       #expect(try JSONDecoder().decode(JSON.self, from: request.httpBody!) == call.body)
     }
@@ -331,8 +336,8 @@ import Testing
   }
   @Test func reads_every_kind_of_answer() {
     let id = Recorded.add.job.id
-    func outcome(_ text: String, _ status: Int, _ checking: Bool = false, _ error: (any Error)? = nil) -> String {
-      switch Outbox.outcome(Data(text.utf8), status, error, id: id, kind: .add, checking: checking) {
+    func outcome(_ text: String, _ status: Int, _ step: Step = .new, _ error: (any Error)? = nil) -> String {
+      switch Outbox.outcome(Data(text.utf8), status, error, id: id, kind: .add, step: step) {
       case .answer: "answer"
       case .failed(let why): why
       case .pendingRead: "read"
@@ -341,7 +346,7 @@ import Testing
       }
     }
     let good = String(decoding: json(JobInSnapshot(id: id, kind: .add, state: .waiting, stateVersion: 1, queuePosition: 0, reason: nil, receipt: nil)), as: UTF8.self)
-    #expect(outcome(good, 200) == "answer" && outcome("", 0, false, URLError(.timedOut)) == "retry" && outcome("<html>", 200) == "read")
-    #expect(outcome("null", 200, true) == "again" && outcome(#"{"code":"23505"}"#, 400) == "23505" && outcome("", 503) == "retry")
+    #expect(outcome(good, 200) == "answer" && outcome("", 0, .new, URLError(.timedOut)) == "retry" && outcome("<html>", 200) == "read")
+    #expect(outcome("null", 200, .ask) == "again" && outcome("", 404, .sent) == "retry" && outcome("", 404) == "404" && outcome(#"{"code":"23505"}"#, 400) == "23505" && outcome("", 503) == "retry")
   }
 }

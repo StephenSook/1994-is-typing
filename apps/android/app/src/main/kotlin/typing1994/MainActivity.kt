@@ -49,6 +49,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        // The picture among the last apps would show the words of a customer to whoever holds the phone.
+        if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false)
         if (savedInstanceState == null) opened(intent)
         val words = Words(this)
         setContent { Paper(words, parts) { Pages() } }

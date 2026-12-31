@@ -2,7 +2,7 @@
 import { typedBytes } from '../look/crt/state';
 import { Sounds, type SoundName } from '../look/sound';
 import { machineOf } from '../desk/machine';
-import type { Now, NowStore } from './now';
+import { provenBy, savedBy, type Now, type NowStore } from './now';
 
 type Player = Pick<Sounds, 'play' | 'typed' | 'machine'>;
 const NO: ReadonlySet<string> = new Set(['refused', 'conflict', 'unsure', 'set_aside']);
@@ -23,7 +23,7 @@ export function hear(before: Now, now: Now, to: Player) {
     const old = a.jobs.get(id);
     let name: SoundName | undefined;
     if (!old && job.state === 'waiting') name = 'slip';
-    else if (old && old.state !== job.state && now.mine.some((m) => m.id === id)) name = job.state === 'saved' && job.receipt ? 'saved' : NO.has(job.state) ? 'refused' : undefined;
+    else if (old && old.state !== job.state && now.mine.some((m) => m.id === id)) name = savedBy(now, job) ? 'saved' : NO.has(job.state) || (job.state === 'saved' && provenBy(now, job) === 'unsure') ? 'refused' : undefined;
     if (name) to.play(name);
   }
 }

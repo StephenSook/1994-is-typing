@@ -36,7 +36,7 @@ export async function openPracticeLine({ session, now, form: whole, newBook, ope
       if (problem) now.set({ failed: new Map(now.get().failed).set(entry.id, problem.code) });
       session.sent(entry.id);
       session.mark(entry.id, { taken: true, shopId: book.shopId });
-      now.set({ mine: session.mine() });
+      now.set({ mine: session.mine(), practice: 'open' });
     } catch (error) {
       const why = whyNot(error);
       if (why !== 'full' && why !== 'closed') throw error;
@@ -48,8 +48,12 @@ export async function openPracticeLine({ session, now, form: whole, newBook, ope
   // Written while it was still starting, or when the page was closed too early.
   for (const entry of session.waiting()) await send(entry);
   return {
-    send, look: book.look, close: book.close, files: book.files,
-    cut: cannot, takeKeyboard: cannot, find: cannot, previewUndo: cannot, undo: cannot, restore: cannot, keepMine: cannot,
+    send, ask: cannot, look: book.look, close: book.close, files: book.files,
+    async cut() {
+      now.set({ cut: 'asked' });
+      try { await book.cut(); now.set({ cut: 'ready' }); } catch (error) { now.set({ cut: 'failed' }); throw error; }
+    },
+    takeKeyboard: cannot, find: cannot, previewUndo: cannot, undo: cannot, restore: cannot, keepMine: cannot,
     giveKeyboard: () => undefined, press: () => undefined, again: () => undefined, read: async () => undefined,
   };
 }

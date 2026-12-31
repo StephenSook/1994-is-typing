@@ -6,6 +6,8 @@ import type { RoomEvent, RoomState } from './state.ts';
 
 export const MOST_PAPERS = 8;
 export const DISKS = 5;
+/** So many papers, and the pile stands no longer straight. */
+export const LEANS_FROM = 5;
 
 /** Every value goes from 0 to 1 unless a comment says otherwise. */
 export interface Dials {
@@ -28,6 +30,8 @@ export interface Dials {
   printed: number;
   /** For each paper: 0 is not there, 1 is down on the spike. */
   papers: number[];
+  /** 1 when the pile of papers leans over. */
+  lean: number;
   /** For each disk: 1 is pulled up a little. */
   disks: number[];
   /** For each key by its number: 1 is down. */
@@ -39,7 +43,7 @@ export interface Dials {
   eyes: number;
 }
 
-type Plain = 'lamp' | 'light' | 'view' | 'drawer' | 'rocker' | 'bell' | 'note' | 'head' | 'pull';
+type Plain = 'lean' | 'lamp' | 'light' | 'view' | 'drawer' | 'rocker' | 'bell' | 'note' | 'head' | 'pull';
 
 export interface Stage { draw(dials: Dials): void }
 
@@ -62,6 +66,7 @@ export function dialsFor(s: RoomState): Dials {
     note: on(s.cut),
     printed: s.printed.length,
     papers: Array.from({ length: MOST_PAPERS }, (_, i) => on(i < s.papers)),
+    lean: on(s.papers >= LEANS_FROM),
     disks: Array.from({ length: DISKS }, (_, i) => on(isUsed(s, i))),
     keys: Array.from({ length: KEY_COUNT + 1 }, () => 0),
     breath: 0,
@@ -204,6 +209,8 @@ export class Moves {
         });
       }
     }
+    const leans = on(is >= LEANS_FROM);
+    if (leans !== on(was >= LEANS_FROM)) this.motion.after('lean-late', leans ? 420 : 0, () => this.turn('lean', leans, 460, EASE.smooth));
     // more papers than the spike holds: nothing new to see, but the sound is still true
     if (is > was && is > MOST_PAPERS) this.tell({ type: 'paper-lands', count: is });
   }

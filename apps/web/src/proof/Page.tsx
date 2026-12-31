@@ -6,10 +6,12 @@ import { Fold } from './Fold.tsx';
 import { Guide } from './Guide.tsx';
 import { storageTable } from './limits.ts';
 import type { Done, Numbers, Says } from './numbers.ts';
+import { Record } from './Record.tsx';
 import type { Save } from './save.ts';
 import { HIGH, WIDE } from './size.ts';
 
-const HOME = 'https://github.com/StephenSook/1994-is-typing/blob/main/';
+const REPOSITORY = 'https://github.com/StephenSook/1994-is-typing';
+const HOME = `${REPOSITORY}/blob/main/`;
 /** GitHub shows line numbers of a Markdown file only in its plain view. */
 const at = ({ file, line }: { file: string; line?: number }) => `${HOME}${file}${line ? `${file.endsWith('.md') ? '?plain=1' : ''}#L${line}` : ''}`;
 /** A long path may break after a slash. */
@@ -20,7 +22,7 @@ function Sources({ of }: { of: Says[] }) {
   return [...new Set(of.map((s) => s.file))].map((file) => {
     const lines = of.filter((s) => s.file === file).sort((a, b) => a.line - b.line);
     return (<span key={file}>
-      <Path of={file} />, {lines.length > 1 ? 'lines' : 'line'}{' '}
+      <Path of={file} />, {lines.length > 1 ? 'lines' : 'line'}{'\u00a0'}
       {lines.map((s, n) => <span key={s.line}>{n > 0 && ', '}<a href={at(s)} aria-label={`${file}, line ${s.line}`}>{s.line}</a></span>)}
     </span>);
   });
@@ -135,6 +137,7 @@ export function Page({ numbers, save }: { numbers: Numbers; save: Save }) {
           <h2 id="h-limits">What does not work yet</h2>
           <ul>{numbers.limits.map((l) => <li key={l.text}>{l.text} <span><Sources of={[l.source]} /></span></li>)}</ul>
         </section>
+        <Record numbers={numbers} at={at} repo={REPOSITORY} />
         <Guide home={HOME} />
         <Example home={HOME} example={numbers.example} />
         <Fold title="Compare two files">
@@ -145,7 +148,7 @@ export function Page({ numbers, save }: { numbers: Numbers; save: Save }) {
         </Fold>
       </main>
       <footer>
-        <p>Every number here comes from <a href={at({ file: 'docs/proof/numbers.json' })}>one file</a>. <a href={at({ file: 'apps/web/test/proof/proof.test.ts' })}>A test</a> opens each source again and fails when the page and the source differ.</p>
+        <p>The results here come from <a href={at({ file: 'docs/proof/numbers.json' })}>one file</a>. <a href={at({ file: 'apps/web/test/proof/proof.test.ts' })}>A test</a> opens each source again and fails when a figure or a quote is not in its source. Prices and the recorded save have files of their own.</p>
       </footer>
     </>
   );

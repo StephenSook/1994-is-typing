@@ -49,7 +49,8 @@ private fun screenUpdate(page: Page, e: ScreenSaid): Page {
     return page.copy(screen = OldScreen(prior.rows, prior.cols, e.frame, cells, colours, row, col, prior.table))
 }
 
-private fun latest(old: JobInSnapshot?, next: JobInSnapshot) = when {
+/** The newer of two answers about one job. */
+internal fun latest(old: JobInSnapshot?, next: JobInSnapshot) = when {
     old == null || old.stateVersion < next.stateVersion -> next
     // Other jobs that move can change a place in the line without a new state of this job.
     old.stateVersion == next.stateVersion && old.state == JobState.Waiting && next.state == JobState.Waiting -> next

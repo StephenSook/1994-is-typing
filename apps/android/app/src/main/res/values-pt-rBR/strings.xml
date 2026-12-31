@@ -12,15 +12,14 @@
     <string name="boxesMatch">%1$s de %2$s campos conferem</string>
     <string name="buttonAnother">Adicionar outro</string>
     <string name="buttonChange">Mudar</string>
-    <string name="buttonChecks">Ver os 4 testes</string>
     <string name="buttonDelete">Excluir</string>
     <string name="buttonFill">Preencher os campos</string>
-    <string name="buttonHide">Ocultar os 4 testes</string>
     <string name="buttonJoin">Entrar</string>
     <string name="buttonKeep">Manter</string>
     <string name="buttonMine">Manter o meu</string>
     <string name="buttonMissing">Não está lá</string>
     <string name="buttonMore">Mais</string>
+    <string name="buttonNewShop">Colocar na loja nova</string>
     <string name="buttonOmit">Omitir</string>
     <string name="buttonPaste">Colar mensagem</string>
     <string name="buttonReload">Carregar de novo</string>
@@ -33,7 +32,6 @@
     <string name="cameraOff">Este app não pode usar a câmera.</string>
     <string name="capitals">%1$s só tem maiúsculas.</string>
     <string name="century">Confira o ano completo.</string>
-    <string name="checkAgain">Ainda está lá ao reabrir</string>
     <string name="checkFile">Confere no arquivo (%1$s/%2$s)</string>
     <string name="checkRows">Total de linhas correto</string>
     <string name="checkScreen">Confere na tela (%1$s/%2$s)</string>
@@ -124,6 +122,7 @@
         <item quantity="other">%1$s registros na frente</item>
     </plurals>
     <string name="read_back">Conferido na tela</string>
+    <string name="receipt">Comprovante</string>
     <string name="refreshing">Conferindo de novo</string>
     <string name="refused">O programa antigo recusou (⁨The old program said no⁩)</string>
     <string name="required">Preencha %1$s.</string>
@@ -152,7 +151,6 @@
         <item quantity="many">%1$s de linhas antigas iguais.</item>
         <item quantity="other">%1$s linhas antigas iguais.</item>
     </plurals>
-    <string name="uncounted">Linhas não contadas</string>
     <string name="undo">Registro desfeito.</string>
     <string name="undoAsk">Desfazer este registro?</string>
     <plurals name="undoLater" tools:ignore="ImpliedQuantity,MissingQuantity">

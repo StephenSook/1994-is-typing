@@ -89,7 +89,8 @@ public func dateTyped(before: String, now: String, order: DateRule.Order) -> Str
     digits = digits.dropFirst(size)
   }
   let full = !parts.isEmpty && parts.count < 3 && parts.last!.count == sizes[parts.count - 1]
-  return parts.joined(separator: "/") + (full ? "/" : "")
+  // A digit too many stays where the person put it. The rule for the box says what is wrong.
+  return parts.joined(separator: "/") + digits + (full ? "/" : "")
 }
 
 /// Digits of any script as 0 to 9. A Persian or an Arabic keyboard has its own, and the old program does not know them.

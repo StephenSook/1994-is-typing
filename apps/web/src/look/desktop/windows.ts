@@ -1,5 +1,6 @@
-import { useCallback, useMemo, useReducer } from 'react';
+import { useCallback, useMemo, useReducer, useRef } from 'react';
 import type { Key } from '../../words';
+import { fitCell } from '../crt/fit';
 import type { PictureName } from './pixels';
 
 export const WINDOWS = {
@@ -20,7 +21,9 @@ const AROUND = { width: 20, height: 110 };
 /** How large the old program can be on this desk with the short windows beside it and a piece of the proof under it. */
 export const programZoom = (width: number, height: number): 1 | 1.5 | 2 =>
   ([2, 1.5] as const).find((z) => width >= 640 * z + AROUND.width + 372 && height >= 400 * z + AROUND.height + 52 + 238) ?? 1;
-const widthOf = (id: WindowId, zoom: number) => (id === 'program' || id === 'proof' ? 640 * zoom + AROUND.width : WINDOWS[id].width);
+/** A letter takes whole dots of the display. When the page is made smaller to 90%, the glass is therefore wider than its 640. */
+const glass = (zoom: number) => { const cell = fitCell(typeof devicePixelRatio === 'number' ? devicePixelRatio || 1 : 1, zoom); return { width: Math.ceil(80 * cell.cssWidth), height: Math.ceil(25 * cell.cssHeight) }; };
+const widthOf = (id: WindowId, zoom: number) => (id === 'program' || id === 'proof' ? glass(zoom).width + AROUND.width : WINDOWS[id].width);
 
 export interface Spot { x: number; y: number }
 type Spots = Record<WindowId, Spot>;
@@ -39,14 +42,16 @@ export function tidy(width: number, height: number): { spots: Spots; open: Windo
   const besideX = programX - WINDOWS.line.width - 24;
   const roomy = besideX >= 350;
   const x = roomy ? besideX : 16;
-  const below = 400 * zoom + AROUND.height + 52;
+  const below = glass(zoom).height + AROUND.height + 52;
   // Wide, but too low for larger letters: the whole proof stands beside the old program, and the short windows under it.
   const proofX = programX - widthOf('proof', zoom) - 24;
   const edge = zoom === 1 && proofX >= EDGE.width && height >= EDGE.height;
+  // On a low desk the shop files move up, off the icons.
+  const filesY = roomy ? 218 : height < 800 ? 172 : 196;
   const spots: Spots = {
     program: { x: programX, y: 42 },
     line: wide ? { x, y: roomy ? 42 : 20 } : { x: 14, y: height - 190 },
-    files: wide ? { x, y: roomy ? 218 : 196 } : { x: Math.max(14, width - 340), y: height - 212 },
+    files: wide ? { x, y: filesY } : { x: Math.max(14, width - 340), y: height - 212 },
     proof: { x: programX, y: tall && wide ? below : 200 },
     learn: { x: Math.max(6, programX - 60), y: 120 },
     wont: { x: Math.max(6, programX - 40), y: 150 },
@@ -85,8 +90,10 @@ export function useWindows(width: number, height: number, rtl = false) {
   const zoom = programZoom(width, height);
   const first = useMemo(() => { const { spots, ...more } = tidy(width, height); return { ...more, spots: rtl ? turned(spots, width, zoom) : spots }; }, [width, height, zoom, rtl]);
   const [state, act] = useReducer(reduce, { moved: {}, stack: first.open });
+  const openers = useRef(new Map<WindowId, HTMLElement>());
   const spotOf = (id: WindowId) => keepIn(state.moved[id] ?? first.spots[id], widthOf(id, zoom), width, height);
   return {
+    width,
     height,
     zoom,
     icons: first.icons,
@@ -95,7 +102,14 @@ export function useWindows(width: number, height: number, rtl = false) {
     asked: state.asked,
     front: state.stack.at(-1),
     spotOf,
-    open: useCallback((id: WindowId) => act({ do: 'open', id }), []),
+    open: useCallback((id: WindowId) => {
+      const from = document.activeElement;
+      if (from instanceof HTMLElement && from !== document.body) openers.current.set(id, from);
+      else openers.current.delete(id);
+      act({ do: 'open', id });
+    }, []),
+    /** What had the keyboard when a person opened this window. */
+    openerOf: useCallback((id: WindowId) => openers.current.get(id), []),
     close: useCallback((id: WindowId) => act({ do: 'close', id }), []),
     toFront: useCallback((id: WindowId) => act({ do: 'front', id }), []),
     move: useCallback((id: WindowId, to: Spot) => act({ do: 'move', id, to }), []),

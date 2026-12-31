@@ -17,7 +17,7 @@ def table_sha(number):
 
 
 def text_rule(program, f):
-    letters = {"table": f"cp{f['letters']}", "tableSha": table_sha(f["letters"]), "proof": "words", "evidenceId": EVIDENCE, "order": "logical", "shaped": False}
+    letters = {"table": f"cp{f['letters']}", "tableSha": table_sha(f["letters"]), "proof": "words", "evidenceId": f.get("evidence", EVIDENCE), "order": "logical", "shaped": False}
     return {"input": letters, "screen": letters, "storage": letters, "keyboard": f["keyboard"], "provenLetters": PROVEN[program]}
 
 

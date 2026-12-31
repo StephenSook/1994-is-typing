@@ -19,7 +19,16 @@ import typing1994.contract.*
     val noted: String? = null,
     /** The shop it was written for. It never goes to another one. Null = there was no shop yet. */
     val shopId: String? = null,
-)
+    /** The person said No to sending it to the shop of somebody else. It stays here until they send it or throw it away. */
+    val held: Boolean = false,
+    /** A shop answered that it has this entry. */
+    val taken: Boolean = false,
+    /** The whole record as it stood when the person opened it. So "Change it" stays a change of that record. */
+    val record: RecordRow? = null,
+) {
+    /** Only what the person wrote in the form can go back into it, or go out once more. Taking back an entry is no such thing. */
+    val mayChange get() = kind == JobKind.Add || kind == JobKind.Edit && row != null
+}
 
 /** Goes up with every change of the shop's place. A guest shop is new, so it stands at its first one. */
 const val FIRST_PLACE = 1
@@ -30,7 +39,7 @@ fun bodyOf(e: Mine, shopId: String, deviceId: String) = Job(
     formId = e.formId, formVersion = e.formVersion, values = e.send, editsRow = e.row,
 )
 
-@Serializable data class DraftEntry(val values: Vals = emptyMap(), val row: RecordRow? = null, val unsure: Set<String> = emptySet()) {
+@Serializable data class DraftEntry(val values: Vals = emptyMap(), val row: RecordRow? = null, val unsure: Set<String> = emptySet(), /** The shop that the record is of. */ val shopId: String? = null) {
     val isEmpty get() = row == null && values.values.none { it.isNotEmpty() }
 }
 
@@ -72,7 +81,7 @@ fun ready(draft: DraftEntry, form: Form, fields: List<Field>, checks: Map<String
         send[f.key] = checks.getValue(f.key).send.orEmpty()
     }
     if (draft.row != null && send.isEmpty()) return Same
-    return Go(Mine(id, if (draft.row == null) JobKind.Add else JobKind.Edit, form.id, form.version, values, send, draft.row?.let { EditsRow(it.key, it.rowVersion, it.hash) }))
+    return Go(Mine(id, if (draft.row == null) JobKind.Add else JobKind.Edit, form.id, form.version, values, send, draft.row?.let { EditsRow(it.key, it.rowVersion, it.hash) }, shopId = draft.shopId.takeIf { draft.row != null }, record = draft.row))
 }
 
 /** Keeps one number for one intent. A second tap on Save sends the same job, a new intent gets a new number. */
@@ -97,7 +106,8 @@ fun dateTyped(before: String, now: String, order: String): String {
     var rest = now.filter { it != '/' }
     val parts = sizes.map { size -> rest.take(size).also { rest = rest.drop(size) } }.filter { it.isNotEmpty() }
     val full = parts.isNotEmpty() && parts.size < 3 && parts.last().length == sizes[parts.size - 1]
-    return parts.joinToString("/") + if (full) "/" else ""
+    // A digit too many stays, so that the person sees it and the check of the date refuses it.
+    return parts.joinToString("/") + if (full) "/" else rest
 }
 
 /** Digits of any script as 0 to 9. A Persian or an Arabic keyboard has its own, and the old program does not know them. */
@@ -164,7 +174,23 @@ private fun onlyLetters(text: String) = lettersOf(text).filter(::counts).joinToS
 fun shownRight(b: ReceiptField) = b.asked != null && b.shown != null && onlyLetters(b.shown) == onlyLetters(b.asked)
 fun foundRight(b: ReceiptField) = b.asked != null && b.found == b.asked
 
-/** The four checks, from the receipt and nothing else. added is null when the rows were not counted. */
+/**
+ * Does the receipt itself say what "Saved" says? For an entry of this phone it must also hold the very words that this phone sent under
+ * this number. A receipt whose words are hidden from this phone can only be held against what it does carry.
+ */
+fun agrees(r: ReceiptView, entry: Mine?): Boolean {
+    if (r.kind != JobKind.Add && r.kind != JobKind.Edit) return true
+    if (r.rowsBefore != null && r.rowsAfter != null && r.rowsAfter != r.rowsBefore + if (r.kind == JobKind.Add) 1 else 0) return false
+    if (r.hidden) return r.fields.all { it.asked == null || it.found == null || foundRight(it) }
+    if (r.fields.isEmpty() || !r.fields.all { foundRight(it) && (it.notSeenOnScreen == true || shownRight(it)) }) return false
+    if (entry == null || entry.kind != r.kind) return entry == null
+    return entry.send.all { (key, value) -> r.fields.any { it.key == key && it.asked == value } }
+}
+
+/** What may be believed of a job. Saved without evidence that agrees is an open question, and never a success. */
+fun JobInSnapshot.believed(entry: Mine?): JobInSnapshot = if (state == JobState.Saved && receipt != null && !agrees(receipt, entry)) copy(state = JobState.Unsure) else this
+
+/** The checks, from the receipt and nothing else. added is null when the rows were not counted. */
 data class Checks(val shown: Int, val shownOf: Int, val hidden: Int, val found: Int, val of: Int, val added: Long?, val rowsRight: Boolean) {
     val screenRight get() = shown == shownOf && of > 0
     val fileRight get() = found == of && of > 0

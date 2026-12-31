@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { runInNewContext } from 'node:vm';
+import { JobState } from '@1994/contract';
 import { build } from 'vite';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { proofHtml } from '../../src/proof/build.ts';
@@ -17,6 +18,13 @@ const PICTURE = join(WEB, 'src/proof/old-screen.png');
 const numbers = readNumbers();
 const plain = (html: string) => html.replace(/<wbr\/?>|<!-- -->/g, '').replace(/<[^>]+>/g, ' ').replaceAll('&quot;', '"').replaceAll('&#x27;', "'").replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&amp;', '&').replace(/\s+/g, ' ');
 const squeeze = (words: string) => words.replace(/\s+/g, '');
+
+/** A copy with one commit cannot answer. On a stranger's computer that part is left out, on our own runner it is a fault. */
+function shallow(git: (...a: string[]) => string) {
+  const one = git('rev-parse', '--is-shallow-repository').trim() === 'true';
+  if (one && process.env.CI) throw Error('This test needs the whole history: fetch-depth 0 in ci.yml');
+  return one;
+}
 
 describe('the numbers', () => {
   it('every_number_is_in_its_source', () => {
@@ -33,6 +41,12 @@ describe('the numbers', () => {
     ['a quote nobody wrote', (n) => { entry(n, 'access').sources[0]!.text = '311 answers'; }, /nowhere in that file/],
     ['a wrong year', (n) => { n.programs[3]!.year = 1994; }, /dhpos\.year: the page has 1994, the source has 2001/],
     ['a wrong day', (n) => { const { when } = entry(n, 'wake'); if ('text' in when) when.text = 'Measured on December 29, 2026'; }, /nowhere in that file/],
+    ['a correction whose old sentence still stands', (n) => { n.corrected[1]!.before = entry(n, 'plug').result; }, /still says "0 entries lost/],
+    ['a correction that nobody made', (n) => { n.corrected[0]!.now = 'one awake machine is free'; }, /2b\.md does not say "one awake machine is free"/],
+    ['a number of a program that its line does not have', (n) => { const row = n.troubles[1]!.wrong[0]!; row.text = row.text.replace('22', '21'); }, /21 has no source/],
+    ['a trouble that nobody wrote down', (n) => { n.troubles[2]!.untried[0]!.source.text = 'we opened that rental again'; }, /nowhere in that file/],
+    ['a refusal that is said to leave a receipt', (n) => { n.receipts.find((r) => r.id === 'refused')!.receipt = 'Yes'; }, /refused: the page says Yes, the recorded answer says No/],
+    ['a reason that is not kept', (n) => { n.receipts.find((r) => r.id === 'dropped')!.kept = 'The reason'; }, /dropped: a reason is not there/],
   ];
   it.each(lies)('finds %s', (_, lie, words) => {
     const n = structuredClone(numbers);
@@ -44,15 +58,31 @@ describe('the numbers', () => {
     const git = (...a: string[]) => execFileSync('git', a, { cwd: REPO, encoding: 'utf8' }).trim();
     const days = done(numbers).flatMap((e) => ('commit' in e.when ? [e.when] : []));
     expect(days.length).toBeGreaterThan(0);
-    if (git('rev-parse', '--is-shallow-repository') === 'true') return; // CI fetches one commit only, so this part runs on a full copy
+    if (shallow(git)) return;
     for (const { date, commit, file } of days) {
       expect(git('log', '-1', '--format=%ad', '--date=format:%b %d, %Y', commit), file).toBe(date);
       expect(git('show', '--name-only', '--format=', commit).split('\n'), commit).toContain(file);
     }
   });
 
+  it('each corrected sentence stood in its file before that commit, and not after it', () => {
+    const git = (...a: string[]) => execFileSync('git', a, { cwd: REPO, encoding: 'utf8' });
+    if (shallow(git)) return;
+    for (const { date, commit, file, before, now } of numbers.corrected) {
+      expect(git('log', '-1', '--format=%ad', '--date=format:%b %d, %Y', commit).trim(), commit).toBe(date);
+      const [was, is] = [git('show', `${commit}^:${file}`), git('show', `${commit}:${file}`)];
+      expect([was.includes(before), was.includes(now), is.includes(before), is.includes(now)], before).toEqual([true, false, false, true]);
+    }
+  });
+
+  it('every answer of the contract that ends an entry is in the list of receipts', () => {
+    const ends = JobState.options.filter((s) => !['waiting', 'typing', 'checking', 'undone'].includes(s));
+    expect(numbers.receipts.flatMap((r) => r.state ?? []).sort()).toEqual([...ends].sort());
+    expect(numbers.receipts.find((r) => r.id === 'undone')!.receipt).toBe('Not run yet');
+  });
+
   it('nothing promises more than was tried', () => {
-    const words = done(numbers).flatMap((e) => [e.result, e.not]).concat(numbers.limits.map((l) => l.text)).join('\n');
+    const words = done(numbers).flatMap((e) => [e.result, e.not]).concat(numbers.limits.map((l) => l.text), numbers.troubles.flatMap((t) => [...t.wrong, ...t.untried].map((s) => s.text)), numbers.receipts.map((r) => r.kept)).join('\n');
     expect(words).not.toMatch(/\b(never|can't|cannot|impossible|always|guarantee\w*|proves?|perfect)\b/i);
   });
 
@@ -132,6 +162,10 @@ describe('the page', () => {
     for (const e of done(numbers)) for (const part of [e.asked, e.result, e.not, e.tries, e.ran, e.when.date, e.command, e.needs, ...e.sources.map((s) => s.file)]) expect(words, e.id).toContain(squeeze(part));
     for (const e of done(numbers)) for (const s of [...e.sources, ...(e.more ?? [])]) expect(built, e.id).toMatch(new RegExp(`${s.file.replaceAll('.', '\\.')}(\\?plain=1)?#L${s.line}"`));
     for (const l of numbers.limits) expect(words).toContain(squeeze(l.text));
+    for (const c of numbers.corrected) for (const part of [c.about, c.date, c.before, c.now]) expect(words).toContain(squeeze(part));
+    for (const c of numbers.corrected) expect(built).toContain(`/commit/${c.commit}"`);
+    for (const s of numbers.troubles.flatMap((t) => [...t.wrong, ...t.untried])) { expect(words).toContain(squeeze(s.text)); expect(built).toMatch(new RegExp(`${s.source.file.replaceAll('.', '\\.')}(\\?plain=1)?#L${s.source.line}"`)); }
+    for (const r of numbers.receipts) for (const part of [r.what, r.receipt + r.kept]) expect(words).toContain(squeeze(part));
     const waiting = numbers.groups.flatMap((g) => g.entries).filter((e) => e.result === null);
     expect(waiting.length).toBeGreaterThan(0);
     expect(built.split('Not run yet.').length - 1).toBe(waiting.length);

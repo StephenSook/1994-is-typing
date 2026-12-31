@@ -1,0 +1,31 @@
+name: alive
+# Opens the public page four times a day and saves two entries in the practice copy. A red run sends a mail.
+# To see it fail: start it by hand with a wrong address. It ends by itself after the judging, on February 13, 2027.
+on:
+  schedule: [{ cron: "23 1,7,13,19 * * *" }]
+  workflow_dispatch:
+    inputs:
+      address: { description: "Another address to try", required: false }
+permissions: { contents: read }
+concurrency: { group: alive, cancel-in-progress: false }
+jobs:
+  alive:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      # Changes to the final address on the day it opens.
+      ADDRESS: ${{ inputs.address || 'https://preview-nbt4--1994-is-typing.amplify.app' }}
+    steps:
+      - id: day
+        run: '[ "$(date -u +%Y%m%d)" -le 20270213 ] && echo "watch=yes" >> "$GITHUB_OUTPUT" || echo "::notice::The judging is over. Turn this workflow off."'
+      - if: steps.day.outputs.watch
+        uses: actions/checkout@v7
+      - if: steps.day.outputs.watch
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+      - if: steps.day.outputs.watch
+        uses: actions/setup-node@v7
+        with: { node-version: 24, cache: pnpm }
+      - if: steps.day.outputs.watch
+        run: pnpm install --frozen-lockfile && pnpm --filter e2e exec playwright install --with-deps chromium
+      - if: steps.day.outputs.watch
+        run: pnpm --filter e2e run alive

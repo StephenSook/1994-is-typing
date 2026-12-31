@@ -50,7 +50,7 @@ class LineTest {
 
     private fun TestScope.line(at: Addresses? = Addresses("https://db.example.org", "k", "https://gate.example.org")) = Line(
         at, session(), form, SCCV, backgroundScope, { _, url, _, body -> url.substringAfterLast('/').let { asked += it to body; if (it == held) hold?.await(); if (it == slow) delay(50); answers[it]?.invoke(body) ?: throw OFFLINE } },
-        { url, p, ears -> FakeWire(url, p, ears).also { wires += it } }, { id -> lines.getOrPut(id) { MemoryLines { lines.filterKeys { it != id }.values.forEach(MemoryLines::wipe) } } }, { start + currentTime + skip }, { UUID.randomUUID().toString() }, disk = StandardTestDispatcher(testScheduler), onError = { errors += it },
+        { url, p, ears -> FakeWire(url, p, ears).also { wires += it } }, { id -> lines.getOrPut(id) { MemoryLines(others = { lines.filterKeys { it != id }.values.forEach(MemoryLines::wipe) }) } }, { start + currentTime + skip }, { UUID.randomUUID().toString() }, disk = StandardTestDispatcher(testScheduler), onError = { errors += it },
     )
     private fun TestScope.session() = Session(keep, safe, { start + currentTime + skip }) { ids.removeFirstOrNull() ?: Recorded.add.deviceId }
     private fun entry(id: String = Recorded.add.id) = Mine(id, JobKind.Add, form.id, form.version, mapOf("name" to "Maria"), mapOf("name" to "MARIA"))
@@ -80,8 +80,9 @@ class LineTest {
     @Test fun `from Save to the receipt`() = runTest {
         server()
         val line = line()
-        line.post(entry())
-        assertEquals("kept before anything is asked", listOf(entry()), session().waiting())
+        val said = entry().copy(send = Recorded.add.values!!)
+        line.post(said)
+        assertEquals("kept before anything is asked", listOf(said), session().waiting())
         assertTrue(asked.isEmpty())
         runCurrent()
         assertEquals(listOf(entry().id), sentIds())
@@ -246,8 +247,10 @@ class LineTest {
             line.join(token, sendLoose = yes); runCurrent()
             assertEquals(if (yes) listOf(entry().id) else emptyList<String>(), sentIds())
             if (yes) assertTrue(asked.first { it.first == "add_job" }.second!!.contains(shopB.shopId))
-            assertEquals(0, line.news.value.waiting)
-            assertTrue(session().waiting().isEmpty())
+            assertEquals("a held one does not go by itself, so it does not count as waiting", 0, line.news.value.waiting)
+            assertEquals(if (yes) emptyList() else listOf(entry().id), session().waiting().map { it.id })
+            assertEquals(if (yes) 0 else 1, line.news.value.held)
+            if (!yes) assertEquals(Say.WaitingOnPhone, line.news.value.said(entry().id).status.say)
             line.close()
         }
     }

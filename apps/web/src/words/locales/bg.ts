@@ -260,6 +260,11 @@ export default {
     themeCarbon: "Индиго",
     themeBlueprint: "Чертеж",
     themeNight: "Нощна смяна",
+    themePlain: "Черно и бяло",
+    themeBlue: "Бяло на синьо",
+    themeSlate: "Компютърно сиво",
+    coming: "Идвам!",
+    ownCheck: "Наша проверка. Не е сметка от програмата.",
     downloadLater: "Изтеглянето още не е готово.",
     undoLater: {
       one: "{count} по-нов запис се въвежда отново.",

@@ -2,7 +2,7 @@ import { machineOf } from '../../desk/machine';
 import { isEmpty } from '../../app/entry';
 import type { PhoneModel } from '../../app/usePhone';
 import type { Said } from '../../words/use';
-import { NoSignal } from './marks';
+import { NoSignal } from './NoSignal';
 
 type Kind = 'offline' | 'warn' | 'plain';
 interface Noted { kind: Kind; title: string; more?: string; act?: { label: string; run: () => void } }

@@ -1,7 +1,8 @@
 import { expect, it } from 'vitest';
 import { DoorAnswer, JobState, JobKind } from '@1994/contract';
 import { initial, receive, reconnect } from '../../src/phone/store';
-import { fromDoor, says } from '../../src/phone/says';
+import { fromDoor } from '../../src/phone/door';
+import { says } from '../../src/phone/says';
 import { event, recorded, snapshot, add } from './recorded';
 
 const base = receive(initial(add.shopId), snapshot, 0);
@@ -36,6 +37,12 @@ it('line, power and keyboard have their own keys', () => {
   expect(says(receive(base, { ...event('line-paused', 'line'), seq: 2 }, 1), add.id).key).toBe('line_paused');
   expect(says(receive(base, { ...event('keyboard-other', 'keyboard'), seq: 2 }, 1), add.id).key).toBe('keyboard_taken');
 });
+it('a cut of the practice copy is said too, and what it kept stays kept', () => {
+  const page = (state: 'typing' | 'refused', power: 'stopped' | 'starting' | 'on') => ({ ...initial(add.shopId), power, needSnapshot: false, jobs: new Map([['a', { id: 'a', kind: 'add', state, stateVersion: 1 } as const]]) });
+  const key = (...of: Parameters<typeof page>) => says(page(...of), 'a', { mode: 'practice' }).key;
+  expect([key('typing', 'stopped'), key('typing', 'starting'), key('typing', 'on'), key('refused', 'stopped')]).toEqual(['power_cut', 'machine_starting', 'typing', 'refused']);
+});
+
 it.each(['cloud', 'practice', 'old_pc'] as const)('only a matching page uses a %s receipt', place => {
   const row = saved.jobs.get(add.id)!;
   const receipt = { ...row.receipt!, place };
@@ -50,12 +57,40 @@ it.each(['cloud', 'practice', 'old_pc'] as const)('only a matching page uses a %
 });
 it.each(JobKind.options)('receipt line for %s comes from this job', kind => {
   const row = saved.jobs.get(add.id)!;
-  const receipt = { ...row.receipt!, kind, rowsBefore: 45, rowsAfter: 46 };
+  const receipt = { ...row.receipt!, kind, rowsBefore: 45, rowsAfter: kind === 'edit' ? 45 : 46 };
   const page = receive(base, { ...snapshot, seq: 2, headRev: receipt.rev, jobs: [{ ...row, kind, receipt }] }, 1);
   expect(says(page, add.id).line).toEqual(kind === 'add' ? { key: kind, added: 1, unchanged: 45 } : { key: kind });
   const other = { ...receipt, jobId: crypto.randomUUID() };
   const wrong = receive(base, { ...snapshot, seq: 2, jobs: [{ ...row, kind, receipt: other }] }, 1);
   expect(says(wrong, add.id).key).not.toBe('saved');
+});
+it('Saved needs a receipt that agrees with it', () => {
+  const row = saved.jobs.get(add.id)!;
+  const whole = row.receipt!;
+  const [name, ...rest] = whole.fields;
+  const said = (change: Partial<typeof whole>, kind = row.kind, place = whole.place) => {
+    const receipt = { ...whole, kind, place, ...change };
+    const page = receive(base, { ...snapshot, seq: 2, headRev: receipt.rev, jobs: [{ ...row, kind, receipt }] }, 1);
+    return says(page, add.id, { mode: place, storedJobId: add.id }).key;
+  };
+  expect(said({})).toBe('saved');
+  expect(said({ rowsBefore: undefined, rowsAfter: undefined })).toBe('saved');
+  expect(said({ rowsAfter: whole.rowsBefore }, 'edit')).toBe('saved');
+  expect(said({ fields: [{ ...name!, shown: undefined, notSeenOnScreen: true }, ...rest] })).toBe('saved');
+  // A role that may not see a field still learns that its entry is in the file.
+  expect(said({ hidden: true, fields: [] })).toBe('saved');
+  for (const [what, change, kind] of [
+    ['no new row', { rowsAfter: whole.rowsBefore }],
+    ['two new rows', { rowsAfter: whole.rowsBefore! + 2 }],
+    ['a change that made a row', {}, 'edit'],
+    ['other letters in the file', { fields: [{ ...name!, found: 'MARIA EXAMPL' }, ...rest] }],
+    ['nothing in the file', { fields: [{ ...name!, found: undefined }, ...rest] }],
+    ['other letters on the screen', { fields: [{ ...name!, shown: 'MARIO EXAMPLE' }, ...rest] }],
+    ['no field at all', { fields: [] }],
+    ['other letters in the file, also when some are hidden', { hidden: true, fields: [{ ...name!, found: 'MARIA EXAMPL' }] }],
+  ] as [string, Partial<typeof whole>, 'edit'?][]) {
+    for (const place of ['cloud', 'practice', 'old_pc'] as const) expect(said(change, kind, place), `${what}, ${place}`).toBe('unsure');
+  }
 });
 it('restore invalidates other receipts until the next snapshot', () => {
   const id = crypto.randomUUID();

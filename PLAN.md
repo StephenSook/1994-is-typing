@@ -158,7 +158,7 @@ Each one answers a question we'd otherwise guess. Results go in `docs/spikes/<id
 | 8a | **Checker, Gatekeeper, wake, cut, hourly sweep** | `functions/` | **Deem** | ⬜ | 1, 2b | A stored book with the wrong customer is refused. Two callers get one machine | Starts from two saved files |
 | 8b | **Limits, cleaning, full house** | `functions/gatekeeper/`, `functions/cleaner/` | **Deem** | ⬜ | 7a, 8a | Ten visitors on one network. Guest data is gone within 24 hours |  |
 | 9 | The phone form, every state | `apps/web/src/phone/` | **Stephen** | 🟡 | 1 | Every state from recorded events. Saved is in view at 390 x 844 without scrolling | Started Wed Dec 30, 11:08 PM EST. |
-| 10 | The desk page, flat and finished | `apps/web/src/desk/` | **Stephen** | 🟡 | 1 | Six widths with no sideways scroll. Works with scripts off for the first line | Started Wed Dec 30, 11:08 PM EST. |
+| 10 | The desk page, flat and finished | `apps/web/src/desk/` | **Stephen** | ✅ | 1 | Six widths with no sideways scroll. Works with scripts off for the first line | Started Wed Dec 30, 11:08 PM EST. Done Thu Dec 31, 5:15 AM EST: layout.spec.ts: no sideways scroll at 6 widths. access.spec.ts: one line without scripts. |
 | 11a | First whole save, then edits, clash, keyboard hand-over, restore path | `apps/web/src/main.tsx`, `apps/web/src/session.ts`, `tests/e2e/`, and **Deem's** half in `migrations/`, `crates/runner/` | **Stephen** and **Deem** | ⬜ | 7a, 8a, 9, 10 | A guest saves on the live address. A second browser finds the row within 2 s of Saved |  |
 | 11b | Roles, ten phones, shared drafts | same | **Stephen** and **Deem** | ⬜ | 7b, 8b | 50 jobs from 10 phones make 50 rows. Ten repeated taps add none |  |
 | 12 | Weak signal, and the practice copy in the browser | `apps/web/src/phone/outbox.ts`, `apps/web/src/local/`, `crates/web/` | **Stephen** | 🟡 | 1 for the line, 6 for the practice copy | Cut the network after the tap, reload, reconnect: one row | Started Wed Dec 30, 11:08 PM EST. |
@@ -183,7 +183,7 @@ Each one answers a question we'd otherwise guess. Results go in `docs/spikes/<id
 | W2 | Find a program's letter table | `crates/finder/src/table.rs` | Claude | 🟡 | W1, 14 | Two programs from Brazil, two different tables, both found | Started Thu Dec 31, 2:45 AM EST. |
 | W3 | The phone in 20 languages, every US state and time zone | `apps/web/src/words/` | **Stephen** | 🟡 | 1, 9 | CI fails on a word outside the list. Three languages fill one 1994 book | Started Wed Dec 30, 11:19 PM EST. |
 | W4 | Right to left | `crates/text/src/order.rs`, phone layout | **Stephen**, Claude the Rust half | 🟡 | W1, W3 | The phone turns around. The old screen never does | Started Wed Dec 30, 11:19 PM EST. |
-| W5 | Real old programs from other countries | `programs/` | Claude | 🟡 | W1, 6 | 5 of 5 records per language: typed, seen, stored, reopened | Started Thu Dec 31, 3:45 AM EST. |
+| W5 | Real old programs from other countries | `programs/` | Claude | 🟡 | W1, 6 | 5 of 5 records per language: typed, seen, stored, reopened | Thu Dec 31, 4:27 AM EST: Portuguese, German and Dutch 5 of 5 each, also by the real checker. Persian not run, licence not clear. Kiosk and Marjan are not in the repo: docs/spikes/w5.md |
 | W6 | **Machines near the shop** | `functions/template.yaml`, `docs/regions.md` | **Deem** | ⬜ | 8b | One real checked save in each region we name |  |
 | W7 | Japanese, one test | `docs/spikes/cjk.md` | Claude | ⬜ | Gate B | One line read, one word typed. If not, the page says so |  |
 
@@ -194,11 +194,11 @@ Each one answers a question we'd otherwise guess. Results go in `docs/spikes/<id
 | U0 | Two drafts of the room and the phone form. Stephen picks | `art/drafts/` | **Stephen** | ✅ | n/a | One of each is picked | Started Wed Dec 30, 11:08 PM EST. Done Wed Dec 30, 11:27 PM EST: Stephen picked draft A on Dec 30, from pictures of both side by side. |
 | U1 | Colours, type, icons | `apps/web/src/look/` | **Stephen** | ✅ | n/a | Contrast is computed for every pair | Done Wed Dec 30, 11:08 PM EST: 8 themes with the lamp on and off, every pair computed. |
 | U2 | The live old screen, sharp at every size | `apps/web/src/look/crt/` | **Stephen** | ✅ | 1, U1 | Our pixels equal the font's own at ratio 1, 1.5, 2 and 3 | Done Wed Dec 30, 11:08 PM EST: 0 wrong pixels at ratio 1, 1.5, 2 and 3. |
-| U3 | The office desktop: windows, themes, menu | `apps/web/src/look/desktop/` | **Stephen** | 🟡 | 10, U1 | Every window works by keyboard | Started Wed Dec 30, 11:08 PM EST. |
-| U4 | The 3D room | `art/`, `apps/web/src/look/room/` | **Stephen** | 🟡 | U0 | Under 80,000 triangles and 1.2 MB. 0 frames drawn when nothing moves | Started Wed Dec 30, 11:08 PM EST. |
-| U5 | Desk objects that each do a real job | `apps/web/src/look/room/` | **Stephen** | ⬜ | U4, 13 | The power strip cuts the real machine |  |
-| U6 | Sound, all made in code | `apps/web/src/look/sound/` | **Stephen** | 🟡 | U1 | Silent before the first tap. One click per real letter | Started Wed Dec 30, 11:08 PM EST. |
-| U7 | Sleep, wake, screen saver, small screens | `apps/web/src/look/` | **Stephen** | ⬜ | U3, U4 | All 12 checks in `docs/look/BRIEF.md` part B13 |  |
+| U3 | The office desktop: windows, themes, menu | `apps/web/src/look/desktop/` | **Stephen** | ✅ | 10, U1 | Every window works by keyboard | Started Wed Dec 30, 11:08 PM EST. Done Thu Dec 31, 5:50 AM EST: windows.spec.ts opens every window by menu, by icon and on a phone, with the keyboard only. |
+| U4 | The 3D room | `art/`, `apps/web/src/look/room/` | **Stephen** | ✅ | U0 | Under 80,000 triangles and 1.2 MB. 0 frames drawn when nothing moves | Started Wed Dec 30, 11:08 PM EST. Done Thu Dec 31, 5:15 AM EST: graphics.spec.ts: under 80,000 triangles in every frame, parts under 1.2 MB, 0 frames in 10 s at rest. |
+| U5 | Desk objects that each do a real job | `apps/web/src/look/room/` | **Stephen** | 🟡 | U4, 13 | The power strip cuts the real machine | Started Thu Dec 31, 3:54 AM EST. |
+| U6 | Sound, all made in code | `apps/web/src/look/sound/` | **Stephen** | ✅ | U1 | Silent before the first tap. One click per real letter | Started Wed Dec 30, 11:08 PM EST. Done Thu Dec 31, 5:15 AM EST: sound.test.ts: silent before the first tap, one sound per letter, mute at once. |
+| U7 | Sleep, wake, screen saver, small screens | `apps/web/src/look/` | **Stephen** | 🟡 | U3, U4 | All 12 checks in `docs/look/BRIEF.md` part B13 | Started Thu Dec 31, 3:54 AM EST. |
 
 ### Phase 6: phone apps (Thu Dec 31 to Mon Jan 11)
 
@@ -207,7 +207,7 @@ They never take time from 7a, 11a or 13.
 | # | Task | File(s) | Owner | Status | Deps | Accept | Notes |
 |---|---|---|---|---|---|---|---|
 | M1 | Six one-hour phone tests | `spikes/mobile/` | **Stephen** | ⬜ | H7 | The pass marks in `docs/plan/MOBILE.md` |  |
-| M2 | The camera reader and the shared Rust core | `crates/eye/`, `crates/mobile/` | Claude | 🟡 | 3, 6 | All 2,000 letters right on saved photos. Glare gives "not sure", never a guess | Started Wed Dec 30, 11:19 PM EST. |
+| M2 | The camera reader and the shared Rust core | `crates/eye/`, `crates/mobile/` | Claude | 🟡 | 3, 6 | All 2,000 letters right on saved photos. Glare gives "not sure", never a guess | Started Wed Dec 30, 11:19 PM EST. The shared core builds for both phones and passes on a simulator and an emulator, with drawn pictures. No camera photo yet. See `docs/spikes/mobile-core.md`. |
 | M3 | iPhone app | `apps/ios/` | **Stephen** | 🟡 | 1, H7, H8 | Sign in, fill, scan, send later, lock screen | Started Wed Dec 30, 11:58 PM EST. |
 | M4 | Android app | `apps/android/` | **Stephen** | 🟡 | 1, H8 | The same, as a signed file on GitHub Releases | Started Wed Dec 30, 11:58 PM EST. |
 | M5 | Type on a real old computer, and the keyboard bridge | `bridge/`, both apps | **Stephen** | ⬜ | M1, M2, H9 | 20 of 20 records right. Says "Read back on the screen", never Saved |  |
@@ -221,7 +221,7 @@ They never take time from 7a, 11a or 13.
 | 23 | One fixed release, outside review, security scan | `docs/release/` | Claude, everyone reads | ⬜ | all | No open serious fault on the visitor's path. A stranger can run the README |  |
 | 24 | The film | `film/` | **Stephen** | ⬜ | 23 | Opens signed out |  |
 | 25 | README, article, project page | `README.md`, `docs/claims.md` | **Stephen**, **Deem** reads the backend half | ⬜ | 23 | Every claim has its file |  |
-| 26 | Stay alive: a real save every day, two alarms | `.github/workflows/alive.yml` | Claude, **Deem** gets the second alarm | ⬜ | first deploy | A wrong address makes both alarms ring | Through Sat Feb 13 |
+| 26 | Stay alive: a real save every day, two alarms | `.github/workflows/alive.yml` | Claude, **Deem** gets the second alarm | 🟡 | first deploy | A wrong address makes both alarms ring | Through Sat Feb 13. Started Thu Dec 31, 4:47 AM EST. |
 
 ---
 

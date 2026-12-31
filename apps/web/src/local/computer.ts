@@ -26,7 +26,7 @@ export function computers(engine: Pick<Start, 'engine' | 'wasm'>): Computers {
   let on: Seen | undefined;
   const settle = () => { const w = waits; waits = undefined; clearTimeout(w?.timer); return w; };
   /** Only for a computer that is stuck or must stop in the middle. The next one gets a new worker. */
-  const pull = (why: Error) => { worker?.terminate(); worker = undefined; settle()?.fail(why); };
+  const pull = (why: Error) => { worker?.terminate(); worker = undefined; on = undefined; settle()?.fail(why); };
   function plug() {
     const made = new Worker(new URL('./pc.worker.ts', import.meta.url), { type: 'module', name: 'old computer' });
     made.onmessage = (e: MessageEvent<Answer>) => {
@@ -45,12 +45,14 @@ export function computers(engine: Pick<Start, 'engine' | 'wasm'>): Computers {
     (worker ??= plug()).postMessage(message);
   });
   const two = (n: number) => String(n).padStart(2, '0');
+  /** A computer that was switched off takes no more work. Without this the question would start a new one in secret. */
+  const own = <T>(seen: Seen, message: Ask) => (on === seen ? ask<T>(message) : Promise.reject(new Stop('stopped', 'the old computer was switched off')));
   const make = (seen: Seen): Computer => ({
     start: (files, d) => { on = seen; return ask({ op: 'start', start: { ...engine, files, today: `${two(d.getMonth() + 1)}-${two(d.getDate())}-${d.getFullYear()}` } }); },
-    type: (plan) => ask({ op: 'type', plan }),
-    open: (plan) => ask({ op: 'open', plan }),
-    files: () => ask({ op: 'files' }),
-    rest: () => ask({ op: 'rest' }),
+    type: (plan) => own(seen, { op: 'type', plan }),
+    open: (plan) => own(seen, { op: 'open', plan }),
+    files: () => own(seen, { op: 'files' }),
+    rest: () => own(seen, { op: 'rest' }),
     end() {
       if (on !== seen) return;
       on = undefined;

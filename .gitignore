@@ -58,6 +58,8 @@ __pycache__/
 
 # apps
 apps/ios/build/
+# what ./scripts/mobile-core builds
+apps/android/oldscreen/build-core/
 apps/ios/DerivedData/
 *.xcuserstate
 xcuserdata/

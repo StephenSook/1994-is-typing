@@ -11,15 +11,14 @@
     <string name="boxesMatch">%1$s از %2$s خانه یکسان است</string>
     <string name="buttonAnother">افزودن مورد</string>
     <string name="buttonChange">تغییر</string>
-    <string name="buttonChecks">نمایش 4 بررسی</string>
     <string name="buttonDelete">حذف</string>
     <string name="buttonFill">پر کردن خانه‌ها</string>
-    <string name="buttonHide">پنهان کردن بررسی‌ها</string>
     <string name="buttonJoin">پیوستن</string>
     <string name="buttonKeep">بماند</string>
     <string name="buttonMine">نسخه من</string>
     <string name="buttonMissing">نیست</string>
     <string name="buttonMore">بیشتر</string>
+    <string name="buttonNewShop">گذاشتن در مغازه جدید</string>
     <string name="buttonOmit">حذف</string>
     <string name="buttonPaste">چسباندن پیام</string>
     <string name="buttonReload">بارگیری دوباره</string>
@@ -32,7 +31,6 @@
     <string name="cameraOff">این برنامه اجازه استفاده از دوربین را ندارد.</string>
     <string name="capitals">%1$s فقط حروف بزرگ دارد.</string>
     <string name="century">سال کامل را بررسی کنید.</string>
-    <string name="checkAgain">پس از باز کردن دوباره هنوز هست</string>
     <string name="checkFile">تطابق در پرونده (%1$s/%2$s)</string>
     <string name="checkRows">تعداد ردیف‌ها درست است</string>
     <string name="checkScreen">تطابق روی صفحه (%1$s/%2$s)</string>
@@ -122,6 +120,7 @@
         <item quantity="other">پیش از شما %1$s مورد در صف است</item>
     </plurals>
     <string name="read_back">از روی صفحه خوانده شد</string>
+    <string name="receipt">رسید</string>
     <string name="refreshing">بررسی دوباره</string>
     <string name="refused">برنامه قدیمی نپذیرفت (⁨The old program said no⁩)</string>
     <string name="required">%1$s را پر کنید.</string>
@@ -149,7 +148,6 @@
         <item quantity="one">%1$s سطر قدیمی بدون تغییر.</item>
         <item quantity="other">%1$s سطر قدیمی بدون تغییر.</item>
     </plurals>
-    <string name="uncounted">ردیف‌ها شمرده نشدند</string>
     <string name="undo">ثبت لغو شد.</string>
     <string name="undoAsk">این ثبت واگرد شود؟</string>
     <plurals name="undoLater" tools:ignore="ImpliedQuantity,MissingQuantity">

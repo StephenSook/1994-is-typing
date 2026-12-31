@@ -1,8 +1,9 @@
 use crate::{Reason, reason};
-use contract::{BoxRule, Calendar, Column, DateOrder, DateRule, FormMap, LetterOrder, Letters, ReadBack, Row};
+use contract::{BoxRule, Calendar, Column, DateOrder, DateRule, FormMap, LetterOrder, Letters, ReadBack, Row, SideKind};
 
-fn date(rule: &DateRule, s: &str) -> Option<String> {
-    if s.len() != 8 || !s.bytes().all(|b| b.is_ascii_digit()) || rule.calendar != Calendar::Gregory {
+/// Year, month and day of a day that exists.
+fn day(s: &str) -> Option<(u32, u32, u32)> {
+    if s.len() != 8 || !s.bytes().all(|b| b.is_ascii_digit()) {
         return None;
     }
     let year = s[..4].parse::<u32>().ok()?;
@@ -15,9 +16,11 @@ fn date(rule: &DateRule, s: &str) -> Option<String> {
         1..=12 => 31,
         _ => return None,
     };
-    if year == 0 || day == 0 || day > last {
-        return None;
-    }
+    (year > 0 && day > 0 && day <= last).then_some((year, month, day))
+}
+
+fn date(rule: &DateRule, s: &str) -> Option<String> {
+    let (year, month, day) = day(s).filter(|_| rule.calendar == Calendar::Gregory)?;
     let y = match rule.year_digits {
         4 => &s[..4],
         2 => {
@@ -121,37 +124,105 @@ pub fn read(b: &BoxRule, c: &Column, map: &FormMap, row: &Row, want: &str) -> Re
     if found != want {
         return Err(wrong());
     }
+    // A number that the program would write in another way was not written by it.
+    if b.number.is_some() && !plain_number(raw, c.places) {
+        return Err(wrong());
+    }
     // Compare actual bytes including all fill before removing it for a receipt.
     // Never discard arbitrary bytes after a NUL or accept a shifted number.
-    let bytes = match c.kind.as_str() {
-        "C" | "text" | "text-nul" | "D" | "N" | "F" | "L" | "M" | "digits" => {
-            let data = if c.kind == "digits" {
-                let digits = raw.replace('.', "");
-                let significant = digits.trim_start_matches('0');
-                if significant.is_empty() { vec![b'0'] } else { significant.as_bytes().to_vec() }
-            } else {
-                text::encode(raw, &text.storage).map_err(|_| bad())?
-            };
-            let mut padded = data.clone();
-            if c.kind != "M" {
-                let width = c.len as usize;
-                if padded.len() > width {
-                    return Err(wrong());
-                }
-                let fill = width - padded.len();
-                padded.resize(width, if c.kind == "text-nul" { 0 } else { b' ' });
-                if matches!(c.kind.as_str(), "N" | "F" | "digits") || (map.file == "KEYSHOP.TBL" && c.name == "STOCK") {
-                    padded.rotate_right(fill);
-                }
-            }
-            if text::raw_hex(&padded) != *hex {
-                return Err(wrong());
-            }
-            text::raw_hex(&data)
-        }
-        _ => hex.clone(),
+    let bytes = match stored(c, map, raw) {
+        Some((_, whole)) if text::raw_hex(&whole) != *hex => return Err(wrong()),
+        Some((data, _)) => text::raw_hex(&data),
+        None if holds_letters(c) => return Err(wrong()),
+        None => hex.clone(),
     };
     Ok((found, bytes))
+}
+
+/// No zero, plus sign or empty place in front, no minus zero, and every decimal place there.
+pub fn plain_number(s: &str, places: u8) -> bool {
+    let digits = s.strip_prefix('-').unwrap_or(s);
+    let (whole, part) = digits.split_once('.').unwrap_or((digits, ""));
+    !whole.is_empty()
+        && whole.bytes().chain(part.bytes()).all(|b| b.is_ascii_digit())
+        && (whole == "0" || !whole.starts_with('0'))
+        && part.len() == usize::from(places)
+        && digits.contains('.') == (places > 0)
+        && (digits.len() == s.len() || digits.bytes().any(|b| matches!(b, b'1'..=b'9')))
+}
+
+/// A column of a new row that no box fills. It is empty, or it holds what the program puts there by itself:
+/// a counter starts at zero, a mark starts at no, and a date is a day that exists.
+/// The bytes decide, because a value that cannot be read must not pass for an empty one.
+pub fn starts_clean(own: Option<SideKind>, c: &Column, row: &Row) -> bool {
+    if c.kind == "M" {
+        return row.values.get(&c.name).is_some_and(String::is_empty);
+    }
+    let Some(hex) = row.bytes.get(&c.name) else { return false };
+    let all = |byte: &str| hex.as_bytes().chunks(2).all(|b| b == byte.as_bytes());
+    // In a binary number a space is the number 32.
+    if all("00") || (all("20") && holds_letters(c)) {
+        return true;
+    }
+    let value = row.values.get(&c.name).map_or("", String::as_str);
+    match own {
+        Some(SideKind::Date) => c.kind == "D" && day(value).is_some(),
+        Some(_) => {
+            let zero = value.bytes().all(|b| matches!(b, b'0' | b'.')) && plain_number(value, c.places);
+            (c.kind == "L" && value == "F") || (zero && hex.ends_with("30") && matches!(c.kind.as_str(), "N" | "F" | "digits"))
+        }
+        None => false,
+    }
+}
+
+/// What the program may put into its own column of a row that somebody edits: a day that exists, or a number or mark.
+pub fn may_become(own: SideKind, c: &Column, row: &Row) -> bool {
+    let Some(value) = row.values.get(&c.name) else { return false };
+    match own {
+        SideKind::Date => c.kind == "D" && day(value).is_some(),
+        SideKind::Counter => match c.kind.as_str() {
+            "N" | "F" => plain_number(value, c.places),
+            "L" => matches!(value.as_str(), "T" | "F"),
+            _ => true,
+        },
+        _ => false,
+    }
+}
+
+pub fn is_stock(file: &str, c: &Column) -> bool {
+    file == "KEYSHOP.TBL" && c.name == "STOCK"
+}
+
+fn holds_letters(c: &Column) -> bool {
+    matches!(c.kind.as_str(), "C" | "text" | "text-nul" | "text-len" | "D" | "N" | "F" | "L" | "M" | "digits")
+}
+
+/// The bytes of a value without the fill, and the whole column as the program writes it.
+/// None for a binary number, and for a value that does not fit the column.
+pub fn stored(c: &Column, map: &FormMap, raw: &str) -> Option<(Vec<u8>, Vec<u8>)> {
+    if !holds_letters(c) {
+        return None;
+    }
+    let data = if c.kind == "digits" {
+        let digits = raw.replace('.', "");
+        let significant = digits.trim_start_matches('0');
+        if significant.is_empty() { vec![b'0'] } else { significant.as_bytes().to_vec() }
+    } else {
+        text::encode(raw, &map.text.storage).ok()?
+    };
+    let mut whole = data.clone();
+    if c.kind == "text-len" {
+        whole.insert(0, u8::try_from(data.len()).ok()?);
+    }
+    if c.kind != "M" {
+        let width = c.len as usize;
+        let fill = width.checked_sub(whole.len())?;
+        whole.resize(width, if matches!(c.kind.as_str(), "text-nul" | "text-len") { 0 } else { b' ' });
+        if matches!(c.kind.as_str(), "N" | "F" | "digits") || is_stock(&map.file, c) {
+            whole.rotate_right(fill);
+        }
+    }
+    Some((data, whole))
 }
 
 fn storage_matches(b: &BoxRule, c: &Column) -> bool {
@@ -167,7 +238,7 @@ fn storage_matches(b: &BoxRule, c: &Column) -> bool {
         };
         return n.stored == name && n.places == c.places;
     }
-    matches!(c.kind.as_str(), "C" | "text" | "text-nul" | "M" | "L")
+    matches!(c.kind.as_str(), "C" | "text" | "text-nul" | "text-len" | "M" | "L")
 }
 
 #[cfg(test)]

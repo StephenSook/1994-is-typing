@@ -30,6 +30,15 @@ it('a number pad without a slash can still write a date', () => {
   expect(dateTyped('', '14 March', 'dmy')).toBe('14 March');
 });
 
+it('a digit too many stays in the box, and the date is refused until the person takes it out', () => {
+  const birthday = field('birthday');
+  for (const [order, pasted, seen] of [['dmy', '140319619', '14/03/19619'], ['mdy', '0314196112', '03/14/196112'], ['ymd', '196103149', '1961/03/149']] as const) {
+    expect(dateTyped('', pasted, order)).toBe(seen);
+    expect(check(birthday, customer.text, seen, { order }).problems).toContainEqual({ code: 'date' });
+  }
+  expect(dateTyped('14/03/1961', '14/03/19619', 'dmy')).toBe('14/03/19619');
+});
+
 it('digits of another script become 0 to 9', () => {
   expect(latinDigits('\u06f0\u06f1\u06f9 \u0660\u0665\u0669 \u0966\u096f 0459 a')).toBe('019 059 09 0459 a');
 });

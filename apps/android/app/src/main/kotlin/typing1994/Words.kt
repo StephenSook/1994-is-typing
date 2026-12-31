@@ -29,7 +29,7 @@ import typing1994.logic.said
 val LANGUAGES = listOf("en", "pt-BR", "es", "fr", "de", "it", "nl", "pl", "cs", "hu", "tr", "el", "ru", "uk", "bg", "sr", "he", "ar", "fa", "hi")
 
 /** title and more are what a person reads. say is what the app decides with. */
-data class Told(val say: Say, val title: String, val more: String? = null, val status: Status, val ended: Boolean)
+data class Told(val say: Say, val title: String, val more: String? = null, val status: Status, val ended: Boolean, val asks: Boolean = false)
 
 class Words(private val context: Context) {
     val locale: Locale = context.resources.configuration.locales[0]
@@ -114,7 +114,7 @@ class Words(private val context: Context) {
             Say.Checking -> title = t(R.string.checking)
             Say.Refused -> title = t(R.string.refused)
             Say.Conflict -> { title = t(R.string.conflict); more = t(R.string.conflictHint) }
-            Say.Unsure -> { title = t(R.string.unsure); more = t(R.string.unsureHint) }
+            Say.Unsure -> { title = t(R.string.unsure); more = if (said.ended) t(R.string.droppedHint) else if (said.asks) null else t(R.string.unsureHint) }
             Say.SetAside -> { title = t(R.string.set_aside); more = t(R.string.setAsideHint) }
             Say.Undone -> title = t(R.string.undone)
             Say.Dropped -> { title = t(R.string.dropped); more = if (said.ended) t(R.string.droppedHint) else null }
@@ -131,7 +131,7 @@ class Words(private val context: Context) {
             Say.Refreshing, Say.Practice, Say.SavedInBrowser -> title = t(R.string.refreshing)
             Say.Idle -> title = t(R.string.idle)
         }
-        return Told(s.say, title, more, s, said.ended)
+        return Told(s.say, title, more, s, said.ended, said.asks)
     }
 
     private companion object {

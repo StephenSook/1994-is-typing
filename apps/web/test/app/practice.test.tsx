@@ -32,14 +32,15 @@ function standIn() {
   let tell: (event: Record<string, unknown>) => void = () => undefined;
   let seq = 0;
   let version = 0;
-  const calls = { cleared: 0, closed: 0 };
+  const calls = { cleared: 0, closed: 0, cut: 0 };
+  let back: () => void = () => undefined;
   const open = vi.fn(async ({ onEvent }: Parameters<typeof openPractice>[0]) => {
     seq = 0;
     tell = (event) => onEvent(LiveEvent.parse({ ...event, shopId: SHOP, fence: 1, seq: ++seq }));
     tell(snapshot());
     tell(screen('main-menu'));
     return {
-      shopId: SHOP, stored: () => new Set(kept), look: vi.fn(), records: () => [], clear: vi.fn(), close: () => { calls.closed++; },
+      shopId: SHOP, stored: () => new Set(kept), look: vi.fn(), cut: () => new Promise<void>((done) => { calls.cut++; back = done; }), records: () => [], clear: vi.fn(), close: () => { calls.closed++; },
       files: () => [['CVBCLIEN.DBF', new Uint8Array([3, 126])], ['CVICLI1.NTX', new Uint8Array([6])]],
       save: async (values: Record<string, string>, id: string) => {
         saved.push({ id, values });
@@ -54,6 +55,13 @@ function standIn() {
   });
   return {
     open, saved, kept, calls,
+    /** As the engine tells it: the whole state again, with the entry back in the line. */
+    power: (power: 'stopped' | 'starting' | 'on') => act(async () => {
+      const { id } = saved.at(-1)!;
+      version++;
+      tell({ ...snapshot([{ id, kind: 'add', state: 'waiting', stateVersion: version, queuePosition: 0 }]), eventNo: version, power });
+      if (power === 'on') back();
+    }),
     clear: async () => { calls.cleared++; kept.clear(); },
     say: (state: string, more: Record<string, unknown> = {}) => act(async () => {
       const { id, values } = saved.at(-1)!;
@@ -140,7 +148,7 @@ describe('the page while the copy runs', () => {
     await user.click(page.getByRole('menuitem', { name: 'The line' }));
     expect(page.getByRole('region', { name: 'The line' })).toRead('AnnSaved in this browser');
     expect(page.queryAllByText((_, el) => plain(el?.textContent ?? '') === 'Saved')).toEqual([]);
-    await user.click(button('See the 4 checks'));
+    await user.click(button('Receipt'));
     expect(foot()).toRead('Row count matches');
     // The box that nobody is asked for is in the proof too, with its name and not with its key.
     expect(within(foot()).getByText('Savings group')).toBeSeen();
@@ -177,6 +185,81 @@ describe('the page while the copy runs', () => {
     expect(document.querySelector('.last'), 'the old entries are gone with their book').toBeNull();
   });
 
+  it('"Try again" in the practice copy keeps the number, so no entry can get in twice', async () => {
+    const { engine, started, store } = await openOff();
+    await write();
+    await user.click(button(START));
+    await started();
+    await user.selectOptions(page.getByRole('combobox', { name: 'State' }), 'SP');
+    await user.click(button('Save'));
+    await waitFor(() => expect(engine.saved).toHaveLength(1));
+    await engine.say('set_aside', { reason: 'storage_closed' });
+    await user.click(button('Try again'));
+    await waitFor(() => expect(engine.saved).toHaveLength(2));
+    expect(engine.saved[1]).toEqual(engine.saved[0]);
+    expect(store.get().mine).toHaveLength(1);
+  });
+
+  it('an entry that could not be written down at first goes in under its own number when it can', async () => {
+    const engine = standIn();
+    let shut = true;
+    const real = engine.open.getMockImplementation()!;
+    engine.open.mockImplementation(async (options) => {
+      const practice = await real(options);
+      return { ...practice, save: (...tap) => (shut ? Promise.reject(Object.assign(Error('closed'), { why: 'closed' })) : practice.save(...tap)) };
+    });
+    const { started, store, session } = await openOff(engine);
+    await write();
+    await user.click(button(START));
+    await started();
+    await user.selectOptions(page.getByRole('combobox', { name: 'State' }), 'SP');
+    await user.click(button('Save'));
+    await waitFor(() => expect(store.get().practice).toBe('closed'));
+    shut = false;
+    await user.click(button('Try again'));
+    await waitFor(() => expect(engine.saved).toHaveLength(1));
+    expect(session.practice().waiting(), 'nothing is left that a reload would send once more').toEqual([]);
+    expect(engine.saved[0]!.id).toBe(session.practice().mine()[0]!.id);
+    expect(store.get().practice).toBe('open');
+  });
+
+  it('an entry that this browser cannot remember is not typed, and the next one is never shown with its receipt', async () => {
+    const room = { full: false };
+    const { engine, started, session } = await openOff(standIn(), { room });
+    await user.type(field('Name'), 'ANA');
+    await user.type(field('Postcode'), '13010-000');
+    await user.click(button(START));
+    await started();
+    await user.selectOptions(page.getByRole('combobox', { name: 'State' }), 'SP');
+    room.full = true;
+    await user.click(button('Save'));
+    expect(engine.saved).toEqual([]);
+    expect(foot()).toRead('This phone has no room to keep it.');
+    expect(field('Name')).toHold('ANA');
+    room.full = false;
+    await user.clear(field('Name'));
+    await user.type(field('Name'), 'BEA');
+    await user.click(button('Save'));
+    await waitFor(() => expect(engine.saved.map((e) => e.values.name)).toEqual(['BEA']));
+    await engine.say('saved');
+    expect(foot()).toRead('Saved in this browser');
+    expect(session.practice().mine()).toHaveLength(1);
+  });
+
+  it('a receipt with the same number and other words is not the receipt of this entry', async () => {
+    const { engine, started } = await openOff();
+    await write();
+    await user.click(button(START));
+    await started();
+    await user.selectOptions(page.getByRole('combobox', { name: 'State' }), 'SP');
+    await user.click(button('Save'));
+    await waitFor(() => expect(engine.saved).toHaveLength(1));
+    engine.saved[0]!.values = { ...engine.saved[0]!.values, name: 'BEA' };
+    await engine.say('saved');
+    expect(foot().textContent).not.toMatch(/Saved/);
+    expect(foot()).toRead('Could not tell');
+  });
+
   it('shows one marked example, once in this browser', async () => {
     const { engine, session } = await openOff();
     await user.click(button(START));
@@ -184,6 +267,34 @@ describe('the page while the copy runs', () => {
     expect(engine.saved[0]!.values.name).toBe('SAMPLE, MARIA');
     expect(session.practice().sample()).toBe(engine.saved[0]!.id);
     expect(session.practice().mine()[0]).toMatchObject({ sample: true, shopId: SHOP });
+  });
+
+  it('the power of the copy can be cut, and the page says what is true meanwhile', async () => {
+    const { engine, store, started } = await openOff();
+    await write();
+    await user.click(button(START));
+    await started();
+    await user.selectOptions(page.getByRole('combobox', { name: 'State' }), 'SP');
+    await user.click(button('Save'));
+    await waitFor(() => expect(engine.saved).toHaveLength(1));
+    await engine.say('typing');
+    await user.click(button('Desk'));
+    await user.click(page.getByRole('menuitem', { name: 'Power' }));
+    await user.click(button('Cut it'));
+    expect(engine.calls.cut).toBe(1);
+    await engine.power('stopped');
+    expect(foot()).toRead('Power is off');
+    expect(document.querySelector('.win-cat')).not.toBeNull();
+    await user.click(button('Desk'));
+    expect(page.queryByRole('menuitem', { name: 'Power' }), 'what is off cannot be cut').toBeNull();
+    await user.keyboard('{Escape}');
+    await engine.power('starting');
+    expect(foot()).toRead('Starting the old computer');
+    await engine.power('on');
+    await waitFor(() => expect(store.get().cut).toBe('ready'));
+    await engine.say('typing');
+    await engine.say('saved');
+    expect(foot()).toRead('Saved in this browser');
   });
 
   it('offers nothing that the copy cannot do', async () => {
@@ -217,6 +328,26 @@ describe('the shop and the practice copy never mix', () => {
     expect(engine.saved, 'nothing goes in without a tap on Save').toEqual([]);
     expect(session.waiting()).toEqual([forShop]);
     expect(session.practice().waiting()).toEqual([]);
+  });
+
+  it('an open change of a record of the shop is no change in the practice book: all its words become a new entry there', async () => {
+    const row = { rev: 1, formId: customer.id, key: '923', rowVersion: 1, hash: 'a'.repeat(64), copy: 'a'.repeat(64), values: { name: 'SAMPLE, ANN', city: 'RECIFE', postcode: '50010-000', state: 'PE' } };
+    const engine = standIn();
+    // The offer stands on the page when the shop cannot be reached for a while.
+    const { store, started, session } = await openOff(engine, { connected: true, now: { link: 'open', shopId: SHOP }, line: { find: vi.fn(async () => [row]) } });
+    await user.click(button('More'));
+    await user.click(button('Find a record'));
+    await user.keyboard('ann{Enter}');
+    await user.click(await page.findByRole('button', { name: /SAMPLE, ANN/ }));
+    await user.type(field('Address'), '2 Way');
+    await act(async () => store.set({ link: 'busy' }));
+    await user.click(button(START));
+    await started();
+    expect(page.queryByRole('heading', { name: 'Change a record' })).toBeNull();
+    await user.click(button('Save'));
+    await waitFor(() => expect(engine.saved).toHaveLength(1));
+    expect(engine.saved[0]!.values).toMatchObject({ name: 'SAMPLE, ANN', city: 'RECIFE', address: '2 WAY' });
+    expect(session.practice().mine()[0]).toMatchObject({ kind: 'add' });
   });
 
   it('a late answer of the cloud does not write into the copy', async () => {

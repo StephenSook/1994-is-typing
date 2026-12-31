@@ -260,6 +260,11 @@ export default {
     themeCarbon: "Karbon kopya",
     themeBlueprint: "Teknik çizim",
     themeNight: "Gece vardiyası",
+    themePlain: "Siyah beyaz",
+    themeBlue: "Mavi üstüne beyaz",
+    themeSlate: "Bilgisayar grisi",
+    coming: "Geliyorum!",
+    ownCheck: "Bizim kontrolümüz. Programın kendi faturası değil.",
     downloadLater: "İndirme henüz hazır değil.",
     undoLater: {
       one: "{count} yeni kayıt yeniden yazılır.",

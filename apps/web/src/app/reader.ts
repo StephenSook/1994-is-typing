@@ -19,7 +19,8 @@ export function dateTyped(before: string, now: string, order: Order): string {
   const sizes = [...order].map((k) => (k === 'y' ? 4 : 2));
   if (now.includes('/') && now.split('/').some((part, i) => i < 2 && part.length < sizes[i]!)) return now;
   let at = 0;
-  const parts = sizes.map((size) => digits.slice(at, (at += size))).filter(Boolean);
+  // What is too much stays at the end, where the person sees it and the check of the date says no.
+  const parts = sizes.map((size, i) => digits.slice(at, i < 2 ? (at += size) : undefined)).filter(Boolean);
   const full = parts.length < 3 && parts.at(-1)?.length === sizes[parts.length - 1];
   return parts.join('/') + (full ? '/' : '');
 }

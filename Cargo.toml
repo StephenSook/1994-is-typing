@@ -28,6 +28,8 @@ dbg_macro = "deny"
 # The camera tests read some 1,000 pictures. Without this they take minutes instead of seconds.
 [profile.dev.package.eye]
 opt-level = 3
+[profile.dev.package.mobile]
+opt-level = 3
 
 [profile.release]
 opt-level = 3

@@ -141,7 +141,7 @@
         {
           "id": "unseen",
           "asked": "Does it learn a program it has not seen before?",
-          "result": "Not by itself. The first, blind try said saved 5 times, and 0 of 5 records were there. After four versions of general repairs it saved in 7 of 8 copies, twice.",
+          "result": "Not by itself. The first, blind try said saved 5 times, and 0 of 5 records were there. After four versions of general repairs the right record was in the file in 7 of 8 copies, twice. We opened one copy of each run again in the old program and saw it there.",
           "tries": "One sealed program, with the rules written down before it was opened",
           "ran": "An emulator on one Mac",
           "when": {
@@ -211,7 +211,7 @@
           },
           "command": "./scripts/proof-run plug <folder of SCCV>",
           "needs": "Docker, the emulator image, Rust and the build steps in docs/spikes/2c.md",
-          "not": "0 in 110 leaves room for a fault in up to about 3 of 100. The runner and the database rules were written for this test. The real ones need the same kills."
+          "not": "We chose the 11 points, so this does not say how often a real shop would see a fault. The runner and the database rules were written for this test. The real ones need the same kills."
         },
         {
           "id": "spec",
@@ -303,9 +303,9 @@
         },
         {
           "id": "many",
-          "asked": "Can several shops start at the same moment?",
-          "result": "All 10 machines ran. The last one was ready after 21 seconds.",
-          "tries": "10 at once, one time",
+          "asked": "Can several machines run at the same time?",
+          "result": "Yes, all 10. We asked for them one after the other, and all had answered after 21 seconds.",
+          "tries": "10 machines, one time",
           "ran": "AWS Lambda MicroVMs in us-east-1",
           "when": {
             "date": "Dec 30, 2026",
@@ -390,7 +390,7 @@
     },
     {
       "id": "browser",
-      "heading": "What if AWS is down?",
+      "heading": "What if our backend is down?",
       "entries": [
         {
           "id": "practice",
@@ -475,7 +475,7 @@
         {
           "id": "eye",
           "asked": "Does the camera reader ever give a wrong letter?",
-          "result": "0 wrong letters in this test. It read 21 of 21 clear pictures and 20 of 21 blurred ones. Of the hard ones it read 0 of 21: it refused them all.",
+          "result": "0 wrong letters in this test. With 6 pictures of each screen, it read 21 of 21 clear screens and 20 of 21 blurred ones. Of the hard ones it read 0 of 21: it refused them all.",
           "tries": "6 pictures of each of 21 screens, at 3 levels",
           "ran": "One Mac, on pictures made by a computer",
           "when": {
@@ -619,5 +619,402 @@
         "text": "pictures instead of text, a hardware key, several PCs that write to the same files, a program you only rent"
       }
     }
-  ]
+  ],
+  "corrected": [
+    {
+      "about": "What a machine costs",
+      "date": "Dec 31, 2026",
+      "commit": "ae31383",
+      "file": "docs/spikes/2b.md",
+      "before": "one awake machine is about 2 cents an hour (ESTIMATE)",
+      "now": "one awake machine is about 3.7 cents an hour (ESTIMATE) at rest and up to 14.9 at full load"
+    },
+    {
+      "about": "What the lost entries show",
+      "date": "Dec 31, 2026",
+      "commit": "fbfbfd4",
+      "file": "docs/proof/numbers.json",
+      "before": "0 in 110 leaves room for a fault in up to about 3 of 100.",
+      "now": "We chose the 11 points, so this does not say how often a real shop would see a fault."
+    },
+    {
+      "about": "How many programs the practice copy runs",
+      "date": "Dec 31, 2026",
+      "commit": "fbfbfd4",
+      "file": "docs/JUDGE.md",
+      "before": "It only adds new records, in all 4 programs.",
+      "now": "The practice copy runs one program, SCCV, and adds customers."
+    },
+    {
+      "about": "Many machines at once",
+      "date": "Dec 31, 2026",
+      "commit": "fbfbfd4",
+      "file": "docs/proof/numbers.json",
+      "before": "All 10 machines ran. The last one was ready after 21 seconds.",
+      "now": "Yes, all 10. We asked for them one after the other, and all had answered after 21 seconds."
+    },
+    {
+      "about": "A program it had not seen",
+      "date": "Dec 31, 2026",
+      "commit": "fbfbfd4",
+      "file": "docs/proof/numbers.json",
+      "before": "After four versions of general repairs it saved in 7 of 8 copies, twice.",
+      "now": "After four versions of general repairs the right record was in the file in 7 of 8 copies, twice. We opened one copy of each run again in the old program and saw it there."
+    },
+    {
+      "about": "What the camera reader read",
+      "date": "Dec 31, 2026",
+      "commit": "fbfbfd4",
+      "file": "docs/proof/numbers.json",
+      "before": "It read 21 of 21 clear pictures and 20 of 21 blurred ones.",
+      "now": "With 6 pictures of each screen, it read 21 of 21 clear screens and 20 of 21 blurred ones."
+    },
+    {
+      "about": "What works with scripts off",
+      "date": "Dec 31, 2026",
+      "commit": "ae31383",
+      "file": "docs/JUDGE.md",
+      "before": "It works with scripts turned off.",
+      "now": "Every result and the worked cost estimate show with scripts off."
+    },
+    {
+      "about": "Who asked the database",
+      "date": "Dec 31, 2026",
+      "commit": "713f8a4",
+      "file": "docs/JUDGE.md",
+      "before": "310 questions from the wrong people",
+      "now": "310 questions about who may see what, 0 wrong answers"
+    }
+  ],
+  "troubles": [
+    {
+      "name": "SCCV",
+      "wrong": [
+        {
+          "text": "It makes capitals of plain letters only. A typed ção is stored as çãO.",
+          "source": {
+            "file": "docs/spikes/2a.md",
+            "line": 20,
+            "text": "S.C.C.V. makes capitals of a to z only, so \"ção\" becomes \"çãO\""
+          }
+        },
+        {
+          "text": "A postcode that starts with 0 loses that 0.",
+          "source": {
+            "file": "docs/spikes/2a.md",
+            "line": 143,
+            "text": "A postcode that starts with 0 loses it in S.C.C.V."
+          }
+        },
+        {
+          "text": "Its own list of states has a typing mistake, so our form does not take the state AL.",
+          "source": {
+            "file": "docs/spikes/practice.md",
+            "line": 99,
+            "text": "`AL` as a state is refused, because SCCV has a typing mistake in its own list"
+          }
+        }
+      ],
+      "untried": [
+        {
+          "text": "A real no from the program. Our form stops such values first.",
+          "source": {
+            "file": "docs/spikes/practice.md",
+            "line": 102,
+            "text": "is written but was never seen with the real program"
+          }
+        },
+        {
+          "text": "Changing a customer, undoing a save, or going back to an older file.",
+          "source": {
+            "file": "docs/spikes/practice.md",
+            "line": 98,
+            "text": "Only a new customer. No change, undo or restore."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Alankar Travels",
+      "wrong": [
+        {
+          "text": "Right after a save its file still has the old 22 rows. The new row comes when the form is left.",
+          "source": {
+            "file": "docs/spikes/2a.md",
+            "line": 54,
+            "text": "right after the save the file still has 22 rows, after Esc it has 23"
+          }
+        },
+        {
+          "text": "It stopped with an error when the lines of its price list had lost their ends.",
+          "source": {
+            "file": "docs/spikes/2a.md",
+            "line": 55,
+            "text": "Alankar stops with \"Bound error\" when the lines of `FARES.TXT` lose their CR"
+          }
+        }
+      ],
+      "untried": [
+        {
+          "text": "Its typing tests on a real PC processor or on AWS. They ran on a Mac.",
+          "source": {
+            "file": "docs/spikes/2a.md",
+            "line": 141,
+            "text": "Nothing ran on a real x86-64 machine or on AWS."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Camera 3",
+      "wrong": [
+        {
+          "text": "An apostrophe jumps onto the next letter. D'AVILA becomes DÁVILA.",
+          "source": {
+            "file": "docs/spikes/2a.md",
+            "line": 72,
+            "text": "wait and go on the next letter: D'AVILA becomes DÁVILA"
+          }
+        },
+        {
+          "text": "It starts with a picture, and throws away keys that come too early.",
+          "source": {
+            "file": "docs/spikes/2a.md",
+            "line": 42,
+            "text": "Camera 3's first picture and the cash register's new pages throw away keys that come too early"
+          }
+        }
+      ],
+      "untried": [
+        {
+          "text": "Opening its dated rental again. We saw that date in the file and on the printed slip only.",
+          "source": {
+            "file": "docs/spikes/2a.md",
+            "line": 79,
+            "text": "we did not open that rental again"
+          }
+        }
+      ]
+    },
+    {
+      "name": "D H Cash Register",
+      "wrong": [
+        {
+          "text": "Our reader did not know two of its column types at first. It does now.",
+          "source": {
+            "file": "docs/spikes/2a.md",
+            "line": 112,
+            "text": "`KEYSHOP.TBL` needed two column types the reader did not know, and it knows them now"
+          }
+        },
+        {
+          "text": "It also writes to three side files. Our check sees that they changed, but not if what they say is right.",
+          "source": {
+            "file": "docs/spikes/2a.md",
+            "line": 137,
+            "text": "cannot tell whether their contents are correct"
+          }
+        }
+      ],
+      "untried": [
+        {
+          "text": "Our form finder. A person made this map by hand.",
+          "source": {
+            "file": "programs/dhpos/SOURCE.md",
+            "line": 22,
+            "text": "Our finder was not run on it"
+          }
+        },
+        {
+          "text": "A busy shop with two computers. We tried two at once, one time each way.",
+          "source": {
+            "file": "docs/spikes/2a.md",
+            "line": 85,
+            "text": "That is one try each way, not a proof for a busy shop"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Fluxo-caixa",
+      "wrong": [
+        {
+          "text": "Our box finder did not reach its save. A person made 17 corrections.",
+          "source": {
+            "file": "docs/spikes/w5.md",
+            "line": 92,
+            "text": "17 corrections, the most of our five programs"
+          }
+        }
+      ],
+      "untried": [
+        {
+          "text": "Changing or deleting an account, and its other forms.",
+          "source": {
+            "file": "docs/spikes/w5.md",
+            "line": 153,
+            "text": "Portuguese: editing or deleting an account. The other forms: customers, suppliers, movements."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Kiosk",
+      "wrong": [
+        {
+          "text": "Here Enter saves the form, and our map has no word for that. A script of its own typed the five records.",
+          "source": {
+            "file": "docs/spikes/w5.md",
+            "line": 113,
+            "text": "Here Enter saves the form and Tab goes to the next box. The map has no word for that"
+          }
+        }
+      ],
+      "untried": [
+        {
+          "text": "Orders, dates, money and suppliers. Changing a customer.",
+          "source": {
+            "file": "docs/spikes/w5.md",
+            "line": 150,
+            "text": "German: orders, dates, money and suppliers. Editing a customer."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Marjan",
+      "wrong": [
+        {
+          "text": "A saved line opens again in another place, and our map knows fixed places only. A script of its own typed the five records.",
+          "source": {
+            "file": "docs/spikes/w5.md",
+            "line": 126,
+            "text": "A saved line opens again in the row where the list shows it, and our map knows only fixed places"
+          }
+        }
+      ],
+      "untried": [
+        {
+          "text": "Changing, deleting and lists on paper. A date.",
+          "source": {
+            "file": "docs/spikes/w5.md",
+            "line": 151,
+            "text": "Dutch: editing, deleting and lists on paper. A date."
+          }
+        }
+      ]
+    }
+  ],
+  "receipts": [
+    {
+      "id": "saved",
+      "what": "The record was found in the file",
+      "receipt": "Yes",
+      "kept": "What was sent, shown and found",
+      "source": {
+        "file": "packages/contract/test/contract.test.ts",
+        "line": 35,
+        "text": "saved_event_without_receipt_is_rejected"
+      },
+      "state": "saved"
+    },
+    {
+      "id": "refused",
+      "what": "The old program says no",
+      "receipt": "No",
+      "kept": "Its own words. The real program has not said no yet.",
+      "source": {
+        "file": "packages/contract/recorded/events/job-refused.json",
+        "line": 13,
+        "text": "\"reason\": \"CODIGO JA CADASTRADO\""
+      },
+      "state": "refused"
+    },
+    {
+      "id": "conflict",
+      "what": "The record changed during an edit",
+      "receipt": "No",
+      "kept": "The reason",
+      "source": {
+        "file": "packages/contract/recorded/events/job-conflict.json",
+        "line": 13,
+        "text": "\"reason\": \"row_changed\""
+      },
+      "state": "conflict"
+    },
+    {
+      "id": "unsure",
+      "what": "The save is in doubt",
+      "receipt": "No",
+      "kept": "The reason",
+      "source": {
+        "file": "packages/contract/recorded/events/job-unsure.json",
+        "line": 13,
+        "text": "\"reason\": \"strange_screen\""
+      },
+      "state": "unsure"
+    },
+    {
+      "id": "set_aside",
+      "what": "It failed twice",
+      "receipt": "No",
+      "kept": "The reason",
+      "source": {
+        "file": "packages/contract/recorded/events/job-set-aside.json",
+        "line": 13,
+        "text": "\"reason\": \"failed_twice\""
+      },
+      "state": "set_aside"
+    },
+    {
+      "id": "dropped",
+      "what": "The shop copy ends before your turn",
+      "receipt": "No",
+      "kept": "No reason, only that it was dropped",
+      "source": {
+        "file": "packages/contract/recorded/events/job-dropped.json",
+        "line": 10,
+        "text": "\"state\": \"dropped\""
+      },
+      "state": "dropped"
+    },
+    {
+      "id": "letter",
+      "what": "A letter the old program does not have",
+      "receipt": "No",
+      "kept": "Nothing. The entry stays on the phone and is not sent.",
+      "source": {
+        "file": "tests/e2e/tests/entry.spec.ts",
+        "line": 82,
+        "text": "letter_that_cannot_fit_is_shown"
+      }
+    },
+    {
+      "id": "closed",
+      "what": "The practice page closes during a save",
+      "receipt": "Both or none",
+      "kept": "The new file and its receipt, or neither",
+      "source": {
+        "file": "docs/spikes/practice.md",
+        "line": 71,
+        "text": "Book and receipt are always both there or both absent"
+      }
+    },
+    {
+      "id": "undone",
+      "what": "A saved entry is undone",
+      "receipt": "Not run yet",
+      "kept": "Undo is not built.",
+      "source": {
+        "file": "docs/JUDGE.md",
+        "line": 48,
+        "text": "Changing, deleting and undoing are not built"
+      }
+    }
+  ],
+  "receiptRule": {
+    "file": "spikes/2c/schema.sql",
+    "line": 242,
+    "text": "The only way the book ever changes. Head, job, receipt, list of jobs and event move together or not at all."
+  }
 }
