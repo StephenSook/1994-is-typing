@@ -145,7 +145,7 @@ export function Page({ numbers, save }: { numbers: Numbers; save: Save }) {
         </Fold>
       </main>
       <footer>
-        <p>Every number here comes from <a href={at({ file: 'docs/proof/numbers.json' })}>one file</a>. <a href={at({ file: 'apps/web/test/proof/proof.test.ts' })}>A test</a> opens each source again and fails when the page and the source differ.</p>
+        <p>The results here come from <a href={at({ file: 'docs/proof/numbers.json' })}>one file</a>. <a href={at({ file: 'apps/web/test/proof/proof.test.ts' })}>A test</a> opens each source again and fails when a figure or a quote is not in its source. Prices and the recorded save have files of their own.</p>
       </footer>
     </>
   );
