@@ -1,4 +1,4 @@
-use crate::{field, regions::Regions};
+use crate::{field, fixed::register, regions::Regions};
 use contract::{Diff, Folder, Refused, Row, RowChange, SideChange, SideChanges, SideKind, SideSeen, Table};
 use std::collections::BTreeSet;
 
@@ -22,6 +22,7 @@ pub fn compare(before: &Folder, after: &Folder, allowed: &SideChanges) -> Diff {
             _ => check.refuse("a table or its data file appeared or disappeared"),
         }
     }
+    register::check_changes(before, after, allowed, &mut diff);
     diff
 }
 

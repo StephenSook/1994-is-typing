@@ -1,0 +1,152 @@
+// @vitest-environment node
+import { execFileSync } from 'node:child_process';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { build } from 'vite';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { proofHtml } from '../../src/proof/build.ts';
+import { type Numbers, readNumbers, REPO } from '../../src/proof/numbers.ts';
+import { readSave } from '../../src/proof/save.ts';
+import { dots, dotsOf, png } from '../../src/proof/screen.ts';
+import { contrast, readTokens } from '../look/read-tokens.ts';
+import { digits, done, faults } from './checks.ts';
+
+const WEB = join(import.meta.dirname, '../..');
+const PICTURE = join(WEB, 'src/proof/old-screen.png');
+const numbers = readNumbers();
+const plain = (html: string) => html.replace(/<wbr\/?>|<!-- -->/g, '').replace(/<[^>]+>/g, ' ').replaceAll('&quot;', '"').replaceAll('&#x27;', "'").replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&amp;', '&').replace(/\s+/g, ' ');
+const squeeze = (words: string) => words.replace(/\s+/g, '');
+
+describe('the numbers', () => {
+  it('every_number_is_in_its_source', () => {
+    expect(done(numbers).length).toBeGreaterThanOrEqual(10);
+    expect(faults(numbers)).toEqual([]);
+  });
+
+  // Each of these is one lie. The check must find it.
+  const entry = (n: Numbers, id: string) => done(n).find((e) => e.id === id)!;
+  const lies: [string, (n: Numbers) => void, RegExp][] = [
+    ['a result that is one too high', (n) => { entry(n, 'plug').result = entry(n, 'plug').result.replace('110 tries', '111 tries'); }, /111 has no source/],
+    ['a count that is one too high', (n) => { entry(n, 'wake').counts.wakes = 21; }, /wake\.wakes: the page has 21, the source has 20/],
+    ['a line that says something else', (n) => { entry(n, 'eye').sources[0]!.line += 1; }, /eye\.md:20 does not say/],
+    ['a quote nobody wrote', (n) => { entry(n, 'access').sources[0]!.text = '311 answers'; }, /nowhere in that file/],
+    ['a wrong year', (n) => { n.programs[3]!.year = 1994; }, /dhpos\.year: the page has 1994, the source has 2001/],
+    ['a wrong day', (n) => { const { when } = entry(n, 'wake'); if ('text' in when) when.text = 'Measured on December 29, 2026'; }, /nowhere in that file/],
+  ];
+  it.each(lies)('finds %s', (_, lie, words) => {
+    const n = structuredClone(numbers);
+    lie(n);
+    expect(faults(n).join('\n')).toMatch(words);
+  });
+
+  it('a day taken from a commit is the day of that commit', () => {
+    const git = (...a: string[]) => execFileSync('git', a, { cwd: REPO, encoding: 'utf8' }).trim();
+    const days = done(numbers).flatMap((e) => ('commit' in e.when ? [e.when] : []));
+    expect(days.length).toBeGreaterThan(0);
+    if (git('rev-parse', '--is-shallow-repository') === 'true') return; // CI fetches one commit only, so this part runs on a full copy
+    for (const { date, commit, file } of days) {
+      expect(git('log', '-1', '--format=%ad', '--date=format:%b %d, %Y', commit), file).toBe(date);
+      expect(git('show', '--name-only', '--format=', commit).split('\n'), commit).toContain(file);
+    }
+  });
+
+  it('nothing promises more than was tried', () => {
+    const words = done(numbers).flatMap((e) => [e.result, e.not]).concat(numbers.limits.map((l) => l.text)).join('\n');
+    expect(words).not.toMatch(/\b(never|can't|cannot|impossible|always|guarantee\w*|proves?|perfect)\b/i);
+  });
+
+  it('every command on the page is in scripts/proof-run', () => {
+    const script = readFileSync(join(REPO, 'scripts/proof-run'), 'utf8');
+    for (const e of done(numbers)) expect(script, e.command).toMatch(new RegExp(`^  ${/^\.\/scripts\/proof-run ([a-z]+)/.exec(e.command)![1]}\\) `, 'm'));
+  });
+});
+
+describe('the drawing', () => {
+  it('the same letters are asked, shown and in the file', () => {
+    const save = readSave(numbers);
+    expect(save.marked.shown).toBe(save.marked.asked);
+    expect(String.fromCharCode(...save.bytes)).toBe(save.marked.asked);
+    const { row, col, length } = save.box;
+    expect(String.fromCharCode(...save.screen.cells.subarray(row * 80 + col, row * 80 + col + length))).toBe(save.marked.asked);
+  });
+  it('the picture is the recorded screen, dot for dot', () => {
+    const { screen } = readSave(numbers);
+    if (process.env.DRAW) writeFileSync(PICTURE, png(screen)); // DRAW=1 makes the picture again
+    expect(dotsOf(readFileSync(PICTURE)).equals(dots(screen))).toBe(true);
+    const other = { ...screen, cells: screen.cells.slice() };
+    other.cells[0] = 65;
+    expect(dotsOf(png(other)).equals(dots(screen))).toBe(false);
+  });
+});
+
+describe('the page', () => {
+  let built = '';
+  let files: string[] = [];
+  beforeAll(async () => {
+    const out = await build({ root: WEB, configFile: join(WEB, 'vite.config.ts'), logLevel: 'error', build: { write: false } });
+    const output = (Array.isArray(out) ? out : [out]).flatMap((o) => ('output' in o ? o.output : []));
+    files = output.map((o) => o.fileName);
+    built = String((output.find((o) => o.fileName === 'proof/index.html') as { source?: unknown } | undefined)?.source ?? '');
+  }, 60_000);
+
+  it('is finished HTML that needs no script', () => {
+    expect(files).toContain('index.html');
+    expect(built).toContain('<h1>Does it really work, and how do you know?</h1>');
+    expect(built).not.toMatch(/<script|%PROOF%|%COMMIT%/);
+    expect(built).toMatch(/<image href="\/assets\/old-screen-[^"]+\.png"/);
+  });
+
+  it('shows every result with its limits, place, day, source and command', () => {
+    const words = squeeze(plain(built));
+    for (const e of done(numbers)) for (const part of [e.asked, e.result, e.not, e.tries, e.ran, e.when.date, e.command, e.needs, ...e.sources.map((s) => s.file)]) expect(words, e.id).toContain(squeeze(part));
+    for (const e of done(numbers)) for (const s of [...e.sources, ...(e.more ?? [])]) expect(built, e.id).toMatch(new RegExp(`${s.file.replaceAll('.', '\\.')}(\\?plain=1)?#L${s.line}"`));
+    for (const l of numbers.limits) expect(words).toContain(squeeze(l.text));
+    const waiting = numbers.groups.flatMap((g) => g.entries).filter((e) => e.result === null);
+    expect(waiting.length).toBeGreaterThan(0);
+    expect(built.split('Not run yet.').length - 1).toBe(waiting.length);
+  });
+
+  it('has no number of its own', () => {
+    const save = readSave(numbers);
+    const known = new Set([...digits(plain(JSON.stringify(numbers)).replace(/[":,{}[\]]/g, ' $& ')), ...digits(JSON.stringify(numbers)), ...digits(JSON.stringify([save.fields, save.receipt, save.at]).replace(/[":,{}[\]]/g, ' ')), ...save.bytes.map((b) => b.toString(16)), '1994']);
+    const loose = (html: string) => digits(plain(html.slice(html.indexOf('<body')))).filter((d) => !known.has(d));
+    expect(loose(built)).toEqual([]);
+    expect(loose(built.replace('110 tries', '117 tries'))).toEqual(['117']);
+  });
+
+  it('the text of the page is what the parts give', () => {
+    expect(squeeze(plain(built))).toContain(squeeze(plain(proofHtml())).slice(0, 2000));
+  });
+});
+
+describe('the look', () => {
+  const css = readFileSync(join(WEB, 'src/proof/proof.css'), 'utf8');
+  const looks = readTokens(readFileSync(join(WEB, 'src/look/tokens.css'), 'utf8'));
+  it('dark has the colours of the shop theme with the lamp off', () => {
+    const dark = css.slice(css.indexOf('prefers-color-scheme: dark'), css.indexOf('*, *::before'));
+    const set = [...dark.matchAll(/--([a-z-]+): (#[0-9a-f]{6});/g)];
+    const shop = looks.find((l) => l.name === 'shop, lamp off')!.colours;
+    expect(set.map((m) => m[1])).toEqual(['paper', 'ink', 'ink-soft', 'line', 'head', 'ring']);
+    for (const [, name, value] of set) expect(value, name).toBe(shop[name!]);
+  });
+  it('the marker is the phone\'s own yellow, and its letters can be read', () => {
+    const [, marker] = /--marker: (#[0-9a-f]{6})/.exec(css)!;
+    expect(readFileSync(join(WEB, 'src/phone/view/phone.css'), 'utf8')).toContain(`--link: ${marker}`);
+    expect(contrast('#1c1e1b', marker)).toBeGreaterThan(7);
+    expect(contrast(marker, '#aa0000')).toBeGreaterThan(3); // the frame around the name, on the old box
+  });
+});
+
+describe('docs/JUDGE.md', () => {
+  const judge = readFileSync(join(REPO, 'docs/JUDGE.md'), 'utf8');
+  it('every link leads to a file', () => {
+    const links = [...judge.matchAll(/\]\(([^)#]+)\)/g)].map((m) => m[1]!);
+    expect(links.length).toBeGreaterThan(12);
+    for (const l of links) expect(existsSync(join(REPO, 'docs', l)), l).toBe(true);
+  });
+  it('every number is one of the page', () => {
+    const steps = judge.replace(/^\d\. /gm, '').replace('60 seconds', '').replace('steps 1 to 3', '');
+    const known = new Set([...digits(JSON.stringify(numbers).replace(/[":,{}[\]]/g, ' ')), '1994']);
+    expect(digits(steps).filter((d) => !known.has(d))).toEqual([]);
+  });
+});
