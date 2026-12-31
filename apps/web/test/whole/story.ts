@@ -99,7 +99,8 @@ export async function story(seed: number, words: Said, steps = 32) {
   async function answer(tab: Tab) {
     const { entry, status, phone } = { ...tab.phone, phone: tab.phone };
     if (!entry || !status) return;
-    const wish = [...wishes.values()].find((w) => w.ids.has(entry.id));
+    // A change that became a new entry has the old words of its record too. What the person wrote is the newest of them.
+    const wish = [...wishes.values()].findLast((w) => w.ids.has(entry.id));
     const { key } = status;
     if (phone.twice && (key === 'unsure' || key === 'set_aside')) {
       if (by.luck(30)) return does(() => phone.note('there'));
