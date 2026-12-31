@@ -1,8 +1,11 @@
 //! Undo of one added customer. The book is made again without it, so everything else must be as it was.
+#[path = "../../../tests/books/sample.rs"]
+mod sample;
 mod saves;
 
 use check::{Input, book_sha, check};
-use contract::{BookSource, Proof};
+use contract::{BookSource, Proof, SideKind};
+use sample::allow;
 use saves::{edit_of, replay};
 use serde_json::{Value, json};
 
@@ -209,4 +212,72 @@ fn an_undo_in_the_register_leaves_an_empty_place() {
     let mut other = undone.clone();
     file(&mut other, "KEYSHOP.TBL")[978 * 120 + 3] = b'x';
     assert_eq!(undo(&add, &published, &head, &other, 1, as_it_is), Err("rows"));
+}
+
+/// The same undo in a book with a second table: two rows with a text in a memo file, one deleted row, an index and a counter.
+fn with_a_second_table() -> (Input, BookSource, BookSource, BookSource) {
+    let (mut add, mut published, mut head, mut undone) = five();
+    let mut more = sample::mixed();
+    let table = file(&mut more, sample::DBF);
+    let end = table.len() - 1;
+    table.splice(end..end, *b"*  9gone            ");
+    table[4] = 3;
+    for book in [&mut published, &mut head, &mut undone] {
+        book.files.extend(more.files.clone().into_iter().filter(|(name, _)| name != sample::FIXED));
+        book.tables.push(more.tables[0].clone());
+    }
+    add.draft.sha = book_sha(&published.files);
+    add.map.side_changes.push(allow(sample::DBF, SideKind::Header));
+    (add, published, head, undone)
+}
+
+#[test]
+fn an_undo_leaves_the_rows_of_every_other_table_alone() {
+    let (add, published, head, undone) = with_a_second_table();
+    assert_eq!(undo(&add, &published, &head, &undone, 4, as_it_is), Ok("23".into()));
+    let changes: [(&str, &dyn Fn(&mut BookSource)); 6] = [
+        ("a changed row", &|b| file(b, sample::DBF)[134] = b'S'),
+        ("a deleted row is back", &|b| file(b, sample::DBF)[170] = b' '),
+        ("another word in a deleted row", &|b| file(b, sample::DBF)[174] = b'G'),
+        ("a row is deleted", &|b| file(b, sample::DBF)[150] = b'*'),
+        ("another memo text", &|b| file(b, "SAMPLE.DBT")[512] = b'S'),
+        ("one row more", &|b| {
+            let table = file(b, sample::DBF);
+            table.splice(190..190, *b"   7new             ");
+            table[4] = 4;
+        }),
+    ];
+    let mut through = Vec::new();
+    for (what, change) in changes {
+        let mut other = undone.clone();
+        change(&mut other);
+        assert!(other.files != undone.files, "{what}");
+        if undo(&add, &published, &head, &other, 4, as_it_is).is_ok() {
+            through.push(what);
+        }
+    }
+    assert!(through.is_empty(), "{through:?}");
+}
+
+/// The rule says what kind of file it is for. A rule for a table lets no index through, and an index rule no memo.
+#[test]
+fn an_undo_needs_a_rule_of_the_right_kind_for_a_file() {
+    let (add, published, head, undone) = with_a_second_table();
+    let mut wrong = Vec::new();
+    for (name, kind, good) in [
+        ("SAMPLE.IDX", SideKind::Header, false),
+        ("SAMPLE.IDX", SideKind::Counter, false),
+        ("SAMPLE.IDX", SideKind::Index, true),
+        ("COUNT.DAT", SideKind::Index, false),
+        ("COUNT.DAT", SideKind::Counter, true),
+        ("SAMPLE.DBT", SideKind::Counter, false),
+    ] {
+        let (mut add, mut other) = (add.clone(), undone.clone());
+        add.map.side_changes.push(allow(name, kind));
+        file(&mut other, name)[0] ^= 1;
+        if undo(&add, &published, &head, &other, 4, as_it_is).is_ok() != good {
+            wrong.push((name, kind));
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:?}");
 }

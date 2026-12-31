@@ -75,17 +75,16 @@ pub fn changes(
         return Err(table("another record changed or is gone"));
     }
     empty_places(&old, &new).ok_or_else(|| table("a place without a record changed"))?;
-    // The other files, by the same rules as for a typed entry.
-    if !before.files.keys().eq(after.files.keys()) {
-        return Err(reason("side", file, "a file appeared or disappeared"));
+    // Every other file and table, by the function that a typed entry goes through.
+    let (mut diff, mut changes) = rows::changes(&without(before, file), &without(after, file), &i.map, false)?;
+    if let Some(r) = diff.added.iter().chain(&diff.changed).chain(&diff.deleted).next() {
+        return Err(reason("rows", &r.file, "a record of another table changed"));
     }
-    for (name, was) in before.files.iter().filter(|(name, was)| *name != file && after.files.get(*name) != Some(*was)) {
-        let now = after.files.get(name).map_or(0, Vec::len);
-        let rule = i.map.side_changes.iter().find(|s| s.file == *name && s.column.is_none());
-        // What the program adds to one of these when it saves is not there either, so it may be shorter, but it is there.
-        if rule.is_none() || (now == 0 && !was.is_empty()) {
-            return Err(reason("side", name, "the map does not allow this change of a file"));
-        }
+    // What the program adds to an index or a counter when it saves is gone too, so the file may be shorter. But it is there.
+    if let Some((name, _)) =
+        before.files.iter().find(|(name, was)| after.files.get(*name).is_none_or(|now| now.is_empty() && !was.is_empty()))
+    {
+        return Err(reason("side", name, "a file is gone or empty"));
     }
     let gone = RowChange {
         file: file.clone(),
@@ -97,22 +96,31 @@ pub fn changes(
         after_bytes: None,
     };
     let count = |folder: &Folder| folder.tables.iter().map(|t| t.live().count() as u32).sum();
-    let diff = Diff { rows_before: count(before), rows_after: count(after), deleted: vec![gone.clone()], ..Diff::default() };
-    Ok((diff, rows::Changes { deleted: vec![gone], ..rows::Changes::default() }))
+    (diff.rows_before, diff.rows_after) = (count(before), count(after));
+    diff.deleted.push(gone.clone());
+    changes.deleted.push(gone);
+    Ok((diff, changes))
+}
+
+fn without(folder: &Folder, file: &str) -> Folder {
+    let mut rest = folder.clone();
+    rest.files.remove(file);
+    rest.tables.retain(|t| t.file != file);
+    rest
 }
 
 /// Deleted rows stay as they are. In a file with a fixed number of places the record leaves an empty one behind,
 /// and that looks like one of the empty places that are there already.
 fn empty_places(old: &rows::Raw, new: &rows::Raw) -> Option<()> {
-    let mut left: Vec<&[u8]> = new.dead().collect();
+    let mut left: Vec<_> = new.dead().collect();
     for place in old.dead() {
-        left.swap_remove(left.iter().position(|raw| *raw == place)?);
+        left.swap_remove(left.iter().position(|row| *row == place)?);
     }
     let one_less = new.len() + 1 == old.len();
     let emptied = !old.dbf && new.len() == old.len();
     match left[..] {
         [] if one_less => Some(()),
-        [raw] if emptied && old.dead().any(|place| place == raw) => Some(()),
+        [row] if emptied && old.dead().any(|place| place == row) => Some(()),
         _ => None,
     }
 }

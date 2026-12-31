@@ -1,5 +1,5 @@
 use crate::{Reason, keys, reason};
-use contract::{BookSource, Column, Diff, Folder, FormMap, Job, Proof, Row, RowChange, Table};
+use contract::{BookSource, Column, Diff, Folder, FormMap, Job, Proof, Row, RowChange, Table, Vals};
 use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -63,8 +63,9 @@ impl<'a> Raw<'a> {
         self.records.iter().copied().filter(|(r, _)| !r.deleted)
     }
 
-    pub fn dead(&self) -> impl Iterator<Item = &'a [u8]> {
-        self.records.iter().filter(|(r, _)| r.deleted).map(|(_, raw)| *raw)
+    /// The bytes of each deleted row, and what its fields say, because the text of a memo stands in another file.
+    pub fn dead(&self) -> impl Iterator<Item = (&'a Vals, &'a [u8])> {
+        self.records.iter().filter(|(r, _)| r.deleted).map(|(r, raw)| (&r.bytes, *raw))
     }
 
     pub fn len(&self) -> usize {
