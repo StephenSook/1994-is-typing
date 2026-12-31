@@ -336,7 +336,7 @@ impl Frame {
     }
 
     /// Cells that hold our own values or a clock, with the whole word of the clock.
-    fn hidden(&self, table: &Table, around: &Around) -> BTreeSet<usize> {
+    pub fn hidden(&self, table: &Table, around: &Around) -> BTreeSet<usize> {
         let mut got: BTreeSet<usize> = around.ours.iter().flat_map(|(r, c, n)| (0..*n).map(move |i| r * COLS + c + i)).collect();
         for &m in around.moving.iter().filter(|&&m| m < self.cells.len()) {
             let line = self.letters(table, m / COLS);
@@ -493,6 +493,14 @@ impl Frame {
         let from = (c..c + n).find(|&x| line[x] != ' ' && !border(line[x]))?;
         let to = (c..c + n).rev().find(|&x| line[x] != ' ' && !border(line[x]))?;
         line[from..=to].iter().any(|c| c.is_alphabetic()).then_some((r, from, to + 1 - from))
+    }
+
+    /// How many pieces of a line have a key in front of their words, like `2. Delete`.
+    pub fn keyed_words(&self, table: &Table, row: usize) -> usize {
+        parts(&self.letters(table, row))
+            .iter()
+            .filter(|(_, p)| keyed(p).is_some() && p.chars().filter(|c| c.is_alphabetic()).count() >= 3)
+            .count()
     }
 
     /// Menu lines that name a danger and the key in front of them: `7. Close Register`, `E - Exclui`, `[D]elete`.

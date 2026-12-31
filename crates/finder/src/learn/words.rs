@@ -93,6 +93,16 @@ const YES: &[&str] = &["conf", "accep", "accet", "acept", "akzept"];
 const YES_WHOLE: &[&str] = &["ok", "yes", "sim", "si", "ja", "oui", "y", "s", "j", "o"];
 const NO_WHOLE: &[&str] = &["no", "nao", "non", "nein", "n"];
 
+/// Words in front of the small box of a menu: "Your choice", "Option". A letter there takes a line of the menu.
+const CHOOSE: &[&str] = &[
+    "choice", "choos", "option", "select", "opcao", "opcion", "opzion", "scelt", "scegl", "seleci", "selecc", "selez", "escolh",
+    "eleccion", "wahl", "auswahl", "waehl", "choix", "choisi",
+];
+
+pub fn asks_to_choose(text: &str) -> bool {
+    any(text, CHOOSE)
+}
+
 /// What we can say about a question.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
 #[serde(rename_all = "snake_case")]

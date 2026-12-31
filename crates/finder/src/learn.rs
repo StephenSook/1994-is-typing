@@ -8,6 +8,7 @@ pub mod invent;
 pub mod look;
 pub mod map;
 pub mod names;
+pub mod place;
 pub mod question;
 pub mod saved;
 pub mod words;

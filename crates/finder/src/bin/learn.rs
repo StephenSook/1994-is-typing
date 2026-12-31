@@ -1,7 +1,7 @@
 //! Answers the questions of `learn/`, one line of JSON at a time. All decisions are in the library. This only opens files.
 
 use contract::{BookSource, BookTable, FormMap, Reader, Vals};
-use finder::learn::{danger, evidence, gate, invent, look, map, names, question, saved};
+use finder::learn::{danger, evidence, gate, invent, look, map, names, place, question, saved};
 use finder::table;
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -24,6 +24,11 @@ enum Ask {
         press: danger::Press,
         #[serde(default)]
         around: look::Around,
+        /// What was seen of the form so far. Without it no typed letter goes in.
+        #[serde(default)]
+        form: Box<place::Form>,
+        #[serde(default)]
+        text: Option<Box<place::Text>>,
     },
     Value {
         want: invent::Want,
@@ -196,9 +201,10 @@ fn answer(ask: Ask) -> Result<Value, Failed> {
                 "answers": around.before.filter(|b| b.whole() && b.rows == frame.rows).map(|b| frame.answers(&t, &b)).unwrap_or_default(),
             })
         }
-        Ask::May { frame, table, press, around } => {
+        Ask::May { frame, table, press, around, form, text } => {
             whole(&frame)?;
-            json!({ "refused": danger::refused(&frame, &letters(&table)?, &press, &around) })
+            let t = letters(&table)?;
+            json!({ "refused": place::may(&frame, &t, &press, &around, &form, text.as_deref()).err(), "idle": frame.hidden(&t, &look::Around { moving: around.moving, ..Default::default() }) })
         }
         Ask::Value { want, seed, way } => json!({ "value": invent::value(&want, seed, way) }),
         Ask::Bad { want } => json!({ "bad": invent::bad(&want) }),
