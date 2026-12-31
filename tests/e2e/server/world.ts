@@ -1,8 +1,7 @@
 // One pretend shop for one test: its line, its records, its machine and its old screen. It speaks the contract and nothing else.
 import { randomUUID } from 'node:crypto';
 import { CloudJob, ClientMessage, LiveEvent, type DoorAnswer, type JobInSnapshot, type Key, type ReceiptView, type RecordRow } from '@1994/contract';
-import { customer } from '../../../apps/web/src/app/programs/sccv.ts';
-import { hex, inBox, say, screen, TABLE, write, type Picture } from './program.ts';
+import { customer, hex, inBox, say, screen, TABLE, write, type Picture } from './program.ts';
 
 const HOUR = 3600000;
 const SHA = 'a'.repeat(64);
@@ -229,7 +228,9 @@ export class World {
     const values = 'values' in body ? body.values : {};
     this.move(id, 'typing');
     this.show(screen('form-open'));
-    if (body.kind === 'edit') for (const f of fields) { const old = this.records.find((r) => r.key === body.editsRow.key)?.values[f.key]; if (old) this.show(write(this.picture, f, inBox(f, old))); }
+    // The number of a new customer is the next free one. The machine that types finds it.
+    if (body.kind === 'add') this.show(write(this.picture, fields[0]!, String(901 + this.rows).padStart(5)));
+    if (body.kind === 'edit') for (const f of fields) { const old = f.key === 'code' ? body.editsRow.key.padStart(5) : this.records.find((r) => r.key === body.editsRow.key)?.values[f.key]; if (old) this.show(write(this.picture, f, inBox(f, old))); }
     for (const field of fields) {
       const sent = values[field.key];
       if (!sent) continue;

@@ -29,7 +29,7 @@ for (const [width, height] of [[720, 450], [640, 400], [320, 568]] as const) {
     await page.setViewportSize({ width, height });
     await shop.afterExample();
     expect(await wide(page)).toBe(0);
-    await shop.field('Name').fill('Sample, Ann');
+    await shop.person();
     await shop.save.click();
     await expect(shop.answer).toContainText('Saved');
     await expect(shop.answer).toBeInViewport();
@@ -46,6 +46,12 @@ for (const [locale, title] of [['he-IL', 'he'], ['fa-IR', 'fa']] as const) {
       await expect(page.locator('.answer-say')).toContainText(/\p{Nd}+.*\p{Nd}+/u);
       await page.locator('.ph-main').click();
       const row = page.locator('.ph .row').first();
+      // The room under the form is one picture. It stays where it is in every direction.
+      await page.locator('.under-room').scrollIntoViewIfNeeded();
+      const room = page.locator('.under-room .backroom-still img').first();
+      await expect(room).toBeVisible();
+      expect(Math.round((await room.boundingBox())!.x), 'the picture of the room').toBe(0);
+      await row.scrollIntoViewIfNeeded();
       const label = (await row.locator('.row-label').boundingBox())!;
       const box = (await row.locator('input').boundingBox())!;
       expect(label.x, 'the label stands on the right').toBeGreaterThan(box.x);
@@ -55,7 +61,7 @@ for (const [locale, title] of [['he-IL', 'he'], ['fa-IR', 'fa']] as const) {
       const other = await (await browser.newContext({ ignoreHTTPSErrors: true, locale: 'en-US', viewport: page.viewportSize()!, reducedMotion: 'reduce', extraHTTPHeaders: { 'x-world': `${world}-en` } })).newPage();
       await other.goto('/');
       await expect(other.locator('.ph-foot [role=status]')).toContainText('Saved');
-      const picture = (p: Page) => p.locator('.old .crt').screenshot({ animations: 'disabled', style: '.bar { visibility: hidden }' });
+      const picture = (p: Page) => p.locator('.old .crt').first().screenshot({ animations: 'disabled', style: '.bar { visibility: hidden }' });
       expect((await picture(page)).equals(await picture(other)), 'the old screen is the same').toBe(true);
       await other.context().close();
       void shop;

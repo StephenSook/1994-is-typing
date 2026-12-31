@@ -31,6 +31,8 @@ test('axe finds nothing on a phone, in every state', async ({ page, shop }) => {
 test('axe finds nothing on the desk, with every window', async ({ page, shop }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await shop.afterExample();
+  await clean(page, 'the room');
+  await shop.sitDown();
   await clean(page, 'the desk');
   for (const name of ['Learn a program', 'Will not work if', 'Trash']) {
     await shop.button('Windows').click();
@@ -59,11 +61,13 @@ test('everything by keyboard only', async ({ page, shop }) => {
   await expect(page.getByRole('heading', { name: 'New customer' })).toBeFocused();
   await go('Use an example');
   await page.keyboard.press('Tab');
-  for (const words of ['Sample, Ann', '1 Way', 'Recife', '00815550103']) { await page.keyboard.type(words); await page.keyboard.press('Enter'); }
+  for (const words of ['Sample, Ann', '1 Way', '50010000', 'PE']) { await page.keyboard.type(words); await page.keyboard.press('Enter'); }
   await expect(shop.answer).toContainText('Saved');
   // The place in the page is now the answer, so the next Tab goes on from there.
   await page.keyboard.press('Tab');
   await expect(shop.button('See the 4 checks')).toBeFocused();
+  await go('Sit down');
+  await page.keyboard.press('Enter');
   await go('Take the keyboard');
   await page.keyboard.press('Enter');
   await expect(page.getByRole('textbox', { name: 'You have the keyboard' })).toBeFocused();

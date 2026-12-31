@@ -30,6 +30,9 @@ export function inBox({ box }: Field, sent: string): string {
   return [...box.mask].map((m) => (/[9A]/.test(m) ? letters.shift() ?? ' ' : m)).join('');
 }
 
+/** The form of the real program, as it lies in programs/. */
+export const customer = read('../../../programs/sccv/form.json') as Form;
+
 /** The picture with the first n letters of a value in its box, and the cursor behind them. */
 export function write(on: Picture, field: Field, text: string, n = text.length): Picture {
   const [row, col, length] = field.box.at;

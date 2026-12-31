@@ -18,8 +18,21 @@ export class Shop {
   get save() { return this.#page.getByRole('button', { name: 'Save', exact: true }); }
   /** The answer under the form. */
   get answer() { return this.#page.locator('.ph-foot').getByRole('status'); }
+  /** The old screen that this page shows first. On a phone the room under the form has a second one. */
+  get old() { return this.#page.locator('.old .crt-glass').first(); }
   field(name: string) { return this.#page.getByRole('textbox', { name, exact: true }); }
   button(name: string | RegExp) { return this.#page.getByRole('button', { name, exact: true }); }
+  /** A new customer with the least that the old program asks for. */
+  async person(name = 'Sample, Ann') {
+    await this.field('Name').fill(name);
+    await this.field('Postcode').fill('50010000');
+    await this.field('State').fill('PE');
+  }
+  /** On a large screen the page begins in the room. The windows are on the old desk. */
+  async sitDown() {
+    await this.button('Sit down').click();
+    await this.#page.locator('.desk[data-layout=flat]:not(:has(.room-place:not([data-away])))').waitFor();
+  }
   /** Opens the page and lets the example go by. */
   async afterExample() {
     await this.#page.goto('/');

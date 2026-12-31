@@ -7,7 +7,7 @@ test('the example goes in by itself, marked, once for each visitor', async ({ pa
   expect((await shop.see()).jobs).toHaveLength(1);
   await page.reload();
   await expect(shop.save).toBeVisible();
-  await expect(page.locator('.crt-glass')).toBeVisible();
+  await expect(shop.old).toBeVisible();
   await page.waitForTimeout(400);
   const { jobs, opened } = await shop.see();
   expect([jobs.length, opened]).toEqual([1, 1]);
@@ -27,8 +27,7 @@ for (const [width, height] of [[390, 844], [360, 640]] as const) {
   test(`saved_is_in_view_after_the_tap ${width}`, async ({ page, shop }) => {
     await page.setViewportSize({ width, height });
     await shop.afterExample();
-    await shop.field('Name').fill('Sample, Ann');
-    await shop.field('City').fill('Recife');
+    await shop.person();
     await shop.save.click();
     await expect(shop.answer).toContainText('Saved');
     await expect(shop.answer).toContainText('1 new row');
@@ -40,7 +39,7 @@ for (const [width, height] of [[390, 844], [360, 640]] as const) {
 test('Saved comes only after the check', async ({ shop }) => {
   await shop.afterExample();
   await shop.set({ hold: true });
-  await shop.field('Name').fill('Sample, Ann');
+  await shop.person();
   await shop.save.click();
   await expect(shop.answer).toContainText('Checking');
   await expect(shop.answer).not.toContainText('Saved');
@@ -54,11 +53,12 @@ test('save_during_the_sample', async ({ page, shop }) => {
   await shop.field('Name').fill('Sample, Ann');
   const before = await shop.field('Name').boundingBox();
   await expect.poll(async () => (await shop.see()).jobs[0]?.state).toBe('typing');
-  await expect(page.locator('.crt-glass')).toBeVisible();
+  await expect(shop.old).toBeVisible();
   // The example is typed on the old screen, and the form of this person stays where it is.
   expect(await shop.field('Name').boundingBox()).toEqual(before);
   await expect(shop.field('Name')).toBeFocused();
   await expect(shop.field('Name')).toHaveValue('Sample, Ann');
+  await shop.person();
   await shop.save.click();
   await expect(shop.answer).toContainText('Waiting');
   await expect(shop.answer).toContainText('Saved', { timeout: 15000 });
@@ -79,7 +79,7 @@ test('every_printed_example_works', async ({ shop }) => {
 
 test('letter_that_cannot_fit_is_shown', async ({ page, shop }) => {
   await shop.afterExample();
-  await shop.field('Name').fill('Sample, \u0141ucja');
+  await shop.person('Sample, \u0141ucja');
   await expect(page.getByText(/has no letter \u2068?\u0141/)).toBeVisible();
   await shop.save.click();
   await expect(shop.field('Name')).toBeFocused();
@@ -92,7 +92,7 @@ test('letter_that_cannot_fit_is_shown', async ({ page, shop }) => {
 
 test('offline_never_says_saved', async ({ page, shop }) => {
   await shop.afterExample();
-  await shop.field('Name').fill('Sample, Ann');
+  await shop.person();
   await page.context().setOffline(true);
   await shop.save.click();
   await expect(shop.answer).toHaveText(/1 waiting on this phone/);
@@ -106,7 +106,7 @@ test('offline_never_says_saved', async ({ page, shop }) => {
 test('an entry survives a reload while the database is away, and goes once', async ({ page, shop }) => {
   await shop.afterExample();
   await shop.set({ database: 'off' });
-  await shop.field('Name').fill('Sample, Ann');
+  await shop.person();
   await shop.save.click();
   await expect(shop.answer).not.toContainText('Saved');
   await page.reload();
@@ -121,7 +121,7 @@ test('late_success_after_restore_is_not_shown_as_saved', async ({ page, shop }) 
   const heard: string[] = [];
   page.on('websocket', (socket) => socket.on('framereceived', ({ payload }) => heard.push(String(payload))));
   await shop.afterExample();
-  await shop.field('Name').fill('Sample, Ann');
+  await shop.person();
   await shop.save.click();
   await expect(shop.answer).toContainText('Saved');
   // Somebody puts the older copy back while this phone has no line.
@@ -160,7 +160,7 @@ test('stale_phone_after_restore', async ({ page, shop }) => {
 test('the words of a refusal stay as the old program wrote them', async ({ page, shop }) => {
   await shop.afterExample();
   await shop.set({ end: 'refused' });
-  await shop.field('Name').fill('Sample, Ann');
+  await shop.person();
   await shop.save.click();
   await expect(page.locator('.ph [lang=pt]').filter({ hasText: 'CODIGO JA CADASTRADO' })).toBeVisible();
   await shop.set({ end: 'saved' });
@@ -172,7 +172,7 @@ test('the words of a refusal stay as the old program wrote them', async ({ page,
 
 test('undo shows first what would go', async ({ page, shop }) => {
   await shop.afterExample();
-  await shop.field('Name').fill('Sample, Ann');
+  await shop.person();
   await shop.save.click();
   await expect(shop.answer).toContainText('Saved');
   await shop.button('Undo').click();
