@@ -185,7 +185,7 @@ Each one answers a question we'd otherwise guess. Results go in `docs/spikes/<id
 | W4 | Right to left | `crates/text/src/order.rs`, phone layout | **Stephen**, Claude the Rust half | 🟡 | W1, W3 | The phone turns around. The old screen never does | Started Wed Dec 30, 11:19 PM EST. |
 | W5 | Real old programs from other countries | `programs/` | Claude | 🟡 | W1, 6 | 5 of 5 records per language: typed, seen, stored, reopened | Thu Dec 31, 4:27 AM EST: Portuguese, German and Dutch 5 of 5 each, also by the real checker. Persian not run, licence not clear. Kiosk and Marjan are not in the repo: docs/spikes/w5.md |
 | W6 | **Machines near the shop** | `functions/template.yaml`, `docs/regions.md` | **Deem** | ⬜ | 8b | One real checked save in each region we name |  |
-| W7 | Japanese, one test | `docs/spikes/cjk.md` | Claude | ⬜ | Gate B | One line read, one word typed. If not, the page says so |  |
+| W7 | Japanese, one test | `docs/spikes/cjk.md` | Claude | 🟡 | Gate B | One line read, one word typed. If not, the page says so | Started Thu Dec 31, 5:37 PM EST. |
 
 ### Phase 5: the look (Thu Dec 31 to Sun Jan 10)
 
