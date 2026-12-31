@@ -63,6 +63,29 @@ key back with `end_guest_session`. Please accept that at any time.
   drafts, the number of the phone, the sealed key, waiting work and the lock
   screen. The next entry carries a new phone number of its own.
 
+## What was tried
+
+| Case | Where | Result |
+|---|---|---|
+| No network, app closed or killed, network back | Emulator, Android 17 | Sent once, 2 s |
+| Killed after the shop got it, before the answer | Emulator | One record, asked again after 50 s |
+| Phone restarted right after Save | Emulator | Sent once, 36 s after the start |
+| Shop does not answer, app killed | Pixel 10, Android 17 | Sent once, 65 s |
+| Shop does not answer, swiped away | Pixel 10 | Sent once, 12 s |
+| Cold start, debug build, five times | Pixel 10 | 509 to 543 ms |
+| Lock screen card | Emulator, Pixel 10 | Android promotes it to a Live Update |
+| Register as a Bluetooth keyboard and leave again | Pixel 10 | Works, nothing was paired |
+
+Two of these failed at first. After a quick restart WorkManager did not wake,
+so the app has a receiver of its own. And a Pixel kept a lone retry back for
+over 31 minutes, so the app sets an alarm: after 2, 4, 8 minutes, then hourly.
+
+Android 10 and 16 were only tried in Robolectric, on the computer. Nobody has
+listened to TalkBack yet. Every button has a name and is at least 48 dp high.
+The scanner read drawn codes, but no camera has looked at paper yet.
+In the slowest case above the phone was awake and charging. Deep sleep was
+not tried.
+
 ## Bluetooth keyboard
 
 It is switched off. No screen starts it, and the shipped app does not ask for
