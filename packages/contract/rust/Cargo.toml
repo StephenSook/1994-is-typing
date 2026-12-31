@@ -1,0 +1,15 @@
+[package]
+name = "contract"
+description = "The shared types of 1994 Is Typing. The same ones as packages/contract/src/index.ts"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

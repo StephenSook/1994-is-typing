@@ -1,0 +1,291 @@
+use crate::{Checked, JobKind, JobState, Key, ReceiptView, Rules, Vals, is_hex};
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Power {
+    On,
+    StopAsked,
+    Stopped,
+    Starting,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct JobInSnapshot {
+    pub id: String,
+    pub kind: JobKind,
+    pub state: JobState,
+    pub state_version: u32,
+    /// 0 = next.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub queue_position: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub receipt: Option<ReceiptView>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ScreenRow {
+    pub row: u8,
+    /// 80 letters, base64.
+    pub cells: String,
+    /// 80 colours, base64.
+    pub colours: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum BoxPhase {
+    Started,
+    Matched,
+    Changed,
+    Failed,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RecordOp {
+    Upsert,
+    Delete,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Holder {
+    Driver,
+    Person,
+}
+
+/// What one event says. `problems` holds the rules that depend on more than one field.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "t", rename_all = "snake_case", rename_all_fields = "camelCase")]
+pub enum Said {
+    /// First after every connect.
+    Snapshot {
+        head_rev: u32,
+        event_no: u32,
+        power: Power,
+        paused: bool,
+        jobs: Vec<JobInSnapshot>,
+    },
+    /// Full: rows, cols, cells, colours, table. Part: base_frame and changed.
+    Screen {
+        full: bool,
+        frame: u32,
+        cursor: (u8, u8),
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        rows: Option<u8>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        cols: Option<u8>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        cells: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        colours: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        table: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        base_frame: Option<u32>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        changed: Option<Vec<ScreenRow>>,
+    },
+    Box {
+        job_id: String,
+        key: String,
+        phase: BoxPhase,
+    },
+    Job {
+        id: String,
+        kind: JobKind,
+        state: JobState,
+        state_version: u32,
+        head_rev: u32,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        queue_position: Option<u32>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        reason: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        receipt: Option<ReceiptView>,
+    },
+    /// Hidden fields never travel here.
+    Record {
+        op: RecordOp,
+        rev: u32,
+        form_id: String,
+        key: String,
+        row_version: u32,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        hash: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        values: Option<Vals>,
+    },
+    /// Bytes that just changed in a file.
+    Bytes {
+        file: String,
+        at: u32,
+        hex: String,
+    },
+    Power {
+        state: Power,
+    },
+    /// The lease goes only to its holder.
+    Keyboard {
+        holder: Holder,
+        mine: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        job_id: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        lease: Option<u32>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        until: Option<String>,
+    },
+    Line {
+        paused: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        reason: Option<String>,
+    },
+}
+
+/// Everything the machine tells a page. `seq` counts per connection. A gap asks for a new snapshot.
+/// An older fence is ignored.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LiveEvent {
+    pub shop_id: String,
+    pub fence: u32,
+    pub seq: u32,
+    #[serde(flatten)]
+    pub said: Said,
+}
+
+/// How many bytes a base64 text holds. None when it is not base64.
+pub fn base64_len(s: &str) -> Option<usize> {
+    let body = s.trim_end_matches('=');
+    let pad = s.len() - body.len();
+    let ok = s.len().is_multiple_of(4) && pad <= 2 && body.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'+' || b == b'/');
+    ok.then(|| s.len() / 4 * 3 - pad)
+}
+
+fn job_rules(r: &mut Rules, state: JobState, place: Option<u32>, receipt: Option<&ReceiptView>) {
+    r.need(state != JobState::Saved || receipt.is_some(), "saved needs its receipt")
+        .need(state != JobState::Waiting || place.is_some(), "waiting needs its place in line");
+    if let Some(v) = receipt {
+        r.also(v.problems());
+    }
+}
+
+impl Checked for LiveEvent {
+    fn problems(&self) -> Vec<String> {
+        let mut r = Rules::new();
+        r.uuid(&self.shop_id).need(self.fence > 0 && self.seq > 0, "fence and seq start at 1");
+        match &self.said {
+            Said::Snapshot { jobs, .. } => {
+                for j in jobs {
+                    r.uuid(&j.id);
+                    job_rules(&mut r, j.state, j.queue_position, j.receipt.as_ref());
+                }
+            }
+            Said::Screen { full: true, rows, cols, cells, colours, table, base_frame, changed, .. } => {
+                let want = usize::from(rows.unwrap_or(0)) * 80;
+                r.need(matches!(rows, Some(25 | 43 | 50)) && *cols == Some(80), "a screen has 25, 43 or 50 rows of 80")
+                    .need(
+                        cells.as_deref().and_then(base64_len) == Some(want) && colours.as_deref().and_then(base64_len) == Some(want),
+                        "a full screen has all its cells and colours",
+                    )
+                    .need(table.as_ref().is_some_and(|t| !t.is_empty()), "a screen names its letter table")
+                    .need(base_frame.is_none() && changed.is_none(), "a full screen builds on nothing");
+            }
+            Said::Screen { full: false, frame, base_frame, changed, rows, cells, colours, table, .. } => {
+                r.need(base_frame.is_some_and(|b| b < *frame), "a frame comes after the one it builds on")
+                    .need(
+                        rows.is_none() && cells.is_none() && colours.is_none() && table.is_none(),
+                        "a part of a screen holds only its rows",
+                    )
+                    .need(
+                        changed.as_ref().is_some_and(|c| {
+                            c.iter().all(|x| x.row < 50 && base64_len(&x.cells) == Some(80) && base64_len(&x.colours) == Some(80))
+                        }),
+                        "a changed row has 80 cells and 80 colours",
+                    );
+            }
+            Said::Box { job_id, key, .. } => {
+                r.uuid(job_id).need(!key.is_empty(), "which box");
+            }
+            Said::Job { id, state, queue_position, receipt, .. } => {
+                r.uuid(id);
+                job_rules(&mut r, *state, *queue_position, receipt.as_ref());
+            }
+            Said::Record { op, hash, values, .. } => {
+                let has = hash.is_some() && values.is_some();
+                let none = hash.is_none() && values.is_none();
+                r.need(if *op == RecordOp::Upsert { has } else { none }, "a new record has its values, a deleted one has none");
+            }
+            Said::Bytes { file, hex, .. } => {
+                r.need(!file.is_empty() && is_hex(hex), "bytes are lower-case hex");
+            }
+            Said::Keyboard { holder, mine, job_id, lease, until } => {
+                let ok = match (holder, mine) {
+                    (Holder::Driver, false) => job_id.is_none() && lease.is_none() && until.is_none(),
+                    (Holder::Driver, true) => false,
+                    (Holder::Person, false) => job_id.is_none() && lease.is_none() && until.is_some(),
+                    (Holder::Person, true) => job_id.is_some() && lease.is_some() && until.is_some(),
+                };
+                r.need(ok, "the lease goes only to its holder");
+            }
+            Said::Power { .. } | Said::Line { .. } => {}
+        }
+        r.done()
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "t", rename_all = "snake_case", rename_all_fields = "camelCase", deny_unknown_fields)]
+pub enum ClientMessage {
+    /// A job is waiting.
+    Look,
+    NeedFullScreen,
+    TakeKeyboard {
+        request_id: String,
+    },
+    GiveKeyboard {
+        job_id: String,
+        lease: u32,
+    },
+    Press {
+        job_id: String,
+        lease: u32,
+        press: Key,
+    },
+    Learn {
+        program_id: String,
+    },
+}
+impl Checked for ClientMessage {
+    fn problems(&self) -> Vec<String> {
+        let mut r = Rules::new();
+        match self {
+            Self::TakeKeyboard { request_id } => {
+                r.uuid(request_id);
+            }
+            Self::GiveKeyboard { job_id, .. } => {
+                r.uuid(job_id);
+            }
+            Self::Press { job_id, press, .. } => {
+                r.uuid(job_id).also(press.problems());
+            }
+            Self::Look | Self::NeedFullScreen | Self::Learn { .. } => {}
+        }
+        r.done()
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CutWhen {
+    Now,
+    Typing,
+    AfterSaveKey,
+    BeforeCopy,
+}

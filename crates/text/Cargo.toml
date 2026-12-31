@@ -1,0 +1,15 @@
+[package]
+name = "text"
+description = "Letter tables of old computers, proven letter by letter."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+contract.workspace = true
+sha2.workspace = true
+
+[lints]
+workspace = true

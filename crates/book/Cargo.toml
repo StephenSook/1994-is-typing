@@ -1,0 +1,15 @@
+[package]
+name = "book"
+description = "One way to read any old book, and to say what changed between two of them."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+contract.workspace = true
+text = { path = "../text" }
+
+[lints]
+workspace = true

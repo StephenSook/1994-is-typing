@@ -1,0 +1,16 @@
+[package]
+name = "dbf"
+description = "Reads dBase and Clipper data files."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+contract.workspace = true
+book = { path = "../book" }
+text = { path = "../text" }
+
+[lints]
+workspace = true
