@@ -8,7 +8,7 @@ import type { Now } from './now';
 export function Bones({ layout, now }: { layout: Layout; now: Now }) {
   const { t } = useWords();
   // The picture of the room is in the page itself, under everything else.
-  if (layout === 'room' || layout === 'stack') return <div className="backroom room-place"><Name /></div>;
+  if (layout === 'room' || layout === 'stack') return <header className="backroom room-place"><Name /></header>;
   return (
     <>
       <header className="bar"><h1><bdi dir="ltr">{brand}</bdi></h1></header>
