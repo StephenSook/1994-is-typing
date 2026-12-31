@@ -192,7 +192,7 @@ Each one answers a question we'd otherwise guess. Results go in `docs/spikes/<id
 | # | Task | File(s) | Owner | Status | Deps | Accept | Notes |
 |---|---|---|---|---|---|---|---|
 | U0 | Two drafts of the room and the phone form. Stephen picks | `art/drafts/` | **Stephen** | 🟡 | n/a | One of each is picked | Started Wed Dec 30, 11:08 PM EST. |
-| U1 | Colours, type, icons | `apps/web/src/look/` | **Stephen** | ⬜ | n/a | Contrast is computed for every pair |  |
+| U1 | Colours, type, icons | `apps/web/src/look/` | **Stephen** | ✅ | n/a | Contrast is computed for every pair | Done Wed Dec 30, 11:08 PM EST: 8 themes with the lamp on and off, every pair computed. |
 | U2 | The live old screen, sharp at every size | `apps/web/src/look/crt/` | **Stephen** | ⬜ | 1, U1 | Our pixels equal the font's own at ratio 1, 1.5, 2 and 3 |  |
 | U3 | The office desktop: windows, themes, menu | `apps/web/src/look/desktop/` | **Stephen** | 🟡 | 10, U1 | Every window works by keyboard | Started Wed Dec 30, 11:08 PM EST. |
 | U4 | The 3D room | `art/`, `apps/web/src/look/room/` | **Stephen** | 🟡 | U0 | Under 80,000 triangles and 1.2 MB. 0 frames drawn when nothing moves | Started Wed Dec 30, 11:08 PM EST. |
