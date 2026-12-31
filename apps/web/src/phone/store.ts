@@ -49,6 +49,8 @@ const highest = (known: ReadonlyMap<string, number>, jobs: Iterable<JobInSnapsho
   return all;
 };
 
+const changesOthers = ({ kind }: JobInSnapshot) => kind === 'restore' || kind === 'undo';
+
 export function receive(page: Page, e: LiveEvent, now: number): Page {
   if (e.shopId !== page.shopId || e.fence < page.fence) return page;
   if (e.fence === page.fence && e.seq <= page.seq) return page;
@@ -74,7 +76,10 @@ export function receive(page: Page, e: LiveEvent, now: number): Page {
   if (base.needSnapshot || gap) {
     const late = { ...next, needSnapshot: true, needFullScreen: needFullScreen || !!base.screen || e.t === 'screen' };
     // Nothing is said from it before the new picture. But its version is known now, so an older picture cannot bring back what was before it.
-    return e.t === 'job' ? { ...late, omitted: highest(page.omitted, [e]) } : late;
+    const known = e.t === 'job' ? { ...late, omitted: highest(page.omitted, [e]) } : late;
+    // An undo names itself and not what it took back, and a record names no entry at all. After those every picture of an older book is too old.
+    const rev = e.t === 'record' ? e.rev : e.t === 'job' && e.state === 'saved' && changesOthers(e) ? e.headRev : 0;
+    return { ...known, headRev: Math.max(page.headRev, rev) };
   }
   switch (e.t) {
     case 'screen': return screenUpdate(next, e);
@@ -88,7 +93,7 @@ export function receive(page: Page, e: LiveEvent, now: number): Page {
       if (job === old || e.stateVersion <= (page.omitted.get(e.id) ?? 0)) return next;
       if (e.state === 'saved' && e.headRev < page.headRev) return { ...next, needSnapshot: true, omitted: highest(page.omitted, [e]) };
       // A restore or undo can also change jobs we have not heard about yet.
-      const needSnapshot = e.state === 'saved' && (e.kind === 'restore' || e.kind === 'undo');
+      const needSnapshot = e.state === 'saved' && changesOthers(e);
       return { ...next, jobs: new Map(page.jobs).set(e.id, job), headRev: Math.max(page.headRev, e.headRev), needSnapshot };
     }
     case 'power': return { ...next, power: e.state, needSnapshot: e.state !== 'on' };

@@ -109,3 +109,15 @@ it('the highest version of a job is never lost, neither in a gap nor when it com
   const late = receive({ ...fresh, headRev: 20 }, { ...saved, seq: 2 }, 1);
   expect([late.needSnapshot, late.omitted.get(add.id)]).toEqual([true, saved.stateVersion]);
 });
+it('an undo or a record that is heard in a gap makes every older picture too old', () => {
+  const known = receive(fresh, { ...saved, seq: 2 }, 1);
+  const undo = { ...saved, id: crypto.randomUUID(), kind: 'undo' as const, receipt: undefined, seq: 4, headRev: 9 };
+  const record = { t: 'record' as const, op: 'upsert' as const, shopId: saved.shopId, fence: saved.fence, seq: 4, rev: 9, formId: 'customer', key: '1', rowVersion: 2, hash: 'a'.repeat(64), values: {} };
+  for (const word of [undo, record] as const) {
+    const gap = receive(known, word as Parameters<typeof receive>[1], 2);
+    // The undo names itself and not the entry that it took back. So that one must not come back as saved.
+    const old = receive(gap, { ...snapshot, seq: 5, headRev: saved.headRev, jobs: [saved] }, 3);
+    expect([old.needSnapshot, old.headRev]).toEqual([true, 9]);
+    expect(receive(old, { ...snapshot, seq: 6, headRev: 9, eventNo: 99, jobs: [] }, 4).jobs.has(add.id)).toBe(false);
+  }
+});
