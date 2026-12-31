@@ -50,6 +50,22 @@ begin
   return next is((select j.state || ' ' || j.reason from private.jobs j), 'set_aside tried_too_often', 'does not do so for ever');
 end $$;
 
+create function cases.a_try_given_back_counts_too() returns setof text language plpgsql as $$
+declare
+  a t.shop := t.guest();
+  m t.machine := t.boot(a.id);
+  c jsonb;
+begin
+  update private.settings set tries_in_all = 3;
+  perform t.add(a, t.id(1), 'ONE'), t.add(a, t.id(2), 'TWO');
+  perform t.claim(m), t.claim(m);
+  c := t.claim(m);
+  perform public.report_failure(m.shop, m.fence, m.secret, t.id(1), (c ->> 'attempt')::integer, 'job');
+  return next is(t.state(a.id, t.id(1)), 'waiting', 'a first failure, on the last try');
+  return next is(t.claim(m) ->> 'jobId', t.id(2)::text, 'no try is left, so the next entry goes in');
+  return next is((select j.state || ' ' || j.reason || ' ' || j.attempt from private.jobs j where j.id = t.id(1)), 'set_aside tried_too_often 3', 'and this one is put aside');
+end $$;
+
 create function cases.new_fence_takes_over_old_job() returns setof text language plpgsql as $$
 declare
   a t.shop := t.guest();

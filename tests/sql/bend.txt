@@ -40,7 +40,8 @@ and c.key_hash = private.secret_hash(only_caller.key)) then => ) then
 where c.name = only_caller.name and => where
 if s.ends_at is null or s.ends_at > clock_timestamp() then => if true then
 # the line
-if j.attempt >= (select t.tries_in_all from private.settings t) then => if false then
+if j.attempt >= (select t.tries_in_all from private.settings t) then -- => if false then --
+if j.attempt >= (select t.tries_in_all from private.settings t) then return array => if false then return array
 and t.parent_rev = s.head_rev => and false
 if s.paused_reason is not null then => if false then
 where t.shop_id = s.id and t.state = 'waiting' order by t.seq loop => where t.shop_id = s.id and t.state = 'waiting' order by t.id loop
