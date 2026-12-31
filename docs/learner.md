@@ -9,6 +9,16 @@ The learner looks at one form of an old program and writes down how to fill it. 
 
 It writes `form.json`, `map.json`, `report.json` and `page.md`. When it cannot learn the form, it writes no form. The report then says why, and asks one question.
 
+## How well it works
+
+- It wrote a tested form for our four programs. Each saved 5 of 5 test records, then 5 of 5 new ones, and the bad record was refused.
+- Its first try failed on every program. We repaired general faults while we looked at these same programs.
+- One more program was kept sealed until the learner ran. There it still fails: two boxes are not proven, so it writes no form.
+- So these results say little about a program that nobody has seen. A person helps where it is stuck.
+- Each result is one run that passed. We did not count how often a second run passes.
+
+Every run, with its reason, is in [finder.json](results/finder.json).
+
 ## What a person gives
 
 - How the program starts, and its letter table.
