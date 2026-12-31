@@ -1,0 +1,50 @@
+--- a/crates/check/src/values.rs
++++ b/crates/check/src/values.rs
+@@ -56,9 +56,23 @@
+         }
+         return Ok(s.replace('.', &n.decimal));
+     }
++    if let Some(mask) = &b.mask {
++        return Ok(without_marks(mask, s));
++    }
+     Ok(s.to_owned())
+ }
+ 
++/// Some programs keep the printed marks of a mask in the file: "(0019)555-0199". The approved value has none.
++/// Take them out only when every mark stands in its own place, so a shifted value still differs.
++fn without_marks(mask: &str, s: &str) -> String {
++    let kept: Vec<char> = s.chars().chain(std::iter::repeat(' ')).take(mask.chars().count()).collect();
++    let slot = |m: char| matches!(m, '9' | 'A' | 'X');
++    if s.chars().count() > kept.len() || !mask.chars().zip(&kept).all(|(m, c)| slot(m) || m == *c) {
++        return s.to_owned();
++    }
++    mask.chars().zip(kept).filter(|(m, _)| slot(*m)).map(|(_, c)| c).collect::<String>().trim_end().to_owned()
++}
++
+ /// The draft already has screen fill and printed mask literals removed.
+ pub fn fits(b: &BoxRule, s: &str) -> bool {
+     if s.is_empty() {
+@@ -148,3 +162,23 @@
+     }
+     matches!(c.kind.as_str(), "C" | "text" | "text-nul" | "M" | "L")
+ }
++
++#[cfg(test)]
++mod tests {
++    use super::without_marks;
++
++    #[test]
++    fn marks_kept_in_the_file_are_not_part_of_the_value() {
++        // S.C.C.V. stores a phone number with its marks, and its postcode without them.
++        assert_eq!(without_marks("(9999)999-9999", "(0019)555-0199"), "00195550199");
++        assert_eq!(without_marks("99999-999", "13010000"), "13010000");
++        assert_eq!(without_marks("999.999.999-9", "111.222.399-0"), "1112223990");
++    }
++
++    #[test]
++    fn a_value_with_a_mark_out_of_place_stays_different() {
++        assert_eq!(without_marks("(9999)999-9999", "(019)5550199"), "(019)5550199");
++        assert_eq!(without_marks("(9999)999-9999", "(0019)555-01999"), "(0019)555-01999");
++        assert_eq!(without_marks("(9999)999-9999", "(0018)555-0199"), "00185550199");
++    }
++}
