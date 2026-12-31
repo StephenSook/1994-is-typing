@@ -82,7 +82,11 @@ describe('draws only when something changed', () => {
     const before = still.view.cost.draws;
     act(() => vi.advanceTimersByTime(10_000));
     expect(before).toBeGreaterThan(0);
+    // the same picture arrives again, as it does after a lost connection
+    still.again({ screen: { ...realScreen('form-open'), frame: 99 } });
+    act(() => vi.advanceTimersByTime(1000));
     expect(still.view.cost.draws).toBe(before);
+    expect(vi.getTimerCount()).toBe(0);
   });
   it('the cursor goes on and off about 1.9 times a second, one cell each time', async () => {
     const { view } = await show();
