@@ -361,6 +361,8 @@ class Bad(unittest.TestCase):
         k = learn.Learner.__new__(learn.Learner)
         g = dict(values=dict(a="1", b="2", c=""), landed=dict(found=dict(a=["A"])))
         self.assertEqual((k.held(g), k.held(dict(g, landed=None))), ((1, 2), (0, 2)))
+        note = lambda **found: k.ending(dict(g, name="F10", rows=1, stop=None, landed=dict(found=found)))
+        self.assertEqual((note(a=["A"])["record"], note(a=["A"], b=["B"])["record"]), (False, True))
 
 
 class Letters(unittest.TestCase):
@@ -548,6 +550,15 @@ class Shows(unittest.TestCase):
         self.assertEqual("".join(chr(s["byte"]) for s in c.sent), "OliveF")
         with self.assertRaises(one.Stuck):
             c.go(["={grade}"])
+
+    def test_the_value_of_the_record_is_no_text_of_a_person(self):
+        """What a person typed on the command line may stand beside a question. A value of the record may not."""
+        c, went = copy([""], {}), []
+        c.values, c.s.texts = {"last-name": "Olive"}, {"show-1": "Winter"}
+        c.look = lambda before=None: dict(lines=[""], here=[0, 0, 9], keys=[], asks=None, answers=[])
+        c.type = lambda at, text, ours=True, given=False: went.append((text, given)) or dict(silent=[])
+        c.go(["={last-name}", "={show-1}"])
+        self.assertEqual(went, [("Olive", False), ("Winter", True)])
 
     def test_a_full_box_moves_on_by_itself_and_then_enter_stays_out(self):
         for cursor, sent in (([0, 4], ["Enter"]), ([1, 0], [])):

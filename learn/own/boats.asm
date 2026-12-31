@@ -34,11 +34,11 @@ add:    call wipe
         call clean
         call first
         mov bx, boxes
-        mov cx, 4
+        mov cx, 5
         call fill
         jc menu
         call second                    ; the lower half comes only now
-        mov cx, 4
+        mov cx, 3
         call fill
         jc menu
         call pack
@@ -240,14 +240,14 @@ clean:  push es
 first:  mov si, l_one
         call lines
         mov bx, boxes
-        mov cx, 4
+        mov cx, 5
         jmp shows
 second: mov si, l_two
         call lines
-        mov bx, boxes + 4*BOX
-        mov cx, 4
+        mov bx, boxes + 5*BOX
+        mov cx, 3
         call shows
-        mov bx, boxes + 4*BOX
+        mov bx, boxes + 5*BOX
         ret
 shows:  call show
         add bx, BOX
@@ -434,10 +434,12 @@ t_none  dw 20*ROW + 5*2
 l_one   dw 4*ROW + 5*2
         db 'Code', 0
         dw 5*ROW + 5*2
-        db 'Boat Name', 0
+        db 'Paid (Y/N)', 0
         dw 6*ROW + 5*2
-        db 'Owner', 0
+        db 'Boat Name', 0
         dw 7*ROW + 5*2
+        db 'Owner', 0
+        dw 8*ROW + 5*2
         db 'Home Town', 0
         dw 0
 l_two   dw 10*ROW + 5*2
@@ -446,8 +448,6 @@ l_two   dw 10*ROW + 5*2
         db 'Berth', 0
         dw 11*ROW + 35*2
         db 'Fee', 0
-        dw 12*ROW + 5*2
-        db 'Paid (Y/N)', 0
         dw 13*ROW + 5*2
         db 'Crew', 0
         dw 0
@@ -456,15 +456,19 @@ boxes   db 4, 20, 3
         dw b_code
         db 0
         dw h_code
-        db 5, 20, 20
+        db 5, 20, 1
+        dw b_paid
+        db 2
+        dw h_paid
+        db 6, 20, 20
         dw b_name
         db 0
         dw h_name
-        db 6, 20, 20
+        db 7, 20, 20
         dw b_owner
         db 0
         dw h_owner
-        db 7, 20, 20
+        db 8, 20, 20
         dw b_town
         db 0
         dw h_town
@@ -476,10 +480,6 @@ boxes   db 4, 20, 3
         dw b_berth
         db 1
         dw h_berth
-        db 12, 20, 1
-        dw b_paid
-        db 2
-        dw h_paid
         db 13, 20, 2
         dw b_crew
         db 1

@@ -378,6 +378,11 @@ class Learner:
         helps to find the way, and the checker decides later."""
         return len(g["landed"]["found"]) if g["landed"] else 0, sum(bool(v) for v in g["values"].values())
 
+    def ending(self, g):
+        """What the report says about one tried ending."""
+        n, of = self.held(g)
+        return dict(name=g["name"], record=n == of > 0, values=[n, of], rows=g["rows"], stop=g["stop"])
+
     def with_values(self, records):
         """Runs each record with the shortest ending. The ending was cut with one record, so where another record does not land,
         the uncut ending gets the same record. When that one lands, the cut was too short, and the uncut ending is used from then on."""
@@ -760,7 +765,7 @@ class Learner:
                        answers=self.s.told, names=bool(a.fixes), layout=bool(a.layout)),
                     boxes=boxes, leftAlone=[list(b) for b in get("kept_boxes", [])], filledByProgram=by_itself, noise=sorted(get("causes", {}).get("noise", [])),
                     stoppedAt=get("end"), refusedValues={str(list(at)): len(what) for at, what in (self.w.broke if get("w") else {}).items()},
-                    endings=[dict(name=g["name"], record=self.held(g)[0] == self.held(g)[1] > 0, values=list(self.held(g)), rows=g["rows"], stop=g["stop"]) for g in get("tried_ends", [])], reopen=[dict(way=n, worked=g, why=w) for n, g, w in get("reopens", [])],
+                    endings=[self.ending(g) for g in get("tried_ends", [])], reopen=[dict(way=n, worked=g, why=w) for n, g, w in get("reopens", [])],
                     badRecord=get("bad_note"), tries=tries, understood=under, letterTable=get("found_table"), shas=get("shas"), ownFiles=get("own_files", []), copies=self.copies,
                     longestGapMs=round(1000 * max(vars(self.s).get("gaps") or [0.0]), 2),
                     seconds=round(time.time() - self.t0), staged=dict(files=len(self.given), sha=hashlib.sha256(json.dumps(self.given, sort_keys=True).encode()).hexdigest(), answerFiles=sum(pathlib.Path(f).name.lower() in ANSWERS for f in self.given)),
