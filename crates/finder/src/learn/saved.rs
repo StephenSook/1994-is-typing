@@ -198,6 +198,8 @@ pub fn saved(map: &FormMap, before: &Files, after: &Files, asked: &Vals, reopene
         parent_sha: book_sha(&parent.files),
         row_version: None,
         target_rev: None,
+        undoes: None,
+        machine_days: machine_days(),
         draft: ReceiptDraft {
             job_id: id(1),
             place: Place::Cloud,
@@ -213,6 +215,12 @@ pub fn saved(map: &FormMap, before: &Files, after: &Files, asked: &Vals, reopene
         Err(e) => said.why = e.first().map(|r| format!("the checker: {} {}: {}", r.code, r.about, r.why)),
     }
     said
+}
+
+/// The day that the old computer had while it typed. Nobody tells us yet, and we do not guess it from this computer's clock.
+/// So the checker refuses a save in which the program wrote a day, also the one in the head of a DBF file.
+fn machine_days() -> Option<check::MachineDays> {
+    None
 }
 
 /// Stored bytes without the spaces that fill the column.
