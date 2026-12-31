@@ -24,16 +24,17 @@ import typing1994.logic.OldLetters
 import typing1994.logic.SCCV
 import typing1994.logic.Safe
 import typing1994.logic.Session
+import typing1994.logic.Site
 import typing1994.logic.Wires
 
 class TypingApp : Application() {
-    val parts: Parts by lazy { Parts(this, Addresses.of(BuildConfig.BACKEND_URL, BuildConfig.BACKEND_KEY, BuildConfig.GATE_URL)) }
+    val parts: Parts by lazy { Parts(this, Addresses.of(BuildConfig.BACKEND_URL, BuildConfig.BACKEND_KEY, BuildConfig.GATE_URL), site = Site.of(BuildConfig.SITE_URL)) }
     /** Set by tests only, before the first screen. */
     internal var instead: Parts? = null
 }
 val Context.parts: Parts get() = (applicationContext as TypingApp).let { it.instead ?: it.parts }
 
-class Parts(private val context: Context, addresses: Addresses?, dbName: String = "line.db", safe: Safe = KeystoreSafe(), net: ((CoroutineScope) -> Pair<Http, Wires>)? = null) {
+class Parts(private val context: Context, addresses: Addresses?, dbName: String = "line.db", safe: Safe = KeystoreSafe(), val site: Site? = null, net: ((CoroutineScope) -> Pair<Http, Wires>)? = null) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     val connected = addresses != null
     val program = SCCV

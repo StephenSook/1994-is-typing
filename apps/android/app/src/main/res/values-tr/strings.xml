@@ -39,6 +39,7 @@
     <string name="checking">Dosya kontrol ediliyor</string>
     <string name="checkingEntry">Kaydınız denetleniyor.</string>
     <string name="choice">Listeden seçin.</string>
+    <string name="code">Kod</string>
     <string name="conflict">Birisi bu kaydı değiştirdi</string>
     <string name="conflictHint">Bu, açtığınız kayıt değil.</string>
     <string name="database_asleep">Veritabanı açılıyor</string>
@@ -58,6 +59,7 @@
     <string name="fieldAddress">Adres</string>
     <string name="fieldBirthday">Doğum günü</string>
     <string name="fieldCity">Şehir</string>
+    <string name="fieldCode">Müşteri no</string>
     <string name="fieldGroup">Tasarruf grubu</string>
     <string name="fieldId">Kimlik</string>
     <string name="fieldName">Ad</string>

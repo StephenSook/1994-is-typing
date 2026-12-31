@@ -38,6 +38,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,6 +53,8 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -68,6 +71,7 @@ import typing1994.logic.OpenRecord
 import typing1994.logic.Scanned
 import typing1994.logic.StrayInvitation
 import typing1994.logic.scanned
+import typing1994.logic.typedInvitation
 import zxingcpp.BarcodeReader
 
 @Composable
@@ -86,13 +90,14 @@ fun ScanScreen(now: Now, joins: Boolean, onBack: () -> Unit) {
     var found by remember { mutableStateOf<Scanned?>(null) }
     var trouble by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
+    var typed by rememberSaveable { mutableStateOf("") }
     val form = remember(words) { words.inWords(parts.form) }
 
-    fun take(text: String) {
+    fun take(text: String, byHand: Boolean = false) {
         val open = found
         if (busy || open != null && open !is BadVin && open !is NoInvitation) return // The person decides about the last one first.
-        val next = scanned(text, form, form.fields.filter { f -> parts.phone.fields.any { it.key == f.key } }, words.reader, joins)
-        if (next == open) return
+        val next = if (byHand) typedInvitation(text) else scanned(text, form, form.fields.filter { f -> parts.phone.fields.any { it.key == f.key } }, words.reader, parts.site, joins)
+        if (next == open && !byHand) return
         found = next
         trouble = null
         feel.performHapticFeedback(if (next is BadVin || next is StrayInvitation || next is NoInvitation) HapticFeedbackType.Reject else HapticFeedbackType.Confirm)
@@ -110,14 +115,14 @@ fun ScanScreen(now: Now, joins: Boolean, onBack: () -> Unit) {
     }
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
-        if (allowed) parts.eye(::take)
+        if (allowed) parts.eye { take(it) }
         if (allowed && found == null) Aim(Modifier.align(Alignment.Center))
         Box(Modifier.statusBarsPadding()) { TopLine(words.t(if (joins) R.string.join else R.string.scan), onBack, Color.White) }
         val panel: (@Composable () -> Unit)? = when (val f = found) {
             is WhichBox -> ({ Which(f, onRetry = { found = null }) { key -> parts.phone.change(key, f.value); onBack() } })
             is BadVin -> ({ Say(f.value, Type.value); Say(words.t(R.string.scanWrong)) })
             StrayInvitation -> ({ Say(words.t(R.string.scanInvitation)); MainButton(words.t(R.string.buttonRetry)) { found = null } })
-            NoInvitation -> ({ Say(words.t(R.string.scanNoInvitation)) })
+            NoInvitation -> ({ Say(words.t(R.string.scanNoInvitation)); if (joins) ByHand(typed, { typed = it }) { take(typed, byHand = true) } })
             is Join -> ({
                 Joining(now, busy, trouble, onNo = { found = null; trouble = null }) { sendLoose ->
                     busy = true
@@ -129,9 +134,11 @@ fun ScanScreen(now: Now, joins: Boolean, onBack: () -> Unit) {
                     }
                 }
             })
-            else -> if (refused && !allowed) ({
-                Say(words.t(R.string.cameraOff))
-                MainButton(words.t(R.string.phoneSettings)) { context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))) }
+            else -> if (joins) ({
+                if (refused && !allowed) CameraOff()
+                ByHand(typed, { typed = it }) { take(typed, byHand = true) }
+            }) else if (refused && !allowed) ({
+                CameraOff()
             }) else trouble?.let { t -> ({ Say(t) }) }
         }
         if (panel != null) Column(
@@ -139,6 +146,26 @@ fun ScanScreen(now: Now, joins: Boolean, onBack: () -> Unit) {
             Arrangement.spacedBy(12.dp),
         ) { panel() }
     }
+}
+
+@Composable
+private fun CameraOff() {
+    val context = LocalContext.current
+    val words = LocalWords.current
+    Say(words.t(R.string.cameraOff))
+    SecondButton(words.t(R.string.phoneSettings), Modifier.fillMaxWidth()) { context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))) }
+}
+
+/** The code of an invitation, for a phone that cannot scan it. */
+@Composable
+private fun ByHand(typed: String, onChange: (String) -> Unit, onDone: () -> Unit) {
+    val words = LocalWords.current
+    val go = { if (typed.isNotBlank()) onDone() }
+    Column {
+        Say(words.t(R.string.code), Type.label, colour = LocalLook.current.muted)
+        TextBox(typed, label = words.t(R.string.code), action = ImeAction.Go, keys = KeyboardType.Ascii, onDone = go, onChange = onChange)
+    }
+    MainButton(words.t(R.string.buttonJoin), enabled = typed.isNotBlank(), onClick = go)
 }
 
 /** A code that no box asks for clearly. The person says where it goes, and an entry in the box is never written over in silence. */

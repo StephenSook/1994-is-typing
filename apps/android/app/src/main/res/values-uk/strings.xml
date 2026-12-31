@@ -41,6 +41,7 @@
     <string name="checking">Перевіряємо файл</string>
     <string name="checkingEntry">Перевіряємо ваш запис.</string>
     <string name="choice">Виберіть зі списку.</string>
+    <string name="code">Код</string>
     <string name="conflict">Хтось змінив запис</string>
     <string name="conflictHint">Це не те, що ви відкрили.</string>
     <string name="database_asleep">Запускаємо базу даних</string>
@@ -60,6 +61,7 @@
     <string name="fieldAddress">Адреса</string>
     <string name="fieldBirthday">День народження</string>
     <string name="fieldCity">Місто</string>
+    <string name="fieldCode">Номер клієнта</string>
     <string name="fieldGroup">Група заощаджень</string>
     <string name="fieldId">Посвідчення</string>
     <string name="fieldName">Ім\'я</string>
