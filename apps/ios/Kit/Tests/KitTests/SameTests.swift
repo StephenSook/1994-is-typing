@@ -187,6 +187,24 @@ import Testing
     #expect(two.said(id) == .waiting_on_phone)
   }
 
+  @Test(arguments: [false, true]) func what_a_full_phone_heard_is_written_down_with_the_next_picture(less: Bool) async throws {
+    let two = try Two(), (_, id) = try await two.open(), storage = two.station.storage
+    func job(_ state: JobState, _ version: Int) -> JobInSnapshot { .init(id: id, kind: .add, state: state, stateVersion: version, queuePosition: state == .waiting ? 0 : nil, reason: nil, receipt: nil) }
+    func kept() async throws -> Int? { try await storage.mine().first { $0.id == id }?.last?.stateVersion }
+    await until { two.station.unanswered == 0 }
+    two.world.snapshot(2, [job(.waiting, 1)])
+    await storage.full(true)
+    let errors = two.world.errors.count
+    two.world.snapshot(3, [job(.typing, 2)])
+    await until { two.world.errors.count > errors }
+    #expect(try await kept() ?? 0 < 2, "the control: there was no room")
+    await storage.full(false)
+    // It leaves the entry out, or it is an old one that knows less of it.
+    two.world.snapshot(4, less ? [job(.waiting, 1)] : [])
+    for _ in 0..<400 where try await kept() != 2 { try await Task.sleep(for: .milliseconds(5)) }
+    #expect(try await kept() == 2)
+  }
+
   // MARK: Try again
 
   @Test func two_taps_on_try_again_are_one_new_entry() async throws {

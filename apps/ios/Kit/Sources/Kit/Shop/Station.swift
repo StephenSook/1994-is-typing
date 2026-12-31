@@ -314,6 +314,8 @@ public struct Found: Sendable, Equatable, Identifiable {
     if next.screen != nil || !sees { askedAt = nil }
     for job in next.jobs.values { news(job) }
     for job in next.early.values { news(job) }
+    // Something that a full phone heard, and this picture leaves the entry out or knows less of it. There may be room again.
+    for entry in mine where unwritten.contains(entry.id) && next.jobs[entry.id] == nil { if let last = entry.last { write(last, entry.lastAt ?? clock.now()) } }
     if !next.needSnapshot {
       link = .open
       for id in withheld { if let job = job(id) { tell(job) } }

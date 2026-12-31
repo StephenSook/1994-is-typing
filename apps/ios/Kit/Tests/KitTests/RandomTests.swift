@@ -11,22 +11,25 @@ import Testing
   @Test(.timeLimit(.minutes(60))) func no_day_breaks_a_promise() async throws {
     let env = ProcessInfo.processInfo.environment
     let runs = env["RUNS"].flatMap(Int.init) ?? 60, first = env["FIRST"].flatMap(UInt64.init) ?? 63
-    var bad: [String: [UInt64]] = [:], steps = 0, seen: [String: Int] = [:]
-    // More that find what the first sixty do not: a draft that comes up in another shop, and a question before a second try.
-    let more: [UInt64] = env["RUNS"] == nil ? [369, 418, 442] : []
+    var bad: [String: [UInt64]] = [:], steps = 0, seen: [String: Int] = [:], at: [String: UInt64] = [:]
+    // More that find what the first sixty do not: an end while an entry waits to go again, an answer from before the first picture that is
+    // still believed after it, and two taps that make two entries.
+    let more: [UInt64] = env["RUNS"] == nil ? [300_016, 300_056, 300_124] : []
     for seed in Array(first..<first + UInt64(runs)) + more {
       let day = try Day(seed, talk: env["TALK"] != nil)
       if let broken = await day.run() { bad[broken, default: []].append(seed) }
       steps += day.steps
       seen.merge(day.seen, uniquingKeysWith: +)
+      at.merge(day.seen.mapValues { _ in seed }) { first, _ in first }
       day.clear()
     }
     if env["RUNS"] != nil { print("RANDOM runs \(runs) steps \(steps) seen \(seen.sorted { $0.key < $1.key }.map { "\($0.key) \($0.value)" }.joined(separator: ", "))") }
+    if env["TALK"] != nil { print("RANDOM first seen in \(at.sorted { $0.key < $1.key }.map { "\($0.key) \($0.value)" }.joined(separator: ", "))") }
     for (what, seeds) in bad.sorted(by: { $0.key < $1.key }) { Issue.record("\(what): \(seeds.count) runs, seeds \(seeds.prefix(12))") }
     // A walk that never gets anywhere would find nothing either.
     #expect(steps >= runs * 25)
     if runs >= 60 { for what in ["saved", "join", "kill in a write", "lost answer", "full", "undone", "wrong receipt", "older snapshot", "asked before a second one", "old words asked first", "draft came back",
-                                  "a box twice", "a box too many", "receipt of another job", "answer before the first picture", "picture without a known job", "taken back by somebody else", "two taps on try again", "end in the pause"] { #expect(seen[what, default: 0] > 0, "never happened: \(what)") } }
+                                  "a box twice", "a box too many", "receipt of another job", "answer before the first picture", "picture without a known job", "taken back by somebody else", "two taps on try again", "end in the pause", "looked before the first picture"] { #expect(seen[what, default: 0] > 0, "never happened: \(what)") } }
   }
 }
 
@@ -237,13 +240,15 @@ import Testing
   }
   private var previews: [String: String] = [:]
 
-  /// The shop said no to these, and the phone heard it, also when it could not write that down before it died.
+  /// The shop said no to these or took them back, and the phone heard it, also when it could not write that down before it died.
   private var heardNo: Set<String> = []
   private func hear(_ job: JobInSnapshot) {
-    if job.state == .refused { heardNo.insert(job.id) }
+    if [.refused, .undone].contains(job.state) { heardNo.insert(job.id) }
+    let newest = job.stateVersion >= told[job.id] ?? 0
     told[job.id] = max(told[job.id] ?? 0, job.stateVersion)
     // Without room it is known only as long as the app lives.
-    if full { soft.insert(job.id) } else { soft.remove(job.id); vague.remove(job.id) }
+    // An old answer alone writes nothing.
+    if full { soft.insert(job.id) } else if newest { soft.remove(job.id); vague.remove(job.id) }
   }
   private var soft: Set<String> = []
   /// Heard by a full phone that then died. Whether that still got to the disk is not known here.
@@ -259,6 +264,8 @@ import Testing
       for job in shot.jobs { hear(job) }
       if station.mine.contains(where: { entry in told[entry.id] != nil && !shot.jobs.contains { $0.id == entry.id } }) { saw("picture without a known job") }
       (pictured, missed) = (true, shot.eventNo != shop.eventNo)
+      // With a picture everything that was heard is written down, when there is room.
+      if !full { soft = [] }
     case .job(let event): hear(event.job)
     default: break
     }
@@ -321,8 +328,8 @@ import Testing
     if station.waiting > wishes.count(where: { ($0.value.shop == nil || $0.value.shop == station.shop?.shopId) && !everLeft.contains($0.key) }) { fail("F more wait on this phone than never went out") }
     // Two records for one wish only after a warning.
     var records: [String: Int] = [:]
-    // One that the shop refused is no record, and when the phone has heard so its words may go again under a new number.
-    func gone(_ job: JobInSnapshot) -> Bool { job.state == .refused && heardNo.contains(job.id) }
+    // One that the shop refused or that was taken back is no record, and when the phone has heard so its words may go again under a new number.
+    func gone(_ job: JobInSnapshot) -> Bool { [.refused, .undone].contains(job.state) && heardNo.contains(job.id) }
     for shop in shops.values { for one in shop.work.values where one.job.kind == .add && !gone(one.job) { records[one.send["name"] ?? "", default: 0] += 1 } }
     for (name, count) in records where count > 1 + (warned[name] ?? 0) { fail("C two records for one entry without a warning") }
     // E. The words in the form are of this shop, or of none.
@@ -399,6 +406,7 @@ import Testing
       await time()
       // The shop ends, or the app does, while an entry waits to go out again.
       if dice.chance(30), let shop = here, let line = try? await storage.line(shop: shop.shop.shopId), line.values.contains(.again) { saw("end in the pause"); ends() }
+      if !fuse.dead { await late() }
     case 60..<64: offline.toggle(); say("offline \(offline)"); await station.setOffline(offline)
     case 64..<67: full.toggle(); saw("full"); say("full \(full)"); await storage.full(full)
     case 67..<74: await opens()
@@ -478,18 +486,51 @@ import Testing
   }
   private func machine() {
     guard let shop = here else { return }
-    // Somebody else takes a record back. The phone hears of it only on the line.
-    if !shop.over, dice.chance(8), let id = shop.order.filter({ shop.work[$0]!.job.kind != .undo && shop.work[$0]!.job.state == .saved }).randomElement(using: &dice) {
-      saw("taken back by somebody else")
-      say("somebody takes back \(shop.work[id]!.send["name"] ?? "")")
-      line(.job(.init(headRev: shop.headRev, job: shop.undo(newNumber(), id))))
-    }
+    if !shop.over, dice.chance(8), let id = shop.order.filter({ shop.work[$0]!.job.kind != .undo && shop.work[$0]!.job.state == .saved }).randomElement(using: &dice) { takeBack(shop, id) }
     for _ in 0...dice.roll(4) {
       let end = dice.chance(60) ? ModelShop.End.saved : (ModelShop.End.allCases + [.refused, .refused, .refused])[dice.roll(12)]
       let news = shop.step(end)
       if !news.isEmpty { say("machine \(news.map { "\($0.state)" }) \(end)"); if end.wrong { saw("wrong receipt") }; if let what = [.twice: "a box twice", .extra: "a box too many", .otherJob: "receipt of another job"][end] as String? { saw(what) } }
       for job in news { line(.job(.init(headRev: shop.headRev, job: job))) }
     }
+  }
+  /// Somebody else takes a record back. The phone hears of it only on the line.
+  private func takeBack(_ shop: ModelShop, _ id: String) {
+    saw("taken back by somebody else")
+    say("somebody takes back \(shop.work[id]!.send["name"] ?? "")")
+    line(.job(.init(headRev: shop.headRev, job: shop.undo(newNumber(), id))))
+  }
+  /// The person looks at a saved entry before the picture is there, somebody takes it back, and then the picture comes.
+  private func late() async {
+    if pictured, dice.chance(50) {
+      say("new connection, and its picture takes its time")
+      socket?.onClose?()
+      await time(picture: false)
+    }
+    // Or it is one whose answer got lost, and the phone asks about it on this connection.
+    if !fuse.dead, !pictured, !offline, !full, dice.chance(50), let shop = here, !shop.over {
+      form.another()
+      write()
+      trouble = [.answerLost]
+      await save()
+      await rest()
+      if fuse.dead { return }
+      trouble = []
+      for _ in 0...40 where shop.order.contains(where: { [.waiting, .typing].contains(shop.work[$0]!.job.state) }) { _ = shop.step(.saved) }
+      await time(picture: false)
+    }
+    guard !fuse.dead, let shop = here, let socket, socket.closed == 0, !pictured, !offline, !shop.over, let id = station.mine.map(\.id).filter({ shop.holds($0) }).randomElement(using: &dice) else { return }
+    saw("looked before the first picture")
+    say("looks before the picture, and then it is taken back")
+    await form.show(id)
+    await rest()
+    if fuse.dead { return }
+    takeBack(shop, id)
+    for _ in 0...20 where shop.work[id]!.job.state == .saved { for job in shop.step(.saved) { line(.job(.init(headRev: shop.headRev, job: job))) } }
+    // Others come after it, so a short list has no place for it.
+    if dice.chance(50) { _ = shop.undo(newNumber(), id) }
+    if dice.chance(50) { form.another() }
+    hears()
   }
   /// The line breaks. The next connection begins with a snapshot, sometimes with one from before.
   private func cut() async {
@@ -509,14 +550,14 @@ import Testing
     snapshot(shop.shot)
   }
   /// Everything that waits for a moment has its moment.
-  private func time() async {
+  private func time(picture: Bool = true) async {
     let due = timers.all.filter { !$0.cancelled && $0.seconds <= 60 }
     timers.all = timers.all.filter { !$0.cancelled && $0.seconds > 60 }
     say("time, \(due.count)")
     for timer in due where !timer.cancelled && !fuse.dead { await timer.run() }
     await rest()
     // Now and then the picture takes its time.
-    if !fuse.dead, !dice.chance(20) { hears() }
+    if picture, !fuse.dead, !dice.chance(20) { hears() }
   }
   private func ends() {
     guard let shop = here else { return }
@@ -652,7 +693,11 @@ import Testing
         if form.mayDouble, !fuse.dead {
           saw("asked before a second one")
           warned[new.name, default: 0] += 1
-          await form.typeTwice(form.shown!)
+          let known = Set(station.mine.map(\.id)), shown = form.shown!
+          async let one: Void = form.typeTwice(shown)
+          async let other: Void = form.typeTwice(shown)
+          _ = await (one, other)
+          if station.mine.count(where: { !known.contains($0.id) }) > 1 { fail("C two taps on the yes are two entries") }
         }
         if fuse.dead { return }
         if let id = form.shown, id != before, let made = station.mine.first(where: { $0.id == id }) { took(made, new) }

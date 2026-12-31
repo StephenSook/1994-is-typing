@@ -622,6 +622,8 @@ private let invitation = "abcd-1234"
       try await two.station.join(invitation, losing: Stake(never: 1))
       await two.station.setOffline(false)
     }
+    // The writes come from other tasks. On a slow computer they take their time.
+    await until { stops.lock.withLock { stops.copies.count >= 3 } }
     try await Task.sleep(for: .milliseconds(20))
     let copies = stops.lock.withLock { stops.copies }
     #expect(copies.count >= 3, "the control: this way really writes")
