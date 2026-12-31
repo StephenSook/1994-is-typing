@@ -159,15 +159,15 @@ describe('the page with its room', () => {
     expect(says()).toContain(new Date().toLocaleDateString('en', { weekday: 'long' }));
   });
 
-  it('on a phone the four strips open the shop files and the receipt, and nobody has to sit down', async () => {
+  it('on a phone the four strips open the shop files and the proof, and nobody has to sit down', async () => {
     size(390, 844);
     vi.stubGlobal('IntersectionObserver', class { private readonly see: (e: { isIntersecting: boolean }[]) => void; constructor(see: (e: { isIntersecting: boolean }[]) => void) { this.see = see; } observe() { this.see([{ isIntersecting: true }]); } disconnect() { /* nothing to stop */ } });
     try {
       await openPage();
       await waitFor(() => expect(document.querySelector('.under-room .tapes')).not.toBeNull());
       const row = () => [...document.querySelectorAll('.under-room .tapes button')].map((b) => b.textContent);
-      expect(row()).toEqual(['Shop files', 'Receipt', 'Night', 'Power']);
-      for (const [strip, title] of [['Shop files', 'Shop files'], ['Receipt', 'Proof']] as const) {
+      expect(row()).toEqual(['Shop files', 'Proof', 'Night', 'Power']);
+      for (const [strip, title] of [['Shop files', 'Shop files'], ['Proof', 'Proof']] as const) {
         fireEvent.click([...document.querySelectorAll('.under-room .tapes button')].find((b) => b.textContent === strip)!);
         fireEvent.click(within(page.getByRole('dialog', { name: title })).getByRole('button', { name: 'Close' }));
       }
