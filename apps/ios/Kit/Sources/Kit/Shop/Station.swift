@@ -88,6 +88,8 @@ public struct Found: Sendable, Equatable, Identifiable {
   /// "Take it back" and "keep mine" that are under way.
   @ObservationIgnored private var wishes: [String: Task<String, any Error>] = [:]
   @ObservationIgnored private var deleting = false
+  /// Nothing goes out while the phone is offline, or while the person deletes everything.
+  private var mayGoOut: Bool { !phone.offline && !deleting }
   /// The entry that the person looked at last. When the book changes it is asked about again.
   @ObservationIgnored private var looked: String?
   /// Entries whose news nobody was told, because a new snapshot was needed at that moment.
@@ -376,8 +378,8 @@ public struct Found: Sendable, Equatable, Identifiable {
         do { try await backend.endGuestSession(key) } catch let error as ServerError where Outcome.shopOver.contains(error.status) {
           // It was gone already, or it does not know this phone any more.
         } catch {
-          let (line, online) = (outbox, !phone.offline)
-          if link != .ended { Task { await line?.setOnline(online) } }
+          let line = outbox
+          if link != .ended { Task { await line?.setOnline(mayGoOut) } }
           throw error
         }
       }
@@ -419,8 +421,8 @@ public struct Found: Sendable, Equatable, Identifiable {
     for entry in try await storage.unsent() where mayGo(entry) { try await next.enqueue(body(entry, shop.shopId)) }
     guard next === outbox else { return }
     await reread()
-    let online = !phone.offline
-    Task { await next.setOnline(online) }
+    // Looked up when it runs. The phone can go offline before that, or everything is being deleted.
+    Task { await next.setOnline(mayGoOut) }
   }
 
   /// An entry goes to the shop it was written for. One from before there was a shop goes by itself only into the visitor's own.
@@ -582,7 +584,7 @@ public struct Found: Sendable, Equatable, Identifiable {
   public func ask(_ id: String) async throws {
     guard line[id] != nil else { return try await read(id) }
     guard let outbox, link != .ended else { throw Misuse.noShop }
-    await outbox.setOnline(!phone.offline)
+    await outbox.setOnline(mayGoOut)
   }
   /// Asks whether the shop knows this number at all. False only when the shop itself said that it does not.
   public func isThere(_ id: String) async throws -> Bool {
@@ -691,7 +693,7 @@ public struct Found: Sendable, Equatable, Identifiable {
   public func setOffline(_ offline: Bool) async {
     guard phone.offline != offline else { return }
     phone.offline = offline
-    await outbox?.setOnline(!offline)
+    await outbox?.setOnline(mayGoOut)
     if !offline, link == .lost { await again() }
   }
 
