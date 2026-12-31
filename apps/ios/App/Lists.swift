@@ -1,0 +1,135 @@
+import Kit
+import SwiftUI
+
+/// Finds a record in the shop's own file, to change it.
+struct FindView: View {
+  let form: FormModel, station: Station, done: () -> Void
+  @State private var query = ""
+  @State private var rows: [RecordRow]?
+  @State private var broken = false
+
+  var body: some View {
+    List {
+      if broken { Text(Words.didNotWork).foregroundStyle(Paint.stop) }
+      ForEach(rows ?? []) { row in
+        Button {
+          form.open(row)
+          done()
+        } label: {
+          let words = form.fields.compactMap { row.values[$0.key] }.filter { !$0.isEmpty }
+          VStack(alignment: .leading, spacing: 3) {
+            Text(words.first ?? row.key).font(.body.weight(.medium)).foregroundStyle(Paint.text)
+            if words.count > 1 { Text(words.dropFirst().prefix(2).joined(separator: ", ")).font(.subheadline).foregroundStyle(Paint.muted) }
+          }
+          .padding(.vertical, 4).frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+      }
+    }
+    .listStyle(.plain)
+    .overlay {
+      if rows?.isEmpty == true, !broken { ContentUnavailableView(Words.findNone, systemImage: "magnifyingglass") }
+      else if rows == nil, !broken { ContentUnavailableView(Words.findLabel, systemImage: "magnifyingglass") }
+    }
+    .navigationTitle(Words.find)
+    .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: Words.findLabel)
+    .autocorrectionDisabled()
+    .task(id: query) {
+      let text = query.trimmingCharacters(in: .whitespaces)
+      if text.isEmpty { (rows, broken) = (nil, false); return }
+      try? await Task.sleep(for: .milliseconds(300))
+      if Task.isCancelled { return }
+      do {
+        let found = try await station.find(form.form.id, text)
+        if !Task.isCancelled { (rows, broken) = (found, false) }
+      } catch { if !Task.isCancelled { (rows, broken) = (nil, true) } }
+    }
+  }
+}
+
+/// This phone's last entries, each with its state as it is now.
+struct EntriesView: View {
+  let form: FormModel, station: Station, done: () -> Void
+  var body: some View {
+    List(station.mine) { entry in
+      let said = station.said(entry.id), saying = Words.say(said, form.program)
+      Button {
+        done()
+        Task { await form.show(entry.id) }
+      } label: {
+        HStack(spacing: 12) {
+          VStack(alignment: .leading, spacing: 3) {
+            Text(form.fields.lazy.compactMap { entry.values[$0.key] }.first { !$0.isEmpty } ?? (entry.kind == .undo ? Words.buttonUndo : Words.another)).font(.body.weight(.medium)).foregroundStyle(Paint.text)
+            Text(said.known.map { Words.title($0.state, form.program) + ", " + $0.at.formatted(date: .omitted, time: .shortened) } ?? saying.title)
+              .font(.subheadline).foregroundStyle(said.known != nil ? Paint.muted : said.status.name == .saved ? Paint.good : said.tone == .plain ? Paint.muted : said.tone.ink)
+          }
+          Spacer(minLength: 8)
+          Text(entry.at.formatted(date: Calendar.current.isDateInToday(entry.at) ? .omitted : .abbreviated, time: .shortened)).font(.footnote).foregroundStyle(Paint.muted)
+        }
+        .padding(.vertical, 4).contentShape(.rect)
+      }
+      .buttonStyle(.plain).accessibilityElement(children: .combine)
+    }
+    .listStyle(.plain)
+    .overlay { if station.mine.isEmpty { ContentUnavailableView(Words.nothingYet, systemImage: "tray", description: Text(Words.intro)) } }
+    .navigationTitle(Words.lastJobs)
+  }
+}
+
+/// The shop, the language and the way out. Signing in comes here, in the first section, once the server has it.
+struct SettingsView: View {
+  let station: Station, form: FormModel, join: () -> Void
+  @State private var asking = false
+  @State private var working = false
+  @Environment(\.dismiss) private var dismiss
+  @Environment(\.openURL) private var open
+
+  var body: some View {
+    NavigationStack {
+      List {
+        Section {
+          if let shop = station.shop {
+            LabeledContent(station.joined ? Words.shopJoined : Words.yourShop) { Text(verbatim: station.joinedMark ?? form.program.called) }
+            if let ends = moment(shop.endsAt) { LabeledContent(Words.endsAt, value: ends.formatted(date: Calendar.current.isDateInToday(ends) ? .omitted : .abbreviated, time: .shortened)) }
+          } else { Text(Words.why(station.link) ?? Words.openShopHint).foregroundStyle(Paint.muted) }
+          if station.link != .off { Button(Words.join, action: join).accessibilityIdentifier("join") }
+        }
+        Section {
+          Button { if let url = URL(string: UIApplication.openSettingsURLString) { open(url) } } label: {
+            LabeledContent(Words.language) { Text(verbatim: name) }.foregroundStyle(Paint.text)
+          }
+          NavigationLink(Words.licence) { LicenceView() }
+        }
+        Section {
+          Button(role: .destructive) { asking = true } label: { HStack { Text(Words.deleteAll).foregroundStyle(Paint.stop); if working { Spacer(); ProgressView() } } }.disabled(working)
+            .listRowSeparator(.hidden)
+            .confirmationDialog(Words.deleteAsk, isPresented: $asking, titleVisibility: .visible) {
+              Button(Words.deleteAll, role: .destructive) {
+                working = true
+                Task {
+                  await form.deleteEverything()
+                  working = false
+                  if form.trouble == nil { dismiss() }
+                }
+              }
+            }
+          Text(Words.deleteHint).font(.subheadline).foregroundStyle(Paint.muted)
+          if form.trouble != nil { Text(Words.didNotWork).foregroundStyle(Paint.stop) }
+        }
+      }
+      .navigationTitle(Words.settings).navigationBarTitleDisplayMode(.inline)
+      .toolbar { ToolbarItem(placement: .cancellationAction) { Button { dismiss() } label: { Label(Words.buttonClose, systemImage: "xmark") }.accessibilityIdentifier("close") } }
+    }
+  }
+  private var name: String {
+    let code = Bundle.main.preferredLocalizations.first ?? "en"
+    return Locale(identifier: code).localizedString(forIdentifier: code) ?? code
+  }
+}
+
+struct LicenceView: View {
+  var body: some View {
+    ScrollView { Text(verbatim: OldType.licence).font(.footnote.monospaced()).environment(\.layoutDirection, .leftToRight).padding(20).frame(maxWidth: .infinity, alignment: .leading) }
+      .navigationTitle("Spleen").navigationBarTitleDisplayMode(.inline)
+  }
+}
