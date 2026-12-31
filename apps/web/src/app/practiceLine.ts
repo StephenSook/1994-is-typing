@@ -3,6 +3,7 @@
 import type { Form } from '@1994/contract';
 import { clearPractice, openPractice, whyNot, type Practice } from '../local';
 import { forPractice } from '../local/sccv';
+import { openTricks } from '../local/tricks';
 import { initial, receive } from '../phone/store';
 import type { Mine, Session } from '../session';
 import type { Line, NowStore } from './now';
@@ -21,6 +22,7 @@ export async function openPracticeLine({ session, now, form: whole, newBook, onG
   // Another tab began a new book, or this one was asleep and heard nothing of it. Then the answers here are about a book that is gone.
   const look = () => { if (document.visibilityState === 'visible') void practice?.check(); };
   const heard = ({ key }: StorageEvent) => { if (key?.endsWith(`:${BOOK}`)) void practice?.check(); };
+  const tricks = openTricks({ meddle: (id, hand) => practice?.meddle(id, hand), cut });
   const stopLooking = () => { document.removeEventListener('visibilitychange', look); window.removeEventListener('storage', heard); };
   try {
     if (newBook) { await clear(); session.empty(); session.keepSetting(BOOK, crypto.randomUUID()); now.set({ mine: [] }); }
@@ -29,6 +31,7 @@ export async function openPracticeLine({ session, now, form: whole, newBook, onG
       onEvent(event) {
         const page = receive(now.get().page ?? initial(event.shopId), event, Date.now());
         now.set({ ...withPage(now.get(), page, form), shopId: event.shopId, ...(practice && { stored: practice.stored() }) });
+        tricks.hears(event);
       },
     });
   } catch (error) {
@@ -38,7 +41,13 @@ export async function openPracticeLine({ session, now, form: whole, newBook, onG
   document.addEventListener('visibilitychange', look);
   window.addEventListener('storage', heard);
 
+  async function cut() {
+    now.set({ cut: 'asked' });
+    try { await book.cut(); now.set({ cut: 'ready' }); } catch (error) { now.set({ cut: 'failed' }); throw error; }
+  }
   async function send(entry: Mine) {
+    // The example of the page goes in by itself. A trick is only for what the visitor sends.
+    if (!entry.sample) tricks.sends(entry.id);
     try {
       const { problem } = await book.save(entry.send, entry.id);
       // The page checks the same rules before. This is the second wall, and it says no without typing.
@@ -60,10 +69,7 @@ export async function openPracticeLine({ session, now, form: whole, newBook, onG
   for (const entry of session.waiting()) await send(entry);
   return {
     send, ask: cannot, look: book.look, close() { stopLooking(); book.close(); }, files: book.files,
-    async cut() {
-      now.set({ cut: 'asked' });
-      try { await book.cut(); now.set({ cut: 'ready' }); } catch (error) { now.set({ cut: 'failed' }); throw error; }
-    },
+    cut, tricks: tricks.face,
     takeKeyboard: cannot, find: cannot, previewUndo: cannot, undo: cannot, restore: cannot, keepMine: cannot,
     giveKeyboard: () => undefined, press: () => undefined, again: () => undefined, read: async () => true,
   };
