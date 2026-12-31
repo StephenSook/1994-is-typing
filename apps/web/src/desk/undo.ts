@@ -24,7 +24,8 @@ export function canUndo(now: Pick<Now, 'mine' | 'page' | 'answers'>, jobId: stri
 }
 
 export function answered(preview: UndoPreview | undefined, head: number, clock: number): Undo {
-  if (!preview) return { at: 'none' };
+  // One that names nothing cannot be said yes to.
+  if (!preview?.gone.length) return { at: 'none' };
   // A preview that is over the moment it comes means that this clock is wrong. Then only the shop can judge its end.
   return still({ at: 'shown', preview, timed: Date.parse(preview.endsAt) > clock }, head, clock);
 }

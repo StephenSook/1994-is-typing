@@ -5,7 +5,7 @@ import { savedBetween } from '../../src/desk/history/heard';
 import { done, id, now, page, sent } from './facts';
 
 const at = Date.parse('2026-12-31T12:00:00Z');
-const preview = { previewId: id(900), targetJobId: id(2), expectedHead: 4, gone: [], laterJobs: 2, endsAt: new Date(at + 60000).toISOString() };
+const preview = { previewId: id(900), targetJobId: id(2), expectedHead: 4, gone: [{ file: 'CVBCLIEN.DBF', rowNumber: 23, key: '901', before: null, after: { name: 'SAMPLE' }, beforeBytes: null, afterBytes: null }], laterJobs: 2, endsAt: new Date(at + 60000).toISOString() };
 
 describe('an old preview is never used', () => {
   const shown = answered(preview, 4, at);
@@ -23,6 +23,7 @@ describe('an old preview is never used', () => {
     expect(still(late, 5, at)).toMatchObject({ at: 'over' });
   });
   it('no answer is no preview', () => { expect(answered(undefined, 4, at)).toEqual({ at: 'none' }); });
+  it('one that names nothing cannot be said yes to', () => { expect(answered({ ...preview, gone: [] }, 4, at)).toEqual({ at: 'none' }); });
 });
 
 it('only an added entry of this browser that is in the book can be taken back', () => {
