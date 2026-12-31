@@ -19,6 +19,14 @@ def load(p):
     return json.loads(p.read_text("utf8")) if p.exists() else None
 
 
+KINDS = {"the box": "a box", "the save key": "a key", "a question": "a question", "the letter table": "the letters", "the way to a record": "a way through the menus"}
+
+
+def kind_of(about):
+    """What a question is about, in our own words. The text of the report never goes on."""
+    return next((kind for start, kind in KINDS.items() if about.startswith(start)), "something else")
+
+
 def numbers(run):
     r = load(pathlib.Path(run["folder"]) / "report.json") if run["folder"] else None
     if r is None:
@@ -28,7 +36,7 @@ def numbers(run):
     u, g = r["understood"], r["given"]
     return dict(published=r["published"], why=run["why"], saved=count("test"), unseen=count("unseen"), badRecord=None if not bad else "saved, and that is wrong" if bad[0]["saved"] else "refused or flagged",
                 boxes=dict(found=len(r["boxes"]), withColumn=sum(bool(b["column"]) for b in r["boxes"]), leftAlone=len(r["leftAlone"])),
-                understood=u and dict(bytes=u["bytes"], of=u["of"], unknown=[[x["at"], x["len"]] for x in u["unknown"]]), copies=r["copies"], seconds=r["seconds"], asks=r["ask"] and r["ask"]["about"],
+                understood=u and dict(bytes=u["bytes"], of=u["of"], unknown=[[x["at"], x["len"]] for x in u["unknown"]]), copies=r["copies"], seconds=r["seconds"], asks=r["ask"] and kind_of(r["ask"]["about"]),
                 givenByPerson=dict(keysToTheForm=len(g["start"]) + len(g["menu"]), keysToShowARecord=len(g["show"]), answers=len(g["answers"]), names=g["names"], layout=g.get("layout", False), texts=len(g.get("texts", []))),
                 answerFilesStaged=r["staged"]["answerFiles"])
 

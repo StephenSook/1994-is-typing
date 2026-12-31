@@ -6,6 +6,7 @@ import copy, hashlib, io, json, pathlib, stat, sys, tempfile, unittest
 from contextlib import redirect_stdout
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import results
 import share
 from learn import as_file, digest
 
@@ -95,6 +96,9 @@ class Share(unittest.TestCase):
         ask.write_text(json.dumps(said))
         self.assertTrue(self.share(change)[0])
         self.assertFalse(self.share(lambda f, m: f["fields"][0].update(label="Client names"))[0], "another text means asking again")
+
+    def test_results_name_only_the_kind_of_a_question(self):
+        self.assertEqual([results.kind_of(x) for x in ("the box silva", "a question of the program", "Silva Ana")], ["a box", "a question", "something else"])
 
     def test_other_bytes_than_the_tested_ones(self):
         twice = lambda: (self.private / "form.json").write_text((self.private / "form.json").read_text().replace('"name": "Customers"', '"name": "Silva",\n "name": "Customers"'))
