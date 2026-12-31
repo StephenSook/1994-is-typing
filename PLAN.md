@@ -141,7 +141,7 @@ Each one answers a question we'd otherwise guess. Results go in `docs/spikes/<id
 | 2c | Kill it at 11 points. Is anything lost or doubled? | `spikes/2c/` | Claude, **Deem** reads it | 🟡 | 2a, 2f | 0 lost, 0 doubled, 10 kills at each point | Started Wed Dec 30, 11:08 PM EST. |
 | 2d | Does our script work on a program it never saw? | `spikes/2d/` | Claude | ⬜ | 2a | One record saved with start-up keys only | By Sun Jan 3. The first result is kept forever |
 | 2e | Do the access rules hold on the live Data API? | `spikes/2e/` | Claude with **Deem** | 🟡 | 1 | Every table and function, for every role, refuses what it should. A guest works with sign-in off | Own schema, never `migrations/` Started Wed Dec 30, 11:08 PM EST. |
-| 2f | Do the save rules hold in every order of events? | `spec/` | Claude, **Deem** reads it | ⬜ | n/a | Designs A, B and C fail with a trace. E passes | TLA+ |
+| 2f | Do the save rules hold in every order of events? | `spec/` | Claude, **Deem** reads it | ✅ | n/a | Designs A, B and C fail with a trace. E passes | TLA+ Done Wed Dec 30, 11:08 PM EST: A, B, C and D fail with a trace, E passes. docs/spikes/2f.md. |
 | 2g | Does one checker give the same answer in both places? | `spikes/2g/`, `crates/` | Claude | ⬜ | 3 | Same answer native and as WebAssembly on every saved file | Needed before the first live save |
 | 2h | Can we catch what the old program prints? | `spikes/2h/` | Claude | 🟡 | 2a | One real bill's text in a file, from a normal print | If not, the printed bill is cut Started Wed Dec 30, 11:08 PM EST. |
 
