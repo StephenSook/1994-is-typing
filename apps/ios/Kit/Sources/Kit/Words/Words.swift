@@ -248,6 +248,8 @@ public enum Words {
   public static var full: String { String(localized: "full", table: "Words", bundle: .module) }
   /// Hidden on screen ({count})
   public static func hidden(count: Int) -> String { String(localized: "hidden \(count)", table: "Words", bundle: .module) }
+  /// How do you know?
+  public static var howKnow: String { String(localized: "howKnow", table: "Words", bundle: .module) }
   /// Ready
   public static var idle: String { String(localized: "idle", table: "Words", bundle: .module) }
   /// If the phone is lost, this is lost too.
