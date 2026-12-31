@@ -11,7 +11,7 @@ import { Bones } from './Bones';
 import { handOver } from './download';
 import { isEmpty } from './entry';
 import { Guard } from './Guard';
-import { boxNow, practising, settled, type NowStore } from './now';
+import { boxNow, practising, savedBy, settled, type NowStore } from './now';
 import { inWords } from './programs';
 import { customer, sccv } from './programs/sccv';
 import { useLine, type Connect, type Practise } from './useLine';
@@ -71,7 +71,7 @@ export function App({ session, store, connect, practise, words, onWords, forgott
   const runs = now.link === 'open' && machineOf(now) === 'on';
   const ready = !inBrowser && runs;
   // As the phone says it: another entry only when nothing of the last one is open. After a refusal the words are still needed.
-  const done = phone.job && (phone.sample ? settled(phone.job) : phone.job.state === 'saved' || phone.job.state === 'undone');
+  const done = phone.job && (phone.sample ? settled(phone.job) : !!savedBy(now, phone.job) || phone.job.state === 'undone');
   const act: DeskActs = {
     practise: phone.practise,
     forget: { run: () => void phone.forget(), unsent },

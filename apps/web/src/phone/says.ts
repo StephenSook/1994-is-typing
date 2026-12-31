@@ -41,7 +41,7 @@ export const foundRight = ({ asked, found }: Box) => asked !== undefined && foun
 export const newRows = ({ rowsBefore, rowsAfter }: ReceiptView) => (rowsBefore === undefined || rowsAfter === undefined ? undefined : rowsAfter - rowsBefore);
 
 /** Saved is said only over a receipt that agrees with it: the same letters in the file and on the screen, and no row too many or too few. */
-function agrees(receipt: ReceiptView): boolean {
+export function agrees(receipt: ReceiptView): boolean {
   const { kind, fields, hidden } = receipt;
   if (kind !== 'add' && kind !== 'edit') return true;
   // What a role may not see is left out, and says nothing against it.

@@ -207,7 +207,9 @@ it('N opens another entry only when the last one is settled, and never throws aw
     await user.keyboard('n');
     expect(empty(), state).toBe(false);
   }
-  await hear(job(id, 'saved', { receipt: receiptFor(id, mine().send) }));
+  // The recorded screen shows other words than this entry, so its receipt gets its own.
+  const receipt = receiptFor(id, session.mine()[0]!.send);
+  await hear(job(id, 'saved', { receipt: { ...receipt, fields: receipt.fields.map((f) => ({ ...f, shown: f.asked })) } }));
   expect(await inMenu()).toBe(true);
   await user.keyboard('n');
   expect(heading()).toBeSeen();

@@ -148,9 +148,11 @@ it('a saved entry keeps its ticks after a new start of the old computer, from it
   // A new connection begins with a snapshot. It names no boxes, and an entry that is not saved has no tick from nowhere.
   await hear(snapshot([{ id: ID, kind: 'add', state: 'checking', stateVersion: 4 }]));
   expect(ticks()).toBe(0);
+  // One box is wrong in the file, so the phone says "Could not tell", and then no box has a tick.
   await hear(snapshot([{ id: ID, kind: 'add', state: 'saved', stateVersion: 5, receipt: { ...receipt, rev: 1, fields: receipt.fields.map((f) => (f.key === 'city' ? { ...f, found: 'RECIF' } : f)) } }]));
-  expect(ticks()).toBe(receipt.fields.length - 1);
-  expect(container.querySelector('[data-field="city"] .tick')).toBeNull();
+  expect(ticks()).toBe(0);
+  await hear(snapshot([{ id: ID, kind: 'add', state: 'saved', stateVersion: 6, receipt: { ...receipt, rev: 1 } }]));
+  expect(ticks()).toBe(receipt.fields.length);
 });
 
 it('Saved shows one new row, and the checks of its receipt behind one tap', async () => {

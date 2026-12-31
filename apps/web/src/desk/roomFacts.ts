@@ -1,6 +1,6 @@
 // What the room shows, from the one store and nothing else: no receipt, no paper. No machine, no light.
 import type { ReceiptView } from '@1994/contract';
-import type { Now } from '../app/now';
+import { savedBy, type Now } from '../app/now';
 import type { ProgramNamed } from '../app/programs';
 import { typedBytes } from '../look/crt/state';
 import type { Disk, RoomState } from '../look/room';
@@ -12,9 +12,8 @@ import type { MachineState } from './types';
 /** The spike holds this many. A longer line does not make it higher. */
 const SPIKE = 8;
 
-/** Only receipts of the place that this page shows now. */
-const receipts = ({ page, phone }: Now): ReceiptView[] =>
-  [...(page?.jobs.values() ?? [])].flatMap((job) => (job.state === 'saved' && job.receipt && job.receipt.place === phone.mode ? [job.receipt] : []));
+/** Only receipts that stand behind a Saved of the place that this page shows now. */
+const receipts = (now: Now): ReceiptView[] => [...(now.page?.jobs.values() ?? [])].flatMap((job) => savedBy(now, job) ?? []);
 
 const IN_LINE = new Set(['waiting', 'typing', 'checking']);
 /** One slip for each entry in the line. It leaves when its entry is done, and an entry that is only on this phone has none. */
