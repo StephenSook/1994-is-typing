@@ -12,7 +12,7 @@ const FIRST = Number(process.env.WHOLE_SEED ?? 1);
 const RUNS = Number(process.env.WHOLE_RUNS ?? 200);
 const words = await loadWords('en');
 /** What has to happen in some of the stories. */
-const OFTEN = ['status saved', 'status waiting_on_phone', 'status refreshing', 'status unsure', 'status conflict', 'status refused', 'wrong receipt', 'job edit saved', 'a late answer', 'two tabs', 'all pages died', 'phoneFull', 'practiceClosed', 'asked about two'];
+const OFTEN = ['status saved', 'status waiting_on_phone', 'status refreshing', 'status unsure', 'status conflict', 'status refused', 'wrong receipt', 'job edit saved', 'a late answer', 'two tabs', 'all pages died', 'phoneFull', 'practiceClosed', 'asked about two', 'asked about old words', 'one page stays'];
 let leave: () => void;
 
 beforeAll(() => {

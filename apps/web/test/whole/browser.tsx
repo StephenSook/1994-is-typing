@@ -26,6 +26,8 @@ class Wire {
   pipe: Word[] = [];
   seq = 0;
   open = true;
+  /** It began with an old picture. The machine tells the newer one when it has caught up. */
+  behind = false;
   constructor(readonly shop: Shop) {}
   send(text: string) {
     if (!this.open || this.shop.over) return;
@@ -166,7 +168,8 @@ export function browser(by: Chance, words: Said, { lasting = true } = {}) {
         if (tab.dead) return;
         tab.socket = this;
         // A machine that is behind can still say something old first.
-        this.pipe.push(world.faults && shop.old.length && by.luck(20) ? by.of(shop.old) : shop.picture());
+        this.behind = world.faults && !!shop.old.length && by.luck(20);
+        this.pipe.push(this.behind ? by.of(shop.old) : shop.picture());
       }
     }
     Object.assign(tab, { session, now });
