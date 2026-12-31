@@ -293,3 +293,35 @@ it('a page opened in a hidden tab waits, and a short look away keeps its socket'
   expect(sockets).toHaveLength(1);
   client.close();
 });
+
+it.each([
+  ['the door says to come back in 30 days', { source: 'wait', retryAfterSeconds: 30 * 86400 }, 0],
+  ['the key is good for 30 days', { ...aws, endsAt: new Date(end + 30 * 86400000).toISOString() }, 1],
+] as const)('no wait is longer than an hour, because a browser takes a very long one for none: %s', async (_name, answer, sockets) => {
+  const { client, timers, door, now, sockets: open } = setup(answer);
+  await client.ready;
+  expect(open).toHaveLength(sockets);
+  const HOUR = 3600000;
+  for (let hour = 0; hour < 30; hour++) {
+    expect(Math.max(...timers.map((t) => t.ms))).toBeLessThanOrEqual(HOUR);
+    now.mockReturnValue(now() + HOUR);
+    await timers.filter((t) => t.ms === HOUR).at(-1)!.run();
+    expect(door).toHaveBeenCalledOnce();
+  }
+  // When the time has come it does ask.
+  now.mockReturnValue(now() + 31 * 86400000);
+  await timers.filter((t) => t.ms === HOUR).at(-1)!.run();
+  expect(door).toHaveBeenCalledTimes(2);
+  client.close();
+});
+it('a message above 1 MB is not read', async () => {
+  const { client, sockets } = setup();
+  await client.ready;
+  const parse = vi.spyOn(JSON, 'parse');
+  sockets[0]!.message({ ...snapshot, more: 'x'.repeat(1024 * 1024) });
+  expect(parse).not.toHaveBeenCalled();
+  expect([client.badMessages, client.page.needSnapshot]).toEqual([1, true]);
+  sockets[0]!.message(snapshot);
+  expect(client.page.needSnapshot).toBe(false);
+  client.close();
+});

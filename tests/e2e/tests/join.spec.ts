@@ -58,7 +58,9 @@ test('it says what is left behind, and an entry of the shop before stays here', 
   await shop.afterExample();
   await shop.set({ database: 'off' });
   await shop.person('Left, Ann');
+  const tried = page.waitForResponse((r) => r.url().includes('add_job') && r.status() === 503);
   await shop.save.click();
+  await tried;
   await expect(shop.answer).not.toContainText('Saved');
   const token = (await shop.act('invite')).invitation!;
   await page.goto(`/join#${token}`);
@@ -78,7 +80,8 @@ test('it says what is left behind, and an entry of the shop before stays here', 
   expect([jobs, records]).toEqual([[], []]);
   await shop.button('More').click();
   await page.locator('.last button').filter({ hasText: 'Left, Ann' }).click();
-  await expect(shop.answer).toContainText('Not typed in');
+  // It was sent once and no answer came, so nobody can say that the shop before does not have it.
+  await expect(shop.answer).toContainText('Could not tell');
   await expect(shop.answer).toContainText('This browser has left that shop.');
 });
 
