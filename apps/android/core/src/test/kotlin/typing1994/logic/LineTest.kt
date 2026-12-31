@@ -8,6 +8,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
@@ -105,6 +106,22 @@ class LineTest {
         runCurrent()
         assertEquals(listOf(entry().id), sentIds())
         assertEquals(0, second.news.value.waiting)
+    }
+
+    @Test fun `one entry is never counted as two on its way into the line`() = runTest {
+        server()
+        val line = line()
+        line.look()
+        runCurrent()
+        val counts = mutableSetOf<Int>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { line.news.collect { counts += it.waiting } }
+        line.setOnline(false)
+        line.post(entry())
+        runCurrent()
+        assertEquals(1, line.news.value.waiting)
+        line.setOnline(true)
+        runCurrent()
+        assertEquals(setOf(0, 1), counts)
     }
 
     @Test fun `the work in the background sends what waits without a socket`() = runTest {

@@ -150,8 +150,10 @@ class Line(
     private fun <T> T.ifStill(asked: Int): T { if (asked != life) throw CancellationException("Another shop, or none"); return this }
 
     private fun answered(job: JobInSnapshot) = state.update { it.copy(answers = it.answers + (job.id to job)) }
+    /** The entry that goes from the waiting list into the line now. For a moment it is in both, and it is still one entry. */
+    private var moving: String? = null
     private fun counted(inOutbox: Int) {
-        val all = session.waiting()
+        val all = session.waiting().filter { it.id != moving }
         val here = session.last()?.shopId
         val n = inOutbox + all.size
         state.update { it.copy(waiting = n, unsent = inOutbox + all.count { e -> e.shopId != null && e.shopId == here }, phone = it.phone.copy(waiting = n), mine = session.mine()) }
@@ -242,10 +244,13 @@ class Line(
         val here = checkNotNull(shop).shopId
         for (entry in session.waiting()) {
             if (entry.shopId != null && entry.shopId != here) continue
-            line.keep(bodyOf(entry, here, session.deviceId))
-            Unit.ifStill(asked)
-            session.remember(entry.copy(shopId = here))
-            session.sent(entry.id)
+            try {
+                moving = entry.id
+                line.keep(bodyOf(entry, here, session.deviceId))
+                Unit.ifStill(asked)
+                session.remember(entry.copy(shopId = here))
+                session.sent(entry.id)
+            } finally { moving = null }
             counted(line.count())
             Unit.ifStill(asked)
         }
