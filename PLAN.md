@@ -136,7 +136,7 @@ Each one answers a question we'd otherwise guess. Results go in `docs/spikes/<id
 
 | # | Question | File(s) | Owner | Status | Deps | Accept | Notes |
 |---|---|---|---|---|---|---|---|
-| 2a | Can we read the old screen and type from outside the emulator? | `spikes/2a/` | Claude | ⬜ | n/a | Text right on three programs, 50 paced keys, 0 lost | Backup: xdotool |
+| 2a | Can we read the old screen and type from outside the emulator? | `spikes/2a/` | Claude | 🟡 | n/a | Text right on three programs, 50 paced keys, 0 lost | Backup: xdotool Started Wed Dec 30, 11:08 PM EST. |
 | 2b | Does the machine work on AWS: wake, sleep, stop, age limit? | `spikes/2b/` | Claude, **Deem** reads it | ⬜ | 1 | Wake under 3 s in 19 of 20, same screen, next key works | Backup: Fargate |
 | 2c | Kill it at 11 points. Is anything lost or doubled? | `spikes/2c/` | Claude, **Deem** reads it | ⬜ | 2a, 2f | 0 lost, 0 doubled, 10 kills at each point |  |
 | 2d | Does our script work on a program it never saw? | `spikes/2d/` | Claude | ⬜ | 2a | One record saved with start-up keys only | By Sun Jan 3. The first result is kept forever |
