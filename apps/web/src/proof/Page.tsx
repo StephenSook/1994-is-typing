@@ -116,7 +116,7 @@ export function Page({ numbers, save }: { numbers: Numbers; save: Save }) {
       <header>
         <p><a href="/">1994 Is Typing</a></p>
         <h1>Does it really work, and how do you know?</h1>
-        <p className="lead">In the tests on this page, yes. Follow one name from the form, through the old program, into the program's own file. Only when it is found there may the phone say Saved. <a href="#h-limits">What does not work yet</a> is here too.</p>
+        <p className="lead">In the tests on this page, yes. Follow one name from the form, through the old program, into the program's own file. Only when it is found there may the phone say Saved. <a href="#h-limits">What does not work yet</a> is here too. <a href="/learn/">Watch it learn a program</a>.</p>
       </header>
       <main>
         <Drawing save={save} numbers={numbers} />

@@ -1,0 +1,175 @@
+/* /learn: the old computers stand on the shop's desk, the file lies under them, and the phone beside them fills up.
+   Yellow means one thing only, as on /proof: a word on its way from the old program to the form. */
+@import '../look/tokens.css';
+
+:root {
+  --marker: #ffe23d;
+  --marker-ink: #1c1e1b;
+  --known: #fff6bd;
+  --known-ink: #12263f;
+  --grey: #dfe3e3;
+  --grey-ink: #5a6672;
+}
+[data-lamp='off'] { color-scheme: dark; --known: #3c3a17; --known-ink: #f6efb4; --grey: #21343a; --grey-ink: #93aeab; }
+
+*, *::before, *::after { box-sizing: border-box; }
+html { background: var(--paper); -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: var(--weight-body) 1rem/1.5 var(--font-phone); }
+h1, h2, h3, p, ul, ol, dl, dd, figure { margin: 0; padding: 0; }
+ul, ol { list-style: none; }
+h1, h2, h3 { font-weight: var(--weight-strong); text-wrap: balance; }
+h2 { font-size: 1.125rem; line-height: 1.35; }
+a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 0.2em; }
+a:hover { text-decoration-thickness: 2px; }
+:is(a, button):focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+button { font: inherit; color: inherit; }
+
+.top, main { max-width: 86rem; margin: 0 auto; padding-inline: var(--s-4); }
+.top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 var(--s-4); padding-block: var(--s-2); }
+.top a { display: inline-block; padding: var(--s-3) 0; }
+.draft { align-self: center; color: var(--ink-soft); font-size: var(--size-label); }
+
+main { position: relative; display: grid; gap: var(--s-4); padding-block-end: var(--s-7); }
+main > * { min-width: 0; }
+h1 { font: 400 clamp(2.5rem, 1.6rem + 3.6vw, 4.25rem)/0.92 var(--font-desk); letter-spacing: 0.005em; }
+.intro { display: grid; gap: var(--s-3); }
+.intro p { max-width: 52rem; font-size: 1.0625rem; }
+
+/* What is true now, and the one button. */
+.state { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: var(--s-2) var(--s-4); }
+.badge { font: 400 1.5rem/1.1 var(--font-desk); color: var(--warn); }
+.badge[data-good] { color: var(--good); }
+.state button { min-width: 7rem; min-height: var(--touch); padding: 0 var(--s-4); border: 2px solid var(--line); background: var(--paper); font-weight: var(--weight-strong); cursor: pointer; box-shadow: 3px 3px 0 var(--shadow); }
+.state button:active { transform: translate(1px, 1px); box-shadow: 2px 2px 0 var(--shadow); }
+.state button[aria-disabled='true'] { color: var(--ink-soft); cursor: default; }
+.state { scroll-margin-block-start: var(--s-3); }
+.now { grid-column: 1 / -1; min-height: 3em; }
+@media (max-width: 47.99rem) {
+  .top a { padding: var(--s-2) 0; }
+  main { gap: var(--s-3); }
+  .intro { gap: var(--s-2); }
+  .intro p { font-size: 1rem; line-height: 1.4; }
+  h1 { font-size: 2.375rem; }
+  .badge { font-size: 1.25rem; }
+  .now { line-height: 1.4; min-height: 2.8em; font-size: var(--size-label); }
+}
+
+/* The desk with the old computers. */
+.desk { padding: var(--s-3) max(calc((100% - 44 * 8px) / 2), 0px) var(--s-2); margin-inline: calc(-1 * var(--s-4)); background: var(--desk) radial-gradient(var(--desk-dot) 1px, transparent 1.5px) 0 0 / 6px 6px; color: var(--desk-ink); }
+.copies { display: grid; gap: var(--s-3); grid-template-columns: minmax(0, 1fr); }
+.copy, .kept { min-width: 0; background: var(--paper); color: var(--ink); border: 2px solid var(--line); box-shadow: var(--hard-shadow) var(--hard-shadow) 0 var(--shadow); }
+.copy > p { overflow: hidden; padding: 0.25rem 0.5rem; font-size: var(--size-label); line-height: 1.25rem; white-space: nowrap; text-overflow: ellipsis; }
+.copy b { margin-inline-start: 0.35em; padding: 0 0.3em; background: var(--marker); color: var(--marker-ink); font-weight: var(--weight-strong); }
+.copy[data-idle] .glass { filter: brightness(0.5); }
+.glass { position: relative; overflow: hidden; background: var(--crt-black); direction: ltr; }
+.glass > i { position: absolute; left: 0; top: 0; height: 16px; outline: 2px solid var(--marker); pointer-events: none; }
+.kept { max-width: calc(80 * 8px + 4px); }
+.kept figcaption { min-height: 2.75rem; padding: 0.25rem 0.5rem; font-size: var(--size-label); }
+.practice { padding: var(--s-2) var(--s-1) 0; font-size: var(--size-small); }
+
+/* The file: one place for each byte. */
+.file { display: grid; gap: var(--s-2); align-content: start; }
+.bytes { display: grid; grid-template-columns: repeat(auto-fill, minmax(0.8125rem, 1fr)); gap: 2px 0; min-height: calc(7 * 1.5rem + 12px); align-content: start; }
+.bytes span { height: 1.5rem; overflow: hidden; background: var(--grey); color: var(--grey-ink); font: 400 1.25rem/1.5rem var(--font-desk); text-align: center; white-space: pre; }
+.bytes [data-own] { background: var(--head); color: var(--ink-soft); }
+.bytes [data-box] { background: var(--known); color: var(--known-ink); }
+.bytes [data-first] { box-shadow: inset 2px 0 0 var(--line); }
+.bytes [data-lit] { background: var(--marker); color: var(--marker-ink); }
+.legend { display: flex; flex-wrap: wrap; gap: 0 var(--s-4); min-height: 5.75rem; font-size: var(--size-label); color: var(--ink-soft); align-content: start; }
+.legend b { color: var(--ink); font-weight: var(--weight-strong); }
+.legend [data-key]::before { content: ''; display: inline-block; width: 0.75rem; height: 0.75rem; margin-inline-end: 0.4rem; background: var(--grey); outline: 1px solid var(--ink-soft); }
+.legend [data-key='own']::before { background: var(--head); }
+
+/* The phone: new, white and quiet, by night too. */
+.phone { color-scheme: light; align-self: start; padding: var(--s-4); background: var(--phone-ground); color: var(--phone-text); border-radius: 1.5rem; outline: 1px solid var(--field-line); }
+.phone h2 { margin-block-end: var(--s-3); }
+.phone ul { display: grid; gap: var(--s-2); min-height: calc(11 * 3.25rem + 10 * var(--s-2)); align-content: start; }
+.phone .none { position: absolute; color: var(--phone-muted); }
+.phone li button {
+  display: grid; grid-template-columns: 1fr auto; gap: 0 var(--s-2); width: 100%; height: 3.25rem; align-content: center; align-items: baseline;
+  padding: 0 var(--s-3); border: 1px dashed var(--field-line); border-radius: var(--radius-phone); background: transparent; text-align: start; cursor: pointer;
+}
+.phone li button:disabled { color: var(--phone-muted); cursor: default; }
+.phone li button > * { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+/* The program's own words run from left to right, but stand on the side where the reader starts. */
+.phone li button > :is(span, b) { justify-self: start; max-width: 100%; }
+.phone li span { font-size: var(--size-small); line-height: 1.25rem; color: var(--phone-muted); }
+.phone li small { font-size: var(--size-small); line-height: 1.25rem; color: var(--phone-muted); text-align: end; }
+.phone li b { grid-row: 2; grid-column: 1 / -1; font-weight: var(--weight-strong); line-height: 1.375rem; }
+.phone [data-known] { border-style: solid; background: var(--phone-card); }
+.phone [aria-pressed='true'] { background: var(--marker); border-color: var(--phone-text); }
+.phone [aria-pressed='true'] > * { color: var(--marker-ink); }
+.phone button:focus-visible { outline-color: var(--focus); }
+.tests { display: grid; gap: var(--s-1); margin-block-start: var(--s-4); padding-block-start: var(--s-3); border-block-start: 1px solid var(--field-line); font-size: var(--size-label); color: var(--phone-muted); }
+.tests > div { display: flex; justify-content: space-between; gap: var(--s-3); }
+.tests dd { flex: none; font-weight: var(--weight-strong); font-variant-numeric: tabular-nums; }
+.tests [data-full] dd { color: var(--ok); }
+.tests[data-on] { color: var(--phone-text); }
+.question { align-self: start; display: grid; gap: var(--s-3); padding: var(--s-4); border: 2px solid var(--line); box-shadow: var(--hard-shadow) var(--hard-shadow) 0 var(--shadow); }
+.question .old { padding: var(--s-2) var(--s-3); background: #000; color: #fff; font: 400 1.375rem/1.4 var(--font-desk); }
+.answers { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.answers button { flex: 1 1 7rem; max-width: 12rem; min-height: var(--touch); padding: 0 var(--s-3); border: 0; border-radius: var(--radius-phone); background: var(--action); color: var(--action-ink); font-weight: var(--weight-strong); cursor: pointer; }
+
+/* The word on its way. */
+.chip { position: absolute; z-index: 5; left: 0; top: 0; padding: 0.1rem 0.45rem; background: var(--marker); color: var(--marker-ink); font: 400 1.5rem/1.3 var(--font-desk); white-space: nowrap; pointer-events: none; box-shadow: 2px 2px 0 var(--shadow); }
+@keyframes lit { 0%, 60% { background: var(--marker); color: var(--marker-ink); } }
+.bytes [data-found] { animation: lit 2.6s; }
+.phone [data-found]:not([aria-pressed='true']) { animation: land 3.4s; }
+.phone [data-found] b { animation: arrive 0.9s; }
+/* The box on the phone fills at the moment the flying word gets there. */
+@keyframes land { 0%, 25% { background: var(--phone-card); } 26%, 70% { background: var(--marker); } }
+@keyframes arrive { 0%, 94% { opacity: 0; } }
+
+.given { display: grid; gap: var(--s-3); padding-block-start: var(--s-5); }
+.given dl { display: grid; gap: var(--s-3); }
+.given dt { font-size: var(--size-label); color: var(--ink-soft); }
+.given dd { display: flex; flex-wrap: wrap; gap: var(--s-1) var(--s-3); }
+.given :is(code, kbd) { font: 400 1.375rem/1.3 var(--font-desk); }
+.given kbd { padding: 0 0.5rem; border: 2px solid var(--line); }
+
+/* All programs, each with the same room. */
+.others { padding-block-start: var(--s-5); }
+.others > p { max-width: 38rem; margin-block: var(--s-2) var(--s-4); }
+/* The rows of one card stand level with the rows of its neighbours, so the results can be compared. */
+.others ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: 0 var(--s-4); }
+.others li { display: grid; grid-row: span 6; grid-template-rows: subgrid; align-content: start; row-gap: var(--s-2); margin-block-end: var(--s-5); padding-block-start: var(--s-3); border-block-start: 2px solid var(--line); font-size: var(--size-label); }
+.others h3 { font-size: 1.0625rem; line-height: 1.3; }
+.others h3 bdi { display: inline-block; padding-block: 0.15rem; }
+.where, .hand { color: var(--ink-soft); }
+.hand { text-wrap: balance; }
+.verdict { font: 400 1.375rem/1.1 var(--font-desk); }
+[data-learned='true'] .verdict { color: var(--good); }
+[data-learned='false'] .verdict { color: var(--warn); }
+.amount > i { display: block; height: 0.875rem; margin-block-end: var(--s-1); background: var(--grey); }
+.amount > i > i { display: block; height: 100%; background: var(--ink); }
+.others dl { display: grid; gap: var(--s-1); }
+.others dl > div { display: flex; justify-content: space-between; gap: var(--s-3); }
+.others dd { flex: none; font-weight: var(--weight-strong); }
+
+@media (min-width: 48rem) {
+  .top, main { padding-inline: var(--s-5); }
+  .desk { margin-inline: 0; padding: var(--s-4) var(--s-4) var(--s-2); }
+  .copies { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-4); }
+  .state { grid-template-columns: auto 1fr auto; }
+  .now { grid-column: 2; grid-row: 1; display: grid; align-content: center; min-height: 3em; }
+  .legend { min-height: 3rem; }
+  .state button { grid-column: 3; grid-row: 1; }
+  .bytes { grid-template-columns: repeat(auto-fill, minmax(1rem, 1fr)); min-height: calc(4 * 2rem + 6px); }
+  .bytes span { height: 2rem; font-size: 1.5rem; line-height: 2rem; }
+  .phone ul { grid-template-columns: 1fr 1fr; min-height: calc(6 * 3.25rem + 5 * var(--s-2)); }
+  .given dl { grid-template-columns: repeat(3, 1fr); }
+}
+@media (min-width: 70rem) {
+  main { grid-template-columns: minmax(0, 1fr) 22rem; grid-template-rows: auto auto auto auto 1fr; column-gap: var(--s-5); }
+  .intro, .state, .given, .others { grid-column: 1 / -1; }
+  .desk, .file, .question { grid-column: 1; }
+  .phone { grid-column: 2; grid-row: 3 / 6; }
+  .phone ul { grid-template-columns: 1fr; min-height: calc(11 * 3.25rem + 10 * var(--s-2)); }
+  .copies[data-n='6'] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (prefers-reduced-motion: reduce) { .bytes [data-found], .phone [data-found]:not([aria-pressed='true']), .phone [data-found] b { animation: none; } }
+@media (forced-colors: active) {
+  .bytes [data-lit], .copy b { forced-color-adjust: none; }
+  .phone [aria-pressed='true'] { outline: 3px solid; }
+}
