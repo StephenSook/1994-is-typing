@@ -1,4 +1,5 @@
 """Follow a map word for word on the real program. run_map.py <id> <book folder> <out folder> [measure]
+With "repo" for the book folder it starts from the program and the clean book of this repo.
 
 This knows nothing about any program: all it has is manifest.json, form.json and map.json. If it can add a record, see
 it again on the screen and find it in the file, the map is right. It writes the book after the save to <out folder>.
@@ -219,6 +220,10 @@ if __name__ == "__main__":
         from people import check_digits
 
         values["cpf"] = values["cpf"][:9] + check_digits(values["cpf"][:9])
+    if book == "repo":
+        from shops import whole
+
+        book = whole(name)
     t = Typist(f"/m/{name}", book)
     try:
         t.open_form(measure=sys.argv[4:] == ["measure"])
