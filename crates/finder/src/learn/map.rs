@@ -148,6 +148,13 @@ pub struct Built {
     pub problems: Vec<String>,
 }
 
+/// How many letters the box takes. A column of letters or digits can be shorter than the box. A number that is stored as bytes has a
+/// width that says nothing about letters: four bytes hold 58.35.
+pub fn limit(slots: usize, kind: &str, len: usize) -> u16 {
+    let letters = matches!(kind, "C" | "N" | "F" | "D" | "L" | "M" | "text" | "text-nul" | "digits");
+    (if letters { slots.min(len) } else { slots }) as u16
+}
+
 pub fn build(seen: Seen, before: &Files, afters: &[Files]) -> Result<Built, String> {
     let table = text::Table::by_name(&seen.table).ok_or("no such letter table")?;
     let data =
@@ -174,7 +181,7 @@ pub fn build(seen: Seen, before: &Files, afters: &[Files]) -> Result<Built, Stri
             at: b.at,
             column: b.column.clone(),
             required: b.required,
-            max_bytes: if date.is_some() { b.at.2.into() } else { slots.min(c.len as usize) as u16 },
+            max_bytes: if date.is_some() { b.at.2.into() } else { limit(slots, &c.kind, c.len as usize) },
             letters: if b.capitals { Letters::Capitals } else { Letters::AsTyped },
             read_back: if mask.is_some() { ReadBack::Masked } else { ReadBack::Trimmed },
             date,

@@ -238,3 +238,10 @@ fn a_given_layout_is_read_and_nothing_else() {
     let got = evidence::tables(&files, "cp437");
     assert_eq!((got.len(), got[0].rows[0].values["N"].as_str()), (1, "7"));
 }
+
+#[test]
+fn a_number_in_bytes_does_not_shorten_its_box() {
+    assert_eq!(finder::learn::map::limit(7, "i32-le", 4), 7);
+    assert_eq!(finder::learn::map::limit(7, "digits", 5), 5);
+    assert_eq!(finder::learn::map::limit(30, "C", 20), 20);
+}
