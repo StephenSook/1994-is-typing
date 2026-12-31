@@ -324,8 +324,13 @@ None yet.
     - One addition: a value that the rule of its box cannot show, like a birthday in another century, is never guessed. Its key is left out of `values` and stands in `unread: [key]`. The list is only there when it is not empty. An add or an edit from the phone never has it, because the check refuses those
     - Hidden fields are in `values` too, because only the server gets this answer. Take them out before the `hash` and put them in `record_private` (point 4)
     - `records(meta, bytes)` in `crates/web`: `meta` is as for `read_book`, plus `map`. It gives `[{formId, key, values}]` for every live record of the form's file, in the order of the file, with `unread` as above
-- [ ] **Q5, for row 17:** the first `preview_undo` answers `null`, because a machine has to make the preview first. Needs **Stephen**, by Thu Jan 7
+- [x] **Q5, for row 17:** the first `preview_undo` answers `null`, because a machine has to make the preview first. Answered below, Dec 31
   - **Deem, Dec 31:** the web, the iPhone and the Android app read a `null` there as an error (`apps/web/src/phone/backend.ts`, `previewUndo`). Can all three ring `/wake` without a job number after a `null`, and ask again every 2 seconds until the preview is there? The bell counts an asked preview as work, so it starts a machine that is asleep. A preview that cannot be made answers 409 `cannot_rebuild`
+  - **Stephen, Dec 31: yes, all three.** In work on our side: the web, the iPhone and the Android app. Nothing changes for you, it follows what `lane/checker` does now. The rule is in `docs/plan/CONTRACT.md`, under the table of who may do what
+    - After a `null` the phone rings `/wake` without a job number, asks again every 2 seconds, and rings again every 10 seconds, in case the bell was not heard or the machine stopped
+    - While it waits, the person reads "This takes a moment." and can say no. After 2 minutes it stops and says that nothing was changed. A new tap goes on with the same preview, because yours counts for 10 minutes
+    - We read the word in `details` of the 409, so please keep those words. `book_moved` is asked again with the new head, `cannot_rebuild` and `changed_later` say that this entry cannot be undone
+    - Found on the way: our three pages also offered Undo on an edit, which `why_no_undo` rightly refuses. We take that button away
 - [x] **Q2:** Which hours can each of you not work before Jan 13? Both answered, Dec 31
   - **Deem:** off the evening of Dec 31 and on Jan 1, busy on weekdays in the day, free otherwise
   - **Stephen:** no hours blocked. Works on it every day, also after our side is done, so ask any time
