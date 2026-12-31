@@ -10,8 +10,7 @@ export { shopClock, usShop, stateZones, type Shop } from './zones';
 
 /** What the cat says. It is the same in every language, and nobody has to hear it read out. */
 export const purr = 'prrr';
-/** The name of this place. It is the same in every language. */
-export const brand = '1994 Is Typing';
+export { brand } from './brand';
 
 const preference = 'phone.language';
 

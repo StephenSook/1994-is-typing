@@ -98,6 +98,10 @@ test('a computer that says nothing is not waited for, and the practice copy is o
   await expect(start).toHaveCount(0);
   await expect(start).toBeVisible({ timeout: 10000 });
   await expect(page.locator('.old').first()).toContainText('The old computer does not answer.');
+  // On the old desk the line under the glass does not say the opposite.
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await expect(page.getByText('Starting the old computer')).toHaveCount(0);
+  await page.setViewportSize({ width: 390, height: 844 });
   // It is still asked. When it speaks after all, the offer goes and the real thing is there.
   await shop.set({ silent: false });
   await expect(shop.answer).toContainText('Saved', { timeout: 20000 });

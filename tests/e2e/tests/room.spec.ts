@@ -106,6 +106,27 @@ for (const [name, prepare] of [
   });
 }
 
+test('sitting down goes from the room to the desk without a dark moment between them', async ({ page, shop }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/');
+  await expect(shop.answer).toContainText('Saved');
+  const seen = await page.evaluate(() => new Promise<{ colour: number; windows: number }[]>((done) => {
+    document.querySelector<HTMLButtonElement>('button[data-tape="sit"]')!.click();
+    const out: { colour: number; windows: number }[] = [];
+    const start = performance.now();
+    const look = () => {
+      const [desk, office] = [document.querySelector('.desk[data-from-room]'), document.querySelector('.office')];
+      if (desk && office) out.push({ colour: Number(getComputedStyle(desk, '::before').opacity), windows: Number(getComputedStyle(office).opacity) });
+      if (performance.now() - start < 900) requestAnimationFrame(look); else done(out);
+    };
+    look();
+  }));
+  expect(seen.length).toBeGreaterThan(5);
+  // The windows only come when the colour of the desk already covers the room.
+  for (const { colour, windows } of seen) if (windows > 0.02) expect(colour).toBeGreaterThan(0.95);
+  expect(seen.at(-1)).toEqual({ colour: 1, windows: 1 });
+});
+
 test('a full cloud offers the real program in this browser', async ({ page, shop }) => {
   test.setTimeout(60000);
   await shop.set({ door: 'full' });

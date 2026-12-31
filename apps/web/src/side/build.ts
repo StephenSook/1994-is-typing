@@ -2,12 +2,13 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { Plugin, UserConfig } from 'vite';
-import { wordsFor } from '../words';
-import { en } from '../words/en';
+import { en, type Key } from '../words/en.ts';
+import type { Said } from '../words/use';
 import { Card } from './Card.tsx';
 import { Lost } from './Lost.tsx';
 
-const words = wordsFor({ lang: 'en', words: en, checked: null, doubts: [] });
+// The reader's own words come with the script. Before that it is plain English, and none of these lines has a number in it.
+const words = { t: (key: Key) => en[key] } as unknown as Said;
 const BEFORE_SCRIPTS: Record<string, () => string> = {
   '%LOST%': () => renderToStaticMarkup(createElement(Lost, { words })),
   '%EMPTY%': () => renderToStaticMarkup(createElement(Card, { words })),

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
-import { PixelPicture } from '../look/desktop/PixelPicture';
-import { brand } from '../words';
+import { PixelPicture } from '../look/desktop/PixelPicture.tsx';
+import { brand } from '../words/brand.ts';
 import type { Said } from '../words/use';
 
 /** The one window of a small page: a wrong address, or an invitation. */

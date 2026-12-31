@@ -41,14 +41,14 @@ export function Join({ words, invitation, session, ask, onIn }: Props) {
   const busy = step === 'joining';
   const unsent = session.unsent();
   return say(
-    step === 'again' ? t('didNotWork') : t('joinAsk'),
+    step === 'again' ? t('didNotWork') : t('invitedAsk'),
     <>
       {session.shop() && <p>{t('joinLeaves')}</p>}
       <p>{t('joinGoes')}</p>
       {unsent > 0 && <p className="side-unsent">{t('forgetUnsent', { count: unsent })}. {t('joinStays')}</p>}
     </>,
     <>
-      <button type="button" className="side-main" disabled={busy} onClick={() => void join()}>{t(busy ? 'joining' : step === 'again' ? 'buttonRetry' : 'buttonJoin')}</button>
+      <button type="button" className="side-main" disabled={busy} onClick={() => void join()}>{t(busy ? 'joining' : step === 'again' ? 'buttonRetry' : 'invitedJoin')}</button>
       {!busy && home}
     </>,
   );
