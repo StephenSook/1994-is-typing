@@ -28,7 +28,7 @@ export function Proof({ receipt, fields, sent }: { receipt: ReceiptView; fields:
                 <li key={f.key}>
                   <strong>{fields.find((x) => x.key === f.key)?.label ?? f.key}</strong>
                   <dl>
-                    {sent[f.key] !== undefined && <div><dt>{t('sent')}</dt><dd><bdi>{f.asked}</bdi></dd></div>}
+                    {Object.hasOwn(sent, f.key) && <div><dt>{t('sent')}</dt><dd><bdi>{f.asked}</bdi></dd></div>}
                     <div data-ok={f.notSeenOnScreen || shownRight(f, fields)}><dt>{t('shown')}</dt><dd><bdi>{f.shown}</bdi></dd></div>
                     <div data-ok={foundRight(f)}><dt>{t('found')}</dt><dd><bdi>{f.found}</bdi></dd></div>
                   </dl>

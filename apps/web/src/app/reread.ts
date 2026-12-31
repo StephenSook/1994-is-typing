@@ -11,7 +11,7 @@ export function reread(draft: Draft, now: RecordRow | undefined, at: number): Dr
   // It is gone, or another record is open by now. The shop says so when it is saved.
   if (!now || now.key !== old?.key) return draft;
   if (now.rowVersion <= old.rowVersion) return { ...draft, at };
-  const of = (values: Draft['values'], key: string) => values[key] ?? '';
+  const of = (values: Draft['values'], key: string) => (Object.hasOwn(values, key) ? values[key]! : '');
   const other = Object.keys({ ...old.values, ...now.values }).filter((k) => of(old.values, k) !== of(now.values, k));
   const own = other.filter((k) => ![of(old.values, k), of(now.values, k)].includes(of(draft.values, k)));
   const both = [...new Set([...clash, ...own])];

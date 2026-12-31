@@ -44,7 +44,7 @@ export function isFor({ kind, place, fields }: ReceiptView, send: Vals, boxes: B
     return said?.asked !== undefined && !twice && (said.asked === value || (place === 'practice' && bare(key, said.asked, boxes) === bare(key, value, boxes))) && proves(said, boxes);
   };
   // In a new record a box that the person saw and left empty stays empty, whoever says so.
-  const extra = (f: Box) => kind === 'add' && !(f.key in send) && [f.asked, f.found, f.shown].some((text) => text && bare(f.key, text, boxes)) && !boxes.find((b) => b.key === f.key)?.hiddenFor.includes('guest');
+  const extra = (f: Box) => kind === 'add' && !Object.hasOwn(send, f.key) && [f.asked, f.found, f.shown].some((text) => text && bare(f.key, text, boxes)) && !boxes.find((b) => b.key === f.key)?.hiddenFor.includes('guest');
   return Object.entries(send).every(([key, value]) => same(key, value)) && !fields.some(extra);
 }
 

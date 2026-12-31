@@ -5,6 +5,7 @@ import type { ReceiptView, Vals } from '@1994/contract';
 import cases from '../../../../packages/contract/stories/receipts.json';
 import '../look/see';
 import { customer } from '../../src/app/programs/sccv';
+import { isFor } from '../../src/phone/match';
 import { Proof } from '../../src/phone/view/Proof';
 import { loadWords } from '../../src/words';
 import { WordsContext } from '../../src/words/use';
@@ -20,4 +21,19 @@ it('a box that the machine filled by itself does not say that the phone sent it'
   const label = (key: string) => customer.fields.find((f) => f.key === key)!.label;
   expect(says).toHaveLength(7);
   expect(Object.fromEntries(says)).toMatchObject({ [label('name')]: three, [label('group')]: three, [label('code')]: three.slice(1) });
+});
+
+it('a box whose name every object of the language knows is a box like the others', () => {
+  const { sent, job } = cases.find((c) => c.name === 'a box that nobody is asked for is filled')!;
+  const send = sent.values as unknown as Vals;
+  const receipt = job.receipt as ReceiptView;
+  for (const key of ['constructor', 'toString']) {
+    const more: ReceiptView = { ...receipt, fields: [...receipt.fields, { key, asked: 'X', shown: 'X', found: 'X' }] };
+    expect(isFor(more, send), `${key}: the person left it empty`).toBe(false);
+    const { unmount } = render(<WordsContext value={words}><Proof receipt={more} fields={customer.fields} sent={send} /></WordsContext>);
+    fireEvent.click(page.getByRole('button', { expanded: false }));
+    expect(within(page.getAllByRole('listitem').at(-1)!).queryAllByRole('term').map((dt) => dt.textContent)).toEqual([words.t('shown'), words.t('found')]);
+    unmount();
+  }
+  expect(isFor(receipt, send)).toBe(true);
 });
