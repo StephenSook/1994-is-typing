@@ -27,14 +27,14 @@ class Guess(unittest.TestCase):
 
 
 class Pages(unittest.TestCase):
-    def walk(self, places, no=lambda at: None, writes=0):
+    def walk(self, places, no=lambda at: None, writes=0, last="nothing", gone=False):
         """The boxes of a form, in the order that the cursor visits them. `no`: what the gate says. `writes`: after so many boxes a file changes."""
         w, left = Walk(), [list(p) for p in places]
         w.known = {tuple(p): dict(value="", whose="kept", how="") for p in places}
-        w.gone = lambda c: False
-        here = lambda: ("box", dict(here=left[0])) if left else ("nothing", dict(here=None))
+        w.gone = lambda c: gone and not left
+        here = lambda: ("box", dict(here=left[0], label=None)) if left else (last, dict(here=[10, 13, 1]))
         blank = dict(cells="20" * 2000, colours="07" * 2000, changes=0, rows=25, cursor=[0, 0])
-        c = types.SimpleNamespace(f=blank, keys=[], idle=[], form=None, new_words=lambda b: None, look=lambda before=None: dict(here=left[0]), press=lambda *a, **k: left.pop(0), where=lambda *a: here())
+        c = types.SimpleNamespace(f=blank, keys=[], idle=[], form=None, new_words=lambda b: None, look=lambda before=None: dict(here=left[0] if left else [10, 13, 1]), press=lambda *a, **k: left.pop(0), where=lambda *a: here())
         c.opened, c.asked, c.changed = [], [], lambda: bool(writes) and len(places) - len(left) >= writes
         c.begin = lambda at: setattr(c, "wrote", c.changed())
 
@@ -44,7 +44,11 @@ class Pages(unittest.TestCase):
                 raise no(at)
 
         c.prove = prove
+        if last == "window":  # the last box is new, and a menu in the colours of a window comes after it
+            new = w.known.pop(tuple(places[-1]))
+            w.one_box = lambda c, at, label, seen: (left.pop(0), (dict(new, at=at), "window"))[1]
         trail, why = w.run(c)
+        self.known = w.known
         self.assertEqual([list(a) for a in c.asked[: len(trail)]], [list(t["at"]) for t in trail], "every box had to prove itself")
         return [t["at"] for t in trail], why
 
@@ -54,6 +58,12 @@ class Pages(unittest.TestCase):
         no = lambda at: one.Ended("it waited there before") if at == self.MENU else None
         self.assertEqual(self.walk([(4, 0, 14), (6, 0, 14), self.MENU], no, writes=2), ([(4, 0, 14), (6, 0, 14)], "a file changed"))
         self.assertEqual(self.walk([(4, 0, 14), (6, 0, 14), self.MENU], no), ([(4, 0, 14), (6, 0, 14)], "the form is over"))
+
+    def test_the_last_box_is_kept_when_a_menu_comes_after_the_save(self):
+        for gone in (False, True):
+            places = [(4, 0, 14), (6, 0, 14), (8, 0, 2)]
+            self.assertEqual(self.walk(places, writes=3, last="window", gone=gone), (places, "a file changed"))
+            self.assertIn((8, 0, 2), self.known)
 
     def test_a_place_that_nobody_can_prove_stops_the_walk(self):
         got, why = self.walk([(4, 0, 14), self.MENU, (6, 0, 14)], lambda at: one.Unproven("no") if at == self.MENU else None)

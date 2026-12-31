@@ -27,7 +27,7 @@ def boats():
     def cell(v, n, kind):
         if kind == "text":
             return v.encode().ljust(n)
-        return bytes([len(v)]) + v.encode().ljust(n - 1) if kind == "text-len" else v.to_bytes(n, "little")
+        return bytes([len(v)]) + v.encode().ljust(n - 1, b"\0") if kind == "text-len" else v.to_bytes(n, "little")
 
     return b"".join(cell(v, n, kind) for row in BOATS for v, (_, n, kind) in zip(row, BOAT))
 

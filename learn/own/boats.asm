@@ -125,8 +125,16 @@ pack:   push es
 .got:   mov al, cl
         stosb
         pop si
-        mov cx, 20
+        push si
+        push cx
         rep movsb
+        pop ax
+        mov cx, 20                     ; zeros behind the text. Many old programs leave old letters there, and the checker takes no such file
+        sub cx, ax
+        xor al, al
+        rep stosb
+        pop si
+        add si, 20
         dec dx
         jnz .text
         mov si, b_since
@@ -155,7 +163,12 @@ unpack: push es
         mov dx, 3
 .text:  inc si
         mov cx, 20
-        rep movsb
+.put:   lodsb
+        or al, al
+        jnz .same
+        mov al, ' '
+.same:  stosb
+        loop .put
         dec dx
         jnz .text
         mov di, b_since

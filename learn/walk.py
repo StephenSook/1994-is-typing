@@ -111,6 +111,11 @@ class Walk:
             self.known.pop(at, None)
             self.broke.setdefault(at, set()).add((whose, what))
 
+    def finished(self):
+        """The form saved right after this box, so the screen behind it is no window of the box. The box did its work."""
+        if self.maybe:
+            self.known[self.maybe[0]], self.maybe = self.maybe[1], None
+
     def gone(self, c):
         """Less than half of the words of the form are left, counted line by line: this is another screen. One long line of help that
         changes with every box is only one line."""
@@ -141,7 +146,10 @@ class Walk:
             words, keys, changes = c.new_words(before), len(c.keys), c.f["changes"]
             if what in ("box", "other", "window") and self.gone(c):
                 self.over = words
-                return trail, "a file changed" if saved or c.changed() else "the form went away"
+                if saved or c.changed():
+                    self.finished()
+                    return trail, "a file changed"
+                return trail, "the form went away"
             if what == "box" and now["here"]:
                 at = tuple(now["here"])
                 if saved or at in self.seen:
@@ -206,6 +214,7 @@ class Walk:
                 # After a save the lit line in it can be one of a menu.
                 if now["here"] and c.changed():
                     self.over = words
+                    self.finished()
                     return trail, "a file changed"
                 before = c.f
                 try:
