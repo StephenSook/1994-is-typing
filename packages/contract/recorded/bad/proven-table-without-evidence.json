@@ -1,0 +1,11 @@
+{
+  "schema": "LetterMap",
+  "why": "A proven table names its evidence",
+  "value": {
+    "table": "cp860",
+    "tableSha": "699d7324c76458276476687748713f868a66fdbabff41b2d9cca79ebe893745b",
+    "proof": "mark",
+    "order": "logical",
+    "shaped": false
+  }
+}

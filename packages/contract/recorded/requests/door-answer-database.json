@@ -1,0 +1,8 @@
+{
+  "schema": "DoorAnswer",
+  "value": {
+    "source": "starting",
+    "waitingFor": "database",
+    "retryAfterSeconds": 3
+  }
+}

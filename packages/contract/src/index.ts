@@ -3,6 +3,9 @@
 // A change here needs a yes from both of us, and its commit starts with "CONTRACT:".
 import { z } from 'zod';
 
+/** Goes up with every change that an open page or an installed app cannot read. */
+export const CONTRACT_VERSION = 1;
+
 // ---------- small pieces ----------
 
 const Int = z.number().int();
@@ -12,10 +15,12 @@ const Uuid = z.uuid();
 const Sha = z.string().regex(/^[0-9a-f]{64}$/, 'a sha-256 in lower-case hex');
 const Hex = z.string().regex(/^([0-9a-f]{2})*$/, 'bytes as lower-case hex');
 const Base64 = z.base64();
-const Vals = z.record(z.string(), z.string());
+/** Values by field key. An empty box is "" and is never left out. Nothing here is trimmed or changed on the way. */
+const Vals = z.record(z.string().min(1).max(80), z.string().max(2000)).refine((v) => Object.keys(v).length <= 64, 'too many fields');
 export type Vals = z.infer<typeof Vals>;
 
-export const JobState = z.enum(['waiting', 'typing', 'checking', 'saved', 'refused', 'conflict', 'unsure', 'set_aside', 'undone']);
+/** dropped = it left the line before its turn, so nothing was typed. */
+export const JobState = z.enum(['waiting', 'typing', 'checking', 'saved', 'refused', 'conflict', 'unsure', 'set_aside', 'undone', 'dropped']);
 export type JobState = z.infer<typeof JobState>;
 /** States where the line is held by this job. */
 export const ACTIVE_STATES = ['typing', 'checking'] as const satisfies readonly JobState[];
@@ -36,7 +41,7 @@ export const LetterMap = z.strictObject({
   evidenceId: z.string().optional(),
   order: z.enum(['logical', 'visual']),
   shaped: z.boolean(),
-});
+}).refine((m) => m.proof === 'none' || !!m.evidenceId, 'a proven table names its evidence');
 export type LetterMap = z.infer<typeof LetterMap>;
 
 /** Three maps, because a program can type, show and store letters differently. Only provenLetters may be typed. */
@@ -115,7 +120,7 @@ export const NamedKey = z.enum([
 ]);
 export type NamedKey = z.infer<typeof NamedKey>;
 /** One named key, or text typed letter by letter through the program's own letter table. */
-export const Key = z.union([z.strictObject({ key: NamedKey }), z.strictObject({ text: z.string().min(1) })]);
+export const Key = z.union([z.strictObject({ key: NamedKey }), z.strictObject({ text: z.string().min(1).max(80) })]);
 export type Key = z.infer<typeof Key>;
 /** waitFor: words that must be on the screen before the key goes in. */
 export const KeyStep = z.strictObject({ press: Key, waitFor: z.string().optional() });
@@ -145,7 +150,7 @@ export const FormMap = z.strictObject({
   maskedCells: z.array(z.tuple([Count, Count, Int.min(1)])),
   file: z.string().min(1),
   keyColumn: z.string().min(1),
-  openRow: z.strictObject({ by: z.enum(['key', 'column', 'last']), column: z.string().optional(), keys: z.array(KeyStep).min(1) }),
+  openRow: z.strictObject({ by: z.enum(['key', 'column', 'last']), column: z.string().min(1).optional(), keys: z.array(KeyStep).min(1) }).refine((o) => o.by !== 'column' || !!o.column, 'which column'),
   sideChanges: z.array(SideChange),
   text: TextRule,
   dangerKeys: z.array(z.strictObject({ label: z.string(), press: Key })),
@@ -235,15 +240,15 @@ export type JobKind = z.infer<typeof JobKind>;
 
 // ---------- receipts ----------
 
-const seen = { jobId: Uuid, shopId: Uuid, rev: Int.min(1), parentRev: Count, sha: Sha, ms: Count, otherFilesChanged: z.array(z.string()) };
+const seen = { jobId: Uuid, shopId: Uuid, place: Place, rev: Int.min(1), parentRev: Count, sha: Sha, ms: Count, otherFilesChanged: z.array(z.string()) };
 const typed = {
   file: z.string().min(1),
   changedRowKey: z.string().min(1),
   fileRowKey: z.string().min(1),
   screenRowKey: z.string().min(1),
-  asked: Vals,
-  screenReadback: Vals,
-  found: Vals,
+  asked: Vals, // as the file must hold it: capitals, pattern and letters already applied and approved
+  screenReadback: Vals, // what the reopened screen showed, with the box's readBack rule taken off
+  found: Vals, // what the file holds, without the spaces that fill the column
   askedBytes: z.record(z.string(), Hex),
   foundBytes: z.record(z.string(), Hex),
   notSeenOnScreen: z.array(z.string()), // fields with a character the old screen hides
@@ -254,7 +259,7 @@ const typed = {
 
 type TypedPart = {
   kind: 'add' | 'edit'; changedRowKey: string; fileRowKey: string; screenRowKey: string; rowsBefore: number; rowsAfter: number;
-  asked: Vals; screenReadback: Vals; found: Vals; askedBytes: Vals; foundBytes: Vals;
+  asked: Vals; screenReadback: Vals; found: Vals; askedBytes: Vals; foundBytes: Vals; notSeenOnScreen: string[];
 };
 type Issue = { message: string; path: (string | number)[] };
 
@@ -266,10 +271,13 @@ export function receiptProblems(r: TypedPart): Issue[] {
   if (keys.length === 0) out.push({ message: 'nothing was asked', path: ['asked'] });
   for (const part of ['screenReadback', 'found', 'askedBytes', 'foundBytes'] as const) {
     const have = Object.keys(r[part]);
-    for (const k of keys) if (!(k in r[part])) out.push({ message: 'a field is missing', path: [part, k] });
-    for (const k of have) if (!(k in r.asked)) out.push({ message: 'a field nobody asked for', path: [part, k] });
+    for (const k of keys) if (!Object.hasOwn(r[part], k)) out.push({ message: 'a field is missing', path: [part, k] });
+    for (const k of have) if (!Object.hasOwn(r.asked, k)) out.push({ message: 'a field nobody asked for', path: [part, k] });
   }
+  for (const k of r.notSeenOnScreen) if (!Object.hasOwn(r.asked, k)) out.push({ message: 'a field nobody asked for', path: ['notSeenOnScreen'] });
   for (const k of keys) {
+    if (r.screenReadback[k] !== undefined && r.screenReadback[k] !== r.asked[k] && !r.notSeenOnScreen.includes(k)) out.push({ message: 'the screen shows something else', path: ['screenReadback', k] });
+    if (r.asked[k] !== '' && r.askedBytes[k] === '') out.push({ message: 'a value without its bytes', path: ['askedBytes', k] });
     if (r.found[k] !== undefined && r.found[k] !== r.asked[k]) out.push({ message: 'the file holds something else', path: ['found', k] });
     if (r.foundBytes[k] !== undefined && r.foundBytes[k] !== r.askedBytes[k]) out.push({ message: 'the bytes are not the same', path: ['foundBytes', k] });
   }
@@ -308,9 +316,10 @@ export const ReceiptDraft = z.discriminatedUnion('kind', [
 });
 export type ReceiptDraft = z.infer<typeof ReceiptDraft>;
 
-/** What a visitor may see. Never used as proof. */
+/** What a visitor may see. Never used as proof. place says where it was typed: a practice receipt is never called saved. */
 export const ReceiptView = z.strictObject({
   jobId: Uuid,
+  place: Place,
   kind: JobKind,
   rev: Int.min(1),
   device: z.string(),
@@ -323,7 +332,8 @@ export const ReceiptView = z.strictObject({
 });
 export type ReceiptView = z.infer<typeof ReceiptView>;
 
-export const RecordRow = z.strictObject({ formId: Id, key: z.string().min(1), rowVersion: Int.min(1), hash: Sha, values: Vals, copy: Sha });
+/** One record as it stands in the head book. rev = the revision that last changed it. */
+export const RecordRow = z.strictObject({ rev: Int.min(1), formId: Id, key: z.string().min(1), rowVersion: Int.min(1), hash: Sha, values: Vals, copy: Sha });
 export type RecordRow = z.infer<typeof RecordRow>;
 
 // ---------- the socket ----------
@@ -331,7 +341,7 @@ export type RecordRow = z.infer<typeof RecordRow>;
 const wire = { shopId: Uuid, fence: Int.min(1), seq: Int.min(1) };
 const Power = z.enum(['on', 'stop_asked', 'stopped', 'starting']);
 export type Power = z.infer<typeof Power>;
-const Cursor = z.tuple([Count, Count]);
+const Cursor = z.tuple([Count.max(49), Count.max(79)]); // row, column, both from 0
 export const Rows = z.union([z.literal(25), z.literal(43), z.literal(50)]);
 export type Rows = z.infer<typeof Rows>;
 
@@ -355,13 +365,17 @@ const other = { reason: z.string().optional(), receipt: ReceiptView.optional() }
 const JobEvent = z.discriminatedUnion('state', [
   z.strictObject({ ...jobEvent, state: z.literal('saved'), receipt: ReceiptView }),
   z.strictObject({ ...jobEvent, state: z.literal('waiting'), queuePosition: Count }),
-  z.strictObject({ ...jobEvent, state: z.enum(['typing', 'checking', 'refused', 'conflict', 'unsure', 'set_aside', 'undone']), ...other }),
+  z.strictObject({ ...jobEvent, state: z.enum(['typing', 'checking', 'refused', 'conflict', 'unsure', 'set_aside', 'undone', 'dropped']), ...other }),
 ]);
 
 const FullScreen = z.strictObject({ ...wire, t: z.literal('screen'), full: z.literal(true), frame: Int.min(1), rows: Rows, cols: z.literal(80), cells: Base64, colours: Base64, cursor: Cursor, table: z.string().min(1) });
 const PartScreen = z.strictObject({ ...wire, t: z.literal('screen'), full: z.literal(false), frame: Int.min(1), baseFrame: Int.min(1), changed: z.array(z.strictObject({ row: Count.max(49), cells: Base64, colours: Base64 })), cursor: Cursor });
 
-/** Everything the machine tells a page. seq counts per connection. A gap asks for a new snapshot. An older fence is ignored. */
+/**
+ * Everything the machine tells a page. seq counts per connection. A gap asks for a new snapshot. An older fence is ignored.
+ * After every snapshot the machine sends one full screen, one keyboard event, and the box events of the running job so far.
+ * screen and bytes go only to a page whose Door says it sees everything.
+ */
 export const LiveEvent = z.union([
   z.strictObject({ ...wire, t: z.literal('snapshot'), headRev: Count, eventNo: Count, power: Power, paused: z.boolean(), jobs: z.array(JobInSnapshot) }),
   FullScreen,
@@ -377,6 +391,8 @@ export const LiveEvent = z.union([
   z.strictObject({ ...wire, t: z.literal('keyboard'), holder: z.literal('person'), mine: z.literal(true), jobId: Uuid, lease: Int.min(1), until: z.iso.datetime() }),
   z.strictObject({ ...wire, t: z.literal('line'), paused: z.boolean(), reason: z.string().optional() }),
 ]).superRefine((e, ctx) => {
+  const saved = e.t === 'snapshot' ? e.jobs : e.t === 'job' ? [e] : [];
+  if ('headRev' in e) for (const j of saved) if (j.receipt && j.receipt.rev > e.headRev) ctx.addIssue({ code: 'custom', message: 'a receipt from after the head', path: ['headRev'] });
   if (e.t !== 'screen') return;
   // one letter and one colour byte for each cell
   const bytes = (b64: string) => (b64.length / 4) * 3 - (b64.endsWith('==') ? 2 : b64.endsWith('=') ? 1 : 0);
@@ -390,25 +406,27 @@ export const LiveEvent = z.union([
 export type LiveEvent = z.infer<typeof LiveEvent>;
 
 export const ClientMessage = z.discriminatedUnion('t', [
-  z.strictObject({ t: z.literal('look') }), // a job is waiting
+  z.strictObject({ t: z.literal('look') }), // a job is waiting, or the keyboard was asked for in the database
+  z.strictObject({ t: z.literal('need_snapshot') }), // after a gap in seq
   z.strictObject({ t: z.literal('need_full_screen') }),
-  z.strictObject({ t: z.literal('take_keyboard'), requestId: Uuid }),
   z.strictObject({ t: z.literal('give_keyboard'), jobId: Uuid, lease: Int.min(1) }),
-  z.strictObject({ t: z.literal('press'), jobId: Uuid, lease: Int.min(1), press: Key }),
+  z.strictObject({ t: z.literal('press'), jobId: Uuid, lease: Int.min(1), n: Int.min(1), press: Key }), // n counts the presses of this lease, so a repeated message types once
   z.strictObject({ t: z.literal('learn'), programId: Id }),
 ]);
 export type ClientMessage = z.infer<typeof ClientMessage>;
 
 // ---------- the Gatekeeper ----------
 
-export const DoorRequest = z.strictObject({ shopId: Uuid, guestCredential: z.string().min(20).max(200).optional() });
+export const DoorRequest = z.strictObject({ contract: Int.min(1), shopId: Uuid, guestCredential: z.string().min(20).max(200).optional() });
 export type DoorRequest = z.infer<typeof DoorRequest>;
-/** 200 aws, 202 starting or wait, 503 practice. */
+/** 200 aws or old_pc, 202 starting or wait, 426 old_app, 503 practice. A shop that is not yours answers 404, the same as no shop. */
 export const DoorAnswer = z.discriminatedUnion('source', [
-  z.strictObject({ source: z.literal('aws'), url: z.url({ protocol: /^wss$/ }), token: z.string().min(1), port: z.literal(8080), endsAt: z.iso.datetime() }),
-  z.strictObject({ source: z.literal('starting'), reservationId: Uuid, retryAfterSeconds: Int.min(1) }),
+  z.strictObject({ source: z.literal('aws'), url: z.url({ protocol: /^wss$/ }), token: z.string().min(1), port: z.literal(8080), sees: z.enum(['everything', 'no_screen']), endsAt: z.iso.datetime() }),
+  z.strictObject({ source: z.literal('starting'), waitingFor: z.enum(['database', 'machine']), retryAfterSeconds: Int.min(1) }),
   z.strictObject({ source: z.literal('wait'), retryAfterSeconds: Int.min(1) }), // a real shop: its jobs stay in line
   z.strictObject({ source: z.literal('practice'), reason: z.enum(['full', 'off']) }), // guests only
+  z.strictObject({ source: z.literal('old_pc') }), // this shop types on its own old computer
+  z.strictObject({ source: z.literal('old_app') }), // the page or app is too old: ask the person to update
 ]);
 export type DoorAnswer = z.infer<typeof DoorAnswer>;
 export type Door = Extract<DoorAnswer, { source: 'aws' }>;
@@ -418,10 +436,12 @@ export const CutRequest = z.strictObject({ shopId: Uuid, when: z.enum(['now', 't
 export type CutRequest = z.infer<typeof CutRequest>;
 export const CutAnswer = z.strictObject({ cutId: Uuid });
 export type CutAnswer = z.infer<typeof CutAnswer>;
-export const CutStatus = z.strictObject({ cutId: Uuid, state: z.enum(['asked', 'stopped', 'starting', 'ready']) });
+export const CutStatus = z.strictObject({ cutId: Uuid, state: z.enum(['asked', 'stopped', 'starting', 'ready', 'failed']) });
 export type CutStatus = z.infer<typeof CutStatus>;
 export const WakeRequest = z.strictObject({ shopId: Uuid, jobId: Uuid.optional(), guestCredential: z.string().min(20).max(200).optional() });
 export type WakeRequest = z.infer<typeof WakeRequest>;
+export const WakeAnswer = z.strictObject({ state: z.enum(['on', 'starting', 'wait', 'off']) });
+export type WakeAnswer = z.infer<typeof WakeAnswer>;
 
 export const GuestShop = z.strictObject({ shopId: Uuid, guestCredential: z.string().min(20).max(200), endsAt: z.iso.datetime() });
 export type GuestShop = z.infer<typeof GuestShop>;
@@ -440,6 +460,9 @@ export const Diff = z.strictObject({
   rowsAfter: Count,
 });
 export type Diff = z.infer<typeof Diff>;
+/** What an undo would do, made on a trial copy. The person says yes to exactly this. */
+export const UndoPreview = z.strictObject({ previewId: Uuid, targetJobId: Uuid, expectedHead: Int.min(1), gone: z.array(RowChange), laterJobs: Count, endsAt: z.iso.datetime() });
+export type UndoPreview = z.infer<typeof UndoPreview>;
 
 export const ScreenError = z.discriminatedUnion('code', [
   z.strictObject({ code: z.literal('odd_size'), rows: Count, cols: Count }),
@@ -468,6 +491,6 @@ export type ScreenEvidence = z.infer<typeof ScreenEvidence>;
 export const SCHEMAS = {
   LetterMap, TextRule, DateRule, NumberRule, BoxRule, Field, Form, Key, KeyStep, SideChange, FormMap, FixedLayout, BookTable, ProgramManifest,
   CloudJob, PracticeJob, OldPcJob, Receipt, ReceiptDraft, ReceiptView, RecordRow, LiveEvent, ClientMessage, DoorRequest, DoorAnswer,
-  CutRequest, CutAnswer, CutStatus, WakeRequest, GuestShop, Diff, ScreenError, FileError, BadByte, BadLetter, Phase, ScreenEvidence,
+  CutRequest, CutAnswer, CutStatus, WakeRequest, WakeAnswer, GuestShop, Diff, UndoPreview, ScreenError, FileError, BadByte, BadLetter, Phase, ScreenEvidence,
 } as const;
 export type SchemaName = keyof typeof SCHEMAS;

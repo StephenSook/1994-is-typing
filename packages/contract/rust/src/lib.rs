@@ -16,7 +16,15 @@ pub use readers::*;
 use serde::de::DeserializeOwned;
 use std::collections::BTreeMap;
 
+/// Goes up with every change that an open page or an installed app cannot read.
+pub const CONTRACT_VERSION: u32 = 1;
+
+/// Values by field key. An empty box is "" and is never left out. Nothing here is trimmed or changed on the way.
 pub type Vals = BTreeMap<String, String>;
+
+pub(crate) fn vals_fit(v: &Vals) -> bool {
+    v.len() <= 64 && v.iter().all(|(k, x)| !k.is_empty() && k.chars().count() <= 80 && x.chars().count() <= 2000)
+}
 
 /// Rules that the shape of a type cannot hold. An empty list means the value is good.
 pub trait Checked {

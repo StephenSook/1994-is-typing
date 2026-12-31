@@ -5,6 +5,7 @@
     "url": "wss://machine.example.com/live",
     "token": "example-token",
     "port": 8080,
-    "endsAt": "2027-01-03T18:10:00Z"
+    "endsAt": "2027-01-03T18:10:00Z",
+    "sees": "everything"
   }
 }

@@ -1,0 +1,13 @@
+{
+  "schema": "ClientMessage",
+  "why": "80 letters at most in one press",
+  "value": {
+    "t": "press",
+    "jobId": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
+    "lease": 4,
+    "press": {
+      "text": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    },
+    "n": 1
+  }
+}

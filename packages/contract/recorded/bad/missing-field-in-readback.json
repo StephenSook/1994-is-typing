@@ -39,6 +39,7 @@
     "kind": "add",
     "rowsBefore": 22,
     "rowsAfter": 23,
-    "oldRowsSame": true
+    "oldRowsSame": true,
+    "place": "cloud"
   }
 }
