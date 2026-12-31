@@ -48,6 +48,15 @@ test.describe('printed report', () => {
   });
 });
 
+test('letters twice as large stay on the page', async ({ page }) => {
+  await page.goto('/proof/');
+  await page.evaluate(() => document.documentElement.style.setProperty('font-size', '200%', 'important'));
+  for (const width of [390, 834, 1280]) {
+    await page.setViewportSize({ width, height: 844 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), String(width)).toBeLessThanOrEqual(0);
+  }
+});
+
 test('estimate changes when a visitor fills in a volume', async ({ page }) => {
   await page.goto('/proof/');
   await page.getByText('Cost calculator', { exact: true }).and(page.locator('summary')).click();

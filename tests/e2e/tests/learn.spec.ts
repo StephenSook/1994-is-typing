@@ -103,6 +103,16 @@ test('the failed programs stand beside the others, in the same size', async ({ p
   }
 });
 
+test('letters twice as large stay on the page', async ({ page }) => {
+  await page.goto('/learn/');
+  await expect(page.locator('.state button')).toBeVisible();
+  await page.evaluate(() => document.documentElement.style.setProperty('font-size', '200%', 'important'));
+  for (const width of [390, 834, 1280]) {
+    await page.setViewportSize({ width, height: 844 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), String(width)).toBeLessThanOrEqual(0);
+  }
+});
+
 test('the page lets no text become code, and the first page loads nothing of it', () => {
   for (const dist of ['dist-e2e', 'dist-e2e-off']) {
     const read = (name: string) => readFileSync(join(repo, 'apps/web', dist, name), 'utf8');
