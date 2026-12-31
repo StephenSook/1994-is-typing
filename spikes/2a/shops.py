@@ -1,12 +1,22 @@
 """How to reach the first form of each program, and how to save it. Found by hand, one program at a time."""
-import struct, time
+import os, shutil, struct, time
 from old import Old
+
+
+def whole(program):
+    """The program as it stands in this repo, its files and its clean book in one folder. /m is the programs folder of the repo."""
+    folder = f"/tmp/whole-{program}"
+    if not os.path.isdir(folder):
+        for part in ("files", "book"):
+            shutil.copytree(f"/m/{program}/{part}", folder, dirs_exist_ok=True)
+    return folder
+
 
 PROGRAMS = {
     "sccv": dict(folder="/p/sccv-untrusted", start=["set CLIPPER=F40", "SCCV.EXE"], letters=860, conf={"keyboard_layout": "po 860"}, file="CVBCLIEN.DBF"),
     "alankar": dict(folder="/w/alankar", start=["set CLIPPER=F40", "ALANKAR.EXE"], letters=437, conf={}, file="ADDRESS.TRP"),
     "camera3": dict(folder="/p/untrusted-camera3/BIN", start=["set CLIPPER=F40", "CAM3.EXE"], letters=860, conf={"keyboard_layout": "po 860"}, file="SOCIOS.DBF"),
-    "dhpos": dict(folder="/out/dhpos-2", start=["POS.EXE"], letters=437, conf={"keyboard_layout": "us"}, file="KEYSHOP.TBL"),
+    "dhpos": dict(folder=whole("dhpos") if os.path.isdir("/m/dhpos/book") else None, start=["POS.EXE"], letters=437, conf={"keyboard_layout": "us"}, file="KEYSHOP.TBL"),
 }
 # row, column, length, column in the file. Alankar's client code and department come before these: open_form fills them.
 BOXES = {
@@ -106,7 +116,13 @@ def open_form(p, program, code="902"):
         maintenance(p, "2", "STOCK NUMBER")
         p.press("End", wait=0.4)
         p.press("Down", wait=0.3)
-        assert p.cursor() == (4, 13) and not p.box(at(program, "stock")).strip(), "not on an empty line"
+        for _ in range(20):  # it still draws
+            if p.cursor() == (4, 13) and not p.box(at(program, "stock")).strip():
+                break
+            time.sleep(0.1)
+        else:
+            p.show("not on an empty line")
+            raise AssertionError("not on an empty line")
 
 
 def save(p, program):
