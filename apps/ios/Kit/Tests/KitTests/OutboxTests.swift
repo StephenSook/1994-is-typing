@@ -253,33 +253,11 @@ import Testing
 
   // MARK: Only on the iPhone
 
-  /// A send in the background ends in the same place as one on the screen.
-  @Test func a_background_answer_is_settled_the_same_way() async throws {
-    let jobs = [job(), job()], line = try open()
-    for one in jobs { try await line.enqueue(one) }
-    let (waiting, first) = try #require(try await line.next())
-    #expect(first == jobs[0])
-    #expect(try await line.settle(waiting, Outcome(Unclear.answer("cut"), step: waiting.step)))
-    let (checking, _) = try #require(try await line.next())
-    #expect(waiting.step == .again && checking.step == .ask && checking.place == waiting.place)
-    #expect(try await line.settle(checking, Outcome(Unclear.noSuchJob, step: checking.step)) == false)
-    let (again, _) = try #require(try await line.next())
-    #expect(again.step == .again)
-    // Refused now. But the system repeats by itself, so it is asked about once more before that counts.
-    #expect(try await line.settle(again, Outcome(ServerError(status: 409, code: "23505"), step: again.step)))
-    let (last, _) = try #require(try await line.next())
-    #expect(last.step == .ask)
-    #expect(try await line.failed().isEmpty)
-    #expect(try await line.settle(last, Outcome(Unclear.noSuchJob, step: last.step)))
-    #expect(try await line.failed().map(\.reason) == ["23505"])
-    #expect(try await line.next()?.1 == jobs[1])
-    #expect(calls.sent.isEmpty)
-  }
-  /// Answered in the background and on the screen at once: nothing is lost and nothing comes twice.
+  /// An answer that is written down twice: nothing is lost and nothing comes twice.
   @Test func settling_the_same_place_twice_takes_nothing_else_away() async throws {
-    let jobs = [job(), job()], line = try open()
+    let jobs = [job(), job()], storage = try Storage(file), line = try open(storage: storage)
     for one in jobs { try await line.enqueue(one) }
-    let (waiting, _) = try #require(try await line.next())
+    let waiting = try #require(try await storage.first(shop: shopId))
     for _ in 0..<2 { try await line.settle(waiting, .answer(Self.yes(jobs[0].job.id))) }
     #expect(try await line.count() == 1)
   }
@@ -335,7 +313,7 @@ import Testing
     if everything { try await storage.forgetEverything(life: 1) } else { try await storage.forget(shop: shopId) }
     gate.release()
     await send.value
-    // The same answers from a send in the background, which does not go through the loop above.
+    // The same answers once more, past the loop above.
     for outcome in [Outcome.failed("23505"), .answer(Self.yes(one.job.id)), .pendingRead, .doubted("23505"), .sendAgain, .retry(ServerError(status: 0))] { try await line.settle(waiting, outcome) }
     #expect(try await line.failed().isEmpty)
     #expect(try await line.count() == 0)
@@ -376,36 +354,24 @@ import Testing
   }
 }
 
-/// The send that the system does while the app is away asks in the same words and reads the answer in the same way.
-@MainActor @Suite struct AwayTests {
-  @Test func asks_the_same_as_the_app_itself() async throws {
-    let server = FakeServer(), session = DoorRequest(shopId: Recorded.add.job.shopId, guestCredential: Recorded.read(GuestShop.self, "requests/guest-shop").guestCredential)
-    server.answer = { _ in (json(JobInSnapshot(id: Recorded.add.job.id, kind: .add, state: .waiting, stateVersion: 1, queuePosition: 0, reason: nil, receipt: nil)), 200) }
-    let backend = Backend(BackendTests.there, session: session, send: server.send)
-    _ = try await backend.addJob(Recorded.add)
-    _ = try await backend.readJob(Recorded.add.job.id)
-    let asked = server.calls.filter { $0.path != "wake" }
-    for (call, step) in zip(asked, [Step.new, .ask]) {
-      let request = try Outbox.request(Waiting(place: 1, body: Data(), step: step), Recorded.add, backend)
-      #expect(request.url?.lastPathComponent == call.path && request.allHTTPHeaderFields == call.headers)
-      #expect(try JSONDecoder().decode(JSON.self, from: request.httpBody!) == call.body)
-    }
-    #expect(asked.count == 2)
-  }
+/// What each answer of the server means for one entry.
+@Suite struct AnswerTests {
   @Test func reads_every_kind_of_answer() {
     let id = Recorded.add.job.id
-    func outcome(_ text: String, _ status: Int, _ step: Step = .new, _ error: (any Error)? = nil) -> String {
-      switch Outbox.outcome(Data(text.utf8), status, error, id: id, kind: .add, step: step) {
-      case .answer: "answer"
-      case .failed(let why): why
-      case .pendingRead: "read"
-      case .sendAgain: "again"
-      case .doubted: "doubted"
-      case .retry: "retry"
+    func outcome(_ text: String, _ status: Int, _ step: Step = .new) -> String {
+      let outcome: Outcome
+      do { outcome = .answer(try cloudAnswer(try Backend.body(Data(text.utf8), status), id: id, kind: step.maySend ? .add : nil)) } catch { outcome = Outcome(error, step: step) }
+      switch outcome {
+      case .answer: return "answer"
+      case .failed(let why): return why
+      case .pendingRead: return "read"
+      case .sendAgain: return "again"
+      case .doubted: return "doubted"
+      case .retry: return "retry"
       }
     }
     let good = String(decoding: json(JobInSnapshot(id: id, kind: .add, state: .waiting, stateVersion: 1, queuePosition: 0, reason: nil, receipt: nil)), as: UTF8.self)
-    #expect(outcome(good, 200) == "answer" && outcome("", 0, .new, URLError(.timedOut)) == "retry" && outcome("<html>", 200) == "read")
+    #expect(outcome(good, 200) == "answer" && outcome("", 0) == "retry" && outcome("<html>", 200) == "read")
     #expect(outcome("null", 200, .ask) == "again" && outcome("", 404, .ask) == "retry" && outcome("", 404, .again) == "retry" && outcome("null", 200, .sent) == "again" && outcome(#"{"code":"23505"}"#, 400, .again) == "doubted" && outcome("", 404) == "404" && outcome(#"{"code":"23505"}"#, 400) == "23505" && outcome("", 503) == "retry")
   }
 }

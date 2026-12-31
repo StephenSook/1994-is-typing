@@ -82,8 +82,7 @@ public struct Clock {
 
   // MARK: The database
 
-  /// Also used for a send in the background, so that both ways ask in the same words.
-  public func request(_ name: String, _ args: [String: JSON]) throws -> URLRequest {
+  func request(_ name: String, _ args: [String: JSON]) throws -> URLRequest {
     var args = args
     if name != "open_guest_shop" {
       guard let session else { throw Misuse.noShop }
@@ -103,7 +102,7 @@ public struct Clock {
 
   /// The body of a good answer. A refusal keeps its status and its code and nothing else.
   /// One that is too long is not read at all, so it says nothing: neither yes nor no.
-  nonisolated public static func body(_ data: Data, _ status: Int) throws -> Data {
+  nonisolated static func body(_ data: Data, _ status: Int) throws -> Data {
     guard data.count <= longest else { throw Unclear.answer("Too long") }
     if (200..<300).contains(status) { return data }
     struct Refusal: Decodable { var code: String? }

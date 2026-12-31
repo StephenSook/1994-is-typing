@@ -25,9 +25,9 @@ extension XCUIElement {
     server.stop()
   }
 
-  func launch(server on: Bool = true, fresh: Bool = true, language: String? = nil, size: String? = nil) {
+  func launch(server on: Bool = true, fresh: Bool = true, language: String? = nil, size: String? = nil, more: [String: String] = [:]) {
     let language = language ?? self.language
-    app.launchEnvironment = (on ? ["TEST_SERVER": server.url] : [:]).merging(fresh ? ["TEST_FRESH": "1"] : [:]) { $1 }.merging(["TEST_SITE": "https://1994.example"]) { $1 }
+    app.launchEnvironment = (on ? ["TEST_SERVER": server.url] : [:]).merging(fresh ? ["TEST_FRESH": "1"] : [:]) { $1 }.merging(["TEST_SITE": "https://1994.example"]) { $1 }.merging(more) { $1 }
     app.launchArguments = ["-AppleLanguages", "(\(language))", "-AppleLocale", ["he": "he_IL", "de": "de_DE"][language] ?? "en_GB"]
     if let size { app.launchArguments += ["-UIPreferredContentSizeCategoryName", size] }
     // After the simulator starts, the system can wake the app by itself for old transfers, and then the first launch shows that copy without these settings.
@@ -231,14 +231,14 @@ final class MainPath: ShopCase {
     customer("Secondname")
     app.buttons["Save"].firstMatch.tap()
     noAnswer()
-    // It went out once, so the system first asks about its number. The file of that send is named after it.
+    // It went out once and nobody answered. Then the person leaves, and the system waits for the server.
+    let second = try XCTUnwrap((server.lost.last { $0.path == "add_job" }?.body["job"] as? [String: Any])?["id"] as? String, "nothing went out")
     XCUIDevice.shared.press(.home)
-    func sending() -> [String] { homes().flatMap { (try? FileManager.default.contentsOfDirectory(atPath: $0.appending(path: "Library/Application Support/shop/sending").path)) ?? [] } }
-    for _ in 0..<Int(20 * Self.slow) where sending().isEmpty { Thread.sleep(forTimeInterval: 1) }
-    let second = try XCTUnwrap(sending().first, "nothing was handed to the system")
-    // The control: all of it is there, also the file of the background send.
+    Thread.sleep(forTimeInterval: 14)
+    // The control: all of it is there.
     for mark in ["SECRETNAME", "SECONDNAME", second, device, ContractServer.guest] { XCTAssertFalse(places(mark).isEmpty, mark) }
-    XCTAssertTrue(places(second).contains { $0.contains("/shop/sending/") }, "\(places(second))")
+    // But never the key of the shop. That one is only in the Keychain, also while the system waits to send.
+    XCTAssertEqual(places("guest-of-the-test"), [], "the key of the shop stands in a file")
     server.down = false
     app.activate()
     // The app is really back: the entry that could not go is in the line now.

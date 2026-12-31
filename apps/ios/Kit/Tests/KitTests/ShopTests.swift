@@ -121,6 +121,49 @@ private let token = "abcdefghij_KLMNOPQRST-0123"
     #expect(world.news.last?.state == .saved)
     #expect(world.station.mine[0].last?.state == .saved)
   }
+  /// The system wakes the app when the server answers. The phone may still think that it has no signal.
+  @Test func woken_up_it_sends_all_that_waits_once_and_under_the_same_numbers() async throws {
+    let world = try World(), form = form(world)
+    try await world.station.openGuestShop()
+    world.snapshot()
+    await world.station.setOffline(true)
+    var ids: [String] = []
+    for name in ["Maria", "Ana"] {
+      fill(form, name)
+      await form.save()
+      ids.append(try #require(form.shown))
+      form.another()
+    }
+    #expect(ids.allSatisfy { world.station.said($0).status.name == .waiting_on_phone } && !world.server.paths.contains("add_job"))
+    #expect(try await world.station.atStake() == Stake(never: 2))
+    // The first try is lost on its way. Asked again, the shop does not know the number, so the same one goes again.
+    let answer = world.server.answer
+    world.server.answer = { call in if call.path == "add_job" { throw URLError(.networkConnectionLost) }; return try await answer(call) }
+    await world.station.sendWaiting()
+    #expect(try await world.station.atStake() == Stake(never: 1, unknown: 1))
+    world.server.answer = answer
+    for _ in 0..<2 { await world.station.sendWaiting() }
+    await until { world.station.unanswered == 0 }
+    #expect(Set(world.jobs.keys) == Set(ids) && world.station.unanswered == 0)
+    let sent = world.server.calls.filter { $0.path == "add_job" }.compactMap { try? Contract.read(CloudJob.self, from: { if case .object(let body) = $0 { body["job"]! } else { .null } }($0.body)).job.id }
+    #expect(sent == [ids[0], ids[0], ids[1]])
+  }
+  @Test func woken_up_in_the_middle_of_a_deletion_it_sends_nothing() async throws {
+    let world = try World(), form = form(world), gate = Gate()
+    try await world.station.openGuestShop()
+    await world.station.setOffline(true)
+    fill(form, "Maria")
+    await form.save()
+    let answer = world.server.answer
+    world.server.answer = { call in if call.path == "end_guest_session" { await gate.wait() }; return try await answer(call) }
+    let deletion = Task { try await world.station.deleteEverything() }
+    await until { world.server.paths.contains("end_guest_session") }
+    await world.station.sendWaiting()
+    #expect(!world.server.paths.contains("add_job"))
+    gate.release()
+    try await deletion.value
+    #expect(!world.server.paths.contains("add_job") && world.station.mine.isEmpty)
+  }
   @Test func a_restart_goes_on_in_the_same_shop_and_shows_what_was_known_with_its_time() async throws {
     let world = try World(), form = form(world)
     try await world.station.openGuestShop()

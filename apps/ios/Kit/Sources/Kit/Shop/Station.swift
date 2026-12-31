@@ -723,6 +723,13 @@ public struct Found: Sendable, Equatable, Identifiable {
     if !offline, link == .lost { await again() }
   }
 
+  /// The app is not on the screen, and the server answers again. So there is a way to it, whatever the phone said about its signal
+  /// before it slept. One round for everything that waits.
+  public func sendWaiting() async {
+    guard !deleting else { return }
+    await outbox?.setOnline(true)
+  }
+
   /// Is the app on the screen?
   public func look(_ now: Bool) async {
     seen = now

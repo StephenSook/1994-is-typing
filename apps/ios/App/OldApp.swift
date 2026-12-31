@@ -40,12 +40,13 @@ import SwiftUI
   }
 }
 
-/// The system starts the app again, without a screen, when a send in the background is done.
+/// The system starts the app again, without a screen, when the server answers.
 final class SystemCalls: NSObject, UIApplicationDelegate {
   func application(_: UIApplication, handleEventsForBackgroundURLSession _: String, completionHandler: @escaping () -> Void) {
     let done = UncheckedDone(completionHandler)
     Task { @MainActor in
-      await Shop.shared.wokenUp { done.call() }
+      await Shop.shared.wokenUp()
+      done.call()
     }
   }
 }

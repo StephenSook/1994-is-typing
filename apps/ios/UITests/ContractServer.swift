@@ -10,7 +10,7 @@ final class ContractServer: @unchecked Sendable {
 
   private let queue = DispatchQueue(label: "contract"), listener: NWListener
   private var live: [ObjectIdentifier: NWConnection] = [:], seq = 0, frame = 0
-  private var _jobs: [Object] = [], _calls: [(path: String, body: Object)] = []
+  private var _jobs: [Object] = [], _calls: [(path: String, body: Object)] = [], _lost: [(path: String, body: Object)] = [], _extra: Object?
   private var _door = "aws", _down = false, _records: [Object] = []
   private var cells = [UInt8](repeating: 32, count: 2000), colours = [UInt8](repeating: 0x07, count: 2000), cursor = [9, 22]
   private(set) var port: UInt16 = 0
@@ -41,6 +41,10 @@ final class ContractServer: @unchecked Sendable {
   /// Answers nothing, as when there is no way to the server.
   var down: Bool { get { queue.sync { _down } } set { queue.sync { _down = newValue; if newValue { for one in live.values { one.cancel() }; live = [:] } } } }
   var calls: [(path: String, body: Object)] { queue.sync { _calls } }
+  /// What came while the server was down. Nobody answered it.
+  var lost: [(path: String, body: Object)] { queue.sync { _lost } }
+  /// A box that the machine filled by itself. It stands in every receipt.
+  var extra: Object? { get { queue.sync { _extra } } set { queue.sync { _extra = newValue } } }
   var jobs: [Object] { queue.sync { _jobs } }
   var records: [Object] { get { queue.sync { _records } } set { queue.sync { _records = newValue } } }
 
@@ -116,7 +120,7 @@ final class ContractServer: @unchecked Sendable {
   private static func shown(_ job: Object) -> Object { job.filter { ["id", "kind", "state", "stateVersion", "queuePosition", "reason", "receipt"].contains($0.key) } }
   private func receipt(_ job: Object) -> Object {
     let values = job["values"] as? [String: String] ?? [:], adds = job["kind"] as? String == "add"
-    let fields = Self.boxes.compactMap { box in values[box.0].map { ["key": box.0, "asked": $0, "shown": Self.masked($0, box.3), "found": $0] } } + (values["group"].map { [["key": "group", "asked": $0, "shown": $0, "found": $0]] } ?? [])
+    let fields = Self.boxes.compactMap { box in values[box.0].map { ["key": box.0, "asked": $0, "shown": Self.masked($0, box.3), "found": $0] } } + (values["group"].map { [["key": "group", "asked": $0, "shown": $0, "found": $0]] } ?? []) + (_extra.map { [$0] } ?? [])
     return ["jobId": job["id"]!, "kind": job["kind"]!, "rev": 42, "device": "phone", "file": "CVBCLIEN.DBF", "rowsBefore": 22, "rowsAfter": adds ? 23 : 22, "ms": 7420, "fields": fields, "hidden": false, "place": "cloud"]
   }
   private func snapshot() {
@@ -164,7 +168,7 @@ final class ContractServer: @unchecked Sendable {
       var headers: [String: String] = [:]
       for line in lines.dropFirst() { let p = line.split(separator: ":", maxSplits: 1); headers[p[0].lowercased()] = p.last!.trimmingCharacters(in: .whitespaces) }
       let body = all[end.upperBound...]
-      if self._down { return connection.cancel() }
+      if self._down, headers["upgrade"] != nil { return connection.cancel() }
       if headers["upgrade"]?.lowercased() == "websocket" {
         let key = headers["sec-websocket-key"]! + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
         let accept = Data(Insecure.SHA1.hash(data: Data(key.utf8))).base64EncodedString()
@@ -176,6 +180,10 @@ final class ContractServer: @unchecked Sendable {
       guard body.count >= Int(headers["content-length"] ?? "0") ?? 0 else { return self.read(connection, all) }
       let path = String(lines[0].split(separator: " ")[1].split(separator: "/").last ?? "")
       let said = (try? JSONSerialization.jsonObject(with: Data(body))) as? Object ?? [:]
+      if self._down {
+        self._lost.append((path, said))
+        return connection.cancel()
+      }
       self._calls.append((path, said))
       let (status, answer) = self.answer(path, said)
       let out = (try? JSONSerialization.data(withJSONObject: answer, options: .fragmentsAllowed)) ?? Data()

@@ -170,9 +170,8 @@ public enum Outcome: Sendable {
     return job.job.shopId == shopId ? .success(job) : .failure(Damaged(reason: "Wrong shop"))
   }
 
-  /// Writes down what a try meant. True = the next job may go. Every way to send ends here, also the one in the background.
-  /// `id` is needed when the body is not at hand.
-  @discardableResult public func settle(_ waiting: Waiting, _ outcome: Outcome, id: String? = nil) async throws -> Bool {
+  /// Writes down what a try meant. True = the next job may go.
+  @discardableResult func settle(_ waiting: Waiting, _ outcome: Outcome) async throws -> Bool {
     switch outcome {
     case .retry(let error):
       failures += 1
@@ -180,7 +179,7 @@ public enum Outcome: Sendable {
       return false
     case .sendAgain:
       // The shop does not know the number. Refused before and still unknown: now the refusal counts.
-      if let reason = try await storage.refusal(waiting.place) { return try await settle(waiting, .failed(reason), id: id) }
+      if let reason = try await storage.refusal(waiting.place) { return try await settle(waiting, .failed(reason)) }
       failures += 1
       try await storage.mark(waiting.place, .again)
       if !closed { onChange(try await count(), nil) }
@@ -194,7 +193,7 @@ public enum Outcome: Sendable {
       if !closed { onChange(try await count(), nil) }
       return true
     case .failed(let reason):
-      let id = id ?? (try? Contract.read(CloudJob.self, from: waiting.body))?.job.id
+      let id = (try? Contract.read(CloudJob.self, from: waiting.body))?.job.id
       try await storage.fail(waiting.place, id: id, reason: reason)
       failures = 0
       if !closed { onChange(try await count(), nil) }
@@ -204,32 +203,6 @@ public enum Outcome: Sendable {
       if !closed { onChange(try await count(), answer) }
     }
     return true
-  }
-
-  /// The request for one try, and its answer. For a send that the system does while the app is away. Both ways ask and read the same.
-  public static func request(_ waiting: Waiting, _ job: CloudJob, _ backend: Backend) throws -> URLRequest {
-    waiting.step.maySend ? try backend.request("add_job", Backend.addArguments(job)) : try backend.request("read_job", ["job_id": .text(job.job.id)])
-  }
-  public nonisolated static func outcome(_ data: Data, _ status: Int, _ failure: (any Error)?, id: String, kind: JobKind, step: Step) -> Outcome {
-    if failure != nil { return Outcome(ServerError(status: 0), step: step) }
-    do { return .answer(try cloudAnswer(try Backend.body(data, status), id: id, kind: step.maySend ? kind : nil)) } catch { return Outcome(error, step: step) }
-  }
-
-  /// The next job for a send while the app is not on the screen. A damaged one is put aside first.
-  /// The system can repeat such a send by itself, so a refusal of it is never the last word.
-  public func next() async throws -> (Waiting, CloudJob)? {
-    while !closed, let first = try await storage.first(shop: shopId) {
-      switch good(first) {
-      case .success(let job):
-        if first.step.maySend {
-          try await storage.mark(first.place, .sent)
-          if !closed { onChange(try await count(), nil) }
-        }
-        return closed ? nil : (Waiting(place: first.place, body: first.body, step: first.step.maySend ? .again : .ask), job)
-      case .failure(let why): try await settle(first, .failed(why.reason))
-      }
-    }
-    return nil
   }
 }
 
