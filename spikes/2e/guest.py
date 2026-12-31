@@ -26,8 +26,8 @@ job = {"id": str(uuid.uuid4()), "deviceId": str(uuid.uuid4()), "shopId": shop.bo
 show("sends a job", b.rpc("add_job", {"job": job, **mine}).body.get("state"), "waiting")
 secret = uuid.uuid4().hex
 fence = b.signed_rpc("reserve_machine", {"shop_id": job["shopId"], "secret_hash": hashlib.sha256(secret.encode()).hexdigest()}).body
-held = b.signed_rpc("claim_next", {"shop_id": job["shopId"], "fence": fence, "secret": secret}).body
-b.signed_rpc("publish", {"shop_id": job["shopId"], "fence": fence, "secret": secret, "job_id": job["id"], "attempt": held["attempt"], "key": "N1",
+held = b.rpc("claim_next", {"shop_id": job["shopId"], "fence": fence, "secret": secret}).body
+b.rpc("publish", {"shop_id": job["shopId"], "fence": fence, "secret": secret, "job_id": job["id"], "attempt": held["attempt"], "key": "N1",
                          "receipt": {"place": "cloud", "device": job["deviceId"], "ms": 3, "fields": [{"key": "name", "asked": "No Sign In"}]}})
 show("reads it back", b.rpc("read_job", {"job_id": job["id"], **mine}).body.get("state"), "saved")
 show("finds the record", len(b.rpc("find_records", {"shop_id": job["shopId"], "form_id": "customer", "query": "no sign", **mine}).body), 1)

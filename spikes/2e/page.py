@@ -17,8 +17,8 @@ job = {"id": str(uuid.uuid4()), "deviceId": str(uuid.uuid4()), "shopId": shop["s
 b.rpc("add_job", {"job": job, "guest_credential": shop["guestCredential"]})
 machine = {"shop_id": shop["shopId"], "secret": secret}
 machine["fence"] = b.signed_rpc("reserve_machine", {"shop_id": shop["shopId"], "secret_hash": hashlib.sha256(secret.encode()).hexdigest()}).body
-held = b.signed_rpc("claim_next", machine).body
-b.signed_rpc("publish", {**machine, "job_id": job["id"], "attempt": held["attempt"], "key": "P1", "receipt": {
+held = b.rpc("claim_next", machine).body
+b.rpc("publish", {**machine, "job_id": job["id"], "attempt": held["attempt"], "key": "P1", "receipt": {
     "place": "cloud", "device": job["deviceId"], "ms": 4, "fields": [{"key": k, "asked": v, "found": v} for k, v in job["values"].items()]}})
 web = api.HERE.parents[1] / "apps" / "web"
 done = subprocess.run(["pnpm", "--dir", str(web), "exec", "vitest", "run", "--globals", "--root", str(api.HERE), "--environment", "node", "--reporter", "verbose"],

@@ -196,10 +196,10 @@ say(S, "sends the same job again and gets the same job", state_of(flow.rpc("add_
 say(S, "sends another entry with the same number", flow.rpc("add_job", {"job": {**mine, "values": full({"name": "Someone Else"})}}).status)
 secret = uuid.uuid4().hex
 fence = b.signed_rpc("reserve_machine", {"shop_id": flow.shop, "secret_hash": hashlib.sha256(secret.encode()).hexdigest()}).body
-held = b.signed_rpc("claim_next", {"shop_id": flow.shop, "fence": fence, "secret": secret}).body
+held = b.rpc("claim_next", {"shop_id": flow.shop, "fence": fence, "secret": secret}).body
 receipt = {"place": "cloud", "device": DEVICE, "ms": 6, "fields": [{"key": k, "asked": v, "found": v} for k, v in mine["values"].items()]}
 done = {"shop_id": flow.shop, "fence": fence, "secret": secret, "job_id": mine["id"], "attempt": held["attempt"], "receipt": receipt, "key": "G1"}
-say(S, "the machine side types it and saves it", state_of(b.signed_rpc("publish", done)))
+say(S, "the machine side types it and saves it", state_of(b.rpc("publish", done)))
 back = flow.rpc("read_job", {"job_id": mine["id"]})
 say(S, "reads it back as saved, with its receipt", state_of(back) if len(((back.body or {}).get("receipt") or {}).get("fields", [])) == 3 else "no receipt")
 found = lambda c, shop, text: (lambda a: len(a.body) if a.status == 200 else a.status)(c.rpc("find_records", {"shop_id": shop, "form_id": "customer", "query": text}))
@@ -247,8 +247,9 @@ say(S, "owner_b asks for an exact count of shop A", rest(owner_b, f"records?sele
 for kind in ("planned", "estimated"):
     say(S, f"owner_b asks for a count that is {kind}", rest(owner_b, f"records?select=key&shop_id=eq.{A}", Prefer=f"count={kind}").status)
 listed = b.send("GET", "/rest/")
-say(S, "the public list of the API names a table or a machine function", bool(set(listed.body["paths"]) & {f"/{t}" for t in TABLES} | set(listed.body["paths"]) & {f"/rpc/{f}" for f in ("claim_next", "publish", "reserve_machine")})
-    if "/rpc/read_job" in listed.body["paths"] else "no list")
+paths = set(listed.body["paths"])
+say(S, "the public list of the API names a table", bool(paths & {f"/{t}" for t in TABLES}) if "/rpc/read_job" in paths else "no list")
+say(S, "the public list of the API names reserve_machine", "/rpc/reserve_machine" in paths if "/rpc/read_job" in paths else "no list")
 say(S, "owner_b joins shops to records and gets a row of shop A", (lambda a: a.status != 200 or A in a.raw.decode())(rest(owner_b, "shops?select=id,records(shop_id,key)")))
 refused = lambda a: "refused" if a.status in (401, 403, 404, 405, 406) else a.status
 say(S, "owner_b asks for the query plan", refused(rest(owner_b, "records?select=key", Accept="application/vnd.pgrst.plan+json")))
@@ -278,9 +279,21 @@ say(S, "a credential with SQL in it", with_credential("' or 1=1 --").status)
 say(S, "a credential of 10,000 letters", with_credential("a" * 10_000).status)
 say(S, "a credential of 1,000,000 letters", with_credential("a" * 1_000_000).status)
 say(S, "a body over 10 MiB", with_credential("a" * 11_000_000).status)
-say(S, "the machine secret with the public key", b.rpc("claim_next", {"shop_id": flow.shop, "fence": fence, "secret": secret}).status)
-say(S, "a signed call with an old fence", b.signed_rpc("claim_next", {"shop_id": flow.shop, "fence": fence - 1, "secret": secret}).status)
-say(S, "a signed call with a wrong secret", b.signed_rpc("claim_next", {"shop_id": flow.shop, "fence": fence, "secret": "wrong"}).status)
+claim = lambda shop, fence, secret, headers=None: b.rpc("claim_next", {"shop_id": shop, "fence": fence, "secret": secret}, headers)
+say(S, "the machine's own secret with the public key", claim(flow.shop, fence, secret).status)
+no = {"old fence": claim(flow.shop, fence - 1, secret), "wrong": claim(flow.shop, fence, "wrong"), "guest": claim(flow.shop, fence, flow.credential),
+      "other shop": claim(A, fence, secret), "no machine": claim(guest.shop, 1, secret), "no shop": claim(none, fence, secret)}
+say(S, "the right secret with an old fence", no["old fence"].status)
+say(S, "the right fence with a wrong secret", no["wrong"].status)
+say(S, "the guest credential in place of the machine secret", no["guest"].status)
+say(S, "a machine's own secret on another shop", no["other shop"].status)
+say(S, "wrong secret, old fence, no machine, no such shop: same status, same body", len({(a.status, a.raw) for a in no.values()}) == 1)
+publish = lambda job_id: b.rpc("publish", {**done, "job_id": job_id})
+foreign, missing = publish(callers["owner_a"].job), publish(none)
+say(S, "a machine publishes a job of another shop", foreign.status)
+say(S, "that answer is the same as for no such job", foreign.status == missing.status and foreign.raw == missing.raw)
+say(S, "a machine publishes a finished job a second time", publish(mine["id"]).status)
+say(S, "a signed-in owner calls with the right machine secret", claim(flow.shop, fence, secret, owner_a.headers).status)
 sql = [found(flow, flow.shop, t) for t in ("' or '1'='1", "'; drop table public.records; --", "x' union select credential_hash from public.guest_sessions --", "\\")]
 say(S, "SQL in the search text finds", sum(sql) if all(n < 100 for n in sql) else f"refused {sorted(set(sql))}")
 say(S, "% and _ in the search text find", found(flow, flow.shop, "%") + found(flow, flow.shop, "_"))
@@ -333,7 +346,7 @@ print("answer/expected. A star marks a wrong answer.\n")
 for section in ("tables", "functions"):
     keys = [k for k in want if k[0] == section]
     whos = list(dict.fromkeys(k[2] for k in keys))
-    print(f"[{section}]\n{'':25}" + "".join(f"{w:11}" for w in whos))
+    print(f"[{section}]\n{'':25}" + "".join(f"{w:11}" for w in whos).rstrip())
     for name in dict.fromkeys(k[1] for k in keys):
         cell = lambda w: "-" if (section, name, w) not in want else (lambda k: f"{got.get(k, '?')}/{want[k]}{'*' if got.get(k) != want[k] else ''}")((section, name, w))
         print(f"{name:25}" + "".join(f"{cell(w):11}" for w in whos).rstrip())
