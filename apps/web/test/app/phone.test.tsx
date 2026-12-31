@@ -121,7 +121,10 @@ it('a receipt with the same number and other words is not called Saved', async (
   await hear(job(ID, 'saved', { receipt: receiptFor(ID, { ...mine().send, name: 'BEA' }) }));
   expect(statusOf(store.get(), ID, words, sccv)).toMatchObject({ key: 'unsure', title: 'Could not tell' });
   const { city: _city, ...less } = mine().send;
+  // A list that is older than the book gives no answer at all. One of today does.
   await hear(snapshot(), job(ID, 'saved', { receipt: receiptFor(ID, less) }));
+  expect(statusOf(store.get(), ID, words, sccv)).toMatchObject({ key: 'refreshing' });
+  await hear({ ...snapshot(), headRev: 2 } as ReturnType<typeof snapshot>, job(ID, 'saved', { receipt: receiptFor(ID, less) }));
   expect(statusOf(store.get(), ID, words, sccv)).toMatchObject({ key: 'unsure' });
 });
 

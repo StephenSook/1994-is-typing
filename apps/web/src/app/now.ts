@@ -1,6 +1,7 @@
 // Everything the page knows about the old computer, in one place. line.ts writes it, the page only reads it.
 import type { CutStatus, Form, JobInSnapshot, Key, ReceiptView, RecordRow, UndoPreview } from '@1994/contract';
-import { agrees, isFor, type Phone } from '../phone/says';
+import { proofOf } from '../phone/match';
+import type { Phone } from '../phone/says';
 import type { Page } from '../phone/store';
 import type { Mine } from '../session';
 
@@ -111,17 +112,14 @@ export function withAnswers(page: Page, answers: Now['answers']): Page {
   return more.length ? { ...page, jobs: new Map([...page.jobs, ...more]) } : page;
 }
 
-/**
- * What may be said of an entry that the machine calls saved. The phone, the desk and the room all ask this one rule, so none of them says more
- * than another: 'unsure' when the receipt speaks against it, and nothing while the receipt is not there or belongs to something else.
- */
-export function provenBy({ mine, phone, page }: Pick<Now, 'mine' | 'phone' | 'page'>, { id, kind, receipt }: JobInSnapshot): ReceiptView | 'unsure' | undefined {
-  if (!page || receipt?.jobId !== id || receipt.kind !== kind || receipt.place !== phone.mode || receipt.rev > page.headRev) return undefined;
-  const entry = mine.find((m) => m.id === id);
-  return agrees(receipt) && (!entry || isFor(receipt, entry.send)) ? receipt : 'unsure';
-}
+type Known = Pick<Now, 'mine' | 'phone' | 'page' | 'form'>;
+/** The words of this phone behind a number, and the form of the boxes they went into. */
+export const wordsBehind = ({ mine, form }: Pick<Now, 'mine' | 'form'>, id: string) => ({ send: mine.find((m) => m.id === id)?.send, boxes: form?.fields });
+/** The one rule about a receipt, for the phone, the desk and the room. */
+export const provenBy = (now: Known, job: JobInSnapshot): ReceiptView | 'unsure' | undefined =>
+  now.page ? proofOf(job, { page: now.page, mode: now.phone.mode, ...wordsBehind(now, job.id) }) : undefined;
 /** The receipt that stands behind Saved, or none. */
-export function savedBy(now: Pick<Now, 'mine' | 'phone' | 'page'>, job: JobInSnapshot | undefined): ReceiptView | undefined {
+export function savedBy(now: Known, job: JobInSnapshot | undefined): ReceiptView | undefined {
   const proof = job?.state === 'saved' ? provenBy(now, job) : undefined;
   return proof === 'unsure' ? undefined : proof;
 }

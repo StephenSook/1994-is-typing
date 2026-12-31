@@ -2,14 +2,13 @@ import type { Field, Form, RecordRow, UndoPreview } from '@1994/contract';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { jobNumbers } from '../phone/jobs';
 import type { Suggestions } from '../phone/paste';
-import { isFor } from '../phone/says';
 import { initial } from '../phone/page';
 import { UNKNOWN, type Mine, type Session } from '../session';
 import type { Said } from '../words/use';
 import { nameOf } from '../words';
 import { checkAll, draftOf, EMPTY, isEmpty, ready, wordsOf, type Draft } from './entry';
 import { exampleFor } from './example';
-import { boxNow, jobOf, phasesOf, practising, settled, withAnswers, type Line, type Now, type NowStore } from './now';
+import { boxNow, jobOf, phasesOf, practising, settled, withAnswers, wordsBehind, type Line, type Now, type NowStore } from './now';
 import type { ProgramNamed } from './programs';
 import { fieldsFor, readerFor } from './reader';
 import { shopEnded } from './whichShop';
@@ -200,7 +199,7 @@ export function statusOf(now: Now, id: string, words: Said, program: ProgramName
   const { t, status } = words;
   const page = withAnswers(now.page ?? initial(''), now.answers);
   const job = jobOf(now, id);
-  const said = status(page, id, { ...now.phone, storedJobId: now.stored?.has(id) ? id : undefined }, program);
+  const said = status(page, id, { ...now.phone, storedJobId: now.stored?.has(id) ? id : undefined, words: wordsBehind(now, id) }, program);
   const entry = now.mine.find((m) => m.id === id);
   const ended = !!entry && shopEnded(now, entry);
   const why = now.failed.get(id);
@@ -209,8 +208,6 @@ export function statusOf(now: Now, id: string, words: Said, program: ProgramName
     if (why === UNKNOWN || (why === undefined && (entry?.tried || entry?.taken))) return { ...said, key: 'unknown' as const, title: t('unsure'), more: ended ? t(entry.left ? 'entryLeft' : 'droppedHint') : undefined };
     return { ...said, key: 'dropped' as const, title: t('dropped'), more: ended ? t(entry.left ? 'entryLeft' : 'droppedHint') : undefined };
   }
-  // A number whose words are others is the number of another entry.
-  if (job?.state === 'saved' && job.receipt && entry && !isFor(job.receipt, entry.send)) return { ...said, key: 'unsure' as const, line: undefined, title: t('unsure'), more: t('unsureHint') };
   if (practising(now)) {
     if (job) return said;
     if (now.practice === 'full' || now.practice === 'closed') return { ...said, key: 'set_aside' as const, title: t('set_aside'), more: t(now.practice === 'full' ? 'practiceNoRoom' : 'practiceClosed') };
