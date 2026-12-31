@@ -1,9 +1,9 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
 
 export interface MenuItem { key: string; label: string; checked?: boolean; hint?: string; onPick: () => void }
 
 /** One drop-down of the menu bar. Arrow keys, Home, End and Esc work as in any menu. */
-export function Menu({ label, items, open, onOpen }: { label: string; items: readonly MenuItem[]; open: boolean; onOpen: (open: boolean) => void }) {
+export function Menu({ label, items, open, onOpen, buttonRef }: { buttonRef?: RefObject<HTMLButtonElement | null>; label: string; items: readonly MenuItem[]; open: boolean; onOpen: (open: boolean) => void }) {
   const id = useId();
   const self = useRef<HTMLDivElement>(null);
   const [at, setAt] = useState(0);
@@ -33,7 +33,7 @@ export function Menu({ label, items, open, onOpen }: { label: string; items: rea
 
   return (
     <div className="menu" ref={self} onKeyDown={keys}>
-      <button type="button" aria-haspopup="menu" aria-expanded={open} aria-controls={id} onClick={() => { setAt(0); onOpen(!open); }}>{label}</button>
+      <button ref={buttonRef} type="button" aria-haspopup="menu" aria-expanded={open} aria-controls={id} onClick={() => { setAt(0); onOpen(!open); }}>{label}</button>
       {open && (
         <div className="menu-list" role="menu" id={id} aria-label={label}>
           {items.map((item) => (
