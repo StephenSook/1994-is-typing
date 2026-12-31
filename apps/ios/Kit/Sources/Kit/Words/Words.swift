@@ -42,6 +42,8 @@ public enum Words {
   public static var buttonGive: String { String(localized: "buttonGive", table: "Words", bundle: .module) }
   /// Hide the 4 checks
   public static var buttonHide: String { String(localized: "buttonHide", table: "Words", bundle: .module) }
+  /// Go to the first page
+  public static var buttonHome: String { String(localized: "buttonHome", table: "Words", bundle: .module) }
   /// Keep it
   public static var buttonKeep: String { String(localized: "buttonKeep", table: "Words", bundle: .module) }
   /// Leave it on
@@ -190,6 +192,8 @@ public enum Words {
   public static var empty: String { String(localized: "empty", table: "Words", bundle: .module) }
   /// Ends at
   public static var endsAt: String { String(localized: "endsAt", table: "Words", bundle: .module) }
+  /// This browser has left that shop.
+  public static var entryLeft: String { String(localized: "entryLeft", table: "Words", bundle: .module) }
   /// Example
   public static var example: String { String(localized: "example", table: "Words", bundle: .module) }
   /// Your turn ended.
@@ -270,10 +274,30 @@ public enum Words {
   public static var inviteStay: String { String(localized: "inviteStay", table: "Words", bundle: .module) }
   /// The name of that shop is not known.
   public static var inviteUnknown: String { String(localized: "inviteUnknown", table: "Words", bundle: .module) }
+  /// Join the shop that invited you?
+  public static var invitedAsk: String { String(localized: "invitedAsk", table: "Words", bundle: .module) }
+  /// Join the shop
+  public static var invitedJoin: String { String(localized: "invitedJoin", table: "Words", bundle: .module) }
   /// Join a shop
   public static var join: String { String(localized: "join", table: "Words", bundle: .module) }
+  /// New entries go to the other shop.
+  public static var joinGoes: String { String(localized: "joinGoes", table: "Words", bundle: .module) }
+  /// This invitation does not work any more.
+  public static var joinGone: String { String(localized: "joinGone", table: "Words", bundle: .module) }
+  /// Ask the shop for a new one.
+  public static var joinGoneHint: String { String(localized: "joinGoneHint", table: "Words", bundle: .module) }
   /// Scan the code that the shop gave you.
   public static var joinHint: String { String(localized: "joinHint", table: "Words", bundle: .module) }
+  /// This browser leaves the shop it is in now.
+  public static var joinLeaves: String { String(localized: "joinLeaves", table: "Words", bundle: .module) }
+  /// There is no invitation here.
+  public static var joinNone: String { String(localized: "joinNone", table: "Words", bundle: .module) }
+  /// Open the link or scan the code again.
+  public static var joinNoneHint: String { String(localized: "joinNoneHint", table: "Words", bundle: .module) }
+  /// They stay in this browser.
+  public static var joinStays: String { String(localized: "joinStays", table: "Words", bundle: .module) }
+  /// Joining the shop
+  public static var joining: String { String(localized: "joining", table: "Words", bundle: .module) }
   /// You have the keyboard
   public static var keyboardMine: String { String(localized: "keyboardMine", table: "Words", bundle: .module) }
   /// Someone has the keyboard
@@ -316,6 +340,8 @@ public enum Words {
   public static var loseHint: String { String(localized: "loseHint", table: "Words", bundle: .module) }
   /// The connection is lost. Trying again.
   public static var lostLine: String { String(localized: "lostLine", table: "Words", bundle: .module) }
+  /// There is no page at this address.
+  public static var lostPage: String { String(localized: "lostPage", table: "Words", bundle: .module) }
   /// Starting the old computer
   public static var machine_starting: String { String(localized: "machine_starting", table: "Words", bundle: .module) }
   /// The old computer is busy
@@ -336,6 +362,8 @@ public enum Words {
   public static var nextUp: String { String(localized: "nextUp", table: "Words", bundle: .module) }
   /// No
   public static var no: String { String(localized: "no", table: "Words", bundle: .module) }
+  /// The old computer does not answer.
+  public static var noAnswer: String { String(localized: "noAnswer", table: "Words", bundle: .module) }
   /// Nothing is changed yet.
   public static var noChange: String { String(localized: "noChange", table: "Words", bundle: .module) }
   /// This is not an invitation.

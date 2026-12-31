@@ -99,7 +99,7 @@ export default function Desk(p: DeskProps) {
       )}
       {layout === 'phone' && <Hand state={state} bar={bar} width={width} onView={setDeskView} onPet={purr} windows={windows} />}
       {layout === 'flat' && <>{bar()}<Office state={state} windows={windows} onView={setDeskView} onPet={purr} /></>}
-      <Thread root={root} view={standing ? roomView : deskView} picture={now.page?.screen} box={box} name={box && p.boxKey} way={layout === 'phone' || layout === 'stack' ? 'down' : 'across'} />
+      <Thread root={root} view={standing ? roomView : deskView} picture={now.page?.screen} box={box} name={box && p.boxKey} way={layout === 'phone' || layout === 'stack' ? 'down' : 'across'} dark={machine === 'off'} />
       {asking === 'power' && <PowerQuestion onNo={() => setAsking(undefined)} onYes={() => { setAsking(undefined); act.cut?.(); }} />}
       {asking === 'forget' && act.forget && <ForgetQuestion unsent={act.forget.unsent} onNo={() => setAsking(undefined)} onYes={() => { setAsking(undefined); act.forget!.run(); }} />}
       {layout === 'phone' && !room && p.under && createPortal(<Guard instead={null}><Suspense><UnderRoom {...shared} width={width} onSit={() => scrollTo({ top: 0, behavior: 'smooth' })} /></Suspense></Guard>, p.under)}

@@ -57,6 +57,53 @@ it('a window that keeps nothing still works until it is closed', () => {
   expect(s.waiting()).toHaveLength(1);
 });
 
+it('an invitation moves the browser to the other shop, and what the first one never took goes nowhere', () => {
+  const store = box();
+  const s = openSession(() => store, () => 0);
+  s.keepShop(shop);
+  for (const e of [{ ...entry('taken'), shopId: shop.shopId, taken: true }, { ...entry('stuck'), shopId: shop.shopId }, entry('early')]) s.remember(e);
+  s.wait(entry('early'));
+  const other = { ...shop, shopId: '6c1f4d2f-8b55-4e1c-8b66-1e7d2f3b0f12' };
+  expect(s.joined()).toBeNull();
+  expect(s.join(other)).toBe(true);
+  const after = openSession(() => store, () => 0);
+  expect([after.shop(), after.joined()]).toEqual([other, other.shopId]);
+  expect(after.mine()).toEqual([{ ...entry('early'), shopId: shop.shopId, left: true }, { ...entry('stuck'), shopId: shop.shopId, left: true }]);
+  expect(after.waiting().every((e) => e.shopId === shop.shopId)).toBe(true);
+  expect(after.sample(), 'no example in the book of somebody else').toBeTruthy();
+  // The next copy of this visitor's own is no joined shop.
+  after.keepShop({ ...shop, shopId: 'own' });
+  expect(after.joined()).toBeNull();
+});
+
+it('an entry from before any shop is marked too when the browser joins one', () => {
+  const store = box();
+  const s = openSession(() => store, () => 0);
+  s.remember(entry('early'));
+  s.join(shop);
+  expect(s.mine()[0]).toMatchObject({ left: true });
+  expect(s.mine()[0]!.shopId).not.toBe(shop.shopId);
+  expect(s.mine()[0]!.shopId).toBeTruthy();
+});
+
+it('the end of one shop does not take away the next one, which another tab went to', () => {
+  const store = box();
+  const s = openSession(() => store, () => 0);
+  s.keepShop(shop);
+  s.forgetShop('another');
+  expect(s.shop()).toEqual(shop);
+  s.forgetShop(shop.shopId);
+  expect(s.shop()).toBeNull();
+});
+
+it('a full browser does not say that it joined', () => {
+  const store = box();
+  const s = openSession(() => store, () => 0);
+  store.setItem = () => { throw new DOMException('full', 'QuotaExceededError'); };
+  expect(s.join(shop)).toBe(false);
+  expect([s.lasting, openSession(() => { throw Error('no'); }).lasting]).toEqual([true, false]);
+});
+
 it('remembers only the last jobs, the newest first', () => {
   const s = openSession(box);
   for (let i = 0; i < 20; i++) s.remember({ ...entry(String(i)), taken: true });

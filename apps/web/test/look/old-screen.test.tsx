@@ -1,4 +1,4 @@
-import { act, render, screen as page } from '@testing-library/react';
+import { act, cleanup, render, screen as page } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { OldScreen, type OldScreenProps } from '../../src/look/crt/OldScreen.tsx';
 import { Glass } from '../../src/look/crt/glass.ts';
@@ -73,6 +73,22 @@ describe('size', () => {
     expect(host().style.width).toBe('352px');
     expect(host().style.height).toBe('208px');
     expect(view.flat.width).toBe(44 * 8);
+  });
+  it('at rest it stays at the part it was told, and not where the cursor went', async () => {
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(390 - 32);
+    // After the last letter the old program waits at the other side of the screen.
+    const cursor = 72;
+    const screen = { ...realScreen('question-correct'), cursor: [20, cursor] as [number, number] };
+    const near = { row: 12, col: 22, length: 9 };
+    const cursorSeen = async (follow: OldScreenProps['follow']) => {
+      const { view } = await show({ screen, follow });
+      act(() => vi.advanceTimersByTime(2000));
+      const { col, cols } = view.shows;
+      cleanup();
+      return { cursor: cursor >= col && cursor < col + cols, near: near.col >= col && near.col + near.length <= col + cols };
+    };
+    expect(await cursorSeen({ rows: 12 })).toEqual({ cursor: true, near: false });
+    expect(await cursorSeen({ rows: 12, near })).toMatchObject({ near: true });
   });
 });
 

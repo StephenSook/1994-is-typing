@@ -25,6 +25,8 @@ export interface Wishes {
   /** follow mode: at most this many units wide and this many rows high, moving with the typing */
   room: { width: number; rows: number } | null;
   box: Box | null;
+  /** follow mode without a box: the part to stay at. Without this one it goes where the cursor is. */
+  near: Box | null;
   power: 'on' | 'off';
   /** seconds since the machine last spoke */
   age: number;
@@ -55,7 +57,7 @@ export class OldScreenView {
   readonly cost = { draws: 0, paintMs: 0, glassMs: 0, cells: 0 };
   private glassCanvas = document.createElement('canvas');
   private glass: Glass | null | undefined;
-  private want: Wishes = { glass: 'window', zoom: 1, heavy: false, room: null, box: null, power: 'on', age: 0, still: false, onDraw: null, onLetters: null };
+  private want: Wishes = { glass: 'window', zoom: 1, heavy: false, room: null, box: null, near: null, power: 'on', age: 0, still: false, onDraw: null, onLetters: null };
   private screen: ScreenState | null = null;
   private atlas: Atlas | null = null;
   private fit: Fit = fitCell(1, 1);
@@ -243,7 +245,7 @@ export class OldScreenView {
     let cells = 0;
     if (screen) {
       const table = letterTable(screen.table);
-      if (this.walk(follow(screen, table, painter, this.arrived ? this.corner : null, want.box))) this.ask();
+      if (this.walk(follow(screen, table, painter, this.arrived ? this.corner : null, want.box ?? want.near))) this.ask();
       this.lit = want.still || Math.floor(now / CURSOR_MS) % 2 === 0;
       const painted = painter.paint(screen, table, this.corner, this.lit, want.still || Math.floor(now / CURSOR_MS / 2) % 2 === 0);
       if (painted) {

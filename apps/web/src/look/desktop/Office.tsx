@@ -25,7 +25,7 @@ export function Office({ state, windows, onView, onPet }: Props) {
     document.querySelector<HTMLElement>(`[data-icon="${id}"]`)?.focus();
   }, [close]);
   return (
-    <div className="office" data-roomy={windows.roomy || undefined}>
+    <div className="office" data-icons={windows.icons}>
       <ul className="icons">
         {WINDOW_IDS.map((id) => (
           <li key={id}>

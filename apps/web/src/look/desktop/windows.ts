@@ -24,9 +24,13 @@ const widthOf = (id: WindowId, zoom: number) => (id === 'program' || id === 'pro
 
 export interface Spot { x: number; y: number }
 type Spots = Record<WindowId, Spot>;
+/** Where the icons stand: below the windows, at the top of the free left side, or one under the other at the edge. */
+type Icons = 'low' | 'high' | 'edge';
+/** The column of the icons at the edge: its width, and the height that all seven need. */
+const EDGE = { width: 128, height: 830 };
 
 /** The first places of the windows: nothing covers the old program, and the program is next to the phone. */
-export function tidy(width: number, height: number): { spots: Spots; open: WindowId[]; roomy: boolean } {
+export function tidy(width: number, height: number): { spots: Spots; open: WindowId[]; icons: Icons } {
   const zoom = programZoom(width, height);
   const programX = Math.max(6, width - widthOf('program', zoom) - 14);
   const wide = width >= 1010;
@@ -35,16 +39,21 @@ export function tidy(width: number, height: number): { spots: Spots; open: Windo
   const besideX = programX - WINDOWS.line.width - 24;
   const roomy = besideX >= 350;
   const x = roomy ? besideX : 16;
+  const below = 400 * zoom + AROUND.height + 52;
+  // Wide, but too low for larger letters: the whole proof stands beside the old program, and the short windows under it.
+  const proofX = programX - widthOf('proof', zoom) - 24;
+  const edge = zoom === 1 && proofX >= EDGE.width && height >= EDGE.height;
   const spots: Spots = {
     program: { x: programX, y: 42 },
     line: wide ? { x, y: roomy ? 42 : 20 } : { x: 14, y: height - 190 },
     files: wide ? { x, y: roomy ? 218 : 196 } : { x: Math.max(14, width - 340), y: height - 212 },
-    proof: { x: programX, y: tall && wide ? 400 * zoom + AROUND.height + 52 : 200 },
+    proof: { x: programX, y: tall && wide ? below : 200 },
     learn: { x: Math.max(6, programX - 60), y: 120 },
     wont: { x: Math.max(6, programX - 40), y: 150 },
     trash: { x: Math.max(6, programX + 40), y: 210 },
+    ...(edge && { proof: { x: proofX, y: 42 }, files: { x: programX, y: below }, line: { x: programX + WINDOWS.program.width - WINDOWS.line.width, y: below } }),
   };
-  return { spots, roomy, open: wide ? (tall ? ['files', 'line', 'proof', 'program'] : ['files', 'line', 'program']) : ['program'] };
+  return { spots, icons: edge ? 'edge' : roomy ? 'high' : 'low', open: wide ? (tall ? ['files', 'line', 'proof', 'program'] : ['files', 'line', 'program']) : ['program'] };
 }
 
 interface State { moved: Partial<Spots>; /** Open windows, the front one last. */ stack: WindowId[]; /** The window a person just asked for. It takes the keyboard. */ asked?: { id: WindowId } }
@@ -80,7 +89,7 @@ export function useWindows(width: number, height: number, rtl = false) {
   return {
     height,
     zoom,
-    roomy: first.roomy,
+    icons: first.icons,
     widthOf: (id: WindowId) => widthOf(id, zoom),
     stack: state.stack,
     asked: state.asked,

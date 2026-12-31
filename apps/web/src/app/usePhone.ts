@@ -80,7 +80,7 @@ export function usePhone({ store, now, session, line, practise, form, program, w
 
   const post = (written: Mine) => {
     // A record that was opened knows its shop already. Everything else is for the shop that is here now.
-    const next = { ...written, shopId: written.shopId ?? store.get().shopId };
+    const next = { ...written, shopId: written.shopId ?? store.get().shopId ?? session.joined() ?? undefined };
     session.remember(next);
     // First on this phone, then to the shop. So a phone that dies now has lost nothing.
     const kept = session.wait(next);
@@ -173,7 +173,7 @@ export function statusOf(now: Now, id: string, words: Said, program: ProgramName
   const entry = now.mine.find((m) => m.id === id);
   const ended = !!entry && shopEnded(now, entry);
   if (!settled(job) && (now.failed.has(id) || ended)) {
-    return { ...said, key: 'dropped' as const, title: t('dropped'), more: ended ? t('droppedHint') : undefined };
+    return { ...said, key: 'dropped' as const, title: t('dropped'), more: ended ? t(entry.left ? 'entryLeft' : 'droppedHint') : undefined };
   }
   if (practising(now)) {
     if (job) return said;

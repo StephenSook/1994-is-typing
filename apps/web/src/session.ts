@@ -20,6 +20,8 @@ export interface Mine {
   shopId?: string;
   /** That shop has it. From here on only the shop knows what became of it. */
   taken?: boolean;
+  /** This browser went to another shop before that one had it. */
+  left?: boolean;
   kind: JobKind;
   formId: string;
   formVersion: number;
@@ -35,12 +37,12 @@ export interface Mine {
   noted?: 'there' | 'missing';
 }
 
-export interface Store { getItem(name: string): string | null; setItem(name: string, value: string): void; removeItem(name: string): void }
+export interface Store { getItem(name: string): string | null; setItem(name: string, value: string): void; removeItem(name: string): void; lasting?: boolean }
 
 /** A private window can refuse to keep anything. Then the page remembers until it is closed. */
 function inMemory(): Store {
   const all = new Map<string, string>();
-  return { getItem: (n) => all.get(n) ?? null, setItem: (n, v) => void all.set(n, v), removeItem: (n) => void all.delete(n) };
+  return { lasting: false, getItem: (n) => all.get(n) ?? null, setItem: (n, v) => void all.set(n, v), removeItem: (n) => void all.delete(n) };
 }
 
 function safe(open: () => Store): Store {
@@ -87,6 +89,8 @@ export function openSession(open: () => Store = () => localStorage, now: () => n
 
   return {
     deviceId,
+    /** False when this browser keeps nothing after the page is closed. */
+    lasting: store.lasting !== false,
     /** The same browser, for the practice copy. No entry goes from one to the other. */
     practice: () => openSession(open, now, newId, `${name}:practice`, visit),
     /** The visitor's own copy of the shop, while it still runs. */
@@ -95,7 +99,26 @@ export function openSession(open: () => Store = () => localStorage, now: () => n
       return shop && Date.parse(shop.endsAt) > now() ? shop : null;
     },
     keepShop: (shop: GuestShop) => write('shop', shop),
-    forgetShop: () => store.removeItem(`${name}:shop`),
+    /** Only that one. Another tab may have gone to a different shop since then. */
+    forgetShop(shopId: string) { if (read<GuestShop | null>('shop', null)?.shopId === shopId) store.removeItem(`${name}:shop`); },
+    /** The shop that this browser was invited to, while it is in it. It belongs to other people, so nothing goes there without a tap. */
+    joined(): string | null {
+      const shop = this.shop();
+      return shop && shop.shopId === read('joined', '') ? shop.shopId : null;
+    },
+    /** To the shop of an invitation. What the shop before never took stays here, and goes nowhere by itself. False: this browser has no room. */
+    join(shop: GuestShop): boolean {
+      const before = read<GuestShop | null>('shop', null)?.shopId ?? 'none';
+      // The mark first: a shop of other people must never look like a copy of this visitor.
+      if (!write('joined', shop.shopId) || !write('shop', shop)) return false;
+      // Nobody asked for an example in the book of somebody else.
+      if (!read('sample', '')) write('sample', 'none');
+      const leave = (e: Mine): Mine => (unsent(e) && e.shopId !== shop.shopId ? { ...e, shopId: e.shopId ?? before, left: true } : e);
+      write('waiting', waiting().map(leave));
+      write('mine', mine().map(leave));
+      this.leaveOldShops(shop.shopId);
+      return true;
+    },
     /** The one example that goes in by itself. Kept, so that a reload does not send a second one. */
     sample: () => read<string | null>('sample', null),
     keepSample: (jobId: string) => write('sample', jobId),

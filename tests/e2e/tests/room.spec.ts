@@ -58,12 +58,16 @@ test('the code of the room is not in the first files', async ({ page, shop }) =>
   await expect(shop.save.or(shop.button('Your turn'))).toBeVisible();
   const html = await (await page.request.get('/')).text();
   const first = [...html.matchAll(/(?:src|href)="(\/assets\/[^"]+\.js)"/g)].map((m) => m[1]!);
-  expect(first).toHaveLength(1);
-  const code = await (await page.request.get(first[0]!)).text();
-  expect(code).not.toContain('WebGLRenderer');
-  expect(code).not.toContain('backroom-live');
+  expect(first.length).toBeGreaterThan(0);
+  for (const path of first) {
+    const code = await (await page.request.get(path)).text();
+    expect(code).not.toContain('WebGLRenderer');
+    expect(code).not.toContain('backroom-live');
+  }
   // They are asked for later, so not finding them above means something.
   await expect.poll(() => early.some((path) => /RoomView/.test(path))).toBe(true);
+  // The maps are for people who read our code. A visitor pays nothing for them.
+  expect(early.filter((path) => path.endsWith('.map'))).toEqual([]);
 });
 
 for (const [name, prepare] of [
@@ -101,6 +105,27 @@ for (const [name, prepare] of [
     await expect(page.locator('.ph-foot')).not.toContainText('Power is off');
   });
 }
+
+test('sitting down goes from the room to the desk without a dark moment between them', async ({ page, shop }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/');
+  await expect(shop.answer).toContainText('Saved');
+  const seen = await page.evaluate(() => new Promise<{ colour: number; windows: number }[]>((done) => {
+    document.querySelector<HTMLButtonElement>('button[data-tape="sit"]')!.click();
+    const out: { colour: number; windows: number }[] = [];
+    const start = performance.now();
+    const look = () => {
+      const [desk, office] = [document.querySelector('.desk[data-from-room]'), document.querySelector('.office')];
+      if (desk && office) out.push({ colour: Number(getComputedStyle(desk, '::before').opacity), windows: Number(getComputedStyle(office).opacity) });
+      if (performance.now() - start < 900) requestAnimationFrame(look); else done(out);
+    };
+    look();
+  }));
+  expect(seen.length).toBeGreaterThan(5);
+  // The windows only come when the colour of the desk already covers the room.
+  for (const { colour, windows } of seen) if (windows > 0.02) expect(colour).toBeGreaterThan(0.95);
+  expect(seen.at(-1)).toEqual({ colour: 1, windows: 1 });
+});
 
 test('a full cloud offers the real program in this browser', async ({ page, shop }) => {
   test.setTimeout(60000);

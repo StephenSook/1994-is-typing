@@ -24,6 +24,8 @@ export interface Now {
   mine: readonly Mine[];
   /** When the old computer was first asked for, while there is no picture yet. */
   askedAt?: number;
+  /** Asked for, and nobody has said a word since then. */
+  quietFrom?: number;
   /** False when this page may not see the old screen. */
   sees: boolean;
   /** The letters that stand in the box being typed now, read from the old screen. */

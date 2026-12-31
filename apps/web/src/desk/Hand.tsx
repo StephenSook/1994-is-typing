@@ -4,6 +4,7 @@ import { Inside } from '../look/desktop/Inside';
 import { PixelPicture } from '../look/desktop/PixelPicture';
 import { WINDOWS, type useWindows } from '../look/desktop/windows';
 import { useWords } from '../words/use';
+import { lastBox } from './lastBox';
 import { OldComputer } from './OldComputer';
 import { OldKeys } from './OldKeys';
 import { usePurr } from './Purr';
@@ -29,6 +30,8 @@ export function Hand({ state, bar, width, windows, onView, onPet }: Props) {
   const { machine, box, act } = state;
   const whole = width >= 656;
   const sharp = devicePixelRatio >= 2;
+  const at = box ? undefined : lastBox(state.now, state.form);
+  const near = at && { row: at[0], col: at[1], length: at[2] };
   const small = !whole && !box && sharp;
   const mine = state.now.page?.keyboard?.holder === 'person' && state.now.page.keyboard.mine;
   const sheet = windows.asked && windows.stack.includes(windows.asked.id) ? windows.asked.id : undefined;
@@ -38,7 +41,7 @@ export function Hand({ state, bar, width, windows, onView, onPet }: Props) {
       {bar(<button type="button" className="bar-cat" aria-label={t('cat')} onClick={pet}><PixelPicture name={off ? 'catAwake' : 'cat'} size={2} />{purr}</button>)}
       <section className="strip" aria-label={t('computer')} data-whole={whole || undefined}>
         <div className="strip-glass">
-          <OldComputer state={state} zoom={small ? 0.5 : 1} follow={whole || small ? null : { rows: SMALL_ROWS }} onView={onView} />
+          <OldComputer state={state} zoom={small ? 0.5 : 1} follow={whole || small ? null : { rows: SMALL_ROWS, near }} onView={onView} />
         </div>
         {mine && act.press && <OldKeys state={state} />}
       </section>

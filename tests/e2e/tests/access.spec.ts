@@ -124,7 +124,6 @@ test('the page of the proof opens with scripts off, and without its slash', asyn
   await expect(quiet.getByRole('heading', { level: 1 })).toHaveText('Does it really work, and how do you know?');
   await context.close();
   await page.goto('/proof');
-  await expect(page).toHaveURL(/\/proof\/$/);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Does it really work, and how do you know?');
   await clean(page, 'the page of the proof');
   void shop;

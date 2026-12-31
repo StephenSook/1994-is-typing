@@ -52,7 +52,8 @@ export function backend(config: Config) {
   }
 
   async function call(name: string, args: Record<string, unknown>) {
-    if (name !== 'open_guest_shop') {
+    // These two are asked by somebody who has no shop yet, or who leaves the one there is.
+    if (name !== 'open_guest_shop' && name !== 'join_guest_shop') {
       const guest = current().guestCredential;
       if (guest) args = { ...args, guest_credential: guest };
     }
@@ -123,6 +124,10 @@ export function backend(config: Config) {
       stopWakes();
       session = { contract: CONTRACT_VERSION, shopId: guest.shopId, guestCredential: guest.guestCredential };
       return guest;
+    },
+    /** Uses an invitation up. The shop that this phone was in hears nothing of it. */
+    async joinGuestShop(invitation: string) {
+      return GuestShop.parse(await call('join_guest_shop', { invitation }));
     },
     async addJob(body: CloudJob) {
       const value = CloudJob.parse(body);

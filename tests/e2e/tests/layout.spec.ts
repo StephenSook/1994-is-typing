@@ -48,6 +48,17 @@ for (const [width, height] of [[360, 640], [390, 844], [820, 1180], [1100, 700],
   });
 }
 
+test('on a phone the form moves alone, and the old screen above it stays whole', async ({ page, shop }) => {
+  await shop.set({ letter: 25 });
+  for (const name of ['the example', 'an own entry']) {
+    if (name === 'the example') await page.goto('/');
+    else { await shop.button('Your turn').click(); await shop.person(); await shop.save.click(); }
+    await expect(shop.answer, name).toContainText('Saved');
+    expect(await page.evaluate(() => scrollY), name).toBe(0);
+    expect(await inView(page, '.bar') && await inView(page, '.strip') && await inView(page, '.ph-foot'), name).toBe(true);
+  }
+});
+
 test('the Tab key never lands under the Save button', async ({ page, shop }) => {
   await page.setViewportSize({ width: 360, height: 640 });
   await shop.afterExample();
