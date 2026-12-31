@@ -161,7 +161,7 @@ Each one answers a question we'd otherwise guess. Results go in `docs/spikes/<id
 | 10 | The desk page, flat and finished | `apps/web/src/desk/` | **Stephen** | 🟡 | 1 | Six widths with no sideways scroll. Works with scripts off for the first line | Started Wed Dec 30, 11:08 PM EST. |
 | 11a | First whole save, then edits, clash, keyboard hand-over, restore path | `apps/web/src/main.tsx`, `apps/web/src/session.ts`, `tests/e2e/`, and **Deem's** half in `migrations/`, `crates/runner/` | **Stephen** and **Deem** | ⬜ | 7a, 8a, 9, 10 | A guest saves on the live address. A second browser finds the row within 2 s of Saved |  |
 | 11b | Roles, ten phones, shared drafts | same | **Stephen** and **Deem** | ⬜ | 7b, 8b | 50 jobs from 10 phones make 50 rows. Ten repeated taps add none |  |
-| 12 | Weak signal, and the practice copy in the browser | `apps/web/src/phone/outbox.ts`, `apps/web/src/local/`, `crates/web/` | **Stephen** | ⬜ | 1 for the line, 6 for the practice copy | Cut the network after the tap, reload, reconnect: one row |  |
+| 12 | Weak signal, and the practice copy in the browser | `apps/web/src/phone/outbox.ts`, `apps/web/src/local/`, `crates/web/` | **Stephen** | 🟡 | 1 for the line, 6 for the practice copy | Cut the network after the tap, reload, reconnect: one row | Started Wed Dec 30, 11:08 PM EST. |
 
 ### Phase 3: proof (Tue Jan 5 to Sun Jan 10)
 
