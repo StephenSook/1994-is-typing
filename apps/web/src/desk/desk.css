@@ -82,5 +82,5 @@ html:has([data-layout='phone'] .sheet) { overflow: hidden; }
 .sheet .proof thead { display: none; }
 .sheet .proof tr { display: grid; padding: 10px 16px; border-bottom: 2px dotted color-mix(in srgb, var(--soft) 45%, transparent); }
 .sheet .proof tbody th { padding: 0 0 2px; color: var(--ink); text-align: start; }
-.sheet .proof td { display: grid; grid-template-columns: minmax(0, 9em) minmax(0, 1fr); gap: 8px; padding: 0; }
+.sheet .proof td { display: grid; grid-template-columns: minmax(0, 8em) minmax(0, 1fr); gap: 8px; padding: 0; }
 .sheet .proof td::before { content: attr(data-head); color: var(--soft); }

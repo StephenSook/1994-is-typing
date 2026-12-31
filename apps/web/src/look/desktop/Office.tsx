@@ -21,13 +21,16 @@ export function Office({ state, windows, onView, onPet }: Props) {
   const { t } = useWords();
   const [full, setFull] = useState(true);
   const [pet, purr] = usePurr(onPet);
-  const { stack, front, asked, spotOf, widthOf, open, close, toFront, move } = windows;
+  const { stack, front, asked, spotOf, widthOf, open, openerOf, close, toFront, move } = windows;
   const awake = state.machine === 'off';
   const idle = useIdle(emptyDesk(state.now, stack));
   const shut = useCallback((id: WindowId) => {
     close(id);
-    document.querySelector<HTMLElement>(`[data-icon="${id}"]`)?.focus();
-  }, [close]);
+    // Back to what opened it. The room is out of reach from here, so for a window that was opened there it is the icon.
+    const from = openerOf(id);
+    const back = from?.isConnected && !from.closest('[inert]') ? from : document.querySelector<HTMLElement>(`[data-icon="${id}"]`);
+    back?.focus();
+  }, [close, openerOf]);
   return (
     <div className="office" data-icons={windows.icons}>
       <ul className="icons">

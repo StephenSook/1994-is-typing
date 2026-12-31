@@ -39,5 +39,5 @@ A false stop is possible and safe. A customer whose name holds a danger word nee
 - No speed on a phone was measured.
 - The test program follows recorded screens of S.C.C.V. and its source. It is not the real program.
 - The x86_64 library was built and its header was checked. It did not run.
-- After a question is answered, the program may draw new words around the boxes. No map knows them. They are only searched for questions and danger words.
+- A screen that the program shows for the first time has no print to compare with. It must show the words of the step, and no question or danger word. No customer value is typed on it. After an answered question the old form stays in force, and a new line outside the boxes stops the keys.
 - The camera sees no cursor. One text can go into a wrong box before the next look sees it. The save key is not pressed then.

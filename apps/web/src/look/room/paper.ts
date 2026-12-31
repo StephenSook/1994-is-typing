@@ -7,7 +7,8 @@ const WIDE = T.paperWidth;
 /** The whole way of the paper, from the slot up and over the back. */
 const WAY = T.paperLength;
 const DOTS = 300;
-const MARGIN = 0.21;
+/** The writing starts close to the holes: on most screens the window cuts the paper off at its right side. */
+const MARGIN = 0.14;
 const STEP = 0.105;
 const HELD_LINES = 44;
 

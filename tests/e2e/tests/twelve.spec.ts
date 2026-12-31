@@ -101,25 +101,31 @@ test.describe('check 3, real', () => {
     await shop.person();
     await shop.save.click();
     await expect(page.locator('.ph [data-phase=matched]').first()).toBeAttached();
+    // The line that says the age stands at the foot of the glass, so that part is not measured.
+    const whole = await glass(page);
+    const at = { ...whole, height: whole.height - 60 };
+    const light = async () => { const { rows } = await dots(page, at); return rows.reduce((a, b) => a + b, 0) / rows.length; };
+    const lit = await light();
     cut = true;
-    const at = await glass(page);
-    // One picture may still be on its way to the glass.
-    await expect.poll(async () => { const one = await dots(page, at); return JSON.stringify(one.rows) === JSON.stringify((await dots(page, at)).rows); }).toBe(true);
-    const last = await dots(page, at);
-    const light = (d: typeof last) => d.rows.reduce((a, b) => a + b, 0) / d.rows.length;
     const said = page.locator('.old-silent').filter({ visible: true });
     await expect(said).toContainText(/\d+/);
     const age = async () => Number(/\d+/.exec((await said.textContent())!)![0]);
     const first = await age();
-    await expect.poll(async () => light(await dots(page, { ...at, height: at.height - 60 }))).toBeLessThan(light(last) * 0.9);
+    // The light goes down a little every second, so two pictures are not the same. The letters are read as the text that a screen reader gets.
+    const words = page.locator('.old .crt-words').filter({ hasText: /\S/ });
+    const last = await words.textContent();
+    expect(last).toContain('SAMPLE, ANN');
+    await expect.poll(light).toBeLessThan(lit * 0.9);
     // The machine goes on alone, and this page does not say more than it knows.
     await expect.poll(async () => (await shop.see()).jobs.at(-1)?.state).toBe('saved');
     await expect(shop.answer).not.toContainText('Saved');
     await expect.poll(age, 'the age is the real one, so it grows').toBeGreaterThan(first);
+    expect(await words.textContent(), 'the letters stand still while the old program goes on').toBe(last);
     cut = false;
     for (const wire of open) await wire.close();
     await expect(shop.answer).toContainText('Saved');
     await expect(said).toHaveCount(0);
+    await expect(words, 'and they come again with the connection').not.toHaveText(last!);
     const { jobs, records } = await shop.see();
     expect(jobs.map((j) => j.state)).toEqual(['saved', 'saved']);
     expect(records.at(-1)!.values).toMatchObject({ name: 'SAMPLE, ANN' });
@@ -284,9 +290,7 @@ for (const [width, height] of [[1280, 800], [390, 844]] as const) {
     await page.keyboard.press('Enter');
     await expect(shop.answer).toContainText('Power is off');
     await expect(shop.answer).toContainText('Saved', { timeout: 15000 });
-    // On a phone the strip under the form has the same word. The one of this entry stands in its answer.
     await tabTo(page, 'Receipt');
-    for (let i = 0; i < 3 && !(await page.evaluate(() => document.activeElement!.matches('.checks-open'))); i++) { await page.keyboard.press('Tab'); await tabTo(page, 'Receipt'); }
     await page.keyboard.press('Enter');
     await expect(page.locator('.checks li').first()).toBeVisible();
     if (width > 700) { await tabTo(page, 'Disk drawer'); await page.keyboard.press('Enter'); }

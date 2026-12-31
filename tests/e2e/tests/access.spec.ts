@@ -23,6 +23,17 @@ test('axe finds nothing on a phone, in every state', async ({ page, shop }) => {
   await clean(page, 'a window as a page');
 });
 
+test('on a phone each button that can be seen has a name of its own, after Saved', async ({ page, shop }) => {
+  await page.goto('/');
+  await expect(shop.answer).toContainText('Saved');
+  await page.locator('.under-room').scrollIntoViewIfNeeded();
+  await expect(page.locator('.under-room .tapes button')).toHaveCount(4);
+  const names = await page.locator('button:visible').evaluateAll((all) => all.map((el) => (el.getAttribute('aria-label') ?? el.textContent).trim()));
+  expect(names).toEqual(expect.arrayContaining(['Receipt', 'Proof']));
+  // The cat is on the bar and again on the picture under the form. It is one cat, and both do the same: it purrs.
+  expect(names.filter((name, i) => names.indexOf(name) !== i && name !== 'Shop cat')).toEqual([]);
+});
+
 test('axe finds nothing on the desk, with every window', async ({ page, shop }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await shop.afterExample();
