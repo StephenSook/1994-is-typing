@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+set -euo pipefail
+# Release tarball checksum from Homebrew's Formula/x/xcodegen.rb.
+version=2.49.1
+sha=191adae3226625dffb78ffbad8a5cab4c974ece70e204e70ce9597b7e6258a8a
+cd "$(mktemp -d "$RUNNER_TEMP/xcodegen.XXXXXXXX")"
+curl -fsSL "https://github.com/yonaskolb/XcodeGen/archive/refs/tags/$version.tar.gz" -o source.tar.gz
+echo "$sha  source.tar.gz" | shasum -a 256 -c -
+tar -xzf source.tar.gz
+cd "XcodeGen-$version"
+swift build -c release --product xcodegen
+mkdir -p bin share/xcodegen
+cp .build/release/xcodegen bin/
+cp -R SettingPresets share/xcodegen/
+echo "$PWD/bin" >> "$GITHUB_PATH"
