@@ -103,7 +103,7 @@ def skin(voxel):
     g = openvdb.FloatGrid(background=1.0)
     g.copyFromArray(np.clip(out, -1, 1))
     v, _, q = g.convertToPolygons(isovalue=0.0, adaptivity=0.0) if hasattr(g, "convertToPolygons") else (*g.convertToQuads(isovalue=0.0)[:1], None, g.convertToQuads(isovalue=0.0)[1])
-    return v * voxel + lo, q[:, ::-1]
+    return v * voxel + lo, q         # already turned outwards
 
 
 def wave(x, *k):
@@ -144,7 +144,7 @@ def coat(p, normal):
     # head
     q = (p - np.asarray(HEAD, np.float32)) @ np.asarray(TURN, np.float32)
     head = np.clip((.36 - np.linalg.norm(q * np.array((1, 1, .95)), axis=1)) / .05, 0, 1)
-    ears = (q[:, 2] > .17) & (np.abs(q[:, 0]) > .07) & (np.linalg.norm(q, axis=1) < .52)
+    ears = (q[:, 2] > .17) & (np.abs(q[:, 0]) > .07) & (np.abs(q[:, 1]) < .13) & (np.linalg.norm(q, axis=1) < .52)
     hc = np.repeat(ginger[None], n, 0)
     m = np.clip((np.sin((np.abs(q[:, 0]) * 1.0 + .06 * q[:, 2]) * 46 + .9) - .35) / .3, 0, 1) * np.clip((q[:, 2] - .055) / .05, 0, 1)
     hc += (dark - hc) * (m * .85)[:, None]
@@ -156,12 +156,13 @@ def coat(p, normal):
     hc += (white - hc) * np.clip(muz * 2.2, 0, 1)[:, None]
     c += (hc - c) * head[:, None]
     c[ears] = ginger * .8
-    inner = ears & (normal[:, 1] < -.35)
+    # pink only in the hollow of the ear, with a ginger edge all round it
+    side = np.abs(np.abs(q[:, 0]) - .15 - (q[:, 2] - .15) * .30)
+    inner = ears & (normal @ np.asarray(TURN, np.float32) @ np.array((0, 1, 0), np.float32) < -.45) & (side < .052 - (q[:, 2] - .15) * .16) & (q[:, 2] > .20)
     c[inner] = pink * .85 + ginger * .1
     # white socks and bib
     edge = .33 + wave(x, (.03, 31, 0), (.015, 67, 1))
     sock = np.clip((edge - y) / .13, 0, 1) * np.clip((TOP + .25 - z) / .08, 0, 1) * np.clip((-2.12 - x) / .10, 0, 1)
-    sock = np.maximum(sock, np.clip((-1.24 - x) / .07, 0, 1) * np.clip((.50 - y) / .06, 0, 1) * np.clip((TOP + .20 - z) / .05, 0, 1) * (x > -1.6) * (best > .12))
     bib = np.clip((TOP + .30 - z) / .10, 0, 1) * np.clip((.62 - y) / .12, 0, 1) * np.clip((-2.10 - x) / .12, 0, 1)
     c += (white - c) * np.maximum(sock, bib * .9)[:, None]
     return np.clip(c, 0, 1)
@@ -312,12 +313,15 @@ def fur(o, count, length, seed=3):
     way /= np.maximum(np.linalg.norm(way, axis=1, keepdims=True), 1e-5)
     k = np.ones(count, np.float32)
     k[head] = .62
-    k[head & (q[:, 1] < -.13)] = .34
+    # hardly any on the face, or it hides the eyes and the mouth
+    face = np.clip((-.06 - q[:, 1]) / .12, 0, 1) * head
+    k *= 1 - .86 * face
     k[ears] = .20
-    k[legs] = .40
+    k[legs] = .20
     ruff = (~head) & (np.linalg.norm(q, axis=1) < .72)
     k[ruff & ~legs] = 1.25
     k *= np.clip(flat * 1.25, .30, 1)
+    k[face > .9] = np.minimum(k[face > .9], .09)
     k *= length * rng.uniform(.65, 1.2, count).astype(np.float32)
     lift = rng.uniform(.18, .42, count).astype(np.float32)[:, None]
     # each hair is three pieces that bend down to the skin

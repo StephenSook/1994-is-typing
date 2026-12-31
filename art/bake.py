@@ -13,10 +13,11 @@ import numpy as np
 
 import things
 import view
+from mathutils import Vector
 
 CLOSE_EYE = ((view.GLASS[0] + view.GLASS[2] / 2 - view.PX) / view.per_unit(16), -7.0, view.EYE[2] - (view.GLASS[1] + view.GLASS[3] / 2 - view.PY) / view.per_unit(16))
 # how sharp each kind of thing is in the picture, compared with the monitor's front
-SHARE = {"wall": .22, "bench": .30, "paper": .55, "cat": 1.2, "drawer": .8, "slip": .8}
+SHARE = {"wall": .22, "bench": .30, "paper": .55, "cat": 1.2, "drawer": .8, "slip": .1}
 ALWAYS = ("paper", "cat_lines", "cat_lids", "cat_eyes")
 LOOSE = ("cat", "cat_lines", "cat_lids", "cat_eyes", "drawer", "note", "chain")       # these turn, so keep a little more of them
 
@@ -40,6 +41,25 @@ def seen(me, slack):
         d = np.asarray(eye, np.float32) - c
         ok |= (d * n).sum(1) / np.linalg.norm(d, axis=1) > -slack
     return ok
+
+
+def no_holes(sc):
+    """Blender draws both sides of a face, the page only the front. Stop if the eye meets a back."""
+    bpy.context.view_layer.update()
+    now = bpy.context.evaluated_depsgraph_get()
+    for eye in (Vector(view.EYE), Vector(CLOSE_EYE)):
+        backs, rays = {}, 0
+        for px in range(-380, 1840, 8):
+            for py in range(-170, 1080, 8):
+                to = Vector(((px - view.PX) / view.per_unit(16), 0, view.EYE[2] - (py - view.PY) / view.per_unit(16)))
+                way = (to - eye).normalized()
+                hit, _, normal, _, o, _ = sc.ray_cast(now, eye, way)
+                rays += hit
+                if hit and normal.dot(way) > .02:
+                    backs[o.name] = backs.get(o.name, 0) + 1
+        bad = {name: n for name, n in backs.items() if n > 60}
+        if bad or rays < 30000:
+            raise SystemExit(f"faces turned away from the eye: {bad}, {rays} rays")
 
 
 def merge(moving):

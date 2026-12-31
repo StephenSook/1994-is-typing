@@ -202,7 +202,7 @@ def build(dense=True, live=False):
     info["slips"], info["paper"] = slips, paper
     if dense:
         c = cat.body("cat_dense", .0125, cat.fur_mat())
-        cat.fur(c, 700000, .105).matrix_world = cat.PLACE
+        cat.fur(c, 700000, .062).matrix_world = cat.PLACE
         c.data.transform(cat.PLACE)
         info["cat"] = c
     if live:
@@ -346,6 +346,9 @@ def stills(out, px, samples):
 
 # ---- small pictures for the room without 3D: papers on the spike, and what changes when the power is cut
 
+LOW = ("cat", "catDay", "note", "rocker")         # the last row of the sheet
+
+
 def bits_plan(info):
     """Where the small pictures lie in the room, and where in their own sheet. All in points."""
     def around(points, grow):
@@ -369,11 +372,12 @@ def bits_plan(info):
     spots["cat"] = [x - 92, y - 104, 216, 158]      # her head, asleep and awake, and the neck that follows it
     wide = spots["spike"][2] * len(slips)
     sheet, x = {}, 0
-    for n in ("cat", "note", "rocker"):
+    spots["catDay"] = spots["cat"]
+    for n in LOW:
         sheet[n] = {"at": spots[n], "sheet": [x, spots["spike"][3] * 2]}
         x += spots[n][2]
     sheet["spike"] = {"at": spots["spike"], "sheet": [0, 0]}
-    return {**sheet, "count": len(slips), "width": max(wide, x), "height": spots["spike"][3] * 2 + max(spots[n][3] for n in ("cat", "note", "rocker"))}
+    return {**sheet, "count": len(slips), "width": max(wide, x), "height": spots["spike"][3] * 2 + max(spots[n][3] for n in LOW)}
 
 
 # The page turns things in the directions of three.js: x right, y up, z to us.
@@ -442,8 +446,20 @@ def bits(out, samples):
         a = pixels(out / "bit.png")[:h * k, :w * k]
         a[..., 3] = 1             # the page makes the edges soft
         sheet[y * k:y * k + a.shape[0], x * k:x * k + a.shape[1]] = a
+    def by_day():
+        """Remembers the day, to come back to it after the night."""
+        bulb = bpy.data.materials["bulb"].node_tree.nodes["Principled BSDF"].inputs["Emission Strength"]
+        sky = sc.world.node_tree.nodes["Background"].inputs[1]
+        was = [(o.data, o.data.energy, tuple(o.data.color)) for o in made.values()], bulb.default_value, sky.default_value
+        def back():
+            for d, energy, colour in was[0]:
+                d.energy, d.color = energy, colour
+            bulb.default_value, sky.default_value = was[1:]
+        return back
     for row, which in enumerate(("day", "night")):
         set_light(sc, made, which)
+        if which == "day":
+            day_again = by_day()
         for n in range(len(info["slips"])):
             for i, o in enumerate(info["slips"]):
                 o.hide_render = i > n
@@ -453,8 +469,11 @@ def bits(out, samples):
     note = next(o for o in bpy.data.objects if o.name == "note")
     note.data.transform(note_down(note))
     bpy.data.materials["amber"].node_tree.nodes["Principled BSDF"].inputs["Emission Strength"].default_value = 0
-    for name in ("cat", "note", "rocker"):
-        take(name, *plan[name]["sheet"])
+    for name in LOW:
+        if name != "catDay":
+            take(name, *plan[name]["sheet"])
+    day_again()
+    take("catDay", *plan["catDay"]["sheet"])
     save(sheet, out / "room-bits.png")
 
 
@@ -463,12 +482,14 @@ def live(out, size, samples):
     import bake
     out.mkdir(parents=True, exist_ok=True)
     sc, info = build(dense=False, live=True)
+    bake.no_holes(sc)
     # the pattern of the paper moves in the live room, so only the light on it is measured
     white = mats.Mat("white_paper")
     white.set(Base_Color=PAPER_WHITE, Roughness=.85, Specular_IOR_Level=.2)
     info["paper"].data.materials[0] = white.m
     drawer = things.MOVES["drawer"]
     drawer.data.transform(Matrix.Translation((0, -DRAWER_OUT, 0)))      # open while the light is measured, so its inside is lit
+    things.MOVES["note"].data.transform(Matrix.Translation((0, -NOTE_OUT, 0)))         # away from the case, so the case behind it is lit
     made = lights(sc, info["lamp"])
     room, parts = bake.merge(list(things.MOVES))
     bake.unwrap(room)
@@ -480,10 +501,11 @@ def live(out, size, samples):
         print(f"bake {which} {time.time() - t:.0f}s")
         bake.webp(out / f"light-{which}.png", out / f"light-{which}.webp", 72)
         pictures.append((f"light-{which}", out / f"light-{which}.webp"))
-    bake.write_glb(room, parts, {"drawer": (0, DRAWER_OUT, 0)}, pictures, out / "room-plain.glb")
+    bake.write_glb(room, parts, {"drawer": (0, DRAWER_OUT, 0), "note": (0, NOTE_OUT, 0)}, pictures, out / "room-plain.glb")
 
 
 DRAWER_OUT = .52
+NOTE_OUT = 2.2
 PAPER_WHITE = (.847, .82, .694)      # the same white that form_paper() starts from, as light
 
 

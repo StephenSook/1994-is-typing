@@ -36,8 +36,9 @@ def rounded(w, h, r, n=4):
     return out
 
 
-def loft(name, rings, mat, cap0=True, cap1=True, smooth=38, flip=False):
-    """Join rings of equal length. Ring order from outside to outside gives outward faces."""
+def loft(name, rings, mat, cap0=True, cap1=True, smooth=38, flip=False, inside=False):
+    """Join rings of equal length. Ring order from outside to outside gives outward faces.
+    inside: a tube that we look into, like the rim round the glass."""
     n = len(rings[0])
     verts = [Vector(p) for ring in rings for p in ring]
     faces = []
@@ -52,7 +53,10 @@ def loft(name, rings, mat, cap0=True, cap1=True, smooth=38, flip=False):
     if cap1:
         f = tuple((len(rings) - 1) * n + i for i in range(n))
         faces.append(f[::-1] if flip else f)
-    return outward(mesh(name, verts, faces, mat, smooth))
+    o = outward(mesh(name, verts, faces, mat, smooth))
+    if inside:
+        o.data.flip_normals()
+    return o
 
 
 def outward(o):

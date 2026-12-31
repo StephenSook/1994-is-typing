@@ -132,7 +132,7 @@ def monitor(look):
     rings.append(facing(gx, gz, ox, oz, .20, -.10, 9))
     body = loft("monitor", rings, look.beige, cap1=False)
     lip = loft("lip", [facing(gx, gz, ox, oz, .20, -.10, 9), facing(gx, gz, ox - .03, oz - .03, .19, -.09, 9),
-                       facing(gx, gz, gw + .015, gh + .015, .135, .0, 9), facing(gx, gz, gw - .01, gh - .01, .125, .035, 9)], look.smoke, cap0=False, cap1=False)
+                       facing(gx, gz, gw + .015, gh + .015, .135, .0, 9), facing(gx, gz, gw - .01, gh - .01, .125, .035, 9)], look.smoke, cap0=False, cap1=False, inside=True)
     glass = mats.Mat("glass")
     glass.set(Base_Color=(.006, .010, .011), Roughness=.13, Specular_IOR_Level=.32, Coat_Weight=.25, Coat_Roughness=.05)
     rings = []
