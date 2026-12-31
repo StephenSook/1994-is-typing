@@ -1,0 +1,212 @@
+//! Undo of one added customer. The book is made again without it, so everything else must be as it was.
+mod saves;
+
+use check::{Input, book_sha, check};
+use contract::{BookSource, Proof};
+use saves::{edit_of, replay};
+use serde_json::{Value, json};
+
+const TABLE: &str = "CVBCLIEN.DBF";
+const INDEX: &str = "CVICLI1.NTX";
+const START: usize = 418;
+const WIDTH: usize = 178;
+const REAL: [&str; 19] = [
+    "sccv", "alankar", "camera3", "dhpos", "fluxo-1", "fluxo-2", "fluxo-3", "fluxo-4", "fluxo-5", "kiosk-1", "kiosk-2", "kiosk-3",
+    "kiosk-4", "kiosk-5", "marjan-1", "marjan-2", "marjan-3", "marjan-4", "marjan-5",
+];
+
+type Answer = Result<String, &'static str>;
+/// What is wrong, and how to say it in the input.
+type Wrong<'a> = (&'a str, &'a dyn Fn(&mut Value));
+
+/// The undo of the add in `add`, which left the book `published`. The head came `later` revisions after it.
+fn undo(add: &Input, published: &BookSource, head: &BookSource, undone: &BookSource, later: u32, change: impl Fn(&mut Value)) -> Answer {
+    let example: Value = serde_json::from_str(include_str!("../../../packages/contract/recorded/requests/undo.json")).expect("example");
+    let mut job = example["value"].clone();
+    job["targetJobId"] = json!(add.draft.job_id);
+    job["expectedHead"] = json!(1 + later);
+    let others: Vec<_> =
+        undone.files.iter().filter(|(n, b)| **n != add.map.file && head.files.get(*n) != Some(b)).map(|(n, _)| n).collect();
+    let Proof::Add { typed, .. } = &add.draft.proof else { panic!("an add") };
+    let mut i = json!({
+        "job": job, "map": add.map, "parentRev": 1 + later, "parentSha": book_sha(&head.files),
+        "rowVersion": 1, "targetRev": 1, "undoes": { "receipt": add.draft, "rowVersion": 1 },
+        "draft": {
+            "kind": "undo", "jobId": job["id"], "place": job["place"], "parentRev": 1 + later, "ms": 1,
+            "sha": book_sha(&undone.files), "otherFilesChanged": others, "goneRowKey": typed.file_row_key, "laterJobsSame": true
+        }
+    });
+    change(&mut i);
+    check(&serde_json::from_value(i).expect("input"), head, undone, Some(&published.files))
+        .map(|a| {
+            assert!(a.row_changes.added.is_empty() && a.row_changes.changed.is_empty());
+            assert_eq!((a.row_changes.deleted.len(), a.diff.rows_before - a.diff.rows_after), (1, 1));
+            a.row_changes.deleted[0].key.clone()
+        })
+        .map_err(|e| e[0].code)
+}
+
+fn as_it_is(_: &mut Value) {}
+
+fn file<'a>(book: &'a mut BookSource, name: &str) -> &'a mut Vec<u8> {
+    book.files.get_mut(name).expect("file")
+}
+
+/// A row for `number`, like the new one of the real save, and its entry in the index. The page has room for 66.
+fn one_more(book: &mut BookSource, like: &BookSource, number: u8) {
+    let real = &like.files[TABLE];
+    let mut row = real[real.len() - 1 - WIDTH..real.len() - 1].to_vec();
+    row[1..6].copy_from_slice(format!("{number:>5}").as_bytes());
+    let table = file(book, TABLE);
+    let end = table.len() - 1;
+    table.splice(end..end, row);
+    table[4] += 1;
+    let record = table[4];
+    let index = file(book, INDEX);
+    let n = usize::from(index[1024]);
+    let at = 1024 + usize::from(u16::from_le_bytes([index[1026 + 2 * n], index[1027 + 2 * n]]));
+    index[at..at + 8].copy_from_slice(&[0, 0, 0, 0, record, 0, 0, 0]);
+    index[at + 8..at + 13].copy_from_slice(format!("{number:05}").as_bytes());
+    index[1024] += 1;
+}
+
+/// The real book after customer 23, then 24 to 27, and the same book made again without 23.
+fn five() -> (Input, BookSource, BookSource, BookSource) {
+    let (add, parent, published) = replay("sccv");
+    let (mut head, mut undone) = (published.clone(), parent);
+    for number in 24..=27 {
+        one_more(&mut head, &published, number);
+        one_more(&mut undone, &published, number);
+    }
+    (add, published, head, undone)
+}
+
+#[test]
+fn every_real_add_can_be_undone() {
+    for id in REAL {
+        let (add, parent, after) = replay(id);
+        let Proof::Add { typed, .. } = &add.draft.proof else { panic!("an add") };
+        assert_eq!(undo(&add, &after, &after, &parent, 0, as_it_is), Ok(typed.file_row_key.clone()), "{id}");
+        assert_eq!(undo(&add, &after, &after, &after, 0, as_it_is), Err("rows"), "{id}: nothing was undone");
+    }
+}
+
+#[test]
+fn an_undo_keeps_every_later_customer() {
+    let (add, published, head, undone) = five();
+    assert_eq!(undo(&add, &published, &head, &undone, 4, as_it_is), Ok("23".into()));
+}
+
+#[test]
+fn an_undo_that_also_changes_another_row_is_refused() {
+    let (add, published, head, undone) = five();
+    for row in 0..26 {
+        for at in [0, 10, 149, WIDTH - 1] {
+            let mut other = undone.clone();
+            let byte = &mut file(&mut other, TABLE)[START + row * WIDTH + at];
+            *byte = if at == 0 { b'*' } else { *byte ^ 1 };
+            assert_eq!(undo(&add, &published, &head, &other, 4, as_it_is), Err("rows"), "row {row} byte {at}");
+        }
+    }
+}
+
+#[test]
+fn an_undo_of_a_record_that_was_touched_since_is_refused() {
+    let (add, published, mut head, undone) = five();
+    // Edited, and then edited back: the bytes are the same again, and the database still knows.
+    let version = |i: &mut Value| i["rowVersion"] = 3.into();
+    assert_eq!(undo(&add, &published, &head, &undone, 4, version), Err("conflict"));
+    file(&mut head, TABLE)[START + 22 * WIDTH + 10] ^= 1;
+    assert_eq!(undo(&add, &published, &head, &undone, 4, as_it_is), Err("conflict"));
+    // Gone already.
+    assert_eq!(undo(&add, &published, &undone, &undone, 4, as_it_is), Err("conflict"));
+}
+
+#[test]
+fn an_undo_that_takes_the_wrong_row_is_refused() {
+    let (add, published, head, mut undone) = five();
+    // Customer 24 is gone and 23 is still there, in the row and in the index.
+    file(&mut undone, TABLE)[START + 22 * WIDTH + 1..START + 22 * WIDTH + 6].copy_from_slice(b"   23");
+    let index = file(&mut undone, INDEX);
+    let at = index.windows(5).rposition(|w| w == b"00024").expect("entry");
+    index[at + 4] = b'3';
+    assert_eq!(undo(&add, &published, &head, &undone, 4, as_it_is), Err("rows"));
+    assert_eq!(undo(&add, &published, &head, &undone, 4, |i| i["draft"]["goneRowKey"] = "24".into()), Err("rows"));
+}
+
+#[test]
+fn an_undo_that_loses_a_second_row_is_refused() {
+    let (add, published, head, _) = five();
+    let mut undone = replay("sccv").1;
+    for number in 24..=26 {
+        one_more(&mut undone, &published, number);
+    }
+    assert_eq!(undo(&add, &published, &head, &undone, 4, as_it_is), Err("rows"));
+}
+
+#[test]
+fn an_undo_leaves_the_other_files_alone_and_the_index_right() {
+    let (add, published, head, undone) = five();
+    let mut old = undone.clone();
+    *file(&mut old, INDEX) = head.files[INDEX].clone();
+    assert_eq!(undo(&add, &published, &head, &old, 4, as_it_is), Err("side"));
+    for name in undone.files.keys().filter(|n| ![TABLE, INDEX].contains(&n.as_str())) {
+        let mut other = undone.clone();
+        file(&mut other, name)[0] ^= 1;
+        assert!(undo(&add, &published, &head, &other, 4, as_it_is).is_err(), "{name}");
+        other.files.remove(name);
+        assert!(undo(&add, &published, &head, &other, 4, as_it_is).is_err(), "{name}");
+    }
+    // The day of the header may move, to a day that exists. Nothing else in the header may.
+    for (at, byte, good) in [(3, 30, true), (2, 13, false), (0, 0x83, false), (28, 1, false), (32, b'X', false)] {
+        let mut other = undone.clone();
+        file(&mut other, TABLE)[at] = byte;
+        assert_eq!(undo(&add, &published, &head, &other, 4, as_it_is).is_ok(), good, "byte {at}");
+    }
+    let mut other = undone.clone();
+    file(&mut other, TABLE).pop();
+    assert_eq!(undo(&add, &published, &head, &other, 4, as_it_is), Err("side"));
+}
+
+#[test]
+fn an_undo_names_an_add_that_really_happened() {
+    let (add, published, head, undone) = five();
+    let wrong: [Wrong; 7] = [
+        ("another job", &|i| i["undoes"]["receipt"]["jobId"] = i["job"]["previewId"].clone()),
+        ("another place", &|i| i["undoes"]["receipt"]["place"] = "practice".into()),
+        ("another copy", &|i| i["undoes"]["receipt"]["sha"] = i["parentSha"].clone()),
+        ("another revision", &|i| i["targetRev"] = 2.into()),
+        ("an old head", &|i| i["job"]["expectedHead"] = 4.into()),
+        ("no add at all", &|i| drop(i.as_object_mut().expect("input").remove("undoes"))),
+        ("another record", &|i| {
+            for k in ["changedRowKey", "fileRowKey", "screenRowKey"] {
+                i["undoes"]["receipt"][k] = "99".into();
+            }
+        }),
+    ];
+    for (what, change) in wrong {
+        assert_eq!(undo(&add, &published, &head, &undone, 4, change), Err("undo"), "{what}");
+    }
+    let (edit, _, _) = edit_of("sccv", "address", "RUA DO EXEMPLO, 7", "RUA DO EXEMPLO, 9");
+    let edited = |i: &mut Value| i["undoes"]["receipt"] = serde_json::to_value(&edit.draft).expect("draft");
+    assert_eq!(undo(&add, &published, &head, &undone, 4, edited), Err("undo"), "an edit");
+}
+
+/// The register has 2,000 places. A later item stands one place earlier when the book is made again.
+#[test]
+fn an_undo_in_the_register_leaves_an_empty_place() {
+    let (add, parent, published) = replay("dhpos");
+    let put = |book: &mut BookSource, place: usize| {
+        let mut item = published.files["KEYSHOP.TBL"][977 * 120..978 * 120].to_vec();
+        item[50..64].copy_from_slice(b"        900100");
+        file(book, "KEYSHOP.TBL")[place * 120..(place + 1) * 120].copy_from_slice(&item);
+        file(book, "KEYSHOP.IDX")[place - 1] = (900_100 % 256) as u8;
+    };
+    let (mut head, mut undone) = (published.clone(), parent);
+    put(&mut head, 978);
+    put(&mut undone, 977);
+    assert_eq!(undo(&add, &published, &head, &undone, 1, as_it_is), Ok("900099".into()));
+    let mut other = undone.clone();
+    file(&mut other, "KEYSHOP.TBL")[978 * 120 + 3] = b'x';
+    assert_eq!(undo(&add, &published, &head, &other, 1, as_it_is), Err("rows"));
+}

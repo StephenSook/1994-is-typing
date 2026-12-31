@@ -38,8 +38,8 @@ pub fn check(before: &Folder, after: &Folder, map: &FormMap) -> Result<(), Reaso
     }
     for file in listed.into_iter().filter(|file| is_named_after(file, &map.file)) {
         let (a, b) = (before.files.get(file), after.files.get(file));
-        if a.is_some() && (b.is_none() || new.rows.len() > old.rows.len() && a == b) {
-            return Err(reason("side", file, "the index does not know the new record"));
+        if a.is_some() && (b.is_none() || new.rows.len() != old.rows.len() && a == b) {
+            return Err(reason("side", file, "the index did not follow the change of the table"));
         }
     }
     Ok(())

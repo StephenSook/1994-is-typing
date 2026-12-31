@@ -3,7 +3,9 @@ mod indexes;
 mod keys;
 mod rows;
 mod typed;
+mod undo;
 mod values;
+pub use undo::Undoes;
 pub use values::{display, fits};
 
 use contract::{BookSource, Checked, Diff, Field, FormMap, Job, JobKind, Place, Proof, ReceiptDraft, Vals};
@@ -26,6 +28,9 @@ pub struct Input {
     pub parent_sha: String,
     pub row_version: Option<u32>,
     pub target_rev: Option<u32>,
+    /// Only for an undo. `target_rev` is then the revision that the add made.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub undoes: Option<Undoes>,
     pub draft: ReceiptDraft,
 }
 
@@ -104,6 +109,7 @@ fn verify(i: &Input, parent: &BookSource, new: &BookSource, target: Option<&File
     let sha = book_sha(&new.files);
     let bulk = match (job, &draft.proof) {
         (Job::Add { .. }, Proof::Add { .. }) | (Job::Edit { .. }, Proof::Edit { .. }) => false,
+        (Job::Undo { .. }, Proof::Undo { .. }) => true,
         (Job::Desk { session_id, .. }, Proof::Desk { .. }) if !session_id.is_empty() => true,
         (Job::Restore { expected_head, target_rev, .. }, Proof::Restore { same_as_rev }) => {
             if *expected_head != i.parent_rev
@@ -126,7 +132,11 @@ fn verify(i: &Input, parent: &BookSource, new: &BookSource, target: Option<&File
     };
     let before = rows::read(parent)?;
     let after = rows::read(new)?;
-    let (diff, row_changes) = rows::changes(&before, &after, map, bulk)?;
+    let (diff, row_changes) = if job.kind() == JobKind::Undo {
+        undo::changes(i, parent, &before, &after, target)?
+    } else {
+        rows::changes(&before, &after, map, bulk)?
+    };
     // The receipt says that every other row stayed the same. So a date or a counter that the program moves
     // by itself is only allowed in the row of this entry, or in a table of its own.
     if !bulk {
@@ -141,9 +151,9 @@ fn verify(i: &Input, parent: &BookSource, new: &BookSource, target: Option<&File
         }
     }
     // A restore gives back bytes that were accepted once.
-    let desk = job.kind() == JobKind::Desk;
+    let by_program = matches!(job.kind(), JobKind::Desk | JobKind::Undo);
     if bulk && job.kind() != JobKind::Restore {
-        if let Some(r) = book::whole_book(desk.then_some(&before), &after).first() {
+        if let Some(r) = book::whole_book(by_program.then_some(&before), &after).first() {
             return Err(reason("side", &r.file, &r.why));
         }
         for (table, spec) in before.tables.iter().zip(&parent.tables) {
@@ -151,7 +161,7 @@ fn verify(i: &Input, parent: &BookSource, new: &BookSource, target: Option<&File
             let key = keys::column(table, &spec.key_column)?;
             keys::distinct(table, key, added)?;
             for change in row_changes.added.iter().chain(&row_changes.changed).filter(|r| r.file == table.file) {
-                keys::brought(key, map, desk, change)?;
+                keys::brought(key, map, by_program, change)?;
             }
         }
     }

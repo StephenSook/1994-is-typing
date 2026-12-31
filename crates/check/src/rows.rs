@@ -1,5 +1,5 @@
 use crate::{Reason, keys, reason};
-use contract::{BookSource, Diff, Folder, FormMap, Job, Proof, Row, RowChange, Table};
+use contract::{BookSource, Column, Diff, Folder, FormMap, Job, Proof, Row, RowChange, Table};
 use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -36,7 +36,11 @@ impl Changes {
             Job::Desk { .. } => Ok(Proof::Desk { changed_row_keys }),
             Job::Restore { target_rev, .. } => Ok(Proof::Restore { same_as_rev: *target_rev }),
             Job::Import { place_version, .. } => Ok(Proof::Import { changed_row_keys, new_place_version: place_version.saturating_add(1) }),
-            _ => Err(reason("request", "kind", "expected desk, restore or import")),
+            Job::Undo { .. } => {
+                let [gone] = &self.deleted[..] else { return Err(reason("rows", "", "expected one record that is gone")) };
+                Ok(Proof::Undo { gone_row_key: gone.key.clone(), later_jobs_same: true })
+            }
+            _ => Err(reason("request", "kind", "expected desk, undo, restore or import")),
         }
     }
 }
@@ -45,25 +49,56 @@ impl Changes {
 // deletion may shift every later row. Match on file and key, not position.
 type Index<'a> = BTreeMap<(&'a str, &'a str), (&'a Row, &'a [u8])>;
 
+/// One table with the bytes of each row as they stand in the file.
+pub struct Raw<'a> {
+    pub columns: &'a [Column],
+    pub dbf: bool,
+    header: &'a [u8],
+    end: &'a [u8],
+    records: Vec<(&'a Row, &'a [u8])>,
+}
+
+impl<'a> Raw<'a> {
+    pub fn live(&self) -> impl Iterator<Item = (&'a Row, &'a [u8])> {
+        self.records.iter().copied().filter(|(r, _)| !r.deleted)
+    }
+
+    pub fn dead(&self) -> impl Iterator<Item = &'a [u8]> {
+        self.records.iter().filter(|(r, _)| r.deleted).map(|(_, raw)| *raw)
+    }
+
+    pub fn len(&self) -> usize {
+        self.records.len()
+    }
+
+    /// Everything around the rows, but for the day and the number of rows in a DBF header.
+    pub fn same_frame(&self, other: &Self) -> bool {
+        let header = |d: &'a [u8]| if self.dbf { (d.get(..1), d.get(8..)) } else { (Some(d), None) };
+        (self.end, header(self.header)) == (other.end, header(other.header))
+    }
+}
+
+pub fn raw<'a>(folder: &'a Folder, file: &str) -> Result<Raw<'a>, Reason> {
+    let t = table(folder, file)?;
+    let bad = || reason("file", &t.file, "cannot locate the raw rows");
+    let data = folder.files.get(&t.file).ok_or_else(bad)?;
+    let dbf = t.columns.first().is_some_and(|c| matches!(c.kind.as_str(), "C" | "N" | "F" | "D" | "L" | "M"));
+    let width = t.columns.iter().try_fold(usize::from(dbf), |n, c| n.checked_add(c.len as usize)).filter(|n| *n > 0).ok_or_else(bad)?;
+    let size = width.checked_mul(t.rows.len()).ok_or_else(bad)?;
+    let header = if dbf {
+        u16::from_le_bytes(data.get(8..10).and_then(|b| b.try_into().ok()).ok_or_else(bad)?) as usize
+    } else {
+        data.len().checked_sub(size).ok_or_else(bad)?
+    };
+    let (header, rest) = data.split_at_checked(header).ok_or_else(bad)?;
+    let (records, end) = rest.split_at_checked(size).ok_or_else(bad)?;
+    Ok(Raw { columns: &t.columns, dbf, header, end, records: t.rows.iter().zip(records.chunks_exact(width)).collect() })
+}
+
 fn index(folder: &Folder) -> Result<Index<'_>, Reason> {
     let mut index = Index::new();
     for t in &folder.tables {
-        let bad = || reason("file", &t.file, "cannot locate the raw rows");
-        let data = folder.files.get(&t.file).ok_or_else(bad)?;
-        let dbf = t.columns.first().is_some_and(|c| matches!(c.kind.as_str(), "C" | "N" | "F" | "D" | "L" | "M"));
-        let width = t.columns.iter().try_fold(usize::from(dbf), |n, c| n.checked_add(c.len as usize)).filter(|n| *n > 0).ok_or_else(bad)?;
-        let header = if dbf {
-            u16::from_le_bytes(data.get(8..10).and_then(|b| b.try_into().ok()).ok_or_else(bad)?) as usize
-        } else {
-            data.len().checked_sub(width.checked_mul(t.rows.len()).ok_or_else(bad)?).ok_or_else(bad)?
-        };
-        let mut records = data.get(header..).ok_or_else(bad)?.chunks_exact(width);
-        for r in &t.rows {
-            let raw = records.next().ok_or_else(bad)?;
-            if !r.deleted {
-                index.insert((t.file.as_str(), r.key.as_str()), (r, raw));
-            }
-        }
+        index.extend(raw(folder, &t.file)?.live().map(|(r, bytes)| ((t.file.as_str(), r.key.as_str()), (r, bytes))));
     }
     Ok(index)
 }
