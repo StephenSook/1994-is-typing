@@ -1,0 +1,83 @@
+# private notes never enter this repo
+/private/
+/research/
+/eligibility/
+/notes-local/
+*.local.md
+CLAUDE.local.md
+.claude/settings.local.json
+.cursor/
+.playwright-mcp/
+.serena/
+
+# secrets
+.env
+.env.*
+!.env.example
+.secrets/
+*.pem
+*.key
+*.p8
+*.p12
+*.mobileprovision
+*.keystore
+*.jks
+service-account*.json
+google-services.json
+GoogleService-Info.plist
+.npmrc
+.pypirc
+
+# node
+node_modules/
+dist/
+build/
+.turbo/
+*.tsbuildinfo
+coverage/
+playwright-report/
+test-results/
+.vite/
+
+# rust
+target/
+**/*.rs.bk
+pkg/
+
+# amplify
+.amplify/
+.amplifygen3/
+
+# python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+
+# apps
+apps/ios/build/
+apps/ios/DerivedData/
+*.xcuserstate
+xcuserdata/
+apps/android/.gradle/
+apps/android/local.properties
+*.apk
+*.aab
+*.ipa
+
+# tools
+*.blend1
+*.blend2
+states/
+*.toolbox/
+bench/**/raw/
+machine/state/
+
+# mac, editors, logs
+.DS_Store
+._*
+.vscode/
+.idea/
+*.swp
+*.log
