@@ -1,4 +1,5 @@
 //! Compare a frozen save with the database request and independent copies.
+mod indexes;
 mod keys;
 mod rows;
 mod typed;
@@ -156,6 +157,9 @@ fn verify(i: &Input, parent: &BookSource, new: &BookSource, target: Option<&File
     }
     let unchanged = diff.rows_before.saturating_sub((row_changes.changed.len() + row_changes.deleted.len()) as u32);
     let proof = if bulk { row_changes.proof(job)? } else { typed::proof(i, &before, &after, &diff)? };
+    if job.kind() != JobKind::Restore {
+        indexes::check(&before, &after, map)?;
+    }
     let names: BTreeSet<_> = parent.files.keys().chain(new.files.keys()).collect();
     let other_files_changed = names.into_iter().filter(|s| **s != map.file && parent.files.get(*s) != new.files.get(*s)).cloned().collect();
     let receipt = ReceiptDraft {

@@ -1,4 +1,6 @@
 //! The second reader. It only knows bytes, and it is simple on purpose: it must not repeat a mistake of the first one.
+mod index;
+
 use check::Input;
 use contract::{BookSource, BookTable, Proof, Reader, SideKind};
 
@@ -207,6 +209,20 @@ pub fn holds_what_was_asked(real: &Input, i: &Input, old: &BookSource, new: &Boo
             if [&typed.changed_row_key, &typed.file_row_key, &typed.screen_row_key].iter().any(|k| k.as_bytes() != said) {
                 return no("the runner names another row");
             }
+        }
+    }
+    let all: Vec<_> = (0..rows + more)
+        .map(|n| {
+            let (row, columns) = (row(b, n), &columns);
+            move |name: &str| columns.iter().find(|c| c.name == name).map(|c| row[c.at..c.at + c.len].to_vec()).expect("column")
+        })
+        .collect();
+    for rule in map.side_changes.iter().filter(|s| s.kind == SideKind::Index) {
+        let (before, after) = (&old.files[&rule.file], &new.files[&rule.file]);
+        // One is the program's list of diskettes, and the other has its own rule below.
+        let another = ["DISKNR.NTX", "KEYSHOP.IDX"].contains(&rule.file.as_str());
+        if !index::good(&rule.file, before, after, &all) || !edit && !another && before == after {
+            return Err(format!("the index {}", rule.file));
         }
     }
     if stock {
