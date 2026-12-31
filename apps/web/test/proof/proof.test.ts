@@ -2,6 +2,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { runInNewContext } from 'node:vm';
 import { build } from 'vite';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { proofHtml } from '../../src/proof/build.ts';
@@ -81,10 +82,12 @@ describe('the drawing', () => {
 
 describe('the page', () => {
   let built = '';
+  const assets = new Map<string, string | Uint8Array>();
   let files: string[] = [];
   beforeAll(async () => {
     const out = await build({ root: WEB, configFile: join(WEB, 'vite.config.ts'), logLevel: 'error', build: { write: false } });
     const output = (Array.isArray(out) ? out : [out]).flatMap((o) => ('output' in o ? o.output : []));
+    for (const item of output) if (item.type === 'asset') assets.set('/' + item.fileName, item.source);
     files = output.map((o) => o.fileName);
     built = String((output.find((o) => o.fileName === 'proof/index.html') as { source?: unknown } | undefined)?.source ?? '');
   }, 60_000);
@@ -94,6 +97,34 @@ describe('the page', () => {
     expect(built).toContain('<h1>Does it really work, and how do you know?</h1>');
     expect(built).not.toMatch(/<script|%PROOF%|%COMMIT%/);
     expect(built).toMatch(/<image href="\/assets\/old-screen-[^"]+\.png"/);
+  });
+
+  it('runs the built worker with only its local checker pack and no upload', async () => {
+    expect(String(assets.get('/proof/cost.html'))).toContain('id="cost-form"');
+    expect(String(assets.get('/proof/compare.html'))).toContain('id="before"');
+    const worker = files.find(f => /compare\.worker-.*\.js$/.test(f))!;
+    const pack = files.find(f => /web_bg\.wasm-.*\.pack$/.test(f))!;
+    expect(worker).toBeDefined();
+    expect(pack).toBeDefined();
+    const requests: unknown[] = [];
+    const replies: string[] = [];
+    const self = {
+      onmessage: async (_event: { data: File[] }) => {},
+      postMessage: (reply: string) => replies.push(reply),
+    };
+    const fetch = (url: string, options: RequestInit) => {
+      requests.push([url, options]);
+      return new Response(Uint8Array.from(assets.get(url) as Uint8Array));
+    };
+    const code = assets.get('/' + worker)!;
+    runInNewContext(typeof code === 'string' ? code : new TextDecoder().decode(code), {
+      self, fetch, Blob, Response, DecompressionStream, URL, Request, TextDecoder, TextEncoder,
+    });
+    expect(requests).toEqual([]);
+    const dbf = new File([readFileSync(join(REPO, 'programs/sccv/book/CVBCLIEN.DBF'))], 'local.dbf');
+    await self.onmessage({ data: [dbf, dbf] });
+    expect(requests).toEqual([['/' + pack, { credentials: 'omit', redirect: 'error' }]]);
+    expect(replies).toEqual([expect.stringContaining('0 added, 0 changed, 0 deleted.')]);
   });
 
   it('shows every result with its limits, place, day, source and command', () => {
@@ -108,7 +139,7 @@ describe('the page', () => {
 
   it('has no number of its own', () => {
     const save = readSave(numbers);
-    const known = new Set([...digits(plain(JSON.stringify(numbers)).replace(/[":,{}[\]]/g, ' $& ')), ...digits(JSON.stringify(numbers)), ...digits(JSON.stringify([save.fields, save.receipt, save.at]).replace(/[":,{}[\]]/g, ' ')), ...save.bytes.map((b) => b.toString(16)), '1994']);
+    const known = new Set([...digits(plain(JSON.stringify(numbers)).replace(/[":,{}[\]]/g, ' $& ')), ...digits(JSON.stringify(numbers)), ...digits(JSON.stringify([save.fields, save.receipt, save.at]).replace(/[":,{}[\]]/g, ' ')), ...save.bytes.map((b) => b.toString(16)), ...digits(readFileSync(join(REPO, 'docs/proof/prices.json'), 'utf8').replace(/["$]/g, ' ')), '1994']);
     const loose = (html: string) => digits(plain(html.slice(html.indexOf('<body')))).filter((d) => !known.has(d));
     expect(loose(built)).toEqual([]);
     expect(loose(built.replace('110 tries', '117 tries'))).toEqual(['117']);

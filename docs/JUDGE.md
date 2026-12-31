@@ -14,7 +14,7 @@ Other tools can show an old program on a phone, and some redraw it. Mine gives y
 1. Open the link and press **Start practice**. The real program starts in your browser, about 0.9 MB.
 2. One example types itself in first. Press **Your turn**, **Use an example** and **Save**. Watch the old program's boxes fill.
 3. Read the answer: "Saved in this browser". It comes after the file check, not before.
-4. Open `/proof/` on the same address. It works with scripts turned off.
+4. Open `/proof/` on the same address. Every result and the worked cost estimate show with scripts off. Turn scripts on to change the estimate or compare two DBF files in your browser.
 
 The page is on a [preview address](https://preview-nbt4--1994-is-typing.amplify.app) now. There the old program runs in your browser, because the old computer on AWS is not connected yet. To run the same on your own computer: `pnpm install`, then `./scripts/proof-run try`.
 
