@@ -1,0 +1,15 @@
+{
+  "schema": "KeyStep",
+  "value": {
+    "press": {
+      "key": "Enter"
+    },
+    "line": {
+      "row": 49,
+      "col": 75,
+      "width": 5,
+      "text": "Sim é"
+    }
+  },
+  "why": "a line needs its own waitFor"
+}

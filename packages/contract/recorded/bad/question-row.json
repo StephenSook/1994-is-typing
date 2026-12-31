@@ -1,0 +1,16 @@
+{
+  "schema": "KeyStep",
+  "value": {
+    "press": {
+      "key": "Enter"
+    },
+    "waitFor": "Sim",
+    "line": {
+      "row": 50,
+      "col": 75,
+      "width": 5,
+      "text": "Sim é"
+    }
+  },
+  "why": "row 50 is outside every screen"
+}

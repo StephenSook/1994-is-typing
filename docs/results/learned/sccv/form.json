@@ -1,0 +1,296 @@
+{
+ "fields": [
+  {
+   "box": {
+    "at": [
+     8,
+     22,
+     5
+    ],
+    "column": "CODCLI",
+    "key": "codigo",
+    "letters": "as_typed",
+    "maxBytes": 5,
+    "number": {
+     "decimal": ".",
+     "places": 0,
+     "stored": "dbf-N"
+    },
+    "readBack": "trimmed",
+    "required": true,
+    "screen": "main"
+   },
+   "hiddenFor": [],
+   "key": "codigo",
+   "kind": "number",
+   "label": "Codigo",
+   "oldLabel": "Codigo"
+  },
+  {
+   "box": {
+    "at": [
+     9,
+     22,
+     35
+    ],
+    "column": "NOMCLI",
+    "key": "nome",
+    "letters": "capitals",
+    "maxBytes": 35,
+    "readBack": "trimmed",
+    "required": false,
+    "screen": "main"
+   },
+   "hiddenFor": [],
+   "key": "nome",
+   "kind": "text",
+   "label": "Nome",
+   "oldLabel": "Nome"
+  },
+  {
+   "box": {
+    "at": [
+     10,
+     22,
+     45
+    ],
+    "column": "ENDCLI",
+    "key": "endereco",
+    "letters": "capitals",
+    "maxBytes": 45,
+    "readBack": "trimmed",
+    "required": false,
+    "screen": "main"
+   },
+   "hiddenFor": [],
+   "key": "endereco",
+   "kind": "text",
+   "label": "Endereco",
+   "oldLabel": "Endereco"
+  },
+  {
+   "box": {
+    "at": [
+     11,
+     22,
+     20
+    ],
+    "column": "CIDCLI",
+    "key": "cidade",
+    "letters": "capitals",
+    "maxBytes": 20,
+    "readBack": "trimmed",
+    "required": false,
+    "screen": "main"
+   },
+   "hiddenFor": [],
+   "key": "cidade",
+   "kind": "text",
+   "label": "Cidade",
+   "oldLabel": "Cidade"
+  },
+  {
+   "box": {
+    "at": [
+     12,
+     22,
+     9
+    ],
+    "column": "CEPCLI",
+    "key": "cep",
+    "letters": "as_typed",
+    "mask": "99999-999",
+    "maxBytes": 8,
+    "number": {
+     "decimal": ".",
+     "places": 0,
+     "stored": "dbf-N"
+    },
+    "readBack": "masked",
+    "required": true,
+    "screen": "main"
+   },
+   "hiddenFor": [],
+   "key": "cep",
+   "kind": "number",
+   "label": "CEP",
+   "oldLabel": "CEP"
+  },
+  {
+   "box": {
+    "at": [
+     13,
+     22,
+     2
+    ],
+    "column": "UFCLI",
+    "key": "u-f",
+    "letters": "as_typed",
+    "maxBytes": 2,
+    "readBack": "trimmed",
+    "required": true,
+    "screen": "main"
+   },
+   "hiddenFor": [],
+   "hint": "It must be one that the program knows already",
+   "key": "u-f",
+   "kind": "text",
+   "label": "U.F",
+   "oldLabel": "U.F"
+  },
+  {
+   "box": {
+    "at": [
+     14,
+     22,
+     14
+    ],
+    "column": "TELCLI",
+    "key": "telefone",
+    "letters": "as_typed",
+    "mask": "(9999)999-9999",
+    "maxBytes": 11,
+    "readBack": "masked",
+    "required": false,
+    "screen": "main"
+   },
+   "hiddenFor": [],
+   "key": "telefone",
+   "kind": "text",
+   "label": "Telefone",
+   "oldLabel": "Telefone"
+  },
+  {
+   "box": {
+    "at": [
+     15,
+     22,
+     13
+    ],
+    "column": "RGCLI",
+    "key": "r-g",
+    "letters": "as_typed",
+    "mask": "999.999.999-9",
+    "maxBytes": 10,
+    "readBack": "masked",
+    "required": false,
+    "screen": "main"
+   },
+   "hiddenFor": [],
+   "key": "r-g",
+   "kind": "text",
+   "label": "R.G",
+   "oldLabel": "R.G"
+  },
+  {
+   "box": {
+    "at": [
+     16,
+     22,
+     15
+    ],
+    "column": "CICCLI",
+    "key": "cic",
+    "letters": "as_typed",
+    "mask": "99999999999-999",
+    "maxBytes": 14,
+    "readBack": "masked",
+    "required": false,
+    "screen": "main"
+   },
+   "hiddenFor": [],
+   "key": "cic",
+   "kind": "text",
+   "label": "CIC",
+   "oldLabel": "CIC"
+  },
+  {
+   "box": {
+    "at": [
+     17,
+     22,
+     8
+    ],
+    "column": "NASCLI",
+    "date": {
+     "calendar": "gregory",
+     "century": {
+      "evidenceId": "learner-sccv-new-record",
+      "from": 1900
+     },
+     "order": "dmy",
+     "yearDigits": 2
+    },
+    "key": "nascimento",
+    "letters": "as_typed",
+    "maxBytes": 8,
+    "readBack": "trimmed",
+    "required": false,
+    "screen": "main"
+   },
+   "hiddenFor": [],
+   "hint": "like 23/09/50",
+   "key": "nascimento",
+   "kind": "date",
+   "label": "Nascimento",
+   "oldLabel": "Nascimento"
+  },
+  {
+   "box": {
+    "at": [
+     16,
+     64,
+     1
+    ],
+    "choices": [
+     "S"
+    ],
+    "column": "CONSOR",
+    "key": "participa-de-consorcio",
+    "letters": "as_typed",
+    "maxBytes": 1,
+    "readBack": "trimmed",
+    "required": true,
+    "screen": "main"
+   },
+   "hiddenFor": [],
+   "key": "participa-de-consorcio",
+   "kind": "choice",
+   "label": "Participa de Consorcio",
+   "oldLabel": "Participa de Consorcio"
+  }
+ ],
+ "id": "sccv-new-record",
+ "name": "Manutencao    de    Clientes",
+ "oldLanguage": "pt",
+ "programId": "sccv",
+ "text": {
+  "input": {
+   "evidenceId": "learner-sccv-new-record",
+   "order": "logical",
+   "proof": "person",
+   "shaped": false,
+   "table": "cp860",
+   "tableSha": "cf961b1029250876923555e4c303325a84da68c667b8d7c20ce1a3c583678620"
+  },
+  "keyboard": "po 860",
+  "provenLetters": " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`{|}~¡¢£ª«¬°±²µ·º»¼½¿ÀÁÂÃÇÈÉÊÌÍÑÒÓÔÕÙÚÜßàáâãçèéêìíñòóôõ÷ùúüΓΘΣΦΩαδεπστφⁿ₧∙√∞∩≈≡≤≥⌠⌡■",
+  "screen": {
+   "evidenceId": "learner-sccv-new-record",
+   "order": "logical",
+   "proof": "person",
+   "shaped": false,
+   "table": "cp860",
+   "tableSha": "cf961b1029250876923555e4c303325a84da68c667b8d7c20ce1a3c583678620"
+  },
+  "storage": {
+   "evidenceId": "learner-sccv-new-record",
+   "order": "logical",
+   "proof": "person",
+   "shaped": false,
+   "table": "cp860",
+   "tableSha": "cf961b1029250876923555e4c303325a84da68c667b8d7c20ce1a3c583678620"
+  }
+ },
+ "version": 1
+}

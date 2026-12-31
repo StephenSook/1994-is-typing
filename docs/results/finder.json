@@ -1,0 +1,2377 @@
+{
+ "published": {
+  "product": "4 of 4",
+  "evaluation": "3 of 4"
+ },
+ "notPublished": {
+  "product": [],
+  "evaluation": [
+   {
+    "program": "signa",
+    "why": "no column is proven for two boxes: one box takes only a code of the list and could not be changed, and one stored year was not the typed year"
+   }
+  ]
+ },
+ "answerKey": "The learner gets a copy of files/ and book/ only. Files called map, form, corrections, found or manifest are taken out of the copy, and the process ends when it opens one of them under programs/. The comparison below was made by another script after the last run. The person who wrote the learner had read the maps.",
+ "product": [
+  {
+   "program": "sccv",
+   "published": true,
+   "again": [
+    {
+     "commit": "00d4a90",
+     "passed": "2 of 2"
+    },
+    {
+     "commit": "031b4e4",
+     "passed": "0 of 1"
+    },
+    {
+     "commit": "c3a2b4e",
+     "passed": "2 of 2"
+    }
+   ],
+   "firstTry": {
+    "published": false,
+    "why": "the learner broke on a fault of our own",
+    "saved": "0 of 5, not reached",
+    "unseen": "0 of 5, not reached"
+   },
+   "firstRunThatEnded": {
+    "published": false,
+    "why": "no way to see the record again passed the check, because no letter was proven",
+    "saved": "0 of 5, not reached",
+    "unseen": "0 of 5, not reached",
+    "badRecord": null,
+    "boxes": {
+     "found": 11,
+     "withColumn": 11,
+     "leftAlone": 1
+    },
+    "understood": {
+     "bytes": 178,
+     "of": 178,
+     "unknown": []
+    },
+    "copies": 57,
+    "seconds": 325,
+    "asks": "a way through the menus",
+    "givenByPerson": {
+     "keysToTheForm": 1,
+     "keysToShowARecord": 0,
+     "answers": 0,
+     "names": false,
+     "layout": false,
+     "texts": 0
+    },
+    "answerFilesStaged": 0
+   },
+   "final": {
+    "published": true,
+    "why": null,
+    "saved": "5 of 5",
+    "unseen": "5 of 5",
+    "badRecord": "refused or flagged",
+    "boxes": {
+     "found": 11,
+     "withColumn": 11,
+     "leftAlone": 1
+    },
+    "understood": {
+     "bytes": 178,
+     "of": 178,
+     "unknown": []
+    },
+    "copies": 130,
+    "seconds": 647,
+    "asks": "a question",
+    "givenByPerson": {
+     "keysToTheForm": 1,
+     "keysToShowARecord": 0,
+     "answers": 0,
+     "names": false,
+     "layout": false,
+     "texts": 0
+    },
+    "answerFilesStaged": 0
+   },
+   "runs": [
+    {
+     "run": 1,
+     "changed": "nothing: the untouched first try",
+     "commit": null,
+     "published": false,
+     "saved": "0 of 5, not reached",
+     "unseen": "0 of 5, not reached",
+     "why": "the learner broke on a fault of our own"
+    },
+    {
+     "run": 2,
+     "changed": "the fault that broke it",
+     "commit": null,
+     "published": false,
+     "saved": "0 of 5, not reached",
+     "unseen": "0 of 5, not reached",
+     "why": "the learner broke again after all columns were found"
+    },
+    {
+     "run": 3,
+     "changed": "the second fault",
+     "commit": null,
+     "published": false,
+     "saved": "0 of 5, not reached",
+     "unseen": "0 of 5, not reached",
+     "why": "no way to see the record again passed the check, because no letter was proven"
+    },
+    {
+     "run": 4,
+     "changed": "it proves which letters may be typed",
+     "commit": null,
+     "published": false,
+     "saved": "0 of 5",
+     "unseen": "0 of 5",
+     "why": "0 of 5 test records passed: a postcode was taken for a number"
+    },
+    {
+     "run": 5,
+     "changed": "a pattern of marks stays digits, and values that a box refuses are left out",
+     "commit": null,
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 6,
+     "changed": "answers and typed texts are guarded, the result is private, and letters are proven one box at a time",
+     "commit": "d7fab55",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 7,
+     "changed": "the stricter checker, and nothing in the learner",
+     "commit": "00d4a90",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 8,
+     "changed": "nothing: the same commit once more",
+     "commit": "00d4a90",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 9,
+     "changed": "a number that the program gives out itself is the key",
+     "commit": "031b4e4",
+     "published": false,
+     "saved": "4 of 5",
+     "unseen": "5 of 5",
+     "why": "4 of 5 test records passed: in one copy the emulator was too busy to answer a look at the screen, and the learner did not look again"
+    },
+    {
+     "run": 10,
+     "changed": "a look at the screen is done again when the emulator is busy",
+     "commit": "c3a2b4e",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 11,
+     "changed": "nothing: the same commit once more",
+     "commit": "c3a2b4e",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    }
+   ],
+   "share": {
+    "shared": true,
+    "fieldsNotProven": []
+   },
+   "againstHand": {
+    "boxes": {
+     "same": 11,
+     "onlyLearner": [],
+     "onlyHand": []
+    },
+    "agreements": 95,
+    "differences": 11,
+    "list": [
+     {
+      "where": "code",
+      "what": "letters",
+      "learner": "as_typed",
+      "hand": "capitals"
+     },
+     {
+      "where": "name",
+      "what": "required",
+      "learner": false,
+      "hand": true
+     },
+     {
+      "where": "postcode",
+      "what": "letters",
+      "learner": "as_typed",
+      "hand": "capitals"
+     },
+     {
+      "where": "state",
+      "what": "letters",
+      "learner": "as_typed",
+      "hand": "capitals"
+     },
+     {
+      "where": "phone",
+      "what": "letters",
+      "learner": "as_typed",
+      "hand": "capitals"
+     },
+     {
+      "where": "rg",
+      "what": "letters",
+      "learner": "as_typed",
+      "hand": "capitals"
+     },
+     {
+      "where": "cic",
+      "what": "letters",
+      "learner": "as_typed",
+      "hand": "capitals"
+     },
+     {
+      "where": "group",
+      "what": "choices",
+      "learner": [
+       "S"
+      ],
+      "hand": [
+       "N",
+       "S"
+      ]
+     },
+     {
+      "where": "group",
+      "what": "letters",
+      "learner": "as_typed",
+      "hand": "capitals"
+     },
+     {
+      "where": "birthday",
+      "what": "letters",
+      "learner": "as_typed",
+      "hand": "capitals"
+     },
+     {
+      "where": "map",
+      "what": "proven letters",
+      "learner": 148,
+      "hand": 97
+     }
+    ]
+   }
+  },
+  {
+   "program": "alankar",
+   "published": true,
+   "again": [
+    {
+     "commit": "00d4a90",
+     "passed": "2 of 2"
+    },
+    {
+     "commit": "031b4e4",
+     "passed": "1 of 1"
+    },
+    {
+     "commit": "c3a2b4e",
+     "passed": "2 of 2"
+    }
+   ],
+   "firstTry": {
+    "published": false,
+    "why": "the learner broke on a fault of our own",
+    "saved": "0 of 5, not reached",
+    "unseen": "0 of 5, not reached"
+   },
+   "firstRunThatEnded": {
+    "published": false,
+    "why": "no ending left a record: the learner went on after the save",
+    "saved": "0 of 5, not reached",
+    "unseen": "0 of 5, not reached",
+    "badRecord": null,
+    "boxes": {
+     "found": 14,
+     "withColumn": 0,
+     "leftAlone": 0
+    },
+    "understood": null,
+    "copies": 9,
+    "seconds": 73,
+    "asks": "a key",
+    "givenByPerson": {
+     "keysToTheForm": 6,
+     "keysToShowARecord": 0,
+     "answers": 0,
+     "names": false,
+     "layout": false,
+     "texts": 0
+    },
+    "answerFilesStaged": 0
+   },
+   "final": {
+    "published": true,
+    "why": null,
+    "saved": "5 of 5",
+    "unseen": "5 of 5",
+    "badRecord": "refused or flagged",
+    "boxes": {
+     "found": 12,
+     "withColumn": 12,
+     "leftAlone": 0
+    },
+    "understood": {
+     "bytes": 257,
+     "of": 258,
+     "unknown": [
+      [
+       257,
+       1
+      ]
+     ]
+    },
+    "copies": 72,
+    "seconds": 475,
+    "asks": null,
+    "givenByPerson": {
+     "keysToTheForm": 6,
+     "keysToShowARecord": 0,
+     "answers": 0,
+     "names": false,
+     "layout": false,
+     "texts": 0
+    },
+    "answerFilesStaged": 0
+   },
+   "runs": [
+    {
+     "run": 1,
+     "changed": "nothing: the untouched first try",
+     "commit": null,
+     "published": false,
+     "saved": "0 of 5, not reached",
+     "unseen": "0 of 5, not reached",
+     "why": "the learner broke on a fault of our own"
+    },
+    {
+     "run": 2,
+     "changed": "the fault that broke it",
+     "commit": null,
+     "published": false,
+     "saved": "0 of 5, not reached",
+     "unseen": "0 of 5, not reached",
+     "why": "no ending left a record: the learner went on after the save"
+    },
+    {
+     "run": 3,
+     "changed": "it stops when the word that saves was taken",
+     "commit": null,
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 4,
+     "changed": "letters are proven one box at a time",
+     "commit": "d7fab55",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 5,
+     "changed": "the stricter checker, and nothing in the learner",
+     "commit": "00d4a90",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 6,
+     "changed": "nothing: the same commit once more",
+     "commit": "00d4a90",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 7,
+     "changed": "a number that the program gives out itself is the key",
+     "commit": "031b4e4",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 8,
+     "changed": "a look at the screen is done again when the emulator is busy",
+     "commit": "c3a2b4e",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 9,
+     "changed": "nothing: the same commit once more",
+     "commit": "c3a2b4e",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    }
+   ],
+   "share": {
+    "shared": false,
+    "fieldsNotProven": [
+     "/form/fields/1/box/column",
+     "/form/fields/4/box/key",
+     "/form/fields/4/key",
+     "/form/fields/4/label",
+     "/form/fields/4/oldLabel",
+     "/form/fields/5/box/key",
+     "/form/fields/5/key",
+     "/form/fields/5/label",
+     "/form/fields/5/oldLabel",
+     "/form/fields/10/box/column",
+     "/form/fields/10/box/key",
+     "/form/fields/10/key",
+     "/form/fields/10/label",
+     "/form/fields/10/oldLabel",
+     "/map/boxes/1/column",
+     "/map/boxes/4/key",
+     "/map/boxes/5/key",
+     "/map/boxes/10/column",
+     "/map/boxes/10/key",
+     "/map/openRow/keys/0/waitFor",
+     "/map/pathKeys/0/waitFor"
+    ]
+   },
+   "againstHand": {
+    "boxes": {
+     "same": 12,
+     "onlyLearner": 0,
+     "onlyHand": []
+    },
+    "agreements": 105,
+    "differences": 10,
+    "list": [
+     {
+      "where": "client",
+      "what": "choices",
+      "hand": [
+       "MISC"
+      ]
+     },
+     {
+      "where": "department",
+      "what": "letters",
+      "hand": "as_typed"
+     },
+     {
+      "where": "name",
+      "what": "required",
+      "hand": true
+     },
+     {
+      "where": "name",
+      "what": "letters",
+      "hand": "as_typed"
+     },
+     {
+      "where": "place",
+      "what": "letters",
+      "hand": "as_typed"
+     },
+     {
+      "where": "city",
+      "what": "letters",
+      "hand": "as_typed"
+     },
+     {
+      "where": "about",
+      "what": "letters",
+      "hand": "as_typed"
+     },
+     {
+      "where": "map",
+      "what": "title",
+      "hand": "INSERT MODE"
+     },
+     {
+      "where": "map",
+      "what": "keys that show a record",
+      "hand": [
+       "Down",
+       "Down",
+       "Down",
+       "Down",
+       "Down",
+       "Enter",
+       "F7",
+       "MISC",
+       "Enter"
+      ]
+     },
+     {
+      "where": "map",
+      "what": "proven letters",
+      "hand": 139
+     }
+    ]
+   }
+  },
+  {
+   "program": "camera3",
+   "published": true,
+   "again": [
+    {
+     "commit": "00d4a90",
+     "passed": "0 of 2"
+    },
+    {
+     "commit": "031b4e4",
+     "passed": "2 of 2"
+    },
+    {
+     "commit": "c3a2b4e",
+     "passed": "2 of 2"
+    }
+   ],
+   "firstTry": {
+    "published": false,
+    "why": "a plural in brackets in a menu was taken for a question",
+    "saved": "0 of 5, not reached",
+    "unseen": "0 of 5, not reached",
+    "badRecord": null,
+    "boxes": {
+     "found": 0,
+     "withColumn": 0,
+     "leftAlone": 0
+    },
+    "understood": null,
+    "copies": 2,
+    "seconds": 7,
+    "asks": null,
+    "givenByPerson": {
+     "keysToTheForm": 3,
+     "keysToShowARecord": 0,
+     "answers": 0,
+     "names": false,
+     "layout": false,
+     "texts": 1
+    },
+    "answerFilesStaged": 0
+   },
+   "firstRunThatEnded": {
+    "published": false,
+    "why": "a plural in brackets in a menu was taken for a question",
+    "saved": "0 of 5, not reached",
+    "unseen": "0 of 5, not reached",
+    "badRecord": null,
+    "boxes": {
+     "found": 0,
+     "withColumn": 0,
+     "leftAlone": 0
+    },
+    "understood": null,
+    "copies": 2,
+    "seconds": 7,
+    "asks": null,
+    "givenByPerson": {
+     "keysToTheForm": 3,
+     "keysToShowARecord": 0,
+     "answers": 0,
+     "names": false,
+     "layout": false,
+     "texts": 1
+    },
+    "answerFilesStaged": 0
+   },
+   "final": {
+    "published": true,
+    "why": null,
+    "saved": "5 of 5",
+    "unseen": "5 of 5",
+    "badRecord": "refused or flagged",
+    "boxes": {
+     "found": 14,
+     "withColumn": 14,
+     "leftAlone": 1
+    },
+    "understood": {
+     "bytes": 286,
+     "of": 300,
+     "unknown": [
+      [
+       286,
+       14
+      ]
+     ]
+    },
+    "copies": 98,
+    "seconds": 764,
+    "asks": null,
+    "givenByPerson": {
+     "keysToTheForm": 3,
+     "keysToShowARecord": 7,
+     "answers": 1,
+     "names": false,
+     "layout": false,
+     "texts": 2
+    },
+    "answerFilesStaged": 0
+   },
+   "runs": [
+    {
+     "run": 1,
+     "changed": "nothing: the untouched first try",
+     "commit": null,
+     "published": false,
+     "saved": "0 of 5, not reached",
+     "unseen": "0 of 5, not reached",
+     "why": "a plural in brackets in a menu was taken for a question"
+    },
+    {
+     "run": 2,
+     "changed": "one letter in a sentence is no answer",
+     "commit": null,
+     "published": false,
+     "saved": "0 of 5, not reached",
+     "unseen": "0 of 5, not reached",
+     "why": "the row of answers after the last box could not be read"
+    },
+    {
+     "run": 3,
+     "changed": "the colour shows the chosen answer",
+     "commit": null,
+     "published": false,
+     "saved": "0 of 5, not reached",
+     "unseen": "0 of 5, not reached",
+     "why": "two unchanged copies showed different screens, so words of a question were hidden"
+    },
+    {
+     "run": 4,
+     "changed": "it waits longer when two copies differ",
+     "commit": null,
+     "published": false,
+     "saved": "0 of 5, not reached",
+     "unseen": "0 of 5, not reached",
+     "why": "the learner broke on a fault of our own"
+    },
+    {
+     "run": 5,
+     "changed": "that fault",
+     "commit": null,
+     "published": false,
+     "saved": "0 of 5, not reached",
+     "unseen": "0 of 5, not reached",
+     "why": "a person had to answer one question of the program"
+    },
+    {
+     "run": 6,
+     "changed": "a person answered, but our command passed the answer wrongly",
+     "commit": null,
+     "published": false,
+     "saved": "0 of 5, not reached",
+     "unseen": "0 of 5, not reached",
+     "why": "our command was wrong"
+    },
+    {
+     "run": 7,
+     "changed": "nothing",
+     "commit": null,
+     "published": false,
+     "saved": "0 of 5, not reached",
+     "unseen": "0 of 5, not reached",
+     "why": "our command was still wrong"
+    },
+    {
+     "run": 8,
+     "changed": "the command",
+     "commit": null,
+     "published": false,
+     "saved": "0 of 5, not reached",
+     "unseen": "0 of 5, not reached",
+     "why": "two copies of the empty form differed, so words of a question were hidden"
+    },
+    {
+     "run": 9,
+     "changed": "two copies of the form must agree, and a program that still loads gets no keys",
+     "commit": null,
+     "published": false,
+     "saved": "0 of 5, not reached",
+     "unseen": "0 of 5, not reached",
+     "why": "the record was in the file, but the program did not show it after a new start"
+    },
+    {
+     "run": 10,
+     "changed": "a person gave the keys that show a record, and a given text goes on after the cursor came back",
+     "commit": null,
+     "published": false,
+     "saved": "5 of 5",
+     "unseen": "3 of 5",
+     "why": "2 of 5 new records held a letter that was never proven"
+    },
+    {
+     "run": 11,
+     "changed": "letters are proven one box at a time, and the space counts as proven",
+     "commit": "d7fab55",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 12,
+     "changed": "the stricter checker, and nothing in the learner",
+     "commit": "00d4a90",
+     "published": false,
+     "saved": "0 of 5, not reached",
+     "unseen": "0 of 5, not reached",
+     "why": "the stricter checker refused the record, and it was right: the learner took the name of the member as the key, and not the number that the program gives out"
+    },
+    {
+     "run": 13,
+     "changed": "nothing: the same commit once more",
+     "commit": "00d4a90",
+     "published": false,
+     "saved": "0 of 5, not reached",
+     "unseen": "0 of 5, not reached",
+     "why": "the stricter checker refused the record, and it was right: the learner took the name of the member as the key, and not the number that the program gives out"
+    },
+    {
+     "run": 14,
+     "changed": "a number that the program gives out itself is the key",
+     "commit": "031b4e4",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 15,
+     "changed": "nothing: the same commit once more",
+     "commit": "031b4e4",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 16,
+     "changed": "a look at the screen is done again when the emulator is busy",
+     "commit": "c3a2b4e",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 17,
+     "changed": "nothing: the same commit once more",
+     "commit": "c3a2b4e",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    }
+   ],
+   "share": {
+    "shared": false,
+    "fieldsNotProven": [
+     "/form/fields/1/box/column",
+     "/form/fields/1/label",
+     "/form/fields/2/box/column",
+     "/form/fields/2/label",
+     "/form/fields/3/box/column",
+     "/form/fields/4/box/column",
+     "/form/fields/5/box/column",
+     "/form/fields/6/label",
+     "/form/fields/7/box/column",
+     "/form/fields/8/box/column",
+     "/form/fields/8/label",
+     "/form/fields/9/label",
+     "/form/fields/10/label",
+     "/form/fields/11/label",
+     "/form/fields/12/label",
+     "/form/fields/13/label",
+     "/map/boxes/1/column",
+     "/map/boxes/2/column",
+     "/map/boxes/3/column",
+     "/map/boxes/4/column",
+     "/map/boxes/5/column",
+     "/map/boxes/7/column",
+     "/map/boxes/8/column",
+     "/map/sideChanges/4/column"
+    ]
+   },
+   "againstHand": {
+    "boxes": {
+     "same": 14,
+     "onlyLearner": 0,
+     "onlyHand": []
+    },
+    "agreements": 122,
+    "differences": 11,
+    "list": [
+     {
+      "where": "name",
+      "what": "letters",
+      "hand": "as_typed"
+     },
+     {
+      "where": "city",
+      "what": "letters",
+      "hand": "as_typed"
+     },
+     {
+      "where": "id",
+      "what": "letters",
+      "hand": "as_typed"
+     },
+     {
+      "where": "person1",
+      "what": "letters",
+      "hand": "as_typed"
+     },
+     {
+      "where": "person2",
+      "what": "letters",
+      "hand": "as_typed"
+     },
+     {
+      "where": "person3",
+      "what": "letters",
+      "hand": "as_typed"
+     },
+     {
+      "where": "person4",
+      "what": "letters",
+      "hand": "as_typed"
+     },
+     {
+      "where": "map",
+      "what": "way to the form",
+      "hand": [
+       "MASTER",
+       "Right",
+       "Enter"
+      ]
+     },
+     {
+      "where": "map",
+      "what": "keys that save",
+      "hand": [
+       "Enter"
+      ]
+     },
+     {
+      "where": "map",
+      "what": "keys that show a record",
+      "hand": [
+       "Down",
+       "Down",
+       "Enter",
+       "Enter",
+       "F",
+       "Enter"
+      ]
+     },
+     {
+      "where": "map",
+      "what": "proven letters",
+      "hand": 137
+     }
+    ]
+   }
+  },
+  {
+   "program": "dhpos",
+   "published": true,
+   "again": [
+    {
+     "commit": "00d4a90",
+     "passed": "2 of 2"
+    },
+    {
+     "commit": "031b4e4",
+     "passed": "1 of 1"
+    },
+    {
+     "commit": "c3a2b4e",
+     "passed": "2 of 2"
+    }
+   ],
+   "firstTry": {
+    "published": false,
+    "why": "the learner walked into the next row of the list",
+    "saved": "0 of 5, not reached",
+    "unseen": "0 of 5, not reached",
+    "badRecord": null,
+    "boxes": {
+     "found": 14,
+     "withColumn": 0,
+     "leftAlone": 0
+    },
+    "understood": null,
+    "copies": 3,
+    "seconds": 130,
+    "asks": null,
+    "givenByPerson": {
+     "keysToTheForm": 9,
+     "keysToShowARecord": 0,
+     "answers": 0,
+     "names": false,
+     "layout": true,
+     "texts": 2
+    },
+    "answerFilesStaged": 0
+   },
+   "firstRunThatEnded": {
+    "published": false,
+    "why": "the learner walked into the next row of the list",
+    "saved": "0 of 5, not reached",
+    "unseen": "0 of 5, not reached",
+    "badRecord": null,
+    "boxes": {
+     "found": 14,
+     "withColumn": 0,
+     "leftAlone": 0
+    },
+    "understood": null,
+    "copies": 3,
+    "seconds": 130,
+    "asks": null,
+    "givenByPerson": {
+     "keysToTheForm": 9,
+     "keysToShowARecord": 0,
+     "answers": 0,
+     "names": false,
+     "layout": true,
+     "texts": 2
+    },
+    "answerFilesStaged": 0
+   },
+   "final": {
+    "published": true,
+    "why": null,
+    "saved": "5 of 5",
+    "unseen": "5 of 5",
+    "badRecord": "refused or flagged",
+    "boxes": {
+     "found": 5,
+     "withColumn": 5,
+     "leftAlone": 2
+    },
+    "understood": {
+     "bytes": 51,
+     "of": 121,
+     "unknown": [
+      [
+       32,
+       1
+      ],
+      [
+       34,
+       17
+      ],
+      [
+       65,
+       42
+      ],
+      [
+       111,
+       10
+      ]
+     ]
+    },
+    "copies": 76,
+    "seconds": 1181,
+    "asks": null,
+    "givenByPerson": {
+     "keysToTheForm": 9,
+     "keysToShowARecord": 0,
+     "answers": 0,
+     "names": false,
+     "layout": true,
+     "texts": 2
+    },
+    "answerFilesStaged": 0
+   },
+   "runs": [
+    {
+     "run": 1,
+     "changed": "nothing: the untouched first try",
+     "commit": null,
+     "published": false,
+     "saved": "0 of 5, not reached",
+     "unseen": "0 of 5, not reached",
+     "why": "the learner walked into the next row of the list"
+    },
+    {
+     "run": 2,
+     "changed": "it stops at the next row of a list",
+     "commit": null,
+     "published": false,
+     "saved": "0 of 5, not reached",
+     "unseen": "0 of 5, not reached",
+     "why": "no new number for a box of one place"
+    },
+    {
+     "run": 3,
+     "changed": "a box of one or two places needs no new number",
+     "commit": null,
+     "published": false,
+     "saved": "0 of 5, not reached",
+     "unseen": "0 of 5, not reached",
+     "why": "boxes of the second page stood in the place of boxes of the first page"
+    },
+    {
+     "run": 4,
+     "changed": "only the first page of a wide form is learned",
+     "commit": null,
+     "published": false,
+     "saved": "0 of 5, not reached",
+     "unseen": "0 of 5, not reached",
+     "why": "prices were typed without the point"
+    },
+    {
+     "run": 5,
+     "changed": "an empty box with one point is a price",
+     "commit": null,
+     "published": false,
+     "saved": "0 of 5, not reached",
+     "unseen": "0 of 5, not reached",
+     "why": "the record was in the file, but one box showed other words than were typed"
+    },
+    {
+     "run": 6,
+     "changed": "boxes that show other words are left alone",
+     "commit": null,
+     "published": false,
+     "saved": "0 of 5, not reached",
+     "unseen": "0 of 5, not reached",
+     "why": "that rule missed the box, because its text changes only after the cursor leaves"
+    },
+    {
+     "run": 7,
+     "changed": "the rule looks after the cursor left, and letters are proven one box at a time",
+     "commit": null,
+     "published": false,
+     "saved": "0 of 5, not reached",
+     "unseen": "0 of 5, not reached",
+     "why": "the space between two words was not counted as proven, so the checker refused the record"
+    },
+    {
+     "run": 8,
+     "changed": "the space counts as proven",
+     "commit": "d7fab55",
+     "published": false,
+     "saved": "0 of 5, not reached",
+     "unseen": "0 of 5, not reached",
+     "why": "a price stored in four bytes got a limit of four letters, so the checker refused the record"
+    },
+    {
+     "run": 9,
+     "changed": "a number stored in bytes does not shorten its box",
+     "commit": "6f29c14",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 10,
+     "changed": "the stricter checker, and nothing in the learner",
+     "commit": "00d4a90",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 11,
+     "changed": "nothing: the same commit once more",
+     "commit": "00d4a90",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 12,
+     "changed": "a number that the program gives out itself is the key",
+     "commit": "031b4e4",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 13,
+     "changed": "a look at the screen is done again when the emulator is busy",
+     "commit": "c3a2b4e",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 14,
+     "changed": "nothing: the same commit once more",
+     "commit": "c3a2b4e",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    }
+   ],
+   "share": {
+    "shared": false,
+    "fieldsNotProven": [
+     "/form/fields/1/box/column",
+     "/form/fields/2/box/column",
+     "/form/fields/2/box/key",
+     "/form/fields/2/key",
+     "/form/fields/2/label",
+     "/form/fields/2/oldLabel",
+     "/form/fields/3/label",
+     "/form/fields/4/label",
+     "/map/boxes/1/column",
+     "/map/boxes/2/column",
+     "/map/boxes/2/key",
+     "/map/file",
+     "/map/openRow/keys/1/waitFor",
+     "/map/openRow/keys/5/waitFor",
+     "/map/pathKeys/1/waitFor",
+     "/map/pathKeys/5/waitFor",
+     "/map/sideChanges/0/file",
+     "/map/sideChanges/1/file",
+     "/map/sideChanges/2/file",
+     "/map/sideChanges/5/file",
+     "/map/sideChanges/6/file",
+     "/map/sideChanges/7/file",
+     "/map/sideChanges/8/column",
+     "/map/sideChanges/8/file",
+     "/map/sideChanges/9/file",
+     "/map/sideChanges/10/file",
+     "/map/sideChanges/11/file"
+    ]
+   },
+   "againstHand": {
+    "boxes": {
+     "same": 4,
+     "onlyLearner": 1,
+     "onlyHand": [
+      "tax"
+     ]
+    },
+    "agreements": 37,
+    "differences": 6,
+    "list": [
+     {
+      "where": "description",
+      "what": "required",
+      "hand": true
+     },
+     {
+      "where": "map",
+      "what": "title",
+      "hand": "STOCK NUMBER"
+     },
+     {
+      "where": "map",
+      "what": "way to the form",
+      "hand": [
+       "Enter",
+       "Enter",
+       "3",
+       "Enter",
+       "2",
+       "Enter",
+       "End",
+       "Down"
+      ]
+     },
+     {
+      "where": "map",
+      "what": "keys that save",
+      "hand": [
+       "Esc"
+      ]
+     },
+     {
+      "where": "map",
+      "what": "keys that show a record",
+      "hand": [
+       "3",
+       "Enter",
+       "2",
+       "Enter",
+       "End",
+       "Up"
+      ]
+     },
+     {
+      "where": "map",
+      "what": "proven letters",
+      "hand": 139
+     }
+    ]
+   }
+  }
+ ],
+ "evaluation": [
+  {
+   "program": "sccv",
+   "published": true,
+   "again": [
+    {
+     "commit": "00d4a90",
+     "passed": "2 of 2"
+    },
+    {
+     "commit": "031b4e4",
+     "passed": "0 of 1"
+    },
+    {
+     "commit": "c3a2b4e",
+     "passed": "2 of 2"
+    }
+   ],
+   "firstTry": {
+    "published": false,
+    "why": "the learner broke on a fault of our own",
+    "saved": "0 of 5, not reached",
+    "unseen": "0 of 5, not reached"
+   },
+   "firstRunThatEnded": {
+    "published": false,
+    "why": "no way to see the record again passed the check, because no letter was proven",
+    "saved": "0 of 5, not reached",
+    "unseen": "0 of 5, not reached",
+    "badRecord": null,
+    "boxes": {
+     "found": 11,
+     "withColumn": 11,
+     "leftAlone": 1
+    },
+    "understood": {
+     "bytes": 178,
+     "of": 178,
+     "unknown": []
+    },
+    "copies": 57,
+    "seconds": 325,
+    "asks": "a way through the menus",
+    "givenByPerson": {
+     "keysToTheForm": 1,
+     "keysToShowARecord": 0,
+     "answers": 0,
+     "names": false,
+     "layout": false,
+     "texts": 0
+    },
+    "answerFilesStaged": 0
+   },
+   "final": {
+    "published": true,
+    "why": null,
+    "saved": "5 of 5",
+    "unseen": "5 of 5",
+    "badRecord": "refused or flagged",
+    "boxes": {
+     "found": 11,
+     "withColumn": 11,
+     "leftAlone": 1
+    },
+    "understood": {
+     "bytes": 178,
+     "of": 178,
+     "unknown": []
+    },
+    "copies": 130,
+    "seconds": 647,
+    "asks": "a question",
+    "givenByPerson": {
+     "keysToTheForm": 1,
+     "keysToShowARecord": 0,
+     "answers": 0,
+     "names": false,
+     "layout": false,
+     "texts": 0
+    },
+    "answerFilesStaged": 0
+   },
+   "runs": [
+    {
+     "run": 1,
+     "changed": "nothing: the untouched first try",
+     "commit": null,
+     "published": false,
+     "saved": "0 of 5, not reached",
+     "unseen": "0 of 5, not reached",
+     "why": "the learner broke on a fault of our own"
+    },
+    {
+     "run": 2,
+     "changed": "the fault that broke it",
+     "commit": null,
+     "published": false,
+     "saved": "0 of 5, not reached",
+     "unseen": "0 of 5, not reached",
+     "why": "the learner broke again after all columns were found"
+    },
+    {
+     "run": 3,
+     "changed": "the second fault",
+     "commit": null,
+     "published": false,
+     "saved": "0 of 5, not reached",
+     "unseen": "0 of 5, not reached",
+     "why": "no way to see the record again passed the check, because no letter was proven"
+    },
+    {
+     "run": 4,
+     "changed": "it proves which letters may be typed",
+     "commit": null,
+     "published": false,
+     "saved": "0 of 5",
+     "unseen": "0 of 5",
+     "why": "0 of 5 test records passed: a postcode was taken for a number"
+    },
+    {
+     "run": 5,
+     "changed": "a pattern of marks stays digits, and values that a box refuses are left out",
+     "commit": null,
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 6,
+     "changed": "answers and typed texts are guarded, the result is private, and letters are proven one box at a time",
+     "commit": "d7fab55",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 7,
+     "changed": "the stricter checker, and nothing in the learner",
+     "commit": "00d4a90",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 8,
+     "changed": "nothing: the same commit once more",
+     "commit": "00d4a90",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 9,
+     "changed": "a number that the program gives out itself is the key",
+     "commit": "031b4e4",
+     "published": false,
+     "saved": "4 of 5",
+     "unseen": "5 of 5",
+     "why": "4 of 5 test records passed: in one copy the emulator was too busy to answer a look at the screen, and the learner did not look again"
+    },
+    {
+     "run": 10,
+     "changed": "a look at the screen is done again when the emulator is busy",
+     "commit": "c3a2b4e",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 11,
+     "changed": "nothing: the same commit once more",
+     "commit": "c3a2b4e",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    }
+   ],
+   "share": {
+    "shared": true,
+    "fieldsNotProven": []
+   },
+   "againstHand": {
+    "boxes": {
+     "same": 11,
+     "onlyLearner": [],
+     "onlyHand": []
+    },
+    "agreements": 95,
+    "differences": 11,
+    "list": [
+     {
+      "where": "code",
+      "what": "letters",
+      "learner": "as_typed",
+      "hand": "capitals"
+     },
+     {
+      "where": "name",
+      "what": "required",
+      "learner": false,
+      "hand": true
+     },
+     {
+      "where": "postcode",
+      "what": "letters",
+      "learner": "as_typed",
+      "hand": "capitals"
+     },
+     {
+      "where": "state",
+      "what": "letters",
+      "learner": "as_typed",
+      "hand": "capitals"
+     },
+     {
+      "where": "phone",
+      "what": "letters",
+      "learner": "as_typed",
+      "hand": "capitals"
+     },
+     {
+      "where": "rg",
+      "what": "letters",
+      "learner": "as_typed",
+      "hand": "capitals"
+     },
+     {
+      "where": "cic",
+      "what": "letters",
+      "learner": "as_typed",
+      "hand": "capitals"
+     },
+     {
+      "where": "group",
+      "what": "choices",
+      "learner": [
+       "S"
+      ],
+      "hand": [
+       "N",
+       "S"
+      ]
+     },
+     {
+      "where": "group",
+      "what": "letters",
+      "learner": "as_typed",
+      "hand": "capitals"
+     },
+     {
+      "where": "birthday",
+      "what": "letters",
+      "learner": "as_typed",
+      "hand": "capitals"
+     },
+     {
+      "where": "map",
+      "what": "proven letters",
+      "learner": 148,
+      "hand": 97
+     }
+    ]
+   },
+   "role": "the script was made on this one"
+  },
+  {
+   "program": "alankar",
+   "published": true,
+   "again": [
+    {
+     "commit": "00d4a90",
+     "passed": "2 of 2"
+    },
+    {
+     "commit": "031b4e4",
+     "passed": "1 of 1"
+    },
+    {
+     "commit": "c3a2b4e",
+     "passed": "2 of 2"
+    }
+   ],
+   "firstTry": {
+    "published": false,
+    "why": "the learner broke on a fault of our own",
+    "saved": "0 of 5, not reached",
+    "unseen": "0 of 5, not reached"
+   },
+   "firstRunThatEnded": {
+    "published": false,
+    "why": "no ending left a record: the learner went on after the save",
+    "saved": "0 of 5, not reached",
+    "unseen": "0 of 5, not reached",
+    "badRecord": null,
+    "boxes": {
+     "found": 14,
+     "withColumn": 0,
+     "leftAlone": 0
+    },
+    "understood": null,
+    "copies": 9,
+    "seconds": 73,
+    "asks": "a key",
+    "givenByPerson": {
+     "keysToTheForm": 6,
+     "keysToShowARecord": 0,
+     "answers": 0,
+     "names": false,
+     "layout": false,
+     "texts": 0
+    },
+    "answerFilesStaged": 0
+   },
+   "final": {
+    "published": true,
+    "why": null,
+    "saved": "5 of 5",
+    "unseen": "5 of 5",
+    "badRecord": "refused or flagged",
+    "boxes": {
+     "found": 12,
+     "withColumn": 12,
+     "leftAlone": 0
+    },
+    "understood": {
+     "bytes": 257,
+     "of": 258,
+     "unknown": [
+      [
+       257,
+       1
+      ]
+     ]
+    },
+    "copies": 72,
+    "seconds": 475,
+    "asks": null,
+    "givenByPerson": {
+     "keysToTheForm": 6,
+     "keysToShowARecord": 0,
+     "answers": 0,
+     "names": false,
+     "layout": false,
+     "texts": 0
+    },
+    "answerFilesStaged": 0
+   },
+   "runs": [
+    {
+     "run": 1,
+     "changed": "nothing: the untouched first try",
+     "commit": null,
+     "published": false,
+     "saved": "0 of 5, not reached",
+     "unseen": "0 of 5, not reached",
+     "why": "the learner broke on a fault of our own"
+    },
+    {
+     "run": 2,
+     "changed": "the fault that broke it",
+     "commit": null,
+     "published": false,
+     "saved": "0 of 5, not reached",
+     "unseen": "0 of 5, not reached",
+     "why": "no ending left a record: the learner went on after the save"
+    },
+    {
+     "run": 3,
+     "changed": "it stops when the word that saves was taken",
+     "commit": null,
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 4,
+     "changed": "letters are proven one box at a time",
+     "commit": "d7fab55",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 5,
+     "changed": "the stricter checker, and nothing in the learner",
+     "commit": "00d4a90",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 6,
+     "changed": "nothing: the same commit once more",
+     "commit": "00d4a90",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 7,
+     "changed": "a number that the program gives out itself is the key",
+     "commit": "031b4e4",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 8,
+     "changed": "a look at the screen is done again when the emulator is busy",
+     "commit": "c3a2b4e",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 9,
+     "changed": "nothing: the same commit once more",
+     "commit": "c3a2b4e",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    }
+   ],
+   "share": {
+    "shared": false,
+    "fieldsNotProven": [
+     "/form/fields/1/box/column",
+     "/form/fields/4/box/key",
+     "/form/fields/4/key",
+     "/form/fields/4/label",
+     "/form/fields/4/oldLabel",
+     "/form/fields/5/box/key",
+     "/form/fields/5/key",
+     "/form/fields/5/label",
+     "/form/fields/5/oldLabel",
+     "/form/fields/10/box/column",
+     "/form/fields/10/box/key",
+     "/form/fields/10/key",
+     "/form/fields/10/label",
+     "/form/fields/10/oldLabel",
+     "/map/boxes/1/column",
+     "/map/boxes/4/key",
+     "/map/boxes/5/key",
+     "/map/boxes/10/column",
+     "/map/boxes/10/key",
+     "/map/openRow/keys/0/waitFor",
+     "/map/pathKeys/0/waitFor"
+    ]
+   },
+   "againstHand": {
+    "boxes": {
+     "same": 12,
+     "onlyLearner": 0,
+     "onlyHand": []
+    },
+    "agreements": 105,
+    "differences": 10,
+    "list": [
+     {
+      "where": "client",
+      "what": "choices",
+      "hand": [
+       "MISC"
+      ]
+     },
+     {
+      "where": "department",
+      "what": "letters",
+      "hand": "as_typed"
+     },
+     {
+      "where": "name",
+      "what": "required",
+      "hand": true
+     },
+     {
+      "where": "name",
+      "what": "letters",
+      "hand": "as_typed"
+     },
+     {
+      "where": "place",
+      "what": "letters",
+      "hand": "as_typed"
+     },
+     {
+      "where": "city",
+      "what": "letters",
+      "hand": "as_typed"
+     },
+     {
+      "where": "about",
+      "what": "letters",
+      "hand": "as_typed"
+     },
+     {
+      "where": "map",
+      "what": "title",
+      "hand": "INSERT MODE"
+     },
+     {
+      "where": "map",
+      "what": "keys that show a record",
+      "hand": [
+       "Down",
+       "Down",
+       "Down",
+       "Down",
+       "Down",
+       "Enter",
+       "F7",
+       "MISC",
+       "Enter"
+      ]
+     },
+     {
+      "where": "map",
+      "what": "proven letters",
+      "hand": 139
+     }
+    ]
+   },
+   "role": "the script was made on this one"
+  },
+  {
+   "program": "camera3",
+   "published": true,
+   "again": [
+    {
+     "commit": "00d4a90",
+     "passed": "0 of 2"
+    },
+    {
+     "commit": "031b4e4",
+     "passed": "2 of 2"
+    },
+    {
+     "commit": "c3a2b4e",
+     "passed": "2 of 2"
+    }
+   ],
+   "firstTry": {
+    "published": false,
+    "why": "a plural in brackets in a menu was taken for a question",
+    "saved": "0 of 5, not reached",
+    "unseen": "0 of 5, not reached",
+    "badRecord": null,
+    "boxes": {
+     "found": 0,
+     "withColumn": 0,
+     "leftAlone": 0
+    },
+    "understood": null,
+    "copies": 2,
+    "seconds": 7,
+    "asks": null,
+    "givenByPerson": {
+     "keysToTheForm": 3,
+     "keysToShowARecord": 0,
+     "answers": 0,
+     "names": false,
+     "layout": false,
+     "texts": 1
+    },
+    "answerFilesStaged": 0
+   },
+   "firstRunThatEnded": {
+    "published": false,
+    "why": "a plural in brackets in a menu was taken for a question",
+    "saved": "0 of 5, not reached",
+    "unseen": "0 of 5, not reached",
+    "badRecord": null,
+    "boxes": {
+     "found": 0,
+     "withColumn": 0,
+     "leftAlone": 0
+    },
+    "understood": null,
+    "copies": 2,
+    "seconds": 7,
+    "asks": null,
+    "givenByPerson": {
+     "keysToTheForm": 3,
+     "keysToShowARecord": 0,
+     "answers": 0,
+     "names": false,
+     "layout": false,
+     "texts": 1
+    },
+    "answerFilesStaged": 0
+   },
+   "final": {
+    "published": true,
+    "why": null,
+    "saved": "5 of 5",
+    "unseen": "5 of 5",
+    "badRecord": "refused or flagged",
+    "boxes": {
+     "found": 14,
+     "withColumn": 14,
+     "leftAlone": 1
+    },
+    "understood": {
+     "bytes": 286,
+     "of": 300,
+     "unknown": [
+      [
+       286,
+       14
+      ]
+     ]
+    },
+    "copies": 98,
+    "seconds": 764,
+    "asks": null,
+    "givenByPerson": {
+     "keysToTheForm": 3,
+     "keysToShowARecord": 7,
+     "answers": 1,
+     "names": false,
+     "layout": false,
+     "texts": 2
+    },
+    "answerFilesStaged": 0
+   },
+   "runs": [
+    {
+     "run": 1,
+     "changed": "nothing: the untouched first try",
+     "commit": null,
+     "published": false,
+     "saved": "0 of 5, not reached",
+     "unseen": "0 of 5, not reached",
+     "why": "a plural in brackets in a menu was taken for a question"
+    },
+    {
+     "run": 2,
+     "changed": "one letter in a sentence is no answer",
+     "commit": null,
+     "published": false,
+     "saved": "0 of 5, not reached",
+     "unseen": "0 of 5, not reached",
+     "why": "the row of answers after the last box could not be read"
+    },
+    {
+     "run": 3,
+     "changed": "the colour shows the chosen answer",
+     "commit": null,
+     "published": false,
+     "saved": "0 of 5, not reached",
+     "unseen": "0 of 5, not reached",
+     "why": "two unchanged copies showed different screens, so words of a question were hidden"
+    },
+    {
+     "run": 4,
+     "changed": "it waits longer when two copies differ",
+     "commit": null,
+     "published": false,
+     "saved": "0 of 5, not reached",
+     "unseen": "0 of 5, not reached",
+     "why": "the learner broke on a fault of our own"
+    },
+    {
+     "run": 5,
+     "changed": "that fault",
+     "commit": null,
+     "published": false,
+     "saved": "0 of 5, not reached",
+     "unseen": "0 of 5, not reached",
+     "why": "a person had to answer one question of the program"
+    },
+    {
+     "run": 6,
+     "changed": "a person answered, but our command passed the answer wrongly",
+     "commit": null,
+     "published": false,
+     "saved": "0 of 5, not reached",
+     "unseen": "0 of 5, not reached",
+     "why": "our command was wrong"
+    },
+    {
+     "run": 7,
+     "changed": "nothing",
+     "commit": null,
+     "published": false,
+     "saved": "0 of 5, not reached",
+     "unseen": "0 of 5, not reached",
+     "why": "our command was still wrong"
+    },
+    {
+     "run": 8,
+     "changed": "the command",
+     "commit": null,
+     "published": false,
+     "saved": "0 of 5, not reached",
+     "unseen": "0 of 5, not reached",
+     "why": "two copies of the empty form differed, so words of a question were hidden"
+    },
+    {
+     "run": 9,
+     "changed": "two copies of the form must agree, and a program that still loads gets no keys",
+     "commit": null,
+     "published": false,
+     "saved": "0 of 5, not reached",
+     "unseen": "0 of 5, not reached",
+     "why": "the record was in the file, but the program did not show it after a new start"
+    },
+    {
+     "run": 10,
+     "changed": "a person gave the keys that show a record, and a given text goes on after the cursor came back",
+     "commit": null,
+     "published": false,
+     "saved": "5 of 5",
+     "unseen": "3 of 5",
+     "why": "2 of 5 new records held a letter that was never proven"
+    },
+    {
+     "run": 11,
+     "changed": "letters are proven one box at a time, and the space counts as proven",
+     "commit": "d7fab55",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 12,
+     "changed": "the stricter checker, and nothing in the learner",
+     "commit": "00d4a90",
+     "published": false,
+     "saved": "0 of 5, not reached",
+     "unseen": "0 of 5, not reached",
+     "why": "the stricter checker refused the record, and it was right: the learner took the name of the member as the key, and not the number that the program gives out"
+    },
+    {
+     "run": 13,
+     "changed": "nothing: the same commit once more",
+     "commit": "00d4a90",
+     "published": false,
+     "saved": "0 of 5, not reached",
+     "unseen": "0 of 5, not reached",
+     "why": "the stricter checker refused the record, and it was right: the learner took the name of the member as the key, and not the number that the program gives out"
+    },
+    {
+     "run": 14,
+     "changed": "a number that the program gives out itself is the key",
+     "commit": "031b4e4",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 15,
+     "changed": "nothing: the same commit once more",
+     "commit": "031b4e4",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 16,
+     "changed": "a look at the screen is done again when the emulator is busy",
+     "commit": "c3a2b4e",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 17,
+     "changed": "nothing: the same commit once more",
+     "commit": "c3a2b4e",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    }
+   ],
+   "share": {
+    "shared": false,
+    "fieldsNotProven": [
+     "/form/fields/1/box/column",
+     "/form/fields/1/label",
+     "/form/fields/2/box/column",
+     "/form/fields/2/label",
+     "/form/fields/3/box/column",
+     "/form/fields/4/box/column",
+     "/form/fields/5/box/column",
+     "/form/fields/6/label",
+     "/form/fields/7/box/column",
+     "/form/fields/8/box/column",
+     "/form/fields/8/label",
+     "/form/fields/9/label",
+     "/form/fields/10/label",
+     "/form/fields/11/label",
+     "/form/fields/12/label",
+     "/form/fields/13/label",
+     "/map/boxes/1/column",
+     "/map/boxes/2/column",
+     "/map/boxes/3/column",
+     "/map/boxes/4/column",
+     "/map/boxes/5/column",
+     "/map/boxes/7/column",
+     "/map/boxes/8/column",
+     "/map/sideChanges/4/column"
+    ]
+   },
+   "againstHand": {
+    "boxes": {
+     "same": 14,
+     "onlyLearner": 0,
+     "onlyHand": []
+    },
+    "agreements": 122,
+    "differences": 11,
+    "list": [
+     {
+      "where": "name",
+      "what": "letters",
+      "hand": "as_typed"
+     },
+     {
+      "where": "city",
+      "what": "letters",
+      "hand": "as_typed"
+     },
+     {
+      "where": "id",
+      "what": "letters",
+      "hand": "as_typed"
+     },
+     {
+      "where": "person1",
+      "what": "letters",
+      "hand": "as_typed"
+     },
+     {
+      "where": "person2",
+      "what": "letters",
+      "hand": "as_typed"
+     },
+     {
+      "where": "person3",
+      "what": "letters",
+      "hand": "as_typed"
+     },
+     {
+      "where": "person4",
+      "what": "letters",
+      "hand": "as_typed"
+     },
+     {
+      "where": "map",
+      "what": "way to the form",
+      "hand": [
+       "MASTER",
+       "Right",
+       "Enter"
+      ]
+     },
+     {
+      "where": "map",
+      "what": "keys that save",
+      "hand": [
+       "Enter"
+      ]
+     },
+     {
+      "where": "map",
+      "what": "keys that show a record",
+      "hand": [
+       "Down",
+       "Down",
+       "Enter",
+       "Enter",
+       "F",
+       "Enter"
+      ]
+     },
+     {
+      "where": "map",
+      "what": "proven letters",
+      "hand": 137
+     }
+    ]
+   },
+   "role": "the script was made on this one"
+  },
+  {
+   "program": "signa",
+   "published": false,
+   "again": [
+    {
+     "commit": "00d4a90",
+     "passed": "0 of 2"
+    },
+    {
+     "commit": "031b4e4",
+     "passed": "0 of 1"
+    },
+    {
+     "commit": "c3a2b4e",
+     "passed": "0 of 2"
+    }
+   ],
+   "firstTry": {
+    "published": false,
+    "why": "the line that names the keys was taken for a question",
+    "saved": "0 of 5, not reached",
+    "unseen": "0 of 5, not reached",
+    "badRecord": null,
+    "boxes": {
+     "found": 0,
+     "withColumn": 0,
+     "leftAlone": 0
+    },
+    "understood": null,
+    "copies": 2,
+    "seconds": 13,
+    "asks": null,
+    "givenByPerson": {
+     "keysToTheForm": 3,
+     "keysToShowARecord": 0,
+     "answers": 0,
+     "names": false,
+     "layout": false,
+     "texts": 0
+    },
+    "answerFilesStaged": 0
+   },
+   "firstRunThatEnded": {
+    "published": false,
+    "why": "the line that names the keys was taken for a question",
+    "saved": "0 of 5, not reached",
+    "unseen": "0 of 5, not reached",
+    "badRecord": null,
+    "boxes": {
+     "found": 0,
+     "withColumn": 0,
+     "leftAlone": 0
+    },
+    "understood": null,
+    "copies": 2,
+    "seconds": 13,
+    "asks": null,
+    "givenByPerson": {
+     "keysToTheForm": 3,
+     "keysToShowARecord": 0,
+     "answers": 0,
+     "names": false,
+     "layout": false,
+     "texts": 0
+    },
+    "answerFilesStaged": 0
+   },
+   "final": {
+    "published": false,
+    "why": "no column is proven for two boxes: one box takes only a code of the list and could not be changed, and one stored year was not the typed year",
+    "saved": "0 of 5, not reached",
+    "unseen": "0 of 5, not reached",
+    "badRecord": null,
+    "boxes": {
+     "found": 11,
+     "withColumn": 9,
+     "leftAlone": 1
+    },
+    "understood": {
+     "bytes": 93,
+     "of": 158,
+     "unknown": [
+      [
+       1,
+       7
+      ],
+      [
+       49,
+       4
+      ],
+      [
+       64,
+       9
+      ],
+      [
+       81,
+       9
+      ],
+      [
+       98,
+       9
+      ],
+      [
+       115,
+       9
+      ],
+      [
+       132,
+       9
+      ],
+      [
+       149,
+       9
+      ]
+     ]
+    },
+    "copies": 58,
+    "seconds": 493,
+    "asks": "a box",
+    "givenByPerson": {
+     "keysToTheForm": 3,
+     "keysToShowARecord": 0,
+     "answers": 1,
+     "names": false,
+     "layout": false,
+     "texts": 0
+    },
+    "answerFilesStaged": 0
+   },
+   "runs": [
+    {
+     "run": 1,
+     "changed": "nothing: the untouched first try",
+     "commit": null,
+     "published": false,
+     "saved": "0 of 5, not reached",
+     "unseen": "0 of 5, not reached",
+     "why": "the line that names the keys was taken for a question"
+    },
+    {
+     "run": 2,
+     "changed": "a time is no part of a question",
+     "commit": null,
+     "published": false,
+     "saved": "0 of 5, not reached",
+     "unseen": "0 of 5, not reached",
+     "why": "a person had to answer that line"
+    },
+    {
+     "run": 3,
+     "changed": "a person answered",
+     "commit": null,
+     "published": false,
+     "saved": "0 of 5, not reached",
+     "unseen": "0 of 5, not reached",
+     "why": "no column is proven for two boxes: one box takes only a code of the list and could not be changed, and one stored year was not the typed year"
+    },
+    {
+     "run": 4,
+     "changed": "letters are proven one box at a time, and all repairs made for the other programs",
+     "commit": "d7fab55",
+     "published": false,
+     "saved": "0 of 5, not reached",
+     "unseen": "0 of 5, not reached",
+     "why": "no column is proven for two boxes: one box takes only a code of the list and could not be changed, and one stored year was not the typed year"
+    },
+    {
+     "run": 5,
+     "changed": "the stricter checker, and nothing in the learner",
+     "commit": "00d4a90",
+     "published": false,
+     "saved": "0 of 5, not reached",
+     "unseen": "0 of 5, not reached",
+     "why": "no column is proven for two boxes: one box takes only a code of the list and could not be changed, and one stored year was not the typed year"
+    },
+    {
+     "run": 6,
+     "changed": "nothing: the same commit once more",
+     "commit": "00d4a90",
+     "published": false,
+     "saved": "0 of 5, not reached",
+     "unseen": "0 of 5, not reached",
+     "why": "no column is proven for two boxes: one box takes only a code of the list and could not be changed, and one stored year was not the typed year"
+    },
+    {
+     "run": 7,
+     "changed": "a number that the program gives out itself is the key",
+     "commit": "031b4e4",
+     "published": false,
+     "saved": "0 of 5, not reached",
+     "unseen": "0 of 5, not reached",
+     "why": "no column is proven for two boxes: one box takes only a code of the list and could not be changed, and one stored year was not the typed year"
+    },
+    {
+     "run": 8,
+     "changed": "a look at the screen is done again when the emulator is busy",
+     "commit": "c3a2b4e",
+     "published": false,
+     "saved": "0 of 5, not reached",
+     "unseen": "0 of 5, not reached",
+     "why": "no column is proven for two boxes: one box takes only a code of the list and could not be changed, and one stored year was not the typed year"
+    },
+    {
+     "run": 9,
+     "changed": "nothing: the same commit once more",
+     "commit": "c3a2b4e",
+     "published": false,
+     "saved": "0 of 5, not reached",
+     "unseen": "0 of 5, not reached",
+     "why": "no column is proven for two boxes: one box takes only a code of the list and could not be changed, and one stored year was not the typed year"
+    }
+   ],
+   "share": {
+    "shared": false,
+    "fieldsNotProven": []
+   },
+   "againstHand": {
+    "why": "nobody made a map by hand"
+   },
+   "role": "sealed until the blind test of spike 2d"
+  }
+ ]
+}

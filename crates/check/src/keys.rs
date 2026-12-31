@@ -4,6 +4,7 @@
 //! stricter: its key may not even look like another one, because nobody could say later which of the two is meant.
 use crate::{Reason, reason, values};
 use contract::{Column, FormMap, Row, Table};
+use std::collections::BTreeSet;
 
 pub fn column<'a>(t: &'a Table, name: &str) -> Result<&'a Column, Reason> {
     t.columns.iter().find(|c| c.name == name && !name.is_empty()).ok_or_else(|| reason("key", &t.file, "the key column is missing"))
@@ -43,11 +44,23 @@ fn looks(file: &str, c: &Column, key: &str) -> String {
     if by_value(file, c) { name } else { name.trim().to_uppercase() }
 }
 
-/// The key of a new row belongs to nobody else, and its bytes are the ones that the program itself would write.
-pub fn is_new(before: &Table, map: &FormMap, c: &Column, new: &Row) -> Result<(), Reason> {
-    let wanted = looks(&before.file, c, &new.key);
-    if before.live().any(|r| r.number == new.number || looks(&before.file, c, &r.key) == wanted) {
+/// Compare additions with one another and with every old name, even a name removed in this visit.
+/// Two old names may already look alike. They do not stop an unrelated addition.
+pub fn distinct<'a>(before: &Table, c: &Column, mut added: impl Iterator<Item = &'a str>) -> Result<(), Reason> {
+    let mut names = BTreeSet::new();
+    if added.any(|key| !names.insert(looks(&before.file, c, key)))
+        || (!names.is_empty() && before.live().any(|row| names.contains(&looks(&before.file, c, &row.key))))
+    {
         return Err(reason("key", &before.file, "another record has this key, or one that looks the same"));
+    }
+    Ok(())
+}
+
+/// A typed add also needs a free row and the bytes the program itself would write.
+pub fn is_new(before: &Table, map: &FormMap, c: &Column, new: &Row) -> Result<(), Reason> {
+    distinct(before, c, std::iter::once(new.key.as_str()))?;
+    if before.live().any(|r| r.number == new.number) {
+        return Err(reason("key", &before.file, "another record occupies this row"));
     }
     let raw = new.values.get(&c.name).ok_or_else(|| reason("key", &before.file, "the new key cannot be read"))?;
     let as_written = !is_number(c) || values::plain_number(raw, c.places);

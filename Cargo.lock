@@ -318,9 +318,12 @@ name = "finder"
 version = "1.0.0"
 dependencies = [
  "book",
+ "check",
  "contract",
  "dbf",
+ "serde",
  "serde_json",
+ "sha2",
  "text",
 ]
 

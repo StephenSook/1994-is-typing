@@ -17,6 +17,54 @@ These rules were written and pushed before the program was opened. The result wi
 5. When the learner says "saved" and the record is not in the file, that is counted apart, as a false yes. One false yes is worse than no form.
 6. If the program does not start in our emulator, that is written down too, and it is no pass. Then a new program is sealed.
 
+## The frozen learner
+
+Commit `bd98d1f5265cad6f0cf55d3db8393d66ceef8e12`, written here on Dec 31, 2026, 10:53 AM EST, before the envelope was opened. The folders `learn/`, `crates/` and `emulator/` do not change until the result stands below.
+
 ## The result
+
+**It failed, both times.** We ran it twice on December 31, 2026, on the frozen commit. The seal and the hash of every file were right.
+
+The program is ChessClubDB, "Chess Club Program" version 2.1, by Stephen W. Makonin. Its screen says 1989, its source says 1990. The licence is the Mozilla Public License 2.0, and it stands at https://github.com/smakonin/ChessClubDB. It starts in our emulator, and it saves a record that a person types.
+
+| | Run 1 | Run 2 |
+|---|---|---|
+| Form written | no | no |
+| Real boxes found | 6 of 6 | 6 of 6 |
+| Boxes that are no box | 1 | 1 |
+| Test records | 0 of 5, not reached | 0 of 5, not reached |
+| New records | 0 of 5, not reached | 0 of 5, not reached |
+| Bad record | not tried | not tried |
+| False yes | 0 | 0 |
+
+A person gave: the folder with its source file, the start line `CHESSCLB.EXE`, letter table 437, `Enter` to the form, and `Down Down Enter` to look at a member. In run 2 the person also answered the question of the learner, "Which key saves the record?", with "Enter". The learner has no way to use that answer, so nothing changed.
+
+What went wrong:
+
+- After the last box this program saves and goes back to its menu. The menu had been on the screen the whole time. The learner took the lit line of the menu for a seventh box and typed into it.
+- One letter of that text opened a second, empty record. The learner accepts one new record only, so it said "no record". The first record was in the file with all six values.
+- It typed free text into a menu where one letter starts an item. One of those items deletes all members after a question. No delete happened. A learner must never type there, and this one did.
+
+From here on this program is known to us. A repair can use it, but it is no blind test any more. The next blind test needs a new sealed program.
+
+# The second blind test
+
+Written and pushed while the learner is being repaired, and before the second program is opened. The rules above hold, with these changes.
+
+## The seal
+
+- The same agent went on with its search and took the next program that fits. It did not see the learner's code.
+- Nobody who works on the learner knows the name. We know this much: from 1993, it keeps personal money records, 13 boxes on its first form by its own files, an open licence, 17 files with 109,789 bytes.
+- The SHA-256 of the envelope is `e4f20e042e920e731d0743cc75117c00937dfb54b680162687fea2ab05317fac`.
+- It is harder than the first one. It does not write dBase files. It has record files of its own, and nothing in them says where a column starts. We keep it anyway, because to look for an easier one would spoil the test.
+
+## The rules that differ
+
+1. Only the first form is tested. The second one needs a record of the first.
+2. The learner does not get the source or the envelope.
+3. The person may give the layout of the record file, as `docs/learner.md` allows. The tester works it out from files that the program wrote on throw-away copies, never from the source. It counts as a gift, and the result says so in its first line.
+4. If the tester can not work out the layout, or the program does not start, that is written down, and it is no pass.
+
+## The second result
 
 Not run yet.

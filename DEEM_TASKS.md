@@ -18,7 +18,7 @@
 3. **0.3**: read [`docs/plan/DATABASE.md`](docs/plan/DATABASE.md) and [`packages/contract/src/index.ts`](packages/contract/src/index.ts). Write what you'd change under Q1, or "read, OK". Do this before your first migration. After that it's version 1 and changes cost more.
 4. **5**: write the six small tables in `docs/design/` first. Job states and who may move them. Permissions. Events. Machine states. What a restore changes. Places. It takes an hour and it saves you days.
 5. **6**: the driver needs nothing from AWS. It starts on the recorded screens in `packages/contract/recorded/`, so work on it whenever 5 is waiting for something.
-6. **H4**: turn on two-step sign-in for your AWS login as soon as Stephen sends it.
+6. **H4**: build and test in your own AWS account, with two-step sign-in on. Push the code here, and we deploy it to the public site from the project account. Never put an account number or a key in the repo.
 
 You don't wait for our short tests to begin. You wait for them to finish: 2e (access rules) and 2f (save rules) before you call 5 done, 2a and 2b before you start 7a.
 

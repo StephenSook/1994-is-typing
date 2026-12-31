@@ -1,4 +1,4 @@
-use crate::{Checked, Rules, Vals};
+use crate::{Checked, Rows, Rules, Vals};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -284,6 +284,34 @@ impl Checked for Key {
     }
 }
 
+/// The message area starts at the first letter. Its width includes the remaining blank cells.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct QuestionLine {
+    pub row: u8,
+    pub col: u8,
+    pub width: u8,
+    pub text: String,
+}
+
+impl QuestionLine {
+    // An old map may omit the line. A present line cannot be null.
+    fn present<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<Self>, D::Error> {
+        Self::deserialize(d).map(Some)
+    }
+
+    fn problems(&self, cue: Option<&str>) -> Vec<String> {
+        let fits = usize::from(self.col) + usize::from(self.width) <= Rows::COLS && usize::from(self.row) < Rows::R50.count();
+        let words = self.text.split(' ').all(|word| !word.is_empty() && !word.contains(char::is_whitespace));
+        Rules::new()
+            .need(fits && self.width > 0, "the question needs an area on the screen")
+            .need(words, "the question needs words separated by single spaces")
+            .need(self.text.chars().count() <= usize::from(self.width), "the question is wider than its area")
+            .need(cue.is_some_and(|c| !c.trim().is_empty() && self.text.contains(c)), "the question must contain its cue")
+            .done()
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct KeyStep {
@@ -291,10 +319,16 @@ pub struct KeyStep {
     /// Words that must be on the screen before the key goes in.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub wait_for: Option<String>,
+    #[serde(default, deserialize_with = "QuestionLine::present", skip_serializing_if = "Option::is_none")]
+    pub line: Option<QuestionLine>,
 }
 impl Checked for KeyStep {
     fn problems(&self) -> Vec<String> {
-        self.press.problems()
+        let mut problems = self.press.problems();
+        if let Some(line) = &self.line {
+            problems.extend(line.problems(self.wait_for.as_deref()));
+        }
+        problems
     }
 }
 
@@ -325,6 +359,21 @@ pub type SideChanges = Vec<SideChange>;
 pub struct Answer {
     pub when_shown: String,
     pub press: Vec<Key>,
+    #[serde(default, deserialize_with = "QuestionLine::present", skip_serializing_if = "Option::is_none")]
+    pub line: Option<QuestionLine>,
+}
+impl Checked for Answer {
+    fn problems(&self) -> Vec<String> {
+        let mut r = Rules::new();
+        r.need(!self.when_shown.is_empty() && !self.press.is_empty(), "an answer needs words and a key");
+        for key in &self.press {
+            r.also(key.problems());
+        }
+        if let Some(line) = &self.line {
+            r.also(line.problems(Some(&self.when_shown)));
+        }
+        r.done()
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -399,6 +448,14 @@ impl Checked for FormMap {
             .also(self.text.problems());
         for b in &self.boxes {
             r.also(b.problems());
+        }
+        for steps in [&self.start_keys, &self.path_keys, &self.end_keys, &self.leave_keys, &self.open_row.keys] {
+            for step in steps {
+                r.also(step.problems());
+            }
+        }
+        for answer in &self.after_save_answers {
+            r.also(answer.problems());
         }
         r.done()
     }
