@@ -13,7 +13,7 @@ export interface Tools { rust: Rust; call: Call; read: Read; key: () => Promise<
 export const Ask = z.strictObject({
   shopId: z.uuid(),
   fence: z.int().min(1),
-  secret: z.string().min(32).max(200),
+  secret: z.string().regex(/^[0-9a-f]{64}$/),
   jobId: z.uuid(),
   attempt: z.int().min(1),
   draft: ReceiptDraft,

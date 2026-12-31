@@ -5,7 +5,7 @@ import { secret, setting } from '@1994/lambda/secret';
 import { house } from '@1994/lambda/shop';
 import { sweep } from './work.ts';
 
-const h = house();
+const h = house(setting('GATE_URL'));
 const tools = { call: asService(h.backend), machines: machinesOnAws(setting('MACHINE_IMAGE'), setting('AWS_REGION')), key: () => secret(setting('GATEKEEPER_KEY')), house: h };
 
 export async function handler() {

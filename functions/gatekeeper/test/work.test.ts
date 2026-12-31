@@ -110,7 +110,7 @@ test('a machine that does not hear the bell is not called on', async () => {
 
 test('a machine gets one address for one copy', async () => {
   const b = bench();
-  const me = { shopId: shop, fence: 3, secret: 's'.repeat(43) };
+  const me = { shopId: shop, fence: 3, secret: '5'.repeat(64) };
   expect((await b.post('/copy', { ...me, read: 'programs/sccv/start' })).body).toEqual({ url: 'read programs/sccv/start v1' });
   expect((await b.post('/copy', { ...me, write: sha })).body).toEqual({ url: `write shops/${shop}/${sha}`, headers: { 'if-none-match': '*' } });
   expect(b.asked[0]!.args).toEqual({ shop_id: shop, fence: 3, secret: me.secret, caller_key: 'ours', object: 'programs/sccv/start' });

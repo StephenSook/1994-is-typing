@@ -6,7 +6,7 @@ export interface WebEvent {
   headers?: Record<string, string | undefined>;
   body?: string;
   isBase64Encoded?: boolean;
-  requestContext?: { http?: { method?: string; sourceIp?: string } };
+  requestContext?: { domainName?: string; http?: { method?: string; sourceIp?: string } };
 }
 export interface WebAnswer { statusCode: number; headers: Record<string, string>; body: string }
 

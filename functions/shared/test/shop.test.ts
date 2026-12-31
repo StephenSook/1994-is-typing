@@ -51,6 +51,7 @@ test('the machine gets its secret, and the database only the hash', async () => 
   await oneMachine(shop, b.tools);
   const { secret, ...rest } = b.payloads[0]!;
   expect(createHash('sha256').update(secret as string).digest('hex')).toBe(b.shops.hash);
+  expect(secret).toMatch(/^[0-9a-f]{64}$/); // the only shape that the database takes
   expect(rest).toEqual({ shopId: shop, fence: 1, reservationId: 'r1', ticketKey: ticketKey('ours', 'r1'), backend: 'b', publishableKey: 'p', gate: 'g', checker: 'c' });
 });
 

@@ -77,7 +77,7 @@ export function bench(rust: Rust, { held, draft, before, after }: ReturnType<typ
       return found ? { ...unpack(found), object, version: version ?? 'v1' } : null;
     },
   };
-  const ask = { shopId: held.request.shopId, fence: 3, secret: 's'.repeat(43), jobId: held.request.id, attempt: 1, draft, evidence: null };
+  const ask = { shopId: held.request.shopId, fence: 3, secret: '5'.repeat(64), jobId: held.request.id, attempt: 1, draft, evidence: null };
   const post = (body: unknown = ask): WebEvent => ({ body: JSON.stringify(body), requestContext: { http: { method: 'POST' } } });
   const verdict = () => said.find((x) => x.name === 'write_check')?.args.verdict as Record<string, unknown> | undefined;
   return { store, said, tools, ask, post, verdict };

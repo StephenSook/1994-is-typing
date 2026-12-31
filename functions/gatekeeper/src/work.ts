@@ -80,8 +80,8 @@ async function wake(event: WebEvent, tools: Tools): Promise<WebAnswer> {
 
 /** A machine has no key of AWS. It shows the secret of its shop, and gets an address that is good for one file and a few minutes. */
 export const CopyRequest = z.union([
-  z.strictObject({ shopId: z.uuid(), fence: z.int().min(1), secret: z.string().min(32).max(200), read: z.string().min(1).max(300) }),
-  z.strictObject({ shopId: z.uuid(), fence: z.int().min(1), secret: z.string().min(32).max(200), write: z.string().regex(/^[0-9a-f]{64}$/) }),
+  z.strictObject({ shopId: z.uuid(), fence: z.int().min(1), secret: z.string().regex(/^[0-9a-f]{64}$/), read: z.string().min(1).max(300) }),
+  z.strictObject({ shopId: z.uuid(), fence: z.int().min(1), secret: z.string().regex(/^[0-9a-f]{64}$/), write: z.string().regex(/^[0-9a-f]{64}$/) }),
 ]);
 
 async function copy(event: WebEvent, tools: Tools): Promise<WebAnswer> {
