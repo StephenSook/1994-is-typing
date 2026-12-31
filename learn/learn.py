@@ -40,6 +40,45 @@ def number(column):
     return column["type"] not in ("C", "D", "L", "M", "text", "text-nul", "padding")
 
 
+# Values of the contract, names of the shop's files and columns, and hashes. All other texts of a map or a form are free words.
+NOT_FREE = {"formId", "programId", "id", "file", "column", "keyColumn", "kind", "key", "screen", "letters", "readBack", "table", "tableSha", "proof", "order", "evidenceId",
+            "keyboard", "provenLetters", "calendar", "decimal", "stored", "by", "screenPrint", "mask", "choices", "oldLanguage"}
+
+
+def free_texts(data, path=""):
+    if isinstance(data, dict):
+        return [x for k, v in data.items() if k not in NOT_FREE or isinstance(v, dict) for x in free_texts(v, f"{path}/{k}")]
+    if isinstance(data, list):
+        return [x for n, v in enumerate(data) for x in free_texts(v, f"{path}/{n}")]
+    return [(path, data)] if isinstance(data, str) else []
+
+
+def strings(data):
+    if isinstance(data, dict):
+        return [x for v in data.values() for x in strings(v)]
+    if isinstance(data, (list, tuple)):
+        return [x for v in data for x in strings(v)]
+    return [data] if isinstance(data, str) else []
+
+
+def digest(data):
+    return hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
+
+
+def write_tested(out, built, shas):
+    """Writes exactly the objects that were tested. What stands in the files is read back and must have the same hash."""
+    for name, sha in shas.items():
+        if digest(built[name]) != sha:
+            raise NotLearned(f"the {name} changed after the test")
+    for name, sha in shas.items():
+        (out / f"{name}.json").write_text(json.dumps(built[name], ensure_ascii=False, indent=1) + "\n", "utf8")
+    for name, sha in shas.items():
+        if digest(json.loads((out / f"{name}.json").read_text("utf8"))) != sha:
+            for n in shas:
+                (out / f"{n}.json").unlink(missing_ok=True)
+            raise NotLearned(f"the file of the {name} is not what was tested")
+
+
 def runs(places):
     """Single cells to (row, column, length)."""
     got = []
@@ -55,32 +94,64 @@ def runs(places):
 class Learner:
     def __init__(self, a):
         self.a, self.t0, self.copies, self.work = a, time.time(), 0, a.work
+        self.asked = []  # questions that only a person can answer, seen on the way
         self.texts = {}  # what a person gave to type. It never leaves this process but to the old program
         a.start, a.menu, a.show = (placeholders(w, getattr(a, w), self.texts) for w in ("start", "menu", "show"))
         self.log = open(self.work / "learn.log", "w", encoding="utf8")
+        for name, real in self.texts.items():
+            try:
+                real.encode(f"cp{a.letters}")
+            except UnicodeEncodeError:
+                raise SystemExit(f"{name} has a letter that is not in the table {a.letters}") from None
+        self.borrowed = set()  # values of the shop that we had to type. They never leave this process either
         home, encode = self.stage(), f"cp{a.letters}"
         told = [dict(question=q, answer=x) for q, x in (one.rsplit("=", 1) for one in a.answer)]
         self.s = argparse.Namespace(folder=str(home), home=str(home), lines=a.run.split(";"), number=a.letters, table=encode, conf=dict(x.split("=", 1) for x in a.conf), idle=[],
-                                    start=a.start, menu=a.menu, quiet=a.quiet, seed=1, told=told, secret=set(), texts=self.texts, byte=lambda ch: ch.encode(encode)[0])
+                                    start=a.start, menu=a.menu, quiet=a.quiet, seed=1, told=told, secret=set(), texts=self.texts, own=[], used=set(), byte=lambda ch: ch.encode(encode)[0])
         self.brain = Brain()
         self.pool = concurrent.futures.ThreadPoolExecutor(AT_ONCE)
 
     def say(self, text):
-        line = self.clean(f"[{time.time() - self.t0:6.1f}] {text}")
+        line = f"[{time.time() - self.t0:6.1f}] {self.safe(text)}"
         print(line, flush=True)
         self.log.write(line + "\n")
         self.log.flush()
 
-    def clean(self, text):
-        """The last net under everything that is written: a text that a person gave goes back to its placeholder."""
-        for name, real in self.texts.items():
-            if len(real) > 1:
-                text = re.sub(rf"(?<!\w){re.escape(real)}(?!\w)", lambda _: "{" + name + "}", text)
-        return text
+    def secrets(self):
+        return [*self.texts.values(), *sorted(self.borrowed)]
+
+    def holds(self, texts):
+        """Which of these texts hold a given or a borrowed text? The names of placeholders do not count."""
+        return self.brain("holds", secrets=self.secrets(), texts=[re.sub(r"\{[a-z]+-\d+\}", "", t) for t in texts])["holds"]
+
+    def safe(self, data):
+        """For logs and reports, which nobody hashes: a text with a secret in it is left out as a whole. Names of properties stay."""
+        found = strings(data)
+        bad = {t for t, h in zip(found, self.holds(found)) if h} if found else set()
+
+        def walk(d):
+            if isinstance(d, dict):
+                return {k: walk(v) for k, v in d.items()}
+            if isinstance(d, (list, tuple)):
+                return [walk(v) for v in d]
+            return "(left out: it holds a text that must not be written down)" if isinstance(d, str) and d in bad else d
+
+        return walk(data)
+
+    def check_free(self, built):
+        """The last look before the test. A map with a secret in a free text is not published, and it is not repaired either."""
+        free = free_texts(built)
+        for (path, _), bad in zip(free, self.holds([t for _, t in free]) if free else []):
+            if bad:
+                raise NotLearned(f"a given or a borrowed text stands in the map, at {path}")
+        # A program can call a new file after a customer.
+        new = [c["file"].rsplit(".", 1)[0] for c in built["map"]["sideChanges"] if c["file"] not in {f.upper() for f in self.given}]
+        if any(self.old(new)) or any(self.holds(new)) if new else False:
+            raise NotLearned("a new file of the program has a value of a record as its name")
 
     def fixed(self, texts):
-        hidden = [*self.texts.values(), *(k["value"] for k in self.w.known.values() if k["value"])] if hasattr(self, "w") else [*self.texts.values()]
-        return self.brain("fixed", folder=self.s.home, table=self.s.table, hidden=hidden, texts=[t or "" for t in texts])["texts"]
+        typed = [k["value"] for k in self.w.known.values() if k["value"]] if hasattr(self, "w") else []
+        return self.brain("fixed", folder=self.s.home, table=self.s.table, hidden=[*self.secrets(), *typed], own=self.s.own, texts=[t or "" for t in texts])["texts"]
 
     def stage(self):
         """The program and its book, and nothing else of its folder: no map, no form, no manifest."""
@@ -183,8 +254,10 @@ class Learner:
         typed = [known[b]["value"] for b in boxes if known[b]["value"]]
         labels = [known[b]["label"] for b in boxes]
         labels = [None if not x or any(bare(v) in bare(x) for v in typed if len(bare(v)) > 3) else x for x in labels]
-        labels = [None if o else x for x, o in zip(labels, self.old(labels))]
+        labels = [None if o or h else x for x, o, h in zip(labels, self.old(labels), self.holds([x or "" for x in labels]))]
+        self.s.own = [x for x in labels if x]
         fixes = json.loads(self.a.fixes.read_text("utf8"))["fixes"] if self.a.fixes else []
+        self.borrowed |= {known[b]["value"] for b in boxes if known[b]["whose"] == "borrowed"}
         fill = [b for b in boxes if known[b]["whose"] in ("ours", "letter", "borrowed")]
         self.kept_boxes = [b for b in boxes if b not in fill]
         self.names = self.brain("names", boxes=[(labels[boxes.index(b)], b) for b in fill], fixes=fixes)
@@ -234,10 +307,14 @@ class Learner:
         g = {k: v for k, v in b["guess"].items() if k != "mask"}
         if b.get("choices"):
             return b["choices"][seed % len(b["choices"])]
+        if b.get("pool"):
+            return b["pool"][seed % len(b["pool"])]
         if b["whose"] == "letter":
             return b["first"]
         if b["whose"] == "borrowed":
-            return self.brain("borrow", folder=self.s.home, table=self.s.table, label=g["label"], slots=b["at"][2])["values"][b["how"]]
+            v = self.brain("borrow", folder=self.s.home, table=self.s.table, label=g["label"], slots=b["at"][2])["values"][b["how"]]
+            self.borrowed.add(v)
+            return v
         for salt in range(40):
             v = self.brain("value", want=g, seed=seed + 100 * salt, way=b["how"])["value"]
             v = v.upper() if b["capitals"] else v
@@ -309,12 +386,13 @@ class Learner:
         """Runs each record with the shortest ending. The ending was cut with one record, so where another record does not land,
         the uncut ending gets the same record. When that one lands, the cut was too short, and the uncut ending is used from then on."""
         got = self.each([(self.try_ending, self.good["one"], v) for v in records])
+        self.learn_answers(got)
         lost = [i for i, g in enumerate(got) if not g["landed"]]
-        if self.good is self.uncut or not lost:
+        if self.good["one"][1] == self.uncut["one"][1] or not lost:
             return got
         for i, g in zip(lost, self.each([(self.try_ending, self.uncut["one"], records[i]) for i in lost])):
             if g["landed"]:
-                if self.good is not self.uncut:
+                if self.good["one"][1] != self.uncut["one"][1]:
                     self.say("the short ending does not save every record, so the uncut one stays")
                     self.good = self.uncut
                 got[i] = g
@@ -340,6 +418,18 @@ class Learner:
         self.say(f"the shortest ending that still saves: {keys(end)}, answers {len(after)}, then {keys(leave) or 'nothing'}")
 
     # ---- 5. one box at a time ----
+    def learn_answers(self, got):
+        """Other values can bring another question. What was answered on the way to a record belongs to the map from now on, and what
+        only a person can answer is kept for the report."""
+        for g in got:
+            self.asked += [g["open"]] if g["open"] and g["open"] not in self.asked else []
+            for what, words, keys in g["extra"] if g["landed"] else []:
+                name, end, after, leave = self.good["one"]
+                if what == "question" and words not in [a["whenShown"] for a in after]:
+                    new = after + [dict(whenShown=words, press=[press_of(k) for k in keys])]
+                    self.good = dict(self.good, one=(name, end, new, leave), plan=self.plan(end, new, leave))
+                    self.say(f"another question on the way: {words}")
+
     def one_by_one(self):
         file = self.good["landed"]["file"]
         other = [self.record(2, only=b["key"]) for b in self.boxes]
@@ -366,9 +456,10 @@ class Learner:
         self.say(f"columns: {sum(bool(b['column']) for b in self.boxes)} of {len(self.boxes)} boxes, {len(self.causes['noise'])} columns change by themselves")
         for x in self.boxes:
             c = self.kinds.get(x["column"] or "")
-            if c and x["guess"]["kind"] in ("text", "digits") and number(c):
+            if c and x["guess"]["kind"] in ("text", "digits") and not x["guess"].get("mask") and number(c):
                 x["guess"] = dict(x["guess"], kind="number", places=c["places"])
         self.choices()
+        self.short_lists()
         self.empties()
         self.prove_letters()
 
@@ -419,6 +510,18 @@ class Learner:
                 x["choices"] = took
                 self.say(f"the box {x['key']} takes {' '.join(took)}")
 
+    def short_lists(self):
+        """A box of two or three letters often takes only what the program has in a list, like the states of a country. Which of our
+        values does it take? The tests use only these, and the form says so."""
+        todo = [(x, v) for x in self.boxes if x["whose"] == "ours" and x["guess"]["kind"] == "text" and 2 <= x["at"][2] <= 3 and x["column"] for v in dict.fromkeys(self.value(x, n) for n in range(1, 11))]
+        got = self.with_values([{**self.base, x["key"]: v} for x, v in todo])
+        for x in self.boxes:
+            all = [v for y, v in todo if y is x]
+            took = [v for (y, v), g in zip(todo, got) if y is x and g["landed"] and not g["stop"] and x["column"] in g["landed"]["found"].get(x["key"], [])]
+            if took and len(took) < len(all):
+                x["pool"] = took
+                self.say(f"the box {x['key']} refused {len(all) - len(took)} of {len(all)} values")
+
     def empties(self):
         """Leave one box empty in each copy. A number is stored as 0 then, so it stays a box that must be filled."""
         todo = [x for x in self.boxes if x["column"]]
@@ -450,7 +553,7 @@ class Learner:
             g, day = x["guess"], self.kinds[x["column"]]["type"] == "D"
             seen_boxes.append(dict(at=x["at"], column=x["column"], required=x["required"], capitals=x["capitals"], mask=g.get("mask"), choices=x.get("choices"), places=None,
                                    date=["mdy" if x["how"] == 1 else "dmy", g.get("yearDigits", 2)] if day else None,
-                                   hint=f"like {self.base[x['key']]}" if day else "It must be one that the program knows already" if x["whose"] == "borrowed" else None))
+                                   hint=f"like {self.base[x['key']]}" if day else "It must be one that the program knows already" if x["whose"] == "borrowed" or x.get("pool") else None))
         plan, frame = self.good["plan"], self.form_opened
         covered = [x["at"] for x in self.boxes] + plan["maskedCells"]
         title = self.brain_new("title", frame=frame, table=self.s.table, first=self.boxes[0]["at"], covered=covered)["title"]
@@ -518,9 +621,10 @@ class Learner:
 
     # ---- 7. the test that decides ----
     def test(self, built):
+        self.check_free(built)
         m = built["map"]
-        sha = hashlib.sha256(json.dumps(m, sort_keys=True).encode()).hexdigest()
-        digest = lambda v: hashlib.sha256(json.dumps(v, sort_keys=True).encode()).hexdigest()
+        self.shas = {name: digest(built[name]) for name in ("form", "map")}
+        sha = self.shas["map"]
 
         def one(part, values):
             made = type_record(self.s, m, values, self.new(part), check=True)
@@ -575,25 +679,29 @@ class Learner:
     def report(self, built, fail):
         a, get = self.a, lambda name, default=None: getattr(self, name, default)
         mine = [x for x in get("boxes", [])]
-        boxes = [{k: x.get(k) for k in ("key", "at", "whose", "column", "proof", "required", "choices", "capitals")}
+        boxes = [{k: x.get(k) for k in ("key", "at", "whose", "column", "proof", "required", "choices", "pool", "capitals")}
                  | dict(kind=x["guess"]["kind"], mask=x["guess"].get("mask"), first=None if x["whose"] == "borrowed" else x["first"], firstLength=len(x["first"])) for x in mine]
         by_itself = self.filled_by_program() if get("columns") else {}
         under = self.brain("understood", folder=self.pair[0]["after"], table=self.s.table, file=self.file, known=sorted({x["column"] for x in mine if x["column"]} | set(by_itself))) if get("columns") else None
-        ask = self.brain("question", open=fail.open)["ask"] if fail else None
-        tries = []
+        ask = self.brain("question", open=[*(fail.open if fail else []), *self.asked])["ask"]
+        # A program can call a new file after a customer, so only files that were there before are named.
+        tries, own_files = [], {f.upper() for f in self.given}
         for g in get("tries", []):
-            differ = [{k: d[k] for k in (("field", "kind") if d["field"] in self.s.secret else ("field", "typed", "stored", "kind"))} for d in g["said"].get("differences", [])]
-            tries.append(dict(part=g["part"], saved=g["checked"], why=None if g["checked"] else g["why"], differences=differ, shownAt=g["said"].get("shownAt"), changes=[[f, g["made"]["keys"] - k] for f, k in g["made"]["changes"]]))
+            # A stored value that is not what we typed can come from an old record, so only its length is told.
+            differ = [dict(field=d["field"], kind=d["kind"], **({} if d["field"] in self.s.secret else dict(typed=d["typed"], **(dict(storedLength=len(d["stored"])) if d["kind"] == "wrong" else dict(stored=d["stored"])))))
+                      for d in g["said"].get("differences", [])]
+            tries.append(dict(part=g["part"], saved=g["checked"], why=None if g["checked"] else g["why"], differences=differ, shownAt=g["said"].get("shownAt"), changes=[[f if f in own_files else "a new file", g["made"]["keys"] - k] for f, k in g["made"]["changes"]]))
         verdict = get("verdict")
-        return dict(program=a.id, form=a.form, published=bool(verdict and verdict["published"]), why=str(fail) if fail else "; ".join(verdict["why"]) or None, ask=ask, verdict=verdict,
+        return self.safe(dict(program=a.id, form=a.form, published=bool(verdict and verdict["published"]), why=str(fail) if fail else "; ".join(verdict["why"]) or None, ask=ask, verdict=verdict,
                     given=dict(run=a.run, letters=a.letters, conf=a.conf, start=a.start, menu=a.menu, show=a.show, texts=sorted(self.texts),
-                       answers=[t for t in self.s.told if not any(x["hides"] for x in self.fixed(t["question"].split(" / ")))], names=bool(a.fixes), layout=bool(a.layout)),
+                       # The program asked exactly this and the answer was used, so both are words of the screen. Others are only counted.
+                       answers=[t for t in self.s.told if t["question"] in self.s.used], answersNotUsed=sum(t["question"] not in self.s.used for t in self.s.told), names=bool(a.fixes), layout=bool(a.layout)),
                     boxes=boxes, leftAlone=[list(b) for b in get("kept_boxes", [])], filledByProgram=by_itself, noise=sorted(get("causes", {}).get("noise", [])),
                     refusedValues={str(list(at)): len(what) for at, what in (self.w.broke if get("w") else {}).items()},
                     endings=[dict(name=g["name"], record=bool(g["landed"]), stop=g["stop"]) for g in get("tried_ends", [])], reopen=[dict(way=n, worked=g, why=w) for n, g, w in get("reopens", [])],
-                    badRecord=get("bad_note"), tries=tries, understood=under, letterTable=get("found_table"), mapSha=get("map_sha"), ownFiles=get("own_files", []), copies=self.copies,
+                    badRecord=get("bad_note"), tries=tries, understood=under, letterTable=get("found_table"), mapSha=get("map_sha"), ownFiles=[f for f in get("own_files", []) if f in own_files], copies=self.copies,
                     seconds=round(time.time() - self.t0), staged=dict(files=len(self.given), sha=hashlib.sha256(json.dumps(self.given, sort_keys=True).encode()).hexdigest(), answerFiles=sum(pathlib.Path(f).name.lower() in ANSWERS for f in self.given)),
-                    made=datetime.date.today().isoformat())
+                    made=datetime.date.today().isoformat()))
 
     def filled_by_program(self):
         """Columns that no box fills and that we can explain: they hold what a box showed that the program filled in itself."""
@@ -672,17 +780,20 @@ def main():
     except NotLearned as e:
         fail = e
         k.say(f"not learned: {e}")
-    report = k.report(built, fail)
     a.out.mkdir(parents=True, exist_ok=True)
-    write = lambda name, data: (a.out / name).write_text(k.clean(json.dumps(data, ensure_ascii=False, indent=1)) + "\n", "utf8")
-    write("report.json", report)
     for name in ("form", "map"):
-        if built:
-            write(f"{name}.json", built[name])
-        else:
-            (a.out / f"{name}.json").unlink(missing_ok=True)  # a map of an earlier run must not stand beside this report
-    (a.out / "page.md").write_text(k.clean(page(report, built and built["form"])), "utf8")
-    k.say(f"{'published' if report['published'] else 'not published'}: {report['why'] or 'all tests passed'}. {k.copies} copies, {report['seconds']} seconds. {a.work}")
+        (a.out / f"{name}.json").unlink(missing_ok=True)  # a map of an earlier run must not stand beside this report
+    if built:
+        try:
+            write_tested(a.out, built, k.shas)
+        except NotLearned as e:
+            built, fail, k.verdict = None, e, None
+            k.say(f"not learned: {e}")
+    report = k.report(built, fail)
+    (a.out / "report.json").write_text(json.dumps(report, ensure_ascii=False, indent=1) + "\n", "utf8")
+    (a.out / "page.md").write_text(page(report, built and built["form"]), "utf8")
+    k.say(f"{'published' if report['published'] else 'not published'}: {report['why'] or 'all tests passed'}. {k.copies} copies, {report['seconds']} seconds")
+    print(a.work)
     k.pool.shutdown()
     k.brain.close()
     sys.exit(0 if report["published"] else 3)

@@ -74,6 +74,8 @@ def placeholders(where, steps, texts):
     got = []
     for n, step in enumerate(steps, 1):
         if step.startswith("="):
+            if not step[1:]:
+                raise NotLearned(f"key {n} of {where} is an empty text")
             texts[f"{where}-{n}"] = step[1:]
             step = f"={{{where}-{n}}}"
         got.append(step)
@@ -102,7 +104,7 @@ def moved(a, b, idle=()):
 class Copy:
     def __init__(self, setup, out):
         self.s, self.out, self.brain, self.idle, self.keys, self.t0, self.typed = setup, out, Brain(), set(setup.idle), [], time.time(), []
-        self.form, self.ours = None, {}
+        self.form, self.ours, self.own = None, {}, list(setup.own)
         self.hands = Hands(setup.folder, out)
         self.steps = []  # (press, frame before it): how the map gets its words to wait for
         self.trail = open(out / "trail.jsonl", "w", encoding="utf8")
@@ -133,7 +135,8 @@ class Copy:
         if SCREENS:
             with open(self.out / "screens.txt", "a", encoding="utf8") as s:
                 rows = self.brain("look", frame=f, table=self.s.table)["lines"]
-                rows = [self.masked(x) for x in rows]
+                secret = self.brain("holds", secrets=list(self.s.texts.values()), texts=rows)["holds"]
+                rows = ["(a given text stood here)" if h else x for x, h in zip(rows, secret)]
                 s.write(f"[{time.time() - self.t0:.1f}] cursor {f['cursor']}\n" + "\n".join(f"{n:2d}|{x.rstrip()}" for n, x in enumerate(rows) if x.strip()) + "\n")
         return f
 
@@ -150,16 +153,15 @@ class Copy:
         around = self.around()
         return self.brain("look", frame=self.f, table=self.s.table, around={**around, "before": before or around["before"]})
 
-    def masked(self, text):
-        """The texts that a person gave, back to their placeholders."""
-        for name, real in self.s.texts.items():
-            text = text.replace(real, "{" + name + "}") if len(real) > 1 else text
-        return text
+    def own_label(self, label):
+        """The label of a box is a word of the form, and may stay in a question, also when a record has the same word."""
+        if label and not self.brain("old", folder=self.s.home, table=self.s.table, texts=[label])["old"][0]:
+            self.own.append(label)
 
     def fixed(self, texts):
         """The one place where words of a screen become words that may be written down: in a map, a report, a log or a question."""
         hidden = [*self.typed, *self.s.texts.values()]
-        return self.brain("fixed", folder=self.s.home, table=self.s.table, hidden=hidden, texts=texts)["texts"]
+        return self.brain("fixed", folder=self.s.home, table=self.s.table, hidden=hidden, own=self.own, texts=texts)["texts"]
 
     def new_words(self, before):
         """The longest words that were not on the screen before: what a map waits for. No digits, nothing typed, nothing of an old record."""
@@ -296,8 +298,13 @@ class Copy:
         return ("window" if n >= 60 and lines >= 3 else "other"), now
 
     def told(self, asks):
-        """What a person said to exactly this question, all its lines."""
-        return next((t["answer"] for t in self.s.told if t["question"] == asks["text"]), None)
+        """What a person said to exactly this question, all its lines. An answer is used only when the question holds nothing of a record."""
+        got = next((t["answer"] for t in self.s.told if t["question"] == asks["text"]), None)
+        if got is not None and any(x["hides"] for x in self.fixed(asks["text"].split(" / "))):
+            raise NotLearned("the program asks something, and a line of the question holds a value of an old record")
+        if got is not None:
+            self.s.used.add(asks["text"])
+        return got
 
     def ask_person(self, asks, answers):
         """A line with a value of an old record is never written down, so such a question cannot be handed on."""
@@ -324,7 +331,7 @@ class Copy:
             now = next((i for i, a in enumerate(answers) if a["here"]), 0)
             goal = next((i for i, a in enumerate(answers) if a["word"].strip() == want), None)
             if goal is None:
-                raise Stuck(f"no answer {want!r} in the row")
+                raise Stuck("the answer that a person gave does not stand in the row")
             if now == goal:
                 asks = self.look()["asks"]
                 if asks and asks["judged"] == "unknown" and self.told(asks) != want:

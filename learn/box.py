@@ -54,7 +54,10 @@ class Hands:
             raise Gone("the container ended" if not line else "an answer without end")
         got = json.loads(line)
         if "error" in got:
-            raise Gone(got["error"])
+            # A stranger's code runs in there, so its words stay in our own folder. Only the kind of the error goes on.
+            (self.out / "error.txt").write_text(str(got["error"])[:2000], "utf8")
+            kind = re.match(r"[A-Za-z]{1,40}(?=:)", str(got["error"]))
+            raise Gone(f"an error inside: {kind[0] if kind else 'unknown'}")
         return got
 
     def keep(self, name):

@@ -239,21 +239,89 @@ fn a_given_layout_is_read_and_nothing_else() {
     assert_eq!((got.len(), got[0].rows[0].values["N"].as_str()), (1, "7"));
 }
 
+fn cut(s: &str) -> (Option<String>, bool) {
+    let row = |n: &str| (' ', n.to_owned());
+    let names = [row("Ana Silva"), row("Oakwood"), row("O'Brien"), row("McDonald"), row("Rua de C"), row("Jo\u{e3}o"), row("Code One")];
+    let values: Vec<String> = names.into_iter().map(|r| r.1).chain(["77".to_owned(), "\u{141}ukasz".to_owned()]).collect();
+    let hidden = ["MASTER".to_owned(), "Sample Rose".to_owned(), r#"a"b\c9x"#.to_owned()];
+    let got = evidence::fixed_part(&evidence::Runs::of(&values), &hidden, &["Code".to_owned()], s);
+    (got.fixed, got.hides)
+}
+
+fn keeps(s: &str) -> (Option<String>, bool) {
+    (Some(s.to_owned()), false)
+}
+
+fn less(s: &str) -> (Option<String>, bool) {
+    (Some(s.to_owned()), true)
+}
+
 #[test]
 fn only_the_fixed_words_of_a_question_are_kept() {
-    let t = read(&[(' ', "Ana Silva", "123"), (' ', "Oakwood", "77")]);
-    let cut = |s: &str| {
-        let got = evidence::fixed_part(&t, &["MASTER".to_owned(), "Sample Rose".to_owned()], s);
-        (got.fixed, got.hides)
-    };
-    let keeps = |s: &str| (Some(s.to_owned()), false);
     assert_eq!(cut("Codigo novo! Deseja cadastrar"), keeps("Codigo novo! Deseja cadastrar"));
-    assert_eq!(cut("Change the record of Ana Silva now"), (Some("Change the record of".into()), true), "a whole value");
-    assert_eq!(cut("Change the record of ANA"), (Some("Change the record of".into()), true), "the beginning of a value");
-    assert_eq!(cut("Change the record of Oakwood"), (Some("Change the record of".into()), true));
-    assert_eq!(cut("Change number 77"), (Some("Change number".into()), true), "a short number of a record");
-    assert_eq!(cut("Welcome MASTER"), (Some("Welcome".into()), true), "a text that a person gave");
-    assert_eq!(cut("Sample Rose is new"), (Some("is new".into()), true), "our own value");
+    assert_eq!(cut("Change the record of Ana Silva now"), less("Change the record of"));
+    assert_eq!(cut("Change number 77"), less("Change number"));
+    assert_eq!(cut("Change number 5512"), less("Change number"), "no record has it now, and it is still no fixed word");
+    assert_eq!(cut("Welcome MASTER"), less("Welcome"));
+    assert_eq!(cut("Sample Rose is new"), less("is new"));
     assert_eq!(cut("Ana Silva?"), (None, true), "nothing fixed is left");
     assert_eq!(cut("F10 saves the record"), keeps("F10 saves the record"));
+}
+
+#[test]
+fn a_surname_alone_and_another_order_are_found() {
+    assert_eq!(cut("Change the record of Silva"), less("Change the record of"));
+    assert_eq!(cut("Change the record of Ana"), less("Change the record of"), "the first name alone");
+    assert_eq!(cut("Change the record of Silva, Ana"), less("Change the record of"));
+    assert_eq!(cut("Change the record of Oakw"), less("Change the record of"), "cut off by a box");
+}
+
+#[test]
+fn marks_capitals_and_accents_do_not_hide_a_name() {
+    for name in [
+        "O'Brien",
+        "OBrien",
+        "O BRIEN",
+        "o-brien",
+        "Mc Donald",
+        "MC-DONALD",
+        "JOAO",
+        "Jo\u{e3}o",
+        "JO\u{c3}O",
+        "\u{142}ukasz",
+        "\u{141}UKASZ",
+        "oAkWoOd",
+    ] {
+        assert_eq!(cut(&format!("Change the record of {name}")), less("Change the record of"), "{name}");
+    }
+    assert_eq!(cut(r#"Welcome a"b\c9x"#).0.as_deref(), Some("Welcome"));
+}
+
+#[test]
+fn small_words_and_own_labels_stay() {
+    assert_eq!(cut("Codigo de cliente"), keeps("Codigo de cliente"), "de stands in the name of a street");
+    assert_eq!(cut("New Code entered"), keeps("New Code entered"), "a label of the form");
+    assert_eq!(cut("Open the list of Rua de C"), less("Open the list of"), "in a run they go out");
+    assert_eq!(cut("Change the list of Code One"), less("Change the list of"));
+}
+
+#[test]
+fn a_finished_text_with_a_secret_is_found() {
+    let secrets = [
+        "hunter two".to_owned(),
+        r#"a"b\c9x"#.to_owned(),
+        "\u{141}\u{f3}dz".to_owned(),
+        "**".to_owned(),
+        "k".to_owned(),
+        "O'Brien".to_owned(),
+    ];
+    let holds = |t: &str| evidence::holds(&secrets, t);
+    for t in
+        ["Welcome HUNTER TWO", "hunter-two", "huntertwo2", "to Hunter", r#"say a"b\c9x"#, "A B C9X", "\u{142}\u{f3}DZ", "a ** b", "obrien"]
+    {
+        assert!(holds(t), "{t}");
+    }
+    for t in ["Customers", "k", "Name of the shop", "a * b"] {
+        assert!(!holds(t), "{t}");
+    }
 }

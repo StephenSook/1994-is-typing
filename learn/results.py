@@ -1,0 +1,63 @@
+"""Writes docs/results/finder.json from the reports of the learner. It counts, and it judges nothing.
+
+    python3 -B learn/results.py <runs.json>
+
+runs.json lists every run in its order, also the ones that broke: {program, folder or null, changed, broke}.
+The comparison with the maps corrected by hand is made here, after all learning is done.
+"""
+import json, pathlib, shutil, sys
+
+from compare import compare
+
+REPO = pathlib.Path(__file__).resolve().parents[1]
+PRODUCT, MADE_ON, SEALED = ["sccv", "alankar", "camera3", "dhpos"], ["sccv", "alankar", "camera3"], ["signa"]
+
+
+def load(p):
+    return json.loads(p.read_text("utf8")) if p.exists() else None
+
+
+def numbers(run):
+    r = load(pathlib.Path(run["folder"]) / "report.json") if run["folder"] else None
+    if r is None:
+        return dict(published=False, why=run["broke"], saved=None, unseen=None)
+    count = lambda part: f"{sum(t['saved'] for t in r['tries'] if t['part'] == part)} of 5" if r["tries"] else "0 of 5, not reached"
+    bad = [t for t in r["tries"] if t["part"] == "bad"]
+    u = r["understood"]
+    return dict(published=r["published"], why=r["why"], saved=count("test"), unseen=count("unseen"), badRecord=None if not bad else "saved, and that is wrong" if bad[0]["saved"] else "refused or flagged",
+                boxes=dict(found=len(r["boxes"]), withColumn=sum(bool(b["column"]) for b in r["boxes"]), leftAlone=len(r["leftAlone"])),
+                understood=u and dict(bytes=u["bytes"], of=u["of"], unknown=u["unknown"]), copies=r["copies"], seconds=r["seconds"], ask=r["ask"], given=r["given"], answerFilesStaged=r["staged"]["answerFiles"])
+
+
+def program(name, runs):
+    mine = [r for r in runs if r["program"] == name]
+    if not mine:
+        return dict(program=name, published=False, why="never run")
+    last = pathlib.Path(mine[-1]["folder"] or "none")
+    done, hand = load(last / "map.json"), load(REPO / "programs" / name / "map.json")
+    if done and name not in SEALED:
+        to = REPO / "docs/results/learned" / name
+        to.mkdir(parents=True, exist_ok=True)
+        for f in ("map.json", "form.json", "report.json", "page.md"):
+            shutil.copyfile(last / f, to / f)
+    # The untouched first try is the first run that came to an end by itself. Runs that broke on a fault of our own stand in the list too.
+    whole = next((r for r in mine if r["folder"]), mine[0])
+    return dict(program=name, published=numbers(mine[-1])["published"], firstTry=numbers(whole), final=numbers(mine[-1]), runs=[dict(run=n, changed=r["changed"], **{k: numbers(r)[k] for k in ("published", "saved", "unseen", "why")}) for n, r in enumerate(mine, 1)],
+                againstHand=compare(done, hand) if done and hand else dict(why="no map was learned" if hand else "nobody made a map by hand"))
+
+
+def main():
+    runs = json.loads(pathlib.Path(sys.argv[1]).read_text("utf8"))
+    lists = dict(product=[program(p, runs) for p in PRODUCT], evaluation=[dict(program(p, runs), role="the script was made on this one" if p in MADE_ON else "sealed until the blind test of spike 2d") for p in MADE_ON + SEALED])
+    good = lambda some: f"{sum(p['published'] for p in some)} of {len(some)}"
+    out = dict(published={k: good(v) for k, v in lists.items()}, notPublished={k: [dict(program=p["program"], why=p["final"]["why"]) for p in v if not p["published"]] for k, v in lists.items()},
+               answerKey="The learner gets a copy of files/ and book/ only. Files called map, form, corrections, found or manifest are taken out of the copy, and the process ends when it opens one of them under programs/. The comparison below was made by another script after the last run. The person who wrote the learner had read the maps.",
+               **lists)
+    to = REPO / "docs/results/finder.json"
+    to.parent.mkdir(parents=True, exist_ok=True)
+    to.write_text(json.dumps(out, ensure_ascii=False, indent=1) + "\n", "utf8")
+    print(json.dumps(out["published"]), json.dumps(out["notPublished"], ensure_ascii=False)[:1500])
+
+
+if __name__ == "__main__":
+    main()

@@ -151,6 +151,7 @@ class Walk:
                     if what == "box" and tuple(now["here"]) == at:
                         raise Stuck("a box refused a value that it took before")
                 else:
+                    c.own_label(now["label"])
                     k, what = self.one_box(c, at, now["label"], self.seen)
                     now = c.look(before=c.form)
                     if what != "window":

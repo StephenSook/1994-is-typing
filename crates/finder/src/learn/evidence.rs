@@ -268,22 +268,60 @@ pub fn mine(before: &[Table], after: &[Table], file: &str, row: u32) -> Option<s
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Fixed {
-    /// The longest run of words that hold nothing of a record. None: no such words, or too few letters to know them again.
+    /// The longest run of words that may be written down. None: no such words, or too few letters to know them again.
     pub fixed: Option<String>,
     /// Something was taken out.
     pub hides: bool,
 }
 
-/// What of a text on the screen may be written down. A word goes out when it has a digit, when it is part of a value of an
-/// old record (whole, or only its beginning), or when it is one of `hidden`: what was typed, a borrowed value, a password.
-pub fn fixed_part(tables: &[Table], hidden: &[String], text: &str) -> Fixed {
-    let split = |s: &str| s.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).map(str::to_owned).collect::<Vec<_>>();
-    let one = |v: &str| split(&plain(v)).join(" ");
-    let old: BTreeSet<String> =
-        tables.iter().flat_map(|t| &t.rows).flat_map(|r| r.values.values()).map(|v| one(v)).filter(|v| v.chars().count() >= 3).collect();
-    let mine: BTreeSet<String> = hidden.iter().map(|v| one(v)).filter(|v| v.chars().count() >= 2).collect();
-    let begins = |set: &BTreeSet<String>, run: &str| set.range(run.to_owned()..).next().is_some_and(|v| v.starts_with(run));
-    // Words with their places in the text.
+/// Every run of whole words inside some values, in small plain letters and without anything between the words:
+/// "O'Brien, Ana" gives o, brien, ana, obrien, brienana and obrienana. So a surname alone, another order and another way
+/// to write the marks are all found.
+#[derive(Debug, Clone, Default)]
+pub struct Runs(BTreeSet<String>);
+
+/// Longer runs are found by their parts.
+const RUN: usize = 6;
+
+fn split(text: &str) -> Vec<String> {
+    text.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).map(plain).collect()
+}
+
+impl Runs {
+    pub fn of<'a>(values: impl IntoIterator<Item = &'a String>) -> Self {
+        let mut all = BTreeSet::new();
+        for v in values {
+            let w = split(v);
+            for i in 0..w.len() {
+                all.extend((i..w.len().min(i + RUN)).map(|j| w[i..=j].concat()));
+            }
+        }
+        Self(all)
+    }
+
+    pub fn of_tables(tables: &[Table]) -> Self {
+        Self::of(tables.iter().flat_map(|t| &t.rows).flat_map(|r| r.values.values()))
+    }
+
+    fn has(&self, run: &str) -> bool {
+        self.0.contains(run)
+    }
+
+    /// A box can cut a value off, so four letters that begin a run count too.
+    fn begins(&self, run: &str) -> bool {
+        run.chars().count() >= 4 && self.0.range(run.to_owned()..).next().is_some_and(|v| v.starts_with(run))
+    }
+}
+
+/// What of a text on the screen may be written down.
+///
+/// A word goes out when it has a digit, or when it stands in a value of an old record or in one of `hidden` (what was typed, a
+/// borrowed value, a text that a person gave). The words of a value count alone, in any order, and with other marks between them.
+/// Two kinds of words stay although a value holds them, as long as they stand alone: the small words of a language, like "de"
+/// and "the" (`words::small`), and the words of the form's own labels (`own`). In a run with another word of a value they go out too.
+pub fn fixed_part(old: &Runs, hidden: &[String], own: &[String], text: &str) -> Fixed {
+    let mine = Runs::of(hidden);
+    let labels: BTreeSet<String> = own.iter().flat_map(|l| split(l)).collect();
     let mut words: Vec<(usize, usize)> = Vec::new();
     for (i, c) in text.char_indices() {
         match words.last_mut() {
@@ -293,18 +331,13 @@ pub fn fixed_part(tables: &[Table], hidden: &[String], text: &str) -> Fixed {
         }
     }
     let plains: Vec<String> = words.iter().map(|w| plain(&text[w.0..w.1])).collect();
+    let stays = |w: &String| w.chars().count() == 1 || super::words::small(w) || labels.contains(w);
     let function_key = |w: &str| w.strip_prefix('f').is_some_and(|n| n.parse::<u8>().is_ok_and(|n| (1..=12).contains(&n)));
-    let long = |set: &BTreeSet<String>, w: &str| set.iter().any(|v| v.chars().count() >= 5 && !v.contains(' ') && w.contains(v.as_str()));
-    let mut out: Vec<bool> =
-        plains.iter().map(|w| w.chars().any(|c| c.is_ascii_digit()) && !function_key(w) || long(&old, w) || long(&mine, w)).collect();
+    let mut out: Vec<bool> = plains.iter().map(|w| w.chars().any(|c| c.is_ascii_digit()) && !function_key(w)).collect();
     for i in 0..plains.len() {
-        for j in i..plains.len() {
-            let run = plains[i..=j].join(" ");
-            if !begins(&old, &run) && !begins(&mine, &run) {
-                break;
-            }
-            // One short word can begin a value by chance. Three letters are enough to take it out.
-            if run.chars().count() >= 3 || mine.contains(&run) {
+        for j in i..plains.len().min(i + RUN) {
+            let run = plains[i..=j].concat();
+            if !plains[i..=j].iter().all(stays) && (old.has(&run) || mine.has(&run) || old.begins(&run) || mine.begins(&run)) {
                 out[i..=j].fill(true);
             }
         }
@@ -329,4 +362,23 @@ pub fn fixed_part(tables: &[Table], hidden: &[String], text: &str) -> Fixed {
         }
     }
     Fixed { fixed: best.map(str::to_owned), hides: out.contains(&true) }
+}
+
+/// Does a finished text hold one of the secrets, or a word of one? Capitals, accents and marks do not matter.
+/// One letter is never a secret: it cannot be told from a letter of the program.
+pub fn holds(secrets: &[String], text: &str) -> bool {
+    let words = split(text);
+    let all = words.concat();
+    let runs: BTreeSet<String> =
+        (0..words.len()).flat_map(|i| (i..words.len()).map(move |j| (i, j))).map(|(i, j)| words[i..=j].concat()).collect();
+    secrets.iter().filter(|s| s.chars().count() >= 2).any(|s| {
+        let parts = split(s);
+        let whole = parts.concat();
+        if whole.is_empty() {
+            return text.contains(s.as_str()); // only marks
+        }
+        runs.contains(&whole)
+            || whole.chars().count() >= 4 && all.contains(&whole)
+            || parts.iter().any(|p| p.chars().count() >= 3 && !super::words::small(p) && runs.contains(p))
+    })
 }
