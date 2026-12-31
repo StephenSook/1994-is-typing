@@ -230,11 +230,11 @@ They never take time from 7a, 11a or 13.
 | # | What | Who | By | Status |
 |---|---|---|---|---|
 | H1 | Accept the GitHub invite to this repo | **Deem** | Thu Dec 31 | ✅ |
-| H2 | Start the project on Builder Center and invite Deem there. Only the project lead can edit it | **Stephen** | Thu Dec 31 | ⬜ |
-| H3 | Accept that Builder Center invite. Your profile has to match your real age, country and job | **Deem** | Fri Jan 1 | ⬜ |
+| H2 | Start the project on Builder Center and invite Deem there, once the product is built. Only the project lead can edit it | **Stephen** | Mon Jan 11 | ⬜ |
+| H3 | Accept that Builder Center invite. Your profile has to match your real age, country and job | **Deem** | Mon Jan 11 | ⬜ |
 | H4 | AWS access for Deem: his own login with two-step sign-in, only for this project | **Stephen** makes it, **Deem** turns on two-step | Thu Dec 31 | ⬜ |
 | H5 | Two-step sign-in on GitHub and AWS, both of us | everyone | Thu Dec 31 | ⬜ |
-| H6 | Pick one draft of the room and one of the phone form (U0) | **Stephen** | Thu Dec 31 | ⬜ |
+| H6 | Pick one draft of the room and one of the phone form (U0) | **Stephen** | Thu Dec 31 | ✅ |
 | H7 | An iPhone, and a Pixel or Samsung, on the desk for tests | **Stephen** | Thu Dec 31 | ⬜ |
 | H8 | Apple push key, Google ID check, Firebase project | **Stephen** | Sat Jan 2 | ⬜ |
 | H9 | The keyboard board and its adapter, $15 to $40 (ESTIMATE) | **Stephen** | Sat Jan 2 | ⬜ |
