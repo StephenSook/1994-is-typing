@@ -1,5 +1,5 @@
 """Reads what PRNCATCH.COM caught, from the emulator's memory, while the old program runs."""
-import time
+import time, unicodedata
 
 SIZE = 16384
 
@@ -46,19 +46,29 @@ class Paper:
         return self.got
 
 
+# Camera3 makes its accents the old way: the letter, one step back, then the mark on top.
+MARKS = {"'": "\u0301", "`": "\u0300", "^": "\u0302", "~": "\u0303", ",": "\u0327", '"': "\u0308"}
+# ESC and one letter; these carry one more byte
+ONE_MORE = b"WxktR3AJC-!pSUlQN"
+
+
 def lines(raw, letters):
-    """The printed text as lines, without printer commands. Each form feed starts a new page."""
+    """The printed text as lines, without printer commands. A form feed starts a new page."""
     out, i = "", 0
     while i < len(raw):
         b = raw[i]
-        if b == 27:  # ESC and one letter; the ones that carry a number are listed
-            i += 3 if raw[i + 1 : i + 2] in (b"W", b"x", b"k", b"t", b"R", b"3", b"A", b"J", b"C", b"-", b"!", b"p", b"S", b"U", b"l", b"Q", b"N") else 2
-            continue
-        out += "\n" if b == 10 else "\f" if b == 12 else "\r" if b == 13 else "" if b < 32 else letters[b]
         i += 1
+        if b == 27:
+            i += 2 if raw[i : i + 1] and raw[i] in ONE_MORE else 1
+        elif b == 8 and out and i < len(raw):
+            mark = letters[raw[i]]
+            i += 1
+            out = out[:-1] + unicodedata.normalize("NFC", out[-1] + MARKS[mark]) if mark in MARKS else out[:-1] + mark
+        elif b in (10, 12, 13) or b >= 32:
+            out += letters[b] if b >= 32 else chr(b)
     rows = []
     for row in out.split("\n"):  # a lone carriage return means: print over the same line again
-        parts = [x for x in row.rstrip("\r").split("\r")]
+        parts = row.rstrip("\r").split("\r")
         width = max(map(len, parts))
         rows.append("".join(next((x[c] for x in reversed(parts) if c < len(x) and x[c] != " "), " ") for c in range(width)).rstrip())
     return rows
