@@ -38,7 +38,7 @@ struct Cells: View {
 
   var body: some View {
     let picture = OldType.draw(screen, from: corner, rows: rows, cols: cols, cell: cell)
-    let size = CGSize(width: cell.width * CGFloat(cols), height: cell.height * CGFloat(min(rows, screen.rows - corner.row)))
+    let size = CGSize(width: cell.width * CGFloat(cols), height: cell.height * CGFloat(max(0, min(rows, screen.rows - corner.row))))
     ZStack(alignment: .topLeading) {
       if let picture { Image(decorative: picture, scale: 1).interpolation(.none).resizable().frame(width: size.width, height: size.height) }
       if let box, box[0] >= corner.row, box[0] < corner.row + rows {
