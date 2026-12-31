@@ -262,3 +262,24 @@ fn one_memo_shared_by_many_rows_does_not_grow_without_end() {
     assert_eq!(shared(100).expect("some rows may share one").tables[0].rows.len(), 100);
     assert_eq!(shared(1000).expect_err("too much text").code, FileProblem::BadHeader);
 }
+
+/// The first 512 bytes of a FoxPro memo file are its header. A pointer into it is damage, whatever stands there.
+#[test]
+fn a_foxpro_pointer_into_the_header_is_an_error() {
+    let mut source = sample(&[("NAME", b'C', 2), ("NOTE", b'M', 10)], &[b" ab         8"], false);
+    source.files.get_mut(FILE).expect("table")[0] = 0xf5;
+    let mut memo = vec![0; 512];
+    memo[6..8].copy_from_slice(&64u16.to_be_bytes());
+    let block = [&1u32.to_be_bytes()[..], &3u32.to_be_bytes(), b"ABC"].concat();
+    memo.extend(&block);
+    for at in (64..512).step_by(64) {
+        memo[at..at + block.len()].copy_from_slice(&block);
+    }
+    source.files.insert(FILE.replace(".DBF", ".FPT"), memo);
+    assert_eq!(Dbf::read(&source).expect("block 8 is the first one").tables[0].rows[0].values["NOTE"], "ABC");
+    for pointer in b'1'..=b'7' {
+        *source.files.get_mut(FILE).expect("table").last_mut().expect("pointer") = pointer;
+        let error = Dbf::read(&source).expect_err("inside the header");
+        assert_eq!((error.file.as_str(), error.code), (FILE, FileProblem::BadHeader), "{}", char::from(pointer));
+    }
+}

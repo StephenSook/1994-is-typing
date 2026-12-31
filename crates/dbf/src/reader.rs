@@ -155,7 +155,7 @@ fn memo<'a>(source: &'a BookSource, file: &str, at: usize, raw: &[u8]) -> Result
         .ok_or_else(|| error(&name, FileProblem::Missing, None, "the memo file is missing"))?;
     // Some Clipper programs write the dBase kind of memo under the FoxPro name. Its block size reads as zero.
     if foxpro && data.get(6..8) != Some(&[0, 0]) {
-        return fox_memo(name.clone(), data, block);
+        return fox_memo(name.clone(), data, block, || bad(file, at, "the memo block is inside the header of the memo file"));
     }
     let start = block.checked_mul(512).ok_or_else(|| bad(file, at, "the memo block is out of range"))?;
     let rest = data.get(start..).ok_or_else(|| short(name, data.len()))?;
@@ -164,7 +164,7 @@ fn memo<'a>(source: &'a BookSource, file: &str, at: usize, raw: &[u8]) -> Result
 }
 
 /// FoxPro keeps the block size in the memo file, and the kind and length before each text. All big end first.
-fn fox_memo(file: String, data: &[u8], block: usize) -> Result<Memo<'_>, FileError> {
+fn fox_memo(file: String, data: &[u8], block: usize, in_header: impl Fn() -> FileError) -> Result<Memo<'_>, FileError> {
     let name = file.as_str();
     let number = |at: usize| data.get(at..at + 4).map(|b| u32::from_be_bytes([b[0], b[1], b[2], b[3]]) as usize);
     let size = data.get(6..8).map(|b| usize::from(u16::from_be_bytes([b[0], b[1]]))).ok_or_else(|| short(name, data.len()))?;
@@ -172,6 +172,10 @@ fn fox_memo(file: String, data: &[u8], block: usize) -> Result<Memo<'_>, FileErr
         return Err(bad(name, 6, "the memo block size is zero"));
     }
     let start = block.checked_mul(size).filter(|s| *s < data.len()).ok_or_else(|| short(name, data.len()))?;
+    // The header takes 512 bytes, also when the blocks are smaller than that.
+    if start < 512 {
+        return Err(in_header());
+    }
     let kind = number(start).ok_or_else(|| short(name, data.len()))?;
     let len = number(start + 4).ok_or_else(|| short(name, data.len()))?;
     if kind != 1 {
