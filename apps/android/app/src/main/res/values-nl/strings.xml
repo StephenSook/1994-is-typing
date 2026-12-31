@@ -78,6 +78,8 @@
     <string name="joinAsk">Bij deze winkel aansluiten?</string>
     <string name="joinFailed">Deze code werkt niet meer. Vraag een nieuwe.</string>
     <string name="joinHint">Deze telefoon verlaat de winkel waar hij nu bij hoort.</string>
+    <string name="keyboardLost">De verbinding is verbroken. Kijk eerst op het oude scherm.</string>
+    <string name="keyboardNo">Deze telefoon kan geen toetsenbord zijn.</string>
     <string name="keyboard_taken">Toetsenbord bezet</string>
     <string name="language">Taal</string>
     <string name="lastJobs">Mijn laatste invoer</string>

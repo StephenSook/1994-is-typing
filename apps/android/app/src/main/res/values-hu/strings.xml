@@ -78,6 +78,8 @@
     <string name="joinAsk">Csatlakozol ehhez a bolthoz?</string>
     <string name="joinFailed">Ez a kód már nem érvényes. Kérj újat.</string>
     <string name="joinHint">A telefon kilép abból a boltból, amelyikben most van.</string>
+    <string name="keyboardLost">Megszakadt a kapcsolat. Előbb nézd meg a régi képernyőt.</string>
+    <string name="keyboardNo">Ez a telefon nem lehet billentyűzet.</string>
     <string name="keyboard_taken">A billentyűzet foglalt</string>
     <string name="language">Nyelv</string>
     <string name="lastJobs">Utolsó bejegyzéseim</string>

@@ -78,6 +78,8 @@
     <string name="joinAsk">Bu dükkâna katılınsın mı?</string>
     <string name="joinFailed">Bu kod artık geçerli değil. Yenisini isteyin.</string>
     <string name="joinHint">Bu telefon şu anki dükkândan ayrılır.</string>
+    <string name="keyboardLost">Bağlantı koptu. Önce eski ekrana bakın.</string>
+    <string name="keyboardNo">Bu telefon klavye olarak çalışamıyor.</string>
     <string name="keyboard_taken">Klavye kullanımda</string>
     <string name="language">Dil</string>
     <string name="lastJobs">Son kayıtlarım</string>

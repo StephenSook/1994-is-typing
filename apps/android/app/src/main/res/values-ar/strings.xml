@@ -82,6 +82,8 @@
     <string name="joinAsk">الانضمام إلى هذا المتجر؟</string>
     <string name="joinFailed">لم يعد هذا الرمز صالحًا. اطلب رمزًا جديدًا.</string>
     <string name="joinHint">سيغادر هذا الهاتف المتجر الذي هو فيه الآن.</string>
+    <string name="keyboardLost">انقطع الاتصال. انظر إلى الشاشة القديمة أولًا.</string>
+    <string name="keyboardNo">لا يمكن لهذا الهاتف أن يعمل كلوحة مفاتيح.</string>
     <string name="keyboard_taken">لوحة المفاتيح مشغولة</string>
     <string name="language">اللغة</string>
     <string name="lastJobs">آخر إدخالاتي</string>

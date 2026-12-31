@@ -79,6 +79,8 @@
     <string name="joinAsk">Rejoindre ce magasin ?</string>
     <string name="joinFailed">Ce code ne marche plus. Demandez-en un nouveau.</string>
     <string name="joinHint">Ce téléphone quitte le magasin où il est maintenant.</string>
+    <string name="keyboardLost">La connexion est coupée. Regardez d\'abord l\'ancien écran.</string>
+    <string name="keyboardNo">Ce téléphone ne peut pas servir de clavier.</string>
     <string name="keyboard_taken">Clavier occupé</string>
     <string name="language">Langue</string>
     <string name="lastJobs">Mes dernières saisies</string>

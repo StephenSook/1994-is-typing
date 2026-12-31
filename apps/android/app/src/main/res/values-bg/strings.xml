@@ -78,6 +78,8 @@
     <string name="joinAsk">Да вляза ли в този магазин?</string>
     <string name="joinFailed">Този код вече не важи. Поискайте нов.</string>
     <string name="joinHint">Телефонът напуска магазина, в който е сега.</string>
+    <string name="keyboardLost">Връзката прекъсна. Първо погледнете стария екран.</string>
+    <string name="keyboardNo">Този телефон не може да бъде клавиатура.</string>
     <string name="keyboard_taken">Клавиатурата е заета</string>
     <string name="language">Език</string>
     <string name="lastJobs">Моите последни записи</string>

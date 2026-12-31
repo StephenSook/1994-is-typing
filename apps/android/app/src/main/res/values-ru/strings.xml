@@ -80,6 +80,8 @@
     <string name="joinAsk">Войти в этот магазин?</string>
     <string name="joinFailed">Этот код больше не действует. Попросите новый.</string>
     <string name="joinHint">Телефон выйдет из магазина, в котором он сейчас.</string>
+    <string name="keyboardLost">Связь прервалась. Сначала посмотрите на старый экран.</string>
+    <string name="keyboardNo">Этот телефон не может работать как клавиатура.</string>
     <string name="keyboard_taken">Клавиатура занята</string>
     <string name="language">Язык</string>
     <string name="lastJobs">Мои последние записи</string>

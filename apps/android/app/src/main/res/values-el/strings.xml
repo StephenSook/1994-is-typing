@@ -78,6 +78,8 @@
     <string name="joinAsk">Σύνδεση με αυτό το κατάστημα;</string>
     <string name="joinFailed">Ο κωδικός δεν ισχύει πια. Ζητήστε καινούργιο.</string>
     <string name="joinHint">Το τηλέφωνο φεύγει από το κατάστημα όπου είναι τώρα.</string>
+    <string name="keyboardLost">Η σύνδεση κόπηκε. Κοιτάξτε πρώτα την παλιά οθόνη.</string>
+    <string name="keyboardNo">Αυτό το τηλέφωνο δεν μπορεί να γίνει πληκτρολόγιο.</string>
     <string name="keyboard_taken">Το πληκτρολόγιο χρησιμοποιείται</string>
     <string name="language">Γλώσσα</string>
     <string name="lastJobs">Οι τελευταίες μου εγγραφές</string>

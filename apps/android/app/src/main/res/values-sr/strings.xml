@@ -79,6 +79,8 @@
     <string name="joinAsk">Приступити овој радњи?</string>
     <string name="joinFailed">Овај код више не важи. Затражите нови.</string>
     <string name="joinHint">Телефон напушта радњу у којој је сада.</string>
+    <string name="keyboardLost">Веза је прекинута. Прво погледајте стари екран.</string>
+    <string name="keyboardNo">Овај телефон не може да буде тастатура.</string>
     <string name="keyboard_taken">Тастатура је заузета</string>
     <string name="language">Језик</string>
     <string name="lastJobs">Моји последњи уноси</string>

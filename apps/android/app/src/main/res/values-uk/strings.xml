@@ -80,6 +80,8 @@
     <string name="joinAsk">Приєднатися до цієї крамниці?</string>
     <string name="joinFailed">Цей код більше не діє. Попросіть новий.</string>
     <string name="joinHint">Телефон вийде з крамниці, у якій він зараз.</string>
+    <string name="keyboardLost">Зв\'язок перервався. Спершу погляньте на старий екран.</string>
+    <string name="keyboardNo">Цей телефон не може бути клавіатурою.</string>
     <string name="keyboard_taken">Клавіатура зайнята</string>
     <string name="language">Мова</string>
     <string name="lastJobs">Мої останні записи</string>

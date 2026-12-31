@@ -79,6 +79,8 @@
     <string name="joinAsk">Join this shop?</string>
     <string name="joinFailed">This code does not work any more. Ask for a new one.</string>
     <string name="joinHint">This phone leaves the shop it is in now.</string>
+    <string name="keyboardLost">The connection broke. Look at the old screen first.</string>
+    <string name="keyboardNo">This phone cannot act as a keyboard.</string>
     <string name="keyboard_taken">Someone has the keyboard</string>
     <string name="language">Language</string>
     <string name="lastJobs">My last entries</string>

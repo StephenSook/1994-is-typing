@@ -78,6 +78,8 @@
     <string name="joinAsk">Diesem Laden beitreten?</string>
     <string name="joinFailed">Dieser Code gilt nicht mehr. Bitte um einen neuen.</string>
     <string name="joinHint">Dieses Telefon verlässt den Laden, in dem es jetzt ist.</string>
+    <string name="keyboardLost">Die Verbindung ist abgerissen. Sieh zuerst auf den alten Bildschirm.</string>
+    <string name="keyboardNo">Dieses Telefon kann keine Tastatur sein.</string>
     <string name="keyboard_taken">Tastatur belegt</string>
     <string name="language">Sprache</string>
     <string name="lastJobs">Meine letzten Einträge</string>

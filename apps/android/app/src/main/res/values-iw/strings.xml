@@ -79,6 +79,8 @@
     <string name="joinAsk">להצטרף לחנות הזאת?</string>
     <string name="joinFailed">הקוד הזה כבר לא תקף. בקשו קוד חדש.</string>
     <string name="joinHint">הטלפון יוצא מהחנות שהוא נמצא בה עכשיו.</string>
+    <string name="keyboardLost">החיבור נותק. הסתכלו קודם על המסך הישן.</string>
+    <string name="keyboardNo">הטלפון הזה לא יכול לשמש מקלדת.</string>
     <string name="keyboard_taken">המקלדת בשימוש</string>
     <string name="language">שפה</string>
     <string name="lastJobs">הרישומים האחרונים שלי</string>

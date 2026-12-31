@@ -80,6 +80,8 @@
     <string name="joinAsk">Připojit se k tomuto obchodu?</string>
     <string name="joinFailed">Tento kód už neplatí. Požádejte o nový.</string>
     <string name="joinHint">Telefon opustí obchod, ve kterém je teď.</string>
+    <string name="keyboardLost">Spojení se přerušilo. Nejdřív se podívejte na starou obrazovku.</string>
+    <string name="keyboardNo">Tento telefon nemůže sloužit jako klávesnice.</string>
     <string name="keyboard_taken">Klávesnice obsazena</string>
     <string name="language">Jazyk</string>
     <string name="lastJobs">Moje poslední záznamy</string>

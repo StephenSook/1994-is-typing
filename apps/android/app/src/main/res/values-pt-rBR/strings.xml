@@ -79,6 +79,8 @@
     <string name="joinAsk">Entrar nesta loja?</string>
     <string name="joinFailed">Este código não vale mais. Peça um novo.</string>
     <string name="joinHint">Este telefone sai da loja em que está agora.</string>
+    <string name="keyboardLost">A conexão caiu. Olhe primeiro a tela antiga.</string>
+    <string name="keyboardNo">Este telefone não pode servir de teclado.</string>
     <string name="keyboard_taken">Teclado em uso</string>
     <string name="language">Idioma</string>
     <string name="lastJobs">Meus últimos registros</string>

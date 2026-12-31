@@ -78,6 +78,8 @@
     <string name="joinAsk">به این مغازه می‌پیوندید؟</string>
     <string name="joinFailed">این کد دیگر کار نمی‌کند. کد تازه بخواهید.</string>
     <string name="joinHint">این گوشی از مغازه فعلی بیرون می‌آید.</string>
+    <string name="keyboardLost">اتصال قطع شد. اول به صفحه قدیمی نگاه کنید.</string>
+    <string name="keyboardNo">این گوشی نمی‌تواند صفحه‌کلید باشد.</string>
     <string name="keyboard_taken">صفحه‌کلید در دست دیگری است</string>
     <string name="language">زبان</string>
     <string name="lastJobs">آخرین ثبت‌های من</string>

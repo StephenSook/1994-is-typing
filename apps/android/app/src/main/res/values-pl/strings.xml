@@ -80,6 +80,8 @@
     <string name="joinAsk">Dołączyć do tego sklepu?</string>
     <string name="joinFailed">Ten kod już nie działa. Poproś o nowy.</string>
     <string name="joinHint">Ten telefon opuści sklep, w którym jest teraz.</string>
+    <string name="keyboardLost">Połączenie zostało przerwane. Najpierw spójrz na stary ekran.</string>
+    <string name="keyboardNo">Ten telefon nie może działać jako klawiatura.</string>
     <string name="keyboard_taken">Klawiatura zajęta</string>
     <string name="language">Język</string>
     <string name="lastJobs">Moje ostatnie wpisy</string>
