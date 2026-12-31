@@ -1,5 +1,6 @@
 import type { ReceiptView } from '@1994/contract';
 import { expect, it } from 'vitest';
+import { proofOf } from '../../src/phone/match';
 import { says } from '../../src/phone/says';
 import { initial, receive } from '../../src/phone/store';
 import { add, event, form, snapshot } from './recorded';
@@ -31,4 +32,22 @@ it('screen padding counts when the form requires an exact reading', () => {
   const boxes = [{ ...name, box: { ...name.box, readBack: 'same' as const } }];
   const fields = [{ key: 'name', asked: 'JO', found: 'JO', shown: 'JO ' }];
   expect(says(page({ fields }), add.id, { words: { boxes } }).key).toBe('unsure');
+});
+
+it('a saved answer outside the snapshot stops proving anything after an undo', () => {
+  const before = receive(initial(add.shopId), { ...snapshot, jobs: [], headRev: saved.headRev }, 0);
+  expect(proofOf(saved, { page: before, mode: 'cloud' })).toEqual(receipt);
+  const after = receive(before, { ...event('job-undone', 'job'), seq: 2 }, 1);
+  expect(proofOf(saved, { page: after, mode: 'cloud' })).toBeUndefined();
+});
+
+it('a missing receipt waits for evidence and an uncounted receipt invents no row count', () => {
+  expect(proofOf({ ...saved, receipt: undefined }, { page: page({}), mode: 'cloud' })).toBeUndefined();
+  expect(says(page({ rowsBefore: undefined, rowsAfter: undefined }), add.id).line).toEqual({ key: 'add' });
+});
+
+it('an unexpected populated field outside the form prevents Saved', () => {
+  const fields = [...receipt.fields, { key: 'note', asked: 'X', shown: 'X', found: 'X' }];
+  const send = { name: 'MARIA EXAMPLE', phone: '4045550100' };
+  expect(says(page({ fields }), add.id, { words: { send } }).key).toBe('unsure');
 });
