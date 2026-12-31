@@ -17,8 +17,10 @@ export interface Checked {
   problems: Problem[];
 }
 
-function numberValue(raw: string, rule: NumberRule | undefined, reader: Reader) {
+function numberValue(written: string, rule: NumberRule | undefined, reader: Reader, mask: string | undefined) {
   if (rule?.stored !== 'dbf-N') return 'unsupported';
+  // The program prints the marks of a pattern itself, so they may be written or left out.
+  const raw = mask && !rule.places ? written.replace(/[^\p{L}\p{N}]/gu, '') : written;
   if (raw.startsWith('-') && !reader.allowMinus) return 'minus';
   const match = /^(-?\d+)(?:([.,])(\d+))?$/.exec(raw);
   if (!match) return 'number';
@@ -26,7 +28,8 @@ function numberValue(raw: string, rule: NumberRule | undefined, reader: Reader) 
   if (fraction.length === 3 && match[2] !== rule.decimal) return 'number';
   if (fraction.length > rule.places) return 'places';
   // Avoid a floating point round trip, including for long account balances.
-  const value = match[1]! + (rule.places ? rule.decimal + fraction.padEnd(rule.places, '0') : '');
+  // A number in the old file has no zeros in front.
+  const value = match[1]!.replace(/^(-?)0+(?=\d)/, '$1') + (rule.places ? rule.decimal + fraction.padEnd(rule.places, '0') : '');
   return { value, shown: value };
 }
 
@@ -102,6 +105,13 @@ function masked(value: string, pattern: string, formatted: boolean) {
   return at === chars.length ? shown + literals : null;
 }
 
+/** A number stands at the right end of its pattern. */
+function fromRight(digits: string, pattern: string) {
+  const left = [...digits];
+  const shown = [...pattern].reverse().map((slot) => (!left.length ? '' : slot === '9' || left.at(-1) === slot ? left.pop()! : slot)).reverse().join('');
+  return left.length ? null : shown;
+}
+
 export function check(field: Field, text: TextRule, raw: string, reader: Reader = {}): Checked {
   const { box } = field;
   const problems: Problem[] = [];
@@ -113,7 +123,7 @@ export function check(field: Field, text: TextRule, raw: string, reader: Reader 
   let value = capital(raw);
   let shown = value;
   const formatted = field.kind === 'date' ? dateValue(raw, box.date, reader)
-    : field.kind === 'number' ? numberValue(raw, box.number, reader) : null;
+    : field.kind === 'number' ? numberValue(raw, box.number, reader, box.mask) : null;
   if (typeof formatted === 'string') problems.push({ code: formatted });
   else if (formatted) ({ value, shown } = formatted);
   // The program prints the marks of a pattern itself. So a number may be written with its own marks or spaces.
@@ -123,13 +133,13 @@ export function check(field: Field, text: TextRule, raw: string, reader: Reader 
   const plain = [text.input, text.screen, text.storage].some(map => map.proof === 'none');
   const fits = (c: string) => (!plain || /^[A-Za-z0-9 ]$/.test(c)) && text.provenLetters.includes(c);
   [...(formatted && typeof formatted !== 'string' ? value : raw)].forEach((letter, at) => {
-    if (!fits(letter) || ![...capital(letter)].every(fits)) problems.push({ code: 'letter', at, letter });
+    if (![...capital(letter)].every(fits)) problems.push({ code: 'letter', at, letter });
   });
   // Each approved DOS table entry is one byte. Mask literals are printed by the program.
   const bytes = [...value].length;
   if (bytes > box.maxBytes) problems.push({ code: 'length', bytes, limit: box.maxBytes });
   if (box.mask) {
-    const preview = masked(value, box.mask, !!formatted);
+    const preview = field.kind === 'number' ? fromRight(value, box.mask) : masked(value, box.mask, !!formatted);
     if (preview === null) problems.push({ code: 'mask' });
     else if (field.kind !== 'date') shown = preview;
   }

@@ -53,6 +53,24 @@ it('a pattern may be written with its own marks or with spaces', () => {
   for (const written of ['13010000', '13010-000', '13010 000', ' 13010-000 ']) expect(check(postcode, text, written)).toEqual({ send: '13010000', shown: '13010-000', problems: [] });
   expect(check(postcode, text, '13010-0000').problems).toEqual([{ code: 'mask' }]);
 });
+it('a number with a pattern may be written with its marks, and is shown as the old screen shows it', () => {
+  const postcode: Field = { ...field('credit', { mask: '99999-999', maxBytes: 8, number: { decimal: '.', places: 0, stored: 'dbf-N' } }), kind: 'number' };
+  for (const written of ['13010000', '13010-000', '13010 000']) expect(check(postcode, text, written)).toEqual({ send: '13010000', shown: '13010-000', problems: [] });
+  expect(check(postcode, text, '13010-0000').send).toBeNull();
+  expect(check(postcode, text, '13a').problems).toMatchObject([{ code: 'number' }]);
+});
+it('a number loses its first zeros, as in the old file, and the person sees it before Save', () => {
+  const postcode: Field = { ...field('credit', { mask: '99999-999', maxBytes: 8, number: { decimal: '.', places: 0, stored: 'dbf-N' } }), kind: 'number' };
+  expect(check(postcode, text, '01310-100')).toEqual({ send: '1310100', shown: '1310-100', problems: [] });
+  expect(check(credit, text, '007')).toMatchObject({ send: '7,00' });
+  expect(check(credit, text, '0')).toMatchObject({ send: '0,00' });
+});
+it('small letters go in as capitals, so only the capitals must be proven', () => {
+  const capitals = { ...text, provenLetters: 'AB\u00c9 ' };
+  expect(check(field('name'), capitals, 'ab \u00e9')).toMatchObject({ send: 'AB \u00c9', problems: [] });
+  expect(check(field('name'), capitals, 'abc').problems).toEqual([{ code: 'letter', at: 2, letter: 'c' }]);
+  expect(check(name, capitals, 'ab').problems, 'a box that keeps small letters needs them proven').toHaveLength(2);
+});
 it('minus_refused', () => {
   expect(check(credit, text, '-5')).toMatchObject({ send: null, problems: [{ code: 'minus' }] });
   expect(check(credit, text, '-5', { allowMinus: true }).send).toBe('-5,00');
