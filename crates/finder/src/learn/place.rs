@@ -394,10 +394,11 @@ fn counts(before: &Frame, now: &Frame, table: &Table, i: usize) -> bool {
     run.iter().any(|x| old[*x].is_ascii_digit()) && run.iter().any(|x| new[*x].is_ascii_digit())
 }
 
-/// A password shows one sign for each letter, always the same, or nothing at all.
+/// A password shows one sign for each letter, always the same, or nothing at all. A drawn cursor may run along behind them.
 fn hides(before: &Frame, now: &Frame, table: &Table, (r, c, n): At, typed: &str) -> bool {
     let (old, new) = (&before.letters(table, r)[c..c + n], &now.letters(table, r)[c..c + n]);
-    let signs: Vec<char> = old.iter().zip(new).filter(|(a, b)| a != b).map(|(_, b)| *b).collect();
+    let drawn = |p: &char| border(*p) && old.contains(p) && new.iter().filter(|x| *x == p).count() == 1;
+    let signs: Vec<char> = old.iter().zip(new).filter(|(a, b)| a != b && !drawn(b)).map(|(_, b)| *b).collect();
     let one = signs.first().is_none_or(|s| !s.is_alphanumeric() && signs.iter().all(|x| x == s));
     one && signs.len() <= typed.chars().count()
 }

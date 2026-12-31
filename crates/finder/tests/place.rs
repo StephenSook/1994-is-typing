@@ -420,6 +420,18 @@ fn colour_alone_makes_no_menu_a_form() {
 }
 
 #[test]
+fn a_filled_box_behind_keyed_words_counts_only_when_we_came_through_it() {
+    let lines = [(4, 5, "1. Name"), (4, 16, "Ann"), (5, 5, "2. Street"), (5, 16, "Mill Road"), (6, 5, "3. Town")];
+    let f = at(light(screen(&lines), &[(4, 16, 12), (5, 16, 12)]), (6, 16, 12));
+    let go = |had: &[At]| {
+        let form = Form { way: vec![], opened: vec![f.clone()], had: had.to_vec(), wrote: false };
+        typed(&f, &form, &text((6, 16, 12)))
+    };
+    assert!(unknown(go(&[])));
+    assert_eq!(go(&[(4, 16, 12), (5, 16, 12)]), Ok(()));
+}
+
+#[test]
 fn the_first_letter_is_no_key_of_a_dangerous_line() {
     let f = at(screen(&[(5, 5, "D. Delete all"), (9, 5, "Number")]), (9, 16, 4));
     assert!(matches!(letter(&f, (9, 16, 4), 'd'), Err(No::Danger(_))));
@@ -453,4 +465,19 @@ fn a_column_of_lit_keys_is_no_column_of_boxes() {
     let f = screen(&[(4, 5, "Add"), (5, 5, "Delete"), (6, 5, "Quit"), (5, 1, "To")]);
     let lit = cursor(light(f, &[(4, 5, 1), (5, 5, 1), (6, 5, 1)]), 5, 5);
     assert!(letter(&lit, (5, 5, 1), 'x').is_err());
+    let one = screen(&[(4, 5, "Add"), (5, 5, "X"), (6, 5, "Quit"), (5, 1, "To")]);
+    assert!(letter(&cursor(light(one, &[(4, 5, 1), (5, 5, 1), (6, 5, 1)]), 5, 5), (5, 5, 1), 'x').is_err(), "the lines above and below");
+}
+
+#[test]
+fn a_password_can_have_a_drawn_cursor_behind_its_stars() {
+    let show = |shown: &str, col: usize| cursor(screen(&[(9, 5, "Password:"), (9, 15, shown)]), 9, col);
+    let go = |shown: &str, typed: &str| {
+        let t = Text { typed: Some((show("\u{2588}", 15), typed.into())), given: true, ..text((9, 15, 20)) };
+        may(&show(shown, 15 + typed.len()), &table(), &Press::Typed('X'), &Around::default(), &seen(&[], &[], 0, false), Some(&t))
+    };
+    assert_eq!(go("*\u{2588}", "M"), Ok(()));
+    assert_eq!(go("**\u{2588}", "MA"), Ok(()));
+    assert!(go("**\u{2588}", "M").is_err(), "more stars than letters");
+    assert!(go("*x\u{2588}", "MA").is_err(), "that is no star");
 }
