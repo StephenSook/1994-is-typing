@@ -27,6 +27,10 @@
 .thing:focus-visible > span:first-child { opacity: 1; }
 @media (hover: hover) and (pointer: fine) { .thing:hover > span:first-child { opacity: 1; } }
 
+/* What the bell and the clock say when they are asked. */
+.room-says { position: absolute; z-index: 1; margin: 0; padding: 4px 12px; translate: -50% 0; background: #fdfdfa; color: #15181a; box-shadow: 0 0 0 2px #15181a, 4px 4px 0 2px #15181a; font: 400 24px/28px 'Jersey 20', 'Jersey 20 near', monospace; white-space: nowrap; pointer-events: none; }
+.room-says:empty { box-shadow: none; padding: 0; }
+
 /* On a phone the room lies under the form, and the tapes are as large as a finger. Two and two, so the longest words fit. */
 .under-room { background: #14120f; }
 .under-room .room-place { position: relative; }
@@ -40,8 +44,10 @@
 .phone-slot[data-rides] { transform-origin: 0 0; will-change: transform; }
 [data-layout='room'] > .phone-slot[data-rides] { border-radius: calc(var(--p) * 38); box-shadow: 0 0 0 10px #17181a; }
 
-/* The desktop comes while the eye is still on its way to the glass. */
+/* The desktop comes while the eye is still on its way to the glass. Its colour comes first: near the glass the room beside the
+   monitor is almost black, and the windows would be seen twice over the old screen. */
 @media (prefers-reduced-motion: no-preference) {
-  .desk[data-from-room]::before, [data-from-room] > .bar, [data-from-room] > .office { animation: desk-comes 200ms 260ms both; }
+  .desk[data-from-room]::before { animation: desk-comes 170ms 130ms both; }
+  [data-from-room] > .bar, [data-from-room] > .office { animation: desk-comes 150ms 270ms both; }
 }
 @keyframes desk-comes { from { opacity: 0; } }

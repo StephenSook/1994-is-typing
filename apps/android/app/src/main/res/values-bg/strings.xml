@@ -11,15 +11,14 @@
     <string name="boxesMatch">Съвпадат %1$s от %2$s полета</string>
     <string name="buttonAnother">Още един</string>
     <string name="buttonChange">Промяна</string>
-    <string name="buttonChecks">Виж 4 проверки</string>
     <string name="buttonDelete">Изтриване</string>
     <string name="buttonFill">Попълни полетата</string>
-    <string name="buttonHide">Скрий проверките</string>
     <string name="buttonJoin">Влизане</string>
     <string name="buttonKeep">Остави го</string>
     <string name="buttonMine">Моят запис</string>
     <string name="buttonMissing">Липсва</string>
     <string name="buttonMore">Още</string>
+    <string name="buttonNewShop">Добави в новия магазин</string>
     <string name="buttonOmit">Пропусни</string>
     <string name="buttonPaste">Постави текста</string>
     <string name="buttonReload">Зареждане отново</string>
@@ -32,7 +31,6 @@
     <string name="cameraOff">Приложението не може да ползва камерата.</string>
     <string name="capitals">%1$s има само главни букви.</string>
     <string name="century">Проверете цялата година.</string>
-    <string name="checkAgain">Още е там при повторно отваряне</string>
     <string name="checkFile">Съвпадат във файла (%1$s/%2$s)</string>
     <string name="checkRows">Броят редове съвпада</string>
     <string name="checkScreen">Съвпадат на екрана (%1$s/%2$s)</string>
@@ -122,6 +120,7 @@
         <item quantity="other">Преди вас има %1$s записа</item>
     </plurals>
     <string name="read_back">Прочетено от екрана</string>
+    <string name="receipt">Разписка</string>
     <string name="refreshing">Повторна проверка</string>
     <string name="refused">Старата програма отказа (⁨The old program said no⁩)</string>
     <string name="required">Попълнете поле %1$s.</string>
@@ -149,7 +148,6 @@
         <item quantity="one">%1$s стар ред без промяна.</item>
         <item quantity="other">%1$s стари реда без промяна.</item>
     </plurals>
-    <string name="uncounted">Редовете не са преброени</string>
     <string name="undo">Записът е отменен.</string>
     <string name="undoAsk">Да се отмени ли този запис?</string>
     <plurals name="undoLater" tools:ignore="ImpliedQuantity,MissingQuantity">

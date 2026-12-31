@@ -11,6 +11,7 @@ import typing1994.logic.Failed
 import typing1994.logic.Keep
 import typing1994.logic.Kept
 import typing1994.logic.LineStore
+import typing1994.logic.Step
 
 class Db(context: Context, name: String = "line.db") : SQLiteOpenHelper(context, name, null, 1), Keep {
     init { setWriteAheadLoggingEnabled(false) }
@@ -44,6 +45,12 @@ class Db(context: Context, name: String = "line.db") : SQLiteOpenHelper(context,
     }
     override fun remove(name: String) { writableDatabase.delete("kept", "name = ?", arrayOf(name)) }
     override fun clear() { writableDatabase.delete("kept", null, null) }
+    override fun write(values: Map<String, String?>): Boolean = try {
+        all { for ((name, value) in values) if (value == null) remove(name) else execSQL("INSERT INTO kept (name, value) VALUES (?, ?) ON CONFLICT (name) DO UPDATE SET value = excluded.value", arrayOf(name, value)) }
+        true
+    } catch (_: SQLiteException) {
+        false // Nothing of it was written.
+    }
 
     fun wipe() = all { for (table in TABLES) delete(table, null, null) }
 
@@ -59,9 +66,9 @@ class Db(context: Context, name: String = "line.db") : SQLiteOpenHelper(context,
         }
 
         override fun first(): Kept? = readableDatabase.rawQuery("SELECT n, body, checking FROM line WHERE shop = ? ORDER BY n LIMIT 1", arrayOf(shop))
-            .use { if (it.moveToFirst()) Kept(it.getLong(0), it.getString(1), it.getInt(2) != 0) else null }
+            .use { if (it.moveToFirst()) Kept(it.getLong(0), it.getString(1), Step.entries.getOrElse(it.getInt(2)) { Step.Ask }) else null }
 
-        override fun mark(n: Long, checking: Boolean) = writableDatabase.execSQL("UPDATE line SET checking = ? WHERE n = ? AND shop = ?", arrayOf<Any>(if (checking) 1 else 0, n, shop))
+        override fun mark(n: Long, step: Step) = writableDatabase.execSQL("UPDATE line SET checking = ? WHERE n = ? AND shop = ?", arrayOf<Any>(step.ordinal, n, shop))
         override fun done(n: Long) = writableDatabase.execSQL("DELETE FROM line WHERE n = ? AND shop = ?", arrayOf<Any>(n, shop))
 
         override fun fail(n: Long, reason: String) = all {
@@ -72,6 +79,9 @@ class Db(context: Context, name: String = "line.db") : SQLiteOpenHelper(context,
         override fun count(): Int = readableDatabase.rawQuery("SELECT count(*) FROM line WHERE shop = ?", arrayOf(shop)).use { it.moveToFirst(); it.getInt(0) }
         override fun failed(): List<Failed> = readableDatabase.rawQuery("SELECT body, reason FROM failed WHERE shop = ? ORDER BY n", arrayOf(shop))
             .use { c -> buildList { while (c.moveToNext()) add(Failed(c.getString(0), c.getString(1))) } }
+
+        override fun tried(): Map<String, Step> = readableDatabase.rawQuery("SELECT id, checking FROM line WHERE shop = ? AND checking != 0", arrayOf(shop))
+            .use { c -> buildMap { while (c.moveToNext()) put(c.getString(0), Step.entries.getOrElse(c.getInt(1)) { Step.Ask }) } }
 
         override fun forget() = all { for (table in OF_SHOP) delete(table, "shop = ?", arrayOf(shop)) }.let { }
         override fun forgetOthers() = all { for (table in OF_SHOP) delete(table, "shop != ?", arrayOf(shop)) }.let { }

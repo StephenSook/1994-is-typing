@@ -42,6 +42,8 @@ public enum Words {
   public static var buttonGive: String { String(localized: "buttonGive", table: "Words", bundle: .module) }
   /// Hide the 4 checks
   public static var buttonHide: String { String(localized: "buttonHide", table: "Words", bundle: .module) }
+  /// Go to the first page
+  public static var buttonHome: String { String(localized: "buttonHome", table: "Words", bundle: .module) }
   /// Keep it
   public static var buttonKeep: String { String(localized: "buttonKeep", table: "Words", bundle: .module) }
   /// Leave it on
@@ -138,6 +140,8 @@ public enum Words {
   public static func closeWindow(title: String) -> String { String(localized: "closeWindow \(apart(title))", table: "Words", bundle: .module) }
   /// Code
   public static var code: String { String(localized: "code", table: "Words", bundle: .module) }
+  /// Coming!
+  public static var coming: String { String(localized: "coming", table: "Words", bundle: .module) }
   /// Old computer
   public static var computer: String { String(localized: "computer", table: "Words", bundle: .module) }
   /// Cut the power?
@@ -190,6 +194,8 @@ public enum Words {
   public static var empty: String { String(localized: "empty", table: "Words", bundle: .module) }
   /// Ends at
   public static var endsAt: String { String(localized: "endsAt", table: "Words", bundle: .module) }
+  /// This browser has left that shop.
+  public static var entryLeft: String { String(localized: "entryLeft", table: "Words", bundle: .module) }
   /// Example
   public static var example: String { String(localized: "example", table: "Words", bundle: .module) }
   /// Your turn ended.
@@ -270,10 +276,30 @@ public enum Words {
   public static var inviteStay: String { String(localized: "inviteStay", table: "Words", bundle: .module) }
   /// The name of that shop is not known.
   public static var inviteUnknown: String { String(localized: "inviteUnknown", table: "Words", bundle: .module) }
+  /// Join the shop that invited you?
+  public static var invitedAsk: String { String(localized: "invitedAsk", table: "Words", bundle: .module) }
+  /// Join the shop
+  public static var invitedJoin: String { String(localized: "invitedJoin", table: "Words", bundle: .module) }
   /// Join a shop
   public static var join: String { String(localized: "join", table: "Words", bundle: .module) }
+  /// New entries go to the other shop.
+  public static var joinGoes: String { String(localized: "joinGoes", table: "Words", bundle: .module) }
+  /// This invitation does not work any more.
+  public static var joinGone: String { String(localized: "joinGone", table: "Words", bundle: .module) }
+  /// Ask the shop for a new one.
+  public static var joinGoneHint: String { String(localized: "joinGoneHint", table: "Words", bundle: .module) }
   /// Scan the code that the shop gave you.
   public static var joinHint: String { String(localized: "joinHint", table: "Words", bundle: .module) }
+  /// This browser leaves the shop it is in now.
+  public static var joinLeaves: String { String(localized: "joinLeaves", table: "Words", bundle: .module) }
+  /// There is no invitation here.
+  public static var joinNone: String { String(localized: "joinNone", table: "Words", bundle: .module) }
+  /// Open the link or scan the code again.
+  public static var joinNoneHint: String { String(localized: "joinNoneHint", table: "Words", bundle: .module) }
+  /// They stay in this browser.
+  public static var joinStays: String { String(localized: "joinStays", table: "Words", bundle: .module) }
+  /// Joining the shop
+  public static var joining: String { String(localized: "joining", table: "Words", bundle: .module) }
   /// You have the keyboard
   public static var keyboardMine: String { String(localized: "keyboardMine", table: "Words", bundle: .module) }
   /// Someone has the keyboard
@@ -316,6 +342,8 @@ public enum Words {
   public static var loseHint: String { String(localized: "loseHint", table: "Words", bundle: .module) }
   /// The connection is lost. Trying again.
   public static var lostLine: String { String(localized: "lostLine", table: "Words", bundle: .module) }
+  /// There is no page at this address.
+  public static var lostPage: String { String(localized: "lostPage", table: "Words", bundle: .module) }
   /// Starting the old computer
   public static var machine_starting: String { String(localized: "machine_starting", table: "Words", bundle: .module) }
   /// The old computer is busy
@@ -336,6 +364,8 @@ public enum Words {
   public static var nextUp: String { String(localized: "nextUp", table: "Words", bundle: .module) }
   /// No
   public static var no: String { String(localized: "no", table: "Words", bundle: .module) }
+  /// The old computer does not answer.
+  public static var noAnswer: String { String(localized: "noAnswer", table: "Words", bundle: .module) }
   /// Nothing is changed yet.
   public static var noChange: String { String(localized: "noChange", table: "Words", bundle: .module) }
   /// This is not an invitation.
@@ -370,6 +400,8 @@ public enum Words {
   public static var openShop: String { String(localized: "openShop", table: "Words", bundle: .module) }
   /// A real old computer, only for you. No sign-in.
   public static var openShopHint: String { String(localized: "openShopHint", table: "Words", bundle: .module) }
+  /// Our check. Not the program's bill.
+  public static var ownCheck: String { String(localized: "ownCheck", table: "Words", bundle: .module) }
   /// This part cuts the power. Nothing else.
   public static var partPower: String { String(localized: "partPower", table: "Words", bundle: .module) }
   /// This part reads the file. It cannot type.
@@ -494,6 +526,8 @@ public enum Words {
   public static var stepShop: String { String(localized: "stepShop", table: "Words", bundle: .module) }
   /// Power strip
   public static var strip: String { String(localized: "strip", table: "Words", bundle: .module) }
+  /// White on blue
+  public static var themeBlue: String { String(localized: "themeBlue", table: "Words", bundle: .module) }
   /// Blueprint
   public static var themeBlueprint: String { String(localized: "themeBlueprint", table: "Words", bundle: .module) }
   /// Carbon copy
@@ -502,8 +536,12 @@ public enum Words {
   public static var themeLedger: String { String(localized: "themeLedger", table: "Words", bundle: .module) }
   /// Night shift
   public static var themeNight: String { String(localized: "themeNight", table: "Words", bundle: .module) }
+  /// Black and white
+  public static var themePlain: String { String(localized: "themePlain", table: "Words", bundle: .module) }
   /// Shop
   public static var themeShop: String { String(localized: "themeShop", table: "Words", bundle: .module) }
+  /// Computer grey
+  public static var themeSlate: String { String(localized: "themeSlate", table: "Words", bundle: .module) }
   /// It always comes back.
   public static var trashBack: String { String(localized: "trashBack", table: "Words", bundle: .module) }
   /// The trash is empty.

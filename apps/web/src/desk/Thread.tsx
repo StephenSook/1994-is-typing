@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
+import { useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
 import type { OldScreenView } from '../look/crt';
 import { bend, dotsAlong, freeBelow, straight, wayBack, wayOut, type Dot } from './dots';
 import type { BoxAt, OldPicture } from './types';
@@ -16,6 +16,8 @@ interface Props {
   name?: string;
   /** Side by side on a desk, one above the other on a phone. */
   way: 'across' | 'down';
+  /** The power is off. Then nothing runs home, it is all gone at once. */
+  dark?: boolean;
 }
 
 /** Where the dots go right now, from the real places of the two boxes on the page. */
@@ -58,10 +60,18 @@ function uncovered(root: HTMLElement, dots: Dot[]): Dot[] {
 
 const same = (a: Dot[], b: Dot[]) => a.length === b.length && a.every((d, i) => d.x === b[i]!.x && d.y === b[i]!.y);
 
-export function Thread({ root, view, picture, box, name, way }: Props) {
+export function Thread({ root, view, picture, box, name, way, dark }: Props) {
   const [dots, setDots] = useState<Dot[]>([]);
   const [going, setGoing] = useState<Dot[]>([]);
   const last = useRef<Dot[]>([]);
+
+  // The old line runs home into the phone when its box is done. This stands before the measuring, which forgets where it was.
+  useLayoutEffect(() => {
+    const send = (old: Dot[]) => { last.current = []; setDots([]); setGoing(old); };
+    send(dark ? [] : last.current);
+    const home = setTimeout(() => setGoing([]), 220);
+    return () => clearTimeout(home);
+  }, [name, dark]);
 
   // While a box is being typed the two ends can move (a dragged window, a scroll), so look on every frame.
   useLayoutEffect(() => {
@@ -73,16 +83,7 @@ export function Thread({ root, view, picture, box, name, way }: Props) {
     };
     look();
     return () => cancelAnimationFrame(frame);
-  }, [root, view, picture, box, way]);
-
-  // The old line runs home into the phone when its box is done.
-  useEffect(() => {
-    if (!name) return;
-    return () => {
-      setGoing(last.current);
-      setTimeout(() => setGoing([]), 220);
-    };
-  }, [name]);
+  }, [root, view, picture, box, way, name]);
 
   return (
     <svg className="thread" aria-hidden="true">

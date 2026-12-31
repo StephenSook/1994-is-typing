@@ -11,15 +11,14 @@
     <string name="boxesMatch">%1$s von %2$s Feldern stimmen</string>
     <string name="buttonAnother">Neuer Eintrag</string>
     <string name="buttonChange">Ändern</string>
-    <string name="buttonChecks">4 Tests zeigen</string>
     <string name="buttonDelete">Löschen</string>
     <string name="buttonFill">Felder ausfüllen</string>
-    <string name="buttonHide">Tests ausblenden</string>
     <string name="buttonJoin">Beitreten</string>
     <string name="buttonKeep">Behalten</string>
     <string name="buttonMine">Mein Stand</string>
     <string name="buttonMissing">Fehlt</string>
     <string name="buttonMore">Mehr</string>
+    <string name="buttonNewShop">In den neuen Laden</string>
     <string name="buttonOmit">Weglassen</string>
     <string name="buttonPaste">Text einfügen</string>
     <string name="buttonReload">Neu laden</string>
@@ -32,7 +31,6 @@
     <string name="cameraOff">Diese App darf die Kamera nicht nutzen.</string>
     <string name="capitals">%1$s kennt nur Großbuchstaben.</string>
     <string name="century">Volle Jahreszahl prüfen.</string>
-    <string name="checkAgain">Nach erneutem Öffnen noch da</string>
     <string name="checkFile">In der Datei identisch (%1$s/%2$s)</string>
     <string name="checkRows">Zeilenzahl stimmt</string>
     <string name="checkScreen">Am Bildschirm identisch (%1$s/%2$s)</string>
@@ -122,6 +120,7 @@
         <item quantity="other">%1$s Einträge vor Ihnen</item>
     </plurals>
     <string name="read_back">Vom Bildschirm abgelesen</string>
+    <string name="receipt">Beleg</string>
     <string name="refreshing">Erneute Prüfung</string>
     <string name="refused">Das alte Programm hat abgelehnt (⁨The old program said no⁩)</string>
     <string name="required">Bitte %1$s ausfüllen.</string>
@@ -149,7 +148,6 @@
         <item quantity="one">%1$s alte Zeile unverändert.</item>
         <item quantity="other">%1$s alte Zeilen unverändert.</item>
     </plurals>
-    <string name="uncounted">Zeilen nicht gezählt</string>
     <string name="undo">Eintrag rückgängig gemacht.</string>
     <string name="undoAsk">Diesen Eintrag rückgängig machen?</string>
     <plurals name="undoLater" tools:ignore="ImpliedQuantity,MissingQuantity">

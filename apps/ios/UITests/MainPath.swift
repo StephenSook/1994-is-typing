@@ -88,11 +88,34 @@ final class MainPath: ShopCase {
     server.job("typing", version: 2)
     Thread.sleep(forTimeInterval: 0.5)
     _ = see("answer-saved")
-    app.buttons["See the 4 checks"].tap()
-    XCTAssertTrue(app.staticTexts["File matches (3/3)"].comes(4))
+    see("checks").tap()
+    XCTAssertTrue(app.staticTexts["File matches (4/4)"].comes(4))
     app.buttons["Close"].firstMatch.tap()
     app.buttons["Add another"].tap()
     XCTAssertEqual(see("box-name").value as? String, "")
+  }
+
+  /// The picture among the last apps is taken when the app stops being the active one. No word of a customer may stand in it,
+  /// also not with a page or the whole old screen open over the form.
+  func test_the_app_is_covered_whenever_it_is_not_active() {
+    launch(language: "en")
+    app.buttons["Open your own shop"].tap()
+    fill("name", "Maria")
+    let cover = app.descendants(matching: .any)["cover"].firstMatch, system = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+    XCTAssertFalse(cover.exists)
+    for page in ["", "settings"] {
+      if !page.isEmpty { see(page).tap() }
+      system.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0)).press(forDuration: 0.1, thenDragTo: system.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.9)))
+      XCTAssertTrue(cover.comes(4), "not covered over: \(page)")
+      system.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.99)).press(forDuration: 0.1, thenDragTo: system.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)))
+      XCTAssertTrue(cover.waitForNonExistence(timeout: 4 * Self.slow))
+    }
+    app.buttons["Close"].firstMatch.tap()
+    XCTAssertEqual(see("box-name").value as? String, "Maria")
+    let bottom = system.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.995))
+    bottom.press(forDuration: 0.05, thenDragTo: system.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.55)), withVelocity: .slow, thenHoldForDuration: 1)
+    Thread.sleep(forTimeInterval: 1)
+    shot("last-apps")
   }
 
   func test_without_an_address_it_says_so_and_keeps_the_entry() {

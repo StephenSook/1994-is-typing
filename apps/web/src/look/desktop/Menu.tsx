@@ -28,14 +28,17 @@ export function Menu({ label, items, open, onOpen }: { label: string; items: rea
     if (e.key === 'Tab') onOpen(false);
   };
 
+  // The entry goes away with its list, so the keyboard goes back to the button first. What was picked can then take it, and give it back.
+  const pick = (item: MenuItem) => { self.current?.querySelector('button')?.focus(); item.onPick(); onOpen(false); };
+
   return (
     <div className="menu" ref={self} onKeyDown={keys}>
       <button type="button" aria-haspopup="menu" aria-expanded={open} aria-controls={id} onClick={() => { setAt(0); onOpen(!open); }}>{label}</button>
       {open && (
         <div className="menu-list" role="menu" id={id} aria-label={label}>
           {items.map((item) => (
-            <button key={item.key} type="button" tabIndex={-1} role={item.checked === undefined ? 'menuitem' : 'menuitemcheckbox'} aria-checked={item.checked} onClick={() => { item.onPick(); onOpen(false); }}>
-              <span>{item.label}</span>{item.hint && <kbd>{item.hint}</kbd>}
+            <button key={item.key} type="button" tabIndex={-1} role={item.checked === undefined ? 'menuitem' : 'menuitemcheckbox'} aria-checked={item.checked} aria-keyshortcuts={item.hint} onClick={() => pick(item)}>
+              <span>{item.label}</span>{item.hint && <kbd aria-hidden="true">{item.hint}</kbd>}
             </button>
           ))}
         </div>

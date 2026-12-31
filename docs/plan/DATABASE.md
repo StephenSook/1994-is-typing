@@ -111,3 +111,13 @@ From the security review of the phone apps:
 47. A push to a phone holds only `{id, kind, state, stateVersion, queuePosition, rev}`: no name, no value of a box. An older `stateVersion` is ignored.
 48. An invitation is a normal link, `https://<our site>/join#<token>`, and the QR code holds that link. So a phone without the app can open it in its browser. The token stands after the `#`, because a browser does not send that part to a server and it stays out of logs. A label on a shelf or a folder is `1994:record:<form>:<key>`.
 49. A phone registers for pushes with one call and takes itself out with another. "Delete my data" takes it out too.
+50. Sleeping is not free. One sleep and wake costs up to 1.07 cents when all 2 GB are written and read, as much as about 17 minutes awake at rest (3.7 cents an hour, x86, Virginia, our sum from AWS's price list of December 31, 2026). So a machine should sleep only when nobody has used it for a while, and the time before sleep is a setting, not a fixed number. Please look at the first real bill before we trust this sum.
+51. The runner has no way out to the internet. The machine of test 2b had one (`INTERNET_EGRESS`), stored the text of each hook and gave it back at `/state`, and its role trusts the service without `aws:SourceAccount`. Do not copy these three into the real runner.
+52. "Forget everything" in the browser should end the guest shop at the server before it wipes. That needs the call `end_guest_session` in the contract. Until then a copied key works until the shop ends by itself.
+53. An answer or a socket message is never larger than 1 MB. The clients refuse a larger one. So a list of entries comes in pages.
+54. A shop's own file can be hostile. The reader refuses lengths that lie and memos that many rows share beyond 16 MB. The runner still needs its own limit on memory and time.
+55. The page may only print a check that the receipt carries. `ReceiptView` has no field for "still there after the program was opened again", so that line is hidden. Please add `reopenedSame` to the view when the runner writes receipts.
+56. An entry whose answer got lost is asked about again with the same number, and sent again only when `read_job` says that the number does not exist. So `add_job` must stay safe to repeat, and "no such job" must never be the answer for a job that is still being written.
+57. A receipt must carry every value that was sent, also `group`. Phones and page say "Could not tell" when one is missing.
+58. `keep_mine` and `request_undo` must be safe to repeat with the same `request_id`, as `add_job` is.
+59. `read_job` should give two different answers for "no such job" and "this shop is over". Today a phone cannot tell them apart by the status alone.

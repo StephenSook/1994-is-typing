@@ -18,8 +18,12 @@ export default defineConfig({
   use: { ...chrome, baseURL: `https://localhost:${PORT}`, ignoreHTTPSErrors: true, trace: 'retain-on-failure', viewport: { width: 390, height: 844 } },
   // The room and the practice copy lean on what a browser can do, so they run in all three.
   projects: [
-    { name: 'e2e' },
+    // These measure how fast a click is heard. Other browsers beside them on the same computer would be measured too.
+    { name: 'e2e', grepInvert: /@alone/ },
+    { name: 'alone', grep: /@alone/, workers: 1 },
     { name: 'firefox', testMatch: ALL_BROWSERS, use: { ...devices['Desktop Firefox'], viewport: { width: 1280, height: 800 } } },
+    // Firefox on a computer whose graphics do not work at all.
+    { name: 'firefox-no-graphics', testMatch: ALL_BROWSERS, use: { ...devices['Desktop Firefox'], viewport: { width: 1280, height: 800 }, launchOptions: { firefoxUserPrefs: { 'webgl.disabled': true } } } },
     { name: 'webkit', testMatch: ALL_BROWSERS, use: { ...devices['Desktop Safari'], viewport: { width: 1280, height: 800 } } },
   ],
   webServer: [serve(PORT, 'dist-e2e'), serve(PORT + 1, 'dist-e2e-off')],

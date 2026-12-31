@@ -58,12 +58,16 @@ test('the code of the room is not in the first files', async ({ page, shop }) =>
   await expect(shop.save.or(shop.button('Your turn'))).toBeVisible();
   const html = await (await page.request.get('/')).text();
   const first = [...html.matchAll(/(?:src|href)="(\/assets\/[^"]+\.js)"/g)].map((m) => m[1]!);
-  expect(first).toHaveLength(1);
-  const code = await (await page.request.get(first[0]!)).text();
-  expect(code).not.toContain('WebGLRenderer');
-  expect(code).not.toContain('backroom-live');
+  expect(first.length).toBeGreaterThan(0);
+  for (const path of first) {
+    const code = await (await page.request.get(path)).text();
+    expect(code).not.toContain('WebGLRenderer');
+    expect(code).not.toContain('backroom-live');
+  }
   // They are asked for later, so not finding them above means something.
   await expect.poll(() => early.some((path) => /RoomView/.test(path))).toBe(true);
+  // The maps are for people who read our code. A visitor pays nothing for them.
+  expect(early.filter((path) => path.endsWith('.map'))).toEqual([]);
 });
 
 for (const [name, prepare] of [
@@ -102,6 +106,30 @@ for (const [name, prepare] of [
   });
 }
 
+test('sitting down goes from the room to the desk without a dark moment between them', async ({ page, shop }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/');
+  await expect(shop.answer).toContainText('Saved');
+  // The movement is stopped and read every 10 ms of its own time, so a slow computer sees the same as a quick one.
+  const seen = await page.evaluate(async () => {
+    document.querySelector<HTMLButtonElement>('button[data-tape="sit"]')!.click();
+    while (!document.querySelector('.desk[data-from-room]')) await new Promise(requestAnimationFrame);
+    const moves = document.getAnimations().filter((a) => a instanceof CSSAnimation && a.animationName === 'desk-comes');
+    for (const move of moves) move.pause();
+    const see = (at: string, part?: string) => Number(getComputedStyle(document.querySelector(at)!, part).opacity);
+    const out: { colour: number; windows: number }[] = [];
+    for (let ms = 0; ms <= 600; ms += 10) {
+      for (const move of moves) move.currentTime = ms;
+      out.push({ colour: see('.desk', '::before'), windows: see('.office') });
+    }
+    return out;
+  });
+  expect(seen[0]).toEqual({ colour: 0, windows: 0 });
+  // The windows only come when the colour of the desk already covers the room.
+  for (const { colour, windows } of seen) if (windows > 0.02) expect(colour).toBeGreaterThan(0.95);
+  expect(seen.at(-1)).toEqual({ colour: 1, windows: 1 });
+});
+
 test('a full cloud offers the real program in this browser', async ({ page, shop }) => {
   test.setTimeout(60000);
   await shop.set({ door: 'full' });
@@ -122,3 +150,41 @@ test('without an address the page says so and keeps what is written', async ({ p
   await expect(page.locator('.last')).toContainText('Sample, Ann');
   await expect(page.locator('.ph')).not.toContainText('Saved');
 });
+
+// Chromium without a window draws with the processor here and on a hosted runner. That is the slow computer this is about.
+for (const [name, hidden] of [['says so', false], ['hides it', true]] as const) {
+  test(`a computer without a graphics chip is not held up by the room, when its browser ${name}`, { tag: '@alone' }, async ({ page, shop, browserName }) => {
+    test.skip(browserName !== 'chromium', 'only Chromium can slow the processor down');
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await (await page.context().newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: process.env.CI ? 1 : 4 }); // a hosted runner is a slow computer already
+    const graphics = await page.evaluate(() => { const gl = document.createElement('canvas').getContext('webgl2')!; return String(gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info')!.UNMASKED_RENDERER_WEBGL)); });
+    expect(graphics, 'this test needs a browser that draws without a chip').toMatch(/SwiftShader|llvmpipe/i);
+    if (hidden) await page.addInitScript(() => {
+      const real = WebGL2RenderingContext.prototype.getParameter;
+      WebGL2RenderingContext.prototype.getParameter = function (this: WebGL2RenderingContext, which: number) { return which === 0x9246 || which === 0x1f01 ? 'a card' : real.call(this, which) as unknown; };
+    });
+    const parts: string[] = [];
+    page.on('request', (r) => { if (/\/assets\/scene|room\.glb/.test(r.url())) parts.push(r.url()); });
+    await shop.set({ letter: 60 });
+    await page.goto('/');
+    await expect.poll(() => page.evaluate(() => sessionStorage.getItem('1994:room')), { timeout: 12000 }).toBe('still');
+    expect(parts.length > 0, 'the 3D code is only loaded where the name says nothing').toBe(hidden);
+    await expect(page.locator('.backroom-live')).toHaveCount(0);
+    // From here on a click is heard at once, also while the old program types.
+    const waits = await page.evaluate(() => new Promise<number[]>((done) => {
+      const seen: number[] = [];
+      let last = performance.now();
+      const look = () => { const now = performance.now(); seen.push(now - last); last = now; if (seen.length < 60) setTimeout(look, 25); else done(seen); };
+      setTimeout(look, 25);
+    }));
+    expect(Math.max(...waits.slice(1))).toBeLessThan(200);
+    await shop.button('Night').click();
+    await expect(shop.button('Night')).toHaveAttribute('aria-pressed', 'true');
+    // The same visit does not try again.
+    parts.length = 0;
+    await page.reload();
+    await expect(shop.answer).toContainText('Saved', { timeout: 20000 });
+    await page.waitForTimeout(1500);
+    expect(parts).toEqual([]);
+  });
+}

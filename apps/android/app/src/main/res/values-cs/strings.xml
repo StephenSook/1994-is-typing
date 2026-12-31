@@ -13,15 +13,14 @@
     <string name="boxesMatch">Souhlasí %1$s z %2$s polí</string>
     <string name="buttonAnother">Přidat další</string>
     <string name="buttonChange">Změnit</string>
-    <string name="buttonChecks">Ukázat 4 kontroly</string>
     <string name="buttonDelete">Smazat</string>
     <string name="buttonFill">Vyplnit pole</string>
-    <string name="buttonHide">Skrýt kontroly</string>
     <string name="buttonJoin">Připojit</string>
     <string name="buttonKeep">Nechat</string>
     <string name="buttonMine">Nechat můj</string>
     <string name="buttonMissing">Chybí</string>
     <string name="buttonMore">Více</string>
+    <string name="buttonNewShop">Zapsat do nového obchodu</string>
     <string name="buttonOmit">Vynechat</string>
     <string name="buttonPaste">Vložit zprávu</string>
     <string name="buttonReload">Načíst znovu</string>
@@ -34,7 +33,6 @@
     <string name="cameraOff">Tato aplikace nesmí používat fotoaparát.</string>
     <string name="capitals">%1$s má jen velká písmena.</string>
     <string name="century">Ověřte celý rok.</string>
-    <string name="checkAgain">Po otevření je stále na místě</string>
     <string name="checkFile">Shoda v souboru (%1$s/%2$s)</string>
     <string name="checkRows">Počet řádků souhlasí</string>
     <string name="checkScreen">Shoda na obrazovce (%1$s/%2$s)</string>
@@ -126,6 +124,7 @@
         <item quantity="other">Před vámi %1$s záznamů</item>
     </plurals>
     <string name="read_back">Přečteno z obrazovky</string>
+    <string name="receipt">Potvrzení</string>
     <string name="refreshing">Opětovná kontrola</string>
     <string name="refused">Starý program záznam odmítl (⁨The old program said no⁩)</string>
     <string name="required">Vyplňte pole %1$s.</string>
@@ -155,7 +154,6 @@
         <item quantity="many">%1$s starého řádku beze změny.</item>
         <item quantity="other">%1$s starých řádků beze změny.</item>
     </plurals>
-    <string name="uncounted">Řádky nespočítány</string>
     <string name="undo">Zápis vrácen zpět.</string>
     <string name="undoAsk">Vrátit tento záznam zpět?</string>
     <plurals name="undoLater" tools:ignore="ImpliedQuantity,MissingQuantity">

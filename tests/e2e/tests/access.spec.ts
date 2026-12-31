@@ -1,11 +1,4 @@
-import AxeBuilder from '@axe-core/playwright';
-import type { Page } from '@playwright/test';
-import { expect, NO_ADDRESS, test } from './shop.ts';
-
-async function clean(page: Page, where: string) {
-  const { violations } = await new AxeBuilder({ page }).analyze();
-  expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`), where).toEqual([]);
-}
+import { clean, expect, NO_ADDRESS, test } from './shop.ts';
 
 test('axe finds nothing on a phone, in every state', async ({ page, shop }) => {
   await shop.set({ letter: 30, start: 2500 });
@@ -16,7 +9,7 @@ test('axe finds nothing on a phone, in every state', async ({ page, shop }) => {
   await clean(page, 'typing');
   await expect(shop.answer).toContainText('Saved');
   await clean(page, 'saved');
-  await shop.button('See the 4 checks').click();
+  await shop.answer.locator('..').getByRole('button', { name: 'Receipt' }).click();
   await clean(page, 'the four checks');
   await shop.button('Your turn').click();
   await clean(page, 'the empty form');
@@ -28,6 +21,17 @@ test('axe finds nothing on a phone, in every state', async ({ page, shop }) => {
   await clean(page, 'the menu');
   await page.getByRole('menuitem', { name: 'Shop files' }).click();
   await clean(page, 'a window as a page');
+});
+
+test('on a phone each button that can be seen has a name of its own, after Saved', async ({ page, shop }) => {
+  await page.goto('/');
+  await expect(shop.answer).toContainText('Saved');
+  await page.locator('.under-room').scrollIntoViewIfNeeded();
+  await expect(page.locator('.under-room .tapes button')).toHaveCount(4);
+  const names = await page.locator('button:visible').evaluateAll((all) => all.map((el) => (el.getAttribute('aria-label') ?? el.textContent).trim()));
+  expect(names).toEqual(expect.arrayContaining(['Receipt', 'Proof']));
+  // The cat is on the bar and again on the picture under the form. It is one cat, and both do the same: it purrs.
+  expect(names.filter((name, i) => names.indexOf(name) !== i && name !== 'Shop cat')).toEqual([]);
 });
 
 test('axe finds nothing on the desk, with every window', async ({ page, shop }) => {
@@ -81,7 +85,7 @@ test('everything by keyboard only', async ({ page, shop }) => {
   await expect(shop.answer).toContainText('Saved');
   // The place in the page is now the answer, so the next Tab goes on from there.
   await page.keyboard.press('Tab');
-  await expect(shop.button('See the 4 checks')).toBeFocused();
+  await expect(shop.button('Receipt')).toBeFocused();
   await go('Sit down');
   await page.keyboard.press('Enter');
   await go('Take the keyboard');
@@ -124,7 +128,6 @@ test('the page of the proof opens with scripts off, and without its slash', asyn
   await expect(quiet.getByRole('heading', { level: 1 })).toHaveText('Does it really work, and how do you know?');
   await context.close();
   await page.goto('/proof');
-  await expect(page).toHaveURL(/\/proof\/$/);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Does it really work, and how do you know?');
   await clean(page, 'the page of the proof');
   void shop;

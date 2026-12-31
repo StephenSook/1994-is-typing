@@ -40,4 +40,12 @@ import Testing
     #expect(Words.typingYear(year: "1994") == "\u{2068}1994\u{2069} is typing")
     #expect(Words.length(over: 3, program: "1994", limit: 35) == "Too long by 3. \u{2068}1994\u{2069} has room for 35.")
   }
+  @Test func back_online_is_only_said_offline() {
+    let program = Program(id: "sccv", name: "SCCV", year: 1994, yearProof: "")
+    func more(offline: Bool, _ why: Station.Link?) -> String? { Words.say(Said(status: Status(name: .waiting_on_phone, offline: offline, waiting: 2), why: why), program).more }
+    #expect(more(offline: true, nil) == Words.sendLater)
+    // The entry is on its way. Nothing is wrong with this phone.
+    #expect(more(offline: false, nil) == nil && more(offline: false, .open) == nil)
+    #expect(more(offline: false, .off) == Words.notConnected)
+  }
 }

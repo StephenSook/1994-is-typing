@@ -168,15 +168,20 @@ class OutboxTest {
         }
     }
 
-    @Test fun `keeps the entry if even the read returns another job`() = runTest {
+    @Test fun `asks again if even the read returns another job, and sends nothing after it meanwhile`() = runTest {
         replies += { answer.copy(kind = JobKind.Undo) }
         reads += { answer.copy(id = next.id) }
         val line = line()
         line.enqueue(job); line.enqueue(next)
         line.setOnline(true)
         assertEquals(1, read.size)
+        assertEquals(listOf(job), sent)
+        assertTrue("nobody knows, so it is no failure", line.failed().isEmpty())
+        assertEquals(mapOf(job.id to Step.Ask), store.tried())
+        advanceTimeBy(1001); runCurrent()
+        assertEquals(listOf(job.id, job.id), read)
         assertEquals(listOf(job, next), sent)
-        assertEquals(listOf("Wrong job answer"), line.failed().map { it.reason })
+        assertEquals(0, line.count())
     }
 
     @Test fun `keeps damaged and wrong-shop entries out of the send path`() = runTest {

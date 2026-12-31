@@ -10,7 +10,7 @@ const programs = readdirSync(root, { withFileTypes: true }).filter((d) => d.isDi
 const read = (id: string, file: string) => JSON.parse(readFileSync(join(root, id, file), 'utf8'));
 const files: [string, SchemaName][] = [['manifest.json', 'ProgramManifest'], ['form.json', 'Form'], ['map.json', 'FormMap']];
 
-it('finds the four programs', () => expect(programs.sort()).toEqual(['alankar', 'camera3', 'dhpos', 'sccv']));
+it('finds the five programs', () => expect(programs.sort()).toEqual(['alankar', 'camera3', 'dhpos', 'fluxo', 'sccv']));
 
 describe.each(programs)('%s', (id) => {
   it.each(files)('%s is a good %s', (file, schema) => {

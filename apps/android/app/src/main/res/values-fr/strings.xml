@@ -12,15 +12,14 @@
     <string name="boxesMatch">%1$s cases sur %2$s correspondent</string>
     <string name="buttonAnother">Autre fiche</string>
     <string name="buttonChange">Modifier</string>
-    <string name="buttonChecks">Voir les 4 tests</string>
     <string name="buttonDelete">Supprimer</string>
     <string name="buttonFill">Remplir les cases</string>
-    <string name="buttonHide">Masquer les tests</string>
     <string name="buttonJoin">Rejoindre</string>
     <string name="buttonKeep">La garder</string>
     <string name="buttonMine">Ma version</string>
     <string name="buttonMissing">Absent</string>
     <string name="buttonMore">Plus</string>
+    <string name="buttonNewShop">Au nouveau magasin</string>
     <string name="buttonOmit">Omettre</string>
     <string name="buttonPaste">Coller le message</string>
     <string name="buttonReload">Recharger</string>
@@ -33,7 +32,6 @@
     <string name="cameraOff">Cette appli ne peut pas utiliser l\'appareil photo.</string>
     <string name="capitals">%1$s n\'a que des majuscules.</string>
     <string name="century">Vérifiez l\'année complète.</string>
-    <string name="checkAgain">Toujours là après réouverture</string>
     <string name="checkFile">Concordances dans le fichier (%1$s/%2$s)</string>
     <string name="checkRows">Nombre de lignes correct</string>
     <string name="checkScreen">Concordances à l\'écran (%1$s/%2$s)</string>
@@ -124,6 +122,7 @@
         <item quantity="other">%1$s fiches avant vous</item>
     </plurals>
     <string name="read_back">Relu à l\'écran</string>
+    <string name="receipt">Reçu</string>
     <string name="refreshing">Nouvelle vérification</string>
     <string name="refused">L\'ancien logiciel a refusé (⁨The old program said no⁩)</string>
     <string name="required">Remplissez %1$s.</string>
@@ -152,7 +151,6 @@
         <item quantity="many">%1$s d\'anciennes lignes identiques.</item>
         <item quantity="other">%1$s anciennes lignes identiques.</item>
     </plurals>
-    <string name="uncounted">Lignes non comptées</string>
     <string name="undo">Fiche annulée.</string>
     <string name="undoAsk">Annuler cette saisie ?</string>
     <plurals name="undoLater" tools:ignore="ImpliedQuantity,MissingQuantity">

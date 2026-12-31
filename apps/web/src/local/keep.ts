@@ -52,14 +52,26 @@ export async function openKeep(name = '1994:practice') {
       const line = store('line').getAll() as IDBRequest<Entry[]>;
       line.onsuccess = () => give({ head: head.result, line: line.result.sort((a, b) => a.n - b.n) });
     }),
-    put: (entry: Entry) => within('readwrite', (store) => { store('line').put(entry); }),
+    /** Another page can have the same entry. What it saved stays, and an older state is never put over a newer one. */
+    put: (entry: Entry) => within('readwrite', (store, _give, stop) => {
+      const now = store('line').get(entry.view.id) as IDBRequest<Entry | undefined>;
+      now.onsuccess = () => {
+        const kept = now.result?.view;
+        if (kept && (kept.state === 'saved' || kept.stateVersion > entry.view.stateVersion)) return stop(new KeepError('moved'));
+        store('line').put(entry);
+      };
+    }),
     /** The new book and its receipt together, or neither. Only on top of the book that was typed into. */
     save: (head: Head, entry: Entry, parent: { rev: number; sha: string }) => within('readwrite', (store, _give, stop) => {
       const now = store('book').get('head') as IDBRequest<Head | undefined>;
       now.onsuccess = () => {
         if (now.result ? now.result.rev !== parent.rev || now.result.sha !== parent.sha : parent.rev !== 0) return stop(new KeepError('moved'));
-        store('book').put(head, 'head');
-        store('line').put(entry);
+        const old = store('line').get(entry.view.id) as IDBRequest<Entry | undefined>;
+        old.onsuccess = () => {
+          if (old.result?.view.state === 'saved') return stop(new KeepError('moved'));
+          store('book').put(head, 'head');
+          store('line').put(entry);
+        };
       };
     }),
     clear: () => within('readwrite', (store) => { for (const s of ['shop', 'book', 'line'] as const) store(s).clear(); }),

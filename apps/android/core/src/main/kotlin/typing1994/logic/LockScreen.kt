@@ -15,7 +15,7 @@ fun pushed(text: String): LiveEvent? = try { Contract.liveEvent(Contract.json.pa
 /** Null = nothing new. The same message twice, an older state and a word about another entry change nothing. */
 fun next(card: LockCard, e: LiveEvent): LockCard? = when {
     e is JobSaid && e.id == card.jobId && e.stateVersion > card.stateVersion ->
-        card.copy(state = e.state, stateVersion = e.stateVersion, receipt = e.receipt?.takeIf { e.state == JobState.Saved && it.place == Place.Cloud && it.jobId == e.id })
+        card.copy(state = e.job.believed(null).state, stateVersion = e.stateVersion, receipt = e.receipt?.takeIf { e.job.believed(null).state == JobState.Saved && it.place == Place.Cloud && it.jobId == e.id })
     else -> null
 }
 

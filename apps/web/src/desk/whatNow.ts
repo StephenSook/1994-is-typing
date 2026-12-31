@@ -4,8 +4,13 @@ import type { DeskState } from './types';
 
 /** So many seconds without the shop, and the page stops hoping alone. */
 const LONG = 20;
+/** One whole try to open the line takes 8 seconds. After that and a little more, a computer that says nothing is not coming soon. */
+const QUIET = 12;
+/** Since when the page hopes in vain, if it does. */
+export const vainFrom = ({ link, lostAt, quietFrom }: DeskState['now']) => (link === 'opening' ? quietFrom : lostAt);
 /** No old computer in the cloud is free for this visitor now, or for a while. Then the page offers the copy in this browser. */
-export const offersPractice = ({ link }: DeskState['now'], secondsLost = 0) => link === 'off' || link === 'busy' || link === 'closed' || (link === 'lost' && secondsLost >= LONG);
+export const offersPractice = ({ link }: DeskState['now'], inVain = 0) =>
+  link === 'off' || link === 'busy' || link === 'closed' || (link === 'lost' && inVain >= LONG) || (link === 'opening' && inVain >= QUIET);
 
 /** Why there is nothing on the glass, when there is no old computer to show. */
 export function whyNone({ now }: Pick<DeskState, 'now'>, t: Said['t']): string {
@@ -13,6 +18,7 @@ export function whyNone({ now }: Pick<DeskState, 'now'>, t: Said['t']): string {
     case 'busy': return t('full');
     case 'closed': return t('off');
     case 'lost': return t('lostLine');
+    case 'opening': return t('noAnswer');
     case 'ended': return t('droppedHint');
     case 'old': return t('old_app');
     default: return t('notConnected');

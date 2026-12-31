@@ -4,7 +4,8 @@ import type { PhoneModel } from '../../app/usePhone';
 import { PixelText } from '../../desk/PixelText';
 import { oldWords } from '../../words';
 import { useWords } from '../../words/use';
-import { Cross, NoSignal, Slips, Tick } from './marks';
+import { Cross, Slips, Tick } from './marks';
+import { NoSignal } from './NoSignal';
 import { Proof } from './Proof';
 import { Undo } from './Undo';
 
@@ -12,7 +13,7 @@ type Tone = 'plain' | 'old' | 'good' | 'warn' | 'stop';
 type Key = NonNullable<PhoneModel['status']>['key'];
 const TONES: Partial<Record<Key, Tone>> = {
   typing: 'old', saved: 'good', saved_in_browser: 'good', read_back: 'good', refused: 'stop', conflict: 'warn', unsure: 'warn', set_aside: 'warn',
-  power_cut: 'warn', waiting_on_phone: 'warn', offline: 'warn', dropped: 'warn', old_app: 'warn',
+  unknown: 'warn', power_cut: 'warn', waiting_on_phone: 'warn', offline: 'warn', dropped: 'warn', old_app: 'warn',
 };
 /** A code such as strange_screen is for us. Everything else is what the old program really said. */
 const isCode = (reason: string) => /^[a-z0-9_]+$/.test(reason);
@@ -38,7 +39,8 @@ export function Answer({ phone }: { phone: PhoneModel }) {
       {/* This element stays while its words change, so a screen reader hears each change once. */}
       <div className={key === 'typing' ? 'answer-say bubble' : 'answer-say'} role="status">
         {key === 'waiting' && <Slips ahead={(status.position ?? 1) - 1} />}
-        {(key === 'waiting_on_phone' || key === 'offline') && <NoSignal size={28} />}
+        {/* While an entry is on its way there is a signal. Only a phone without one, or a line that is down, shows the mark. */}
+        {(key === 'offline' || (key === 'waiting_on_phone' && more)) && <NoSignal size={28} />}
         {(key === 'refused' || key === 'dropped') && <Cross size={26} />}
         {TONES[key] === 'good' && <Tick size={40} />}
         {key === 'typing'
@@ -53,8 +55,9 @@ export function Answer({ phone }: { phone: PhoneModel }) {
 
       {(key === 'saved' || key === 'undone' || key === 'read_back' || key === 'saved_in_browser' || (sample && key !== 'typing')) && next}
       {sample && key === 'typing' && next}
-      {!sample && key === 'dropped' && phone.ended && button(t('buttonNewShop'), phone.intoNewShop, true)}
+      {!sample && (key === 'dropped' || key === 'unknown') && phone.ended && button(t('buttonNewShop'), phone.intoNewShop, true)}
       {!sample && (key === 'refused' || (key === 'dropped' && !phone.ended)) && button(t('buttonChange'), phone.changeIt, true)}
+      {!sample && key === 'unknown' && !phone.ended && button(t('buttonRetry'), phone.askAgain, true)}
       {!sample && key === 'set_aside' && !noRoom && button(t('buttonRetry'), phone.tryAgain, true)}
       {noRoom && <><p className="answer-line">{t('newBookHint')}</p>{button(t('buttonNewBook'), () => phone.practise(true), true)}</>}
       {!sample && key === 'conflict' && <div className="answer-pair">{button(t('buttonTheirs'), phone.another)}{button(t('buttonMine'), phone.keepMine, true)}</div>}

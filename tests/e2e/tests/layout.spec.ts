@@ -48,6 +48,17 @@ for (const [width, height] of [[360, 640], [390, 844], [820, 1180], [1100, 700],
   });
 }
 
+test('on a phone the form moves alone, and the old screen above it stays whole', async ({ page, shop }) => {
+  await shop.set({ letter: 25 });
+  for (const name of ['the example', 'an own entry']) {
+    if (name === 'the example') await page.goto('/');
+    else { await shop.button('Your turn').click(); await shop.person(); await shop.save.click(); }
+    await expect(shop.answer, name).toContainText('Saved');
+    expect(await page.evaluate(() => scrollY), name).toBe(0);
+    expect(await inView(page, '.bar') && await inView(page, '.strip') && await inView(page, '.ph-foot'), name).toBe(true);
+  }
+});
+
 test('the Tab key never lands under the Save button', async ({ page, shop }) => {
   await page.setViewportSize({ width: 360, height: 640 });
   await shop.afterExample();
@@ -129,4 +140,19 @@ test.describe('de', () => {
     const cut = await page.locator('.ph :is(label, button, p, h2, span), .bar :is(button, h1)').evaluateAll((all) => all.filter((el) => el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).display !== 'inline' && getComputedStyle(el).overflow !== 'visible').map((el) => el.textContent));
     expect(cut).toEqual([]);
   });
+});
+
+test('no white strip stands above Saved, and the note under the shop files has air', async ({ page, shop }) => {
+  await page.goto('/');
+  await expect(shop.answer).toContainText('Saved');
+  await shop.answer.locator('..').getByRole('button', { name: 'Receipt' }).click();
+  expect(await page.locator('.ph-foot').evaluate((foot) => foot.querySelector('.answer')!.getBoundingClientRect().top - foot.getBoundingClientRect().top)).toBe(0);
+  await shop.button('Windows').click();
+  await page.getByRole('menuitem', { name: 'Shop files' }).click();
+  const gap = await page.locator('.sheet .win-note').evaluate((note) => {
+    const words = document.createRange();
+    words.selectNodeContents(note);
+    return words.getBoundingClientRect().top - note.parentElement!.querySelector('.copies')!.getBoundingClientRect().bottom;
+  });
+  expect(gap).toBeGreaterThanOrEqual(10);
 });

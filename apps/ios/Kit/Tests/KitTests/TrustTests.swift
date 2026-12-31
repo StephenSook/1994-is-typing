@@ -1,0 +1,597 @@
+// The promises to the person: no entry is lost, sent twice, sent to another shop, or shown with another person's answer.
+// The same cases as apps/android/core/src/test/kotlin/typing1994/logic/TrustTest.kt.
+import Foundation
+import Testing
+@testable import Kit
+
+private let invitation = "abcd-1234"
+
+@MainActor @Suite struct TrustTests {
+  let form = FormTests()
+
+  /// A world with a second shop, and with answers that a test can put in the place of the usual ones.
+  @MainActor final class Two {
+    let world: World
+    var other: GuestShop
+    var instead: [String: @MainActor (FakeServer.Call) async throws -> (Data, Int)] = [:]
+    init(connected: Bool = true) throws {
+      world = try World(connected: connected)
+      other = world.guest
+      (other.shopId, other.guestCredential) = ("0f0e0d0c-0b0a-4900-8807-060504030201", String(other.guestCredential.reversed()))
+      let usual = world.server.answer
+      world.server.answer = { call in
+        if let mine = self.instead[call.path] { return try await mine(call) }
+        return call.path == "join_guest_shop" ? (json(self.other), 200) : try await usual(call)
+      }
+    }
+    var station: Station { world.station }
+    func open(_ name: String = "Maria") async throws -> (FormModel, String) {
+      try await station.openGuestShop()
+      world.snapshot()
+      return try await save(name)
+    }
+    func save(_ name: String = "Maria") async throws -> (FormModel, String) {
+      let form = FormModel(station, reader: Reader(order: .dmy))
+      for (key, value) in [("name", name), ("postcode", "13010-000"), ("state", "SP")] { form.change(form.fields.first { $0.key == key }!, to: value) }
+      await form.save()
+      return (form, try #require(form.shown))
+    }
+    func sent() -> [(id: String, shop: String)] {
+      world.server.calls.filter { $0.path == "add_job" }.compactMap { call in
+        guard case .object(let body) = call.body, case .object(let job)? = body["job"], case .text(let shop)? = job["shopId"], case .text(let id)? = job["id"] else { return nil }
+        return (id, shop)
+      }
+    }
+    func said(_ id: String) -> Status.Name { station.said(id).status.name }
+    /// Runs the timer that waits to send again.
+    func again() async {
+      await until { self.world.timers.all.contains { !$0.cancelled && $0.seconds == 1 } }
+      if let timer = world.timers.all.last(where: { !$0.cancelled && $0.seconds == 1 }) { timer.cancelled = true; await timer.run() }
+    }
+    /// The answer of a machine that typed exactly this entry.
+    func good(_ id: String, version: Int = 4, rev: Int = 41) -> JobInSnapshot {
+      var job = world.saved(id, rev: rev)
+      job.stateVersion = version
+      return job
+    }
+  }
+
+  // MARK: 1. The same number never carries other words
+
+  @Test func after_a_save_the_form_cannot_put_other_words_under_the_same_number() async throws {
+    let two = try Two(), (form, id) = try await two.open()
+    await until { two.station.waiting == 0 }
+    form.change(form.fields.first { $0.key == "name" }!, to: "Jose")
+    await form.save()
+    #expect(two.station.mine.first { $0.id == id }?.send["name"] == "MARIA")
+    #expect(two.station.mine.count == 1 || form.shown != id)
+  }
+  @Test func the_same_number_with_other_words_is_refused_and_changes_nothing() async throws {
+    let storage = try Storage(nil), now = Date(timeIntervalSince1970: 1)
+    let one = Entry(id: newNumber(), formId: "customer", formVersion: 1, values: ["name": "Maria"], send: ["name": "MARIA"], at: now)
+    var two = one
+    (two.values, two.send) = (["name": "Jose"], ["name": "JOSE"])
+    try await storage.keep(one, life: 0)
+    try await storage.keep(one, life: 0)
+    await #expect(throws: Misuse.sameNumberOtherBody) { try await storage.keep(two, life: 0) }
+    #expect(try await storage.mine().map(\.send) == [one.send])
+    #expect(try await storage.unsent().map(\.send) == [one.send])
+  }
+
+  // MARK: 8. An unknown outcome is unknown
+
+  @Test(arguments: ["another job", "a refusal", "not json"]) func a_question_that_nobody_can_answer_is_could_not_tell_and_is_asked_again_with_the_same_number(_ how: String) async throws {
+    let two = try Two()
+    two.instead["add_job"] = { _ in (Data("{".utf8), 200) }
+    two.instead["read_job"] = { _ in
+      switch how {
+      case "another job": (json(two.world.saved(newNumber())), 200)
+      case "a refusal": (Data("{\"code\":\"22000\"}".utf8), 400)
+      default: (Data("{".utf8), 200)
+      }
+    }
+    let (_, id) = try await two.open()
+    await until { two.world.server.paths.contains("read_job") }
+    await until { two.said(id) == .unsure }
+    #expect(two.said(id) == .unsure && two.station.failed.isEmpty)
+    let answer = two.good(id)
+    two.world.jobs[id] = answer
+    two.instead = [:]
+    await two.again()
+    await until { two.said(id) == .saved }
+    await until { two.station.waiting == 0 }
+    #expect(two.said(id) == .saved && two.sent().count == 1 && two.station.waiting == 0)
+  }
+  @Test func an_entry_that_the_shop_had_taken_is_not_called_not_typed_in_when_the_shop_ends() async throws {
+    let two = try Two(), (_, id) = try await two.open()
+    await until { two.station.waiting == 0 }
+    two.world.server.answer = { _ in (Data(), 404) }
+    two.world.sockets.last!.onClose?()
+    await two.world.timers.all.last { !$0.cancelled && $0.seconds == 0.5 }!.run()
+    #expect(two.station.link == .ended && two.said(id) == .unsure)
+  }
+  @Test(arguments: [401, 403, 404, 410]) func a_refusal_after_a_lost_answer_does_not_say_not_typed_in_when_only_the_shop_is_gone(_ status: Int) async throws {
+    let two = try Two()
+    var times = 0
+    two.instead["add_job"] = { _ in
+      times += 1
+      if times == 1 { throw URLError(.timedOut) }
+      return (Data("{}".utf8), status)
+    }
+    let (_, id) = try await two.open()
+    await until { times == 1 && two.world.timers.all.contains { !$0.cancelled && $0.seconds == 1 } }
+    await two.again()
+    await until { times == 2 }
+    try await Task.sleep(for: .milliseconds(20))
+    #expect(times == 2 && two.said(id) != .dropped)
+  }
+
+  // MARK: 9. An answer older than what is known
+
+  @Test func a_late_answer_about_an_entry_that_the_snapshot_no_longer_lists_brings_no_old_state_back() async throws {
+    let two = try Two(), (_, id) = try await two.open()
+    await until { two.station.waiting == 0 }
+    let old = two.good(id), gate = Gate()
+    two.world.say(.job(.init(headRev: 41, job: old)), 2)
+    two.instead["read_job"] = { _ in await gate.wait(); return (json(old), 200) }
+    let read = Task { try await two.station.read(id) }
+    await until { two.world.server.paths.contains("read_job") }
+    var undone = old
+    (undone.state, undone.stateVersion, undone.receipt) = (.undone, 5, nil)
+    two.world.say(.job(.init(headRev: 41, job: undone)), 3)
+    two.world.snapshot(4, [])
+    gate.release()
+    _ = try? await read.value
+    #expect(two.said(id) != .saved)
+  }
+  @Test func an_answer_that_was_asked_before_the_book_changed_is_asked_again() async throws {
+    let two = try Two(), (_, id) = try await two.open()
+    await until { two.station.waiting == 0 }
+    let old = two.good(id), gate = Gate()
+    var undone = old, times = 0
+    (undone.state, undone.stateVersion, undone.receipt) = (.undone, 5, nil)
+    let now = undone
+    two.instead["read_job"] = { _ in
+      times += 1
+      if times == 1 { await gate.wait(); return (json(old), 200) }
+      return (json(now), 200)
+    }
+    let read = Task { try await two.station.read(id) }
+    await until { times == 1 }
+    two.world.say(.snapshot(.init(headRev: 42, eventNo: 200, power: .on, paused: false, jobs: [])), 2)
+    gate.release()
+    _ = try? await read.value
+    #expect(two.said(id) == .undone)
+  }
+  @Test func an_answer_from_before_the_book_changed_is_asked_again_also_when_nothing_was_known() async throws {
+    let two = try Two(), (_, id) = try await two.open()
+    await until { two.station.waiting == 0 }
+    two.world.say(.snapshot(.init(headRev: 42, eventNo: 200, power: .on, paused: false, jobs: [])), 2)
+    let old = two.good(id), gate = Gate()
+    var undone = old, times = 0
+    (undone.state, undone.stateVersion, undone.receipt) = (.undone, 5, nil)
+    let now = undone
+    two.instead["read_job"] = { _ in
+      times += 1
+      if times == 1 { await gate.wait(); return (json(old), 200) }
+      return (json(now), 200)
+    }
+    let read = Task { try await two.station.read(id) }
+    await until { times == 1 }
+    two.world.say(.snapshot(.init(headRev: 43, eventNo: 201, power: .on, paused: false, jobs: [])), 3)
+    gate.release()
+    _ = try? await read.value
+    #expect(two.said(id) == .undone && times == 2)
+  }
+  @Test func the_entry_on_the_screen_is_read_again_when_the_book_changes() async throws {
+    let two = try Two(), (form, id) = try await two.open()
+    await until { two.station.waiting == 0 }
+    two.world.jobs[id] = two.good(id)
+    try await two.station.read(id)
+    #expect(two.said(id) == .saved && form.shown == id)
+    two.world.jobs[id]!.state = .undone
+    two.world.jobs[id]!.stateVersion = 5
+    two.world.say(.snapshot(.init(headRev: 42, eventNo: 200, power: .on, paused: false, jobs: [])), 2)
+    await until { two.said(id) == .undone }
+    #expect(two.said(id) == .undone)
+  }
+  @Test func a_result_that_comes_back_for_a_repeated_send_is_read_beside_the_present_book() async throws {
+    let two = try Two()
+    var old: JobInSnapshot?
+    two.instead["add_job"] = { call in
+      guard case .object(let body) = call.body, case .object(let job)? = body["job"], case .text(let id)? = job["id"] else { return (Data(), 400) }
+      old = two.good(id)
+      var now = old!
+      (now.state, now.stateVersion, now.receipt) = (.undone, 5, nil)
+      two.world.jobs[id] = now
+      return (json(old!), 200)
+    }
+    let (_, id) = try await two.open()
+    await until { two.said(id) == .undone }
+    #expect(old != nil && two.said(id) == .undone && !two.world.news.contains { $0.state == .saved })
+  }
+
+  // MARK: 11. Saved only with evidence that agrees
+
+  @Test func saved_is_shown_only_when_the_receipt_holds_the_words_of_this_entry() async throws {
+    let two = try Two(), (_, id) = try await two.open()
+    await until { two.station.waiting == 0 }
+    let good = two.good(id), name = good.receipt!.fields.firstIndex { $0.key == "name" }!
+    let wrong: [(String, (inout ReceiptView) -> Void)] = [
+      ("the file holds something else", { $0.fields[name].found = "MARTA" }),
+      ("the file was not read", { $0.fields[name].found = nil }),
+      ("the screen showed something else", { $0.fields[name].shown = "MARTA" }),
+      ("the words of another person", { $0.fields[name] = .init(key: "name", asked: "JOSE", shown: "JOSE", found: "JOSE", notSeenOnScreen: nil) }),
+      ("a box of this entry is not in it", { $0.fields.remove(at: name) }),
+      ("no box at all", { $0.fields = [] }),
+      ("two rows more", { $0.rowsAfter = 24 }),
+      ("no row more", { $0.rowsAfter = 22 }),
+    ]
+    var seq = 1
+    for (why, change) in wrong {
+      seq += 1
+      var job = good
+      change(&job.receipt!)
+      job.stateVersion = 3 + seq
+      two.world.snapshot(seq, [job])
+      #expect(two.said(id) != .saved, "\(why)")
+      #expect(two.world.news.last?.state != .saved && two.station.mine[0].last?.state != .saved, "\(why): also the lock screen and the list")
+    }
+    var last = good
+    last.stateVersion = 100
+    two.world.snapshot(seq + 1, [last])
+    #expect(two.said(id) == .saved, "the control")
+  }
+
+  // MARK: 13. Change it
+
+  @Test func change_it_after_a_refused_change_is_still_a_change_of_the_same_record() async throws {
+    let (world, form) = try form.form()
+    var row = Recorded.read(RecordRow.self, "shapes/record-row")
+    row.values = ["name": "MARIA", "city": "RECIFE"]
+    form.open(row)
+    form.change(form.fields.first { $0.key == "city" }!, to: "Olinda")
+    await form.save()
+    let first = try #require(form.shown)
+    form.changeIt()
+    #expect(form.shown == nil && form.row == row && form.values == ["name": "MARIA", "city": "Olinda"])
+    form.change(form.fields.first { $0.key == "city" }!, to: "Natal")
+    await form.save()
+    let entry = try #require(form.entry)
+    #expect(entry.id != first && entry.kind == .edit && entry.send == ["city": "NATAL"] && entry.row == .init(key: row.key, rowVersion: row.rowVersion, seenHash: row.hash))
+    #expect(world.station.mine.count == 2)
+  }
+
+  // MARK: 14. No digit goes away in silence
+
+  @Test func a_digit_too_many_in_a_date_is_not_dropped() {
+    #expect(dateTyped(before: "", now: "140319619", order: .dmy) == "14/03/19619")
+    #expect(dateTyped(before: "14/03/1961", now: "14/03/19619", order: .dmy) == "14/03/19619")
+    let form = Form.sccvCustomer, birthday = form.fields.first { $0.key == "birthday" }!
+    #expect(!check(birthday, form.text, "14/03/19619", Reader(order: .dmy)).problems.isEmpty)
+    #expect(check(birthday, form.text, "14/03/1961", Reader(order: .dmy)).problems.isEmpty, "the control")
+  }
+
+  // MARK: 2, 3, 6, 7. As on Android, but already right here
+
+  @Test func an_entry_from_before_a_shop_is_never_lost_or_sent_by_itself_to_a_joined_one() async throws {
+    let two = try Two()
+    let (_, id) = try await two.save()
+    try await two.station.join(invitation)
+    for _ in 0..<3 {
+      try two.world.restart()
+      await two.station.begin()
+      try await Task.sleep(for: .milliseconds(20))
+      #expect(two.sent().isEmpty && two.station.mine.map(\.id) == [id] && two.station.unasked == 1)
+    }
+  }
+  @Test func after_a_join_nothing_more_goes_to_the_shop_before() async throws {
+    let two = try Two()
+    two.instead["add_job"] = { _ in throw URLError(.timedOut) }
+    _ = try await two.open()
+    await until { !two.sent().isEmpty }
+    let old = two.station.outbox!, count = two.sent().count
+    try await two.station.join(invitation, losing: 1)
+    await two.again()
+    await old.setOnline(true)
+    await old.drain()
+    try await Task.sleep(for: .milliseconds(20))
+    #expect(two.sent().count == count)
+  }
+
+  // MARK: What the review did not list
+
+  @Test func taking_back_an_entry_is_never_tried_again_as_an_entry() async throws {
+    let two = try Two(), (form, id) = try await two.open()
+    await until { two.station.waiting == 0 }
+    two.instead["request_undo"] = { call in
+      guard case .object(let body) = call.body, case .text(let number)? = body["request_id"] else { return (Data(), 400) }
+      return (json(JobInSnapshot(id: number, kind: .undo, state: .set_aside, stateVersion: 1, queuePosition: nil, reason: nil, receipt: nil)), 200)
+    }
+    let preview = UndoPreview(previewId: newNumber(), targetJobId: id, expectedHead: 41, gone: [], laterJobs: 0, endsAt: two.world.guest.endsAt)
+    await form.undo(preview)
+    let back = try #require(form.entry)
+    #expect(back.kind == .undo)
+    await form.tryAgain()
+    try await Task.sleep(for: .milliseconds(20))
+    #expect(two.sent().map(\.id) == [id], "it would type the entry a second time")
+    form.changeIt()
+    #expect(form.shown == back.id || form.isEmpty)
+  }
+  @Test func a_second_tap_on_undo_or_keep_mine_after_a_lost_answer_uses_the_same_number() async throws {
+    let two = try Two(), (_, id) = try await two.open()
+    await until { two.station.waiting == 0 }
+    var numbers: [String] = []
+    let lost: @MainActor (FakeServer.Call) async throws -> (Data, Int) = { call in
+      if case .object(let body) = call.body, case .text(let number)? = body["request_id"] { numbers.append(number) }
+      throw URLError(.timedOut)
+    }
+    (two.instead["request_undo"], two.instead["keep_mine"]) = (lost, lost)
+    let preview = UndoPreview(previewId: newNumber(), targetJobId: id, expectedHead: 41, gone: [], laterJobs: 0, endsAt: two.world.guest.endsAt)
+    let entry = two.station.mine[0]
+    for _ in 0..<2 { _ = try? await two.station.undo(preview, of: entry) }
+    #expect(numbers.count == 2 && Set(numbers).count == 1)
+    #expect(two.station.mine.contains { $0.id == numbers[0] }, "it is written down before it is asked for")
+    numbers = []
+    var row = Recorded.read(RecordRow.self, "shapes/record-row")
+    row.formId = entry.formId
+    let rows = [row]
+    two.instead["find_records"] = { _ in (json(rows), 200) }
+    var change = entry
+    (change.kind, change.row) = (.edit, .init(key: row.key, rowVersion: 1, seenHash: row.hash))
+    for _ in 0..<2 { _ = try? await two.station.keepMine(change) }
+    #expect(numbers.count == 2 && Set(numbers).count == 1)
+  }
+  @Test func a_change_of_a_record_never_goes_to_another_shop() async throws {
+    let two = try Two()
+    try await two.station.openGuestShop()
+    two.world.snapshot()
+    let form = FormModel(two.station, reader: Reader(order: .dmy))
+    var row = Recorded.read(RecordRow.self, "shapes/record-row")
+    row.values = ["name": "MARIA", "city": "RECIFE"]
+    form.open(row)
+    form.change(form.fields.first { $0.key == "city" }!, to: "Olinda")
+    try await two.station.join(invitation)
+    await form.save()
+    try await Task.sleep(for: .milliseconds(20))
+    #expect(two.sent().isEmpty)
+  }
+  @Test func a_change_of_a_record_does_not_wait_for_another_shop_when_its_own_is_over() async throws {
+    let two = try Two()
+    try await two.station.openGuestShop()
+    two.world.snapshot()
+    let form = FormModel(two.station, reader: Reader(order: .dmy))
+    var row = Recorded.read(RecordRow.self, "shapes/record-row")
+    row.values = ["name": "MARIA", "city": "RECIFE"]
+    form.open(row)
+    form.change(form.fields.first { $0.key == "city" }!, to: "Olinda")
+    let usual = two.world.server.answer
+    two.world.server.answer = { _ in (Data(), 404) }
+    two.world.sockets.last!.onClose?()
+    await two.world.timers.all.last { !$0.cancelled && $0.seconds == 0.5 }!.run()
+    #expect(two.station.link == .ended)
+    await form.save()
+    #expect(form.trouble == .failed && form.shown == nil && form.values["city"] == "Olinda" && two.station.mine.isEmpty)
+    two.world.server.answer = usual
+    two.world.guest.shopId = two.other.shopId
+    await form.openShop()
+    #expect(two.station.shop?.shopId == two.other.shopId && form.row == nil && form.isEmpty && two.sent().isEmpty)
+  }
+  @Test func a_number_or_a_time_that_not_every_side_can_read_is_refused() throws {
+    let line = String(decoding: json(Recorded.event("box-started")), as: UTF8.self)
+    func takes(seq: String) -> Bool {
+      let text = line.replacing(/"seq":[0-9]+/, with: "\"seq\":" + seq)
+      return (try? Contract.read(LiveEvent.self, from: Data(text.utf8))) != nil
+    }
+    for number in ["1", "4.0", "4e2", "9007199254740991"] { #expect(takes(seq: number), "\(number)") }
+    for number in ["-1", "4.5", "9007199254740992", "9223372036854775807", "9223372036854775808", "1e30", "1e999999999"] { #expect(!takes(seq: number), "\(number)") }
+    for time in ["2027-01-08T20:15:00Z", "2027-01-08T20:15:00.5Z", "2027-01-08T20:15:00.123Z", "2027-01-08T20:15:00.123456Z", "2028-02-29T23:59:59.123456789Z"] { #expect(moment(time) != nil, "\(time)") }
+    for time in ["2027-01-08T20:15Z", "2027-01-08T20:15:00.0123456789Z", "2027-02-29T20:15:00Z", "2027-13-08T20:15:00Z", "2027-01-08T24:00:00Z", "2027-01-08T20:60:00Z", "2027-01-08T20:15:60Z",
+                 "2027-01-08T20:15:00", "2027-01-08T20:15:00+00:00", "2027-01-08t20:15:00z", "2027-01-08 20:15:00Z", " 2027-01-08T20:15:00Z", "2027-1-8T20:15:00Z", "+12027-01-08T20:15:00Z", "2027-01-08T20:15:00.Z", "2027-01-08T20:15:00,5Z", ""] {
+      #expect(moment(time) == nil, "\(time)")
+    }
+  }
+  @Test func a_place_in_the_line_near_the_largest_number_is_refused_and_does_not_crash() throws {
+    var job = try #require(Recorded.snapshot.shot.jobs.first { $0.state == .waiting })
+    job.queuePosition = 9_007_199_254_740_992
+    #expect(throws: (any Error).self) { try cloudAnswer(json(job), id: job.id) }
+  }
+  @Test func an_answer_over_one_megabyte_is_thrown_away_unread_and_says_nothing_about_the_entry() async throws {
+    let two = try Two(), long = Data(repeating: 32, count: 2_000_000) + Data("null".utf8)
+    #expect(throws: (any Error).self) { try Backend.body(long, 200) }
+    var times = 0
+    two.instead["add_job"] = { _ in times += 1; return (long, 400) }
+    let (_, id) = try await two.open()
+    await until { two.world.server.paths.contains("read_job") }
+    #expect(two.station.failed.isEmpty && two.said(id) != .dropped)
+    let before = two.station.page
+    two.world.sockets.last!.onMessage?(String(repeating: " ", count: 2_000_000) + String(decoding: json(LiveEvent(shopId: two.world.guest.shopId, fence: 7, seq: 2, body: .snapshot(.init(headRev: 41, eventNo: 300, power: .on, paused: false, jobs: [])))), as: UTF8.self))
+    #expect(two.station.page == before)
+  }
+
+  @Test func an_entry_that_did_not_reach_the_shop_stays_in_the_list_however_many_come_after() async throws {
+    let two = try Two()
+    try await two.station.openGuestShop()
+    two.world.snapshot()
+    await two.station.setOffline(true)
+    for n in 0..<45 { two.world.timers.now += 1; _ = try await two.save("Maria \(n)") }
+    #expect(two.station.waiting == 45 && two.station.mine.count == 45)
+    let refused = try Storage(nil), entry = two.station.mine[0]
+    try await refused.keep(entry, life: 0)
+    try await refused.enqueue(CloudJob(Job(id: entry.id, deviceId: newNumber(), shopId: two.world.guest.shopId, placeVersion: 1, place: .cloud, ask: .add(.init(formId: entry.formId, formVersion: 1, values: entry.send)))), life: 0)
+    let place = try #require(try await refused.first(shop: two.world.guest.shopId)).place
+    try await refused.fail(place, id: entry.id, reason: "23505")
+    for n in 1...60 { try await refused.remember(Entry(id: "e\(n)", formId: "f", formVersion: 1, values: [:], send: [:], at: entry.at + Double(n)), life: 0) }
+    #expect(try await refused.mine().contains { $0.id == entry.id })
+  }
+  @Test func an_entry_that_is_saved_is_not_said_to_wait_while_another_one_waits() async throws {
+    let two = try Two(), (_, id) = try await two.open()
+    await until { two.station.waiting == 0 }
+    two.world.snapshot(2, [two.good(id)])
+    #expect(two.said(id) == .saved)
+    await until { (try? await two.station.storage.mine().first?.last?.state) == .saved }
+    await two.station.setOffline(true)
+    let (_, other) = try await two.save("Jose")
+    try two.world.restart()
+    await two.station.setOffline(true)
+    await two.station.begin()
+    #expect(two.said(other) == .waiting_on_phone && two.said(id) != .waiting_on_phone && two.station.said(id).known?.state == .saved)
+  }
+  @Test func when_the_shop_ends_what_went_out_is_unknown_and_what_never_went_out_was_not_typed() async throws {
+    let two = try Two()
+    two.instead["add_job"] = { _ in throw URLError(.timedOut) }
+    let (_, first) = try await two.open()
+    await until { !two.sent().isEmpty }
+    let (_, second) = try await two.save("Jose")
+    two.world.server.answer = { _ in (Data(), 404) }
+    two.world.sockets.last!.onClose?()
+    await two.world.timers.all.last { !$0.cancelled && $0.seconds == 0.5 }!.run()
+    await until { two.said(first) == .unsure }
+    #expect(two.station.link == .ended && two.said(first) == .unsure && !two.station.said(first).asks && two.said(second) != .unsure && two.said(second) != .saved)
+  }
+  @Test func try_again_after_could_not_tell_asks_with_the_same_number() async throws {
+    let two = try Two(), (form, id) = try await two.open()
+    await until { two.station.waiting == 0 }
+    let good = two.good(id)
+    var bad = good
+    bad.receipt!.fields[0].found = "SOMETHING ELSE"
+    bad.stateVersion = 3
+    two.world.snapshot(2, [bad])
+    #expect(two.said(id) == .unsure && two.station.said(id).asks)
+    two.world.jobs[id] = good
+    await form.ask()
+    #expect(two.said(id) == .saved && two.sent().count == 1 && form.shown == id && two.station.mine.count == 1)
+  }
+  @Test func a_clear_no_to_an_undo_leaves_nothing_behind() async throws {
+    let two = try Two(), (_, id) = try await two.open()
+    await until { two.station.waiting == 0 }
+    two.instead["request_undo"] = { _ in (Data("{\"code\":\"P0001\"}".utf8), 409) }
+    let preview = UndoPreview(previewId: newNumber(), targetJobId: id, expectedHead: 41, gone: [], laterJobs: 0, endsAt: two.world.guest.endsAt)
+    await #expect(throws: ServerError.self) { try await two.station.undo(preview, of: two.station.mine[0]) }
+    #expect(two.station.mine.map(\.id) == [id])
+  }
+  @Test(arguments: [401, 403, 404, 410]) func delete_everything_works_when_the_shop_is_over(_ status: Int) async throws {
+    let two = try Two()
+    _ = try await two.open("PRIVATE NAME")
+    two.instead["end_guest_session"] = { _ in (Data("{}".utf8), status) }
+    try await two.station.deleteEverything()
+    #expect(two.station.mine.isEmpty && two.station.shop == nil && !two.world.onDisk("PRIVATE NAME"))
+  }
+  @Test(arguments: ["the end of the shop", "the line", "an entry", "no key"]) func delete_everything_works_whatever_is_stored(_ what: String) async throws {
+    let two = try Two()
+    _ = try await two.open("PRIVATE NAME")
+    await two.station.setOffline(true)
+    _ = try await two.save("PRIVATE NAME")
+    switch what {
+    case "the end of the shop": two.world.drawer.shop!.shop.endsAt = "2027-01-08T20:15Z"
+    case "the line": try await two.station.storage.damage(shop: two.world.guest.shopId, body: Data("PRIVATE NAME {".utf8))
+    case "an entry": try await two.station.storage.damage(entry: Data("PRIVATE NAME {".utf8), shop: two.world.guest.shopId)
+    default: two.world.drawer.shop = nil
+    }
+    try two.world.restart()
+    await two.station.begin()
+    if what == "the end of the shop" { #expect(two.station.link == .ended) }
+    try await two.station.deleteEverything()
+    #expect(two.station.mine.isEmpty && two.station.shop == nil && two.station.waiting == 0 && !two.world.onDisk("PRIVATE NAME"))
+  }
+
+  // MARK: Stopped after every write
+
+  /// A phone that can die after each write: a copy of its disk and of its key from every one of those moments.
+  final class Stops: @unchecked Sendable {
+    let folder: URL, lock = NSLock()
+    var shop: KeptShop?, copies: [(folder: URL, shop: KeptShop?)] = []
+    init(_ folder: URL) { self.folder = folder }
+    func copy() {
+      lock.withLock {
+        let next = folder.deletingLastPathComponent().appending(path: folder.lastPathComponent + "-\(copies.count)")
+        try? FileManager.default.copyItem(at: folder, to: next)
+        copies.append((next, shop))
+      }
+    }
+  }
+  final class Watched: ShopKeeping {
+    let stops: Stops
+    init(_ stops: Stops) { self.stops = stops }
+    func read() -> KeptShop? { stops.lock.withLock { stops.shop } }
+    func write(_ shop: KeptShop?) { stops.lock.withLock { stops.shop = shop }; stops.copy() }
+  }
+  enum Way: String, CaseIterable { case save_in_my_own_shop, save_with_a_lost_answer, save_then_join, join_then_yes, join_and_lose_what_waits }
+
+  @Test(arguments: Way.allCases) func stopped_after_any_write_nothing_is_lost_doubled_or_sent_elsewhere(_ way: Way) async throws {
+    let two = try Two(), world = two.world, stops = Stops(world.folder)
+    func start(_ folder: URL, _ keeper: any ShopKeeping) throws -> Station {
+      Station(storage: try Storage(folder.appending(path: "line.db")), backend: Backend(BackendTests.there, later: world.timers.later, send: world.server.send), keeper: keeper,
+              device: Device(folder.appending(path: "device")), clock: world.timers.clock, connect: { world.sockets.append(FakeSocket($0)); return world.sockets.last! })
+    }
+    world.station = try start(world.folder, Watched(stops))
+    await two.station.storage.onWrite { stops.copy() }
+    let mine = world.guest.shopId, other = two.other.shopId
+    var lost = way == .save_with_a_lost_answer
+    let usual = world.server.answer
+    world.server.answer = { call in
+      let answer = try await usual(call)
+      // The shop has it, and the phone does not hear so.
+      if call.path == "add_job", lost { lost = false; throw URLError(.timedOut) }
+      return answer
+    }
+    let id: String
+    switch way {
+    case .save_in_my_own_shop, .save_with_a_lost_answer:
+      try await two.station.openGuestShop()
+      id = try await two.save().1
+      await until { !two.sent().isEmpty }
+      await two.again()
+      await until { two.station.waiting == 0 }
+    case .save_then_join, .join_then_yes:
+      id = try await two.save().1
+      try await two.station.join(invitation)
+      if way == .join_then_yes {
+        try await two.station.sendUnasked()
+        await until { two.station.waiting == 0 }
+      }
+    case .join_and_lose_what_waits:
+      try await two.station.openGuestShop()
+      await two.station.setOffline(true)
+      id = try await two.save().1
+      try await two.station.join(invitation, losing: 1)
+      await two.station.setOffline(false)
+    }
+    try await Task.sleep(for: .milliseconds(20))
+    let copies = stops.lock.withLock { stops.copies }
+    #expect(copies.count >= 3, "the control: this way really writes")
+    var kept = 0
+    for (n, copy) in copies.enumerated() {
+      let before = two.sent().count, drawer = Drawer()
+      drawer.shop = copy.shop
+      let station = try start(copy.folder, drawer)
+      await station.begin()
+      if station.shop == nil, way != .join_and_lose_what_waits, way != .save_then_join, way != .join_then_yes { try await station.openGuestShop() }
+      await until { station.waiting == station.unasked || station.shop == nil }
+      try await Task.sleep(for: .milliseconds(5))
+      let sent = two.sent().dropFirst(before)
+      let has = station.mine.contains { $0.id == id }
+      kept += has ? 1 : 0
+      switch way {
+      case .save_in_my_own_shop, .save_with_a_lost_answer:
+        #expect(sent.allSatisfy { $0.shop == mine }, "stop \(n)")
+        if has { #expect(world.jobs[id] != nil && station.waiting == 0, "stop \(n): it is in the shop once") }
+      case .save_then_join:
+        #expect(sent.isEmpty && (has || n == 0), "stop \(n)")
+      case .join_then_yes:
+        #expect(sent.allSatisfy { $0.shop == other } && has, "stop \(n)")
+      case .join_and_lose_what_waits:
+        #expect(sent.allSatisfy { $0.shop == mine }, "stop \(n)")
+      }
+      station.outbox?.close()
+    }
+    #expect(kept > 0)
+    // One number, and never two shops or two bodies. A copy from before the first entry makes its own number for the phone.
+    let bodies = world.server.calls.filter { $0.path == "add_job" }.compactMap { call -> JSON? in 
+      guard case .object(let body) = call.body, case .object(var job)? = body["job"] else { return nil }
+      job["deviceId"] = nil
+      return .object(job)
+    }
+    for body in bodies { #expect(body == bodies[0]) }
+  }
+}

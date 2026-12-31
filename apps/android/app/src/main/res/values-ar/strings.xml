@@ -15,15 +15,14 @@
     <string name="boxesMatch">تطابق %1$s من %2$s خانات</string>
     <string name="buttonAnother">إضافة آخر</string>
     <string name="buttonChange">تعديل</string>
-    <string name="buttonChecks">عرض 4 فحوص</string>
     <string name="buttonDelete">حذف</string>
     <string name="buttonFill">املأ الخانات</string>
-    <string name="buttonHide">إخفاء الفحوص</string>
     <string name="buttonJoin">انضمام</string>
     <string name="buttonKeep">إبقاؤه</string>
     <string name="buttonMine">اعتماد نسختي</string>
     <string name="buttonMissing">غير موجود</string>
     <string name="buttonMore">المزيد</string>
+    <string name="buttonNewShop">ضعه في المتجر الجديد</string>
     <string name="buttonOmit">تخطي</string>
     <string name="buttonPaste">لصق الرسالة</string>
     <string name="buttonReload">تحميل من جديد</string>
@@ -36,7 +35,6 @@
     <string name="cameraOff">لا يمكن لهذا التطبيق استخدام الكاميرا.</string>
     <string name="capitals">لا يعرف %1$s إلا الأحرف الكبيرة.</string>
     <string name="century">راجع السنة كاملة.</string>
-    <string name="checkAgain">ما زال موجودًا بعد إعادة الفتح</string>
     <string name="checkFile">تطابق في الملف (%1$s/%2$s)</string>
     <string name="checkRows">عدد الصفوف مطابق</string>
     <string name="checkScreen">تطابق على الشاشة (%1$s/%2$s)</string>
@@ -130,6 +128,7 @@
         <item quantity="other">قبلك %1$s طلب</item>
     </plurals>
     <string name="read_back">تمت القراءة من الشاشة</string>
+    <string name="receipt">إيصال</string>
     <string name="refreshing">فحص من جديد</string>
     <string name="refused">رفض البرنامج القديم الإدخال (⁨The old program said no⁩)</string>
     <string name="required">يرجى ملء %1$s.</string>
@@ -161,7 +160,6 @@
         <item quantity="many">%1$s صفًا قديمًا دون تغيير.</item>
         <item quantity="other">%1$s صف قديم دون تغيير.</item>
     </plurals>
-    <string name="uncounted">لم تُعدّ الصفوف</string>
     <string name="undo">تم التراجع عن الإدخال.</string>
     <string name="undoAsk">هل تريد التراجع عن هذا الإدخال؟</string>
     <plurals name="undoLater" tools:ignore="ImpliedQuantity,MissingQuantity">

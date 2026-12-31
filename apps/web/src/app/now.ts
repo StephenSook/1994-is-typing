@@ -1,6 +1,6 @@
 // Everything the page knows about the old computer, in one place. line.ts writes it, the page only reads it.
-import type { CutStatus, Form, JobInSnapshot, Key, RecordRow, UndoPreview } from '@1994/contract';
-import type { Phone } from '../phone/says';
+import type { CutStatus, Form, JobInSnapshot, Key, ReceiptView, RecordRow, UndoPreview } from '@1994/contract';
+import { agrees, isFor, type Phone } from '../phone/says';
 import type { Page } from '../phone/store';
 import type { Mine } from '../session';
 
@@ -16,7 +16,7 @@ export interface Now {
   /** Answers of the database about jobs that the machine did not speak about yet. */
   answers: ReadonlyMap<string, JobInSnapshot>;
   phone: Phone;
-  /** Entries that the shop refused to take at all, with its code. They were never typed. */
+  /** Entries that the shop refused to take at all, with its code. They were never typed. UNKNOWN: nobody could tell. */
   failed: ReadonlyMap<string, string>;
   /** Entries that are only on this phone. */
   waiting: number;
@@ -24,6 +24,8 @@ export interface Now {
   mine: readonly Mine[];
   /** When the old computer was first asked for, while there is no picture yet. */
   askedAt?: number;
+  /** Asked for, and nobody has said a word since then. */
+  quietFrom?: number;
   /** False when this page may not see the old screen. */
   sees: boolean;
   /** The letters that stand in the box being typed now, read from the old screen. */
@@ -61,6 +63,8 @@ export interface Line {
   look(): void;
   /** Reads one job from the database, for an entry that the machine did not list. */
   read(jobId: string): Promise<void>;
+  /** Asks again what became of an entry, with the same number. */
+  ask(jobId: string): Promise<void>;
   /** The shop's files as they are now, name and bytes. Only the practice copy can give them so far. */
   files?(): [name: string, bytes: Uint8Array][];
   /** Starts again after "busy", "closed" or the end of the shop. */
@@ -92,14 +96,34 @@ export type NowStore = ReturnType<typeof openNow>;
 
 const SETTLED = new Set(['saved', 'refused', 'conflict', 'unsure', 'set_aside', 'undone', 'dropped']);
 
-/** One job as we know it now. What the machine says goes before what the database once answered. */
-export const jobOf = (now: Now, id: string): JobInSnapshot | undefined => now.page?.jobs.get(id) ?? now.answers.get(id);
+/** Does this answer of the database say more than the machine did? The page keeps the version of a job also when it is no longer in the list. */
+const newer = ({ jobs, omitted }: Page, { id, stateVersion }: JobInSnapshot) => stateVersion > (jobs.get(id)?.stateVersion ?? (omitted.get(id) ?? 0) - 1);
+/** One job as we know it now, from the one of the two that is newer. */
+export function jobOf({ page, answers }: Pick<Now, 'page' | 'answers'>, id: string): JobInSnapshot | undefined {
+  const answer = answers.get(id);
+  return answer && (!page || newer(page, answer)) ? answer : page?.jobs.get(id);
+}
 export const settled = (job: JobInSnapshot | undefined) => !!job && SETTLED.has(job.state);
 
-/** The page with the database's own answers put in, for a job that the machine has not spoken about. */
+/** The page with the database's own answers put in, where they are newer. */
 export function withAnswers(page: Page, answers: Now['answers']): Page {
-  const missing = [...answers].filter(([id]) => !page.jobs.has(id));
-  return missing.length ? { ...page, jobs: new Map([...page.jobs, ...missing]) } : page;
+  const more = [...answers].filter(([, answer]) => newer(page, answer));
+  return more.length ? { ...page, jobs: new Map([...page.jobs, ...more]) } : page;
+}
+
+/**
+ * What may be said of an entry that the machine calls saved. The phone, the desk and the room all ask this one rule, so none of them says more
+ * than another: 'unsure' when the receipt speaks against it, and nothing while the receipt is not there or belongs to something else.
+ */
+export function provenBy({ mine, phone, page }: Pick<Now, 'mine' | 'phone' | 'page'>, { id, kind, receipt }: JobInSnapshot): ReceiptView | 'unsure' | undefined {
+  if (!page || receipt?.jobId !== id || receipt.kind !== kind || receipt.place !== phone.mode || receipt.rev > page.headRev) return undefined;
+  const entry = mine.find((m) => m.id === id);
+  return agrees(receipt) && (!entry || isFor(receipt, entry.send)) ? receipt : 'unsure';
+}
+/** The receipt that stands behind Saved, or none. */
+export function savedBy(now: Pick<Now, 'mine' | 'phone' | 'page'>, job: JobInSnapshot | undefined): ReceiptView | undefined {
+  const proof = job?.state === 'saved' ? provenBy(now, job) : undefined;
+  return proof === 'unsure' ? undefined : proof;
 }
 
 type Phases = Page['boxes'] extends ReadonlyMap<string, infer P> ? P : never;
@@ -109,9 +133,12 @@ const NOTHING: Phases = new Map();
 export function phasesOf(now: Now, id: string): Phases {
   const live = now.page?.boxes.get(id) ?? NOTHING;
   const job = jobOf(now, id);
-  if (job?.state !== 'saved' || !job.receipt) return live;
+  // Nobody could tell what is in the file, so no box has a tick.
+  if (job?.state === 'unsure' || (job?.state === 'saved' && provenBy(now, job) === 'unsure')) return new Map([...live].filter(([, phase]) => phase !== 'matched'));
+  const receipt = savedBy(now, job);
+  if (!receipt) return live;
   const all = new Map(live);
-  for (const { key, asked, found } of job.receipt.fields) if (asked !== undefined && found === asked && live.get(key) !== 'changed') all.set(key, 'matched');
+  for (const { key, asked, found } of receipt.fields) if (asked !== undefined && found === asked && live.get(key) !== 'changed') all.set(key, 'matched');
   return all;
 }
 

@@ -116,7 +116,7 @@ final class ContractServer: @unchecked Sendable {
   private static func shown(_ job: Object) -> Object { job.filter { ["id", "kind", "state", "stateVersion", "queuePosition", "reason", "receipt"].contains($0.key) } }
   private func receipt(_ job: Object) -> Object {
     let values = job["values"] as? [String: String] ?? [:], adds = job["kind"] as? String == "add"
-    let fields = Self.boxes.compactMap { box in values[box.0].map { ["key": box.0, "asked": $0, "shown": Self.masked($0, box.3), "found": $0] } }
+    let fields = Self.boxes.compactMap { box in values[box.0].map { ["key": box.0, "asked": $0, "shown": Self.masked($0, box.3), "found": $0] } } + (values["group"].map { [["key": "group", "asked": $0, "shown": $0, "found": $0]] } ?? [])
     return ["jobId": job["id"]!, "kind": job["kind"]!, "rev": 42, "device": "phone", "file": "CVBCLIEN.DBF", "rowsBefore": 22, "rowsAfter": adds ? 23 : 22, "ms": 7420, "fields": fields, "hidden": false, "place": "cloud"]
   }
   private func snapshot() {

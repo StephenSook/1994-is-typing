@@ -7,6 +7,7 @@ import { Motion, type Clockwork } from './motion.ts';
 import { Moves, dialsFor, type Dials } from './moves.ts';
 import { PLACES } from './places.ts';
 import type { SceneStage } from './scene.ts';
+import { SLOW_FRAME, SpeedWatch, drawsWithoutChip, tooSlow } from './speed.ts';
 import { AT_REST, type RoomListener, type RoomState } from './state.ts';
 import { StillStage, partOf, wants3d, type Pictures } from './still.ts';
 
@@ -43,8 +44,9 @@ export interface RoomStats {
 }
 
 const LESS_MOTION = 'the visitor asked for less movement';
-const SLOW_FRAME = 24;
-const SLOW_FRAMES = 45;
+const TOO_SLOW = 'this computer draws 3D too slowly';
+/** The first pictures are tried out behind the still one, and not for longer than this. */
+const TRY = 1000;
 const quiet = (run: () => void) => {
   const soon = () => ('requestIdleCallback' in window ? requestIdleCallback(run, { timeout: 4000 }) : setTimeout(run, 600));
   if (document.readyState === 'complete') soon(); else window.addEventListener('load', soon, { once: true });
@@ -67,8 +69,7 @@ export class Room {
   private size = { width: 0, height: 0 };
   private dots = 1;
   private draws = 0;
-  private slow = 0;
-  private lastFrame = 0;
+  private readonly speed = new SpeedWatch();
   private lastView = 0;
   private readyAfter: number | null = null;
   private why: string | null = null;
@@ -157,6 +158,10 @@ export class Room {
     read();
     calm?.addEventListener('change', change);
     this.off.push(() => calm?.removeEventListener('change', change));
+    // A tab behind others gets no frames. That says nothing about the computer.
+    const looked = () => this.speed.again();
+    document.addEventListener('visibilitychange', looked);
+    this.off.push(() => document.removeEventListener('visibilitychange', looked));
     if (typeof ResizeObserver === 'function') {
       const watch = new ResizeObserver(() => this.resize());
       watch.observe(this.root);
@@ -198,6 +203,11 @@ export class Room {
     const saves = (navigator as { connection?: { saveData?: boolean } }).connection?.saveData;
     const why = this.motion.still ? LESS_MOTION : !wants3d(this.size.width) ? 'the window is narrow' : saves ? 'the visitor saves data' : null;
     if (why) return this.stay(why);
+    if (!this.options.evenIfSlow) {
+      // Before the large files are asked for.
+      if (!tooSlow.get() && drawsWithoutChip()) tooSlow.remember();
+      if (tooSlow.get()) return this.stay(TOO_SLOW);
+    }
     this.opening = true;
     const start = performance.now();
     const canvas = document.createElement('canvas');
@@ -206,11 +216,19 @@ export class Room {
     try {
       const scene = await (this.options.open ?? this.open)(canvas);
       if (this.gone || this.motion.still || !wants3d(this.size.width)) { scene.dispose(); return; }
+      this.dots = Math.min(2, window.devicePixelRatio || 1);
+      if (!this.options.evenIfSlow && !(await this.fastEnough(scene))) {
+        scene.dispose();
+        if (this.gone) return;
+        tooSlow.remember();
+        return this.stay(TOO_SLOW);
+      }
+      if (this.gone || this.motion.still || !wants3d(this.size.width)) { scene.dispose(); return; }
       this.scene = scene;
       this.canvas = canvas;
       this.flat.root.before(canvas);
       canvas.addEventListener('webglcontextlost', () => this.dropScene('the browser took the graphics away'));
-      this.dots = Math.min(2, window.devicePixelRatio || 1);
+      // The window may have another size by now.
       scene.resize(this.places().frame, this.dots);
       if (this.now.printed.length) scene.receipt(this.now.printed);
       this.draw();
@@ -224,6 +242,29 @@ export class Room {
       this.opening = false;
     }
   }
+
+  /** Draws where nobody sees it yet, and waits for the graphics without holding up the page. The first try is small, so even the slowest computer is soon done with it. */
+  private async fastEnough(scene: SceneStage): Promise<boolean> {
+    const end = this.clock() + TRY;
+    const fast = async (dots: number) => {
+      scene.resize(this.places().frame, dots);
+      // The first picture of a size also builds what the next ones use, so the second one counts.
+      for (const counts of [false, true]) {
+        const left = end - this.clock();
+        if (left <= 0) return false;
+        const took = await scene.cost(this.dials, left);
+        if (counts) return took <= SLOW_FRAME;
+      }
+      return false;
+    };
+    if (!(await fast(0.25))) return false;
+    if (await fast(this.dots)) return true;
+    if (this.dots === 1) return false;
+    this.dots = 1;
+    return fast(1);
+  }
+
+  private clock(): number { return (this.options.clock ?? performance).now(); }
 
   /** The still picture is the room from now on. It can do everything, only flat. */
   private stay(why: string): void {
@@ -271,16 +312,14 @@ export class Room {
 
   /** Too slow for this machine: first fewer dots, then the still picture. */
   private watchSpeed(): void {
-    const now = performance.now();
-    const took = now - this.lastFrame;
-    this.lastFrame = now;
-    if (!this.motion.moving || took > 400) return;
-    this.slow = took > SLOW_FRAME ? this.slow + 1 : Math.max(0, this.slow - 1);
-    if (this.slow < SLOW_FRAMES || this.options.evenIfSlow) return;
-    this.slow = 0;
-    if (this.dots > 1) {
+    const found = this.speed.picture(this.clock(), this.motion.moving);
+    if (found === 'fine' || this.options.evenIfSlow) return;
+    if (found === 'slow' && this.dots > 1) {
       this.dots = 1;
       this.scene?.resize(this.places().frame, 1);
-    } else this.dropScene('this computer draws 3D too slowly');
+      return;
+    }
+    tooSlow.remember();
+    this.dropScene(TOO_SLOW);
   }
 }

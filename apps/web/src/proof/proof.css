@@ -156,3 +156,45 @@ footer { margin-top: 5.5rem; max-width: var(--measure); color: var(--ink-soft); 
   article, figure, tr, li { break-inside: avoid; }
   mark, .held li span, .again code, thead th { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 }
+
+.fold { max-width: var(--measure); margin-top: 4rem; overflow-wrap: anywhere; }
+.fold h2 { margin-bottom: var(--s-5); }
+.fold ul { padding-left: 1.2em; }
+.fold dt { font-weight: var(--weight-strong); margin-top: var(--s-4); }
+/* What was corrected, and what each program did: short pieces with air between them. */
+.fold h3 { margin-bottom: var(--s-1); font-size: 1.0625rem; line-height: 1.45; }
+.fold h4 { margin: var(--s-3) 0 var(--s-1); color: var(--ink-soft); font-size: var(--size-label); font-weight: var(--weight-strong); }
+.fold .rows { list-style: none; padding: 0; }
+.fold .rows > * { margin-top: var(--s-5); max-width: none; }
+.fold .rows li + li { margin-top: var(--s-2); }
+.fold ul.rows > li + li { margin-top: var(--s-5); }
+.fold ul.rows p { display: grid; grid-template-columns: 4rem minmax(0, 1fr); margin-top: var(--s-1); }
+.fold ul.rows p:not(:last-child) { text-wrap: pretty; }
+.fold ul.rows p.src { display: block; padding-left: 4rem; }
+.fold ul.rows b { color: var(--ink-soft); font-weight: var(--weight-body); }
+.fold .rows p:nth-of-type(1) q { color: var(--ink-soft); }
+.fold q { quotes: '"' '"'; }
+.src a { white-space: nowrap; }
+.src { color: var(--ink-soft); font-size: var(--size-label); font-weight: var(--weight-body); }
+.fold [data-price] { color: var(--ink-soft); font-size: var(--size-label); }
+@media screen and (max-width: 40rem) {
+  .fold { margin-top: var(--s-4); border-top: 1px solid var(--line); }
+  .fold h2 { display: none; }
+  .fold summary { color: var(--ink); font-size: 1.25rem; font-weight: var(--weight-strong); }
+  .fold td { grid-template-columns: 36% minmax(0, 1fr); gap: var(--s-2); }
+}
+
+.fold iframe { display: block; width: 100%; height: 19rem; border: none; margin-top: var(--s-4); }
+@media print, (scripting: none) { .fold iframe { display: none; } }
+.tool { padding: var(--s-2); font-size: 1rem; }
+.tool label { display: grid; grid-template-columns: minmax(0, 1fr) 7rem; gap: var(--s-2); align-items: center; }
+.tool label + label { margin-top: var(--s-2); }
+.tool input { min-width: 0; font: inherit; background: var(--head); color: inherit; padding: var(--s-2); border: 1px solid var(--line); }
+.tool input:focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
+.tool output { display: block; margin-top: var(--s-3); font-weight: var(--weight-strong); overflow-wrap: anywhere; }
+
+.drop { border: 1px dashed var(--line); padding: var(--s-3); }
+.drop label { grid-template-columns: 3.5rem minmax(0, 1fr); margin-top: var(--s-2); }
+.drop input { width: 100%; }
+.drop button { border: 0; padding: var(--s-2) 0; font: inherit; color: inherit; background: none; text-decoration: underline; cursor: pointer; }
+@media (max-width: 40rem) { .fold iframe { height: 24rem; } }

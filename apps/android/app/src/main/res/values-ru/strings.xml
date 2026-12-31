@@ -13,15 +13,14 @@
     <string name="boxesMatch">Совпадает полей: %1$s из %2$s</string>
     <string name="buttonAnother">Добавить ещё</string>
     <string name="buttonChange">Изменить</string>
-    <string name="buttonChecks">Все 4 проверки</string>
     <string name="buttonDelete">Удалить</string>
     <string name="buttonFill">Заполнить поля</string>
-    <string name="buttonHide">Скрыть проверки</string>
     <string name="buttonJoin">Войти</string>
     <string name="buttonKeep">Оставить</string>
     <string name="buttonMine">Мой вариант</string>
     <string name="buttonMissing">Нет</string>
     <string name="buttonMore">Ещё</string>
+    <string name="buttonNewShop">Добавить в новый магазин</string>
     <string name="buttonOmit">Пропустить</string>
     <string name="buttonPaste">Вставить текст</string>
     <string name="buttonReload">Загрузить снова</string>
@@ -34,7 +33,6 @@
     <string name="cameraOff">Приложению нельзя пользоваться камерой.</string>
     <string name="capitals">%1$s знает только заглавные.</string>
     <string name="century">Проверьте год целиком.</string>
-    <string name="checkAgain">При повторном открытии на месте</string>
     <string name="checkFile">Совпадает в файле (%1$s/%2$s)</string>
     <string name="checkRows">Число строк совпадает</string>
     <string name="checkScreen">Совпадает на экране (%1$s/%2$s)</string>
@@ -126,6 +124,7 @@
         <item quantity="other">Впереди %1$s записи</item>
     </plurals>
     <string name="read_back">Прочитано с экрана</string>
+    <string name="receipt">Квитанция</string>
     <string name="refreshing">Проверяем ещё раз</string>
     <string name="refused">Старая программа отказала (⁨The old program said no⁩)</string>
     <string name="required">Заполните поле %1$s.</string>
@@ -155,7 +154,6 @@
         <item quantity="many">%1$s старых строк без изменений.</item>
         <item quantity="other">%1$s старой строки без изменений.</item>
     </plurals>
-    <string name="uncounted">Строки не подсчитаны</string>
     <string name="undo">Запись отменена.</string>
     <string name="undoAsk">Отменить эту запись?</string>
     <plurals name="undoLater" tools:ignore="ImpliedQuantity,MissingQuantity">

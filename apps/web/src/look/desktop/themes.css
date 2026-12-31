@@ -1,0 +1,38 @@
+/*
+ * Colours for the desktop around the old program. The program's own colours are never touched.
+ * The pattern of each desk is something flat from a shop: a wall board, account paper, carbon copies, a drawing, the lamp at night.
+ * --soft is the second ink, for lines of less weight, still 4.5 to 1 on paper. --head is the head of a table. --focus shows on paper and on the desk.
+ * The cat is black, so on a black desk only the lamp shows it. They are here and not in a script, so a chosen desk has its colours from the first moment.
+ */
+.desk {
+  --paper: #fdfdfa; --ink: #12263f; --soft: #4a5a6d; --head: #e4efed; --desk: #86b8b3; --focus: #0b3fae; --pic-ink: #12263f; --pic-paper: #fdfdfa;
+  --pattern: radial-gradient(circle at 50% 50%, #75aaa5 0 2px, transparent 2.5px) 0 0 / 20px 20px;
+}
+.desk[data-colours='ledger'] {
+  --paper: #fffffb; --ink: #1c3a29; --soft: #4b6353; --head: #e3f0e1; --desk: #cfe3cd; --focus: #0b3fae; --pic-ink: #1c3a29; --pic-paper: #fffffb;
+  --pattern: repeating-linear-gradient(#cfe3cd 0 24px, #e6f1e2 24px 48px);
+}
+.desk[data-colours='carbon'] {
+  --paper: #fff8f8; --ink: #3d2347; --soft: #6c4f75; --head: #fbe3e8; --desk: #e9b7c3; --focus: #0b3fae; --pic-ink: #3d2347; --pic-paper: #fff8f8;
+  --pattern: repeating-linear-gradient(135deg, #e9b7c3 0 10px, #e4adbb 10px 20px);
+}
+.desk[data-colours='blueprint'] {
+  --paper: #f2f7ff; --ink: #0f2f5e; --soft: #45608a; --head: #dbe8fb; --desk: #2a5a9c; --focus: #0b3fae; --pic-ink: #0f2f5e; --pic-paper: #f2f7ff;
+  --pattern: linear-gradient(#3767a8 1px, transparent 1px) 0 0 / 20px 20px, linear-gradient(90deg, #3767a8 1px, transparent 1px) 0 0 / 20px 20px;
+}
+.desk[data-colours='slate'] {
+  --paper: #f7f8f8; --ink: #1b2229; --soft: #535c65; --head: #e1e5e8; --desk: #9aa3aa; --focus: #0b3fae; --pic-ink: #1b2229; --pic-paper: #f7f8f8;
+  --pattern: repeating-linear-gradient(#9aa3aa 0 6px, #949da4 6px 12px);
+}
+.desk[data-colours='plain'] {
+  --paper: #ffffff; --ink: #000000; --soft: #3d3d3d; --head: #ededed; --desk: #ffffff; --focus: #0b3fae; --pic-ink: #000000; --pic-paper: #ffffff;
+  --pattern: radial-gradient(circle at 50% 50%, #c9c9c9 0 1px, transparent 1.5px) 0 0 / 12px 12px;
+}
+.desk[data-colours='blue'] {
+  --paper: #0b1f8f; --ink: #ffffff; --soft: #bcc8f5; --head: #122aa8; --desk: #081667; --focus: #ffff55; --pic-ink: #ffffff; --pic-paper: #0b1f8f; --cat: #2b3a8f; --cat-light: #5063c4;
+  --pattern: none;
+}
+.desk[data-colours='night'] {
+  --paper: #1c1710; --ink: #ffbf5e; --soft: #c9964a; --head: #33291a; --desk: #0e0b07; --focus: #8fc2ff; --pic-ink: #ffbf5e; --pic-paper: #1c1710; --cat: #4d3c20; --cat-light: #75592a;
+  --pattern: radial-gradient(circle at 50% 50%, #241c10 0 2px, transparent 2.5px) 0 0 / 20px 20px;
+}

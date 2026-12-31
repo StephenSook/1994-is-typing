@@ -1,11 +1,11 @@
-import { act, fireEvent, screen as page } from '@testing-library/react';
+import { act, fireEvent, screen as page, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { atRest, openNow } from '../../src/app/now';
 import { sccv } from '../../src/app/programs/sccv';
 import { disksOf, lettersTyped, newReceipt, papersOf, powerOf, printed, receiptIds } from '../../src/desk/roomFacts';
 import { carry, framed, wayAt } from '../../src/desk/way';
 import { job, machine, receiptFor, screen, snapshot } from '../../src/draft-assets/recorded';
-import { loadWords } from '../../src/words';
+import { languages, loadWords } from '../../src/words';
 import { ID, maria, mine, openPage } from './open-page';
 
 const { t } = await loadWords('en');
@@ -19,22 +19,23 @@ function shop() {
 }
 
 describe('the room shows only what is true', () => {
-  it('one paper on the spike for one receipt of the shop, and never more than it holds', () => {
+  it('one slip on the spike for each entry in the line, until it is done, and never more than it holds', () => {
     const { now, say } = shop();
     expect(papersOf(now())).toBe(0);
-    say(snapshot(), job(ID, 'waiting'), job(ID, 'typing'), job(ID, 'checking'));
+    say(snapshot());
     expect(papersOf(now())).toBe(0);
+    for (const state of ['waiting', 'typing', 'checking'] as const) { say(job(ID, state)); expect(papersOf(now()), state).toBe(1); }
     say(job(ID, 'saved', { receipt: receipt() }));
-    expect(papersOf(now())).toBe(1);
-    say({ ...snapshot(Array.from({ length: 10 }, (_, i) => saved(other(i), i + 1))), headRev: 10 } as Parameters<typeof say>[0]);
+    expect(papersOf(now()), 'done, so its slip is gone').toBe(0);
+    for (const state of ['refused', 'conflict', 'unsure', 'set_aside', 'undone', 'dropped'] as const) { const { now: after, say: tell } = shop(); tell(snapshot(), job(ID, 'waiting'), job(ID, state)); expect(papersOf(after()), state).toBe(0); }
+    say({ ...snapshot(Array.from({ length: 10 }, (_, i) => ({ id: other(i), kind: 'add', state: 'waiting', stateVersion: 1, queuePosition: i }) as const)), headRev: 10 } as Parameters<typeof say>[0]);
     expect(papersOf(now())).toBe(8);
   });
 
-  it('a receipt of the practice copy is not a paper of the shop', () => {
+  it('a receipt of the practice copy is not printed for the shop', () => {
     const { now, say } = shop();
     say(snapshot(), job(ID, 'saved', { receipt: { ...receipt(), place: 'practice' } }));
     expect(now().page!.jobs.get(ID)!.receipt!.place).toBe('practice');
-    expect(papersOf(now())).toBe(0);
     expect(newReceipt(now(), new Set())).toBeUndefined();
   });
 
@@ -49,9 +50,22 @@ describe('the room shows only what is true', () => {
 
   it('every number on the paper is a number of the receipt, and a check that failed is not printed', () => {
     const lines = printed(receipt(), sccv, t);
-    expect(lines).toEqual(['Receipt 2', 'S.C.C.V.', 'CVBCLIEN.DBF', 'Rows 22 > 23', '', 'Screen matches (7/7)', 'File matches (7/7)', 'Row count matches', 'Still there after reopening']);
-    expect(printed({ ...receipt(), rowsAfter: 22 }, sccv, t)).not.toContain('Row count matches');
+    expect(lines).toEqual(['Receipt 2', 'Our check.', 'Not the', "program's bill.", '', 'S.C.C.V.', 'CVBCLIEN.DBF', 'Rows 22 > 23', '', 'Screen matches', '(7/7)', 'File matches', '(7/7)', 'Row count', 'matches', '', '']);
+    expect(printed({ ...receipt(), rowsAfter: 22 }, sccv, t)).not.toContain('Row count');
     expect(printed(undefined, sccv, t)).toEqual([]);
+  });
+
+  // A window of 1280 or 1440 cuts the paper off at its right side. 15 letters are in the picture at both, measured on it.
+  it.each(languages)('every line of the paper is short enough to be seen, and its last line comes out of the printer, in %s', async (lang) => {
+    const { t: say } = await loadWords(lang);
+    const hidden = { ...receipt(), fields: receipt().fields.map((f, i) => (i ? f : { ...f, shown: undefined, notSeenOnScreen: true })) };
+    for (const slip of [receipt(), hidden, { ...receipt(), place: 'practice' }] as Parameters<typeof printed>[0][]) for (const name of ['S.C.C.V.', 'D H Cash Register', 'Konzessionsverwaltungsprogramm']) {
+      const lines = printed(slip, { ...sccv, name }, say);
+      expect(lines.length).toBeGreaterThan(8);
+      expect(lines.filter((line) => [...line].length > 15)).toEqual([]);
+      expect(lines.join('').replace(/\s/g, ''), 'no letter is lost').toContain(name.replace(/\s/g, ''));
+      expect(lines.slice(-2), 'the printer pushes the last line up into the light').toEqual(['', '']);
+    }
   });
 
   it('a computer that is not there is not a power cut', () => {
@@ -144,6 +158,40 @@ describe('the page with its room', () => {
     fireEvent.change(name, { target: { value: '' } });
     fireEvent.click(button('Counter bell'));
     expect(name.value).not.toBe('');
+  });
+
+  it('the third ring in a row gets an answer, and the clock says the time of the visitor', async () => {
+    await openPage({ standing: true });
+    const says = () => document.querySelector('.room-says')!.textContent;
+    fireEvent.click(button('Counter bell'));
+    fireEvent.click(button('Counter bell'));
+    expect(says()).toBe('');
+    fireEvent.click(button('Counter bell'));
+    expect(says()).toBe('Coming!');
+    fireEvent.click(button('Wall clock'));
+    expect(says()).toContain(new Date().toLocaleDateString('en', { weekday: 'long' }));
+  });
+
+  it('on a phone the four strips open the shop files and the proof, and nobody has to sit down', async () => {
+    size(390, 844);
+    vi.stubGlobal('IntersectionObserver', class { private readonly see: (e: { isIntersecting: boolean }[]) => void; constructor(see: (e: { isIntersecting: boolean }[]) => void) { this.see = see; } observe() { this.see([{ isIntersecting: true }]); } disconnect() { /* nothing to stop */ } });
+    try {
+      await openPage();
+      await waitFor(() => expect(document.querySelector('.under-room .tapes')).not.toBeNull());
+      const row = () => [...document.querySelectorAll('.under-room .tapes button')].map((b) => b.textContent);
+      expect(row()).toEqual(['Shop files', 'Proof', 'Night', 'Power']);
+      for (const [strip, title] of [['Shop files', 'Shop files'], ['Proof', 'Proof']] as const) {
+        fireEvent.click([...document.querySelectorAll('.under-room .tapes button')].find((b) => b.textContent === strip)!);
+        fireEvent.click(within(page.getByRole('dialog', { name: title })).getByRole('button', { name: 'Close' }));
+      }
+    } finally { vi.unstubAllGlobals(); }
+  });
+
+  it('on the desktop the bell is in the menu', async () => {
+    await openPage();
+    fireEvent.click(button('Desk'));
+    fireEvent.click(page.getByRole('menuitem', { name: 'Counter bell' }));
+    expect(page.getByRole<HTMLInputElement>('textbox', { name: 'Name' }).value).not.toBe('');
   });
 
   it('night is kept for the next visit, and the lamp and the tape say the same', async () => {

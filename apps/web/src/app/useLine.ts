@@ -49,7 +49,7 @@ export function useLine(connect: Connect | null, practise: Practise, session: Se
   const start = useCallback((newBook = false) => {
     const own = session.practice();
     const { link } = now.get();
-    const blank = { shopId: undefined, askedAt: undefined, typed: undefined, cut: undefined, lostAt: undefined, form: undefined, stored: undefined };
+    const blank = { shopId: undefined, askedAt: undefined, quietFrom: undefined, typed: undefined, cut: undefined, lostAt: undefined, form: undefined, stored: undefined };
     leave();
     now.set({ ...atRest(true, own.mine(), 0), ...blank, link: 'opening', phone: { mode: 'practice' }, practice: 'starting', askedAt: Date.now() });
     open((options) => practise({ ...options, newBook }), own).catch((error: unknown) => {

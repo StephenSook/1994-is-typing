@@ -4,6 +4,8 @@
 
 Other tools can show an old program on a phone, and some redraw it. Mine gives you one short form, types it into the unchanged program, and says Saved only after a separate check finds the record in the program's own file.
 
+Today that whole path works in your browser, as a practice copy. The path through AWS was tested in parts and is not joined yet.
+
 ## Live link
 
 <!-- LIVE LINK: replace the next line when the page is deployed -->
@@ -14,7 +16,7 @@ Other tools can show an old program on a phone, and some redraw it. Mine gives y
 1. Open the link and press **Start practice**. The real program starts in your browser, about 0.9 MB.
 2. One example types itself in first. Press **Your turn**, **Use an example** and **Save**. Watch the old program's boxes fill.
 3. Read the answer: "Saved in this browser". It comes after the file check, not before.
-4. Open `/proof/` on the same address. It works with scripts turned off.
+4. Open `/proof/` on the same address. Every result and the worked cost estimate show with scripts off. Turn scripts on to change the estimate or compare two DBF files in your browser.
 
 The page is on a [preview address](https://preview-nbt4--1994-is-typing.amplify.app) now. There the old program runs in your browser, because the old computer on AWS is not connected yet. To run the same on your own computer: `pnpm install`, then `./scripts/proof-run try`.
 
@@ -43,5 +45,6 @@ Every number, its source and its limits: [proof/numbers.json](proof/numbers.json
 
 - No entry has gone from a phone through AWS to the file as one piece.
 - No real phone and no real shop has used it.
-- It only adds new records, in all 4 programs. Changing, deleting and undoing are not built.
-- The camera reader has not seen a real photo. It refused all 21 hard test pictures.
+- The practice copy runs one program, SCCV, and adds customers. Six other old programs, with forms in Portuguese, English, German and Dutch, [were tested apart](spikes/w5.md), with new records only. For two of them a person has to settle the licence before we may share them. Changing, deleting and undoing are not built.
+- The camera reader has not seen a real photo. It refused all 21 hard test screens.
+- Our host cannot set security headers for a site made of plain files, so another site could show ours in a frame. The rules for scripts are inside the pages.

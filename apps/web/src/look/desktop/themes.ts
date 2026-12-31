@@ -1,52 +1,15 @@
-import type { CSSProperties } from 'react';
 import type { Key } from '../../words';
 
-// Colours for the desktop around the old program. The program's own colours are never touched.
-// The pattern of each desk is something flat from a shop: a wall board, account paper, carbon copies, a drawing, the lamp at night.
-export interface Theme {
-  key: string;
-  name: Key;
-  paper: string;
-  ink: string;
-  /** Second ink, for lines of less weight. Still 4.5 to 1 on paper. */
-  soft: string;
-  /** Head of a table and chosen rows. */
-  head: string;
-  desk: string;
-  pattern: string;
-  /** Keyboard focus, on paper and on the desk. */
-  focus: string;
-  /** The cat is black. On a black desk only the lamp shows it. */
-  cat?: readonly [string, string];
-}
-
+/** The desks to choose from, in the order of the menu. Their colours are in themes.css. */
 export const THEMES = [
-  {
-    key: 'shop', name: 'themeShop', paper: '#fdfdfa', ink: '#12263f', soft: '#4a5a6d', head: '#e4efed', desk: '#86b8b3', focus: '#0b3fae',
-    pattern: 'radial-gradient(circle at 50% 50%, #75aaa5 0 2px, transparent 2.5px) 0 0 / 20px 20px',
-  },
-  {
-    key: 'ledger', name: 'themeLedger', paper: '#fffffb', ink: '#1c3a29', soft: '#4b6353', head: '#e3f0e1', desk: '#cfe3cd', focus: '#0b3fae',
-    pattern: 'repeating-linear-gradient(#cfe3cd 0 24px, #e6f1e2 24px 48px)',
-  },
-  {
-    key: 'carbon', name: 'themeCarbon', paper: '#fff8f8', ink: '#3d2347', soft: '#6c4f75', head: '#fbe3e8', desk: '#e9b7c3', focus: '#0b3fae',
-    pattern: 'repeating-linear-gradient(135deg, #e9b7c3 0 10px, #e4adbb 10px 20px)',
-  },
-  {
-    key: 'blueprint', name: 'themeBlueprint', paper: '#f2f7ff', ink: '#0f2f5e', soft: '#45608a', head: '#dbe8fb', desk: '#2a5a9c', focus: '#0b3fae',
-    pattern: 'linear-gradient(#3767a8 1px, transparent 1px) 0 0 / 20px 20px, linear-gradient(90deg, #3767a8 1px, transparent 1px) 0 0 / 20px 20px',
-  },
-  {
-    key: 'night', name: 'themeNight', paper: '#1c1710', ink: '#ffbf5e', soft: '#c9964a', head: '#33291a', desk: '#0e0b07', focus: '#8fc2ff', cat: ['#4d3c20', '#75592a'],
-    pattern: 'radial-gradient(circle at 50% 50%, #241c10 0 2px, transparent 2.5px) 0 0 / 20px 20px',
-  },
-] as const satisfies readonly Theme[];
+  { key: 'shop', name: 'themeShop' },
+  { key: 'ledger', name: 'themeLedger' },
+  { key: 'carbon', name: 'themeCarbon' },
+  { key: 'blueprint', name: 'themeBlueprint' },
+  { key: 'slate', name: 'themeSlate' },
+  { key: 'plain', name: 'themePlain' },
+  { key: 'blue', name: 'themeBlue' },
+  { key: 'night', name: 'themeNight' },
+] as const satisfies readonly { key: string; name: Key }[];
 
 export type ThemeKey = (typeof THEMES)[number]['key'];
-export const themeOf = (key: ThemeKey): Theme => THEMES.find((t) => t.key === key) ?? THEMES[0];
-
-export const themeStyle = (key: ThemeKey): CSSProperties => {
-  const t = themeOf(key);
-  return { '--paper': t.paper, '--ink': t.ink, '--soft': t.soft, '--head': t.head, '--desk': t.desk, '--pattern': t.pattern, '--focus': t.focus, '--pic-ink': t.ink, '--pic-paper': t.paper, '--cat': t.cat?.[0], '--cat-light': t.cat?.[1] } as CSSProperties;
-};

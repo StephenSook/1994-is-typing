@@ -12,15 +12,14 @@
     <string name="boxesMatch">%1$s caselle su %2$s corrispondono</string>
     <string name="buttonAnother">Aggiungi voce</string>
     <string name="buttonChange">Cambia</string>
-    <string name="buttonChecks">Vedi 4 controlli</string>
     <string name="buttonDelete">Elimina</string>
     <string name="buttonFill">Riempi le caselle</string>
-    <string name="buttonHide">Nascondi controlli</string>
     <string name="buttonJoin">Entra</string>
     <string name="buttonKeep">Tienila</string>
     <string name="buttonMine">Tieni la mia</string>
     <string name="buttonMissing">Manca</string>
     <string name="buttonMore">Altro</string>
+    <string name="buttonNewShop">Metti nel nuovo negozio</string>
     <string name="buttonOmit">Ometti</string>
     <string name="buttonPaste">Incolla messaggio</string>
     <string name="buttonReload">Ricarica</string>
@@ -33,7 +32,6 @@
     <string name="cameraOff">Questa app non può usare la fotocamera.</string>
     <string name="capitals">%1$s ha solo maiuscole.</string>
     <string name="century">Controlla l\'anno intero.</string>
-    <string name="checkAgain">Ancora presente alla riapertura</string>
     <string name="checkFile">Corrispondenze nel file (%1$s/%2$s)</string>
     <string name="checkRows">Numero di righe corretto</string>
     <string name="checkScreen">Corrispondenze sullo schermo (%1$s/%2$s)</string>
@@ -124,6 +122,7 @@
         <item quantity="other">%1$s voci prima di te</item>
     </plurals>
     <string name="read_back">Riletto sullo schermo</string>
+    <string name="receipt">Ricevuta</string>
     <string name="refreshing">Nuovo controllo</string>
     <string name="refused">Il vecchio programma ha detto di no (⁨The old program said no⁩)</string>
     <string name="required">Compila %1$s.</string>
@@ -152,7 +151,6 @@
         <item quantity="many">%1$s di righe vecchie uguali.</item>
         <item quantity="other">%1$s righe vecchie uguali.</item>
     </plurals>
-    <string name="uncounted">Righe non contate</string>
     <string name="undo">Voce annullata.</string>
     <string name="undoAsk">Annullare questa voce?</string>
     <plurals name="undoLater" tools:ignore="ImpliedQuantity,MissingQuantity">

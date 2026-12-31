@@ -20,6 +20,8 @@ export interface SceneStage extends Stage {
   /** Which part of the still picture it holds. */
   part(): Box | null;
   stats(): { triangles: number; calls: number; pictures: number };
+  /** Draws one picture and gives the milliseconds until the graphics have really finished it. Infinity after `most`. */
+  cost(d: Dials, most: number): Promise<number>;
   dispose(): void;
 }
 
@@ -170,6 +172,8 @@ async function build(renderer: WebGLRenderer, file: string, pictures: Pictures):
     p.mesh.material = p.who;
     p.mesh.visible = !hiddenAtFirst(name);
   }
+  // The browser may build the shaders beside the page. Without this it would stand still until they are there.
+  await renderer.compileAsync(world, first);
   renderer.setRenderTarget(who);
   renderer.setClearColor(new Color(0x000000), 0);
   renderer.clear();
@@ -188,6 +192,9 @@ async function build(renderer: WebGLRenderer, file: string, pictures: Pictures):
   const slips = [...parts.keys()].filter((n) => n.startsWith('slip_')).sort().map(find);
   const disks = [...parts.keys()].filter((n) => n.startsWith('disk_')).sort().map(find);
   const spin = new Matrix4();
+  /** The foot of the spike, under the middle of its first paper. The pile leans over from here. */
+  const foot = slips[0]!.middle.clone();
+  const lean = new Matrix4();
   const piles = slips.map((_, i) => cells(pile(i + 1)));
 
   /** Marks a thing as away from its place, from 0 to 1. The change-over is soft, so nothing pops. */
@@ -236,6 +243,7 @@ async function build(renderer: WebGLRenderer, file: string, pictures: Pictures):
 
     const top = d.papers.reduce((n, down, i) => (down > 0 ? i : n), 0);
     const landed = Math.min(1, Math.max(0, (d.papers[top] ?? 0) * 2.5 - 1.5));
+    around(foot, Z, 0.09 * d.lean, lean);
     slips.forEach((p, i) => {
       const down = d.papers[i] ?? 0;
       const [before, after] = p.paint.uniforms.uCells!.value as [Vector4, Vector4];
@@ -243,7 +251,7 @@ async function build(renderer: WebGLRenderer, file: string, pictures: Pictures):
       after.copy(piles[Math.max(i, top)]!);
       p.paint.uniforms.uUnder!.value = landed;
       p.mesh.visible = down > 0;
-      p.mesh.matrix.makeTranslation(0.12 * (1 - down), 1.5 * (1 - down), 0);
+      p.mesh.matrix.makeTranslation(0.12 * (1 - down), 1.5 * (1 - down), 0).premultiply(lean);
     });
 
     // paper: a blank piece hangs out at rest, and each line pushes it further
@@ -263,7 +271,7 @@ async function build(renderer: WebGLRenderer, file: string, pictures: Pictures):
     moved(CAT_TAIL, d.tail);
   }
 
-  return {
+  const stage: SceneStage = {
     draw(d) {
       pose(d);
       for (const p of parts.values()) p.mesh.matrixWorldNeedsUpdate = true;
@@ -271,6 +279,23 @@ async function build(renderer: WebGLRenderer, file: string, pictures: Pictures):
       renderer.info.reset();
       renderer.render(world, camera);
       drawn += 1;
+    },
+    cost(d, most) {
+      const start = performance.now();
+      stage.draw(d);
+      const gl = renderer.getContext() as WebGL2RenderingContext;
+      const end = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+      gl.flush();
+      return new Promise((done) => {
+        const look = () => {
+          const took = performance.now() - start;
+          const ready = !end || gl.getSyncParameter(end, gl.SYNC_STATUS) === gl.SIGNALED;
+          if (!ready && took < most) return void setTimeout(look, 4);
+          gl.deleteSync(end);
+          done(ready ? took : Infinity);
+        };
+        look();
+      });
     },
     resize(f, dots) {
       frame = f;
@@ -295,4 +320,5 @@ async function build(renderer: WebGLRenderer, file: string, pictures: Pictures):
       renderer.dispose();
     },
   };
+  return stage;
 }

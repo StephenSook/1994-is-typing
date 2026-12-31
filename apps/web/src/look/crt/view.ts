@@ -25,6 +25,8 @@ export interface Wishes {
   /** follow mode: at most this many units wide and this many rows high, moving with the typing */
   room: { width: number; rows: number } | null;
   box: Box | null;
+  /** follow mode without a box: the part to stay at. Without this one it goes where the cursor is. */
+  near: Box | null;
   power: 'on' | 'off';
   /** seconds since the machine last spoke */
   age: number;
@@ -55,7 +57,7 @@ export class OldScreenView {
   readonly cost = { draws: 0, paintMs: 0, glassMs: 0, cells: 0 };
   private glassCanvas = document.createElement('canvas');
   private glass: Glass | null | undefined;
-  private want: Wishes = { glass: 'window', zoom: 1, heavy: false, room: null, box: null, power: 'on', age: 0, still: false, onDraw: null, onLetters: null };
+  private want: Wishes = { glass: 'window', zoom: 1, heavy: false, room: null, box: null, near: null, power: 'on', age: 0, still: false, onDraw: null, onLetters: null };
   private screen: ScreenState | null = null;
   private atlas: Atlas | null = null;
   private fit: Fit = fitCell(1, 1);
@@ -78,6 +80,8 @@ export class OldScreenView {
     this.addGlass();
     const listen = (on: EventTarget, name: string, run: () => void) => { on.addEventListener(name, run); this.watch.push(() => on.removeEventListener(name, run)); };
     listen(window, 'resize', () => this.layout());
+    // A window of the desk can have moved.
+    for (const name of ['pointerup', 'keyup', 'transitionend', 'animationend']) listen(window, name, () => this.ask());
     listen(document, 'visibilitychange', () => this.ask());
     if (typeof IntersectionObserver === 'function') {
       const seen = new IntersectionObserver((e) => { this.inView = e.at(-1)!.isIntersecting; this.ask(); }, { rootMargin: '80px' });
@@ -239,11 +243,12 @@ export class OldScreenView {
     if (moving?.done) this.tube = null;
     const tube: Tube = moving ?? (on ? RUNNING : DARK);
 
+    this.snap();
     const start = performance.now();
     let cells = 0;
     if (screen) {
       const table = letterTable(screen.table);
-      if (this.walk(follow(screen, table, painter, this.arrived ? this.corner : null, want.box))) this.ask();
+      if (this.walk(follow(screen, table, painter, this.arrived ? this.corner : null, want.box ?? want.near))) this.ask();
       this.lit = want.still || Math.floor(now / CURSOR_MS) % 2 === 0;
       const painted = painter.paint(screen, table, this.corner, this.lit, want.still || Math.floor(now / CURSOR_MS / 2) % 2 === 0);
       if (painted) {
@@ -273,6 +278,19 @@ export class OldScreenView {
     if (moving && !moving.done) this.ask();
     clearTimeout(this.blink);
     if (on && screen && !want.still) this.blink = window.setTimeout(() => this.ask(), CURSOR_MS - (now % CURSOR_MS) + 1);
+  }
+
+  /** At 90% or 110% zoom the corner of the picture can fall between two dots of the display. The browser then leaves one line of
+   *  dots out, or shows one twice. This moves the picture by less than one dot, onto the next whole one. */
+  private snap(): void {
+    const ratio = window.devicePixelRatio || 1;
+    let to = '';
+    if (!Number.isInteger(ratio)) {
+      const at = this.host.getBoundingClientRect();
+      // Not in a picture that is made larger or smaller as a whole: there a dot is not a dot.
+      if (Math.abs(at.width - parseFloat(this.host.style.width)) < 0.05) to = [at.left, at.top].map((v) => `${((Math.round(v * ratio) - v * ratio) / ratio).toFixed(4)}px`).join(' ');
+    }
+    for (const c of [this.flat, this.glassCanvas]) if (c && c.style.translate !== to) c.style.translate = to;
   }
 
   /** The follow mode moves in whole letters, a few each frame. Returns true while it is on its way. */

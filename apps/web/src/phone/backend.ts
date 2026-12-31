@@ -4,6 +4,7 @@ import {
   GuestShop, RecordRow, UndoPreview, WakeAnswer, WakeRequest, type JobKind,
 } from '@1994/contract';
 import { cloudAnswer, UnclearAnswer } from './answer';
+import { limited } from './limit';
 
 type Rpc = (name: string, args: Record<string, unknown>) =>
   PromiseLike<{ data: unknown; error: { code?: string } | null; status?: number }>;
@@ -19,7 +20,7 @@ const DOOR_STATUS = { aws: 200, old_pc: 200, starting: 202, wait: 202, old_app: 
 
 function database(config: Config): Rpc {
   if (config.rpc) return config.rpc;
-  const client = createClient(config.url, config.publishableKey);
+  const client = createClient(config.url, config.publishableKey, { global: { fetch: async (input, init) => limited(await fetch(input, init)) } });
   return (name, args) => client.rpc(name, args);
 }
 
@@ -52,7 +53,8 @@ export function backend(config: Config) {
   }
 
   async function call(name: string, args: Record<string, unknown>) {
-    if (name !== 'open_guest_shop') {
+    // These two are asked by somebody who has no shop yet, or who leaves the one there is.
+    if (name !== 'open_guest_shop' && name !== 'join_guest_shop') {
       const guest = current().guestCredential;
       if (guest) args = { ...args, guest_credential: guest };
     }
@@ -67,10 +69,10 @@ export function backend(config: Config) {
     const headers = new Headers();
     if (body) headers.set('Content-Type', 'application/json');
     else if (current().guestCredential) headers.set('X-Guest-Credential', current().guestCredential!);
-    const response = await request(gate + path, {
+    const response = await limited(await request(gate + path, {
       method: body ? 'POST' : 'GET', headers, body: JSON.stringify(body),
       credentials: 'include', cache: 'no-store', redirect: 'error',
-    });
+    }));
     if (!response.ok && !(path === '/door' && [426, 503].includes(response.status))) {
       throw Object.assign(Error('Gatekeeper request failed'), { status: response.status });
     }
@@ -123,6 +125,16 @@ export function backend(config: Config) {
       stopWakes();
       session = { contract: CONTRACT_VERSION, shopId: guest.shopId, guestCredential: guest.guestCredential };
       return guest;
+    },
+    /** The shop that every question is about from here on. */
+    enter(shop: GuestShop) {
+      if (session?.shopId === shop.shopId) return;
+      stopWakes();
+      session = { contract: CONTRACT_VERSION, shopId: shop.shopId, guestCredential: shop.guestCredential };
+    },
+    /** Uses an invitation up. The shop that this phone was in hears nothing of it. */
+    async joinGuestShop(invitation: string) {
+      return GuestShop.parse(await call('join_guest_shop', { invitation }));
     },
     async addJob(body: CloudJob) {
       const value = CloudJob.parse(body);

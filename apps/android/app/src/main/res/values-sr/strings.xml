@@ -12,15 +12,14 @@
     <string name="boxesMatch">Слаже се %1$s од %2$s поља</string>
     <string name="buttonAnother">Додај још</string>
     <string name="buttonChange">Измени</string>
-    <string name="buttonChecks">Види 4 провере</string>
     <string name="buttonDelete">Обриши</string>
     <string name="buttonFill">Попуни поља</string>
-    <string name="buttonHide">Сакриј провере</string>
     <string name="buttonJoin">Приступи</string>
     <string name="buttonKeep">Задржи</string>
     <string name="buttonMine">Задржи мој</string>
     <string name="buttonMissing">Нема га</string>
     <string name="buttonMore">Још</string>
+    <string name="buttonNewShop">Стави у нову радњу</string>
     <string name="buttonOmit">Изостави</string>
     <string name="buttonPaste">Налепи поруку</string>
     <string name="buttonReload">Учитај поново</string>
@@ -33,7 +32,6 @@
     <string name="cameraOff">Апликација не сме да користи камеру.</string>
     <string name="capitals">%1$s има само велика слова.</string>
     <string name="century">Проверите целу годину.</string>
-    <string name="checkAgain">И даље је ту после отварања</string>
     <string name="checkFile">Поклапање у датотеци (%1$s/%2$s)</string>
     <string name="checkRows">Број редова се поклапа</string>
     <string name="checkScreen">Поклапање на екрану (%1$s/%2$s)</string>
@@ -124,6 +122,7 @@
         <item quantity="other">Испред вас је %1$s уноса</item>
     </plurals>
     <string name="read_back">Прочитано са екрана</string>
+    <string name="receipt">Потврда</string>
     <string name="refreshing">Поновна провера</string>
     <string name="refused">Стари програм је одбио унос (⁨The old program said no⁩)</string>
     <string name="required">Попуните поље %1$s.</string>
@@ -152,7 +151,6 @@
         <item quantity="few">%1$s стара реда иста.</item>
         <item quantity="other">%1$s старих редова истих.</item>
     </plurals>
-    <string name="uncounted">Редови нису пребројани</string>
     <string name="undo">Унос је поништен.</string>
     <string name="undoAsk">Поништити овај унос?</string>
     <plurals name="undoLater" tools:ignore="ImpliedQuantity,MissingQuantity">

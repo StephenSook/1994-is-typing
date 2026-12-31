@@ -70,6 +70,10 @@ key back with `end_guest_session`. Please accept that at any time.
 - The same number goes out with the same words, or not at all.
 - An answer that nobody can read is read back before anything is sent again.
 - An entry of one shop never goes to another shop.
+- The shop of an entry is written down before the first send. A "No" to sending older entries to a joined shop is stored in the same step as the new shop. They stay on the phone until the person sends them or throws them away.
+- An answer that nobody can read is "Could not tell". The app asks again with the same number, and a line with such an entry waits for it.
+- On Android 13 and later the picture among the last apps is empty (`setRecentsScreenshotEnabled(false)`). On Android 10 to 12 it still shows the form. The only other way there is `FLAG_SECURE`, and that also blocks normal screenshots, so it is not used.
+- An answer longer than 1 MB is thrown away unread. It tells nothing about an entry.
 - A scan for a box can never join a shop. An invitation waits for a tap, and
   nothing is asked over the network before that tap.
 - The key of the shop is sealed with a key in the safe of the phone.

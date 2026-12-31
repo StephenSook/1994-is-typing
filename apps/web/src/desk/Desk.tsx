@@ -44,6 +44,8 @@ export interface DeskProps extends Pick<DeskState, 'now' | 'form' | 'program' | 
   onSound: (on: boolean) => void;
   play: (name: SoundName) => void;
   onBell: () => void;
+  /** Another entry. Missing while the last one is still on its way, or when nothing was sent. */
+  onAnother?: () => void;
 }
 
 export default function Desk(p: DeskProps) {
@@ -68,7 +70,9 @@ export default function Desk(p: DeskProps) {
   const stand = room && !standing ? () => { act.give?.(); onSit(false); } : undefined;
   useKeys(letterKeys, {
     m: () => onSound(!sound),
-    t: () => { if (layout === 'flat') setMenu('look'); },
+    // The colours belong to the desktop, so from the room the way leads there first. A phone has no such menu.
+    t: () => { if (layout === 'phone') return; if (standing) sit(); setMenu('look'); },
+    n: () => p.onAnother?.(),
     z: () => { if (standing) sit(); else stand?.(); },
     Escape: () => stand?.(),
   });
@@ -81,6 +85,7 @@ export default function Desk(p: DeskProps) {
     <Bar
       sitter={sitter} layout={layout} windows={windows} theme={p.theme} onTheme={p.onTheme} sound={sound} onSound={onSound} letterKeys={letterKeys} onLetterKeys={setLetterKeys}
       night={night} onNight={onNight} onStand={stand} menu={menu} onMenu={setMenu} onTake={act.take} onCut={onCut} onForget={act.forget && (() => setAsking('forget'))}
+      onBell={() => { play('bell'); p.onBell(); }} onAnother={p.onAnother}
     />
   );
   const purr = () => play('purr');
@@ -99,7 +104,7 @@ export default function Desk(p: DeskProps) {
       )}
       {layout === 'phone' && <Hand state={state} bar={bar} width={width} onView={setDeskView} onPet={purr} windows={windows} />}
       {layout === 'flat' && <>{bar()}<Office state={state} windows={windows} onView={setDeskView} onPet={purr} /></>}
-      <Thread root={root} view={standing ? roomView : deskView} picture={now.page?.screen} box={box} name={box && p.boxKey} way={layout === 'phone' || layout === 'stack' ? 'down' : 'across'} />
+      <Thread root={root} view={standing ? roomView : deskView} picture={now.page?.screen} box={box} name={box && p.boxKey} way={layout === 'phone' || layout === 'stack' ? 'down' : 'across'} dark={machine === 'off'} />
       {asking === 'power' && <PowerQuestion onNo={() => setAsking(undefined)} onYes={() => { setAsking(undefined); act.cut?.(); }} />}
       {asking === 'forget' && act.forget && <ForgetQuestion unsent={act.forget.unsent} onNo={() => setAsking(undefined)} onYes={() => { setAsking(undefined); act.forget!.run(); }} />}
       {layout === 'phone' && !room && p.under && createPortal(<Guard instead={null}><Suspense><UnderRoom {...shared} width={width} onSit={() => scrollTo({ top: 0, behavior: 'smooth' })} /></Suspense></Guard>, p.under)}

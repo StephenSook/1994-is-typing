@@ -11,6 +11,8 @@ const { fields } = customer;
 /** What a test can choose. */
 export interface Rules {
   door: 'aws' | 'full' | 'off' | 'old_app' | 'lost' | 'ended';
+  /** The socket is asked for, and nobody answers. */
+  silent: boolean;
   /** Milliseconds from the first ask to the first picture. */
   start: number;
   /** Milliseconds for each letter. */
@@ -22,7 +24,7 @@ export interface Rules {
   /** The database does not answer. */
   database: 'on' | 'off';
 }
-const RULES: Rules = { door: 'aws', start: 300, letter: 12, end: 'saved', hold: false, database: 'on' };
+const RULES: Rules = { door: 'aws', silent: false, start: 300, letter: 12, end: 'saved', hold: false, database: 'on' };
 type Body = LiveEvent extends infer E ? (E extends unknown ? Omit<E, 'shopId' | 'fence' | 'seq'> : never) : never;
 export interface Page { send: (event: LiveEvent) => void; close: () => void; seq: number }
 
@@ -30,8 +32,10 @@ const wait = (ms: number) => new Promise<void>((go) => { setTimeout(go, ms); });
 
 export class World {
   rules = { ...RULES };
-  readonly shopId = randomUUID();
-  readonly credential = randomUUID() + randomUUID();
+  shopId = randomUUID();
+  credential = randomUUID() + randomUUID();
+  /** Each works once. */
+  private invitations = new Set<string>();
   endsAt = new Date(Date.now() + HOUR).toISOString();
   opened = 0;
   /** Everything the page asked for, so a test can count it. */
@@ -57,11 +61,22 @@ export class World {
 
   // ---------- the database ----------
 
+  invite() { const token = randomUUID(); this.invitations.add(token); return token; }
+  /** From here on this world plays the shop that the visitor was invited to. Wrong and used look the same from outside. */
+  private useInvitation(token: string) {
+    if (!this.invitations.delete(token)) throw Object.assign(Error('this invitation does not work'), { status: 404 });
+    this.shopId = randomUUID();
+    this.credential = randomUUID() + randomUUID();
+    this.jobs.clear();
+    this.records = [];
+    return { shopId: this.shopId, guestCredential: this.credential, endsAt: this.endsAt };
+  }
   open() { this.opened++; return { shopId: this.shopId, guestCredential: this.credential, endsAt: this.endsAt }; }
 
   call(name: string, args: Record<string, unknown>): unknown {
     this.asked.push(name);
     if (name === 'open_guest_shop') return this.open();
+    if (name === 'join_guest_shop') return this.useInvitation(String(args.invitation));
     if (args.guest_credential !== this.credential) throw Error('not your shop');
     switch (name) {
       case 'add_job': return this.add(CloudJob.parse(args.job));

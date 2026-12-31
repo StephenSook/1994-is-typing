@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Clockwork } from '../../src/look/room/motion.ts';
 import { Room, type RoomOptions } from '../../src/look/room/room.ts';
+import { isSoftware, SpeedWatch, tooSlow } from '../../src/look/room/speed.ts';
 import type { SceneStage } from '../../src/look/room/scene.ts';
 import type { RoomEvent } from '../../src/look/room/state.ts';
 
@@ -16,10 +17,10 @@ class Time implements Clockwork {
     this.waits.push(w);
     return () => { this.waits = this.waits.filter((x) => x !== w); };
   };
-  /** Frames of 16 ms, as many as fit. */
-  pass(ms: number): void {
+  /** Frames of 16 ms, or of another length, as many as fit. */
+  pass(ms: number, frame = 16): void {
     for (const end = this.at + ms; this.at < end;) {
-      this.at += 16;
+      this.at += frame;
       const due = this.waits.filter((w) => w.at <= this.at);
       this.waits = this.waits.filter((w) => w.at > this.at);
       for (const w of due) w.run();
@@ -39,8 +40,8 @@ function fakeScene() {
   const seen: Record<string, number>[] = [];
   const scene: SceneStage & { seen: typeof seen } = {
     seen,
-    draw: (d) => { seen.push({ lamp: d.lamp, light: d.light, view: d.view, drawer: d.drawer, note: d.note, eyes: d.eyes, papers: d.papers.filter((p) => p >= 1).length, key: Math.max(...d.keys), breath: d.breath, rocker: d.rocker }); },
-    resize: vi.fn(), receipt: vi.fn(), pictures: vi.fn(), part: () => null, dispose: vi.fn(),
+    draw: (d) => { seen.push({ lamp: d.lamp, light: d.light, view: d.view, drawer: d.drawer, note: d.note, eyes: d.eyes, papers: d.papers.filter((p) => p >= 1).length, lean: d.lean, key: Math.max(...d.keys), breath: d.breath, rocker: d.rocker }); },
+    resize: vi.fn(), receipt: vi.fn(), pictures: vi.fn(), part: () => null, dispose: vi.fn(), cost: vi.fn(async () => 5),
     stats: () => ({ triangles: 25_000, calls: 40, pictures: seen.length }),
   };
   return scene;
@@ -73,6 +74,7 @@ beforeEach(() => {
 afterEach(() => {
   for (const r of made) r.destroy();
   document.body.innerHTML = '';
+  tooSlow.forget();
   vi.useRealTimers();
 });
 
@@ -135,7 +137,24 @@ describe('what the page tells the room', () => {
     expect(scene.seen.at(-1)).toMatchObject({ lamp: 1, note: 0, eyes: 0, light: 0.8 });
   });
 
-  it('drops one paper on the spike for one saved receipt', async () => {
+  it('the pile of papers leans from five on, and stands straight again under five', async () => {
+    const { r, scene } = await live({ state: { papers: 3 } });
+    r.set({ papers: 4 });
+    time.pass(2000);
+    expect(scene.seen.at(-1)).toMatchObject({ papers: 4, lean: 0 });
+    r.set({ papers: 5 });
+    time.pass(2000);
+    expect(scene.seen.at(-1)).toMatchObject({ papers: 5, lean: 1 });
+    const before = scene.seen.length;
+    time.pass(10_000);
+    expect(scene.seen.length, 'a pile that leans is still at rest').toBe(before);
+    r.set({ papers: 4 });
+    time.pass(2000);
+    expect(scene.seen.at(-1)).toMatchObject({ papers: 4, lean: 0 });
+    expect((await live({ state: { papers: 7 } })).scene.seen.at(-1)).toMatchObject({ lean: 1 });
+  });
+
+  it('drops one paper on the spike for one entry in the line', async () => {
     const { r, scene } = await live({ state: { papers: 2 } });
     r.set({ papers: 3 });
     expect(types()).toEqual([]);
@@ -265,5 +284,94 @@ describe('without 3D', () => {
     r.ring();
     r.touchCat();
     expect(types()).toEqual(['bell', 'cat-purrs']);
+  });
+});
+
+describe('a slow computer', () => {
+  /** The drawer goes in and out. The first picture of a move comes at once, and then the graphics are busy for `frame` ms each time. Gives how long it lasted. */
+  function shake(r: Room, frame: number, ms = 20_000): number {
+    const start = time.at;
+    for (let open = true; time.at - start < ms && r.stats().mode === 'live'; open = !open) {
+      r.set({ drawer: open ? 'open' : 'closed' });
+      time.pass(16);
+      for (let part = 0; part < 420 && r.stats().mode === 'live'; part += frame) time.pass(frame, frame);
+    }
+    return time.at - start;
+  }
+
+  it.each([[600, 2000], [300, 1600], [100, 1600], [60, 1600]])('pictures of %i ms end the 3D after about a second', async (frame, most) => {
+    const { r } = await live();
+    time.pass(2000);
+    expect(shake(r, frame)).toBeLessThan(most);
+    expect(r.stats()).toMatchObject({ mode: 'still', why: 'this computer draws 3D too slowly' });
+    // Nobody waits for it a second time in this visit.
+    const open = vi.fn();
+    const next = room({ live: 'now', open });
+    expect(next.r.stats().why).toBe('this computer draws 3D too slowly');
+    expect(open).not.toHaveBeenCalled();
+  });
+
+  it('a computer just under the limit keeps it', async () => {
+    const { r } = await live();
+    shake(r, 39);
+    expect(r.stats().mode).toBe('live');
+  });
+
+  it('a tab that slept is not slow, not in the middle of a move and not many times', async () => {
+    const { r } = await live();
+    for (let i = 0; i < 20; i++) {
+      r.set({ drawer: i % 2 ? 'closed' : 'open' });
+      time.pass(100);
+      if (i % 2) document.dispatchEvent(new Event('visibilitychange'));
+      time.pass(3_600_000, 3_600_000);
+      time.pass(800);
+    }
+    expect(r.stats().mode).toBe('live');
+  });
+
+  it('a lid that is shut again and again in the middle of moves is not slow either', () => {
+    const watch = new SpeedWatch();
+    let at = 1000;
+    for (let i = 0; i < 10; i++) {
+      for (const took of [16, 16, 3_600_000]) expect(watch.picture(at += took, true)).toBe('fine');
+    }
+    // The same number of long pictures from a computer that is awake.
+    expect([1, 2, 3].map(() => watch.picture(at += 600, true))).toContain('hopeless');
+  });
+
+  it('is found out before anybody sees the 3D', async () => {
+    const resize = vi.fn();
+    const scene = { ...fakeScene(), resize, cost: vi.fn(async () => 90) };
+    const { r, root } = room({ live: 'now', open: () => Promise.resolve(scene) });
+    await vi.waitFor(() => expect(r.stats().why).not.toBeNull());
+    expect([r.stats().mode, r.stats().draws, root.querySelector('.backroom-live')]).toEqual(['still', 0, null]);
+    expect(scene.dispose).toHaveBeenCalledOnce();
+    // It was tried small first, and never at full size.
+    expect(resize.mock.calls.map(([, dots]) => dots as number)).toEqual([0.25]);
+  });
+
+  it('a computer that is only slow with many dots gets fewer', async () => {
+    vi.stubGlobal('devicePixelRatio', 2);
+    const scene = fakeScene();
+    let dots = 0;
+    scene.resize = vi.fn((_, to: number) => { dots = to; });
+    scene.cost = vi.fn(async () => dots * 30);
+    const { r } = room({ live: 'now', open: () => Promise.resolve(scene) });
+    await vi.waitFor(() => expect(r.stats().mode).toBe('live'));
+    expect(dots).toBe(1);
+    vi.unstubAllGlobals();
+  });
+
+  it('knows the names of drawing without a graphics chip', () => {
+    for (const name of ['ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0)), SwiftShader driver)', 'llvmpipe (LLVM 17.0.6, 256 bits)', 'ANGLE (Microsoft, Microsoft Basic Render Driver Direct3D11)', 'Apple Software Renderer']) expect(isSoftware(name), name).toBe(true);
+    for (const name of ['ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro)', 'ANGLE (Intel, Intel(R) UHD Graphics 620)', 'Mali-G78', 'WebKit WebGL', 'Mozilla']) expect(isSoftware(name), name).toBe(false);
+  });
+
+  it('does not compare a picture with one from before a rest', () => {
+    const watch = new SpeedWatch();
+    for (let at = 1000; at < 60_000; at += 3000) {
+      expect(watch.picture(at, true)).toBe('fine');
+      expect(watch.picture(at + 16, false)).toBe('fine');
+    }
   });
 });

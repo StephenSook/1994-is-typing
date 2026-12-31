@@ -1,0 +1,19 @@
+{
+ "at": "2026-12-31T04:38:42+00:00",
+ "long": {
+  "asleep_s": 1800,
+  "wake_s": 0.77,
+  "same_screen": true,
+  "same_box": true,
+  "wall_off_s": 0.0,
+  "clock_fix": {
+   "behind_s": 1801.6,
+   "missed_days": 1
+  },
+  "box_before": "         \u2502Nome......: AMPLE                                           \u2502",
+  "box_after": "         \u2502Nome......: AMPLE                                           \u2502",
+  "box_typed": "         \u2502Nome......: AMPLEZ                                          \u2502",
+  "key_after_s": 0.15,
+  "key_lands": true
+ }
+}

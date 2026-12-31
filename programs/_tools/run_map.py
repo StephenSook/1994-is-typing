@@ -31,6 +31,14 @@ def printed(mask, value):
     return "".join(next(left, " ") if m in "9AX" else m for m in mask)
 
 
+def without_groups(number, shown):
+    """1.234,56 is 1234,56. Marks in any other place stay, so a shifted number still differs."""
+    group = "." if number["decimal"] == "," else ","
+    whole = shown.split(number["decimal"])[0].removeprefix("-").split(group)
+    right = len(whole) > 1 and 1 <= len(whole[0]) <= 3 and all(len(part) == 3 for part in whole[1:])
+    return shown.replace(group, "") if right else shown
+
+
 def without_mask(mask, shown):
     return "".join(c for m, c in zip(mask, shown.ljust(len(mask))) if m in "9AX").strip()
 
@@ -170,7 +178,9 @@ class Typist:
     def read_box(self, b):
         r, c, n = b["at"]
         raw = self.lines()[r].ljust(80)[c : c + n]
-        return without_mask(b["mask"], raw) if b.get("mask") else raw.strip()
+        if b.get("mask"):
+            return without_mask(b["mask"], raw)
+        return without_groups(b["number"], raw.strip()) if b.get("number") else raw.strip()
 
     def save(self):
         self.steps(self.map["endKeys"])
@@ -210,6 +220,7 @@ def sample(program):
         "camera3": {"name": "SAMPLE, MARIA MACIEIRA", "address": "RUA DO EXEMPLO, 7", "district": "CENTRO", "city": "CAMPINAS", "state": "SP", "postcode": "13010", "phone": "5550199",
                     "cpf": "11122239963", "id": "1099", "birthday": "05/06/62", "person1": "", "person2": "", "person3": "", "person4": ""},
         "dhpos": {"stock": "900099", "description": "SAMPLE NOTE BOARD", "tax": "0", "price": "4.50", "sale": "3.95"},
+        "fluxo": {"number": "1001", "account": "SAMPLE POUPAN\u00c7A S\u00c3O JO\u00c3O", "agency": "101", "opening": "1234,56", "now": "987,65", "since": "05/06/2027"},
     }[program]
 
 

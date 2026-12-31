@@ -82,6 +82,18 @@ fn nul_stops_text_but_keeps_bytes() {
 }
 
 #[test]
+fn text_with_its_length_in_front() {
+    assert_eq!(amount("text-len", 0, b"\x04n\x84o xy"), "n\u{e3}o ");
+    assert_eq!(amount("text-len", 0, b"\x06n\x84o xy"), "n\u{e3}o xy");
+    assert_eq!(amount("text-len", 0, &[0; 4]), "");
+    // One letter more than the column has. The bytes stay, the value is not guessed.
+    let source = sample("text-len", None, b"\x07n\x84o xy");
+    let row = &read_book(&source).expect("the book opens").tables[0].rows[0];
+    assert_eq!(row.values.get("PRICE"), None);
+    assert_eq!(row.bytes["PRICE"], "076e846f207879");
+}
+
+#[test]
 fn bounds_are_checked_before_slicing() {
     for at in [0, 7, u32::MAX] {
         let mut source = sample("i16-le", None, &[0, 1]);
