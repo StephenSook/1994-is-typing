@@ -104,6 +104,24 @@ it('a full browser does not say that it joined', () => {
   expect([s.lasting, openSession(() => { throw Error('no'); }).lasting]).toEqual([true, false]);
 });
 
+it.each(['mine', 'waiting'])('a browser that cannot mark what stays behind does not go to the other shop: %s', (list) => {
+  const kept = new Map<string, string>();
+  let full = false;
+  const session = openSession(() => ({
+    getItem: (n) => kept.get(n) ?? null, removeItem: (n) => void kept.delete(n),
+    setItem: (n, v) => { if (full && n === `1994:${list}` && v.includes('left')) throw Error('full'); kept.set(n, v); },
+  }));
+  const shop = (shopId: string) => ({ shopId, guestCredential: 'x', endsAt: '2099-01-01T00:00:00Z' });
+  session.keepShop(shop('a'));
+  const entry = { id: '1', kind: 'add' as const, formId: 'customer', formVersion: 1, values: { name: 'Ann' }, send: { name: 'ANN' } };
+  session.remember(entry);
+  session.wait(entry);
+  full = true;
+  expect(session.join(shop('b'))).toBe(false);
+  expect(session.shop()?.shopId).toBe('a');
+  expect([session.joined(), session.mine(), session.waiting()]).toEqual([null, [entry], [entry]]);
+});
+
 it('remembers only the last jobs, the newest first', () => {
   const s = openSession(box);
   for (let i = 0; i < 20; i++) s.remember({ ...entry(String(i)), taken: true });

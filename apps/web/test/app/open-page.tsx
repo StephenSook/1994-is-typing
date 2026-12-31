@@ -19,7 +19,7 @@ export const mine = (values: Record<string, string> = maria, more: Partial<Mine>
 // The letters of the old screen are a picture that only a browser can read. The tests of look/crt look at those.
 vi.stubGlobal('fetch', () => new Promise(() => undefined));
 
-const none = ['send', 'cut', 'takeKeyboard', 'giveKeyboard', 'press', 'find', 'previewUndo', 'undo', 'restore', 'keepMine', 'look', 'read', 'again', 'close'] as const;
+const none = ['send', 'ask', 'cut', 'takeKeyboard', 'giveKeyboard', 'press', 'find', 'previewUndo', 'undo', 'restore', 'keepMine', 'look', 'read', 'again', 'close'] as const;
 
 interface Open {
   now?: Partial<Now>;
@@ -31,13 +31,15 @@ interface Open {
   connect?: Connect;
   practise?: Practise;
   settings?: Record<string, string>;
+  /** A test can fill this browser, and make room again. */
+  room?: { full: boolean };
   /** Large windows begin in the room. Most tests are about the desk, so they sit down first. */
   standing?: boolean;
 }
 
-export async function openPage({ now = {}, entries = [], on = true, line: own = {}, connected = true, connect, practise = () => Promise.reject(Error('No practice copy in this test')), settings = {}, standing = false }: Open = {}) {
+export async function openPage({ now = {}, entries = [], on = true, line: own = {}, connected = true, connect, practise = () => Promise.reject(Error('No practice copy in this test')), settings = {}, standing = false, room = { full: false } }: Open = {}) {
   const kept = new Map<string, string>();
-  const session = openSession(() => ({ getItem: (n) => kept.get(n) ?? null, setItem: (n, v) => void kept.set(n, v), removeItem: (n) => void kept.delete(n) }), Date.now, () => ID);
+  const session = openSession(() => ({ getItem: (n) => kept.get(n) ?? null, setItem: (n, v) => { if (room.full) throw new DOMException('no room', 'QuotaExceededError'); kept.set(n, v); }, removeItem: (n) => void kept.delete(n) }), Date.now, () => ID);
   // Without an entry of its own the page would send its example. A test that wants that one asks for it.
   session.keepSample(entries.find((e) => e.sample)?.id ?? 'none');
   for (const entry of entries) session.remember(entry);

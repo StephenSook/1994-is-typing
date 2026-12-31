@@ -6,7 +6,7 @@ import type { Mine } from '../session';
 export interface Draft {
   values: Vals;
   /** The record that is being changed. Without it the entry is a new one. */
-  row?: RecordRow;
+  row?: Pick<RecordRow, 'key' | 'rowVersion' | 'hash' | 'values'>;
   /** The shop where that record was read. */
   shopId?: string;
   /** Boxes that were filled from a message and need a look. */
@@ -44,7 +44,16 @@ export function ready(draft: Draft, form: Form, fields: readonly Field[], checks
     entry: {
       id, kind: row ? 'edit' : 'add', formId: form.id, formVersion: form.version, values, send,
       ...(draft.shopId && { shopId: draft.shopId }),
-      ...(row && { row: { key: row.key, rowVersion: row.rowVersion, seenHash: row.hash } }),
+      ...(row && { row: { key: row.key, rowVersion: row.rowVersion, seenHash: row.hash }, was: row.values }),
     },
   };
+}
+
+/** All the words of an entry, also those of a record that the person left as they were. */
+export const wordsOf = ({ was, values }: Mine): Vals => ({ ...was, ...values });
+
+/** The form as it was before the tap. A change stays a change of the same record, at the version that was opened. */
+export function draftOf(entry: Mine): Draft {
+  const { row, was = {}, shopId } = entry;
+  return { values: wordsOf(entry), unsure: [], ...(row && { row: { key: row.key, rowVersion: row.rowVersion, hash: row.seenHash, values: was }, shopId }) };
 }

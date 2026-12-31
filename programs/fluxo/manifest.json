@@ -1,0 +1,60 @@
+{
+  "id": "fluxo",
+  "version": 1,
+  "name": "Fluxo de Caixa",
+  "maker": "Joacir, with parts by Laercio and Lurdinha",
+  "year": 1999,
+  "yearProof": "README.md of its repo: \"em meados de 1999\". Its source files carry the dates 02/03/99 (ABRE.PRG), 04/03/99 (CADHIS.PRG) and 16/03/99 (FTECLAF2.PRG). The .EXE itself has no date",
+  "country": "BR",
+  "language": "pt",
+  "licence": "Apache-2.0",
+  "source": "https://github.com/joacir/fluxo-caixa-clipper/tree/9d8bb98616cae70bcfe52441fdb9ce927132cf17",
+  "mayShare": true,
+  "mayHost": true,
+  "mayFilm": true,
+  "start": {
+    "command": "set CLIPPER=F40;FCAIXA.EXE",
+    "dosCountry": 55,
+    "keyboard": "br 850",
+    "machine": "svga_s3",
+    "conf": {
+      "cpu_cycles": "20000",
+      "startup_verbosity": "quiet",
+      "nosound": "on"
+    }
+  },
+  "typing": "scan_code",
+  "originalSha": "07a3b0aa1402a7fb5cdd2d10a1331f7f3dcc4ebab810e431a62dbc31fdd5de24",
+  "fixedFiles": {
+    "FCAIXA.EXE": "d882b87e5405fa56733376a3c1e5c0f34137c4fc608fc7e883e71353dab26ae1"
+  },
+  "bookFiles": [
+    "ABERTAS.DBF",
+    "ABERTAS.NTX",
+    "ABTDAT.NTX",
+    "BANCO.DBF",
+    "BANCONT.NTX",
+    "BANNRO.NTX",
+    "CLICOD.NTX",
+    "CLIFOR.DBF",
+    "CLINOM.NTX",
+    "CODHIS.NTX",
+    "DESHIS.NTX",
+    "HISTORIC.DBF",
+    "IMPRESS.DBF",
+    "MOVCOD.NTX",
+    "MOVDTA.NTX",
+    "MOVIMENT.DBF",
+    "PAGAS.DBF",
+    "PAGAS.NTX",
+    "PGDTA.NTX"
+  ],
+  "tables": [
+    {
+      "file": "BANCO.DBF",
+      "reader": "dbf",
+      "keyColumn": "NCONTA"
+    }
+  ],
+  "cleanBookSha": "14071dc2abf7856c336ec5c4f3dfd81e29f8fff23423aa5f8f06bce5efb6ff75"
+}

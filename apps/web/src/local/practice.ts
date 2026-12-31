@@ -67,6 +67,7 @@ export async function runPractice(parts: Parts, { onEvent, pace = 25, dark = 150
 
   let ended = false;
   let seq = 0;
+  let eventNo = 0;
   let working: Promise<void> | undefined;
   let power: Power = 'on';
   let cuts = 0;
@@ -103,7 +104,8 @@ export async function runPractice(parts: Parts, { onEvent, pace = 25, dark = 150
 
   function look() {
     for (const e of line.filter(active)) if (e.view.state === 'waiting') e.view.queuePosition = place(e);
-    emit({ t: 'snapshot', headRev: head.rev, eventNo: line.reduce((n, e) => n + e.view.stateVersion, 0), power, paused: false, jobs: line.map((e) => e.view) });
+    eventNo = Math.max(eventNo, line.reduce((n, e) => n + e.view.stateVersion, 0));
+    emit({ t: 'snapshot', headRev: head.rev, eventNo, power, paused: false, jobs: line.map((e) => e.view) });
     wholeScreen();
     emit({ t: 'keyboard', holder: 'driver', mine: false });
   }
@@ -173,11 +175,11 @@ export async function runPractice(parts: Parts, { onEvent, pace = 25, dark = 150
     const powered = () => { if (cuts !== before) throw new Stop('stopped', 'the power was cut'); };
     entry.tries++;
     step(entry, { state: 'typing' });
-    await keep.put(entry); // so a page that closes now knows it was tried
-    tellJob(entry);
     let pc: Computer | undefined;
     let second: Computer | undefined;
     try {
+      await keep.put(entry); // so a page that closes now knows it was tried
+      tellJob(entry);
       const plan = planFor(job.values);
       const started = performance.now();
       const tell = (s: { key: string; phase: 'started' | 'matched' | 'failed' } | { step: 'checking' }) => {
@@ -234,8 +236,25 @@ export async function runPractice(parts: Parts, { onEvent, pace = 25, dark = 150
   let listen: Seen['tell'] = () => {};
   const drop = () => { if (desk) desk.computer.end(); desk = undefined; };
 
+  /** Another page was faster. What it kept is what is true, so this page takes it over and goes on from there. */
+  async function takeOver() {
+    const kept = await keep.load();
+    for (const e of kept.line) {
+      const mine = line.find((x) => x.view.id === e.view.id)?.view;
+      // The page has already heard of a higher number, and would not believe a lower one.
+      if (mine && mine.state !== e.view.state && mine.stateVersion >= e.view.stateVersion) e.view = { ...e.view, stateVersion: mine.stateVersion + 1 };
+    }
+    line = kept.line;
+    head = kept.head ?? head;
+    look();
+  }
+  const moved = (error: unknown) => error instanceof KeepError && error.why === 'moved';
+
   async function failed(entry: Entry, error: unknown, wasCut: boolean) {
     if (ended) return;
+    if (moved(error)) {
+      try { return await takeOver(); } catch (closed) { error = closed; }
+    }
     if (error instanceof KeepError) step(entry, { state: 'set_aside', reason: error.why === 'full' ? 'storage_full' : `storage_${error.why}` });
     else if (error instanceof Stop && error.how === 'refused') step(entry, { state: 'refused', reason: error.reason });
     // A person who pulls the plug takes no try away from the entry.
@@ -244,7 +263,9 @@ export async function runPractice(parts: Parts, { onEvent, pace = 25, dark = 150
     else step(entry, { state: 'set_aside', reason: error instanceof Error ? error.message : String(error) });
     if (entry.view.state === 'waiting') entry.view.queuePosition = place(entry);
     // If even this cannot be kept, the entry is still in the line there and is tried again next time.
-    await keep.put(entry).catch(() => {});
+    try { await keep.put(entry); } catch (why) {
+      if (moved(why)) return takeOver().catch(() => { tellJob(entry); });
+    }
     tellJob(entry);
   }
 
@@ -328,16 +349,30 @@ export async function runPractice(parts: Parts, { onEvent, pace = 25, dark = 150
     records: () => checker.rows(head.files).map((r) => ({ key: r.key, values: Object.fromEntries(BOXES.map((b) => [b.key, readColumn(b, r.values[b.column]!)])) })),
     files: () => head.files.map(([name, bytes]) => [name, bytes.slice()]),
     async save(values, id = crypto.randomUUID()) {
-      const old = line.find((e) => e.view.id === id);
       const ok = approve(values);
       if (ok.problem) return { problem: ok.problem };
-      if (old) {
+      /** The same tap once more. An entry that was set aside is tried again under its own number, because another page can have saved it meanwhile. */
+      const known = () => {
+        const old = line.find((e) => e.view.id === id);
+        if (!old) return;
         if (old.job.kind !== 'add' || JSON.stringify(old.job.values) !== JSON.stringify(ok.values)) throw new Error('Job number reused with a different body');
+        if (old.view.state === 'set_aside') {
+          old.tries = 0;
+          step(old, { state: 'waiting' });
+          old.view.queuePosition = place(old);
+          tellJob(old);
+          work();
+        }
         return { id };
-      }
+      };
+      const old = known();
+      if (old) return old;
       const job: PracticeJob = { id, ...shop, placeVersion: 1, place: 'practice', kind: 'add', formId: map.formId, formVersion: map.version, values: ok.values };
       const entry: Entry = { n: (line.at(-1)?.n ?? 0) + 1, job, tries: 0, view: { id, kind: 'add', state: 'waiting', stateVersion: 1, queuePosition: line.filter(active).length } };
-      try { await keep.put(entry); } catch (error) { throw error instanceof KeepError ? new PracticeError(error.why === 'full' ? 'full' : 'closed') : error; }
+      try { await keep.put(entry); } catch (error) {
+        if (moved(error)) { await takeOver(); const theirs = known(); if (theirs) return theirs; }
+        throw error instanceof KeepError ? new PracticeError(error.why === 'full' ? 'full' : 'closed') : error;
+      }
       line.push(entry);
       tellJob(entry);
       work();

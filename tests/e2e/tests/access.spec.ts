@@ -9,7 +9,7 @@ test('axe finds nothing on a phone, in every state', async ({ page, shop }) => {
   await clean(page, 'typing');
   await expect(shop.answer).toContainText('Saved');
   await clean(page, 'saved');
-  await shop.button('See the 4 checks').click();
+  await shop.button('Receipt').click();
   await clean(page, 'the four checks');
   await shop.button('Your turn').click();
   await clean(page, 'the empty form');
@@ -74,7 +74,7 @@ test('everything by keyboard only', async ({ page, shop }) => {
   await expect(shop.answer).toContainText('Saved');
   // The place in the page is now the answer, so the next Tab goes on from there.
   await page.keyboard.press('Tab');
-  await expect(shop.button('See the 4 checks')).toBeFocused();
+  await expect(shop.button('Receipt')).toBeFocused();
   await go('Sit down');
   await page.keyboard.press('Enter');
   await go('Take the keyboard');

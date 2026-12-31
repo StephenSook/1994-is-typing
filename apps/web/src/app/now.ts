@@ -16,7 +16,7 @@ export interface Now {
   /** Answers of the database about jobs that the machine did not speak about yet. */
   answers: ReadonlyMap<string, JobInSnapshot>;
   phone: Phone;
-  /** Entries that the shop refused to take at all, with its code. They were never typed. */
+  /** Entries that the shop refused to take at all, with its code. They were never typed. UNKNOWN: nobody could tell. */
   failed: ReadonlyMap<string, string>;
   /** Entries that are only on this phone. */
   waiting: number;
@@ -63,6 +63,8 @@ export interface Line {
   look(): void;
   /** Reads one job from the database, for an entry that the machine did not list. */
   read(jobId: string): Promise<void>;
+  /** Asks again what became of an entry, with the same number. */
+  ask(jobId: string): Promise<void>;
   /** The shop's files as they are now, name and bytes. Only the practice copy can give them so far. */
   files?(): [name: string, bytes: Uint8Array][];
   /** Starts again after "busy", "closed" or the end of the shop. */
@@ -94,14 +96,19 @@ export type NowStore = ReturnType<typeof openNow>;
 
 const SETTLED = new Set(['saved', 'refused', 'conflict', 'unsure', 'set_aside', 'undone', 'dropped']);
 
-/** One job as we know it now. What the machine says goes before what the database once answered. */
-export const jobOf = (now: Now, id: string): JobInSnapshot | undefined => now.page?.jobs.get(id) ?? now.answers.get(id);
+/** Does this answer of the database say more than the machine did? The page keeps the version of a job also when it is no longer in the list. */
+const newer = ({ jobs, omitted }: Page, { id, stateVersion }: JobInSnapshot) => stateVersion > (jobs.get(id)?.stateVersion ?? (omitted.get(id) ?? 0) - 1);
+/** One job as we know it now, from the one of the two that is newer. */
+export function jobOf({ page, answers }: Pick<Now, 'page' | 'answers'>, id: string): JobInSnapshot | undefined {
+  const answer = answers.get(id);
+  return answer && (!page || newer(page, answer)) ? answer : page?.jobs.get(id);
+}
 export const settled = (job: JobInSnapshot | undefined) => !!job && SETTLED.has(job.state);
 
-/** The page with the database's own answers put in, for a job that the machine has not spoken about. */
+/** The page with the database's own answers put in, where they are newer. */
 export function withAnswers(page: Page, answers: Now['answers']): Page {
-  const missing = [...answers].filter(([id]) => !page.jobs.has(id));
-  return missing.length ? { ...page, jobs: new Map([...page.jobs, ...missing]) } : page;
+  const more = [...answers].filter(([, answer]) => newer(page, answer));
+  return more.length ? { ...page, jobs: new Map([...page.jobs, ...more]) } : page;
 }
 
 type Phases = Page['boxes'] extends ReadonlyMap<string, infer P> ? P : never;

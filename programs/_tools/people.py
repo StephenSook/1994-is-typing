@@ -33,6 +33,14 @@ def camera3(i):
     }
 
 
+def fluxo(i):
+    """The first account is the program's own "Conta do Caixa": it asks only for the money and the day."""
+    return {
+        "number": str(i + 1), "account": f"SAMPLE BANCO {LAST_PT[i]}", "agency": str(100 + i), "opening": f"{1000 * i + 500},{4 * i:02d}",
+        "now": f"{900 * i + 500},{3 * i:02d}", "since": f"{1 + i:02d}/{1 + i % 12:02d}/{2001 + i}",
+    }
+
+
 def check_digits(nine):
     """The two last digits of a Brazilian tax number. The program refuses a wrong pair."""
     d = [int(c) for c in nine]

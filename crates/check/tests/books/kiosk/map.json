@@ -1,0 +1,235 @@
+{
+  "formId": "customer",
+  "startKeys": [
+    {
+      "press": {
+        "key": "Enter"
+      },
+      "waitFor": "Kioskverwaltung"
+    },
+    {
+      "press": {
+        "key": "Esc"
+      },
+      "waitFor": "Aktuelle Bestellungen"
+    }
+  ],
+  "pathKeys": [
+    {
+      "press": {
+        "key": "F10"
+      }
+    },
+    {
+      "press": {
+        "key": "Right"
+      }
+    },
+    {
+      "press": {
+        "key": "Right"
+      }
+    },
+    {
+      "press": {
+        "key": "Right"
+      }
+    },
+    {
+      "press": {
+        "key": "Enter"
+      }
+    },
+    {
+      "press": {
+        "text": "k"
+      },
+      "waitFor": "Kundenstamm..."
+    },
+    {
+      "press": {
+        "key": "Insert"
+      },
+      "waitFor": "Einfügen"
+    }
+  ],
+  "boxes": [
+    {
+      "key": "name",
+      "screen": "main",
+      "at": [
+        6,
+        9,
+        35
+      ],
+      "column": "NAME",
+      "required": true,
+      "maxBytes": 35,
+      "letters": "as_typed",
+      "readBack": "trimmed"
+    },
+    {
+      "key": "first",
+      "screen": "main",
+      "at": [
+        6,
+        49,
+        20
+      ],
+      "column": "FIRST",
+      "required": false,
+      "maxBytes": 20,
+      "letters": "as_typed",
+      "readBack": "trimmed"
+    },
+    {
+      "key": "street",
+      "screen": "main",
+      "at": [
+        9,
+        9,
+        60
+      ],
+      "column": "STREET",
+      "required": false,
+      "maxBytes": 60,
+      "letters": "as_typed",
+      "readBack": "trimmed"
+    },
+    {
+      "key": "town",
+      "screen": "main",
+      "at": [
+        10,
+        9,
+        60
+      ],
+      "column": "TOWN",
+      "required": false,
+      "maxBytes": 60,
+      "letters": "as_typed",
+      "readBack": "trimmed"
+    },
+    {
+      "key": "phone",
+      "screen": "main",
+      "at": [
+        12,
+        9,
+        30
+      ],
+      "column": "PHONE",
+      "required": false,
+      "maxBytes": 30,
+      "letters": "as_typed",
+      "readBack": "trimmed"
+    }
+  ],
+  "endKeys": [
+    {
+      "press": {
+        "key": "Enter"
+      },
+      "waitFor": "Kundensatz"
+    }
+  ],
+  "leaveKeys": [
+    {
+      "press": {
+        "key": "Esc"
+      }
+    }
+  ],
+  "expectTitle": {
+    "row": 3,
+    "col": 32,
+    "text": "Kundensatz"
+  },
+  "file": "KUNDEN.DAT",
+  "keyColumn": "NAME",
+  "openRow": {
+    "by": "key",
+    "keys": [
+      {
+        "press": {
+          "key": "F10"
+        }
+      },
+      {
+        "press": {
+          "key": "Right"
+        }
+      },
+      {
+        "press": {
+          "key": "Right"
+        }
+      },
+      {
+        "press": {
+          "key": "Right"
+        }
+      },
+      {
+        "press": {
+          "key": "Enter"
+        }
+      },
+      {
+        "press": {
+          "text": "k"
+        },
+        "waitFor": "Kundenstamm..."
+      }
+    ]
+  },
+  "sideChanges": [
+    {
+      "file": "KUNDEN.IDX",
+      "kind": "index",
+      "note": "its own list by name, written when the program ends"
+    }
+  ],
+  "dangerKeys": [
+    {
+      "label": "Entf Entfernen",
+      "press": {
+        "key": "Delete"
+      }
+    }
+  ],
+  "programId": "kiosk",
+  "version": 1,
+  "afterSaveAnswers": [],
+  "screenPrint": "0000000000000000000000000000000000000000000000000000000000000000",
+  "maskedCells": [],
+  "handFixes": 5,
+  "text": {
+    "input": {
+      "table": "cp437",
+      "tableSha": "2348ffabbba261e506d445a3308b920fc485d48a8578b5403367eb15627678e7",
+      "proof": "words",
+      "evidenceId": "docs/spikes/w5.md",
+      "order": "logical",
+      "shaped": false
+    },
+    "screen": {
+      "table": "cp437",
+      "tableSha": "2348ffabbba261e506d445a3308b920fc485d48a8578b5403367eb15627678e7",
+      "proof": "words",
+      "evidenceId": "docs/spikes/w5.md",
+      "order": "logical",
+      "shaped": false
+    },
+    "storage": {
+      "table": "cp437",
+      "tableSha": "2348ffabbba261e506d445a3308b920fc485d48a8578b5403367eb15627678e7",
+      "proof": "words",
+      "evidenceId": "docs/spikes/w5.md",
+      "order": "logical",
+      "shaped": false
+    },
+    "keyboard": "us",
+    "provenLetters": " &(),-/0123456789ABDEGHJKLMPSWabcdefghilmnoprstuwzÄÖÜßäöü"
+  }
+}

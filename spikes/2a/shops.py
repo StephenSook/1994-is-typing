@@ -17,6 +17,7 @@ PROGRAMS = {
     "alankar": dict(folder="/w/alankar", start=["set CLIPPER=F40", "ALANKAR.EXE"], letters=437, conf={}, file="ADDRESS.TRP"),
     "camera3": dict(folder="/p/untrusted-camera3/BIN", start=["set CLIPPER=F40", "CAM3.EXE"], letters=860, conf={"keyboard_layout": "po 860"}, file="SOCIOS.DBF"),
     "dhpos": dict(folder=whole("dhpos") if os.path.isdir("/m/dhpos/book") else None, start=["POS.EXE"], letters=437, conf={"keyboard_layout": "us"}, file="KEYSHOP.TBL"),
+    "fluxo": dict(folder=whole("fluxo") if os.path.isdir("/m/fluxo/book") else None, start=["set CLIPPER=F40", "FCAIXA.EXE"], letters=850, conf={"keyboard_layout": "br 850"}, file="BANCO.DBF"),
 }
 # row, column, length, column in the file. Alankar's client code and department come before these: open_form fills them.
 BOXES = {
@@ -34,6 +35,8 @@ BOXES = {
     # The columns to the right come on the same rows after the vendor: the page turns by itself.
     "dhpos": {"stock": (4, 0, 14, 50), "description": (4, 15, 24, 0), "tax": (4, 40, 3, 32), "price": (4, 44, 7, 24), "sale": (4, 52, 7, 106),
               "category": (4, 60, 9, 31), "vendor": (4, 70, 9, None), "sold": (4, 40, 9, 33), "value": (4, 50, 10, 37), "inventory": (4, 61, 9, 42)},
+    "fluxo": {"number": (9, 35, 10, "NCONTA"), "account": (10, 35, 30, "BANCO"), "agency": (11, 35, 5, "AGENC"), "opening": (12, 35, 14, "SALINI"),
+              "now": (13, 35, 14, "SALATU"), "since": (14, 35, 10, "DTA")},
 }
 FREE = {"sccv": "address", "alankar": "address", "camera3": "address"}  # the long box that takes the most kinds of letters
 
@@ -123,6 +126,14 @@ def open_form(p, program, code="902"):
         else:
             p.show("not on an empty line")
             raise AssertionError("not on an empty line")
+    elif program == "fluxo":
+        if p.wait_for("Tecle <Enter>", 0.2) or not p.wait_for("Cadastro", 0.2):
+            assert p.wait_for("Tecle <Enter>", 20), "no first page"
+            p.press("Enter", wait=0.5)
+        p.press("Enter", wait=0.4)
+        assert p.wait_for("Fornecedores"), "no second menu"
+        p.press("Enter", wait=0.4)
+        assert p.wait_for("Cadastro de Contas"), "no form"
 
 
 def save(p, program):
@@ -146,6 +157,10 @@ def save(p, program):
         p.press("Esc", wait=0.5)
         assert p.wait_for("File Maintenance"), "no menu after the list"
         time.sleep(0.6)
+    elif program == "fluxo":
+        assert p.wait_for("Confirma Inclus"), "no save question"
+        p.press("Enter", wait=0.4)
+        p.press("Esc", "Esc", wait=0.4)
 
 
 def rows(p, program, name=None):

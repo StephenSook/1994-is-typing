@@ -4,6 +4,9 @@ use std::fs;
 use std::path::Path;
 use text::Table;
 
+/// The printer list of fluxo-caixa. Its third row was broken when we got it: it starts with 1A.
+const BROKEN: &str = "IMPRESS.DBF";
+
 fn book(program: &str) -> BookSource {
     let dir = Path::new("../../programs").join(program);
     let manifest: ProgramManifest = contract::read(&fs::read_to_string(dir.join("manifest.json")).expect("manifest")).expect("program");
@@ -15,43 +18,61 @@ fn book(program: &str) -> BookSource {
     // The manifest only maps the form's table. Open the other DBFs too,
     // using the first field as the key as in the DBF compatibility test.
     for (file, data) in &source.files {
-        if file.ends_with(".DBF") && !source.tables.iter().any(|t| t.file == *file) {
-            let key_column = std::str::from_utf8(&data[32..43]).expect("column name").trim_end_matches(['\0', ' ']).to_owned();
+        if file.ends_with(".DBF") && file != BROKEN && !source.tables.iter().any(|t| t.file == *file) {
+            let key_column = data[32..43].split(|b| *b == 0).next().expect("column name"); // what stands after the zero is left over
+            let key_column = std::str::from_utf8(key_column).expect("column name").trim_end().to_owned();
             source.tables.push(BookTable { file: file.clone(), reader: Reader::Dbf, key_column, layout: None });
         }
     }
     source
 }
 
+/// Every source file of a program, as it came.
+fn source(program: &str) -> Vec<Vec<u8>> {
+    let dir = Path::new("../../programs").join(program).join("source");
+    fs::read_dir(dir).expect("source").map(|entry| fs::read(entry.expect("entry").path()).expect("source text")).collect()
+}
+
 #[test]
 fn two_brazilian_programs_two_tables() {
-    let source: Vec<_> = fs::read_dir("../../programs/sccv/source")
-        .expect("source")
-        .map(|entry| fs::read(entry.expect("entry").path()).expect("source text"))
-        .collect();
-    let files: Vec<_> = source.iter().map(Vec::as_slice).collect();
-    let help: &[&[u8]] = &[include_bytes!("../../../programs/camera3/files/CAM3.HLP")];
-    for (program, text, count) in [("sccv", files.as_slice(), 6), ("camera3", help, 9)] {
+    let sccv = source("sccv");
+    let sccv: Vec<_> = sccv.iter().map(Vec::as_slice).collect();
+    let camera3: &[&[u8]] = &[include_bytes!("../../../programs/camera3/files/CAM3.HLP")];
+    for (program, text, count) in [("sccv", sccv.as_slice(), 12), ("camera3", camera3, 12)] {
         let samples = Samples { book: Some(book(program)), help: text, ..Samples::default() };
         let Answer::Proven { table, evidence } = find(samples, PORTUGUESE) else { panic!("expected words in {program}") };
         assert_eq!(table.name(), "cp860");
         assert_eq!((evidence.records, evidence.help, evidence.screens), (0, count, 0));
     }
 
-    // Only W1's report is checked in for fluxo-caixa. It compared two tables.
-    // These counts are not inputs to the finder and cannot prove a unique page.
-    let report: serde_json::Value = serde_json::from_str(include_str!("../../text/gen/counts.json")).expect("W1 counts");
-    let fluxo = &report["fluxo-caixa"];
-    for word in ["não", "Descrição"] {
-        assert!(fluxo["cp850"][word].as_u64().expect("count") > 0);
-        assert_eq!(fluxo["cp860"][word], 0);
-    }
-    // Controlled spelling from W1. No original fluxo-caixa bytes are present.
-    let Answer::Ask { question, .. } = find(Samples { help: &[b"n\xc6o Descri\x87\xc6o"], ..Samples::default() }, PORTUGUESE) else {
-        panic!("the Portuguese words alone cannot pick 850")
+    let mut printers = book("fluxo");
+    printers.tables.push(BookTable { file: BROKEN.into(), reader: Reader::Dbf, key_column: "CODI_IMP".into(), layout: None });
+    assert!(matches!(find(Samples { book: Some(printers), ..Samples::default() }, PORTUGUESE), Answer::Unknown));
+
+    // The third one is from the same country and uses another table.
+    let fluxo = source("fluxo");
+    let fluxo: Vec<_> = fluxo.iter().map(Vec::as_slice).collect();
+    let real = |words| find(Samples { book: Some(book("fluxo")), help: &fluxo, ..Samples::default() }, words);
+    let left = |answer: &Answer| match answer {
+        Answer::Ask { question, .. } => question.choices.iter().map(|c| c.table.name()).collect::<Vec<_>>(),
+        _ => panic!("expected a question"),
     };
-    let names: Vec<_> = question.choices.iter().map(|c| c.table.name()).collect();
-    assert_eq!(names, ["cp850", "cp857", "cp858"]);
+    // The sign in "N\u{ba}" rules out 857. Without that word 857 stays.
+    assert_eq!(left(&real(&PORTUGUESE[..PORTUGUESE.len() - 1])), ["cp850", "cp857", "cp858"]);
+    let answer = real(PORTUGUESE);
+    assert_eq!(left(&answer), ["cp850", "cp858"]);
+    let Answer::Ask { evidence, .. } = &answer else { unreachable!() };
+    assert_eq!((evidence.records, evidence.help, evidence.screens), (0, 28, 0));
+
+    // 850 and 858 differ in one byte, D5, and Portuguese never uses it. So every letter it needs has one byte.
+    let [a, b] = ["cp850", "cp858"].map(|name| Table::by_name(name).expect("table"));
+    let differ: Vec<u8> = (0..=255).filter(|&byte| a.picture(byte) != b.picture(byte)).collect();
+    assert_eq!(differ, [0xd5]);
+    let letters = "\u{c1}\u{c0}\u{c2}\u{c3}\u{c9}\u{ca}\u{cd}\u{d3}\u{d4}\u{d5}\u{da}\u{dc}\u{c7}\u{ba}";
+    for letter in letters.chars() {
+        assert!(answer.allowed_byte(letter, letters).is_some(), "{letter}");
+    }
+    assert_eq!(answer.allowed_byte('\u{20ac}', "\u{20ac}"), None);
 }
 
 #[test]

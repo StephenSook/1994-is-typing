@@ -1,4 +1,4 @@
-import type { DoorAnswer, JobState, Mode, ReceiptView } from '@1994/contract';
+import type { DoorAnswer, JobState, Mode, ReceiptView, Vals } from '@1994/contract';
 import type { Page } from './store';
 
 export interface Phone {
@@ -32,11 +32,37 @@ export interface Status {
   line?: { key: ReceiptView['kind']; added?: number; unchanged?: number };
 }
 
-function receiptLine({ kind, rowsBefore, rowsAfter }: ReceiptView) {
-  if (kind === 'add' && rowsBefore !== undefined && rowsAfter === rowsBefore + 1) {
-    return { key: kind, added: rowsAfter - rowsBefore, unchanged: rowsBefore };
-  }
-  return { key: kind };
+type Box = ReceiptView['fields'][number];
+const onlyLetters = (text = '') => text.replace(/[^\p{L}\p{N}]/gu, '');
+/** The old screen may put a box into its own pattern. The letters and numbers must be the same ones. */
+export const shownRight = ({ asked, shown }: Box) => asked !== undefined && shown !== undefined && onlyLetters(shown) === onlyLetters(asked);
+export const foundRight = ({ asked, found }: Box) => asked !== undefined && found === asked;
+/** Undefined when nobody counted. */
+export const newRows = ({ rowsBefore, rowsAfter }: ReceiptView) => (rowsBefore === undefined || rowsAfter === undefined ? undefined : rowsAfter - rowsBefore);
+
+/** Saved is said only over a receipt that agrees with it: the same letters in the file and on the screen, and no row too many or too few. */
+function agrees(receipt: ReceiptView): boolean {
+  const { kind, fields, hidden } = receipt;
+  if (kind !== 'add' && kind !== 'edit') return true;
+  // What a role may not see is left out, and says nothing against it.
+  const right = (f: Box) => (foundRight(f) || (hidden && (f.asked === undefined || f.found === undefined)))
+    && (f.notSeenOnScreen || shownRight(f) || (hidden && (f.asked === undefined || f.shown === undefined)));
+  const rows = newRows(receipt);
+  return (rows === undefined || rows === (kind === 'add' ? 1 : 0)) && (hidden || fields.length > 0) && fields.every(right);
+}
+
+/** Is this the receipt of these words? The number alone does not say so. A program may add its own marks, and a practice copy takes zeros off a number. */
+export function isFor({ place, fields, hidden }: ReceiptView, send: Vals): boolean {
+  const words = (text?: string) => (place === 'practice' ? onlyLetters(text).replace(/^0+/, '') : onlyLetters(text));
+  return Object.entries(send).every(([key, value]) => {
+    const asked = fields.find((f) => f.key === key)?.asked;
+    return (hidden && asked === undefined) || words(asked) === words(value);
+  });
+}
+
+function receiptLine(receipt: ReceiptView) {
+  const { kind } = receipt;
+  return kind === 'add' && newRows(receipt) === 1 ? { key: kind, added: 1, unchanged: receipt.rowsBefore } : { key: kind };
 }
 
 export function says(page: Page, id: string, phone: Phone = {}): Status {
@@ -66,6 +92,7 @@ export function says(page: Page, id: string, phone: Phone = {}): Status {
   if (page.needSnapshot || receipt?.jobId !== id || receipt.place !== mode || receipt.kind !== job.kind || receipt.rev > page.headRev) {
     return status('refreshing');
   }
+  if (!agrees(receipt)) return status('unsure');
   if (mode === 'practice') return status(phone.storedJobId === id ? 'saved_in_browser' : 'practice');
   if (mode === 'old_pc') return status('read_back');
   return { ...status('saved'), line: receiptLine(receipt) };

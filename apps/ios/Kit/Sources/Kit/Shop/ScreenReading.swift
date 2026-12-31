@@ -7,6 +7,8 @@ import CoreGraphics
 public struct ScreenReading: Sendable, Equatable {
   /// One letter for each cell, or nil where the reader is not sure. It never guesses.
   public var cells: [Character?], rows: Int, cols: Int
+
+  public init(cells: [Character?], rows: Int, cols: Int) { (self.cells, self.rows, self.cols) = (cells, rows, cols) }
 }
 public protocol ScreenReader: Sendable {
   /// nil when there is no old screen in the picture.

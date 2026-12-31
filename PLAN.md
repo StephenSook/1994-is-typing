@@ -183,7 +183,7 @@ Each one answers a question we'd otherwise guess. Results go in `docs/spikes/<id
 | W2 | Find a program's letter table | `crates/finder/src/table.rs` | Claude | 🟡 | W1, 14 | Two programs from Brazil, two different tables, both found | Started Thu Dec 31, 2:45 AM EST. |
 | W3 | The phone in 20 languages, every US state and time zone | `apps/web/src/words/` | **Stephen** | 🟡 | 1, 9 | CI fails on a word outside the list. Three languages fill one 1994 book | Started Wed Dec 30, 11:19 PM EST. |
 | W4 | Right to left | `crates/text/src/order.rs`, phone layout | **Stephen**, Claude the Rust half | 🟡 | W1, W3 | The phone turns around. The old screen never does | Started Wed Dec 30, 11:19 PM EST. |
-| W5 | Real old programs from other countries | `programs/` | Claude | 🟡 | W1, 6 | 5 of 5 records per language: typed, seen, stored, reopened | Started Thu Dec 31, 3:45 AM EST. |
+| W5 | Real old programs from other countries | `programs/` | Claude | 🟡 | W1, 6 | 5 of 5 records per language: typed, seen, stored, reopened | Thu Dec 31, 4:27 AM EST: Portuguese, German and Dutch 5 of 5 each, also by the real checker. Persian not run, licence not clear. Kiosk and Marjan are not in the repo: docs/spikes/w5.md |
 | W6 | **Machines near the shop** | `functions/template.yaml`, `docs/regions.md` | **Deem** | ⬜ | 8b | One real checked save in each region we name |  |
 | W7 | Japanese, one test | `docs/spikes/cjk.md` | Claude | ⬜ | Gate B | One line read, one word typed. If not, the page says so |  |
 
@@ -196,9 +196,9 @@ Each one answers a question we'd otherwise guess. Results go in `docs/spikes/<id
 | U2 | The live old screen, sharp at every size | `apps/web/src/look/crt/` | **Stephen** | ✅ | 1, U1 | Our pixels equal the font's own at ratio 1, 1.5, 2 and 3 | Done Wed Dec 30, 11:08 PM EST: 0 wrong pixels at ratio 1, 1.5, 2 and 3. |
 | U3 | The office desktop: windows, themes, menu | `apps/web/src/look/desktop/` | **Stephen** | 🟡 | 10, U1 | Every window works by keyboard | Started Wed Dec 30, 11:08 PM EST. |
 | U4 | The 3D room | `art/`, `apps/web/src/look/room/` | **Stephen** | 🟡 | U0 | Under 80,000 triangles and 1.2 MB. 0 frames drawn when nothing moves | Started Wed Dec 30, 11:08 PM EST. |
-| U5 | Desk objects that each do a real job | `apps/web/src/look/room/` | **Stephen** | ⬜ | U4, 13 | The power strip cuts the real machine |  |
+| U5 | Desk objects that each do a real job | `apps/web/src/look/room/` | **Stephen** | 🟡 | U4, 13 | The power strip cuts the real machine | Started Thu Dec 31, 3:54 AM EST. |
 | U6 | Sound, all made in code | `apps/web/src/look/sound/` | **Stephen** | 🟡 | U1 | Silent before the first tap. One click per real letter | Started Wed Dec 30, 11:08 PM EST. |
-| U7 | Sleep, wake, screen saver, small screens | `apps/web/src/look/` | **Stephen** | ⬜ | U3, U4 | All 12 checks in `docs/look/BRIEF.md` part B13 |  |
+| U7 | Sleep, wake, screen saver, small screens | `apps/web/src/look/` | **Stephen** | 🟡 | U3, U4 | All 12 checks in `docs/look/BRIEF.md` part B13 | Started Thu Dec 31, 3:54 AM EST. |
 
 ### Phase 6: phone apps (Thu Dec 31 to Mon Jan 11)
 
@@ -207,7 +207,7 @@ They never take time from 7a, 11a or 13.
 | # | Task | File(s) | Owner | Status | Deps | Accept | Notes |
 |---|---|---|---|---|---|---|---|
 | M1 | Six one-hour phone tests | `spikes/mobile/` | **Stephen** | ⬜ | H7 | The pass marks in `docs/plan/MOBILE.md` |  |
-| M2 | The camera reader and the shared Rust core | `crates/eye/`, `crates/mobile/` | Claude | 🟡 | 3, 6 | All 2,000 letters right on saved photos. Glare gives "not sure", never a guess | Started Wed Dec 30, 11:19 PM EST. |
+| M2 | The camera reader and the shared Rust core | `crates/eye/`, `crates/mobile/` | Claude | 🟡 | 3, 6 | All 2,000 letters right on saved photos. Glare gives "not sure", never a guess | Started Wed Dec 30, 11:19 PM EST. The shared core builds for both phones and passes on a simulator and an emulator, with drawn pictures. No camera photo yet. See `docs/spikes/mobile-core.md`. |
 | M3 | iPhone app | `apps/ios/` | **Stephen** | 🟡 | 1, H7, H8 | Sign in, fill, scan, send later, lock screen | Started Wed Dec 30, 11:58 PM EST. |
 | M4 | Android app | `apps/android/` | **Stephen** | 🟡 | 1, H8 | The same, as a signed file on GitHub Releases | Started Wed Dec 30, 11:58 PM EST. |
 | M5 | Type on a real old computer, and the keyboard bridge | `bridge/`, both apps | **Stephen** | ⬜ | M1, M2, H9 | 20 of 20 records right. Says "Read back on the screen", never Saved |  |
