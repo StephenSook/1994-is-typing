@@ -75,7 +75,7 @@ export function browser(by: Chance, words: Said, { lasting = true } = {}) {
   const wrongs: string[] = [];
   /** Some lines are bad and some are good. */
   const bad = by.of([0.2, 1, 2]);
-  const world = { full: false, offline: false, faults: true, dying: 0, writes: 0, tellTabs: false };
+  const world = { full: false, offline: false, faults: true, dying: 0, writes: 0, tellTabs: false, loseAnswers: false };
 
   const live = () => tabs.filter((tab) => !tab.dead);
   const tell = (shop: Shop, word: Word) => { for (const tab of live()) if (tab.socket?.open && tab.socket.shop === shop) tab.socket.pipe.push(word); };
@@ -143,7 +143,7 @@ export function browser(by: Chance, words: Said, { lasting = true } = {}) {
         done(answer);
       };
       if (world.offline) return give(BROKEN);
-      const how = world.faults ? by.pick({ good: 60 / bad, lost: 8, answerLost: 9, late: 6, held: 5, strange: 1, no: goes ? (sends.get(id!)! > 1 ? 8 : 1) : 0 }) : 'good';
+      const how = world.loseAnswers && goes ? 'answerLost' : world.faults ? by.pick({ good: 60 / bad, lost: 8, answerLost: 9, late: 6, held: 5, strange: 1, no: goes ? (sends.get(id!)! > 1 ? 8 : 1) : 0 }) : 'good';
       if (how === 'lost') return give(BROKEN);
       if (how === 'answerLost') { run(); return give(BROKEN); }
       if (how === 'strange') { run(); return give({ data: null, error: { code: '' }, status: 200 }); }

@@ -16,7 +16,7 @@ const STEPS = {
   look: 5, retype: 6, delete: 4,
   live: 20, machine: 5, hear: 6, others: 3, late: 7, time: 6,
   // What goes wrong.
-  slow: 4, reload: 3, close: 1, tab: 2, crash: 4, full: 1, room: 3, offline: 2, online: 4, cut: 2, join: 1, over: 1, moved: 2,
+  slow: 4, gap: 4, reload: 3, close: 1, tab: 2, crash: 4, full: 1, room: 3, offline: 2, online: 4, cut: 2, join: 1, over: 1, moved: 2,
 };
 
 export async function story(seed: number, words: Said, steps = 32) {
@@ -194,6 +194,54 @@ export async function story(seed: number, words: Said, steps = 32) {
     seen.add('thrown away');
   }
 
+  const savedOf = (tab: Tab) => tab.now.get().mine.filter((m) => m.kind === 'add' && m.shopId === tab.now.get().shopId && shopOf(tab)?.jobs.get(m.id)?.state === 'saved');
+  /** An entry goes out and its answer is lost. The page comes back, asks, and hears Saved before the first word of the machine. Meanwhile somebody takes the entry back. */
+  async function slow(tab: Tab) {
+    if (tab.phone.entry) await does(() => tab.phone.another());
+    if (!tab.dead) await write(tab);
+    world.loseAnswers = true;
+    if (!tab.dead) await save(tab);
+    await quiet();
+    world.loseAnswers = false;
+    if (tab.dead) return;
+    for (let n = 0; n < 6; n++) shopOf(tab)?.work(false);
+    b.die(tab); open();
+    const back = b.live().at(-1)!;
+    await quiet();
+    if (back.dead) return;
+    const mine = savedOf(back);
+    if (!mine.length) return;
+    const { id } = mine.find((m) => m.tried && !m.taken) ?? by.of(mine);
+    await does(() => back.phone.show(id));
+    await quiet();
+    const shop = shopOf(back);
+    if (back.dead || !shop || !back.socket?.open) return;
+    if (!back.now.get().page && back.now.get().answers.get(id)?.state === 'saved') seen.add('an answer before the first picture');
+    shop.takenBack(id);
+    back.socket.pipe.splice(0, Infinity, shop.picture());
+    await does(() => b.hear(back));
+  }
+  /** One word of the machine is lost, the next one says that an entry was taken back, and then comes a picture from before that. */
+  async function gap(tab: Tab) {
+    await does(() => b.hear(tab));
+    const [wire, shop, now] = [tab.socket, shopOf(tab), tab.now.get()];
+    const mine = savedOf(tab).filter((m) => now.page?.jobs.get(m.id)?.state === 'saved');
+    if (!wire?.open || !shop || !mine.length || now.page?.needSnapshot) return;
+    const { id } = by.of(mine);
+    wire.pipe.length = 0;
+    const before = shop.picture();
+    shop.takenBack(id, true);
+    const last = wire.pipe.at(-1);
+    if (!last?.about.includes(id)) return;
+    wire.seq += wire.pipe.length - 1;
+    wire.pipe.splice(0, Infinity, last);
+    await does(() => b.hear(tab, 1));
+    wire.pipe.splice(0, Infinity, before);
+    wire.behind = true;
+    seen.add('an old picture after a gap');
+    await does(() => { tab.phone.show(id); b.hear(tab); });
+  }
+
   const open = () => { b.open(); };
   /** What happened in this story, so the test can say that the stories go where they should. */
   const seen = new Set<string>();
@@ -243,20 +291,8 @@ export async function story(seed: number, words: Said, steps = 32) {
       case 'time': return does(() => { time(1000 * (1 + by.below(70))); });
       case 'late': return does(() => { if (b.late.length) b.late.splice(by.below(b.late.length), 1)[0]!.run(); });
       case 'reload': b.die(tab); return open();
-      // The page comes back and shows an entry, and the first word of the machine is slow. Meanwhile somebody takes the entry back.
-      case 'slow': {
-        b.die(tab); open();
-        const [back] = b.live().slice(-1) as [Tab];
-        await quiet();
-        const mine = back.now.get().mine.filter((m) => m.kind === 'add' && b.shops.get(m.shopId ?? '')?.jobs.get(m.id)?.state === 'saved');
-        if (!mine.length || back.dead) return undefined;
-        const { id, shopId } = by.of(mine);
-        await does(() => back.phone.show(id));
-        await quiet();
-        b.shops.get(shopId!)!.takenBack(id);
-        await does(() => b.hear(back));
-        return undefined;
-      }
+      case 'slow': return slow(tab);
+      case 'gap': return gap(tab);
       case 'close': b.die(tab); return undefined;
       case 'tab': if (tabs.length < 2) open(); return undefined;
       case 'crash': world.dying = 1 + by.below(8); return undefined;

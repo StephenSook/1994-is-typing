@@ -170,11 +170,14 @@ export class Shop {
     this.set(job, 'saved', { receipt: { jobId: job.id, place: 'cloud', kind: 'undo', rev, device: 'phone', ms: 5, hidden: false, fields: [] } });
   }
   /** Somebody else takes an entry back, from another phone. */
-  takenBack(id: string) {
+  takenBack(id: string, named = false) {
     if (this.over || [...this.jobs.values()].some((j) => j.kind === 'undo' && j.of === id && j.state !== 'conflict')) return;
     const job: Job = { id: this.by.uuid(), kind: 'undo', state: 'checking', stateVersion: 3, send: {}, of: id, good: [] };
     this.jobs.set(job.id, job);
     this.takeBack(job);
+    // It can name the entry itself too, after the undo.
+    const target = this.jobs.get(id)!;
+    if (named && target.state === 'undone') this.tell(this, { moment: this.moment, about: [id], event: { t: 'job', headRev: this.headRev, ...this.seen(target) } });
   }
   /** Somebody else changes a record here. */
   elsewhere() {
