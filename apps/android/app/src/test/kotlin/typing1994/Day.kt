@@ -283,7 +283,12 @@ class Day(private val context: Context, val seed: Long, private val talk: Boolea
                 val id = text("job_id")
                 // Only one from before that the phone could know is asked for: about anything newer it cannot know better.
                 val old = shop.before.lastOrNull { s -> s.jobs.any { it.id == id } }?.jobs?.first { it.id == id }
-                if (how == Bad.Old && old != null && old.stateVersion <= (told[id] ?: 0)) { saw("older answer"); saidOf(old) }
+                if (how == Bad.Old && old != null && old.stateVersion <= (told[id] ?: 0)) {
+                    saw("older answer")
+                    // The phone cannot know that there is a newer one.
+                    if (old.stateVersion < shop.work.getValue(id).job.stateVersion) missed = true
+                    saidOf(old)
+                }
                 else shop.work[id]?.let { saidOf(it.job) } ?: Answer(200, "null", id to null)
             }
             "find_records" -> Answer(200, shop.rows.filter { it.key == text("query") || text("query") in it.words["name"].orEmpty() }.joinToString(",", "[", "]") {
