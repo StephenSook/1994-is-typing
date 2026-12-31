@@ -52,6 +52,8 @@ public enum Words {
   public static var buttonMissing: String { String(localized: "buttonMissing", table: "Words", bundle: .module) }
   /// More
   public static var buttonMore: String { String(localized: "buttonMore", table: "Words", bundle: .module) }
+  /// Put it in the new shop
+  public static var buttonNewShop: String { String(localized: "buttonNewShop", table: "Words", bundle: .module) }
   /// Next field
   public static var buttonNext: String { String(localized: "buttonNext", table: "Words", bundle: .module) }
   /// Night
@@ -256,6 +258,8 @@ public enum Words {
   public static func letter(program: String, letter: String) -> String { String(localized: "letter \(apart(program)) \(apart(letter))", table: "Words", bundle: .module) }
   /// Letter keys
   public static var letterKeys: String { String(localized: "letterKeys", table: "Words", bundle: .module) }
+  /// Letters of the old screen
+  public static var licence: String { String(localized: "licence", table: "Words", bundle: .module) }
   /// It needs a hardware key.
   public static var limitKey: String { String(localized: "limitKey", table: "Words", bundle: .module) }
   /// Its letters are not proven yet.
@@ -272,6 +276,12 @@ public enum Words {
   public static var line_paused: String { String(localized: "line_paused", table: "Words", bundle: .module) }
   /// Look
   public static var look: String { String(localized: "look", table: "Words", bundle: .module) }
+  /// Not sent yet: {count}. Delete them?
+  public static func loseAsk(count: Int) -> String { String(localized: "loseAsk \(count)", table: "Words", bundle: .module) }
+  /// Delete
+  public static var loseButton: String { String(localized: "loseButton", table: "Words", bundle: .module) }
+  /// They were written for the shop you leave.
+  public static var loseHint: String { String(localized: "loseHint", table: "Words", bundle: .module) }
   /// The connection is lost. Trying again.
   public static var lostLine: String { String(localized: "lostLine", table: "Words", bundle: .module) }
   /// Starting the old computer
@@ -304,6 +314,8 @@ public enum Words {
   public static var noted: String { String(localized: "noted", table: "Words", bundle: .module) }
   /// Nothing to type.
   public static var nothing: String { String(localized: "nothing", table: "Words", bundle: .module) }
+  /// No entries yet
+  public static var nothingYet: String { String(localized: "nothingYet", table: "Words", bundle: .module) }
   /// Enter a number.
   public static var number: String { String(localized: "number", table: "Words", bundle: .module) }
   /// The service is off.
@@ -344,6 +356,8 @@ public enum Words {
   public static var practiceHint: String { String(localized: "practiceHint", table: "Words", bundle: .module) }
   /// {program} writes
   public static func preview(program: String) -> String { String(localized: "preview \(apart(program))", table: "Words", bundle: .module) }
+  /// Previous field
+  public static var previous: String { String(localized: "previous", table: "Words", bundle: .module) }
   /// Receipt printer
   public static var printer: String { String(localized: "printer", table: "Words", bundle: .module) }
   /// The proof of your first entry comes here.
@@ -398,6 +412,8 @@ public enum Words {
   public static var set_aside: String { String(localized: "set_aside", table: "Words", bundle: .module) }
   /// Settings
   public static var settings: String { String(localized: "settings", table: "Words", bundle: .module) }
+  /// Shop
+  public static var shopJoined: String { String(localized: "shopJoined", table: "Words", bundle: .module) }
   /// Old screen shows
   public static var shown: String { String(localized: "shown", table: "Words", bundle: .module) }
   /// Could not sign in.
@@ -444,6 +460,8 @@ public enum Words {
   public static func typingBox(label: String) -> String { String(localized: "typingBox \(apart(label))", table: "Words", bundle: .module) }
   /// {year} is typing
   public static func typingYear(year: String) -> String { String(localized: "typingYear \(apart(year))", table: "Words", bundle: .module) }
+  /// Written before this shop: {count}
+  public static func unasked(count: Int) -> String { String(localized: "unasked \(count)", table: "Words", bundle: .module) }
   /// {count} old rows the same.
   public static func unchanged(count: Int) -> String { String(localized: "unchanged \(count)", table: "Words", bundle: .module) }
   /// Rows not counted
