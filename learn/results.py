@@ -14,6 +14,7 @@ from compare import compare
 
 REPO = pathlib.Path(__file__).resolve().parents[1]
 PRODUCT, MADE_ON, SEALED = ["sccv", "alankar", "camera3", "dhpos"], ["sccv", "alankar", "camera3"], ["signa"]
+PRACTICE = {"chessclub": "it was the blind test once, and then the learner was repaired while we looked at it", "own-club": "our own small program, made to repeat the faults of that test"}
 
 
 def load(p):
@@ -86,7 +87,7 @@ def main():
     good = lambda some: f"{sum(p['published'] for p in some)} of {len(some)}"
     out = dict(published={k: good(v) for k, v in lists.items()}, notPublished={k: [dict(program=p["program"], why=p["final"]["why"]) for p in v if not p["published"]] for k, v in lists.items()},
                answerKey="The learner gets a copy of files/ and book/ only. Files called map, form, corrections, found or manifest are taken out of the copy, and the process ends when it opens one of them under programs/. The comparison below was made by another script after the last run. The person who wrote the learner had read the maps.",
-               **lists)
+               **lists, practice=[dict(program(p, runs), role=role) for p, role in PRACTICE.items() if any(r["program"] == p for r in runs)])
     to = REPO / "docs/results/finder.json"
     to.parent.mkdir(parents=True, exist_ok=True)
     to.write_text(json.dumps(out, ensure_ascii=False, indent=1) + "\n", "utf8")
