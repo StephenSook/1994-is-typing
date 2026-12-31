@@ -2,25 +2,21 @@
 set -eu
 
 sha=649f217632db06cd5ae2f6e4fc82a0ea0872e6471f7b6b59fe19a3e02db5abdf
-url=https://github.com/tlaplus/tlaplus/releases/download/v1.8.0/tla2tools.jar
-if [[ ! -f ${TLA_JAR:-} ]]; then
-    echo "Set TLA_JAR to TLA+ 1.8.0 $url (SHA-256 $sha)" >&2
-    exit 2
-fi
-actual=$(shasum -a 256 < "$TLA_JAR")
+dir=$(dirname "$0")
+jar=$dir/tools/tla2tools.jar
+actual=$(shasum -a 256 < "$jar")
 if [[ ${actual%% *} != "$sha" ]]; then
-    echo "Wrong TLA_JAR. Expected SHA-256 $sha for $url" >&2
+    echo "$jar is not the file we measured with. Expected SHA-256 $sha" >&2
     exit 2
 fi
 
-dir=$(dirname "$0")
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 cp "$dir/Save.tla" "$tmp/"
 run() {
     local design=$1 workers=$2 expected=$3 code=0 log="$tmp/$1.log"
     echo "Design $design"
-    /usr/bin/java -XX:+UseParallelGC -Xmx1g -cp "$TLA_JAR" tlc2.TLC \
+    /usr/bin/java -XX:+UseParallelGC -Xmx1g -cp "$jar" tlc2.TLC \
         -workers "$workers" -metadir "$tmp/states-$design" -noGenerateSpecTE \
         -difftrace -config "$tmp/$design.cfg" "$tmp/Save.tla" > "$log" 2>&1 || code=$?
     cat "$log"
