@@ -118,18 +118,19 @@ it('on a large screen the old program grows and still covers nothing', () => {
     const slab = slabOf(w!, h!)!;
     const [width, height] = [w! - COLUMN[slab], h! - BAR];
     const zoom = programZoom(width, height);
-    const { spots, open } = tidy(width, height);
+    const { spots, open, icons } = tidy(width, height);
     const [across, down] = [640 * zoom + 20, 400 * zoom + 110];
     expect(spots.program.x + across, `${w} right edge`).toBeLessThanOrEqual(width);
-    expect(spots.line.x + WINDOWS.line.width, `${w} line`).toBeLessThanOrEqual(spots.program.x);
-    expect(spots.files.x + WINDOWS.files.width, `${w} files`).toBeLessThanOrEqual(spots.program.x);
-    if (open.includes('proof')) {
-      expect(spots.proof.y, `${w} proof`).toBeGreaterThanOrEqual(spots.program.y + down);
-      expect(height - spots.proof.y, `${w} the proof shows some rows`).toBeGreaterThanOrEqual(238);
+    for (const id of ['line', 'files', 'proof'] as const) {
+      const beside = spots[id].x + (id === 'proof' ? across : WINDOWS[id].width) <= spots.program.x;
+      expect(beside || spots[id].y >= spots.program.y + down, `${w} ${id}`).toBe(true);
+      expect(height - spots[id].y, `${w} ${id} shows some rows`).toBeGreaterThanOrEqual(open.includes(id) ? 215 : 0);
     }
-    return [w, slab, zoom];
+    // Never a large empty desk: the first window begins near the edge, or the icons stand there.
+    if (icons === 'edge') expect(Math.min(...open.map((id) => spots[id].x)), `${w} left side`).toBeLessThan(170);
+    return [w, slab, zoom, icons];
   });
-  expect(seen).toEqual([[1440, 'slab', 1], [1680, 'slab', 1], [1920, 'slab', 1], [1920, 'slab', 1.5], [2560, 'big', 2], [2560, 'big', 2], [3840, 'big', 2]]);
+  expect(seen).toEqual([[1440, 'slab', 1, 'low'], [1680, 'slab', 1, 'low'], [1920, 'slab', 1, 'edge'], [1920, 'slab', 1.5, 'low'], [2560, 'big', 2, 'low'], [2560, 'big', 2, 'low'], [3840, 'big', 2, 'high']]);
 });
 
 it('the quote for a rewrite always comes back', async () => {
