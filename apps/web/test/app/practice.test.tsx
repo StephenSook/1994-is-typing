@@ -57,6 +57,7 @@ function standIn() {
   });
   return {
     open, saved, kept, calls, book,
+    tell: (event: Record<string, unknown>) => act(async () => tell(event)),
     /** As the engine tells it: the whole state again, with the entry back in the line. */
     power: (power: 'stopped' | 'starting' | 'on') => act(async () => {
       const { id } = saved.at(-1)!;
@@ -125,6 +126,19 @@ describe('the offer', () => {
 });
 
 describe('the page while the copy runs', () => {
+  it('somebody who wrote nothing yet sees the example and its answer', async () => {
+    const { engine, session, started } = await openOff();
+    // This visitor saw no example yet.
+    session.keepSample('');
+    await user.click(button(START));
+    await started();
+    await waitFor(() => expect(engine.saved).toHaveLength(1));
+    await engine.say('typing');
+    await engine.tell({ t: 'box', jobId: engine.saved[0]!.id, key: 'name', phase: 'started' });
+    await engine.say('saved');
+    expect(foot()).toRead('Saved in this browser');
+  });
+
   it('amplify_down: one entry goes in, and it is never called plain Saved', async () => {
     const { engine, started } = await openOff();
     await write();

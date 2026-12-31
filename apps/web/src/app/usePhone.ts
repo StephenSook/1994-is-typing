@@ -211,7 +211,8 @@ export function usePhone({ store, now, session, line, practise, form, program, w
     practise(newBook?: boolean) {
       if (entry && !entry.sample && !['saved', 'undone'].includes(jobOf(now, entry.id)?.state ?? '')) fresh({ ...originOf(entry), values: wordsOf(entry), unsure: [], from: ended ? entry.id : undefined });
       else {
-        another();
+        // Somebody who has nothing open and wrote nothing still gets the example.
+        if (entry || !isEmpty(draft)) another(); else setMoves((n) => n + 1);
         // A record of the shop is not in the practice book, so its words can only be a new entry there. When the copy cannot start, they are still the words that they were.
         setDraft((was) => ({ ...was, row: undefined, shopId: undefined }));
       }
