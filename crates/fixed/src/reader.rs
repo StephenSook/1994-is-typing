@@ -4,6 +4,8 @@ use std::collections::BTreeSet;
 
 #[path = "numbers.rs"]
 mod numbers;
+#[path = "register.rs"]
+pub(crate) mod register;
 
 pub struct Fixed;
 
@@ -38,7 +40,9 @@ fn columns(spec: &BookTable, layout: &FixedLayout) -> Result<Vec<Column>, FileEr
             return Err(layout_error(file, "a column overlaps another or does not fit its record"));
         }
         let width = match col.kind.as_str() {
-            "text" | "text-nul" | "bcd" => col.len,
+            "text" | "text-nul" | "bcd" | "digits" => col.len,
+            "u8" if col.places.unwrap_or_default() == 0 => 1,
+            "u8" => return Err(layout_error(file, "a byte is a whole number")),
             "i16-le" => 2,
             "i32-le" | "f32-le" | "mbf32" => 4,
             "f64-le" | "mbf64" | "currency-i64-le" => 8,
@@ -73,29 +77,44 @@ pub(crate) fn read(_: &BookSource, spec: &BookTable, data: &[u8], letters: &text
     let columns = columns(spec, layout)?;
     let start = layout.header_bytes as usize;
     let width = layout.record_bytes as usize;
+    let stock = file == register::FILE && spec.key_column == "STOCK";
+    if stock {
+        register::validate(layout, data)?;
+    }
     if data.len() < start || !(data.len() - start).is_multiple_of(width) {
         return Err(error(file, FileProblem::CutShort, Some(data.len()), "the header or last record ends early"));
     }
     let mut rows = Vec::new();
     for (i, record) in data[start..].chunks_exact(width).enumerate() {
+        // Keep the physical place and its raw bytes even when it holds no item.
+        let free = stock && record[50..64] == [b' '; 14];
         let mut values = Vals::new();
         let mut bytes = Vals::new();
         for col in &layout.columns {
             let offset = col.at as usize;
             let at = start + i * width + offset;
             let raw = &record[offset..offset + col.len as usize];
+            bytes.insert(col.name.clone(), field::hex(raw));
+            if free && col.name != spec.key_column {
+                continue;
+            }
             let value = match col.kind.as_str() {
+                "text" if stock && col.name == spec.key_column => Some(register::key(raw, at)?),
+                "digits" if stock && col.name == "PRICE" && register::heading(record) => Some(String::new()),
+                "i32-le" if stock => Some(
+                    numbers::scaled_i32(raw, usize::from(col.places.unwrap_or_default()))
+                        .map_err(|why| error(file, FileProblem::UnknownType, Some(at), why))?,
+                ),
                 "text" | "text-nul" => {
                     let end = if col.kind == "text-nul" { raw.iter().position(|&b| b == 0).unwrap_or(raw.len()) } else { raw.len() };
                     field::readable(field::letters(file, at, &raw[..end], letters))?.map(|t| t.trim_end_matches(' ').to_owned())
                 }
                 kind => Some(numbers::read(kind, raw, col.places).map_err(|why| error(file, FileProblem::UnknownType, Some(at), why))?),
             };
-            bytes.insert(col.name.clone(), field::hex(raw));
             values.extend(value.map(|v| (col.name.clone(), v)));
         }
         let number = u32::try_from(i + 1).map_err(|_| layout_error(file, "too many records"))?;
-        rows.push(field::row(number, false, &spec.key_column, values, bytes));
+        rows.push(field::row(number, free, &spec.key_column, values, bytes));
     }
     Ok(Table { file: file.clone(), columns, rows })
 }
