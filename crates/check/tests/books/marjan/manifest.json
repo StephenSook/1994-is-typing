@@ -9,9 +9,9 @@
   "language": "nl",
   "licence": "MIT",
   "source": "https://github.com/michelderooij/LegacyDOS/tree/102d3598a89a950b8d8716cc696a995cf349b1a0/Marjan/350",
-  "mayShare": true,
-  "mayHost": true,
-  "mayFilm": true,
+  "mayShare": false,
+  "mayHost": false,
+  "mayFilm": false,
   "start": {
     "command": "MARJAN.EXE",
     "dosCountry": 1,

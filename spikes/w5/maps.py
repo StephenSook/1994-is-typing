@@ -50,7 +50,7 @@ WHAT = {
         "facts": {
             "name": "Marjan 3.50", "maker": "Michel de Rooij", "year": 1992,
             "yearProof": "Its last words are \"(c) 1990,1991,1992 M.de Rooy, NL.\", and its source files carry the date 1/15/92",
-            "country": "NL", "language": "nl", "licence": "MIT", "source": "https://github.com/michelderooij/LegacyDOS/tree/102d3598a89a950b8d8716cc696a995cf349b1a0/Marjan/350", "mayShare": True, "mayHost": True, "mayFilm": True,
+            "country": "NL", "language": "nl", "licence": "MIT", "source": "https://github.com/michelderooij/LegacyDOS/tree/102d3598a89a950b8d8716cc696a995cf349b1a0/Marjan/350", "mayShare": False, "mayHost": False, "mayFilm": False,
         },
         "layout": None,
     },
