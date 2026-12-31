@@ -9,10 +9,11 @@ export default defineConfig({
   testDir: 'tests',
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
-  workers: process.env.CI ? 4 : 3,
+  workers: 3,
   retries: 0,
-  timeout: 20000,
-  expect: { timeout: 8000 },
+  // A hosted runner has four slow cores and no graphics chip, so there the room is drawn by the processor. The numbers for it are a guess until it has run there.
+  timeout: process.env.CI ? 45000 : 20000,
+  expect: { timeout: process.env.CI ? 15000 : 8000 },
   reporter: process.env.CI ? [['github'], ['list']] : 'list',
   use: { ...chrome, baseURL: `https://localhost:${PORT}`, ignoreHTTPSErrors: true, trace: 'retain-on-failure', viewport: { width: 390, height: 844 } },
   // The room and the practice copy lean on what a browser can do, so they run in all three.
