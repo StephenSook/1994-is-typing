@@ -86,6 +86,16 @@ it('an entry from before any shop is marked too when the browser joins one', () 
   expect(s.mine()[0]!.shopId).toBeTruthy();
 });
 
+it('the end of one shop does not take away the next one, which another tab went to', () => {
+  const store = box();
+  const s = openSession(() => store, () => 0);
+  s.keepShop(shop);
+  s.forgetShop('another');
+  expect(s.shop()).toEqual(shop);
+  s.forgetShop(shop.shopId);
+  expect(s.shop()).toBeNull();
+});
+
 it('a full browser does not say that it joined', () => {
   const store = box();
   const s = openSession(() => store, () => 0);

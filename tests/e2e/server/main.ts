@@ -11,6 +11,7 @@ import { World, type Page } from './world.ts';
 
 const PORT = Number(process.env.PORT ?? 4194);
 const DIST = join(import.meta.dirname, '../../../apps/web', process.env.DIST ?? 'dist-e2e');
+const FALLBACK = /^\s*"spa_fallback": "([^"]+)"/m.exec(readFileSync(join(import.meta.dirname, '../../../amplify.jsonc'), 'utf8'))?.[1];
 const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.png': 'image/png', '.webp': 'image/webp', '.avif': 'image/avif', '.json': 'application/json', '.svg': 'image/svg+xml', '.glb': 'model/gltf-binary' };
 
 // Browsers want a safe address before they open a safe socket. The certificate lives as long as this run.
@@ -33,10 +34,12 @@ const json = (response: ServerResponse, status: number, value: unknown) => {
 };
 
 function file(request: IncomingMessage, response: ServerResponse, path: string) {
-  // A folder gives its own page. An address without a file gives the first page, as many hosts do.
-  const page = path.endsWith('/') ? `${path}index.html` : extname(path) ? path : '/index.html';
-  const name = join(DIST, normalize(page));
-  if (!name.startsWith(DIST) || !existsSync(name)) return json(response, 404, {});
+  // As Amplify does it: a folder gives its own page, with and without the last slash. An address of nothing gives the page
+  // that amplify.jsonc names, or a bare 404. A missing file with an ending is always a bare 404.
+  const pages = path.endsWith('/') ? [`${path}index.html`] : extname(path) ? [path] : [`${path}/index.html`];
+  if (FALLBACK && !extname(path)) pages.push(FALLBACK);
+  const name = pages.map((page) => join(DIST, normalize(page))).find((page) => page.startsWith(DIST) && existsSync(page));
+  if (!name) return void response.writeHead(404, { 'content-type': 'text/plain' }).end('Not Found');
   const type = TYPES[extname(name)] ?? 'application/octet-stream';
   const bytes = readFileSync(name);
   const accepts = String(request.headers['accept-encoding'] ?? '');
@@ -56,7 +59,7 @@ async function answer(request: IncomingMessage, response: ServerResponse) {
   const call = pathname.match(/\/rpc\/(\w+)$/)?.[1];
   if (call) {
     if (world.rules.database === 'off') return json(response, 503, { message: 'the database is away' });
-    try { return json(response, 200, world.call(call, await body(request))); } catch (error) { return json(response, 400, { code: 'P0001', message: String(error) }); }
+    try { return json(response, 200, world.call(call, await body(request))); } catch (error) { return json(response, (error as { status?: number }).status ?? 400, { code: 'P0001', message: String(error) }); }
   }
   if (pathname === '/gate/door') {
     const { status, answer: said } = await world.door(`wss://localhost:${PORT}/live?world=${name}`);
@@ -76,8 +79,9 @@ function control(name: string, { set, act, rev, key }: { set?: Partial<World['ru
   if (act === 'restore') world.restoreAway(rev!);
   if (act === 'late') world.late();
   if (act === 'change') world.changeRecord(key!);
+  const invitation = act === 'invite' ? world.invite() : undefined;
   if (act === 'pause' || act === 'go') world.pause(act === 'pause');
-  json(response, 200, { asked: world.asked, pressed: world.pressed, jobs: world.jobList(), records: world.recordList(), opened: world.opened });
+  json(response, 200, { asked: world.asked, pressed: world.pressed, jobs: world.jobList(), records: world.recordList(), opened: world.opened, invitation });
 }
 
 const server = createServer({ key: readFileSync(key), cert: readFileSync(cert) }, (request, response) => {

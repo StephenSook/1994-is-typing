@@ -88,7 +88,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
   /** The shop of this visitor is gone. What waited for it was never typed in. */
   function ended() {
     socket?.close();
-    session.forgetShop();
+    if (shop) session.forgetShop(shop.shopId);
     now.set({ link: 'ended', shop: false, askedAt: undefined });
     outbox?.close();
     outbox = undefined;

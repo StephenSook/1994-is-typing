@@ -58,12 +58,16 @@ test('the code of the room is not in the first files', async ({ page, shop }) =>
   await expect(shop.save.or(shop.button('Your turn'))).toBeVisible();
   const html = await (await page.request.get('/')).text();
   const first = [...html.matchAll(/(?:src|href)="(\/assets\/[^"]+\.js)"/g)].map((m) => m[1]!);
-  expect(first).toHaveLength(1);
-  const code = await (await page.request.get(first[0]!)).text();
-  expect(code).not.toContain('WebGLRenderer');
-  expect(code).not.toContain('backroom-live');
+  expect(first.length).toBeGreaterThan(0);
+  for (const path of first) {
+    const code = await (await page.request.get(path)).text();
+    expect(code).not.toContain('WebGLRenderer');
+    expect(code).not.toContain('backroom-live');
+  }
   // They are asked for later, so not finding them above means something.
   await expect.poll(() => early.some((path) => /RoomView/.test(path))).toBe(true);
+  // The maps are for people who read our code. A visitor pays nothing for them.
+  expect(early.filter((path) => path.endsWith('.map'))).toEqual([]);
 });
 
 for (const [name, prepare] of [

@@ -99,7 +99,8 @@ export function openSession(open: () => Store = () => localStorage, now: () => n
       return shop && Date.parse(shop.endsAt) > now() ? shop : null;
     },
     keepShop: (shop: GuestShop) => write('shop', shop),
-    forgetShop: () => store.removeItem(`${name}:shop`),
+    /** Only that one. Another tab may have gone to a different shop since then. */
+    forgetShop(shopId: string) { if (read<GuestShop | null>('shop', null)?.shopId === shopId) store.removeItem(`${name}:shop`); },
     /** The shop that this browser was invited to, while it is in it. It belongs to other people, so nothing goes there without a tap. */
     joined(): string | null {
       const shop = this.shop();
