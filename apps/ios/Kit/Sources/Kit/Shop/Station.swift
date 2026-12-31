@@ -388,7 +388,8 @@ public struct Found: Sendable, Equatable, Identifiable {
 
   // MARK: Entries
 
-  private func openEntries() async throws {
+  /// Not private, so that a test can open the line a second time while an answer is on its way.
+  func openEntries() async throws {
     guard let shop, let backend else { return }
     outbox?.close()
     let next = Outbox(storage, shopId: shop.shopId, life: life, online: false, now: clock.now, later: clock.later,
@@ -397,7 +398,7 @@ public struct Found: Sendable, Equatable, Identifiable {
                         // A result can be the repeat of an old one. Reading it beside the present book tells whether it still holds.
                         if let answer { if answer.state.isSettled { self?.news(answer); self?.readQuietly(answer.id) } else { self?.took(answer) } }
                         Task { await self?.reread() }
-                      }, onError: { [weak self] in self?.onError($0) })
+                      }, onLate: { [weak self] in self?.news($0) }, onError: { [weak self] in self?.onError($0) })
     outbox = next
     // Entries that did not reach the line yet. The same number goes with them. Never one that was written for another shop.
     for entry in try await storage.unsent() where mayGo(entry) { try await next.enqueue(body(entry, shop.shopId)) }

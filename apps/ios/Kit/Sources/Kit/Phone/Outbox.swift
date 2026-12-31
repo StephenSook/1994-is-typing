@@ -47,7 +47,7 @@ public enum Outcome: Sendable {
 
   public let shopId: String
   private let storage: Storage, send: Send, read: Read, later: Later
-  private let onChange: (Int, JobInSnapshot?) -> Void, onError: (any Error) -> Void
+  private let onChange: (Int, JobInSnapshot?) -> Void, onLate: (JobInSnapshot) -> Void, onError: (any Error) -> Void
   private let life: Int, now: () -> Date
   private var online: Bool, closed = false, more = false
   private var failures = 0
@@ -55,9 +55,9 @@ public enum Outcome: Sendable {
   private var running: Task<Void, Never>?
 
   public init(_ storage: Storage, shopId: String, life: Int = 0, online: Bool = true, now: @escaping () -> Date = Date.init, later: @escaping Later = Clock.real.later, send: @escaping Send, read: @escaping Read,
-              onChange: @escaping (Int, JobInSnapshot?) -> Void = { _, _ in }, onError: @escaping (any Error) -> Void = { _ in }) {
+              onChange: @escaping (Int, JobInSnapshot?) -> Void = { _, _ in }, onLate: @escaping (JobInSnapshot) -> Void = { _ in }, onError: @escaping (any Error) -> Void = { _ in }) {
     (self.life, self.now) = (life, now)
-    (self.storage, self.shopId, self.online, self.later, self.send, self.read, self.onChange, self.onError) = (storage, shopId, online, later, send, read, onChange, onError)
+    (self.storage, self.shopId, self.online, self.later, self.send, self.read, self.onChange, self.onLate, self.onError) = (storage, shopId, online, later, send, read, onChange, onLate, onError)
     if online { Task { await drain() } }
   }
 
@@ -96,7 +96,12 @@ public enum Outcome: Sendable {
     let work = Task {
       repeat {
         more = false
-        do { try await deliver() } catch { onError(error) }
+        do { try await deliver() } catch {
+          // The phone could not read or write its file. Nothing else would start the line again.
+          onError(error)
+          failures += 1
+          retryLater()
+        }
       } while more && online && !closed && cancel == nil
       running = nil
     }
@@ -109,17 +114,24 @@ public enum Outcome: Sendable {
       more = false
       guard let first = try await toSend(), online, !closed else { return }
       let outcome = await attempt(first)
-      if closed { return }
-      let goOn = try await settle(first, outcome)
-      if !goOn {
-        if online {
-          cancel = later(pause) { [weak self] in
-            self?.cancel = nil
-            await self?.drain()
-          }
-        }
+      if closed {
+        // The line was opened again meanwhile. The version still counts, when the entry is still here.
+        if case .answer(let answer) = outcome { onLate(answer) }
         return
       }
+      let goOn = try await settle(first, outcome)
+      if !goOn {
+        retryLater()
+        return
+      }
+    }
+  }
+
+  private func retryLater() {
+    guard online, !closed else { return }
+    cancel = later(pause) { [weak self] in
+      self?.cancel = nil
+      await self?.drain()
     }
   }
 

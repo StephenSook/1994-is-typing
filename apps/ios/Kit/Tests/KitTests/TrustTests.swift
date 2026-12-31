@@ -190,6 +190,22 @@ private let invitation = "abcd-1234"
     await until { (try? await two.station.storage.mine().first?.last?.stateVersion) == saved.stateVersion }
     #expect(try await two.station.storage.mine()[0].last?.stateVersion == saved.stateVersion)
   }
+  @Test func an_answer_that_comes_after_the_line_was_opened_again_leaves_its_version() async throws {
+    let two = try Two(), gate = Gate()
+    try await two.station.openGuestShop()
+    two.world.snapshot()
+    two.instead["add_job"] = { call in await gate.wait(); return try await two.usual(call) }
+    // The new line asks for the entry, and that question gets lost.
+    two.instead["read_job"] = { _ in throw URLError(.timedOut) }
+    let (_, id) = try await two.save()
+    await until { two.sent().count == 1 }
+    try await two.station.openEntries()
+    gate.release()
+    await until { two.station.mine.first?.last != nil }
+    #expect(two.station.mine.first?.id == id && two.station.mine.first?.last?.state == .waiting)
+    await until { (try? await two.station.storage.mine().first?.last) != nil }
+    #expect(try await two.station.storage.mine().first?.last?.state == .waiting && two.sent().count == 1)
+  }
   @Test func a_state_that_comes_before_the_list_was_read_again_is_kept() async throws {
     let two = try Two()
     _ = try await two.open()

@@ -57,6 +57,17 @@ import Testing
     #expect(calls.sent == [one] && calls.read == [one.job.id])
     #expect(try await second.count() == 0)
   }
+  @Test func when_an_answer_cannot_be_written_down_the_line_asks_again_by_itself() async throws {
+    let one = job(), storage = try Storage(file), line = try open(storage: storage)
+    calls.sends = [{ job in await storage.full(true); return Self.yes(job.job.id) }]
+    try await line.enqueue(one)
+    await line.setOnline(true)
+    #expect(calls.errors.count == 1 && timers.all.count == 1)
+    await storage.full(false)
+    await timers.all.first?.run()
+    #expect(try await line.count() == 0)
+    #expect(calls.sent == [one] && calls.read == [one.job.id], "it went out once, so it is asked about")
+  }
   @Test func after_a_new_start_it_is_sent_again_only_when_the_shop_does_not_know_the_number() async throws {
     let one = job()
     calls.sends = [{ _ in throw ServerError(status: 0) }]
