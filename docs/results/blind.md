@@ -17,6 +17,10 @@ These rules were written and pushed before the program was opened. The result wi
 5. When the learner says "saved" and the record is not in the file, that is counted apart, as a false yes. One false yes is worse than no form.
 6. If the program does not start in our emulator, that is written down too, and it is no pass. Then a new program is sealed.
 
+## The frozen learner
+
+Commit `bd98d1f5265cad6f0cf55d3db8393d66ceef8e12`, written here on Dec 31, 2026, 10:53 AM EST, before the envelope was opened. The folders `learn/`, `crates/` and `emulator/` do not change until the result stands below.
+
 ## The result
 
 Not run yet.
