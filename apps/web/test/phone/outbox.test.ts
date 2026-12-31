@@ -53,7 +53,7 @@ it('an entry that went out and never arrived goes again with the same number, af
 });
 it('a page that dies right after the entry left asks first when it comes back', async () => {
   const { job, options, send } = setup();
-  let left = () => undefined as void;
+  let left!: () => void;
   const out = new Promise<void>((done) => { left = done; });
   send.mockImplementationOnce(() => { left(); return new Promise(() => undefined); });
   const first = await openOutbox({ ...options, online: true });

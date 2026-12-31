@@ -71,8 +71,8 @@ it('one box said twice must say the same twice', () => {
 });
 
 it('hidden excuses what is not there, and never what stands there', () => {
-  const [name, ...rest] = receipt(words, { hidden: true }).fields;
-  const said = (box: Partial<NonNullable<typeof name>>) => agrees({ ...receipt(words, { hidden: true }), fields: [{ key: 'name', ...box }, ...rest] });
+  const rest = receipt(words, { hidden: true }).fields.slice(1);
+  const said = (box: Partial<(typeof rest)[number]>) => agrees({ ...receipt(words, { hidden: true }), fields: [{ key: 'name', ...box }, ...rest] });
   expect(said({})).toBe(true);
   expect(said({ asked: 'ANN' })).toBe(true);
   expect(said({ shown: 'ANN' })).toBe(true);
