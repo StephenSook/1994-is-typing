@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react';
 import { useWords } from '../words/use';
+import { SoundIcon } from './Bar';
 
 export interface TapesProps {
   night: boolean;
@@ -23,7 +24,7 @@ export function Tapes({ night, onNight, sound, onSound, onSit, onLook, onCut, pl
         ? <><button type="button" onClick={() => onLook('files')}><span>{t('windowFiles')}</span></button><button type="button" onClick={() => onLook('proof')}><span>{t('windowProof')}</span></button></>
         : <button type="button" data-tape="sit" onClick={onSit}><span>{t('buttonSit')}</span></button>}
       <button type="button" aria-pressed={night} onClick={() => onNight(!night)}><span>{t('buttonNight')}</span></button>
-      {!onLook && <button type="button" aria-pressed={sound} onClick={() => onSound(!sound)}><span>{t('buttonSound')}</span></button>}
+      {!onLook && <button type="button" aria-pressed={sound} onClick={() => onSound(!sound)}><span><SoundIcon on={sound} /> {t('buttonSound')}</span></button>}
       <button type="button" data-tape="power" disabled={!onCut} onClick={onCut}><span>{t('buttonPower')}</span></button>
       {/* A small paper label beside the tapes. It opens a tab of its own, so the old computer stays as it is. */}
       <a href="/proof/" target="_blank" rel="noopener"><span>{t('howKnow')}</span></a>

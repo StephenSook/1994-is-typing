@@ -24,7 +24,7 @@ export function offered(lines: readonly string[]): { key: NamedKey; words: strin
 
 /** The old keyboard while it belongs to this visitor. Real keys go in one by one, and a phone gets buttons for the ones it does not have. */
 export function OldKeys({ state }: { state: DeskState }) {
-  const { t } = useWords();
+  const { t, lang } = useWords();
   const { press, give } = state.act;
   const field = useRef<HTMLInputElement>(null);
   const [inUse, setInUse] = useState(false);
@@ -50,7 +50,7 @@ export function OldKeys({ state }: { state: DeskState }) {
         onChange={(e) => { for (const text of e.target.value) press({ text }); }}
       />
       {/* The time that is left, in real seconds. */}
-      <button type="button" className="old-keys-give" onClick={give}>{t('buttonGive')}{left !== undefined && <span aria-hidden="true">{left}</span>}</button>
+      <button type="button" className="old-keys-give" aria-description={left === undefined ? undefined : new Intl.NumberFormat(lang, { style: 'unit', unit: 'second', unitDisplay: 'long' }).format(left)} onClick={give}>{t('buttonGive')}{left !== undefined && <span aria-hidden="true">{left}</span>}</button>
       {own.map(({ key, words }) => button(key, words))}
       {(['Enter', 'Esc', 'Tab'] as const).filter((k) => !own.some((o) => o.key === k)).map((k) => button(k))}
       <div>{(['Up', 'Down', 'Left', 'Right'] as const).map((k) => button(k))}</div>

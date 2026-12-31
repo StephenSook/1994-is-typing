@@ -4,5 +4,8 @@
 .saver-across { animation-name: saver-across; }
 .saver-down { display: grid; justify-items: center; width: 220px; padding: 12px 0; box-sizing: border-box; animation-name: saver-down; }
 .saver span { font-size: 28px; line-height: 32px; white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) {
+  .saver-across, .saver-down { animation: none; }
+}
 @keyframes saver-across { to { transform: translateX(var(--way)); } }
 @keyframes saver-down { to { transform: translateY(var(--way)); } }
