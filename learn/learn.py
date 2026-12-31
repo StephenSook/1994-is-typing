@@ -762,6 +762,7 @@ class Learner:
                     stoppedAt=get("end"), refusedValues={str(list(at)): len(what) for at, what in (self.w.broke if get("w") else {}).items()},
                     endings=[dict(name=g["name"], record=self.held(g)[0] == self.held(g)[1] > 0, values=list(self.held(g)), rows=g["rows"], stop=g["stop"]) for g in get("tried_ends", [])], reopen=[dict(way=n, worked=g, why=w) for n, g, w in get("reopens", [])],
                     badRecord=get("bad_note"), tries=tries, understood=under, letterTable=get("found_table"), shas=get("shas"), ownFiles=get("own_files", []), copies=self.copies,
+                    longestGapMs=round(1000 * max(vars(self.s).get("gaps") or [0.0]), 2),
                     seconds=round(time.time() - self.t0), staged=dict(files=len(self.given), sha=hashlib.sha256(json.dumps(self.given, sort_keys=True).encode()).hexdigest(), answerFiles=sum(pathlib.Path(f).name.lower() in ANSWERS for f in self.given)),
                     made=datetime.date.today().isoformat())
 

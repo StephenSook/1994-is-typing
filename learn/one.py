@@ -225,6 +225,11 @@ class Copy:
             raise Danger(f"{name} is called {no['why']!r}", no["why"].partition(MUST_READ)[2])
         raise KINDS.get(no["kind"], Unproven)(f"{name} stays out: {no['why']}")
 
+    def _yes(self, press, name, text=None):
+        """For a key: every answer of the gate that is not a plain yes stops it."""
+        if self._gate(press, name, text):
+            raise Unproven(f"{name} stays out: nobody can tell what it does here")
+
     def _send(self, may, do, **more):
         """A key goes in only on the screen that the gate looked at. When the program drew something in between, the gate looks again."""
         for turn in range(9):
@@ -233,8 +238,12 @@ class Copy:
                 self.way = [*self.way, self.f]
             self.sent_on = self.f
             got = self.hands(do, seen=self.f.get("print"), **more)
+            if got.get("taken"):
+                return
             if not got.get("moved"):
-                return got
+                # It is not sent again: the program may have thrown it away with all keys that waited. It counts for nothing.
+                self.note("not taken", key=more.get("name") or do)
+                raise Stuck("the program did not take the key")
             before = self.f
             self.still()
             if turn >= 3 and before["rows"] == self.f["rows"]:  # nobody pressed a key, so this moves by itself
@@ -251,7 +260,7 @@ class Copy:
         def may():
             if at:
                 self.prove(at)
-            self._gate({"key": name}, name, at and dict(at=list(at)))
+            self._yes({"key": name}, name, at and dict(at=list(at)))
 
         self._send(may, "key", name=name)
         self.keys.append(name)
@@ -262,7 +271,7 @@ class Copy:
         """One letter as an answer or a choice of a menu. `name` stands for it in every record when a person gave it."""
         if self.answering:
             self.steps.append((f"={letter}", self.f))
-        self._send(lambda: self._gate({"command": letter}, name or letter), "key", byte=self.s.byte(letter))
+        self._send(lambda: self._yes({"command": letter}, name or letter), "key", byte=self.s.byte(letter))
         self.keys.append(f"={name or letter}")
         self.note("answer", letter=name or letter)
         return self.still(quiet)
@@ -452,7 +461,7 @@ class Copy:
 
                         def may():
                             self.prove(at) if start is None else self.next_letter(at, start, "")
-                            self._gate({"key": k}, k)
+                            self._yes({"key": k}, k)
 
                         self._send(may, "key", name=k)
                         on, start = self.sent_on, start or self.sent_on
@@ -528,6 +537,7 @@ class Copy:
     # ---- files ----
     def keep(self, name="after"):
         got = self.hands.keep(name)
+        vars(self.s).setdefault("gaps", []).append(got.get("gap", 0.0))
         self.note("files", changes=got["changes"][-40:], keys=got["keys"])
         return got
 

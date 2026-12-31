@@ -36,7 +36,12 @@ def numbers(run):
     count = lambda part: f"{sum(t['saved'] for t in r['tries'] if t['part'] == part)} of 5" if r["tries"] else "0 of 5, not reached"
     bad = [t for t in r["tries"] if t["part"] == "bad"]
     u, g = r["understood"], r["given"]
-    return dict(published=r["published"], why=run["why"], saved=count("test"), unseen=count("unseen"), badRecord=None if not bad else "saved, and that is wrong" if bad[0]["saved"] else "refused or flagged",
+    if bad:
+        # A report from before the refusal had its own proof says only that the record was not saved.
+        b = bad[0]
+        row = ", and an unfinished row without that value stayed in the file" if b.get("rowInTheFile") else ""
+        said = "saved, and that is wrong" if b["saved"] else "not saved, and this older report does not say who refused it" if "refused" not in b else f"{'refused' if b['refused'] else 'not tested'}: {b['how']}{row}"
+    return dict(published=r["published"], why=run["why"], saved=count("test"), unseen=count("unseen"), badRecord=said if bad else None, longestGapMs=r.get("longestGapMs"),
                 boxes=dict(found=len(r["boxes"]), withColumn=sum(bool(b["column"]) for b in r["boxes"]), leftAlone=len(r["leftAlone"])),
                 understood=u and dict(bytes=u["bytes"], of=u["of"], unknown=[[x["at"], x["len"]] for x in u["unknown"]]), copies=r["copies"], seconds=r["seconds"], asks=r["ask"] and kind_of(r["ask"]["about"]),
                 givenByPerson=dict(keysToTheForm=len(g["start"]) + len(g["menu"]), keysToShowARecord=len(g["show"]), answers=len(g["answers"]), names=g["names"], layout=g.get("layout", False), texts=len(g.get("texts", []))),

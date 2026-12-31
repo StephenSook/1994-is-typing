@@ -5,7 +5,7 @@
 `cargo test -p finder` runs it too, with the gate that it just built. Each program notes every key with the screen that it had when the
 key came. So a test can say: this letter never came while that menu stood there.
 """
-import json, pathlib, sys, tempfile, types, unittest
+import os, contextlib, json, pathlib, sys, tempfile, types, unittest
 
 sys.path[:0] = [str(pathlib.Path(__file__).resolve().parent), str(pathlib.Path(__file__).resolve().parents[1] / "spikes/2a")]
 import follow, hands, one
@@ -149,6 +149,60 @@ class Case(unittest.TestCase):
     def stops(self, act):
         with self.assertRaises((one.Stuck, one.Danger, follow.Stop)):
             act()
+
+
+class Memory(hands.Patient):
+    """The real way to put a key in, with a file as the memory of the old computer. `turns`: what the program does each time it may run."""
+
+    def __init__(self, path, turns):
+        path.write_bytes(bytes(1 << 20))
+        self.mem, self.ram, self.video, self.turns = os.open(path, os.O_RDWR), 0, 0xB8000, list(turns)
+        for at, what in ((0x449, b"\3"), (0x44A, b"\x50\0"), (0x484, b"\x18"), (0x480, b"\x1e\0\x3e\0"), (0x41A, b"\x1e\0\x1e\0"), (0xB8000, b" \7" * 2000)):
+            os.pwrite(self.mem, what, at)
+
+    def read(self, at, size, tries=4):
+        return os.pread(self.mem, size, at)
+
+    @contextlib.contextmanager
+    def held(self):
+        yield
+        if self.turns:
+            self.turns.pop(0)(self)
+
+    def draw(self, words):
+        os.pwrite(self.mem, b"".join(bytes([b, 7]) for b in words.encode()), 0xB8000)
+
+    def take(self):
+        os.pwrite(self.mem, self.read(0x41C, 2), 0x41A)
+
+    def waits(self):
+        """Is a key in the ring?"""
+        ring = self.read(0x41A, 4)
+        return ring[:2] != ring[2:]
+
+
+class Held(unittest.TestCase):
+    def put(self, *turns, drawn=""):
+        with tempfile.TemporaryDirectory() as top:
+            m = Memory(pathlib.Path(top) / "memory", turns)
+            seen = m.held_frame()
+            m.draw(drawn)
+            said = m.put((30, 65), lambda f: f == seen, limit=0.05)
+            got = said, m.waits(), m.read(0x41E, 2)
+            os.close(m.mem)
+            return got
+
+    def test_a_key_goes_in_and_the_program_takes_it(self):
+        self.assertEqual(self.put(lambda m: None, Memory.take), ("taken", False, b"A\x1e"))
+
+    def test_no_key_goes_in_on_another_screen(self):
+        self.assertEqual(self.put(drawn="Delete all"), ("moved", False, b"\0\0"))
+
+    def test_a_key_that_waits_is_taken_back_when_the_screen_changes(self):
+        self.assertEqual(self.put(lambda m: None, lambda m: m.draw("Delete all"), Memory.take)[:2], ("moved", False))
+
+    def test_a_key_that_nobody_wants_is_taken_back(self):
+        self.assertEqual(self.put()[:2], ("left", False))
 
 
 BOX = [9, 16, 8]
@@ -312,6 +366,62 @@ class Letters(Case):
         except (one.Stuck, one.Danger):
             pass
         self.assertEqual(p.letters(), "")
+
+
+class NotTaken(Case):
+    """The hands say when the program did not take a key. Such a key counts for nothing, and nobody sends it again."""
+
+    def deaf(self, after=0):
+        p = Program([(9, 5, "Name")], [BOX], BOX[:2])
+        put = p.put
+        p.put = lambda code, same: put(code, same) if len(p.got) < after else "left"
+        c = self.copy(p)
+        c.begin(BOX)
+        return p, c
+
+    def stuck(self, c, act):
+        tries = [0]
+        put = c.hands.p.put
+        c.hands.p.put = lambda *a: (tries.__setitem__(0, tries[0] + 1), put(*a))[1]
+        with self.assertRaisesRegex(one.Stuck, "did not take the key") as got:
+            act()
+        self.assertNotIsInstance(got.exception, (follow.Stop, one.Differs, one.Unproven))
+        return tries[0]
+
+    def test_a_key_that_was_not_taken_is_no_key(self):
+        for act in (lambda c: c.press("Down"), lambda c: c.press("Enter", at=BOX)):
+            p, c = self.deaf()
+            self.assertEqual((self.stuck(c, lambda: act(c)), c.keys), (1, []))
+
+    def test_a_letter_that_was_not_taken_is_no_letter(self):
+        for after in (0, 2):
+            p, c = self.deaf(after)
+            self.assertEqual(self.stuck(c, lambda: c.type(BOX, "ABC")), after + 1)
+            self.assertEqual((c.tried["sent"], c.tried["took"], len(p.got)), (after, after, after))
+
+    def test_an_answer_that_was_not_taken_is_no_answer(self):
+        p, c = self.deaf()
+        c.opened = ()
+        self.assertEqual((self.stuck(c, lambda: c.command("1")), c.keys), (1, []))
+
+    def test_emptying_stops_too(self):
+        p, c = self.deaf(2)
+        c.type(BOX, "AB")
+        self.assertEqual(self.stuck(c, lambda: c.clear(BOX)), 1)
+
+    def test_a_run_with_such_a_key_is_no_refusal(self):
+        p = Program([(9, 5, "Name")], [BOX], BOX[:2])
+        p.put = lambda code, same: "left"
+        InProcess.program = p
+        box = dict(Letters.MAP["boxes"][0], key="name", at=BOX)
+        real = follow.Typist.open_form
+        follow.Typist.open_form = lambda c, check=False: (c.still(0), setattr(c, "opened", [c.f]), setattr(c, "form", c.f))
+        try:
+            made = follow.type_record(setup(home=self.top.name, folder=self.top.name), dict(Letters.MAP, boxes=[box]), dict(name="ABC"), self.out())
+        finally:
+            follow.Typist.open_form = real
+        self.assertEqual((made["told_no"], made["sent"]), (False, {}))
+        self.assertIn("did not take the key", made["stop"])
 
 
 class Forms(Case):

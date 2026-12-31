@@ -5,7 +5,7 @@
 //! and each later one needs a screen where nothing changed but the place, which shows exactly what was typed so far.
 
 use super::danger::{self, Press};
-use super::look::{Around, At, Frame, border};
+use super::look::{Around, At, DangerLine, Frame, border};
 use super::words::{self, Judged};
 use contract::Rows;
 use serde::{Deserialize, Serialize};
@@ -100,6 +100,11 @@ pub fn may(frame: &Frame, table: &Table, press: &Press, around: &Around, form: &
     if let Some(why) = danger::refused(field.as_ref().unwrap_or(frame), table, press, around) {
         return Err(No::Danger(why));
     }
+    if let (Press::Typed(c), Some(t)) = (press, text)
+        && let Some(why) = starts_danger(frame, table, around, form, t.at, *c)
+    {
+        return Err(No::Danger(why));
+    }
     match (press, text) {
         (Press::Typed(_), None) => unknown("nobody proved the place"),
         (Press::Typed(_), Some(t)) if t.given => given(frame, table, t.at),
@@ -117,6 +122,24 @@ pub fn may(frame: &Frame, table: &Table, press: &Press, around: &Around, form: &
         }
         _ => Ok(()),
     }
+}
+
+/// If this place is no box after all, does this first letter start a dangerous line? A key in front of the words always counts. The first
+/// letter of the words counts too, but not when they name a whole key, like `DEL-delete`, or stood in the menu before the form opened.
+fn starts_danger(now: &Frame, table: &Table, around: &Around, form: &Form, at: At, letter: char) -> Option<String> {
+    let mut others = now.clone();
+    for (r, c, n) in around.ours.iter().chain([&at]).filter(|o| o.0 < now.rows && o.1 + o.2 <= COLS) {
+        others.cells[r * COLS + c..r * COLS + c + n].fill(b' ');
+    }
+    // `DEL-delete` and `F4=edit` name a whole key.
+    let whole = |a: At| {
+        let line = others.letters(table, a.0);
+        let name = line[a.1..a.1 + a.2].iter().take_while(|p| p.is_alphanumeric()).count();
+        name > 1 && matches!(line[a.1..].get(name), Some('-' | '=' | ':'))
+    };
+    let old = |a: At| form.way.iter().any(|o| o.rows == now.rows && cells(o, a) == cells(now, a));
+    let hit = |d: &DangerLine| danger::same(d.letter, letter) && (d.keyed || !(whole(d.at) || old(d.at)));
+    others.danger_lines(table).into_iter().find(hit).map(|d| d.words)
 }
 
 fn cells(f: &Frame, (r, c, n): At) -> &[u8] {
@@ -148,8 +171,13 @@ pub fn without_answers(now: &Frame, table: &Table, around: &Around, at: At) -> O
         && !words::harmless(&left)
         && opened.letters(table, r)[..c] == line[..c];
     let lit = now.colours[r * COLS + c];
-    let empty = |i: usize| now.colours[i] == lit && matches!(now.cells[i], 0 | 32) && opened.colours[i] == lit;
-    let after = (r * COLS + c + n..now.cells.len()).any(|i| empty(i) && now.colours[i - 1] != lit);
+    // A real empty box with words in front of it, now and when the form opened. A bar at the bottom can have the same colour.
+    let next = |f: &Frame, row: usize| -> Vec<At> {
+        let from = if row == r { c + n } else { 0 };
+        let ends = f.word_ends(table, row).into_iter().filter(|e| *e > from);
+        ends.filter_map(|e| f.box_behind(table, row, e, lit)).filter(|b| cells(f, *b).iter().all(|x| matches!(x, 0 | 32))).collect()
+    };
+    let after = (r..now.rows).any(|row| next(now, row).iter().any(|b| next(opened, row).contains(b)));
     let open = left.rfind(['(', '[', '<']).map(|i| left[..i].chars().count())?;
     (fine && after).then(|| {
         let mut other = now.clone();
@@ -245,10 +273,10 @@ fn proof(now: &Frame, table: &Table, around: &Around, form: &Form, t: &Text) -> 
     if form.wrote && !stood && (late || label.is_none()) {
         return ended("a file changed after the last box, and this place was not in the form when it opened");
     }
-    if label.as_deref().is_some_and(words::asks_to_choose) {
+    if label.as_deref().is_some_and(words::asks_to_choose) || words::asks_to_choose(&now.words_before(table, at)) {
         return unknown("the words in front of this place ask for a choice, so this can be a menu");
     }
-    if menu_lines(now, table, at) >= 2 {
+    if menu_lines(now, table, form, at) >= 2 {
         return unknown("a list of keys stands on the screen, so this can be its place for a choice");
     }
     if asks_beside(now, table, around, at)
@@ -264,10 +292,11 @@ fn proof(now: &Frame, table: &Table, around: &Around, form: &Form, t: &Text) -> 
         return unknown("words came into this place after the form opened, so this can be the line of a menu");
     }
     if at.2 == 1 {
-        let beside = |r: usize| {
-            r < now.rows && now.letters(table, r)[at.1].is_alphanumeric() && now.colours[r * COLS + at.1] != now.colours[at.0 * COLS + at.1]
-        };
-        let alone = !(at.0 > 0 && beside(at.0 - 1)) && !beside(at.0 + 1);
+        // A letter in front of more letters is the key of a word, in every colour.
+        let word = |r: usize| at.1 + 1 < COLS && now.letters(table, r)[at.1..at.1 + 2].iter().all(|p| p.is_alphanumeric());
+        let other = |r: usize| now.colours[r * COLS + at.1] != now.colours[at.0 * COLS + at.1];
+        let beside = |r: usize| r < now.rows && now.letters(table, r)[at.1].is_alphanumeric() && (other(r) || word(r));
+        let alone = !(at.0 > 0 && beside(at.0 - 1)) && !beside(at.0 + 1) && !word(at.0);
         return if label.is_some() && alone { Ok(()) } else { unknown("one lit letter can be the line of a menu") };
     }
     match &t.walked {
@@ -277,11 +306,17 @@ fn proof(now: &Frame, table: &Table, around: &Around, form: &Form, t: &Text) -> 
     }
 }
 
-/// Lines with a key in front, like "2. Delete" or "D) Delete", outside the line of the place. A line with a box behind its words is a
-/// box of a form with numbers: "2. Street".
-fn menu_lines(now: &Frame, table: &Table, (row, c, _): At) -> usize {
+/// Lines with a key in front, like "2. Delete" or "D) Delete", outside the line of the place. "2. Street" with a box behind its words
+/// belongs to a form with numbers: a box that is empty, or one that we came through. A lit key or a lit line is no box.
+fn menu_lines(now: &Frame, table: &Table, form: &Form, (row, c, _): At) -> usize {
     let lit = now.colours[row * COLS + c];
-    (0..now.rows).filter(|r| *r != row && !now.colours[r * COLS..(r + 1) * COLS].contains(&lit)).map(|r| now.keyed_words(table, r)).sum()
+    let filled = |b: At| has(now, table, b, |p| p.is_alphanumeric() && p != '0');
+    let of_form = |r: usize, end: usize| now.box_behind(table, r, end, lit).is_some_and(|b| form.had.contains(&b) || !filled(b));
+    (0..now.rows)
+        .filter(|r| *r != row)
+        .flat_map(|r| now.keyed_words(table, r).into_iter().map(move |e| (r, e)))
+        .filter(|(r, e)| !of_form(*r, *e))
+        .count()
 }
 
 /// Does a line at this place ask something: words with a question mark behind them, on its own line or on a line that touches it?

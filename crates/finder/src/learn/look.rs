@@ -42,6 +42,16 @@ pub struct Shown {
     pub role: Role,
 }
 
+/// Words that name a danger, and the letter that can start it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DangerLine {
+    pub letter: char,
+    pub words: String,
+    pub at: At,
+    /// The letter stands in front of the words as a key. Without it, it is only their first letter.
+    pub keyed: bool,
+}
+
 /// What we know about a screen besides the screen.
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(default, rename_all = "camelCase", deny_unknown_fields)]
@@ -124,14 +134,7 @@ impl Frame {
         if row >= self.rows || col >= COLS {
             return None;
         }
-        let good = |(r, c, n): At| {
-            let own = |x: usize| self.colour(r, x) != self.colour(r, c);
-            n <= 72
-                && (c == 0 || own(c - 1))
-                && (c + n == COLS || own(c + n))
-                && !self.letters(table, r)[c..c + n].iter().any(|&p| border(p))
-                && !self.window(table, r, c, n)
-        };
+        let good = |at: At| self.alone(table, at);
         let run = self.run(row, col);
         // What stands on both sides of a full box is no box of its own, but the ground that it lies on. Between two boxes it is the other
         // way round, so the ground is the colour that has more of the screen.
@@ -144,6 +147,28 @@ impl Frame {
             return Some(run);
         }
         (col > 0).then(|| self.run(row, col - 1)).filter(|r| r.1 + r.2 == col && good(*r))
+    }
+
+    /// A run in a colour of its own that can be a box.
+    fn alone(&self, table: &Table, (r, c, n): At) -> bool {
+        let own = |x: usize| self.colour(r, x) != self.colour(r, c);
+        n <= 72
+            && (c == 0 || own(c - 1))
+            && (c + n == COLS || own(c + n))
+            && !self.letters(table, r)[c..c + n].iter().any(|&p| border(p))
+            && !self.window(table, r, c, n)
+    }
+
+    /// The box behind the words that end at this column: the next run in this colour, with nothing but fill between, and not far away.
+    /// A bar that goes on in lines without words is no box, and words in this colour are none either.
+    pub fn box_behind(&self, table: &Table, row: usize, end: usize, lit: u8) -> Option<At> {
+        let line = self.letters(table, row);
+        let c = (end..COLS.min(end + 40)).find(|&c| self.colour(row, c) == lit)?;
+        let run = self.run(row, c);
+        let named = |r: usize| line_has_words(&self.letters(table, r)[..c]);
+        let bar = |rows: &mut dyn Iterator<Item = usize>| rows.take_while(|r| self.run(*r, c) == (*r, c, run.2)).any(|r| !named(r));
+        let fine = run.1 == c && line[end..c].iter().all(|p| matches!(p, ' ' | '.' | ':' | '_')) && self.alone(table, run);
+        (fine && !bar(&mut (0..row).rev()) && !bar(&mut (row + 1..self.rows))).then_some(run)
     }
 
     /// The inside of a window has the same run of colour on the line above or below, and words that go on. Boxes stand alone.
@@ -517,17 +542,34 @@ impl Frame {
         line[from..=to].iter().any(|c| c.is_alphabetic()).then_some((r, from, to + 1 - from))
     }
 
-    /// How many pieces of a line have a key in front of their words, like `2. Delete`.
-    pub fn keyed_words(&self, table: &Table, row: usize) -> usize {
+    /// Where the pieces of a line end that have a key in front of their words, like `2. Delete`.
+    pub fn keyed_words(&self, table: &Table, row: usize) -> Vec<usize> {
         parts(&self.letters(table, row))
             .iter()
             .filter(|(_, p)| keyed(p).is_some() && p.chars().filter(|c| c.is_alphabetic()).count() >= 3)
-            .count()
+            .map(|(start, p)| start + p.chars().count())
+            .collect()
+    }
+
+    /// Where the pieces of a line end that hold words.
+    pub fn word_ends(&self, table: &Table, row: usize) -> Vec<usize> {
+        let words = parts(&self.letters(table, row)).into_iter().filter(|p| p.1.chars().any(char::is_alphabetic));
+        words.map(|(start, p)| start + p.chars().count()).collect()
+    }
+
+    /// The words right in front of a place, in whatever colour they are.
+    pub fn words_before(&self, table: &Table, (r, c, _): At) -> String {
+        parts(&self.letters(table, r)[..c]).pop().map(|p| p.1).unwrap_or_default()
     }
 
     /// Menu lines that name a danger and the key in front of them: `7. Close Register`, `E - Exclui`, `[D]elete`.
     /// A line without a key of its own belongs to the key of the line above it.
     pub fn danger_letters(&self, table: &Table) -> Vec<(char, String)> {
+        self.danger_lines(table).into_iter().map(|d| (d.letter, d.words)).collect()
+    }
+
+    /// The same with the place of the words, for the first letter of a text.
+    pub fn danger_lines(&self, table: &Table) -> Vec<DangerLine> {
         let mut got = Vec::new();
         let mut above: Vec<(usize, usize, char)> = Vec::new(); // where a menu line with a key stands, and its key
         for row in 0..self.rows {
@@ -540,7 +582,10 @@ impl Frame {
                 let owner = above.iter().find(|(a, b, _)| *a < end && start < *b).map(|o| o.2);
                 if words::dangerous(&part) {
                     let text: String = bare.chars().take(24).collect();
-                    got.extend(first.into_iter().chain(owner.filter(|_| keyed.is_none())).map(|c| (c, text.clone())));
+                    let line =
+                        |letter: char, own: bool| DangerLine { letter, words: text.clone(), at: (row, start, end - start), keyed: own };
+                    got.extend(first.map(|c| line(c, keyed.is_some())));
+                    got.extend(owner.filter(|_| keyed.is_none()).map(|c| line(c, true)));
                 }
                 if let Some(key) = keyed.or(owner) {
                     now.push((start, end, key));
@@ -589,6 +634,10 @@ fn pieces(line: &[char]) -> Vec<(usize, String)> {
         }
     }
     got
+}
+
+fn line_has_words(line: &[char]) -> bool {
+    line.iter().any(|p| p.is_alphabetic())
 }
 
 /// The pieces of a line between borders and gaps, with the column where each one starts.

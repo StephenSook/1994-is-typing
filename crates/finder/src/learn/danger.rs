@@ -66,6 +66,6 @@ pub fn refused(frame: &Frame, table: &Table, press: &Press, around: &Around) -> 
     }
 }
 
-fn same(a: char, b: char) -> bool {
+pub(super) fn same(a: char, b: char) -> bool {
     a.to_uppercase().eq(b.to_uppercase())
 }

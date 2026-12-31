@@ -388,3 +388,69 @@ fn a_short_key_that_was_emptied_is_a_box() {
     assert_eq!(typed(&f(""), &seen(&[f("123")], &[f("")], 0, false), &text(place)), Ok(()));
     assert!(ended(typed(&f("123"), &seen(&[f("123")], &[f("")], 0, false), &text(place))));
 }
+
+/// The gate for one letter into a place of a form that opened like this.
+fn letter(f: &Frame, place: At, ch: char) -> Result<(), No> {
+    let around = Around { before: Some(f.clone()), ..Around::default() };
+    may(f, &table(), &Press::Typed(ch), &around, &seen(&[], from_ref(f), 0, false), Some(&text(place)))
+}
+
+fn light(mut f: Frame, places: &[At]) -> Frame {
+    for (r, c, n) in places {
+        f.colours[r * 80 + c..r * 80 + c + n].fill(LIT);
+    }
+    f
+}
+
+#[test]
+fn colour_alone_makes_no_menu_a_form() {
+    const MENU: [(usize, usize, &str); 4] = [(4, 5, "A. Add a boat"), (5, 5, "D. Delete all"), (6, 5, "Q. Quit"), (9, 5, "Number:")];
+    let plain = at(screen(&MENU), (9, 16, 4));
+    let rows = |c: usize, n: usize| [4, 5, 6].map(|r| (r, c, n));
+    let panel: Vec<At> = (2..12).filter(|r| *r != 9).map(|r| (r, 25, 12)).collect();
+    // The keys, the whole lines, one line, a blank bar behind the words that goes on where no words are, and a far bar behind other words.
+    for lit in [&[][..], &rows(5, 1), &rows(5, 13), &[(5, 5, 13)], &panel, &[(4, 60, 4), (5, 60, 4)]] {
+        let mut f = light(plain.clone(), lit);
+        if lit.len() == 2 {
+            f.cells[4 * 80 + 40..4 * 80 + 44].copy_from_slice(b"Fast");
+            f.cells[5 * 80 + 40..5 * 80 + 44].copy_from_slice(b"Slow");
+        }
+        assert!(letter(&f, (9, 16, 4), 'x').is_err(), "{lit:?}");
+    }
+}
+
+#[test]
+fn the_first_letter_is_no_key_of_a_dangerous_line() {
+    let f = at(screen(&[(5, 5, "D. Delete all"), (9, 5, "Number")]), (9, 16, 4));
+    assert!(matches!(letter(&f, (9, 16, 4), 'd'), Err(No::Danger(_))));
+    assert_eq!(letter(&f, (9, 16, 4), 'x'), Ok(()));
+    let foot = at(screen(&[(24, 2, "F4-edit  DEL-delete  INS-insert"), (9, 5, "Number")]), (9, 16, 4));
+    assert_eq!(letter(&foot, (9, 16, 4), 'D'), Ok(()), "that is the key Delete, and no letter");
+    let bare = at(screen(&[(5, 5, "Delete all boats"), (9, 5, "Number")]), (9, 16, 4));
+    assert!(matches!(letter(&bare, (9, 16, 4), 'D'), Err(No::Danger(_))), "a line can start with its first letter too");
+}
+
+#[test]
+fn a_bar_in_the_colour_of_a_box_is_no_next_box() {
+    let ask = at(screen(&[(7, 0, "Name"), (9, 0, "Active (Y/N)"), (24, 1, "F1 Help")]), (9, 16, 1));
+    let bar = light(ask.clone(), &[(24, 0, 80)]);
+    assert!(letter(&bar, (9, 16, 1), 'Y').is_err());
+    assert!(letter(&light(ask.clone(), &[(24, 60, 9)]), (9, 16, 1), 'Y').is_err(), "a blank bar without a name in front");
+    let mut town = light(ask, &[(11, 16, 9)]);
+    town.cells[11 * 80..11 * 80 + 4].copy_from_slice(b"Town");
+    assert_eq!(letter(&town, (9, 16, 1), 'Y'), Ok(()));
+}
+
+#[test]
+fn words_that_ask_for_a_choice_count_in_every_colour() {
+    let f = at(screen(&[(9, 5, "Choice:")]), (9, 14, 4));
+    assert!(letter(&f, (9, 14, 4), 'x').is_err());
+    assert!(letter(&light(f, &[(9, 5, 7)]), (9, 14, 4), 'x').is_err());
+}
+
+#[test]
+fn a_column_of_lit_keys_is_no_column_of_boxes() {
+    let f = screen(&[(4, 5, "Add"), (5, 5, "Delete"), (6, 5, "Quit"), (5, 1, "To")]);
+    let lit = cursor(light(f, &[(4, 5, 1), (5, 5, 1), (6, 5, 1)]), 5, 5);
+    assert!(letter(&lit, (5, 5, 1), 'x').is_err());
+}
