@@ -3,7 +3,7 @@
 
   scripts/deploy                 preview
   scripts/deploy --env production --yes-production
-  scripts/deploy --check URL     only check an address against this commit
+  scripts/deploy --check URL [--commit ID]   only check an address against a commit
 """
 import argparse, gzip, os, pathlib, re, shutil, subprocess, sys, time, urllib.request
 
@@ -56,9 +56,9 @@ def check(url, commit):
 
 def main():
     a = argparse.ArgumentParser()
-    a.add_argument("--env", default="preview"); a.add_argument("--yes-production", action="store_true"); a.add_argument("--check")
+    a.add_argument("--env", default="preview"); a.add_argument("--yes-production", action="store_true"); a.add_argument("--check"); a.add_argument("--commit", default="HEAD")
     o = a.parse_args()
-    commit = run("git", "rev-parse", "--short=12", "HEAD").strip()
+    commit = run("git", "rev-parse", "--short=12", o.commit).strip()
     if not o.check:
         if o.env == "production" and not o.yes_production:
             sys.exit("production needs --yes-production, and a person's yes")
@@ -69,10 +69,10 @@ def main():
         run("pnpm", "--filter", "web", "build", env={"COMMIT_ID": commit})
         out = run("aws", "amplifygen3", "deploy", "--app", "1994-is-typing", "--prebuilt", str(DIST), "--env", o.env, env={"AWS_PAGER": "", "AWS_AMPLIFY_TELEMETRY": "0"})
         print(re.sub(r"\d{12}", "ACCOUNT", out))
-        found = re.search(r"Visit:\s+(\S+)", out)
+        found = re.findall(r"https://\S+?\.amplify\.app", out)  # a first deploy says "URL Pending" and gives it at the end
         if not found:
             sys.exit("the deploy gave no address")
-        o.check = found.group(1)
+        o.check = found[-1]
     for n in range(1, 7):
         bad = check(o.check, commit)
         if not bad:
