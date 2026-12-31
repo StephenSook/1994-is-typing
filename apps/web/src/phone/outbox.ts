@@ -175,8 +175,7 @@ export async function openOutbox(options: Options) {
         row.onsuccess = () => {
           if (row.result === undefined) return done(false);
           // Remember the check across reloads. Never resend just because a read failed.
-          if ('sendAgain' in result) line.put(result.sendAgain, first.key);
-          else if ('pendingRead' in result) line.put(result, first.key);
+          if ('again' in result || 'pendingRead' in result) line.put(result, first.key);
           else {
             if ('failed' in result) line.transaction.objectStore('failed').add(result.failed, first.key);
             line.delete(first.key);
@@ -185,7 +184,7 @@ export async function openOutbox(options: Options) {
         };
       });
       // After a broken line the wait is already over. After an answer that says nothing the shop gets some time.
-      if (kept && 'sendAgain' in result) { if (went === 'silent') continue; return waitAndDrain(); }
+      if (kept && 'again' in result) { if (went === 'silent') continue; return waitAndDrain(); }
       if (kept && 'pendingRead' in result) continue;
       failures = 0;
       if (closed) return;
