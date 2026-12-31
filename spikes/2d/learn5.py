@@ -12,6 +12,8 @@ No rule here names a program, one of its words, or a place on its screen.
   R5  A box that already holds a value keeps it when it refuses ours.
   R6  A full box moves on by itself: stop typing when the cursor leaves, and press Enter only when it is still inside.
   R7  Cells that change while no key is pressed (a clock) are not looked at.
+  R9  (version 2) Printed marks inside a box, like / - ( ) . ' are part of it: 12/03/94 is one box and not three.
+  R10 (version 2) Borrow first from the column whose name starts most like the label.
   R8  Back in a box we had before: the form is full. Stop, so that one copy makes one record.
 """
 import json, os, re, struct, sys, time, unicodedata
@@ -20,7 +22,7 @@ from multiprocessing import Pool
 from find7 import P, press
 from lib import Dos, sync_playwright
 
-VERSION = 1
+VERSION = 2
 FILL = 150  # seconds for filling one form
 ENDS = [[], ["S"], ["F2"], ["Y"], ["X"], ["shown1"], ["shown2"], ["shown3"]]
 YES_NO = re.compile(r"[(\[]\s*(\w)\s*/\s*(\w)\s*[)\]]")
@@ -62,18 +64,26 @@ def tables(files):
 
 def borrow(T, label, cp):
     """Values the shop used before, a column with the same name first."""
-    L, same, first = plain(label)[-14:], [], []
+    L, scored, first = plain(label)[-14:], [], []
     for cols, rows in T.values():
         for i, (k, kind, _) in enumerate(cols):
-            for _, r in rows[-3:][::-1]:
+            K = plain(k)
+            near = len(os.path.commonprefix([L, K]))  # R10
+            near = near if near >= 4 or near == min(len(L), len(K)) else 1 if L and (L[:4] in K or K[:4] in L) else 0
+            for age, (_, r) in enumerate(rows[-3:][::-1]):
                 v = r[k].decode(cp, "replace").strip()
                 if not v or kind not in "CNFD":
                     continue
-                if L and (L[:4] in plain(k) or plain(k)[:4] in L):
-                    same.append(v)
+                if kind == "D" and len(v) == 8:  # the file holds 19940312, the screen wants day, month and two digits of the year
+                    v = v[6:] + v[4:6] + v[2:4]
+                    if near:  # some countries put the month first
+                        scored.append((-near, age + 0.5, v[2:4] + v[:2] + v[4:]))
+                if near:
+                    scored.append((-near, age, v))
                 elif i == 0 and len(v) < 9:
                     first.append(v)
-    return list(dict.fromkeys(same))[:3] + list(dict.fromkeys(first))[:4]
+    same = [v for _, _, v in sorted(scored)]
+    return list(dict.fromkeys(same))[:5] + list(dict.fromkeys(first))[:4]
 
 
 def keys_shown(lines):
@@ -101,13 +111,16 @@ class Copy:
             time.sleep(0.8)
             self.idle |= {i for i, (a, b) in enumerate(zip(first, self.look()[1])) if a != b}
 
-    def put(self, text, at):
-        """R6. Returns what was typed before the cursor left the box."""
-        done = ""
+    def put(self, text, at, line):
+        """R6 and R9. Returns what was typed before the cursor left the box, and how far the box reached."""
+        done, last = "", at[1]
         for c in text:
             here = self.d.p.cursor()
-            if done and not (here[0] == at[0] and at[1] <= here[1] <= at[1] + len(done)):
-                break
+            if done:
+                skipped = line[last + 1 : here[1]]
+                if here[0] != at[0] or not last <= here[1] <= last + 4 or not re.fullmatch(r"[^\w\s│║|]*", skipped):
+                    break
+                last = here[1]
             if c == " ":
                 self.d.key("SPACE")
             elif c.isalnum():
@@ -115,7 +128,7 @@ class Copy:
             else:
                 continue
             done += c
-        return done
+        return done, last + 1 - at[1]
 
 
 differ = lambda a, b: sum(x != y for x, y in zip(a[1], b[1]))
@@ -144,13 +157,15 @@ def one_box(c, T, cp, i, trace):
     d, before = c.d, c.look()
     at = before[2]
     held = re.split(r"\s{2,}|[│║|]", before[0][at[0]][at[1] :])[0].strip() if at[0] < 25 else ""
-    typed = c.put(probe(i), at)
+    held = held if re.search(r"\w", held) else ""
+    line = before[0][at[0]] if at[0] < 25 else " " * 80
+    typed, wide = c.put(probe(i), at, line)
     after = c.look()
     name = label(before[0][at[0]], at[1]) if at[0] < 25 else "box"
 
     def left():
         now = c.look()
-        if inside(now[2], at, len(typed) or 1):
+        if inside(now[2], at, wide):
             d.key("ENTER")
             now = c.look()
         if window(now, before) and not inside(now[2], at, 16):  # a list, or a new page
@@ -159,10 +174,10 @@ def one_box(c, T, cp, i, trace):
             d.key("ENTER")
             now = c.look()
             return "yes" if not inside(now[2], at, 16) and not any(NO.search(a) and a != b for a, b in zip(now[0], before[0])) else "no"
-        return "no" if inside(now[2], at, len(typed) or 1) else "yes"
+        return "no" if inside(now[2], at, wide) else "yes"
 
     shown = any(ch in "".join(after[0])[at[0] * 80 + at[1] : at[0] * 80 + at[1] + 14] for ch in typed)
-    if shown or not inside(after[2], at, len(typed)):
+    if shown or not inside(after[2], at, wide):
         if left() != "no":
             return name, typed, "ours"
     tries = [(held, "kept")] * bool(held) + [(v, "borrowed") for v in borrow(T, name, cp)] + [("", "empty")] + [(chr(65 + n), "letter") for n in range(26)]
@@ -171,7 +186,7 @@ def one_box(c, T, cp, i, trace):
             d.key("HOME")
         for _ in range(16):
             d.key("DEL")
-        typed = c.put(value, at)
+        typed, wide = c.put(value, at, line)
         if value and how == "letter" and inside(d.p.cursor(), at, 0) and before[0] == c.look()[0]:
             continue  # it did not take the letter
         if left() != "no":
