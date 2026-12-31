@@ -31,7 +31,10 @@ interface Options {
 
 /** Everything the phone shows and does. The page around it only decides where the phone lies. */
 export function usePhone({ store, now, session, line, practise, form, program, words, ...forgetting }: Options) {
-  const [draft, setDraft] = useState<Draft>(EMPTY);
+  const [kept, setDraft] = useState<Draft>(EMPTY);
+  /** A record of the shop is not in the practice book, so there its words can only be a new entry. When the copy cannot start, they are still what they were. */
+  const inPlace = (was: Draft): Draft => (practising(store.get()) ? { ...was, row: undefined, shopId: undefined } : was);
+  const draft = inPlace(kept);
   const [shown, setShown] = useState<string>();
   /** The box that needs the person, after a tap on Save. `n` changes with each tap, so the keyboard goes there again. */
   const [ask, setAsk] = useState<{ key?: string; same?: boolean; n: number }>({ n: 0 });
@@ -132,7 +135,7 @@ export function usePhone({ store, now, session, line, practise, form, program, w
     // The question was about the words that stood there. Save asks again if it has to.
     setDoubt(false);
     // Somebody who empties the form can type the same words once more, so the form remembers which numbers they had. The entry they came from stays then.
-    setDraft((was) => change(isEmpty(was) ? { ...EMPTY, kin: was.kin, heirs: was.heirs, cleared: !!was.kin, shopId: here() } : was));
+    setDraft((was) => change(isEmpty(inPlace(was)) ? { ...EMPTY, kin: was.kin, heirs: was.heirs, cleared: !!was.kin, shopId: here() } : was));
   };
   /** The browser went to another shop under a form that is not empty, or words from before are now in a shop of other people. They go nowhere before the person says so. */
   const elsewhere = () => {
@@ -193,7 +196,7 @@ export function usePhone({ store, now, session, line, practise, form, program, w
     doubt: doubt && !entry,
     /** The same words for the shop that is here now. A record of the other shop is not here, so they are a new entry. */
     moveHere: () => setDraft(({ row: _, ...was }) => ({ ...was, shopId: here() })),
-    useExample: () => void import('../phone/view/later').then(({ exampleFor }) => setDraft((was) => (isEmpty(was) ? { shopId: here(), values: exampleFor(form, fields, ++turn.current, reader), unsure: [] } : was))),
+    useExample: () => void import('../phone/view/later').then(({ exampleFor }) => setDraft((was) => (isEmpty(inPlace(was)) ? { shopId: here(), values: exampleFor(form, fields, ++turn.current, reader), unsure: [] } : was))),
     another,
     /** Opens one entry of this phone again, with its answer. */
     show: (jobId: string) => { setShown(jobId); setMoves((n) => n + 1); const old = now.mine.find((m) => m.id === jobId); if (old?.tried && !old.taken && !now.failed.has(jobId) && !shopEnded(now, old)) void run((l) => l.ask(jobId)); },
@@ -209,13 +212,9 @@ export function usePhone({ store, now, session, line, practise, form, program, w
     throwAway: entry && !entry.sample && !practising(now) && (status?.key === 'dropped' || (ended && status?.key === 'unknown')) ? () => throwAway(entry.id) : undefined,
     /** An entry that no shop has is a form again, so its words are not lost. The person looks and taps Save. */
     practise(newBook?: boolean) {
-      if (entry && !entry.sample && !['saved', 'undone'].includes(jobOf(now, entry.id)?.state ?? '')) fresh({ ...originOf(entry), values: wordsOf(entry), unsure: [], from: ended ? entry.id : undefined });
-      else {
-        // Somebody who has nothing open and wrote nothing still gets the example.
-        if (entry || !isEmpty(draft)) another(); else setMoves((n) => n + 1);
-        // A record of the shop is not in the practice book, so its words can only be a new entry there. When the copy cannot start, they are still the words that they were.
-        setDraft((was) => ({ ...was, row: undefined, shopId: undefined }));
-      }
+      if (entry && !entry.sample && !['saved', 'undone'].includes(jobOf(now, entry.id)?.state ?? '')) fresh({ ...originOf(entry), ...(ended ? { values: wordsOf(entry), unsure: [], from: entry.id } : draftOf(entry)) });
+      // Somebody who has nothing open and wrote nothing still gets the example.
+      else if (entry || !isEmpty(draft)) another(); else setMoves((n) => n + 1);
       practise(newBook);
     },
     changeIt: () => entry && fresh({ shopId: here(), ...originOf(entry), ...draftOf(entry) }),
