@@ -332,7 +332,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
   const disconnected = () => now.set({ phone: { ...now.get().phone, offline: true } });
   const elsewhere = ({ key }: StorageEvent) => {
     // Another tab wrote down what became of an entry. This one must not say any longer that it waits.
-    if (key === '1994:mine') { mine(); count(); }
+    if (key?.startsWith('1994:mine')) { mine(); count(); }
     // Another tab went to another shop. What is written here was meant for this one, so nothing goes on by itself.
     const stored = key === '1994:shop' ? session.shop() : null;
     if (shop && stored && stored.shopId !== shop.shopId && now.get().link !== 'ended') leave();

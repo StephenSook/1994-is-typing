@@ -35,12 +35,12 @@ it('one page hears from the other what became of an entry, and shows none of ano
   await Promise.all([one.is('busy'), two.is('busy')]);
   await one.save(mine(undefined, { shopId: one.now.get().shopId }));
   await vi.waitFor(() => expect(sentTo()).toHaveLength(1));
-  window.dispatchEvent(new StorageEvent('storage', { key: '1994:mine' }));
+  window.dispatchEvent(new StorageEvent('storage', { key: `1994:mine:${ID}` }));
   expect(two.now.get().mine[0]).toMatchObject({ id: ID, tried: true });
   // The browser goes to another shop, and an entry is written there. This page has not heard of the shop yet.
   two.session.join(ticket(B));
   two.session.remember(mine(undefined, { id: '7fa9664a-42b8-4e89-b572-3596e1c9cede', shopId: B }));
-  window.dispatchEvent(new StorageEvent('storage', { key: '1994:mine' }));
+  window.dispatchEvent(new StorageEvent('storage', { key: `1994:mine:${ID}` }));
   expect(one.now.get().mine.map((m) => m.shopId)).not.toContain(B);
   expect(one.now.get().waiting).toBe(0);
   one.line.close(); two.line.close();

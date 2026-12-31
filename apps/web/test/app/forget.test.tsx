@@ -77,7 +77,8 @@ it('takes away every entry, id, setting and database, and the page goes on as so
   localStorage.setItem('1994-sound', '{"level":7,"muted":false}');
   const book = await openKeep();
   await book.put({ n: 1, tries: 1, job: { id: ids[0], name: 'Bob Ray' } as never, view: { id: ids[0] } as never });
-  const personal = ['Ann Lee', 'ANN LEE', 'Bob Ray', before.deviceId, before.practice().deviceId, SHOP, ...ids, 'ledger', 'phone.language', '1994-sound', '1994:practice'];
+  const { deviceId } = before;
+  const personal = ['Ann Lee', 'ANN LEE', 'Bob Ray', deviceId, before.practice().deviceId, SHOP, ...ids, 'ledger', 'phone.language', '1994-sound', '1994:practice'];
   const was = await everything();
   for (const word of personal) expect(was, 'the test can see it').toContain(word);
 
@@ -92,7 +93,7 @@ it('takes away every entry, id, setting and database, and the page goes on as so
   for (const word of personal.filter((w) => w !== '1994:practice')) expect(now).not.toContain(word);
   expect(await indexedDB.databases()).toEqual([]);
   expect(openSession().deviceId).toBe(visits[1]!.session.deviceId);
-  expect(visits[1]!.session.deviceId).not.toBe(before.deviceId);
+  expect(visits[1]!.session.deviceId).not.toBe(deviceId);
   expect(document.querySelector('.ph-foot')).toRead('This browser has forgotten everything.');
   expect(document.querySelector('.last')).toBeNull();
   book.close();

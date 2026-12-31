@@ -4,6 +4,7 @@ import type { CloudJob } from '@1994/contract';
 import { sccv } from '../../src/app/programs/sccv';
 import { statusOf } from '../../src/app/usePhone';
 import { loadWords } from '../../src/words';
+import { listIn } from '../map-store';
 import { ID, mine } from './open-page';
 import { LATER, phone, waitingJob } from './real-line';
 
@@ -41,8 +42,8 @@ it('the shop is written down before the send. A browser that cannot do that send
   const { open, opened, sentTo, database, full, all } = phone();
   const page = open();
   await page.is('busy');
-  const seen: string[] = [];
-  database.add_job = async (job) => { seen.push(...['waiting', 'mine'].map((list) => all.get(`1994:${list}`)!)); return waitingJob(job); };
+  const seen: unknown[] = [];
+  database.add_job = async (job) => { seen.push(...(['waiting', 'mine'] as const).map((list) => listIn(all, list))); return waitingJob(job); };
   page.session.remember(mine());
   page.session.wait(mine());
   full.of = () => true;
@@ -51,7 +52,8 @@ it('the shop is written down before the send. A browser that cannot do that send
   full.of = () => false;
   await page.line.send(mine());
   expect(sentTo()).toHaveLength(1);
-  for (const list of seen) expect(JSON.parse(list)).toMatchObject([{ id: ID, shopId: opened[0] }]);
+  expect(seen).toHaveLength(2);
+  for (const list of seen) expect(list).toMatchObject([{ id: ID, shopId: opened[0] }]);
   page.line.close();
 });
 

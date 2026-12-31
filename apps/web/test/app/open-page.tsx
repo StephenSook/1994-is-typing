@@ -9,6 +9,7 @@ import '../../src/phone/view/later';
 import { machine, screen, snapshot } from '../../src/draft-assets/recorded';
 import { openSession, type Mine } from '../../src/session';
 import { loadWords } from '../../src/words';
+import { storeOn } from '../map-store';
 
 export const ID = '5fa9664a-42b8-4e89-b572-3596e1c9cede';
 export const maria = { name: 'Sample, Maria', address: '12 Rua do Exemplo', city: 'Campinas', phone: '00195550101', postcode: '13010-000', state: 'SP', cic: '11122233344000' };
@@ -41,7 +42,7 @@ interface Open {
 
 export async function openPage({ now = {}, entries = [], on = true, line: own = {}, connected = true, connect, practise = () => Promise.reject(Error('No practice copy in this test')), settings = {}, standing = false, room = { full: false }, lasting = true }: Open = {}) {
   const kept = new Map<string, string>();
-  const session = openSession(() => ({ lasting, getItem: (n) => kept.get(n) ?? null, setItem: (n, v) => { if (room.full) throw new DOMException('no room', 'QuotaExceededError'); kept.set(n, v); }, removeItem: (n) => void kept.delete(n) }), Date.now, () => ID);
+  const session = openSession(() => storeOn(kept, { lasting, setItem: (n, v) => { if (room.full) throw new DOMException('no room', 'QuotaExceededError'); kept.set(n, v); } }), Date.now, () => ID);
   // Without an entry of its own the page would send its example. A test that wants that one asks for it.
   session.keepSample(entries.find((e) => e.sample)?.id ?? 'none');
   for (const entry of entries) session.remember(entry);

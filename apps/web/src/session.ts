@@ -49,12 +49,12 @@ export interface Mine {
   noted?: 'there' | 'missing';
 }
 
-export interface Store { getItem(name: string): string | null; setItem(name: string, value: string): void; removeItem(name: string): void; lasting?: boolean }
+export interface Store { getItem(name: string): string | null; setItem(name: string, value: string): void; removeItem(name: string): void; key(n: number): string | null; readonly length: number; lasting?: boolean }
 
 /** A private window can refuse to keep anything. Then the page remembers until it is closed. */
 function inMemory(): Store {
   const all = new Map<string, string>();
-  return { lasting: false, getItem: (n) => all.get(n) ?? null, setItem: (n, v) => void all.set(n, v), removeItem: (n) => void all.delete(n) };
+  return { lasting: false, getItem: (n) => all.get(n) ?? null, setItem: (n, v) => void all.set(n, v), removeItem: (n) => void all.delete(n), key: (n) => [...all.keys()][n] ?? null, get length() { return all.size; } };
 }
 
 function safe(open: () => Store): Store {
@@ -101,18 +101,56 @@ export function openSession(open: () => Store = () => localStorage, now: () => n
     }
   }
 
-  let deviceId = read('device', '');
-  if (!deviceId) write('device', (deviceId = newId()));
-  const waiting = () => read<Mine[]>('waiting', []);
-  const mine = () => read<Mine[]>('mine', []);
-  const outboxes = () => read<string[]>('outboxes', []);
+  /**
+   * A list in which each thing has a name of its own in the store, and `at` for its place. Two tabs can write in the same moment, and a list that
+   * is written as a whole then loses what the other tab put in.
+   */
+  function shelf<T>(part: string, idOf: (it: T) => string, newestFirst = false) {
+    const full = (id: string) => `${name}:${part}:${id}`;
+    /** The whole list under one name, as earlier versions kept it. */
+    const whole = () => read<T[]>(part, []).map((it, i, all) => ({ it, at: newestFirst ? all.length - i : i + 1 }));
+    function rows() {
+      const own = new Map<string, { it: T; at: number }>(whole().map((row) => [idOf(row.it), row]));
+      for (let n = 0; n < store.length; n++) {
+        const key = store.key(n);
+        const row = key?.startsWith(full('')) && read<{ it: T; at: number } | null>(key.slice(name.length + 1), null);
+        if (row) own.set(idOf(row.it), row);
+      }
+      return [...own.values()].sort((a, b) => (newestFirst ? b.at - a.at : a.at - b.at));
+    }
+    const put = (it: T, at = Math.max(now(), ...rows().map((row) => row.at + 1))) => write(`${part}:${idOf(it)}`, { at, it });
+    const keepWhole = (left: T[]) => { if (left.length) return write(part, left); store.removeItem(`${name}:${part}`); return true; };
+    /** False: it is still there. */
+    function take(id: string): boolean {
+      if (visit.over) return false;
+      try {
+        const old = whole();
+        const left = old.filter((row) => idOf(row.it) !== id);
+        if (left.length < old.length && !keepWhole(left.map((row) => row.it))) return false;
+        store.removeItem(full(id));
+        return true;
+      } catch { return false; }
+    }
+    // Each thing of the old list gets its own name first, and only then the list goes. A page that dies in between does the rest the next time.
+    const old = whole();
+    if (old.length) keepWhole(old.filter(({ it, at }) => store.getItem(full(idOf(it))) === null && !put(it, at)).map((row) => row.it));
+    return { rows, put, take, all: () => rows().map((row) => row.it) };
+  }
+
+  const firstId = read('device', '') || newId();
+  if (!read('device', '')) write('device', firstId);
+  const waits = shelf<Mine>('waiting', (e) => e.id);
+  const last = shelf<Mine>('mine', (e) => e.id, true);
+  const lines = shelf<string>('outboxes', (id) => id);
+  const [waiting, mine, outboxes] = [waits.all, last.all, lines.all];
   const written = (e: Mine) => !e.sample && (e.kind === 'add' || e.kind === 'edit');
   const unsent = (e: Mine) => !e.taken && written(e);
   /** What a person wrote is only accepted where it outlives the page. The example, and a job without words of its own, may go with it. */
   const keeps = (e: Mine) => store.lasting !== false || !written(e);
 
   return {
-    deviceId,
+    /** Two tabs that are the first ones in the same moment agree on the number that stayed. */
+    get deviceId() { return (!visit.over && read('device', '')) || firstId; },
     /** False when this browser keeps nothing after the page is closed. */
     lasting: store.lasting !== false,
     /** The same browser, for the practice copy. No entry goes from one to the other. */
@@ -134,11 +172,10 @@ export function openSession(open: () => Store = () => localStorage, now: () => n
     join(shop: GuestShop): boolean {
       const before = read<GuestShop | null>('shop', null)?.shopId ?? 'none';
       const leave = (e: Mine): Mine => (unsent(e) && e.shopId !== shop.shopId ? { ...e, shopId: e.shopId ?? before, left: true } : e);
-      const [waits, last] = [waiting(), mine()];
+      const marked = [waits, last].flatMap((list) => list.rows().map((row) => ({ list, ...row, next: leave(row.it) }))).filter((row) => row.next !== row.it);
       // The marks first: a shop of other people must never look like a copy of this visitor, and nothing written before may go there.
-      if (!write('joined', shop.shopId) || !write('waiting', waits.map(leave)) || !write('mine', last.map(leave)) || !write('shop', shop)) {
-        write('waiting', waits);
-        write('mine', last);
+      if (!write('joined', shop.shopId) || !marked.every(({ list, next, at }) => list.put(next, at)) || !write('shop', shop)) {
+        for (const { list, it, at } of marked) list.put(it, at);
         return false;
       }
       // Nobody asked for an example in the book of somebody else.
@@ -151,8 +188,8 @@ export function openSession(open: () => Store = () => localStorage, now: () => n
     keepSample: (jobId: string) => write('sample', jobId),
     /** Entries that no shop has yet. */
     waiting,
-    wait: (entry: Mine) => keeps(entry) && write('waiting', [...waiting().filter((e) => e.id !== entry.id), entry]),
-    sent: (id: string) => write('waiting', waiting().filter((e) => e.id !== id)),
+    wait: (entry: Mine) => keeps(entry) && waits.put(entry),
+    sent: waits.take,
     /** The last jobs of this phone, the newest first. */
     mine,
     /** What a page in this shop may show. When this browser went to another shop, the entries over there are for the page that is there. */
@@ -162,11 +199,13 @@ export function openSession(open: () => Store = () => localStorage, now: () => n
     },
     /** The list is short, but one that no shop has yet never falls out of it. */
     remember(entry: Mine) {
-      return keeps(entry) && write('mine', [entry, ...mine().filter((e) => e.id !== entry.id)].filter((e, i) => i < LAST_JOBS || unsent(e)));
+      if (!keeps(entry) || !last.put(entry)) return false;
+      for (const e of mine().slice(LAST_JOBS)) if (!unsent(e)) last.take(e.id);
+      return true;
     },
     /** Takes one out: it could not be kept, its words are kept again under another number, or a person throws it away. Nothing else takes an entry
      *  away that no shop has. False: it is still in the list. */
-    drop: (id: string) => write('waiting', waiting().filter((e) => e.id !== id)) && write('mine', mine().filter((e) => e.id !== id)),
+    drop: (id: string) => waits.take(id) && last.take(id),
     /** How many entries are only on this phone and still go to this shop, or to the first one there is. One that went out is not among them. */
     toGo(shopId?: string): number {
       const here = shopId ?? this.shop()?.shopId;
@@ -181,17 +220,16 @@ export function openSession(open: () => Store = () => localStorage, now: () => n
     },
     /** Adds what became known about an entry later, wherever it is kept. False: this browser has no room. */
     mark(id: string, more: Partial<Mine>) {
-      const add = (e: Mine) => (e.id === id ? { ...e, ...more } : e);
-      return (!waiting().some((e) => e.id === id) || write('waiting', waiting().map(add))) && write('mine', mine().map(add));
+      return !visit.over && [waits, last].every((list) => list.rows().every(({ it, at }) => it.id !== id || list.put({ ...it, ...more }, at)));
     },
     /** The shops before this one are over. Of the entries before only what they never took stays in the list, to be used again. */
-    leaveOldShops: (shopId: string) => void write('mine', mine().filter((e) => !e.shopId || e.shopId === shopId || unsent(e))),
+    leaveOldShops(shopId: string) { for (const e of mine()) if (e.shopId && e.shopId !== shopId && !unsent(e)) last.take(e.id); },
     /** The shops that have a database in this browser. Not every browser can list them. */
     outboxes,
-    keepOutbox: (shopId: string) => outboxes().includes(shopId) || write('outboxes', [...outboxes(), shopId]),
-    forgetOutbox: (shopId: string) => void write('outboxes', outboxes().filter((id) => id !== shopId)),
+    keepOutbox: (shopId: string) => outboxes().includes(shopId) || lines.put(shopId),
+    forgetOutbox: (shopId: string) => void lines.take(shopId),
     /** The book that these entries were typed into is thrown away. */
-    empty() { write('waiting', []); write('mine', []); },
+    empty() { for (const e of [...waiting(), ...mine()]) this.drop(e.id); },
     setting: (which: string) => store.getItem(`${name}:set:${which}`),
     /** The visitor is gone. Whatever still runs for this visit writes nothing any more. Gives the names of its databases. */
     end() {
