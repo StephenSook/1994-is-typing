@@ -10,6 +10,7 @@ rust-version.workspace = true
 [dependencies]
 contract.workspace = true
 sha2.workspace = true
+unicode-bidi = "0.3.18"
 
 [lints]
 workspace = true
