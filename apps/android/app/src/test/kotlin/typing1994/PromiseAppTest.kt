@@ -226,6 +226,21 @@ class PromiseAppTest {
         }
     }
 
+    @Test fun `words that a full phone could not clear do not go into the next shop behind an empty form`() {
+        write()
+        assertTrue(phone.hold())
+        day.setFull(true)
+        phone.another()
+        assertTrue(phone.draft.isEmpty)
+        assertEquals("the control: the disk still has them", "ANN", day.session.held()?.draft?.values?.get("name"))
+        day.setFull(false)
+        day.here!!.end(); day.cut(); day.time(1)
+        assertEquals(Link.Ended, now.link)
+        phone.openShop(); day.time(1)
+        assertEquals(Link.Open, now.link)
+        assertNull(day.session.held()?.draft?.values?.get("name"))
+    }
+
     @Test fun `a look at an entry does not throw away what is half written`() {
         val id = save()
         phone.another()

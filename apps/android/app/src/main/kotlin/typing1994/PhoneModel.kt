@@ -238,12 +238,13 @@ class PhoneModel(val line: Line, val form: Form, val program: Program, private v
             // Words that belong to no shop yet go along by themselves.
             val now = checkNotNull(leaving()) { "It cannot be counted" }.let { if (draft.shopId == null) it.copy(writing = Writing.Nothing) else it }
             if (agreed?.let(now::exceeds) ?: !now.isNone) { wouldLose = now; return@launch }
-            val takes = taking && draft.row == null
-            if (takes && !draft.isEmpty && !hold()) return@launch
+            // An empty form takes nothing along. The disk can still have words that a full phone could not clear.
+            val takes = taking && draft.row == null && !draft.isEmpty
+            if (takes && !hold()) return@launch
             try { l.openAnother(now.stake, takes) } catch (e: WouldLose) { wouldLose = Leaving(e.stake, writing); return@launch }
             // The change of shop wrote the draft too, in the same step.
             shown = null
-            if (takes && !draft.isEmpty) draft = draft.copy(shopId = l.shopId, replaces = null) else { stored = false; fresh() }
+            if (takes) draft = draft.copy(shopId = l.shopId, replaces = null) else { stored = false; fresh() }
         }
     }
 
