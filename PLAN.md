@@ -173,7 +173,7 @@ Each one answers a question we'd otherwise guess. Results go in `docs/spikes/<id
 | 16 | Owner setup, upload, take your shop with you | `apps/web/src/setup/`, `apps/web/src/desk/files/`, **Deem's** half in `migrations/`, `functions/` | **Stephen** screens, **Deem** server | ⬜ | 5 to start, 11b and 14 to finish | A person who didn't build it opens the zip on a clean computer and finds the record |  |
 | 17 | **Edits, conflict, history, undo** | `crates/runner/src/replay.rs`, `migrations/`, screens in `apps/web/src/desk/history/` | **Deem**, screens **Stephen** | ⬜ | 11a | Five adds, undo the 2nd, four remain and nothing else differs |  |
 | 18 | Extras, in the order in `TASKS.md` | `apps/web/src/extras/`, **Deem's** half in `functions/` | **Stephen** screens, **Deem** server | ⬜ | what each one uses | Each has one browser test |  |
-| 19 | `/proof` and the reviewer's page | `apps/web/src/proof/`, `docs/JUDGE.md` | **Stephen** | 🟡 | 1 to start | Every number has a file behind it and shows with scripts off | "not run yet" until a result exists. Started Thu Dec 31, 1:17 AM EST. |
+| 19 | `/proof` and the reviewer's page | `apps/web/src/proof/`, `docs/JUDGE.md` | **Stephen** | ✅ | 1 to start | Every number has a file behind it and shows with scripts off | "not run yet" until a result exists. Started Thu Dec 31, 1:17 AM EST. Done Thu Dec 31, 2:24 AM EST: x. |
 
 ### Phase 4: worldwide (Thu Dec 31 to Sun Jan 10)
 
