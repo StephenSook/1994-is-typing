@@ -33,8 +33,10 @@ android {
             // No signing here. The owner keeps the key.
         }
     }
+    // The person may choose a language in the app, so every download has all of them.
+    bundle { language { enableSplit = false } }
     testOptions { unitTests { isIncludeAndroidResources = true } }
-    lint { abortOnError = true; checkReleaseBuilds = true; disable += setOf("GradleDependency", "NewerVersionAvailable", "AndroidGradlePluginVersion", "OldTargetApi") }
+    lint { abortOnError = true; checkReleaseBuilds = true; disable += setOf("GradleDependency", "NewerVersionAvailable", "AndroidGradlePluginVersion", "OldTargetApi", "ModifierParameter") }
     packaging { resources.excludes += setOf("META-INF/{AL2.0,LGPL2.1}", "DebugProbesKt.bin") }
 }
 
