@@ -232,6 +232,7 @@ export default {
     buttonUndo: "Отменить",
     undoAsk: "Отменить эту запись?",
     buttonKeep: "Оставить",
+    buttonThrowAway: "Удалить",
     restoreAsk: "Вернуть эту копию?",
     restoreHint: "Более новые записи будут убраны.",
     pasteLabel: "Одно сообщение с данными",

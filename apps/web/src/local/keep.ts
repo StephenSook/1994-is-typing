@@ -6,11 +6,22 @@ export interface Head { rev: number; sha: string; files: Files }
 export interface Entry { n: number; job: PracticeJob; view: JobInSnapshot; tries: number }
 export interface Shop { shopId: string; deviceId: string }
 
-/** full = the browser has no room. closed = it lets us keep nothing. moved = another page changed the book. */
+/** full = the browser has no room. closed = it lets us keep nothing. moved = another page changed the book. gone = another page threw it
+ *  away, and there may be a new one. open_elsewhere = another tab has it open. */
 export class KeepError extends Error {
-  constructor(readonly why: 'full' | 'closed' | 'moved') { super(`the browser did not keep it: ${why}`); }
+  constructor(readonly why: 'full' | 'closed' | 'moved' | 'gone' | 'open_elsewhere') { super(`the browser did not keep it: ${why}`); }
 }
 const wrong = (error: DOMException | Error | null) => (error instanceof KeepError ? error : new KeepError(error?.name === 'QuotaExceededError' ? 'full' : 'closed'));
+
+/** One tab at a time, because two would type into the same book, or throw away one that is in use. Gives back the way to let go. */
+export async function onlyHere(): Promise<() => void> {
+  if (!('locks' in navigator)) return () => {}; // the book itself still refuses a second writer
+  return new Promise((done, fail) => {
+    // This tab may have let go of it just now, so it waits a moment.
+    navigator.locks.request('1994:practice', { signal: AbortSignal.timeout(500) }, () => new Promise<void>((letGo) => { done(letGo); }))
+      .catch(() => { fail(new KeepError('open_elsewhere')); });
+  });
+}
 
 export type Keep = Awaited<ReturnType<typeof openKeep>>;
 export async function openKeep(name = '1994:practice') {
@@ -42,18 +53,35 @@ export async function openKeep(name = '1994:practice') {
       try { work((s) => tx.objectStore(s), (r) => { result = r; }, stop); } catch (error) { stop(error as Error); }
     });
 
+  /** The number of the book that this page opened. A new book has another one. */
+  let own: string | undefined;
+  /** The same, but only while the book is still the one that this page opened. Asked in the same transaction, so nothing gets between. */
+  const inBook = <T = undefined>(mode: IDBTransactionMode, work: Parameters<typeof within<T>>[1]) => within<T>(mode, (store, give, stop) => {
+    const ask = store('shop').get('own') as IDBRequest<Shop | undefined>;
+    ask.onsuccess = () => {
+      if (ask.result?.shopId !== own) return stop(new KeepError('gone'));
+      try { work(store, give, stop); } catch (error) { stop(error as Error); }
+    };
+  });
+
   return {
-    shop: (fresh: Shop) => within<Shop>('readwrite', (store, give) => {
-      const ask = store('shop').get('own') as IDBRequest<Shop | undefined>;
-      ask.onsuccess = () => { if (!ask.result) store('shop').put(fresh, 'own'); give(ask.result ?? fresh); };
-    }),
-    load: () => within<{ head?: Head; line: Entry[] }>('readonly', (store, give) => {
+    shop: async (fresh: Shop) => {
+      const shop = await within<Shop>('readwrite', (store, give) => {
+        const ask = store('shop').get('own') as IDBRequest<Shop | undefined>;
+        ask.onsuccess = () => { if (!ask.result) store('shop').put(fresh, 'own'); give(ask.result ?? fresh); };
+      });
+      own = shop.shopId;
+      return shop;
+    },
+    /** Fails when the book is gone. */
+    here: () => inBook('readonly', () => undefined),
+    load: () => inBook<{ head?: Head; line: Entry[] }>('readonly', (store, give) => {
       const head = store('book').get('head') as IDBRequest<Head | undefined>;
       const line = store('line').getAll() as IDBRequest<Entry[]>;
       line.onsuccess = () => give({ head: head.result, line: line.result.sort((a, b) => a.n - b.n) });
     }),
     /** Another page can have the same entry. What it saved stays, and an older state is never put over a newer one. */
-    put: (entry: Entry) => within('readwrite', (store, _give, stop) => {
+    put: (entry: Entry) => inBook('readwrite', (store, _give, stop) => {
       const now = store('line').get(entry.view.id) as IDBRequest<Entry | undefined>;
       now.onsuccess = () => {
         const kept = now.result?.view;
@@ -62,7 +90,7 @@ export async function openKeep(name = '1994:practice') {
       };
     }),
     /** The new book and its receipt together, or neither. Only on top of the book that was typed into. */
-    save: (head: Head, entry: Entry, parent: { rev: number; sha: string }) => within('readwrite', (store, _give, stop) => {
+    save: (head: Head, entry: Entry, parent: { rev: number; sha: string }) => inBook('readwrite', (store, _give, stop) => {
       const now = store('book').get('head') as IDBRequest<Head | undefined>;
       now.onsuccess = () => {
         if (now.result ? now.result.rev !== parent.rev || now.result.sha !== parent.sha : parent.rev !== 0) return stop(new KeepError('moved'));

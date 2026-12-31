@@ -4,8 +4,6 @@ import type { Chance } from './chance';
 
 export const LATER = '2099-01-01T00:00:00Z';
 const HASH = 'a'.repeat(64);
-/** The machine lists only the last ones. */
-const LISTED = 5;
 
 interface Row { key: string; values: Vals; version: number; rev: number }
 interface Job {
@@ -13,6 +11,8 @@ interface Job {
   send: Vals; row?: { key: string; version: number };
   /** The entry that this one takes back, or that it puts over another one. */
   of?: string;
+  /** Another person made it. */
+  others?: boolean;
   receipt?: ReceiptView; reason?: string;
   /** Since which moment the book holds exactly these words, and until when. */
   good: [moment: number, yes: boolean][];
@@ -35,9 +35,11 @@ export class Shop {
   readonly old: Word[] = [];
   /** What a browser needs to be in this shop. */
   get ticket() { return { shopId: this.id, guestCredential: this.id, endsAt: LATER }; }
+  /** The machine lists only the last ones. Some lists are so short that an entry falls out at once. */
+  private readonly listed: number;
   private keys = 900;
   private readonly previews = new Map<string, string>();
-  constructor(readonly id: string, private readonly by: Chance, private readonly tell: (shop: Shop, word: Word) => void) {}
+  constructor(readonly id: string, private readonly by: Chance, private readonly tell: (shop: Shop, word: Word) => void) { this.listed = by.of([1, 2, 5]); }
 
   private seen({ id, kind, state, stateVersion, receipt, reason }: Job): JobInSnapshot {
     const line = [...this.jobs.values()].filter((j) => j.state === 'waiting');
@@ -106,7 +108,7 @@ export class Shop {
 
   /** What the machine tells a page that asks for everything. */
   picture(): Word {
-    const word: Word = { moment: this.moment, about: 'all', event: { t: 'snapshot', headRev: this.headRev, eventNo: this.moment, power: 'on', paused: false, jobs: [...this.jobs.values()].slice(-LISTED).map((j) => this.seen(j)) } };
+    const word: Word = { moment: this.moment, about: 'all', event: { t: 'snapshot', headRev: this.headRev, eventNo: this.moment, power: 'on', paused: false, jobs: [...this.jobs.values()].slice(-this.listed).map((j) => this.seen(j)) } };
     this.old.push(word);
     return word;
   }
@@ -135,8 +137,9 @@ export class Shop {
     return row;
   }
   private save(job: Job, good: boolean) {
-    // A sign or a letter that is not the person's, or a box that the check does not speak about.
-    const how = good ? 'good' : this.by.pick({ sign: 4, letter: 3, silent: 3, number: 1 });
+    // A sign or a letter that is not the person's, a box that the check does not speak about, one without its evidence, one that is there twice, or one
+    // that the person left empty.
+    const how = good ? 'good' : this.by.pick({ sign: 4, letter: 3, silent: 3, number: 1, hidden: 3, unseen: 2, double: 2, extra: job.kind === 'add' ? 2 : 0 });
     // The signs of a box with a pattern belong to the pattern, so only a box without one shows a lost sign.
     const [name, value] = this.by.of(Object.entries(job.send).filter(([key, v]) => v && (how !== 'sign' || key === 'name' || key === 'address')));
     const words = { ...job.send };
@@ -144,10 +147,13 @@ export class Shop {
     if (how === 'letter') words[name] = `${value}X`;
     const row = this.type(job, words);
     const said = Object.entries(words).filter(([key]) => how !== 'silent' || key !== name);
+    const fields: ReceiptView['fields'] = said.map(([key, text]) => ({ key, asked: text, shown: text, found: text, ...(key === name && how === 'hidden' && { found: undefined }), ...(key === name && how === 'unseen' && { shown: undefined }) }));
+    if (how === 'double') fields.push({ key: name, asked: `${value}X`, shown: `${value}X`, found: `${value}X` });
+    if (how === 'extra') fields.push({ key: 'city', found: 'RECIFE' });
     const receipt: ReceiptView = {
-      jobId: how === 'number' ? this.by.uuid() : job.id, place: 'cloud', kind: job.kind, rev: row.rev, device: 'phone', ms: 5, hidden: false,
+      jobId: how === 'number' ? this.by.uuid() : job.id, place: 'cloud', kind: job.kind, rev: row.rev, device: 'phone', ms: 5, hidden: how === 'hidden' || how === 'extra' || this.by.luck(5),
       rowsBefore: this.rows.size - (job.kind === 'add' ? 1 : 0), rowsAfter: this.rows.size,
-      fields: said.map(([key, text]) => ({ key, asked: text, shown: text, found: text })),
+      fields,
     };
     job.good.push([this.moment + 1, how === 'good']);
     this.set(job, 'saved', { receipt });
@@ -164,6 +170,16 @@ export class Shop {
     Object.assign(target, { state: 'undone', stateVersion: target.stateVersion + 1 });
     this.moment++;
     this.set(job, 'saved', { receipt: { jobId: job.id, place: 'cloud', kind: 'undo', rev, device: 'phone', ms: 5, hidden: false, fields: [] } });
+  }
+  /** Somebody else takes an entry back, from another phone. */
+  takenBack(id: string, named = false) {
+    if (this.over || [...this.jobs.values()].some((j) => j.kind === 'undo' && j.of === id && j.state !== 'conflict')) return;
+    const job: Job = { id: this.by.uuid(), kind: 'undo', state: 'checking', stateVersion: 3, send: {}, of: id, others: true, good: [] };
+    this.jobs.set(job.id, job);
+    this.takeBack(job);
+    // It can name the entry itself too, after the undo.
+    const target = this.jobs.get(id)!;
+    if (named && target.state === 'undone') this.tell(this, { moment: this.moment, about: [id], event: { t: 'job', headRev: this.headRev, ...this.seen(target) } });
   }
   /** Somebody else changes a record here. */
   elsewhere() {

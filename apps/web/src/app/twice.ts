@@ -15,6 +15,12 @@ const family = (mine: readonly Mine[], { kin }: Origin) => {
   return [...own, ...mine.filter((e) => e.kind === 'edit' && e.kin === undefined && own.some((o) => o.id === e.of))];
 };
 
+/** Is this somebody else than the entry whose words stood in the form before it was emptied? Only when that one is still here and has another name. */
+export const isOther = (mine: readonly Mine[], origin: Origin, { send }: Mine, name: string) => {
+  const names = family(mine, origin).map((e) => e.send[name]);
+  return names.length > 0 && names.every((n) => n !== undefined && n !== send[name]);
+};
+
 /** The numbers under which these words may be in the book, or may still get there. One that fell out of the list counts: nobody can say what became of it. */
 export function mayBeIn(now: Now, session: Session, origin: Origin): string[] {
   const mine = session.mine();

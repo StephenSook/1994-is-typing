@@ -75,6 +75,28 @@ function exclusive(name: string, deliver: () => Promise<void>) {
   return work;
 }
 
+/** Takes entries out of the line to a shop for good, whatever became of them. An entry without a number is given as undefined. */
+export async function eraseRows(shopId: string, gone: (id: string | undefined) => boolean) {
+  const db = await open(outboxOf(shopId));
+  try {
+    await transaction(db, 'readwrite', (line, ids) => {
+      const each = (store: IDBObjectStore, idOf: (row: IDBCursorWithValue) => unknown) => {
+        const rows = store.openCursor();
+        rows.onsuccess = () => {
+          const row = rows.result;
+          if (!row) return;
+          const id = idOf(row);
+          if (gone(typeof id === 'string' ? id : undefined)) row.delete();
+          row.continue();
+        };
+      };
+      each(line, ({ value }) => (inLine(value).body as CloudJob | null)?.id);
+      each(line.transaction.objectStore('failed'), ({ value }) => ((value as FailedJob).job as CloudJob | null)?.id);
+      each(ids, ({ key }) => key);
+    });
+  } finally { db.close(); }
+}
+
 export async function openOutbox(options: Options) {
   const name = outboxOf(options.shopId);
   const db = await open(name);
@@ -175,8 +197,7 @@ export async function openOutbox(options: Options) {
         row.onsuccess = () => {
           if (row.result === undefined) return done(false);
           // Remember the check across reloads. Never resend just because a read failed.
-          if ('sendAgain' in result) line.put(result.sendAgain, first.key);
-          else if ('pendingRead' in result) line.put(result, first.key);
+          if ('again' in result || 'pendingRead' in result) line.put(result, first.key);
           else {
             if ('failed' in result) line.transaction.objectStore('failed').add(result.failed, first.key);
             line.delete(first.key);
@@ -185,7 +206,7 @@ export async function openOutbox(options: Options) {
         };
       });
       // After a broken line the wait is already over. After an answer that says nothing the shop gets some time.
-      if (kept && 'sendAgain' in result) { if (went === 'silent') continue; return waitAndDrain(); }
+      if (kept && 'again' in result) { if (went === 'silent') continue; return waitAndDrain(); }
       if (kept && 'pendingRead' in result) continue;
       failures = 0;
       if (closed) return;

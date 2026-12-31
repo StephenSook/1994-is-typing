@@ -92,6 +92,8 @@ public enum Words {
   public static var buttonTheirs: String { String(localized: "buttonTheirs", table: "Words", bundle: .module) }
   /// It is there
   public static var buttonThere: String { String(localized: "buttonThere", table: "Words", bundle: .module) }
+  /// Delete
+  public static var buttonThrowAway: String { String(localized: "buttonThrowAway", table: "Words", bundle: .module) }
   /// Tidy up
   public static var buttonTidy: String { String(localized: "buttonTidy", table: "Words", bundle: .module) }
   /// Your turn

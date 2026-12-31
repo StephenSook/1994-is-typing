@@ -4,9 +4,9 @@ import { loadChecker } from './checker';
 import { computers } from './computer';
 import engine from './js-dos/pkg/wdosbox.js?url';
 import engineWasm from './js-dos/pkg/wdosbox.wasm.pack?url';
-import { openKeep } from './keep';
+import { onlyHere, openKeep } from './keep';
 import type { Files } from './pc.worker';
-import { PracticeError, runPractice, type Options, type Practice } from './practice';
+import { runPractice, type Options, type Practice } from './practice';
 import pack from './sccv/sccv.pack?url';
 
 async function get(url: string) {
@@ -33,24 +33,13 @@ export function split(all: Uint8Array): { program: Files; book: Files } {
   return out;
 }
 
-/** One tab at a time, because two would type into the same book. Gives back the way to let go. */
-async function onlyHere(): Promise<() => void> {
-  if (!('locks' in navigator)) return () => {}; // the book itself still refuses a second writer
-  return new Promise((done, fail) => {
-    navigator.locks.request('1994:practice', { ifAvailable: true }, (lock) => {
-      if (!lock) return fail(new PracticeError('open_elsewhere'));
-      return new Promise<void>((letGo) => { done(letGo); });
-    }).catch(fail);
-  });
-}
-
 export async function load(options: Options): Promise<Practice> {
   const letGo = await onlyHere();
   try {
     const [wasm, checker, files, keep] = await Promise.all([
       compile(engineWasm), compile(checkerWasm).then(loadChecker), unpacked(pack).then(split), openKeep(),
     ]);
-    const practice = await runPractice({ keep, checker, computers: computers({ engine: new URL(engine, document.baseURI).href, wasm }), ...files }, options);
+    const practice = await runPractice({ keep, checker, computers: computers({ engine: new URL(engine, document.baseURI).href, wasm }), ...files }, { ...options, onGone() { letGo(); options.onGone?.(); } });
     return {
       ...practice,
       close() { practice.close(); letGo(); },

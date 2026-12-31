@@ -230,6 +230,7 @@ export default {
     buttonUndo: "Desfazer",
     undoAsk: "Desfazer este registro?",
     buttonKeep: "Manter",
+    buttonThrowAway: "Excluir",
     restoreAsk: "Colocar esta cópia de volta?",
     restoreHint: "Os registros mais novos são retirados.",
     pasteLabel: "Uma mensagem com os dados",

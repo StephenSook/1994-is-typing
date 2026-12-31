@@ -228,6 +228,7 @@ export default {
     buttonUndo: "Visszavonás",
     undoAsk: "Visszavonja ezt a bejegyzést?",
     buttonKeep: "Megtartom",
+    buttonThrowAway: "Törlés",
     restoreAsk: "Visszateszi ezt a másolatot?",
     restoreHint: "Az újabb bejegyzések kikerülnek.",
     pasteLabel: "Egy üzenet az adatokkal",

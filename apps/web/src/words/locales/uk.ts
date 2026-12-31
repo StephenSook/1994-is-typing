@@ -232,6 +232,7 @@ export default {
     buttonUndo: "Скасувати",
     undoAsk: "Скасувати цей запис?",
     buttonKeep: "Залишити",
+    buttonThrowAway: "Видалити",
     restoreAsk: "Повернути цю копію?",
     restoreHint: "Новіші записи буде прибрано.",
     pasteLabel: "Одне повідомлення з даними",
