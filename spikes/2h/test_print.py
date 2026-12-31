@@ -12,7 +12,7 @@ from paper import Paper, lines
 
 BOOKS, HELPER = sys.argv[1:3]
 OUT = sys.argv[3] if len(sys.argv) > 3 else None
-BOOK = {"sccv": "sccv-1", "alankar": "alk-v", "camera3": "camera3-2", "dhpos": "dhpos-2"}
+BOOK = {"sccv": "sccv-1", "alankar": "alk-v", "camera3": "camera3-2"}  # the cash register comes from this repo
 MUST = {  # words that only the real print holds
     "sccv": ["RELATORIO DE CLIENTES", "SAMPLE, ANITA ABACATE", "SAMPLE, VITOR VIDEIRAL"],
     "alankar": ["SAMPLE, ANIL MANGO", "(Rupees Two Hundred and Seventy Five  only)", "TOTAL AMOUNT"],
@@ -25,7 +25,7 @@ failed = []
 
 def run(program, helper):
     s = shops.PROGRAMS[program]
-    p = Old(f"{BOOKS}/{BOOK[program]}", s["start"], s["letters"], s["conf"], helper=helper)
+    p = Old(f"{BOOKS}/{BOOK[program]}" if program in BOOK else s["folder"], s["start"], s["letters"], s["conf"], helper=helper)
     paper = Paper(p) if helper else None
     words = getattr(prints, program)(p)
     raw = paper.wait(limit=12) if helper else b""
