@@ -286,3 +286,89 @@ fn a_time_is_no_part_of_a_question() {
     assert_eq!(at("04:24:57"), at("04:25"));
     assert_ne!(at("Room 12"), at("Room 13"), "another number is another question");
 }
+
+/// Each key that our hands can send, as old screens write it. The second one is the name that the hands use.
+const KEYS: &[(&str, &str)] = &[
+    ("Enter", "Enter"),
+    ("Return", "Enter"),
+    ("Esc", "Esc"),
+    ("Escape", "Esc"),
+    ("Tab", "Tab"),
+    ("Shift-Tab", "BackTab"),
+    ("Backspace", "Backspace"),
+    ("BkSp", "Backspace"),
+    ("Back Space", "Backspace"),
+    ("Ins", "Insert"),
+    ("Del", "Delete"),
+    ("Home", "Home"),
+    ("End", "End"),
+    ("PgUp", "PageUp"),
+    ("PageUp", "PageUp"),
+    ("Page Up", "PageUp"),
+    ("PgDn", "PageDown"),
+    ("Page Down", "PageDown"),
+    ("Up", "Up"),
+    ("Down", "Down"),
+    ("Left", "Left"),
+    ("Right", "Right"),
+    ("Ctrl-W", "CtrlW"),
+    ("Ctrl+W", "CtrlW"),
+    ("^W", "CtrlW"),
+    ("Ctrl-Enter", "CtrlEnter"),
+    ("Ctrl-End", "CtrlEnd"),
+    ("Ctrl End", "CtrlEnd"),
+    ("Alt-X", "AltX"),
+    ("F1", "F1"),
+    ("F2", "F2"),
+    ("F10", "F10"),
+    ("F11", "F11"),
+    ("F12", "F12"),
+];
+
+/// Ways to write a key beside the word for what it does. `#` is the key, `@` the word.
+const WAYS: &[&str] =
+    &["#=@", "# = @", "# - @", "#: @", "<#> @", "<#>=@", "[#] @", "@<#>", "@ <#>", "@  <#>", "@ [#]", "@ record <#>", "@ record<#>"];
+
+#[test]
+fn every_key_of_our_hands_is_seen_beside_a_dangerous_word() {
+    let mut open = Vec::new();
+    for (shown, key) in KEYS {
+        for way in WAYS {
+            let say = |word: &str| screen(&[(3, 5, "Name:"), (23, 4, &way.replace('#', shown).replace('@', word))]);
+            if press(&say("Delete"), Press::Key((*key).into()), &[]).is_none() {
+                open.push(format!("{key}: {}", way.replace('#', shown).replace('@', "Delete")));
+            }
+            // The same screen with a quiet word lets the key go, so it is the word that stops it.
+            let quiet = press(&say("Search"), Press::Key((*key).into()), &[]);
+            assert_eq!(quiet, None, "{key} in {way}");
+        }
+    }
+    assert!(open.is_empty(), "{} of {} go through: {open:#?}", open.len(), KEYS.len() * WAYS.len());
+}
+
+#[test]
+fn a_dangerous_word_belongs_to_its_own_key() {
+    let line = |text: &str, key: &str| press(&screen(&[(3, 5, "Name:"), (23, 4, text)]), Press::Key(key.into()), &[]).is_some();
+    for (text, stopped, free) in [
+        ("<F2> Delete <F3> Save <F4> Quit", "F2", "F3"),
+        ("F2=Delete Enter=Save", "F2", "Enter"),
+        // Nobody can tell which side the words of this line stand on, so both keys are stopped.
+        ("Save <F2> Delete <Enter>", "Enter", "F3"),
+        ("Save <F2> Delete <Enter>", "F2", "F3"),
+        ("Save<F2> Delete<Enter>", "Enter", "F2"),
+        ("Ctrl-End=Delete  End=Last", "CtrlEnd", "End"),
+        ("To delete press Enter", "Enter", "F2"),
+        ("Enter confirms it and then deletes the record", "Enter", "F2"),
+        ("(F2/Enter) Delete", "Enter", "F3"),
+    ] {
+        assert!(line(text, stopped), "{stopped} in {text}");
+        assert!(!line(text, free), "{free} in {text}");
+    }
+}
+
+#[test]
+fn words_that_only_look_like_keys_make_no_legend() {
+    for text in ["Down payment", "Left over: 5", "Up to 10 boxes", "Right"] {
+        assert!(screen(&[(5, 4, text)]).keys(&table()).is_empty(), "{text}");
+    }
+}

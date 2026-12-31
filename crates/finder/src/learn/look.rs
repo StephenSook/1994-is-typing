@@ -240,34 +240,49 @@ impl Frame {
         left && (row + 1..self.rows).any(|r| (col.min(COLS - 1)..COLS).any(|c| new(r, c, &['┘', '╝', '╛', '╜'])))
     }
 
-    /// Keys that the screen itself names: `OK<F10>`, `F2-print`, `[F1]=Search`, `ESC-go to main menu`.
+    /// Keys that the screen itself names: `OK<F10>`, `F2-print`, `[F1]=Search`, `ESC-go to main menu`, `Delete <Enter>`.
+    /// When a line can be read in two ways, a dangerous word counts for the key in both.
     pub fn keys(&self, table: &Table) -> Vec<Shown> {
         let mut got: Vec<Shown> = Vec::new();
         for row in 0..self.rows {
             let line = self.letters(table, row);
-            for (at, len, key) in key_names(&line) {
+            let mut left_of = 0; // where the words in front of the next key can begin
+            let mut own = true; // do they belong to that key, and not to the one before it?
+            for KeyName { at, len, key, sure } in key_names(&line) {
                 let after: String = line[at + len..].iter().collect();
                 let before: String = line[..at].iter().collect();
                 let closed = after.trim_start_matches([' ', '>', ')', ']', '}']);
                 let mark = closed.starts_with(['-', '=', ':', '─']);
                 let left = before.trim_end();
                 let framed = left.ends_with(['<', '(', '[', '{']);
-                let near = left.trim_end_matches(['<', '(', '[', '{', ' ']);
+                let right = phrase(if mark { closed.trim_start_matches(['-', '=', ':', '─', ' ']) } else { closed });
+                let mut words: Vec<(String, bool)> = Vec::new(); // what the key can be called, and whether only a danger counts
                 // Word<F10> has its word on the left, with no space before the bracket. All others have it on the right.
-                let word = if framed && !mark && before.chars().rev().nth(1).is_some_and(char::is_alphanumeric) {
-                    near.rsplit([' ', '│', '║', '█', '▄']).next().unwrap_or_default().to_owned()
-                } else if mark {
-                    phrase(closed.trim_start_matches(['-', '=', ':', '─', ' ']))
-                } else if framed || at == 0 || line[at - 1] == ' ' {
-                    phrase(closed)
+                if framed && !mark && before.chars().rev().nth(1).is_some_and(char::is_alphanumeric) {
+                    let near = left.trim_end_matches(['<', '(', '[', '{', ' ']);
+                    words.push((near.rsplit([' ', '│', '║', '█', '▄']).next().unwrap_or_default().to_owned(), false));
                 } else {
-                    continue;
-                };
-                if word.chars().any(char::is_alphabetic) {
-                    let one = Shown { at: (row, at), role: words::role(&word), word, key };
+                    words.push((right.clone(), !(mark || framed || at == 0 || line[at - 1] == ' ')));
+                }
+                let (front, gap) = words_in_front(&line[left_of.min(at)..at]);
+                if !mark && own {
+                    let alone = framed && gap < 2 && !right.chars().any(char::is_alphabetic);
+                    words.push((front.clone(), !alone));
+                }
+                for (word, only_danger) in words {
+                    let danger = words::dangerous(&word) || words::dangerous_leaving(&word);
+                    if !word.chars().any(char::is_alphabetic) || ((only_danger || !sure) && !danger) {
+                        continue;
+                    }
+                    let one = Shown { at: (row, at), role: words::role(&word), word, key: key.clone() };
                     if !got.iter().any(|s| (&s.word, &s.key) == (&one.word, &one.key)) {
                         got.push(one);
                     }
+                }
+                // "Delete" is the name of a key too. Bare in front of another key it is a word, so the words go on.
+                if mark || framed || !words::dangerous(&line[at..at + len].iter().collect::<String>()) {
+                    own = framed && !mark && own && front.chars().any(char::is_alphabetic);
+                    left_of = at + len;
                 }
             }
         }
@@ -317,7 +332,7 @@ impl Frame {
         let danger = near || (window.is_none() && (0..self.rows).any(|y| words::dangerous(&self.line(table, y))));
 
         let turned = lines.iter().any(|(y, line)| {
-            let legend = !key_names(line).is_empty();
+            let legend = key_names(line).iter().any(|k| k.sure);
             pieces(line).into_iter().any(|(start, piece)| {
                 let beside = chosen.is_some_and(|(c, _)| *y == row && l + start != c);
                 (words::turned(&piece) && !words::only_answers(&piece)) || (words::leaving(&piece) && !legend && !beside)
@@ -683,53 +698,129 @@ fn name_in(cells: &[char]) -> Option<String> {
     last.chars().any(char::is_alphabetic).then(|| last.split_whitespace().collect::<Vec<_>>().join(" "))
 }
 
-/// The words up to a wide gap, a border or the next key.
+/// The words up to a wide gap, a border or the next key. Cut when they are long, but never so that a danger is lost.
 fn phrase(text: &str) -> String {
     let end = text.find("  ").unwrap_or(text.len());
-    text[..end]
-        .split(|c: char| border(c) || matches!(c, '<' | '[' | '(' | '>'))
-        .next()
-        .unwrap_or_default()
-        .trim()
-        .chars()
-        .take(24)
-        .collect()
+    let whole = text[..end].split(|c: char| border(c) || matches!(c, '<' | '[' | '(' | '>')).next().unwrap_or_default().trim();
+    let short: String = whole.chars().take(24).collect();
+    if words::dangerous(whole) && !words::dangerous(&short) { whole.to_owned() } else { short }
 }
 
+/// The words that end in front of a key, back to a wide gap or a border, and how many cells lie between them and the key.
+fn words_in_front(line: &[char]) -> (String, usize) {
+    let text: String = line.iter().collect();
+    let bare = text.trim_end().trim_end_matches(['<', '(', '[', '{']);
+    let words = bare.trim_end();
+    let gap = bare.chars().count() - words.chars().count();
+    let from = words.rfind("  ").map_or(0, |i| i + 2);
+    let last = words[from..].rsplit(|c: char| border(c) || matches!(c, '<' | '[' | '(' | '>' | ']' | ')')).next().unwrap_or_default();
+    (last.trim().to_owned(), gap)
+}
+
+/// Every key that our hands can send, on both sides. A key without a line here is a key whose danger nobody sees.
 const NAMES: &[(&str, &str)] = &[
     ("ENTER", "Enter"),
     ("INVIO", "Enter"),
     ("RETURN", "Enter"),
+    ("EINGABE", "Enter"),
     ("ESC", "Esc"),
+    ("ESCAPE", "Esc"),
     ("PGDN", "PageDown"),
+    ("PAGEDOWN", "PageDown"),
     ("PGUP", "PageUp"),
+    ("PAGEUP", "PageUp"),
     ("END", "End"),
     ("HOME", "Home"),
     ("INS", "Insert"),
     ("INSERT", "Insert"),
+    ("EINFG", "Insert"),
     ("DEL", "Delete"),
     ("DELETE", "Delete"),
     ("CANC", "Delete"),
+    ("SUPR", "Delete"),
+    ("ENTF", "Delete"),
+    ("BACKSPACE", "Backspace"),
+    ("BKSP", "Backspace"),
+    ("BKSPC", "Backspace"),
+    ("CTRLW", "CtrlW"),
+    ("CTRLEND", "CtrlEnd"),
+    ("CTRLENTER", "CtrlEnter"),
+    ("ALTX", "AltX"),
+    ("BACKTAB", "BackTab"),
 ];
+/// Two words, or a word and a letter: `Ctrl-End`, `Page Up`. They go before the single words.
+const PAIRS: &[(&str, &str, &str)] = &[
+    ("CTRL", "W", "CtrlW"),
+    ("CTRL", "END", "CtrlEnd"),
+    ("CTRL", "ENTER", "CtrlEnter"),
+    ("ALT", "X", "AltX"),
+    ("SHIFT", "TAB", "BackTab"),
+    ("BACK", "TAB", "BackTab"),
+    ("BACK", "SPACE", "Backspace"),
+    ("PAGE", "UP", "PageUp"),
+    ("PAGE", "DOWN", "PageDown"),
+    ("PG", "UP", "PageUp"),
+    ("PG", "DN", "PageDown"),
+];
+/// Words that say other things as well, "Down payment". They are keys only in brackets, or right before "=".
+/// Without that they count only beside a dangerous word.
+const WEAK: &[(&str, &str)] =
+    &[("TAB", "Tab"), ("BS", "Backspace"), ("UP", "Up"), ("DOWN", "Down"), ("LEFT", "Left"), ("RIGHT", "Right"), ("INTRO", "Enter")];
+const ARROWS: &[(char, &[&str])] =
+    &[('↑', &["Up"]), ('↓', &["Down"]), ('→', &["Right"]), ('←', &["Left", "Backspace"]), ('◄', &["Enter", "Left", "Backspace"])];
 
-/// Places where the line names a key: (column, letters, name of the key).
-fn key_names(line: &[char]) -> Vec<(usize, usize, String)> {
+/// A place where the line names a key.
+struct KeyName {
+    at: usize,
+    len: usize,
+    key: String,
+    /// False: the word can mean something else here.
+    sure: bool,
+}
+
+fn key_names(line: &[char]) -> Vec<KeyName> {
+    let mut words: Vec<(usize, String)> = Vec::new();
     let mut got = Vec::new();
     let mut i = 0;
     while i < line.len() {
-        if !line[i].is_ascii_alphanumeric() {
-            i += 1;
-            continue;
-        }
         let start = i;
         while i < line.len() && line[i].is_ascii_alphanumeric() {
             i += 1;
         }
-        let word: String = line[start..i].iter().collect::<String>().to_ascii_uppercase();
-        let function = word.strip_prefix('F').and_then(|n| n.parse::<u8>().ok()).filter(|n| (1..=12).contains(n)).map(|n| format!("F{n}"));
-        if let Some(key) = function.or_else(|| NAMES.iter().find(|(n, _)| *n == word).map(|(_, k)| (*k).to_owned())) {
-            got.push((start, i - start, key));
+        if i > start {
+            words.push((start, line[start..i].iter().collect::<String>().to_ascii_uppercase()));
+            continue;
+        }
+        for key in ARROWS.iter().filter(|(c, _)| *c == line[i]).flat_map(|(_, keys)| *keys) {
+            got.push(KeyName { at: i, len: 1, key: (*key).to_owned(), sure: false });
+        }
+        i += 1;
+    }
+    let mut n = 0;
+    while let Some((at, word)) = words.get(n) {
+        let (at, len) = (*at, word.len());
+        n += 1;
+        let next = words.get(n).filter(|(b, _)| *b == at + len + 1 && matches!(line[at + len], ' ' | '-' | '+'));
+        if let Some((b, second)) = next
+            && let Some((_, _, key)) = PAIRS.iter().find(|(x, y, _)| x == word && y == second)
+        {
+            got.push(KeyName { at, len: b + second.len() - at, key: (*key).to_owned(), sure: true });
+            n += 1;
+            continue;
+        }
+        let one = |key: &str, sure: bool| KeyName { at, len, key: key.to_owned(), sure };
+        if word == "W" && at > 0 && line[at - 1] == '^' {
+            got.push(KeyName { at: at - 1, len: 2, key: "CtrlW".to_owned(), sure: true });
+        } else if let Some(f) = word.strip_prefix('F').and_then(|f| f.parse::<u8>().ok()).filter(|f| (1..=12).contains(f)) {
+            got.push(one(&format!("F{f}"), true));
+        } else if let Some((_, key)) = NAMES.iter().find(|(name, _)| name == word) {
+            got.push(one(key, true));
+        } else if let Some((_, key)) = WEAK.iter().find(|(name, _)| name == word) {
+            let framed = at > 0 && matches!(line[at - 1], '<' | '(' | '[' | '{');
+            let equals = line[at + len..].iter().find(|c| !matches!(c, ' ' | '>' | ')' | ']' | '}')) == Some(&'=');
+            got.push(one(key, framed || equals));
         }
     }
+    got.sort_by_key(|k| k.at);
     got
 }

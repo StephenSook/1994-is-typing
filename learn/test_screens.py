@@ -368,6 +368,26 @@ class Letters(Case):
         self.assertEqual(p.letters(), "")
 
 
+class Keys(Case):
+    def test_every_key_of_our_hands_is_stopped_by_a_dangerous_word_beside_it(self):
+        self.assertGreater(len(hands.KEYS), 25)
+        shown = lambda k: {"BackTab": "Shift-Tab"}.get(k, k.replace("Ctrl", "Ctrl-").replace("Alt", "Alt-").replace("Page", "Page "))
+        program = Program([(3, 5, "Name:")])
+        c = self.copy(program)
+
+        def gate(key, line):
+            program.draw([(3, 5, "Name:"), (23, 4, line)])
+            c.still(0)
+            return c._gate({"key": key}, key)
+
+        for key in hands.KEYS:
+            name = shown(key)
+            for way in (f"{name}=Delete", f"<{name}> Delete", f"Delete <{name}>", f"Delete<{name}>"):
+                with self.assertRaises(one.Danger, msg=way):
+                    gate(key, way)
+            self.assertIsNone(gate(key, f"{name}=Search"), key)
+
+
 class NotTaken(Case):
     """The hands say when the program did not take a key. Such a key counts for nothing, and nobody sends it again."""
 
