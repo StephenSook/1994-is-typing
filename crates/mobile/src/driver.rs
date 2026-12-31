@@ -142,8 +142,6 @@ pub struct Session {
     answered: bool,
     pressed: bool,
     save_pressed: bool,
-    /// After the save, a screen was seen without the record.
-    gone: bool,
 }
 
 const ENTER: Key = Key::Key(NamedKey::Enter);
@@ -169,7 +167,6 @@ impl Session {
             answered: false,
             pressed: false,
             save_pressed: false,
-            gone: false,
         })
     }
 
@@ -285,9 +282,6 @@ impl Session {
     fn next(&mut self, screen: &Screen) -> Next {
         let lines = self.plan.lines(screen);
         let titled = self.plan.has_title(screen);
-        if self.save_pressed && !(titled && self.plan.all_there(screen)) {
-            self.gone = true;
-        }
         match self.phase.clone() {
             Phase::Path(0) if titled => Next::Stop(Why::FormAlreadyOpen, None, None),
             Phase::Path(i) => {
@@ -324,7 +318,8 @@ impl Session {
                 let then = if i + 1 == steps.len() { Phase::Open(0) } else { Phase::Leave(i + 1) };
                 self.step(steps, i, &lines, then, Rules::default())
             }
-            Phase::Open(0) if titled => Next::Wait(Why::UnknownScreen, None),
+            // The typed form must be gone, its title and its values. Else the read-back would only show what we typed.
+            Phase::Open(0) if titled || self.plan.all_there(screen) => Next::Wait(Why::UnknownScreen, None),
             Phase::Open(i) => {
                 let steps = &self.plan.map.open_row.keys;
                 let last = if self.plan.open_by.is_some() { Phase::AskForRow } else { Phase::ReadBack };
@@ -436,7 +431,7 @@ impl Session {
     }
 
     fn read_back(&self, screen: &Screen, lines: &[String], titled: bool) -> Next {
-        if titled && self.gone && self.plan.all_there(screen) {
+        if titled && self.plan.all_there(screen) {
             let fields = self
                 .plan
                 .boxes

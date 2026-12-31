@@ -263,18 +263,27 @@ fn another_value_in_the_book_is_no_read_back() {
 /// After the save the old form can still stand there, full of what this phone typed. That proves nothing.
 #[test]
 fn a_form_that_never_went_away_is_no_read_back() {
+    for hidden in [false, true] {
+        form_stays(hidden);
+    }
+}
+
+fn form_stays(hidden: bool) {
     let mut m = map();
     m.open_row =
         serde_json::from_value(serde_json::json!({"by": "last", "keys": [{"press": {"key": "F5"}, "waitFor": "Clientes"}]})).unwrap();
     let mut s = Session::start(m, job(&values()), Mode::OldPc, walk()).unwrap();
     let mut old = Program::new();
     until(&mut s, &mut old, |old| !old.book.is_empty());
-    let form = old.screen();
+    // The question is answered and goes. The form stays, and a window can even hide its title.
+    let last = s.see(Look::Clear(&old.screen()));
+    assert_eq!(last, Action::Wait);
+    let form = with_words(&old.screen(), 23, 13, &" ".repeat(60));
+    let form = if hidden { with_words(&form, 6, 20, &" ".repeat(40)) } else { form };
     let mut end = Action::Wait;
     for _ in 0..3 * PATIENCE {
         end = s.see(Look::Clear(&form));
-        assert!(!matches!(end, Action::ReadBack { .. }));
-        // Whatever it presses, the screen stays.
+        assert!(matches!(end, Action::Wait | Action::NeedsPerson(_)), "{end:?}");
     }
     assert!(matches!(end, Action::NeedsPerson(Stop { save_was_pressed: true, .. })), "{end:?}");
 }
@@ -494,4 +503,34 @@ fn a_danger_word_in_a_box_stops_too() {
     assert_eq!((stop.why, stop.save_was_pressed, old.book.len()), (Why::DangerKey, false, 0));
     // The words of the stop come from the program, not from the person.
     assert!(!stop.says.unwrap().contains("LTDA"));
+}
+
+/// Between two keys of the ending the form must still be there, with its title and every box.
+#[test]
+fn the_ending_needs_the_form() {
+    for (damage, why) in [(None, None), (Some((6, 27)), Some(Why::NotTheForm)), (Some((9, 23)), Some(Why::WrongPlace))] {
+        let mut m = map();
+        m.end_keys.push(KeyStep { press: enter(), wait_for: Some("Gravando".into()) });
+        let mut s = Session::start(m, job(&values()), Mode::OldPc, walk()).unwrap();
+        let mut old = Program::new();
+        until(&mut s, &mut old, |old| old.at == At::IsRight);
+        let asks = old.screen();
+        assert_eq!(key(&settled(&mut s, &asks)), Some(Key::Text("S".into())));
+        let mut screen = with_words(&asks, 23, 13, &format!("{:<60}", "Gravando"));
+        if let Some((row, col)) = damage {
+            screen = with_words(&screen, row, col, "#");
+        }
+        match (settled_end(&mut s, &screen), why) {
+            (Action::Press(key), None) => assert_eq!(key.key(), &enter()),
+            (Action::NeedsPerson(stop), Some(why)) => assert_eq!((stop.why, stop.save_was_pressed), (why, true)),
+            other => panic!("{other:?}"),
+        }
+    }
+}
+
+#[test]
+fn a_record_that_opens_without_a_key_does_not_start() {
+    let mut m = map();
+    m.open_row.keys.clear();
+    assert!(matches!(Session::start(m, job(&values()), Mode::OldPc, walk()).err(), Some(Refused::Map(_))));
 }

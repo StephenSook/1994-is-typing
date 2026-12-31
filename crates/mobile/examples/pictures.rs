@@ -29,7 +29,7 @@ fn main() {
         std::fs::write(folder.join(name), photo.pixels).unwrap();
     };
     let mut old = Program::new();
-    // A lamp in the glass, over the menu.
+    // A lamp in the glass, over the middle of the menu.
     write("glare.grey", Camera { glare: Some(255), ..Default::default() }, &old);
     let mut session = Session::start(map(), job(&values()), Mode::OldPc, walk()).unwrap();
     let mut steps = Vec::new();

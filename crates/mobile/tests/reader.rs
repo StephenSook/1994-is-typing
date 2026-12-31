@@ -52,6 +52,13 @@ fn sccv() -> Session {
     .unwrap()
 }
 
+fn key(press: Press) -> contract::Key {
+    match press {
+        Press::Text { text } => contract::Key::Text(text),
+        Press::Named { key } => contract::Key::Key(serde_json::from_value(key.into()).unwrap()),
+    }
+}
+
 fn photo(old: &Program, seed: u32) -> GrayImage {
     let (bytes, attrs) = old.page();
     let p = Page { name: String::new(), rows: Rows::R25, table: program::table(), bytes, attrs };
@@ -71,10 +78,7 @@ fn one_job_with_only_pictures_in_between() {
         match session.see(seen).unwrap() {
             Action::Send { press } => {
                 keys += 1;
-                old.press(&match press {
-                    Press::Text { text } => contract::Key::Text(text),
-                    Press::Named { key } => contract::Key::Key(serde_json::from_value(key.into()).unwrap()),
-                });
+                old.press(&key(press));
                 eye.start_again().unwrap();
                 shots = (0..3).map(|seed| photo(&old, seed)).collect();
             }
@@ -92,16 +96,34 @@ fn one_job_with_only_pictures_in_between() {
 /// Without `start_again` the screens are from before the key. The session must not take them.
 #[test]
 fn a_screen_from_before_the_key_is_not_used() {
-    let (eye, session, old) = (reader(program::table()), sccv(), Program::new());
+    let (eye, session, mut old) = (reader(program::table()), sccv(), Program::new());
+    // Until the Enter after the name. Nobody can see that one work, so the picture may stay the same.
+    let mut taken = 1_000;
+    while old.keys.len() < 6 {
+        taken += 1;
+        if let Action::Send { press } = session.see(eye.look(grey(&photo(&old, taken as u32 % 3)), taken).unwrap()).unwrap() {
+            old.press(&key(press));
+            if old.keys.len() < 6 {
+                eye.start_again().unwrap();
+            }
+        }
+    }
+    assert_eq!(old.keys.last(), Some(&contract::Key::Key(contract::NamedKey::Enter)));
     let mut sent = 0;
-    for taken in 0..60 {
+    for taken in 2_000..2_060 {
         let seen = eye.look(grey(&photo(&old, taken as u32 % 3)), taken).unwrap();
         match session.see(seen).unwrap() {
             Action::Send { .. } => sent += 1,
             other => assert_eq!(other, Action::Wait),
         }
     }
-    assert_eq!(sent, 1);
+    assert_eq!(sent, 0);
+    eye.start_again().unwrap();
+    let next = (3_000..3_020).find_map(|taken| match session.see(eye.look(grey(&photo(&old, 1)), taken).unwrap()).unwrap() {
+        Action::Send { press } => Some(key(press)),
+        _ => None,
+    });
+    assert_eq!(next, Some(contract::Key::Text(values()["address"].clone())));
 }
 
 fn chart(table: Table) -> (Page, Vec<u8>) {
@@ -184,4 +206,18 @@ fn the_same_picture_twice_is_one_look() {
     }
     assert!(matches!(eye.look(grey(&shot), 8), Ok(Seen::NotSure { doubt: Doubt::Counting, .. })));
     assert!(matches!(eye.look(grey(&shot), 9), Ok(Seen::Clear { .. })));
+}
+
+/// A lamp in the glass, over the middle. They are listed, and no key goes out.
+#[test]
+fn glare_gives_no_key() {
+    let (eye, session, old) = (reader(program::table()), sccv(), Program::new());
+    let (bytes, attrs) = old.page();
+    let p = Page { name: String::new(), rows: Rows::R25, table: program::table(), bytes, attrs };
+    for taken in 0..8 {
+        let seen = eye.look(grey(&Camera { glare: Some(255), ..Default::default() }.shoot(&p)), taken).unwrap();
+        let Seen::NotSure { doubt: Doubt::Cells, cells } = &seen else { panic!("glare was read") };
+        assert!(cells.contains(&Place { row: 12, col: 41 }) && cells.len() < 200);
+        assert_eq!(session.see(seen), Ok(Action::Unsure));
+    }
 }
