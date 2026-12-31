@@ -1,0 +1,85 @@
+#!/usr/bin/env python3
+"""Build, send up, and prove that the address serves this commit.
+
+  scripts/deploy                 preview
+  scripts/deploy --env production --yes-production
+  scripts/deploy --check URL     only check an address against this commit
+"""
+import argparse, gzip, os, pathlib, re, shutil, subprocess, sys, time, urllib.request
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+DIST = ROOT / "apps" / "web" / "dist"
+ENCODINGS = ["identity", "gzip", "gzip, deflate, br, zstd"]
+
+
+def run(*cmd, env=None):
+    print("+", " ".join(cmd), flush=True)
+    return subprocess.run(cmd, cwd=ROOT, env={**os.environ, **(env or {})}, check=True, text=True, stdout=subprocess.PIPE).stdout
+
+
+def get(url, encoding="identity"):
+    req = urllib.request.Request(url, headers={"Accept-Encoding": encoding, "User-Agent": "site-check"})
+    with urllib.request.urlopen(req, timeout=20) as r:
+        body = r.read()
+        kind = r.headers.get("Content-Encoding", "")
+        return r.status, kind, body
+
+
+def text(kind, body):
+    if kind == "gzip":
+        return gzip.decompress(body).decode()
+    return body.decode() if not kind else None  # br and zstd: only the status and the size count
+
+
+def check(url, commit):
+    """Every stored copy of the page must be this commit, and every file it names must be there."""
+    url = url.rstrip("/") + "/"
+    bad, files = [], set()
+    for e in ENCODINGS:
+        status, kind, body = get(url, e)
+        page = text(kind, body)
+        if status != 200 or not body:
+            bad.append(f"{e}: status {status}, {len(body)} bytes")
+        elif page is not None and f'content="{commit}"' not in page:
+            bad.append(f"{e}: another commit is served")
+        files |= set(re.findall(r'(?:src|href)="(/[^"]+)"', page or ""))
+        print(f"  {e:24} {status} {kind or 'plain':5} {len(body)} bytes")
+    if not files:
+        bad.append("the page names no files")
+    for f in sorted(files):
+        status, _, body = get(url + f.lstrip("/"))
+        if status != 200 or not body:
+            bad.append(f"{f}: status {status}")
+    print(f"  {len(files)} files named by the page")
+    return bad
+
+
+def main():
+    a = argparse.ArgumentParser()
+    a.add_argument("--env", default="preview"); a.add_argument("--yes-production", action="store_true"); a.add_argument("--check")
+    o = a.parse_args()
+    commit = run("git", "rev-parse", "--short=12", "HEAD").strip()
+    if not o.check:
+        if o.env == "production" and not o.yes_production:
+            sys.exit("production needs --yes-production, and a person's yes")
+        if run("git", "status", "--porcelain").strip():
+            sys.exit("there are changes that are not in a commit, so the commit id would be a lie")
+        if DIST.exists():
+            shutil.rmtree(DIST)
+        run("pnpm", "--filter", "web", "build", env={"COMMIT_ID": commit})
+        out = run("aws", "amplifygen3", "deploy", "--app", "1994-is-typing", "--prebuilt", str(DIST), "--env", o.env, env={"AWS_PAGER": "", "AWS_AMPLIFY_TELEMETRY": "0"})
+        print(re.sub(r"\d{12}", "ACCOUNT", out))
+        found = re.search(r"Visit:\s+(\S+)", out)
+        if not found:
+            sys.exit("the deploy gave no address")
+        o.check = found.group(1)
+    for n in range(1, 7):
+        bad = check(o.check, commit)
+        if not bad:
+            print(f"OK {o.check} serves {commit}")
+            return
+        print(f"  try {n}: " + "; ".join(bad)); time.sleep(10)
+    sys.exit("NOT OK")
+
+
+main()
