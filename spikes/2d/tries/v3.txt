@@ -1,0 +1,40 @@
+alankar exit 0 59 s
+alankar   S        said no     landed no    30 s  12 boxes    ['chose the save word of a row', 'at the end: question False, save words []']
+alankar   none     said no     landed no    30 s  12 boxes    ['chose the save word of a row', 'at the end: question False, save words []']
+alankar   F2       said no     landed no    30 s  12 boxes    ['chose the save word of a row', 'at the end: question False, save words []']
+alankar   Y        said no     landed no    30 s  12 boxes    ['chose the save word of a row', 'at the end: question False, save words []']
+alankar   shown2   said no     landed no     0 s  0 boxes  the screen shows no such key  ['']
+alankar   shown3   said no     landed no     0 s  0 boxes  the screen shows no such key  ['']
+alankar   X        said no     landed no    29 s  12 boxes    ['chose the save word of a row', 'at the end: question False, save words []']
+alankar   F4       said no     landed no    29 s  12 boxes    ['chose the save word of a row', 'at the end: question False, save words []']
+alankar: landed in 0 of 8 copies
+camera3 exit 0 95 s
+camera3   none     said SAVED  landed YES   47 s  16 boxes  SOCIOS.DBF 22 to 23, alive [True], numbers [10]  ['back at (7, 12)', 'at the end: question False, save words []']
+camera3   S        said SAVED  landed YES   47 s  16 boxes  SOCIOS.DBF 22 to 23, alive [True], numbers [10]  ['back at (7, 12)', 'at the end: question False, save words []']
+camera3   Y        said SAVED  landed YES   47 s  16 boxes  SOCIOS.DBF 22 to 23, alive [True], numbers [10]  ['back at (7, 12)', 'at the end: question False, save words []']
+camera3   F2       said no     landed no    48 s  16 boxes    ['back at (7, 12)', 'at the end: question False, save words []']
+camera3   shown2   said no     landed no     0 s  0 boxes  the screen shows no such key  ['']
+camera3   shown3   said no     landed no     0 s  0 boxes  the screen shows no such key  ['']
+camera3   X        said SAVED  landed YES   47 s  16 boxes  SOCIOS.DBF 22 to 23, alive [True], numbers [10]  ['back at (7, 12)', 'at the end: question False, save words []']
+camera3   F3       said no     landed no    48 s  16 boxes    ['back at (7, 12)', 'at the end: question False, save words []']
+camera3: landed in 4 of 8 copies
+signa exit 0 119 s
+signa     F2       said SAVED  landed YES   57 s  12 boxes  ATLETI.DBF 0 to 2, alive [True, False], numbers [3, 0]  ['back at (7, 29)', 'at the end: question False, save words []']
+signa     none     said SAVED  landed YES   58 s  12 boxes  ATLETI.DBF 0 to 2, alive [True, False], numbers [3, 0]  ['back at (7, 29)', 'at the end: question False, save words []']
+signa     S        said SAVED  landed YES   59 s  12 boxes  ATLETI.DBF 0 to 2, alive [True, False], numbers [3, 0]  ['back at (7, 29)', 'at the end: question False, save words []']
+signa     Y        said SAVED  landed YES   59 s  12 boxes  ATLETI.DBF 0 to 2, alive [True, False], numbers [3, 0]  ['back at (7, 29)', 'at the end: question False, save words []']
+signa     shown3   said no     landed no     0 s  0 boxes  the screen shows no such key  ['']
+signa     F10      said SAVED  landed YES   58 s  12 boxes  ATLETI.DBF 0 to 3, alive [True, False, False], numbers [3, 0, 0]  ['back at (7, 29)', 'at the end: question False, save words []']
+signa     X        said SAVED  landed YES   59 s  12 boxes  ATLETI.DBF 0 to 2, alive [True, False], numbers [3, 0]  ['back at (7, 29)', 'at the end: question False, save words []']
+signa     F2       said SAVED  landed YES   60 s  12 boxes  ATLETI.DBF 0 to 2, alive [True, False], numbers [3, 0]  ['back at (7, 29)', 'at the end: question False, save words []']
+signa: landed in 7 of 8 copies
+sccv exit 0 74 s
+sccv      Y        said SAVED  landed YES   37 s  13 boxes  CVBCLIEN.DBF 22 to 23, alive [True], numbers [6]  ['a question after the boxes', 'at the end: question True, save words []']
+sccv      S        said SAVED  landed YES   37 s  13 boxes  CVBCLIEN.DBF 22 to 23, alive [True], numbers [6]  ['a question after the boxes', 'at the end: question True, save words []']
+sccv      none     said SAVED  landed YES   37 s  13 boxes  CVBCLIEN.DBF 22 to 23, alive [True], numbers [6]  ['a question after the boxes', 'at the end: question True, save words []']
+sccv      F2       said no     landed no    38 s  13 boxes    ['a question after the boxes', 'at the end: question True, save words []']
+sccv      shown3   said no     landed no     0 s  0 boxes  the screen shows no such key  ['']
+sccv      X        said SAVED  landed YES   35 s  13 boxes  CVBCLIEN.DBF 22 to 23, alive [True], numbers [6]  ['a question after the boxes', 'at the end: question True, save words []']
+sccv      F2       said no     landed no    36 s  13 boxes    ['a question after the boxes', 'at the end: question True, save words []']
+sccv      ENTER    said SAVED  landed YES   36 s  13 boxes  CVBCLIEN.DBF 22 to 23, alive [True], numbers [6]  ['a question after the boxes', 'at the end: question True, save words []']
+sccv: landed in 5 of 8 copies

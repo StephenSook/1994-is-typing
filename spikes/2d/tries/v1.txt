@@ -1,0 +1,40 @@
+alankar exit 0 142 s
+alankar   none     said no     landed no    71 s  0 boxes    ['▓║  Client Code at (6, 18) takes nothing']
+alankar   Y        said no     landed no    71 s  0 boxes    ['▓║  Client Code at (6, 18) takes nothing']
+alankar   F2       said no     landed no    72 s  0 boxes    ['▓║  Client Code at (6, 18) takes nothing']
+alankar   S        said no     landed no    72 s  0 boxes    ['▓║  Client Code at (6, 18) takes nothing']
+alankar   shown2   said no     landed no     0 s  0 boxes  the screen shows no such key  ['']
+alankar   shown3   said no     landed no     0 s  0 boxes  the screen shows no such key  ['']
+alankar   X        said no     landed no    71 s  0 boxes    ['▓║  Client Code at (6, 18) takes nothing']
+alankar   F4       said no     landed no    71 s  0 boxes    ['▓║  Client Code at (6, 18) takes nothing']
+alankar: landed in 0 of 8 copies
+sccv exit 0 66 s
+sccv      Y        said no     landed no    33 s  18 boxes    ['back at (17, 22)', 'words of the screen, taken out']
+sccv      S        said no     landed no    33 s  18 boxes    ['back at (17, 22)', 'words of the screen, taken out']
+sccv      F2       said no     landed no    34 s  18 boxes    ['back at (17, 22)', 'words of the screen, taken out']
+sccv      none     said no     landed no    34 s  18 boxes    ['back at (17, 22)', 'words of the screen, taken out']
+sccv      shown3   said no     landed no     0 s  0 boxes  the screen shows no such key  ['']
+sccv      X        said no     landed no    32 s  18 boxes    ['back at (17, 22)', 'words of the screen, taken out']
+sccv      F2       said no     landed no    32 s  18 boxes    ['back at (17, 22)', 'words of the screen, taken out']
+sccv      ENTER    said no     landed no    32 s  18 boxes    ['back at (17, 22)', 'words of the screen, taken out']
+sccv: landed in 0 of 8 copies
+camera3 exit 0 178 s
+camera3   F2       said no     landed no    89 s  13 boxes    ['C.P.F.: 834.935 at (13, 24) takes nothing', 'words of the screen, taken out']
+camera3   S        said no     landed no    89 s  13 boxes    ['C.P.F.: 834.935 at (13, 24) takes nothing', 'words of the screen, taken out']
+camera3   Y        said no     landed no    90 s  13 boxes    ['C.P.F.: 834.935 at (13, 24) takes nothing', 'words of the screen, taken out']
+camera3   none     said no     landed no    90 s  13 boxes    ['C.P.F.: 834.935 at (13, 24) takes nothing', 'words of the screen, taken out']
+camera3   shown2   said no     landed no     0 s  0 boxes  the screen shows no such key  ['']
+camera3   shown3   said no     landed no     0 s  0 boxes  the screen shows no such key  ['']
+camera3   F3       said no     landed no    88 s  13 boxes    ['C.P.F.: 834.935 at (13, 24) takes nothing', 'words of the screen, taken out']
+camera3   X        said no     landed no    88 s  13 boxes    ['C.P.F.: 834.935 at (13, 24) takes nothing', 'words of the screen, taken out']
+camera3: landed in 0 of 8 copies
+signa exit 0 110 s
+signa     S        said SAVED  landed YES   54 s  12 boxes  ATLETI.DBF 0 to 2, alive [True, False], numbers [3, 0]  ['back at (7, 29)', 'words of the screen, taken out']
+signa     F2       said SAVED  landed YES   54 s  12 boxes  ATLETI.DBF 0 to 2, alive [True, False], numbers [3, 0]  ['back at (7, 29)', 'words of the screen, taken out']
+signa     none     said SAVED  landed YES   55 s  12 boxes  ATLETI.DBF 0 to 2, alive [True, False], numbers [3, 0]  ['back at (7, 29)', 'words of the screen, taken out']
+signa     Y        said SAVED  landed YES   55 s  12 boxes  ATLETI.DBF 0 to 2, alive [True, False], numbers [3, 0]  ['back at (7, 29)', 'words of the screen, taken out']
+signa     shown3   said no     landed no     0 s  0 boxes  the screen shows no such key  ['']
+signa     X        said SAVED  landed YES   53 s  12 boxes  ATLETI.DBF 0 to 2, alive [True, False], numbers [3, 0]  ['back at (7, 29)', 'words of the screen, taken out']
+signa     F10      said SAVED  landed YES   54 s  12 boxes  ATLETI.DBF 0 to 3, alive [True, False, False], numbers [3, 0, 0]  ['back at (7, 29)', 'words of the screen, taken out']
+signa     F2       said SAVED  landed YES   54 s  12 boxes  ATLETI.DBF 0 to 2, alive [True, False], numbers [3, 0]  ['back at (7, 29)', 'words of the screen, taken out']
+signa: landed in 7 of 8 copies
