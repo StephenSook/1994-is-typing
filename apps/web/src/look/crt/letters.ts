@@ -9,7 +9,8 @@ interface Letters {
   own: string;
   missing: string;
   low: string;
-  tables: Record<string, { high: string; sha: string }>;
+  /** other: the few plain bytes that mean another letter in this table. */
+  tables: Record<string, { high: string; sha: string; other?: Record<string, string> }>;
 }
 export const LETTERS: Letters = data;
 export const TABLE_NAMES = Object.keys(LETTERS.tables);
@@ -34,7 +35,7 @@ export function letterTable(name: string): LetterTable {
   const found = Object.hasOwn(LETTERS.tables, name) ? LETTERS.tables[name] : undefined;
   const letters = Array.from({ length: 256 }, (_, b) => {
     if (b < 32) return LETTERS.low[b];
-    if (b < 127) return String.fromCharCode(b);
+    if (b < 127) return found?.other?.[b] ?? String.fromCharCode(b);
     if (b === 127) return '\u2302';
     const c = found?.high[b - 128];
     return c === NONE ? undefined : c;

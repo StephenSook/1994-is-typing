@@ -69,7 +69,7 @@ describe('our pixels are the font\'s own pixels', () => {
     // no mixed colour: only what the program asked for
     for (const c of got.colours) expect(COLOURS).toContain(c);
   });
-  it.each([1, 1.5, 2, 3])('every byte of all 19 tables at pixel ratio %s', (dpr) => {
+  it.each([1, 1.5, 2, 3])('every byte of all 24 tables at pixel ratio %s', (dpr) => {
     for (const table of TABLE_NAMES) {
       const known = letterTable(table).letters.map((c, b) => (c !== undefined && !LETTERS.missing.includes(c) ? b : 32));
       const cells = Uint8Array.from({ length: 320 }, (_, i) => known[i % 256]!);

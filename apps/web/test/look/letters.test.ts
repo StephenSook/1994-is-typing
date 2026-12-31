@@ -19,14 +19,14 @@ function rustTables(): Map<string, (string | null)[]> {
 describe('letter tables', () => {
   const rust = rustTables();
 
-  it('holds the same 19 tables as the Rust side, letter for letter', () => {
-    expect(rust.size).toBe(19);
+  it('holds the same 24 tables as the Rust side, letter for letter', () => {
+    expect(rust.size).toBe(24);
     expect([...TABLE_NAMES].sort()).toEqual([...rust.keys()].sort());
     for (const [name, high] of rust) {
       const t = letterTable(name);
       expect(t.known, name).toBe(true);
       for (let b = 128; b < 256; b++) expect(t.letters[b] ?? null, `${name} byte ${b}`).toBe(high[b - 128]);
-      for (let b = 32; b < 127; b++) expect(t.letters[b]).toBe(String.fromCharCode(b));
+      for (let b = 32; b < 127; b++) expect(t.letters[b]).toBe(b === 0x25 && name.startsWith('cp864') ? '\u066a' : String.fromCharCode(b));
     }
   });
   it('each table has the hash the Rust side makes, all 256 places', () => {
@@ -56,16 +56,16 @@ describe('letter tables', () => {
 });
 
 describe('every letter has a picture or is on the missing list', () => {
-  it('in all 19 tables', () => {
+  it('in all 24 tables', () => {
     const lacking = new Set<string>();
     for (const name of TABLE_NAMES) {
       const t = letterTable(name);
       for (let b = 0; b < 256; b++) if (t.letters[b] !== undefined && t.glyphs[b] === 0) lacking.add(t.letters[b]!);
     }
     expect([...lacking].sort()).toEqual([...LETTERS.missing].sort());
-    // only the joined Arabic letters of one table are missing
-    expect(TABLE_NAMES.filter((n) => missingLetters(n).length > 0)).toEqual(['cp864']);
-    expect(missingLetters('cp864')).toHaveLength(87);
+    // only the Arabic letters are missing
+    expect(TABLE_NAMES.filter((n) => missingLetters(n).length > 0)).toEqual(['cp864', 'cp864-dosbox']);
+    expect(LETTERS.missing).toMatch(/^[\u0600-\u06ff\ufe70-\ufeff]{94}$/);
   });
   it('a missing letter is really in no font file, and our own letters are not in Spleen', () => {
     const rows = fontRows(8, 16);

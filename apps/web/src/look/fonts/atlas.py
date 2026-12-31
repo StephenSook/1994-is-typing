@@ -56,15 +56,22 @@ def tables():
     low = re.search(r"const LOW: \[char; 32\] = \[(.*?)\];", (RUST / "lib.rs").read_text(encoding="utf-8"), re.S)
     low = "".join(re.findall(r"'(.)'", low.group(1)))
     assert len(low) == 32
+    # a few tables have another letter at a plain byte, such as the percent sign of cp864
+    other = {}
+    for name, byte, code in re.findall(r'\("([a-z0-9-]+)", 0x([0-9a-f]{2})\) => \'\\u\{([0-9a-f]+)\}\'', src):
+        other.setdefault(name, {})[int(byte, 16)] = chr(int(code, 16))
+    assert len(re.findall(r"\) => ", src)) == sum(map(len, other.values())), "a rule in printable() that this script cannot read"
     out = {}
     for name, body in re.findall(r'\("([a-z0-9-]+)", \[(.*?)\]\)', src, re.S):
         high = [chr(int(m, 16)) if m else NONE for m in re.findall(r"Some\('\\u\{([0-9a-f]+)\}'\)|None", body)]
         assert len(high) == 128, name
         sha = hashlib.sha256()
         for byte in range(256):
-            c = chr(byte) if 32 <= byte < 127 else high[byte - 128] if byte > 127 else NONE
+            c = other.get(name, {}).get(byte, chr(byte)) if 32 <= byte < 127 else high[byte - 128] if byte > 127 else NONE
             sha.update(struct.pack("<I", 0 if c == NONE else ord(c)))
         out[name] = {"high": "".join(high), "sha": sha.hexdigest()}
+        if name in other:
+            out[name]["other"] = other[name]
     return low, out
 
 
@@ -105,7 +112,7 @@ def empty_box(w, h):
 
 def build():
     low, named = tables()
-    needed = sorted(set(low + "⌂" + "".join(map(chr, range(32, 127))) + "".join(t["high"] for t in named.values())) - {NONE})
+    needed = sorted(set(low + "⌂" + "".join(map(chr, range(32, 127))) + "".join(t["high"] + "".join(t.get("other", {}).values()) for t in named.values())) - {NONE})
     files, have = {}, None
     for w, h in SIZES:
         font, drawn = spleen(w, h), own(w, h)
