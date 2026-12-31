@@ -108,7 +108,7 @@ fun Answer(now: Now, entry: Mine, told: Told, fields: List<Field>, scrolls: Bool
             if (say == Say.Refused) job?.reason?.takeIf { !CODE.matches(it) }?.let { reason ->
                 Box(Modifier.background(Color.Black).padding(horizontal = 12.dp, vertical = 9.dp)) { PixelText(reason, Color.White, cell = if (reason.length > 22) 8 else 12) }
             }
-            if (say == Say.Saved) job?.receipt?.let { Proof(it, fields) }
+            if (say == Say.Saved) job?.receipt?.let { Proof(it, entry) }
             if (say == Say.Unsure && entry.noted != null) Say(words.t(R.string.noted), Type.label)
             phone.trouble?.let { Say(words.t(if (it == Trouble.Full) R.string.phoneFull else R.string.didNotWork), Type.label, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, look.stop) }
             Next(now, entry, told, onGo)
@@ -282,9 +282,12 @@ fun NoteLine(now: Now, form: Form) {
 
 /** The four checks, and each box three times: sent, on the old screen, in the file. Closed until somebody wants to know. */
 @Composable
-private fun Proof(r: ReceiptView, fields: List<Field>) {
+private fun Proof(r: ReceiptView, entry: Mine) {
     val look = LocalLook.current
     val words = LocalWords.current
+    val form = LocalParts.current.form
+    // Also the boxes that nobody was asked for.
+    val fields = remember(words) { words.inWords(form).fields }
     var open by rememberSaveable { mutableStateOf(false) }
     QuietButton(words.t(if (open) R.string.buttonHide else R.string.buttonChecks), Modifier.padding(start = 0.dp), mark = if (open) Marks.up else Marks.down) { open = !open }
     if (!open) return
@@ -303,7 +306,8 @@ private fun Proof(r: ReceiptView, fields: List<Field>) {
     Say(words.t(R.string.boxesMatch, r.fields.count { (it.notSeenOnScreen == true || shownRight(it)) && foundRight(it) }, r.fields.size), Type.button)
     for (b in r.fields) Column(Modifier.fillMaxWidth().background(look.paper, androidx.compose.foundation.shape.RoundedCornerShape(10.dp)).padding(14.dp), Arrangement.spacedBy(8.dp)) {
         Say(fields.find { it.key == b.key }?.label ?: b.key, Type.button)
-        Fact(words.t(R.string.sent), null) { Say(b.asked.orEmpty(), Type.value) }
+        // The machine finds the customer number itself, so this phone never sent it.
+        if (b.key in entry.send) Fact(words.t(R.string.sent), null) { Say(b.asked.orEmpty(), Type.value) }
         Fact(words.t(R.string.shown), b.notSeenOnScreen == true || shownRight(b)) { Box(Modifier.background(Color.Black).padding(horizontal = 8.dp, vertical = 5.dp)) { PixelText(b.shown.orEmpty().ifEmpty { " " }, Color.White, cell = 8) } }
         Fact(words.t(R.string.found), foundRight(b)) { Say(b.found.orEmpty(), Type.value) }
     }
@@ -330,7 +334,8 @@ private fun Undo(id: String) {
     val preview = asked
     if (preview == null) return QuietButton(words.t(R.string.buttonUndo), enabled = !soon) { ask { asked = phone.previewUndo(id) } }
     Say(words.t(R.string.undoAsk), Type.button)
-    for (row in preview.gone) Say((row.after ?: row.before).orEmpty().values.filter { it.isNotEmpty() }.take(2).joinToString(", ") { isolate(it) }, Type.value)
+    // What a person knows it by, in the order of the form. A row of another file has other boxes.
+    for (row in preview.gone) (row.after ?: row.before).orEmpty().let { all -> Say(phone.fields.mapNotNull { all[it.key] }.ifEmpty { all.values }.filter { it.isNotEmpty() }.take(2).joinToString(", ") { isolate(it) }, Type.value) }
     if (preview.laterJobs > 0) Say(words.n(R.plurals.undoLater, preview.laterJobs.toLong()), Type.label)
     Pair { side ->
         SecondButton(words.t(R.string.buttonKeep), side, !soon) { asked = null }

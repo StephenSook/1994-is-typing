@@ -24,6 +24,7 @@ import typing1994.logic.Reader
 import typing1994.logic.Same
 import typing1994.logic.checkAll
 import typing1994.logic.fieldsFor
+import typing1994.logic.missing
 import typing1994.logic.paste
 import typing1994.logic.ready
 
@@ -71,18 +72,25 @@ class PhoneModel(private val parts: Parts) {
     }
 
     /** True when an entry went out. */
-    fun save(reader: Reader): Boolean = when (val next = ready(draft, parts.form, fields, checkAll(draft, parts.form, fields, reader), numbers.save())) {
-        is Go -> { post(next.entry); true }
+    fun save(reader: Reader): Boolean = when (val next = ready(draft, parts.form, fields, checkAll(draft, parts.form, fields, reader), numbers.save(), parts.program.fixed)) {
+        is Go -> post(next.entry)
         is Fix -> { ask = Ask(key = next.key, n = ask.n + 1); false }
         Same -> { ask = Ask(same = true, n = ask.n + 1); false }
     }
 
-    private fun post(entry: Mine) {
+    /** False when a box that the old program needs is empty. Then the entry stands in the form again, with that box asking. */
+    private fun post(entry: Mine, again: Boolean = false): Boolean {
+        missing(entry, parts.form, parts.program)?.let { key ->
+            if (again) changeIt(entry)
+            ask = Ask(key = key, n = ask.n + 1)
+            return false
+        }
         val kept = line.post(entry)
         trouble = if (kept) null else Trouble.Full
         unused = null
         shown = entry.id
         if (kept) parts.sent(entry.id)
+        return true
     }
 
     private fun fresh(next: DraftEntry = DraftEntry()) {
@@ -112,7 +120,7 @@ class PhoneModel(private val parts: Parts) {
         }
     }
 
-    fun tryAgain(entry: Mine) { numbers.start(); post(entry.copy(id = numbers.save(), noted = null)) }
+    fun tryAgain(entry: Mine) { numbers.start(); post(entry.copy(id = numbers.save(), noted = null), again = true) }
     fun keepMine(entry: Mine) { launch { l -> shown = l.keepMine(entry) } }
     fun note(entry: Mine, noted: String) = line.note(entry, noted)
     suspend fun previewUndo(id: String): UndoPreview? = run { it.previewUndo(id) }

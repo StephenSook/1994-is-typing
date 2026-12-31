@@ -190,7 +190,7 @@ private fun OpenForm(form: Form, fields: List<Field>, onGo: (Page) -> Unit, onSe
     val rest = fields - first.toSet()
     val more = open || draft.row != null || rest.any { f -> phone.ask.key == f.key || f.key in draft.unsure || !draft.values[f.key].isNullOrEmpty() && checks[f.key]?.problems?.isNotEmpty() == true }
     val filled = if (more) 0 else rest.count { !draft.values[it.key].isNullOrEmpty() }
-    val seen = if (more) fields else first
+    val seen = if (more) first + rest else first
     for (f in seen) {
         val checked = checks[f.key]
         val issue = checked?.problems?.firstOrNull()
@@ -294,7 +294,7 @@ private fun InputRow(
 
     var focused by remember { mutableStateOf(false) }
     val writes = choices == null || choices.size > 3
-    val under = problem != null || f.hint != null || other != null && f.kind == FieldKind.Date
+    val under = problem != null || f.hint != null && focused || other != null && f.kind == FieldKind.Date
     BoxRow(
         f.label, Modifier.bringIntoViewRequester(here).testTag("box-${f.key}"), ground, line = if (!writes) null else if (problem != null) look.stop else if (focused) look.action else look.fieldLine, strong = focused,
         old = if (problem == null && other != null && f.kind != FieldKind.Date) words.t(R.string.preview, old) to other else null, under = if (!under) null else ({
@@ -308,7 +308,8 @@ private fun InputRow(
             }
             // A date is shown with its month as a word, so nobody reads the day as the month.
             other != null && f.kind == FieldKind.Date -> Say(other, Type.label, Modifier.padding(bottom = 10.dp), look.muted)
-            f.hint != null -> Say(f.hint.orEmpty(), Type.label, Modifier.padding(bottom = 10.dp), look.muted)
+            // One line of help, only while the person is in the box.
+            f.hint != null && focused -> Say(f.hint.orEmpty(), Type.label, Modifier.padding(bottom = 10.dp), look.muted)
         }
     })) {
         val said = Modifier.semantics { if (problem != null) error(problem) }

@@ -35,6 +35,8 @@ import typing1994.logic.Link
 import typing1994.logic.Say
 
 private const val WHO = "Zebulon Quartermain"
+/** What the old program needs beside a name. */
+private val NEEDED = mapOf("postcode" to "13010-000", "state" to "sp")
 
 /** The main path and the promises around it, with the real app, its real file and the test shop, on the oldest and on a new Android. */
 @RunWith(RobolectricTestRunner::class)
@@ -48,6 +50,8 @@ class WayTest {
     private val now get() = parts.line.news.value
     private fun word(id: Int, vararg with: Any) = rule.activity.getString(id, *with)
     private fun write(key: String, text: String) = rule.onNode(hasSetTextAction() and hasAnyAncestor(hasTestTag("box-$key"))).performScrollTo().performTextReplacement(text)
+    /** A name and everything else that the old program needs. */
+    private fun person(name: String) { write("name", name); for ((key, value) in NEEDED) write(key, value) }
     private fun tap(id: Int) = rule.onNodeWithText(word(id)).performClick()
     private fun open() = rule.until("open") { now.link == Link.Open }
     private fun say() = parts.phone.shown?.let { Words(rule.activity).told(now, it, parts.program).say }
@@ -59,14 +63,15 @@ class WayTest {
 
     @Test fun `write, save, see it typed, and the shop has it once`() {
         open()
-        write("name", WHO)
+        person(WHO)
+        tap(R.string.buttonMore)
         write("phone", "00195550101")
         tap(R.string.buttonSave)
         says(Say.Saved)
         rule.onNodeWithText("Saved").assertIsDisplayed()
         val job = shop.jobs().single()
         assertEquals("saved", job.getValue("state").jsonPrimitive.content)
-        assertEquals("ZEBULON QUARTERMAIN", job.getValue("values").jsonObject.getValue("name").jsonPrimitive.content)
+        assertEquals(mapOf("group" to "N", "name" to "ZEBULON QUARTERMAIN", "postcode" to "13010000", "state" to "SP", "phone" to "00195550101"), job.getValue("values").jsonObject.mapValues { it.value.jsonPrimitive.content })
         assertEquals(1, shop.asked().count { it.endsWith("/add_job") })
         tap(R.string.buttonUndo)
         rule.until("the question") { rule.onAllNodesWithTextCount(word(R.string.undoAsk)) == 1 }
@@ -74,13 +79,33 @@ class WayTest {
         rule.until("two jobs") { shop.jobs().size == 2 && shop.jobs().first().getValue("state").jsonPrimitive.content == "undone" }
     }
 
-    @Test fun `an empty name asks for the name and sends nothing`() {
+    @Test fun `each box that 1994 needs asks for itself, and nothing goes out before`() {
         open()
+        for (key in listOf("code", "group")) rule.onNode(hasTestTag("box-$key")).assertDoesNotExist()
+        tap(R.string.buttonMore)
+        for (key in listOf("code", "group")) rule.onNode(hasTestTag("box-$key")).assertDoesNotExist()
         write("city", "Campinas")
+        for ((key, value) in mapOf("name" to WHO) + NEEDED) {
+            tap(R.string.buttonSave)
+            assertNull(parts.phone.shown)
+            assertEquals(key, parts.phone.ask.key)
+            write(key, value)
+        }
+        assertEquals(0, now.waiting)
+        assertTrue(shop.jobs().isEmpty() && shop.asked().none { it.endsWith("/add_job") })
         tap(R.string.buttonSave)
+        says(Say.Saved)
+    }
+
+    @Test fun `an entry of an older app without such a box comes back into the form on Try again`() {
+        open()
+        val old = typing1994.logic.Mine("7f1c1f0e-3f5c-4d7a-9a43-0c5a3f1f0a09", typing1994.contract.JobKind.Add, "customer", 1, mapOf("name" to WHO), mapOf("name" to "ZEBULON QUARTERMAIN"))
+        rule.runOnUiThread { parts.phone.tryAgain(old) }
         assertNull(parts.phone.shown)
-        assertEquals("name", parts.phone.ask.key)
-        assertTrue(shop.jobs().isEmpty())
+        assertEquals("postcode", parts.phone.ask.key)
+        assertEquals(WHO, parts.phone.draft.values["name"])
+        assertEquals(0, now.waiting)
+        assertTrue(shop.asked().none { it.endsWith("/add_job") })
     }
 
     @Test fun `a letter that 1994 does not have is changed with one tap`() {
@@ -96,7 +121,7 @@ class WayTest {
         for ((net, asks) in listOf("unclear" to "/add_job", "garbled" to "/read_job")) {
             shop.set("""{"reset":true,"net":"$net"}""")
             val before = shop.jobs().size
-            write("name", WHO)
+            person(WHO)
             tap(R.string.buttonSave)
             rule.until("it arrived") { shop.jobs().size == before + 1 }
             shop.set("""{"net":"good"}""")
@@ -111,7 +136,7 @@ class WayTest {
     @Test fun `without a network it waits and says so, then goes out`() {
         open()
         offline(true)
-        write("name", WHO)
+        person(WHO)
         tap(R.string.buttonSave)
         says(Say.WaitingOnPhone)
         assertTrue(onPhone(WHO))
@@ -124,7 +149,7 @@ class WayTest {
     @Test fun `delete warns with the number of unsent entries and then nothing is left`() {
         open()
         offline(true)
-        write("name", WHO)
+        person(WHO)
         tap(R.string.buttonSave)
         says(Say.WaitingOnPhone)
         shop.set("""{"net":"good"}""")
@@ -150,7 +175,7 @@ class WayTest {
 
     @Test fun `delete reaches everything, and the next entry comes from a new phone`() {
         open()
-        write("name", WHO)
+        person(WHO)
         tap(R.string.buttonSave)
         says(Say.Saved)
         val old = shop.devices().single()
@@ -165,7 +190,7 @@ class WayTest {
             add("b", "b", """{"id":"b","name":"$WHO"}"""); mark(first()!!.n, checking = true)
         }
         tap(R.string.buttonAnother)
-        write("name", "$WHO again")
+        person("$WHO again")
         tap(R.string.buttonSave)
         says(Say.WaitingOnPhone)
         tap(R.string.buttonAnother)
@@ -199,7 +224,7 @@ class WayTest {
         rule.onNode(hasSetTextAction() and hasAnyAncestor(hasTestTag("box-name"))).assert(!androidx.compose.ui.test.hasText(WHO, substring = true))
 
         rule.runOnUiThread { parts.line.setOnline(true) }
-        write("name", "Next Person")
+        person("Next Person")
         tap(R.string.buttonSave)
         rule.until("the new one is there") { shop.devices().isNotEmpty() }
         assertNotEquals(old, shop.devices().single())
@@ -211,7 +236,7 @@ class WayTest {
             rule.runOnUiThread { parts.line.look() }
             open()
             shop.set("""{"reset":true,"net":"slow","slow":0.4}""")
-            write("name", WHO)
+            person(WHO)
             tap(R.string.buttonSave)
             rule.until("it is on its way") { shop.asked().any { it.endsWith("/add_job") } }
             assertTrue(onPhone(WHO))
@@ -231,7 +256,7 @@ class WayTest {
     @Test fun `joining another shop asks about both kinds of entries, and the entry of this shop never goes there`() {
         open()
         offline(true)
-        write("name", WHO)
+        person(WHO)
         tap(R.string.buttonSave)
         says(Say.WaitingOnPhone)
         val first = parts.db.get("shop")
@@ -251,7 +276,7 @@ class WayTest {
     private fun camera() { shadowOf(rule.activity.application).grantPermissions(android.Manifest.permission.CAMERA); parts.eye = { hold = it } }
     private fun held(code: String) { rule.waitForIdle(); rule.runOnUiThread { hold(code) }; val end = System.nanoTime() + 200_000_000L; rule.until("it is drawn") { System.nanoTime() > end } }
     private fun settings(id: Int) { tap(R.string.buttonMore); rule.onNodeWithText(word(R.string.settings)).performScrollTo().performClick(); rule.onNodeWithText(word(id)).performScrollTo().performClick(); rule.waitForIdle() }
-    private val sticker = "https://example.org/join#" + "s".repeat(24)
+    private val sticker = "https://1994.example/join#" + "s".repeat(24)
     private fun joins() = shop.asked().count { it.endsWith("/join_guest_shop") }
 
     @Test fun `a sticker with an invitation cannot move the phone while it scans for a box`() {
@@ -276,7 +301,7 @@ class WayTest {
     @Test fun `an invitation waits for a tap, back changes nothing, and a joined shop is named on the form`() {
         camera(); open()
         offline(true)
-        write("name", WHO)
+        person(WHO)
         tap(R.string.buttonSave)
         says(Say.WaitingOnPhone)
         shop.set("""{"net":"good"}""")
@@ -284,8 +309,11 @@ class WayTest {
         val own = now.shopName!!
         val before = parts.db.get("shop")
         settings(R.string.join)
-        held("4006381333931")
-        rule.onNodeWithText(word(R.string.scanNoInvitation)).assertIsDisplayed()
+        for (bad in listOf("4006381333931", sticker.replace("https", "http"), sticker.replace("1994.example", "other.example"), sticker.substringBefore('#') + "#")) {
+            held(bad)
+            rule.onNodeWithText(word(R.string.scanNoInvitation)).assertIsDisplayed()
+            assertEquals(0, rule.onAllNodesWithTextCount(word(R.string.joinAsk)))
+        }
         held(sticker)
         rule.activity.picture("large", "26-join")
         for (line in listOf(Words(rule.activity).t(R.string.joinHint, own), word(R.string.joinNew), word(R.string.joinNameless), word(R.string.leaveUnsent, 1))) rule.onNodeWithText(line).assertIsDisplayed()
@@ -301,9 +329,8 @@ class WayTest {
 
         held(sticker)
         tap(R.string.buttonJoin)
-        rule.until("joined") { now.joined }
+        rule.until("joined, and back on the form") { now.joined && rule.onAllNodesWithTextCount(word(R.string.joinAsk)) == 0 }
         assertEquals(1, joins())
-        rule.waitForIdle()
         rule.onNodeWithText(Words(rule.activity).t(R.string.joinedShop, now.shopName!!)).assertIsDisplayed()
         assertNotEquals(own, now.shopName)
         write("name", "Someone")
@@ -311,10 +338,32 @@ class WayTest {
         rule.activity.picture("large", "27-joined")
     }
 
+    @Test fun `a code typed by hand is only the token, and it waits for the same tap`() {
+        camera(); open()
+        val before = parts.db.get("shop")
+        settings(R.string.join)
+        rule.onNodeWithText(word(R.string.buttonJoin)).assertIsNotEnabled()
+        rule.activity.picture("large", "29-by-hand")
+        for (bad in listOf(sticker, "short")) {
+            rule.onNode(hasSetTextAction()).performTextReplacement(bad)
+            tap(R.string.buttonJoin)
+            rule.onNodeWithText(word(R.string.scanNoInvitation)).assertIsDisplayed()
+            rule.onNode(hasSetTextAction() and androidx.compose.ui.test.hasText(bad)).assertExists()
+        }
+        rule.onNode(hasSetTextAction()).performTextReplacement(" " + "s".repeat(24))
+        tap(R.string.buttonJoin)
+        rule.onNodeWithText(word(R.string.joinAsk)).assertIsDisplayed()
+        assertEquals(0, joins())
+        assertEquals(before, parts.db.get("shop"))
+        tap(R.string.buttonJoin)
+        rule.until("joined") { now.joined }
+        assertEquals(1, joins())
+    }
+
     @Test fun `an ended shop warns before its entries go`() {
         open()
         offline(true)
-        write("name", WHO)
+        person(WHO)
         tap(R.string.buttonSave)
         says(Say.WaitingOnPhone)
         shop.set("""{"net":"good","door":"ended","cut":true}""")
@@ -360,7 +409,7 @@ class NotConnectedTest {
 
     @Test fun `it says so plainly and keeps the entry`() {
         rule.onNodeWithText(rule.activity.getString(R.string.notConnected)).assertIsDisplayed()
-        rule.onNode(hasSetTextAction() and hasAnyAncestor(hasTestTag("box-name"))).performTextReplacement(WHO)
+        for ((key, value) in mapOf("name" to WHO) + NEEDED) rule.onNode(hasSetTextAction() and hasAnyAncestor(hasTestTag("box-$key"))).performTextReplacement(value)
         rule.onNodeWithText(rule.activity.getString(R.string.buttonSave)).performClick()
         rule.waitForIdle()
         rule.activity.picture("large", "25-not-connected")
