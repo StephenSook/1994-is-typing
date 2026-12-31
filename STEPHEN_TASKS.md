@@ -32,7 +32,7 @@
 | Thu Jan 7 to Fri Jan 8 | U5, U6, W3, W4, H10, your 20 typed jobs for 15 | |
 | Sat Jan 9 to Sun Jan 10 | U7, 16, 18, 19, M3, M4, M5 | |
 | Mon Jan 11 | 22: yes or no to each of the 8 main states | |
-| Tue Jan 12 | 24, 25, H11, H12 at 7 PM | |
+| Tue Jan 12 | 24, 25, H12 at 7 PM | |
 
 ## Steps only you can do
 
@@ -46,7 +46,6 @@
 | H8 | Apple push key, Google ID check, Firebase project | Sat Jan 2 |
 | H9 | Keyboard board and adapter, $15 to $40 (ESTIMATE) | Sat Jan 2 |
 | H10 | Find people who speak Portuguese, Spanish and German, 20 minutes each | Fri Jan 8 |
-| H11 | Make the repo public | Tue Jan 12 |
 | H12 | Publish | Tue Jan 12, 7 PM |
 
 ## Your rows

@@ -15,7 +15,7 @@
 
 **Event:** AWS Amplify Your Ideas. **Hard deadline: Sat Jan 16, 2027, 2:59 AM ET.** We start publishing **Tue Jan 12, 7 PM ET** and everything is in by **Wed Jan 13, 7 PM ET**.
 
-**Repo:** `github.com/StephenSook/1994-is-typing`, private until the security scan is clean. Then it goes public, history included. So write every commit, branch name and note as if a stranger reads it.
+**Repo:** `github.com/StephenSook/1994-is-typing`, public since Dec 30. A stranger can read every commit, branch name and note, so write them that way.
 
 **The detail is in five files.** Read the one for your row before you start:
 [`docs/plan/TASKS.md`](docs/plan/TASKS.md) (every task, with its tests) · [`docs/plan/DATABASE.md`](docs/plan/DATABASE.md) · [`docs/plan/CONTRACT.md`](docs/plan/CONTRACT.md) · [`docs/plan/MACHINES.md`](docs/plan/MACHINES.md) · [`docs/plan/MOBILE.md`](docs/plan/MOBILE.md) · the look: [`docs/look/BRIEF.md`](docs/look/BRIEF.md)
@@ -125,7 +125,7 @@ flowchart TD
 
 | # | Task | File(s) | Owner | Status | Deps | Accept | Notes |
 |---|---|---|---|---|---|---|---|
-| 0.1 | Private repo, this plan, both task files, the detail docs | `PLAN.md`, `*_TASKS.md`, `docs/plan/` | Claude, **Stephen** checks | 🟡 | n/a | Private. Each task file matches this table row for row |  |
+| 0.1 | Repo, this plan, both task files, the detail docs | `PLAN.md`, `*_TASKS.md`, `docs/plan/` | Claude, **Stephen** checks | 🟡 | n/a | Public, with a clean secret scan. Each task file matches this table row for row |  |
 | 0.2 | Your laptop works: clone, Node 24, pnpm 10, Rust stable with `wasm32-unknown-unknown`, Docker | n/a | everyone | ⬜ | H1 | `make check` passes, and you wrote your name in Notes | Windows: use WSL |
 | 0.3 | Read the contract and the database doc. Say what you'd change before code depends on them | `packages/contract/`, `docs/plan/DATABASE.md` | **Deem**, **Stephen** | ⬜ | 1 | "read, OK" or a question under Open Questions, from each of you | After that it's version 1 |
 | 1 | Contract in TypeScript and Rust with recorded events, CI with guards, preview deploys, rollback steps | `packages/contract/`, `.github/`, `Makefile`, `docs/rollback.md` | Claude, **Stephen** checks | 🟡 | n/a | CI is green. Each guard was seen to fail once. Preview A, preview B, back to A, then B again | The Amplify skill was installed before the first commit: `docs/proof/` |
@@ -239,7 +239,7 @@ They never take time from 7a, 11a or 13.
 | H8 | Apple push key, Google ID check, Firebase project | **Stephen** | Sat Jan 2 | ⬜ |
 | H9 | The keyboard board and its adapter, $15 to $40 (ESTIMATE) | **Stephen** | Sat Jan 2 | ⬜ |
 | H10 | Read the phone's words in Portuguese, Spanish and German on a real phone, 20 minutes each | people Stephen finds | Fri Jan 8 | ⬜ |
-| H11 | Make the repo public | **Stephen** | Tue Jan 12 | ⬜ |
+| H11 | Make the repo public | **Stephen** | Wed Dec 30 | ✅ |
 | H12 | Publish the project | **Stephen** | Tue Jan 12, 7 PM | ⬜ |
 
 ---
