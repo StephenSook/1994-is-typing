@@ -4,7 +4,7 @@ One line of JSON in, one line of JSON out. It holds no rule about forms, boxes, 
 (`learn/one.py` and the Rust crate `finder`). Files of a copy go to /out. The other side does not believe
 what stands there (`learn/fetch.py`).
 """
-import base64, json, os, shutil, sys, time
+import hashlib, json, os, shutil, sys, time
 
 sys.path[:0] = ["/s/2a"]
 import old
@@ -29,7 +29,7 @@ class Patient(old.Old):
 
 class Hands:
     def __init__(self):
-        self.p, self.seen, self.keys, self.changes = None, {}, 0, []
+        self.p, self.seen, self.keys, self.changes, self.ignore = None, {}, 0, [], ()
 
     def start(self, lines, letters, conf, keep=False):
         self.lines, self.letters, self.conf = lines, letters, conf
@@ -57,7 +57,7 @@ class Hands:
 
     def still(self, limit=6.0, ignore=(), quiet=0.1):
         """The screen once nothing moved for a moment. `ignore` holds the places of a clock."""
-        end, since, last, f = time.time() + limit, time.time(), None, None
+        end, since, last, f, self.ignore = time.time() + limit, time.time(), None, None, ignore
         while time.time() < end:
             try:
                 f = self.p.frame()
@@ -65,11 +65,7 @@ class Hands:
                 f, last = {"picture": str(e)}, None
                 time.sleep(0.05)
                 continue
-            cells = bytearray(f["cells"])
-            colours = bytearray(f["colours"])
-            for i in ignore:
-                cells[i] = colours[i] = 0
-            now = (bytes(cells), bytes(colours), f["cursor"])
+            now = self.parts(f, ignore)
             if now != last:
                 last, since = now, time.time()
             elif time.time() - since > quiet:
@@ -78,24 +74,50 @@ class Hands:
         self.stat()
         if "picture" in f:
             return f
-        return {"rows": f["rows"], "cursor": f["cursor"], "changes": len(self.changes), "cells": f["cells"].hex(), "colours": f["colours"].hex()}
+        return {"rows": f["rows"], "cursor": f["cursor"], "changes": len(self.changes), "cells": f["cells"].hex(), "colours": f["colours"].hex(), "print": self.print(f)}
 
-    def key(self, name=None, byte=None):
-        """One key: a name, or one letter as its byte in the letter table."""
+    def parts(self, f, ignore):
+        """What has to be the same for the same screen. `ignore` holds the places of a clock."""
+        cells, colours = bytearray(f["cells"]), bytearray(f["colours"])
+        for i in ignore:
+            cells[i] = colours[i] = 0
+        return bytes(cells), bytes(colours), tuple(f["cursor"])
+
+    def print(self, f):
+        return hashlib.sha256(repr(self.parts(f, self.ignore)).encode()).hexdigest()
+
+    def moved(self, seen):
+        """Is this another screen than the one that the other side looked at when it allowed the key? A slow program can draw late."""
+        try:
+            return self.print(self.p.frame()) != seen
+        except old.WrongMode:
+            return True
+
+    def key(self, name=None, byte=None, seen=None):
+        """One key: a name, or one letter as its byte in the letter table. With `seen` it goes in only on that screen."""
+        if seen is not None and self.moved(seen):
+            return {"moved": True}
         code = KEYS[name] if name else (old.scan_of(chr(byte)) if byte < 127 else 0, byte)
         self.p.push([code])
         self.keys += 1
         return {"taken": self.p.drained(1.0)}
 
-    def type(self, letters, box):
-        """Letters into one box, only while the cursor stands in it. Says how many went in."""
+    def type(self, letters, box, seen, ignore=()):
+        """Letters into one box. The first goes in only on the screen that was `seen`, the others only while the cursor stands in the
+        box and nothing around it changes. Says how many went in, and what stood in the box before the last one."""
+        if self.moved(seen):
+            return {"moved": True}
         row, col, size = box
-        silent = []
+        silent, around, last = [], None, b""
+        a, b = row * 80 + col, row * 80 + col + size
         for n, byte in enumerate(letters):
-            r, c = self.p.cursor()
-            if r != row or not col <= c <= col + size:
-                return {"typed": n, "silent": silent}
-            line = self.p.frame()["cells"][row * 80 : row * 80 + 80]
+            f = self.p.frame()
+            r, c = f["cursor"]
+            cells, colours, _ = self.parts(f, ignore)
+            now = cells[:a] + cells[b:], colours[:a] + colours[b:]
+            if r != row or not col <= c <= col + size or around not in (None, now):
+                return {"typed": n, "silent": silent, "last": last.hex()}
+            around, last, line = now, f["cells"][a:b], f["cells"][row * 80 : row * 80 + 80]
             self.key(byte=byte)
             end = time.time() + 0.2
             while self.p.cursor() == (r, c) and self.p.frame()["cells"][row * 80 : row * 80 + 80] == line:
@@ -103,7 +125,19 @@ class Hands:
                     silent.append(n)  # refused, or lost because the program was still drawing
                     break
                 time.sleep(0.004)
-        return {"typed": len(letters), "silent": silent}
+        return {"typed": len(letters), "silent": silent, "last": last.hex()}
+
+    def wipe(self, name, times, box, seen):
+        """One key many times, like Backspace, only while the cursor stands in the box."""
+        if self.moved(seen):
+            return {"moved": True}
+        row, col, size = box
+        for n in range(times):
+            r, c = self.p.cursor()
+            if r != row or not col <= c <= col + size:
+                return {"pressed": n}
+            self.key(name=name)
+        return {"pressed": times}
 
     def keep(self, name):
         """A frozen copy of the shop's files, for the checker outside."""

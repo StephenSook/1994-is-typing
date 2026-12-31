@@ -90,6 +90,8 @@ def unproven(built, program, confirmed):
             return t in keys
         if name in ("file",):
             return t in program.files or says(t) or says(t.rsplit(".", 1)[0])
+        if name == "text" and (box := re.fullmatch(r"\{([a-z0-9-]+)\}", t)):
+            return box[1] in keys  # it stands for what a record holds in that box, and a box is named after its label
         return name in ("label", "oldLabel", "name", "text", "waitFor", "whenShown", "column", "keyColumn") and says(t)
 
     return [(path, t) for path, name, t in texts(built) if not proven(path, name, t)]

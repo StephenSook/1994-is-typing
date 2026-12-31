@@ -77,6 +77,11 @@ class Share(unittest.TestCase):
     def test_a_piece_of_a_word_is_no_word(self):
         self.refused(lambda f, m: f.update(name="Custom"), "Custom\n", "/form/name")
 
+    def test_the_name_of_a_box_on_the_way_to_a_record(self):
+        steps = lambda t: dict(startKeys=[dict(press=dict(text=t))])
+        self.assertTrue(self.share(lambda f, m: m.update(steps("{customer}")))[0])
+        self.assertFalse(self.share(lambda f, m: m.update(steps("{silva}")))[0], "no box is called this, so it can be a word of the book")
+
     def test_a_short_text_counts_only_as_a_label(self):
         self.refused(lambda f, m: f["fields"][0].update(label="Oa"), "Oa\n", "/form/fields/0/label")
         self.assertTrue(self.share(lambda f, m: f["fields"][0].update(label="TOW"))[0])

@@ -1,9 +1,9 @@
 """Finds the boxes of one form by filling them, one after the other. A copy that gets stuck teaches the next copy."""
 import re, time
 
-from one import Danger, Stuck, bare, cells, moved
+from one import Danger, Ended, Stuck, Unproven, bare, cells, moved
 
-DATE = re.compile(r"[ \d]{2}([/.\-])[ \d]{2}\1[ \d]{2,4}")
+DATE = re.compile(r"[ \d]{2}([/.\-])[ \d]{2}\1(?:[ \d]{2}|[ \d]{4})")  # three places for a year are no date, but a number with a pattern
 NUMBER = re.compile(r" *[\d]*[.,]\d+ *")
 MARKS = "/.-()'\":,"
 
@@ -19,9 +19,9 @@ def guess(content, label):
     """What the empty box looks like. The first idea only: what the box does with a value decides."""
     text, n = content.strip(), len(content)
     want = dict(label=label or "", slots=n, kind="text")
-    if DATE.fullmatch(content.rstrip() if len(content.rstrip()) in (8, 10) else content):
-        year = n - 6
-        return dict(want, kind="date", order="dmy", yearDigits=4 if year >= 4 else 2, mark=DATE.match(content)[1])
+    day = DATE.fullmatch(content.rstrip()) or DATE.fullmatch(content)
+    if day:
+        return dict(want, kind="date", order="dmy", yearDigits=len(day[0]) - 6, mark=day[1])
     mask = mask_of(content)
     if mask and not re.search(r"[A-Za-z]", content):
         if re.search(r"\d", text) and NUMBER.fullmatch(content) and len(text) - 1 - max(text.find("."), text.find(",")) <= 3:
@@ -41,7 +41,7 @@ class Walk:
     """What the copies learned so far about the boxes, by place."""
 
     def __init__(self):
-        self.known, self.broke, self.last, self.seen = {}, {}, None, []
+        self.known, self.broke, self.last, self.seen, self.over = {}, {}, None, [], None
 
     def tries(self, c, at, g):
         """(value, whose, how) for one box, best idea first."""
@@ -120,10 +120,11 @@ class Walk:
         """Fill the form in this copy. Known boxes get what worked before.
 
         Returns the events in their order and why it stopped. An event holds the keys that it needed and the words that were new on the screen.
-        It stops at the first box after a save, so it never walks into a menu.
+        It stops at the first place that is no proven box of this form, and sends nothing there. A form that saves on Enter in its last
+        box goes back to a screen that stood there the whole time, and only the changed file and the way to the form tell.
         """
         c.form = first = c.f
-        self.seen, trail, end, saved, self.maybe = [], [], time.time() + limit, False, None
+        self.seen, trail, end, saved, self.maybe, self.over = [], [], time.time() + limit, False, None, None
 
         def event(kind, before, keys, changes, **more):
             nonlocal saved
@@ -135,7 +136,8 @@ class Walk:
         while time.time() < end:
             words, keys, changes = c.new_words(before), len(c.keys), c.f["changes"]
             if what in ("box", "other", "window") and self.gone(c):
-                return trail, "saved" if saved else "the form went away"
+                self.over = words
+                return trail, "saved" if saved or c.changed() else "the form went away"
             if what == "box" and now["here"]:
                 at = tuple(now["here"])
                 if saved or at in self.seen:
@@ -146,6 +148,14 @@ class Walk:
                 if any(b[0] == at[0] and b[1] < at[1] + at[2] and at[1] < b[1] + b[2] for b in self.seen):
                     # A box stands where another box stood, so the form went on to another page. One map is one page.
                     return trail, "the form goes on to another page, and only the first page is learned"
+                c.begin(at)
+                try:
+                    c.prove(at)
+                except Ended:
+                    self.over = words
+                    return trail, "saved" if c.wrote else "the form is over"
+                except (Unproven, Danger) as e:
+                    return trail, f"a place that is no proven box: {e}"
                 self.seen.append(at)
                 before = c.f
                 if at in self.known:
@@ -166,7 +176,8 @@ class Walk:
                     else:
                         self.maybe = (at, k)
                 if len(self.seen) == 1:
-                    c.form = c.f if moved(c.f, first, c.idle)[0] > 200 else c.form  # the whole form can come after the first box
+                    if moved(c.f, first, c.idle)[0] > 200:  # the whole form can come after the first box
+                        c.form, c.opened = c.f, [*c.opened, c.f]
                 trail.append(dict(kind="box", at=at, words=words))
             elif what == "question":
                 q = now["asks"]
@@ -177,7 +188,7 @@ class Walk:
                 event("question", before, keys, changes, asks=line, answer=letter)
                 c.still(0.4)
                 if len(self.seen) <= 1:  # the rest of the form comes after a first question
-                    c.form = c.f
+                    c.form, c.opened = c.f, [*c.opened, c.f]
                 what, now = c.where(before, c.form, self.seen)
             elif what == "answers":
                 before = c.f
@@ -188,8 +199,16 @@ class Walk:
                 return trail, "answered"
             elif what == "window":
                 # A list or a message over the form. Enter takes its line. When that leads on, the box is done.
+                # After a save the lit line in it can be one of a menu.
+                if now["here"] and c.changed():
+                    self.over = words
+                    return trail, "saved"
                 before = c.f
-                c.press("Enter", quiet=0.4)
+                try:
+                    c.press("Enter", quiet=0.4)
+                except Ended:
+                    self.over = words
+                    return trail, "the form is over"
                 event("window", before, keys, changes)
                 what, now = c.where(before, c.form, self.seen)
                 at, k = self.maybe or (None, None)
@@ -204,6 +223,8 @@ class Walk:
                 elif [t["kind"] for t in trail[-3:]] == ["window"] * 3:
                     return trail, "windows that do not go away"
             else:
-                return trail, "saved" if saved else "nothing we know"
+                if c.changed():
+                    self.over = words
+                return trail, "saved" if saved or c.changed() else "nothing we know"
             self.last = None
         return trail, "time"

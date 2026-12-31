@@ -2,9 +2,10 @@
 
 The same meaning of a map as `programs/_tools/run_map.py`. Every key still goes through the gate for dangerous keys.
 """
-import time
+import re, time
 
-from one import Asked, Copy, Danger, Gone, Stuck
+import ask
+from one import BOX, Asked, Copy, Danger, Gone, Stuck
 
 
 class Stop(Exception):
@@ -32,6 +33,8 @@ class Typist(Copy):
 
     def do(self, press):
         if "key" in press:
+            if self.moved_on:
+                return self.go([press["key"]])
             return self.press(press["key"], quiet=0.12)
         text = press["text"]
         if len(text) == 1:  # a placeholder is longer, and `go` puts the real text in
@@ -78,7 +81,7 @@ class Typist(Copy):
         self.still(self.s.quiet)
         while self.ask_nothing():
             pass
-        self.form = self.f  # what is new after this is a question, not a hint
+        self.form, self.opened = self.f, [self.f]  # what is new after this is a question, not a hint
         if check:
             t, line = self.map["expectTitle"], None
             for _ in range(50):
@@ -108,23 +111,34 @@ class Typist(Copy):
                 continue
             if b["key"] != todo[0]["key"]:
                 raise Stop(f"the cursor is in {b['key']}, next is {todo[0]['key']}")
-            self.fill_box(b, values.get(b["key"], ""), loose)
+            self.fill_box(b, values.get(b["key"], ""), loose, last=len(todo) == 1)
             todo.pop(0)
         raise Stop(f"boxes left: {[b['key'] for b in todo]}")
 
-    def fill_box(self, b, value, loose):
+    def fill_box(self, b, value, loose, last=False):
         r, c, n = b["at"]
         self.still(0.12)
+        self.begin(b["at"])
+        self.prove(b["at"])  # also when it stays empty: Enter alone can take a line of a menu
+        read = lambda f: self.brain("read_box", frame=f, table=self.s.table, rule=b)["shown"]
+        before = None
         if value:
-            self.type(b["at"], value, ours=b["key"] not in self.s.secret)
+            f = self.f
+            got = self.type(b["at"], value, ours=b["key"] not in self.s.secret)
+            if got["typed"] == len(value) and not got["silent"]:
+                # A full box moves on with its last letter, so nobody sees that letter in it. All the others were there.
+                cut = 2 * (r * 80 + c), 2 * (r * 80 + c + n)
+                if read(dict(f, cells=f["cells"][: cut[0]] + got["last"] + f["cells"][cut[1] :])) == value[:-1].rstrip():
+                    before = value
         self.still(0.12)
         row, col = self.f["cursor"]
         if row == r and c <= col <= c + n:  # a full box moves on by itself
+            before = read(self.f)
             self.do({"key": "Enter"})
         self.still(0.12)
-        if not loose:
-            shown = self.brain("read_box", frame=self.f, table=self.s.table, rule=b)["shown"]
-            if shown != value:
+        if not loose and read(self.f) != value:
+            # The last box can save and take the form away. Then what it showed right before that key counts, and the file decides.
+            if not (last and self.changed() and before == value):
                 raise Stop(f"the box {b['key']} does not show what was typed")
 
     def save(self, explore=False):
@@ -164,6 +178,8 @@ def type_record(setup, map, values, out, check=False, loose=False):
             except (Stop, Stuck, Danger) as e:
                 c.note("stopped", why=str(e))
                 stop, open = str(e), e.open if isinstance(e, Asked) else None
+                if isinstance(e, Danger) and e.asked:
+                    open = ask.question("program", [], ["how to go on after this question"], words=e.asked)
             kept = c.keep()
             shown = {at: raw.decode(setup.table, "replace") for at, raw in c.ours.items()}
             return dict(shown=shown, after=out / "after", stop=stop, open=open, extra=c.extra, changes=kept["changes"], keys=kept["keys"], answered=c.answered, frame=c.f)
@@ -171,19 +187,32 @@ def type_record(setup, map, values, out, check=False, loose=False):
         return dict(shown={}, after=None, stop=f"the emulator: {e}", open=None, extra=[], changes=[], keys=0, answered=[], frame=None)
 
 
-def open_again(setup, map, key, out):
-    """A new start of the old program on the files after the save, and the way to the record. Gives back the last screen."""
+def asks_for(steps):
+    """The boxes whose values a way to a record needs: ={last-name}."""
+    named = [BOX.fullmatch(s["press"].get("text", "")) for s in steps]
+    return [n[1] for n in named if n and not re.fullmatch(r"(start|menu|show)-\d+", n[1])]
+
+
+def open_again(setup, map, values, out, form):
+    """A new start of the old program on the files after the save, and the way to the record. Gives back the last screen.
+
+    `values`: the record that was saved, `form`: the empty form as the learner saw it open. The key goes only into its own box there."""
     boxes = {b["column"]: b for b in map["boxes"]}
     own, done = boxes.get(map["keyColumn"]), []
+    named = asks_for(map["openRow"]["keys"])
     try:
         with Typist(setup, out, map) as c:
+            c.values = {k: values.get(k, "") for k in named}
 
             def type_key():
                 here = c.cursor_box()
-                if map["openRow"]["by"] == "key" and not done and own and here and here.get("key") == own["key"]:
-                    c.type(own["at"], key, ours=own["key"] not in c.s.secret)
+                if map["openRow"]["by"] == "key" and not done and not named and own and here and here.get("key") == own["key"]:
+                    c.opened, c.form = [form], form
+                    c.prove(own["at"])
+                    c.type(own["at"], values[own["key"]], ours=own["key"] not in c.s.secret)
                     if c.cursor_box() is here:
                         c.do({"key": "Enter"})
+                    c.opened, c.form = (), None  # from here on the keys of the map count again
                     done.append(1)
 
             try:
@@ -195,6 +224,6 @@ def open_again(setup, map, key, out):
                 c.still(c.s.quiet)
             except (Stop, Stuck, Danger) as e:
                 return dict(frame=None, stop=str(e))
-            return dict(frame=c.f, stop=None, typed=bool(done))
+            return dict(frame=c.f, stop=None, typed=bool(done or named))
     except (Gone, RuntimeError) as e:
         return dict(frame=None, stop=f"the emulator: {e}")
