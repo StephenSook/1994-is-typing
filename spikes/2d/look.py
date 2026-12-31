@@ -37,6 +37,8 @@ def normal_files(folder):
 
 def compare(before, after):
     """One line for each data file that changed."""
+    if not os.path.lexists(after):  # a copy that stopped early kept no files
+        return []
     out, old_files = [], normal_files(before)
     for name, now in sorted(normal_files(after).items()):
         was = old_files.get(name, b"")
