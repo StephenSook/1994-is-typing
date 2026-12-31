@@ -140,7 +140,7 @@ begin
   return null;
 end $$;
 
--- Null when this check proves this job. Kinds that nobody taught it yet are refused.
+-- Null when this check proves this job. An `import` comes with its own row of the plan, and is refused until then.
 create function private.proof_problem(s private.shops, j private.jobs, k private.checks) returns text
 language plpgsql stable set search_path = '' as $$
 begin
@@ -148,7 +148,9 @@ begin
      or k.proof ->> 'parentRev' is distinct from s.head_rev::text or k.proof ->> 'sha' is distinct from k.sha then
     return 'other_job';
   end if;
-  return case when j.kind in ('add', 'edit') then private.typed_problem(s, j, k) else 'unknown_kind' end;
+  return case j.kind when 'add' then private.typed_problem(s, j, k) when 'edit' then private.typed_problem(s, j, k)
+                     when 'undo' then private.undo_problem(s, j, k) when 'restore' then private.restore_problem(s, j, k)
+                     when 'desk' then private.desk_problem(s, j, k) else 'unknown_kind' end;
 end $$;
 
 -- The records after this change. The rows come from the checker, never from the machine.
@@ -164,11 +166,18 @@ begin
   end loop;
 end $$;
 
--- What else moves with this kind of job. Later kinds add their part.
+-- Everything that moves with this job, but not the job itself.
 create function private.apply_kind(s private.shops, j private.jobs, k private.checks, new_rev integer) returns void
 language plpgsql volatile set search_path = '' as $$
 begin
-  perform private.apply_rows(s, k, new_rev);
+  if j.kind = 'restore' then
+    perform private.apply_restore(s, j, new_rev);
+  else
+    perform private.apply_rows(s, k, new_rev);
+  end if;
+  if j.kind = 'undo' then
+    perform private.leave_book(s.id, (j.request ->> 'targetJobId')::uuid, new_rev);
+  end if;
 end $$;
 
 -- ---------- the one way ----------

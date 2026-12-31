@@ -3,6 +3,7 @@ drop function public.read_job(uuid, text, uuid);
 drop function public.add_job(jsonb, text);
 drop function private.asked_before(uuid, uuid, bytea);
 drop function private.put_in_line(private.shops, private.caller, jsonb, bytea);
+drop function private.in_the_way(private.shops, private.jobs, text[]);
 drop function private.still_the_same(uuid, text, jsonb);
 drop function private.check_values(text, text, integer, text, jsonb, boolean);
 drop function public.end_guest_session(text);

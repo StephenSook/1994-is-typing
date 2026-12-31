@@ -263,6 +263,23 @@ language sql stable set search_path = '' as $$
                     and r.row_version::text = row_seen ->> 'rowVersion' and r.hash = row_seen ->> 'seenHash')
 $$;
 
+-- What stands in the way of a job: {state, reason}. Null when it may go. Asked when it comes in, and again when it is its turn.
+-- `here`: the sessions that are connected to the machine now. Null when nobody asked.
+create function private.in_the_way(s private.shops, j private.jobs, here text[] default null) returns text[]
+language plpgsql stable set search_path = '' as $$
+begin
+  if s.write_place <> 'cloud' or j.request ->> 'placeVersion' <> s.place_version::text then
+    return array['conflict', 'place_moved'];
+  elsif j.kind = 'edit' and not private.still_the_same(s.id, j.form_id, j.request -> 'editsRow') then
+    return array['conflict', 'record_moved'];
+  elsif j.kind in ('undo', 'restore', 'import') and j.request ->> 'expectedHead' is distinct from s.head_rev::text then
+    return array['conflict', 'book_moved'];
+  elsif j.kind = 'desk' and here is not null and not j.request ->> 'sessionId' = any (here) then
+    return array['dropped', 'person_gone'];
+  end if;
+  return null;
+end $$;
+
 -- The one way into the line. The caller has locked the shop and looked for the number already.
 create function private.put_in_line(shop private.shops, who private.caller, request jsonb, body_hash bytea) returns private.jobs
 language plpgsql volatile set search_path = '' as $$
@@ -270,6 +287,7 @@ declare
   j private.jobs;
   v_seq integer;
   v_device uuid := (request ->> 'deviceId')::uuid;
+  v_way text[];
 begin
   if (select count(*) from private.jobs t where t.shop_id = shop.id and t.state = 'waiting') >= (select t.waiting_jobs from private.settings t) then
     perform private.refuse(429, 'line_is_full', 'the line is full, try again later');
@@ -282,8 +300,9 @@ begin
     from private.devices d where d.shop_id = shop.id and d.id = v_device
   returning * into strict j;
   insert into private.wakes (shop_id, job_id) values (shop.id, j.id);
-  if j.kind = 'edit' and not private.still_the_same(shop.id, j.form_id, request -> 'editsRow') then
-    return private.set_state(shop.id, j.id, 'conflict', 'record_moved');
+  v_way := private.in_the_way(shop, j);                    -- known already: no machine has to start for it
+  if v_way is not null then
+    return private.set_state(shop.id, j.id, v_way[1], v_way[2]);
   end if;
   return private.set_state(shop.id, j.id, 'waiting');
 end $$;

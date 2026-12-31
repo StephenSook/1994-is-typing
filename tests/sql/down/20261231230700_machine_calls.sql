@@ -1,12 +1,13 @@
 drop function public.shop_picture(uuid, integer, text, text);
 drop function public.report_failure(uuid, integer, text, uuid, integer, text, text);
 drop function public.give_up(uuid, integer, text, uuid, integer, text, text);
+drop function public.renew_keyboard(uuid, integer, text, uuid, integer, integer);
 drop function public.start_checking(uuid, integer, text, uuid, integer);
 drop function private.not_held(private.shops, uuid, integer);
 drop function private.held(private.shops, uuid, integer);
-drop function public.claim_next(uuid, integer, text);
+drop function public.claim_next(uuid, integer, text, text[]);
 drop function private.begin_try(private.shops, private.jobs, text);
-drop function private.in_the_way(private.shops, private.jobs);
+drop function private.lease_lives(private.shops, private.jobs);
 drop function public.read_head(uuid, integer, text, uuid);
 drop function private.job_now(private.jobs);
 drop function private.check_view(private.checks);

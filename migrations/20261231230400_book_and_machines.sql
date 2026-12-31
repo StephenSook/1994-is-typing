@@ -24,6 +24,7 @@ create table private.keyboards (
   lease integer not null,
   fence integer not null,
   until timestamptz not null,
+  given_back_at timestamptz,                              -- the files were frozen then. No key counts after it
   foreign key (shop_id, job_id) references private.jobs on delete cascade
 );
 create index keyboards_job on private.keyboards (shop_id, job_id);
@@ -155,8 +156,7 @@ create table private.previews (
   object_version text,
   diff jsonb,
   reason text,
-  asked_by text,
-  asked_by_session uuid,
+  seen_at timestamptz,                                    -- a person has looked at it
   ends_at timestamptz not null,
   primary key (shop_id, id),
   foreign key (shop_id, target_job_id) references private.jobs on delete cascade,

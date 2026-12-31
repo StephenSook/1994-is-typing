@@ -12,7 +12,9 @@ create table private.settings (
   opens_for_everyone integer not null default 400,        -- in one hour
   waiting_jobs integer not null default 60,               -- in one line
   tries_in_all integer not null default 8,                -- of one job, whatever the reason
-  start_time interval not null default '90 seconds'       -- a machine that is not ready by then has failed
+  start_time interval not null default '90 seconds',      -- a machine that is not ready by then has failed
+  lease_time interval not null default '2 minutes',       -- of the keyboard. The machine renews it while the person is there
+  preview_time interval not null default '10 minutes'     -- how long a person may think about an undo
 );
 insert into private.settings default values;
 
@@ -72,6 +74,7 @@ create table private.shops (
   paused_reason text,
   last_seq integer not null default 0,
   last_event integer not null default 0,
+  last_lease integer not null default 0,
   ends_at timestamptz,
   made_at timestamptz not null default now(),
   check ((kind = 'guest') = (ends_at is not null))

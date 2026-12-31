@@ -73,37 +73,47 @@ begin
       'failed', (select f.reasons from private.check_failures f where f.shop_id = s.id and f.job_id = j.id and f.fence = j.fence and f.attempt = j.attempt)) end;
 end $$;
 
--- What stands in the way of a waiting job, now that it is its turn: {state, reason}. Null when it may go.
-create function private.in_the_way(s private.shops, j private.jobs) returns text[]
-language plpgsql volatile set search_path = '' as $$
-begin
-  if s.write_place <> 'cloud' or j.request ->> 'placeVersion' <> s.place_version::text then
-    return array['conflict', 'place_moved'];
-  elsif j.kind = 'edit' and not private.still_the_same(s.id, j.form_id, j.request -> 'editsRow') then
-    return array['conflict', 'record_moved'];
-  elsif j.kind in ('undo', 'restore', 'import') and j.request ->> 'expectedHead' is distinct from s.head_rev::text then
-    return array['conflict', 'book_moved'];
-  end if;
-  return null;
-end $$;
+-- True while the person of this desk job has the keyboard of this machine.
+create function private.lease_lives(s private.shops, j private.jobs) returns boolean
+language sql stable set search_path = '' as $$
+  select exists (select from private.keyboards b where b.shop_id = s.id and b.job_id = j.id and b.fence = s.fence and b.given_back_at is null and b.until > clock_timestamp())
+$$;
 
 -- A new try of this job, by this machine.
 create function private.begin_try(s private.shops, j private.jobs, new_state text) returns jsonb
 language plpgsql volatile set search_path = '' as $$
 declare
   c private.copies := private.head_of(s);
+  v_more jsonb := '{}';
 begin
   update private.jobs t set fence = s.fence, attempt = t.attempt + 1 where t.shop_id = s.id and t.id = j.id returning * into strict j;
   insert into private.attempts (shop_id, job_id, fence, attempt) values (s.id, j.id, j.fence, j.attempt);
   j := private.set_state(s.id, j.id, new_state);
-  return private.job_now(j) || jsonb_build_object(
+  if j.kind = 'desk' and new_state = 'typing' then
+    if not private.lease_lives(s, j) then
+      update private.shops t set last_lease = t.last_lease + 1 where t.id = s.id returning * into s;
+      insert into private.keyboards (shop_id, job_id, holder_session, lease, fence, until)
+      select s.id, j.id, j.request ->> 'sessionId', s.last_lease, s.fence, clock_timestamp() + t.lease_time from private.settings t
+      on conflict on constraint keyboards_pkey do update set job_id = excluded.job_id, holder_session = excluded.holder_session, lease = excluded.lease,
+        fence = excluded.fence, until = excluded.until, given_back_at = null;
+    end if;
+    select jsonb_build_object('lease', b.lease, 'until', private.utc(b.until)) into strict v_more from private.keyboards b where b.shop_id = s.id;
+  elsif j.kind = 'restore' then
+    select jsonb_build_object('target', jsonb_build_object('rev', t.rev, 'sha', t.sha, 'object', t.object, 'objectVersion', t.object_version)) into strict v_more
+      from private.copies t where t.shop_id = s.id and t.rev = (j.request ->> 'targetRev')::integer;
+  elsif j.kind = 'undo' then
+    select jsonb_build_object('preview', jsonb_build_object('sha', p.sha, 'object', p.object, 'objectVersion', p.object_version)) into strict v_more
+      from private.previews p where p.shop_id = s.id and p.id = (j.request ->> 'previewId')::uuid;
+  end if;
+  return private.job_now(j) || v_more || jsonb_build_object(
     'request', j.request, 'mapVersion', j.map_version, 'timeZone', s.time_zone,
     'map', (select m.map from private.form_maps m where m.program_id = s.program_id and m.form_id = j.form_id and m.version = j.map_version),
     'parentRev', c.rev, 'parentSha', c.sha, 'parentObject', c.object, 'parentObjectVersion', c.object_version);
 end $$;
 
 -- One job, or null. A job that somebody left active comes first, also while the line is paused.
-create function public.claim_next(shop_id uuid, fence integer, secret text) returns jsonb
+-- `here`: the sessions that are connected now. A desk job of somebody who has gone is dropped.
+create function public.claim_next(shop_id uuid, fence integer, secret text, here text[] default '{}') returns jsonb
 language plpgsql volatile security definer set search_path = '' as $$
 declare
   s private.shops := private.as_machine(claim_next.shop_id, claim_next.fence, claim_next.secret);
@@ -119,24 +129,27 @@ begin
   if found then
     -- Taking over is not a loss. If the old try was one, that has been written already.
     perform private.end_attempt(j, 'taken_over');
-    if j.attempt < (select t.tries_in_all from private.settings t) then
-      select * into k from private.checks t
-       where t.shop_id = s.id and t.job_id = j.id and t.fence = j.fence and t.attempt = j.attempt and t.parent_rev = s.head_rev
-         and t.request_hash = encode(j.body_hash, 'hex') and t.map_version is not distinct from j.map_version;
-      if found then
-        return private.begin_try(s, j, 'checking') || jsonb_build_object('takeOver', private.check_view(k));
-      end if;
+    select * into k from private.checks t
+     where t.shop_id = s.id and t.job_id = j.id and t.fence = j.fence and t.attempt = j.attempt and t.parent_rev = s.head_rev
+       and t.request_hash = encode(j.body_hash, 'hex') and t.map_version is not distinct from j.map_version;
+    if j.attempt >= (select t.tries_in_all from private.settings t) then
+      -- A runner that falls over again and again on one entry must not do it for ever.
+      perform private.set_state(s.id, j.id, 'set_aside', 'tried_too_often');
+    elsif k.shop_id is not null then
+      return private.begin_try(s, j, 'checking') || jsonb_build_object('takeOver', private.check_view(k));
+    elsif j.kind = 'desk' and not private.lease_lives(s, j) then
+      -- Nobody can type again what a person typed. The line goes on without it.
+      perform private.set_state(s.id, j.id, 'unsure', 'lease_over');
+    else
       return private.begin_try(s, j, 'typing');
     end if;
-    -- A runner that falls over again and again on one entry must not do it for ever.
-    perform private.set_state(s.id, j.id, 'set_aside', 'tried_too_often');
   end if;
 
   if s.paused_reason is not null then
     return null;
   end if;
   for j in select * from private.jobs t where t.shop_id = s.id and t.state = 'waiting' order by t.seq loop
-    v_way := private.in_the_way(s, j);
+    v_way := private.in_the_way(s, j, coalesce(here, '{}'));
     if v_way is null then
       return private.begin_try(s, j, 'typing');
     end if;
@@ -165,7 +178,8 @@ begin
   return private.job_now(j) || jsonb_build_object('rev', s.head_rev);
 end $$;
 
--- After the save key of the old program, and before the files are read.
+-- After the save key of the old program, and before the files are read. For desk work: after the files are frozen, which gives the
+-- keyboard back. When the lease was over by then, the job ends here as `unsure`, so look at the state in the answer.
 create function public.start_checking(shop_id uuid, fence integer, secret text, job_id uuid, attempt integer) returns jsonb
 language plpgsql volatile security definer set search_path = '' as $$
 declare
@@ -175,10 +189,36 @@ begin
   if j.id is null then
     perform private.refuse(409, 'not_held', 'this try does not hold the line');
   end if;
+  if j.kind = 'desk' and j.state = 'typing' then
+    if not private.lease_lives(s, j) then
+      perform private.end_attempt(j, 'unsure');
+      return private.job_now(private.set_state(s.id, j.id, 'unsure', 'lease_over'));
+    end if;
+    update private.keyboards b set given_back_at = clock_timestamp() where b.shop_id = s.id;
+  end if;
   if j.state = 'typing' then
     j := private.set_state(s.id, j.id, 'checking');
   end if;
   return private.job_now(j);
+end $$;
+
+-- While the person is there. A lease that is over cannot come back.
+create function public.renew_keyboard(shop_id uuid, fence integer, secret text, job_id uuid, attempt integer, lease integer) returns jsonb
+language plpgsql volatile security definer set search_path = '' as $$
+declare
+  s private.shops := private.as_machine(renew_keyboard.shop_id, renew_keyboard.fence, renew_keyboard.secret);
+  j private.jobs := private.held(s, renew_keyboard.job_id, renew_keyboard.attempt);
+  v_until timestamptz;
+begin
+  if j.id is null or not private.lease_lives(s, j) then
+    perform private.refuse(409, 'lease_over', 'the time at the keyboard is over');
+  end if;
+  update private.keyboards b set until = clock_timestamp() + (select t.lease_time from private.settings t)
+   where b.shop_id = s.id and b.lease = renew_keyboard.lease returning b.until into v_until;
+  if not found then
+    perform private.refuse(409, 'lease_over', 'the time at the keyboard is over');
+  end if;
+  return jsonb_build_object('lease', renew_keyboard.lease, 'until', private.utc(v_until));
 end $$;
 
 -- The entry ends without a record. It can never end as `saved` here.
@@ -246,6 +286,6 @@ begin
 end $$;
 
 grant execute on function public.machine_ready(uuid, integer, text, uuid, integer, text, integer), public.read_head(uuid, integer, text, uuid),
-  public.claim_next(uuid, integer, text), public.start_checking(uuid, integer, text, uuid, integer),
+  public.claim_next(uuid, integer, text, text[]), public.start_checking(uuid, integer, text, uuid, integer), public.renew_keyboard(uuid, integer, text, uuid, integer, integer),
   public.give_up(uuid, integer, text, uuid, integer, text, text), public.report_failure(uuid, integer, text, uuid, integer, text, text),
   public.shop_picture(uuid, integer, text, text) to anon, authenticated;

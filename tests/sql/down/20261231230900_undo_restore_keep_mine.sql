@@ -1,0 +1,15 @@
+drop function private.apply_restore(private.shops, private.jobs, integer);
+drop function private.restore_problem(private.shops, private.jobs, private.checks);
+drop function public.restore_copy(uuid, integer, integer, text, uuid);
+drop function private.leave_book(uuid, uuid, integer);
+drop function private.undo_problem(private.shops, private.jobs, private.checks);
+drop function public.request_undo(uuid, uuid, text, uuid);
+drop function public.preview_made(uuid, integer, text, uuid, jsonb);
+drop function public.next_preview(uuid, integer, text);
+drop function public.preview_undo(uuid, integer, text, uuid);
+drop function private.why_no_undo(private.shops, private.jobs);
+drop function private.only_own(private.caller, private.jobs);
+drop function public.keep_mine(uuid, uuid, integer, text, text, uuid);
+drop function private.need_number(uuid);
+drop function private.call_hash(text, jsonb);
+drop function private.new_request(private.shops, private.caller, uuid, text, jsonb);

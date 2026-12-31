@@ -39,9 +39,20 @@ end $$;
 create function private.has_work(shop uuid) returns boolean
 language sql stable set search_path = '' as $$
   select exists (select from private.jobs j where j.shop_id = shop and j.state in ('waiting', 'typing', 'checking'))
+      or exists (select from private.previews p where p.shop_id = shop and p.state = 'asked' and p.ends_at > clock_timestamp())
 $$;
 
 -- ---------- the visitor at the door ----------
+
+-- The old screen shows every box. Somebody who may not see one box may not see the screen.
+create function private.sees_all(program text, who text) returns boolean
+language sql stable set search_path = '' as $$
+  select not exists (select from private.forms f cross join lateral jsonb_array_elements(f.form -> 'fields') x(f)
+                      where f.program_id = program and f.version = private.newest_form(f.program_id, f.form_id) and x.f -> 'hiddenFor' ? who)
+$$;
+
+create function private.session_of(who private.caller) returns text
+language sql immutable set search_path = '' as $$ select coalesce(who.session_id::text, who.user_id) $$;
 
 -- The Gatekeeper asks this with the visitor's own sign-in or key, so it cannot open more than the visitor can.
 create function public.may_open(shop_id uuid, guest_credential text default null) returns jsonb
@@ -49,15 +60,11 @@ language plpgsql volatile security definer set search_path = '' as $$
 declare
   who private.caller := private.enter(coalesce(may_open.shop_id, '00000000-0000-0000-0000-000000000000'), guest_credential);
   s private.shops;
-  v_hides boolean;
 begin
   select * into strict s from private.shops t where t.id = who.shop_id;
-  -- The old screen shows every box. Somebody who may not see one box may not see the screen.
-  select coalesce(bool_or(x.f -> 'hiddenFor' ? who.role), false) into v_hides
-    from private.forms f cross join lateral jsonb_array_elements(f.form -> 'fields') x(f)
-   where f.program_id = s.program_id and f.version = private.newest_form(f.program_id, f.form_id);
-  return jsonb_strip_nulls(jsonb_build_object('shopId', s.id, 'role', who.role, 'kind', s.kind, 'place', s.write_place, 'programId', s.program_id,
-    'region', s.region, 'sees', case when v_hides then 'no_screen' else 'everything' end, 'endsAt', private.utc(s.ends_at), 'work', private.has_work(s.id)));
+  -- `session` goes into the token of the door, so that the machine knows whose keys it hears.
+  return jsonb_strip_nulls(jsonb_build_object('shopId', s.id, 'role', who.role, 'session', private.session_of(who), 'kind', s.kind, 'place', s.write_place, 'programId', s.program_id,
+    'region', s.region, 'sees', case when private.sees_all(s.program_id, who.role) then 'everything' else 'no_screen' end, 'endsAt', private.utc(s.ends_at), 'work', private.has_work(s.id)));
 end $$;
 
 -- ---------- one machine for each shop ----------
