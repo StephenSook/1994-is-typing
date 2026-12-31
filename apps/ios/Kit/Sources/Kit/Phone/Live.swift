@@ -109,7 +109,7 @@ import Foundation
   }
 
   private func heard(_ text: String, from current: any LiveSocket) {
-    guard let event = try? Contract.read(LiveEvent.self, from: Data(text.utf8)), event.shopId == shopId else {
+    guard text.utf8.count <= Backend.longest, let event = try? Contract.read(LiveEvent.self, from: Data(text.utf8)), event.shopId == shopId else {
       badMessages += 1
       return
     }
