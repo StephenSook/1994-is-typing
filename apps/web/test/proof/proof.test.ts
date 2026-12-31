@@ -142,7 +142,8 @@ describe('docs/JUDGE.md', () => {
   it('every link leads to a file', () => {
     const links = [...judge.matchAll(/\]\(([^)#]+)\)/g)].map((m) => m[1]!);
     expect(links.length).toBeGreaterThan(12);
-    for (const l of links) expect(existsSync(join(REPO, 'docs', l)), l).toBe(true);
+    const site = 'https://preview-nbt4--1994-is-typing.amplify.app';
+    for (const l of links.filter((l) => l !== site)) expect(existsSync(join(REPO, 'docs', l)), l).toBe(true);
   });
   it('every number is one of the page', () => {
     const steps = judge.replace(/^\d\. /gm, '').replace('60 seconds', '').replace('steps 1 to 3', '');

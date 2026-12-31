@@ -7,7 +7,7 @@ Other tools can show an old program on a phone, and some redraw it. Mine gives y
 ## Live link
 
 <!-- LIVE LINK: replace the next line when the page is deployed -->
-**Not deployed yet. The link will stand here.**
+**Preview: https://preview-nbt4--1994-is-typing.amplify.app** The final address will stand here when it opens.
 
 ## Try it in 60 seconds, no account
 
@@ -16,7 +16,7 @@ Other tools can show an old program on a phone, and some redraw it. Mine gives y
 3. Read the answer: "Saved in this browser". It comes after the file check, not before.
 4. Open `/proof/` on the same address. It works with scripts turned off.
 
-Until the link is live, steps 1 to 3 run on your own computer: `pnpm install`, then `./scripts/proof-run try`.
+The page is on a [preview address](https://preview-nbt4--1994-is-typing.amplify.app) now. There the old program runs in your browser, because the old computer on AWS is not connected yet. To run the same on your own computer: `pnpm install`, then `./scripts/proof-run try`.
 
 ## Where to look
 
@@ -36,7 +36,7 @@ Every number, its source and its limits: [proof/numbers.json](proof/numbers.json
 | Lambda MicroVMs | One small machine for one shop. It runs the old program, sleeps, and wakes on the same screen | [spikes/2b/setup.sh](../spikes/2b/setup.sh) | Tested on AWS, not joined to the page |
 | Amplify database and Data API | Keeps the line of entries and decides who sees what | [spikes/2e/app/migrations](../spikes/2e/app/migrations) | Tested in a test app |
 | Amplify sign-in | Owner and staff. Guests need none | [spikes/2e/app/amplify.jsonc](../spikes/2e/app/amplify.jsonc) | Tested in a test app |
-| Amplify Hosting | Serves the page | [amplify.jsonc](../amplify.jsonc) | Set up, not live |
+| Amplify Hosting | Serves the page | [amplify.jsonc](../amplify.jsonc) | Live on a [preview address](https://preview-nbt4--1994-is-typing.amplify.app), the final address is not open yet |
 | S3 | Holds the machine's image now. Each checked copy of the shop's file later | [spikes/2b/setup.sh](../spikes/2b/setup.sh) | The copies are not built |
 
 ## What does not work yet

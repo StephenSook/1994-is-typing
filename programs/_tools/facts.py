@@ -11,7 +11,7 @@ def start(command, country, keyboard, **conf):
 FACTS = {
     "sccv": {
         "id": "sccv", "version": 1, "name": "S.C.C.V.", "maker": "Wilson, Everton, Luiz and Oswaldo, published by Luiz Carlin", "year": 1994,
-        "yearProof": "README.md of its repo: \"originalmente em CA-Clipper Summer '87 / DOS (1994)\". The program's own files name no year",
+        "yearProof": "README.md of its repo: \"originalmente em CA-Clipper Summer '87 / DOS (1994)\". 34 of its source files carry a date in 1994 at the top, such as 20/05/94 in CVMTCLI.PRG",
         "country": "BR", "language": "pt", "licence": "GPL-3.0", "source": "https://github.com/lcarlin/SCCV/tree/7f1c3b4315c5f87582260874bcd546c6d806df31/legacy",
         "mayShare": True, "mayHost": True, "mayFilm": True, "start": start("set CLIPPER=F40;SCCV.EXE", 55, "po 860"), "typing": "scan_code",
         "originalSha": "ec64d0f1e1ba6b332beb5b2d8911f1acd0fbd76d96161d57d98cf3a93f78be09",

@@ -1,6 +1,6 @@
 # S.C.C.V., a car dealer's program from Brazil
 
-- **Year:** 1994. Its repo says: "originalmente em CA-Clipper Summer '87 / DOS (1994)". The program's own files name no year.
+- **Year:** 1994. Its repo says: "originalmente em CA-Clipper Summer '87 / DOS (1994)". 34 of its source files carry a date in 1994 at the top, such as `DATA: 20/05/94` in `source/CVMTCLI.PRG`. The data files say January 1, 1994 only because we set that date when we built the clean copy.
 - **Makers:** the source files name Wilson, Everton, Luiz and Oswaldo. Luiz Carlin published it.
 - **From:** https://github.com/lcarlin/SCCV/tree/7f1c3b4315c5f87582260874bcd546c6d806df31/legacy
 - **Licence:** GPL-3.0. The file is `LICENSE` at the top of that repo, and here beside this page: https://github.com/lcarlin/SCCV/blob/7f1c3b4315c5f87582260874bcd546c6d806df31/LICENSE. We cannot see whether all four makers agreed to it.
