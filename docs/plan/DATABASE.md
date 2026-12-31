@@ -118,3 +118,6 @@ From the security review of the phone apps:
 54. A shop's own file can be hostile. The reader refuses lengths that lie and memos that many rows share beyond 16 MB. The runner still needs its own limit on memory and time.
 55. The page may only print a check that the receipt carries. `ReceiptView` has no field for "still there after the program was opened again", so that line is hidden. Please add `reopenedSame` to the view when the runner writes receipts.
 56. An entry whose answer got lost is asked about again with the same number, and sent again only when `read_job` says that the number does not exist. So `add_job` must stay safe to repeat, and "no such job" must never be the answer for a job that is still being written.
+57. A receipt must carry every value that was sent, also `group`. Phones and page say "Could not tell" when one is missing.
+58. `keep_mine` and `request_undo` must be safe to repeat with the same `request_id`, as `add_job` is.
+59. `read_job` should give two different answers for "no such job" and "this shop is over". Today a phone cannot tell them apart by the status alone.
