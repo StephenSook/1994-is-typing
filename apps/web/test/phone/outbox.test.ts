@@ -218,7 +218,7 @@ it('checks a truncated success response from the installed SDK before sending ag
   const line = await openOutbox({ ...options, send: api.addJob, readJob: api.readJob });
   await line.enqueue(job);
   await line.setOnline(true);
-  expect(transport.mock.calls.map(([url]) => String(url).split('/').at(-1))).toEqual(['add_job', 'read_job']);
+  expect(transport.mock.calls.map(([url]) => String(url).split('/').at(-1))).toEqual(['add_job', 'read_job', 'wake']);
   expect(await line.count()).toBe(0);
   line.close();
 });
