@@ -116,3 +116,5 @@ From the security review of the phone apps:
 52. "Forget everything" in the browser should end the guest shop at the server before it wipes. That needs the call `end_guest_session` in the contract. Until then a copied key works until the shop ends by itself.
 53. An answer or a socket message is never larger than 1 MB. The clients refuse a larger one. So a list of entries comes in pages.
 54. A shop's own file can be hostile. The reader refuses lengths that lie and memos that many rows share beyond 16 MB. The runner still needs its own limit on memory and time.
+55. The page may only print a check that the receipt carries. `ReceiptView` has no field for "still there after the program was opened again", so that line is hidden. Please add `reopenedSame` to the view when the runner writes receipts.
+56. An entry whose answer got lost is asked about again with the same number, and sent again only when `read_job` says that the number does not exist. So `add_job` must stay safe to repeat, and "no such job" must never be the answer for a job that is still being written.
