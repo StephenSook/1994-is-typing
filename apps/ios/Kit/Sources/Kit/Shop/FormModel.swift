@@ -6,7 +6,7 @@ import Observation
 @MainActor @Observable public final class FormModel {
   public enum Trouble: Sendable, Equatable { case full, failed }
 
-  public let form: Form, program: Program, fields: [Field], reader: Reader
+  public let form: Form, program: Program, fields: [Field], reader: Reader, site: Site?
   public private(set) var values: Vals = [:]
   /// The record that is being changed. Without it the entry is a new one.
   public private(set) var row: RecordRow?
@@ -28,8 +28,8 @@ import Observation
   @ObservationIgnored private var turn = 0
   @ObservationIgnored private var posting = false
 
-  public init(_ station: Station, form: Form = .sccvCustomer, program: Program = .sccv, reader: Reader = .here(), numbers: JobNumbers? = nil, now: @escaping () -> Date = Date.init) {
-    (self.station, self.form, self.program, self.reader, self.now) = (station, form, program, reader, now)
+  public init(_ station: Station, form: Form = .sccvCustomer, program: Program = .sccv, reader: Reader = .here(), site: Site? = nil, numbers: JobNumbers? = nil, now: @escaping () -> Date = Date.init) {
+    (self.station, self.form, self.program, self.reader, self.site, self.now) = (station, form, program, reader, site, now)
     self.numbers = numbers ?? JobNumbers()
     fields = form.fields(for: .guest)
   }

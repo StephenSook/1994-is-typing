@@ -18,7 +18,7 @@ final class Pictures: ShopCase {
 
   func test_all_states() {
     launch(size: Self.env["SIZE"].flatMap { $0.isEmpty ? nil : $0 })
-    XCTAssertTrue(app.buttons["open-shop"].waitForExistence(timeout: 10))
+    XCTAssertTrue(app.buttons["open-shop"].comes(10))
     take("01-welcome")
     server.door = "starting"
     open()
@@ -64,7 +64,7 @@ final class Pictures: ShopCase {
       take("14-" + state)
       app.terminate()
       launch(size: Self.env["SIZE"].flatMap { $0.isEmpty ? nil : $0 })
-      XCTAssertTrue(app.buttons["open-shop"].waitForExistence(timeout: 10))
+      XCTAssertTrue(app.buttons["open-shop"].comes(10))
       open()
       _ = see("old-screen")
       app.buttons["example"].firstMatch.tap()
@@ -94,7 +94,7 @@ final class Pictures: ShopCase {
   /// "1994 is typing" on the lock screen, as far as the simulator shows it.
   func test_lock_screen() {
     launch()
-    XCTAssertTrue(app.buttons["open-shop"].waitForExistence(timeout: 10))
+    XCTAssertTrue(app.buttons["open-shop"].comes(10))
     open()
     _ = see("old-screen")
     app.buttons["example"].firstMatch.tap()
@@ -130,7 +130,7 @@ final class Access: ShopCase {
   func test_audit() throws {
     continueAfterFailure = true
     launch()
-    XCTAssertTrue(app.buttons["open-shop"].waitForExistence(timeout: 10))
+    XCTAssertTrue(app.buttons["open-shop"].comes(10))
     try audit("welcome")
     app.buttons["open-shop"].firstMatch.tap()
     _ = see("old-screen")

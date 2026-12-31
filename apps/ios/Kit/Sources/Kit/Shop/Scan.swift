@@ -31,10 +31,43 @@ public struct VIN: Sendable, Equatable {
   }
 }
 
-/// Our own QR labels. Proposed to the backend builder, not yet part of the contract.
+/// The web page of the product. Only a link to this place can invite, so a sticker with another address cannot.
+public struct Site: Sendable, Equatable {
+  let host: String, port: Int?
+  /// nil when the build has no address, or one that is not safe.
+  public init?(_ address: String?) {
+    guard let link = URLComponents(string: (address ?? "").trimmed), link.scheme?.lowercased() == "https", let host = link.encodedHost, !host.isEmpty,
+          link.user == nil, link.password == nil, ["", "/"].contains(link.percentEncodedPath), link.query == nil, link.fragment == nil else { return nil }
+    (self.host, port) = (host.lowercased(), link.port == 443 ? nil : link.port)
+  }
+}
+
+/// An invitation is a normal link, https://<our site>/join#<token>. A phone without the app opens it in its browser.
+/// The token stands after the #, because a browser does not send that part to a server. Points 43 and 48 of docs/plan/DATABASE.md.
+public enum Invitation: Sendable, Equatable {
+  case token(String)
+  /// It looks like an invitation, but it is not one of ours: another site, no https, or no whole token.
+  case notOurs
+
+  /// nil when it is no link to a "join" page at all.
+  public init?(link text: String, site: Site?) {
+    guard let link = URLComponents(string: text.trimmed), let scheme = link.scheme?.lowercased(), ["http", "https"].contains(scheme), let host = link.encodedHost,
+          ["/join", "/join/"].contains(link.percentEncodedPath.lowercased()) else { return nil }
+    guard let site, scheme == "https", host.lowercased() == site.host, (link.port == 443 ? nil : link.port) == site.port, link.user == nil, link.password == nil,
+          link.query == nil, link.percentEncodedPath == "/join", let token = link.percentEncodedFragment, Self.whole(token) else { self = .notOurs; return }
+    self = .token(token)
+  }
+  /// What somebody typed by hand is only the token.
+  public init?(typed text: String) {
+    guard Self.whole(text.trimmed) else { return nil }
+    self = .token(text.trimmed)
+  }
+  /// The same letters and lengths as in the Android app.
+  private static func whole(_ token: String) -> Bool { token.wholeMatch(of: /[A-Za-z0-9_\-]{20,200}/) != nil }
+}
+
+/// Our own QR label on a shelf or a folder.
 public enum Label: Sendable, Equatable {
-  /// 1994:join:<invitation>
-  case join(String)
   /// 1994:record:<form>:<key>
   case record(form: String, key: String)
 
@@ -42,14 +75,12 @@ public enum Label: Sendable, Equatable {
     let parts = text.trimmed.split(separator: ":", maxSplits: 3, omittingEmptySubsequences: false).map(String.init)
     guard parts.count >= 3, parts[0] == "1994" else { return nil }
     switch parts[1] {
-    case "join" where parts.count == 3 && (8...200).contains(parts[2].utf8.count) && parts[2].utf8.allSatisfy { (0x21...0x7e).contains($0) }: self = .join(parts[2])
     case "record" where parts.count == 4 && (1...80).contains(parts[2].count) && !parts[3].isEmpty: self = .record(form: parts[2], key: parts[3])
     default: return nil
     }
   }
   public var text: String {
     switch self {
-    case .join(let invitation): "1994:join:" + invitation
     case .record(let form, let key): "1994:record:\(form):\(key)"
     }
   }
@@ -60,6 +91,8 @@ public enum Scanned: Sendable, Equatable {
   case record(form: String, key: String)
   /// An invitation to a shop. It is no value for a box, and its text is not handed on, so nothing can join from here.
   case invitation
+  /// A link that looks like an invitation and is not one of ours. It is no value for a box either.
+  case noInvitation
   /// One box is made for it.
   case fills(Field, String)
   /// It fits these boxes, so the person says which one.
@@ -69,9 +102,13 @@ public enum Scanned: Sendable, Equatable {
   /// No box can hold it.
   case fitsNothing(String)
 
-  public init(_ raw: String, form: Form, fields: [Field], reader: Reader) {
+  public init(_ raw: String, form: Form, fields: [Field], reader: Reader, site: Site?) {
+    switch Invitation(link: raw, site: site) {
+    case .token: self = .invitation; return
+    case .notOurs: self = .noInvitation; return
+    case nil: break
+    }
     switch Label(raw) {
-    case .join: self = .invitation; return
     case .record(let form, let key): self = .record(form: form, key: key); return
     case nil: break
     }

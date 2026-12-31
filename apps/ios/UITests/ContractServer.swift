@@ -18,7 +18,8 @@ final class ContractServer: @unchecked Sendable {
 
   init() throws {
     let options = NWParameters.tcp
-    options.requiredInterfaceType = .loopback
+    // The very address that the app calls. A listener on every address can get a number that another program already has on this one, and then the calls go there.
+    options.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: .any)
     listener = try NWListener(using: options)
     drawForm()
     let ready = DispatchSemaphore(value: 0)
@@ -124,7 +125,7 @@ final class ContractServer: @unchecked Sendable {
   }
   private func send(_ event: Object) {
     seq += 1
-    let shop = _calls.contains { $0.path == "join_shop" } ? Self.other : Self.guest
+    let shop = _calls.contains { $0.path == "join_guest_shop" } ? Self.other : Self.guest
     guard let text = try? JSONSerialization.data(withJSONObject: event.merging(["shopId": shop, "fence": 7, "seq": seq]) { $1 }) else { return }
     var data = Data([0x81])
     if text.count < 126 { data.append(UInt8(text.count)) } else { data.append(contentsOf: [126, UInt8(text.count >> 8), UInt8(text.count & 255)]) }
@@ -185,7 +186,7 @@ final class ContractServer: @unchecked Sendable {
     let later = ISO8601DateFormatter().string(from: Date(timeIntervalSinceNow: 3600))
     switch path {
     case "open_guest_shop": return (200, ["shopId": Self.guest, "guestCredential": "guest-of-the-test-0001", "endsAt": later])
-    case "join_shop": return said["invitation"] as? String == "good-invitation" ? (200, ["shopId": Self.other, "guestCredential": "guest-of-the-test-0002", "endsAt": later]) : (404, ["code": "NO_INVITATION"])
+    case "join_guest_shop": return said["invitation"] as? String == "good-invitation-0123456789" ? (200, ["shopId": Self.other, "guestCredential": "guest-of-the-test-0002", "endsAt": later]) : (404, ["code": "NO_INVITATION"])
     case "door":
       if _door == "starting" { return (202, ["source": "starting", "waitingFor": "machine", "retryAfterSeconds": 1]) }
       if _door == "busy" { return (503, ["source": "practice", "reason": "full"]) }

@@ -106,6 +106,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "finder"
+version = "1.0.0"
+dependencies = [
+ "book",
+ "contract",
+ "dbf",
+ "serde_json",
+ "text",
+]
+
+[[package]]
 name = "fixed"
 version = "1.0.0"
 dependencies = [

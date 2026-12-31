@@ -122,7 +122,7 @@ public struct WouldLose: Error, Equatable { public let entries: Int }
     await start()
   }
 
-  /// Goes into the shop of an invitation. The function join_shop is proposed, not yet part of the contract.
+  /// Goes into the shop of an invitation. The function join_guest_shop is proposed, not yet part of the contract.
   /// `losing` as above. It is asked before the invitation is used, because an invitation works only once.
   /// Not public: the app reaches it only through FormModel.invite and a yes of the person.
   func join(_ invitation: String, losing agreed: Int = 0) async throws {

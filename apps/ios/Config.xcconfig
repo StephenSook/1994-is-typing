@@ -3,7 +3,9 @@
 //   BACKEND_URL = https:/$()/host
 //   BACKEND_KEY = the public key of the database API
 //   GATE_URL = https:/$()/host
+//   SITE_URL = https:/$()/host, the web page. Only its links can invite a phone into a shop.
 BACKEND_URL =
 BACKEND_KEY =
 GATE_URL =
+SITE_URL =
 #include? "Local.xcconfig"
