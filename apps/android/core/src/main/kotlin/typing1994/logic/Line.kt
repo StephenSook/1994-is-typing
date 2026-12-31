@@ -46,8 +46,10 @@ data class Now(
     val line: Map<String, Step> = emptyMap(),
     /** Entries that are in no line yet. */
     val beside: Set<String> = emptySet(),
-    /** Entries that are only on this phone and go out by themselves. */
+    /** Entries that never left this phone and go out by themselves. */
     val waiting: Int = 0,
+    /** These, and the ones that went out and have no answer yet. As long as there is one, the line has something to do. */
+    val unanswered: Int = 0,
     /** Entries that stay on this phone until the person sends them or throws them away. */
     val held: Int = 0,
     /** Entries that have no shop yet. They go to a joined shop only when the person says so. */
@@ -101,8 +103,9 @@ data class Now(
         val job = (known as? Present)?.job
         val past = known as? Past
         val ended = link == Link.Ended
-        // The others wait on this phone, and this one does not: the shop has spoken about it.
-        val phone = if (id !in line && entry?.known == true) phone.copy(waiting = 0) else phone
+        val went = line[id]?.wentOut == true
+        // The others wait on this phone. This one does not when it went out, or when the shop has spoken about it.
+        val phone = if (went || id !in line && entry?.known == true) phone.copy(waiting = 0) else phone
         fun say(say: Say, asks: Boolean = false, sent: Boolean = false) = Said(Status(say, phone.offline, phone.waiting), link, ended, asks, sent = sent)
         if (entry?.held == true) return say(Say.WaitingOnPhone).let { it.copy(status = it.status.copy(waiting = 1)) }
         // The shop calls it saved, and its receipt does not hold these words.
@@ -112,9 +115,10 @@ data class Now(
             // It was asked for, and the answer got lost.
             if (known == null && entry != null && !entry.known && id !in line && id !in beside) return say(Say.Unsure, asks = !ended, sent = true)
             // An entry that went out can stand in the file, also when nobody can be asked any more.
-            if (ended && (known != null || entry?.known == true || line[id]?.maySend == false)) return say(Say.Unsure)
+            if (ended && (known != null || entry?.known == true || went)) return say(Say.Unsure)
             if (ended && (id in line || entry?.shopId != null)) return say(Say.Dropped)
-            if (job == null && line[id] == Step.Ask) return say(Say.Unsure, asks = true, sent = true)
+            // It went out and no answer came. While that answer can still come there is nothing for the person to do.
+            if (known == null && went && phone.machine != Machine.OldApp) return say(Say.Unsure, asks = line[id] != Step.Sent, sent = true)
         }
         val status = says((page ?: Page("")).let { p -> p.copy(jobs = if (job == null) p.jobs - id else p.jobs + (id to job)) }, id, phone)
         // What was known is never said as the state of now.
@@ -188,12 +192,13 @@ class Line(
             for ((id, said) in unwritten.toMap()) try { session.hear(said.first, said.second); unwritten -= id } catch (_: NoRoom) { break }
             val (line, failed) = last?.let { stores(it.shopId) }.let { it?.steps().orEmpty() to it?.failed().orEmpty() }
             val waiting = session.waiting()
-            val goes = waiting.count { !it.held && it.id !in line } + line.size
+            val beside = waiting.count { !it.held && it.id !in line }
+            val goes = beside + line.count { !it.value.wentOut }
             val mine = session.mine().map { m -> unwritten[m.id]?.let { m.heard(it.first, it.second) } ?: m }
             state.update {
                 it.copy(
                     shopId = last?.shopId, shopName = session.shopName(), joined = session.joined(), mine = mine, line = line, beside = waiting.map { w -> w.id }.toSet(),
-                    failed = failed.mapNotNull { f -> f.id?.let { id -> id to f.reason } }.toMap(), waiting = goes, held = waiting.count { w -> w.held },
+                    failed = failed.mapNotNull { f -> f.id?.let { id -> id to f.reason } }.toMap(), waiting = goes, unanswered = beside + line.size, held = waiting.count { w -> w.held },
                     loose = waiting.count { w -> w.shopId == null && !w.held }, stake = last?.let { at -> session.stake(at.shopId) } ?: Stake(), everything = session.everything(),
                     phone = it.phone.copy(waiting = goes),
                 )
@@ -494,7 +499,7 @@ class Line(
     suspend fun sendWaiting(): Boolean {
         if (addresses == null) return true
         refresh()
-        if (state.value.waiting == 0 && session.shop() == null) return true
+        if (state.value.unanswered == 0 && session.shop() == null) return true
         val line = ensureShop() ?: return true // It waits for the person, not for the network.
         moveWaiting(line)
         line.setOnline(true)

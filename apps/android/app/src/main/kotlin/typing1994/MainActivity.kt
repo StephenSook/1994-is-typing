@@ -71,7 +71,7 @@ class MainActivity : ComponentActivity() {
         parts.open = false
         parts.phone.hold()
         parts.line.look()
-        if (parts.connected && parts.line.news.value.waiting > 0) SendLater.plan(this)
+        if (parts.connected && parts.line.news.value.unanswered > 0) SendLater.plan(this)
     }
 }
 

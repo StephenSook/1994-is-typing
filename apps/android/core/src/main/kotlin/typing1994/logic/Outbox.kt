@@ -43,8 +43,10 @@ fun cloudAnswer(data: JsonElement, id: String, kind: JobKind? = null): JobInSnap
  */
 enum class Step {
     New, Ask, Sent, Again;
-    /** Only these two may go out. Every other one is asked about first, also after the app was closed. */
+    /** May it be sent now? Only these two may. Every other one is asked about first, also after the app was closed. */
     val maySend get() = this == New || this == Again
+    /** Was it ever sent? Then the shop can have it, whatever was said since, and it does not wait on this phone any more. */
+    val wentOut get() = this != New
 }
 data class Kept(val n: Long, val body: String, val step: Step)
 /** The entry stays readable for the person, also when it is damaged. */
