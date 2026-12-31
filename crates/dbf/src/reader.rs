@@ -97,14 +97,20 @@ pub(crate) fn read(source: &BookSource, spec: &BookTable, data: &[u8], letters: 
         for col in &columns {
             let raw = &record[offset..offset + col.len as usize];
             let text = field::readable(field::letters(file, base + offset, raw, letters))?;
+            let mut kept = raw;
             let value = match (col.kind.as_str(), text) {
                 (_, None) => None,
-                ("M", Some(pointer)) => field::readable(memo(source, file, base + offset, pointer.trim_matches(' '), letters))?,
+                ("M", Some(pointer)) => {
+                    // Keep the memo's own bytes, not its place, so an edit is seen even in a memo that cannot be read.
+                    let (name, at, memo) = memo(source, file, base + offset, pointer.trim_matches(' '))?;
+                    kept = memo;
+                    field::readable(field::memo_letters(&name, at, memo, letters))?
+                }
                 ("C", Some(text)) => Some(text.trim_end_matches(' ').to_owned()),
                 (_, Some(text)) => Some(text.trim_matches(' ').to_owned()),
             };
             values.extend(value.map(|v| (col.name.clone(), v)));
-            bytes.insert(col.name.clone(), field::hex(raw));
+            bytes.insert(col.name.clone(), field::hex(kept));
             offset += raw.len();
         }
         rows.push(field::row(index as u32 + 1, deleted, &spec.key_column, values, bytes));
@@ -112,13 +118,16 @@ pub(crate) fn read(source: &BookSource, spec: &BookTable, data: &[u8], letters: 
     Ok(Table { file: file.clone(), columns, rows })
 }
 
-fn memo(source: &BookSource, file: &str, at: usize, pointer: &str, letters: &text::Table) -> Result<String, FileError> {
+/// The memo file, the place of the text in it, and the text as raw bytes.
+type Memo<'a> = (String, usize, &'a [u8]);
+
+fn memo<'a>(source: &'a BookSource, file: &str, at: usize, pointer: &str) -> Result<Memo<'a>, FileError> {
     if pointer.is_empty() {
-        return Ok(String::new());
+        return Ok((String::new(), 0, &[]));
     }
     let block = pointer.parse::<usize>().map_err(|_| bad(file, at, "the memo block number is invalid"))?;
     if block == 0 {
-        return Ok(String::new());
+        return Ok((String::new(), 0, &[]));
     }
     let stem = file.rsplit_once('.').map_or(file, |(stem, _)| stem);
     let foxpro = source.files.get(file).and_then(|d| d.first()) == Some(&0xf5);
@@ -126,16 +135,17 @@ fn memo(source: &BookSource, file: &str, at: usize, pointer: &str, letters: &tex
     let data = source.files.get(&name).ok_or_else(|| error(&name, FileProblem::Missing, None, "the memo file is missing"))?;
     // Some Clipper programs write the dBase kind of memo under the FoxPro name. Its block size reads as zero.
     if foxpro && data.get(4..8) != Some(&[0; 4]) {
-        return fox_memo(&name, data, block, letters);
+        return fox_memo(name, data, block);
     }
     let start = block.checked_mul(512).ok_or_else(|| bad(file, at, "the memo block is out of range"))?;
     let rest = data.get(start..).ok_or_else(|| short(&name, data.len()))?;
     let end = rest.iter().position(|&b| b == 26).ok_or_else(|| short(&name, data.len()))?;
-    field::letters(&name, start, &rest[..end], letters)
+    Ok((name, start, &rest[..end]))
 }
 
 /// FoxPro keeps the block size in the memo file, and the kind and length before each text. All big end first.
-fn fox_memo(name: &str, data: &[u8], block: usize, letters: &text::Table) -> Result<String, FileError> {
+fn fox_memo(file: String, data: &[u8], block: usize) -> Result<Memo<'_>, FileError> {
+    let name = file.as_str();
     let number = |at: usize| data.get(at..at + 4).map(|b| u32::from_be_bytes([b[0], b[1], b[2], b[3]]) as usize);
     let size = data.get(6..8).map(|b| usize::from(u16::from_be_bytes([b[0], b[1]]))).ok_or_else(|| short(name, data.len()))?;
     if size == 0 {
@@ -148,5 +158,5 @@ fn fox_memo(name: &str, data: &[u8], block: usize, letters: &text::Table) -> Res
         return Err(error(name, FileProblem::UnknownType, Some(start), "this memo is not text"));
     }
     let text = data.get(start + 8..).and_then(|d| d.get(..len)).ok_or_else(|| short(name, data.len()))?;
-    field::letters(name, start + 8, text, letters)
+    Ok((file, start + 8, text))
 }

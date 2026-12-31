@@ -71,7 +71,7 @@ fn reads_dates_flags_floats_and_multi_block_memos() {
     assert_eq!(row.values["OK"], "T");
     assert_eq!(row.values["PRICE"], "1.25");
     assert_eq!(row.values["NOTE"], "x".repeat(513));
-    assert_eq!(row.bytes["NOTE"], "20202020202020202032");
+    assert_eq!(row.bytes["NOTE"], "78".repeat(513));
 }
 
 #[test]
@@ -155,4 +155,20 @@ fn reads_a_dbase_memo_under_a_foxpro_name() {
     memo.extend(b"a short note\x1a");
     source.files.insert(FILE.replace(".DBF", ".FPT"), memo);
     assert_eq!(Dbf::read(&source).expect("reads").tables[0].rows[0].values["NOTE"], "a short note");
+}
+
+#[test]
+fn memo_line_breaks_are_read_and_a_dirty_memo_keeps_its_bytes() {
+    let mut source = sample(&[("NAME", b'C', 2), ("NOTE", b'M', 10)], &[b" ab         1", b" cd         2"], false);
+    source.files.get_mut(FILE).expect("table")[0] = 0x83;
+    let mut memo = vec![0; 512];
+    memo.extend(b"one\r\ntwo\x8d\nthree\x1a");
+    memo.resize(1024, 0);
+    memo.extend(b"bad\x07\x1a");
+    source.files.insert(FILE.replace(".DBF", ".DBT"), memo);
+    let folder = Dbf::read(&source).expect("reads");
+    let rows = &folder.tables[0].rows;
+    assert_eq!(rows[0].values["NOTE"], "one\ntwo three");
+    assert_eq!(rows[1].values.get("NOTE"), None);
+    assert_eq!(rows[1].bytes["NOTE"], "62616407");
 }

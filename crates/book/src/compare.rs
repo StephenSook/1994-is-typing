@@ -156,6 +156,8 @@ impl Check<'_> {
             if old != new {
                 if col.kind == "padding" {
                     self.refuse(&format!("unused bytes changed at byte {}", base + at));
+                } else if col.kind == "M" {
+                    changed = true;
                 } else if x.bytes.get(name) != Some(&field::hex(old)) || y.bytes.get(name) != Some(&field::hex(new)) {
                     self.refuse("the stored bytes do not match the decoded fields");
                 } else if !x.deleted
@@ -167,8 +169,8 @@ impl Check<'_> {
                 } else {
                     changed = true;
                 }
-            } else if x.values.get(name) != y.values.get(name) {
-                // A memo can change in place even when its pointer is unchanged.
+            } else if x.values.get(name) != y.values.get(name) || x.bytes.get(name) != y.bytes.get(name) {
+                // A memo can change in place even when its pointer is unchanged, and even when it cannot be read.
                 changed = true;
             }
             at = end;

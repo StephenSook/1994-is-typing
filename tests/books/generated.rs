@@ -42,7 +42,7 @@ impl Seed {
             fixed_rows.push(row.clone());
             row.deleted = deleted;
             row.values.insert("NOTE".into(), String::new());
-            row.bytes.insert("NOTE".into(), "20".repeat(10));
+            row.bytes.insert("NOTE".into(), String::new());
             row.bytes.insert("ID".into(), hex(id.as_bytes()));
             dbf_rows.push(row);
         }
@@ -95,9 +95,12 @@ fn seeded_byte_changes_have_a_place() {
                     assert!(diff.side.iter().any(|s| s.file == file && (s.at..s.at + s.len).contains(&(at as u64))));
                 } else {
                     let i = (at - start) / width;
+                    // A memo that only moved has the same bytes. Its row must still be listed.
+                    let moved = file == DBF && (at - start) % width >= 10;
                     let rows = diff.changed.iter().chain(&diff.added).chain(&diff.deleted);
                     assert!(
-                        rows.into_iter().any(|r| r.file == file && r.row_number as usize == i + 1 && r.before_bytes != r.after_bytes),
+                        rows.into_iter()
+                            .any(|r| r.file == file && r.row_number as usize == i + 1 && (moved || r.before_bytes != r.after_bytes)),
                         "unreported {file} byte {at}"
                     );
                 }

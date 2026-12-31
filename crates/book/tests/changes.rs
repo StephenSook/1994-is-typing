@@ -158,8 +158,19 @@ fn memo_and_index_changes_listed() {
     assert_eq!(diff.changed.len(), 1);
     let row = &diff.changed[0];
     assert_eq!(row.after.as_ref().expect("memo")["NOTE"], "Sample");
-    assert_eq!(row.before_bytes, row.after_bytes);
+    assert_ne!(row.before_bytes, row.after_bytes);
     assert_eq!(between(&before, &after, &[allow("SAMPLE.IDX", SideKind::Counter)]).refused.len(), 5);
+}
+
+#[test]
+fn an_edit_inside_an_unreadable_memo_is_seen() {
+    let mut before = mixed();
+    before.files.get_mut("SAMPLE.DBT").expect("memo")[513] = 7;
+    let mut after = before.clone();
+    after.files.get_mut("SAMPLE.DBT").expect("memo")[512] = b'S';
+    let diff = between(&before, &after, &[allow("SAMPLE.DBT", SideKind::Memo)]);
+    assert_eq!(diff.changed.len(), 1);
+    assert_eq!(diff.changed[0].after.as_ref().expect("row").get("NOTE"), None);
 }
 
 #[test]
