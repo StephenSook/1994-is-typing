@@ -1,6 +1,7 @@
 // Everything the page knows about the old computer, in one place. line.ts writes it, the page only reads it.
 import type { CutStatus, Form, JobInSnapshot, Key, ReceiptView, RecordRow, UndoPreview } from '@1994/contract';
 import { proofOf } from '../phone/match';
+import type { Tricks } from '../local/tricks';
 import type { Phone } from '../phone/says';
 import type { Page } from '../phone/store';
 import type { Mine } from '../session';
@@ -70,6 +71,8 @@ export interface Line {
   ask(jobId: string): Promise<void>;
   /** The shop's files as they are now, name and bytes. Only the practice copy can give them so far. */
   files?(): [name: string, bytes: Uint8Array][];
+  /** Ways to get in the way of an entry. Only the practice copy has them. The line to the cloud does not. */
+  tricks?: Tricks;
   /** Starts again after "busy", "closed" or the end of the shop. */
   again(): void;
   close(): void;
