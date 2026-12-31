@@ -78,7 +78,7 @@ struct EntriesView: View {
 
 /// The shop, the language and the way out. Signing in comes here, in the first section, once the server has it.
 struct SettingsView: View {
-  let station: Station, form: FormModel
+  let station: Station, form: FormModel, join: () -> Void
   @State private var asking = false
   @State private var working = false
   @Environment(\.dismiss) private var dismiss
@@ -89,9 +89,10 @@ struct SettingsView: View {
       List {
         Section {
           if let shop = station.shop {
-            LabeledContent(station.joined ? Words.shopJoined : Words.yourShop) { Text(verbatim: form.program.called) }
+            LabeledContent(station.joined ? Words.shopJoined : Words.yourShop) { Text(verbatim: station.joinedMark ?? form.program.called) }
             if let ends = moment(shop.endsAt) { LabeledContent(Words.endsAt, value: ends.formatted(date: Calendar.current.isDateInToday(ends) ? .omitted : .abbreviated, time: .shortened)) }
           } else { Text(Words.why(station.link) ?? Words.openShopHint).foregroundStyle(Paint.muted) }
+          if station.link != .off { Button(Words.join, action: join).accessibilityIdentifier("join") }
         }
         Section {
           Button { if let url = URL(string: UIApplication.openSettingsURLString) { open(url) } } label: {

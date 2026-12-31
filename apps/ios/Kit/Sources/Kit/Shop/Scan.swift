@@ -56,7 +56,10 @@ public enum Label: Sendable, Equatable {
 }
 
 public enum Scanned: Sendable, Equatable {
-  case label(Label)
+  /// Our own label of a record.
+  case record(form: String, key: String)
+  /// An invitation to a shop. It is no value for a box, and its text is not handed on, so nothing can join from here.
+  case invitation
   /// One box is made for it.
   case fills(Field, String)
   /// It fits these boxes, so the person says which one.
@@ -67,7 +70,11 @@ public enum Scanned: Sendable, Equatable {
   case fitsNothing(String)
 
   public init(_ raw: String, form: Form, fields: [Field], reader: Reader) {
-    if let label = Label(raw) { self = .label(label); return }
+    switch Label(raw) {
+    case .join: self = .invitation; return
+    case .record(let form, let key): self = .record(form: form, key: key); return
+    case nil: break
+    }
     let vin = VIN(raw), text = vin?.text ?? raw.trimmed
     func holds(_ field: Field) -> Bool { [.text, .number].contains(field.kind) && !text.isEmpty && check(field, form.text, text, reader).problems.isEmpty }
     let boxes = fields.filter(holds)

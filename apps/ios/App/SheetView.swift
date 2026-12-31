@@ -20,6 +20,10 @@ struct SheetView: View {
         ScrollView {
           VStack(spacing: 0) {
             header
+            if let mark = station.joinedMark {
+              Label(Words.inShop(shop: mark), systemImage: "person.2").font(.subheadline.weight(.medium)).foregroundStyle(Paint.muted)
+                .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 20).padding(.bottom, 8).accessibilityIdentifier("in-shop")
+            }
             if station.unasked > 0 { unasked }
             if let entry { sent(entry) } else { open }
           }

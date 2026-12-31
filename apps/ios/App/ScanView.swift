@@ -18,26 +18,33 @@ struct ScanView: View {
     NavigationStack {
       ScrollView {
         VStack(alignment: .leading, spacing: 16) {
-          camera
-          if let asks { boxes(asks.text, asks.boxes, asks.doubt) } else {
-            // Without a camera there is nothing to hold a code in front of.
-            if let line = says ?? (joining ? Words.joinHint : DataScannerViewController.isSupported ? Words.scanHint : nil) { Text(line).font(.body).foregroundStyle(says == nil ? Paint.muted : Paint.stop) }
-            HStack(spacing: 10) {
-              TextField(Words.code, text: $typed).font(.body.weight(.medium)).textInputAutocapitalization(.never).autocorrectionDisabled().submitLabel(.done).onSubmit { heard(typed) }
-                .padding(.horizontal, 14).frame(minHeight: 56).overlay { RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Paint.fieldLine) }
-                .accessibilityIdentifier("code")
-              Button { heard(typed) } label: { Image(systemName: "arrow.forward").font(.body.bold()) }.buttonStyle(MainButton()).frame(width: 56).disabled(typed.isEmpty || working).accessibilityLabel(Words.buttonNext)
-            }
-          }
-          if form.trouble != nil { Trouble(trouble: .failed) }
+          if joining, let asked = form.invited { InvitationView(asked: asked, form: form, station: station) { home(); dismiss() } } else { looking }
         }
         .padding(20)
       }
       .background(Paint.sheet)
       .navigationTitle(joining ? Words.join : Words.scan).navigationBarTitleDisplayMode(.inline)
-      .toolbar { ToolbarItem(placement: .cancellationAction) { Button { dismiss() } label: { Label(Words.buttonClose, systemImage: "xmark") }.accessibilityIdentifier("close") } }
+      .toolbar { ToolbarItem(placement: .cancellationAction) { Button { dismiss() } label: { Label(Words.buttonClose, systemImage: "xmark") }.accessibilityIdentifier("close").disabled(form.joining) } }
       .task { if allowed == .notDetermined, DataScannerViewController.isSupported { allowed = await AVCaptureDevice.requestAccess(for: .video) ? .authorized : .denied } }
     }
+    .interactiveDismissDisabled(form.joining)
+    // Closing the page is a no.
+    .onDisappear { if joining { form.decline() } }
+  }
+
+  @ViewBuilder private var looking: some View {
+    camera
+    if let asks { boxes(asks.text, asks.boxes, asks.doubt) } else {
+      // Without a camera there is nothing to hold a code in front of.
+      if let line = says ?? (joining ? Words.joinHint : DataScannerViewController.isSupported ? Words.scanHint : nil) { Text(line).font(.body).foregroundStyle(says == nil ? Paint.muted : Paint.stop) }
+      HStack(spacing: 10) {
+        TextField(Words.code, text: $typed).font(.body.weight(.medium)).textInputAutocapitalization(.never).autocorrectionDisabled().submitLabel(.done).onSubmit { heard(typed) }
+          .padding(.horizontal, 14).frame(minHeight: 56).overlay { RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Paint.fieldLine) }
+          .accessibilityIdentifier("code")
+        Button { heard(typed) } label: { Image(systemName: "arrow.forward").font(.body.bold()) }.buttonStyle(MainButton()).frame(width: 56).disabled(typed.isEmpty || working).accessibilityLabel(Words.buttonNext)
+      }
+    }
+    if form.trouble != nil { Trouble(trouble: .failed) }
   }
 
   @ViewBuilder private var camera: some View {
@@ -81,23 +88,16 @@ struct ScanView: View {
       // A code that is typed by hand has no "1994:join:" before it.
       let label = Kit.Label(text) ?? Kit.Label("1994:join:" + text)
       guard case .join(let invitation)? = label else { says = Words.badCode; return }
-      return join(invitation)
+      Task { await form.invite(invitation) }
+      return
     }
     switch Scanned(text, form: form.form, fields: form.fields, reader: form.reader) {
-    case .label(.join(let invitation)): join(invitation)
-    case .label(.record(let kind, let key)): record(kind, key)
+    case .invitation: says = Words.notAValue
+    case .record(let kind, let key): record(kind, key)
     case .fills(let box, let text): fill(box, text)
     case .asks(let text, let boxes): asks = (text, boxes, false)
     case .doubtful(let vin, let boxes): asks = (vin.text, boxes, true)
     case .fitsNothing: says = Words.fitsNothing
-    }
-  }
-  private func join(_ invitation: String) {
-    working = true
-    Task {
-      await form.join(invitation)
-      working = false
-      if form.trouble == nil { home(); dismiss() }
     }
   }
   private func record(_ kind: String, _ key: String) {
@@ -113,6 +113,28 @@ struct ScanView: View {
       }
       working = false
     }
+  }
+}
+
+/// The one question before this phone goes into another shop: what it leaves, where new entries go, what is lost.
+struct InvitationView: View {
+  let asked: FormModel.Invited, form: FormModel, station: Station, done: () -> Void
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 14) {
+      if station.shop != nil { Text(station.joinedMark.map { Words.inviteLeaveShop(shop: $0) } ?? Words.inviteLeaveOwn) }
+      Text(Words.inviteGoes)
+      Text(Words.inviteUnknown).font(.body).foregroundStyle(Paint.warn)
+      if asked.unsent > 0 { Text(Words.inviteLose(count: asked.unsent)).font(.body.weight(.medium)).foregroundStyle(Paint.stop) }
+      if form.trouble != nil { Trouble(trouble: .failed) }
+      VStack(spacing: 10) {
+        Button(Words.join) { Task { await form.accept(); if form.invited == nil { done() } } }.buttonStyle(MainButton()).disabled(form.joining).accessibilityIdentifier("join-yes")
+        Button(Words.inviteStay) { form.decline(); done() }.buttonStyle(SecondButton()).disabled(form.joining).accessibilityIdentifier("join-no")
+      }
+      .padding(.top, 10)
+    }
+    .font(.title3.weight(.semibold)).foregroundStyle(Paint.text).fixedSize(horizontal: false, vertical: true)
+    .accessibilityElement(children: .contain).accessibilityIdentifier("invitation")
   }
 }
 

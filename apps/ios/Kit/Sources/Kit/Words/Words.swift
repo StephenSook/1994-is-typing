@@ -52,6 +52,8 @@ public enum Words {
   public static var buttonMissing: String { String(localized: "buttonMissing", table: "Words", bundle: .module) }
   /// More
   public static var buttonMore: String { String(localized: "buttonMore", table: "Words", bundle: .module) }
+  /// Start a new book
+  public static var buttonNewBook: String { String(localized: "buttonNewBook", table: "Words", bundle: .module) }
   /// Put it in the new shop
   public static var buttonNewShop: String { String(localized: "buttonNewShop", table: "Words", bundle: .module) }
   /// Next field
@@ -64,6 +66,8 @@ public enum Words {
   public static var buttonPaste: String { String(localized: "buttonPaste", table: "Words", bundle: .module) }
   /// Power
   public static var buttonPower: String { String(localized: "buttonPower", table: "Words", bundle: .module) }
+  /// Start practice, {count} MB
+  public static func buttonPractice(count: Int) -> String { String(localized: "buttonPractice \(count)", table: "Words", bundle: .module) }
   /// Load it again
   public static var buttonReload: String { String(localized: "buttonReload", table: "Words", bundle: .module) }
   /// Put it back
@@ -236,8 +240,22 @@ public enum Words {
   public static var ifLost: String { String(localized: "ifLost", table: "Words", bundle: .module) }
   /// Shop imported.
   public static var `import`: String { String(localized: "import", table: "Words", bundle: .module) }
+  /// You write for shop {shop}
+  public static func inShop(shop: String) -> String { String(localized: "inShop \(apart(shop))", table: "Words", bundle: .module) }
   /// Fill this in. The old program types it.
   public static var intro: String { String(localized: "intro", table: "Words", bundle: .module) }
+  /// From now on, new entries go to the other shop.
+  public static var inviteGoes: String { String(localized: "inviteGoes", table: "Words", bundle: .module) }
+  /// This phone leaves your own shop.
+  public static var inviteLeaveOwn: String { String(localized: "inviteLeaveOwn", table: "Words", bundle: .module) }
+  /// This phone leaves shop {shop}.
+  public static func inviteLeaveShop(shop: String) -> String { String(localized: "inviteLeaveShop \(apart(shop))", table: "Words", bundle: .module) }
+  /// Not sent yet: {count}. They will be deleted.
+  public static func inviteLose(count: Int) -> String { String(localized: "inviteLose \(count)", table: "Words", bundle: .module) }
+  /// Do not join
+  public static var inviteStay: String { String(localized: "inviteStay", table: "Words", bundle: .module) }
+  /// The name of that shop is not known.
+  public static var inviteUnknown: String { String(localized: "inviteUnknown", table: "Words", bundle: .module) }
   /// Join a shop
   public static var join: String { String(localized: "join", table: "Words", bundle: .module) }
   /// Scan the code that the shop gave you.
@@ -296,6 +314,8 @@ public enum Words {
   public static var moment: String { String(localized: "moment", table: "Words", bundle: .module) }
   /// Move {title} with the arrow keys
   public static func moveWindow(title: String) -> String { String(localized: "moveWindow \(apart(title))", table: "Words", bundle: .module) }
+  /// Your old practice entries are thrown away.
+  public static var newBookHint: String { String(localized: "newBookHint", table: "Words", bundle: .module) }
   /// You are next.
   public static var next: String { String(localized: "next", table: "Words", bundle: .module) }
   /// Next
@@ -304,6 +324,8 @@ public enum Words {
   public static var no: String { String(localized: "no", table: "Words", bundle: .module) }
   /// Nothing is changed yet.
   public static var noChange: String { String(localized: "noChange", table: "Words", bundle: .module) }
+  /// This is an invitation, not a value for this box.
+  public static var notAValue: String { String(localized: "notAValue", table: "Words", bundle: .module) }
   /// The old computer is not connected yet.
   public static var notConnected: String { String(localized: "notConnected", table: "Words", bundle: .module) }
   /// not yet
@@ -352,8 +374,28 @@ public enum Words {
   public static var power_cut: String { String(localized: "power_cut", table: "Words", bundle: .module) }
   /// Practice copy
   public static var practice: String { String(localized: "practice", table: "Words", bundle: .module) }
+  /// Only the newest book is kept here.
+  public static var practiceBook: String { String(localized: "practiceBook", table: "Words", bundle: .module) }
+  /// The practice copy did not start.
+  public static var practiceBroken: String { String(localized: "practiceBroken", table: "Words", bundle: .module) }
+  /// This browser does not let us keep anything.
+  public static var practiceClosed: String { String(localized: "practiceClosed", table: "Words", bundle: .module) }
+  /// Practice copy in your browser
+  public static var practiceCopy: String { String(localized: "practiceCopy", table: "Words", bundle: .module) }
+  /// Your practice book is damaged, so nothing is typed into it.
+  public static var practiceDamaged: String { String(localized: "practiceDamaged", table: "Words", bundle: .module) }
+  /// It is open in another tab.
+  public static var practiceElsewhere: String { String(localized: "practiceElsewhere", table: "Words", bundle: .module) }
   /// This copy stays in your browser.
   public static var practiceHint: String { String(localized: "practiceHint", table: "Words", bundle: .module) }
+  /// This browser has no room to keep it.
+  public static var practiceNoRoom: String { String(localized: "practiceNoRoom", table: "Words", bundle: .module) }
+  /// The real old program can run in this browser too. No shop gets what you type.
+  public static var practiceOffer: String { String(localized: "practiceOffer", table: "Words", bundle: .module) }
+  /// Practice copy. No shop has it.
+  public static var practiceReceipt: String { String(localized: "practiceReceipt", table: "Words", bundle: .module) }
+  /// Starting the practice copy
+  public static var practiceStarting: String { String(localized: "practiceStarting", table: "Words", bundle: .module) }
   /// {program} writes
   public static func preview(program: String) -> String { String(localized: "preview \(apart(program))", table: "Words", bundle: .module) }
   /// Previous field
@@ -424,6 +466,8 @@ public enum Words {
   public static var skip: String { String(localized: "skip", table: "Words", bundle: .module) }
   /// {count} s so far.
   public static func soFar(count: Int) -> String { String(localized: "soFar \(count)", table: "Words", bundle: .module) }
+  /// source
+  public static var source: String { String(localized: "source", table: "Words", bundle: .module) }
   /// Order spike
   public static var spike: String { String(localized: "spike", table: "Words", bundle: .module) }
   /// The old computer is on

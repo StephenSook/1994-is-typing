@@ -27,13 +27,15 @@ struct HomeView: View {
     }
     .sheet(item: Binding(get: { over == .screen ? nil : over }, set: { over = $0 })) { which in
       switch which {
-      case .settings: SettingsView(station: station, form: form)
+      case .settings: SettingsView(station: station, form: form) { over = .scanJoin }
       case .scanBox: ScanView(form: form, station: station, joining: false) { path = [] }
       case .scanJoin: ScanView(form: form, station: station, joining: true) { path = [] }
       case .screen: EmptyView()
       }
     }
     .fullScreenCover(isPresented: Binding(get: { over == .screen }, set: { if !$0 { over = nil } })) { OldScreenView(station: station, form: form) }
+    // An invitation that did not come from the scan page, as from a link later, meets the same question.
+    .onChange(of: form.invited != nil) { _, asked in if asked { over = .scanJoin } }
     .confirmationDialog(Words.loseAsk(count: form.wouldLose ?? 0), isPresented: Binding(get: { form.wouldLose != nil }, set: { if !$0 { form.wouldLose = nil } }), titleVisibility: .visible) {
       Button(Words.loseButton, role: .destructive) { form.lose() }
     } message: { Text(Words.loseHint) }
@@ -77,7 +79,7 @@ struct WelcomeView: View {
       VStack(spacing: 10) {
         if let trouble = form.trouble { Trouble(trouble: trouble) }
         Button(Words.openShop) { Task { await form.openShop() } }.buttonStyle(MainButton()).accessibilityIdentifier("open-shop")
-        Button(Words.join, action: join).buttonStyle(QuietButton())
+        Button(Words.join, action: join).buttonStyle(QuietButton()).accessibilityIdentifier("join")
       }
       .padding(.horizontal, 20).padding(.bottom, 12)
     }

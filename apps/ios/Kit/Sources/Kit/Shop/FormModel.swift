@@ -34,6 +34,15 @@ import Observation
     fields = form.fields(for: .guest)
   }
 
+  /// The question before a phone goes into another shop.
+  public struct Invited: Equatable, Sendable {
+    public let invitation: String
+    /// So many entries of the present shop were never sent and go with it.
+    public internal(set) var unsent: Int
+  }
+  public private(set) var invited: Invited?
+  public private(set) var joining = false
+
   public var entry: Entry? { shown.flatMap { id in station.mine.first { $0.id == id } } }
   public var isEmpty: Bool { row == nil && values.values.allSatisfy(\.isEmpty) }
 
@@ -125,13 +134,32 @@ import Observation
     guard let entry else { return }
     await run { self.shown = try await self.station.undo(preview, of: entry) }
   }
-  /// The two ways into a shop. When unsent entries would be lost, nothing happens until the person has seen how many.
+  /// A shop of one's own. When unsent entries would be lost, nothing happens until the person has seen how many.
   public func openShop(losing agreed: Int = 0) async {
     await run(asking: { [weak self] in await self?.openShop(losing: $0) }) { try await self.station.openGuestShop(losing: agreed) }
   }
-  public func join(_ invitation: String, losing agreed: Int = 0) async {
-    await run(asking: { [weak self] in await self?.join(invitation, losing: $0) }) { try await self.station.join(invitation, losing: agreed) }
-    if trouble == nil, wouldLose == nil { fresh() }
+  /// An invitation that was read, from a scan, from typed letters or later from a link. This is the only way in, and it uses nothing:
+  /// no call goes out and nothing changes before the person says yes to a question that stays as it was asked.
+  public func invite(_ invitation: String) async {
+    guard invited == nil else { return }
+    let unsent = await station.atStake()
+    guard invited == nil else { return }
+    (trouble, invited) = (nil, Invited(invitation: invitation, unsent: unsent))
+  }
+  public func accept() async {
+    guard let asked = invited, !joining else { return }
+    joining = true
+    defer { joining = false }
+    await run {
+      do {
+        try await self.station.join(asked.invitation, losing: asked.unsent)
+        self.invited = nil
+        self.fresh()
+      } catch let more as WouldLose { self.invited?.unsent = more.entries }
+    }
+  }
+  public func decline() {
+    if !joining { (invited, trouble) = (nil, nil) }
   }
   public func lose() {
     guard let count = wouldLose, let go = afterLosing else { return }
@@ -147,6 +175,7 @@ import Observation
   public func deleteEverything() async {
     await run {
       try await self.station.deleteEverything()
+      self.invited = nil
       self.fresh()
     }
   }
