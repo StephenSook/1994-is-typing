@@ -48,7 +48,8 @@ test('Saved comes only after the check', async ({ shop }) => {
 });
 
 test('save_during_the_sample', async ({ page, shop }) => {
-  await shop.set({ letter: 40, start: 900 });
+  // The example is held at its last check, so the line really waits, however slow this computer is.
+  await shop.set({ letter: 40, start: 900, hold: true });
   await page.goto('/');
   await shop.field('Name').fill('Sample, Ann');
   const before = await shop.field('Name').boundingBox();
@@ -61,6 +62,7 @@ test('save_during_the_sample', async ({ page, shop }) => {
   await shop.person();
   await shop.save.click();
   await expect(shop.answer).toContainText('Waiting');
+  await shop.set({ hold: false });
   await expect(shop.answer).toContainText('Saved', { timeout: 15000 });
   const { jobs } = await shop.see();
   expect(jobs.map((j) => [j.state, j.values?.name])).toEqual([['saved', 'SAMPLE, MARIA'], ['saved', 'SAMPLE, ANN']]);
