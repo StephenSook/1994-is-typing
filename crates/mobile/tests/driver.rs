@@ -447,6 +447,34 @@ fn after_an_answer_the_form_is_proven_again() {
     assert_eq!(key(&settled(&mut s, &old.screen())), Some(Key::Text(values()["name"].clone())));
 }
 
+/// A full box asks at once, without Enter. After the answer the help line comes back that stood there before the question.
+#[test]
+fn the_line_under_a_question_may_come_back() {
+    let mut some = values();
+    some.insert("code".into(), "12345".into());
+    let mut s = Session::start(map(), job(&some), Mode::OldPc, walk()).unwrap();
+    let mut old = Program::new();
+    until(&mut s, &mut old, |old| old.at == At::Code);
+    let help: String = old.screen().text().split('\n').nth(23).unwrap().to_owned();
+    assert!(help.contains("Retorna"));
+    until(&mut s, &mut old, |old| old.keys.last() == Some(&Key::Text("12345".into())));
+    old.press(&enter()); // the program does this by itself
+    until(&mut s, &mut old, |old| old.at == At::Fill(1));
+    let screen = with_words(&old.screen(), 23, 0, &help);
+    assert_eq!(key(&settled(&mut s, &screen)), Some(Key::Text(values()["name"].clone())));
+}
+
+/// Right after an answer the program may draw its patterns. One key later the form is the known one again, and an empty
+/// box that changes then was changed by something else.
+#[test]
+fn an_empty_box_may_change_only_right_after_an_answer() {
+    let mut s = session();
+    let mut old = Program::new();
+    until(&mut s, &mut old, |old| old.at == At::Fill(2));
+    let action = settled_end(&mut s, &with_words(&old.screen(), 12, 22, "         "));
+    assert!(matches!(&action, Action::NeedsPerson(stop) if stop.why == Why::WrongPlace), "{action:?}");
+}
+
 /// After the save the program shows its question on the form, then the menu that this session saw at the start.
 #[test]
 fn after_the_save_every_key_needs_a_screen_we_know() {

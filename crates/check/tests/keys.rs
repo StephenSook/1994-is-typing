@@ -119,7 +119,7 @@ fn an_edit_names_its_row_as_the_file_does() {
     let cell = &mut moved.files.get_mut("CVBCLIEN.DBF").expect("customers")[row..row + 5];
     assert_eq!(cell, b"   23");
     cell.copy_from_slice(b"23   ");
-    assert!(answer(&input, &parent, &moved, "23").is_err());
+    assert_eq!(answer(&input, &parent, &moved, "23"), Err("key"));
 }
 
 /// The person approves 007 in a number box. The program would write 7, so a file with 007 was not written by it.
