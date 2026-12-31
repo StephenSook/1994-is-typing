@@ -41,3 +41,16 @@ test('a saved entry is never written over, and no entry by an older state of its
   await expect(keep.save(head(2, 'b'), at('saved', 9), { rev: 1, sha: 'a' })).rejects.toMatchObject({ why: 'moved' });
   expect(await keep.load()).toMatchObject({ head: { sha: 'a' }, line: [{ view: { state: 'saved', stateVersion: 6 } }] });
 });
+
+test('a book that was thrown away takes nothing more, also when the next one is still empty', async () => {
+  const name = `keep ${n++}`;
+  const [old, other] = [await openKeep(name), await openKeep(name)];
+  await old.shop({ shopId: 'a', deviceId: 'b' });
+  expect(await old.here()).toBeUndefined();
+  await other.clear();
+  const tries = () => [old.here(), old.load(), old.put(entry('one')), old.save(head(1, 'a'), entry('one'), { rev: 0, sha: 'start' })];
+  for (const does of tries()) await expect(does).rejects.toMatchObject({ why: 'gone' });
+  await other.shop({ shopId: 'c', deviceId: 'd' });
+  for (const does of tries()) await expect(does).rejects.toMatchObject({ why: 'gone' });
+  expect(await other.load()).toEqual({ head: undefined, line: [] });
+});

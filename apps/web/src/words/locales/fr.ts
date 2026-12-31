@@ -230,6 +230,7 @@ export default {
     buttonUndo: "Annuler",
     undoAsk: "Annuler cette saisie ?",
     buttonKeep: "La garder",
+    buttonThrowAway: "Supprimer",
     restoreAsk: "Remettre cette copie ?",
     restoreHint: "Les saisies plus récentes sont retirées.",
     pasteLabel: "Un message avec les détails",

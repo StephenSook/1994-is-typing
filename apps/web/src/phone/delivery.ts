@@ -15,7 +15,7 @@ export interface FailedJob {
   reason: string;
 }
 
-type Result = { answer: JobInSnapshot } | { failed: FailedJob } | { pendingRead: CloudJob } | { sendAgain: CloudJob } | { retry: unknown };
+type Result = { answer: JobInSnapshot } | { failed: FailedJob } | { pendingRead: CloudJob; refused?: string } | { again: CloudJob } | { retry: unknown };
 
 const temporary = new Set([
   'DB_UNAVAILABLE', 'DATABASE_UNAVAILABLE', 'DATABASE_CONNECTION_LIMIT', 'DB_ASLEEP',
@@ -38,17 +38,20 @@ export function permanentReason(error: unknown) {
 
 /**
  * An entry in the line: as it was written, or with what is known about an earlier send. `tried` = it went out, and no answer came
- * before the page ended or the line broke. `pendingRead` = an answer came that says nothing. Both are asked about before anything goes again.
+ * before the page ended or the line broke. `pendingRead` = an answer came that settles nothing. Both are asked about before anything goes again.
+ * `again` = the shop said that it does not have it, so it may go once more. That it went out before stays true all the same, because the
+ * first send can still arrive. `refused` = what the shop said to a later send. It counts only when the shop then does not have the number.
  */
 export function inLine(entry: unknown) {
   const known = entry !== null && typeof entry === 'object' ? entry : {};
-  if ('pendingRead' in known) return { went: 'unclear' as const, body: known.pendingRead };
+  if ('pendingRead' in known) return { went: 'unclear' as const, body: known.pendingRead, refused: 'refused' in known ? String(known.refused) : undefined };
   if ('tried' in known) return { went: 'silent' as const, body: known.tried };
+  if ('again' in known) return { went: undefined, before: true, body: known.again };
   return { went: undefined, body: entry };
 }
 
 export async function deliverOne(entry: unknown, options: Delivery): Promise<Result> {
-  const { went, body } = inLine(entry);
+  const { went, before, body, refused } = inLine(entry);
   const job = CloudJob.safeParse(body).data;
   if (!job) return { failed: { job: body, reason: 'Invalid job' } };
   if (job.shopId !== options.shopId) return { failed: { job, reason: 'Wrong shop' } };
@@ -57,7 +60,7 @@ export async function deliverOne(entry: unknown, options: Delivery): Promise<Res
     return { answer: cloudAnswer(reply, job.id, job.kind) };
   } catch (error) {
     // Only now is it known that the shop does not have it. The number stays the same.
-    if (went && error instanceof NoSuchJob) return { sendAgain: job };
+    if (went && error instanceof NoSuchJob) return refused ? { failed: { job, reason: refused } } : { again: job };
     if (error instanceof UnclearAnswer || error instanceof ZodError || error instanceof SyntaxError) {
       if (!went) return { pendingRead: job };
       return { failed: { job, reason: UNKNOWN } };
@@ -65,6 +68,7 @@ export async function deliverOne(entry: unknown, options: Delivery): Promise<Res
     const reason = permanentReason(error);
     if (!reason) return { retry: error };
     // A shop that says no now can still have the entry from an earlier send. Only an answer about that number settles it.
+    if (before) return { pendingRead: job, refused: reason };
     return { failed: { job, reason: went ? UNKNOWN : reason } };
   }
 }

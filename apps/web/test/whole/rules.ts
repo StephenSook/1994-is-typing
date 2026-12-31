@@ -18,12 +18,19 @@ export interface Wish {
   /** How often the person read that there can be two, and wanted it. */
   twice: number;
 }
+/** What the person did on purpose with an entry. Nothing else takes one away. */
+export interface Meant {
+  /** Its words were taken into the form again, for the next shop. */
+  taken: Set<string>;
+  /** It was thrown away. */
+  thrown: Set<string>;
+}
 /** An entry in such a state is not in the book, and never will be. */
 export const GONE = new Set(['refused', 'undone', 'dropped', 'conflict']);
 /** Words that stand over Saved when the page has something more urgent to say. */
 const LOUDER = new Set(['offline', 'power_cut', 'machine_starting', 'machine_wait', 'refreshing', 'database_asleep']);
 
-export function broken({ shops, live, out, wrongs, written, waits }: Browser, wishes: ReadonlyMap<string, Wish>, told: ReadonlySet<string>, words: Said): string[] {
+export function broken({ shops, live, out, wrongs, written, waits }: Browser, wishes: ReadonlyMap<string, Wish>, meant: Meant, words: Said): string[] {
   const all = [...wrongs];
   const say = (rule: string, what: string) => all.push(`${rule}: ${what}`);
   const shopOf = (id: string) => [...shops.values()].find((s) => s.jobs.has(id));
@@ -50,6 +57,7 @@ export function broken({ shops, live, out, wrongs, written, waits }: Browser, wi
       if (!proof && shopOf(id)?.jobs.get(id)?.state === 'saved' && !now.page?.boxes.get(id) && [...phasesOf(now, id).values()].includes('matched')) say('A', `a tick without a receipt: ${id}`);
       // F. The three are told apart.
       if (key === 'waiting_on_phone' && out.has(id)) say('F', `"waiting on this phone", and it went out: ${id}`);
+      if (key === 'dropped' && out.get(id) === 'no, but it went before') say('F', `"not typed in", and nobody asked after the earlier send: ${id}`);
       // A shop that said no, while an older send of the same number was still on its way, was right at that moment. The page has to change its word when it hears more.
       if (key === 'dropped' && shopOf(id) && !GONE.has(shopOf(id)!.jobs.get(id)!.state) && (out.get(id) === 'went' || tab.heard.has(id))) say('F', `"not typed in", and the shop has it: ${id}`);
     }
@@ -68,12 +76,14 @@ export function broken({ shops, live, out, wrongs, written, waits }: Browser, wi
       // E. Words go only where the person wrote them for.
       if (jobs.length && !wish.for.has(shop.id) && !(wish.for.has('first') && !shop.others)) say('E', `"${tag}" came into a shop that it was not written for`);
     }
-    // Nothing is lost without a word: it is in the shop, or still here, or the person read what became of it.
-    for (const id of wish.ids) if (!shopOf(id) && !written().some((m) => m.id === id) && !told.has(id)) say('D', `"${tag}" is gone and nobody said so: ${id}`);
+    // Nothing is lost by looking at it. It is in the shop, or still here, or the person threw it away, or kept its words under another number.
+    const here = (id: string) => !!shopOf(id) || written().some((m) => m.id === id);
+    const again = [...wish.ids].some((id) => here(id) || meant.thrown.has(id));
+    for (const id of wish.ids) if (!here(id) && !meant.thrown.has(id) && !(again && meant.taken.has(id))) say('D', `"${tag}" is gone, and nobody wanted that: ${id}`);
   }
   // Changes of one record and taking back: one job for one wish.
   for (const shop of shops.values()) {
-    const of = [...shop.jobs.values()].filter((j) => j.of && !GONE.has(j.state)).map((j) => `${j.kind} ${j.of}`);
+    const of = [...shop.jobs.values()].filter((j) => j.of && !j.others && !GONE.has(j.state)).map((j) => `${j.kind} ${j.of}`);
     if (new Set(of).size !== of.length) say('C', `one tap became two jobs: ${of.join(', ')}`);
   }
   return all;

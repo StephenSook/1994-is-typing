@@ -228,6 +228,7 @@ export default {
     buttonUndo: "Ongedaan maken",
     undoAsk: "Deze invoer ongedaan maken?",
     buttonKeep: "Houden",
+    buttonThrowAway: "Verwijderen",
     restoreAsk: "Deze kopie terugzetten?",
     restoreHint: "Nieuwere invoer wordt weggehaald.",
     pasteLabel: "Een bericht met de gegevens",

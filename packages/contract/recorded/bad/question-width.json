@@ -1,0 +1,16 @@
+{
+  "schema": "KeyStep",
+  "value": {
+    "press": {
+      "key": "Enter"
+    },
+    "waitFor": "Sim",
+    "line": {
+      "row": 49,
+      "col": 75,
+      "width": 0,
+      "text": "Sim é"
+    }
+  },
+  "why": "the area has no cells"
+}

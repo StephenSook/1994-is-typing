@@ -1,0 +1,140 @@
+{
+  "schema": "FormMap",
+  "value": {
+    "formId": "customer",
+    "programId": "sccv",
+    "version": 1,
+    "startKeys": [
+      {
+        "press": {
+          "key": "Enter"
+        },
+        "waitFor": "1994"
+      }
+    ],
+    "pathKeys": [
+      {
+        "press": {
+          "text": "1"
+        },
+        "waitFor": "MENU"
+      },
+      {
+        "press": {
+          "text": "1"
+        }
+      }
+    ],
+    "boxes": [
+      {
+        "key": "name",
+        "screen": "customer",
+        "at": [
+          6,
+          18,
+          40
+        ],
+        "column": "NOME",
+        "required": true,
+        "maxBytes": 40,
+        "letters": "capitals",
+        "readBack": "trimmed"
+      }
+    ],
+    "endKeys": [
+      {
+        "press": {
+          "key": "PageDown"
+        }
+      }
+    ],
+    "leaveKeys": [
+      {
+        "press": {
+          "key": "Esc"
+        }
+      }
+    ],
+    "afterSaveAnswers": [
+      {
+        "whenShown": "Imprimir",
+        "press": [
+          {
+            "text": "N"
+          }
+        ],
+        "line": {
+          "row": 23,
+          "col": 2,
+          "width": 77,
+          "text": "Continuar (S/N)?"
+        }
+      }
+    ],
+    "expectTitle": {
+      "row": 2,
+      "col": 30,
+      "text": "CLIENTES"
+    },
+    "screenPrint": "9faf293204972d384461cee50fa2251abff632cb08e5ff3a8f24216d7d7358f9",
+    "maskedCells": [
+      [
+        0,
+        70,
+        8
+      ]
+    ],
+    "file": "CVBCLIEN.DBF",
+    "keyColumn": "CODIGO",
+    "openRow": {
+      "by": "column",
+      "column": "CODIGO",
+      "keys": [
+        {
+          "press": {
+            "text": "2"
+          }
+        }
+      ]
+    },
+    "sideChanges": [],
+    "text": {
+      "input": {
+        "table": "cp860",
+        "tableSha": "cf961b1029250876923555e4c303325a84da68c667b8d7c20ce1a3c583678620",
+        "proof": "words",
+        "evidenceId": "docs/spikes/letters.md",
+        "order": "logical",
+        "shaped": false
+      },
+      "screen": {
+        "table": "cp860",
+        "tableSha": "cf961b1029250876923555e4c303325a84da68c667b8d7c20ce1a3c583678620",
+        "proof": "words",
+        "evidenceId": "docs/spikes/letters.md",
+        "order": "logical",
+        "shaped": false
+      },
+      "storage": {
+        "table": "cp860",
+        "tableSha": "cf961b1029250876923555e4c303325a84da68c667b8d7c20ce1a3c583678620",
+        "proof": "words",
+        "evidenceId": "docs/spikes/letters.md",
+        "order": "logical",
+        "shaped": false
+      },
+      "keyboard": "us 860",
+      "provenLetters": "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 .,/-()"
+    },
+    "dangerKeys": [
+      {
+        "label": "Excluir",
+        "press": {
+          "key": "Delete"
+        }
+      }
+    ],
+    "handFixes": 0
+  },
+  "why": "the answer has another question"
+}

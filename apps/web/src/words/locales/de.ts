@@ -228,6 +228,7 @@ export default {
     buttonUndo: "Rückgängig",
     undoAsk: "Diesen Eintrag rückgängig machen?",
     buttonKeep: "Behalten",
+    buttonThrowAway: "Löschen",
     restoreAsk: "Diese Kopie zurückholen?",
     restoreHint: "Neuere Einträge werden entfernt.",
     pasteLabel: "Eine Nachricht mit den Angaben",

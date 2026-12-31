@@ -121,3 +121,4 @@ From the security review of the phone apps:
 57. A receipt must carry every value that was sent, also `group`. Phones and page say "Could not tell" when one is missing.
 58. `keep_mine` and `request_undo` must be safe to repeat with the same `request_id`, as `add_job` is.
 59. `read_job` should give two different answers for "no such job" and "this shop is over". Today a phone cannot tell them apart by the status alone.
+60. A step with `waitFor` or an answer with `whenShown` can have an optional `line` with the row, column, width and full question. The server driver should compare the same whole line with repeated spaces reduced to one before it sends a key.

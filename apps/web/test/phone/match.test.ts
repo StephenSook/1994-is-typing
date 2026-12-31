@@ -40,7 +40,12 @@ it.each([
   ['the marks of a telephone number', { phone: '00195550101' }, { phone: '(0019)555-0101' }],
   ['the spaces at the end of a column', { name: 'ANN' }, { name: 'ANN   ' }],
 ] as [string, Vals, Vals][])('%s is what the form says the program does', (_, sent, said) => {
-  expect(whole({ ...words, ...sent }, { ...words, ...said })).toBe(true);
+  const all = { ...words, ...sent };
+  const shown = receipt(all).fields.map((f) => (f.key in said ? { ...f, shown: said[f.key]! } : f));
+  expect(agrees(receipt(all, { fields: shown })) && isFor(receipt(all, { fields: shown }), all)).toBe(true);
+  // The practice copy writes them into the request too. In the cloud the request and the file are letter by letter what was sent.
+  expect(whole(all, { ...words, ...said }, { place: 'practice' })).toBe(true);
+  expect(whole(all, { ...words, ...said })).toBe(false);
 });
 
 it('a box that was sent and is not in the receipt is not agreement, whoever reads it', () => {

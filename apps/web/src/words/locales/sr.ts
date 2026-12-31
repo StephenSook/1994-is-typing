@@ -230,6 +230,7 @@ export default {
     buttonUndo: "Поништи",
     undoAsk: "Поништити овај унос?",
     buttonKeep: "Задржи",
+    buttonThrowAway: "Обриши",
     restoreAsk: "Вратити ову копију?",
     restoreHint: "Новији уноси се уклањају.",
     pasteLabel: "Једна порука са подацима",

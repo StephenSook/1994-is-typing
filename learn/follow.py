@@ -1,0 +1,200 @@
+"""Types one record with a map and nothing else. It decides nothing: when the screen is not what the map says, it stops and says so.
+
+The same meaning of a map as `programs/_tools/run_map.py`. Every key still goes through the gate for dangerous keys.
+"""
+import time
+
+from one import Asked, Copy, Danger, Gone, Stuck
+
+
+class Stop(Exception):
+    """The map and the program do not agree."""
+
+
+def one_space(text):
+    return " ".join(text.split())
+
+
+class Typist(Copy):
+    def __init__(self, setup, out, map):
+        super().__init__(setup, out)
+        self.map, self.answered = map, []
+
+    def lines(self):
+        return self.look()["lines"]
+
+    def shows(self, words, limit=12.0):
+        end = time.time() + limit
+        while not any(words in line for line in self.lines()):
+            if time.time() > end:
+                raise Stop(f"waited for {words!r}")
+            self.still(0.12)
+
+    def do(self, press):
+        if "key" in press:
+            return self.press(press["key"], quiet=0.12)
+        text = press["text"]
+        if len(text) == 1:  # a placeholder is longer, and `go` puts the real text in
+            return self.command(text, quiet=0.12)
+        self.go([f"={text}"])
+
+    def ask_nothing(self):
+        self.still(0.12)
+        lines = self.lines()
+        ends = [e.get("waitFor") for e in self.map["endKeys"]]
+        for q in self.map["afterSaveAnswers"]:
+            if q["whenShown"] not in ends and any(q["whenShown"] in line for line in lines):
+                if self.answered[-3:] == [q["whenShown"]] * 3:
+                    raise Stop(f"the question {q['whenShown']!r} does not go away")
+                for press in q["press"]:
+                    self.do(press)
+                self.answered.append(q["whenShown"])
+                self.still(0.2)
+                return True
+        return False
+
+    def play(self, steps, between=None):
+        for step in steps:
+            self.ask_nothing()
+            if between:
+                between()
+            if "waitFor" in step:
+                self.shows(step["waitFor"])
+            self.still(self.s.quiet if step in self.map["startKeys"] or step in self.map["pathKeys"] else 0.12)
+            self.do(step["press"])
+
+    def cursor_box(self):
+        row, col = self.f["cursor"]
+        for b in self.map["boxes"]:
+            r, c, n = b["at"]
+            if row == r and c <= col <= c + n:
+                return b
+        return next(({"pass": m} for m in self.map["maskedCells"] if row == m[0] and m[1] <= col < m[1] + m[2]), None)
+
+    def open_form(self, check=False):
+        self.first_screen()
+        self.play(self.map["startKeys"])
+        self.play(self.map["pathKeys"])
+        self.still(self.s.quiet)
+        while self.ask_nothing():
+            pass
+        self.form = self.f  # what is new after this is a question, not a hint
+        if check:
+            t, line = self.map["expectTitle"], None
+            for _ in range(50):
+                line = self.lines()[self.map["expectTitle"]["row"]]
+                if self.cursor_box() is not None and line[t["col"] :].startswith(t["text"]):
+                    break
+                self.still(0.12)
+            holes = [b["at"] for b in self.map["boxes"]] + self.map["maskedCells"]
+            seen = self.brain("print", frame=self.f, table=self.s.table, holes=holes)["print"]
+            if not line[t["col"] :].startswith(t["text"]) or seen != self.map["screenPrint"]:
+                raise Stop("this is not the form that the map knows")
+
+    def fill(self, values, loose=False):
+        """Each value into its own box, in the order of the map. `loose` lets a box show something else: only for the learner's own tests."""
+        todo = list(self.map["boxes"])
+        for _ in range(3 * len(todo) + 9):
+            if not todo:
+                return
+            if self.ask_nothing():
+                continue
+            b = self.cursor_box()
+            if b is None:
+                self.still(0.12)
+                continue
+            if "pass" in b:
+                self.do({"key": "Enter"})
+                continue
+            if b["key"] != todo[0]["key"]:
+                raise Stop(f"the cursor is in {b['key']}, next is {todo[0]['key']}")
+            self.fill_box(b, values.get(b["key"], ""), loose)
+            todo.pop(0)
+        raise Stop(f"boxes left: {[b['key'] for b in todo]}")
+
+    def fill_box(self, b, value, loose):
+        r, c, n = b["at"]
+        self.still(0.12)
+        if value:
+            self.type(b["at"], value, ours=b["key"] not in self.s.secret)
+        self.still(0.12)
+        row, col = self.f["cursor"]
+        if row == r and c <= col <= c + n:  # a full box moves on by itself
+            self.do({"key": "Enter"})
+        self.still(0.12)
+        if not loose:
+            shown = self.brain("read_box", frame=self.f, table=self.s.table, rule=b)["shown"]
+            if shown != value:
+                raise Stop(f"the box {b['key']} does not show what was typed")
+
+    def save(self, explore=False):
+        """The keys of the ending. With `explore` the learner also answers what the map does not know yet, and hands it back."""
+        self.play(self.map["endKeys"])
+        self.extra = []
+        for _ in range(4):
+            if self.ask_nothing():
+                continue
+            if not explore:
+                break
+            what, now = self.where(self.f, self.form, [])
+            keys = len(self.keys)
+            if what == "question":
+                words = self.asked_words(now["asks"])
+                self.answer(now["asks"])
+            elif what == "answers":
+                words = self.choose(now["asks"], now["answers"])
+            else:
+                break
+            self.extra.append((what, words, self.keys[keys:]))
+            self.still(0.4)
+        self.play(self.map["leaveKeys"])
+        self.still(0.5)
+
+
+def type_record(setup, map, values, out, check=False, loose=False):
+    """One record in one copy. Says where it stopped, when it did. What is saved is not its business."""
+    try:
+        with Typist(setup, out, map) as c:
+            stop, open = None, None
+            c.extra = []
+            try:
+                c.open_form(check)
+                c.fill(values, loose)
+                c.save(explore=loose)
+            except (Stop, Stuck, Danger) as e:
+                c.note("stopped", why=str(e))
+                stop, open = str(e), e.open if isinstance(e, Asked) else None
+            kept = c.keep()
+            shown = {at: raw.decode(setup.table, "replace") for at, raw in c.ours.items()}
+            return dict(shown=shown, after=out / "after", stop=stop, open=open, extra=c.extra, changes=kept["changes"], keys=kept["keys"], answered=c.answered, frame=c.f)
+    except (Gone, RuntimeError) as e:
+        return dict(shown={}, after=None, stop=f"the emulator: {e}", open=None, extra=[], changes=[], keys=0, answered=[], frame=None)
+
+
+def open_again(setup, map, key, out):
+    """A new start of the old program on the files after the save, and the way to the record. Gives back the last screen."""
+    boxes = {b["column"]: b for b in map["boxes"]}
+    own, done = boxes.get(map["keyColumn"]), []
+    try:
+        with Typist(setup, out, map) as c:
+
+            def type_key():
+                here = c.cursor_box()
+                if map["openRow"]["by"] == "key" and not done and own and here and here.get("key") == own["key"]:
+                    c.type(own["at"], key, ours=own["key"] not in c.s.secret)
+                    if c.cursor_box() is here:
+                        c.do({"key": "Enter"})
+                    done.append(1)
+
+            try:
+                c.first_screen()
+                c.play(map["startKeys"])
+                c.play(map["openRow"]["keys"], type_key)
+                c.still(c.s.quiet)
+                type_key()
+                c.still(c.s.quiet)
+            except (Stop, Stuck, Danger) as e:
+                return dict(frame=None, stop=str(e))
+            return dict(frame=c.f, stop=None, typed=bool(done))
+    except (Gone, RuntimeError) as e:
+        return dict(frame=None, stop=f"the emulator: {e}")

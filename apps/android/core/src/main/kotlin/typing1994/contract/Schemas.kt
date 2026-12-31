@@ -62,13 +62,28 @@ private val namedKey = one(
     "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "CtrlW", "CtrlEnter", "CtrlEnd",
 )
 private val keyRule = either(shape("key" to namedKey), shape("text" to text(1, 80)))
-private val keyStepRule = shape("press" to keyRule, "waitFor" to maybe(any))
+
+// White space as Unicode names it. Java and Android each have a shorter list of their own.
+private val spaces = (0x09..0x0D).toSet() + (0x2000..0x200A) + setOf(0x20, 0x85, 0xA0, 0x1680, 0x2028, 0x2029, 0x202F, 0x205F, 0x3000)
+private fun String.blank() = codePoints().allMatch { it in spaces }
+private val lineRule = shape("row" to whole(0, 49), "col" to whole(0, 79), "width" to whole(1, 80), "text" to some).and { l, wrong ->
+    val words = l.say("text")
+    if (l.num("col") + l.num("width") > 80) wrong("width", "the question runs off the screen")
+    if (words.split(' ').any { word -> word.isEmpty() || word.codePoints().anyMatch { it in spaces } }) wrong("text", "words with one space between")
+    if (words.codePointCount(0, words.length) > l.num("width")) wrong("text", "the question is wider than its area")
+}
+/** The whole line of a question holds the words that it is known by. */
+private fun Rule.named(by: String) = and { step, wrong ->
+    val cue = step[by]?.jsonPrimitive?.content
+    if ("line" in step && (cue == null || cue.blank() || cue !in step.obj("line").say("text"))) wrong("line", "the question must contain its cue")
+}
+private val keyStepRule = shape("press" to keyRule, "waitFor" to maybe(any), "line" to maybe(lineRule)).named("waitFor")
 private val sideKind = one("counter", "index", "memo", "date", "header")
 private val sideChangeRule = shape("file" to some, "kind" to sideKind, "column" to maybe(any), "note" to any)
 
 private val formMapRule = shape(
     "formId" to id, "programId" to id, "version" to fromOne, "startKeys" to list(keyStepRule), "pathKeys" to list(keyStepRule), "boxes" to list(boxRule, 1),
-    "endKeys" to list(keyStepRule, 1), "leaveKeys" to list(keyStepRule), "afterSaveAnswers" to list(shape("whenShown" to some, "press" to list(keyRule, 1))),
+    "endKeys" to list(keyStepRule, 1), "leaveKeys" to list(keyStepRule), "afterSaveAnswers" to list(shape("whenShown" to some, "press" to list(keyRule, 1), "line" to maybe(lineRule)).named("whenShown")),
     "expectTitle" to shape("row" to count, "col" to count, "text" to some), "screenPrint" to sha, "maskedCells" to list(row(count, count, fromOne)),
     "file" to some, "keyColumn" to some,
     "openRow" to shape("by" to one("key", "column", "last"), "column" to maybe(some), "keys" to list(keyStepRule, 1))

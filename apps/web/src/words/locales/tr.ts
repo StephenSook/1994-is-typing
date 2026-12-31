@@ -228,6 +228,7 @@ export default {
     buttonUndo: "Geri al",
     undoAsk: "Bu kayıt geri alınsın mı?",
     buttonKeep: "Kalsın",
+    buttonThrowAway: "Sil",
     restoreAsk: "Bu kopya geri konsun mu?",
     restoreHint: "Daha yeni kayıtlar çıkarılır.",
     pasteLabel: "Bilgileri içeren tek mesaj",

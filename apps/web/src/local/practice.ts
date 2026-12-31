@@ -12,7 +12,7 @@ import { approve, BOXES, columnFor, keysFor, map, readBox, readColumn, shownFor,
 type Pictures = Parameters<Seen['frame']>[0];
 type Body<T> = T extends unknown ? Omit<T, 'shopId' | 'fence' | 'seq'> : never;
 export type Why = 'damaged' | 'open_elsewhere' | 'full' | 'closed';
-/** damaged = the kept book is not what we kept. open_elsewhere = another tab has the practice copy open. */
+/** damaged = the kept book is not what we kept. open_elsewhere = another tab has the practice copy open, or began a new book. */
 export class PracticeError extends Error {
   constructor(readonly why: Why) { super(`practice copy: ${why}`); }
 }
@@ -20,6 +20,8 @@ export class PracticeError extends Error {
 export interface Parts { keep: Keep; checker: Checker; computers: Computers; program: Files; book: Files }
 export interface Options {
   onEvent(event: LiveEvent): void;
+  /** Another tab threw the book away. Nothing that this one said is true any more, and it has ended. */
+  onGone?(): void;
   /** Milliseconds between two letters. 0 is as fast as the program takes them. */
   pace?: number;
   /** Milliseconds that the old computer stays off after a cut, so a person sees that it is off. */
@@ -34,6 +36,8 @@ export interface Practice {
   save(values: Vals, id?: string): Promise<SaveAnswer>;
   /** Sends the snapshot and the whole screen again. */
   look(): void;
+  /** Is the book still the one that this tab has open? When it is gone, `onGone` hears it. */
+  check(): Promise<void>;
   records(): { key: string; values: Vals }[];
   /** The book as it is now, for a download. */
   files(): Files;
@@ -50,7 +54,7 @@ const MAX_TRIES = 2;
 const base64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes));
 const digits = (text: string) => Uint8Array.from(text, (c) => c.charCodeAt(0));
 
-export async function runPractice(parts: Parts, { onEvent, pace = 25, dark = 1500 }: Options): Promise<Practice> {
+export async function runPractice(parts: Parts, { onEvent, onGone, pace = 25, dark = 1500 }: Options): Promise<Practice> {
   const { keep, checker, computers, program, book } = parts;
   let shop: Shop;
   let line: Entry[];
@@ -249,12 +253,19 @@ export async function runPractice(parts: Parts, { onEvent, pace = 25, dark = 150
     look();
   }
   const moved = (error: unknown) => error instanceof KeepError && error.why === 'moved';
+  /** True when the book was thrown away. Then this page has nothing more to say about it. */
+  const gone = (error: unknown) => {
+    if (!(error instanceof KeepError) || error.why !== 'gone') return false;
+    if (!ended) { close(); onGone?.(); }
+    return true;
+  };
 
   async function failed(entry: Entry, error: unknown, wasCut: boolean) {
     if (ended) return;
     if (moved(error)) {
       try { return await takeOver(); } catch (closed) { error = closed; }
     }
+    if (gone(error)) return;
     if (error instanceof KeepError) step(entry, { state: 'set_aside', reason: error.why === 'full' ? 'storage_full' : `storage_${error.why}` });
     else if (error instanceof Stop && error.how === 'refused') step(entry, { state: 'refused', reason: error.reason });
     // A person who pulls the plug takes no try away from the entry.
@@ -264,7 +275,8 @@ export async function runPractice(parts: Parts, { onEvent, pace = 25, dark = 150
     if (entry.view.state === 'waiting') entry.view.queuePosition = place(entry);
     // If even this cannot be kept, the entry is still in the line there and is tried again next time.
     try { await keep.put(entry); } catch (why) {
-      if (moved(why)) return takeOver().catch(() => { tellJob(entry); });
+      if (gone(why)) return;
+      if (moved(why)) return takeOver().catch((closed: unknown) => { if (!gone(closed)) tellJob(entry); });
     }
     tellJob(entry);
   }
@@ -345,6 +357,7 @@ export async function runPractice(parts: Parts, { onEvent, pace = 25, dark = 150
 
   return {
     shopId: shop.shopId, look, close, cut,
+    check: () => (ended ? Promise.resolve() : keep.here()).catch((error: unknown) => { if (!gone(error)) console.warn(error); }),
     stored: () => new Set(line.filter((e) => e.view.state === 'saved').map((e) => e.view.id)),
     records: () => checker.rows(head.files).map((r) => ({ key: r.key, values: Object.fromEntries(BOXES.map((b) => [b.key, readColumn(b, r.values[b.column]!)])) })),
     files: () => head.files.map(([name, bytes]) => [name, bytes.slice()]),
@@ -369,8 +382,10 @@ export async function runPractice(parts: Parts, { onEvent, pace = 25, dark = 150
       if (old) return old;
       const job: PracticeJob = { id, ...shop, placeVersion: 1, place: 'practice', kind: 'add', formId: map.formId, formVersion: map.version, values: ok.values };
       const entry: Entry = { n: (line.at(-1)?.n ?? 0) + 1, job, tries: 0, view: { id, kind: 'add', state: 'waiting', stateVersion: 1, queuePosition: line.filter(active).length } };
-      try { await keep.put(entry); } catch (error) {
-        if (moved(error)) { await takeOver(); const theirs = known(); if (theirs) return theirs; }
+      try { await keep.put(entry); } catch (first) {
+        let error = first;
+        if (moved(first)) try { await takeOver(); const theirs = known(); if (theirs) return theirs; } catch (closed) { error = closed; }
+        if (gone(error)) throw new PracticeError('open_elsewhere');
         throw error instanceof KeepError ? new PracticeError(error.why === 'full' ? 'full' : 'closed') : error;
       }
       line.push(entry);

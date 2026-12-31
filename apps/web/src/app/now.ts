@@ -16,6 +16,8 @@ export interface Now {
   page: Page | null;
   /** Answers of the database about jobs that the machine did not speak about yet. */
   answers: ReadonlyMap<string, JobInSnapshot>;
+  /** The highest version that the database named of each entry. It outlives the answer. */
+  heard?: ReadonlyMap<string, number>;
   phone: Phone;
   /** Entries that the shop refused to take at all, with its code. They were never typed. UNKNOWN: nobody could tell. */
   failed: ReadonlyMap<string, string>;
@@ -119,7 +121,10 @@ export function withAnswers(page: Page, answers: Now['answers']): Page {
 
 type Known = Pick<Now, 'mine' | 'phone' | 'page' | 'form'>;
 /** The words of this phone behind a number, and the form of the boxes they went into. */
-export const wordsBehind = ({ mine, form }: Pick<Now, 'mine' | 'form'>, id: string) => ({ send: mine.find((m) => m.id === id)?.send, boxes: form?.fields });
+export const wordsBehind = ({ mine, form }: Pick<Now, 'mine' | 'form'>, id: string) => {
+  const entry = mine.find((m) => m.id === id);
+  return { sent: entry?.kind, send: entry?.send, boxes: form?.fields };
+};
 /** The one rule about a receipt, for the phone, the desk and the room. */
 export const provenBy = (now: Known, job: JobInSnapshot): ReceiptView | 'unsure' | undefined =>
   now.page ? proofOf(job, { page: now.page, mode: now.phone.mode, ...wordsBehind(now, job.id) }) : undefined;

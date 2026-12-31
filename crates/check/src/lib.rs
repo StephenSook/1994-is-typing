@@ -139,19 +139,11 @@ fn verify(i: &Input, parent: &BookSource, new: &BookSource, target: Option<&File
             return Err(reason("side", file, "a file is gone or got shorter"));
         }
     }
-    // At the desk a person may delete and add. A number that only changed its spelling is one customer with two names,
-    // so our copy of the records would split in two. A restore gives back bytes that were accepted once.
+    // A restore gives back bytes that were accepted once.
     if bulk && job.kind() != JobKind::Restore {
-        for gone in &row_changes.deleted {
-            let t = rows::table(&before, &gone.file)?;
-            let name = new.tables.iter().find(|s| s.file == gone.file).map_or("", |s| s.key_column.as_str());
-            let key = keys::column(t, name)?;
-            let same = |r: &contract::RowChange| {
-                r.file == gone.file && keys::identity(&t.file, key, &r.key) == keys::identity(&t.file, key, &gone.key)
-            };
-            if row_changes.added.iter().any(same) {
-                return Err(reason("key", &gone.file, "a key is written in another way than before"));
-            }
+        for (table, spec) in before.tables.iter().zip(&parent.tables) {
+            let added = row_changes.added.iter().filter(|r| r.file == table.file).map(|r| r.key.as_str());
+            keys::distinct(table, keys::column(table, &spec.key_column)?, added)?;
         }
     }
     let unchanged = diff.rows_before.saturating_sub((row_changes.changed.len() + row_changes.deleted.len()) as u32);

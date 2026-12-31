@@ -7,6 +7,7 @@ import { useWords } from '../../words/use';
 import { Cross, Slips, Tick } from './marks';
 import { NoSignal } from './NoSignal';
 import { Proof } from './Proof';
+import { ThrowAway } from './ThrowAway';
 import { Undo } from './Undo';
 
 type Tone = 'plain' | 'old' | 'good' | 'warn' | 'stop';
@@ -72,6 +73,7 @@ export function Answer({ phone }: { phone: PhoneModel }) {
       )}
       {!sample && key === 'unsure' && entry.noted && !twice && <div className="answer-pair">{button(t('buttonAnother'), phone.another)}{entry.noted === 'missing' && button(t('buttonRetry'), phone.tryAgain)}</div>}
       {!sample && !['typing', 'saved', 'undone', 'refused', 'dropped', 'set_aside', 'conflict', 'unsure', 'read_back', 'saved_in_browser', 'old_app'].includes(key) && button(t('buttonAnother'), phone.another)}
+      {phone.throwAway && <ThrowAway key={entry.id} onYes={phone.throwAway} />}
       {key === 'old_app' && button(t('buttonReload'), () => location.reload(), true)}
       {key === 'saved' && !sample && (entry.kind === 'add' || entry.kind === 'edit') && <Undo phone={phone} jobId={entry.id} />}
     </div>
