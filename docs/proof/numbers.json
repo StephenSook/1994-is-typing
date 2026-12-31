@@ -710,6 +710,14 @@
         "line": 242,
         "text": "pictures instead of text, a hardware key, several PCs that write to the same files, a program you only rent"
       }
+    },
+    {
+      "text": "Japanese, Chinese and Korean programs are not supported yet. Our one test read and typed Japanese in a text editor, in another emulator.",
+      "source": {
+        "file": "docs/spikes/cjk.md",
+        "line": 7,
+        "text": "\"Japanese, Chinese and Korean programs are not supported yet. In one test we read and typed Japanese in a 1993 text editor, in a different emulator. We have not tried a shop's program.\""
+      }
     }
   ],
   "corrected": [

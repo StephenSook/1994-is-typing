@@ -10,14 +10,14 @@
     </plurals>
     <string name="back">Zpět</string>
     <string name="battery">Baterie %1$s %%.</string>
-    <string name="boxesMatch">Souhlasí %1$s z %2$s polí</string>
+    <string name="boxesMatch">Shodná pole: %1$s z %2$s</string>
     <string name="buttonAnother">Přidat další</string>
     <string name="buttonChange">Změnit</string>
     <string name="buttonDelete">Smazat</string>
     <string name="buttonFill">Vyplnit pole</string>
     <string name="buttonJoin">Připojit</string>
     <string name="buttonKeep">Nechat</string>
-    <string name="buttonMine">Nechat můj</string>
+    <string name="buttonMine">Nechat moji verzi</string>
     <string name="buttonMissing">Chybí</string>
     <string name="buttonMore">Více</string>
     <string name="buttonNewShop">Zapsat do nového obchodu</string>
@@ -26,13 +26,13 @@
     <string name="buttonReload">Načíst znovu</string>
     <string name="buttonRetry">Zkusit znovu</string>
     <string name="buttonSave">Uložit</string>
-    <string name="buttonTheirs">Nechat jejich</string>
+    <string name="buttonTheirs">Nechat jejich verzi</string>
     <string name="buttonThere">Je tam</string>
     <string name="buttonTwice">Uložit znovu</string>
     <string name="buttonUndo">Vrátit zpět</string>
     <string name="buttonUse">Použít %1$s</string>
     <string name="cameraOff">Tato aplikace nesmí používat fotoaparát.</string>
-    <string name="capitals">%1$s má jen velká písmena.</string>
+    <string name="capitals">Program %1$s mění malá písmena bez diakritiky na velká.</string>
     <string name="century">Ověřte celý rok.</string>
     <string name="checkFile">Shoda v souboru (%1$s/%2$s)</string>
     <string name="checkRows">Počet řádků souhlasí</string>
@@ -43,7 +43,7 @@
     <string name="code">Kód</string>
     <string name="conflict">Někdo změnil záznam</string>
     <string name="conflictHint">Není to to, co jste otevřeli.</string>
-    <string name="database_asleep">Spouští se databáze</string>
+    <string name="database_asleep">Probíhá probouzení</string>
     <string name="date">Ověřte datum.</string>
     <string name="deleteAll">Smazat můj účet</string>
     <string name="deleteAsk">Smazat všechno?</string>
@@ -54,7 +54,7 @@
     <string name="dropped">Nenapsáno</string>
     <string name="droppedHint">Tato kopie obchodu skončila.</string>
     <string name="edit">Záznam upraven.</string>
-    <string name="editing">Změnit kartu</string>
+    <string name="editing">Upravit záznam</string>
     <string name="empty">Prázdné</string>
     <string name="failed">Neshoduje se</string>
     <string name="fieldAddress">Adresa</string>
@@ -68,7 +68,7 @@
     <string name="fieldPostcode">PSČ</string>
     <string name="fieldState">Stát</string>
     <string name="fieldTax">Daňové číslo</string>
-    <string name="find">Najít kartu</string>
+    <string name="find">Najít záznam</string>
     <string name="findLabel">Jméno nebo číslo</string>
     <string name="findNone">Nic nenalezeno.</string>
     <string name="formCustomer">Nový zákazník</string>
@@ -109,7 +109,7 @@
     <string name="no">Ne</string>
     <string name="noChange">Zatím nic nezměněno.</string>
     <string name="notConnected">Starý počítač ještě není připojen.</string>
-    <string name="noted">Zapsáno.</string>
+    <string name="noted">Bereme na vědomí.</string>
     <string name="nothing">Není co psát.</string>
     <string name="number">Zadejte číslo.</string>
     <string name="off">Služba je vypnutá.</string>
@@ -150,11 +150,11 @@
     <string name="setAsideHint">Přestali jsme to zkoušet. Pokračuje další záznam.</string>
     <string name="set_aside">Odloženo</string>
     <string name="settings">Nastavení</string>
-    <string name="shown">Na obrazovce</string>
+    <string name="shown">Na obrazovce starého počítače</string>
     <string name="tooOld">Tato aplikace je příliš stará. Aktualizujte ji.</string>
     <string name="twiceAsk">Možná už tam je. Uložit znovu?</string>
     <string name="twiceHint">Pak tam může být dvakrát.</string>
-    <string name="typed">Zapsáno</string>
+    <string name="typed">Napsáno na klávesnici</string>
     <string name="typing">Starý program píše</string>
     <string name="typingYear">%1$s píše</string>
     <plurals name="unchanged" tools:ignore="ImpliedQuantity,MissingQuantity">
@@ -182,6 +182,6 @@
     <string name="windowProgram">Starý program</string>
     <string name="wordsElsewhere">Tato slova nebyla psána pro tento obchod.</string>
     <string name="writeNow">Už můžete psát.</string>
-    <string name="wrote">%1$s napsal</string>
+    <string name="wrote">Program %1$s napsal</string>
     <string name="yes">Ano</string>
 </resources>

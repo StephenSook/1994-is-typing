@@ -68,6 +68,14 @@ fn the_cash_book_puts_the_two_choices_side_by_side() {
 }
 
 #[test]
+fn the_two_recorded_choices_must_match_in_full() {
+    let book = plan(include_str!("../../../../programs/alankar/map.json"));
+    verify_line(&book, "[Save]", 14, 22, "[Change it]    [Save]    [Cancel]");
+    let stock = plan(include_str!("../../../../programs/dhpos/map.json"));
+    verify_line(&stock, "APRINT6.EXE is running", 12, 19, "1. APRINT6.EXE is running, continue.");
+}
+
+#[test]
 fn the_stock_heading_is_fixed_even_when_it_is_the_save_cue() {
     let stock = plan(include_str!("../../../../programs/dhpos/map.json"));
     let title = page(&stock, 0, 0, "");
