@@ -155,7 +155,7 @@ Each one answers a question we'd otherwise guess. Results go in `docs/spikes/<id
 | 6 | **The driver** | `crates/driver/` | **Deem** | 🟡 | 1 to start, 3 and 4 to finish | Wrong box stops before typing. A mismatch never saves | Starts on recorded screens. Started Thu Dec 31, 5:39 PM EST. |
 | 7a | **The machine: start, load, save, recover** | `crates/runner/`, `machine/` | **Deem** | ⬜ | 2a, 2b, 5, 6 | One customer goes in live. A second process downloads the file and finds the row | Passes together with 8a |
 | 7b | **The machine: keyboard restart and the 7 hour change-over** | `crates/runner/` | **Deem** | ⬜ | 11a | A swap at the age limit loses nothing |  |
-| 8a | **Checker, Gatekeeper, wake, cut, hourly sweep** | `functions/` | **Deem** | ⬜ | 1, 2b | A stored book with the wrong customer is refused. Two callers get one machine | Starts from two saved files |
+| 8a | **Checker, Gatekeeper, wake, cut, hourly sweep** | `functions/` | **Deem** | 🟡 | 1, 2b | A stored book with the wrong customer is refused. Two callers get one machine | Starts from two saved files. Started Thu Dec 31, 6:14 PM EST. |
 | 8b | **Limits, cleaning, full house** | `functions/gatekeeper/`, `functions/cleaner/` | **Deem** | ⬜ | 7a, 8a | Ten visitors on one network. Guest data is gone within 24 hours |  |
 | 9 | The phone form, every state | `apps/web/src/phone/` | **Stephen** | 🟡 | 1 | Every state from recorded events. Saved is in view at 390 x 844 without scrolling | Started Wed Dec 30, 11:08 PM EST. |
 | 10 | The desk page, flat and finished | `apps/web/src/desk/` | **Stephen** | ✅ | 1 | Six widths with no sideways scroll. Works with scripts off for the first line | Started Wed Dec 30, 11:08 PM EST. Done Thu Dec 31, 5:15 AM EST: layout.spec.ts: no sideways scroll at 6 widths. access.spec.ts: one line without scripts. |
@@ -316,8 +316,17 @@ None yet.
     - **Stephen, Dec 31: yes.** Optional `shop_id` in all five.
   - **Q1e, for row 17:** `crates/check` answers "unsupported job" to an undo. It needs the undo check by Thu Jan 7.
     - **Stephen, Dec 31: yes.** We build the undo check by Thu Jan 7.
-- [ ] **Q2:** Which hours can each of you not work before Jan 13? Needs **Stephen**
+- [x] **Q4, for the first save (8a):** answered below, Dec 31
+  - **Deem, Dec 31:** `check` answers `rowChanges` by the columns of the file, in raw form. The database keeps records by the fields of the form, as a person reads them (`seen_hash` is made from those). The rule for that is `check::display`, in your crate, and I do not want a second one in TypeScript. Can `Answer` also carry `records: {added, changed, deleted}`, each entry `{formId, key, values, other}`? `values` has every box of the form by its key, through `display`. `other` names the changed columns that no box stands for, and on an add the ones that are not empty. A row of a table without a form has `file` and no `formId`
+  - The same for a whole book, for revision 0: `records(meta, bytes)` in `crates/web` gives `[{formId, key, values}]`. `private.put_program` takes that list for the 22 starting records
+  - **Stephen, Dec 31: yes to both.** In work on our side, in `crates/check` and `crates/web`. The aim is to have it on main by Sat Jan 2. It is only added, `rowChanges` stays as it is. The shape you can build on:
+    - `records: {added, changed, deleted}` in every accepted answer. Each entry is `{formId, key, values, other}` as you wrote it, and `{file, key, values, other}` for a table without a form, where `values` is empty and `other` names the columns. `key` is the same text as in `rowChanges`. `values` is the record after the change, and for `deleted` the record as it was
+    - One addition: a value that the rule of its box cannot show, like a birthday in another century, is never guessed. Its key is left out of `values` and stands in `unread: [key]`. The list is only there when it is not empty. An add or an edit from the phone never has it, because the check refuses those
+    - Hidden fields are in `values` too, because only the server gets this answer. Take them out before the `hash` and put them in `record_private` (point 4)
+    - `records(meta, bytes)` in `crates/web`: `meta` is as for `read_book`, plus `map`. It gives `[{formId, key, values}]` for every live record of the form's file, in the order of the file, with `unread` as above
+- [x] **Q2:** Which hours can each of you not work before Jan 13? Both answered, Dec 31
   - **Deem:** off the evening of Dec 31 and on Jan 1, busy on weekdays in the day, free otherwise
+  - **Stephen:** no hours blocked. Works on it every day, also after our side is done, so ask any time
 - [x] **Q3:** Whose phone rings for the second alarm (row 26)? **Deem's.** Yes from Deem, Dec 31
 
 ---
