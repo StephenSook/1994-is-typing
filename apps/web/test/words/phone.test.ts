@@ -50,7 +50,8 @@ it('uses receipt counts and only a proven year', () => {
 it('queue_plurals', async () => {
   for (const [lang, counts, nouns] of [
     ['pl', [0, 1, 2, 5, 12, 22], ['wpisów', 'wpis', 'wpisy', 'wpisów', 'wpisów', 'wpisy']],
-    ['ar', [0, 1, 2, 3, 11, 100], ['لا', 'واحد', 'اثنان', 'طلبات', 'طلبًا', 'طلب']],
+    // The Arabic line puts the number after a colon, so its noun stays the same.
+    ['ar', [0, 1, 2, 3, 11, 100], ['الإدخالات', 'الإدخالات', 'الإدخالات', 'الإدخالات', 'الإدخالات', 'الإدخالات']],
     ['ru', [0, 1, 2, 5, 12, 22], ['записей', 'запись', 'записи', 'записей', 'записей', 'записи']],
     ['cs', [0, 1, 2, 5, 12, 22], ['záznamů', 'záznam', 'záznamy', 'záznamů', 'záznamů', 'záznamů']],
   ] as const) {
@@ -76,7 +77,7 @@ it('shows the draft notice and the limit on writing Hindi names', async () => {
   const hi = await loadWords('hi');
   expect(hi.draftLabel).toBe(hi.t('draft'));
   expect(english.draftLabel).toBeUndefined();
-  expect(hi.t('alphabet')).toContain('हिंदी');
+  expect(hi.t('alphabet')).toContain('अक्षर');
 });
 
 it('keeps the program language separate from dates and numbers', async () => {

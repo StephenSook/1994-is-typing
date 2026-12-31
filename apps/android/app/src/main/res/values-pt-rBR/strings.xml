@@ -4,12 +4,12 @@
     <string name="add">Encontrado no arquivo da loja.</string>
     <plurals name="added" tools:ignore="ImpliedQuantity,MissingQuantity">
         <item quantity="one">%1$s linha nova.</item>
-        <item quantity="many">%1$s de linhas novas.</item>
+        <item quantity="many">%1$s linhas novas.</item>
         <item quantity="other">%1$s linhas novas.</item>
     </plurals>
     <string name="back">Voltar</string>
     <string name="battery">Bateria em %1$s%%.</string>
-    <string name="boxesMatch">%1$s de %2$s campos conferem</string>
+    <string name="boxesMatch">Campos que conferem: %1$s de %2$s</string>
     <string name="buttonAnother">Adicionar outro</string>
     <string name="buttonChange">Mudar</string>
     <string name="buttonDelete">Excluir</string>
@@ -31,7 +31,7 @@
     <string name="buttonUndo">Desfazer</string>
     <string name="buttonUse">Usar %1$s</string>
     <string name="cameraOff">Este app não pode usar a câmera.</string>
-    <string name="capitals">%1$s só tem maiúsculas.</string>
+    <string name="capitals">%1$s converte as letras sem acento em maiúsculas.</string>
     <string name="century">Confira o ano completo.</string>
     <string name="checkFile">Confere no arquivo (%1$s/%2$s)</string>
     <string name="checkRows">Total de linhas correto</string>
@@ -47,13 +47,13 @@
     <string name="deleteAll">Excluir minha conta</string>
     <string name="deleteAsk">Excluir tudo?</string>
     <string name="deleteHint">A loja deste telefone e todos os registros somem para sempre.</string>
-    <string name="desk">Alterações da mesa registradas.</string>
+    <string name="desk">Alterações feitas pelo teclado registradas.</string>
     <string name="didNotWork">Isso não funcionou. Tente de novo.</string>
     <string name="draft">Tradução provisória</string>
     <string name="dropped">Não digitado</string>
     <string name="droppedHint">Esta cópia da loja terminou.</string>
     <string name="edit">Registro atualizado.</string>
-    <string name="editing">Mudar um cadastro</string>
+    <string name="editing">Alterar um registro</string>
     <string name="empty">Vazio</string>
     <string name="failed">Não confere</string>
     <string name="fieldAddress">Endereço</string>
@@ -67,7 +67,7 @@
     <string name="fieldPostcode">CEP</string>
     <string name="fieldState">Estado</string>
     <string name="fieldTax">CPF</string>
-    <string name="find">Achar um cadastro</string>
+    <string name="find">Buscar um registro</string>
     <string name="findLabel">Nome ou número</string>
     <string name="findNone">Nada encontrado.</string>
     <string name="formCustomer">Novo cliente</string>
@@ -104,7 +104,7 @@
     <string name="mask">Siga o modelo: %1$s</string>
     <string name="minus">Retire o sinal de menos.</string>
     <string name="moment">Isso leva um momento.</string>
-    <string name="next">É a sua vez a seguir.</string>
+    <string name="next">Sua vez é a próxima.</string>
     <string name="no">Não</string>
     <string name="noChange">Nada mudou ainda.</string>
     <string name="notConnected">O computador antigo ainda não está conectado.</string>
@@ -116,7 +116,7 @@
     <string name="offlineHint">Você ainda pode preencher o formulário.</string>
     <string name="old_app">Esta página está desatualizada</string>
     <string name="pasteLabel">Uma mensagem com os dados</string>
-    <string name="phoneFull">Este celular não tem espaço para guardar.</string>
+    <string name="phoneFull">Não há espaço neste celular para guardar estes dados.</string>
     <string name="phoneSettings">Abrir as configurações do telefone</string>
     <string name="places">Casas decimais demais.</string>
     <string name="power_cut">Sem energia</string>
@@ -127,7 +127,7 @@
         <item quantity="many">%1$s registros na frente</item>
         <item quantity="other">%1$s registros na frente</item>
     </plurals>
-    <string name="read_back">Conferido na tela</string>
+    <string name="read_back">Lido de volta na tela</string>
     <string name="receipt">Comprovante</string>
     <string name="refreshing">Conferindo de novo</string>
     <string name="refused">O programa antigo recusou (⁨The old program said no⁩)</string>
@@ -156,15 +156,15 @@
     <string name="typing">O programa antigo está digitando</string>
     <string name="typingYear">%1$s está digitando</string>
     <plurals name="unchanged" tools:ignore="ImpliedQuantity,MissingQuantity">
-        <item quantity="one">%1$s linha antiga igual.</item>
-        <item quantity="many">%1$s de linhas antigas iguais.</item>
-        <item quantity="other">%1$s linhas antigas iguais.</item>
+        <item quantity="one">%1$s linha antiga sem alterações.</item>
+        <item quantity="many">%1$s linhas antigas sem alterações.</item>
+        <item quantity="other">%1$s linhas antigas sem alterações.</item>
     </plurals>
     <string name="undo">Registro desfeito.</string>
     <string name="undoAsk">Desfazer este registro?</string>
     <plurals name="undoLater" tools:ignore="ImpliedQuantity,MissingQuantity">
         <item quantity="one">%1$s registro mais novo é digitado de novo.</item>
-        <item quantity="many">%1$s de registros mais novos são digitados de novo.</item>
+        <item quantity="many">%1$s registros mais novos são digitados de novo.</item>
         <item quantity="other">%1$s registros mais novos são digitados de novo.</item>
     </plurals>
     <string name="undone">Registro desfeito</string>
@@ -172,7 +172,7 @@
     <string name="unsure">Não deu para confirmar (⁨Could not tell⁩)</string>
     <string name="unsureHint">Olhe para a tela. Está lá?</string>
     <string name="unused">Texto não usado</string>
-    <string name="waiting">Na fila</string>
+    <string name="waiting">Aguardando</string>
     <string name="waiting_on_phone">Neste celular, aguardando envio (%1$s)</string>
     <string name="waits">Seu registro espera.</string>
     <string name="windowProgram">Programa antigo</string>
