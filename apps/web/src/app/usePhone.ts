@@ -292,6 +292,7 @@ export function statusOf(now: Now, id: string, words: Said, program: ProgramName
   // Only an entry that never left this phone waits on it.
   const waiting = entry && !went ? Math.max(1, now.waiting) : 0;
   const said = status(page, id, { ...now.phone, waiting, storedJobId: now.stored?.has(id) ? id : undefined, words: wordsBehind(now, id) }, program);
+  if (entry?.gone && !job && !ended) return { ...said, key: 'unsure' as const, title: t('unsure'), more: t('unsureHint') };
   if (!settled(job) && (why !== undefined || ended)) {
     const more = ended ? t(entry.left ? 'entryLeft' : 'droppedHint') : undefined;
     // It went out and no answer came, so the shop can have it. That is not the same as "not typed".

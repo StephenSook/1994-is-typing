@@ -22,6 +22,8 @@ export interface Mine {
   taken?: boolean;
   /** It went out to that shop. Without an answer nobody can say that the shop does not have it. */
   tried?: boolean;
+  /** That shop had it, and said later that it has no such number. So nobody can say what became of it. */
+  gone?: boolean;
   /** That shop said a clear no to it, so it is not there. */
   refused?: boolean;
   /** What a job without a form of its own is about: an entry to take back, a copy to put back. The same wish keeps the same number. */
@@ -146,7 +148,7 @@ export function openSession(open: () => Store = () => localStorage, now: () => n
   const lines = shelf<string>('outboxes', (id) => id);
   const [waiting, mine, outboxes] = [waits.all, last.all, lines.all];
   const written = (e: Mine) => !e.sample && (e.kind === 'add' || e.kind === 'edit');
-  const unsent = (e: Mine) => !e.taken && written(e);
+  const unsent = (e: Mine) => (!e.taken || !!e.gone) && written(e);
   /** What a person wrote is only accepted where it outlives the page. The example, and a job without words of its own, may go with it. */
   const keeps = (e: Mine) => store.lasting !== false || !written(e);
 

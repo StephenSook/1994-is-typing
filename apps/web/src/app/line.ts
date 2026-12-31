@@ -272,6 +272,8 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
   async function known(entry: Pick<Mine, 'id' | 'shopId'>): Promise<JobInSnapshot | null> {
     try { return await fresh(entry.id, () => api.readJob(entry.id, entry.shopId)); } catch (error) {
       if (error instanceof NoSuchJob) return null;
+      // Its shop is over. That says nothing against what was proven before.
+      if (status(error) === 410 && shop && shop.shopId === entry.shopId && now.get().link !== 'ended') ended();
       throw error;
     }
   }
@@ -323,7 +325,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     inThisShop(entry?.shopId);
     if (entry!.of !== undefined) return settle(entry!);
     // From here on it can go out again, so nobody says any more that the shop does not have it.
-    if (!session.mark(jobId, { taken: undefined, tried: true, refused: undefined })) throw noRoom();
+    if (!session.mark(jobId, { taken: undefined, tried: true, refused: undefined, gone: undefined })) throw noRoom();
     mine();
     await outbox?.askAgain(bodyOf(entry!, entry!.shopId!, session.deviceId), true);
   }
@@ -406,8 +408,9 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
       const job = await known({ id: jobId, shopId: here });
       // A page that went to another shop meanwhile shows nothing of this one.
       if (job && shop?.shopId === here) answered(job);
-      // The shop had it once and has no such number now, so it is not there.
-      if (!job && entry && session.mark(jobId, { taken: undefined, tried: undefined, refused: true })) mine();
+      if (entry && (job ? entry.gone && session.mark(jobId, { gone: undefined })
+        // It was saved once. A shop that lives forgets no entry, so what became of it is not known, and it does not go again by itself.
+        : session.mark(jobId, entry.gone || jobOf(now.get(), jobId)?.state === 'saved' ? { gone: true, tried: true } : { taken: undefined, tried: undefined, refused: true }))) mine();
       return !!job;
     },
     again() {
