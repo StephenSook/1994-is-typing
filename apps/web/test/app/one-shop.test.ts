@@ -164,3 +164,38 @@ it('an entry that the shop refused at once is still "Not typed in"', async () =>
   expect(said(page)).toEqual(['Not typed in', 'This copy of the shop has ended.']);
   page.line.close();
 });
+
+it('the keyboard that was asked for and got no answer never goes out as a new customer', async () => {
+  const { open, calls, database, others } = phone();
+  const first = open();
+  await first.is('busy');
+  others.take_keyboard = async () => { throw { status: 0, message: 'no answer' }; };
+  await expect(first.line.takeKeyboard()).rejects.toThrow();
+  const [wish] = first.session.mine();
+  expect(wish).toMatchObject({ kind: 'desk', of: '', tried: true });
+  first.line.close();
+  // The shop cannot say yet, so the wish is still there when the page looks around and when somebody asks.
+  database.read_job = async () => { throw { status: 0, message: 'no answer' }; };
+  const next = open();
+  await next.is('busy');
+  await next.line.ask(wish!.id).catch(() => undefined);
+  await next.look();
+  database.read_job = async () => null;
+  await next.look();
+  await vi.waitFor(() => expect(next.session.mine()).toEqual([]));
+  await next.look();
+  next.line.close();
+  expect(calls.map(([name]) => name)).not.toContain('add_job');
+});
+
+it('somebody who asks what became of the keyboard gets an answer, and it is not sent as a form', async () => {
+  const { open, calls, others } = phone();
+  const { line, session, is } = open();
+  await is('busy');
+  others.take_keyboard = async () => { throw { status: 0, message: 'no answer' }; };
+  await expect(line.takeKeyboard()).rejects.toThrow();
+  await line.ask(session.mine()[0]!.id);
+  expect(session.mine(), 'the shop does not have it, and an empty wish is no entry').toEqual([]);
+  expect(calls.map(([name]) => name)).not.toContain('add_job');
+  line.close();
+});
