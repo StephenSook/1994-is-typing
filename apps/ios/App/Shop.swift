@@ -31,7 +31,7 @@ import UIKit
     }
     let backend = settings.addresses.map { Backend($0) }
     station = Station(storage: storage, backend: backend, keeper: keeper, device: Device(folder.appending(path: "device")), connect: settings.connect)
-    form = FormModel(station)
+    form = FormModel(station, site: settings.site)
     sender = backend.map { Sender(backend: $0, folder: folder.appending(path: "sending", directoryHint: .isDirectory)) }
     station.onError = { Self.log.error("\(String(describing: type(of: $0)), privacy: .public)") }
     station.onNews = { [lock] in lock.news($0) }
@@ -101,12 +101,12 @@ import UIKit
 
 /// Where the old computer is. From the build settings, and only in a debug build from the test that starts the app.
 @MainActor struct Settings {
-  var addresses: Addresses?, fresh = false
+  var addresses: Addresses?, site: Site?, fresh = false
   var connect: (Door) -> any LiveSocket = { WebSocket($0) }
 
   static func read() -> Settings {
     func info(_ key: String) -> String? { Bundle.main.object(forInfoDictionaryKey: key) as? String }
-    var settings = Settings(addresses: Addresses(url: info("BackendURL"), key: info("BackendKey"), gate: info("GateURL")))
+    var settings = Settings(addresses: Addresses(url: info("BackendURL"), key: info("BackendKey"), gate: info("GateURL")), site: Site(info("SiteURL")))
     #if DEBUG
     let test = ProcessInfo.processInfo.environment
     if let url = test["TEST_SERVER"] {
@@ -115,6 +115,7 @@ import UIKit
       settings.connect = { door in WebSocket(door, url: URL(string: url.replacing("http://", with: "ws://") + "/live")) }
     }
     settings.fresh = test["TEST_FRESH"] != nil
+    if let site = test["TEST_SITE"] { settings.site = Site(site) }
     #endif
     return settings
   }

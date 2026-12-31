@@ -152,7 +152,7 @@ public struct Clock {
 
   /// Proposed name and answer: the credential of a shop that somebody invited this phone to.
   public func join(_ invitation: String) async throws -> GuestShop {
-    let (data, status) = try await reach(bare("join_shop", ["invitation": .text(invitation)]))
+    let (data, status) = try await reach(bare("join_guest_shop", ["invitation": .text(invitation)]))
     return try Contract.read(GuestShop.self, from: Self.body(data, status))
   }
 
