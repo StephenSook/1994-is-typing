@@ -1,0 +1,15 @@
+{
+  "date": "2026-12-31",
+  "tool": "Claude Code",
+  "skill": "aws-amplify",
+  "skillVersion": 3,
+  "rows": [
+    "8a"
+  ],
+  "commit": "834ec9deef911f10ae57a881de194e98403f1811",
+  "used": [
+    "Calls from a Lambda as service_role: an AWS signature and no key",
+    "amplifygen3:Connect for one branch",
+    "The publishable key for what a visitor asks"
+  ]
+}

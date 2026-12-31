@@ -1,0 +1,20 @@
+{
+  "name": "checker",
+  "version": "1.0.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "build": "node ../shared/bundle.ts ../../crates/web/pkg-node/web.js ../../crates/web/pkg-node/web_bg.wasm",
+    "types": "tsc -p .",
+    "test": "vitest run --exclude 'test/real/**'",
+    "test:real": "vitest run test/real"
+  },
+  "dependencies": {
+    "@1994/contract": "workspace:*",
+    "@1994/lambda": "workspace:*",
+    "@aws-sdk/client-s3": "3.1200.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": { "vitest": "5.1.2" }
+}
