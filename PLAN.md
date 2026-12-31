@@ -316,9 +316,14 @@ None yet.
     - **Stephen, Dec 31: yes.** Optional `shop_id` in all five.
   - **Q1e, for row 17:** `crates/check` answers "unsupported job" to an undo. It needs the undo check by Thu Jan 7.
     - **Stephen, Dec 31: yes.** We build the undo check by Thu Jan 7.
-- [ ] **Q4, for the first save (8a):** needs **Stephen**, a yes or no
+- [x] **Q4, for the first save (8a):** answered below, Dec 31
   - **Deem, Dec 31:** `check` answers `rowChanges` by the columns of the file, in raw form. The database keeps records by the fields of the form, as a person reads them (`seen_hash` is made from those). The rule for that is `check::display`, in your crate, and I do not want a second one in TypeScript. Can `Answer` also carry `records: {added, changed, deleted}`, each entry `{formId, key, values, other}`? `values` has every box of the form by its key, through `display`. `other` names the changed columns that no box stands for, and on an add the ones that are not empty. A row of a table without a form has `file` and no `formId`
   - The same for a whole book, for revision 0: `records(meta, bytes)` in `crates/web` gives `[{formId, key, values}]`. `private.put_program` takes that list for the 22 starting records
+  - **Stephen, Dec 31: yes to both.** In work on our side, in `crates/check` and `crates/web`. The aim is to have it on main by Sat Jan 2. It is only added, `rowChanges` stays as it is. The shape you can build on:
+    - `records: {added, changed, deleted}` in every accepted answer. Each entry is `{formId, key, values, other}` as you wrote it, and `{file, key, values, other}` for a table without a form, where `values` is empty and `other` names the columns. `key` is the same text as in `rowChanges`. `values` is the record after the change, and for `deleted` the record as it was
+    - One addition: a value that the rule of its box cannot show, like a birthday in another century, is never guessed. Its key is left out of `values` and stands in `unread: [key]`. The list is only there when it is not empty. An add or an edit from the phone never has it, because the check refuses those
+    - Hidden fields are in `values` too, because only the server gets this answer. Take them out before the `hash` and put them in `record_private` (point 4)
+    - `records(meta, bytes)` in `crates/web`: `meta` is as for `read_book`, plus `map`. It gives `[{formId, key, values}]` for every live record of the form's file, in the order of the file, with `unread` as above
 - [x] **Q2:** Which hours can each of you not work before Jan 13? Both answered, Dec 31
   - **Deem:** off the evening of Dec 31 and on Jan 1, busy on weekdays in the day, free otherwise
   - **Stephen:** no hours blocked. Works on it every day, also after our side is done, so ask any time
