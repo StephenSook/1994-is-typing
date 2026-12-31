@@ -1,6 +1,6 @@
 // The workshop page: the real page, but its old computer is a recording. It says so, it is a separate build, and nothing in the product links to it.
 import { createRoot } from 'react-dom/client';
-import { App } from './app/App';
+import { Visit } from './app/Visit';
 import { atRest, openNow, type Line } from './app/now';
 import type { Connect } from './app/useLine';
 import { machine, recordedEntry, screen, snapshot } from './draft-assets/recorded';
@@ -31,4 +31,4 @@ const connect: Connect = async () => {
 };
 
 document.title = `Recording: ${document.title}`;
-void loadWords().then((words) => createRoot(document.getElementById('root')!).render(<App session={session} store={store} connect={connect} practise={no} words={words} />));
+void loadWords().then((words) => createRoot(document.getElementById('root')!).render(<Visit begin={() => ({ session, store })} connect={connect} practise={no} words={words} />));

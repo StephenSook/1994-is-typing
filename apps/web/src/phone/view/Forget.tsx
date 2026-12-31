@@ -1,0 +1,24 @@
+import { useEffect, useRef, useState } from 'react';
+import type { PhoneModel } from '../../app/usePhone';
+import { useWords } from '../../words/use';
+
+/** For a phone or a computer that other people use too. It says what goes, and asks once. */
+export function Forget({ phone }: { phone: PhoneModel }) {
+  const { t } = useWords();
+  const [asked, setAsked] = useState<boolean | 'soon'>(false);
+  const open = useRef<HTMLButtonElement>(null);
+  const back = useRef(false);
+  useEffect(() => { if (!asked && back.current) open.current?.focus(); }, [asked]);
+  if (!asked) return <button type="button" className="ph-quiet forget" ref={open} onClick={() => setAsked(true)}>{t('forget')}</button>;
+  return (
+    <div className="undo forget-ask" role="group" aria-label={t('forgetAsk')}>
+      <p className="undo-ask">{t('forgetAsk')}</p>
+      <p className="answer-line">{t('forgetHint')}</p>
+      {phone.unsent > 0 && <p className="forget-lost">{t('forgetUnsent', { count: phone.unsent })}</p>}
+      <div className="answer-pair">
+        <button type="button" className="ph-second" autoFocus onClick={() => { back.current = true; setAsked(false); }}>{t('buttonKeep')}</button>
+        <button type="button" className="ph-second" disabled={asked === 'soon'} onClick={() => { setAsked('soon'); void phone.forget().then(() => setAsked(false)); }}>{t('buttonForget')}</button>
+      </div>
+    </div>
+  );
+}

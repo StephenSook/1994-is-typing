@@ -131,6 +131,8 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
       shopId, send: api.addJob, readJob: api.readJob, onError,
       onChange: (n, answer) => { count(n); if (answer) { session.mark(answer.id, { taken: true }); answered(answer); } void refused(); },
     });
+    // The page went away while the database was opening.
+    if (closed) return outbox.close();
     count(await outbox.count());
     await refused();
     // Entries that were written before there was a shop. The same job number goes with them.

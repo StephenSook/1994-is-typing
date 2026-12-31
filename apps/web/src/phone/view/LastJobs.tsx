@@ -1,6 +1,7 @@
 import type { PhoneModel } from '../../app/usePhone';
 import { statusOf } from '../../app/usePhone';
 import { useWords } from '../../words/use';
+import { Forget } from './Forget';
 
 /** The last three entries of this phone, each with its state as it is now. A tap opens it again. */
 export function LastJobs({ phone }: { phone: PhoneModel }) {
@@ -22,6 +23,7 @@ export function LastJobs({ phone }: { phone: PhoneModel }) {
           );
         })}
       </ul>
+      <Forget phone={phone} />
     </section>
   );
 }

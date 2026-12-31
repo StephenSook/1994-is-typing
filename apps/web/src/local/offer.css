@@ -2,15 +2,15 @@
 .offer { display: grid; gap: 14px; justify-items: start; }
 .offer h3, .offer p { margin: 0; }
 .old-card .offer h3 { margin: 0; font-size: 32px; line-height: 34px; }
-.offer button { min-height: 48px; margin: 4px 0; padding: 6px 18px; border: 0; background: #ffe23d; color: #15120d; font: inherit; cursor: pointer; touch-action: manipulation; }
-.offer button:hover { background: #fff; }
-.offer button:active { translate: 0 1px; }
-.offer button:focus-visible, .offer a:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.offer .offer-start { min-height: 48px; margin: 4px 0; padding: 6px 18px; border: 0; background: #ffe23d; color: #15120d; font: inherit; cursor: pointer; touch-action: manipulation; }
+.offer .offer-start:hover { background: #fff; }
+.offer .offer-start:active { translate: 0 1px; }
+.offer .offer-start:focus-visible, .offer a:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 .offer-notices { display: flex; flex-wrap: wrap; column-gap: 18px; color: #a9a496; font-size: 18px; line-height: 22px; }
 .offer-notices a { color: inherit; text-underline-offset: 3px; }
 /* On a phone the glass is a strip of 200 pixels. */
 .strip .offer { gap: 5px; padding: 6px 16px; }
 .strip .offer h3 { font-size: 22px; line-height: 23px; }
 .strip .offer p { font-size: 18px; line-height: 19px; }
-.strip .offer button { margin: 1px 0; font-size: 22px; line-height: 24px; }
+.strip .offer .offer-start { margin: 1px 0; font-size: 22px; line-height: 24px; }
 .strip .offer .offer-notices { font-size: 15px; line-height: 16px; column-gap: 12px; }

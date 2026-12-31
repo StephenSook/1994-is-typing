@@ -19,6 +19,7 @@ interface Props {
   menu?: string;
   onMenu: (menu: string | undefined) => void;
   onCut?: () => void;
+  onForget?: () => void;
   onTake?: () => void;
   night: boolean;
   onNight: (on: boolean) => void;
@@ -45,6 +46,7 @@ export function Bar(p: Props) {
     ...(phone ? [] : [{ key: 'keys', label: t('letterKeys'), checked: p.letterKeys, onPick: () => p.onLetterKeys(!p.letterKeys) }]),
     ...(phone && p.onTake ? [{ key: 'take', label: t('buttonTake'), onPick: p.onTake }] : []),
     ...(p.onCut ? [{ key: 'power', label: t('buttonPower'), onPick: p.onCut }] : []),
+    ...(p.onForget ? [{ key: 'forget', label: t('forget'), onPick: p.onForget }] : []),
   ];
   const one = (key: string, label: string, items: MenuItem[]) => (
     <Menu label={label} items={items} open={menu === key} onOpen={(open) => p.onMenu(open ? key : menu === key ? undefined : menu)} />

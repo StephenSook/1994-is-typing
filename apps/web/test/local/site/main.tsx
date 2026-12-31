@@ -2,9 +2,9 @@
 // ?plain gives only the functions, for the measurements and the tests.
 import { LiveEvent } from '@1994/contract';
 import { createRoot } from 'react-dom/client';
-import { App } from '../../../src/app/App';
 import { atRest, openNow } from '../../../src/app/now';
 import { openPracticeLine } from '../../../src/app/practiceLine';
+import { Visit } from '../../../src/app/Visit';
 import { clearPractice, openPractice, whyNot, type Practice } from '../../../src/local';
 import { map } from '../../../src/local/sccv';
 import { says } from '../../../src/phone/says';
@@ -36,8 +36,7 @@ Object.assign(window, {
 });
 
 if (!location.search.includes('plain')) {
-  const session = openSession();
   void loadWords().then((words) => createRoot(document.getElementById('root')!).render(
-    <App session={session} store={openNow(atRest(false, session.mine(), 0))} connect={null} practise={(options) => openPracticeLine({ ...options, open })} words={words} />,
+    <Visit begin={() => { const session = openSession(); return { session, store: openNow(atRest(false, session.mine(), 0)) }; }} connect={null} practise={(options) => openPracticeLine({ ...options, open })} words={words} />,
   ));
 }

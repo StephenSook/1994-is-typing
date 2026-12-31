@@ -2,7 +2,7 @@
 import { act, fireEvent, render } from '@testing-library/react';
 import { vi, type Mock } from 'vitest';
 import '../look/see';
-import { App } from '../../src/app/App';
+import { Visit } from '../../src/app/Visit';
 import type { Connect, Practise } from '../../src/app/useLine';
 import { atRest, openNow, type Line, type Now } from '../../src/app/now';
 import { machine, screen, snapshot } from '../../src/draft-assets/recorded';
@@ -46,7 +46,7 @@ export async function openPage({ now = {}, entries = [], on = true, line: own = 
   const say = machine(store);
   const words = await loadWords('en');
   const hear = (...events: Parameters<typeof say>) => act(async () => say(...events));
-  const view = await act(async () => render(<App session={session} store={store} connect={connected ? connect ?? (async () => line as unknown as Line) : null} practise={practise} words={words} />));
+  const view = await act(async () => render(<Visit begin={() => ({ session, store })} connect={connected ? connect ?? (async () => line as unknown as Line) : null} practise={practise} words={words} />));
   // The desk is loaded after the phone.
   const wait = (what: string) => vi.waitFor(() => { const el = view.container.querySelector<HTMLElement>(what); if (!el) throw Error('The desk is still loading'); return el; }, { timeout: 5000 });
   const first = await wait('.bar button, [data-tape="sit"]');

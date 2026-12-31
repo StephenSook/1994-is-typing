@@ -1,8 +1,8 @@
-import { useEffect, useRef, type KeyboardEvent } from 'react';
+import { useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react';
 import { useWords } from '../words/use';
 
 /** Asks before something that cannot be taken back at once. The quiet answer has the keyboard first. */
-export function Question({ title, line, no, yes, onNo, onYes }: { title: string; line: string; no: string; yes: string; onNo: () => void; onYes: () => void }) {
+export function Question({ title, line, no, yes, onNo, onYes }: { title: string; line: ReactNode; no: string; yes: string; onNo: () => void; onYes: () => void }) {
   const self = useRef<HTMLDivElement>(null);
   const first = useRef<HTMLButtonElement>(null);
   useEffect(() => { const back = document.activeElement; first.current?.focus(); return () => { if (back instanceof HTMLElement) back.focus(); }; }, []);
@@ -21,6 +21,12 @@ export function Question({ title, line, no, yes, onNo, onYes }: { title: string;
       <div><button type="button" ref={first} onClick={onNo}>{no}</button><button type="button" onClick={onYes}>{yes}</button></div>
     </div>
   );
+}
+
+export function ForgetQuestion({ unsent, onNo, onYes }: { unsent: number; onNo: () => void; onYes: () => void }) {
+  const { t } = useWords();
+  const line = <>{t('forgetHint')}{unsent > 0 && <strong>{t('forgetUnsent', { count: unsent })}</strong>}</>;
+  return <Question title={t('forgetAsk')} line={line} no={t('buttonKeep')} yes={t('buttonForget')} onNo={onNo} onYes={onYes} />;
 }
 
 export function PowerQuestion({ onNo, onYes }: { onNo: () => void; onYes: () => void }) {

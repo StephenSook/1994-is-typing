@@ -14,7 +14,7 @@ import { useWords } from '../words/use';
 import { Bar } from './Bar';
 import { Hand } from './Hand';
 import { machineOf, silence } from './machine';
-import { PowerQuestion } from './Question';
+import { ForgetQuestion, PowerQuestion } from './Question';
 import type { RoomViewProps } from './RoomView';
 import { Thread } from './Thread';
 import type { DeskActs, DeskState } from './types';
@@ -52,7 +52,7 @@ export default function Desk(p: DeskProps) {
   const [roomView, setRoomView] = useState<OldScreenView | null>(null);
   const [there, setThere] = useState<'desk' | 'screen'>('desk');
   const [noRoom, setNoRoom] = useState(false);
-  const [asking, setAsking] = useState(false);
+  const [asking, setAsking] = useState<'power' | 'forget'>();
   const [menu, setMenu] = useState<string>();
   const [letterKeys, setLetterKeys] = useState(true);
   const slab = isSlab(width);
@@ -76,12 +76,12 @@ export default function Desk(p: DeskProps) {
   useFocusOnMove(root, standing);
 
   const open = (id: WindowId) => { if (standing) sit(); windows.open(id); };
-  const onCut = act.cut && (() => setAsking(true));
+  const onCut = act.cut && (() => setAsking('power'));
   const shared: Omit<RoomViewProps, 'width' | 'height' | 'standing'> = { state, night, onNight, sound, onSound, onSit: sit, onCut, onOpen: open, onBell: p.onBell, play };
   const bar = (sitter?: ReactNode) => (
     <Bar
       sitter={sitter} layout={layout} windows={windows} theme={p.theme} onTheme={p.onTheme} sound={sound} onSound={onSound} letterKeys={letterKeys} onLetterKeys={setLetterKeys}
-      night={night} onNight={onNight} onStand={stand} menu={menu} onMenu={setMenu} onTake={act.take} onCut={onCut}
+      night={night} onNight={onNight} onStand={stand} menu={menu} onMenu={setMenu} onTake={act.take} onCut={onCut} onForget={act.forget && (() => setAsking('forget'))}
     />
   );
   const purr = () => play('purr');
@@ -101,7 +101,8 @@ export default function Desk(p: DeskProps) {
       {layout === 'phone' && <Hand state={state} bar={bar} width={width} onView={setDeskView} onPet={purr} windows={windows} />}
       {layout === 'flat' && <>{bar()}<Office state={state} windows={windows} onView={setDeskView} onPet={purr} /></>}
       <Thread root={root} view={standing ? roomView : deskView} picture={now.page?.screen} box={box} name={box && p.boxKey} way={layout === 'phone' || layout === 'stack' ? 'down' : 'across'} />
-      {asking && <PowerQuestion onNo={() => setAsking(false)} onYes={() => { setAsking(false); act.cut?.(); }} />}
+      {asking === 'power' && <PowerQuestion onNo={() => setAsking(undefined)} onYes={() => { setAsking(undefined); act.cut?.(); }} />}
+      {asking === 'forget' && act.forget && <ForgetQuestion unsent={act.forget.unsent} onNo={() => setAsking(undefined)} onYes={() => { setAsking(undefined); act.forget!.run(); }} />}
       {layout === 'phone' && !room && p.under && createPortal(<Guard instead={null}><Suspense><UnderRoom {...shared} width={width} onSit={() => scrollTo({ top: 0, behavior: 'smooth' })} /></Suspense></Guard>, p.under)}
     </>
   );

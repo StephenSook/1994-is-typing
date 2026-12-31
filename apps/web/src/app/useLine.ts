@@ -60,5 +60,5 @@ export function useLine(connect: Connect | null, practise: Practise, session: Se
     });
   }, [cloud, connect, leave, now, open, practise, session]);
 
-  return { line, start };
+  return { line, start, leave };
 }

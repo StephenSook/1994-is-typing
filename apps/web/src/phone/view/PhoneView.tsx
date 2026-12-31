@@ -34,8 +34,9 @@ export function PhoneView({ phone, onLanguage }: Props) {
   useEffect(() => { if (over) page.current?.scrollTo?.({ top: 0 }); }, [over]);
 
   // The button that was used goes away. The keyboard goes to what came instead: the answer, or the head of the form.
+  // After "Forget everything" the page is new, and the keyboard begins at the empty form.
   const { moves } = phone;
-  const seen = useRef(moves);
+  const seen = useRef(phone.forgotten ? -1 : moves);
   useEffect(() => {
     if (seen.current === moves) return;
     seen.current = moves;

@@ -23,10 +23,14 @@ interface Options {
   line: () => Promise<Line>;
   /** Starts the copy in this browser. */
   practise: (newBook?: boolean) => void;
+  /** This visit began with "Forget everything". */
+  forgotten: boolean;
+  forget: () => Promise<void>;
+  unsent: number;
 }
 
 /** Everything the phone shows and does. The page around it only decides where the phone lies. */
-export function usePhone({ store, now, session, line, practise, form, program, words }: Options) {
+export function usePhone({ store, now, session, line, practise, form, program, words, ...forgetting }: Options) {
   const [draft, setDraft] = useState<Draft>(EMPTY);
   const [shown, setShown] = useState<string>();
   /** The box that needs the person, after a tap on Save. `n` changes with each tap, so the keyboard goes there again. */
@@ -100,6 +104,8 @@ export function usePhone({ store, now, session, line, practise, form, program, w
 
   return {
     form, fields, reader, program, old: nameOf(program), now,
+    forgotten: forgetting.forgotten, unsent: forgetting.unsent,
+    forget: () => forgetting.forget().catch((error: unknown) => { console.error(error); setTrouble('failed'); }),
     draft, checks, ask, trouble, entry, run, moves,
     sample: !!entry?.sample, practising: practising(now),
     status: entry && statusOf(now, entry.id, words, program),

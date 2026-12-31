@@ -46,6 +46,8 @@ export interface DeskActs {
   restore?: (rev: number) => void;
   /** Starts the copy of the program in this browser. */
   practise?: (newBook?: boolean) => void;
+  /** Takes away all that this page keeps in this browser. `unsent` entries have reached no shop. */
+  forget?: { run: () => void; unsent: number };
   /** Hands out one of the shop's files as it is now. */
   download?: (file: string) => void;
 }

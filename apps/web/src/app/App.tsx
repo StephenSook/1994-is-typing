@@ -30,11 +30,14 @@ interface Props {
   /** Starts the copy of the program in this browser, after a tap on its offer. */
   practise: Practise;
   words: Said;
+  onWords: (words: Said) => void;
+  /** This visit began with "Forget everything". */
+  forgotten: boolean;
+  onForget: () => Promise<void>;
 }
 
 /** The one page: the old computer, and beside it or under it the phone. */
-export function App({ session, store, connect, practise, words: first }: Props) {
-  const [words, setWords] = useState(first);
+export function App({ session, store, connect, practise, words, onWords, forgotten, onForget }: Props) {
   const now = useSyncExternalStore(store.subscribe, store.get);
   const [width, height] = useSize();
   const [sitting, setSitting] = useState(false);
@@ -46,16 +49,19 @@ export function App({ session, store, connect, practise, words: first }: Props) 
   const { t } = words;
   const learned = now.form ?? customer;
   const form = useMemo(() => inWords(learned, t), [learned, t]);
-  const { line, start } = useLine(connect, practise, session, store, customer);
+  const { line, start, leave } = useLine(connect, practise, session, store, customer);
   const inBrowser = practising(now);
   const own = useMemo(() => (inBrowser ? session.practice() : session), [inBrowser, session]);
-  const phone = usePhone({ store, now, session: own, line, practise: start, form, program: sccv, words });
+  // The line goes first, so that nothing is on its way when the stores are emptied.
+  const forget = () => { leave(); return onForget(); };
+  const unsent = session.unsent();
+  const phone = usePhone({ store, now, session: own, line, practise: start, form, program: sccv, words, forgotten, forget, unsent });
   // In the practice copy the person's own words go first: they asked for it, and one entry takes a while.
   useSample({ now, store, session: own, line, form: learned, fields: phone.fields, fixed: sccv.fixed, reader: phone.reader, busy: inBrowser && (!!phone.entry || !isEmpty(phone.draft)) });
   const sounds = useSounds(store);
 
   useEffect(() => words.apply(), [words]);
-  const speak = useCallback((lang: Language) => void chooseLanguage(lang).then(setWords), []);
+  const speak = useCallback((lang: Language) => void chooseLanguage(lang).then(onWords), [onWords]);
   const pickTheme = (to: ThemeKey) => { session.keepSetting('theme', to); setTheme(to); };
   const turnLamp = (dark: boolean) => { session.keepSetting('night', dark ? 'on' : 'off'); setNight(dark); };
 
@@ -65,6 +71,7 @@ export function App({ session, store, connect, practise, words: first }: Props) 
   const ready = !inBrowser && now.link === 'open' && machineOf(now) === 'on';
   const act: DeskActs = {
     practise: phone.practise,
+    forget: { run: () => void phone.forget(), unsent },
     ...(now.practice === 'open' && { download: (file: string) => void run(async (l) => { const found = l.files?.().find(([name]) => name === file); if (found) handOver(...found); }) }),
     ...(ready && { cut: () => void run((l) => l.cut()), restore: (rev: number) => void run((l) => l.restore(rev)) }),
     ...(ready && !mine && { take: () => void run((l) => l.takeKeyboard()) }),
