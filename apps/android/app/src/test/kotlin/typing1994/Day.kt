@@ -164,12 +164,14 @@ class Day(private val context: Context, val seed: Long, private val talk: Boolea
 
     // ---------- what reaches the phone ----------
 
-    /** The shop said no to these, and the phone heard it, also when it could not write that down before it died. */
+    /** The shop said no to these or took them back, and the phone heard it, also when it could not write that down before it died. */
     private val heardNo = mutableSetOf<String>()
     private fun hear(job: JobInSnapshot) {
+        val newest = job.stateVersion >= (told[job.id] ?: 0)
         told[job.id] = maxOf(told[job.id] ?: 0, job.stateVersion)
-        if (job.state == JobState.Refused) heardNo += job.id
-        if (full) soft += job.id else { soft -= job.id; vague -= job.id }
+        if (job.state == JobState.Refused || job.state == JobState.Undone) heardNo += job.id
+        // An old answer alone writes nothing.
+        if (full) soft += job.id else if (newest) { soft -= job.id; vague -= job.id }
     }
     /** On the open line. A phone that is dead or off hears nothing. */
     private fun <T : LiveEvent> tell(type: kotlinx.serialization.KSerializer<T>, jobs: List<JobInSnapshot>, event: (shopId: String, seq: Long) -> T) {
@@ -188,6 +190,8 @@ class Day(private val context: Context, val seed: Long, private val talk: Boolea
         to.pictured = true
         missed = shot.eventNo != here!!.shot.eventNo
         picture(shot)
+        // With a picture everything that was heard is written down, when there is room.
+        if (!full && !fuse.dead) soft.clear()
     }
     private fun picture(shot: ModelShop.Shot) = tell(Snapshot.serializer(), shot.jobs) { shop, seq -> Snapshot(shop, fence, seq, "snapshot", shot.headRev, shot.eventNo, Power.On, false, shot.jobs) }
     fun news(job: JobInSnapshot) = tell(JobSaid.serializer(), listOf(job)) { shop, seq ->
@@ -363,8 +367,8 @@ class Day(private val context: Context, val seed: Long, private val talk: Boolea
         if (now.waiting > wishes.count { (id, wish) -> (wish.shop == null || wish.shop == now.shopId) && id !in everLeft }) fail("F more wait on this phone than never went out")
         if (stake.refused > open.count { it in refused }) fail("F an entry counts as refused that nobody refused")
         // Two records for one wish only after a warning.
-        // One that the shop refused is no record, and when the phone has heard so its words may go again under a new number.
-        fun gone(job: JobInSnapshot) = job.state == JobState.Refused && job.id in heardNo
+        // One that the shop refused or that was taken back is no record, and when the phone has heard so its words may go again under a new number.
+        fun gone(job: JobInSnapshot) = job.state in setOf(JobState.Refused, JobState.Undone) && job.id in heardNo
         for ((name, works) in shops.values.flatMap { it.work.values }.filter { it.job.kind == JobKind.Add && !gone(it.job) }.groupBy { it.send["name"] }) if (works.size > 1 + (warned[name] ?: 0)) fail("C two records for one entry without a warning")
         // The words in the form are of this shop, or of none.
         phone.draft.values["name"]?.let { name -> if (phone.shown == null && words[name] != null && words[name] != now.shopId && now.link != Link.Ended) fail("E words of another shop are in the form") }

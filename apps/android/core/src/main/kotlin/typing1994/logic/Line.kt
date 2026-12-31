@@ -426,6 +426,8 @@ class Line(
         // The shop of somebody else runs after all. So what was written when it seemed to be over stays here until the person sends it.
         if (state.value.link == Link.Open && state.value.joined && state.value.loose > 0) try { session.holdBack(); refresh() } catch (e: Exception) { onError(e) }
         for (job in page.jobs.values + page.early.values) heard(job)
+        // Something that a full phone heard, and this picture leaves the entry out or knows less of it. There may be room again.
+        if (unwritten.isNotEmpty()) refresh()
         // Every answer from before the first picture was only for the time being. The entries that the picture leaves out, or knows less of,
         // are asked about again.
         val early = if (before.page?.power == null && page.power != null) before.answers.filter { (id, job) -> (page.jobs[id]?.stateVersion ?: 0) < job.stateVersion }.keys else emptySet()

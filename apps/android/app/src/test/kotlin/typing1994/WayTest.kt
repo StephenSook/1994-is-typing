@@ -173,8 +173,10 @@ class WayTest {
         assertFalse("no words of a customer", shade.activeNotifications.single().notification.toString().plus(shade.activeNotifications.single().notification.extras).contains("Zebulon"))
         tap(R.string.buttonDelete)
         rule.until("empty") { !onPhone(WHO) && now.mine.isEmpty() }
-        assertEquals(0, shade.activeNotifications.size)
-        assertEquals("the shop was told", 1, shop.asked().count { it.endsWith("/end_guest_session") })
+        // The words are gone first. The shop and the lock screen come a moment after them, and on a slow computer that moment is long.
+        rule.until("the shop was told") { shop.asked().any { it.endsWith("/end_guest_session") } }
+        rule.until("nothing on the lock screen") { shade.activeNotifications.isEmpty() }
+        assertEquals("told once", 1, shop.asked().count { it.endsWith("/end_guest_session") })
         assertTrue(shop.jobs().isEmpty())
     }
 
@@ -218,6 +220,7 @@ class WayTest {
         tap(R.string.buttonDelete)
         rule.until("empty") { !now.shop && now.mine.isEmpty() && rows("kept") == 0 }
 
+        rule.until("nothing on the lock screen") { shade.activeNotifications.isEmpty() }
         for (table in listOf("line", "failed", "used", "kept")) assertEquals(table, 0, rows(table))
         for (words in listOf(WHO, old, shopId, credential)) assertFalse(words, onPhone(words))
         assertNull("the key in the safe", shop.safe.key)

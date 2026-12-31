@@ -308,6 +308,23 @@ class PromiseTest {
         assertNotEquals(Say.Saved, next.says())
     }
 
+    @Test fun `what a full phone heard is written down with the next picture, also when that one leaves the entry out or knows less`() = runTest {
+        server()
+        for (less in listOf(false, true)) {
+            val line = line()
+            val one = entry(id = if (less) "0f0e0d0c-0b0a-4900-8807-060504030201" else entry().id)
+            line.look(); settle()
+            line.post(one); settle()
+            snapshot(1, JobInSnapshot(one.id, JobKind.Add, JobState.Waiting, 1, queuePosition = 0))
+            keep.full = true
+            snapshot(2, JobInSnapshot(one.id, JobKind.Add, JobState.Typing, 2))
+            keep.full = false
+            if (less) snapshot(3, JobInSnapshot(one.id, JobKind.Add, JobState.Waiting, 1, queuePosition = 0)) else snapshot(3)
+            line.close()
+            assertEquals("knows less: $less", 2L, line().news.value.mine.first { it.id == one.id }.last?.stateVersion)
+        }
+    }
+
     // ---------- C: asked before it is sent again ----------
 
     @Test fun `after a stop in the middle of a send the phone asks first, and always under the same number`() = runTest {
