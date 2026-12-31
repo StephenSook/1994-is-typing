@@ -1,6 +1,6 @@
 // <OldScreen screen={state} label="The old program" /> draws the machine's own cells, sharp at every pixel ratio.
 // screen   from applyScreen(old, event), event = the contract's 'screen' message. null = dark glass, nothing came yet.
-// glass    'window' (default), 'room' (bent, 20 units of dark border) or 'off' (plain screen).   zoom   1 or 2, letters 8 or 16 wide.
+// glass    'window' (default), 'room' (bent, 20 units of dark border) or 'off' (plain, and always so with reduced motion).   zoom   1 or 2, letters 8 or 16 wide.
 // heavy    thicker letters with bigger dots, from pixel ratio 2 on.
 // follow   { rows: 13 } on narrow phones: whole columns only, as many as the parent has room for, moving to `box`.
 // box      { row, col, length } of the box being typed (BoxRule.at).   power   'off' closes the tube, 'on' warms it up.

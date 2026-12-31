@@ -1,6 +1,7 @@
 import { act, render, screen as page } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { OldScreen, type OldScreenProps } from '../../src/look/crt/OldScreen.tsx';
+import { Glass } from '../../src/look/crt/glass.ts';
 import type { OldScreenView } from '../../src/look/crt/view.ts';
 import { atlasFile, realScreen } from './spleen-files.ts';
 
@@ -101,6 +102,23 @@ describe('draws only when something changed', () => {
     again({ screen: realScreen('name-key-05') });
     act(() => vi.advanceTimersByTime(20));
     expect(view.cost.cells).toBe(2);
+  });
+});
+
+describe('the glass', () => {
+  it('is on where the browser can, and all of it is off with reduced motion, at the same size', async () => {
+    const lens = { resize: vi.fn(), load: vi.fn(), draw: vi.fn(), finish: vi.fn(), end: vi.fn() };
+    vi.spyOn(Glass, 'on').mockReturnValue(lens as unknown as Glass);
+    await show({ glass: 'room', label: 'one' });
+    const moving = page.getByRole('group', { name: 'one' });
+    expect(moving.dataset.glass).toBe('room');
+    expect(lens.draw).toHaveBeenCalled();
+    lens.draw.mockClear();
+    calm = true;
+    await show({ glass: 'room', label: 'two' });
+    const still = page.getByRole('group', { name: 'two' });
+    expect(still.dataset.glass).toBe('off');
+    expect([still.style.width, still.style.height]).toEqual([moving.style.width, moving.style.height]);
   });
 });
 

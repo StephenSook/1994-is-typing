@@ -3,6 +3,9 @@
 // v.flat is the bare picture with no glass on it (for a 3D texture; onDraw says when it changed).
 // v.light() is its mean colour (for the glow on the desk).
 // Place the element with left and top, or move it by whole display pixels: a transform by part of a pixel blurs it.
+// Measured with crt.html, measure(), on an Apple M5 Pro in Chrome, waiting for the card, at pixel ratio 2:
+//   a typed letter .7 ms, a whole new screen 2.1 ms, only the light passes .5 ms, painting one changed row .03 ms.
+//   The same without a graphics card (lights computed by the processor): 9.3 ms, 9.6 ms, 5.3 ms.
 import { loadAtlas, type Atlas } from './atlas.ts';
 import { fitCell, type Fit } from './fit.ts';
 import { columnsThatFit, follow, type Box } from './follow.ts';
@@ -25,7 +28,7 @@ export interface Wishes {
   power: 'on' | 'off';
   /** seconds since the machine last spoke */
   age: number;
-  /** no movement: no blinking, no opening and closing */
+  /** for people who asked for less movement: no blinking, no opening and closing, and no glass */
   still: boolean;
   onDraw: (() => void) | null;
   onLetters: ((ok: boolean) => void) | null;
@@ -85,7 +88,7 @@ export class OldScreenView {
     const old = this.want;
     this.want = { ...old, ...wishes };
     if (old.power !== this.want.power) this.tube = this.want.still || this.want.glass === 'off' ? null : { way: this.want.power, from: performance.now() };
-    if (old.glass !== this.want.glass || old.zoom !== this.want.zoom || old.heavy !== this.want.heavy || old.room?.width !== this.want.room?.width || old.room?.rows !== this.want.room?.rows) this.layout();
+    if (old.glass !== this.want.glass || old.still !== this.want.still || old.zoom !== this.want.zoom || old.heavy !== this.want.heavy || old.room?.width !== this.want.room?.width || old.room?.rows !== this.want.room?.rows) this.layout();
     this.dirty = true;
     this.ask();
   }
@@ -118,6 +121,8 @@ export class OldScreenView {
 
   // ---------- inside ----------
 
+  private get wantsGlass(): boolean { return this.want.glass !== 'off' && !this.want.still; }
+
   private addGlass(): void {
     const c = this.glassCanvas;
     c.className = 'crt-glass';
@@ -140,8 +145,8 @@ export class OldScreenView {
     const all = { cols: this.screen?.cols ?? 80, rows: this.screen?.rows ?? 25 };
     const cols = room ? columnsThatFit(room.width, fit.cssWidth, all.cols) : all.cols;
     const rows = room ? Math.min(room.rows, all.rows) : all.rows;
-    if (glass !== 'off' && this.glass === undefined) this.glass = Glass.on(this.glassCanvas);
-    const bright = glass !== 'off' && this.glass;
+    if (this.wantsGlass && this.glass === undefined) this.glass = Glass.on(this.glassCanvas);
+    const bright = this.wantsGlass && this.glass;
     const edge = glass === 'room' ? Math.round(EDGE * ratio) : 0;
 
     if (this.atlas && fit.font !== this.fit.font) this.atlas = null;
@@ -212,7 +217,7 @@ export class OldScreenView {
       if (painted) {
         cells = painted.cells;
         if (image) this.flat.getContext('2d')?.putImageData(image, 0, 0, 0, painted.top, painter.width, painted.bottom - painted.top);
-        if (want.glass !== 'off') this.glass?.load(painter, painted);
+        if (this.wantsGlass) this.glass?.load(painter, painted);
         want.onDraw?.();
       }
     }
@@ -221,7 +226,7 @@ export class OldScreenView {
       const dim = on && screen ? dimFor(want.age) : 1;
       const picture = screen ? tube : { ...tube, beam: 0 };
       const ratio = window.devicePixelRatio || 1;
-      if (want.glass !== 'off' && this.glass) {
+      if (this.wantsGlass && this.glass) {
         this.glass.draw({ px: ratio, edge: want.glass === 'room' ? Math.round(EDGE * ratio) : 0, line: Math.max(2, Math.round(ratio * want.zoom)), bend: want.glass === 'room' ? BEND : 0, tube: picture, dim });
       } else {
         this.flat.style.transform = picture.done && picture.beam ? '' : `scale(${picture.wide}, ${picture.open})`;
