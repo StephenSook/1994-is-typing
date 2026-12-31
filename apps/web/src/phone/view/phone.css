@@ -109,6 +109,9 @@ input.row-value, select.row-value { width: 100%; height: 48px; border: 0; backgr
 @keyframes dot { 0%, 100% { transform: none; } 15% { transform: translateY(-6px); } 45% { transform: none; } }
 
 .old-words { display: grid; gap: 10px; }
+.answer-say:has(> .old-words) { flex-wrap: wrap; }
+.answer-say:has(> .old-words) > div { flex: 1; }
+.answer-say > .old-words { flex: 0 0 100%; }
 .old-words > span { padding: 10px 12px; box-sizing: content-box; background: #000; justify-self: start; }
 
 .reading { display: block; height: 6px; background: repeating-linear-gradient(90deg, var(--field-line) 0 6px, transparent 6px 12px); clip-path: inset(0); position: relative; }
