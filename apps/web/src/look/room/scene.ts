@@ -10,8 +10,8 @@ import { lens, viewAt, type View } from './camera.ts';
 import type { Dials, Stage } from './moves.ts';
 import { LINES, REST, drawReceipt } from './paper.ts';
 import { PICTURE, PLACES, type Box, type Frame } from './places.ts';
-import { MOST_KEYS, roomMaterial, sharedUniforms, whoMaterial } from './shader.ts';
-import type { Pictures } from './still.ts';
+import { CAT_HEAD, CAT_TAIL, MOST_KEYS, bitUniforms, roomMaterial, sharedUniforms, whoMaterial } from './shader.ts';
+import { BITS, spikeBit, type Pictures } from './still.ts';
 
 export interface SceneStage extends Stage {
   resize(frame: Frame, dots: number): void;
@@ -32,7 +32,6 @@ const Z = new Vector3(0, 0, 1);
 const HEAD = at(T.catHead[0]!, T.catHead[1]!, T.catHead[2]!);
 const NECK = HEAD.clone().add(at(0.3, 0.12, -0.2).multiplyScalar(T.catSize));
 const CHAIN = at(T.chainTop[0]!, T.chainTop[1]!, T.chainTop[2]!);
-const SPIKE = at(T.spikeFoot[0]!, T.spikeFoot[1]!, 0);
 /** Things that move as one. Their own parts never hide each other's picture. */
 const GROUP: Record<string, string> = { cat_lines: 'cat', cat_lids: 'cat', cat_eyes: 'cat' };
 /** Not on the still picture, so they are drawn with their own light only. */
@@ -56,6 +55,18 @@ function around(point: Vector3, axis: Vector3, angle: number, into: Matrix4): Ma
   const p = point.clone().sub(point.clone().applyQuaternion(q));
   return into.compose(p, q, new Vector3(1, 1, 1));
 }
+
+/** The cat's head, from asleep (0) to awake (1). wake() in art/room.py makes the same turn. */
+function lift(up: number, into: Matrix4): Matrix4 {
+  const turn = new Matrix4();
+  return around(NECK, Z, -0.20 * up, into).premultiply(around(NECK, Y, 0.34 * up, turn)).premultiply(around(NECK, X, -0.10 * up, turn)).premultiply(turn.makeTranslation(-0.02 * up, 0.15 * up, 0.04 * up));
+}
+
+/** The n-th paper wears the picture in which it lies on top. */
+const slipBits = (n: number) => bitUniforms({ at: BITS.spike.at, day: spikeBit(n, 0).sheet, night: spikeBit(n, 1).sheet });
+const CAT_AWAKE = { at: BITS.cat.at, day: BITS.catDay.sheet, night: BITS.cat.sheet };
+const NOTE_DOWN = { at: BITS.note.at, day: BITS.note.sheet, night: BITS.note.sheet };
+const SWITCH_OFF = { at: BITS.rocker.at, day: BITS.rocker.sheet, night: BITS.rocker.sheet };
 
 function aim(camera: PerspectiveCamera, v: View, near: number, far: number): void {
   const e = lens(v);
@@ -96,6 +107,8 @@ async function build(renderer: WebGLRenderer, file: string, pictures: Pictures):
       slot.value?.dispose();
       slot.value = picture(image);
     }
+    shared.uBits.value?.dispose();
+    shared.uBits.value = picture(p.bits, false);
     part = p.part;
     shared.uPart.value.set(part.x, part.y, part.width, part.height);
   };
@@ -107,6 +120,8 @@ async function build(renderer: WebGLRenderer, file: string, pictures: Pictures):
   const print = { value: null as Texture | null };
   const paper = new Vector3(REST, REST, 1);
   const head = new Matrix4();
+  const headUp = lift(1, new Matrix4());
+  const awake = { value: 0 };
   const cat = new Vector3();
   const keys = new Float32Array(MOST_KEYS);
   gltf.scene.updateMatrixWorld(true);
@@ -118,20 +133,23 @@ async function build(renderer: WebGLRenderer, file: string, pictures: Pictures):
     const group = groups.indexOf(g);
     const base = o.matrixWorld.clone();
     const geometry = o.geometry as BufferGeometry;
-    const kind = name === 'paper' ? 'paper' : name === 'keys' ? 'keys' : g === 'cat' ? 'cat' : 'plain';
+    const kind = name === 'paper' ? 'paper' : name === 'keys' ? 'keys' : name.startsWith('slip_') ? 'slip' : g === 'cat' ? 'cat' : 'plain';
     const paint = roomMaterial(shared, kind, base, group, {
       ...(kind === 'paper' ? { uPrint: print, uPaper: { value: paper } } : {}),
       ...(kind === 'keys' ? { uKeys: { value: keys } } : {}),
-      ...(kind === 'cat' ? { uHead: { value: head }, uCat: { value: cat } } : {}),
+      ...(kind === 'cat' ? { uHead: { value: head }, uHeadUp: { value: headUp }, uCat: { value: cat }, uAwake: awake, ...bitUniforms(CAT_AWAKE) } : {}),
+      ...(kind === 'plain' ? bitUniforms(CAT_AWAKE, NOTE_DOWN, SWITCH_OFF) : {}),
+      ...(kind === 'slip' ? slipBits(Number(name.slice(5)) + 1) : {}),
     });
-    if (kind === 'cat' && !geometry.getAttribute('_cat')) paint.defines.FACE = '';      // the face goes with the head, all of it
+    const face = kind === 'cat' && !geometry.getAttribute('_cat');
+    if (face) paint.defines.FACE = '';      // the face goes with the head, all of it
     if (hiddenAtFirst(name)) paint.uniforms.uOwn!.value = 1;
     const mesh = new Mesh(geometry, paint);
     mesh.matrixAutoUpdate = false;
     mesh.frustumCulled = false;
     geometry.computeBoundingBox();
     const middle = geometry.boundingBox!.getCenter(new Vector3()).applyMatrix4(base);
-    parts.set(name, { mesh, paint, group, middle, who: whoMaterial(base, group, kind === 'paper' ? REST : undefined) });
+    parts.set(name, { mesh, paint, group, middle, who: whoMaterial(base, group, kind === 'paper' ? REST : undefined, face ? 'face' : kind === 'cat' ? 'skin' : undefined) });
     world.add(mesh);
   });
   const find = (name: string): Part => {
@@ -168,10 +186,9 @@ async function build(renderer: WebGLRenderer, file: string, pictures: Pictures):
   const slips = [...parts.keys()].filter((n) => n.startsWith('slip_')).sort().map(find);
   const disks = [...parts.keys()].filter((n) => n.startsWith('disk_')).sort().map(find);
   const spin = new Matrix4();
-  const lean = new Matrix4();
 
   /** Marks a thing as away from its place, from 0 to 1. The change-over is soft, so nothing pops. */
-  const moved = (p: Part, much: number) => { shared.uMoved.value[p.group] = Math.min(1, Math.abs(much) * 12); };
+  const moved = (p: Part | number, much: number) => { shared.uMoved.value[typeof p === 'number' ? p : p.group] = Math.min(1, Math.abs(much) * 12); };
 
   function pose(d: Dials): void {
     shared.uLamp.value = d.lamp;
@@ -181,9 +198,17 @@ async function build(renderer: WebGLRenderer, file: string, pictures: Pictures):
     for (let i = 0; i < keys.length; i++) down = Math.max(down, (keys[i] = d.keys[i] ?? 0));
     find('keys').paint.uniforms.uLook!.value = down;
 
+    // The small pictures of the cut hold only for the first eye, so they go when the eye moves.
+    const home = 1 - Math.min(1, d.view * 5);
+    const dark = (1 - d.lamp) * home;
+    const show = shared.uShow.value;
+    show[1] = Math.max(0, d.note * 6 - 5) * dark;
+    show[2] = (1 - d.rocker) * dark;
+
     const rocker = find('rocker');
-    (rocker.paint.uniforms.uTint!.value as Vector3).set(0.3 + 0.7 * d.rocker, 0.22 + 0.78 * d.rocker, 0.2 + 0.8 * d.rocker);
-    around(rocker.middle, X, (1 - d.rocker) * -0.32, rocker.mesh.matrix);
+    const own = (1 - d.rocker) * (1 - show[2]);      // how much of the dark comes from here, and not from its picture
+    (rocker.paint.uniforms.uTint!.value as Vector3).set(1 - 0.74 * own, 1 - 0.9 * own, 1 - 0.88 * own);
+    around(rocker.middle, X, (1 - d.rocker) * -0.14, rocker.mesh.matrix);
 
     const drawer = find('drawer');
     drawer.mesh.matrix.makeTranslation(0, 0, T.drawerOut * d.drawer);
@@ -206,14 +231,10 @@ async function build(renderer: WebGLRenderer, file: string, pictures: Pictures):
       moved(p, d.disks[i] ?? 0);
     });
 
-    around(SPIKE, Z, -0.05 * d.lean, lean);
-    const spike = find('spike');
-    spike.mesh.matrix.copy(lean);
-    moved(spike, d.lean);
     slips.forEach((p, i) => {
       const down = d.papers[i] ?? 0;
       p.mesh.visible = down > 0;
-      p.mesh.matrix.makeTranslation(0.12 * (1 - down), 1.5 * (1 - down), 0).premultiply(lean);
+      p.mesh.matrix.makeTranslation(0.12 * (1 - down), 1.5 * (1 - down), 0);
     });
 
     // paper: a blank piece hangs out at rest, and each line pushes it further
@@ -223,12 +244,14 @@ async function build(renderer: WebGLRenderer, file: string, pictures: Pictures):
     moved(find('paper'), d.printed);
 
     const up = d.head;
-    around(NECK, Z, -0.20 * up, head);
-    head.premultiply(around(NECK, Y, 0.34 * up, spin)).premultiply(around(NECK, X, -0.10 * up, spin)).premultiply(spin.makeTranslation(-0.02 * up, 0.15 * up, 0.04 * up));
+    lift(up, head);
+    awake.value = Math.min(1, Math.max(0, (up - 0.15) / 0.5));
+    show[0] = Math.max(0, up * 4 - 3) * home;
     cat.set(d.breath, d.tail, 0);
     find('cat_eyes').mesh.visible = d.eyes > 0.5;
     find('cat_lids').mesh.visible = d.eyes <= 0.5;
-    moved(find('cat'), Math.max(up, d.breath, Math.abs(d.tail)));
+    moved(CAT_HEAD, up);
+    moved(CAT_TAIL, d.tail);
   }
 
   return {
@@ -258,7 +281,7 @@ async function build(renderer: WebGLRenderer, file: string, pictures: Pictures):
         p.mesh.geometry.dispose();
         p.paint.dispose();
       }
-      for (const t of [...light, shared.uStillOn.value, shared.uStillOff.value, shared.uStillGlow.value, print.value]) t?.dispose();
+      for (const t of [...light, shared.uStillOn.value, shared.uStillOff.value, shared.uStillGlow.value, shared.uBits.value, print.value]) t?.dispose();
       who.dispose();
       renderer.dispose();
     },

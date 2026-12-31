@@ -226,7 +226,10 @@ describe('without 3D', () => {
     for (const bit of ['cat', 'note', 'rocker']) expect(opacity(`[data-bit="${bit}"]`), bit).toBe(1);
     expect(opacity('.backroom-glow')).toBe(0);
     r.set({ cut: false, night: false });
-    time.pass(3000);
+    time.pass(100);
+    expect(opacity('[data-bit="cat-day"]')).toBe(1);          // still awake when the lamp is back
+    time.pass(2900);
+    expect(root.querySelector('[data-bit="cat-day"]')).toBeNull();
     for (const bit of ['cat', 'note', 'rocker']) expect(root.querySelector(`[data-bit="${bit}"]`), bit).toBeNull();
   });
 

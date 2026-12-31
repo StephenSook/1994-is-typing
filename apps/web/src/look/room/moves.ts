@@ -28,7 +28,6 @@ export interface Dials {
   printed: number;
   /** For each paper: 0 is not there, 1 is down on the spike. */
   papers: number[];
-  lean: number;
   /** For each disk: 1 is pulled up a little. */
   disks: number[];
   /** For each key by its number: 1 is down. */
@@ -40,7 +39,7 @@ export interface Dials {
   eyes: number;
 }
 
-type Plain = 'lamp' | 'light' | 'view' | 'drawer' | 'rocker' | 'bell' | 'note' | 'lean' | 'head' | 'pull';
+type Plain = 'lamp' | 'light' | 'view' | 'drawer' | 'rocker' | 'bell' | 'note' | 'head' | 'pull';
 
 export interface Stage { draw(dials: Dials): void }
 
@@ -48,7 +47,6 @@ const on = (yes: boolean) => (yes ? 1 : 0);
 const lampOn = (s: RoomState) => on(!s.night && !s.cut);
 const lightOf = (s: RoomState) => (s.cut || s.power === 'stopped' ? 0 : Math.min(1, Math.max(0, s.light)));
 const isUsed = (s: RoomState, i: number) => s.program !== null && s.disks[i]?.id === s.program;
-const leanFor = (papers: number) => Math.min(1, Math.max(0, (papers - 4) / 6));
 
 /** The dials with nothing moving. */
 export function dialsFor(s: RoomState): Dials {
@@ -64,7 +62,6 @@ export function dialsFor(s: RoomState): Dials {
     note: on(s.cut),
     printed: s.printed.length,
     papers: Array.from({ length: MOST_PAPERS }, (_, i) => on(i < s.papers)),
-    lean: leanFor(s.papers),
     disks: Array.from({ length: DISKS }, (_, i) => on(isUsed(s, i))),
     keys: Array.from({ length: KEY_COUNT + 1 }, () => 0),
     breath: 0,
@@ -195,7 +192,6 @@ export class Moves {
 
   private papers(was: number, is: number): void {
     const d = this.dials;
-    this.turn('lean', leanFor(is), 320, EASE.smooth);
     for (let i = 0; i < MOST_PAPERS; i++) {
       const name = `paper-${i}`;
       if (i >= was && i < is) {

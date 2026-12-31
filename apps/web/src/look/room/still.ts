@@ -33,6 +33,8 @@ export interface Pictures {
   day: ImageBitmap;
   night: ImageBitmap;
   glow: ImageBitmap;
+  /** Papers and the cat awake, one beside the other. BITS says where. */
+  bits: ImageBitmap;
   /** Which part of the whole picture day and night hold, from 0 to 1. */
   part: Box;
 }
@@ -43,7 +45,9 @@ const share = (el: HTMLElement, b: Box) => {
 };
 
 interface Bit { at: readonly number[]; sheet: readonly number[] }
-const BITS = PLACES.things.bits;
+export const BITS = PLACES.things.bits;
+/** The picture of the spike with n papers on it, by day (row 0) or by night (row 1). */
+export const spikeBit = (n: number, row: number): Bit => ({ at: BITS.spike.at, sheet: [BITS.spike.sheet[0]! + Math.max(0, n - 1) * BITS.spike.at[2]!, BITS.spike.sheet[1]! + row * BITS.spike.at[3]!] });
 
 export class StillStage implements Stage {
   readonly stage: HTMLElement;
@@ -88,9 +92,10 @@ export class StillStage implements Stage {
     if (night) night.style.opacity = this.picture('day') ? String(1 - d.lamp) : '1';
     if (d.light > 0 || this.box.querySelector('.backroom-glow')) this.glow().parentElement!.style.opacity = String(d.light);
     this.papers(d);
-    // the small pictures of the cut were made by night, so they never lie on the lit room
+    // the switch and the note were pictured by night, so they never lie on the lit room
     this.bit('rocker', BITS.rocker, Math.min(1 - d.rocker, 1 - d.lamp));
     this.bit('note', BITS.note, d.note > 0.5 ? 1 - d.lamp : 0);
+    this.bit('cat-day', BITS.catDay, d.eyes > 0.5 && d.lamp > 0 ? 1 : 0);
     this.bit('cat', BITS.cat, d.eyes > 0.5 ? 1 - d.lamp : 0);
     this.keys(d.keys);
     const f = this.frame;
@@ -108,10 +113,8 @@ export class StillStage implements Stage {
   /** One paper more or less: the picture of the spike with just that many. */
   private papers(d: Dials): void {
     const n = Math.min(BITS.count, d.papers.filter((p) => p > 0.5).length);
-    const { at, sheet } = BITS.spike;
-    const cell = (row: number): Bit => ({ at, sheet: [sheet[0]! + Math.max(0, n - 1) * at[2]!, sheet[1]! + row * at[3]!] });
-    this.bit('papers-day', cell(0), n > 0 && d.lamp > 0 ? 1 : 0);
-    this.bit('papers-night', cell(1), n > 0 ? 1 - d.lamp : 0);
+    this.bit('papers-day', spikeBit(n, 0), n > 0 && d.lamp > 0 ? 1 : 0);
+    this.bit('papers-night', spikeBit(n, 1), n > 0 ? 1 - d.lamp : 0);
   }
 
   /** Lays a small picture over its place, or takes it away. */
@@ -165,10 +168,14 @@ export class StillStage implements Stage {
 
   /** The very files on the screen, cut to the window, so there is no second download and no wasted memory. */
   async pictures(frame: Frame): Promise<Pictures> {
+    const file = async (address: string) => {
+      const answer = await fetch(address, { cache: 'force-cache' });
+      if (!answer.ok) throw new Error(`a picture of the room did not load (${answer.status})`);
+      return answer.blob();
+    };
     const load = async (img: HTMLImageElement, part?: Box) => {
       await img.decode();
-      const file = await (await fetch(img.currentSrc, { cache: 'force-cache' })).blob();
-      const whole = await createImageBitmap(file);
+      const whole = await createImageBitmap(await file(img.currentSrc));
       if (!part) return whole;
       const x = Math.floor(part.x * whole.width);
       const y = Math.floor(part.y * whole.height);
@@ -182,8 +189,8 @@ export class StillStage implements Stage {
     const cuts: Box[] = [];
     const img = (light: Light) => this.need(light).querySelector('img')!;
     const part = partOf(frame);
-    const [day, night, glow] = await Promise.all([load(img('day'), part), load(img('night'), part), load(this.glow())]);
-    return { day, night, glow, part: cuts[0]! };
+    const [day, night, glow, bits] = await Promise.all([load(img('day'), part), load(img('night'), part), load(this.glow()), file(`${this.base}room-bits.webp`).then((b) => createImageBitmap(b))]);
+    return { day, night, glow, bits, part: cuts[0]! };
   }
 }
 

@@ -16,7 +16,7 @@ export interface RoomState {
   night: boolean;
   /** The old screen's light on the desk, from 0 to 1. */
   light: number;
-  /** Papers on the spike, one for each saved receipt. From 8 on the pile only leans. */
+  /** Papers on the spike, one for each saved receipt. The spike holds 8. */
   papers: number;
   /** 'desk' shows the room. 'screen' is the same room from right in front of the glass. */
   view: 'desk' | 'screen';
