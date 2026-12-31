@@ -324,6 +324,8 @@ None yet.
     - One addition: a value that the rule of its box cannot show, like a birthday in another century, is never guessed. Its key is left out of `values` and stands in `unread: [key]`. The list is only there when it is not empty. An add or an edit from the phone never has it, because the check refuses those
     - Hidden fields are in `values` too, because only the server gets this answer. Take them out before the `hash` and put them in `record_private` (point 4)
     - `records(meta, bytes)` in `crates/web`: `meta` is as for `read_book`, plus `map`. It gives `[{formId, key, values}]` for every live record of the form's file, in the order of the file, with `unread` as above
+- [ ] **Q5, for row 17:** the first `preview_undo` answers `null`, because a machine has to make the preview first. Needs **Stephen**, by Thu Jan 7
+  - **Deem, Dec 31:** the web, the iPhone and the Android app read a `null` there as an error (`apps/web/src/phone/backend.ts`, `previewUndo`). Can all three ring `/wake` without a job number after a `null`, and ask again every 2 seconds until the preview is there? The bell counts an asked preview as work, so it starts a machine that is asleep. A preview that cannot be made answers 409 `cannot_rebuild`
 - [x] **Q2:** Which hours can each of you not work before Jan 13? Both answered, Dec 31
   - **Deem:** off the evening of Dec 31 and on Jan 1, busy on weekdays in the day, free otherwise
   - **Stephen:** no hours blocked. Works on it every day, also after our side is done, so ask any time
