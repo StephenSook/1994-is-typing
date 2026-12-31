@@ -54,6 +54,10 @@ NEEDS = (1280, 772)       # what must stay in view: name, cat, both screens, key
 TWO_SCREENS_FROM = 1100
 
 
+PHONE_UNTIL = 768
+PHONE_CUT = (124, 0, 760, 870)           # the part of the picture that art/build.sh cuts for phones
+
+
 def clamp(v, low, high):
     return min(max(v, low), high)
 
@@ -63,6 +67,8 @@ def frame(w, h):
 
     The same rule is in apps/web/src/look/room/places.ts and, for the first paint, in room.css.
     """
+    if w < PHONE_UNTIL:       # a phone: its own cut, with the name, the cat, the whole monitor and the keys
+        return w / PHONE_CUT[2], PHONE_CUT[0], PHONE_CUT[1]
     s = next((k for k in STEPS if w / k >= NEEDS[0] and h / k >= NEEDS[1]), None)
     if s is None:           # a small window: a little smaller, but 640 pixels still fit on the glass
         s = clamp(min(h / NEEDS[1], w / 1120), .945, 1)
@@ -89,7 +95,7 @@ def place(rect, w, h):
 def write_places(path, things):
     """places.json: the camera, every named place on the picture, and both screens at three sizes."""
     sizes = {}
-    for w, h in ((1280, 800), (1440, 900), (1920, 1080), (2560, 1440), (1280, 720), (1024, 768)):
+    for w, h in ((1280, 800), (1440, 900), (1920, 1080), (2560, 1440), (1280, 720), (1024, 768), (390, 446)):
         s, x0, y0 = frame(w, h)
         phone = place(PHONE, w, h)
         sizes[f"{w}x{h}"] = {

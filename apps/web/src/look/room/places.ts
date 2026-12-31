@@ -20,9 +20,14 @@ const NEEDS = { width: 1280, height: 772 };
 /** Under this width there is room for one screen only. The form goes under the monitor. */
 export const TWO_SCREENS_FROM = 1100;
 
+/** Under this width a window gets the cut for phones: name, cat, whole monitor and keys. Give the room a box of this shape. */
+export const PHONE_UNTIL = 768;
+export const PHONE_CUT: Box = { x: 124, y: 0, width: 760, height: 870 };
+
 const clamp = (v: number, low: number, high: number) => Math.min(Math.max(v, low), high);
 
 export function frameFor(width: number, height: number): Frame {
+  if (width < PHONE_UNTIL) return { scale: width / PHONE_CUT.width, left: PHONE_CUT.x, top: PHONE_CUT.y, width, height };
   const step = STEPS.find((k) => width / k >= NEEDS.width && height / k >= NEEDS.height);
   const scale = Math.max(step ?? clamp(Math.min(height / NEEDS.height, width / 1120), 0.945, 1), width / PICTURE.width, height / PICTURE.height);
   const w = width / scale;

@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { closeView, placesFor, seenFrom, viewAt } from '../../src/look/room/camera.ts';
 import { keyFor } from '../../src/look/room/keys.ts';
-import { PICTURE, PLACES, frameFor, onPage, type Box } from '../../src/look/room/places.ts';
+import { PHONE_CUT, PHONE_UNTIL, PICTURE, PLACES, frameFor, onPage, type Box } from '../../src/look/room/places.ts';
 
 const here = import.meta.dirname;
 const room = join(here, '../../public/room');
@@ -21,7 +21,7 @@ describe('the places file', () => {
 
   it('gives the same rectangles as the camera script at every size', () => {
     const sizes = Object.entries(PLACES.sizes);
-    expect(sizes.length).toBe(6);
+    expect(sizes.length).toBe(7);
     for (const [size, want] of sizes) {
       const [w, h] = size.split('x').map(Number) as [number, number];
       const f = frameFor(w, h);
@@ -62,20 +62,14 @@ describe('the picture', () => {
   });
 
   it('shows the edges of the glass exactly where places.json says', () => {
-    // around the glass the case slopes in, and its shadow hides the edge at the left and the top. So look for the sharpest step near each edge.
-    const step = (values: readonly number[], near: number): { at: number; size: number } => {
-      let best = { at: 0, size: 0 };
-      for (let i = near - 10; i <= near + 10; i++) {
-        const size = Math.abs(values[i + 1]! - values[i - 1]!);
-        if (size > best.size) best = { at: i, size };
-      }
-      return best;
+    // The rim slopes in and meets the glass in a dark crease. Coming from outside, the first dark point is the edge.
+    const crease = (values: readonly number[], near: number, inwards: 1 | -1): number => {
+      for (let i = near - 10 * inwards; i !== near + 11 * inwards; i += inwards) if (values[i]! < 9) return i;
+      return NaN;
     };
     const g = PLACES.glass;
-    for (const [side, values, from, want] of [['left', lines.across.values, lines.x, g.x], ['right', lines.across.values, lines.x, right(g)], ['top', lines.downGlass.values, lines.y, g.y], ['bottom', lines.downGlass.values, lines.y, bottom(g)]] as const) {
-      const found = step(values, want - from);
-      expect(found.size, side).toBeGreaterThan(12);
-      expect(Math.abs(found.at + from - want), side).toBeLessThanOrEqual(2);
+    for (const [side, values, from, want, inwards] of [['left', lines.across.values, lines.x, g.x, 1], ['right', lines.across.values, lines.x, right(g), -1], ['top', lines.downGlass.values, lines.y, g.y, 1], ['bottom', lines.downGlass.values, lines.y, bottom(g), -1]] as const) {
+      expect(Math.abs(crease(values, want - from, inwards) + from - want), side).toBeLessThanOrEqual(2);
     }
   });
 });
@@ -99,7 +93,7 @@ describe('both screens', () => {
   });
 
   it('keeps the whole picture behind every window, so no edge shows', () => {
-    for (let w = 320; w <= 3840; w += 80) {
+    for (let w = 800; w <= 3840; w += 80) {
       for (let h = 480; h <= 2160; h += 80) {
         const f = frameFor(w, h);
         expect(f.left).toBeGreaterThanOrEqual(PICTURE.x - 1);
@@ -108,6 +102,18 @@ describe('both screens', () => {
         expect(f.top + h / f.scale).toBeLessThanOrEqual(PICTURE.y + PICTURE.height + 1);
       }
     }
+  });
+
+  it('shows a phone the name, the cat and the whole monitor, on the cut made for phones', () => {
+    for (let w = 320; w < PHONE_UNTIL; w += 7) {
+      const at = placesFor(w, (w * PHONE_CUT.height) / PHONE_CUT.width);
+      for (const box of [at.name, at.cat, at.glass, at.tapes, at.keys[keyFor(' ')!]!]) expect(box.x >= 0 && right(box) <= w && box.y >= 0 && bottom(box) <= at.frame.height, `${w}`).toBe(true);
+    }
+    // the same numbers as in the style sheet and in art/build.sh
+    const css = text('../../src/look/room/room.css');
+    const part = /img \{ left: ([\d.]+)%; top: ([\d.]+)%; width: ([\d.]+)%; height: ([\d.]+)%/.exec(css)!.slice(1).map(Number);
+    [(PHONE_CUT.x - PICTURE.x) / PICTURE.width, (PHONE_CUT.y - PICTURE.y) / PICTURE.height, PHONE_CUT.width / PICTURE.width, PHONE_CUT.height / PICTURE.height].forEach((want, i) => { expect(part[i]).toBeCloseTo(want * 100, 3); });
+    expect(text('../../../../art/build.sh')).toContain(`-crop ${PHONE_CUT.width * 2}x${PHONE_CUT.height * 2}+${(PHONE_CUT.x - PICTURE.x) * 2}+${(PHONE_CUT.y - PICTURE.y) * 2} `);
   });
 
   it('stay upright rectangles while the eye moves to the glass', () => {
@@ -121,9 +127,13 @@ describe('both screens', () => {
     }
     const close = closeView(f);
     expect(close.y).toBeGreaterThanOrEqual(PICTURE.y);
-    const at = placesFor(1440, 900, 1);
-    expect(at.glass.x >= 0 && right(at.glass) <= 1440 && at.glass.y >= 0 && bottom(at.glass) <= 900).toBe(true);
-    expect(at.program.step).toBe(1.5);
+  });
+
+  it.each([[1280, 800, 1.5], [1440, 900, 2], [1920, 1080, 2], [2560, 1440, 3]])('shows the whole glass close up at %i x %i, with letters %d times as big', (w, h, step) => {
+    const at = placesFor(w, h, 1);
+    expect(at.glass.x >= 0 && right(at.glass) <= w && at.glass.y >= 0 && bottom(at.glass) <= h).toBe(true);
+    expect(at.program.step).toBe(step);
+    expect(step).toBeGreaterThan(placesFor(w, h, 0).program.step);
   });
 });
 
@@ -144,11 +154,12 @@ describe('room.css', () => {
     const stage = block('.backroom-stage {');
     const wide = block('.backroom-picture {');
     const narrow = css.slice(css.indexOf('@container (max-width: 1099.98px)')).split('}')[0]!;
-    for (const [w, h] of [...JUDGED, [1280, 720], [1024, 768], [768, 1024], [390, 844], [1100, 700], [3840, 2160], [3840, 2400], [1728, 1000], [2000, 1200]] as const) {
+    const phone = css.slice(css.indexOf('@container (max-width: 767.98px)'));
+    for (const [w, h] of [...JUDGED, [390, 446], [767, 900], [1280, 720], [1024, 768], [768, 1024], [390, 844], [1100, 700], [3840, 2160], [3840, 2400], [1728, 1000], [2000, 1200]] as const) {
       const step = steps.filter(([a, b]) => w >= a && h >= b).at(-1)?.[2] ?? count(value(stage, '--step'), w, h, {});
-      const p = count(value(stage, '--p'), w, h, { '--step': step });
+      const p = count(value(w < PHONE_UNTIL ? phone : stage, '--p'), w, h, { '--step': step });
       const f = frameFor(w, h);
-      const from = w < 1100 ? narrow : wide;
+      const from = w < PHONE_UNTIL ? phone.slice(phone.indexOf('.backroom-picture')) : w < 1100 ? narrow : wide;
       expect(p, `${w} x ${h} scale`).toBeCloseTo(f.scale, 3);
       expect(Math.abs(count(value(from, '--left'), w, h, { '--p': p }) - f.left * f.scale), `${w} x ${h} left`).toBeLessThan(0.6);
       expect(Math.abs(count(value(from, '--top'), w, h, { '--p': p }) - f.top * f.scale), `${w} x ${h} top`).toBeLessThan(0.6);

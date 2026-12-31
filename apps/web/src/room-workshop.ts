@@ -67,21 +67,25 @@ function Workshop() {
     },
   });
 
-  const over = (at: Places) => [
-    h('div', { key: 'name', style: lay(at.name, { display: 'grid', alignContent: 'center', color: state.night || state.cut ? '#0d1220' : '#1b2036', fontFamily: 'var(--font-desk)' }) },
-      h('h1', { style: { margin: 0, font: 'inherit', fontSize: at.name.height * 0.64, lineHeight: 0.95 } }, '1994 Is Typing'),
-      h('p', { style: { margin: 0, fontSize: at.name.height * 0.265, lineHeight: 1.1, whiteSpace: 'nowrap' } }, 'Type on the phone. The old PC types it.')),
-    h('div', { key: 'glass', style: { position: 'absolute', left: at.program.x - 20 * at.program.step, top: at.program.y - 20 * at.program.step } },
-      h(OldScreen, { screen, label: 'The old program', lang: 'pt', glass: 'room', zoom: at.program.step as 1, power: on ? 'on' : 'off', onView: keepView })),
-    h('div', { key: 'tapes', style: lay(at.tapes, { display: 'flex', alignItems: 'center', gap: 6 }) },
-      ...(['Sit down', 'Night', 'Sound', 'Power'] as const).map((name) => h('button', {
-        key: name, type: 'button', style: { border: 0, height: 24, padding: '0 9px', background: '#1c3759', color: '#f4f7fb', font: "650 14px/24px 'Instrument Sans Variable', sans-serif", letterSpacing: '.05em' },
-        onClick: () => setState((s) => (name === 'Sit down' ? { ...s, view: s.view === 'screen' ? 'desk' : 'screen' } : name === 'Night' ? { ...s, night: !s.night } : name === 'Power' ? { ...s, cut: !s.cut } : s)),
-      }, name))),
-    at.phone && at.twoScreens ? h('div', { key: 'phone', style: lay(at.phone, { borderRadius: at.phone.radius, background: 'var(--phone-ground)', overflow: 'hidden', padding: '40px 20px', boxSizing: 'border-box', font: "450 16px/24px 'Instrument Sans Variable', sans-serif" }) },
-      h('b', null, 'Your name'), h('input', { style: { width: '100%', height: 52, boxSizing: 'border-box', marginTop: 8, fontSize: 17 }, onKeyDown: (e: { key: string }) => press(e.key) })) : null,
-    ...(wish.show === 'places' ? outlines(at) : []),
-  ];
+  const over = (at: Places) => {
+    const small = Math.min(1, at.program.step);
+    return [
+      h('div', { key: 'name', style: lay(at.name, { display: 'grid', alignContent: 'center', color: state.night || state.cut ? '#0d1220' : '#1b2036', fontFamily: 'var(--font-desk)' }) },
+        h('h1', { style: { margin: 0, font: 'inherit', fontSize: at.name.height * 0.64, lineHeight: 0.95 } }, '1994 Is Typing'),
+        h('p', { style: { margin: 0, fontSize: at.name.height * 0.265, lineHeight: 1.1, whiteSpace: 'nowrap' } }, 'Type on the phone. The old PC types it.')),
+      // the old screen has 20 pixels of dark border at every step. Under step 1 it is made at 1 and then shrunk
+      h('div', { key: 'glass', style: { position: 'absolute', left: at.program.x - 20 * small, top: at.program.y - 20 * small, transform: `scale(${small})`, transformOrigin: '0 0' } },
+        h(OldScreen, { screen, label: 'The old program', lang: 'pt', glass: 'room', zoom: Math.max(1, at.program.step) as 1, power: on ? 'on' : 'off', onView: keepView })),
+      h('div', { key: 'tapes', style: lay(at.tapes, { display: 'flex', alignItems: 'center', gap: 6 }) },
+        ...(['Sit down', 'Night', 'Sound', 'Power'] as const).map((name) => h('button', {
+          key: name, type: 'button', style: { border: 0, height: 24, padding: '0 9px', background: '#1c3759', color: '#f4f7fb', font: "650 14px/24px 'Instrument Sans Variable', sans-serif", letterSpacing: '.05em' },
+          onClick: () => setState((s) => (name === 'Sit down' ? { ...s, view: s.view === 'screen' ? 'desk' : 'screen' } : name === 'Night' ? { ...s, night: !s.night } : name === 'Power' ? { ...s, cut: !s.cut } : s)),
+        }, name))),
+      at.phone && at.twoScreens ? h('div', { key: 'phone', style: lay(at.phone, { borderRadius: at.phone.radius, background: 'var(--phone-ground)', overflow: 'hidden', padding: '40px 20px', boxSizing: 'border-box', font: "450 16px/24px 'Instrument Sans Variable', sans-serif" }) },
+        h('b', null, 'Your name'), h('input', { style: { width: '100%', height: 52, boxSizing: 'border-box', marginTop: 8, fontSize: 17 }, onKeyDown: (e: { key: string }) => press(e.key) })) : null,
+      ...(wish.show === 'places' ? outlines(at) : []),
+    ];
+  };
 
   return h(RoomBehind, {
     ...size, ...state, light, onRoom: keepRoom, children: over, onEvent: (e: RoomEvent) => { events.push(e); }, read,

@@ -48,9 +48,15 @@
   height: 100%;
 }
 
-/* phones get a smaller cut of the same picture */
+/* a phone: its own cut, with the name, the cat, the whole monitor and the keys */
+@container (max-width: 767.98px) {
+  .backroom-stage { --p: calc(100cqw / 760); }
+  .backroom-picture { --left: calc(var(--p) * 124); --top: 0px; }
+}
+
+/* that cut is a smaller file of its own. The light of the screen is always the whole picture */
 @media (max-width: 767.98px) {
-  .backroom-still img { left: 23.4821%; top: 14.2857%; width: 35.7143%; height: 71.4286%; }
+  .backroom-still:not(.backroom-glow) img { left: 23.3929%; top: 14.2857%; width: 33.9286%; height: 69.0476%; }
 }
 
 /* the old screen's light, laid over the picture the way light adds up */

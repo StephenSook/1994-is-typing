@@ -21,7 +21,8 @@ export function restView(f: Frame): View {
 export function closeView(f: Frame): View {
   const cx = G.x + G.width / 2;
   const cy = G.y + G.height / 2;
-  const k = Math.min((f.width * 0.94) / G.width, (f.height * 0.9) / G.height);
+  // close enough that the letters take their next whole step on most screens
+  const k = Math.min((f.width * 0.97) / G.width, (f.height * 0.985) / G.height);
   const width = f.width / k;
   const height = f.height / k;
   const bottom = PICTURE.y + PICTURE.height - height;

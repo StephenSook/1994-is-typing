@@ -26,8 +26,8 @@ for light in day night; do
     avifenc -s 3 -y 444 -q $q --cicp 1/13/6 "$work/s.png" "$out/room-$light-$w.avif" >/dev/null
     cwebp -quiet -m 6 -q $((q + 12)) -sharp_yuv "$work/s.png" -o "$out/room-$light-$w.webp"
   done
-  # phones: the name paper, the cat, the monitor and the keys, 800 points wide from x 126, 900 high from y 0
-  magick "$src" -crop 1600x1800+1052+360 +repage -filter Lanczos -resize 1080x -depth 8 "PNG24:$work/s.png"
+  # phones: the name paper, the cat, the monitor and the keys, 760 points wide from x 124, 870 high from y 0. It ends where the phone begins
+  magick "$src" -crop 1520x1740+1048+360 +repage -filter Lanczos -resize 1080x -depth 8 "PNG24:$work/s.png"
   avifenc -s 3 -y 420 -q 62 --cicp 1/13/6 "$work/s.png" "$out/room-$light-phone.avif" >/dev/null
   cwebp -quiet -m 6 -q 78 -sharp_yuv "$work/s.png" -o "$out/room-$light-phone.webp"
 done
