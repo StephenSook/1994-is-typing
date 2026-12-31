@@ -281,6 +281,30 @@ it('a hidden page says nothing, does not wake the machine, and comes back when s
   client.close();
   expect(unwatch).toHaveBeenCalledOnce();
 });
+it.each([1, 19, 30, 44])('a machine that says nothing more is lost after 45 seconds and not later: the last word came after %i', async (last) => {
+  const { client, sockets, timers, now } = setup();
+  const start = end - 900000;
+  now.mockReturnValue(start);
+  await client.ready;
+  const socket = sockets[0]!;
+  socket.message(snapshot);
+  let at = 0;
+  let spoke = false;
+  // The clock of the test: every timer runs at its own time, as in a browser.
+  const known = new Map<object, number>(timers.map((t) => [t, t.ms]));
+  while (sockets.length === 1 && at < 200000 && !socket.close.mock.calls.length) {
+    for (const t of timers) if (!known.has(t)) known.set(t, at + t.ms);
+    const [next, due] = [...known].filter(([t]) => !(t as { cancel: { mock: { calls: unknown[] } } }).cancel.mock.calls.length).sort((a, b) => a[1] - b[1])[0]!;
+    if (!spoke && due > last * 1000) { spoke = true; at = last * 1000; now.mockReturnValue(start + at); socket.message({ ...snapshot, t: 'here', seq: 2, headRev: undefined, eventNo: undefined, power: undefined, paused: undefined, jobs: undefined }); continue; }
+    at = due;
+    now.mockReturnValue(start + at);
+    known.set(next, Infinity);
+    await (next as (typeof timers)[number]).run();
+  }
+  expect(client.badMessages).toBe(0);
+  expect(at).toBe(last * 1000 + 45000);
+  client.close();
+});
 it('a page that slept longer than a short look away believes nothing it knew before a new picture comes', async () => {
   const { client, sockets, look, now } = setup();
   await client.ready;

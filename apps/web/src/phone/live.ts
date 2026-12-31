@@ -5,6 +5,8 @@ import { initial, receive, reconnect, signalAge, type Page } from './store';
 /** AWS cuts a socket after 60 silent seconds, and counts each message as somebody being there. */
 const HERE_EVERY = 20000;
 const LOST_AFTER = 45000;
+/** After a long sleep the machine gets this long for its first word. */
+const ANSWER_IN = 5000;
 /** After a look away of this length the browser may have dropped messages, also when the socket still looks open. */
 const SHORT_LOOK = 5000;
 /** A browser takes a wait of more than about 25 days for no wait at all. */
@@ -117,9 +119,10 @@ export function live(options: Options) {
   function sayHere() {
     cancelHere?.();
     const id = generation;
-    cancelHere = clock.later(HERE_EVERY, async () => {
+    const left = LOST_AFTER - (signalAge(page, clock.now()) ?? 0);
+    cancelHere = clock.later(left > 0 ? Math.min(HERE_EVERY, left) : ANSWER_IN, async () => {
       if (id !== generation || closed) return;
-      if ((signalAge(page, clock.now()) ?? 0) > LOST_AFTER) return retry();
+      if ((signalAge(page, clock.now()) ?? 0) >= LOST_AFTER) return retry();
       if (!sight.seen() || send({ t: 'here' })) sayHere();
     });
   }
