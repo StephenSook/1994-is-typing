@@ -1,8 +1,10 @@
 //! Types one job on a real old computer that only a camera can see.
 //!
 //! It is small on purpose and apart from the driver of the server. A camera sees no cursor and no file.
-//! So every text is read back before the next key, and the last word is what the screen shows, never Saved.
-use crate::form::{Plan, Refused};
+//! A last letter can close the form. Only the reopened record can show that value again.
+mod lookup;
+
+use crate::form::{Plan, Refused, saves_on_last};
 use crate::gate::{self, Gate, Known, Others, Refusal, Rules, Settled, Watch};
 pub use crate::gate::{Cleared, QUIET};
 use contract::{Answer, FormMap, Key, KeyStep, Mode, NamedKey, OldPcJob, QuestionLine};
@@ -116,7 +118,7 @@ enum Phase {
     Leave(usize),
     Open(usize),
     AskForRow,
-    RowTyped,
+    RowTyped(usize, Option<usize>),
     ReadBack,
     Over(End),
 }
@@ -330,6 +332,9 @@ impl Session {
                 if let Some(line) = self.plan.unknown_question(&lines) {
                     return Next::Stop(Why::UnknownQuestion, None, Some(line));
                 }
+                if saves_on_last(&self.plan.map) && !Self::due(&self.plan.map.end_keys[0], &lines) {
+                    return Next::Wait(Why::UnknownScreen, None);
+                }
                 Next::Go(if self.plan.map.leave_keys.is_empty() { Phase::Open(0) } else { Phase::Leave(0) })
             }
             // A question can be late. While the old form stands there, its keys would go into the form.
@@ -341,32 +346,12 @@ impl Session {
             }
             // The typed form must be gone, its title and its values. Else the read-back would only show what we typed.
             Phase::Open(0) if titled || self.plan.all_there(screen) => Next::Wait(Why::UnknownScreen, None),
-            Phase::Open(i) => {
-                let steps = &self.plan.map.open_row.keys;
-                let last = if self.plan.open_by.is_some() { Phase::AskForRow } else { Phase::ReadBack };
-                self.step_back(&steps[i], if i + 1 == steps.len() { last } else { Phase::Open(i + 1) }, screen, &lines)
-            }
+            Phase::Open(i) => self.open_step(i, screen, &lines),
             Phase::AskForRow => {
-                let Some(b) = self.plan.open_by.map(|i| &self.plan.boxes[i]) else { return Next::Go(Phase::ReadBack) };
-                if !self.plan.is_form(screen) || !self.plan.boxes.iter().all(|b| b.is_empty(screen)) {
-                    return Next::Wait(Why::NotTheForm, None);
-                }
-                let text = Key::Text(b.asked.clone());
-                self.accept(screen);
-                Next::Press(vec![text], Phase::RowTyped, true, self.on_form(0))
+                let Some(i) = self.plan.open_by else { return Next::Go(Phase::ReadBack) };
+                self.lookup(i, None, screen)
             }
-            Phase::RowTyped => {
-                let Some((i, b)) = self.plan.open_by.map(|i| (i, &self.plan.boxes[i])) else { return Next::Go(Phase::ReadBack) };
-                if !b.holds(screen) {
-                    return Next::Wait(Why::ShowsSomethingElse, Some(b.key.clone()));
-                }
-                // A full number box can open the record at once.
-                if b.is_full() && self.walk.full_box_moves_on {
-                    Next::Go(Phase::ReadBack)
-                } else {
-                    Next::Press(vec![ENTER], Phase::ReadBack, true, Rules { form: Some(i..i + 1), ..self.on_form(0) })
-                }
-            }
+            Phase::RowTyped(i, step) => self.row_typed(i, step, screen),
             Phase::ReadBack => self.read_back(screen, &lines, titled),
             Phase::Over(end) => Next::Go(Phase::Over(end)),
         }
@@ -429,7 +414,14 @@ impl Session {
         }
         let (value, key) = (b.asked.clone(), b.key.clone());
         let rules = self.on_form(i);
+        let saves = i + 1 == self.plan.boxes.len() && saves_on_last(&self.plan.map);
+        let moves = b.is_full() && self.walk.full_box_moves_on;
         self.accept(screen);
+        // This group can close the form. Check all earlier boxes now and never queue a pass after it.
+        if saves && (value.is_empty() || moves) {
+            let last = if value.is_empty() { ENTER } else { Key::Text(value) };
+            return Next::Press(vec![last], Phase::AfterSave, true, rules);
+        }
         if value.is_empty() {
             // The camera cannot see the cursor go on. The next text shows where it is.
             let passes = usize::from(self.walk.pass_after.contains(&key));
@@ -451,6 +443,13 @@ impl Session {
         }
         let mut keys = Vec::new();
         let asks = lines.iter().any(|l| self.plan.is_known(l));
+        if i + 1 == self.plan.boxes.len() && saves_on_last(&self.plan.map) {
+            if asks {
+                self.save_pressed = true;
+                return Next::Go(Phase::AfterSave);
+            }
+            return Next::Press(vec![ENTER], Phase::AfterSave, true, self.on_form(i + 1));
+        }
         if !(asks || b.is_full() && self.walk.full_box_moves_on) {
             keys.push(ENTER);
         }

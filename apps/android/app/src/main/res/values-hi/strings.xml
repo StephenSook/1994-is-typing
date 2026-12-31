@@ -8,7 +8,7 @@
     </plurals>
     <string name="back">वापस</string>
     <string name="battery">बैटरी %1$s%%।</string>
-    <string name="boxesMatch">%2$s में से %1$s खाने मेल खाते हैं</string>
+    <string name="boxesMatch">मेल खाने वाले खानों की संख्या: %2$s में से %1$s</string>
     <string name="buttonAnother">एक और जोड़ें</string>
     <string name="buttonChange">बदलें</string>
     <string name="buttonDelete">मिटाएँ</string>
@@ -30,13 +30,13 @@
     <string name="buttonUndo">वापस लें</string>
     <string name="buttonUse">%1$s लगाएँ</string>
     <string name="cameraOff">इस ऐप को कैमरे की अनुमति नहीं है।</string>
-    <string name="capitals">%1$s में केवल बड़े अक्षर हैं।</string>
+    <string name="capitals">%1$s सामान्य अक्षरों को बड़े अक्षरों में बदल देता है।</string>
     <string name="century">पूरा साल जाँचें।</string>
     <string name="checkFile">फ़ाइल में मेल (%1$s/%2$s)</string>
     <string name="checkRows">पंक्तियों की संख्या सही है</string>
     <string name="checkScreen">स्क्रीन पर मेल (%1$s/%2$s)</string>
     <string name="checking">फ़ाइल की जाँच हो रही है</string>
-    <string name="checkingEntry">आपकी प्रविष्टि की जाँच हो रही है।</string>
+    <string name="checkingEntry">आपकी एंट्री की जाँच हो रही है।</string>
     <string name="choice">सूची से चुनें।</string>
     <string name="code">कोड</string>
     <string name="conflict">किसी ने यह रिकॉर्ड बदल दिया</string>
@@ -91,7 +91,7 @@
     <string name="keyboardNo">यह फ़ोन कीबोर्ड का काम नहीं कर सकता।</string>
     <string name="keyboard_taken">कीबोर्ड कोई और इस्तेमाल कर रहा है</string>
     <string name="language">भाषा</string>
-    <string name="lastJobs">मेरी पिछली प्रविष्टियाँ</string>
+    <string name="lastJobs">मेरी पिछली एंट्रियाँ</string>
     <string name="leaveUnsent">अभी नहीं भेजी गईं: %1$s। ये मिटा दी जाएँगी।</string>
     <string name="length">%1$s ज़्यादा है। %2$s में %3$s की जगह है।</string>
     <string name="letter">%1$s में अक्षर %2$s नहीं है</string>
@@ -122,8 +122,8 @@
     <string name="preview">%1$s लिखता है</string>
     <string name="putDown">अब आप फ़ोन रख सकते हैं।</string>
     <plurals name="queue" tools:ignore="ImpliedQuantity,MissingQuantity">
-        <item quantity="one">आपसे पहले %1$s एंट्री है</item>
-        <item quantity="other">आपसे पहले %1$s एंट्री हैं</item>
+        <item quantity="one">आपसे पहले कतार में %1$s एंट्री है</item>
+        <item quantity="other">आपसे पहले कतार में %1$s एंट्रियाँ हैं</item>
     </plurals>
     <string name="read_back">स्क्रीन से दोबारा पढ़ा गया</string>
     <string name="receipt">रसीद</string>
@@ -132,7 +132,7 @@
     <string name="required">%1$s भरें।</string>
     <string name="restore">कॉपी बहाल हुई।</string>
     <string name="reviewPaste">हर खाना जाँचें।</string>
-    <string name="safe">आपकी प्रविष्टि सुरक्षित है।</string>
+    <string name="safe">आपकी एंट्री सुरक्षित है।</string>
     <string name="saved">सहेजा गया (⁨Saved⁩)</string>
     <string name="scan">कोड स्कैन करें</string>
     <string name="scanInvitation">यह एक न्योता है, इस खाने के लिए मान नहीं।</string>
@@ -143,10 +143,10 @@
     <string name="sendLater">कनेक्शन आते ही भेज दिया जाएगा।</string>
     <string name="sent">फ़ोन ने भेजा</string>
     <string name="sentNoAnswer">भेजा गया, अभी जवाब नहीं आया</string>
-    <string name="setAsideHint">हमने कोशिश रोक दी। अगली प्रविष्टि आगे बढ़ती है।</string>
+    <string name="setAsideHint">हमने कोशिश बंद कर दी है। अब अगली एंट्री की बारी है।</string>
     <string name="set_aside">अलग रखा गया</string>
     <string name="settings">सेटिंग</string>
-    <string name="shown">स्क्रीन पर</string>
+    <string name="shown">पुरानी स्क्रीन पर दिखा</string>
     <string name="tooOld">यह ऐप बहुत पुराना है। कृपया इसे अपडेट करें।</string>
     <string name="twiceAsk">शायद यह पहले से दर्ज है। फिर से सहेजें?</string>
     <string name="twiceHint">तब शायद दो हो जाएँगे।</string>
@@ -157,20 +157,20 @@
         <item quantity="one">%1$s पुरानी पंक्ति वैसी ही।</item>
         <item quantity="other">%1$s पुरानी पंक्तियाँ वैसी ही।</item>
     </plurals>
-    <string name="undo">एंट्री रद्द की गई।</string>
-    <string name="undoAsk">यह प्रविष्टि वापस लें?</string>
+    <string name="undo">एंट्री वापस ली गई।</string>
+    <string name="undoAsk">यह एंट्री वापस लें?</string>
     <plurals name="undoLater" tools:ignore="ImpliedQuantity,MissingQuantity">
-        <item quantity="one">%1$s नई प्रविष्टि फिर टाइप होगी।</item>
-        <item quantity="other">%1$s नई प्रविष्टियाँ फिर टाइप होंगी।</item>
+        <item quantity="one">इसके बाद की %1$s एंट्री फिर टाइप होगी।</item>
+        <item quantity="other">इसके बाद की %1$s एंट्रियाँ फिर टाइप होंगी।</item>
     </plurals>
-    <string name="undone">यह एंट्री रद्द की गई</string>
+    <string name="undone">यह एंट्री वापस ली गई</string>
     <string name="unsupported">यह प्रारूप नहीं चलेगा।</string>
     <string name="unsure">पुष्टि नहीं हो सकी (⁨Could not tell⁩)</string>
     <string name="unsureHint">कृपया स्क्रीन देखें। क्या वह वहाँ है?</string>
     <string name="unused">बचा हुआ टेक्स्ट</string>
     <string name="waiting">कतार में</string>
     <string name="waiting_on_phone">इस फ़ोन पर भेजने के लिए बाकी (%1$s)</string>
-    <string name="waits">आपकी प्रविष्टि इंतज़ार में है।</string>
+    <string name="waits">आपकी एंट्री कतार में है।</string>
     <string name="windowProgram">पुराना प्रोग्राम</string>
     <string name="wordsElsewhere">ये शब्द इस दुकान के लिए नहीं लिखे गए थे।</string>
     <string name="writeNow">आप अभी लिख सकते हैं।</string>

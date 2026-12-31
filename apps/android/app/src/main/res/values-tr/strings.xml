@@ -1,21 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Made by apps/android/words/strings.py. Change the words there or in apps/web/src/words. -->
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <string name="add">Mağazanın dosyasında bulundu.</string>
+    <string name="add">Dükkânın dosyasında bulundu.</string>
     <plurals name="added" tools:ignore="ImpliedQuantity,MissingQuantity">
         <item quantity="one">%1$s yeni satır.</item>
         <item quantity="other">%1$s yeni satır.</item>
     </plurals>
     <string name="back">Geri</string>
     <string name="battery">Pil: %%%1$s.</string>
-    <string name="boxesMatch">%2$s kutudan %1$s tanesi uyuyor</string>
+    <string name="boxesMatch">%2$s alandan %1$s tanesi eşleşiyor</string>
     <string name="buttonAnother">Yeni kayıt</string>
     <string name="buttonChange">Değiştir</string>
     <string name="buttonDelete">Sil</string>
-    <string name="buttonFill">Kutuları doldur</string>
+    <string name="buttonFill">Alanları doldur</string>
     <string name="buttonJoin">Katıl</string>
     <string name="buttonKeep">Kalsın</string>
-    <string name="buttonMine">Benimki</string>
+    <string name="buttonMine">Benimkini koru</string>
     <string name="buttonMissing">Yok</string>
     <string name="buttonMore">Daha fazla</string>
     <string name="buttonNewShop">Yeni dükkâna koy</string>
@@ -24,24 +24,24 @@
     <string name="buttonReload">Yeniden yükle</string>
     <string name="buttonRetry">Tekrar dene</string>
     <string name="buttonSave">Kaydet</string>
-    <string name="buttonTheirs">Diğeri</string>
+    <string name="buttonTheirs">Diğerini koru</string>
     <string name="buttonThere">Orada</string>
     <string name="buttonTwice">Tekrar kaydet</string>
     <string name="buttonUndo">Geri al</string>
     <string name="buttonUse">%1$s kullan</string>
     <string name="cameraOff">Bu uygulama kamerayı kullanamıyor.</string>
-    <string name="capitals">%1$s yalnızca büyük harf bilir.</string>
+    <string name="capitals">%1$s a-z arasındaki küçük harfleri büyük harfe çevirir.</string>
     <string name="century">Yılın tamamını kontrol edin.</string>
     <string name="checkFile">Dosyada eşleşenler (%1$s/%2$s)</string>
     <string name="checkRows">Satır sayısı doğru</string>
     <string name="checkScreen">Ekranda eşleşenler (%1$s/%2$s)</string>
     <string name="checking">Dosya kontrol ediliyor</string>
-    <string name="checkingEntry">Kaydınız denetleniyor.</string>
+    <string name="checkingEntry">Kaydınız kontrol ediliyor.</string>
     <string name="choice">Listeden seçin.</string>
     <string name="code">Kod</string>
     <string name="conflict">Birisi bu kaydı değiştirdi</string>
     <string name="conflictHint">Bu, açtığınız kayıt değil.</string>
-    <string name="database_asleep">Veritabanı açılıyor</string>
+    <string name="database_asleep">Yeniden etkinleştiriliyor</string>
     <string name="date">Tarihi kontrol edin.</string>
     <string name="deleteAll">Hesabımı sil</string>
     <string name="deleteAsk">Her şey silinsin mi?</string>
@@ -52,7 +52,7 @@
     <string name="dropped">Yazılmadı</string>
     <string name="droppedHint">Dükkânın bu kopyası sona erdi.</string>
     <string name="edit">Kayıt güncellendi.</string>
-    <string name="editing">Kartı değiştir</string>
+    <string name="editing">Kaydı değiştir</string>
     <string name="empty">Boş</string>
     <string name="failed">Eşleşmedi</string>
     <string name="fieldAddress">Adres</string>
@@ -66,7 +66,7 @@
     <string name="fieldPostcode">Posta kodu</string>
     <string name="fieldState">Eyalet</string>
     <string name="fieldTax">Vergi numarası</string>
-    <string name="find">Kart bul</string>
+    <string name="find">Kayıt bul</string>
     <string name="findLabel">Ad veya numara</string>
     <string name="findNone">Bir şey bulunamadı.</string>
     <string name="formCustomer">Yeni müşteri</string>
@@ -100,7 +100,7 @@
     <string name="lostLine">Bağlantı koptu. Yeniden deneniyor.</string>
     <string name="machine_starting">Eski bilgisayar açılıyor</string>
     <string name="machine_wait">Eski bilgisayar meşgul</string>
-    <string name="mask">Örneğe uyun: %1$s</string>
+    <string name="mask">Şu biçime uyun: %1$s</string>
     <string name="minus">Eksi işaretini kaldırın.</string>
     <string name="moment">Bu biraz sürer.</string>
     <string name="next">Sırada siz varsınız.</string>
@@ -113,7 +113,7 @@
     <string name="off">Hizmet kapalı.</string>
     <string name="offline">Telefon çevrimdışı</string>
     <string name="offlineHint">Formu doldurmaya devam edebilirsiniz.</string>
-    <string name="old_app">Bu sayfa eski</string>
+    <string name="old_app">Bu sayfa güncel değil</string>
     <string name="pasteLabel">Bilgileri içeren tek mesaj</string>
     <string name="phoneFull">Bu telefonda bunun için yer yok.</string>
     <string name="phoneSettings">Telefonun ayarlarını aç</string>
@@ -144,9 +144,9 @@
     <string name="sent">Telefonun gönderdiği</string>
     <string name="sentNoAnswer">Gönderildi, henüz yanıt yok</string>
     <string name="setAsideHint">Denemeyi bıraktık. Sıradaki kayıt devam ediyor.</string>
-    <string name="set_aside">Ayrıldı</string>
+    <string name="set_aside">Bir kenara bırakıldı</string>
     <string name="settings">Ayarlar</string>
-    <string name="shown">Ekranda görünen</string>
+    <string name="shown">Eski ekranda görünen</string>
     <string name="tooOld">Bu uygulama çok eski. Lütfen güncelleyin.</string>
     <string name="twiceAsk">Belki zaten kayıtlı. Tekrar kaydedilsin mi?</string>
     <string name="twiceHint">O zaman iki tane olabilir.</string>
@@ -160,8 +160,8 @@
     <string name="undo">Kayıt geri alındı.</string>
     <string name="undoAsk">Bu kayıt geri alınsın mı?</string>
     <plurals name="undoLater" tools:ignore="ImpliedQuantity,MissingQuantity">
-        <item quantity="one">%1$s yeni kayıt yeniden yazılır.</item>
-        <item quantity="other">%1$s yeni kayıt yeniden yazılır.</item>
+        <item quantity="one">Daha sonra girilen %1$s kayıt yeniden yazılır.</item>
+        <item quantity="other">Daha sonra girilen %1$s kayıt yeniden yazılır.</item>
     </plurals>
     <string name="undone">Kayıt geri alındı</string>
     <string name="unsupported">Bu biçim desteklenmiyor.</string>
@@ -172,7 +172,7 @@
     <string name="waiting_on_phone">Bu telefonda bekleyenler (%1$s)</string>
     <string name="waits">Kaydınız bekliyor.</string>
     <string name="windowProgram">Eski program</string>
-    <string name="wordsElsewhere">Bu sözler bu dükkân için yazılmadı.</string>
+    <string name="wordsElsewhere">Bu bilgiler bu dükkân için yazılmadı.</string>
     <string name="writeNow">Şimdi yazabilirsiniz.</string>
     <string name="wrote">%1$s böyle yazdı</string>
     <string name="yes">Evet</string>
