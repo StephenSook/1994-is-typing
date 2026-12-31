@@ -6,6 +6,7 @@ PROGRAMS = {
     "sccv": dict(folder="/p/sccv-untrusted", start=["set CLIPPER=F40", "SCCV.EXE"], letters=860, conf={"keyboard_layout": "po 860"}, file="CVBCLIEN.DBF"),
     "alankar": dict(folder="/w/alankar", start=["set CLIPPER=F40", "ALANKAR.EXE"], letters=437, conf={}, file="ADDRESS.TRP"),
     "camera3": dict(folder="/p/untrusted-camera3/BIN", start=["set CLIPPER=F40", "CAM3.EXE"], letters=860, conf={"keyboard_layout": "po 860"}, file="SOCIOS.DBF"),
+    "dhpos": dict(folder="/out/dhpos-2", start=["POS.EXE"], letters=437, conf={"keyboard_layout": "us"}, file="KEYSHOP.TBL"),
 }
 # row, column, length, column in the file. Alankar's client code and department come before these: open_form fills them.
 BOXES = {
@@ -19,6 +20,10 @@ BOXES = {
                 "city": (11, 12, 21, "CIDA_SOCIO"), "state": (11, 43, 2, "ESTA_SOCIO"), "postcode": (11, 55, 6, "CEP__SOCIO"), "phone": (11, 68, 8, "FONE_SOCIO"),
                 "cpf": (13, 12, 14, "CPF__SOCIO"), "id": (13, 40, 14, "IDEN_SOCIO"), "birthday": (13, 68, 8, "ANIV_SOCIO"), "dep1": (17, 4, 30, "DEP1_SOCIO"),
                 "dep2": (17, 46, 30, "DEP2_SOCIO"), "dep3": (20, 4, 30, "DEP3_SOCIO"), "dep4": (20, 46, 30, "DEP4_SOCIO")},
+    # A list with one line for each thing. After End and Down the cursor stands on the first empty line, always row 4.
+    # The columns to the right come on the same rows after the vendor: the page turns by itself.
+    "dhpos": {"stock": (4, 0, 14, 50), "description": (4, 15, 24, 0), "tax": (4, 40, 3, 32), "price": (4, 44, 7, 24), "sale": (4, 52, 7, 106),
+              "category": (4, 60, 9, 31), "vendor": (4, 70, 9, None), "sold": (4, 40, 9, 33), "value": (4, 50, 10, 37), "inventory": (4, 61, 9, 42)},
 }
 FREE = {"sccv": "address", "alankar": "address", "camera3": "address"}  # the long box that takes the most kinds of letters
 
@@ -30,6 +35,42 @@ def at(program, box):
 def start(program, **conf):
     p = PROGRAMS[program]
     return Old(p["folder"], p["start"], p["letters"], {**p["conf"], **conf})
+
+
+def main_menu(p):
+    """The cash register: from a fresh start to its main menu, or nothing if it is there already."""
+    if p.wait_for("Press any key", 0.2) or not p.wait_for("File Maintenance", 0.2):
+        assert p.wait_for("Press any key"), "no first page"
+        p.press("Enter")
+        assert p.wait_for("Enter opening cash fund", 20), "no question about the cash"
+        time.sleep(0.3)
+        p.press("Enter")
+        if p.wait_for("APRINT6.EXE is running", 1.5):  # it asks this when it prints to its own FILE: port
+            p.press("Enter", wait=0.3)
+        assert p.wait_for("File Maintenance"), "no menu"
+        time.sleep(1)  # it draws the menu, then throws away the keys that came too early
+
+
+def maintenance(p, line, title):
+    """From there to one line of File Maintenance."""
+    main_menu(p)
+    p.type("3", wait=0.4)
+    p.press("Enter", wait=0.3)
+    assert p.wait_for("Vendor list"), "no File Maintenance"
+    time.sleep(0.5)
+    p.type(line, wait=0.4)
+    p.press("Enter", wait=0.3)
+    assert p.wait_for(title), f"no {title}"
+    time.sleep(0.4)
+
+
+def fill_cell(p, box, text):
+    """The cash register's numbers grow from the right, so its cursor stays where it is while you type."""
+    row, col, size = at("dhpos", box)
+    assert p.cursor()[0] == row and col <= p.cursor()[1] <= col + size, f"the cursor is at {p.cursor()}, not in {box}"
+    if text:
+        p.type(text, wait=0.1)
+    p.press("Enter", wait=0.25)
 
 
 def open_form(p, program, code="902"):
@@ -61,6 +102,11 @@ def open_form(p, program, code="902"):
             assert p.wait_for("Cadastramento"), "no second menu"
         p.press("Enter")
         assert p.cursor_in(at(program, "name")), "no form"
+    elif program == "dhpos":
+        maintenance(p, "2", "STOCK NUMBER")
+        p.press("End", wait=0.4)
+        p.press("Down", wait=0.3)
+        assert p.cursor() == (4, 13) and not p.box(at(program, "stock")).strip(), "not on an empty line"
 
 
 def save(p, program):
@@ -80,6 +126,10 @@ def save(p, program):
         p.press("Enter", wait=0.4)
         assert p.wait_for("MAIS UM SOCIO"), "no next question"
         p.press("Right", "Enter", wait=0.4)
+    elif program == "dhpos":  # there is no question: every Enter has already written its box to the file
+        p.press("Esc", wait=0.5)
+        assert p.wait_for("File Maintenance"), "no menu after the list"
+        time.sleep(0.6)
 
 
 def rows(p, program, name=None):
