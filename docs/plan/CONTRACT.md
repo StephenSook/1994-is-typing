@@ -55,6 +55,9 @@ The database refuses everything that is not in this table, whatever the page sho
 | import, download, learn, invite | yes | no | learn and invite only |
 | `POST /cut` | no | no | yes |
 
+- **The preview of an undo takes a moment.** The first `preview_undo` answers `null`, because a machine has to make the preview. The phone then rings `/wake` without a job number, and asks again every 2 seconds with the head that it knows by then. It rings again every 10 seconds while the answer is still `null`. After 2 minutes it stops and says that nothing was changed. A new tap goes on with the same preview, as long as that one counts.
+- A refusal is a 409 whose `details` holds one word. `only_an_add`, `not_saved`, `changed_later` and `cannot_rebuild`: the phone says that this entry cannot be undone. `book_moved`: it asks again with the new head, inside the same 2 minutes. Undo is only offered on an entry that was added.
+
 - The screen and the bytes show every field. So the door gives a page `sees: no_screen` when a field is hidden from its role, and the machine sends that page no `screen` and no `bytes`. The page shows the steps in words.
 - `open_guest_shop` has a limit for all visitors together and one for each address, because it works with no credential.
 - `publish` refuses when the receipt's `jobId`, `parentRev` or `sha` is not the one it was called with, when `asked` is not the job's own `values`, or when the checker's row is for another request, map or parent.
