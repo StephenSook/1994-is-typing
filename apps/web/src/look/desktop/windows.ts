@@ -1,15 +1,16 @@
 import { useCallback, useMemo, useReducer } from 'react';
+import type { Key } from '../../words';
 import type { PictureName } from './pixels';
 
 export const WINDOWS = {
-  program: { title: 'The old program', icon: 'program', width: 660 },
-  line: { title: 'The line', icon: 'line', width: 324 },
-  files: { title: 'Shop files', icon: 'files', width: 324 },
-  learn: { title: 'Learn a program', icon: 'learn', width: 600 },
-  proof: { title: 'Proof', icon: 'proof', width: 660 },
-  wont: { title: 'Will not work if', icon: 'wont', width: 400 },
-  trash: { title: 'Trash', icon: 'trash', width: 380 },
-} as const satisfies Record<string, { title: string; icon: PictureName; width: number }>;
+  program: { title: 'windowProgram', icon: 'program', width: 660 },
+  line: { title: 'windowLine', icon: 'line', width: 324 },
+  files: { title: 'windowFiles', icon: 'files', width: 324 },
+  learn: { title: 'windowLearn', icon: 'learn', width: 600 },
+  proof: { title: 'windowProof', icon: 'proof', width: 660 },
+  wont: { title: 'windowLimits', icon: 'wont', width: 400 },
+  trash: { title: 'windowTrash', icon: 'trash', width: 380 },
+} as const satisfies Record<string, { title: Key; icon: PictureName; width: number }>;
 
 export type WindowId = keyof typeof WINDOWS;
 export const WINDOW_IDS = Object.keys(WINDOWS) as WindowId[];
@@ -60,6 +61,7 @@ export function useWindows(width: number, height: number) {
   const [state, act] = useReducer(reduce, { moved: {}, stack: first.open });
   const spotOf = (id: WindowId) => keepIn(state.moved[id] ?? first.spots[id], WINDOWS[id].width, width, height);
   return {
+    height,
     stack: state.stack,
     asked: state.asked,
     front: state.stack.at(-1),

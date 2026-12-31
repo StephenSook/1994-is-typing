@@ -1,7 +1,6 @@
-.purr { position: absolute; right: calc(100% + 8px); top: 0; padding: 0 8px; background: #fdfdfa; color: #15171a; box-shadow: 0 0 0 2px #15171a; font: 400 20px/24px 'Jersey 20', monospace; pointer-events: none; animation: purr 1.3s linear both; }
-/* In the room the picture is much larger than the cat, and on a phone there is no space beside it. */
-.room-cat .purr { right: auto; left: 85%; top: 14%; }
-.hand .purr { right: auto; left: 50%; top: calc(100% + 6px); }
+.purr { position: absolute; inset-inline-end: calc(100% + 8px); top: 0; padding: 0 8px; background: #fdfdfa; color: #15171a; box-shadow: 0 0 0 2px #15171a; font: 400 20px/24px 'Jersey 20', monospace; pointer-events: none; animation: purr 1.3s linear both; }
+/* On a phone there is no space beside it. */
+[data-layout='phone'] .purr { inset-inline: 50% auto; top: calc(100% + 6px); }
 @keyframes purr { 0%, 85% { opacity: 1; } 100% { opacity: 0; visibility: hidden; } }
 /* The purr itself: a very small shake, as in a real cat. */
 @media (prefers-reduced-motion: no-preference) {

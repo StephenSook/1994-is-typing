@@ -1,0 +1,6 @@
+.pixel-text { display: inline-block; flex: none; direction: ltr; }
+.pixel-text canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
+/* The letters did not load: the plain words take their place. */
+.pixel-text[data-plain] { width: auto !important; font: 1rem/1.5 ui-monospace, monospace; white-space: pre; }
+.pixel-text[data-plain] canvas { display: none; }
+.pixel-text[data-plain] .sr-only { position: static; width: auto; height: auto; margin: 0; clip-path: none; }

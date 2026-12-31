@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
-import { drawText } from './letters';
 import { useTextScale } from './useSize';
+import './pixel-text.css';
 
 /** Words in the letters of the old program. Screen readers get the plain words. */
 export function PixelText({ text, cell = 12, colour = '#15181a', className }: { text: string; cell?: number; colour?: string; className?: string }) {
@@ -8,17 +8,16 @@ export function PixelText({ text, cell = 12, colour = '#15181a', className }: { 
   const length = [...text].length;
   const scale = useTextScale();
   useEffect(() => {
-    const el = canvas.current;
-    const ctx = el?.getContext('2d');
-    if (!el || !ctx) return;
-    const px = Math.round(cell * scale * devicePixelRatio);
-    el.width = length * px;
-    el.height = px * 2;
-    drawText(ctx, text, px, colour);
-  }, [text, cell, colour, length, scale]);
+    let old = false;
+    // The dots come from the same files as the old screen. Without them the words are still there for everybody who hears the page.
+    void import('./pixelLetters').then(({ drawWords }) => {
+      if (!old && canvas.current) return drawWords(canvas.current, text, Math.round(cell * scale * devicePixelRatio), colour, () => old);
+    }).catch(() => canvas.current?.parentElement?.setAttribute('data-plain', ''));
+    return () => { old = true; };
+  }, [text, cell, colour, scale]);
   return (
-    <span className={className} style={{ display: 'inline-block', flex: 'none', height: `${cell / 8}rem`, width: `${(length * cell) / 16}rem` }}>
-      <canvas ref={canvas} aria-hidden="true" style={{ display: 'block', width: '100%', height: '100%', imageRendering: 'pixelated' }} />
+    <span className={`pixel-text ${className ?? ''}`} style={{ height: `${cell / 8}rem`, width: `${(length * cell) / 16}rem` }}>
+      <canvas ref={canvas} aria-hidden="true" />
       <span className="sr-only">{text}</span>
     </span>
   );

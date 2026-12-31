@@ -1,24 +1,34 @@
-import type { JobState } from '@1994/contract';
-import type { LineJob } from '../../desk/types';
+import type { JobInSnapshot } from '@1994/contract';
+import type { DeskState } from '../../desk/types';
+import type { Said } from '../../words/use';
+import { useWords } from '../../words/use';
 
-const WORDS: Record<JobState, string> = {
-  waiting: 'Waiting', typing: 'Being typed', checking: 'Checking the file', saved: 'Saved', refused: 'Refused', conflict: 'Someone changed it',
-  unsure: 'Look at the screen', set_aside: 'Set aside', undone: 'Undone', dropped: 'Not typed in',
+const LIVE = new Set(['typing', 'checking', 'waiting']);
+const place = (job: JobInSnapshot, t: Said['t'], year: number | undefined) => {
+  if (job.state === 'typing') return year ? t('typingYear', { year }) : t('typing');
+  if (job.state !== 'waiting') return t(job.state);
+  return job.queuePosition ? t('queue', { count: job.queuePosition }) : t('nextUp');
 };
-const place = (job: LineJob) => (job.state !== 'waiting' ? WORDS[job.state] : job.queuePosition === 0 ? 'Next' : `${job.queuePosition} ahead`);
 
 /** Entries in the order they will be typed. Other people's entries never show a name. */
-export function LineWindow({ jobs }: { jobs: readonly LineJob[] }) {
-  const live = jobs.filter((j) => j.state === 'typing' || j.state === 'checking' || j.state === 'waiting');
-  const done = jobs.filter((j) => !live.includes(j)).slice(0, 4 - Math.min(live.length, 3));
-  if (!jobs.length) return <p className="win-empty">Nobody is waiting. Fill in the form and be first.</p>;
+export function LineWindow({ state: { now, program } }: { state: DeskState }) {
+  const { t } = useWords();
+  const jobs = [...(now.page?.jobs.values() ?? [])];
+  const order = (j: JobInSnapshot) => (j.state === 'waiting' ? 1 + (j.queuePosition ?? 0) : 0);
+  const live = jobs.filter((j) => LIVE.has(j.state)).sort((a, b) => order(a) - order(b));
+  const done = jobs.filter((j) => !LIVE.has(j.state)).reverse().slice(0, 4 - Math.min(live.length, 3));
+  if (!jobs.length) return <p className="win-empty">{t('lineEmpty')}</p>;
   return (
     <ol className="slips-list">
-      {[...live, ...done].map((job) => (
-        <li key={job.id} data-state={job.state} data-mine={job.mine || undefined}>
-          <span>{job.mine ? job.name ?? 'Yours' : 'Another entry'}</span><span>{place(job)}</span>
-        </li>
-      ))}
+      {[...live, ...done].map((job) => {
+        const mine = now.mine.find((m) => m.id === job.id);
+        const name = mine && Object.values(mine.values).find(Boolean);
+        return (
+          <li key={job.id} data-state={job.state} data-mine={mine ? true : undefined}>
+            <bdi>{mine ? name ?? t('yours') : t('another')}</bdi><span>{place(job, t, program.yearProof.trim() ? program.year ?? undefined : undefined)}</span>
+          </li>
+        );
+      })}
     </ol>
   );
 }

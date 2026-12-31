@@ -12,10 +12,15 @@ export function useSize(): readonly [number, number] {
 /** How much bigger the person has set the text. 1 is normal, 2 is 200%. */
 export const useTextScale = () => useSyncExternalStore(watch, () => (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16) / 16);
 
-export type Layout = 'room' | 'flat' | 'phone';
+export type Layout = 'flat' | 'phone';
 
-/** The room needs space for both screens at their real size. Without it, the desk is flat. */
+/** The height of the bar, and the width of the phone's place beside the desk. desk.css holds the same numbers. */
+export const BAR = 48;
+export const COLUMN = { slab: 408, flat: 352 };
+/** From here on the phone lies on the desk as a thing with its own frame. */
+export const isSlab = (width: number) => width >= 1200;
+
+/** Both screens lie side by side when each has its real size. If not, the old screen goes above the form. */
 export function layoutFor(width: number, height: number): Layout {
-  if (width < 1000) return 'phone';
-  return width >= 1240 && height >= 700 ? 'room' : 'flat';
+  return width < 1000 || height < 480 ? 'phone' : 'flat';
 }

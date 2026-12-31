@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 
-export type DeskKey = 'Escape' | 'm' | 'z' | 't' | 'n';
+export type DeskKey = 'Escape' | 'm' | 'z' | 't';
 
 /** Single keys for the desk. They sleep while a field, a question, a menu or the old keyboard is in use. */
 export function useKeys(on: boolean, act: Partial<Record<DeskKey, () => void>>) {

@@ -1,27 +1,31 @@
-import type { Form, ReceiptView } from '@1994/contract';
+import type { DeskState } from '../../desk/types';
+import { useWords } from '../../words/use';
+import { copiesOf, lastProof } from './copies';
 import { PixelPicture } from './PixelPicture';
 
-const PARTS = [
-  { icon: 'typist', words: 'This part types. It never sees the file.' },
-  { icon: 'reader', words: 'This part reads the file. It cannot type.' },
-  { icon: 'plug', words: 'This part cuts the power. Nothing else.' },
-] as const;
+const PARTS = [{ icon: 'typist', words: 'partTypes' }, { icon: 'reader', words: 'partReads' }, { icon: 'plug', words: 'partPower' }] as const;
 
 /** The last saved entry, three times: as it was sent, as the old screen showed it, as the file holds it. */
-export function ProofWindow({ receipt, form }: { receipt?: ReceiptView; form: Form }) {
+export function ProofWindow({ state: { now, form } }: { state: DeskState }) {
+  const { t } = useWords();
+  const receipt = lastProof(now);
+  const hidden = !receipt && copiesOf(now).some((r) => r.hidden);
   return (
     <div className="proof">
-      {receipt && !receipt.hidden ? (
-        <table>
-          <thead><tr><th><span className="sr-only">Box</span></th><th>Phone sent</th><th>Old screen shows</th><th>File holds</th></tr></thead>
+      {receipt ? (
+        <div className="proof-boxes" tabIndex={0} role="group" aria-label={t('windowProof')}><table>
+          <thead><tr><td /><th>{t('sent')}</th><th>{t('shown')}</th><th>{t('found')}</th></tr></thead>
           <tbody>
             {receipt.fields.map((f) => (
-              <tr key={f.key}><th scope="row">{form.fields.find((x) => x.key === f.key)?.label ?? f.key}</th><td data-head="Phone sent">{f.asked}</td><td data-head="Old screen shows">{f.shown}</td><td data-head="File holds">{f.found}</td></tr>
+              <tr key={f.key}>
+                <th scope="row">{form.fields.find((x) => x.key === f.key)?.label ?? f.key}</th>
+                <td data-head={t('sent')}><bdi>{f.asked}</bdi></td><td data-head={t('shown')}><bdi>{f.shown}</bdi></td><td data-head={t('found')}><bdi>{f.found}</bdi></td>
+              </tr>
             ))}
           </tbody>
-        </table>
-      ) : <p className="win-empty">{receipt ? 'This entry is not yours, so its words stay hidden.' : 'Save one entry. What the phone sent, what the old screen shows and what the file holds will stand here side by side.'}</p>}
-      <ul className="parts">{PARTS.map((p) => <li key={p.icon}><PixelPicture name={p.icon} />{p.words}</li>)}</ul>
+        </table></div>
+      ) : <p className="win-empty">{t(hidden ? 'proofHidden' : 'proofEmpty')}</p>}
+      <ul className="parts">{PARTS.map((p) => <li key={p.icon}><PixelPicture name={p.icon} />{t(p.words)}</li>)}</ul>
     </div>
   );
 }
