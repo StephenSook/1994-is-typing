@@ -1,0 +1,6 @@
+#!/bin/sh
+# Tests can pass while the types are broken. Ask for both before anything leaves this computer.
+set -e
+[ -d node_modules ] || { echo "pre-push: run pnpm install first"; exit 1; }
+pnpm -s types
+pnpm -s lint
