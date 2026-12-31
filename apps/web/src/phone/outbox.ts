@@ -104,9 +104,10 @@ export async function openOutbox(options: Options) {
 
   /**
    * Puts what nobody could tell back into the line. It is asked about first, and sent again only when the shop has no such number.
-   * With a body a person asks about that one entry: it is asked about also when this line lost it, and it does not wait for its turn.
+   * With a body it is about that one entry: it is asked about also when this line lost it, and it does not wait for its turn.
+   * After a clear no only a person can ask again.
    */
-  async function askAgain(body?: CloudJob) {
+  async function askAgain(body?: CloudJob, person = false) {
     if (closed) return;
     const id = body?.id;
     const moved = await transaction<boolean>(db, 'readwrite', (line, _, done) => {
@@ -125,10 +126,12 @@ export async function openOutbox(options: Options) {
           return;
         }
         const { job, reason } = row.value as FailedJob;
-        if (reason === UNKNOWN && (!id || (job as CloudJob).id === id)) {
+        if (id ? (job as CloudJob | null)?.id === id : reason === UNKNOWN) {
           any = true;
-          line.put({ pendingRead: job }, row.key);
-          row.delete();
+          if (reason === UNKNOWN || person) {
+            line.put({ pendingRead: job }, row.key);
+            row.delete();
+          }
         }
         row.continue();
       };

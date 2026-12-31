@@ -409,3 +409,17 @@ it('a line that is open does not hold up the end of its database, and writes not
   expect((await indexedDB.databases()).map((d) => d.name)).not.toContain(name);
   await expect(line.enqueue({ ...job, id: crypto.randomUUID() })).rejects.toThrow(/closed/);
 });
+it('a clear no stays until a person asks, and an answer that comes later takes it away', async () => {
+  const { job, answer, options, send } = setup();
+  send.mockRejectedValueOnce({ code: 'P0001', status: 400 });
+  const box = await openOutbox({ ...options, online: true });
+  await box.enqueue(job);
+  expect((await box.failed()).map((f) => f.reason)).toEqual(['P0001']);
+  // The page looks after its open entries by itself. That is nobody's tap.
+  await box.askAgain(job);
+  expect([options.readJob.mock.calls.length, send.mock.calls.length, (await box.failed()).length]).toEqual([0, 1, 1]);
+  options.readJob.mockResolvedValue({ ...answer, id: job.id });
+  await box.askAgain(job, true);
+  expect([options.readJob.mock.calls.length, send.mock.calls.length, await box.failed(), await box.count()]).toEqual([1, 1, [], 0]);
+  box.close();
+});

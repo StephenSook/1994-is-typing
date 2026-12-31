@@ -78,7 +78,12 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
   const entryOf = (id: string) => session.mine().find((e) => e.id === id);
   const later = (ms: number, run: () => void) => { cancel?.(); cancel = clock.later(ms, async () => run()); };
 
-  const onPage = (page: Page) => now.set(withPage(now.get(), page, form));
+  const onPage = (page: Page) => {
+    const before = now.get().page;
+    now.set(withPage(now.get(), page, form));
+    // The shop has one that it said no to. An earlier send of it was only slow. So nobody says any longer that it is not there.
+    for (const { id, refused } of now.get().mine) if (refused && page.jobs.has(id) && !before?.jobs.has(id)) void ask(id).catch(onError);
+  };
 
   function onDoor(answer: DoorAnswer) {
     const { phone } = now.get();
@@ -231,7 +236,10 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
   }
   async function settle(entry: Mine) {
     const job = await known(entry);
-    if (job) { session.mark(job.id, { taken: true }); answered(job); } else session.drop(entry.id);
+    if (job) { session.mark(job.id, { taken: true, refused: undefined }); answered(job); }
+    // Words of a person stay until the person knows. An undo has none.
+    else if (entry.kind === 'edit') session.mark(entry.id, { tried: undefined, refused: true });
+    else session.drop(entry.id);
     mine();
   }
 
@@ -243,8 +251,8 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     const here = shop!.shopId;
     const before = session.mine().find((e) => e.kind === kind && e.of === of && e.shopId === here && e.tried && !settled(jobOf(now.get(), e.id)));
     let job = before ? await known(before) : null;
-    // That one had its answer and is over, so this is a new wish.
-    const over = !!before?.taken && !!job && settled(job);
+    // That one had its answer and is over, so this is a new wish. What was taken back or kept in the meantime is not done a second time.
+    const over = !!before?.taken && !!job && settled(job) && !(job.state === 'saved' && (kind === 'undo' || kind === 'edit'));
     if (over) job = null;
     const id = before && !over ? before.id : crypto.randomUUID();
     if (!job) {
@@ -262,6 +270,16 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     mine();
     if (shop?.shopId === here) answered(job);
     return id;
+  }
+
+  async function ask(jobId: string) {
+    const entry = entryOf(jobId);
+    inThisShop(entry?.shopId);
+    if (entry!.of) return settle(entry!);
+    // From here on it can go out again, so nobody says any more that the shop does not have it.
+    if (!session.mark(jobId, { taken: undefined, tried: true, refused: undefined })) throw noRoom();
+    mine();
+    await outbox?.askAgain(bodyOf(entry!, entry!.shopId!, session.deviceId), true);
   }
 
   const connected = () => now.set({ phone: { ...now.get().phone, offline: false } });
@@ -333,17 +351,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
       inThisShop(entry.shopId);
       return asked('edit', entry.id, (id) => api.keepMine(id, entry.id, row.rowVersion, row.hash), { ...entry, row: { key: row.key, rowVersion: row.rowVersion, seenHash: row.hash }, was: row.values });
     },
-    async ask(jobId) {
-      const entry = entryOf(jobId);
-      inThisShop(entry?.shopId);
-      if (entry!.of) await settle(entry!);
-      else {
-        // From here on it can go out again, so nobody says any more that the shop does not have it.
-        if (!session.mark(jobId, { taken: undefined, tried: true, refused: undefined })) throw noRoom();
-        mine();
-        await outbox?.askAgain(bodyOf(entry!, entry!.shopId!, session.deviceId));
-      }
-    },
+    ask,
     look: () => void socket?.send({ t: 'need_snapshot' }),
     async read(jobId) {
       const here = shop?.shopId;

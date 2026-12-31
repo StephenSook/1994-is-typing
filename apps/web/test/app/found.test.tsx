@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { expect, it, vi } from 'vitest';
 import { statusOf } from '../../src/app/usePhone';
 import { sccv } from '../../src/app/programs/sccv';
+import { snapshot } from '../../src/draft-assets/recorded';
 import type { Mine } from '../../src/session';
 import { loadWords } from '../../src/words';
 import { ID, maria, mine, openPage } from './open-page';
@@ -101,4 +102,54 @@ it('an entry that went away with its shop leaves an empty form, and its number i
   await fill('Bob');
   await user.click(button('Save'));
   expect((line.send.mock.calls[1]![0] as Mine).id).not.toBe(first.id);
+});
+
+it('an undo that was already done when the second tap came is not asked for again', async () => {
+  const { open, opened, others, calls, database } = phone();
+  const tab = open();
+  await tab.is('busy');
+  tab.session.remember(mine(undefined, { shopId: opened[0], taken: true }));
+  others.request_undo = async ({ request_id }) => waitingJob({ id: String(request_id), kind: 'undo' });
+  const preview = { previewId: A, targetJobId: ID, expectedHead: 1, gone: [], laterJobs: 0, endsAt: LATER };
+  await tab.line.undo(preview);
+  // It is done, and this page has not heard so yet.
+  database.read_job = async (id) => ({ id, kind: 'undo', state: 'saved', stateVersion: 4, receipt: { jobId: id, place: 'cloud', kind: 'undo', rev: 2, device: 'phone', ms: 5, hidden: false, fields: [] } });
+  await tab.line.undo(preview);
+  expect(calls.filter(([name]) => name === 'request_undo')).toHaveLength(1);
+  tab.line.close();
+});
+
+it('a change that was kept over another one and never arrived stays in the list and says so', async () => {
+  const { open, opened, others, database } = phone();
+  const tab = open();
+  await tab.is('busy');
+  const row = { key: '7', rowVersion: 2, seenHash: 'a'.repeat(64) };
+  const old = mine(undefined, { shopId: opened[0], kind: 'edit', row, taken: true });
+  tab.session.remember(old);
+  others.find_records = async () => [{ rev: 3, formId: 'customer', key: '7', rowVersion: 3, hash: 'b'.repeat(64), copy: 'b'.repeat(64), values: { name: 'ANN' } }];
+  others.keep_mine = async () => { throw { status: 503 }; };
+  await tab.line.keepMine(old).catch(() => undefined);
+  const kept = tab.now.get().mine.find((m) => m.of === ID)!;
+  expect(statusOf(tab.now.get(), kept.id, words, sccv).key).toBe('refreshing');
+  database.read_job = async () => null;
+  await tab.line.ask(kept.id);
+  expect(tab.now.get().mine.map((m) => m.id)).toContain(kept.id);
+  expect(statusOf(tab.now.get(), kept.id, words, sccv).key).toBe('dropped');
+  tab.line.close();
+});
+
+it('a refused entry that turns up in the shop after all is not called refused any longer', async () => {
+  const { open, database } = phone({ computer: true });
+  database.add_job = async () => { throw { code: 'P0001', status: 400 }; };
+  const tab = open();
+  await tab.is('opening');
+  await tab.save(mine(undefined, { shopId: tab.now.get().shopId }));
+  await vi.waitFor(() => expect(statusOf(tab.now.get(), ID, words, sccv).key).toBe('dropped'));
+  // An earlier send of the same number was only slow.
+  const job = waitingJob({ id: ID, kind: 'add' });
+  database.read_job = async () => job;
+  await tab.hear({ ...snapshot(), jobs: [job] } as never);
+  await vi.waitFor(() => expect(statusOf(tab.now.get(), ID, words, sccv).key).toBe('waiting'));
+  expect(tab.now.get().mine[0]?.refused).toBeUndefined();
+  tab.line.close();
 });
