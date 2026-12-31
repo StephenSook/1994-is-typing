@@ -43,7 +43,7 @@ struct SheetView: View {
     .safeAreaInset(edge: .bottom, spacing: 0) { if entry == nil, box != nil { keys } else if entry == nil || !onePage { foot } }
     .onChange(of: form.asks) { reveal(form.ask) }
     .onChange(of: form.shown) { box = nil; more = false; proof = false }
-    .sheet(isPresented: $proof) { if let entry, let receipt = station.job(entry.id)?.receipt { ProofView(receipt: receipt, form: form) } }
+    .sheet(isPresented: $proof) { if let entry, let receipt = station.job(entry.id)?.receipt { ProofView(receipt: receipt, entry: entry, form: form) } }
     .sensoryFeedback(trigger: feeling) { _, now in now }
     .sensoryFeedback(.selection, trigger: matched)
     .onChange(of: entry.map { Words.say(station.said($0.id), form.program).title }) { _, title in

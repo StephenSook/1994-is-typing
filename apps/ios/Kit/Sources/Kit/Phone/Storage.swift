@@ -44,6 +44,9 @@ public struct Entry: Codable, Sendable, Equatable, Identifiable {
     last = newest
   }
 
+  /// Did this phone send that box? The machine fills some by itself, for example the number of a new customer.
+  public func sent(_ key: String) -> Bool { send[key] != nil }
+
   /// Can its words be changed or sent once more? What takes back another entry has no words of its own.
   public var mayChange: Bool { kind == .add || (kind == .edit && record != nil) }
   /// What goes to the old program under this number. It never changes.

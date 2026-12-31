@@ -150,7 +150,7 @@ private struct BatteryLine: View {
 
 /// What stands behind Saved: the checks that the receipt carries, and each box three times.
 struct ProofView: View {
-  let receipt: ReceiptView, form: FormModel
+  let receipt: ReceiptView, entry: Entry, form: FormModel
   @Environment(\.dismiss) private var dismiss
   @Environment(\.dynamicTypeSize) private var letters
   var body: some View {
@@ -165,7 +165,10 @@ struct ProofView: View {
           }
           if let right = checks.rowsRight { check(right, Words.checkRows) } else { Text(Words.uncounted).font(.subheadline).foregroundStyle(Paint.muted) }
           if receipt.hidden { Text(Words.proofHidden).font(.subheadline).foregroundStyle(Paint.muted) }
-          else if receipt.kind == .add || receipt.kind == .edit { ForEach(receipt.fields, id: \.key) { card($0) } }
+          else if receipt.kind == .add || receipt.kind == .edit, checks.total > 0 {
+            Text(Words.boxesMatch(found: checks.right, total: checks.total)).font(.headline).foregroundStyle(Paint.text).padding(.top, 4)
+            ForEach(receipt.fields, id: \.key) { card($0) }
+          }
         }
         .padding(20)
       }
@@ -185,7 +188,7 @@ struct ProofView: View {
   private func card(_ box: ReceiptView.Line) -> some View {
     VStack(alignment: .leading, spacing: 8) {
       Text(form.form.fields.first { $0.key == box.key }.map(Words.label) ?? box.key).font(.headline).foregroundStyle(Paint.text).fixedSize(horizontal: false, vertical: true)
-      line(Words.sent, box.asked, old: false)
+      if entry.sent(box.key) { line(Words.sent, box.asked, old: false) }
       line(Words.shown, box.shown, old: true)
       line(Words.found, box.found, old: true)
     }

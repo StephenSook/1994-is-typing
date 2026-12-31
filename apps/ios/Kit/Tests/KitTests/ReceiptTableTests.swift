@@ -28,6 +28,23 @@ struct ReceiptCase: Decodable, Sendable, CustomTestStringConvertible {
     }
   }
 
+  /// The machine finds the number of a new customer by itself. The receipt never says that this phone sent it.
+  @Test func only_boxes_that_were_sent_count_as_sent_and_all_that_match_are_counted() throws {
+    func receipt(_ name: String) throws -> (Entry, ReceiptView) {
+      let one = try #require(ReceiptCase.all.first { $0.name == name })
+      return (Entry(id: one.job.id, kind: one.sent.kind, formId: "customer", formVersion: 1, values: one.sent.values, send: one.sent.values, at: Date()), try #require(one.job.receipt))
+    }
+    let (entry, filled) = try receipt("a box that nobody is asked for is filled")
+    #expect(filled.fields.filter { !entry.sent($0.key) }.map(\.key) == ["code"] && filled.fields.count == 7)
+    #expect(ReceiptChecks(filled).right == 7)
+    var wrong = filled
+    // One that is wrong in the file, one that is wrong on the screen, and one that the screen cannot show.
+    wrong.fields[0].found = "ANN"
+    wrong.fields[1].shown = "RUA"
+    (wrong.fields[2].shown, wrong.fields[2].notSeenOnScreen) = (nil, true)
+    #expect(ReceiptChecks(wrong).right == 5)
+  }
+
   @Test(arguments: ReceiptCase.all) func the_form_the_list_the_lock_screen_and_what_is_kept_say_the_same(_ one: ReceiptCase) async throws {
     let world = try World(), id = one.job.id, form = Form.sccvCustomer
     try await world.station.openGuestShop()

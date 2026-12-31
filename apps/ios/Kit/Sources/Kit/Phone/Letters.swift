@@ -80,6 +80,8 @@ private func unmasked(_ shown: String, _ mask: String, fromRight: Bool) -> Strin
 /// The checks behind Saved, from the receipt and nothing else.
 public struct ReceiptChecks: Sendable, Equatable {
   public var shown: Int, seen: Int, hidden: Int, found: Int, total: Int
+  /// Boxes that are right in the file, and on the screen where the screen can show them.
+  public var right: Int
   /// nil when the receipt has no count of the rows.
   public var rowsRight: Bool?
   public var screenRight: Bool { shown == seen && total > 0 }
@@ -93,6 +95,7 @@ public struct ReceiptChecks: Sendable, Equatable {
     hidden = receipt.fields.count - visible.count
     found = receipt.fields.count(where: \.foundRight)
     total = receipt.fields.count
+    right = receipt.fields.count { $0.proves(form) }
     if let before = receipt.rowsBefore, let after = receipt.rowsAfter { rowsRight = after - before == (receipt.kind == .add ? 1 : 0) }
   }
 }
