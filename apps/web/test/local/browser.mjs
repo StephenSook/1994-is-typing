@@ -154,7 +154,7 @@ const tests = {
 
   async wrong_book_is_refused({ context }) {
     const page = await open(context);
-    // A computer that gives back a wrong file. at = place in the new customer's row, or in the first customer's.
+    // A computer that gives back a wrong file, a Z in a name, and the same wrong file each time it is asked. at = place in the new customer's row, or in the first customer's.
     const bend = (at) => page.evaluate((place) => {
       const old = Object.getOwnPropertyDescriptor(MessageEvent.prototype, 'data');
       window.unbend = () => Object.defineProperty(MessageEvent.prototype, 'data', old);
@@ -162,7 +162,7 @@ const tests = {
       Object.defineProperty(MessageEvent.prototype, 'data', { ...old, get() {
         const d = old.get.call(this);
         const file = d?.t === 'done' && Array.isArray(d.result) && d.result.find(([n]) => n === 'CVBCLIEN.DBF')?.[1];
-        if (file && !this.bent) { this.bent = true; window.bent++; const head = file[8] | (file[9] << 8); const row = file[10] | (file[11] << 8); const n = file[4] | (file[5] << 8); file[head + (place === 'new' ? n - 1 : 0) * row + 8] ^= 1; }
+        if (file && !this.bent) { this.bent = true; window.bent++; const head = file[8] | (file[9] << 8); const row = file[10] | (file[11] << 8); const n = file[4] | (file[5] << 8); file[head + (place === 'new' ? n - 1 : 0) * row + 8] = 90; }
         return d;
       } });
     }, at);
