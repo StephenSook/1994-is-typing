@@ -78,6 +78,8 @@ a hidden field and an unknown field get the same words       yes
 staff filters jobs on the hidden value                       403
 staff joins records to the hidden table and gets a hidden value   no
 staff keeps only records that have a hidden value            0
+staff keeps only records with this hidden value              0
+the owner asks the same two questions                        1 1
 
 [breaking in]
 another shop's job and no job at all: same status, same body    yes
@@ -87,6 +89,9 @@ one guest searches another guest's shop                         404
 a job number that shop A used is free in shop B                 200
 owner_b reads records with no filter and gets only shop B       1
 owner_b asks for an exact count of shop A                       0
+owner_b asks for a count that is planned                        400
+owner_b asks for a count that is estimated                      400
+the public list of the API names a table or a machine function  no
 owner_b joins shops to records and gets a row of shop A         no
 owner_b asks for the query plan                                 refused
 owner_b asks for the schema private                             refused

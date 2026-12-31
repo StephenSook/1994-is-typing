@@ -25,7 +25,8 @@ def gen3(*args, stdin=None):
 
 class Answer:
     def __init__(self, status, headers, raw):
-        self.status, self.headers, self.raw = status, headers, raw
+        self.status, self.headers, self.raw = status, {k.lower(): v for k, v in headers}, raw
+        self.cookies = "; ".join(v.split(";")[0] for k, v in headers if k.lower() == "set-cookie")
         try:
             self.body = json.loads(raw) if raw else None
         except ValueError:
@@ -58,7 +59,7 @@ class Backend:
             try:
                 conn.request(method, path, body=data, headers=h)
                 r = conn.getresponse()
-                return Answer(r.status, {k.lower(): v for k, v in r.getheaders()}, r.read())
+                return Answer(r.status, r.getheaders(), r.read())
             except (http.client.RemoteDisconnected, http.client.CannotSendRequest, BrokenPipeError, ConnectionResetError):
                 conn.close()
                 if fresh:
@@ -72,8 +73,7 @@ class Backend:
         a = self.send("POST", "/auth/sign-in/email", {"email": email, "password": password})
         if a.status != 200:
             raise SystemExit(f"sign-in failed: {a.status} {a.code}")
-        cookies = "; ".join(c.split(";")[0].strip() for c in a.headers.get("set-cookie", "").split(", ") if "=" in c.split(";")[0])
-        t = self.send("GET", "/auth/token", headers={"Cookie": cookies, "Origin": self.url})
+        t = self.send("GET", "/auth/token", headers={"Cookie": a.cookies, "Origin": self.url})
         if t.status != 200 or not (t.body or {}).get("token"):
             raise SystemExit(f"no token: {t.status} {t.code}")
         return t.body["token"]
