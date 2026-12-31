@@ -2,7 +2,7 @@
 
     python3 -B learn/results.py <runs.json>
 
-runs.json lists every run in its order, also the ones that broke: {program, folder or null, changed, why}. `why` is written by
+runs.json lists every run in its order, also the ones that broke: {program, folder or null, changed, why, commit}. `why` is written by
 a person who read the private report, because the words of a report stay private. Only numbers are taken from it here.
 Maps go to docs/results/learned only through `share.py`. The comparison with the maps corrected by hand is made here, after
 all learning is done.
@@ -66,7 +66,7 @@ def program(name, runs):
     out = share(last, name) if done and hand and numbers(mine[-1])["published"] else dict(shared=False, fieldsNotProven=[])
     # The untouched first try is the very first run, also when it broke on a fault of our own. Beside it stands the first run that came to an end.
     whole = next((r for r in mine if r["folder"]), mine[0])
-    return dict(program=name, published=numbers(mine[-1])["published"], firstTry=numbers(mine[0]), firstRunThatEnded=numbers(whole), final=numbers(mine[-1]), runs=[dict(run=n, changed=r["changed"], **{k: numbers(r)[k] for k in ("published", "saved", "unseen", "why")}) for n, r in enumerate(mine, 1)],
+    return dict(program=name, published=numbers(mine[-1])["published"], firstTry=numbers(mine[0]), firstRunThatEnded=numbers(whole), final=numbers(mine[-1]), runs=[dict(run=n, changed=r["changed"], commit=r.get("commit"), **{k: numbers(r)[k] for k in ("published", "saved", "unseen", "why")}) for n, r in enumerate(mine, 1)],
                 share=out, againstHand=against(done, hand, out["shared"]) if done and hand else dict(why="no map was learned" if hand else "nobody made a map by hand"))
 
 

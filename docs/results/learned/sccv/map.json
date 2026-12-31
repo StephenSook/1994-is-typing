@@ -1,0 +1,289 @@
+{
+ "afterSaveAnswers": [
+  {
+   "press": [
+    {
+     "text": "S"
+    }
+   ],
+   "whenShown": "Codigo novo! Deseja cadastrar"
+  }
+ ],
+ "boxes": [
+  {
+   "at": [
+    8,
+    22,
+    5
+   ],
+   "column": "CODCLI",
+   "key": "codigo",
+   "letters": "as_typed",
+   "maxBytes": 5,
+   "number": {
+    "decimal": ".",
+    "places": 0,
+    "stored": "dbf-N"
+   },
+   "readBack": "trimmed",
+   "required": true,
+   "screen": "main"
+  },
+  {
+   "at": [
+    9,
+    22,
+    35
+   ],
+   "column": "NOMCLI",
+   "key": "nome",
+   "letters": "capitals",
+   "maxBytes": 35,
+   "readBack": "trimmed",
+   "required": false,
+   "screen": "main"
+  },
+  {
+   "at": [
+    10,
+    22,
+    45
+   ],
+   "column": "ENDCLI",
+   "key": "endereco",
+   "letters": "capitals",
+   "maxBytes": 45,
+   "readBack": "trimmed",
+   "required": false,
+   "screen": "main"
+  },
+  {
+   "at": [
+    11,
+    22,
+    20
+   ],
+   "column": "CIDCLI",
+   "key": "cidade",
+   "letters": "capitals",
+   "maxBytes": 20,
+   "readBack": "trimmed",
+   "required": false,
+   "screen": "main"
+  },
+  {
+   "at": [
+    12,
+    22,
+    9
+   ],
+   "column": "CEPCLI",
+   "key": "cep",
+   "letters": "as_typed",
+   "mask": "99999-999",
+   "maxBytes": 8,
+   "number": {
+    "decimal": ".",
+    "places": 0,
+    "stored": "dbf-N"
+   },
+   "readBack": "masked",
+   "required": true,
+   "screen": "main"
+  },
+  {
+   "at": [
+    13,
+    22,
+    2
+   ],
+   "column": "UFCLI",
+   "key": "u-f",
+   "letters": "as_typed",
+   "maxBytes": 2,
+   "readBack": "trimmed",
+   "required": true,
+   "screen": "main"
+  },
+  {
+   "at": [
+    14,
+    22,
+    14
+   ],
+   "column": "TELCLI",
+   "key": "telefone",
+   "letters": "as_typed",
+   "mask": "(9999)999-9999",
+   "maxBytes": 11,
+   "readBack": "masked",
+   "required": false,
+   "screen": "main"
+  },
+  {
+   "at": [
+    15,
+    22,
+    13
+   ],
+   "column": "RGCLI",
+   "key": "r-g",
+   "letters": "as_typed",
+   "mask": "999.999.999-9",
+   "maxBytes": 10,
+   "readBack": "masked",
+   "required": false,
+   "screen": "main"
+  },
+  {
+   "at": [
+    16,
+    22,
+    15
+   ],
+   "column": "CICCLI",
+   "key": "cic",
+   "letters": "as_typed",
+   "mask": "99999999999-999",
+   "maxBytes": 14,
+   "readBack": "masked",
+   "required": false,
+   "screen": "main"
+  },
+  {
+   "at": [
+    17,
+    22,
+    8
+   ],
+   "column": "NASCLI",
+   "date": {
+    "calendar": "gregory",
+    "century": {
+     "evidenceId": "learner-sccv-new-record",
+     "from": 1900
+    },
+    "order": "dmy",
+    "yearDigits": 2
+   },
+   "key": "nascimento",
+   "letters": "as_typed",
+   "maxBytes": 8,
+   "readBack": "trimmed",
+   "required": false,
+   "screen": "main"
+  },
+  {
+   "at": [
+    16,
+    64,
+    1
+   ],
+   "choices": [
+    "S"
+   ],
+   "column": "CONSOR",
+   "key": "participa-de-consorcio",
+   "letters": "as_typed",
+   "maxBytes": 1,
+   "readBack": "trimmed",
+   "required": true,
+   "screen": "main"
+  }
+ ],
+ "dangerKeys": [],
+ "endKeys": [
+  {
+   "press": {
+    "text": "S"
+   },
+   "waitFor": "Os dados estao corretos"
+  }
+ ],
+ "expectTitle": {
+  "col": 25,
+  "row": 6,
+  "text": "Manutencao    de    Clientes"
+ },
+ "file": "CVBCLIEN.DBF",
+ "formId": "sccv-new-record",
+ "handFixes": 0,
+ "keyColumn": "CODCLI",
+ "leaveKeys": [],
+ "maskedCells": [
+  [
+   13,
+   56,
+   8
+  ]
+ ],
+ "openRow": {
+  "by": "key",
+  "keys": [
+   {
+    "press": {
+     "key": "Enter"
+    },
+    "waitFor": "<ALT>+<X>-Sair"
+   }
+  ]
+ },
+ "pathKeys": [
+  {
+   "press": {
+    "key": "Enter"
+   },
+   "waitFor": "<ALT>+<X>-Sair"
+  }
+ ],
+ "programId": "sccv",
+ "screenPrint": "eeb6d9bf836b2255437ea270556c378d89d400a2d3e830644a8bac717a0a5b2e",
+ "sideChanges": [
+  {
+   "file": "CVBCLIEN.DBF",
+   "kind": "header",
+   "note": "the date of the last change and the number of rows"
+  },
+  {
+   "file": "CVICLI1.NTX",
+   "kind": "index",
+   "note": "changes with each new record: a sorted list. We did not check what is in it"
+  },
+  {
+   "column": "DATCLI",
+   "file": "CVBCLIEN.DBF",
+   "kind": "date",
+   "note": "a date that the program fills in itself"
+  }
+ ],
+ "startKeys": [],
+ "text": {
+  "input": {
+   "evidenceId": "learner-sccv-new-record",
+   "order": "logical",
+   "proof": "person",
+   "shaped": false,
+   "table": "cp860",
+   "tableSha": "cf961b1029250876923555e4c303325a84da68c667b8d7c20ce1a3c583678620"
+  },
+  "keyboard": "po 860",
+  "provenLetters": " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`{|}~¡¢£ª«¬°±²µ·º»¼½¿ÀÁÂÃÇÈÉÊÌÍÑÒÓÔÕÙÚÜßàáâãçèéêìíñòóôõ÷ùúüΓΘΣΦΩαδεπστφⁿ₧∙√∞∩≈≡≤≥⌠⌡■",
+  "screen": {
+   "evidenceId": "learner-sccv-new-record",
+   "order": "logical",
+   "proof": "person",
+   "shaped": false,
+   "table": "cp860",
+   "tableSha": "cf961b1029250876923555e4c303325a84da68c667b8d7c20ce1a3c583678620"
+  },
+  "storage": {
+   "evidenceId": "learner-sccv-new-record",
+   "order": "logical",
+   "proof": "person",
+   "shaped": false,
+   "table": "cp860",
+   "tableSha": "cf961b1029250876923555e4c303325a84da68c667b8d7c20ce1a3c583678620"
+  }
+ },
+ "version": 1
+}
