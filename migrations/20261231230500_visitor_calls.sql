@@ -292,7 +292,9 @@ language sql immutable set search_path = '' as $$ select s.write_place <> 'cloud
 create function private.in_the_way(s private.shops, j private.jobs, here text[] default null) returns text[]
 language plpgsql stable set search_path = '' as $$
 begin
-  if private.has_moved(s, j) then
+  if j.attempt >= (select t.tries_in_all from private.settings t) then
+    return array['set_aside', 'tried_too_often'];
+  elsif private.has_moved(s, j) then
     return array['conflict', 'place_moved'];
   elsif j.kind = 'edit' and not private.still_the_same(s.id, j.form_id, j.request -> 'editsRow') then
     return array['conflict', 'record_moved'];
