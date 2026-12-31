@@ -16,7 +16,7 @@ const STEPS = {
   look: 5, retype: 6, delete: 4,
   live: 20, machine: 5, hear: 6, others: 3, late: 7, time: 6,
   // What goes wrong.
-  reload: 3, close: 1, tab: 2, crash: 4, full: 1, room: 3, offline: 2, online: 4, cut: 2, join: 1, over: 1, moved: 2,
+  slow: 4, reload: 3, close: 1, tab: 2, crash: 4, full: 1, room: 3, offline: 2, online: 4, cut: 2, join: 1, over: 1, moved: 2,
 };
 
 export async function story(seed: number, words: Said, steps = 32) {
@@ -243,6 +243,20 @@ export async function story(seed: number, words: Said, steps = 32) {
       case 'time': return does(() => { time(1000 * (1 + by.below(70))); });
       case 'late': return does(() => { if (b.late.length) b.late.splice(by.below(b.late.length), 1)[0]!.run(); });
       case 'reload': b.die(tab); return open();
+      // The page comes back and shows an entry, and the first word of the machine is slow. Meanwhile somebody takes the entry back.
+      case 'slow': {
+        b.die(tab); open();
+        const [back] = b.live().slice(-1) as [Tab];
+        await quiet();
+        const mine = back.now.get().mine.filter((m) => m.kind === 'add' && b.shops.get(m.shopId ?? '')?.jobs.get(m.id)?.state === 'saved');
+        if (!mine.length || back.dead) return undefined;
+        const { id, shopId } = by.of(mine);
+        await does(() => back.phone.show(id));
+        await quiet();
+        b.shops.get(shopId!)!.takenBack(id);
+        await does(() => b.hear(back));
+        return undefined;
+      }
       case 'close': b.die(tab); return undefined;
       case 'tab': if (tabs.length < 2) open(); return undefined;
       case 'crash': world.dying = 1 + by.below(8); return undefined;
@@ -369,7 +383,9 @@ export async function story(seed: number, words: Said, steps = 32) {
       const key = tab.phone.status?.key;
       const job = shop.jobs.get(id);
       if (!job) { if (!refused) throw Error(`end: ${id} never came to the shop, and the page says ${key}`); continue; }
-      const right = job.state === 'saved' ? (shop.holds(id, shop.moment) ? 'saved' : ['unsure', 'refreshing', 'unknown']) : job.state;
+      const right = job.state === 'saved' ? (shop.holds(id, shop.moment) ? 'saved' : ['unsure', 'refreshing', 'unknown'])
+        // An answer with the receipt of another entry is thrown away whole, also when it says undone.
+        : job.state === 'undone' && job.receipt?.jobId !== id ? ['undone', 'refreshing'] : job.state;
       if (![right].flat().includes(key as never)) throw Error(`end: the shop says ${job.state}, and the page says ${key}: ${id}`);
     }
     if (tab.now.get().waiting) throw Error(`end: ${tab.now.get().waiting} still waiting`);

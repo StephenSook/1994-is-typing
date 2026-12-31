@@ -169,6 +169,13 @@ export class Shop {
     this.moment++;
     this.set(job, 'saved', { receipt: { jobId: job.id, place: 'cloud', kind: 'undo', rev, device: 'phone', ms: 5, hidden: false, fields: [] } });
   }
+  /** Somebody else takes an entry back, from another phone. */
+  takenBack(id: string) {
+    if (this.over || [...this.jobs.values()].some((j) => j.kind === 'undo' && j.of === id && j.state !== 'conflict')) return;
+    const job: Job = { id: this.by.uuid(), kind: 'undo', state: 'checking', stateVersion: 3, send: {}, of: id, good: [] };
+    this.jobs.set(job.id, job);
+    this.takeBack(job);
+  }
   /** Somebody else changes a record here. */
   elsewhere() {
     const rows = [...this.rows.values()];
