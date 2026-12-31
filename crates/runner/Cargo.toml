@@ -1,0 +1,22 @@
+[package]
+name = "runner"
+description = "Lives in the machine beside the old program: loads the book, types the line, freezes what the program wrote and hands it to the checker."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+base64 = "0.22.1"
+check = { path = "../check" }
+contract.workspace = true
+hmac = "0.13.0"
+screen = { path = "../screen" }
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+text = { path = "../text" }
+
+[lints]
+workspace = true
