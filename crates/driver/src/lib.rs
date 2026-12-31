@@ -2,15 +2,23 @@
 //!
 //! It only tells what it saw. It has no word for "saved": the file decides that, and the machine publishes.
 //!
+//! - [`Driver`] is what the machine uses. It remembers what one screen cannot tell: whether the screen stands still, how the
+//!   empty form looked, and on which screen the last key was pressed.
+//! - [`step`] is one decision without a memory, for a screen that stands still and came after the last key.
+//!
 //! The order: save key, [`Action::StartChecking`], the questions and keys that leave the form, [`Action::CheckFiles`],
 //! [`Action::Reopen`], the keys to the record, [`Action::ScreenVerified`].
 
-#![allow(dead_code)] // The steps that use these checks come next.
+mod driver;
 mod page;
 mod plan;
+mod walk;
 mod words;
 
-use contract::{Key, Phase, ScreenEvidence, Step};
+pub use driver::{Driver, STILL_MS};
+
+use contract::{FormMap, Job, Key, Phase, ScreenEvidence, Step};
+use screen::Screen;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Action {
@@ -38,3 +46,14 @@ pub enum Action {
 
 /// Where every job begins.
 pub const BEGIN: Phase = Phase { step: Step::Start, at: 0, tries: 0 };
+
+/// One decision. Give back the phase of the answer with the next screen.
+///
+/// The screen must stand still, and it must not be the one that the last key was pressed on. [`Driver`] sees to both.
+/// Without the form from before, new words around the boxes are not noticed here. The job must hold the record's key.
+pub fn step(map: &FormMap, job: &Job, screen: &Screen, phase: Phase) -> (Action, Phase) {
+    match plan::Plan::new(map, job, None) {
+        Ok(plan) => walk::decide(&plan, None, screen, phase),
+        Err(end) => (end, walk::DONE),
+    }
+}
