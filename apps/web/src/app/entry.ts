@@ -13,6 +13,10 @@ export interface Draft extends Pick<Mine, 'kin' | 'heirs'> {
   from?: string;
   /** The form was emptied, and what stands in it now was typed after that. */
   cleared?: boolean;
+  /** The version of the book at which that record was last looked at. */
+  at?: number;
+  /** Boxes of that record that somebody else changed too, while they were written here. */
+  clash?: readonly string[];
   /** Boxes that were filled from a message and need a look. */
   unsure: readonly string[];
 }

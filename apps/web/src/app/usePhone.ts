@@ -46,6 +46,7 @@ export function usePhone({ store, now, session, line, practise, form, program, w
   const [example, setExample] = useState<'before' | 'shown' | 'gone'>('before');
   const [numbers] = useState(() => jobNumbers());
   const turn = useRef(0);
+  const foundAt = useRef<number>(undefined);
   const { t, lang } = words;
   /** Counts each time the person goes on to something else, so the keyboard can go there too. */
   const [moves, setMoves] = useState(0);
@@ -87,6 +88,21 @@ export function usePhone({ store, now, session, line, practise, form, program, w
       return undefined;
     }
   }, [line]);
+
+  // The book went on while a record of it is open. So that record is read again.
+  const { row, at } = draft;
+  const rev = row && draft.shopId === now.shopId && now.link === 'open' && !now.page?.needSnapshot ? now.page?.headRev : undefined;
+  const key = row?.key;
+  useEffect(() => {
+    if (rev === undefined || rev === at) return;
+    let left = false;
+    void Promise.all([import('../phone/view/later'), line().then((l) => l.find(form.id, key!))])
+      .then(([{ reread }, rows]) => {
+        const found = rows.find((r) => r.key === key);
+        if (!left) setDraft((was) => reread(was, found, rev));
+      }).catch(console.warn);
+    return () => { left = true; };
+  }, [rev, at, key, line, form]);
 
   const known = !!entry && !!jobOf(now, entry.id);
   // The machine lists only the last jobs. One that fell out of its list is read from the database.
@@ -249,12 +265,13 @@ export function usePhone({ store, now, session, line, practise, form, program, w
     },
     /** The records that were found, with the shop they are in. */
     async find(query: string) {
-      const shopId = store.get().shopId;
+      const { shopId, page } = store.get();
+      foundAt.current = page?.headRev;
       const rows = await run((l) => l.find(form.id, query));
       return rows && shopId && { shopId, rows };
     },
     /** A record is only opened in its own shop. */
-    open(row: RecordRow, shopId: string) { if (store.get().shopId === shopId) fresh({ values: { ...row.values }, row, shopId, unsure: [] }); },
+    open(row: RecordRow, shopId: string) { if (store.get().shopId === shopId) fresh({ values: { ...row.values }, row, shopId, at: foundAt.current, unsure: [] }); },
     previewUndo: (jobId: string) => run((l) => l.previewUndo(jobId)),
     undo: (preview: UndoPreview) => run((l) => l.undo(preview)),
     again: () => void run(async (l) => l.again()),

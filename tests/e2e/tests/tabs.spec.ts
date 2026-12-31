@@ -65,3 +65,34 @@ test('two tabs that are ready in the same moment show one example, not two', asy
   await page.waitForTimeout(2500);
   expect((await shop.see()).jobs).toHaveLength(1);
 });
+
+test('an open customer that somebody else changes is not left as it was', async ({ page, context, shop }) => {
+  await shop.afterExample();
+  const [, second] = await twoTabs(page, context);
+  await second.goto('/');
+  const other = new Shop(second);
+  await expect(other.button('Power')).toBeEnabled();
+  for (const tab of [page, second]) {
+    const own = new Shop(tab);
+    await own.button('More').click();
+    await own.button('Find a record').click();
+    await tab.keyboard.type('maria');
+    await tab.keyboard.press('Enter');
+    await tab.locator('.found button').first().click();
+    await expect(own.field('Address')).toHaveValue('12 RUA DO EXEMPLO');
+  }
+  await shop.field('Address').fill('9 Rua Nova');
+  // The other one changes the same box, and a box that nobody touches here.
+  await other.field('Address').fill('40 Rua do Modelo');
+  await other.field('City').fill('Recife');
+  await other.save.click();
+  await expect(other.answer).toContainText('Saved');
+  await expect(shop.field('City')).toHaveValue('RECIFE');
+  await expect(shop.field('Address')).toHaveValue('9 Rua Nova');
+  await expect(page.locator('.ph-note')).toContainText('Someone changed this');
+  await expect(page.locator('.ph-note')).toContainText('40 RUA DO MODELO');
+  // The words of the other one do not go away without a question.
+  await shop.save.click();
+  await expect(shop.answer).toContainText('Someone changed this');
+  expect((await shop.see()).records[0]!.values.address).toBe('40 RUA DO MODELO');
+});
