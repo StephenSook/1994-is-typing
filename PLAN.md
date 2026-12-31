@@ -229,7 +229,7 @@ They never take time from 7a, 11a or 13.
 
 | # | What | Who | By | Status |
 |---|---|---|---|---|
-| H1 | Accept the GitHub invite to this repo | **Deem** | Thu Dec 31 | ⬜ |
+| H1 | Accept the GitHub invite to this repo | **Deem** | Thu Dec 31 | ✅ |
 | H2 | Start the project on Builder Center and invite Deem there. Only the project lead can edit it | **Stephen** | Thu Dec 31 | ⬜ |
 | H3 | Accept that Builder Center invite. Your profile has to match your real age, country and job | **Deem** | Fri Jan 1 | ⬜ |
 | H4 | AWS access for Deem: his own login with two-step sign-in, only for this project | **Stephen** makes it, **Deem** turns on two-step | Thu Dec 31 | ⬜ |
