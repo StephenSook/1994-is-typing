@@ -135,10 +135,10 @@ h1 { font: 400 clamp(2.5rem, 1.6rem + 3.6vw, 4.25rem)/0.92 var(--font-desk); let
 .others > p { max-width: 38rem; margin-block: var(--s-2) var(--s-4); }
 /* The rows of one card stand level with the rows of its neighbours, so the results can be compared. */
 .others ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: 0 var(--s-4); }
-.others li { display: grid; grid-row: span 6; grid-template-rows: subgrid; align-content: start; row-gap: var(--s-2); margin-block-end: var(--s-5); padding-block-start: var(--s-3); border-block-start: 2px solid var(--line); font-size: var(--size-label); }
+.others li { display: grid; grid-row: span 7; grid-template-rows: subgrid; align-content: start; row-gap: var(--s-2); margin-block-end: var(--s-5); padding-block-start: var(--s-3); border-block-start: 2px solid var(--line); font-size: var(--size-label); }
 .others h3 { font-size: 1.0625rem; line-height: 1.3; }
 .others h3 bdi { display: inline-block; padding-block: 0.15rem; }
-.where, .hand { color: var(--ink-soft); }
+.where, .earlier, .hand { color: var(--ink-soft); }
 .hand { text-wrap: balance; }
 .verdict { font: 400 1.375rem/1.1 var(--font-desk); }
 [data-learned='true'] .verdict { color: var(--good); }

@@ -1,8 +1,11 @@
 // @vitest-environment node
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, it } from 'vitest';
 import { readTried } from '../../src/learn/build';
+import { Others } from '../../src/learn/Others';
 import { say } from '../../src/learn/words';
 import { en, type Key } from '../../src/learn/words/en';
 import { languages } from '../../src/words';
@@ -32,4 +35,11 @@ it('shows every program that was tried, the failed one too, with the numbers of 
   expect(tried.find((t) => t.id === 'sccv')).toMatchObject({ learned: true, test: [5, 5], unseen: [5, 5], bytes: [178, 178], person: { keys: 1 } });
   // The sealed one stands in a file of its own.
   expect(tried.find((t) => t.sealed)).toEqual({ id: 'chessclubdb', name: 'ChessClubDB', year: 1989, home: 'https://github.com/smakonin/ChessClubDB', learned: false, sealed: true, test: null, unseen: null, bytes: null, boxes: [6, 6], person: { keys: 4, answers: 1, texts: 0, layout: false } });
+});
+
+it('says on every card that it is an earlier run, so a stored pass is not read as the live run', () => {
+  const cards = renderToStaticMarkup(createElement(Others, { tried: readTried(), words: say('en', en) })).split('<li').slice(1);
+  expect(cards.length).toBe(readTried().length);
+  expect(cards.some((c) => c.includes('Learned. Every check passed.'))).toBe(true);
+  for (const card of cards) expect(card).toContain('Earlier run on our computer');
 });

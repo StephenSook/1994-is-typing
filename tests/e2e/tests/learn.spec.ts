@@ -92,6 +92,8 @@ test('the failed programs stand beside the others, in the same size', async ({ p
   await page.goto('/learn/');
   const cards = page.locator('.others li');
   await expect(cards).toHaveCount(6);
+  // The live run above can fail while the stored one passed, so each card says which run it speaks of.
+  await expect(cards.locator('.earlier')).toHaveText(Array<string>(6).fill('Earlier run on our computer'));
   await expect(cards.filter({ hasText: 'SIGNA' })).toContainText('Not learned');
   await expect(cards.filter({ hasText: 'ChessClubDB' })).toContainText('Not learned');
   const sizes = await cards.evaluateAll((all) => all.map((c) => [Math.round(c.getBoundingClientRect().width), getComputedStyle(c.querySelector('.verdict')!).fontSize].join()));

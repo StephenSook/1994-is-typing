@@ -1,7 +1,8 @@
 import type { Tried } from './build';
 import type { Words } from './words';
 
-/** What the learner did with every program it was tried on. The one it could not learn has the same place as the others. */
+/** What the learner did with every program it was tried on, in earlier runs on our computer. The live run on this page can end in another way.
+ *  So each card says it, also the one of the program that is learned above. The one it could not learn has the same place as the others. */
 export function Others({ tried, words: { t, lang } }: { tried: Tried[]; words: Words }) {
   const country = new Intl.DisplayNames(lang, { type: 'region' });
   const CODES: Record<string, string> = { Brazil: 'BR', India: 'IN', USA: 'US' };
@@ -14,6 +15,7 @@ export function Others({ tried, words: { t, lang } }: { tried: Tried[]; words: W
           <li key={p.id} data-learned={p.learned}>
             <h3><bdi dir="ltr">{p.home ? <a href={p.home}>{p.name}</a> : p.name}</bdi></h3>
             <p className="where">{[p.country && country.of(CODES[p.country] ?? p.country), p.year].filter(Boolean).join(', ')}</p>
+            <p className="earlier">{t('earlier')}</p>
             <p className="verdict">{t(p.learned ? 'learned' : 'notLearned')}</p>
             {/* Without bytes the row stays, so the cards keep standing level. */}
             {!p.bytes ? <div /> : (
