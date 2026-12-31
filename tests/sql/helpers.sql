@@ -166,3 +166,74 @@ create function t.picture(shop uuid) returns text language sql stable as $$
     (select jsonb_agg(r order by r.key) from private.records r where r.shop_id = shop), (select jsonb_agg(e order by e.event_no) from private.state_events e where e.shop_id = shop),
     (select count(*) from private.copies c where c.shop_id = shop), (select count(*) from private.copy_records c where c.shop_id = shop))
 $$;
+
+-- ---------- undo, restore and desk ----------
+
+create function t.rows(added jsonb default '[]', changed jsonb default '[]', deleted jsonb default '[]') returns jsonb language sql immutable as $$
+  select jsonb_build_object('added', added, 'changed', changed, 'deleted', deleted)
+$$;
+create function t.row(key text, vals jsonb default '{}') returns jsonb language sql immutable as $$
+  select jsonb_build_object('formId', 'customer', 'key', key, 'values', vals || jsonb_build_object('code', key), 'other', '[]'::jsonb)
+$$;
+-- A good verdict for a kind that is not typed from a form.
+create function t.bulk(c jsonb, sha text, rows jsonb, proof jsonb) returns jsonb language sql stable as $$
+  select jsonb_build_object('ok', true, 'parentRev', c -> 'parentRev', 'parentSha', c -> 'parentSha', 'sha', bulk.sha, 'object', 'x/' || bulk.sha, 'objectVersion', 'v1', 'mapVersion', c -> 'mapVersion',
+    'requestHash', encode(j.body_hash, 'hex'), 'diff', '{}'::jsonb, 'evidence', '{}'::jsonb, 'rowChanges', bulk.rows,
+    'proof', jsonb_build_object('jobId', j.id, 'place', 'cloud', 'kind', j.kind, 'parentRev', c -> 'parentRev', 'sha', bulk.sha, 'ms', 900, 'otherFilesChanged', '[]'::jsonb) || bulk.proof)
+    from private.jobs j where j.shop_id = (c #>> '{request,shopId}')::uuid and j.id = (c ->> 'jobId')::uuid
+$$;
+create function t.finish(m t.machine, c jsonb, v jsonb) returns jsonb language plpgsql as $$
+begin
+  perform t.checking(m, c), t.check(m, c, v);
+  return t.publish(m, c, v);
+end $$;
+
+create function t.restore(a t.shop, m t.machine, id uuid, rev integer) returns jsonb language plpgsql as $$
+declare
+  c jsonb;
+begin
+  perform public.restore_copy(restore.id, restore.rev, t.head(a.id), a.key);
+  c := t.claim(m);
+  return t.finish(m, c, t.bulk(c, c #>> '{target,sha}', t.rows(), jsonb_build_object('sameAsRev', restore.rev)));
+end $$;
+
+-- The preview as the phone gets it, after a machine has made it.
+create function t.preview(a t.shop, m t.machine, target uuid) returns jsonb language plpgsql as $$
+declare
+  n jsonb;
+begin
+  if public.preview_undo(target, t.head(a.id), a.key) is null then
+    n := public.next_preview(m.shop, m.fence, m.secret);
+    perform public.preview_made(m.shop, m.fence, m.secret, (n ->> 'previewId')::uuid, jsonb_build_object('sha', encode(private.hash_of(n ->> 'previewId'), 'hex'), 'object', 'side/copy',
+      'diff', jsonb_build_object('deleted', jsonb_build_array(jsonb_build_object('key', n -> 'key')))));
+  end if;
+  return public.preview_undo(target, t.head(a.id), a.key);
+end $$;
+create function t.undo_verdict(c jsonb, key text) returns jsonb language sql stable as $$
+  select t.bulk(c, c #>> '{preview,sha}', t.rows(deleted => jsonb_build_array(t.row(undo_verdict.key))), jsonb_build_object('goneRowKey', undo_verdict.key, 'laterJobsSame', true))
+$$;
+create function t.undo(a t.shop, m t.machine, id uuid, target uuid) returns jsonb language plpgsql as $$
+declare
+  p jsonb := t.preview(a, m, target);
+  c jsonb;
+begin
+  perform public.request_undo(undo.id, (p ->> 'previewId')::uuid, a.key);
+  c := t.claim(m);
+  return t.finish(m, c, t.undo_verdict(c, p #>> '{gone,0,key}'));
+end $$;
+
+create function t.session(a t.shop) returns text language sql stable as $$ select g.id::text from private.guest_sessions g where g.shop_id = a.id and g.first $$;
+create function t.claim_here(m t.machine, a t.shop) returns jsonb language sql as $$ select public.claim_next(m.shop, m.fence, m.secret, array[t.session(a)]) $$;
+-- Somebody sits down, changes these rows and gives the keyboard back.
+create function t.desk(a t.shop, m t.machine, id uuid, rows jsonb) returns jsonb language plpgsql as $$
+declare
+  c jsonb;
+begin
+  perform public.take_keyboard(desk.id, a.key);
+  c := t.claim_here(m, a);
+  return t.finish(m, c, t.desk_verdict(c, desk.rows));
+end $$;
+create function t.desk_verdict(c jsonb, rows jsonb) returns jsonb language sql stable as $$
+  select t.bulk(c, encode(private.hash_of(c::text), 'hex'), desk_verdict.rows, jsonb_build_object('changedRowKeys',
+    (select coalesce(jsonb_agg(r -> 'key'), '[]') from jsonb_array_elements((desk_verdict.rows -> 'added') || (desk_verdict.rows -> 'changed') || (desk_verdict.rows -> 'deleted')) r)))
+$$;
