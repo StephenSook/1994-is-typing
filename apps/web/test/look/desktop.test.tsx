@@ -222,7 +222,7 @@ it('the screen saver comes only to an empty desk with an empty line, and a touch
   const saver = () => container.querySelector('.saver');
   vi.stubGlobal('matchMedia', calm);
   vi.useFakeTimers();
-  const wait = () => act(async () => { vi.advanceTimersByTime(IDLE_MS + 100); await Promise.resolve(); });
+  const wait = () => act(async () => { vi.advanceTimersByTime(IDLE_MS + 100); await vi.dynamicImportSettled(); });
   try {
     await wait();
     expect(saver(), 'the windows are open').toBeNull();

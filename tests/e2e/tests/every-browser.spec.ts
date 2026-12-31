@@ -73,9 +73,13 @@ test('the power strip cuts the real program in this browser, and the entry is ty
     // The computer itself is gone, and another one comes. This is no picture of a cut.
     await expect.poll(() => workers.length, { message: `a new computer after cut ${time}`, timeout: 40000 }).toBe(before + 1);
   }
-  await expect(shop.answer).toContainText('Saved in this browser', { timeout: 40000 });
+  // Now the page itself goes away in the middle. Only this one counts as a try, so there is one more.
+  await expect(shop.answer).toContainText('is typing', { timeout: 40000 });
+  await page.reload();
+  await shop.button(/^Start practice/).click();
+  await expect(page.locator('.last')).toContainText('Saved in this browser', { timeout: 40000 });
   await shop.sitDown();
-  // 22 old rows and this one: typed three times, and in the file once.
+  // 22 old rows and this one: typed four times, and in the file once.
   await expect(await shop.window('Shop files')).toContainText('23');
   await expect(await shop.window('The line')).toContainText('Ann');
 });

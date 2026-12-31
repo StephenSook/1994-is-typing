@@ -1,9 +1,8 @@
 // The twelve checks of docs/look/BRIEF.md, B13: the ones that a machine can do. The number in each name is the number there.
 // 2 (five people read a row), the spoken half of 11 and 12 (side by side) need people. They have no test here, so nobody takes them for done.
 // 6 (smooth on a normal laptop) and the frames of the 3D room are in graphics.spec.ts, because they need a graphics chip.
-import AxeBuilder from '@axe-core/playwright';
 import type { Page, WebSocketRoute } from '@playwright/test';
-import { expect, test } from './shop.ts';
+import { clean, expect, test } from './shop.ts';
 
 /** The colours of the old palette that a 1994 text screen can show. */
 const PALETTE = new Set([0, 1, 2, 3, 4, 5, 6, 7].flatMap((n) => [[n & 4 ? 170 : 0, n & 2 ? (n === 6 ? 85 : 170) : 0, n & 1 ? 170 : 0], [n & 4 ? 255 : 85, n & 2 ? 255 : 85, n & 1 ? 255 : 85]]).map((c) => c.join()));
@@ -313,10 +312,6 @@ for (const [width, height] of [[1440, 900], [390, 844]] as const) {
   });
 }
 
-async function clean(page: Page, where: string) {
-  const { violations } = await new AxeBuilder({ page }).analyze();
-  expect.soft(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`), where).toEqual([]);
-}
 // The states that access.spec.ts does not reach. How a screen reader says them is for a person to hear.
 for (const [width, height] of [[390, 844], [1440, 900]] as const) {
   test(`check 11, access: axe finds nothing in the other states at ${width}`, async ({ page, shop }) => {
