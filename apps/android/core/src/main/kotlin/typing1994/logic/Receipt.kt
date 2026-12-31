@@ -36,30 +36,15 @@ private fun unmasked(shown: String, mask: String, fromRight: Boolean): String {
 }
 
 /** The rules of the boxes that an entry was written for. Without them only the very same letters agree. */
-private fun formOf(entry: Mine) = CUSTOMER.takeIf { it.id == entry.formId && it.version == entry.formVersion }
-private fun Form?.field(key: String) = this?.fields?.find { it.key == key }
+internal fun formOf(entry: Mine) = CUSTOMER.takeIf { it.id == entry.formId && it.version == entry.formVersion }
+internal fun Form?.field(key: String) = this?.fields?.find { it.key == key }
 
 fun shownRight(b: ReceiptField, form: Form? = CUSTOMER) = b.asked != null && b.shown != null && agrees(b.asked, b.shown, form.field(b.key))
 fun foundRight(b: ReceiptField, form: Form? = CUSTOMER) = b.asked != null && b.found != null && agrees(b.asked, b.found, form.field(b.key))
 /** Two things that stand there and are not the same. */
-private fun contradicts(b: ReceiptField, form: Form?): Boolean = listOfNotNull(b.asked, b.shown, b.found).let { there -> there.drop(1).any { !agrees(there[0], it, form.field(b.key)) } }
+internal fun contradicts(b: ReceiptField, form: Form?): Boolean = listOfNotNull(b.asked, b.shown, b.found).let { there -> there.drop(1).any { !agrees(there[0], it, form.field(b.key)) } }
 /** The whole evidence for one box. */
-private fun proves(b: ReceiptField, form: Form?) = foundRight(b, form) && if (b.notSeenOnScreen == true) !contradicts(b, form) else shownRight(b, form)
-
-/** Does the evidence agree with itself, and with the entry that this phone sent? Boxes that the machine filled by itself may stand there too. */
-fun agrees(r: ReceiptView, entry: Mine?): Boolean {
-    if (entry != null && entry.kind != r.kind) return false
-    if (r.kind != JobKind.Add && r.kind != JobKind.Edit) return true
-    val form = if (entry == null) CUSTOMER else formOf(entry)
-    if (r.rowsBefore != null && r.rowsAfter != null && r.rowsAfter != r.rowsBefore + if (r.kind == JobKind.Add) 1 else 0) return false
-    // For this role some boxes can be taken out. What is left must not speak against itself, and a box that was sent is never one of them.
-    if (!r.hidden && r.fields.isEmpty() || !r.fields.all { if (r.hidden) !contradicts(it, form) else proves(it, form) }) return false
-    if (entry == null) return true
-    return entry.send.isNotEmpty() && entry.send.all { (key, value) -> r.fields.any { it.key == key && it.asked == value && proves(it, form) } }
-}
-
-/** What may be believed of a job. Saved without evidence that agrees is an open question, and never a success. */
-fun JobInSnapshot.believed(entry: Mine?): JobInSnapshot = if (state == JobState.Saved && (receipt == null || !agrees(receipt, entry))) copy(state = JobState.Unsure) else this
+internal fun proves(b: ReceiptField, form: Form?) = foundRight(b, form) && if (b.notSeenOnScreen == true) !contradicts(b, form) else shownRight(b, form)
 
 /** The checks, from the receipt and nothing else. added is null when the rows were not counted. */
 data class Checks(val shown: Int, val shownOf: Int, val hidden: Int, val found: Int, val of: Int, val added: Long?, val rowsRight: Boolean) {

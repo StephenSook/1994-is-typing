@@ -15,7 +15,7 @@ fun pushed(text: String): LiveEvent? = try { Contract.liveEvent(Contract.json.pa
 /** Null = nothing new. The same message twice, an older state and a word about another entry change nothing. */
 fun next(card: LockCard, e: LiveEvent, entry: Mine): LockCard? = when {
     e is JobSaid && e.id == card.jobId && e.id == entry.id && e.stateVersion > card.stateVersion -> e.job.believed(entry).let { job ->
-        card.copy(state = job.state, stateVersion = job.stateVersion, receipt = job.receipt?.takeIf { job.state == JobState.Saved && it.place == Place.Cloud && it.jobId == e.id })
+        card.copy(state = job.state, stateVersion = job.stateVersion, receipt = job.receipt?.takeIf { job.state == JobState.Saved })
     }
     else -> null
 }
@@ -25,5 +25,5 @@ fun next(card: LockCard, now: Now): LockCard? {
     val job = now.job(card.jobId) ?: return null
     if (job.stateVersion < card.stateVersion) return null
     val done = now.phases(card.jobId).values.count { it == BoxPhase.Matched || it == BoxPhase.Changed }
-    return card.copy(state = job.state, stateVersion = job.stateVersion, done = maxOf(card.done, done), receipt = job.receipt?.takeIf { job.state == JobState.Saved && it.place == Place.Cloud && it.jobId == job.id }).takeIf { it != card }
+    return card.copy(state = job.state, stateVersion = job.stateVersion, done = maxOf(card.done, done), receipt = job.receipt?.takeIf { job.state == JobState.Saved }).takeIf { it != card }
 }

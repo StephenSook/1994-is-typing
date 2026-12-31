@@ -485,7 +485,8 @@ class PromiseTest {
         book(1, 0)
         answers["read_job"] = { say(saved().with { copy(rev = 1) }) }
         line.read(entry().id)
-        assertEquals("the control", JobState.Saved, line.news.value.job(entry().id)?.state)
+        assertEquals("the control: the answer is known", JobState.Saved, line.news.value.answers[entry().id]?.state)
+        assertNotEquals("its receipt is from after the book that this phone knows", Say.Saved, line.says())
         answers["read_job"] = { throw OFFLINE }
         book(2, 2); settle()
         assertTrue("the book went on, and this entry can have been taken back in it", line.says() != Say.Saved)
