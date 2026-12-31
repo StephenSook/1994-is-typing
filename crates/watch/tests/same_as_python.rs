@@ -95,3 +95,12 @@ fn a_form_ends_as_the_python_test_says() {
     assert_eq!(walk::ends(&[(4, 0, 14), (5, 0, 14)], (6, 0, 14)), None);
     assert_eq!(walk::ends(&[(4, 0, 14), (5, 0, 14)], (4, 0, 14)), Some("back in a box we had"));
 }
+
+/// The page carries a built copy of these rules. When a rule changes and the copy does not, the page would decide by the old one.
+#[test]
+fn the_page_has_the_rules_of_this_source() {
+    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
+    let out =
+        std::process::Command::new("python3").args(["-B", "crates/watch/pack.py", "check"]).current_dir(root).output().expect("python3");
+    assert!(out.status.success(), "run python3 crates/watch/pack.py: {}", String::from_utf8_lossy(&out.stderr));
+}
