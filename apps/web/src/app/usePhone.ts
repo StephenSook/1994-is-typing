@@ -88,7 +88,14 @@ export function usePhone({ store, now, session, line, practise, form, program, w
   const known = !!entry && !!jobOf(now, entry.id);
   // The machine lists only the last jobs. One that fell out of its list is read from the database.
   const lost = entry?.taken && !known && now.shop && now.link !== 'opening' ? entry.id : undefined;
-  useEffect(() => { if (lost) line().then((l) => l.read(lost)).catch((error: unknown) => console.warn(error)); }, [lost, line]);
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    let left = false;
+    // A question that got no answer is asked again, or the page would say for ever that it is checking.
+    const read = () => void line().then((l) => l.read(lost!)).catch((error: unknown) => { console.warn(error); if (!left) timer = setTimeout(read, 9000); });
+    if (lost) read();
+    return () => { left = true; clearTimeout(timer); };
+  }, [lost, line]);
 
   const status = entry && statusOf(now, entry.id, words, program);
   const ended = !!entry && shopEnded(now, entry);
