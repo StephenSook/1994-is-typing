@@ -9,7 +9,7 @@ const NEW: usize = 977 * 120;
 
 #[test]
 fn every_real_save_is_accepted() {
-    for id in ["sccv", "alankar", "camera3", "dhpos"].into_iter().chain(FLUXO) {
+    for id in ["sccv", "alankar", "camera3", "dhpos"].into_iter().chain(FLUXO).chain(KIOSK) {
         let (input, parent, after) = replay(id);
         let answer = check(&input, &parent, &after, None).expect(id);
         assert_eq!(answer.receipt, input.draft);
@@ -62,11 +62,11 @@ fn refused(input: &Input, before: &BookSource, after: &BookSource) -> &'static s
 
 #[test]
 fn one_changed_byte_in_a_real_save_is_refused() {
-    for id in ["sccv", "alankar", "camera3"].into_iter().chain(FLUXO) {
+    for id in ["sccv", "alankar", "camera3"].into_iter().chain(FLUXO).chain(KIOSK) {
         let (input, parent, mut after) = replay(id);
         check(&input, &parent, &after, None).expect(id);
         let table = after.files.get_mut(&input.map.file).expect("table");
-        let at = table.windows(6).rposition(|w| w == b"SAMPLE").expect("new sample");
+        let at = table.windows(6).rposition(|w| w.eq_ignore_ascii_case(b"SAMPLE")).expect("new sample");
         table[at] ^= 1;
         refused(&input, &parent, &after);
     }
@@ -148,6 +148,8 @@ fn a_blank_dbf_key_still_fails() {
 
 /// Five records typed into fluxo-caixa. docs/spikes/w5.md says what each one is for.
 const FLUXO: [&str; 5] = ["fluxo-1", "fluxo-2", "fluxo-3", "fluxo-4", "fluxo-5"];
+/// Five customers typed into Kiosk, rebuilt in 2026 from its source of 1993. The program is not in this repo.
+const KIOSK: [&str; 5] = ["kiosk-1", "kiosk-2", "kiosk-3", "kiosk-4", "kiosk-5"];
 
 /// The new row as bytes of the program's own file.
 fn new_row(id: &str) -> (Input, BookSource, BookSource, usize) {
@@ -219,4 +221,48 @@ fn portuguese_letters_are_bytes_of_table_850() {
         seen.into_iter().collect::<String>(),
         "\u{ba}\u{c0}\u{c1}\u{c2}\u{c3}\u{c7}\u{c9}\u{ca}\u{cd}\u{d3}\u{d4}\u{d5}\u{da}\u{dc}"
     );
+}
+
+/// Customers only. An order of Kiosk is a file of its own kind, which this checker cannot read.
+#[test]
+fn german_customer_saved_with_umlauts() {
+    let mut seen = std::collections::BTreeSet::new();
+    let table = text::Table::by_name("cp437").expect("table");
+    for id in KIOSK {
+        let (input, parent, mut after) = replay(id);
+        check(&input, &parent, &after, None).expect(id);
+        let new = parent.files["KUNDEN.DAT"].len();
+        assert_eq!(after.files["KUNDEN.DAT"].len(), new + 254);
+        let values = input.job.values().expect("values").clone();
+        for (key, at) in [("name", 4), ("first", 40), ("street", 61), ("town", 122), ("phone", 183)] {
+            let value = &values[key];
+            let bytes: Vec<u8> = value.chars().map(|c| table.byte(c).expect("letter")).collect();
+            let from = new + at + 1;
+            assert_eq!(usize::from(after.files["KUNDEN.DAT"][from - 1]), bytes.len());
+            assert_eq!(after.files["KUNDEN.DAT"][from..from + bytes.len()], bytes, "{id} {key}");
+            for (i, c) in value.chars().enumerate().filter(|(_, c)| !c.is_ascii()) {
+                seen.insert(c);
+                // What an old program does when it loses the marks: a for \u{e4}, s for \u{df}.
+                let plain = match c {
+                    '\u{e4}' => b'a',
+                    '\u{f6}' => b'o',
+                    '\u{fc}' => b'u',
+                    '\u{c4}' => b'A',
+                    '\u{d6}' => b'O',
+                    '\u{dc}' => b'U',
+                    _ => b's',
+                };
+                after.files.get_mut("KUNDEN.DAT").expect("customers")[from + i] = plain;
+                refused(&input, &parent, &after);
+                after.files.get_mut("KUNDEN.DAT").expect("customers")[from + i] = bytes[i];
+            }
+        }
+        // The first four bytes and the ten numbers at the end belong to no box. Nobody asked for them.
+        for at in [0, 3, 214, 253] {
+            after.files.get_mut("KUNDEN.DAT").expect("customers")[new + at] ^= 1;
+            refused(&input, &parent, &after);
+            after.files.get_mut("KUNDEN.DAT").expect("customers")[new + at] ^= 1;
+        }
+    }
+    assert_eq!(seen.into_iter().collect::<String>(), "\u{c4}\u{d6}\u{dc}\u{df}\u{e4}\u{f6}\u{fc}");
 }

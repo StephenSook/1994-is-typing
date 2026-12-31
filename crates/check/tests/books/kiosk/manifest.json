@@ -1,0 +1,83 @@
+{
+  "id": "kiosk",
+  "version": 1,
+  "name": "Kiosk 1.2C",
+  "maker": "Olaf Gottschalk",
+  "year": 1993,
+  "yearProof": "Its first screen says 1.2C (25.11.93). This .EXE was rebuilt by its maker in 2026 from that source. It is not the file of 1993",
+  "country": "DE",
+  "language": "de",
+  "licence": "MIT with exceptions",
+  "source": "https://github.com/Zordid/kiosk/tree/7815f0b",
+  "mayShare": false,
+  "mayHost": false,
+  "mayFilm": false,
+  "start": {
+    "command": "KIOSK.EXE",
+    "dosCountry": 1,
+    "keyboard": "us",
+    "machine": "svga_s3",
+    "conf": {}
+  },
+  "typing": "scan_code",
+  "fixedFiles": {
+    "KIOSK.EXE": "3102de0eb741c26bde49cdf73424c9e7a58dd42a63ab68d46d3e4a3d2998b891",
+    "KIOSK.REZ": "dcc3a2167a1efa5df669984de81729a7144378b536947835957e4aa0cbec5a24"
+  },
+  "bookFiles": [
+    "ARTIKEL.DAT",
+    "ARTIKEL.IDX",
+    "KUNDEN.DAT",
+    "KUNDEN.IDX",
+    "LIEFER.DAT",
+    "LIEFER.IDX",
+    "ORDINDEX.ACT",
+    "OSINDEX.ACT",
+    "PRINTER.DAT"
+  ],
+  "tables": [
+    {
+      "file": "KUNDEN.DAT",
+      "reader": "fixed",
+      "keyColumn": "NAME",
+      "layout": {
+        "recordBytes": 254,
+        "headerBytes": 254,
+        "columns": [
+          {
+            "name": "NAME",
+            "at": 4,
+            "len": 36,
+            "type": "text-len"
+          },
+          {
+            "name": "FIRST",
+            "at": 40,
+            "len": 21,
+            "type": "text-len"
+          },
+          {
+            "name": "STREET",
+            "at": 61,
+            "len": 61,
+            "type": "text-len"
+          },
+          {
+            "name": "TOWN",
+            "at": 122,
+            "len": 61,
+            "type": "text-len"
+          },
+          {
+            "name": "PHONE",
+            "at": 183,
+            "len": 31,
+            "type": "text-len"
+          }
+        ]
+      }
+    }
+  ],
+  "originalSha": "a21b762865e56ad40887ac7103a85111f47fa04b2635b5bf815e257e09123fc7",
+  "cleanBookSha": "faa1918707b23b31c166378ed5344fb9c49364d33083e40de8d388c1abbdc7d5"
+}

@@ -20,7 +20,9 @@ struct Save {
 /// `fluxo-3` is the third capture of the program `fluxo`.
 pub fn replay(id: &str) -> (Input, BookSource, BookSource) {
     let program = id.split_once('-').map_or(id, |(program, _)| program);
-    let dir = Path::new("../../programs").join(program);
+    // A program that we may not share has no folder in programs/. Only its book of invented records is here.
+    let dir =
+        Some(Path::new("tests/books").join(program)).filter(|d| d.is_dir()).unwrap_or_else(|| Path::new("../../programs").join(program));
     let manifest: ProgramManifest = contract::read(&fs::read_to_string(dir.join("manifest.json")).expect("manifest")).expect("program");
     let map: contract::FormMap = contract::read(&fs::read_to_string(dir.join("map.json")).expect("map")).expect("form map");
     let save: Save = serde_json::from_slice(&fs::read(format!("tests/saves/{id}.json")).expect("capture")).expect("save");

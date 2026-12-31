@@ -1,0 +1,2 @@
+# The files of an old program are bytes, never text.
+*/book/** -text -diff
