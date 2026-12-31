@@ -18,6 +18,8 @@ import kotlinx.coroutines.sync.withLock
 import typing1994.contract.*
 
 private const val READS = 4
+/** How long after a question that got no answer it is asked again. */
+private const val ASK_AGAIN = 9_000L
 
 enum class Link {
     /** This build has no address of an old computer. */
@@ -46,8 +48,10 @@ data class Now(
     val line: Map<String, Step> = emptyMap(),
     /** Entries that are in no line yet. */
     val beside: Set<String> = emptySet(),
-    /** Entries that are only on this phone and go out by themselves. */
+    /** Entries that never left this phone and go out by themselves. */
     val waiting: Int = 0,
+    /** These, and the ones that went out and have no answer yet. As long as there is one, the line has something to do. */
+    val unanswered: Int = 0,
     /** Entries that stay on this phone until the person sends them or throws them away. */
     val held: Int = 0,
     /** Entries that have no shop yet. They go to a joined shop only when the person says so. */
@@ -76,8 +80,9 @@ data class Now(
         val live = live(id)
         if (live != null && live.stateVersion >= highest(id)) {
             val job = live.believed(entry)
+            val open = live.state == JobState.Saved && live.proof(entry, page?.headRev) == Proof.Open
             // A book that this phone has not seen can have undone it.
-            return if (job.state == JobState.Saved && (page?.needSnapshot != false || link == Link.Ended)) Past(job, entry?.lastAt) else Present(job)
+            return if (open || job.state == JobState.Saved && (page?.needSnapshot != false || link == Link.Ended)) Past(job, entry?.lastAt) else Present(job)
         }
         return entry?.last?.let { Past(it, entry.lastAt) }
     }
@@ -101,8 +106,9 @@ data class Now(
         val job = (known as? Present)?.job
         val past = known as? Past
         val ended = link == Link.Ended
-        // The others wait on this phone, and this one does not: the shop has spoken about it.
-        val phone = if (id !in line && entry?.known == true) phone.copy(waiting = 0) else phone
+        val went = line[id]?.wentOut == true
+        // The others wait on this phone. This one does not when it went out, or when the shop has spoken about it.
+        val phone = if (went || id !in line && entry?.known == true) phone.copy(waiting = 0) else phone
         fun say(say: Say, asks: Boolean = false, sent: Boolean = false) = Said(Status(say, phone.offline, phone.waiting), link, ended, asks, sent = sent)
         if (entry?.held == true) return say(Say.WaitingOnPhone).let { it.copy(status = it.status.copy(waiting = 1)) }
         // The shop calls it saved, and its receipt does not hold these words.
@@ -112,9 +118,10 @@ data class Now(
             // It was asked for, and the answer got lost.
             if (known == null && entry != null && !entry.known && id !in line && id !in beside) return say(Say.Unsure, asks = !ended, sent = true)
             // An entry that went out can stand in the file, also when nobody can be asked any more.
-            if (ended && (known != null || entry?.known == true || line[id]?.maySend == false)) return say(Say.Unsure)
+            if (ended && (known != null || entry?.known == true || went)) return say(Say.Unsure)
             if (ended && (id in line || entry?.shopId != null)) return say(Say.Dropped)
-            if (job == null && line[id] == Step.Ask) return say(Say.Unsure, asks = true, sent = true)
+            // It went out and no answer came. While that answer can still come there is nothing for the person to do.
+            if (known == null && went && phone.machine != Machine.OldApp) return say(Say.Unsure, asks = line[id] != Step.Sent, sent = true)
         }
         val status = says((page ?: Page("")).let { p -> p.copy(jobs = if (job == null) p.jobs - id else p.jobs + (id to job)) }, id, phone)
         // What was known is never said as the state of now.
@@ -171,6 +178,9 @@ class Line(
     private var live: Live? = null
     private var outbox: Outbox? = null
     private var online = true
+    private var deleting = false
+    /** Nothing goes out while the phone is offline, or while the person deletes everything. */
+    private val mayGoOut get() = online && !deleting
     private var failures = 0
     private var retry: kotlinx.coroutines.Job? = null
     private val opening = Mutex()
@@ -188,12 +198,13 @@ class Line(
             for ((id, said) in unwritten.toMap()) try { session.hear(said.first, said.second); unwritten -= id } catch (_: NoRoom) { break }
             val (line, failed) = last?.let { stores(it.shopId) }.let { it?.steps().orEmpty() to it?.failed().orEmpty() }
             val waiting = session.waiting()
-            val goes = waiting.count { !it.held && it.id !in line } + line.size
+            val beside = waiting.count { !it.held && it.id !in line }
+            val goes = beside + line.count { !it.value.wentOut }
             val mine = session.mine().map { m -> unwritten[m.id]?.let { m.heard(it.first, it.second) } ?: m }
             state.update {
                 it.copy(
                     shopId = last?.shopId, shopName = session.shopName(), joined = session.joined(), mine = mine, line = line, beside = waiting.map { w -> w.id }.toSet(),
-                    failed = failed.mapNotNull { f -> f.id?.let { id -> id to f.reason } }.toMap(), waiting = goes, held = waiting.count { w -> w.held },
+                    failed = failed.mapNotNull { f -> f.id?.let { id -> id to f.reason } }.toMap(), waiting = goes, unanswered = beside + line.size, held = waiting.count { w -> w.held },
                     loose = waiting.count { w -> w.shopId == null && !w.held }, stake = last?.let { at -> session.stake(at.shopId) } ?: Stake(), everything = session.everything(),
                     phone = it.phone.copy(waiting = goes),
                 )
@@ -244,7 +255,7 @@ class Line(
         online = value
         state.update { it.copy(phone = it.phone.copy(offline = !value)) }
         scope.launch {
-            if (state.value.link != Link.Ended) outbox?.setOnline(value)
+            if (state.value.link != Link.Ended) outbox?.setOnline(mayGoOut)
             if (value && addresses != null && (live == null || state.value.link == Link.Lost)) { failures = 0; if (live == null) begin() else live?.open() }
         }
     }
@@ -288,6 +299,7 @@ class Line(
         closeLine()
         unwritten.clear()
         looked = null
+        askNoMore()
         state.update { it.copy(page = null, answers = emptyMap()) }
         return openLine(client, next)
     }
@@ -295,7 +307,7 @@ class Line(
     private fun openLine(client: Backend, at: GuestShop): Outbox {
         api = client
         shop = at
-        val line = Outbox(Delivery(at.shopId, client::addJob, client::readJob), stores(at.shopId), scope, online, disk, onChange = { _, answer ->
+        val line = Outbox(Delivery(at.shopId, client::addJob, client::readJob), stores(at.shopId), scope, mayGoOut, disk, onChange = { _, answer ->
             // An answer about something finished may have been on its way while the book changed. So it is asked for once more.
             answer?.let { if (it.state.settled) { heard(it); scope.launch { quietly { read(it.id) } } } else answered(it) }
             refresh()
@@ -420,14 +432,25 @@ class Line(
         // The shop of somebody else runs after all. So what was written when it seemed to be over stays here until the person sends it.
         if (state.value.link == Link.Open && state.value.joined && state.value.loose > 0) try { session.holdBack(); refresh() } catch (e: Exception) { onError(e) }
         for (job in page.jobs.values + page.early.values) heard(job)
+        // Something that a full phone heard, and this picture leaves the entry out or knows less of it. There may be room again.
+        if (unwritten.isNotEmpty()) refresh()
+        // Every answer from before the first picture was only for the time being, and one about an entry on its way counts until the next
+        // picture. The entries that the picture leaves out, or knows less of, are asked about again.
+        val first = before.page?.power == null && page.power != null
+        val early = before.answers.filter { (id, job) -> (first || before.page?.eventNo != page.eventNo && !job.state.settled) && (page.jobs[id]?.stateVersion ?: 0) < job.stateVersion }.keys
+        for (id in early) if (id != looked) scope.launch { quietly { check(id) } }
         val id = looked ?: return
-        if (id in before.answers && id !in state.value.answers && id !in page.jobs) scope.launch { quietly { read(id) } }
+        if (id in before.answers && id !in state.value.answers && id !in page.jobs) scope.launch { quietly { check(id) } }
     }
 
     private fun onPageNow(page: Page) = state.update { was ->
         // A book that went to another version can have undone an entry, so an old answer of the database counts no more.
-        // Version 0 is the first one of a new book. A page that heard nothing yet has no power.
-        val answers = if (was.page?.power != null && was.page.headRev != page.headRev) emptyMap() else was.answers.filter { (id, job) -> job.stateVersion >= (page.omitted[id] ?: 0) }
+        // Until the first picture nobody knows how the book stands. Version 0 is the first one of a new book, and a page that heard nothing yet
+        // has no power, so that tells the first picture and not the head.
+        val answers = if (was.page?.power == null && page.power != null || was.page?.headRev != page.headRev) emptyMap() else was.answers.filter { (id, job) ->
+            // An entry on its way goes on without a new book. So after each picture only what was over by then is still known.
+            job.stateVersion >= (page.omitted[id] ?: 0) && (job.state.settled || was.page.eventNo == page.eventNo)
+        }
         val next = was.copy(page = page, answers = answers, link = if (page.needSnapshot) was.link else Link.Open)
         val at = next.box?.let { (_, key) -> form.fields.find { it.key == key }?.box?.at }
         next.copy(typed = if (at != null && page.screen != null) letters?.typedSoFar(page.screen, at) else null)
@@ -488,11 +511,12 @@ class Line(
     /** The work in the background: sends what waits, without a socket. True when nothing is left. */
     suspend fun sendWaiting(): Boolean {
         if (addresses == null) return true
+        if (deleting) return false // That can still fail, and then they go on waiting.
         refresh()
-        if (state.value.waiting == 0 && session.shop() == null) return true
+        if (state.value.unanswered == 0 && session.shop() == null) return true
         val line = ensureShop() ?: return true // It waits for the person, not for the network.
         moveWaiting(line)
-        line.setOnline(true)
+        line.setOnline(!deleting)
         return line.count() == 0 && session.waiting().none { !it.held && !session.unasked(it) }
     }
 
@@ -507,13 +531,33 @@ class Line(
     }
 
     suspend fun read(jobId: String) {
-        val asked = life
         looked = jobId
+        check(jobId)
+    }
+    private suspend fun check(jobId: String) = try { checkNow(jobId) } catch (e: CancellationException) { throw e } catch (e: Exception) { askLater(jobId, e); throw e }
+    /** Questions that got no answer and are asked again after a while. */
+    private val asking = mutableMapOf<String, kotlinx.coroutines.Job>()
+    /** As long as nobody knows how the entry stands, it is asked again. Else the app would say for ever that it is checking. */
+    private fun askLater(jobId: String, after: Exception) {
+        val at = shop?.shopId ?: return
+        if (after is NoSuchJob || after is Refusal && after.status in SHOP_OVER || jobId in asking) return
+        asking[jobId] = scope.launch {
+            // Nobody looks, or there is no network: later.
+            do delay(ASK_AGAIN) while (!seen() || !online)
+            asking -= jobId
+            val now = state.value
+            if (shop?.shopId == at && now.link != Link.Ended && now.job(jobId) == null && jobId !in now.line) quietly { check(jobId) }
+        }
+    }
+    private fun askNoMore() { asking.values.forEach { it.cancel() }; asking.clear() }
+    private suspend fun checkNow(jobId: String) {
+        val asked = life
         // The book can change while the answer is on its way. Then the answer may be about the time before, and it is asked for again.
         repeat(READS) {
-            val head = state.value.page?.headRev
+            fun book() = state.value.page.let { it?.headRev to (it?.power != null) }
+            val before = book()
             val job = checkNotNull(api).readJob(jobId).ifStill(asked)
-            if (state.value.page?.headRev == head) return answered(job)
+            if (book() == before) return answered(job)
             // It does not count as the state of now, but its version stays known, also when the next question gets lost.
             heard(job)
         }
@@ -547,14 +591,16 @@ class Line(
     }
     private suspend fun wish(entry: Mine, run: suspend (Backend) -> JobInSnapshot): String {
         val asked = life
+        val before = state.value.mine.any { it.id == entry.id }
         // Written down first: when the answer gets lost, the shop may have taken it, and the phone still knows its number.
         session.remember(entry)
         refresh()
         try {
             answered(run(checkNotNull(api)).ifStill(asked))
         } catch (e: Refusal) {
-            // A clear no to the first try: there is nothing to remember.
-            if (asked == life && permanentReason(e) != null) { session.drop(entry.id); refresh() }
+            // A clear no to the first try: there is nothing to remember. The words of one that went out before stay, because that first one can
+            // still be on its way. An undo has none.
+            if (asked == life && permanentReason(e) != null && !(before && entry.kind == JobKind.Edit)) { session.drop(entry.id); refresh() }
             throw e
         }
         return entry.id
@@ -593,7 +639,31 @@ class Line(
         life++ // A join or an opening that is still on its way brings nothing back.
         // Nothing more goes out for a shop that is over.
         val line = outbox
-        line?.setOnline(false)
+        deleting = true
+        try {
+            line?.setOnline(false)
+            end()
+            life++
+            forget()
+            try { session.clear() } catch (e: Exception) {
+                // The shop is over, but its entries are still on this phone, and the app goes on saying so.
+                closeLine()
+                over()
+                throw e
+            }
+            closeLine()
+        } finally {
+            deleting = false
+            // The server said no, so what waits goes on.
+            if (state.value.link != Link.Ended) scope.launch { outbox?.setOnline(mayGoOut) }
+        }
+        unwritten.clear()
+        looked = null
+        state.value = Now(if (addresses == null) Link.Off else Link.Resting, phone = Phone(offline = !online))
+        refresh()
+    }
+
+    private suspend fun end() {
         // As long as there is a key, the server is asked. That the shop is over may be only what this phone thinks: its clock can be wrong,
         // and the server can have moved the time.
         val at = session.withKey()
@@ -601,21 +671,8 @@ class Line(
             (api ?: Backend(addresses, http, scope, DoorRequest(CONTRACT_VERSION, at.shopId, at.guestCredential), onError)).endGuestSession()
         } catch (e: Exception) {
             // A shop that is already over cannot be ended, and that keeps nothing on this phone.
-            if (e !is Refusal || e.status !in SHOP_OVER) { if (state.value.link != Link.Ended) scope.launch { line?.setOnline(online) }; throw e }
+            if (e !is Refusal || e.status !in SHOP_OVER) throw e
         }
-        life++
-        forget()
-        try { session.clear() } catch (e: Exception) {
-            // The shop is over, but its entries are still on this phone, and the app goes on saying so.
-            closeLine()
-            over()
-            throw e
-        }
-        closeLine()
-        unwritten.clear()
-        looked = null
-        state.value = Now(if (addresses == null) Link.Off else Link.Resting, phone = Phone(offline = !online))
-        refresh()
     }
 
     fun close() { life++; closeLine() }
@@ -623,6 +680,7 @@ class Line(
     private fun closeLine() {
         retry?.cancel()
         retry = null
+        askNoMore()
         api?.stopWakes()
         live?.close()
         outbox?.close()

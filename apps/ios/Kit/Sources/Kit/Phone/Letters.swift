@@ -91,7 +91,7 @@ public struct ReceiptChecks: Sendable, Equatable {
     shown = visible.count { $0.shownRight(form) }
     seen = visible.count
     hidden = receipt.fields.count - visible.count
-    found = receipt.fields.count { $0.foundRight(form) }
+    found = receipt.fields.count(where: \.foundRight)
     total = receipt.fields.count
     if let before = receipt.rowsBefore, let after = receipt.rowsAfter { rowsRight = after - before == (receipt.kind == .add ? 1 : 0) }
   }
@@ -100,41 +100,19 @@ public struct ReceiptChecks: Sendable, Equatable {
 extension ReceiptView.Line {
   private func field(_ form: Form?) -> Field? { form?.fields.first { $0.key == key } }
   func shownRight(_ form: Form?) -> Bool { if let asked, let shown { Kit.agrees(asked, shown, field(form)) } else { false } }
-  func foundRight(_ form: Form?) -> Bool { if let asked, let found { Kit.agrees(asked, found, field(form)) } else { false } }
+  /// The file holds the very same text. The marks and the zeros that the form allows are only there on the screen.
+  var foundRight: Bool { if let asked, let found { same(asked, found) } else { false } }
   /// The whole evidence for one box.
-  func proves(_ form: Form?) -> Bool { foundRight(form) && (notSeenOnScreen == true ? !contradicts(form) : shownRight(form)) }
-  /// Two things that stand there and are not the same.
+  func proves(_ form: Form?) -> Bool { foundRight && (notSeenOnScreen == true || shownRight(form)) }
+  /// Two things that stand there and are not the same. What the screen says of a box that it cannot show is no evidence, for or against.
   func contradicts(_ form: Form?) -> Bool {
-    let there = [asked, shown, found].compactMap { $0 }
-    return there.dropFirst().contains { !Kit.agrees(there[0], $0, field(form)) }
+    if asked != nil, found != nil, !foundRight { return true }
+    guard notSeenOnScreen != true, let shown, let text = asked ?? found else { return false }
+    return !Kit.agrees(text, shown, field(form))
   }
 }
 
 extension Form {
   /// The rules of the boxes that an entry was written for. Without them only the very same letters agree.
   static func of(_ entry: Entry) -> Form? { sccvCustomer.id == entry.formId && sccvCustomer.version == entry.formVersion ? sccvCustomer : nil }
-}
-
-extension ReceiptView {
-  /// Does the evidence agree with itself, and with the entry that this phone sent? Boxes that the machine filled by itself may stand there too.
-  func agrees(with entry: Entry?) -> Bool {
-    if let entry, entry.kind != kind { return false }
-    guard kind == .add || kind == .edit else { return true }
-    let form = entry.map(Form.of) ?? .sccvCustomer
-    if ReceiptChecks(self, form).rowsRight == false { return false }
-    // For this role some boxes can be taken out. What is left must not speak against itself, and a box that was sent is never one of them.
-    guard hidden || !fields.isEmpty, fields.allSatisfy({ hidden ? !$0.contradicts(form) : $0.proves(form) }) else { return false }
-    guard let entry else { return true }
-    return !entry.send.isEmpty && entry.send.allSatisfy { key, value in fields.contains { $0.key == key && $0.asked.map { same($0, value) } == true && $0.proves(form) } }
-  }
-}
-
-extension JobInSnapshot {
-  /// What may be believed of a job. Saved without evidence that agrees is an open question, and never a success.
-  func believed(for entry: Entry?) -> JobInSnapshot {
-    guard state == .saved, receipt?.agrees(with: entry) != true else { return self }
-    var job = self
-    job.state = .unsure
-    return job
-  }
 }

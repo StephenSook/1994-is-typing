@@ -39,24 +39,24 @@ Both apps keep the same seven, and both hold them in the same way.
 
 | | Promise | Where |
 |---|---|---|
-| A | One function says what is known about an entry. Form, list, history and lock screen all ask it. The highest version stays beside the entry, over a new connection and a restart. While a new snapshot is needed, nothing says Saved. | `Station.known`, `Station.said` |
-| B | Saved needs a receipt of these exact words. Every letter and sign counts. Only a box whose form names a pattern or a number rule allows for signs and leading zeros. A sent box that is missing on the receipt is no agreement, and `hidden` excuses no contradiction. | `Letters.swift` |
-| C | What went out once is asked about before it goes again, under the same number. A new number for the same words needs a "not known" from the shop, or a yes to the question that there may be two. A refusal after an earlier try counts only when the shop does not know the number. | `Outbox.swift`, `Station.isThere` |
+| A | One function says what is known about an entry. Form, list, history and lock screen all ask it. The highest version stays beside the entry, over a new connection and a restart. While a new snapshot is needed, nothing says Saved. An answer from before the first picture is only for the time being, and it is asked again when the picture leaves the entry out. An answer about an entry on its way ends with the next picture. An undo or a record makes every picture of an older book too old, also when it is heard in a gap. A question that got no answer is asked again after 9 seconds, as long as nobody knows how the entry stands. | `Station.known`, `Station.said` |
+| B | Saved needs the receipt of this very entry: its number, its kind, its place, and a revision that the phone has seen. Every sent box stands there once with these exact words, and in a new record no other box is filled. In the file every letter counts. Only for what stood on the screen does a box with a pattern or a number rule allow for signs and leading zeros. One function decides it for the form, the list, the lock screen, the history and the disk. | `Proof.swift`, `Letters.swift` |
+| C | What went out once is asked about before it goes again, under the same number. A new number for the same words needs a "not known" from the shop, or a yes to the question that there may be two. A try takes its place before that question, so two taps are one. A refusal after an earlier try counts only when the shop does not know the number. | `Outbox.swift`, `Station.isThere` |
 | D | Nothing is taken that cannot be kept. The form keeps the words and says that the phone is full. | `Storage.keep`, `FormModel.hold` |
 | E | Draft, open record, search result, history and refused entry carry their shop. The change of shop and all that happens to them is one write. | `Storage.move` |
-| F | Three numbers: never left the phone, went out and unknown, refused. All three hold the shop, and a count that fails stops the deletion. | `Storage.atStake` |
+| F | Three numbers: never left the phone, went out and unknown, refused. All three hold the shop, and a count that fails stops the deletion. "Was it ever sent" and "may it be sent now" are two questions. Only what never went out waits on this phone. | `Storage.atStake` |
 | G | A digit of any script becomes the right digit or is refused. | `latinDigits` |
 
 Words that go out again are asked about too, the same way as in `apps/web/src/app/twice.ts`. Each entry knows the first entry with its words and every number they got since. The new number is written beside all of them in the write that keeps the new entry, so before it goes out. When one of these numbers can be in a book, Save sends nothing and asks. Only "Save it again" is a yes, a second tap on Save is not. This holds after a restart and in the next shop. A number that fell out of the list counts as one that can be in.
 
-`PromiseTests` holds one case for each. `RandomTests` walks random days on the real storage: save, change, undo, lost and late answers, old snapshots, a new connection, death after any write, a full phone, joins, ends, wrong receipts and drafts. A small shop in the test is the truth, and the promises are checked after every step. 60 days run with every test run, and two more that find the rarest old faults. More of them, or one of them with every step:
+`PromiseTests` holds one case for each. `RandomTests` walks random days on the real storage: save, change, undo, lost and late answers, old snapshots, a new connection, death after any write, a full phone, joins, ends, wrong receipts of six kinds, a first picture that comes late or leaves an entry out, a record that somebody else takes back, an end while an entry waits to go again, two taps on Try again, and drafts. A small shop in the test is the truth, and the promises are checked after every step. 60 days run with every test run, and three more for the rarest cases. More of them, or one of them with every step:
 
 ```
 RUNS=10000 FIRST=1 swift test --package-path apps/ios/Kit --filter RandomTests
 RUNS=1 FIRST=77 TALK=1 swift test --package-path apps/ios/Kit --filter RandomTests
 ```
 
-2026-12-31: 10,080 days on the last code, 346,692 steps, in 14 copies at once, none failed. 12,040 days and 414,699 steps on the code just before it, none failed. A seed walks the same day only as long as the test does not change. These failed first, and the app was changed:
+2026-12-31: 12,000 fresh days on the last code, 413,726 steps, in 6 copies at once, none failed. A seed walks the same day only as long as the test does not change. These failed first, and the app was changed:
 
 | Seeds | What went wrong | Now |
 |---|---|---|
@@ -66,6 +66,9 @@ RUNS=1 FIRST=77 TALK=1 swift test --package-path apps/ios/Kit --filter RandomTes
 | 89, 146, 174 | An entry that the shop had spoken about still counted as unknown | Any word of the shop settles that |
 | 2555, 2774, 3169, 2606, 5928 | A state heard by a full phone was not written down later | It is written with the next word about it |
 | 6675 | Death between two tries to undo lost the first wish | One write |
+| found in the Android app, seeds 1002228, 1009183 | A state heard by a full phone was not written down when the next picture left the entry out | It is written with the next picture, whatever that one lists |
+| found by the full tests on a busy computer | A phone that went offline, or whose person was deleting everything, just as its line opened still sent | Whether it may send is looked up when it sends |
+| the same | A state written a moment before the list was read did not show in the list | The list takes the newer one of the two |
 | 3838, 3843 | Seen once, on a busy computer, and not again: a version that was heard was missing. Two gaps in the code can do that, and each has a test of its own | Every answer leaves its version beside the entry, also one that is asked again and one that comes before the list was read |
 
 Seeds 2973, 3419, 8572 and 9310 failed only with many copies at once: the test looked before the last write was done. It now waits for that write up to two seconds, and one that never comes still fails.
@@ -73,6 +76,28 @@ Seeds 2973, 3419, 8572 and 9310 failed only with many copies at once: the test l
 A second look at the web's late faults found four more, each with a test of its own in `PromiseTests`: a slow failure of the door opened a shop that was over, two taps on undo made two jobs, "Keep mine" could be written twice, and an answer from book version 0 was still believed in a later book.
 
 Seeds 528, 4064, 4646, 5835 and 9554 were mistakes of the test's own shop.
+
+### One story, one answer
+
+`packages/contract/stories` holds 62 receipts and 38 stories that every client answers in the same way. `ReceiptTableTests` asks the form, the list, the lock screen and the disk about each receipt. `StoryTests` plays each story with the real storage, line and form, on a clock that the test moves. Both count the cases, and a word that they do not know is an error.
+
+- One story is not for the phones: they ask before they join another shop and delete the entries of the shop before, so nobody can look at such an entry later. The test proves the question and the deletion, and prints the reason.
+- One question in the story "refused for good, and then the first send arrives after all" is not asked here. The picture just before it had told the phone the same state. The test prints that too.
+- The stories found one fault: the app said "Waiting on this phone" about an entry that was already on its way, until something else happened. Now it is said at the moment it goes. When the network goes away before that, the entry waits again.
+
+These old faults were put back one at a time, and the random days failed each time: an answer from before the first picture stays, the receipt of another job, a box twice, a box too many, "goes again" counts as never sent, "waiting" counts what went out, no place taken for a try.
+
+### Five more faults of the web
+
+| The fault | In this app |
+|---|---|
+| An undo or a record heard in a gap left older pictures good, so Saved came back | It was here. The same for a saved entry that came with an older book |
+| "Undone" was forgotten when the book moved | It was not here: the highest version stays beside the entry |
+| An old "checking" stayed after a newer picture without the entry | It was here |
+| A question without an answer was never asked again | It was here |
+| "Keep mine" that went out before was dropped after a clear no | It was here. An undo is still dropped, because it has no words |
+
+Each has a test in `SameTests` that failed on the code before. After a person clears the form, the phones still ask about the entry before. That is the safer side.
 
 ## The keyboard and "Invalid frame dimension"
 

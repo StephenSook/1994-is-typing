@@ -308,6 +308,23 @@ class PromiseTest {
         assertNotEquals(Say.Saved, next.says())
     }
 
+    @Test fun `what a full phone heard is written down with the next picture, also when that one leaves the entry out or knows less`() = runTest {
+        server()
+        for (less in listOf(false, true)) {
+            val line = line()
+            val one = entry(id = if (less) "0f0e0d0c-0b0a-4900-8807-060504030201" else entry().id)
+            line.look(); settle()
+            line.post(one); settle()
+            snapshot(1, JobInSnapshot(one.id, JobKind.Add, JobState.Waiting, 1, queuePosition = 0))
+            keep.full = true
+            snapshot(2, JobInSnapshot(one.id, JobKind.Add, JobState.Typing, 2))
+            keep.full = false
+            if (less) snapshot(3, JobInSnapshot(one.id, JobKind.Add, JobState.Waiting, 1, queuePosition = 0)) else snapshot(3)
+            line.close()
+            assertEquals("knows less: $less", 2L, line().news.value.mine.first { it.id == one.id }.last?.stateVersion)
+        }
+    }
+
     // ---------- C: asked before it is sent again ----------
 
     @Test fun `after a stop in the middle of a send the phone asks first, and always under the same number`() = runTest {
@@ -485,7 +502,8 @@ class PromiseTest {
         book(1, 0)
         answers["read_job"] = { say(saved().with { copy(rev = 1) }) }
         line.read(entry().id)
-        assertEquals("the control", JobState.Saved, line.news.value.job(entry().id)?.state)
+        assertEquals("the control: the answer is known", JobState.Saved, line.news.value.answers[entry().id]?.state)
+        assertNotEquals("its receipt is from after the book that this phone knows", Say.Saved, line.says())
         answers["read_job"] = { throw OFFLINE }
         book(2, 2); settle()
         assertTrue("the book went on, and this entry can have been taken back in it", line.says() != Say.Saved)

@@ -94,7 +94,7 @@ class WayTest {
             assertEquals(key, parts.phone.ask.key)
             write(key, value)
         }
-        assertEquals(0, now.waiting)
+        assertEquals(0, now.unanswered)
         assertTrue(shop.jobs().isEmpty() && shop.asked().none { it.endsWith("/add_job") })
         tap(R.string.buttonSave)
         says(Say.Saved)
@@ -109,7 +109,7 @@ class WayTest {
         assertNull(parts.phone.shown)
         assertEquals("postcode", parts.phone.ask.key)
         assertEquals(WHO, parts.phone.draft.values["name"])
-        assertEquals(0, now.waiting)
+        assertEquals(0, now.unanswered)
         assertTrue(shop.asked().none { it.endsWith("/add_job") })
     }
 
@@ -131,7 +131,7 @@ class WayTest {
             rule.until("it arrived") { shop.jobs().size == before + 1 }
             shop.set("""{"net":"good"}""")
             says(Say.Saved)
-            rule.until("nothing waits") { now.waiting == 0 }
+            rule.until("nothing waits") { now.unanswered == 0 }
             assertEquals(net, before + 1, shop.jobs().size)
             assertEquals("$net: ${shop.asked()}", 1, shop.asked().count { it.endsWith("/add_job") })
             tap(R.string.buttonAnother)
@@ -173,8 +173,10 @@ class WayTest {
         assertFalse("no words of a customer", shade.activeNotifications.single().notification.toString().plus(shade.activeNotifications.single().notification.extras).contains("Zebulon"))
         tap(R.string.buttonDelete)
         rule.until("empty") { !onPhone(WHO) && now.mine.isEmpty() }
-        assertEquals(0, shade.activeNotifications.size)
-        assertEquals("the shop was told", 1, shop.asked().count { it.endsWith("/end_guest_session") })
+        // The words are gone first. The shop and the lock screen come a moment after them, and on a slow computer that moment is long.
+        rule.until("the shop was told") { shop.asked().any { it.endsWith("/end_guest_session") } }
+        rule.until("nothing on the lock screen") { shade.activeNotifications.isEmpty() }
+        assertEquals("told once", 1, shop.asked().count { it.endsWith("/end_guest_session") })
         assertTrue(shop.jobs().isEmpty())
     }
 
@@ -188,6 +190,8 @@ class WayTest {
         val shopId = kotlinx.serialization.json.Json.parseToJsonElement(at).jsonObject.getValue("shopId").jsonPrimitive.content
         val credential = shop.credentials().single()
         assertFalse("sealed", onPhone(credential))
+        // Saved can come over the live line before the answer to the send is written down, and below the first of the line is taken.
+        rule.until("nothing waits") { now.unanswered == 0 }
         offline(true)
         // One that waits, one that must be read back and one that was refused, as the line writes them.
         parts.db.store(shopId).run {
@@ -216,10 +220,11 @@ class WayTest {
         tap(R.string.buttonDelete)
         rule.until("empty") { !now.shop && now.mine.isEmpty() && rows("kept") == 0 }
 
+        rule.until("nothing on the lock screen") { shade.activeNotifications.isEmpty() }
         for (table in listOf("line", "failed", "used", "kept")) assertEquals(table, 0, rows(table))
         for (words in listOf(WHO, old, shopId, credential)) assertFalse(words, onPhone(words))
         assertNull("the key in the safe", shop.safe.key)
-        now.run { assertTrue(answers.isEmpty() && failed.isEmpty() && page == null && waiting == 0 && stake == Stake() && shopName == null) }
+        now.run { assertTrue(answers.isEmpty() && failed.isEmpty() && page == null && unanswered == 0 && stake == Stake() && shopName == null) }
         parts.phone.let { assertTrue(it.draft.isEmpty && it.shown == null && it.unused == null) }
         assertEquals(0, shade.activeNotifications.size)
         assertNull("the service of the lock screen", shadowOf(app).nextStartedService.takeIf { parts.following })
@@ -271,7 +276,7 @@ class WayTest {
         rule.until("the other shop") { parts.db.get("shop") != first && parts.db.get("shop") != null }
         rule.runOnUiThread { parts.line.setOnline(true) }
         open()
-        assertEquals(0, now.waiting)
+        assertEquals(0, now.unanswered)
         assertFalse(onPhone(WHO.uppercase()))
         assertTrue(shop.jobs().isEmpty())
         assertNotEquals(first, parts.db.get("shop"))
@@ -461,7 +466,7 @@ class WayTest {
         assertEquals("nothing goes before the second tap", before, now.shopId)
         tap(R.string.buttonDelete)
         open()
-        assertEquals(0, now.waiting)
+        assertEquals(0, now.unanswered)
     }
 
     @Test fun `what is half written survives the end of the app`() {

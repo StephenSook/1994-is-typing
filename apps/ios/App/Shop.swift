@@ -81,7 +81,7 @@ import UIKit
     // First the words in the form: the system may close the app at any moment from now on.
     await form.hold()
     await station.look(false)
-    guard station.waiting > 0, let sender, let outbox = station.outbox else { return }
+    guard station.unanswered > 0, let sender, let outbox = station.outbox else { return }
     var task = UIBackgroundTaskIdentifier.invalid
     task = UIApplication.shared.beginBackgroundTask {
       UIApplication.shared.endBackgroundTask(task)

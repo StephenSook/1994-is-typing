@@ -26,9 +26,11 @@ struct Dice: RandomNumberGenerator {
   var headRev = 1, eventNo = 1, over = false, nextKey = 100
   /// What it could have said at each moment before now.
   var before: [Shot] = []
-  init(_ shop: GuestShop, own: Bool) { (self.shop, self.own) = (shop, own) }
+  /// How many of the last jobs a picture has. A small one leaves some out that the phone knows.
+  let lists: Int
+  init(_ shop: GuestShop, own: Bool, lists: Int = 30) { (self.shop, self.own, self.lists) = (shop, own, lists) }
 
-  var shot: Shot { Shot(headRev: headRev, eventNo: eventNo, jobs: order.suffix(30).map { work[$0]!.job }) }
+  var shot: Shot { Shot(headRev: headRev, eventNo: eventNo, jobs: order.suffix(lists).map { work[$0]!.job }) }
   private func changed() { before.append(shot); eventNo += 1 }
 
   func take(_ job: Job) -> JobInSnapshot {
@@ -58,11 +60,12 @@ struct Dice: RandomNumberGenerator {
     work[id]!.job.receipt = receipt
   }
 
-  /// How the machine ends with a job. In the three wrong ones the book holds other words and the machine still calls it saved: the check
-  /// read something else, the machine was asked for something else, or the box is not on the receipt at all.
+  /// How the machine ends with a job. In the wrong ones the book holds other words and the machine still calls it saved: the check read
+  /// something else, the machine was asked for something else, the box is not on the receipt at all, it is there twice, a box that nobody
+  /// filled is there too, or it is the receipt of another job.
   enum End: CaseIterable {
-    case saved, refused, unsure, wrongFound, wrongAsked, missing
-    var wrong: Bool { [.wrongFound, .wrongAsked, .missing].contains(self) }
+    case saved, refused, unsure, wrongFound, wrongAsked, missing, twice, extra, otherJob
+    var wrong: Bool { ![.saved, .refused, .unsure].contains(self) }
   }
   /// The machine takes the next job and goes one step on. It returns the jobs that have a new state.
   func step(_ end: End) -> [JobInSnapshot] {
@@ -80,6 +83,8 @@ struct Dice: RandomNumberGenerator {
     }
     var end = end
     if let key = one.key, rows.first(where: { $0.key == key })?.version != one.rowVersion { end = .refused }
+    // A change says nothing about the rest of an old record, so another box beside it is no fault.
+    if end == .extra, one.key != nil { end = .twice }
     switch end {
     case .refused: set(id, .refused)
     case .unsure: set(id, .unsure)
@@ -95,9 +100,16 @@ struct Dice: RandomNumberGenerator {
         rows.append(Row(key: String(nextKey), version: 1, words: words, by: id))
         nextKey += 1
       }
-      set(id, .saved, receipt(id, one.send.sorted { $0.key < $1.key }.filter { end != .missing || $0.key != "name" }.map { key, value in
-        end == .wrongAsked ? .init(key: key, asked: words[key], shown: value, found: words[key], notSeenOnScreen: nil) : .init(key: key, asked: value, shown: words[key], found: words[key], notSeenOnScreen: nil)
-      }, hidden: end.wrong))
+      var lines: [ReceiptView.Line] = one.send.sorted { $0.key < $1.key }.filter { end != .missing || $0.key != "name" }.map { key, value in
+        // The last three look right in each box, so only the count of the boxes and the number of the job tell.
+        if [.twice, .extra, .otherJob].contains(end) { return .init(key: key, asked: value, shown: value, found: value, notSeenOnScreen: nil) }
+        return end == .wrongAsked ? .init(key: key, asked: words[key], shown: value, found: words[key], notSeenOnScreen: nil) : .init(key: key, asked: value, shown: words[key], found: words[key], notSeenOnScreen: nil)
+      }
+      if end == .twice, let name = words["name"] { lines.append(.init(key: "name", asked: name, shown: name, found: name, notSeenOnScreen: nil)) }
+      if end == .extra { lines.append(.init(key: "obs1", asked: "X", shown: "X", found: "X", notSeenOnScreen: nil)) }
+      var proof = receipt(id, lines, hidden: [.wrongFound, .wrongAsked, .missing].contains(end))
+      if end == .otherJob { proof.jobId = newNumber() }
+      set(id, .saved, proof)
     }
     return [work[id]!.job]
   }

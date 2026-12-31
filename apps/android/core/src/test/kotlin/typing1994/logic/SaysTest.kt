@@ -61,7 +61,7 @@ class SaysTest {
 
     @Test fun `the receipt line comes from this job`() = JobKind.entries.forEach { kind ->
         val row = saved.jobs.getValue(add.id)
-        val receipt = row.receipt!!.copy(kind = kind, rowsBefore = 45, rowsAfter = 46)
+        val receipt = row.receipt!!.copy(kind = kind, rowsBefore = 45, rowsAfter = if (kind == JobKind.Add) 46 else 45)
         val page = receive(base, snapshot.copy(seq = 2, headRev = receipt.rev, jobs = listOf(row.copy(kind = kind, receipt = receipt))), 1)
         assertEquals(if (kind == JobKind.Add) ReceiptLine(kind, 1, 45) else ReceiptLine(kind), says(page, add.id).line)
         val wrong = receive(base, snapshot.copy(seq = 2, headRev = receipt.rev, jobs = listOf(row.copy(kind = kind, receipt = receipt.copy(jobId = UUID.randomUUID().toString())))), 1)

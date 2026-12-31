@@ -69,6 +69,8 @@ class PhoneModel(val line: Line, val form: Form, val program: Program, private v
     /** Save was tapped on words that may be in already. Only saveTwice goes on, another tap on Save is no yes. */
     var doubt by mutableStateOf(false); private set
     private val numbers = JobNumbers(newId)
+    /** Entries whose words are being sent once more. Each takes its place before the shop is asked, so a second tap finds it taken. */
+    private val retrying = mutableSetOf<String>()
     /** True while the disk holds a draft too. */
     private var stored = false
 
@@ -198,17 +200,17 @@ class PhoneModel(val line: Line, val form: Form, val program: Program, private v
 
     /** The same words under a new number. The shop is asked first. When it knows the number, the person has to say that they want it twice. */
     fun tryAgain(entry: Mine) {
-        if (!entry.mayChange) return
+        if (!entry.mayChange || !retrying.add(entry.id)) return
         launch { l ->
             // The shop may not know this number, while the same words went out under another one too.
             if (!l.isThere(entry.id)) { if (l.news.value.mayBeIn(originOf(entry)).all { it == entry.id }) again(entry) else if (shown == entry.id) mayDouble = true }
             // The answer can have settled it. Then there is nothing to try again.
             else if (shown == entry.id && isOpen(entry.id)) mayDouble = true
-        }
+        }.invokeOnCompletion { retrying -= entry.id }
     }
     /** The person saw the warning. */
     fun typeTwice(entry: Mine) {
-        if (!mayDouble || !entry.mayChange || !isOpen(entry.id)) return
+        if (!mayDouble || !entry.mayChange || !isOpen(entry.id) || entry.id in retrying) return
         mayDouble = false
         again(entry)
     }
@@ -236,12 +238,13 @@ class PhoneModel(val line: Line, val form: Form, val program: Program, private v
             // Words that belong to no shop yet go along by themselves.
             val now = checkNotNull(leaving()) { "It cannot be counted" }.let { if (draft.shopId == null) it.copy(writing = Writing.Nothing) else it }
             if (agreed?.let(now::exceeds) ?: !now.isNone) { wouldLose = now; return@launch }
-            val takes = taking && draft.row == null
-            if (takes && !draft.isEmpty && !hold()) return@launch
+            // An empty form takes nothing along. The disk can still have words that a full phone could not clear.
+            val takes = taking && draft.row == null && !draft.isEmpty
+            if (takes && !hold()) return@launch
             try { l.openAnother(now.stake, takes) } catch (e: WouldLose) { wouldLose = Leaving(e.stake, writing); return@launch }
             // The change of shop wrote the draft too, in the same step.
             shown = null
-            if (takes && !draft.isEmpty) draft = draft.copy(shopId = l.shopId, replaces = null) else { stored = false; fresh() }
+            if (takes) draft = draft.copy(shopId = l.shopId, replaces = null) else { stored = false; fresh() }
         }
     }
 

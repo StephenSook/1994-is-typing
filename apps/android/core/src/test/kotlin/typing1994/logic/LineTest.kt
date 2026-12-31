@@ -97,7 +97,7 @@ class LineTest {
         assertEquals(entry().id to "name", line.news.value.box)
         wire.say((Recorded.event("job-saved") as JobSaid).copy(seq = 4))
         assertEquals(Say.Saved, line.news.value.said(entry().id).status.say)
-        assertEquals(0, line.news.value.waiting)
+        assertEquals(0, line.news.value.unanswered)
     }
 
     @Test fun `written without a network, sent once when it comes, with the same number after a restart`() = runTest {
@@ -113,7 +113,7 @@ class LineTest {
         second.look()
         runCurrent()
         assertEquals(listOf(entry().id), sentIds())
-        assertEquals(0, second.news.value.waiting)
+        assertEquals(0, second.news.value.unanswered)
     }
 
     @Test fun `one entry is never counted as two on its way into the line`() = runTest {
@@ -149,7 +149,7 @@ class LineTest {
         val line = line()
         session().keep(entry())
         assertFalse(line.sendWaiting())
-        assertEquals(1, line.news.value.waiting)
+        assertEquals(1, line.news.value.unanswered)
     }
 
     @Test fun `a full phone does not promise to keep it`() = runTest {
@@ -181,7 +181,7 @@ class LineTest {
         assertEquals(1, asked.count { it.first == "open_guest_shop" })
         assertTrue("an entry of shop A never goes to shop B", sentIds().isEmpty())
         assertNothingOfA()
-        assertEquals(0, line.news.value.waiting)
+        assertEquals(0, line.news.value.unanswered)
     }
 
     /** Shop B, as the server gives it for an invitation or as the next guest shop. */
@@ -205,7 +205,7 @@ class LineTest {
         assertTrue(asked.isEmpty())
         assertEquals(Link.Ended, second.news.value.link)
         assertEquals(Stake(unknown = 1), second.news.value.stake)
-        assertEquals(1, second.news.value.waiting)
+        assertEquals(1, second.news.value.unanswered)
         second.openAnother(Stake(unknown = 1), takesDraft = false); runCurrent()
         assertTrue(sentIds().isEmpty())
         assertNothingOfA()
@@ -226,7 +226,7 @@ class LineTest {
         assertTrue(sentIds().isEmpty())
         assertNothingOfA()
         assertEquals(shopB.shopId, session().shop()?.shopId)
-        assertEquals(0, line.news.value.waiting)
+        assertEquals(0, line.news.value.unanswered)
     }
 
     @Test fun `a joined shop is named as one, also after a restart, and one's own is not`() = runTest {
@@ -275,7 +275,7 @@ class LineTest {
             advanceTimeBy(120_000); runCurrent()
             assertTrue("$before ${keep.all}", keep.all.isEmpty())
             assertTrue(lines.values.all { it.count() == 0 } && shopB.shopId !in lines)
-            line.news.value.let { assertTrue(!it.shop && it.mine.isEmpty() && it.waiting == 0 && it.link == Link.Resting) }
+            line.news.value.let { assertTrue(!it.shop && it.mine.isEmpty() && it.unanswered == 0 && it.link == Link.Resting) }
             assertTrue("the key that nobody needs is given back", asked.any { it.first == "end_guest_session" && shopB.guestCredential in it.second!! })
             line.close(); held = null; hold = null
         }
@@ -456,7 +456,7 @@ class LineTest {
             advanceTimeBy(120_000); runCurrent()
             assertEquals("$name $checking", listOf(0, 0), listOf(store.count(), store.failed().size))
             assertTrue("$name $checking ${keep.all}", keep.all.isEmpty())
-            line.news.value.let { assertTrue(it.answers.isEmpty() && it.failed.isEmpty() && it.mine.isEmpty() && it.waiting == 0 && it.page == null) }
+            line.news.value.let { assertTrue(it.answers.isEmpty() && it.failed.isEmpty() && it.mine.isEmpty() && it.unanswered == 0 && it.page == null) }
             hold = null; held = null
         }
     }
@@ -488,7 +488,7 @@ class LineTest {
         runCurrent()
         assertEquals(listOf(whole.id), sentIds())
         assertTrue(session().waiting().isEmpty())
-        assertEquals(0, next.news.value.waiting)
+        assertEquals(0, next.news.value.unanswered)
         assertEquals(Say.Dropped, next.news.value.said(bare.id).status.say)
         assertEquals("its words are still here", bare.send, next.news.value.mine.first { it.id == bare.id }.send)
     }

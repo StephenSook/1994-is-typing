@@ -230,7 +230,7 @@ final class MainPath: ShopCase {
     server.down = true
     customer("Secondname")
     app.buttons["Save"].firstMatch.tap()
-    _ = see("answer-waiting_on_phone")
+    noAnswer()
     // It went out once, so the system first asks about its number. The file of that send is named after it.
     XCUIDevice.shared.press(.home)
     func sending() -> [String] { homes().flatMap { (try? FileManager.default.contentsOfDirectory(atPath: $0.appending(path: "Library/Application Support/shop/sending").path)) ?? [] } }
@@ -341,6 +341,12 @@ final class MainPath: ShopCase {
     XCTAssertEqual(see("box-address").value as? String, "7891000100103")
   }
 
+  /// The line to the server broke. The entry went out, so it does not wait on this phone, and nobody knows yet whether it arrived.
+  private func noAnswer() {
+    _ = see("answer-unsure")
+    XCTAssertTrue(app.staticTexts["Sent, no answer yet"].exists)
+  }
+
   /// The person saves without a way to the server and leaves. The system sends it when the server is back, while the app sleeps.
   func test_an_entry_goes_out_while_the_app_is_away() {
     launch(language: "en")
@@ -349,7 +355,7 @@ final class MainPath: ShopCase {
     server.down = true
     customer("Away")
     app.buttons["Save"].firstMatch.tap()
-    _ = see("answer-waiting_on_phone")
+    noAnswer()
     XCUIDevice.shared.press(.home)
     Thread.sleep(forTimeInterval: 11)
     XCTAssertTrue(server.jobs.isEmpty)

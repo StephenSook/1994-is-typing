@@ -58,6 +58,26 @@ class OutboxTest {
         assertEquals(0, second.count())
     }
 
+    /** Its mark on the disk is told to the screen first, and that takes a moment too. */
+    @Test fun `nothing goes out when the line stops just before the send`() = runTest {
+        for (closed in listOf(false, true)) {
+            sent.clear()
+            val lines = MemoryLines()
+            var stop: (() -> Unit)? = null
+            lateinit var box: Outbox
+            box = Outbox(
+                Delivery(shopId, { sent += it; answer }, { _, _ -> throw OFFLINE }), lines, backgroundScope, false, StandardTestDispatcher(testScheduler),
+                { _, _ -> stop?.takeIf { lines.steps()[job.id] == Step.Sent }?.invoke() },
+            )
+            box.enqueue(job)
+            stop = { stop = null; if (closed) box.close() else backgroundScope.launch(kotlinx.coroutines.Dispatchers.Unconfined) { box.setOnline(false) } }
+            box.setOnline(true)
+            assertEquals("the control: it was stopped", null, stop)
+            assertTrue("closed $closed", sent.isEmpty())
+            assertEquals("it never went out, and that stands on the disk, closed $closed", Step.New, lines.steps()[job.id])
+        }
+    }
+
     @Test fun `one attempt at a time, in order, including concurrent taps`() = runTest {
         val line = line()
         listOf(job, job, next).map { launch { line.enqueue(it) } }.forEach { it.join() }

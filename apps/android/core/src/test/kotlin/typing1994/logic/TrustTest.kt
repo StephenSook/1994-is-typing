@@ -122,7 +122,7 @@ class TrustTest {
             settle()
             assertTrue("$name: ${at.given}", at.given.isEmpty())
             assertTrue(name, phone.session.waiting().isEmpty() && phone.session.mine().isEmpty())
-            assertEquals(0, phone.now.waiting)
+            assertEquals(0, phone.now.unanswered)
             phone.kill()
         }
     }
@@ -214,7 +214,7 @@ class TrustTest {
         settle(5000)
         assertEquals("one send, then only questions", 1, at.given.size)
         assertEquals(Say.Saved, phone.says(entry().id))
-        assertEquals(0, phone.now.waiting)
+        assertEquals(0, phone.now.unanswered)
         phone.kill()
     }
 
@@ -364,7 +364,7 @@ class TrustTest {
             // Long enough to ask the shop about it first, and then to send it.
             next.line.look(); settle(5000)
             assertEquals("write $n", listOf(entry().id), next.now.mine.map { it.id })
-            assertEquals("write $n", 0, next.now.waiting)
+            assertEquals("write $n", 0, next.now.unanswered)
             assertEquals("write $n: always the same words", 1, (stop.given + later.given).map { it.second }.distinct().size)
             assertEquals("write $n: one job", setOf(entry().id), later.jobs.keys)
             next.kill()
