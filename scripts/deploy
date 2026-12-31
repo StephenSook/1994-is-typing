@@ -9,7 +9,7 @@ import argparse, gzip, zlib, os, pathlib, re, shutil, subprocess, sys, time, url
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 DIST = ROOT / "apps" / "web" / "dist"
-ENCODINGS = ["identity", "gzip"]
+ENCODINGS = ["identity", "gzip", "gzip, deflate, br, zstd"]  # the last one is what a browser asks for: the edge keeps a copy of its own for it
 
 
 def run(*cmd, env=None):
@@ -30,12 +30,18 @@ def get(url, encoding="identity"):
 
 
 def text(kind, body):
+    """The page as text, or None. A form that this computer cannot open counts as unreadable, not as good."""
     try:
         if kind.lower() == "gzip":
             return gzip.decompress(body).decode()
+        if kind.lower() in ("br", "zstd"):
+            tool = {"br": "brotli", "zstd": "zstd"}[kind.lower()]
+            return subprocess.run([tool, "-d", "-c"], input=body, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=True, timeout=20).stdout.decode()
         if kind.lower() in ("", "identity"):
             return body.decode()
-    except (OSError, EOFError, UnicodeError, zlib.error):
+    except FileNotFoundError as e:
+        sys.exit(f"install {e.filename} to read the copy that browsers get (brew install brotli zstd)")
+    except (OSError, EOFError, UnicodeError, zlib.error, subprocess.SubprocessError):
         return None
     return None
 
@@ -66,13 +72,21 @@ def check(url, commit):
 
 
 def main():
-    a = argparse.ArgumentParser()
-    a.add_argument("--env", default="preview"); a.add_argument("--yes-production", action="store_true"); a.add_argument("--check"); a.add_argument("--commit")
+    # A shortened word must not count as a yes, so no abbreviations.
+    a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter, allow_abbrev=False)
+    a.add_argument("--env", choices=["preview", "production"]); a.add_argument("--yes-production", action="store_true"); a.add_argument("--check"); a.add_argument("--commit")
     o = a.parse_args()
-    if o.commit is not None and not o.check:
+    if o.check is None and o.commit is not None:
         a.error("--commit requires --check")
+    if o.check is not None and (o.env or o.yes_production):
+        a.error("--check only looks. It takes no --env and no --yes-production")
+    if o.check is not None and not re.match(r"https?://[^/\s]+", o.check):
+        a.error("--check needs a whole address")
+    if o.yes_production and o.env != "production":
+        a.error("--yes-production goes with --env production")
+    o.env = o.env or "preview"
     commit = run("git", "rev-parse", "--short=12", "--verify", "--end-of-options", (o.commit if o.commit is not None else "HEAD") + "^{commit}").strip()
-    if not o.check:
+    if o.check is None:
         if o.env == "production" and not o.yes_production:
             sys.exit("production needs --yes-production, and a person's yes")
         if run("git", "status", "--porcelain").strip():
@@ -95,4 +109,5 @@ def main():
     sys.exit("NOT OK")
 
 
-main()
+if __name__ == "__main__":
+    main()
