@@ -121,6 +121,7 @@ export function receive(page: Page, e: LiveEvent, now: number): Page {
     case 'keyboard': return { ...next, keyboard: e };
     case 'line': return { ...next, paused: e.paused, lineReason: e.reason };
     case 'record': return { ...next, headRev: Math.max(page.headRev, e.rev) };
-    case 'bytes': return next;
+    case 'bytes':
+    case 'here': return next;
   }
 }
