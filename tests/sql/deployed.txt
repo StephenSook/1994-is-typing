@@ -1,0 +1,1 @@
+# sha256 and name of each migration that a database on AWS has applied. Written by tests/sql/run.sh --deployed

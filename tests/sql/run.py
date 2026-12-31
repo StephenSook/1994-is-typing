@@ -4,17 +4,20 @@
   tests/sql/run.sh               everything
   tests/sql/run.sh claim publish only the case files whose name holds one of these words
   tests/sql/run.sh --all-names   also fails while a test that docs/plan/TASKS.md names is missing
+  tests/sql/run.sh --deployed    after a deploy: writes down what is applied now, so that nobody can edit it any more
   tests/sql/run.sh --bend        breaks one rule after the other, and fails when no test notices. See bend.py
 
 It starts its own PostgreSQL in a temporary folder, without a network port, and never touches one that runs already.
 The migrations run as a plain owner and not as a superuser, because that is how Amplify runs them.
 """
-import concurrent.futures as cf, json, os, pathlib, re, shutil, subprocess, sys, tempfile
+import concurrent.futures as cf, hashlib, json, os, pathlib, re, shutil, subprocess, sys, tempfile
+
+import races
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 OWNER, BASE = "amplify_admin", "base"
-FOLDER = pathlib.Path(os.environ.get("BENT_MIGRATIONS", ROOT / "migrations"))
+FOLDER = ROOT / "migrations"
 NAME = re.compile(r"^\d{14}_[a-z0-9_]+\.sql$")
 
 
@@ -68,6 +71,13 @@ def migrations():
     stamps = [f.name[:14] for f in files]
     if len(set(stamps)) != len(stamps):
         sys.exit("two migrations have the same time in their name")
+    # What a database has applied may never change, and a new file has to sort after it. Amplify refuses the deploy otherwise.
+    done = [x.split() for x in (HERE / "deployed.txt").read_text(encoding="utf-8").splitlines() if x and not x.startswith("#")]
+    for sha, name in done:
+        if not (FOLDER / name).exists() or hashlib.sha256((FOLDER / name).read_bytes()).hexdigest() != sha:
+            sys.exit(f"{name} is deployed already and has changed since. Take that back and write a new migration")
+    if [f.name for f in files[:len(done)]] != [name for _, name in done]:
+        sys.exit("a new migration sorts before one that is deployed. Give it a later time")
     without = [f.name for f in files if not (HERE / "down" / f.name).exists()]
     extra = {f.name for f in (HERE / "down").glob("*.sql")} - {f.name for f in files}
     if without or extra:
@@ -81,8 +91,6 @@ def up_down_up(pg, files):
     for f in files:
         pg.sql(BASE, "-1", "-f", f, user=OWNER)
         shapes.append(pg.shape(BASE))
-    if "BENT_MIGRATIONS" in os.environ:
-        return
     for n, f in reversed(list(enumerate(files))):
         pg.sql(BASE, "-1", "-f", HERE / "down" / f.name, user=OWNER)
         if pg.shape(BASE) != shapes[n]:
@@ -106,9 +114,23 @@ def fixtures():
                      for k, f in {"manifest": "manifest.json", "form": "form.json", "map": "map.json"}.items())
 
 
-def case(pg, f):
-    db = "case_" + f.stem
-    pg.run("createdb", "-U", "postgres", "-T", BASE, db)
+def platform(pg, db):
+    """An empty database with what Amplify brings."""
+    pg.sql("postgres", "-f", HERE / "platform.sql")
+    pg.run("createdb", "-U", "postgres", "-O", OWNER, db)
+    pg.sql(db, "-f", HERE / "platform_db.sql")
+
+
+def tools(pg, db):
+    pg.sql(db, "-f", HERE / "helpers.sql")
+    pg.sql(db, "-1", "-f", "-", stdin=fixtures())
+
+
+def case(pg, f, db=None):
+    """One file of tests. pgTAP takes back what each test did, so a file may also run in a database that others use."""
+    if not db:
+        db = "case_" + f.stem
+        pg.run("createdb", "-U", "postgres", "-T", BASE, db)
     r = subprocess.run([pg.bin / "psql", "-X", "-q", "-A", "-t", "-v", "ON_ERROR_STOP=1", "-U", "postgres", "-d", db, "-f", f,
                         "-c", "select * from tap.runtests('cases'::name, '.')"], env=pg.env, capture_output=True, text=True)
     lines = r.stdout.split("\n")
@@ -129,18 +151,23 @@ def named_in_plan():
 def main():
     if "--bend" in sys.argv:
         os.execv(sys.executable, [sys.executable, "-B", str(HERE / "bend.py"), *[a for a in sys.argv[1:] if a != "--bend"]])
+    if "--deployed" in sys.argv:
+        head = "# sha256 and name of each migration that a database on AWS has applied. Written by tests/sql/run.sh --deployed\n"
+        (HERE / "deployed.txt").write_text(head + "".join(f"{hashlib.sha256(f.read_bytes()).hexdigest()} {f.name}\n" for f in migrations()), encoding="utf-8")
+        return
     words = [a for a in sys.argv[1:] if not a.startswith("--")]
     files, cases = migrations(), sorted((HERE / "cases").glob("*.sql"))
     cases = [c for c in cases if not words or any(w in c.stem for w in words)]
     with Server() as pg:
-        pg.sql("postgres", "-f", HERE / "platform.sql")
-        pg.run("createdb", "-U", "postgres", "-O", OWNER, BASE)
-        pg.sql(BASE, "-f", HERE / "platform_db.sql")
+        platform(pg, BASE)
         up_down_up(pg, files)
-        pg.sql(BASE, "-c", "create schema tap", "-c", "create extension pgtap schema tap", "-f", HERE / "helpers.sql")
-        pg.sql(BASE, "-1", "-f", "-", stdin=fixtures())
+        pg.sql(BASE, "-c", "create schema tap", "-c", "create extension pgtap schema tap")
+        tools(pg, BASE)
         with cf.ThreadPoolExecutor(4) as pool:
             results = list(pool.map(lambda f: case(pg, f), cases))
+        # After the others, because they are about time.
+        if not words or any(w in "races" for w in words):
+            results.append(races.run(pg))
     done, bad = {}, 0
     for name, names, ok, why in results:
         print(f"{'ok ' if ok else 'BAD'} {name:<24} {sum(names.values())} of {len(names)}")
@@ -156,4 +183,5 @@ def main():
     sys.exit(1 if bad or not results or ("--all-names" in sys.argv and missing) else 0)
 
 
-main()
+if __name__ == "__main__":
+    main()

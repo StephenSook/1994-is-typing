@@ -9,7 +9,7 @@ where m.user_id = (select auth.uid()) and s.kind = 'shop' => where s.kind = 'sho
 if coalesce(nullif(current_setting('request.method', true), ''), 'POST') <> 'POST' then => if false then
 # an entry
 if found and j.body_hash <> asked_before.body_hash then => if false then
-if j.id is not null then => if false then
+select * into j from private.jobs t where t.shop_id = shop and t.id = job; => select * into j from private.jobs t where false;
 or v_kind is null or v_kind not in ('add', 'edit') or job - v_known <> '{}' => or v_kind is null or job - v_known <> '{}'
 or job ->> 'place' is distinct from 'cloud' => (nothing)
 if s.write_place <> 'cloud' or job ->> 'placeVersion' <> s.place_version::text then => if s.write_place <> 'cloud' then
@@ -22,7 +22,7 @@ elsif whole and not f.is_key and => elsif false and
 if d.job_id is not null then => if false then
 if d.version::text is distinct from job #>> '{draft,version}' then => if false then
 insert into private.wakes (shop_id, job_id) values (shop.id, j.id); => (nothing)
-if j.kind = 'edit' and not private.still_the_same(shop.id, j.form_id, request -> 'editsRow') then => if false then
+v_way := private.in_the_way(shop, j); => v_way := null;
 and r.row_version::text = row_seen ->> 'rowVersion' and r.hash = row_seen ->> 'seenHash') => and r.hash = row_seen ->> 'seenHash')
 where f.is_key and job -> 'values' ? f.key) then => where false) then
 cross join lateral (select private.only_keys(r."values" || coalesce(p."values", '{}'), => cross join lateral (select (r."values" || coalesce(p."values", '{}') || jsonb_build_object('n', 1)) as vals, (
@@ -41,7 +41,7 @@ and c.key_hash = private.secret_hash(only_caller.key)) then => ) then
 where c.name = only_caller.name and => where
 if s.ends_at is null or s.ends_at > clock_timestamp() then => if true then
 # the line
-if j.attempt < (select t.tries_in_all from private.settings t) then => if true then
+if j.attempt >= (select t.tries_in_all from private.settings t) then => if false then
 and t.parent_rev = s.head_rev => and false
 if s.paused_reason is not null then => if false then
 where t.shop_id = s.id and t.state = 'waiting' order by t.seq loop => where t.shop_id = s.id and t.state = 'waiting' order by t.id loop
@@ -68,3 +68,40 @@ c ->> 'file' = v_map ->> 'file' and => (nothing)
 or v_row -> 'values' ->> a.key is distinct from a.value => (nothing)
 or p -> 'foundBytes' ->> a.key is distinct from p -> 'askedBytes' ->> a.key => (nothing)
 perform private.keep_copy(s.id, s.head_rev); => (nothing)
+# desk
+elsif j.kind = 'desk' and here is not null and not j.request ->> 'sessionId' = any (here) then => elsif false then
+b.job_id = j.id and b.fence = s.fence and b.given_back_at is null and b.until > clock_timestamp()) => b.job_id = j.id and b.fence = s.fence and b.given_back_at is null)
+b.job_id = j.id and b.fence = s.fence and b.given_back_at is null and b.until > clock_timestamp()) => b.job_id = j.id and b.given_back_at is null and b.until > clock_timestamp())
+where b.shop_id = s.id and b.lease = renew_keyboard.lease returning => where b.shop_id = s.id returning
+b.given_back_at is not null and b.given_back_at <= b.until => true
+and b.holder_session = j.request ->> 'sessionId') then 'no_keyboard' => ) then 'no_keyboard'
+if not private.sees_all(s.program_id, who.role) then => if false then
+elsif j.kind = 'desk' and not private.lease_lives(s, j) then => elsif false then
+# keep mine and undo
+if o.kind <> 'edit' or o.state <> 'conflict' then => if false then
+if who.role = 'staff' and j.made_by is distinct from who.user_id then => if false then
+if o.id is null or o.kind <> 'add' then => if o.id is null then
+elsif o.state <> 'saved' then => elsif false then
+where x.shop_id = s.id and x.state = 'saved' and x.kind in ('edit', 'desk', 'import') => where x.shop_id = s.id and x.kind in ('edit', 'desk', 'import')
+and r ->> 'formId' = o.form_id and r ->> 'key' = o.receipt ->> 'fileRowKey') then => and false) then
+if preview_undo.expected_head is distinct from s.head_rev then => if false then
+if not found or p.state <> 'ready' or p.seen_at is null or p.ends_at <= clock_timestamp() then => if not found or p.state <> 'ready' or p.ends_at <= clock_timestamp() then
+if not found or p.state <> 'ready' or p.seen_at is null or p.ends_at <= clock_timestamp() then => if not found or p.state <> 'ready' or p.seen_at is null then
+and p.target_job_id = o.id and p.sha = k.sha) then => and p.target_job_id = o.id) then
+jsonb_array_length(v_gone) <> 1 => false
+or v_gone #>> '{0,key}' is distinct from o.receipt ->> 'fileRowKey' => (nothing)
+perform private.leave_book(s.id, (j.request ->> 'targetJobId')::uuid, new_rev); => (nothing)
+where p.shop_id = s.id and p.state = 'asked' and p.expected_head = s.head_rev => where p.shop_id = s.id and p.expected_head = s.head_rev
+# restore
+elsif j.kind in ('undo', 'restore', 'import') and j.request ->> 'expectedHead' is distinct from s.head_rev::text then => elsif false then
+and c.rev = restore_copy.rev and c.rev < s.head_rev) then => and c.rev = restore_copy.rev) then
+select case when k.proof -> 'sameAsRev' is distinct from j.request -> 'targetRev' then 'other_copy' => select case when false then 'other_copy'
+and c.rev::text = j.request ->> 'targetRev' and c.sha = k.sha) then => and c.rev::text = j.request ->> 'targetRev') then
+and (t."values" || coalesce(p."values", '{}')) is distinct from (c."values" || c.private_values) loop => loop
+where t.shop_id = s.id and t.state = 'undone' order by t.seq loop => where t.shop_id = s.id and false order by t.seq loop
+c."values" || c.private_values as vals => c."values" as vals
+v_version integer := 1 + coalesce( => v_version integer := 1 + 0 * coalesce(
+# calls at the same moment
+@races select * into s from private.shops t where t.id = shop for update; => select * into s from private.shops t where t.id = shop;
+@races select * into s from private.shops t where t.id = reserve_machine.shop_id for update; => select * into s from private.shops t where t.id = reserve_machine.shop_id;
+@races perform pg_advisory_xact_lock(1994, 1); => (nothing)
