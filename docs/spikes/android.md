@@ -101,6 +101,14 @@ Both apps keep the same seven, and both hold them in the same way.
 | F | Three numbers: never left the phone, went out and unknown, refused. All three hold the shop, and a count that fails stops the deletion. | `Session.stake` |
 | G | A digit of any script becomes the right digit or is refused. | `latinDigits` |
 
+Words that go out again are asked about too, the same way as in
+`apps/web/src/app/twice.ts`. Each entry knows the first entry with its words and
+every number they got since. The new number is written beside all of them in the
+write that keeps the new entry, so before it goes out. When one of these numbers
+can be in a book, Save sends nothing and asks. Only "Save it again" is a yes, a
+second tap on Save is not. This holds after a restart and in the next shop. A
+number that fell out of the list counts as one that can be in.
+
 `PromiseTest` holds one case for each. `RandomTest` walks random days on the
 real file: save, change, undo, lost and late answers, old snapshots, a new
 connection, death after any write, a full phone, joins, ends, wrong receipts and
@@ -113,7 +121,8 @@ RUNS=12000 FIRST=1 ./gradlew :app:testDebugUnitTest --tests '*RandomTest' --reru
 RUNS=1 FIRST=61 TALK=1 ./gradlew :app:testDebugUnitTest --tests '*RandomTest' --rerun
 ```
 
-2026-12-31: 12,000 days, 413,491 steps, none failed.
+2026-12-31: 10,000 days on the last code, 344,793 steps, none failed. 20,000 days
+and 689,398 steps on the code just before it, none failed.
 A seed walks the same day only as long as the test does not change. These failed
 first, and the app was changed:
 
@@ -124,7 +133,13 @@ first, and the app was changed:
 | 10669 | Death between two tries to undo lost the first wish | One write |
 | 11649 | Words that only the form of a full phone held did not stop a new shop | They hold the shop like a stored draft |
 
-Seeds 36, 2540, 4512 and 5324 were mistakes of the test's own shop.
+Seeds 36, 2540, 4512, 5324, 31399, 36597, 1030 and 11183 were mistakes of the
+test's own shop.
+
+A second look at the web's late faults found four more, each with a test of its
+own in `PromiseTest`: a slow failure of the door opened a shop that was over, two
+taps on undo made two jobs, "Keep mine" could be written twice, and an answer
+from book version 0 was still believed in a later book.
 
 ## What was tried
 
