@@ -69,7 +69,7 @@ def check_programs(root):
         man = d / "manifest.json"
         if not man.is_file():
             continue
-        fixed = json.loads(man.read_text(encoding="utf-8")).get("fixed_files", {})
+        fixed = json.loads(man.read_text(encoding="utf-8")).get("fixedFiles", {})
         if not fixed:
             out.append(f"program: programs/{d.name}/manifest.json lists no fixed files")
         for name, want in fixed.items():
@@ -114,7 +114,7 @@ def selftest():
         (d / "files").mkdir(parents=True)
         (d / "files" / "A.EXE").write_bytes(b"one")
         (d / "LICENSE").write_text("x"); (d / "SOURCE.md").write_text("x")
-        man = {"fixed_files": {"A.EXE": hashlib.sha256(b"one").hexdigest()}}
+        man = {"fixedFiles": {"A.EXE": hashlib.sha256(b"one").hexdigest()}}
         (d / "manifest.json").write_text(json.dumps(man))
         green = not check_programs(pathlib.Path(t))[0]
         (d / "files" / "A.EXE").write_bytes(b"two")
