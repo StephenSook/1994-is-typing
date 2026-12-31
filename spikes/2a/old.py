@@ -85,10 +85,12 @@ def scan_of(ch, way="scan_code"):
 class Old:
     running = []  # so a test that breaks can never leave an emulator behind that answers for the next one
 
-    def __init__(self, folder, start, letters=437, conf=None, work="/tmp/c", log="/tmp/dosbox.log", keep=False, lock=True):
+    def __init__(self, folder, start, letters=437, conf=None, work="/tmp/c", log="/tmp/dosbox.log", keep=False, lock=True, helper=None):
         """Copy `folder` to a new place, start the emulator on the copy and run `start`.
 
         `lock` is only ever False in the test that shows what the lock does.
+        `helper` is the folder with our own PRNCATCH.COM. It goes on drive X, read-only (the emulator uses Y and Z itself), so the shop's folder
+        holds nothing of ours.
         """
         self.work, self.letters = work, table(letters)
         try:
@@ -108,7 +110,9 @@ class Old:
             args += ["--set", f"{k}={v}"]
         # After the one mount, and before any old program runs: no more mounts and no config changes.
         locked = ["config -securemode"] if lock else []
-        for line in [f"mount c {work}", "c:", *locked, *start]:
+        ours = [f"mount x {helper} -ro"] if helper else []
+        catch = ["x:\\prncatch"] if helper else []
+        for line in [f"mount c {work}", *ours, "c:", *locked, *catch, *start]:
             args += ["-c", line]
         env = {**os.environ, "SDL_VIDEODRIVER": os.environ.get("SDL_VIDEODRIVER", "dummy")}
         self.log = log
