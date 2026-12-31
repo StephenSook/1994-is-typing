@@ -256,6 +256,7 @@ fn a_number_in_bytes_does_not_shorten_its_box() {
     assert_eq!(finder::learn::map::limit(7, "i32-le", 4), 7);
     assert_eq!(finder::learn::map::limit(7, "digits", 5), 5);
     assert_eq!(finder::learn::map::limit(30, "C", 20), 20);
+    assert_eq!(finder::learn::map::limit(30, "text-len", 21), 20, "the first byte is the length");
 }
 
 /// 0: a letter was refused. 1: the program stayed in the box. 2: nothing was saved. 3: our check found something else.

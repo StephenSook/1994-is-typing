@@ -309,12 +309,17 @@ fn proof(now: &Frame, table: &Table, around: &Around, form: &Form, t: &Text) -> 
 /// Lines with a key in front, like "2. Delete" or "D) Delete", outside the line of the place. "2. Street" with a box behind its words
 /// belongs to a form with numbers: a box that is empty, or one that we came through. A lit key or a lit line is no box.
 fn menu_lines(now: &Frame, table: &Table, form: &Form, (row, c, _): At) -> usize {
+    // A value right behind its name would be a part of the words.
+    let mut bare = now.clone();
+    for b in form.had.iter().filter(|b| b.0 < now.rows && b.1 + b.2 <= COLS) {
+        bare.cells[b.0 * COLS + b.1..b.0 * COLS + b.1 + b.2].fill(b' ');
+    }
     let lit = now.colours[row * COLS + c];
     let filled = |b: At| has(now, table, b, |p| p.is_alphanumeric() && p != '0');
-    let of_form = |r: usize, end: usize| now.box_behind(table, r, end, lit).is_some_and(|b| form.had.contains(&b) || !filled(b));
+    let of_form = |r: usize, end: usize| bare.box_behind(table, r, end, lit).is_some_and(|b| form.had.contains(&b) || !filled(b));
     (0..now.rows)
         .filter(|r| *r != row)
-        .flat_map(|r| now.keyed_words(table, r).into_iter().map(move |e| (r, e)))
+        .flat_map(|r| bare.keyed_words(table, r).into_iter().map(move |e| (r, e)))
         .filter(|(r, e)| !of_form(*r, *e))
         .count()
 }

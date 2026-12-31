@@ -150,11 +150,6 @@ pub fn saved(map: &FormMap, before: &Files, after: &Files, asked: &Vals, reopene
         let column = row.bytes.get(&b.column).cloned().unwrap_or_default();
         let kind = new.columns.iter().find(|c| c.name == b.column).map_or("", |c| c.kind.as_str());
         let ways = bytes_for(b, kind, &letters, &want);
-        // The first byte of a Turbo Pascal text says how many letters follow. The rest of the column is checked by the checker.
-        let column = match (kind, u8::from_str_radix(column.get(..2).unwrap_or("0"), 16)) {
-            ("text-len", Ok(n)) => column.get(2..2 + 2 * usize::from(n)).unwrap_or_default().to_owned(),
-            _ => column,
-        };
         bytes.insert(
             b.key.clone(),
             ways.iter().find(|w| trimmed(&column) == **w || column == **w).or(ways.first()).cloned().unwrap_or_default(),

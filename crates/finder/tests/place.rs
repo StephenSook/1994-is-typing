@@ -361,6 +361,7 @@ fn numbers_dates_and_sums_run_along() {
     assert_eq!(step("  /  /  ", "05", "05/  /  ", ("", "")), Ok(()));
     assert!(step("    0.00", "1", "    1.00", ("Total    0.00", "Delete   0.00")).is_err());
     assert!(step("    0.00", "1", "    1.00", ("Total", "Total   1 2 3")).is_err(), "no number stood there");
+    assert!(step("    0.00", "1", "    1.00", ("Part A1", "Part 51")).is_err(), "a letter is no part of a number");
 }
 
 #[test]
@@ -429,6 +430,32 @@ fn a_filled_box_behind_keyed_words_counts_only_when_we_came_through_it() {
     };
     assert!(unknown(go(&[])));
     assert_eq!(go(&[(4, 16, 12), (5, 16, 12)]), Ok(()));
+}
+
+#[test]
+fn a_label_with_points_and_a_filled_box_right_behind_it_is_no_key() {
+    let lines = [(4, 5, "T.E.L.: 555-0144"), (5, 5, "Z.I.P.: 50173"), (7, 5, "Town")];
+    let f = at(light(screen(&lines), &[(4, 13, 9), (5, 13, 9)]), (7, 13, 9));
+    let form = Form { way: vec![], opened: vec![f.clone()], had: vec![(4, 13, 9), (5, 13, 9)], wrote: false };
+    assert_eq!(typed(&f, &form, &text((7, 13, 9))), Ok(()));
+}
+
+#[test]
+fn a_question_of_the_form_gets_no_enter_either() {
+    let f = at(at(screen(&[(9, 5, "Active? (Y/N)"), (11, 5, "Town")]), (11, 30, 9)), (9, 30, 1));
+    let around = Around { before: Some(f.clone()), ..Around::default() };
+    let got = may(&f, &table(), &Press::Key("Enter".into()), &around, &seen(&[], from_ref(&f), 0, false), Some(&text((9, 30, 1))));
+    assert!(got.is_err());
+}
+
+#[test]
+fn a_question_stops_the_later_letters_too() {
+    let words = [(9, 5, "Name"), (20, 5, "Delete all? (Y/N)")];
+    let before = at(screen(&words), (9, 16, 8));
+    let mut now = cursor(at(screen(&words), (9, 16, 8)), 9, 17);
+    now.cells[9 * 80 + 16] = b'S';
+    let t = Text { typed: Some((before.clone(), "S".into())), ..text((9, 16, 8)) };
+    assert!(matches!(typed(&now, &seen(&[], from_ref(&before), 0, false), &t), Err(No::Danger(_))));
 }
 
 #[test]
