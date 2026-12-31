@@ -13,7 +13,7 @@ export function ByteStrip({ bytes, table }: { bytes?: FileBytes; table: string }
   const letter = (pair: string) => letterOf(table, parseInt(pair, 16));
   const [before, after] = [t('bytesChanged', { file: bytes.file }), all.map(letter).join('')];
   return (
-    <figure className="bytes" aria-label={`${before}: ${after}`} dir="ltr">
+    <figure className="bytes" aria-label={`${before}: ${after} (${all.join(' ')})`} dir="ltr">
       <figcaption>{bytes.file}</figcaption>
       <div className="bytes-row" aria-hidden="true">{pairs.map((pair, i) => <span key={i}><b>{letter(pair)}</b><i>{pair}</i></span>)}</div>
       {all.length > pairs.length && <span aria-hidden="true">+{all.length - pairs.length}</span>}

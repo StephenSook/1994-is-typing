@@ -76,10 +76,16 @@ export function SoundButton({ on, onChange }: { on: boolean; onChange: (on: bool
   const { t } = useWords();
   return (
     <button type="button" className="bar-sound" aria-pressed={on} aria-label={t('buttonSound')} onClick={() => onChange(!on)}>
-      <svg width="22" height="18" viewBox="0 0 11 9" shapeRendering="crispEdges" fill="currentColor" aria-hidden="true">
-        <path d="M0 3h2v3H0zM2 2h1v5H2zM3 1h1v7H3zM4 0h1v9H4z" />
-        {on ? <path d="M7 3h1v3H7zM9 1h1v7H9zM8 1h1v1H8zM8 7h1v1H8z" /> : <path d="M6 3h1v1H6zM7 4h1v1H7zM8 5h1v1H8zM8 3h1v1H8zM6 5h1v1H6zM9 2h1v1H9zM9 6h1v1H9z" />}
-      </svg>
+      <SoundIcon on={on} />
     </button>
+  );
+}
+
+export function SoundIcon({ on }: { on: boolean }) {
+  return (
+    <svg width="22" height="18" viewBox="0 0 11 9" shapeRendering="crispEdges" fill="currentColor" aria-hidden="true">
+      <path d="M0 3h2v3H0zM2 2h1v5H2zM3 1h1v7H3zM4 0h1v9H4z" />
+      {on ? <path d="M7 3h1v3H7zM9 1h1v7H9zM8 1h1v1H8zM8 7h1v1H8z" /> : <path d="M6 3h1v1H6zM7 4h1v1H7zM8 5h1v1H8zM8 3h1v1H8zM6 5h1v1H6zM9 2h1v1H9zM9 6h1v1H9z" />}
+    </svg>
   );
 }
