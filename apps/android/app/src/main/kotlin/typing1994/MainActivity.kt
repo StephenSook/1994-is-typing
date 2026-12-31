@@ -60,6 +60,7 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         parts.open = true
+        LiveUpdate.seen(this)
         parts.line.look()
     }
 

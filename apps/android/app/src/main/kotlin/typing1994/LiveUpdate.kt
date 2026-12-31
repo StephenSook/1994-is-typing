@@ -40,6 +40,7 @@ class LiveUpdate : Service() {
         val type = if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SHORT_SERVICE else 0
         ServiceCompat.startForeground(this, NOTE, note(this, parts, card, parts.line.news.value), type)
         parts.following = true
+        seen(this)
         follow?.cancel()
         follow = parts.scope.launch {
             parts.line.news.collect { now ->
@@ -49,7 +50,7 @@ class LiveUpdate : Service() {
                     val last = note(this@LiveUpdate, parts, card, now)
                     stop()
                     // Whoever looks at the app sees the answer there.
-                    if (!parts.open) show(this@LiveUpdate, last)
+                    if (!parts.open) show(this@LiveUpdate, last, ANSWER)
                 } else show(this@LiveUpdate, note(this@LiveUpdate, parts, card, now))
             }
         }
@@ -69,6 +70,8 @@ class LiveUpdate : Service() {
     companion object {
         private const val CHANNEL = "entries"
         private const val NOTE = 1994
+        /** A number of its own. Android takes the running note away a moment later, and would take the answer with it. */
+        internal const val ANSWER = 1995
         private const val JOB = "job"
         private const val GONE = "gone"
 
@@ -80,15 +83,18 @@ class LiveUpdate : Service() {
             }
         }
 
+        /** The app is open, or the next entry is on its way. The last answer has done its work. */
+        fun seen(context: Context) = NotificationManagerCompat.from(context).cancel(ANSWER)
+
         fun clear(context: Context) {
             context.stopService(Intent(context, LiveUpdate::class.java))
             NotificationManagerCompat.from(context).cancelAll()
         }
 
         @SuppressLint("MissingPermission") // asked for in the line before
-        internal fun show(context: Context, note: Notification) {
+        internal fun show(context: Context, note: Notification, number: Int = NOTE) {
             if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
-            NotificationManagerCompat.from(context).notify(NOTE, note)
+            NotificationManagerCompat.from(context).notify(number, note)
         }
 
         internal fun note(context: Context, parts: Parts, card: LockCard, now: Now): Notification {
