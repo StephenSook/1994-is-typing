@@ -3,6 +3,10 @@ use contract::{BoxRule, Checked, FormMap, Key, KeyStep, Letters, OldPcJob, OpenB
 use screen::Screen;
 use std::collections::BTreeSet;
 
+#[cfg(test)]
+#[path = "prompt_tests.rs"]
+mod prompt_tests;
+
 /// Why a session does not even start. The words name a box, never what is in it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Refused {
@@ -216,8 +220,9 @@ impl Plan {
     /// The line holds words of this map that belong to a question.
     pub fn is_known(&self, line: &str) -> bool {
         let map = &self.map;
-        map.after_save_answers.iter().any(|a| line.contains(&a.when_shown))
-            || map.end_keys.iter().filter_map(|s| s.wait_for.as_ref()).any(|w| line.contains(w))
+        map.after_save_answers.iter().any(|a| crate::prompt::mentions(line, &a.when_shown))
+            // A heading is present throughout entry. Its position and fixed words are checked with the form.
+            || map.end_keys.iter().filter_map(|s| s.wait_for.as_ref()).any(|w| *w != map.expect_title.text && crate::prompt::mentions(line, w))
     }
 
     pub fn unknown_question(&self, lines: &[String]) -> Option<String> {

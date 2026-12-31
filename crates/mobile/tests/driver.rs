@@ -380,6 +380,9 @@ fn with_words(screen: &Screen, row: u8, col: u8, words: &str) -> Screen {
     Screen::from_vram(&pairs, Rows::R25, &table).unwrap()
 }
 
+#[path = "driver/questions.rs"]
+mod questions;
+
 /// A second key of the same step. It gets the same checks as the first.
 #[test]
 fn a_queued_key_is_checked_like_the_first() {

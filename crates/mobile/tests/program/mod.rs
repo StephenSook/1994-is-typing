@@ -70,7 +70,7 @@ fn base64(text: &str) -> Vec<u8> {
 }
 
 /// Whole recorded pages, letters and colours, by the milliseconds of the recording.
-fn recorded(at: u64) -> (Vec<u8>, Vec<u8>) {
+pub(super) fn recorded(at: u64) -> (Vec<u8>, Vec<u8>) {
     let flow: serde_json::Value = serde_json::from_str(&file("packages/contract/recorded/flows/sccv-add-customer.json")).unwrap();
     let (mut cells, mut colours) = (vec![32; 2000], vec![7; 2000]);
     for (ms, event) in flow["ms"].as_array().unwrap().iter().zip(flow["value"].as_array().unwrap()) {
