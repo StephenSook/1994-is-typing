@@ -39,6 +39,7 @@ extension Words {
     case .checking: return Saying(checking)
     case .refused: return Saying(refused)
     case .undone: return Saying(undone)
+    case .unsure where said.sent: return Saying(sentNoAnswer, said.why == .ended ? droppedHint : status.offline ? offlineHint : nil)
     case .unsure: return Saying(unsure, unsureHint)
     case .conflict: return Saying(conflict, conflictHint)
     case .set_aside: return Saying(set_aside, setAsideHint)

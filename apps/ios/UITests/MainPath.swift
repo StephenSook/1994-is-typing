@@ -95,6 +95,41 @@ final class MainPath: ShopCase {
     XCTAssertEqual(see("box-name").value as? String, "")
   }
 
+  /// Words that may be in the book already go there again only after a yes, and a second tap on Save is none.
+  func test_refused_words_that_are_taken_up_twice_ask_first() {
+    launch(language: "en")
+    app.buttons["Open your own shop"].tap()
+    _ = see("old-screen")
+    customer("Maria")
+    app.buttons["Save"].firstMatch.tap()
+    _ = see("answer-waiting")
+    server.job("refused", version: 3)
+    _ = see("answer-refused")
+    app.buttons["Change it"].firstMatch.tap()
+    app.buttons["Save"].firstMatch.tap()
+    _ = see("answer-waiting")
+    server.job("typing", version: 2)
+    server.type()
+    server.job("saved", version: 4)
+    _ = see("answer-saved")
+    app.buttons["more"].firstMatch.tap()
+    app.buttons["entries"].firstMatch.tap()
+    let old = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "The old program said no")).firstMatch
+    XCTAssertTrue(old.comes(5))
+    old.tap()
+    _ = see("answer-refused")
+    app.buttons["Change it"].firstMatch.tap()
+    for _ in 0..<2 {
+      app.buttons["Save"].firstMatch.tap()
+      XCTAssertTrue(app.staticTexts["It may be in already. Save it again?"].comes(4))
+    }
+    shot("old-words")
+    XCTAssertEqual(server.calls.filter { $0.path == "add_job" }.count, 2)
+    app.buttons["Save it again"].tap()
+    _ = see("answer-waiting")
+    XCTAssertEqual(server.calls.filter { $0.path == "add_job" }.count, 3)
+  }
+
   /// The picture among the last apps is taken when the app stops being the active one. No word of a customer may stand in it,
   /// also not with a page or the whole old screen open over the form.
   func test_the_app_is_covered_whenever_it_is_not_active() {

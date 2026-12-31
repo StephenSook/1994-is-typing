@@ -611,9 +611,10 @@ private let token = "abcdefghij_KLMNOPQRST-0123"
     #expect(form.mayDouble && form.shown == first && world.station.mine.count == 1)
     await form.typeTwice(form.shown!)
     #expect(form.shown != first && world.station.mine.count == 2 && world.station.mine.allSatisfy { $0.send["name"] == "MARIA" })
-    // The shop does not know the number: the same words go under a new one without a question.
+    // The shop does not know the number, and the first one was refused meanwhile: the same words go under a new one without a question.
     let second = form.shown!
     await until { world.station.waiting == 0 }
+    world.say(.job(.init(headRev: 42, job: JobInSnapshot(id: first, kind: .add, state: .refused, stateVersion: 9, queuePosition: nil, reason: nil, receipt: nil))), 3)
     world.jobs[second] = nil
     await form.tryAgain()
     #expect(form.shown != second && !form.mayDouble && world.station.mine.count == 3)

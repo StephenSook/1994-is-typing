@@ -28,6 +28,9 @@ public struct Entry: Codable, Sendable, Equatable, Identifiable {
   public var replaces: String?
   /// The entry that this one takes back or insists on. So a second tap finds the first try, also under another number.
   public var over: String?
+  /// The first entry with these words, and every number under which they may be in a book. Set when they were taken up again.
+  public var kin: String?
+  public var heirs: [String]?
 
   public init(id: String, kind: JobKind = .add, formId: String, formVersion: Int, values: Vals, send: Vals, record: RecordRow? = nil, at: Date) {
     (self.id, self.kind, self.formId, self.formVersion, self.values, self.send, self.record, self.at) = (id, kind, formId, formVersion, values, send, record, at)
@@ -88,6 +91,8 @@ public struct Draft: Codable, Sendable, Equatable {
   public var values: Vals, record: RecordRow?, replaces: String?
   /// The column beside it is the one that counts, because a change of shop writes only there.
   public var shopId: String?
+  /// Set when the words were in an entry before.
+  public var origin: Origin?
 }
 /// Everything about the entries at one moment, so that no two lists can speak about different ones.
 public struct Kept: Sendable {
@@ -270,6 +275,7 @@ public actor Storage {
   }
   /// Kept on this phone before anything goes out, in both lists in one step. The same entry again changes nothing, and other words under
   /// a number that is taken are refused. The draft with the same words goes away in the same step, or it would come back as a second entry.
+  /// Every entry with these words learns the new number in this step too, so before that number goes out.
   public func keep(_ entry: Entry, life: Int, turn: Int = 0) throws {
     try mayWrite(entry, life)
     try inOneStep {
@@ -286,6 +292,7 @@ public actor Storage {
         try run("DELETE FROM line WHERE \(Self.number) = ?", [.text(old)])
       }
       try write(entry)
+      if let kin = entry.kin { for one in try mine().family(kin) where one.id != entry.id { try change(one.id) { ($0.kin, $0.heirs) = (kin, entry.heirs) } } }
     }
     draftTurn = max(draftTurn, turn)
   }

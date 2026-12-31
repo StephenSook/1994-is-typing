@@ -138,7 +138,7 @@ struct SheetView: View {
   // MARK: What the hand feels
 
   private var feeling: SensoryFeedback? {
-    if form.asks > 0, form.shown == nil, form.ask != nil { return .error }
+    if form.asks > 0, form.shown == nil, form.ask != nil || form.doubt { return .error }
     guard let entry else { return nil }
     return switch station.said(entry.id).status.name {
     case .saved: .success
@@ -155,6 +155,14 @@ struct FootNote: View {
   let station: Station, form: FormModel
   var body: some View {
     if let trouble = form.trouble { Trouble(trouble: trouble) }
+    else if form.doubt {
+      VStack(spacing: 2) {
+        line(Words.twiceAsk, nil, Paint.warn)
+        // A change that is written twice makes no second record.
+        if form.row == nil { line(Words.twiceHint) }
+        Button(Words.buttonTwice) { Task { await form.saveTwice() } }.buttonStyle(QuietButton()).accessibilityIdentifier("save-twice")
+      }
+    }
     else if form.nothingChanged { line(Words.noChange) }
     else if station.phone.offline { line(Words.offline + ". " + Words.sendLater, "wifi.slash", Paint.warn) }
     else if station.link == .ended {

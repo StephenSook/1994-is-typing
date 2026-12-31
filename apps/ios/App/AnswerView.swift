@@ -18,7 +18,7 @@ struct AnswerView: View {
           if let more = saying.more { Text(more).font(.subheadline).foregroundStyle(Paint.muted) }
         }
       } else { fact(said, saying, tone, job) }
-      if form.trouble != nil { Trouble(trouble: .failed) }
+      if let trouble = form.trouble { Trouble(trouble: trouble) }
       if let preview { undo(preview) } else { steps(said, job) }
     }
     .frame(maxWidth: .infinity, alignment: .leading)

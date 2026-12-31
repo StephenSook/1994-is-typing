@@ -110,6 +110,6 @@ extension FormModel.Leaving {
 struct Trouble: View {
   let trouble: FormModel.Trouble
   var body: some View {
-    Text(trouble == .full ? Words.phoneFull : Words.didNotWork).font(.subheadline.weight(.medium)).foregroundStyle(Paint.stop).frame(maxWidth: .infinity, alignment: .leading)
+    Text(trouble == .full ? Words.phoneFull : trouble == .elsewhere ? Words.wordsElsewhere : Words.didNotWork).font(.subheadline.weight(.medium)).foregroundStyle(Paint.stop).frame(maxWidth: .infinity, alignment: .leading)
   }
 }

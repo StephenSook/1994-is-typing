@@ -44,7 +44,7 @@ struct ScanView: View {
         Button { heard(typed, byHand: true) } label: { Image(systemName: "arrow.forward").font(.body.bold()) }.buttonStyle(MainButton()).frame(width: 56).disabled(typed.isEmpty || working).accessibilityLabel(Words.buttonNext)
       }
     }
-    if form.trouble != nil { Trouble(trouble: .failed) }
+    if let trouble = form.trouble { Trouble(trouble: trouble) }
   }
 
   @ViewBuilder private var camera: some View {
@@ -126,7 +126,7 @@ struct InvitationView: View {
       Text(Words.inviteGoes)
       Text(Words.inviteUnknown).font(.body).foregroundStyle(Paint.warn)
       ForEach(asked.leaving.lines(), id: \.self) { Text($0).font(.body.weight(.medium)).foregroundStyle(Paint.stop) }
-      if form.trouble != nil { Trouble(trouble: .failed) }
+      if let trouble = form.trouble { Trouble(trouble: trouble) }
       VStack(spacing: 10) {
         Button(Words.join) { Task { await form.accept(); if form.invited == nil { done() } } }.buttonStyle(MainButton()).disabled(form.joining).accessibilityIdentifier("join-yes")
         Button(Words.inviteStay) { form.decline(); done() }.buttonStyle(SecondButton()).disabled(form.joining).accessibilityIdentifier("join-no")
