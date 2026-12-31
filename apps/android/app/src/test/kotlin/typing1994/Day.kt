@@ -66,6 +66,8 @@ class Day(private val context: Context, val seed: Long, private val talk: Boolea
     val everLeft = mutableSetOf<String>()
     /** The shop changed, and the phone was not told. */
     private var missed = true
+    /** The shop itself gave an answer from before about these. The phone cannot know that there is a newer one until it hears it. */
+    private val stale = mutableSetOf<String>()
     /** How often of a hundred the picture of a new connection takes its time. */
     var late = 0
     private val refused = mutableSetOf<String>()
@@ -168,6 +170,7 @@ class Day(private val context: Context, val seed: Long, private val talk: Boolea
     private val heardNo = mutableSetOf<String>()
     private fun hear(job: JobInSnapshot) {
         val newest = job.stateVersion >= (told[job.id] ?: 0)
+        if (job.stateVersion == here?.work?.get(job.id)?.job?.stateVersion) stale -= job.id
         told[job.id] = maxOf(told[job.id] ?: 0, job.stateVersion)
         if (job.state == JobState.Refused || job.state == JobState.Undone) heardNo += job.id
         // An old answer alone writes nothing.
@@ -285,8 +288,7 @@ class Day(private val context: Context, val seed: Long, private val talk: Boolea
                 val old = shop.before.lastOrNull { s -> s.jobs.any { it.id == id } }?.jobs?.first { it.id == id }
                 if (how == Bad.Old && old != null && old.stateVersion <= (told[id] ?: 0)) {
                     saw("older answer")
-                    // The phone cannot know that there is a newer one.
-                    if (old.stateVersion < shop.work.getValue(id).job.stateVersion) missed = true
+                    if (old.stateVersion < shop.work.getValue(id).job.stateVersion) stale += id
                     saidOf(old)
                 }
                 else shop.work[id]?.let { saidOf(it.job) } ?: Answer(200, "null", id to null)
@@ -349,7 +351,7 @@ class Day(private val context: Context, val seed: Long, private val talk: Boolea
             val say = now.said(entry.id).status.say
             if ((entry.last?.stateVersion ?: 0) < (told[entry.id] ?: 0) && !full && entry.id !in soft) { say("${entry.send["name"]} ${entry.last} told ${told[entry.id]}"); fail("A a version that was known is forgotten") }
             if (say == Say.Undone) saw("undone")
-            if (say == Say.Saved && !missed && now.link == Link.Open && here?.holds(entry.id) == false) fail("A saved, and the shop took it back before the picture that the phone has")
+            if (say == Say.Saved && !missed && entry.id !in stale && now.link == Link.Open && here?.holds(entry.id) == false) fail("A saved, and the shop took it back before the picture that the phone has")
             if (say == Say.WaitingOnPhone && entry.id in everLeft) fail("F it waits on this phone, and it went out")
             val there = shops.values.firstNotNullOfOrNull { it.work[entry.id] }
             if (say in setOf(Say.Refused, Say.Dropped) && there != null && there.job.state == JobState.Saved && (told[entry.id] ?: 0) < there.job.stateVersion) fail("C it says no about an entry that is in the book")
