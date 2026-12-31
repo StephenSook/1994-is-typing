@@ -532,8 +532,8 @@ public struct Found: Sendable, Equatable, Identifiable {
       do {
         let ours = try await storage.hear(job, at: at)
         unwritten.remove(job.id)
-        // The shop has it, so it does not wait on this phone any more.
-        if ours && !mine.contains(where: { $0.id == job.id }) || line[job.id] != nil || failed[job.id] != nil { await reread() }
+        // The shop has it, so it does not wait on this phone any more. The list can also have been read a moment before this was written.
+        if ours && mine.first(where: { $0.id == job.id })?.last?.stateVersion ?? 0 < job.stateVersion || line[job.id] != nil || failed[job.id] != nil { await reread() }
       } catch { unwritten.insert(job.id); onError(error) }
     }
   }
