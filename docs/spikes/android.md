@@ -1,0 +1,94 @@
+# The Android app
+
+The app works from the first tap to the receipt against a small test shop.
+It has not met the real backend yet, because that is not live.
+A build without addresses says "not connected yet" and keeps each entry on the phone.
+
+## Build it
+
+Use JDK 21, from `apps/android`. The wrapper checks its own download.
+
+```
+./gradlew :core:test :app:testDebugUnitTest :app:lintRelease :app:assembleRelease
+```
+
+Three settings connect it. Without them it stays "not connected yet".
+
+```
+./gradlew :app:assembleRelease -PBACKEND_URL=https://... -PBACKEND_KEY=... -PGATE_URL=https://...
+```
+
+The words come from the web's list. After a change of words, run
+`python3 words/strings.py`, or with `--check` to compare only.
+
+| Piece | Version |
+|---|---|
+| Oldest, target and compile Android | 10 (29), 16 (36), 17 (37.0) |
+| Gradle, Android plugin, Kotlin | 9.9.1, 9.5.3, 2.5.0 |
+| Compose list | 2026.09.00. The next one needs SDK 37.1. |
+
+## What the contract does not have yet
+
+The app needs these from the backend. Until then they are proposals, and only
+the test shop answers them.
+
+1. **Join.** `join_guest_shop {invitation}` answers like `open_guest_shop`.
+   The contract promises an invitation but names no function.
+2. **The code of an invitation.** `https://<our site>/join#<20 to 200 letters>`.
+   The part after `#` never reaches a web server's log. The app opens no web
+   link by itself, it only reads the code with its camera.
+3. **The name of a shop before the tap.** Nothing in the contract gives it. So
+   the screen says "The code does not say which shop it is", and a joined shop
+   is shown by the first four letters of its number. A question like
+   `look_at_invitation {invitation}` that answers with a name would fix this.
+4. **Our label on a record.** `1994:record:<form>:<key>`.
+5. **Delete my account.** The app calls `end_guest_session` and then empties
+   the phone. A signed-in account needs a function of its own.
+6. **Pushes.** The lock screen reads the `job` and `box` messages of the live
+   line as text. There is no function yet that takes the address of a phone.
+
+When a late join or open answers after the person went on, the app gives the
+key back with `end_guest_session`. Please accept that at any time.
+
+## How it keeps an entry
+
+- Each entry is on disk before it goes out, with its number and its shop.
+- The same number goes out with the same words, or not at all.
+- An answer that nobody can read is read back before anything is sent again.
+- An entry of one shop never goes to another shop.
+- A scan for a box can never join a shop. An invitation waits for a tap, and
+  nothing is asked over the network before that tap.
+- The key of the shop is sealed with a key in the safe of the phone.
+- "Delete my account" empties the line, refused and unread entries, receipts,
+  drafts, the number of the phone, the sealed key, waiting work and the lock
+  screen. The next entry carries a new phone number of its own.
+
+## Bluetooth keyboard
+
+It is switched off. No screen starts it, and the shipped app does not ask for
+the Bluetooth permission. Only the debug build does, for one test.
+It goes on when the camera reads the old screen back and both were tried on
+real equipment.
+
+The test that needs a person, on a phone and a spare computer:
+
+1. Install the debug build and turn Bluetooth on.
+2. Pair the computer with the phone in the settings of the phone.
+3. A small debug screen with one button "type HELLO" is still to be written.
+   It must call `start`, `connect` and then the letters of `KeyboardReports`.
+4. Open a text editor on the computer and press the button. It must show HELLO.
+5. Walk away until the line breaks. The app must say "The connection broke.
+   Look at the old screen first." and type nothing when it comes back.
+
+Never try this first on a computer with real records.
+
+## The owner's steps
+
+1. Make the upload key and keep it. The build here is unsigned on purpose.
+2. Finish the identity check of the Google developer account.
+3. Make the app record `app.typing1994.phone` in the Play Console.
+4. Make the Firebase project for pushes, and put `google-services.json` beside
+   `app/build.gradle.kts`. Git ignores it.
+5. Hold the phone over a car door label, a shelf code and an invitation.
+6. Ask speakers to read the words. All 19 translations are unreviewed, and the
+   app says "draft" for them.
