@@ -1,0 +1,89 @@
+// The table people read, and the comparison with the kept result. Both are made from the runs and nothing else.
+import type { Outcome } from './judge';
+import type { Parting, Step } from './trace';
+
+/** How many programs wanted the processor in the last minute, before and after a run, and how many processors there are. */
+export interface Load { before: number; after: number; cores: number }
+interface Run { job: number; outcome: Outcome; book: string; tries: number; wrong: string[] }
+interface Side { runs: Run[]; ms: number; openedAtTheEnd: { customers: number; same: number; bookUntouched: boolean } }
+interface Half { outcome: Outcome; said: string[]; wrong: string[]; found: number[]; book: string; planted: number; tries: number; how: string[] }
+interface CaseRun { id: string; what: string; load: Load; plain: Half; ours: Half; parting: Parting | null }
+export interface Result {
+  about: { browser: string; computer: string; ranOn: string; rounds: number; pace: { letter: number; box: number; screen: number } };
+  controls: Record<string, { outcome: Outcome; checker: string }>;
+  rounds: { load: Load; sides: { plain: Side; ours: Side }; between: { pieces: number; other: number }[] }[];
+  faults: { id: string; name: string; cases: CaseRun[] }[];
+}
+
+const SIDES = ['plain', 'ours'] as const;
+const count = <T>(list: readonly T[], test: (x: T) => boolean) => list.filter(test).length;
+const step = (s: Step | null) => (s ? `presses ${s.key} ${s.at === 'question' ? `at the question "${s.asks}"` : s.at === 'elsewhere' ? 'outside every box' : s.at === 'menu' ? 'in the menu' : `in the box ${s.at}`}` : 'presses nothing more');
+const cell = (text: string) => text.replaceAll('|', '/');
+
+function happened(h: Half): string {
+  const wrong = [...new Set(h.wrong)];
+  if (h.outcome === 'right') return h.tries < 2 ? 'Right' : h.how.some((x) => x.startsWith('stopped') && !x.includes('power')) ? 'Right. It stopped, and its second try went in' : 'Right. Typed again from the top';
+  if (h.outcome === 'stopped') return `Stopped. ${h.said.at(-1)}`;
+  if (!wrong.length) return h.found.includes(0) ? 'Got through: it says done, and the entry is not in the book' : 'Got through: the entry is in the book, and it says not done';
+  return `Got through: ${wrong.slice(0, 2).join('; ')}${wrong.length > 2 ? `; and ${wrong.length - 2} more` : ''}`;
+}
+
+export function table(r: Result): string {
+  const out: string[] = [];
+  const row = (...cells: (string | number)[]) => { out.push(`| ${cells.map((c) => cell(String(c))).join(' | ')} |`); };
+  const head = (...cells: string[]) => { row(...cells); out.push(`|${cells.map(() => '---').join('|')}|`); };
+  const cases = r.faults.flatMap((f) => f.cases);
+  const lost = r.faults.filter((f) => f.cases.some((c) => c.ours.outcome === 'got through'));
+  const loads = [...r.rounds, ...cases].flatMap(({ load }) => [load.before, load.after]);
+
+  out.push('## Results', '', `Ran on ${r.about.ranOn}, ${r.about.browser}, ${r.about.computer}. No person typed.`, '');
+  out.push(`Load of the computer over all runs: ${Math.min(...loads).toFixed(1)} to ${Math.max(...loads).toFixed(1)} programs waiting or running, on ${r.rounds[0]!.load.cores} cores. Each run's own load is in twin.json.`, '');
+  out.push(lost.length ? `**Ours failed here:** ${lost.map((f) => `${f.name.toLowerCase()}, ${count(f.cases, (c) => c.ours.outcome === 'got through')} of ${f.cases.length}`).join('; ')}. The details are below.` : '**Ours let nothing through.**', '');
+
+  out.push('### Part 1. 20 ordinary jobs', '');
+  head('', 'Plain typer', 'Ours', 'A person');
+  r.rounds.forEach(({ sides }, i) => row(`Round ${i + 1}, right records`, ...SIDES.map((s) => `${count(sides[s].runs, (x) => x.outcome === 'right')} of ${sides[s].runs.length}`), i ? '' : 'not run yet'));
+  row('Customers that open the same in the old program at the end', ...SIDES.map((s) => r.rounds.map(({ sides }) => `${sides[s].openedAtTheEnd.same} of ${sides[s].openedAtTheEnd.customers}`).join(', ')), '');
+  row('Entries that needed a second try', ...SIDES.map((s) => (s === 'plain' ? 'it has none' : r.rounds.reduce((n, x) => n + count(x.sides[s].runs, (y) => y.tries > 1), 0))), '');
+  const same = r.rounds.flatMap((x) => x.between);
+  out.push('', `Books compared byte by byte after each job, plain typer against ours: ${count(same, (b) => b.pieces === 0)} of ${same.length} pairs are the same in every byte, ${count(same, (b) => b.pieces > 0 && b.other === 0)} differ only in how an empty box with a pattern is written, ${count(same, (b) => b.other > 0)} differ in something else.`, '');
+
+  out.push('### Part 2. Planted faults', '');
+  head('Fault', 'Plain: right', 'stopped', 'got through', 'Ours: right', 'stopped', 'got through');
+  const three = (list: CaseRun[]) => SIDES.flatMap((s) => (['right', 'stopped', 'got through'] as const).map((o) => count(list, (c) => c[s].outcome === o)));
+  for (const f of r.faults) row(f.name, ...three(f.cases));
+  row('All', ...three(cases));
+
+  out.push('', '### Each fault, and the first step where the two differ', '');
+  head('Run', 'Plain typer', 'Ours', 'First step that differs');
+  for (const c of cases) {
+    const p = c.parting;
+    const why = p?.why ? `. It had stopped (${p.why})` : !p?.ours ? `. It says: ${c.ours.said.at(-1)}` : '';
+    row(c.id, happened(c.plain), happened(c.ours), p ? `Key ${p.plain?.n ?? p.ours?.n}. Plain ${step(p.plain)}. Ours ${p.ours && p.ours.turn > (p.plain?.turn ?? p.ours.turn - 1) ? 'had said no to its own first try and begins again' : step(p.ours)}${why}` : 'None. Both pressed the same keys');
+  }
+
+  out.push('', '### Can the judge say no?', '');
+  head('The judge gets', 'Its answer', 'The shared checker');
+  for (const [name, c] of Object.entries(r.controls)) row(name, c.outcome, c.checker);
+  out.push('', "The person's 20 jobs: not run yet.");
+  return out.join('\n');
+}
+
+/** What is not the same as in the kept result. Times and load may differ, outcomes and books may not. */
+export function compare(kept: Result, now: Result): string[] {
+  const out: string[] = [];
+  const same = (name: string, a: unknown, b: unknown) => { if (JSON.stringify(a) !== JSON.stringify(b)) out.push(`${name}: kept ${JSON.stringify(a)}, now ${JSON.stringify(b)}`); };
+  same('controls', kept.controls, now.controls);
+  kept.rounds.forEach((r, i) => {
+    for (const s of SIDES) r.sides[s].runs.forEach((x, k) => {
+      const y = now.rounds[i]?.sides[s].runs[k];
+      same(`round ${i + 1}, ${s}, job ${x.job}`, [x.outcome, x.book], [y?.outcome, y?.book]);
+    });
+  });
+  const cases = now.faults.flatMap((f) => f.cases);
+  for (const c of kept.faults.flatMap((f) => f.cases)) {
+    const y = cases.find((x) => x.id === c.id);
+    for (const s of SIDES) same(`${c.id}, ${s}`, [c[s].outcome, c[s].book], [y?.[s].outcome, y?.[s].book]);
+  }
+  return out;
+}
