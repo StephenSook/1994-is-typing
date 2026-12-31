@@ -48,6 +48,7 @@ export default {
   othersWhy: "Ez az oldal egy programot élőben tanul meg. A többit a saját gépünkön tanulta.",
   noTest: "Nem futott próba",
   noForm: "Csak {n} / {of} mező helye bizonyított a fájlban, ezért nincs űrlap.",
+  sealed: "Egyikünk sem ismerte ezt a programot a próba előtt. A menü egyik sorát mezőnek vette, ezért nincs űrlap.",
   fromPerson: "Egy embertől: billentyűk {keys}, válaszok {answers}, szavak {texts}",
   layout: "és a fájl felépítése",
   practice: "Gyakorló másolat a böngészőjében. Minden ügyfél kitalált.",

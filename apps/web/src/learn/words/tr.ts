@@ -48,6 +48,7 @@ export default {
   othersWhy: "Bu sayfa bir programı canlı öğrenir. Ötekiler kendi bilgisayarımızda öğrenildi.",
   noTest: "Sınav yapılmadı",
   noForm: "{of} kutudan yalnızca {n} tanesinin dosyadaki yeri kanıtlandı, bu yüzden form yok.",
+  sealed: "Testten önce bu programı hiçbirimiz bilmiyorduk. Menünün bir satırını kutu sandı, bu yüzden form yok.",
   fromPerson: "Bir insandan: tuşlar {keys}, yanıtlar {answers}, sözcükler {texts}",
   layout: "ve dosyanın düzeni",
   practice: "Tarayıcında bir alıştırma kopyası. Bütün müşteriler uydurma.",

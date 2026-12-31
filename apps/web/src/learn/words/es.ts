@@ -48,6 +48,7 @@ export default {
   othersWhy: "Esta página aprende un programa en directo. Los demás se aprendieron en nuestro ordenador.",
   noTest: "No se hizo ninguna prueba",
   noForm: "Solo {n} de {of} campos tienen un lugar probado en el archivo, así que no hay formulario.",
+  sealed: "Ninguno de nosotros conocía este programa antes de la prueba. Tomó una línea del menú por un campo, así que no hay formulario.",
   fromPerson: "De una persona: teclas {keys}, respuestas {answers}, palabras {texts}",
   layout: "y el formato del archivo",
   practice: "Una copia de práctica en tu navegador. Todos los clientes son inventados.",

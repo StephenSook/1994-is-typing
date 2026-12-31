@@ -48,6 +48,7 @@ export default {
   othersWhy: "Questa pagina impara un programma dal vivo. Gli altri sono stati imparati sul nostro computer.",
   noTest: "Nessuna prova eseguita",
   noForm: "Solo {n} campi su {of} hanno un posto provato nel file, quindi non c'è un modulo.",
+  sealed: "Nessuno di noi conosceva questo programma prima della prova. Ha scambiato una riga del menu per un campo, quindi non c'è un modulo.",
   fromPerson: "Da una persona: tasti {keys}, risposte {answers}, parole {texts}",
   layout: "e il formato del file",
   practice: "Una copia di prova nel tuo browser. Tutti i clienti sono inventati.",

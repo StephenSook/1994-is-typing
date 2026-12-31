@@ -11,9 +11,6 @@ const truth = map.boxes.map((b) => `${b.at.join()} ${b.column}`).sort();
 // A run takes about a minute. Several at once on one computer take longer.
 test.setTimeout(240000);
 
-// The old screens here are flat, without the graphics chip, so a browser without one would only do the same long runs again.
-test.beforeEach(() => { test.skip(test.info().project.name === 'firefox-no-graphics', 'the same page as in the other Firefox'); });
-
 const main = (page: Page) => page.locator('main');
 const ended = (page: Page) => expect(main(page)).toHaveAttribute('data-now', 'ended', { timeout: 200000 });
 const found = (page: Page) => page.locator('.phone button[data-column]').evaluateAll((all) => all.map((b) => `${(b as HTMLElement).dataset.at} ${(b as HTMLElement).dataset.column}`).sort());
@@ -91,11 +88,12 @@ test('it stops when the reader says so, and goes on from there', async ({ page }
   await expect(page.locator('.phone [data-box]').first()).toBeVisible({ timeout: 60000 });
 });
 
-test('the failed program stands beside the others, in the same size', async ({ page }) => {
+test('the failed programs stand beside the others, in the same size', async ({ page }) => {
   await page.goto('/learn/');
   const cards = page.locator('.others li');
-  await expect(cards).toHaveCount(5);
+  await expect(cards).toHaveCount(6);
   await expect(cards.filter({ hasText: 'SIGNA' })).toContainText('Not learned');
+  await expect(cards.filter({ hasText: 'ChessClubDB' })).toContainText('Not learned');
   const sizes = await cards.evaluateAll((all) => all.map((c) => [Math.round(c.getBoundingClientRect().width), getComputedStyle(c.querySelector('.verdict')!).fontSize].join()));
   expect(new Set(sizes).size).toBe(1);
   // A phone is not wide enough for a file, so it breaks into rows and nothing runs out of the page.

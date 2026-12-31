@@ -48,6 +48,7 @@ export default {
   othersWhy: "Ta strona uczy się jednego programu na żywo. Pozostałych nauczono na naszym komputerze.",
   noTest: "Nie było próby",
   noForm: "Miejsce w pliku udowodniono tylko dla {n} z {of} pól, więc nie ma formularza.",
+  sealed: "Nikt z nas nie znał tego programu przed testem. Wiersz menu został wzięty za pole, więc nie ma formularza.",
   fromPerson: "Od człowieka: klawisze {keys}, odpowiedzi {answers}, słowa {texts}",
   layout: "i układ pliku",
   practice: "Kopia do ćwiczeń w twojej przeglądarce. Wszyscy klienci są zmyśleni.",

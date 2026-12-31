@@ -48,6 +48,7 @@ export default {
   othersWhy: "Diese Seite lernt ein Programm live. Die anderen wurden auf unserem eigenen Rechner gelernt.",
   noTest: "Keine Prüfung gelaufen",
   noForm: "Nur für {n} von {of} Feldern ist der Platz in der Datei bewiesen, darum gibt es kein Formular.",
+  sealed: "Niemand von uns kannte dieses Programm vor dem Test. Eine Zeile des Menüs wurde für ein Feld gehalten, darum gibt es kein Formular.",
   fromPerson: "Von einem Menschen: Tasten {keys}, Antworten {answers}, Wörter {texts}",
   layout: "und der Aufbau der Datei",
   practice: "Eine Übungskopie in Ihrem Browser. Alle Kunden sind erfunden.",

@@ -48,6 +48,7 @@ export default {
   othersWhy: "Tato stránka se učí jeden program naživo. Ostatní se naučily na našem počítači.",
   noTest: "Žádná zkouška neproběhla",
   noForm: "Místo v souboru je dokázané jen pro {n} z {of} polí, proto formulář není.",
+  sealed: "Nikdo z nás tento program před testem neznal. Řádek nabídky byl považován za pole, takže formulář není.",
   fromPerson: "Od člověka: klávesy {keys}, odpovědi {answers}, slova {texts}",
   layout: "a rozvržení souboru",
   practice: "Cvičná kopie ve vašem prohlížeči. Všichni zákazníci jsou vymyšlení.",

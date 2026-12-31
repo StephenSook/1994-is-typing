@@ -48,6 +48,7 @@ export default {
   othersWhy: "Deze pagina leert één programma live. De andere zijn op onze eigen computer geleerd.",
   noTest: "Er liep geen test",
   noForm: "Voor maar {n} van {of} vakken is de plaats in het bestand bewezen, dus is er geen formulier.",
+  sealed: "Niemand van ons kende dit programma vóór de test. Een regel van het menu werd voor een veld aangezien, dus er is geen formulier.",
   fromPerson: "Van een mens: toetsen {keys}, antwoorden {answers}, woorden {texts}",
   layout: "en de indeling van het bestand",
   practice: "Een oefenkopie in je browser. Alle klanten zijn verzonnen.",
