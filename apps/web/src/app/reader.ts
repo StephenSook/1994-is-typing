@@ -25,11 +25,16 @@ export function dateTyped(before: string, now: string, order: Order): string {
   return parts.join('/') + (full ? '/' : '');
 }
 
-/** Digits of any script as 0 to 9. A Persian or an Arabic keyboard has its own, and the old program does not know them. */
+const isDigit = (code: number) => /\p{Nd}/u.test(String.fromCodePoint(code));
+/**
+ * Digits of any script as 0 to 9. A Persian or an Arabic keyboard has its own, and the old program does not know them.
+ * Every script has its ten in a row. Some stand right behind another ten, so the row is walked to its start and counted in tens.
+ */
 export const latinDigits = (text: string): string => text.replace(/\p{Nd}/gu, (digit) => {
-  let zero = digit.codePointAt(0)!;
-  while (/\p{Nd}/u.test(String.fromCodePoint(zero - 1)) && digit.codePointAt(0)! - zero < 9) zero--;
-  return String(digit.codePointAt(0)! - zero);
+  const code = digit.codePointAt(0)!;
+  let first = code;
+  while (first && isDigit(first - 1)) first--;
+  return String((code - first) % 10);
 });
 
 /** Which keys the phone shows for a box. A pattern of digits opens the number pad. */

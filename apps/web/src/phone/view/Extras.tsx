@@ -1,5 +1,6 @@
 import type { RecordRow } from '@1994/contract';
 import { useId, useState } from 'react';
+import { latinDigits } from '../../app/reader';
 import type { PhoneModel } from '../../app/usePhone';
 import { paste } from '../paste';
 import { input, languages, type Language } from '../../words';
@@ -41,7 +42,7 @@ function Paste({ phone }: { phone: PhoneModel }) {
   const [text, setText] = useState('');
   const [left, setLeft] = useState<readonly string[]>();
   const fill = () => {
-    const found = paste({ ...phone.form, fields: [...phone.fields] }, text, phone.reader);
+    const found = paste({ ...phone.form, fields: [...phone.fields] }, latinDigits(text), phone.reader);
     phone.fill(found);
     setLeft(found.unused);
   };
