@@ -21,6 +21,7 @@ fn reads_every_index_of_the_real_books() {
         assert!(records.iter().copied().eq(1..=index.entries.len() as u32), "{name}");
         assert!(index.entries.windows(2).all(|w| w[0].1 <= w[1].1), "{name}");
         assert!(index.entries.iter().all(|e| e.1.len() == index.key_len), "{name}");
+        assert!(index.room, "{name}");
         full += usize::from(!index.entries.is_empty());
     }
     assert_eq!(full, 10);

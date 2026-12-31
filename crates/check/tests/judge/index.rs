@@ -19,6 +19,12 @@ fn entries(d: &[u8], at: usize, depth: usize, out: &mut Vec<(usize, Vec<u8>)>) -
     if depth > 9 || at == 0 || at % 1024 != 0 || at + 1024 > d.len() || n(d, at, 2)? > most {
         return None;
     }
+    // The next new key goes into one of the free places, so all places stand in the list, and each one once.
+    let mut places = (0..=most).map(|i| n(d, at + 2 + 2 * i, 2)).collect::<Option<Vec<_>>>()?;
+    places.sort_unstable();
+    if places.iter().enumerate().any(|(i, place)| *place != 4 + 2 * most + i * (len + 8)) {
+        return None;
+    }
     let count = n(d, at, 2)?;
     for i in 0..=count {
         let item = n(d, at + 2 + 2 * i, 2)?;

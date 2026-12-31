@@ -15,6 +15,9 @@ pub struct Ntx<'a> {
     pub key_len: usize,
     /// Record number, counted from 1, and key, in the order of the index.
     pub entries: Vec<(u32, &'a [u8])>,
+    /// Each page also lists its free places, and the next new key goes into one of them. True when no two of all the places
+    /// overlap, so that a new key cannot land on an old one.
+    pub room: bool,
 }
 
 fn two(d: &[u8], at: usize) -> Option<usize> {
@@ -43,9 +46,9 @@ pub fn read(d: &[u8]) -> Option<Ntx<'_>> {
     if !plain || !fits || (spare != 0 && page(d, spare).is_none()) {
         return None;
     }
-    let mut tree = Tree { file: d, key_len, most, seen: BTreeSet::new(), entries: Vec::new() };
+    let mut tree = Tree { file: d, key_len, most, seen: BTreeSet::new(), entries: Vec::new(), room: true };
     tree.walk(four(header, 4)?, DEEPEST)?;
-    Some(Ntx { expression, shape: &header[12..22], key_len, entries: tree.entries })
+    Some(Ntx { expression, shape: &header[12..22], key_len, entries: tree.entries, room: tree.room })
 }
 
 struct Tree<'a> {
@@ -54,6 +57,7 @@ struct Tree<'a> {
     most: usize,
     seen: BTreeSet<u32>,
     entries: Vec<(u32, &'a [u8])>,
+    room: bool,
 }
 
 impl Tree<'_> {
@@ -64,9 +68,12 @@ impl Tree<'_> {
         if deeper == 0 || count > self.most || !self.seen.insert(at) {
             return None;
         }
+        let first = 2 + 2 * (self.most + 1);
+        let places: BTreeSet<_> = (0..=self.most).filter_map(|i| two(page, 2 + 2 * i)).collect();
+        self.room &= places.into_iter().eq((0..=self.most).map(|i| first + i * (self.key_len + 8)));
         for i in 0..=count {
             let item = two(page, 2 + 2 * i)?;
-            if item < 2 + 2 * (self.most + 1) {
+            if item < first {
                 return None;
             }
             let smaller = four(page, item)?;

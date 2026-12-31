@@ -27,13 +27,11 @@ pub fn check(before: &Folder, after: &Folder, map: &FormMap) -> Result<(), Reaso
         if !ours || !key.leads_to_all(index, old) {
             continue;
         }
-        let good = after
-            .files
-            .get(*file)
-            .and_then(|d| ntx::read(d))
-            .is_some_and(|now| (now.expression, now.shape) == (index.expression, index.shape) && key.leads_to_all(&now, new));
+        let good = after.files.get(*file).and_then(|d| ntx::read(d)).is_some_and(|now| {
+            (now.expression, now.shape) == (index.expression, index.shape) && key.leads_to_all(&now, new) && (now.room || !index.room)
+        });
         if !good {
-            return Err(reason("side", file, "the index does not lead to every record"));
+            return Err(reason("side", file, "the index does not lead to every record, or a new one would land on an old one"));
         }
     }
     for file in listed.into_iter().filter(|file| is_named_after(file, &map.file)) {
