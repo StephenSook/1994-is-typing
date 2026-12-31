@@ -1,0 +1,9 @@
+/* Undo and More share one row, so the answer grows by nothing. */
+.answer:has(> .x-more) { grid-template-columns: 1fr 1fr; }
+.answer:has(> .x-more) > * { grid-column: 1 / -1; }
+.answer:has(> .x-more) > .ph-quiet:not(.x-more) { grid-column: 1; }
+.answer > .ph-quiet + .x-more { grid-column: 2; }
+@container phone (width >= 30rem) {
+  .answer:has(> .ph-main ~ .x-more) { grid-template-columns: minmax(0, 1fr) auto auto; }
+  .answer:has(> .ph-main ~ .x-more) > :is(.ph-main, .ph-quiet) { grid-column: auto; }
+}

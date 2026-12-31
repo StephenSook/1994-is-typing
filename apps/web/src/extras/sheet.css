@@ -1,0 +1,82 @@
+/* A sheet from the bottom on a phone, a card in the middle on a larger screen. It wears the clothes of the phone around it. */
+.x { position: fixed; inset: auto 0 0; width: 100%; max-width: none; max-height: calc(100dvh - 32px); margin: 0; padding: 0; border: 0; border-radius: 18px 18px 0 0; background: #fff; color: var(--text); overflow: hidden auto; overscroll-behavior: contain; font: 450 1.0625rem/1.375rem 'Instrument Sans Variable', 'Instrument Sans near', system-ui, sans-serif; animation: x-up 240ms var(--out); }
+.x::backdrop { background: rgb(28 30 27 / 0.5); }
+@keyframes x-up { from { transform: translateY(24px); opacity: 0; } }
+.x-in { display: grid; gap: 14px; padding: 0 20px max(20px, env(safe-area-inset-bottom)); }
+.x header { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 4px; margin: 0 -20px; padding: 10px 20px 6px; background: #fff; }
+.x header > div { flex: 1; min-width: 0; }
+.x h2 { margin: 0; font-size: 1.375rem; line-height: 1.75rem; font-weight: 640; letter-spacing: -0.018em; text-wrap: balance; outline: 0; }
+.x header small { display: block; color: var(--muted); font-size: 0.8125rem; line-height: 1.125rem; }
+.x .x-back { display: grid; place-items: center; width: 48px; height: 48px; margin-inline-start: -14px; border-radius: 10px; }
+.x-back:dir(rtl) svg, .x-menu:dir(rtl) svg { transform: scaleX(-1); }
+.x .x-close { min-height: 48px; margin-inline-end: -10px; padding: 0 10px; border-radius: 10px; color: var(--action); font-weight: 560; }
+.x :is(input, textarea):focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+.x-menu { list-style: none; margin: 0 -20px; padding: 0; border-top: 1px solid var(--line); }
+.x .x-menu button { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 56px; padding: 0 20px; border-bottom: 1px solid var(--line); text-align: start; font-weight: 540; }
+.x .x-menu li:last-child button { border-bottom: 0; }
+.x-menu svg { flex: none; color: var(--muted); }
+.x .x-menu button:focus-visible { outline-offset: -3px; }
+.x .x-line { color: var(--muted); font-size: 0.9375rem; line-height: 1.25rem; }
+.x .x-line strong { display: block; color: var(--warn); font-weight: 580; }
+
+.x-replay, .x-aloud, .x-helper, .x-today { display: grid; gap: 14px; }
+/* Black to the edges, so the old screen stands on its own ground and the label stays outside of it.
+   The old program reads from left to right in every language, or the picture hangs out on the wrong side. */
+.x-glass { direction: ltr; display: grid; justify-items: center; margin: 0 -20px; padding: 12px 0; background: #000; overflow: hidden; }
+.x .x-step { min-height: 1.375rem; font-weight: 580; }
+.x-play { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 16px; }
+.x .x-play button { display: flex; align-items: center; gap: 10px; min-height: 52px; min-width: 7.5rem; padding: 0 18px; border-radius: 14px; background: var(--action); color: #fff; font-weight: 600; }
+.x-play input { width: 100%; height: 48px; margin: 0; accent-color: var(--action); }
+
+.x-aloud dl { margin: 0 -20px; border-top: 1px solid var(--line); }
+.x-aloud dl > div { display: grid; grid-template-columns: 6rem minmax(0, 1fr); gap: 8px; padding: 12px 20px; border-bottom: 1px solid var(--line); }
+.x-aloud dl > div[data-now] { background: var(--ok-soft); box-shadow: inset 4px 0 var(--ok); }
+.x-aloud dl > div[data-now] dd { font-weight: 640; }
+.x-aloud dl > div[data-now]:dir(rtl) { box-shadow: inset -4px 0 var(--ok); }
+.x dt { color: var(--muted); font-size: 0.9375rem; }
+.x dd { margin: 0; overflow-wrap: anywhere; font-weight: 520; }
+
+.x-helper textarea { width: 100%; max-height: 52dvh; padding: 12px; border: 1px solid var(--field-line); border-radius: 10px; background: #f7f8f5; color: inherit; font: 0.8125rem/1.125rem ui-monospace, Menlo, Consolas, monospace; white-space: pre; overflow: auto; resize: none; }
+.x-helper .x-said:empty { display: none; }
+.x-pair { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 10px; }
+
+.x .x-oldest { font-size: 1.125rem; font-weight: 600; }
+.x .x-oldest[data-open] { color: var(--warn); }
+.x-today table { width: calc(100% + 40px); margin: 0 -20px; border-collapse: collapse; border-top: 1px solid var(--line); }
+.x-today :is(td, th) { padding: 13px 0; padding-inline-end: 12px; border-bottom: 1px solid var(--line); text-align: start; vertical-align: baseline; font-weight: 450; }
+.x-today td:first-child { padding-inline-start: 20px; color: var(--muted); font-size: 0.9375rem; white-space: nowrap; }
+.x-today th { overflow-wrap: anywhere; font-weight: 540; }
+.x-today td:last-child { padding-inline-end: 20px; text-align: end; }
+.x-today :is([data-key='saved'], [data-key='saved_in_browser']) td:last-child { color: var(--ok); }
+.x-today [data-open] td:last-child, .x-today :is([data-key='refused'], [data-key='conflict'], [data-key='unsure'], [data-key='set_aside'], [data-key='dropped']) td:last-child { color: var(--warn); font-weight: 580; }
+
+.x-lost { margin: 0 -20px; padding: 14px 20px; background: var(--warn-soft); }
+.x-lost h3 { margin: 0 0 4px; color: var(--warn); font-size: 1.0625rem; font-weight: 640; }
+.x-lost > div { padding: 10px 0 0; }
+.x-lost dl { margin: 0; }
+.x-lost dl > div { display: grid; grid-template-columns: 8.5rem minmax(0, 1fr); gap: 8px; }
+.x-lost dt { color: #5e4210; }
+.x-lost s { color: var(--stop); text-decoration-thickness: 2px; }
+.x-lost > div > p { color: var(--warn); font-weight: 580; }
+
+@media (min-width: 720px) {
+  .x { inset: 0; width: 460px; height: fit-content; margin: auto; border-radius: 18px; }
+  .x[data-view='watch'] { width: 680px; }
+  .x[data-view='helper'] { width: 640px; }
+}
+@media (max-width: 22rem) { .x-pair { grid-auto-flow: row; } }
+
+.x-print { display: none; }
+@media print {
+  body:has(> .x-print) > :not(.x-print) { display: none !important; }
+  .x-print { display: block; color: #000; background: #fff; font: 11pt/1.4 'Instrument Sans Variable', system-ui, sans-serif; }
+  .x-print h1 { margin: 0; font-size: 18pt; }
+  .x-print .x-oldest { font-size: 13pt; font-weight: 600; }
+  .x-print table { width: 100%; border-collapse: collapse; }
+  .x-print tr { break-inside: avoid; }
+  .x-print :is(td, th) { padding: 5pt 8pt 5pt 0; border-bottom: 0.5pt solid #777; text-align: start; font-weight: 400; }
+  .x-print th { font-weight: 600; }
+  @page { margin: 16mm; }
+}
+@media (prefers-reduced-motion: reduce) { .x { animation: none; } }
