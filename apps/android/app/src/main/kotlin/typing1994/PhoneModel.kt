@@ -9,6 +9,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import typing1994.contract.EditsRow
 import typing1994.contract.Form
+import typing1994.contract.JobKind
 import typing1994.contract.RecordRow
 import typing1994.contract.Role
 import typing1994.contract.UndoPreview
@@ -176,7 +177,12 @@ class PhoneModel(val line: Line, val form: Form, val program: Program, private v
      * it, so the old program can still tell when somebody else changed it in the meantime. The refused one makes room when the new one is kept.
      */
     fun changeIt(entry: Mine) {
-        if (!entry.mayChange || !line.news.value.surelyOver(entry.id)) return
+        if (!entry.mayChange) return
+        val now = line.news.value
+        // Nobody can say any more whether this one is in. Its words can go into the next shop, and its number goes with them, so Save asks.
+        if (now.link == Link.Ended && entry.kind == JobKind.Add && now.said(entry.id).status.say == Say.Unsure)
+            return fresh(DraftEntry(entry.values, origin = originOf(entry).let { Origin(it.kin, now.mayBeIn(it)) }))
+        if (!now.surelyOver(entry.id)) return
         // This one is surely not in, and it goes off the list when the next one is kept.
         val origin = originOf(entry).let { o -> Origin(o.kin, line.news.value.mayBeIn(o.copy(heirs = o.heirs - entry.id))) }
         val row: EditsRow = entry.row ?: return fresh(DraftEntry(entry.values, shopId = if (over) null else line.shopId, replaces = entry.id, origin = origin))

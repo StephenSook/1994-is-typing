@@ -309,11 +309,14 @@ private class Walk(val day: Day) {
         if (fuse.dead) return
         val say = day.news.said(entry.id).status.say
         day.say("goes on with ${entry.send["name"]} $say")
-        if (say == Say.Refused || say == Say.Dropped) {
+        // Nobody can be asked any more, and the words go into the next shop.
+        val goesOn = say == Say.Unsure && day.news.link == Link.Ended && entry.kind == JobKind.Add
+        if (goesOn || say == Say.Refused || say == Say.Dropped) {
             // The words of an entry of a shop that is over go on without one. The person asked for that.
             entry.send["name"]?.let { carried += it }
             day.tap { phone.changeIt(entry) } ?: return
             if (phone.shown != null) return
+            if (goesOn) day.saw("unknown words went along")
             // The person changes the words, or saves the same ones once more. Those can be in the book already.
             if (dice.chance(50) && phone.draft.values["name"] == entry.send["name"]) {
                 day.words[entry.send.getValue("name")] = phone.draft.shopId

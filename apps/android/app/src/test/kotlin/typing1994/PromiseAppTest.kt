@@ -149,6 +149,23 @@ class PromiseAppTest {
         askedAgain()
     }
 
+    @Test fun `words of an unknown entry go into the next shop only with a question`() {
+        val first = save()
+        // While the shop is open it is asked, and the words stay where they are.
+        phone.changeIt(entry(first)); day.rest()
+        assertEquals(first, phone.shown)
+        day.here!!.end(); day.cut(); day.time(1)
+        phone.changeIt(entry(first)); day.rest()
+        assertEquals(listOf(null, "ANN"), listOf(phone.shown, phone.draft.values["name"]))
+        askedAgain()
+        phone.openShop(); day.rest()
+        // The shop had taken this entry, so nothing of the phone is lost with the old shop.
+        assertEquals(null, phone.wouldLose)
+        day.wishes.clear()
+        assertEquals("ANN", phone.draft.values["name"])
+        askedAgain()
+    }
+
     @Test fun `a full phone says that it cannot keep the draft, and goes on showing it`() {
         write()
         day.setFull(true)

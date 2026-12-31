@@ -138,7 +138,10 @@ private fun Next(now: Now, entry: Mine, told: Told, onGo: (Page) -> Unit) {
             SecondButton(words.t(R.string.buttonTheirs), side, onClick = phone::another)
             MainButton(words.t(R.string.buttonMine), side) { phone.keepMine(entry) }
         }
-        Say.Unsure -> if (told.ended) Again(now) else if (told.asks) Pair { side ->
+        Say.Unsure -> if (told.ended) {
+            Again(now)
+            if (entry.kind == JobKind.Add) SecondButton(words.t(R.string.buttonNewShop), Modifier.fillMaxWidth()) { phone.changeIt(entry) }
+        } else if (told.asks) Pair { side ->
             SecondButton(another, side, onClick = phone::another)
             // The same number asks again. A new one could type the entry twice.
             MainButton(words.t(R.string.buttonRetry), side) { phone.ask(entry) }
