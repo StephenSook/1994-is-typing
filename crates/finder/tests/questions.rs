@@ -255,3 +255,13 @@ fn hint_beside_another_box_does_not_stop_the_form() {
     let before = lit(screen(&[(5, 10, "Name"), (22, 5, "F4=Delete")]), 5, 20, 20);
     assert!(refused(&f, &table(), &Press::Typed('Y'), &Around { before: Some(before), ..Around::default() }).is_some());
 }
+
+/// A menu tells at the bottom what its line does. A plural in brackets is no Yes, but a whole word is one.
+#[test]
+fn a_letter_in_brackets_inside_a_sentence_is_no_answer() {
+    let menu = |help: &'static str| enter(&lit(screen(&[(5, 10, "Clientes"), (23, 10, help)]), 23, 10, help.chars().count()));
+    assert_eq!(menu("Inclui Socio(s) no Cadastro"), None);
+    assert!(menu("Sim, Inclui Socio(s) no Cadastro").is_some());
+    assert!(menu("Exclui Socio(s) do Cadastro").is_some(), "a dangerous line stays one");
+    assert!(menu("S").is_some());
+}

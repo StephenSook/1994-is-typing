@@ -385,7 +385,12 @@ impl Frame {
         let lit = self
             .lit(table)
             .filter(|(r, c, _)| !own(*r, *c))
-            .filter(|(r, c, n)| words::says_yes(&self.letters(table, *r)[*c..c + n].iter().collect::<String>()));
+            // One letter in a sentence is no Yes: "Inclui Sócio(s) no Cadastro". A whole word like Sim counts anywhere.
+            .filter(|(r, c, n)| {
+                let text: String = self.letters(table, *r)[*c..c + n].iter().collect();
+                let word = |w: &str| w.chars().count() > 1 && words::says_yes(w);
+                words::says_yes(&text) && (words::only_answers(&text) || text.split(|c: char| !c.is_alphanumeric()).any(word))
+            });
         if let Some((r, c, n)) = row.iter().find(|c| c.here).map(|c| c.at).or(lit) {
             match got.iter_mut().find(|a| a.row == r) {
                 // Yes and No in a row: it is judged already, and now we know what Enter takes.
