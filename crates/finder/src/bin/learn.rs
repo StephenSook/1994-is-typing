@@ -78,6 +78,13 @@ enum Ask {
         file: String,
         row: u32,
     },
+    /// The part of each text that holds nothing of a record and nothing that was typed.
+    Fixed {
+        folder: PathBuf,
+        table: String,
+        hidden: Vec<String>,
+        texts: Vec<String>,
+    },
     Taken {
         folder: PathBuf,
         table: String,
@@ -260,6 +267,10 @@ fn answer(ask: Ask) -> Result<Value, Failed> {
             let new = evidence::tables(&files(&after)?, &table);
             json!({ "values": evidence::mine(&old, &new, &file, row).ok_or("this row is not ours")? })
         }
+        Ask::Fixed { folder, table, hidden, texts } => {
+            let old = evidence::tables(&files(&folder)?, &table);
+            json!({ "texts": texts.iter().map(|t| evidence::fixed_part(&old, &hidden, t)).collect::<Vec<_>>() })
+        }
         Ask::Taken { folder, table, value } => json!({ "taken": evidence::taken(&evidence::tables(&files(&folder)?, &table), &value) }),
         Ask::NextNumber { folder, table, value } => {
             json!({ "next": evidence::next_number(&evidence::tables(&files(&folder)?, &table), &value) })
@@ -302,9 +313,12 @@ fn answer(ask: Ask) -> Result<Value, Failed> {
 fn main() -> Result<(), Failed> {
     let mut out = std::io::stdout().lock();
     for line in std::io::stdin().lock().lines() {
-        let got = serde_json::from_str::<Ask>(&line?).map_err(Failed::from).and_then(answer);
+        // The number of the question goes back with its answer, so that an answer can never be taken for another one.
+        let mut ask = serde_json::from_str::<Value>(&line?)?;
+        let id = ask.as_object_mut().and_then(|a| a.remove("id")).ok_or("a question without its number")?;
+        let got = serde_json::from_value::<Ask>(ask).map_err(Failed::from).and_then(answer);
         let got = got.unwrap_or_else(|e| json!({ "error": e.to_string() }));
-        writeln!(out, "{got}")?;
+        writeln!(out, "{}", json!({ "id": id, "got": got }))?;
         out.flush()?;
     }
     Ok(())

@@ -34,7 +34,7 @@ class Typist(Copy):
         if "key" in press:
             return self.press(press["key"], quiet=0.12)
         text = press["text"]
-        if len(text) == 1:
+        if len(text) == 1:  # a placeholder is longer, and `go` puts the real text in
             return self.command(text, quiet=0.12)
         self.go([f"={text}"])
 

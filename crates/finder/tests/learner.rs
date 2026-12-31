@@ -238,3 +238,22 @@ fn a_given_layout_is_read_and_nothing_else() {
     let got = evidence::tables(&files, "cp437");
     assert_eq!((got.len(), got[0].rows[0].values["N"].as_str()), (1, "7"));
 }
+
+#[test]
+fn only_the_fixed_words_of_a_question_are_kept() {
+    let t = read(&[(' ', "Ana Silva", "123"), (' ', "Oakwood", "77")]);
+    let cut = |s: &str| {
+        let got = evidence::fixed_part(&t, &["MASTER".to_owned(), "Sample Rose".to_owned()], s);
+        (got.fixed, got.hides)
+    };
+    let keeps = |s: &str| (Some(s.to_owned()), false);
+    assert_eq!(cut("Codigo novo! Deseja cadastrar"), keeps("Codigo novo! Deseja cadastrar"));
+    assert_eq!(cut("Change the record of Ana Silva now"), (Some("Change the record of".into()), true), "a whole value");
+    assert_eq!(cut("Change the record of ANA"), (Some("Change the record of".into()), true), "the beginning of a value");
+    assert_eq!(cut("Change the record of Oakwood"), (Some("Change the record of".into()), true));
+    assert_eq!(cut("Change number 77"), (Some("Change number".into()), true), "a short number of a record");
+    assert_eq!(cut("Welcome MASTER"), (Some("Welcome".into()), true), "a text that a person gave");
+    assert_eq!(cut("Sample Rose is new"), (Some("is new".into()), true), "our own value");
+    assert_eq!(cut("Ana Silva?"), (None, true), "nothing fixed is left");
+    assert_eq!(cut("F10 saves the record"), keeps("F10 saves the record"));
+}

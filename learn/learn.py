@@ -9,7 +9,7 @@ import argparse, collections, concurrent.futures, datetime, hashlib, json, os, p
 
 from fetch import fetch
 from follow import open_again, type_record
-from one import LAST_KEYS, REPO, Asked, Brain, Copy, Danger, Gone, Stuck, bare, cells
+from one import LAST_KEYS, REPO, Asked, Brain, Copy, Danger, Gone, NotLearned, Stuck, bare, cells, placeholders
 from walk import Walk
 
 ANSWERS = {"map.json", "form.json", "corrections.json", "found.json", "manifest.json"}
@@ -23,12 +23,6 @@ def keep_away(event, args):
         p = pathlib.Path(os.fsdecode(args[0]))
         if p.name in ANSWERS and "programs" in p.parts:
             raise SystemExit(f"the learner tried to read an answer: {p.name}")
-
-
-class NotLearned(Exception):
-    def __init__(self, why, open=None):
-        super().__init__(why)
-        self.open = open or []
 
 
 def press_of(step):
@@ -61,19 +55,32 @@ def runs(places):
 class Learner:
     def __init__(self, a):
         self.a, self.t0, self.copies, self.work = a, time.time(), 0, a.work
+        self.texts = {}  # what a person gave to type. It never leaves this process but to the old program
+        a.start, a.menu, a.show = (placeholders(w, getattr(a, w), self.texts) for w in ("start", "menu", "show"))
         self.log = open(self.work / "learn.log", "w", encoding="utf8")
         home, encode = self.stage(), f"cp{a.letters}"
         told = [dict(question=q, answer=x) for q, x in (one.rsplit("=", 1) for one in a.answer)]
         self.s = argparse.Namespace(folder=str(home), home=str(home), lines=a.run.split(";"), number=a.letters, table=encode, conf=dict(x.split("=", 1) for x in a.conf), idle=[],
-                                    start=a.start, menu=a.menu, quiet=a.quiet, seed=1, told=told, secret=set(), byte=lambda ch: ch.encode(encode)[0])
+                                    start=a.start, menu=a.menu, quiet=a.quiet, seed=1, told=told, secret=set(), texts=self.texts, byte=lambda ch: ch.encode(encode)[0])
         self.brain = Brain()
         self.pool = concurrent.futures.ThreadPoolExecutor(AT_ONCE)
 
     def say(self, text):
-        line = f"[{time.time() - self.t0:6.1f}] {text}"
+        line = self.clean(f"[{time.time() - self.t0:6.1f}] {text}")
         print(line, flush=True)
         self.log.write(line + "\n")
         self.log.flush()
+
+    def clean(self, text):
+        """The last net under everything that is written: a text that a person gave goes back to its placeholder."""
+        for name, real in self.texts.items():
+            if len(real) > 1:
+                text = re.sub(rf"(?<!\w){re.escape(real)}(?!\w)", lambda _: "{" + name + "}", text)
+        return text
+
+    def fixed(self, texts):
+        hidden = [*self.texts.values(), *(k["value"] for k in self.w.known.values() if k["value"])] if hasattr(self, "w") else [*self.texts.values()]
+        return self.brain("fixed", folder=self.s.home, table=self.s.table, hidden=hidden, texts=[t or "" for t in texts])["texts"]
 
     def stage(self):
         """The program and its book, and nothing else of its folder: no map, no form, no manifest."""
@@ -190,10 +197,20 @@ class Learner:
         last = max(i for i, t in enumerate(self.trail) if t["kind"] == "box")
         self.between = [dict(whenShown=t.get("asks") or t["words"], press=[press_of(k) for k in t["keys"]]) for t in self.trail[:last] if t["kind"] != "box" and t["keys"] and (t.get("asks") or t["words"])]
         self.tail = self.trail[last + 1 :]
+        self.draft_keys()
+
+    def draft_keys(self):
         start, menu, frames = [], [], self.steps_seen
         for i, (step, frame) in enumerate(frames[:-1]):
+            step = self.shown_choice(step, frame)
             (start if i < len(self.s.start) else menu).extend(steps_of([step], self.waits_for(frame, frames[i - 1][1] if i else None)))
         self.start_steps, self.menu_steps = start, menu
+
+    def shown_choice(self, step, frame):
+        """One letter that the menu itself shows, like 3 in "3. Items", is no secret. Any other text keeps its placeholder."""
+        real = self.texts.get(step[2:-1], "") if step.startswith("={") else ""
+        lines = self.brain("look", frame=frame, table=self.s.table)["lines"] if len(real) == 1 else []
+        return f"={real}" if any(re.search(rf"(?<!\w){re.escape(real)}(?!\w)", x) for x in lines) else step
 
     def waits_for(self, frame, before):
         """Words that stand on this screen and not on the one before."""
@@ -201,8 +218,7 @@ class Learner:
         now = lines(frame)
         was = lines(before) if before else [""] * len(now)
         found = [p.strip() for a, b in zip(now, was) for p in re.split(r"[\u2500-\u259f|]| {2,}", a) if p.strip() and p.strip() not in b]
-        found = [p for p in found if len(re.findall(r"[^\W\d_]", p)) >= 5 and not re.search(r"\d", p)]
-        return max((f for f, h in zip(found, self.old(found)) if not h), key=len, default=None)
+        return max((x["fixed"] for x in self.fixed([p for p in found if not re.search(r"\d", p)]) if x["fixed"]), key=len, default=None)
 
     def plan(self, end, after, leave):
         inside = {r * 80 + c + i for r, c, n in [b["at"] for b in self.boxes] + self.kept_boxes for i in range(n)}
@@ -283,7 +299,7 @@ class Learner:
         if not best:
             asked = [g["open"] for g in self.tried_ends if g["open"]]
             keys = [k["word"] + " = " + k["key"] for k in self.brain("look", frame=self.form, table=self.s.table)["keys"] if k["role"] != "danger"]
-            keys = [k for k, o in zip(keys, self.old(keys)) if not o]
+            keys = [k for k, x in zip(keys, self.fixed([k.rsplit(" = ", 1)[0] for k in keys])) if not x["hides"]]
             which = dict(about="the save key", question="Which key saves the record?", answers=keys if len(keys) > 1 else [], settles=[b["key"] for b in self.boxes])
             raise NotLearned("no ending that we may press left a living record", [{**o, "settles": which["settles"] + ["the question"]} for o in asked] or [which])
         self.good = self.uncut = max(best, key=lambda g: len(g["landed"]["found"]))
@@ -438,14 +454,16 @@ class Learner:
         plan, frame = self.good["plan"], self.form_opened
         covered = [x["at"] for x in self.boxes] + plan["maskedCells"]
         title = self.brain_new("title", frame=frame, table=self.s.table, first=self.boxes[0]["at"], covered=covered)["title"]
-        if not title:
-            raise NotLearned("no title stands over the form")
+        if not title or self.fixed([title["text"]])[0]["hides"]:
+            raise NotLearned("no title stands over the form, or it holds a value of a record")
         mine = [x["column"] for x in self.boxes]
         keys = [k for k in self.columns["keys"] if k in mine] or [k for k in self.columns["keys"] if k in self.columns["filled"]]
         if not keys:
             raise NotLearned("no column names one row alone")
         look = self.brain_new("look", frame=frame, table=self.s.table)
         danger = [dict(label=k["word"], press=dict(key=k["key"])) for k in look["keys"] if k["role"] == "danger" and k["key"] not in ("F11", "F12")]
+        for d, x in zip(danger, self.fixed([d["label"] for d in danger])):
+            d["label"] = x["fixed"] or (d["press"]["key"] if x["hides"] else d["label"])
         name = f"{self.a.id}-{self.a.form}"
         seen = dict(formId=name, formName=self.a.name or title["text"], programId=self.a.id, language=self.a.language, table=self.s.table, tableProof=self.table_proof, keyboard=self.s.conf.get("keyboard_layout", "us"),
                     evidenceId=f"learner-{name}", provenLetters=self.proven, startKeys=self.start_steps, pathKeys=self.menu_steps, boxes=seen_boxes, names=self.names, endKeys=plan["endKeys"], leaveKeys=plan["leaveKeys"],
@@ -568,7 +586,8 @@ class Learner:
             tries.append(dict(part=g["part"], saved=g["checked"], why=None if g["checked"] else g["why"], differences=differ, shownAt=g["said"].get("shownAt"), changes=[[f, g["made"]["keys"] - k] for f, k in g["made"]["changes"]]))
         verdict = get("verdict")
         return dict(program=a.id, form=a.form, published=bool(verdict and verdict["published"]), why=str(fail) if fail else "; ".join(verdict["why"]) or None, ask=ask, verdict=verdict,
-                    given=dict(run=a.run, letters=a.letters, conf=a.conf, start=[s if len(s) < 3 or not s.startswith("=") else "= and a text" for s in a.start], menu=a.menu, show=a.show, answers=self.s.told, names=bool(a.fixes), layout=bool(a.layout)),
+                    given=dict(run=a.run, letters=a.letters, conf=a.conf, start=a.start, menu=a.menu, show=a.show, texts=sorted(self.texts),
+                       answers=[t for t in self.s.told if not any(x["hides"] for x in self.fixed(t["question"].split(" / ")))], names=bool(a.fixes), layout=bool(a.layout)),
                     boxes=boxes, leftAlone=[list(b) for b in get("kept_boxes", [])], filledByProgram=by_itself, noise=sorted(get("causes", {}).get("noise", [])),
                     refusedValues={str(list(at)): len(what) for at, what in (self.w.broke if get("w") else {}).items()},
                     endings=[dict(name=g["name"], record=bool(g["landed"]), stop=g["stop"]) for g in get("tried_ends", [])], reopen=[dict(way=n, worked=g, why=w) for n, g, w in get("reopens", [])],
@@ -655,14 +674,14 @@ def main():
         k.say(f"not learned: {e}")
     report = k.report(built, fail)
     a.out.mkdir(parents=True, exist_ok=True)
-    write = lambda name, data: (a.out / name).write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n", "utf8")
+    write = lambda name, data: (a.out / name).write_text(k.clean(json.dumps(data, ensure_ascii=False, indent=1)) + "\n", "utf8")
     write("report.json", report)
     for name in ("form", "map"):
         if built:
             write(f"{name}.json", built[name])
         else:
             (a.out / f"{name}.json").unlink(missing_ok=True)  # a map of an earlier run must not stand beside this report
-    (a.out / "page.md").write_text(page(report, built and built["form"]), "utf8")
+    (a.out / "page.md").write_text(k.clean(page(report, built and built["form"])), "utf8")
     k.say(f"{'published' if report['published'] else 'not published'}: {report['why'] or 'all tests passed'}. {k.copies} copies, {report['seconds']} seconds. {a.work}")
     k.pool.shutdown()
     k.brain.close()

@@ -265,3 +265,68 @@ pub fn mine(before: &[Table], after: &[Table], file: &str, row: u32) -> Option<s
     let old = find(before);
     (!new.deleted && old.is_none_or(|o| o.deleted)).then(|| new.values.into_iter().collect())
 }
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Fixed {
+    /// The longest run of words that hold nothing of a record. None: no such words, or too few letters to know them again.
+    pub fixed: Option<String>,
+    /// Something was taken out.
+    pub hides: bool,
+}
+
+/// What of a text on the screen may be written down. A word goes out when it has a digit, when it is part of a value of an
+/// old record (whole, or only its beginning), or when it is one of `hidden`: what was typed, a borrowed value, a password.
+pub fn fixed_part(tables: &[Table], hidden: &[String], text: &str) -> Fixed {
+    let split = |s: &str| s.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).map(str::to_owned).collect::<Vec<_>>();
+    let one = |v: &str| split(&plain(v)).join(" ");
+    let old: BTreeSet<String> =
+        tables.iter().flat_map(|t| &t.rows).flat_map(|r| r.values.values()).map(|v| one(v)).filter(|v| v.chars().count() >= 3).collect();
+    let mine: BTreeSet<String> = hidden.iter().map(|v| one(v)).filter(|v| v.chars().count() >= 2).collect();
+    let begins = |set: &BTreeSet<String>, run: &str| set.range(run.to_owned()..).next().is_some_and(|v| v.starts_with(run));
+    // Words with their places in the text.
+    let mut words: Vec<(usize, usize)> = Vec::new();
+    for (i, c) in text.char_indices() {
+        match words.last_mut() {
+            Some(w) if c.is_alphanumeric() && w.1 == i => w.1 = i + c.len_utf8(),
+            _ if c.is_alphanumeric() => words.push((i, i + c.len_utf8())),
+            _ => {}
+        }
+    }
+    let plains: Vec<String> = words.iter().map(|w| plain(&text[w.0..w.1])).collect();
+    let function_key = |w: &str| w.strip_prefix('f').is_some_and(|n| n.parse::<u8>().is_ok_and(|n| (1..=12).contains(&n)));
+    let long = |set: &BTreeSet<String>, w: &str| set.iter().any(|v| v.chars().count() >= 5 && !v.contains(' ') && w.contains(v.as_str()));
+    let mut out: Vec<bool> =
+        plains.iter().map(|w| w.chars().any(|c| c.is_ascii_digit()) && !function_key(w) || long(&old, w) || long(&mine, w)).collect();
+    for i in 0..plains.len() {
+        for j in i..plains.len() {
+            let run = plains[i..=j].join(" ");
+            if !begins(&old, &run) && !begins(&mine, &run) {
+                break;
+            }
+            // One short word can begin a value by chance. Three letters are enough to take it out.
+            if run.chars().count() >= 3 || mine.contains(&run) {
+                out[i..=j].fill(true);
+            }
+        }
+    }
+    let mut best: Option<&str> = None;
+    let mut i = 0;
+    while i < words.len() {
+        if out[i] {
+            i += 1;
+            continue;
+        }
+        let start = i;
+        while i < words.len() && !out[i] {
+            i += 1;
+        }
+        // Marks at the end, like ! and ?, stay. Up to the next word that goes out.
+        let from = if start == 0 { 0 } else { words[start].0 };
+        let to = words.get(i).map_or(text.len(), |w| w.0);
+        let run = text[from..to].trim();
+        if run.chars().filter(|c| c.is_alphabetic()).count() >= 5 && best.is_none_or(|b| run.chars().count() > b.chars().count()) {
+            best = Some(run);
+        }
+    }
+    Fixed { fixed: best.map(str::to_owned), hides: out.contains(&true) }
+}

@@ -74,7 +74,7 @@ class Walk:
                 if c.content(list(at)) != content:
                     c.clear(list(at))
                     if c.look()["here"] != list(at):
-                        raise Stuck(f"clearing the box {label or at} left it")
+                        raise Stuck(f"clearing the box at {at} left it")
                 typed = c.type(list(at), value, ours=whose in ("ours", "letter")) if value else dict(typed=0, silent=[])
                 now = c.look()
                 shown = c.content(list(at))
@@ -100,7 +100,7 @@ class Walk:
             spec = dict(at=at, label=label, guess=g, content=content, whose=whose, value=value, how=how, shown=shown,
                         capitals=bool(value) and shown.strip() != value and shown.strip() == value.upper())
             return spec, what
-        raise Stuck(f"the box {label or at} takes nothing that we tried")
+        raise Stuck(f"the box at {at} takes nothing that we tried")
 
     def failed(self):
         """A copy got stuck right after this try. The next copy leaves it out."""
