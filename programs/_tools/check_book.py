@@ -9,15 +9,16 @@ import hashlib, os, re, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import dbf, people
 
-PERSON = re.compile(r"NOM|NAME|END|ADDR|DEP\d|TEL|FONE|PHONE|FAX|RG|CIC|CPF|IDEN|DRIVER")
-NAMES = re.compile(r"NOM|NAME|DEP\d|DRIVER|END|ADDR")
+PERSON = re.compile(r"NOM|NAME|END|ADDR|DEP\d|TEL|FONE|PHONE|FAX|RG|CIC|CPF|IDEN|DRIVER|^BANCO$|^OBS$")
+NAMES = re.compile(r"NOM|NAME|DEP\d|DRIVER|END|ADDR|^BANCO$|^OBS$")
 TABLES = (".DBF", ".TRP")
 # Words of our own invented records that also stand somewhere in an original. Each is a plain word, not a person.
 # Strings of the program itself in which a word happens to stand: a column "QTDE_DIAS" (days) and the film kind "GUERRA" (war).
-HARMLESS = (b"QTDE_DIAS", b"GUGUERRA")
+# "Conta do Caixa" is the first account that fluxo-caixa makes by itself.
+HARMLESS = (b"QTDE_DIAS", b"GUGUERRA", b"CONTA DO CAIXA")
 # The program's own files. They never change, and they may name their maker, which is his right.
 FIXED = (".EXE", ".HLP", ".PIC")
-COMMON = {b"RUA", b"SAMPLE", b"EXEMPLO", b"CENTRO", b"ROAD", b"NAGAR"}
+COMMON = {b"RUA", b"SAMPLE", b"EXEMPLO", b"CENTRO", b"ROAD", b"NAGAR", b"BANCO", b"CONTA", b"CAIXA"}
 
 
 def folder_sha(folder):
@@ -31,7 +32,7 @@ def original_people(folder):
     for name in sorted(os.listdir(folder)):
         if name == "HEADER.TXT":  # Alankar's letterhead: the shop's own name, streets and phones
             whole |= {x.strip().upper() for x in open(f"{folder}/{name}", "rb").read().splitlines() if len(x.strip()) >= 4}
-        if not name.upper().endswith(TABLES):
+        if not name.upper().endswith(TABLES) or name == "IMPRESS.DBF":  # fluxo-caixa keeps its kinds of printer there
             continue
         for _, row in dbf.rows(open(f"{folder}/{name}", "rb").read()):
             for column, value in row.items():

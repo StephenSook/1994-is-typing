@@ -4,12 +4,13 @@ use check::{Input, book_sha, check};
 use contract::BookSource;
 use saves::replay;
 
+const FLUXO: [&str; 5] = ["fluxo-1", "fluxo-2", "fluxo-3", "fluxo-4", "fluxo-5"];
 const STOCK: &str = "KEYSHOP.TBL";
 const NEW: usize = 977 * 120;
 
 #[test]
 fn every_real_save_is_accepted() {
-    for id in ["sccv", "alankar", "camera3", "dhpos"] {
+    for id in ["sccv", "alankar", "camera3", "dhpos"].into_iter().chain(FLUXO) {
         let (input, parent, after) = replay(id);
         let answer = check(&input, &parent, &after, None).expect(id);
         assert_eq!(answer.receipt, input.draft);
@@ -62,7 +63,7 @@ fn refused(input: &Input, before: &BookSource, after: &BookSource) -> &'static s
 
 #[test]
 fn one_changed_byte_in_a_real_save_is_refused() {
-    for id in ["sccv", "alankar", "camera3"] {
+    for id in ["sccv", "alankar", "camera3"].into_iter().chain(FLUXO) {
         let (input, parent, mut after) = replay(id);
         check(&input, &parent, &after, None).expect(id);
         let table = after.files.get_mut(&input.map.file).expect("table");
@@ -144,4 +145,73 @@ fn a_blank_dbf_key_still_fails() {
     check(&input, &parent, &after, None).expect("unchanged capture");
     after.files.get_mut("CVBCLIEN.DBF").expect("customers")[419..424].fill(b' ');
     assert_eq!(refused(&input, &parent, &after), "key");
+}
+
+/// The new row as bytes of the program's own file.
+fn new_row(id: &str) -> (Input, BookSource, BookSource, usize) {
+    let (input, parent, after) = replay(id);
+    let table = &after.files[&input.map.file];
+    let row = table.len() - 1 - 78; // 78 bytes a row, then the end mark
+    assert_eq!(row, parent.files[&input.map.file].len() - 1);
+    (input, parent, after, row)
+}
+
+#[test]
+fn day_and_month_not_swapped() {
+    for (id, asked, stored) in [("fluxo-1", "05/06/2027", b"20270605"), ("fluxo-2", "06/05/2027", b"20270506")] {
+        let (input, parent, mut after, row) = new_row(id);
+        check(&input, &parent, &after, None).expect(id);
+        assert_eq!(input.job.values().expect("values")["since"], asked);
+        let day = &mut after.files.get_mut("BANCO.DBF").expect("accounts")[row + 70..row + 78];
+        assert_eq!(day, stored);
+        // The same day with its month and day changed over is a good date too, and must still fail.
+        for i in 4..6 {
+            day.swap(i, i + 2);
+        }
+        assert_eq!(refused(&input, &parent, &after), "found", "{id}");
+    }
+}
+
+#[test]
+fn decimal_comma_kept() {
+    for (id, asked, stored) in [
+        ("fluxo-1", "1234,56", "     1234.56"),
+        ("fluxo-2", "0,00", "        0.00"),
+        ("fluxo-3", "999999999,99", "999999999.99"),
+        ("fluxo-4", "10,50", "       10.50"),
+        ("fluxo-5", "12345678,90", " 12345678.90"),
+    ] {
+        let (input, parent, mut after, row) = new_row(id);
+        check(&input, &parent, &after, None).expect(id);
+        assert_eq!(input.job.values().expect("values")["opening"], asked);
+        let money = &mut after.files.get_mut("BANCO.DBF").expect("accounts")[row + 46..row + 58];
+        assert_eq!(std::str::from_utf8(money).expect("digits"), stored);
+        // A lost comma makes the amount a hundred times larger.
+        let hundred = format!("{:>9}.00", asked.replace(',', "").parse::<u64>().expect("amount") % 1_000_000_000);
+        if hundred.as_bytes() != stored.as_bytes() {
+            money.copy_from_slice(hundred.as_bytes());
+            assert_eq!(refused(&input, &parent, &after), "found", "{id}");
+        }
+    }
+}
+
+#[test]
+fn portuguese_letters_are_bytes_of_table_850() {
+    let mut seen = std::collections::BTreeSet::new();
+    for id in FLUXO {
+        let (input, parent, mut after, row) = new_row(id);
+        let name = input.job.values().expect("values")["account"].clone();
+        let bytes: Vec<u8> = name.chars().map(|c| text::Table::by_name("cp850").expect("table").byte(c).expect("letter")).collect();
+        let at = row + 11;
+        assert_eq!(&after.files["BANCO.DBF"][at..at + bytes.len()], bytes, "{id}");
+        for (i, c) in name.chars().enumerate().filter(|(_, c)| !c.is_ascii()) {
+            seen.insert(c);
+            // The same letter from table 860, which our two other Brazilian programs use, or a plain space.
+            let other = text::Table::by_name("cp860").expect("table").byte(c).filter(|b| *b != bytes[i]).unwrap_or(b' ');
+            after.files.get_mut("BANCO.DBF").expect("accounts")[at + i] = other;
+            refused(&input, &parent, &after);
+            after.files.get_mut("BANCO.DBF").expect("accounts")[at + i] = bytes[i];
+        }
+    }
+    assert_eq!(seen.into_iter().collect::<String>(), "\u{ba}\u{c0}\u{c1}\u{c2}\u{c3}\u{c7}\u{c9}\u{ca}\u{cd}\u{d3}\u{d4}\u{d5}\u{da}\u{dc}");
 }
