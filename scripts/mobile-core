@@ -1,0 +1,187 @@
+#!/usr/bin/env python3
+"""Builds the part that both phone apps share (crates/mobile), always in release mode.
+
+  ./scripts/mobile-core ios            an xcframework for iPhone and simulator, and the Swift side
+  ./scripts/mobile-core android        the .so for arm64 and x86_64, and the Kotlin side
+  ./scripts/mobile-core host           a library for this computer and the Kotlin side, for the quick Kotlin test
+  ./scripts/mobile-core test-ios       runs the Swift test on a simulator (IOS_SIMULATOR=name or id)
+  ./scripts/mobile-core test-host      runs the Kotlin test on this computer
+  ./scripts/mobile-core test-android   runs the Kotlin test on an emulator that is running (ANDROID_SERIAL=emulator-5580)
+
+Everything it writes lies in build/ folders, which git does not see. The two apps build as before without it.
+"""
+import json, os, pathlib, shutil, struct, subprocess, sys, time, zlib
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+IOS = ROOT / "apps/ios/OldScreen"
+ANDROID = ROOT / "apps/android/oldscreen"
+TARGET = ROOT / "target"
+CARGO = ["rustup", "run", "stable", "cargo"] if shutil.which("rustup") else ["cargo"]
+CARGO_NDK = "4.1.2"
+NDK = "28.2.13676358"
+OLDEST_ANDROID, OLDEST_IOS = "29", "18.0"
+SYMBOL = b"uniffi_oldscreen_fn_method_screenreader_look"
+
+
+def run(*cmd, env=None, cwd=ROOT, out=None):
+    print("+", " ".join(map(str, cmd)), flush=True)
+    done = subprocess.run([str(c) for c in cmd], cwd=cwd, env={**os.environ, **(env or {})}, stdout=out)
+    if done.returncode:
+        sys.exit(f"mobile-core: this failed: {' '.join(map(str, cmd))[:200]}")
+    return done
+
+
+def fresh(folder):
+    shutil.rmtree(folder, ignore_errors=True)
+    folder.mkdir(parents=True)
+    return folder
+
+
+def timed(name, work):
+    start = time.time()
+    work()
+    print(f"mobile-core: {name} took {time.time() - start:.1f} s")
+
+
+def crate(kind, *more):
+    return ["rustc", "-p", "mobile", "--lib", "--release", "--locked", "--crate-type", kind, *more]
+
+
+def bindgen(name, *args):
+    run(*CARGO, "run", "-q", "-p", "mobile", "--locked", "--features", "bindgen", "--bin", name, "--", *args)
+
+
+def host_library():
+    run(*CARGO, *crate("cdylib"))
+    return TARGET / "release" / ("liboldscreen.dylib" if sys.platform == "darwin" else "liboldscreen.so")
+
+
+def png(raw, width, height):
+    """A grey PNG without a colour profile."""
+    part = lambda kind, data: struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+    rows = b"".join(b"\0" + raw[y * width : (y + 1) * width] for y in range(height))
+    return b"\x89PNG\r\n\x1a\n" + part(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 0, 0, 0, 0)) + part(b"IDAT", zlib.compress(rows, 9)) + part(b"IEND", b"")
+
+
+def pictures(folder, pack):
+    """The drawn job of the tests. `pack` gives the ending of the name and the bytes for one picture."""
+    raw = fresh(TARGET / "mobile-pictures")
+    run(*CARGO, "run", "-q", "-p", "mobile", "--locked", "--example", "pictures", "--", raw)
+    script = json.loads((raw / "script.json").read_text(encoding="utf-8"))
+    if len(script["steps"]) < 20:
+        sys.exit("mobile-core: the drawn job is too short")
+    fresh(folder)
+    shutil.copy(raw / "script.json", folder)
+    for grey in raw.glob("*.grey"):
+        ending, data = pack(grey.read_bytes(), script["width"], script["height"])
+        (folder / (grey.stem + ending)).write_bytes(data)
+
+
+def ios():
+    build = fresh(IOS / "build")
+    libraries = []
+    for target in ("aarch64-apple-ios", "aarch64-apple-ios-sim"):
+        timed(target, lambda: run(*CARGO, *crate("staticlib", "--target", target), env={"IPHONEOS_DEPLOYMENT_TARGET": OLDEST_IOS}))
+        libraries.append(TARGET / target / "release/liboldscreen.a")
+    # In a folder of its own, so that two such frameworks never write over one module map.
+    headers = build / "headers"
+    bindgen("uniffi-bindgen-swift", libraries[0], headers / "OldScreenFFI", "--headers", "--modulemap", "--module-name", "OldScreenFFI", "--modulemap-filename", "module.modulemap")
+    bindgen("uniffi-bindgen-swift", libraries[0], build / "swift", "--swift-sources")
+    parts = [x for lib in libraries for x in ("-library", lib, "-headers", headers)]
+    run("xcodebuild", "-create-xcframework", *parts, "-output", build / "OldScreenFFI.xcframework")
+    pictures(build / "pictures", lambda raw, w, h: (".png", png(raw, w, h)))
+    for lib in sorted((build / "OldScreenFFI.xcframework").rglob("*.a")):
+        if SYMBOL not in lib.read_bytes():
+            sys.exit(f"mobile-core: {lib} does not hold the reader")
+        print(f"mobile-core: {lib.parent.name} {lib.stat().st_size:,} bytes, before the linker takes only what the app uses")
+
+
+def kotlin(library):
+    bindgen("uniffi-bindgen", "generate", library, "--language", "kotlin", "--no-format", "--out-dir", fresh(ANDROID / "build-core/kotlin"))
+    pictures(ANDROID / "build-core/pictures", lambda raw, w, h: (".z", zlib.compress(raw, 9)))
+
+
+def host():
+    library = host_library()
+    kotlin(library)
+    shutil.copy(library, fresh(ANDROID / "build-core/host"))
+
+
+def page_size(so):
+    """The smallest alignment of a loaded part, and the machine. Phones with 16 KB pages need 16384."""
+    data = so.read_bytes()
+    if data[:5] != b"\x7fELF\x02" or SYMBOL not in data:
+        sys.exit(f"mobile-core: {so} is not our 64-bit library")
+    machine, start = struct.unpack_from("<H", data, 18)[0], struct.unpack_from("<Q", data, 32)[0]
+    size, count = struct.unpack_from("<HH", data, 54)
+    loads = [struct.unpack_from("<Q", data, start + i * size + 48)[0] for i in range(count) if struct.unpack_from("<I", data, start + i * size)[0] == 1]
+    return min(loads), {183: "arm64-v8a", 62: "x86_64"}.get(machine)
+
+
+def android():
+    have = subprocess.run([*CARGO, "ndk", "--version"], capture_output=True, text=True).stdout.split()
+    if have[-1:] != [CARGO_NDK]:
+        sys.exit(f"mobile-core: cargo install cargo-ndk --version {CARGO_NDK} --locked")
+    sdk = pathlib.Path(os.environ.get("ANDROID_HOME") or pathlib.Path.home() / "Library/Android/sdk")
+    ndk = pathlib.Path(os.environ.get("MOBILE_CORE_NDK") or sdk / "ndk" / NDK)
+    if not ndk.is_dir():
+        sys.exit(f"mobile-core: the Android NDK is not at {ndk}. Install ndk;{NDK} or set MOBILE_CORE_NDK")
+    out = fresh(ANDROID / "build-core/jniLibs")
+    host()
+    env = {"ANDROID_NDK_HOME": str(ndk), "CARGO_PROFILE_RELEASE_STRIP": "symbols"}
+    for abi in ("arm64-v8a", "x86_64"):
+        timed(abi, lambda: run(*CARGO, "ndk", "-t", abi, "-P", OLDEST_ANDROID, "-o", out, *crate("cdylib"), env=env))
+        so = out / abi / "liboldscreen.so"
+        align, machine = page_size(so)
+        if machine != abi or align < 16384:
+            sys.exit(f"mobile-core: {so} is for {machine} with pages of {align}")
+        print(f"mobile-core: {abi} {so.stat().st_size:,} bytes, pages of {align}")
+
+
+def test_ios():
+    name = os.environ.get("IOS_SIMULATOR", "iPhone 17")
+    key = "id" if len(name) == 36 else "name"
+    log = IOS / "build/test.txt"
+    with log.open("w") as out:
+        run("xcodebuild", "test", "-scheme", "OldScreen", "-configuration", "Release", "-destination", f"platform=iOS Simulator,{key}={name}",
+            "-derivedDataPath", IOS / "build/derived", "ENABLE_TESTABILITY=YES", cwd=IOS, out=out)
+    # A run without tests is green too, so they are counted.
+    good = [line for line in log.read_text(encoding="utf-8").splitlines() if " passed after " in line and "Test " in line and "run with" not in line]
+    print("\n".join(good))
+    if len(good) < 5:
+        sys.exit(f"mobile-core: only {len(good)} Swift tests passed, see {log}")
+
+
+GRADLE = ROOT / "apps/android"
+
+
+def test_host():
+    run("./gradlew", "--console=plain", ":oldscreen:testReleaseUnitTest", cwd=GRADLE)
+
+
+def test_android():
+    serial = os.environ.get("ANDROID_SERIAL", "")
+    # A phone on the cable can be somebody's own phone. This test only ever goes to an emulator.
+    if not serial.startswith("emulator-"):
+        sys.exit("mobile-core: name a running emulator in ANDROID_SERIAL, like emulator-5580")
+    run("./gradlew", "--console=plain", ":oldscreen:assembleReleaseAndroidTest", cwd=GRADLE)
+    apk = ANDROID / "build/outputs/apk/androidTest/release/oldscreen-release-androidTest.apk"
+    adb = pathlib.Path(os.environ.get("ANDROID_HOME") or pathlib.Path.home() / "Library/Android/sdk") / "platform-tools/adb"
+    run(adb, "-s", serial, "install", "-r", "-t", apk)
+    said = subprocess.run([adb, "-s", serial, "shell", "am", "instrument", "-w", "typing1994.oldscreen.test/androidx.test.runner.AndroidJUnitRunner"], capture_output=True, text=True).stdout
+    print(said)
+    subprocess.run([adb, "-s", serial, "uninstall", "typing1994.oldscreen.test"], capture_output=True)
+    # The runner gives 0 also when a test fails. Only its own words count, and at least five tests.
+    good = [line for line in said.splitlines() if line.startswith("OK (")]
+    if not good or int(good[0].split("(")[1].split()[0]) < 5:
+        sys.exit("mobile-core: the Kotlin test did not pass")
+
+
+STEPS = {"ios": ios, "android": android, "host": host, "test-ios": test_ios, "test-host": test_host, "test-android": test_android}
+
+if __name__ == "__main__":
+    wanted = sys.argv[1:]
+    if not wanted or any(w not in STEPS for w in wanted):
+        sys.exit(__doc__)
+    for w in wanted:
+        timed(w, STEPS[w])

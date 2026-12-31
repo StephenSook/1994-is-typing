@@ -1,9 +1,11 @@
 import { CloudJob, type JobInSnapshot } from '@1994/contract';
-import { outboxOf } from '../session';
-import { deliverOne, type Delivery, type FailedJob } from './delivery';
+import { outboxOf, UNKNOWN } from '../session';
+import { deliverOne, inLine, type Delivery, type FailedJob } from './delivery';
 
 interface Options extends Delivery {
   online?: boolean;
+  /** Asked right before each send. False: this browser is no longer in that shop, or cannot write down that the entry goes. Then nothing goes. */
+  mayGo?: (jobId: string) => boolean;
   later?: (ms: number, run: () => void) => () => void;
   onChange?: (count: number, answer?: JobInSnapshot) => void;
   onError?: (error: unknown) => void;
@@ -85,6 +87,7 @@ export async function openOutbox(options: Options) {
   let more = false;
 
   function count() {
+    if (closed) return Promise.resolve(0);
     return transaction<number>(db, 'readonly', (line, _, done) => {
       const request = line.count();
       request.onsuccess = () => done(request.result);
@@ -92,9 +95,40 @@ export async function openOutbox(options: Options) {
   }
 
   function failed() {
+    if (closed) return Promise.resolve([]);
     return transaction<FailedJob[]>(db, 'readonly', (line, _, done) => {
       const request = line.transaction.objectStore('failed').getAll();
       request.onsuccess = () => done(request.result);
+    });
+  }
+
+  /** Puts what nobody could tell back into the line. It is asked about first, and sent again only when the shop has no such number. */
+  async function askAgain(id?: string) {
+    if (closed) return;
+    const moved = await transaction<boolean>(db, 'readwrite', (line, _, done) => {
+      const cursor = line.transaction.objectStore('failed').openCursor();
+      let any = false;
+      cursor.onsuccess = () => {
+        const row = cursor.result;
+        if (!row) return done(any);
+        const { job, reason } = row.value as FailedJob;
+        if (reason === UNKNOWN && (!id || (job as CloudJob).id === id)) {
+          any = true;
+          line.put({ pendingRead: job }, row.key);
+          row.delete();
+        }
+        row.continue();
+      };
+    });
+    if (moved && !closed) options.onChange?.(await count());
+    await drain();
+  }
+
+  /** Written down before it goes: a page that dies now must know later that the shop may have it. False: the row is gone. */
+  function going(key: IDBValidKey, body: unknown) {
+    return transaction<boolean>(db, 'readwrite', (line, _, done) => {
+      const row = line.getKey(key);
+      row.onsuccess = () => { if (row.result !== undefined) line.put({ tried: body }, key); done(row.result !== undefined); };
     });
   }
 
@@ -106,6 +140,11 @@ export async function openOutbox(options: Options) {
         request.onsuccess = () => done(request.result);
       });
       if (!first || !online || closed) return;
+      const { body, tried } = inLine(first.value);
+      const job = CloudJob.safeParse(body).data;
+      if (job && options.mayGo && !options.mayGo(job.id)) return waitAndDrain();
+      if (job && !tried && !(await going(first.key, body))) continue;
+      if (closed) return;
       const result = await deliverOne(first.value, options);
       if (closed) return;
       if ('retry' in result) {
@@ -201,6 +240,6 @@ export async function openOutbox(options: Options) {
   db.onversionchange = close;
   window.addEventListener('online', connected);
   window.addEventListener('offline', disconnected);
-  void drain().catch(report);
-  return { enqueue, count, failed, setOnline, close };
+  void askAgain().catch(report);
+  return { enqueue, askAgain, count, failed, setOnline, close };
 }

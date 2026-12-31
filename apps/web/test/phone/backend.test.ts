@@ -1,6 +1,7 @@
 import { expect, it, vi } from 'vitest';
 import { CloudJob, DoorRequest, CutAnswer, GuestShop, RecordRow, UndoPreview } from '@1994/contract';
 import { backend } from '../../src/phone/backend';
+import { deliverOne } from '../../src/phone/delivery';
 import { add, snapshot, recorded } from './recorded';
 
 const session = DoorRequest.parse(recorded('requests/door'));
@@ -220,4 +221,38 @@ it('stopping wakes silences a failure still in flight', async () => {
   api.stopWakes();
   await expect(pending).rejects.toThrow('offline');
   expect(onWakeError).not.toHaveBeenCalled();
+});
+
+/** 3 MB in pieces, after a good beginning. It counts how much of it somebody took. */
+function huge(status = 200) {
+  const taken = { pieces: 0, stopped: false };
+  const body = new ReadableStream<Uint8Array>({
+    pull(to) { to.enqueue(new Uint8Array(64 * 1024).fill(32)); if (++taken.pieces === 48) to.close(); },
+    cancel() { taken.stopped = true; },
+  });
+  return { taken, response: new Response(body, { status, headers: { 'Content-Type': 'application/json' } }) };
+}
+
+it('an answer of the database above 1 MB is not read to its end, and the entry counts as unknown and not as refused', async () => {
+  const [first, second] = [huge(), huge()];
+  vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(first.response).mockResolvedValueOnce(second.response);
+  const api = backend({ gate: '/gate', session: { contract: 1, shopId: add.shopId }, url: 'https://db.example.org', publishableKey: 'hpk_v1.local' });
+  const options = { shopId: add.shopId, send: api.addJob, readJob: api.readJob };
+  expect(await deliverOne(add, options)).toEqual({ pendingRead: add });
+  expect(await deliverOne({ pendingRead: add }, options)).toEqual({ failed: { job: add, reason: 'unknown' } });
+  for (const { taken } of [first, second]) {
+    expect(taken.stopped).toBe(true);
+    expect(taken.pieces).toBeLessThan(20);
+  }
+});
+it('an answer of the gate above 1 MB is refused, also when its length says so before', async () => {
+  const { api, request } = setup();
+  const { taken, response } = huge();
+  request.mockResolvedValueOnce(response);
+  await expect(api.door()).rejects.toThrow();
+  expect(taken.stopped).toBe(true);
+  const text = vi.fn();
+  request.mockResolvedValueOnce(Object.assign(new Response('{}', { headers: { 'Content-Length': '2000000' } }), { text }));
+  await expect(api.door()).rejects.toThrow();
+  expect(text).not.toHaveBeenCalled();
 });

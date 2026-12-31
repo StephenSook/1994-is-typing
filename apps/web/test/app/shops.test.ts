@@ -1,50 +1,8 @@
 import { expect, it, vi } from 'vitest';
-import { openLine } from '../../src/app/line';
-import { atRest, openNow } from '../../src/app/now';
 import { goesByItself } from '../../src/app/whichShop';
-import { openSession, type Mine, type Store } from '../../src/session';
 import { mine } from './open-page';
+import { LATER, phone } from './real-line';
 
-const LATER = '2099-01-01T00:00:00Z';
-
-/** A phone with the real line. Every guest shop that it asks for is a new one, and the test can end a shop. */
-function phone() {
-  const all = new Map<string, string>();
-  const store: Store = { getItem: (n) => all.get(n) ?? null, setItem: (n, v) => void all.set(n, v), removeItem: (n) => void all.delete(n) };
-  const opened: string[] = [];
-  const over = new Set<string>();
-  const calls: [string, Record<string, unknown>][] = [];
-  const rpc = async (name: string, args: Record<string, unknown>) => {
-    if (name === 'open_guest_shop') {
-      opened.push(crypto.randomUUID());
-      return { data: { shopId: opened.at(-1), guestCredential: 'x'.repeat(24), endsAt: LATER }, error: null };
-    }
-    calls.push([name, args]);
-    const job = (args as { job?: { id: string; kind: string } }).job;
-    return { data: job ? { id: job.id, kind: job.kind, state: 'waiting', stateVersion: 1, queuePosition: 0 } : [], error: null };
-  };
-  // No computer is free, so nothing but the shops matters here.
-  const request = async (url: string, init: RequestInit) => {
-    const { shopId } = JSON.parse(String(init.body)) as { shopId: string };
-    if (over.has(shopId)) return new Response(null, { status: 410 });
-    return url.endsWith('/door') ? Response.json({ source: 'practice', reason: 'full' }, { status: 503 }) : Response.json({ state: 'starting' }, { status: 202 });
-  };
-  function open() {
-    const session = openSession(() => store);
-    const now = openNow(atRest(true, session.mine(), session.waiting().length));
-    const line = openLine({
-      addresses: { url: '', key: '', gate: 'https://gate.example' }, session, now, form: { id: 'customer', version: 1, fields: [] } as never,
-      rpc, request, Socket: vi.fn() as never, clock: { now: Date.now, later: () => () => undefined },
-    });
-    const is = (link: string) => vi.waitFor(() => expect(now.get().link).toBe(link));
-    /** What the page does with a tap on Save. */
-    const save = async (entry: Mine) => { session.remember(entry); session.wait(entry); await line.send(entry); };
-    const end = async () => { over.add(now.get().shopId!); line.again(); await is('ended'); };
-    return { session, now, line, is, save, end };
-  }
-  const sentTo = () => calls.filter(([name]) => name === 'add_job').map(([, { job }]) => { const { id, shopId, kind } = job as Mine & { shopId: string }; return { id, shopId, kind }; });
-  return { open, opened, calls, sentTo };
-}
 const row = { key: '7', rowVersion: 3, seenHash: 'a'.repeat(64) };
 
 it('a new entry written before any shop goes to the first guest shop, once and with the same number', async () => {

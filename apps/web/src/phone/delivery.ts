@@ -1,5 +1,6 @@
 import { CloudJob, type JobInSnapshot } from '@1994/contract';
 import { ZodError } from 'zod';
+import { UNKNOWN } from '../session';
 import { cloudAnswer, NoSuchJob, UnclearAnswer } from './answer';
 
 export interface Delivery {
@@ -34,10 +35,18 @@ function permanentReason(error: unknown) {
   if (status && status >= 400) return String(status);
 }
 
+/** An entry in the line: as it was written, or with what is known about an earlier send. `tried` = it went out, and no clear answer came. */
+export function inLine(entry: unknown) {
+  const known = entry !== null && typeof entry === 'object' ? entry : {};
+  if ('pendingRead' in known) return { checking: true, tried: true, body: known.pendingRead };
+  if ('tried' in known) return { checking: false, tried: true, body: known.tried };
+  return { checking: false, tried: false, body: entry };
+}
+
 export async function deliverOne(entry: unknown, options: Delivery): Promise<Result> {
-  const checking = entry !== null && typeof entry === 'object' && 'pendingRead' in entry;
-  const job = CloudJob.safeParse(checking ? entry.pendingRead : entry).data;
-  if (!job) return { failed: { job: entry, reason: 'Invalid job' } };
+  const { checking, tried, body } = inLine(entry);
+  const job = CloudJob.safeParse(body).data;
+  if (!job) return { failed: { job: body, reason: 'Invalid job' } };
   if (job.shopId !== options.shopId) return { failed: { job, reason: 'Wrong shop' } };
   try {
     const reply = checking ? await options.readJob(job.id, job.shopId) : await options.send(job);
@@ -47,9 +56,12 @@ export async function deliverOne(entry: unknown, options: Delivery): Promise<Res
     if (checking && error instanceof NoSuchJob) return { sendAgain: job };
     if (error instanceof UnclearAnswer || error instanceof ZodError || error instanceof SyntaxError) {
       if (!checking) return { pendingRead: job };
-      return { failed: { job, reason: error instanceof UnclearAnswer ? error.message : 'Invalid job answer' } };
+      return { failed: { job, reason: UNKNOWN } };
     }
     const reason = permanentReason(error);
-    return reason ? { failed: { job, reason } } : { retry: error };
+    if (!reason) return { retry: error };
+    // A shop that says no now can still have the entry from an earlier send. Only an answer about that number settles it.
+    if (checking) return { failed: { job, reason: UNKNOWN } };
+    return tried ? { pendingRead: job } : { failed: { job, reason } };
   }
 }

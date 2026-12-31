@@ -8,7 +8,8 @@
     "types": "tsc -p .",
     "page": "node page.ts",
     "serve": "node server/main.ts",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "alive": "node alive.ts"
   },
   "dependencies": {
     "@1994/contract": "workspace:*"

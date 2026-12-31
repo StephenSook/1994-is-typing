@@ -1,0 +1,243 @@
+{
+  "formId": "program",
+  "startKeys": [],
+  "pathKeys": [
+    {
+      "press": {
+        "key": "Right"
+      },
+      "waitFor": "Registratie"
+    },
+    {
+      "press": {
+        "key": "Enter"
+      }
+    },
+    {
+      "press": {
+        "key": "Insert"
+      },
+      "waitFor": "PROGRAMMA"
+    }
+  ],
+  "boxes": [
+    {
+      "key": "name",
+      "screen": "main",
+      "at": [
+        17,
+        3,
+        30
+      ],
+      "column": "NAME",
+      "required": true,
+      "maxBytes": 30,
+      "letters": "as_typed",
+      "readBack": "trimmed"
+    },
+    {
+      "key": "disk",
+      "screen": "main",
+      "at": [
+        17,
+        36,
+        5
+      ],
+      "column": "DISKNR",
+      "required": true,
+      "maxBytes": 5,
+      "letters": "as_typed",
+      "readBack": "trimmed"
+    },
+    {
+      "key": "disks",
+      "screen": "main",
+      "at": [
+        17,
+        48,
+        2
+      ],
+      "column": "DISKS",
+      "required": true,
+      "maxBytes": 2,
+      "letters": "as_typed",
+      "readBack": "trimmed",
+      "number": {
+        "decimal": ".",
+        "places": 0,
+        "stored": "dbf-N"
+      }
+    },
+    {
+      "key": "archive",
+      "screen": "main",
+      "at": [
+        17,
+        56,
+        2
+      ],
+      "column": "ARCNR",
+      "required": true,
+      "maxBytes": 2,
+      "letters": "as_typed",
+      "readBack": "trimmed",
+      "number": {
+        "decimal": ".",
+        "places": 0,
+        "stored": "dbf-N"
+      }
+    },
+    {
+      "key": "category",
+      "screen": "main",
+      "at": [
+        17,
+        62,
+        2
+      ],
+      "column": "CATNR",
+      "required": true,
+      "maxBytes": 2,
+      "letters": "as_typed",
+      "readBack": "trimmed",
+      "number": {
+        "decimal": ".",
+        "places": 0,
+        "stored": "dbf-N"
+      }
+    }
+  ],
+  "endKeys": [
+    {
+      "press": {
+        "key": "Enter"
+      }
+    }
+  ],
+  "leaveKeys": [
+    {
+      "press": {
+        "key": "Esc"
+      }
+    },
+    {
+      "press": {
+        "key": "Esc"
+      }
+    },
+    {
+      "press": {
+        "text": "J"
+      },
+      "waitFor": "Zeker weten"
+    }
+  ],
+  "expectTitle": {
+    "row": 3,
+    "col": 3,
+    "text": "PROGRAMMA"
+  },
+  "file": "PROGRAMS.DBF",
+  "keyColumn": "NAME",
+  "openRow": {
+    "by": "key",
+    "keys": [
+      {
+        "press": {
+          "key": "Right"
+        },
+        "waitFor": "Registratie"
+      },
+      {
+        "press": {
+          "key": "Enter"
+        }
+      },
+      {
+        "press": {
+          "key": "F4"
+        }
+      }
+    ]
+  },
+  "sideChanges": [
+    {
+      "file": "PROGRAMS.DBF",
+      "kind": "header",
+      "note": "the date of the last change and the number of rows"
+    },
+    {
+      "file": "PROGRAMS.DBF",
+      "kind": "counter",
+      "column": "MERK",
+      "note": "no mark on a new line, the program writes F itself"
+    },
+    {
+      "file": "DISKNRS.DBF",
+      "kind": "counter",
+      "note": "a new diskette gets a line in the program's own list of diskettes. We do not read that line"
+    },
+    {
+      "file": "PROGNAME.NTX",
+      "kind": "index",
+      "note": "its own list"
+    },
+    {
+      "file": "PROGDISK.NTX",
+      "kind": "index",
+      "note": "its own list"
+    },
+    {
+      "file": "PROGCAT.NTX",
+      "kind": "index",
+      "note": "its own list"
+    },
+    {
+      "file": "DISKNR.NTX",
+      "kind": "index",
+      "note": "its own list"
+    }
+  ],
+  "dangerKeys": [
+    {
+      "label": "Del Wis",
+      "press": {
+        "key": "Delete"
+      }
+    }
+  ],
+  "programId": "marjan",
+  "version": 1,
+  "afterSaveAnswers": [],
+  "screenPrint": "0000000000000000000000000000000000000000000000000000000000000000",
+  "maskedCells": [],
+  "handFixes": 5,
+  "text": {
+    "input": {
+      "table": "cp437",
+      "tableSha": "2348ffabbba261e506d445a3308b920fc485d48a8578b5403367eb15627678e7",
+      "proof": "words",
+      "evidenceId": "docs/spikes/w5.md",
+      "order": "logical",
+      "shaped": false
+    },
+    "screen": {
+      "table": "cp437",
+      "tableSha": "2348ffabbba261e506d445a3308b920fc485d48a8578b5403367eb15627678e7",
+      "proof": "words",
+      "evidenceId": "docs/spikes/w5.md",
+      "order": "logical",
+      "shaped": false
+    },
+    "storage": {
+      "table": "cp437",
+      "tableSha": "2348ffabbba261e506d445a3308b920fc485d48a8578b5403367eb15627678e7",
+      "proof": "words",
+      "evidenceId": "docs/spikes/w5.md",
+      "order": "logical",
+      "shaped": false
+    },
+    "keyboard": "us",
+    "provenLetters": " &-0123456789ACDEFGLMNPRSacdehilmnopqrstuvÄÉÖÜàèéêëïöüƒ"
+  }
+}

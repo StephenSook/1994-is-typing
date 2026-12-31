@@ -1,11 +1,13 @@
-"""The four main forms, corrected by hand. write_forms.py turns this into form.json, map.json and manifest.json.
+"""The main form of each program, corrected by hand. write_forms.py turns this into form.json, map.json and manifest.json.
 
-Every position, column and key here was tried on the real program by run_map.py. Three words need a rule:
+Every position, column and key here was tried on the real program by run_map.py. Four things need a rule:
 
 maskedCells  Cells that change by themselves (a clock, a date the program fills in, a list behind the form). When the
              cursor stops inside one of them while boxes are still open, it is a box we do not fill: press Enter, type nothing.
 afterSaveAnswers  A question the program asks, during the boxes or after the save. Each is answered when its words show.
 openRow.keys Keys from the main menu. With by "key", the row's key is typed when the cursor stands in the key's own box.
+number       A box may show a big number in groups, like 1.234,56. The group marks are taken off before the box is compared, but only
+             when each stands in its own place. What is typed has none: 1234,56.
 """
 EVIDENCE = "docs/spikes/2a.md"
 DAY = {"order": "dmy", "yearDigits": 2, "century": {"from": 1900, "evidenceId": EVIDENCE}, "calendar": "gregory"}
@@ -34,6 +36,8 @@ def side(file, kind, note, column=None):
 
 FIVE_DOWN = [key("Down", "ADDRESS BOOK"), *[key("Down")] * 4]
 WHOLE = {"decimal": ".", "places": 0, "stored": "dbf-N"}
+COMMA = {"decimal": ",", "places": 2, "stored": "dbf-N"}
+DAY4 = {"order": "dmy", "yearDigits": 4, "century": None, "calendar": "gregory"}
 FORMS = {
     "sccv": {
         "id": "customer", "name": "New customer", "language": "pt", "letters": 860, "keyboard": "po 860", "file": "CVBCLIEN.DBF", "keyColumn": "CODCLI",
@@ -133,5 +137,24 @@ FORMS = {
                  side("KEYSHOP.IDX", "index", "one byte for each line: the stock number modulo 256"), side("KEYSHOP.POS", "counter", "the register's own totals and time"),
                  side("POLE.DAT", "counter", "the words for the price sign on the counter"), side("WLSDFKJN.DRY", "counter", "the last thing it printed")],
         "danger": [("Set Date/Time", {"text": "6"}), ("Read inventory", {"text": "9"}), ("Move/Export lines", {"key": "F5"})],
+    },
+    "fluxo": {
+        "id": "account", "name": "New account", "language": "pt", "letters": 850, "keyboard": "br 850", "file": "BANCO.DBF", "keyColumn": "NCONTA", "evidence": "docs/spikes/w5.md",
+        "fields": [
+            big("number", "Account number", "N\u00famero da Conta", (9, 35, 10), "NCONTA", need=True, kind="number", number=WHOLE, hint="A free number, up to 10 digits"),
+            big("account", "Account or bank", "Conta / Banco", (10, 35, 30), "BANCO", need=True),
+            big("agency", "Branch number", "Ag\u00eancia", (11, 35, 5), "AGENC", need=True, kind="number", number=WHOLE, hint="Up to 5 digits. 0 when there is none"),
+            big("opening", "Opening balance", "Saldo Inicial", (12, 35, 14), "SALINI", size=12, need=True, kind="number", number=COMMA, hint="With a comma, like 1234,56"),
+            big("now", "Balance now", "Saldo Atual", (13, 35, 14), "SALATU", size=12, need=True, kind="number", number=COMMA, hint="With a comma, like 1234,56"),
+            big("since", "Date", "Data", (14, 35, 10), "DTA", need=True, kind="date", date=DAY4, hint="Day, month, and four digits for the year"),
+        ],
+        "startKeys": [key("Enter", "Tecle <Enter>")], "pathKeys": [key("Enter", "Cadastro"), key("Enter", "Fornecedores")],
+        "endKeys": [key("Enter", "Confirma Inclus\u00e3o")], "leaveKeys": [key("Esc", "Cadastro de Contas"), key("Esc", "Fornecedores")],
+        "answers": [],
+        "title": (2, "Cadastro de Contas"), "masked": [[0, 1, 10]],
+        "openRow": {"by": "key", "keys": [key("Enter", "Cadastro"), key("Enter", "Fornecedores")]},
+        "side": [side("BANCO.DBF", "header", "the date of the last change and the number of rows"), side("BANNRO.NTX", "index", "its own list by number"),
+                 side("BANCONT.NTX", "index", "its own list by name")],
+        "danger": [("F6-Exclui", {"key": "F6"})],
     },
 }

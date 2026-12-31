@@ -31,3 +31,13 @@ test('one browser stays one shop', async () => {
   expect(await keep.shop(first)).toEqual(first);
   expect(await keep.shop({ shopId: 'c', deviceId: 'd' })).toEqual(first);
 });
+
+test('a saved entry is never written over, and no entry by an older state of itself', async () => {
+  const at = (state: string, stateVersion: number): Entry => ({ ...entry('one'), view: { id: 'one', kind: 'add', state, stateVersion } as JobInSnapshot });
+  await keep.put(at('typing', 4));
+  await expect(keep.put(at('waiting', 3))).rejects.toMatchObject({ why: 'moved' });
+  await keep.save(head(1, 'a'), at('saved', 6), { rev: 0, sha: 'start' });
+  await expect(keep.put(at('set_aside', 9))).rejects.toMatchObject({ why: 'moved' });
+  await expect(keep.save(head(2, 'b'), at('saved', 9), { rev: 1, sha: 'a' })).rejects.toMatchObject({ why: 'moved' });
+  expect(await keep.load()).toMatchObject({ head: { sha: 'a' }, line: [{ view: { state: 'saved', stateVersion: 6 } }] });
+});

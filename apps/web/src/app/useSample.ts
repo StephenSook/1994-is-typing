@@ -17,8 +17,7 @@ export function useSample({ now, store, session, line, form, fields, fixed, read
     const send = { ...fixed, ...Object.fromEntries(fields.filter((f) => values[f.key]).map((f) => [f.key, check(f, form.text, values[f.key]!, reader).send ?? ''])) };
     const entry: Mine = { id: crypto.randomUUID(), kind: 'add', formId: form.id, formVersion: form.version, values, send, sample: true };
     // The mark comes first. A page that is closed right here has then sent none, never two.
-    session.keepSample(entry.id);
-    session.remember(entry);
+    if (!session.keepSample(entry.id) || !session.remember(entry)) return;
     store.set({ mine: session.mine() });
     void line().then((l) => l.send(entry)).catch((error: unknown) => console.warn(error));
   }, [ready, session, store, line, form, fields, fixed, reader]);
