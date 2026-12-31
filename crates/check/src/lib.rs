@@ -133,6 +133,11 @@ fn verify(i: &Input, parent: &BookSource, new: &BookSource, target: Option<&File
         if row_changes.changed.iter().any(|r| r.file == map.file && Some(&r.key) != own) {
             return Err(reason("rows", &map.file, "another row changed"));
         }
+        // No reader knows what stands in an index or a counter file. But an old program adds to them when it saves,
+        // so one that is gone or shorter was damaged, and the next search would miss a customer.
+        if let Some((file, _)) = parent.files.iter().find(|(name, old)| new.files.get(*name).is_none_or(|now| now.len() < old.len())) {
+            return Err(reason("side", file, "a file is gone or got shorter"));
+        }
     }
     // At the desk a person may delete and add. A number that only changed its spelling is one customer with two names,
     // so our copy of the records would split in two. A restore gives back bytes that were accepted once.

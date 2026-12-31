@@ -1,8 +1,9 @@
 use crate::{Reason, reason};
-use contract::{BoxRule, Calendar, Column, DateOrder, DateRule, FormMap, LetterOrder, Letters, ReadBack, Row};
+use contract::{BoxRule, Calendar, Column, DateOrder, DateRule, FormMap, LetterOrder, Letters, ReadBack, Row, SideKind};
 
-fn date(rule: &DateRule, s: &str) -> Option<String> {
-    if s.len() != 8 || !s.bytes().all(|b| b.is_ascii_digit()) || rule.calendar != Calendar::Gregory {
+/// Year, month and day of a day that exists.
+fn day(s: &str) -> Option<(u32, u32, u32)> {
+    if s.len() != 8 || !s.bytes().all(|b| b.is_ascii_digit()) {
         return None;
     }
     let year = s[..4].parse::<u32>().ok()?;
@@ -15,9 +16,11 @@ fn date(rule: &DateRule, s: &str) -> Option<String> {
         1..=12 => 31,
         _ => return None,
     };
-    if year == 0 || day == 0 || day > last {
-        return None;
-    }
+    (year > 0 && day > 0 && day <= last).then_some((year, month, day))
+}
+
+fn date(rule: &DateRule, s: &str) -> Option<String> {
+    let (year, month, day) = day(s).filter(|_| rule.calendar == Calendar::Gregory)?;
     let y = match rule.year_digits {
         4 => &s[..4],
         2 => {
@@ -146,6 +149,44 @@ pub fn plain_number(s: &str, places: u8) -> bool {
         && part.len() == usize::from(places)
         && digits.contains('.') == (places > 0)
         && (digits.len() == s.len() || digits.bytes().any(|b| matches!(b, b'1'..=b'9')))
+}
+
+/// A column of a new row that no box fills. It is empty, or it holds what the program puts there by itself:
+/// a counter starts at zero, a mark starts at no, and a date is a day that exists.
+/// The bytes decide, because a value that cannot be read must not pass for an empty one.
+pub fn starts_clean(own: Option<SideKind>, c: &Column, row: &Row) -> bool {
+    if c.kind == "M" {
+        return row.values.get(&c.name).is_some_and(String::is_empty);
+    }
+    let Some(hex) = row.bytes.get(&c.name) else { return false };
+    let all = |byte: &str| hex.as_bytes().chunks(2).all(|b| b == byte.as_bytes());
+    // In a binary number a space is the number 32.
+    if all("00") || (all("20") && holds_letters(c)) {
+        return true;
+    }
+    let value = row.values.get(&c.name).map_or("", String::as_str);
+    match own {
+        Some(SideKind::Date) => c.kind == "D" && day(value).is_some(),
+        Some(_) => {
+            let zero = value.bytes().all(|b| matches!(b, b'0' | b'.')) && plain_number(value, c.places);
+            (c.kind == "L" && value == "F") || (zero && hex.ends_with("30") && matches!(c.kind.as_str(), "N" | "F" | "digits"))
+        }
+        None => false,
+    }
+}
+
+/// What the program may put into its own column of a row that somebody edits: a day that exists, or a number or mark.
+pub fn may_become(own: SideKind, c: &Column, row: &Row) -> bool {
+    let Some(value) = row.values.get(&c.name) else { return false };
+    match own {
+        SideKind::Date => c.kind == "D" && day(value).is_some(),
+        SideKind::Counter => match c.kind.as_str() {
+            "N" | "F" => plain_number(value, c.places),
+            "L" => matches!(value.as_str(), "T" | "F"),
+            _ => true,
+        },
+        _ => false,
+    }
 }
 
 pub fn is_stock(map: &FormMap, c: &Column) -> bool {

@@ -35,9 +35,10 @@ fn edit(i: &Input, before: &Folder, after: &Folder, new: &Row, asked: &Vals) -> 
         let moved = old.bytes.get(name) != new.bytes.get(name)
             || (c.kind == "M" && rows::memo_pointer(before, t, old, name) != rows::memo_pointer(after, t, new, name));
         let approved = map.boxes.iter().any(|b| b.column == *name && asked.contains_key(&b.key));
-        let side = map.side_changes.iter().any(|s| {
-            s.file == map.file && matches!(s.kind, SideKind::Counter | SideKind::Date) && s.column.as_ref() == Some(name) && c.kind != "M"
-        });
+        let side = map
+            .side_changes
+            .iter()
+            .any(|s| s.file == map.file && s.column.as_ref() == Some(name) && c.kind != "M" && values::may_become(s.kind, c, new));
         if moved && !approved && !side {
             return Err(reason("field", name, "an unasked column changed"));
         }
@@ -89,14 +90,14 @@ pub fn proof(i: &Input, before: &Folder, after: &Folder, diff: &Diff) -> Result<
         }
     }
     if add {
-        for c in &table.columns {
-            let listed = map.side_changes.iter().any(|s| {
+        for c in table.columns.iter().filter(|c| c.name != map.key_column && !columns.contains(&c.name) && c.kind != "padding") {
+            let own = map.side_changes.iter().find(|s| {
                 s.file == map.file
                     && s.column.as_ref() == Some(&c.name)
                     && matches!(s.kind, SideKind::Counter | SideKind::Date)
                     && c.kind != "M"
             });
-            if c.name != map.key_column && !columns.contains(&c.name) && !listed && new.values.get(&c.name).is_some_and(|v| !v.is_empty()) {
+            if !values::starts_clean(own.map(|s| s.kind), c, new) {
                 return Err(reason("field", &c.name, "new row has a value nobody asked for"));
             }
         }

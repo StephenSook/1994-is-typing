@@ -315,7 +315,8 @@ fn an_edit_changes_one_box_of_one_row() {
         let mut other = after.clone();
         let data = other.files.get_mut("CVBCLIEN.DBF").expect("table");
         assert_eq!(&data[at..at + 7], b"2026123");
-        data[at + 7] = b'2';
+        // Another day that exists: the 30th in place of the 31st, or the other way round.
+        data[at + 7] ^= 1;
         // The program may date the row it edits. It may not touch the date of anybody else.
         if row == 22 {
             let mut own = input.clone();
@@ -331,4 +332,43 @@ fn an_edit_changes_one_box_of_one_row() {
     let at = data.windows(8).rposition(|w| w == b"CAMPINAS").expect("city");
     data[at] = b'K';
     assert_eq!(refused(&input, &parent, &other), "field");
+}
+
+/// Nobody asked for these columns. A byte that is no letter cannot be read, and that is not the same as empty.
+#[test]
+fn a_new_row_has_no_value_that_nobody_asked_for() {
+    let (input, parent, after) = replay("camera3");
+    let row = parent.files["SOCIOS.DBF"].len() - 1;
+    // The number of films, the day of the last one, and the credit. The program writes 0, nothing and 0.
+    let cases: [(usize, &[u8; 3], &[u8; 3], &str); 5] = [
+        (286, b"  0", b"  7", "field"),
+        (286, b"  0", b" 0 ", "field"),
+        (289, b"   ", b"  \x01", "file"),
+        (289, b"   ", b"202", "field"),
+        (297, b"  0", b" 90", "field"),
+    ];
+    for (at, was, bad, why) in cases {
+        let mut other = after.clone();
+        let cell = &mut other.files.get_mut("SOCIOS.DBF").expect("members")[row + at..row + at + 3];
+        assert_eq!(cell, was, "{at}");
+        cell.copy_from_slice(bad);
+        assert_eq!(refused(&input, &parent, &other), why, "{at} {bad:?}");
+    }
+    let (input, parent, mut after) = replay("sccv");
+    let day = &mut after.files.get_mut("CVBCLIEN.DBF").expect("customers")[4334 + 149..4334 + 157];
+    assert_eq!(day, b"20261231");
+    day.copy_from_slice(b"20261331");
+    assert_eq!(refused(&input, &parent, &after), "field");
+}
+
+#[test]
+fn a_side_file_is_not_gone_and_not_cut() {
+    for (id, file) in [("sccv", "CVICLI1.NTX"), ("dhpos", "POLE.DAT"), ("kiosk-1", "KUNDEN.IDX"), ("marjan-1", "DISKNRS.DBF")] {
+        let (input, parent, mut after) = replay(id);
+        let size = parent.files[file].len();
+        after.files.get_mut(file).expect("file").truncate(size - 1);
+        assert_eq!(refused(&input, &parent, &after), "side", "{file} is cut");
+        after.files.remove(file);
+        assert_eq!(refused(&input, &parent, &after), "side", "{file} is gone");
+    }
 }
