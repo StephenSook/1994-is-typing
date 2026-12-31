@@ -15,9 +15,11 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import typing1994.contract.JobKind
+import typing1994.contract.JobState
 import typing1994.logic.Link
 import typing1994.logic.Reader
 import typing1994.logic.Say
+import typing1994.logic.Step
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], application = Application::class)
@@ -42,7 +44,8 @@ class RandomTest {
         assertTrue(sum + bad.map { (what, seeds) -> "\n$what: ${seeds.size} runs, seeds ${seeds.take(12)}" }.joinToString(""), bad.isEmpty())
         // A walk that never gets anywhere would find nothing either.
         assertTrue(steps >= runs * 25)
-        if (runs >= 60) for (what in listOf("saved", "join", "kill in a write", "lost answer", "full", "undone", "wrong receipt", "older snapshot", "asked before a second one", "old words asked first", "draft came back"))
+        if (runs >= 60) for (what in listOf("saved", "join", "kill in a write", "lost answer", "full", "undone", "wrong receipt", "older snapshot", "asked before a second one", "old words asked first", "draft came back",
+            "a box twice", "a box too many", "receipt of another job", "answer before the first picture", "picture without a known job", "taken back by somebody else", "two taps on try again", "end in the pause"))
             assertTrue("never happened: $what", (seen[what] ?: 0) > 0)
     }
 }
@@ -63,6 +66,7 @@ private class Walk(val day: Day) {
     private var deleting = false
 
     fun run(): String? {
+        day.late = 20
         day.start(online = !dice.chance(30))
         day.hears()
         for (i in 0 until 25 + dice.roll(20)) {
@@ -85,7 +89,7 @@ private class Walk(val day: Day) {
             in 21..38 -> machine()
             in 39..45 -> { day.trouble += listOf(Bad.AnswerLost, Bad.AnswerLost, Bad.CallLost, Bad.Broken, Bad.Refused, Bad.Old)[dice.roll(6)]; day.say("trouble ${day.trouble}") }
             in 46..51 -> { day.cut(); day.time(1) }
-            in 52..59 -> day.time(listOf(1, 6, 31, 61)[dice.roll(4)])
+            in 52..59 -> { day.time(listOf(1, 6, 31, 61)[dice.roll(4)]); if (!fuse.dead) pause() }
             in 60..63 -> { day.say("offline ${!day.offline}"); day.setOffline(!day.offline) }
             in 64..66 -> { day.saw("full"); day.say("full ${!day.full}"); day.setFull(!day.full) }
             in 67..73 -> opens()
@@ -98,6 +102,13 @@ private class Walk(val day: Day) {
             in 95..96 -> held()
             else -> looks()
         }
+    }
+    /** The shop ends while an entry waits to go out again. */
+    private fun pause() {
+        val shop = day.here ?: return
+        if (!dice.chance(30) || Step.Again !in day.news.line.values) return
+        day.saw("end in the pause"); day.say("the shop ends in the pause")
+        shop.end(); day.cut(); day.time(1)
     }
     /** Now and then the phone dies in the middle of a step. */
     private fun light() {
@@ -140,7 +151,7 @@ private class Walk(val day: Day) {
         }
         day.saving = null
         replacing = null; leaving = null; deleting = false
-        day.hears()
+        if (!dice.chance(30)) day.hears()
     }
     private fun forget(shop: String) { day.wishes.values.removeAll { it.shop == shop } }
 
@@ -210,11 +221,17 @@ private class Walk(val day: Day) {
     }
     private fun machine() {
         val shop = day.here ?: return
+        // Somebody else takes a record back. The phone hears of it only on the line.
+        if (!shop.over && dice.chance(8)) dice.one(shop.work.entries.filter { it.value.job.kind != JobKind.Undo && it.value.job.state == JobState.Saved }.map { it.key })?.let { id ->
+            day.saw("taken back by somebody else"); day.say("somebody takes back ${shop.work.getValue(id).send["name"]}")
+            day.news(shop.undo(java.util.UUID.nameUUIDFromBytes("$id by somebody else".encodeToByteArray()).toString(), id))
+        }
         for (i in 0..dice.roll(4)) {
-            val end = if (dice.chance(60)) ModelShop.End.Saved else (ModelShop.End.entries + List(3) { ModelShop.End.Refused })[dice.roll(9)]
+            val end = if (dice.chance(60)) ModelShop.End.Saved else (ModelShop.End.entries + List(3) { ModelShop.End.Refused })[dice.roll(12)]
             val news = shop.step(end)
             if (news.isNotEmpty()) day.say("machine ${news.map { it.state }} $end")
             if (news.isNotEmpty() && end.wrong) day.saw("wrong receipt")
+            if (news.isNotEmpty()) when (end) { ModelShop.End.Twice -> day.saw("a box twice"); ModelShop.End.Extra -> day.saw("a box too many"); ModelShop.End.OtherJob -> day.saw("receipt of another job"); else -> Unit }
             news.forEach(day::news)
         }
     }
@@ -333,7 +350,12 @@ private class Walk(val day: Day) {
             day.tap { phone.note(entry, "missing") } ?: return
             val new = Wish(entry.send["name"].orEmpty(), if (entry.kind == JobKind.Edit) entry.shopId else day.news.shopId, entry.kind)
             day.saving = new
-            day.tap { phone.tryAgain(entry) } ?: return
+            val known = day.session.mine().map { it.id }.toSet()
+            val twice = dice.chance(40)
+            if (twice) day.saw("two taps on try again")
+            // The second tap comes while the shop is still asked about the first.
+            day.tap { phone.tryAgain(entry); if (twice) phone.tryAgain(entry) } ?: return
+            if (day.session.mine().count { it.id !in known } > 1) day.fail("C two taps on Try again are two entries")
             if (phone.mayDouble) {
                 day.saw("asked before a second one")
                 day.warned[new.name] = (day.warned[new.name] ?: 0) + 1

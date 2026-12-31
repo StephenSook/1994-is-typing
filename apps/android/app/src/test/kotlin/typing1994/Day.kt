@@ -62,6 +62,12 @@ class Day(private val context: Context, val seed: Long, private val talk: Boolea
     var saving: Wish? = null
     /** What the shop last said about a number that left the phone: true = it can be there. */
     val out = mutableMapOf<String, Boolean>()
+    /** Every number that ever left the phone. Nothing takes one out again. */
+    val everLeft = mutableSetOf<String>()
+    /** The shop changed, and the phone was not told. */
+    private var missed = true
+    /** How often of a hundred the picture of a new connection takes its time. */
+    var late = 0
     private val refused = mutableSetOf<String>()
     /** The highest version that reached this phone, and the part of it that is on the disk for sure. */
     val told = mutableMapOf<String, Long>()
@@ -85,6 +91,8 @@ class Day(private val context: Context, val seed: Long, private val talk: Boolea
     private val keys = object : Safe { override fun seal(plain: String) = plain; override fun open(sealed: String) = sealed; override fun forget() = Unit }
     private inner class Socket(val ears: Ears, val fuse: Fuse) : Wire {
         var closed = false
+        /** It had its first picture. */
+        var pictured = false
         var seq = 0L
         override fun send(text: String) = !closed && !fuse.dead && !offline
         override fun close() { closed = true }
@@ -99,6 +107,7 @@ class Day(private val context: Context, val seed: Long, private val talk: Boolea
         val fuse = Fuse()
         this.fuse = fuse
         socket = null
+        missed = true
         val hands = if (dice.chance(50)) StandardTestDispatcher(clock) else UnconfinedTestDispatcher(clock)
         scope = CoroutineScope(SupervisorJob() + hands + CoroutineExceptionHandler { _, e -> if (!fuse.dead) fail("the app fell over: $e") })
         val file = Db(context, file)
@@ -111,7 +120,7 @@ class Day(private val context: Context, val seed: Long, private val talk: Boolea
         line = Line(
             Addresses("https://db.example.org", "k", "https://gate.example.org"), session, CUSTOMER, SCCV, scope,
             { _, url, _, body -> called(url.substringAfterLast('/'), Contract.json.parseToJsonElement(body ?: "null"), fuse) },
-            { _, _, ears -> Socket(ears, fuse).also { if (!fuse.dead) { socket = it; fence++ } } },
+            { _, _, ears -> Socket(ears, fuse).also { if (!fuse.dead) { socket = it; missed = true; fence++ } } },
             { now }, ::newId, disk = hands,
         )
         look(session)
@@ -149,7 +158,7 @@ class Day(private val context: Context, val seed: Long, private val talk: Boolea
         clock.advanceTimeBy(seconds * 1000L)
         rest()
         for (i in 0 until 40) { if (offline || fuse.dead || news.link == Link.Ended || socket?.closed == false) break; clock.advanceTimeBy(1000); rest() }
-        if (!fuse.dead) hears()
+        if (!fuse.dead && (late == 0 || !dice.chance(late))) hears()
     }
     fun cut() { say("new connection"); socket?.let { it.closed = true; it.ears.gone() }; rest() }
 
@@ -164,14 +173,23 @@ class Day(private val context: Context, val seed: Long, private val talk: Boolea
     }
     /** On the open line. A phone that is dead or off hears nothing. */
     private fun <T : LiveEvent> tell(type: kotlinx.serialization.KSerializer<T>, jobs: List<JobInSnapshot>, event: (shopId: String, seq: Long) -> T) {
-        val to = socket ?: return
-        val shop = here ?: return
-        if (to.closed || shop.over || offline || fuse.dead) return
+        val to = socket
+        val shop = here
+        // The machine says nothing on a new connection before its picture.
+        val early = type != Snapshot.serializer() && to?.pictured != true
+        if (to == null || shop == null || early || to.closed || shop.over || offline || fuse.dead) { missed = true; return }
         for (job in jobs) { hear(job); out[job.id] = true }
         to.ears.message(Contract.json.encodeToString(type, event(shop.shop.shopId, ++to.seq)))
         rest()
     }
-    fun snapshot(shot: ModelShop.Shot) = tell(Snapshot.serializer(), shot.jobs) { shop, seq -> Snapshot(shop, fence, seq, "snapshot", shot.headRev, shot.eventNo, Power.On, false, shot.jobs) }
+    fun snapshot(shot: ModelShop.Shot) {
+        val to = socket?.takeIf { !it.closed && here?.over == false && !offline && !fuse.dead } ?: return
+        if (news.mine.any { entry -> told[entry.id] != null && shot.jobs.none { it.id == entry.id } }) saw("picture without a known job")
+        to.pictured = true
+        missed = shot.eventNo != here!!.shot.eventNo
+        picture(shot)
+    }
+    private fun picture(shot: ModelShop.Shot) = tell(Snapshot.serializer(), shot.jobs) { shop, seq -> Snapshot(shop, fence, seq, "snapshot", shot.headRev, shot.eventNo, Power.On, false, shot.jobs) }
     fun news(job: JobInSnapshot) = tell(JobSaid.serializer(), listOf(job)) { shop, seq ->
         JobSaid(shop, fence, seq, "job", job.id, job.kind, job.state, job.stateVersion, headRev = here!!.headRev, queuePosition = job.queuePosition, reason = job.reason, receipt = job.receipt)
     }
@@ -200,6 +218,7 @@ class Day(private val context: Context, val seed: Long, private val talk: Boolea
         if (name == "request_undo") {
             if (out[text("request_id")] == true) fail("C an undo went out again without a question")
             out[text("request_id")] = true
+            everLeft += text("request_id")
         }
         slow(name)
         if (how == Bad.CallLost) { saw("lost call"); throw IOException("lost") }
@@ -207,13 +226,19 @@ class Day(private val context: Context, val seed: Long, private val talk: Boolea
         val answer = answer(name, ask, ::text, how)
         if (how == Bad.AnswerLost) { saw("lost answer"); throw IOException("lost") }
         // From here on the phone knows it.
-        if (!fuse.dead) answer.about?.let { (id, job) -> if (job == null) out[id] = false else { hear(job); out[id] = true } }
+        if (!fuse.dead) answer.about?.let { (id, job) -> if (job == null) out[id] = false else {
+            // The receipt of another job is no answer to this question, and the phone says so.
+            if (job.receipt?.jobId ?: id == id) hear(job)
+            out[id] = true
+            if (name == "read_job" && socket?.pictured != true) saw("answer before the first picture")
+        } }
         return Reply(answer.status, answer.text)
     }
     /** An entry is on its way to a shop. */
     private fun left(id: String, shop: String) {
         if (out[id] == true) fail("C an entry went out again before the shop was asked about its number")
         out[id] = true
+        everLeft += id
         val wish = wishes[id] ?: saving ?: return fail("E an entry went out that nobody saved")
         if (wish.shop != null && wish.shop != shop) fail("E words went into another shop")
         if (wish.shop == null && !shops.getValue(shop).own && id !in yes) fail("E words from before went into a joined shop without a yes")
@@ -230,7 +255,7 @@ class Day(private val context: Context, val seed: Long, private val talk: Boolea
                 if (how == Bad.Refused) return Answer(400, """{"code":"23505"}""")
                 val lives = if (dice.chance(10)) 60L else 10_800L
                 val guest = GuestShop(UUID.nameUUIDFromBytes("$seed shop ${shops.size}".encodeToByteArray()).toString(), "guest-example-credential-${1000 + shops.size}", Instant.ofEpochMilli(now).plusSeconds(lives).toString())
-                shops[guest.shopId] = ModelShop(guest, own = name == "open_guest_shop") { now }
+                shops[guest.shopId] = ModelShop(guest, own = name == "open_guest_shop", lists = if (dice.chance(40)) 2 else 30) { now }
                 // The server gave this one more time than the phone was told.
                 if (lives < 10_800) shops.getValue(guest.shopId).endsAt += 10_740_000
                 return Answer(200, Contract.json.encodeToString(GuestShop.serializer(), guest))
@@ -313,6 +338,8 @@ class Day(private val context: Context, val seed: Long, private val talk: Boolea
             val say = now.said(entry.id).status.say
             if ((entry.last?.stateVersion ?: 0) < (told[entry.id] ?: 0) && !full && entry.id !in soft) { say("${entry.send["name"]} ${entry.last} told ${told[entry.id]}"); fail("A a version that was known is forgotten") }
             if (say == Say.Undone) saw("undone")
+            if (say == Say.Saved && !missed && now.link == Link.Open && here?.holds(entry.id) == false) fail("A saved, and the shop took it back before the picture that the phone has")
+            if (say == Say.WaitingOnPhone && entry.id in everLeft) fail("F it waits on this phone, and it went out")
             val there = shops.values.firstNotNullOfOrNull { it.work[entry.id] }
             if (say in setOf(Say.Refused, Say.Dropped) && there != null && there.job.state == JobState.Saved && (told[entry.id] ?: 0) < there.job.stateVersion) fail("C it says no about an entry that is in the book")
         }
@@ -330,7 +357,8 @@ class Day(private val context: Context, val seed: Long, private val talk: Boolea
         val sum = stake.never + stake.unknown + stake.refused
         // While the phone is full it cannot write down what it heard, and then it counts one too many rather than one too few.
         if (!honest(sum, open.size)) fail("F it counts $sum of ${open.size} open entries")
-        if (stake.never > open.count { out[it] != true }) fail("F an entry that went out counts as never sent")
+        if (stake.never > open.count { it !in everLeft }) fail("F an entry that went out counts as never sent")
+        if (now.waiting > wishes.count { (id, wish) -> (wish.shop == null || wish.shop == now.shopId) && id !in everLeft }) fail("F more wait on this phone than never went out")
         if (stake.refused > open.count { it in refused }) fail("F an entry counts as refused that nobody refused")
         // Two records for one wish only after a warning.
         // One that the shop refused is no record, and when the phone has heard so its words may go again under a new number.
