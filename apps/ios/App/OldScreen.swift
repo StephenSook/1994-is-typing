@@ -22,6 +22,8 @@ struct LiveStrip: View {
       }
     }
     .buttonStyle(.plain)
+    // The old screen reads from the left in every language, so its sign stays at the empty end.
+    .environment(\.layoutDirection, .leftToRight)
     .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
     .onChange(of: at) { _, now in corner = now }
     .accessibilityLabel(Words.windowProgram).accessibilityIdentifier("old-screen")
