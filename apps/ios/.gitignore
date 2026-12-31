@@ -1,0 +1,5 @@
+# made by XcodeGen from project.yml
+*.xcodeproj
+.build/
+build/
+Local.xcconfig

@@ -1,0 +1,131 @@
+{
+ "sourceLanguage": "en",
+ "strings": {
+  "NSCameraUsageDescription": {
+   "extractionState": "manual",
+   "localizations": {
+    "ar": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "لقراءة باركود أو رقم سيارة أو رمز متجر."
+     }
+    },
+    "bg": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "За четене на баркод, номер на кола или код на магазин."
+     }
+    },
+    "cs": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Ke čtení čárového kódu, čísla auta nebo kódu obchodu."
+     }
+    },
+    "de": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Um einen Strichcode, die Nummer eines Autos oder den Code eines Ladens zu lesen."
+     }
+    },
+    "el": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Για ανάγνωση γραμμωτού κώδικα, αριθμού αυτοκινήτου ή κωδικού μαγαζιού."
+     }
+    },
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "To read a barcode, the number of a car or the code of a shop."
+     }
+    },
+    "es": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Para leer un código de barras, el número de un coche o el código de una tienda."
+     }
+    },
+    "fa": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "برای خواندن بارکد، شماره خودرو یا کد فروشگاه."
+     }
+    },
+    "fr": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Pour lire un code-barres, le numéro d'une voiture ou le code d'une boutique."
+     }
+    },
+    "he": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "לקריאת ברקוד, מספר של רכב או קוד של חנות."
+     }
+    },
+    "hi": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "बारकोड, गाड़ी का नंबर या दुकान का कोड पढ़ने के लिए।"
+     }
+    },
+    "hu": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Vonalkód, autó azonosítója vagy bolt kódja beolvasásához."
+     }
+    },
+    "it": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Per leggere un codice a barre, il numero di un'auto o il codice di un negozio."
+     }
+    },
+    "nl": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Om een streepjescode, het nummer van een auto of de code van een winkel te lezen."
+     }
+    },
+    "pl": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Do odczytu kodu kreskowego, numeru auta lub kodu sklepu."
+     }
+    },
+    "pt-BR": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Para ler um código de barras, o número de um carro ou o código de uma loja."
+     }
+    },
+    "ru": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Чтобы читать штрихкод, номер автомобиля или код магазина."
+     }
+    },
+    "sr": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "За читање бар-кода, броја аутомобила или кôда радње."
+     }
+    },
+    "tr": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Barkod, araç numarası veya dükkan kodu okumak için."
+     }
+    },
+    "uk": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Щоб читати штрихкод, номер авто або код крамниці."
+     }
+    }
+   }
+  }
+ },
+ "version": "1.0"
+}

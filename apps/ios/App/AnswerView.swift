@@ -1,0 +1,180 @@
+import Kit
+import SwiftUI
+
+/// The foot of the sheet after Save. One fact and one next step.
+struct AnswerView: View {
+  let entry: Entry, station: Station, form: FormModel
+  /// Lives in the sheet: this view is made anew when the letters grow, and an open receipt must stay open.
+  @Binding var proof: Bool
+  @State private var preview: UndoPreview?
+  @State private var asking = false
+
+  var body: some View {
+    let said = station.said(entry.id), saying = Words.say(said, form.program), tone = said.tone, job = station.job(entry.id)
+    VStack(alignment: .leading, spacing: 14) {
+      if said.status.name == .typing {
+        VStack(alignment: .leading, spacing: 10) {
+          Bubble(text: saying.title).padding(.leading, 12)
+          if let more = saying.more { Text(more).font(.subheadline).foregroundStyle(Paint.muted) }
+        }
+      } else { fact(said, saying, tone, job) }
+      if form.trouble != nil { Trouble(trouble: .failed) }
+      if let preview { undo(preview) } else { steps(said, job) }
+    }
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .padding(.horizontal, 20).padding(.top, 16).padding(.bottom, 12)
+    .background { Rectangle().fill(tone.sheet).ignoresSafeArea(edges: .bottom) }
+    .overlay(alignment: .top) { if tone == .plain { Rectangle().fill(Paint.line).frame(height: 1) } }
+    .accessibilityElement(children: .contain).accessibilityIdentifier("answer-" + said.status.name.rawValue)
+    .onChange(of: entry.id) { preview = nil }
+  }
+
+  @ViewBuilder private func fact(_ said: Said, _ saying: Saying, _ tone: Tone, _ job: JobInSnapshot?) -> some View {
+    HStack(alignment: .center, spacing: 14) {
+      switch said.status.name {
+      case .waiting: if let place = said.status.position, place > 1 { Slips(ahead: place - 1) }
+      case .waiting_on_phone, .offline: mark(station.phone.offline ? "wifi.slash" : "tray.and.arrow.up", tone)
+      case .refused, .dropped: mark("xmark", tone)
+      case .saved, .read_back: mark("checkmark", .good, Paint.good)
+      default: EmptyView()
+      }
+      VStack(alignment: .leading, spacing: 3) {
+        Text(saying.title).font(.title2.bold()).foregroundStyle(tone.ink)
+        if let more = saying.more { Text(more).font(.subheadline).foregroundStyle(tone == .plain ? Paint.muted : Paint.text) }
+        // Nobody can be asked now. So this is what was known, with its time.
+        if let known = said.known {
+          Text("\(Words.title(known.state, form.program)), \(known.at.formatted(date: .omitted, time: .shortened))").font(.subheadline).foregroundStyle(Paint.muted)
+        }
+      }
+      .fixedSize(horizontal: false, vertical: true)
+    }
+    .accessibilityElement(children: .combine)
+    if said.status.name == .checking { Reading() }
+    // The old program's own words, as it said them. A code of ours is not for the person.
+    if said.status.name == .refused, let reason = job?.reason, reason.wholeMatch(of: /[a-z0-9_]+/) == nil {
+      PixelText(reason, Paint.oldWhite, size: reason.count > 22 ? 8 : 10).padding(.horizontal, 12).padding(.vertical, 9).background(Paint.oldBlack)
+        .accessibilityElement(children: .combine)
+    }
+    if said.status.name == .saved, job?.receipt != nil {
+      Button { proof = true } label: { Text(Words.buttonChecks) }.buttonStyle(QuietButton(wide: false)).accessibilityIdentifier("checks").padding(.vertical, -8)
+    }
+    if entry.noted != nil, said.status.name == .unsure { Text(Words.noted).font(.subheadline).foregroundStyle(Paint.text) }
+  }
+  private func mark(_ symbol: String, _ tone: Tone, _ ink: Tint? = nil) -> some View {
+    Image(systemName: symbol).font(.title.bold()).foregroundStyle(ink ?? tone.ink).accessibilityHidden(true)
+  }
+
+  @ViewBuilder private func steps(_ said: Said, _ job: JobInSnapshot?) -> some View {
+    switch said.status.name {
+    case .typing: EmptyView()
+    case .refused: main(Words.buttonChange) { form.changeIt() }
+    case .dropped:
+      if station.link == .ended { main(Words.openShop) { Task { await form.openShop() } } }
+      second(Words.buttonChange) { form.changeIt() }
+    case .set_aside: main(Words.buttonRetry) { Task { await form.tryAgain() } }
+    case .conflict: pair((Words.buttonTheirs, { form.another() }), (Words.buttonMine, { Task { await form.keepMine() } }), mainLast: true)
+    case .unsure:
+      if entry.noted == nil { pair((Words.buttonMissing, { note(.missing) }), (Words.buttonThere, { note(.there) }), mainLast: false) }
+      else if entry.noted == .missing { pair((Words.buttonAnother, { form.another() }), (Words.buttonRetry, { Task { await form.tryAgain() } }), mainLast: true) }
+      else { main(Words.buttonAnother) { form.another() } }
+    case .saved:
+      main(Words.buttonAnother) { form.another() }
+      if entry.kind == .add || entry.kind == .edit {
+        Button(Words.buttonUndo) {
+          asking = true
+          Task {
+            await form.run { preview = try await station.previewUndo(entry.id) }
+            asking = false
+          }
+        }
+        .buttonStyle(QuietButton()).disabled(asking).padding(.vertical, -6)
+      }
+    case .undone, .read_back: main(Words.buttonAnother) { form.another() }
+    default: second(Words.buttonAnother) { form.another() }
+    }
+  }
+  private func note(_ noted: Entry.Noted) { Task { await form.note(noted) } }
+
+  /// First what would go, from the shop's own answer. Then the question.
+  @ViewBuilder private func undo(_ preview: UndoPreview) -> some View {
+    VStack(alignment: .leading, spacing: 6) {
+      Text(Words.undoAsk).font(.headline).foregroundStyle(Paint.text)
+      ForEach(preview.gone.indices, id: \.self) { i in
+        let row = preview.gone[i]
+        Text((row.after ?? row.before ?? [:]).sorted { $0.key < $1.key }.map(\.value).filter { !$0.isEmpty }.prefix(2).joined(separator: ", ")).font(.subheadline).foregroundStyle(Paint.text)
+      }
+      if preview.laterJobs > 0 { Text(Words.undoLater(count: preview.laterJobs)).font(.subheadline).foregroundStyle(Paint.text) }
+    }
+    pair((Words.buttonKeep, { self.preview = nil }), (Words.buttonUndo, {
+      self.preview = nil
+      Task { await form.undo(preview) }
+    }), mainLast: false)
+  }
+
+  private func main(_ label: String, _ run: @escaping () -> Void) -> some View { Button(label, action: run).buttonStyle(MainButton()).accessibilityIdentifier(label == Words.buttonAnother ? "another" : "") }
+  private func second(_ label: String, _ run: @escaping () -> Void) -> some View { Button(label, action: run).buttonStyle(SecondButton()).accessibilityIdentifier(label == Words.buttonAnother ? "another" : "") }
+  @ViewBuilder private func pair(_ a: (String, () -> Void), _ b: (String, () -> Void), mainLast: Bool) -> some View {
+    ViewThatFits(in: .horizontal) {
+      HStack(spacing: 10) { second(a.0, a.1); if mainLast { main(b.0, b.1) } else { second(b.0, b.1) } }
+      VStack(spacing: 10) { second(a.0, a.1); if mainLast { main(b.0, b.1) } else { second(b.0, b.1) } }
+    }
+  }
+}
+
+/// What stands behind Saved: four checks, and each box three times.
+struct ProofView: View {
+  let receipt: ReceiptView, form: FormModel
+  @Environment(\.dismiss) private var dismiss
+  @Environment(\.dynamicTypeSize) private var letters
+  var body: some View {
+    let checks = ReceiptChecks(receipt)
+    NavigationStack {
+      ScrollView {
+        VStack(alignment: .leading, spacing: 14) {
+          check(checks.screenRight, Words.checkScreen(shown: checks.shown, total: checks.seen) + (checks.hidden > 0 ? ". " + Words.hidden(count: checks.hidden) : ""))
+          check(checks.fileRight, Words.checkFile(found: checks.found, total: checks.total))
+          check(checks.rowsRight == true, checks.rowsRight == nil ? Words.uncounted : Words.checkRows)
+          // The contract takes no receipt without this one.
+          check(true, Words.checkAgain)
+          if receipt.hidden { Text(Words.proofHidden).font(.subheadline).foregroundStyle(Paint.muted) }
+          else if receipt.kind == .add || receipt.kind == .edit { ForEach(receipt.fields, id: \.key) { card($0) } }
+        }
+        .padding(20)
+      }
+      .background(Paint.sheet)
+      .navigationTitle(Words.receipt).navigationBarTitleDisplayMode(.inline)
+      .toolbar { ToolbarItem(placement: .cancellationAction) { Button { dismiss() } label: { Label(Words.buttonClose, systemImage: "xmark") }.accessibilityIdentifier("close") } }
+    }
+    .presentationDetents([.medium, .large])
+  }
+  private func check(_ right: Bool, _ text: String) -> some View {
+    HStack(alignment: .firstTextBaseline, spacing: 12) {
+      Image(systemName: right ? "checkmark" : "xmark").font(.body.bold()).foregroundStyle(right ? Paint.good : Paint.stop).accessibilityLabel(right ? "" : Words.failed)
+      Text(text).font(.body).foregroundStyle(Paint.text).fixedSize(horizontal: false, vertical: true)
+    }
+    .accessibilityElement(children: .combine)
+  }
+  private func card(_ box: ReceiptView.Line) -> some View {
+    VStack(alignment: .leading, spacing: 8) {
+      Text(form.form.fields.first { $0.key == box.key }.map(Words.label) ?? box.key).font(.headline).foregroundStyle(Paint.text).fixedSize(horizontal: false, vertical: true)
+      line(Words.sent, box.asked, old: false)
+      line(Words.shown, box.shown, old: true)
+      line(Words.found, box.found, old: true)
+    }
+    .frame(maxWidth: .infinity, alignment: .leading).padding(16)
+    .overlay { RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Paint.line) }
+    .accessibilityElement(children: .combine)
+  }
+  private func line(_ label: String, _ text: String?, old: Bool) -> some View {
+    let way = letters.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 12))
+    return way {
+      name(label)
+      if !letters.isAccessibilitySize { Spacer(minLength: 0) }
+      value(text, old)
+    }
+  }
+  private func name(_ label: String) -> some View { Text(label).font(.subheadline).foregroundStyle(Paint.muted).fixedSize(horizontal: false, vertical: true) }
+  @ViewBuilder private func value(_ text: String?, _ old: Bool) -> some View {
+    if old { PixelText(text ?? "", Paint.text, size: 8) } else { Text(text ?? "").font(.subheadline.weight(.medium)).foregroundStyle(Paint.text).fixedSize(horizontal: false, vertical: true) }
+  }
+}

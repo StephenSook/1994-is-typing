@@ -1,0 +1,177 @@
+import Kit
+import SwiftUI
+
+/// The form: a ruled sheet of paper. While 1994 types, the same sheet shows how far it is.
+struct SheetView: View {
+  @Bindable var station: Station
+  @Bindable var form: FormModel
+  let openScreen: () -> Void
+  @FocusState private var box: String?
+  @State private var more = false
+  @State private var proof = false
+  @Environment(\.verticalSizeClass) private var height
+  private var entry: Entry? { form.entry }
+  /// With very large letters there is no room for three parts at once. Then the old screen, the answer and the boxes are one long page.
+  @Environment(\.dynamicTypeSize) private var letters
+  private var onePage: Bool { letters.isAccessibilitySize }
+
+  var body: some View {
+    VStack(spacing: 0) {
+      if !onePage { strip }
+      ScrollViewReader { scroll in
+        ScrollView {
+          VStack(spacing: 0) {
+            if onePage {
+              strip
+              if entry != nil { foot }
+            }
+            header
+            if let mark = station.joinedMark {
+              Label(Words.inShop(shop: mark), systemImage: "person.2").font(.subheadline.weight(.medium)).foregroundStyle(Paint.muted)
+                .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 20).padding(.bottom, 8).accessibilityIdentifier("in-shop")
+            }
+            if station.unasked > 0 { unasked }
+            if let entry { sent(entry) } else { open }
+          }
+          .padding(.bottom, 24)
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .onChange(of: box) { _, key in if let key { withAnimation { scroll.scrollTo(key, anchor: .center) } } }
+        .onChange(of: station.page?.boxNow?.key) { _, key in if entry != nil, !onePage, let key { withAnimation { scroll.scrollTo(key, anchor: .center) } } }
+      }
+    }
+    .safeAreaInset(edge: .bottom, spacing: 0) { if entry == nil ? box == nil : !onePage { foot } }
+    .toolbar { ToolbarItemGroup(placement: .keyboard) { keys } }
+    .onChange(of: form.asks) { reveal(form.ask) }
+    .onChange(of: form.shown) { box = nil; more = false; proof = false }
+    .sheet(isPresented: $proof) { if let entry, let receipt = station.job(entry.id)?.receipt { ProofView(receipt: receipt, form: form) } }
+    .sensoryFeedback(trigger: feeling) { _, now in now }
+    .sensoryFeedback(.selection, trigger: matched)
+    .onChange(of: entry.map { Words.say(station.said($0.id), form.program).title }) { _, title in
+      if let title { AccessibilityNotification.Announcement(title).post() }
+    }
+  }
+
+  // MARK: The top
+
+  @ViewBuilder private var strip: some View {
+    if let screen = station.page?.screen, station.sees, box == nil, height != .compact {
+      LiveStrip(screen: screen, target: station.page?.boxNow, form: form, open: openScreen)
+    }
+  }
+
+  private var header: some View {
+    HStack(alignment: .firstTextBaseline) {
+      Text(form.row == nil && entry?.kind != .edit ? Words.name(form.form) : Words.editing).font(.title.bold()).foregroundStyle(Paint.text).accessibilityAddTraits(.isHeader)
+        .fixedSize(horizontal: false, vertical: true)
+      Spacer(minLength: 12)
+      if entry == nil {
+        if form.isEmpty { Button(Words.buttonExample) { form.useExample(); more = false }.buttonStyle(QuietButton(wide: false)).accessibilityIdentifier("example") }
+        else if form.row != nil { Button(Words.buttonClose) { form.another() }.buttonStyle(QuietButton(wide: false)) }
+      }
+    }
+    .padding(.horizontal, 20).padding(.top, 14).padding(.bottom, 8)
+  }
+
+  private var unasked: some View {
+    VStack(alignment: .leading, spacing: 6) {
+      Text(Words.unasked(count: station.unasked)).font(.body.weight(.medium)).foregroundStyle(Paint.text)
+      Button(Words.buttonNewShop) { Task { await form.run { try await station.sendUnasked() } } }.buttonStyle(QuietButton(wide: false))
+    }
+    .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 20).padding(.vertical, 12).background(Paint.warnSheet)
+  }
+
+  // MARK: The boxes
+
+  /// Four boxes first. The others when the person wants them, or when something is in them or wrong with them.
+  private var seen: [Field] {
+    let first = form.fields.first
+    return more || form.row != nil ? form.fields : form.fields.filter { f in first.contains { $0.key == f.key } || form.values[f.key]?.isEmpty == false || form.ask == f.key }
+  }
+  @ViewBuilder private var open: some View {
+    ForEach(seen, id: \.key) { InputRow(field: $0, form: form, box: $box, last: $0.key == seen.last?.key) { next(1) }.id($0.key) }
+    if seen.count < form.fields.count { Button(Words.buttonMore) { withAnimation { more = true } }.buttonStyle(QuietButton()).padding(.top, 6) }
+  }
+  @ViewBuilder private func sent(_ entry: Entry) -> some View {
+    ForEach(form.fields.filter { entry.send[$0.key] != nil }, id: \.key) { SentRow(field: $0, entry: entry, station: station, form: form).id($0.key) }
+  }
+
+  private func next(_ step: Int) {
+    let keys = seen.filter { $0.box.choices == nil }.map(\.key)
+    guard let i = box.flatMap(keys.firstIndex) else { return }
+    box = keys.indices.contains(i + step) ? keys[i + step] : nil
+  }
+  private func reveal(_ key: String?) {
+    guard let key else { return }
+    box = key
+  }
+  @ViewBuilder private var keys: some View {
+    let list = seen.filter { $0.box.choices == nil }.map(\.key)
+    Button { next(-1) } label: { Image(systemName: "chevron.up") }.disabled(box == list.first).accessibilityLabel(Words.previous)
+    Button { next(1) } label: { Image(systemName: "chevron.down") }.disabled(box == list.last).accessibilityLabel(Words.buttonNext)
+    Spacer()
+    Button(Words.buttonSave) { save() }.fontWeight(.semibold).accessibilityIdentifier("save")
+  }
+  private func save() {
+    box = nil
+    Task { await form.save() }
+  }
+
+  // MARK: The foot
+
+  @ViewBuilder private var foot: some View {
+    if let entry { AnswerView(entry: entry, station: station, form: form, proof: $proof) } else {
+      VStack(spacing: 12) {
+        FootNote(station: station, form: form)
+        Button(Words.buttonSave) { save() }.buttonStyle(MainButton()).accessibilityIdentifier("save")
+      }
+      .padding(.horizontal, 20).padding(.top, 10).padding(.bottom, 12).background(Paint.sheet)
+      .overlay(alignment: .top) { Rectangle().fill(Paint.sheet).frame(height: 24).mask(LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom)).offset(y: -24).allowsHitTesting(false) }
+    }
+  }
+
+  // MARK: What the hand feels
+
+  private var feeling: SensoryFeedback? {
+    if form.asks > 0, form.shown == nil, form.ask != nil { return .error }
+    guard let entry else { return nil }
+    return switch station.said(entry.id).status.name {
+    case .saved: .success
+    case .refused, .dropped: .error
+    case .conflict, .unsure, .set_aside: .warning
+    default: nil
+    }
+  }
+  private var matched: Int { entry.flatMap { station.page?.boxes[$0.id]?.values.count { $0 == .matched } } ?? 0 }
+}
+
+/// One line above Save, only when there is something to know.
+struct FootNote: View {
+  let station: Station, form: FormModel
+  var body: some View {
+    if let trouble = form.trouble { Trouble(trouble: trouble) }
+    else if form.nothingChanged { line(Words.noChange) }
+    else if station.phone.offline { line(Words.offline + ". " + Words.sendLater, "wifi.slash", Paint.warn) }
+    else if station.link == .ended {
+      VStack(spacing: 2) {
+        line(Words.droppedHint, nil, Paint.warn)
+        Button(Words.openShop) { Task { await form.openShop() } }.buttonStyle(QuietButton())
+      }
+    }
+    else if let why = Words.why(station.link) { line(why, nil, station.link == .off || station.link == .lost ? Paint.muted : Paint.warn) }
+    else if station.link == .opening || station.page?.screen == nil && station.sees, let since = station.askedAt {
+      TimelineView(.periodic(from: since, by: 1)) { time in
+        let seconds = Int(time.date.timeIntervalSince(since))
+        line(Words.machine_starting + ". " + (seconds < 4 ? Words.writeNow : Words.soFar(count: seconds)))
+      }
+    }
+    else if form.values.values.contains(where: { $0 != $0.uppercased() }) { line(Words.capitals(program: form.program.called)) }
+  }
+  private func line(_ text: String, _ symbol: String? = nil, _ tint: Tint = Paint.muted) -> some View {
+    HStack(spacing: 8) {
+      if let symbol { Image(systemName: symbol).accessibilityHidden(true) }
+      Text(text).multilineTextAlignment(.center)
+    }
+    .font(.subheadline).foregroundStyle(tint).frame(maxWidth: .infinity).fixedSize(horizontal: false, vertical: true)
+  }
+}

@@ -5,6 +5,8 @@ const SIZE: &str = "the number has the wrong size";
 pub(super) fn read(kind: &str, raw: &[u8], places: Option<u8>) -> Number {
     let scale = usize::from(places.unwrap_or(0));
     match kind {
+        "digits" => digits(raw, scale),
+        "u8" => Ok(u8::from_le_bytes(raw.try_into().map_err(|_| SIZE)?).to_string()),
         "i16-le" => integer(i16::from_le_bytes(raw.try_into().map_err(|_| SIZE)?) as i64, scale),
         "i32-le" => integer(i32::from_le_bytes(raw.try_into().map_err(|_| SIZE)?) as i64, scale),
         "currency-i64-le" => {
@@ -19,8 +21,23 @@ pub(super) fn read(kind: &str, raw: &[u8], places: Option<u8>) -> Number {
     }
 }
 
+fn digits(raw: &[u8], places: usize) -> Number {
+    const INVALID: &str = "expected spaces followed by unsigned decimal digits";
+    let text = std::str::from_utf8(raw).map_err(|_| INVALID)?.trim_start_matches(' ');
+    if text.is_empty() || !text.bytes().all(|b| b.is_ascii_digit()) || (text.len() > 1 && text.starts_with('0')) {
+        return Err(INVALID);
+    }
+    decimal(false, text.to_owned(), places, places)
+}
+
 fn integer(n: i64, places: usize) -> Number {
     decimal(n < 0, n.unsigned_abs().to_string(), 0, places)
+}
+
+// The register counts cents and thousandths, unlike ordinary i32-le columns.
+pub(super) fn scaled_i32(raw: &[u8], places: usize) -> Number {
+    let n = i32::from_le_bytes(raw.try_into().map_err(|_| SIZE)?);
+    decimal(n < 0, n.unsigned_abs().to_string(), places, places)
 }
 
 fn decimal(negative: bool, mut digits: String, scale: usize, places: usize) -> Number {

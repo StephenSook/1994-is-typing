@@ -114,7 +114,7 @@ pub fn proof(i: &Input, before: &Folder, after: &Folder, diff: &Diff) -> Result<
     for b in &map.boxes {
         let Some(want) = asked.get(&b.key) else { continue };
         let col = table.columns.iter().find(|c| c.name == b.column).ok_or_else(|| reason("map", &b.key, "missing column"))?;
-        let (value, bytes) = values::read(b, col, &map.text, new, want)?;
+        let (value, bytes) = values::read(b, col, map, new, want)?;
         if !typed.not_seen_on_screen.contains(&b.key) && typed.screen_readback.get(&b.key) != Some(want) {
             return Err(reason("screen", &b.key, "the reopened box differs from the approved text"));
         }

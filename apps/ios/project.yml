@@ -1,0 +1,74 @@
+# The Xcode project as text. Make it with: xcodegen generate --spec apps/ios/project.yml
+name: Typing1994
+options:
+  minimumXcodeGenVersion: 2.45.0
+  bundleIdPrefix: app.oldtyping
+  deploymentTarget: { iOS: "18.0" }
+  developmentLanguage: en
+  createIntermediateGroups: true
+  xcodeVersion: "27.2"
+configFiles:
+  Debug: Config.xcconfig
+  Release: Config.xcconfig
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_TREAT_WARNINGS_AS_ERRORS: YES
+    GCC_TREAT_WARNINGS_AS_ERRORS: YES
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    TARGETED_DEVICE_FAMILY: "1"
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    CODE_SIGN_STYLE: Automatic
+    ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS: NO
+packages:
+  Kit: { path: Kit }
+targets:
+  Typing1994:
+    type: application
+    platform: iOS
+    sources: [App, Shared]
+    dependencies:
+      - package: Kit
+      - target: TypingWidget
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.oldtyping.phone
+        PRODUCT_NAME: Typing1994
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+      configs:
+        Debug: { INFOPLIST_FILE: Info-Debug.plist }
+        Release: { INFOPLIST_FILE: Info.plist }
+  TypingWidget:
+    type: app-extension
+    platform: iOS
+    sources: [Widget, Shared]
+    dependencies:
+      - package: Kit
+      - sdk: WidgetKit.framework
+      - sdk: SwiftUI.framework
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.oldtyping.phone.widget
+        INFOPLIST_FILE: Widget-Info.plist
+        APPLICATION_EXTENSION_API_ONLY: YES
+        SKIP_INSTALL: YES
+  UITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies:
+      - target: Typing1994
+      - package: Kit
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.oldtyping.phone.uitests
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  Typing1994:
+    build:
+      targets: { Typing1994: all, UITests: [test] }
+    run: { config: Debug }
+    test: { config: Debug, targets: [UITests] }
+    archive: { config: Release }
