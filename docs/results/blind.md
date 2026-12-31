@@ -23,4 +23,26 @@ Commit `bd98d1f5265cad6f0cf55d3db8393d66ceef8e12`, written here on Dec 31, 2026,
 
 ## The result
 
-Not run yet.
+**It failed, both times.** We ran it twice on December 31, 2026, on the frozen commit. The seal and the hash of every file were right.
+
+The program is ChessClubDB, "Chess Club Program" version 2.1, by Stephen W. Makonin. Its screen says 1989, its source says 1990. The licence is the Mozilla Public License 2.0, and it stands at https://github.com/smakonin/ChessClubDB. It starts in our emulator, and it saves a record that a person types.
+
+| | Run 1 | Run 2 |
+|---|---|---|
+| Form written | no | no |
+| Real boxes found | 6 of 6 | 6 of 6 |
+| Boxes that are no box | 1 | 1 |
+| Test records | 0 of 5, not reached | 0 of 5, not reached |
+| New records | 0 of 5, not reached | 0 of 5, not reached |
+| Bad record | not tried | not tried |
+| False yes | 0 | 0 |
+
+A person gave: the folder with its source file, the start line `CHESSCLB.EXE`, letter table 437, `Enter` to the form, and `Down Down Enter` to look at a member. In run 2 the person also answered the question of the learner, "Which key saves the record?", with "Enter". The learner has no way to use that answer, so nothing changed.
+
+What went wrong:
+
+- After the last box this program saves and goes back to its menu. The menu had been on the screen the whole time. The learner took the lit line of the menu for a seventh box and typed into it.
+- One letter of that text opened a second, empty record. The learner accepts one new record only, so it said "no record". The first record was in the file with all six values.
+- It typed free text into a menu where one letter starts an item. One of those items deletes all members after a question. No delete happened. A learner must never type there, and this one did.
+
+From here on this program is known to us. A repair can use it, but it is no blind test any more. The next blind test needs a new sealed program.
