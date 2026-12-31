@@ -125,7 +125,7 @@ flowchart TD
 
 | # | Task | File(s) | Owner | Status | Deps | Accept | Notes |
 |---|---|---|---|---|---|---|---|
-| 0.1 | Repo, this plan, both task files, the detail docs | `PLAN.md`, `*_TASKS.md`, `docs/plan/` | Claude, **Stephen** checks | 🟡 | n/a | Public, with a clean secret scan. Each task file matches this table row for row |  |
+| 0.1 | Repo, this plan, both task files, the detail docs | `PLAN.md`, `*_TASKS.md`, `docs/plan/` | Claude, **Stephen** checks | ✅ | n/a | Public, with a clean secret scan. Each task file matches this table row for row | Done Wed Dec 30, 11:08 PM EST: public, 81 commits scanned, no secret found. |
 | 0.2 | Your laptop works: clone, Node 24, pnpm 10, Rust stable with `wasm32-unknown-unknown`, Docker | n/a | everyone | ⬜ | H1 | `make check` passes, and you wrote your name in Notes | Windows: use WSL |
 | 0.3 | Read the contract and the database doc. Say what you'd change before code depends on them | `packages/contract/`, `docs/plan/DATABASE.md` | **Deem**, **Stephen** | ⬜ | 1 | "read, OK" or a question under Open Questions, from each of you | After that it's version 1 |
 | 1 | Contract in TypeScript and Rust with recorded events, CI with guards, preview deploys, rollback steps | `packages/contract/`, `.github/`, `Makefile`, `docs/rollback.md` | Claude, **Stephen** checks | 🟡 | n/a | CI is green. Each guard was seen to fail once. Preview A, preview B, back to A, then B again | The Amplify skill was installed before the first commit: `docs/proof/` |
