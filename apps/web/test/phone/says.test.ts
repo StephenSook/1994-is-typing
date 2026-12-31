@@ -1,0 +1,73 @@
+import { expect, it } from 'vitest';
+import { DoorAnswer, JobState, JobKind } from '@1994/contract';
+import { initial, receive, reconnect } from '../../src/phone/store';
+import { fromDoor, says } from '../../src/phone/says';
+import { event, recorded, snapshot, add } from './recorded';
+
+const base = receive(initial(add.shopId), snapshot, 0);
+const job = (state: JobState) => event('job-' + state.replace('_', '-'), 'job');
+const stateFor = (state: JobState) => receive(base, { ...job(state), seq: 2 }, 1);
+const saved = stateFor('saved');
+
+it.each(JobState.options)('recorded %s', state => {
+  const page = stateFor(state);
+  const status = says(page, add.id);
+  expect(status.key).toBe(state);
+  if (state === 'waiting') expect(status.position).toBe(job(state).state === 'waiting' ? 3 : -1);
+  if (state !== 'saved') expect(status.line).toBeUndefined();
+});
+it('old_refusal_stays_in_its_language', () => {
+  expect(stateFor('refused').jobs.get(add.id)?.reason).toBe('CODIGO JA CADASTRADO');
+});
+it('offline_never_says_saved', () => {
+  expect(says(saved, add.id, { offline: true })).toMatchObject({ key: 'offline' });
+  expect(says(saved, add.id, { offline: true }).line).toBeUndefined();
+  expect(says(stateFor('typing'), add.id, { offline: true })).toMatchObject({ key: 'typing', offline: true });
+  expect(says(saved, 'new', { offline: true, waiting: 3 })).toMatchObject({ key: 'waiting_on_phone', waiting: 3, offline: true });
+  expect(says(reconnect(saved), add.id).key).toBe('refreshing');
+});
+it('database_asleep_says_waking', () => {
+  expect(says(base, add.id, { databaseAsleep: true }).key).toBe('database_asleep');
+  expect(says(base, add.id, { machine: 'starting' }).key).toBe('machine_starting');
+  expect(says(base, add.id, { machine: 'wait' }).key).toBe('machine_wait');
+});
+it('line, power and keyboard have their own keys', () => {
+  expect(says(receive(base, { ...event('power-stopped', 'power'), seq: 2 }, 1), add.id).key).toBe('power_cut');
+  expect(says(receive(base, { ...event('line-paused', 'line'), seq: 2 }, 1), add.id).key).toBe('line_paused');
+  expect(says(receive(base, { ...event('keyboard-other', 'keyboard'), seq: 2 }, 1), add.id).key).toBe('keyboard_taken');
+});
+it('practice and old PC never claim cloud success', () => {
+  expect(says(saved, add.id, { mode: 'practice' }).key).toBe('practice');
+  expect(says(saved, add.id, { mode: 'practice', storedJobId: add.id }).key).toBe('saved_in_browser');
+  expect(says(saved, add.id, { mode: 'old_pc' }).key).toBe('read_back');
+});
+it.each(JobKind.options)('receipt line for %s comes from this job', kind => {
+  const row = saved.jobs.get(add.id)!;
+  const receipt = { ...row.receipt!, kind, rowsBefore: 45, rowsAfter: 46 };
+  const page = receive(base, { ...snapshot, seq: 2, headRev: receipt.rev, jobs: [{ ...row, kind, receipt }] }, 1);
+  expect(says(page, add.id).line).toEqual(kind === 'add' ? { key: kind, added: 1, unchanged: 45 } : { key: kind });
+  const other = { ...receipt, jobId: crypto.randomUUID() };
+  const wrong = receive(base, { ...snapshot, seq: 2, jobs: [{ ...row, kind, receipt: other }] }, 1);
+  expect(says(wrong, add.id).key).not.toBe('saved');
+});
+it('restore invalidates other receipts until the next snapshot', () => {
+  const id = crypto.randomUUID();
+  const success = job('saved');
+  if (success.state !== 'saved') throw Error('fixture');
+  const page = receive(saved, { ...success, id, kind: 'restore', seq: 3, headRev: 9,
+    receipt: { ...success.receipt, jobId: id, kind: 'restore', rev: 9 } }, 2);
+  expect(says(page, add.id).key).toBe('refreshing');
+});
+it('omitting an undone job cannot revive a late receipt', () => {
+  const undone = receive(saved, { ...job('undone'), seq: 3, headRev: 9 }, 2);
+  const omitted = receive(undone, { ...snapshot, seq: 4, jobs: [], headRev: 9 }, 3);
+  expect(says(receive(omitted, { ...job('saved'), seq: 5, headRev: 9 }, 4), add.id).key).not.toBe('saved');
+});
+
+it.each([
+  ['aws', 'waiting'], ['starting', 'machine_starting'], ['database', 'database_asleep'],
+  ['wait', 'machine_wait'], ['practice', 'waiting'], ['old-app', 'old_app'],
+] as const)('the door says %s, the page says %s', (answer, key) => {
+  const phone = fromDoor(DoorAnswer.parse(recorded('requests/door-answer-' + answer)));
+  expect(says(stateFor('waiting'), add.id, phone).key).toBe(key);
+});
