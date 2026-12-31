@@ -135,6 +135,7 @@ export default {
     windowFiles: "Файлове на магазина",
     windowLearn: "Научи програма",
     windowProof: "Доказателство",
+    howKnow: "Откъде знаете?",
     windowLimits: "Не работи, ако",
     windowTrash: "Кошче",
     windowRecent: "Последно действие",

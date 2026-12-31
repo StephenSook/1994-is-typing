@@ -135,6 +135,7 @@ export default {
     windowFiles: "दुकान की फ़ाइलें",
     windowLearn: "प्रोग्राम सीखें",
     windowProof: "सबूत",
+    howKnow: "आपको कैसे पता?",
     windowLimits: "यह तब नहीं चलेगा जब",
     windowTrash: "कूड़ादान",
     windowRecent: "अभी क्या हुआ",

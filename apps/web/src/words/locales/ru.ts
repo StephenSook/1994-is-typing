@@ -139,6 +139,7 @@ export default {
     windowFiles: "Файлы магазина",
     windowLearn: "Изучить программу",
     windowProof: "Подтверждение",
+    howKnow: "Откуда вы знаете?",
     windowLimits: "Не работает, если",
     windowTrash: "Корзина",
     windowRecent: "Последнее действие",

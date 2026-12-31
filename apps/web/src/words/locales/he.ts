@@ -137,6 +137,7 @@ export default {
     windowFiles: "קובצי החנות",
     windowLearn: "לימוד תוכנה",
     windowProof: "הוכחה",
+    howKnow: "איך יודעים?",
     windowLimits: "לא יעבוד אם",
     windowTrash: "סל המיחזור",
     windowRecent: "מה קרה עכשיו",

@@ -17,7 +17,7 @@ export default function UnderRoom(p: Omit<RoomViewProps, 'height' | 'standing' |
   }, []);
   const height = shape(p.width);
   return (
-    <section ref={place} className="under-room" aria-label={t('desktop')} style={{ minHeight: height + 138 }}>
+    <section ref={place} className="under-room" aria-label={t('desktop')} style={{ minHeight: height + 190 }}>
       {near && <RoomView {...p} height={height} standing under />}
     </section>
   );

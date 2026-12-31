@@ -135,6 +135,7 @@ export default {
     windowFiles: "Mağaza dosyaları",
     windowLearn: "Program öğren",
     windowProof: "Kanıt",
+    howKnow: "Nereden belli?",
     windowLimits: "Çalışmadığı durumlar",
     windowTrash: "Çöp kutusu",
     windowRecent: "Son işlem",

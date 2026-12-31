@@ -137,6 +137,7 @@ export default {
     windowFiles: "File del negozio",
     windowLearn: "Impara un programma",
     windowProof: "Prova",
+    howKnow: "Come fate a saperlo?",
     windowLimits: "Non funziona se",
     windowTrash: "Cestino",
     windowRecent: "Ultima azione",

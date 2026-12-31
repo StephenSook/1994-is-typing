@@ -141,6 +141,9 @@ describe('the page while the copy runs', () => {
     expect(page.queryAllByText((_, el) => plain(el?.textContent ?? '') === 'Saved')).toEqual([]);
     await user.click(button('See the 4 checks'));
     expect(foot()).toRead('Row count matches');
+    // The box that nobody is asked for is in the proof too, with its name and not with its key.
+    expect(within(foot()).getByText('Savings group')).toBeSeen();
+    expect(within(foot()).getByRole('link', { name: 'How do you know?' })).toHaveProperty('pathname', '/proof/');
   });
 
   it('says nothing good about a receipt that the browser did not keep', async () => {

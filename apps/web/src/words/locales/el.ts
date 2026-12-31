@@ -135,6 +135,7 @@ export default {
     windowFiles: "Αρχεία καταστήματος",
     windowLearn: "Εκμάθηση προγράμματος",
     windowProof: "Έλεγχος",
+    howKnow: "Πώς το ξέρετε;",
     windowLimits: "Δεν λειτουργεί αν",
     windowTrash: "Κάδος",
     windowRecent: "Τελευταία ενέργεια",

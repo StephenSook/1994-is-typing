@@ -10,8 +10,12 @@ declare const __COMMIT__: string;
 // The checks of the contract may not make code from text: the policy of the page forbids it, and so does this switch of zod.
 Object.assign(globalThis, { __zod_globalConfig: { jitless: true } });
 
+// A host that answers every unknown address with this page also gives it for /proof. The page of the proof has a slash.
+const lost = location.pathname === '/proof';
+if (lost) location.replace('/proof/');
+
 const root = document.getElementById('root');
-if (root) {
+if (root && !lost) {
   document.documentElement.dataset.commit = __COMMIT__;
   const where = addresses(import.meta.env, location.href);
   const begin = () => {

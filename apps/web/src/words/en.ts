@@ -134,6 +134,7 @@ export const en = {
   windowFiles: "Shop files",
   windowLearn: "Learn a program",
   windowProof: "Proof",
+  howKnow: "How do you know?",
   windowLimits: "Will not work if",
   windowTrash: "Trash",
   windowRecent: "What just happened",

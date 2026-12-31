@@ -135,6 +135,7 @@ export default {
     windowFiles: "A bolt fájljai",
     windowLearn: "Program tanulása",
     windowProof: "Bizonyíték",
+    howKnow: "Honnan tudjuk?",
     windowLimits: "Nem működik, ha",
     windowTrash: "Lomtár",
     windowRecent: "Legutóbbi esemény",

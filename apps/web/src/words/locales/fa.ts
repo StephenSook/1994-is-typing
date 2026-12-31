@@ -135,6 +135,7 @@ export default {
     windowFiles: "پرونده‌های فروشگاه",
     windowLearn: "یادگیری برنامه",
     windowProof: "مدرک",
+    howKnow: "از کجا می‌دانید؟",
     windowLimits: "کار نمی‌کند اگر",
     windowTrash: "سطل زباله",
     windowRecent: "آخرین رویداد",

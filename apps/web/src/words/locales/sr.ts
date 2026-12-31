@@ -137,6 +137,7 @@ export default {
     windowFiles: "Датотеке радње",
     windowLearn: "Научи програм",
     windowProof: "Доказ",
+    howKnow: "Како то знате?",
     windowLimits: "Не ради ако",
     windowTrash: "Корпа",
     windowRecent: "Последња радња",

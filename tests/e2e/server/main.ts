@@ -33,7 +33,9 @@ const json = (response: ServerResponse, status: number, value: unknown) => {
 };
 
 function file(request: IncomingMessage, response: ServerResponse, path: string) {
-  const name = join(DIST, normalize(path === '/' ? '/index.html' : path));
+  // A folder gives its own page. An address without a file gives the first page, as many hosts do.
+  const page = path.endsWith('/') ? `${path}index.html` : extname(path) ? path : '/index.html';
+  const name = join(DIST, normalize(page));
   if (!name.startsWith(DIST) || !existsSync(name)) return json(response, 404, {});
   const type = TYPES[extname(name)] ?? 'application/octet-stream';
   const bytes = readFileSync(name);

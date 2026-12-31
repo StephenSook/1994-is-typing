@@ -139,6 +139,7 @@ export default {
     windowFiles: "Soubory obchodu",
     windowLearn: "Poznat program",
     windowProof: "Důkaz",
+    howKnow: "Jak to víte?",
     windowLimits: "Nefunguje, když",
     windowTrash: "Koš",
     windowRecent: "Poslední akce",

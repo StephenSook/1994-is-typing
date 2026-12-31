@@ -135,6 +135,7 @@ export default {
     windowFiles: "Winkelbestanden",
     windowLearn: "Programma leren",
     windowProof: "Bewijs",
+    howKnow: "Hoe weet je dat?",
     windowLimits: "Werkt niet als",
     windowTrash: "Prullenbak",
     windowRecent: "Laatste actie",

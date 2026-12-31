@@ -101,6 +101,19 @@ test('every place to touch on a phone is 48 pixels high', async ({ page, shop })
   expect(small).toEqual([]);
 });
 
+test('the page of the proof opens with scripts off, and without its slash', async ({ page, shop, browser }) => {
+  const context = await browser.newContext({ javaScriptEnabled: false, ignoreHTTPSErrors: true });
+  const quiet = await context.newPage();
+  await quiet.goto('/proof/');
+  await expect(quiet.getByRole('heading', { level: 1 })).toHaveText('Does it really work, and how do you know?');
+  await context.close();
+  await page.goto('/proof');
+  await expect(page).toHaveURL(/\/proof\/$/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Does it really work, and how do you know?');
+  await clean(page, 'the page of the proof');
+  void shop;
+});
+
 test('one line can be read without scripts', async ({ browser }) => {
   const context = await browser.newContext({ javaScriptEnabled: false, ignoreHTTPSErrors: true });
   const page = await context.newPage();

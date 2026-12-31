@@ -135,6 +135,7 @@ export default {
     windowFiles: "Ladendateien",
     windowLearn: "Programm kennenlernen",
     windowProof: "Nachweis",
+    howKnow: "Woher wissen Sie das?",
     windowLimits: "Geht nicht, wenn",
     windowTrash: "Papierkorb",
     windowRecent: "Letzte Aktion",
