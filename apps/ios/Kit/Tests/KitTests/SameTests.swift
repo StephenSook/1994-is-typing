@@ -108,8 +108,10 @@ import Testing
     if how != "after the head" { two.world.say(.job(.init(headRev: 41, job: job)), 2) }
     two.world.jobs[id] = job
     _ = try? await two.station.read(id)
-    #expect(two.said(id) != .saved && two.station.job(id)?.state != .saved, "the form and the list")
-    #expect(!two.world.news.contains { $0.state == .saved }, "the lock screen")
+    // Only one of them speaks about these words. The others say nothing about them, so nobody is sent to look, and the shop is asked again.
+    #expect(two.said(id) == (how == "another kind of both" ? .unsure : .refreshing), "the form")
+    #expect(two.station.job(id)?.state != .saved, "the list")
+    #expect(!two.world.news.contains { $0.state == .saved || how != "another kind of both" && $0.state == .unsure }, "the lock screen")
     if how == "after the head" { return }
     try await Task.sleep(for: .milliseconds(20))
     #expect(try await two.station.storage.mine().first?.last?.state != .saved, "the disk")

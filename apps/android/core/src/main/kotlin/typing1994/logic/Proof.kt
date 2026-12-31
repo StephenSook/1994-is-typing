@@ -8,10 +8,10 @@ import typing1994.contract.*
 enum class Proof {
     /** It is the receipt of this very entry. */
     Good,
-    /** It speaks against it, or it is about something else. */
+    /** It speaks against the words that were sent. Nobody can say what is in the book. */
     Bad,
-    /** It is good, but this phone has not seen the book at that revision yet. */
-    Ahead,
+    /** There is none yet: the receipt is not there, it is about something else, or it is from after the book that this phone has seen. */
+    Open,
 }
 
 /**
@@ -21,16 +21,16 @@ enum class Proof {
 fun JobInSnapshot.proof(entry: Mine?, head: Long? = null, at: Place = Place.Cloud): Proof {
     val r = receipt
     return when {
-        r == null || r.jobId != id || r.kind != kind || r.place != at -> Proof.Bad
+        r == null || r.jobId != id || r.kind != kind || r.place != at -> Proof.Open
         entry != null && (entry.id != id || entry.kind != kind) -> Proof.Bad
         !agrees(r, entry) -> Proof.Bad
-        head != null && r.rev > head -> Proof.Ahead
+        head != null && r.rev > head -> Proof.Open
         else -> Proof.Good
     }
 }
 
 /** What may be believed and kept of a job. Saved without evidence that is good is an open question, and never a success. */
-fun JobInSnapshot.believed(entry: Mine?): JobInSnapshot = if (state == JobState.Saved && proof(entry) == Proof.Bad) copy(state = JobState.Unsure) else this
+fun JobInSnapshot.believed(entry: Mine?): JobInSnapshot = if (state == JobState.Saved && proof(entry) != Proof.Good) copy(state = JobState.Unsure) else this
 
 /** Do its boxes agree with themselves, and with the entry that this phone sent? Boxes that the machine filled by itself may stand there too. */
 internal fun agrees(r: ReceiptView, entry: Mine?): Boolean {

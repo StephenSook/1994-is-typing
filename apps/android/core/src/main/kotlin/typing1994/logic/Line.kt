@@ -78,8 +78,9 @@ data class Now(
         val live = live(id)
         if (live != null && live.stateVersion >= highest(id)) {
             val job = live.believed(entry)
+            val open = live.state == JobState.Saved && live.proof(entry, page?.headRev) == Proof.Open
             // A book that this phone has not seen can have undone it.
-            return if (job.state == JobState.Saved && (page?.needSnapshot != false || link == Link.Ended || live.proof(entry, page.headRev) != Proof.Good)) Past(job, entry?.lastAt) else Present(job)
+            return if (open || job.state == JobState.Saved && (page?.needSnapshot != false || link == Link.Ended)) Past(job, entry?.lastAt) else Present(job)
         }
         return entry?.last?.let { Past(it, entry.lastAt) }
     }

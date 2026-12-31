@@ -40,11 +40,16 @@ internal fun formOf(entry: Mine) = CUSTOMER.takeIf { it.id == entry.formId && it
 internal fun Form?.field(key: String) = this?.fields?.find { it.key == key }
 
 fun shownRight(b: ReceiptField, form: Form? = CUSTOMER) = b.asked != null && b.shown != null && agrees(b.asked, b.shown, form.field(b.key))
-fun foundRight(b: ReceiptField, form: Form? = CUSTOMER) = b.asked != null && b.found != null && agrees(b.asked, b.found, form.field(b.key))
-/** Two things that stand there and are not the same. */
-internal fun contradicts(b: ReceiptField, form: Form?): Boolean = listOfNotNull(b.asked, b.shown, b.found).let { there -> there.drop(1).any { !agrees(there[0], it, form.field(b.key)) } }
+/** The file holds the very same text. The marks and the zeros that the form allows are only there on the screen. */
+fun foundRight(b: ReceiptField) = b.asked != null && b.found == b.asked
+/** Two things that stand there and are not the same. What the screen says of a box that it cannot show is no evidence, for or against. */
+internal fun contradicts(b: ReceiptField, form: Form?): Boolean {
+    if (b.asked != null && b.found != null && !foundRight(b)) return true
+    val text = b.asked ?: b.found
+    return b.notSeenOnScreen != true && b.shown != null && text != null && !agrees(text, b.shown, form.field(b.key))
+}
 /** The whole evidence for one box. */
-internal fun proves(b: ReceiptField, form: Form?) = foundRight(b, form) && if (b.notSeenOnScreen == true) !contradicts(b, form) else shownRight(b, form)
+internal fun proves(b: ReceiptField, form: Form?) = foundRight(b) && (b.notSeenOnScreen == true || shownRight(b, form))
 
 /** The checks, from the receipt and nothing else. added is null when the rows were not counted. */
 data class Checks(val shown: Int, val shownOf: Int, val hidden: Int, val found: Int, val of: Int, val added: Long?, val rowsRight: Boolean) {

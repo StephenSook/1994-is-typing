@@ -6,26 +6,26 @@ import Foundation
 enum Proof: Sendable {
   /// It is the receipt of this very entry.
   case good
-  /// It speaks against it, or it is about something else.
+  /// It speaks against the words that were sent. Nobody can say what is in the book.
   case bad
-  /// It is good, but this phone has not seen the book at that revision yet.
-  case ahead
+  /// There is none yet: the receipt is not there, it is about something else, or it is from after the book that this phone has seen.
+  case open
 }
 
 extension JobInSnapshot {
   /// Whose job, which kind, which place, which revision, and every box. `entry` = what this phone sent, nil for a job that is not its own.
   /// `head` = the revision of the book in the picture of now, nil for what is kept and only shown with its time.
   func proof(for entry: Entry?, head: Int? = nil, place: Place = .cloud) -> Proof {
-    guard let receipt, receipt.jobId == id, receipt.kind == kind, receipt.place == place else { return .bad }
+    guard let receipt, receipt.jobId == id, receipt.kind == kind, receipt.place == place else { return .open }
     if let entry, entry.id != id || entry.kind != kind { return .bad }
     guard receipt.agrees(with: entry) else { return .bad }
-    if let head, receipt.rev > head { return .ahead }
+    if let head, receipt.rev > head { return .open }
     return .good
   }
 
   /// What may be believed and kept of a job. Saved without evidence that is good is an open question, and never a success.
   func believed(for entry: Entry?) -> JobInSnapshot {
-    guard state == .saved, proof(for: entry) == .bad else { return self }
+    guard state == .saved, proof(for: entry) != .good else { return self }
     var job = self
     job.state = .unsure
     return job

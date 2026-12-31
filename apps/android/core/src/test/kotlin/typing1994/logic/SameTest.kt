@@ -143,7 +143,10 @@ class SameTest {
             answers["read_job"] = { say(job) }
             try { line.read(entry().id) } catch (_: Exception) { }
             settle()
-            assertNotEquals("the form: $why", Say.Saved, line.says())
+            // Only one of them speaks about these words. The others say nothing about them, so nobody is sent to look, and the shop is asked again.
+            val word = if (why == "another kind of both") JobState.Unsure to Say.Unsure else null to Say.Refreshing
+            assertEquals("the form: $why", word.second, line.says())
+            assertEquals("the lock screen: $why", word.first, next(LockCard(entry().id, JobState.Waiting, 0), line.news.value)?.state)
             assertNotEquals("the list: $why", JobState.Saved, line.news.value.job(entry().id)?.state)
             assertNotEquals("the lock screen: $why", JobState.Saved, next(LockCard(entry().id, JobState.Waiting, 0), line.news.value)?.state)
             if (why != "after the head") {

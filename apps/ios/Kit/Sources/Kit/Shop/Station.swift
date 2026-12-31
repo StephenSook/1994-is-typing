@@ -533,9 +533,9 @@ public struct Found: Sendable, Equatable, Identifiable {
       } catch { unwritten.insert(job.id); onError(error) }
     }
   }
-  /// The lock screen says Saved only when the form would say so too.
+  /// The lock screen says Saved only when the form would say so too, and a Saved without its proof is no news there.
   private func tell(_ job: JobInSnapshot) {
-    if job.state == .saved, self.job(job.id)?.state != .saved { withheld.insert(job.id); return }
+    if [.saved, .unsure].contains(job.state), self.job(job.id)?.state != job.state { withheld.insert(job.id); return }
     withheld.remove(job.id)
     onNews(job)
   }
@@ -720,8 +720,9 @@ public struct Found: Sendable, Equatable, Identifiable {
     if let said = page?.jobs[id] { live = Page.latest(live, said) }
     if let live, live.stateVersion >= highest(id) {
       let job = live.believed(for: entry)
+      let open = live.state == .saved && live.proof(for: entry, head: page?.headRev) == .open
       // A book that this phone has not seen can have undone it.
-      if job.state == .saved, page?.needSnapshot != false || link == .ended || live.proof(for: entry, head: page?.headRev) != .good { return .before(job, entry?.lastAt ?? clock.now()) }
+      if open || job.state == .saved && (page?.needSnapshot != false || link == .ended) { return .before(job, entry?.lastAt ?? clock.now()) }
       return .now(job)
     }
     if let last = entry?.last, let at = entry?.lastAt { return .before(last, at) }

@@ -91,7 +91,7 @@ public struct ReceiptChecks: Sendable, Equatable {
     shown = visible.count { $0.shownRight(form) }
     seen = visible.count
     hidden = receipt.fields.count - visible.count
-    found = receipt.fields.count { $0.foundRight(form) }
+    found = receipt.fields.count(where: \.foundRight)
     total = receipt.fields.count
     if let before = receipt.rowsBefore, let after = receipt.rowsAfter { rowsRight = after - before == (receipt.kind == .add ? 1 : 0) }
   }
@@ -100,13 +100,15 @@ public struct ReceiptChecks: Sendable, Equatable {
 extension ReceiptView.Line {
   private func field(_ form: Form?) -> Field? { form?.fields.first { $0.key == key } }
   func shownRight(_ form: Form?) -> Bool { if let asked, let shown { Kit.agrees(asked, shown, field(form)) } else { false } }
-  func foundRight(_ form: Form?) -> Bool { if let asked, let found { Kit.agrees(asked, found, field(form)) } else { false } }
+  /// The file holds the very same text. The marks and the zeros that the form allows are only there on the screen.
+  var foundRight: Bool { if let asked, let found { same(asked, found) } else { false } }
   /// The whole evidence for one box.
-  func proves(_ form: Form?) -> Bool { foundRight(form) && (notSeenOnScreen == true ? !contradicts(form) : shownRight(form)) }
-  /// Two things that stand there and are not the same.
+  func proves(_ form: Form?) -> Bool { foundRight && (notSeenOnScreen == true || shownRight(form)) }
+  /// Two things that stand there and are not the same. What the screen says of a box that it cannot show is no evidence, for or against.
   func contradicts(_ form: Form?) -> Bool {
-    let there = [asked, shown, found].compactMap { $0 }
-    return there.dropFirst().contains { !Kit.agrees(there[0], $0, field(form)) }
+    if asked != nil, found != nil, !foundRight { return true }
+    guard notSeenOnScreen != true, let shown, let text = asked ?? found else { return false }
+    return !Kit.agrees(text, shown, field(form))
   }
 }
 
