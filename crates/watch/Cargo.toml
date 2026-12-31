@@ -1,0 +1,24 @@
+[package]
+name = "watch"
+description = "The learner's rules for the page /learn: the crate finder, asked from a browser."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+contract.workspace = true
+finder = { path = "../finder" }
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+text = { path = "../text" }
+wasm-bindgen = "=0.2.130"
+
+[lints]
+workspace = true
+

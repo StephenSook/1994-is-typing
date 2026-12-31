@@ -998,6 +998,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "watch"
+version = "1.0.0"
+dependencies = [
+ "contract",
+ "finder",
+ "serde",
+ "serde_json",
+ "sha2",
+ "text",
+ "wasm-bindgen",
+]
+
+[[package]]
 name = "web"
 version = "1.0.0"
 dependencies = [
