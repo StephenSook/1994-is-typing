@@ -9,6 +9,7 @@ guards:
 	python3 scripts/guards.py
 	python3 -B learn/test_fetch.py
 	python3 -B learn/test_private.py
+	python3 -B learn/test_share.py
 
 web:
 	pnpm install --frozen-lockfile

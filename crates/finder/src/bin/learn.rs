@@ -5,11 +5,9 @@ use finder::learn::{danger, evidence, gate, invent, look, map, names, question, 
 use finder::table;
 use serde::Deserialize;
 use serde_json::{Value, json};
-use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::{BufRead, Write};
 use std::path::{Path, PathBuf};
-use std::rc::Rc;
 
 #[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case", rename_all_fields = "camelCase", deny_unknown_fields)]
@@ -79,19 +77,6 @@ enum Ask {
         table: String,
         file: String,
         row: u32,
-    },
-    /// The part of each text that holds nothing of a record and nothing that was typed.
-    Fixed {
-        folder: PathBuf,
-        table: String,
-        hidden: Vec<String>,
-        own: Vec<String>,
-        texts: Vec<String>,
-    },
-    /// Is one of the secrets, or a word of one, in a text that is about to be written?
-    Holds {
-        secrets: Vec<String>,
-        texts: Vec<String>,
     },
     Taken {
         folder: PathBuf,
@@ -180,19 +165,6 @@ fn files(folder: &Path) -> Result<evidence::Files, Failed> {
         got.insert(evidence::LAYOUTS.into(), std::fs::read(given)?);
     }
     Ok(got)
-}
-
-/// The words of the shop's book. The first copy never changes, so they are made once.
-fn old_runs(folder: &Path, table: &str) -> Result<Rc<evidence::Runs>, Failed> {
-    type Kept = RefCell<BTreeMap<(PathBuf, String), Rc<evidence::Runs>>>;
-    thread_local!(static KEPT: Kept = const { RefCell::new(BTreeMap::new()) });
-    let at = (folder.to_owned(), table.to_owned());
-    if let Some(runs) = KEPT.with_borrow(|k| k.get(&at).cloned()) {
-        return Ok(runs);
-    }
-    let runs = Rc::new(evidence::Runs::of_tables(&evidence::tables(&files(folder)?, table)));
-    KEPT.with_borrow_mut(|k| k.insert(at, runs.clone()));
-    Ok(runs)
 }
 
 fn letters(name: &str) -> Result<text::Table, Failed> {
@@ -288,11 +260,6 @@ fn answer(ask: Ask) -> Result<Value, Failed> {
             let new = evidence::tables(&files(&after)?, &table);
             json!({ "values": evidence::mine(&old, &new, &file, row).ok_or("this row is not ours")? })
         }
-        Ask::Fixed { folder, table, hidden, own, texts } => {
-            let old = old_runs(&folder, &table)?;
-            json!({ "texts": texts.iter().map(|t| evidence::fixed_part(&old, &hidden, &own, t)).collect::<Vec<_>>() })
-        }
-        Ask::Holds { secrets, texts } => json!({ "holds": texts.iter().map(|t| evidence::holds(&secrets, t)).collect::<Vec<_>>() }),
         Ask::Taken { folder, table, value } => json!({ "taken": evidence::taken(&evidence::tables(&files(&folder)?, &table), &value) }),
         Ask::NextNumber { folder, table, value } => {
             json!({ "next": evidence::next_number(&evidence::tables(&files(&folder)?, &table), &value) })
@@ -334,7 +301,6 @@ fn answer(ask: Ask) -> Result<Value, Failed> {
 
 fn main() -> Result<(), Failed> {
     let mut out = std::io::stdout().lock();
-    // An error never repeats what it was given: that could be a text of a record.
     for line in std::io::stdin().lock().lines() {
         // The number of the question goes back with its answer, so that an answer can never be taken for another one.
         let mut ask = serde_json::from_str::<Value>(&line?)?;

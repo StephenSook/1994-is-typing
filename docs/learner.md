@@ -1,0 +1,71 @@
+# The learner
+
+The learner looks at one form of an old program and writes down how to fill it. It works on copies in closed containers without a network. The shop's own files are never touched.
+
+```
+./scripts/learn programs/sccv --run "set CLIPPER=F40;SCCV.EXE" --letters 860 \
+  --conf "keyboard_layout=po 860" --language pt --menu Enter --out ~/shop/learned/sccv
+```
+
+It writes `form.json`, `map.json`, `report.json` and `page.md`. When it cannot learn the form, it writes no form. The report then says why, and asks one question.
+
+## What a person gives
+
+- How the program starts, and its letter table.
+- The keys to the form.
+- Sometimes: the keys that show a saved record, an answer to a question of the program, new names for the boxes, or the layout of a file that is not dBase.
+
+All of this stands in the report under `given`.
+
+## The steps
+
+1. Two copies without any typing. What moves there moves by itself.
+2. One copy walks from box to box with invented values.
+3. One ending in each copy. An ending counts only when a new living row is in the file.
+4. One key less in each copy, until the record does not land any more. Two copies must agree before a key goes.
+5. One box changes in each copy. This shows which column belongs to the box.
+6. Letters: only a letter that was typed, shown and stored may be typed for a person later.
+7. A new start of the program. The record must stand on the screen again.
+8. Five test records and one bad record. Then five more records, made after the map is fixed.
+
+A form is published only when all ten records land and the bad one is refused or flagged.
+
+## Saved
+
+A record is saved when three things are true:
+
+- The checker in `crates/check` finds one new living row. A row with the deleted mark is no record.
+- Each stored value is the typed one. Marks and capitals that the program adds are listed.
+- The old program shows the record after a new start.
+
+## Keys and questions
+
+All keys go through one function in Rust. It knows the words for delete, post, close, purge, print and format in the languages of our programs. Such a key is not pressed.
+
+A question gets Yes only when its own words are harmless and nothing near it is dangerous. For words that we do not know, the learner presses nothing. A person must read the whole question.
+
+## Private first
+
+The result is private to the shop. It can hold words from the shop's book, and nobody cleans it. The folder is for one user only, and it is never in the repo. The files are exactly what was tested: they have the same hash.
+
+A text that a person gave to type can be a password. The map holds a name for it, like `{start-1}`. The program that types must put the real text there. One letter stays in the map only when the menu shows that letter.
+
+## Sharing
+
+```
+./scripts/learn share <private folder> --to <folder>
+```
+
+A text goes out only when it is proven:
+
+- It is a fixed value of our contract, or a fixed sentence of the learner.
+- Or it stands, letter for letter, in a file that the program came with. The manifest names these files and their hashes. A file of the shop's book is no proof.
+- Or a person said yes to exactly this text. The list is `confirm.json` in the private folder.
+
+When one text is not proven, nothing goes out. The step names the field and not the word. It changes nothing: the files go out byte for byte.
+
+## What it does not do
+
+- It does not find the way through the menus. A person gives it.
+- It does not check indexes, counters and other files of the program. It lists them.
+- It does not make up the layout of a file that is not dBase.

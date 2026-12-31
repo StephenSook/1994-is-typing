@@ -19,24 +19,13 @@ for line in sys.stdin:
 
 
 class Stand:
-    """Plays the Rust side: `hidden` texts and the value of one old record are not fixed."""
-
-    OLD = ["Ana Silva"]
+    """Plays the Rust side."""
 
     def __call__(self, op, **ask):
         if op == "look":
             return dict(lines=ask["frame"]["lines"], keys=[], asks=None)
-        if op == "fixed":
-            def cut(t):
-                left = t
-                for v in [*ask["hidden"], *self.OLD]:
-                    left = left.replace(v, "")
-                return dict(fixed=left.strip() if len(left.strip()) >= 5 else None, hides=left != t)
-            return dict(texts=[cut(t) for t in ask["texts"]])
-        if op == "holds":
-            return dict(holds=[any(v.lower() in t.lower() for v in ask["secrets"] if len(v) > 1) for t in ask["texts"]])
         if op == "old":
-            return dict(old=[any(v in t for v in self.OLD) for t in ask["texts"]])
+            return dict(old=[False for _ in ask["texts"]])
         if op == "question":
             return dict(ask=None)
         raise AssertionError(op)
@@ -44,8 +33,8 @@ class Stand:
 
 def copy(lines, texts):
     c = one.Copy.__new__(one.Copy)
-    c.s = types.SimpleNamespace(home="", table="cp437", texts=texts, told=[], used=set(), own=[], byte=ord, quiet=0)
-    c.brain, c.f, c.form, c.ours, c.idle, c.typed, c.keys, c.steps, c.t0, c.own = Stand(), dict(lines=lines, cells="", cursor=[0, 0]), None, {}, set(), [], [], [], 0, []
+    c.s = types.SimpleNamespace(home="", table="cp437", texts=texts, told=[], byte=ord, quiet=0)
+    c.brain, c.f, c.form, c.ours, c.idle, c.typed, c.keys, c.steps, c.t0 = Stand(), dict(lines=lines, cells="", cursor=[0, 0]), None, {}, set(), [], [], [], 0
     c.log, c.sent = [], []
     c.note = lambda what, **more: c.log.append(dict(what=what, **more))
     c._gate = lambda *_: None
@@ -103,38 +92,25 @@ class Texts(unittest.TestCase):
             k.draft_keys()
             made = [s["press"] for s in k.start_steps + k.menu_steps]
             self.assertEqual(made, [{"text": "{start-1}"}, {"text": "{start-2}"}, {"text": "3"}])
-            k.say(f"stopped at {SECRET}")
-            k.say("wait for {start-1}")
             k.log.flush()
-            fail = one.NotLearned(f"the program shows {SECRET}")
+            fail = one.NotLearned("x")
             written = json.dumps([k.report(None, fail), made, k.menu_steps, k.start_steps]) + (top / "learn.log").read_text()
             self.assertNotIn(SECRET, written)
             self.assertNotIn('"=k"', written)
             self.assertNotIn('"=9"', written)
             self.assertIn("{start-1}", written)
 
-    def test_a_log_line_with_a_given_text_is_left_out_as_a_whole(self):
-        with tempfile.TemporaryDirectory() as t:
-            k = self.learner(pathlib.Path(t).resolve(), start=[f"={SECRET}"])
-            k.borrowed.add("C-0042")
-            for text in (f"a {SECRET.upper()} b", "client c-0042"):
-                self.assertTrue(k.safe(text).startswith("(left out"), text)
-            self.assertEqual(k.safe("wait for {start-1}"), "wait for {start-1}")
-
-    BUILT = dict(map=dict(boxes=[dict(key="name", column="NAME")], startKeys=[dict(press=dict(text="{start-1}"))], sideChanges=[], expectTitle=dict(row=1, col=2, text="Customers")),
-                 form=dict(name="Customers", fields=[dict(label="Name", hint=None)]))
+    BUILT = dict(map=dict(startKeys=[dict(press=dict(text="{start-1}"))], expectTitle=dict(text="Customers")), form=dict(name="Customers", fields=[dict(label="Name", hint=None)]))
 
     def test_a_given_text_like_a_property_name_changes_nothing(self):
         with tempfile.TemporaryDirectory() as t:
             top = pathlib.Path(t).resolve()
-            k = self.learner(top, start=["=press"], menu=["=label"])
-            k.check_free(self.BUILT)
+            self.learner(top, start=["=press"], menu=["=label"])
             shas = {n: learn.digest(self.BUILT[n]) for n in self.BUILT}
             learn.write_tested(top, self.BUILT, shas)
             for n, sha in shas.items():
                 self.assertEqual(learn.digest(json.loads((top / f"{n}.json").read_text("utf8"))), sha)
                 self.assertEqual(json.loads((top / f"{n}.json").read_text("utf8")), self.BUILT[n])
-            self.assertEqual(k.safe(dict(press="x", label=["y"])), dict(press="x", label=["y"]))
 
     def test_quotes_and_letters_outside_ascii_are_written_as_they_are(self):
         built = dict(map=dict(t='a "b" \\ c'), form=dict(t="Jo\u00e3o \u0141"))
@@ -166,28 +142,6 @@ class Texts(unittest.TestCase):
                 pathlib.Path.write_text = real
             self.assertEqual(list(pathlib.Path(t).iterdir()), [])
 
-    def test_a_secret_in_a_free_text_is_not_published(self):
-        with tempfile.TemporaryDirectory() as t:
-            k = self.learner(pathlib.Path(t).resolve(), start=["=customers"])
-            with self.assertRaises(one.NotLearned) as e:
-                k.check_free(self.BUILT)
-            self.assertNotIn("customers", str(e.exception).lower())
-        with tempfile.TemporaryDirectory() as t:
-            k = self.learner(pathlib.Path(t).resolve())
-            new = dict(self.BUILT, map=dict(self.BUILT["map"], sideChanges=[dict(file="Ana Silva.TXT", note="")]))
-            with self.assertRaises(one.NotLearned):
-                k.check_free(new)
-
-    def test_a_stored_value_that_is_not_ours_is_only_counted(self):
-        with tempfile.TemporaryDirectory() as t:
-            k = self.learner(pathlib.Path(t).resolve())
-            k.w = types.SimpleNamespace(known={}, broke={})
-            k.tries = [dict(part="test", checked=False, why="x", made=dict(keys=3, changes=[["ANA.TXT", 1], ["A.DBF", 2]]), said=dict(differences=[dict(field="f", typed="Sample", stored="Ana Silva", kind="wrong")]))]
-            r = json.dumps(k.report(None, one.NotLearned("x")))
-            self.assertNotIn("Ana", r)
-            self.assertNotIn("ANA", r)
-            self.assertIn("A.DBF", r)
-
     def test_a_letter_outside_the_table_is_not_repeated(self):
         with tempfile.TemporaryDirectory() as t, self.assertRaises(SystemExit) as e:
             self.learner(pathlib.Path(t).resolve(), start=["=p\u0141ss"])
@@ -195,17 +149,10 @@ class Texts(unittest.TestCase):
 
 
 class Questions(unittest.TestCase):
-    def test_a_value_of_a_record_is_cut_from_a_question(self):
-        self.assertEqual(copy(["Change the record of Ana Silva (Y/N)"], {}).asked_words(dict(row=0)), "Change the record of")
-
-    def test_nothing_fixed_is_left(self):
-        with self.assertRaises(one.NotLearned):
-            copy(["Ana Silva (Y/N)"], {}).asked_words(dict(row=0))
-
-    def test_a_person_is_not_shown_a_value_of_a_record(self):
-        with self.assertRaises(one.NotLearned):
-            copy([""], {}).ask_person(dict(text="Change Ana Silva / Are you sure"), ["Y", "N"])
-
+    def test_what_we_typed_is_no_part_of_a_question(self):
+        c = copy(["Save Sample Olive now (Y/N)"], {})
+        c.typed = ["Sample Olive"]
+        self.assertEqual(c.asked_words(dict(row=0)), "Save")
 
 class Answers(unittest.TestCase):
     def brain(self, wrong=0):

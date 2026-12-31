@@ -198,19 +198,3 @@ pub fn role(text: &str) -> Role {
 pub fn asks_for_more(text: &str) -> bool {
     any(text, MORE)
 }
-
-/// Small words that hold a sentence together. They stand in many names of streets and people, and say nothing about one of them.
-const SMALL: &[&str] = &[
-    "de", "da", "do", "das", "dos", "em", "no", "na", "um", "uma", "os", "as", "ao", "por", "para", "com", "que", "se", // Portuguese
-    "the", "of", "and", "or", "to", "in", "is", "are", "an", "on", "at", "for", "from", "with", "this", "that", "you", "it",
-    "not", // English
-    "di", "del", "della", "il", "lo", "la", "le", "gli", "per", "con", "un", "una", "si", // Italian
-    "el", "los", "las", "en", "al", "y", "su", // Spanish
-    "der", "die", "den", "ein", "und", "ist", "im", "von", "zu", // German
-    "les", "des", "du", "et", "ou", "est", "une", // French
-];
-
-/// `word` in small plain letters.
-pub fn small(word: &str) -> bool {
-    SMALL.contains(&word)
-}

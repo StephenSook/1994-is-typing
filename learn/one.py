@@ -1,7 +1,7 @@
 """One copy of a program: look, press, fill, end. Every key goes through one gate, the Rust function that knows what the screen calls it.
 
 Rules of general use only. No name of a program, no word of one, no place on one screen stands here.
-What is written down: our own values, labels, and for a value of an old record only its kind and length.
+What is written down is private to the shop. Only `share.py` decides what may go out.
 """
 import json, os, pathlib, re, subprocess, threading, time
 
@@ -104,7 +104,7 @@ def moved(a, b, idle=()):
 class Copy:
     def __init__(self, setup, out):
         self.s, self.out, self.brain, self.idle, self.keys, self.t0, self.typed = setup, out, Brain(), set(setup.idle), [], time.time(), []
-        self.form, self.ours, self.own = None, {}, list(setup.own)
+        self.form, self.ours = None, {}
         self.hands = Hands(setup.folder, out)
         self.steps = []  # (press, frame before it): how the map gets its words to wait for
         self.trail = open(out / "trail.jsonl", "w", encoding="utf8")
@@ -135,8 +135,6 @@ class Copy:
         if SCREENS:
             with open(self.out / "screens.txt", "a", encoding="utf8") as s:
                 rows = self.brain("look", frame=f, table=self.s.table)["lines"]
-                secret = self.brain("holds", secrets=list(self.s.texts.values()), texts=rows)["holds"]
-                rows = ["(a given text stood here)" if h else x for x, h in zip(rows, secret)]
                 s.write(f"[{time.time() - self.t0:.1f}] cursor {f['cursor']}\n" + "\n".join(f"{n:2d}|{x.rstrip()}" for n, x in enumerate(rows) if x.strip()) + "\n")
         return f
 
@@ -153,30 +151,30 @@ class Copy:
         around = self.around()
         return self.brain("look", frame=self.f, table=self.s.table, around={**around, "before": before or around["before"]})
 
-    def own_label(self, label):
-        """The label of a box is a word of the form, and may stay in a question, also when a record has the same word."""
-        if label and not self.brain("old", folder=self.s.home, table=self.s.table, texts=[label])["old"][0]:
-            self.own.append(label)
-
-    def fixed(self, texts):
-        """The one place where words of a screen become words that may be written down: in a map, a report, a log or a question."""
-        hidden = [*self.typed, *self.s.texts.values()]
-        return self.brain("fixed", folder=self.s.home, table=self.s.table, hidden=hidden, own=self.own, texts=texts)["texts"]
-
     def new_words(self, before):
-        """The longest words that were not on the screen before: what a map waits for. No digits, nothing typed, nothing of an old record."""
+        """The longest words that were not on the screen before: what a map waits for. No digits, nothing that we typed, and no value of
+        a record: those are not there the next time."""
         now, old = self.look()["lines"], self.brain("look", frame=before, table=self.s.table)["lines"]
-        found = [p.strip() for a, b in zip(now, old) for p in re.split(r"[\u2500-\u259f|]| {2,}", a) if before is self.f or p.strip() not in b]
-        got = [x["fixed"] for x in self.fixed([p for p in found if p and not re.search(r"\d", p)])]
-        return max((x for x in got if x), key=len, default=None)
+        found = []
+        for a, b in zip(now, old):
+            for piece in (p.strip() for p in re.split(r"[\u2500-\u259f|]| {2,}", a)):
+                if len(re.findall(r"[^\W\d_]", piece)) >= 5 and not re.search(r"\d", piece) and (before is self.f or piece not in b) and not self.has_typed(piece):
+                    found.append(piece)
+        hides = self.brain("old", folder=self.s.home, table=self.s.table, texts=found)["old"]
+        return max((f for f, h in zip(found, hides) if not h), key=len, default=None)
+
+    def has_typed(self, piece):
+        return any(bare(v) in bare(piece) or bare(piece) in bare(v) for v in self.typed if len(bare(v)) > 2)
 
     def asked_words(self, q):
-        """The fixed words of a question as they stand on the screen. A name of the shop in it is left out. Without fixed words nothing is learned."""
+        """The words of a question as they stand on the screen, without the part before a wide gap. What we typed is no part of it."""
         line = self.look()["lines"][q["row"]]
         left = re.split(r"[(\[<]\s*[^\W\d_]\s*/", line)[0].rstrip()
-        words = self.fixed([re.split(r"[\u2500-\u259f|]| {2,}", left)[-1].strip()])[0]["fixed"]
+        words = re.split(r"[\u2500-\u259f|]| {2,}", left)[-1].strip()
+        ours = [re.escape(v) for v in sorted(self.typed, key=len, reverse=True) if len(v) > 1]
+        words = max(re.split("|".join(ours), words, flags=re.I), key=len).strip() if ours else words
         if not words:
-            raise NotLearned("the program asks something, and no fixed words of the question are left without the values of a record")
+            raise NotLearned("the program asks something, and only our own value stands in the question")
         return words
 
     # ---- press ----
@@ -184,7 +182,7 @@ class Copy:
         why = self.brain("may", frame=self.f, table=self.s.table, press=press, around=self.around())["refused"]
         if why:
             self.note("not pressed", key=name)
-            raise Danger(f"{name} is called {self.fixed([str(why)])[0]['fixed'] or 'something dangerous, with a value in it'!r}")
+            raise Danger(f"{name} is called {why!r}")
 
     def press(self, name, quiet=0.1):
         self._gate({"key": name}, name)
@@ -298,26 +296,14 @@ class Copy:
         return ("window" if n >= 60 and lines >= 3 else "other"), now
 
     def told(self, asks):
-        """What a person said to exactly this question, all its lines. An answer is used only when the question holds nothing of a record."""
-        got = next((t["answer"] for t in self.s.told if t["question"] == asks["text"]), None)
-        if got is not None and any(x["hides"] for x in self.fixed(asks["text"].split(" / "))):
-            raise NotLearned("the program asks something, and a line of the question holds a value of an old record")
-        if got is not None:
-            self.s.used.add(asks["text"])
-        return got
-
-    def ask_person(self, asks, answers):
-        """A line with a value of an old record is never written down, so such a question cannot be handed on."""
-        text = asks["text"]
-        if any(x["hides"] for x in self.fixed(text.split(" / "))):
-            raise NotLearned("the program asks something, and a line of the question holds a value of an old record")
-        raise Asked(text, answers)
+        """What a person said to exactly this question, all its lines."""
+        return next((t["answer"] for t in self.s.told if t["question"] == asks["text"]), None)
 
     def answer(self, asks):
         """One letter for a question. The gate decides again when the key is pressed. Unknown stops the copy: No can be as wrong as Yes."""
         letter = self.told(asks) if asks["judged"] == "unknown" else asks["yes"] if asks["judged"] == "harmless" and not asks["more"] else asks["no"]
         if letter is None:
-            self.ask_person(asks, [asks["yes"], asks["no"]])
+            raise Asked(asks["text"], [asks["yes"], asks["no"]])
         before = self.f
         self.command(letter)
         if moved(before, self.f, self.idle)[0] < 3:
@@ -335,7 +321,7 @@ class Copy:
             if now == goal:
                 asks = self.look()["asks"]
                 if asks and asks["judged"] == "unknown" and self.told(asks) != want:
-                    self.ask_person(asks, [a["word"].strip() for a in answers])
+                    raise Asked(asks["text"], [a["word"].strip() for a in answers])
                 self.press("Enter")
                 return want
             self.press("Right" if goal > now else "Left")
