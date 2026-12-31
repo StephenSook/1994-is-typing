@@ -23,7 +23,7 @@ Until the link is live, steps 1 to 3 run on your own computer: `pnpm install`, t
 | What you judge | Where the evidence is |
 |---|---|
 | A new idea, and AWS used well | [One typed entry followed from form to file](../packages/contract/recorded/flows/sccv-add-customer.json), [the machine that wakes on the same screen](spikes/2b.md), [the model of the save rules](../spec/Save.tla) |
-| Built well, runs reliably | [110 kills, 0 lost, 0 doubled, on one Mac](spikes/2c.md), [310 questions from the wrong people](spikes/2e.md), [CI](../.github/workflows/ci.yml), [how to run it](../AGENTS.md) |
+| Built well, runs reliably | [110 kills, 0 lost, 0 doubled, on one Mac](spikes/2c.md), [310 questions about who may see what, 0 wrong answers](spikes/2e.md), [CI](../.github/workflows/ci.yml), [how to run it](../AGENTS.md) |
 | Useful to real people | [4 real shop programs, with maker and year](../programs), [the phone form](../apps/web/src/phone). No shop has used it yet |
 | A clear story | [The look and its reasons](look/BRIEF.md). The film and the article are not made yet |
 
