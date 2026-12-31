@@ -26,8 +26,6 @@ export interface Mine {
   refused?: boolean;
   /** What a job without a form of its own is about: an entry to take back, a copy to put back. The same wish keeps the same number. */
   of?: string;
-  /** The person read that this one was not sent, or that nobody can tell. Only then may it go away with its shop. */
-  seen?: boolean;
   /** The first entry that had these words. All that were made from it share its number here. */
   kin?: string;
   /** The numbers under which these words may be in the book. */
@@ -113,9 +111,6 @@ export function openSession(open: () => Store = () => localStorage, now: () => n
   /** What a person wrote is only accepted where it outlives the page. The example, and a job without words of its own, may go with it. */
   const keeps = (e: Mine) => store.lasting !== false || !written(e);
 
-  /** Of the shops before this one only these entries stay in the list. */
-  const stay = (shopId: string, may: (e: Mine) => boolean) => void write('mine', mine().filter((e) => !e.shopId || e.shopId === shopId || may(e)));
-
   return {
     deviceId,
     /** False when this browser keeps nothing after the page is closed. */
@@ -169,8 +164,8 @@ export function openSession(open: () => Store = () => localStorage, now: () => n
     remember(entry: Mine) {
       return keeps(entry) && write('mine', [entry, ...mine().filter((e) => e.id !== entry.id)].filter((e, i) => i < LAST_JOBS || unsent(e)));
     },
-    /** Takes one out of the list again. False: it is still there. */
-    drop: (id: string) => write('mine', mine().filter((e) => e.id !== id)),
+    /** Takes one out: it could not be kept, or its words are kept again under another number. Nothing else takes an entry away that no shop has. */
+    drop(id: string) { write('mine', mine().filter((e) => e.id !== id)); write('waiting', waiting().filter((e) => e.id !== id)); },
     /** How many entries are only on this phone and still go to this shop, or to the first one there is. One that went out is not among them. */
     toGo(shopId?: string): number {
       const here = shopId ?? this.shop()?.shopId;
@@ -188,10 +183,8 @@ export function openSession(open: () => Store = () => localStorage, now: () => n
       const add = (e: Mine) => (e.id === id ? { ...e, ...more } : e);
       return (!waiting().some((e) => e.id === id) || write('waiting', waiting().map(add))) && write('mine', mine().map(add));
     },
-    /** The shops before this one are over. What they took is gone with them. What they never took stays, to be used again. */
-    leaveOldShops: (shopId: string) => stay(shopId, unsent),
-    /** Somebody else may sit here next. So what an old shop never took goes too, as soon as the person has seen it and went on. */
-    dropSeen: (shopId: string) => stay(shopId, (e) => !e.seen),
+    /** The shops before this one are over. Of the entries before only what they never took stays in the list, to be used again. */
+    leaveOldShops: (shopId: string) => void write('mine', mine().filter((e) => !e.shopId || e.shopId === shopId || unsent(e))),
     /** The shops that have a database in this browser. Not every browser can list them. */
     outboxes,
     keepOutbox: (shopId: string) => outboxes().includes(shopId) || write('outboxes', [...outboxes(), shopId]),

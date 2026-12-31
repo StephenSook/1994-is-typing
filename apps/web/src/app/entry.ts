@@ -9,6 +9,10 @@ export interface Draft extends Pick<Mine, 'kin' | 'heirs'> {
   row?: Pick<RecordRow, 'key' | 'rowVersion' | 'hash' | 'values'>;
   /** The shop where that record was read. */
   shopId?: string;
+  /** The entry of an ended shop that these words were taken from. It goes away when they are kept again, and not before. */
+  from?: string;
+  /** The form was emptied, and what stands in it now was typed after that. */
+  cleared?: boolean;
   /** Boxes that were filled from a message and need a look. */
   unsure: readonly string[];
 }

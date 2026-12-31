@@ -10,7 +10,7 @@ import { checkAll, draftOf, EMPTY, isEmpty, ready, wordsOf, type Draft } from '.
 import { boxNow, jobOf, phasesOf, practising, settled, withAnswers, wordsBehind, type Line, type Now, type NowStore } from './now';
 import type { ProgramNamed } from './programs';
 import { fieldsFor, readerFor } from './reader';
-import { mayBeIn, originOf, tellAll } from './twice';
+import { isOther, mayBeIn, originOf, tellAll } from './twice';
 import { shopEnded } from './whichShop';
 
 /** How long the finished example stays before the empty form comes back by itself. */
@@ -41,9 +41,8 @@ export function usePhone({ store, now, session, line, practise, form, program, w
   /** The words of an old entry are in the form, and they may be in the book already. The person is asked before they go again. */
   const [doubt, setDoubt] = useState(false);
   const [example, setExample] = useState<'before' | 'shown' | 'gone'>('before');
-  const [numbers, setNumbers] = useState(() => jobNumbers());
+  const [numbers] = useState(() => jobNumbers());
   const turn = useRef(0);
-  const from = useRef<string>(undefined);
   const { t, lang } = words;
   /** Counts each time the person goes on to something else, so the keyboard can go there too. */
   const [moves, setMoves] = useState(0);
@@ -71,8 +70,8 @@ export function usePhone({ store, now, session, line, practise, form, program, w
   const id = shown ?? (example === 'shown' ? sampleId ?? undefined : undefined);
   const entry = id ? now.mine.find((m) => m.id === id) : undefined;
 
-  // The entry went away with its shop, in another tab. A form that comes back with its words and its number would send the same number twice.
-  if (shown && !entry) { setShown(undefined); setDraft(EMPTY); setNumbers(jobNumbers()); }
+  // The entry went away with its shop, in another tab. What stands in the form is something else and stays.
+  if (shown && !entry) setShown(undefined);
 
   /** Runs something that needs the old computer. When it fails the page says so, once, in words. */
   const run = useCallback(async <T,>(work: (l: Line) => Promise<T>): Promise<T | undefined> => {
@@ -93,13 +92,10 @@ export function usePhone({ store, now, session, line, practise, form, program, w
 
   const status = entry && statusOf(now, entry.id, words, program);
   const ended = !!entry && shopEnded(now, entry);
-  // The person reads now that it was not sent. So it may go away with its shop, once the person goes on.
-  const seen = ended && !entry.seen && (status?.key === 'dropped' || status?.key === 'unknown') ? entry.id : undefined;
-  useEffect(() => { if (seen) session.mark(seen, { seen: true }); }, [seen, session]);
 
   const here = () => store.get().shopId ?? session.joined() ?? undefined;
-  /** `rest` = the other numbers that these words had, when they are taken up again. */
-  const post = (written: Mine, rest?: string[]) => {
+  /** `rest` = the other numbers that these words had, when they are taken up again. `form` = they come from the form, which is empty then. */
+  const post = (written: Mine, rest?: string[], form?: Draft) => {
     // A record that was opened knows its shop already. Everything else is for the shop that is here now.
     const next = { ...written, shopId: written.shopId ?? here(), ...(rest && { heirs: [...rest, written.id] }) };
     // First on this phone, then to the shop. So a phone that dies now has lost nothing. What it cannot keep goes nowhere, and the form stays.
@@ -108,9 +104,9 @@ export function usePhone({ store, now, session, line, practise, form, program, w
       session.drop(next.id);
       return setTrouble(session.lasting ? 'phoneFull' : 'practiceClosed');
     }
-    if (from.current) session.mark(from.current, { seen: true });
-    from.current = undefined;
-    session.dropSeen(next.shopId ?? session.shop()?.shopId ?? '');
+    if (form?.from) session.drop(form.from);
+    if (form) setDraft(EMPTY);
+    numbers.start('add_another');
     const { shopId } = store.get();
     store.set({ mine: session.list(shopId), waiting: practising(store.get()) ? 0 : session.toGo(shopId) });
     setTrouble(undefined);
@@ -125,7 +121,8 @@ export function usePhone({ store, now, session, line, practise, form, program, w
   const written = (change: (was: Draft) => Draft) => {
     // The question was about the words that stood there. Save asks again if it has to.
     setDoubt(false);
-    setDraft((was) => change(isEmpty(was) ? { ...EMPTY, shopId: here() } : was));
+    // Somebody who empties the form can type the same words once more, so the form remembers which numbers they had. The entry they came from stays then.
+    setDraft((was) => change(isEmpty(was) ? { ...EMPTY, kin: was.kin, heirs: was.heirs, cleared: !!was.kin, shopId: here() } : was));
   };
   /** The browser went to another shop under a form that is not empty, or words from before are now in a shop of other people. They go nowhere before the person says so. */
   const elsewhere = () => {
@@ -133,18 +130,20 @@ export function usePhone({ store, now, session, line, practise, form, program, w
     return !!at && draft.shopId !== at && (!!draft.shopId || session.joined() === at);
   };
 
-  /** `old` = these are the words of an entry of an ended shop. It stays until they are kept again. */
-  const fresh = (values: Draft = EMPTY, old?: string) => {
-    from.current = old;
-    if (old) session.mark(old, { seen: undefined });
-    numbers.start('add_another');
-    setDraft(values);
+  /** Back to the form, as it was left. Looking at an entry changes nothing in it. */
+  const another = () => {
     setDoubt(false);
     setShown(undefined);
     setMoves((n) => n + 1);
     setExample('gone');
     setTrouble(undefined);
     setAsk((was) => ({ n: was.n }));
+  };
+  /** The person takes other words into the form. */
+  const fresh = (values: Draft) => {
+    numbers.start('add_another');
+    setDraft(values);
+    another();
   };
 
   const save = (sure = false) => {
@@ -153,9 +152,12 @@ export function usePhone({ store, now, session, line, practise, form, program, w
     const next = ready(draft, form, fields, checks, numbers.save(), program.fixed);
     setDoubt(false);
     if ('entry' in next) {
-      const { kin, heirs } = draft;
-      const rest = kin ? mayBeIn(store.get(), session, { kin, heirs }).filter((id) => id !== next.entry.id) : undefined;
-      if (!rest?.length || sure) return post({ ...next.entry, kin }, rest);
+      const { heirs } = draft;
+      const kin = draft.kin && draft.cleared && isOther(session.mine(), draft, next.entry, fields[0]!.key) ? undefined : draft.kin;
+      // The practice book knows nothing of the shop, so what may be in there is no question here.
+      const ours = !practising(store.get()) || session.mine().some((e) => (e.kin ?? e.id) === kin);
+      const rest = kin && ours ? mayBeIn(store.get(), session, { kin, heirs }).filter((id) => id !== next.entry.id) : undefined;
+      if (!rest?.length || sure) return post({ ...next.entry, kin }, rest, draft);
       setDoubt(true);
     }
     setAsk((was) => ({ n: was.n + 1, ...('fix' in next ? { key: next.fix } : 'same' in next && { same: true }) }));
@@ -182,7 +184,7 @@ export function usePhone({ store, now, session, line, practise, form, program, w
     /** The same words for the shop that is here now. A record of the other shop is not here, so they are a new entry. */
     moveHere: () => setDraft(({ row: _, ...was }) => ({ ...was, shopId: here() })),
     useExample: () => void import('../phone/view/later').then(({ exampleFor }) => setDraft((was) => (isEmpty(was) ? { shopId: here(), values: exampleFor(form, fields, ++turn.current, reader), unsure: [] } : was))),
-    another: () => fresh(),
+    another,
     /** Opens one entry of this phone again, with its answer. */
     show: (jobId: string) => { setShown(jobId); setMoves((n) => n + 1); const old = now.mine.find((m) => m.id === jobId); if (old?.tried && !old.taken && !now.failed.has(jobId) && !shopEnded(now, old)) void run((l) => l.ask(jobId)); },
     /** Its shop has ended: the same words as a new entry, for the shop that is here now or comes next. The person looks and taps Save. */
@@ -191,15 +193,16 @@ export function usePhone({ store, now, session, line, practise, form, program, w
       if (!entry) return;
       if (now.link === 'ended') void run(async (l) => l.again());
       // The next shop is not known yet, or it is this one.
-      fresh({ ...originOf(entry), values: wordsOf(entry), unsure: [], shopId: now.link === 'ended' ? undefined : here() }, entry.id);
+      fresh({ ...originOf(entry), values: wordsOf(entry), unsure: [], shopId: now.link === 'ended' ? undefined : here(), from: entry.id });
     },
     /** An entry that no shop has is a form again, so its words are not lost. The person looks and taps Save. */
     practise(newBook?: boolean) {
-      if (entry && !entry.sample && !['saved', 'undone'].includes(jobOf(now, entry.id)?.state ?? '')) fresh({ values: wordsOf(entry), unsure: [] }, ended ? entry.id : undefined);
-      else if (entry) fresh();
-      // A record of the shop is not in the practice book, so its words can only be a new entry there.
-      else if (draft.row) fresh({ values: draft.values, unsure: [] });
-      else { setDraft((was) => ({ ...was, shopId: undefined, kin: undefined })); setMoves((n) => n + 1); }
+      if (entry && !entry.sample && !['saved', 'undone'].includes(jobOf(now, entry.id)?.state ?? '')) fresh({ ...originOf(entry), values: wordsOf(entry), unsure: [], from: ended ? entry.id : undefined });
+      else {
+        another();
+        // A record of the shop is not in the practice book, so its words can only be a new entry there. When the copy cannot start, they are still the words that they were.
+        setDraft((was) => ({ ...was, row: undefined, shopId: undefined }));
+      }
       practise(newBook);
     },
     changeIt: () => entry && fresh({ shopId: here(), ...originOf(entry), ...draftOf(entry) }),
@@ -213,9 +216,8 @@ export function usePhone({ store, now, session, line, practise, form, program, w
     sendTwice() {
       if (!entry || twice !== entry.id) return;
       setTwice(undefined);
-      numbers.start('add_another');
       const origin = originOf(entry);
-      post({ ...entry, ...origin, id: numbers.save(), of: undefined, taken: undefined, tried: undefined, refused: undefined, seen: undefined, noted: undefined, sample: undefined }, mayBeIn(store.get(), session, origin));
+      post({ ...entry, ...origin, id: numbers.start('add_another'), of: undefined, taken: undefined, tried: undefined, refused: undefined, noted: undefined, sample: undefined }, mayBeIn(store.get(), session, origin));
     },
     /** Asks what became of it. The number stays, so it can never go in twice. */
     askAgain: () => entry && void run((l) => l.ask(entry.id)),

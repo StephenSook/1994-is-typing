@@ -50,7 +50,6 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
   /** Counts the shops that begin and end here. What was still busy with one before finds out that it is over. */
   let turn = 0;
   let cancelLook: (() => void) | undefined;
-  let visited = false;
   let failures = 0;
   let cancel: (() => void) | undefined;
 
@@ -145,8 +144,6 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     try {
       shop = session.shop();
       session.leaveOldShops(shop?.shopId ?? '');
-      if (!visited) session.dropSeen(shop?.shopId ?? '');
-      visited = true;
       mine();
       if (!shop) {
         made ??= await api.openGuestShop();
@@ -299,7 +296,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     if (over) job = null;
     const id = before && !over ? before.id : crypto.randomUUID();
     if (!job) {
-      const entry: Mine = { formId: form.id, formVersion: form.version, values: {}, send: {}, ...from, id, kind, of, shopId: here, tried: true, taken: undefined, sample: undefined, noted: undefined, seen: undefined, refused: undefined };
+      const entry: Mine = { formId: form.id, formVersion: form.version, values: {}, send: {}, ...from, id, kind, of, shopId: here, tried: true, taken: undefined, sample: undefined, noted: undefined, refused: undefined };
       inThisShop(here);
       if (!session.remember(entry)) throw noRoom();
       mine();

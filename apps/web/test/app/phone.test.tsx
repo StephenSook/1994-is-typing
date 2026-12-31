@@ -363,14 +363,13 @@ it('a change for a shop that ended is not typed in, and a tap makes it a new ent
 it('an entry of an ended shop goes away when its words are in the next shop, and not before', async () => {
   const [before, now] = ['5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e02', '5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e01'];
   const { line, session } = await openPage({ now: { shopId: now }, entries: [mine(maria, { shopId: before })] });
-  expect(session.mine()[0]!.seen).toBeUndefined();
   await openLast();
   expect(answer().getByRole('status')).toRead(/^Not typed in/);
-  expect(session.mine()[0]!.seen).toBe(true);
+  // Reading it takes nothing away.
+  expect(session.mine()).toMatchObject([{ id: ID }]);
   await user.click(page.getByRole('button', { name: 'Put it in the new shop' }));
   // The words are only in the form now. A page that dies here still has them.
   expect(session.mine()[0]).toMatchObject({ id: ID });
-  expect(session.mine()[0]!.seen).toBeUndefined();
   await user.click(page.getByRole('button', { name: 'Save' }));
   expect(line.send).toHaveBeenCalledOnce();
   expect(session.mine()).toMatchObject([{ shopId: now, values: { name: maria.name } }]);
