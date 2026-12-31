@@ -1,0 +1,155 @@
+{
+  "id": "dhpos",
+  "version": 1,
+  "name": "DH Cash Register",
+  "maker": "Dale Harris",
+  "year": 2001,
+  "yearProof": "https://keyhut.com/why.htm: version 1.0, June 2001. Our copy is the later version 7.1J of 2011, as its own first screen says",
+  "country": "US",
+  "language": "en",
+  "licence": "free, may not be sold (PERMISSION.md)",
+  "source": "http://keyhut.com/pos.zip",
+  "mayShare": true,
+  "mayHost": true,
+  "mayFilm": true,
+  "start": {
+    "command": "POS.EXE",
+    "dosCountry": 1,
+    "keyboard": "us 437",
+    "machine": "svga_s3",
+    "conf": {
+      "cpu_cycles": "20000",
+      "startup_verbosity": "quiet",
+      "nosound": "on"
+    }
+  },
+  "typing": "scan_code",
+  "originalSha": "acc44ffdf9edcff6dff0c0efa1d8970081f026dda749f6ca036be3a9209c5a4a",
+  "fixedFiles": {
+    "CF.EXE": "c824f7b769ffa3e15a7877f051c65cf8553198d929ad122743c2d75efee0ea8d",
+    "CF2.EXE": "ee69243caf9c54e88a5399b1fdd3a5660dedc74c7eefc753793e572077519fc1",
+    "CLOSE.EXE": "462945ceb09a8b3f1e31890605a0287c235c3dfd0d53eb0d5fc0ddb0dcc7d3ae",
+    "CONVERT.EXE": "6aa73212372b7ceab47d60b27557832b1278662652a99dfdbc3074483ce3b7e3",
+    "FILEINFO.EXE": "af895b5a2b2e1efe4c251a1cfb7642cf4871f8ba1769cdfa1d28c98ee1f53a6c",
+    "GIFTCARD.EXE": "e50fe29c0cf6fda25851333b4ae77af0a164f0f4e654343a589d2ab5027cd955",
+    "MALLFILE.EXE": "ccbdd21b294fe87baad2b26afbeb7a2c642ab767435de042dae79fbfa3aa1cab",
+    "POLE.EXE": "4316c903a2de3864e5a9488142a012f038b9ce7cf1863fb8ddd6581fdcf8b985",
+    "POS.EXE": "c7b505f8a8f3334ff4bdc0373af0aa67b3f445b1c65dc7eb1b5369d851a6e6f6",
+    "RECONVRT.EXE": "75dd89835f3e8ed08e4962a2f4e5908341be9cc7b0019f7c6ff4b9b1d87e500a",
+    "SONDSCAN.EXE": "d79371a7b4f7c23911b4f15791c271c6b73bad7fe19e261726b0bfc2e3d08112",
+    "STOCKS.EXE": "e14c4b98eadc841a0aa7772c6c9d6f34168861b8d4a30363d218c6e4a5b90e83",
+    "TIMECLOK.EXE": "95ea0e064d088d8d3567aae1c8be6e827385c005853be321e114eca6806dffd8",
+    "TIMER.EXE": "845cf68a9f7248e5bad67de95333a43e7821b44b60a65dcceadb059cb15bc13a"
+  },
+  "bookFiles": [
+    "KEYSHOP.DAT",
+    "KEYSHOP.IDX",
+    "KEYSHOP.POS",
+    "KEYSHOP.TBL",
+    "NULL1",
+    "NULL2",
+    "POLE.DAT",
+    "TIMING.DAT",
+    "WLSDFKJN.DRY"
+  ],
+  "tables": [
+    {
+      "file": "KEYSHOP.TBL",
+      "reader": "fixed",
+      "keyColumn": "STOCK",
+      "layout": {
+        "recordBytes": 120,
+        "headerBytes": 120,
+        "columns": [
+          {
+            "name": "DESC",
+            "at": 0,
+            "len": 24,
+            "type": "text"
+          },
+          {
+            "name": "PRICE",
+            "at": 24,
+            "len": 7,
+            "type": "digits",
+            "places": 2
+          },
+          {
+            "name": "CATEGORY",
+            "at": 31,
+            "len": 1,
+            "type": "u8"
+          },
+          {
+            "name": "TAX",
+            "at": 32,
+            "len": 1,
+            "type": "text"
+          },
+          {
+            "name": "SOLD",
+            "at": 33,
+            "len": 4,
+            "type": "i32-le",
+            "places": 3
+          },
+          {
+            "name": "VALUE",
+            "at": 37,
+            "len": 4,
+            "type": "i32-le",
+            "places": 2
+          },
+          {
+            "name": "ONHAND",
+            "at": 42,
+            "len": 4,
+            "type": "i32-le",
+            "places": 3
+          },
+          {
+            "name": "STOCK",
+            "at": 50,
+            "len": 14,
+            "type": "text"
+          },
+          {
+            "name": "COST",
+            "at": 64,
+            "len": 4,
+            "type": "i32-le",
+            "places": 2
+          },
+          {
+            "name": "MODEL",
+            "at": 68,
+            "len": 4,
+            "type": "i32-le",
+            "places": 0
+          },
+          {
+            "name": "PACK",
+            "at": 72,
+            "len": 2,
+            "type": "i16-le",
+            "places": 0
+          },
+          {
+            "name": "VENDORNO",
+            "at": 76,
+            "len": 30,
+            "type": "text"
+          },
+          {
+            "name": "SALE",
+            "at": 106,
+            "len": 4,
+            "type": "i32-le",
+            "places": 2
+          }
+        ]
+      }
+    }
+  ],
+  "cleanBookSha": "a0bdb2a0452b51770d9471cda53937d95c54a2eecfd92507a253fd12596ac1a6"
+}

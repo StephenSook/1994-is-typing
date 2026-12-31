@@ -1,0 +1,61 @@
+{
+  "program": "alankar",
+  "rawMap": "found.json",
+  "why": "found.json is what find_boxes.py wrote, never edited. map.json is the corrected map. Each line below is one correction by hand.",
+  "corrections": [
+    {
+      "box": "client",
+      "what": "choices",
+      "found": null,
+      "now": [
+        "MISC"
+      ]
+    },
+    {
+      "box": "pincode",
+      "what": "column",
+      "found": null,
+      "now": "PINCODE"
+    },
+    {
+      "box": "pincode",
+      "what": "number",
+      "found": null,
+      "now": {
+        "decimal": ".",
+        "places": 0,
+        "stored": "dbf-N"
+      }
+    },
+    {
+      "box": null,
+      "what": "box taken out",
+      "found": [
+        14,
+        23,
+        9
+      ],
+      "now": null
+    },
+    {
+      "box": null,
+      "what": "box taken out",
+      "found": [
+        8,
+        54,
+        23
+      ],
+      "now": null
+    },
+    {
+      "box": null,
+      "what": "box taken out",
+      "found": [
+        15,
+        37,
+        2
+      ],
+      "now": null
+    }
+  ]
+}

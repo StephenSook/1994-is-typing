@@ -98,3 +98,9 @@ These come from the plug test (`docs/spikes/2c.md`): 110 kills at 11 points of a
 37. The checker sees that an index changed and that the map allows it. It does not read inside the index. The reopened record on the old screen is what shows that the program itself can find it.
 38. The form says who picks a new record's code. SCCV asks for one: the driver takes the highest code plus 1 at the moment it types, and the receipt shows it.
 
+From the security review of the phone apps:
+
+39. A person can leave a shop on one phone, and a phone can delete its data while a join is still running. The server needs one call that ends a session or a joined device, so that an unused sign-in does not stay valid.
+40. `add_job` checks the shop in the job against the shop of the caller's sign-in and refuses any difference with the same 404 as "not there". The phones check it too, but the database is the one that decides.
+41. The free database sleeps after 5 quiet minutes and wakes by itself. After 7 unused days it pauses, and then a visit does not wake it: only `aws amplifygen3 backend resume` does. So one real save runs against the live site every day until judging ends on Feb 13, and it tells us when it fails.
+42. A phone asks before it joins a shop, and it has to say which one. So an invitation can be looked at without using it up: the answer is only the shop's name, whether it is a guest shop, and when the invitation ends. A wrong, used or ended invitation gets the same 404. Looking is limited like opening a guest shop, so nobody can try codes.

@@ -13,6 +13,7 @@ web:
 	pnpm types
 	pnpm lint
 	pnpm test
+	pnpm exec vitest run programs/_tools/contract.test.ts
 
 rust:
 	$(CARGO) fmt --all --check

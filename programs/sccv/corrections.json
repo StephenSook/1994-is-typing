@@ -1,0 +1,102 @@
+{
+  "program": "sccv",
+  "rawMap": "found.json",
+  "why": "found.json is what find_boxes.py wrote, never edited. map.json is the corrected map. Each line below is one correction by hand.",
+  "corrections": [
+    {
+      "box": "code",
+      "what": "number",
+      "found": null,
+      "now": {
+        "decimal": ".",
+        "places": 0,
+        "stored": "dbf-N"
+      }
+    },
+    {
+      "box": "postcode",
+      "what": "mask",
+      "found": null,
+      "now": "99999-999"
+    },
+    {
+      "box": "postcode",
+      "what": "number",
+      "found": null,
+      "now": {
+        "decimal": ".",
+        "places": 0,
+        "stored": "dbf-N"
+      }
+    },
+    {
+      "box": "state",
+      "what": "column",
+      "found": null,
+      "now": "UFCLI"
+    },
+    {
+      "box": "phone",
+      "what": "mask",
+      "found": null,
+      "now": "(9999)999-9999"
+    },
+    {
+      "box": "rg",
+      "what": "mask",
+      "found": null,
+      "now": "999.999.999-9"
+    },
+    {
+      "box": "cic",
+      "what": "mask",
+      "found": null,
+      "now": "99999999999-999"
+    },
+    {
+      "box": "birthday",
+      "what": "column",
+      "found": null,
+      "now": "NASCLI"
+    },
+    {
+      "box": "birthday",
+      "what": "date",
+      "found": null,
+      "now": {
+        "order": "dmy",
+        "yearDigits": 2,
+        "century": {
+          "from": 1900,
+          "evidenceId": "docs/spikes/2a.md"
+        },
+        "calendar": "gregory"
+      }
+    },
+    {
+      "box": "group",
+      "what": "column",
+      "found": null,
+      "now": "CONSOR"
+    },
+    {
+      "box": "group",
+      "what": "choices",
+      "found": null,
+      "now": [
+        "S",
+        "N"
+      ]
+    },
+    {
+      "box": null,
+      "what": "box taken out",
+      "found": [
+        13,
+        56,
+        8
+      ],
+      "now": null
+    }
+  ]
+}

@@ -1,0 +1,61 @@
+{
+  "program": "camera3",
+  "rawMap": "found.json",
+  "why": "found.json is what find_boxes.py wrote, never edited. map.json is the corrected map. Each line below is one correction by hand.",
+  "corrections": [
+    {
+      "box": "state",
+      "what": "column",
+      "found": null,
+      "now": "ESTA_SOCIO"
+    },
+    {
+      "box": "postcode",
+      "what": "mask",
+      "found": null,
+      "now": "99.999"
+    },
+    {
+      "box": "phone",
+      "what": "mask",
+      "found": null,
+      "now": "999-9999"
+    },
+    {
+      "box": "cpf",
+      "what": "mask",
+      "found": null,
+      "now": "999.999.999-99"
+    },
+    {
+      "box": "birthday",
+      "what": "column",
+      "found": null,
+      "now": "ANIV_SOCIO"
+    },
+    {
+      "box": "birthday",
+      "what": "date",
+      "found": null,
+      "now": {
+        "order": "dmy",
+        "yearDigits": 2,
+        "century": {
+          "from": 1900,
+          "evidenceId": "docs/spikes/2a.md"
+        },
+        "calendar": "gregory"
+      }
+    },
+    {
+      "box": null,
+      "what": "box taken out",
+      "found": [
+        7,
+        55,
+        5
+      ],
+      "now": null
+    }
+  ]
+}
