@@ -204,6 +204,14 @@ describe('with less movement asked for', () => {
 });
 
 describe('without 3D', () => {
+  it('shows no night and no glow while 3D is still loading by day', () => {
+    // 3D needs all pictures at once. The new ones came over the day at full strength until the first 3D picture.
+    const { root } = room({ live: 'now' });
+    const night = root.querySelector<HTMLElement>('.backroom-still[data-light="night"]')!;
+    const glow = root.querySelector<HTMLElement>('.backroom-glow')!;
+    expect([night.style.opacity, glow.style.opacity]).toEqual(['0', '0']);
+  });
+
   it('keeps the picture when the browser has no WebGL, and says why', async () => {
     const { r, root } = room({ live: 'now', open: () => Promise.reject(new Error('Error creating WebGL context.')) });
     await vi.waitFor(() => expect(r.stats().why).toMatch(/WebGL/));

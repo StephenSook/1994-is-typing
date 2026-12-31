@@ -73,6 +73,8 @@ export class StillStage implements Stage {
     const day = this.picture('day');
     const night = this.picture('night');
     if (day && night) day.after(night);
+    // 3D asks for the night picture too. It lies over the day, so it stays unseen until draw() says how dark it is.
+    if (day && light === 'night') night!.style.opacity = '0';
     return this.picture(light)!;
   }
 
@@ -80,7 +82,9 @@ export class StillStage implements Stage {
     const have = this.box.querySelector<HTMLImageElement>('.backroom-glow img');
     if (have) return have;
     this.box.insertAdjacentHTML('beforeend', `<picture class="backroom-still backroom-glow"><source type="image/avif" srcset="${this.base}room-glow.avif"><img src="${this.base}room-glow.webp" alt="" decoding="async"></picture>`);
-    return this.box.querySelector<HTMLImageElement>('.backroom-glow img')!;
+    const img = this.box.querySelector<HTMLImageElement>('.backroom-glow img')!;
+    img.parentElement!.style.opacity = '0';
+    return img;
   }
 
   resize(frame: Frame): void { this.frame = frame; }
