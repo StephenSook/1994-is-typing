@@ -3,9 +3,10 @@
 //! `Cleared` can be made nowhere else, and the driver has no other word for a key. One is made from one `Settled` screen,
 //! and that screen is used up by it. So every key, also the second one of a step, has its own look at the newest screen.
 use crate::driver::Why;
-use crate::form::Plan;
+use crate::form::{Plan, Target};
 use contract::Key;
 use screen::Screen;
+use std::collections::BTreeSet;
 use std::ops::{Deref, Range};
 
 /// Equal looks in a row before a key. A question can come a moment after the letters.
@@ -38,8 +39,32 @@ pub(crate) enum Watch<'a> {
     NothingHappened,
 }
 
+/// What a box may show when it is not one of the boxes that must hold their value.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Others {
+    /// The same as on the screen we know.
+    Same,
+    /// The program may draw its pattern or its 0 there. Nothing that somebody typed.
+    Empty,
+    /// After the save a box shows what we typed, or it is cleared.
+    EmptyOrOurs,
+}
+
+/// The screen that the rest of this one is compared with. A key cannot be asked for without saying which one.
+#[derive(Clone)]
+pub(crate) enum Known {
+    Form(Screen, Others),
+    /// Screens on which this session pressed a key before. This one must be one of them.
+    Before(Vec<Screen>),
+    /// The program shows this screen for the first time and no map has a print of it. That is so on the way to the form
+    /// and on a new screen of the way back to the record. No value is typed on such a screen, only a key of the map:
+    /// the form has a print that is checked before the first value, and the way back ends at a record that must match.
+    /// The words of the step must be there, and no question and no danger word may be.
+    FirstTime,
+}
+
 /// What must be true on the screen for one key.
-#[derive(Clone, Default)]
+#[derive(Clone)]
 pub(crate) struct Rules {
     /// The words of the map that this key belongs to. They must be there.
     pub own: Option<String>,
@@ -47,8 +72,10 @@ pub(crate) struct Rules {
     pub question: bool,
     /// The form is shown, and these boxes hold what was asked.
     pub form: Option<Range<usize>>,
-    /// The screen we know. Only those boxes and the line of the own words may differ from it.
-    pub known: Option<Screen>,
+    /// Only those boxes and the line of the own words may differ from it.
+    pub known: Known,
+    /// Lines on which a question stood that is answered now. They are as we know them, or the question is wiped out.
+    pub gone: BTreeSet<u8>,
 }
 
 pub(crate) struct Refusal {
@@ -93,7 +120,8 @@ impl Gate {
     }
 }
 
-fn check(plan: &Plan, now: &Screen, rules: &Rules) -> Result<(), Refusal> {
+/// Everything that must be true for one key, on this one screen.
+pub(crate) fn check(plan: &Plan, now: &Screen, rules: &Rules) -> Result<(), Refusal> {
     let no = |why, field: Option<&str>, says: Option<&str>| {
         Err(Refusal { why, field: field.map(str::to_owned), says: says.map(|s| s.trim().to_owned()) })
     };
@@ -128,18 +156,55 @@ fn check(plan: &Plan, now: &Screen, rules: &Rules) -> Result<(), Refusal> {
     if let Some(b) = held.iter().find(|b| !b.holds(now)) {
         return no(Why::WrongPlace, Some(&b.key), None);
     }
-    let Some(known) = &rules.known else { return Ok(()) };
-    for (row, col) in plan.changed(known, now, false) {
-        if held.iter().any(|b| b.covers(row, col)) {
-            continue;
-        }
-        let line = lines.get(usize::from(row)).map_or("", String::as_str);
-        if plan.is_box(row, col) {
-            return no(Why::WrongPlace, None, None);
-        }
-        if !is_own(line) {
-            return no(Why::UnknownScreen, None, Some(line));
+    let strange = |seen: &Screen, others: Option<Others>| strange(plan, (seen, now), rules, held, others, &lines);
+    match &rules.known {
+        Known::FirstTime => Ok(()),
+        Known::Form(seen, others) => strange(seen, Some(*others)).map_or(Ok(()), Err),
+        Known::Before(all) => {
+            let mut first = None;
+            for seen in all {
+                match strange(seen, None) {
+                    None => return Ok(()),
+                    refusal => first = first.or(refusal),
+                }
+            }
+            Err(first.unwrap_or(Refusal { why: Why::UnknownScreen, field: None, says: None }))
         }
     }
-    Ok(())
+}
+
+/// The first cell that may not differ from the screen we know. A menu has no boxes, so `others` is None there.
+fn strange(
+    plan: &Plan,
+    (seen, now): (&Screen, &Screen),
+    rules: &Rules,
+    held: &[Target],
+    others: Option<Others>,
+    lines: &[String],
+) -> Option<Refusal> {
+    let own = |line: &str| (rules.question || others.is_some()) && rules.own.as_ref().is_some_and(|own| line.contains(own));
+    for (row, col) in plan.changed(seen, now, false) {
+        let line = lines.get(usize::from(row)).map_or("", String::as_str);
+        if let Some(others) = others {
+            if held.iter().any(|b| b.covers(row, col)) {
+                continue;
+            }
+            if let Some(b) = plan.boxes.iter().find(|b| b.covers(row, col)) {
+                let fine = match others {
+                    Others::Same => false,
+                    Others::Empty => b.is_empty(now),
+                    Others::EmptyOrOurs => b.is_empty(now) || b.holds(now),
+                };
+                if fine {
+                    continue;
+                }
+                return Some(Refusal { why: Why::WrongPlace, field: None, says: None });
+            }
+        }
+        let wiped = rules.gone.contains(&row) && now.letter_at(row, col) == Some(' ');
+        if !wiped && !own(line) {
+            return Some(Refusal { why: Why::UnknownScreen, field: None, says: Some(line.trim().to_owned()) });
+        }
+    }
+    None
 }
