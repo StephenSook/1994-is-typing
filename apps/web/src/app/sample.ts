@@ -11,6 +11,8 @@ const claim = (id: string) => new Promise<boolean>((done, fail) => {
   ask.onerror = () => fail(ask.error);
   ask.onsuccess = () => {
     const db = ask.result;
+    // "Forget everything" in another tab does not wait for this one.
+    db.onversionchange = () => db.close();
     const tx = db.transaction('claims', 'readwrite');
     tx.objectStore('claims').add(1, id);
     tx.oncomplete = () => { db.close(); done(true); };

@@ -43,8 +43,8 @@ interface Open {
 
 export async function openPage({ now = {}, entries = [], on = true, line: own = {}, connected = true, connect, practise = () => Promise.reject(Error('No practice copy in this test')), settings = {}, standing = false, room = { full: false }, lasting = true }: Open = {}) {
   const kept = new Map<string, string>();
-  // Each test is a new browser, also for the note about its one example.
-  await dropDatabase(SAMPLE);
+  // Each test is a new browser, also for the note about its one example. The page of the test before can be busy with it still.
+  await vi.waitFor(() => dropDatabase(SAMPLE));
   const session = openSession(() => storeOn(kept, { lasting, setItem: (n, v) => { if (room.full) throw new DOMException('no room', 'QuotaExceededError'); kept.set(n, v); } }), Date.now, () => ID);
   // Without an entry of its own the page would send its example. A test that wants that one asks for it.
   session.keepSample(entries.find((e) => e.sample)?.id ?? 'none');
