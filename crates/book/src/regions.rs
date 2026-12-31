@@ -15,6 +15,9 @@ impl<'a> Regions<'a> {
         let width = table.columns.iter().try_fold(usize::from(dbf), |sum, col| sum.checked_add(col.len as usize))?;
         let len = width.checked_mul(table.rows.len())?;
         let start = if dbf {
+            if !crate::dbf::known_version(*data.first()?) {
+                return None;
+            }
             let start = u16::from_le_bytes(data.get(8..10)?.try_into().ok()?) as usize;
             let size = u16::from_le_bytes(data.get(10..12)?.try_into().ok()?) as usize;
             let count = u32::from_le_bytes(data.get(4..8)?.try_into().ok()?) as usize;
