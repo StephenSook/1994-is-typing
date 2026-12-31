@@ -13,6 +13,8 @@ guards:
 	python3 -B learn/test_private.py
 	python3 -B learn/test_share.py
 	python3 -B learn/test_walk.py
+	python3 -B scripts/test_deploy.py
+	python3 -B scripts/test_dosbox_source.py
 
 web:
 	pnpm install --frozen-lockfile
