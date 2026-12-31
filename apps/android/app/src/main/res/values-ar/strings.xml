@@ -81,6 +81,7 @@
     <string name="goesRefused">رفضها المتجر: %1$s. ستُحذف.</string>
     <string name="goesUnknown">أُرسلت لكن بلا رد: %1$s. سينساها هذا الهاتف.</string>
     <string name="hidden">مخفي على الشاشة (%1$s)</string>
+    <string name="howKnow">كيف تعرفون ذلك؟</string>
     <string name="idle">جاهز</string>
     <string name="ifLost">إذا ضاع الهاتف ضاع هذا أيضًا.</string>
     <string name="join">الانضمام إلى متجر آخر</string>

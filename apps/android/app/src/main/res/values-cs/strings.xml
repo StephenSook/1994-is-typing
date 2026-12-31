@@ -79,6 +79,7 @@
     <string name="goesRefused">Odmítnuto obchodem: %1$s. Budou smazány.</string>
     <string name="goesUnknown">Odesláno, ale bez odpovědi: %1$s. Tento telefon je zapomene.</string>
     <string name="hidden">Na obrazovce skryto (%1$s)</string>
+    <string name="howKnow">Jak to víte?</string>
     <string name="idle">Připraveno</string>
     <string name="ifLost">Když se telefon ztratí, ztratí se i toto.</string>
     <string name="join">Připojit se k jinému obchodu</string>

@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.os.BatteryManager
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
@@ -12,8 +13,11 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -69,5 +73,37 @@ class AnswerTest {
         rule.runOnUiThread { parts.phone.another() }
         rule.waitForIdle()
         assertEquals("nobody listens when the answer is gone", before, listeners())
+    }
+
+    @Test fun `the receipt leads to the page about the checks`() {
+        save()
+        says(Say.Saved)
+        assertEquals(0, rule.onAllNodesWithTextCount("How do you know?"))
+        rule.onNodeWithText(word(R.string.receipt)).performScrollTo().performClick()
+        rule.onNodeWithText("How do you know?").performScrollTo().assertHeightIsAtLeast(44.dp).performClick()
+        rule.waitForIdle()
+        val asked = shadowOf(rule.activity).nextStartedActivity
+        assertNotNull("nothing was opened", asked)
+        assertEquals(Intent.ACTION_VIEW, asked.action)
+        assertEquals("https://1994.example/proof/", asked.dataString)
+    }
+}
+
+/** A build without the address of the page has nowhere to lead to. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36], qualifiers = "en-w412dp-h915dp-420dpi")
+class NoSiteTest {
+    @get:Rule(order = 0) val shop = TestShop(site = "")
+    @get:Rule(order = 1) val rule = createAndroidComposeRule<MainActivity>()
+
+    @Test fun `without a page the receipt has no link`() {
+        assertNull(shop.parts.site)
+        for ((key, text) in listOf("name" to "Maria", "postcode" to "13010-000", "state" to "sp")) rule.onNode(hasSetTextAction() and hasAnyAncestor(hasTestTag("box-$key"))).performScrollTo().performTextReplacement(text)
+        rule.onNodeWithText(rule.activity.getString(R.string.buttonSave)).performClick()
+        rule.until("saved") { shop.parts.phone.shown?.let { Words(rule.activity).told(shop.parts.line.news.value, it, shop.parts.program).say } == Say.Saved }
+        rule.onNodeWithText(rule.activity.getString(R.string.receipt)).performScrollTo().performClick()
+        rule.waitForIdle()
+        assertEquals("the receipt is open", 1, rule.onAllNodesWithTextCount(rule.activity.getString(R.string.checkRows)))
+        assertEquals(0, rule.onAllNodesWithTextCount("How do you know?"))
     }
 }

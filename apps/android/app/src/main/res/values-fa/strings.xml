@@ -77,6 +77,7 @@
     <string name="goesRefused">فروشگاه نپذیرفت: %1$s. حذف می‌شوند.</string>
     <string name="goesUnknown">ارسال شده ولی بی‌پاسخ: %1$s. این تلفن آن‌ها را فراموش می‌کند.</string>
     <string name="hidden">پنهان روی صفحه (%1$s)</string>
+    <string name="howKnow">از کجا می‌دانید؟</string>
     <string name="idle">آماده</string>
     <string name="ifLost">اگر گوشی گم شود، این هم گم می‌شود.</string>
     <string name="join">پیوستن به مغازه دیگر</string>

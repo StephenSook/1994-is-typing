@@ -78,6 +78,7 @@
     <string name="goesRefused">Rechazados por la tienda: %1$s. Se eliminarán.</string>
     <string name="goesUnknown">Enviados, pero sin respuesta: %1$s. Este teléfono los olvidará.</string>
     <string name="hidden">Ocultos en pantalla (%1$s)</string>
+    <string name="howKnow">¿Cómo se sabe?</string>
     <string name="idle">Listo</string>
     <string name="ifLost">Si se pierde el teléfono, esto también se pierde.</string>
     <string name="join">Entrar en otra tienda</string>

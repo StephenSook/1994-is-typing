@@ -79,6 +79,7 @@
     <string name="goesRefused">Відхилено крамницею: %1$s. Їх буде видалено.</string>
     <string name="goesUnknown">Надіслано, але немає відповіді: %1$s. Цей телефон їх забуде.</string>
     <string name="hidden">Приховано на екрані (%1$s)</string>
+    <string name="howKnow">Звідки ви знаєте?</string>
     <string name="idle">Готово</string>
     <string name="ifLost">Якщо телефон загубиться, це теж зникне.</string>
     <string name="join">Приєднатися до іншої крамниці</string>

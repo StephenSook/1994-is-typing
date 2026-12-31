@@ -77,6 +77,7 @@
     <string name="goesRefused">Vom Laden abgelehnt: %1$s. Sie werden gelöscht.</string>
     <string name="goesUnknown">Gesendet, aber ohne Antwort: %1$s. Dieses Handy vergisst sie.</string>
     <string name="hidden">Am Bildschirm verborgen (%1$s)</string>
+    <string name="howKnow">Woher wissen Sie das?</string>
     <string name="idle">Bereit</string>
     <string name="ifLost">Geht das Handy verloren, ist auch das verloren.</string>
     <string name="join">Einem anderen Laden beitreten</string>

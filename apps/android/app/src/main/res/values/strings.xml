@@ -78,6 +78,7 @@
     <string name="goesRefused">Refused by the shop: %1$s. They will be deleted.</string>
     <string name="goesUnknown">Sent, but no answer: %1$s. This phone will forget them.</string>
     <string name="hidden">Hidden on screen (%1$s)</string>
+    <string name="howKnow">How do you know?</string>
     <string name="idle">Ready</string>
     <string name="ifLost">If the phone is lost, this is lost too.</string>
     <string name="join">Join another shop</string>

@@ -78,6 +78,7 @@
     <string name="goesRefused">נדחו על ידי החנות: %1$s. הם יימחקו.</string>
     <string name="goesUnknown">נשלחו, אבל אין תשובה: %1$s. הטלפון הזה ישכח אותם.</string>
     <string name="hidden">מוסתרים במסך (%1$s)</string>
+    <string name="howKnow">איך יודעים?</string>
     <string name="idle">מוכן</string>
     <string name="ifLost">אם הטלפון יאבד, גם זה יאבד.</string>
     <string name="join">הצטרפות לחנות אחרת</string>

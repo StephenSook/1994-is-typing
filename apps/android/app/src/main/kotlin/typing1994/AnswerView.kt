@@ -45,6 +45,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -352,14 +353,11 @@ fun NoteLine(now: Now, form: Form) {
 
 // ---------- what stands behind Saved ----------
 
-/** The checks that the receipt carries, and each box three times: sent, on the old screen, in the file. Closed until somebody wants to know. */
+/** The checks that the receipt carries, its boxes, and the way to the page about the checks. Closed until somebody wants to know. */
 @Composable
 private fun Proof(r: ReceiptView, entry: Mine) {
     val look = LocalLook.current
     val words = LocalWords.current
-    val form = LocalParts.current.form
-    // Also the boxes that nobody was asked for.
-    val fields = remember(words) { words.inWords(form).fields }
     var open by rememberSaveable { mutableStateOf(false) }
     val c = remember(r) { checksOf(r) }
     val checks = buildList {
@@ -378,7 +376,22 @@ private fun Proof(r: ReceiptView, entry: Mine) {
             Say(text, Type.label)
         }
     }
-    if (r.fields.isEmpty() || r.hidden || r.kind != JobKind.Add && r.kind != JobKind.Edit) return
+    if (r.fields.isNotEmpty() && !r.hidden && (r.kind == JobKind.Add || r.kind == JobKind.Edit)) Boxes(r, entry)
+    LocalParts.current.site?.let { site ->
+        val pages = LocalUriHandler.current
+        // A phone without a browser cannot open it, and then nothing happens.
+        QuietButton(words.t(R.string.howKnow)) { try { pages.openUri(site.proof) } catch (_: IllegalArgumentException) { } }
+    }
+}
+
+/** Each box three times: sent, on the old screen, in the file. */
+@Composable
+private fun Boxes(r: ReceiptView, entry: Mine) {
+    val look = LocalLook.current
+    val words = LocalWords.current
+    val form = LocalParts.current.form
+    // Also the boxes that nobody was asked for.
+    val fields = remember(words) { words.inWords(form).fields }
     Say(words.t(R.string.boxesMatch, r.fields.count { (it.notSeenOnScreen == true || shownRight(it)) && foundRight(it) }, r.fields.size), Type.button)
     for (b in r.fields) Column(Modifier.fillMaxWidth().background(look.paper, androidx.compose.foundation.shape.RoundedCornerShape(10.dp)).padding(14.dp), Arrangement.spacedBy(8.dp)) {
         Say(fields.find { it.key == b.key }?.label ?: b.key, Type.button)

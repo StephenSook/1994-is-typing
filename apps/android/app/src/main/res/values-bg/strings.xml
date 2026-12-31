@@ -77,6 +77,7 @@
     <string name="goesRefused">Отказани от магазина: %1$s. Ще бъдат изтрити.</string>
     <string name="goesUnknown">Изпратени, но без отговор: %1$s. Този телефон ще ги забрави.</string>
     <string name="hidden">Скрити на екрана (%1$s)</string>
+    <string name="howKnow">Откъде знаете?</string>
     <string name="idle">Готово</string>
     <string name="ifLost">Ако телефонът се изгуби, губи се и това.</string>
     <string name="join">Влизане в друг магазин</string>

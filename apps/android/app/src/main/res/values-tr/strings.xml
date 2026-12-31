@@ -77,6 +77,7 @@
     <string name="goesRefused">Dükkanın reddettiği: %1$s. Silinecekler.</string>
     <string name="goesUnknown">Gönderildi ama yanıt yok: %1$s. Bu telefon onları unutacak.</string>
     <string name="hidden">Ekranda gizli (%1$s)</string>
+    <string name="howKnow">Nereden belli?</string>
     <string name="idle">Hazır</string>
     <string name="ifLost">Telefon kaybolursa bu da kaybolur.</string>
     <string name="join">Başka bir dükkâna katıl</string>

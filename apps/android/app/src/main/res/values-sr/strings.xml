@@ -78,6 +78,7 @@
     <string name="goesRefused">Радња је одбила: %1$s. Биће обрисано.</string>
     <string name="goesUnknown">Послато, али без одговора: %1$s. Овај телефон ће их заборавити.</string>
     <string name="hidden">Скривено на екрану (%1$s)</string>
+    <string name="howKnow">Како то знате?</string>
     <string name="idle">Спремно</string>
     <string name="ifLost">Ако се телефон изгуби, губи се и ово.</string>
     <string name="join">Приступи другој радњи</string>
