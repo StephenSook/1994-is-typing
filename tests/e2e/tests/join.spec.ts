@@ -58,7 +58,9 @@ test('it says what is left behind, and an entry of the shop before stays here', 
   await shop.afterExample();
   await shop.set({ database: 'off' });
   await shop.person('Left, Ann');
+  const tried = page.waitForResponse((r) => r.url().includes('add_job') && r.status() === 503);
   await shop.save.click();
+  await tried;
   await expect(shop.answer).not.toContainText('Saved');
   const token = (await shop.act('invite')).invitation!;
   await page.goto(`/join#${token}`);
