@@ -52,7 +52,8 @@ extension Words {
     case .line_paused: return Saying(line_paused, waits)
     case .keyboard_taken: return Saying(keyboard_taken, waits)
     case .old_app: return Saying(updateApp, safe)
-    case .refreshing: return Saying(refreshing)
+    // Nobody checks any more when the shop is over.
+    case .refreshing: return Saying(said.why == .ended ? droppedHint : refreshing)
     case .read_back: return Saying(read_back)
     case .idle: return Saying(idle)
     }

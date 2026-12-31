@@ -196,11 +196,14 @@ final class MainPath: ShopCase {
     customer("Secondname")
     app.buttons["Save"].firstMatch.tap()
     _ = see("answer-waiting_on_phone")
+    // It went out once, so the system first asks about its number. The file of that send is named after it.
     XCUIDevice.shared.press(.home)
-    for _ in 0..<Int(20 * Self.slow) where !places("SECONDNAME").contains(where: { $0.contains("/shop/sending/") }) { Thread.sleep(forTimeInterval: 1) }
+    func sending() -> [String] { homes().flatMap { (try? FileManager.default.contentsOfDirectory(atPath: $0.appending(path: "Library/Application Support/shop/sending").path)) ?? [] } }
+    for _ in 0..<Int(20 * Self.slow) where sending().isEmpty { Thread.sleep(forTimeInterval: 1) }
+    let second = try XCTUnwrap(sending().first, "nothing was handed to the system")
     // The control: all of it is there, also the file of the background send.
-    for mark in ["SECRETNAME", "SECONDNAME", device, ContractServer.guest] { XCTAssertFalse(places(mark).isEmpty, mark) }
-    XCTAssertTrue(places("SECONDNAME").contains { $0.contains("/shop/sending/") }, "\(places("SECONDNAME"))")
+    for mark in ["SECRETNAME", "SECONDNAME", second, device, ContractServer.guest] { XCTAssertFalse(places(mark).isEmpty, mark) }
+    XCTAssertTrue(places(second).contains { $0.contains("/shop/sending/") }, "\(places(second))")
     server.down = false
     app.activate()
     // The app is really back: the entry that could not go is in the line now.
@@ -212,7 +215,7 @@ final class MainPath: ShopCase {
     XCUIDevice.shared.press(.home)
     Thread.sleep(forTimeInterval: 2)
     read = 0
-    for mark in ["SECRETNAME", "SECONDNAME", "Secretname", "Secondname", device, ContractServer.guest, "guest-of-the-test"] { XCTAssertEqual(places(mark), [], mark) }
+    for mark in ["SECRETNAME", "SECONDNAME", "Secretname", "Secondname", second, device, ContractServer.guest, "guest-of-the-test"] { XCTAssertEqual(places(mark), [], mark) }
     XCTAssertGreaterThan(read, 7)
     shot("after-delete")
     // A new start finds no key, and the next entry has another number of the phone.

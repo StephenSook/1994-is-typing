@@ -10,9 +10,11 @@ private let token = "abcdefghij_KLMNOPQRST-0123"
 }
 
 @MainActor final class Drawer: ShopKeeping {
-  var shop: KeptShop?
-  func read() -> KeptShop? { shop }
-  func write(_ shop: KeptShop?) { self.shop = shop }
+  var shops: [KeptShop] = []
+  /// The one that counts between two changes.
+  var shop: KeptShop? { get { shops.first } set { shops = newValue.map { [$0] } ?? [] } }
+  func read() -> [KeptShop] { shops }
+  func write(_ shops: [KeptShop]) { self.shops = shops }
 }
 
 /// The whole app without a screen, against a server that keeps jobs as the real one does.
@@ -263,7 +265,7 @@ private let token = "abcdefghij_KLMNOPQRST-0123"
     guard case .object(let body) = sent.body, case .object(let job)? = body["job"], case .text(let new)? = job["deviceId"] else { Issue.record("no device"); return }
     #expect(new != old && UUID(uuidString: new) != nil && !world.onDisk(old))
     // It stays the same number from then on, also after a new start.
-    #expect(Device(world.folder.appending(path: "device")).id == new)
+    #expect(try Device(world.folder.appending(path: "device")).kept() == new)
   }
   @Test(arguments: [200, 400, 0]) func delete_while_a_send_is_under_way_stays_deleted(_ status: Int) async throws {
     let world = try World(), form = form(world), gate = Gate(), usual = world.server.answer
@@ -342,9 +344,9 @@ private let token = "abcdefghij_KLMNOPQRST-0123"
     forA.shopId = world.guest.shopId
     try await world.station.storage.keep(forA, life: 0)
     // It says how many would be lost before it uses the invitation, and changes nothing.
-    await #expect(throws: WouldLose(entries: 2)) { try await world.station.join("abcd-1234") }
+    await #expect(throws: WouldLose(stake: Stake(never: 2))) { try await world.station.join("abcd-1234") }
     #expect(!world.server.paths.contains("join_guest_shop") && world.station.shop == world.guest && world.onDisk("HALF NAME"))
-    try await world.station.join("abcd-1234", losing: 2)
+    try await world.station.join("abcd-1234", losing: Stake(never: 2))
     await world.station.setOffline(false)
     try await Task.sleep(for: .milliseconds(30))
     #expect(world.station.shop == other && world.station.joined && world.station.waiting == 0 && world.station.mine.isEmpty)
@@ -380,9 +382,10 @@ private let token = "abcdefghij_KLMNOPQRST-0123"
     try world.restart()
     await world.station.begin()
     #expect(world.station.link == .ended && world.onDisk("PRIVATE NAME"))
-    await #expect(throws: WouldLose(entries: 1)) { try await world.station.openGuestShop() }
+    await #expect(throws: WouldLose(stake: Stake(never: 1))) { try await world.station.openGuestShop() }
     #expect(world.onDisk("PRIVATE NAME"))
-    try await world.station.openGuestShop(losing: 1)
+    world.guest.shopId = newNumber()
+    try await world.station.openGuestShop(losing: Stake(never: 1))
     #expect(!world.onDisk("PRIVATE NAME") && sentTo(world).isEmpty && world.station.shop != nil)
   }
 
@@ -395,7 +398,7 @@ private let token = "abcdefghij_KLMNOPQRST-0123"
     let before = world.server.paths.count
     await form.invite("abcd-1234")
     try await Task.sleep(for: .milliseconds(30))
-    #expect(form.invited == FormModel.Invited(invitation: "abcd-1234", unsent: 0))
+    #expect(form.invited == FormModel.Invited(invitation: "abcd-1234", leaving: .init(stake: Stake(), writing: .nothing)))
     #expect(world.server.paths.count == before && world.station.shop == world.guest && !world.station.joined)
     await form.accept()
     #expect(world.station.shop == other && world.station.joined && form.invited == nil)
@@ -408,7 +411,7 @@ private let token = "abcdefghij_KLMNOPQRST-0123"
     await until { world.server.paths.contains("wake") } // the quiet call of the opening
     let form = await save(world, "PRIVATE NAME"), shown = form.shown, before = world.server.paths.count, kept = world.drawer.shop
     await form.invite("abcd-1234")
-    #expect(form.invited?.unsent == 1)
+    #expect(form.invited?.leaving.stake == Stake(never: 1))
     form.decline()
     await form.accept() // a late tap on a question that is gone
     #expect(form.invited == nil && form.shown == shown && shown != nil && world.server.paths.count == before)
@@ -428,7 +431,7 @@ private let token = "abcdefghij_KLMNOPQRST-0123"
     late.shopId = world.guest.shopId
     try await world.station.storage.keep(late, life: 0)
     await form.accept()
-    #expect(form.invited?.unsent == 2 && form.wouldLose == nil && form.trouble == nil && world.station.shop == world.guest && !world.server.paths.contains("join_guest_shop"))
+    #expect(form.invited?.leaving.stake == Stake(never: 2) && form.wouldLose == nil && form.trouble == nil && world.station.shop == world.guest && !world.server.paths.contains("join_guest_shop"))
     await form.accept()
     #expect(world.station.shop == other && form.invited == nil && !world.onDisk("PRIVATE NAME") && !world.onDisk("HALF NAME"))
   }
@@ -538,6 +541,13 @@ private let token = "abcdefghij_KLMNOPQRST-0123"
     let world = try World(connected: false)
     return (world, FormModel(world.station, reader: Reader(order: .dmy)))
   }
+  /// The same in a shop that cannot be reached at the moment.
+  func shopForm() async throws -> (World, FormModel) {
+    let world = try World()
+    try await world.station.openGuestShop()
+    await world.station.setOffline(true)
+    return (world, FormModel(world.station, reader: Reader(order: .dmy)))
+  }
   func field(_ form: FormModel, _ key: String) -> Field { form.fields.first { $0.key == key }! }
 
   @Test func save_goes_to_the_first_box_that_needs_the_person() async throws {
@@ -566,10 +576,10 @@ private let token = "abcdefghij_KLMNOPQRST-0123"
     #expect(world.station.waiting == 1 && world.station.mine.count == 1)
   }
   @Test func of_an_old_record_only_the_changed_boxes_go() async throws {
-    let (world, form) = try form()
+    let (world, form) = try await shopForm()
     var row = Recorded.read(RecordRow.self, "shapes/record-row")
     row.values = ["name": "MARIA", "city": "RECIFE"]
-    form.open(row)
+    form.open(Found(row: row, shopId: world.station.shop!.shopId))
     await form.save()
     #expect(form.nothingChanged && world.station.waiting == 0)
     form.change(field(form, "city"), to: "")
@@ -586,12 +596,27 @@ private let token = "abcdefghij_KLMNOPQRST-0123"
     #expect(world.station.mine.first?.send["code"] == nil)
   }
   @Test func trying_again_and_another_entry_get_new_numbers() async throws {
-    let (world, form) = try form()
+    let world = try World(), form = FormModel(world.station, reader: Reader(order: .dmy))
     fillIn(form, "Maria")
     await form.save()
     let first = form.shown!
     await form.tryAgain()
+    #expect(form.shown == first && form.trouble == .failed, "nobody can be asked, so nothing goes out twice")
+    try await world.station.openGuestShop()
+    world.snapshot()
+    await until { world.station.waiting == 0 }
+    world.snapshot(2, [{ var job = world.saved(first); (job.state, job.receipt) = (.unsure, nil); return job }()])
+    // The shop knows the number: the person is warned, and nothing happens before the yes.
+    await form.tryAgain()
+    #expect(form.mayDouble && form.shown == first && world.station.mine.count == 1)
+    await form.typeTwice(form.shown!)
     #expect(form.shown != first && world.station.mine.count == 2 && world.station.mine.allSatisfy { $0.send["name"] == "MARIA" })
+    // The shop does not know the number: the same words go under a new one without a question.
+    let second = form.shown!
+    await until { world.station.waiting == 0 }
+    world.jobs[second] = nil
+    await form.tryAgain()
+    #expect(form.shown != second && !form.mayDouble && world.station.mine.count == 3)
     form.another()
     #expect(form.isEmpty && form.shown == nil)
   }

@@ -53,8 +53,43 @@ import Testing
     let second = try open()
     #expect(try await second.count() == 1)
     await second.setOnline(true)
+    // It went out once, so the shop is asked first, and it has it.
+    #expect(calls.sent == [one] && calls.read == [one.job.id])
+    #expect(try await second.count() == 0)
+  }
+  @Test func after_a_new_start_it_is_sent_again_only_when_the_shop_does_not_know_the_number() async throws {
+    let one = job()
+    calls.sends = [{ _ in throw ServerError(status: 0) }]
+    let first = try open()
+    try await first.enqueue(one)
+    await first.setOnline(true)
+    first.close()
+    calls.reads = [{ _ in throw ServerError(status: 404) }, { _ in throw Unclear.noSuchJob }]
+    let second = try open()
+    await second.setOnline(true)
+    #expect(calls.read.count == 1 && calls.sent == [one], "a 404 can also mean that the shop is gone")
+    await timers.all.last!.run()
+    #expect(calls.read.count == 2 && calls.sent == [one])
+    await timers.all.last!.run()
     #expect(calls.sent == [one, one])
     #expect(try await second.count() == 0)
+  }
+  @Test func a_refusal_after_an_earlier_try_is_final_only_when_the_shop_does_not_know_the_number() async throws {
+    for known in [true, false] {
+      let one = job(), line = try open()
+      (calls.sent, calls.read, calls.changes) = ([], [], [])
+      calls.sends = [{ _ in throw ServerError(status: 0) }, { _ in throw ServerError(status: 409, code: "23505") }]
+      calls.reads = [{ _ in throw Unclear.noSuchJob }, { if known { return Self.yes($0) }; throw Unclear.noSuchJob }]
+      try await line.enqueue(one)
+      await line.setOnline(true)
+      await timers.all.last!.run()
+      await timers.all.last!.run()
+      #expect(calls.sent == [one, one] && calls.read.count == 2)
+      #expect(try await line.count() == 0)
+      #expect(try await line.failed().map(\.id) == (known ? [] : [one.job.id]))
+      #expect(calls.changes.contains { $0.1?.id == one.job.id } == known)
+      line.close()
+    }
   }
   @Test func one_attempt_at_a_time_in_order_including_concurrent_taps() async throws {
     let (one, two) = (job(), job()), line = try open(), gate = Gate()
@@ -90,7 +125,8 @@ import Testing
   }
   @Test func retries_the_first_job_with_growing_delays_and_wakes_on_return() async throws {
     let line = try open()
-    calls.sends = [{ _ in throw ServerError(status: 0) }, { _ in throw ServerError(status: 0) }]
+    calls.sends = [{ _ in throw ServerError(status: 0) }]
+    calls.reads = [{ _ in throw ServerError(status: 0) }]
     try await line.enqueue(job())
     await line.setOnline(true)
     await timers.all[0].run()
@@ -145,7 +181,7 @@ import Testing
     #expect(calls.sent == [jobs[0]])
     #expect(try await line.count() == 2)
     await timers.all[0].run()
-    #expect(calls.sent == [jobs[0], jobs[0], jobs[1]])
+    #expect(calls.read == [jobs[0].job.id] && calls.sent == [jobs[0], jobs[1]])
     #expect(try await line.failed().isEmpty)
   }
   @Test(arguments: ["wrong job", "invalid", "wrong place"]) func checks_an_unclear_answer_before_moving_on(_ problem: String) async throws {
@@ -214,11 +250,17 @@ import Testing
     #expect(first == jobs[0])
     #expect(try await line.settle(waiting, Outcome(Unclear.answer("cut"), step: waiting.step)))
     let (checking, _) = try #require(try await line.next())
-    #expect(waiting.step == .sent && checking.step == .ask && checking.place == waiting.place)
+    #expect(waiting.step == .again && checking.step == .ask && checking.place == waiting.place)
     #expect(try await line.settle(checking, Outcome(Unclear.noSuchJob, step: checking.step)) == false)
     let (again, _) = try #require(try await line.next())
-    #expect(again.step == .sent)
-    #expect(try await line.settle(again, .answer(Self.yes(first.job.id))))
+    #expect(again.step == .again)
+    // Refused now. But the system repeats by itself, so it is asked about once more before that counts.
+    #expect(try await line.settle(again, Outcome(ServerError(status: 409, code: "23505"), step: again.step)))
+    let (last, _) = try #require(try await line.next())
+    #expect(last.step == .ask)
+    #expect(try await line.failed().isEmpty)
+    #expect(try await line.settle(last, Outcome(Unclear.noSuchJob, step: last.step)))
+    #expect(try await line.failed().map(\.reason) == ["23505"])
     #expect(try await line.next()?.1 == jobs[1])
     #expect(calls.sent.isEmpty)
   }
@@ -283,7 +325,7 @@ import Testing
     gate.release()
     await send.value
     // The same answers from a send in the background, which does not go through the loop above.
-    for outcome in [Outcome.failed("23505"), .answer(Self.yes(one.job.id)), .pendingRead, .sendAgain(.new), .retry(ServerError(status: 0))] { try await line.settle(waiting, outcome) }
+    for outcome in [Outcome.failed("23505"), .answer(Self.yes(one.job.id)), .pendingRead, .doubted("23505"), .sendAgain, .retry(ServerError(status: 0))] { try await line.settle(waiting, outcome) }
     #expect(try await line.failed().isEmpty)
     #expect(try await line.count() == 0)
     #expect(onDisk("PRIVATE NAME").isEmpty)
@@ -296,14 +338,19 @@ import Testing
     await #expect(throws: Misuse.closed) { try await storage.keep(entry, life: 0) }
     await #expect(throws: Misuse.closed) { try await storage.remember(entry, life: 0) }
     await #expect(throws: Misuse.closed) { try await storage.enqueue(job(), life: 0) }
-    try await storage.update(entry)
+    try await storage.hear(Self.yes(entry.id), at: Date())
+    try await storage.note(.there, on: entry.id)
     #expect(onDisk("PRIVATE NAME").isEmpty)
     try await storage.keep(entry, life: 1)
     #expect(try await storage.mine() == [entry])
   }
   @Test func only_the_last_entries_stay_but_never_lose_an_unsent_one() async throws {
     let storage = try Storage(nil)
-    func entry(_ n: Int) -> Entry { Entry(id: "e\(n)", formId: "f", formVersion: 1, values: [:], send: [:], at: Date(timeIntervalSince1970: Double(n))) }
+    func entry(_ n: Int) -> Entry {
+      var entry = Entry(id: "e\(n)", formId: "f", formVersion: 1, values: [:], send: [:], at: Date(timeIntervalSince1970: Double(n)))
+      if n > 0 { entry.last = Self.yes(entry.id) }
+      return entry
+    }
     try await storage.keep(entry(0), life: 0)
     for n in 1...60 { try await storage.remember(entry(n), life: 0) }
     let mine = try await storage.mine()
@@ -342,11 +389,12 @@ import Testing
       case .failed(let why): why
       case .pendingRead: "read"
       case .sendAgain: "again"
+      case .doubted: "doubted"
       case .retry: "retry"
       }
     }
     let good = String(decoding: json(JobInSnapshot(id: id, kind: .add, state: .waiting, stateVersion: 1, queuePosition: 0, reason: nil, receipt: nil)), as: UTF8.self)
     #expect(outcome(good, 200) == "answer" && outcome("", 0, .new, URLError(.timedOut)) == "retry" && outcome("<html>", 200) == "read")
-    #expect(outcome("null", 200, .ask) == "again" && outcome("", 404, .sent) == "retry" && outcome("", 404) == "404" && outcome(#"{"code":"23505"}"#, 400) == "23505" && outcome("", 503) == "retry")
+    #expect(outcome("null", 200, .ask) == "again" && outcome("", 404, .ask) == "retry" && outcome("", 404, .again) == "retry" && outcome("null", 200, .sent) == "again" && outcome(#"{"code":"23505"}"#, 400, .again) == "doubted" && outcome("", 404) == "404" && outcome(#"{"code":"23505"}"#, 400) == "23505" && outcome("", 503) == "retry")
   }
 }

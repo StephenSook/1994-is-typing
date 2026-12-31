@@ -166,8 +166,11 @@ public struct Clock {
     return try Contract.read(GuestShop.self, from: Self.body(data, status))
   }
 
-  /// The guest's shop ends now, not only when its time is over.
-  public func endGuestSession() async throws { _ = try await call("end_guest_session", [:]) }
+  /// The guest's shop ends now, not only when its time is over. It needs only the key, also when this phone is in no shop any more.
+  public func endGuestSession(_ guest: GuestShop) async throws {
+    let (data, status) = try await reach(bare("end_guest_session", ["guest_credential": .text(guest.guestCredential)]))
+    _ = try Self.body(data, status)
+  }
 
   public nonisolated static func addArguments(_ job: CloudJob) throws -> [String: JSON] {
     ["job": try JSONDecoder().decode(JSON.self, from: Contract.write(job))]

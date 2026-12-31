@@ -15,6 +15,8 @@ public struct Page: Sendable, Equatable {
   public var jobs: [String: JobInSnapshot] = [:]
   /// Only version numbers, for jobs that fell out of the snapshot.
   public var omitted: [String: Int] = [:]
+  /// What the machine said about jobs while a new snapshot was on its way. It is never shown, but its versions count.
+  public var early: [String: JobInSnapshot] = [:]
   public var boxes: [String: [String: LiveEvent.BoxPhase]] = [:]
   /// The box the machine began last, for each job.
   public var latestBox: [String: String] = [:]
@@ -56,20 +58,25 @@ public struct Page: Sendable, Equatable {
         return next
       }
       var omitted = self.omitted
-      for job in self.jobs.values { omitted[job.id] = job.stateVersion }
+      for job in self.jobs.values { omitted[job.id] = max(omitted[job.id] ?? 0, job.stateVersion) }
       var jobs: [String: JobInSnapshot] = [:]
       for job in s.jobs where (self.omitted[job.id] ?? 0) <= job.stateVersion {
         jobs[job.id] = Self.latest(jobs[job.id] ?? self.jobs[job.id], job)
         omitted[job.id] = nil
       }
       (next.headRev, next.eventNo, next.power, next.paused, next.lineReason) = (s.headRev, s.eventNo, s.power, s.paused, nil)
-      (next.boxes, next.latestBox, next.jobs, next.omitted, next.needSnapshot) = ([:], [:], jobs, omitted, false)
+      (next.boxes, next.latestBox, next.jobs, next.omitted, next.early, next.needSnapshot) = ([:], [:], jobs, omitted, [:], false)
       return next
     }
 
     if base.needSnapshot || gap {
       next.needSnapshot = true
       if base.screen != nil || e.isScreen { next.needFullScreen = true }
+      // Nothing is said from it before the snapshot. But its version is known now, so an older snapshot cannot bring back what was before it.
+      if case .job(let j) = e.body {
+        next.early[j.job.id] = Self.latest(early[j.job.id], j.job)
+        next.omitted[j.job.id] = max(omitted[j.job.id] ?? 0, j.job.stateVersion)
+      }
       return next
     }
 

@@ -27,6 +27,9 @@ struct AnswerView: View {
     .overlay(alignment: .top) { if tone == .plain { Rectangle().fill(Paint.line).frame(height: 1) } }
     .accessibilityElement(children: .contain).accessibilityIdentifier("answer-" + said.status.name.rawValue)
     .onChange(of: entry.id) { preview = nil }
+    .confirmationDialog(Words.twiceAsk, isPresented: Binding(get: { form.mayDouble }, set: { form.mayDouble = $0 }), titleVisibility: .visible) {
+      Button(Words.twiceButton, role: .destructive) { Task { await form.typeTwice(entry.id) } }.accessibilityIdentifier("twice")
+    } message: { Text(Words.twiceHint) }
   }
 
   @ViewBuilder private func fact(_ said: Said, _ saying: Saying, _ tone: Tone, _ job: JobInSnapshot?) -> some View {
@@ -134,7 +137,7 @@ struct ProofView: View {
   @Environment(\.dismiss) private var dismiss
   @Environment(\.dynamicTypeSize) private var letters
   var body: some View {
-    let checks = ReceiptChecks(receipt)
+    let checks = ReceiptChecks(receipt, form.form)
     NavigationStack {
       ScrollView {
         VStack(alignment: .leading, spacing: 14) {

@@ -5,7 +5,9 @@ import Foundation
 
 /// What became of one try.
 public enum Outcome: Sendable {
-  case answer(JobInSnapshot), failed(String), pendingRead, sendAgain(Step), retry(any Error)
+  case answer(JobInSnapshot), failed(String), pendingRead, sendAgain, retry(any Error)
+  /// Refused, but an earlier try can have arrived. So the shop is asked before this is believed.
+  case doubted(String)
 
   private static let temporary: Set<String> = [
     "DB_UNAVAILABLE", "DATABASE_UNAVAILABLE", "DATABASE_CONNECTION_LIMIT", "DB_ASLEEP",
@@ -18,17 +20,16 @@ public enum Outcome: Sendable {
 
   /// The meaning of an error for one job. `step` = how far the job was before this try.
   public init(_ error: any Error, step: Step) {
-    let status = (error as? ServerError)?.status
-    if step == .ask {
-      // The database keeps one job for each number, so sending it again is safe. After "null" the job is as new. After a 404
-      // either the job or the shop is not there, and only sending it again tells which.
-      // Whatever else is wrong with the question, it is no answer about the job.
-      self = error as? Unclear == .noSuchJob ? .sendAgain(.new) : status == 404 ? .sendAgain(.sent) : .retry(error)
+    if !step.maySend {
+      // Only "null" says that the shop does not know the number. A 404 can also mean that the shop itself is gone, and whatever else
+      // is wrong with the question is no answer about the job either.
+      self = error as? Unclear == .noSuchJob ? .sendAgain : .retry(error)
       return
     }
     if error is Unclear || error is ContractError || error is DecodingError { self = .pendingRead; return }
-    if step == .sent, let status, Self.shopOver.contains(status) { self = .retry(error); return }
-    self = Self.permanentReason(error).map(Outcome.failed) ?? .retry(error)
+    if step == .again, let status = (error as? ServerError)?.status, Self.shopOver.contains(status) { self = .retry(error); return }
+    guard let reason = Self.permanentReason(error) else { self = .retry(error); return }
+    self = step == .new ? .failed(reason) : .doubted(reason)
   }
 
   private static func permanentReason(_ error: any Error) -> String? {
@@ -47,15 +48,15 @@ public enum Outcome: Sendable {
   public let shopId: String
   private let storage: Storage, send: Send, read: Read, later: Later
   private let onChange: (Int, JobInSnapshot?) -> Void, onError: (any Error) -> Void
-  private let life: Int
+  private let life: Int, now: () -> Date
   private var online: Bool, closed = false, more = false
   private var failures = 0
   private var cancel: Cancel?
   private var running: Task<Void, Never>?
 
-  public init(_ storage: Storage, shopId: String, life: Int = 0, online: Bool = true, later: @escaping Later = Clock.real.later, send: @escaping Send, read: @escaping Read,
+  public init(_ storage: Storage, shopId: String, life: Int = 0, online: Bool = true, now: @escaping () -> Date = Date.init, later: @escaping Later = Clock.real.later, send: @escaping Send, read: @escaping Read,
               onChange: @escaping (Int, JobInSnapshot?) -> Void = { _, _ in }, onError: @escaping (any Error) -> Void = { _ in }) {
-    self.life = life
+    (self.life, self.now) = (life, now)
     (self.storage, self.shopId, self.online, self.later, self.send, self.read, self.onChange, self.onError) = (storage, shopId, online, later, send, read, onChange, onError)
     if online { Task { await drain() } }
   }
@@ -122,10 +123,10 @@ public enum Outcome: Sendable {
     }
   }
 
-  /// The first in line. When it was never sent, the disk says "sent" before it goes: from then on nobody can know whether the shop has it.
+  /// The first in line. When it may go out, the disk says "sent" before it does: from then on nobody can know whether the shop has it.
   private func toSend() async throws -> Waiting? {
     guard let first = try await storage.first(shop: shopId) else { return nil }
-    if first.step == .new, online, !closed { try await storage.mark(first.place, .sent) }
+    if first.step.maySend, online, !closed { try await storage.mark(first.place, .sent) }
     return first
   }
 
@@ -138,7 +139,7 @@ public enum Outcome: Sendable {
     case .success(let it): job = it
     case .failure(let why): return .failed(why.reason)
     }
-    do { return .answer(try await waiting.step == .ask ? read(job.job.id, shopId) : send(job)) } catch { return Outcome(error, step: waiting.step) }
+    do { return .answer(try await waiting.step.maySend ? send(job) : read(job.job.id, shopId)) } catch { return Outcome(error, step: waiting.step) }
   }
 
   struct Damaged: Error { let reason: String }
@@ -155,11 +156,16 @@ public enum Outcome: Sendable {
       failures += 1
       onError(error)
       return false
-    case .sendAgain(let step):
+    case .sendAgain:
+      // The shop does not know the number. Refused before and still unknown: now the refusal counts.
+      if let reason = try await storage.refusal(waiting.place) { return try await settle(waiting, .failed(reason), id: id) }
       failures += 1
-      try await storage.mark(waiting.place, step)
+      try await storage.mark(waiting.place, .again)
       if !closed { onChange(try await count(), nil) }
       return false
+    case .doubted(let reason):
+      try await storage.doubt(waiting.place, reason: reason)
+      if !closed { onChange(try await count(), nil) }
     case .pendingRead:
       // Remembered across a restart. Never sent again just because a read failed.
       try await storage.mark(waiting.place, .ask)
@@ -171,7 +177,7 @@ public enum Outcome: Sendable {
       failures = 0
       if !closed { onChange(try await count(), nil) }
     case .answer(let answer):
-      try await storage.finish(waiting.place)
+      try await storage.finish(waiting.place, answer, at: now())
       failures = 0
       if !closed { onChange(try await count(), answer) }
     }
@@ -180,21 +186,21 @@ public enum Outcome: Sendable {
 
   /// The request for one try, and its answer. For a send that the system does while the app is away. Both ways ask and read the same.
   public static func request(_ waiting: Waiting, _ job: CloudJob, _ backend: Backend) throws -> URLRequest {
-    waiting.step == .ask ? try backend.request("read_job", ["job_id": .text(job.job.id)]) : try backend.request("add_job", Backend.addArguments(job))
+    waiting.step.maySend ? try backend.request("add_job", Backend.addArguments(job)) : try backend.request("read_job", ["job_id": .text(job.job.id)])
   }
   public nonisolated static func outcome(_ data: Data, _ status: Int, _ failure: (any Error)?, id: String, kind: JobKind, step: Step) -> Outcome {
     if failure != nil { return Outcome(ServerError(status: 0), step: step) }
-    do { return .answer(try cloudAnswer(try Backend.body(data, status), id: id, kind: step == .ask ? nil : kind)) } catch { return Outcome(error, step: step) }
+    do { return .answer(try cloudAnswer(try Backend.body(data, status), id: id, kind: step.maySend ? kind : nil)) } catch { return Outcome(error, step: step) }
   }
 
   /// The next job for a send while the app is not on the screen. A damaged one is put aside first.
-  /// The system can repeat such a send by itself, so it counts as one that went out before.
+  /// The system can repeat such a send by itself, so a refusal of it is never the last word.
   public func next() async throws -> (Waiting, CloudJob)? {
     while !closed, let first = try await storage.first(shop: shopId) {
       switch good(first) {
       case .success(let job):
-        if first.step == .new { try await storage.mark(first.place, .sent) }
-        return closed ? nil : (Waiting(place: first.place, body: first.body, step: first.step == .ask ? .ask : .sent), job)
+        if first.step.maySend { try await storage.mark(first.place, .sent) }
+        return closed ? nil : (Waiting(place: first.place, body: first.body, step: first.step.maySend ? .again : .ask), job)
       case .failure(let why): try await settle(first, .failed(why.reason))
       }
     }
