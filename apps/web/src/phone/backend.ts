@@ -125,6 +125,12 @@ export function backend(config: Config) {
       session = { contract: CONTRACT_VERSION, shopId: guest.shopId, guestCredential: guest.guestCredential };
       return guest;
     },
+    /** The shop that every question is about from here on. */
+    enter(shop: GuestShop) {
+      if (session?.shopId === shop.shopId) return;
+      stopWakes();
+      session = { contract: CONTRACT_VERSION, shopId: shop.shopId, guestCredential: shop.guestCredential };
+    },
     /** Uses an invitation up. The shop that this phone was in hears nothing of it. */
     async joinGuestShop(invitation: string) {
       return GuestShop.parse(await call('join_guest_shop', { invitation }));

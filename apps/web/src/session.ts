@@ -20,6 +20,8 @@ export interface Mine {
   shopId?: string;
   /** That shop has it. From here on only the shop knows what became of it. */
   taken?: boolean;
+  /** It went out to that shop. Without an answer nobody can say that the shop does not have it. */
+  tried?: boolean;
   /** This browser went to another shop before that one had it. */
   left?: boolean;
   kind: JobKind;
@@ -59,6 +61,8 @@ function safe(open: () => Store): Store {
 }
 
 const LAST_JOBS = 12;
+/** Why an entry is out of the line when nobody could say what became of it. It may be in the shop, so it keeps its number and is only asked about. */
+export const UNKNOWN = 'unknown';
 /** The database with the entries that are on their way to one shop. */
 export const outboxOf = (shopId: string) => `1994:outbox:${shopId}`;
 
@@ -136,8 +140,11 @@ export function openSession(open: () => Store = () => localStorage, now: () => n
     },
     /** How many entries of this visitor no shop ever took. */
     unsent: () => new Set([...mine(), ...waiting()].filter(unsent).map((e) => e.id)).size,
-    /** Adds what became known about an entry later. */
-    mark: (id: string, more: Partial<Mine>) => write('mine', mine().map((e) => (e.id === id ? { ...e, ...more } : e))),
+    /** Adds what became known about an entry later, wherever it is kept. False: this browser has no room. */
+    mark(id: string, more: Partial<Mine>) {
+      const add = (e: Mine) => (e.id === id ? { ...e, ...more } : e);
+      return (!waiting().some((e) => e.id === id) || write('waiting', waiting().map(add))) && write('mine', mine().map(add));
+    },
     /** A new copy was opened, so the ones before it are over. What they took is gone with them. What they never took stays, to be used again. */
     leaveOldShops: (shopId: string) => void write('mine', mine().filter((e) => !e.taken || !e.shopId || e.shopId === shopId)),
     /** The book that these entries were typed into is thrown away. */

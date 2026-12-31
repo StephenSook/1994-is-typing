@@ -209,6 +209,17 @@ it('an entry that the machine no longer lists is read from the database, and nev
   expect(line.read.mock.calls).toEqual([[ID]]);
 });
 
+it('when nobody could tell, one tap asks again with the same number, and there is no way to send it as another one', async () => {
+  const { line, store } = await openPage({ entries: [mine(maria, { tried: true })] });
+  await act(async () => store.set({ failed: new Map([[ID, 'unknown']]) }));
+  await openLast();
+  expect(answer().getByRole('status')).toRead(/^Could not tell/);
+  expect(page.queryByRole('button', { name: 'Change it' })).toBeNull();
+  await user.click(answer().getByRole('button', { name: 'Try again' }));
+  expect(line.ask.mock.calls).toEqual([[ID]]);
+  expect(line.send).not.toHaveBeenCalled();
+});
+
 it('offline says how many entries are only on this phone', async () => {
   const { store } = await openPage();
   await fillIn();

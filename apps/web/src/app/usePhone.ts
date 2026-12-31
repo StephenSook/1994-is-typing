@@ -4,7 +4,7 @@ import { jobNumbers } from '../phone/jobs';
 import type { Suggestions } from '../phone/paste';
 import { isFor } from '../phone/says';
 import { initial } from '../phone/store';
-import type { Mine, Session } from '../session';
+import { UNKNOWN, type Mine, type Session } from '../session';
 import type { Said } from '../words/use';
 import { nameOf } from '../words';
 import { checkAll, draftOf, EMPTY, isEmpty, ready, wordsOf, type Draft } from './entry';
@@ -74,7 +74,7 @@ export function usePhone({ store, now, session, line, practise, form, program, w
       return await work(await line());
     } catch (error) {
       console.error(error);
-      setTrouble('failed');
+      setTrouble(error instanceof Error && error.name === 'QuotaExceededError' ? 'full' : 'failed');
       return undefined;
     }
   }, [line]);
@@ -151,6 +151,8 @@ export function usePhone({ store, now, session, line, practise, form, program, w
     },
     changeIt: () => entry && fresh(draftOf(entry)),
     tryAgain() { if (entry) { numbers.start('add_another'); post({ ...entry, id: numbers.save(), taken: undefined, noted: undefined, sample: undefined }); } },
+    /** Asks what became of it. The number stays, so it can never go in twice. */
+    askAgain: () => entry && void run((l) => l.ask(entry.id)),
     keepMine: () => entry && void run((l) => l.keepMine(entry)).then((next) => { if (next) setShown(next); }),
     note(noted: 'there' | 'missing') {
       if (!entry) return;
@@ -182,7 +184,10 @@ export function statusOf(now: Now, id: string, words: Said, program: ProgramName
   const said = status(page, id, { ...now.phone, storedJobId: now.stored?.has(id) ? id : undefined }, program);
   const entry = now.mine.find((m) => m.id === id);
   const ended = !!entry && shopEnded(now, entry);
-  if (!settled(job) && (now.failed.has(id) || ended)) {
+  const why = now.failed.get(id);
+  if (!settled(job) && (why !== undefined || ended)) {
+    // It went out and no answer came, so the shop can have it. That is not the same as "not typed".
+    if (why === UNKNOWN || (why === undefined && (entry?.tried || entry?.taken))) return { ...said, key: 'unknown' as const, title: t('unsure'), more: ended ? t(entry.left ? 'entryLeft' : 'droppedHint') : undefined };
     return { ...said, key: 'dropped' as const, title: t('dropped'), more: ended ? t(entry.left ? 'entryLeft' : 'droppedHint') : undefined };
   }
   // A number whose words are others is the number of another entry.
@@ -192,8 +197,8 @@ export function statusOf(now: Now, id: string, words: Said, program: ProgramName
     if (now.practice === 'full' || now.practice === 'closed') return { ...said, key: 'set_aside' as const, title: t('set_aside'), more: t(now.practice === 'full' ? 'practiceNoRoom' : 'practiceClosed') };
     return { ...said, key: 'machine_starting' as const, title: t('practiceStarting'), more: t('waits') };
   }
-  const why = { off: t('notConnected'), busy: t('full'), closed: t('off'), lost: t('lostLine') }[now.link as 'off'];
-  if (said.key === 'waiting_on_phone' && why && !now.phone.offline) return { ...said, more: why };
+  const closed = { off: t('notConnected'), busy: t('full'), closed: t('off'), lost: t('lostLine') }[now.link as 'off'];
+  if (said.key === 'waiting_on_phone' && closed && !now.phone.offline) return { ...said, more: closed };
   if (said.key === 'machine_wait' && now.link === 'closed') return { ...said, title: t('off'), more: t('safe') };
   return said;
 }

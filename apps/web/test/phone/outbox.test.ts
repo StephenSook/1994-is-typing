@@ -193,7 +193,8 @@ it('keeps the original if even the read returns another job', async () => {
   await line.setOnline(true);
   expect(options.readJob).toHaveBeenCalledOnce();
   expect(send.mock.calls).toEqual([[job], [next]]);
-  expect(await line.failed()).toEqual([{ job, reason: 'Wrong job answer' }]);
+  // The shop may have it, so nobody says that it was refused.
+  expect(await line.failed()).toEqual([{ job, reason: 'unknown' }]);
   line.close();
 });
 it('checks a parse failure raised inside send', async () => {
@@ -231,8 +232,14 @@ it('checks an unclear backend reply and keeps the job if the database refuses th
   await line.enqueue(job);
   await line.setOnline(true);
   expect(rpc.mock.calls.map(([name]) => name)).toEqual(['add_job', 'read_job']);
-  expect(await line.failed()).toEqual([{ job, reason: '42501' }]);
+  expect(await line.failed()).toEqual([{ job, reason: 'unknown' }]);
   line.close();
+  // The next visit asks about the same number, and sends nothing.
+  rpc.mockImplementation(async () => ({ data: null, error: { code: '42501' }, status: 403 }));
+  const reopened = await openOutbox({ ...options, online: true, send: api.addJob, readJob: api.readJob });
+  await vi.waitFor(async () => expect(await reopened.failed()).toHaveLength(1));
+  await vi.waitFor(() => expect(rpc.mock.calls.map(([name]) => name)).toEqual(['add_job', 'read_job', 'read_job']));
+  reopened.close();
 });
 it('upgrades the old line and keeps corrupt and wrong-shop entries out of the send path', async () => {
   const { job, options, send } = setup();

@@ -16,7 +16,7 @@ export interface Now {
   /** Answers of the database about jobs that the machine did not speak about yet. */
   answers: ReadonlyMap<string, JobInSnapshot>;
   phone: Phone;
-  /** Entries that the shop refused to take at all, with its code. They were never typed. */
+  /** Entries that the shop refused to take at all, with its code. They were never typed. UNKNOWN: nobody could tell. */
   failed: ReadonlyMap<string, string>;
   /** Entries that are only on this phone. */
   waiting: number;
@@ -63,6 +63,8 @@ export interface Line {
   look(): void;
   /** Reads one job from the database, for an entry that the machine did not list. */
   read(jobId: string): Promise<void>;
+  /** Asks again what became of an entry, with the same number. */
+  ask(jobId: string): Promise<void>;
   /** The shop's files as they are now, name and bytes. Only the practice copy can give them so far. */
   files?(): [name: string, bytes: Uint8Array][];
   /** Starts again after "busy", "closed" or the end of the shop. */
