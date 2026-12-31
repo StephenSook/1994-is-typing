@@ -25,7 +25,7 @@ function target(fields: Field[], part: string) {
 export function paste(form: Form, message: string, reader?: Reader) {
   const boxes = new Map<string, Suggestion>();
   const unused: string[] = [];
-  for (const piece of message.split(/[\n;]|,(?!\d{1,2}(?:\s|$|[,;]))/)) {
+  for (const piece of message.split(/[\n;]|(?<!\d),|,(?!\d{1,2}\s*(?:$|[,;\n]))/)) {
     const part = piece.trim();
     if (!part) continue;
     const candidates = target(form.fields, part);
@@ -39,6 +39,10 @@ export function paste(form: Form, message: string, reader?: Reader) {
     let value = part.replace(/^[^:]+:\s*/, '');
     if (field.box.mask && !/[AX]/.test(field.box.mask) && /^[\d ()-]+$/.test(value)) {
       value = value.replace(/\D/g, '');
+      if (!value) {
+        unused.push(part);
+        continue;
+      }
     }
     const sure = match && candidates.length === 1 && !check(field, form.text, value, reader).problems.length;
     boxes.set(field.key, { value, confidence: sure ? 'sure' : 'unsure' });

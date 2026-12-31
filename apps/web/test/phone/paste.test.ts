@@ -26,3 +26,11 @@ it('keeps decimal commas, labels, dates and leftovers', () => {
     unused: ['???: unassigned'],
   });
 });
+it('does not treat numbers next to a name as decimal fractions', () => {
+  expect(paste(form, 'Ana,12 Oak St,404 555 0100')).toMatchObject({
+    boxes: { name: { value: 'Ana' }, address: { value: '12 Oak St' }, phone: { value: '4045550100' } },
+  });
+});
+it('an empty phone pattern is not a filled phone', () => {
+  expect(paste(form, 'Phone: ()-').unused).toEqual(['Phone: ()-']);
+});

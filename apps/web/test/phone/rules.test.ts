@@ -77,3 +77,23 @@ it('choice is checked after capitals', () => {
   expect(check(choice, text, 'y').send).toBe('Y');
   expect(check(choice, text, 'x').send).toBeNull();
 });
+it('retains closing literals and does not invent a separator after a partial group', () => {
+  const group = field('name', { mask: '(99)' });
+  expect(check(group, text, '12').shown).toBe('(12)');
+  expect(check(field('phone'), text, '4045550').shown).toBe('(4045)550');
+});
+it('checks calendar dates in the calendar of the box', () => {
+  const calendar = (calendar: 'buddhist' | 'persian') =>
+    field('since', { date: { ...date.box.date!, calendar, yearDigits: 4, century: null }, maxBytes: 10 });
+  expect(check(calendar('buddhist'), text, '29/2/2567').shown).toBe('29 Feb 2567');
+  expect(check(calendar('persian'), text, '31/6/1403').send).toBe('31/06/1403');
+  expect(check(calendar('persian'), text, '31/7/1403').send).toBeNull();
+});
+it('bad structured input still names each unsupported letter', () => {
+  expect(check(credit, text, '12ñ').problems).toContainEqual({ code: 'letter', letter: 'ñ', at: 2 });
+});
+it('matches structured values to their own mask without doubling the punctuation', () => {
+  expect(check(field('since', { mask: '99/99/99' }), text, '3/2/27')).toMatchObject({ shown: '3 Feb 2027', send: '03/02/27' });
+  expect(check(field('credit', { mask: '99,99' }), text, '12.3').shown).toBe('12,30');
+  expect(check(field('credit', { mask: '99,99' }), text, '12.3').send).toBe('12,30');
+});
