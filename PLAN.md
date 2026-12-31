@@ -319,8 +319,9 @@ None yet.
 - [ ] **Q4, for the first save (8a):** needs **Stephen**, a yes or no
   - **Deem, Dec 31:** `check` answers `rowChanges` by the columns of the file, in raw form. The database keeps records by the fields of the form, as a person reads them (`seen_hash` is made from those). The rule for that is `check::display`, in your crate, and I do not want a second one in TypeScript. Can `Answer` also carry `records: {added, changed, deleted}`, each entry `{formId, key, values, other}`? `values` has every box of the form by its key, through `display`. `other` names the changed columns that no box stands for, and on an add the ones that are not empty. A row of a table without a form has `file` and no `formId`
   - The same for a whole book, for revision 0: `records(meta, bytes)` in `crates/web` gives `[{formId, key, values}]`. `private.put_program` takes that list for the 22 starting records
-- [ ] **Q2:** Which hours can each of you not work before Jan 13? Needs **Stephen**
+- [x] **Q2:** Which hours can each of you not work before Jan 13? Both answered, Dec 31
   - **Deem:** off the evening of Dec 31 and on Jan 1, busy on weekdays in the day, free otherwise
+  - **Stephen:** no hours blocked. Works on it every day, also after our side is done, so ask any time
 - [x] **Q3:** Whose phone rings for the second alarm (row 26)? **Deem's.** Yes from Deem, Dec 31
 
 ---
