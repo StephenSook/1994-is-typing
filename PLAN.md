@@ -138,7 +138,7 @@ Each one answers a question we'd otherwise guess. Results go in `docs/spikes/<id
 |---|---|---|---|---|---|---|---|
 | 2a | Can we read the old screen and type from outside the emulator? | `spikes/2a/` | Claude | 🟡 | n/a | Text right on three programs, 50 paced keys, 0 lost | Backup: xdotool Started Wed Dec 30, 11:08 PM EST. |
 | 2b | Does the machine work on AWS: wake, sleep, stop, age limit? | `spikes/2b/` | Claude, **Deem** reads it | ⬜ | 1 | Wake under 3 s in 19 of 20, same screen, next key works | Backup: Fargate |
-| 2c | Kill it at 11 points. Is anything lost or doubled? | `spikes/2c/` | Claude, **Deem** reads it | ⬜ | 2a, 2f | 0 lost, 0 doubled, 10 kills at each point |  |
+| 2c | Kill it at 11 points. Is anything lost or doubled? | `spikes/2c/` | Claude, **Deem** reads it | 🟡 | 2a, 2f | 0 lost, 0 doubled, 10 kills at each point | Started Wed Dec 30, 11:08 PM EST. |
 | 2d | Does our script work on a program it never saw? | `spikes/2d/` | Claude | ⬜ | 2a | One record saved with start-up keys only | By Sun Jan 3. The first result is kept forever |
 | 2e | Do the access rules hold on the live Data API? | `spikes/2e/` | Claude with **Deem** | ⬜ | 1 | Every table and function, for every role, refuses what it should. A guest works with sign-in off | Own schema, never `migrations/` |
 | 2f | Do the save rules hold in every order of events? | `spec/` | Claude, **Deem** reads it | ⬜ | n/a | Designs A, B and C fail with a trace. E passes | TLA+ |
