@@ -98,7 +98,10 @@ Object.assign(window, {
     const one = times((i) => { v.show(typed[i % 13]!); v.drawNow(); }, 130);
     const whole = times((i) => { v.show(byName(i % 2 ? 'question-correct' : 'main-menu')); v.drawNow(); }, 60);
     const again = times(() => v.drawNow(), 60);
-    return JSON.stringify({ ratio: devicePixelRatio, size: `${v.flat.width}x${v.flat.height}`, oneLetter: one, wholeScreen: whole, sameScreen: again, glass: document.querySelector<HTMLElement>('.crt')!.dataset.glass });
+    // the clock of a browser is coarse, so painting alone is the mean of many
+    let [rows, spent] = [0, 0];
+    for (let i = 0; i < 200; i++) { v.show(byName(i % 2 ? 'question-correct' : 'main-menu')); v.drawNow(); rows += 25; spent += v.cost.paintMs; }
+    return JSON.stringify({ ratio: devicePixelRatio, size: `${v.flat.width}x${v.flat.height}`, oneLetter: one, wholeScreen: whole, sameScreen: again, paintPerRow: +(spent / rows).toFixed(4), glass: document.querySelector<HTMLElement>('.crt')!.dataset.glass });
   },
   renderSound,
   soundNames: Object.keys(RECIPES),
