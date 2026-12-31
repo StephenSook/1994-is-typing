@@ -226,6 +226,8 @@ export const en = {
   noChange: "Nothing is changed yet.",
   buttonUndo: "Undo",
   undoAsk: "Undo this entry?",
+  undoSlow: "Not ready yet. Nothing was changed.",
+  undoCannot: "This entry cannot be undone.",
   buttonKeep: "Keep it",
   buttonThrowAway: "Delete",
   restoreAsk: "Put this copy back?",

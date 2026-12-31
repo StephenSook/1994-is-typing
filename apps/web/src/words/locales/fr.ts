@@ -229,6 +229,8 @@ export default {
     noChange: "Rien n'a encore changé.",
     buttonUndo: "Annuler",
     undoAsk: "Annuler cette saisie ?",
+    undoSlow: "Pas encore prêt. Rien n'a été modifié.",
+    undoCannot: "Cette saisie ne peut pas être annulée.",
     buttonKeep: "Ne rien changer",
     buttonThrowAway: "Supprimer",
     restoreAsk: "Remettre cette copie ?",

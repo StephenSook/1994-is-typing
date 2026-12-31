@@ -215,6 +215,8 @@
   "noChange": "73894ca4",
   "buttonUndo": "048a3037",
   "undoAsk": "c363d524",
+  "undoSlow": "027fe24f",
+  "undoCannot": "12f7e1c8",
   "buttonKeep": "3d328815",
   "buttonThrowAway": "7b0e39f8",
   "restoreAsk": "1b5cf30b",

@@ -227,6 +227,8 @@ export default {
     noChange: "अभी कुछ नहीं बदला है।",
     buttonUndo: "वापस लें",
     undoAsk: "यह एंट्री वापस लें?",
+    undoSlow: "अभी तैयार नहीं है। कुछ भी नहीं बदला।",
+    undoCannot: "यह एंट्री वापस नहीं ली जा सकती।",
     buttonKeep: "रहने दें",
     buttonThrowAway: "मिटाएँ",
     restoreAsk: "यह कॉपी बहाल करें?",

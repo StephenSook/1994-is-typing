@@ -231,6 +231,8 @@ export default {
     noChange: "Пока ничего не изменено.",
     buttonUndo: "Отменить",
     undoAsk: "Отменить эту запись?",
+    undoSlow: "Ещё не готово. Ничего не изменено.",
+    undoCannot: "Эту запись нельзя отменить.",
     buttonKeep: "Оставить",
     buttonThrowAway: "Удалить",
     restoreAsk: "Восстановить эту копию?",

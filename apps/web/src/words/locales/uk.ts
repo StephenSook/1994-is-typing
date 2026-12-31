@@ -231,6 +231,8 @@ export default {
     noChange: "Ще нічого не змінено.",
     buttonUndo: "Скасувати",
     undoAsk: "Скасувати цей запис?",
+    undoSlow: "Ще не готово. Нічого не змінено.",
+    undoCannot: "Цей запис не можна скасувати.",
     buttonKeep: "Залишити",
     buttonThrowAway: "Видалити",
     restoreAsk: "Відновити цю копію?",

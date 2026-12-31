@@ -229,6 +229,8 @@ export default {
     noChange: "Ancora nessuna modifica.",
     buttonUndo: "Annulla",
     undoAsk: "Annullare questa voce?",
+    undoSlow: "Non è ancora pronto. Non è cambiato nulla.",
+    undoCannot: "Questa voce non si può annullare.",
     buttonKeep: "Lascia tutto com'è",
     buttonThrowAway: "Elimina",
     restoreAsk: "Rimettere questa copia?",

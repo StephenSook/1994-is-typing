@@ -229,6 +229,8 @@ export default {
     noChange: "עוד לא השתנה דבר.",
     buttonUndo: "ביטול",
     undoAsk: "לבטל את הרישום הזה?",
+    undoSlow: "עדיין לא מוכן. שום דבר לא השתנה.",
+    undoCannot: "אי אפשר לבטל את הרישום הזה.",
     buttonKeep: "להשאיר",
     buttonThrowAway: "מחיקה",
     restoreAsk: "להחזיר את העותק הזה?",

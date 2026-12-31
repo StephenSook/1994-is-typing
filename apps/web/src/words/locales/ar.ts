@@ -235,6 +235,8 @@ export default {
     noChange: "لم يتغير شيء بعد.",
     buttonUndo: "تراجع",
     undoAsk: "هل تريد التراجع عن هذا الإدخال؟",
+    undoSlow: "ليس جاهزًا بعد. لم يتغير شيء.",
+    undoCannot: "لا يمكن التراجع عن هذا الإدخال.",
     buttonKeep: "إبقاؤه",
     buttonThrowAway: "حذف",
     restoreAsk: "هل تريد إعادة هذه النسخة؟",

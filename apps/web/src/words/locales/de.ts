@@ -227,6 +227,8 @@ export default {
     noChange: "Noch nichts geändert.",
     buttonUndo: "Rückgängig",
     undoAsk: "Diesen Eintrag rückgängig machen?",
+    undoSlow: "Noch nicht fertig. Es wurde nichts geändert.",
+    undoCannot: "Dieser Eintrag kann nicht rückgängig gemacht werden.",
     buttonKeep: "Behalten",
     buttonThrowAway: "Löschen",
     restoreAsk: "Diese Kopie wiederherstellen?",
