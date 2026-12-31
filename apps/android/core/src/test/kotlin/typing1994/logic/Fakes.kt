@@ -4,7 +4,7 @@ import java.io.IOException
 import typing1994.contract.Contract
 
 /** A line in memory with the rules of the real one. The one on the disk has the same test in the emulator. */
-class MemoryLines : LineStore {
+class MemoryLines(private val others: () -> Unit = {}) : LineStore {
     class Row(val n: Long, var body: String, var checking: Boolean)
     val rows = mutableListOf<Row>()
     private val ids = mutableMapOf<String, String>()
@@ -24,7 +24,8 @@ class MemoryLines : LineStore {
     override fun fail(n: Long, reason: String) { rows.find { it.n == n }?.let { refused += Failed(it.body, reason) }; done(n) }
     override fun count() = rows.size
     override fun failed() = refused.toList()
-    override fun endOthers(reason: String) = Unit
+    override fun forget() = wipe()
+    override fun forgetOthers() = others()
 }
 
 class MemoryKeep : Keep {

@@ -17,6 +17,8 @@ import typing1994.contract.*
     val row: EditsRow? = null,
     /** What the person saw on the old screen when the check could not tell: "there" or "missing". It is a note and changes nothing. */
     val noted: String? = null,
+    /** The shop it was written for. It never goes to another one. Null = there was no shop yet. */
+    val shopId: String? = null,
 )
 
 /** Goes up with every change of the shop's place. A guest shop is new, so it stands at its first one. */
@@ -28,7 +30,7 @@ fun bodyOf(e: Mine, shopId: String, deviceId: String) = Job(
     formId = e.formId, formVersion = e.formVersion, values = e.send, editsRow = e.row,
 )
 
-data class DraftEntry(val values: Vals = emptyMap(), val row: RecordRow? = null, val unsure: Set<String> = emptySet()) {
+@Serializable data class DraftEntry(val values: Vals = emptyMap(), val row: RecordRow? = null, val unsure: Set<String> = emptySet()) {
     val isEmpty get() = row == null && values.values.none { it.isNotEmpty() }
 }
 

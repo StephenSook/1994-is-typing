@@ -55,10 +55,12 @@ interface LineStore {
     fun done(n: Long)
     fun fail(n: Long, reason: String)
     fun count(): Int
-    /** The refused entries of every shop this phone had. */
+    /** The entries that this shop refused to take. */
     fun failed(): List<Failed>
-    /** A shop that ended takes nothing any more. Its entries go to the refused ones, where the person can send them again. */
-    fun endOthers(reason: String)
+    /** Takes everything of this shop away. */
+    fun forget()
+    /** Takes everything of every other shop away. */
+    fun forgetOthers()
 }
 
 private val temporary = setOf(

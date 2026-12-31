@@ -100,3 +100,17 @@ class EntryTest {
         assertEquals(80, letters.text(screen, 0, 0, 80).length)
     }
 }
+
+class ProgramsTest {
+    @Test fun `the form of the guest shop keeps to the contract`() {
+        assertEquals(emptyList<Issue>(), problems("Form", Contract.json.encodeToJsonElement(Form.serializer(), CUSTOMER)))
+        assertEquals(10, CUSTOMER.fields.size)
+        assertEquals(1994, SCCV.proven)
+        assertNull(SCCV.copy(yearProof = " ").proven)
+        val typed = mapOf("name" to "Sample, Maria", "phone" to "00195550101", "tax" to "11122233344000", "birthday" to "3/2/61", "group" to "s")
+        val checks = checkAll(DraftEntry(typed), CUSTOMER, CUSTOMER.fields, Reader())
+        assertTrue(checks.values.all { it.problems.isEmpty() })
+        assertEquals("(0019)555-0101", checks["phone"]?.shown)
+        assertEquals("03/02/61", checks["birthday"]?.send)
+    }
+}

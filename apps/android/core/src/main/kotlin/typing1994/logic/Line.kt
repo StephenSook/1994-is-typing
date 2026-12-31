@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
@@ -27,16 +28,32 @@ interface Keep { fun get(name: String): String?; fun set(name: String, value: St
 
 private const val LAST_JOBS = 12
 
-class Session(private val keep: Keep, private val now: () -> Long, newId: () -> String) {
+class Session(private val keep: Keep, private val now: () -> Long, private val newId: () -> String) {
     private fun <T> read(name: String, type: KSerializer<T>): T? = keep.get(name)?.let { runCatching { Contract.json.decodeFromString(type, it) }.getOrNull() }
     private fun <T> write(name: String, type: KSerializer<T>, value: T) = keep.set(name, Contract.json.encodeToString(type, value))
 
-    val deviceId: String = read("device", String.serializer()) ?: newId().also { write("device", String.serializer(), it) }
+    val deviceId: String get() = read("device", String.serializer()) ?: newId().also { write("device", String.serializer(), it) }
 
-    /** The person's own copy of the shop, while it still runs. */
-    fun shop(): GuestShop? = read("shop", GuestShop.serializer())?.takeIf { Instant.parse(it.endsAt).toEpochMilli() > now() }
+    /** The last shop, also when its time is over. */
+    fun last(): GuestShop? = read("shop", GuestShop.serializer())
+    /** The shop of this phone, while it still runs. */
+    fun shop(): GuestShop? = last()?.takeIf { Instant.parse(it.endsAt).toEpochMilli() > now() }
     fun keepShop(shop: GuestShop) = write("shop", GuestShop.serializer(), shop)
-    fun forgetShop() = keep.remove("shop")
+
+    /** The shop goes, and with it everything that was written for it. Entries without a shop stay. */
+    fun forgetShop() {
+        val id = last()?.shopId ?: return
+        keep.remove("shop")
+        write("waiting", ListSerializer(Mine.serializer()), waiting().filter { it.shopId != id })
+        write("mine", ListSerializer(Mine.serializer()), waiting().filter { it.shopId == null }.reversed())
+    }
+
+    /** What the person decided about entries that had no shop yet, before they went to the shop of somebody else. */
+    fun decideLoose(shopId: String, send: Boolean) {
+        val kept = if (send) waiting().map { if (it.shopId == null) it.copy(shopId = shopId) else it } else waiting().filter { it.shopId != null }
+        write("waiting", ListSerializer(Mine.serializer()), kept)
+        write("mine", ListSerializer(Mine.serializer()), if (send) mine().map { if (it.shopId == null) it.copy(shopId = shopId) else it } else mine().filter { it.shopId != null })
+    }
 
     /** Entries that no shop has yet. */
     fun waiting(): List<Mine> = read("waiting", ListSerializer(Mine.serializer())).orEmpty()
@@ -44,9 +61,12 @@ class Session(private val keep: Keep, private val now: () -> Long, newId: () -> 
     fun wait(entry: Mine) = write("waiting", ListSerializer(Mine.serializer()), waiting().filter { it.id != entry.id } + entry)
     fun sent(id: String) = write("waiting", ListSerializer(Mine.serializer()), waiting().filter { it.id != id })
 
-    /** The last jobs of this phone, the newest first. */
+    /** The last jobs of this phone in its present shop, the newest first. */
     fun mine(): List<Mine> = read("mine", ListSerializer(Mine.serializer())).orEmpty()
     fun remember(entry: Mine) = write("mine", ListSerializer(Mine.serializer()), (listOf(entry) + mine().filter { it.id != entry.id }).take(LAST_JOBS))
+
+    /** Everything goes, also the number of this phone. */
+    fun clear() = keep.clear()
 }
 
 enum class Link {
@@ -66,6 +86,8 @@ data class Now(
     val failed: Map<String, String> = emptyMap(),
     /** Entries that are only on this phone. */
     val waiting: Int = 0,
+    /** Those of them that belong to the present shop, and are lost when the phone leaves it. */
+    val unsent: Int = 0,
     val mine: List<Mine> = emptyList(),
     /** False when this phone may not see the old screen. */
     val sees: Boolean = true,
@@ -88,14 +110,12 @@ data class Now(
         }
 }
 
-private const val ENDED = "SHOP_ENDED"
-
 /** What the phone says about one entry, with the reason why it still waits. Only the store and the database's own answers decide it. */
 data class Said(val status: Status, val link: Link, val ended: Boolean)
 fun Now.said(id: String): Said {
     val status = says(whole(), id, phone)
     val settled = job(id)?.state?.settled == true
-    val ended = link == Link.Ended && phone.waiting == 0 || failed[id] == ENDED
+    val ended = link == Link.Ended
     return if (!settled && (id in failed || ended)) Said(status.copy(say = Say.Dropped, line = null), link, ended) else Said(status, link, ended)
 }
 
@@ -125,12 +145,17 @@ class Line(
     private var failures = 0
     private var retry: kotlinx.coroutines.Job? = null
     private val opening = Mutex()
-    /** Goes up when the person deletes everything. What was asked before may not write any more. */
+    /** Goes up when the person deletes everything or goes to another shop. What was asked before that may not write any more. */
     private var life = 0
-    private fun <T> T.ifStill(asked: Int): T { if (asked != life) throw CancellationException("Everything was deleted"); return this }
+    private fun <T> T.ifStill(asked: Int): T { if (asked != life) throw CancellationException("Another shop, or none"); return this }
 
     private fun answered(job: JobInSnapshot) = state.update { it.copy(answers = it.answers + (job.id to job)) }
-    private fun counted(inOutbox: Int) = (inOutbox + session.waiting().size).let { n -> state.update { it.copy(waiting = n, phone = it.phone.copy(waiting = n)) } }
+    private fun counted(inOutbox: Int) {
+        val all = session.waiting()
+        val here = session.last()?.shopId
+        val n = inOutbox + all.size
+        state.update { it.copy(waiting = n, unsent = inOutbox + all.count { e -> e.shopId != null && e.shopId == here }, phone = it.phone.copy(waiting = n), mine = session.mine()) }
+    }
     private fun later(ms: Long, run: suspend () -> Unit) { retry?.cancel(); retry = scope.launch { delay(ms); retry = null; run() } }
 
     /** The app is on the screen, or the network came back. */
@@ -144,60 +169,94 @@ class Line(
         online = value
         state.update { it.copy(phone = it.phone.copy(offline = !value)) }
         scope.launch {
-            outbox?.setOnline(value)
+            if (state.value.link != Link.Ended) outbox?.setOnline(value)
             if (value && addresses != null && (live == null || state.value.link == Link.Lost)) { failures = 0; if (live == null) start() else live?.open() }
         }
     }
 
-    /** The shop, from the disk or a new one, with its line. Used by the open app and by the work in the background. */
-    private suspend fun ensureShop(join: String? = null): Outbox = opening.withLock {
-        outbox?.takeIf { join == null }?.let { return it }
-        val at = checkNotNull(addresses)
-        val kept = if (join == null) session.shop() else null
-        val client = Backend(at, http, scope, kept?.let { DoorRequest(CONTRACT_VERSION, it.shopId, it.guestCredential) }, onError)
+    /**
+     * The shop, from the disk or a new one, with its line. Used by the open app and by the work in the background.
+     * Null = the last shop is over and still has entries that were never sent. Only the person may let them go.
+     */
+    private suspend fun ensureShop(join: String? = null, sendLoose: Boolean = true): Outbox? {
         val asked = life
-        val open = (kept ?: if (join == null) client.openGuestShop() else client.joinShop(join)).ifStill(asked)
-        check(session.keepShop(open)) { "The phone is full" }
-        close()
-        api = client
-        shop = open
-        val store = stores(open.shopId)
-        store.endOthers(ENDED)
-        val line = Outbox(Delivery(open.shopId, client::addJob, client::readJob), store, scope, online, disk, onChange = { n, answer ->
-            counted(n)
-            answer?.let(::answered)
-            scope.launch { refused() }
-        }, onError = onError)
-        outbox = line
-        state.update { it.copy(shop = true, page = null, answers = emptyMap()) }
-        counted(line.count())
-        refused()
-        line
+        return opening.withLock {
+            Unit.ifStill(asked)
+            outbox?.takeIf { join == null }?.let { return it }
+            val at = checkNotNull(addresses)
+            val old = session.last()
+            val kept = if (join == null) session.shop() else null
+            if (join == null && old != null && kept == null) {
+                val left = withContext(disk) { stores(old.shopId).count() } + session.waiting().count { it.shopId == old.shopId }
+                Unit.ifStill(asked)
+                if (left > 0) {
+                    counted(left - session.waiting().count { it.shopId == old.shopId })
+                    state.update { it.copy(link = Link.Ended) }
+                    return null
+                }
+            }
+            val client = Backend(at, http, scope, kept?.let { DoorRequest(CONTRACT_VERSION, it.shopId, it.guestCredential) }, onError)
+            val open = kept ?: if (join == null) client.openGuestShop() else client.joinShop(join)
+            if (asked != life) {
+                // The person went on while the answer was on its way. This phone does not keep the shop, so nobody needs its key.
+                if (kept == null) scope.launch { try { client.endGuestSession() } catch (e: CancellationException) { throw e } catch (e: Exception) { onError(e) } }
+                Unit.ifStill(asked)
+            }
+            if (kept == null) session.forgetShop()
+            check(session.keepShop(open)) { "The phone is full" }
+            if (join != null) session.decideLoose(open.shopId, sendLoose)
+            closeLine()
+            api = client
+            shop = open
+            val store = stores(open.shopId)
+            val line = Outbox(Delivery(open.shopId, client::addJob, client::readJob), store, scope, online, disk, onChange = { n, answer ->
+                counted(n)
+                answer?.let(::answered)
+                scope.launch { refused() }
+            }, onError = onError)
+            outbox = line
+            state.update { it.copy(shop = true, page = null, answers = emptyMap()) }
+            withContext(disk) { store.forgetOthers() }
+            Unit.ifStill(asked)
+            counted(line.count())
+            Unit.ifStill(asked)
+            refused()
+            line
+        }
     }
 
     private suspend fun refused() {
-        val all = outbox?.failed().orEmpty()
-        if (outbox == null) return
+        val from = outbox ?: return
+        val all = from.failed()
+        if (from !== outbox) return
         val failed = all.mapNotNull { f -> runCatching { Contract.json.parseToJsonElement(f.body).jsonObject.getValue("id").jsonPrimitive.content }.getOrNull()?.let { it to f.reason } }.toMap()
         state.update { it.copy(failed = failed) }
     }
 
-    /** Entries that were written before there was a shop. The same number goes with them. */
+    /**
+     * Entries that wait beside the line go into it, with the number they always had. One that was written before there was a shop goes
+     * by itself only into the shop that this phone opened for it. For the shop of somebody else decideLoose asked the person before.
+     */
     private suspend fun moveWaiting(line: Outbox) {
         val asked = life
+        val here = checkNotNull(shop).shopId
         for (entry in session.waiting()) {
-            line.keep(bodyOf(entry, shop!!.shopId, session.deviceId))
+            if (entry.shopId != null && entry.shopId != here) continue
+            line.keep(bodyOf(entry, here, session.deviceId))
             Unit.ifStill(asked)
+            session.remember(entry.copy(shopId = here))
             session.sent(entry.id)
             counted(line.count())
+            Unit.ifStill(asked)
         }
         line.drain()
     }
 
-    private suspend fun start(join: String? = null) {
+    private suspend fun start(join: String? = null, sendLoose: Boolean = true) {
+        val asked = life
         state.update { it.copy(link = Link.Opening) }
         try {
-            val line = ensureShop(join)
+            val line = ensureShop(join, sendLoose) ?: return
             failures = 0
             open()
             moveWaiting(line)
@@ -205,8 +264,14 @@ class Line(
             throw e
         } catch (e: Exception) {
             onError(e)
+            Unit.ifStill(asked)
+            if (join != null) {
+                // The shop of before is still there and goes on.
+                state.update { it.copy(link = if (live != null) Link.Opening else Link.Lost) }
+                if (live != null) open()
+                throw e
+            }
             state.update { it.copy(link = Link.Lost) }
-            if (join != null) throw e
             later(minOf(30_000L, 1000L shl minOf(failures++, 5))) { start() }
         }
     }
@@ -218,16 +283,19 @@ class Line(
         scope.launch { try { api?.wake() } catch (e: CancellationException) { throw e } catch (_: Exception) { /* onError heard it. The door asks for the machine too. */ } }
     }
 
-    private suspend fun door(): DoorAnswer = try {
-        api!!.door()
-    } catch (e: Refusal) {
-        if (e.status in setOf(401, 403, 404, 410)) { live?.close(); state.update { it.copy(link = Link.Ended) } } else state.update { it.copy(link = Link.Lost) }
-        throw e
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: Exception) {
-        state.update { it.copy(link = Link.Lost) }
-        throw e
+    private suspend fun door(): DoorAnswer {
+        val asked = life
+        try {
+            return checkNotNull(api).door()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Unit.ifStill(asked)
+            val over = e is Refusal && e.status in setOf(401, 403, 404, 410)
+            state.update { it.copy(link = if (over) Link.Ended else Link.Lost) }
+            if (over) { live?.close(); outbox?.setOnline(false) }
+            throw e
+        }
     }
 
     private fun onDoor(answer: DoorAnswer) {
@@ -251,11 +319,12 @@ class Line(
     }
 
     /** First on this phone, then to the shop. So a phone that dies now has lost nothing. False = the phone is full. */
-    fun post(entry: Mine): Boolean {
+    fun post(new: Mine): Boolean {
+        val entry = new.copy(shopId = session.shop()?.shopId?.takeIf { state.value.link != Link.Ended })
         session.remember(entry)
         val kept = session.wait(entry)
-        state.update { it.copy(mine = session.mine(), waiting = it.waiting + 1, phone = it.phone.copy(waiting = it.waiting + 1)) }
-        if (kept && addresses != null) scope.launch { outbox?.let { quietly { moveWaiting(it) } } ?: start() }
+        state.update { it.copy(mine = session.mine(), waiting = it.waiting + 1, unsent = it.unsent + if (entry.shopId != null) 1 else 0, phone = it.phone.copy(waiting = it.waiting + 1)) }
+        if (kept && addresses != null && state.value.link != Link.Ended) scope.launch { outbox?.let { quietly { moveWaiting(it) } } ?: start() }
         return kept
     }
 
@@ -265,15 +334,25 @@ class Line(
     suspend fun sendWaiting(): Boolean {
         if (addresses == null) return true
         if (session.waiting().isEmpty() && session.shop() == null) return true
-        val line = ensureShop()
+        val line = ensureShop() ?: return true // It waits for the person, not for the network.
         moveWaiting(line)
         line.setOnline(true)
         return line.count() == 0 && session.waiting().isEmpty()
     }
 
-    suspend fun join(invitation: String) { failures = 0; start(invitation) }
+    /** How many entries have no shop yet. They go to a joined shop only when the person says so. */
+    val loose get() = session.waiting().count { it.shopId == null }
+
+    /** Goes to the shop of an invitation. The unsent entries of the shop of before go away, so the app must have said how many (Now.unsent). */
+    suspend fun join(invitation: String, sendLoose: Boolean) {
+        life++ // An older join, or the opening of a shop, that is still on its way does not count any more.
+        failures = 0
+        retry?.cancel()
+        start(invitation, sendLoose)
+    }
+
     suspend fun read(jobId: String) { val asked = life; answered(checkNotNull(api).readJob(jobId).ifStill(asked)) }
-    suspend fun find(query: String): List<RecordRow> { ensureShop(); return api!!.findRecords(form.id, query) }
+    suspend fun find(query: String): List<RecordRow> { checkNotNull(ensureShop()) { "The shop is over" }; return api!!.findRecords(form.id, query) }
     suspend fun previewUndo(jobId: String): UndoPreview = checkNotNull(api).previewUndo(jobId, state.value.page?.headRev ?: 0)
 
     private fun remember(entry: Mine) { session.remember(entry); state.update { it.copy(mine = session.mine()) } }
@@ -282,7 +361,7 @@ class Line(
     suspend fun undo(preview: UndoPreview): String {
         val id = newId()
         val asked = life
-        remember(Mine(id, JobKind.Undo, form.id, form.version))
+        remember(Mine(id, JobKind.Undo, form.id, form.version, shopId = shop?.shopId))
         answered(api!!.requestUndo(id, preview.previewId).ifStill(asked))
         return id
     }
@@ -298,23 +377,39 @@ class Line(
         return id
     }
 
-    /** Starts again after "busy", "closed" or the end of the shop. */
+    /** Starts again after "busy", "closed" or the end of the shop. An ended shop takes its unsent entries with it, so the app asks first. */
     fun again() {
         failures = 0
-        if (state.value.link == Link.Ended) { session.forgetShop(); close(); state.update { it.copy(page = null, answers = emptyMap()) }; scope.launch { start() } } else open()
+        if (state.value.link != Link.Ended) return open()
+        life++
+        scope.launch { forgetShop(); start() }
+    }
+
+    private suspend fun forgetShop() {
+        val old = session.last()
+        outbox?.closeForGood()
+        closeLine()
+        session.forgetShop()
+        state.value = Now(Link.Resting, waiting = session.waiting().size, phone = Phone(offline = !online, waiting = session.waiting().size), mine = session.mine())
+        if (old != null) withContext(disk) { stores(old.shopId).forget() }
     }
 
     /** Ends the shop at the database first. Only when it said yes is everything on this phone taken away. */
-    suspend fun deleteAccount(forget: () -> Unit) {
-        if (session.shop() != null) { ensureShop(); api!!.endGuestSession() }
+    suspend fun deleteAccount(forget: suspend () -> Unit) {
+        life++ // A join or an opening that is still on its way brings nothing back.
+        val at = session.shop()
+        if (at != null && addresses != null) (api ?: Backend(addresses, http, scope, DoorRequest(CONTRACT_VERSION, at.shopId, at.guestCredential), onError)).endGuestSession()
         life++
         outbox?.closeForGood()
-        close()
+        closeLine()
+        session.clear()
         forget()
-        state.value = Now(if (addresses == null) Link.Off else Link.Resting)
+        state.value = Now(if (addresses == null) Link.Off else Link.Resting, phone = Phone(offline = !online))
     }
 
-    fun close() {
+    fun close() { life++; closeLine() }
+
+    private fun closeLine() {
         retry?.cancel()
         api?.stopWakes()
         live?.close()

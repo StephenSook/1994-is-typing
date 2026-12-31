@@ -4,6 +4,8 @@ import java.time.Instant
 import java.util.UUID
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -35,15 +37,17 @@ class LineTest {
     /** The one request that waits until the test lets it go. */
     private var held: String? = null
     private var hold: CompletableDeferred<Unit>? = null
+    /** The one request that takes a moment. */
+    private var slow: String? = null
 
     private fun TestScope.line(at: Addresses? = Addresses("https://db.example.org", "k", "https://gate.example.org")) = Line(
-        at, session(), form, backgroundScope, { _, url, _, body -> url.substringAfterLast('/').let { asked += it to body; if (it == held) hold?.await(); answers[it]?.invoke(body) ?: throw OFFLINE } },
-        { url, p, ears -> FakeWire(url, p, ears).also { wires += it } }, { lines.getOrPut(it) { MemoryLines() } }, { start + currentTime + skip }, { UUID.randomUUID().toString() }, disk = StandardTestDispatcher(testScheduler), onError = { errors += it },
+        at, session(), form, backgroundScope, { _, url, _, body -> url.substringAfterLast('/').let { asked += it to body; if (it == held) hold?.await(); if (it == slow) delay(50); answers[it]?.invoke(body) ?: throw OFFLINE } },
+        { url, p, ears -> FakeWire(url, p, ears).also { wires += it } }, { id -> lines.getOrPut(id) { MemoryLines { lines.filterKeys { it != id }.values.forEach(MemoryLines::wipe) } } }, { start + currentTime + skip }, { UUID.randomUUID().toString() }, disk = StandardTestDispatcher(testScheduler), onError = { errors += it },
     )
     private fun TestScope.session() = Session(keep, { start + currentTime + skip }) { Recorded.add.deviceId }
     private fun entry(id: String = Recorded.add.id) = Mine(id, JobKind.Add, form.id, form.version, mapOf("name" to "Maria"), mapOf("name" to "MARIA"))
-    private fun server() {
-        answers["open_guest_shop"] = { Reply(200, Recorded.value("requests/guest-shop").toString()) }
+    private fun server(opens: GuestShop = guest) {
+        answers["open_guest_shop"] = { Reply(200, Contract.GUEST.write(opens).toString()) }
         answers["door"] = { Reply(200, Contract.DOOR.write(Contract.DOOR.read(Recorded.value("requests/door-answer-aws")).copy(endsAt = guest.endsAt)).toString()) }
         answers["wake"] = { Reply(200, """{"state":"on"}""") }
         answers["add_job"] = { body ->
@@ -129,22 +133,167 @@ class LineTest {
         assertFalse(line.post(entry()))
     }
 
-    @Test fun `an ended shop says so and never says saved`() = runTest {
+    @Test fun `an ended shop says so, takes nothing with it to the next one and never says saved`() = runTest {
         server()
         answers["door"] = { Reply(410, "{}") }
+        answers["add_job"] = { Reply(503, "{}") }
         val line = line()
         line.post(entry())
         runCurrent()
         assertEquals(Link.Ended, line.news.value.link)
+        assertEquals(1, line.news.value.unsent)
         assertEquals(Say.Dropped, line.news.value.said(entry().id).status.say)
         assertTrue(line.news.value.said(entry().id).ended)
         advanceTimeBy(60_000); runCurrent()
-        val doors = asked.count { it.first == "door" }
-        assertEquals("it does not knock for ever", 1, doors)
-        server()
+        assertEquals("it does not knock for ever", 1, asked.count { it.first == "door" })
+        server(shopB)
+        asked.clear()
         line.again(); runCurrent()
-        assertEquals(2, asked.count { it.first == "open_guest_shop" })
+        assertEquals(1, asked.count { it.first == "open_guest_shop" })
+        assertTrue("an entry of shop A never goes to shop B", sentIds().isEmpty())
+        assertNothingOfA()
+        assertEquals(0, line.news.value.waiting)
     }
+
+    /** Shop B, as the server gives it for an invitation or as the next guest shop. */
+    private val shopB = guest.copy(shopId = UUID.randomUUID().toString(), guestCredential = "b".repeat(guest.guestCredential.length))
+    private fun assertNothingOfA() {
+        lines[guest.shopId]?.let { assertEquals(listOf(0, 0), listOf(it.count(), it.failed().size)) }
+        assertFalse("${keep.all}", keep.all.values.any { "MARIA" in it || guest.shopId in it })
+    }
+
+    @Test fun `a shop that ran out while the app was closed waits for the person when it has unsent entries`() = runTest {
+        server()
+        answers["add_job"] = { Reply(503, "{}") }
+        val first = line()
+        first.post(entry()); runCurrent()
+        first.close()
+        skip = 7_200_000
+        server(shopB); asked.clear()
+        val second = line()
+        assertTrue("the background has nothing to do for the person", second.sendWaiting())
+        second.look(); runCurrent()
+        assertTrue(asked.isEmpty())
+        assertEquals(Link.Ended, second.news.value.link)
+        assertEquals(1, second.news.value.unsent)
+        assertEquals(1, second.news.value.waiting)
+        second.again(); runCurrent()
+        assertTrue(sentIds().isEmpty())
+        assertNothingOfA()
+    }
+
+    @Test fun `entries of shop A never go to a joined shop B`() = runTest {
+        server()
+        answers["add_job"] = { Reply(503, "{}") }
+        val line = line()
+        line.post(entry()); runCurrent()
+        assertEquals(1, line.news.value.unsent)
+        assertEquals("it has a shop, so it is no loose one", 0, line.loose)
+        server(); joinB(); asked.clear()
+        line.join(token, sendLoose = true); runCurrent()
+        advanceTimeBy(120_000); runCurrent()
+        assertTrue(sentIds().isEmpty())
+        assertNothingOfA()
+        assertEquals(shopB.shopId, session().shop()?.shopId)
+        assertEquals(0, line.news.value.waiting)
+    }
+
+    @Test fun `an entry without a shop goes to a joined one only with a yes`() = runTest {
+        for (yes in listOf(true, false)) {
+            keep.clear(); lines.clear(); answers.clear()
+            val line = line()
+            line.post(entry()); runCurrent()
+            assertEquals(1, line.loose)
+            server(); joinB(); asked.clear()
+            line.join(token, sendLoose = yes); runCurrent()
+            assertEquals(if (yes) listOf(entry().id) else emptyList<String>(), sentIds())
+            if (yes) assertTrue(asked.first { it.first == "add_job" }.second!!.contains(shopB.shopId))
+            assertEquals(0, line.news.value.waiting)
+            assertTrue(session().waiting().isEmpty())
+            line.close()
+        }
+    }
+
+    @Test fun `delete during a slow join leaves no key, no shop and no entry`() = runTest {
+        for (before in listOf(true, false)) {
+            keep.clear(); lines.clear(); answers.clear(); asked.clear()
+            if (before) server()
+            val line = line()
+            line.post(entry()); runCurrent()
+            server(); joinB()
+            answers["end_guest_session"] = { Reply(200, "null") }
+            hold = CompletableDeferred(); held = "join_guest_shop"
+            val join = launch { quietly { line.join(token, sendLoose = true) } }
+            runCurrent()
+            line.deleteAccount { keep.clear(); lines.values.forEach { it.wipe() } }
+            hold!!.complete(Unit); join.join(); runCurrent()
+            advanceTimeBy(120_000); runCurrent()
+            assertTrue("$before ${keep.all}", keep.all.isEmpty())
+            assertTrue(lines.values.all { it.count() == 0 } && shopB.shopId !in lines)
+            line.news.value.let { assertTrue(!it.shop && it.mine.isEmpty() && it.waiting == 0 && it.link == Link.Resting) }
+            assertTrue("the key that nobody needs is given back", asked.any { it.first == "end_guest_session" && shopB.guestCredential in it.second!! })
+            line.close(); held = null; hold = null
+        }
+    }
+
+    @Test fun `a join that answers while the delete is still asked for brings nothing back`() = runTest {
+        server(); joinB()
+        answers["end_guest_session"] = { hold!!.complete(Unit); Reply(200, "null") }
+        val line = line()
+        line.look(); runCurrent()
+        hold = CompletableDeferred(); held = "join_guest_shop"; slow = "end_guest_session"
+        val join = launch { quietly { line.join(token, sendLoose = true) } }
+        runCurrent()
+        val delete = launch { line.deleteAccount { keep.clear() } }
+        runCurrent()
+        hold!!.complete(Unit); runCurrent()
+        assertTrue("not even for a moment", shopB.shopId !in keep.all.toString() && shopB.shopId !in lines)
+        delete.join(); join.join(); runCurrent()
+        assertTrue(keep.all.isEmpty())
+    }
+
+    @Test fun `an entry marked for another shop stays where it is`() = runTest {
+        server()
+        session().wait(entry().copy(shopId = shopB.shopId))
+        val line = line()
+        line.look(); runCurrent()
+        assertFalse(line.sendWaiting())
+        assertTrue(sentIds().isEmpty())
+    }
+
+    @Test fun `two joins at once end with one shop`() = runTest {
+        server(); joinB()
+        val shopC = shopB.copy(shopId = UUID.randomUUID().toString())
+        val line = line()
+        hold = CompletableDeferred(); held = "join_guest_shop"
+        val one = launch { quietly { line.join(token, sendLoose = true) } }
+        runCurrent()
+        val two = launch { quietly { line.join("c".repeat(24), sendLoose = true) } }
+        runCurrent()
+        answers["join_guest_shop"] = { body -> Reply(200, Contract.GUEST.write(if ("ccc" in body!!) shopC else shopB).toString()) }
+        hold!!.complete(Unit); one.join(); two.join(); runCurrent()
+        assertEquals("the last one asked for", shopC.shopId, session().shop()?.shopId)
+        assertEquals(1, wires.size)
+        line.post(entry()); runCurrent()
+        assertTrue(asked.last { it.first == "add_job" }.second!!.contains(shopC.shopId))
+        assertEquals(setOf(shopC.shopId), lines.keys)
+    }
+
+    @Test fun `a join that is refused keeps the shop of before`() = runTest {
+        server()
+        val line = line()
+        line.look(); runCurrent()
+        answers["join_guest_shop"] = { Reply(410, "{}") }
+        assertTrue(runCatching { line.join(token, sendLoose = true) }.isFailure)
+        line.post(entry()); runCurrent()
+        assertTrue(asked.last { it.first == "add_job" }.second!!.contains(guest.shopId))
+        assertEquals(Link.Opening, line.news.value.link)
+    }
+
+    private val token = "t".repeat(24)
+    /** A join that another one overtook ends with an exception that nobody waits for. */
+    private suspend fun quietly(run: suspend () -> Unit) { try { run() } catch (_: Exception) { } }
+    private fun joinB() { answers["join_guest_shop"] = { Reply(200, Contract.GUEST.write(shopB).toString()) } }
 
     @Test fun `no free computer is said and asked again later`() = runTest {
         server()
@@ -201,12 +350,11 @@ class LineTest {
     }
 
     @Test fun `joining takes the other shop and its line`() = runTest {
-        server()
-        answers["join_guest_shop"] = { Reply(200, Recorded.value("requests/guest-shop").toString()) }
+        server(); joinB()
         val line = line()
-        line.join("t".repeat(24)); runCurrent()
+        line.join(token, sendLoose = true); runCurrent()
         assertTrue(line.news.value.shop)
-        assertEquals("""{"invitation":"${"t".repeat(24)}"}""", asked.first().second)
+        assertEquals("""{"invitation":"$token"}""", asked.first().second)
         assertTrue(asked.none { it.first == "open_guest_shop" })
     }
 
