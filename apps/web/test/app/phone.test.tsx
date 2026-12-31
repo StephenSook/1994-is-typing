@@ -1,0 +1,190 @@
+import { screen as page, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { expect, it, vi } from 'vitest';
+import { statusOf } from '../../src/app/usePhone';
+import { customer, sccv } from '../../src/app/programs/sccv';
+import { box, job, receiptFor, screen } from '../../src/draft-assets/recorded';
+import { fourChecks } from '../../src/phone/view/checks';
+import { replaceAt, twinOf } from '../../src/phone/view/letters';
+import { loadWords } from '../../src/words';
+import { plain } from '../look/see';
+import { ID, maria, mine, openPage } from './open-page';
+
+const user = userEvent.setup();
+const answer = () => within(document.querySelector<HTMLElement>('.ph-foot')!);
+const says = (words: string) => page.getByText(words, { normalizer: plain });
+const field = (name: string) => page.getByRole('textbox', { name });
+/** Opens an entry of this phone from its own list. */
+const openLast = () => user.click(document.querySelector<HTMLElement>('.last button')!);
+
+it('has one field for each first box, with its own label, and one Save', async () => {
+  await openPage();
+  for (const label of ['Name', 'Address', 'City', 'Phone']) expect(field(label)).toHold('');
+  expect(page.getAllByRole('button', { name: 'Save' })).toHaveLength(1);
+});
+
+it('the whole form works by keyboard only', async () => {
+  const { line } = await openPage();
+  field('Name').focus();
+  for (const text of ['Ann', '1 Way', 'Recife', '00815550103']) await user.keyboard(`${text}{Enter}`);
+  expect(line.send).toHaveBeenCalledTimes(1);
+  expect(line.send.mock.calls[0]![0]).toMatchObject({ kind: 'add', values: { name: 'Ann', address: '1 Way' }, send: { name: 'ANN', address: '1 WAY', city: 'RECIFE', phone: '00815550103' } });
+  expect(document.activeElement?.className).toBe('ph-foot');
+});
+
+it('capitals_shown_before_save', async () => {
+  await openPage();
+  expect(page.queryByText('1994 only has capitals.', { normalizer: plain })).toBeNull();
+  await user.type(field('Name'), 'Ann');
+  expect(says('1994 only has capitals.')).toBeSeen();
+  expect(field('Name')).toHold('Ann');
+});
+
+it('the old pattern is shown before Save', async () => {
+  await openPage();
+  await user.type(field('Phone'), '00195550101');
+  expect(field('Phone')).toBeExplained('1994 writes (0019)555-0101');
+});
+
+it('letter_that_cannot_fit_is_shown', async () => {
+  const { line } = await openPage();
+  await user.type(field('Name'), 'Mari\u0142a');
+  expect(says('1994 has no letter \u0142')).toBeSeen();
+  expect(field('Name').getAttribute('aria-invalid')).toBe('true');
+  await user.click(page.getByRole('button', { name: 'Save' }));
+  expect(line.send).not.toHaveBeenCalled();
+  expect(field('Name')).toHaveKeyboard();
+  await user.click(page.getByRole('button', { name: (n) => plain(n) === 'Use l' }));
+  expect(field('Name')).toHold('Marila');
+});
+
+it('offers a twin only for a letter that has one, and never changes text by itself', () => {
+  expect(twinOf('\u00e3')).toBe('a');
+  expect(twinOf('\u0416')).toBeUndefined();
+  expect(replaceAt('a\ud83d\ude00b', 1, '')).toBe('ab');
+});
+
+it('an empty box is not called a mistake before a tap on Save', async () => {
+  const { line } = await openPage();
+  expect(page.queryByText(/first\.$/)).toBeNull();
+  await user.click(page.getByRole('button', { name: 'Save' }));
+  expect(line.send).not.toHaveBeenCalled();
+  expect(field('Name').getAttribute('aria-invalid')).toBe('true');
+  expect(field('Name')).toHaveKeyboard();
+});
+
+it('shows the box that is being typed: old letters first, then what is still to come', async () => {
+  const { container, hear } = await openPage({ entries: [mine(maria, { sample: true })] });
+  await hear(job(ID, 'waiting'), job(ID, 'typing'), box(ID, 'name', 'started'), screen('name-key-10'));
+  const row = container.querySelector('[data-phase="started"]')!;
+  expect(row).toRead('Name');
+  expect(row).toRead('SAMPLE, MA');
+  expect(row.querySelector('.row-rest')).toRead(/^ria$/);
+  expect(container.querySelectorAll('[data-phase="started"]')).toHaveLength(1);
+  expect(answer().getByRole('status')).toRead('1994 is typing');
+  expect(page.getByText('Example')).toBeSeen();
+});
+
+it('the marked example never blocks the visitor', async () => {
+  const { hear } = await openPage({ entries: [mine(maria, { sample: true })] });
+  await hear(job(ID, 'typing'), box(ID, 'name', 'started'), screen('name-key-10'));
+  await user.click(page.getByRole('button', { name: 'Your turn' }));
+  expect(field('Name')).toHold('');
+});
+
+it('the example does not come into the form of a person who already writes', async () => {
+  const { hear } = await openPage({ entries: [mine(maria, { sample: true })] });
+  await user.type(field('Name'), 'Ann');
+  await hear(job(ID, 'typing'), box(ID, 'name', 'started'), screen('name-key-10'));
+  expect(field('Name')).toHold('Ann');
+});
+
+it('Saved is said only for a saved entry with a receipt', async () => {
+  const { hear, store } = await openPage({ entries: [mine()] });
+  const words = await loadWords('en');
+  const said = () => statusOf(store.get(), ID, words, sccv);
+  for (const state of ['waiting', 'typing', 'checking'] as const) {
+    await hear(job(ID, state));
+    expect(`${said().title} ${said().more}`, state).not.toMatch(/saved|found in the shop/i);
+  }
+  await hear(job(ID, 'saved', { receipt: receiptFor(ID, mine().send) }));
+  expect(said()).toMatchObject({ key: 'saved', title: 'Saved' });
+});
+
+it('Saved shows one new row, and the four checks behind one tap', async () => {
+  const { hear } = await openPage({ entries: [mine()] });
+  await openLast();
+  await hear(job(ID, 'typing'), job(ID, 'saved', { receipt: receiptFor(ID, mine().send) }));
+  expect(answer().getByRole('status')).toRead("SavedFound in the shop's file. 1 new row. 22 old rows the same.");
+  expect(answer().getByText('Still there after reopening').closest('[hidden]')).not.toBeNull();
+  await user.click(page.getByRole('button', { name: 'See the 4 checks' }));
+  for (const line of ['Screen matches (5/5)', 'File matches (5/5)', 'Row count matches', 'Still there after reopening']) expect(answer().getByText(line)).toBeSeen();
+});
+
+it('the four checks come from the receipt, so a lost letter or a lost row shows', async () => {
+  const { t } = await loadWords('en');
+  const whole = receiptFor(ID, mine().send);
+  expect(fourChecks(whole, t).every((c) => c.ok)).toBe(true);
+  const lost = { ...whole, rowsAfter: whole.rowsBefore, fields: whole.fields.map((f) => (f.key === 'name' ? { ...f, shown: 'SAMPLE, MARI', found: 'SAMPLE, MARI' } : f)) };
+  expect(fourChecks(lost, t).map((c) => c.ok)).toEqual([false, false, false, true]);
+  const hides = { ...whole, fields: whole.fields.map(({ shown, ...f }) => (f.key === 'name' ? { ...f, notSeenOnScreen: true } : { ...f, shown })) };
+  expect(fourChecks(hides, t)[0]).toMatchObject({ ok: true, words: expect.stringContaining('4/4') as string });
+});
+
+it('old_refusal_stays_in_its_language', async () => {
+  const { hear } = await openPage({ entries: [mine()] });
+  await openLast();
+  await hear(job(ID, 'typing'), job(ID, 'refused', { reason: 'CODIGO JA CADASTRADO' }));
+  expect(page.getByText('CODIGO JA CADASTRADO').closest('[lang]')?.getAttribute('lang')).toBe('pt');
+  await user.click(page.getByRole('button', { name: 'Change it' }));
+  expect(field('Name')).toHold('Sample, Maria');
+});
+
+it('a new try after a refusal has a new number, and what the person saw changes nothing', async () => {
+  const { hear, line, session } = await openPage({ entries: [mine()] });
+  await openLast();
+  await hear(job(ID, 'typing'), job(ID, 'unsure', { reason: 'strange_screen' }));
+  await user.click(page.getByRole('button', { name: 'It is not there' }));
+  expect(session.mine()[0]).toMatchObject({ id: ID, noted: 'missing' });
+  expect(line.send).not.toHaveBeenCalled();
+  await user.click(page.getByRole('button', { name: 'Try again' }));
+  expect(line.send).toHaveBeenCalledTimes(1);
+  expect((line.send.mock.calls[0]![0] as { id: string }).id).not.toBe(ID);
+});
+
+it('offline says how many entries are only on this phone', async () => {
+  const { store } = await openPage();
+  await user.type(field('Name'), 'Ann');
+  store.set({ phone: { ...store.get().phone, offline: true } });
+  await user.click(page.getByRole('button', { name: 'Save' }));
+  expect(answer().getByRole('status')).toRead('1 waiting on this phone');
+  expect(document.body.textContent).not.toMatch(/saved/i);
+});
+
+it('without an address of an old computer the page says so, keeps the entry and sends nothing', async () => {
+  const { line, session } = await openPage({ now: { link: 'off', shop: false }, on: false });
+  expect(document.querySelector('.old-none, .wake, .old')).toRead(/not connected/i);
+  await user.type(field('Name'), 'Ann');
+  await user.click(page.getByRole('button', { name: 'Save' }));
+  expect(session.waiting()).toMatchObject([{ values: { name: 'Ann' } }]);
+  expect(line.send).not.toHaveBeenCalled();
+  expect(answer().getByRole('status')).toRead('1 waiting on this phone');
+});
+
+it('of an old record only the changed boxes go out', async () => {
+  const row = { rev: 1, formId: customer.id, key: '923', rowVersion: 1, hash: 'a'.repeat(64), copy: 'a'.repeat(64), values: { name: 'SAMPLE, ANN', address: '1 WAY' } };
+  const { line } = await openPage({ line: { find: vi.fn(async () => [row]) } });
+  await user.click(page.getByRole('button', { name: 'More' }));
+  await user.click(page.getByRole('button', { name: 'Find a record' }));
+  await user.keyboard('ann{Enter}');
+  await user.click(await page.findByRole('button', { name: /SAMPLE, ANN/ }));
+  expect(page.getByRole('heading', { name: 'Change a record' })).toHaveKeyboard();
+  await user.click(page.getByRole('button', { name: 'Save' }));
+  expect(line.send).not.toHaveBeenCalled();
+  expect(page.getByText('Nothing is changed yet.')).toBeSeen();
+  await user.clear(field('Address'));
+  await user.type(field('Address'), '2 Way');
+  await user.click(page.getByRole('button', { name: 'Save' }));
+  expect(line.send.mock.calls[0]![0]).toMatchObject({ kind: 'edit', send: { address: '2 WAY' }, row: { key: '923', rowVersion: 1 } });
+  expect(Object.keys((line.send.mock.calls[0]![0] as { send: object }).send)).toEqual(['address']);
+});

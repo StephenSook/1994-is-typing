@@ -1,0 +1,38 @@
+// Opens the real page for a test. The test speaks as the machine, through the contract and the real store.
+import { act, render } from '@testing-library/react';
+import { vi, type Mock } from 'vitest';
+import '../look/see';
+import { App } from '../../src/app/App';
+import { atRest, openNow, type Line, type Now } from '../../src/app/now';
+import { machine, screen, snapshot } from '../../src/draft-assets/recorded';
+import { openSession, type Mine } from '../../src/session';
+import { loadWords } from '../../src/words';
+
+export const ID = '5fa9664a-42b8-4e89-b572-3596e1c9cede';
+export const maria = { name: 'Sample, Maria', address: '12 Rua do Exemplo', city: 'Campinas', phone: '00195550101', tax: '11122233344000' };
+export const mine = (values: Record<string, string> = maria, more: Partial<Mine> = {}): Mine => ({
+  id: ID, kind: 'add', formId: 'customer', formVersion: 1, values, send: Object.fromEntries(Object.entries(values).map(([k, v]) => [k, v.toUpperCase()])), ...more,
+});
+
+// The letters of the old screen are a picture that only a browser can read. The tests of look/crt look at those.
+vi.stubGlobal('fetch', () => new Promise(() => undefined));
+
+const none = ['send', 'cut', 'takeKeyboard', 'giveKeyboard', 'press', 'find', 'previewUndo', 'undo', 'restore', 'keepMine', 'look', 'read', 'again', 'close'] as const;
+
+export async function openPage({ now = {}, entries = [], on = true, line: own = {} }: { now?: Partial<Now>; entries?: Mine[]; on?: boolean; line?: Partial<Line> } = {}) {
+  const kept = new Map<string, string>();
+  const session = openSession(() => ({ getItem: (n) => kept.get(n) ?? null, setItem: (n, v) => void kept.set(n, v), removeItem: (n) => void kept.delete(n) }), Date.now, () => ID);
+  // Without an entry of its own the page would send its example. A test that wants that one asks for it.
+  session.keepSample(entries.find((e) => e.sample)?.id ?? 'none');
+  for (const entry of entries) session.remember(entry);
+  const store = openNow({ ...atRest(true, session.mine(), 0), shop: true, link: 'opening', ...now });
+  const line = { ...Object.fromEntries(none.map((name) => [name, vi.fn(async () => undefined)])), ...own } as unknown as Record<(typeof none)[number], Mock>;
+  const say = machine(store);
+  const words = await loadWords('en');
+  const hear = (...events: Parameters<typeof say>) => act(async () => say(...events));
+  const view = await act(async () => render(<App session={session} store={store} connect={async () => line as unknown as Line} words={words} />));
+  // The desk is loaded after the phone.
+  await vi.waitFor(() => { if (!view.container.querySelector('.bar button')) throw Error('The desk is still loading'); }, { timeout: 5000 });
+  if (on) await hear(snapshot(), screen('main-menu'));
+  return { ...view, session, store, line, hear };
+}

@@ -6,7 +6,7 @@ const box = (): Store & { all: Map<string, string> } => {
   return { all, getItem: (n) => all.get(n) ?? null, setItem: (n, v) => void all.set(n, v), removeItem: (n) => void all.delete(n) };
 };
 const shop = { shopId: '5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e01', guestCredential: 'x'.repeat(24), endsAt: '2027-01-05T18:00:00Z' };
-const entry = (id: string): Mine => ({ id, kind: 'add', formId: 'customer', formVersion: 1, values: { name: 'A' } });
+const entry = (id: string): Mine => ({ id, kind: 'add', formId: 'customer', formVersion: 1, values: { name: 'a' }, send: { name: 'A' } });
 
 it('without all three addresses there is no old computer', () => {
   const env = { VITE_BACKEND_URL: 'https://a.example/', VITE_BACKEND_KEY: 'k', VITE_GATE_URL: '/gate' };
