@@ -155,6 +155,8 @@ import Testing
     two.instead["add_job"] = { _ in throw URLError(.timedOut) }
     let (_, first) = try await two.open()
     await until { two.world.timers.all.contains { !$0.cancelled && $0.seconds == 1 } }
+    await until { two.station.waiting == 0 }
+    #expect(two.said(first) == .unsure && two.station.said(first).sent && two.station.waiting == 0, "nothing else happened that would look at the line again")
     let (_, second) = try await two.save("Jose")
     // One that went out and has no answer, one that never went out.
     #expect(two.said(first) == .unsure && two.station.said(first).sent && two.station.waiting == 1)
@@ -164,6 +166,25 @@ import Testing
     #expect(two.said(first) == .unsure && two.station.said(first).sent && two.station.waiting == 1, "also while it waits to go again")
     await two.station.setOffline(true)
     #expect(two.said(first) == .unsure && two.said(second) == .waiting_on_phone)
+  }
+
+  @Test func one_that_was_stopped_before_it_went_out_still_waits_on_this_phone() async throws {
+    let two = try Two(), station = two.station
+    try await station.openGuestShop()
+    two.world.snapshot()
+    await station.setOffline(true)
+    let (_, id) = try await two.save()
+    // The network comes back, and it goes away while the disk writes down that the entry goes out.
+    let writes = Fuse()
+    await station.storage.onWrite {
+      writes.wrote()
+      if writes.writes == 1 { Task { @MainActor in await station.setOffline(true) } }
+    }
+    await station.setOffline(false)
+    await until { station.phone.offline }
+    #expect(two.sent().isEmpty && writes.writes > 0, "the control")
+    #expect(try await two.station.storage.line(shop: two.world.guest.shopId) == [id: .new])
+    #expect(two.said(id) == .waiting_on_phone)
   }
 
   // MARK: Try again
