@@ -3,4 +3,8 @@ export { Answer } from './Answer';
 export { Extras } from './Extras';
 export { LastJobs } from './LastJobs';
 export { SentRow } from './SentRow';
+export { PixelText } from '../../desk/PixelText';
 export { exampleFor } from '../../app/example';
+export { takeSample } from '../../app/sample';
+export { forgetBrowser } from '../../app/forget';
+export { handOver } from '../../app/download';

@@ -75,6 +75,8 @@ export interface Unsent { never: number; unknown: number; refused: number }
 const LAST_JOBS = 12;
 /** Why an entry is out of the line when nobody could say what became of it. It may be in the shop, so it keeps its number and is only asked about. */
 export const UNKNOWN = 'unknown';
+/** The database that knows which tab shows the example. */
+export const SAMPLE = '1994:sample';
 /** The database with the entries that are on their way to one shop. */
 export const outboxOf = (shopId: string) => `1994:outbox:${shopId}`;
 
@@ -149,6 +151,7 @@ export function openSession(open: () => Store = () => localStorage, now: () => n
   const keeps = (e: Mine) => store.lasting !== false || !written(e);
 
   return {
+    name,
     /** Two tabs that are the first ones in the same moment agree on the number that stayed. */
     get deviceId() { return (!visit.over && read('device', '')) || firstId; },
     /** False when this browser keeps nothing after the page is closed. */
@@ -235,7 +238,7 @@ export function openSession(open: () => Store = () => localStorage, now: () => n
     end() {
       visit.over = true;
       const shops = [...outboxes(), read<GuestShop | null>('shop', null)?.shopId, ...mine().map((e) => e.shopId)].filter((id) => id !== undefined);
-      return ['1994:practice', ...new Set(shops.map(outboxOf))];
+      return ['1994:practice', SAMPLE, ...new Set(shops.map(outboxOf))];
     },
     keepSetting(which: string, value: string) { if (!visit.over) try { store.setItem(`${name}:set:${which}`, value); } catch { /* It still works for this visit. */ } },
   };
