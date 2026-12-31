@@ -421,7 +421,7 @@ class Learner:
             if not self.good["landed"]:
                 raise NotLearned("the record does not land when such a box is left alone")
             return self.one_by_one()
-        self.columns = self.brain("columns", folder=a["after"], table=self.s.table, file=file, row=a["landed"]["row"])
+        self.columns = self.brain("columns", folder=a["after"], table=self.s.table, file=file, row=a["landed"]["row"], typed=[b["column"] for b in self.boxes if b["column"]])
         self.kinds = {c["name"]: c for c in self.columns["columns"]}
         self.say(f"columns: {sum(bool(b['column']) for b in self.boxes)} of {len(self.boxes)} boxes, {len(self.causes['noise'])} columns change by themselves")
         for x in self.boxes:
@@ -535,9 +535,7 @@ class Learner:
         title = self.brain_new("title", frame=frame, table=self.s.table, first=self.boxes[0]["at"], covered=covered)["title"]
         if not title:
             raise NotLearned("no title stands over the form")
-        mine = [x["column"] for x in self.boxes]
-        keys = [k for k in self.columns["keys"] if k in mine] or [k for k in self.columns["keys"] if k in self.columns["filled"]]
-        if not keys:
+        if not self.columns["key"]:
             raise NotLearned("no column names one row alone")
         look = self.brain_new("look", frame=frame, table=self.s.table)
         danger = [dict(label=k["word"], press=dict(key=k["key"])) for k in look["keys"] if k["role"] == "danger" and k["key"] not in ("F11", "F12")]
@@ -545,7 +543,7 @@ class Learner:
         seen = dict(formId=name, formName=self.a.name or title["text"], programId=self.a.id, language=self.a.language, table=self.s.table, tableProof=self.table_proof, keyboard=self.s.conf.get("keyboard_layout", "us"),
                     evidenceId=f"learner-{name}", provenLetters=self.proven, startKeys=self.start_steps, pathKeys=self.menu_steps, boxes=seen_boxes, names=self.names, endKeys=plan["endKeys"], leaveKeys=plan["leaveKeys"],
                     afterSaveAnswers=plan["afterSaveAnswers"], title=title, screenPrint=self.brain_new("print", frame=frame, table=self.s.table, holes=covered)["print"], maskedCells=plan["maskedCells"], file=self.file,
-                    keyColumn=keys[0], openRow=open_row, dangerKeys=danger)
+                    keyColumn=self.columns["key"], openRow=open_row, dangerKeys=danger)
         built = self.brain_new("build", seen=seen, before=self.s.home, afters=[g["after"] for g in (*self.pair, self.good)])
         if built["problems"]:
             raise NotLearned("the map breaks a rule of the contract: " + "; ".join(built["problems"]))

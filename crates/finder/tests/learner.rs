@@ -230,6 +230,17 @@ fn a_row_of_the_shop_is_never_handed_out() {
 }
 
 #[test]
+fn the_number_that_the_program_gives_out_names_the_row() {
+    let key = |rows: &[(char, &str, &str)], typed: &str| evidence::key_column(&read(rows)[0], rows.len() as u32, &[typed.to_owned()]);
+    let pine = (' ', "Pine", "2");
+    assert_eq!(key(&[OLD, pine, (' ', "Sample", "3")], "NAME").as_deref(), Some("CODE"), "the next number, and nobody typed it");
+    assert_eq!(key(&[OLD, pine, (' ', "Sample", "9")], "NAME").as_deref(), Some("NAME"), "some other number is no count");
+    assert_eq!(key(&[OLD, pine, (' ', "Sample", "3")], "CODE").as_deref(), Some("CODE"));
+    assert_eq!(key(&[OLD, pine, (' ', "Oak", "9")], "NAME").as_deref(), Some("CODE"), "a name that comes twice names nobody");
+    assert_eq!(key(&[OLD, (' ', "Oak", "1")], "NAME"), None);
+}
+
+#[test]
 fn a_given_layout_is_read_and_nothing_else() {
     let layout = r#"[{"file":"B.DAT","reader":"fixed","keyColumn":"ID","layout":{"recordBytes":8,"headerBytes":0,"columns":[{"name":"ID","at":0,"len":4,"type":"text"},{"name":"N","at":4,"len":4,"type":"i32-le"}]}}]"#;
     let mut files = Files::from([("B.DAT".to_owned(), b"A001\x07\0\0\0".to_vec())]);

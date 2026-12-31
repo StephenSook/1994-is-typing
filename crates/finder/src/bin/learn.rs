@@ -58,6 +58,7 @@ enum Ask {
         table: String,
         file: String,
         row: u32,
+        typed: Vec<String>,
     },
     /// Values the shop used before, to be typed and never written down.
     Borrow {
@@ -244,12 +245,9 @@ fn answer(ask: Ask) -> Result<Value, Failed> {
             let changed = changed.into_iter().map(|(b, d, n)| Ok((b, get(&d, n)?))).collect::<Result<Vec<_>, Failed>>()?;
             serde_json::to_value(evidence::causes(&get(&one, row)?, &get(&two, row)?, &changed))?
         }
-        Ask::Columns { folder, table, file, row } => {
+        Ask::Columns { folder, table, file, row, typed } => {
             let t = one_table(&folder, &table, &file)?;
-            let new = t.rows.iter().find(|r| r.number == row).ok_or("the row is missing")?;
-            let filled: Vec<_> =
-                t.columns.iter().filter(|c| new.values.get(&c.name).is_none_or(|v| !v.is_empty())).map(|c| &c.name).collect();
-            json!({ "columns": t.columns, "keys": evidence::keys(&t), "filled": filled, "rows": t.rows.len(), "live": t.live().count() })
+            json!({ "columns": t.columns, "key": evidence::key_column(&t, row, &typed), "rows": t.rows.len(), "live": t.live().count() })
         }
         Ask::Borrow { folder, table, label, slots } => {
             json!({ "values": evidence::borrow(&evidence::tables(&files(&folder)?, &table), &label, slots) })

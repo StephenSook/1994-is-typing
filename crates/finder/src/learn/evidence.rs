@@ -162,6 +162,24 @@ pub fn keys(t: &Table) -> Vec<String> {
         .collect()
 }
 
+/// The column that names the new row for good. A number that the program gives out itself, one more than the highest,
+/// comes first: nobody typed it, and a name can come twice. Then a typed column, then one that the program fills.
+pub fn key_column(t: &Table, row: u32, typed: &[String]) -> Option<String> {
+    let new = t.rows.iter().find(|r| r.number == row)?;
+    let value = |r: &Row, c: &str| r.values.get(c).filter(|v| !v.is_empty()).cloned();
+    let counted = |c: &str| {
+        let old: Option<Vec<u64>> = t.live().filter(|r| r.number != row).map(|r| value(r, c)?.parse().ok()).collect();
+        let next = old.filter(|o| o.len() >= 2).and_then(|o| o.into_iter().max()).map(|m| m + 1);
+        next.is_some() && next == value(new, c).and_then(|v| v.parse().ok())
+    };
+    let rank = |c: &String| match (typed.contains(c), counted(c)) {
+        (false, true) => Some(0),
+        (true, _) => Some(1),
+        (false, false) => value(new, c).map(|_| 2),
+    };
+    keys(t).into_iter().filter_map(|c| Some((rank(&c)?, c))).min_by_key(|(r, _)| *r).map(|(_, c)| c)
+}
+
 /// Files that are not the same in two folders.
 pub fn changed_files(a: &Files, b: &Files) -> Vec<String> {
     a.keys().chain(b.keys()).collect::<BTreeSet<_>>().into_iter().filter(|n| a.get(*n) != b.get(*n)).cloned().collect()
