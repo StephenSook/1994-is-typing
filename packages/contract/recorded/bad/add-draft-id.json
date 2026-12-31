@@ -1,0 +1,22 @@
+{
+  "schema": "CloudJob",
+  "value": {
+    "id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
+    "deviceId": "2e8c3fa0-5179-4ebd-8c83-4d9f70613c24",
+    "shopId": "5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e01",
+    "placeVersion": 1,
+    "place": "cloud",
+    "kind": "add",
+    "formId": "customer",
+    "formVersion": 1,
+    "values": {
+      "name": "MARIA EXAMPLE",
+      "phone": "4045550100"
+    },
+    "draft": {
+      "id": "",
+      "version": 2
+    }
+  },
+  "why": "a draft needs a UUID and a positive version"
+}

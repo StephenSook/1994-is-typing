@@ -105,11 +105,15 @@ impl Checked for Job {
             .uuid(self.shop_id())
             .need(self.place_version() > 0, "versions start at 1")
             .need(self.values().is_none_or(vals_fit), "too many fields, or one too long");
+        if let Self::Add { draft: Some(d), .. } | Self::Edit { draft: Some(d), .. } = self {
+            r.uuid(&d.id).need(d.version > 0, "draft versions start at 1");
+        }
         match self {
             Self::Add { form_version, .. } => {
                 r.need(*form_version > 0, "versions start at 1");
             }
             Self::Edit { form_version, edits_row, .. } => {
+                r.need(!edits_row.key.is_empty(), "an edit needs a row key");
                 r.need(*form_version > 0 && edits_row.row_version > 0, "versions start at 1").sha(&edits_row.seen_hash);
             }
             Self::Undo { target_job_id, preview_id, .. } => {
