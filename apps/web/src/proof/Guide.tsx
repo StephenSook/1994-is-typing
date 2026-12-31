@@ -44,6 +44,7 @@ export function Guide({ home }: { home: string }) {
           <li>You only rent the program.</li>
           <li>You need letters we have not checked.</li>
         </ul>
+        <p><a href="/setup/">Check your own program</a></p>
       </Fold>
       <Fold title="Other ways to do this">
         <dl>
