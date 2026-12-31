@@ -138,11 +138,11 @@ Each one answers a question we'd otherwise guess. Results go in `docs/spikes/<id
 |---|---|---|---|---|---|---|---|
 | 2a | Can we read the old screen and type from outside the emulator? | `spikes/2a/` | Claude | 🟡 | n/a | Text right on three programs, 50 paced keys, 0 lost | Backup: xdotool. Started Wed Dec 30, 11:08 PM EST. |
 | 2b | Does the machine work on AWS: wake, sleep, stop, age limit? | `spikes/2b/` | Claude, **Deem** reads it | ✅ | 1 | Wake under 3 s in 19 of 20, same screen, next key works | Backup: Fargate. Done Wed Dec 30, 11:08 PM EST: 20 of 20 wakes, slowest 0.75 s. docs/spikes/2b.md. |
-| 2c | Kill it at 11 points. Is anything lost or doubled? | `spikes/2c/` | Claude, **Deem** reads it | 🟡 | 2a, 2f | 0 lost, 0 doubled, 10 kills at each point | Started Wed Dec 30, 11:08 PM EST. |
+| 2c | Kill it at 11 points. Is anything lost or doubled? | `spikes/2c/` | Claude, **Deem** reads it | ✅ | 2a, 2f | 0 lost, 0 doubled, 10 kills at each point | Started Wed Dec 30, 11:08 PM EST. Done Wed Dec 30, 11:48 PM EST: 110 kills at 11 points, 0 lost, 0 doubled, 3 broken rules were caught. Local, SCCV, add only. docs/spikes/2c.md. |
 | 2d | Does our script work on a program it never saw? | `spikes/2d/` | Claude | ⬜ | 2a | One record saved with start-up keys only | By Sun Jan 3. The first result is kept forever |
-| 2e | Do the access rules hold on the live Data API? | `spikes/2e/` | Claude with **Deem** | 🟡 | 1 | Every table and function, for every role, refuses what it should. A guest works with sign-in off | Own schema, never `migrations/`. Started Wed Dec 30, 11:08 PM EST. |
+| 2e | Do the access rules hold on the live Data API? | `spikes/2e/` | Claude with **Deem** | ✅ | 1 | Every table and function, for every role, refuses what it should. A guest works with sign-in off | Own schema, never `migrations/`. Started Wed Dec 30, 11:08 PM EST. Done Wed Dec 30, 11:32 PM EST: 310 of 310 answers right on the live Data API, one loosened rule was caught. docs/spikes/2e.md. |
 | 2f | Do the save rules hold in every order of events? | `spec/` | Claude, **Deem** reads it | ✅ | n/a | Designs A, B and C fail with a trace. E passes | TLA+. Done Wed Dec 30, 11:08 PM EST: A, B, C and D fail with a trace, E passes. docs/spikes/2f.md. |
-| 2g | Does one checker give the same answer in both places? | `spikes/2g/`, `crates/` | Claude | 🟡 | 3 | Same answer native and as WebAssembly on every saved file | Needed before the first live save. Started Wed Dec 30, 11:14 PM EST. |
+| 2g | Does one checker give the same answer in both places? | `spikes/2g/`, `crates/` | Claude | ✅ | 3 | Same answer native and as WebAssembly on every saved file | Needed before the first live save. Started Wed Dec 30, 11:14 PM EST. Done Wed Dec 30, 11:36 PM EST: 572 calls and 44 real old files, same answer native, in Node, Chromium, Firefox and WebKit. docs/spikes/2g.md. |
 | 2h | Can we catch what the old program prints? | `spikes/2h/` | Claude | 🟡 | 2a | One real bill's text in a file, from a normal print | If not, the printed bill is cut. Started Wed Dec 30, 11:08 PM EST. |
 
 ### Phase 2: the core loop (Thu Dec 31 to Wed Jan 6)
@@ -208,8 +208,8 @@ They never take time from 7a, 11a or 13.
 |---|---|---|---|---|---|---|---|
 | M1 | Six one-hour phone tests | `spikes/mobile/` | **Stephen** | ⬜ | H7 | The pass marks in `docs/plan/MOBILE.md` |  |
 | M2 | The camera reader and the shared Rust core | `crates/eye/`, `crates/mobile/` | Claude | 🟡 | 3, 6 | All 2,000 letters right on saved photos. Glare gives "not sure", never a guess | Started Wed Dec 30, 11:19 PM EST. |
-| M3 | iPhone app | `apps/ios/` | **Stephen** | ⬜ | 1, H7, H8 | Sign in, fill, scan, send later, lock screen |  |
-| M4 | Android app | `apps/android/` | **Stephen** | ⬜ | 1, H8 | The same, as a signed file on GitHub Releases |  |
+| M3 | iPhone app | `apps/ios/` | **Stephen** | 🟡 | 1, H7, H8 | Sign in, fill, scan, send later, lock screen | Started Wed Dec 30, 11:58 PM EST. |
+| M4 | Android app | `apps/android/` | **Stephen** | 🟡 | 1, H8 | The same, as a signed file on GitHub Releases | Started Wed Dec 30, 11:58 PM EST. |
 | M5 | Type on a real old computer, and the keyboard bridge | `bridge/`, both apps | **Stephen** | ⬜ | M1, M2, H9 | 20 of 20 records right. Says "Read back on the screen", never Saved |  |
 | M6 | **Lock-screen sender** | `functions/notifier/` | **Deem** | ⬜ | 1 to start, 5 and H8 to finish | One message per change of state. An old message is ignored |  |
 

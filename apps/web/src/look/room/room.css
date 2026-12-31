@@ -1,0 +1,108 @@
+/* The still picture lies exactly where frameFor() in places.ts says, with no script at all.
+   So the first paint is already in its final place. A test compares the two. */
+.backroom {
+  position: relative;
+  overflow: hidden;
+  container-type: size;
+  background: #14120f;
+}
+
+.backroom-stage {
+  /* one point of the picture, in page pixels: whole letter steps on big windows, a little less on small ones */
+  --step: clamp(0.945px, min(calc(100cqh / 772), calc(100cqw / 1120)), 1px);
+  --p: max(var(--step), calc(100cqw / 2240), calc(100cqh / 1260));
+  position: absolute;
+  inset: 0;
+}
+
+@container (min-width: 1920px) and (min-height: 1158px) { .backroom-stage { --step: 1.5px; } }
+@container (min-width: 2560px) and (min-height: 1544px) { .backroom-stage { --step: 2px; } }
+@container (min-width: 3840px) and (min-height: 2316px) { .backroom-stage { --step: 3px; } }
+
+.backroom-picture {
+  /* the place at the top left of the window, times the scale */
+  --left: min(clamp(var(--p) * -400, max(var(--p) * 702 - 50cqw, var(--p) * 1404 - 100cqw), var(--p) * 140), var(--p) * 1840 - 100cqw);
+  --top: min(clamp(var(--p) * -180, var(--p) * 447 - 50cqh, var(--p) * 10), var(--p) * 1080 - 100cqh);
+  position: absolute;
+  left: calc(var(--p) * -400 - var(--left));
+  top: calc(var(--p) * -180 - var(--top));
+  width: calc(var(--p) * 2240);
+  height: calc(var(--p) * 1260);
+  transform-origin: 0 0;
+}
+
+/* one screen only: the monitor in the middle */
+@container (max-width: 1099.98px) {
+  .backroom-picture {
+    --left: min(var(--p) * 526 - 50cqw, var(--p) * 1840 - 100cqw);
+    --top: min(clamp(var(--p) * -180, var(--p) * 387 - 50cqh, var(--p) * 10), var(--p) * 1080 - 100cqh);
+  }
+}
+
+.backroom-still,
+.backroom-still img {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* a phone: its own cut, with the name, the cat, the whole monitor and the keys */
+@container (max-width: 767.98px) {
+  .backroom-stage { --p: calc(100cqw / 760); }
+  .backroom-picture { --left: calc(var(--p) * 124); --top: 0px; }
+}
+
+/* that cut is a smaller file of its own. The light of the screen is always the whole picture */
+@media (max-width: 767.98px) {
+  .backroom-still:not(.backroom-glow) img { left: 23.3929%; top: 14.2857%; width: 33.9286%; height: 69.0476%; }
+}
+
+/* the old screen's light, laid over the picture the way light adds up */
+.backroom-glow { mix-blend-mode: screen; }
+
+/* a small part of the picture, as it looks after a change */
+.backroom-bit {
+  position: absolute;
+  background-repeat: no-repeat;
+  /* soft edges, so that a small difference in the noise shows no line */
+  mask: linear-gradient(to right, #0000, #000 5% 95%, #0000), linear-gradient(#0000, #000 4% 96%, #0000);
+  mask-composite: intersect;
+}
+
+.backroom-live {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  visibility: hidden;
+}
+
+.backroom[data-mode='live'] .backroom-live { visibility: visible; }
+.backroom[data-mode='live'] .backroom-picture { visibility: hidden; }
+
+.backroom-flat { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.backroom-flat canvas { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+
+.backroom-light {
+  position: absolute;
+  left: 0;
+  top: 0;
+  border-radius: 1px;
+  opacity: 0;
+  background: var(--c);
+  box-shadow: 0 0 7px 1px var(--c);
+}
+.backroom-light[data-on='on'] { --c: #6ee7a8; opacity: 1; }
+.backroom-light[data-on='wait'] { --c: #ffb84d; opacity: 1; }
+.backroom-light[data-on='read'] { --c: #ffb84d; animation: backroom-read 480ms steps(1) both; }
+@keyframes backroom-read { 0%, 40% { opacity: 1; } 20%, 60%, 100% { opacity: 0; } }
+
+.backroom-key { position: absolute; left: 0; top: 0; border-radius: 3px; background: rgb(20 14 6 / 0.42); }
+
+.backroom-over { position: absolute; inset: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  .backroom-light[data-on='read'] { animation: none; }
+}
