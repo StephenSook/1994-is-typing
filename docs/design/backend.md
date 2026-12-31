@@ -16,6 +16,7 @@ These are the rules the migrations have to keep. The reasons are in [the databas
 | `typing`, `checking` | `checking` | `claim_next` | A takeover with a good check, the same parent, request and map |
 | `typing`, `checking` | `waiting` | `report_failure` | The try failed and the limits are not reached |
 | `typing`, `checking` | `set_aside` | `report_failure`, `machine_lost` | 2 failures caused by the job, or 3 machine losses in a row (pt 10) |
+| `typing`, `checking` | `set_aside` | `claim_next` | 8 tries, whatever the reason. A runner that falls over on one entry must not do it for ever |
 | `typing`, `checking` | `refused`, `conflict`, `unsure` | `give_up` | The runner says so. It can never say `saved` |
 | `typing`, `checking` | `dropped` | the end of a guest shop | pt 18 |
 | `checking` | `saved` | **`publish`, and nothing else** | The checker's row fits in every column |
@@ -38,7 +39,8 @@ No role has a right on any table. All tables are in the schema `private`, which 
 | `keep_mine`, `preview_undo`, `request_undo` | same | same | yes | own jobs | yes |
 | `take_keyboard` | same | same | yes | only if no field is hidden from staff | yes |
 | `restore_copy`, `pause_line`, `resume_line`, `close_job` | same | same | yes | no | yes |
-| `may_open`, `reserve_machine`, `machine_started`, `machine_lost` | `service_role` | the Gatekeeper's key | no | no | no |
+| `may_open` | `anon`, `authenticated` | the visitor's own sign-in or key, which the Gatekeeper passes on | yes | yes | yes |
+| `reserve_machine`, `machine_started`, `machine_stopping`, `machine_lost`, `present_machine` | `service_role` | the Gatekeeper's key | no | no | no |
 | `check_job`, `write_check` | `service_role` | the checker's key | no | no | no |
 | `machine_ready`, `read_head`, `claim_next`, `start_checking`, `publish`, `give_up`, `report_failure`, `shop_picture` | `anon` | shop, fence and one-shop secret | no | no | no |
 
@@ -109,6 +111,17 @@ An undo does the same for one job: that one becomes `undone`, every other one st
 | Reaches this database | yes | never. `add_job` refuses it | never. `add_job` refuses it |
 
 `write_place` and `place_version` of a shop change together, and only in an `import`. A job with an older `placeVersion` is refused when it comes in, and ends as `conflict` when it is claimed.
+
+## Reasons
+
+`reason` of a job is one of our own words, such as `record_moved`, or a sentence of the old program. Our words have only small letters, digits and `_`, so a page can tell the two apart and translate ours.
+
+| Word | State | Meaning |
+|---|---|---|
+| `record_moved`, `book_moved`, `place_moved` | `conflict` | The record, the book or the place changed since the person looked |
+| `program_stopped_twice` | `set_aside` | The old program died or hung on this entry two times |
+| `machine_stopped_3_times`, `tried_too_often` | `set_aside` | Our machine failed. Nothing is wrong with the entry |
+| `shop_over` | `dropped` | The guest shop has ended |
 
 ## Settled here
 
