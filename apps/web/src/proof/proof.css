@@ -108,7 +108,14 @@ footer { margin-top: 5.5rem; max-width: var(--measure); color: var(--ink-soft); 
   .asked dl > div:nth-child(2) { border-top: 0; }
   .asked dl > div:nth-child(even) { border-left: 1px solid #dfe2dc; }
 }
+/* The papers of a result are open beside it on a wide page and on paper. On a phone they wait for a tap, without a script. */
+.how summary { display: none; }
+.how::details-content { content-visibility: visible; block-size: auto; }
+@supports not selector(::details-content) { .how summary { display: list-item; } }
 @media (max-width: 40rem) {
+  .how summary { display: list-item; width: fit-content; margin-top: var(--s-2); padding: var(--s-3) 0; color: var(--ink-soft); font-size: 0.9375rem; cursor: pointer; }
+  .how summary:focus-visible { outline: 3px solid var(--ring); outline-offset: 3px; border-radius: 2px; }
+  @media screen { .how:not([open])::details-content { content-visibility: hidden; block-size: 0; } }
   body { padding: var(--s-4) 1.125rem 4rem; }
   h1 { margin-top: 2rem; }
   section { margin-top: 4rem; }

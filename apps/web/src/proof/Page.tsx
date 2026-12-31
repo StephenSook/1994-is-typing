@@ -92,13 +92,13 @@ function Result({ entry: e, children }: { entry: Done; children?: ReactNode }) {
         <p className="not"><strong>What this does not show.</strong> {e.not}</p>
         {children}
       </div>
-      <dl className="from">
+      <details className="how"><summary>How to check this</summary><dl className="from">
         <div><dt>Tried</dt><dd>{e.tries}</dd></div>
         <div><dt>Where</dt><dd>{e.ran}</dd></div>
         <div><dt>{'commit' in e.when ? 'Written up' : 'Measured'}</dt><dd>{e.when.date}</dd></div>
         <div><dt>Source</dt><dd><Sources of={[...e.sources, ...(e.more ?? [])]} />{e.data && <span><a href={at({ file: e.data })}><Path of={e.data} /></a></span>}</dd></div>
         <div className="again"><dt>Run it again</dt><dd><code>{e.command}</code><span>Needs: {e.needs}.</span></dd></div>
-      </dl>
+      </dl></details>
     </article>
   );
 }
