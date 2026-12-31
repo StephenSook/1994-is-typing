@@ -14,7 +14,7 @@
 **Start with:**
 
 1. **H2**: when the product is built, by Mon Jan 11, start the project on Builder Center and invite Deem. Only the project lead can edit it, so it has to be yours.
-2. **H4**: make Deem's own AWS login, only for this project. He can't deploy without it.
+2. **H4**: nothing to do for you. Deem uses an AWS account of their own, and the public site is deployed from ours.
 3. **H6**: done. Look A was picked, for the room and the phone form. Every screen follows it.
 4. **H7**: an iPhone and a Pixel or Samsung on the desk.
 5. **0.3**: read the contract once and say "read, OK".
@@ -23,7 +23,7 @@
 
 | When | What | Why it matters |
 |---|---|---|
-| Thu Dec 31 | H4, H5, H7, 0.3, Q2 | Deem waits on H4 |
+| Thu Dec 31 | H5, H7, 0.3, Q2 | |
 | Fri Jan 1 | 9 and 10 on recorded events, U1, U2 | A finished flat page comes before any 3D |
 | Sat Jan 2 | H8, H9, M1. **Gate A** | The phone apps need the keys and the parts |
 | **Sun Jan 3** | 11a with Deem | **The first whole save on the live address** |
@@ -39,7 +39,6 @@
 | # | What | Latest |
 |---|---|---|
 | H2 | Start the project on Builder Center, invite Deem | Mon Jan 11 |
-| H4 | Deem's AWS login | Thu Dec 31 |
 | H5 | Two-step sign-in on GitHub and AWS | Thu Dec 31 |
 | H6 | Pick the room and the phone form | Thu Dec 31 |
 | H7 | Two test phones | Thu Dec 31 |

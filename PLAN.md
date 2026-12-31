@@ -232,7 +232,7 @@ They never take time from 7a, 11a or 13.
 | H1 | Accept the GitHub invite to this repo | **Deem** | Thu Dec 31 | ✅ |
 | H2 | Start the project on Builder Center and invite Deem there, once the product is built. Only the project lead can edit it | **Stephen** | Mon Jan 11 | ⬜ |
 | H3 | Accept that Builder Center invite. Your profile has to match your real age, country and job | **Deem** | Mon Jan 11 | ⬜ |
-| H4 | AWS access for Deem: his own login with two-step sign-in, only for this project | **Stephen** makes it, **Deem** turns on two-step | Thu Dec 31 | ⬜ |
+| H4 | Deem builds and tests in an AWS account of their own, with two-step sign-in. The code comes through this repo, and the public site is deployed from the project account | **Deem** | when 7a starts | ⬜ |
 | H5 | Two-step sign-in on GitHub and AWS, both of us | everyone | Thu Dec 31 | ⬜ |
 | H6 | Pick one draft of the room and one of the phone form (U0) | **Stephen** | Thu Dec 31 | ✅ |
 | H7 | An iPhone, and a Pixel or Samsung, on the desk for tests. The Pixel 10 is here, the iPhone is still missing | **Stephen** | Thu Dec 31 | 🟡 |
