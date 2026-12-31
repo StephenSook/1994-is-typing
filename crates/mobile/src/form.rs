@@ -193,15 +193,42 @@ impl Plan {
         self.map.masked_cells.iter().any(|&m| inside(m, row, col))
     }
 
-    /// The lines of the screen with every box blanked, so no typed word can pass for a question of the program.
+    /// The lines of the screen without what was typed, so no typed word can pass for a question of the program.
+    /// Only a box that shows its own value, on the form itself, is blanked. A window over the boxes stays readable.
     pub fn lines(&self, screen: &Screen) -> Vec<String> {
+        let ours: Vec<&Target> =
+            if self.has_title(screen) { self.boxes.iter().filter(|b| b.holds(screen) || b.is_empty(screen)).collect() } else { Vec::new() };
         (0..screen.rows().count() as u8)
             .map(|row| {
                 (0..Rows::COLS as u8)
-                    .map(|col| if self.is_box(row, col) { ' ' } else { screen.letter_at(row, col).unwrap_or(' ') })
+                    .map(|col| if ours.iter().any(|b| b.covers(row, col)) { ' ' } else { screen.letter_at(row, col).unwrap_or(' ') })
                     .collect()
             })
             .collect()
+    }
+
+    /// The number of the first line of the whole screen, boxes too, that names a danger key. "<E>xclui" counts as "Exclui".
+    pub fn danger_line(&self, screen: &Screen) -> Option<usize> {
+        let labels: Vec<String> = self.map.danger_keys.iter().map(|d| plain(&d.label)).collect();
+        screen.text().split('\n').position(|l| labels.iter().any(|d| plain(l).contains(d)))
+    }
+
+    /// The line holds words of this map that belong to a question.
+    pub fn is_known(&self, line: &str) -> bool {
+        let map = &self.map;
+        map.after_save_answers.iter().any(|a| line.contains(&a.when_shown))
+            || map.end_keys.iter().filter_map(|s| s.wait_for.as_ref()).any(|w| line.contains(w))
+    }
+
+    pub fn unknown_question(&self, lines: &[String]) -> Option<String> {
+        lines.iter().find(|l| l.contains('?') && !self.is_known(l)).map(|l| l.trim().to_owned())
+    }
+
+    /// Cells that differ, without the clocks. A menu can move by its colour alone.
+    pub fn changed(&self, old: &Screen, new: &Screen, colours: bool) -> Vec<(u8, u8)> {
+        let mut cells = old.changed_cells(new);
+        cells.retain(|&(r, c)| !self.is_masked(r, c) && (colours || old.letter_at(r, c) != new.letter_at(r, c)));
+        cells
     }
 
     pub fn has_title(&self, screen: &Screen) -> bool {
@@ -240,8 +267,9 @@ fn check_steps(map: &FormMap) -> Result<(), Refused> {
     let parts: [&[KeyStep]; 4] = [&map.path_keys, &map.end_keys, &map.leave_keys, &map.open_row.keys];
     let answers = || map.after_save_answers.iter();
     let presses = || parts.iter().flat_map(|p| p.iter().map(|s| &s.press)).chain(answers().flat_map(|a| &a.press));
-    // The first key of each part needs words to wait for. The later ones need a change on the screen.
-    if parts.iter().any(|p| p.first().is_some_and(|s| s.wait_for.as_ref().is_none_or(|w| w.trim().is_empty()))) {
+    // Every key that ends, leaves or opens needs words to wait for. On the way to the form the first one does.
+    let blind = |s: &KeyStep| s.wait_for.as_ref().is_none_or(|w| w.trim().is_empty());
+    if map.path_keys.first().is_some_and(blind) || parts[1..].iter().any(|p| p.iter().any(blind)) {
         return refuse("a key would go in without looking at the screen first");
     }
     if map.path_keys.is_empty() || answers().any(|a| a.when_shown.trim().is_empty() || a.press.is_empty()) {
@@ -250,21 +278,21 @@ fn check_steps(map: &FormMap) -> Result<(), Refused> {
     if presses().any(|p| !p.problems().is_empty()) || parts.iter().any(|p| p.len() > 64) || answers().count() > 64 {
         return refuse("a step of this map is too long");
     }
-    if presses().any(|p| map.danger_keys.iter().any(|d| d.press == *p)) {
+    let holds_danger = |p: &Key| {
+        map.danger_keys.iter().any(|d| match (&d.press, p) {
+            (Key::Text(danger), Key::Text(text)) => text.to_lowercase().contains(&danger.to_lowercase()),
+            (danger, press) => danger == press,
+        })
+    };
+    if map.danger_keys.iter().any(|d| plain(&d.label).trim().is_empty()) {
+        return refuse("a danger key has no words");
+    }
+    if presses().any(holds_danger) {
         return refuse("a step of this map presses a danger key");
     }
     Ok(())
 }
 
-/// True when the screen offers a danger key and this press holds it. "<E>xclui" counts as "Exclui".
-pub(crate) fn is_danger(map: &FormMap, lines: &[String], press: &Key) -> bool {
-    let plain = |s: &str| s.chars().filter(|c| !matches!(c, '<' | '>' | '[' | ']')).collect::<String>().to_lowercase();
-    map.danger_keys.iter().any(|d| {
-        let label = plain(&d.label);
-        let hit = match (&d.press, press) {
-            (Key::Text(danger), Key::Text(text)) => danger.to_lowercase().chars().any(|c| text.to_lowercase().contains(c)),
-            (danger, press) => danger == press,
-        };
-        hit && lines.iter().any(|l| plain(l).contains(&label))
-    })
+fn plain(words: &str) -> String {
+    words.chars().filter(|c| !"<>[](){}".contains(*c)).collect::<String>().to_lowercase()
 }

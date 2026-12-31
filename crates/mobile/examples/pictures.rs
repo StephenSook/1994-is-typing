@@ -41,8 +41,9 @@ fn main() {
         let press = loop {
             match session.see(Look::Clear(&old.screen())) {
                 Action::Wait => {}
-                Action::Press(key) => {
-                    old.press(&key);
+                Action::Press(cleared) => {
+                    let key = cleared.key();
+                    old.press(key);
                     break json!(key);
                 }
                 Action::ReadBack { fields: all, .. } => {

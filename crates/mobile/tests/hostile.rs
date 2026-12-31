@@ -239,8 +239,9 @@ fn any_order_of_looks_keeps_the_promises() {
                 }
                 match action {
                     Act::Press(key) => {
+                        let key = key.key();
                         assert!(clear);
-                        old.press(&key);
+                        old.press(key);
                         break;
                     }
                     Act::ReadBack { ref fields, .. } => {

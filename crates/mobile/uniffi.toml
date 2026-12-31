@@ -1,5 +1,6 @@
 [bindings.swift]
-module_name = "OldScreen"
+# Not "OldScreen": a module and a class of the same name hide each other in Swift.
+module_name = "OldScreenCore"
 ffi_module_name = "OldScreenFFI"
 ffi_module_filename = "OldScreenFFI"
 generate_immutable_records = true

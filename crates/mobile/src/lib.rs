@@ -6,6 +6,7 @@
 
 pub mod driver;
 pub mod form;
+mod gate;
 pub mod reader;
 
 use contract::{FormMap, Key, Mode, OldPcJob, Rows};
@@ -292,14 +293,21 @@ pub enum Action {
     },
 }
 
+/// Only a key that passed the gate comes here.
+fn press(cleared: driver::Cleared) -> Result<Press, CoreError> {
+    Ok(match cleared.key() {
+        Key::Text(text) => Press::Text { text: text.clone() },
+        Key::Key(key) => {
+            let Ok(serde_json::Value::String(key)) = serde_json::to_value(key) else { return Err(CoreError::Broken) };
+            Press::Named { key }
+        }
+    })
+}
+
 fn action(inner: driver::Action) -> Result<Action, CoreError> {
     use driver::{Action as A, Why as W};
     Ok(match inner {
-        A::Press(Key::Text(text)) => Action::Send { press: Press::Text { text } },
-        A::Press(Key::Key(key)) => {
-            let Ok(serde_json::Value::String(key)) = serde_json::to_value(key) else { return Err(CoreError::Broken) };
-            Action::Send { press: Press::Named { key } }
-        }
+        A::Press(cleared) => Action::Send { press: press(cleared)? },
         A::Wait => Action::Wait,
         A::Unsure => Action::Unsure,
         A::ReadBack { says, fields } => Action::ReadBack {
