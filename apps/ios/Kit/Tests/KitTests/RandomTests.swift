@@ -59,6 +59,8 @@ import Testing
   private var everLeft: Set<String> = []
   /// This connection had its first picture. And: the shop changed, and the phone was not told.
   private var pictured = false, missed = true
+  /// The shop itself gave an answer from before about these. The phone cannot know that there is a newer one until it hears it.
+  private var stale: Set<String> = []
   private var refused: Set<String> = []
   /// The highest version that reached this phone, and the part of it that is on the disk for sure.
   private var told: [String: Int] = [:], toldBefore: [String: Int] = [:]
@@ -219,8 +221,7 @@ import Testing
       // Only one from before that the phone could know is asked for: about anything newer it cannot know better.
       if how == .old, let old = shop.before.last(where: { $0.jobs.contains { $0.id == id } })?.jobs.first(where: { $0.id == id }), old.stateVersion <= told[id] ?? 0 {
         saw("older answer")
-        // The phone cannot know that there is a newer one.
-        if old.stateVersion < shop.work[id]!.job.stateVersion { missed = true }
+        if old.stateVersion < shop.work[id]!.job.stateVersion { stale.insert(id) }
         return (json(old), 200, (id, old))
       }
       guard let one = shop.work[id] else { return (Data("null".utf8), 200, (id, nil)) }
@@ -250,6 +251,7 @@ import Testing
   private func hear(_ job: JobInSnapshot) {
     if [.refused, .undone].contains(job.state) { heardNo.insert(job.id) }
     let newest = job.stateVersion >= told[job.id] ?? 0
+    if job.stateVersion == here?.work[job.id]?.job.stateVersion { stale.remove(job.id) }
     told[job.id] = max(told[job.id] ?? 0, job.stateVersion)
     // Without room it is known only as long as the app lives.
     // An old answer alone writes nothing.
@@ -302,7 +304,7 @@ import Testing
         saw("saved")
         if let why = wrongSaved(entry.id, station.job(entry.id)?.stateVersion ?? 0) { fail("B saved, but " + why) }
         if station.page?.needSnapshot != false { fail("A saved while a new snapshot is needed") }
-        if !missed, station.link == .open, here?.holds(entry.id) == false { fail("A saved, and the shop took it back before the picture that the phone has") }
+        if !missed, !stale.contains(entry.id), station.link == .open, here?.holds(entry.id) == false { fail("A saved, and the shop took it back before the picture that the phone has") }
       }
       if said.status.name == .saved, station.job(entry.id)?.state != .saved { fail("A the form and the lock screen say different things") }
       if entry.last?.stateVersion ?? 0 < told[entry.id] ?? 0, await isLost(entry.id) { fail("A a version that was known is forgotten") }
