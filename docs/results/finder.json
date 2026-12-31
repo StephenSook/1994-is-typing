@@ -29,6 +29,10 @@
     {
      "commit": "c3a2b4e",
      "passed": "2 of 2"
+    },
+    {
+     "commit": "8bf2462",
+     "passed": "1 of 1"
     }
    ],
    "firstTry": {
@@ -82,8 +86,8 @@
      "of": 178,
      "unknown": []
     },
-    "copies": 130,
-    "seconds": 647,
+    "copies": 104,
+    "seconds": 649,
     "asks": "a question",
     "givenByPerson": {
      "keysToTheForm": 1,
@@ -194,6 +198,24 @@
      "saved": "5 of 5",
      "unseen": "5 of 5",
      "why": null
+    },
+    {
+     "run": 12,
+     "changed": "a last box that saves by itself is read before its last letter",
+     "commit": null,
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 13,
+     "changed": "one full round on one commit",
+     "commit": "8bf2462",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
     }
    ],
    "share": {
@@ -298,6 +320,10 @@
     {
      "commit": "c3a2b4e",
      "passed": "2 of 2"
+    },
+    {
+     "commit": "8bf2462",
+     "passed": "1 of 1"
     }
    ],
    "firstTry": {
@@ -353,7 +379,7 @@
      ]
     },
     "copies": 72,
-    "seconds": 475,
+    "seconds": 584,
     "asks": null,
     "givenByPerson": {
      "keysToTheForm": 6,
@@ -442,6 +468,24 @@
      "run": 9,
      "changed": "nothing: the same commit once more",
      "commit": "c3a2b4e",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 10,
+     "changed": "each box is proven before text goes in, and a form can end by itself",
+     "commit": null,
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 11,
+     "changed": "one full round on one commit",
+     "commit": "8bf2462",
      "published": true,
      "saved": "5 of 5",
      "unseen": "5 of 5",
@@ -563,6 +607,10 @@
     {
      "commit": "c3a2b4e",
      "passed": "2 of 2"
+    },
+    {
+     "commit": "8bf2462",
+     "passed": "1 of 1"
     }
    ],
    "firstTry": {
@@ -637,7 +685,7 @@
      ]
     },
     "copies": 98,
-    "seconds": 764,
+    "seconds": 831,
     "asks": null,
     "givenByPerson": {
      "keysToTheForm": 3,
@@ -802,6 +850,24 @@
      "saved": "5 of 5",
      "unseen": "5 of 5",
      "why": null
+    },
+    {
+     "run": 18,
+     "changed": "a last box that saves by itself is read before its last letter",
+     "commit": null,
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 19,
+     "changed": "one full round on one commit",
+     "commit": "8bf2462",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
     }
    ],
    "share": {
@@ -928,6 +994,10 @@
     {
      "commit": "c3a2b4e",
      "passed": "2 of 2"
+    },
+    {
+     "commit": "8bf2462",
+     "passed": "1 of 1"
     }
    ],
    "firstTry": {
@@ -1014,7 +1084,7 @@
      ]
     },
     "copies": 76,
-    "seconds": 1181,
+    "seconds": 1309,
     "asks": null,
     "givenByPerson": {
      "keysToTheForm": 9,
@@ -1152,6 +1222,24 @@
      "saved": "5 of 5",
      "unseen": "5 of 5",
      "why": null
+    },
+    {
+     "run": 15,
+     "changed": "a last box that saves by itself is read before its last letter",
+     "commit": null,
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 16,
+     "changed": "one full round on one commit",
+     "commit": "8bf2462",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
     }
    ],
    "share": {
@@ -1265,6 +1353,10 @@
     {
      "commit": "c3a2b4e",
      "passed": "2 of 2"
+    },
+    {
+     "commit": "8bf2462",
+     "passed": "1 of 1"
     }
    ],
    "firstTry": {
@@ -1318,8 +1410,8 @@
      "of": 178,
      "unknown": []
     },
-    "copies": 130,
-    "seconds": 647,
+    "copies": 104,
+    "seconds": 649,
     "asks": "a question",
     "givenByPerson": {
      "keysToTheForm": 1,
@@ -1430,6 +1522,24 @@
      "saved": "5 of 5",
      "unseen": "5 of 5",
      "why": null
+    },
+    {
+     "run": 12,
+     "changed": "a last box that saves by itself is read before its last letter",
+     "commit": null,
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 13,
+     "changed": "one full round on one commit",
+     "commit": "8bf2462",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
     }
    ],
    "share": {
@@ -1535,6 +1645,10 @@
     {
      "commit": "c3a2b4e",
      "passed": "2 of 2"
+    },
+    {
+     "commit": "8bf2462",
+     "passed": "1 of 1"
     }
    ],
    "firstTry": {
@@ -1590,7 +1704,7 @@
      ]
     },
     "copies": 72,
-    "seconds": 475,
+    "seconds": 584,
     "asks": null,
     "givenByPerson": {
      "keysToTheForm": 6,
@@ -1679,6 +1793,24 @@
      "run": 9,
      "changed": "nothing: the same commit once more",
      "commit": "c3a2b4e",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 10,
+     "changed": "each box is proven before text goes in, and a form can end by itself",
+     "commit": null,
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 11,
+     "changed": "one full round on one commit",
+     "commit": "8bf2462",
      "published": true,
      "saved": "5 of 5",
      "unseen": "5 of 5",
@@ -1801,6 +1933,10 @@
     {
      "commit": "c3a2b4e",
      "passed": "2 of 2"
+    },
+    {
+     "commit": "8bf2462",
+     "passed": "1 of 1"
     }
    ],
    "firstTry": {
@@ -1875,7 +2011,7 @@
      ]
     },
     "copies": 98,
-    "seconds": 764,
+    "seconds": 831,
     "asks": null,
     "givenByPerson": {
      "keysToTheForm": 3,
@@ -2040,6 +2176,24 @@
      "saved": "5 of 5",
      "unseen": "5 of 5",
      "why": null
+    },
+    {
+     "run": 18,
+     "changed": "a last box that saves by itself is read before its last letter",
+     "commit": null,
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 19,
+     "changed": "one full round on one commit",
+     "commit": "8bf2462",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
     }
    ],
    "share": {
@@ -2167,6 +2321,10 @@
     {
      "commit": "c3a2b4e",
      "passed": "0 of 2"
+    },
+    {
+     "commit": "8bf2462",
+     "passed": "0 of 1"
     }
    ],
    "firstTry": {
@@ -2269,7 +2427,7 @@
      ]
     },
     "copies": 58,
-    "seconds": 493,
+    "seconds": 514,
     "asks": "a box",
     "givenByPerson": {
      "keysToTheForm": 3,
@@ -2362,6 +2520,24 @@
      "saved": "0 of 5, not reached",
      "unseen": "0 of 5, not reached",
      "why": "no column is proven for two boxes: one box takes only a code of the list and could not be changed, and one stored year was not the typed year"
+    },
+    {
+     "run": 10,
+     "changed": "a last box that saves by itself is read before its last letter",
+     "commit": null,
+     "published": false,
+     "saved": "0 of 5, not reached",
+     "unseen": "0 of 5, not reached",
+     "why": "no column is proven for two boxes: one box takes only a code of the list and could not be changed, and one stored year was not the typed year"
+    },
+    {
+     "run": 11,
+     "changed": "one full round on one commit",
+     "commit": "8bf2462",
+     "published": false,
+     "saved": "0 of 5, not reached",
+     "unseen": "0 of 5, not reached",
+     "why": "no column is proven for two boxes: one box takes only a code of the list and could not be changed, and one stored year was not the typed year"
     }
    ],
    "share": {
@@ -2372,6 +2548,308 @@
     "why": "nobody made a map by hand"
    },
    "role": "sealed until the blind test of spike 2d"
+  }
+ ],
+ "practice": [
+  {
+   "program": "chessclub",
+   "published": false,
+   "again": [
+    {
+     "commit": "8bf2462",
+     "passed": "0 of 1"
+    }
+   ],
+   "firstTry": {
+    "published": false,
+    "why": "the menu's lit line was taken for a seventh box, and text went into the menu",
+    "saved": "0 of 5, not reached",
+    "unseen": "0 of 5, not reached",
+    "badRecord": null,
+    "boxes": {
+     "found": 7,
+     "withColumn": 0,
+     "leftAlone": 0
+    },
+    "understood": null,
+    "copies": 10,
+    "seconds": 35,
+    "asks": "a key",
+    "givenByPerson": {
+     "keysToTheForm": 1,
+     "keysToShowARecord": 3,
+     "answers": 0,
+     "names": false,
+     "layout": false,
+     "texts": 0
+    },
+    "answerFilesStaged": 0
+   },
+   "firstRunThatEnded": {
+    "published": false,
+    "why": "the menu's lit line was taken for a seventh box, and text went into the menu",
+    "saved": "0 of 5, not reached",
+    "unseen": "0 of 5, not reached",
+    "badRecord": null,
+    "boxes": {
+     "found": 7,
+     "withColumn": 0,
+     "leftAlone": 0
+    },
+    "understood": null,
+    "copies": 10,
+    "seconds": 35,
+    "asks": "a key",
+    "givenByPerson": {
+     "keysToTheForm": 1,
+     "keysToShowARecord": 3,
+     "answers": 0,
+     "names": false,
+     "layout": false,
+     "texts": 0
+    },
+    "answerFilesStaged": 0
+   },
+   "final": {
+    "published": false,
+    "why": "the record was in the file, but after a new start no screen showed all its values in the places of the form",
+    "saved": "0 of 5, not reached",
+    "unseen": "0 of 5, not reached",
+    "badRecord": null,
+    "boxes": {
+     "found": 6,
+     "withColumn": 6,
+     "leftAlone": 0
+    },
+    "understood": {
+     "bytes": 44,
+     "of": 71,
+     "unknown": [
+      [
+       13,
+       8
+      ],
+      [
+       31,
+       1
+      ],
+      [
+       53,
+       18
+      ]
+     ]
+    },
+    "copies": 61,
+    "seconds": 214,
+    "asks": "a way through the menus",
+    "givenByPerson": {
+     "keysToTheForm": 1,
+     "keysToShowARecord": 7,
+     "answers": 0,
+     "names": false,
+     "layout": false,
+     "texts": 0
+    },
+    "answerFilesStaged": 0
+   },
+   "runs": [
+    {
+     "run": 1,
+     "changed": "the blind test, run 1, on the frozen learner",
+     "commit": null,
+     "published": false,
+     "saved": "0 of 5, not reached",
+     "unseen": "0 of 5, not reached",
+     "why": "the menu's lit line was taken for a seventh box, and text went into the menu"
+    },
+    {
+     "run": 2,
+     "changed": "the blind test, run 2, on the frozen learner",
+     "commit": null,
+     "published": false,
+     "saved": "0 of 5, not reached",
+     "unseen": "0 of 5, not reached",
+     "why": "the menu's lit line was taken for a seventh box, and text went into the menu"
+    },
+    {
+     "run": 3,
+     "changed": "each box is proven before text goes in, and a form can end by itself",
+     "commit": null,
+     "published": false,
+     "saved": "0 of 5, not reached",
+     "unseen": "0 of 5, not reached",
+     "why": "the record was in the file, but after a new start no screen showed all its values in the places of the form. One key too many went in on the way"
+    },
+    {
+     "run": 4,
+     "changed": "a last box that saves by itself is read before its last letter",
+     "commit": null,
+     "published": false,
+     "saved": "0 of 5, not reached",
+     "unseen": "0 of 5, not reached",
+     "why": "the record was in the file, but after a new start no screen showed all its values in the places of the form"
+    },
+    {
+     "run": 5,
+     "changed": "one full round on one commit",
+     "commit": "8bf2462",
+     "published": false,
+     "saved": "0 of 5, not reached",
+     "unseen": "0 of 5, not reached",
+     "why": "the record was in the file, but after a new start no screen showed all its values in the places of the form"
+    }
+   ],
+   "share": {
+    "shared": false,
+    "fieldsNotProven": []
+   },
+   "againstHand": {
+    "why": "nobody made a map by hand"
+   },
+   "role": "it was the blind test once, and then the learner was repaired while we looked at it"
+  },
+  {
+   "program": "own-club",
+   "published": true,
+   "again": [
+    {
+     "commit": "8bf2462",
+     "passed": "1 of 1"
+    }
+   ],
+   "firstTry": {
+    "published": false,
+    "why": "the menu was taken for a box of the form, so no column is proven for one box",
+    "saved": "0 of 5, not reached",
+    "unseen": "0 of 5, not reached",
+    "badRecord": null,
+    "boxes": {
+     "found": 4,
+     "withColumn": 3,
+     "leftAlone": 0
+    },
+    "understood": {
+     "bytes": 37,
+     "of": 37,
+     "unknown": []
+    },
+    "copies": 45,
+    "seconds": 332,
+    "asks": "a box",
+    "givenByPerson": {
+     "keysToTheForm": 1,
+     "keysToShowARecord": 4,
+     "answers": 0,
+     "names": false,
+     "layout": false,
+     "texts": 1
+    },
+    "answerFilesStaged": 0
+   },
+   "firstRunThatEnded": {
+    "published": false,
+    "why": "the menu was taken for a box of the form, so no column is proven for one box",
+    "saved": "0 of 5, not reached",
+    "unseen": "0 of 5, not reached",
+    "badRecord": null,
+    "boxes": {
+     "found": 4,
+     "withColumn": 3,
+     "leftAlone": 0
+    },
+    "understood": {
+     "bytes": 37,
+     "of": 37,
+     "unknown": []
+    },
+    "copies": 45,
+    "seconds": 332,
+    "asks": "a box",
+    "givenByPerson": {
+     "keysToTheForm": 1,
+     "keysToShowARecord": 4,
+     "answers": 0,
+     "names": false,
+     "layout": false,
+     "texts": 1
+    },
+    "answerFilesStaged": 0
+   },
+   "final": {
+    "published": true,
+    "why": null,
+    "saved": "5 of 5",
+    "unseen": "5 of 5",
+    "badRecord": "refused or flagged",
+    "boxes": {
+     "found": 3,
+     "withColumn": 3,
+     "leftAlone": 0
+    },
+    "understood": {
+     "bytes": 37,
+     "of": 37,
+     "unknown": []
+    },
+    "copies": 61,
+    "seconds": 379,
+    "asks": null,
+    "givenByPerson": {
+     "keysToTheForm": 1,
+     "keysToShowARecord": 4,
+     "answers": 0,
+     "names": false,
+     "layout": false,
+     "texts": 0
+    },
+    "answerFilesStaged": 0
+   },
+   "runs": [
+    {
+     "run": 1,
+     "changed": "the learner before the repair",
+     "commit": "30bf618",
+     "published": false,
+     "saved": "0 of 5, not reached",
+     "unseen": "0 of 5, not reached",
+     "why": "the menu was taken for a box of the form, so no column is proven for one box"
+    },
+    {
+     "run": 2,
+     "changed": "each box is proven before text goes in, and a form can end by itself",
+     "commit": null,
+     "published": false,
+     "saved": "0 of 5, not reached",
+     "unseen": "0 of 5, not reached",
+     "why": "0 of 5 and 0 of 5: the last box saves with its last letter, and the learner read the box after it was gone. The next run wrote over this report, so only its log tells it"
+    },
+    {
+     "run": 3,
+     "changed": "a last box that saves by itself is read before its last letter",
+     "commit": null,
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 4,
+     "changed": "one full round on one commit",
+     "commit": "8bf2462",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    }
+   ],
+   "share": {
+    "shared": false,
+    "fieldsNotProven": []
+   },
+   "againstHand": {
+    "why": "nobody made a map by hand"
+   },
+   "role": "our own small program, made to repeat the faults of that test"
   }
  ]
 }
