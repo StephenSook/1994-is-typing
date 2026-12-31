@@ -28,6 +28,7 @@ One meaning for each, so two builders cannot read them in two ways.
 | `at` in `bytes`, `Diff.side`, `FileError`, `FixedColumn` | bytes from 0, from the start of the file (for a column: of its record) |
 | `at` in `BadByte` and `BadLetter` | place in the value, from 0: bytes for the first, letters for the second |
 | `queuePosition` | 0 is next |
+| `RecordRow.rev` | 0 for a starting record. Its `rowVersion` starts at 1 |
 | `ms`, `endsAt`, `until` | milliseconds; times are UTC in ISO 8601 with a `Z` |
 | `century.from` | the first year of the hundred years that two digits can mean. `from: 1930` reads 29 as 2029 and 30 as 1930 |
 | `provenLetters` | a plain list of letters. No ranges |

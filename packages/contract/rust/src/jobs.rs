@@ -338,7 +338,7 @@ pub struct RecordRow {
 impl Checked for RecordRow {
     fn problems(&self) -> Vec<String> {
         Rules::new()
-            .need(self.row_version > 0 && self.rev > 0, "versions start at 1")
+            .need(self.row_version > 0, "row versions start at 1")
             .need(vals_fit(&self.values), "too many fields, or one too long")
             .sha(&self.hash)
             .sha(&self.copy)

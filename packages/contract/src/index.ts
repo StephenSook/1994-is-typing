@@ -351,7 +351,7 @@ export const ReceiptView = z.strictObject({
 export type ReceiptView = z.infer<typeof ReceiptView>;
 
 /** One record as it stands in the head book. rev = the revision that last changed it. */
-export const RecordRow = z.strictObject({ rev: Int.min(1), formId: Id, key: z.string().min(1), rowVersion: Int.min(1), hash: Sha, values: Vals, copy: Sha });
+export const RecordRow = z.strictObject({ rev: Count, formId: Id, key: z.string().min(1), rowVersion: Int.min(1), hash: Sha, values: Vals, copy: Sha });
 export type RecordRow = z.infer<typeof RecordRow>;
 
 // ---------- the socket ----------
