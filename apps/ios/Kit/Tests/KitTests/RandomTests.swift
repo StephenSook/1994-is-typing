@@ -121,6 +121,11 @@ import Testing
       still = now == last && inFlight == 0 ? still + 1 : 0
       last = now
     }
+    // On a busy computer an answer can need longer than that. One that never lands is found by the check.
+    for _ in 0..<2000 {
+      if fuse.dead || full || station.mine.allSatisfy({ $0.last?.stateVersion ?? 0 >= told[$0.id] ?? 0 || soft.contains($0.id) }) { break }
+      try? await Task.sleep(for: .milliseconds(1))
+    }
   }
 
   // MARK: The shop's side of the line
@@ -281,7 +286,9 @@ import Testing
     if stake.refused > open.count(where: { refused.contains($0.key) }) { fail("F an entry counts as refused that nobody refused") }
     // Two records for one wish only after a warning.
     var records: [String: Int] = [:]
-    for shop in shops.values { for one in shop.work.values where one.job.kind == .add { records[one.send["name"] ?? "", default: 0] += 1 } }
+    // One that the shop refused is no record, and when the phone has heard so its words may go again under a new number.
+    func gone(_ job: JobInSnapshot) -> Bool { job.state == .refused && told[job.id] ?? 0 >= job.stateVersion }
+    for shop in shops.values { for one in shop.work.values where one.job.kind == .add && !gone(one.job) { records[one.send["name"] ?? "", default: 0] += 1 } }
     for (name, count) in records where count > 1 + (warned[name] ?? 0) { fail("C two records for one entry without a warning") }
     // E. The words in the form are of this shop, or of none.
     if let now = form.values["name"], !now.isEmpty, form.shown == nil, let of = written(now), of != station.shop?.shopId, station.link != .ended { fail("E words of another shop are in the form") }
