@@ -1,0 +1,43 @@
+// The whole client against a small shop that is the truth. WHOLE_RUNS and WHOLE_SEED play more stories, or one again.
+// WHOLE_TRACE=1 writes what every page and the shop know after each step. WHOLE_LOG names a file for everything that went wrong.
+import { createHash } from 'node:crypto';
+import { writeFileSync } from 'node:fs';
+import { afterAll, beforeAll, expect, it, vi } from 'vitest';
+import { loadWords } from '../../src/words';
+import { watchDatabase } from './browser';
+import { story } from './story';
+
+const FIRST = Number(process.env.WHOLE_SEED ?? 1);
+const RUNS = Number(process.env.WHOLE_RUNS ?? 200);
+const words = await loadWords('en');
+/** What has to happen in some of the stories. */
+const OFTEN = ['status saved', 'status waiting_on_phone', 'status refreshing', 'status unsure', 'status conflict', 'status refused', 'wrong receipt', 'job edit saved', 'a late answer', 'two tabs', 'all pages died', 'phoneFull', 'practiceClosed', 'asked about two'];
+let leave: () => void;
+
+beforeAll(() => {
+  leave = watchDatabase();
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  // The real one answers from another thread, at a moment that nobody can play again.
+  vi.spyOn(crypto.subtle, 'digest').mockImplementation(async (_, data) => new Uint8Array(createHash('sha256').update(new Uint8Array(data as ArrayBuffer)).digest()).buffer);
+});
+afterAll(() => leave());
+
+it(`${RUNS} random stories, and after every step nothing is said that the shop does not know`, async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  for (const name of ['error', 'warn'] as const) vi.spyOn(console, name).mockImplementation(() => undefined);
+  const wrong: string[] = [];
+  const seen = new Map<string, number>();
+  try {
+    for (let seed = FIRST; seed < FIRST + RUNS; seed++) {
+      const { run, clock, seen: here } = await story(seed, words);
+      clock((ms) => { vi.advanceTimersByTime(ms); });
+      await run().catch((error: Error) => { wrong.push(error.message); });
+      for (const what of here) seen.set(what, (seen.get(what) ?? 0) + 1);
+      vi.clearAllTimers();
+    }
+  } finally { vi.useRealTimers(); }
+  if (process.env.WHOLE_LOG) writeFileSync(process.env.WHOLE_LOG, [...wrong, JSON.stringify([...seen].sort((a, b) => a[1] - b[1]))].join('\n\n'));
+  expect(wrong.length ? `${wrong.length} of ${RUNS}\n${wrong.slice(0, 5).join('\n\n')}` : '').toBe('');
+  // A test whose stories go nowhere would be green too.
+  if (RUNS >= 200) expect(OFTEN.filter((what) => !seen.has(what))).toEqual([]);
+}, 60000 + RUNS * 400);
