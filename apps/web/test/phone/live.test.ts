@@ -8,6 +8,11 @@ if (aws.source !== 'aws') throw Error('fixture');
 const end = Date.parse(aws.endsAt);
 
 function setup(...answers: unknown[]) {
+  let shown = true;
+  let changed = () => {};
+  const look = (value: boolean) => { shown = value; changed(); };
+  const unwatch = vi.fn();
+  const sight = { seen: () => shown, watch: (run: () => void) => { changed = run; return unwatch; } };
   const sockets: Socket[] = [];
   class Socket {
     onmessage: WebSocket['onmessage'] = null;
@@ -28,8 +33,8 @@ function setup(...answers: unknown[]) {
   const door = vi.fn(async () => DoorAnswer.parse(answers.shift() ?? aws));
   const onDoor = vi.fn();
   const now = vi.fn(() => end - 90000);
-  const client = live({ shopId: add.shopId, door, Socket, clock: { now, later }, onDoor });
-  return { client, sockets, timers, door, onDoor, now };
+  const client = live({ shopId: add.shopId, door, Socket, clock: { now, later }, onDoor, sight });
+  return { client, sockets, timers, door, onDoor, now, look, unwatch };
 }
 
 it('validates every message and requests a full screen for a missing frame', async () => {
@@ -139,6 +144,67 @@ it('starts again when the snapshot it asked for never comes', async () => {
   expect(sockets[0]!.close).toHaveBeenCalledOnce();
   client.close();
 });
+it('gives each socket eight seconds for its first snapshot and backs off until one arrives', async () => {
+  const { client, sockets, timers } = setup();
+  await client.ready;
+  let pause = 0;
+  for (const index of [0, 1]) {
+    const deadline = timers.at(-1)!;
+    expect(deadline.ms).toBe(8000);
+    sockets[index]!.message({ ...snapshot, shopId: crypto.randomUUID() });
+    await deadline.run();
+    expect(sockets[index]!.close).toHaveBeenCalledOnce();
+    const retry = timers.at(-1)!;
+    expect(retry.ms).toBeGreaterThan(pause);
+    pause = retry.ms;
+    await retry.run();
+  }
+  const deadline = timers.at(-1)!;
+  sockets[2]!.message(snapshot);
+  expect(deadline.cancel).toHaveBeenCalledOnce();
+  await deadline.run();
+  expect(sockets[2]!.close).not.toHaveBeenCalled();
+  client.close();
+});
+it('requests a full screen when the snapshot itself follows a gap', async () => {
+  const { client, sockets } = setup();
+  await client.ready;
+  const socket = sockets[0]!;
+  socket.message(snapshot);
+  socket.message(event('screen-full', 'screen'));
+  socket.message({ ...snapshot, seq: 4 });
+  expect(client.page.needSnapshot).toBe(false);
+  expect(socket.send.mock.calls).toEqual([[JSON.stringify({ t: 'need_full_screen' })]]);
+  client.close();
+});
+it.each(['gap', 'reconnect', 'early screen'])('asks once per missing full screen after %s', async reason => {
+  const { client, sockets, timers } = setup();
+  await client.ready;
+  const first = sockets[0]!;
+  if (reason !== 'early screen') {
+    first.message(snapshot);
+    first.message(event('screen-full', 'screen'));
+  }
+  if (reason === 'reconnect') {
+    first.drop();
+    await timers.at(-1)!.run();
+  }
+  const socket = sockets.at(-1)!;
+  const part = event('screen-part', 'screen');
+  const seq = reason === 'gap' ? 4 : 1;
+  socket.message({ ...part, seq });
+  expect(socket.send.mock.calls).toEqual([[JSON.stringify({ t: 'need_snapshot' })]]);
+  socket.message({ ...snapshot, seq: seq + 1 });
+  const ask = JSON.stringify({ t: 'need_full_screen' });
+  expect(socket.send.mock.calls[1]).toEqual([ask]);
+  socket.message({ ...part, seq: seq + 2 });
+  socket.message({ ...part, seq: seq + 3 });
+  expect(socket.send).toHaveBeenCalledTimes(2);
+  socket.message({ ...event('screen-full', 'screen'), seq: seq + 4 });
+  socket.message({ ...part, baseFrame: 80, frame: 81, seq: seq + 5 });
+  expect(socket.send.mock.calls.slice(1)).toEqual([[ask], [ask]]);
+  client.close();
+});
 it.each(['old-pc', 'old-app'])('opens no socket when the door says %s', async source => {
   const { client, sockets, timers } = setup(recorded('requests/door-answer-' + source));
   await client.ready;
@@ -163,5 +229,67 @@ it('sends a key only with my own lease and numbers every press', async () => {
   socket.message({ ...mine, seq: snapshot.seq + 3, lease: mine.lease + 1 });
   client.press(key.press);
   expect(JSON.parse(socket.send.mock.lastCall![0])).toMatchObject({ n: 1, lease: mine.lease + 1 });
+  client.close();
+});
+
+const here = JSON.stringify({ t: 'here' });
+
+it('says every 20 seconds that somebody is looking, so AWS keeps the socket and the machine', async () => {
+  const { client, sockets, timers, now } = setup();
+  await client.ready;
+  const socket = sockets[0]!;
+  expect(timers.some((t) => t.ms === 20000)).toBe(false);
+  socket.message(snapshot);
+  socket.send.mockClear();
+  for (let n = 1; n <= 3; n++) {
+    now.mockReturnValue(end - 90000 + n * 20000);
+    await timers.filter((t) => t.ms === 20000).at(-1)!.run();
+    expect(socket.send.mock.calls.filter(([m]) => m === here)).toHaveLength(n);
+    socket.message({ ...event('here', 'here'), seq: 1 + n });
+  }
+  expect(sockets).toHaveLength(1);
+  client.close();
+});
+it('treats 45 silent seconds as a lost machine', async () => {
+  const { client, sockets, timers, now } = setup();
+  await client.ready;
+  sockets[0]!.message(snapshot);
+  now.mockReturnValue(end - 90000 + 46000);
+  await timers.filter((t) => t.ms === 20000).at(-1)!.run();
+  expect(sockets[0]!.close).toHaveBeenCalled();
+  expect(client.page.needSnapshot).toBe(true);
+  await timers.at(-1)!.run();
+  expect(sockets).toHaveLength(2);
+  client.close();
+});
+it('a hidden page says nothing, does not wake the machine, and comes back when somebody looks', async () => {
+  const { client, sockets, timers, door, look, unwatch } = setup();
+  await client.ready;
+  const socket = sockets[0]!;
+  socket.message(snapshot);
+  look(false);
+  socket.send.mockClear();
+  await timers.filter((t) => t.ms === 20000).at(-1)!.run();
+  expect(socket.send).not.toHaveBeenCalled();
+  socket.drop(); // AWS cuts it after a minute
+  await timers.at(-1)!.run();
+  expect(door).toHaveBeenCalledOnce();
+  expect(client.page.jobs.size).toBeGreaterThan(0); // the line stays on the page
+  look(true);
+  await vi.waitFor(() => expect(sockets).toHaveLength(2));
+  expect(door).toHaveBeenCalledTimes(2);
+  client.close();
+  expect(unwatch).toHaveBeenCalledOnce();
+});
+it('a page opened in a hidden tab waits, and a short look away keeps its socket', async () => {
+  const { client, sockets, look } = setup();
+  await client.ready;
+  const socket = sockets[0]!;
+  socket.message(snapshot);
+  socket.send.mockClear();
+  look(false);
+  look(true);
+  expect(socket.send.mock.calls).toEqual([[here]]);
+  expect(sockets).toHaveLength(1);
   client.close();
 });

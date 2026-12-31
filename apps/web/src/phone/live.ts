@@ -1,5 +1,9 @@
 import { ClientMessage, DoorAnswer, LiveEvent, type Door, type Key } from '@1994/contract';
-import { initial, receive, reconnect, type Page } from './store';
+import { initial, receive, reconnect, signalAge, type Page } from './store';
+
+/** AWS cuts a socket after 60 silent seconds, and counts each message as somebody being there. */
+const HERE_EVERY = 20000;
+const LOST_AFTER = 45000;
 
 type Socket = Pick<WebSocket, 'onmessage' | 'onclose' | 'onerror' | 'send' | 'close'>;
 type SocketClass = new (url: string, protocols?: string | string[]) => Socket;
@@ -13,7 +17,17 @@ interface Options {
   onDoor?: (answer: DoorAnswer) => void;
   onError?: (error: unknown) => void;
   connect?: (Socket: SocketClass, door: Door) => Socket;
+  /** Is the page on the screen? A hidden page says nothing and does not come back by itself, so the machine may sleep. */
+  sight?: { seen: () => boolean; watch: (changed: () => void) => () => void };
 }
+
+const ownSight: NonNullable<Options['sight']> = {
+  seen: () => document.visibilityState === 'visible',
+  watch(changed) {
+    document.addEventListener('visibilitychange', changed);
+    return () => document.removeEventListener('visibilitychange', changed);
+  },
+};
 
 /** AWS reads the key and the port from the socket's protocol list, so neither is ever in an address or a log. */
 function open8080(Socket: SocketClass, { url, token, port }: Door) {
@@ -30,7 +44,7 @@ function parse(data: unknown) {
 }
 
 export function live(options: Options) {
-  const { clock, Socket } = options;
+  const { clock, Socket, sight = ownSight } = options;
   let page = initial(options.shopId);
   let socket: Socket | undefined;
   let closed = false;
@@ -38,6 +52,10 @@ export function live(options: Options) {
   let badMessages = 0;
   let cancel: (() => void) | undefined;
   let generation = 0;
+  let cancelConnect: (() => void) | undefined;
+  let cancelHere: (() => void) | undefined;
+  let resting = false; // hidden with no socket: wait until somebody looks
+  let askedFullScreen = false;
   let cancelAsk: (() => void) | undefined; // set while a new snapshot is on its way
   let lease = 0;
   let pressed = 0;
@@ -51,7 +69,10 @@ export function live(options: Options) {
     generation++;
     cancel?.();
     cancelAsk?.();
-    cancel = cancelAsk = undefined;
+    cancelConnect?.();
+    cancelHere?.();
+    cancel = cancelAsk = cancelConnect = cancelHere = undefined;
+    askedFullScreen = false;
     const old = socket;
     socket = undefined;
     old?.close();
@@ -82,6 +103,24 @@ export function live(options: Options) {
     }
   }
 
+  function sayHere() {
+    cancelHere?.();
+    const id = generation;
+    cancelHere = clock.later(HERE_EVERY, async () => {
+      if (id !== generation || closed) return;
+      if ((signalAge(page, clock.now()) ?? 0) > LOST_AFTER) return retry();
+      if (!sight.seen() || send({ t: 'here' })) sayHere();
+    });
+  }
+
+  const unwatch = sight.watch(() => {
+    if (closed || !sight.seen()) return;
+    if (resting) {
+      failures = 0;
+      void open();
+    } else if (page.seq && send({ t: 'here' })) sayHere();
+  });
+
   function askSnapshot() {
     if (cancelAsk || !send({ t: 'need_snapshot' })) return;
     const id = generation;
@@ -94,7 +133,6 @@ export function live(options: Options) {
       badMessages++;
       return;
     }
-    const requested = page.needFullScreen && page.seq !== 0;
     const next = receive(page, event, clock.now());
     if (next === page) return;
     update(next);
@@ -105,15 +143,20 @@ export function live(options: Options) {
     if (event.t === 'snapshot') {
       failures = 0;
       cancelAsk?.();
-      cancelAsk = undefined;
+      cancelConnect?.();
+      cancelAsk = cancelConnect = undefined;
+      sayHere();
     }
-    if (next.needFullScreen && !requested) send({ t: 'need_full_screen' });
+    if (!next.needFullScreen) askedFullScreen = false;
+    else if (!askedFullScreen) askedFullScreen = send({ t: 'need_full_screen' });
   }
 
   async function open() {
     disconnect();
     const id = generation;
     if (page.seq) update(reconnect(page));
+    resting = !sight.seen();
+    if (resting) return;
     try {
       const answer = DoorAnswer.parse(await options.door());
       if (closed || id !== generation) return;
@@ -133,6 +176,9 @@ export function live(options: Options) {
       };
       current.onclose = current.onerror = () => { if (socket === current) retry(); };
       schedule(remaining - Math.min(30000, remaining / 2));
+      cancelConnect = clock.later(8000, async () => {
+        if (socket === current && cancelConnect) retry();
+      });
     } catch (error) {
       if (closed || id !== generation) return;
       retry();
@@ -154,6 +200,7 @@ export function live(options: Options) {
     },
     close() {
       closed = true;
+      unwatch();
       disconnect();
     },
   };

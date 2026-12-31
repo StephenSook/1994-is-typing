@@ -36,10 +36,17 @@ it('line, power and keyboard have their own keys', () => {
   expect(says(receive(base, { ...event('line-paused', 'line'), seq: 2 }, 1), add.id).key).toBe('line_paused');
   expect(says(receive(base, { ...event('keyboard-other', 'keyboard'), seq: 2 }, 1), add.id).key).toBe('keyboard_taken');
 });
-it('practice and old PC never claim cloud success', () => {
-  expect(says(saved, add.id, { mode: 'practice' }).key).toBe('practice');
-  expect(says(saved, add.id, { mode: 'practice', storedJobId: add.id }).key).toBe('saved_in_browser');
-  expect(says(saved, add.id, { mode: 'old_pc' }).key).toBe('read_back');
+it.each(['cloud', 'practice', 'old_pc'] as const)('only a matching page uses a %s receipt', place => {
+  const row = saved.jobs.get(add.id)!;
+  const receipt = { ...row.receipt!, place };
+  const page = receive(base, { ...snapshot, seq: 2, headRev: receipt.rev, jobs: [{ ...row, receipt }] }, 1);
+  const success = { cloud: 'saved', practice: 'saved_in_browser', old_pc: 'read_back' };
+  for (const mode of ['cloud', 'practice', 'old_pc'] as const) {
+    const status = says(page, add.id, { mode, storedJobId: add.id });
+    expect(status.key).toBe(mode === place ? success[mode] : 'refreshing');
+    if (mode !== place) expect(status.line).toBeUndefined();
+  }
+  if (place === 'practice') expect(says(page, add.id, { mode: place }).key).toBe('practice');
 });
 it.each(JobKind.options)('receipt line for %s comes from this job', kind => {
   const row = saved.jobs.get(add.id)!;

@@ -61,7 +61,7 @@ export function says(page: Page, id: string, phone: Phone = {}): Status {
   if (job.state === 'waiting') return { ...status('waiting'), position: job.queuePosition! + 1 };
   if (job.state !== 'saved') return status(job.state);
   const { receipt } = job;
-  if (page.needSnapshot || receipt?.jobId !== id || receipt.kind !== job.kind || receipt.rev > page.headRev) {
+  if (page.needSnapshot || receipt?.jobId !== id || receipt.place !== mode || receipt.kind !== job.kind || receipt.rev > page.headRev) {
     return status('refreshing');
   }
   if (mode === 'practice') return status(phone.storedJobId === id ? 'saved_in_browser' : 'practice');
