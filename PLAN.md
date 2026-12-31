@@ -1,0 +1,345 @@
+# 1994 IS TYPING: Plan & Coordination
+
+> Living status doc for Stephen and Deem. Updated on every task change and pushed to `main`.
+> Single source of truth for who is working on what.
+> **Small commits. A status change always goes in its own commit.**
+
+**In a hurry?** Open your own list first: [Stephen](STEPHEN_TASKS.md), [Deem](DEEM_TASKS.md). Then come back here for the lanes, the contracts and the open questions.
+
+**Project:** 1994 Is Typing. Small shops still run on one old DOS program on one computer. Staff fill in a short form on their phone, and the old program types it in by itself. The phone says Saved only after a separate check finds the record in the program's own file.
+
+**Team:**
+- **Stephen:** frontend and mobile. The phone form, the desk, the 3D room, the look, the languages, the iPhone and Android apps.
+- **Deem:** backend. The database, the line, the save rules, the driver, the machine on AWS, the Lambdas.
+- **Claude on Stephen's Mac:** builds Stephen's rows. It also owns the foundation, the short tests, the file readers and the old programs. It builds nothing in Deem's folders.
+
+**Event:** AWS Amplify Your Ideas. **Hard deadline: Sat Jan 16, 2027, 2:59 AM ET.** We start publishing **Tue Jan 12, 7 PM ET** and everything is in by **Wed Jan 13, 7 PM ET**.
+
+**Repo:** `github.com/StephenSook/1994-is-typing`, private until the security scan is clean. Then it goes public, history included. So write every commit, branch name and note as if a stranger reads it.
+
+**The detail is in five files.** Read the one for your row before you start:
+[`docs/plan/TASKS.md`](docs/plan/TASKS.md) (every task, with its tests) · [`docs/plan/DATABASE.md`](docs/plan/DATABASE.md) · [`docs/plan/CONTRACT.md`](docs/plan/CONTRACT.md) · [`docs/plan/MACHINES.md`](docs/plan/MACHINES.md) · [`docs/plan/MOBILE.md`](docs/plan/MOBILE.md) · the look: [`docs/look/BRIEF.md`](docs/look/BRIEF.md)
+
+**Legend:** ✅ done · 🟡 in progress · ⬜ not started · ⛔ blocked · ✂️ cut
+
+**A claim goes stale after 4 hours** without a commit. Ask the owner first, then take the row.
+
+---
+
+## Our eight rules
+
+1. The phone may say Saved only when the database says `saved`. Only the function `publish` sets that.
+2. No made-up data on any path a visitor can reach. Sample records are invented, typed in through the real path, and marked "sample".
+3. The old program is never changed. Its fixed files are hashed before and after every run.
+4. A letter we have not proven is not typed. A wrong letter table reads its own mistake back as correct.
+5. AI never touches a save. Everything works with the model key empty.
+6. If we say it, a file in `docs/` proves it. If it doesn't work yet, the page says "not run yet".
+7. We run old programs only inside the emulator, with no internet.
+8. AWS spend is $25 for the whole build. The alarm rings at $15. Ask before anything new that costs money.
+
+## Words in this file
+
+| Word | What we mean |
+|---|---|
+| Book | All the data files of one shop's old program |
+| Revision, head | One saved copy of the book. The head is the present one |
+| Job | One entry from a phone: add, edit, undo, restore, desk change or import |
+| The line | Jobs waiting their turn. One shop types one job at a time |
+| Fence | A number that goes up with each new machine. The database refuses an older one |
+| Machine | The small AWS computer that runs one shop's old program |
+| Driver | The Rust code that looks at the screen and picks the next key |
+| Checker | A separate Lambda that reads the stored file itself. The machine is not its own judge |
+| Map | Which box on the old screen goes with which box on the phone, and which column in the file |
+| Practice copy | The old program running in the visitor's own browser. It says "Saved in this browser", never Saved |
+| Recorded events | Example messages in `packages/contract/recorded/`. Screens get built on them before the backend is up |
+| Accept (a column) | The row is done when this is true |
+| Codes | 7a is a row. H2 is a step only a person can do. D3 is a decision, Q1 an open question |
+
+---
+
+## How one save works
+
+```mermaid
+flowchart TD
+  P["Phone: tap Save"] --> L["Database: job waits in the line"]
+  L --> M["Machine: loads the book, starts the old program"]
+  M --> T["Driver: checks the box, types, reads it back, presses save"]
+  T --> F["Machine: freezes a copy of the files and stores it"]
+  F --> C["Checker: reads that copy itself and compares"]
+  C --> D{"All agree?"}
+  D -->|yes| S["Database: this copy is the book, job is saved"]
+  D -->|no| N["Refused, or could not tell"]
+  S --> G["Phone: Saved"]
+```
+
+## Who waits on whom
+
+```mermaid
+flowchart TD
+  ONE["1 repo, contract, CI (Claude)"] --> FIVE["5 database (Deem)"]
+  ONE --> SIX["6 driver (Deem)"]
+  ONE --> EIGHT["8a checker and Gatekeeper (Deem)"]
+  ONE --> NINE["9 phone form (Stephen)"]
+  ONE --> TEN["10 desk page (Stephen)"]
+  TWO["2a to 2h short tests (Claude)"] --> FIVE
+  TWO --> SEVEN["7a machine (Deem)"]
+  THREE["3 file and screen readers (Claude)"] --> SIX
+  THREE --> EIGHT
+  FOUR["4 old programs and maps (Claude)"] --> SIX
+  FIVE --> SEVEN
+  SIX --> SEVEN
+  SEVEN --> FIRST["11a first whole save on the live address, Sun Jan 3"]
+  EIGHT --> FIRST
+  NINE --> FIRST
+  TEN --> FIRST
+  FIRST --> LOOK["Stage U, room and look (Stephen)"]
+  FIRST --> PLUG["13 pull the plug (Deem)"]
+  FIRST --> LEARN["14 learn a program (Claude)"]
+  FIRST --> UNDO["17 undo and history (Deem)"]
+```
+
+---
+
+## Dates that matter (Eastern)
+
+| Latest by | Must be true |
+|---|---|
+| Thu Dec 31 | Repo, contract and CI are up. Spending limits are on. 2a, 2b, 2f and 2h run |
+| Fri Jan 1 | A real machine starts, takes a key, reads a screen and stores a copy, and the checker reads it |
+| **Sat Jan 2** | **Gate A.** Every short test has its answer |
+| **Sun Jan 3** | **The first whole save on the live address, as a guest. A second browser finds the record** |
+| Mon Jan 4 | A second real phone finds the record. Recovery works |
+| Tue Jan 5 | Edits that clash, keyboard hand-over, guests kept apart, practice copy, lost network |
+| **Wed Jan 6** | **Gate B.** Ten people on their own phones: 8 finish, 7 can say what happened |
+| Fri Jan 8 | Plug counts, learner results, person against machine, undo and restore |
+| Sun Jan 10 | Languages, look and extras accepted. Signed Android file |
+| Mon Jan 11 | One release candidate with fixed versions. Every claim checked against the code |
+| Tue Jan 12, 7 PM | We start publishing |
+| Wed Jan 13, 7 PM | All of it is in, and opens signed out |
+
+---
+
+## Status Dashboard
+
+### Phase 0: ground (Wed Dec 30 to Thu Dec 31)
+
+| # | Task | File(s) | Owner | Status | Deps | Accept | Notes |
+|---|---|---|---|---|---|---|---|
+| 0.1 | Private repo, this plan, both task files, the detail docs | `PLAN.md`, `*_TASKS.md`, `docs/plan/` | Claude, **Stephen** checks | 🟡 | n/a | Private. Each task file matches this table row for row |  |
+| 0.2 | Your laptop works: clone, Node 24, pnpm 10, Rust stable with `wasm32-unknown-unknown`, Docker | n/a | everyone | ⬜ | H1 | `make check` passes, and you wrote your name in Notes | Windows: use WSL |
+| 0.3 | Read the contract and the database doc. Say what you'd change before code depends on them | `packages/contract/`, `docs/plan/DATABASE.md` | **Deem**, **Stephen** | ⬜ | 1 | "read, OK" or a question under Open Questions, from each of you | After that it's version 1 |
+| 1 | Contract in TypeScript and Rust with recorded events, CI with guards, preview deploys, rollback steps | `packages/contract/`, `.github/`, `Makefile`, `docs/rollback.md` | Claude, **Stephen** checks | 🟡 | n/a | CI is green. Each guard was seen to fail once. Preview A, preview B, back to A, then B again | The Amplify skill was installed before the first commit: `docs/proof/` |
+
+### Phase 1: the short tests (Thu Dec 31 to Sat Jan 2)
+
+Each one answers a question we'd otherwise guess. Results go in `docs/spikes/<id>.md`, good or bad.
+
+| # | Question | File(s) | Owner | Status | Deps | Accept | Notes |
+|---|---|---|---|---|---|---|---|
+| 2a | Can we read the old screen and type from outside the emulator? | `spikes/keys/` | Claude | ⬜ | n/a | Text right on three programs, 50 paced keys, 0 lost | Backup: xdotool |
+| 2b | Does the machine work on AWS: wake, sleep, stop, age limit? | `spikes/aws/`, `spikes/machine/` | Claude, **Deem** reads it | ⬜ | H4, 1 | Wake under 3 s in 19 of 20, same screen, next key works | Backup: Fargate |
+| 2c | Kill it at 11 points. Is anything lost or doubled? | `spikes/machine/` | Claude, **Deem** reads it | ⬜ | 2a, 2f | 0 lost, 0 doubled, 10 kills at each point |  |
+| 2d | Does our script work on a program it never saw? | `spikes/keys/` | Claude | ⬜ | 2a | One record saved with start-up keys only | By Sun Jan 3. The first result is kept forever |
+| 2e | Do the access rules hold on the live Data API? | `spikes/access/` | Claude with **Deem** | ⬜ | 1, H4 | Every table and function, for every role, refuses what it should. A guest works with sign-in off | Own schema, never `migrations/` |
+| 2f | Do the save rules hold in every order of events? | `spec/` | Claude, **Deem** reads it | ⬜ | n/a | Designs A, B and C fail with a trace. E passes | TLA+ |
+| 2g | Does one checker give the same answer in both places? | `spikes/print/`, `crates/` | Claude | ⬜ | 3 | Same answer native and as WebAssembly on every saved file | Needed before the first live save |
+| 2h | Can we catch what the old program prints? | `spikes/print/` | Claude | ⬜ | 2a | One real bill's text in a file, from a normal print | If not, the printed bill is cut |
+
+### Phase 2: the core loop (Thu Dec 31 to Wed Jan 6)
+
+| # | Task | File(s) | Owner | Status | Deps | Accept | Notes |
+|---|---|---|---|---|---|---|---|
+| 3 | Screen reader and file reader | `crates/text/`, `crates/screen/`, `crates/book/`, `crates/dbf/`, `crates/fixed/` | Claude | ⬜ | 1 | One row added and the old rows are the same, on real files | The runner, the browser and the checker use this same code |
+| 4 | The old programs: rights, clean sample books, maps | `programs/` | Claude, **Stephen** checks the rights | ⬜ | 3 for the maps | No original person's name is left in any byte. Each program has its licence and source |  |
+| 5 | **Tables, access rules, the line, the save rules** | `migrations/`, `tests/sql/`, `docs/design/` | **Deem** | ⬜ | 2e, 2f to finish | Every test named in Task 5 passes | Start on day one with the six small tables in `docs/design/` |
+| 6 | **The driver** | `crates/driver/` | **Deem** | ⬜ | 1 to start, 3 and 4 to finish | Wrong box stops before typing. A mismatch never saves | Starts on recorded screens |
+| 7a | **The machine: start, load, save, recover** | `crates/runner/`, `machine/` | **Deem** | ⬜ | 2a, 2b, 5, 6 | One customer goes in live. A second process downloads the file and finds the row | Passes together with 8a |
+| 7b | **The machine: keyboard restart and the 7 hour change-over** | `crates/runner/` | **Deem** | ⬜ | 11a | A swap at the age limit loses nothing |  |
+| 8a | **Checker, Gatekeeper, wake, cut, hourly sweep** | `functions/` | **Deem** | ⬜ | 1, 2b | A stored book with the wrong customer is refused. Two callers get one machine | Starts from two saved files |
+| 8b | **Limits, cleaning, full house** | `functions/gatekeeper/`, `functions/cleaner/` | **Deem** | ⬜ | 7a, 8a | Ten visitors on one network. Guest data is gone within 24 hours |  |
+| 9 | The phone form, every state | `apps/web/src/phone/` | **Stephen** | ⬜ | 1 | Every state from recorded events. Saved is in view at 390 x 844 without scrolling |  |
+| 10 | The desk page, flat and finished | `apps/web/src/desk/` | **Stephen** | ⬜ | 1 | Six widths with no sideways scroll. Works with scripts off for the first line |  |
+| 11a | First whole save, then edits, clash, keyboard hand-over, restore path | `apps/web/src/main.tsx`, `apps/web/src/session.ts`, `tests/e2e/`, and **Deem's** half in `migrations/`, `crates/runner/` | **Stephen** and **Deem** | ⬜ | 7a, 8a, 9, 10 | A guest saves on the live address. A second browser finds the row within 2 s of Saved |  |
+| 11b | Roles, ten phones, shared drafts | same | **Stephen** and **Deem** | ⬜ | 7b, 8b | 50 jobs from 10 phones make 50 rows. Ten repeated taps add none |  |
+| 12 | Weak signal, and the practice copy in the browser | `apps/web/src/phone/outbox.ts`, `apps/web/src/local/`, `crates/web/` | **Stephen** | ⬜ | 1 for the line, 6 for the practice copy | Cut the network after the tap, reload, reconnect: one row |  |
+
+### Phase 3: proof (Tue Jan 5 to Sun Jan 10)
+
+| # | Task | File(s) | Owner | Status | Deps | Accept | Notes |
+|---|---|---|---|---|---|---|---|
+| 13 | **Pull the plug** | `bench/plug/`, `apps/web/src/desk/power.ts` | **Deem**, the button is **Stephen's** | ⬜ | 11a | 110 confirmed cuts: 0 lost, 0 doubled, 0 surprise rows |  |
+| 14 | Learn a program | `crates/finder/`, `apps/web/src/desk/learn/` | Claude | ⬜ | 6, 7a | At least one form in each program, and 5 of 5 records it never saw |  |
+| 15 | Person against machine | `bench/twin/` | Claude, **Stephen** types | ⬜ | 11a | 20 of 20 records the same. `make prove` prints the table from a clean clone |  |
+| 16 | Owner setup, upload, take your shop with you | `apps/web/src/setup/`, `apps/web/src/desk/files/`, **Deem's** half in `migrations/`, `functions/` | **Stephen** screens, **Deem** server | ⬜ | 5 to start, 11b and 14 to finish | A person who didn't build it opens the zip on a clean computer and finds the record |  |
+| 17 | **Edits, conflict, history, undo** | `crates/runner/src/replay.rs`, `migrations/`, screens in `apps/web/src/desk/history/` | **Deem**, screens **Stephen** | ⬜ | 11a | Five adds, undo the 2nd, four remain and nothing else differs |  |
+| 18 | Extras, in the order in `TASKS.md` | `apps/web/src/extras/`, **Deem's** half in `functions/` | **Stephen** screens, **Deem** server | ⬜ | what each one uses | Each has one browser test |  |
+| 19 | `/proof` and the reviewer's page | `apps/web/src/proof/`, `docs/JUDGE.md` | **Stephen** | ⬜ | 1 to start | Every number has a file behind it and shows with scripts off | "not run yet" until a result exists |
+
+### Phase 4: worldwide (Thu Dec 31 to Sun Jan 10)
+
+| # | Task | File(s) | Owner | Status | Deps | Accept | Notes |
+|---|---|---|---|---|---|---|---|
+| W1 | Letter tables that are proven | `crates/text/` | Claude | ⬜ | 1 | A wrong table is not saved. "Descrição" shows right on the old screen | Core. By Sun Jan 3 |
+| W2 | Find a program's letter table | `crates/finder/src/table.rs` | Claude | ⬜ | W1, 14 | Two programs from Brazil, two different tables, both found |  |
+| W3 | The phone in 20 languages, every US state and time zone | `apps/web/src/words/` | **Stephen** | ⬜ | 1, 9 | CI fails on a word outside the list. Three languages fill one 1994 book |  |
+| W4 | Right to left | `crates/text/src/order.rs`, phone layout | **Stephen**, Claude the Rust half | ⬜ | W1, W3 | The phone turns around. The old screen never does |  |
+| W5 | Real old programs from other countries | `programs/` | Claude | ⬜ | W1, 6 | 5 of 5 records per language: typed, seen, stored, reopened |  |
+| W6 | **Machines near the shop** | `functions/template.yaml`, `docs/regions.md` | **Deem** | ⬜ | 8b | One real checked save in each region we name |  |
+| W7 | Japanese, one test | `docs/spikes/cjk.md` | Claude | ⬜ | Gate B | One line read, one word typed. If not, the page says so |  |
+
+### Phase 5: the look (Thu Dec 31 to Sun Jan 10)
+
+| # | Task | File(s) | Owner | Status | Deps | Accept | Notes |
+|---|---|---|---|---|---|---|---|
+| U0 | Two drafts of the room and the phone form. Stephen picks | `art/drafts/` | **Stephen** | ⬜ | n/a | One of each is picked |  |
+| U1 | Colours, type, icons | `apps/web/src/look/` | **Stephen** | ⬜ | n/a | Contrast is computed for every pair |  |
+| U2 | The live old screen, sharp at every size | `apps/web/src/look/crt/` | **Stephen** | ⬜ | 1, U1 | Our pixels equal the font's own at ratio 1, 1.5, 2 and 3 |  |
+| U3 | The office desktop: windows, themes, menu | `apps/web/src/look/desktop/` | **Stephen** | ⬜ | 10, U1 | Every window works by keyboard |  |
+| U4 | The 3D room | `art/`, `apps/web/src/look/room/` | **Stephen** | ⬜ | U0 | Under 80,000 triangles and 1.2 MB. 0 frames drawn when nothing moves |  |
+| U5 | Desk objects that each do a real job | `apps/web/src/look/room/` | **Stephen** | ⬜ | U4, 13 | The power strip cuts the real machine |  |
+| U6 | Sound, all made in code | `apps/web/src/look/sound/` | **Stephen** | ⬜ | U1 | Silent before the first tap. One click per real letter |  |
+| U7 | Sleep, wake, screen saver, small screens | `apps/web/src/look/` | **Stephen** | ⬜ | U3, U4 | All 12 checks in `docs/look/BRIEF.md` part B13 |  |
+
+### Phase 6: phone apps (Thu Dec 31 to Mon Jan 11)
+
+They never take time from 7a, 11a or 13.
+
+| # | Task | File(s) | Owner | Status | Deps | Accept | Notes |
+|---|---|---|---|---|---|---|---|
+| M1 | Six one-hour phone tests | `spikes/mobile/` | **Stephen** | ⬜ | H7 | The pass marks in `docs/plan/MOBILE.md` |  |
+| M2 | The camera reader and the shared Rust core | `crates/eye/`, `crates/mobile/` | Claude | ⬜ | 3, 6 | All 2,000 letters right on saved photos. Glare gives "not sure", never a guess |  |
+| M3 | iPhone app | `apps/ios/` | **Stephen** | ⬜ | 1, H7, H8 | Sign in, fill, scan, send later, lock screen |  |
+| M4 | Android app | `apps/android/` | **Stephen** | ⬜ | 1, H8 | The same, as a signed file on GitHub Releases |  |
+| M5 | Type on a real old computer, and the keyboard bridge | `bridge/`, both apps | **Stephen** | ⬜ | M1, M2, H9 | 20 of 20 records right. Says "Read back on the screen", never Saved |  |
+| M6 | **Lock-screen sender** | `functions/notifier/` | **Deem** | ⬜ | 1 to start, 5 and H8 to finish | One message per change of state. An old message is ignored |  |
+
+### Phase 7: finish (Mon Jan 11 to Wed Jan 13)
+
+| # | Task | File(s) | Owner | Status | Deps | Accept | Notes |
+|---|---|---|---|---|---|---|---|
+| 22 | Polish by eye | `apps/web/` | **Stephen** | ⬜ | U7 | Stephen says yes to each of the 8 main states |  |
+| 23 | One fixed release, outside review, security scan | `docs/release/` | Claude, everyone reads | ⬜ | all | No open serious fault on the visitor's path. A stranger can run the README |  |
+| 24 | The film | `film/` | **Stephen** | ⬜ | 23 | Opens signed out |  |
+| 25 | README, article, project page | `README.md`, `docs/claims.md` | **Stephen**, **Deem** reads the backend half | ⬜ | 23 | Every claim has its file |  |
+| 26 | Stay alive: a real save every day, two alarms | `.github/workflows/alive.yml` | Claude, **Deem** gets the second alarm | ⬜ | first deploy | A wrong address makes both alarms ring | Through Sat Feb 13 |
+
+---
+
+## Steps only a person can do
+
+| # | What | Who | By | Status |
+|---|---|---|---|---|
+| H1 | Accept the GitHub invite to this repo | **Deem** | Thu Dec 31 | ⬜ |
+| H2 | Start the project on Builder Center and invite Deem there. Only the project lead can edit it | **Stephen** | Thu Dec 31 | ⬜ |
+| H3 | Accept that Builder Center invite. Your profile has to match your real age, country and job | **Deem** | Fri Jan 1 | ⬜ |
+| H4 | AWS access for Deem: his own login with two-step sign-in, only for this project | **Stephen** makes it, **Deem** turns on two-step | Thu Dec 31 | ⬜ |
+| H5 | Two-step sign-in on GitHub and AWS, both of us | everyone | Thu Dec 31 | ⬜ |
+| H6 | Pick one draft of the room and one of the phone form (U0) | **Stephen** | Thu Dec 31 | ⬜ |
+| H7 | An iPhone, and a Pixel or Samsung, on the desk for tests | **Stephen** | Thu Dec 31 | ⬜ |
+| H8 | Apple push key, Google ID check, Firebase project | **Stephen** | Sat Jan 2 | ⬜ |
+| H9 | The keyboard board and its adapter, $15 to $40 (ESTIMATE) | **Stephen** | Sat Jan 2 | ⬜ |
+| H10 | Read the phone's words in Portuguese, Spanish and German on a real phone, 20 minutes each | people Stephen finds | Fri Jan 8 | ⬜ |
+| H11 | Make the repo public | **Stephen** | Tue Jan 12 | ⬜ |
+| H12 | Publish the project | **Stephen** | Tue Jan 12, 7 PM | ⬜ |
+
+---
+
+## Lanes and file ownership
+
+One owner for each folder. If your row needs a change in someone else's folder, open a pull request and they review it, or write it under Open Questions.
+
+| Path | Owner | Notes |
+|---|---|---|
+| `migrations/`, `tests/sql/`, `docs/design/` | **Deem** | Nobody else writes a migration |
+| `crates/driver/`, `crates/runner/`, `machine/` | **Deem** | |
+| `functions/`, `docs/regions.md` | **Deem** | |
+| `bench/plug/` | **Deem** | |
+| `packages/contract/`, `.github/`, `Makefile`, root manifests and lockfiles | Claude | A change to the contract needs a yes from both of you |
+| `programs/`, `crates/screen/`, `crates/text/`, `crates/book/`, `crates/dbf/`, `crates/fixed/`, `tests/books/` | Claude | |
+| `spec/`, `spikes/` | Claude | Deem reads every result before he builds on it |
+| `apps/web/src/phone/`, `apps/web/src/words/`, `apps/web/src/local/`, `crates/web/` | **Stephen** | |
+| `apps/web/src/desk/`, `apps/web/src/look/`, `apps/web/src/setup/`, `art/` | **Stephen** | except `desk/learn/` |
+| `crates/finder/`, `apps/web/src/desk/learn/`, `apps/web/src/proof/`, `bench/twin/`, `docs/results/` | Claude | |
+| `crates/eye/`, `crates/mobile/`, `apps/ios/`, `apps/android/`, `bridge/` | **Stephen** | |
+| `tests/e2e/`, `apps/web/src/extras/`, `README.md`, `docs/claims.md`, `film/` | **Stephen** | |
+| `PLAN.md` | both of us, your own rows | |
+| `*_TASKS.md` | Claude keeps them equal to this file | |
+
+**Reviews:** same day. Anything that touches access, saving, secrets or deploys gets a second reader before it goes in.
+
+## Open pull requests (read before touching these files)
+
+None yet.
+
+---
+
+## Shared Contracts
+
+| # | Contract | Owner | Who uses it | Where |
+|---|---|---|---|---|
+| C1 | Jobs, states and receipts | Claude writes, both approve | database, driver, runner, phone, apps | `packages/contract/src/index.ts` |
+| C2 | Live events and client messages (the socket) | Claude writes, both approve | runner, phone, desk, apps | `packages/contract/src/index.ts` |
+| C3 | Door, cut and wake (the Gatekeeper) | Claude writes, both approve | Gatekeeper, phone, desk | `packages/contract/src/index.ts`, `docs/plan/CONTRACT.md` |
+| C4 | Forms, boxes, letter tables | Claude writes, both approve | driver, checker, phone, finder | `packages/contract/src/index.ts` |
+| C5 | Database functions | **Deem** | phone, Gatekeeper, runner, checker | `docs/plan/DATABASE.md`, then `migrations/` |
+| C6 | Recorded events: one example of every message | Claude | every test | `packages/contract/recorded/` |
+
+**A change to a contract is announced in the chat before the commit,** and the commit starts with `CONTRACT:`.
+
+---
+
+## Decisions
+
+| # | Decision | Date |
+|---|---|---|
+| D1 | Stephen has frontend and mobile, Deem has backend | Dec 30 |
+| D2 | Main old program: a Portuguese car dealership system from May 1994 (GPL-3.0) | Dec 30 |
+| D3 | One copy is the book. The shop moves to the live copy, and the old PC opens that same copy | Dec 30 |
+| D4 | The database alone decides what is saved. The files in S3 never do | Dec 30 |
+| D5 | The machine gets no AWS power over the database, only a one-shop secret and a short list of functions | Dec 30 |
+| D6 | Rust for the reader, driver and checker, so the same code runs on AWS, in the browser and on phones | Dec 30 |
+| D7 | Our code is MIT. Each old program and emulator keeps its own licence, in its own folder | Dec 30 |
+| D8 | The look: a 1990s back office around the old program, and one plain, new phone | Dec 30 |
+| D9 | Plain Vite, no server rendering. Automatic promotion stays on. Only the `release` branch reaches the live address | Dec 30 |
+
+## Open Questions
+
+- [ ] **Q1:** Deem, what would you change in `packages/contract/` or `docs/plan/DATABASE.md`? Needs **Deem**, before he writes the first migration
+- [ ] **Q2:** Which hours can each of you not work before Jan 13? Needs both of you
+- [ ] **Q3:** Whose phone rings for the second alarm (row 26)? We wrote Deem. Needs **Deem**
+
+---
+
+## Coordination Protocol
+
+1. **Before starting a task:** `git pull`, set your row to 🟡 with the time in Notes, commit only `PLAN.md`, push. That push is your lock. `./scripts/plan claim 5` does it for you.
+2. **After finishing:** set it to ✅ with one line on how you know it works. Commit, push.
+3. **If blocked:** set it to ⛔ with a one-line reason, and ping whoever can help.
+4. **Hotfixes** skip this. Fix it, then update the row right after.
+5. **Commit messages.** Status: `status: 5 🟡 tables started`. Code: `feat: ...`, `fix: ...`, `test: ...`, `docs: ...`. Contract: `CONTRACT: <field>, <reason>`.
+6. **Handoffs:** write `→ Name` in Notes.
+7. **Pull requests:** one open batch per lane, merged with a merge commit. Never squash, rebase or force-push.
+8. **The daily note.** Each morning, one line each in the chat: done, next, stuck.
+
+If both of you claim the same row, the second push is refused. Pull, see the claim, pick another row. Editing on github.com works too.
+
+```bash
+git pull
+./scripts/plan claim 5      # sets the row to 🟡 with the time, commits only PLAN.md
+git push
+```
+
+How to build and test: [`AGENTS.md`](AGENTS.md).
+
+## Not doing
+
+A chatbot. A dashboard. Typing whole sentences to an AI. Rebuilding an old program. App Store and Play Store releases. A browser extension. A second product.
+
+## Definition of Done
+
+- [ ] A stranger opens the page, saves a record with no login, and a second phone finds it
+- [ ] Pulling the plug at any of the 11 moments loses nothing and doubles nothing
+- [ ] Every claim on the page, in the README and in the film has a file behind it
+- [ ] All tests are green on the published commit and on the live address
+- [ ] The app, the repo, the film and the article open signed out, on a phone
+- [ ] Two alarms watch the live address through Sat Feb 13
