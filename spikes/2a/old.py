@@ -83,12 +83,20 @@ def scan_of(ch, way="scan_code"):
 
 
 class Old:
+    running = []  # so a test that breaks can never leave an emulator behind that answers for the next one
+
     def __init__(self, folder, start, letters=437, conf=None, work="/tmp/c", log="/tmp/dosbox.log", keep=False, lock=True):
         """Copy `folder` to a new place, start the emulator on the copy and run `start`.
 
         `lock` is only ever False in the test that shows what the lock does.
         """
         self.work, self.letters = work, table(letters)
+        try:
+            self.read(MODE, 1)
+        except OSError:
+            pass
+        else:
+            raise SystemExit("another emulator already answers on this port")
         if not keep:
             only_plain_files(folder)
             shutil.rmtree(work, ignore_errors=True)
@@ -106,6 +114,7 @@ class Old:
         self.log = log
         self.t0 = time.time()
         self.proc = subprocess.Popen(["timeout", "-k", "2", "900", *args], stdout=open(log, "wb"), stderr=subprocess.STDOUT, env=env)
+        Old.running.append(self)
         for _ in range(100):
             try:
                 self.read(MODE, 1)
@@ -239,7 +248,7 @@ class Old:
     # ---- screen ----
     def frame(self):
         mode, cols, page = self.read(MODE, 1)[0], int.from_bytes(self.read(COLS, 2), "little"), self.read(PAGE, 1)[0]
-        rows = self.read(ROWS, 1)[0] + 1
+        rows = (self.read(ROWS, 1)[0] or 24) + 1  # cards older than EGA leave a 0 there and always have 25 lines
         if mode not in (2, 3, 7):
             raise WrongMode(f"screen mode {mode} is not a text screen of 80 columns")
         if cols != 80 or rows not in (25, 43, 50):
@@ -272,8 +281,11 @@ class Old:
         return False
 
     def stop(self):
+        if self in Old.running:
+            Old.running.remove(self)
         subprocess.run(["pkill", "-TERM", "-P", str(self.proc.pid)])
         try:
-            self.proc.wait(5)
+            self.proc.wait(8)
         except subprocess.TimeoutExpired:
-            self.proc.kill()
+            subprocess.run(["pkill", "-KILL", "-P", str(self.proc.pid)])
+            self.proc.wait(5)

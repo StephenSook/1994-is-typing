@@ -7,12 +7,12 @@ PROGRAMS = {
     "alankar": dict(folder="/w/alankar", start=["set CLIPPER=F40", "ALANKAR.EXE"], letters=437, conf={}, file="ADDRESS.TRP"),
     "camera3": dict(folder="/p/untrusted-camera3/BIN", start=["set CLIPPER=F40", "CAM3.EXE"], letters=860, conf={"keyboard_layout": "po 860"}, file="SOCIOS.DBF"),
 }
-# row, column, length, column in the file
+# row, column, length, column in the file. Alankar's client code and department come before these: open_form fills them.
 BOXES = {
     "sccv": {"name": (9, 22, 35, "NOMCLI"), "address": (10, 22, 45, "ENDCLI"), "city": (11, 22, 20, "CIDCLI"), "postcode": (12, 22, 9, "CEPCLI"),
              "state": (13, 22, 2, "UFCLI"), "phone": (14, 22, 14, "TELCLI"), "rg": (15, 22, 13, "RGCLI"), "cic": (16, 22, 15, "CICCLI"),
              "birthday": (17, 22, 8, "NASCLI"), "today": (13, 56, 8, "DATCLI"), "group": (16, 64, 1, "CONSOR")},
-    "alankar": {"dept": (6, 53, 15, "DEPT"), "name": (8, 14, 40, "NAME"), "address": (9, 14, 35, "ADDRESS1"), "address2": (10, 14, 30, "ADDRESS2"),
+    "alankar": {"name": (8, 14, 40, "NAME"), "address": (9, 14, 35, "ADDRESS1"), "address2": (10, 14, 30, "ADDRESS2"),
                 "address3": (11, 14, 25, "ADDRESS3"), "place": (11, 54, 20, "PLACE"), "city": (12, 14, 15, "CITY"), "pincode": (12, 54, 6, "PINCODE"),
                 "phone": (14, 14, 25, "PHONE"), "fax": (14, 49, 25, "FAX"), "desc": (16, 34, 10, "DESC")},
     "camera3": {"name": (7, 12, 33, "NOME_SOCIO"), "number": (7, 55, 5, "NUME_SOCIO"), "address": (9, 12, 33, "ENDE_SOCIO"), "district": (9, 55, 21, "BAIR_SOCIO"),
@@ -50,7 +50,7 @@ def open_form(p, program, code="902"):
         assert p.wait_for("INS-insert"), "no address book"
         p.press("Insert", wait=0.3)
         p.fill((6, 18, 10), "MISC")
-        p.fill(at(program, "dept"), "")
+        p.fill((6, 53, 15), "")
         assert p.cursor_in(at(program, "name")), "no form"
     elif program == "camera3":
         assert p.wait_for("DIGITE A SENHA", 20), "no password question"
