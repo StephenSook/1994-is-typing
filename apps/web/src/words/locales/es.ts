@@ -230,6 +230,7 @@ export default {
     buttonUndo: "Deshacer",
     undoAsk: "¿Deshacer este registro?",
     buttonKeep: "Conservarlo",
+    buttonThrowAway: "Eliminar",
     restoreAsk: "¿Volver a poner esta copia?",
     restoreHint: "Los registros más nuevos se quitan.",
     pasteLabel: "Un mensaje con los datos",

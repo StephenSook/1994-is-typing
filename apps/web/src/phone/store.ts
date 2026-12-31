@@ -42,6 +42,15 @@ function latest(old: JobInSnapshot | undefined, next: JobInSnapshot) {
   return old;
 }
 
+/** The highest version of each job that this page heard of, whatever comes late. */
+export const highest = (known: ReadonlyMap<string, number>, jobs: Iterable<JobInSnapshot>) => {
+  const all = new Map(known);
+  for (const { id, stateVersion } of jobs) all.set(id, Math.max(stateVersion, all.get(id) ?? 0));
+  return all;
+};
+
+const changesOthers = ({ kind }: JobInSnapshot) => kind === 'restore' || kind === 'undo';
+
 export function receive(page: Page, e: LiveEvent, now: number): Page {
   if (e.shopId !== page.shopId || e.fence < page.fence) return page;
   if (e.fence === page.fence && e.seq <= page.seq) return page;
@@ -52,8 +61,7 @@ export function receive(page: Page, e: LiveEvent, now: number): Page {
   if (e.t === 'snapshot') {
     if (e.eventNo < page.eventNo || e.headRev < page.headRev) return { ...next, needSnapshot: true };
     // Keep only version numbers for jobs that fell out of the snapshot.
-    const omitted = new Map(page.omitted);
-    for (const job of page.jobs.values()) omitted.set(job.id, job.stateVersion);
+    const omitted = highest(page.omitted, page.jobs.values());
     const jobs = new Map<string, JobInSnapshot>();
     for (const job of e.jobs) {
       if ((page.omitted.get(job.id) ?? 0) > job.stateVersion) continue;
@@ -66,7 +74,12 @@ export function receive(page: Page, e: LiveEvent, now: number): Page {
     };
   }
   if (base.needSnapshot || gap) {
-    return { ...next, needSnapshot: true, needFullScreen: needFullScreen || !!base.screen || e.t === 'screen' };
+    const late = { ...next, needSnapshot: true, needFullScreen: needFullScreen || !!base.screen || e.t === 'screen' };
+    // Nothing is said from it before the new picture. But its version is known now, so an older picture cannot bring back what was before it.
+    const known = e.t === 'job' ? { ...late, omitted: highest(page.omitted, [e]) } : late;
+    // An undo names itself and not what it took back, and a record names no entry at all. After those every picture of an older book is too old.
+    const rev = e.t === 'record' ? e.rev : e.t === 'job' && e.state === 'saved' && changesOthers(e) ? e.headRev : 0;
+    return { ...known, headRev: Math.max(page.headRev, rev) };
   }
   switch (e.t) {
     case 'screen': return screenUpdate(next, e);
@@ -78,9 +91,9 @@ export function receive(page: Page, e: LiveEvent, now: number): Page {
       const old = page.jobs.get(e.id);
       const job = latest(old, e);
       if (job === old || e.stateVersion <= (page.omitted.get(e.id) ?? 0)) return next;
-      if (e.state === 'saved' && e.headRev < page.headRev) return { ...next, needSnapshot: true };
+      if (e.state === 'saved' && e.headRev < page.headRev) return { ...next, needSnapshot: true, omitted: highest(page.omitted, [e]) };
       // A restore or undo can also change jobs we have not heard about yet.
-      const needSnapshot = e.state === 'saved' && (e.kind === 'restore' || e.kind === 'undo');
+      const needSnapshot = e.state === 'saved' && changesOthers(e);
       return { ...next, jobs: new Map(page.jobs).set(e.id, job), headRev: Math.max(page.headRev, e.headRev), needSnapshot };
     }
     case 'power': return { ...next, power: e.state, needSnapshot: e.state !== 'on' };

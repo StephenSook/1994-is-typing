@@ -3,6 +3,8 @@
 import { createHash } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
+// Loaded only when somebody needs it. Here it is there from the start, so that a story does not wait for a file.
+import '../../src/app/throwAway';
 import { loadWords } from '../../src/words';
 import { watchDatabase } from './browser';
 import { chance } from './chance';
@@ -12,7 +14,7 @@ const FIRST = Number(process.env.WHOLE_SEED ?? 1);
 const RUNS = Number(process.env.WHOLE_RUNS ?? 200);
 const words = await loadWords('en');
 /** What has to happen in some of the stories. */
-const OFTEN = ['status saved', 'status waiting_on_phone', 'status refreshing', 'status unsure', 'status conflict', 'status refused', 'wrong receipt', 'job edit saved', 'a late answer', 'two tabs', 'all pages died', 'phoneFull', 'practiceClosed', 'asked about two', 'asked about old words', 'one page stays'];
+const OFTEN = ['status saved', 'status waiting_on_phone', 'status refreshing', 'status unsure', 'status conflict', 'status refused', 'wrong receipt', 'job edit saved', 'a late answer', 'two tabs', 'all pages died', 'phoneFull', 'practiceClosed', 'asked about two', 'asked about old words', 'one page stays', 'looked in the middle of an entry', 'typed old words again', 'thrown away', 'a no after an earlier send', 'an answer before the first picture', 'an old picture after a gap'];
 let leave: () => void;
 
 beforeAll(() => {

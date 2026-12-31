@@ -228,6 +228,7 @@ export default {
     buttonUndo: "वापस लें",
     undoAsk: "यह प्रविष्टि वापस लें?",
     buttonKeep: "रहने दें",
+    buttonThrowAway: "मिटाएँ",
     restoreAsk: "यह कॉपी वापस रखें?",
     restoreHint: "नई प्रविष्टियाँ हटा दी जाएँगी।",
     pasteLabel: "विवरण वाला एक संदेश",

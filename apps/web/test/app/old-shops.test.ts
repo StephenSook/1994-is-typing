@@ -1,8 +1,12 @@
-// A shared computer: what belonged to a shop that is over does not stay for the next person, unless nobody has seen yet that it was not sent.
+// A shared computer: what belonged to a shop that is over does not stay for the next person, unless that shop never took it.
 import { expect, it, vi } from 'vitest';
 import { openSession } from '../../src/session';
 import { ID, mine } from './open-page';
-import { LATER, phone } from './real-line';
+import { openOutbox } from '../../src/phone/outbox';
+import { add } from '../phone/recorded';
+import { LATER, phone, rows } from './real-line';
+
+const LEFT = '5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e77';
 
 const names = async () => (await indexedDB.databases()).map((d) => d.name);
 const box = (shopId: string) => `1994:outbox:${shopId}`;
@@ -35,7 +39,7 @@ it('a page that opens after the end of the shop throws its entries away before t
   next.line.close();
 });
 
-it('an entry that was never sent stays until somebody saw that, and goes with its line at the next visit', async () => {
+it('an entry that nobody answered stays through each visit until its words are kept again, and goes with its line at the next visit', async () => {
   const { open, opened, database, all } = phone();
   database.add_job = async () => { throw { status: 503 }; };
   const first = open();
@@ -47,14 +51,25 @@ it('an entry that was never sent stays until somebody saw that, and goes with it
   await vi.waitFor(() => expect(first.now.get().shopId).toBe(opened[1]));
   await first.is('busy');
   first.line.close();
+  // Something that no list shows any more was left behind in the same line.
+  const line = await openOutbox({ shopId: opened[0]!, online: false, send: () => Promise.reject(Error()), readJob: () => Promise.reject(Error()) });
+  await line.enqueue({ ...add, id: LEFT, shopId: opened[0]! });
+  line.close();
+  expect(await rows(opened[0]!)).toContain(LEFT);
   const second = open();
   await second.is('busy');
+  await vi.waitFor(async () => expect(await rows(opened[0]!)).not.toContain(LEFT));
+  expect(await rows(opened[0]!)).toContain(ID);
   expect(second.session.mine()).toMatchObject([{ id: ID, shopId: opened[0] }]);
   expect(await names()).toContain(box(opened[0]!));
-  second.session.mark(ID, { seen: true });
-  // Not under the hands of the person who just read it.
-  expect(second.now.get().mine).toHaveLength(1);
   second.line.close();
+  const again = open();
+  await again.is('busy');
+  expect(again.now.get().mine).toMatchObject([{ id: ID }]);
+  expect(await names()).toContain(box(opened[0]!));
+  // The form took its words up again, under another number.
+  again.session.drop(ID);
+  again.line.close();
   const third = open();
   expect(third.now.get().mine).toEqual([]);
   await third.is('busy');
@@ -84,12 +99,13 @@ it('the shop of now loses nothing', () => {
   const kept = new Map<string, string>();
   const session = openSession(() => ({ getItem: (n) => kept.get(n) ?? null, setItem: (n, v) => void kept.set(n, v), removeItem: (n) => void kept.delete(n) }));
   session.keepShop({ shopId: 'a', guestCredential: 'x', endsAt: LATER });
-  for (const [id, more] of [['1', { taken: true }], ['2', { seen: true }], ['3', {}]] as const) session.remember(mine(undefined, { id, shopId: 'a', ...more }));
+  for (const [id, more] of [['1', { taken: true }], ['2', { tried: true }], ['3', {}]] as const) session.remember(mine(undefined, { id, shopId: 'a', ...more }));
   session.leaveOldShops('a');
-  session.dropSeen('a');
   expect(session.mine().map((e) => e.id)).toEqual(['3', '2', '1']);
   session.leaveOldShops('b');
   expect(session.mine().map((e) => e.id)).toEqual(['3', '2']);
-  session.dropSeen('b');
-  expect(session.mine().map((e) => e.id)).toEqual(['3']);
+  // Only what is named goes, wherever it is kept.
+  session.wait(session.mine()[1]!);
+  session.drop('2');
+  expect([session.mine(), session.waiting()].map((all) => all.map((e) => e.id))).toEqual([['3'], []]);
 });

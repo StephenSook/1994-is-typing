@@ -236,6 +236,7 @@ export default {
     buttonUndo: "تراجع",
     undoAsk: "هل تريد التراجع عن هذا الإدخال؟",
     buttonKeep: "إبقاؤه",
+    buttonThrowAway: "حذف",
     restoreAsk: "هل تريد إعادة هذه النسخة؟",
     restoreHint: "ستُزال الإدخالات الأحدث.",
     pasteLabel: "رسالة واحدة فيها البيانات",

@@ -97,7 +97,8 @@ test.describe('check 3, real', () => {
     await page.route(/\/(gate|data)/, (r) => (cut ? r.abort('internetdisconnected') : r.fallback()));
     await shop.afterExample();
     await shop.sitDown();
-    await shop.set({ letter: 60 });
+    // The entry is held at its check until the line is cut. A slow computer would finish it first, and a machine at rest may be quiet for longer.
+    await shop.set({ letter: 60, hold: true });
     await shop.person();
     await shop.save.click();
     await expect(page.locator('.ph [data-phase=matched]').first()).toBeAttached();
@@ -117,6 +118,7 @@ test.describe('check 3, real', () => {
     expect(last).toContain('SAMPLE, ANN');
     await expect.poll(light).toBeLessThan(lit * 0.9);
     // The machine goes on alone, and this page does not say more than it knows.
+    await shop.set({ hold: false });
     await expect.poll(async () => (await shop.see()).jobs.at(-1)?.state).toBe('saved');
     await expect(shop.answer).not.toContainText('Saved');
     await expect.poll(age, 'the age is the real one, so it grows').toBeGreaterThan(first);

@@ -1,0 +1,122 @@
+// The shared stories: what this page says after the same things happened. The phones answer the same file. See packages/contract/stories/README.md.
+import { JobInSnapshot, type Vals } from '@1994/contract';
+import { createHash } from 'node:crypto';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import file from '../../../../packages/contract/stories/stories.json';
+import { sccv } from '../../src/app/programs/sccv';
+import { statusOf } from '../../src/app/usePhone';
+import { receiptIds } from '../../src/desk/roomFacts';
+import { loadWords } from '../../src/words';
+import { device, type Hears } from './device';
+
+/** A file with fewer stories than it had is not a file that we agree with. */
+const STORIES = 38;
+interface Step { do: string; hears?: Hears; seq?: number; headRev?: number; eventNo?: number; jobs?: unknown[]; job?: unknown; shop?: string; words?: Vals }
+interface Story {
+  name: string; about: string; words: Vals; send: Vals; steps: Step[]; say?: string; counts?: { never: number; unknown: number; refused: number };
+  asks?: boolean; sends?: number; form?: Vals; leftOut?: string; notWithout?: { has: string; why: string };
+}
+const stories = file as unknown as Story[];
+const KEYS = ['name', 'about', 'words', 'send', 'steps', 'say', 'counts', 'asks', 'sends', 'form', 'leftOut', 'notWithout'];
+const STEP_KEYS = ['do', 'hears', 'seq', 'headRev', 'eventNo', 'jobs', 'job', 'shop', 'words'];
+/** What a story can need that not every client has. This page has all of it. */
+const HAS = new Set(['old_shops']);
+/** The states of the page in the words of the file. */
+const SAY: Record<string, string> = {
+  waiting_on_phone: 'waiting_here', waiting: 'in_line', typing: 'typing', checking: 'checking', saved: 'saved', refused: 'refused', dropped: 'dropped',
+  unsure: 'unsure', unknown: 'unsure', set_aside: 'set_aside', undone: 'undone', refreshing: 'checking_again',
+};
+const SAYS = new Set([...Object.values(SAY), 'sent_no_answer']);
+const words = await loadWords('en');
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'], now: Date.UTC(2027, 0, 1) });
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  vi.spyOn(crypto.subtle, 'digest').mockImplementation(async (_, data) => new Uint8Array(createHash('sha256').update(new Uint8Array(data as ArrayBuffer)).digest()).buffer);
+  for (const name of ['error', 'warn'] as const) vi.spyOn(console, name).mockImplementation(() => undefined);
+});
+afterEach(() => { vi.useRealTimers(); Object.defineProperty(navigator, 'onLine', { configurable: true, value: true }); });
+
+it('no story is lost, and none says something that this runner does not know', () => {
+  expect(stories.length).toBeGreaterThanOrEqual(STORIES);
+  expect(new Set(stories.map((s) => s.name)).size).toBe(stories.length);
+  for (const story of stories) {
+    expect(Object.keys(story).filter((key) => !KEYS.includes(key)), story.name).toEqual([]);
+    expect(story.steps.flatMap((step) => Object.keys(step).filter((key) => !STEP_KEYS.includes(key))), story.name).toEqual([]);
+    // What is not asked has a reason, and each story asks something.
+    if (!story.say || !story.counts) expect(story.leftOut, story.name).toBeTruthy();
+    if (story.say) expect(SAYS.has(story.say), story.name).toBe(true);
+    expect([story.say, story.asks, story.sends].some((x) => x !== undefined), story.name).toBe(true);
+    if (story.notWithout) expect(HAS.has(story.notWithout.has), `${story.name}: ${story.notWithout.why}`).toBe(true);
+  }
+});
+
+it.each(stories)('$name', async (story) => {
+  const own = device(words);
+  own.open();
+  await own.quiet();
+  let id = '';
+  const phone = () => own.tab.phone;
+  /** The number of the entry in the place of its name, and then the job as the contract reads it. */
+  const real = <T,>(value: T): T => JSON.parse(JSON.stringify(value).replaceAll('id:J', id)) as T;
+  const jobOf = (value: unknown) => JobInSnapshot.parse(real(value));
+  const type = async (values: Vals) => { for (const [key, value] of Object.entries(values)) await own.does(() => phone().change(key, value)); };
+  const take = () => own.does(() => (phone().ended ? phone().intoNewShop() : phone().changeIt()));
+  const heard = ({ hears }: Step) => ({ ...hears!, ...(hears!.job && { job: jobOf(hears!.job) }) });
+
+  async function play(step: Step) {
+    switch (step.do) {
+      case 'save': {
+        await type(story.words);
+        await own.does(() => phone().save());
+        id = phone().entry!.id;
+        expect(phone().entry!.send).toEqual(story.send);
+        return;
+      }
+      case 'send': return own.send(heard(step));
+      case 'read': return own.read(heard(step));
+      case 'snapshot': return own.machine({ t: 'snapshot', seq: step.seq, headRev: step.headRev, eventNo: step.eventNo, power: 'on', paused: false, jobs: step.jobs!.map(jobOf) }, false);
+      case 'event': {
+        if (step.shop && step.shop !== 'other') throw Error(`A shop that this runner does not know: ${step.shop}`);
+        return own.machine({ t: 'job', seq: step.seq, headRev: step.headRev, ...jobOf(step.job) }, !!step.shop);
+      }
+      case 'shop_ends': return own.end();
+      case 'join': return own.join();
+      case 'close': return own.close();
+      case 'open': own.open(); return own.quiet();
+      case 'offline': return own.online(false);
+      case 'online': return own.online(true);
+      case 'look': return own.does(() => phone().show(id));
+      case 'back': return own.does(() => phone().another());
+      case 'take': if (phone().entry?.id !== id) await own.does(() => phone().show(id)); return take();
+      case 'clear': return type(Object.fromEntries(Object.keys(phone().draft.values).map((key) => [key, ''])));
+      case 'type': return type(step.words ?? story.words);
+      case 'try_again': return own.does(() => (phone().status?.key === 'unknown' ? phone().askAgain() : phone().tryAgain()));
+      default: throw Error(`A step that this runner does not know: ${step.do}`);
+    }
+  }
+  for (const [n, step] of story.steps.entries()) await play(step).catch((error: unknown) => { throw Error(`Step ${n + 1}, ${step.do}: ${String(error)}`, { cause: error }); });
+
+  const { now, session } = own.tab;
+  if (story.say) {
+    expect(now.get().mine.map((m) => m.id), 'the entry is in the list').toContain(id);
+    const { key, title } = statusOf(now.get(), id, words, sccv);
+    const say = title === words.t('sentNoAnswer') ? 'sent_no_answer' : SAY[key] ?? key;
+    expect(say, story.about).toBe(story.say);
+    if (phone().entry?.id === id) expect(phone().status?.title).toBe(title);
+    // Nothing else on the page knows of a saved entry when the form does not.
+    expect(receiptIds(now.get()).has(id)).toBe(say === 'saved');
+  }
+  if (story.counts) expect(session.unsent(), story.about).toEqual(story.counts);
+  if (story.sends !== undefined) expect(own.sent, story.about).toHaveLength(story.sends);
+  if (story.form) expect(Object.fromEntries(Object.entries(phone().draft.values).filter(([, value]) => value)), story.about).toEqual(story.form);
+  for (const { values } of own.sent) expect(values).toEqual(story.send);
+  if (story.asks !== undefined) {
+    if (phone().entry || !Object.values(phone().draft.values).some(Boolean)) { await own.does(() => phone().show(id)); await take(); }
+    expect(phone().draft.values).toMatchObject(story.words);
+    await own.does(() => phone().save());
+    // It asks, or it takes the entry. Anything else is no answer to this question.
+    expect([phone().doubt, !!phone().entry], story.about).toEqual([story.asks, !story.asks]);
+  }
+  own.close();
+});

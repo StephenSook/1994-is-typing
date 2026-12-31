@@ -230,6 +230,7 @@ export default {
     buttonUndo: "Annulla",
     undoAsk: "Annullare questa voce?",
     buttonKeep: "Tienila",
+    buttonThrowAway: "Elimina",
     restoreAsk: "Rimettere questa copia?",
     restoreHint: "Le voci più recenti vengono tolte.",
     pasteLabel: "Un messaggio con i dati",

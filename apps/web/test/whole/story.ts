@@ -7,15 +7,16 @@ import { sccv } from '../../src/app/programs/sccv';
 import { statusOf } from '../../src/app/usePhone';
 import { browser, type Tab } from './browser';
 import { chance } from './chance';
-import { broken, GONE, type Wish } from './rules';
+import { broken, GONE, type Meant, type Wish } from './rules';
 
 const STEPS = {
   // What a person does.
   entry: 14, change: 8, write: 3, save: 5, another: 3, show: 6, answer: 34, find: 4, again: 3, old: 5,
   // What the shop does, and how it reaches the page.
+  look: 5, retype: 6, delete: 4,
   live: 20, machine: 5, hear: 6, others: 3, late: 7, time: 6,
   // What goes wrong.
-  reload: 3, close: 1, tab: 2, crash: 4, full: 1, room: 3, offline: 2, online: 4, cut: 2, join: 1, over: 1, moved: 2,
+  slow: 4, gap: 4, reload: 3, close: 1, tab: 2, crash: 4, full: 1, room: 3, offline: 2, online: 4, cut: 2, join: 1, over: 1, moved: 2,
 };
 
 export async function story(seed: number, words: Said, steps = 32) {
@@ -24,21 +25,18 @@ export async function story(seed: number, words: Said, steps = 32) {
   const b = browser(by, words, { lasting });
   const { world } = b;
   const wishes = new Map<string, Wish>();
-  const told = new Set<string>();
+  const meant: Meant = { taken: new Set(), thrown: new Set() };
   const log: string[] = [];
   let tags = 0;
   /** The words that stand in the form of a page now, as the person knows them. */
   const forms = new WeakMap<Tab, Wish>();
-  const does = async (run: () => unknown) => { await act(async () => { await run(); }); for (const tab of b.tabs) reads(tab); };
+  const does = async (run: () => unknown) => { await act(async () => { await run(); }); };
 
   /** The numbers that a tap gave to a wish, as far as this browser wrote them down. */
   function numbers() {
     for (const m of b.written()) for (const wish of wishes.values()) if (Object.values(m.send).some((v) => v.startsWith(`${wish.tag} `))) wish.ids.add(m.id);
   }
-  /** What stood on a page was read, also when the phone died right after it. */
-  const reads = (tab: Tab) => { const { entry, status } = tab.phone; if (entry && ['dropped', 'unknown'].includes(status?.key ?? '')) told.add(entry.id); };
-  /** Whatever the page came to say while it became quiet stands there now, and can be read before the next tap. */
-  const quiet = async () => { await b.quiet(); for (const tab of b.live()) reads(tab); };
+  const { quiet } = b;
   const hereOf = (tab: Tab) => tab.now.get().shopId ?? tab.session.joined() ?? 'first';
 
   /** The person says yes to another shop. A change of a record takes all the words of that record along. */
@@ -111,15 +109,16 @@ export async function story(seed: number, words: Said, steps = 32) {
     if ((key === 'unsure' && entry.noted === 'missing') || (key === 'set_aside' && entry.noted !== 'there')) return does(() => phone.tryAgain());
     if (key === 'unknown' && !phone.ended) return does(() => phone.askAgain());
     if (key === 'refused' || (key === 'dropped' && !phone.ended)) {
+      if (!wish) forms.delete(tab);
       if (wish) { forms.set(tab, wish); if (entry.kind === 'add') wish.for.add(hereOf(tab)); }
       // A change goes on in the shop of its record, and so does everything that is written into it from here on.
       if (entry.row) opened.set(tab, entry.shopId!);
       return does(() => phone.changeIt());
     }
     if ((key === 'dropped' || key === 'unknown') && phone.ended) {
-      told.add(entry.id);
+      meant.taken.add(entry.id);
       // It goes into the shop that is here, or into the next one that this visitor gets.
-      if (wish) forms.set(tab, wish);
+      if (wish) forms.set(tab, wish); else forms.delete(tab);
       takeAlong(tab, { ...entry.was, ...entry.values }, tab.now.get().link === 'ended' ? 'first' : hereOf(tab));
       return does(() => phone.intoNewShop());
     }
@@ -151,6 +150,98 @@ export async function story(seed: number, words: Said, steps = 32) {
     return does(() => { void tab.phone.find('ann').then((rows) => { if (rows) found.set(tab, rows); }); });
   }
 
+  /** In the middle of an entry the person looks at an old one, reads it, and goes back. */
+  async function look(tab: Tab) {
+    if (tab.phone.entry) await does(() => tab.phone.another());
+    if (!tab.dead && by.luck(70)) await write(tab);
+    const all = tab.now.get().mine;
+    if (tab.dead || !all.length) return;
+    const before = JSON.stringify(tab.phone.draft);
+    if (forms.get(tab)) seen.add('looked in the middle of an entry');
+    await does(() => tab.phone.show(by.of(all).id));
+    await quiet();
+    if (!tab.dead) await does(() => tab.phone.another());
+    if (!tab.dead && JSON.stringify(tab.phone.draft) !== before) throw Error('D: the person only looked, and the form is not as it was');
+  }
+  /** The person empties every box, and writes the same words once more, or goes on to somebody else. */
+  async function retype(tab: Tab) {
+    const wish = forms.get(tab);
+    if (tab.phone.entry || !wish) return;
+    const had = tab.phone.draft.values;
+    // The words are written now, so they are for the shop of now.
+    const again = by.luck(75);
+    for (const key of Object.keys(had)) await does(() => tab.phone.change(key, ''));
+    if (!again) { if (!tab.phone.draft.row) forms.delete(tab); else for (const [key, value] of Object.entries(had)) await does(() => tab.phone.change(key, value)); return; }
+    if (!tab.phone.draft.row) takeAlong(tab, had, hereOf(tab));
+    if (wish.ids.size) seen.add('typed old words again');
+    for (const [key, value] of Object.entries(had)) await does(() => tab.phone.change(key, value));
+    if (by.luck(60) && !tab.dead) await save(tab);
+  }
+  /** Somebody else sits here next, so an entry that no shop has goes away on purpose. */
+  async function throwAway(tab: Tab) {
+    const now = tab.now.get();
+    const all = now.mine.filter(({ id }) => ['dropped', 'unknown'].includes(statusOf(now, id, words, sccv).key));
+    if (!all.length) return;
+    const { id } = by.of(all);
+    await does(() => tab.phone.show(id));
+    const { throwAway: tap } = tab.phone;
+    if (tab.dead || !tap) return;
+    meant.thrown.add(id);
+    await does(tap);
+    await quiet();
+    if (tab.dead || tab.phone.trouble) return;
+    if ([...b.written(), ...b.waits()].some((m) => m.id === id) || (await b.lines()).some((row) => row.includes(id))) throw Error(`D: thrown away, and still kept: ${id} ${JSON.stringify([b.written().map((m) => m.id), b.waits().map((m) => m.id), await b.lines()])}`);
+    seen.add('thrown away');
+  }
+
+  const savedOf = (tab: Tab) => tab.now.get().mine.filter((m) => m.kind === 'add' && m.shopId === tab.now.get().shopId && shopOf(tab)?.jobs.get(m.id)?.state === 'saved');
+  /** An entry goes out and its answer is lost. The page comes back, asks, and hears Saved before the first word of the machine. Meanwhile somebody takes the entry back. */
+  async function slow(tab: Tab) {
+    if (tab.phone.entry) await does(() => tab.phone.another());
+    if (!tab.dead) await write(tab);
+    world.loseAnswers = true;
+    if (!tab.dead) await save(tab);
+    await quiet();
+    world.loseAnswers = false;
+    if (tab.dead) return;
+    for (let n = 0; n < 6; n++) shopOf(tab)?.work(false);
+    b.die(tab); open();
+    const back = b.live().at(-1)!;
+    await quiet();
+    if (back.dead) return;
+    const mine = savedOf(back);
+    if (!mine.length) return;
+    const { id } = mine.find((m) => m.tried && !m.taken) ?? by.of(mine);
+    await does(() => back.phone.show(id));
+    await quiet();
+    const shop = shopOf(back);
+    if (back.dead || !shop || !back.socket?.open) return;
+    if (!back.now.get().page && back.now.get().answers.get(id)?.state === 'saved') seen.add('an answer before the first picture');
+    shop.takenBack(id);
+    back.socket.pipe.splice(0, Infinity, shop.picture());
+    await does(() => b.hear(back));
+  }
+  /** One word of the machine is lost, the next one says that an entry was taken back, and then comes a picture from before that. */
+  async function gap(tab: Tab) {
+    await does(() => b.hear(tab));
+    const [wire, shop, now] = [tab.socket, shopOf(tab), tab.now.get()];
+    const mine = savedOf(tab).filter((m) => now.page?.jobs.get(m.id)?.state === 'saved');
+    if (!wire?.open || !shop || !mine.length || now.page?.needSnapshot) return;
+    const { id } = by.of(mine);
+    wire.pipe.length = 0;
+    const before = shop.picture();
+    shop.takenBack(id, true);
+    const last = wire.pipe.at(-1);
+    if (!last?.about.includes(id)) return;
+    wire.seq += wire.pipe.length - 1;
+    wire.pipe.splice(0, Infinity, last);
+    await does(() => b.hear(tab, 1));
+    wire.pipe.splice(0, Infinity, before);
+    wire.behind = true;
+    seen.add('an old picture after a gap');
+    await does(() => { tab.phone.show(id); b.hear(tab); });
+  }
+
   const open = () => { b.open(); };
   /** What happened in this story, so the test can say that the stories go where they should. */
   const seen = new Set<string>();
@@ -178,16 +269,20 @@ export async function story(seed: number, words: Said, steps = 32) {
       case 'live': for (let n = 0; n < 3; n++) { for (let k = by.below(4); k; k--) shop?.work(true); await does(() => b.hear(tab)); await quiet(); } return undefined;
       case 'write': return write(tab);
       case 'save': return save(tab);
-      case 'another': reads(tab); if (tab.phone.entry) await does(() => tab.phone.another()); return undefined;
-      case 'show': { const all = tab.now.get().mine; if (all.length) { const { id } = by.of(all); if (!tab.phone.entry && forms.get(tab)) return undefined; await does(() => tab.phone.show(id)); } return undefined; }
+      case 'another': if (tab.phone.entry) await does(() => tab.phone.another()); return undefined;
+      case 'show': { const all = tab.now.get().mine; if (all.length) { const { id } = by.of(all); await does(() => tab.phone.show(id)); } return undefined; }
+      case 'look': return look(tab);
+      case 'retype': return retype(tab);
+      case 'delete': return throwAway(tab);
       case 'answer': return answer(tab);
       // The words of an entry that did not go in are taken up again, also when that was done before.
       case 'old': {
         const now = tab.now.get();
         const all = now.mine.filter(({ id, kind }) => (kind === 'add' || kind === 'edit') && ['refused', 'dropped', 'unknown'].includes(statusOf(now, id, words, sccv).key));
-        if (!all.length || (!tab.phone.entry && forms.get(tab))) return undefined;
+        if (!all.length) return undefined;
         await does(() => tab.phone.show(by.of(all).id));
         if (!tab.dead) await answer(tab);
+        if (!tab.dead && by.luck(20)) await retype(tab);
         return tab.dead ? undefined : save(tab);
       }
       case 'find': return find(tab);
@@ -196,6 +291,8 @@ export async function story(seed: number, words: Said, steps = 32) {
       case 'time': return does(() => { time(1000 * (1 + by.below(70))); });
       case 'late': return does(() => { if (b.late.length) b.late.splice(by.below(b.late.length), 1)[0]!.run(); });
       case 'reload': b.die(tab); return open();
+      case 'slow': return slow(tab);
+      case 'gap': return gap(tab);
       case 'close': b.die(tab); return undefined;
       case 'tab': if (tabs.length < 2) open(); return undefined;
       case 'crash': world.dying = 1 + by.below(8); return undefined;
@@ -246,19 +343,22 @@ export async function story(seed: number, words: Said, steps = 32) {
       const now = tab.now.get();
       return `  ${now.link} shop ${short(now.shopId)} waits ${now.waiting} form ${short(tab.phone.entry?.id) ?? JSON.stringify(tab.phone.draft.values.name ?? '')} ${tab.phone.trouble ?? ''} | ${now.mine.map((m) => `${short(m.id)}@${short(m.shopId)}${m.tried ? ' tried' : ''}${m.taken ? ' taken' : ''}${m.refused ? ' refused' : ''}=${statusOf(now, m.id, words, sccv).key}`).join(', ')}`;
     };
-    process.stdout.write([`${what} ${world.offline ? 'offline ' : ''}${world.full ? 'full ' : ''}in ${short(b.live()[0]?.session.shop()?.shopId)}`, ...b.live().map(page), ...[...b.shops.values()].map((s) => `  = ${short(s.id)}${s.over ? ' over' : ''}${s.others ? ' others' : ''}: ${[...s.jobs.values()].map((j) => `${short(j.id)} ${j.kind} ${j.state}${j.stateVersion}`).join(', ')}`), `  kept ${b.written().map((m) => short(m.id)).join(',')} told ${[...told].map(short).join(',')} went ${[...b.out].map(([id, how]) => `${short(id)} ${how}`).join(', ')}`].join('\n') + '\n');
+    process.stdout.write([`${what} ${world.offline ? 'offline ' : ''}${world.full ? 'full ' : ''}in ${short(b.live()[0]?.session.shop()?.shopId)}`, ...b.live().map(page), ...[...b.shops.values()].map((s) => `  = ${short(s.id)}${s.over ? ' over' : ''}${s.others ? ' others' : ''}: ${[...s.jobs.values()].map((j) => `${short(j.id)} ${j.kind} ${j.state}${j.stateVersion}`).join(', ')}`), `  kept ${b.written().map((m) => short(m.id)).join(',')} taken ${[...meant.taken].map(short).join(',')} thrown ${[...meant.thrown].map(short).join(',')} went ${[...b.out].map(([id, how]) => `${short(id)} ${how}`).join(', ')}`].join('\n') + '\n');
   }
 
   async function check(what: string) {
     await quiet();
     numbers();
-    for (const tab of b.live()) { reads(tab); if (tab.phone.status) seen.add(`status ${tab.phone.status.key}`); if (tab.phone.twice) seen.add('asked about two'); if (tab.phone.doubt) seen.add('asked about old words'); if (tab.phone.elsewhere) seen.add('asked about another shop'); if (tab.phone.trouble) seen.add(tab.phone.trouble); }
+    for (const what of b.happened) seen.add(what);
+    for (const tab of b.live()) { if (tab.phone.status) seen.add(`status ${tab.phone.status.key}`); if (tab.phone.twice) seen.add('asked about two'); if (tab.phone.doubt) seen.add('asked about old words'); if (tab.phone.elsewhere) seen.add('asked about another shop'); if (tab.phone.trouble) seen.add(tab.phone.trouble); }
     for (const shop of b.shops.values()) for (const j of shop.jobs.values()) { seen.add(`job ${j.kind} ${j.state}`); if (j.kind === 'edit' && j.of) seen.add('kept mine'); if (j.state === 'saved' && !shop.holds(j.id, shop.moment)) seen.add('wrong receipt'); }
     if ([...wishes.values()].some((w) => w.twice)) seen.add('sent twice after the question');
     if (!b.live().length) seen.add('all pages died');
     if (b.late.length) seen.add('a late answer');
     if (b.live().length > 1) seen.add('two tabs');
-    const all = broken(b, wishes, told, words);
+    const all = broken(b, wishes, meant, words);
+    // What a person typed stands in the form until it is taken, whatever they looked at in between.
+    for (const tab of b.live()) { const wish = forms.get(tab); if (wish && !Object.values(tab.phone.draft.values).some((v) => v.startsWith(`${wish.tag} `))) all.push(`D: "${wish.tag}" stood in the form, and is not there any more`); }
     if (process.env.WHOLE_TRACE) trace(what);
     if (all.length) throw Error(all.join('\n'));
     if (!lasting && b.out.size) throw Error('D: a browser that keeps nothing sent something');
@@ -319,10 +419,15 @@ export async function story(seed: number, words: Said, steps = 32) {
       const key = tab.phone.status?.key;
       const job = shop.jobs.get(id);
       if (!job) { if (!refused) throw Error(`end: ${id} never came to the shop, and the page says ${key}`); continue; }
-      const right = job.state === 'saved' ? (shop.holds(id, shop.moment) ? 'saved' : ['unsure', 'refreshing', 'unknown']) : job.state;
+      const right = job.state === 'saved' ? (shop.holds(id, shop.moment) ? 'saved' : ['unsure', 'refreshing', 'unknown'])
+        // An answer with the receipt of another entry is thrown away whole, also when it says undone.
+        : job.state === 'undone' && job.receipt?.jobId !== id ? ['undone', 'refreshing', 'unknown'] : job.state;
       if (![right].flat().includes(key as never)) throw Error(`end: the shop says ${job.state}, and the page says ${key}: ${id}`);
     }
     if (tab.now.get().waiting) throw Error(`end: ${tab.now.get().waiting} still waiting`);
+    // Nothing of a customer is kept that the list does not show.
+    const listed = b.written().map((m) => m.id);
+    for (const row of await b.lines()) if (!listed.some((id) => row.includes(id))) throw Error(`end: kept in a line, and in no list: ${row}`);
   }
   return { run, clock, seen };
 }

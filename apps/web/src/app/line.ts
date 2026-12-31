@@ -3,7 +3,7 @@
 import { CONTRACT_VERSION, type CloudJob, type DoorAnswer, type Form, type GuestShop, type JobInSnapshot } from '@1994/contract';
 import { backend } from '../phone/backend';
 import { live } from '../phone/live';
-import { openOutbox } from '../phone/outbox';
+import { eraseRows, openOutbox } from '../phone/outbox';
 import { fromDoor } from '../phone/door';
 import type { Page } from '../phone/store';
 import { NoSuchJob, UnclearAnswer } from '../phone/answer';
@@ -50,7 +50,6 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
   /** Counts the shops that begin and end here. What was still busy with one before finds out that it is over. */
   let turn = 0;
   let cancelLook: (() => void) | undefined;
-  let visited = false;
   let failures = 0;
   let cancel: (() => void) | undefined;
 
@@ -145,8 +144,6 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     try {
       shop = session.shop();
       session.leaveOldShops(shop?.shopId ?? '');
-      if (!visited) session.dropSeen(shop?.shopId ?? '');
-      visited = true;
       mine();
       if (!shop) {
         made ??= await api.openGuestShop();
@@ -173,11 +170,14 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     }
   }
 
-  /** Deletes the lines of shops that are over, when no entry of theirs is left on this page. */
+  /** Deletes the lines of shops that are over. Where an entry of such a shop is still in the list, all but that one goes: nobody would see the rest. */
   async function sweep(shopId: string) {
     // The shop of the browser too: another tab can be in that one already.
-    const left = new Set([shopId, session.shop()?.shopId, ...session.mine().map((e) => e.shopId)]);
-    for (const old of session.outboxes()) if (!left.has(old)) await dropDatabase(outboxOf(old)).then(() => session.forgetOutbox(old), onError);
+    const open = [shopId, session.shop()?.shopId];
+    for (const old of session.outboxes().filter((id) => !open.includes(id))) {
+      const left = new Set(session.mine().filter((e) => e.shopId === old).map((e) => e.id));
+      await (left.size ? eraseRows(old, (id) => !id || !left.has(id)) : dropDatabase(outboxOf(old)).then(() => session.forgetOutbox(old))).catch(onError);
+    }
   }
 
   async function openEntries({ shopId }: GuestShop, over: () => boolean) {
@@ -277,10 +277,13 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
   }
   async function settle(entry: Mine) {
     const job = await known(entry);
-    if (job) { session.mark(job.id, { taken: true, refused: undefined }); answered(job); }
-    // Words of a person stay until the person knows. An undo has none.
-    else if (entry.kind === 'edit') session.mark(entry.id, { tried: undefined, refused: true });
-    else session.drop(entry.id);
+    if (job) { session.mark(job.id, { taken: true, refused: undefined }); answered(job); mine(); }
+    else notThere(entry);
+  }
+  /** Words of a person stay until the person knows. An undo has none. */
+  function notThere({ id, kind }: Pick<Mine, 'id' | 'kind'>) {
+    if (kind === 'edit') session.mark(id, { tried: undefined, refused: true });
+    else session.drop(id);
     mine();
   }
 
@@ -299,13 +302,13 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     if (over) job = null;
     const id = before && !over ? before.id : crypto.randomUUID();
     if (!job) {
-      const entry: Mine = { formId: form.id, formVersion: form.version, values: {}, send: {}, ...from, id, kind, of, shopId: here, tried: true, taken: undefined, sample: undefined, noted: undefined, seen: undefined, refused: undefined };
+      const entry: Mine = { formId: form.id, formVersion: form.version, values: {}, send: {}, ...from, id, kind, of, shopId: here, tried: true, taken: undefined, sample: undefined, noted: undefined, refused: undefined };
       inThisShop(here);
       if (!session.remember(entry)) throw noRoom();
       mine();
       try { job = await fresh(id, () => run(id)); } catch (error) {
-        // After a clear no there is nothing to ask about, and the next try is a new one.
-        if (!(error instanceof UnclearAnswer) && permanentReason(error)) { session.drop(id); mine(); }
+        // After a clear no the next try is a new one. One that went out before stays in the list, because that first one can still be on its way.
+        if (!(error instanceof UnclearAnswer) && permanentReason(error)) notThere(id === before?.id ? before : { id, kind: 'undo' });
         throw error;
       }
     }
