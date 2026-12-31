@@ -26,7 +26,8 @@ private val WHOLE = mapOf("name" to "A", "postcode" to "13010000", "state" to "S
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29, 36])
 class SendLaterTest {
-    @get:Rule val shop = TestShop()
+    /** Without a network from the start. Else a slow computer lets the app get its shop first, and then the entry has already gone out. */
+    @get:Rule val shop = TestShop(net = "down")
     private val context get() = ApplicationProvider.getApplicationContext<Context>()
     /** WorkManager has one of its own on old phones. */
     @Suppress("DEPRECATION") // Robolectric has no other way to the intent.
@@ -45,7 +46,6 @@ class SendLaterTest {
     private fun minutes() = alarms.single().let { (it.triggerAtMs - SystemClock.elapsedRealtime()) / 60_000.0 }
 
     @Test fun `it wakes later and later, sends, and then is quiet`() {
-        shop.set("""{"net":"down"}""")
         shop.parts.line.post(Mine("7f1c1f0e-3f5c-4d7a-9a43-0c5a3f1f0a01", JobKind.Add, "customer", shop.parts.form.version, mapOf("name" to "A"), WHOLE))
         for ((times, wait) in listOf(0 to 2.0, 1 to 4.0, 4 to 32.0, 9 to 60.0)) {
             assertEquals(Result.retry(), work(times))
@@ -60,7 +60,6 @@ class SendLaterTest {
     }
 
     @Test fun `delete takes the alarm away, and the alarm plans the work`() {
-        shop.set("""{"net":"down"}""")
         shop.parts.line.post(Mine("7f1c1f0e-3f5c-4d7a-9a43-0c5a3f1f0a02", JobKind.Add, "customer", shop.parts.form.version, mapOf("name" to "A"), WHOLE))
         work()
         SendLater.cancel(context)
