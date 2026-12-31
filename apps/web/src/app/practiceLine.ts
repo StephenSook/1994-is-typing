@@ -1,6 +1,7 @@
 // The line to the copy of the old program in this browser. It has the same face as the line to the cloud, so the page
 // around it stays the same. Loaded only after somebody tapped on the offer.
 import type { Form } from '@1994/contract';
+import { film } from '../extras/film';
 import { clearPractice, openPractice, whyNot, type Practice } from '../local';
 import { forPractice } from '../local/sccv';
 import { initial, receive } from '../phone/store';
@@ -21,7 +22,8 @@ export async function openPracticeLine({ session, now, form: whole, newBook, onG
   // Another tab began a new book, or this one was asleep and heard nothing of it. Then the answers here are about a book that is gone.
   const look = () => { if (document.visibilityState === 'visible') void practice?.check(); };
   const heard = ({ key }: StorageEvent) => { if (key?.endsWith(`:${BOOK}`)) void practice?.check(); };
-  const stopLooking = () => { document.removeEventListener('visibilitychange', look); window.removeEventListener('storage', heard); };
+  const stopFilm = film(now);
+  const stopLooking = () => { stopFilm(); document.removeEventListener('visibilitychange', look); window.removeEventListener('storage', heard); };
   try {
     if (newBook) { await clear(); session.empty(); session.keepSetting(BOOK, crypto.randomUUID()); now.set({ mine: [] }); }
     practice = await open({
@@ -32,6 +34,7 @@ export async function openPracticeLine({ session, now, form: whole, newBook, onG
       },
     });
   } catch (error) {
+    stopFilm();
     throw Object.assign(Error('The practice copy did not start', { cause: error }), { why: whyNot(error) });
   }
   const book = practice;

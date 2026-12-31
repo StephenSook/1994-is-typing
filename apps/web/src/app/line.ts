@@ -1,6 +1,7 @@
 // The line to the old computer: the visitor's shop, the door, the socket and the entries that go out.
 // Loaded after the first screen. It writes what it hears into the one store and invents nothing.
 import { CONTRACT_VERSION, type CloudJob, type DoorAnswer, type Form, type GuestShop, type JobInSnapshot } from '@1994/contract';
+import { film } from '../extras/film';
 import { backend } from '../phone/backend';
 import { live } from '../phone/live';
 import { eraseRows, openOutbox } from '../phone/outbox';
@@ -338,6 +339,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     if (shop && stored && stored.shopId !== shop.shopId && now.get().link !== 'ended') leave();
   };
   window.addEventListener('storage', elsewhere);
+  const stopFilm = film(now);
   window.addEventListener('online', connected);
   window.addEventListener('offline', disconnected);
   void start();
@@ -416,6 +418,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     },
     close() {
       closed = true;
+      stopFilm();
       cancel?.();
       cancelLook?.();
       window.removeEventListener('storage', elsewhere);
