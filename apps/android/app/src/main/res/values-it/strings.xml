@@ -4,18 +4,18 @@
     <string name="add">Trovato nel file del negozio.</string>
     <plurals name="added" tools:ignore="ImpliedQuantity,MissingQuantity">
         <item quantity="one">%1$s riga nuova.</item>
-        <item quantity="many">%1$s di righe nuove.</item>
+        <item quantity="many">%1$s righe nuove.</item>
         <item quantity="other">%1$s righe nuove.</item>
     </plurals>
     <string name="back">Indietro</string>
     <string name="battery">Batteria al %1$s%%.</string>
-    <string name="boxesMatch">%1$s caselle su %2$s corrispondono</string>
+    <string name="boxesMatch">Campi corrispondenti: %1$s su %2$s</string>
     <string name="buttonAnother">Aggiungi voce</string>
     <string name="buttonChange">Cambia</string>
     <string name="buttonDelete">Elimina</string>
-    <string name="buttonFill">Riempi le caselle</string>
+    <string name="buttonFill">Compila i campi</string>
     <string name="buttonJoin">Entra</string>
-    <string name="buttonKeep">Tienila</string>
+    <string name="buttonKeep">Lascia tutto com\'è</string>
     <string name="buttonMine">Tieni la mia</string>
     <string name="buttonMissing">Manca</string>
     <string name="buttonMore">Altro</string>
@@ -31,7 +31,7 @@
     <string name="buttonUndo">Annulla</string>
     <string name="buttonUse">Usa %1$s</string>
     <string name="cameraOff">Questa app non può usare la fotocamera.</string>
-    <string name="capitals">%1$s ha solo maiuscole.</string>
+    <string name="capitals">%1$s converte le lettere senza accento in maiuscole.</string>
     <string name="century">Controlla l\'anno intero.</string>
     <string name="checkFile">Corrispondenze nel file (%1$s/%2$s)</string>
     <string name="checkRows">Numero di righe corretto</string>
@@ -40,7 +40,7 @@
     <string name="checkingEntry">Controllo della tua voce.</string>
     <string name="choice">Scegli dalla lista.</string>
     <string name="code">Codice</string>
-    <string name="conflict">Qualcuno ha modificato la voce</string>
+    <string name="conflict">Qualcuno ha modificato questa scheda</string>
     <string name="conflictHint">Non è quello che hai aperto.</string>
     <string name="database_asleep">Avvio della banca dati</string>
     <string name="date">Controlla la data.</string>
@@ -52,7 +52,7 @@
     <string name="draft">Traduzione provvisoria</string>
     <string name="dropped">Non digitato</string>
     <string name="droppedHint">Questa copia del negozio è finita.</string>
-    <string name="edit">Voce aggiornata.</string>
+    <string name="edit">Scheda aggiornata.</string>
     <string name="editing">Cambia una scheda</string>
     <string name="empty">Vuoto</string>
     <string name="failed">Non corrisponde</string>
@@ -61,7 +61,7 @@
     <string name="fieldCity">Città</string>
     <string name="fieldCode">Numero cliente</string>
     <string name="fieldGroup">Gruppo di risparmio</string>
-    <string name="fieldId">Documento</string>
+    <string name="fieldId">Documento d\'identità</string>
     <string name="fieldName">Nome</string>
     <string name="fieldPhone">Telefono</string>
     <string name="fieldPostcode">CAP</string>
@@ -104,7 +104,7 @@
     <string name="mask">Segui il modello: %1$s</string>
     <string name="minus">Togli il segno meno.</string>
     <string name="moment">Ci vuole un momento.</string>
-    <string name="next">Ora tocca a te.</string>
+    <string name="next">Il prossimo turno è il tuo.</string>
     <string name="no">No</string>
     <string name="noChange">Ancora nessuna modifica.</string>
     <string name="notConnected">Il vecchio computer non è ancora collegato.</string>
@@ -156,15 +156,15 @@
     <string name="typing">Il vecchio programma scrive</string>
     <string name="typingYear">%1$s scrive</string>
     <plurals name="unchanged" tools:ignore="ImpliedQuantity,MissingQuantity">
-        <item quantity="one">%1$s riga vecchia uguale.</item>
-        <item quantity="many">%1$s di righe vecchie uguali.</item>
-        <item quantity="other">%1$s righe vecchie uguali.</item>
+        <item quantity="one">%1$s riga precedente invariata.</item>
+        <item quantity="many">%1$s righe precedenti invariate.</item>
+        <item quantity="other">%1$s righe precedenti invariate.</item>
     </plurals>
     <string name="undo">Voce annullata.</string>
     <string name="undoAsk">Annullare questa voce?</string>
     <plurals name="undoLater" tools:ignore="ImpliedQuantity,MissingQuantity">
         <item quantity="one">%1$s voce più recente viene digitata di nuovo.</item>
-        <item quantity="many">%1$s di voci più recenti vengono digitate di nuovo.</item>
+        <item quantity="many">%1$s voci più recenti vengono digitate di nuovo.</item>
         <item quantity="other">%1$s voci più recenti vengono digitate di nuovo.</item>
     </plurals>
     <string name="undone">Voce annullata</string>
@@ -174,7 +174,7 @@
     <string name="unused">Testo inutilizzato</string>
     <string name="waiting">In attesa</string>
     <string name="waiting_on_phone">In attesa sul telefono (%1$s)</string>
-    <string name="waits">La tua voce aspetta.</string>
+    <string name="waits">La tua voce è in attesa.</string>
     <string name="windowProgram">Vecchio programma</string>
     <string name="wordsElsewhere">Queste parole non erano per questo negozio.</string>
     <string name="writeNow">Puoi già scrivere.</string>

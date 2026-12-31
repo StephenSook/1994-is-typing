@@ -95,7 +95,7 @@ export const en = {
   changed: "{program} changed it to",
   failed: "Does not match",
   preview: "{program} writes",
-  capitals: "{program} only has capitals.",
+  capitals: "{program} turns plain letters into capitals.",
   alphabet: "Use the letters your shop uses for names.",
   language: "Language",
   country: "Country",
