@@ -28,4 +28,4 @@
 - It checks the last two digits of the tax number (CPF).
 - Phone, postcode and tax number are stored with their marks.
 - A typed two-digit year is always 19xx, so the birthday box takes 1900 to 1999 only.
-- After a rental it prints a receipt at once. Without a printer it asks "Sua Impressora Nao Esta Pronta" and goes on.
+- After a rental it says "Prepare a Impressora", and after one key it prints a receipt. Without a printer it says "Sua Impressora Não Está Pronta" and goes on.
