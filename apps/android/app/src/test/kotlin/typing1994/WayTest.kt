@@ -1,7 +1,9 @@
 package typing1994
 
+import android.Manifest
 import android.app.NotificationManager
 import android.content.Context
+import android.os.Build
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -80,6 +82,21 @@ class WayTest {
         rule.until("the question") { rule.onAllNodesWithTextCount(word(R.string.undoAsk)) == 1 }
         tap(R.string.buttonUndo)
         rule.until("two jobs") { shop.jobs().size == 2 && shop.jobs().first().getValue("state").jsonPrimitive.content == "undone" }
+    }
+
+    /** The question of the phone would cover the typing and the word Saved. */
+    @Test fun `the phone asks about notes only after the first saved entry is left`() {
+        val asked = { shadowOf(rule.activity).lastRequestedPermission?.requestedPermissions?.toList() }
+        open()
+        person(WHO)
+        tap(R.string.buttonSave)
+        says(Say.Saved)
+        assertNull(asked())
+        tap(R.string.buttonAnother)
+        rule.waitForIdle()
+        assertEquals(if (Build.VERSION.SDK_INT >= 33) listOf(Manifest.permission.POST_NOTIFICATIONS) else null, asked())
+        assertEquals(1, parts.phone.finished)
+        assertEquals(if (Build.VERSION.SDK_INT >= 33) "1" else null, parts.db.get("asked_notes"))
     }
 
     @Test fun `each box that 1994 needs asks for itself, and nothing goes out before`() {

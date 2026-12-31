@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -84,10 +85,10 @@ fun Pages() {
     val page = stack.last()
     val go: (Page) -> Unit = { stack += it }
     val back: () -> Unit = { if (stack.size > 1) stack.removeAt(stack.lastIndex) }
-    // After the first Save a person knows what the lock screen is for. Then the phone may ask, and only once.
+    // The question of the phone would stand over the old screen while it types, and over Saved. So it comes when the first saved entry is left, and only once.
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { given -> if (given) parts.phone.shown?.let { LiveUpdate.follow(context, it) } }
-    val sent: () -> Unit = {
-        if (Build.VERSION.SDK_INT >= 33 && parts.connected && parts.db.get(ASKED) == null && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+    LaunchedEffect(parts.phone.finished) {
+        if (parts.phone.finished > 0 && Build.VERSION.SDK_INT >= 33 && parts.connected && parts.db.get(ASKED) == null && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             parts.db.set(ASKED, "1")
             ask.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
@@ -125,7 +126,7 @@ fun Pages() {
             }) {
                 when (at) {
                     // It stays as it was while another screen is open: the same boxes, at the same place.
-                    Page.Form -> kept.SaveableStateProvider(at) { FormScreen(now, go, sent) }
+                    Page.Form -> kept.SaveableStateProvider(at) { FormScreen(now, go) }
                     Page.Scan, Page.Join -> ScanScreen(now, joins = at == Page.Join) { while (stack.size > 1) stack.removeAt(stack.lastIndex) }
                     Page.Find -> FindScreen(now, back)
                     Page.Paste -> PasteScreen(back)

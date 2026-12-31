@@ -9,6 +9,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import typing1994.contract.EditsRow
 import typing1994.contract.Form
+import typing1994.contract.JobState
 import typing1994.contract.JobKind
 import typing1994.contract.RecordRow
 import typing1994.contract.Role
@@ -59,6 +60,8 @@ class PhoneModel(val line: Line, val form: Form, val program: Program, private v
     /** The entry on the screen. Null = the open form. */
     var shown by mutableStateOf<String?>(null); private set
     var ask by mutableStateOf(Ask()); private set
+    /** How many saved entries the person has looked at and left. */
+    var finished by mutableStateOf(0); private set
     var trouble by mutableStateOf<Trouble?>(null)
     /** What a pasted message had that fits no box. */
     var unused by mutableStateOf<List<String>?>(null); private set
@@ -163,7 +166,10 @@ class PhoneModel(val line: Line, val form: Form, val program: Program, private v
     }
 
     /** Back to the form. Words that were not saved yet are still in it. */
-    fun another() { if (shown != null && !draft.isEmpty) { shown = null; trouble = null; mayDouble = false } else fresh() }
+    fun another() {
+        if (shown?.let { line.news.value.job(it)?.state } == JobState.Saved) finished++
+        if (shown != null && !draft.isEmpty) { shown = null; trouble = null; mayDouble = false } else fresh()
+    }
     /** Not into another shop than the one where it was found. */
     fun open(found: Found) { if (found.shopId == line.shopId && !over) fresh(DraftEntry(found.row.values, found.row, shopId = found.shopId)) else trouble = if (over) Trouble.Failed else Trouble.Elsewhere }
 

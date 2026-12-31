@@ -113,7 +113,7 @@ import typing1994.logic.twinOf
 import typing1994.logic.yesOrNo
 
 @Composable
-fun FormScreen(now: Now, onGo: (Page) -> Unit, onSent: () -> Unit) {
+fun FormScreen(now: Now, onGo: (Page) -> Unit) {
     val parts = LocalParts.current
     val words = LocalWords.current
     val look = LocalLook.current
@@ -147,13 +147,13 @@ fun FormScreen(now: Now, onGo: (Page) -> Unit, onSent: () -> Unit) {
             }
         }
         val rows: @Composable ColumnScope.() -> Unit = {
-            if (entry == null) OpenForm(form, fields, onGo, onSent)
+            if (entry == null) OpenForm(form, fields, onGo)
             else for (f in fields) entry.values[f.key]?.takeIf { it.isNotEmpty() }?.let { value ->
                 SentRow(f, form, value, now.phases(entry.id)[f.key], if (lit == f.key) now.typed.orEmpty() else null, writtenAs(now, entry, f.key))
             }
         }
         val foot: @Composable () -> Unit = {
-            Column(Modifier.fillMaxWidth()) { if (!loose && entry == null && scroll.canScrollForward) Line(); if (entry != null && told != null) Answer(now, entry, told, fields, scrolls = !loose, onGo) else SaveFoot(now, form, onSent) }
+            Column(Modifier.fillMaxWidth()) { if (!loose && entry == null && scroll.canScrollForward) Line(); if (entry != null && told != null) Answer(now, entry, told, fields, scrolls = !loose, onGo) else SaveFoot(now, form) }
         }
         Column(Modifier.fillMaxSize()) {
             // It opens when 1994 starts to type and closes when it is done.
@@ -178,7 +178,7 @@ fun FormScreen(now: Now, onGo: (Page) -> Unit, onSent: () -> Unit) {
 // ---------- the open form ----------
 
 @Composable
-private fun OpenForm(form: Form, fields: List<Field>, onGo: (Page) -> Unit, onSent: () -> Unit) {
+private fun OpenForm(form: Form, fields: List<Field>, onGo: (Page) -> Unit) {
     val parts = LocalParts.current
     val words = LocalWords.current
     val phone = parts.phone
@@ -199,7 +199,7 @@ private fun OpenForm(form: Form, fields: List<Field>, onGo: (Page) -> Unit, onSe
         InputRow(
             f, form, draft.values[f.key].orEmpty(), last = f == seen.last(), unsure = f.key in draft.unsure, checked = checked?.takeIf { !quiet },
             problem = issue?.takeIf { !quiet }?.let { words.problem(it, f, parts.program) }, askedAgain = if (phone.ask.key == f.key) phone.ask.n else 0,
-            onChange = { phone.change(f.key, it) }, onDone = { if (phone.save(words.reader)) onSent() },
+            onChange = { phone.change(f.key, it) }, onDone = { phone.save(words.reader) },
         )
     }
     phone.unused?.let { left ->
@@ -451,16 +451,14 @@ private fun SentRow(f: Field, form: Form, value: String, phase: BoxPhase?, typed
 // ---------- the foot of the open form ----------
 
 @Composable
-private fun SaveFoot(now: Now, form: Form, onSent: () -> Unit) {
+private fun SaveFoot(now: Now, form: Form) {
     val words = LocalWords.current
     val phone = LocalParts.current.phone
     val feel = LocalHapticFeedback.current
     Column(Modifier.fillMaxWidth().footSpace().padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 12.dp), Arrangement.spacedBy(8.dp)) {
         NoteLine(now, form)
         MainButton(words.t(R.string.buttonSave)) {
-            val went = phone.save(words.reader)
-            feel.performHapticFeedback(if (went) HapticFeedbackType.Confirm else HapticFeedbackType.Reject)
-            if (went) onSent()
+            feel.performHapticFeedback(if (phone.save(words.reader)) HapticFeedbackType.Confirm else HapticFeedbackType.Reject)
         }
     }
 }

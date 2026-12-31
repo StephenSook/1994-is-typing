@@ -191,12 +191,16 @@ side.
 | Shop does not answer, app killed | Pixel 10, Android 17 | Sent once, 65 s |
 | Shop does not answer, swiped away | Pixel 10 | Sent once, 12 s |
 | Cold start, debug build, five times | Pixel 10 | 509 to 543 ms |
+| Two whole entries by hand, Dec 31, against the test shop on the computer | Pixel 10 | Typed, Saved, receipt shown, each once in the shop |
 | Lock screen card | Emulator, Pixel 10 | Android promotes it to a Live Update |
 | Register as a Bluetooth keyboard and leave again | Pixel 10 | Works, nothing was paired |
 
 Two of these failed at first. After a quick restart WorkManager did not wake,
 so the app has a receiver of its own. And a Pixel kept a lone retry back for
 over 31 minutes, so the app sets an alarm: after 2, 4, 8 minutes, then hourly.
+
+On that phone, Android's question about notes stood over the old screen while it
+typed. It now comes when the first saved entry is left.
 
 Android 10 and 16 were only tried in Robolectric, on the computer. Nobody has
 listened to TalkBack yet. Every button has a name and is at least 48 dp high.
