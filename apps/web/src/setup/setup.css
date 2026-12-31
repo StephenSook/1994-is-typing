@@ -48,6 +48,10 @@ legend, .field > span { display: block; padding-block-end: var(--s-2); font-weig
 .choices input { flex: none; width: 1.125rem; height: 1.125rem; margin: 0; accent-color: var(--ink); outline: 0; }
 .field { display: block; }
 .field :is(input, select) { width: 100%; max-width: 26rem; min-height: var(--touch); padding: 0 var(--s-3); border: 1px solid var(--ink-soft); border-radius: 0; background: var(--paper); text-overflow: ellipsis; }
+/* Safari gives its own select one height, 25 px, whatever a page says. So it is drawn here, with an arrow of two halves. */
+.field select { appearance: none; padding-inline-end: 2.25rem; background-image: linear-gradient(45deg, transparent 50%, var(--ink) 50%), linear-gradient(-45deg, transparent 50%, var(--ink) 50%); background-repeat: no-repeat; background-size: 6px 6px; background-position: right 18px center, right 12px center; }
+[dir='rtl'] .field select { background-position: left 12px center, left 18px center; }
+@media (forced-colors: active) { .field select { appearance: auto; } }
 
 /* The desk, and the sheet of paper on it. */
 .desk { align-self: start; margin-inline: calc(-1 * var(--s-4)); padding: var(--s-4) var(--s-4) var(--s-5); background: var(--desk) radial-gradient(var(--desk-dot) 1px, transparent 1.5px) 0 0 / 6px 6px; }
