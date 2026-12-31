@@ -1,5 +1,5 @@
 //! What a map and a job ask for, checked once before the first key, and how a box looks on the old screen.
-use contract::{BoxRule, Checked, FormMap, Key, KeyStep, Letters, OldPcJob, OpenBy, Rows, Vals};
+use contract::{BoxRule, Checked, FormMap, Key, KeyStep, Letters, NamedKey, OldPcJob, OpenBy, Rows, Vals};
 use screen::Screen;
 use std::collections::BTreeSet;
 
@@ -150,7 +150,6 @@ impl Plan {
         if *form_id != map.form_id || *form_version != map.version {
             return Err(job_says("the job is for another form".into()));
         }
-        check_steps(&map)?;
         let keys: BTreeSet<_> = map.boxes.iter().map(|b| b.key.as_str()).collect();
         if map.boxes.len() > 64 || keys.len() != map.boxes.len() {
             return Err(map_says("too many boxes, or two with the same key"));
@@ -170,8 +169,9 @@ impl Plan {
             return Err(job_says("a value has no box in this form".into()));
         }
         let boxes = targets(&map, values)?;
+        let named = check_steps(&map, &boxes)?;
         let open_by = match map.open_row.by {
-            OpenBy::Key => Some(
+            OpenBy::Key if named.is_empty() => Some(
                 map.boxes
                     .iter()
                     .position(|b| b.column == map.key_column)
@@ -181,7 +181,7 @@ impl Plan {
             _ => None,
         };
         // A read-back that shows only what this phone typed a moment ago proves nothing.
-        if !boxes.iter().enumerate().any(|(i, b)| Some(i) != open_by && !b.asked.is_empty()) {
+        if !boxes.iter().enumerate().any(|(i, b)| Some(i) != open_by && !named.contains(&i) && !b.asked.is_empty()) {
             return Err(job_says("nothing but the number would come back from the old program".into()));
         }
         let holes = map.boxes.iter().map(|b| b.at).chain(map.masked_cells.iter().copied()).collect();
@@ -271,12 +271,24 @@ fn targets(map: &FormMap, values: &Vals) -> Result<Vec<Target>, Refused> {
     if unproven.is_empty() { Ok(out) } else { Err(Refused::Letters(unproven)) }
 }
 
-fn check_steps(map: &FormMap) -> Result<(), Refused> {
+/// The learner puts a single Esc here when the last box returns to the menu.
+/// Esc on the form's own heading is a real save key.
+pub(crate) fn saves_on_last(map: &FormMap) -> bool {
+    matches!(map.end_keys.as_slice(), [KeyStep { press: Key::Key(NamedKey::Esc), wait_for, line: None }]
+        if wait_for.as_ref().is_none_or(|w| !w.trim().is_empty() && *w != map.expect_title.text))
+}
+
+pub(crate) fn box_name(key: &Key) -> Option<&str> {
+    let Key::Text(text) = key else { return None };
+    text.strip_prefix('{')?.strip_suffix('}')
+}
+
+fn check_steps(map: &FormMap, boxes: &[Target]) -> Result<BTreeSet<usize>, Refused> {
     let refuse = |why: &str| Err(Refused::Map(why.to_owned()));
     let parts: [&[KeyStep]; 4] = [&map.path_keys, &map.end_keys, &map.leave_keys, &map.open_row.keys];
     let answers = || map.after_save_answers.iter();
     let presses = || parts.iter().flat_map(|p| p.iter().map(|s| &s.press)).chain(answers().flat_map(|a| &a.press));
-    // Every key that ends, leaves or opens needs words to wait for. On the way to the form the first one does.
+    let automatic = saves_on_last(map);
     let blind = |s: &KeyStep| s.wait_for.as_ref().is_none_or(|w| w.trim().is_empty());
     // A save cue can be a choice without a question mark. Only a fixed heading is already
     // proved by the form itself. A later status message needs its own area too.
@@ -285,9 +297,13 @@ fn check_steps(map: &FormMap) -> Result<(), Refused> {
             return refuse(&format!("missing question line for whenShown '{}'", answer.when_shown));
         }
     }
-    for (steps, ending) in
-        [(&map.start_keys, false), (&map.path_keys, false), (&map.end_keys, true), (&map.leave_keys, false), (&map.open_row.keys, false)]
-    {
+    for (steps, ending) in [
+        (&map.start_keys, false),
+        (&map.path_keys, false),
+        (&map.end_keys, !automatic),
+        (&map.leave_keys, false),
+        (&map.open_row.keys, false),
+    ] {
         for step in steps {
             if let Some(cue) = &step.wait_for
                 && step.line.is_none()
@@ -297,7 +313,7 @@ fn check_steps(map: &FormMap) -> Result<(), Refused> {
             }
         }
     }
-    if map.path_keys.first().is_some_and(blind) || parts[1..].iter().any(|p| p.iter().any(blind)) {
+    if map.path_keys.first().is_some_and(blind) || (!automatic && map.end_keys.iter().any(blind)) || map.leave_keys.iter().any(blind) {
         return refuse("a key would go in without looking at the screen first");
     }
     if map.path_keys.is_empty() || answers().any(|a| a.when_shown.trim().is_empty() || a.press.is_empty()) {
@@ -315,10 +331,41 @@ fn check_steps(map: &FormMap) -> Result<(), Refused> {
     if map.danger_keys.iter().any(|d| plain(&d.label).trim().is_empty()) {
         return refuse("a danger key has no words");
     }
-    if presses().any(holds_danger) {
+    let braces = |key: &Key| matches!(key, Key::Text(t) if t.contains(['{', '}']));
+    let mut fixed = parts[..3].iter().flat_map(|p| p.iter().map(|s| &s.press)).chain(answers().flat_map(|a| &a.press));
+    if fixed.clone().any(braces) {
+        return refuse("a box name belongs only on the way back to a record");
+    }
+    if fixed.any(holds_danger) {
         return refuse("a step of this map presses a danger key");
     }
-    Ok(())
+    let mut named = BTreeSet::new();
+    let mut after_box = false;
+    for step in &map.open_row.keys {
+        if let Some(name) = box_name(&step.press) {
+            let private = name
+                .split_once('-')
+                .is_some_and(|(prefix, n)| matches!(prefix, "start" | "menu" | "show") && n.chars().all(|c| c.is_ascii_digit()));
+            let Some(i) = boxes.iter().position(|b| b.key == name && !b.asked.is_empty()) else {
+                return refuse("the lookup needs a box with a value");
+            };
+            if private || step.line.is_some() || holds_danger(&Key::Text(boxes[i].asked.clone())) {
+                return refuse("the lookup cannot type this value");
+            }
+            named.insert(i);
+            after_box = true;
+        } else {
+            // A lookup Enter is guarded by the value read back in the box.
+            if blind(step) && !(after_box && step.press == Key::Key(NamedKey::Enter)) {
+                return refuse("a key would go in without looking at the screen first");
+            }
+            if braces(&step.press) || holds_danger(&step.press) {
+                return refuse("a lookup step has an unknown name or a danger key");
+            }
+            after_box = false;
+        }
+    }
+    Ok(named)
 }
 
 fn plain(words: &str) -> String {

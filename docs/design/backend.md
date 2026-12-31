@@ -19,7 +19,7 @@ These are the rules the migrations have to keep. The reasons are in [the databas
 | `typing`, `checking` | `conflict` | `claim_next` | A takeover after the shop went to another place |
 | `typing`, `checking` | `waiting` | `report_failure` | The try failed and the limits are not reached |
 | `typing`, `checking` | `set_aside` | `report_failure`, `machine_lost` | 2 failures caused by the job, or 3 machine losses in a row (pt 10) |
-| `typing`, `checking` | `set_aside` | `claim_next` | 8 tries, whatever the reason. A runner that falls over on one entry must not do it for ever |
+| `waiting`, `typing`, `checking` | `set_aside` | `claim_next` | 8 tries, whatever the reason. A runner that falls over on one entry must not do it for ever |
 | `typing`, `checking` | `refused`, `conflict`, `unsure` | `give_up` | The runner says so. It can never say `saved` |
 | `waiting`, `typing`, `checking` | `dropped` | the end of a guest shop: `claim_next`, `reserve_machine`, `machine_lost` | pt 18 |
 | `checking` | `saved` | **`publish`, and nothing else** | The checker's row fits in every column |

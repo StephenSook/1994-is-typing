@@ -4,18 +4,18 @@
     <string name="add">Trouvé dans le fichier du magasin.</string>
     <plurals name="added" tools:ignore="ImpliedQuantity,MissingQuantity">
         <item quantity="one">%1$s nouvelle ligne.</item>
-        <item quantity="many">%1$s de nouvelles lignes.</item>
+        <item quantity="many">%1$s nouvelles lignes.</item>
         <item quantity="other">%1$s nouvelles lignes.</item>
     </plurals>
     <string name="back">Retour</string>
     <string name="battery">Batterie à %1$s %%.</string>
-    <string name="boxesMatch">%1$s cases sur %2$s correspondent</string>
-    <string name="buttonAnother">Autre fiche</string>
+    <string name="boxesMatch">Champs concordants : %1$s sur %2$s</string>
+    <string name="buttonAnother">Autre saisie</string>
     <string name="buttonChange">Modifier</string>
     <string name="buttonDelete">Supprimer</string>
-    <string name="buttonFill">Remplir les cases</string>
+    <string name="buttonFill">Remplir les champs</string>
     <string name="buttonJoin">Rejoindre</string>
-    <string name="buttonKeep">La garder</string>
+    <string name="buttonKeep">Ne rien changer</string>
     <string name="buttonMine">Ma version</string>
     <string name="buttonMissing">Absent</string>
     <string name="buttonMore">Plus</string>
@@ -31,7 +31,7 @@
     <string name="buttonUndo">Annuler</string>
     <string name="buttonUse">Utiliser %1$s</string>
     <string name="cameraOff">Cette appli ne peut pas utiliser l\'appareil photo.</string>
-    <string name="capitals">%1$s n\'a que des majuscules.</string>
+    <string name="capitals">%1$s met les lettres sans accent en majuscules.</string>
     <string name="century">Vérifiez l\'année complète.</string>
     <string name="checkFile">Concordances dans le fichier (%1$s/%2$s)</string>
     <string name="checkRows">Nombre de lignes correct</string>
@@ -104,7 +104,7 @@
     <string name="mask">Suivez le modèle: %1$s</string>
     <string name="minus">Retirez le signe moins.</string>
     <string name="moment">Cela prend un instant.</string>
-    <string name="next">Votre tour arrive.</string>
+    <string name="next">Vous êtes la prochaine personne à passer.</string>
     <string name="no">Non</string>
     <string name="noChange">Rien n\'a encore changé.</string>
     <string name="notConnected">L\'ancien ordinateur n\'est pas encore connecté.</string>
@@ -123,9 +123,9 @@
     <string name="preview">%1$s écrit</string>
     <string name="putDown">Vous pouvez poser le téléphone.</string>
     <plurals name="queue" tools:ignore="ImpliedQuantity,MissingQuantity">
-        <item quantity="one">%1$s fiche avant vous</item>
-        <item quantity="many">%1$s fiches avant vous</item>
-        <item quantity="other">%1$s fiches avant vous</item>
+        <item quantity="one">%1$s saisie avant vous</item>
+        <item quantity="many">%1$s saisies avant vous</item>
+        <item quantity="other">%1$s saisies avant vous</item>
     </plurals>
     <string name="read_back">Relu à l\'écran</string>
     <string name="receipt">Reçu</string>
@@ -156,18 +156,18 @@
     <string name="typing">L\'ancien logiciel saisit le texte</string>
     <string name="typingYear">%1$s saisit le texte</string>
     <plurals name="unchanged" tools:ignore="ImpliedQuantity,MissingQuantity">
-        <item quantity="one">%1$s ancienne ligne identique.</item>
-        <item quantity="many">%1$s d\'anciennes lignes identiques.</item>
-        <item quantity="other">%1$s anciennes lignes identiques.</item>
+        <item quantity="one">%1$s ancienne ligne inchangée.</item>
+        <item quantity="many">%1$s anciennes lignes inchangées.</item>
+        <item quantity="other">%1$s anciennes lignes inchangées.</item>
     </plurals>
-    <string name="undo">Fiche annulée.</string>
+    <string name="undo">Saisie annulée.</string>
     <string name="undoAsk">Annuler cette saisie ?</string>
     <plurals name="undoLater" tools:ignore="ImpliedQuantity,MissingQuantity">
         <item quantity="one">%1$s saisie plus récente est retapée.</item>
-        <item quantity="many">%1$s de saisies plus récentes sont retapées.</item>
+        <item quantity="many">%1$s saisies plus récentes sont retapées.</item>
         <item quantity="other">%1$s saisies plus récentes sont retapées.</item>
     </plurals>
-    <string name="undone">Fiche annulée</string>
+    <string name="undone">Saisie annulée</string>
     <string name="unsupported">Format non pris en charge.</string>
     <string name="unsure">On ne sait pas (⁨Could not tell⁩)</string>
     <string name="unsureHint">Regardez l\'écran. Est-ce affiché ?</string>

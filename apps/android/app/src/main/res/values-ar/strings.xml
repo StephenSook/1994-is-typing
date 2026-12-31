@@ -12,7 +12,7 @@
     </plurals>
     <string name="back">رجوع</string>
     <string name="battery">البطارية %1$s%%.</string>
-    <string name="boxesMatch">تطابق %1$s من %2$s خانات</string>
+    <string name="boxesMatch">الخانات المتطابقة: %1$s من %2$s</string>
     <string name="buttonAnother">إضافة آخر</string>
     <string name="buttonChange">تعديل</string>
     <string name="buttonDelete">حذف</string>
@@ -34,7 +34,7 @@
     <string name="buttonUndo">تراجع</string>
     <string name="buttonUse">استخدام %1$s</string>
     <string name="cameraOff">لا يمكن لهذا التطبيق استخدام الكاميرا.</string>
-    <string name="capitals">لا يعرف %1$s إلا الأحرف الكبيرة.</string>
+    <string name="capitals">يحوّل %1$s الحروف العادية إلى حروف كبيرة.</string>
     <string name="century">راجع السنة كاملة.</string>
     <string name="checkFile">تطابق في الملف (%1$s/%2$s)</string>
     <string name="checkRows">عدد الصفوف مطابق</string>
@@ -62,7 +62,7 @@
     <string name="fieldAddress">العنوان</string>
     <string name="fieldBirthday">تاريخ الميلاد</string>
     <string name="fieldCity">المدينة</string>
-    <string name="fieldCode">رقم الزبون</string>
+    <string name="fieldCode">رقم العميل</string>
     <string name="fieldGroup">مجموعة ادخار</string>
     <string name="fieldId">بطاقة الهوية</string>
     <string name="fieldName">الاسم</string>
@@ -107,7 +107,7 @@
     <string name="mask">اتبع النمط: %1$s</string>
     <string name="minus">احذف إشارة السالب.</string>
     <string name="moment">يستغرق هذا لحظة.</string>
-    <string name="next">دورك التالي.</string>
+    <string name="next">أنت التالي.</string>
     <string name="no">لا</string>
     <string name="noChange">لم يتغير شيء بعد.</string>
     <string name="notConnected">الحاسوب القديم غير متصل بعد.</string>
@@ -126,12 +126,12 @@
     <string name="preview">يكتب %1$s</string>
     <string name="putDown">يمكنك ترك الهاتف.</string>
     <plurals name="queue" tools:ignore="ImpliedQuantity,MissingQuantity">
-        <item quantity="zero">لا طلبات قبلك (%1$s)</item>
-        <item quantity="one">قبلك طلب واحد (%1$s)</item>
-        <item quantity="two">قبلك اثنان (%1$s)</item>
-        <item quantity="few">قبلك %1$s طلبات</item>
-        <item quantity="many">قبلك %1$s طلبًا</item>
-        <item quantity="other">قبلك %1$s طلب</item>
+        <item quantity="zero">عدد الإدخالات قبلك: %1$s</item>
+        <item quantity="one">عدد الإدخالات قبلك: %1$s</item>
+        <item quantity="two">عدد الإدخالات قبلك: %1$s</item>
+        <item quantity="few">عدد الإدخالات قبلك: %1$s</item>
+        <item quantity="many">عدد الإدخالات قبلك: %1$s</item>
+        <item quantity="other">عدد الإدخالات قبلك: %1$s</item>
     </plurals>
     <string name="read_back">تمت القراءة من الشاشة</string>
     <string name="receipt">إيصال</string>
@@ -139,7 +139,7 @@
     <string name="refused">رفض البرنامج القديم الإدخال (⁨The old program said no⁩)</string>
     <string name="required">يرجى ملء %1$s.</string>
     <string name="restore">تمت استعادة النسخة.</string>
-    <string name="reviewPaste">راجع كل حقل.</string>
+    <string name="reviewPaste">راجع كل خانة.</string>
     <string name="safe">إدخالك في أمان.</string>
     <string name="saved">تم الحفظ (⁨Saved⁩)</string>
     <string name="scan">مسح رمز</string>
@@ -151,10 +151,10 @@
     <string name="sendLater">سيُرسل عند عودة الاتصال.</string>
     <string name="sent">أرسل الهاتف</string>
     <string name="sentNoAnswer">أُرسل، ولا رد بعد</string>
-    <string name="setAsideHint">توقفنا عن المحاولة. الإدخال التالي مستمر.</string>
+    <string name="setAsideHint">توقفنا عن المحاولة. الآن دور الإدخال التالي.</string>
     <string name="set_aside">وُضع جانبًا</string>
     <string name="settings">الإعدادات</string>
-    <string name="shown">تُظهر الشاشة</string>
+    <string name="shown">تُظهر الشاشة القديمة</string>
     <string name="tooOld">هذا التطبيق قديم جدًا. يرجى تحديثه.</string>
     <string name="twiceAsk">ربما حُفظ من قبل. هل تحفظه مرة أخرى؟</string>
     <string name="twiceHint">عندها قد يوجد مرتين.</string>
@@ -162,7 +162,7 @@
     <string name="typing">البرنامج القديم يكتب</string>
     <string name="typingYear">برنامج %1$s يكتب</string>
     <plurals name="unchanged" tools:ignore="ImpliedQuantity,MissingQuantity">
-        <item quantity="zero">لا صفوف قديمة (%1$s).</item>
+        <item quantity="zero">عدد الصفوف القديمة التي لم تتغير: %1$s.</item>
         <item quantity="one">صف قديم واحد دون تغيير (%1$s).</item>
         <item quantity="two">صفان قديمان دون تغيير (%1$s).</item>
         <item quantity="few">%1$s صفوف قديمة دون تغيير.</item>
