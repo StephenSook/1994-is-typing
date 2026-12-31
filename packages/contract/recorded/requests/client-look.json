@@ -1,0 +1,6 @@
+{
+  "schema": "ClientMessage",
+  "value": {
+    "t": "look"
+  }
+}

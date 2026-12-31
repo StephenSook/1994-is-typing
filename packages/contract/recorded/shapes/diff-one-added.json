@@ -1,0 +1,35 @@
+{
+  "schema": "Diff",
+  "value": {
+    "added": [
+      {
+        "file": "CVBCLIEN.DBF",
+        "rowNumber": 23,
+        "key": "23",
+        "before": null,
+        "after": {
+          "name": "MARIA EXAMPLE",
+          "phone": "4045550100"
+        },
+        "beforeBytes": null,
+        "afterBytes": {
+          "name": "4d41524941204558414d504c45",
+          "phone": "34303435353530313030"
+        }
+      }
+    ],
+    "changed": [],
+    "deleted": [],
+    "side": [
+      {
+        "file": "CVBCLIEN.DBF",
+        "kind": "header",
+        "at": 1,
+        "len": 7
+      }
+    ],
+    "refused": [],
+    "rowsBefore": 22,
+    "rowsAfter": 23
+  }
+}

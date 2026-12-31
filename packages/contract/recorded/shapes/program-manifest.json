@@ -1,0 +1,43 @@
+{
+  "schema": "ProgramManifest",
+  "value": {
+    "id": "example",
+    "version": 1,
+    "name": "Example program",
+    "maker": "Example maker",
+    "year": 1994,
+    "yearProof": "the date on its own first screen",
+    "country": "BR",
+    "language": "pt",
+    "licence": "GPL-3.0",
+    "source": "https://example.com/source",
+    "mayShare": true,
+    "mayHost": true,
+    "mayFilm": true,
+    "start": {
+      "command": "EXAMPLE.EXE",
+      "dosCountry": 55,
+      "keyboard": "us 860",
+      "machine": "svga_s3",
+      "conf": {
+        "cycles": "auto"
+      }
+    },
+    "typing": "scan_code",
+    "fixedFiles": {
+      "EXAMPLE.EXE": "9095bdb859308b62acf04036ffd4adfe366d7f737d276eb6c46ae434f3816c9b"
+    },
+    "bookFiles": [
+      "CLIENT.DBF"
+    ],
+    "tables": [
+      {
+        "file": "CLIENT.DBF",
+        "reader": "dbf",
+        "keyColumn": "CODIGO"
+      }
+    ],
+    "originalSha": "4a70fe9aa6436e02c2dea340fbd1e352e4ef2d8ce6ca52ad25d4b95471fc8bf2",
+    "cleanBookSha": "92719fe0cf8cd51592af31ee8a5736d79f7273777fa3f7b70bfe993a4cd32180"
+  }
+}

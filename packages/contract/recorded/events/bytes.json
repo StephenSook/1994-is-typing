@@ -1,0 +1,12 @@
+{
+  "schema": "LiveEvent",
+  "value": {
+    "shopId": "5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e01",
+    "fence": 2,
+    "seq": 17,
+    "t": "bytes",
+    "file": "CVBCLIEN.DBF",
+    "at": 3122,
+    "hex": "4d41524941204558414d504c45"
+  }
+}

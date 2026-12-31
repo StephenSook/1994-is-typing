@@ -1,0 +1,24 @@
+{
+  "schema": "Field",
+  "value": {
+    "key": "name",
+    "label": "Name",
+    "oldLabel": "Nome",
+    "kind": "text",
+    "box": {
+      "key": "name",
+      "screen": "customer",
+      "at": [
+        6,
+        18,
+        40
+      ],
+      "column": "NOME",
+      "required": true,
+      "maxBytes": 40,
+      "letters": "capitals",
+      "readBack": "trimmed"
+    },
+    "hiddenFor": []
+  }
+}

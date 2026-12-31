@@ -1,0 +1,7 @@
+{
+  "schema": "ScreenError",
+  "value": {
+    "code": "unknown_mode",
+    "mode": 18
+  }
+}

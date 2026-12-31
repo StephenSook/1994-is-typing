@@ -1,0 +1,44 @@
+{
+  "schema": "Receipt",
+  "value": {
+    "jobId": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
+    "shopId": "5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e01",
+    "rev": 8,
+    "parentRev": 7,
+    "sha": "389c7211728501740135cf7e41a272eb52fcd84bf8758b4e5173022ee30c3029",
+    "ms": 7420,
+    "otherFilesChanged": [
+      "CVICLIEN.NTX"
+    ],
+    "file": "CVBCLIEN.DBF",
+    "changedRowKey": "23",
+    "fileRowKey": "23",
+    "screenRowKey": "23",
+    "asked": {
+      "name": "MARIA EXAMPLE",
+      "phone": "4045550100"
+    },
+    "screenReadback": {
+      "name": "MARIA EXAMPLE",
+      "phone": "(4045)550-100"
+    },
+    "found": {
+      "name": "MARIA EXAMPLE",
+      "phone": "4045550100"
+    },
+    "askedBytes": {
+      "name": "4d41524941204558414d504c45",
+      "phone": "34303435353530313030"
+    },
+    "foundBytes": {
+      "name": "4d41524941204558414d504c45",
+      "phone": "34303435353530313030"
+    },
+    "notSeenOnScreen": [],
+    "reopenedSame": true,
+    "kind": "edit",
+    "rowsBefore": 23,
+    "rowsAfter": 23,
+    "otherRowsSame": true
+  }
+}

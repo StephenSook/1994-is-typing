@@ -1,0 +1,8 @@
+{
+  "schema": "DoorAnswer",
+  "value": {
+    "source": "starting",
+    "reservationId": "3f9d40b1-628a-4fce-9d94-5ea081724d35",
+    "retryAfterSeconds": 2
+  }
+}

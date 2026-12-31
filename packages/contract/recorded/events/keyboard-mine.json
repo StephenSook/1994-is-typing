@@ -1,0 +1,14 @@
+{
+  "schema": "LiveEvent",
+  "value": {
+    "shopId": "5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e01",
+    "fence": 2,
+    "seq": 21,
+    "t": "keyboard",
+    "holder": "person",
+    "mine": true,
+    "jobId": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
+    "lease": 4,
+    "until": "2027-01-03T18:10:00Z"
+  }
+}

@@ -1,0 +1,45 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { SCHEMAS, type SchemaName, LiveEvent, Receipt } from '../src/index.ts';
+
+const root = join(import.meta.dirname, '../recorded');
+type Example = { schema: SchemaName; why?: string; value: unknown };
+const load = (dir: string) => readdirSync(join(root, dir)).filter((f) => f.endsWith('.json')).map((f) => ({ name: `${dir}/${f}`, ...(JSON.parse(readFileSync(join(root, dir, f), 'utf8')) as Example) }));
+const good = ['events', 'requests', 'shapes'].flatMap(load);
+const bad = load('bad');
+
+describe('good examples', () => {
+  it.each(good)('$name is accepted and comes back the same', ({ schema, value }) => {
+    const r = SCHEMAS[schema].safeParse(value);
+    expect(r.error?.issues ?? []).toEqual([]);
+    expect(r.data).toEqual(value);
+  });
+  it('there is one for every schema', () => {
+    const have = new Set(good.map((g) => g.schema));
+    expect(Object.keys(SCHEMAS).filter((s) => !have.has(s as SchemaName))).toEqual([]);
+  });
+});
+
+describe('bad examples', () => {
+  it('there are enough of them', () => expect(bad.length).toBeGreaterThanOrEqual(25));
+  it.each(bad)('$name is refused: $why', ({ schema, value }) => {
+    expect(SCHEMAS[schema].safeParse(value).success).toBe(false);
+  });
+});
+
+const by = (n: string) => structuredClone(good.find((g) => g.name === n)!.value) as Record<string, unknown>;
+
+it('saved_event_without_receipt_is_rejected', () => {
+  const e = by('events/job-saved.json');
+  expect(LiveEvent.safeParse(e).success).toBe(true);
+  delete e.receipt;
+  expect(LiveEvent.safeParse(e).success).toBe(false);
+});
+
+it('asked_not_equal_found_is_rejected', () => {
+  const r = by('shapes/receipt-add.json') as { found: Record<string, string> };
+  expect(Receipt.safeParse(r).success).toBe(true);
+  r.found.phone = '4045550109';
+  expect(Receipt.safeParse(r).error?.issues[0]?.path).toEqual(['found', 'phone']);
+});

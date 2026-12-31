@@ -1,0 +1,8 @@
+{
+  "schema": "NumberRule",
+  "value": {
+    "decimal": ",",
+    "places": 2,
+    "stored": "dbf-N"
+  }
+}

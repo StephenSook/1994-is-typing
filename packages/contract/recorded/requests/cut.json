@@ -1,0 +1,9 @@
+{
+  "schema": "CutRequest",
+  "value": {
+    "shopId": "5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e01",
+    "when": "typing",
+    "jobId": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
+    "guestCredential": "guest-example-credential-0001"
+  }
+}

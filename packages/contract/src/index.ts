@@ -1,0 +1,473 @@
+// The contract between the phone, the desk, the database, the machine and the apps.
+// TypeScript and Rust (../rust) read the same example files in ../recorded.
+// A change here needs a yes from both of us, and its commit starts with "CONTRACT:".
+import { z } from 'zod';
+
+// ---------- small pieces ----------
+
+const Int = z.number().int();
+const Count = Int.min(0);
+const Id = z.string().min(1).max(80);
+const Uuid = z.uuid();
+const Sha = z.string().regex(/^[0-9a-f]{64}$/, 'a sha-256 in lower-case hex');
+const Hex = z.string().regex(/^([0-9a-f]{2})*$/, 'bytes as lower-case hex');
+const Base64 = z.base64();
+const Vals = z.record(z.string(), z.string());
+export type Vals = z.infer<typeof Vals>;
+
+export const JobState = z.enum(['waiting', 'typing', 'checking', 'saved', 'refused', 'conflict', 'unsure', 'set_aside', 'undone']);
+export type JobState = z.infer<typeof JobState>;
+/** States where the line is held by this job. */
+export const ACTIVE_STATES = ['typing', 'checking'] as const satisfies readonly JobState[];
+
+export const Role = z.enum(['owner', 'staff', 'guest']);
+export type Role = z.infer<typeof Role>;
+
+export const Place = z.enum(['cloud', 'old_pc', 'practice']);
+export type Place = z.infer<typeof Place>;
+
+// ---------- letters, dates, numbers ----------
+
+/** A letter table by name. The same number can mean different tables, so a number alone is never enough. */
+export const LetterMap = z.strictObject({
+  table: z.string().min(1),
+  tableSha: Sha,
+  proof: z.enum(['mark', 'words', 'person', 'none']),
+  evidenceId: z.string().optional(),
+  order: z.enum(['logical', 'visual']),
+  shaped: z.boolean(),
+});
+export type LetterMap = z.infer<typeof LetterMap>;
+
+/** Three maps, because a program can type, show and store letters differently. Only provenLetters may be typed. */
+export const TextRule = z.strictObject({
+  input: LetterMap,
+  screen: LetterMap,
+  storage: LetterMap,
+  keyboard: z.string(),
+  fontSha: Sha.optional(),
+  provenLetters: z.string(),
+});
+export type TextRule = z.infer<typeof TextRule>;
+
+export const DateRule = z.strictObject({
+  order: z.enum(['dmy', 'mdy', 'ymd']),
+  yearDigits: z.union([z.literal(2), z.literal(4)]),
+  century: z.strictObject({ from: Int, evidenceId: z.string() }).nullable(),
+  calendar: z.enum(['gregory', 'persian', 'buddhist']),
+});
+export type DateRule = z.infer<typeof DateRule>;
+
+/** stored = the exact number type in the file. An unknown type is refused, never guessed. */
+export const NumberRule = z.strictObject({ decimal: z.enum(['.', ',']), places: Count.max(8), stored: z.string().min(1) });
+export type NumberRule = z.infer<typeof NumberRule>;
+
+// ---------- forms ----------
+
+/** A mask is the box's own pattern. 9 = one digit, A = one letter, X = any one character. Everything else is printed by the program. */
+export const BoxRule = z.strictObject({
+  key: Id,
+  screen: z.string(),
+  at: z.tuple([Count, Count, Int.min(1)]), // row, column, length. Rows and columns count from 0
+  column: z.string(),
+  required: z.boolean(),
+  maxBytes: Int.min(1),
+  letters: z.enum(['as_typed', 'capitals']),
+  date: DateRule.optional(),
+  number: NumberRule.optional(),
+  choices: z.array(z.string()).min(1).optional(),
+  mask: z.string().optional(),
+  readBack: z.enum(['same', 'trimmed', 'masked']),
+});
+export type BoxRule = z.infer<typeof BoxRule>;
+
+export const Field = z.strictObject({
+  key: Id,
+  label: z.string().min(1),
+  oldLabel: z.string(),
+  hint: z.string().optional(),
+  kind: z.enum(['text', 'number', 'date', 'choice']),
+  box: BoxRule,
+  hiddenFor: z.array(Role),
+});
+export type Field = z.infer<typeof Field>;
+
+export const Form = z.strictObject({
+  id: Id,
+  programId: Id,
+  version: Int.min(1),
+  name: z.string().min(1),
+  oldLanguage: z.string().min(2),
+  text: TextRule,
+  fields: z.array(Field).min(1),
+}).superRefine((form, ctx) => {
+  const keys = form.fields.map((f) => f.key);
+  if (new Set(keys).size !== keys.length) ctx.addIssue({ code: 'custom', message: 'two fields have the same key', path: ['fields'] });
+  form.fields.forEach((f, i) => {
+    if (f.key !== f.box.key) ctx.addIssue({ code: 'custom', message: 'a field and its box need the same key', path: ['fields', i, 'box', 'key'] });
+  });
+});
+export type Form = z.infer<typeof Form>;
+
+export const NamedKey = z.enum([
+  'Enter', 'Esc', 'Tab', 'BackTab', 'Backspace', 'Insert', 'Delete', 'Home', 'End', 'PageUp', 'PageDown', 'Up', 'Down', 'Left', 'Right',
+  'F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8', 'F9', 'F10', 'CtrlW', 'CtrlEnter', 'CtrlEnd',
+]);
+export type NamedKey = z.infer<typeof NamedKey>;
+/** One named key, or text typed letter by letter through the program's own letter table. */
+export const Key = z.union([z.strictObject({ key: NamedKey }), z.strictObject({ text: z.string().min(1) })]);
+export type Key = z.infer<typeof Key>;
+/** waitFor: words that must be on the screen before the key goes in. */
+export const KeyStep = z.strictObject({ press: Key, waitFor: z.string().optional() });
+export type KeyStep = z.infer<typeof KeyStep>;
+
+export const SideChange = z.strictObject({
+  file: z.string().min(1),
+  kind: z.enum(['counter', 'index', 'memo', 'date', 'header']),
+  column: z.string().optional(),
+  note: z.string(),
+});
+export type SideChange = z.infer<typeof SideChange>;
+
+/** What the driver and the checker need to know about one form of one program. */
+export const FormMap = z.strictObject({
+  formId: Id,
+  programId: Id,
+  version: Int.min(1),
+  startKeys: z.array(KeyStep),
+  pathKeys: z.array(KeyStep),
+  boxes: z.array(BoxRule).min(1),
+  endKeys: z.array(KeyStep).min(1),
+  leaveKeys: z.array(KeyStep),
+  afterSaveAnswers: z.array(z.strictObject({ whenShown: z.string().min(1), press: z.array(Key).min(1) })),
+  expectTitle: z.strictObject({ row: Count, col: Count, text: z.string().min(1) }),
+  screenPrint: Sha, // of the fixed words on the screen, with boxes and clocks masked out
+  maskedCells: z.array(z.tuple([Count, Count, Int.min(1)])),
+  file: z.string().min(1),
+  keyColumn: z.string().min(1),
+  openRow: z.strictObject({ by: z.enum(['key', 'column', 'last']), column: z.string().optional(), keys: z.array(KeyStep).min(1) }),
+  sideChanges: z.array(SideChange),
+  text: TextRule,
+  dangerKeys: z.array(z.strictObject({ label: z.string(), press: Key })),
+  handFixes: Count, // how many times a person corrected this map
+});
+export type FormMap = z.infer<typeof FormMap>;
+
+export const FixedLayout = z.strictObject({
+  recordBytes: Int.min(1),
+  headerBytes: Count,
+  columns: z.array(z.strictObject({ name: z.string().min(1), at: Count, len: Int.min(1), type: z.string().min(1), places: Count.optional() })).min(1),
+}).superRefine((l, ctx) => {
+  l.columns.forEach((c, i) => {
+    if (c.at + c.len > l.recordBytes) ctx.addIssue({ code: 'custom', message: 'a column runs past the end of its record', path: ['columns', i] });
+  });
+});
+export type FixedLayout = z.infer<typeof FixedLayout>;
+
+export const BookTable = z.strictObject({
+  file: z.string().min(1),
+  reader: z.enum(['dbf', 'fixed']),
+  keyColumn: z.string().min(1),
+  layout: FixedLayout.optional(),
+}).superRefine((t, ctx) => {
+  if (t.reader === 'fixed' && !t.layout) ctx.addIssue({ code: 'custom', message: 'a fixed-size table needs its layout', path: ['layout'] });
+});
+export type BookTable = z.infer<typeof BookTable>;
+
+/** programs/<id>/manifest.json */
+export const ProgramManifest = z.strictObject({
+  id: Id,
+  version: Int.min(1),
+  name: z.string().min(1),
+  maker: z.string().min(1),
+  year: Int.min(1975).max(2015).nullable(),
+  yearProof: z.string(), // where in the program's own files the year stands
+  country: z.string().length(2),
+  language: z.string().min(2),
+  licence: z.string().min(1),
+  source: z.url(),
+  mayShare: z.boolean(),
+  mayHost: z.boolean(),
+  mayFilm: z.boolean(),
+  start: z.strictObject({
+    command: z.string().min(1),
+    dosCountry: Int,
+    keyboard: z.string(),
+    machine: z.string(),
+    conf: Vals,
+  }),
+  typing: z.enum(['scan_code', 'zero_scan_code', 'space_scan_code', 'screen_keys']),
+  fixedFiles: z.record(z.string(), Sha),
+  bookFiles: z.array(z.string()).min(1),
+  tables: z.array(BookTable).min(1),
+  originalSha: Sha, // of the untouched download
+  cleanBookSha: Sha, // of the starting book with our invented records
+});
+export type ProgramManifest = z.infer<typeof ProgramManifest>;
+
+// ---------- jobs ----------
+
+const ask = { id: Uuid, deviceId: Uuid, shopId: Uuid, placeVersion: Int.min(1) };
+const EditsRow = z.strictObject({ key: z.string().min(1), rowVersion: Int.min(1), seenHash: Sha });
+const Draft = z.strictObject({ id: Uuid, version: Int.min(1) });
+
+const jobBodies = <P extends z.ZodLiteral<Place>>(place: P) =>
+  z.discriminatedUnion('kind', [
+    z.strictObject({ ...ask, place, kind: z.literal('add'), formId: Id, formVersion: Int.min(1), values: Vals, draft: Draft.optional() }),
+    z.strictObject({ ...ask, place, kind: z.literal('edit'), formId: Id, formVersion: Int.min(1), values: Vals, draft: Draft.optional(), editsRow: EditsRow }),
+    z.strictObject({ ...ask, place, kind: z.literal('desk'), sessionId: Id }),
+    z.strictObject({ ...ask, place, kind: z.literal('undo'), targetJobId: Uuid, expectedHead: Count, previewId: Uuid }),
+    z.strictObject({ ...ask, place, kind: z.literal('restore'), targetRev: Count, expectedHead: Count }),
+    z.strictObject({ ...ask, place, kind: z.literal('import'), uploadSha: Sha, expectedHead: Count }),
+  ]);
+
+/** The only kind add_job() takes. */
+export const CloudJob = jobBodies(z.literal('cloud'));
+export type CloudJob = z.infer<typeof CloudJob>;
+/** Never leaves the browser. */
+export const PracticeJob = jobBodies(z.literal('practice'));
+export type PracticeJob = z.infer<typeof PracticeJob>;
+/** Typed on a real old computer by a phone. Never sent to AWS. */
+export const OldPcJob = jobBodies(z.literal('old_pc'));
+export type OldPcJob = z.infer<typeof OldPcJob>;
+export const JobKind = z.enum(['add', 'edit', 'desk', 'undo', 'restore', 'import']);
+export type JobKind = z.infer<typeof JobKind>;
+
+// ---------- receipts ----------
+
+const seen = { jobId: Uuid, shopId: Uuid, rev: Int.min(1), parentRev: Count, sha: Sha, ms: Count, otherFilesChanged: z.array(z.string()) };
+const typed = {
+  file: z.string().min(1),
+  changedRowKey: z.string().min(1),
+  fileRowKey: z.string().min(1),
+  screenRowKey: z.string().min(1),
+  asked: Vals,
+  screenReadback: Vals,
+  found: Vals,
+  askedBytes: z.record(z.string(), Hex),
+  foundBytes: z.record(z.string(), Hex),
+  notSeenOnScreen: z.array(z.string()), // fields with a character the old screen hides
+  reopenedSame: z.literal(true),
+  rowsBefore: Count,
+  rowsAfter: Count,
+};
+
+type TypedPart = {
+  kind: 'add' | 'edit'; changedRowKey: string; fileRowKey: string; screenRowKey: string; rowsBefore: number; rowsAfter: number;
+  asked: Vals; screenReadback: Vals; found: Vals; askedBytes: Vals; foundBytes: Vals;
+};
+type Issue = { message: string; path: (string | number)[] };
+
+/** The rules a typed receipt must meet. Used by the schema below and by the tests of the database function. */
+export function receiptProblems(r: TypedPart): Issue[] {
+  const out: Issue[] = [];
+  if (r.changedRowKey !== r.fileRowKey || r.fileRowKey !== r.screenRowKey) out.push({ message: 'the three row keys are not the same row', path: ['fileRowKey'] });
+  const keys = Object.keys(r.asked);
+  if (keys.length === 0) out.push({ message: 'nothing was asked', path: ['asked'] });
+  for (const part of ['screenReadback', 'found', 'askedBytes', 'foundBytes'] as const) {
+    const have = Object.keys(r[part]);
+    for (const k of keys) if (!(k in r[part])) out.push({ message: 'a field is missing', path: [part, k] });
+    for (const k of have) if (!(k in r.asked)) out.push({ message: 'a field nobody asked for', path: [part, k] });
+  }
+  for (const k of keys) {
+    if (r.found[k] !== undefined && r.found[k] !== r.asked[k]) out.push({ message: 'the file holds something else', path: ['found', k] });
+    if (r.foundBytes[k] !== undefined && r.foundBytes[k] !== r.askedBytes[k]) out.push({ message: 'the bytes are not the same', path: ['foundBytes', k] });
+  }
+  const more = r.kind === 'add' ? 1 : 0;
+  if (r.rowsAfter !== r.rowsBefore + more) out.push({ message: `expected ${r.rowsBefore + more} rows after`, path: ['rowsAfter'] });
+  return out;
+}
+
+const AddReceipt = z.strictObject({ ...seen, ...typed, kind: z.literal('add'), oldRowsSame: z.literal(true) });
+const EditReceipt = z.strictObject({ ...seen, ...typed, kind: z.literal('edit'), otherRowsSame: z.literal(true) });
+
+export const Receipt = z.discriminatedUnion('kind', [
+  AddReceipt,
+  EditReceipt,
+  z.strictObject({ ...seen, kind: z.literal('undo'), goneRowKey: z.string().min(1), laterJobsSame: z.literal(true) }),
+  z.strictObject({ ...seen, kind: z.literal('restore'), sameAsRev: Count }),
+  z.strictObject({ ...seen, kind: z.literal('desk'), changedRowKeys: z.array(z.string()) }),
+  z.strictObject({ ...seen, kind: z.literal('import'), changedRowKeys: z.array(z.string()), newPlaceVersion: Int.min(2) }),
+]).superRefine((r, ctx) => {
+  if (r.rev <= r.parentRev) ctx.addIssue({ code: 'custom', message: 'a revision comes after its parent', path: ['rev'] });
+  if (r.kind === 'add' || r.kind === 'edit') for (const p of receiptProblems(r)) ctx.addIssue({ code: 'custom', ...p });
+});
+export type Receipt = z.infer<typeof Receipt>;
+
+const { rev: _rev, shopId: _shopId, ...draftSeen } = seen;
+/** From the runner. It has no revision, because the database gives it. */
+export const ReceiptDraft = z.discriminatedUnion('kind', [
+  z.strictObject({ ...draftSeen, ...typed, kind: z.literal('add'), oldRowsSame: z.literal(true) }),
+  z.strictObject({ ...draftSeen, ...typed, kind: z.literal('edit'), otherRowsSame: z.literal(true) }),
+  z.strictObject({ ...draftSeen, kind: z.literal('undo'), goneRowKey: z.string().min(1), laterJobsSame: z.literal(true) }),
+  z.strictObject({ ...draftSeen, kind: z.literal('restore'), sameAsRev: Count }),
+  z.strictObject({ ...draftSeen, kind: z.literal('desk'), changedRowKeys: z.array(z.string()) }),
+  z.strictObject({ ...draftSeen, kind: z.literal('import'), changedRowKeys: z.array(z.string()), newPlaceVersion: Int.min(2) }),
+]).superRefine((r, ctx) => {
+  if (r.kind === 'add' || r.kind === 'edit') for (const p of receiptProblems(r)) ctx.addIssue({ code: 'custom', ...p });
+});
+export type ReceiptDraft = z.infer<typeof ReceiptDraft>;
+
+/** What a visitor may see. Never used as proof. */
+export const ReceiptView = z.strictObject({
+  jobId: Uuid,
+  kind: JobKind,
+  rev: Int.min(1),
+  device: z.string(),
+  file: z.string().optional(),
+  rowsBefore: Count.optional(),
+  rowsAfter: Count.optional(),
+  ms: Count,
+  fields: z.array(z.strictObject({ key: Id, asked: z.string().optional(), shown: z.string().optional(), found: z.string().optional(), notSeenOnScreen: z.boolean().optional() })),
+  hidden: z.boolean(), // true when fields were taken out for this role
+});
+export type ReceiptView = z.infer<typeof ReceiptView>;
+
+export const RecordRow = z.strictObject({ formId: Id, key: z.string().min(1), rowVersion: Int.min(1), hash: Sha, values: Vals, copy: Sha });
+export type RecordRow = z.infer<typeof RecordRow>;
+
+// ---------- the socket ----------
+
+const wire = { shopId: Uuid, fence: Int.min(1), seq: Int.min(1) };
+const Power = z.enum(['on', 'stop_asked', 'stopped', 'starting']);
+export type Power = z.infer<typeof Power>;
+const Cursor = z.tuple([Count, Count]);
+export const Rows = z.union([z.literal(25), z.literal(43), z.literal(50)]);
+export type Rows = z.infer<typeof Rows>;
+
+export const JobInSnapshot = z.strictObject({
+  id: Uuid,
+  kind: JobKind,
+  state: JobState,
+  stateVersion: Int.min(1),
+  queuePosition: Count.optional(), // 0 = next
+  reason: z.string().optional(),
+  receipt: ReceiptView.optional(),
+}).superRefine((j, ctx) => {
+  if (j.state === 'saved' && !j.receipt) ctx.addIssue({ code: 'custom', message: 'saved needs its receipt', path: ['receipt'] });
+  if (j.state === 'waiting' && j.queuePosition === undefined) ctx.addIssue({ code: 'custom', message: 'waiting needs its place in line', path: ['queuePosition'] });
+});
+export type JobInSnapshot = z.infer<typeof JobInSnapshot>;
+
+const jobEvent = { ...wire, t: z.literal('job'), id: Uuid, kind: JobKind, stateVersion: Int.min(1), headRev: Count };
+const other = { reason: z.string().optional(), receipt: ReceiptView.optional() };
+
+const JobEvent = z.discriminatedUnion('state', [
+  z.strictObject({ ...jobEvent, state: z.literal('saved'), receipt: ReceiptView }),
+  z.strictObject({ ...jobEvent, state: z.literal('waiting'), queuePosition: Count }),
+  z.strictObject({ ...jobEvent, state: z.enum(['typing', 'checking', 'refused', 'conflict', 'unsure', 'set_aside', 'undone']), ...other }),
+]);
+
+const FullScreen = z.strictObject({ ...wire, t: z.literal('screen'), full: z.literal(true), frame: Int.min(1), rows: Rows, cols: z.literal(80), cells: Base64, colours: Base64, cursor: Cursor, table: z.string().min(1) });
+const PartScreen = z.strictObject({ ...wire, t: z.literal('screen'), full: z.literal(false), frame: Int.min(1), baseFrame: Int.min(1), changed: z.array(z.strictObject({ row: Count.max(49), cells: Base64, colours: Base64 })), cursor: Cursor });
+
+/** Everything the machine tells a page. seq counts per connection. A gap asks for a new snapshot. An older fence is ignored. */
+export const LiveEvent = z.union([
+  z.strictObject({ ...wire, t: z.literal('snapshot'), headRev: Count, eventNo: Count, power: Power, paused: z.boolean(), jobs: z.array(JobInSnapshot) }),
+  FullScreen,
+  PartScreen,
+  z.strictObject({ ...wire, t: z.literal('box'), jobId: Uuid, key: Id, phase: z.enum(['started', 'matched', 'changed', 'failed']) }),
+  JobEvent,
+  z.strictObject({ ...wire, t: z.literal('record'), op: z.literal('upsert'), rev: Int.min(1), formId: Id, key: z.string(), rowVersion: Int.min(1), hash: Sha, values: Vals }),
+  z.strictObject({ ...wire, t: z.literal('record'), op: z.literal('delete'), rev: Int.min(1), formId: Id, key: z.string(), rowVersion: Int.min(1) }),
+  z.strictObject({ ...wire, t: z.literal('bytes'), file: z.string().min(1), at: Count, hex: Hex }),
+  z.strictObject({ ...wire, t: z.literal('power'), state: Power }),
+  z.strictObject({ ...wire, t: z.literal('keyboard'), holder: z.literal('driver'), mine: z.literal(false) }),
+  z.strictObject({ ...wire, t: z.literal('keyboard'), holder: z.literal('person'), mine: z.literal(false), until: z.iso.datetime() }),
+  z.strictObject({ ...wire, t: z.literal('keyboard'), holder: z.literal('person'), mine: z.literal(true), jobId: Uuid, lease: Int.min(1), until: z.iso.datetime() }),
+  z.strictObject({ ...wire, t: z.literal('line'), paused: z.boolean(), reason: z.string().optional() }),
+]).superRefine((e, ctx) => {
+  if (e.t !== 'screen') return;
+  // one letter and one colour byte for each cell
+  const bytes = (b64: string) => (b64.length / 4) * 3 - (b64.endsWith('==') ? 2 : b64.endsWith('=') ? 1 : 0);
+  const want = e.full ? e.rows * 80 : 80;
+  const parts = e.full ? [e] : e.changed;
+  parts.forEach((p, i) => {
+    if (bytes(p.cells) !== want || bytes(p.colours) !== want) ctx.addIssue({ code: 'custom', message: `expected ${want} cells and ${want} colours`, path: e.full ? ['cells'] : ['changed', i, 'cells'] });
+  });
+  if (!e.full && e.frame <= e.baseFrame) ctx.addIssue({ code: 'custom', message: 'a frame comes after the one it builds on', path: ['frame'] });
+});
+export type LiveEvent = z.infer<typeof LiveEvent>;
+
+export const ClientMessage = z.discriminatedUnion('t', [
+  z.strictObject({ t: z.literal('look') }), // a job is waiting
+  z.strictObject({ t: z.literal('need_full_screen') }),
+  z.strictObject({ t: z.literal('take_keyboard'), requestId: Uuid }),
+  z.strictObject({ t: z.literal('give_keyboard'), jobId: Uuid, lease: Int.min(1) }),
+  z.strictObject({ t: z.literal('press'), jobId: Uuid, lease: Int.min(1), press: Key }),
+  z.strictObject({ t: z.literal('learn'), programId: Id }),
+]);
+export type ClientMessage = z.infer<typeof ClientMessage>;
+
+// ---------- the Gatekeeper ----------
+
+export const DoorRequest = z.strictObject({ shopId: Uuid, guestCredential: z.string().min(20).max(200).optional() });
+export type DoorRequest = z.infer<typeof DoorRequest>;
+/** 200 aws, 202 starting or wait, 503 practice. */
+export const DoorAnswer = z.discriminatedUnion('source', [
+  z.strictObject({ source: z.literal('aws'), url: z.url({ protocol: /^wss$/ }), token: z.string().min(1), port: z.literal(8080), endsAt: z.iso.datetime() }),
+  z.strictObject({ source: z.literal('starting'), reservationId: Uuid, retryAfterSeconds: Int.min(1) }),
+  z.strictObject({ source: z.literal('wait'), retryAfterSeconds: Int.min(1) }), // a real shop: its jobs stay in line
+  z.strictObject({ source: z.literal('practice'), reason: z.enum(['full', 'off']) }), // guests only
+]);
+export type DoorAnswer = z.infer<typeof DoorAnswer>;
+export type Door = Extract<DoorAnswer, { source: 'aws' }>;
+
+/** Goes to the Gatekeeper, not to the machine it kills. */
+export const CutRequest = z.strictObject({ shopId: Uuid, when: z.enum(['now', 'typing', 'after_save_key', 'before_copy']), jobId: Uuid.optional(), guestCredential: z.string().min(20).max(200).optional() });
+export type CutRequest = z.infer<typeof CutRequest>;
+export const CutAnswer = z.strictObject({ cutId: Uuid });
+export type CutAnswer = z.infer<typeof CutAnswer>;
+export const CutStatus = z.strictObject({ cutId: Uuid, state: z.enum(['asked', 'stopped', 'starting', 'ready']) });
+export type CutStatus = z.infer<typeof CutStatus>;
+export const WakeRequest = z.strictObject({ shopId: Uuid, jobId: Uuid.optional(), guestCredential: z.string().min(20).max(200).optional() });
+export type WakeRequest = z.infer<typeof WakeRequest>;
+
+export const GuestShop = z.strictObject({ shopId: Uuid, guestCredential: z.string().min(20).max(200), endsAt: z.iso.datetime() });
+export type GuestShop = z.infer<typeof GuestShop>;
+
+// ---------- readers and driver ----------
+
+/** What the file readers say about two books. The checker stores it. */
+const RowChange = z.strictObject({ file: z.string(), rowNumber: Int.min(1), key: z.string(), before: Vals.nullable(), after: Vals.nullable(), beforeBytes: z.record(z.string(), Hex).nullable(), afterBytes: z.record(z.string(), Hex).nullable() });
+export const Diff = z.strictObject({
+  added: z.array(RowChange),
+  changed: z.array(RowChange),
+  deleted: z.array(RowChange),
+  side: z.array(z.strictObject({ file: z.string(), kind: SideChange.shape.kind, column: z.string().optional(), at: Count, len: Count })),
+  refused: z.array(z.strictObject({ file: z.string(), why: z.string() })), // anything the map does not allow
+  rowsBefore: Count,
+  rowsAfter: Count,
+});
+export type Diff = z.infer<typeof Diff>;
+
+export const ScreenError = z.discriminatedUnion('code', [
+  z.strictObject({ code: z.literal('odd_size'), rows: Count, cols: Count }),
+  z.strictObject({ code: z.literal('unknown_mode'), mode: Count }),
+  z.strictObject({ code: z.literal('too_short'), want: Count, got: Count }),
+  z.strictObject({ code: z.literal('unknown_letter'), row: Count, col: Count, byte: Int.min(0).max(255) }),
+]);
+export type ScreenError = z.infer<typeof ScreenError>;
+
+export const FileError = z.strictObject({ code: z.enum(['missing', 'cut_short', 'bad_header', 'unknown_type', 'unknown_letter', 'no_layout']), file: z.string(), at: Count.optional(), detail: z.string() });
+export type FileError = z.infer<typeof FileError>;
+export const BadByte = z.strictObject({ at: Count, byte: Int.min(0).max(255) });
+export type BadByte = z.infer<typeof BadByte>;
+export const BadLetter = z.strictObject({ at: Count, letter: z.string().min(1), why: z.enum(['not_in_table', 'not_proven', 'two_tables_disagree']) });
+export type BadLetter = z.infer<typeof BadLetter>;
+
+export const Mode = z.enum(['cloud', 'practice', 'old_pc']);
+export type Mode = z.infer<typeof Mode>;
+/** Where the driver is in one job. */
+export const Phase = z.strictObject({ step: z.enum(['start', 'path', 'form', 'fill', 'review', 'save', 'answer', 'leave', 'file', 'reopen', 'compare', 'done']), at: Count, tries: Count });
+export type Phase = z.infer<typeof Phase>;
+export const ScreenEvidence = z.strictObject({ title: z.string(), boxes: z.array(z.strictObject({ key: Id, shown: z.string(), bytes: Hex, hidden: z.boolean() })), raw: z.array(z.string()) });
+export type ScreenEvidence = z.infer<typeof ScreenEvidence>;
+
+/** Every schema by name. The tests and the Rust side walk this list, so nothing can be left out. */
+export const SCHEMAS = {
+  LetterMap, TextRule, DateRule, NumberRule, BoxRule, Field, Form, Key, KeyStep, SideChange, FormMap, FixedLayout, BookTable, ProgramManifest,
+  CloudJob, PracticeJob, OldPcJob, Receipt, ReceiptDraft, ReceiptView, RecordRow, LiveEvent, ClientMessage, DoorRequest, DoorAnswer,
+  CutRequest, CutAnswer, CutStatus, WakeRequest, GuestShop, Diff, ScreenError, FileError, BadByte, BadLetter, Phase, ScreenEvidence,
+} as const;
+export type SchemaName = keyof typeof SCHEMAS;

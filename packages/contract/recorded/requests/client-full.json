@@ -1,0 +1,6 @@
+{
+  "schema": "ClientMessage",
+  "value": {
+    "t": "need_full_screen"
+  }
+}

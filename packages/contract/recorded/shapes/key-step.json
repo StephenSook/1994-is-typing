@@ -1,0 +1,9 @@
+{
+  "schema": "KeyStep",
+  "value": {
+    "press": {
+      "key": "Enter"
+    },
+    "waitFor": "MENU"
+  }
+}

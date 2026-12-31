@@ -1,0 +1,8 @@
+{
+  "schema": "ScreenError",
+  "value": {
+    "code": "odd_size",
+    "rows": 60,
+    "cols": 80
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "schema": "DateRule",
+  "value": {
+    "order": "dmy",
+    "yearDigits": 2,
+    "century": {
+      "from": 1980,
+      "evidenceId": "docs/spikes/dates.md"
+    },
+    "calendar": "gregory"
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "schema": "LiveEvent",
+  "why": "Saved needs its receipt, also in a snapshot",
+  "value": {
+    "shopId": "5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e01",
+    "fence": 2,
+    "seq": 1,
+    "t": "snapshot",
+    "headRev": 7,
+    "eventNo": 31,
+    "power": "on",
+    "paused": false,
+    "jobs": [
+      {
+        "id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
+        "kind": "add",
+        "state": "saved",
+        "stateVersion": 4
+      }
+    ]
+  }
+}

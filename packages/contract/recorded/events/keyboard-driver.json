@@ -1,0 +1,11 @@
+{
+  "schema": "LiveEvent",
+  "value": {
+    "shopId": "5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e01",
+    "fence": 2,
+    "seq": 19,
+    "t": "keyboard",
+    "holder": "driver",
+    "mine": false
+  }
+}

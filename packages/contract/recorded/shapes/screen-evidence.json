@@ -1,0 +1,17 @@
+{
+  "schema": "ScreenEvidence",
+  "value": {
+    "title": "CLIENTES",
+    "boxes": [
+      {
+        "key": "name",
+        "shown": "MARIA EXAMPLE",
+        "bytes": "4d41524941204558414d504c45",
+        "hidden": false
+      }
+    ],
+    "raw": [
+      "MARIA EXAMPLE                           "
+    ]
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "schema": "DoorAnswer",
+  "why": "Port 9000 is never in a visitor's key",
+  "value": {
+    "source": "aws",
+    "url": "wss://machine.example.com/live",
+    "token": "x",
+    "port": 9000,
+    "endsAt": "2027-01-03T18:10:00Z"
+  }
+}

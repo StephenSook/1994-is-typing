@@ -1,0 +1,10 @@
+{
+  "schema": "LetterMap",
+  "why": "A table is a name with a hash",
+  "value": {
+    "table": "860",
+    "proof": "mark",
+    "order": "logical",
+    "shaped": false
+  }
+}

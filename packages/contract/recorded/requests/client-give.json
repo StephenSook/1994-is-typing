@@ -1,0 +1,8 @@
+{
+  "schema": "ClientMessage",
+  "value": {
+    "t": "give_keyboard",
+    "jobId": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
+    "lease": 4
+  }
+}

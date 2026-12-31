@@ -1,0 +1,14 @@
+{
+  "schema": "LiveEvent",
+  "value": {
+    "shopId": "5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e01",
+    "fence": 2,
+    "seq": 16,
+    "t": "record",
+    "op": "delete",
+    "rev": 9,
+    "formId": "customer",
+    "key": "23",
+    "rowVersion": 2
+  }
+}

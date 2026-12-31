@@ -1,0 +1,7 @@
+{
+  "schema": "ClientMessage",
+  "value": {
+    "t": "learn",
+    "programId": "sccv"
+  }
+}

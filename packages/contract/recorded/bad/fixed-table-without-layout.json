@@ -1,0 +1,9 @@
+{
+  "schema": "BookTable",
+  "why": "A fixed-size table needs its layout",
+  "value": {
+    "file": "STOCK.DAT",
+    "reader": "fixed",
+    "keyColumn": "CODE"
+  }
+}

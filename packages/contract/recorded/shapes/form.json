@@ -1,0 +1,162 @@
+{
+  "schema": "Form",
+  "value": {
+    "id": "customer",
+    "programId": "sccv",
+    "version": 1,
+    "name": "New customer",
+    "oldLanguage": "pt",
+    "text": {
+      "input": {
+        "table": "cp860",
+        "tableSha": "699d7324c76458276476687748713f868a66fdbabff41b2d9cca79ebe893745b",
+        "proof": "words",
+        "evidenceId": "docs/spikes/letters.md",
+        "order": "logical",
+        "shaped": false
+      },
+      "screen": {
+        "table": "cp860",
+        "tableSha": "699d7324c76458276476687748713f868a66fdbabff41b2d9cca79ebe893745b",
+        "proof": "words",
+        "evidenceId": "docs/spikes/letters.md",
+        "order": "logical",
+        "shaped": false
+      },
+      "storage": {
+        "table": "cp860",
+        "tableSha": "699d7324c76458276476687748713f868a66fdbabff41b2d9cca79ebe893745b",
+        "proof": "words",
+        "evidenceId": "docs/spikes/letters.md",
+        "order": "logical",
+        "shaped": false
+      },
+      "keyboard": "us 860",
+      "provenLetters": "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 .,/-()"
+    },
+    "fields": [
+      {
+        "key": "name",
+        "label": "Name",
+        "oldLabel": "Nome",
+        "kind": "text",
+        "box": {
+          "key": "name",
+          "screen": "customer",
+          "at": [
+            6,
+            18,
+            40
+          ],
+          "column": "NOME",
+          "required": true,
+          "maxBytes": 40,
+          "letters": "capitals",
+          "readBack": "trimmed"
+        },
+        "hiddenFor": []
+      },
+      {
+        "key": "address",
+        "label": "Address",
+        "oldLabel": "Endereço",
+        "kind": "text",
+        "box": {
+          "key": "address",
+          "screen": "customer",
+          "at": [
+            8,
+            18,
+            40
+          ],
+          "column": "ENDERECO",
+          "required": false,
+          "maxBytes": 40,
+          "letters": "capitals",
+          "readBack": "trimmed"
+        },
+        "hiddenFor": []
+      },
+      {
+        "key": "phone",
+        "label": "Phone",
+        "oldLabel": "Telefone",
+        "kind": "text",
+        "box": {
+          "key": "phone",
+          "screen": "customer",
+          "at": [
+            10,
+            18,
+            14
+          ],
+          "column": "TELEFONE",
+          "required": false,
+          "maxBytes": 14,
+          "letters": "capitals",
+          "readBack": "masked",
+          "mask": "(9999)999-9999"
+        },
+        "hiddenFor": []
+      },
+      {
+        "key": "since",
+        "label": "Customer since",
+        "oldLabel": "Desde",
+        "kind": "date",
+        "box": {
+          "key": "since",
+          "screen": "customer",
+          "at": [
+            12,
+            18,
+            8
+          ],
+          "column": "DESDE",
+          "required": false,
+          "maxBytes": 8,
+          "letters": "capitals",
+          "readBack": "trimmed",
+          "date": {
+            "order": "dmy",
+            "yearDigits": 2,
+            "century": {
+              "from": 1980,
+              "evidenceId": "docs/spikes/dates.md"
+            },
+            "calendar": "gregory"
+          }
+        },
+        "hiddenFor": []
+      },
+      {
+        "key": "credit",
+        "label": "Credit",
+        "oldLabel": "Crédito",
+        "kind": "number",
+        "box": {
+          "key": "credit",
+          "screen": "customer",
+          "at": [
+            14,
+            18,
+            10
+          ],
+          "column": "CREDITO",
+          "required": false,
+          "maxBytes": 10,
+          "letters": "capitals",
+          "readBack": "trimmed",
+          "number": {
+            "decimal": ",",
+            "places": 2,
+            "stored": "dbf-N"
+          }
+        },
+        "hiddenFor": [
+          "staff"
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "schema": "FileError",
+  "value": {
+    "code": "cut_short",
+    "file": "CLIENT.DBF",
+    "at": 512,
+    "detail": "row 4 ends early"
+  }
+}

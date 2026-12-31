@@ -1,0 +1,31 @@
+{
+  "schema": "TextRule",
+  "value": {
+    "input": {
+      "table": "cp860",
+      "tableSha": "699d7324c76458276476687748713f868a66fdbabff41b2d9cca79ebe893745b",
+      "proof": "words",
+      "evidenceId": "docs/spikes/letters.md",
+      "order": "logical",
+      "shaped": false
+    },
+    "screen": {
+      "table": "cp860",
+      "tableSha": "699d7324c76458276476687748713f868a66fdbabff41b2d9cca79ebe893745b",
+      "proof": "words",
+      "evidenceId": "docs/spikes/letters.md",
+      "order": "logical",
+      "shaped": false
+    },
+    "storage": {
+      "table": "cp860",
+      "tableSha": "699d7324c76458276476687748713f868a66fdbabff41b2d9cca79ebe893745b",
+      "proof": "words",
+      "evidenceId": "docs/spikes/letters.md",
+      "order": "logical",
+      "shaped": false
+    },
+    "keyboard": "us 860",
+    "provenLetters": "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 .,/-()"
+  }
+}

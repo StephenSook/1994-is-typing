@@ -1,0 +1,16 @@
+{
+  "schema": "FixedLayout",
+  "why": "A column stays inside its record",
+  "value": {
+    "recordBytes": 10,
+    "headerBytes": 0,
+    "columns": [
+      {
+        "name": "CODE",
+        "at": 4,
+        "len": 8,
+        "type": "text"
+      }
+    ]
+  }
+}

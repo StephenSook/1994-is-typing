@@ -1,0 +1,22 @@
+{
+  "schema": "FixedLayout",
+  "value": {
+    "recordBytes": 128,
+    "headerBytes": 0,
+    "columns": [
+      {
+        "name": "CODE",
+        "at": 0,
+        "len": 8,
+        "type": "text"
+      },
+      {
+        "name": "PRICE",
+        "at": 8,
+        "len": 8,
+        "type": "f64-le",
+        "places": 2
+      }
+    ]
+  }
+}

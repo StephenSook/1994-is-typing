@@ -1,0 +1,9 @@
+{
+  "schema": "ScreenError",
+  "value": {
+    "code": "unknown_letter",
+    "row": 3,
+    "col": 9,
+    "byte": 213
+  }
+}

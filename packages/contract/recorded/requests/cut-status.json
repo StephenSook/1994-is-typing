@@ -1,0 +1,7 @@
+{
+  "schema": "CutStatus",
+  "value": {
+    "cutId": "3f9d40b1-628a-4fce-9d94-5ea081724d35",
+    "state": "stopped"
+  }
+}

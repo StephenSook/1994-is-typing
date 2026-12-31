@@ -1,0 +1,15 @@
+{
+  "schema": "ReceiptDraft",
+  "value": {
+    "jobId": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
+    "parentRev": 7,
+    "sha": "389c7211728501740135cf7e41a272eb52fcd84bf8758b4e5173022ee30c3029",
+    "ms": 7420,
+    "otherFilesChanged": [
+      "CVICLIEN.NTX"
+    ],
+    "kind": "undo",
+    "goneRowKey": "23",
+    "laterJobsSame": true
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "schema": "BoxRule",
+  "value": {
+    "key": "phone",
+    "screen": "customer",
+    "at": [
+      10,
+      18,
+      14
+    ],
+    "column": "TELEFONE",
+    "required": false,
+    "maxBytes": 14,
+    "letters": "capitals",
+    "readBack": "masked",
+    "mask": "(9999)999-9999"
+  }
+}

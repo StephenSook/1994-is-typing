@@ -1,0 +1,7 @@
+{
+  "schema": "DoorAnswer",
+  "value": {
+    "source": "wait",
+    "retryAfterSeconds": 15
+  }
+}

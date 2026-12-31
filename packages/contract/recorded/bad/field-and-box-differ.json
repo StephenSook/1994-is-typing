@@ -1,0 +1,62 @@
+{
+  "schema": "Form",
+  "why": "A field and its box are one thing",
+  "value": {
+    "id": "customer",
+    "programId": "sccv",
+    "version": 1,
+    "name": "New customer",
+    "oldLanguage": "pt",
+    "text": {
+      "input": {
+        "table": "cp860",
+        "tableSha": "699d7324c76458276476687748713f868a66fdbabff41b2d9cca79ebe893745b",
+        "proof": "words",
+        "evidenceId": "docs/spikes/letters.md",
+        "order": "logical",
+        "shaped": false
+      },
+      "screen": {
+        "table": "cp860",
+        "tableSha": "699d7324c76458276476687748713f868a66fdbabff41b2d9cca79ebe893745b",
+        "proof": "words",
+        "evidenceId": "docs/spikes/letters.md",
+        "order": "logical",
+        "shaped": false
+      },
+      "storage": {
+        "table": "cp860",
+        "tableSha": "699d7324c76458276476687748713f868a66fdbabff41b2d9cca79ebe893745b",
+        "proof": "words",
+        "evidenceId": "docs/spikes/letters.md",
+        "order": "logical",
+        "shaped": false
+      },
+      "keyboard": "us 860",
+      "provenLetters": "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 .,/-()"
+    },
+    "fields": [
+      {
+        "key": "other",
+        "label": "Name",
+        "oldLabel": "Nome",
+        "kind": "text",
+        "box": {
+          "key": "name",
+          "screen": "customer",
+          "at": [
+            6,
+            18,
+            40
+          ],
+          "column": "NOME",
+          "required": true,
+          "maxBytes": 40,
+          "letters": "capitals",
+          "readBack": "trimmed"
+        },
+        "hiddenFor": []
+      }
+    ]
+  }
+}
