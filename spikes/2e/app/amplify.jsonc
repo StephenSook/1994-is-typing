@@ -2,6 +2,7 @@
   // The test app only. Never the real one, never production.
   "name": "deploy-test-spike",
   "deploy": { "output_directory": "site" },
-  "backend": {},
+  // "auth": {} means the default sign-in. Without this line a deploy keeps whatever ran before, such as no-sign-in.jsonc.
+  "backend": { "auth": {} },
   "env": { "preview": {}, "production": {} }
 }
