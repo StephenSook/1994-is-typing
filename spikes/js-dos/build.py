@@ -79,7 +79,35 @@ def book(folder):
     print(len(files), "files,", len(body), "bytes")
 
 
+def check_book():
+    base = ROOT / "programs/sccv"
+    manifest = json.loads((base / "manifest.json").read_text())
+    expected = {name: ("program", digest) for name, digest in manifest["fixedFiles"].items()}
+    hashes = {path: digest for digest, path in (line.split("  ") for line in (base / "FILES.sha256").read_text().splitlines())}
+    for name in manifest["bookFiles"]:
+        expected[name] = ("book", hashes["book/" + name])
+
+    head, body = gzip.decompress((LOCAL / "sccv/sccv.pack").read_bytes()).split(b"\n", 1)
+    header = json.loads(head)
+    if header["program"] != manifest["id"]:
+        sys.exit("sccv.pack: wrong program")
+    offset = 0
+    for name, size, kind in header["files"]:
+        if name not in expected:
+            sys.exit(f"sccv.pack: unknown or repeated file {name}")
+        if type(size) is not int or size < 0 or offset + size > len(body):
+            sys.exit(f"sccv.pack: bad length for {name}")
+        if expected.pop(name) != (kind, sha(body[offset:offset + size])):
+            sys.exit(f"sccv.pack: wrong kind or contents for {name}")
+        offset += size
+    if expected:
+        sys.exit("sccv.pack: missing " + ", ".join(expected))
+    if offset != len(body):
+        sys.exit("sccv.pack: trailing bytes")
+
+
 def check():
+    check_book()
     engine = {"wdosbox.js": (LOCAL / "js-dos/pkg/wdosbox.js").read_bytes(), "wdosbox.wasm": gzip.decompress((LOCAL / "js-dos/pkg/wdosbox.wasm.pack").read_bytes())}
     bad = [f"local/js-dos/{n} is not the file of js-dos 8.5.4" for n, want in ENGINE.items() if sha(engine[n]) != want]
     built = json.loads((LOCAL / "checker/built-from.json").read_text())
@@ -91,4 +119,5 @@ def check():
     sys.exit(bool(bad))
 
 
-{"checker": checker, "engine": engine, "book": book, "check": check}[sys.argv[1]](*sys.argv[2:])
+if __name__ == "__main__":
+    {"checker": checker, "engine": engine, "book": book, "check": check}[sys.argv[1]](*sys.argv[2:])
