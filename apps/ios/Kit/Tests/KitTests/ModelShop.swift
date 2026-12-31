@@ -28,7 +28,9 @@ struct Dice: RandomNumberGenerator {
   var before: [Shot] = []
   /// How many of the last jobs a picture has. A small one leaves some out that the phone knows.
   let lists: Int
-  init(_ shop: GuestShop, own: Bool, lists: Int = 30) { (self.shop, self.own, self.lists) = (shop, own, lists) }
+  /// The machine also says when it has typed everything and reads it back.
+  let checks: Bool
+  init(_ shop: GuestShop, own: Bool, lists: Int = 30, checks: Bool = false) { (self.shop, self.own, self.lists, self.checks) = (shop, own, lists, checks) }
 
   var shot: Shot { Shot(headRev: headRev, eventNo: eventNo, jobs: order.suffix(lists).map { work[$0]!.job }) }
   private func changed() { before.append(shot); eventNo += 1 }
@@ -62,17 +64,18 @@ struct Dice: RandomNumberGenerator {
 
   /// How the machine ends with a job. In the wrong ones the book holds other words and the machine still calls it saved: the check read
   /// something else, the machine was asked for something else, the box is not on the receipt at all, it is there twice, a box that nobody
-  /// filled is there too, or it is the receipt of another job.
+  /// filled is there too, it is the receipt of another job, or there is no receipt at all.
   enum End: CaseIterable {
-    case saved, refused, unsure, wrongFound, wrongAsked, missing, twice, extra, otherJob
+    case saved, refused, unsure, wrongFound, wrongAsked, missing, twice, extra, otherJob, noReceipt
     var wrong: Bool { ![.saved, .refused, .unsure].contains(self) }
   }
   /// The machine takes the next job and goes one step on. It returns the jobs that have a new state.
   func step(_ end: End) -> [JobInSnapshot] {
-    guard !over, let id = order.first(where: { [.waiting, .typing].contains(work[$0]!.job.state) }) else { return [] }
+    guard !over, let id = order.first(where: { [.waiting, .typing, .checking].contains(work[$0]!.job.state) }) else { return [] }
     changed()
     let one = work[id]!
     if one.job.state == .waiting { set(id, .typing); return [work[id]!.job] }
+    if checks, one.job.state == .typing { set(id, .checking); return [work[id]!.job] }
     if let target = one.target {
       guard work[target]?.job.state == .saved else { set(id, .refused); return [work[id]!.job] }
       headRev += 1
@@ -109,7 +112,7 @@ struct Dice: RandomNumberGenerator {
       if end == .extra { lines.append(.init(key: "obs1", asked: "X", shown: "X", found: "X", notSeenOnScreen: nil)) }
       var proof = receipt(id, lines, hidden: [.wrongFound, .wrongAsked, .missing].contains(end))
       if end == .otherJob { proof.jobId = newNumber() }
-      set(id, .saved, proof)
+      set(id, .saved, end == .noReceipt ? nil : proof)
     }
     return [work[id]!.job]
   }

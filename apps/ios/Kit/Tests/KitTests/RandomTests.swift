@@ -13,8 +13,8 @@ import Testing
     let runs = env["RUNS"].flatMap(Int.init) ?? 60, first = env["FIRST"].flatMap(UInt64.init) ?? 63
     var bad: [String: [UInt64]] = [:], steps = 0, seen: [String: Int] = [:], at: [String: UInt64] = [:]
     // More that find what the first sixty do not: an end while an entry waits to go again, an answer from before the first picture that is
-    // still believed after it, and two taps that make two entries.
-    let more: [UInt64] = env["RUNS"] == nil ? [300_016, 300_056, 300_124] : []
+    // still believed after it, two taps that make two entries, and a saved with the receipt of another job (136, 176) or with none (228).
+    let more: [UInt64] = env["RUNS"] == nil ? [136, 176, 228, 300_016, 300_056, 300_124] : []
     for seed in Array(first..<first + UInt64(runs)) + more {
       let day = try Day(seed, talk: env["TALK"] != nil)
       if let broken = await day.run() { bad[broken, default: []].append(seed) }
@@ -29,7 +29,7 @@ import Testing
     // A walk that never gets anywhere would find nothing either.
     #expect(steps >= runs * 25)
     if runs >= 60 { for what in ["saved", "join", "kill in a write", "lost answer", "full", "undone", "wrong receipt", "older snapshot", "asked before a second one", "old words asked first", "draft came back",
-                                  "a box twice", "a box too many", "receipt of another job", "answer before the first picture", "picture without a known job", "taken back by somebody else", "two taps on try again", "end in the pause", "looked before the first picture"] { #expect(seen[what, default: 0] > 0, "never happened: \(what)") } }
+                                  "a box twice", "a box too many", "receipt of another job", "answer before the first picture", "picture without a known job", "taken back by somebody else", "two taps on try again", "end in the pause", "looked before the first picture", "checking", "saved without proof", "saved without a receipt"] { #expect(seen[what, default: 0] > 0, "never happened: \(what)") } }
   }
 }
 
@@ -42,6 +42,9 @@ import Testing
   var dice: Dice, steps = 0, seen: [String: Int] = [:]
   private let seed: UInt64, talk: Bool, timers = Timers(now: moment(LiveTests.aws.endsAt)! - 100_000)
   private let folder = FileManager.default.temporaryDirectory.appending(path: "1994-day-" + newNumber())
+  /// On every third day the machine stops while it checks, and can say saved without a receipt. The other days stay as they were, so the
+  /// numbers of the days that once found something still find it.
+  private var checks: Bool { seed % 3 == 0 }
   private var shops: [String: ModelShop] = [:], calls = 0, inFlight = 0
   private var station: Station!, form: FormModel!, storage: Storage!, fuse = Fuse()
   private var socket: FakeSocket?, seq = 0, fence = 7
@@ -167,7 +170,7 @@ import Testing
       if let about {
         if let job = about.job {
           // The receipt of another job is no answer to this question, and the phone says so.
-          if job.receipt.map({ $0.jobId == job.id }) ?? true { hear(job) }
+          if job.receipt.map({ $0.jobId == job.id }) ?? !unreadable(job) { hear(job) }
           out[job.id] = true
           if call.path == "read_job", !pictured { saw("answer before the first picture") }
         } else { out[about.id] = false }
@@ -194,7 +197,7 @@ import Testing
     case "open_guest_shop", "join_guest_shop":
       if how == .refused { return (no, 400, nil) }
       let guest = GuestShop(shopId: newNumber(), guestCredential: "guest-example-credential-\(1000 + shops.count)", endsAt: ISO8601DateFormatter().string(from: timers.now + 7200))
-      shops[guest.shopId] = ModelShop(guest, own: call.path == "open_guest_shop", lists: dice.chance(40) ? 2 : 30)
+      shops[guest.shopId] = ModelShop(guest, own: call.path == "open_guest_shop", lists: dice.chance(40) ? 2 : 30, checks: checks)
       return (json(guest), 200, nil)
     case "door":
       guard let shop = shops[text("shopId")], !shop.over else { return (Data(), 404, nil) }
@@ -249,6 +252,8 @@ import Testing
 
   /// The shop said no to these or took them back, and the phone heard it, also when it could not write that down before it died.
   private var heardNo: Set<String> = []
+  /// The contract knows no saved without a receipt. The phone cannot read a message with one, so it has heard nothing of it.
+  private func unreadable(_ job: JobInSnapshot) -> Bool { job.state == .saved && job.receipt == nil }
   private func hear(_ job: JobInSnapshot) {
     if [.refused, .undone].contains(job.state) { heardNo.insert(job.id) }
     let newest = job.stateVersion >= told[job.id] ?? 0
@@ -268,6 +273,12 @@ import Testing
     guard let socket, socket.closed == 0, let shop = here, !shop.over, !offline, !fuse.dead else { missed = true; return }
     seq += 1
     switch body {
+    case .snapshot(let shot) where shot.jobs.contains(where: unreadable):
+      saw("saved without a receipt")
+      missed = true
+    case .job(let event) where unreadable(event.job):
+      saw("saved without a receipt")
+      missed = true
     case .snapshot(let shot):
       for job in shot.jobs { hear(job) }
       if station.mine.contains(where: { entry in told[entry.id] != nil && !shot.jobs.contains { $0.id == entry.id } }) { saw("picture without a known job") }
@@ -289,6 +300,7 @@ import Testing
     guard let shop = shops.values.first(where: { $0.work[id] != nil }), let one = shop.work[id] else { return "a job that no shop knows" }
     if shop !== here { return "an entry of another shop" }
     if shop.over, station.link != .open { return "a shop that is over" }
+    if one.job.state == .checking, told[id] ?? 0 >= one.job.stateVersion { return "the machine still checks it, and the phone had heard so" }
     if !one.right { return "other words are in the book" }
     if let wish = wishes[id], wish.kind == .add, one.send["name"] != wish.name { return "other words were sent" }
     if !shop.holds(id), told[id] ?? 0 >= one.job.stateVersion { return "it was taken back, and the phone had heard of it" }
@@ -310,9 +322,17 @@ import Testing
       if said.status.name == .saved, station.job(entry.id)?.state != .saved { fail("A the form and the lock screen say different things") }
       if entry.last?.stateVersion ?? 0 < told[entry.id] ?? 0, await isLost(entry.id) { fail("A a version that was known is forgotten") }
       if said.status.name == .undone { saw("undone") }
+      if said.status.name == .checking { saw("checking") }
       if said.status.name == .waiting_on_phone, everLeft.contains(entry.id) { fail("F it waits on this phone, and it went out") }
       if [.refused, .dropped].contains(said.status.name), let one = shops.values.first(where: { $0.work[entry.id] != nil })?.work[entry.id], one.job.state == .saved, told[entry.id] ?? 0 < one.job.stateVersion {
         fail("C it says no about an entry that is in the book")
+      }
+    }
+    // The sentence itself is the last lock: it says no also when nobody before it looked at the evidence.
+    if let page = station.page {
+      for (id, job) in page.jobs where job.state == .saved && job.receipt?.jobId != id {
+        saw("saved without proof")
+        if says(page, id).name == .saved { fail("A it says saved without the receipt of this job") }
       }
     }
     // Nothing that was taken is lost, and its words are the same.
@@ -496,7 +516,8 @@ import Testing
     guard let shop = here else { return }
     if !shop.over, dice.chance(8), let id = shop.order.filter({ shop.work[$0]!.job.kind != .undo && shop.work[$0]!.job.state == .saved }).randomElement(using: &dice) { takeBack(shop, id) }
     for _ in 0...dice.roll(4) {
-      let end = dice.chance(60) ? ModelShop.End.saved : (ModelShop.End.allCases + [.refused, .refused, .refused])[dice.roll(12)]
+      let ends = ModelShop.End.allCases.filter { checks || $0 != .noReceipt } + [.refused, .refused, .refused]
+      let end = dice.chance(60) ? ModelShop.End.saved : ends[dice.roll(ends.count)]
       let news = shop.step(end)
       if !news.isEmpty { say("machine \(news.map { "\($0.state)" }) \(end)"); if end.wrong { saw("wrong receipt") }; if let what = [.twice: "a box twice", .extra: "a box too many", .otherJob: "receipt of another job"][end] as String? { saw(what) } }
       for job in news { line(.job(.init(headRev: shop.headRev, job: job))) }
@@ -524,7 +545,7 @@ import Testing
       await rest()
       if fuse.dead { return }
       trouble = []
-      for _ in 0...40 where shop.order.contains(where: { [.waiting, .typing].contains(shop.work[$0]!.job.state) }) { _ = shop.step(.saved) }
+      for _ in 0...40 where shop.order.contains(where: { [.waiting, .typing, .checking].contains(shop.work[$0]!.job.state) }) { _ = shop.step(.saved) }
       await time(picture: false)
     }
     guard !fuse.dead, let shop = here, let socket, socket.closed == 0, !pictured, !offline, !shop.over, let id = station.mine.map(\.id).filter({ shop.holds($0) }).randomElement(using: &dice) else { return }

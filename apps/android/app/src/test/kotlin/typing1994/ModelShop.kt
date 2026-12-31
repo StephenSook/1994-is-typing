@@ -22,17 +22,20 @@ class Dice(private var state: Long) {
     fun <T> one(of: List<T>): T? = if (of.isEmpty()) null else of[roll(of.size)]
 }
 
-/** `lists` = how many of the last jobs a picture has. A small one leaves some out that the phone knows. */
-class ModelShop(val shop: GuestShop, val own: Boolean, private val lists: Int = 30, private val now: () -> Long) {
+/**
+ * `lists` = how many of the last jobs a picture has. A small one leaves some out that the phone knows.
+ * `checks` = the machine also says when it has typed everything and reads it back.
+ */
+class ModelShop(val shop: GuestShop, val own: Boolean, private val lists: Int = 30, private val checks: Boolean = false, private val now: () -> Long) {
     class Work(var job: JobInSnapshot, val send: Vals, val target: String? = null, val key: String? = null, val rowVersion: Long? = null, var right: Boolean = true)
     class Row(val key: String, var version: Long, var words: Vals, var by: String)
     class Shot(val headRev: Long, val eventNo: Long, val jobs: List<JobInSnapshot>)
     /**
      * How the machine ends with a job. In the wrong ones the book holds other words and the machine still calls it saved: the check read
      * something else, the machine was asked for something else, the box is not on the receipt at all, it is there twice, a box that nobody
-     * filled is there too, or it is the receipt of another job.
+     * filled is there too, it is the receipt of another job, or there is no receipt at all.
      */
-    enum class End { Saved, Refused, Unsure, WrongFound, WrongAsked, Missing, Twice, Extra, OtherJob; val wrong get() = this >= WrongFound }
+    enum class End { Saved, Refused, Unsure, WrongFound, WrongAsked, Missing, Twice, Extra, OtherJob, NoReceipt; val wrong get() = this >= WrongFound }
 
     val work = linkedMapOf<String, Work>()
     val rows = mutableListOf<Row>()
@@ -66,9 +69,10 @@ class ModelShop(val shop: GuestShop, val own: Boolean, private val lists: Int = 
     /** The machine takes the next job and goes one step on. It returns the jobs that have a new state. */
     fun step(asked: End): List<JobInSnapshot> {
         if (over) return emptyList()
-        val (id, one) = work.entries.firstOrNull { it.value.job.state in setOf(JobState.Waiting, JobState.Typing) } ?: return emptyList()
+        val (id, one) = work.entries.firstOrNull { it.value.job.state in setOf(JobState.Waiting, JobState.Typing, JobState.Checking) } ?: return emptyList()
         changed()
         if (one.job.state == JobState.Waiting) { set(id, JobState.Typing); return listOf(one.job) }
+        if (checks && one.job.state == JobState.Typing) { set(id, JobState.Checking); return listOf(one.job) }
         if (one.target != null) {
             val target = work.getValue(one.target)
             if (target.job.state != JobState.Saved) { set(id, JobState.Refused); return listOf(one.job) }
@@ -102,7 +106,7 @@ class ModelShop(val shop: GuestShop, val own: Boolean, private val lists: Int = 
                     else -> emptyList()
                 }
                 val proof = receipt(id, lines, hidden = wanted in setOf(End.WrongFound, End.WrongAsked, End.Missing))
-                set(id, JobState.Saved, if (wanted == End.OtherJob) proof.copy(jobId = java.util.UUID.nameUUIDFromBytes("another $id".encodeToByteArray()).toString()) else proof)
+                set(id, JobState.Saved, when (wanted) { End.NoReceipt -> null; End.OtherJob -> proof.copy(jobId = java.util.UUID.nameUUIDFromBytes("another $id".encodeToByteArray()).toString()); else -> proof })
             }
         }
         return listOf(one.job)

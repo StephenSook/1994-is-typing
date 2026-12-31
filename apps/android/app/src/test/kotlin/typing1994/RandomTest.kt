@@ -45,7 +45,7 @@ class RandomTest {
         // A walk that never gets anywhere would find nothing either.
         assertTrue(steps >= runs * 25)
         if (runs >= 60) for (what in listOf("saved", "join", "kill in a write", "lost answer", "full", "undone", "wrong receipt", "older snapshot", "asked before a second one", "old words asked first", "draft came back",
-            "a box twice", "a box too many", "receipt of another job", "answer before the first picture", "picture without a known job", "taken back by somebody else", "two taps on try again", "end in the pause", "looked before the first picture"))
+            "a box twice", "a box too many", "receipt of another job", "answer before the first picture", "picture without a known job", "taken back by somebody else", "two taps on try again", "end in the pause", "looked before the first picture", "checking", "saved without proof", "saved without a receipt"))
             assertTrue("never happened: $what", (seen[what] ?: 0) > 0)
     }
 }
@@ -240,8 +240,9 @@ private class Walk(val day: Day) {
     private fun machine() {
         val shop = day.here ?: return
         if (!shop.over && dice.chance(8)) dice.one(shop.work.entries.filter { it.value.job.kind != JobKind.Undo && it.value.job.state == JobState.Saved }.map { it.key })?.let { takeBack(shop, it) }
+        val ends = ModelShop.End.entries.filter { day.checks || it != ModelShop.End.NoReceipt } + List(3) { ModelShop.End.Refused }
         for (i in 0..dice.roll(4)) {
-            val end = if (dice.chance(60)) ModelShop.End.Saved else (ModelShop.End.entries + List(3) { ModelShop.End.Refused })[dice.roll(12)]
+            val end = if (dice.chance(60)) ModelShop.End.Saved else ends[dice.roll(ends.size)]
             val news = shop.step(end)
             if (news.isNotEmpty()) day.say("machine ${news.map { it.state }} $end")
             if (news.isNotEmpty() && end.wrong) day.saw("wrong receipt")
