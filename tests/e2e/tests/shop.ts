@@ -33,6 +33,12 @@ export class Shop {
     await this.button('Sit down').click();
     await this.#page.locator('.desk[data-layout=flat]:not(:has(.room-place:not([data-away])))').waitFor();
   }
+  /** A window of the desk, by its name in the menu. */
+  async window(name: string) {
+    await this.button('Windows').click();
+    await this.#page.getByRole('menuitem', { name }).click();
+    return this.#page.getByRole('region', { name });
+  }
   /** Opens the page and lets the example go by. */
   async afterExample() {
     await this.#page.goto('/');
@@ -47,11 +53,16 @@ export const test = base.extend<{ shop: Shop; world: string }>({
   shop: async ({ page }, give) => {
     const broken: string[] = [];
     page.on('pageerror', (error) => broken.push(String(error)));
+    // The page has rules about what it may load and run. A broken rule only says so on the console.
+    page.on('console', (said) => { if (/content.security.policy/i.test(said.text())) broken.push(said.text()); });
     await give(new Shop(page));
     test.expect(broken, 'errors of the page').toEqual([]);
   },
 });
 export const { expect } = test;
+
+/** The page as it is shipped today: it knows no address of an old computer. */
+export const NO_ADDRESS = `https://localhost:${Number(process.env.PORT ?? 4194) + 1}/`;
 
 /** Is all of it on the screen, without a scroll? */
 export const inView = (page: Page, selector: string) => page.locator(selector).first().evaluate((el) => {

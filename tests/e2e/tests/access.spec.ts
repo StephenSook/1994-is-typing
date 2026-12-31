@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
-import { expect, test } from './shop.ts';
+import { expect, NO_ADDRESS, test } from './shop.ts';
 
 async function clean(page: Page, where: string) {
   const { violations } = await new AxeBuilder({ page }).analyze();
@@ -8,8 +8,10 @@ async function clean(page: Page, where: string) {
 }
 
 test('axe finds nothing on a phone, in every state', async ({ page, shop }) => {
-  await shop.set({ letter: 30 });
+  await shop.set({ letter: 30, start: 2500 });
   await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Starting the old computer' })).toBeVisible();
+  await clean(page, 'a slow start');
   await expect(shop.answer).toContainText('is typing');
   await clean(page, 'typing');
   await expect(shop.answer).toContainText('Saved');
@@ -43,6 +45,20 @@ test('axe finds nothing on the desk, with every window', async ({ page, shop }) 
   await shop.button('Take the keyboard').click();
   await expect(page.getByRole('textbox', { name: 'You have the keyboard' })).toBeFocused();
   await clean(page, 'the borrowed keyboard');
+});
+
+test('axe finds nothing where the practice copy is offered', async ({ page, shop }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(NO_ADDRESS);
+  await expect(shop.button(/^Start practice/)).toBeVisible();
+  await clean(page, 'the offer in the room');
+  await shop.button('Night').click();
+  await clean(page, 'the offer at night');
+  await shop.sitDown();
+  await clean(page, 'the offer on the desk');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator('.strip')).toBeVisible();
+  await clean(page, 'the offer on a phone');
 });
 
 test('everything by keyboard only', async ({ page, shop }) => {
