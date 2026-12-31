@@ -193,6 +193,8 @@ class Day(private val context: Context, val seed: Long, private val talk: Boolea
     fun news(job: JobInSnapshot) = tell(JobSaid.serializer(), listOf(job)) { shop, seq ->
         JobSaid(shop, fence, seq, "job", job.id, job.kind, job.state, job.stateVersion, headRev = here!!.headRev, queuePosition = job.queuePosition, reason = job.reason, receipt = job.receipt)
     }
+    /** There is a connection, and it said nothing yet. */
+    val early get() = socket?.let { !it.closed && !it.pictured } == true && !offline && here?.over == false
     /** The next connection begins with a snapshot, sometimes with one from before. */
     fun hears() {
         val shop = here ?: return

@@ -45,7 +45,7 @@ class RandomTest {
         // A walk that never gets anywhere would find nothing either.
         assertTrue(steps >= runs * 25)
         if (runs >= 60) for (what in listOf("saved", "join", "kill in a write", "lost answer", "full", "undone", "wrong receipt", "older snapshot", "asked before a second one", "old words asked first", "draft came back",
-            "a box twice", "a box too many", "receipt of another job", "answer before the first picture", "picture without a known job", "taken back by somebody else", "two taps on try again", "end in the pause"))
+            "a box twice", "a box too many", "receipt of another job", "answer before the first picture", "picture without a known job", "taken back by somebody else", "two taps on try again", "end in the pause", "looked before the first picture"))
             assertTrue("never happened: $what", (seen[what] ?: 0) > 0)
     }
 }
@@ -89,7 +89,7 @@ private class Walk(val day: Day) {
             in 21..38 -> machine()
             in 39..45 -> { day.trouble += listOf(Bad.AnswerLost, Bad.AnswerLost, Bad.CallLost, Bad.Broken, Bad.Refused, Bad.Old)[dice.roll(6)]; day.say("trouble ${day.trouble}") }
             in 46..51 -> { day.cut(); day.time(1) }
-            in 52..59 -> { day.time(listOf(1, 6, 31, 61)[dice.roll(4)]); if (!fuse.dead) pause() }
+            in 52..59 -> { day.time(listOf(1, 6, 31, 61)[dice.roll(4)]); if (!fuse.dead) pause(); if (!fuse.dead) late() }
             in 60..63 -> { day.say("offline ${!day.offline}"); day.setOffline(!day.offline) }
             in 64..66 -> { day.saw("full"); day.say("full ${!day.full}"); day.setFull(!day.full) }
             in 67..73 -> opens()
@@ -109,6 +109,24 @@ private class Walk(val day: Day) {
         if (!dice.chance(30) || Step.Again !in day.news.line.values) return
         day.saw("end in the pause"); day.say("the shop ends in the pause")
         shop.end(); day.cut(); day.time(1)
+    }
+    /** The person looks at a saved entry before the picture is there, somebody takes it back, and then the picture comes. */
+    private fun late() {
+        val shop = day.here ?: return
+        if (!day.early) return
+        val id = dice.one(day.news.mine.map { it.id }.filter { shop.holds(it) }) ?: return
+        day.saw("looked before the first picture"); day.say("looks before the picture, and then it is taken back")
+        day.tap { phone.show(id) } ?: return
+        takeBack(shop, id)
+        for (i in 0..20) if (shop.work.getValue(id).job.state == JobState.Saved) shop.step(ModelShop.End.Saved).forEach(day::news)
+        // Others came after it, so a short list has no place for it.
+        if (dice.chance(50)) phone.another()
+        day.hears()
+    }
+    /** Somebody else takes a record back. The phone hears of it only on the line. */
+    private fun takeBack(shop: ModelShop, id: String) {
+        day.saw("taken back by somebody else"); day.say("somebody takes back ${shop.work.getValue(id).send["name"]}")
+        day.news(shop.undo(java.util.UUID.nameUUIDFromBytes("$id by somebody else".encodeToByteArray()).toString(), id))
     }
     /** Now and then the phone dies in the middle of a step. */
     private fun light() {
@@ -221,11 +239,7 @@ private class Walk(val day: Day) {
     }
     private fun machine() {
         val shop = day.here ?: return
-        // Somebody else takes a record back. The phone hears of it only on the line.
-        if (!shop.over && dice.chance(8)) dice.one(shop.work.entries.filter { it.value.job.kind != JobKind.Undo && it.value.job.state == JobState.Saved }.map { it.key })?.let { id ->
-            day.saw("taken back by somebody else"); day.say("somebody takes back ${shop.work.getValue(id).send["name"]}")
-            day.news(shop.undo(java.util.UUID.nameUUIDFromBytes("$id by somebody else".encodeToByteArray()).toString(), id))
-        }
+        if (!shop.over && dice.chance(8)) dice.one(shop.work.entries.filter { it.value.job.kind != JobKind.Undo && it.value.job.state == JobState.Saved }.map { it.key })?.let { takeBack(shop, it) }
         for (i in 0..dice.roll(4)) {
             val end = if (dice.chance(60)) ModelShop.End.Saved else (ModelShop.End.entries + List(3) { ModelShop.End.Refused })[dice.roll(12)]
             val news = shop.step(end)
