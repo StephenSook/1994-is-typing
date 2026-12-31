@@ -64,6 +64,7 @@ struct HomeView: View {
 /// Before there is a shop. Two ways in, and none of them asks for a name.
 struct WelcomeView: View {
   let form: FormModel, station: Station, join: () -> Void
+  @Environment(\.dynamicTypeSize) private var letters
   var body: some View {
     ScrollView {
       VStack(alignment: .leading, spacing: 0) {
@@ -74,15 +75,17 @@ struct WelcomeView: View {
       }
       .frame(maxWidth: .infinity, alignment: .leading)
       .padding(20).padding(.top, 24)
+      if letters.isAccessibilitySize { ways }
     }
-    .safeAreaInset(edge: .bottom) {
-      VStack(spacing: 10) {
-        if let trouble = form.trouble { Trouble(trouble: trouble) }
-        Button(Words.openShop) { Task { await form.openShop() } }.buttonStyle(MainButton()).accessibilityIdentifier("open-shop")
-        Button(Words.join, action: join).buttonStyle(QuietButton()).accessibilityIdentifier("join")
-      }
-      .padding(.horizontal, 20).padding(.bottom, 12)
+    .safeAreaInset(edge: .bottom) { if !letters.isAccessibilitySize { ways } }
+  }
+  private var ways: some View {
+    VStack(spacing: 10) {
+      if let trouble = form.trouble { Trouble(trouble: trouble) }
+      Button(Words.openShop) { Task { await form.openShop() } }.buttonStyle(MainButton()).accessibilityIdentifier("open-shop")
+      Button(Words.join, action: join).buttonStyle(QuietButton()).accessibilityIdentifier("join")
     }
+    .padding(.horizontal, 20).padding(.bottom, 12)
   }
 }
 

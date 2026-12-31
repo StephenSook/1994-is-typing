@@ -50,6 +50,6 @@ The shop on the server first. If the server cannot be reached, nothing is delete
 1. `join_shop {invitation}` answers a `GuestShop`. A call before it that uses nothing and tells the name of the shop, so that the question can show it.
 2. `end_guest_session {guest_credential}` in the contract. It exists only in spike 2e.
 3. The name of a shop in `GuestShop`. Until then the app shows the last four letters of its number.
-4. The learned form of a program. The app has the SCCV form built in.
+4. The learned form of a program. The app carries a copy of programs/sccv/form.json, and a test fails when the two files differ. The number of a new customer is not sent: the machine has to find the next free one. The savings group is always sent as N.
 5. The push payload of the lock screen, in CONTRACT.md.
 6. `delete_my_account`, when there is a sign-in.

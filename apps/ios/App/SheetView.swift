@@ -10,15 +10,20 @@ struct SheetView: View {
   @State private var more = false
   @Environment(\.verticalSizeClass) private var height
   private var entry: Entry? { form.entry }
+  /// With very large letters there is no room for three parts at once. Then the old screen, the answer and the boxes are one long page.
+  @Environment(\.dynamicTypeSize) private var letters
+  private var onePage: Bool { letters.isAccessibilitySize }
 
   var body: some View {
     VStack(spacing: 0) {
-      if let screen = station.page?.screen, station.sees, box == nil, height != .compact {
-        LiveStrip(screen: screen, target: station.page?.boxNow, form: form, open: openScreen)
-      }
+      if !onePage { strip }
       ScrollViewReader { scroll in
         ScrollView {
           VStack(spacing: 0) {
+            if onePage {
+              strip
+              if entry != nil { foot }
+            }
             header
             if let mark = station.joinedMark {
               Label(Words.inShop(shop: mark), systemImage: "person.2").font(.subheadline.weight(.medium)).foregroundStyle(Paint.muted)
@@ -31,10 +36,10 @@ struct SheetView: View {
         }
         .scrollDismissesKeyboard(.interactively)
         .onChange(of: box) { _, key in if let key { withAnimation { scroll.scrollTo(key, anchor: .center) } } }
-        .onChange(of: station.page?.boxNow?.key) { _, key in if entry != nil, let key { withAnimation { scroll.scrollTo(key, anchor: .center) } } }
+        .onChange(of: station.page?.boxNow?.key) { _, key in if entry != nil, !onePage, let key { withAnimation { scroll.scrollTo(key, anchor: .center) } } }
       }
     }
-    .safeAreaInset(edge: .bottom, spacing: 0) { if box == nil || entry != nil { foot } }
+    .safeAreaInset(edge: .bottom, spacing: 0) { if entry == nil ? box == nil : !onePage { foot } }
     .toolbar { ToolbarItemGroup(placement: .keyboard) { keys } }
     .onChange(of: form.asks) { reveal(form.ask) }
     .onChange(of: form.shown) { box = nil; more = false }
@@ -46,6 +51,12 @@ struct SheetView: View {
   }
 
   // MARK: The top
+
+  @ViewBuilder private var strip: some View {
+    if let screen = station.page?.screen, station.sees, box == nil, height != .compact {
+      LiveStrip(screen: screen, target: station.page?.boxNow, form: form, open: openScreen)
+    }
+  }
 
   private var header: some View {
     HStack(alignment: .firstTextBaseline) {

@@ -46,6 +46,12 @@ import XCTest
     XCTAssertTrue(one.waitForExistence(timeout: seconds), "no \(id)", file: file, line: line)
     return one
   }
+  /// The three boxes that the old program needs.
+  func customer(_ name: String) {
+    fill("name", name)
+    fill("postcode", "50010000")
+    fill("state", "PE")
+  }
   func fill(_ key: String, _ text: String) {
     let box = see("box-" + key)
     box.tap()
@@ -58,10 +64,10 @@ final class MainPath: ShopCase {
     launch(language: "en")
     app.buttons["Open your own shop"].tap()
     XCTAssertTrue(see("old-screen").exists)
-    fill("name", "Maria")
+    customer("Maria")
     app.buttons["Save"].firstMatch.tap()
     _ = see("answer-waiting")
-    XCTAssertEqual((server.calls.first { $0.path == "add_job" }?.body["job"] as? [String: Any])?["values"] as? [String: String], ["name": "MARIA"])
+    XCTAssertEqual((server.calls.first { $0.path == "add_job" }?.body["job"] as? [String: Any])?["values"] as? [String: String], ["name": "MARIA", "postcode": "50010000", "state": "PE", "group": "N"])
     server.job("typing", version: 2)
     server.type()
     _ = see("answer-typing")
@@ -75,7 +81,7 @@ final class MainPath: ShopCase {
     Thread.sleep(forTimeInterval: 0.5)
     _ = see("answer-saved")
     app.buttons["See the 4 checks"].tap()
-    XCTAssertTrue(app.staticTexts["File matches (1/1)"].waitForExistence(timeout: 4))
+    XCTAssertTrue(app.staticTexts["File matches (3/3)"].waitForExistence(timeout: 4))
     app.buttons["Close"].firstMatch.tap()
     app.buttons["Add another"].tap()
     XCTAssertEqual(see("box-name").value as? String, "")
@@ -131,13 +137,15 @@ final class MainPath: ShopCase {
   /// Looks into every file that the system keeps for the app, before and after. The app's own memory is looked at by the Kit test of the same name.
   func test_delete_reaches_everything() throws {
     let mine = URL(filePath: NSHomeDirectory()), all = mine.deletingLastPathComponent()
-    let homes = try FileManager.default.contentsOfDirectory(at: all, includingPropertiesForKeys: nil).filter {
-      (NSDictionary(contentsOf: $0.appending(path: ".com.apple.mobile_container_manager.metadata.plist"))?["MCMMetadataIdentifier"] as? String)?.hasPrefix("app.oldtyping.phone") == true
+    // Asked each time: an install gives the app a new folder.
+    func homes() -> [URL] {
+      ((try? FileManager.default.contentsOfDirectory(at: all, includingPropertiesForKeys: nil)) ?? []).filter {
+        (NSDictionary(contentsOf: $0.appending(path: ".com.apple.mobile_container_manager.metadata.plist"))?["MCMMetadataIdentifier"] as? String)?.hasPrefix("app.oldtyping.phone") == true
+      }
     }
-    XCTAssertFalse(homes.isEmpty)
     var read = 0
     func places(_ mark: String) -> [String] {
-      homes.flatMap { home in
+      homes().flatMap { home in
         (FileManager.default.enumerator(at: home, includingPropertiesForKeys: [.isRegularFileKey])?.allObjects as? [URL] ?? []).filter { file in
           guard let data = try? Data(contentsOf: file) else { return false }
           read += 1
@@ -148,13 +156,13 @@ final class MainPath: ShopCase {
     launch(language: "en")
     app.buttons["Open your own shop"].tap()
     _ = see("old-screen")
-    fill("name", "Secretname")
+    customer("Secretname")
     app.buttons["Save"].firstMatch.tap()
     _ = see("answer-waiting")
     let job = try XCTUnwrap(server.calls.last { $0.path == "add_job" }?.body["job"] as? [String: Any]), device = try XCTUnwrap(job["deviceId"] as? String)
     app.buttons["another"].firstMatch.tap()
     server.down = true
-    fill("name", "Secondname")
+    customer("Secondname")
     app.buttons["Save"].firstMatch.tap()
     _ = see("answer-waiting_on_phone")
     XCUIDevice.shared.press(.home)
@@ -162,8 +170,10 @@ final class MainPath: ShopCase {
     // The control: all of it is there, also the file of the background send.
     for mark in ["SECRETNAME", "SECONDNAME", device, ContractServer.guest] { XCTAssertFalse(places(mark).isEmpty, mark) }
     XCTAssertTrue(places("SECONDNAME").contains { $0.contains("/shop/sending/") }, "\(places("SECONDNAME"))")
-    app.activate()
     server.down = false
+    app.activate()
+    // The app is really back: the entry that could not go is in the line now.
+    XCTAssertTrue(see("answer-waiting", 40).isHittable)
     app.buttons["Settings"].tap()
     app.buttons["Delete everything"].firstMatch.tap()
     app.buttons.matching(identifier: "Delete everything").allElementsBoundByIndex.last!.tap()
@@ -179,7 +189,7 @@ final class MainPath: ShopCase {
     launch(fresh: false, language: "en")
     app.buttons["Open your own shop"].tap()
     _ = see("old-screen")
-    fill("name", "Next")
+    customer("Next")
     app.buttons["Save"].firstMatch.tap()
     _ = see("answer-waiting")
     let next = (server.calls.last { $0.path == "add_job" }?.body["job"] as? [String: Any])?["deviceId"] as? String
@@ -258,7 +268,7 @@ final class MainPath: ShopCase {
     app.buttons["Open your own shop"].tap()
     _ = see("old-screen")
     server.down = true
-    fill("name", "Away")
+    customer("Away")
     app.buttons["Save"].firstMatch.tap()
     _ = see("answer-waiting_on_phone")
     XCUIDevice.shared.press(.home)
