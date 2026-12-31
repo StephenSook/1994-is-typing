@@ -1,0 +1,573 @@
+{
+  "about": "Every number on /proof. apps/web/test/proof reads each source again and fails when a number, a line or a page differs.",
+  "picture": {
+    "file": "packages/contract/recorded/flows/sccv-add-customer.json",
+    "box": "name",
+    "screen": {
+      "file": "packages/contract/recorded/flows/sccv-add-customer.json",
+      "line": 160,
+      "text": "\"seq\": 148,"
+    },
+    "bytes": {
+      "file": "packages/contract/recorded/flows/sccv-add-customer.json",
+      "line": 163,
+      "text": "\"seq\": 151,"
+    },
+    "form": [
+      "name",
+      "address",
+      "city",
+      "phone"
+    ]
+  },
+  "groups": [
+    {
+      "id": "file",
+      "heading": "Does the right entry reach the file?",
+      "entries": [
+        {
+          "id": "save",
+          "asked": "Is one entry the same on the form, on the old screen and in the file?",
+          "result": "Yes, in all 11 boxes. The 22 old records stayed as they were and 1 new record came in.",
+          "tries": "1 whole save",
+          "ran": "SCCV in an emulator on one Mac",
+          "when": {
+            "date": "Dec 31, 2026",
+            "file": "packages/contract/recorded/flows/sccv-add-customer.json",
+            "line": 4,
+            "text": "on a Mac, December 31, 2026"
+          },
+          "sources": [
+            {
+              "file": "packages/contract/recorded/flows/sccv-add-customer.json",
+              "line": 167,
+              "text": "\"rowsBefore\": 22, \"rowsAfter\": 23"
+            },
+            {
+              "file": "programs/_tools/record_flow.py",
+              "line": 126,
+              "text": "assert old_rows == new_rows[:-1], \"an old row changed\""
+            }
+          ],
+          "counts": {
+            "boxes": 11,
+            "oldRows": 22,
+            "newRows": 1
+          },
+          "command": "./scripts/proof-run save",
+          "needs": "Docker and the image from emulator/",
+          "not": "No phone and no AWS took part. The script that made the recording did the comparing, not the product's own check."
+        },
+        {
+          "id": "programs",
+          "asked": "Does it work with more than one old program?",
+          "result": "4 of 4 programs took a new record. The typist opened it again and saw the same.",
+          "tries": "One record in each program",
+          "ran": "An emulator on one Mac",
+          "when": {
+            "date": "Dec 30 and 31, 2026",
+            "file": "docs/spikes/2a.md",
+            "line": 3,
+            "text": "Measured on December 30 and 31, 2026"
+          },
+          "sources": [
+            {
+              "file": "docs/spikes/2a.md",
+              "line": 26,
+              "text": "added one record in each of the four programs, opened it again and saw the same"
+            }
+          ],
+          "counts": {
+            "programs": 4,
+            "accepted": 3
+          },
+          "command": "./scripts/proof-run programs",
+          "needs": "Docker and the image from emulator/",
+          "not": "A person corrected each map by hand first. The file check accepts 3 of the 4 so far: it does not know the cash register's file yet.",
+          "more": [
+            {
+              "file": "docs/spikes/2a.md",
+              "line": 109,
+              "text": "Alankar is accepted as it is."
+            },
+            {
+              "file": "docs/spikes/2a.md",
+              "line": 111,
+              "text": "With it both saves are accepted"
+            },
+            {
+              "file": "docs/spikes/2a.md",
+              "line": 112,
+              "text": "**The cash register is refused by the reader.**"
+            }
+          ]
+        },
+        {
+          "id": "twin",
+          "asked": "Does it type as well as a person at the old keyboard?",
+          "result": null,
+          "waits": "Task 15"
+        },
+        {
+          "id": "unseen",
+          "asked": "Does it learn a program it has not seen before?",
+          "result": null,
+          "waits": "Task 2d"
+        }
+      ]
+    },
+    {
+      "id": "power",
+      "heading": "Is an entry lost when the power goes?",
+      "entries": [
+        {
+          "id": "plug",
+          "asked": "What if the machine dies in the middle of a save?",
+          "result": "0 entries lost and 0 doubled in 110 tries. The machine was killed at 11 different points, 10 times each.",
+          "tries": "110 kills",
+          "ran": "One Mac, with a folder in place of S3",
+          "when": {
+            "date": "Dec 30, 2026",
+            "file": "docs/spikes/2c.md",
+            "line": 7,
+            "text": "Run on Dec 30, 2026"
+          },
+          "sources": [
+            {
+              "file": "docs/spikes/2c.md",
+              "line": 57,
+              "text": "| **The 11 points together** | | **110** | **0** | **0** | **0** | |"
+            },
+            {
+              "file": "docs/spikes/2c.md",
+              "line": 167,
+              "text": "With 0 failures in 110 rounds, a failure rate under about 3 in 100 could still hide"
+            }
+          ],
+          "counts": {
+            "kills": 110,
+            "points": 11,
+            "each": 10,
+            "lost": 0,
+            "doubled": 0
+          },
+          "command": "./scripts/proof-run plug <folder of SCCV>",
+          "needs": "Docker, the emulator image, Rust and the build steps in docs/spikes/2c.md",
+          "not": "0 in 110 leaves room for a fault in up to about 3 of 100. The runner and the database rules were written for this test. The real ones need the same kills."
+        },
+        {
+          "id": "spec",
+          "asked": "Can the order of steps itself lose an entry?",
+          "result": "The order we build passed in all 322,769 states of the model. The 4 orders we dropped each failed: 3 lost a sale and 1 doubled it.",
+          "tries": "Every state inside the limits",
+          "ran": "A model checker on one Mac",
+          "when": {
+            "date": "Dec 30, 2026",
+            "commit": "8ef3440",
+            "file": "docs/spikes/2f.md"
+          },
+          "sources": [
+            {
+              "file": "docs/spikes/2f.md",
+              "line": 27,
+              "text": "| E, larger | 2,165,434 | 322,769 | Passed, depth 49 |"
+            },
+            {
+              "file": "docs/spikes/2f.md",
+              "line": 111,
+              "text": "E allows three, or four in the larger run"
+            }
+          ],
+          "counts": {
+            "states": 322769,
+            "dropped": 4,
+            "loses": 3,
+            "doubles": 1,
+            "replacements": 4,
+            "sales": 2
+          },
+          "command": "./scripts/proof-run states",
+          "needs": "Java, and TLA_JAR set to the TLA+ tools",
+          "not": "It is a model, not the program. It covers 1 shop, 2 sales and 4 machine losses.",
+          "more": [
+            {
+              "file": "docs/spikes/2f.md",
+              "line": 70,
+              "text": "One shop starts with row 0. Up to two sales arrive in order of acceptance."
+            }
+          ]
+        },
+        {
+          "id": "plug-aws",
+          "asked": "Does the same hold on AWS, with the real parts?",
+          "result": null,
+          "waits": "Task 13"
+        }
+      ]
+    },
+    {
+      "id": "aws",
+      "heading": "Does the old program run on AWS?",
+      "entries": [
+        {
+          "id": "wake",
+          "asked": "Does the machine come back on the same screen after it sleeps?",
+          "result": "Yes, 20 of 20 times. Same screen, same box, and the next key landed. The slowest took 0.75 seconds.",
+          "tries": "20 sleeps",
+          "ran": "AWS Lambda MicroVMs in us-east-1",
+          "when": {
+            "date": "Dec 30, 2026",
+            "file": "docs/spikes/2b.md",
+            "line": 5,
+            "text": "Measured on December 30, 2026"
+          },
+          "sources": [
+            {
+              "file": "docs/spikes/2b.md",
+              "line": 20,
+              "text": "| Wake, 20 times | 0.69 s in the middle, 0.75 s at most |"
+            },
+            {
+              "file": "docs/spikes/2b.md",
+              "line": 21,
+              "text": "same screen, same box, next key lands: 20 of 20"
+            }
+          ],
+          "counts": {
+            "wakes": 20,
+            "slowest": 0.75,
+            "same": 20
+          },
+          "data": "spikes/2b/results/main.json",
+          "command": "./scripts/proof-run wake",
+          "needs": "An AWS account and spikes/2b/setup.sh first",
+          "not": "Each sleep was a few seconds long. The driver was a small one made for this test."
+        },
+        {
+          "id": "many",
+          "asked": "Can several shops start at the same moment?",
+          "result": "All 10 machines ran. The last one was ready after 21 seconds.",
+          "tries": "10 at once, one time",
+          "ran": "AWS Lambda MicroVMs in us-east-1",
+          "when": {
+            "date": "Dec 30, 2026",
+            "file": "docs/spikes/2b.md",
+            "line": 5,
+            "text": "Measured on December 30, 2026"
+          },
+          "sources": [
+            {
+              "file": "docs/spikes/2b.md",
+              "line": 25,
+              "text": "all 10 running, 10 different ids, the last one ready after 21 s"
+            },
+            {
+              "file": "docs/spikes/2b.md",
+              "line": 55,
+              "text": "which is 16 small ones"
+            }
+          ],
+          "counts": {
+            "asked": 10,
+            "running": 10,
+            "lastReady": 21
+          },
+          "data": "spikes/2b/results/many-10.json",
+          "command": "./scripts/proof-run machines",
+          "needs": "An AWS account and spikes/2b/setup.sh first",
+          "not": "More than 10 were not tried. Our account has room for 16."
+        },
+        {
+          "id": "whole",
+          "asked": "Does an entry go from a phone to the file through AWS?",
+          "result": null,
+          "waits": "Task 11a"
+        },
+        {
+          "id": "cost",
+          "asked": "What does it cost a shop?",
+          "result": null,
+          "waits": "Task 19"
+        }
+      ]
+    },
+    {
+      "id": "others",
+      "heading": "Can another shop see my customers?",
+      "entries": [
+        {
+          "id": "access",
+          "asked": "What does the database answer to someone from another shop?",
+          "result": "All 310 answers were the ones written down before the test. A question about another shop's entry got the same answer as one about an entry that does not exist.",
+          "tries": "310 questions, asked as 7 kinds of visitor",
+          "ran": "The Data API of an Amplify test app",
+          "when": {
+            "date": "Dec 30, 2026",
+            "commit": "f6ce397",
+            "file": "docs/spikes/2e.md"
+          },
+          "sources": [
+            {
+              "file": "spikes/2e/result.txt",
+              "line": 128,
+              "text": "310 answers, 310 expected, 0 wrong, 0 not asked"
+            },
+            {
+              "file": "docs/spikes/2e.md",
+              "line": 85,
+              "text": "| Another shop's job, or a job that does not exist | 404, same body to the byte |"
+            }
+          ],
+          "counts": {
+            "answers": 310,
+            "expected": 310,
+            "wrong": 0,
+            "visitors": 7
+          },
+          "command": "./scripts/proof-run access",
+          "needs": "An AWS account and the test app in spikes/2e/app",
+          "not": "The tables were a small first version. The real ones need the same questions."
+        }
+      ]
+    },
+    {
+      "id": "browser",
+      "heading": "What if AWS is down?",
+      "entries": [
+        {
+          "id": "practice",
+          "asked": "Can a visitor still try the real program?",
+          "result": "Yes, in the browser itself. The download is about 0.9 MB. A save takes about 3 seconds at reading speed in Chromium, Firefox and WebKit.",
+          "tries": "9 saves in each of 3 browsers",
+          "ran": "Browsers on one Mac",
+          "when": {
+            "date": "Dec 31, 2026",
+            "commit": "dbff96f",
+            "file": "docs/spikes/practice.md"
+          },
+          "sources": [
+            {
+              "file": "docs/spikes/practice.md",
+              "line": 85,
+              "text": "Middle of 3 starts and 9 saves, on an Apple M5 Pro"
+            },
+            {
+              "file": "docs/spikes/practice.md",
+              "line": 89,
+              "text": "| Chromium | 67 ms | 2,953 ms |"
+            },
+            {
+              "file": "docs/spikes/practice.md",
+              "line": 90,
+              "text": "| Firefox | 97 ms | 3,004 ms |"
+            },
+            {
+              "file": "docs/spikes/practice.md",
+              "line": 91,
+              "text": "| WebKit | 102 ms | 2,994 ms |"
+            },
+            {
+              "file": "docs/spikes/practice.md",
+              "line": 45,
+              "text": "\"Start practice, 0.9 MB\""
+            }
+          ],
+          "counts": {
+            "megabytes": 0.9,
+            "browsers": 3,
+            "saves": 9,
+            "seconds": 3
+          },
+          "command": "./scripts/proof-run practice",
+          "needs": "The 3 browsers of Playwright",
+          "not": "It only adds a new customer. No real phone was timed. The page says \"Saved in this browser\", which is not a cloud save."
+        },
+        {
+          "id": "checker",
+          "asked": "Does the file check give the same answer everywhere?",
+          "result": "Yes, for all 572 calls: on the computer itself, in Node, Chromium, Firefox and WebKit.",
+          "tries": "572 calls in 5 places",
+          "ran": "One Mac",
+          "when": {
+            "date": "Dec 30, 2026",
+            "commit": "b3f3ce0",
+            "file": "docs/spikes/2g.md"
+          },
+          "sources": [
+            {
+              "file": "docs/spikes/2g.md",
+              "line": 3,
+              "text": "Native Rust, Node, Chromium, Firefox and WebKit returned the same JSON text for 572 calls"
+            }
+          ],
+          "counts": {
+            "calls": 572,
+            "places": 5
+          },
+          "command": "./scripts/proof-run checker",
+          "needs": "Rust, wasm-pack and pnpm",
+          "not": "It has not run inside a Lambda function yet."
+        }
+      ]
+    },
+    {
+      "id": "camera",
+      "heading": "Can a phone read an old monitor?",
+      "entries": [
+        {
+          "id": "eye",
+          "asked": "Does the camera reader ever give a wrong letter?",
+          "result": "0 wrong letters in this test. It read 21 of 21 clear pictures and 20 of 21 blurred ones. Of the hard ones it read 0 of 21: it refused them all.",
+          "tries": "6 pictures of each of 21 screens, at 3 levels",
+          "ran": "One Mac, on pictures made by a computer",
+          "when": {
+            "date": "Dec 30, 2026",
+            "commit": "75f5167",
+            "file": "docs/spikes/eye.md"
+          },
+          "sources": [
+            {
+              "file": "docs/spikes/eye.md",
+              "line": 19,
+              "text": "| Easy | 252,000 | 0 | 0 | 100% | 21/21 |"
+            },
+            {
+              "file": "docs/spikes/eye.md",
+              "line": 20,
+              "text": "| Middle | 251,964 | 36 | 0 | 99.986% | 20/21 |"
+            },
+            {
+              "file": "docs/spikes/eye.md",
+              "line": 21,
+              "text": "| Hard | 167,564 | 84,436 | 0 | 66.494% | 0/21 |"
+            },
+            {
+              "file": "docs/spikes/eye.md",
+              "line": 10,
+              "text": "Each level uses six synthetic exposures of each of the 21 recorded pages in"
+            },
+            {
+              "file": "docs/spikes/eye.md",
+              "line": 42,
+              "text": "doubts and 15 wrong background readings"
+            }
+          ],
+          "counts": {
+            "wrong": 0,
+            "screens": 21,
+            "easy": 21,
+            "middle": 20,
+            "hard": 0,
+            "pictures": 6,
+            "levels": 3
+          },
+          "command": "./scripts/proof-run camera",
+          "needs": "Rust",
+          "not": "No picture came from a real camera. An earlier version failed its first test with 15 wrong background colours. This is the run after the repair."
+        },
+        {
+          "id": "photo",
+          "asked": "Does it read a photo of a real monitor?",
+          "result": null,
+          "waits": "Tests on real monitors"
+        }
+      ]
+    }
+  ],
+  "programs": [
+    {
+      "id": "sccv",
+      "name": "SCCV",
+      "shop": "Car dealer",
+      "country": "Brazil",
+      "year": 1994,
+      "boxes": 11,
+      "corrections": 12,
+      "maker": "Wilson, Everton, Luiz and Oswaldo",
+      "check": true
+    },
+    {
+      "id": "alankar",
+      "name": "Alankar Travels",
+      "shop": "Taxi office",
+      "country": "India",
+      "year": 1995,
+      "boxes": 12,
+      "corrections": 6,
+      "maker": "T.N.C. Venkata Rangan",
+      "check": true
+    },
+    {
+      "id": "camera3",
+      "name": "Camera 3",
+      "shop": "Video shop",
+      "country": "Brazil",
+      "year": 1992,
+      "boxes": 14,
+      "corrections": 7,
+      "maker": "Marcelo Lv Cabral",
+      "check": true
+    },
+    {
+      "id": "dhpos",
+      "name": "DH Cash Register",
+      "shop": "Cash register",
+      "country": "USA",
+      "year": 2001,
+      "boxes": 5,
+      "corrections": 5,
+      "maker": "Dale Harris",
+      "check": false
+    }
+  ],
+  "limits": [
+    {
+      "text": "No real phone and no real shop has used it. The phone was played by a test.",
+      "source": {
+        "file": "docs/spikes/2c.md",
+        "line": 164,
+        "text": "The phone is played by the test. No real phone and no lost network took part."
+      }
+    },
+    {
+      "text": "Every map only adds a new record. Changing, deleting and undoing are not built.",
+      "source": {
+        "file": "docs/spikes/2c.md",
+        "line": 158,
+        "text": "It is one program, one form and only `add`. No edit, undo, restore, desk work or import."
+      }
+    },
+    {
+      "text": "The cash register from 2001 takes a new item, but our file check still refuses its file. So it may not say Saved yet.",
+      "source": {
+        "file": "docs/spikes/2a.md",
+        "line": 112,
+        "text": "**The cash register is refused by the reader.**"
+      }
+    },
+    {
+      "text": "A typed year with two digits lands in 1900 to 1999 in the three programs that have date boxes.",
+      "source": {
+        "file": "docs/spikes/2a.md",
+        "line": 79,
+        "text": "every typed year with two digits lands in 19xx, in all three programs"
+      }
+    },
+    {
+      "text": "The file check looks at the records. It does not look inside the program's index.",
+      "source": {
+        "file": "docs/spikes/2c.md",
+        "line": 150,
+        "text": "**The checker does not look inside an index.**"
+      }
+    },
+    {
+      "text": "It is not made for programs that draw pictures instead of letters, need a hardware key, or are only rented.",
+      "source": {
+        "file": "docs/plan/TASKS.md",
+        "line": 242,
+        "text": "pictures instead of text, a hardware key, several PCs that write to the same files, a program you only rent"
+      }
+    }
+  ]
+}
