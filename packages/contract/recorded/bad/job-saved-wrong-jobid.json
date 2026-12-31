@@ -1,0 +1,41 @@
+{
+  "schema": "LiveEvent",
+  "value": {
+    "shopId": "5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e01",
+    "fence": 2,
+    "seq": 9,
+    "t": "job",
+    "id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
+    "kind": "add",
+    "state": "saved",
+    "stateVersion": 4,
+    "headRev": 8,
+    "receipt": {
+      "jobId": "5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e01",
+      "kind": "add",
+      "rev": 8,
+      "device": "yard",
+      "file": "CVBCLIEN.DBF",
+      "rowsBefore": 22,
+      "rowsAfter": 23,
+      "ms": 7420,
+      "fields": [
+        {
+          "key": "name",
+          "asked": "MARIA EXAMPLE",
+          "shown": "MARIA EXAMPLE",
+          "found": "MARIA EXAMPLE"
+        },
+        {
+          "key": "phone",
+          "asked": "4045550100",
+          "shown": "(4045)550-100",
+          "found": "4045550100"
+        }
+      ],
+      "hidden": false,
+      "place": "cloud"
+    }
+  },
+  "why": "receipt jobId differs from the job"
+}

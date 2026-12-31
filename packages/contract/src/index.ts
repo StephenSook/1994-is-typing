@@ -363,6 +363,10 @@ const Cursor = z.tuple([Count.max(49), Count.max(79)]); // row, column, both fro
 export const Rows = z.union([z.literal(25), z.literal(43), z.literal(50)]);
 export type Rows = z.infer<typeof Rows>;
 
+function receiptMatches(job: { id: string; kind: JobKind; receipt?: ReceiptView }) {
+  return !job.receipt || (job.receipt.jobId === job.id && job.receipt.kind === job.kind);
+}
+
 export const JobInSnapshot = z.strictObject({
   id: Uuid,
   kind: JobKind,
@@ -374,7 +378,7 @@ export const JobInSnapshot = z.strictObject({
 }).superRefine((j, ctx) => {
   if (j.state === 'saved' && !j.receipt) ctx.addIssue({ code: 'custom', message: 'saved needs its receipt', path: ['receipt'] });
   if (j.state === 'waiting' && j.queuePosition === undefined) ctx.addIssue({ code: 'custom', message: 'waiting needs its place in line', path: ['queuePosition'] });
-});
+}).refine(receiptMatches, { message: 'receipt belongs to another job or kind', path: ['receipt'] });
 export type JobInSnapshot = z.infer<typeof JobInSnapshot>;
 
 const jobEvent = { ...wire, t: z.literal('job'), id: Uuid, kind: JobKind, stateVersion: Int.min(1), headRev: Count };
@@ -384,7 +388,7 @@ const JobEvent = z.discriminatedUnion('state', [
   z.strictObject({ ...jobEvent, state: z.literal('saved'), receipt: ReceiptView }),
   z.strictObject({ ...jobEvent, state: z.literal('waiting'), queuePosition: Count }),
   z.strictObject({ ...jobEvent, state: z.enum(['typing', 'checking', 'refused', 'conflict', 'unsure', 'set_aside', 'undone', 'dropped']), ...other }),
-]);
+]).refine(receiptMatches, { message: 'receipt belongs to another job or kind', path: ['receipt'] });
 
 const FullScreen = z.strictObject({ ...wire, t: z.literal('screen'), full: z.literal(true), frame: Int.min(1), rows: Rows, cols: z.literal(80), cells: Base64, colours: Base64, cursor: Cursor, table: z.string().min(1) });
 const PartScreen = z.strictObject({ ...wire, t: z.literal('screen'), full: z.literal(false), frame: Int.min(1), baseFrame: Int.min(1), changed: z.array(z.strictObject({ row: Count.max(49), cells: Base64, colours: Base64 })), cursor: Cursor });

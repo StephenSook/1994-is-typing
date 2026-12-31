@@ -60,5 +60,6 @@ The database refuses everything that is not in this table, whatever the page sho
 
 - The screen and the bytes show every field. So the door gives a page `sees: no_screen` when a field is hidden from its role, and the machine sends that page no `screen` and no `bytes`. The page shows the steps in words.
 - `open_guest_shop` has a limit for all visitors together and one for each address, because it works with no credential.
-- `publish` refuses when the receipt's `jobId`, `parentRev` or `sha` is not the one it was called with, when `asked` is not the job's own `values`, or when the checker's row is for another request, map or parent.
+- `publish` refuses when the receipt's `jobId`, `kind`, `parentRev` or `sha` is not the one it was called with, when `asked` is not the job's own `values`, or when the checker's row is for another request, map or parent.
 - A job made before a change of place never runs after it: `place_version` is compared at intake, at claim and at publish.
+- Every receipt in a job event or snapshot must match that job on both `jobId` and `kind`.

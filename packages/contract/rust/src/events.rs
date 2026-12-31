@@ -171,11 +171,11 @@ pub fn base64_len(s: &str) -> Option<usize> {
     ok.then(|| s.len() / 4 * 3 - pad)
 }
 
-fn job_rules(r: &mut Rules, state: JobState, place: Option<u32>, receipt: Option<&ReceiptView>) {
+fn job_rules(r: &mut Rules, id: &str, kind: JobKind, state: JobState, place: Option<u32>, receipt: Option<&ReceiptView>) {
     r.need(state != JobState::Saved || receipt.is_some(), "saved needs its receipt")
         .need(state != JobState::Waiting || place.is_some(), "waiting needs its place in line");
     if let Some(v) = receipt {
-        r.also(v.problems());
+        r.need(v.job_id == id && v.kind == kind, "receipt belongs to another job or kind").also(v.problems());
     }
 }
 
@@ -191,7 +191,7 @@ impl Checked for LiveEvent {
                 for j in jobs {
                     r.need(j.receipt.as_ref().is_none_or(|v| v.rev <= *head_rev), "a receipt from after the head");
                     r.uuid(&j.id);
-                    job_rules(&mut r, j.state, j.queue_position, j.receipt.as_ref());
+                    job_rules(&mut r, &j.id, j.kind, j.state, j.queue_position, j.receipt.as_ref());
                 }
             }
             Said::Screen { full: true, rows, cols, cells, colours, table, base_frame, changed, .. } => {
@@ -220,9 +220,9 @@ impl Checked for LiveEvent {
             Said::Box { job_id, key, .. } => {
                 r.uuid(job_id).need(!key.is_empty(), "which box");
             }
-            Said::Job { id, state, queue_position, receipt, head_rev, .. } => {
+            Said::Job { id, kind, state, queue_position, receipt, head_rev, .. } => {
                 r.uuid(id).need(receipt.as_ref().is_none_or(|v| v.rev <= *head_rev), "a receipt from after the head");
-                job_rules(&mut r, *state, *queue_position, receipt.as_ref());
+                job_rules(&mut r, id, *kind, *state, *queue_position, receipt.as_ref());
             }
             Said::Record { op, hash, values, .. } => {
                 let has = hash.is_some() && values.is_some();
