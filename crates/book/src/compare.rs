@@ -16,7 +16,7 @@ pub fn compare(before: &Folder, after: &Folder, allowed: &SideChanges) -> Diff {
         let b = after.files.get(file);
         let mut check = Check { file, allowed, diff: &mut diff };
         match (old, new, a, b) {
-            (None, None, _, _) if a != b => check.whole_file(a.map_or(0, Vec::len).max(b.map_or(0, Vec::len))),
+            (None, None, _, _) if a != b => check.whole_file(a.map(Vec::len), b.map(Vec::len)),
             (None, None, _, _) => {}
             (Some(old), Some(new), Some(a), Some(b)) => check.table(old, new, a, b),
             _ => check.refuse("a table or its data file appeared or disappeared"),
@@ -54,13 +54,17 @@ impl Check<'_> {
         }
     }
 
-    fn whole_file(&mut self, len: usize) {
-        let kind = match self.file.rsplit('.').next() {
-            Some("NTX" | "NDX" | "CDX" | "IDX") => SideKind::Index,
-            Some("DBT" | "FPT") => SideKind::Memo,
+    fn whole_file(&mut self, old: Option<usize>, new: Option<usize>) {
+        let (_, ext) = crate::split_extension(self.file);
+        let kind = match ext.to_ascii_uppercase().as_str() {
+            "NTX" | "NDX" | "CDX" | "IDX" => SideKind::Index,
+            "DBT" | "FPT" => SideKind::Memo,
             _ => SideKind::Counter,
         };
-        self.side(kind, None, 0, len);
+        if kind != SideKind::Index && (old.is_none() || new.is_none()) {
+            return self.refuse("a file appeared or disappeared");
+        }
+        self.side(kind, None, 0, old.max(new).unwrap_or_default());
     }
 
     fn headers(&mut self, a: &Regions, b: &Regions) {
@@ -101,6 +105,14 @@ impl Check<'_> {
         for i in 0..old.rows.len().max(new.rows.len()) {
             let left = old.rows.get(i);
             let right = new.rows.get(i);
+            if a.dbf
+                && [(left, &a), (right, &b)]
+                    .into_iter()
+                    .any(|(row, data)| row.is_some_and(|r| data.record(i)[0] != if r.deleted { b'*' } else { b' ' }))
+            {
+                self.refuse("the deletion mark disagrees with the row");
+                continue;
+            }
             if left.into_iter().chain(right).any(|r| r.number as usize != i + 1) {
                 self.refuse("the row numbers do not match their places");
                 continue;
@@ -145,9 +157,6 @@ impl Check<'_> {
     // Check the actual slices too, including gaps and bytes after a text NUL.
     fn fields(&mut self, table: &Table, (x, y): (&Row, &Row), (a, b): (&[u8], &[u8]), base: usize, mut at: usize) -> bool {
         let mut changed = x.deleted != y.deleted || x.key != y.key;
-        if a[..at] != b[..at] && x.deleted == y.deleted {
-            self.refuse("the deletion mark disagrees with the row");
-        }
         for col in &table.columns {
             let name = &col.name;
             let end = at + col.len as usize;
@@ -163,6 +172,7 @@ impl Check<'_> {
                 } else if !x.deleted
                     && !y.deleted
                     && x.key == y.key
+                    && y.values.contains_key(name)
                     && let Some(kind) = [SideKind::Counter, SideKind::Date].into_iter().find(|&k| self.allows(k, Some(name)))
                 {
                     self.side(kind, Some(name), base + at, old.len());

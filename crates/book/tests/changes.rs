@@ -183,7 +183,10 @@ fn extra_file_is_refused() {
         assert_eq!(refused.len(), 1);
         assert_eq!(refused[0].file, "EXTRA.DAT");
         assert!(!refused[0].why.is_empty());
-        assert_eq!(between(old, new, &[allow("EXTRA.DAT", SideKind::Counter)]).side.len(), 1);
+        let counter = between(old, new, &[allow("EXTRA.DAT", SideKind::Counter)]);
+        assert_eq!(counter.refused.len(), 1);
+        assert_eq!(counter.refused[0].file, "EXTRA.DAT");
+        assert!(counter.side.is_empty());
     }
 }
 
