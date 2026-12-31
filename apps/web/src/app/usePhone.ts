@@ -1,7 +1,7 @@
 import type { Field, Form, RecordRow, UndoPreview } from '@1994/contract';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { jobNumbers } from '../phone/jobs';
-import { paste, type Suggestions } from '../phone/paste';
+import type { Suggestions } from '../phone/paste';
 import { initial } from '../phone/store';
 import type { Mine, Session } from '../session';
 import type { Said } from '../words/use';
@@ -148,12 +148,11 @@ export function usePhone({ store, now, session, line, practise, form, program, w
       store.set({ mine: session.mine() });
       void run(async (l) => l.look());
     },
-    paste(message: string): Suggestions {
-      const found = paste({ ...form, fields: [...fields] }, message, reader);
+    /** Puts what a pasted message says into the boxes. */
+    fill(found: Suggestions) {
       const filled = Object.entries(found.boxes).filter(([, box]) => box.value);
       setDraft((was) => ({ ...was, values: { ...was.values, ...Object.fromEntries(filled.map(([key, box]) => [key, box.value])) }, unsure: filled.filter(([, box]) => box.confidence !== 'sure').map(([key]) => key) }));
       setExample('gone');
-      return found;
     },
     find: (query: string) => run((l) => l.find(form.id, query)),
     open: (row: RecordRow) => fresh({ values: { ...row.values }, row, shopId: now.shopId, unsure: [] }),

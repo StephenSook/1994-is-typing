@@ -6,12 +6,9 @@ import { isEmpty } from '../../app/entry';
 import { settled } from '../../app/now';
 import type { Language } from '../../words';
 import { useWords } from '../../words/use';
-import { Answer } from './Answer';
-import { Extras } from './Extras';
 import { InputRow } from './InputRow';
-import { LastJobs } from './LastJobs';
 import { Note, noteFor } from './Note';
-import { SentRow } from './SentRow';
+import { useLater } from './useLater';
 import './phone.css';
 
 interface Props { phone: PhoneModel; onLanguage: (lang: Language) => void }
@@ -21,6 +18,7 @@ export function PhoneView({ phone, onLanguage }: Props) {
   const { t, draftLabel } = useWords();
   const page = useRef<HTMLFormElement>(null);
   const { entry, sample, status, phases, ask, draft } = phone;
+  const later = useLater(phone.moves);
   // Nobody types while the power is off, so no row is lit then.
   const now = status?.key === 'power_cut' ? undefined : [...phases].findLast(([, phase]) => phase === 'started')?.[0];
 
@@ -59,13 +57,13 @@ export function PhoneView({ phone, onLanguage }: Props) {
       </header>
       {entry ? (
         <div className="ph-rows" data-many={Object.values(entry.values).filter(Boolean).length > 5 || undefined}>
-          {phone.fields.filter((f) => entry.values[f.key]).map((field) => (
-            <SentRow key={field.key} field={field} form={phone.form} value={entry.values[field.key]!} phase={phases.get(field.key)} typed={now === field.key ? phone.now.typed : undefined} pattern={patternOf(phone, field.key)} old={phone.old} />
+          {later && phone.fields.filter((f) => entry.values[f.key]).map((field) => (
+            <later.SentRow key={field.key} field={field} form={phone.form} value={entry.values[field.key]!} phase={phases.get(field.key)} typed={now === field.key ? phone.now.typed : undefined} pattern={patternOf(phone, field.key)} old={phone.old} />
           ))}
         </div>
-      ) : <OpenForm phone={phone} onLanguage={onLanguage} ask={ask} />}
+      ) : <OpenForm phone={phone} onLanguage={onLanguage} ask={ask} later={later} />}
       <footer className="ph-foot" tabIndex={-1}>
-        {entry && status ? <Answer phone={phone} /> : (
+        {entry && status ? (later ? <later.Answer phone={phone} /> : <p className="answer-title" role="status">{status.title}</p>) : (
           <>
             <Note note={noteFor(phone, t)} />
             <button type="submit" className="ph-main">{t('buttonSave')}</button>
@@ -77,7 +75,7 @@ export function PhoneView({ phone, onLanguage }: Props) {
   );
 }
 
-function OpenForm({ phone, onLanguage, ask }: Props & { ask: PhoneModel['ask'] }) {
+function OpenForm({ phone, onLanguage, ask, later }: Props & { ask: PhoneModel['ask']; later: ReturnType<typeof useLater> }) {
   const { t, problem, number } = useWords();
   const [open, setOpen] = useState(false);
   const { fields, checks, draft } = phone;
@@ -110,8 +108,8 @@ function OpenForm({ phone, onLanguage, ask }: Props & { ask: PhoneModel['ask'] }
         <span>{t('buttonMore')}{filled > 0 && <b>{number(filled)}</b>}</span>
         <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d={open ? 'M2.5 9 7 4.5 11.5 9' : 'M2.5 5 7 9.5 11.5 5'} /></svg>
       </button>
-      {open && <Extras phone={phone} onLanguage={onLanguage} />}
-      <LastJobs phone={phone} />
+      {open && later && <later.Extras phone={phone} onLanguage={onLanguage} />}
+      {later && <later.LastJobs phone={phone} />}
     </>
   );
 }

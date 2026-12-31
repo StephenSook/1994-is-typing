@@ -9,6 +9,7 @@ import type { Connect } from '../../src/app/useLine';
 import { Visit } from '../../src/app/Visit';
 import { openKeep } from '../../src/local/keep';
 import { openSession, type Mine, type Session } from '../../src/session';
+import '../../src/phone/view/later';
 import { chooseLanguage, loadWords } from '../../src/words';
 import { plain } from '../look/see';
 
@@ -58,7 +59,8 @@ async function visit(connect: Connect | null = null) {
     visits.push({ session, store: openNow(atRest(!!connect, session.mine(), session.waiting().length)) });
     return visits.at(-1)!;
   };
-  render(<Visit begin={begin} connect={connect} practise={() => Promise.reject(Error('not in this test'))} words={await loadWords('en')} />);
+  const words = await loadWords('en');
+  await act(async () => void render(<Visit begin={begin} connect={connect} practise={() => Promise.reject(Error('not in this test'))} words={words} />));
 }
 afterEach(async () => { cleanup(); await forgetBrowser([]); vi.restoreAllMocks(); });
 

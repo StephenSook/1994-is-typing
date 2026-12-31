@@ -1,6 +1,7 @@
 import type { RecordRow } from '@1994/contract';
 import { useId, useState } from 'react';
 import type { PhoneModel } from '../../app/usePhone';
+import { paste } from '../paste';
 import { input, languages, type Language } from '../../words';
 import { useWords } from '../../words/use';
 
@@ -39,11 +40,16 @@ function Paste({ phone }: { phone: PhoneModel }) {
   const id = useId();
   const [text, setText] = useState('');
   const [left, setLeft] = useState<readonly string[]>();
+  const fill = () => {
+    const found = paste({ ...phone.form, fields: [...phone.fields] }, text, phone.reader);
+    phone.fill(found);
+    setLeft(found.unused);
+  };
   return (
     <div className="tool-in">
       <label htmlFor={id}>{t('pasteLabel')}</label>
       <textarea id={id} rows={3} autoFocus value={text} {...input} onChange={(e) => { setText(e.target.value); setLeft(undefined); }} />
-      <button type="button" className="ph-second" disabled={!text.trim()} onClick={() => setLeft(phone.paste(text).unused)}>{t('buttonFill')}</button>
+      <button type="button" className="ph-second" disabled={!text.trim()} onClick={fill}>{t('buttonFill')}</button>
       <p role="status">{left && [t('reviewPaste'), left.length ? `${t('unused')}: ${list([...left])}` : ''].filter(Boolean).join(' ')}</p>
     </div>
   );

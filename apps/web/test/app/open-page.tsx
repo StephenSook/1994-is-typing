@@ -5,6 +5,7 @@ import '../look/see';
 import { Visit } from '../../src/app/Visit';
 import type { Connect, Practise } from '../../src/app/useLine';
 import { atRest, openNow, type Line, type Now } from '../../src/app/now';
+import '../../src/phone/view/later';
 import { machine, screen, snapshot } from '../../src/draft-assets/recorded';
 import { openSession, type Mine } from '../../src/session';
 import { loadWords } from '../../src/words';
