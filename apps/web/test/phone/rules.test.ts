@@ -48,6 +48,11 @@ it('old_pattern_is_shown', () => {
   expect(check(mixed, text, 'é1.').shown).toBe('É1-.');
   for (const bad of ['1A.', 'AA.', 'A123']) expect(check(mixed, text, bad).send).toBeNull();
 });
+it('a pattern may be written with its own marks or with spaces', () => {
+  const postcode = field('name', { mask: '99999-999', maxBytes: 9 });
+  for (const written of ['13010000', '13010-000', '13010 000', ' 13010-000 ']) expect(check(postcode, text, written)).toEqual({ send: '13010000', shown: '13010-000', problems: [] });
+  expect(check(postcode, text, '13010-0000').problems).toEqual([{ code: 'mask' }]);
+});
 it('minus_refused', () => {
   expect(check(credit, text, '-5')).toMatchObject({ send: null, problems: [{ code: 'minus' }] });
   expect(check(credit, text, '-5', { allowMinus: true }).send).toBe('-5,00');

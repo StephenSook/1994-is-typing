@@ -116,6 +116,8 @@ export function check(field: Field, text: TextRule, raw: string, reader: Reader 
     : field.kind === 'number' ? numberValue(raw, box.number, reader) : null;
   if (typeof formatted === 'string') problems.push({ code: formatted });
   else if (formatted) ({ value, shown } = formatted);
+  // The program prints the marks of a pattern itself. So a number may be written with its own marks or spaces.
+  else if (box.mask && !box.mask.includes('X')) value = value.replace(/[^\p{L}\p{N}]/gu, '');
   if ((field.kind === 'choice' || box.choices) && !box.choices?.includes(value)) problems.push({ code: 'choice' });
 
   const plain = [text.input, text.screen, text.storage].some(map => map.proof === 'none');
