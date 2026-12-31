@@ -4,6 +4,7 @@ import { Keyboard } from './Keyboard';
 import { OldScreen } from './OldScreen';
 import { placeRoom, type RoomSheet } from './place';
 import type { BoxAt, FileBytes, MachineNow, OldPicture } from './types';
+import { usePurr } from './Purr';
 import { WakeCard } from './WakeCard';
 import './room.css';
 
@@ -47,6 +48,7 @@ export function Room(p: RoomProps) {
   const [gx, gy, gr, gb] = sheet.glass as [number, number, number, number];
   const off = machine.power === 'stopped';
   const starting = machine.power === 'starting';
+  const [pet, purr] = usePurr(p.onPet);
   const light = night ? art.night : art.day;
 
   return (
@@ -66,8 +68,9 @@ export function Room(p: RoomProps) {
           {/* The disk light blinks once for each real read of the file. */}
           <i key={p.bytes ? `${p.bytes.at} ${p.bytes.hex}` : 'quiet'} className="room-led" data-on={p.bytes ? 'disk' : undefined} style={px(sheet.diskLed[0]!, sheet.diskLed[1]!)} />
           <img className="room-note" data-fell={off || undefined} src={art.note} alt="A yellow note on the monitor: DO NOT TURN OFF" style={px(mx + 660, my + 260, 200, 220)} />
-          <button type="button" className="room-cat" onClick={p.onPet} aria-label={off ? 'The shop cat, awake now' : 'Pet the shop cat, asleep on the warm monitor'} style={px(mx + 300, my - 150, 540, 380)}>
+          <button type="button" className="room-cat" onClick={pet} aria-label={off ? 'The shop cat, awake now' : 'Pet the shop cat, asleep on the warm monitor'} style={px(mx + 300, my - 150, 540, 380)}>
             <img src={off ? art.cat.awake : art.cat.asleep} alt="" width="540" height="380" />
+            {purr}
           </button>
           <div className="room-tapes" style={px(gx, gb + 14)}>
             <Tape onClick={p.onSit}>Sit down</Tape>

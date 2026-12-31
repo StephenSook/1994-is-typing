@@ -33,7 +33,7 @@ html, body, #root { height: 100%; margin: 0; }
 .hand .bar { height: 44px; padding: 0 2px; }
 .hand .bar h1 { padding-right: 6px; margin-right: auto; }
 .hand .bar h1 svg { display: none; }
-.hand .menu:last-of-type .menu-list { left: auto; right: 0; }
+.hand .menu-list { left: auto; right: 0; }
 .strip { position: relative; padding: 8px 0 9px; background: linear-gradient(#e4d8c4, #cbbda6); border-bottom: 2px solid #3a3226; }
 .strip-glass { display: grid; place-items: center; overflow: hidden; background: #000; box-shadow: inset 0 0 0 2px #15120d; }
 .strip .old:has(.wake) { width: 100% !important; }
@@ -54,6 +54,15 @@ html, body, #root { height: 100%; margin: 0; }
 .sheet-in { overflow: auto; }
 .sheet p { margin: 0; }
 .sheet ul, .sheet ol { list-style: none; margin: 0; padding: 0; }
+
+/* Wide tables and pairs stand on end on a phone. */
+.sheet .learn { grid-template-columns: 1fr; justify-items: center; }
+.sheet .learn > div:last-child { width: 100%; }
+.sheet .proof thead { display: none; }
+.sheet .proof tr { display: grid; padding: 10px 16px; border-bottom: 2px dotted color-mix(in srgb, var(--soft) 45%, transparent); }
+.sheet .proof tbody th { padding: 0 0 2px; color: var(--ink); text-align: left; }
+.sheet .proof td { display: grid; grid-template-columns: 9em 1fr; padding: 0; }
+.sheet .proof td::before { content: attr(data-head); color: var(--soft); }
 
 /* The camera move between the room and the desk. */
 @media (prefers-reduced-motion: no-preference) {

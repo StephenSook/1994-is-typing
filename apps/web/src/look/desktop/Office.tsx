@@ -2,6 +2,7 @@ import type { Form, ReceiptView } from '@1994/contract';
 import '@fontsource/jersey-20/400.css';
 import { useCallback, useState, type ReactNode } from 'react';
 import { OldScreen } from '../../desk/OldScreen';
+import { usePurr } from '../../desk/Purr';
 import type { BoxAt, FileBytes, LineJob, MachineNow, OldPicture, ShopCopy } from '../../desk/types';
 import { WakeCard } from '../../desk/WakeCard';
 import { ByteStrip } from './ByteStrip';
@@ -63,6 +64,7 @@ interface Props { state: OfficeState; windows: ReturnType<typeof useWindows>; ca
 /** The desk of the old computer: icons, and windows that can be moved, stacked and closed. */
 export function Office({ state, windows, catAwake, onPet }: Props) {
   const [full, setFull] = useState(true);
+  const [pet, purr] = usePurr(onPet);
   const { stack, front, asked, spotOf, open, close, toFront, move } = windows;
   const shut = useCallback((id: WindowId) => {
     close(id);
@@ -83,7 +85,7 @@ export function Office({ state, windows, catAwake, onPet }: Props) {
       {WINDOW_IDS.filter((id) => stack.includes(id)).map((id) => (
         <Window
           key={id} id={id} spot={spotOf(id)} order={stack.indexOf(id) + 1} front={front === id} asked={asked?.id === id ? asked : undefined} onFront={toFront} onMove={move} onClose={shut}
-          sitter={id === 'program' && <button type="button" className="win-cat" aria-label={catAwake ? 'The shop cat, awake now' : 'Pet the shop cat, asleep on the window'} onClick={onPet}><PixelPicture name={catAwake ? 'catAwake' : 'cat'} size={3} /></button>}
+          sitter={id === 'program' && <button type="button" className="win-cat" aria-label={catAwake ? 'The shop cat, awake now' : 'Pet the shop cat, asleep on the window'} onClick={pet}><PixelPicture name={catAwake ? 'catAwake' : 'cat'} size={3} />{purr}</button>}
         >
           <Inside id={id} state={state} onFull={setFull} />
         </Window>

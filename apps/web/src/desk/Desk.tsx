@@ -6,6 +6,7 @@ import { PixelPicture } from '../look/desktop/PixelPicture';
 import { THEMES, themeStyle, type ThemeKey } from '../look/desktop/themes';
 import { useWindows, WINDOW_IDS, WINDOWS, type WindowId } from '../look/desktop/windows';
 import { OldScreen } from './OldScreen';
+import { usePurr } from './Purr';
 import { PowerQuestion, Room, type RoomArt } from './Room';
 import { Thread } from './Thread';
 import { useKeys } from './useKeys';
@@ -53,6 +54,7 @@ export function Desk(p: DeskProps) {
   const [sheet, setSheet] = useState<WindowId>();
   const slab = width >= 1200;
   const windows = useWindows(width - (slab ? COLUMN.slab : COLUMN.flat), height - BAR);
+  const [pet, purr] = usePurr(p.onPet);
   const off = p.machine.power === 'stopped';
 
   /** The camera leans in to the desk or back to the room. The old screen and the phone keep their place in the eye. */
@@ -117,7 +119,7 @@ export function Desk(p: DeskProps) {
       <div className="desk hand" ref={root} style={themeStyle(p.theme)}>
         {bar}
         <section className="strip" aria-label="The old computer" style={{ '--cols': strip.cols } as object}>
-          <button type="button" className="strip-cat" aria-label={off ? 'The shop cat, awake now' : 'Pet the shop cat, asleep on the warm monitor'} onClick={p.onPet}><PixelPicture name={off ? 'catAwake' : 'cat'} size={2} /></button>
+          <button type="button" className="strip-cat" aria-label={off ? 'The shop cat, awake now' : 'Pet the shop cat, asleep on the warm monitor'} onClick={pet}><PixelPicture name={off ? 'catAwake' : 'cat'} size={2} />{purr}</button>
           <div className="strip-glass" style={{ height: whole ? 416 : 200 }}>
             <OldScreen picture={p.picture} crop={strip} zoom={p.box || whole ? 1 : 0.5} box={p.box} boxName={p.boxKey} silentFor={p.machine.silentFor} dark={off}>
               {starting && <WakeCard startingFor={p.machine.startingFor} steps={p.machine.steps} />}

@@ -13,10 +13,10 @@ export function ProofWindow({ receipt, form }: { receipt?: ReceiptView; form: Fo
     <div className="proof">
       {receipt && !receipt.hidden ? (
         <table>
-          <thead><tr><th><span className="sr-only">Box</span></th><th>The phone sent</th><th>The old screen shows</th><th>The file holds</th></tr></thead>
+          <thead><tr><th><span className="sr-only">Box</span></th><th>Phone sent</th><th>Old screen shows</th><th>File holds</th></tr></thead>
           <tbody>
             {receipt.fields.map((f) => (
-              <tr key={f.key}><th scope="row">{form.fields.find((x) => x.key === f.key)?.label ?? f.key}</th><td>{f.asked}</td><td>{f.shown}</td><td>{f.found}</td></tr>
+              <tr key={f.key}><th scope="row">{form.fields.find((x) => x.key === f.key)?.label ?? f.key}</th><td data-head="Phone sent">{f.asked}</td><td data-head="Old screen shows">{f.shown}</td><td data-head="File holds">{f.found}</td></tr>
             ))}
           </tbody>
         </table>

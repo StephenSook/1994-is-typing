@@ -28,7 +28,7 @@
 
 .room-tapes { display: flex; gap: 6px; margin-left: -2px; }
 .tape { display: grid; place-items: center; min-width: 44px; height: 44px; padding: 0; border: 0; background: none; cursor: pointer; touch-action: manipulation; }
-.tape span { padding: 0 9px; background: linear-gradient(#24456e, #1c3759 55%, #18304f); color: #f4f7fb; font: 650 14px/24px 'Instrument Sans Variable', system-ui, sans-serif; letter-spacing: 0.05em; text-shadow: 0 0 2px #fff6, 0 1px 0 #0b1a2d; box-shadow: 0 1px 0 #4a6b95 inset, 0 1px 2px rgb(40 30 15 / 0.6); transition: transform 120ms cubic-bezier(0.23, 1, 0.32, 1); }
+.tape span { padding: 0 9px; background: linear-gradient(#24456e, #1c3759 55%, #18304f); color: #f4f7fb; font: 650 14px/24px 'Instrument Sans Variable', system-ui, sans-serif; letter-spacing: 0.05em; text-shadow: 0 0 2px #fff6, 0 1px 0 #0b1a2d; box-shadow: 0 1px 0 #4a6b95 inset, 0 1px 2px rgb(40 30 15 / 0.6); }
 .tape:nth-child(odd) span { rotate: -0.6deg; }
 .tape:nth-child(2) span { rotate: 0.7deg; }
 .tape:active span { transform: scale(0.96); }
@@ -53,6 +53,7 @@
 
 @media (prefers-reduced-motion: reduce) { .room-led[data-on='disk'] { animation: none; } }
 @media (prefers-reduced-motion: no-preference) {
+  .tape span { transition: transform 120ms cubic-bezier(0.23, 1, 0.32, 1); }
   .room-plate { transition: background-image 300ms ease; }
   .room-note { transform-origin: 40% 6%; transition: transform 700ms cubic-bezier(0.5, 0, 0.9, 0.5), opacity 120ms 620ms linear; }
 }
