@@ -83,3 +83,18 @@ These come from the access test on the live Data API (`docs/spikes/2e.md`, 310 o
 25. The limit on new guest shops sits inside `open_guest_shop` and reads the address only from `cloudfront-viewer-address`. It also needs a total for everyone. The free plan has no firewall rules of its own.
 26. A search looks only in fields that the role may see. Otherwise the number of rows gives a hidden value away.
 27. AWS's own check at deploy does not warn about a policy that lets everyone in. Every real function needs its own test that was seen to fail once.
+
+These come from the plug test (`docs/spikes/2c.md`): 110 kills at 11 points of an add, 0 lost, 0 doubled. Its SQL in `spikes/2c/` is a first version to start from, not the real thing.
+
+28. The save key alone writes nothing in SCCV. The record reaches the file when the program leaves the form. Freeze after that, and only when the emulator has no book file open. Each program's map says when its file is written.
+29. The evidence of the reopened record comes after `start_checking`, so it travels with the check request and is kept in `checks`. `checks` also keeps the name of the stored copy, because a copy that is taken over has the old fence in its name.
+30. `read_head` also returns the check of the present attempt. A machine that lost the checker's answer is stuck without it.
+31. `claim_next` sets the state of a job it takes over: `checking` only if the check is good, its parent is still the head, and the request and the map are the same. Otherwise `typing`.
+32. An attempt can be dropped, and an attempt can be taken over. Both are outcomes of their own. Neither adds to the count of losses, and neither sets it back.
+33. A fence number is not enough. A machine whose reservation is stopped is refused, also while its number is still the newest.
+34. After a machine publishes a copy it took over, its own book is old. It loads the new head before the next job.
+35. A stored copy that never got a check is an orphan. The cleaner removes it.
+36. Revision 0 is the book after one start and one exit of the program. SCCV rebuilds an index at its first start.
+37. The checker sees that an index changed and that the map allows it. It does not read inside the index. The reopened record on the old screen is what shows that the program itself can find it.
+38. The form says who picks a new record's code. SCCV asks for one: the driver takes the highest code plus 1 at the moment it types, and the receipt shows it.
+
