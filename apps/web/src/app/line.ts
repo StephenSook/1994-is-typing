@@ -172,7 +172,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
   async function openEntries({ shopId }: GuestShop) {
     outbox?.close();
     if (!session.keepOutbox(shopId)) throw noRoom();
-    outbox = await openOutbox({
+    const here = outbox = await openOutbox({
       shopId, onError, send: (job) => fresh(job.id, () => api.addJob(job)), readJob: (id) => fresh(id, () => api.readJob(id, shopId)),
       onChange: (_, answer) => { if (answer) { session.mark(answer.id, { taken: true, refused: undefined }); answered(answer); } count(); void refused(); },
       mayGo(id) {
@@ -189,12 +189,15 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     await refused();
     // Entries that were written before there was a shop. The same job number goes with them.
     for (const entry of session.waiting()) {
+      // An answer can take longer than the shop lives. The entries of the next one are the work of the next call.
+      if (outbox !== here) return;
       // One that cannot go now stays on this phone, and does not hold up the next one.
       if (goesByItself(entry, taking()!)) await enqueue(entry).catch(onError);
       else if (entry.shopId) stopWaiting(entry);
     }
     // A page can die between any two of its notes. What was written and has no answer goes on from here, and the line knows what it had already.
     for (const entry of session.mine()) {
+      if (outbox !== here) return;
       if (entry.taken || entry.refused || entry.sample || !(entry.tried ? entry.shopId === shopId : goesByItself(entry, taking()!))) continue;
       if (!entry.tried) await enqueue(entry).catch(onError);
       else if (entry.of) void settle(entry).catch(onError);

@@ -423,3 +423,11 @@ it('a clear no stays until a person asks, and an answer that comes later takes i
   expect([options.readJob.mock.calls.length, send.mock.calls.length, await box.failed(), await box.count()]).toEqual([1, 1, [], 0]);
   box.close();
 });
+it('an entry of another shop does not get into this line, also not to be asked about', async () => {
+  const { job, options, send } = setup();
+  const box = await openOutbox({ ...options, online: true });
+  await box.askAgain({ ...job, shopId: crypto.randomUUID() });
+  await box.askAgain({ ...job, shopId: crypto.randomUUID() }, true);
+  expect([options.readJob.mock.calls, send.mock.calls, await box.failed(), await box.count()]).toEqual([[], [], [], 0]);
+  box.close();
+});

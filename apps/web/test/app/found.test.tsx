@@ -153,3 +153,26 @@ it('a refused entry that turns up in the shop after all is not called refused an
   expect(tab.now.get().mine[0]?.refused).toBeUndefined();
   tab.line.close();
 });
+
+it('a page that goes to the next shop does not call an open entry of the one before refused', async () => {
+  const { open, opened, database } = phone();
+  const tab = open();
+  await tab.is('busy');
+  tab.line.close();
+  tab.session.wait(mine(undefined, { shopId: opened[0] }));
+  tab.session.remember(mine(undefined, { shopId: opened[0] }));
+  // It goes out, and its answer takes so long that the shop ends and the person takes the next one.
+  let answer!: () => void;
+  database.add_job = (job) => new Promise((done) => { answer = () => done(waitingJob(job)); });
+  const next = open();
+  await vi.waitFor(() => expect(answer).toBeTruthy());
+  await next.end();
+  next.line.again();
+  await vi.waitFor(() => expect(opened).toHaveLength(2));
+  await next.is('busy');
+  answer();
+  await new Promise((done) => { setTimeout(done, 50); });
+  expect(statusOf(next.now.get(), ID, words, sccv).key).toBe('unknown');
+  expect(next.session.unsent()).toEqual({ never: 0, unknown: 1, refused: 0 });
+  next.line.close();
+});

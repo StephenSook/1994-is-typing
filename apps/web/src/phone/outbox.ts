@@ -108,7 +108,7 @@ export async function openOutbox(options: Options) {
    * After a clear no only a person can ask again.
    */
   async function askAgain(body?: CloudJob, person = false) {
-    if (closed) return;
+    if (closed || (body && body.shopId !== options.shopId)) return;
     const id = body?.id;
     const moved = await transaction<boolean>(db, 'readwrite', (line, _, done) => {
       const rows = line.transaction.objectStore('failed').openCursor();
