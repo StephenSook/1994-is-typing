@@ -51,3 +51,11 @@ spec:
 
 sql:
 	./tests/sql/run.sh
+
+# The plain typer beside ours, about 15 minutes. Its own tests come first.
+.PHONY: prove
+prove:
+	pnpm install --frozen-lockfile
+	pnpm --filter e2e exec playwright install chromium
+	pnpm exec vitest run bench/twin
+	pnpm exec node bench/twin/run.mjs
