@@ -1,5 +1,8 @@
 {
   "about": "Every number on /proof. apps/web/test/proof reads each source again and fails when a number, a line or a page differs.",
+  "example": { "minutes": 4, "cents": 3.7, "full": 14.9, "sleep": 1.07, "total": 1.32, "seconds": 3, "duration": 0.05 },
+  "fileMiB": 1,
+  "fileCells": 50000,
   "picture": {
     "file": "packages/contract/recorded/flows/sccv-add-customer.json",
     "box": "name",
@@ -340,9 +343,9 @@
         },
         {
           "id": "cost",
-          "asked": "What does it cost a shop?",
+          "asked": "What did a shop actually pay?",
           "result": null,
-          "waits": "Task 19"
+          "waits": "A shop bill and its count of saved records"
         }
       ]
     },

@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; form-action 'none'; object-src 'none'; base-uri 'none'" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Compare two DBF files</title>
+    <link rel="stylesheet" href="/src/proof/proof.css" />
+    <script type="module" src="/src/proof/start-compare.ts"></script>
+  </head>
+  <body class="tool">
+    <div class="drop">
+      <p>Drop both files here, before then after, or choose each file.</p>
+      <label>Before<input id="before" type="file" accept=".dbf" /></label>
+      <label>After<input id="after" type="file" accept=".dbf" /></label>
+      <button type="button">Clear files</button>
+    </div>
+    <output aria-live="polite"></output>
+  </body>
+</html>
