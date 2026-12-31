@@ -228,29 +228,79 @@ import Testing
   @Test func entries_are_kept_before_there_is_a_shop() async throws {
     let storage = try Storage(file)
     let entries = (0..<3).map { Entry(id: newNumber(), formId: "customer", formVersion: 1, values: ["name": "Jo\u{e3}o \($0)"], send: ["name": "JO\u{c3}O"], at: Date(timeIntervalSince1970: Double($0))) }
-    for entry in entries { try await storage.keep(entry) }
-    try await storage.keep(entries[0])
+    for entry in entries { try await storage.keep(entry, life: 0) }
+    try await storage.keep(entries[0], life: 0)
     let again = try Storage(file)
     #expect(try await again.unsent() == entries)
     #expect(try await again.mine() == entries.reversed())
     var mine = job(entries[1].id).job
     mine.shopId = shopId
-    try await again.enqueue(CloudJob(mine))
+    try await again.enqueue(CloudJob(mine), life: 0)
     #expect(try await again.unsent() == [entries[0], entries[2]])
-    try await again.forgetEverything()
+    try await again.forgetEverything(life: 1)
     #expect(try await again.unsent().isEmpty)
     #expect(try await again.mine().isEmpty)
     #expect(try await again.count(shop: shopId) == 0)
-    for name in ["line.db", "line.db-wal"] {
-      let left = (try? Data(contentsOf: folder.appending(path: name))) ?? Data()
-      #expect(left.range(of: Data("customer".utf8)) == nil, "\(name) still holds an entry")
-    }
+    #expect(onDisk("customer").isEmpty)
+  }
+
+  /// The files that still hold these letters.
+  func onDisk(_ letters: String) -> [String] {
+    let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
+    return files.filter { (try? Data(contentsOf: $0))?.range(of: Data(letters.utf8)) != nil }.map(\.lastPathComponent)
+  }
+
+  enum Late: CaseIterable { case fails, succeeds, unclear, never, offline }
+  /// The person takes everything away while a send is under way. Whatever its answer is, nothing of the customer comes back.
+  @Test(arguments: Late.allCases, [true, false]) func a_wipe_while_a_send_is_under_way_leaves_nothing(_ late: Late, _ everything: Bool) async throws {
+    let storage = try Storage(file), line = try open(storage: storage), gate = Gate()
+    var body = job().job
+    guard case .add(var entry) = body.ask else { return }
+    entry.values = ["name": "PRIVATE NAME"]
+    body.ask = .add(entry)
+    let one = try CloudJob(body)
+    calls.sends = [{ job in
+      await gate.wait()
+      switch late {
+      case .fails: throw ServerError(status: 400, code: "23505")
+      case .succeeds: return Self.yes(job.job.id)
+      case .unclear: throw Unclear.answer("cut")
+      case .never: throw Unclear.noSuchJob
+      case .offline: throw ServerError(status: 0)
+      }
+    }]
+    try await line.enqueue(one)
+    #expect(!onDisk("PRIVATE NAME").isEmpty) // the control: before the wipe it is there
+    let send = Task { await line.setOnline(true) }
+    await until { calls.sent.count == 1 }
+    let waiting = try #require(try await storage.first(shop: shopId))
+    if everything { try await storage.forgetEverything(life: 1) } else { try await storage.forget(shop: shopId) }
+    gate.release()
+    await send.value
+    // The same answers from a send in the background, which does not go through the loop above.
+    for outcome in [Outcome.failed("23505"), .answer(Self.yes(one.job.id)), .pendingRead, .sendAgain, .retry(ServerError(status: 0))] { try await line.settle(waiting, outcome) }
+    #expect(try await line.failed().isEmpty)
+    #expect(try await line.count() == 0)
+    #expect(onDisk("PRIVATE NAME").isEmpty)
+  }
+  @Test func a_slow_write_from_before_the_wipe_brings_nothing_back() async throws {
+    let storage = try Storage(file)
+    let entry = Entry(id: newNumber(), formId: "f", formVersion: 1, values: ["name": "PRIVATE NAME"], send: [:], at: Date())
+    try await storage.keep(entry, life: 0)
+    try await storage.forgetEverything(life: 1)
+    await #expect(throws: Misuse.closed) { try await storage.keep(entry, life: 0) }
+    await #expect(throws: Misuse.closed) { try await storage.remember(entry, life: 0) }
+    await #expect(throws: Misuse.closed) { try await storage.enqueue(job(), life: 0) }
+    try await storage.update(entry)
+    #expect(onDisk("PRIVATE NAME").isEmpty)
+    try await storage.keep(entry, life: 1)
+    #expect(try await storage.mine() == [entry])
   }
   @Test func only_the_last_entries_stay_but_never_lose_an_unsent_one() async throws {
     let storage = try Storage(nil)
     func entry(_ n: Int) -> Entry { Entry(id: "e\(n)", formId: "f", formVersion: 1, values: [:], send: [:], at: Date(timeIntervalSince1970: Double(n))) }
-    try await storage.keep(entry(0))
-    for n in 1...60 { try await storage.remember(entry(n)) }
+    try await storage.keep(entry(0), life: 0)
+    for n in 1...60 { try await storage.remember(entry(n), life: 0) }
     let mine = try await storage.mine()
     #expect(mine.count == 41 && mine.first?.id == "e60" && mine.last?.id == "e0")
   }

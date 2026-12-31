@@ -47,6 +47,11 @@ public actor Storage {
   private var db: OpaquePointer { handle.db }
   private static let keep = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
   private static let lastEntries = 40
+  /// Goes up with every "delete everything". A write that puts something new on the disk says in which life it began,
+  /// so a slow one cannot bring back what the person took away.
+  private var life = 0
+  /// Shops that this phone left. Nothing more goes into their line.
+  private var left: Set<String> = []
 
   /// nil = only in memory, for tests and previews.
   public init(_ file: URL?) throws {
@@ -67,6 +72,7 @@ public actor Storage {
       PRAGMA journal_mode = WAL;
       PRAGMA synchronous = FULL;
       PRAGMA fullfsync = ON;
+      PRAGMA secure_delete = ON;
       CREATE TABLE IF NOT EXISTS line (place INTEGER PRIMARY KEY AUTOINCREMENT, shop TEXT NOT NULL, body BLOB NOT NULL, checking INTEGER NOT NULL DEFAULT 0);
       CREATE TABLE IF NOT EXISTS ids (shop TEXT NOT NULL, id TEXT NOT NULL, digest BLOB NOT NULL, PRIMARY KEY (shop, id)) WITHOUT ROWID;
       CREATE TABLE IF NOT EXISTS failed (place INTEGER PRIMARY KEY, shop TEXT NOT NULL, id TEXT, body BLOB NOT NULL, reason TEXT NOT NULL);
@@ -85,9 +91,10 @@ public actor Storage {
   // MARK: The line
 
   /// Puts a job at the end of the line. The same number with the same body is the same job. With another body it is an error, also after it was sent.
-  public func enqueue(_ job: CloudJob) throws {
+  public func enqueue(_ job: CloudJob, life: Int) throws {
     let body = try Contract.write(job), digest = Data(SHA256.hash(data: body))
     let (shop, id) = (job.job.shopId, job.job.id)
+    guard life == self.life, !left.contains(shop) else { throw Misuse.closed }
     try inOneStep {
       if let known = try rows("SELECT digest FROM ids WHERE shop = ? AND id = ?", [.text(shop), .text(id)]).first {
         guard known.data(0) == digest else { throw Misuse.sameNumberOtherBody }
@@ -104,9 +111,10 @@ public actor Storage {
   public func count(shop: String) throws -> Int { Int(try rows("SELECT count(*) FROM line WHERE shop = ?", [.text(shop)])[0].int(0)) }
   public func mark(_ place: Int64, checking: Bool) throws { try run("UPDATE line SET checking = ? WHERE place = ?", [.int(checking ? 1 : 0), .int(place)]) }
   public func finish(_ place: Int64) throws { try run("DELETE FROM line WHERE place = ?", [.int(place)]) }
-  public func fail(_ place: Int64, shop: String, id: String?, body: Data, reason: String) throws {
+  /// Copies the job from the line in the same step. When the line was wiped or the job is settled there is nothing to copy, and nothing is written.
+  public func fail(_ place: Int64, id: String?, reason: String) throws {
     try inOneStep {
-      try run("INSERT OR REPLACE INTO failed VALUES (?, ?, ?, ?, ?)", [.int(place), .text(shop), id.map(Value.text) ?? .null, .data(body), .text(reason)])
+      try run("INSERT OR REPLACE INTO failed SELECT place, shop, ?, body, ? FROM line WHERE place = ?", [id.map(Value.text) ?? .null, .text(reason), .int(place)])
       try run("DELETE FROM line WHERE place = ?", [.int(place)])
     }
   }
@@ -121,7 +129,8 @@ public actor Storage {
   /// Entries that no shop has yet, the oldest first.
   public func unsent() throws -> [Entry] { try rows("SELECT entry FROM unsent ORDER BY place", []).compactMap { try? Self.entry($0.data(0)) } }
   /// Kept on this phone before anything goes out, in both lists in one step.
-  public func keep(_ entry: Entry) throws {
+  public func keep(_ entry: Entry, life: Int) throws {
+    guard life == self.life else { throw Misuse.closed }
     try inOneStep {
       try run("INSERT INTO unsent (id, entry) VALUES (?, ?) ON CONFLICT (id) DO NOTHING", [.text(entry.id), .data(try JSONEncoder().encode(entry))])
       try write(entry)
@@ -129,16 +138,31 @@ public actor Storage {
   }
   /// This phone's last entries, the newest first.
   public func mine() throws -> [Entry] { try rows("SELECT entry FROM mine ORDER BY at DESC", []).compactMap { try? Self.entry($0.data(0)) } }
-  public func remember(_ entry: Entry) throws { try inOneStep { try write(entry) } }
+  public func remember(_ entry: Entry, life: Int) throws {
+    guard life == self.life else { throw Misuse.closed }
+    try inOneStep { try write(entry) }
+  }
+  /// Changes an entry that is still here. One that was taken away stays away.
+  public func update(_ entry: Entry) throws { try run("UPDATE mine SET entry = ? WHERE id = ?", [.data(try JSONEncoder().encode(entry)), .text(entry.id)]) }
   private func write(_ entry: Entry) throws {
     try run("INSERT INTO mine VALUES (?, ?, ?) ON CONFLICT (id) DO UPDATE SET entry = excluded.entry", [.text(entry.id), .real(entry.at.timeIntervalSince1970), .data(try JSONEncoder().encode(entry))])
     try run("DELETE FROM mine WHERE id NOT IN (SELECT id FROM mine ORDER BY at DESC LIMIT ?) AND id NOT IN (SELECT id FROM unsent)", [.int(Int64(Self.lastEntries))])
   }
   private static func entry(_ data: Data) throws -> Entry { try JSONDecoder().decode(Entry.self, from: data) }
 
-  /// Everything on this phone is gone after this, also from the free pages of the file.
-  public func forgetEverything() throws {
-    for table in ["line", "ids", "failed", "unsent", "mine"] { try run("DELETE FROM \(table)", []) }
+  /// Takes the line of one shop off this phone, for good. What is still under way for it writes nothing more.
+  public func forget(shop: String) throws {
+    left.insert(shop)
+    try inOneStep { for table in ["line", "ids", "failed"] { try run("DELETE FROM \(table) WHERE shop = ?", [.text(shop)]) } }
+    _ = try rows("PRAGMA wal_checkpoint(TRUNCATE)", [])
+  }
+  /// The phone goes into a shop again, for example by the same invitation.
+  public func enter(shop: String) { left.remove(shop) }
+
+  /// Everything on this phone is gone after this, also from the free pages of the file. `life` is the number of the life that begins now.
+  public func forgetEverything(life: Int) throws {
+    self.life = life
+    try inOneStep { for table in ["line", "ids", "failed", "unsent", "mine"] { try run("DELETE FROM \(table)", []) } }
     try run("VACUUM", [])
     _ = try rows("PRAGMA wal_checkpoint(TRUNCATE)", [])
   }

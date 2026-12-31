@@ -40,13 +40,15 @@ public enum Outcome: Sendable {
   public let shopId: String
   private let storage: Storage, send: Send, read: Read, later: Later
   private let onChange: (Int, JobInSnapshot?) -> Void, onError: (any Error) -> Void
+  private let life: Int
   private var online: Bool, closed = false, more = false
   private var failures = 0
   private var cancel: Cancel?
   private var running: Task<Void, Never>?
 
-  public init(_ storage: Storage, shopId: String, online: Bool = true, later: @escaping Later = Clock.real.later, send: @escaping Send, read: @escaping Read,
+  public init(_ storage: Storage, shopId: String, life: Int = 0, online: Bool = true, later: @escaping Later = Clock.real.later, send: @escaping Send, read: @escaping Read,
               onChange: @escaping (Int, JobInSnapshot?) -> Void = { _, _ in }, onError: @escaping (any Error) -> Void = { _ in }) {
+    self.life = life
     (self.storage, self.shopId, self.online, self.later, self.send, self.read, self.onChange, self.onError) = (storage, shopId, online, later, send, read, onChange, onError)
     if online { Task { await drain() } }
   }
@@ -58,7 +60,7 @@ public enum Outcome: Sendable {
     try job.check()
     guard !closed else { throw Misuse.closed }
     guard job.job.shopId == shopId else { throw Misuse.wrongShop }
-    try await storage.enqueue(job)
+    try await storage.enqueue(job, life: life)
     if !closed { onChange(try await count(), nil) }
     await drain()
   }
@@ -147,7 +149,7 @@ public enum Outcome: Sendable {
       return true
     case .failed(let reason):
       let id = (try? Contract.read(CloudJob.self, from: waiting.body))?.job.id
-      try await storage.fail(waiting.place, shop: shopId, id: id, body: waiting.body, reason: reason)
+      try await storage.fail(waiting.place, id: id, reason: reason)
       failures = 0
       if !closed { onChange(try await count(), nil) }
     case .answer(let answer):
