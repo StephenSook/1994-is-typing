@@ -67,6 +67,7 @@ export function live(options: Options) {
       badMessages++;
       return;
     }
+    const requested = page.needFullScreen && page.seq !== 0;
     const next = receive(page, event, clock.now());
     if (next === page) return;
     update(next);
@@ -74,7 +75,7 @@ export function live(options: Options) {
     // The first message on every new connection is a snapshot. There is no request for one.
     if (next.needSnapshot) return retry();
     if (event.t === 'snapshot') failures = 0;
-    if (next.needFullScreen) {
+    if (next.needFullScreen && !requested) {
       try {
         current.send(JSON.stringify(ClientMessage.parse({ t: 'need_full_screen' })));
       } catch {
@@ -94,12 +95,18 @@ export function live(options: Options) {
       if (closed) return;
       if (answer.source === 'practice') return;
       if (answer.source !== 'aws') return schedule(answer.retryAfterSeconds * 1000);
-      const remaining = Date.parse(answer.endsAt) - clock.now();
+      const endsAt = Date.parse(answer.endsAt);
+      const remaining = endsAt - clock.now();
       if (remaining <= 0) return retry();
       // Keep the token out of URLs. The machine lane can supply its negotiated handshake.
       const current = options.connect?.(Socket, answer) ?? new Socket(answer.url, answer.token);
       socket = current;
-      current.onmessage = e => { if (socket === current) message(current, e.data); };
+      current.onmessage = e => {
+        if (socket !== current) return;
+        // A sleeping phone may receive buffered messages before the renewal timer runs.
+        if (clock.now() >= endsAt) return retry();
+        message(current, e.data);
+      };
       current.onclose = current.onerror = () => { if (socket === current) retry(); };
       schedule(remaining - Math.min(30000, remaining / 2));
     } catch (error) {

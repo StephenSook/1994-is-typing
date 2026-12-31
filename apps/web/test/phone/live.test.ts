@@ -27,8 +27,9 @@ function setup(...answers: unknown[]) {
   };
   const door = vi.fn(async () => DoorAnswer.parse(answers.shift() ?? aws));
   const onSource = vi.fn();
-  const client = live({ shopId: add.shopId, door, Socket, clock: { now: () => end - 90000, later }, onSource });
-  return { client, sockets, timers, door, onSource };
+  const now = vi.fn(() => end - 90000);
+  const client = live({ shopId: add.shopId, door, Socket, clock: { now, later }, onSource });
+  return { client, sockets, timers, door, onSource, now };
 }
 
 it('validates every message and requests a full screen for a missing frame', async () => {
@@ -45,6 +46,20 @@ it('validates every message and requests a full screen for a missing frame', asy
   expect(client.page.jobs.get(add.id)?.state).toBe('waiting');
   socket.message({ ...event('screen-part', 'screen'), seq: 2 });
   expect(socket.send).toHaveBeenCalledWith(JSON.stringify({ t: 'need_full_screen' }));
+  socket.message({ ...event('box-started', 'box'), seq: 3 });
+  expect(socket.send).toHaveBeenCalledOnce();
+  client.close();
+});
+it('rejects a queued success if the phone slept past renewal', async () => {
+  const { client, sockets, now } = setup();
+  await client.ready;
+  const socket = sockets[0]!;
+  socket.message(snapshot);
+  now.mockReturnValue(end + 1);
+  socket.message({ ...event('job-saved', 'job'), seq: 2 });
+  expect(client.page.needSnapshot).toBe(true);
+  expect(client.page.jobs.get(add.id)?.state).toBe('waiting');
+  expect(socket.close).toHaveBeenCalledOnce();
   client.close();
 });
 it('waits for starting and wait, then offers practice without a cloud socket', async () => {
