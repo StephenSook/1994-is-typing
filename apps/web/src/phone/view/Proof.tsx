@@ -1,11 +1,11 @@
-import type { Field, ReceiptView } from '@1994/contract';
+import type { Field, ReceiptView, Vals } from '@1994/contract';
 import { useId, useState } from 'react';
 import { useWords } from '../../words/use';
 import { boxesRight, foundRight, fourChecks, shownRight } from './checks';
 import { Cross, Tick } from './marks';
 
-/** What stands behind Saved: the checks, and each box three times. Closed until somebody wants to know. */
-export function Proof({ receipt, fields }: { receipt: ReceiptView; fields: readonly Field[] }) {
+/** What stands behind Saved: the checks, and each box three times. Closed until somebody wants to know. `sent` = what this phone sent. The machine fills other boxes by itself. */
+export function Proof({ receipt, fields, sent }: { receipt: ReceiptView; fields: readonly Field[]; sent: Vals }) {
   const { t } = useWords();
   const [open, setOpen] = useState(false);
   const id = useId();
@@ -28,7 +28,7 @@ export function Proof({ receipt, fields }: { receipt: ReceiptView; fields: reado
                 <li key={f.key}>
                   <strong>{fields.find((x) => x.key === f.key)?.label ?? f.key}</strong>
                   <dl>
-                    <div><dt>{t('sent')}</dt><dd><bdi>{f.asked}</bdi></dd></div>
+                    {sent[f.key] !== undefined && <div><dt>{t('sent')}</dt><dd><bdi>{f.asked}</bdi></dd></div>}
                     <div data-ok={f.notSeenOnScreen || shownRight(f, fields)}><dt>{t('shown')}</dt><dd><bdi>{f.shown}</bdi></dd></div>
                     <div data-ok={foundRight(f)}><dt>{t('found')}</dt><dd><bdi>{f.found}</bdi></dd></div>
                   </dl>
