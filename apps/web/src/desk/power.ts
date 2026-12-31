@@ -19,7 +19,14 @@ export function entryFor(when: When, { page }: Pick<Now, 'page'>): string | unde
 }
 
 export interface SeenBox { key: string; text: string; whole: boolean }
-export interface Seen { job?: Pick<JobInSnapshot, 'id' | 'state' | 'stateVersion'>; boxes: readonly SeenBox[]; bytes?: FileBytes; table?: string }
+export interface Seen {
+  job?: Pick<JobInSnapshot, 'id' | 'state' | 'stateVersion'>;
+  boxes: readonly SeenBox[];
+  bytes?: FileBytes;
+  table?: string;
+  /** The bytes that stood on the page when this entry was first looked at. They belong to the entry before it. */
+  others?: FileBytes;
+}
 export interface Book { rev: number; rows?: number }
 
 /**
@@ -53,10 +60,11 @@ export function look(before: Seen, { page }: Now, form: Form): Seen {
   const job = [...page.jobs.values()].find((j) => j.state === 'typing' || j.state === 'checking');
   const { screen } = page;
   // An answer without a picture is all that a role with hidden boxes gets. It has neither letters nor bytes.
-  const more = { bytes: page.bytes, table: screen?.table };
-  if (!job) return { boxes: [], ...more };
-  const had = before.job?.id === job.id ? before.boxes : [];
-  const here = { job: { id: job.id, state: job.state, stateVersion: job.stateVersion }, ...more };
+  if (!job) return { boxes: [] };
+  const same = before.job?.id === job.id;
+  const had = same ? before.boxes : [];
+  const others = same ? before.others : page.bytes;
+  const here = { job: { id: job.id, state: job.state, stateVersion: job.stateVersion }, others, bytes: page.bytes === others ? undefined : page.bytes, table: screen?.table };
   // After the save key the old program shows other screens, and the same cells hold other words.
   if (!screen || job.state !== 'typing') return { ...here, boxes: had };
   const phases = page.boxes.get(job.id);
@@ -69,7 +77,7 @@ export function look(before: Seen, { page }: Now, form: Form): Seen {
   return { ...here, boxes };
 }
 
-/** From "checking" to "saved" the database counts one step, and one more when another machine takes the finished copy over. Typing again takes three. */
+/** The database counts every change of an entry. Typed again it takes three to "saved": typing, checking, saved. With fewer the finished copy was used. */
 const NOT_TYPED_AGAIN = 2;
 
 /** One step on, with everything that the page knows now. The same object comes back when nothing changed. */

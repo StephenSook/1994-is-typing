@@ -75,6 +75,12 @@ describe('last_seen_before_the_power_stopped', () => {
     const story = run({ ...at('box-postcode', [['name', 'matched']]), cut: 'asked' }, shot('stopped', busy('typing', 2), { ...off, screen: undefined }));
     expect(story.seen.boxes[0]!.text).toMatch(/^SAMPLE/);
   });
+  it('bytes of the entry before are never shown for this one', () => {
+    const [old, own] = [{ file: 'A.DBF', at: 1, hex: '41' }, { file: 'A.DBF', at: 2, hex: '42' }];
+    const typing = look({ boxes: [] }, shot('asked', busy('typing', 2), { bytes: old }), form);
+    expect(typing.bytes).toBeUndefined();
+    expect(look(typing, shot('asked', busy('checking', 3), { bytes: own }), form).bytes).toBe(own);
+  });
   it('a hidden box is not kept', () => {
     const secret = { ...form, fields: form.fields.map((f) => ({ ...f, hiddenFor: f.key === 'name' ? ['guest' as const] : [] })) };
     expect(look({ boxes: [] }, at('box-postcode', [['name', 'matched'], ['postcode', 'matched']]), secret).boxes.map((b) => b.key)).toEqual(['postcode']);
