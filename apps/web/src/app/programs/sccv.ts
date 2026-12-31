@@ -37,5 +37,5 @@ export const customer: Form = {
   ],
 };
 
-/** The year stands in the program's own files, which are dated May 1994. */
-export const sccv = { id: 'sccv', name: 'SCCV', year: 1994, yearProof: 'SCCV.EXE, May 1994' } as const;
+/** The year is the one its makers give. The program's own files name none, so nothing here says that they do. */
+export const sccv = { id: 'sccv', name: 'SCCV', country: 'BR', year: 1994, yearProof: 'README.md of its repo: "originalmente em CA-Clipper Summer \'87 / DOS (1994)"' } as const;

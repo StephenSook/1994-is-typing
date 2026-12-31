@@ -3,7 +3,7 @@ import type { Form, ProgramManifest } from '@1994/contract';
 import type { Key } from '../../words';
 import type { Translate } from '../../words/format';
 
-export type ProgramNamed = Pick<ProgramManifest, 'id' | 'name' | 'year' | 'yearProof'>;
+export type ProgramNamed = Pick<ProgramManifest, 'id' | 'name' | 'country' | 'year' | 'yearProof'>;
 
 /** Common boxes have a word in every language. A box that is not in this list keeps the label that was learned with it. */
 const FIELDS: Readonly<Record<string, Key>> = {
