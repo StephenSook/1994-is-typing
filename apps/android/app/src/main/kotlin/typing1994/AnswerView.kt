@@ -1,6 +1,8 @@
 // The foot of the phone after Save. One fact, one next step.
 package typing1994
 
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.BatteryManager
@@ -25,6 +27,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -282,13 +285,21 @@ private fun Slips(ahead: Int) {
 private fun Battery() {
     val context = LocalContext.current
     val words = LocalWords.current
-    val level = remember {
-        context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))?.let { i ->
-            val (is_, of) = i.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) to i.getIntExtra(BatteryManager.EXTRA_SCALE, -1)
-            if (is_ < 0 || of <= 0 || i.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0) null else is_ * 100 / of
-        }
+    var level by remember { mutableStateOf<Int?>(null) }
+    // An entry can wait for hours with this answer open, so the phone is listened to for as long as it is.
+    DisposableEffect(context) {
+        val news = object : BroadcastReceiver() { override fun onReceive(context: Context, said: Intent) { level = unplugged(said) } }
+        // The last word of the phone comes back at once.
+        level = context.registerReceiver(news, IntentFilter(Intent.ACTION_BATTERY_CHANGED))?.let(::unplugged)
+        onDispose { context.unregisterReceiver(news) }
     }
-    if (level != null && level <= 15) Say(words.t(R.string.battery, level), Type.label, colour = LocalLook.current.warn)
+    level?.takeIf { it <= 15 }?.let { Say(words.t(R.string.battery, it), Type.label, colour = LocalLook.current.warn) }
+}
+
+/** How full the phone is, or null while it is charging. */
+private fun unplugged(said: Intent): Int? {
+    val (level, of) = said.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) to said.getIntExtra(BatteryManager.EXTRA_SCALE, -1)
+    return if (level < 0 || of <= 0 || said.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0) null else level * 100 / of
 }
 
 // ---------- the one line above Save ----------

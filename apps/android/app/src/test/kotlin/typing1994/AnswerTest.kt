@@ -1,0 +1,73 @@
+package typing1994
+
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.os.BatteryManager
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextReplacement
+import androidx.test.core.app.ApplicationProvider
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import typing1994.logic.Say
+
+/** What stands under an entry: how full the phone is while it waits, and what is behind Saved. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [29, 36], qualifiers = "en-w412dp-h915dp-420dpi")
+class AnswerTest {
+    @get:Rule(order = 0) val shop = TestShop()
+    @get:Rule(order = 1) val rule = createAndroidComposeRule<MainActivity>()
+
+    private val parts get() = shop.parts
+    private fun word(id: Int, vararg with: Any) = rule.activity.getString(id, *with)
+    private fun save() {
+        for ((key, text) in listOf("name" to "Maria", "postcode" to "13010-000", "state" to "sp")) rule.onNode(hasSetTextAction() and hasAnyAncestor(hasTestTag("box-$key"))).performScrollTo().performTextReplacement(text)
+        rule.onNodeWithText(word(R.string.buttonSave)).performClick()
+    }
+    private fun says(what: Say) = rule.until("$what") { parts.phone.shown?.let { Words(rule.activity).told(parts.line.news.value, it, parts.program).say } == what }
+
+    /** The phone tells every app about its battery, and keeps the last word for whoever asks later. */
+    @Suppress("DEPRECATION") // Only the system sends this one. A test has no other way.
+    private fun battery(level: Int, plugged: Boolean = false) {
+        ApplicationProvider.getApplicationContext<Context>().sendStickyBroadcast(
+            Intent(Intent.ACTION_BATTERY_CHANGED).putExtra(BatteryManager.EXTRA_LEVEL, level).putExtra(BatteryManager.EXTRA_SCALE, 100).putExtra(BatteryManager.EXTRA_PLUGGED, if (plugged) BatteryManager.BATTERY_PLUGGED_USB else 0),
+        )
+        shadowOf(rule.activity.mainLooper).idle()
+        rule.waitForIdle()
+    }
+    private fun shown(level: Int) = rule.onAllNodesWithTextCount(word(R.string.battery, level))
+    private fun listeners(): List<BroadcastReceiver> = shadowOf(ApplicationProvider.getApplicationContext<TypingApp>()).registeredReceivers.filter { it.intentFilter.hasAction(Intent.ACTION_BATTERY_CHANGED) }.map { it.broadcastReceiver }
+
+    @Test fun `the battery line follows the battery while an entry waits`() {
+        battery(16)
+        shop.set("""{"net":"down"}""")
+        rule.runOnUiThread { parts.line.setOnline(false) }
+        val before = listeners()
+        save()
+        says(Say.WaitingOnPhone)
+        assertEquals("16 is not low", 0, shown(16))
+        battery(15)
+        assertEquals("it became low while the answer was open", 1, shown(15))
+        battery(9)
+        assertEquals("an old number", 0, shown(15))
+        assertEquals(1, shown(9))
+        battery(9, plugged = true)
+        assertEquals("it is charging now", 0, shown(9))
+        battery(9)
+        assertEquals(1, shown(9))
+        rule.runOnUiThread { parts.phone.another() }
+        rule.waitForIdle()
+        assertEquals("nobody listens when the answer is gone", before, listeners())
+    }
+}
