@@ -141,7 +141,7 @@
         {
           "id": "learn",
           "asked": "Does it work out a form that nobody mapped for it?",
-          "result": "Yes for our 4 programs, after repairs. In each one, 5 of 5 test records and 5 of 5 new ones were in the file, and the bad record did not get through. The first try failed in all 4.",
+          "result": "Yes for our 4 programs, after repairs. In each one, 5 of 5 test records and 5 of 5 new ones were in the file, and the box of the wrong value did not take its first letter. The first try failed in all 4.",
           "tries": "Two full runs of each program with the same code, 2 of 2 passed",
           "ran": "An emulator on one Mac",
           "when": {
@@ -153,7 +153,7 @@
             {
               "file": "docs/learner.md",
               "line": 14,
-              "text": "Each saved 5 of 5 test records, then 5 of 5 new ones, and the bad record was refused."
+              "text": "Each saved 5 of 5 test records, then 5 of 5 new ones, and the box of the wrong value did not take its first letter."
             },
             {
               "file": "docs/learner.md",

@@ -287,6 +287,16 @@ fn a_bad_record_needs_a_real_no() {
 }
 
 #[test]
+fn a_number_with_zeros_in_front_is_the_same_key() {
+    let alone = |line: &str, key: &str| finder::learn::saved::stands_alone(&line.chars().collect::<Vec<char>>(), key);
+    assert!(alone("NUMERO: 00023", "23") && alone("00023", "23"));
+    for line in ["NUMERO: 10023", "1.00023", "1,00023", "A0023", "000231", "0023.5"] {
+        assert!(!alone(line, "23"), "{line}");
+    }
+    assert!(!alone("00AB", "AB"), "only a number");
+}
+
+#[test]
 fn a_key_is_seen_only_when_it_stands_alone() {
     let on = |line: &str, key: &str| stands_alone(&line.chars().collect::<Vec<_>>(), key);
     for line in ["12", "No 12 Marlin", "(12)", "a 312 12", "Boat:12.", "12, 13"] {

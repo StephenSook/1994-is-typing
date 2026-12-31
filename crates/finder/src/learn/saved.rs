@@ -222,7 +222,7 @@ pub fn saved(map: &FormMap, before: &Files, after: &Files, asked: &Vals, reopene
     said
 }
 
-/// Does this key stand in the line by itself? 12 is no part of 312, of 12.50 or of 12A.
+/// Does this key stand in the line by itself? 12 is no part of 312, of 12.50 or of 12A. 00012 is the same number.
 pub fn stands_alone(line: &[char], key: &str) -> bool {
     let key: Vec<char> = key.chars().collect();
     let number = !key.is_empty() && key.iter().all(char::is_ascii_digit);
@@ -233,7 +233,9 @@ pub fn stands_alone(line: &[char], key: &str) -> bool {
     !key.is_empty()
         && line.windows(key.len()).enumerate().any(|(i, w)| {
             let end = i + key.len();
-            w == key && !part(i.checked_sub(1), i.checked_sub(2)) && !part(Some(end), Some(end + 1))
+            let zeros = if number { line[..i].iter().rev().take_while(|c| **c == '0').count() } else { 0 };
+            let first = i - zeros;
+            w == key && !part(first.checked_sub(1), first.checked_sub(2)) && !part(Some(end), Some(end + 1))
         })
 }
 

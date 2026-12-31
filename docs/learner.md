@@ -11,7 +11,7 @@ It writes `form.json`, `map.json`, `report.json` and `page.md`. When it cannot l
 
 ## How well it works
 
-- It wrote a tested form for our four programs. Each saved 5 of 5 test records, then 5 of 5 new ones, and the bad record was refused.
+- It wrote a tested form for our four programs. Each saved 5 of 5 test records, then 5 of 5 new ones, and the box of the wrong value did not take its first letter.
 - Its first try failed on every program. We repaired general faults while we looked at these same programs.
 - One more program was kept sealed until the learner ran. There it still fails: two boxes are not proven, so it writes no form.
 - So these results say little about a new program. On the first one that none of us had seen, it [failed 2 of 2 runs](results/blind.md). A person helps where it is stuck.
@@ -102,9 +102,9 @@ Each letter goes in only after the whole screen was compared with the one that t
 
 ### The small gap
 
-The emulator is held still while the screen is compared and the key goes into its keyboard buffer. Until the old program takes the key, the emulator runs only in short moments of about half a millisecond, with a held look between them. When the screen changes first, the key is taken back.
+The emulator is held still while the screen is compared and the key goes into its keyboard buffer. Until the old program takes the key, the emulator runs only in short moments, with a held look between them. We ask for half a millisecond. When the screen changes first, the key is taken back.
 
-One gap stays: within one such moment the program can draw something new and take the key. Each report holds the longest moment as `longestGapMs`, and [finder.json](results/finder.json) holds it for the last run of each program. We do not claim that the gap is closed.
+One gap stays: within one such moment the program can draw something new and take the key. On a busy computer a moment gets much longer than we ask for: the longest that we measured was 73 milliseconds. Each report holds its longest moment as `longestGapMs`, and [finder.json](results/finder.json) holds it for the last run of each program. We do not claim that the gap is closed.
 
 The buffer cannot tell a key that was read from one that the program threw away.
 
