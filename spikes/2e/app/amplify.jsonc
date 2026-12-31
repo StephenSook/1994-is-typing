@@ -1,0 +1,7 @@
+{
+  // The test app only. Never the real one, never production.
+  "name": "deploy-test-spike",
+  "deploy": { "output_directory": "site" },
+  "backend": {},
+  "env": { "preview": {}, "production": {} }
+}

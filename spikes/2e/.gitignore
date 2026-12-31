@@ -1,0 +1,7 @@
+# keys, passwords and answers of a run stay outside the repo
+.secrets/
+amplify.local.json
+.amplifygen3/
+*.env
+out/
+__pycache__/
