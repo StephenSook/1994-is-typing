@@ -298,7 +298,7 @@ def middle(job_id, n=20):
     return statistics.median(took)
 
 
-timing = (middle(JOB_B), middle("aaaaaaaa-0000-4000-8000-0000000000a9"), middle(none))
+timing = (middle(JOB_B), middle(mine["id"]), middle(none))
 
 # ---------- 50 new guest shops in a row ----------
 S = "50 new guest shops in a row"
@@ -310,6 +310,9 @@ say(S, "let in", answers.count(200))
 say(S, "told to wait", answers.count(429))
 fake = [{h: f"203.0.113.{n}"} for n in range(3) for h in ("X-Forwarded-For", "CloudFront-Viewer-Address", "Forwarded", "True-Client-IP", "X-Real-IP")]
 say(S, "let in with made-up address headers after that", sum(b.rpc("open_guest_shop", {}, h).status == 200 for h in fake))
+
+reset_openings()
+say(S, "let in when all 50 come at the same moment", list(cf.ThreadPoolExecutor(25).map(lambda _: b.rpc("open_guest_shop", {}).status, range(50))).count(200))
 
 say("functions", "end_guest_session own", guest.rpc("end_guest_session", {}).status, "guest")
 
@@ -343,7 +346,7 @@ for k in want:
         last = k[0]
         print(f"[{last}]")
     print(f"  {k[1]:68}{got.get(k, '?')}/{want[k]}{'*' if got.get(k) != want[k] else ''}")
-print(f"\nread_job, middle of 20 calls: own job {timing[0]:.0f} ms, number never used {timing[1]:.0f} ms, random number {timing[2]:.0f} ms")
+print(f"\nread_job, middle of 20 calls: own job {timing[0]:.0f} ms, job of another shop {timing[1]:.0f} ms, no such job {timing[2]:.0f} ms")
 print(f"50 calls to open_guest_shop took {t50:.1f} s. The whole run took {time.time() - start:.0f} s.")
 print(f"{len(got)} answers, {len(want)} expected, {len(wrong)} wrong, {len(missing)} not asked")
 sys.exit(1 if wrong or missing else 0)

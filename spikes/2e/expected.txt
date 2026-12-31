@@ -125,6 +125,7 @@ a search text of 5,000 letters                                  422
 let in                                                          12
 told to wait                                                    38
 let in with made-up address headers after that                  0
+let in when all 50 come at the same moment                      12
 
 [nothing was changed]
 the rows of shop A and shop B are the same after the table tests    yes
