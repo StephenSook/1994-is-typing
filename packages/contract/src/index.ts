@@ -391,8 +391,8 @@ export const LiveEvent = z.union([
   z.strictObject({ ...wire, t: z.literal('keyboard'), holder: z.literal('person'), mine: z.literal(true), jobId: Uuid, lease: Int.min(1), until: z.iso.datetime() }),
   z.strictObject({ ...wire, t: z.literal('line'), paused: z.boolean(), reason: z.string().optional() }),
 ]).superRefine((e, ctx) => {
-  const saved = e.t === 'snapshot' ? e.jobs : e.t === 'job' ? [e] : [];
-  if ('headRev' in e) for (const j of saved) if (j.receipt && j.receipt.rev > e.headRev) ctx.addIssue({ code: 'custom', message: 'a receipt from after the head', path: ['headRev'] });
+  const receipts = e.t === 'snapshot' ? e.jobs.map((j) => j.receipt) : e.t === 'job' && 'receipt' in e ? [e.receipt] : [];
+  if ('headRev' in e) for (const r of receipts) if (r && r.rev > e.headRev) ctx.addIssue({ code: 'custom', message: 'a receipt from after the head', path: ['headRev'] });
   if (e.t !== 'screen') return;
   // one letter and one colour byte for each cell
   const bytes = (b64: string) => (b64.length / 4) * 3 - (b64.endsWith('==') ? 2 : b64.endsWith('=') ? 1 : 0);

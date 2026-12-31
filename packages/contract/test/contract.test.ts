@@ -26,7 +26,7 @@ describe('bad examples', () => {
   it.each(bad)('$name is refused: $why', ({ schema, value }) => {
     const issues = SCHEMAS[schema].safeParse(value).error?.issues ?? [];
     expect(issues.length).toBeGreaterThan(0);
-    if (process.env.SHOW_BAD) console.log(issues.map((i) => `${i.path.join('.')}: ${i.message}`).join(' | '));
+    if (process.env.SHOW_BAD) console.warn(issues.map((i) => `${i.path.join('.')}: ${i.message}`).join(' | '));
   });
 });
 
