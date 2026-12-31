@@ -60,6 +60,14 @@ The result is private to the shop. It can hold words from the shop's book, and n
 
 A text that a person gave to type can be a password. The map holds a name for it, like `{start-1}`. The program that types must put the real text there. One letter stays in the map only when the menu shows that letter.
 
+For a real shop, never write such a text on the command line. Every program on the computer can read it there, and the shell keeps it. Write `ask` in its place:
+
+```
+./scripts/learn <program folder> --run "PROGRAM.EXE" --start ask Enter --menu Down Enter --out <private folder>
+```
+
+The learner then asks at the terminal, and nothing shows while you type. Or give `--texts <file>`, with one line for each text, like `start-1=the text`. The number is the place in the row of keys. The file must belong to you alone (`chmod 600`), or it is refused.
+
 ## Sharing
 
 ```

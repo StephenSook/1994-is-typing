@@ -2,10 +2,10 @@
 
 It needs no old program and no container: the two other sides are played by small stand-ins.
 """
-import concurrent.futures, json, pathlib, sys, tempfile, types, unittest
+import concurrent.futures, json, os, pathlib, pty, subprocess, sys, tempfile, types, unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-import learn, one
+import learn, one, texts
 
 SECRET = "hunter2x"
 
@@ -68,6 +68,60 @@ class Texts(unittest.TestCase):
     def test_a_missing_text_stops(self):
         with self.assertRaises(one.Stuck):
             copy([""], {}).go(["={start-1}"])
+
+    def file(self, text, mode=0o600):
+        t = tempfile.TemporaryDirectory()
+        self.addCleanup(t.cleanup)
+        f = pathlib.Path(t.name) / "texts"
+        f.write_text(text, "utf8")
+        f.chmod(mode)
+        return f
+
+    ROWS = dict(start=["Enter", "ask"], menu=["=3"], show=[])
+
+    def test_a_text_comes_from_a_file(self):
+        got = texts.fill(self.ROWS, self.file(f"start-2={SECRET}= \n"))
+        self.assertEqual(got, dict(start=["Enter", f"={SECRET}= "], menu=["=3"], show=[]))
+
+    def test_a_text_comes_from_the_terminal(self):
+        asked = []
+        got = texts.fill(self.ROWS, None, lambda name: asked.append(name) or SECRET)
+        self.assertEqual((got["start"], asked), (["Enter", f"={SECRET}"], ["start-2"]))
+
+    def test_a_bad_file_is_refused_and_no_text_is_said(self):
+        link = self.file("x").parent / "link"
+        link.symlink_to(self.file(f"start-2={SECRET}"))
+        for f in (self.file(f"start-2={SECRET}", 0o644), self.file(f"start-2={SECRET}", 0o620), link, self.file(SECRET), self.file("start-2="), self.file(f"start-2={SECRET}\nstart-2={SECRET}"),
+                  self.file(f"start-2={SECRET}\nmenu-1={SECRET}"), self.file(""), link.parent / "missing", link.parent):
+            with self.assertRaises(one.NotLearned) as e:
+                texts.fill(self.ROWS, f)
+            self.assertNotIn(SECRET, str(e.exception))
+
+    def test_the_terminal_shows_nothing_of_the_text(self):
+        """A real terminal, played by this test."""
+        run = "import sys; sys.path.insert(0, sys.argv[1]); import texts; print('LENGTH', len(texts.fill(dict(start=['ask']))['start'][0]))"
+        pid, tty = pty.fork()
+        if not pid:
+            os.execv(sys.executable, [sys.executable, "-B", "-c", run, str(pathlib.Path(texts.__file__).parent)])
+        seen = b""
+        while b"does not show" not in seen:
+            seen += os.read(tty, 1000)
+        os.write(tty, SECRET.encode() + b"\n")
+        try:
+            while part := os.read(tty, 1000):
+                seen += part
+        except OSError:  # Linux says it like this when the other side has ended
+            pass
+        os.waitpid(pid, 0)
+        os.close(tty)
+        self.assertIn(f"LENGTH {len(SECRET) + 1}".encode(), seen)
+        self.assertNotIn(SECRET.encode(), seen)
+
+    def test_without_a_terminal_and_a_file_it_stops(self):
+        run = "import sys; sys.path.insert(0, sys.argv[1]); import texts; texts.fill(dict(start=['ask']))"
+        p = subprocess.run([sys.executable, "-B", "-c", run, str(pathlib.Path(texts.__file__).parent)], input=SECRET, capture_output=True, text=True, start_new_session=True, timeout=20)
+        self.assertIn("start-1 is not given", p.stderr)
+        self.assertNotIn(SECRET, p.stdout + p.stderr)
 
     def learner(self, top, **keys):
         (top / "given").mkdir()

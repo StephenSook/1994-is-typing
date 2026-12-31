@@ -10,6 +10,7 @@ import argparse, collections, concurrent.futures, datetime, hashlib, json, os, p
 from fetch import fetch
 from follow import open_again, type_record
 from one import LAST_KEYS, REPO, Asked, Brain, Copy, Danger, Gone, NotLearned, Stuck, bare, cells, placeholders
+from texts import from_command
 from walk import Walk
 
 ANSWERS = {"map.json", "form.json", "corrections.json", "found.json", "manifest.json"}
@@ -722,9 +723,10 @@ def main():
     p.add_argument("--language", default="en")
     p.add_argument("--letters", type=int, default=437, help="the letter table, like 860")
     p.add_argument("--conf", nargs="*", default=[], help="settings of the emulator, like keyboard_layout='po 860'")
-    p.add_argument("--start", nargs="*", default=[], help="keys to the first menu. A name, or =text")
+    p.add_argument("--start", nargs="*", default=[], help="keys to the first menu. A name, or =text, or ask for a text that must not stand on the command line")
     p.add_argument("--menu", nargs="*", default=[], help="keys from there to the form")
     p.add_argument("--show", nargs="*", default=[], help="keys that show a saved record, when the learner asks for them")
+    p.add_argument("--texts", type=pathlib.Path, help="your own file with the texts for the keys called ask, one line for each: start-1=text. Without it the learner asks at the terminal")
     p.add_argument("--answer", nargs="*", default=[], help="the whole text of a question, as the report shows it, then = and the answer")
     p.add_argument("--layout", type=pathlib.Path, help="how the records of a file that is not dBase are laid out. The learner never makes this up")
     p.add_argument("--quiet", type=float, default=0.6, help="seconds a screen must stand still on the way to the form")
@@ -733,6 +735,7 @@ def main():
     p.add_argument("--out", type=pathlib.Path, required=True, help="the shop's own folder for the result. Never in the repo")
     p.add_argument("--work", type=pathlib.Path, help="where the copies go. Never into the repo")
     a = p.parse_args()
+    from_command(a)
     a.folder, a.out = a.folder.resolve(), a.out.resolve()
     os.umask(0o077)  # what is written here is for the shop alone: folders 0700, files 0600
     a.id = a.id or a.folder.name
