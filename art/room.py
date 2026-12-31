@@ -289,7 +289,7 @@ REST_PAPER = 1.15
 
 
 def stills(out, px, samples):
-    """The picture everybody sees first, and how much of its light comes from the old screen."""
+    """The picture everybody sees first, with the lamp on and off."""
     out.mkdir(parents=True, exist_ok=True)
     sc, info = build()
     for o in info["slips"]:
@@ -297,20 +297,11 @@ def stills(out, px, samples):
     trim_paper(info, REST_PAPER)
     made = lights(sc, info["lamp"])
     sc.render.dither_intensity = 1.0
-    ratio = []
     for lamp in ("on", "off"):
         if lamp == "off":
             dark(sc, made, info)
         shoot(sc, out / f"raw-{lamp}.png", px, samples)
         save(light_the_phone(pixels(out / f"raw-{lamp}.png")), out / f"still-{lamp}.png")
-        watts = made["screen"].data.energy
-        shoot(sc, out / f"a-{lamp}.png", 480, 128)
-        made["screen"].data.energy = 0
-        shoot(sc, out / f"b-{lamp}.png", 480, 128)
-        made["screen"].data.energy = watts
-        a, b = pixels(out / f"a-{lamp}.png")[..., :3], pixels(out / f"b-{lamp}.png")[..., :3]
-        ratio.append(np.clip((b + .012) / (a + .012), 0, 1))
-    save(np.concatenate(ratio, 0), out / "glow.png")          # upper half: lamp on. lower half: lamp off
 
 
 def live(out, size, samples):
@@ -352,7 +343,6 @@ def write_places(path):
         x0, y0, x1, y1 = min(p[0] for p in pts) - grow, min(p[1] for p in pts) - grow, max(p[0] for p in pts) + grow, max(p[1] for p in pts) + grow
         x0, y0, x1, y1 = max(0, x0), max(0, y0), min(view.W, x1), min(view.H, y1)
         return {"x": round(x0, 1), "y": round(y0, 1), "width": round(x1 - x0, 1), "height": round(y1 - y0, 1)}
-    k = things.CLOCK["d"] / view.F
     spots = {
         "cat": box(["cat"]), "clock": box(["clock"]), "lamp": box(["shade", "chain"]), "strip": box(["strip", "plug"]),
         "spike": box(["spike", "slip_6"]), "bell": box(["bellbase", "bell_dome", "bell_pin"]), "printer": box(["printer", "paper"]),
@@ -366,8 +356,10 @@ def write_places(path):
     s["width"], s["x"] = round(min(s["x"] + s["width"], view.W) - max(s["x"], left), 1), max(s["x"], left)
     extra = {
         "clockFace": {"x": things.CLOCK["px"], "y": things.CLOCK["py"], "radius": things.CLOCK["r"]},
-        "diskLabels": info["disks"], "restPaper": round(REST_PAPER / info["paper_length"], 4), "paperLength": round(info["paper_length"], 4),
-        "drawerOut": DRAWER_OUT, "catHead": [round(v, 4) for v in cat.HEAD],
+        "clockDistance": things.CLOCK["d"], "diskLabels": info["disks"], "diskDistance": things.RACK["d"], "diskStep": things.RACK["step"],
+        "lights": [box([n], 5) for n in ("led_monitor", "led_power", "led_keys", "led_printer", "rocker")], "restPaper": round(REST_PAPER / info["paper_length"], 4), "paperLength": round(info["paper_length"], 4), "paperWidth": round(things.PRINTER["x1"] - things.PRINTER["x0"] - 1.04, 4),
+        "spikeFoot": [round(things.px_x(things.SPIKE["px"], things.SPIKE["d"]), 4), round(things.SPIKE["d"] + view.EYE[1], 4)],
+        "drawerOut": DRAWER_OUT, "catHead": [round(v, 4) for v in cat.HEAD], "chainTop": [round(v, 4) for v in info["lamp"]["chain"]],
     }
     view.write_places(path, {**spots, **extra})
     here = pathlib.Path(__file__).resolve().parent.parent / "apps/web/src/look/room"
