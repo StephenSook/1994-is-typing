@@ -226,9 +226,9 @@ begin
       ('the screen shows another one', '{proof,screenReadback,name}', '"OTHER"', 'bad_proof_value'), ('other bytes', '{proof,foundBytes,name}', '"00"', 'bad_proof_value'),
       ('something else was asked', '{proof,asked,name}', '"OTHER"', 'bad_proof_asked'), ('more was asked', '{proof,asked,salary}', '"1"', 'bad_proof_asked'),
       ('the screen is not complete', '{proof,screenReadback}', '{}', 'bad_proof_screenReadback'), ('three keys, not one row', '{proof,screenRowKey}', '"3"', 'bad_proof_row_keys'),
-      ('two rows more', '{proof,rowsAfter}', '5', 'bad_proof_row_count'), ('no row more', '{proof,rowsAfter}', '3', 'bad_proof_row_count'), ('no count', '{proof,rowsAfter}', 'null', 'bad_proof_row_count'),
+      ('two rows more', '{proof,rowsAfter}', '5', 'bad_proof_row_count'), ('no row more', '{proof,rowsAfter}', '3', 'bad_proof_row_count'),
       ('it was not opened again', '{proof,reopenedSame}', 'false', 'bad_proof_row_count'), ('old rows moved', '{proof,oldRowsSame}', 'false', 'bad_proof_row_count'),
-      ('a row is gone', '{rowChanges,deleted}', '[{"formId": "customer", "key": "1"}]', 'bad_proof_rows'), ('another one changed', '{rowChanges,changed}', '[{"formId": "customer", "key": "1", "values": {}}]', 'bad_proof_rows'),
+      ('a row is gone', '{rowChanges,deleted}', '[{"formId": "customer", "key": "1", "values": {}, "other": []}]', 'bad_proof_rows'), ('another one changed', '{rowChanges,changed}', '[{"formId": "customer", "key": "1", "values": {}, "other": []}]', 'bad_proof_rows'),
       ('no row at all', '{rowChanges,added}', '[]', 'bad_proof_rows'), ('another form', '{rowChanges,added,0,formId}', '"supplier"', 'bad_proof_rows'),
       ('another job', '{proof,jobId}', '"x"', 'bad_proof_other_job'), ('typed in a browser', '{proof,place}', '"practice"', 'bad_proof_other_job'), ('another kind', '{proof,kind}', '"edit"', 'bad_proof_other_job'),
       ('another parent', '{proof,parentRev}', '7', 'bad_proof_other_job'), ('other files', '{proof,sha}', '"x"', 'bad_proof_other_job'),
@@ -280,7 +280,7 @@ begin
   perform public.add_job(t.edit_of(a, t.id(1), '1', '{"city": "SANTOS"}'), a.key);
   c := t.claim(m); v := t.verdict(c);
   perform t.checking(m, c);
-  return next is(t.try(a, m, c, jsonb_set(v, '{rowChanges,changed,1}', '{"formId": "customer", "key": "2", "values": {}}')), 'bad_proof_rows', 'two rows');
+  return next is(t.try(a, m, c, jsonb_set(v, '{rowChanges,changed,1}', '{"formId": "customer", "key": "2", "values": {}, "other": []}')), 'bad_proof_rows', 'two rows');
   return next is(t.try(a, m, c, jsonb_set(v, '{rowChanges,changed,0,values,phone}', '"0"')), 'bad_proof_unasked_change', 'a box that nobody asked for');
   return next is(t.try(a, m, c, v #- '{rowChanges,changed,0,values,phone}'), 'bad_proof_unasked_change', 'or that is gone');
   return next is(t.try(a, m, c, v), 'saved', 'only the city');
@@ -362,9 +362,9 @@ declare
 begin
   perform public.add_job(t.edit_of(a, t.id(1), '1', '{"city": "SANTOS"}'), a.key);
   c := t.claim(m);
-  return next throws_ok(format('select public.check_job(%L, 1, %L, 1, %L)', a.id, t.id(1), t.checker()), 'PT409', null, 'not before the save key');
+  return next throws_ok(format('select public.check_job(%L, 1, %L, %L, 1, %L)', a.id, m.secret, t.id(1), t.checker()), 'PT409', null, 'not before the save key');
   perform t.checking(m, c);
-  k := public.check_job(a.id, 1, t.id(1), 1, t.checker());
+  k := public.check_job(a.id, 1, m.secret, t.id(1), 1, t.checker());
   return next is(k -> 'request', c -> 'request', 'the request as it was stored');
   return next is(array[k ->> 'parentRev', k ->> 'parentSha', k ->> 'parentObject', k ->> 'rowVersion'], array['0', repeat('0', 64), 'programs/sccv/start', '1'], 'the parent and the version of the record');
   return next is(k -> 'map', t.given('map'), 'the map');

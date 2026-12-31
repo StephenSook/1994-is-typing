@@ -205,7 +205,8 @@ begin
   if public.preview_undo(target, t.head(a.id), a.key) is null then
     n := public.next_preview(m.shop, m.fence, m.secret);
     perform public.preview_made(m.shop, m.fence, m.secret, (n ->> 'previewId')::uuid, jsonb_build_object('sha', encode(private.hash_of(n ->> 'previewId'), 'hex'), 'object', 'side/copy',
-      'diff', jsonb_build_object('deleted', jsonb_build_array(jsonb_build_object('key', n -> 'key')))));
+      'diff', jsonb_build_object('deleted', jsonb_build_array(jsonb_build_object('file', 'CVBCLIEN.DBF', 'rowNumber', 4, 'key', n -> 'key', 'before', '{"NOMCLI": "RUI", "TELCLI": "999888777", "OWN": "7"}'::jsonb,
+        'after', null, 'beforeBytes', '{"NOMCLI": "525549", "TELCLI": "393939", "OWN": "37"}'::jsonb, 'afterBytes', null)))));
   end if;
   return public.preview_undo(target, t.head(a.id), a.key);
 end $$;

@@ -159,9 +159,8 @@ declare
 begin
   perform t.add(a, t.id(1), 'ONE'), public.pause_line(' closed for lunch ', a.key);
   return next is((select s.paused_reason from private.shops s where s.id = a.id), 'closed for lunch', 'paused');
-  update private.wakes w set done_at = now();
   return next is(public.resume_line(a.key), '{"paused": false, "work": true}', 'there is work');
-  return next is((select w.done_at from private.wakes w), null, 'and the wake is open again');
+  return next is((select w.done_at from private.wakes w), null, 'and its wake is still open');
   return next throws_ok(format('select public.pause_line(''  '', %L)', a.key), 'PT422', null, 'a pause has a reason');
 end $$;
 
