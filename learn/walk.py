@@ -99,7 +99,7 @@ class Walk:
             if what == "box" and tuple(now["here"]) == at:
                 self.broke.setdefault(at, set()).add((whose, value if whose == "ours" else how))
                 continue
-            spec = dict(at=at, label=label, guess=g, content=content, whose=whose, value=value, how=how, shown=shown,
+            spec = dict(at=at, label=label, guess=g, content=content, whose=whose, value=value, how=how, shown=shown, stays=what != "box" or bare(c.content(list(at))) == bare(value),
                         capitals=bool(value) and shown.strip() != value and shown.strip() == value.upper())
             return spec, what
         raise Stuck(f"the box at {at} takes nothing that we tried")

@@ -405,8 +405,7 @@ class Learner:
             else:
                 x["column"], x["proof"] = None, f"changed {by or 'nothing'}, and no column of these holds what was typed"
             used.add(x["column"])
-        other_shown = lambda x: bare(self.w.known[tuple(x["at"])]["shown"]) != bare(x["first"])
-        idle = [i for i, x in enumerate(self.boxes) if x["whose"] == "letter" and (not x["column"] or other_shown(x))]
+        idle = [i for i, x in enumerate(self.boxes) if x["whose"] == "letter" and not (x["column"] and self.w.known[tuple(x["at"])]["stays"])]
         if idle and len(idle) < len(self.boxes):
             # The box took one letter, only because it had to take something. The letter went nowhere, or the box shows other words
             # than were typed, so nobody could see again what was typed. Nobody types there.
@@ -441,27 +440,23 @@ class Learner:
         letters = "".join(bytes([b]).decode(f"cp{self.a.letters}", "ignore") for b in (*range(33, 127), *range(128, 176), *range(224, 255)))
         # Letters and digits before marks: on some keyboards ^ or ~ swallows the letter after it. Boxes that make capitals come last.
         proven, rest, self.proven = set(), sorted((x for x in letters if x.isprintable()), key=lambda x: not x.isalnum()), ""
-        places.sort(key=lambda x: x["capitals"])
-        for turn, size in enumerate((99, 99, 8, 3)):  # the ones that got lost go again in shorter pieces, so that one bad letter does not hide the others
+        places.sort(key=lambda x: (x["capitals"], -room(x)))
+        for turn, size in enumerate((99, 99, 8, 3)):
+            # One box in each copy gets them, and each turn it is another box: one that drops a letter must not hide the others.
             jobs, left = [], list(rest)
             while left and places and len(jobs) < 2 * AT_ONCE:
-                job, k = {}, (turn + len(jobs)) % len(places)
-                for x in places[k:] + places[:k]:  # a letter that one box refuses or changes meets another box the next time
-                    n = min(size, room(x))
-                    if left:
-                        job[x["key"]], left = "".join(left[:n]), left[n:]
-                jobs.append(job)
+                x = places[turn % len(places)]
+                n = min(size, room(x))
+                jobs.append({x["key"]: "".join(left[:n])})
+                left = left[n:]
             if not jobs:
                 break
-            before = len(proven)
             for job, g in zip(jobs, self.with_values([{**self.base, **job} for job in jobs])):
                 row = self.my_row(g)
                 for x in places:
                     typed, shown = job.get(x["key"], self.base[x["key"]]), g["shown"].get(tuple(x["at"]), "")
                     proven |= {a for a, b, c in zip(typed, row.get(x["column"], ""), shown) if a == b == c}
             rest = [x for x in rest if x not in proven]
-            if len(proven) == before and size == 8:
-                break
         self.proven = "".join(sorted(proven))
         self.say(f"letters that were typed, shown and stored: {len(self.proven)}")
 
