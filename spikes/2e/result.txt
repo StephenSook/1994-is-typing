@@ -1,0 +1,128 @@
+answer/expected. A star marks a wrong answer.
+
+[tables]
+                         owner_a    staff_a    owner_b    guest      visitor    ended
+shops read               1/1        1/1        0/0        401/401    401/401    401/401
+shops insert             403/403    403/403    403/403    401/401    401/401    401/401
+shops update             403/403    403/403    403/403    401/401    401/401    401/401
+shops delete             403/403    403/403    403/403    401/401    401/401    401/401
+members read             1/1        1/1        0/0        401/401    401/401    401/401
+members insert           403/403    403/403    403/403    401/401    401/401    401/401
+members update           403/403    403/403    403/403    401/401    401/401    401/401
+members delete           403/403    403/403    403/403    401/401    401/401    401/401
+guest_sessions read      403/403    403/403    403/403    401/401    401/401    401/401
+guest_sessions insert    403/403    403/403    403/403    401/401    401/401    401/401
+guest_sessions update    403/403    403/403    403/403    401/401    401/401    401/401
+guest_sessions delete    403/403    403/403    403/403    401/401    401/401    401/401
+jobs read                1/1        1/1        0/0        401/401    401/401    401/401
+jobs insert              403/403    403/403    403/403    401/401    401/401    401/401
+jobs update              403/403    403/403    403/403    401/401    401/401    401/401
+jobs delete              403/403    403/403    403/403    401/401    401/401    401/401
+records read             2/2        2/2        0/0        401/401    401/401    401/401
+records insert           403/403    403/403    403/403    401/401    401/401    401/401
+records update           403/403    403/403    403/403    401/401    401/401    401/401
+records delete           403/403    403/403    403/403    401/401    401/401    401/401
+record_private read      1/1        0/0        0/0        401/401    401/401    401/401
+record_private insert    403/403    403/403    403/403    401/401    401/401    401/401
+record_private update    403/403    403/403    403/403    401/401    401/401    401/401
+record_private delete    403/403    403/403    403/403    401/401    401/401    401/401
+
+[functions]
+                         owner_a    staff_a    owner_b    guest      visitor    ended      expired
+open_guest_shop own      200/200    200/200    200/200    200/200    200/200    200/200    200/200
+add_job own              200/200    200/200    200/200    200/200    -          404/404    404/404
+add_job other            404/404    404/404    404/404    404/404    401/401    404/404    404/404
+add_job_hidden own       200/200    422/422    200/200    200/200    -          404/404    404/404
+read_job own             200/200    200/200    200/200    200/200    -          404/404    404/404
+read_job other           404/404    404/404    404/404    404/404    401/401    404/404    404/404
+find_records own         200/200    200/200    200/200    200/200    -          404/404    404/404
+find_records other       404/404    404/404    404/404    404/404    401/401    404/404    404/404
+pause_line own           200/200    403/403    200/200    200/200    -          404/404    404/404
+pause_line other         404/404    404/404    404/404    404/404    401/401    404/404    404/404
+end_guest_session own    404/404    404/404    404/404    200/200    404/404    404/404    404/404
+claim_next own           403/403    403/403    403/403    403/403    403/403    403/403    403/403
+publish own              403/403    403/403    403/403    403/403    403/403    403/403    403/403
+reserve_machine own      403/403    403/403    403/403    401/401    401/401    401/401    401/401
+
+[guest without sign-in]
+  opens a shop, and the answer has the agreed shape                   yes/yes
+  sends a job and it waits                                            waiting/waiting
+  sends the same job again and gets the same job                      waiting/waiting
+  sends another entry with the same number                            409/409
+  the machine side types it and saves it                              saved/saved
+  reads it back as saved, with its receipt                            saved/saved
+  finds the record                                                    1/1
+[hidden field]
+  staff finds the records                                             2/2
+  staff sees the hidden field in any record                           no/no
+  staff finds a record by its hidden value                            0/0
+  the owner finds a record by its hidden value                        1/1
+  staff sees the hidden field in a receipt                            no/no
+  staff is told that something was taken out                          yes/yes
+  the owner sees the hidden field in the same receipt                 yes/yes
+  a hidden field and an unknown field get the same words              yes/yes
+  staff filters jobs on the hidden value                              403/403
+  staff joins records to the hidden table and gets a hidden value     no/no
+  staff keeps only records that have a hidden value                   0/0
+  staff keeps only records with this hidden value                     0/0
+  the owner asks the same two questions                               1 1/1 1
+[breaking in]
+  another shop's job and no job at all: same status, same body        yes/yes
+  another shop and no shop at all: same status, same body             yes/yes
+  one guest reads another guest's job                                 404/404
+  one guest searches another guest's shop                             404/404
+  a job number that shop A used is free in shop B                     200/200
+  owner_b reads records with no filter and gets only shop B           1/1
+  owner_b asks for an exact count of shop A                           0/0
+  owner_b asks for a count that is planned                            400/400
+  owner_b asks for a count that is estimated                          400/400
+  the public list of the API names a table                            no/no
+  the public list of the API names reserve_machine                    no/no
+  owner_b joins shops to records and gets a row of shop A             no/no
+  owner_b asks for the query plan                                     refused/refused
+  owner_b asks for the schema private                                 refused/refused
+  owner_b asks for the schema auth                                    refused/refused
+  owner_b upserts over a record of shop A                             403/403
+  owner_b makes himself a member of shop A                            403/403
+  owner_a reads the raw request of a job                              403/403
+  owner_a reads every column of jobs                                  403/403
+  no key at all                                                       401/401
+  the public key as a user token                                      401/401
+  a made-up token with no signature                                   401/401
+  owner_b's token changed to say owner_a                              401/401
+  the credential in the address (GET)                                 405/405
+  the hash in place of the credential                                 404/404
+  the credential in capital letters                                   404/404
+  an empty credential                                                 404/404
+  a credential with SQL in it                                         404/404
+  a credential of 10,000 letters                                      404/404
+  a credential of 1,000,000 letters                                   404/404
+  a body over 10 MiB                                                  413/413
+  the machine's own secret with the public key                        200/200
+  the right secret with an old fence                                  403/403
+  the right fence with a wrong secret                                 403/403
+  the guest credential in place of the machine secret                 403/403
+  a machine's own secret on another shop                              403/403
+  wrong secret, old fence, no machine, no such shop: same status, same bodyyes/yes
+  a machine publishes a job of another shop                           409/409
+  that answer is the same as for no such job                          yes/yes
+  a machine publishes a finished job a second time                    409/409
+  a signed-in owner calls with the right machine secret               403/403
+  SQL in the search text finds                                        0/0
+  % and _ in the search text find                                     0/0
+  the tables are still there after that                               yes/yes
+  an ended guest reads the job it could read before                   404/404
+  a search text of 5,000 letters                                      422/422
+[50 new guest shops in a row]
+  let in                                                              12/12
+  told to wait                                                        38/38
+  let in with made-up address headers after that                      0/0
+  let in when all 50 come at the same moment                          12/12
+[nothing was changed]
+  the rows of shop A and shop B are the same after the table tests    yes/yes
+  every job was made by a member of its own shop                      yes/yes
+  every pause was made by a member of its own shop                    yes/yes
+
+read_job, middle of 20 calls: own job 43 ms, job of another shop 34 ms, no such job 34 ms
+50 calls to open_guest_shop took 2.1 s. The whole run took 31 s.
+310 answers, 310 expected, 0 wrong, 0 not asked

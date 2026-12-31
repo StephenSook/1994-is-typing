@@ -1,11 +1,12 @@
 import { createClient } from '@aws-amplifygen3/backend-client-js';
 import {
   CloudJob, CONTRACT_VERSION, CutAnswer, CutRequest, CutStatus, DoorAnswer, DoorRequest,
-  GuestShop, JobInSnapshot, RecordRow, UndoPreview, WakeAnswer, WakeRequest, type JobKind,
+  GuestShop, RecordRow, UndoPreview, WakeAnswer, WakeRequest, type JobKind,
 } from '@1994/contract';
+import { cloudAnswer, UnclearAnswer } from './answer';
 
 type Rpc = (name: string, args: Record<string, unknown>) =>
-  PromiseLike<{ data: unknown; error: { code: string } | null }>;
+  PromiseLike<{ data: unknown; error: { code?: string } | null; status?: number }>;
 
 type Config = {
   gate: string;
@@ -29,8 +30,11 @@ export function backend(config: Config) {
   const gate = config.gate.replace(/\/$/, '');
   const wakes = new Map<string, Promise<WakeAnswer>>();
   const retries = new Map<string, ReturnType<typeof setTimeout>>();
+  let wakeGeneration = 0;
+  let opening = 0;
 
   function stopWakes() {
+    wakeGeneration++;
     for (const timer of retries.values()) clearTimeout(timer);
     retries.clear();
     wakes.clear();
@@ -52,8 +56,10 @@ export function backend(config: Config) {
       const guest = current().guestCredential;
       if (guest) args = { ...args, guest_credential: guest };
     }
-    const { data, error } = await rpc(name, args);
-    if (error) throw Object.assign(Error('Database request failed'), { code: error.code });
+    const { data, error, status } = await rpc(name, args);
+    // A truncated success body reaches us as an SDK error with the original HTTP status.
+    if (error && !error.code && status && status >= 200 && status < 300) throw new UnclearAnswer('Invalid database answer');
+    if (error) throw Object.assign(Error('Database request failed'), { code: error.code, status });
     return data;
   }
 
@@ -75,14 +81,22 @@ export function backend(config: Config) {
     const body = WakeRequest.parse({ ...who(), jobId });
     const pending = jobId && wakes.get(jobId);
     if (pending) return pending;
+    const generation = wakeGeneration;
+    if (jobId) {
+      clearTimeout(retries.get(jobId));
+      retries.delete(jobId);
+    }
     const sent = gateCall('/wake', body).then(async r => WakeAnswer.parse(await r.json())).catch(error => {
+      if (generation !== wakeGeneration) throw error;
       if (jobId && wakes.get(jobId) === sent) {
         wakes.delete(jobId);
         if (!error.status || error.status >= 500 || error.status === 429) {
-          retries.set(jobId, setTimeout(() => {
+          const timer = setTimeout(() => {
+            if (retries.get(jobId) !== timer || generation !== wakeGeneration) return;
             retries.delete(jobId);
             void sendWake(jobId, Math.min(60000, delay * 2)).catch(() => undefined);
-          }, delay));
+          }, delay);
+          retries.set(jobId, timer);
         }
       }
       config.onWakeError?.(error);
@@ -93,17 +107,19 @@ export function backend(config: Config) {
   }
 
   async function job(name: string, args: Record<string, unknown>, id: string, kind?: JobKind) {
-    const answer = JobInSnapshot.parse(await call(name, args));
-    if (answer.id !== id || (kind && answer.kind !== kind)) throw Error('Wrong job');
-    if (answer.receipt && (answer.receipt.jobId !== id || answer.receipt.kind !== answer.kind)) throw Error('Wrong receipt');
-    // A failed wake must not put an accepted job back on the phone.
-    if (kind && answer.state === 'waiting') void sendWake(id).catch(() => undefined);
+    const generation = wakeGeneration;
+    const answer = cloudAnswer(await call(name, args), id, kind);
+    // A failed wake must not put an accepted job back on the phone. A job whose first answer
+    // was lost is only seen here by reading it back, and it needs the machine just as much.
+    if (generation === wakeGeneration && answer.state === 'waiting') void sendWake(id).catch(() => undefined);
     return answer;
   }
 
   return {
     async openGuestShop() {
+      const attempt = ++opening;
       const guest = GuestShop.parse(await call('open_guest_shop', {}));
+      if (attempt !== opening) throw Error('Another shop was requested');
       stopWakes();
       session = { contract: CONTRACT_VERSION, shopId: guest.shopId, guestCredential: guest.guestCredential };
       return guest;
@@ -113,7 +129,8 @@ export function backend(config: Config) {
       if (value.shopId !== current().shopId) throw Error('Wrong shop');
       return job('add_job', { job: value }, value.id, value.kind);
     },
-    readJob(id: string) {
+    async readJob(id: string, shopId = current().shopId) {
+      if (shopId !== current().shopId) throw Error('Wrong shop');
       return job('read_job', { job_id: id }, id);
     },
     async findRecords(formId: string, query: string) {
@@ -122,9 +139,10 @@ export function backend(config: Config) {
       return rows;
     },
     async door() {
-      const response = await gateCall('/door', current());
+      const shop = current();
+      const response = await gateCall('/door', shop);
       const answer = DoorAnswer.parse(await response.json());
-      if (response.status !== DOOR_STATUS[answer.source] || (answer.source === 'practice' && !current().guestCredential)) throw Error('Unexpected door answer');
+      if (response.status !== DOOR_STATUS[answer.source] || (answer.source === 'practice' && !shop.guestCredential)) throw Error('Unexpected door answer');
       return answer;
     },
     wake: (jobId?: string) => sendWake(jobId),

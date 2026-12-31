@@ -71,3 +71,15 @@ The next ones come from the save model (`docs/spikes/2f.md`) and from the second
 16. A key is taken only from the connection whose session holds the lease. `mine: true` goes to that connection only.
 17. `publish` compares a restore's `sameAsRev` with the revision that was asked for, and accepts an undo only when its target is an `add`.
 18. A guest shop past its end time publishes nothing. Its open jobs end as `dropped`.
+19. `read_job` answers `null` for a number this shop does not have, also when another shop has it. The phone then sends the job again, which is safe because one number is one job.
+20. An ended sign-in answers 401. The jobs stay on the phone and wait. Every other refusal carries a code, and the phone keeps that job aside with the code, so one bad job never blocks the next.
+
+These come from the access test on the live Data API (`docs/spikes/2e.md`, 310 of 310 answers as expected).
+
+21. The guest credential travels as the function argument `guest_credential` in the body of a POST. Never in the address: AWS writes the whole address into its access log. The functions refuse GET.
+22. No role gets a grant on a real table. The page uses only functions. The one leak in the test came through a direct table read. `guest_sessions` lives in the schema `private`.
+23. The key of `jobs` is `(shop_id, id)`. "Not yours" and "not there" end in the same line of code and give the same 404.
+24. `claim_next`, `publish` and the other machine functions need the fence and the one-shop secret. The public key alone gets 403.
+25. The limit on new guest shops sits inside `open_guest_shop` and reads the address only from `cloudfront-viewer-address`. It also needs a total for everyone. The free plan has no firewall rules of its own.
+26. A search looks only in fields that the role may see. Otherwise the number of rows gives a hidden value away.
+27. AWS's own check at deploy does not warn about a policy that lets everyone in. Every real function needs its own test that was seen to fail once.

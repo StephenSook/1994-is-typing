@@ -55,6 +55,11 @@ pub(crate) fn hex(bytes: &[u8]) -> String {
 }
 
 pub(crate) fn row(number: u32, deleted: bool, key: &str, values: Vals, bytes: Vals) -> Row {
-    let name = values.get(key).cloned().unwrap_or_else(|| format!("hex:{}", bytes.get(key).map_or("", String::as_str)));
+    // Double the reserved prefix on literal text. Raw hex can never contain a second colon.
+    let name = match values.get(key) {
+        Some(text) if text.starts_with("hex:") => format!("hex:{text}"),
+        Some(text) => text.clone(),
+        None => format!("hex:{}", bytes.get(key).map_or("", String::as_str)),
+    };
     Row { number, deleted, key: name, values, bytes }
 }

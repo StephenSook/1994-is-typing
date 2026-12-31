@@ -1,0 +1,157 @@
+//! Compare a frozen save with the database request and independent copies.
+mod rows;
+mod typed;
+mod values;
+pub use values::{display, fits};
+
+use contract::{BookSource, Checked, Diff, Field, FormMap, Job, JobKind, Place, Proof, ReceiptDraft, Vals};
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+use std::collections::{BTreeMap, BTreeSet};
+
+pub type Files = BTreeMap<String, Vec<u8>>;
+
+/// Only draft comes from the runner. Version history and field visibility
+/// cannot be recovered from DOS bytes. Load them from the same parent revision.
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Input {
+    pub job: Job,
+    pub map: FormMap,
+    #[serde(default)]
+    pub fields: Vec<Field>,
+    pub parent_rev: u32,
+    pub parent_sha: String,
+    pub row_version: Option<u32>,
+    pub target_rev: Option<u32>,
+    pub draft: ReceiptDraft,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Answer {
+    pub kind: JobKind,
+    pub shop_id: String,
+    pub map_version: u32,
+    pub parent_sha: String,
+    pub sha: String,
+    pub table_sha: String,
+    pub unchanged: u32,
+    pub diff: Diff,
+    pub row_changes: rows::Changes,
+    pub receipt: ReceiptDraft,
+}
+
+#[derive(Debug, Serialize)]
+pub struct Reason {
+    pub code: &'static str,
+    pub about: String,
+    pub why: String,
+}
+
+fn reason(code: &'static str, about: &str, why: &str) -> Reason {
+    Reason { code, about: about.into(), why: why.into() }
+}
+
+fn digest<K: AsRef<[u8]>, V: AsRef<[u8]>>(pairs: impl Iterator<Item = (K, V)>) -> String {
+    let mut h = Sha256::new();
+    for (k, v) in pairs {
+        for part in [k.as_ref(), v.as_ref()] {
+            h.update((part.len() as u64).to_le_bytes());
+            h.update(part);
+        }
+    }
+    text::raw_hex(&h.finalize())
+}
+
+/// File names in BookSource are already in capitals. Reject aliases at intake.
+pub fn book_sha(files: &Files) -> String {
+    digest(files.iter())
+}
+
+/// Use only fields visible to every role, sorted by field key.
+pub fn seen_hash(public: &Vals) -> String {
+    digest(public.iter())
+}
+
+pub fn check(input: &Input, parent: &BookSource, new: &BookSource, target: Option<&Files>) -> Result<Answer, Vec<Reason>> {
+    verify(input, parent, new, target).map_err(|e| vec![e])
+}
+
+fn verify(i: &Input, parent: &BookSource, new: &BookSource, target: Option<&Files>) -> Result<Answer, Reason> {
+    let Input { job, map, draft, .. } = i;
+    if !job.problems().is_empty() || job.place() == Place::OldPc || job.id() != draft.job_id || job.place() != draft.place {
+        return Err(reason("request", "jobId", "invalid request or wrong job or place"));
+    }
+    if !map.problems().is_empty()
+        || parent.tables != new.tables
+        || parent.storage_table != new.storage_table
+        || new.storage_table != map.text.storage.table
+        || !new.tables.iter().any(|t| t.file == map.file && t.key_column == map.key_column)
+        || parent.files.keys().chain(new.files.keys()).any(|s| s.is_empty() || *s != s.to_uppercase())
+        || [&map.text.storage, &map.text.screen, &map.text.input]
+            .iter()
+            .any(|m| text::Table::by_name(&m.table).is_none_or(|t| t.sha_hex() != m.table_sha))
+    {
+        return Err(reason("map", &map.file, "check file names, layouts, key column and letter tables"));
+    }
+    let parent_sha = book_sha(&parent.files);
+    if i.parent_rev != draft.parent_rev || i.parent_sha != parent_sha {
+        return Err(reason("parent", "parentRev", "the revision or its files differ from the head"));
+    }
+    let sha = book_sha(&new.files);
+    let bulk = match (job, &draft.proof) {
+        (Job::Add { .. }, Proof::Add { .. }) | (Job::Edit { .. }, Proof::Edit { .. }) => false,
+        (Job::Desk { session_id, .. }, Proof::Desk { .. }) if !session_id.is_empty() => true,
+        (Job::Restore { expected_head, target_rev, .. }, Proof::Restore { same_as_rev }) => {
+            if *expected_head != i.parent_rev
+                || *target_rev > i.parent_rev
+                || target_rev != same_as_rev
+                || i.target_rev != Some(*target_rev)
+                || target != Some(&new.files)
+            {
+                return Err(reason("restore", "targetRev", "the head, chosen revision or its bytes differ"));
+            }
+            true
+        }
+        (Job::Import { expected_head, upload_sha, .. }, Proof::Import { new_place_version, .. }) => {
+            if *expected_head != i.parent_rev || upload_sha != &sha || job.place_version().checked_add(1) != Some(*new_place_version) {
+                return Err(reason("upload", "uploadSha", "the upload, head or new place version differs"));
+            }
+            true
+        }
+        _ => return Err(reason("request", "kind", "unsupported job or wrong draft kind")),
+    };
+    let before = rows::read(parent)?;
+    let after = rows::read(new)?;
+    let (diff, row_changes) = rows::changes(&before, &after, map, bulk)?;
+    let unchanged = diff.rows_before.saturating_sub((row_changes.changed.len() + row_changes.deleted.len()) as u32);
+    let proof = if bulk { row_changes.proof(job)? } else { typed::proof(i, &before, &after, &diff)? };
+    let names: BTreeSet<_> = parent.files.keys().chain(new.files.keys()).collect();
+    let other_files_changed = names.into_iter().filter(|s| **s != map.file && parent.files.get(*s) != new.files.get(*s)).cloned().collect();
+    let receipt = ReceiptDraft {
+        job_id: job.id().into(),
+        place: job.place(),
+        parent_rev: i.parent_rev,
+        sha: sha.clone(),
+        ms: draft.ms,
+        other_files_changed,
+        proof,
+    };
+    // Validate the independently counted rows, never add one to an untrusted u32.
+    if receipt != *draft || !receipt.problems().is_empty() {
+        return Err(reason("draft", &map.file, "the draft differs from the checked receipt"));
+    }
+    Ok(Answer {
+        kind: job.kind(),
+        shop_id: job.shop_id().into(),
+        map_version: map.version,
+        parent_sha,
+        sha,
+        table_sha: map.text.storage.table_sha.clone(),
+        unchanged,
+        diff,
+        row_changes,
+        receipt,
+    })
+}

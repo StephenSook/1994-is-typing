@@ -1,0 +1,6 @@
+// The same app with every way to sign in switched off. Used once, to show that a guest needs none of it.
+{
+  "name": "deploy-test-spike",
+  "deploy": { "output_directory": "site" },
+  "backend": { "auth": { "emailAndPassword": { "enabled": false } } }
+}

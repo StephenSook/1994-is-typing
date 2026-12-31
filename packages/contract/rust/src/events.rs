@@ -146,6 +146,8 @@ pub enum Said {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         reason: Option<String>,
     },
+    /// The answer to a page's `here`.
+    Here,
 }
 
 /// Everything the machine tells a page. `seq` counts per connection. A gap asks for a new snapshot.
@@ -239,7 +241,7 @@ impl Checked for LiveEvent {
                 };
                 r.need(ok, "the lease goes only to its holder");
             }
-            Said::Power { .. } | Said::Line { .. } => {}
+            Said::Power { .. } | Said::Line { .. } | Said::Here => {}
         }
         r.done()
     }
@@ -267,6 +269,8 @@ pub enum ClientMessage {
     Learn {
         program_id: String,
     },
+    /// Every 20 s while the page is on the screen. It keeps the socket open and the machine awake.
+    Here,
 }
 impl Checked for ClientMessage {
     fn problems(&self) -> Vec<String> {
@@ -278,7 +282,7 @@ impl Checked for ClientMessage {
             Self::Press { job_id, press, n, .. } => {
                 r.need(*n > 0, "presses count from 1").uuid(job_id).also(press.problems());
             }
-            Self::Look | Self::NeedSnapshot | Self::NeedFullScreen | Self::Learn { .. } => {}
+            Self::Look | Self::NeedSnapshot | Self::NeedFullScreen | Self::Learn { .. } | Self::Here => {}
         }
         r.done()
     }

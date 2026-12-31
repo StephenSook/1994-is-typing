@@ -108,6 +108,14 @@ it('wakes only once per accepted job and allows a separate page wake', async () 
   await api.wake();
   expect(request).toHaveBeenCalledTimes(2);
 });
+it('a waiting job found by reading it back wakes the machine once', async () => {
+  const { api, request, rpc } = setup();
+  rpc.mockResolvedValue({ data: { ...job, state: 'waiting' }, error: null });
+  await api.readJob(job.id);
+  await api.readJob(job.id);
+  expect(request).toHaveBeenCalledOnce();
+  expect(JSON.parse(String(request.mock.calls[0]![1].body)).jobId).toBe(job.id);
+});
 it('a missed wake retries without adding the job twice', async () => {
   vi.useFakeTimers();
   try {
@@ -127,4 +135,83 @@ it('rejects a row returned for a different form', async () => {
   const { api, rpc } = setup();
   rpc.mockResolvedValueOnce({ data: [row], error: null });
   await expect(api.findRecords('another', '')).rejects.toThrow();
+});
+it.each(['practice', 'old_pc'] as const)('rejects %s receipts on both cloud paths', async place => {
+  const { api, rpc } = setup();
+  const saved = snapshot.jobs.find(j => j.state === 'saved')!;
+  const receipt = { ...saved.receipt!, jobId: add.id, place };
+  rpc.mockResolvedValue({ data: { ...saved, id: add.id, receipt }, error: null });
+  await expect(api.addJob(add)).rejects.toThrow(/receipt/i);
+  await expect(api.readJob(add.id)).rejects.toThrow(/receipt/i);
+});
+it.each([400, 429, 503])('a second wake with status %i replaces any pending retry', async status => {
+  vi.useFakeTimers();
+  try {
+    const { api, request } = setup();
+    request.mockRejectedValueOnce(Error('offline')).mockResolvedValueOnce(new Response(null, { status }));
+    await expect(api.wake(add.id)).rejects.toThrow('offline');
+    expect(vi.getTimerCount()).toBe(1);
+    await expect(api.wake(add.id)).rejects.toMatchObject({ status });
+    expect(vi.getTimerCount()).toBe(status === 400 ? 0 : 1);
+    api.stopWakes();
+    await vi.advanceTimersByTimeAsync(60000);
+    expect(request).toHaveBeenCalledTimes(2);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+it('an accepted job never wakes a shop opened while the call was pending', async () => {
+  const { api, rpc, request } = setup();
+  let finish!: () => void;
+  rpc.mockImplementationOnce(() => new Promise(resolve => {
+    finish = () => resolve({ data: job, error: null });
+  }));
+  const pending = api.addJob(add);
+  rpc.mockResolvedValueOnce({ data: { ...guest, shopId: crypto.randomUUID() }, error: null });
+  await api.openGuestShop();
+  finish();
+  expect(await pending).toEqual(job);
+  expect(request).not.toHaveBeenCalled();
+  await expect(api.readJob(add.id, add.shopId)).rejects.toThrow(/shop/i);
+  expect(rpc).toHaveBeenCalledTimes(2);
+});
+it('opening a guest shop cannot allow practice for a previous non-guest door', async () => {
+  const { rpc, request } = setup();
+  const api = backend({ gate: '/gate', rpc, request, session: { contract: session.contract, shopId: crypto.randomUUID() } });
+  let finish!: () => void;
+  request.mockImplementationOnce(() => new Promise(resolve => {
+    finish = () => resolve(Response.json(recorded('requests/door-answer-practice'), { status: 503 }));
+  }));
+  const pending = api.door();
+  rpc.mockResolvedValueOnce({ data: guest, error: null });
+  await api.openGuestShop();
+  finish();
+  await expect(pending).rejects.toThrow('Unexpected door answer');
+});
+it('keeps the database status for the outbox', async () => {
+  const api = backend({ gate: '/gate', session, rpc: async () => ({ data: null, status: 429, error: { code: 'busy' } }) });
+  await expect(api.addJob(add)).rejects.toMatchObject({ status: 429, code: 'busy' });
+});
+it('a late guest reply cannot replace the shop opened last', async () => {
+  const { api, rpc } = setup();
+  let finish!: () => void;
+  rpc.mockImplementationOnce(() => new Promise(resolve => {
+    finish = () => resolve({ data: { ...guest, shopId: crypto.randomUUID() }, error: null });
+  }));
+  const pending = api.openGuestShop();
+  rpc.mockResolvedValueOnce({ data: guest, error: null });
+  await api.openGuestShop();
+  finish();
+  await expect(pending).rejects.toThrow(/shop/i);
+  expect(await api.addJob(add)).toEqual(job);
+});
+it('stopping wakes silences a failure still in flight', async () => {
+  const { rpc, request } = setup();
+  const onWakeError = vi.fn();
+  const api = backend({ gate: '/gate', session, rpc, request, onWakeError });
+  request.mockRejectedValueOnce(Error('offline'));
+  const pending = api.wake(add.id);
+  api.stopWakes();
+  await expect(pending).rejects.toThrow('offline');
+  expect(onWakeError).not.toHaveBeenCalled();
 });

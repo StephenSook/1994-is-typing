@@ -52,6 +52,12 @@ it('minus_refused', () => {
   expect(check(credit, text, '-5')).toMatchObject({ send: null, problems: [{ code: 'minus' }] });
   expect(check(credit, text, '-5', { allowMinus: true }).send).toBe('-5,00');
 });
+it.each([['.', ','], [',', '.']] as const)('rejects a possible thousands mark when the decimal is %s', (decimal, other) => {
+  const box = field('credit', { number: { ...credit.box.number!, decimal, places: 3 } });
+  expect(check(box, text, '1' + decimal + '234').send).toBe('1' + decimal + '234');
+  expect(check(box, text, '1' + other + '23').send).toBe('1' + decimal + '230');
+  expect(check(box, text, '1' + other + '234')).toMatchObject({ send: null, problems: [{ code: 'number' }] });
+});
 it('decimal places are exact and unknown storage fails closed', () => {
   expect(check(credit, text, '12.3').send).toBe('12,30');
   expect(check(credit, text, '0,01').shown).toBe('0,01');
