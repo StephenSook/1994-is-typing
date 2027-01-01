@@ -20,7 +20,7 @@ const config = withGuidepup({
   use: { baseURL: `https://localhost:${PORT}`, ignoreHTTPSErrors: true, trace: 'retain-on-failure' },
   projects: [
     { name: 'rules', testMatch: 'rules.spec.ts' },
-    { name: 'webkit', testMatch: 'reader.spec.ts', use: { ...devices['Desktop Safari'], viewport: { width: 390, height: 844 } } },
+    { name: 'webkit', testMatch: real ? ['probe.spec.ts', 'reader.spec.ts'] : 'reader.spec.ts', use: { ...devices['Desktop Safari'], viewport: { width: 390, height: 844 } } },
   ],
   webServer: { command: 'pnpm --dir ../e2e run serve', url: `https://localhost:${PORT}`, ignoreHTTPSErrors: true, reuseExistingServer: false, env: { PORT: String(PORT), DIST: 'dist-e2e' } },
 });
