@@ -12,10 +12,11 @@ const RIGHT_AFTER = askTheRightAfter * 1000;
 const OPEN_EVERY = askOpenEntriesEvery * 1000;
 const OPEN: ReadonlySet<string> = new Set(['waiting', 'typing', 'checking']);
 
-/** What came back. good: it came in time, and nothing happened to the entry since the question went out. job null: the shop has no such number. */
-export interface Said { job: JobAnswer | null; good: boolean }
+/** What came back. good: it came in time, and nothing happened to the entry since the question went out. job null: the shop has no such number.
+ *  old: it knows less than the page knew already when it asked. Asking once more at once would bring the same. */
+export interface Said { job: JobAnswer | null; good: boolean; old?: boolean }
 interface Wish { yes: (job: JobAnswer | null) => void; no: (error: unknown) => void }
-interface Note { must?: boolean; /** A person asked, and that ends the wait too. */ forced?: boolean; fails: number; until: number; asked: number; going?: boolean; wishes: Wish[] }
+interface Note { must?: boolean; /** A person asked, and that ends the wait too. */ forced?: boolean; fails: number; olds: number; until: number; asked: number; going?: boolean; wishes: Wish[] }
 
 interface Options {
   steady: () => number;
@@ -27,6 +28,8 @@ interface Options {
   awake: () => boolean;
   /** It is on its way to the shop, which cannot say yet if it has it. */
   onItsWay: (id: string) => boolean;
+  /** This phone wrote down that the shop has it. When no word of it is known, only an answer can tell what became of it. */
+  taken: (id: string) => boolean;
   ask: (id: string) => Promise<Said>;
   /** For how long nobody confirmed the right to see the values of the shop. Nothing: that is not for a question to find out now. */
   rightAge: () => number | undefined;
@@ -42,7 +45,7 @@ export function asker(o: Options) {
   let silent = '';
   const noteOf = (id: string) => {
     let note = notes.get(id);
-    if (!note) notes.set(id, (note = { fails: 0, until: 0, asked: o.steady(), wishes: [] }));
+    if (!note) notes.set(id, (note = { fails: 0, olds: 0, until: 0, asked: o.steady(), wishes: [] }));
     return note;
   };
 
@@ -50,7 +53,8 @@ export function asker(o: Options) {
   function needs(id: string, note: Note, page: Page): { now: boolean; left?: number } {
     if (note.forced || note.wishes.length || page.asks.has(id)) return { now: true };
     const [state, on, known] = [page.jobs.get(id)?.state, page.proofs.get(id), page.book.get(id)];
-    if (!known || known.torn || on === 'unfit' || state === 'unsure') return { now: false };
+    if (!known) return { now: o.taken(id) };
+    if (known.torn || on === 'unfit' || state === 'unsure') return { now: false };
     if (note.must) return { now: true };
     if (state === 'saved' || state === 'undone') return { now: typeof on !== 'object' || (!on.plain && page.live) };
     if (page.live || !known.state || !OPEN.has(known.state)) return { now: false };
@@ -61,11 +65,12 @@ export function asker(o: Options) {
   function go(id: string, note: Note) {
     Object.assign(note, { going: true, asked: o.steady() });
     const ends = (run: () => void) => { note.going = false; run(); pump(); };
-    o.ask(id).then(({ job, good }) => ends(() => {
+    o.ask(id).then(({ job, good, old }) => ends(() => {
       note.must = !good;
-      if (good) Object.assign(note, { forced: false, fails: 0, until: 0, asked: o.steady() });
-      // That the shop does not have it says nothing when it came late. Whoever wants to know waits for the next answer.
-      if (job || good) for (const { yes } of note.wishes.splice(0)) yes(job);
+      if (good) Object.assign(note, { forced: false, fails: 0, olds: 0, until: 0, asked: o.steady() });
+      else if (old) note.until = o.steady() + waitAfter(note.olds++);
+      // What came late proves nothing. Whoever wants to know waits for the next answer.
+      if (good) for (const { yes } of note.wishes.splice(0)) yes(job);
     }), (error: unknown) => ends(() => {
       if (!(error instanceof LetGo)) Object.assign(note, { must: true, until: o.steady() + waitAfter(note.fails++) });
       for (const { no } of note.wishes.splice(0)) no(error);

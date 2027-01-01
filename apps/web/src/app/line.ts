@@ -38,7 +38,7 @@ interface Options {
 }
 
 const ownClock: Clock = {
-  now: Date.now, steady,
+  now: () => Date.now(), steady,
   later: (ms, run) => { const t = setTimeout(() => void run(), ms); return () => clearTimeout(t); },
 };
 const LOOK_EVERY = 15000;
@@ -124,7 +124,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
   }
   /** One question about one entry. Only here Saved and Undone can come from: docs/plan/CONTRACT.md, "Only an answer to read_job proves". */
   async function ask1(id: string): Promise<Said> {
-    const [at, asked, heard] = [clock.now(), right.asks(), words(id)];
+    const [at, asked, heard, known, rights] = [clock.now(), right.asks(), words(id), versionOf(id), now.get().page?.rights ?? 0];
     let over = false;
     const going = api.readJob(id, shop!.shopId).catch((error: unknown) => (error instanceof NoSuchJob ? null : readable(error))).then((job): Said => {
       const undisturbed = !over && heard === words(id);
@@ -137,14 +137,14 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
       const good = undisturbed && same && !right.since(asked) && job.stateVersion >= versionOf(id);
       if (!over && same) confirm(asked);
       weigh(job, at, !good);
-      return { job, good };
+      return { job, good, old: job.stateVersion < known || job.rightsVersion < rights };
     });
     return inTime(going, () => { over = true; });
   }
   const questions = asker({
     steady: clock.steady ?? clock.now, later: clock.later, page: () => now.get().page, drawn: () => now.drawn().flatMap((id) => [id, ...now.get().mine.filter((e) => e.kind === 'undo' && e.of === id).map((e) => e.id)]),
     awake: () => !closed && !!shop && now.get().working && now.get().link !== 'ended' && !now.get().phone.offline && document.visibilityState !== 'hidden',
-    onItsWay: (id) => onItsWay.has(id), ask: ask1,
+    onItsWay: (id) => onItsWay.has(id), taken: (id) => !!entryOf(id)?.taken, ask: ask1,
     // A line that opens brings the right by itself. Only after a no nobody waits for that.
     rightAge() { const age = right.age(); return right.dark || age < Infinity || socket?.opening === false ? age : undefined; },
     onSilent: (silent) => now.set({ silent }),
@@ -394,9 +394,9 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     if (socket && name !== 'door') open();
   }
   /** What became of a job that went out without the form and got no answer. */
-  async function settle(entry: Mine) {
+  async function settle(entry: Mine, person = false) {
     // The first request for an undo can still be on its way, so its number lives as long as its preview does.
-    if (!(await questions.want(entry.id)) && !(entry.until! > clock.now())) notThere(entry.id);
+    if (!(await questions.want(entry.id, person)) && !(entry.until! > clock.now())) notThere(entry.id);
   }
   /** It has no words of a person, so nothing of it stays. */
   function notThere(id: string) { session.drop(id); mine(); }
@@ -410,7 +410,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     // What was taken back in the meantime is not taken back a second time. A page that cannot tell knows nothing of it. Then the shop is asked below.
     const over = (id: string) => { const job = jobOf(now.get(), id); return isOver(now.get(), id) && !['unsure', ...(kind === 'undo' ? ['saved'] : [])].includes(job!.state); };
     const before = session.mine().find((e) => e.kind === kind && e.of === of && e.shopId === here && e.tried && !over(e.id));
-    let job = before ? await questions.want(before.id) : null;
+    let job = before ? await questions.want(before.id, true) : null;
     // That one had its answer and is over, so this is a new wish.
     const ended = !!before?.taken && !!job && settled(job) && !(job.state === 'saved' && kind === 'undo');
     if (ended) job = null;
@@ -435,7 +435,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
   async function ask(jobId: string) {
     const entry = entryOf(jobId);
     inThisShop(entry?.shopId);
-    if (entry!.of !== undefined) return settle(entry!);
+    if (entry!.of !== undefined) return settle(entry!, true);
     // From here on it can go out again, so nobody says any more that the shop does not have it.
     if (!session.mark(jobId, after(entry!, { it: 'retry', known: versionOf(jobId) }))) throw noRoom();
     // An answer to a question from before this says nothing about what goes out now, and its versions are over.

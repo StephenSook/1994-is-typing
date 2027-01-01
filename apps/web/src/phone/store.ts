@@ -125,8 +125,9 @@ function under(page: Page, rights: number): Page {
 /** A word of the line. In the practice copy it is the answer too. */
 function named(page: Page, job: JobInSnapshot, said: Word): Page {
   const next = word(page, job, said);
-  if (!page.local || said.damaged || !FINAL.has(job.state) || next.jobs.get(job.id) !== job) return next;
-  return { ...next, proofs: new Map(next.proofs).set(job.id, page.local(job) ? { at: Date.now(), plain: true } : 'unfit') };
+  const known = next.book.get(job.id);
+  if (!page.local || said.damaged || !FINAL.has(job.state) || known?.torn || known?.version !== job.stateVersion) return next;
+  return { ...next, jobs: new Map(next.jobs).set(job.id, job), proofs: new Map(next.proofs).set(job.id, page.local(job) ? { at: Date.now(), plain: true } : 'unfit') };
 }
 
 /** unread = the words in it that are only a mark that nobody can tell, each with what could be read of it. */
