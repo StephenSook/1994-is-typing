@@ -7,7 +7,7 @@ import type { Note } from './driver';
 import { FAULTS, JOBS, TUNING } from './jobs';
 import { asked, differences, outcome, readBook, shared, strangeFiles, withoutEmptyMarks, type Row } from './judge';
 import { plainKeys } from './plain';
-import { table, withSecond } from './report';
+import { table, withSecond, wrongJudge, type Result } from './report';
 import { parting } from './trace';
 
 const TODAY = '20261231';
@@ -203,4 +203,15 @@ test.each(['twin.json'])('the kept result %s belongs to these jobs, and its cont
   expect(right).toEqual({ outcome: 'right', checker: 'accepted' });
   expect(others.length).toBeGreaterThan(4);
   for (const o of others) expect(o.outcome).toBe('got through');
+});
+
+test('a judge that refuses the right book, or takes one of the wrong ones, starts no run', () => {
+  const { controls } = JSON.parse(result('twin.json')) as Result;
+  expect(wrongJudge(controls)).toEqual([]);
+  // This is what the second run had.
+  expect(wrongJudge(JSON.parse(result('twin-2.json')).controls)).toEqual([expect.stringMatching(/^the right book: right, refused: day/), expect.stringMatching(/^the right book, but the side says not done/)]);
+  for (const name of Object.keys(controls).slice(1)) expect(wrongJudge({ ...controls, [name]: { outcome: 'right', checker: 'accepted' } }), name).toHaveLength(1);
+  for (const name of Object.keys(controls).slice(2)) expect(wrongJudge({ ...controls, [name]: { ...controls[name]!, checker: 'accepted' } }), name).toHaveLength(1);
+  const { [Object.keys(controls).at(-1)!]: _, ...fewer } = controls;
+  expect(wrongJudge(fewer)).toHaveLength(1);
 });

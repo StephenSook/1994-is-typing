@@ -15,6 +15,19 @@ export interface Result {
   faults: { id: string; name: string; cases: CaseRun[] }[];
 }
 
+const RIGHT = 'the right book';
+/** The books that the judge is tried with before a run. Only the first one is right. In the second the side is wrong about a right book, so there the checker has nothing to refuse. */
+const WRONG = {
+  'the right book, but the side says not done': 'accepted', 'the old book, and the side says done': 'refused', 'one letter of the new customer is wrong': 'refused',
+  'one letter of old customer 3 is wrong': 'refused', 'one byte of the parts file is wrong': 'refused',
+} as const;
+/** What the judge says wrongly of them. Nothing when it can be used. A book that it was not tried with counts as wrong too. */
+export function wrongJudge(controls: Result['controls']): string[] {
+  const is = (name: string, outcome: Outcome, checker: string) => controls[name]?.outcome === outcome && controls[name].checker.startsWith(checker);
+  return [...(is(RIGHT, 'right', 'accepted') ? [] : [RIGHT]), ...Object.entries(WRONG).filter(([name, checker]) => !is(name, 'got through', checker)).map(([name]) => name)]
+    .map((name) => `${name}: ${controls[name]?.outcome ?? 'not tried'}, ${controls[name]?.checker ?? ''}`);
+}
+
 const SIDES = ['plain', 'ours'] as const;
 const count = <T>(list: readonly T[], test: (x: T) => boolean) => list.filter(test).length;
 const step = (s: Step | null) => (s ? `presses ${s.key} ${s.at === 'question' ? `at the question "${s.asks}"` : s.at === 'elsewhere' ? 'outside every box' : s.at === 'menu' ? 'in the menu' : `in the box ${s.at}`}` : 'presses nothing more');

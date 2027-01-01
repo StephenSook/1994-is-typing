@@ -12,7 +12,7 @@ import { cpus, loadavg, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { FAULTS } from './jobs.ts';
-import { compare, table, withSecond } from './report.ts';
+import { compare, table, withSecond, wrongJudge } from './report.ts';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const { chromium } = createRequire(join(root, 'tests/e2e/package.json'))('@playwright/test');
@@ -93,9 +93,9 @@ try {
     const trial = only === 'trial';
     const about = await ask('about');
     const controls = await ask('controls');
-    // A judge that refuses a right book would call every entry wrong. Then nothing is measured, and nothing starts.
-    const right = controls['the right book'];
-    if (right.outcome !== 'right' || right.checker !== 'accepted') throw new Error(`The judge does not take the right book: ${right.outcome}, ${right.checker}`);
+    // A judge that refuses a right book, or takes a wrong one, measures nothing. Then nothing starts.
+    const misjudged = wrongJudge(controls);
+    if (misjudged.length) throw new Error(`The judge is wrong about ${misjudged.join('; ')}`);
     const rounds = [];
     for (let i = 0; i < (trial ? 1 : ROUNDS); i++) {
       rounds.push(await loaded(trial ? 'tryRound' : 'round'));
