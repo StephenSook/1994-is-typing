@@ -7,7 +7,7 @@ import type { Checked } from '../rules';
 
 interface Props {
   field: Field;
-  form: Pick<Form, 'oldLanguage'>;
+  form: Pick<Form, 'oldLanguage' | 'text'>;
   value: string;
   checked?: Checked;
   /** The problem in words, when there is one to show now. */
@@ -54,7 +54,7 @@ export function InputRow({ field, form, value, checked, problem, spoken, old, or
       {problem ? (
         <div className="row-more row-problem" id={more}>
           <p>{problem}</p>
-          {letter && later && <later.OtherLetter value={value} at={letter.at} letter={letter.letter} onChange={onChange} />}
+          {letter && later && <later.OtherLetter field={field} form={form} value={value} at={letter.at} letter={letter.letter} onChange={onChange} />}
         </div>
       ) : other ? (
         <p className="row-more row-pattern" id={more}>

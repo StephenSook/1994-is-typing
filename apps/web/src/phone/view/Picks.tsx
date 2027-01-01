@@ -3,6 +3,7 @@ import type { Field, Form } from '@1994/contract';
 import type { AriaAttributes } from 'react';
 import { yesOrNo } from '../../app/yesOrNo';
 import { useWords } from '../../words/use';
+import { takes } from '../rules';
 import { replaceAt, twinOf } from './letters';
 
 interface Props { id: string; field: Field; form: Pick<Form, 'oldLanguage'>; value: string; says: AriaAttributes; onChange: (value: string) => void }
@@ -32,10 +33,11 @@ export function Picks({ id, field, form, value, says, onChange }: Props) {
   );
 }
 
-/** The old program does not have this letter. A plain one in its place, or none. */
-export function OtherLetter({ value, at, letter, onChange }: { value: string; at: number; letter: string; onChange: (value: string) => void }) {
+/** The old program does not have this letter. A plain one in its place, when this box takes that one, or none. */
+export function OtherLetter({ field, form, value, at, letter, onChange }: { field: Field; form: Pick<Form, 'text'>; value: string; at: number; letter: string; onChange: (value: string) => void }) {
   const { t } = useWords();
-  const twin = twinOf(letter);
+  const other = twinOf(letter);
+  const twin = other && takes(field, form.text)(other) ? other : undefined;
   return (
     <div className="row-choices">
       {twin && <button type="button" onClick={() => onChange(replaceAt(value, at, twin))}>{t('buttonUse', { letter: twin })}</button>}
