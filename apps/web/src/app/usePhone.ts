@@ -185,7 +185,6 @@ export function usePhone({ store, now, session, line, practise, form, program, w
     sample: !!entry?.sample, practising: practising(now),
     status,
     /** What the practice copy asks, with one of the entries. */
-    question: now.question,
     job: entry && jobOf(now, entry.id),
     phases: phasesOf(now, entry?.id ?? ''),
     change(key: string, value: string) {
@@ -289,7 +288,7 @@ export function statusOf(now: Now, id: string, words: Said, program: ProgramName
     return { ...said, key: 'dropped' as const, title: t('dropped'), more };
   }
   if (practising(now)) {
-    if (job) return said;
+    if (job) return { ...said, ...now.fate?.(id, words.lang) };
     if (now.practice === 'full' || now.practice === 'closed') return { ...said, key: 'set_aside' as const, title: t('set_aside'), more: t(now.practice === 'full' ? 'practiceNoRoom' : 'practiceClosed') };
     return { ...said, key: 'machine_starting' as const, title: t('practiceStarting'), more: t('waits') };
   }

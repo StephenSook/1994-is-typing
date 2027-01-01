@@ -77,18 +77,31 @@ test('an answer is kept whole or not at all, and it counts once', async () => {
   const good = head(0, 'start');
   await keep.ask(question('q'), good, unsure());
   const broken = { ...unsure(), tries: (() => 1) as unknown as number };
-  await expect(keep.choose(question('q'), good, head(1, 'found'), broken)).rejects.toThrow();
+  await expect(keep.choose(question('q'), good, head(1, 'found'), [broken])).rejects.toThrow();
   expect(await keep.load()).toMatchObject({ head: { sha: 'start' }, questions: [{ id: 'q' }] });
-  await expect(keep.choose(question('q'), head(1, 'other'), undefined, unsure()), 'another book is the good one by now').rejects.toMatchObject({ why: 'moved' });
-  await keep.choose(question('q'), good, head(1, 'found'), unsure());
+  await expect(keep.choose(question('q'), head(1, 'other'), undefined, [unsure()]), 'another book is the good one by now').rejects.toMatchObject({ why: 'moved' });
+  await keep.choose(question('q'), good, head(1, 'found'), [unsure()]);
   expect(await keep.load()).toMatchObject({ head: { rev: 1, sha: 'found' }, questions: [] });
-  await expect(keep.choose(question('q'), head(1, 'found'), undefined, unsure())).rejects.toMatchObject({ why: 'moved' });
+  await expect(keep.choose(question('q'), head(1, 'found'), undefined, [unsure()])).rejects.toMatchObject({ why: 'moved' });
 });
 
-test('a question never takes the receipt of an entry that another page saved', async () => {
+test('a question is only kept on top of the book and the entry that the page knows', async () => {
+  const at = (state: string, stateVersion: number): Entry => ({ ...entry('one'), view: { id: 'one', kind: 'add', state, stateVersion } as JobInSnapshot });
+  await keep.put(at('typing', 2));
+  await expect(keep.ask(question('q'), head(0, 'start'), unsure(), 1), 'another page went on with this entry').rejects.toMatchObject({ why: 'moved' });
   await keep.save(head(1, 'a'), entry('one'), { rev: 0, sha: 'start' });
-  await keep.ask(question('q'), head(0, 'start'), unsure());
-  expect(await keep.load()).toMatchObject({ head: { sha: 'a' }, line: [{ view: { state: 'saved' } }], questions: [{ id: 'q' }] });
-  await keep.choose(question('q'), head(1, 'a'), undefined, unsure());
-  expect(await keep.load()).toMatchObject({ line: [{ view: { state: 'saved' } }] });
+  await expect(keep.ask(question('q'), head(0, 'start')), 'another page saved a book').rejects.toMatchObject({ why: 'moved' });
+  await expect(keep.ask(question('q'), head(1, 'a'), unsure(), 4), 'another page saved this entry').rejects.toMatchObject({ why: 'moved' });
+  expect(await keep.load()).toMatchObject({ head: { sha: 'a' }, line: [{ view: { state: 'saved' } }], questions: [] });
+  await keep.ask(question('q'), head(1, 'a'));
+  // An answer never takes the receipt of a saved entry either.
+  await keep.choose(question('q'), head(1, 'a'), undefined, [unsure()]);
+  expect(await keep.load()).toMatchObject({ line: [{ view: { state: 'saved' } }], questions: [] });
+});
+
+test('the answer to a question that was never written down counts all the same, on the right book only', async () => {
+  await keep.save(head(1, 'a'), entry('one'), { rev: 0, sha: 'start' });
+  await expect(keep.choose(question('q'), head(0, 'start'), head(1, 'found'), [], false)).rejects.toMatchObject({ why: 'moved' });
+  await keep.choose(question('q'), head(1, 'a'), head(2, 'found'), [], false);
+  expect(await keep.load()).toMatchObject({ head: { rev: 2, sha: 'found' }, questions: [] });
 });

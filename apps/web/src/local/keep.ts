@@ -1,10 +1,12 @@
 // Where the practice copy keeps its book: this browser's own database, and nowhere else.
 import type { JobInSnapshot, PracticeJob } from '@1994/contract';
+import type { BookRow } from './checker';
 import type { Files } from './pc.worker';
 
 export interface Head { rev: number; sha: string; files: Files }
-/** `number` is the customer number that it was typed under last. `doubt`: a person took a book that it can be in, and it has no receipt. */
-export interface Entry { n: number; job: PracticeJob; view: JobInSnapshot; tries: number; number?: string; doubt?: boolean }
+/** `number` is the customer number that it was typed under last. `doubt`: a person took a book that it can be in, and it has no receipt.
+ *  `row`: its record as it was saved. Whether it still stands there is asked of the book each time. */
+export interface Entry { n: number; job: PracticeJob; view: JobInSnapshot; tries: number; number?: string; doubt?: boolean; row?: BookRow }
 /** The old computer held something that our entry does not explain, or nobody could look. Nothing is typed until a person decides.
  *  `from` is the book that the computer was given, and `files` the disk exactly as it was found. Without files nobody could read it. */
 export interface Question { id: string; n: number; entry?: string; from: string; files?: Files }
@@ -17,9 +19,10 @@ export class KeepError extends Error {
 }
 const wrong = (error: DOMException | Error | null) => (error instanceof KeepError ? error : new KeepError(error?.name === 'QuotaExceededError' ? 'full' : 'closed'));
 
-/** One tab at a time, because two would type into the same book, or throw away one that is in use. Gives back the way to let go. */
+/** One tab at a time, because two would type into the same book, or throw away one that is in use. Gives back the way to let go.
+ *  A browser without locks cannot promise that, so the practice copy does not start there. */
 export async function onlyHere(): Promise<() => void> {
-  if (!('locks' in navigator)) return () => {}; // the book itself still refuses a second writer
+  if (!('locks' in navigator)) throw new Error('This browser cannot hold a second tab back.');
   return new Promise((done, fail) => {
     // This tab may have let go of it just now, so it waits a moment.
     navigator.locks.request('1994:practice', { signal: AbortSignal.timeout(500) }, () => new Promise<void>((letGo) => { done(letGo); }))
@@ -68,6 +71,8 @@ export async function openKeep(name = '1994:practice') {
     };
   });
 
+  /** Is the kept book this one? Before the first one is written there is only the starting book. */
+  const isOn = (now: Head | undefined, good: Pick<Head, 'rev' | 'sha'>) => (now ? now.rev === good.rev && now.sha === good.sha : good.rev === 0);
   const QUESTIONS = IDBKeyRange.bound('question ', 'question ~');
   const keyOf = (id: string) => `question ${id}`;
 
@@ -97,26 +102,32 @@ export async function openKeep(name = '1994:practice') {
         store('line').put(entry);
       };
     }),
-    /** The question, the last good book and the entry that waits for the answer, in one step. What another page saved stays saved. */
-    ask: (question: Question, good: Head, entry?: Entry) => inBook('readwrite', (store) => {
-      store('book').put(question, keyOf(question.id));
+    /** The question, the last good book and the entry that was typed then, in one step. Only on top of the book that is the good one now, and only
+     *  while the entry is as this page wrote it down last (`was`). */
+    ask: (question: Question, good: Head, entry?: Entry, was?: number) => inBook('readwrite', (store, _give, stop) => {
       const now = store('book').get('head') as IDBRequest<Head | undefined>;
-      now.onsuccess = () => { if (!now.result && good.rev === 0) store('book').put(good, 'head'); };
-      if (!entry) return;
-      const old = store('line').get(entry.view.id) as IDBRequest<Entry | undefined>;
-      old.onsuccess = () => { if (old.result?.view.state !== 'saved') store('line').put(entry); };
+      const old = entry && store('line').get(entry.view.id) as IDBRequest<Entry | undefined>;
+      (old ?? now).onsuccess = () => {
+        const kept = old?.result?.view;
+        if (!isOn(now.result, good) || (kept && (kept.state === 'saved' || kept.stateVersion !== (was ?? kept.stateVersion)))) return stop(new KeepError('moved'));
+        store('book').put(question, keyOf(question.id));
+        if (!now.result) store('book').put(good, 'head');
+        if (entry) store('line').put(entry);
+      };
     }),
-    /** The answer of a person in one step: the question goes, the book that was found takes the place of the good one or not, and the entry goes on. */
-    choose: (question: Question, good: Head, found?: Head, entry?: Entry) => inBook('readwrite', (store, _give, stop) => {
+    /** The answer of a person in one step: the question goes, the book that was found takes the place of the good one or not, and the entries go on.
+     *  `known` = false: the question was never written down, because there was no room for it. */
+    choose: (question: Question, good: Head, found?: Head, entries: Entry[] = [], known = true) => inBook('readwrite', (store, _give, stop) => {
       const asked = store('book').get(keyOf(question.id)) as IDBRequest<Question | undefined>;
       const now = store('book').get('head') as IDBRequest<Head | undefined>;
       now.onsuccess = () => {
-        if (!asked.result || (now.result ? now.result.sha !== good.sha || now.result.rev !== good.rev : good.rev !== 0)) return stop(new KeepError('moved'));
+        if ((known && !asked.result) || !isOn(now.result, good)) return stop(new KeepError('moved'));
         store('book').delete(keyOf(question.id));
         if (found) store('book').put(found, 'head');
-        if (!entry) return;
-        const old = store('line').get(entry.view.id) as IDBRequest<Entry | undefined>;
-        old.onsuccess = () => { if (old.result?.view.state !== 'saved') store('line').put(entry); };
+        for (const entry of entries) {
+          const old = store('line').get(entry.view.id) as IDBRequest<Entry | undefined>;
+          old.onsuccess = () => { if (old.result?.view.state !== 'saved') store('line').put(entry); };
+        }
       };
     }),
     /** The new book and its receipt together, or neither. Only on top of the book that was typed into, and never while a question is open. */
@@ -125,7 +136,7 @@ export async function openKeep(name = '1994:practice') {
       const now = store('book').get('head') as IDBRequest<Head | undefined>;
       now.onsuccess = () => {
         if (open.result) return stop(new KeepError('moved'));
-        if (now.result ? now.result.rev !== parent.rev || now.result.sha !== parent.sha : parent.rev !== 0) return stop(new KeepError('moved'));
+        if (!isOn(now.result, parent)) return stop(new KeepError('moved'));
         const old = store('line').get(entry.view.id) as IDBRequest<Entry | undefined>;
         old.onsuccess = () => {
           if (old.result?.view.state === 'saved') return stop(new KeepError('moved'));

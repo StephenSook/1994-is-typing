@@ -81,7 +81,7 @@ describe('the desk worked before our first letter: nothing is typed, and a perso
     await few();
     expect([typings(ONE), job(TWO)!.state, practice.stored().size]).toEqual([1, 'waiting', 0]);
     expect(text(practice.files()), 'the book of the shop is the last good one').toEqual(text(book));
-    expect(practice.question()).toEqual({ id: ONE, files: work(diskOf(book)), usable: true });
+    expect(practice.question()).toMatchObject({ id: ONE, files: work(diskOf(book)), usable: true });
     const all = await kept(name);
     expect(text(all.head!.files)).toEqual(text(book));
     expect(all.questions.map((q) => [q.entry, text(q.files)])).toEqual([[ONE, text(work(diskOf(book)))]]);
@@ -89,7 +89,7 @@ describe('the desk worked before our first letter: nothing is typed, and a perso
     await practice.save(ANA, ONE);
     await few();
     expect([job(ONE)!.state, typings(ONE)]).toEqual(['unsure', 1]);
-    await practice.choose('found');
+    await practice.choose('found', practice.question()?.number ?? '');
     await ends(TWO, 'saved');
     expect(job(ONE)!.state).toBe('saved');
     const other = (files: Files) => text(files.filter(([file]) => file === 'CVBPECAS.DBF'));
@@ -106,7 +106,7 @@ describe('the desk worked before our first letter: nothing is typed, and a perso
     const { practice, ends } = await tab(name, { person: { before: once(phone) } });
     await practice.save(ANA, ONE);
     await ends(ONE, 'unsure');
-    await practice.choose('last');
+    await practice.choose('last', practice.question()?.number ?? '');
     await ends(ONE, 'saved');
     expect([phoneOf(practice.files(), '5'), names(practice.files())]).toEqual([phoneOf(book, '5'), ['SAMPLE, ANA']]);
     practice.close();
@@ -121,7 +121,7 @@ describe('the desk worked before our first letter: nothing is typed, and a perso
       await vi.waitFor(() => expect([typings(ONE), practice.question()?.usable]).toEqual([asked, true]));
       await few();
       expect(typings(ONE)).toBe(asked);
-      await practice.choose('found');
+      await practice.choose('found', practice.question()?.number ?? '');
     }
     await ends(ONE, 'saved');
     expect(['5', '6', '7'].map((key) => phoneOf(practice.files(), key))).toEqual([PHONE, PHONE, PHONE]);
@@ -146,7 +146,7 @@ describe('the desk worked while we typed', () => {
     await few();
     expect(practice.question()).toMatchObject({ id: ONE, usable: true });
     expect(text(practice.question()!.files)).toEqual(text(found));
-    await practice.choose('found');
+    await practice.choose('found', practice.question()?.number ?? '');
     expect(job(ONE)).toMatchObject({ state: 'unsure', reason: 'may_be_there' });
     // "It is not there" and "Try again": the copy looks, and it can be there.
     await practice.save(ANA, ONE);
@@ -163,7 +163,7 @@ describe('the desk worked while we typed', () => {
     const { practice, ends } = await tab(database(), { person: { after: once(phone) } });
     await practice.save(ANA, ONE);
     await ends(ONE, 'unsure');
-    await practice.choose('last');
+    await practice.choose('last', practice.question()?.number ?? '');
     await ends(ONE, 'saved');
     expect([phoneOf(practice.files(), '5'), names(practice.files())]).toEqual([phoneOf(book, '5'), ['SAMPLE, ANA']]);
     practice.close();
@@ -173,7 +173,7 @@ describe('the desk worked while we typed', () => {
     const { practice, ends } = await tab(database(), { person: { after: once((files) => edited(files, '23', { NOMCLI: 'SAMPLE, ENA' })) } });
     await practice.save(ANA, ONE);
     await ends(ONE, 'unsure');
-    await practice.choose('found');
+    await practice.choose('found', practice.question()?.number ?? '');
     await few();
     expect([names(practice.files()), practice.stored().size]).toEqual([['SAMPLE, ENA'], 0]);
     practice.close();
@@ -184,9 +184,9 @@ describe('the desk worked while we typed', () => {
     await practice.save(ANA, ONE);
     await ends(ONE, 'unsure');
     expect(practice.question()).toMatchObject({ usable: false, files: expect.any(Array) as unknown });
-    await expect(practice.choose('found')).rejects.toThrow('cannot go on');
+    await expect(practice.choose('found', practice.question()?.number ?? '')).rejects.toThrow('cannot go on');
     expect(practice.question()!.files).toHaveLength(book.length + program.length - 1);
-    await practice.choose('last');
+    await practice.choose('last', practice.question()?.number ?? '');
     await ends(ONE, 'saved');
     practice.close();
   });
@@ -212,20 +212,21 @@ describe('the plug is pulled', () => {
     await practice.cut();
     await few();
     expect([job(ONE), typings(ONE)]).toMatchObject([{ state: 'unsure', reason: 'computer_lost' }, 1]);
-    await practice.choose('last');
+    await practice.choose('last', practice.question()?.number ?? '');
     await ends(ONE, 'saved');
     expect(names(practice.files())).toEqual(['SAMPLE, ANA']);
     practice.close();
   });
 
-  it('while nobody typed here, but somebody worked at the desk: the next entry asks', async () => {
+  it('while nobody typed here, but somebody worked at the desk: the next entry waits for the answer', async () => {
     const pcs = (own: Computers): Computers => ({ ...own, cut: async () => { const disk = await own.cut(); return disk && phone(disk); } });
-    const { practice, ends, typings } = await tab(database(), { pcs });
+    const { practice, ends, typings, job } = await tab(database(), { pcs });
     await practice.cut();
+    expect(practice.question()).toMatchObject({ id: undefined, usable: true }); // it is about the book, and no entry was there yet
     await practice.save(ANA, ONE);
-    await ends(ONE, 'unsure');
-    expect(typings(ONE)).toBe(0);
-    await practice.choose('found');
+    await few();
+    expect([job(ONE)!.state, typings(ONE)]).toEqual(['waiting', 0]);
+    await practice.choose('found', practice.question()?.number ?? '');
     await ends(ONE, 'saved');
     expect([phoneOf(practice.files(), '5'), names(practice.files())]).toEqual([PHONE, ['SAMPLE, ANA']]);
     practice.close();
@@ -245,17 +246,17 @@ describe('a fault of our own, and nobody was at the desk', () => {
 
   it('a browser without room for the question still types nothing', async () => {
     let room = false;
-    const change = (keep: Keep): Keep => ({ ...keep, ask: async (...all) => { if (!room) throw new KeepError('full'); return keep.ask(...all); } });
+    const change = (keep: Keep): Keep => ({ ...keep, ask: async () => { throw new KeepError('full'); }, choose: async (...all) => { if (!room && all[2]) throw new KeepError('full'); return keep.choose(...all); } });
     const { practice, ends, typings } = await tab(database(), { person: { before: once(phone) }, change });
     await practice.save(ANA, ONE);
     await ends(ONE, 'unsure');
     await practice.save(ANA, ONE);
     await few();
     expect([typings(ONE), practice.question()!.usable, text(practice.files())]).toEqual([1, true, text(book)]);
-    await expect(practice.choose('found')).rejects.toMatchObject({ why: 'full' });
+    await expect(practice.choose('found', practice.question()?.number ?? '')).rejects.toMatchObject({ why: 'full' });
     expect(practice.question()!.usable).toBe(true);
     room = true;
-    await practice.choose('found');
+    await practice.choose('found', practice.question()?.number ?? '');
     await ends(ONE, 'saved');
     expect(phoneOf(practice.files(), '5')).toBe(PHONE);
     practice.close();
@@ -278,18 +279,17 @@ describe('two tabs, in a browser that cannot hold one back', () => {
       if (met) return;
       met = true;
       const second = await tab(name);
-      await second.practice.choose('last');
+      await second.practice.choose('last', second.practice.question()?.number ?? '');
       await second.ends(ONE, 'saved');
       second.practice.close();
     };
     const { practice, ends } = await tab(name, { typing: meets, person: { after: once(phone) } });
     await practice.save(ANA, ONE);
     await vi.waitFor(() => expect(practice.question()?.files).toBeDefined(), { timeout: 4000 });
-    await practice.choose('found');
-    expect(practice.question()).toMatchObject({ usable: false });
-    await expect(practice.choose('found')).rejects.toThrow('cannot go on');
+    expect(practice.question()).toMatchObject({ id: undefined, usable: false }); // the other tab saved the entry, so only the files are left to ask about
+    await expect(practice.choose('found', practice.question()?.number ?? '')).rejects.toThrow('cannot go on');
     expect(names(practice.files())).toEqual(['SAMPLE, ANA']);
-    await practice.choose('last');
+    await practice.choose('last', practice.question()?.number ?? '');
     await ends(ONE, 'saved');
     expect([names(practice.files()), phoneOf(practice.files(), '5') === PHONE]).toEqual([['SAMPLE, ANA'], false]);
     practice.close();
@@ -304,11 +304,11 @@ describe('two tabs, in a browser that cannot hold one back', () => {
     await vi.waitFor(() => expect(practice.question()?.usable).toBe(true), { timeout: 4000 });
     await practice.cut(); // a new computer stands there now, and the question is still open
     const second = await tab(name);
-    await second.practice.choose('last');
+    await second.practice.choose('last', second.practice.question()?.number ?? '');
     await second.ends(ONE, 'saved');
     second.practice.close();
     desk = true;
-    await practice.choose('last');
+    await practice.choose('last', practice.question()?.number ?? '');
     await vi.waitFor(() => expect(practice.question()?.files).toBeDefined(), { timeout: 4000 });
     expect(practice.question()).toMatchObject({ usable: false });
     expect(text(practice.question()!.files)).toEqual(text(parts(diskOf(book))));
@@ -328,10 +328,10 @@ describe('two tabs, in a browser that cannot hold one back', () => {
     await keep.ask({ ...asked!, id: TWO, n: asked!.n + 1 }, head!);
     keep.close();
     const { practice, ends, job, typings } = await tab(name);
-    await practice.choose('last');
+    await practice.choose('last', practice.question()?.number ?? '');
     await few();
     expect([job(ONE)!.state, practice.question()?.id, typings(ONE)]).toEqual(['unsure', ONE, 0]);
-    await practice.choose('last');
+    await practice.choose('last', practice.question()?.number ?? '');
     await ends(ONE, 'saved');
     expect(names(practice.files())).toEqual(['SAMPLE, ANA']);
     practice.close();

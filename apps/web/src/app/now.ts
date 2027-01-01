@@ -6,9 +6,10 @@ import type { Tricks } from '../local/tricks';
 import type { Phone } from '../phone/says';
 import type { Page } from '../phone/store';
 import type { Mine } from '../session';
+import type { Language } from '../words';
 
 /** What the question needs of the phone. */
-export interface Asks { question?: Now['question']; run(work: (line: Line) => Promise<unknown>): Promise<unknown> }
+export interface Asks { now: Now; run(work: (line: Line) => Promise<unknown>): Promise<unknown> }
 export interface Now {
   /** off = this build has no address of an old computer. resting = nobody looked at the page yet. */
   link: 'off' | 'resting' | 'opening' | 'open' | 'lost' | 'ended' | 'busy' | 'closed' | 'old';
@@ -47,9 +48,12 @@ export interface Now {
   form?: Form;
   /** Entries that this browser has written down together with their receipt. */
   stored?: ReadonlySet<string>;
-  /** The practice copy found something that it did not type, or could not look. Nothing is typed until a person answers, and this entry asks.
-   *  kept: what was found is kept apart. usable: the shop can go on with it. Ask: how the page asks, which comes with the copy. */
-  question?: { id?: string; kept: boolean; usable: boolean; Ask: ComponentType<{ phone: Asks }>; up(now: Now, shown: Mine | undefined, begun: boolean): string | undefined };
+  /** What to say of an entry that was saved and whose record does not stand in the kept book as it was saved. Nothing for all others. */
+  fate?(id: string, lang: Language): { title: string } | undefined;
+  /** The practice copy found something that it did not type, or could not look. Nothing is typed until a person answers the question with this number.
+   *  kept: what was found is kept apart. usable: the shop can go on with it. under: how the page asks, if it asks under this entry.
+   *  up: the entry that comes up by itself, so that the question is seen. */
+  question?: { number: string; kept: boolean; usable: boolean; under(shown: string): ComponentType<{ phone: Asks }> | undefined; up(now: Now, shown: Mine | undefined, begun: boolean): string | undefined };
 }
 /** damaged = the kept book is not what was kept. elsewhere = another tab has it. broken = anything else, such as a file that did not come. */
 export type NotStarted = 'damaged' | 'open_elsewhere' | 'full' | 'closed' | 'broken';
@@ -80,7 +84,7 @@ export interface Line {
   /** Ways to get in the way of an entry. Only the practice copy has them. The line to the cloud does not. */
   tricks?: Tricks;
   /** Goes on with the book as it was found, or with the last good one. Only the practice copy asks that. */
-  choose?(book: 'found' | 'last'): Promise<void>;
+  choose?(book: 'found' | 'last', question: string): Promise<void>;
   /** Starts again after "busy", "closed" or the end of the shop. */
   again(): void;
   close(): void;

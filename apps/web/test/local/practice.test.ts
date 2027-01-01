@@ -73,7 +73,7 @@ it('a page that was closed while it typed: nobody can see that computer any more
     await new Promise((done) => setTimeout(done, 30));
     expect(later.job(ONE)).toMatchObject({ state: 'unsure', reason: 'computer_lost' });
     expect(later.state(TWO)).toBe('waiting');
-    expect(later.practice.question()).toEqual({ id: ONE, files: undefined, usable: false });
+    expect(later.practice.question()).toMatchObject({ id: ONE, files: undefined, usable: false });
     expect(rowsOf(later.practice.files())).toEqual([]);
     later.practice.close();
   }
@@ -82,7 +82,7 @@ it('a page that was closed while it typed: nobody can see that computer any more
   expect(await last.practice.save(values('ANA'), ONE)).toEqual({ id: ONE });
   await new Promise((done) => setTimeout(done, 30));
   expect(last.state(ONE)).toBe('unsure');
-  await last.practice.choose('last');
+  await last.practice.choose('last', last.practice.question()?.number ?? '');
   await vi.waitFor(() => expect([last.state(ONE), last.state(TWO)]).toEqual(['saved', 'saved']));
   expect(rowsOf((await kept(name)).head!.files).map((r) => r.values.NOMCLI)).toEqual(['ANA', 'BEA']);
   last.practice.close();
@@ -98,7 +98,7 @@ it('two tabs that find the same entry in doubt keep one record and one receipt',
   // Each of them asked, so there are two answers. A tap in either tab goes on with the next one.
   for (let tap = 0; tap < 8 && !(first.practice.stored().has(ONE) && second.practice.stored().has(ONE)); tap++) {
     const one = [first, second][tap % 2]!.practice;
-    await one.choose('last');
+    await one.choose('last', one.question()?.number ?? '');
     await one.save(values('ANA'), ONE);
     await new Promise((done) => setTimeout(done, 60));
   }
@@ -126,9 +126,9 @@ it('a tab that is still typing keeps nothing while another tab asks about the sa
   await vi.waitFor(() => expect(typing.state(ONE)).toBe('unsure'));
   expect(typing.practice.stored().has(ONE)).toBe(false);
   expect(rowsOf((await kept(name)).head?.files ?? book)).toHaveLength(0);
-  await other.practice.choose('last');
+  await other.practice.choose('last', other.practice.question()?.number ?? '');
   // The other tab had its own question by then or not. Each needs its answer.
-  if (other.practice.question()) await other.practice.choose('last');
+  if (other.practice.question()) await other.practice.choose('last', other.practice.question()?.number ?? '');
   await vi.waitFor(() => expect(other.state(ONE)).toBe('saved'));
   await typing.practice.save(values('ANA'), ONE);
   await vi.waitFor(() => expect(typing.state(ONE)).toBe('saved'));

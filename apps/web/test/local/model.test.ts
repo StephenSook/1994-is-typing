@@ -1,7 +1,7 @@
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import type { Checker } from '../../src/local/checker';
 import { realChecker } from './book';
-import { ACTS, MOMENTS, play, type Happens, type Tap } from './model';
+import { ACTS, MOMENTS, play, type Happens, type One, type Tap } from './model';
 
 let checker: Checker;
 beforeAll(async () => { checker = await realChecker(); });
@@ -31,6 +31,20 @@ const OURS: [string, Happens[], Tap[]][] = [
   ['the same tap while the question is written down', [{ at: 'typed', does: 'phone5' }, { at: 'before keep', does: 'again' }], ['again', 'found', 'again']],
 ];
 it.each(OURS)('%s', async (_name, happens, taps) => { expect(await play(checker, happens, taps)).toEqual([]); });
+/** Two things at once, the answer, and the record that we saved: the faults of the second review, one line for each. */
+const ANSWERS: [string, Happens[], Tap[]][] = [
+  ['the answer while the old computer starts after the plug', [{ at: 'first', does: 'phone5' }, { at: 'start', does: 'slow', nth: 2 }], [['cut', 'found'], 'found', 'again']],
+  ['the answer and the same entry at once, when it can be in that book', [{ at: 'typed', does: 'phone5' }], [['found', 'again'], 'again', 'other']],
+  ['two taps at once, and a second question behind', [{ at: 'first', does: 'phone5' }, { at: 'plug', does: 'phone6', nth: 2 }], ['cut', 'cut', ['last', 'last'], 'again']],
+  ['the desk changes the record that we saved', [{ at: 'first', does: 'own', nth: 2 }], ['other', 'found', 'again']],
+  ['the desk deletes the record that we saved', [{ at: 'first', does: 'gone', nth: 2 }], ['other', 'found', 'again', 'reload']],
+  ['the old computer after an answer does not start, and an entry came', [{ at: 'typed', does: 'phone5' }, { at: 'start', does: 'noStart', nth: 2 }], [['found', 'other'], 'again']],
+  ['it does not start after the plug either', [{ at: 'start', does: 'noStart', nth: 3 }], ['cut', 'other']],
+  ['the person looked at the book before, and now it is there', [{ at: 'typed', does: 'phone5' }], [['found', 'looked'], 'again', 'looked']],
+  ['the plug while the second computer starts: nobody is asked', [{ at: 'start', does: 'cut', nth: 2 }], ['other']],
+  ['the person looked, and it is not there', [{ at: 'typed', does: 'gone' }], ['found', 'looked', 'again']],
+];
+it.each(ANSWERS)('%s', async (_name, happens, taps) => { expect(await play(checker, happens, taps)).toEqual([]); });
 it('nothing happens, and the entry is saved', async () => { expect(await play(checker, [])).toEqual([]); });
 
 // What goes wrong here is planted, so its warnings say nothing new.
@@ -47,12 +61,13 @@ function dice(seed: number) {
     return ((t ^ (t >>> 14)) >>> 0) % below;
   };
 }
-const TAPS: Tap[] = ['found', 'last', 'again', 'reload', 'other'];
+const TAPS: One[] = ['found', 'last', 'again', 'reload', 'other', 'looked', 'cut'];
+const BOTH: One[] = ['found', 'last', 'again', 'other', 'cut', 'looked'];
 function orders(seed: number): [Happens[], Tap[]] {
   const any = dice(seed);
   return [
     Array.from({ length: 1 + any(4) }, () => ({ at: MOMENTS[any(MOMENTS.length)]!, does: ACTS[any(ACTS.length)]!, nth: any(4) ? 1 : 2 })),
-    [...Array.from({ length: 5 }, () => TAPS[any(TAPS.length)]!), 'found', 'again'],
+    [...Array.from({ length: 5 }, (): Tap => (any(3) ? TAPS[any(TAPS.length)]! : [BOTH[any(BOTH.length)]!, BOTH[any(BOTH.length)]!])), 'found', 'again'],
   ];
 }
 const FROM = Number(process.env.MODEL_FROM ?? 1);
@@ -62,7 +77,7 @@ it(`${MANY} random orders`, async () => {
   for (let seed = FROM; seed < FROM + MANY; seed++) {
     const [happens, taps] = orders(seed);
     const broken = await play(checker, happens, taps);
-    if (broken.length) wrong.push(`${seed}: ${happens.map((h) => `${h.does} at ${h.at} (${h.nth})`).join(', ')}; ${taps.join(' ')}: ${broken[0]}`);
+    if (broken.length) wrong.push(`${seed}: ${happens.map((h) => `${h.does} at ${h.at} (${h.nth})`).join(', ')}; ${JSON.stringify(taps)}: ${broken[0]}`);
   }
   expect(wrong).toEqual([]);
 }, 10000 + MANY * 3000);

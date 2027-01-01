@@ -115,10 +115,11 @@ export function Report({ phone }: { phone: PhoneModel }) {
   const tricks = useTricks(phone);
   const report = useSyncExternalStore(tricks?.subscribe ?? none, () => tricks?.get());
   if (!report || report.id !== phone.entry?.id) return null;
-  return <Told report={report} t={t} label={(key) => phone.form.fields.find((f) => f.key === key)?.label ?? key} />;
+  return <Told report={report} again={!['unsure', 'set_aside'].includes(phone.job?.state ?? '')} t={t} label={(key) => phone.form.fields.find((f) => f.key === key)?.label ?? key} />;
 }
 
-function Told({ report: { trick, state, change, box, finding }, t, label }: { report: Result; t: Words['t']; label: (key: string) => string }) {
+/** `again`: the entry goes on by itself. When a person has to decide first, nothing is typed again yet. */
+function Told({ report: { trick, state, change, box, finding }, again, t, label }: { report: Result; again: boolean; t: Words['t']; label: (key: string) => string }) {
   return (
     <section className="trick-told" data-state={state} aria-label={t('open')}>
       <h3>{t(trick)}</h3>
@@ -138,7 +139,7 @@ function Told({ report: { trick, state, change, box, finding }, t, label }: { re
         )}
         {box && <p>{t('cut', { label: label(box) })}</p>}
         {finding && <p className="trick-found"><Cross size={20} /><span>{found(finding, t)}</span></p>}
-        {finding && <p>{t('again')}</p>}
+        {finding && again && <p>{t('again')}</p>}
         {state === 'through' && <p className="trick-found"><Cross size={20} /><span>{t('through')}</span></p>}
       </div>
     </section>

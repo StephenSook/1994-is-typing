@@ -152,7 +152,7 @@ const tests = {
         assert.deepEqual(await asks(page, id, 0), { typings: 0, usable: false, kept: false, key: 'unsure' });
         await page.waitForTimeout(100);
         assert.equal((await kept(page)).rows, START_ROWS);
-        await page.evaluate(() => window.practice.choose('last'));
+        await page.evaluate(() => window.practice.choose('last', window.practice.question().number));
         assert.equal((await reached(page, id, ['saved', 'set_aside', 'refused'])).state, 'saved', 'it is typed again into the old book');
       }
       assert.deepEqual(await kept(page), { rows: START_ROWS + 1, stored: [id], names: (await kept(page)).names }, 'once, not twice');
@@ -215,7 +215,7 @@ const tests = {
         assert.ok(await page.evaluate(() => window.bent) >= times, 'the test must really change the file');
         assert.deepEqual(await database(page).then(({ rev, receipts }) => [rev, receipts]), [was.rev, was.receipts]);
         if (times === 2) await page.evaluate(() => window.unbend());
-        await page.evaluate(() => window.practice.choose('last'));
+        await page.evaluate(() => window.practice.choose('last', window.practice.question().number));
       }
       await page.waitForFunction((i) => window.practice.stored().has(i), id, { timeout: 60000 });
       assert.equal((await database(page)).rev, was.rev + 1);
@@ -273,10 +273,10 @@ const tests = {
       assert.deepEqual(await asks(page, id, 0), { typings: 0, usable: true, kept: true, key: 'unsure' }, what);
       assert.deepEqual(await found(), before, 'the disk exactly as it was found');
       assert.deepEqual([await five(page), await joao(page), (await database(page)).rev], [OLD, 0, 0], 'the shop has the last good book');
-      await page.evaluate((b) => window.practice.choose(b), takes);
+      await page.evaluate((b) => window.practice.choose(b, window.practice.question().number), takes);
       await page.waitForFunction((i) => window.practice.stored().has(i), waits, { timeout: 60000 });
       assert.equal(await five(page), phone, what);
-      // In the book that was found our entry can be there already, so the copy does not say that it is saved and never types it again.
+      // In the book that was found our entry can be there already, so the copy does not say that it is saved. Without a person who looked it types nothing again.
       const now = await page.evaluate((i) => window.say(i).key, id);
       assert.equal(now, takes === 'found' ? 'unsure' : 'saved_in_browser', what);
       await page.evaluate(([i, v]) => window.practice.save(v, i), [id, JOAO]);

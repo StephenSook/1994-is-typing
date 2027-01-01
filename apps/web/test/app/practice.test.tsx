@@ -32,7 +32,7 @@ function standIn() {
   let tell: (event: Record<string, unknown>) => void = () => undefined;
   let seq = 0;
   let version = 0;
-  const calls = { cleared: 0, closed: 0, cut: 0, checked: 0, chosen: [] as string[] };
+  const calls = { cleared: 0, closed: 0, cut: 0, checked: 0, chosen: [] as [book: string, question: string][] };
   /** Another tab threw the book away. This one hears of it only when it looks. */
   const book = { gone: false, question: undefined as ReturnType<Practice['question']> };
   let back: () => void = () => undefined;
@@ -42,7 +42,7 @@ function standIn() {
     tell(snapshot());
     tell(screen('main-menu'));
     return {
-      shopId: SHOP, stored: () => new Set(kept), look: vi.fn(), check: async () => { calls.checked++; if (book.gone) onGone?.(); }, cut: () => new Promise<void>((done) => { calls.cut++; back = done; }), records: () => [], question: () => book.question, choose: async (which: string) => { calls.chosen.push(which); }, clear: vi.fn(), close: () => { calls.closed++; },
+      shopId: SHOP, stored: () => new Set(kept), look: vi.fn(), check: async () => { calls.checked++; if (book.gone) onGone?.(); }, cut: () => new Promise<void>((done) => { calls.cut++; back = done; }), records: () => [], question: () => book.question, lost: () => new Map(), choose: async (...answer: [string, string]) => { calls.chosen.push(answer); }, clear: vi.fn(), close: () => { calls.closed++; },
       files: () => [['CVBCLIEN.DBF', new Uint8Array([3, 126])], ['CVICLI1.NTX', new Uint8Array([6])]],
       save: async (values: Record<string, string>, id: string) => {
         saved.push({ id, values });
@@ -261,16 +261,16 @@ describe('the page while the copy runs', () => {
     await user.selectOptions(page.getByRole('combobox', { name: 'State' }), 'SP');
     await user.click(button('Save'));
     await waitFor(() => expect(engine.saved).toHaveLength(1));
-    engine.book.question = { id: engine.saved[0]!.id, files: [], usable: true };
+    engine.book.question = { number: 'q1', id: engine.saved[0]!.id, files: [], usable: true };
     await engine.say('unsure', { reason: 'somebody_else' });
     expect(foot()).toRead('Could not tell');
-    for (const words of ['Put this copy back?', 'Newer entries are taken out.']) expect(foot()).toRead(words);
+    for (const words of ['Put this copy back?', 'The files hold changes that we did not type. If you put the copy back, they are gone.']) expect(foot()).toRead(words);
     expect(foot()).not.toRead('Is it there?');
     expect(foot()).not.toRead('Saved in this browser');
     // No other way out is offered here. "It is not there" would be a guess.
     expect(within(foot()).getAllByRole('button').map((b) => plain(b.textContent!))).toEqual(['Keep it', 'Put it back']);
     await user.click(button(answer));
-    await waitFor(() => expect(engine.calls.chosen).toEqual([book]));
+    await waitFor(() => expect(engine.calls.chosen).toEqual([[book, 'q1']]));
     expect(engine.saved).toHaveLength(1);
     engine.book.question = undefined;
     await engine.say('unsure', { reason: 'may_be_there' });
@@ -289,7 +289,7 @@ describe('the page while the copy runs', () => {
     await engine.say('waiting', { queuePosition: 0 });
     await user.click(button('Add another'));
     await user.type(field('Name'), 'Bea');
-    engine.book.question = { id: engine.saved[0]!.id, files: [], usable: true };
+    engine.book.question = { number: 'q1', id: engine.saved[0]!.id, files: [], usable: true };
     await engine.say('unsure', { reason: 'somebody_else' });
     expect(field('Name')).toHold('Bea');
     expect(foot()).not.toRead('Could not tell');
@@ -305,11 +305,11 @@ describe('the page while the copy runs', () => {
     await user.selectOptions(page.getByRole('combobox', { name: 'State' }), 'SP');
     await user.click(button('Save'));
     await waitFor(() => expect(engine.saved).toHaveLength(1));
-    engine.book.question = { id: engine.saved[0]!.id, ...found, files: 'files' in found ? [] : undefined };
+    engine.book.question = { number: 'q1', id: engine.saved[0]!.id, ...found, files: 'files' in found ? [] : undefined };
     await engine.say('unsure', { reason: 'computer_lost' });
     expect(within(foot()).getAllByRole('button').map((b) => plain(b.textContent!))).toEqual([name]);
     await user.click(button(name));
-    await waitFor(() => expect(engine.calls.chosen).toEqual(['last']));
+    await waitFor(() => expect(engine.calls.chosen).toEqual([['last', 'q1']]));
   });
 
   it('an entry that could not be written down at first goes in under its own number when it can', async () => {
