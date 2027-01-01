@@ -14,7 +14,17 @@ ROOT = Path(__file__).resolve().parents[1]
 LOCAL = ROOT / "apps/web/src/local/js-dos"
 BUILD = ROOT / "spikes/js-dos/build.py"
 ENGINE = runpy.run_path(str(BUILD))["ENGINE"]
-EMULATORS = "e6f4e5449a5b17ae3ea0fdccfd453c8d299e9ea5"
+REPOS = {
+    "js-dos/emulators": "e6f4e5449a5b17ae3ea0fdccfd453c8d299e9ea5",
+    "caiiiycuk/js-dos": "2ea409b41189c380df5a91640bdbec8cf1e100e3",
+    "emscripten-core/emscripten": "dc80f645ee70178c11666de0c3860d9e064d50e4",
+}
+# Without one of these the archive is not the source: the build files, the changed DOSBox, our packing step and the licence.
+NEEDED = (
+    "REVISIONS", "BINARY.sha256", "LICENSE.txt", "SOURCE.md", "build.py", "dosbox-source", "zlib-1.3.1.tar.gz",
+    "emulators/CMakeLists.txt", "emulators/targets/dosbox.cmake", "emulators/native/dosbox/COPYING", "emulators/native/dosbox/src/dosbox.cpp",
+    "js-dos/package.json", "emscripten/tools/ports/zlib.py",
+)
 ZLIB = "8c9642495bafd6fad4ab9fb67f09b268c69ff9af0f4f20cf15dfc18852ff1f312bd8ca41de761b3f8d8e90e77d79f2ccacd3d4c5b19e475ecf09d021fdfe9088"
 
 
@@ -48,26 +58,46 @@ def check_build(folder):
         print(expected, name)
 
 
+def pins():
+    return "".join(f"{sha}  {name}\n" for name, sha in ENGINE.items())
+
+
 def verify(output):
-    actual = {}
+    """The archive agrees with its own list, and it is the source of the two files that we ship."""
+    actual, seen, small = {}, set(), {}
     recorded = None
     with tarfile.open(output, "r|gz") as archive:
         for member in archive:
+            if member.name in seen:
+                raise SystemExit(f"{member.name} is in the archive twice")
+            seen.add(member.name)
             if not member.isfile():
                 continue
             with archive.extractfile(member) as stream:
                 if member.name == "SHA256SUMS":
                     recorded = stream.read().decode()
+                elif member.name in ("REVISIONS", "BINARY.sha256"):
+                    small[member.name] = stream.read()
+                    actual[member.name] = hashlib.sha256(small[member.name]).hexdigest()
                 else:
                     actual[member.name] = hashlib.file_digest(stream, "sha256").hexdigest()
     if not recorded or recorded != "".join(f"{sha}  {name}\n" for name, sha in actual.items()):
         raise SystemExit("source archive checksum mismatch")
+    missing = [name for name in NEEDED if name not in actual]
+    if missing:
+        raise SystemExit("not in the archive: " + ", ".join(missing))
+    if small["BINARY.sha256"].decode() != pins():
+        raise SystemExit("the archive belongs to another build")
+    revisions = small["REVISIONS"].decode().splitlines()
+    for repo, commit in REPOS.items():
+        if f"{commit}  {repo}" not in revisions:
+            raise SystemExit(f"wrong or missing revision for {repo}")
     print(digest(output), output)
 
 
 def collect(base, output):
     em = base / "emulators"
-    revisions = checkout(em, "js-dos/emulators", EMULATORS)
+    revisions = checkout(em, "js-dos/emulators", REPOS["js-dos/emulators"])
     git(em, "-c", "url.https://github.com/.insteadOf=git@github.com:", "submodule", "update", "--init", "--recursive", "--depth=1")
     for line in git(em, "submodule", "status", "--recursive").splitlines():
         if line.startswith(("-", "+", "U")):
@@ -75,14 +105,14 @@ def collect(base, output):
         revisions += line.strip() + "\n"
     if git(em / "native/dosbox", "rev-parse", "HEAD") != git(em, "rev-parse", "HEAD:native/dosbox"):
         raise SystemExit("wrong DOSBox revision")
-    revisions += checkout(base / "js-dos", "caiiiycuk/js-dos", "2ea409b41189c380df5a91640bdbec8cf1e100e3")
-    revisions += checkout(base / "emscripten", "emscripten-core/emscripten", "dc80f645ee70178c11666de0c3860d9e064d50e4")
+    for name, repo in (("js-dos", "caiiiycuk/js-dos"), ("emscripten", "emscripten-core/emscripten")):
+        revisions += checkout(base / name, repo, REPOS[repo])
     zlib = base / "zlib-1.3.1.tar.gz"
     urllib.request.urlretrieve("https://github.com/madler/zlib/archive/refs/tags/v1.3.1.tar.gz", zlib)
     if hashlib.sha512(zlib.read_bytes()).hexdigest() != ZLIB:
         raise SystemExit("wrong zlib archive")
     (base / "REVISIONS").write_text(revisions)
-    (base / "BINARY.sha256").write_text("".join(f"{sha}  {name}\n" for name, sha in ENGINE.items()))
+    (base / "BINARY.sha256").write_text(pins())
     for path in (LOCAL / "SOURCE.md", LOCAL / "LICENSE.txt", BUILD, Path(__file__)):
         shutil.copy(path, base)
     with tarfile.open(output, "x:gz") as archive, (base / "SHA256SUMS").open("w") as sums:
