@@ -171,8 +171,10 @@ Everything that is heard about an entry goes through one class, `Book`, and ever
 - **No value of the shop is ever written to the disk.** The phone keeps the version, the state and the time of the proof. So a restart reads the receipt again, and a full disk leaves nothing behind.
 - The file of the app has a new name, `line-3.db`. Files of the older apps are deleted whole at the start. The app is in no store, so only test phones had one.
 
-Two limits, accepted:
+Limits, accepted:
 
+- Only pictures carry an `eventNo`. So a new line whose first picture is as old as the last picture that the phone saw still confirms the right, also when a message about an entry came in between.
+- A line that opened and ended before its first picture makes an answer on its way late too. The entry then shows an older time of "Saved at" until the next answer, and that time is true.
 - A doubt ("could not tell") that a full phone could not write down is lost when the app is closed. "Saved at" stays true by its time.
 - Android keeps the state of a screen outside of the app. No box of the form is in it, because nobody could take the shop's words back from there. The app keeps what the person wrote itself.
 - The notice waits for the answer of the shop too, before it says Saved, and it says the time of the proof with it. Nobody writes the notice again when Android stops the app. There is no push from the server yet.

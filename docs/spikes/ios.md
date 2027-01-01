@@ -32,6 +32,7 @@ On GitHub the screen tests have their own file, `.github/workflows/ios-screens.y
 - **The cover goes before the app does anything else.** See "The cover" below.
 - **The app opens no shop by itself, and an invitation joins nothing by itself.** A yes on one screen is needed. A scan for a box cannot join: the code does not get the invitation.
 - **The lock screen is driven by the app for now.** It moves on only while the app runs. After 120 seconds without news it says that the state is old. The state it takes (`id, kind, state, stateVersion, queuePosition, rev`) is ready for a push, and an older `stateVersion` is ignored.
+- **The lock screen speaks the language of the phone.** The screen tests give a language only to the app, so the lock screen in their pictures is in the language of the simulator. On a simulator that is set to Arabic it was Arabic and ran from right to left (January 1, 2027).
 - **The app reads no old screen with the camera.** The place for such a reader and the package `OldScreen` were taken out on January 1, 2027, because typing into a real old computer is not part of the product.
 
 ## The seven promises
@@ -104,8 +105,10 @@ Everything that is heard about an entry goes through one class, `Book`, and ever
 - **No value of the shop is ever written to the disk.** The phone keeps the version, the state and the time of the proof. So a restart reads the receipt again, and a full disk leaves nothing behind.
 - The file of the app has a new name, `line-3.db`. Files of the older apps are deleted whole at the start. The app is in no store, so only test phones had one.
 
-Two limits, accepted:
+Limits, accepted:
 
+- Only pictures carry an `eventNo`. So a new line whose first picture is as old as the last picture that the phone saw still confirms the right, also when a message about an entry came in between.
+- A line that opened and ended before its first picture makes an answer on its way late too. The entry then shows an older time of "Saved at" until the next answer, and that time is true.
 - A doubt ("could not tell") that a full phone could not write down is lost when the app is closed. "Saved at" stays true by its time.
 - The system keeps nothing of a form: no screen of the app asks it to. The app keeps what the person wrote itself.
 - On the lock screen Saved and Undone stand with the time of the proof. The app does not say Saved without an answer of the shop. While the app is closed nobody asks, so the lock screen says Saved only after the app was opened again. There is no push from the server yet.

@@ -32,7 +32,8 @@ class PicturesTest(private val name: String, private val phone: String, private 
         @JvmStatic @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")
         fun phones() = listOf(
             arrayOf<Any>("small", "en-$SMALL", 1f), arrayOf<Any>("large", "en-$LARGE", 1f), arrayOf<Any>("dark", "en-" + LARGE.replace("notnight", "night"), 1f),
-            arrayOf<Any>("german", "de-$SMALL", 1f), arrayOf<Any>("hebrew", "iw-ldrtl-$LARGE", 1f), arrayOf<Any>("big", "en-$LARGE", 2f),
+            arrayOf<Any>("german", "de-$SMALL", 1f), arrayOf<Any>("hebrew", "iw-ldrtl-$LARGE", 1f), arrayOf<Any>("arabic", "ar-ldrtl-$SMALL", 1f),
+            arrayOf<Any>("big", "en-$LARGE", 2f),
         )
     }
 
