@@ -224,7 +224,7 @@ export async function play(checker: Checker, happens: Happens[], taps: Tap[] = [
     const watched: Checker = { ...checker, check: (...q) => { const v = checker.check(...q); passed.add(v.sha); return v; } };
     if (meets) tab = own;
     own.practice = await runPractice({ keep: slow, checker: watched, computers: computers(own), program, book }, {
-      pace: 0, dark: 0, retry: 0, onEvent(e: LiveEvent) { own.page = receive(own.page ?? initial(e.shopId), e, 0); },
+      pace: 0, dark: 0, retry: 0, onEvent(e: LiveEvent) { own.page = receive(own.page ?? { ...initial(e.shopId), local: () => true }, e, 0); },
     });
     return own;
   }
