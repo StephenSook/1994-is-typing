@@ -156,7 +156,7 @@ export function usePhone({ store, now, session, line, practise, form, program, w
       return setTrouble(session.lasting ? 'phoneFull' : 'practiceClosed');
     }
     if (form) setDraft(EMPTY);
-    numbers.start('add_another');
+    numbers.another();
     listed();
     // Its words are kept now under the new number.
     if (form?.from) void throwAway(form.from);
@@ -197,7 +197,7 @@ export function usePhone({ store, now, session, line, practise, form, program, w
   };
   /** The person takes other words into the form. */
   const fresh = (values: Draft) => {
-    numbers.start('add_another');
+    numbers.another();
     setDraft({ ...values, practice: practising(store.get()) });
     another();
   };

@@ -61,7 +61,7 @@ export function afterEntry({ store, now, session, form, draft, entry, ended, key
       if (!entry || twice !== entry.id) return;
       setTwice(undefined);
       const origin = originOf(entry);
-      post({ ...entry, ...origin, id: numbers.start('add_another'), of: undefined, taken: undefined, proven: undefined, tried: undefined, refused: undefined, noted: undefined, sample: undefined }, mayBeIn(store.get(), session, origin));
+      post({ ...entry, ...origin, id: numbers.another(), of: undefined, taken: undefined, proven: undefined, tried: undefined, refused: undefined, noted: undefined, sample: undefined }, mayBeIn(store.get(), session, origin));
     },
     /** Asks what became of it. The number stays, so it can never go in twice. */
     askAgain: () => entry && void run((l) => l.ask(entry.id)),

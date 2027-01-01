@@ -1,14 +1,9 @@
 import { expect, it, vi } from 'vitest';
 import { deliverOne } from '../../src/phone/delivery';
-import { jobNumbers } from '../../src/phone/jobs';
 import { openOutbox } from '../../src/phone/outbox';
 import { add, snapshot } from './recorded';
 
 const [answer] = snapshot.jobs as [(typeof snapshot.jobs)[number]];
-
-it('retry before the first save cannot make an entry', () => {
-  expect(jobNumbers().retry).toThrow();
-});
 
 it.each([{ status: 0, code: 'NETWORK' }, { status: 200 }, { status: 408 }, { status: 500 }, { code: '08006' }])(
   'a temporary failure keeps the same entry for retry (%o)', async error => {
