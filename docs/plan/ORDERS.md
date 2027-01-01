@@ -95,4 +95,5 @@ The test also takes the rules away, one at a time, and the program has to find a
 - One kind of entry: an add. The other kinds are in it only as messages that move the book.
 - No clock: a time limit can end at any moment, and the growing waits between two tries are not in it. A picture with older rights on a new line cannot come from this database.
 - An undo whose target or whose `rev` nobody can read is not in it. `CONTRACT.md` says what holds then.
+- A receipt from after the newest book that the client knows gives no Saved (`receipts.json`), and the client asks for a picture first. That step is not in the model.
 - That an entry which is not on the screen is asked about later is not in it. The model asks at once.
