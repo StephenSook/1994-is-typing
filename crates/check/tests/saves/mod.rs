@@ -23,15 +23,19 @@ struct Save {
 /// All captures were made on this day, and the old computer had the same day.
 pub const DAY: &str = "20261231";
 
+/// The captures stand beside the tests of `check`. The tests of `web` replay them too, and those run in another folder.
+const HERE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../check/tests");
+
 /// `fluxo-3` is the third capture of the program `fluxo`.
 pub fn replay(id: &str) -> (Input, BookSource, BookSource) {
     let program = id.split_once('-').map_or(id, |(program, _)| program);
     // A program that we may not share has no folder in programs/. Only its book of invented records is here.
-    let dir =
-        Some(Path::new("tests/books").join(program)).filter(|d| d.is_dir()).unwrap_or_else(|| Path::new("../../programs").join(program));
+    let dir = Some(Path::new(HERE).join("books").join(program))
+        .filter(|d| d.is_dir())
+        .unwrap_or_else(|| Path::new("../../programs").join(program));
     let manifest: ProgramManifest = contract::read(&fs::read_to_string(dir.join("manifest.json")).expect("manifest")).expect("program");
     let map: contract::FormMap = contract::read(&fs::read_to_string(dir.join("map.json")).expect("map")).expect("form map");
-    let save: Save = serde_json::from_slice(&fs::read(format!("tests/saves/{id}.json")).expect("capture")).expect("save");
+    let save: Save = serde_json::from_slice(&fs::read(format!("{HERE}/saves/{id}.json")).expect("capture")).expect("save");
     let parent = BookSource {
         tables: manifest.tables,
         storage_table: map.text.storage.table.clone(),
