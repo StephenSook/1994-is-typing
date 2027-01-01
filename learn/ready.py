@@ -8,9 +8,9 @@ A map can leave a place open for a text of the shop, like {show-8}. Then this as
 The result goes into cloud.json beside the map and into page.md. The driver is `crates/driver` at the commit that `--driver` names, with
 `learn/driver/typist.rs` built inside. It does not run in CI, because that crate is not on this branch.
 """
-import getpass, json, pathlib, re, sys, tempfile
+import json, pathlib, re, sys, tempfile
 
-import cloud
+import ask, cloud
 from out import PLAIN
 from learn import PRIVATE, Stuck, Words, digest, page
 
@@ -40,7 +40,7 @@ def given(k, map):
     text = json.dumps(map)
     names = sorted(set(re.findall(r"\{((?:start|menu|show)-\d+)\}", text)))
     for name in names:
-        said = getpass.getpass(f"The text for {name}: ")
+        said = ask.secret(name)
         k.private.hold(said)
         text = text.replace(f"{{{name}}}", json.dumps(said)[1:-1])
     return json.loads(text), names
@@ -62,7 +62,10 @@ def main():
     work, tries, names = pathlib.Path(tempfile.mkdtemp(prefix="ready-")).resolve(), [], []
     k, box = cloud.learner(a, learned, work), free_text(report["boxes"])
     if box:
-        map, names = given(k, learned)
+        try:
+            map, names = given(k, learned)
+        except ask.BadAnswer as e:
+            k.private.stop(e)
         for name, values in edges(k, box, records):
             (work / name).mkdir()
             try:

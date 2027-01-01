@@ -3,7 +3,7 @@ so there is no question without a use for its answer.
 
 An answer stands on the command line of the next run, `--answer "<question>=<answer>"`. It is a gift, and the report lists it.
 """
-import re, shlex
+import getpass, re, shlex, sys
 
 from out import KEYS
 
@@ -12,6 +12,15 @@ NOWHERE = "nowhere"
 
 class BadAnswer(Exception):
     """An answer that cannot be used, with the reason. It never repeats the answer: that can be a word of the shop's book."""
+
+
+def secret(name):
+    """A text that can be private. It never stands on a command line, where every program of this computer can read it. A person types it at the
+    terminal, where nothing shows, or it is one line of the standard input."""
+    text = getpass.getpass(f"The text for {name} (it does not show): ") if sys.stdin.isatty() else sys.stdin.readline().rstrip("\r\n")
+    if not text:
+        raise BadAnswer(f"nobody gave the text for {name}")
+    return text
 
 
 def one_word(text):
@@ -29,8 +38,8 @@ def keys(text):
         raise BadAnswer("a quote is not closed") from None
     if not steps:
         raise BadAnswer("an empty answer")
-    if any(s not in KEYS and not (s[0] in "=@" and s[1:]) for s in steps):
-        raise BadAnswer("a key has a name that we do not know. Names are like Enter, Down, F10, and a text begins with =")
+    if any(s not in KEYS and s != "ask" and not (s[0] in "=@" and s[1:]) for s in steps):
+        raise BadAnswer("a key has a name that we do not know. Names are like Enter, Down, F10, one letter begins with =, and a longer text is the word ask")
     return steps
 
 

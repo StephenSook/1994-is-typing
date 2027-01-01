@@ -92,9 +92,10 @@ class Learner:
         a.letters = self.answers["letters"] or a.letters
         a.show = self.answers["show"] or a.show or []  # an answer corrects what stood on the command line
         a.start, a.menu, a.show = (placeholders(w, getattr(a, w), self.texts) for w in ("start", "menu", "show"))
+        for real in self.texts.values():
+            self.private.hold(real)
         self.brain, self.file = Brain(), None  # once it is known, every try is read from the file of the record and no other
         for name, real in self.texts.items():
-            self.private.hold(real)
             try:
                 real.encode(f"cp{a.letters}")
             except UnicodeEncodeError:
@@ -915,7 +916,7 @@ def main():
     p.add_argument("--language", default="en")
     p.add_argument("--letters", type=int, default=437, help="the letter table, like 860")
     p.add_argument("--conf", nargs="*", default=[], help="settings of the emulator, like keyboard_layout='po 860'")
-    p.add_argument("--start", nargs="*", default=[], help="keys to the first menu. A name, or =text")
+    p.add_argument("--start", nargs="*", default=[], help="keys to the first menu. A name, or one letter like =3, or the word ask for a longer text. Then the learner asks for it, or reads one line for each from its input")
     p.add_argument("--menu", nargs="*", default=[], help="keys from there to the form")
     p.add_argument("--show", nargs="*", default=[], help="keys that show a saved record, when the learner asks for them. @last-name types what the record holds in the box last-name")
     p.add_argument("--answer", nargs="*", default=[], help="the whole text of a question, as the report shows it, then = and the answer. Every question of the report can be answered like this")

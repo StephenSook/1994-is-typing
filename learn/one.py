@@ -92,17 +92,18 @@ BOX = re.compile(r"\{([a-z0-9]+(?:-[a-z0-9]+)*)\}")
 
 
 def placeholders(where, steps, texts):
-    """A text that a person gave can be a password. From here on only its place in the row of keys is known: ={start-1}.
+    """A text that a person gave can be a password, so the word `ask` stands for it, and it is read now. From here on only its place in the row
+    of keys is known: ={start-1}. One letter for a menu can stand there itself, like =3.
 
     @last-name on the way to a saved record is no text of a person. It stands for what the record holds in the box last-name."""
     got = []
     for n, step in enumerate(steps, 1):
         if where == "show" and step.startswith("@"):
             step = f"={{{step[1:]}}}"
-        elif step.startswith("="):
-            if not step[1:]:
-                raise NotLearned(f"key {n} of {where} is an empty text")
-            texts[f"{where}-{n}"] = step[1:]
+        elif step == "ask" or step.startswith("="):
+            if step != "ask" and len(step) != 2:
+                raise ask.BadAnswer(f"key {n} of {where} is a text and not one letter: write the word ask in its place, and the learner reads the text without a trace")
+            texts[f"{where}-{n}"] = ask.secret(f"{where}-{n}") if step == "ask" else step[1:]
             step = f"={{{where}-{n}}}"
         got.append(step)
     return got

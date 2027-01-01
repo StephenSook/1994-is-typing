@@ -5,9 +5,10 @@
 `cargo test -p finder` runs it too, with the gate that it just built. Each program notes every key with the screen that it had when the
 key came. So a test can say: this letter never came while that menu stood there.
 """
-import contextlib, io, json, os, pathlib, sys, tempfile, types, unittest, unittest.mock
+import contextlib, io, json, os, pathlib, subprocess, sys, tempfile, types, unittest, unittest.mock
 
 sys.path[:0] = [str(pathlib.Path(__file__).resolve().parent), str(pathlib.Path(__file__).resolve().parents[1] / "spikes/2a")]
+import box as outside
 import follow, hands, learn, one
 from allow import Allowed
 from out import Out
@@ -909,7 +910,16 @@ class Run(Case):
     def run_it(self, react, show):
         top = pathlib.Path(self.top.name).resolve()
         (top / "given").mkdir(), (top / "given/A.DBF").write_bytes(b"x")
-        self.programs = []
+        self.programs, started, real = [], [], subprocess.Popen
+
+        class Seen(real):
+            """Every process that starts. The container is only looked at: nothing here needs Docker."""
+
+            def __init__(self, words, *args, **more):
+                started.append(list(map(str, words)))
+                if words[0] == "docker":
+                    raise OSError("no container in this test")
+                super().__init__(words, *args, **more)
 
         class Each(InProcess):
             """Every copy is a program of its own, in a folder of its own."""
@@ -917,19 +927,23 @@ class Run(Case):
             def __init__(hands, folder, out, *private):
                 out.mkdir(parents=True)
                 InProcess.__init__(hands, folder, out, *private)
+                with contextlib.suppress(OSError):
+                    outside.Hands(folder, out / "real", *private)
                 hands.p = Program([(1, 5, LONG), (3, 5, "Password:")], (), (3, 15), react())
                 self.programs.append(hands.p)
 
         one.Hands = Each
         a = types.SimpleNamespace(work=None, folder=top / "given", out=top / "out", run="A.EXE", letters=437, conf=[], quiet=0, id="a", form="f", language="en", layout=None, unseen=0,
-                                  start=["=hunter2x", "Enter", "=sesame44", "Enter"], menu=["=rosebud77", "Enter"], show=show, answer=[])
+                                  start=["ask", "Enter", "ask", "Enter"], menu=["ask", "Enter"], show=show, answer=[])
         said = io.StringIO()
-        with contextlib.redirect_stdout(said), contextlib.redirect_stderr(said):
+        given = io.StringIO("".join(f"{text}\n" for text in self.GIVEN))
+        with contextlib.redirect_stdout(said), contextlib.redirect_stderr(said), unittest.mock.patch.object(sys, "stdin", given), unittest.mock.patch.object(subprocess, "Popen", Seen):
             report = learn.once(a, top)
+        self.assertEqual({pathlib.Path(words[0]).name for words in started}, {"docker", "learn"}, "the processes were really seen")
         files = {str(p.relative_to(top)): p.read_bytes().decode("utf8") for p in top.rglob("*") if p.is_file()}
         names = {pathlib.Path(n).name for n in files}
         self.assertLessEqual({"report.json", "page.md", "learn.log", "trail.jsonl"}, names)
-        for name, text in {**files, "the output": said.getvalue()}.items():
+        for name, text in {**files, "the output": said.getvalue(), "the command lines": json.dumps(started)}.items():
             for secret in self.GIVEN:
                 for part in (secret, secret[:5], secret[-5:]):
                     self.assertNotIn(part, text.lower(), name)

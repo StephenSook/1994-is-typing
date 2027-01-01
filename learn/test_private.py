@@ -61,8 +61,27 @@ def copy(lines, texts):
 class Texts(unittest.TestCase):
     def test_a_given_text_is_a_placeholder_from_the_first_line(self):
         texts = {}
-        self.assertEqual(one.placeholders("start", ["Enter", f"={SECRET}"], texts), ["Enter", "={start-2}"])
-        self.assertEqual(texts, {"start-2": SECRET})
+        with unittest.mock.patch.object(sys, "stdin", io.StringIO(f"{SECRET}\n")):
+            self.assertEqual(one.placeholders("start", ["Enter", "ask", "=3"], texts), ["Enter", "={start-2}", "={start-3}"])
+        self.assertEqual(texts, {"start-2": SECRET, "start-3": "3"})
+
+    def test_a_longer_text_on_the_command_line_is_refused(self):
+        """Red before: every program of this computer could read it there, and the shell kept it."""
+        for option in ("--start", "--menu", "--show"):
+            with tempfile.TemporaryDirectory() as t:
+                p = subprocess.run([sys.executable, "-B", str(pathlib.Path(learn.__file__)), t, "--run", "A.EXE", "--out", f"{t}/out", "--work", t, option, "Enter", "=q7"], capture_output=True, text=True)
+                self.assertEqual(p.returncode, 1)
+                self.assertRegex(p.stderr, rf"^key 2 of {option[2:]} is a text and not one letter: write the word ask in its place[^.\n]*\n$")
+                self.assertNotIn("q7", p.stdout + p.stderr + "".join(f.read_text("utf8") for f in pathlib.Path(t).rglob("*") if f.is_file()))
+
+    def test_a_text_is_typed_where_it_does_not_show_or_comes_from_the_input(self):
+        with unittest.mock.patch.object(ask, "sys", types.SimpleNamespace(stdin=types.SimpleNamespace(isatty=lambda: True))), unittest.mock.patch.object(ask.getpass, "getpass", lambda _: SECRET):
+            self.assertEqual(ask.secret("start-1"), SECRET)
+        with unittest.mock.patch.object(sys, "stdin", io.StringIO("one \r\n\n")):
+            self.assertEqual(ask.secret("start-1"), "one ")
+            for _ in range(2):  # an empty line, and no line at all
+                with self.assertRaises(ask.BadAnswer):
+                    ask.secret("start-2")
 
     def test_the_real_text_goes_to_the_program_and_not_into_the_log(self):
         c = copy(["Password"], {"start-1": SECRET})
@@ -78,14 +97,14 @@ class Texts(unittest.TestCase):
         with self.assertRaises(one.Stuck):
             copy([""], {}).go(["={start-1}"])
 
-    def learner(self, top, private=None, **keys):
+    def learner(self, top, private=None, given="", **keys):
         (top / "given").mkdir()
         (top / "given/A.DBF").write_bytes(b"x")
         a = types.SimpleNamespace(work=top, folder=top / "given", run="A.EXE", letters=437, conf=[], quiet=0, id="a", language="en", layout=None,
                                   **{**dict(out=top, start=[], menu=[], show=[], answer=[]), **keys})
         real, learn.Brain = learn.Brain, Stand
         try:
-            with contextlib.redirect_stderr(io.StringIO()) as self.err:
+            with contextlib.redirect_stderr(io.StringIO()) as self.err, unittest.mock.patch.object(sys, "stdin", io.StringIO(given)):
                 return learn.Learner(a, private)
         finally:
             learn.Brain = real
@@ -93,7 +112,7 @@ class Texts(unittest.TestCase):
     def test_map_report_and_log_hold_no_given_text(self):
         with tempfile.TemporaryDirectory() as t:
             top = pathlib.Path(t).resolve()
-            k = self.learner(top, start=[f"={SECRET}", "=k"], menu=["=3"], show=["=9"])
+            k = self.learner(top, given=f"{SECRET}\n", start=["ask", "=k"], menu=["=3"], show=["=9"])
             first, menu = dict(lines=["Password"]), dict(lines=[f"Welcome {SECRET}", "3. Items"])
             k.steps_seen = [("={start-1}", first), ("={start-2}", first), ("={menu-1}", menu), (None, menu)]
             k.trail, k.w = [dict(kind="box", at=(1, 2, 3))], types.SimpleNamespace(known={}, broke={})
@@ -118,7 +137,7 @@ class Texts(unittest.TestCase):
     def test_a_given_text_like_a_property_name_changes_nothing(self):
         with tempfile.TemporaryDirectory() as t:
             top = pathlib.Path(t).resolve()
-            self.learner(top, start=["=press"], menu=["=label"])
+            self.learner(top, given="press\nlabel\n", start=["ask"], menu=["ask"])
             shas = {n: learn.digest(self.BUILT[n]) for n in self.BUILT}
             learn.write_tested(top, self.BUILT, shas)
             for n, sha in shas.items():
@@ -187,7 +206,7 @@ class Texts(unittest.TestCase):
 
     def test_a_letter_outside_the_table_is_not_repeated(self):
         with tempfile.TemporaryDirectory() as t, self.assertRaises(SystemExit):
-            self.learner(pathlib.Path(t).resolve(), start=["=p\u0141ss"])
+            self.learner(pathlib.Path(t).resolve(), given="p\u0141ss\n", start=["ask"])
         self.assertIn("start-1 has a letter", self.err.getvalue())
         self.assertNotIn("\u0141", self.err.getvalue())
 
@@ -815,9 +834,8 @@ class Shows(unittest.TestCase):
 
     def test_a_box_name_is_no_text_of_a_person(self):
         texts = {}
-        self.assertEqual(one.placeholders("show", ["@last-name", "=F", "={code}"], texts), ["={last-name}", "={show-2}", "={show-3}"])
-        self.assertEqual(texts, {"show-2": "F", "show-3": "{code}"})
-        self.assertEqual(one.placeholders("start", ["={last-name}"], texts), ["={start-1}"], "there is no record on the way to the form")
+        self.assertEqual(one.placeholders("show", ["@last-name", "=F"], texts), ["={last-name}", "={show-2}"])
+        self.assertEqual(texts, {"show-2": "F"})
 
     def test_the_value_of_the_record_is_typed(self):
         c = copy([""], {})
@@ -911,7 +929,7 @@ class Ready(unittest.TestCase):
                 (top / f"{name}.json").write_text(json.dumps(data))
             good = dict(end=dict(verified=[]), file=[1], proof=dict(state="saved", openedAgain=True))
             k = types.SimpleNamespace(private=out.Out(Stand))
-            with unittest.mock.patch.multiple(cloud, learner=lambda *_: k, record=lambda _, m, *__: maps.append(m) or dict(good), ours=dict), unittest.mock.patch.object(ready.getpass, "getpass", lambda _: SECRET), \
+            with unittest.mock.patch.multiple(cloud, learner=lambda *_: k, record=lambda _, m, *__: maps.append(m) or dict(good), ours=dict), unittest.mock.patch.object(sys, "stdin", io.StringIO(f"{SECRET}\n")), \
                  unittest.mock.patch.object(sys, "argv", ["ready.py", t, "--result", t, "--typist", "x", "--driver", "y"]), contextlib.redirect_stdout(io.StringIO()), self.assertRaises(SystemExit) as end:
                 ready.main()
             said = (top / "cloud.json").read_text()

@@ -3,5 +3,5 @@
 #   ./scripts/learn programs/sccv --run "set CLIPPER=F40;SCCV.EXE" --letters 860 --menu Enter --out ~/shop/learned/sccv
 set -euo pipefail
 here="$(cd "$(dirname "$0")/.." && pwd)"
-(cd "$here" && rustup run stable cargo build --quiet --locked -p finder)
+(cd "$here" && rustup run stable cargo build --quiet --locked -p finder < /dev/null)
 exec python3 -B "$here/learn/learn.py" "$@"
