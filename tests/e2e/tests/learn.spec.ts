@@ -84,7 +84,8 @@ test('after a file that is no program the next run starts clean', async ({ page 
   await watched(page);
   const words = { status: 200, contentType: 'text/html', body: '<!doctype html><p>We are back soon</p>' };
   // The host sends words in the place of a file, and says that all is well: first for the emulator itself, then for the script that starts it.
-  for (const [file, started] of [[/wdosbox[^/]*\.pack/, false], [/wdosbox[^/]*\.js/, true]] as const) {
+  // `wdosbox.wasm-*.js` is another file: a shared piece of this page, and without it there is no page that could say anything.
+  for (const [file, started] of [[/wdosbox[^/]*\.pack/, false], [/wdosbox-[^/]*\.js/, true]] as const) {
     await page.route(file, (route) => route.fulfill(words));
     await page.goto('/learn/');
     await expect(main(page)).toHaveAttribute('data-now', 'broke', { timeout: 60000 });
