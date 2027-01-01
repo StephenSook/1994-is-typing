@@ -4,6 +4,7 @@ import { act, fireEvent, render, screen as page } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { OldScreen } from '../../src/look/crt';
 import { machineOf } from '../../src/desk/machine';
+import { OldComputer } from '../../src/desk/OldComputer';
 import { whatNow } from '../../src/desk/whatNow';
 import { atRest, jobOf, type Now } from '../../src/app/now';
 import { sccv, customer } from '../../src/app/programs/sccv';
@@ -12,6 +13,7 @@ import { statusOf } from '../../src/app/usePhone';
 import { initial } from '../../src/phone/page';
 import { job, receiptFor, screen } from '../../src/draft-assets/recorded';
 import { loadWords } from '../../src/words';
+import { WordsContext } from '../../src/words/use';
 import { ID, mine, openPage } from './open-page';
 import { LATER, phone, table } from './real-line';
 
@@ -184,9 +186,10 @@ it('who may not see the screen is not asked to look at it, and reads no words of
   expect(foot.textContent).not.toContain('CODIGO');
 });
 
+const base: Now = { ...atRest(true, [], 0), link: 'open', shop: true, shopId: 's', phone: { mode: 'cloud', machine: 'aws' } };
+const at = (change: Partial<Now>, own = {}) => ({ ...base, ...change, page: { ...initial('s'), seq: 1, power: 'on' as const, needSnapshot: false, ...own } });
+
 it('the desk and the phone say the same about the machine', () => {
-  const base: Now = { ...atRest(true, [], 0), link: 'open', shop: true, shopId: 's', phone: { mode: 'cloud', machine: 'aws' } };
-  const at = (change: Partial<Now>, own = {}) => ({ ...base, ...change, page: { ...initial('s'), seq: 1, power: 'on' as const, needSnapshot: false, ...own } });
   const both = (now: Now) => {
     const machine = machineOf(now);
     return [machine, statusOf(now, ID, words, sccv).title === whatNow({ now, form: customer, machine } as never, words.t)];
@@ -202,4 +205,18 @@ it('the desk and the phone say the same about the machine', () => {
   expect(machineOf(at({ sees: false }))).toBe('on');
   // The first picture ever is still on its way.
   expect(machineOf(at({ sees: true, askedAt: 1 }))).toBe('starting');
+});
+
+it('the glass says that the old computer is on to somebody who may not see its screen, and "starting" only while it starts', () => {
+  const glass = (more: Partial<Now>, own: Partial<NonNullable<Now['page']>> = {}) => {
+    const now = at(more, own);
+    const { container, unmount } = render(<WordsContext value={words}><OldComputer state={{ now, form: customer, program: sccv, old: '1994', machine: machineOf(now), act: {} }} /></WordsContext>);
+    const text = container.textContent;
+    unmount();
+    return text;
+  };
+  expect(glass({ sees: false })).toContain('The old computer is on');
+  expect(glass({ sees: false })).not.toContain('Starting the old computer');
+  expect(glass({ sees: false })).not.toContain('The old program is open');
+  expect(glass({ sees: false }, { power: 'starting' })).toContain('Starting the old computer');
 });

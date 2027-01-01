@@ -32,7 +32,9 @@ export function OldComputer({ state, tiny, onView, ...look }: Props) {
       silentFor={silent} silentWords={silent === undefined ? undefined : t('silent', { count: Math.floor(silent / 1000) })}
     >
       {offered ? <PracticeOffer why={whyNone(state, t)} problem={now.practice === 'starting' || now.practice === 'open' ? undefined : now.practice} onStart={act.practise!} />
-        : machine === 'starting' || (machine === 'on' && !now.sees) ? <WakeCard now={now} seconds={seconds} />
+        : machine === 'starting' ? <WakeCard now={now} seconds={seconds} />
+          // It works, and this person may not see its screen.
+          : machine === 'on' && !now.sees ? <p className="old-none" role="status">{t('stepMachine')}</p>
           : machine === 'checking' ? <p className="old-none" role="status">{t('refreshing')}</p>
           : machine === 'none' ? <p className="old-none" role="status">{whyNone(state, t)}</p> : undefined}
     </OldGlass>
