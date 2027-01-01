@@ -47,7 +47,7 @@ class RandomTest {
         // A walk that never gets anywhere would find nothing either.
         assertTrue(steps >= runs * 25)
         if (runs >= 60) for (what in listOf("saved", "join", "kill in a write", "lost answer", "full", "undone", "wrong receipt", "older snapshot", "asked before a second one", "old words asked first", "draft came back",
-            "a box twice", "a box too many", "receipt of another job", "answer before the first picture", "picture without a known job", "taken back by somebody else", "two taps on try again", "end in the pause", "looked before the first picture", "checking", "saved without proof", "saved without a receipt", "preview not ready", "preview refused", "book moved", "kept while it waited", "out of sight while it waited"))
+            "a box twice", "a box too many", "receipt of another job", "answer before the first picture", "picture without a known job", "taken back by somebody else", "two taps on try again", "end in the pause", "looked before the first picture", "checking", "saved without proof", "saved without a receipt", "preview not ready", "preview refused", "book moved", "kept while it waited", "out of sight while it waited", "out of sight", "a forgotten number"))
             assertTrue("never happened: $what", (seen[what] ?: 0) > 0)
     }
 }
@@ -73,7 +73,11 @@ private class Walk(val day: Day) {
         day.hears()
         for (i in 0 until 25 + dice.roll(20)) {
             day.steps++
-            try { step() } catch (e: Exception) { if (!fuse.dead) throw e }
+            try {
+                step()
+                if (!fuse.dead && day.flows.chance(4)) day.hides()
+                if (!fuse.dead && day.flows.chance(8)) day.forgets()
+            } catch (e: Exception) { if (!fuse.dead) throw e }
             if (!fuse.dead) day.rest()
             if (fuse.dead) afterDeath()
             // What was heard is on the disk now, if there is room.
@@ -242,7 +246,7 @@ private class Walk(val day: Day) {
     private fun machine() {
         val shop = day.here ?: return
         if (!shop.over && dice.chance(8)) dice.one(shop.work.entries.filter { it.value.job.kind != JobKind.Undo && it.value.job.state == JobState.Saved }.map { it.key })?.let { takeBack(shop, it) }
-        val ends = ModelShop.End.entries.filter { day.checks || it != ModelShop.End.NoReceipt } + List(3) { ModelShop.End.Refused }
+        val ends = ModelShop.End.entries.filter { it != ModelShop.End.SetAside && (day.checks || it != ModelShop.End.NoReceipt) } + List(3) { ModelShop.End.Refused }
         for (i in 0..dice.roll(4)) {
             val end = if (dice.chance(60)) ModelShop.End.Saved else ends[dice.roll(ends.size)]
             val news = shop.step(end)

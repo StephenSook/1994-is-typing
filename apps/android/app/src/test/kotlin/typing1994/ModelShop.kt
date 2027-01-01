@@ -35,7 +35,7 @@ class ModelShop(val shop: GuestShop, val own: Boolean, private val lists: Int = 
      * something else, the machine was asked for something else, the box is not on the receipt at all, it is there twice, a box that nobody
      * filled is there too, it is the receipt of another job, or there is no receipt at all.
      */
-    enum class End { Saved, Refused, Unsure, WrongFound, WrongAsked, Missing, Twice, Extra, OtherJob, NoReceipt; val wrong get() = this >= WrongFound }
+    enum class End { Saved, Refused, Unsure, SetAside, WrongFound, WrongAsked, Missing, Twice, Extra, OtherJob, NoReceipt; val wrong get() = this >= WrongFound }
 
     val work = linkedMapOf<String, Work>()
     val rows = mutableListOf<Row>()
@@ -101,6 +101,7 @@ class ModelShop(val shop: GuestShop, val own: Boolean, private val lists: Int = 
         when (if (one.key != null && row?.version != one.rowVersion) End.Refused else wanted) {
             End.Refused -> set(id, JobState.Refused)
             End.Unsure -> set(id, JobState.Unsure)
+            End.SetAside -> set(id, JobState.SetAside)
             else -> {
                 headRev++
                 val words = if (wanted.wrong) one.send + ("name" to one.send["name"].orEmpty() + "X") else one.send

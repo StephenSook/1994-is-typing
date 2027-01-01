@@ -144,6 +144,15 @@ class ProgramsTest {
         assertEquals(mapOf("name" to "ANA"), (ready(draft, CUSTOMER, guest, checkAll(draft, CUSTOMER, guest, Reader()), "id", SCCV.fixed) as Go).entry.send)
     }
 
+    @Test fun `a date stays the same day in the order of another language`() {
+        for ((to, same) in listOf("dmy" to "04/03/1990", "mdy" to "03/04/1990", "ymd" to "1990/03/04")) assertEquals(same, dateTurned("03/04/1990", "mdy", to))
+        for (half in listOf("", "03/", "03/04/", "3/4", "word")) assertEquals(half, dateTurned(half, "mdy", "dmy"))
+        assertEquals("nobody knows its order", "03/04/1990", dateTurned("03/04/1990", null, "dmy"))
+        val row = Contract.ROW.read(Recorded.value("shapes/record-row")).copy(values = mapOf("name" to "MARIA", "birthday" to "03/04/1990"))
+        val draft = DraftEntry(row.values + ("name" to "03/04/1990"), row, order = "mdy").inOrder(CUSTOMER, "dmy")
+        assertEquals("what stands in the record, and a name, stay", row.values + ("name" to "03/04/1990"), draft.values)
+    }
+
     @Test fun `each box that the program needs asks for itself`() {
         val whole = arrayOf("name" to "Maria", "postcode" to "13010000", "state" to "SP")
         for ((key, _) in whole) assertEquals(Fix(key), save(*whole.filter { it.first != key }.toTypedArray()))

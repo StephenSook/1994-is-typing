@@ -35,7 +35,11 @@ import typing1994.contract.*
     /** The first entry with these words, and every number under which they may be in a book. Set when they were taken up again. */
     val kin: String? = null,
     val heirs: List<String>? = null,
+    /** The order of day, month and year in which the person wrote the dates of `values`. */
+    val order: String? = null,
 ) {
+    /** The machine had it in its hands, by the last word of the shop. So it can stand in the book, whatever the shop says about its number now. */
+    val mayBeTyped get() = last?.state in setOf(JobState.Typing, JobState.Checking, JobState.Saved, JobState.Unsure)
     /** Some shop spoke about it. */
     val known get() = last != null || taken
     /** With the newest thing the shop said, as far as its own evidence agrees with these words. The highest version stays, whatever comes late. */
@@ -53,9 +57,24 @@ fun bodyOf(e: Mine, shopId: String, deviceId: String) = Job(
     formId = e.formId, formVersion = e.formVersion, values = e.send, editsRow = e.row,
 )
 
-@Serializable data class DraftEntry(val values: Vals = emptyMap(), val row: RecordRow? = null, val unsure: Set<String> = emptySet(), /** The shop where the record is, or where these words were written. Null = there was none. */ val shopId: String? = null, /** The refused entry whose words these were. */ val replaces: String? = null, /** Set when these words were in an entry before. */ val origin: Origin? = null) {
+@Serializable data class DraftEntry(val values: Vals = emptyMap(), val row: RecordRow? = null, val unsure: Set<String> = emptySet(), /** The shop where the record is, or where these words were written. Null = there was none. */ val shopId: String? = null, /** The refused entry whose words these were. */ val replaces: String? = null, /** Set when these words were in an entry before. */ val origin: Origin? = null, /** The order of day, month and year in which the dates are written. */ val order: String? = null) {
     val isEmpty get() = row == null && values.values.none { it.isNotEmpty() }
 }
+
+/** The same day in the order of another language. What is not a whole date yet stays as it is, and the check of the box speaks about it. */
+fun dateTurned(text: String, from: String?, to: String?): String {
+    if (from == null || to == null || from == to) return text
+    val parts = text.trim().split(NO_DIGITS)
+    return if (parts.size != 3 || parts.any { it.isEmpty() }) text else to.map { parts[from.indexOf(it)] }.joinToString("/")
+}
+private val NO_DIGITS = Regex("[^0-9]+")
+
+/** Words from before, with their dates in the order of now. What still stands as it was in the record is not the person's own writing. */
+fun turned(words: Vals, form: Form, from: String?, to: String?, over: RecordRow? = null): Vals {
+    val dates = form.fields.filter { it.kind == FieldKind.Date }.map { it.key }.toSet()
+    return words.mapValues { (key, text) -> if (key !in dates || over != null && text == over.values[key].orEmpty()) text else dateTurned(text, from, to) }
+}
+fun DraftEntry.inOrder(form: Form, now: String?) = if (order == now) this else copy(values = turned(values, form, order, now, row), order = now)
 
 /** The boxes this draft sends. Of an old record only the changed ones go, so nothing else in it can be touched. */
 fun sends(draft: DraftEntry, fields: List<Field>): List<Field> = fields.filter { f -> draft.row?.let { draft.values[f.key].orEmpty() != it.values[f.key].orEmpty() } ?: true }
@@ -95,7 +114,7 @@ fun ready(draft: DraftEntry, form: Form, fields: List<Field>, checks: Map<String
         send[f.key] = checks.getValue(f.key).send.orEmpty()
     }
     if (draft.row != null && send.isEmpty()) return Same
-    return Go(Mine(id, if (draft.row == null) JobKind.Add else JobKind.Edit, form.id, form.version, values, send, draft.row?.let { EditsRow(it.key, it.rowVersion, it.hash) }, shopId = draft.shopId, record = draft.row, replaces = draft.replaces))
+    return Go(Mine(id, if (draft.row == null) JobKind.Add else JobKind.Edit, form.id, form.version, values, send, draft.row?.let { EditsRow(it.key, it.rowVersion, it.hash) }, shopId = draft.shopId, record = draft.row, replaces = draft.replaces, order = draft.order))
 }
 
 /** Keeps one number for one intent. A second tap on Save sends the same job, a new intent gets a new number. */

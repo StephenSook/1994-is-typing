@@ -41,6 +41,20 @@ class DbTest {
         assertEquals(1, a.count())
     }
 
+    @Test fun `a phone that cannot write still shows what it kept`() {
+        a.add("1", "d1", "one"); db.set("mine", "two")
+        db.close()
+        val file = context.getDatabasePath("t.db")
+        assertTrue(file.setWritable(false) && file.parentFile!!.setWritable(false))
+        try {
+            db = Db(context, "t.db")
+            assertEquals("one", a.first()!!.body)
+            assertEquals("two", db.get("mine"))
+            assertFalse("the control: nothing new is kept", db.set("mine", "three"))
+            assertEquals("two", db.get("mine"))
+        } finally { file.parentFile!!.setWritable(true); file.setWritable(true) }
+    }
+
     @Test fun `a number keeps its words for ever`() {
         a.add("1", "d1", "one")
         a.done(1)

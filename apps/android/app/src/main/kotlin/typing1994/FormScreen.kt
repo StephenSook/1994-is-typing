@@ -146,9 +146,10 @@ fun FormScreen(now: Now, onGo: (Page) -> Unit) {
                 if (screen != null && !glass) SmallGlass(screen) { onGo(Page.Glass) }
             }
         }
+        val written = entry?.let(phone::words).orEmpty()
         val rows: @Composable ColumnScope.() -> Unit = {
             if (entry == null) OpenForm(form, fields, onGo)
-            else for (f in fields) entry.values[f.key]?.takeIf { it.isNotEmpty() }?.let { value ->
+            else for (f in fields) written[f.key]?.takeIf { it.isNotEmpty() }?.let { value ->
                 SentRow(f, form, value, now.phases(entry.id)[f.key], if (lit == f.key) now.typed.orEmpty() else null, writtenAs(now, entry, f.key))
             }
         }

@@ -21,6 +21,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import typing1994.contract.*
 
+/** A record as somebody opened it. */
+internal val THERE = Contract.ROW.read(Recorded.value("shapes/record-row"))
+
 /** The whole way of an entry, from the tap on Save to the receipt, with servers that only this test has. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class LineTest {
@@ -91,7 +94,7 @@ class LineTest {
         val wire = wires.single()
         wire.say(Recorded.snapshot)
         assertEquals(Link.Open, line.news.value.link)
-        assertEquals(1, line.news.value.said(entry().id).status.position)
+        assertEquals(1L, line.news.value.said(entry().id).status.position)
         wire.say((Recorded.event("job-typing") as JobSaid).copy(seq = 2))
         wire.say((Recorded.event("box-started") as BoxSaid).copy(seq = 3))
         assertEquals(entry().id to "name", line.news.value.box)
@@ -425,19 +428,18 @@ class LineTest {
 
     @Test fun `keep mine goes over the row as it stands now`() = runTest {
         server()
-        val row = Recorded.value("shapes/record-row")
-        answers["find_records"] = { Reply(200, "[$row]") }
+        answers["find_records"] = { Reply(200, "[${Contract.ROW.write(THERE.copy(rowVersion = 9, hash = "0".repeat(64)))}]") }
         answers["keep_mine"] = { body ->
             val id = Contract.json.parseToJsonElement(body!!).jsonObject.getValue("request_id").let { Contract.json.decodeFromJsonElement(kotlinx.serialization.serializer<String>(), it) }
             Reply(200, Contract.json.encodeToString(JobInSnapshot.serializer(), JobInSnapshot(id, JobKind.Edit, JobState.Waiting, 1, 0)))
         }
         val line = line()
         line.look(); runCurrent()
-        val old = entry().copy(kind = JobKind.Edit, row = EditsRow("23", 9, "0".repeat(64)), shopId = guest.shopId)
+        val old = entry().copy(kind = JobKind.Edit, row = THERE.let { EditsRow(it.key, it.rowVersion, it.hash) }, record = THERE, shopId = guest.shopId)
         val id = line.keepMine(old)
         val now = line.news.value.mine.first()
         assertEquals(id, now.id)
-        assertEquals(1L, now.row?.rowVersion)
+        assertEquals(9L, now.row?.rowVersion)
         assertTrue(runCatching { line.keepMine(old.copy(id = UUID.randomUUID().toString(), row = EditsRow("99", 1, "0".repeat(64)))) }.isFailure)
     }
 

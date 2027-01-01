@@ -15,7 +15,8 @@ import typing1994.logic.LineStore
 import typing1994.logic.NoRoom
 import typing1994.logic.Step
 
-class Db(context: Context, name: String = "line.db") : SQLiteOpenHelper(context, name, null, 2), Keep {
+class Db(context: Context, name: String = "line.db") : SQLiteOpenHelper(context, name, null, VERSION), Keep {
+    private val path = context.getDatabasePath(name)
     init { setWriteAheadLoggingEnabled(false) }
 
     override fun onConfigure(db: SQLiteDatabase) {
@@ -44,6 +45,24 @@ class Db(context: Context, name: String = "line.db") : SQLiteOpenHelper(context,
     /** Only for tests: a phone that is dead reads and writes nothing more. */
     internal var dead: () -> Boolean = { false }
     private val at: SQLiteDatabase get() { if (dead()) throw SQLiteException("dead"); return writableDatabase }
+    /**
+     * A phone that takes nothing more still shows what it kept. The helper of Android cannot open such a file for reading alone: it also asks
+     * to make the file, and that is a wish to write. So it is opened here, and given back as soon as the file takes something again.
+     */
+    private val open: SQLiteDatabase @Synchronized get() = try {
+        at.also { onlyRead?.close(); onlyRead = null }
+    } catch (e: SQLiteException) {
+        if (dead()) throw e
+        onlyRead ?: readOnly(e).also { onlyRead = it }
+    }
+    private var onlyRead: SQLiteDatabase? = null
+    private fun readOnly(why: SQLiteException): SQLiteDatabase {
+        val file = SQLiteDatabase.openDatabase(path.path, null, SQLiteDatabase.OPEN_READONLY)
+        if (file.version == VERSION) return file
+        file.close()
+        throw why
+    }
+    @Synchronized override fun close() { onlyRead?.close(); onlyRead = null; super.close() }
 
     override fun <T> step(work: () -> T): T = all { work() }
     private fun <T> all(work: SQLiteDatabase.() -> T): T = try {
@@ -57,7 +76,7 @@ class Db(context: Context, name: String = "line.db") : SQLiteOpenHelper(context,
         throw NoRoom(e)
     }
 
-    override fun get(name: String): String? = at.rawQuery("SELECT value FROM kept WHERE name = ?", arrayOf(name)).use { if (it.moveToFirst()) it.getString(0) else null }
+    override fun get(name: String): String? = open.rawQuery("SELECT value FROM kept WHERE name = ?", arrayOf(name)).use { if (it.moveToFirst()) it.getString(0) else null }
     override fun set(name: String, value: String): Boolean = write(mapOf(name to value))
     override fun remove(name: String) = all { delete("kept", "name = ?", arrayOf(name)); Unit }
     override fun clear() = all { for (table in TABLES) delete(table, null, null) }
@@ -79,13 +98,13 @@ class Db(context: Context, name: String = "line.db") : SQLiteOpenHelper(context,
             Added.New
         }
 
-        override fun first(): Kept? = at.rawQuery("SELECT n, body, checking FROM line WHERE shop = ? ORDER BY n LIMIT 1", arrayOf(shop))
+        override fun first(): Kept? = open.rawQuery("SELECT n, body, checking FROM line WHERE shop = ? ORDER BY n LIMIT 1", arrayOf(shop))
             .use { if (it.moveToFirst()) Kept(it.getLong(0), it.getString(1), Step.entries.getOrElse(it.getInt(2)) { Step.Ask }) else null }
 
         override fun mark(n: Long, step: Step) = all { execSQL("UPDATE line SET checking = ? WHERE n = ? AND shop = ?", arrayOf<Any>(step.ordinal, n, shop)) }
         override fun done(n: Long) = all { execSQL("DELETE FROM line WHERE n = ? AND shop = ?", arrayOf<Any>(n, shop)) }
         override fun doubt(n: Long, reason: String) = all { execSQL("UPDATE line SET checking = ?, refusal = ? WHERE n = ? AND shop = ?", arrayOf<Any>(Step.Ask.ordinal, reason, n, shop)) }
-        override fun refusal(n: Long): String? = at.rawQuery("SELECT refusal FROM line WHERE n = $n AND shop = ?", arrayOf(shop)).use { if (it.moveToFirst()) it.getString(0) else null }
+        override fun refusal(n: Long): String? = open.rawQuery("SELECT refusal FROM line WHERE n = $n AND shop = ?", arrayOf(shop)).use { if (it.moveToFirst()) it.getString(0) else null }
         override fun refuse(id: String, body: String, reason: String) = all { execSQL("INSERT INTO failed (shop, id, body, reason) VALUES (?, ?, ?, ?)", arrayOf(shop, id, body, reason)) }
         override fun forget(id: String) = all { for (table in listOf("line", "failed")) delete(table, "shop = ? AND id = ?", arrayOf(shop, id)) }
 
@@ -94,17 +113,18 @@ class Db(context: Context, name: String = "line.db") : SQLiteOpenHelper(context,
             execSQL("DELETE FROM line WHERE n = ? AND shop = ?", arrayOf<Any>(n, shop))
         }
 
-        override fun count(): Int = at.rawQuery("SELECT count(*) FROM line WHERE shop = ?", arrayOf(shop)).use { it.moveToFirst(); it.getInt(0) }
-        override fun failed(): List<Failed> = at.rawQuery("SELECT id, body, reason FROM failed WHERE shop = ? ORDER BY n", arrayOf(shop))
+        override fun count(): Int = open.rawQuery("SELECT count(*) FROM line WHERE shop = ?", arrayOf(shop)).use { it.moveToFirst(); it.getInt(0) }
+        override fun failed(): List<Failed> = open.rawQuery("SELECT id, body, reason FROM failed WHERE shop = ? ORDER BY n", arrayOf(shop))
             .use { c -> buildList { while (c.moveToNext()) add(Failed(c.getString(0), c.getString(1), c.getString(2))) } }
 
-        override fun steps(): Map<String, Step> = at.rawQuery("SELECT id, checking FROM line WHERE shop = ? ORDER BY n", arrayOf(shop))
+        override fun steps(): Map<String, Step> = open.rawQuery("SELECT id, checking FROM line WHERE shop = ? ORDER BY n", arrayOf(shop))
             .use { c -> buildMap { while (c.moveToNext()) put(c.getString(0), Step.entries.getOrElse(c.getInt(1)) { Step.Ask }) } }
 
         override fun forget() = all { for (table in OF_SHOP) delete(table, "shop = ?", arrayOf(shop)) }
     }
 
     private companion object {
+        const val VERSION = 2
         val OF_SHOP = listOf("line", "failed", "used")
         val TABLES = OF_SHOP + "kept"
     }

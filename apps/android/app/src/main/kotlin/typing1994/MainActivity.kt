@@ -54,6 +54,7 @@ class MainActivity : ComponentActivity() {
         if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false)
         if (savedInstanceState == null) opened(intent)
         val words = Words(this)
+        parts.phone.readAs(words.reader)
         setContent { Paper(words, parts) { Pages() } }
     }
 

@@ -82,6 +82,8 @@ class TrustTest {
         val errors = mutableListOf<Exception>()
         private val life = CoroutineScope(scope.backgroundScope.coroutineContext + SupervisorJob(scope.backgroundScope.coroutineContext[Work]))
         private var dead = false
+        /** Somebody looks at the app. */
+        var looks = true
         init {
             from?.let { f -> keep.all += f.keep; f.lines.forEach { (id, l) -> lines[id] = l.copy(keep) } }
         }
@@ -91,7 +93,7 @@ class TrustTest {
             Addresses("https://db.example.org", "k", "https://gate.example.org"), session, form, SCCV, life,
             { _, url, _, body -> if (dead) throw OFFLINE else at.answer(url.substringAfterLast('/'), body ?: "null") },
             { url, p, ears -> FakeWire(url, p, ears).also { wires += it } }, 
-            { start + scope.currentTime + shift }, { UUID.randomUUID().toString() }, disk = StandardTestDispatcher(scope.testScheduler), onError = { errors += it },
+            { start + scope.currentTime + shift }, { UUID.randomUUID().toString() }, seen = { looks }, disk = StandardTestDispatcher(scope.testScheduler), onError = { errors += it },
         )
         val now get() = line.news.value
         fun kill() { dead = true; life.cancel() }
@@ -298,6 +300,83 @@ class TrustTest {
         phone.kill()
     }
 
+    // ---------- the number of a deleted customer goes to the next one ----------
+
+    private val ann = Contract.ROW.read(Recorded.value("shapes/record-row")).copy(rowVersion = 3, values = mapOf("name" to "ANN", "city" to "RECIFE", "state" to "SP"))
+    /** A change of Ann came too late for the record, and the person keeps their own words. True = the shop was asked for it. */
+    private suspend fun TestScope.keeps(now: RecordRow): Boolean {
+        val at = Servers()
+        at.instead["find_records"] = { Reply(200, "[${Contract.ROW.write(now)}]") }
+        at.instead["keep_mine"] = { b -> at.say(JobInSnapshot(at.text(b, "request_id"), JobKind.Edit, JobState.Waiting, 1, queuePosition = 0)) }
+        val phone = Phone(this, at)
+        phone.line.look(); runCurrent()
+        val mine = Mine(Recorded.add.id, JobKind.Edit, form.id, form.version, mapOf("city" to "Olinda"), mapOf("city" to "OLINDA"), EditsRow(ann.key, ann.rowVersion, ann.hash), shopId = shopA.shopId, record = ann)
+        phone.line.post(mine); runCurrent()
+        phone.snapshot(1, 41, listOf(JobInSnapshot(mine.id, JobKind.Edit, JobState.Conflict, 3)))
+        phone.does { phone.line.keepMine(phone.now.mine.first { it.id == mine.id }) }.join()
+        phone.kill()
+        return "keep_mine" in at.asked
+    }
+    @Test fun `keep mine goes over the same customer as it is now, and never over another one with the same number`() = runTest {
+        val other = "b".repeat(64)
+        assertTrue("the control", keeps(ann.copy(rowVersion = 4, hash = other, values = ann.values + ("city" to "NATAL"))))
+        for (version in listOf(1L, 9L)) assertFalse("version $version", keeps(ann.copy(rowVersion = version, hash = other, values = ann.values + ("name" to "BOB"))))
+        assertFalse("another Ann", keeps(ann.copy(rowVersion = 1, hash = other)))
+    }
+
+    // ---------- the shop does not know a saved entry any more ----------
+
+    @Test fun `a saved entry that the shop forgets is could not tell until the machine says it again`() = runTest {
+        val at = Servers()
+        val phone = Phone(this, at)
+        phone.line.look(); runCurrent()
+        phone.line.post(entry()); runCurrent()
+        phone.snapshot(1, 41, listOf(saved(entry())))
+        assertEquals("the control", Say.Saved, phone.says(entry().id))
+        at.jobs.clear()
+        phone.does { phone.line.read(entry().id) }.join()
+        assertEquals(Say.Unsure, phone.says(entry().id))
+        assertTrue(phone.now.said(entry().id).asks && !phone.now.surelyOver(entry().id) && phone.now.job(entry().id)?.state != JobState.Saved)
+        // The same question once more, and its answer takes its time.
+        val hold = CompletableDeferred<Unit>()
+        at.instead["read_job"] = { hold.await(); at.say(null) }
+        val read = phone.does { phone.line.read(entry().id) }
+        runCurrent()
+        assertEquals("asking is no answer", Say.Unsure, phone.says(entry().id))
+        hold.complete(Unit); read.join()
+        assertEquals(Say.Unsure, phone.says(entry().id))
+        phone.snapshot(2, 41, listOf(saved(entry(), 5)))
+        assertEquals("the machine says it again, after the question", Say.Saved, phone.says(entry().id))
+        phone.kill()
+    }
+
+    // ---------- out of sight ----------
+
+    @Test fun `nobody who looks rings nobody, and a new look goes on`() = runTest {
+        val at = Servers()
+        val phone = Phone(this, at)
+        phone.looks = false
+        phone.line.join(token, sendLoose = false); settle()
+        assertFalse("${at.asked}", "wake" in at.asked || "door" in at.asked)
+        phone.looks = true
+        phone.line.look(); runCurrent()
+        assertTrue("${at.asked}", "wake" in at.asked && "door" in at.asked)
+        // No computer is free. The app is hidden before it asks again.
+        val busy = Contract.DOOR.write(Contract.DOOR.read(Recorded.value("requests/door-answer-practice")).copy(reason = "full")).toString()
+        at.instead["door"] = { Reply(503, busy) }
+        phone.line.again(); runCurrent()
+        assertEquals("the control", Link.Busy, phone.now.link)
+        phone.looks = false
+        phone.line.look(); runCurrent()
+        val asked = at.asked.size
+        settle()
+        assertEquals("${at.asked.drop(asked)}", asked, at.asked.size)
+        phone.looks = true
+        phone.line.look(); runCurrent()
+        assertTrue(at.asked.size > asked)
+        phone.kill()
+    }
+
     // ---------- 11: Saved only with evidence that agrees ----------
 
     @Test fun `saved is shown only when the receipt holds the words of this entry`() = runTest {
@@ -428,7 +507,7 @@ class TrustTest {
         repeat(2) { assertTrue(runCatching { phone.line.undo(preview) }.isFailure) }
         assertEquals(2, asked.size); assertEquals(1, asked.distinct().size)
         asked.clear()
-        val change = entry().copy(kind = JobKind.Edit, row = EditsRow("7", 3, "a".repeat(64)), shopId = shopA.shopId)
+        val change = entry().copy(kind = JobKind.Edit, row = EditsRow("7", 3, "a".repeat(64)), record = THERE.copy(key = "7", rowVersion = 3, hash = "a".repeat(64), values = mapOf("name" to "X")), shopId = shopA.shopId)
         at.instead["find_records"] = { Reply(200, """[{"rev":41,"formId":"${form.id}","key":"7","rowVersion":4,"hash":"${"b".repeat(64)}","values":{"name":"X"},"copy":"${"c".repeat(64)}"}]""") }
         at.instead["keep_mine"] = { b -> asked += at.text(b, "request_id"); throw OFFLINE }
         repeat(2) { assertTrue(runCatching { phone.line.keepMine(change) }.isFailure) }

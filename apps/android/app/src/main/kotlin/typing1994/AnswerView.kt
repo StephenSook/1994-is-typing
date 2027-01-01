@@ -266,9 +266,9 @@ fun Reading() {
 
 /** Paper slips on a pile, one for each entry ahead, and the person's own on top. */
 @Composable
-private fun Slips(ahead: Int) {
+private fun Slips(ahead: Long) {
     val look = LocalLook.current
-    val under = ahead.coerceIn(0, 5)
+    val under = ahead.coerceIn(0, 5).toInt()
     Canvas(Modifier.size(56.dp, (14 + under * 7).dp)) {
         val u = 1.dp.toPx()
         for (i in 0 until under) {

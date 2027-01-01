@@ -159,6 +159,7 @@ class Backend(private val at: Addresses, private val http: Http, private val sco
         return job("read_job", id, null, buildJsonObject { put("job_id", id) })
     }
 
+    // Somebody can have a right in two shops, so every question names the one it is about.
     suspend fun findRecords(formId: String, query: String): List<RecordRow> {
         val rows = Contract.rows(call("find_records", buildJsonObject { put("shop_id", current().shopId); put("form_id", formId); put("query", query) }))
         check(rows.all { it.formId == formId }) { "Wrong form" }

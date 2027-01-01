@@ -423,7 +423,7 @@ class PromiseTest {
         assertEquals(1, numbers.size)
 
         numbers.clear()
-        val change = entry().copy(kind = JobKind.Edit, row = EditsRow("23", 9, "0".repeat(64)), shopId = shopA.shopId)
+        val change = entry().copy(kind = JobKind.Edit, row = THERE.let { EditsRow(it.key, it.rowVersion, it.hash) }, record = THERE, shopId = shopA.shopId)
         val kept = line.keepMine(change)
         fun kept(state: JobState, version: Long) = JobInSnapshot(kept, JobKind.Edit, state, version)
         snapshot(2, kept(JobState.Typing, 3))
@@ -482,14 +482,14 @@ class PromiseTest {
         answers["keep_mine"] = { throw OFFLINE }
         val line = line()
         line.post(entry()); settle()
-        assertTrue(runCatching { line.keepMine(entry().copy(kind = JobKind.Edit, row = EditsRow("23", 9, "0".repeat(64)), shopId = shopA.shopId)) }.isFailure)
+        assertTrue(runCatching { line.keepMine(entry().copy(kind = JobKind.Edit, row = THERE.let { EditsRow(it.key, it.rowVersion, it.hash) }, record = THERE, shopId = shopA.shopId)) }.isFailure)
         val kept = line.news.value.mine.first { it.kind == JobKind.Edit }
         assertEquals(Say.Unsure to entry().send, line.says(kept.id) to kept.send)
         assertTrue("the shop does not know it, and the app says so", runCatching { line.ask(kept.id) }.isFailure)
         assertTrue(line.news.value.mine.any { it.id == kept.id })
         // The next try gets a clear no. The first change still stands there with its words, and the call says that it failed.
         answers["keep_mine"] = { Reply(400, """{"code":"22000"}""") }
-        assertTrue(runCatching { line.keepMine(entry().copy(kind = JobKind.Edit, row = EditsRow("23", 9, "0".repeat(64)), shopId = shopA.shopId)) }.isFailure)
+        assertTrue(runCatching { line.keepMine(entry().copy(kind = JobKind.Edit, row = THERE.let { EditsRow(it.key, it.rowVersion, it.hash) }, record = THERE, shopId = shopA.shopId)) }.isFailure)
         assertEquals(entry().send, line.news.value.mine.first { it.id == entry().id }.send)
     }
 

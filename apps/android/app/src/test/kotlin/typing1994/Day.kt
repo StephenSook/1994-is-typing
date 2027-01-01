@@ -38,6 +38,13 @@ class Day(private val context: Context, val seed: Long, private val talk: Boolea
     val dice = Dice(seed)
     /** For everything about the preview of an undo. So the other steps of a day stay as they were. */
     val undos = Dice(seed xor 0x1994)
+    /** For what the app does out of sight, and for a shop that forgets a number. */
+    val flows = Dice(seed xor 0x2001)
+    /** Somebody looks at the app. */
+    private var looked = true
+    /** How often the phone asked for a machine or for the door, and the number that the shop forgets for one answer. */
+    private var rung = 0
+    private var forgot: String? = null
     /** How often the shop was asked for a preview, and how many of those questions are not answered yet. */
     var questions = 0; private set
     private var under = 0
@@ -133,7 +140,7 @@ class Day(private val context: Context, val seed: Long, private val talk: Boolea
             Addresses("https://db.example.org", "k", "https://gate.example.org"), session, CUSTOMER, SCCV, scope,
             { _, url, _, body -> called(url.substringAfterLast('/'), Contract.json.parseToJsonElement(body ?: "null"), fuse) },
             { _, _, ears -> Socket(ears, fuse).also { if (!fuse.dead) { socket = it; missed = true; fence++ } } },
-            { now }, ::newId, disk = hands,
+            { now }, ::newId, seen = { looked }, disk = hands,
         )
         look(session)
         phone = PhoneModel(line, CUSTOMER, SCCV, scope, ::newId)
@@ -171,6 +178,34 @@ class Day(private val context: Context, val seed: Long, private val talk: Boolea
         rest()
         for (i in 0 until 40) { if (offline || fuse.dead || news.link == Link.Ended || socket?.closed == false) break; clock.advanceTimeBy(1000); rest() }
         if (!fuse.dead && (late == 0 || !dice.chance(late))) hears()
+    }
+    /** The app goes out of sight, and time goes by. */
+    fun hides() {
+        say("nobody looks")
+        looked = false
+        line.look(); rest()
+        val before = rung
+        clock.advanceTimeBy(61_000); rest()
+        if (rung != before) fail("G it rings while nobody looks")
+        saw("out of sight")
+        looked = true
+        if (!fuse.dead) { line.look(); rest() }
+        if (!fuse.dead) hears()
+    }
+    /** The shop says that it does not know the number of a saved entry. Then nobody can say any more that it is saved, and nothing goes out again. */
+    fun forgets() {
+        if (offline || trouble.isNotEmpty()) return
+        val entry = news.mine.firstOrNull { it.kind == JobKind.Add && news.said(it.id).status.say == Say.Saved } ?: return
+        say("the shop forgets a number")
+        if (phone.shown != entry.id) tap { phone.show(entry.id) }
+        forgot = entry.id
+        tap { phone.ask(entry) }
+        if (fuse.dead || forgot != null) { forgot = null; return }
+        saw("a forgotten number")
+        if (news.said(entry.id).status.say == Say.Saved) fail("C saved, and the shop does not know the number")
+        if (news.surelyOver(entry.id)) fail("C it says no about an entry that was saved")
+        // The same question again, and now the shop knows it.
+        tap { phone.ask(entry) }
     }
     fun cut() { say("new connection"); socket?.let { it.closed = true; it.ears.gone() }; rest() }
 
@@ -283,8 +318,9 @@ class Day(private val context: Context, val seed: Long, private val talk: Boolea
                 if (lives < 10_800) shops.getValue(guest.shopId).endsAt += 10_740_000
                 return Answer(200, Contract.json.encodeToString(GuestShop.serializer(), guest))
             }
-            "door" -> return if (shops[text("shopId")]?.over != false) Answer(404, "") else Answer(200, """{"source":"aws","url":"wss://machine.example.com/live","token":"t","port":8080,"endsAt":"${Instant.ofEpochMilli(now).plusSeconds(100_000)}","sees":"everything"}""")
-            "wake" -> return Answer(200, """{"state":"starting"}""")
+            "door" -> { rung++; return if (shops[text("shopId")]?.over != false) Answer(404, "") else Answer(200, """{"source":"aws","url":"wss://machine.example.com/live","token":"t","port":8080,"endsAt":"${Instant.ofEpochMilli(now).plusSeconds(100_000)}","sees":"everything"}""") }
+            // One for an entry that just arrived belongs to sending it, and that goes on out of sight.
+            "wake" -> { if (text("jobId").isEmpty()) rung++; return Answer(200, """{"state":"starting"}""") }
         }
         val shop = shops.values.find { it.shop.guestCredential == text("guest_credential") } ?: return Answer(401, "")
         val job = ask["job"]?.jsonObject
@@ -298,6 +334,7 @@ class Day(private val context: Context, val seed: Long, private val talk: Boolea
             "add_job" -> job!!.getValue("id").jsonPrimitive.content.let { id -> if (how == Bad.Refused && id !in shop.work) saidNo(id) else saidOf(shop.take(job)) }
             "read_job" -> {
                 val id = text("job_id")
+                if (id == forgot) { forgot = null; return Answer(200, "null") }
                 // Only one from before that the phone could know is asked for: about anything newer it cannot know better.
                 val old = shop.before.lastOrNull { s -> s.jobs.any { it.id == id } }?.jobs?.first { it.id == id }
                 if (how == Bad.Old && old != null && old.stateVersion <= (told[id] ?: 0)) {

@@ -341,7 +341,7 @@ class SameTest {
         answers["keep_mine"] = { throw OFFLINE }
         val line = line()
         line.post(entry()); settle()
-        val change = entry().copy(kind = JobKind.Edit, row = EditsRow("23", 9, "0".repeat(64)), shopId = shop.shopId)
+        val change = entry().copy(kind = JobKind.Edit, row = THERE.let { EditsRow(it.key, it.rowVersion, it.hash) }, record = THERE, shopId = shop.shopId)
         assertTrue(runCatching { line.keepMine(change) }.isFailure)
         val kept = line.news.value.mine.first { it.kind == JobKind.Edit }
         // The shop does not know the number yet, and says no to the second try. The first one can still be on its way.

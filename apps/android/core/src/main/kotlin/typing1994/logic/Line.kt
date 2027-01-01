@@ -65,7 +65,11 @@ data class Now(
     val sees: Boolean = true,
     /** The letters that stand in the box being typed now, read from the old screen. */
     val typed: String? = null,
+    /** Saved entries of which the shop says that it does not know their number. Only a word from after the question brings Saved back. */
+    val gone: Map<String, Gone> = emptyMap(),
 ) {
+    /** The picture and the version that were known when the shop said so. */
+    data class Gone(val picture: Long, val version: Long)
     /** What is known about one job. This is the only place that decides it: the form, the list, the history and the lock screen all ask here. */
     private sealed interface Known
     /** The machine or the database speaks for it now. */
@@ -83,7 +87,7 @@ data class Now(
             val job = live.believed(entry)
             val open = live.state == JobState.Saved && live.proof(entry, page?.headRev) == Proof.Open
             // A book that this phone has not seen can have undone it.
-            return if (open || job.state == JobState.Saved && (page?.needSnapshot != false || link == Link.Ended)) Past(job, entry?.lastAt) else Present(job)
+            return if (open || job.state == JobState.Saved && (page?.needSnapshot != false || link == Link.Ended || id in gone)) Past(job, entry?.lastAt) else Present(job)
         }
         return entry?.last?.let { Past(it, entry.lastAt) }
     }
@@ -114,6 +118,8 @@ data class Now(
         if (entry?.held == true) return say(Say.WaitingOnPhone).let { it.copy(status = it.status.copy(waiting = 1)) }
         // The shop calls it saved, and its receipt does not hold these words.
         if (job?.state == JobState.Unsure && live(id)?.state == JobState.Saved) return say(Say.Unsure, asks = !ended)
+        // It was saved once, and now the shop does not know its number. Nobody can say what is in the book.
+        if (id in gone && (job ?: past?.job)?.state == JobState.Saved) return say(Say.Unsure, asks = !ended)
         if ((job ?: past?.job)?.state?.settled != true) {
             if (id in failed) return say(Say.Dropped)
             // It was asked for, and the answer got lost.
@@ -240,18 +246,21 @@ class Line(
     private fun answered(job: JobInSnapshot) {
         val was = state.value
         if (job.stateVersion < maxOf(was.page?.jobs?.get(job.id)?.stateVersion ?: 0, was.answers[job.id]?.stateVersion ?: 0, was.highest(job.id))) return
-        state.update { it.copy(answers = it.answers + (job.id to latest(it.answers[job.id], job))) }
+        state.update { it.copy(answers = it.answers + (job.id to latest(it.answers[job.id], job)), gone = it.gone - job.id) }
         heard(job)
     }
     /** The entry that the person looked at last. When the book changes, it is asked about again. */
     private var looked: String? = null
-    private fun later(ms: Long, run: suspend () -> Unit) { retry?.cancel(); retry = scope.launch { delay(ms); retry = null; run() } }
+    /** What waits until somebody looks again. A hidden app rings nobody. */
+    private var owed: (suspend () -> Unit)? = null
+    private fun later(ms: Long, run: suspend () -> Unit) { retry?.cancel(); owed = null; retry = scope.launch { delay(ms); retry = null; if (seen()) run() else owed = run } }
 
     /** The app is on the screen, or the network came back. */
     fun look() {
         if (addresses == null) return
         val open = live
         if (open != null) open.looked() else go()
+        if (seen()) owed?.let { run -> owed = null; scope.launch { quietly(run) } }
     }
 
     fun setOnline(value: Boolean) {
@@ -303,7 +312,7 @@ class Line(
         unwritten.clear()
         looked = null
         askNoMore()
-        state.update { it.copy(page = null, answers = emptyMap()) }
+        state.update { it.copy(page = null, answers = emptyMap(), gone = emptyMap()) }
         return openLine(client, next)
     }
 
@@ -398,7 +407,10 @@ class Line(
             ?: Page(at.shopId, omitted = state.value.mine.filter { it.shopId == at.shopId }.mapNotNull { m -> m.last?.let { m.id to it.stateVersion } }.toMap())
         state.update { it.copy(link = Link.Opening, page = known) }
         live = Live(known, scope, ::door, wires, now, seen, ::onPage, ::onDoor, onError).also { it.open() }
-        scope.launch { try { api?.wake() } catch (e: CancellationException) { throw e } catch (_: Exception) { /* onError heard it. The door asks for the machine too. */ } }
+        val client = api
+        // onError hears it when it fails. The door asks for the machine too.
+        val ring: suspend () -> Unit = { try { client?.wake() } catch (e: CancellationException) { throw e } catch (_: Exception) { } }
+        if (seen()) scope.launch { ring() } else owed = ring
     }
 
     private suspend fun door(): DoorAnswer {
@@ -455,7 +467,8 @@ class Line(
             // An entry on its way goes on without a new book. So after each picture only what was over by then is still known.
             job.stateVersion >= (page.omitted[id] ?: 0) && (job.state.settled || was.page.eventNo == page.eventNo)
         }
-        val next = was.copy(page = page, answers = answers, link = if (page.needSnapshot) was.link else Link.Open)
+        val gone = was.gone.filter { (id, then) -> page.jobs[id]?.let { it.stateVersion <= then.version && page.eventNo <= then.picture } ?: true }
+        val next = was.copy(page = page, answers = answers, gone = gone, link = if (page.needSnapshot) was.link else Link.Open)
         val at = next.box?.let { (_, key) -> form.fields.find { it.key == key }?.box?.at }
         next.copy(typed = if (at != null && page.screen != null) letters?.typedSoFar(page.screen, at) else null)
     }
@@ -562,7 +575,16 @@ class Line(
         repeat(READS) {
             fun book() = state.value.page.let { it?.headRev to (it?.power != null) }
             val before = book()
-            val job = checkNotNull(api).readJob(jobId).ifStill(asked)
+            val was = state.value.page
+            val job = try { checkNotNull(api).readJob(jobId).ifStill(asked) } catch (e: NoSuchJob) {
+                Unit.ifStill(asked)
+                val now = state.value
+                // The machine spoke about it while the question was on its way. That counts more, and the shop is asked again.
+                if (now.page?.eventNo != was?.eventNo || now.page?.jobs?.get(jobId)?.stateVersion != was?.jobs?.get(jobId)?.stateVersion) return@repeat
+                val version = maxOf(was?.jobs?.get(jobId)?.stateVersion ?: 0, now.answers[jobId]?.stateVersion ?: 0, now.highest(jobId))
+                state.update { s -> s.copy(answers = s.answers - jobId, gone = if (s.mine.any { it.id == jobId }) s.gone + (jobId to Now.Gone(was?.eventNo ?: 0, version)) else s.gone) }
+                throw e
+            }
             if (book() == before) return answered(job)
             // It does not count as the state of now, but its version stays known, also when the next question gets lost.
             heard(job)
@@ -660,6 +682,8 @@ class Line(
         check(entry.shopId != null && entry.shopId == shop?.shopId) { "The record is of another shop" }
         askedBefore(JobKind.Edit, entry.id)?.let { return@once it }
         val there = checkNotNull(find(row.key).find { it.row.key == row.key }) { "The record is gone" }.row
+        // The old program gives a number again when its customer was deleted. Then this is somebody else, and the words were never meant for them.
+        check(entry.record?.let { there.goesOn(it, form) } == true) { "The record is another one" }
         val id = numberFor("keep", entry.id, "${there.rowVersion}", there.hash)
         val next = entry.copy(id = id, kind = JobKind.Edit, noted = null, taken = false, last = null, lastAt = null, replaces = null, over = entry.id, kin = null, heirs = null, record = there, row = EditsRow(there.key, there.rowVersion, there.hash))
         wish(next) { it.keepMine(id, entry.id, there.rowVersion, there.hash) }
@@ -724,12 +748,24 @@ class Line(
         stopUndo()
         retry?.cancel()
         retry = null
+        owed = null
         askNoMore()
         api?.stopWakes()
         live?.close()
         outbox?.close()
         live = null; outbox = null; api = null; shop = null
     }
+}
+
+/**
+ * Is it still the record that the person opened, only later? Its version went on, and the first words by which the lists call it are the same.
+ * A new record under an old number starts again at version 1, and can have been changed often since. So both are asked, and a no only means that
+ * the person has to open the record again.
+ */
+internal fun RecordRow.goesOn(before: RecordRow, form: Form): Boolean {
+    if (key != before.key || formId != before.formId || rowVersion < before.rowVersion || rowVersion == before.rowVersion && hash != before.hash) return false
+    val called = fieldsFor(form, Role.Guest).find { !before.values[it.key].isNullOrBlank() }?.key ?: return false
+    return values[called] == before.values[called]
 }
 
 /** The same wish always gets the same number. */
