@@ -25,12 +25,14 @@ export interface Rules {
   end: 'saved' | 'refused' | 'conflict' | 'unsure' | 'set_aside';
   /** Stops before the check, until the test lets it go on. */
   hold: boolean;
+  /** The power stays off until the test lets it come back. */
+  dark: boolean;
   /** The database does not answer. */
   database: 'on' | 'off';
   /** What becomes of the preview of an undo, after the first null. */
   preview: 'made' | 'never' | 'cannot';
 }
-const RULES: Rules = { door: 'aws', silent: false, start: 300, letter: 12, end: 'saved', hold: false, database: 'on', preview: 'made' };
+const RULES: Rules = { door: 'aws', silent: false, start: 300, letter: 12, end: 'saved', hold: false, dark: false, database: 'on', preview: 'made' };
 type Body = LiveEvent extends infer E ? (E extends unknown ? Omit<E, 'shopId' | 'fence' | 'seq'> : never) : never;
 export interface Page { send: (event: LiveEvent) => void; close: () => void; seq: number }
 
@@ -185,6 +187,7 @@ export class World {
     this.cuts.set(id, 'stopped');
     this.dropPages();
     await wait(900);
+    while (this.rules.dark) await wait(40);
     this.cuts.set(id, 'starting');
     this.power = 'starting';
     this.fence++;
