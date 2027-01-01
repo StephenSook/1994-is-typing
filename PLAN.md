@@ -207,7 +207,7 @@ They never take time from 7a, 11a or 13.
 | # | Task | File(s) | Owner | Status | Deps | Accept | Notes |
 |---|---|---|---|---|---|---|---|
 | M1 | Six one-hour phone tests | `spikes/mobile/` | **Stephen** | ⬜ | H7 | The pass marks in `docs/plan/MOBILE.md` |  |
-| M2 | The camera reader and the shared Rust core | `crates/eye/`, `crates/mobile/` | Claude | 🟡 | 3, 6 | All 2,000 letters right on saved photos. Glare gives "not sure", never a guess | Started Wed Dec 30, 11:19 PM EST. The shared core builds for both phones and passes on a simulator and an emulator, with drawn pictures. No camera photo yet. See `docs/spikes/mobile-core.md`. |
+| M2 | The camera reader and the shared Rust core | `crates/eye/`, `crates/mobile/` | Claude | 🟡 | 3, 6 | All 2,000 letters right on saved photos. Glare gives "not sure", never a guess. **Not met:** with faint dots it reads a wrong letter and is certain (`docs/spikes/eye.md`), so the camera reader is out of the product | Started Wed Dec 30, 11:19 PM EST. The shared core builds for both phones and passes on a simulator and an emulator, with drawn pictures. No camera photo yet. See `docs/spikes/mobile-core.md`. |
 | M3 | iPhone app | `apps/ios/` | **Stephen** | 🟡 | 1, H7, H8 | Sign in, fill, scan, send later, lock screen | Started Wed Dec 30, 11:58 PM EST. |
 | M4 | Android app | `apps/android/` | **Stephen** | 🟡 | 1, H8 | The same, as a signed file on GitHub Releases | Started Wed Dec 30, 11:58 PM EST. |
 | M5 | Type on a real old computer, and the keyboard bridge | `bridge/`, both apps | **Stephen** | ⬜ | M1, M2, H9 | 20 of 20 records right. Says "Read back on the screen", never Saved | Taken out. The last check still found a wrong letter read as certain. See `docs/plan/MOBILE.md` |
