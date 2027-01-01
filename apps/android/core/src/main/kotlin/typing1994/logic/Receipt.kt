@@ -39,9 +39,12 @@ private fun unmasked(shown: String, mask: String, fromRight: Boolean): String {
 internal fun formOf(entry: Mine) = CUSTOMER.takeIf { it.id == entry.formId && it.version == entry.formVersion }
 internal fun Form?.field(key: String) = this?.fields?.find { it.key == key }
 
-fun shownRight(b: ReceiptField, form: Form? = CUSTOMER) = b.asked != null && b.shown != null && agrees(b.asked, b.shown, form.field(b.key))
+/** What has to stand in the box. Nobody asks for the number that the machine finds, so there the file says which one it is, and it may not be empty. */
+private fun wanted(b: ReceiptField) = b.asked ?: b.found?.takeIf { b.key in SCCV.byMachine && it.isNotEmpty() }
+
+fun shownRight(b: ReceiptField, form: Form? = CUSTOMER) = wanted(b)?.let { b.shown != null && agrees(it, b.shown, form.field(b.key)) } ?: false
 /** The file holds the very same text. The marks and the zeros that the form allows are only there on the screen. */
-fun foundRight(b: ReceiptField) = b.asked != null && b.found == b.asked
+fun foundRight(b: ReceiptField) = b.found != null && b.found == wanted(b)
 /** Two things that stand there and are not the same. What the screen says of a box that it cannot show is no evidence, for or against. */
 internal fun contradicts(b: ReceiptField, form: Form?): Boolean {
     if (b.asked != null && b.found != null && !foundRight(b)) return true

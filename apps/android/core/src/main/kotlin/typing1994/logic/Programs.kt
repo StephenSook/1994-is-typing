@@ -9,6 +9,7 @@ data class Program(
     /** What goes into boxes of a new record that nobody is asked for. */
     val fixed: Vals = emptyMap(),
     /** Boxes that only the machine that types can fill. The phone never sends them. */
+    /** The key column of the map. No phone sends it, so a receipt shows what the machine found and nothing that was asked. */
     val byMachine: Set<String> = emptySet(),
 ) {
     val proven get() = year?.takeIf { yearProof.isNotBlank() }

@@ -14,7 +14,7 @@ import org.junit.Test
 import typing1994.contract.*
 
 /** A file with fewer cases than it had is not a file that we agree with. */
-private const val CASES = 62
+private const val CASES = 71
 
 /** The shared table of receipts: may this device say Saved? See packages/contract/stories/README.md. */
 class ReceiptTableTest {
@@ -34,6 +34,9 @@ class ReceiptTableTest {
     @Test fun `the form, the list, the lock screen and what is kept say the same about every receipt`() {
         val wrong = cases.flatMap { case ->
             val job = Contract.json.decodeFromJsonElement<JobInSnapshot>(case.getValue("job"))
+            // The contract refuses the receipt of another job or kind, so no message brings it here. The rule does not take it for evidence either.
+            val foreign = job.receipt?.let { it.jobId != job.id || it.kind != job.kind } ?: false
+            assertEquals(case.text("name"), foreign, Contract.jobAnswer(case.getValue("job")) == null)
             val sent = case.getValue("sent").jsonObject
             val values = sent.getValue("values").jsonObject.mapValues { it.value.jsonPrimitive.content }
             val entry = Mine(job.id, Contract.json.decodeFromJsonElement(sent.getValue("kind")), CUSTOMER.id, CUSTOMER.version, values, values, sent["row"]?.let { Contract.json.decodeFromJsonElement<EditsRow>(it) }, shopId = "s")

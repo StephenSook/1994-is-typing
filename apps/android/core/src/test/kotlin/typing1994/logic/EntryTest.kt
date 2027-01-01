@@ -116,6 +116,11 @@ class ProgramsTest {
         val manifest = Contract.json.parseToJsonElement(folder.resolve("manifest.json").readText()).jsonObject
         assertEquals(listOf(SCCV.id, SCCV.name, "${SCCV.year}", SCCV.yearProof), listOf("id", "name", "year", "yearProof").map { manifest.getValue(it).jsonPrimitive.content })
         assertEquals(1994, SCCV.proven)
+        // The box that the machine fills by itself is the key of the map.
+        val map = Contract.json.parseToJsonElement(folder.resolve("map.json").readText()).jsonObject
+        val key = map.getValue("boxes").jsonArray.map { it.jsonObject }.filter { it.getValue("column") == map.getValue("keyColumn") }.map { it.getValue("key").jsonPrimitive.content }
+        assertEquals(key.toSet(), SCCV.byMachine)
+        assertEquals(1, key.size)
         assertNull(SCCV.copy(yearProof = " ").proven)
     }
 
@@ -155,6 +160,9 @@ class ProgramsTest {
     @Test fun `the phone sends what the real program took, all but the number that the machine finds`() {
         val events = Recorded.value("flows/sccv-add-customer").jsonArray.map(Contract::liveEvent)
         val receipt = events.filterIsInstance<JobSaid>().last().job.receipt!!
+        // Nobody sent the number of the customer. The machine found it, and the receipt shows it.
+        assertEquals(listOf(Triple("code", "23", "23")), receipt.fields.filter { it.asked == null }.map { Triple(it.key, it.shown, it.found) })
+        checksOf(receipt).let { assertTrue(it.screenRight && it.fileRight && it.rowsRight) }
         val asked = receipt.fields.associate { it.key to it.asked.orEmpty() }
         assertEquals(CUSTOMER.fields.map { it.key }.toSet(), asked.keys)
         assertEquals(asked - "code", (save(*guest.map { it.key to asked.getValue(it.key) }.toTypedArray()) as Go).entry.send)
