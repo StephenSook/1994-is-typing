@@ -51,6 +51,7 @@ test('a real program folder is read on this computer, and nothing of it is sent'
   await expect(page.locator('.said').first()).toContainText('ALANKAR');
   await expect(page.locator('.missing')).toContainText('Hardware key');
   await expect(page.locator('.questions input:checked')).toHaveCount(0);
+  await expect(page.locator('.said').first()).toContainText('Your earlier entries were cleared.');
 });
 
 test('what the page fetches is the same for every folder, and tells nothing about it', async ({ browser }) => {
@@ -66,7 +67,7 @@ test('what the page fetches is the same for every folder, and tells nothing abou
   const cases: [name: string, folder: string, then: (page: Page) => Promise<unknown>][] = [
     ['normal', shop('sccv'), async (page) => { await expect(row(page, 'system').first()).toContainText('SCCV.EXE'); await answer(page, {}, 'de'); await page.getByLabel('Country of the shop').selectOption('PL'); }],
     ['too large', big, (page) => expect(page.locator('.said').getByText(/^This folder has more than/)).toBeVisible()],
-    ['at the limit', limit, (page) => expect(row(page, 'system')).toContainText('No DOS program')],
+    ['at the limit', limit, (page) => expect(row(page, 'system')).toContainText('We did not find a DOS program')],
     ['damaged', shop('fluxo'), (page) => expect(row(page, 'files', 'open')).toContainText('IMPRESS.DBF')],
     ['odd names', odd, async (page) => { await page.locator('.which select').selectOption({ index: 1 }); await expect(row(page, 'system')).toContainText('.EXE'); }],
   ];
@@ -126,16 +127,16 @@ test('rented_program_upload_stops', async ({ page }) => {
   await noFaults(page);
 });
 
-test('one screen saved as text answers for the screens and shows its keys, and a picture is refused', async ({ page }) => {
+test('one screen saved as text shows its keys and answers nothing for the owner, and a picture is refused', async ({ page }) => {
   await page.goto('/setup/');
   const { screens } = JSON.parse(readFileSync(join(repo, 'apps/web/test/look/frames/sccv.json'), 'utf8')) as { screens: { step: string; cells: string }[] };
   const cells = Buffer.from(screens.find((s) => s.step === 'main-menu')!.cells, 'base64');
   const text = Buffer.concat(Array.from({ length: 25 }, (_, r) => Buffer.concat([cells.subarray(r * 80, r * 80 + 80), Buffer.from('\r\n')])));
   await file(page).setInputFiles({ name: 'MENU.TXT', mimeType: 'text/plain', buffer: text });
   await expect(row(page, 'keys')).toContainText('F1 Espaco de Disco, F2 Calculadora');
-  await expect(page.locator('[data-point="screen"] input[value="letters"]')).toBeChecked();
-  await expect(row(page, 'screen')).toContainText('letters, 80 by 25');
-  await expect(page.locator('.missing')).not.toContainText('Screens');
+  await expect(row(page, 'screen')).toContainText('One saved screen');
+  await expect(page.locator('.questions input:checked')).toHaveCount(0);
+  await expect(page.locator('.missing')).toContainText('Screens');
   await file(page).setInputFiles({ name: 'ERROR.TXT', mimeType: 'text/plain', buffer: Buffer.from('C:\\SHOP>GO\r\nRuntime error 200 at 0D3A:0091.\r\n') });
   await expect(page.locator('[data-mark="stops"]')).toContainText('Runtime error 200');
   await expect(verdict(page)).toHaveText('This stops it');

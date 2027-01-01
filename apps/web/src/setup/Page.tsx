@@ -10,7 +10,7 @@ import { dropped, LIMIT, picked, type Picked } from './folder';
 import { Own } from './Own';
 import { OwnerForm } from './OwnerForm';
 import { openReader } from './reader';
-import { nobody, useShop, type Problem, type Read } from './shop';
+import { given, useShop, type Problem, type Read } from './shop';
 import { uploadStep, type Need } from './upload';
 import type { Key, Words } from './words';
 
@@ -34,8 +34,7 @@ export function Page({ words, draftWord }: { words: Words; draftWord?: string })
   const step = uploadStep(answers, owner, folder.state === 'read', sheet.verdict);
 
   const again = () => { startAgain(); title.current?.focus(); };
-  const start = nobody();
-  const dirty = folder.state !== 'none' || screen.state !== 'none' || Object.keys(answers).length > 0 || OWNERS.some((key) => owner[key as keyof typeof owner] !== start[key as keyof typeof start]);
+  const dirty = folder.state !== 'none' || given(shop);
   const why = (problem: Problem) => t(problem, { limit: size(LIMIT), rows: MOST.rows, cols: MOST.cols });
   const tell = (read: Read<unknown>, part: 'folder' | 'screen') => {
     if (read.state === 'none') return null;
@@ -68,7 +67,7 @@ export function Page({ words, draftWord }: { words: Words; draftWord?: string })
           <div className="drops">
             <Drop title={t('folder')} note={t('folderNote', { limit: size(LIMIT) })} choose={t('chooseFolder')} folder
               onFiles={(list) => { const files = picked(list); void chooseFolder(() => Promise.resolve(files)); }}
-              onDrop={(data) => { void chooseFolder(dropped(data)); }}>{tell(folder, 'folder')}</Drop>
+              onDrop={(data) => { void chooseFolder(dropped(data)); }}>{tell(folder, 'folder')}{shop.cleared && <p className="cleared">{t('cleared')}</p>}</Drop>
             {programs.length > 1 && <label className="field which">
               <span>{t('qProgram')}</span>
               <select className="own" value={program ?? ''} onChange={(e) => { pick(e.target.value); }}>
@@ -79,7 +78,7 @@ export function Page({ words, draftWord }: { words: Words; draftWord?: string })
             <Drop title={t('screen')} note={t('screenNote')} choose={t('chooseScreen')}
               onFiles={(list) => { void chooseScreen(alone(list)); }} onDrop={(data) => { void chooseScreen(alone(data.files)); }}>{tell(screen, 'screen')}</Drop>
           </div>
-          <Questions words={words} answers={{ ...answers, screen: answers.screen ?? (screen.state === 'read' ? 'letters' : undefined) }} onAnswer={answer} />
+          <Questions words={words} answers={answers} onAnswer={answer} />
         </div>
         <div className="desk"><Sheet sheet={sheet} answers={answers} words={words} facts={facts} note={reading ? t('reading') : folder.state === 'problem' ? why(folder.problem) : undefined} onAgain={dirty ? again : undefined} /></div>
         <OwnerForm words={words} owner={owner} step={step} needs={needs} onChange={tellOwner} />

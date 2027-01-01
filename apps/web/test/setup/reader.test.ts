@@ -40,3 +40,27 @@ it('answers also when the worker cannot be made, cannot be told, dies or hangs, 
   expect(await hangs.ask({ folder: [] }).answer).toEqual({ problem: 'noReader' });
   expect(await hangs.ask({ folder: [] }).answer).toEqual({ problem: 'noReader' });
 });
+it('H5: a time limit ends its own question only, and a question that is let go has none', async () => {
+  vi.useFakeTimers();
+  try {
+    const reader = openReader(100);
+    const ask = (name: string) => { const asking = reader.ask({ screen: new File(['x'], name) }); let got: object | undefined; void asking.answer.then((a) => { got = a; }); return { ...asking, got: () => got }; };
+    const a = ask('A');
+    const gone = ask('GONE');
+    await vi.advanceTimersByTimeAsync(50);
+    const b = ask('B');
+    gone.leave();
+    await vi.advanceTimersByTimeAsync(50);
+    expect([a.got(), gone.got(), b.got()]).toEqual([{ problem: 'noReader' }, { problem: 'cannotRead' }, undefined]);
+    expect([fake.made, fake.ended]).toEqual([1, 0]);
+    fake.asked.find((q) => q.name === 'B')!.answer({ found: [] });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(b.got()).toMatchObject({ found: [] });
+    // Nothing else waits, so what hangs is ended, and no file starts another one.
+    const c = ask('C');
+    await vi.advanceTimersByTimeAsync(100);
+    expect(c.got()).toEqual({ problem: 'noReader' });
+    expect([fake.made, fake.ended]).toEqual([1, 1]);
+    expect(vi.getTimerCount()).toBe(0);
+  } finally { vi.useRealTimers(); }
+});

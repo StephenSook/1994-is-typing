@@ -36,7 +36,8 @@ h1 { font: 400 clamp(2.5rem, 1.6rem + 3.6vw, 4.25rem)/0.92 var(--font-desk); let
 .drop > p { grid-row: 2; color: var(--ink-soft); font-size: var(--size-label); }
 .drop > button { grid-area: 1 / 2 / 3 / 3; }
 .said { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 var(--s-4); }
-.said p { min-width: 0; font-weight: var(--weight-strong); overflow-wrap: anywhere; }
+.said p { min-width: 0; padding-block: calc((var(--touch) + 1px - 1.5em) / 2); font-weight: var(--weight-strong); overflow-wrap: anywhere; }
+.said .cleared { flex-basis: 100%; padding-block-start: 0; font-weight: var(--weight-body); }
 .said .problem { color: var(--bad); }
 /* One pixel more than the least: Firefox puts a control between two pixels and then measures 43.99. */
 .said button { min-height: calc(var(--touch) + 1px); padding: 0; border: 0; background: none; text-decoration: underline; text-underline-offset: 0.2em; cursor: pointer; }

@@ -2,7 +2,8 @@
 // has chosen anything, and what goes over the line can tell nobody what they chose.
 import type { DoctorAnswer, DoctorAsk, DoctorSays } from './doctor.worker';
 
-export interface Asking { answer: Promise<DoctorAnswer>; stop(): void }
+/** `stop` ends the reading of a file. `leave` only lets its answer go, and the worker reads on. */
+export interface Asking { answer: Promise<DoctorAnswer>; stop(): void; leave(): void }
 export interface Reader { ask(ask: DoctorAsk): Asking }
 
 /** `ms`: a file that makes our reader hang is given up after this time. */
@@ -32,11 +33,13 @@ export function openReader(ms = 60_000): Reader {
         const done = (a: DoctorAnswer) => { clearTimeout(timer); open.delete(id); give(a); };
         open.set(id, { ask, done });
         if (!worker) { done({ problem: 'noReader' }); return; }
-        timer = setTimeout(() => { end({ problem: 'noReader' }); }, ms);
+        // It ends this question and no other one. When nothing else is open, the worker that hangs is ended too.
+        timer = setTimeout(() => { done({ problem: 'noReader' }); if (!open.size) end({ problem: 'noReader' }); }, ms);
         try { worker.postMessage({ id, ask }); } catch { done({ problem: 'cannotRead' }); }
       });
       return {
         answer,
+        leave() { open.get(id)?.done({ problem: 'cannotRead' }); },
         /** Ends the worker in the middle of its work, for it cannot listen while it reads. A new one goes on with what else was asked.
             It asks for the same files of ours as the first one, whatever was in the folder. */
         stop() {
