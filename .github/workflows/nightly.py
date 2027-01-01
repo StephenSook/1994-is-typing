@@ -18,28 +18,33 @@ LOOK = 6 * 60
 # The tests also ask that every kind of event came at least once. That is about all days together, and no single one is to blame.
 # Measured over 4000 and 8000 days: the rarest kind comes on 4 of 1000 days on the iPhone, and on 8 on Android and in the web. So 70 days
 # miss one of them nine times out of ten, and a full part about once in 100,000. Only a full part has to bring them all.
-DULL = r"never happened: (.+)|^expected \[ (.+) \] to deeply equal \[\]"
+DULL = r"(?:^java\.lang\.AssertionError: |\n\u21b3 )never happened: (.+)|^expected \[ (.+) \] to deeply equal \[\]"
 
 
 class Kind:
-    """How to play some days, how to see that the test began and that the days were really played, where a failure names its day, and why it broke without one."""
+    """How to play some days, how to see that the test began and that the days were really played, where a failure names its day, and why it broke without one.
+    ends = the last words of a test that failed and came to its own end, all of them, with its own count of failures in them."""
 
-    def __init__(self, folder, runs, command, env, began, played, bad, why, report=None):
+    def __init__(self, folder, runs, command, env, began, played, bad, why, ends=None, report=None):
         self.folder, self.runs, self.command, self.env = folder, runs, command, env
-        self.began, self.played, self.bad, self.why, self.report = began, played, bad, why, report
+        self.began, self.played, self.bad, self.why, self.ends, self.report = began, played, bad, why, ends, report
 
 
 KINDS = {
     "android": Kind(
         "apps/android", 2500, ["./gradlew", "--console=plain", ":app:testDebugUnitTest", "--tests", "*RandomTest", "--rerun"],
         ("RUNS", "FIRST"), r"<testcase ", r"RANDOM runs {runs} steps (\d+)", r"runs, seeds \[(\d+)", r'<failure message="([^"]*)"',
+        r"\nFAILURE: Build failed with an exception\.\n\n\* What went wrong:\nExecution failed for task ':app:testDebugUnitTest'\.\n> There were failing tests\. See the report at: .*\n\n\* Try:\n(?:> .*\n)+"
+        r'\nBUILD FAILED in .*\n\d+ actionable tasks?: .*\n(?:Configuration cache entry \w+\.\n)?\s*<\?xml .*\n<testsuite name="typing1994\.RandomTest" tests="1" skipped="0" failures="(1)" errors="0" [\s\S]*</testsuite>\s*\Z',
         "app/build/test-results/testDebugUnitTest/TEST-typing1994.RandomTest.xml"),
     "iphone": Kind(
         ".", 3000, ["swift", "test", "--package-path", "apps/ios/Kit", "--filter", "RandomTests"],
-        ("RUNS", "FIRST"), r"Test no_day_breaks_a_promise\(\) started", r"RANDOM runs {runs} steps (\d+)", r"runs, seeds \[(\d+)", r"(?:recorded an issue at \S+|Fatal error:) (.*(?:\n\u21b3 .*)?)"),
+        ("RUNS", "FIRST"), r"Test no_day_breaks_a_promise\(\) started", r"RANDOM runs {runs} steps (\d+)", r"runs, seeds \[(\d+)", r"(?:recorded an issue at \S+|Fatal error:|(?m:^)error:) (.*(?:\n\u21b3 .*)?)",
+        r"\n\S+ Test run with 1 test in 1 suite failed after \S+ seconds with (\d+) issues?\.\nNote: Some test targets reported failures:\n  - KitTests \(Swift Testing\)\s*\Z"),
     "web": Kind(
         ".", 4000, ["pnpm", "--filter", "web", "exec", "vitest", "run", "test/whole/whole.test.ts", "--reporter=verbose"],
-        ("WHOLE_RUNS", "WHOLE_SEED"), r"[\u2713\u00d7].* random stories", r'[\u2713\u00d7].*\b{runs} random stories[\s\S]*\["status \w+",(\d+)\]', r"\bseed (\d+), after", r"(?m)^ +\u2192 (.*)"),
+        ("WHOLE_RUNS", "WHOLE_SEED"), r"[\u2713\u00d7].* random stories", r'[\u2713\u00d7].*\b{runs} random stories[\s\S]*\["status \w+",(\d+)\]', r"\bseed (\d+), after", r"(?m)^ +\u2192 (.*)",
+        r"\n Test Files  1 failed \(1\)\n +Tests  (1) failed \(1\)\n +Start at .*\n +Duration .*\n\n(?:undefined\n)?(?:/.*:\n)?.*ERR_PNPM_RECURSIVE_EXEC_FIRST_FAIL.* Command failed with exit code 1: vitest run .*\n\s*\[\[.*\]\]\s*\Z"),
     # One start number is one long walk here. A failure names the round, and the walk up to that round repeats it.
     "rust": Kind(
         ".", 400_000, ["rustup", "run", "stable", "cargo", "test", "--release", "--locked", "-p", "check", "--test", "random_saves", "--", "--nocapture"],
@@ -66,7 +71,7 @@ def counted(kind, runs, said):
 
 
 def play(kind, runs, first, limit=None):
-    """True when all days were good. The words of the test come back too. None: it did not end in time."""
+    """How the command ended, 0 when all days were good and None when it was not done in time, and the words of the test."""
     env = dict(os.environ, NO_COLOR="1", **{kind.env[0]: str(runs), kind.env[1]: str(first)})
     env.pop("FORCE_COLOR", None)
     folder = ROOT / kind.folder
@@ -86,7 +91,7 @@ def play(kind, runs, first, limit=None):
     # Only a report of this run counts. One from before would say that all went well.
     if report and report.exists() and report.stat().st_mtime_ns != before:
         said += "\n" + report.read_text(encoding="utf-8", errors="replace")
-    return (None if code is None else code == 0), said
+    return code, said
 
 
 def reason(kind, said):
@@ -105,6 +110,12 @@ def missing(kind, said):
     return [(one.group(1) or one.group(2)).strip("' ") for one in found] if all(found) else []
 
 
+def only_missing(kind, code, said):
+    """True when the test came to its own end, and every failure that it counts is a missing kind of event. Killed, or one line here that nobody knows, and something else is wrong too."""
+    end = kind.ends and re.search(kind.ends, said)
+    return bool(end) and code == 1 and int(end.group(1)) == len(missing(kind, said))
+
+
 def one_bad_day(kind, runs, first, said, until):
     """The number that the test names. When it stopped without one, halves are tried until one day is left."""
     if named := re.search(kind.bad, said):
@@ -114,12 +125,12 @@ def one_bad_day(kind, runs, first, said, until):
     low, count = first, runs
     while count > 1 and time.monotonic() < until:
         half = count // 2
-        good, words = play(kind, half, low, max(1, until - time.monotonic()))
-        if good is None:
+        code, words = play(kind, half, low, max(1, until - time.monotonic()))
+        if code is None:
             return None
         if named := re.search(kind.bad, words):
             return int(named.group(1))
-        if good or reason(kind, words) != reason(kind, said):
+        if code == 0 or reason(kind, words) != reason(kind, said):
             low, count = low + half, count - half
         else:
             count = half
@@ -135,18 +146,18 @@ def tell(words):
 
 def night(name, kind, runs, first):
     start = time.monotonic()
-    good, said = play(kind, runs, first)
+    code, said = play(kind, runs, first)
     print(said[-20_000:])
     took = f"{time.monotonic() - start:.0f} s"
     what = f"{name}: {runs} from {first}"
-    if good and counted(kind, runs, said):
+    if code == 0 and counted(kind, runs, said):
         tell(f"{what}, all good, {took}.")
         return 0
-    if good:
+    if code == 0:
         tell(f"::error::{what}: the command was green, but nothing shows that the days were played.")
         return 1
     gone = ", ".join(missing(kind, said))
-    if gone and runs < kind.runs and counted(kind, runs, said):
+    if gone and runs < kind.runs and counted(kind, runs, said) and only_missing(kind, code, said):
         tell(f"{what}, all good, {took}. That is too few days to bring every kind of event. Missing: {gone}.")
         return 0
     whole = spelled(kind, runs, first)
@@ -163,7 +174,7 @@ def night(name, kind, runs, first):
     second, words = play(kind, *again, max(60, until - time.monotonic()))
     print(words[-6_000:])
     # Red alone is not enough. It must name the same day again, or break for the same reason when it named none.
-    if second is False and (str(day) in re.findall(kind.bad, words) if re.search(kind.bad, said + words) else reason(kind, words) == reason(kind, said)):
+    if second not in (None, 0) and (str(day) in re.findall(kind.bad, words) if re.search(kind.bad, said + words) else reason(kind, words) == reason(kind, said)):
         tell(f"::error::{what} failed after {took}. Start number {again[1]} repeats it: {spelled(kind, *again)}  It failed again when played alone.")
     else:
         how = "did not end in time" if second is None else "did not fail the same way"
@@ -192,7 +203,7 @@ def shell(step, **env):
 def selftest():
     """A stand-in for a test, with one bad day in it."""
     code = (
-        "import os,sys\nruns,first=int(os.environ['RUNS']),int(os.environ['FIRST'])\nbad,how=int(sys.argv[1]),sys.argv[2]\n"
+        "import os,signal,sys\nruns,first=int(os.environ['RUNS']),int(os.environ['FIRST'])\nbad,how=int(sys.argv[1]),sys.argv[2]\n"
         "hit=first<=bad<first+runs\n"
         "if how=='unbuilt': sys.exit('error: cannot find X in scope')\n"
         "print('Test no_day_breaks_a_promise() started.')\n"
@@ -200,14 +211,18 @@ def selftest():
         "if how=='luck' and runs>1: sys.exit(f'A promise: 1 runs, seeds [{first}]')\n"
         "if how=='another' and hit: sys.exit('Fatal error: '+('it broke' if runs>1 else 'no room'))\n"
         "if how!='empty': print(f'RANDOM runs {runs} steps {0 if how==\"still\" else runs*30}')\n"
-        "if how in ('dull','both'): print('recorded an issue at R.swift:32:273: Expectation failed: seen\\n\u21b3 never happened: undone')\n"
+        "dull=('dull','both','signal','killed','more','words')\n"
+        "if how in dull: print('recorded an issue at R.swift:32:273: '+('Caught error: This never' if how=='words' and hit else 'Expectation failed: seen\\n\u21b3 never')+' happened: undone')\n"
         "if how=='both' and hit: print('recorded an issue at R.swift:30:13: Expectation failed: (steps) >= (runs * 25)')\n"
-        "if how in ('dull','both'): sys.exit(1)\n"
+        "if how in dull: print('x Test run with 1 test in 1 suite failed after 9.7 seconds with '+('2 issues' if how=='more' or how=='both' and hit else '1 issue')+'.\\nNote: Some test targets reported failures:\\n  - KitTests (Swift Testing)',flush=True)\n"
+        "if how=='signal' and hit: print('error: Exited with unexpected signal code 9')\n"
+        "if how=='killed': os.kill(os.getpid(),signal.SIGKILL)\n"
+        "if how in dull: sys.exit(1)\n"
         "if hit: sys.exit(f'A promise: 1 runs, seeds [{bad}]')\n")
     made = []
 
     def fake(bad, how):
-        return Kind(".", 100, [sys.executable, "-c", code, str(bad), how], ("RUNS", "FIRST"), *[getattr(KINDS["iphone"], what) for what in ("began", "played", "bad", "why")])
+        return Kind(".", 100, [sys.executable, "-c", code, str(bad), how], ("RUNS", "FIRST"), *[getattr(KINDS["iphone"], what) for what in ("began", "played", "bad", "why", "ends")])
 
     global tell, night
     real, tell = tell, made.append
@@ -216,6 +231,11 @@ def selftest():
         for bad, how, red, words, *few in [
             (0, "dull", 0, ["all good", "Missing: undone"], 70),
             (537, "both", 1, ["Start number 537 repeats it"], 70),
+            # Something else is wrong too: the tool saw a signal, the command was killed, the test counts one more failure, or a day itself says such words.
+            (537, "signal", 1, ["Start number 537 repeats it"], 70),
+            (0, "killed", 1, ["names no single number"], 70),
+            (0, "more", 1, ["names no single number"], 70),
+            (537, "words", 1, ["Start number 537 repeats it"], 70),
             (537, "named", 1, ["Start number 537 repeats it"], 70),
             (0, "empty", 1, ["nothing shows"], 70),
             (0, "named", 0, ["all good"]),
@@ -236,12 +256,23 @@ def selftest():
         ("android", "A the phone said saved: 3 runs, seeds [77, 91]", 77), ("iphone", 'recorded an issue: "E words went: 1 runs, seeds [1000123]"', 1000123),
         ("web", "2 of 200\nseed 1000007, after save cut\nexpected", 1000007), ("rust", "WRONG 2 sccv: a row twice: key (round 4711)", 4711)]:
         must(int(re.search(KINDS[name].bad, said).group(1)) == day, name)
+    ends = {
+        "android": "\"></failure>\n\nFAILURE: Build failed with an exception.\n\n* What went wrong:\nExecution failed for task ':app:testDebugUnitTest'.\n> There were failing tests. See the report at: file:///x/index.html\n\n* Try:\n> Run with --scan to get full insights from a Build Scan (powered by Develocity).\n"
+                   '\nBUILD FAILED in 25s\n36 actionable tasks: 15 executed, 21 from cache\nConfiguration cache entry stored.\n\n<?xml version="1.0" encoding="UTF-8"?>\n<testsuite name="typing1994.RandomTest" tests="1" skipped="0" failures="1" errors="0" time="8.296">\n</testsuite>\n',
+        "iphone": "\n\u2718 Test run with 1 test in 1 suite failed after 9.790 seconds with 1 issue.\nNote: Some test targets reported failures:\n  - KitTests (Swift Testing)\n",
+        "web": "\n Test Files  1 failed (1)\n      Tests  1 failed (1)\n   Start at  22:14:19\n   Duration  4.44s (tests 86%)\n\nundefined\n/x/apps/web:\n ERR_PNPM_RECURSIVE_EXEC_FIRST_FAIL  Command failed with exit code 1: vitest run test/whole/whole.test.ts --reporter=verbose\n"
+               '[["two tabs",3]]'}
     # And when only a kind of event is missing. One more failure beside it, and it is not only that.
     for name, said, more in [
         ("android", '<failure message="java.lang.AssertionError: never happened: two taps on try again" type="', '\n<failure message="java.lang.AssertionError: RANDOM runs 70&#10;B saved" type="'),
         ("iphone", "recorded an issue at RandomTests.swift:32:273: Expectation failed: seen[what, default: 0] > 0\n\u21b3 never happened: two taps on try again", "\nKitTests/RandomTests.swift:19: Fatal error: it broke"),
         ("web", "   \u2192 expected [ 'two taps on try again' ] to deeply equal []\n", "   \u2192 it broke\n")]:
         must(missing(KINDS[name], said) == ["two taps on try again"] and not missing(KINDS[name], said + more) and not missing(KINDS[name], ""), f"{name}: what counts as only missing")
+        # The same with the last words of the real tool. Only when it ended by itself, with one failure and not one line more, is nothing else wrong.
+        whole = said + ends[name]
+        must(only_missing(KINDS[name], 1, whole), f"{name}: the end of a real test")
+        for code, other in [(-9, whole), (137, whole), (None, whole), (1, said), (1, whole + "\nerror: Exited with unexpected signal code 9\n"), (1, whole + "\nKilled: 9"), (1, said + more + ends[name]), (1, whole.replace("1 failed", "2 failed").replace("1 issue", "2 issues").replace('errors="0"', 'errors="1"'))]:
+            must(not only_missing(KINDS[name], code, other), f"{name}: something else is wrong too: {code} {other[-60:]}")
     # And when they are green. Each line must hold a count of what really happened, and a zero in it is no pass.
     for name, said in [
         ("android", "RANDOM runs 70 steps {} seen {{}}"), ("iphone", "RANDOM runs 70 steps {} seen "), ("rust", "70 saves, {} accepted, 9 good"),
