@@ -209,6 +209,30 @@ fn memo_names_ignore_case_and_dots_in_folders() {
     }
 }
 
+/// The heads of a FoxPro and of a dBASE IV text hold a 00, which is no letter. So each letter of each table may stand at
+/// the start of a typed text, also where the head of dBASE IV has its two ff: that is a hard blank in cp437.
+#[test]
+fn a_typed_memo_is_read_whatever_it_begins_with() {
+    for name in ["cp437", "cp850", "cp860"] {
+        let letters = text::Table::by_name(name).expect("letters");
+        for byte in 0x20..=0xff {
+            let Some(letter) = letters.letter(byte) else { continue };
+            for start in [vec![byte; 4], vec![0xff, 0xff, byte, byte], vec![b'1', byte], vec![byte]] {
+                let mut source = with_memo(b"         1");
+                source.storage_table = name.into();
+                let memo = source.files.get_mut("SAMPLE.DBT").expect("memo");
+                memo.truncate(512);
+                memo.extend([&start[..], b"\x1a"].concat());
+                let folder = Dbf::read(&source).unwrap_or_else(|e| panic!("{name} {letter:?} {start:x?}: {e}"));
+                assert_eq!(folder.tables[0].rows[0].bytes["NOTE"], text::raw_hex(&start));
+            }
+        }
+    }
+    let mut source = with_memo(b"         1");
+    source.files.get_mut("SAMPLE.DBT").expect("memo")[512] = 26;
+    assert_eq!(Dbf::read(&source).expect("empty").tables[0].rows[0].values["NOTE"], "");
+}
+
 #[test]
 fn zero_block_size_alone_selects_dbase() {
     let mut source = with_memo(b"         1");
