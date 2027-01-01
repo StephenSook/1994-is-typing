@@ -35,7 +35,8 @@ export function history(log: readonly Log[], id: string) {
     if (of && of !== shop) { shop = of; rights = 0; confirmed = -Infinity; }
     if (l.t === 'msg') {
       if (l.gap) strong.push(i);
-      if (l.e.t === 'snapshot') { higher(l.e.rightsVersion); weak.push(i); for (const j of l.e.jobs) one(j); openLine = l.line; }
+      // Rule 16: the first picture comes within 8 seconds, by the clock, or its line says nothing any more.
+      if (l.e.t === 'snapshot') { higher(l.e.rightsVersion); weak.push(i); for (const j of l.e.jobs) one(j); if (openLine === l.line || l.at - (l.born ?? l.at) < 8.5 * S) openLine = l.line; }
       if (l.e.t === 'job') { one(l.e); if (l.e.rightsVersion) higher(l.e.rightsVersion); }
       if (l.line && openLine === l.line) confirmed = Math.max(confirmed, l.at);
     }

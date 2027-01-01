@@ -550,7 +550,7 @@ it.each([
   ['it did not fit', { id: ID, kind: 'add', state: 'conflict', stateVersion: 5 }, 'conflict'],
   ['the same version has two contents', saved(4, { receipt: { ...whole, rev: 7 } }), 'unsure'],
 ])('without the door an answer that was on its way ends the word Saved, also after the half minute: %s', async (_, word, want) => {
-  const all = await proven();
+  const all = await provenAt('2027-01-04T10:32:50');
   let give!: (job: unknown) => void;
   all.database.read_job = () => new Promise((done) => { give = done; });
   void all.line().read(ID).catch(() => undefined);

@@ -1,7 +1,7 @@
 // Random walks over the real page, judged by judge.ts. WALKS and WALK_SEED in the environment choose others, or one again.
-import { afterEach, beforeEach, expect, it } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { doubles, history, wrong } from './judge';
-import { unuse, use, world, type Wild } from './world';
+import { unuse, use, world, type Shop, type Wild } from './world';
 
 beforeEach(use);
 afterEach(unuse);
@@ -19,7 +19,12 @@ it.each(seeds)('walk %i', async (seed) => {
   /** Each fault once, with the steps before it. */
   const note = (what: string) => { const k = what.replace(/[0-9a-f-]{36}/g, 'ID'); if (!found.has(k)) found.set(k, steps.slice(-6).join(' | ')); };
   w.latency = () => (r() < 0.06 ? 3000 + r() * 30000 : 30 + r() * 500);
+  // For some visitors the first tries do not come through.
+  if (r() < 0.15) for (const name of ['open_guest_shop', 'door', 'open_guest_shop']) w.plan.push({ name, status: 503, ms: 200 + r() * 3000 });
   w.open(); await w.quiet();
+  /** What the person saved here, and in which shop. */
+  const own = new Map<string, Shop | undefined>();
+  const save = async () => { const name = `N${names.length} ${seed}`; names.push(name); const id = await w.save(name); if (id) own.set(id, w.shop); };
   const look = () => {
     const now = w.tab.now.get();
     for (const m of now.mine) {
@@ -31,6 +36,8 @@ it.each(seeds)('walk %i', async (seed) => {
       if (job?.receipt && job.receipt.jobId !== m.id) note('a receipt of another entry');
       if (job?.reason && job.kind === 'add' && job.state === 'refused' && job.reason !== `NO TO ${m.id.slice(0, 8)}`) note('a reason of another entry');
     }
+    // An entry stays in the list until it is surely saved or surely undone.
+    for (const [id, shop] of own) if (shop && shop.id === now.shopId && ['waiting', 'typing', 'checking', 'refused', 'unsure'].includes(shop.jobs.get(id)?.state ?? '') && !now.mine.some((m) => m.id === id)) note('an open entry is not in the list');
     const h = history(w.log, 'x');
     const old = Date.now() - h.confirmed > 30200;
     if (old) {
@@ -43,7 +50,8 @@ it.each(seeds)('walk %i', async (seed) => {
     for (const shop of w.shops.values()) for (const d of doubles(shop, names)) note(d);
   };
   const acts: [number, string, () => Promise<unknown>][] = [
-    [6, 'save', async () => { const name = `N${names.length} ${seed}`; names.push(name); await w.save(name); }],
+    [6, 'save', save],
+    [0.5, 'a long list', async () => { for (let i = 0; i < 13; i++) { await save(); await w.pass(200); for (const j of [...w.shop?.jobs.values() ?? []]) if (r() < 0.5) for (let k = 0; k < 3; k++) await w.does(() => w.step(w.shop, j)); } }],
     [22, 'machine', async () => { const shop = w.shop; const all = [...shop?.jobs.values() ?? []].filter((j) => ['waiting', 'typing', 'checking'].includes(j.state)); if (all.length) { const j = all[Math.floor(r() * all.length)]!; await w.does(() => w.step(shop, j, r() < 0.1 ? 'refused' : r() < 0.05 ? 'unsure' : undefined)); } }],
     [6, 'undo by another', async () => { const shop = w.shop; const all = [...shop?.jobs.values() ?? []].filter((j) => j.kind === 'add' && j.state === 'saved'); if (!all.length) return; const t = all[Math.floor(r() * all.length)]!; const u = { id: crypto.randomUUID(), kind: 'undo' as const, state: 'checking' as const, v: 3, values: {}, target: t.id }; shop.jobs.set(u.id, u); await w.does(() => w.step(shop, u)); }],
     [3, 'restore by another', async () => { const shop = w.shop; if (!shop) return; const u = { id: crypto.randomUUID(), kind: 'restore' as const, state: 'checking' as const, v: 2, values: {} }; shop.jobs.set(u.id, u); await w.does(() => w.step(shop, u)); }],
@@ -58,6 +66,20 @@ it.each(seeds)('walk %i', async (seed) => {
     [3, 'another', () => w.does(() => w.tab.phone.another())],
     [3, 'reload', () => w.reload()],
     [3, 'away', async () => { await w.looks(false); await w.pass(r() * 50000, undefined, 500); await w.looks(true); look(); }],
+    [2, 'the computer sleeps before the first picture', async () => {
+      await w.breaks();
+      for (let i = 0; i < 30 && !w.tab.socket?.open; i++) await w.pass(100, look);
+      await w.looks(false); vi.setSystemTime(Date.now() + 60000 + r() * 1200000);
+      // What waited in the line can be there before the page hears that somebody looks again.
+      if (r() < 0.5) await w.pass(400, undefined, 50);
+      await w.looks(true); look();
+    }],
+    [2, 'the door says no, and late', async () => {
+      w.plan.push({ name: 'door', status: 403, ms: 1000 + r() * 6000 });
+      await w.breaks(); await w.pass(1000, look);
+      if (w.shop && r() < 0.5) w.shop.rights++;
+      if (w.tab.now.get().link !== 'ended') await w.does(() => w.tab.phone.again());
+    }],
     [3, 'find and open', async () => { let f: Wild; await w.does(() => { void w.tab.phone.find('ANN').then((x) => { f = x; }); }); await w.pass(1000, look, 250); if (f?.rows.length) await w.does(() => w.tab.phone.open(f.rows[0], f)); await w.write(`ANN ${seed}`); }],
     [2, 'save the change', async () => { if (w.tab.phone.draft.row) await w.does(() => w.tab.phone.save()); }],
     [1, 'the shop ends', async () => { if (w.shop && r() < 0.5) { w.shop.over = r() < 0.5 ? 410 : 401; for (const s of [...w.sockets]) if (s.shop === w.shop && s.open) await w.breaks(); } }],

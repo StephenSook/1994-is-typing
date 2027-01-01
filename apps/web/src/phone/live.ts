@@ -58,6 +58,7 @@ export function live(options: Options) {
   let away: number | undefined; // since when nobody looks
   let askedFullScreen = false;
   let cancelAsk: (() => void) | undefined; // set while a new snapshot is on its way
+  let awaited: number | undefined; // since when a picture is on its way, by the clock: a timer sleeps with the device
   let lease = 0;
   let pressed = 0;
   let trying = false;
@@ -74,7 +75,7 @@ export function live(options: Options) {
     cancelAsk?.();
     cancelConnect?.();
     cancelHere?.();
-    cancel = cancelAsk = cancelConnect = cancelHere = undefined;
+    cancel = cancelAsk = cancelConnect = cancelHere = awaited = undefined;
     askedFullScreen = false;
     const old = socket;
     socket = undefined;
@@ -98,8 +99,8 @@ export function live(options: Options) {
     if (!closed) schedule(waitAfter(failures++));
   }
 
-  /** It said nothing for so long that nobody can say what became of it. */
-  const mute = () => !!page.seq && (signalAge(page, steady()) ?? 0) >= LOST_AFTER;
+  /** It said nothing for so long, or its picture takes so long, that nobody can say what became of it. */
+  const mute = () => (!!page.seq && (signalAge(page, steady()) ?? 0) >= LOST_AFTER) || (awaited !== undefined && steady() - awaited >= PICTURE_IN);
 
   /** false = it did not go out. A dead line starts again by itself. */
   function send(message: ClientMessage) {
@@ -146,6 +147,7 @@ export function live(options: Options) {
   function askSnapshot() {
     if (cancelAsk || !send({ t: 'need_snapshot' })) return;
     const id = generation;
+    awaited = steady();
     cancelAsk = clock.later(PICTURE_IN, async () => { if (id === generation && !closed) retry(); });
   }
 
@@ -172,7 +174,7 @@ export function live(options: Options) {
       failures = 0;
       cancelAsk?.();
       cancelConnect?.();
-      cancelAsk = cancelConnect = undefined;
+      cancelAsk = cancelConnect = awaited = undefined;
       sayHere();
     }
     if (!next.needFullScreen) askedFullScreen = false;
@@ -199,6 +201,7 @@ export function live(options: Options) {
       if (remaining <= 0) return retry();
       const current = (options.connect ?? open8080)(Socket, door);
       socket = current;
+      awaited = steady();
       current.onmessage = e => {
         if (socket !== current) return;
         // A sleeping phone may receive buffered messages before the renewal timer runs.

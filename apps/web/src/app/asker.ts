@@ -12,11 +12,10 @@ const RIGHT_AFTER = askTheRightAfter * 1000;
 const OPEN_EVERY = askOpenEntriesEvery * 1000;
 const OPEN: ReadonlySet<string> = new Set(['waiting', 'typing', 'checking']);
 
-/** What came back. good: it came in time, and nothing happened to the entry since the question went out. job null: the shop has no such number.
- *  old: it knows less than the page knew already when it asked. Asking once more at once would bring the same. */
-export interface Said { job: JobAnswer | null; good: boolean; old?: boolean }
+/** What came back. good: it came in time, and nothing happened to the entry since the question went out. Else it is late. job null: the shop has no such number. */
+export interface Said { job: JobAnswer | null; good: boolean }
 interface Wish { yes: (job: JobAnswer | null) => void; no: (error: unknown) => void }
-interface Note { must?: boolean; /** A person asked, and that ends the wait too. */ forced?: boolean; fails: number; olds: number; until: number; asked: number; going?: boolean; wishes: Wish[] }
+interface Note { must?: boolean; /** A person asked, and that ends the wait too. */ forced?: boolean; fails: number; /** So many late answers in a row. */ lates: number; until: number; asked: number; going?: boolean; wishes: Wish[] }
 
 interface Options {
   steady: () => number;
@@ -38,14 +37,18 @@ interface Options {
 
 export function asker(o: Options) {
   const notes = new Map<string, Note>();
+  /** Since when nobody asks, and how long that was before. */
   let asleep: number | undefined;
+  let slept = 0;
+  /** The time of every wait here. It stands still while nobody asks, so a wait that begins then is no longer after it either. */
+  const time = () => (asleep ?? o.steady()) - slept;
   let cancel: (() => void) | undefined;
   let soon = false;
   let over = false;
   let silent = '';
   const noteOf = (id: string) => {
     let note = notes.get(id);
-    if (!note) notes.set(id, (note = { fails: 0, olds: 0, until: 0, asked: o.steady(), wishes: [] }));
+    if (!note) notes.set(id, (note = { fails: 0, lates: 0, until: 0, asked: time(), wishes: [] }));
     return note;
   };
 
@@ -58,21 +61,22 @@ export function asker(o: Options) {
     if (note.must) return { now: true };
     if (state === 'saved' || state === 'undone') return { now: typeof on !== 'object' || (!on.plain && sure(page)) };
     if (page.live || !known.state || !OPEN.has(known.state)) return { now: false };
-    const left = note.asked + OPEN_EVERY - o.steady();
+    const left = note.asked + OPEN_EVERY - time();
     return { now: left <= 0, left };
   }
 
   function go(id: string, note: Note) {
-    Object.assign(note, { going: true, asked: o.steady() });
+    Object.assign(note, { going: true, asked: time() });
     const ends = (run: () => void) => { note.going = false; run(); pump(); };
-    o.ask(id).then(({ job, good, old }) => ends(() => {
+    o.ask(id).then(({ job, good }) => ends(() => {
       note.must = !good;
-      if (good) Object.assign(note, { forced: false, fails: 0, olds: 0, until: 0, asked: o.steady() });
-      else if (old) note.until = o.steady() + waitAfter(note.olds++);
+      if (good) Object.assign(note, { forced: false, fails: 0, lates: 0, until: 0, asked: time() });
+      // The first late one says that something happened, so the shop is asked again at once. A shop that stays behind would bring the same again and again.
+      else if (++note.lates > 1) note.until = time() + waitAfter(note.lates - 2);
       // What came late proves nothing. Whoever wants to know waits for the next answer.
       if (good) for (const { yes } of note.wishes.splice(0)) yes(job);
     }), (error: unknown) => ends(() => {
-      if (!(error instanceof LetGo)) Object.assign(note, { must: true, until: o.steady() + waitAfter(note.fails++) });
+      if (!(error instanceof LetGo)) Object.assign(note, { must: true, until: time() + waitAfter(note.fails++) });
       for (const { no } of note.wishes.splice(0)) no(error);
     }));
   }
@@ -82,10 +86,9 @@ export function asker(o: Options) {
     cancel = undefined;
     const page = o.page();
     if (over || !page) return;
-    const now = o.steady();
-    if (!o.awake()) { asleep ??= now; return; }
-    if (asleep !== undefined) for (const note of notes.values()) { note.until += now - asleep; note.asked += now - asleep; }
-    asleep = undefined;
+    if (!o.awake()) { asleep ??= o.steady(); return; }
+    if (asleep !== undefined) { slept += o.steady() - asleep; asleep = undefined; }
+    const now = time();
 
     const drawn = o.drawn();
     const running = () => [...notes.values()].filter((n) => n.going).length;

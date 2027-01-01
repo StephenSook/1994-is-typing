@@ -15,7 +15,7 @@ import { outboxOf, UNKNOWN, type Addresses, type Mine, type Session } from '../s
 import { dropDatabase } from './forget';
 import { asker, type Said } from './asker';
 import { after, type Happened, NEW } from './job';
-import { elsewhere, hidden, inEpoch, jobOf, letGo, LetGo, over as isOver, savedBy, settled, told, type Line, type Now, type NowStore } from './now';
+import { elsewhere, hidden, inEpoch, jobOf, letGo, LetGo, over as isOver, savedBy, settled, told, mayLeave, type Line, type Now, type NowStore } from './now';
 import { previews, Refused, waitForPreview } from './preview';
 import { stands } from './seen';
 import { isNo, sight, type Asked } from './sight';
@@ -130,7 +130,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
   }
   /** One question about one entry. Only here Saved and Undone can come from: docs/plan/CONTRACT.md, "Only an answer to read_job proves". */
   async function ask1(id: string): Promise<Said> {
-    const [at, asked, heard, known, rights] = [clock.now(), right.asks(), words(id), versionOf(id), now.get().page?.rights ?? 0];
+    const [at, asked, heard] = [clock.now(), right.asks(), words(id)];
     let over = false;
     const going = api.readJob(id, shop!.shopId).catch((error: unknown) => (error instanceof NoSuchJob ? null : readable(error))).then((job): Said => {
       // A device that slept can hear the answer before the clock.
@@ -144,7 +144,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
       const good = undisturbed && same && !right.since(asked) && job.stateVersion >= versionOf(id);
       if (!over && same) confirm(asked);
       weigh(job, at, !good);
-      return { job, good, old: job.stateVersion < known || job.rightsVersion < rights };
+      return { job, good };
     });
     return inTime(going, () => { over = true; });
   }
@@ -185,7 +185,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     // Whoever named them, the picture or the database: what this person may see is another thing now. So all of it goes. What was asked for goes on.
     if (before?.rights && page.rights > before.rights) { right.forget(); now.set(hidden(now.get())); }
     // A line that has brought its picture says with each message that this person may see what is there.
-    if (sure(page) && page.seq !== seq) confirm();
+    if (sure(page) && page.seq !== seq) confirm(); else right.look();
     seq = page.seq;
     put(page);
     // The machine named it, so the shop has it, also one that it said no to or did not find. That stays known when the next answer does not come.
@@ -407,8 +407,8 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     if (!READS.has(name) || !isNo(is)) return;
     right.refuse();
     now.set({ refused: true });
-    // The line that asked at the door comes back by itself.
-    if (!socket || name === 'door') return;
+    // The line that asked at the door comes back by itself. But this can be the no to an earlier line, and another one is open by now.
+    if (!socket || (name === 'door' && socket.opening)) return;
     // A new line can bring the values back, and then the same question and the same no come again. So after each no in a row the next line waits longer.
     const at = (clock.steady ?? clock.now)();
     if (at - lastNo > CALM) noes = 0;
@@ -443,7 +443,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
       may();
       const entry: Mine = { formId: form.id, formVersion: form.version, values: {}, send: {}, ...from, ...NEW, id, kind, of, shopId: here, tried: true };
       inThisShop(here);
-      if (!session.remember(entry)) throw noRoom();
+      if (!session.remember(entry, (e) => mayLeave(now.get(), e))) throw noRoom();
       mine();
       try { job = await sent(id, () => run(id)); } catch (error) {
         // After a clear no the next try is a new one.

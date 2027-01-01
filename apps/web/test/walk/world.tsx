@@ -29,7 +29,7 @@ type Answer = { data: unknown; error: { code?: string; details?: string } | null
 /** What reached the page, in its order. */
 export type Log =
   | { t: 'ask'; n: number; at: number; id: string } | { t: 'answer'; n: number; at: number; asked: number; id: string; job: Wild }
-  | { t: 'no'; at: number; status: number; name: string } | { t: 'msg'; at: number; line: number; e: Wild; gap: boolean } | { t: 'end'; at: number; line: number }
+  | { t: 'no'; at: number; status: number; name: string } | { t: 'msg'; at: number; line: number; born?: number; e: Wild; gap: boolean } | { t: 'end'; at: number; line: number }
   | { t: 'offline'; at: number } | { t: 'call'; at: number; name: string; status?: number } | { t: 'reload'; at: number };
 
 export function use() {
@@ -82,7 +82,7 @@ export function world() {
       setTimeout(() => {
         if (own.dead || !s.open || s.mute || !s.onmessage) return;
         const last = [...log].reverse().find((l) => l.t === 'msg' && l.line === (s as Wild).line) as Wild;
-        log.push({ t: 'msg', at: Date.now(), line: (s as Wild).line, e: text, gap: !!last && (text as Wild).seq > last.e.seq + 1 });
+        log.push({ t: 'msg', at: Date.now(), line: (s as Wild).line, born: (s as Wild).born, e: text, gap: !!last && (text as Wild).seq > last.e.seq + 1 });
         s.onmessage.call(s, new MessageEvent('message', { data: JSON.stringify(text) }));
       }, wait);
     }
@@ -212,7 +212,7 @@ export function world() {
       }, p?.ms ?? latency());
     });
     class Socket implements Wire {
-      onmessage: Wild = null; onclose: Wild = null; onerror: Wild = null; open = true; seq = 0; mute?: boolean; last?: number; shop: Shop; line = ++lines;
+      onmessage: Wild = null; onclose: Wild = null; onerror: Wild = null; open = true; seq = 0; mute?: boolean; last?: number; shop: Shop; line = ++lines; born = Date.now();
       constructor(url: string) {
         this.shop = shops.get(url.split('/').at(-1)!)!;
         own.socket = this; sockets.add(this);

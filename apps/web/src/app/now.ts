@@ -170,6 +170,13 @@ export const over = (now: Pick<Now, 'page' | 'mine'>, id: string) => {
   return settled(job) && (!['saved', 'undone'].includes(job!.state) || ![undefined, 'gone'].includes(pageOf(now, id).proofs.get(id) as undefined));
 };
 
+/**
+ * May it leave the short list of this phone? An entry of a person only when it is surely saved or surely undone, or when the person said what became of it or sent its words again.
+ * A wish without words of its own, like an undo, when it is over. The example always.
+ */
+export const mayLeave = (now: Pick<Now, 'page' | 'mine'>, { id, kin = id, sample, of, noted }: Mine) =>
+  !!(sample || noted) || (now.mine.find((m) => m.id === kin || m.kin === kin)?.id ?? id) !== id || (of === undefined ? typeof pageOf(now, id).proofs.get(id) === 'object' : over(now, id));
+
 /** All that this phone knows itself: its entries behind their numbers, and the form they were written in. */
 export const told = ({ mine, phone, form, stored, page }: Pick<Now, 'mine' | 'phone' | 'page' | 'form' | 'stored'>): Phone => ({
   ...phone, form, stored, behind: (id) => mine.find((m) => m.id === id && !elsewhere({ page }, m)),

@@ -8,7 +8,7 @@ import { nameOf } from '../words';
 import { readBy, withOrders } from './dates';
 import { checkAll, EMPTY, isEmpty, onlyOwn, ready, type Draft } from './entry';
 import type { Refused } from './preview';
-import { boxNow, cutOff, inEpoch, jobOf, LetGo, over as isOver, pageOf, practising, told, type Line, type Now, type NowStore } from './now';
+import { boxNow, cutOff, inEpoch, jobOf, LetGo, over as isOver, pageOf, practising, told, mayLeave, type Line, type Now, type NowStore } from './now';
 import type { ProgramNamed } from './programs';
 import { fieldsFor, readerFor } from './reader';
 import { parts } from './parts';
@@ -161,7 +161,7 @@ export function usePhone({ store, now, session, line, practise, form, program, w
     const next = { ...written, shopId: written.shopId ?? here(), ...(rest && { heirs: [...rest, written.id] }) };
     // First on this phone, then to the shop. So a phone that dies now has lost nothing. What it cannot keep goes nowhere, and the form stays.
     // The list comes first: an entry that is only there is seen, and one that waits also goes.
-    if ((rest && !parts.twice!.tellAll(session, next, next.heirs!)) || !session.remember(next) || !session.wait(next)) {
+    if ((rest && !parts.twice!.tellAll(session, next, next.heirs!)) || !session.remember(next, (e) => mayLeave(store.get(), e)) || !session.wait(next)) {
       session.drop(next.id);
       return setTrouble(session.lasting ? 'phoneFull' : 'practiceClosed');
     }
