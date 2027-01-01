@@ -127,8 +127,10 @@ fn a_memo_file_of_another_kind_is_not_read() {
         let (i, before, after) = save(version, b"WORD\x1a\x1a");
         assert_eq!(said(&i, &before, &after), Ok(()));
         assert!(said(&i, &before, &harmed(&after, TEXTS, 512)).is_err(), "this was refused before as well");
-        // The last two are whole texts of dBASE III by their form. But a 00 is no letter, so nobody typed them.
-        for block in [FOXPRO, DBASE4, b"\0\0\0A\x1a", b"\xff\xff\x08\0A\x1a"] {
+        // A picture of FoxPro has the kind 0. The last two are whole texts of dBASE III by their form, and they were read before. But a
+        // 00 is no letter, so nobody typed them, and nothing tells them from the head of another form.
+        let picture = b"\0\0\0\0\0\0\0\x1aTWENTY SIX BYTES OF A PICTURE";
+        for block in [FOXPRO, picture, DBASE4, b"\0\0\0A\x1a", b"\xff\xff\x08\0A\x1a"] {
             let (i, before, after) = save(version, block);
             for book in [&after, &harmed(&after, TEXTS, 530)] {
                 assert_eq!(said(&i, &before, book), Err(format!("file {TEXTS}: {ANOTHER}")));
@@ -155,7 +157,9 @@ fn a_typed_text_is_never_taken_for_another_kind() {
         b"00000001",
         b"",
     ];
-    for text in typed {
+    // Dirt, and not the head of another form. It is no letter either, but one such record does not close the book.
+    let dirt: [&[u8]; 2] = [b"\0A", b"\0\0A"];
+    for text in typed.into_iter().chain(dirt) {
         for end in [&b"\x1a"[..], b"\x1a\x1a", b"\x1a\0"] {
             let (i, before, after) = save(0x83, &[text, end].concat());
             assert_eq!(said(&i, &before, &after), Ok(()), "{text:x?}");

@@ -189,6 +189,29 @@ fn an_edit_moves_the_memo_of_its_row_only_when_the_map_says_so() {
     assert_ne!(answer(&save), Ok(()), "the map does not name the column");
 }
 
+/// The same as in deleted_texts.rs, in the table of the form itself.
+#[test]
+fn an_edit_leaves_the_text_of_a_deleted_row_of_its_table_alone() {
+    let mut save = with_memo("23", "sample", "Sample");
+    for book in [&mut save.1, &mut save.2] {
+        let table = book.files.get_mut(DBF).expect("table");
+        table[4] += 1;
+        table.splice(150..150, *b"*  7gone           3");
+        let memo = book.files.get_mut("SAMPLE.DBT").expect("memo");
+        memo.resize(1536, 0);
+        memo.extend(b"OLD WORDS\x1a");
+        memo[0] = 4;
+    }
+    save.0["map"]["sideChanges"].as_array_mut().expect("rules").push(json!({"file": "SAMPLE.DBT", "kind": "memo", "note": "texts"}));
+    assert_eq!(answer(&save), Ok(()));
+    save.0["draft"]["otherFilesChanged"] = json!(["SAMPLE.DBT"]);
+    for n in 0..9 {
+        let mut bad = save.clone();
+        bad.2.files.get_mut("SAMPLE.DBT").expect("memo")[1536 + n] ^= 1;
+        assert_eq!(answer(&bad), Err("rows"), "{n}");
+    }
+}
+
 /// The job writes into this table, and the memo of an old row in it stands there as FoxPro or dBASE IV keep it. Nothing of it
 /// changed, and still nobody can say so.
 #[test]

@@ -140,11 +140,16 @@ pub(crate) fn read(source: &BookSource, spec: &BookTable, data: &[u8], letters: 
     Ok(Table { file: file.clone(), columns, rows })
 }
 
+/// The file where the texts of this table stand. Another one beside it, like an old .FPT beside a .DBT, is read by nobody.
+pub fn memo_name(file: &str, table: &[u8]) -> String {
+    let (stem, _) = crate::split_extension(file);
+    format!("{stem}.{}", if table.first() == Some(&0xf5) { "FPT" } else { "DBT" })
+}
+
 /// The memo file of a table, and whether its blocks are of the FoxPro kind.
 pub(crate) fn memo_of<'a>(source: &'a BookSource, file: &str) -> Result<(&'a String, &'a Vec<u8>, bool), FileError> {
-    let (stem, _) = crate::split_extension(file);
-    let foxpro = source.files.get(file).and_then(|d| d.first()) == Some(&0xf5);
-    let name = format!("{stem}.{}", if foxpro { "FPT" } else { "DBT" });
+    let table = source.files.get(file).map_or(&[][..], Vec::as_slice);
+    let (name, foxpro) = (memo_name(file, table), table.first() == Some(&0xf5));
     let found = source.files.iter().find(|(path, _)| path.eq_ignore_ascii_case(&name));
     let (name, data) = found.ok_or_else(|| error(&name, FileProblem::Missing, None, "the memo file is missing"))?;
     // Some Clipper programs write the dBase kind of memo under the FoxPro name. Its block size reads as zero.

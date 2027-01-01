@@ -86,6 +86,7 @@ pub struct Answer {
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub changed_not_read: Vec<String>,
     /// Places that hold a deleted row which this visit or this import brought or changed. No list of records has it.
+    /// From the phone: places of deleted rows whose text gave way to a new one.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub deleted_places: Vec<DeletedPlace>,
     /// Records that this job left without a key of their own in an index. They are saved, but the program shows another one when
@@ -229,7 +230,9 @@ fn verify(i: &Input, parent: &BookSource, new: &BookSource, target: Option<&File
     let other_rows = match kind {
         JobKind::Add | JobKind::Edit | JobKind::Undo => {
             files::check(i, &list, &before, &after, real)?;
-            unread::check(i, &before, &after)?
+            let brought = unread::check(i, &before, &after)?;
+            deleted_places = unread::deleted_texts((&before, parent), (&after, new))?;
+            brought
         }
         JobKind::Restore => OtherRows::new(),
         _ => {
