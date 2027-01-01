@@ -1,5 +1,5 @@
 import '../../look/fonts/fonts.css';
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import type { PhoneModel } from '../../app/usePhone';
 import { firstBoxes } from '../../app/reader';
 import { isEmpty } from '../../app/entry';
@@ -32,7 +32,7 @@ export function PhoneView({ phone, onLanguage }: Props) {
 
   // When all is typed the person sees the entry from its start again.
   const over = settled(phone.job);
-  useEffect(() => { if (over) page.current?.scrollTo?.({ top: 0 }); }, [over]);
+  useLayoutEffect(() => { if (over) page.current?.scrollTo?.({ top: 0 }); }, [over]);
 
   // The button that was used goes away. The keyboard goes to what came instead: the answer, or the head of the form.
   // After "Forget everything" the page is new, and the keyboard begins at the empty form.
@@ -52,7 +52,11 @@ export function PhoneView({ phone, onLanguage }: Props) {
   const foot = (
     <footer key="foot" className="ph-foot" tabIndex={-1}>
       {first && tag}
-      {entry && status ? (later ? <later.Answer phone={phone} compact={first} /> : <p className="answer-title" role="status">{status.title}</p>) : (
+      {entry && status ? (later ? <later.Answer phone={phone} compact={first} /> : (
+        <div className="answer" data-key={status.key}>
+          <div className="answer-say" role="status"><p className="answer-title">{status.title}</p></div>
+        </div>
+      )) : (
         <>
           <Note note={noteFor(phone, t)} />
           <button type="submit" className="ph-main">{t('buttonSave')}</button>

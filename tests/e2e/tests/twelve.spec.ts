@@ -409,3 +409,17 @@ test('a chosen desk has its colours at once, also after a reload and before the 
   await expect(page.locator('.win')).toHaveCount(0);
   expect(await paint()).toEqual(['rgb(42, 90, 156)', '#0f2f5e']);
 });
+
+test('a stalled Desk leaves the short phone usable', async ({ page, shop }) => {
+  await shop.set({ start: 0, letter: 2 });
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.route('**/assets/Desk-*.js', () => new Promise(() => undefined));
+  const requested = page.waitForRequest('**/assets/Desk-*.js');
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await requested;
+  await page.locator('.strip-wait').waitFor();
+  await expect(page.locator('.ph')).toBeVisible();
+  await expect(page.locator('.ph-main')).toBeAttached();
+  await page.locator('.ph-main').scrollIntoViewIfNeeded();
+  await expect(page.locator('.ph-main')).toBeInViewport({ ratio: 1 });
+});

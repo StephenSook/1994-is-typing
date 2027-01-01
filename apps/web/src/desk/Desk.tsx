@@ -128,6 +128,7 @@ function useFocusOnMove(root: RefObject<HTMLElement | null>, standing: boolean) 
 // Decide from the contents, not the height of the already constrained form.
 // The strip includes the old keyboard. The visual viewport excludes the phone keyboard.
 function useVisibleField(root: RefObject<HTMLElement | null>, layout: Layout) {
+  const shown = useRef<string | undefined>(undefined);
   useEffect(() => {
     const desk = root.current;
     const form = desk?.querySelector<HTMLElement>('.ph');
@@ -144,17 +145,20 @@ function useVisibleField(root: RefObject<HTMLElement | null>, layout: Layout) {
       const footer = form.querySelector<HTMLElement>('.ph-foot');
       const row = form.querySelector<HTMLElement>('.row');
       const space = phone ? height - (bar?.offsetHeight ?? 0) - (strip?.offsetHeight ?? 0) : form.clientHeight;
-      const short = space < (row?.offsetHeight ?? 0) + (footer?.offsetHeight ?? 0);
-      desk.classList.toggle('page-scroll', short);
-      const page = phone && short;
+      const fits = !!row && !!footer && space >= row.offsetHeight + footer.offsetHeight;
+      const returning = phone && fits && !desk.classList.contains('form-fits');
+      desk.classList.toggle('form-fits', fits);
+      const page = phone && !fits;
       const field = form.querySelector<HTMLElement>(':is(input, select, textarea, button, a):focus');
       const answer = footer?.querySelector<HTMLElement>('.answer:is([data-key=saved],[data-key=refused],[data-key=unsure])');
-      const title = answer?.querySelector('.answer-title');
-      const target = field ?? title;
-      if (!target) return;
-      // A compact result moves before the heading. Discard only the old
-      // page offset left by the previous, taller layout, never a user's focus.
-      if (!field && phone && scrollY && (!page || footer?.matches(':first-child'))) window.scrollTo(0, 0);
+      // A result is an event, not a scroll target for every viewport change.
+      const key = answer?.dataset.key;
+      const reveal = key && key !== shown.current;
+      shown.current = key;
+      const target = field ?? (reveal && answer?.querySelector('.answer-title'));
+      if (!target || (!field && desk.querySelector('.old-keys :focus'))) return;
+      // Drop the outer offset before reading the new inner scroll bounds.
+      if (phone && scrollY && (field ? returning : !page || footer?.matches(':first-child'))) window.scrollTo(0, 0);
       const box = form.getBoundingClientRect();
       if (!box.height) return;
       const scale = form.offsetHeight / box.height;
@@ -196,7 +200,7 @@ function useVisibleField(root: RefObject<HTMLElement | null>, layout: Layout) {
       viewport?.removeEventListener('resize', show);
       viewport?.removeEventListener('scroll', show);
       form.removeEventListener('focusin', show);
-      desk.classList.remove('page-scroll');
+      desk.classList.remove('form-fits');
       desk.style.removeProperty('--visible');
     };
   }, [root, layout]);

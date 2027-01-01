@@ -186,9 +186,9 @@ input.row-value, select.row-value { width: 100%; height: 48px; border: 0; backgr
 
 /* The answer and Save stay in view while the boxes scroll. Not with very large text: then they would cover the boxes. */
 @container phone (width >= 18rem) {
-  .desk:not(.page-scroll) .ph-foot { position: sticky; bottom: 0; z-index: 2; background: #fff; }
+  .desk.form-fits .ph-foot { position: sticky; bottom: 0; z-index: 2; background: #fff; }
   /* For the browser a box under the answer is in view. So a box that is being typed, or has the keyboard, asks for the height of the answer too. */
-  .desk:not(.page-scroll) .ph > :not(.ph-foot) :is(.row, input, select, button, a) { scroll-margin-block-end: 11.5rem; }
+  .desk.form-fits .ph > :not(.ph-foot) :is(.row, input, select, button, a) { scroll-margin-block-end: 11.5rem; }
 }
 
 /* On a big screen the phone has room, so the rows open up. */
