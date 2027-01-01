@@ -131,13 +131,16 @@ pub fn screen(frame: &Frame, table: &Table, around: &Around, going: Option<Going
 fn window(frame: &Frame, under: &Frame) -> Option<(usize, usize, usize, usize)> {
     let changed = |i: &usize| frame.cells[*i] != under.cells[*i] || frame.colours[*i] != under.colours[*i];
     let all = || (0..frame.cells.len()).filter(changed);
-    let (top, bottom) = (all().next()? / Rows::COLS, all().last()? / Rows::COLS);
+    let (top, bottom) = (all().next()? / Rows::COLS, all().next_back()? / Rows::COLS);
     Some((top, bottom, all().map(|i| i % Rows::COLS).min()?, all().map(|i| i % Rows::COLS).max()?))
 }
 
+/// The first line, the last line, the first column and the last column of a window.
+type Corners = (usize, usize, usize, usize);
+
 /// Our own text that still looks out on the left of a window, as places. Such a cell did not change, it stands outside of the window, and
 /// its whole box was proven to hold our text before. What stands on the right of the window counts as screen.
-fn beside(frame: &Frame, around: &Around) -> Option<((usize, usize, usize, usize), Vec<At>)> {
+fn beside(frame: &Frame, around: &Around) -> Option<(Corners, Vec<At>)> {
     let under = around.under.as_ref().filter(|u| u.screen.whole() && u.screen.rows == frame.rows && frame.whole())?;
     let window = window(frame, &under.screen)?;
     let (top, bottom, left, right) = window;

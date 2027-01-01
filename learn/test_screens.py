@@ -781,7 +781,7 @@ class Keys(Case):
         """Red before: nobody looked any more at what the last key of a copy did, so the yes stayed in the list. An error and a stopped
         program are two more ways out."""
         more = lambda p, n: p.put_words(8, 30, "Rome")
-        for how in ("end", "error", "gone"):
+        for how in ("end", "error", "gone", "no answer"):
             folder = tempfile.TemporaryDirectory()
             self.addCleanup(folder.cleanup)
             given = Allowed(folder.name, begins=True)
@@ -794,6 +794,12 @@ class Keys(Case):
                     if how == "gone":
                         real = c.still
                         c.still = lambda *a, **k: self.gone()
+                        with contextlib.suppress(one.Gone):
+                            c.press("Enter", at=self.BOXES[0])
+                    elif how == "no answer":  # the key can have gone in, and then the container broke
+                        hands = c.hands
+                        c.hands = lambda do, **more: self.gone() if do in ("key", "still") else hands(do, **more)
+                        c.hands.close = hands.close
                         with contextlib.suppress(one.Gone):
                             c.press("Enter", at=self.BOXES[0])
                     else:

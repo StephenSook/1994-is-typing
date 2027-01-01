@@ -446,7 +446,7 @@ fn a_text_beside_a_dangerous_word_needs_one_yes() {
     let show = |shown: &str| at(screen(&[(24, 2, "F4-edit  DEL-delete"), (9, 5, "Number"), (9, 16, shown)]), place);
     let (empty, one) = (show(""), cursor(show("7"), 9, 17));
     let Err(No::Allow { word, screen, .. }) = letter(&empty, place, '7') else { panic!("the word stands there") };
-    assert_eq!(word, "del");
+    assert_eq!(&*word, "del");
     let yes = finder::learn::cover::FormYes { form: screen, kind: "text".into(), except: vec![] };
     let around = Around { forms: vec![yes], ..Around::default() };
     let form = seen(&[], from_ref(&empty), 0, false);

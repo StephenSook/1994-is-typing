@@ -308,6 +308,26 @@ impl Frame {
                     None => together.push(vec![i]),
                 }
             }
+            // `Delete customer <F10>`: on a line that begins with words and not with a key, they can belong to the key behind them.
+            // In `Delete customer <F10>` the first word is the name of a key too, but nothing marks it as one.
+            let marked = |n: &&(usize, usize, String)| {
+                let next = line[n.0 + n.1..].iter().find(|c| **c != ' ');
+                n.2.starts_with('F') || next.is_some_and(|c| sign(*c) || matches!(c, ')' | '>' | ']' | '}'))
+            };
+            for (at, len, key) in &names {
+                let first = line[..*at].iter().rposition(|c| border(*c)).map_or(0, |b| b + 1);
+                let before = || names.iter().filter(|n| n.0 < *at && n.0 >= first).filter(marked);
+                let from = before().next_back().map_or(first, |n| n.0 + n.1);
+                let word = phrases(&line[from..], at - from, *len)[0].clone();
+                let begins = line[first..before().next().map_or(*at, |n| n.0)].iter().any(|c| c.is_alphanumeric());
+                let closed = matches!(
+                    (at.checked_sub(1).map(|b| line[b]), line.get(at + len)),
+                    (Some('(' | '<' | '[' | '{'), Some(')' | '>' | ']' | '}'))
+                );
+                if word.contains(char::is_alphabetic) && (begins || closed) {
+                    got.push(Shown { at: (row, *at), role: words::role(&word), word, key: key.clone() });
+                }
+            }
             for group in together {
                 let whole = group.iter().map(|i| beside(&line, names[*i].0, names[*i].1, COLS));
                 // Cut off as the short reading cuts it, too: so nothing that was kept out before goes in now.
@@ -322,35 +342,34 @@ impl Frame {
         got
     }
 
-    /// The words that this screen gives to one letter: `D-delete`, `D=Delete`, `(D) Delete`, `[D]elete`, `Delete <D>`. With nothing but a
-    /// space between them the letter must begin the word, as in `D Delete`: else each small word would be a key.
+    /// The phrases that this screen can give to one letter: `D-delete`, `[D]elete`, `Delete customer (D)`, `'D' Delete`. Nobody can tell for
+    /// sure which side belongs to the letter, so both count, and a phrase counts whole. A letter with nothing but spaces around it can be a
+    /// small word, so there it must also begin a word of the phrase: `D Delete customer`.
     pub fn letter_words(&self, table: &Table, letter: char) -> Vec<String> {
+        let same = |c: char| words::plain(&c.to_string()) == words::plain(&letter.to_string());
         let mut got = Vec::new();
         for row in 0..self.rows {
             let line = self.letters(table, row);
-            let word = |i: usize| line.get(i).is_some_and(|c| c.is_alphanumeric());
-            for at in (0..line.len()).filter(|&i| words::plain(&line[i].to_string()) == words::plain(&letter.to_string())) {
-                if word(at + 1) || at.checked_sub(1).is_some_and(word) {
+            let at = |i: Option<usize>| i.and_then(|i| line.get(i)).copied().unwrap_or(' ');
+            // `customer's` is one word.
+            let word = |near: char, next: char| near.is_alphanumeric() || near == '\'' && next.is_alphanumeric();
+            for i in (0..line.len()).filter(|&i| same(line[i])) {
+                let (left, right) = (at(i.checked_sub(1)), at(Some(i + 1)));
+                if word(left, at(i.checked_sub(2))) || word(right, at(Some(i + 2))) {
                     continue;
                 }
-                let open = at.checked_sub(1).is_some_and(|i| matches!(line[i], '(' | '[' | '{' | '<'));
-                let next = line.get(at + 1).copied().unwrap_or(' ');
-                let closed = open && matches!(next, ')' | ']' | '}' | '>');
-                let rest: String = line[at + 1..].iter().collect();
-                let after = rest.trim_start_matches(|c: char| sign(c) || matches!(c, ' ' | ')' | ']' | '}' | '>' | '.' | '/' | '\\'));
-                let between = &rest[..rest.len() - after.len()];
-                let after = after.split("  ").next().unwrap_or_default().split(border).next().unwrap_or_default();
-                if closed {
-                    got.push(format!("{}{}", line[at], &rest[next.len_utf8()..]).split("  ").next().unwrap_or_default().to_owned());
-                    let before: String = line[..at - 1].iter().collect();
-                    got.extend(before.trim_end().rsplit([' ', '-', '=', ':']).next().map(str::to_owned));
+                let mut both: Vec<String> = phrases(&line, i, 1).into();
+                let near = |c: char| (c != ' ').then_some(c);
+                let marked = near(left).or(near(right)).is_some()
+                    || [at(i.checked_sub(2)), at(Some(i + 2))].iter().any(|c| *c != ' ' && !c.is_alphanumeric());
+                if matches!(right, ')' | ']' | '}' | '>') && at(Some(i + 2)).is_alphanumeric() {
+                    both.push(format!("{}{}", line[i], both[1])); // `[D]elete`
                 }
-                if closed || !between.trim().is_empty() || after.chars().next().is_some_and(|c| c.eq_ignore_ascii_case(&letter)) {
-                    got.push(after.to_owned());
-                }
+                got.extend(
+                    both.into_iter().filter(|p| marked || words::words(p).any(|w| w.starts_with(&words::plain(&letter.to_string())))),
+                );
             }
         }
-        got.retain(|w| w.contains(char::is_alphabetic));
         got
     }
 
@@ -814,6 +833,35 @@ fn beside(line: &[char], at: usize, len: usize, end: usize) -> String {
         let whole = named.split("  ").next().unwrap_or_default();
         whole.split(|c: char| border(c) || matches!(c, '<' | '[' | '(' | '>')).next().unwrap_or_default().trim().to_owned()
     }
+}
+
+/// What stands in front of this place and behind it, each back to a frame or two spaces. Signs next to the place do not count. When nothing
+/// stands close on either side, the next words on the line count, however far they are.
+fn phrases(line: &[char], at: usize, len: usize) -> [String; 2] {
+    let part = |side: &mut dyn Iterator<Item = char>, far: bool| {
+        let mut got = String::new();
+        let mut gap = 0;
+        for c in side {
+            gap = if c == ' ' { gap + 1 } else { 0 };
+            if got.is_empty() {
+                // Signs and one space can stand between the key and its words.
+                if c.is_alphanumeric() {
+                    got.push(c);
+                } else if (border(c) && !sign(c)) || (gap > 1 && !far) {
+                    break;
+                }
+            } else if border(c) || gap > 1 {
+                break;
+            } else {
+                got.push(c);
+            }
+        }
+        got.trim().to_owned()
+    };
+    let both =
+        |far| [part(&mut line[..at].iter().rev().copied(), far).chars().rev().collect(), part(&mut line[at + len..].iter().copied(), far)];
+    let close: [String; 2] = both(false);
+    if close.iter().all(String::is_empty) { both(true) } else { close }
 }
 
 /// Where the line names a key: the column, the length, and the name that our hands have for it.

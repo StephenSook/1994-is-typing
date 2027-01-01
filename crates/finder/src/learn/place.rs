@@ -61,13 +61,13 @@ pub enum No {
     /// `calm`: nothing but a clock moved since the last key. Nobody is asked about any other screen. `labels`: where the danger stands.
     /// `kind`: a yes counts for this kind of key on the whole form, or with `alone` in this one box. Without it, for this screen only.
     Allow {
-        word: String,
+        word: Box<str>,
         screen: String,
         once: bool,
         calm: bool,
-        lines: Vec<String>,
+        lines: Box<[String]>,
         cursor: (usize, usize),
-        labels: Vec<String>,
+        labels: Box<[String]>,
         kind: Option<String>,
         alone: bool,
     },
@@ -163,7 +163,7 @@ fn asked_with(
         let shown = around.private.frame(frame, table);
         let lines = (0..shown.rows).map(|r| shown.line(table, r)).collect();
         let calm = danger::calm(frame, table, around);
-        let labels = cover::labels(&shown, table);
+        let labels = cover::labels(&shown, table).into();
         let (screen, once, kind, alone) = match cover {
             Some(c) => (c.screen, c.once, Some(c.kind), c.alone),
             None => {
@@ -171,7 +171,7 @@ fn asked_with(
                 (screen, once, None, false)
             }
         };
-        return Err(No::Allow { word, screen, once, calm, lines, cursor: shown.cursor, labels, kind, alone });
+        return Err(No::Allow { word: word.into(), screen, once, calm, lines, cursor: shown.cursor, labels, kind, alone });
     }
     let mut others = frame.clone();
     if let Some((r, c, n)) = ours {

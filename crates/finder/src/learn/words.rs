@@ -25,12 +25,52 @@ pub fn words(text: &str) -> impl Iterator<Item = String> {
 /// Delete, purge, print, format: where a word begins like this, no key goes in without the yes of a person.
 const DANGER: &[&str] = &[
     // delete, in English, Portuguese, Italian, Spanish, French, German
-    "delet", "erase", "remov", "exclu", "apaga", "elimin", "cancell", "borra", "suprim", "supprim", "effac", "losch", "loesch", "entfern",
+    "delet",
+    "erase",
+    "remov",
+    "exclu",
+    "apaga",
+    "elimin",
+    "cancell",
+    "borra",
+    "suprim",
+    "supprim",
+    "effac",
+    "losch",
+    "loesch",
+    "entfern",
     // purge and pack
-    "purg", "reorgan", "compact", "limpa", "zera", "azzer", "vacia", "wipe", "reset", "svuota", "clear", "destr", "distru", "overwr",
-    "sovrasc", "sobresc", "sobregr", "zerstor", "uberschr", // print
-    "print", "stampa", "imprim", "impress", "druck", "listagem", // format
-    "format",
+    "purg",
+    "reorgan",
+    "compact",
+    "limpa",
+    "zera",
+    "azzer",
+    "vacia",
+    "wipe",
+    "reset",
+    "svuota",
+    "clear",
+    "destr",
+    "distru",
+    "overwr",
+    "sovrasc",
+    "sobresc",
+    "sobregr",
+    "zerstor",
+    "uberschr", // print
+    "print",
+    "stampa",
+    "imprim",
+    "impress",
+    "druck",
+    "listagem", // format
+    "format",   // the same in Dutch
+    "verwijder",
+    "schrap",
+    "vernietig",
+    "afdruk",
+    "opschon",
 ];
 /// Whole words. "Post" posts a day, "postcode" does not.
 const DANGER_WHOLE: &[&str] = &[
@@ -48,9 +88,12 @@ const DANGER_WHOLE: &[&str] = &[
     "void",
     "kill",
     "drop",
+    "wis",
+    "wissen",
 ];
 /// Close, as in close the day or close the register.
-const CLOSE: &[&str] = &["close", "closing", "fecha", "chiud", "chius", "cerrar", "cierre", "clotur", "abschluss", "schliess"];
+const CLOSE: &[&str] =
+    &["close", "closing", "fecha", "chiud", "chius", "cerrar", "cierre", "clotur", "abschluss", "schliess", "afsluit", "sluit"];
 
 /// German puts words together: "Tagesabschluss", "Ausdrucken", "Datenlöschung". These count anywhere in a word.
 const INSIDE: &[&str] = &["abschluss", "druck", "losch", "loesch"];

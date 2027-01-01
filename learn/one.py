@@ -292,7 +292,7 @@ class Copy:
             around = {**self.around(), "told": [], "forms": []}
             # Both screens go to the list, so what was private on one of them is hidden on both.
             around["private"]["places"] += [p for p in places if p not in around["private"]["places"]]
-            did = self.brain("effect", before=on, frame=self.f, table=self.s.table, around=around, at=at)["did"] 
+            did = self.brain("effect", before=on, frame=self.f, table=self.s.table, around=around, at=at)["did"]
             did += ["a file of the copy changed"] if self.f["changes"] != on["changes"] else []
             self.pending = None
             if did:
@@ -314,14 +314,16 @@ class Copy:
             self.sent_on = self.f
             whole = [list(at) for at, shown in self.ours.items() if self.raw(at) == shown]
             alone = self.opened and (len(whole) == len(self.ours) or self.had and self.in_box(self.had[-1])) and (self.f, whole)
+            # Noted before the key leaves us: when the answer never comes, the key can have gone in all the same.
+            self.pending = self.under and (self.under, self.f, self.places())
             got = self.hands(do, seen=self.f.get("whole"), **more)
             self.s.gaps.append(got.get("gap", 0.0))
             if got.get("taken"):
                 self.since, self.calm = [], False
                 self.alone = alone or self.alone
                 self.run.append({"on": self.f, "press": press, "from": source})
-                self.pending = self.under and (self.under, self.f, self.places())
                 return
+            self.pending = None
             if not got.get("moved"):
                 # It is not sent again: the program may have thrown it away with all keys that waited. It counts for nothing.
                 self.note("not taken", key=more.get("name") or do)

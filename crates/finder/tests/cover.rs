@@ -129,25 +129,36 @@ fn backspace_goes_in_only_while_a_letter_of_ours_is_left() {
 /// Red before: the check knew only names like F3 and DEL, so a `D-delete` in the foot line never counted for the letter d.
 #[test]
 fn a_letter_that_the_screen_calls_dangerous_needs_its_own_yes() {
-    let feet = [
-        "D-delete",
-        "D=Delete",
-        "[D]elete",
-        "(D) Delete",
-        "D:Delete",
-        "<D>elete",
-        "D - Delete",
-        "D Delete",
-        "D. Delete",
-        "D/Delete",
-        "P-pay  D-delete  Q-quit",
-        "Delete (D)",
-        "Delete<D>",
+    let words = ["Delete", "Delete customer", "Excluir cliente", "Kunden l\u{f6}schen", "Klant verwijderen", "Close the day"];
+    let forms = [
+        "X-W",
+        "X=W",
+        "(X) W",
+        "X:W",
+        "X - W",
+        "X. W",
+        "X/W",
+        "P-pay  X-W  Q-quit",
+        "W (X)",
+        "W<X>",
+        "W <X>",
+        "W=X",
+        "W-X",
+        "W: X",
+        "'X' W",
+        "X, W",
+        "X*W",
+        "W... X",
+        "W      (X)",
+        "\u{2502}W (X)\u{2502}",
     ];
+    let table_of = |w: &str| forms.iter().map(|f| f.replace('X', "D").replace('W', w)).collect::<Vec<_>>();
+    let more = ["[D]elete", "<D>elete", "(D)elete customer", "D Delete", "D Delete customer"].map(str::to_owned);
+    let feet: Vec<String> = words.iter().flat_map(|w| table_of(w)).chain(more).collect();
     for foot in feet {
-        let screen = form("An", "", NAME, &[(23, 2, foot)]);
+        let screen = form("An", "", NAME, &[(23, 2, &foot)]);
         let mut opened = known(&[]);
-        opened.opened = vec![form("", "", NAME, &[(23, 2, foot)])];
+        opened.opened = vec![form("", "", NAME, &[(23, 2, &foot)])];
         let t = Text { typed: Some((opened.opened[0].clone(), "An".into())), ..text(NAME) };
         let ask = |ch: char, around: &Around| may(&screen, &table(), &Press::Typed(ch), around, &opened, Some(&t));
         let Err(No::Allow { screen: name, kind: Some(kind), .. }) = ask('x', &Around::default()) else {
@@ -162,12 +173,12 @@ fn a_letter_that_the_screen_calls_dangerous_needs_its_own_yes() {
         }
     }
     // A word with one letter in front of it is no key, and our own text in a box is none either.
-    for (foot, shown) in [("F7-select a customer to delete", ""), ("DEL-delete", "D-delete")] {
+    for (foot, shown) in [("F7-select a customer to delete", ""), ("DEL-delete", "D-delete"), ("The customer's list, delete", "")] {
         let screen = form(shown, "", NAME, &[(23, 2, foot)]);
         let mut opened = known(&[]);
         opened.opened = vec![form("", "", NAME, &[(23, 2, foot)])];
         let t = Text { typed: Some((opened.opened[0].clone(), shown.into())), ..text(NAME) };
-        for ch in ['a', 'd'] {
+        for ch in ['a', 'd', 's'] {
             let got = may(&screen, &table(), &Press::Typed(ch), &Around::default(), &opened, Some(&t));
             assert!(matches!(got, Err(No::Allow { kind: Some(_), .. })), "{foot} {shown}: {ch} {got:?}");
         }
@@ -182,6 +193,11 @@ fn a_key_that_the_screen_calls_dangerous_has_no_yes_for_the_form() {
         ("Home: erase", key("Home")),
         ("End/F10 Save", key("End")),
         ("Enter OK", key("Enter")),
+        ("Delete customer <Enter>", key("Enter")),
+        ("Excluir cliente<Enter>", key("Enter")),
+        ("Kunden l\u{f6}schen (Home)", key("Home")),
+        ("Klant verwijderen: End", key("End")),
+        ("Delete customer F9  Erase all End", key("End")),
     ] {
         let now = form("Anna", "", NAME, &[(23, 2, foot)]);
         let mut opened = known(&[]);
