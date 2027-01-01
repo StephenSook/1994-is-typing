@@ -164,7 +164,8 @@ function secondHead(v: DataView, text: string, at: number): 'windows' | 'above' 
     if (!parts || lists[0]! < 64 || lists[0]! + 8 * parts > lists[1]! || lists.some((n, i) => i > 0 && n < lists[i - 1]!)) return 'unsure';
     // Behind them, if given, a list of more names. Its place is counted from the start of the file.
     const [behind, names] = [at + word(4) + word(6), { from: long(44), size: word(32) }];
-    if ((names.from || names.size) && names.from < behind) return 'unsure';
+    // All of these lists stand inside the file before the first of its parts is read. A file can be cut in the middle of them.
+    if (Math.max(behind, names.from + names.size) > end || ((names.from || names.size) && names.from < behind)) return 'unsure';
     // A part without a place and a size has no bytes in the file. With a place, a size of 0 means 64 KB. A size without a place is no part.
     const all = Array.from({ length: parts }, (_, i) => lists[0]! + 8 * i).map((n) => ({ from: word(n) * 2 ** word(50), size: word(n + 2) || (word(n) && 65536) }));
     const entry = all[word(22) - 1];
