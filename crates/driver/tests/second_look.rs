@@ -298,3 +298,52 @@ fn a_half_drawn_question_gets_its_time() {
     }
     assert!(matches!(end, Action::Refuse(_)) && w.now - since < 40_000, "{end:?} {}", w.now - since);
 }
+
+/// DRAWN list of the cash register. Its empty line shows zeros, and a zero typed over a zero changes nothing.
+#[test]
+fn a_value_that_stood_there_already_is_taken() {
+    let values = sample_with("dhpos", &[("tax", "0"), ("price", "0.00"), ("sale", "3.95")]);
+    let (mut w, mut page) = drawn_start("cloud", "dhpos", &values);
+    page = page.put(4, 40, "  0").put(4, 47, "0.00").put(4, 55, "0.00").at(4, 13);
+    assert_eq!(w.until(&page), Action::Key(text("900099")));
+    page = page.put(4, 0, "900099");
+    assert_eq!(w.until(&page), Action::Key(ENTER));
+    page = page.at(4, 15);
+    assert_eq!(w.until(&page), Action::Key(text("SAMPLE NOTE BOARD")));
+    page = page.put(4, 15, "SAMPLE NOTE BOARD");
+    assert_eq!(w.until(&page), Action::Key(ENTER));
+    for (row, col) in [(4, 42), (4, 50)] {
+        page = page.at(row, col);
+        assert!(matches!(w.until(&page), Action::Key(Key::Text(_))));
+        let since = w.now;
+        assert_eq!(w.until(&page), Action::Key(ENTER), "the box shows it already");
+        assert!(w.now - since < 1_000);
+    }
+    // Enter is no text. After it something must move.
+    for _ in 0..100 {
+        assert_eq!(w.see(&page), Action::Wait);
+    }
+}
+
+/// The real form of the cash book with DRAWN values. For a number that exists it shows that account and waits for any key, with
+/// the cursor right behind the last box (CADBAN.PRG).
+#[test]
+fn a_number_that_exists_is_not_taken() {
+    let (number, other) = (sample("fluxo")["number"].clone(), |page: Page| {
+        page.put(10, 35, "BANCO DO EXEMPLO").put(11, 35, "  7").put(12, 35, "         10,00").put(14, 35, "01/02/2026").at(14, 45)
+    });
+    let typed = || {
+        let (mut w, form) = drawn_start("cloud", "fluxo", &sample("fluxo"));
+        assert_eq!(w.until(&form), Action::Key(text(&number)));
+        let form = form.put(9, 35, "      1001");
+        assert_eq!(w.until(&form), Action::Key(ENTER));
+        (w, form)
+    };
+    let (mut w, form) = typed();
+    let end = w.until(&other(form));
+    assert!(matches!(&end, Action::Refuse(why) if why.contains("does not take the value in the box 'number'")), "{end:?}");
+    assert!(!reason(&end).contains("banco do exemplo"));
+    // Only numbers stand there. Some programs fill those by themselves, so this is no sure refusal.
+    let (mut w, form) = typed();
+    unsure(&w.until(&form.put(11, 35, "  7").at(14, 45)), "does not take the value in the box 'number'");
+}

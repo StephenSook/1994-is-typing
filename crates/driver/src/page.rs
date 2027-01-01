@@ -145,12 +145,27 @@ impl<'a> Page<'a> {
         (0..self.plan.asked.len()).find(|&i| !self.holds(i))
     }
 
-    /// The box in which the cursor stands. Behind the last letter of a full box it can still belong to it.
+    /// The box in which the cursor stands.
     pub fn cursor_box(&self) -> Option<usize> {
         let (r, c) = self.now.cursor()?;
-        let boxes = &self.plan.map.boxes;
-        let behind = |(row, col, len): At| r == row && c == col + len;
-        boxes.iter().position(|b| inside(b.at, r, c)).or_else(|| boxes.iter().position(|b| behind(b.at)))
+        self.plan.map.boxes.iter().position(|b| inside(b.at, r, c))
+    }
+
+    /// Does the cursor belong to this box? Behind the last letter of a full box it can, when no other box begins there.
+    pub fn cursor_in(&self, i: usize) -> bool {
+        let (row, col, len) = self.plan.map.boxes[i].at;
+        self.cursor_box().map_or(self.now.cursor() == Some((row, col + len)), |b| b == i)
+    }
+
+    /// Boxes from `i` on that show something nobody typed: any of them, and one with words, which no program fills by itself.
+    pub fn shows_another(&self, i: usize) -> (bool, bool) {
+        let full: Vec<usize> = (i..self.plan.asked.len()).filter(|&b| !self.empty(b)).collect();
+        let words = |b: &usize| {
+            let rule = &self.plan.map.boxes[*b];
+            let plain = rule.number.is_none() && rule.date.is_none() && rule.mask.is_none() && rule.choices.is_none();
+            plain && self.cells(rule.at).iter().any(|c| c.is_alphabetic())
+        };
+        (!full.is_empty(), full.iter().any(words))
     }
 
     /// The program's own date or number, which we pass and never fill.

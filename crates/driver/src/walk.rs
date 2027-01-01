@@ -85,6 +85,18 @@ pub(crate) fn read_right(plan: &Plan, memory: &Memory, screen: &Screen, now: Pha
     Page::new(plan, memory, screen, typed).check(None).is_ok().then_some(typed)
 }
 
+/// A text was typed last, and its box shows exactly that. Then the program took it, also when the screen did not change
+/// because the same value stood there before.
+pub(crate) fn shows_the_text(plan: &Plan, memory: &Memory, screen: &Screen, now: Phase) -> bool {
+    let place = At::read(now.at).place;
+    let typed = match now.step {
+        Step::Fill if place % 2 == 1 => Some(place / 2),
+        Step::Reopen if place == plan.map.start_keys.len() + plan.map.open_row.keys.len() + 1 => plan.opens_by,
+        _ => None,
+    };
+    typed.is_some_and(|i| i < plan.asked.len() && Page::new(plan, memory, screen, 0).holds(i))
+}
+
 pub(crate) fn decide(plan: &Plan, memory: &Memory, screen: &Screen, from: Phase) -> (Action, Phase) {
     let page = Page::new(plan, memory, screen, typed_boxes(plan, from).unwrap_or(0));
     let mut now = from;
@@ -126,7 +138,7 @@ fn next(page: &Page, now: Phase) -> Next {
     match now.step {
         Step::Start => start(page, at.place, Step::Start, &map.path_keys[0], phase(Step::Path, 0)),
         Step::Path => path(page, at.place),
-        Step::Form => match page.cursor_box() {
+        Step::Form => match page.cursor_box().or_else(|| page.cursor_in(0).then_some(0)) {
             // What stands there can be another record. Or the program is still drawing, and then it goes away.
             Some(_) if page.is_the_form() => match page.first_taken() {
                 None => Go(phase(Step::Fill, 0)),
@@ -252,15 +264,32 @@ fn fill(page: &Page, at: At) -> Next {
         return tell(page, trouble, Some(i));
     }
     let value = &page.plan.asked[i];
-    match page.cursor_box() {
-        // Letters go into a box only here: the form is the one we know and the cursor stands in this box.
-        Some(b) if b == i && value.is_empty() => press(page, &ENTER, phase(Step::Fill, at.place + 2)),
-        Some(b) if b == i => Do(Action::Key(Key::Text(value.clone())), phase(Step::Fill, at.place + 1)),
-        Some(b) if b + 1 == i => stuck(page, b),
-        Some(b) => Soon(unsure(format!("the cursor stands in the box {}, and the next one is {}", name(page, b), name(page, i)))),
-        None if page.cursor_on_its_own_box() && at.again < AGAIN => press(page, &ENTER, At { again: at.again + 1, ..at }.phase(Step::Fill)),
-        None => Later(unsure(format!("the cursor stands in no box, and the next one is {}", name(page, i)))),
+    // Letters go into a box only here: the form is the one we know and the cursor stands in this box.
+    if page.cursor_in(i) {
+        return match value.is_empty() {
+            true => press(page, &ENTER, phase(Step::Fill, at.place + 2)),
+            false => Do(Action::Key(Key::Text(value.clone())), phase(Step::Fill, at.place + 1)),
+        };
     }
+    if i > 0 && page.cursor_in(i - 1) {
+        return stuck(page, i - 1);
+    }
+    if page.cursor_box().is_none() && page.cursor_on_its_own_box() && at.again < AGAIN {
+        return press(page, &ENTER, At { again: at.again + 1, ..at }.phase(Step::Fill));
+    }
+    let place = page.cursor_box().map_or("no box".to_owned(), |b| format!("the box {}", name(page, b)));
+    let lost = format!("the cursor stands in {place}, and the next one is {}", name(page, i));
+    // Behind a key that exists some programs show that record and wait for any key.
+    let map = &page.plan.map;
+    if i > 0 && map.boxes[i - 1].column == map.key_column {
+        let why = format!("the old program does not take the value in the box {}", name(page, i - 1));
+        match page.shows_another(i) {
+            (_, true) => return Later(Action::Refuse(why)),
+            (true, _) => return Later(unsure(format!("{why}: {lost}"))),
+            _ => {}
+        }
+    }
+    if page.cursor_box().is_some() { Soon(unsure(lost)) } else { Later(unsure(lost)) }
 }
 
 /// Enter was pressed and the cursor did not leave. That is how these programs refuse a value without a word.
@@ -271,7 +300,7 @@ fn stuck(page: &Page, i: usize) -> Next {
 /// Box `i` was typed. A full box can move on by itself, and then the next step reads it. Else read it here and leave it.
 fn typed(page: &Page, i: usize) -> Next {
     let then = phase(Step::Fill, 2 * (i + 1));
-    if page.cursor_box() != Some(i) {
+    if !page.cursor_in(i) {
         return Go(then);
     }
     match page.check(None) {
@@ -290,7 +319,7 @@ fn tell(page: &Page, trouble: Trouble, here: Option<usize>) -> Next {
             let quote = page.quote(row);
             let end = if quote.contains('?') {
                 Action::NeedsPerson(format!("the old program asks something that the map does not expect here: {quote}"))
-            } else if here.is_some() && page.cursor_box() == here {
+            } else if here.is_some_and(|i| page.cursor_in(i)) {
                 // It went on to the next box, so this is no refusal. We still do not type beside words we do not know.
                 unsure(format!("the old program says something that the map does not know: {quote}"))
             } else {
@@ -310,7 +339,7 @@ fn save(page: &Page, place: usize) -> Next {
     let Some(asks) = keys[..=place].iter().rev().find(|s| s.wait_for.is_some()) else {
         return Later(unsure("the map has no save question"));
     };
-    let in_the_last_box = page.cursor_box() == Some(all - 1);
+    let in_the_last_box = page.cursor_in(all - 1);
     let Some(question) = find(page, asks) else {
         return match page.check(None) {
             Err(trouble) => tell(page, trouble, None),
@@ -377,7 +406,7 @@ fn reopen(page: &Page, place: usize) -> Next {
     }
     let compare = Go(phase(Step::Compare, 0));
     let Some(i) = page.plan.opens_by else { return compare };
-    let here = page.cursor_box() == Some(i);
+    let here = page.cursor_in(i);
     if place == first + map.open_row.keys.len() {
         // Values that stand there before the key was typed are left over, and prove nothing.
         return match page.left_over(i) {

@@ -73,7 +73,8 @@ impl Driver {
         if self.clock - self.still_since < STILL_MS {
             return if too_long { self.over(Action::Unsure("the old screen never stood still".into())) } else { Action::Wait };
         }
-        if self.pressed.as_ref().is_some_and(|before| !self.moved(before, screen)) {
+        let the_same = self.pressed.as_ref().is_some_and(|before| !self.moved(before, screen));
+        if the_same && !walk::shows_the_text(&self.plan, &self.memory, screen, self.phase) {
             return if too_long { self.nothing_happened(screen) } else { Action::Wait };
         }
         self.pressed = None;
