@@ -6,6 +6,7 @@ export const en = {
   folder: "Your program's folder",
   folderNote: "Use a copy. Up to {limit}.",
   chooseFolder: "Choose folder",
+  trySample: "No old program here? Try one of ours:",
   screen: "One of its screens, saved as text",
   screenNote: "Also a screen with an error. Leave out real customers.",
   chooseScreen: "Choose text file",
@@ -18,6 +19,7 @@ export const en = {
   tooBig: "This folder has more than {limit}, or too many files. Nothing was read.",
   twoFolders: "That was more than one thing. Please drop one folder alone. Nothing was read.",
   noFiles: "There is nothing in this folder.",
+  noSample: "Our sample did not arrive. Please try again.",
   cannotRead: "These files could not be read. Please try a fresh copy.",
   noReader: "Our reader did not start. Load this page again, then choose your file again.",
   notText: "This is not text. Please save the screen as a text file, not as a picture.",
@@ -48,6 +50,7 @@ export const en = {
   onWindows: "{what} (Windows)",
 
   answer: "The answer",
+  sample: "Our sample, not your program: {name}.",
   onlyTry: "Only a try can tell",
   stops: "This stops it",
   next: "The next step is a try with a copy.",

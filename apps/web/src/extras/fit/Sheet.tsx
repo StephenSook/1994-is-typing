@@ -1,6 +1,7 @@
 // The answer on one sheet of paper. This is all that gets printed.
 import { brand } from '../../words/brand';
 import { Own } from '../../setup/Own';
+import type { Sample } from '../../setup/samples';
 import type { Key, Words } from '../../setup/words';
 import { LETTERS, type Mark, type Point } from './rules';
 import type { Answers, Row, Sheet as Weighed } from './verdict';
@@ -36,8 +37,8 @@ function Rows({ rows, answers, words: { t, language } }: { rows: Row[]; answers:
 
 export interface Fact { name: string; value: string; own?: true }
 
-/** `note`: a file is still being read, or why the folder could not be read. `onAgain`: empties the whole page. */
-export function Sheet({ sheet: { verdict, rows, missing }, answers, words, facts, note, onAgain }: { sheet: Weighed; answers: Answers; words: Words; facts: Fact[]; note?: string; onAgain?: () => void }) {
+/** `sample`: these are files of ours. The sheet says so, also on paper. `note`: a file is still being read, or why the folder could not be read. `onAgain`: empties the whole page. */
+export function Sheet({ sheet: { verdict, rows, missing }, answers, words, facts, sample, note, onAgain }: { sheet: Weighed; answers: Answers; words: Words; facts: Fact[]; sample?: Sample; note?: string; onAgain?: () => void }) {
   const { t, list } = words;
   // Nobody could open the program itself. That is the first thing to say under the answer.
   const closed = rows.open.flatMap(({ lines }) => lines).find(({ rule }) => rule.point === 'system' && rule.when === 'unread');
@@ -48,6 +49,7 @@ export function Sheet({ sheet: { verdict, rows, missing }, answers, words, facts
         <h2 id="answer">{t('answer')}</h2>
         <p className="day">{words.day(new Date())}</p>
       </header>
+      {sample && <p className="sample"><strong><Own text={t('sample', { name: sample.name.replace(/\.$/, '') })} /></strong> <bdi dir="ltr">{sample.maker}</bdi>. <a href={`${HOME}programs/${sample.id}/LICENSE`}>{t('pOwn')}</a> <a href={sample.source} dir="ltr">{sample.source.replace(/^https?:\/\/|\/tree\/.*$/g, '')}</a></p>}
       {/* One piece for a screen reader, so the answer is never heard without what we did not check. */}
       <div role="status">
         <p className="verdict">{t(verdict)}</p>

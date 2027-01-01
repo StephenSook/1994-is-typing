@@ -7,3 +7,7 @@ declare module '*/watch.js?spare' {
   const init: Reader['default'];
   export default init;
 }
+declare module 'virtual:samples' {
+  const samples: import('./build').Sample[];
+  export default samples;
+}

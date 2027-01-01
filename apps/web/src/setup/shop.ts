@@ -7,11 +7,12 @@ import { MOST } from '../extras/fit/screen';
 import type { Examined } from './doctor';
 import { sizeOf, type Gone, type Picked, type Taken } from './folder';
 import type { Reader } from './reader';
+import type { Sample } from './samples';
 import type { Owner } from './upload';
 
-export type Problem = 'tooBig' | 'twoFolders' | 'noFiles' | 'cannotRead' | 'noReader' | 'notText' | 'noScreen';
-/** What came out of one drop. The files themselves are let go as soon as they are read. */
-export type Read<T> = { state: 'none' } | { state: 'reading' } | { state: 'problem'; problem: Problem } | { state: 'read'; name: string; n: number; bytes: number; got: T };
+export type Problem = 'tooBig' | 'twoFolders' | 'noFiles' | 'noSample' | 'cannotRead' | 'noReader' | 'notText' | 'noScreen';
+/** What came out of one drop. The files themselves are let go as soon as they are read. `sample`: it is a program of ours and not theirs. */
+export type Read<T> = { state: 'none' } | { state: 'reading' } | { state: 'problem'; problem: Problem } | { state: 'read'; name: string; n: number; bytes: number; got: T; sample?: Sample };
 export interface Shop { folder: Read<Examined>; program?: string; answers: Answers; owner: Owner; screen: Read<Finding[]>; cleared: boolean }
 
 export const nobody = (): Owner => ({ maker: '', country: '', zone: Intl.DateTimeFormat().resolvedOptions().timeZone, drive: '' });
@@ -39,7 +40,7 @@ export function useShop(reader: Reader) {
   /** Another folder, or none. Everything that was said or shown before belongs to another program. */
   const fresh = (folder?: Shop['folder']) => { begin('screen'); set((s) => empty(folder, given(s) || (s.cleared && folder?.state === 'problem'))); return begin('folder'); };
 
-  const chooseFolder = async (get: (gone: Gone) => Promise<Taken>) => {
+  const chooseFolder = async (get: (gone: Gone) => Promise<Taken>, sample?: Sample) => {
     const first = shop.folder.state === 'none';
     if (first) change({ folder: { state: 'reading' } });
     const n = first ? begin('folder') : fresh({ state: 'reading' });
@@ -63,7 +64,7 @@ export function useShop(reader: Reader) {
       if (gone()) return;
       // Fewer files read than found: then the lists on the sheet are not whole.
       if (!('examined' in answer) || answer.examined.n !== files.length) { fail('problem' in answer ? answer.problem : 'cannotRead'); return; }
-      change({ folder: { state: 'read', name: files[0]!.path.split('/').find(Boolean)!, n: files.length, bytes: sizeOf(files), got: answer.examined } });
+      change({ folder: { state: 'read', name: files[0]!.path.split('/').find(Boolean)!, n: files.length, bytes: sizeOf(files), got: answer.examined, sample } });
     } catch { fail('cannotRead'); } finally { clearTimeout(late); }
   };
   const chooseScreen = async (files: Picked[]) => {

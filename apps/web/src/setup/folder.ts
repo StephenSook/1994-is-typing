@@ -9,7 +9,7 @@ export const MOST_FILES = 5_000;
 export interface Picked { path: string; file?: File }
 /** Is the person gone on to something else? Then nobody waits for this walk. */
 export type Gone = () => boolean;
-export type Taken = Picked[] | 'tooBig' | 'twoFolders' | 'cannotRead';
+export type Taken = Picked[] | 'tooBig' | 'twoFolders' | 'cannotRead' | 'noSample';
 
 export const sizeOf = (files: Picked[]) => files.reduce((n, { file }) => n + (file?.size ?? 0), 0);
 

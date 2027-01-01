@@ -10,6 +10,7 @@ import { dropped, LIMIT, picked, type Picked } from './folder';
 import { Own } from './Own';
 import { OwnerForm } from './OwnerForm';
 import { openReader } from './reader';
+import { fetchSample, LARGE, SAMPLES } from './samples';
 import { given, useShop, type Problem, type Read } from './shop';
 import { uploadStep, type Need } from './upload';
 import type { Key, Words } from './words';
@@ -27,6 +28,7 @@ export function Page({ words, draftWord }: { words: Words; draftWord?: string })
   const title = useRef<HTMLHeadingElement>(null);
 
   const programs = folder.state === 'read' ? folder.got.programs : [];
+  const sample = folder.state === 'read' ? folder.sample : undefined;
   // A screen that fails is no missing screen. Something was there that we could not read.
   const shown = screen.state === 'read' ? screen.got : screen.state === 'problem' ? FAILED : undefined;
   const sheet = weigh(answers, folder.state === 'read' ? about(folder.got, program) : undefined, shown);
@@ -46,7 +48,7 @@ export function Page({ words, draftWord }: { words: Words; draftWord?: string })
   };
   const needs: Record<Need, string> = { folder: t('folder'), maker: t('maker'), own: t('pOwn'), letters: t('pLetters'), country: t('country'), zone: t('zone'), drive: t('drive'), pcs: t('pPcs') };
   const all: [key: Key, value: string, own?: true][] = [
-    ['folder', folder.state === 'read' ? folder.name : '', true], ['pSystem', (programs.length > 1 && program) || '', true], ['maker', owner.maker.trim(), true], ['country', owner.country && words.country(owner.country)],
+    ['folder', folder.state === 'read' && !sample ? folder.name : '', true], ['pSystem', (programs.length > 1 && program) || '', true], ['maker', owner.maker.trim(), true], ['country', owner.country && words.country(owner.country)],
     // The browser filled in the zone. It says something only when the person went on.
     ['zone', owner.country && owner.zone.replaceAll('_', ' ')], ['drive', owner.drive && `${owner.drive}:`],
   ];
@@ -67,7 +69,11 @@ export function Page({ words, draftWord }: { words: Words; draftWord?: string })
           <div className="drops">
             <Drop title={t('folder')} note={t('folderNote', { limit: size(LIMIT) })} choose={t('chooseFolder')} folder
               onFiles={(list) => { const files = picked(list); void chooseFolder(() => Promise.resolve(files)); }}
-              onDrop={(data) => { void chooseFolder(dropped(data)); }}>{tell(folder, 'folder')}{shop.cleared && <p className="cleared">{t('cleared')}</p>}</Drop>
+              onDrop={(data) => { void chooseFolder(dropped(data)); }}
+              more={<div className="samples" role="group" aria-labelledby="samples">
+                <p id="samples">{t('trySample')}</p>
+                {SAMPLES.map((one) => <button key={one.id} type="button" onClick={() => { void chooseFolder(fetchSample(one), one); }}><bdi dir="ltr">{one.name}</bdi>{one.bytes > LARGE && ` (${size(one.bytes)})`}</button>)}
+              </div>}>{tell(folder, 'folder')}{shop.cleared && <p className="cleared">{t('cleared')}</p>}</Drop>
             {programs.length > 1 && <label className="field which">
               <span>{t('qProgram')}</span>
               <select className="own" value={program ?? ''} onChange={(e) => { pick(e.target.value); }}>
@@ -80,7 +86,7 @@ export function Page({ words, draftWord }: { words: Words; draftWord?: string })
           </div>
           <Questions words={words} answers={answers} onAnswer={answer} />
         </div>
-        <div className="desk"><Sheet sheet={sheet} answers={answers} words={words} facts={facts} note={reading ? t('reading') : folder.state === 'problem' ? why(folder.problem) : undefined} onAgain={dirty ? again : undefined} /></div>
+        <div className="desk"><Sheet sheet={sheet} answers={answers} words={words} facts={facts} sample={sample} note={reading ? t('reading') : folder.state === 'problem' ? why(folder.problem) : undefined} onAgain={dirty ? again : undefined} /></div>
         <OwnerForm words={words} owner={owner} step={step} needs={needs} onChange={tellOwner} />
       </main>
     </>
