@@ -1,12 +1,13 @@
 import { createRequire } from 'node:module';
 import type { Page } from '@playwright/test';
-import { en } from '../../../apps/web/src/words/en.ts';
-import { en as learner } from '../../../apps/web/src/learn/words/en.ts';
-
+import { vocabulary } from './language.ts';
 const require = createRequire(import.meta.url);
 const axe = createRequire(require.resolve('@axe-core/playwright'))('axe-core') as { source: string };
-const vocabulary = [...new Set(JSON.stringify([...Object.values(en), ...Object.values(learner)])
-  .toLowerCase().match(/[a-z]+/g))];
+export function requestedError(message: string, state: string) {
+  const code = ({ full: 503, off: 503, old_app: 426, '401': 401, '404': 404, '429': 429 } as Record<string, number>)[state];
+  return !!code && message.startsWith('console Failed to load resource: the server responded with a status of ' + code + ' ')
+    && /^https:\/\/localhost:\d+\/gate\/door$/.test(message.split(' ').at(-1)!);
+}
 
 export function listen(page: Page) {
   const errors: string[] = [];
@@ -45,7 +46,11 @@ export async function audit(page: Page, lang: string, scale: number, state: stri
       dispatchEvent(new Event('resize'));
       await document.fonts.ready;
       // Chromium suspends animation frames in offscreen proof tools.
-      if (main) await new Promise(requestAnimationFrame);
+      if (main) {
+        // Give ResizeObserver and the layout switch a paint before hit testing.
+        await new Promise(requestAnimationFrame);
+        await new Promise(requestAnimationFrame);
+      }
       else root.getBoundingClientRect();
       const failures = new Set<string>();
       const name = (e: Element): string => !e.id && !e.classList.length && e.parentElement ? name(e.parentElement) + ">" + e.localName : e.id ? '#' + e.id : e.localName + [...e.classList].map(c => '.' + c).join('');
@@ -58,8 +63,14 @@ export async function audit(page: Page, lang: string, scale: number, state: stri
           if (new DOMMatrix(getComputedStyle(p).transform).a < 0) failures.add('mirror ' + name(p));
         }
       }
-      if (main && state === 'saved' && innerWidth === 390) {
-        const r = document.querySelector('.answer[data-key=saved] .answer-say')?.getBoundingClientRect();
+      if (main && state === 'saved' && [320, 360, 390].includes(innerWidth)) {
+        const say = document.querySelector('.answer[data-key=saved] .answer-say');
+        const r = say?.getBoundingClientRect();
+        const limit = say?.closest('.ph')?.getBoundingClientRect();
+        const mark = say?.querySelector('svg')?.getBoundingClientRect();
+        if (!mark?.height || !mark.width || mark.top < 0 || mark.bottom > innerHeight || mark.left < 0 || mark.right > innerWidth)
+          failures.add('saved mark outside viewport');
+        if (limit && r && (r.top < limit.top || r.bottom > limit.bottom)) failures.add('saved outside form');
         if (!r || !r.height || scrollY || r.top < 0 || r.bottom > innerHeight || r.left < 0 || r.right > innerWidth)
           failures.add('saved outside viewport');
       }
@@ -73,46 +84,94 @@ export async function audit(page: Page, lang: string, scale: number, state: stri
           if (r.width < 44 || r.height < 44) failures.add('target ' + name(e) + ' ' + r.width + 'x' + r.height);
         }
       }
+      const active = document.activeElement;
+      if (active?.matches('.ph input,.ph textarea,.ph select')) {
+        const r = active.getBoundingClientRect();
+        for (const y of [r.top + 1, r.bottom - 1])
+          if (document.elementFromPoint(r.left + r.width / 2, y) !== active) failures.add('focus covered ' + name(active));
+      }
       const english = new Set(vocabulary);
       const scan = (e: Element, text: string) => {
-        if (lang === 'en' || e.closest('.crt,.old-words,.row-value,.bytes,[data-column] b')) return;
+        if (lang === 'en' || e.closest('.crt-words,.old-words,.row-value,.bytes,[data-column] b,.given code,.given kbd,.others h3 bdi,.old-keys [lang]')) return;
+        if (e.matches('.old-keys kbd') && e.parentElement?.hasAttribute('aria-label')) return;
+        if (e.matches('.answer-title,.last span'))
+          text = text.replace(/(?<=\S) \(\u2068(?:Saved|The old program said no|Could not tell)\u2069\)$/, '');
+        if (e.matches('.wake p,.old-silent,.offer-start')) text = text.replace(/(\p{N})\s*(?:MB|s)\b/gu, '$1');
         for (const w of text.replaceAll('1994 Is Typing', '').match(/\p{L}+/gu) ?? [])
           if (english.has(w.toLowerCase())) failures.add('english? ' + name(e) + ' ' + w);
       };
       for (const e of document.querySelectorAll('[aria-label],[placeholder],[title],[alt]'))
         if (e.checkVisibility()) for (const a of ['aria-label','placeholder','title','alt']) scan(e, e.getAttribute(a) ?? '');
       const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-      const boxes: { e: Element; left: number; top: number; right: number; bottom: number }[] = [];
+      // DOM ranges include font leading. Resolve only possible collisions
+      // against the bounds of the glyphs on that particular line.
+      const ctx = document.createElement('canvas').getContext('2d')!;
+      function ink(node: Node, line: DOMRect, single: boolean) {
+        const css = getComputedStyle(node.parentElement!);
+        let text = node.textContent!;
+        if (!single) {
+          const r = document.createRange();
+          let first = -1, last = -1;
+          for (let i = 0; i < text.length; i++) {
+            r.setStart(node, i);
+            r.setEnd(node, i + 1);
+            const b = r.getBoundingClientRect();
+            if (b.top < line.top + line.height / 2 && b.bottom > line.top + line.height / 2 &&
+                b.right > line.left && b.left < line.right) {
+              if (first < 0) first = i;
+              last = i;
+            }
+          }
+          if (first >= 0) text = text.slice(first, last + 1);
+        }
+        ctx.font = css.fontWeight + ' ' + css.fontSize + ' ' + css.fontFamily;
+        const m = ctx.measureText(text);
+        const height = m.fontBoundingBoxAscent + m.fontBoundingBoxDescent;
+        if (!height) return line;
+        const zoom = line.height / height;
+        const baseline = line.top + zoom * m.fontBoundingBoxAscent;
+        return { top: baseline - zoom * m.actualBoundingBoxAscent, bottom: baseline + zoom * m.actualBoundingBoxDescent,
+          left: line.left - zoom * m.actualBoundingBoxLeft, right: line.right + zoom * (m.actualBoundingBoxRight - m.width) };
+      }
+      const boxes: { ink: () => ReturnType<typeof ink>; e: Element; left: number; top: number; right: number; bottom: number }[] = [];
       for (let n = walker.nextNode(); n; n = walker.nextNode()) {
         const e = n.parentElement!;
         if (!n.textContent?.trim() || !e.checkVisibility({ visibilityProperty: true, opacityProperty: true }) || e.closest('.sr,.sr-only,script,style')) continue;
         if (getComputedStyle(e).color === 'rgba(0, 0, 0, 0)' || getComputedStyle(e).clipPath === 'inset(50%)') continue;
+        if (e.closest('thead') && getComputedStyle(e.closest('thead')!).clipPath === 'inset(50%)') continue;
+        if (e.matches('.crt-words') && e.closest('.crt:not([data-letters=none])')) continue;
         const range = document.createRange();
         range.selectNodeContents(n);
         scan(e, n.textContent);
-        for (const rect of range.getClientRects()) {
+        const rects = range.getClientRects();
+        const node = n;
+        for (const rect of rects) {
+          let measured: ReturnType<typeof ink> | undefined;
+          const glyphs = () => measured ??= ink(node, rect, rects.length === 1);
           let { left, top, right, bottom } = rect;
           for (let p: Element | null = e; p; p = p.parentElement) {
             const s = getComputedStyle(p);
             if (s.display === 'inline' || s.overflow === 'visible') continue;
             const b = p.getBoundingClientRect();
-            if (/hidden|clip/.test(s.overflowX) && (left < b.left || right > b.right) ||
-                /hidden|clip/.test(s.overflowY) && (top < b.top || bottom > b.bottom))
+            if (/hidden|clip/.test(s.overflowX) && ((left < b.left && glyphs().left < b.left) || (right > b.right && glyphs().right > b.right)) ||
+                /hidden|clip/.test(s.overflowY) && ((top < b.top && glyphs().top < b.top) || (bottom > b.bottom && glyphs().bottom > b.bottom)))
               failures.add('clip ' + name(e) + ' in ' + name(p));
             if (s.overflowX !== 'visible') { left = Math.max(left, b.left); right = Math.min(right, b.right); }
             if (s.overflowY !== 'visible') { top = Math.max(top, b.top); bottom = Math.min(bottom, b.bottom); }
           }
           if (right <= left || bottom <= top) continue;
-          for (const b of boxes) if (left < b.right && right > b.left && top < b.bottom && bottom > b.top)
+          for (const b of boxes) if (left < b.right && right > b.left && top < b.bottom && bottom > b.top &&
+            glyphs().left < b.ink().right && glyphs().right > b.ink().left &&
+            glyphs().top < b.ink().bottom && glyphs().bottom > b.ink().top)
             if (e.closest(".ph-foot") === b.e.closest(".ph-foot") || getComputedStyle(document.querySelector(".ph-foot")!).position !== "sticky") failures.add('overlap ' + name(e) + ' / ' + name(b.e));
-          boxes.push({ e, left, top, right, bottom });
+          boxes.push({ ink: glyphs, e, left, top, right, bottom });
         }
       }
       const result = await (window as unknown as { axe: Axe }).axe.run({ iframes: false, resultTypes: ['violations'] });
       for (const v of result.violations) if (['serious','critical'].includes(v.impact))
         for (const n of v.nodes) failures.add('axe ' + v.impact + ' ' + v.id + ' ' + n.target.join(' '));
       return [...failures];
-    }, { scale, state, lang, vocabulary, main });
+    }, { scale, state, lang, vocabulary: await vocabulary(lang), main });
     faults.push(...found.map(f => main ? f : frame.url().split('/').pop() + ' ' + f));
   }
   return faults;
