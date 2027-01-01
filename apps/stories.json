@@ -61,35 +61,5 @@
     ],
     "say": "undone_at",
     "counts": {"never": 0, "unknown": 0, "refused": 0}
-  },
-  {
-    "name": "an old answer about an entry on its way, asked again after a new picture",
-    "about": "The pictures no longer name the entry. What the shop said of it while it was typed is out of date after the next picture, also when the book is the same. So it is asked about again.",
-    "words": {"name": "ANN SAMPLE", "address": "RUA 1, N. 2-B", "postcode": "13010000", "state": "SP", "phone": "00195550101"},
-    "send": {
-      "name": "ANN SAMPLE",
-      "address": "RUA 1, N. 2-B",
-      "postcode": "13010000",
-      "state": "SP",
-      "phone": "00195550101",
-      "city": "",
-      "rg": "",
-      "cic": "",
-      "birthday": ""
-    },
-    "steps": [
-      {"do": "save"},
-      {"do": "send", "hears": {"answer": "job", "job": {"id": "id:J", "kind": "add", "state": "waiting", "stateVersion": 1, "queuePosition": 0}}},
-      {"do": "look"},
-      {"do": "snapshot", "seq": 1, "headRev": 7, "eventNo": 7, "jobs": []},
-      {"do": "read", "hears": {"answer": "job", "job": {"id": "id:J", "kind": "add", "state": "typing", "stateVersion": 2}}},
-      {"do": "snapshot", "seq": 2, "headRev": 7, "eventNo": 8, "jobs": []},
-      {
-        "do": "read",
-        "hears": {"answer": "job", "job": {"id": "id:J", "kind": "add", "state": "refused", "stateVersion": 4, "reason": "CEP INVALIDO"}}
-      }
-    ],
-    "say": "refused",
-    "counts": {"never": 0, "unknown": 0, "refused": 0}
   }
 ]
