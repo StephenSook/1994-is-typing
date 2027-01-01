@@ -235,7 +235,8 @@ pub fn holds_what_was_asked(real: &Input, i: &Input, old: &BookSource, new: &Boo
                 let d = &new.files["DISKNRS.DBF"];
                 let (start, width) = (number(&d[8..10]), number(&d[10..12]));
                 let list: Vec<_> = (0..number(&d[4..8])).map(|n| move |_: &str| d[start + n * width + 1..][..5].to_vec()).collect();
-                index::good(&rule.file, before, after, &list)
+                let marked = (0..list.len()).all(|n| matches!(d[start + n * width], b' ' | b'*'));
+                marked && index::good(&rule.file, before, after, &list)
             }
             _ => index::good(&rule.file, before, after, &all) && (edit || before != after),
         };
