@@ -28,7 +28,7 @@ it('a hundred thousand records with one key are refused before they are read', a
     tables: [{ file: 'ONE.DBF', reader: 'dbf', keyColumn: 'ID', layout: null }],
     storageTable: map.text.storage.table,
     files: [['ONE.DBF', file.length]],
-    map: { ...map, programId: 'one', file: 'ONE.DBF', keyColumn: 'ID' },
+    map: { ...map, programId: 'one', sideChanges: [], file: 'ONE.DBF', keyColumn: 'ID' },
     bookFiles: [{ file: 'ONE.DBF', role: 'table', columns: 'ID N1' }],
   };
   const answer = JSON.parse(records(JSON.stringify(meta), file)) as { Err: { code: string } };
