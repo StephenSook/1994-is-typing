@@ -2,7 +2,7 @@
 //!
 //! Every job goes through here, with the book before it and with the book after it, and so does the first list of records. What
 //! one job may change is asked later, and only about two books that are proven.
-use crate::{BookFile, Reason, Role, files, indexes, keys, reason, tables};
+use crate::{BookFile, Reason, Role, files, indexes, keys, list, reason, tables};
 use contract::{BookSource, Folder, FormMap, Table};
 use std::collections::BTreeSet;
 
@@ -76,6 +76,11 @@ fn not_in_map<'a>(list: &'a [BookFile], book: &BookSource) -> impl Iterator<Item
     list.iter().filter(|f| f.role == Role::Table && !book.tables.iter().any(|t| t.file == f.file)).map(|f| &f.file)
 }
 
+fn memo_is_read(view: &View, f: &BookFile) -> bool {
+    let table = f.of.as_ref().and_then(|of| view.table(of));
+    table.is_some_and(|t| list::holds_texts_of(&f.file, t, view.data(&t.file)))
+}
+
 /// Everything about the book but what is in `View::why`.
 pub fn look(list: &[BookFile], map: &FormMap, book: &BookSource) -> Result<View, Reason> {
     for f in list {
@@ -110,6 +115,12 @@ pub fn look(list: &[BookFile], map: &FormMap, book: &BookSource) -> Result<View,
             if tables::is_dbf(t) {
                 book::whole_table(book, t).map_err(|e| reason("file", &e.file, &e.detail))?;
             }
+        } else if f.role == Role::Memo && !memo_is_read(&view, f) {
+            return Err(reason(
+                "file",
+                &f.file,
+                "cannot say: the list takes this for a file of long texts, and no table has its texts there",
+            ));
         } else if f.role == Role::Memo && (f.head.is_none() || crate::list::memo_head(view.data(&f.file)) != f.head) {
             return Err(reason("file", &f.file, "the head of the memo file is not the one that this program writes"));
         }

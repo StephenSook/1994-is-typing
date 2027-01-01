@@ -27,6 +27,9 @@ pub struct JobInSnapshot {
     /// `Some(true)` instead of a receipt that does not fit into a message. Nobody can tell from it what is in the file.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub receipt_too_large: Option<bool>,
+    /// The entry that an undo takes back, also where the receipt is not there.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub target_job_id: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -116,6 +119,8 @@ pub enum Said {
         receipt: Option<Box<ReceiptView>>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         receipt_too_large: Option<bool>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        target_job_id: Option<String>,
     },
     /// Hidden fields never travel here.
     Record {
@@ -182,7 +187,7 @@ pub fn base64_len(s: &str) -> Option<usize> {
     ok.then(|| s.len() / 4 * 3 - pad)
 }
 
-/// The one list of what a job carries in each state, for a picture, an answer and a message. `docs/plan/CONTRACT.md`, "What a state carries".
+/// The one list of what a job carries in each state, for a picture, an answer and a message. Only an answer proves, so only `JobAnswer` asks for the receipt of a saved job. `docs/plan/CONTRACT.md`, "What a state carries".
 #[allow(clippy::too_many_arguments)]
 fn job_rules(
     r: &mut Rules,
@@ -193,15 +198,19 @@ fn job_rules(
     reason: Option<&String>,
     receipt: Option<&ReceiptView>,
     too_large: Option<bool>,
+    target: Option<&String>,
 ) {
     r.reason(reason)
         .need(state != JobState::Saved || reason.is_none(), "nothing went wrong, so there is no reason")
-        .need(state != JobState::Saved || receipt.is_some() || too_large.is_some(), "saved needs its receipt")
         .need(too_large.is_none_or(|yes| yes && receipt.is_none() && !state.is_open()), "it has its receipt, or the receipt was too large")
         .need(!state.is_open() || receipt.is_none(), "an open job has no receipt")
         .need((state == JobState::Waiting) == place.is_some(), "a waiting job, and no other one, has its place in line");
     if let Some(v) = receipt {
         r.need(v.job_id == id && v.kind == kind, "receipt belongs to another job or kind").also(v.problems());
+    }
+    if let Some(target) = target {
+        let same = receipt.is_none_or(|v| v.target_job_id.as_ref() == Some(target));
+        r.uuid(target).need(kind == JobKind::Undo && same, "only an undo has a target, and it has one");
     }
 }
 
@@ -218,6 +227,7 @@ impl Checked for JobInSnapshot {
             self.reason.as_ref(),
             self.receipt.as_ref(),
             self.receipt_too_large,
+            self.target_job_id.as_ref(),
         );
         r.done()
     }
@@ -267,11 +277,21 @@ impl Checked for LiveEvent {
             Said::Box { job_id, key, .. } => {
                 r.uuid(job_id).field_key(key);
             }
-            Said::Job { id, kind, state, state_version, queue_position, reason, receipt, receipt_too_large, head_rev } => {
+            Said::Job { id, kind, state, state_version, queue_position, reason, receipt, receipt_too_large, target_job_id, head_rev } => {
                 r.uuid(id)
                     .need(*state_version > 0, "versions start at 1")
                     .need(receipt.as_ref().is_none_or(|v| v.rev <= *head_rev), "a receipt from after the head");
-                job_rules(&mut r, id, *kind, *state, *queue_position, reason.as_ref(), receipt.as_deref(), *receipt_too_large);
+                job_rules(
+                    &mut r,
+                    id,
+                    *kind,
+                    *state,
+                    *queue_position,
+                    reason.as_ref(),
+                    receipt.as_deref(),
+                    *receipt_too_large,
+                    target_job_id.as_ref(),
+                );
             }
             Said::Record { op, rev, form_id, key, row_version, hash, values } => {
                 let whole_form = *op == RecordOp::TooLarge && key.is_none() && row_version.is_none();

@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { SCHEMAS, type SchemaName, CloudJob, LiveEvent, Receipt } from '../src/index.ts';
+import { SCHEMAS, type SchemaName, CloudJob, JobAnswer, LiveEvent, Receipt } from '../src/index.ts';
 
 const root = join(import.meta.dirname, '../recorded');
 type Example = { schema: SchemaName; why?: string; value: unknown };
@@ -32,11 +32,13 @@ describe('bad examples', () => {
 
 const by = (n: string) => structuredClone(good.find((g) => g.name === n)!.value) as Record<string, unknown>;
 
-it('saved_event_without_receipt_is_rejected', () => {
-  const e = by('events/job-saved.json');
-  expect(LiveEvent.safeParse(e).success).toBe(true);
-  delete e.receipt;
-  expect(LiveEvent.safeParse(e).success).toBe(false);
+// Only an answer of the database proves, so only there saved needs its receipt. The line may leave it out.
+it('saved_answer_without_receipt_is_rejected', () => {
+  const [answer, event] = [by('shapes/job-answer.json'), by('events/job-saved.json')];
+  expect([JobAnswer.safeParse(answer).success, LiveEvent.safeParse(event).success]).toEqual([true, true]);
+  delete answer.receipt;
+  delete event.receipt;
+  expect([JobAnswer.safeParse(answer).success, LiveEvent.safeParse(event).success]).toEqual([false, true]);
 });
 
 it('asked_not_equal_found_is_rejected', () => {

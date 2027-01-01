@@ -131,7 +131,7 @@
           },
           "command": "./scripts/proof-run filecheck",
           "needs": "Rust",
-          "not": "We chose which bytes to change. The check compares the records, not the inside of the program's index."
+          "not": "We chose which bytes to change. On that day the check did not look inside the program's index yet."
         },
         {
           "id": "twin",
@@ -702,11 +702,19 @@
       }
     },
     {
-      "text": "The file check looks at the records. It does not look inside the program's index.",
+      "text": "The file check reads the indexes of the five programs and refuses a save whose index does not lead to the record. In five of those indexes it does not read the keys. There it only looks that each record is listed as often as it should be. Camera 3 lists each name once. A second person with the same name is saved, and the check names the record that the list leaves out.",
+      "source": {
+        "file": "docs/plan/DATABASE.md",
+        "line": 100,
+        "text": "the keys of five indexes (the three by date of Fluxo de Caixa, and `FITAS01.CDX` and `FITAS03.CDX` of Camera 3), where it proves only that each record stands in them as often as it should"
+      }
+    },
+    {
+      "text": "Every byte of every file has not been tried yet. On January 1, 2027 we changed every byte of the files with long texts and of the heads of the tables, and chosen bytes of the rest, in the version e7f0a553 of the file check. That is 288,556 damaged books, and only damage that our list names got through. The run with every byte was on the older version f6fd1398, and we stopped it before its end.",
       "source": {
         "file": "docs/spikes/2c.md",
-        "line": 150,
-        "text": "**The checker does not look inside an index.**"
+        "line": 195,
+        "text": "Every byte of every file has not been run to its end for the file check of `e7f0a553`."
       }
     },
     {
@@ -1027,8 +1035,8 @@
       "kept": "What was sent, shown and found",
       "source": {
         "file": "packages/contract/test/contract.test.ts",
-        "line": 35,
-        "text": "saved_event_without_receipt_is_rejected"
+        "line": 36,
+        "text": "saved_answer_without_receipt_is_rejected"
       },
       "state": "saved"
     },

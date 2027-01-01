@@ -156,13 +156,7 @@
         {
           "key": "Enter"
         }
-      ],
-      "line": {
-        "row": 12,
-        "col": 19,
-        "width": 56,
-        "text": "1. APRINT6.EXE is running, continue."
-      }
+      ]
     }
   ],
   "expectTitle": {

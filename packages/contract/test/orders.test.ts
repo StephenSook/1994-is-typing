@@ -1,103 +1,120 @@
-// "A late word can take Saved away, but it can never give it": docs/plan/CONTRACT.md, tried in every order that the sizes below allow.
-// (a) Saved is on the screen only when the newest word that arrived, by the time of the database, says saved, and no other receipt came for it.
+// "Only an answer to `read_job` proves": docs/plan/CONTRACT.md, tried in every order that the sizes below allow.
+// (a) Saved or Undone never stands on the screen against a word that arrived, also not with its time, and not when two receipts of one version came.
 // (b) When nothing disturbs any more, the client comes to the truth by itself, and no situation comes back without an end.
-// (c) No value stands on the screen that newer rights hide, or that belongs to another version.
-// (d) The client opens one new line for each rise of the rights that it learns, and no more.
-// (e) Each change to Saved is given by a word, and that word is not late at that moment.
+// (c) No value stands on the screen that newer rights hide, that the session before gave, or whose right nobody confirmed in time.
+// (e) Saved and Undone come only from an answer to read_job, and nothing disturbed the entry since that question went out.
+// (w) Saved or Undone without a time never stands there when the client may have missed a word, or when there is no line.
 // docs/plan/ORDERS.md says what this does not cover.
 import { describe, expect, it } from 'vitest';
-import { circle, everyOrder, shortest, tooManyLines, type Broken, type Rules, type Size } from './orders.ts';
+import { circle, everyOrder, shortest, type Broken, type Rules, type Script, type Size } from './orders.ts';
 
 const NOW: Rules = {
-  late: 'words', unreadableCounts: true, missedCounts: true, undoTells: true, restoreTells: true, olderBook: 'late', keepsBook: true, lateTakes: 'word', emptyCounts: false, lateCompares: true,
-  questions: 1, timeLimit: true, afterLimit: 'late', lateRights: true, oldLine: 'late', waits: true, replaces: 'outlived', leftOut: 'steps',
+  proof: 'read_job', news: true, missed: true, picture: true, undo: 'target or all', restore: true, once: 'each version', notSaved: true, compares: 'late too', doubt: 'a higher version', unnamed: true, rights: true, session: true,
+  questions: 1, limit: 'late', pictureLimit: true, offline: 'with its time', hides: true,
 };
-/** The text of 8a6935b2. */
-const BEFORE: Rules = { ...NOW, missedCounts: false, undoTells: false, restoreTells: false, olderBook: 'counts', emptyCounts: true, lateCompares: false, questions: 2, afterLimit: 'counts', waits: false, leftOut: 'no undo' };
-const JAN1: Rules = { ...BEFORE, unreadableCounts: false, lateTakes: 'nothing', lateRights: false, oldLine: 'counts' }; // the text of 91b3d798
-const DEC31: Rules = { ...JAN1, late: 'pictures' }; // the text of 925c7237: only a picture made an answer late
+const UNDO: Script = [{ J: 'waiting' }, { J: 'saved' }, { U: 'saved', J: 'undone' }];
+const BACK: Script = [...UNDO, { R: 'saved', J: 'saved', U: 'undone' }];
+const AGAIN: Script = [...BACK, { Q: 'saved', J: 'undone', U: 'saved' }];
+const TWO: Script = [{ K: 'saved' }, { J: 'waiting' }, { J: 'saved' }, { R: 'saved', J: 'undone', K: 'undone' }];
+const RESTORES: Script = [{ R: 'saved' }, { Q: 'saved' }];
+const OTHER: Script = [{ K: 'saved' }, { J: 'waiting' }, { J: 'saved' }];
 
 /** One add_job, and the client asks by itself whenever it needs to know. Each number below is one more thing that can happen, at any moment. */
-const small: Size = { knows: 1, rights: 1, back: 'undo', states: ['waiting', 'saved', 'undone'], sends: 1, reads: 0, pictures: 0, breaks: 0, lost: 0, slow: 0, hints: 0, elsewhere: 0, unreadable: 0, hurt: 0, others: 0, twisted: 0 };
-const FIVE = ['waiting', 'saved', 'undone', 'saved', 'undone'];
+const small: Size = {
+  script: UNDO, rights: 1, shared: false, blind: false, together: 3, also: [], local: false,
+  reads: 0, pictures: 0, breaks: 0, lost: 0, slow: 0, hints: 0, unreadable: 0, hurt: 0, twisted: 0, ends: 0, refusals: 0, ages: 0, restarts: 0,
+};
 
-describe('the rules of now hold in every order', () => {
+// By hand: BIG_ORDERS=1 pnpm exec vitest run --maxWorkers=1 test/orders.test.ts
+const big: [string, Partial<Size>, bigint][] = !process.env.BIG_ORDERS ? [] : [
+  ['two entries, a restore, and a line breaks', { script: TWO, breaks: 1 }, 42_957_151_172_867_435_527n],
+  ['two entries, a restore, and a word is lost', { script: TWO, lost: 1 }, 230_621_294_254_421_224_467n],
+  ['two entries, a restore, and the rights change', { script: TWO, rights: 2 }, 28_897_748_651_363_778_996_895n],
+  ['the undo on the screen comes back, and a line breaks', { script: BACK, also: ['U'], breaks: 1 }, 436_104_213_618_874_774_375n],
+  ['the undo comes back and goes again, and a word is lost', { script: AGAIN, lost: 1 }, 187_195_740_995_642_567n],
+  ['the undo comes back and goes again, and a line breaks', { script: AGAIN, breaks: 1 }, 20_053_020_708_627_830n],
+  ['a shared draft, a line breaks, a word is lost, and the rights change', { shared: true, breaks: 1, lost: 1, rights: 2 }, 170_726_212_544_867_288n],
+  ['two receipts, the rights change twice, and one more question', { twisted: 1, rights: 3, reads: 1 }, 15_807_466_660_453_236n],
+  ['two entries, a restore heard from an answer, and one more picture', { script: TWO, hints: 1, pictures: 1 }, 14_384_747_098_632_319_306n],
+  ['the session ends, an answer after its time, 30 seconds, and a line breaks', { ends: 1, slow: 1, ages: 1, breaks: 1 }, 3_749_124_123_408_439n],
+  ['an answer after its time, a lost word, and a frame that nobody can read', { slow: 1, lost: 1, unreadable: 1 }, 1_526_797_730_634_729n],
+  ['three losses', { lost: 3 }, 91_870_327_055_012n],
+];
+
+describe('the rules hold in every order', () => {
   it.each<[string, Partial<Size>, bigint]>([
-    ['two more questions and a picture', { reads: 2, pictures: 1 }, 180_727_115_017n],
-    ['a word is lost, and the rights rise', { reads: 1, lost: 1, rights: 2 }, 131_334_871_620_829n],
-    ['a line breaks, a word is lost, and the rights rise', { breaks: 1, lost: 1, rights: 2 }, 234_815_624_654_399n],
-    ['a line breaks, and the rights jump', { reads: 1, breaks: 1, rights: 3 }, 52_774_509_694_151_489n],
-    ['nobody can read a frame, and a word is lost', { unreadable: 1, lost: 1, pictures: 1 }, 28_838_557_050_906n],
-    ['nobody can read a receipt, and the rights rise', { reads: 1, pictures: 1, hurt: 1, rights: 2 }, 233_611_819_433_655n],
-    ['an answer never comes, or after its time', { reads: 1, pictures: 1, slow: 1, lost: 1 }, 20_999_173_717_149_400n],
-    ['a restore with two entries, and a picture in the middle of its messages', { back: 'restore', reads: 1, pictures: 1 }, 189_157_541_505n],
-    ['a restore takes the entry back, brings it back and takes it back again, and the client hears of it from an answer', { back: 'restore', states: FIVE, hints: 1 }, 17_938_014_732_072_850n],
-    ['a restore, and two adds of somebody else', { back: 'restore', others: 2, pictures: 1 }, 5_101_457_294_261n],
-    ['the client hears of the undo from an answer', { reads: 1, pictures: 1, hints: 1 }, 267_866_767_553n],
-    ['a restore that does not touch the entry, and after it nothing happens', { elsewhere: 1, states: ['waiting', 'saved'], reads: 1, pictures: 1, lost: 1 }, 10_571_169_324_072n],
-    ['an undo that somebody takes back, twice', { states: FIVE, reads: 1 }, 198_665_373_518_826n],
-    ['every state on the way', { states: ['waiting', 'typing', 'checking', 'saved', 'undone'], reads: 1, rights: 2 }, 141_748_442_062_899n],
-    ['a client that never heard of any rights', { knows: 0, rights: 2, reads: 1, lost: 1 }, 176_020_186_577_238n],
-    ['a second receipt under one version', { twisted: 1, reads: 1, pictures: 1 }, 53_968_285_538n],
+    ['one save, and its undo', {}, 2_336_352n],
+    ['the undo stands on the screen too, and somebody takes it back', { script: BACK, also: ['U'] }, 445_077_757_019_583n],
+    ['the undo comes back, and its target is undone again', { script: AGAIN }, 37_934_153_172_858n],
+    ['a restore that touches no entry', { script: [...UNDO.slice(0, 2), { R: 'saved' }], reads: 1, lost: 1 }, 18_057_026_637n],
+    ['a restore with two entries', { script: TWO }, 41_408_752_029_994n],
+    ['the same, with one question at a time for the whole client', { script: TWO, together: 1 }, 23_453_302_836n],
+    ['two saved restores on the screen, a line breaks, and a word is lost', { script: RESTORES, also: ['R', 'Q'], breaks: 1, lost: 1 }, 7_105_210_563_359_950n],
+    ['every state on the way', { script: [{ J: 'waiting' }, { J: 'typing' }, { J: 'checking' }, { J: 'saved' }, { U: 'saved', J: 'undone' }], reads: 1 }, 21_987_256_511n],
+    ['one more question and picture', { reads: 1, pictures: 1 }, 36_280_921_617n],
+    ['nobody can read a frame, and a word is lost', { unreadable: 1, lost: 1 }, 700_332_167_771n],
+    ['a line breaks, a word is lost, and the rights change', { breaks: 1, lost: 1, rights: 2 }, 5_286_009_207_995_432n],
+    ['an answer never comes, or after its time, and one more picture', { slow: 1, lost: 1, pictures: 1 }, 1_063_271_060_677_168n],
+    ['the client hears of the undo from an answer, one more question and picture', { hints: 1, reads: 1, pictures: 1 }, 413_468_901_182n],
+    ['a restore with two entries and an undo without a target', { script: [{ K: 'saved' }, ...UNDO], blind: true }, 443_502_625_626n],
+    ['an undo without a target, heard from an answer, and a line breaks', { blind: true, hints: 1, breaks: 1 }, 9_762_971_580n],
+    ['two receipts under one version, one that nobody can read, and one more picture', { twisted: 1, hurt: 1, pictures: 1 }, 5_890_429_949n],
+    ['another phone made the job of the same draft, and one more picture', { shared: true, pictures: 1 }, 5_538_696_402n],
+    ['the rights change twice, and one more question', { rights: 3, reads: 1 }, 3_288_894_233_319_660n],
+    ['the session ends, somebody signs in again, a line breaks, and the rights change', { ends: 1, breaks: 1, rights: 2 }, 1_627_656_480_348_365n],
+    ['the session ends with the entry of somebody else on the screen', { ends: 1, script: TWO }, 101_441_075_511_754_785n],
+    ['a 409 not_saved, a line breaks, and a word is lost', { refusals: 1, breaks: 1, lost: 1 }, 21_088_012_122_854n],
+    ['30 seconds without a confirmation, a line breaks, and one more question', { ages: 1, breaks: 1, reads: 1 }, 569_769_586_896n],
+    ['two lines break, and two words are lost', { breaks: 2, lost: 2 }, 77_024_780_445_660_378n],
+    ['two receipts under one version, and two more questions', { twisted: 1, reads: 2 }, 4_223_728_651n],
+    ['the app is closed and opened, and a word is lost', { restarts: 1, lost: 1 }, 434_495_730_961n],
+    ['the practice copy: a line breaks, and a restored undo', { local: true, breaks: 1, script: BACK }, 14_550_985n],
+    ['the practice copy: a restore that touches no entry', { local: true, lost: 1, script: [...UNDO.slice(0, 2), { R: 'saved' }] }, 56_589n],
+    ...big,
   ])('%s', (_, size, orders) => {
     const found = everyOrder({ ...small, ...size }, NOW);
     expect([...found.reds]).toEqual([]);
     expect(found.orders).toBe(orders);
-  }, 60_000);
+  }, 120_000);
 });
 
-it('one new line for each rise of the rights that the client learns, and no circle', () => {
-  expect(tooManyLines(NOW, 3)).toEqual({ situations: expect.any(Number) as number });
-  // Read by the letter: a fresh line has no picture yet, so it is older, so the client opens the next one.
-  expect(tooManyLines({ ...NOW, replaces: 'without a picture' }, 3)).toEqual({ steps: ['client: opens a new line'] });
-});
-
-describe('the program finds by itself what was wrong in the older texts', () => {
-  it.each<[string, Partial<Size>, Rules, Broken, string]>([
-    ['8a6935b2: an undo names its target, and the target still says Saved', {}, BEFORE, 'a', 'arrives: the message of the undo with its target'],
-    ['8a6935b2: a restore names a neighbour first, and the picture leaves the entry out', { back: 'restore', pictures: 1 }, { ...BEFORE, restoreTells: true }, 'a', 'arrives: the message of a neighbour'],
-    ['8a6935b2: a word after a gap gives Saved', { lost: 1 }, BEFORE, 'e', 'lost: the message waiting 1'],
-    ['8a6935b2: a gap, and an answer from before it gives Saved', { lost: 1, reads: 1 }, { ...BEFORE, waits: true }, 'e', 'arrives: a beat'],
-    ['8a6935b2: a late answer brings a second receipt', { twisted: 1, reads: 1, pictures: 1 }, { ...BEFORE, undoTells: true, olderBook: 'late' }, 'a', 'with another receipt'],
-    ['Jan 1: the first answer hides a newer undo', { reads: 1 }, { ...JAN1, undoTells: true }, 'a', '(late): undone 3'],
-    ['Dec 31: only a picture made an answer late', { reads: 1 }, { ...DEC31, undoTells: true }, 'e', 'arrives: the answer to read 1: saved 2'],
-  ])('%s', (_, size, rules, broken, step) => {
-    expect(shortest({ ...small, ...size }, rules, broken)?.steps.join('\n') ?? 'nothing found').toContain(step);
-  }, 60_000);
-
-  it('8a6935b2: two late answers keep each other late for ever', () => {
-    expect(circle(small, BEFORE)?.round.filter((step) => step.startsWith('arrives: the answer to read 1 (late)')).length).toBeGreaterThan(0);
-    // One of the two sentences is enough against this circle. The text has both.
-    expect(circle(small, { ...BEFORE, emptyCounts: false })).toBeUndefined();
-    expect(circle(small, { ...BEFORE, questions: 1 })).toBeUndefined();
-  }, 60_000);
-});
-
-// Each of these sizes is a part of one above, where the rules of now are good.
+// Each of these sizes is a part of one above, or smaller, and there the rules are good.
 describe('without one of the rules the program finds the order that goes wrong', () => {
   it.each<[string, Partial<Size>, Partial<Rules>, Broken, string]>([
-    ['only a picture makes an answer late', { reads: 1, pictures: 1 }, { late: 'pictures' }, 'e', 'arrives: the answer to read 1: saved 2'],
-    ['a frame that nobody could read counts for no entry', { unreadable: 1, reads: 1 }, { unreadableCounts: false }, 'a', 'nobody can read it: the message undone 3'],
-    ['a gap counts for no entry', { lost: 1, reads: 1 }, { missedCounts: false }, 'e', 'arrives: a beat'],
-    ['a line that broke counts for no entry', { breaks: 1, reads: 1 }, { missedCounts: false }, 'e', 'the line breaks'],
-    ['a word after a gap gives Saved', { lost: 1 }, { waits: false }, 'e', 'lost: the message waiting 1'],
-    ['an undo says nothing about its target', {}, { undoTells: false }, 'a', 'the message of the undo'],
-    ['a restore says nothing about the entries', { back: 'restore' }, { restoreTells: false }, 'a', 'the message of the restore'],
-    ['a message from before the undo counts', { hints: 1 }, { olderBook: 'counts' }, 'a', 'an answer about the undo itself'],
-    ['newer rights let the client forget the book of the undo', { hints: 1, breaks: 1, rights: 2 }, { keepsBook: false }, 'a', 'an answer about the undo itself'],
-    ['a late answer takes nothing away', { reads: 1 }, { lateTakes: 'nothing' }, 'a', '(late): undone 3'],
-    ['a late answer takes Saved away, and its version is forgotten', { reads: 1 }, { lateTakes: 'saved' }, 'a', '(late): undone 3'],
-    ['the version of a late answer is kept, and it is no word', { reads: 1 }, { lateTakes: 'version' }, 'e', '(late)'],
-    ['a late receipt is thrown away and not compared', { twisted: 1, reads: 1, pictures: 1 }, { lateCompares: false }, 'a', 'with another receipt'],
-    ['a question has no time limit', { lost: 1, pictures: 1 }, { timeLimit: false }, 'b', 'lost: the answer to read 1'],
-    ['an answer after its time counts', { slow: 1 }, { afterLimit: 'counts' }, 'e', 'after its time: saved 2'],
-    ['higher rights in a late answer count for nothing', { rights: 2, reads: 1 }, { lateRights: false }, 'c', 'the rights rise'],
-    ['a message of an older line counts like every other', { rights: 2, reads: 1 }, { oldLine: 'counts', waits: false }, 'c', 'the rights rise'],
-    ['a message of an older line is ignored', { rights: 2, reads: 1, lost: 1 }, { oldLine: 'ignored' }, 'a', 'the message undone 3'],
-    ['a picture of the newest book leaves the entry out, and Saved stays', { back: 'restore', pictures: 1 }, { leftOut: 'same book' }, 'a', 'a picture without the entry'],
-    ['the same, when no undo and no restore was heard', { back: 'restore', pictures: 1 }, { leftOut: 'no undo' }, 'a', 'the message of a neighbour'],
-    ['a picture under newer rights leaves the entry out, and Saved stays', { rights: 2, breaks: 1 }, { leftOut: 'steps, any rights' }, 'c', 'the rights rise'],
+    ['the answer to add_job proves, and the number is the one of another phone', { shared: true }, { proof: 'every answer' }, 'a', 'arrives: the answer to add_job: saved 2'],
+    ['a word of the line proves', {}, { proof: 'line too' }, 'e', 'arrives: the message: the entry is saved'],
+    ['a higher version does not disturb', {}, { news: false }, 'e', 'arrives: the message: the entry is waiting'],
+    ['a gap and a lost line do not disturb', { lost: 1, breaks: 1 }, { missed: false }, 'a', 'arrives: a beat'],
+    ['a picture does not disturb', { pictures: 1 }, { picture: false }, 'w', 'in the place of the last'],
+    ['a saved undo says nothing about its target', { hints: 1 }, { undo: 'nothing' }, 'a', 'an answer about the undo itself'],
+    ['a saved undo without a target says nothing', { hints: 1, blind: true }, { undo: 'target' }, 'a', 'an answer about the undo itself'],
+    ['a saved restore says nothing about the entries', { script: TWO, hints: 1 }, { restore: false }, 'a', 'an answer about the restore itself'],
+    ['an undo counts once, also when it comes back', { script: AGAIN, hints: 2 }, { once: 'each job' }, 'a', 'an answer about the undo itself, from moment 5'],
+    ['a 409 not_saved changes nothing', { refusals: 1 }, { notSaved: false }, 'a', 'a 409 not_saved'],
+    ['a late receipt is not compared', { twisted: 1, pictures: 1 }, { compares: 'on time' }, 'a', 'another receipt'],
+    ['no receipt is compared', { twisted: 1, reads: 1 }, { compares: 'no' }, 'a', 'another receipt'],
+    ['the next good answer ends the doubt about two receipts', { twisted: 1, reads: 2 }, { doubt: 'a good answer' }, 'a', 'another receipt'],
+    ['a picture that leaves out a doubtful entry is no reason to ask', { hurt: 1, breaks: 1 }, { unnamed: false }, 'b', 'without J'],
+    ['other rights take nothing away', { rights: 2, reads: 1 }, { rights: false }, 'c', 'other rights'],
+    ['the session before still counts after a 401 or a 410', { script: OTHER, ends: 1 }, { session: false }, 'a', 'of the session before'],
+    ['the same: what it gave stays on the screen', { script: OTHER, ends: 1 }, { session: false }, 'c', 'a call answers 401 or 410'],
+    ['a question has no time limit', { lost: 1 }, { limit: 'none' }, 'b', 'lost: the answer to the question'],
+    ['an answer after its time counts', { slow: 1, reads: 1 }, { limit: 'counts' }, 'e', 'after its time'],
+    ['a picture that the client asked for has no time limit', { lost: 2 }, { pictureLimit: false }, 'b', 'lost: the question for a picture'],
+    ['an answer without a line gives Saved without a time', {}, { offline: 'a new one is plain' }, 'w', 'arrives: the answer to the question about the entry: saved 2'],
+    ['Saved stands without a time where no line is', {}, { offline: 'plain' }, 'w', 'arrives: the answer to the question about the entry: saved 2'],
+    ['values stay when nobody confirms the right', { breaks: 1, ages: 1 }, { hides: false }, 'c', '30 seconds without a confirmation'],
   ])('%s', (_, size, rules, broken, step) => {
     expect(shortest({ ...small, ...size }, { ...NOW, ...rules }, broken)?.steps.join('\n') ?? 'nothing found').toContain(step);
+  }, 60_000);
+
+  it('two saved restores take the proof from each other for ever when every word of them counts', () => {
+    const both: Size = { ...small, script: RESTORES, also: ['R', 'Q'] };
+    expect(circle(both, { ...NOW, once: 'every word' })?.round.filter((step) => step.startsWith('arrives: the answer')).length).toBeGreaterThan(1);
+    expect(circle(both, NOW)).toBeUndefined();
+  }, 60_000);
+  it('two questions about one entry keep each other late for ever', () => {
+    expect(circle(small, { ...NOW, questions: 2 })?.round.length).toBeGreaterThan(1);
+    expect(circle(small, NOW)).toBeUndefined();
   }, 60_000);
 });

@@ -10,21 +10,21 @@ import { loadWords } from '../../src/words';
 import { device, type Hears } from './device';
 
 /** A file with fewer stories than it had is not a file that we agree with. */
-const STORIES = 115;
-interface Step { do: string; hears?: Hears; seq?: number; headRev?: number; eventNo?: number; rightsVersion?: number; jobs?: unknown[]; job?: unknown; shop?: string; words?: Vals; text?: string; question?: number; seconds?: number; line?: number; hiddenFor?: Partial<Record<string, Role[]>> }
+const STORIES = 168;
+interface Step { do: string; hears?: Hears; seq?: number; headRev?: number; eventNo?: number; rightsVersion?: number; jobs?: unknown[]; job?: unknown; shop?: string; words?: Vals; text?: string; question?: number; seconds?: number; line?: number; entry?: number; hiddenFor?: Partial<Record<string, Role[]>> }
 interface Story {
   name: string; about: string; words: Vals; send: Vals; steps: Step[]; say?: string; counts?: { never: number; unknown: number; refused: number };
-  asks?: boolean; sends?: number; lines?: number; questions?: number; form?: Vals; leftOut?: string; notWithout?: { has: string; why: string };
+  asks?: boolean; sends?: number; lines?: number; questions?: number; atOnce?: number; at?: number; values?: boolean; records?: number; tryAgain?: boolean; form?: Vals; leftOut?: string; notWithout?: { has: string; why: string };
 }
 const stories = file as unknown as Story[];
-const KEYS = ['name', 'about', 'words', 'send', 'steps', 'say', 'counts', 'asks', 'sends', 'lines', 'questions', 'form', 'leftOut', 'notWithout'];
-const STEP_KEYS = ['do', 'hears', 'seq', 'headRev', 'eventNo', 'rightsVersion', 'jobs', 'job', 'shop', 'words', 'text', 'hiddenFor', 'question', 'seconds', 'line'];
+const KEYS = ['name', 'about', 'words', 'send', 'steps', 'say', 'counts', 'asks', 'sends', 'lines', 'questions', 'atOnce', 'at', 'values', 'records', 'tryAgain', 'form', 'leftOut', 'notWithout'];
+const STEP_KEYS = ['do', 'hears', 'seq', 'headRev', 'eventNo', 'rightsVersion', 'jobs', 'job', 'shop', 'words', 'text', 'hiddenFor', 'question', 'seconds', 'line', 'entry'];
 /** What a story can need that not every client has. This page has all of it. */
 const HAS = new Set(['old_shops']);
 /** The states of the page in the words of the file. */
 const SAY: Record<string, string> = {
   waiting_on_phone: 'waiting_here', waiting: 'in_line', typing: 'typing', checking: 'checking', saved: 'saved', refused: 'refused', dropped: 'dropped',
-  unsure: 'unsure', unknown: 'unsure', set_aside: 'set_aside', undone: 'undone', refreshing: 'checking_again',
+  saved_at: 'saved_at', undone_at: 'undone_at', unsure: 'unsure', unknown: 'unsure', set_aside: 'set_aside', undone: 'undone', refreshing: 'checking_again',
 };
 const SAYS = new Set([...Object.values(SAY), 'sent_no_answer']);
 const words = await loadWords('en');
@@ -46,7 +46,7 @@ it('no story is lost, and none says something that this runner does not know', (
     // What is not asked has a reason, and each story asks something.
     if (!story.say || !story.counts) expect(story.leftOut, story.name).toBeTruthy();
     if (story.say) expect(SAYS.has(story.say), story.name).toBe(true);
-    expect([story.say, story.asks, story.sends].some((x) => x !== undefined), story.name).toBe(true);
+    expect([story.say, story.asks, story.sends, story.lines, story.values].some((x) => x !== undefined), story.name).toBe(true);
     if (story.notWithout) expect(HAS.has(story.notWithout.has), `${story.name}: ${story.notWithout.why}`).toBe(true);
   }
 });
@@ -56,9 +56,11 @@ it.each(stories)('$name', async (story) => {
   own.open();
   await own.quiet();
   let id = '';
+  /** The numbers of the second entry and of the next ones. */
+  const more = new Map<string, string>();
   const phone = () => own.tab.phone;
   /** The number of the entry in the place of its name. What does not fit the contract goes to the page all the same. */
-  const real = <T,>(value: T): T => JSON.parse(JSON.stringify(value).replaceAll('id:J', id)) as T;
+  const real = <T,>(value: T): T => JSON.parse(JSON.stringify(value).replace(/id:J\d?/g, (name) => more.get(name) ?? id)) as T;
   const jobOf = (value: unknown) => real(value) as JobInSnapshot;
   const type = async (values: Vals) => { for (const [key, value] of Object.entries(values)) await own.does(() => phone().change(key, value)); };
   const take = () => own.does(() => (phone().ended ? phone().intoNewShop() : phone().changeIt()));
@@ -67,12 +69,21 @@ it.each(stories)('$name', async (story) => {
   async function play(step: Step) {
     switch (step.do) {
       case 'save': {
+        if (step.entry) await own.does(() => phone().another());
         await type(story.words);
         await own.does(() => phone().save());
-        id = phone().entry!.id;
+        if (step.entry) more.set(`id:J${step.entry}`, phone().entry!.id);
+        else id = phone().entry!.id;
         expect(phone().entry!.send).toEqual(story.send);
         return;
       }
+      case 'list': {
+        await own.does(() => phone().another());
+        const rows = own.tab.now.get().mine.map((m) => m.id);
+        for (const entry of [id, ...more.values()]) expect(rows, 'the row can be seen').toContain(entry);
+        return;
+      }
+      case 'undo': return own.undo(id, heard(step));
       case 'send': return own.send(heard(step));
       case 'send_starts': return own.sendStarts();
       case 'send_ends': return own.sendEnds(heard(step));
@@ -88,6 +99,9 @@ it.each(stories)('$name', async (story) => {
         const form: Form = { ...customer, fields: customer.fields.map((f) => ({ ...f, hiddenFor: step.hiddenFor![f.key] ?? f.hiddenFor })) };
         return own.does(() => own.tab.now.set({ form }));
       }
+      case 'here': return own.machine({ t: 'here', seq: step.seq }, false, step.line);
+      case 'find_starts': return own.findStarts();
+      case 'find_ends': return own.findEnds(step.hears!);
       case 'breaks': return own.breaks();
       case 'noise': return own.noise(real(step.text!));
       case 'wait': return own.wait(step.seconds!);
@@ -116,12 +130,22 @@ it.each(stories)('$name', async (story) => {
     expect(say, story.about).toBe(story.say);
     if (phone().entry?.id === id) expect(phone().status?.title).toBe(title);
     // Nothing else on the page knows of a saved entry when the form does not.
-    expect(receiptIds(now.get()).has(id)).toBe(say === 'saved');
+    const has = receiptIds(now.get()).has(id);
+    if (say === 'saved_at') expect(has && story.values === false).toBe(false);
+    else expect(has).toBe(say === 'saved');
   }
   if (story.counts) expect(session.unsent(), story.about).toEqual(story.counts);
   if (story.sends !== undefined) expect(own.sent, story.about).toHaveLength(story.sends);
   if (story.lines !== undefined) expect(own.lines, story.about).toBe(story.lines);
-  if (story.questions !== undefined) expect(own.questions, story.about).toBe(story.questions);
+  if (story.questions !== undefined) expect(own.asked, story.about).toHaveLength(story.questions);
+  if (story.atOnce !== undefined) expect(own.atOnce, story.about).toBe(story.atOnce);
+  // The page does not have these three yet. They are read by the names that it will give them, so they are red and not left out.
+  const has = now.get() as { valuesShown?: boolean };
+  const status = phone().status as { at?: number; shopSilent?: boolean } | undefined;
+  if (story.values !== undefined) expect(has.valuesShown, story.about).toBe(story.values);
+  if (story.records !== undefined) expect(own.found, story.about).toBe(story.records);
+  if (story.at !== undefined) expect(status?.at, story.about).toBe(own.asked[story.at - 1]);
+  if (story.tryAgain !== undefined) expect(!!status?.shopSilent, story.about).toBe(story.tryAgain);
   if (story.form) expect(Object.fromEntries(Object.entries(phone().draft.values).filter(([, value]) => value)), story.about).toEqual(story.form);
   for (const { values } of own.sent) expect(values).toEqual(story.send);
   if (story.asks !== undefined) {

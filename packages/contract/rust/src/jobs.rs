@@ -482,7 +482,10 @@ pub struct JobAnswer {
 impl Checked for JobAnswer {
     fn problems(&self) -> Vec<String> {
         let mut r = Rules::new();
-        r.uuid(&self.shop_id).need(self.rights_version > 0, "rights versions start at 1").also(self.job.problems());
+        r.uuid(&self.shop_id).need(self.rights_version > 0, "rights versions start at 1").also(self.job.problems()).need(
+            self.job.state != JobState::Saved || self.job.receipt.is_some() || self.job.receipt_too_large.is_some(),
+            "saved needs its receipt",
+        );
         if let Some(draft) = &self.draft_id {
             r.uuid(draft);
         }
