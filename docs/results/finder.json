@@ -80,7 +80,7 @@
     "saved": "5 of 5",
     "unseen": "5 of 5",
     "badRecord": "refused: its box did not take letter 1 of 5",
-    "longestGapMs": 113.19,
+    "longestGapMs": 196.98,
     "boxes": {
      "found": 11,
      "withColumn": 11,
@@ -92,7 +92,7 @@
      "unknown": []
     },
     "copies": 121,
-    "seconds": 689,
+    "seconds": 734,
     "asks": "a question",
     "givenByPerson": {
      "keysToTheForm": 1,
@@ -253,6 +253,15 @@
      "run": 17,
      "changed": "a dangerous word counts for the key beside it over a space too, and a file that nobody can read counts for no refusal",
      "commit": "5becf19",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 18,
+     "changed": "A box that changes our letter keeps the proof of its refusal. Only this program ran again on that commit.",
+     "commit": "be6be08",
      "published": true,
      "saved": "5 of 5",
      "unseen": "5 of 5",
@@ -1624,7 +1633,7 @@
     "saved": "5 of 5",
     "unseen": "5 of 5",
     "badRecord": "refused: its box did not take letter 1 of 5",
-    "longestGapMs": 113.19,
+    "longestGapMs": 196.98,
     "boxes": {
      "found": 11,
      "withColumn": 11,
@@ -1636,7 +1645,7 @@
      "unknown": []
     },
     "copies": 121,
-    "seconds": 689,
+    "seconds": 734,
     "asks": "a question",
     "givenByPerson": {
      "keysToTheForm": 1,
@@ -1797,6 +1806,15 @@
      "run": 17,
      "changed": "a dangerous word counts for the key beside it over a space too, and a file that nobody can read counts for no refusal",
      "commit": "5becf19",
+     "published": true,
+     "saved": "5 of 5",
+     "unseen": "5 of 5",
+     "why": null
+    },
+    {
+     "run": 18,
+     "changed": "A box that changes our letter keeps the proof of its refusal. Only this program ran again on that commit.",
+     "commit": "be6be08",
      "published": true,
      "saved": "5 of 5",
      "unseen": "5 of 5",
