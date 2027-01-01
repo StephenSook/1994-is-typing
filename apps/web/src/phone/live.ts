@@ -2,6 +2,7 @@ import { ClientMessage, DoorAnswer, type Door, type JobAnswer, type Key } from '
 import { hear } from './hear';
 import { emptied } from './page';
 import { answer, forget, initial, receive, reconnect, signalAge, type Page } from './store';
+import { waitAfter } from './wait';
 
 /** AWS cuts a socket after 60 silent seconds, and counts each message as somebody being there. */
 const HERE_EVERY = 20000;
@@ -95,7 +96,7 @@ export function live(options: Options) {
   function retry() {
     disconnect();
     update(reconnect(page));
-    if (!closed) schedule(Math.min(30000, 500 * 2 ** failures++));
+    if (!closed) schedule(waitAfter(failures++));
   }
 
   /** false = it did not go out. A dead line starts again by itself. */

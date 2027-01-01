@@ -1,6 +1,7 @@
 import { CloudJob, type JobAnswer } from '@1994/contract';
 import { outboxOf, UNKNOWN } from '../session';
 import { deliverOne, inLine, type Delivery, type FailedJob } from './delivery';
+import { waitAfter } from './wait';
 
 interface Options extends Delivery {
   online?: boolean;
@@ -204,7 +205,7 @@ export async function openOutbox(options: Options) {
 
   function waitAndDrain() {
     if (!online) return;
-    const delay = Math.min(60000, 1000 * 2 ** failures++);
+    const delay = waitAfter(failures++);
     cancel = (options.later ?? later)(delay, () => {
       cancel = undefined;
       return drain().catch(report);

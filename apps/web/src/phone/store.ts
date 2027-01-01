@@ -62,7 +62,9 @@ function touch(before: Proofs, job: JobInSnapshot, page: Page, state: JobInSnaps
   if (!other) return page;
   // What was made from an older book than this one is from before it.
   const next = { ...page, toldRev: NaN, headRev: Math.max(page.headRev, job.receipt?.rev ?? 0) };
-  const jobs = new Map([...page.jobs].map(([id, shown]) => [id, id !== job.id && (other === ALL || id === other) && shown.state === 'saved' ? { ...shown, receipt: undefined } : shown]));
+  // A restore can also bring back what was taken back. Saved without its receipt is "checking again".
+  const over = ({ id, state }: JobInSnapshot) => id !== job.id && (other === ALL ? ENDED.has(state) : id === other && state === 'saved');
+  const jobs = new Map([...page.jobs].map(([id, shown]) => [id, over(shown) ? { ...shown, state: 'saved' as const, receipt: undefined } : shown]));
   return other === ALL ? { ...next, jobs, forAll: page.forAll + 1 } : { ...next, jobs, words: more(page, other) };
 }
 

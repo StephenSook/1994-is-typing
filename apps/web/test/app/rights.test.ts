@@ -664,6 +664,17 @@ it.each([['undo', undoOf(J.id)], ['restore', RESTORE]])('the %s is heard from th
   expect(page.key()).toBe('refreshing');
   page.line.close();
 });
+it('a saved restore can bring back what was taken back, so nobody says Undone before there is a new word', async () => {
+  const page = await open();
+  await page.picture([U5], { head: 8 });
+  expect(page.key()).toBe('undone');
+  await page.hear({ t: 'job', headRev: 9, ...RESTORE } as never);
+  expect(page.key()).toBe('refreshing');
+  page.database.read_job = async () => ({ ...U5, rightsVersion: 1 });
+  await page.line.read(J.id);
+  expect(page.key()).toBe('undone');
+  page.line.close();
+});
 it('a saved restore, and one answer about the entry is enough for Saved', async () => {
   const page = await open();
   await page.picture([J], { head: 8 });

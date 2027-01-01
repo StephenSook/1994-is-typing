@@ -15,6 +15,7 @@ import { parts } from './parts';
 import { shopEnded } from './whichShop';
 import { OVER } from '../phone/says';
 import { laterParts, useLater } from '../phone/view/useLater';
+import { waitAfter } from '../phone/wait';
 
 interface Options {
   store: NowStore; now: Now; form: Form; program: ProgramNamed; words: Said;
@@ -136,7 +137,7 @@ export function usePhone({ store, now, session, line, practise, form, program, w
     let left = false;
     let failures = 0;
     // A question that got no answer is asked again, or the page would say for ever that it is checking.
-    const read = () => void line().then((l) => l.read(lost!)).catch((error: unknown) => { console.warn(error); if (!left) timer = setTimeout(read, Math.min(30000, 1000 * 2 ** failures++)); });
+    const read = () => void line().then((l) => l.read(lost!)).catch((error: unknown) => { console.warn(error); if (!left) timer = setTimeout(read, waitAfter(failures++)); });
     if (lost) read();
     return () => { left = true; clearTimeout(timer); };
   }, [lost, line, epoch]);

@@ -20,6 +20,7 @@ import { stands } from './seen';
 import { steady } from './useClock';
 import { goesByItself, type OpenShop } from './whichShop';
 import { withPage } from './withPage';
+import { waitAfter } from '../phone/wait';
 
 type Clock = Parameters<typeof live>[0]['clock'];
 interface Options {
@@ -309,7 +310,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
       if (over()) return;
       onError(error);
       lost();
-      later(Math.min(30000, 1000 * 2 ** failures++), () => void start());
+      later(waitAfter(failures++), () => void start());
     }
   }
 
