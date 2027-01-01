@@ -34,7 +34,10 @@ class Race:
 def two_claims_one_winner(r):
     r.sql("select t.add(t.a(), t.id(1), 'ONE'); insert into t.now_machine select t.boot((t.a()).id)")
     got = r.at_once([["select t.claim(t.m()) ->> 'attempt'"]] * 6)
-    yield all(ok for ok, _ in got) and sorted(x for _, x in got) == list("123456"), "each call is a new try of the one job", got
+    yield all(x == (True, "1") for x in got), "one runner that asks six times has one try", got
+    # Each time the runner falls over, the next one gets a new try, and only the newest one counts.
+    for n in range(2, 7):
+        r.sql("update t.now_machine set m = t.again(m)\n--\nselect t.claim(t.m())")
     yield r.sql("select count(*) from private.attempts where outcome is null") == "1", "and one of them holds the line"
     got = r.at_once([[f"select t.checking(t.m(), jsonb_build_object('jobId', t.id(1), 'attempt', {n})) ->> 'state'"] for n in range(1, 7)])
     yield [ok for ok, _ in got] == [False] * 5 + [True], "only that one may go on", got
@@ -48,7 +51,7 @@ def two_claims_one_winner(r):
 def many_wait_one_is_active(r):
     r.sql("select t.add(t.a(), t.id(i), 'NAME ' || i) from generate_series(1, 24) i; insert into t.now_machine select t.boot((t.a()).id)")
     step = ("do $$ declare m t.machine := t.m(); c jsonb := t.claim(m); begin if c is not null then "
-            "perform public.give_up(m.shop, m.fence, m.secret, (c ->> 'jobId')::uuid, (c ->> 'attempt')::integer, 'refused', 'no'); end if; end $$")
+            "perform public.give_up(m.shop, m.fence, m.secret, m.runner, (c ->> 'jobId')::uuid, (c ->> 'attempt')::integer, 'refused', 'no'); end if; end $$")
     alone = "select t.claim(t.m()) is not null"
     got = r.at_once([[step] * 6, [alone] * 4, [step] * 6, [alone] * 4, [step] * 6, [step] * 6, [step] * 6])
     yield all(ok for ok, _ in got), "nobody stumbles over anybody", got
