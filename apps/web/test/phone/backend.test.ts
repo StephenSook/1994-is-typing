@@ -23,6 +23,15 @@ it('uses the installed SDK for a real RPC request with a test transport', async 
   expect(await api.openGuestShop()).toEqual(guest);
   expect(transport.mock.calls.some(([url]) => String(url).includes('/rest/rpc/open_guest_shop'))).toBe(true);
 });
+it.each([['a number with a point', (text: string) => text.replace('"stateVersion":4', '"stateVersion":4.0')], ['a forbidden name', (text: string) => text.replace('{', '{"__proto__":{},')]])('an answer of the database with %s is no answer', async (_, spoil) => {
+  const text = JSON.stringify({ ...job, stateVersion: 4 });
+  const transport = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response(text, { headers: { 'Content-Type': 'application/json' } }));
+  const api = backend({ gate: '/gate', session, url: 'https://db.example.org', publishableKey: 'hpk_v1.local' });
+  expect(await api.readJob(add.id)).toMatchObject({ id: add.id, stateVersion: 4 });
+  expect(spoil(text)).not.toBe(text);
+  transport.mockImplementation(async () => new Response(spoil(text), { headers: { 'Content-Type': 'application/json' } }));
+  await expect(api.readJob(add.id)).rejects.toThrow();
+});
 it('opens a guest shop once and uses the returned credential for later calls', async () => {
   const { api, rpc } = setup();
   rpc.mockResolvedValueOnce({ data: guest, error: null });

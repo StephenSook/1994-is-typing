@@ -8,7 +8,9 @@ import { LetGo, type Now } from '../../src/app/now';
 import { customer, sccv } from '../../src/app/programs/sccv';
 import { statusOf } from '../../src/app/usePhone';
 import { screen } from '../../src/draft-assets/recorded';
+import { hear } from '../../src/phone/hear';
 import { agrees, isFor } from '../../src/phone/match';
+import { initial } from '../../src/phone/page';
 import type { Mine } from '../../src/session';
 import { loadWords } from '../../src/words';
 import { goneRow, LATER, phone, table, waitingJob } from './real-line';
@@ -328,4 +330,11 @@ it('M13. Saved says when a hidden part was changed, and when the old program fin
   expect(edit.key()).toBe('saved');
   expect(JSON.stringify(edit.said())).toContain(words.t('partHidden'));
   edit.line.close();
+});
+
+it('a number that is written with a point says nothing: the line is read as the contract says, and by nothing else', () => {
+  const text = JSON.stringify({ shopId: S, fence: 1, seq: 2, headRev: 9, t: 'job', ...U5 });
+  expect(hear(text, initial(S))).toMatchObject({ event: { state: 'undone', stateVersion: 5 } });
+  expect(hear(text.replace('"stateVersion":5', '"stateVersion":5.0'), initial(S))).toEqual({ lost: true });
+  expect(hear(text.replace('{', '{"__proto__":{},'), initial(S))).toEqual({ lost: true });
 });

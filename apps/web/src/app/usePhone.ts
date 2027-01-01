@@ -8,7 +8,7 @@ import { nameOf } from '../words';
 import { readBy, withOrders } from './dates';
 import { checkAll, EMPTY, isEmpty, onlyOwn, ready, type Draft } from './entry';
 import type { Refused } from './preview';
-import { boxNow, elsewhere, inEpoch, jobOf, LetGo, phasesOf, practising, savedBy, settled, told, type Line, type Now, type NowStore } from './now';
+import { boxNow, elsewhere, inEpoch, jobOf, LetGo, phasesOf, practising, savedBy, settled, told, unread, type Line, type Now, type NowStore } from './now';
 import type { ProgramNamed } from './programs';
 import { fieldsFor, readerFor } from './reader';
 import { parts } from './parts';
@@ -128,8 +128,8 @@ export function usePhone({ store, now, session, line, practise, form, program, w
     return () => { left = true; };
   }, [rev, at, key, epoch, line, form, how]);
 
-  const known = !!entry && !!jobOf(now, entry.id);
-  // The machine lists only the last jobs. One that fell out of its list is read from the database.
+  const known = !!entry && !!jobOf(now, entry.id) && !unread(now, entry.id);
+  // The machine lists only the last jobs. One that fell out of its list is read from the database, and so is one of which its word was damaged.
   const lost = entry?.taken && !known && now.shop && now.link !== 'opening' ? entry.id : undefined;
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout>;

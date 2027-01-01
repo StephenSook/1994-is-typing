@@ -143,6 +143,12 @@ export const jobOf = ({ page, mine }: Pick<Now, 'page' | 'mine'>, id: string): J
 /** The newest version that anybody named of this job. 0: nobody did. */
 export const versionOf = ({ page }: Pick<Now, 'page'>, id: string) => page?.book.get(id)?.version ?? 0;
 
+/** The page says "could not tell" only because nobody could read the newest word. The shop can say it again. */
+export function unread({ page, mine }: Pick<Now, 'page' | 'mine'>, id: string): boolean {
+  const proof = page?.book.get(id);
+  return jobOf({ page, mine }, id)?.state === 'unsure' && !proof?.torn && proof?.state !== 'unsure';
+}
+
 type Known = Pick<Now, 'mine' | 'phone' | 'page' | 'form' | 'stored'>;
 /** All that this phone knows itself about a job: the entry behind its number, the form it was written in, and if it was proven before. */
 export const told = ({ mine, phone, form, stored, page }: Known): Phone & { behind: Behind } => ({

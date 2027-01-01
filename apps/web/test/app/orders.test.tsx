@@ -346,7 +346,15 @@ it('18. the same digits in another order of day and month are another day, and g
   expect(sent(all.calls).at(-1)!.job).toMatchObject({ values: { city: 'NATAL', birthday: '03/04/90' } });
 });
 
-it('the search goes when this person may see more or less: no row that was found before, and no answer that was asked for before', async () => {
+/** What tells the page that this person may see more or less: the door, or only a higher number in a picture while the door says the same as before. */
+const told = {
+  'the door': (all: ReturnType<typeof browser>, sees: 'everything' | 'no_screen') => { all.gate.door = door(sees); return 1; },
+  'a higher number': (() => { let rights = 1; return () => ++rights; })(),
+};
+const WAYS = Object.keys(told) as (keyof typeof told)[];
+const under = (rightsVersion: number, picture: Bare) => ({ ...picture, rightsVersion }) as Bare;
+
+it.each(WAYS)('%s: the search goes when this person may see more or less: no row that was found before, and no answer that was asked for before', async (way) => {
   const all = browser();
   all.others.find_records = async () => [ann(1)];
   const page = await all.open();
@@ -354,9 +362,9 @@ it('the search goes when this person may see more or less: no row that was found
   const found = () => page.page.queryAllByRole('button', { name: /SAMPLE, ANN/ }).length;
   await search();
   expect(found()).toBe(1);
-  all.gate.door = door('no_screen');
+  const less = told[way](all, 'no_screen');
   await page.again();
-  await page.hear(table([], 1, 2));
+  await page.hear(under(less, table([], 1, 2)));
   expect(found()).toBe(0);
   // Now the answer is slow, and the change comes first.
   let give!: () => void;
@@ -364,15 +372,15 @@ it('the search goes when this person may see more or less: no row that was found
   await user.keyboard('ann{Enter}');
   if (!give) await search();
   expect(give).toBeTruthy();
-  all.gate.door = door('everything');
+  const more = told[way](all, 'everything');
   await page.again();
-  await page.hear(table([], 1, 3));
+  await page.hear(under(more, table([], 1, 3)));
   await act(async () => give());
   await settle();
   expect(found()).toBe(0);
 });
 
-it('the open record and the open entry are asked for again when this person may see more, also when the book is the same', async () => {
+it.each(WAYS)('%s: the open record and the open entry are asked for again when this person may see more, also when the book is the same', async (way) => {
   const all = browser();
   const asked = vi.fn(async () => [ann(1)]);
   all.others.find_records = asked;
@@ -381,22 +389,62 @@ it('the open record and the open entry are asked for again when this person may 
   await find(record);
   await settle();
   const before = asked.mock.calls.length;
-  all.gate.door = door('everything');
+  const more = told[way](all, 'everything');
   asked.mockResolvedValue([ann(1, { id_card: '1112223334' })]);
   await record.again();
-  await record.hear(table([], 1, 2));
+  await record.hear(under(more, table([], 1, 2)));
   await waitFor(() => expect(asked.mock.calls.length).toBeGreaterThan(before));
   await waitFor(() => expect(record.box('Address')).toHold('1 WAY'));
 
   const one = browser();
   one.gate.door = door('no_screen');
   const entry = await proven(one);
-  const read = vi.fn(async () => ({ ...saved(), shopId: one.opened[0] }));
+  let now = 1;
+  const read = vi.fn(async () => ({ ...saved(), shopId: one.opened[0], rightsVersion: now }));
   one.database.read_job = read as never;
-  one.gate.door = door('everything');
+  now = told[way](one, 'everything');
   await entry.again();
   // The machine lists only the last jobs, and this one is not among them. The book is the same.
-  await entry.hear(table([], 8, 20));
+  await entry.hear(under(now, table([], 8, 20)));
   await waitFor(() => expect(read).toHaveBeenCalled());
   await waitFor(() => expect(entry.answer()).toBe('saved'));
+});
+
+it('the open entry is asked for when the machine sent a word about it that nobody could read', async () => {
+  const all = browser();
+  const page = await proven(all);
+  expect(page.answer()).toBe('saved');
+  const read = vi.fn(async () => ({ ...saved(), shopId: all.opened[0] }));
+  all.database.read_job = read as never;
+  // The receipt of another entry under this number. The same book, and no newer picture comes.
+  await page.hear(table([saved(4, { receipt: { ...whole, jobId: crypto.randomUUID() } })], 8, 20));
+  await waitFor(() => expect(read).toHaveBeenCalledTimes(1));
+  await waitFor(() => expect(page.answer()).toBe('saved'));
+});
+
+it.each([['one record', { key: '923', rowVersion: 2 }], ['the whole form', {}]])('the machine says that %s is too large to be told: what stands here of it goes, and its own words stay', async (_, which) => {
+  const all = browser();
+  const asked = vi.fn(async () => [ann(1)]);
+  all.others.find_records = asked;
+  const page = await all.open();
+  await find(page);
+  await settle();
+  await page.type('City', 'Natal');
+  expect(page.box('Address')).toHold('1 WAY');
+  asked.mockRejectedValue(Object.assign(Error(), { code: 'P0001', details: 'answer_too_large' }));
+  await page.hear({ t: 'record', op: 'too_large', rev: 9, formId: 'customer', ...which } as never);
+  await settle();
+  expect(page.box('Address')).not.toHold('1 WAY');
+  expect(page.box('City')).toHold('Natal');
+  expect(page.page.getByText('This record is too large to show here.')).toBeTruthy();
+});
+
+it('a record that is found again after that is shown', async () => {
+  const all = browser();
+  all.others.find_records = async () => [ann(1)];
+  const page = await all.open();
+  await page.hear({ t: 'record', op: 'too_large', rev: 9, formId: 'customer' } as never);
+  await find(page);
+  await settle();
+  expect(page.box('Address')).toHold('1 WAY');
 });
