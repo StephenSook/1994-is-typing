@@ -501,14 +501,14 @@ import Testing
     say("the shop forgets a number")
     if form.shown != id { await form.show(id) }
     forgot = id
-    await form.ask()
+    await taps { await $0.ask() }
     await rest()
     guard !fuse.dead, forgot == nil else { forgot = nil; return }
     saw("a forgotten number")
     if forgotten != nil, station.said(id).status.name == .saved { fail("C saved, and the shop does not know the number") }
     if station.isSurelyOver(id) { fail("C it says no about an entry that was saved") }
     // The same question again, and now the shop knows it.
-    await form.ask()
+    await taps { await $0.ask() }
     await rest()
   }
   /// Now and then the phone dies in the middle of a step.
@@ -641,6 +641,18 @@ import Testing
     }
     snapshot(shop.shot)
   }
+  /// A tap that waits for the shop. An answer that nobody can use makes the phone ask again after a moment, so the time goes on meanwhile.
+  private func taps(_ work: @escaping @MainActor (FormModel) async -> Void) async {
+    let form = form!
+    var done = false
+    Task {
+      await work(form)
+      done = true
+    }
+    await rest()
+    for _ in 0..<30 where !done && !fuse.dead { await time(picture: false) }
+    if !done, !fuse.dead { fail("a tap never ended") }
+  }
   /// Everything that waits for a moment has its moment.
   private func time(picture: Bool = true) async {
     let due = timers.all.filter { !$0.cancelled && $0.seconds <= 60 }
@@ -767,7 +779,7 @@ import Testing
       words[name] = .some(form.wordsShop)
       await saveWritten(name, edit)
     } else if status == .unsure || status == .set_aside {
-      await form.ask()
+      await taps { await $0.ask() }
       if dice.chance(90), !fuse.dead {
         await form.note(.missing)
         let new = Wish(name: entry.send["name"] ?? "", shop: entry.kind == .edit ? entry.shopId : station.shop?.shopId, kind: entry.kind, over: nil)
@@ -778,19 +790,23 @@ import Testing
           if dice.chance(40) {
             // The second tap comes while the shop is still asked about the first.
             saw("two taps on try again")
-            async let one: Void = form.tryAgain()
-            async let other: Void = form.tryAgain()
-            _ = await (one, other)
-          } else { await form.tryAgain() }
+            await taps { form in
+              async let one: Void = form.tryAgain()
+              async let other: Void = form.tryAgain()
+              _ = await (one, other)
+            }
+          } else { await taps { await $0.tryAgain() } }
           if station.mine.count(where: { !known.contains($0.id) }) > 1 { fail("C two taps on Try again are two entries") }
         }
         if form.mayDouble, !fuse.dead {
           saw("asked before a second one")
           warned[new.name, default: 0] += 1
           let known = Set(station.mine.map(\.id)), shown = form.shown!
-          async let one: Void = form.typeTwice(shown)
-          async let other: Void = form.typeTwice(shown)
-          _ = await (one, other)
+          await taps { form in
+            async let one: Void = form.typeTwice(shown)
+            async let other: Void = form.typeTwice(shown)
+            _ = await (one, other)
+          }
           if station.mine.count(where: { !known.contains($0.id) }) > 1 { fail("C two taps on the yes are two entries") }
         }
         if fuse.dead { return }
