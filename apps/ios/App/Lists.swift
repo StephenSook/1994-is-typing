@@ -34,7 +34,7 @@ struct FindView: View {
     .listStyle(.plain)
     .overlay {
       // Without a word of the shop in the last half minute nobody may see what was found.
-      if !station.mayShow, search.rows != nil || search.trouble != nil { ContentUnavailableView(Words.lostLine, systemImage: "wifi.slash") }
+      if !station.mayShow, search.rows != nil || search.trouble != nil { ContentUnavailableView(Words.hidden(station), systemImage: station.saysNo ? "eye.slash" : "wifi.slash") }
       else if search.rows?.isEmpty == true, search.trouble == nil { ContentUnavailableView(Words.findNone, systemImage: "magnifyingglass") }
       else if search.rows == nil, search.trouble == nil { ContentUnavailableView(Words.findLabel, systemImage: "magnifyingglass") }
     }
@@ -99,7 +99,7 @@ struct SettingsView: View {
           if let shop = station.shop {
             LabeledContent(station.joined ? Words.shopJoined : Words.yourShop) { Text(verbatim: station.joinedMark ?? form.program.called) }
             if let ends = moment(shop.endsAt) { LabeledContent(Words.endsAt, value: ends.told()) }
-          } else { Text(Words.why(station.link) ?? Words.openShopHint).foregroundStyle(Paint.muted) }
+          } else { Text(Words.why(station) ?? Words.openShopHint).foregroundStyle(Paint.muted) }
           if station.link != .off { Button(Words.join, action: join).accessibilityIdentifier("join") }
         }
         Section {

@@ -176,7 +176,7 @@ struct FootNote: View {
         Button(Words.openShop) { Task { await form.openShop() } }.buttonStyle(QuietButton())
       }
     }
-    else if let why = Words.why(station.link) { line(why, nil, station.link == .off || station.link == .lost ? Paint.muted : Paint.warn) }
+    else if let why = Words.why(station) { line(why, nil, station.link == .off || station.link == .lost ? Paint.muted : Paint.warn) }
     else if station.link == .opening || station.screen == nil && station.sees, let since = station.askedAt {
       TimelineView(.periodic(from: since, by: 1)) { time in
         let seconds = Int(time.date.timeIntervalSince(since))

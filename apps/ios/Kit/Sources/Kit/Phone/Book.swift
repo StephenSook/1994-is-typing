@@ -169,8 +169,14 @@ public struct Book: Sendable, Equatable {
       all[id]!.plain = false
     }
   }
-  /// The network is gone. What is proven is true still, and has its time from now on.
-  public mutating func offline() { for id in all.keys { all[id]!.plain = false } }
+  /// The network is gone. What is proven is true still, and has its time from now on. The shop can go on meanwhile, so an answer to a
+  /// question from before does not bring plain Saved back.
+  public mutating func offline() {
+    for id in all.keys {
+      lateNow(id)
+      all[id]!.plain = false
+    }
+  }
   /// Each message of a line that brought its picture confirms the right (rule 13).
   public mutating func speaks(_ now: TimeInterval) { if line == .open { right.confirm(lineBegan, at: now) } }
 

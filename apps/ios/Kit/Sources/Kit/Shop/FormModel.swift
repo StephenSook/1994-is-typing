@@ -80,6 +80,7 @@ import Observation
     station.onLetGo.append { [weak self] in self?.letGo() }
     station.onShow.append { [weak self] in
       guard let self, self.bare, !self.readRefused else { return }
+      self.readFails = 0
       Task { await self.readAgain() }
     }
   }
@@ -95,6 +96,23 @@ import Observation
   /// The shop said no to the last reading that went out by itself. The next one is the person's own, with Save, so that no reading repeats
   /// because of its own no.
   @ObservationIgnored private var readRefused = false
+  /// How often in a row nobody answered that reading, and the next one that waits.
+  @ObservationIgnored private var readFails = 0
+  @ObservationIgnored private var nextRead: (() -> Void)?
+  /// Nobody answered, which says nothing about the record. So it is asked for again, a little later each time.
+  private func readLater(_ error: any Error) {
+    guard !(error is Misuse), (error as? ServerError).map({ Outcome.isNoAnswer($0.status) }) ?? true else { return }
+    readFails += 1
+    readAfter(max((error as? ServerError)?.after ?? 0, Times.wait(after: readFails)))
+  }
+  private func readAfter(_ seconds: TimeInterval) {
+    nextRead?()
+    nextRead = station.clock.later(seconds) { [weak self] in
+      // Without the right to see nobody asks. When it is there again the reading begins by itself.
+      guard let self, self.bare, self.station.mayShow else { return }
+      if self.station.mayAsk { await self.readAgain() } else { self.readAfter(seconds) }
+    }
+  }
   /// Reads the record that is open here again, with what the person typed on top. It stays the version that they opened, so the shop can
   /// still tell when somebody else changed it. When nobody can be asked, the form says so and stays as it is.
   private func readAgain(tapped: Bool = false) async {
@@ -104,6 +122,7 @@ import Observation
       var now: RecordRow
       do { now = try await self.station.again(self.form.id, .init(row)) } catch {
         if !tapped, self.row == row, (error as? ServerError)?.isNo == true { self.readRefused = true }
+        if self.row == row { self.readLater(error) }
         throw error
       }
       guard self.row == row else { return }

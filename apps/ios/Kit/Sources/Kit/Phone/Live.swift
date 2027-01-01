@@ -92,7 +92,7 @@ enum LineWord: Sendable, Equatable {
     current.onMessage = { [weak self, unowned current] text in
       guard let self, self.socket === current else { return }
       // A sleeping phone may receive buffered messages before the renewal timer runs.
-      if self.clock.now() >= endsAt { return self.retry() }
+      if self.clock.now() >= endsAt || self.isSilent { return self.retry() }
       self.heard(text, from: current)
     }
     current.onClose = { [weak self, unowned current] in
@@ -106,12 +106,32 @@ enum LineWord: Sendable, Equatable {
     }
   }
 
+  /// Nothing came for so long that this line counts as gone, also when the timer that looks for that slept with the phone.
+  private var isSilent: Bool { socket != nil && cancelConnect == nil && clock.steady() - heardAt >= Times.lostAfter }
+  /// The phone wakes up. A line that was silent for too long is gone before anything is drawn, and the next one opens as soon as somebody looks.
+  func wakes() {
+    guard !closed else { return }
+    if isSilent {
+      disconnect()
+      update(page.reconnected())
+      resting = true
+    } else if slept, page.seq > 0 { old() }
+  }
+  /// Nobody looked for longer than a moment.
+  private var slept: Bool { away.map { clock.steady() - $0 > Self.shortLook } ?? false }
+  /// Nothing old is shown as the present until the machine has told it all again.
+  private func old() {
+    var old = page
+    old.needSnapshot = true
+    update(old)
+  }
+
   /// Is the app on the screen? A hidden app says nothing and does not come back by itself, so the machine may sleep.
   public func look(_ now: Bool) async {
     seen = now
     if closed { return }
     guard now else { return away = away ?? clock.steady() }
-    let slept = away.map { clock.steady() - $0 > Self.shortLook } ?? false
+    let slept = slept
     away = nil
     if resting {
       failures = 0
@@ -119,10 +139,7 @@ enum LineWord: Sendable, Equatable {
     } else if page.seq > 0, send(.here) {
       sayHere()
       guard slept else { return }
-      // Nothing old is shown as the present until the machine has told it all again.
-      var old = page
-      old.needSnapshot = true
-      update(old)
+      old()
       askSnapshot()
     }
   }

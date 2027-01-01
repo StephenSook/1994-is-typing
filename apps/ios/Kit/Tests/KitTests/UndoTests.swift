@@ -326,12 +326,17 @@ import Testing
     #expect(one.form.trouble == .undoSlow)
   }
   /// The app slept, and another phone took the entry back meanwhile. The socket still looks well.
-  @Test func after_a_sleep_saved_has_its_time_and_no_undo_is_offered_before_the_new_picture() async throws {
+  @Test(arguments: [20.0, 60]) func after_a_sleep_saved_has_its_time_and_no_undo_is_offered_before_the_new_picture(_ seconds: TimeInterval) async throws {
     let one = try await Taking(), station = one.world.station!, socket = one.world.sockets.last!
     await station.look(false)
-    one.world.timers.now += 60
+    one.world.timers.now += seconds
+    station.wakes()
+    #expect(station.said(one.id).known != nil && !one.form.mayUndo, "before anything that waits")
     await station.look(true)
-    #expect(station.said(one.id).status.name == .saved && station.said(one.id).known != nil && !one.form.mayUndo && socket.sent.last == LiveTests.ask)
+    #expect(station.said(one.id).status.name == .saved && station.said(one.id).known != nil && !one.form.mayUndo)
+    // A line that was silent for 25 seconds is given up, and a younger one tells it all again.
+    #expect(seconds < 25 ? socket.sent.last == LiveTests.ask : socket.closed > 0)
+    await until { one.world.sockets.count == (seconds < 25 ? 1 : 2) }
     await one.form.askUndo()
     #expect(one.questions.isEmpty && !one.form.preparing)
     var gone = one.world.saved(one.id)

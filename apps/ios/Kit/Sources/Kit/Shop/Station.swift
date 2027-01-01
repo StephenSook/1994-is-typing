@@ -79,7 +79,7 @@ public struct Found: Sendable, Equatable, Identifiable {
   @ObservationIgnored public let storage: Storage
   @ObservationIgnored public let backend: Backend?
   @ObservationIgnored private let keeper: any ShopKeeping
-  @ObservationIgnored private let clock: Clock
+  @ObservationIgnored let clock: Clock
   @ObservationIgnored private let connect: (Door) -> any LiveSocket
   @ObservationIgnored private let device: Device
   @ObservationIgnored private var live: Live?
@@ -150,6 +150,11 @@ public struct Found: Sendable, Equatable, Identifiable {
   public init(storage: Storage, backend: Backend?, keeper: any ShopKeeping, device: Device, clock: Clock = .real, connect: @escaping (Door) -> any LiveSocket = { WebSocket($0) }) {
     (self.storage, self.backend, self.keeper, self.device, self.clock, self.connect) = (storage, backend, keeper, device, clock, connect)
     link = backend == nil ? .off : .resting
+    // Only the wakes of the session of now come here. A 401 or a 410 says the same there as everywhere.
+    backend?.onWakeError = { [weak self] error in
+      guard let self, let status = (error as? ServerError)?.status, Outcome.shopOver.contains(status) else { return }
+      end(status)
+    }
   }
 
   // MARK: The right to see
@@ -163,7 +168,7 @@ public struct Found: Sendable, Equatable, Identifiable {
     if left > 0 {
       hides = clock.later(left) { [weak self] in self?.lookAtRight() }
       guard !mayShow else { return }
-      mayShow = true
+      (mayShow, saysNo) = (true, false)
       for run in onShow { run() }
     } else if mayShow { hide() }
   }
@@ -177,6 +182,8 @@ public struct Found: Sendable, Equatable, Identifiable {
     for i in mine.indices { mine[i].letGo() }
     for run in onLetGo { run() }
   }
+  /// The last word about the right to see was a no, so the line is not lost. The shop says that this person may not see it.
+  public private(set) var saysNo = false
   /// The old screen, while it may be shown.
   public var screen: ScreenState? { mayShow ? page?.screen : nil }
   /// The receipt of an entry, while it may be shown.
@@ -196,6 +203,7 @@ public struct Found: Sendable, Equatable, Identifiable {
     book.refused()
     stopUndo()
     hide()
+    saysNo = true
     live?.giveUp()
   }
 
@@ -384,7 +392,7 @@ public struct Found: Sendable, Equatable, Identifiable {
         // A slow failure from before the end does not open the shop again.
         let status = (error as? ServerError)?.status ?? 0
         if Outcome.shopOver.contains(status) { end(status) } else if link != .ended {
-          if Outcome.isNo(status) { refused() }
+          if Outcome.isNo(status) { refused() } else { saysNo = false }
           link = .lost
         }
       }
@@ -493,7 +501,7 @@ public struct Found: Sendable, Equatable, Identifiable {
     // The numbers go on, so nothing that began for the person before confirms anything for the next one.
     session += 1
     book = Book(shopId: "", after: book.order)
-    (mayShow, records, shopIsOver) = (false, [:], false)
+    (mayShow, saysNo, records, shopIsOver) = (false, false, [:], false)
     hides?()
     looks?()
     phone = PhoneState(offline: phone.offline)
@@ -1144,10 +1152,17 @@ public struct Found: Sendable, Equatable, Identifiable {
   /// Is there something that goes out without the person, when there is a way to the server?
   public var sendsLater: Bool { outbox != nil && unanswered > 0 && link != .ended }
 
+  /// Without a network and with the app away nobody asks.
+  var mayAsk: Bool { seen && !phone.offline }
+  /// The phone was unlocked, or the app is back. Nothing old may be on the first picture that the app draws, so this waits for nobody.
+  public func wakes() {
+    live?.wakes()
+    lookAtRight()
+  }
   /// Is the app on the screen?
   public func look(_ now: Bool) async {
     seen = now
-    if now { lookAtRight() }
+    if now { wakes() }
     rest()
     // First the book of now, and only then the question what would go from it.
     if !now { undoing?.look(false) }

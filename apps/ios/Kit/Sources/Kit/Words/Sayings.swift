@@ -15,7 +15,7 @@ extension Words {
 
   /// One state alone, for a list or for the lock screen.
   /// What was known about an entry, for a list. An undo that was saved has taken something back.
-  public static func title(_ known: Said.Known, _ program: Program) -> String { known.state == .saved && known.kind == .undo ? undone : title(known.state, program) }
+  public static func title(_ known: Said.Known, _ program: Program) -> String { known.state == .saved && known.kind == .undo ? undone : known.state == .saved && known.kind == .restore ? restore : title(known.state, program) }
   public static func title(_ state: JobState, _ program: Program) -> String {
     switch state {
     case .waiting: waiting
@@ -41,6 +41,7 @@ extension Words {
     switch status.name {
     // "Saved" over an entry that was just taken back reads as the opposite.
     case .saved where status.line?.kind == .undo || said.known?.kind == .undo: return Saying(undone)
+    case .saved where status.line?.kind == .restore || said.known?.kind == .restore: return Saying(restore)
     case .saved: return Saying(saved, status.line.map(savedLine))
     case .waiting_on_phone: return Saying(waiting_on_phone(count: status.waiting), said.why.flatMap(why) ?? (status.offline ? sendLater : nil))
     case .waiting: return Saying(waiting, status.position == 1 ? next : status.position.map { queue(count: $0 - 1) })
@@ -70,8 +71,11 @@ extension Words {
     }
   }
 
-  /// Why the line itself does not go on.
-  public static func why(_ link: Station.Link) -> String? {
+  /// Why the line itself does not go on. After a no of the shop the line is not lost, and nobody reads that it is.
+  @MainActor public static func why(_ station: Station) -> String? { station.link == .lost ? hidden(station) : why(station.link) }
+  /// Why the shop's values do not stand there.
+  @MainActor public static func hidden(_ station: Station) -> String { station.saysNo && !station.phone.offline ? noDetails : lostLine }
+  static func why(_ link: Station.Link) -> String? {
     switch link {
     case .off: notConnected
     case .busy: full

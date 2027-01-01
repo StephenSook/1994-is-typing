@@ -14,6 +14,8 @@ import SwiftUI
       } else { Color.clear.background(Paint.sheet) }
     }
     .onChange(of: phase) { _, now in
+      // First what is old goes, and then the cover.
+      if now == .active { start.shop?.station.wakes() }
       cover.show(now != .active)
       switch now {
       case .active:

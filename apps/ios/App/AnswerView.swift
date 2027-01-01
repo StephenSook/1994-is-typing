@@ -46,7 +46,7 @@ struct AnswerView: View {
         // Nobody can be asked now. So this is what was known, with its time. The line to the old computer speaks for itself.
         if let known = said.known, [.saved, .undone].contains(said.status.name) {
           Text(known.at.told()).font(.subheadline).foregroundStyle(Paint.text)
-          Text(station.phone.offline ? Words.offline : Words.why(station.link) ?? Words.refreshing).font(.subheadline).foregroundStyle(Paint.muted).accessibilityIdentifier("line")
+          Text(station.phone.offline ? Words.offline : Words.why(station) ?? Words.refreshing).font(.subheadline).foregroundStyle(Paint.muted).accessibilityIdentifier("line")
         } else if station.phone.offline, [.saved, .undone].contains(said.status.name) {
           Text(Words.offline).font(.subheadline).foregroundStyle(Paint.muted).accessibilityIdentifier("line")
         } else if let known = said.known {

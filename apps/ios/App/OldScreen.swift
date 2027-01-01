@@ -87,7 +87,7 @@ struct OldScreenView: View {
           .gesture(MagnifyGesture().onEnded { large = $0.magnification > 1 })
           .accessibilityElement(children: .ignore)
           .accessibilityLabel(Words.windowProgram).accessibilityValue(text(screen)).accessibilityIdentifier("whole-screen")
-        } else if !station.mayShow { Text(Words.lostLine).foregroundStyle(.white).frame(width: place.size.width, height: place.size.height) }
+        } else if !station.mayShow { Text(Words.hidden(station)).foregroundStyle(.white).frame(width: place.size.width, height: place.size.height) }
       }
       // On its side the phone has room left and right for the two buttons, so the screen takes the whole height.
       .ignoresSafeArea(.container, edges: height == .compact ? .vertical : [])
