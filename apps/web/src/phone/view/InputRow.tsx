@@ -37,6 +37,7 @@ export function InputRow({ field, form, value, checked, problem, old, order, las
   const other = checked && !first && value && checked.shown !== value && checked.shown !== value.toUpperCase() ? checked.shown : undefined;
   const says = { 'aria-invalid': problem ? true : undefined, 'aria-describedby': problem || other || field.hint ? more : undefined } as const;
 
+  // No `required` of the browser: it calls an empty box wrong before anybody typed, and a screen reader says so. Our own check speaks after Save.
   let control: ReactNode;
   if (box.choices && box.choices.length <= 3) {
     control = (
@@ -55,7 +56,7 @@ export function InputRow({ field, form, value, checked, problem, old, order, las
     );
   } else if (box.choices) {
     control = (
-      <select id={id} name={key} className="row-value" value={value} required={box.required} {...says} onChange={(e) => onChange(e.target.value)}>
+      <select id={id} name={key} className="row-value" value={value} aria-required={box.required} {...says} onChange={(e) => onChange(e.target.value)}>
         <option value="">{t('empty')}</option>
         {box.choices.map((choice) => <option key={choice}>{choice}</option>)}
       </select>
@@ -64,7 +65,7 @@ export function InputRow({ field, form, value, checked, problem, old, order, las
     control = (
       <input
         id={id} name={key} className="row-value" value={value} {...input} {...says} autoComplete="off" spellCheck={false} autoCapitalize="words" enterKeyHint={last ? 'done' : 'next'}
-        inputMode={keysFor(field)} required={box.required} placeholder={kind === 'date' ? sampleDate(order) : undefined}
+        inputMode={keysFor(field)} aria-required={box.required} placeholder={kind === 'date' ? sampleDate(order) : undefined}
         onChange={(e) => onChange(kind === 'date' ? dateTyped(value, latinDigits(e.target.value), order) : latinDigits(e.target.value))}
       />
     );
