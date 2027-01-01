@@ -1,6 +1,8 @@
 //! Words that old programs use for the keys and questions that we must not touch, in six languages.
 //! `crates/finder` has a longer list for learning a map. Here a map exists, so only the dangerous words are needed.
 
+use std::ops::Range;
+
 /// Delete, purge, close: a word that begins like this.
 const DANGER: &[&str] = &[
     // delete
@@ -72,9 +74,26 @@ pub fn about_printing(text: &str) -> bool {
     begins(text, PRINTER, &[])
 }
 
-/// The words are there, however many spaces the program leaves between them.
+/// Where the words stand in a line, however many spaces the program leaves between them.
+pub fn locate(line: &[char], cue: &str) -> Option<Range<usize>> {
+    let cue: Vec<char> = squeezed(cue).chars().collect();
+    (0..line.len()).filter(|&from| line[from] != ' ').find_map(|from| {
+        let mut at = from;
+        for &c in &cue {
+            if line.get(at) != Some(&c) {
+                return None;
+            }
+            at += 1;
+            while c == ' ' && line.get(at) == Some(&' ') {
+                at += 1;
+            }
+        }
+        Some(from..at)
+    })
+}
+
 pub fn mentions(line: &str, cue: &str) -> bool {
-    line.contains(cue) || squeezed(line).contains(&squeezed(cue))
+    locate(&line.chars().collect::<Vec<_>>(), cue).is_some()
 }
 
 pub fn squeezed(line: &str) -> String {

@@ -1,4 +1,5 @@
 //! The memory that `step` does not have: the last look, the empty form, and the screen on which the last key was pressed.
+use crate::page::Memory;
 use crate::plan::{Plan, is_clock};
 use crate::walk::{self, DONE, PATIENCE, decide};
 use crate::{Action, BEGIN};
@@ -17,8 +18,7 @@ pub struct Driver {
     plan: Plan,
     phase: Phase,
     end: Option<Action>,
-    /// The empty form as it stood when it opened. Every later screen of the form is compared with it.
-    form: Option<Screen>,
+    memory: Memory,
     /// The last two looks since the last key.
     looks: Vec<Screen>,
     /// The screen on which the last key was pressed. The same screen never gets a second key.
@@ -38,7 +38,7 @@ impl Driver {
             plan: Plan::new(map, job, row_key)?,
             phase: BEGIN,
             end: None,
-            form: None,
+            memory: Memory::default(),
             looks: Vec::with_capacity(2),
             pressed: None,
             clock: 0,
@@ -78,10 +78,13 @@ impl Driver {
     }
 
     fn decide(&mut self, screen: &Screen) -> Action {
-        let (action, then) = decide(&self.plan, self.form.as_ref(), screen, self.phase);
+        if let Some(read) = walk::read_right(&self.plan, &self.memory, screen, self.phase) {
+            self.memory.good = Some((screen.clone(), read));
+        }
+        let (action, then) = decide(&self.plan, &self.memory, screen, self.phase);
         // The form was accepted in this very look.
-        if then.step == Step::Fill && self.form.is_none() {
-            self.form = Some(screen.clone());
+        if then.step == Step::Fill && self.memory.form.is_none() {
+            (self.memory.form, self.memory.good) = (Some(screen.clone()), Some((screen.clone(), 0)));
         }
         self.phase = then;
         // The next look at the same screen counts only after another rest.
@@ -92,7 +95,7 @@ impl Driver {
                 self.looks.clear();
             }
             Action::Reopen => {
-                (self.form, self.pressed) = (None, None);
+                (self.memory, self.pressed) = (Memory::default(), None);
                 self.looks.clear();
             }
             Action::Wait | Action::StartChecking | Action::CheckFiles => {}
@@ -104,7 +107,7 @@ impl Driver {
     /// The last key changed nothing. It is never pressed again: the program can still take it.
     fn nothing_happened(&mut self, screen: &Screen) -> Action {
         let last = Phase { tries: PATIENCE, ..self.phase };
-        let end = match decide(&self.plan, self.form.as_ref(), screen, last).0 {
+        let end = match decide(&self.plan, &self.memory, screen, last).0 {
             Action::Key(_) | Action::Wait => Action::Unsure("the old program did not react to the last key".into()),
             end => end,
         };

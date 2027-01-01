@@ -1,5 +1,5 @@
 //! One look, one answer. This file holds the order of the steps and every rule for a key.
-use crate::page::{Page, Question, Trouble};
+use crate::page::{Memory, Page, Question, Trouble};
 use crate::plan::Plan;
 use crate::{Action, words};
 use contract::{Key, KeyStep, NamedKey, Phase, Step};
@@ -65,9 +65,23 @@ fn not_a_refusal(end: Action, now: Phase) -> Action {
     }
 }
 
-/// `form` is the empty form as it stood when it opened, if somebody kept it.
-pub(crate) fn decide(plan: &Plan, form: Option<&Screen>, screen: &Screen, from: Phase) -> (Action, Phase) {
-    let page = Page::new(plan, form, screen);
+/// So many boxes were typed. None before the form and after the save keys.
+fn typed_boxes(plan: &Plan, now: Phase) -> Option<usize> {
+    match now.step {
+        Step::Fill => Some(At::read(now.at).place.div_ceil(2).min(plan.asked.len())),
+        Step::Review | Step::Save => Some(plan.asked.len()),
+        _ => None,
+    }
+}
+
+/// How many boxes this screen shows right, if it is the form with nothing over it.
+pub(crate) fn read_right(plan: &Plan, memory: &Memory, screen: &Screen, now: Phase) -> Option<usize> {
+    let typed = typed_boxes(plan, now)?;
+    Page::new(plan, memory, screen, typed).check(None).is_ok().then_some(typed)
+}
+
+pub(crate) fn decide(plan: &Plan, memory: &Memory, screen: &Screen, from: Phase) -> (Action, Phase) {
+    let page = Page::new(plan, memory, screen, typed_boxes(plan, from).unwrap_or(0));
     let mut now = from;
     // Every `Go` goes forward, so this ends.
     for _ in 0..16 {
@@ -163,15 +177,14 @@ fn dangerous(question: &Question) -> Option<Next> {
 /// A question of the map can come before every key, until the record is asked for again.
 fn answer(page: &Page, step: Step, at: At) -> Option<Next> {
     let map = &page.plan.map;
-    let filled = match step {
-        Step::Start | Step::Path | Step::Form | Step::Answer | Step::Leave => None,
+    match step {
         // A box that was just typed is read first.
         Step::Fill if at.place % 2 == 1 => return None,
-        Step::Fill => Some(at.place / 2),
-        Step::Review | Step::Save => Some(page.plan.asked.len()),
-        Step::Reopen if at.place < map.start_keys.len() + map.open_row.keys.len() => None,
-        Step::Reopen | Step::Compare | Step::File | Step::Done => return None,
-    };
+        Step::Reopen if at.place >= map.start_keys.len() + map.open_row.keys.len() => return None,
+        Step::Compare | Step::File | Step::Done => return None,
+        _ => {}
+    }
+    let form_is_open = matches!(step, Step::Fill | Step::Review | Step::Save);
     let mut before = 0;
     for a in &map.after_save_answers {
         let first = before + 1;
@@ -184,7 +197,7 @@ fn answer(page: &Page, step: Step, at: At) -> Option<Next> {
         if let Some(stop) = dangerous(&question) {
             return Some(stop);
         }
-        if let Some(Err(trouble)) = filled.map(|n| page.check(n, question.area.as_ref())) {
+        if let Err(trouble) = if form_is_open { page.check(question.area.as_ref()) } else { Ok(()) } {
             return Some(tell(page, trouble, None));
         }
         if at.again >= AGAIN {
@@ -225,7 +238,7 @@ fn name(page: &Page, i: usize) -> String {
 /// Box `i` is next.
 fn fill(page: &Page, at: At) -> Next {
     let i = at.place / 2;
-    if let Err(trouble) = page.check(i, None) {
+    if let Err(trouble) = page.check(None) {
         return tell(page, trouble, Some(i));
     }
     let value = &page.plan.asked[i];
@@ -251,7 +264,7 @@ fn typed(page: &Page, i: usize) -> Next {
     if page.cursor_box() != Some(i) {
         return Go(then);
     }
-    match page.check(i + 1, None) {
+    match page.check(None) {
         Ok(()) => press(page, &ENTER, then),
         Err(trouble) => tell(page, trouble, None),
     }
@@ -288,7 +301,7 @@ fn save(page: &Page, place: usize) -> Next {
         return Later(unsure("the map has no save question"));
     };
     let Some(question) = find(page, asks) else {
-        return match page.check(all, None) {
+        return match page.check(None) {
             Err(trouble) => tell(page, trouble, None),
             Ok(()) if page.cursor_box() == Some(all - 1) => stuck(page, all - 1),
             Ok(()) => waiting_for(asks),
@@ -297,7 +310,7 @@ fn save(page: &Page, place: usize) -> Next {
     if let Some(stop) = question.area.as_ref().and_then(|_| dangerous(&question)) {
         return stop;
     }
-    match page.check(all, question.area.as_ref()) {
+    match page.check(question.area.as_ref()) {
         Ok(()) => press(page, &keys[place].press, phase(Step::Save, place + 1)),
         Err(trouble) => tell(page, trouble, None),
     }

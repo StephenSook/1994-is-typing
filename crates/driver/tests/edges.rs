@@ -71,7 +71,7 @@ fn typed_words_are_no_question() {
     let end = w.until(&ask("Delete this record ?"));
     assert!(matches!(&end, Action::NeedsPerson(why) if why.contains("Delete this record ?")), "{end:?}");
     // The same for an answer that the map gives by its words.
-    let (mut w, _) = drawn_form("alankar", &address_book(""));
+    let (mut w, full) = drawn_form("alankar", &address_book(""));
     let end = w.until(&window(&full, (17, 20), 36, "", &["Client is not found", "Erase the client ?"]));
     assert!(matches!(&end, Action::NeedsPerson(why) if why.contains("Erase the client ?")), "{end:?}");
 }
