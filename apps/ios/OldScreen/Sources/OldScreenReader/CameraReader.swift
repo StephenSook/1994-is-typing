@@ -11,8 +11,14 @@ public actor CameraReader: Kit.ScreenReader {
   // Kit supplies no capture ID. Its display-only readings must never count toward a key.
   private let preview: OldScreenCore.ScreenReader
   private var previewCount: UInt64 = 0
+  private var lastPreview: ContinuousClock.Instant?
+  private let longestGap: Duration
 
-  public init(table: String, tableSha: String, rows: UInt32, letters: ShopLetters, inks: [InkLevels]) throws {
+  /// After `longestGap` without a picture the preview counts from the start. What it saw before the pause says nothing about now.
+  public init(
+    table: String, tableSha: String, rows: UInt32, letters: ShopLetters, inks: [InkLevels], longestGap: Duration = .seconds(1)
+  ) throws {
+    self.longestGap = longestGap
     eye = try OldScreenCore.ScreenReader(table: table, tableSha: tableSha, rows: rows, letters: letters, inks: inks)
     preview = try OldScreenCore.ScreenReader(table: table, tableSha: tableSha, rows: rows, letters: letters, inks: inks)
     self.rows = Int(rows)
@@ -24,18 +30,23 @@ public actor CameraReader: Kit.ScreenReader {
   }
 
   /// After every key or pause. From the first call on the camera must stay where it is. If it moves, the session stops.
-  /// The preview types nothing, so it goes on finding the screen after a move.
-  public func startAgain() throws { try eye.startAgain() }
+  /// The preview counts from the start too, but it types nothing, so it goes on finding the screen after a move.
+  public func startAgain() throws {
+    try eye.startAgain()
+    try preview.countAgain()
+  }
 
   /// nil: no old screen in the picture. Empty cells: a screen, but not sure yet.
   public func read(_ picture: CGImage) throws -> ScreenReading? {
+    if let last = lastPreview, last.duration(to: .now) > longestGap { try preview.countAgain() }
+    defer { lastPreview = .now }
     previewCount += 1
     switch try preview.look(picture: Self.grey(picture), taken: previewCount) {
     case .clear(let screen):
       let cells = screen.lines().flatMap { $0.map(Character?.some) }
       guard cells.count == rows * 80 else { throw CoreError.Broken }
       return ScreenReading(cells: cells, rows: rows, cols: 80)
-    case .notSure(.noScreen, _): return nil
+    case .notSure(.noScreen, _, _, _, _): return nil
     case .notSure: return ScreenReading(cells: Array(repeating: nil, count: rows * 80), rows: rows, cols: 80)
     }
   }

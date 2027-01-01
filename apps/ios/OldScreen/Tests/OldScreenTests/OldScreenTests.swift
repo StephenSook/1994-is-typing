@@ -11,7 +11,7 @@ private struct Script: Decodable {
     let picture: String, lines: [String], press: [String: String]?
   }
   struct Field: Decodable { let key: String, shown: String }
-  let table: String, tableSha: String, letters: [UInt8], inks: [[UInt8]], map: String, job: String, cloudJob: String
+  let table: String, tableSha: String, letters: [UInt8], inks: [[UInt8]], map: String, job: String, cloudJob: String, pictures: String
   let passAfter: [String], steps: [Step], fields: [Field]
 
   static let folder = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../build/pictures").standardized
@@ -23,12 +23,12 @@ private struct Script: Decodable {
     let source = try #require(CGImageSourceCreateWithURL(url as CFURL, nil))
     return try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))
   }
-  func reader() throws -> CameraReader {
+  func reader(longestGap: Duration = .seconds(1)) throws -> CameraReader {
     let inks = inks.map { InkLevels(attribute: $0[0], foreground: $0[1], background: $0[2]) }
-    return try CameraReader(table: table, tableSha: tableSha, rows: 25, letters: .drawn(bytes: Data(letters)), inks: inks)
+    return try CameraReader(table: table, tableSha: tableSha, rows: 25, letters: .drawn(bytes: Data(letters)), inks: inks, longestGap: longestGap)
   }
   func session(_ job: String, _ mode: WriteMode = .oldPc) throws -> Session {
-    try Session.start(map: map, job: job, mode: mode, walk: WalkRules(fullBoxMovesOn: true, passAfter: passAfter))
+    try Session.start(map: map, job: job, mode: mode, walk: WalkRules(fullBoxMovesOn: true, passAfter: passAfter), pictures: pictures)
   }
 }
 
@@ -58,8 +58,27 @@ private struct Script: Decodable {
         #expect(fields.map(\.key) == script.fields.map(\.key) && fields.map(\.shown) == script.fields.map(\.shown))
       default: Issue.record("\(step.picture) gave \(action)"); return
       }
+      if step.press != nil { try session.keySent(at: captureID) }
       try await eye.startAgain()
     }
+  }
+
+  /// Two good pictures before a pause and one after it are not three equal ones in a row.
+  @Test func the_preview_counts_again_after_a_pause() async throws {
+    let picture = try script.picture("00.grey")
+    for restart in [true, false] {
+      let eye = try script.reader(longestGap: restart ? .seconds(60) : .milliseconds(300))
+      let letters = { try await eye.read(picture)?.cells.compactMap { $0 }.count ?? 0 }
+      for _ in 0..<2 { #expect(try await letters() == 0) }
+      if restart { try await eye.startAgain() } else { try await Task.sleep(for: .milliseconds(600)) }
+      #expect(try await letters() == 0)
+      _ = try await letters()
+      #expect(try await letters() == 2000)
+    }
+  }
+
+  @Test func the_person_is_asked_for_one_screen() {
+    #expect(setupWords().contains("Only one screen may be in the picture."))
   }
 
   @Test func capture_ids_survive_a_restart() async throws {
@@ -97,7 +116,7 @@ private struct Script: Decodable {
     let picture = try script.picture("glare.grey")
     for captureID in UInt64(1)...8 {
       let seen = try await eye.see(picture, captureID: captureID)
-      guard case .notSure(let doubt, let cells) = seen else { Issue.record("glare was read"); return }
+      guard case .notSure(let doubt, let cells, _, _, _) = seen else { Issue.record("glare was read"); return }
       #expect(doubt == .cells && cells.contains(Place(row: 12, col: 41)))
       #expect(try session.see(seen: seen) == .unsure)
     }
