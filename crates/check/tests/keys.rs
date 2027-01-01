@@ -366,6 +366,8 @@ fn no_letter_has_two_bytes() {
 fn two_people(old: &str, new: &str) -> Result<(), &'static str> {
     let (mut input, mut parent, mut after) = replay("alankar");
     input.map.text.proven_letters += "ßµ";
+    // The program itself makes capitals in this box. Here only the rule of its index is asked, also for small letters.
+    input.map.boxes.iter_mut().for_each(|b| b.letters = contract::Letters::AsTyped);
     let table = text::Table::by_name(&input.map.text.storage.table).expect("table");
     let bytes = |name: &str| name.chars().map(|c| table.byte(c).expect("letter")).collect::<Vec<u8>>();
     let end = parent.files["ADDRESS.TRP"].len() - 1;
