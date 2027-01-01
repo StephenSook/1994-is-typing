@@ -15,6 +15,7 @@ use driver::{Look, Walk};
 use reader::{BadPicture, Eye};
 use std::cell::Cell;
 use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, Once};
 
 uniffi::setup_scaffolding!("OldScreen");
@@ -160,6 +161,7 @@ pub struct OldScreen {
     screen: screen::Screen,
     table: &'static str,
     taken: u64,
+    reader: u64,
     run: u64,
 }
 
@@ -177,8 +179,14 @@ struct Watching {
 }
 
 /// Reads one old screen, and keeps what it saw before.
+///
+/// Until the first `start_again` the camera may move: the reader says `Moved` once and finds the screen again.
+/// After that the position stays fixed. If the camera moves then, only a new reader can read again, and a session
+/// that has sent a key does not take one: it stops with `CameraMoved`.
 #[derive(uniffi::Object)]
 pub struct ScreenReader {
+    /// No two readers have the same number, because another reader can have another position of the camera.
+    id: u64,
     inside: Mutex<Watching>,
 }
 
@@ -201,7 +209,8 @@ impl ScreenReader {
                 eye::Reason::Geometry => CoreError::BadPicture,
                 _ => CoreError::BadLetters,
             })?;
-            Ok(Self { inside: Mutex::new(Watching { eye, run: 0 }) })
+            static NEXT: AtomicU64 = AtomicU64::new(0);
+            Ok(Self { id: NEXT.fetch_add(1, Ordering::Relaxed), inside: Mutex::new(Watching { eye, run: 0 }) })
         })
     }
 
@@ -212,7 +221,7 @@ impl ScreenReader {
             let mut inside = self.inside.lock().map_err(|_| CoreError::Broken)?;
             let (table, run) = (inside.eye.table.name(), inside.run);
             Ok(match inside.eye.look(&photo, taken)? {
-                Ok(screen) => Seen::Clear { screen: Arc::new(OldScreen { screen, table, run, taken }) },
+                Ok(screen) => Seen::Clear { screen: Arc::new(OldScreen { screen, table, run, taken, reader: self.id }) },
                 Err(doubt) => Seen::NotSure {
                     doubt: match doubt.reason {
                         eye::Reason::Waiting => Doubt::Counting,
@@ -226,7 +235,8 @@ impl ScreenReader {
         })
     }
 
-    /// Forget the pictures before. Call it after every key and after a break. The session does not take an older screen.
+    /// Forget the pictures before, but keep the position of the camera. Call it after every key and after a break.
+    /// The session does not take an older screen.
     pub fn start_again(&self) -> Result<(), CoreError> {
         guard(|| {
             let mut inside = self.inside.lock().map_err(|_| CoreError::Broken)?;
@@ -357,8 +367,8 @@ pub struct WalkRules {
 
 struct Typing {
     driver: driver::Session,
-    /// The reader's run at the last key. A screen of that run or an older one shows the time before the key.
-    key_run: Option<u64>,
+    /// The reader and its run at the last key. A screen of that run or an older one shows the time before the key.
+    last_key: Option<(u64, u64)>,
     last_taken: Option<u64>,
 }
 
@@ -396,7 +406,7 @@ impl Session {
                 form::Refused::Job(why) => CoreError::BadJob { why },
                 form::Refused::Letters(fields) => CoreError::LettersNotProven { fields },
             })?;
-            Ok(Self { inside: Mutex::new(Typing { driver, key_run: None, last_taken: None }) })
+            Ok(Self { inside: Mutex::new(Typing { driver, last_key: None, last_taken: None }) })
         })
     }
 
@@ -406,17 +416,18 @@ impl Session {
             let mut inside = self.inside.lock().map_err(|_| CoreError::Broken)?;
             let answer = match &seen {
                 Seen::Clear { screen } if screen.table != inside.driver.table() => return Err(CoreError::OtherTable),
+                Seen::Clear { screen } if inside.last_key.is_some_and(|(reader, _)| screen.reader != reader) => inside.driver.see(Look::Moved),
                 Seen::Clear { screen } => {
                     if inside.last_taken.is_some_and(|last| screen.taken <= last) {
                         return Err(CoreError::OldPicture);
                     }
                     inside.last_taken = Some(screen.taken);
-                    if inside.key_run.is_some_and(|run| screen.run <= run) {
+                    if inside.last_key.is_some_and(|(_, run)| screen.run <= run) {
                         return action(inside.driver.see(Look::Counting));
                     }
                     let answer = inside.driver.see(Look::Clear(&screen.screen));
                     if matches!(answer, driver::Action::Press(_)) {
-                        inside.key_run = Some(screen.run);
+                        inside.last_key = Some((screen.reader, screen.run));
                     }
                     answer
                 }

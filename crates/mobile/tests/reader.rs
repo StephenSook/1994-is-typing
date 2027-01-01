@@ -285,6 +285,23 @@ fn a_move_before_the_first_key_is_forgiven() {
     assert!(matches!(answers[8], Action::Send { .. }), "{answers:?}");
 }
 
+/// A new reader has a new position of the camera. After the first key that is a moved camera.
+#[test]
+fn another_reader_after_a_key_is_a_moved_camera() {
+    let shot = photo(&Program::new(), 1);
+    for keyed in [false, true] {
+        let (first, other, session) = (reader(program::table()), reader(program::table()), sccv());
+        let looks = if keyed { 7 } else { 5 };
+        let before = (1..=looks).map(|taken| session.see(first.look(grey(&shot), taken).unwrap()).unwrap()).last();
+        assert_eq!(matches!(before, Some(Action::Send { .. })), keyed);
+        other.start_again().unwrap();
+        let after: Vec<_> = (11..=20).map(|taken| session.see(other.look(grey(&shot), taken).unwrap()).unwrap()).collect();
+        let stopped = |a: &Action| matches!(a, Action::NeedsPerson { why: WhyStopped::CameraMoved, .. });
+        assert_eq!(after.last().is_some_and(stopped), keyed, "{after:?}");
+        assert_eq!(after.iter().any(|a| matches!(a, Action::Send { .. })), !keyed, "{after:?}");
+    }
+}
+
 /// Bytes 0 and 255 are empty cells on a DOS screen, like the space. Their picture has no dots.
 #[test]
 fn a_chart_may_hold_every_empty_byte() {
