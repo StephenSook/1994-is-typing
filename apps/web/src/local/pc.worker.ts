@@ -5,7 +5,7 @@
 import { onMenu, openCustomer, Stop, typeCustomer, type Frame, type Pc, type Plan, type Tell } from './driver';
 
 export type Files = [name: string, bytes: Uint8Array][];
-export interface Start { engine: string; wasm: WebAssembly.Module; files: Files; today: string }
+export interface Start { engine: string; /** Not compiled yet. Each worker compiles its own, once. */ wasm: Uint8Array<ArrayBuffer>; files: Files; today: string }
 export type Ask = { op: 'start'; start: Start } | { op: 'type'; plan: Plan } | { op: 'open'; plan: Plan } | { op: 'files' } | { op: 'rest' } | { op: 'off' };
 export type Answer =
   | { t: 'frame'; cells: Uint8Array; colours: Uint8Array; cursor: [number, number] }
@@ -49,6 +49,7 @@ SCCV.EXE
 /** js-dos sleeps by sending itself a message through its page. We send it back from here. */
 const loop = new MessageChannel();
 let engineOnce: Promise<Load> | undefined;
+let compiled: Promise<WebAssembly.Module> | undefined;
 let M: Engine;
 let session = '';
 let count = 0;
@@ -80,7 +81,7 @@ async function loadEngine(url: string): Promise<Load> {
 }
 
 async function start({ engine, wasm, files, today }: Start) {
-  const load = await (engineOnce ??= loadEngine(engine));
+  const [load, code] = await Promise.all([engineOnce ??= loadEngine(engine), compiled ??= WebAssembly.compile(wasm)]);
   const own = session = `practice ${++count}`;
   base = video = 0;
   // A computer that was switched off gets no answer any more, so it sleeps for good and its memory is given back.
@@ -99,7 +100,7 @@ async function start({ engine, wasm, files, today }: Start) {
   M = await load({
     postMessage: (name: string) => { if (name === 'ws-ready') ready(); },
     instantiateWasm: (imports: WebAssembly.Imports, done: (i: WebAssembly.Instance, m: WebAssembly.Module) => void) => {
-      void WebAssembly.instantiate(wasm, imports).then((instance) => done(instance, wasm));
+      void WebAssembly.instantiate(code, imports).then((instance) => done(instance, code));
       return {};
     },
   });
