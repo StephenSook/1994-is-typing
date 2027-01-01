@@ -20,6 +20,8 @@ export interface Page {
   eventNo: number;
   jobs: ReadonlyMap<string, JobInSnapshot>;
   omitted: ReadonlyMap<string, number>;
+  /** By the number of a copy: the last record that it changed, as its form and what the shop calls it. */
+  rows?: ReadonlyMap<number, string>;
   boxes: ReadonlyMap<string, ReadonlyMap<string, EventOf<'box'>['phase']>>;
   keyboard?: EventOf<'keyboard'>;
   power?: Power;
