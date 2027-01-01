@@ -16,9 +16,11 @@ import androidx.annotation.StringRes
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import typing1994.logic.Hid
 import typing1994.logic.KEYBOARD_DESCRIPTOR
-import typing1994.logic.KeyConnection
+import typing1994.logic.KeyLine
 import typing1994.logic.KeyRoad
+import typing1994.logic.LineState
 import typing1994.logic.NOTHING_PRESSED
 
 /** The number of the report in KEYBOARD_DESCRIPTOR. */
@@ -35,135 +37,105 @@ enum class KeyboardState(@param:StringRes val says: Int? = null) {
     Lost(R.string.keyboardLost),
 }
 
+/**
+ * Only the calls to Android. Who may type, on which computer, and what happens when something breaks is in KeyLine, where the tests
+ * can reach it. Every call here can throw when the person takes the permission away, so each one goes through `attempt`.
+ */
 @SuppressLint("MissingPermission") // start() is the only way in, and it looks first.
-class BluetoothKeyboard(private val context: Context) : KeyRoad {
-    private val said = MutableStateFlow(KeyboardState.Off)
+class BluetoothKeyboard private constructor(private val context: Context, private val said: MutableStateFlow<KeyboardState>, private val line: KeyLine) : KeyRoad by line {
+    constructor(context: Context) : this(context, MutableStateFlow(KeyboardState.Off))
+
+    private constructor(context: Context, said: MutableStateFlow<KeyboardState>) : this(context, said, KeyLine { said.value = it.shown() })
+
     val state: StateFlow<KeyboardState> = said.asStateFlow()
-    @Volatile private var hid: BluetoothHidDevice? = null
-    private var to: BluetoothDevice? = null
     private val adapter get() = context.getSystemService(BluetoothManager::class.java)?.adapter
 
-    private var number = 0L
-    private var needsLook = false
+    /** Capture this number before looking again. A reconnect during the look makes it worthless. */
+    val pendingLook: Long? get() = line.pendingLook
 
-    override val connection: KeyConnection?
-        @Synchronized get() = to?.takeIf { said.value == KeyboardState.Connected }?.let { KeyConnection(number, it) }
-
-    @Synchronized override fun send(expected: KeyConnection, report: ByteArray): Boolean {
-        val device = to ?: return false
-        if (expected != connection) return false
-        return try {
-            hid?.sendReport(device, KEYS.toInt(), report) == true
-        } catch (_: SecurityException) {
-            false
-        }
-    }
-
-    @Synchronized override fun interrupted() {
-        needsLook = true
-        if (hid != null) said.value = KeyboardState.Lost
-    }
-
-    @Synchronized override fun drop(expected: KeyConnection) {
-        if (expected != connection) return
-        val device = to ?: return
-        interrupted()
-        val ending = try { hid?.disconnect(device) == true } catch (_: SecurityException) { false }
-        // Only a new connection may be looked at and typed on. If the system does not end this one, the whole keyboard goes.
-        if (ending) to = null else stop()
-    }
-
-    /** Capture this number before looking again. A reconnect during the look invalidates it. */
-    val pendingLook: Long?
-        @Synchronized get() = if (needsLook && to != null) number else null
-
-    @Synchronized fun lookedAgain(at: Long) {
-        if (pendingLook != at) return
-        // A key can still be held from before the break. If it cannot be let go, nothing more is typed.
-        val device = to ?: return
-        val letGo = try { hid?.sendReport(device, KEYS.toInt(), NOTHING_PRESSED) == true } catch (_: SecurityException) { false }
-        if (!letGo) return
-        needsLook = false
-        said.value = KeyboardState.Connected
-    }
+    fun lookedAgain(at: Long) = line.lookedAgain(at)
 
     @Synchronized fun start() {
-        if (hid != null || said.value == KeyboardState.Starting) return
+        if (line.running || said.value == KeyboardState.Starting) return
+        line.stop() // That a person has to look after a break stays true.
         if (Build.VERSION.SDK_INT >= 31 && context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) { said.value = KeyboardState.AskFirst; return }
         said.value = KeyboardState.Starting
-        val bluetooth = adapter
-        if (bluetooth == null || !bluetooth.isEnabled || !bluetooth.getProfileProxy(context, services, BluetoothProfile.HID_DEVICE)) said.value = KeyboardState.NotHere
+        val asked = attempt { adapter?.takeIf { it.isEnabled }?.getProfileProxy(context, services, BluetoothProfile.HID_DEVICE) }
+        if (asked != true) said.value = KeyboardState.NotHere
     }
 
     /** The person pairs the old computer with the phone in the phone's own settings, and picks it here. */
-    @Synchronized fun connect(device: BluetoothDevice): Boolean = hid?.takeIf { said.value == KeyboardState.Ready || said.value == KeyboardState.Lost }?.connect(device) == true
+    fun connect(device: BluetoothDevice): Boolean = line.choose(device)
 
     @Synchronized fun stop() {
-        val (service, device) = hid to to
-        // First, so that what the system says about the end changes nothing here.
-        if (device != null) needsLook = true
-        hid = null
-        to = null
+        line.stop()
         said.value = KeyboardState.Off
-        if (service == null) return
-        try {
-            if (device != null) { service.sendReport(device, KEYS.toInt(), NOTHING_PRESSED); service.disconnect(device) }
-            service.unregisterApp()
-        } catch (_: SecurityException) { } // Without the permission the system ends the connection itself.
-        adapter?.closeProfileProxy(BluetoothProfile.HID_DEVICE, service)
     }
 
     private val services = object : BluetoothProfile.ServiceListener {
         override fun onServiceConnected(profile: Int, proxy: BluetoothProfile): Unit = synchronized(this@BluetoothKeyboard) {
-            if (said.value != KeyboardState.Starting) { adapter?.closeProfileProxy(profile, proxy); return@synchronized } // Stopped while it was asked for.
-            val service = proxy as BluetoothHidDevice
-            hid = service
+            val service = Service(proxy as BluetoothHidDevice)
+            if (said.value != KeyboardState.Starting) { attempt { service.close() }; return@synchronized } // Stopped while it was asked for.
             val card = BluetoothHidDeviceAppSdpSettings("1994 Is Typing", "Keyboard", "1994 Is Typing", BluetoothHidDevice.SUBCLASS1_KEYBOARD, KEYBOARD_DESCRIPTOR)
-            if (!service.registerApp(card, null, null, context.mainExecutor, calls(service))) { stop(); said.value = KeyboardState.NotHere }
+            if (attempt { service.hid.registerApp(card, null, null, context.mainExecutor, calls(service)) } != true) {
+                attempt { service.close() }
+                said.value = KeyboardState.NotHere
+            }
         }
+
         override fun onServiceDisconnected(profile: Int): Unit = synchronized(this@BluetoothKeyboard) {
-            if (hid == null) return@synchronized
-            if (to != null) needsLook = true
-            hid = null
-            to = null
-            said.value = KeyboardState.NotHere
+            line.gone()
+            if (said.value == KeyboardState.Starting) said.value = KeyboardState.NotHere
         }
     }
 
-    private fun calls(service: BluetoothHidDevice) = object : BluetoothHidDevice.Callback() {
+    private inner class Service(val hid: BluetoothHidDevice) : Hid {
+        override fun connect(device: Any) = hid.connect(device as BluetoothDevice)
+        override fun disconnect(device: Any) = hid.disconnect(device as BluetoothDevice)
+        override fun send(device: Any, report: ByteArray) = hid.sendReport(device as BluetoothDevice, KEYS.toInt(), report)
+        override fun unregister() = hid.unregisterApp()
+        override fun close() { adapter?.closeProfileProxy(BluetoothProfile.HID_DEVICE, hid) }
+    }
+
+    private fun calls(service: Service) = object : BluetoothHidDevice.Callback() {
+        /** What an old service says after it was stopped does not count. */
+        private var ours = false
+
         override fun onAppStatusChanged(pluggedDevice: BluetoothDevice?, registered: Boolean): Unit = synchronized(this@BluetoothKeyboard) {
-            if (hid !== service) return@synchronized
-            if (!registered && to != null) {
-                to = null
-                interrupted()
-            } else if (to == null) {
-                said.value = if (registered) KeyboardState.Ready else KeyboardState.NotHere
+            if (!registered) {
+                if (ours) { ours = false; line.gone(service) }
+            } else if (said.value == KeyboardState.Starting) {
+                ours = true
+                line.ready(service)
+            } else if (!ours) {
+                attempt { service.unregister() }
+                attempt { service.close() }
             }
         }
 
-        override fun onConnectionStateChanged(device: BluetoothDevice, state: Int): Unit = synchronized(this@BluetoothKeyboard) {
-            if (hid !== service) return@synchronized
-            if (state == BluetoothProfile.STATE_CONNECTED) {
-                if (to != null) needsLook = true
-                number++
-                to = device
-                said.value = if (needsLook) KeyboardState.Lost else KeyboardState.Connected
-            } else if (device == to) {
-                to = null
-                interrupted()
-            }
+        override fun onConnectionStateChanged(device: BluetoothDevice, state: Int) {
+            if (state == BluetoothProfile.STATE_CONNECTED) line.connected(device, service)
+            else if (state == BluetoothProfile.STATE_DISCONNECTED) line.disconnected(device, service)
         }
 
-        override fun onVirtualCableUnplug(device: BluetoothDevice) {
-            onConnectionStateChanged(device, BluetoothProfile.STATE_DISCONNECTED)
-        }
+        override fun onVirtualCableUnplug(device: BluetoothDevice) = line.disconnected(device, service)
 
         override fun onGetReport(device: BluetoothDevice, type: Byte, id: Byte, bufferSize: Int) {
-            if (hid === service) service.replyReport(device, type, id, NOTHING_PRESSED)
+            if (line.isFor(device, service)) attempt { service.hid.replyReport(device, type, id, NOTHING_PRESSED) } ?: line.gone(service)
         }
 
         override fun onSetReport(device: BluetoothDevice, type: Byte, id: Byte, data: ByteArray) {
-            if (hid === service) service.reportError(device, BluetoothHidDevice.ERROR_RSP_SUCCESS)
+            if (line.isFor(device, service)) attempt { service.hid.reportError(device, BluetoothHidDevice.ERROR_RSP_SUCCESS) } ?: line.gone(service)
         }
     }
+}
+
+/** Null when the system threw, for example because the permission was taken away. */
+private fun <T> attempt(call: () -> T): T? = try { call() } catch (_: RuntimeException) { null }
+
+private fun LineState.shown() = when (this) {
+    LineState.Off -> KeyboardState.Off
+    LineState.Ready -> KeyboardState.Ready
+    LineState.Connected -> KeyboardState.Connected
+    LineState.Lost -> KeyboardState.Lost
 }

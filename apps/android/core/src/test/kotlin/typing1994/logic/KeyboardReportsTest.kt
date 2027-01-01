@@ -20,8 +20,11 @@ class KeyboardReportsTest {
         val dropped = mutableListOf<KeyConnection>()
         override fun interrupted() { interrupted = true }
         override fun drop(expected: KeyConnection) { if (connection == expected) { dropped += expected; connected = false } }
-        override fun send(expected: KeyConnection, report: ByteArray): Boolean {
-            if (connection != expected) return false
+        var owner: Any? = null
+        override fun hold(by: Any): Boolean { if (owner == null) owner = by; return owner === by }
+        override fun leave(by: Any) { if (owner === by) owner = null }
+        override fun send(by: Any, expected: KeyConnection, report: ByteArray): Boolean {
+            if (owner !== by || connection != expected) return false
             attempts++
             if (left-- <= 0) return false
             sent += report
