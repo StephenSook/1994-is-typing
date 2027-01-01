@@ -488,7 +488,7 @@ class Proof(unittest.TestCase):
     def ask(self, made, said=None):
         k = learn.Learner.__new__(learn.Learner)
         k.other = None
-        k.s, k.form_opened, k.new, k.a, asked = types.SimpleNamespace(home="", seen=[{(1, 1, 5): "1005"}]), "empty", lambda name: name, types.SimpleNamespace(unseen=5), []
+        k.s, k.rewrites, k.form_opened, k.new, k.a, asked = types.SimpleNamespace(home="", seen=[{(1, 1, 5): "1005"}], visits=[]), False, "empty", lambda name: name, types.SimpleNamespace(unseen=5), []
         k.record, k.say = lambda n: dict(price=str(n)), lambda *_: None
         k.each, k.brain, k.boxes = lambda jobs: [f(*rest) for f, *rest in jobs], lambda op, **more: more, [dict(key="price", at=[1, 1, 5])]
 
@@ -589,7 +589,7 @@ class Map(unittest.TestCase):
         k, told = learn.Learner.__new__(learn.Learner), {}
         k.s, k.a = types.SimpleNamespace(seen=[{(3, 10, 24): "Anna"}]), types.SimpleNamespace(unseen=1)
         k.boxes, k.say = [dict(key="name", at=[3, 10, 10])], lambda *_: None
-        k.record, k.bad_record, k.each = lambda s: dict(name=f"S{s}"), lambda: (None, None), lambda jobs: [dict(part=p, values=v, map="m", state="saved", openedAgain=True, fate=None, bad=None) for _, p, v in jobs]
+        k.record, k.each = lambda s: dict(name=f"S{s}"), lambda jobs: [dict(part=p, values=v, map="m", state="saved", openedAgain=True) for _, p, v in jobs]
         k.brain = lambda op, **more: told.update(more) or dict(published=False)
         k.test(Texts.BUILT)
         self.assertEqual(told["earlier"], [dict(name="Anna")])
@@ -600,7 +600,7 @@ class Map(unittest.TestCase):
         k = learn.Learner.__new__(learn.Learner)
         m = dict(startKeys=[dict(press=dict(key="Enter"))], pathKeys=[], endKeys=[dict(press=dict(key="F10"))], leaveKeys=[], openRow=open_row, boxes=[dict(key="name", at=[3, 10, 10], column="NAME")],
                  expectTitle=dict(row=1, col=1, text="Customers"), keyColumn="NAME", afterSaveAnswers=[], dangerKeys=[], maskedCells=[])
-        k.s, k.form_opened, k.texts, k.private = types.SimpleNamespace(table="cp437", home=""), None, texts or {}, types.SimpleNamespace(clean=lambda x: x)
+        k.s, k.rewrites, k.form_opened, k.texts, k.private = types.SimpleNamespace(table="cp437", home="", visits=[]), False, None, texts or {}, types.SimpleNamespace(clean=lambda x: x)
         k.record, k.new, k.setup, k.say = lambda s: dict(name=f"Sample {s}"), lambda part: part, lambda **_: None, lambda *_: None
         k.each, k.old, self.asked = (lambda jobs: [f(*rest) for f, *rest in jobs]), (lambda ts: [t in old for t in ts]), []
         k.boxes = [dict(key="name", whose="ours", at=[3, 10, 10], guess=dict(kind="text"))]
@@ -694,8 +694,8 @@ class Map(unittest.TestCase):
             text = lambda key: dict(key=key, column=key.upper(), whose="ours", guess=dict(kind="text"))
             k.boxes, k.columns, k.a, k.base = [text("name")], dict(key="NAME"), types.SimpleNamespace(show=[]), dict(name="Sample Olive 31")
             k.menu_steps, k.split, k.path, k.form_opened, k.said = [dict(press=dict(key="Enter"))], 0, 1, None, []
-            k.s, k.good, k.pair, k.say = types.SimpleNamespace(home=()), dict(plan={}), [dict(after=(k.base["name"],))], k.said.append
-            k.record, k.setup, k.new = (lambda _: dict(name="Sample Cedar 12")), (lambda folder: ast.literal_eval(folder)), lambda name: name
+            k.s, k.rewrites, k.good, k.pair, k.say = types.SimpleNamespace(home=(), visits=[]), False, dict(plan={}), [dict(after=(k.base["name"],))], k.said.append
+            k.record, k.setup, k.new = (lambda _: dict(name="Sample Cedar 12")), (lambda folder, **_: ast.literal_eval(folder)), lambda name: name
             k.build = lambda w: dict(map=dict(openRow=dict(w)))
             k.proof = lambda m, values, made, again, before=(): dict(state="saved" if len(made["after"]) == len(before) + 1 else "notSaved", openedAgain=again["run"] == values["name"], fate=None, why="not shown")
             save = lambda names, _plan, values, *_, **__: dict(after=(*names, values["name"]) if second_saved else None, stop=None if second_saved else "it broke")
