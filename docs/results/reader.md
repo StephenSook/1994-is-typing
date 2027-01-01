@@ -13,7 +13,7 @@
 Two more things are not right:
 
 - A box that must be filled in is called "invalid data" before anybody typed in it.
-- After Save the keyboard goes to the foot of the form, and VoiceOver sums up what is in it: "1994 is typing and 1 more item section footer". In one earlier run, [53070377708](https://github.com/StephenSook/1994-is-typing/actions/runs/53070377708), the words "1994 is typing" were missing from that sum.
+- After Save the keyboard goes to the foot of the form, and VoiceOver sums up what is in it: "1994 is typing and 1 more item section footer". In one earlier run, [53070377708](https://github.com/StephenSook/1994-is-typing/actions/runs/53070377708), the words "1994 is typing" were missing from that sum. In a later one, [53084593388](https://github.com/StephenSook/1994-is-typing/actions/runs/53084593388), VoiceOver said "Waiting and 1 more item" in both walks that save. "Waiting" had been gone for a tenth of a second by then, and "1994 is typing" was never said, although it stood for more than 7 seconds. So this is a fault that comes and goes.
 
 ### What was spoken from the last Enter to the end
 
