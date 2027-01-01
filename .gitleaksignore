@@ -3,3 +3,8 @@
 # The sort key of an invented name (SAMPLE and accented letters) as hex, from our own capture of Camera 3. Decoded and looked at.
 f3d91c1b0098488589949e39b039cb5a942a627b:crates/check/tests/saves/camera3-eac.json:generic-api-key:1069
 166796a24d10e3b1531cb5806099411410935478:crates/check/tests/saves/camera3-eac.json:generic-api-key:1069
+# Two more sort keys of invented names, the digits and the signs in order, as hex. Decoded and looked at.
+8d26a15cbaad1031220a466d32d1b90bc58b8596:crates/check/tests/saves/camera3-eac.json:generic-api-key:2034
+8d26a15cbaad1031220a466d32d1b90bc58b8596:crates/check/tests/saves/camera3-eac.json:generic-api-key:2151
+e1df233b0dbf1e87d67d01c567e6b9bf84f15b9f:crates/check/tests/saves/camera3-eac.json:generic-api-key:2034
+e1df233b0dbf1e87d67d01c567e6b9bf84f15b9f:crates/check/tests/saves/camera3-eac.json:generic-api-key:2151
