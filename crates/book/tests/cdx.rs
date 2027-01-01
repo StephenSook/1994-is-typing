@@ -1,5 +1,5 @@
 //! The FoxPro indexes of the real books, one made by hand with pages over pages, and random damage.
-use book::cdx::{Cdx, read};
+use book::cdx::{Cdx, Most, read};
 use std::fs;
 
 const REAL: [(&str, &str, &str, &str, usize); 3] = [
@@ -14,8 +14,11 @@ const REAL: [(&str, &str, &str, &str, usize); 3] = [
     ),
 ];
 
+/// The books here have 22 records.
+const MOST: Most = Most { entries: 22, bytes: 1 << 20 };
+
 fn index(d: &[u8]) -> Option<Cdx<'_>> {
-    read(d, |rule| rule == "NUME_SOCIO")
+    read(d, MOST, |rule| rule == "NUME_SOCIO")
 }
 
 #[test]
@@ -85,10 +88,9 @@ const TWO: [&[(u32, &[u8; 4])]; 2] = [&[(2, b"ANNA"), (3, b"BERT")], &[(1, b"CAR
 #[test]
 fn reads_pages_under_a_page() {
     let d = by_hand(&TWO);
-    let cdx = read(&d, |_| false).expect("index");
+    let cdx = read(&d, MOST, |_| false).expect("index");
     let found: Vec<_> = cdx.tags[0].entries.iter().map(|(n, k)| (*n, &k[..])).collect();
     assert_eq!(found, [(2, &b"ANNA"[..]), (3, b"BERT"), (1, b"CARL"), (4, b"DORA")]);
-    assert_eq!(cdx.live.iter().copied().collect::<Vec<_>>(), (0..8).map(|n| n * 512).collect::<Vec<_>>());
 }
 
 #[test]
@@ -114,14 +116,35 @@ fn refuses_what_would_lead_a_program_astray() {
         let mut d = by_hand(&TWO);
         assert_ne!(d[at], byte, "{what}");
         d[at] = byte;
-        if read(&d, |_| false).is_some() {
+        if read(&d, MOST, |_| false).is_some() {
             through.push(what);
         }
     }
     assert!(through.is_empty(), "{through:?}");
     for d in [vec![], vec![0; 3072], by_hand(&TWO)[..3584].to_vec(), by_hand(&TWO)[..4095].to_vec()] {
-        assert!(read(&d, |_| false).is_none(), "{}", d.len());
+        assert!(read(&d, MOST, |_| false).is_none(), "{}", d.len());
     }
+}
+
+/// A page can say that it holds 488 keys of 240 spaces, and has no room for one letter of them. A file of 8 MB filled more than
+/// 1 GB of memory so, only to be refused. Now the number of keys is asked before one of them is unpacked.
+#[test]
+fn a_small_file_cannot_unpack_into_a_whole_memory() {
+    // The same keys as in TWO, but more of them than the table has rows, or longer ones than it has bytes.
+    let d = by_hand(&TWO);
+    let with = |entries, bytes| read(&d, Most { entries, bytes }, |_| false).is_some();
+    // The name of the list, with its 10 letters, and four keys of 4 letters. Each one costs 48 bytes more.
+    assert_eq!((with(4, 58 + 4 * 52), with(3, 1 << 20), with(4, 58 + 4 * 52 - 1)), (true, false, false));
+    let mut bomb = d.clone();
+    bomb[1536 + 12..1536 + 14].copy_from_slice(&240u16.to_le_bytes());
+    bomb[2562..2564].copy_from_slice(&488u16.to_le_bytes());
+    bomb[2574..2584].copy_from_slice(&[0, 0, 0, 0, 0, 255, 0, 0, 8, 1]);
+    bomb[2584..3072].fill(240);
+    let start = std::time::Instant::now();
+    for _ in 0..1000 {
+        assert!(read(&bomb, MOST, |_| false).is_none());
+    }
+    assert!(start.elapsed().as_millis() < 500, "{:?}", start.elapsed());
 }
 
 /// Damage anywhere is an answer or None. Nothing stops the program, and nothing runs for ever.

@@ -27,6 +27,7 @@ def box(key, label, old, at, column, size=None, need=False, kind="text", hint=No
 
 
 def big(*args, **more):
+    """A box where the program makes capitals of a to z. It leaves accents alone, so our form makes the whole value capital first (docs/spikes/eac.md)."""
     return box(*args, letters="capitals", **more)
 
 
@@ -68,22 +69,23 @@ FORMS = {
         "id": "address", "name": "New address", "language": "en", "letters": 437, "keyboard": "us 437", "file": "ADDRESS.TRP", "keyColumn": "NAME",
         "fields": [
             box("client", "Client code", "Client Code", (6, 18, 10), "CLIENTID", need=True, kind="choice", choices=["MISC"], hint="MISC: a person who is not in the customer list"),
-            box("department", "Department", "Department", (6, 53, 15), "DEPT"),
-            box("name", "Name", "Name", (8, 14, 40), "NAME", need=True),
+            big("department", "Department", "Department", (6, 53, 15), "DEPT"),
+            big("name", "Name", "Name", (8, 14, 40), "NAME", need=True),
             box("address", "Address", "Address", (9, 14, 35), "ADDRESS1"),
             box("address2", "Address, line 2", "", (10, 14, 30), "ADDRESS2"),
             box("address3", "Address, line 3", "", (11, 14, 25), "ADDRESS3"),
-            box("place", "Part of town", "Place", (11, 54, 20), "PLACE"),
-            box("city", "City", "City", (12, 14, 15), "CITY"),
+            big("place", "Part of town", "Place", (11, 54, 20), "PLACE"),
+            big("city", "City", "City", (12, 14, 15), "CITY"),
             box("pincode", "Pincode", "Pincode", (12, 54, 6), "PINCODE", need=True, kind="number", number=WHOLE, hint="6 digits"),
             box("phone", "Phone", "Phone", (14, 14, 25), "PHONE"),
             box("fax", "Fax", "Fax", (14, 49, 25), "FAX"),
-            box("about", "What is this address", "Description for this address", (16, 34, 10), "DESC", hint="Like HOME or OFFICE"),
+            big("about", "What is this address", "Description for this address", (16, 34, 10), "DESC", hint="Like HOME or OFFICE"),
         ],
         # Its menu goes back to the first line after every visit, so the five Downs belong to the path, not to the start.
         "startKeys": [], "pathKeys": [*FIVE_DOWN, key("Enter"), key("Insert", "INS-insert")],
         "endKeys": [key("Right", "[Save]"), key("Enter")], "leaveKeys": [key("Esc", "INS-insert")],
         "answers": [("is not found", [{"key": "Enter"}])],
+        "lines": {"[Save]": (14, 22, 39, "[Change it] [Save] [Cancel]")},
         "title": (1, "INSERT MODE"), "masked": [],
         "openRow": {"by": "key", "keys": [*FIVE_DOWN, key("Enter"), key("F7", "F7-select"), text("MISC", "SELECT MODE"), key("Enter")]},
         "side": [side("ADDRESS.TRP", "header", "the date of the last change and the number of rows"), side("ADDRESS.TRP", "counter", "the program writes F: not marked for printing", "TAGGED"),
@@ -93,20 +95,20 @@ FORMS = {
     "camera3": {
         "id": "member", "name": "New member", "language": "pt", "letters": 860, "keyboard": "po 860", "file": "SOCIOS.DBF", "keyColumn": "NUME_SOCIO",
         "fields": [
-            box("name", "Name", "NOME", (7, 12, 33), "NOME_SOCIO", need=True),
+            big("name", "Name", "NOME", (7, 12, 33), "NOME_SOCIO", need=True),
             box("address", "Address", "ENDER.", (9, 12, 33), "ENDE_SOCIO"),
             box("district", "Part of town", "BAIRRO", (9, 55, 21), "BAIR_SOCIO"),
-            box("city", "City", "CIDADE", (11, 12, 21), "CIDA_SOCIO"),
-            box("state", "State", "ESTADO", (11, 43, 2), "ESTA_SOCIO", hint="Two letters, like SP"),
+            big("city", "City", "CIDADE", (11, 12, 21), "CIDA_SOCIO"),
+            big("state", "State", "ESTADO", (11, 43, 2), "ESTA_SOCIO", hint="Two letters, like SP"),
             box("postcode", "Postcode", "C.E.P.", (11, 55, 6), "CEP__SOCIO", size=5, mask="99.999", back="masked"),
             box("phone", "Phone", "FONE", (11, 68, 8), "FONE_SOCIO", size=7, mask="999-9999", back="masked"),
             box("cpf", "Tax number", "C.P.F.", (13, 12, 14), "CPF__SOCIO", size=11, need=True, mask="999.999.999-99", back="masked", hint="The program checks the last two digits"),
-            box("id", "Identity card", "IDENTIDADE", (13, 40, 14), "IDEN_SOCIO"),
+            big("id", "Identity card", "IDENTIDADE", (13, 40, 14), "IDEN_SOCIO"),
             box("birthday", "Birthday", "DATA NASC.", (13, 68, 8), "ANIV_SOCIO", kind="date", date=DAY, hint="1900 to 1999. This program has two digits for the year"),
-            box("person1", "May also rent, 1", "DEPENDENTE N\u00ba 1", (17, 4, 30), "DEP1_SOCIO"),
-            box("person2", "May also rent, 2", "DEPENDENTE N\u00ba 2", (17, 46, 30), "DEP2_SOCIO"),
-            box("person3", "May also rent, 3", "DEPENDENTE N\u00ba 3", (20, 4, 30), "DEP3_SOCIO"),
-            box("person4", "May also rent, 4", "DEPENDENTE N\u00ba 4", (20, 46, 30), "DEP4_SOCIO"),
+            big("person1", "May also rent, 1", "DEPENDENTE N\u00ba 1", (17, 4, 30), "DEP1_SOCIO"),
+            big("person2", "May also rent, 2", "DEPENDENTE N\u00ba 2", (17, 46, 30), "DEP2_SOCIO"),
+            big("person3", "May also rent, 3", "DEPENDENTE N\u00ba 3", (20, 4, 30), "DEP3_SOCIO"),
+            big("person4", "May also rent, 4", "DEPENDENTE N\u00ba 4", (20, 46, 30), "DEP4_SOCIO"),
         ],
         # Its maker prints this password in the program's own README.
         "startKeys": [text("MASTER", "DIGITE A SENHA"), key("Right", "MOVIMENTOS")], "pathKeys": [key("Enter", "Cadastramento")],
@@ -116,8 +118,8 @@ FORMS = {
         "title": (5, "FICHA DE CADASTRO DE SOCIOS"), "masked": [[0, 66, 14], [7, 55, 5]],
         "openRow": {"by": "last", "keys": [key("Down", "Cadastramento"), key("Down"), key("Enter"), key("Enter", "Consulta por N"), text("F", "FINAL"), key("Enter")]},
         "side": [side("SOCIOS.DBF", "header", "the date of the last change and the number of rows"), side("SOCIOS.DBF", "counter", "0 on a new member: films out now", "NUME_FITAS"),
-                 side("SOCIOS.DBF", "counter", "0 on a new member: credit card", "FICHA_CRED"), side("SOCIOS01.CDX", "index", "its own list by number"),
-                 side("SOCIOS02.CDX", "index", "its own list by name")],
+                 side("SOCIOS.DBF", "counter", "0 on a new member: credit card", "FICHA_CRED"), side("SOCIOS01.CDX", "index", "its own list by name"),
+                 side("SOCIOS02.CDX", "index", "its own list by number")],
         "danger": [("Exclus\u00f5es", {"text": "E"})],
     },
     "dhpos": {
@@ -133,10 +135,12 @@ FORMS = {
         "pathKeys": [text("3", "File Maintenance"), key("Enter"), text("2", "Vendor list"), key("Enter"), key("End", "STOCK NUMBER"), key("Down")],
         "endKeys": [key("Esc", "STOCK NUMBER")], "leaveKeys": [],
         "answers": [("APRINT6.EXE is running", [{"key": "Enter"}])],
+        "lines": {"APRINT6.EXE is running": (12, 19, 56, "1. APRINT6.EXE is running, continue.")},
         "title": (1, "STOCK NUMBER"), "masked": [[0, 0, 80], *[[r, 0, 80] for r in range(3, 18)], *[[r, 0, 80] for r in range(19, 23)]],
         "openRow": {"by": "last", "keys": [text("3", "File Maintenance"), key("Enter"), text("2", "Vendor list"), key("Enter"), key("End", "STOCK NUMBER"), key("Up")]},
         "side": [*[side("KEYSHOP.TBL", "counter", "0 on a new line. This form never changes it", c) for c in ("CATEGORY", "SOLD", "VALUE", "ONHAND", "COST", "MODEL", "PACK")],
                  side("KEYSHOP.IDX", "index", "one byte for each line: the stock number modulo 256"), side("KEYSHOP.POS", "counter", "the register's own totals and time"),
+                 side("NULL1", "counter", "the totals of the day, printed anew with each start"), side("NULL2", "counter", "the same page once more"),
                  side("POLE.DAT", "counter", "the words for the price sign on the counter"), side("WLSDFKJN.DRY", "counter", "the last thing it printed")],
         "danger": [("Set Date/Time", {"text": "6"}), ("Read inventory", {"text": "9"}), ("Move/Export lines", {"key": "F5"})],
     },

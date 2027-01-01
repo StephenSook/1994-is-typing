@@ -9,16 +9,21 @@ mod field;
 pub mod ntx;
 mod regions;
 mod twins;
-pub use compare::{compare, whole_book};
+mod when;
+pub use compare::{compare, is_stock_index, whole_book};
 // The format crates depend on book. Compile their readers once here so the
 // dispatcher can use both without adding a dependency in the other direction.
 #[path = "../../dbf/src/reader.rs"]
 mod dbf;
 #[path = "../../fixed/src/reader.rs"]
 mod fixed;
-pub use dbf::Dbf;
+#[path = "../../dbf/src/whole.rs"]
+mod whole;
+pub use dbf::{Dbf, texts_of};
 pub use fixed::Fixed;
 pub use twins::twin_key;
+pub use when::{day_exists, is_day};
+pub use whole::whole_table;
 
 pub trait Book {
     fn read(source: &BookSource) -> Result<Folder, FileError>;
@@ -26,7 +31,12 @@ pub trait Book {
 
 /// Read all tables in manifest order, keeping every file for comparison.
 pub fn read_book(source: &BookSource) -> Result<Folder, FileError> {
-    read_tables(source, |src, spec, data, letters, room| match spec.reader {
+    Ok(Folder { tables: read_these(source, &source.tables)?, files: source.files.clone() })
+}
+
+/// The same for tables that the book does not describe itself.
+pub fn read_these(source: &BookSource, tables: &[BookTable]) -> Result<Vec<Table>, FileError> {
+    read_tables(source, tables, |src, spec, data, letters, room| match spec.reader {
         Reader::Dbf => dbf::read(src, spec, data, letters, room),
         Reader::Fixed => fixed::read(src, spec, data, letters, room),
     })
@@ -53,12 +63,13 @@ impl Room {
 
 fn read_tables(
     source: &BookSource,
+    specs: &[BookTable],
     read: impl Fn(&BookSource, &BookTable, &[u8], &text::Table, &mut Room) -> Result<Table, FileError>,
-) -> Result<Folder, FileError> {
+) -> Result<Vec<Table>, FileError> {
     let mut seen = BTreeSet::new();
     let mut tables = Vec::new();
     let mut room = Room(Room::CELLS);
-    for table in &source.tables {
+    for table in specs {
         let file = &table.file;
         if !seen.insert(file) {
             return Err(error(file, FileProblem::BadHeader, None, "the file has two table descriptions"));
@@ -68,7 +79,7 @@ fn read_tables(
             .ok_or_else(|| error(file, FileProblem::UnknownLetter, None, "the letter table is unknown"))?;
         tables.push(read(source, table, data, &letters, &mut room)?);
     }
-    Ok(Folder { tables, files: source.files.clone() })
+    Ok(tables)
 }
 
 // DOS paths can use either separator, even on a host that only knows one.

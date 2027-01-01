@@ -25,7 +25,7 @@ export function noteFor({ now, trouble, ask, old, form, draft, again, forgotten,
     case 'closed': return { kind: 'plain', title: t('off'), act: { label: t('buttonRetry'), run: again } };
     case 'ended': return { kind: 'plain', title: t('droppedHint'), act: { label: t('buttonReload'), run: again } };
     case 'old': return { kind: 'plain', title: t('old_app'), act: { label: t('buttonReload'), run: () => location.reload() } };
-    default: return Object.values(draft.values).some(Boolean) && form.fields.every((f) => f.box.letters === 'capitals') ? { kind: 'plain', title: t('capitals', { program: old }) } : undefined;
+    default: return form.fields.some((f) => f.box.letters === 'capitals' && draft.values[f.key]) ? { kind: 'plain', title: t('capitals', { program: old }) } : undefined;
   }
 }
 

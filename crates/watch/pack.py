@@ -30,7 +30,14 @@ def crates():
 
 def source():
     files = [p for c in crates() for p in c.rglob("*") if p.suffix in (".rs", ".toml") and not {"tests", "pkg", "target"} & set(p.relative_to(c).parts)]
-    return sha("".join(f"{sha(p.read_bytes())}  {p.relative_to(ROOT).as_posix()}\n" for p in sorted(files)).encode())
+    files = {p.resolve() for p in files} | inside(files)
+    return sha("".join(f"{sha(p.read_bytes())}  {p.relative_to(ROOT.resolve()).as_posix()}\n" for p in sorted(files)).encode())
+
+
+def inside(files):
+    """Every other file that the compiler puts into the code, like the lists of files of our programs. Those of a test are not."""
+    code = {p: p.read_text().split("#[cfg(test)]")[0] for p in files}
+    return {(p.parent / name).resolve() for p in files for name in re.findall(r'include_(?:str|bytes)!\(\s*"([^"]+)"', code[p])}
 
 
 def build():
@@ -60,4 +67,5 @@ def check():
     print("rules of /learn: clean")
 
 
-check() if sys.argv[1:] == ["check"] else build()
+if __name__ == "__main__":
+    check() if sys.argv[1:] == ["check"] else build()
