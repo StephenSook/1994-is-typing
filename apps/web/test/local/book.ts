@@ -106,7 +106,9 @@ export function oldComputers(checker: Checker, typing: (say: (key: string) => vo
           const own = pc.files.filter(([name]) => book.some(([n]) => n === name));
           if (checker.rows(own).some((r) => r.key === checker.decode(plan.code))) throw new Stop('stopped', 'the customer number is taken');
           const values = Object.fromEntries(BOXES.map((box, i) => [box.column, checker.decode(plan.boxes[i]!.want)]));
-          if (values.NASCLI?.trim().length !== 8) values.NASCLI = '';
+          // The screen has 14/03/61 and the file 19610314. Without all of its digits the box is empty in the file.
+          const [day, month, year] = values.NASCLI!.trim().split('/');
+          values.NASCLI = values.NASCLI!.trim().length === 8 ? `19${year}${month}${day}` : '';
           values.CEPCLI = values.CEPCLI!.replace(/\D/g, '');
           pc.files = [...program, ...typed(own, checker.decode(plan.code), values)];
           seen.tell({ step: 'checking' });
