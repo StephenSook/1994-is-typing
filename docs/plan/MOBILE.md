@@ -5,7 +5,10 @@ Written 2026-12-30 19:05 EST. From documents and code pages only. Nothing was ru
 ## The answer
 We build both, beside the web app. The web app must do the whole job alone. The apps do what a web page cannot.
 
-## The one new promise
+## Taken out: typing into the real old computer
+The product does not do this, and we do not claim it. The last check of the camera reader and the keyboard part still found a wrong letter that was read as certain, in a drawn picture. So no app reads an old screen and types into it, and the bridge is not built. Everything below about the real computer, the camera reader and the bridge is the plan of Dec 30, kept as a record. The phone form, scanning, sending later and the lock screen stay.
+
+## The one new promise (plan of Dec 30, taken out)
 **"Point your phone at the shop's old computer. It types."**
 The camera reads the old screen. The phone acts as a keyboard and types the job. Nothing is installed on the old computer.
 

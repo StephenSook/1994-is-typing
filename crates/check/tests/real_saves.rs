@@ -2,7 +2,7 @@ mod saves;
 
 use check::{Input, book_sha, check};
 use contract::BookSource;
-use saves::{edited, replay};
+use saves::{edited, replay, whole_book};
 
 const STOCK: &str = "KEYSHOP.TBL";
 const NEW: usize = 977 * 120;
@@ -102,6 +102,47 @@ fn one_changed_byte_in_a_real_save_is_refused() {
         after.files.get_mut(STOCK).expect("stock")[NEW + at] ^= 1;
         refused(&input, &parent, &after);
         after.files.get_mut(STOCK).expect("stock")[NEW + at] ^= 1;
+    }
+}
+
+fn saved_key(input: &Input) -> &str {
+    let contract::Proof::Add { typed, .. } = &input.draft.proof else { panic!("an add") };
+    &typed.file_row_key
+}
+
+/// Bytes 1 to 3 of the header are the day of the last change: year, month, day.
+#[test]
+fn a_header_day_that_does_not_exist_is_refused() {
+    for (id, table) in [("sccv", "CVBCLIEN.DBF"), ("alankar", "ADDRESS.TRP"), ("camera3", "SOCIOS.DBF"), ("fluxo-1", "BANCO.DBF")] {
+        let (mut input, parent, mut after) = replay(id);
+        for (day, good) in [
+            ([27, 1, 1], true),
+            ([28, 2, 29], true),
+            ([127, 12, 31], true),
+            ([26, 255, 31], false),
+            ([26, 13, 1], false),
+            ([26, 0, 31], false),
+            ([26, 12, 0], false),
+            ([26, 12, 32], false),
+            ([27, 2, 29], false),
+            ([26, 4, 31], false),
+            ([0, 0, 0], false),
+        ] {
+            after.files.get_mut(table).expect("table")[1..4].copy_from_slice(&day);
+            if good {
+                let end = format!("20{:02}{:02}{:02}", day[0] % 100, day[1], day[2]);
+                input.machine_days = Some(check::MachineDays { start: "20261231".into(), end });
+                let mut own = input.clone();
+                own.draft.sha = book_sha(&after.files);
+                check(&own, &parent, &after, None).expect("a day");
+            } else {
+                assert_eq!(refused(&input, &parent, &after), "side", "{id} {day:?}");
+            }
+            // The program wrote the file of a visit at the desk too. A book from outside may carry the day of another tool.
+            let key = [saved_key(&input)];
+            assert_eq!(whole_book("desk", &input, &parent, &after, &key), if good { Ok(()) } else { Err("side") }, "{id} {day:?}");
+            assert_eq!(whole_book("import", &input, &parent, &after, &key), Ok(()), "{id} {day:?}");
+        }
     }
 }
 
@@ -321,6 +362,8 @@ fn an_edit_changes_one_box_of_one_row() {
         if row == 22 {
             let mut own = input.clone();
             own.draft.sha = book_sha(&other.files);
+            assert_eq!(refused(&own, &parent, &other), "day", "the 30th was not the day of the computer");
+            own.machine_days = Some(check::MachineDays { start: "20261230".into(), end: "20261231".into() });
             check(&own, &parent, &other, None).expect("own date");
         } else {
             assert_eq!(refused(&input, &parent, &other), "rows", "row {row}");
