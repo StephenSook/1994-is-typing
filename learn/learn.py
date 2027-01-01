@@ -545,7 +545,7 @@ class Learner:
         if not places:
             # A form with only numbers and dates: what was typed there, shown as typed, and found in the file.
             some = [self.record(n) for n in range(21, 27)]
-            for v, g in [(self.pair[0]["values"], self.pair[0]), *zip(some, self.with_values(some))]:
+            for v, g in [(self.base, self.pair[0]), *zip(some, self.with_values(some))]:
                 for x in self.boxes if g["landed"] else []:
                     if x["column"] in g["landed"]["found"].get(x["key"], []) and g["shown"].get(tuple(x["at"]), "").strip() == v[x["key"]]:
                         proven |= set(v[x["key"]])
@@ -567,7 +567,7 @@ class Learner:
                 row = self.my_row(g)
                 odd |= {(key, g["sent"][key]) for key in job if g["stop"] and g["at_box"] == key and g["sent"].get(key)}
                 for x in places:
-                    typed, shown = g["values"][x["key"]], g["shown"].get(tuple(x["at"]), "")
+                    typed, shown = job.get(x["key"], self.base[x["key"]]), g["shown"].get(tuple(x["at"]), "")
                     proven |= {a for a, b, c in zip(typed, row.get(x["column"], ""), shown) if a == b == c}
             rest = [x for x in rest if x not in proven]
         self.proven = "".join(sorted(proven))
@@ -597,6 +597,11 @@ class Learner:
                     x["further"] = "; ".join(f"{v} goes on in {words} after the save, and this form does not fill that" for v, words in more)
                     self.base = {**self.base, x["key"]: x["choices"][0]}
                     self.say(f"the box {x['key']} gets only {' '.join(x['choices'])}: {x['further']}")
+        if any(self.pair[0]["values"][x["key"]] != self.base[x["key"]] for x in self.boxes):
+            # The map does not allow the first records any more, and the checker would rightly refuse them.
+            self.pair = tuple(self.with_values([self.base, self.base]))
+            if not all(g["landed"] and not g["stop"] for g in self.pair):
+                raise NotLearned("the record does not land with the letters that the map offers")
 
     def short_lists(self):
         """A box of one to three letters often takes only what the program has in a list, like the states of a country. Which of our
@@ -702,7 +707,6 @@ class Learner:
         if strange:
             raise NotLearned(f"the way to a record needs {', '.join(strange)}, and the form has only these boxes: {', '.join(sorted(boxes))}", [self.show_question()])
         after, self.other = self.pair[0]["after"], None
-        mine = self.pair[0]["values"]  # not self.base: a letter that the map does not offer has left that one
         boxed = any(x["column"] == self.columns["key"] for x in self.boxes)
         if not boxed:
             # The program gives that number itself. Only a second record with its own number shows where it stands.
@@ -713,11 +717,11 @@ class Learner:
                 way["by"] = "last"  # the program gives that number itself, so no box holds it
             built = self.build(way)
             m = built["map"]
-            got = open_again(self.setup(folder=str(after)), m, mine, out, self.form_opened)
+            got = open_again(self.setup(folder=str(after)), m, self.base, out, self.form_opened)
             if not boxed and second["after"]:
                 two = open_again(self.setup(folder=str(second["after"])), m, self.record(9), self.new("second-again"), self.form_opened)
                 self.other = two["run"] and [after, second["after"], two["run"]["last"]]
-            said = self.proof(m, mine, self.pair[0], got)
+            said = self.proof(m, self.base, self.pair[0], got)
             good = said["state"] != "notSaved" and said["openedAgain"]
             if good and way["by"] != "last" and not got["typed"]:
                 way["by"] = "last"
