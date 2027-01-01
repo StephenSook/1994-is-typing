@@ -19,6 +19,18 @@ REPOS = {
     "caiiiycuk/js-dos": "2ea409b41189c380df5a91640bdbec8cf1e100e3",
     "emscripten-core/emscripten": "dc80f645ee70178c11666de0c3860d9e064d50e4",
 }
+# The submodules of emulators at that commit.
+PARTS = {
+    "native/dosbox": "528578d5a6f76afd4d5ef4e722b5670826f1183a",
+    "native/dosbox-x": "788fde99d3d451eab3621009186e5abe516f2b9c",
+    "native/sokol-lib": "fa3d7cbe9ca85b8b87824ac366c724cb0e33a6af",
+    "native/sokol-tools-bin": "8573f3ccbb2a8d05ff5a97295f8d2c7bdc2f6065",
+}
+# What the archive must hold stands here and not in the archive. One hash over the sorted list of every file and link that is not ours.
+TREE = "0263b53d3ed5a4d7d5e102f80c53bf29174363800216de584afa3e042e309f4e"
+# The archive that we keep. Its copies of our own files are from commit cf027cc.
+KEPT = "43d95529ea827bdfec18f452cda975d4fd8fc1de09754b4cc3f76f9a80801f8f"
+OURS = {"LICENSE.txt": LOCAL / "LICENSE.txt", "SOURCE.md": LOCAL / "SOURCE.md", "build.py": BUILD, "dosbox-source": Path(__file__)}
 # Without one of these the archive is not the source: the build files, the changed DOSBox, our packing step and the licence.
 NEEDED = (
     "REVISIONS", "BINARY.sha256", "LICENSE.txt", "SOURCE.md", "build.py", "dosbox-source", "zlib-1.3.1.tar.gz",
@@ -62,37 +74,50 @@ def pins():
     return "".join(f"{sha}  {name}\n" for name, sha in ENGINE.items())
 
 
+def tree(entries):
+    """One hash over the names, the bytes, the links and the right to run."""
+    return hashlib.sha256("".join(f"{name}\0{entries[name]}\n" for name in sorted(entries)).encode()).hexdigest()
+
+
 def verify(output):
-    """The archive agrees with its own list, and it is the source of the two files that we ship."""
-    actual, seen, small = {}, set(), {}
-    recorded = None
+    """The archive holds the source of the two files that we ship. Its own list must agree too, but that list proves nothing."""
+    actual, links, runs, small = {}, {}, set(), {}
     with tarfile.open(output, "r|gz") as archive:
         for member in archive:
-            if member.name in seen:
+            if member.name in actual or member.name in links:
                 raise SystemExit(f"{member.name} is in the archive twice")
-            seen.add(member.name)
             if not member.isfile():
+                links[member.name] = f"{member.type.decode()} {member.linkname}"
                 continue
+            if member.mode & 0o100:
+                runs.add(member.name)
             with archive.extractfile(member) as stream:
-                if member.name == "SHA256SUMS":
-                    recorded = stream.read().decode()
-                elif member.name in ("REVISIONS", "BINARY.sha256"):
+                if member.name in ("SHA256SUMS", "REVISIONS", "BINARY.sha256"):
                     small[member.name] = stream.read()
                     actual[member.name] = hashlib.sha256(small[member.name]).hexdigest()
                 else:
                     actual[member.name] = hashlib.file_digest(stream, "sha256").hexdigest()
-    if not recorded or recorded != "".join(f"{sha}  {name}\n" for name, sha in actual.items()):
+    actual.pop("SHA256SUMS", None)
+    if small.get("SHA256SUMS", b"").decode() != "".join(f"{sha}  {name}\n" for name, sha in actual.items()) or not actual:
         raise SystemExit("source archive checksum mismatch")
     missing = [name for name in NEEDED if name not in actual]
     if missing:
         raise SystemExit("not in the archive: " + ", ".join(missing))
     if small["BINARY.sha256"].decode() != pins():
         raise SystemExit("the archive belongs to another build")
-    revisions = small["REVISIONS"].decode().splitlines()
-    for repo, commit in REPOS.items():
-        if f"{commit}  {repo}" not in revisions:
+    revisions = {line.split()[1]: line.split()[0] for line in small["REVISIONS"].decode().splitlines()}
+    for repo, commit in (REPOS | PARTS).items():
+        if revisions.get(repo) != commit:
             raise SystemExit(f"wrong or missing revision for {repo}")
-    print(digest(output), output)
+    notes = ("REVISIONS", "BINARY.sha256", *OURS)
+    found = tree(links | {name: sha + " runs" * (name in runs) for name, sha in actual.items() if name not in notes})
+    if found != TREE:
+        raise SystemExit(f"the files in the archive are not the source that is pinned here: {found}")
+    whole = digest(output)
+    other = [name for name, path in OURS.items() if actual[name] != digest(path)]
+    if other and whole != KEPT:
+        raise SystemExit("not our own file of today: " + ", ".join(other))
+    print(whole, output, f"{len(actual) + len(links)} files and links")
 
 
 def collect(base, output):
@@ -102,7 +127,10 @@ def collect(base, output):
     for line in git(em, "submodule", "status", "--recursive").splitlines():
         if line.startswith(("-", "+", "U")):
             raise SystemExit(f"bad submodule: {line}")
-        revisions += line.strip() + "\n"
+        commit, path = line.split()[:2]
+        if PARTS.get(path) != commit:
+            raise SystemExit(f"wrong revision for {path}")
+        revisions += f"{commit}  {path}\n"
     if git(em / "native/dosbox", "rev-parse", "HEAD") != git(em, "rev-parse", "HEAD:native/dosbox"):
         raise SystemExit("wrong DOSBox revision")
     for name, repo in (("js-dos", "caiiiycuk/js-dos"), ("emscripten", "emscripten-core/emscripten")):
@@ -113,8 +141,8 @@ def collect(base, output):
         raise SystemExit("wrong zlib archive")
     (base / "REVISIONS").write_text(revisions)
     (base / "BINARY.sha256").write_text(pins())
-    for path in (LOCAL / "SOURCE.md", LOCAL / "LICENSE.txt", BUILD, Path(__file__)):
-        shutil.copy(path, base)
+    for name, path in OURS.items():
+        shutil.copy(path, base / name)
     with tarfile.open(output, "x:gz") as archive, (base / "SHA256SUMS").open("w") as sums:
         for path in sorted(base.rglob("*")):
             if ".git" in path.parts or path == base / "SHA256SUMS":
