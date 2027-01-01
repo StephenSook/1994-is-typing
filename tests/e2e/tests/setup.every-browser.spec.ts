@@ -3,7 +3,7 @@ import { chmodSync, mkdirSync, readFileSync, rmSync, truncateSync, writeFileSync
 import { join } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { answer, crash, file, fillAll, folder, pick, repo, row, shop, stopAll, temp, verdict } from './setup-shop';
+import { answer, breaks, crash, file, fillAll, folder, pick, repo, row, shop, stopAll, temp, verdict } from './setup-shop';
 
 const ONLY = 'Only a try can tell';
 const noFaults = async (page: Page) => { expect((await new AxeBuilder({ page }).analyze()).violations.map((v) => `${v.id}: ${v.nodes.map((n) => `${n.target} ${n.failureSummary}`).join()}`)).toEqual([]); };
@@ -259,6 +259,7 @@ test('a damaged table is named first', async ({ page }) => {
 });
 
 test('a file that the browser cannot open is named, and so is a table that breaks our reader. What the program tells by itself stays', async ({ page }) => {
+  await breaks(page);
   await page.goto('/setup/');
   const to = shop('fluxo', 'SHUT');
   writeFileSync(join(to, 'AAA.DBF'), crash());

@@ -40,7 +40,7 @@ export const worst = () => {
   cpSync(join(to, 'BANCO.DBF'), join(to, 'ANOTHER PROGRAM/BANCO.DBF'));
   return to;
 };
-/** A whole table that makes our fast reader break down: it looks for the next number of a counter, and behind this one there is none. */
+/** A whole table with a mark that `breaks` knows. */
 export const crash = () => {
   const rows = ['1', '18446744073709551615', '5'];
   const head = Buffer.alloc(66);
@@ -52,6 +52,29 @@ export const crash = () => {
   head[64] = 13;
   return Buffer.concat([head, Buffer.from(rows.map((row) => ` ${row.padEnd(20)}`).join('') + '\x1a', 'latin1')]);
 };
+/** Our real fast reader, until it is asked about a table like `crash`. Then it breaks down with a real trap of WebAssembly, and that one is of no use any more.
+    We know of no table that does this by itself, so the worker gets a few lines in front of its own. */
+export const breaks = (page: Page) => page.route(/doctor\.worker-[^/]*\.js$/, async (r) => {
+  const got = await r.fetch();
+  const front = () => {
+    const Real = WebAssembly.Instance;
+    // (module (func (export "fall") unreachable))
+    const trap = new Real(new WebAssembly.Module(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0, 1, 4, 1, 96, 0, 0, 3, 2, 1, 0, 7, 8, 1, 4, 102, 97, 108, 108, 0, 0, 10, 5, 1, 3, 0, 0, 11])));
+    const fall = trap.exports.fall as () => never;
+    type Call = (...numbers: number[]) => unknown;
+    const Stand = function Instance(module: WebAssembly.Module, imports: WebAssembly.Imports) {
+      const real = new Real(module, imports).exports as { memory: WebAssembly.Memory; ask: Call; keep: Call };
+      let [marked, broken] = [false, false];
+      const text = (at: number, length: number) => new TextDecoder('latin1').decode(new Uint8Array(real.memory.buffer, at, length));
+      const keep: Call = (...n) => { marked = text(n[4]!, Math.min(n[5]!, 200)).includes('18446744073709551615'); return broken ? fall() : real.keep(...n); };
+      const ask: Call = (...n) => { broken ||= marked && text(n[0]!, n[1]!).includes('"op":"columns"'); return broken ? fall() : real.ask(...n); };
+      return { exports: { ...real, ask, keep } };
+    };
+    Stand.prototype = Real.prototype; // the reader of the checker asks who made its own
+    WebAssembly.Instance = Stand as never;
+  };
+  await r.fulfill({ response: got, body: `(${front.toString()})();\n${await got.text()}` });
+});
 export const folder = (page: Page) => page.locator('input[type=file][webkitdirectory]');
 export const file = (page: Page) => page.locator('input[type=file]:not([webkitdirectory])');
 export const verdict = (page: Page) => page.locator('.verdict');
