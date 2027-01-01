@@ -12,6 +12,11 @@ export function read_book(meta: string, bytes: Uint8Array | number[]): string;
 
 export function read_screen(name: string, rows: number, vram: Uint8Array | number[]): string;
 
+/**
+ * Every record of the form's file by the fields of the form: the records that a shop starts with. For the server only.
+ */
+export function records(meta: string, bytes: Uint8Array | number[]): string;
+
 export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembly.Module;
 
 export interface InitOutput {
@@ -22,6 +27,7 @@ export interface InitOutput {
     readonly encode: (a: number, b: number, c: number, d: number) => [number, number, number, number];
     readonly read_book: (a: number, b: number, c: number, d: number) => [number, number, number, number];
     readonly read_screen: (a: number, b: number, c: number, d: number, e: number) => [number, number, number, number];
+    readonly records: (a: number, b: number, c: number, d: number) => [number, number, number, number];
     readonly __wbindgen_externrefs: WebAssembly.Table;
     readonly __wbindgen_malloc: (a: number, b: number) => number;
     readonly __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;
