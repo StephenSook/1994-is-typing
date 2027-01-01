@@ -15,6 +15,8 @@ import typing1994.logic.Refusal
 class Search(private val line: Line, private val scope: CoroutineScope) {
     var rows by mutableStateOf<List<Found>?>(null); private set
     var trouble by mutableStateOf<Trouble?>(null); private set
+    /** What was found stood there, and it went with the right to see it. */
+    var stood by mutableStateOf(false); private set
     var busy by mutableStateOf(false); private set
     private var text = ""
     /** Where and under which right the last question went out. */
@@ -39,8 +41,12 @@ class Search(private val line: Line, private val scope: CoroutineScope) {
         val (shop, turn) = asked ?: return
         val now = line.news.value
         if (turn == now.turn) return
-        rows = null
+        takeAway()
         if (!refused && now.mayShow && shop == now.shopId) ask()
+    }
+    private fun takeAway() {
+        if (rows?.isNotEmpty() == true) stood = true
+        rows = null
     }
     private fun ask() {
         asking?.cancel()
@@ -52,10 +58,10 @@ class Search(private val line: Line, private val scope: CoroutineScope) {
             try {
                 val found = line.find(text)
                 // The first search of all opens the shop on its way.
-                if (mine == number) { rows = found; trouble = null; asked = here() }
+                if (mine == number) { rows = found; trouble = null; stood = false; asked = here() }
             } catch (e: Exception) {
                 if (mine != number) return@launch
-                rows = null
+                takeAway()
                 // Something else took the right meanwhile. That is no word about this search.
                 trouble = if (e is CancellationException) null else troubleOf(e)
                 refused = e is Refusal && e.isNo

@@ -120,11 +120,14 @@ class Words(private val context: Context) {
         val format = if (day(at) == day(System.currentTimeMillis())) DateFormat.getTimeInstance(DateFormat.SHORT, regional()) else DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, regional())
         return format.format(Date(at))
     }
-    /** Why the shop's values do not stand there. After a no of the shop the line is not lost, and nobody reads that it is. */
-    fun hidden(now: Now) = t(if (now.saysNo && !now.phone.offline) R.string.noDetails else R.string.lostLine)
+    /**
+     * Why the shop's values do not stand there. After a no of the shop the line is not lost, and nobody reads that it is. Only somebody who saw
+     * an entry or a record there ([stood]) reads that it is gone.
+     */
+    fun hidden(now: Now, stood: Boolean): String? = if (!now.saysNo || now.phone.offline) t(R.string.lostLine) else if (stood) t(R.string.noDetails) else null
     /** Why there is no line to the old computer now. */
-    private fun why(link: Link, now: Now): String? = when (link) {
-        Link.Off -> t(R.string.notConnected); Link.Busy -> t(R.string.full); Link.Closed -> t(R.string.off); Link.Lost -> hidden(now)
+    private fun why(link: Link, now: Now, stood: Boolean): String? = when (link) {
+        Link.Off -> t(R.string.notConnected); Link.Busy -> t(R.string.full); Link.Closed -> t(R.string.off); Link.Lost -> hidden(now, stood)
         else -> null
     }
 
@@ -138,7 +141,7 @@ class Words(private val context: Context) {
             Say.Saved -> if (said.kind == JobKind.Undo) title = t(R.string.undone) else if (said.kind == JobKind.Restore) title = t(R.string.restore) else { title = t(R.string.saved); more = savedLine(s) }
             Say.WaitingOnPhone -> {
                 title = t(R.string.waiting_on_phone, s.waiting)
-                more = if (s.offline) t(R.string.sendLater) else why(said.link, now)
+                more = if (s.offline) t(R.string.sendLater) else why(said.link, now, stood = false)
             }
             Say.Waiting -> { title = t(R.string.waiting); more = s.position?.let { if (it == 1L) t(R.string.next) else n(R.plurals.queue, it - 1) } }
             Say.Typing -> { title = typing(program); more = t(R.string.putDown) }
@@ -170,7 +173,7 @@ class Words(private val context: Context) {
         val was = said.before?.let { state -> (if (state == JobState.Saved && said.kind == JobKind.Undo) t(R.string.undone) else if (state == JobState.Saved && said.kind == JobKind.Restore) t(R.string.restore) else title(state, program)) + said.at?.let { ", " + clock(it) }.orEmpty() }
         // What was proven keeps its word, with its time. That the phone has no line now is another fact, and it has its own words.
         val proven = s.say == Say.Saved || s.say == Say.Undone
-        val line = if (!proven || said.before == null && !s.offline) null else if (s.offline) t(R.string.offline) else if (said.ended) t(R.string.droppedHint) else why(said.link, now) ?: t(R.string.refreshing)
+        val line = if (!proven || said.before == null && !s.offline) null else if (s.offline) t(R.string.offline) else if (said.ended) t(R.string.droppedHint) else why(said.link, now, stood = true) ?: t(R.string.refreshing)
         val time = if (proven) said.before?.let { said.at }?.let(::clock) else null
         return Told(s.say, title, if (said.silent) t(R.string.noAnswer) else time ?: more ?: was, s, said.ended, said.asks, was, line, said.silent)
     }

@@ -143,13 +143,32 @@ import Testing
     two.instead["door"] = { _ in (Data("{}".utf8), 403) }
     await two.station.again()
     await settled()
-    #expect(two.station.link == .lost && Words.why(two.station) == Words.noDetails)
+    #expect(two.station.link == .lost && Words.why(two.station, stood: true) == Words.noDetails)
+    #expect(Words.why(two.station, stood: false) == nil && Words.hidden(two.station, stood: false) == nil, "nothing stood there")
+    let (_, ana) = try await two.save("Ana")
+    let said = two.station.said(ana)
+    #expect(said.status.name == .waiting_on_phone && Words.say(said, .sccv).more == nil, "its words stand there still")
     two.instead["door"] = { _ in throw URLError(.notConnectedToInternet) }
     await two.station.again()
     await settled()
-    #expect(two.station.link == .lost && Words.why(two.station) == Words.lostLine && Words.hidden(two.station) == Words.lostLine)
+    #expect(two.station.link == .lost && Words.why(two.station, stood: false) == Words.lostLine && Words.hidden(two.station, stood: true) == Words.lostLine)
   }
 
+  @Test func what_was_found_and_taken_away_is_told_and_an_empty_search_is_not() async throws {
+    for found in [true, false] {
+      let two = try TrustTests.Two()
+      try await two.station.openGuestShop()
+      two.instead["find_records"] = { _ in (found ? json([Recorded.read(RecordRow.self, "shapes/record-row")]) : Data("[]".utf8), 200) }
+      two.world.snapshot()
+      let search = Search(station: two.station)
+      await search.look("ann")
+      two.instead["door"] = { _ in (Data("{}".utf8), 403) }
+      await two.station.again()
+      await settled()
+      await search.again()
+      #expect(!two.station.mayShow && search.rows == nil && search.stood == found)
+    }
+  }
   @Test func a_copy_that_was_put_back_says_restored() {
     #expect(Words.title(Said.Known(state: .saved, at: Date(), kind: .restore), .sccv) == Words.restore)
   }

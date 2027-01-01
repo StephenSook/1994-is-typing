@@ -72,9 +72,9 @@ extension Words {
   }
 
   /// Why the line itself does not go on. After a no of the shop the line is not lost, and nobody reads that it is.
-  @MainActor public static func why(_ station: Station) -> String? { station.link == .lost ? hidden(station) : why(station.link) }
-  /// Why the shop's values do not stand there.
-  @MainActor public static func hidden(_ station: Station) -> String { station.saysNo && !station.phone.offline ? noDetails : lostLine }
+  @MainActor public static func why(_ station: Station, stood: Bool) -> String? { station.link == .lost ? hidden(station, stood: stood) : why(station.link) }
+  /// Why the shop's values do not stand there. After a no only somebody who saw an entry or a record there (`stood`) reads that it is gone.
+  @MainActor public static func hidden(_ station: Station, stood: Bool) -> String? { !station.saysNo || station.phone.offline ? lostLine : stood ? noDetails : nil }
   static func why(_ link: Station.Link) -> String? {
     switch link {
     case .off: notConnected

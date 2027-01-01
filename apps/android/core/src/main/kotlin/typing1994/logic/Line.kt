@@ -248,7 +248,8 @@ class Line(
         if (left > 0) {
             hides = scope.launch { delay(left); hides = null; lookAtRight() }
             if (state.value.mayShow) return
-            state.update { it.copy(mayShow = true, saysNo = false).typed() }
+            // An answer to something else brings the values back. The line itself still stands at the no of the door.
+            state.update { it.copy(mayShow = true, saysNo = it.saysNo && it.link == Link.Lost).typed() }
             onShow()
         } else if (state.value.mayShow) hide()
     }
@@ -738,7 +739,7 @@ class Line(
 
     private fun onPage(page: Page) {
         if (state.value.link == Link.Ended) return
-        state.update { it.copy(page = page, link = if (page.needSnapshot) it.link else Link.Open).typed() }
+        state.update { it.copy(page = page, link = if (page.needSnapshot) it.link else Link.Open, saysNo = it.saysNo && page.needSnapshot).typed() }
         // The shop of somebody else runs after all. So what was written when it seemed to be over stays here until the person sends it.
         if (state.value.link == Link.Open && state.value.joined && state.value.loose > 0) try { session.holdBack(); refresh() } catch (e: Exception) { onError(e) }
     }

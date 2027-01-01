@@ -358,7 +358,7 @@ fun NoteLine(now: Now, form: Form) {
         else -> when (now.link) {
             Link.Off -> words.t(R.string.notConnected)
             Link.Busy -> words.t(R.string.full)
-            Link.Lost -> words.hidden(now)
+            Link.Lost -> words.hidden(now, stood = phone.draft.row != null)
             Link.Opening, Link.Resting -> words.t(R.string.writeNow)
             Link.Closed -> { act = words.t(R.string.buttonRetry) to parts.line::again; words.t(R.string.off) }
             Link.OldApp -> words.t(R.string.tooOld)

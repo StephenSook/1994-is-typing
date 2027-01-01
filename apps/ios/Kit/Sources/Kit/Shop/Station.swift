@@ -168,7 +168,9 @@ public struct Found: Sendable, Equatable, Identifiable {
     if left > 0 {
       hides = clock.later(left) { [weak self] in self?.lookAtRight() }
       guard !mayShow else { return }
-      (mayShow, saysNo) = (true, false)
+      mayShow = true
+      // An answer to something else brings the values back. The line itself still stands at the no of the door.
+      if link != .lost { saysNo = false }
       for run in onShow { run() }
     } else if mayShow { hide() }
   }
@@ -423,7 +425,7 @@ public struct Found: Sendable, Equatable, Identifiable {
     guard link != .ended else { return }
     page = next
     if next.screen != nil || !sees { askedAt = nil }
-    if !next.needSnapshot { link = .open }
+    if !next.needSnapshot { (link, saysNo) = (.open, false) }
   }
   private func heard(_ word: LineWord) {
     guard link != .ended else { return }
@@ -1246,7 +1248,7 @@ public struct Found: Sendable, Equatable, Identifiable {
     // It went out and no answer came. While that answer can still come there is nothing for the person to do.
     if state == nil, went, phone.machine != .old_app { return say(.unsure, asks: line[id] != .sent, sent: true) }
     let status = says(state, book.position(id), page ?? Page(shopId: ""), phone), why = status.name == .waiting_on_phone && !phone.offline || status.name == .machine_wait
-    return Said(status: status, why: why || link == .ended ? link : nil, asks: silent, silent: silent)
+    return Said(status: status, why: why && !(link == .lost && saysNo) || link == .ended ? link : nil, asks: silent, silent: silent)
   }
 }
 

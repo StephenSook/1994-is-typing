@@ -97,7 +97,8 @@ fun FindScreen(now: Now, onBack: () -> Unit) {
                 TextBox(query, Modifier.focusRequester(focus), words.t(R.string.findLabel), action = ImeAction.Search, onDone = { if (!search.busy) { keyboard.clearFocus(); search.look(query) } }, onChange = { query = it })
             }
             if (search.busy) Reading()
-            if ((rows != null || search.trouble != null) && !now.mayShow) Say(words.hidden(now), modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }, colour = LocalLook.current.muted)
+            val why = if ((search.stood || rows != null || search.trouble != null) && !now.mayShow) words.hidden(now, search.stood || rows?.isNotEmpty() == true) else null
+            if (why != null) Say(why, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }, colour = LocalLook.current.muted)
             else if (rows?.isEmpty() == true) Say(words.t(R.string.findNone), modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }, colour = LocalLook.current.muted)
             else search.trouble?.let { Say(words.t(sayOf(it)), modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }, colour = LocalLook.current.stop) }
         }

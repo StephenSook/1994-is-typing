@@ -336,10 +336,25 @@ class PersonTest {
         val words = Words(context)
         instead["door"] = { Reply(403, "{}") }
         line.again(); rest()
-        assertEquals(Link.Lost to context.getString(R.string.noDetails), now.link to words.hidden(now))
+        assertEquals(Link.Lost to context.getString(R.string.noDetails), now.link to words.hidden(now, stood = true))
+        assertNull("nothing stood there", words.hidden(now, stood = false))
+        assertNull("its words stand there still", save("Ana").let { words.told(now.copy(entries = emptyMap(), line = mapOf(it to Step.New), phone = now.phone.copy(waiting = 1)), it, SCCV).also { told -> assertEquals(Say.WaitingOnPhone, told.say) }.more })
         instead["door"] = { throw IOException("no network") }
         line.again(); rest()
-        assertEquals(Link.Lost to context.getString(R.string.lostLine), now.link to words.hidden(now))
+        assertEquals(Link.Lost to context.getString(R.string.lostLine), now.link to words.hidden(now, stood = false))
+    }
+    @Test fun `what was found and taken away is told and an empty search is not`() {
+        for (found in listOf(true, false)) {
+            open(); picture()
+            if (!found) instead["find_records"] = { Reply(200, "[]") }
+            val search = Search(line, scope)
+            search.look("ann"); rest()
+            instead["door"] = { Reply(403, "{}") }
+            line.again(); rest(); search.again(); rest()
+            assertEquals(Triple(false, null, found), Triple(now.mayShow, search.rows, search.stood))
+            instead.clear(); close(); context.deleteDatabase(file)
+        }
+        open()
     }
     @Test fun `a copy that was put back says Restored`() {
         val id = provenEntry()
