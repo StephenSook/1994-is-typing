@@ -171,8 +171,11 @@ fn an_index_of_another_table_may_stay_as_it_was() {
     assert_eq!(answer(&input, &parent, &after), Ok(()));
 }
 
+/// What is wrong, in which file, and how to do it.
+type HarmIn<'a> = (&'a str, &'a str, &'a dyn Fn(&mut Vec<u8>));
+
 /// Every pair of damage and index here got a yes before the checker knew what an unknown byte means: a guess is no match.
-fn refused(id: &str, keys: &[&str], harm: &[(&str, &str, &dyn Fn(&mut Vec<u8>))]) {
+fn refused(id: &str, keys: &[&str], harm: &[HarmIn]) {
     let (input, parent, after) = replay(id);
     assert_eq!(answer(&input, &parent, &after), Ok(()), "{id}");
     let mut through = Vec::new();
@@ -334,4 +337,23 @@ fn a_list_of_different_names_may_leave_out_a_second_one() {
     index_again(&mut wrong);
     file(&mut wrong, "SOCIOS.DBF")[609 + 6] = b'X';
     assert_eq!(whole_book("desk", &input, &parent, &wrong, &["1", "2", MEMBER]), Err("side"));
+}
+
+/// A rule of the program that writes every letter as the next one. Its keys are right, and a new letter must not stop the save.
+#[test]
+fn a_function_that_changes_letters_is_left_alone() {
+    let (input, mut parent, mut after) = replay("fluxo-1");
+    for book in [&mut parent, &mut after] {
+        let index = file(book, "BANCONT.NTX");
+        let (len, count) = (usize::from(index[14]), usize::from(index[1024]));
+        for at in (0..count).map(|n| entry(index, n) + 8).collect::<Vec<_>>() {
+            index[at..at + len].iter_mut().for_each(|b| *b += 1);
+        }
+        index[22..39].copy_from_slice(b"CODE(BAN->BANCO)\0");
+    }
+    let seen: std::collections::BTreeSet<u8> = parent.files["BANCO.DBF"].iter().copied().collect();
+    let name = input.job.values().expect("values")["account"].clone();
+    let table = text::Table::by_name("cp850").expect("table");
+    assert!(name.chars().any(|c| !seen.contains(&table.byte(c).expect("letter"))), "{name} brings a new letter");
+    assert_eq!(answer(&input, &parent, &after), Ok(()));
 }

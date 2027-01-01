@@ -177,6 +177,10 @@ impl Shown {
     fn by(key: &Key, index: &Index, table: &Table, map: &FormMap) -> Option<Self> {
         let mut shown = Self::default();
         let missing = shown.entries(key, index, table, &|_, _| true)?;
+        // A function that turns letters into something else. What it makes of a letter that is new here nobody can say.
+        if shown.letters.iter().any(|((part, from), to)| key.is_own(*part) && !may_become(*from, *to, map)) {
+            return None;
+        }
         for pair in index.entries.windows(2) {
             if let Some((x, y)) = differ(&pair[0].1, &pair[1].1) {
                 if x > y && known(x, y) {

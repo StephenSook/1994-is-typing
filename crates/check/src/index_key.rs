@@ -45,6 +45,11 @@ impl<'a> Key<'a> {
         self.parts.iter().any(|p| p.column.name == column)
     }
 
+    /// This part is made by a function that we know only by what it did.
+    pub fn is_own(&self, part: usize) -> bool {
+        self.parts.get(part).is_some_and(|p| matches!(p.form, Form::Own))
+    }
+
     /// The short names of tables that the rule uses.
     pub fn aliases(&self) -> impl Iterator<Item = &String> {
         self.parts.iter().filter_map(|p| p.alias.as_ref())
