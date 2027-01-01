@@ -147,7 +147,7 @@ export function live(options: Options) {
     if (!event || unread) badMessages++;
     if (lost) {
       // What it said can be anything, so nothing good is said any more until the machine has told it all again.
-      update({ ...page, forAll: page.forAll + 1, needSnapshot: true, away: false });
+      update({ ...page, forAll: page.forAll + 1, toldRev: NaN, needSnapshot: true, away: false });
       if (socket === current) askSnapshot();
       return;
     }

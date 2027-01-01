@@ -530,6 +530,15 @@ it('a message that nobody can read can be about every entry, so each answer on i
   expect(page.key()).not.toBe('saved');
   page.line.close();
 });
+it.each([['the same book and nothing lost', [], 'saved'], ['a message that nobody can read', [{ t: 'from_next_year' }], 'refreshing']] as const)('an entry that the next picture does not name, after %s', async (_, words, key) => {
+  const page = await open();
+  await page.picture([J]);
+  page.database.read_job = () => new Promise(() => undefined);
+  await page.hear(...words as unknown as never[]);
+  await page.picture([]);
+  expect(page.key()).toBe(key);
+  page.line.close();
+});
 it('on a line without a picture a message brings its version and its state, and its receipt is compared with nothing', async () => {
   const page = await open();
   await page.picture([J]);

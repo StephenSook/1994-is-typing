@@ -23,7 +23,7 @@ export interface Page {
   fence: number;
   seq: number;
   headRev: number;
-  /** Up to this version of the book every change is known together with what it did to the jobs. */
+  /** Up to this version of the book every change is known together with what it did to the jobs. NaN: something was lost, so nobody knows before the next picture. */
   toldRev: number;
   eventNo: number;
   jobs: ReadonlyMap<string, JobInSnapshot>;

@@ -27,6 +27,14 @@ it('a job that a picture of the same book does not name is as it was', () => {
   expect(says(receive(gone, { ...saved, seq: 4 }, 3), add.id).key).toBe('saved');
 });
 
+it.each([['before the picture', 2, 1], ['right at the picture', 0, 2]])('after a hole %s nobody knows if the book is the same, so a job that the picture does not name is asked about', (_, before, at) => {
+  const known = receive(first, { ...saved, seq: 2 }, 1);
+  const here = before ? receive(known, { t: 'here', shopId: add.shopId, fence: saved.fence, seq: 2 + before } as never, 2) : known;
+  const next = receive(here, { ...snapshot, headRev: saved.headRev, jobs: [], seq: here.seq + at }, 3);
+  expect(next.jobs.has(add.id)).toBe(false);
+  expect(next.book.get(add.id)!.version).toBe(saved.stateVersion);
+});
+
 it('a fresh connection needs a full screen even when the frame numbers match', () => {
   const screen = receive(first, event('screen-full', 'screen'), 1);
   const back = receive(reconnect(screen), snapshot, 2);

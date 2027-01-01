@@ -98,7 +98,8 @@ function take(before: Page, e: LiveEvent, now: number, unread?: Unread): Page {
   const base = e.fence > page.fence ? reconnect(page) : page;
   const gap = e.seq !== base.seq + 1;
   const needFullScreen = base.needFullScreen || (gap && !!base.screen);
-  const next = { ...base, fence: e.fence, seq: e.seq, lastSignal: now, needFullScreen };
+  // What was lost in between can be an undo. A new line begins with a number of its own, and its picture is new.
+  const next = { ...base, fence: e.fence, seq: e.seq, lastSignal: now, needFullScreen, ...(gap && base.seq && { toldRev: NaN }) };
   if (e.t === 'job') next.words = more(page, e.id);
   const book = new Map(page.book);
   // A message about one entry has one word.
@@ -109,7 +110,7 @@ function take(before: Page, e: LiveEvent, now: number, unread?: Unread): Page {
     if (e.rightsVersion < page.rights) return { ...e.jobs.reduce<Page>((all, job) => lateWord(all, job, unread?.has(job) ? unread.get(job)!.state : job.state), next), needSnapshot: true, away: !gap && (!base.needSnapshot || base.away) && e.headRev <= page.toldRev };
     if (e.eventNo < page.eventNo || e.headRev < page.headRev) return { ...next, needSnapshot: true };
     // A job that the picture does not name is as it was. Only when the book went on, or the job was still on its way, nobody knows: then its version stays, and it is asked about.
-    const same = e.headRev === page.toldRev;
+    const same = e.headRev === next.toldRev;
     const named = new Set(e.jobs.map((j) => j.id));
     const jobs = new Map([...page.jobs].filter(([id, job]) => !named.has(id) && same && settled(job)));
     for (const job of e.jobs) {
@@ -128,8 +129,8 @@ function take(before: Page, e: LiveEvent, now: number, unread?: Unread): Page {
     const word = e.t === 'job' ? note(book, e, damaged, base.lineRights === page.rights) : undefined;
     const over = old && word && (word.stateVersion > old.stateVersion || word.state !== old.state);
     // An undo names itself and not what it took back, and a record names no entry at all. After those every picture of an older book is too old.
-    const rev = e.t === 'record' ? e.rev : e.t === 'job' && e.state === 'saved' && changesOthers(e) ? e.headRev : 0;
-    return { ...late, book, ...(over && { jobs: new Map([...page.jobs].filter(([id]) => id !== old.id)) }), headRev: Math.max(page.headRev, rev), away: base.needSnapshot && base.away && rev <= page.toldRev };
+    const rev = e.t === 'record' ? e.rev : e.t === 'job' && (e.state === 'saved' || !!unread) && changesOthers(e) ? e.headRev : 0;
+    return { ...late, book, ...(over && { jobs: new Map([...page.jobs].filter(([id]) => id !== old.id)) }), headRev: Math.max(page.headRev, rev), away: base.needSnapshot && base.away && rev <= next.toldRev };
   }
   switch (e.t) {
     case 'screen': return screenUpdate(next, e);
