@@ -20,8 +20,8 @@ export function Guide({ home }: { home: string }) {
   return (
     <>
       <Fold title="What breaks">
-        <table role="table">
-          <caption>Phone messages in the <a href={home + 'apps/web/src/phone/says.ts'}>save rules</a></caption>
+        <p>Phone messages in the <a href={home + 'apps/web/src/phone/says.ts'}>save rules</a></p>
+        <table role="table" aria-label="Phone messages in the save rules">
           <thead role="rowgroup"><tr role="row">
             <th scope="col" role="columnheader">What breaks</th>
             <th scope="col" role="columnheader">What you see</th>

@@ -77,6 +77,7 @@ export default function Desk(p: DeskProps) {
     Escape: () => stand?.(),
   });
   useFocusOnMove(root, standing);
+  useVisibleField(root);
 
   const open = (id: WindowId) => { if (standing) sit(); windows.open(id); };
   const onCut = act.cut && (() => setAsking('power'));
@@ -122,4 +123,32 @@ function useFocusOnMove(root: RefObject<HTMLElement | null>, standing: boolean) 
     if (has && has !== document.body && !has.closest('[inert]')) return;
     root.current?.querySelector<HTMLElement>(standing ? '[data-tape="sit"]' : '.bar-stand')?.focus({ preventScroll: true });
   }, [root, standing]);
+}
+
+// A change of text size or window width can move the active field under
+// Save without moving focus. Scroll only the form, never the whole room.
+function useVisibleField(root: RefObject<HTMLElement | null>) {
+  useEffect(() => {
+    const form = root.current?.querySelector<HTMLElement>('.ph');
+    if (!form || typeof ResizeObserver === 'undefined') return;
+    const show = () => {
+      const field = form.querySelector<HTMLElement>('input:focus, select:focus, textarea:focus');
+      if (!field) return;
+      const box = form.getBoundingClientRect();
+      const r = field.getBoundingClientRect();
+      const footer = form.querySelector<HTMLElement>('.ph-foot');
+      const end = footer && getComputedStyle(footer).position === 'sticky'
+        ? Math.min(box.bottom, footer.getBoundingClientRect().top) : box.bottom;
+      const delta = r.bottom > end ? r.bottom - end + 4 : r.top < box.top ? r.top - box.top - 4 : 0;
+      if (delta) form.scrollTop += delta * form.offsetHeight / box.height;
+    };
+    const observer = new ResizeObserver(show);
+    observer.observe(form);
+    for (const child of form.children) observer.observe(child);
+    form.addEventListener('focusin', show);
+    return () => {
+      observer.disconnect();
+      form.removeEventListener('focusin', show);
+    };
+  }, [root]);
 }

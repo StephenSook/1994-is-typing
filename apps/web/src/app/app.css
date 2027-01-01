@@ -26,6 +26,7 @@ body { background: #fff; color: #1c1e1b; }
 /* Standing in the room: one picture with both screens in it. The numbers are the phone in places.data.json. */
 .desk[data-layout='room'] { display: block; container-type: size; }
 .room-place { position: absolute; inset: 0; background: none; }
+[data-layout='room'] > header.backroom { position: absolute; inset: 0; }
 [data-layout='room'] > .phone-slot {
   --top-of-phone: calc(var(--p) * 62 - var(--top));
   position: absolute; left: calc(var(--p) * 893 - var(--left)); top: var(--top-of-phone); width: calc(var(--p) * 354);
@@ -92,3 +93,10 @@ body { background: #fff; color: #1c1e1b; }
 
 /* With very large text the bar and the strip may not push the form off the page. */
 @media (max-height: 560px) { .desk[data-layout='phone'] { height: auto; min-height: 100svh; overflow: visible; } }
+
+/* Give height back to the result as the type grows. At 16px the strip stays 200px. */
+@media (max-width: 655px) {
+  .desk:has(.answer[data-key='saved']) .strip-glass:not(:has(.old-card)) {
+    height: clamp(48px, 360px - 10rem, 200px);
+  }
+}

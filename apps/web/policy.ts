@@ -65,5 +65,6 @@ export function withPolicy(html: string, path = '/index.html', live: ReturnType<
   if (proof) html = html.replaceAll('<iframe ', `<iframe allow="camera 'none'; microphone 'none'; geolocation 'none'" `);
   return html.replace(charset, `$&
     <meta name="referrer" content="no-referrer" />
-    <meta http-equiv="Content-Security-Policy" content="${policy}" />`);
+    <meta http-equiv="Content-Security-Policy" content="${policy}" />
+    <link rel="icon" type="image/svg+xml" href="/monitor.svg" />`);
 }
