@@ -24,7 +24,7 @@ function bench(reserved: object = { state: 'ready', machineId: 'vm', url: 'machi
     machines, key: async () => 'ours', now: () => now, house: { backend: 'b', publishableKey: 'p', gate: 'g', checker: 'c' },
     visitor: (bearer) => async (name, args) => {
       asked.push({ name, args, as: bearer ?? 'guest' });
-      return { shopId: shop, role: 'guest', session: 'one', kind: 'guest', place: 'cloud', sees: 'everything', endsAt: '2027-01-03T12:20:00Z', work: true, ...may };
+      return { shopId: shop, role: 'guest', rightsVersion: 4, session: 'one', kind: 'guest', place: 'cloud', sees: 'everything', endsAt: '2027-01-03T12:20:00Z', work: true, ...may };
     },
     call: async (name, args) => {
       asked.push({ name, args, as: 'service' });
@@ -48,7 +48,7 @@ test('an open door says where, how long, and who it is', async () => {
   if (door.source !== 'aws') throw Error('no door');
   expect([status, door.port, door.sees, door.endsAt, door.token, b.minutes()]).toEqual([200, 8080, 'everything', '2027-01-03T12:20:00.000Z', 'the key of AWS', 20]);
   const [ticket, mark] = new URL(door.url).searchParams.get('ticket')!.split('.');
-  expect(JSON.parse(Buffer.from(ticket!, 'base64url').toString())).toEqual({ session: 'one', role: 'guest', sees: 'everything', until: Date.parse('2027-01-03T12:20:00Z') });
+  expect(JSON.parse(Buffer.from(ticket!, 'base64url').toString())).toEqual({ session: 'one', rightsVersion: 4, sees: 'everything', until: Date.parse('2027-01-03T12:20:00Z') });
   expect(mark).toBe(createHmac('sha256', Buffer.from(ticketKey('ours', 'r1'), 'hex')).update(ticket!).digest('hex'));
   expect(JSON.stringify(body)).not.toContain(credential);
 });
@@ -80,8 +80,8 @@ test('a shop on its own computer needs no machine, and an old page is told so', 
 
 test('somebody who may not come in starts no machine', async () => {
   const b = bench();
-  b.tools.visitor = () => async () => { throw new Refused(404, 'not_found'); };
-  for (const path of ['/door', '/wake']) expect((await b.post(path, path === '/door' ? request : { shopId: shop })).status).toBe(404);
+  b.tools.visitor = () => async () => { throw new Refused(410, 'gone'); };
+  for (const path of ['/door', '/wake']) expect((await b.post(path, path === '/door' ? request : { shopId: shop })).status).toBe(410);
   expect(b.asked).toEqual([]);
 });
 
@@ -110,10 +110,10 @@ test('a machine that does not hear the bell is not called on', async () => {
 
 test('a machine gets one address for one copy', async () => {
   const b = bench();
-  const me = { shopId: shop, fence: 3, secret: '5'.repeat(64) };
+  const me = { shopId: shop, fence: 3, secret: '5'.repeat(64), runner: 2 };
   expect((await b.post('/copy', { ...me, read: 'programs/sccv/start' })).body).toEqual({ url: 'read programs/sccv/start v1' });
   expect((await b.post('/copy', { ...me, write: sha })).body).toEqual({ url: `write shops/${shop}/${sha}`, headers: { 'if-none-match': '*' } });
-  expect(b.asked[0]!.args).toEqual({ shop_id: shop, fence: 3, secret: me.secret, caller_key: 'ours', object: 'programs/sccv/start' });
+  expect(b.asked[0]!.args).toEqual({ shop_id: shop, fence: 3, secret: me.secret, runner: 2, caller_key: 'ours', object: 'programs/sccv/start' });
   for (const bad of [me, { ...me, write: '../x' }, { ...me, read: 'x', write: sha }]) expect((await b.post('/copy', bad)).status).toBe(400);
 });
 
