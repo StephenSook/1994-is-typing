@@ -94,7 +94,7 @@ class PersonTest {
     private fun close() { phone.hold(); line.close(); scope.cancel(); rest(); db.close() }
     private fun rest() = clock.runCurrent()
     private fun goOn(seconds: Int) { clock.advanceTimeBy(seconds * 1000L); rest() }
-    private fun does(work: suspend () -> Unit) { scope.launch { try { work() } catch (_: IOException) { } catch (_: Refusal) { } }; rest() }
+    private fun does(work: suspend () -> Unit) { scope.launch { try { work() } catch (_: IOException) { } catch (_: Refusal) { } catch (_: UnclearAnswer) { } }; rest() }
     private fun onDisk(words: String) = words in context.getDatabasePath(file).readBytes().toString(Charsets.ISO_8859_1)
     @After fun end() { close(); context.deleteDatabase(file) }
 

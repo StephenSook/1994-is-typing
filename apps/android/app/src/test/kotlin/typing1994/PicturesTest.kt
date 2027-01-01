@@ -118,7 +118,7 @@ class PicturesTest(private val name: String, private val phone: String, private 
         }
         rule.onNodeWithContentDescriptionOf(word(R.string.windowProgram)).performClick(); keep("23-glass"); back()
 
-        for ((door, link) in listOf("starting" to Link.Opening, "practice" to Link.Busy, "off" to Link.Closed, "old_app" to Link.OldApp, "ended" to Link.Ended)) {
+        for ((door, link) in listOf("starting" to Link.Opening, "practice" to Link.Busy, "off" to Link.Closed, "old_app" to Link.OldApp, "refused" to Link.Lost, "ended" to Link.Ended)) {
             shop.set("""{"door":"$door"}""")
             rule.runOnUiThread { parts.line.again() }
             rule.until(door) { now.link == link }

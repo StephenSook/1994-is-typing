@@ -22,7 +22,7 @@ START = {
     "ahead": 2,          # how many are before a job that stays waiting
     "sees": "everything",  # everything no_screen: what this person may see
     "rights": 1,         # the number of this person's rights, in every answer and every picture
-    "door": "aws",       # aws practice off old_app starting ended
+    "door": "aws",       # aws practice off old_app starting refused ended
     "net": "good",       # good down refuse (no job is taken, and it says so) unclear (it is done, but the answer is lost) garbled (done, but nobody can read the answer) slow
     "slow": 2.0,         # seconds that every answer takes when net is slow
     "stop_at": None,     # the box where a job in mode typing or power stands still
@@ -225,6 +225,7 @@ def rpc(name, a):
 def door(s):
     kind = control["door"]
     if s is None or kind == "ended": return 401, {}
+    if kind == "refused": return 403, {}
     if kind == "old_app": return 426, {"source": "old_app"}
     if kind in ("practice", "off"): return 503, {"source": "practice", "reason": "full" if kind == "practice" else "off"}
     if kind == "starting": return 202, {"source": "starting", "retryAfterSeconds": 2, "waitingFor": "machine"}
