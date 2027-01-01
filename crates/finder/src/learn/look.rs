@@ -52,6 +52,8 @@ pub struct Around {
     pub ours: Vec<At>,
     /// Places of a clock.
     pub moving: Vec<usize>,
+    /// What the screen showed since the last key, in order, with what it shows now.
+    pub since: Vec<Frame>,
     /// What a person said, each for the full text of one question.
     pub told: Vec<Told>,
     /// What a person typed on the way, and where.
@@ -356,9 +358,41 @@ impl Frame {
         ours.chain(self.clock(table, around)).collect()
     }
 
+    /// The digits of every time of day: `14:05`, `14:05:09`, and `2:05:09pm` with am or pm right behind it. A number that is no real
+    /// time is a text like all others, and so is am or pm.
+    pub fn times(&self, table: &Table) -> BTreeSet<usize> {
+        let mut got = BTreeSet::new();
+        for row in 0..self.rows {
+            let line = self.letters(table, row);
+            let part = |x: &usize| line[*x].is_ascii_digit() || line[*x] == ':';
+            let mut next = 0;
+            while let Some(from) = (next..COLS).find(part) {
+                let to = (from..COLS).find(|x| !part(x)).unwrap_or(COLS);
+                next = to;
+                let word: String = line[from..to].iter().collect();
+                let parts: Vec<&str> = word.split(':').collect();
+                let behind: String = line[to..].iter().take_while(|c| c.is_alphanumeric()).collect::<String>().to_lowercase();
+                let half = behind == "am" || behind == "pm";
+                let beside = |c: Option<&char>| c.is_some_and(|c| c.is_alphanumeric() || "=.,/-+$%#".contains(*c));
+                let hour = match parts[0].parse::<u8>() {
+                    Ok(h) if half => parts[0].len() <= 2 && (1..=12).contains(&h),
+                    Ok(h) => parts[0].len() == 2 && h < 24,
+                    Err(_) => false,
+                };
+                let rest = matches!(parts.len(), 2 | 3) && parts[1..].iter().all(|p| p.len() == 2 && p.parse::<u8>().is_ok_and(|n| n < 60));
+                let end = if half { to + 2 } else { to };
+                if hour && rest && !beside(from.checked_sub(1).and_then(|x| line.get(x))) && !beside(line.get(end)) {
+                    got.extend((from..to).filter(|x| line[*x] != ':').map(|x| row * COLS + x));
+                }
+            }
+        }
+        got
+    }
+
     /// Cells of a clock, with its whole word: places that were seen to move, and a time like 04:24:57 that nobody saw move yet. A question
     /// must read the same a minute later. What touches a letter is no clock: the 1 of `F1=Delete` and of `1.Delete` is the name of a key.
     pub fn clock(&self, table: &Table, around: &Around) -> BTreeSet<usize> {
+        let times = self.times(table);
         let mut got = BTreeSet::new();
         for row in 0..self.rows {
             let line = self.letters(table, row);
@@ -369,10 +403,10 @@ impl Frame {
                 let to = (from + 1..COLS).find(|x| !digit(line.get(from)) || !part(*x)).unwrap_or(COLS);
                 next = to;
                 let word = &line[from..to];
-                let times: Vec<&[char]> = word.split(|c| *c == ':').collect();
-                let time = matches!(times.len(), 2 | 3) && times.iter().all(|t| t.len() == 2);
+                let time = times.contains(&(row * COLS + from));
                 let moves = (from..to).any(|x| around.moving.contains(&(row * COLS + x)));
-                let named = (from > 0 && line[from - 1].is_alphabetic()) || line.get(to).is_some_and(|c| c.is_alphanumeric() || *c == '=');
+                let named = !time && (from > 0 && line[from - 1].is_alphabetic())
+                    || !time && line.get(to).is_some_and(|c| c.is_alphanumeric() || *c == '=');
                 let number = word.len() > 1 && digit(word.last()) && !named;
                 // A bar that turns, or a sign that blinks. A letter or a question mark is never one.
                 let sign = !line[from].is_alphanumeric() && line[from] != '?';

@@ -94,7 +94,8 @@ All keys go through one function in Rust, on our computer and in the browser pag
 
 - It looks for a word like delete, post, close, purge, print or format, in the languages of our programs, anywhere on the screen. Colour, frames, brackets and spaces between the letters do not matter.
 - When such a word stands there, only Esc, Tab and the arrows go in. They move or leave.
-- Every other key needs a person who says yes to this key on exactly this screen. One other letter, one other colour or another place of the cursor makes it another screen. Our own values in their boxes and the digits of a clock do not count.
+- Every other key needs a person who says yes to this key on exactly this screen. One other letter, one other colour or another place of the cursor makes it another screen. Our own values in their boxes and the digits of a clock do not count. A clock is a real time of day, like `14:05` or `2:05:09pm`. An amount or a code that only looks like one counts.
+- Before the learner asks a person, it looks at the screen for two seconds. When anything but a clock moves there, nobody is asked and the key stays out. Some programs take the cursor along while they draw the clock. On such a screen the place of the cursor does not count, but only where the learner saw it go by itself.
 
 It does not try to find out which key the word belongs to. So it asks too often. `@ASKS@`
 

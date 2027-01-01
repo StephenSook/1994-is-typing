@@ -42,7 +42,7 @@ def copy(lines, texts):
     c = one.Copy.__new__(one.Copy)
     c.s = types.SimpleNamespace(home="", table="cp437", texts=texts, told=[], byte=ord, quiet=0, gaps=[], secret=set(), private=out.Out(Stand))
     c.brain, c.f, c.form, c.ours, c.idle, c.typed, c.keys, c.steps, c.t0 = Stand(), dict(lines=lines, cells="", cursor=[0, 0], print="p", whole="p", rows=25), None, {}, set(), [], [], [], 0
-    c.log, c.sent, c.shown, c.stood, c.tried, c.opened, c.way, c.entered, c.run, c.hidden, c.hide, c.into = [], [], {}, {}, None, (), (), {}, [], {}, lambda *_: None, None
+    c.log, c.sent, c.shown, c.stood, c.tried, c.opened, c.way, c.entered, c.run, c.hidden, c.hide, c.into, c.since, c.calm = [], [], {}, {}, None, (), (), {}, [], {}, lambda *_: None, None, [], True
     c.note = lambda what, **more: c.log.append(dict(what=what, **more))
     c._gate = lambda *_, **__: None
     c.still = lambda *_, **__: c.f

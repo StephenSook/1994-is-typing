@@ -51,7 +51,8 @@ pub struct Text {
 pub enum No {
     /// This dangerous word stands on the screen, and no person allowed this key here. `screen` is the name of exactly this screen. `lines` and
     /// `cursor` are for the list of open keys: what a person typed is hidden there. `once`: the name holds for this run only.
-    Allow { word: String, screen: String, once: bool, lines: Vec<String>, cursor: (usize, usize) },
+    /// `calm`: nothing but a clock moved since the last key. Nobody is asked about any other screen.
+    Allow { word: String, screen: String, once: bool, calm: bool, lines: Vec<String>, cursor: (usize, usize) },
     /// The key answers this question, and no person read it yet.
     Question(String),
     /// The form is over, and this place belongs to another screen.
@@ -124,7 +125,8 @@ pub fn asked(
         let shown = around.private.frame(frame, table);
         let lines = (0..shown.rows).map(|r| shown.line(table, r)).collect();
         let (screen, once) = danger::screen(frame, table, around, text);
-        return Err(No::Allow { word, screen, once, lines, cursor: shown.cursor });
+        let calm = danger::calm(frame, table, around);
+        return Err(No::Allow { word, screen, once, calm, lines, cursor: shown.cursor });
     }
     let mut others = frame.clone();
     if let Some((r, c, n)) = ours {

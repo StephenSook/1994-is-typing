@@ -140,6 +140,7 @@ class Copy:
 
     def __init__(self, setup, out):
         self.s, self.out, self.brain, self.idle, self.keys, self.t0, self.typed = setup, out, Brain(), set(setup.idle), [], time.time(), []
+        self.since, self.calm = [], False  # every screen since the last key, and whether we looked long enough at the last one
         self.into = None  # the place that a private text is going into right now
         self.hidden = {}  # where a private text shows: place -> what stands in front of it, and what it shows
         self.entered, self.run = {}, []  # the last text of each place, and every key with the screen it went in on: for the proof
@@ -185,6 +186,7 @@ class Copy:
         else:
             raise Stuck("a picture stays on the screen, and we read only text")
         self.f = f
+        self.since = [*self.since[-11:], f]
         if SCREENS:
             rows = self.brain("look", frame=f, table=self.s.table)["lines"]
             for r, c, n in [*self.places(), *([self.into] if self.into else [])]:
@@ -195,7 +197,7 @@ class Copy:
     def around(self):
         """What the gate has to know besides the screen: the form, our own values that still stand in it, the clock, what a person said."""
         ours = [list(at) for at, shown in self.ours.items() if self.raw(at) == shown]
-        return dict(before=self.form, ours=ours, moving=sorted(self.idle), told=[*self.s.told, *self.s.allowed.told(self.s.texts)],
+        return dict(before=self.form, ours=ours, moving=sorted(self.idle), since=self.since, told=[*self.s.told, *self.s.allowed.told(self.s.texts)],
                     private=dict(places=self.places(), texts=self.s.private.texts(), salt=self.s.private.salt))
 
     def raw(self, at):
@@ -241,6 +243,17 @@ class Copy:
         if not no or no["kind"] in ("walk", "nothing"):
             return no and no["kind"]
         self.note("not pressed", key=name, kind=no["kind"])
+        if no["kind"] == "allow" and not (self.calm and no["why"]["calm"]):
+            # Before a person is asked, the screen has to stand still for a moment. Only a clock may go on, and the cursor with it.
+            for _ in range(3):
+                self.since = [self.f]
+                self.watch()
+                self.still()
+                got = self.brain("may", frame=self.f, table=self.s.table, press=press, around=self.around(), form=form, text=text)["refused"]
+                self.calm = not got or got["kind"] != "allow" or got["why"]["calm"]
+                if self.calm:
+                    return self._gate(press, name, text)
+            raise Danger(f"{name} stays out: {no['why']['word']!r} stands on the screen, and the screen does not stand still, so nobody can say yes to it")
         if no["kind"] == "allow":
             [kind], want = press, no["why"]
             key = dict(key=name, command=f"={name}", typed="text")[kind]  # never the letter itself when a person gave it
@@ -267,6 +280,7 @@ class Copy:
             got = self.hands(do, seen=self.f.get("whole"), **more)
             self.s.gaps.append(got.get("gap", 0.0))
             if got.get("taken"):
+                self.since, self.calm = [], False
                 self.run.append({"on": self.f, "press": press, "from": source})
                 return
             if not got.get("moved"):
@@ -489,6 +503,7 @@ class Copy:
         for _ in range(int(seconds / 0.4)):
             time.sleep(0.4)
             now = self.hands("still", quiet=0.05)
+            self.since = [*self.since[-11:], now]
             idle |= {i for i, (a, b) in enumerate(zip(cells(first), cells(now))) if a != b}
         self.idle |= idle
         return sorted(idle)

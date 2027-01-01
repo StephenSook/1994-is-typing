@@ -388,3 +388,66 @@ const KEYS: &[&str] = &[
     "F10",
     "F12",
 ];
+
+/// The clock of an old program is no other screen, and neither is the cursor that the program takes along while it draws the clock.
+#[test]
+fn a_clock_does_not_rename_a_screen() {
+    let show = |clock: &str, cursor| Frame { cursor, ..screen(&[(3, 2, clock), (9, 5, "5. Void")]) };
+    let name = |f: &Frame, since: &[&Frame]| {
+        danger::screen(f, &table(), &Around { since: since.iter().map(|f| (*f).clone()).collect(), ..Around::default() }, None).0
+    };
+    let still = |clock: &str| name(&show(clock, (20, 5)), &[]);
+    for (a, b) in [("1:03:22am", "12:59:00am"), ("11:03pm", "10:59pm"), ("14:05:09", "23:59:59"), ("14:05", "00:00")] {
+        assert_eq!(still(a).len(), 32);
+        // The clock can become one digit shorter, and then its marks stand elsewhere. That is another screen.
+        assert_eq!(still(a) == still(b), a.find(':') == b.find(':'), "{a} {b}");
+    }
+    // Only a real time. An amount or a code that looks like one is a text.
+    for (a, b) in [
+        ("1:03:22am", "1:03:22pm"),
+        ("1:03amp", "1:04amp"),
+        ("1:03", "1:04"),
+        ("0:03am", "0:04am"),
+        ("13:03am", "13:04am"),
+        ("1:60am", "1:61am"),
+        ("1:03:60am", "1:03:61am"),
+        ("1:3am", "1:4am"),
+        ("24:03", "24:04"),
+        ("14:60", "14:61"),
+        ("X14:05", "X14:06"),
+        ("14:05.1", "14:06.1"),
+        ("$14:05", "$14:06"),
+        ("14:05:09:01", "14:05:09:02"),
+        ("1105am", "1106am"),
+        ("11.05", "11.06"),
+    ] {
+        assert_ne!(still(a), still(b), "{a} {b}");
+    }
+    // The cursor goes by itself, there and back, while the clock goes on.
+    let (a, b, c) = (show("1:03:22am", (2, 10)), show("1:03:23am", (3, 4)), show("1:03:24am", (2, 10)));
+    let went = [&a, &b, &c];
+    assert_eq!(name(&a, &went), name(&b, &went));
+    assert_eq!(name(&a, &went), name(&show("1:07:01am", (3, 11)), &[&b, &a, &show("1:07:01am", (3, 11))]), "another copy saw other places");
+    assert_ne!(name(&a, &[]), name(&b, &[]), "nobody saw it go");
+    assert_ne!(name(&a, &[&a, &b]), name(&b, &[&a, &b]), "once can be a key that came late");
+    let quiet = [show("1:03:22am", (2, 10)), show("1:03:22am", (3, 4)), show("1:03:22am", (2, 10))];
+    assert_ne!(name(&quiet[0], &[&quiet[0], &quiet[1], &quiet[2]]), name(&quiet[0], &went), "no clock takes it along");
+    assert_ne!(name(&show("1:03:24am", (9, 5)), &went), name(&a, &went), "it stands at a line of the menu");
+}
+
+/// What was seen on one screen says nothing about the next one.
+#[test]
+fn a_cursor_goes_by_itself_on_one_screen_only() {
+    let show = |words: &str, clock: &str, cursor| Frame { cursor, ..screen(&[(3, 2, clock), (9, 5, words)]) };
+    let first = [show("5. Void", "1:03:22am", (2, 10)), show("5. Void", "1:03:23am", (3, 4)), show("5. Void", "1:03:24am", (2, 10))];
+    let around = Around { since: first.to_vec(), ..Around::default() };
+    let none = Around::default();
+    let name = |f: &Frame, around: &Around| danger::screen(f, &table(), around, None).0;
+    assert_ne!(name(&first[0], &around), name(&first[0], &none));
+    for cursor in [(2, 10), (3, 4)] {
+        let other = show("6. Void", "1:03:25am", cursor);
+        assert_eq!(name(&other, &around), name(&other, &none), "the cursor counts there");
+        assert!(!danger::calm(&other, &table(), &around));
+    }
+    assert!(danger::calm(&first[1], &table(), &around));
+}

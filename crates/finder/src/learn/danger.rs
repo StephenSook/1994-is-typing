@@ -73,8 +73,33 @@ pub fn needs_a_yes(frame: &Frame, table: &Table, press: &Press, around: &Around,
     (!safe && !said()).then(|| word(&around.private.frame(&theirs, table)).map_or("a word on a hidden place".into(), |_| found))
 }
 
-/// The name of exactly this screen: every cell, every colour and the cursor. Only a clock and our own values are left out, each one only
-/// while its box shows exactly what we typed.
+/// The same screen, but for the digits of a clock and the cursor?
+fn same(a: &Frame, b: &Frame, table: &Table) -> bool {
+    let bare = |f: &Frame| {
+        let mut cells = f.cells.clone();
+        f.times(table).into_iter().for_each(|i| cells[i] = b' ');
+        cells
+    };
+    a.whole() && b.whole() && a.rows == b.rows && a.colours == b.colours && bare(a) == bare(b)
+}
+
+/// Did nothing but a clock and the cursor move since the last key? A person is asked only about such a screen.
+pub fn calm(frame: &Frame, table: &Table, around: &Around) -> bool {
+    around.since.iter().all(|f| same(f, frame, table))
+}
+
+/// Does a program take the cursor along while it draws its clock? Only when it was seen on this very screen since the last key: the clock
+/// went on, and the cursor went away and then again somewhere else. Once is not enough, because that can be a key that came late.
+fn wanders(frame: &Frame, table: &Table, around: &Around) -> bool {
+    let here: Vec<&Frame> = around.since.iter().filter(|f| same(f, frame, table)).collect();
+    let pairs = || here.windows(2);
+    pairs().filter(|p| p[0].cursor != p[1].cursor).count() > 1
+        && pairs().any(|p| p[0].cells != p[1].cells)
+        && here.iter().any(|f| f.cursor == frame.cursor)
+}
+
+/// The name of exactly this screen: every cell, every colour and the cursor. Only the digits of a clock, a cursor that goes with
+/// it, and our own values are left out, each value only while its box shows exactly what we typed.
 ///
 /// A name that is made from a password could be used to find the password. So when a private text can stand on the screen, a secret of this
 /// run goes into the name. Then the name holds for this run only, and `true` says so: a yes of an earlier run never counts for such a screen.
@@ -90,12 +115,13 @@ pub fn screen(frame: &Frame, table: &Table, around: &Around, going: Option<Going
     if once && around.private.salt.is_empty() {
         return (String::new(), true); // no name at all, so no yes can belong to it
     }
-    for i in f.clock(table, around) {
+    for i in f.times(table) {
         f.cells[i] = b' ';
     }
+    let cursor = if wanders(frame, table, around) { "goes by itself".into() } else { format!("{:?}", f.cursor) };
     let mut all = Sha256::new();
     let salt = if once { around.private.salt.as_bytes() } else { &[] };
-    for part in [salt, f.cells.as_slice(), &f.colours, format!("{:?}", f.cursor).as_bytes()] {
+    for part in [salt, f.cells.as_slice(), &f.colours, cursor.as_bytes()] {
         all.update(part.len().to_le_bytes());
         all.update(part);
     }

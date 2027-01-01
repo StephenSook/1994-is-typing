@@ -408,6 +408,7 @@ class Keys(Case):
         self.assertGreater(len(hands.KEYS), 25)
         program = Program([(3, 5, "Name:")])
         c = self.copy(program)
+        c.watch = lambda *_: None  # nothing moves here, and there are a hundred keys to ask for
 
         def gate(key, line):
             program.draw([(3, 5, "Name:"), (23, 4, line)])
@@ -444,6 +445,51 @@ class Keys(Case):
         with self.assertRaises(one.Danger, msg="one letter more is another screen"):
             c.press("Enter")
         self.assertEqual((p.keys(), Allowed(top.name).count()), (["Enter"], dict(screens=2, yes=1, no=1, open=1)))
+
+    def ticking(self, more=lambda p: None):
+        """A menu with a clock that goes on by itself and takes the cursor along."""
+        def tick(p):
+            p.seconds += 1
+            p.put_words(1, 2, f"1:03:{10 + p.seconds % 50}am")
+            p.cursor_at = [(1, 4), (2, 10)][p.seconds % 2]
+            more(p)
+            p.later = (p.looks + 9, tick)
+
+        p = Program([(1, 2, "1:03:10am"), (9, 5, "3. Files"), (11, 5, "5. Void")], (), (1, 4), lambda p, key: None)
+        p.seconds, p.later = 0, (1, tick)
+        return p, Allowed(self.top.name, begins=True)
+
+    def test_a_yes_holds_while_a_clock_ticks(self):
+        """The clock goes on while the person thinks and after that, and it is still one question."""
+        p, given = self.ticking()
+        for _ in range(2):
+            with self.assertRaises(one.Danger):
+                self.copy(p, allowed=given).press("F3")
+        [(screen, asked)] = given.all.items()
+        given.say(screen, "F3", True)
+        for _ in range(2):
+            self.copy(p, allowed=given).press("F3")
+        self.assertEqual((p.keys(), len(given.all)), (["F3", "F3"], 1))
+
+    def test_nobody_is_asked_about_a_screen_that_does_not_stand_still(self):
+        """An amount that runs is no clock."""
+        p, given = self.ticking(lambda p: p.put_words(13, 5, f"Total {p.seconds % 10}"))
+        with self.assertRaisesRegex(one.Danger, "does not stand still"):
+            self.copy(p, allowed=given).press("F3")
+        self.assertEqual((p.keys(), given.all), ([], {}))
+
+    def test_a_cursor_that_a_key_moved_still_counts(self):
+        p = Program([(9, 5, "3. Files"), (10, 5, "5. Void")], (), (9, 4), lambda p, key: setattr(p, "cursor_at", (p.cursor_at[0] + 1, 4)))
+        given = Allowed(self.top.name, begins=True)
+        c = self.copy(p, allowed=given)
+        with self.assertRaises(one.Danger):
+            c.press("Enter")
+        [(screen, _)] = given.all.items()
+        given.say(screen, "Enter", True)
+        c.press("Down")
+        with self.assertRaises(one.Danger):
+            c.press("Enter")
+        self.assertEqual(p.keys(), ["Down"])
 
     def written(self, c=None):
         """Every file that the learner wrote, without one exception."""
