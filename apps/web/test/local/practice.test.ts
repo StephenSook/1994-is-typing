@@ -40,7 +40,7 @@ function computers(typing: () => Promise<void> = async () => undefined): Compute
           files = files.map(([name, bytes]) => [name, name === map.file ? code.encode(JSON.stringify(rows)) : bytes]);
         },
         open: async (plan: Plan) => ({ code: plan.code, boxes: plan.boxes.map((b) => b.want) }),
-        files: async () => files, rest: async () => undefined, end: () => undefined,
+        files: async () => files, days: async () => ({ start: '20261231', end: '20261231' }), rest: async () => undefined, end: () => undefined,
       } satisfies Computer;
     },
     end: () => undefined,

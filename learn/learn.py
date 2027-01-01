@@ -788,7 +788,7 @@ class Learner:
         tries = []
         for g in get("tries", []):
             differ = g["said"].get("differences", [])
-            tries.append(dict({k: g[k] for k in ("part", "state", "openedAgain", "bad")}, why=None if g["state"] == "saved" and g["openedAgain"] else g["why"], differences=differ, shownAt=g["said"].get("shownAt"), changes=[[f, g["made"]["keys"] - k] for f, k in g["made"]["changes"]]))
+            tries.append(dict({k: g[k] for k in ("part", "state", "openedAgain", "bad")}, why=None if g["state"] == "saved" and g["openedAgain"] else g["why"], differences=differ, shownAt=g["said"].get("shownAt"), undated=g["said"].get("undated", []), changes=[[f, g["made"]["keys"] - k] for f, k in g["made"]["changes"]]))
         return dict(private=PRIVATE, program=a.id, form=a.form, published=bool(verdict and verdict["published"]), why=str(fail) if fail else "; ".join(verdict["why"]) or None, ask=one, verdict=verdict,
                     given=dict(run=a.run, letters=a.letters, conf=a.conf, start=a.start, menu=a.menu, show=a.show, texts=sorted(self.texts),
                        answers=self.s.told, allowed=self.s.allowed.count(), names=bool(a.fixes), layout=bool(a.layout)),

@@ -124,7 +124,12 @@ const tests = {
   async cut_during_save({ context }) {
     const seen = new Set();
     // Closed at many moments, the last ones around the write itself. Each round starts from an empty browser.
-    for (const [when, wait] of [['typing', 0], ['typing', 150], ['checking', 0], ...Array.from({ length: 12 }, (_, i) => ['checking', 60 + 25 * i])]) {
+    // On a slow computer all of them can fall before the write, so later moments follow until one falls after it.
+    const cuts = [['typing', 0], ['typing', 150], ['checking', 0], ...Array.from({ length: 12 }, (_, i) => ['checking', 60 + 25 * i])];
+    const later = [500, 1000, 2000, 4000];
+    let done = 0;
+    for (; cuts.length > 0; done++) {
+      const [when, wait] = cuts.shift();
       let page = await open(context);
       const id = await save(page);
       await reached(page, id, [when]);
@@ -141,9 +146,10 @@ const tests = {
       await clean(page);
       await page.evaluate(() => window.practice.clear());
       await page.close();
+      if (cuts.length === 0 && !seen.has(1) && later.length > 0) cuts.push(['checking', later.shift()]);
     }
     assert.deepEqual([...seen].sort(), [0, 1], 'the cuts must fall on both sides of the write');
-    return 'cut 15 times';
+    return `cut ${done} times`;
   },
 
   async practice_never_sends({ context }) {

@@ -120,7 +120,7 @@
             },
             {
               "file": "crates/check/tests/real_saves.rs",
-              "line": 119,
+              "line": 160,
               "text": "fn each_changed_file_needs_its_own_rule()"
             }
           ],
@@ -562,12 +562,12 @@
     },
     {
       "id": "camera",
-      "heading": "Can a phone read an old monitor?",
+      "heading": "Why does no phone read an old monitor?",
       "entries": [
         {
           "id": "eye",
           "asked": "Does the camera reader ever give a wrong letter?",
-          "result": "0 wrong letters in this test. With 6 pictures of each screen, it read 21 of 21 clear screens and 20 of 21 blurred ones. Of the hard ones it read 0 of 21: it refused them all.",
+          "result": "Yes. In a drawn picture it read an E as a C and was sure of it, so it gave another name. The older test had shown 0 wrong letters. With 6 pictures of each screen, it read 21 of 21 clear screens and 20 of 21 blurred ones. Of the hard ones it read 0 of 21: it refused them all. We took the camera reader out of the product.",
           "tries": "6 pictures of each of 21 screens, at 3 levels",
           "ran": "One Mac, on pictures made by a computer",
           "when": {
@@ -578,27 +578,37 @@
           "sources": [
             {
               "file": "docs/spikes/eye.md",
-              "line": 19,
+              "line": 62,
+              "text": "An E was read as a C, and the reader was sure."
+            },
+            {
+              "file": "docs/spikes/eye.md",
+              "line": 3,
+              "text": "This part was taken out of the product."
+            },
+            {
+              "file": "docs/spikes/eye.md",
+              "line": 22,
               "text": "| Easy | 252,000 | 0 | 0 | 100% | 21/21 |"
             },
             {
               "file": "docs/spikes/eye.md",
-              "line": 20,
+              "line": 23,
               "text": "| Middle | 251,964 | 36 | 0 | 99.986% | 20/21 |"
             },
             {
               "file": "docs/spikes/eye.md",
-              "line": 21,
+              "line": 24,
               "text": "| Hard | 167,564 | 84,436 | 0 | 66.494% | 0/21 |"
             },
             {
               "file": "docs/spikes/eye.md",
-              "line": 10,
+              "line": 13,
               "text": "Each level uses six synthetic exposures of each of the 21 recorded pages in"
             },
             {
               "file": "docs/spikes/eye.md",
-              "line": 42,
+              "line": 45,
               "text": "doubts and 15 wrong background readings"
             }
           ],
@@ -613,13 +623,7 @@
           },
           "command": "./scripts/proof-run camera",
           "needs": "Rust",
-          "not": "No picture came from a real camera. An earlier version failed its first test with 15 wrong background colours. This is the run after the repair."
-        },
-        {
-          "id": "photo",
-          "asked": "Does it read a photo of a real monitor?",
-          "result": null,
-          "waits": "Tests on real monitors"
+          "not": "The older test had no picture like that one. No picture came from a real camera. An earlier version failed its first test with 15 wrong background colours, and the counts are from the run after that repair."
         }
       ]
     }
@@ -784,6 +788,14 @@
       "file": "docs/JUDGE.md",
       "before": "310 questions from the wrong people",
       "now": "310 questions about who may see what, 0 wrong answers"
+    },
+    {
+      "about": "Whether the camera reader gives a wrong letter",
+      "date": "Jan 01, 2027",
+      "commit": "88956d6",
+      "file": "docs/proof/numbers.json",
+      "before": "0 wrong letters in this test. With 6 pictures of each screen",
+      "now": "Yes. In a drawn picture it read an E as a C and was sure of it, so it gave another name."
     }
   ],
   "troubles": [

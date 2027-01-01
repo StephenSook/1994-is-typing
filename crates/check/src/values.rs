@@ -1,5 +1,5 @@
 use crate::{Reason, reason};
-use contract::{BoxRule, Calendar, Column, DateOrder, DateRule, FormMap, LetterOrder, Letters, ReadBack, Row, SideKind};
+use contract::{BoxRule, Calendar, Column, DateOrder, DateRule, FormMap, LetterOrder, Letters, ReadBack, Row, SideKind, TextRule};
 
 /// Year, month and day of a day that exists.
 fn day(s: &str) -> Option<(u32, u32, u32)> {
@@ -17,6 +17,10 @@ fn day(s: &str) -> Option<(u32, u32, u32)> {
         _ => return None,
     };
     (year > 0 && day > 0 && day <= last).then_some((year, month, day))
+}
+
+pub fn is_day(s: &str) -> bool {
+    day(s).is_some()
 }
 
 fn date(rule: &DateRule, s: &str) -> Option<String> {
@@ -76,22 +80,35 @@ fn without_marks(mask: &str, s: &str) -> String {
     mask.chars().zip(kept).filter(|(m, _)| slot(*m)).map(|(_, c)| c).collect::<String>().trim_end().to_owned()
 }
 
+/// A program that types in capitals leaves a letter without a capital of its own as it is.
+fn is_capital(c: char) -> bool {
+    c.to_uppercase().eq([c]) || c.to_uppercase().count() > 1
+}
+
+/// A table of letters has a name and the hash of what stands in it. A map that means another version of it means other letters.
+pub fn letters_known(rule: &TextRule) -> bool {
+    [&rule.storage, &rule.screen, &rule.input].iter().all(|m| text::Table::by_name(&m.table).is_some_and(|t| t.sha_hex() == m.table_sha))
+}
+
 /// The draft already has screen fill and printed mask literals removed.
 pub fn fits(b: &BoxRule, s: &str) -> bool {
     if s.is_empty() {
         return !b.required;
     }
     if (b.required && s.trim().is_empty())
-        || (b.letters == Letters::Capitals && s.to_uppercase() != s)
+        || (b.letters == Letters::Capitals && s.chars().any(|c| !is_capital(c)))
         || b.choices.as_ref().is_some_and(|choices| !choices.iter().any(|c| c == s))
         || s.chars().count() > usize::from(b.max_bytes.min(u16::from(b.at.2)))
     {
         return false;
     }
     let Some(mask) = &b.mask else { return b.read_back != ReadBack::Masked };
-    if mask.chars().count() > usize::from(b.at.2) {
-        return false;
-    }
+    mask.chars().count() <= usize::from(b.at.2) && in_mask(b, s)
+}
+
+/// Every place of the mask holds a letter that may stand there. An empty box fits too, and so does every value without a mask.
+pub fn in_mask(b: &BoxRule, s: &str) -> bool {
+    let Some(mask) = b.mask.as_ref().filter(|_| !s.is_empty()) else { return true };
     let mut letters = s.chars();
     for m in mask.chars() {
         let ok = match m {
@@ -125,7 +142,8 @@ pub fn read(b: &BoxRule, c: &Column, map: &FormMap, row: &Row, want: &str) -> Re
         return Err(wrong());
     }
     // A number that the program would write in another way was not written by it.
-    if b.number.is_some() && !plain_number(raw, c.places) {
+    // An empty box that may be empty leaves the column empty, and the bytes below say so.
+    if b.number.is_some() && !(want.is_empty() && raw.is_empty()) && !plain_number(raw, c.places) {
         return Err(wrong());
     }
     // Compare actual bytes including all fill before removing it for a receipt.
@@ -160,8 +178,10 @@ pub fn starts_clean(own: Option<SideKind>, c: &Column, row: &Row) -> bool {
     }
     let Some(hex) = row.bytes.get(&c.name) else { return false };
     let all = |byte: &str| hex.as_bytes().chunks(2).all(|b| b == byte.as_bytes());
+    // The map lists a number or a mark because the program fills it in. Then an empty one was not left by the program.
+    let filled_in = own == Some(SideKind::Counter) && matches!(c.kind.as_str(), "N" | "F" | "L");
     // In a binary number a space is the number 32.
-    if all("00") || (all("20") && holds_letters(c)) {
+    if all("00") || (all("20") && holds_letters(c) && !filled_in) {
         return true;
     }
     let value = row.values.get(&c.name).map_or("", String::as_str);
@@ -181,7 +201,11 @@ pub fn may_become(own: SideKind, c: &Column, row: &Row) -> bool {
     match own {
         SideKind::Date => c.kind == "D" && day(value).is_some(),
         SideKind::Counter => match c.kind.as_str() {
-            "N" | "F" => plain_number(value, c.places),
+            // The program writes a number to the right.
+            "N" | "F" => {
+                plain_number(value, c.places)
+                    && row.bytes.get(&c.name) == Some(&text::raw_hex(format!("{value:>0$}", c.len as usize).as_bytes()))
+            }
             "L" => matches!(value.as_str(), "T" | "F"),
             _ => true,
         },
@@ -225,7 +249,7 @@ pub fn stored(c: &Column, map: &FormMap, raw: &str) -> Option<(Vec<u8>, Vec<u8>)
     Some((data, whole))
 }
 
-fn storage_matches(b: &BoxRule, c: &Column) -> bool {
+pub fn storage_matches(b: &BoxRule, c: &Column) -> bool {
     if b.date.is_some() {
         return b.number.is_none() && c.kind == "D";
     }
@@ -243,7 +267,7 @@ fn storage_matches(b: &BoxRule, c: &Column) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::without_marks;
+    use super::*;
 
     #[test]
     fn marks_kept_in_the_file_are_not_part_of_the_value() {
@@ -258,5 +282,46 @@ mod tests {
         assert_eq!(without_marks("(9999)999-9999", "(019)5550199"), "(019)5550199");
         assert_eq!(without_marks("(9999)999-9999", "(0019)555-01999"), "(0019)555-01999");
         assert_eq!(without_marks("(9999)999-9999", "(0018)555-0199"), "00185550199");
+    }
+
+    fn column(kind: &str, len: u32, places: u8) -> Column {
+        Column { name: "N".into(), kind: kind.into(), len, places }
+    }
+
+    fn row(value: &str, bytes: &str) -> Row {
+        let one = |s: String| [("N".to_owned(), s)].into();
+        Row { number: 1, key: "1".into(), deleted: false, values: one(value.into()), bytes: one(text::raw_hex(bytes.as_bytes())) }
+    }
+
+    #[test]
+    fn a_counter_is_written_to_the_right() {
+        for (bytes, good) in [("  7", true), ("7  ", false), (" 7 ", false), ("007", false), ("   ", false)] {
+            let value = bytes.trim();
+            assert_eq!(may_become(SideKind::Counter, &column("N", 3, 0), &row(value, bytes)), good, "{bytes:?}");
+        }
+        assert!(may_become(SideKind::Counter, &column("L", 1, 0), &row("T", "T")));
+    }
+
+    /// No map has such a box today. The learner can make one.
+    #[test]
+    fn a_number_box_that_may_be_empty_may_stay_empty() {
+        let example: serde_json::Value =
+            serde_json::from_str(include_str!("../../../packages/contract/recorded/shapes/form-map.json")).expect("example");
+        let map: FormMap = serde_json::from_value(example["value"].clone()).expect("map");
+        let mut b = map.boxes.iter().find(|b| b.number.is_some()).expect("a number box").clone();
+        let (len, places) = (u32::from(b.max_bytes), b.number.as_ref().expect("number").places);
+        let (c, empty) = (column("N", len, places), " ".repeat(len as usize));
+        assert_eq!(read(&b, &c, &map, &row("", &empty), "").expect("empty"), (String::new(), String::new()));
+        let zero = format!("{:>1$}", "0.00", len as usize);
+        assert!(read(&b, &c, &map, &row("0.00", &zero), "").is_err(), "a zero is not nothing");
+        assert!(read(&b, &c, &map, &row("", &"*".repeat(len as usize)), "").is_err(), "stars are not nothing");
+        b.required = true;
+        assert!(read(&b, &c, &map, &row("", &empty), "").is_err(), "it must be filled in");
+    }
+
+    #[test]
+    fn a_letter_without_a_capital_may_stand_between_capitals() {
+        assert!("WEIß MÜLLER 7".chars().all(is_capital));
+        assert!(!["Weiß", "müller", "ı"].iter().any(|s| s.chars().all(is_capital)));
     }
 }

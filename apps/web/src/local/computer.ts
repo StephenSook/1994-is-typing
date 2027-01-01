@@ -1,4 +1,5 @@
 // The page's side of one old computer. Each one is used for one job and then thrown away, so nothing of a failed try is left.
+import type { MachineDays } from './checker';
 import { Stop, type Plan } from './driver';
 import type { Answer, Ask, Files, Start } from './pc.worker';
 
@@ -8,6 +9,8 @@ export interface Computer {
   type(plan: Plan): Promise<void>;
   open(plan: Plan): Promise<{ code: Uint8Array; boxes: Uint8Array[] }>;
   files(): Promise<Files>;
+  /** The day that its clock was given, and the day that it has now. A computer that rested or slept is behind our own clock. */
+  days(): Promise<MachineDays>;
   /** Stops its clock, so a computer that waits costs nothing. */
   rest(): Promise<void>;
   end(): void;
@@ -47,11 +50,21 @@ export function computers(engine: Pick<Start, 'engine' | 'wasm'>): Computers {
   const two = (n: number) => String(n).padStart(2, '0');
   /** A computer that was switched off takes no more work. Without this the question would start a new one in secret. */
   const own = <T>(seen: Seen, message: Ask) => (on === seen ? ask<T>(message) : Promise.reject(new Stop('stopped', 'the old computer was switched off')));
-  const make = (seen: Seen): Computer => ({
-    start: (files, d) => { on = seen; return ask({ op: 'start', start: { ...engine, files, today: `${two(d.getMonth() + 1)}-${two(d.getDate())}-${d.getFullYear()}` } }); },
+  const make = (seen: Seen, given = new Date()): Computer => ({
+    start: (files, d) => {
+      on = seen;
+      given = d;
+      const seconds = (d.getHours() * 60 + d.getMinutes()) * 60 + d.getSeconds();
+      return ask({ op: 'start', start: { ...engine, files, today: `${two(d.getMonth() + 1)}-${two(d.getDate())}-${d.getFullYear()}`, seconds } });
+    },
     type: (plan) => own(seen, { op: 'type', plan }),
     open: (plan) => own(seen, { op: 'open', plan }),
     files: () => own(seen, { op: 'files' }),
+    async days() {
+      const nights = await own<number>(seen, { op: 'nights' });
+      const day = (d: Date) => `${d.getFullYear()}${two(d.getMonth() + 1)}${two(d.getDate())}`;
+      return { start: day(given), end: day(new Date(given.getFullYear(), given.getMonth(), given.getDate() + nights)) };
+    },
     rest: () => own(seen, { op: 'rest' }),
     end() {
       if (on !== seen) return;
