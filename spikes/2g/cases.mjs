@@ -249,6 +249,9 @@ export function cases(sample) {
     c.parent[file].splice(160,10,...letters('1'.padStart(10)));
     c.parentSha = hash(c.parent);
     columns(c,'NOTE M10','NOTE N10');
+    // Then no table has its texts in the memo file, and the list may not say so.
+    const memo = c.list.findIndex(f=>f.file==='SAMPLE.DBT');
+    c.list[memo] = {file:'SAMPLE.DBT',role:'kept',why:'nobody reads it'};
     c.map.sideChanges.push({file,kind:'counter',column:'NOTE',note:'count'});
   };
   // No real save shows an edit that moves a counter, not even by one.
