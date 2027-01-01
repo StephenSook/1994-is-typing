@@ -1,0 +1,362 @@
+[
+  {
+    "name": "the job that was sent",
+    "sent": {"id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02", "kind": "add", "shopId": "5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e01"},
+    "answer": {
+      "shopId": "5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e01",
+      "id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
+      "kind": "add",
+      "state": "waiting",
+      "stateVersion": 1,
+      "queuePosition": 0
+    },
+    "gives": "job",
+    "id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
+    "why": "Number, kind and shop fit."
+  },
+  {
+    "name": "a saved job with its receipt",
+    "sent": {"id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02", "kind": "add", "shopId": "5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e01"},
+    "answer": {
+      "shopId": "5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e01",
+      "id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
+      "kind": "add",
+      "state": "saved",
+      "stateVersion": 4,
+      "receipt": {
+        "jobId": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
+        "kind": "add",
+        "rev": 8,
+        "device": "yard",
+        "file": "CVBCLIEN.DBF",
+        "changedRowKey": "23",
+        "rowsBefore": 22,
+        "rowsAfter": 23,
+        "ms": 7420,
+        "fields": [
+          {"key": "name", "asked": "MARIA EXAMPLE", "shown": "MARIA EXAMPLE", "found": "MARIA EXAMPLE"},
+          {"key": "phone", "asked": "4045550100", "shown": "(4045)550-100", "found": "4045550100"}
+        ],
+        "hidden": false,
+        "place": "cloud"
+      }
+    },
+    "gives": "job",
+    "id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
+    "why": "The receipt is about this job."
+  },
+  {
+    "name": "no such job",
+    "sent": {"id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02", "kind": "add", "shopId": "5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e01"},
+    "answer": null,
+    "gives": "null",
+    "why": "The shop does not have this number, so the client may send it again."
+  },
+  {
+    "name": "another shop",
+    "sent": {"id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02", "kind": "add", "shopId": "5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e01"},
+    "answer": {
+      "shopId": "7d1e9a52-61c4-4b0e-9f0a-3c5b8e2d7f11",
+      "id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
+      "kind": "add",
+      "state": "waiting",
+      "stateVersion": 1,
+      "queuePosition": 0
+    },
+    "gives": "unclear",
+    "why": "A client of two shops never mixes them up."
+  },
+  {
+    "name": "no shop",
+    "sent": {"id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02", "kind": "add", "shopId": "5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e01"},
+    "answer": {"id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02", "kind": "add", "state": "waiting", "stateVersion": 1, "queuePosition": 0},
+    "gives": "unclear",
+    "why": "Every job that the server gives back names its shop."
+  },
+  {
+    "name": "another number",
+    "sent": {"id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02", "kind": "add", "shopId": "5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e01"},
+    "answer": {
+      "shopId": "5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e01",
+      "id": "1d7b2e9f-4068-4dac-9b72-3c8e6f502b13",
+      "kind": "add",
+      "state": "waiting",
+      "stateVersion": 1,
+      "queuePosition": 0
+    },
+    "gives": "unclear",
+    "why": "It says nothing about the entry."
+  },
+  {
+    "name": "another kind",
+    "sent": {"id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02", "kind": "add", "shopId": "5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e01"},
+    "answer": {
+      "shopId": "5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e01",
+      "id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
+      "kind": "edit",
+      "state": "waiting",
+      "stateVersion": 1,
+      "queuePosition": 0
+    },
+    "gives": "unclear",
+    "why": "It says nothing about the entry."
+  },
+  {
+    "name": "the receipt of another job",
+    "sent": {"id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02", "kind": "add", "shopId": "5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e01"},
+    "answer": {
+      "shopId": "5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e01",
+      "id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
+      "kind": "add",
+      "state": "saved",
+      "stateVersion": 4,
+      "receipt": {
+        "jobId": "1d7b2e9f-4068-4dac-9b72-3c8e6f502b13",
+        "kind": "add",
+        "rev": 8,
+        "device": "yard",
+        "file": "CVBCLIEN.DBF",
+        "changedRowKey": "23",
+        "rowsBefore": 22,
+        "rowsAfter": 23,
+        "ms": 7420,
+        "fields": [
+          {"key": "name", "asked": "MARIA EXAMPLE", "shown": "MARIA EXAMPLE", "found": "MARIA EXAMPLE"},
+          {"key": "phone", "asked": "4045550100", "shown": "(4045)550-100", "found": "4045550100"}
+        ],
+        "hidden": false,
+        "place": "cloud"
+      }
+    },
+    "gives": "unclear",
+    "why": "The contract refuses it."
+  },
+  {
+    "name": "a receipt of the practice copy",
+    "sent": {"id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02", "kind": "add", "shopId": "5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e01"},
+    "answer": {
+      "shopId": "5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e01",
+      "id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
+      "kind": "add",
+      "state": "saved",
+      "stateVersion": 4,
+      "receipt": {
+        "jobId": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
+        "kind": "add",
+        "rev": 8,
+        "device": "yard",
+        "file": "CVBCLIEN.DBF",
+        "changedRowKey": "23",
+        "rowsBefore": 22,
+        "rowsAfter": 23,
+        "ms": 7420,
+        "fields": [
+          {"key": "name", "asked": "MARIA EXAMPLE", "shown": "MARIA EXAMPLE", "found": "MARIA EXAMPLE"},
+          {"key": "phone", "asked": "4045550100", "shown": "(4045)550-100", "found": "4045550100"}
+        ],
+        "hidden": false,
+        "place": "practice"
+      }
+    },
+    "gives": "unclear",
+    "why": "Only the cloud answers for the cloud."
+  },
+  {
+    "name": "a key that nobody knows",
+    "sent": {"id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02", "kind": "add", "shopId": "5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e01"},
+    "answer": {
+      "shopId": "5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e01",
+      "id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
+      "kind": "add",
+      "state": "waiting",
+      "stateVersion": 1,
+      "queuePosition": 0,
+      "extra": 1
+    },
+    "gives": "unclear",
+    "why": "The contract refuses it."
+  },
+  {
+    "name": "a null where a key has to be left out",
+    "sent": {"id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02", "kind": "add", "shopId": "5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e01"},
+    "answer": {
+      "shopId": "5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e01",
+      "id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
+      "kind": "add",
+      "state": "waiting",
+      "stateVersion": 1,
+      "queuePosition": 0,
+      "reason": null
+    },
+    "gives": "unclear",
+    "why": "The contract refuses it."
+  },
+  {
+    "name": "the draft was accepted, and the number is this one",
+    "sent": {"id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02", "kind": "add", "shopId": "5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e01", "draftId": "3f9d40b1-628a-4fce-9d94-5ea081724d35"},
+    "answer": {
+      "shopId": "5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e01",
+      "id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
+      "kind": "add",
+      "state": "waiting",
+      "stateVersion": 1,
+      "queuePosition": 0,
+      "draftId": "3f9d40b1-628a-4fce-9d94-5ea081724d35"
+    },
+    "gives": "job",
+    "id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
+    "why": "This phone was the first one."
+  },
+  {
+    "name": "the draft was accepted from the other phone",
+    "sent": {"id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02", "kind": "add", "shopId": "5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e01", "draftId": "3f9d40b1-628a-4fce-9d94-5ea081724d35"},
+    "answer": {
+      "shopId": "5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e01",
+      "id": "1d7b2e9f-4068-4dac-9b72-3c8e6f502b13",
+      "kind": "add",
+      "state": "waiting",
+      "stateVersion": 1,
+      "queuePosition": 0,
+      "draftId": "3f9d40b1-628a-4fce-9d94-5ea081724d35"
+    },
+    "gives": "job",
+    "id": "1d7b2e9f-4068-4dac-9b72-3c8e6f502b13",
+    "why": "Two phones, one draft: there is one job, and it has the number of the phone that came first. The client takes that number as its own."
+  },
+  {
+    "name": "the draft was accepted from the other phone, and it is saved",
+    "sent": {"id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02", "kind": "add", "shopId": "5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e01", "draftId": "3f9d40b1-628a-4fce-9d94-5ea081724d35"},
+    "answer": {
+      "shopId": "5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e01",
+      "id": "1d7b2e9f-4068-4dac-9b72-3c8e6f502b13",
+      "kind": "add",
+      "state": "saved",
+      "stateVersion": 4,
+      "receipt": {
+        "jobId": "1d7b2e9f-4068-4dac-9b72-3c8e6f502b13",
+        "kind": "add",
+        "rev": 8,
+        "device": "yard",
+        "file": "CVBCLIEN.DBF",
+        "changedRowKey": "23",
+        "rowsBefore": 22,
+        "rowsAfter": 23,
+        "ms": 7420,
+        "fields": [
+          {"key": "name", "asked": "MARIA EXAMPLE", "shown": "MARIA EXAMPLE", "found": "MARIA EXAMPLE"},
+          {"key": "phone", "asked": "4045550100", "shown": "(4045)550-100", "found": "4045550100"}
+        ],
+        "hidden": false,
+        "place": "cloud"
+      },
+      "draftId": "3f9d40b1-628a-4fce-9d94-5ea081724d35"
+    },
+    "gives": "job",
+    "id": "1d7b2e9f-4068-4dac-9b72-3c8e6f502b13",
+    "why": "The receipt is about the accepted job."
+  },
+  {
+    "name": "another draft",
+    "sent": {"id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02", "kind": "add", "shopId": "5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e01", "draftId": "3f9d40b1-628a-4fce-9d94-5ea081724d35"},
+    "answer": {
+      "shopId": "5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e01",
+      "id": "1d7b2e9f-4068-4dac-9b72-3c8e6f502b13",
+      "kind": "add",
+      "state": "waiting",
+      "stateVersion": 1,
+      "queuePosition": 0,
+      "draftId": "9a51c0de-2f43-4b7a-8d10-64e2b7f3a905"
+    },
+    "gives": "unclear",
+    "why": "It is about other words."
+  },
+  {
+    "name": "another number and no draft in the answer",
+    "sent": {"id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02", "kind": "add", "shopId": "5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e01", "draftId": "3f9d40b1-628a-4fce-9d94-5ea081724d35"},
+    "answer": {
+      "shopId": "5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e01",
+      "id": "1d7b2e9f-4068-4dac-9b72-3c8e6f502b13",
+      "kind": "add",
+      "state": "waiting",
+      "stateVersion": 1,
+      "queuePosition": 0
+    },
+    "gives": "unclear",
+    "why": "Nothing says that it is the same draft."
+  },
+  {
+    "name": "another number, and no draft was sent",
+    "sent": {"id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02", "kind": "add", "shopId": "5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e01"},
+    "answer": {
+      "shopId": "5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e01",
+      "id": "1d7b2e9f-4068-4dac-9b72-3c8e6f502b13",
+      "kind": "add",
+      "state": "waiting",
+      "stateVersion": 1,
+      "queuePosition": 0,
+      "draftId": "3f9d40b1-628a-4fce-9d94-5ea081724d35"
+    },
+    "gives": "unclear",
+    "why": "This phone knows of no draft."
+  },
+  {
+    "name": "the same number and another draft",
+    "sent": {"id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02", "kind": "add", "shopId": "5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e01", "draftId": "3f9d40b1-628a-4fce-9d94-5ea081724d35"},
+    "answer": {
+      "shopId": "5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e01",
+      "id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
+      "kind": "add",
+      "state": "waiting",
+      "stateVersion": 1,
+      "queuePosition": 0,
+      "draftId": "9a51c0de-2f43-4b7a-8d10-64e2b7f3a905"
+    },
+    "gives": "unclear",
+    "why": "The number fits and the draft does not, so nobody can tell."
+  },
+  {
+    "name": "the draft in another shop",
+    "sent": {"id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02", "kind": "add", "shopId": "5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e01", "draftId": "3f9d40b1-628a-4fce-9d94-5ea081724d35"},
+    "answer": {
+      "shopId": "7d1e9a52-61c4-4b0e-9f0a-3c5b8e2d7f11",
+      "id": "1d7b2e9f-4068-4dac-9b72-3c8e6f502b13",
+      "kind": "add",
+      "state": "waiting",
+      "stateVersion": 1,
+      "queuePosition": 0,
+      "draftId": "3f9d40b1-628a-4fce-9d94-5ea081724d35"
+    },
+    "gives": "unclear",
+    "why": "The shop has to fit too."
+  },
+  {
+    "name": "the draft as another kind",
+    "sent": {"id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02", "kind": "add", "shopId": "5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e01", "draftId": "3f9d40b1-628a-4fce-9d94-5ea081724d35"},
+    "answer": {
+      "shopId": "5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e01",
+      "id": "1d7b2e9f-4068-4dac-9b72-3c8e6f502b13",
+      "kind": "edit",
+      "state": "waiting",
+      "stateVersion": 1,
+      "queuePosition": 0,
+      "draftId": "3f9d40b1-628a-4fce-9d94-5ea081724d35"
+    },
+    "gives": "unclear",
+    "why": "The kind has to fit too."
+  },
+  {
+    "name": "the draft as the number of the job",
+    "sent": {"id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02", "kind": "add", "shopId": "5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e01", "draftId": "3f9d40b1-628a-4fce-9d94-5ea081724d35"},
+    "answer": {
+      "shopId": "5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e01",
+      "id": "3f9d40b1-628a-4fce-9d94-5ea081724d35",
+      "kind": "add",
+      "state": "waiting",
+      "stateVersion": 1,
+      "queuePosition": 0,
+      "draftId": "1d7b2e9f-4068-4dac-9b72-3c8e6f502b13"
+    },
+    "gives": "unclear",
+    "why": "A draft is not a job."
+  }
+]

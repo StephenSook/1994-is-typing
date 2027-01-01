@@ -1,6 +1,6 @@
 # One story, one answer
 
-Every client reads these two files and has to give the answer that stands in them. They are plain JSON and say nothing about how a client is built. The words of `docs/plan/CONTRACT.md` decide what is right.
+Every client reads these three files and has to give the answer that stands in them. They are plain JSON and say nothing about how a client is built. The words of `docs/plan/CONTRACT.md` decide what is right.
 
 ## receipts.json
 
@@ -8,15 +8,19 @@ May this device say Saved? A list of cases.
 
 | Key | What it is |
 |---|---|
-| `sent` | What this device sent under the number of the job: `kind`, `values`, and for a change the `row` |
+| `sent` | What this device sent under the number of the job: `kind`, `values`, for a change the `row`, and for an undo `undo`: the entry that the person took back (`targetJobId`) and the record that goes (`goneRowKey`) |
 | `job` | The job as the server gives it, with its receipt. It fits `JobInSnapshot`. Only one with the receipt of another job or kind does not: the contract refuses it, a runner checks that, and then asks the client all the same |
 | `headRev` | The newest book that this device was told about, by a complete picture of the shop |
 | `saved` | The answer |
 | `why` | The reason, for the person who reads a red test |
 
-The device is in the cloud shop, the line is open and nothing is missing. The form is `programs/sccv/form.json`. Nobody is asked for its boxes `code` and `group`: the machine finds the `code`, and every client sends `group` as `N`. So a receipt has the `code` without `asked`.
+The device is in the cloud shop, the line is open and nothing is missing. The form is `programs/sccv/form.json`. Nobody is asked for its boxes `code` and `group`: the machine finds the `code`, and the database puts N into `group`, because the form says so. No client sends one of the two. So a receipt has the `code` without `asked`, and the `group` with N.
 
-A `ReceiptView` names its place and not its shop or its record, so there is no case about those two. Another shop is in `stories.json`.
+A `ReceiptView` names its place and not its shop. Another shop is in `answers.json` and in `stories.json`.
+
+## answers.json
+
+What does an answer of the database say about the entry that this device asked for? A list of cases. `sent` is the entry: `id`, `kind`, `shopId`, and `draftId` when it came from a draft. `answer` is what came back from `add_job` or `read_job`, and it is not always good. `gives` is one of `job`, `null` and `unclear`. For `job` there is the `id` under which the client keeps the entry from now on.
 
 ## stories.json
 
@@ -31,7 +35,8 @@ It begins with a client that has a shop, `S`, opened by this device and not by a
 | `save` | The person types `words` and taps Save |
 | `send` | The client sends the entry, and `hears` is what comes back. Let the time go on until it sends. A client that does not send fails here |
 | `read` | The client asks what became of the number, and `hears` is what comes back. Let the time go on until it asks. The same answer stands for more such questions until the next `send`, `snapshot` or `event`. After that a question waits for a `read` of its own, and at the end of a story it can still be waiting |
-| `snapshot`, `event` | The machine says this on the live line. A number that is left out in `seq` is a message that was lost. So is a message that the contract refuses: the receipt of another job or kind. A runner sends it all the same. `shop: other` is a word about a shop that this device is not in |
+| `snapshot`, `event` | The machine says this on the live line. A number that is left out in `seq` is a message that was lost. A job in it can have a body or a receipt that the contract refuses. A runner sends it all the same. `shop: other` is a word about a shop that this device is not in |
+| `noise` | The machine sends `text` on the live line, and nobody can read it |
 | `shop_ends` | The door says that the shop is over, and its time is up |
 | `join` | The person follows an invitation to the shop of somebody else |
 | `close`, `open` | The app is closed at this moment, and opened again. A new live line has no word on it yet |
@@ -49,7 +54,7 @@ It begins with a client that has a shop, `S`, opened by this device and not by a
 - `unclear`: an answer came, and it says nothing about the entry.
 - `refused`: a clear no, with `code` and `status`.
 - `null`: the shop has no such number. Only for a `read`.
-- `job`: the job as it is.
+- `job`: the job as it is. A runner adds the `shopId` of the shop that was asked, if the story does not name one.
 
 What has to be true at the end. A key that is not there is not asked, and `leftOut` gives the reason.
 
