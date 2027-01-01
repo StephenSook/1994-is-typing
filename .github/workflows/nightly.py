@@ -8,7 +8,7 @@
 The night is the number of the workflow run, so every run has days of its own, and a second try of the same run has the same days.
 A part that fails names one start number and the command that plays only that one, and plays it once more to see whether it fails again.
 """
-import argparse, os, pathlib, re, subprocess, sys, tempfile, time
+import argparse, contextlib, os, pathlib, re, subprocess, sys, tempfile, time
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 # Above every number that a test in this repo uses by itself.
@@ -181,7 +181,7 @@ def selftest():
     def fake(bad, how):
         return Kind(".", 100, [sys.executable, "-c", code, str(bad), how], ("RUNS", "FIRST"), *[getattr(KINDS["iphone"], what) for what in ("began", "played", "bad", "why")])
 
-    global tell
+    global tell, night
     real, tell = tell, made.append
     try:
         for bad, how, red, words in [
@@ -212,23 +212,37 @@ def selftest():
         parts = [(first_of(name, n, p, 4, kind.runs), kind.runs) for n in range(1, 4) for p in range(1, 5)]
         step = 1 if name == "rust" else kind.runs
         must(all(b[0] - a[0] == step for a, b in zip(parts, parts[1:])), f"{name}: parts share days or leave some out")
+    # A part with more days than its place has would play those of the next part once more.
+    play_it, night = night, lambda *_: 0
+    try:
+        for name, kind in KINDS.items():
+            must(main([name, "--runs", str(kind.runs)]) == 0, f"{name}: the full size is refused")
+            try:
+                with open(os.devnull, "w") as quiet, contextlib.redirect_stderr(quiet):
+                    must(main([name, "--runs", str(kind.runs + 1)]) is None, f"{name}: {kind.runs + 1} days reach into the next part")
+            except SystemExit as no:
+                must(no.code == 2, no.code)
+    finally:
+        night = play_it
     print("nightly: selftest ok, a bad day is found, named and played again")
 
 
-def main():
+def main(words=None):
     ask = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ask.add_argument("name", nargs="?", choices=KINDS)
     ask.add_argument("--part", type=int, default=1)
     ask.add_argument("--parts", type=int, default=1)
     ask.add_argument("--night", type=int, default=1)
-    ask.add_argument("--runs", type=int, default=0, help="0 = as many as the farm plays")
+    ask.add_argument("--runs", type=int, default=0, help="0 = as many as the farm plays, and never more")
     ask.add_argument("--selftest", action="store_true")
-    a = ask.parse_args()
+    a = ask.parse_args(words)
     if a.selftest:
         return selftest()
     if not a.name or not 1 <= a.part <= a.parts or a.night < 1 or a.runs < 0:
         ask.error("a name, a part from 1 to --parts, a night from 1 and no negative runs")
     kind = KINDS[a.name]
+    if a.runs > kind.runs:
+        ask.error(f"at most {kind.runs} for {a.name}. The days after them belong to the next part")
     # The place of a part is counted with the full size, so a small try never moves the days of the real nights.
     return night(a.name, kind, a.runs or kind.runs, first_of(a.name, a.night, a.part, a.parts, kind.runs))
 
