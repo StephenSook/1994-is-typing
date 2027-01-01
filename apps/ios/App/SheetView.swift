@@ -118,6 +118,9 @@ struct SheetView: View {
     .overlay(alignment: .top) { Rectangle().fill(Paint.line).frame(height: 1) }
   }
   private func save() {
+    // The keyboard goes at once, without its slide. The bar with Save goes at the same moment, and then the slide now and then never said that
+    // it had ended: one layer of it stayed open for the system, although nothing moved any more.
+    UIView.performWithoutAnimation { _ = UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil) }
     box = nil
     Task { await form.save() }
   }
