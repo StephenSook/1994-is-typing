@@ -5,6 +5,10 @@
       "target_job_id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
       "expected_head": 8
     },
+    "of": {
+      "file": "CVBCLIEN.DBF",
+      "changedRowKey": "23"
+    },
     "answer": null,
     "gives": "making",
     "why": "Nothing yet: a machine makes the preview now. The client asks again."
@@ -14,6 +18,10 @@
     "asked": {
       "target_job_id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
       "expected_head": 8
+    },
+    "of": {
+      "file": "CVBCLIEN.DBF",
+      "changedRowKey": "23"
     },
     "answer": {
       "state": "pending"
@@ -26,6 +34,10 @@
     "asked": {
       "target_job_id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
       "expected_head": 8
+    },
+    "of": {
+      "file": "CVBCLIEN.DBF",
+      "changedRowKey": "23"
     },
     "answer": {
       "previewId": "7d1e9a52-61c4-4b0e-9f0a-3c5b8e2d7f11",
@@ -66,6 +78,10 @@
       "target_job_id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
       "expected_head": 8
     },
+    "of": {
+      "file": "CVBCLIEN.DBF",
+      "changedRowKey": "23"
+    },
     "answer": {},
     "gives": "unclear",
     "why": "It says neither the one nor the other."
@@ -75,6 +91,10 @@
     "asked": {
       "target_job_id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
       "expected_head": 8
+    },
+    "of": {
+      "file": "CVBCLIEN.DBF",
+      "changedRowKey": "23"
     },
     "answer": {
       "state": "ready"
@@ -88,6 +108,10 @@
       "target_job_id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
       "expected_head": 8
     },
+    "of": {
+      "file": "CVBCLIEN.DBF",
+      "changedRowKey": "23"
+    },
     "answer": {
       "state": "pending",
       "previewId": "7d1e9a52-61c4-4b0e-9f0a-3c5b8e2d7f11"
@@ -100,6 +124,10 @@
     "asked": {
       "target_job_id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
       "expected_head": 8
+    },
+    "of": {
+      "file": "CVBCLIEN.DBF",
+      "changedRowKey": "23"
     },
     "answer": {
       "previewId": "7d1e9a52-61c4-4b0e-9f0a-3c5b8e2d7f11",
@@ -139,6 +167,10 @@
     "asked": {
       "target_job_id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
       "expected_head": 8
+    },
+    "of": {
+      "file": "CVBCLIEN.DBF",
+      "changedRowKey": "23"
     },
     "answer": {
       "previewId": "7d1e9a52-61c4-4b0e-9f0a-3c5b8e2d7f11",
@@ -200,15 +232,194 @@
       "target_job_id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
       "expected_head": 8
     },
+    "of": {
+      "file": "CVBCLIEN.DBF",
+      "changedRowKey": "23"
+    },
     "answer": "pending",
     "gives": "unclear",
     "why": "The word stands in state."
+  },
+  {
+    "name": "the preview names another record",
+    "asked": {
+      "target_job_id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
+      "expected_head": 8
+    },
+    "of": {
+      "file": "CVBCLIEN.DBF",
+      "changedRowKey": "23"
+    },
+    "answer": {
+      "previewId": "7d1e9a52-61c4-4b0e-9f0a-3c5b8e2d7f11",
+      "targetJobId": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
+      "expectedHead": 8,
+      "gone": [
+        {
+          "file": "CVBCLIEN.DBF",
+          "rowNumber": 23,
+          "key": "99",
+          "before": {
+            "name": "OTHER",
+            "address": "RUA DO EXEMPLO, 7",
+            "city": "CAMPINAS",
+            "postcode": "13010000",
+            "state": "SP",
+            "phone": "4045550100",
+            "rg": "123456789",
+            "cic": "",
+            "birthday": "",
+            "group": "N",
+            "code": "99"
+          },
+          "after": null,
+          "beforeBytes": null,
+          "afterBytes": null
+        }
+      ],
+      "laterJobs": 2,
+      "endsAt": "2027-01-05T18:10:00Z"
+    },
+    "gives": "unclear",
+    "why": "The add made the record 23, and the person would say yes to the record 99."
+  },
+  {
+    "name": "the preview names another file",
+    "asked": {
+      "target_job_id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
+      "expected_head": 8
+    },
+    "of": {
+      "file": "CVBCLIEN.DBF",
+      "changedRowKey": "23"
+    },
+    "answer": {
+      "previewId": "7d1e9a52-61c4-4b0e-9f0a-3c5b8e2d7f11",
+      "targetJobId": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
+      "expectedHead": 8,
+      "gone": [
+        {
+          "file": "CVBOTHER.DBF",
+          "rowNumber": 23,
+          "key": "23",
+          "before": {
+            "name": "MARIA EXAMPLE",
+            "address": "RUA DO EXEMPLO, 7",
+            "city": "CAMPINAS",
+            "postcode": "13010000",
+            "state": "SP",
+            "phone": "4045550100",
+            "rg": "123456789",
+            "cic": "",
+            "birthday": "",
+            "group": "N",
+            "code": "23"
+          },
+          "after": null,
+          "beforeBytes": null,
+          "afterBytes": null
+        }
+      ],
+      "laterJobs": 2,
+      "endsAt": "2027-01-05T18:10:00Z"
+    },
+    "gives": "unclear",
+    "why": "The add wrote another file."
+  },
+  {
+    "name": "the preview shows the values of another record",
+    "asked": {
+      "target_job_id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
+      "expected_head": 8
+    },
+    "of": {
+      "file": "CVBCLIEN.DBF",
+      "changedRowKey": "23"
+    },
+    "answer": {
+      "previewId": "7d1e9a52-61c4-4b0e-9f0a-3c5b8e2d7f11",
+      "targetJobId": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
+      "expectedHead": 8,
+      "gone": [
+        {
+          "file": "CVBCLIEN.DBF",
+          "rowNumber": 23,
+          "key": "23",
+          "before": {
+            "name": "MARIA EXAMPLE",
+            "address": "RUA DO EXEMPLO, 7",
+            "city": "CAMPINAS",
+            "postcode": "13010000",
+            "state": "SP",
+            "phone": "4045550100",
+            "rg": "123456789",
+            "cic": "",
+            "birthday": "",
+            "group": "N",
+            "code": "99"
+          },
+          "after": null,
+          "beforeBytes": null,
+          "afterBytes": null
+        }
+      ],
+      "laterJobs": 2,
+      "endsAt": "2027-01-05T18:10:00Z"
+    },
+    "gives": "unclear",
+    "why": "The key says 23 and the box with the number says 99."
+  },
+  {
+    "name": "the preview does not show a box that is hidden from this person",
+    "asked": {
+      "target_job_id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
+      "expected_head": 8
+    },
+    "of": {
+      "file": "CVBCLIEN.DBF",
+      "changedRowKey": "23"
+    },
+    "answer": {
+      "previewId": "7d1e9a52-61c4-4b0e-9f0a-3c5b8e2d7f11",
+      "targetJobId": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
+      "expectedHead": 8,
+      "gone": [
+        {
+          "file": "CVBCLIEN.DBF",
+          "rowNumber": 23,
+          "key": "23",
+          "before": {
+            "name": "MARIA EXAMPLE",
+            "address": "RUA DO EXEMPLO, 7",
+            "city": "CAMPINAS",
+            "postcode": "13010000",
+            "state": "SP",
+            "rg": "123456789",
+            "cic": "",
+            "birthday": "",
+            "group": "N",
+            "code": "23"
+          },
+          "after": null,
+          "beforeBytes": null,
+          "afterBytes": null
+        }
+      ],
+      "laterJobs": 2,
+      "endsAt": "2027-01-05T18:10:00Z"
+    },
+    "gives": "preview",
+    "why": "A box that this person may not see is left out."
   },
   {
     "name": "refused: only_an_add",
     "asked": {
       "target_job_id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
       "expected_head": 8
+    },
+    "of": {
+      "file": "CVBCLIEN.DBF",
+      "changedRowKey": "23"
     },
     "refused": {
       "status": 409,
@@ -223,6 +434,10 @@
       "target_job_id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
       "expected_head": 8
     },
+    "of": {
+      "file": "CVBCLIEN.DBF",
+      "changedRowKey": "23"
+    },
     "refused": {
       "status": 409,
       "details": "not_saved"
@@ -235,6 +450,10 @@
     "asked": {
       "target_job_id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
       "expected_head": 8
+    },
+    "of": {
+      "file": "CVBCLIEN.DBF",
+      "changedRowKey": "23"
     },
     "refused": {
       "status": 409,
@@ -249,6 +468,10 @@
       "target_job_id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
       "expected_head": 8
     },
+    "of": {
+      "file": "CVBCLIEN.DBF",
+      "changedRowKey": "23"
+    },
     "refused": {
       "status": 409,
       "details": "cannot_rebuild"
@@ -261,6 +484,10 @@
     "asked": {
       "target_job_id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
       "expected_head": 8
+    },
+    "of": {
+      "file": "CVBCLIEN.DBF",
+      "changedRowKey": "23"
     },
     "refused": {
       "status": 409,
@@ -275,6 +502,10 @@
       "target_job_id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
       "expected_head": 8
     },
+    "of": {
+      "file": "CVBCLIEN.DBF",
+      "changedRowKey": "23"
+    },
     "refused": {
       "status": 409,
       "details": "preview_too_large"
@@ -287,6 +518,10 @@
     "asked": {
       "target_job_id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
       "expected_head": 8
+    },
+    "of": {
+      "file": "CVBCLIEN.DBF",
+      "changedRowKey": "23"
     },
     "refused": {
       "status": 409,
@@ -301,6 +536,10 @@
       "target_job_id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
       "expected_head": 8
     },
+    "of": {
+      "file": "CVBCLIEN.DBF",
+      "changedRowKey": "23"
+    },
     "refused": {
       "status": 409,
       "details": "book_moved"
@@ -313,6 +552,10 @@
     "asked": {
       "target_job_id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
       "expected_head": 8
+    },
+    "of": {
+      "file": "CVBCLIEN.DBF",
+      "changedRowKey": "23"
     },
     "refused": {
       "status": 409,
@@ -327,6 +570,10 @@
       "target_job_id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
       "expected_head": 8
     },
+    "of": {
+      "file": "CVBCLIEN.DBF",
+      "changedRowKey": "23"
+    },
     "refused": {
       "status": 409,
       "details": "a_word_of_tomorrow"
@@ -339,6 +586,10 @@
     "asked": {
       "target_job_id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
       "expected_head": 8
+    },
+    "of": {
+      "file": "CVBCLIEN.DBF",
+      "changedRowKey": "23"
     },
     "refused": {
       "status": 409,

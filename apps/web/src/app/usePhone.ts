@@ -1,7 +1,7 @@
 import type { Field, Form } from '@1994/contract';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { jobNumbers } from '../phone/jobs';
-import { initial } from '../phone/page';
+import { initial, isOld } from '../phone/page';
 import { UNKNOWN, type Mine, type Session, type Unsent } from '../session';
 import type { Said } from '../words/use';
 import { nameOf } from '../words';
@@ -40,11 +40,11 @@ export function usePhone({ store, now, session, line, practise, form, program, w
   const inPlace = (was: Draft): Draft => readBy(practising(store.get()) ? { ...asNew(was), shopId: undefined } : was, form, fields, reader);
   // The page let go of what it was told, so the form does too. What the person wrote stays.
   const [epoch, setEpoch] = useState(now.epoch);
-  // A record that has grown too large to be told is not what stands here any more. The same holds for it.
-  const grown = !!kept.row && kept.shopId === now.shopId && !!now.page?.large.has(kept.row.key);
-  const [large, setLarge] = useState(false);
-  const own = epoch === now.epoch && !grown ? kept : onlyOwn(kept, fields, reader);
-  if (epoch !== now.epoch) { setEpoch(now.epoch); setDraft(own); }
+  // The same when its record grew too large to be told: what stands here of it is not the present. It is read again below, and that answer has the words for it.
+  const old = !!kept.row && kept.shopId === now.shopId && isOld(now.page, kept.row.key, kept.at);
+  const own = epoch === now.epoch && !old ? kept : onlyOwn(kept, fields, reader);
+  if (epoch !== now.epoch) setEpoch(now.epoch);
+  if (own !== kept) setDraft(own);
   const draft = inPlace(own);
   // The practice book is open, so the change of the real record is over. From here on the words belong to practice, also after it.
   if (now.practice === 'open' && practising(now) && own.row) setDraft({ ...draft, practice: true });
@@ -54,7 +54,6 @@ export function usePhone({ store, now, session, line, practise, form, program, w
   /** The box that needs the person, after a tap on Save. `n` changes with each tap, so the keyboard goes there again. */
   const [ask, setAsk] = useState<{ key?: string; same?: boolean; n: number }>({ n: 0 });
   const [trouble, setTrouble] = useState<'phoneFull' | 'practiceClosed' | 'didNotWork' | Refused['says'] | undefined>(() => (session.full ? 'phoneFull' : session.lasting ? undefined : 'practiceClosed'));
-  if (grown !== large) { setLarge(grown); if (grown) { setDraft(own); setTrouble('findLarge'); } }
   /** The shop was asked about this entry just now and still cannot tell. Only then may the same words go in under a new number, after a question. */
   const [twice, setTwice] = useState<string>();
   /** The words of an old entry are in the form, and they may be in the book already. The person is asked before they go again. */
@@ -62,8 +61,6 @@ export function usePhone({ store, now, session, line, practise, form, program, w
   const [example, setExample] = useState<'before' | 'shown' | 'gone'>('before');
   const [numbers] = useState(() => jobNumbers());
   const turn = useRef(0);
-  /** The version of the book at the last search. Nothing on the page shows it. */
-  const [foundAt] = useState<{ current?: number }>(() => ({}));
   /** Counts each time the person goes on to something else, so the keyboard can go there too. */
   const [moves, setMoves] = useState(0);
 
@@ -232,7 +229,7 @@ export function usePhone({ store, now, session, line, practise, form, program, w
 
   // The buttons for these come with the same later parts, so nobody can tap one before it works.
   const more = later.parts?.afterEntry({
-    store, now, session, form, draft, entry, ended, key: status?.key, twice, numbers, foundAt, here, run, fresh, post, throwAway, setTwice, setTrouble, written, another, practise, goOn: () => setMoves((n) => n + 1),
+    store, now, session, form, draft, entry, ended, key: status?.key, twice, numbers, here, run, fresh, post, throwAway, setTwice, setTrouble, written, another, practise, goOn: () => setMoves((n) => n + 1),
     noExample: () => setExample('gone'),
   });
 

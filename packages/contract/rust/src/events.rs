@@ -122,8 +122,11 @@ pub enum Said {
         op: RecordOp,
         rev: u32,
         form_id: String,
-        key: String,
-        row_version: u32,
+        /// Left out, with the version, when not even the key fits into the message. Then every record of the form that a page knew is old.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        key: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        row_version: Option<u32>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         hash: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -189,10 +192,8 @@ fn job_rules(
     too_large: Option<bool>,
 ) {
     r.need(state != JobState::Saved || receipt.is_some() || too_large.is_some(), "saved needs its receipt")
-        .need(
-            too_large.is_none_or(|yes| yes && receipt.is_none() && state != JobState::Waiting),
-            "it has its receipt, or the receipt was too large",
-        )
+        .need(too_large.is_none_or(|yes| yes && receipt.is_none() && !state.is_open()), "it has its receipt, or the receipt was too large")
+        .need(!state.is_open() || receipt.is_none(), "an open job has no receipt")
         .need(state != JobState::Waiting || place.is_some(), "waiting needs its place in line");
     if let Some(v) = receipt {
         r.need(v.job_id == id && v.kind == kind, "receipt belongs to another job or kind").also(v.problems());
@@ -202,7 +203,7 @@ fn job_rules(
 impl Checked for JobInSnapshot {
     fn problems(&self) -> Vec<String> {
         let mut r = Rules::new();
-        r.uuid(&self.id).need(self.state_version > 0, "versions start at 1");
+        r.uuid(&self.id).need(self.state_version > 0, "versions start at 1").reason(self.reason.as_ref());
         job_rules(&mut r, &self.id, self.kind, self.state, self.queue_position, self.receipt.as_ref(), self.receipt_too_large);
         r.done()
     }
@@ -255,14 +256,16 @@ impl Checked for LiveEvent {
                 r.uuid(id)
                     .need(*state_version > 0, "versions start at 1")
                     .need(waits || queue_position.is_none(), "only a waiting job has a place in line")
-                    .need(!waits || receipt.is_none(), "a waiting job has no receipt")
                     .need(!(waits || *state == JobState::Saved) || reason.is_none(), "nothing went wrong, so there is no reason")
                     .need(receipt.as_ref().is_none_or(|v| v.rev <= *head_rev), "a receipt from after the head");
+                r.reason(reason.as_ref());
                 job_rules(&mut r, id, *kind, *state, *queue_position, receipt.as_deref(), *receipt_too_large);
             }
-            Said::Record { op, rev, form_id, row_version, hash, values, .. } => {
+            Said::Record { op, rev, form_id, key, row_version, hash, values } => {
+                let whole_form = *op == RecordOp::TooLarge && key.is_none() && row_version.is_none();
                 r.id(form_id)
-                    .need(*rev > 0 && *row_version > 0, "versions start at 1")
+                    .need(*rev > 0 && *row_version != Some(0), "versions start at 1")
+                    .need(whole_form || (key.is_some() && row_version.is_some()), "which record, and which version of it")
                     .need(values.as_ref().is_none_or(vals_fit), "too many fields, or one too long");
                 if let Some(hash) = hash {
                     r.sha(hash);
@@ -289,7 +292,10 @@ impl Checked for LiveEvent {
                     r.moment(until);
                 }
             }
-            Said::Power { .. } | Said::Line { .. } | Said::Here => {}
+            Said::Line { reason, .. } => {
+                r.reason(reason.as_ref());
+            }
+            Said::Power { .. } | Said::Here => {}
         }
         r.done()
     }
@@ -337,13 +343,4 @@ impl Checked for ClientMessage {
         }
         r.done()
     }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum CutWhen {
-    Now,
-    Typing,
-    AfterSaveKey,
-    BeforeCopy,
 }

@@ -22,6 +22,10 @@ impl JobState {
     pub fn is_active(self) -> bool {
         matches!(self, Self::Typing | Self::Checking)
     }
+    /// Nothing is decided yet. Such an entry carries no receipt and no value, so a picture has room for all of them.
+    pub fn is_open(self) -> bool {
+        self == Self::Waiting || self.is_active()
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -113,8 +117,8 @@ impl Checked for Job {
             Self::Add { form_id, form_version, .. } => {
                 r.id(form_id).need(*form_version > 0, "versions start at 1");
             }
-            Self::Edit { form_id, form_version, edits_row, .. } => {
-                r.id(form_id);
+            Self::Edit { form_id, form_version, edits_row, values, .. } => {
+                r.id(form_id).need(!values.is_empty(), "an edit holds at least one box");
                 r.need(!edits_row.key.is_empty(), "an edit needs a row key");
                 r.need(*form_version > 0 && edits_row.row_version > 0, "versions start at 1").sha(&edits_row.seen_hash);
             }
@@ -146,7 +150,12 @@ macro_rules! placed {
         }
     };
 }
-placed!(CloudJob, Cloud, "this job does not belong on AWS", "The only kind the database takes.");
+placed!(
+    CloudJob,
+    Cloud,
+    "this job does not belong on AWS",
+    "Every job of a shop in the cloud. Of these `add_job` takes an add or an edit, and the database makes the others itself."
+);
 placed!(PracticeJob, Practice, "this is not a practice job", "Never leaves the browser.");
 placed!(OldPcJob, OldPc, "this is not a job for the old computer", "Typed on a real old computer by a phone. Never sent to AWS.");
 
@@ -180,6 +189,7 @@ impl Typed {
                 self.changed_row_key == self.file_row_key && self.file_row_key == self.screen_row_key,
                 "the three row keys are not the same row",
             )
+            .need(!self.changed_row_key.is_empty(), "it names the row that changed")
             .need(!self.asked.is_empty(), "nothing was asked")
             .need(!self.file.is_empty(), "which file")
             .need(self.rows_after == self.rows_before + more, "the number of rows is wrong");
@@ -411,6 +421,7 @@ impl Checked for ReceiptView {
                     named(&self.gone_row_key) && self.later_jobs_same == Some(true),
                     "an undo names the record that is gone, and the later ones are the same",
                 )
+                .need(self.fields.is_empty() && self.hidden.is_empty(), "an undo shows no box and names none")
                 .need(self.rows_before.is_some() && self.rows_before == self.rows_after.map(|n| n + 1), "an undo leaves one row less");
         } else {
             r.need(
@@ -498,7 +509,12 @@ macro_rules! shop_call {
 }
 
 shop_call!(AddJob { job: CloudJob }, |c, r| {
-    r.need(c.shop_id.as_deref().is_none_or(|shop| shop == c.job.0.shop_id()), "the job of another shop").also(c.job.problems());
+    r.need(c.shop_id.as_deref().is_none_or(|shop| shop == c.job.0.shop_id()), "the job of another shop")
+        .need(
+            matches!(c.job.0.kind(), JobKind::Add | JobKind::Edit),
+            "add_job takes an add or an edit. Every other kind has its own function",
+        )
+        .also(c.job.problems());
 });
 shop_call!(ReadJob { job_id: String }, |c, r| {
     r.uuid(&c.job_id);
@@ -521,5 +537,7 @@ shop_call!(RequestUndo { request_id: String, preview_id: String }, |c, r| {
 shop_call!(RestoreCopy { request_id: String, rev: u32, expected_head: u32 }, |c, r| {
     r.uuid(&c.request_id);
 });
-shop_call!(PauseLine { reason: String }, |_, _| {});
+shop_call!(PauseLine { reason: String }, |c, r| {
+    r.reason(Some(&c.reason));
+});
 shop_call!(ResumeLine {}, |_, _| {});

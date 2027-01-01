@@ -30,9 +30,16 @@ fn plain<T: DeserializeOwned + Checked>(about: &str, value: &Value) -> Result<T,
     contract::read_plain(value).map_err(|e| format!("{about}: {e}"))
 }
 
+/// The draft that goes in says what the runner saw, and not yet that it is right. So its keys and its numbers are checked here, and
+/// whether the file and the screen hold what was asked is the word of the checker, which answers with a code and a box.
+#[derive(Serialize, Deserialize)]
+#[serde(transparent)]
+struct Seen(ReceiptDraft);
+impl Checked for Seen {}
+
 fn input(value: Value) -> Result<Input, String> {
     plain::<Job>("job", &value["job"])?;
-    strict::<ReceiptDraft>("draft", &value["draft"])?;
+    strict::<Seen>("draft", &value["draft"])?;
     plain::<FormMap>("map", &value["map"])?;
     for field in value["fields"].as_array().into_iter().flatten() {
         plain::<Field>("fields", field)?;

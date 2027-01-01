@@ -5,11 +5,13 @@
 
 mod events;
 mod forms;
+mod gate;
 mod jobs;
 mod readers;
 
 pub use events::*;
 pub use forms::*;
+pub use gate::*;
 pub use jobs::*;
 pub use readers::*;
 
@@ -29,7 +31,23 @@ pub(crate) fn vals_fit(v: &Vals) -> bool {
 
 /// The same by the columns of a file, or by any other name.
 pub(crate) fn named_fit(v: &Vals) -> bool {
-    v.len() <= 64 && v.iter().all(|(k, x)| is_id(k) && x.chars().count() <= 2000)
+    v.len() <= 64 && v.iter().all(|(k, x)| is_name(k) && x.chars().count() <= 2000)
+}
+
+/// The name of a column or of a file, as the key of a map. JavaScript loses a key that is called `__proto__`, so nobody may use it.
+pub(crate) fn is_name(s: &str) -> bool {
+    is_id(s) && s != "__proto__"
+}
+
+pub(crate) fn hexes_fit(v: &Vals) -> bool {
+    v.iter().all(|(k, hex)| is_name(k) && is_hex(hex))
+}
+
+/// An address that begins with one of these, then a letter or a digit, then plain signs without a space.
+pub(crate) fn is_address(s: &str, ways: &[&str]) -> bool {
+    ways.iter()
+        .filter_map(|way| s.strip_prefix(way))
+        .any(|rest| rest.starts_with(|c: char| c.is_ascii_alphanumeric()) && rest.bytes().all(|b| b.is_ascii_graphic()))
 }
 
 /// Rules that the shape of a type cannot hold. An empty list means the value is good.
@@ -172,6 +190,9 @@ impl Rules {
     }
     pub(crate) fn moment(&mut self, s: &str) -> &mut Self {
         self.need(is_moment(s), "expected a moment in UTC")
+    }
+    pub(crate) fn reason(&mut self, s: Option<&String>) -> &mut Self {
+        self.need(s.is_none_or(|s| s.chars().count() <= 200), "a reason has 200 letters at most")
     }
     pub(crate) fn sha(&mut self, s: &str) -> &mut Self {
         self.need(is_sha(s), "expected a sha-256 in lower-case hex")

@@ -26,7 +26,7 @@ const sent: Mine = { id: J.id, kind: 'add', formId: 'customer', formVersion: 1, 
 const withReceipt = (change: Partial<ReceiptView>, more: object = {}) => ({ ...J, ...more, receipt: { ...J.receipt, ...change } }) as JobInSnapshot;
 const less = (key: string, hidden: string[] = []) => withReceipt({ hidden, fields: J.receipt.fields.filter((f) => f.key !== key) });
 const formWith = (key: string, change: object | null): Form => ({ ...customer, fields: customer.fields.flatMap((f) => (f.key !== key ? [f] : change ? [{ ...f, ...change }] : [])) });
-const rowOf = (rowVersion: number, more: object = {}) => ({ rev: 8, formId: 'customer', key: '23', rowVersion, hash: String(rowVersion).repeat(64), values: { name: 'ANN SAMPLE' }, ...more });
+const rowOf = (rowVersion: number, more: object = {}) => ({ rev: 8, formId: 'customer', key: '23', rowVersion, hash: String(rowVersion).repeat(64), copy: 'c'.repeat(64), values: { name: 'ANN SAMPLE' }, ...more });
 const quiet = () => undefined;
 
 async function open(entry: Partial<Mine> = {}) {

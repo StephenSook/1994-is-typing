@@ -1,4 +1,4 @@
-use crate::{Checked, Rows, Rules, Vals, named_fit};
+use crate::{Checked, Job, Rows, Rules, Vals, is_address, is_name, named_fit};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -272,6 +272,37 @@ impl Checked for Form {
     }
 }
 
+impl Form {
+    /// Does this request hold the boxes that it has to hold? The form is the one that the request names, and the role is the one of the person who asks.
+    /// This looks only at which boxes are there. What may stand in them is point 14 of `DATABASE.md`. An empty list means that it is good.
+    pub fn request_problems(&self, job: &Job, role: Role) -> Vec<String> {
+        let (Job::Add { form_id, form_version, values, .. } | Job::Edit { form_id, form_version, values, .. }) = job else {
+            return vec!["only an add or an edit fills a form".to_owned()];
+        };
+        let is_add = matches!(job, Job::Add { .. });
+        let mut r = Rules::new();
+        r.need(*form_id == self.id && *form_version == self.version, "the request names another form");
+        // Why this person may not send the box. None when they may.
+        let why = |f: &Field| {
+            if self.row_key.field.as_ref() == Some(&f.key) && (!is_add || self.row_key.picked) {
+                Some(if is_add { "the program picks the key" } else { "an edit never holds the key" })
+            } else if f.fixed.is_some() {
+                Some("the database fills this box")
+            } else {
+                f.hidden_for.contains(&role).then_some("this person may not see the box")
+            }
+        };
+        for key in values.keys() {
+            let problem = self.fields.iter().find(|f| f.key == *key).map_or(Some("the form has no such box"), why);
+            r.need(problem.is_none(), problem.unwrap_or_default());
+        }
+        for f in self.fields.iter().filter(|f| is_add && why(f).is_none()) {
+            r.need(values.contains_key(&f.key), "a box is missing");
+        }
+        r.done()
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum NamedKey {
     Enter,
@@ -482,7 +513,8 @@ impl Checked for FormMap {
             .need(!self.boxes.is_empty(), "a map needs boxes")
             .need(!self.end_keys.is_empty(), "a map needs its save key")
             .need(!self.open_row.keys.is_empty(), "a map needs a way to open the row again")
-            .need(self.open_row.by != OpenBy::Column || self.open_row.column.as_ref().is_some_and(|c| !c.is_empty()), "which column")
+            .need(self.open_row.column.as_ref().map_or(self.open_row.by != OpenBy::Column, |c| !c.is_empty()), "which column")
+            .need(self.masked_cells.iter().all(|cells| cells.2 > 0), "hidden cells have a length")
             .need(!self.expect_title.text.is_empty(), "a map needs the screen's title")
             .sha(&self.screen_print)
             .also(self.text.problems());
@@ -496,6 +528,9 @@ impl Checked for FormMap {
         }
         for answer in &self.after_save_answers {
             r.also(answer.problems());
+        }
+        for danger in &self.danger_keys {
+            r.also(danger.press.problems());
         }
         for side in &self.side_changes {
             r.also(side.problems());
@@ -618,7 +653,8 @@ impl Checked for ProgramManifest {
             .need(self.country.chars().count() == 2 && self.language.chars().count() >= 2, "a country has two letters")
             .need(named_fit(&self.start.conf) && !self.start.command.is_empty(), "a program has its start command")
             .need(self.year.is_none_or(|y| (1975..=2015).contains(&y)), "that is not the year of an old program")
-            .need(self.source.split_once("://").is_some_and(|(a, b)| !a.is_empty() && !b.is_empty()), "the source is an address")
+            .need(is_address(&self.source, &["http://", "https://"]), "the source is an address that begins with http:// or https://")
+            .need(self.fixed_files.keys().all(|k| is_name(k)), "the name of a file has 1 to 80 letters")
             .need(!self.book_files.is_empty() && !self.tables.is_empty(), "a program needs its book files and tables")
             .sha(&self.original_sha)
             .sha(&self.clean_book_sha);

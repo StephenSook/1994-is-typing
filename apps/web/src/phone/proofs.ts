@@ -25,8 +25,11 @@ export const neither = ({ id, kind, stateVersion }: JobInSnapshot): JobInSnapsho
 const plain = (value: unknown): unknown => (Array.isArray(value) ? value.map((v) => JSON.stringify(plain(v))).sort()
   : value !== null && typeof value === 'object' ? Object.entries(value).filter(([, v]) => v !== undefined).sort(([a], [b]) => (a < b ? -1 : 1)).map(([key, v]) => [key, plain(v)]) : value);
 
-/** Writes down a word about an entry, and gives back what counts from now on. Nothing: the word is older than one that was heard already. */
-export function note(book: Map<string, Proof>, job: JobInSnapshot, unread = false): JobInSnapshot | undefined {
+/**
+ * Writes down a word about an entry, and gives back what counts from now on. Nothing: the word is older than one that was heard already.
+ * `under`: false when it was perhaps said for what this person could see before, so its receipt is compared with nothing.
+ */
+export function note(book: Map<string, Proof>, job: JobInSnapshot, unread = false, under = true): JobInSnapshot | undefined {
   const { id, state, reason, receipt, stateVersion: version } = job;
   const old = book.get(id);
   if (old && old.version > version) return undefined;
@@ -37,8 +40,8 @@ export function note(book: Map<string, Proof>, job: JobInSnapshot, unread = fals
     book.set(id, same ?? { version });
     return neither(job);
   }
-  const rest = JSON.stringify([reason, plain(receipt)]);
+  const rest = under ? JSON.stringify([reason, plain(receipt)]) : same?.rest;
   const torn = same?.state !== undefined && (same.state !== state || (same.rest !== undefined && same.rest !== rest));
-  book.set(id, torn ? { version, torn } : { version, state, rest });
+  book.set(id, torn ? { version, torn } : { version, state, ...(rest !== undefined && { rest }) });
   return torn ? neither(job) : job;
 }

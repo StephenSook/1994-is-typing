@@ -12,6 +12,9 @@ export const CONTRACT_VERSION = 1;
 const MOST = 2147483647;
 const Int = z.number().int().min(-MOST).max(MOST);
 const Count = Int.min(0);
+/** A place on the old screen, or the decimals of a column: one byte on every side. */
+const Byte = Count.max(255);
+const TwoBytes = Count.max(65535);
 /** Text of so many letters. One letter is one Unicode code point, as the database counts them. */
 const letters = (min: number, max: number) => z.string().refine((s) => { const { length } = [...s]; return length >= min && length <= max; }, `${min} to ${max} letters`);
 const Id = letters(1, 80);
@@ -23,15 +26,20 @@ const Moment = z.iso.datetime().refine((s) => /T\d\d:\d\d:\d\d(\.\d{1,9})?Z$/.te
 const Sha = z.string().regex(/^[0-9a-f]{64}$/, 'a sha-256 in lower-case hex');
 const Hex = z.string().regex(/^([0-9a-f]{2})*$/, 'bytes as lower-case hex');
 const Base64 = z.base64();
-/** Values by field key. An empty box is "" and is never left out. Nothing here is trimmed or changed on the way. */
-// z.record leaves __proto__ out and says nothing, so that name is refused before.
+// z.record leaves __proto__ out and says nothing, so that name is refused before, in every map.
 const plainNames = (v: unknown, ctx: z.RefinementCtx) => {
-  if (typeof v === 'object' && v !== null && Object.hasOwn(v, '__proto__')) ctx.addIssue({ code: 'custom', message: 'a key of a field' });
+  if (typeof v === 'object' && v !== null && Object.hasOwn(v, '__proto__')) ctx.addIssue({ code: 'custom', message: '__proto__ is no name' });
 };
-const Vals = z.unknown().superRefine(plainNames).pipe(z.record(FieldKey, letters(0, 2000))).refine((v) => Object.keys(v).length <= 64, 'too many fields');
+const mapOf = <K extends z.ZodType<string, string>, V extends z.ZodType>(key: K, value: V) => z.unknown().superRefine(plainNames).pipe(z.record(key, value));
+const few = (v: object) => Object.keys(v).length <= 64;
+/** Values by field key. An empty box is "" and is never left out. Nothing here is trimmed or changed on the way. */
+const Vals = mapOf(FieldKey, letters(0, 2000)).refine(few, 'too many fields');
 export type Vals = z.infer<typeof Vals>;
 /** The same by the columns of a file, or by any other name. */
-const Named = z.record(Id, letters(0, 2000)).refine((v) => Object.keys(v).length <= 64, 'too many of them');
+const Named = mapOf(Id, letters(0, 2000)).refine(few, 'too many of them');
+/** Where a program comes from. Plain signs without a space, and nothing else is looked at. */
+const WebAddress = z.string().regex(/^https?:\/\/[A-Za-z0-9][!-~]*$/, 'an address that begins with http:// or https://');
+const Reason = letters(0, 200);
 
 /** dropped = it left the line before its turn, so nothing was typed. */
 export const JobState = z.enum(['waiting', 'typing', 'checking', 'saved', 'refused', 'conflict', 'unsure', 'set_aside', 'undone', 'dropped']);
@@ -87,10 +95,10 @@ export type NumberRule = z.infer<typeof NumberRule>;
 export const BoxRule = z.strictObject({
   key: FieldKey,
   screen: z.string(),
-  at: z.tuple([Count, Count, Int.min(1)]), // row, column, length. Rows and columns count from 0
+  at: z.tuple([Byte, Byte, Byte.min(1)]), // row, column, length. Rows and columns count from 0
   column: z.string(),
   required: z.boolean(),
-  maxBytes: Int.min(1),
+  maxBytes: TwoBytes.min(1),
   letters: z.enum(['as_typed', 'capitals']),
   date: DateRule.optional(),
   number: NumberRule.optional(),
@@ -183,9 +191,9 @@ export const FormMap = z.strictObject({
   endKeys: z.array(KeyStep).min(1),
   leaveKeys: z.array(KeyStep),
   afterSaveAnswers: z.array(Answer),
-  expectTitle: z.strictObject({ row: Count, col: Count, text: z.string().min(1) }),
+  expectTitle: z.strictObject({ row: Byte, col: Byte, text: z.string().min(1) }),
   screenPrint: Sha, // of the fixed words on the screen, with boxes and clocks masked out
-  maskedCells: z.array(z.tuple([Count, Count, Int.min(1)])),
+  maskedCells: z.array(z.tuple([Byte, Byte, Byte.min(1)])),
   file: z.string().min(1),
   keyColumn: z.string().min(1),
   openRow: z.strictObject({ by: z.enum(['key', 'column', 'last']), column: z.string().min(1).optional(), keys: z.array(KeyStep).min(1) }).refine((o) => o.by !== 'column' || !!o.column, 'which column'),
@@ -199,7 +207,7 @@ export type FormMap = z.infer<typeof FormMap>;
 export const FixedLayout = z.strictObject({
   recordBytes: Int.min(1),
   headerBytes: Count,
-  columns: z.array(z.strictObject({ name: z.string().min(1), at: Count, len: Int.min(1), type: z.string().min(1), places: Count.optional() })).min(1),
+  columns: z.array(z.strictObject({ name: z.string().min(1), at: Count, len: Int.min(1), type: z.string().min(1), places: Byte.optional() })).min(1),
 }).superRefine((l, ctx) => {
   l.columns.forEach((c, i) => {
     if (c.at + c.len > l.recordBytes) ctx.addIssue({ code: 'custom', message: 'a column runs past the end of its record', path: ['columns', i] });
@@ -228,19 +236,19 @@ export const ProgramManifest = z.strictObject({
   country: letters(2, 2),
   language: letters(2, MOST),
   licence: z.string().min(1),
-  source: z.url(),
+  source: WebAddress,
   mayShare: z.boolean(),
   mayHost: z.boolean(),
   mayFilm: z.boolean(),
   start: z.strictObject({
     command: z.string().min(1),
-    dosCountry: Count,
+    dosCountry: TwoBytes,
     keyboard: z.string(),
     machine: z.string(),
     conf: Named,
   }),
   typing: z.enum(['scan_code', 'zero_scan_code', 'space_scan_code', 'screen_keys']),
-  fixedFiles: z.record(z.string(), Sha),
+  fixedFiles: mapOf(Id, Sha),
   bookFiles: z.array(z.string()).min(1),
   tables: z.array(BookTable).min(1),
   originalSha: Sha, // of the untouched download
@@ -250,6 +258,8 @@ export type ProgramManifest = z.infer<typeof ProgramManifest>;
 
 // ---------- jobs ----------
 
+type Issue = { message: string; path: (string | number)[] };
+
 const ask = { id: Uuid, deviceId: Uuid, shopId: Uuid, placeVersion: Int.min(1) };
 const EditsRow = z.strictObject({ key: z.string().min(1), rowVersion: Int.min(1), seenHash: Sha });
 const Draft = z.strictObject({ id: Uuid, version: Int.min(1) });
@@ -257,14 +267,14 @@ const Draft = z.strictObject({ id: Uuid, version: Int.min(1) });
 const jobBodies = <P extends z.ZodLiteral<Place>>(place: P) =>
   z.discriminatedUnion('kind', [
     z.strictObject({ ...ask, place, kind: z.literal('add'), formId: Id, formVersion: Int.min(1), values: Vals, draft: Draft.optional() }),
-    z.strictObject({ ...ask, place, kind: z.literal('edit'), formId: Id, formVersion: Int.min(1), values: Vals, draft: Draft.optional(), editsRow: EditsRow }),
+    z.strictObject({ ...ask, place, kind: z.literal('edit'), formId: Id, formVersion: Int.min(1), values: Vals.refine((v) => Object.keys(v).length > 0, 'an edit holds at least one box'), draft: Draft.optional(), editsRow: EditsRow }),
     z.strictObject({ ...ask, place, kind: z.literal('desk'), sessionId: Id }),
     z.strictObject({ ...ask, place, kind: z.literal('undo'), targetJobId: Uuid, expectedHead: Count, previewId: Uuid }),
     z.strictObject({ ...ask, place, kind: z.literal('restore'), targetRev: Count, expectedHead: Count }),
     z.strictObject({ ...ask, place, kind: z.literal('import'), uploadSha: Sha, expectedHead: Count }),
   ]);
 
-/** The only kind add_job() takes. */
+/** Every job of a shop in the cloud. Of these add_job() takes an add or an edit, and the database makes the others itself. */
 export const CloudJob = jobBodies(z.literal('cloud'));
 export type CloudJob = z.infer<typeof CloudJob>;
 /** Never leaves the browser. */
@@ -275,6 +285,30 @@ export const OldPcJob = jobBodies(z.literal('old_pc'));
 export type OldPcJob = z.infer<typeof OldPcJob>;
 export const JobKind = z.enum(['add', 'edit', 'desk', 'undo', 'restore', 'import']);
 export type JobKind = z.infer<typeof JobKind>;
+
+/**
+ * Does this request hold the boxes that it has to hold? The form is the one that the request names, and the role is the one of the person who asks.
+ * This looks only at which boxes are there. What may stand in them is point 14 of DATABASE.md. An empty list means that it is good.
+ */
+export function requestProblems(job: CloudJob | PracticeJob | OldPcJob, form: Pick<Form, 'id' | 'version' | 'fields' | 'rowKey'>, role: Role): Issue[] {
+  if (job.kind !== 'add' && job.kind !== 'edit') return [{ message: 'only an add or an edit fills a form', path: ['kind'] }];
+  const out: Issue[] = [];
+  const isAdd = job.kind === 'add';
+  if (job.formId !== form.id || job.formVersion !== form.version) out.push({ message: 'the request names another form', path: ['formId'] });
+  /** Why this person may not send the box. Undefined when they may. */
+  const why = (f: Field) => {
+    if (f.key === form.rowKey.box && (!isAdd || form.rowKey.picked)) return isAdd ? 'the program picks the key' : 'an edit never holds the key';
+    if (f.fixed !== undefined) return 'the database fills this box';
+    return f.hiddenFor.includes(role) ? 'this person may not see the box' : undefined;
+  };
+  for (const key of Object.keys(job.values)) {
+    const field = form.fields.find((f) => f.key === key);
+    const message = field ? why(field) : 'the form has no such box';
+    if (message) out.push({ message, path: ['values', key] });
+  }
+  if (isAdd) for (const f of form.fields) if (!why(f) && !Object.hasOwn(job.values, f.key)) out.push({ message: 'a box is missing', path: ['values', f.key] });
+  return out;
+}
 
 // ---------- receipts ----------
 
@@ -287,8 +321,8 @@ const typed = {
   asked: Vals, // as the file must hold it: capitals, pattern and letters already applied and approved
   screenReadback: Vals, // what the reopened screen showed, with the box's readBack rule taken off
   found: Vals, // what the file holds, without the spaces that fill the column
-  askedBytes: z.record(z.string(), Hex),
-  foundBytes: z.record(z.string(), Hex),
+  askedBytes: mapOf(FieldKey, Hex),
+  foundBytes: mapOf(FieldKey, Hex),
   notSeenOnScreen: z.array(z.string()), // fields with a character the old screen hides
   reopenedSame: z.literal(true),
   rowsBefore: Count,
@@ -299,8 +333,6 @@ type TypedPart = {
   kind: 'add' | 'edit'; changedRowKey: string; fileRowKey: string; screenRowKey: string; rowsBefore: number; rowsAfter: number;
   asked: Vals; screenReadback: Vals; found: Vals; askedBytes: Vals; foundBytes: Vals; notSeenOnScreen: string[];
 };
-type Issue = { message: string; path: (string | number)[] };
-
 /** The rules a typed receipt must meet. Used by the schema below and by the tests of the database function. */
 export function receiptProblems(r: TypedPart): Issue[] {
   const out: Issue[] = [];
@@ -400,6 +432,7 @@ export const ReceiptView = z.strictObject({
     if (undo.some((v) => v !== undefined)) wrong('only an undo takes something back', 'targetJobId');
   } else {
     if (undo.includes(undefined)) wrong('an undo names the entry, the record that is gone, and that the later ones are the same', 'targetJobId');
+    if (r.fields.length > 0 || r.hidden.length > 0) wrong('an undo shows no box and names none', 'fields');
     if (r.rowsBefore === undefined || r.rowsAfter !== r.rowsBefore - 1) wrong('an undo leaves one row less', 'rowsAfter');
   }
 });
@@ -422,14 +455,19 @@ function receiptMatches(job: { id: string; kind: JobKind; receipt?: ReceiptView 
   return !job.receipt || (job.receipt.jobId === job.id && job.receipt.kind === job.kind);
 }
 
+/** Nothing is decided yet. Such an entry carries no receipt and no value, so a picture has room for all of them. */
+const OPEN = new Set<JobState>(['waiting', 'typing', 'checking']);
 type WithReceipt = { state: JobState; receipt?: ReceiptView; receiptTooLarge?: true };
 /** Instead of a receipt that does not fit into a message. Nobody can tell from it what is in the file, so no client says Saved or Undone over it. */
 const TooLarge = z.literal(true).optional();
-const noRoom = (j: WithReceipt) => !j.receiptTooLarge || (!j.receipt && j.state !== 'waiting');
+const noRoom = (j: WithReceipt) => !j.receiptTooLarge || (!j.receipt && !OPEN.has(j.state));
+const tooEarly = (j: WithReceipt) => OPEN.has(j.state) && !!j.receipt;
+const TOO_EARLY = { message: 'an open job has no receipt', path: ['receipt'] };
 const NO_ROOM = { message: 'it has its receipt, or the receipt was too large', path: ['receiptTooLarge'] };
 
 function jobRules(j: WithReceipt & { id: string; kind: JobKind; queuePosition?: number }, ctx: z.RefinementCtx) {
   if (!noRoom(j)) ctx.addIssue({ code: 'custom', ...NO_ROOM });
+  if (tooEarly(j)) ctx.addIssue({ code: 'custom', ...TOO_EARLY });
   if (j.state === 'saved' && !j.receipt && !j.receiptTooLarge) ctx.addIssue({ code: 'custom', message: 'saved needs its receipt', path: ['receipt'] });
   if (j.state === 'waiting' && j.queuePosition === undefined) ctx.addIssue({ code: 'custom', message: 'waiting needs its place in line', path: ['queuePosition'] });
   if (!receiptMatches(j)) ctx.addIssue({ code: 'custom', message: 'receipt belongs to another job or kind', path: ['receipt'] });
@@ -441,7 +479,7 @@ export const JobInSnapshot = z.strictObject({
   state: JobState,
   stateVersion: Int.min(1),
   queuePosition: Count.optional(), // 0 = next
-  reason: z.string().optional(),
+  reason: Reason.optional(),
   receipt: ReceiptView.optional(),
   receiptTooLarge: TooLarge,
 }).superRefine(jobRules);
@@ -456,7 +494,7 @@ export const JobAnswer = z.strictObject({ ...JobInSnapshot.shape, shopId: Uuid, 
 export type JobAnswer = z.infer<typeof JobAnswer>;
 
 const jobEvent = { ...wire, t: z.literal('job'), id: Uuid, kind: JobKind, stateVersion: Int.min(1), headRev: Count };
-const other = { reason: z.string().optional(), receipt: ReceiptView.optional(), receiptTooLarge: TooLarge };
+const other = { reason: Reason.optional(), receipt: ReceiptView.optional(), receiptTooLarge: TooLarge };
 
 const JobEvent = z.discriminatedUnion('state', [
   z.strictObject({ ...jobEvent, state: z.literal('saved'), receipt: ReceiptView.optional(), receiptTooLarge: TooLarge }),
@@ -464,7 +502,8 @@ const JobEvent = z.discriminatedUnion('state', [
   z.strictObject({ ...jobEvent, state: z.enum(['typing', 'checking', 'refused', 'conflict', 'unsure', 'set_aside', 'undone', 'dropped']), ...other }),
 ]).refine(receiptMatches, { message: 'receipt belongs to another job or kind', path: ['receipt'] })
   .refine((j) => j.state !== 'saved' || !!j.receipt || !!j.receiptTooLarge, { message: 'saved needs its receipt', path: ['receipt'] })
-  .refine((j) => j.state === 'waiting' || noRoom(j), NO_ROOM);
+  .refine((j) => j.state === 'waiting' || noRoom(j), NO_ROOM)
+  .refine((j) => !tooEarly(j), TOO_EARLY);
 
 const FullScreen = z.strictObject({ ...wire, t: z.literal('screen'), full: z.literal(true), frame: Int.min(1), rows: Rows, cols: z.literal(80), cells: Base64, colours: Base64, cursor: Cursor, table: z.string().min(1) });
 const PartScreen = z.strictObject({ ...wire, t: z.literal('screen'), full: z.literal(false), frame: Int.min(1), baseFrame: Int.min(1), changed: z.array(z.strictObject({ row: Count.max(49), cells: Base64, colours: Base64 })), cursor: Cursor });
@@ -484,12 +523,14 @@ export const LiveEvent = z.union([
   z.strictObject({ ...wire, t: z.literal('record'), op: z.literal('delete'), rev: Int.min(1), formId: Id, key: z.string(), rowVersion: Int.min(1) }),
   // The record changed and does not fit into a message, so what a page knew of it is old.
   z.strictObject({ ...wire, t: z.literal('record'), op: z.literal('too_large'), rev: Int.min(1), formId: Id, key: z.string(), rowVersion: Int.min(1) }),
+  // Not even the key fits. So every record of this form that a page knew is old.
+  z.strictObject({ ...wire, t: z.literal('record'), op: z.literal('too_large'), rev: Int.min(1), formId: Id }),
   z.strictObject({ ...wire, t: z.literal('bytes'), file: z.string().min(1), at: Count, hex: Hex }),
   z.strictObject({ ...wire, t: z.literal('power'), state: Power }),
   z.strictObject({ ...wire, t: z.literal('keyboard'), holder: z.literal('driver'), mine: z.literal(false) }),
   z.strictObject({ ...wire, t: z.literal('keyboard'), holder: z.literal('person'), mine: z.literal(false), until: Moment }),
   z.strictObject({ ...wire, t: z.literal('keyboard'), holder: z.literal('person'), mine: z.literal(true), jobId: Uuid, lease: Int.min(1), until: Moment }),
-  z.strictObject({ ...wire, t: z.literal('line'), paused: z.boolean(), reason: z.string().optional() }),
+  z.strictObject({ ...wire, t: z.literal('line'), paused: z.boolean(), reason: Reason.optional() }),
   z.strictObject({ ...wire, t: z.literal('here') }), // the answer to a page's `here`
 ]).superRefine((e, ctx) => {
   const receipts = e.t === 'snapshot' ? e.jobs.map((j) => j.receipt) : e.t === 'job' && 'receipt' in e ? [e.receipt] : [];
@@ -523,7 +564,7 @@ export const DoorRequest = z.strictObject({ contract: Int.min(1), shopId: Uuid, 
 export type DoorRequest = z.infer<typeof DoorRequest>;
 /** 200 aws or old_pc, 202 starting or wait, 426 old_app, 503 practice. 410 a shop that ended, and the same for one that is not yours or not there. */
 export const DoorAnswer = z.discriminatedUnion('source', [
-  z.strictObject({ source: z.literal('aws'), url: z.url({ protocol: /^wss$/ }), token: z.string().min(1), port: z.literal(8080), sees: z.enum(['everything', 'no_screen']), endsAt: Moment }),
+  z.strictObject({ source: z.literal('aws'), url: z.string().regex(/^wss:\/\/[A-Za-z0-9][!-~]*$/, 'an address that begins with wss://'), token: z.string().min(1), port: z.literal(8080), sees: z.enum(['everything', 'no_screen']), endsAt: Moment }),
   z.strictObject({ source: z.literal('starting'), waitingFor: z.enum(['database', 'machine']), retryAfterSeconds: Int.min(1) }),
   z.strictObject({ source: z.literal('wait'), retryAfterSeconds: Int.min(1) }), // a real shop: its jobs stay in line
   z.strictObject({ source: z.literal('practice'), reason: z.enum(['full', 'off']) }), // guests only
@@ -551,7 +592,7 @@ export type GuestShop = z.infer<typeof GuestShop>;
 // ---------- readers and driver ----------
 
 /** What the file readers say about two books. The checker stores it. */
-const RowChange = z.strictObject({ file: z.string(), rowNumber: Int.min(1), key: z.string(), before: Named.nullable(), after: Named.nullable(), beforeBytes: z.record(z.string(), Hex).nullable(), afterBytes: z.record(z.string(), Hex).nullable() });
+const RowChange = z.strictObject({ file: z.string(), rowNumber: Int.min(1), key: z.string(), before: Named.nullable(), after: Named.nullable(), beforeBytes: mapOf(Id, Hex).nullable(), afterBytes: mapOf(Id, Hex).nullable() });
 export const Diff = z.strictObject({
   added: z.array(RowChange),
   changed: z.array(RowChange),
@@ -576,7 +617,8 @@ export type PreviewAnswer = z.infer<typeof PreviewAnswer>;
 // Only open_guest_shop and the joining of a shop have none, because there is no shop yet.
 const shop = { shop_id: Uuid.optional() };
 const wish = { ...shop, request_id: Uuid };
-export const AddJob = z.strictObject({ ...shop, job: CloudJob }).refine((a) => a.shop_id === undefined || a.job.shopId === a.shop_id, { message: 'the job of another shop', path: ['job', 'shopId'] });
+export const AddJob = z.strictObject({ ...shop, job: CloudJob }).refine((a) => a.shop_id === undefined || a.job.shopId === a.shop_id, { message: 'the job of another shop', path: ['job', 'shopId'] })
+  .refine((a) => a.job.kind === 'add' || a.job.kind === 'edit', { message: 'add_job takes an add or an edit. Every other kind has its own function', path: ['job', 'kind'] });
 export const ReadJob = z.strictObject({ ...shop, job_id: Uuid });
 export const FindRecords = z.strictObject({ ...shop, form_id: Id, query: letters(0, 2000) });
 export const KeepMine = z.strictObject({ ...wish, job_id: Uuid, row_version: Int.min(1), seen_hash: Sha });
@@ -584,7 +626,7 @@ export const TakeKeyboard = z.strictObject(wish);
 export const PreviewUndo = z.strictObject({ ...shop, target_job_id: Uuid, expected_head: Count });
 export const RequestUndo = z.strictObject({ ...wish, preview_id: Uuid });
 export const RestoreCopy = z.strictObject({ ...wish, rev: Count, expected_head: Count });
-export const PauseLine = z.strictObject({ ...shop, reason: z.string() });
+export const PauseLine = z.strictObject({ ...shop, reason: Reason });
 export const ResumeLine = z.strictObject(shop);
 export type AddJob = z.infer<typeof AddJob>;
 export type ReadJob = z.infer<typeof ReadJob>;
@@ -601,13 +643,13 @@ export const ScreenError = z.discriminatedUnion('code', [
   z.strictObject({ code: z.literal('odd_size'), rows: Count, cols: Count }),
   z.strictObject({ code: z.literal('unknown_mode'), mode: Count }),
   z.strictObject({ code: z.literal('too_short'), want: Count, got: Count }),
-  z.strictObject({ code: z.literal('unknown_letter'), row: Count, col: Count, byte: Int.min(0).max(255) }),
+  z.strictObject({ code: z.literal('unknown_letter'), row: Byte, col: Byte, byte: Byte }),
 ]);
 export type ScreenError = z.infer<typeof ScreenError>;
 
 export const FileError = z.strictObject({ code: z.enum(['missing', 'cut_short', 'bad_header', 'unknown_type', 'unknown_letter', 'no_layout']), file: z.string(), at: Count.optional(), detail: z.string() });
 export type FileError = z.infer<typeof FileError>;
-export const BadByte = z.strictObject({ at: Count, byte: Int.min(0).max(255) });
+export const BadByte = z.strictObject({ at: Count, byte: Byte });
 export type BadByte = z.infer<typeof BadByte>;
 export const BadLetter = z.strictObject({ at: Count, letter: z.string().min(1), why: z.enum(['not_in_table', 'not_proven', 'two_tables_disagree']) });
 export type BadLetter = z.infer<typeof BadLetter>;
@@ -619,6 +661,20 @@ export const Phase = z.strictObject({ step: z.enum(['start', 'path', 'form', 'fi
 export type Phase = z.infer<typeof Phase>;
 export const ScreenEvidence = z.strictObject({ title: z.string(), boxes: z.array(z.strictObject({ key: FieldKey, shown: z.string(), bytes: Hex, hidden: z.boolean() })), raw: z.array(z.string()) });
 export type ScreenEvidence = z.infer<typeof ScreenEvidence>;
+
+// ---------- from the wire ----------
+
+/** Digits only: no point, no exponent, no zero in front, and no minus before a zero. */
+const DIGITS = /^(0|-?[1-9][0-9]*)$/;
+/**
+ * The one way from text to a value, the same as `contract::read` in Rust. It throws on a number that is not written with digits only, on half of a
+ * letter and on the name __proto__. Some platforms do not show how a number was written. There 8.0 looks like 8, and this is the one exception.
+ */
+export const fromText = (text: string): unknown => JSON.parse(text, ((key: string, value: unknown, how?: { source?: string }) => {
+  const good = typeof value === 'number' ? (how?.source === undefined ? Number.isInteger(value) : DIGITS.test(how.source)) : typeof value !== 'string' || !/\p{Surrogate}/u.test(value);
+  if (!good || key === '__proto__' || /\p{Surrogate}/u.test(key)) throw new SyntaxError(`not in the contract: ${key}`);
+  return value;
+}) as (key: string, value: unknown) => unknown);
 
 /** Every schema by name. The tests and the Rust side walk this list, so nothing can be left out. */
 export const SCHEMAS = {

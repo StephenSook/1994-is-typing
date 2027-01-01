@@ -80,8 +80,9 @@ it('a cleared box needs a receipt that says it is empty', () => {
 it('a new record with words that nobody wrote is not this one', () => {
   expect(isFor(receipt({ ...words, city: 'RECIFE' }), add(words))).toBe(false);
   expect(isFor(receipt(words), add(words))).toBe(true);
-  // A change names only the boxes that somebody asked for. Nobody asked for a city.
+  // An edit shows the change that was asked for and no other one. CONTRACT.md, "The key of a record in a receipt", at "An edit".
   expect(isFor(receipt({ ...words, city: 'RECIFE' }, { kind: 'edit' }), edit(words))).toBe(false);
+  expect(isFor(receipt(words, { kind: 'edit' }), edit(words))).toBe(true);
 });
 
 it('the number that the program picked stands there whole, without being asked for, and nothing else does', () => {

@@ -66,7 +66,7 @@ function take(before: Page, e: LiveEvent, now: number, unread?: ReadonlySet<JobI
   const needFullScreen = base.needFullScreen || (gap && !!base.screen);
   const next = { ...base, fence: e.fence, seq: e.seq, lastSignal: now, needFullScreen };
   const book = new Map(page.book);
-  if (e.t === 'record') next.large = new Set(e.op === 'too_large' ? [...page.large, e.key] : [...page.large].filter((key) => key !== e.key));
+  if (e.t === 'record' && e.op === 'too_large') next.large = new Map(page.large).set('key' in e ? e.key : '', e.rev);
   if (e.t === 'snapshot') {
     if (e.rightsVersion < page.rights || e.eventNo < page.eventNo || e.headRev < page.headRev) return { ...next, needSnapshot: true };
     // A job that the picture does not name is as it was. Only when the book went on, or the job was still on its way, nobody knows: then its version stays, and it is asked about.
@@ -78,7 +78,7 @@ function take(before: Page, e: LiveEvent, now: number, unread?: ReadonlySet<JobI
       if (word) jobs.set(job.id, word);
     }
     return {
-      ...next, headRev: e.headRev, toldRev: e.headRev, eventNo: e.eventNo, power: e.power, paused: e.paused,
+      ...next, lineRights: e.rightsVersion, headRev: e.headRev, toldRev: e.headRev, eventNo: e.eventNo, power: e.power, paused: e.paused,
       lineReason: undefined, boxes: new Map(), jobs, book, needSnapshot: false, away: undefined,
     };
   }
@@ -86,7 +86,7 @@ function take(before: Page, e: LiveEvent, now: number, unread?: ReadonlySet<JobI
     const late = { ...next, needSnapshot: true, needFullScreen: needFullScreen || !!base.screen || e.t === 'screen' };
     const old = e.t === 'job' ? page.jobs.get(e.id) : undefined;
     // Nothing is said from it before the new picture. But it is known now, so an older picture cannot bring back what was before it, and what it ends goes.
-    const word = e.t === 'job' ? note(book, e, !!unread) : undefined;
+    const word = e.t === 'job' ? note(book, e, !!unread, page.lineRights === page.rights) : undefined;
     const over = old && word && (word.stateVersion > old.stateVersion || word.state !== old.state);
     // An undo names itself and not what it took back, and a record names no entry at all. After those every picture of an older book is too old.
     const rev = e.t === 'record' ? e.rev : e.t === 'job' && e.state === 'saved' && changesOthers(e) ? e.headRev : 0;

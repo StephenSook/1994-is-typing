@@ -8,6 +8,7 @@ import { eraseRows, openOutbox } from '../phone/outbox';
 import { fromDoor } from '../phone/door';
 import type { Page } from '../phone/store';
 import { NoSuchJob, UnclearAnswer } from '../phone/answer';
+import { previewFits } from '../phone/match';
 import { permanentReason } from '../phone/delivery';
 import { outboxOf, UNKNOWN, type Addresses, type Mine, type Session } from '../session';
 import { dropDatabase } from './forget';
@@ -422,9 +423,9 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
   }
 
   /** What goes has to be the one record that this entry made, and its receipt names it. */
-  function takes({ gone, targetJobId }: UndoPreview) {
-    const receipt = savedBy(now.get(), jobOf(now.get(), targetJobId));
-    if (gone.length !== 1 || gone[0]!.file !== receipt?.file || gone[0]!.key !== receipt.changedRowKey) throw Error('Wrong preview');
+  function takes(preview: UndoPreview) {
+    const receipt = savedBy(now.get(), jobOf(now.get(), preview.targetJobId));
+    if (!receipt || !previewFits(preview, receipt, form)) throw Error('Wrong preview');
   }
 
   const connected = () => now.set({ phone: { ...now.get().phone, offline: false } });

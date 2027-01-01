@@ -2,6 +2,7 @@ import type { RecordRow } from '@1994/contract';
 import { useId, useState } from 'react';
 import { latinDigits } from '../../app/reader';
 import type { PhoneModel } from '../../app/usePhone';
+import { isOld } from '../page';
 import { paste } from '../paste';
 import { input, languages, type Language } from '../../words';
 import { useWords } from '../../words/use';
@@ -61,8 +62,8 @@ function Find({ phone, onDone }: { phone: PhoneModel; onDone: () => void }) {
   const { t } = useWords();
   const id = useId();
   const [query, setQuery] = useState('');
-  const [found, setFound] = useState<{ shopId: string; rows: readonly RecordRow[] }>();
-  const rows = found?.rows.filter((row) => !phone.now.page?.large.has(row.key));
+  const [found, setFound] = useState<{ shopId: string; rows: readonly RecordRow[]; at?: number }>();
+  const rows = found?.rows.filter((row) => !isOld(phone.now.page, row.key, found.at));
   const [busy, setBusy] = useState(false);
   const look = () => {
     if (!query.trim() || busy) return;
@@ -78,11 +79,11 @@ function Find({ phone, onDone }: { phone: PhoneModel; onDone: () => void }) {
         <input id={id} type="search" autoFocus value={query} {...input} enterKeyHint="search" onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); look(); } }} />
         <button type="button" className="ph-second" disabled={busy} onClick={look} aria-label={t('find')}><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M13.5 13.5 18 18M8.5 15a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13Z" /></svg></button>
       </div>
-      <p role="status">{rows?.length === 0 && t('findNone')}</p>
+      <p role="status">{rows?.length === 0 && t(found!.rows.length ? 'findLarge' : 'findNone')}</p>
       {rows && rows.length > 0 && (
         <ul className="found">
           {rows.slice(0, 8).map((row) => (
-            <li key={row.key}><button type="button" onClick={() => { phone.open(row, found!.shopId); onDone(); }}><bdi>{row.values[name] ?? row.key}</bdi><small><bdi>{row.key}</bdi></small></button></li>
+            <li key={row.key}><button type="button" onClick={() => { phone.open(row, found!.shopId, found!.at); onDone(); }}><bdi>{row.values[name] ?? row.key}</bdi><small><bdi>{row.key}</bdi></small></button></li>
           ))}
         </ul>
       )}

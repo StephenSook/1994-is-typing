@@ -15,7 +15,6 @@ export interface Lent {
   draft: Draft; entry?: Mine; ended: boolean; key?: string; twice?: string;
   numbers: ReturnType<typeof jobNumbers>;
   /** The version of the book at the last search. */
-  foundAt: { current?: number };
   here: () => string | undefined;
   run: <T>(work: (l: Line) => Promise<T>) => Promise<T | undefined>;
   /** The person takes other words into the form. */
@@ -32,7 +31,7 @@ export interface Lent {
   goOn: () => void;
 }
 
-export function afterEntry({ store, now, session, form, draft, entry, ended, key, twice, numbers, foundAt, here, run, fresh, post, throwAway, setTwice, setTrouble, written, noExample, another, practise, goOn }: Lent) {
+export function afterEntry({ store, now, session, form, draft, entry, ended, key, twice, numbers, here, run, fresh, post, throwAway, setTwice, setTrouble, written, noExample, another, practise, goOn }: Lent) {
   return {
     /** An entry that no shop has is a form again, so its words are not lost. The person looks and taps Save. */
     intoPractice(newBook?: boolean) {
@@ -78,15 +77,14 @@ export function afterEntry({ store, now, session, form, draft, entry, ended, key
       written((was) => ({ ...was, values: { ...was.values, ...values }, unsure }), true);
       noExample();
     },
-    /** The records that were found, with the shop they are in. */
+    /** The records that were found, with the shop they are in and the version that its book had before. */
     async find(query: string) {
       const { shopId, page } = store.get();
-      foundAt.current = page?.headRev;
       const rows = await run((l) => l.find(form.id, query));
-      return rows && shopId && { shopId, rows };
+      return rows && shopId && { shopId, rows, at: page?.headRev };
     },
     /** A record is only opened in its own shop. */
-    open(row: RecordRow, shopId: string) { if (store.get().shopId === shopId) fresh({ values: { ...row.values }, row, shopId, at: foundAt.current, unsure: [] }); },
+    open(row: RecordRow, shopId: string, at?: number) { if (store.get().shopId === shopId) fresh({ values: { ...row.values }, row, shopId, at, unsure: [] }); },
     /** Nothing, when there is none. Then the page has said why, or the person did not want to wait. */
     previewUndo: (jobId: string, signal?: AbortSignal) => run((l) => l.previewUndo(jobId, signal).catch((error): undefined => { if (!signal?.aborted) throw error; })),
     undo: (preview: UndoPreview) => run((l) => l.undo(preview)),

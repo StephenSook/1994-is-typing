@@ -21,7 +21,7 @@ Task 1 writes `packages/contract/src/index.ts`, with zod checks at run time, and
   - **A picture is one moment.** `headRev`, `jobs`, `paused` and `eventNo` come from one state of the database. After it every later event follows in order, the first one being `eventNo` plus 1.
   - If the frame itself cannot be read (no JSON, too large, an unknown kind, a bad shop, fence or `seq`, an entry without a readable number), every positive word on the screen goes back to "checking again" at once, and the client asks for a new picture.
   - After an entry that nobody could read, the next good word with the same or a higher `stateVersion` counts again. An older one does not count, and it does not end the waiting for a good one.
-  - **One version has one content.** The content of an entry is its `state`, its `reason` and its receipt. The server raises `stateVersion` with each change of the job itself. Two different readable contents under one `stateVersion` prove nothing, whichever came first: the entry becomes "could not tell" and stays so until a higher version comes. This also holds for the same entry twice in one picture. Only `queuePosition` of a waiting entry may move without a new version, and there the newest message counts. The highest `stateVersion` that the client heard counts, from a picture, a message or an answer of the database. A picture with an older one takes no newer word away.
+  - **One version has one content.** The content of an entry is its `state`, its `reason` and its receipt. Two receipts are the same when every key has the same value in both. The boxes in `fields` are compared by their key and the names in `hidden` as a set, so the order says nothing. The server raises `stateVersion` with each change of the job itself. Two different readable contents under one `stateVersion` prove nothing, whichever came first: the entry becomes "could not tell" and stays so until a higher version comes. A rise of `rightsVersion` does not clear it. Two reasons and two receipts are compared only when both were heard under the same `rightsVersion`, and the state is compared across rights too. This also holds for the same entry twice in one picture. Only `queuePosition` of a waiting entry may move without a new version, and there the newest message counts. The highest `stateVersion` that the client heard counts, from a picture, a message or an answer of the database. A picture with an older one takes no newer word away.
   - **`rightsVersion`: what a person may see and do has a number.** Each person has one in each shop. It stands in every picture and in every `JobAnswer`. It goes up when the role of the person changes or when a box becomes hidden from that role or visible to it, and no `stateVersion` moves for that. What the server does then stands in point 67 of `DATABASE.md`. An answer with a lower number than the client has is dropped. A client that gets a higher number does this:
     - It drops every view, every value that it had read from the shop, and every answer that is still on its way.
     - It never drops the number of an open request, with its shop and its kind. It asks the shop about that number again. Without it, a save whose answer got lost would be typed a second time.
@@ -54,25 +54,28 @@ One meaning for each, so two builders cannot read them in two ways.
 | `sha` of a book | SHA-256 over every file, sorted by its name in capitals: length of the name, name, length of the bytes, bytes. Lengths are 8 bytes, little end first |
 | `DoorAnswer.url` | complete, with its port. `port` only says which port the key opens |
 | `jobId` and all other names of a thing | lower-case UUIDs: `8-4-4-4-12` hex letters, version 1 to 8, variant 8, 9, a or b. All zeros and all f are refused. `(shop_id, id)` is the key of a job |
-| counters, versions, revisions, places, sizes | whole numbers from 0 (or from 1, where the type says so) to 2147483647, written with digits only: `8`, never `8.0`, `8e0`, `08` or `"8"`. Where the platform of a client hides the point, it may take `8.0` for 8 |
+| counters, versions, revisions, places, sizes | whole numbers from 0 (or from 1, where the type says so) to 2147483647, written with digits only: `8`, never `8.0`, `8e0`, `-0`, `08` or `"8"`. Only one exception: where the platform of a client does not show how a number was written, it may take `8.0` for 8 and `-0` for 0 |
+| one byte, and a place in a window | a byte is 0 to 255. Rows and columns of the screen are 0 to 255 too. The smaller bounds stand in the types |
 | the key of a field | `[a-z][A-Za-z0-9_]*`, at most 80 letters. The names of columns in a file are no such keys |
+| the key of every other map, like the name of a column or of a file | 1 to 80 letters, and never `__proto__`, because JavaScript loses such a key |
+| an address | `wss://` for the door, `http://` or `https://` for the source of a program, then a letter or a digit, then plain signs without a space |
 | the JSON of an answer | the server builds it from `jsonb`, so no key comes twice and every number and word is plain JSON. The clients do not look for a key that comes twice: this is a promise of the server |
 | the size of a message | at most 1,048,576 bytes, counted in UTF-8 and not in letters. This is for every whole answer and every message on the live line, without an exception |
 | a job that does not fit | before it sends, the server measures the whole message. When a job with its receipt does not fit, the same message goes out with the same numbers, without the receipt and with `receiptTooLarge: true` at that job. This holds for a `job` message, for one job in a picture and for every answer with a job. The phone then says could not tell, never Saved or Undone. It counts like an entry that nobody could read: a later word of the same version that has the receipt counts again. `receiptTooLarge` is left out everywhere else, and never stands beside a receipt (not on `main` yet) |
 | a record that does not fit | only one of the old book can be that large. `find_records` answers 422 with `answer_too_large` when exactly one record matches and it does not fit, whatever the word was. On the live line the machine sends a small `record` message in its place, with `op: "too_large"`, `rev`, `formId`, `key` and `rowVersion`, and the next `seq` as always. The phone stops showing the values that it had of this record. When the key is hidden from this person, no message goes out, because they never saw the record (not on `main` yet) |
 | the name of a device | at most 80 code points |
-| `reason` | at most 200 code points |
-| a full line | 60 waiting jobs in one shop. A new one on top is a 429 with `line_is_full`, and the client sends it again later with the same number. The limit is only for new jobs: an active job that goes back to waiting always has its place, so there can be 61. A shop never has more than 61 open jobs, and a picture has room for all of them: an open job carries no values, whatever the form, and is at most 1,357 bytes, together at most 82,777 bytes. The newest settled ones fill the rest, at most 50 and only as many as fit. `read_job` still knows the others |
+| `reason` | at most 200 code points, in every message, in every answer and in `pause_line` |
+| a full line | 60 waiting jobs in one shop. A new one on top is a 429 with `line_is_full`, and the client sends it again later with the same number. The limit is only for new jobs: an active job that goes back to waiting always has its place, so there can be 61. A shop never has more than 61 open jobs, and a picture has room for all of them: an open job (`waiting`, `typing`, `checking`) carries no receipt and no `receiptTooLarge`, whatever the form, and is at most 1,357 bytes, together at most 82,777 bytes. The newest settled ones fill the rest, at most 50 and only as many as fit. `read_job` still knows the others |
 | a search that is too wide | `find_records` gives at most 50 records and never a cut list. When more than one matches and they are more than 50 or larger than a message together, the answer is a 422 with `search_too_wide`, and the client asks for a longer word. When the query is then also exactly the key of a record, the answer is that one record instead of the refusal, or `answer_too_large` when it does not fit alone |
 | a field that is optional | it is left out. `null` is refused, except where the type says "or null" |
 | the length of a text | Unicode code points, as `char_length` in the database counts them |
 | a moment | `2027-01-08T20:15:00Z`: with seconds, at most 9 decimals, always `Z`, and a day that exists |
 
-`packages/contract/recorded/odd.json` holds the odd cases of these rules. All four readers run it: TypeScript, Rust, Swift and Kotlin.
+`packages/contract/recorded/odd.json` holds the odd cases of these rules. All four readers run it: TypeScript, Rust, Swift and Kotlin. `recorded/random.json` holds 5,000 messages that a small change made odd, with a yes or a no for each. TypeScript and Rust say the same of all of them. `CutRequest`, `CutAnswer` and `CutStatus` are in TypeScript alone, because only the web page reads them.
 
 ## What was asked, shown and found
 
-`values` in a job are what the person approved after every rule of the box: capitals, letters, the box's pattern, the old decimal mark. `asked` in the receipt is the same text. `screenReadback` is what the screen showed after opening the record again, with the box's `readBack` rule taken off (`trimmed`: without the fill; `masked`: without the pattern). How the two are taken off stands below. It must equal `asked`, except for fields named in `notSeenOnScreen`. `found` and its bytes come from the file and must equal `asked` in every field.
+`values` in a job are what the person approved after every rule of the box: capitals, letters, the box's pattern, the old decimal mark. `asked` in the receipt is the same text. `screenReadback` is what the screen showed after opening the record again, with the box's `readBack` rule taken off (`trimmed`: without the fill; `masked`: without the pattern). How the two are taken off stands below. It must equal `asked`, except for fields named in `notSeenOnScreen`. The exact order of these rules stands under "The key of a record in a receipt". `found` and its bytes come from the file and must equal `asked` in every field.
 
 ### One rule for the fill and one for the pattern
 
@@ -93,23 +96,27 @@ Every client takes these off in the same way before it compares `shown` with `as
 
 - So the stored `request` is what the client sent plus the fixed and the hidden boxes, and the machine and the checker see every box but the picked key. The check "the same number with a different body" compares what the client sent, before the database adds anything.
 - **All of this is for an add only. An edit is never complete.** It holds at least one box that the sender may change, and never the key, a fixed box or a hidden one. The database fills in nothing. Every box that is not there keeps its value.
+- **The same rule for everybody.** `requestProblems` in `packages/contract/src/index.ts` and `Form::request_problems` in Rust say what is wrong with the boxes of a request, for a form and a role. `recorded/intake.json` has the cases. An edit without a box, an add in which a box is missing, and a job of any other kind in `add_job` are refused. A visit at the desk fills no form: the database makes that job in `take_keyboard`.
 - The form tells all of this to a client: `file` (the file that its save writes), `rowKey` (the box with the key, and if the program picks it) and `fixed` on a box.
 
 ### The key of a record in a receipt
+
+**The order of the rules, in one sentence:** the key box comes first and needs its own evidence, then a fixed box and a box that the database left empty need `asked`, `shown` and `found` there and equal, and only in every other box does `notSeenOnScreen` excuse a `shown` that is missing, and never one that says something else.
 
 `ReceiptView` names its record in `changedRowKey`, and its file in `file`. A client says Saved only when all of this is true. It measures every receipt against the form and the role of the person who gets it now, not of the one who sent the job. When it sent the job itself, it compares with the whole job too, not only with the values.
 
 - **Always:** `file` is the file of the form. So `file` is required in the view of an add, an edit and an undo.
 - **Every box of an add is there:** each box of the form stands in `fields`, or its key stands in `hidden`. An edit has at least one box that is not the key, or `restricted`. This holds also on a phone that did not send the job. An add with only the key proves nothing.
-- **`hidden` says which boxes are hidden:** it is a list of keys, `[]` when nothing is hidden. It holds the boxes that belong to this entry, that the form of this person has too, and whose `hiddenFor` names the role of this person. Such a box is not in `fields` at all. When you leave a box out of the form that you give to this person, do not name it here either. The receipt proves nothing when a box is missing and not in this list, and also when the list names a box that this role may see: one that is hidden from nobody, like `group`, or only from another role.
+- **`hidden` says which boxes are hidden:** it is a list of keys, `[]` when nothing is hidden. It holds the boxes that belong to this entry, that the form of this person has too, and whose `hiddenFor` names the role of this person. Such a box is never in `fields`: when one stands there, the receipt proves nothing. The view of an undo has no box at all, so its `fields` and its `hidden` are both `[]`. When you leave a box out of the form that you give to this person, do not name it here either. The receipt proves nothing when a box is missing and not in this list, and also when the list names a box that this role may see: one that is hidden from nobody, like `group`, or only from another role.
+- **A box that left the form after the job was sent:** the view does not name it, not in `fields` and not in `hidden`. In an add the client takes the receipt without it. In an edit it is a part that this person cannot see, so `restricted` has to stand there.
 - **The role:** a client with a guest credential is a `guest`. No app has a sign-in yet. The call that will give a form to a signed-in person gives the role with it. A client that does not know its role takes every entry in `hidden` for no proof.
-- **`restricted: true`** stands in the view of an edit that changed a box which this person may not see, if `hidden` names that box or not. Everywhere else it is left out. `fields` holds what this person may see of the change and can be `[]`. The client says Saved and "a part that you cannot see was changed". It names no box and no value of that part. `restricted` never excuses a box that this person may see: when the client sent that box and it is not in `fields`, the receipt proves nothing.
+- **`restricted: true`** stands in the view of an edit that changed a box which this person may not see, if `hidden` names that box or not. Everywhere else it is left out. `fields` holds what this person may see of the change and can be `[]`. The client says Saved and "a part that you cannot see was changed". It names no box and no value of that part. `restricted` never excuses a box that this person may see: when the client sent that box and it is not in `fields`, the receipt proves nothing. An edit whose `hidden` names a box and that has no `restricted` proves nothing either.
 - **An add with a picked key:** the key box is in `fields`, without `asked`, with `shown` and `found`. Both are the same plain whole number: digits only, no zero in front, not 0, no longer than `maxBytes` of the box. It equals `changedRowKey`. `notSeenOnScreen` is never allowed here, and the key is never hidden. A receipt in which it is missing, empty or in words proves nothing.
 - **Where the server finds it:** the checker names it in the three row keys of its draft and in none of the lists (`asked`, `screenReadback`, `found` and the bytes), because nobody asked for it. For the view, `shown` is `screenRowKey` and `found` is `fileRowKey`. When the form has no box for the key (`rowKey` without `box`, Camera 3), `changedRowKey` alone names the record. Real drafts of five programs are in `packages/contract/recorded/drafts.json`.
 - **An add with a key that the person typed:** `changedRowKey` is that value.
-- **An edit:** `changedRowKey` is `editsRow.key` of the job, always. If the key box is in `fields` too, its `shown` and `found` are that key.
-- **A fixed box:** in an add its `asked`, `shown` and `found` are the fixed value.
-- **A box that was hidden from the sender under the rules when the job was taken:** the database wrote `""` for it, and after a change of rights the sender can see it. The client sends every box that it sees, so for its own add this is a box that it did not send. It takes such a box only when `asked`, `shown` and `found` are all empty. The `hiddenFor` of today says nothing about that time.
+- **An edit** shows the change that was asked for and no other one: each box in `fields` is the key box or one that the client sent, with the text that it sent. `changedRowKey` is `editsRow.key` of the job, always. If the key box is in `fields` too, its `shown` and `found` are that key.
+- **A fixed box:** in an add its `asked`, `shown` and `found` are the fixed value, all three. `notSeenOnScreen` excuses nothing here.
+- **A box that was hidden from the sender under the rules when the job was taken:** the database wrote `""` for it, and after a change of rights the sender can see it. The client sends every box that it sees, so for its own add this is a box that it did not send. It takes such a box only when `asked`, `shown` and `found` are all there and all empty. `notSeenOnScreen` excuses nothing here. The `hiddenFor` of today says nothing about that time.
 - **Any other value in a box that the client did not send**, except the picked key and a fixed box, is no part of its add, and the receipt proves nothing.
 
 ## Who may do what
@@ -168,6 +175,8 @@ The server makes it from the checker's answer about the trial book. There `rowCh
 | `beforeBytes`, `afterBytes` | `null`. The person needs no bytes |
 
 When the two rows do not name the same key, there is no preview.
+
+The client shows a preview only when `file` and `key` are the `file` and the `changedRowKey` of the receipt of the saved add, and when a key box in `before` says the same key. Any other preview is an answer that does not fit. The person could say yes to somebody else.
 
 The preview has no hash. For the person it is bound to the revision of the book (`expectedHead`) and to the record in `gone`. The database keeps the hash of the trial book for itself, in `previews.sha`.
 
@@ -332,7 +341,7 @@ Two lists, by what goes wrong when a point comes later.
 |---|---|---|---|---|
 | 4.1 | | **An edit is never complete** | At least one box that the sender may change, and nothing filled in | yes |
 | 4.2 | | **`restricted`** | In the view of an edit that changed a box which this person may not see | yes |
-| 4.3 | | **Keep mine** | Point 72 of `DATABASE.md` | no, all three read the newest record after the tap and send that one, so a person can overwrite a change that they never saw |
+| 4.3 | | **Keep mine** | Point 72 of `DATABASE.md`. The client sends the version and the hash that the person saw, and never reads a newer record after the tap | not yet. `lane/fixapps` has it for both phones, and the web comes with `lane/web2` |
 | 4.4 | T | **The version after a delete or a restore** | One more than the highest that the key ever had | - |
 | 4.5 | | **The view of a restore** | Add `sameAsRev` | yes |
 
@@ -351,23 +360,23 @@ Two lists, by what goes wrong when a point comes later.
 
 ### What the apps still have to learn
 
-The server does nothing for these. They say what an app on `main` makes of a right answer today.
+The server does nothing for these. They say what the code makes of a right answer today. What has the name of a lane beside it is not on `main` before that lane has landed.
 
 | Rule | Web | iPhone | Android |
 |---|---|---|---|
 | One bad entry in a picture spoils only itself | yes | yes | yes |
-| Two contents under one `stateVersion` prove nothing | yes | yes | yes |
+| Two contents under one `stateVersion` prove nothing | yes under the same rights. Across a rise of the rights: `lane/web2` | the same: `lane/fixapps` | the same: `lane/fixapps` |
 | A starting record has `rev: 0` | yes | yes | yes |
 | A refusal has its word in `details` | in part, it keeps the word and does not say it yet | no, the same | no, the same |
 | The fill and the pattern of a box | yes | yes | yes |
-| A higher `rightsVersion`: old views go, open numbers stay | in part: an older answer and an older picture do not count. What was read before, like found records, stays | yes, but for an open question about an undo: old answers, found records, the receipts and every copy of a record go, in memory and on the disk. What the person typed stays. The form, "Change it" and "keep mine" read the record again first, and the open entry is asked about again | as on the iPhone |
+| A higher `rightsVersion`: old views go, open numbers stay | in part: an older answer and an older picture do not count, and the jobs of the shop go. Found records and the rest: `lane/web2` | in part. Old answers, found records, the receipts and every copy of a record in memory and on the disk: `lane/fixapps`. An open question about an undo stays on the screen | as on the iPhone |
 | A missing box is measured against the role of the person who gets the receipt, and an empty box that the database wrote is taken | yes | yes | yes |
 | A draft that another phone finished with other values is followed, and is not called Saved for these values | yes | yes | yes |
 | `restricted`, `search_too_wide`, `answer_too_large` and the refusals of an undo have words | no | no | no |
 
 ### What the checker will say or ask for soon
 
-These came with `lane/fixcheck`. They are on `main`.
+These come with `lane/fixcheck`. They are not on `main` before that lane has landed. `ReceiptView` has the two fields for `notInIndex` already.
 
 | Field | What it is | What to do |
 |---|---|---|
@@ -399,6 +408,14 @@ These came with `lane/fixcheck`. They are on `main`.
 
 Three edges that the last reading left. None of them is urgent, and each has its rule.
 
-- **The key itself is too large for a `too_large` record message.** When even the key does not fit, send a numbered invalidation for the whole form without the key, and withdraw its displayed records.
+- **The key itself is too large for a `too_large` record message.** When even the key does not fit, send a numbered invalidation for the whole form without the key, and withdraw its displayed records. Its form: a `record` message with `op: "too_large"`, `rev` and `formId`, and without both `key` and `rowVersion`. One of the two alone is refused. All readers of the contract know this form. What a client then does with the records on its screen is not built yet.
 - **A shared draft whose receipt does not fit.** When `receiptTooLarge` is true, follow the accepted job number and say could not tell until a readable receipt arrives, including for a shared draft.
 - **Notes that make a message too large.** A valid note changes no proof in a readable receipt. When the notes make the message too large, the rule for `receiptTooLarge` applies.
+
+Questions to the builder of the server. None of them is a rule yet, and the clients do not count on an answer:
+
+- **May a `reason` look different by rights?** `DATABASE.md` names no filter for it. Until somebody answers, the clients compare two reasons only under the same `rightsVersion`.
+- **The invalidation of a whole form** has the form above, the smallest one that the promise needs. Does the machine know that a key does not fit before it sends?
+- **`shown` beside `notSeenOnScreen`.** A view that has both, and the two do not agree, proves nothing. Can the server leave `shown` out for such a box?
+- **A box that left the form while an edit of it is open.** The clients need `restricted: true` in the view of that edit. Does the rule for `restricted` in the database see a box that is gone, and not only one that is hidden?
+- **The boxes at the intake.** `add_job` may run the cases of `recorded/intake.json`. Should it?

@@ -1,6 +1,6 @@
 // Reads one message of the live line, entry by entry. A bad part is never thrown away in silence, because what stands on the screen could
 // then stay wrong: docs/plan/CONTRACT.md, "Reading the live line".
-import { JobInSnapshot, LiveEvent } from '@1994/contract';
+import { fromText, JobInSnapshot, LiveEvent } from '@1994/contract';
 import { MOST } from './limit';
 import type { Page } from './store';
 
@@ -28,7 +28,7 @@ const fits = (text: string) => text.length * 3 <= MOST || (text.length <= MOST &
 
 export function hear(data: unknown, page: Page): Heard {
   let value: unknown;
-  try { value = typeof data === 'string' && fits(data) ? JSON.parse(data) : undefined; } catch { /* said below */ }
+  try { value = typeof data === 'string' && fits(data) ? fromText(data) : undefined; } catch { /* said below */ }
   const whole = LiveEvent.safeParse(value).data;
   if (whole) return whole.shopId === page.shopId ? { event: whole } : {};
   const said = fields(value);

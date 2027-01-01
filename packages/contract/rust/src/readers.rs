@@ -1,4 +1,4 @@
-use crate::{BookTable, Checked, Rules, SideKind, Vals, is_hex, named_fit};
+use crate::{BookTable, Checked, Rules, SideKind, Vals, hexes_fit, is_hex, named_fit};
 use serde::{Deserialize, Serialize};
 use std::fmt;
 
@@ -217,10 +217,7 @@ impl Checked for Diff {
         for row in self.added.iter().chain(&self.changed).chain(&self.deleted) {
             r.need(row.row_number > 0, "rows count from 1")
                 .need([&row.before, &row.after].into_iter().flatten().all(named_fit), "too many fields, or one too long")
-                .need(
-                    [&row.before_bytes, &row.after_bytes].into_iter().flatten().flat_map(Vals::values).all(|b| is_hex(b)),
-                    "bytes are lower-case hex",
-                );
+                .need([&row.before_bytes, &row.after_bytes].into_iter().flatten().all(hexes_fit), "bytes are lower-case hex");
         }
         r.done()
     }
