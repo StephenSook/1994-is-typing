@@ -479,6 +479,23 @@ it('a higher number of rights counts in a late answer too, and the rest of that 
   expect(page.now.get().page!.book.get(J.id)!.version).toBe(J.stateVersion);
   page.line.close();
 });
+it('a line that is closed asks nothing more, and what was on its way to it counts for nothing', async () => {
+  const page = await open();
+  const entry = { ...sent, id: crypto.randomUUID(), shopId: page.opened[0] };
+  page.session.remember(entry); page.now.set({ mine: page.session.mine() });
+  let asked = 0;
+  let land = (_: object) => {};
+  page.database.read_job = () => { asked++; return new Promise((done) => { land = done; }); };
+  const read = page.line.read(entry.id).then(() => 'answered', () => 'let go');
+  await vi.waitFor(() => expect(asked).toBe(1));
+  const before = JSON.stringify(page.session.mine());
+  page.line.close();
+  land({ id: entry.id, kind: 'add', state: 'undone', stateVersion: 5, rightsVersion: 1, queuePosition: 0 });
+  expect(await read).toBe('let go');
+  expect(JSON.stringify(page.session.mine())).toBe(before);
+  expect(await page.line.read(entry.id).then(() => 'answered', () => 'let go')).toBe('let go');
+  expect(asked).toBe(1);
+});
 it('a question begins when it goes out, and not while it waits for a send that is on its way', async () => {
   const page = await open();
   let landed = (_: object) => {};

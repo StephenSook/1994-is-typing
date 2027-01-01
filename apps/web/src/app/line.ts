@@ -62,19 +62,22 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
       const id = args[0] && typeof args[0] === 'object' && 'id' in args[0] ? String(args[0].id) : String(args[0]);
       const here = shop?.shopId;
       let heard = 0;
+      // A line that was left writes nothing into the page any more. So it asks nothing either, or it would ask for ever.
+      const still = () => { if (closed) throw new LetGo(); };
       const said = await inEpoch(now, async () => {
+        still();
         // The shop cannot say that it does not have a job that is still on its way there.
         if (name === 'readJob' && onItsWay.has(id)) {
           const began = epoch();
           await onItsWay.get(id)!.catch(() => undefined);
-          if (epoch() !== began || !now.get().working) throw new LetGo();
+          if (epoch() !== began || closed || !now.get().working) throw new LetGo();
         }
         heard = words(id);
         const going = Promise.resolve(ask(...args));
         if (!SENDS.has(name)) return going;
         onItsWay.set(id, going);
         return going.finally(() => { if (onItsWay.get(id) === going) onItsWay.delete(id); });
-      }).catch((error) => { if (error instanceof NoSuchJob) heardAt.set(error, heard); if (name !== 'door') overBy(error, here); throw error; });
+      }).finally(still).catch((error) => { if (error instanceof NoSuchJob) heardAt.set(error, heard); if (name !== 'door') overBy(error, here); throw error; });
       if (said && typeof said === 'object') { bornIn.set(said, epoch()); heardAt.set(said, heard); }
       return said;
     };
