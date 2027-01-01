@@ -7,6 +7,7 @@ export default {
   rough: "Rascunho, ainda aprendendo",
   learned: "Aprendido. Todos os testes deram certo.",
   notLearned: "Não aprendido",
+  undated: "Os registros estão salvos, mas o arquivo manteve uma data antiga, então a data não está provada.",
   loading: "Ligando os computadores antigos",
   same: "Duas cópias fazem o mesmo, sem mudança. O que se mexe agora é só um relógio.",
   walk: "Uma cópia vai de campo em campo e testa uma palavra em cada um.",

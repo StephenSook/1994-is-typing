@@ -68,7 +68,7 @@ export function Page({ session, words, draftWord }: Props) {
             onClick={() => { if (live) session.pause(s.now !== 'paused'); else { pick(undefined); shown.current = 0; session.start(); } }}>
             {t(!live ? 'rerun' : s.now === 'paused' ? 'goOn' : 'pause')}
           </button>
-          <p className="now" role="status">{good ? '' : sentence(s, words)} {note}</p>
+          <p className="now" role="status">{good ? '' : sentence(s, words)} {s.undated && t('undated')} {note}</p>
         </div>
 
         <section className="desk" aria-label={t('practice')}>

@@ -7,6 +7,7 @@ export default {
   rough: "Brouillon, apprentissage en cours",
   learned: "Appris. Tous les contrôles sont passés.",
   notLearned: "Pas appris",
+  undated: "Les fiches sont enregistrées, mais le fichier a gardé une ancienne date. La date n'est donc pas prouvée.",
   loading: "Démarrage des anciens ordinateurs",
   same: "Deux copies font la même chose, sans changement. Ce qui bouge maintenant n'est qu'une horloge.",
   walk: "Une copie va de champ en champ et essaie un mot dans chacun.",

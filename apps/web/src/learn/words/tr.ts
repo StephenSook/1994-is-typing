@@ -7,6 +7,7 @@ export default {
   rough: "Kaba hâli, hâlâ öğreniyor",
   learned: "Öğrendi. Tüm kontroller başarıyla tamamlandı.",
   notLearned: "Öğrenmedi",
+  undated: "Kayıtlar kaydedildi, ama dosyada eski bir tarih kaldı, bu yüzden tarih kanıtlanmadı.",
   loading: "Eski bilgisayarlar açılıyor",
   same: "İki kopya aynı şeyi değişiklik olmadan yapıyor. Şimdi kıpırdayan yalnızca bir saat.",
   walk: "Bir kopya alandan alana geçip her birinde bir sözcük deniyor.",

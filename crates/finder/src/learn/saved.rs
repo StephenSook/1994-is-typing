@@ -6,11 +6,23 @@ use check::{Input, book_sha};
 use contract::*;
 use serde::Serialize;
 
-/// Facts for the caller. `saved` is true only when the real checker said yes.
+/// What the real checker said. Only it can lead away from `NotSaved`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum State {
+    Saved,
+    /// A file got the record and kept the old day in its head. When the last save before was on another day, this program does
+    /// not date its file, and the checker will refuse its entries. That is a known limit and no damage.
+    SavedDateNotProven,
+    #[default]
+    NotSaved,
+}
+
+/// Facts for the caller.
 #[derive(Debug, Clone, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Said {
-    pub saved: bool,
+    pub state: State,
     /// The checker's own reason when it said no.
     pub why: Option<String>,
     /// Every difference between a typed value and the stored one, also those that the marks explain.
@@ -20,8 +32,7 @@ pub struct Said {
     pub shown_at: Option<i32>,
     pub row: Option<u32>,
     pub other_files: Vec<String>,
-    /// Files that got a row and kept the old day in the head. When the last save before was on another day, this program does
-    /// not date its file, and the checker will refuse its entries. That is a known limit and no damage.
+    /// The files that kept the old day, for `SavedDateNotProven`.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub undated: Vec<String>,
 }
@@ -184,6 +195,13 @@ pub fn saved(map: &FormMap, before: &Files, after: &Files, asked: &Vals, reopene
         rows_before: rows,
         rows_after: rows + 1,
     };
+    // Nobody described a program that we are learning. Its files are taken as they were before the save, and a tag that the save
+    // changed does not count as known.
+    let files = if check::has_list(&map.program_id) { Ok(Vec::new()) } else { check::files_of(&[&parent, &saved], map) };
+    let files = match files {
+        Ok(files) => files,
+        Err(r) => return no(said, &format!("the checker: {} {}: {}", r.code, r.about, r.why)),
+    };
     let input = Input {
         job: Job::Add {
             id: id(1),
@@ -198,6 +216,7 @@ pub fn saved(map: &FormMap, before: &Files, after: &Files, asked: &Vals, reopene
         },
         map: map.clone(),
         fields: Vec::new(),
+        files,
         parent_rev: 0,
         parent_sha: book_sha(&parent.files),
         row_version: None,
@@ -214,10 +233,12 @@ pub fn saved(map: &FormMap, before: &Files, after: &Files, asked: &Vals, reopene
             proof: Proof::Add { typed, old_rows_same: true },
         },
     };
-    said.undated = check::undated(&parent, &saved);
     // Nobody tells us which day the old computer had, and we do not take it from this computer's clock.
     match check::check_but_the_days(&input, &parent, &saved) {
-        Ok(()) => said.saved = true,
+        Ok(undated) => {
+            said.state = if undated.is_empty() { State::Saved } else { State::SavedDateNotProven };
+            said.undated = undated;
+        }
         Err(e) => said.why = e.first().map(|r| format!("the checker: {} {}: {}", r.code, r.about, r.why)),
     }
     said

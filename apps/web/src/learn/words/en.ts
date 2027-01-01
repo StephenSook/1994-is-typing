@@ -6,6 +6,7 @@ export const en = {
   rough: "Rough, still learning",
   learned: "Learned. Every check passed.",
   notLearned: "Not learned",
+  undated: "The records are saved, but the file kept an old date, so the date is not proven.",
   loading: "Starting the old computers",
   same: "Two copies do the same with no change. What moves now is only a clock.",
   walk: "One copy walks from box to box and tries a word in each.",

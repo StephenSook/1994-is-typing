@@ -7,6 +7,7 @@ export default {
   rough: "Nahrubo, ještě se učí",
   learned: "Naučeno. Všechny kontroly prošly.",
   notLearned: "Nenaučeno",
+  undated: "Záznamy jsou uložené, ale v souboru zůstalo staré datum, takže datum není prokázané.",
   loading: "Staré počítače se spouštějí",
   same: "Dvě kopie dělají totéž beze změny. Co se teď hýbe, jsou jen hodiny.",
   walk: "Jedna kopie jde od pole k poli a v každém zkusí slovo.",

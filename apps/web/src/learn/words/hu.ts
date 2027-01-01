@@ -7,6 +7,7 @@ export default {
   rough: "Nyers, még tanul",
   learned: "Megtanulta. Minden ellenőrzés sikerült.",
   notLearned: "Nem tanulta meg",
+  undated: "A bejegyzések el vannak mentve, de a fájlban régi dátum maradt, így a dátum nincs bizonyítva.",
   loading: "A régi gépek indulnak",
   same: "Két másolat ugyanazt teszi, változás nélkül. Ami most mozog, az csak egy óra.",
   walk: "Egy másolat mezőről mezőre megy, és mindegyikben kipróbál egy szót.",

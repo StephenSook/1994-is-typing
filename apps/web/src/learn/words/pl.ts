@@ -7,6 +7,7 @@ export default {
   rough: "Szkic, wciąż się uczy",
   learned: "Program poznany. Wszystkie kontrole zakończyły się pomyślnie.",
   notLearned: "Nie udało się poznać programu",
+  undated: "Wpisy są zapisane, ale w pliku została stara data, więc data nie jest potwierdzona.",
   loading: "Uruchamianie starych komputerów",
   same: "Dwie kopie robią to samo, bez zmian. To, co się teraz rusza, to tylko zegar.",
   walk: "Jedna kopia idzie od pola do pola i w każdym próbuje słowa.",

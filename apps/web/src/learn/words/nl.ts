@@ -7,6 +7,7 @@ export default {
   rough: "Ruw, nog aan het leren",
   learned: "Geleerd. Alle controles geslaagd.",
   notLearned: "Niet geleerd",
+  undated: "De records zijn opgeslagen, maar het bestand hield een oude datum. De datum is dus niet bewezen.",
   loading: "De oude computers starten",
   same: "Twee kopieën doen hetzelfde, zonder verandering. Wat nu beweegt is alleen een klok.",
   walk: "Eén kopie gaat van veld naar veld en probeert in elk een woord.",

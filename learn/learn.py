@@ -569,10 +569,10 @@ class Learner:
                 way["by"] = "last"
             got = open_again(self.setup(folder=str(after)), m, key, out)
             said = self.brain_new("saved", map=m, before=self.s.home, after=after, asked=self.base, reopened=got["frame"])
-            if said["saved"] and way["by"] == "key" and not got["typed"]:
+            if said["state"] != "notSaved" and way["by"] == "key" and not got["typed"]:
                 way["by"] = "last"  # nobody asked for a key on this way, so it shows the last record
                 built = self.build(way)
-            return built if said["saved"] else (got["stop"] or said["why"])
+            return built if said["state"] != "notSaved" else (got["stop"] or said["why"])
 
         self.reopens = []
         for i in range(0, len(ways), AT_ONCE):
@@ -607,7 +607,7 @@ class Learner:
                 if not made["stop"]:
                     again = open_again(self.setup(folder=str(made["after"])), m, self.key_of(m, values), self.new(part + "-again"))
                 said = self.brain_new("saved", map=m, before=self.s.home, after=made["after"], asked=values, reopened=again["frame"])
-            ok = bool(said.get("saved")) and not made["stop"]
+            ok = said.get("state", "notSaved") != "notSaved" and not made["stop"]
             # A copy that broke says nothing about a bad record: that is no refusal.
             return dict(part=part, values=digest(values), map=sha, checked=ok, reopened=ok and said["shownAt"] is not None, refused=not ok and bool(made["after"]), why=made["stop"] or again["stop"] or said.get("why"), said=said, made=made)
 
@@ -661,7 +661,7 @@ class Learner:
         tries = []
         for g in get("tries", []):
             differ = g["said"].get("differences", [])
-            tries.append(dict(part=g["part"], saved=g["checked"], why=None if g["checked"] else g["why"], differences=differ, shownAt=g["said"].get("shownAt"), changes=[[f, g["made"]["keys"] - k] for f, k in g["made"]["changes"]]))
+            tries.append(dict(part=g["part"], saved=g["checked"], undated=g["said"].get("undated", []) if g["checked"] else [], why=None if g["checked"] else g["why"], differences=differ, shownAt=g["said"].get("shownAt"), changes=[[f, g["made"]["keys"] - k] for f, k in g["made"]["changes"]]))
         verdict = get("verdict")
         return dict(private=PRIVATE, program=a.id, form=a.form, published=bool(verdict and verdict["published"]), why=str(fail) if fail else "; ".join(verdict["why"]) or None, ask=ask, verdict=verdict,
                     given=dict(run=a.run, letters=a.letters, conf=a.conf, start=a.start, menu=a.menu, show=a.show, texts=sorted(self.texts),
@@ -704,6 +704,9 @@ def page(r, form):
     if r["tries"]:
         good = lambda p: f"{sum(t['saved'] for t in r['tries'] if t['part'] == p)} of {sum(t['part'] == p for t in r['tries'])}"
         lines += [f"Test records saved: {good('test')}. New records that the learner never saw: {good('unseen')}.", ""]
+        old = sorted({f for t in r["tries"] for f in t.get("undated", [])})
+        if old:
+            lines += [f"Saved, but the date is not proven: {', '.join(old)} kept an old day when the program saved.", ""]
         if r["badRecord"]:
             saved = next(t for t in r["tries"] if t["part"] == "bad")["saved"]
             lines += [f"A bad record ({r['badRecord']['what']}, in {r['badRecord']['box']}): {'saved, and that is wrong' if saved else 'refused or flagged'}.", ""]

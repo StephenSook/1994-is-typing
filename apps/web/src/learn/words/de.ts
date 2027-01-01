@@ -7,6 +7,7 @@ export default {
   rough: "Grob, lernt noch",
   learned: "Gelernt. Alle Prüfungen bestanden.",
   notLearned: "Nicht gelernt",
+  undated: "Die Einträge sind gespeichert, aber die Datei behielt ein altes Datum. Das Datum ist also nicht bewiesen.",
   loading: "Die alten Rechner starten",
   same: "Zwei Kopien tun dasselbe, ohne Änderung. Was sich jetzt bewegt, ist nur eine Uhr.",
   walk: "Eine Kopie geht von Feld zu Feld und probiert in jedem ein Wort.",

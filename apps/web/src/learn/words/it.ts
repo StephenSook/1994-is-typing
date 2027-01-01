@@ -7,6 +7,7 @@ export default {
   rough: "Bozza, sta ancora imparando",
   learned: "Imparato. Tutti i controlli sono passati.",
   notLearned: "Non imparato",
+  undated: "Le schede sono salvate, ma il file ha mantenuto una data vecchia, quindi la data non è provata.",
   loading: "Avvio dei vecchi computer",
   same: "Due copie fanno la stessa cosa, senza cambiamenti. Quello che si muove ora è solo un orologio.",
   walk: "Una copia va da un campo all'altro e prova una parola in ognuno.",
