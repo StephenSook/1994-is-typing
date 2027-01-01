@@ -128,13 +128,15 @@ export function device(words: Said) {
       await quiet();
     },
     /** The client asks, and the answer is on its way. */
-    async readStarts() {
+    async readStarts(id: string) {
       standing = undefined;
+      // One at a time is what the line to the shop does. A second one is asked beside it, as the page does for an entry that is in doubt.
+      if (away.length) void tab.line.read(id).catch(() => undefined);
       await until('the client asks about the number', () => waits.some((w) => w.name === 'read_job'));
       away.push(...waits.splice(waits.findIndex((w) => w.name === 'read_job'), 1));
     },
-    async readEnds(hears: Hears) {
-      const one = away.shift();
+    async readEnds(hears: Hears, question = 1) {
+      const [one] = away.splice(question - 1, 1);
       if (!one) throw Error('No question is on its way');
       await does(() => one.done(answerOf(hears, one.shopId)));
     },
