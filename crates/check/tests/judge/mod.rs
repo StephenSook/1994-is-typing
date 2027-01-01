@@ -101,8 +101,38 @@ pub fn holds_what_was_asked(real: &Input, i: &Input, old: &BookSource, new: &Boo
         if before != after && (!rule || after.len() < before.len()) {
             return Err(format!("{name} changed"));
         }
-        if before.len() != after.len() && ["POLE.DAT", "KEYSHOP.POS"].contains(&name.as_str()) {
-            return Err(format!("{name} has one length"));
+        // The cash register: the places that change in 653 runs of it, and what stands there.
+        let places: &[(std::ops::Range<usize>, &str)] = match name.as_str() {
+            "KEYSHOP.POS" => &[(0..1, "one more"), (627..628, "one more")],
+            "POLE.DAT" => &[(0..40, "the sign"), (58..59, "")],
+            "WLSDFKJN.DRY" => &[(82..86, "digits"), (116..118, "digits"), (119..121, "digits")],
+            _ => &[],
+        };
+        if stock && name != "KEYSHOP.IDX" && before != after {
+            let (mut a, mut b) = (before.clone(), after.clone());
+            for (place, what) in places {
+                let (Some(x), Some(y)) = (a.get_mut(place.clone()), b.get_mut(place.clone())) else {
+                    return Err(format!("{name} is cut"));
+                };
+                let fine = match *what {
+                    "one more" => x == y || y[0] == x[0].wrapping_add(1) && y[0] > 0,
+                    "digits" => y.iter().all(u8::is_ascii_digit),
+                    "the sign" => {
+                        x == y
+                            || y.starts_with(b"WELCOME TO                   SAMPLE SHOP")
+                            || y.starts_with(b"REGISTER IS CLOSED    PLEASE USE ANOTHER")
+                    }
+                    _ => true,
+                };
+                if !fine {
+                    return Err(format!("{name}: {what}"));
+                }
+                x.fill(0);
+                y.fill(0);
+            }
+            if a != b {
+                return Err(format!("{name}: a byte that the program does not touch"));
+            }
         }
         if before != after && name.ends_with(".DBF") {
             // The old lines of another table, the fields before them and the mark after them. Only whole lines are new.

@@ -43,3 +43,31 @@ fn no_text_starts_inside_another_one() {
     assert_eq!(whole(1), Ok(()), "shared");
     assert_eq!(whole(2), Err("two texts of the memo file overlap".into()));
 }
+
+/// FoxPro writes a kind and a length, eight bytes, in front of each text. A text that runs over those of the next one breaks it.
+#[test]
+fn no_text_runs_over_the_head_of_the_next_one() {
+    let whole = |len: usize| {
+        let mut book = book(9);
+        let data = book.files.get_mut("TWO.DBF").expect("rows");
+        data[0] = 0xf5;
+        let first = data.len() - 1 - 14 - 1;
+        data[first] = b'8';
+        // Blocks of 64 bytes. Block 8 is the first one behind the head of the file, and block 10 is the next free one.
+        let mut memo = vec![0; 590];
+        memo[3] = 10;
+        memo[7] = 64;
+        memo[512..520].copy_from_slice(&[0, 0, 0, 1, 0, 0, 0, len as u8]);
+        memo[520..576].fill(b'x');
+        memo[576..584].copy_from_slice(&[0, 0, 0, 1, 0, 0, 0, 6]);
+        memo[584..].fill(b'y');
+        book.files.remove("TWO.DBT");
+        book.files.insert("TWO.FPT".into(), memo);
+        let table = Dbf::read(&book).expect("rows").tables.remove(0);
+        whole_table(&book, &table).map_err(|e| e.detail)
+    };
+    assert_eq!(whole(56), Ok(()), "side by side");
+    for inside in [57, 60, 64, 65] {
+        assert_eq!(whole(inside), Err("two texts of the memo file overlap".into()), "{inside}");
+    }
+}

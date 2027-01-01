@@ -28,7 +28,11 @@ pub fn of(f: &BookFile, d: &[u8]) -> Parts {
         Role::Words => "words: any byte",
         Role::Kept => "kept: any byte",
     };
-    (0..d.len()).map(|at| (whole, at)).collect()
+    let mut p = Paint((0..d.len()).map(|at| (whole, at)).collect());
+    for (n, r) in f.ranges.iter().enumerate() {
+        p.on(r.at, r.len, "place that the program writes", n);
+    }
+    p.0
 }
 
 fn table(d: &[u8]) -> Parts {

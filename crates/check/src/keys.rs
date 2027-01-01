@@ -11,7 +11,7 @@ pub fn column<'a>(t: &'a Table, name: &str) -> Result<&'a Column, Reason> {
 }
 
 /// `+023`, `23.0` and `23` are one number. None when it is no number, like the stars of a number that did not fit.
-fn number(s: &str) -> Option<String> {
+pub fn number(s: &str) -> Option<String> {
     let s = s.trim();
     let digits = s.strip_prefix(['-', '+']).unwrap_or(s);
     let (whole, part) = digits.split_once('.').unwrap_or((digits, ""));
@@ -31,6 +31,20 @@ fn is_number(c: &Column) -> bool {
 /// by the value of the number, so there a zero in front makes no other item.
 fn by_value(file: &str, c: &Column) -> bool {
     is_number(c) || values::is_stock(file, c)
+}
+
+/// Two people can have one name, and the old program lets them. Numbers are given by the program, so two of them are a fault.
+/// A table with texts in another file is left out: there we look for a record by its key alone.
+pub fn may_repeat(t: &Table, c: &Column) -> bool {
+    c.kind == "C" && t.columns.iter().all(|c| c.kind != "M")
+}
+
+/// A job from a phone names its record by the key, so no other record may have the same one.
+pub fn alone(t: &Table, key: &str) -> Result<(), Reason> {
+    if t.live().filter(|r| r.key == key).nth(1).is_some() {
+        return Err(reason("key", &t.file, "cannot say: two records have this key, and nobody knows which one is meant"));
+    }
+    Ok(())
 }
 
 /// One name for every way to write this key. Every question about "the same record" goes through here.
@@ -75,6 +89,16 @@ pub fn is_new(before: &Table, map: &FormMap, c: &Column, new: &Row) -> Result<()
     let raw = new.values.get(&c.name).ok_or_else(|| reason("key", &before.file, "the new key cannot be read"))?;
     if !as_written(c, map, raw, new.bytes.get(&c.name)) {
         return Err(reason("key", &before.file, NOT_AS_WRITTEN));
+    }
+    Ok(())
+}
+
+/// The program gave this number by itself. It is above zero and above every number that lives.
+pub fn is_highest(before: &Table, key: &str) -> Result<(), Reason> {
+    let value = |s: &str| s.trim().parse::<i64>().ok();
+    let highest = before.live().filter_map(|r| value(&r.key)).fold(0, i64::max);
+    if value(key).is_none_or(|n| n <= highest) {
+        return Err(reason("key", &before.file, "the program gives a new record a number above all others, and this one is not"));
     }
     Ok(())
 }

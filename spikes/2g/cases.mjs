@@ -251,7 +251,8 @@ export function cases(sample) {
     columns(c,'NOTE M10','NOTE N10');
     c.map.sideChanges.push({file,kind:'counter',column:'NOTE',note:'count'});
   };
-  test('counter goes one step',null,c=>counts(c,2),'edit');
+  // No real save shows an edit that moves a counter, not even by one.
+  test('counter goes one step','counter',c=>counts(c,2),'edit');
   test('counter jumps','counter',c=>counts(c,3),'edit');
   // The list of files is where the checker starts.
   test('no list of files','map',c=>delete c.list);

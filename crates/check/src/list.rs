@@ -14,11 +14,11 @@ pub enum Role {
     Memo,
     /// The sorted list by which the program finds the records of the table `of`.
     Index,
-    /// Totals and clocks that the program moves when it saves. Nobody reads them.
+    /// Totals and clocks that the program moves when it saves. Only `ranges` of it may change.
     Counter,
-    /// Words that the program writes anew with every save, like the last thing that it printed. Nobody reads them.
+    /// Words that the program writes anew with every save, like the last thing that it printed. Only `ranges` of it may change.
     Words,
-    /// Nobody reads it, and nothing that is typed from the phone changes one byte of it.
+    /// Nobody reads it, and no job but an import changes one byte of it.
     Kept,
 }
 
@@ -32,6 +32,9 @@ pub struct BookFile {
     /// The columns of a DBF table with kind and width: `CODCLI N5, NOMCLI C35`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub columns: Option<String>,
+    /// For the table of the form: nobody types the number of a new record. The program gives one that is higher than all others.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub counts_up: bool,
     /// What an index file holds. The index of the cash register has none: its rule is in the checker.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub tags: Vec<Tag>,
@@ -41,9 +44,38 @@ pub struct BookFile {
     /// For a file that always has the same length.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub size: Option<u64>,
+    /// The only bytes of a counter or of words that may change. Without them a job that changes the file is refused.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub ranges: Vec<Range>,
     /// Why nobody reads this file, or the keys of this index.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub why: Option<String>,
+}
+
+/// A few bytes that the real saves changed in a file that nobody reads as a whole.
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Range {
+    pub at: usize,
+    pub len: usize,
+    pub holds: Holds,
+    /// For `words`: all that may stand there. A 9 stands for any digit.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub words: Vec<String>,
+    /// What these bytes mean, or that nobody knows it.
+    pub what: String,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Holds {
+    /// One byte that goes up by one each time.
+    Count,
+    /// One byte that nobody can explain.
+    Any,
+    /// The day of the old computer, as `12-31-2026`.
+    Day,
+    Words,
 }
 
 /// One index in a file.
@@ -92,6 +124,13 @@ pub fn of(map: &FormMap, given: &[BookFile]) -> Result<Vec<BookFile>, Reason> {
         if matches!(f.role, Role::Counter | Role::Words | Role::Kept) && f.why.is_none() {
             return bad(&f.file, "the list does not say why nobody reads this file");
         }
+        let fits = |r: &Range| !r.what.is_empty() && (r.len == 1 || !matches!(r.holds, Holds::Count | Holds::Any));
+        if !f.ranges.iter().all(fits) || !f.ranges.is_empty() && !matches!(f.role, Role::Counter | Role::Words) {
+            return bad(&f.file, "the list says something about a part of this file that nobody can check");
+        }
+        if f.counts_up && f.file != map.file {
+            return bad(&f.file, "only the table of the form gives its records a number");
+        }
         if f.role == Role::Kept && map.side_changes.iter().any(|s| s.file == f.file) {
             return bad(&f.file, "the map lets a file change that has to stay as it is");
         }
@@ -134,7 +173,18 @@ pub fn files_of(books: &[&BookSource], map: &FormMap) -> Result<Vec<BookFile>, R
 }
 
 fn one(file: &str, names: &[&String], seen: &[Seen], map: &FormMap) -> BookFile {
-    let mut f = BookFile { file: file.into(), role: Role::Kept, of: None, columns: None, tags: vec![], head: None, size: None, why: None };
+    let mut f = BookFile {
+        file: file.into(),
+        role: Role::Kept,
+        of: None,
+        columns: None,
+        tags: vec![],
+        head: None,
+        counts_up: false,
+        size: None,
+        ranges: vec![],
+        why: None,
+    };
     let listed = |kind| map.side_changes.iter().any(|s| s.file == file && s.kind == kind && s.column.is_none());
     let table = |s: &'_ Seen, name: &str| s.folder.tables.iter().chain(&s.others).find(|t| t.file == name).cloned();
     let stem = |f: &str| f.rsplit_once('.').map_or(f, |(stem, _)| stem).to_owned();

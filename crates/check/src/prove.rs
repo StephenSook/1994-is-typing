@@ -41,14 +41,27 @@ impl View {
         table.map_or_else(Vec::new, |t| indexes::left_out(f, self.data(&f.file), t, map))
     }
 
+    /// Whether this index let go of a record that it had before and that this job did not change.
+    pub fn lets_go(&self, f: &BookFile, before: &Self) -> bool {
+        let table = f.of.as_ref().filter(|_| f.role == Role::Index && !before.broken.contains(&f.file));
+        let both = table.and_then(|t| before.table(t).zip(self.table(t)));
+        both.is_some_and(|(was, now)| indexes::lets_go((before.data(&f.file), was), (self.data(&f.file), now)))
+    }
+
     pub fn data(&self, file: &str) -> &[u8] {
         self.folder.files.get(file).map_or(&[], Vec::as_slice)
     }
 }
 
-/// The book that a restore leaves behind. It may be broken in any way that still lets us count what changes.
-pub fn rows_only(book: &BookSource) -> Result<View, Reason> {
-    Ok(View { folder: described(book)?, others: Vec::new(), broken: Vec::new(), why: None })
+/// The book that a restore leaves behind. It may be broken in any way that still lets us count what changes. A table that the
+/// map does not describe and that cannot be read counts as an empty one.
+pub fn rows_only(list: &[BookFile], book: &BookSource) -> Result<View, Reason> {
+    let others = not_in_map(list, book).filter_map(|file| tables::read(book, [file]).ok()?.pop()).collect();
+    Ok(View { folder: described(book)?, others, broken: Vec::new(), why: None })
+}
+
+fn not_in_map<'a>(list: &'a [BookFile], book: &BookSource) -> impl Iterator<Item = &'a String> {
+    list.iter().filter(|f| f.role == Role::Table && !book.tables.iter().any(|t| t.file == f.file)).map(|f| &f.file)
 }
 
 /// Everything about the book but what is in `View::why`.
@@ -66,12 +79,11 @@ pub fn look(list: &[BookFile], map: &FormMap, book: &BookSource) -> Result<View,
     if let Some(file) = book.files.keys().find(|name| list.iter().all(|f| f.file != **name)) {
         return Err(reason("file", file, "the program has no such file"));
     }
-    let in_map = |file: &str| book.tables.iter().any(|t| t.file == file);
     if let Some(t) = book.tables.iter().find(|t| !list.iter().any(|f| f.file == t.file && f.role == Role::Table)) {
         return Err(reason("map", &t.file, "the list of files does not know this table"));
     }
     let folder = described(book)?;
-    let others = tables::read(book, list.iter().filter(|f| f.role == Role::Table && !in_map(&f.file)).map(|f| &f.file))?;
+    let others = tables::read(book, not_in_map(list, book))?;
     let mut view = View { folder, others, broken: Vec::new(), why: None };
     for f in list {
         if let Some(t) = view.table(&f.file) {
@@ -100,7 +112,7 @@ pub fn look(list: &[BookFile], map: &FormMap, book: &BookSource) -> Result<View,
     Ok(view)
 }
 
-/// The tables that the map describes. Every living record has a key, and no two have the same one.
+/// The tables that the map describes. Every living record has a key, and no two have the same one, but for a pair of names.
 fn described(book: &BookSource) -> Result<Folder, Reason> {
     // Equal keys are found in the raw bytes, before a row takes memory.
     if let Some(file) = book::twin_key(book) {
@@ -111,7 +123,7 @@ fn described(book: &BookSource) -> Result<Folder, Reason> {
         let key = keys::column(table, &spec.key_column)?;
         let mut seen = BTreeSet::new();
         let fine = |row: &contract::Row| !row.key.trim().is_empty() && row.values.contains_key(&spec.key_column);
-        if !table.live().all(|row| fine(row) && seen.insert(keys::identity(&table.file, key, &row.key))) {
+        if !table.live().all(|row| fine(row) && (seen.insert(keys::identity(&table.file, key, &row.key)) || keys::may_repeat(table, key))) {
             return Err(reason("key", &table.file, NO_KEY));
         }
     }

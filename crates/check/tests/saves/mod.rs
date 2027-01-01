@@ -287,15 +287,10 @@ pub fn undo_of(add: &Input, before: &BookSource, after: &BookSource) -> Input {
     job["expectedHead"] = json!(1);
     let contract::Proof::Add { typed, .. } = &add.draft.proof else { panic!("an add") };
     let said = serde_json::to_value(check(add, before, after, None).expect("the add")).expect("answer");
-    // The book from before the add has the day of an older save. The old computer that makes it again had that day.
-    let day = match &before.files[&add.map.file][..4] {
-        [3, year, month, day] => format!("20{year:02}{month:02}{day:02}"),
-        _ => DAY.to_owned(),
-    };
     serde_json::from_value(json!({
-        "machineDays": { "start": day, "end": day }, "job": job, "map": add.map, "files": add.files, "parentRev": 1, "parentSha": "",
+        "machineDays": { "start": DAY, "end": DAY }, "job": job, "map": add.map, "files": add.files, "parentRev": 1, "parentSha": "",
         "rowVersion": 1, "targetRev": 1,
-        "undoes": { "receipt": add.draft, "rowVersion": 1, "otherRows": said["otherRows"], "grew": said["grew"] },
+        "undoes": { "receipt": add.draft, "rowVersion": 1, "otherRows": said["otherRows"] },
         "draft": {
             "kind": "undo", "jobId": job["id"], "place": job["place"], "parentRev": 1, "ms": 1, "sha": "",
             "otherFilesChanged": [], "goneRowKey": typed.file_row_key, "laterJobsSame": true

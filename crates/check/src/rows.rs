@@ -1,4 +1,4 @@
-use crate::{Reason, reason, tables::is_dbf};
+use crate::{Reason, View, reason, tables, tables::is_dbf};
 use contract::{Column, Diff, Folder, FormMap, Job, Proof, Row, RowChange, Table};
 use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet};
@@ -11,6 +11,12 @@ pub struct Changes {
 }
 
 impl Changes {
+    pub fn extend(&mut self, more: Self) {
+        self.added.extend(more.added);
+        self.changed.extend(more.changed);
+        self.deleted.extend(more.deleted);
+    }
+
     pub fn proof(&self, job: &Job) -> Result<Proof, Reason> {
         let changed_row_keys = self.added.iter().chain(&self.changed).chain(&self.deleted).map(|r| r.key.clone()).collect();
         match job {
@@ -18,7 +24,8 @@ impl Changes {
             Job::Restore { target_rev, .. } => Ok(Proof::Restore { same_as_rev: *target_rev }),
             Job::Import { place_version, .. } => Ok(Proof::Import { changed_row_keys, new_place_version: place_version.saturating_add(1) }),
             Job::Undo { .. } => {
-                let [gone] = &self.deleted[..] else { return Err(reason("rows", "", "expected one record that is gone")) };
+                // The record of the form comes first. A line of it in another table can come after it.
+                let Some(gone) = self.deleted.first() else { return Err(reason("rows", "", "expected a record that is gone")) };
                 Ok(Proof::Undo { gone_row_key: gone.key.clone(), later_jobs_same: true })
             }
             _ => Err(reason("request", "kind", "expected desk, undo, restore or import")),
@@ -28,7 +35,8 @@ impl Changes {
 
 // Keep hidden columns and side-only row updates for copy_records. A desk
 // deletion may shift every later row. Match on file and key, not position.
-type Index<'a> = BTreeMap<(&'a str, &'a str), (&'a Row, &'a [u8])>;
+// The number is 0, but for records that share one key.
+type Index<'a> = BTreeMap<(&'a str, &'a str, usize), (&'a Row, &'a [u8])>;
 
 /// One table with the bytes of each row as they stand in the file.
 pub struct Raw<'a> {
@@ -84,17 +92,50 @@ pub fn raw<'a>(t: &'a Table, data: &'a [u8]) -> Result<Raw<'a>, Reason> {
     Ok(Raw { columns: &t.columns, dbf, header, end, records: t.rows.iter().zip(records.chunks_exact(width)).collect() })
 }
 
-fn index(folder: &Folder) -> Result<Index<'_>, Reason> {
+fn index<'a>(folder: &'a Folder, tables: &'a [Table]) -> Result<Index<'a>, Reason> {
     let mut index = Index::new();
-    for t in &folder.tables {
-        index.extend(raw_in(folder, &t.file)?.live().map(|(r, bytes)| ((t.file.as_str(), r.key.as_str()), (r, bytes))));
+    let mut next = BTreeMap::new();
+    for t in tables {
+        for (r, bytes) in raw(t, folder.files.get(&t.file).map_or(&[], Vec::as_slice))?.live() {
+            let key = (t.file.as_str(), r.key.as_str());
+            let n = next.entry(key).or_insert(0);
+            index.insert((key.0, key.1, *n), (r, bytes));
+            *n += 1;
+        }
     }
     Ok(index)
 }
 
+/// Two people with one name are told apart by their bytes: the same bytes are the same one. What is left is taken in the order of
+/// the file, and is changed, new or gone. So no record of such a pair moves without a word about it.
+fn pair_up<'a>(old: &Index<'a>, new: Index<'a>) -> Index<'a> {
+    let twins: BTreeSet<_> = old.keys().chain(new.keys()).filter(|k| k.2 > 0).map(|k| (k.0, k.1)).collect();
+    let (mut same, mut rest): (Index, Index) = new.into_iter().partition(|(k, _)| !twins.contains(&(k.0, k.1)));
+    let mut left: BTreeMap<_, BTreeMap<u32, usize>> = BTreeMap::new();
+    for (k, (row, bytes)) in old.iter().filter(|(k, _)| twins.contains(&(k.0, k.1))) {
+        left.entry((k.0, k.1, *bytes)).or_default().insert(row.number, k.2);
+    }
+    // First the ones that did not move, then the same bytes at another place.
+    for moved in [false, true] {
+        rest.retain(|k, row| {
+            let places = left.get_mut(&(k.0, k.1, row.1));
+            let found = places.and_then(|p| if moved { p.pop_first().map(|(_, n)| n) } else { p.remove(&row.0.number) });
+            found.map(|n| same.insert((k.0, k.1, n), *row)).is_none()
+        });
+    }
+    let mut free: BTreeSet<_> = left.into_iter().flat_map(|(k, all)| all.into_values().map(move |n| (k.0, k.1, n))).collect();
+    for (k, row) in rest {
+        let next = free.range((k.0, k.1, 0)..=(k.0, k.1, usize::MAX)).next().copied();
+        // Behind all the old ones of this name when none of them is left.
+        let place = next.unwrap_or((k.0, k.1, old.len() + k.2));
+        free.remove(&place);
+        same.insert(place, row);
+    }
+    same
+}
+
 pub fn changes(before: &Folder, after: &Folder, map: &FormMap, bulk: bool) -> Result<(Diff, Changes), Reason> {
-    let old = index(before)?;
-    let new = index(after)?;
+    let (old, new) = (index(before, &before.tables)?, index(after, &after.tables)?);
     let mut diff = if bulk {
         // Whole copies allow key changes and row moves. Check each raw record
         // against its own key, including fixed padding and memo pointers.
@@ -108,15 +149,48 @@ pub fn changes(before: &Folder, after: &Folder, map: &FormMap, bulk: bool) -> Re
     if let Some(r) = diff.refused.first() {
         return Err(reason("side", &r.file, &r.why));
     }
+    let rows = between(&old, new)?;
+    if bulk {
+        diff.added.clone_from(&rows.added);
+        diff.changed.clone_from(&rows.changed);
+        diff.deleted.clone_from(&rows.deleted);
+    }
+    Ok((diff, rows))
+}
+
+/// The same list for the tables that the map does not describe. The key of a row is its place there. When the program made the
+/// table smaller, a place can hold another row now, and the list says so with the old and the new values.
+pub fn others(before: &View, after: &View) -> Result<Changes, Reason> {
+    between(&index(&before.folder, &before.others)?, index(&after.folder, &after.others)?)
+}
+
+/// Every cell that this job wrote holds something that its column can hold.
+pub fn fit(changes: &Changes, after: &View) -> Result<(), Reason> {
+    for change in changes.added.iter().chain(&changes.changed) {
+        let cell = |side: &Option<contract::Vals>, name: &str| side.as_ref().and_then(|v| v.get(name)).cloned().unwrap_or_default();
+        let columns = after.table(&change.file).map_or(&[][..], |t| &t.columns);
+        let wrong = |c: &&Column| {
+            let now = cell(&change.after_bytes, &c.name);
+            now != cell(&change.before_bytes, &c.name) && !tables::can_hold(c, &now)
+        };
+        if let Some(c) = columns.iter().find(wrong) {
+            return Err(reason("field", &change.file, &format!("row {}: {} cannot hold this value", change.row_number, c.name)));
+        }
+    }
+    Ok(())
+}
+
+fn between(old: &Index, new: Index) -> Result<Changes, Reason> {
+    let new = &pair_up(old, new);
     let keys: BTreeSet<_> = old.keys().chain(new.keys()).collect();
     let mut rows = Changes::default();
-    for &(file, key) in keys {
-        let left = old.get(&(file, key)).map(|x| x.0);
-        let right = new.get(&(file, key)).map(|x| x.0);
+    for place @ &(file, key, _) in keys {
+        let left = old.get(place).map(|x| x.0);
+        let right = new.get(place).map(|x| x.0);
         let (list, row) = match (left, right) {
             (None, Some(r)) => (&mut rows.added, r),
             (Some(r), None) => (&mut rows.deleted, r),
-            (Some(_), Some(b)) if old.get(&(file, key)) != new.get(&(file, key)) => (&mut rows.changed, b),
+            (Some(_), Some(b)) if old.get(place) != new.get(place) => (&mut rows.changed, b),
             _ => continue,
         };
         if left
@@ -136,12 +210,7 @@ pub fn changes(before: &Folder, after: &Folder, map: &FormMap, bulk: bool) -> Re
             after_bytes: right.map(|r| r.bytes.clone()),
         });
     }
-    if bulk {
-        diff.added.clone_from(&rows.added);
-        diff.changed.clone_from(&rows.changed);
-        diff.deleted.clone_from(&rows.deleted);
-    }
-    Ok((diff, rows))
+    Ok(rows)
 }
 
 pub fn table<'a>(folder: &'a Folder, file: &str) -> Result<&'a Table, Reason> {

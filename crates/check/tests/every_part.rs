@@ -1,7 +1,8 @@
 //! Every part of every file of the five books, damaged in every kind of job. The program makes the cases itself. Each one must
 //! be refused, or stand in the list below with the reason why it may pass. An entry that lets nothing through is an error too.
 //!
-//! For every single byte and not only the first and the last one of each part:
+//! Each part of a file is tried at its first and its last byte, and of many rows, items or keys five are tried. For every single
+//! byte of every file, also of the long ones (some minutes for each program):
 //! EVERY=byte cargo test --release -p check --test every_part -- --nocapture
 mod parts;
 mod saves;
@@ -41,18 +42,16 @@ const MAY_PASS: &[(&str, &[Where], &[&str], &str)] = &[
     ("item: bytes without a name", &[Both], &ALL, "between the columns of the register. Nobody knows them, so a job may not change them"),
     ("record of the job: bytes without a name", &[Both], &["add", "edit", "desk", "import"], "the same bytes in the new item"),
     ("record of the job: bytes without a name", &[Child], &AWAY, "the same bytes in the new item, and the answer names the item"),
-    (
-        "index head: a count of the program for itself",
-        &[Parent, Child, Both],
-        &ALL,
-        "goes up with every save and says nothing about a record",
-    ),
-    ("index page: free entry", &[Parent, Child, Both], &ALL, "a place that waits for a key. Its old bytes are never read"),
-    ("index page: free bytes", &[Parent, Child, Both], &ALL, "between or behind the entries. No slot leads there"),
+    ("index head: a count of the program for itself", &[Child, Both], &ALL, "goes up with every save and says nothing about a record"),
+    ("index page: free entry", &[Child, Both], &ALL, "a place that waits for a key. Its old bytes are never read"),
+    ("index page: free bytes", &[Child, Both], &ALL, "between or behind the entries. No slot leads there"),
+    // The undo right after the add starts from the very book that the add left, so there every byte counts.
+    ("index head: a count of the program for itself", &[Parent], &BUT_UNDO, "the same"),
+    ("index page: free entry", &[Parent], &BUT_UNDO, "the same"),
+    ("index page: free bytes", &[Parent], &BUT_UNDO, "the same"),
     // Another good book. The words differ, and nothing is broken.
     ("row: words", &[Both], &ALL, "the customer had another word before the job too. In a column with an index it is refused"),
     ("item: words", &[Both], &ALL, "the same for an item of the register"),
-    ("row: words", &[Parent, Child], &AWAY, "a table that the map does not describe was changed there. The receipt names the file"),
     (
         "record of the job: words",
         &[Both],
@@ -66,19 +65,15 @@ const MAY_PASS: &[(&str, &[Where], &[&str], &str)] = &[
         &["edit", "undo", "desk", "import"],
         "the same for a column that the program fills",
     ),
-    (
-        "record of the job: a date or a counter of the program",
-        &[Parent, Child],
-        &["edit"],
-        "the day before was another one, or the counter goes one step",
-    ),
+    ("record of the job: a date or a counter of the program", &[Parent], &["edit"], "the day before was another one"),
     (
         "record of the job: a date or a counter of the program",
         &[Child],
         &AWAY,
         "a person may type it there, and the answer names the record",
     ),
-    ("table: day", &[Parent, Both], &ALL, "the last save before the job was on another day"),
+    ("table: day", &[Parent], &BUT_UNDO, "the last save before the job was on another day"),
+    ("table: day", &[Both], &ALL, "the same"),
     (
         "table: day",
         &[Child],
@@ -89,12 +84,31 @@ const MAY_PASS: &[(&str, &[Where], &[&str], &str)] = &[
     ("index*", &[Parent], &["desk"], "the program can make it again. The index after the visit is proven whole"),
     ("stock index*", &[Parent], &["desk"], "the same for the index of the register"),
     // Files that nobody reads. They stand in programs/*/files.json with the reason, and the answer of a visit names them.
-    ("counter*", &[Parent, Child, Both], &ALL, "the totals of the register. Only its length is proven"),
-    ("words*", &[Parent, Child, Both], &ALL, "the last thing that the register printed or showed"),
-    ("kept*", &[Both], &ALL, "nobody reads it, and it was so before the job"),
-    ("kept*", &[Parent, Child], &AWAY, "it may change there. From the phone not one byte of it may"),
+    ("counter*", &[Both], &ALL, "nobody reads it, and it was so before the job"),
+    ("words*", &[Both], &ALL, "the same"),
+    ("kept*", &[Both], &ALL, "the same"),
+    ("counter*", &[Parent, Child], &["import"], "a book from outside has the totals of another shop, and the answer names the file"),
+    ("words*", &[Parent, Child], &["import"], "the same"),
+    ("kept*", &[Parent, Child], &["import"], "the same"),
+    (
+        "place that the program writes",
+        &[Parent],
+        &["add", "edit", "desk", "import"],
+        "the few bytes that the real saves changed. Before the job another word stood there",
+    ),
+    ("place that the program writes", &[Child], &ALL, "another time, another number of the run, or the byte that nobody can explain"),
+    ("place that the program writes", &[Both], &ALL, "it was so before the job"),
+    (
+        "counter of one length file: kept from before",
+        &[Child],
+        &["add", "undo", "desk"],
+        "the program did not count this run. That says nothing about the record",
+    ),
+    ("words of one length file: kept from before", &[Child], &["add", "undo", "desk"], "the same for the price sign"),
+    ("words file: kept from before", &[Child], &["add", "undo", "desk"], "the same for what it printed"),
 ];
 const ALL: [&str; 5] = JOBS;
+const BUT_UNDO: [&str; 4] = ["add", "edit", "desk", "import"];
 /// Away from the phone: at the desk of the shop, or a book from another computer.
 const AWAY: [&str; 2] = ["desk", "import"];
 
@@ -197,7 +211,7 @@ impl Look<'_> {
             let Ok(answer) = self.work.ask(&parent, &child, &published) else { continue };
             // What a visit at the desk changed and nobody has read stands in the answer.
             let changed = parent.files[&f.file] != child.files[&f.file];
-            if self.work.job == "desk" && changed && matches!(f.role, Role::Counter | Role::Words | Role::Kept) {
+            if AWAY.contains(&self.work.job) && changed && matches!(f.role, Role::Counter | Role::Words | Role::Kept) {
                 assert!(answer.changed_not_read.contains(&f.file), "{} {part}: {} is not named", self.id, f.file);
             }
             if self.work.job == "desk" && *place == Parent && part.starts_with("index file") {
@@ -278,7 +292,7 @@ fn whole(f: &BookFile, what: &'static str) -> &'static str {
 
 /// The first and the last byte of each part. Of many rows, items or keys: the first two, the middle one and the last two.
 fn chosen(parts: &parts::Parts, every: bool) -> Vec<usize> {
-    if every && parts.len() < 200_000 {
+    if every {
         return (0..parts.len()).collect();
     }
     let mut pieces: BTreeMap<&str, BTreeMap<usize, Vec<usize>>> = BTreeMap::new();

@@ -104,10 +104,15 @@ fn no_changed_bit_of_a_book_that_we_can_read_gets_through() {
     }
 }
 
-/// Files that nobody here can read. We see only that they changed, and we say so.
+/// Files that nobody here can read as a whole. Only the bytes that real saves changed may change, and in the time and the number
+/// of the run only to another digit.
 #[test]
 fn only_a_file_that_nobody_can_read_lets_a_changed_bit_through() {
-    // The totals of the register, the words for the price sign, and the last thing that it printed.
     let got = through("dhpos", 23);
-    assert!(got.keys().map(String::as_str).eq(["KEYSHOP.POS", "POLE.DAT", "WLSDFKJN.DRY"]), "{got:?}");
+    let places = |name: &str| got.get(name).cloned().unwrap_or_default();
+    assert!(got.keys().all(|name| ["POLE.DAT", "WLSDFKJN.DRY"].contains(&name.as_str())), "{got:?}");
+    // One byte of the price sign that nobody can explain, and the number and the time of this run.
+    assert_eq!(places("POLE.DAT"), BTreeSet::from([58]));
+    let printed: BTreeSet<usize> = (82..86).chain(116..118).chain(119..121).collect();
+    assert!(!places("WLSDFKJN.DRY").is_empty() && places("WLSDFKJN.DRY").is_subset(&printed), "{got:?}");
 }

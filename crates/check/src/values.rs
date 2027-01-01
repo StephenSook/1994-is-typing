@@ -88,11 +88,11 @@ pub fn fits(b: &BoxRule, s: &str) -> bool {
         return false;
     }
     let Some(mask) = &b.mask else { return b.read_back != ReadBack::Masked };
-    mask.chars().count() <= usize::from(b.at.2) && in_mask(b, s)
+    mask.chars().count() <= usize::from(b.at.2) && shown_in_mask(b, s)
 }
 
 /// Every place of the mask holds a letter that may stand there. An empty box fits too, and so does every value without a mask.
-pub fn in_mask(b: &BoxRule, s: &str) -> bool {
+fn in_mask(b: &BoxRule, s: &str) -> bool {
     let Some(mask) = b.mask.as_ref().filter(|_| !s.is_empty()) else { return true };
     let mut letters = s.chars();
     for m in mask.chars() {
@@ -109,10 +109,11 @@ pub fn in_mask(b: &BoxRule, s: &str) -> bool {
     letters.next().is_none()
 }
 
-/// A number has no zeros in front, so a postcode can be shorter than its mask. Every other sign still has to fit it.
-pub fn short_number(b: &BoxRule, s: &str) -> bool {
+/// The one rule for a value in a box with a mask. A column of numbers keeps no zeros in front, so the postcode 01310-100 is
+/// 1310100 there, and a phone sends it so. Such a number can be shorter than its mask. Every other value fills all of it.
+pub fn shown_in_mask(b: &BoxRule, s: &str) -> bool {
     let places = b.mask.as_ref().map_or(usize::MAX, |mask| mask.chars().filter(|m| matches!(m, '9' | 'X')).count());
-    b.number.is_some() && (b.mask.is_none() || s.len() <= places && s.bytes().all(|c| c.is_ascii_digit()))
+    in_mask(b, s) || b.number.is_some() && s.len() <= places && s.bytes().all(|c| c.is_ascii_digit())
 }
 
 pub fn read(b: &BoxRule, c: &Column, map: &FormMap, row: &Row, want: &str) -> Result<(String, String), Reason> {

@@ -188,12 +188,12 @@ fn a_counter_of_a_new_row_starts_at_zero() {
     }
 }
 
-/// Camera 3 counts the films that a member has at home. An edit may move that by one, and by no more.
+/// Camera 3 counts the films that a member has at home. No real save shows an edit that moves this, so none may.
 #[test]
-fn a_counter_of_an_old_row_goes_one_step() {
+fn a_counter_of_an_old_row_stays() {
     let (input, parent, after) = edit_of("camera3", "address", "RUA DO EXEMPLO, 7", "RUA DO EXEMPLO, 9");
     let at = after.files["SOCIOS.DBF"].len() - 1 - 300 + 286;
-    for (films, good) in [(b"  0", true), (b"  1", true), (b"  2", false), (b" 16", false), (b" -1", false)] {
+    for (films, good) in [(b"  0", true), (b"  1", false), (b"  2", false), (b" 16", false), (b" -1", false)] {
         let mut book = after.clone();
         let cell = &mut book.files.get_mut("SOCIOS.DBF").expect("members")[at..at + 3];
         assert_eq!(cell, b"  0");
@@ -320,13 +320,15 @@ fn a_refusal_about_the_day_says_which_kind_it_is() {
     let old = dated(&after, b"20261231", [26, 12, 30]);
     assert_eq!(&parent.files[TABLE][1..4], &[26, 12, 30]);
     assert_eq!(why(&input, &parent, &old), (TABLE.into(), check::HEAD_KEPT.into()));
+    // Who does not know the day cannot say that any of them is right, also not the one that looks good.
     let undated = |after: &BookSource| {
         let mut i = input.clone();
         i.draft.sha = book_sha(&after.files);
-        check::check_but_the_days(&i, &parent, after).expect("all but the days")
+        check::check_but_the_days(&i, &parent, after).expect("all but the days").days
     };
-    assert_eq!(undated(&old), [TABLE]);
-    assert!(undated(&after).is_empty());
+    for book in [&old, &after, &dated(&after, b"19940101", [26, 12, 31])] {
+        assert_eq!(undated(book), [TABLE]);
+    }
     let wrong = dated(&after, b"20261231", [26, 12, 29]);
     assert_eq!(why(&input, &parent, &wrong), (TABLE.into(), "the day in the head of the file is not the day of the computer".into()));
     // Without the day nobody can say that the program left it alone.

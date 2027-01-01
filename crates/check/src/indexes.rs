@@ -41,7 +41,10 @@ fn open(data: &[u8], table: &Table) -> Option<Vec<Index>> {
         let name = rule.rsplit("->").next().unwrap_or(rule).trim();
         table.columns.iter().any(|c| c.name.eq_ignore_ascii_case(name) && c.kind != "C")
     };
-    let file = cdx::read(data, number)?;
+    // Each record of the table has one key at most. Without this a small file can unpack into a whole memory full of spaces.
+    let width: usize = table.columns.iter().map(|c| c.len as usize).sum();
+    let most = cdx::Most { entries: table.rows.len(), bytes: table.rows.len().saturating_mul(8 * width).saturating_add(32 << 20) };
+    let file = cdx::read(data, most, number)?;
     let one = |t: cdx::Tag| {
         // Only for some of the records, by a rule that we do not read.
         (!t.partial).then(|| Index {
@@ -183,6 +186,28 @@ pub fn left_out(f: &BookFile, data: &[u8], table: &Table, map: &FormMap) -> Vec<
         notes.extend(note);
     }
     notes
+}
+
+/// A list of different keys may leave a record out, but only one that had no key before, or that this job wrote. Both sides are
+/// proven, so they hold the same lists in the same order.
+pub fn lets_go((old, was): (&[u8], &Table), (new, now): (&[u8], &Table)) -> bool {
+    let all = |data, table| open(data, table).unwrap_or_default().into_iter().filter(|i| i.unique);
+    all(old, was).zip(all(new, now)).any(|(a, b)| {
+        let numbers = |i: &Index| i.entries.iter().map(|(n, _)| *n).collect::<BTreeSet<u32>>();
+        let (had, has) = (numbers(&a), numbers(&b));
+        // How often each record was in the list, lives now, and is in the list now. Two people can have the same words.
+        let mut all: BTreeMap<(&str, &contract::Vals), [usize; 3]> = BTreeMap::new();
+        for r in was.live().filter(|r| had.contains(&r.number)) {
+            all.entry((&r.key, &r.bytes)).or_default()[0] += 1;
+        }
+        for r in now.live() {
+            if let Some(n) = all.get_mut(&(r.key.as_str(), &r.bytes)) {
+                n[1] += 1;
+                n[2] += usize::from(has.contains(&r.number));
+            }
+        }
+        all.values().any(|[had, lives, has]| has < had.min(lives))
+    })
 }
 
 /// The boxes of all columns of the key. None when one of the columns has no box.

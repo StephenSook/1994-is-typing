@@ -1,57 +1,59 @@
-//! The files whose content nobody reads. All that can be seen is which bytes of them changed.
-use crate::{BookFile, Grew, Input, Reason, Role, View, reason};
+//! The files whose content nobody reads as a whole. The list of files names the few bytes that the real saves changed in them.
+//! Every other byte stays as it is, or nobody can say that the job is right.
+use crate::{BookFile, Input, Reason, Role, View, list::Holds, list::Range, own, reason};
 use contract::JobKind;
+
+pub const UNSEEN: &str = "cannot say: a part of this file changed that no real save has changed";
 
 fn unread(f: &BookFile) -> bool {
     matches!(f.role, Role::Counter | Role::Words | Role::Kept)
 }
 
-/// How much longer an add made each of these files.
-pub fn grew(list: &[BookFile], before: &View, after: &View) -> Grew {
-    let more = |f: &BookFile| after.data(&f.file).len().checked_sub(before.data(&f.file).len());
-    let longer = list.iter().filter(|f| unread(f)).filter_map(|f| Some((f.file.clone(), u32::try_from(more(f)?).ok()?)));
-    longer.filter(|(_, more)| *more > 0).collect()
-}
-
-/// The files that a visit at the desk changed and that nobody has read.
+/// The files that changed and that nobody has read as a whole.
 pub fn changed(list: &[BookFile], before: &View, after: &View) -> Vec<String> {
     let blind = list.iter().filter(|f| unread(f) || f.role == Role::Index && f.why.is_some());
     blind.filter(|f| before.data(&f.file) != after.data(&f.file)).map(|f| f.file.clone()).collect()
 }
 
-/// What a job from the phone may do to them. The map was asked before: it lists every file that may change at all, and no list
-/// of files is taken in which one of those is `kept`.
-/// `published` is the book as the undone add left it.
-pub fn check(i: &Input, list: &[BookFile], before: &View, after: &View, published: Option<&View>) -> Result<(), Reason> {
+/// What a job may do to them. `real` is false for the learner, which tries a program out that nobody described: it may hear
+/// that a file changed for which the list has no ranges, and it has to name that file.
+pub fn check(i: &Input, list: &[BookFile], before: &View, after: &View, real: bool) -> Result<(), Reason> {
     for f in list.iter().filter(|f| unread(f)) {
         let (was, now) = (before.data(&f.file), after.data(&f.file));
-        let bad = |why| Err(reason("side", &f.file, why));
-        // What an add put at the end of a file goes away with it. Totals of one length, and words, are written over each time.
-        if i.job.kind() == JobKind::Undo && f.role == Role::Counter && f.size.is_none() {
-            taken_back(i, &f.file, was, now, published)?;
-        } else if now.len() < was.len() && i.job.kind() != JobKind::Undo {
-            return bad("a file got shorter");
+        let learned = !real && f.role != Role::Kept && f.ranges.is_empty() && now.len() >= was.len();
+        // The old file with the new bytes in the ranges has to be the new file.
+        let mut right = was.to_vec();
+        for r in &f.ranges {
+            let span = r.at..r.at.saturating_add(r.len);
+            let (Some(old), Some(new)) = (right.get_mut(span.clone()), now.get(span)) else {
+                return Err(reason("side", &f.file, UNSEEN));
+            };
+            if old != new && !may(i, r, old, new) {
+                return Err(reason("side", &f.file, "a part of this file holds something that this program does not write there"));
+            }
+            old.copy_from_slice(new);
+        }
+        if right != now && !learned {
+            return Err(reason("side", &f.file, UNSEEN));
         }
     }
     Ok(())
 }
 
-pub const AT_THE_SHOP: &str = "a later job changed this file, so only the program at the shop can take the record out";
-
-/// The file begins as the add left it, and now it has lost the bytes that the add brought, and no others. What later jobs put
-/// behind them is still there. A file that the add did not make longer stays as it is.
-fn taken_back(i: &Input, file: &str, was: &[u8], now: &[u8], published: Option<&View>) -> Result<(), Reason> {
-    let brought = i.undoes.as_ref().and_then(|u| u.grew.get(file)).map_or(0, |more| *more as usize);
-    let then = published.map_or(&[][..], |p| p.data(file));
-    let right = match (then.len().checked_sub(brought), was.strip_prefix(then)) {
-        _ if brought == 0 => was.to_vec(),
-        (Some(left), Some(later)) => [&then[..left], later].concat(),
-        _ => return Err(reason("undo", file, AT_THE_SHOP)),
-    };
-    if now != right {
-        return Err(reason("side", file, "the undo takes out what the add put at the end of this file, and nothing else"));
+/// Whether this job can have changed the old bytes into the new ones.
+fn may(i: &Input, r: &Range, old: &[u8], new: &[u8]) -> bool {
+    match (r.holds, i.job.kind()) {
+        (Holds::Any, _) => true,
+        // The undo takes back the one step of its add. In a visit the program can start more than once.
+        (Holds::Count, JobKind::Undo) => new[0].checked_add(1) == Some(old[0]),
+        (Holds::Count, JobKind::Desk) => new[0] > old[0],
+        (Holds::Count, _) => old[0].checked_add(1) == Some(new[0]),
+        (Holds::Day, kind) => own::printed_day(i.machine_days.as_ref(), new, kind),
+        (Holds::Words, _) => r
+            .words
+            .iter()
+            .any(|w| w.len() == new.len() && w.bytes().zip(new).all(|(w, b)| if w == b'9' { b.is_ascii_digit() } else { w == *b })),
     }
-    Ok(())
 }
 
 pub fn one_byte_only(d: &[u8]) -> bool {

@@ -54,9 +54,9 @@ fn a_new_number_must_be_written_as_the_program_writes_it() {
         let key = String::from_utf8_lossy(number).trim().to_owned();
         assert_eq!(answer(&input, &parent, &after, &key), Err("key"), "{key:?}");
     }
-    // Zero is a number like any other.
+    // The program goes on from the highest number, so it never gives a zero.
     let (input, parent, after) = member(b"    0");
-    assert_eq!(answer(&input, &parent, &after, "0"), Ok(()));
+    assert_eq!(answer(&input, &parent, &after, "0"), Err("key"));
 }
 
 /// The case of the review: the runner and the file agree on 023, and 23 is there already.

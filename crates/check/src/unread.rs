@@ -1,14 +1,10 @@
 //! Tables that the map does not describe. Nobody knows what their fields mean, but every row of them is read and compared.
-use crate::{Input, OtherRows, Reason, View, files::AT_THE_SHOP, own, reason, rows};
+use crate::{Input, OtherRows, Reason, View, reason, rows, undo};
 use contract::{JobKind, Table};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeSet;
 
-/// The files that got a row and still have the day from before in the head. Either the program does not date its file, and then
-/// every entry of it will be refused, or the last save before was on the same day. Only the day of that computer could tell.
-pub fn undated(before: &View, after: &View) -> Result<Vec<String>, Reason> {
-    Ok(own::heads(before, after, true)?.into_iter().filter(|h| h.kept).map(|h| h.file).collect())
-}
+const AT_THE_SHOP: &str = "a later job can have changed this file, so only the program at the shop can take the record out";
 
 /// One place of a table: the bytes in the file, and the texts of its memo fields, which stand in a file of their own.
 #[derive(PartialEq, Eq)]
@@ -27,8 +23,8 @@ fn places<'a>(view: &'a View, t: &'a Table) -> Result<Vec<Place<'a>>, Reason> {
 
 /// What one job from the phone may do to such a table. A new customer can bring one line, and the undo of it takes this line out
 /// again. An edit brings none: no real save shows one that does. Every other line stays as it is. What stands in the new line is
-/// not checked, because nobody knows what it means. `published` is the book as the undone add left it.
-pub fn check(i: &Input, before: &View, after: &View, published: Option<&View>) -> Result<OtherRows, Reason> {
+/// not checked, because nobody knows what it means. The answer names it among the rows that are new.
+pub fn check(i: &Input, before: &View, after: &View) -> Result<OtherRows, Reason> {
     let mut brought = OtherRows::new();
     for (a, b) in before.others.iter().zip(&after.others) {
         let (name, bad) = (&a.file, |why| Err(reason("rows", &a.file, why)));
@@ -37,7 +33,7 @@ pub fn check(i: &Input, before: &View, after: &View, published: Option<&View>) -
         }
         let (old, left) = (places(before, a)?, places(after, b)?);
         if i.job.kind() == JobKind::Undo {
-            own_line(i, name, &old, &left, published)?;
+            own_line(i, name, &old, &left)?;
             continue;
         }
         if left.get(..old.len()) != Some(&old[..]) {
@@ -80,22 +76,15 @@ fn sha(place: &Place) -> String {
     text::raw_hex(&Sha256::digest(place.raw))
 }
 
-/// The line that the add wrote into this table is gone, and no other one. It is the one that the checker saw when it accepted the
-/// add, it stands where the add wrote it, and no other line looks the same. Otherwise nobody could say whose line it is.
-fn own_line(i: &Input, name: &str, old: &[Place], left: &[Place], published: Option<&View>) -> Result<(), Reason> {
+/// The line that the add wrote into this table is gone, and no other one. Only when nothing came after the add: then it is the
+/// last line. Later somebody can have deleted it and written the same words again, and nothing that we get would show that.
+fn own_line(i: &Input, name: &str, old: &[Place], left: &[Place]) -> Result<(), Reason> {
     let Some(kept) = i.undoes.as_ref().and_then(|u| u.other_rows.get(name)) else {
         return if old == left { Ok(()) } else { Err(reason("rows", name, "the add did not write a line into this table")) };
     };
-    let no = || reason("undo", name, AT_THE_SHOP);
-    let then = published.ok_or_else(no)?;
-    let then = places(then, then.table(name).ok_or_else(no)?)?;
-    let (own, earlier) = then.split_last().ok_or_else(no)?;
-    let at = earlier.len();
-    if sha(own) != *kept || old.iter().filter(|p| p.raw == own.raw).count() != 1 || old.get(at) != Some(own) {
-        return Err(no());
+    match old.split_last().filter(|(own, _)| undo::nothing_since(i) && sha(own) == *kept) {
+        None => Err(reason("undo", name, AT_THE_SHOP)),
+        Some((_, rest)) if rest == left => Ok(()),
+        Some(_) => Err(reason("rows", name, "the undo takes out the line of the add, and nothing else")),
     }
-    if left.len() + 1 != old.len() || old[..at] != left[..at] || old[at + 1..] != left[at..] {
-        return Err(reason("rows", name, "the undo takes out the line of the add, and nothing else"));
-    }
-    Ok(())
 }

@@ -164,43 +164,18 @@ fn finding_08_an_undo_with_two_equal_lines() {
     assert_eq!(code(ask(&undo, &head, &undone, Some(&published.files))), Err("undo"));
 }
 
-/// An add that put one byte at the end of a file that nobody reads: the undo of it, the book before it and the one it left.
-fn with_a_counter() -> (Input, BookSource, BookSource) {
+/// An undo could take away the last byte of a later job. Now no add makes a file longer that nobody reads.
+#[test]
+fn finding_09_no_add_makes_a_file_longer_that_nobody_reads() {
     let (mut add, mut before, mut published) = replay("sccv");
     before.files.insert("COUNT.DAT".into(), vec![1, 2]);
-    published.files.insert("COUNT.DAT".into(), vec![1, 2, 3]);
+    published.files.insert("COUNT.DAT".into(), vec![1, 2]);
     add.map.side_changes.push(SideChange { file: "COUNT.DAT".into(), kind: SideKind::Counter, column: None, note: "a counter".into() });
     saves::as_another(&mut add, &[&before, &published]);
-    add.parent_sha = check::book_sha(&before.files);
-    add.draft = ask(&add, &before, &published, None).expect("the add").receipt;
-    (undo_of(&add, &before, &published), before, published)
-}
-
-#[test]
-fn finding_09_an_undo_keeps_the_last_byte_of_a_later_job() {
-    let (undo, before, published) = with_a_counter();
-    let mut head = published.clone();
-    file(&mut head, "COUNT.DAT").push(4);
-    let with = |bytes: &[u8]| {
-        let mut undone = before.clone();
-        *file(&mut undone, "COUNT.DAT") = bytes.to_vec();
-        code(ask(&undo, &head, &undone, Some(&published.files)))
-    };
-    assert_eq!(with(&[1, 2, 3]), Err("side"));
-    assert_eq!(with(&[1, 2]), Err("side"));
-    assert_eq!(with(&[1, 2, 4]), Ok(()));
-}
-
-/// The later job wrote over what the add had put there. Nobody can say any more which byte was whose.
-#[test]
-fn an_undo_of_a_file_that_was_written_over_goes_to_the_shop() {
-    let (undo, before, published) = with_a_counter();
-    let mut head = published.clone();
-    *file(&mut head, "COUNT.DAT") = vec![9, 2, 3, 4];
-    for bytes in [&[1, 2][..], &[9, 2, 4], &[9, 2, 3, 4]] {
-        let mut undone = before.clone();
-        *file(&mut undone, "COUNT.DAT") = bytes.to_vec();
-        assert_eq!(code(ask(&undo, &head, &undone, Some(&published.files))), Err("undo"), "{bytes:?}");
+    assert_eq!(phone(&add, &before, &published), Ok(()));
+    for bytes in [&[1, 2, 3][..], &[1, 3], &[1]] {
+        *file(&mut published, "COUNT.DAT") = bytes.to_vec();
+        assert_eq!(phone(&add, &before, &published), Err("side"), "{bytes:?}");
     }
 }
 
@@ -254,9 +229,12 @@ fn finding_13_a_visit_that_breaks_a_table_that_nobody_described() {
     let (i, before, mut after) = replay("marjan-1-plain");
     let contract::Proof::Add { typed, .. } = &i.draft.proof else { panic!("an add") };
     let key = typed.file_row_key.clone();
-    assert_eq!(away("desk", &i, &before, &after, &[&key]), Ok(()));
+    // The line in the other table is named by its place.
+    let place = ask(&i, &before, &after, None).expect("the save").row_changes.added[1].key.clone();
+    assert_eq!(away("desk", &i, &before, &after, &[&key, &place]), Ok(()));
+    assert_eq!(away("desk", &i, &before, &after, &[&key]), Err("draft"));
     file(&mut after, DISKS).push(0x63);
-    assert_eq!(away("desk", &i, &before, &after, &[&key]), Err("file"));
+    assert_eq!(away("desk", &i, &before, &after, &[&key, &place]), Err("file"));
 }
 
 #[test]

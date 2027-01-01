@@ -194,15 +194,15 @@ fn an_edit_in_another_table_is_not_the_edit() {
     assert_eq!(answer(&save), Err("rows"));
 }
 
-/// The program may count or mark in the row that somebody edits, but only as it writes a count or a mark.
+/// No real save shows an edit that moves a count or a mark of the program. What is no count at all is refused before that.
 #[test]
-fn an_edit_may_move_a_counter_but_not_to_nonsense() {
+fn an_edit_moves_no_counter() {
     let films = edit_of("camera3", "address", "RUA DO EXEMPLO, 7", "RUA DO EXEMPLO, 9");
     let mark = edit_of("alankar", "address", "7 Example Road", "9 Example Road");
     for (books, back, good, bad) in [(films, 1 + 300 - 286, "  1", ["07 ", "1  ", " 1 "].as_slice()), (mark, 1 + 1, "T", &["X"])] {
         let mut save = value(books);
         assert_eq!(answer(&save), Ok(()));
-        for (cell, expected) in [(good, Ok(()))].into_iter().chain(bad.iter().map(|b| (*b, Err("field")))) {
+        for (cell, expected) in [(good, Err("counter"))].into_iter().chain(bad.iter().map(|b| (*b, Err("field")))) {
             let file = save.0["map"]["file"].as_str().expect("file").to_owned();
             let data = save.2.files.get_mut(&file).expect("table");
             let at = data.len() - back;

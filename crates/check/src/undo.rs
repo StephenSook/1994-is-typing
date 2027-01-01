@@ -1,7 +1,7 @@
 //! Take one record out again. The new book is the head without the row that one earlier job added, and nothing else differs.
 //!
 //! The book is made again on a side copy, so later rows may stand in other places. Their bytes and their order are the same.
-use crate::{Files, Grew, Input, OtherRows, Reason, View, book_sha, reason, rows};
+use crate::{Files, Grew, Input, OtherRows, Reason, View, book_sha, keys, reason, rows};
 use contract::{Checked, Diff, Folder, Job, Proof, ReceiptDraft, Row, RowChange, Vals};
 use serde::{Deserialize, Serialize};
 
@@ -16,9 +16,14 @@ pub struct Undoes {
     /// `Answer::other_rows` of that add, as the database kept it. Without it the undo takes no row out of another table.
     #[serde(default, skip_serializing_if = "OtherRows::is_empty")]
     pub other_rows: OtherRows,
-    /// `Answer::grew` of that add. Without it the undo makes no file shorter that nobody can read.
+    /// `Answer::grew` of that add. It is always empty now, and the field stays because the database keeps it.
     #[serde(default, skip_serializing_if = "Grew::is_empty")]
     pub grew: Grew,
+}
+
+/// Nothing came after the add. The head is the very book that it left: `target` looks at that.
+pub fn nothing_since(i: &Input) -> bool {
+    i.target_rev == Some(i.parent_rev)
 }
 
 /// The row as it is in the head, after we know that it is the one that the add made and that nobody touched it since.
@@ -44,12 +49,14 @@ fn target<'a>(i: &Input, before: &'a Folder, published: Option<(&Files, &View)>)
         || i.target_rev != then.parent_rev.checked_add(1)
         || i.target_rev.is_none_or(|rev| rev > i.parent_rev)
         || then.sha != book_sha(files)
+        || nothing_since(i) && then.sha != i.parent_sha
     {
         return Err(reason("undo", "targetJobId", "the head, the add or its copy of the book differs"));
     }
     if i.row_version != Some(undoes.row_version) {
         return Err(reason("conflict", &i.map.file, "the record was changed after the add"));
     }
+    keys::alone(rows::table(before, &i.map.file)?, &typed.file_row_key)?;
     let added = rows::raw_in(&view.folder, &i.map.file)?.live().find(|(row, _)| row.key == typed.file_row_key);
     let now = rows::raw_in(before, &i.map.file)?.live().find(|(row, _)| row.key == typed.file_row_key);
     match (added, now) {

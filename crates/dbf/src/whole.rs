@@ -31,6 +31,9 @@ pub fn whole_table(source: &BookSource, table: &Table) -> Result<(), FileError> 
         return Err(bad(file, data.len(), "the mark for the end of the file is not there"));
     }
     let mut texts = BTreeSet::new();
+    let has_memo = table.columns.iter().any(|c| c.kind == "M");
+    // FoxPro writes the kind and the length of a text into the eight bytes before it. They belong to the text.
+    let before = if has_memo && memo_of(source, file)?.2 { 8 } else { 0 };
     for index in 0..table.rows.len() {
         let mut at = start + index * width + 1;
         for column in &table.columns {
@@ -40,7 +43,7 @@ pub fn whole_table(source: &BookSource, table: &Table) -> Result<(), FileError> 
                 "M" => {
                     let (name, from, text) = memo(source, file, at, raw)?;
                     if !name.is_empty() {
-                        texts.insert((from, from + text.len()));
+                        texts.insert((from - before, from + text.len()));
                     }
                 }
                 _ => {}
@@ -48,7 +51,7 @@ pub fn whole_table(source: &BookSource, table: &Table) -> Result<(), FileError> 
             at += raw.len();
         }
     }
-    if table.columns.iter().any(|c| c.kind == "M") { memo_file(source, file, &texts) } else { Ok(()) }
+    if has_memo { memo_file(source, file, &texts) } else { Ok(()) }
 }
 
 /// Nothing, or a day of the calendar.

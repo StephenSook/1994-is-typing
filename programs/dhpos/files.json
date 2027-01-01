@@ -1,11 +1,21 @@
 [
   {"file": "KEYSHOP.DAT", "role": "kept", "why": "empty in the book of the maker. We have never seen anything in it"},
   {"file": "KEYSHOP.IDX", "role": "index", "of": "KEYSHOP.TBL"},
-  {"file": "KEYSHOP.POS", "role": "counter", "size": 37200, "why": "the totals of the register, its clock and the name of the shop"},
+  {"file": "KEYSHOP.POS", "role": "counter", "size": 37200, "ranges": [
+    {"at": 0, "len": 1, "holds": "count", "what": "goes up by one each time the program runs"},
+    {"at": 627, "len": 1, "holds": "count", "what": "makes the same step as byte 0. Nobody has told us why it stands there twice"}
+  ], "why": "the totals of the register and the name of the shop"},
   {"file": "KEYSHOP.TBL", "role": "table"},
   {"file": "NULL1", "role": "kept", "why": "an empty till slip that came with the program"},
   {"file": "NULL2", "role": "kept", "why": "an empty till slip that came with the program"},
-  {"file": "POLE.DAT", "role": "words", "size": 80, "why": "the words for the price sign on the counter"},
+  {"file": "POLE.DAT", "role": "words", "size": 80, "ranges": [
+    {"at": 0, "len": 40, "holds": "words", "words": ["WELCOME TO                   SAMPLE SHOP", "REGISTER IS CLOSED    PLEASE USE ANOTHER"], "what": "the two lines of the sign, 20 letters each"},
+    {"at": 58, "len": 1, "holds": "any", "what": "one byte behind the words. It was 35 before and 36 or 37 after a run, and nobody knows what it counts"}
+  ], "why": "the words for the price sign on the counter"},
   {"file": "TIMING.DAT", "role": "kept", "why": "one number. Nobody has told us what the program does with it"},
-  {"file": "WLSDFKJN.DRY", "role": "words", "why": "the last thing that it printed"}
+  {"file": "WLSDFKJN.DRY", "role": "words", "ranges": [
+    {"at": 82, "len": 4, "holds": "words", "words": ["9999"], "what": "the number of this run, under the word TRAN"},
+    {"at": 116, "len": 5, "holds": "words", "words": ["99:99"], "what": "the time of this run"},
+    {"at": 1854, "len": 10, "holds": "day", "what": "the day of this run"}
+  ], "why": "the last thing that it printed"}
 ]

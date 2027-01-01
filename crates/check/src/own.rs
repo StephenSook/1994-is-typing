@@ -1,5 +1,5 @@
 //! What the old program writes by itself: the day of its own computer, and counters.
-use crate::{Input, Reason, View, reason, rows};
+use crate::{Input, Reason, View, reason, rows, undo};
 use contract::{Diff, JobKind, Row, RowChange, SideKind};
 use serde::{Deserialize, Serialize};
 
@@ -27,6 +27,7 @@ pub const HEAD_KEPT: &str = "this program does not date its file: a row is new a
 /// The day that the program wrote into the head of a table.
 pub struct Head {
     pub file: String,
+    was: [u8; 3],
     day: [u8; 3],
     /// It is the day from before.
     pub kept: bool,
@@ -42,10 +43,19 @@ pub fn heads(before: &View, after: &View, adds: bool) -> Result<Vec<Head>, Reaso
         let Some((was, now)) = a.head_day().zip(b.head_day()).filter(|_| a.dbf) else { continue };
         let is_new = |(at, (row, _)): (usize, &(&Row, &[u8]))| !row.deleted && a.places().get(at).is_none_or(|(old, _)| old.deleted);
         if was != now || adds && b.places().iter().enumerate().any(is_new) {
-            heads.push(Head { file: old.file.clone(), day: now, kept: was == now });
+            heads.push(Head { file: old.file.clone(), was, day: now, kept: was == now });
         }
     }
     Ok(heads)
+}
+
+/// Every file with a date that the program wrote by itself, for somebody who does not know the day of that computer.
+pub fn dated(i: &Input, before: &View, after: &View) -> Result<Vec<String>, Reason> {
+    let columns = i.map.side_changes.iter().filter(|r| r.kind == SideKind::Date && r.column.is_some());
+    let mut all: Vec<String> = heads(before, after, true)?.into_iter().map(|h| h.file).chain(columns.map(|r| r.file.clone())).collect();
+    all.sort();
+    all.dedup();
+    Ok(all)
 }
 
 /// Every day that the program wrote is one of `machineDays`.
@@ -60,8 +70,11 @@ pub fn days(i: &Input, before: &View, after: &View, diff: &Diff, changed: &[RowC
         return Err(reason("day", "machineDays", "expected two days that exist, as YYYYMMDD, the first one first"));
     }
     let known = || days.ok_or_else(|| reason("day", "machineDays", DAY_UNKNOWN));
-    for Head { file, day, kept } in heads(before, after, adds)? {
-        if !in_head(known()?, day, visit) {
+    // Right after the add the side copy can be the very book from before it, with the day of an older save in its head. Nobody
+    // gives us that day, so all that we ask is that it is not later than the one of the add.
+    let older = |was, day| i.job.kind() == JobKind::Undo && undo::nothing_since(i) && full(day) <= full(was);
+    for Head { file, was, day, kept } in heads(before, after, adds)? {
+        if !in_head(known()?, day, visit) && !older(was, day) {
             let why = if kept { HEAD_KEPT } else { "the day in the head of the file is not the day of the computer" };
             return Err(reason("day", &file, why));
         }
@@ -81,14 +94,15 @@ pub fn days(i: &Input, before: &View, after: &View, diff: &Diff, changed: &[RowC
     Ok(())
 }
 
-/// Every counter that the program moved went one step. A new row starts at zero, and `starts_clean` looks at that.
+/// The counters of a row that was there before stay as they are, because no real save shows a job from a phone that moves one.
+/// A new row starts at zero, and `starts_clean` looks at that.
 pub fn counters(i: &Input, diff: &Diff, changed: &[RowChange]) -> Result<(), Reason> {
     if i.job.kind() == JobKind::Desk {
         return Ok(());
     }
     for w in written(i, SideKind::Counter, diff, changed) {
-        if !w.new_row && !one_step(&w.was, &w.now) {
-            return Err(reason("counter", w.column, "a counter moved by more than one step"));
+        if !w.new_row {
+            return Err(reason("counter", w.column, "no real save shows that this job moves the counter"));
         }
     }
     Ok(())
@@ -97,7 +111,6 @@ pub fn counters(i: &Input, diff: &Diff, changed: &[RowChange]) -> Result<(), Rea
 /// A value that the program wrote into a column of its own.
 struct Written<'a> {
     column: &'a str,
-    was: String,
     now: String,
     new_row: bool,
 }
@@ -111,8 +124,7 @@ fn written<'a>(i: &'a Input, kind: SideKind, diff: &Diff, changed: &[RowChange])
             if row.before.is_some() && value(&row.before_bytes, column) == value(&row.after_bytes, column) {
                 continue;
             }
-            let (was, now) = (value(&row.before, column).unwrap_or_default(), value(&row.after, column).unwrap_or_default());
-            all.push(Written { column, was, now, new_row: row.before.is_none() });
+            all.push(Written { column, now: value(&row.after, column).unwrap_or_default(), new_row: row.before.is_none() });
         }
     }
     all
@@ -140,11 +152,15 @@ fn in_head(days: &MachineDays, head: [u8; 3], visit: bool) -> bool {
     visit && [&days.start, &days.end].iter().map(|d| written(d)).any(|d| book::is_day(&d) && days.has(&d, true))
 }
 
-/// One more than before, or a mark that is set or taken away.
-fn one_step(was: &str, now: &str) -> bool {
-    let number = |s: &str| if s.is_empty() { Some(0) } else { s.parse::<i64>().ok() };
-    match (number(was), number(now)) {
-        (Some(a), Some(b)) => a.checked_add(1) == Some(b),
-        _ => matches!((was, now), ("T" | "F" | "", "T" | "F")),
-    }
+/// The day of a head with its year. dBASE came in 1980, so a year before that in two digits is one after 2000.
+fn full([year, month, day]: [u8; 3]) -> (u32, u8, u8) {
+    (if year < 80 { 2000 } else { 1900 } + u32::from(year), month, day)
+}
+
+/// `12-31-2026`, as the cash register prints it: the day of the computer, and after an undo any earlier one.
+pub fn printed_day(days: Option<&MachineDays>, text: &[u8], kind: JobKind) -> bool {
+    let (Some(days), Ok(text)) = (days, std::str::from_utf8(text)) else { return false };
+    let [month, day, year] = text.split('-').collect::<Vec<_>>()[..] else { return false };
+    let written = format!("{year}{month}{day}");
+    book::is_day(&written) && (days.has(&written, kind == JobKind::Desk) || kind == JobKind::Undo && written < days.end)
 }

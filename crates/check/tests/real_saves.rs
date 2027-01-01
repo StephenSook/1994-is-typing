@@ -14,7 +14,7 @@ fn every_real_save_is_accepted() {
         let answer = check(&input, &parent, &after, None).expect(id);
         assert_eq!(answer.receipt, input.draft);
         assert_eq!(answer.unchanged, answer.diff.rows_before);
-        assert_eq!(answer.row_changes.added.len(), 1);
+        assert_eq!(answer.row_changes.added.iter().filter(|r| r.file == input.map.file).count(), 1);
         assert!(answer.row_changes.changed.is_empty() && answer.row_changes.deleted.is_empty());
     }
 }

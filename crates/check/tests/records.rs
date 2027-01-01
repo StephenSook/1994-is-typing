@@ -541,7 +541,10 @@ fn every_real_save_has_one_record_with_what_was_asked() {
         let (input, parent, after) = replay(id);
         let answer = check(&input, &parent, &after, None).expect(id);
         let Proof::Add { typed, .. } = &answer.receipt.proof else { panic!("an add") };
-        let [row] = &answer.records.added[..] else { panic!("{id}: one new row") };
+        // The kiosk of Marjan also writes a line into a table without a form. Its key is the number of the place there.
+        let (row, lines) = answer.records.added.split_first().expect("a new row");
+        assert_eq!(lines.len(), usize::from(id.starts_with("marjan")), "{id}");
+        assert!(lines.iter().all(|line| line.form_id.is_none() && line.values.is_empty()), "{id}");
         assert_eq!((&row.key, &row.values, row.unread.len()), (&typed.file_row_key, &typed.asked, 0), "{id}");
         assert_eq!(row.form_id.as_ref(), Some(&input.map.form_id));
         assert!(records(&after, &input.map, &input.files).expect(id).iter().any(|r| r.key == row.key && r.values == row.values), "{id}");
