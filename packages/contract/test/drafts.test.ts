@@ -27,3 +27,13 @@ it('the number that the program picked stands in the three row keys, and in no l
   expect(ReceiptDraft.safeParse({ ...value, screenReadback: { ...(value.screenReadback as object), code: '23' } }).success).toBe(false);
   expect(ReceiptDraft.safeParse({ ...value, screenRowKey: '24' }).success).toBe(false);
 });
+
+it('the SCCV example is what the checker gave back for that save, byte for byte', () => {
+  const example = (JSON.parse(readFileSync(join(import.meta.dirname, '../recorded/shapes/sccv-receipt.json'), 'utf8')) as { value: Record<string, unknown> }).value;
+  const { value } = cases.find((c) => c.name === 'S.C.C.V., add')!;
+  // Only the database knows the shop and the revision, and the numbers of the job and of its parent are examples.
+  const { shopId, rev, parentRev, jobId, ...of } = example;
+  const { parentRev: _, jobId: __, ...checked } = value;
+  expect([shopId, rev, parentRev, jobId]).not.toContain(undefined);
+  expect(of).toEqual(checked);
+});
