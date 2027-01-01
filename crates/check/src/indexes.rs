@@ -97,7 +97,7 @@ pub const WAS_BROKEN: &str = "the index was broken before this job, so nobody ca
 pub fn check(before: &Folder, after: &Folder, map: &FormMap, mends: bool) -> Result<(), Reason> {
     let (old, new) = (rows::table(before, &map.file)?, rows::table(after, &map.file)?);
     let bad = |file: &str, why| Err(reason("side", file, why));
-    let broken = |file: &str, there: bool| if mends && there { alone(after, map) } else { bad(file, WAS_BROKEN) };
+    let broken = |file: &str| if mends { mended(file, before, after, map) } else { bad(file, WAS_BROKEN) };
     let listed = listed(map);
     let mut read = Vec::new();
     for (file, data) in &before.files {
@@ -105,7 +105,7 @@ pub fn check(before: &Folder, after: &Folder, map: &FormMap, mends: bool) -> Res
         let Some(tags) = open(data, Some(old)) else {
             // Shorter than any head of an index: an empty file that nobody has written yet.
             if listed.contains(file.as_str()) && data.len() >= 512 && is_damaged(data) {
-                broken(file, now.is_some())?;
+                broken(file)?;
             }
             continue;
         };
@@ -131,7 +131,7 @@ pub fn check(before: &Folder, after: &Folder, map: &FormMap, mends: bool) -> Res
     for (file, at, index, key) in ours(&was, old, map) {
         let now = was.iter().position(|(name, _)| *name == file).and_then(|n| is[n].get(at));
         let Some(shown) = Shown::by(&key, index, old, map) else {
-            broken(file, now.is_some())?;
+            broken(file)?;
             led.insert(file);
             continue;
         };
@@ -148,6 +148,26 @@ pub fn check(before: &Folder, after: &Folder, map: &FormMap, mends: bool) -> Res
         }
     }
     Ok(())
+}
+
+/// A good index in the place of a broken one. It has to be made by the same rule as before, and what stands in the head of the
+/// broken one is all that we know of that rule. Nothing is left of it in an erased file, and then it must be a rule that we know.
+fn mended(file: &str, before: &Folder, after: &Folder, map: &FormMap) -> Result<(), Reason> {
+    let (was, now) = (&before.files[file], after.files.get(file));
+    let table = rows::table(after, &map.file)?;
+    let Some(tags) = now.and_then(|d| open(d, Some(table))) else {
+        return Err(reason("side", file, "the index is damaged or gone"));
+    };
+    // In a Clipper file: the sizes, and then the words of the rule up to the first zero.
+    let rule = |d: &[u8]| (d[12..22].to_vec(), d[22..278].split(|b| *b == 0).next().map(<[u8]>::to_vec));
+    let erased = files::one_byte_only(was);
+    if !erased && now.is_some_and(|now| was[..2] == [6, 0] && (now[..2] != [6, 0] || rule(was) != rule(now))) {
+        return Err(reason("side", file, "the index is made in another way than before"));
+    }
+    if erased && ours(&[(file, tags)], table, map).is_empty() {
+        return Err(reason("side", file, "nobody can say by which rule this index was made before"));
+    }
+    alone(after, map)
 }
 
 /// A book without an older one beside it. An index that we can read and that does not lead to every record is broken.

@@ -562,3 +562,16 @@ fn an_undo_finds_its_line_after_an_earlier_undo() {
     assert_eq!(done(&head, &[old]), Ok(()));
     assert_eq!(done(&head, &[old + 2]), Err("rows"), "the line of the later add");
 }
+
+/// An undo from the phone brings a good index, and the one before it was broken. Nobody can say what else was wrong there.
+#[test]
+fn an_undo_does_not_mend_a_broken_index() {
+    let (add, before, published) = replay("sccv");
+    assert_eq!(undo(&add, &published, &published, &before, 0, as_it_is), Ok("23".into()));
+    for harm in [&(|d: &mut Vec<u8>| d.fill(0)) as &dyn Fn(&mut Vec<u8>), &|d| d[5] = 0x40, &|d| d[1024] -= 1] {
+        let mut head = published.clone();
+        harm(file(&mut head, INDEX));
+        let why = undo_why(&add, &published, &head, &before);
+        assert_eq!(why, "the index was broken before this job, so nobody can say that the record is found");
+    }
+}

@@ -198,6 +198,14 @@ fn a_number_below_zero_does_not_stand_for_any_key() {
             assert_eq!(whole_book(kind, &input, &parent, &after, &["-1"]), Err("side"), "{kind} {key:?}");
         }
     }
+    // A minus comes before the digits, so this one stands in the right order as well. It is still only a guess.
+    let index = file(&mut after, INDEX);
+    let new = entry(index, 22);
+    index[new + 8..new + 13].copy_from_slice(b"000-1");
+    index[1026..1026 + 46].rotate_right(2);
+    for kind in JOBS {
+        assert_eq!(whole_book(kind, &input, &parent, &after, &["-1"]), Err("side"), "{kind} first");
+    }
 }
 
 /// The new name ends in `Financi\u{eb}n \u{e9}\u{e9}n`. A program may leave such a letter or make a capital of it, in the same way each time.
@@ -231,6 +239,30 @@ fn names_that_stay_keep_their_order() {
             d.swap(1035, 1037);
         })],
     );
+}
+
+/// No older name begins with a Z. Between letters that no key has shown, the order of the bytes counts.
+#[test]
+fn a_new_first_letter_stands_in_the_order_of_the_bytes() {
+    let (input, parent, mut after) = replay("fluxo-1");
+    let name = "BANCONT.NTX";
+    let row = parent.files["BANCO.DBF"].len() - 1;
+    let cell = after.files["BANCO.DBF"][row..].windows(6).position(|w| w == b"SAMPLE").expect("name");
+    file(&mut after, "BANCO.DBF")[row + cell] = b'Z';
+    let index = file(&mut after, name);
+    let at = (0..23).find(|n| index[entry(index, *n) + 4] == 23).expect("record");
+    let new = entry(index, at);
+    index[new + 8] = b'Z';
+    // To the last place, which is the right one.
+    index[1026 + 2 * at..1026 + 46].rotate_left(2);
+    for kind in JOBS {
+        assert_eq!(whole_book(kind, &input, &parent, &after, &["1001"]), Ok(()), "{kind}");
+    }
+    let mut wrong = after.clone();
+    file(&mut wrong, name)[1026 + 42..1026 + 46].rotate_left(2);
+    for kind in JOBS {
+        assert_eq!(whole_book(kind, &input, &parent, &wrong, &["1001"]), Err("side"), "{kind}");
+    }
 }
 
 /// The next new page would be written over the keys.
@@ -456,6 +488,47 @@ fn nothing_is_saved_on_top_of_a_broken_index() {
         assert_eq!(why(&now), broken, "{what}");
         for kind in JOBS {
             assert_eq!(whole_book(kind, &input, &before, &now, &["23"]), Err("side"), "{kind}: {what}");
+        }
+    }
+}
+
+/// The book without the harm is right in all of these. But only a whole new book or a visit at the desk may bring it.
+#[test]
+fn an_edit_does_not_mend_a_broken_index() {
+    let (input, mut parent, after) = edited();
+    let at = entry(&parent.files[INDEX], 4);
+    for harm in [&(|d: &mut Vec<u8>| d[at + 12] ^= 1) as &dyn Fn(&mut Vec<u8>), &|d| d[at + 1] = 4, &|d| d.fill(0)] {
+        parent.files.insert(INDEX.into(), after.files[INDEX].clone());
+        harm(file(&mut parent, INDEX));
+        assert_eq!(answer(&input, &parent, &after), Err("side"));
+    }
+}
+
+/// A new index in the place of a broken one keeps the rule and the shape of its keys.
+#[test]
+fn a_mended_index_is_made_by_the_same_rule() {
+    let (input, parent, after) = replay("sccv");
+    let at = entry(&parent.files[INDEX], 4);
+    let breaks: [Harm; 3] =
+        [("a wrong key", &|d| d[at + 12] ^= 1), ("a page that leads to itself", &|d| d[at + 1] = 4), ("erased", &|d| d.fill(0))];
+    // A whole and readable index of another program, and two with another head.
+    let other = replay("fluxo-1").2.files["BANNRO.NTX"].clone();
+    let rules: [Harm; 4] = [
+        ("a rule of another program", &|d| d.clone_from(&other)),
+        ("a function around the column", &|d| d[22..36].copy_from_slice(b"str(codcli,5)\0")),
+        ("a rule that nobody can read", &|d| d[22..35].copy_from_slice(b"alltrim(cod)\0")),
+        ("another number of keys on a page", &|d| d[18] ^= 1),
+    ];
+    for (what, harm) in breaks {
+        let mut before = parent.clone();
+        harm(file(&mut before, INDEX));
+        for kind in JOBS {
+            assert_eq!(whole_book(kind, &input, &before, &after, &["23"]), Ok(()), "{kind}: {what}");
+            for (rule, harm) in &rules {
+                let mut now = after.clone();
+                harm(file(&mut now, INDEX));
+                assert_eq!(whole_book(kind, &input, &before, &now, &["23"]), Err("side"), "{kind}: {what}, {rule}");
+            }
         }
     }
 }
