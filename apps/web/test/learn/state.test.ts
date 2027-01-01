@@ -41,6 +41,9 @@ describe('what the page knows', () => {
     expect(s).toMatchObject({ undated: true, tests: { test: { good: 1 }, unseen: { good: 1 } } });
     expect(next(s, { t: 'stage', stage: 'test' }).undated).toBeUndefined();
     expect(next(s, { t: 'answered', lanes: 2 }).undated).toBeUndefined();
+    const read = go([{ t: 'try', part: 'test', ok: true, unread: true }, { t: 'try', part: 'unseen', ok: true, unread: false }]);
+    expect(read.unread).toBe(true);
+    expect(next(read, { t: 'stage', stage: 'test' }).unread).toBeUndefined();
   });
 
   it('stays paused when a stage changes, and says which copy was lost', () => {

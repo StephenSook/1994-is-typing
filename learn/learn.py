@@ -706,7 +706,7 @@ def page(r, form):
         lines += [f"Test records saved: {good('test')}. New records that the learner never saw: {good('unseen')}.", ""]
         old = sorted({f for t in r["tries"] for f in t.get("undated", [])})
         if old:
-            lines += [f"Saved, but the date is not proven: {', '.join(old)} kept an old day when the program saved.", ""]
+            lines += [f"Saved, but the date is not proven: the program writes it by itself into {', '.join(old)}, and nobody tells us the day of its clock.", ""]
         if r["badRecord"]:
             saved = next(t for t in r["tries"] if t["part"] == "bad")["saved"]
             lines += [f"A bad record ({r['badRecord']['what']}, in {r['badRecord']['box']}): {'saved, and that is wrong' if saved else 'refused or flagged'}.", ""]
