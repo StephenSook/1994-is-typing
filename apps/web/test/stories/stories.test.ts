@@ -10,15 +10,15 @@ import { loadWords } from '../../src/words';
 import { device, type Hears } from './device';
 
 /** A file with fewer stories than it had is not a file that we agree with. */
-const STORIES = 92;
-interface Step { do: string; hears?: Hears; seq?: number; headRev?: number; eventNo?: number; rightsVersion?: number; jobs?: unknown[]; job?: unknown; shop?: string; words?: Vals; text?: string; question?: number; seconds?: number; hiddenFor?: Partial<Record<string, Role[]>> }
+const STORIES = 115;
+interface Step { do: string; hears?: Hears; seq?: number; headRev?: number; eventNo?: number; rightsVersion?: number; jobs?: unknown[]; job?: unknown; shop?: string; words?: Vals; text?: string; question?: number; seconds?: number; line?: number; hiddenFor?: Partial<Record<string, Role[]>> }
 interface Story {
   name: string; about: string; words: Vals; send: Vals; steps: Step[]; say?: string; counts?: { never: number; unknown: number; refused: number };
-  asks?: boolean; sends?: number; lines?: number; form?: Vals; leftOut?: string; notWithout?: { has: string; why: string };
+  asks?: boolean; sends?: number; lines?: number; questions?: number; form?: Vals; leftOut?: string; notWithout?: { has: string; why: string };
 }
 const stories = file as unknown as Story[];
-const KEYS = ['name', 'about', 'words', 'send', 'steps', 'say', 'counts', 'asks', 'sends', 'lines', 'form', 'leftOut', 'notWithout'];
-const STEP_KEYS = ['do', 'hears', 'seq', 'headRev', 'eventNo', 'rightsVersion', 'jobs', 'job', 'shop', 'words', 'text', 'hiddenFor', 'question', 'seconds'];
+const KEYS = ['name', 'about', 'words', 'send', 'steps', 'say', 'counts', 'asks', 'sends', 'lines', 'questions', 'form', 'leftOut', 'notWithout'];
+const STEP_KEYS = ['do', 'hears', 'seq', 'headRev', 'eventNo', 'rightsVersion', 'jobs', 'job', 'shop', 'words', 'text', 'hiddenFor', 'question', 'seconds', 'line'];
 /** What a story can need that not every client has. This page has all of it. */
 const HAS = new Set(['old_shops']);
 /** The states of the page in the words of the file. */
@@ -77,17 +77,18 @@ it.each(stories)('$name', async (story) => {
       case 'send_starts': return own.sendStarts();
       case 'send_ends': return own.sendEnds(heard(step));
       case 'read': return own.read(heard(step));
-      case 'read_starts': return own.readStarts(id);
+      case 'read_starts': return own.readStarts();
       case 'read_ends': return own.readEnds(heard(step), step.question);
-      case 'snapshot': return own.machine({ t: 'snapshot', seq: step.seq, headRev: step.headRev, eventNo: step.eventNo, rightsVersion: step.rightsVersion ?? 1, power: 'on', paused: false, jobs: step.jobs!.map(jobOf) }, false);
+      case 'snapshot': return own.machine({ t: 'snapshot', seq: step.seq, headRev: step.headRev, eventNo: step.eventNo, rightsVersion: step.rightsVersion ?? 1, power: 'on', paused: false, jobs: step.jobs!.map(jobOf) }, false, step.line);
       case 'event': {
         if (step.shop && step.shop !== 'other') throw Error(`A shop that this runner does not know: ${step.shop}`);
-        return own.machine({ t: 'job', seq: step.seq, headRev: step.headRev, ...jobOf(step.job) }, !!step.shop);
+        return own.machine({ t: 'job', seq: step.seq, headRev: step.headRev, ...jobOf(step.job) }, !!step.shop, step.line);
       }
       case 'form': {
         const form: Form = { ...customer, fields: customer.fields.map((f) => ({ ...f, hiddenFor: step.hiddenFor![f.key] ?? f.hiddenFor })) };
         return own.does(() => own.tab.now.set({ form }));
       }
+      case 'breaks': return own.breaks();
       case 'noise': return own.noise(real(step.text!));
       case 'wait': return own.wait(step.seconds!);
       case 'shop_ends': return own.end();
@@ -120,6 +121,7 @@ it.each(stories)('$name', async (story) => {
   if (story.counts) expect(session.unsent(), story.about).toEqual(story.counts);
   if (story.sends !== undefined) expect(own.sent, story.about).toHaveLength(story.sends);
   if (story.lines !== undefined) expect(own.lines, story.about).toBe(story.lines);
+  if (story.questions !== undefined) expect(own.questions, story.about).toBe(story.questions);
   if (story.form) expect(Object.fromEntries(Object.entries(phone().draft.values).filter(([, value]) => value)), story.about).toEqual(story.form);
   for (const { values } of own.sent) expect(values).toEqual(story.send);
   if (story.asks !== undefined) {
