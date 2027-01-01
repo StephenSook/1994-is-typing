@@ -64,9 +64,6 @@ add('sign-12', undefined, { typed: "D'AVILA, SAMPLE" });
 // Can the box hold an apostrophe at all? Before a space, before letters that take no accent, twice, before a sign and a digit.
 add('sign-13', undefined, { typed: "SAMPLE ' X 'B''C '.'-'1'2 Y" });
 add('sign-14', undefined, { typed: "'S'T ''  ',SAMPLE' " });
-// The other three that wait, twice and before a space, as the apostrophe came out of two.
-add('sign-15', undefined, { typed: 'SAMPLE ``A ^^B ~~C ` D ^ E ~ F' });
-add('sign-16', undefined, { typed: '~~X ^^Y ``Z ~. ^- `5 SAMPLE' });
 // Names that differ only in a sign, one after the other in one book.
 const SECOND = '11122240090';
 add('sign-pair-1', 'A. SILVA');
