@@ -62,6 +62,36 @@ private let invitation = "abcd-1234"
     }
   }
 
+  /// An ended shop sends nothing by itself, however the app comes and goes. What is in it stays for the person.
+  @Test func an_ended_shop_sends_nothing_and_keeps_its_entries() async throws {
+    let two = try Two()
+    try await two.station.openGuestShop()
+    two.world.snapshot()
+    two.instead["add_job"] = { _ in throw URLError(.networkConnectionLost) }
+    let (_, id) = try await two.save()
+    await until { two.sent().count == 1 }
+    #expect(two.station.sendsLater, "the control: an open shop is asked again")
+    two.instead["door"] = { _ in (Data(), 404) }
+    await two.station.again()
+    await until { two.station.link == .ended }
+    two.instead["add_job"] = nil
+    let calls = two.world.server.calls.count
+    #expect(!two.station.sendsLater, "no wake is ordered for it")
+    for timer in two.world.timers.all where !timer.cancelled { await timer.run() }
+    await two.station.sendWaiting()
+    await two.station.sendAgain()
+    await two.station.setOffline(true)
+    await two.station.setOffline(false)
+    await two.station.look(false)
+    await two.station.look(true)
+    await until { false }
+    #expect(two.sent().count == 1)
+    #expect(two.world.server.calls.dropFirst(calls).allSatisfy { $0.path != "add_job" && $0.path != "read_job" })
+    #expect(two.station.mine.map(\.id) == [id])
+    #expect(try await two.station.outbox?.count() == 1)
+    #expect(two.station.unanswered == 1)
+  }
+
   // MARK: 1. The same number never carries other words
 
   @Test func after_a_save_the_form_cannot_put_other_words_under_the_same_number() async throws {

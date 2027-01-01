@@ -76,7 +76,7 @@ import UIKit
     active = true
     await begin()
     await sender?.stop()
-    await station.outbox?.setOnline(!station.phone.offline)
+    await station.sendAgain()
     await station.look(true)
   }
 
@@ -101,7 +101,7 @@ import UIKit
     await work.value
   }
   private func sendForAWhile(_ send: @escaping @MainActor (Station) async -> Void) async {
-    guard station.unanswered > 0, let sender, let outbox = station.outbox else { return }
+    guard station.sendsLater, let sender, let outbox = station.outbox else { return }
     var task = UIBackgroundTaskIdentifier.invalid
     task = UIApplication.shared.beginBackgroundTask {
       UIApplication.shared.endBackgroundTask(task)
@@ -117,7 +117,7 @@ import UIKit
       await outbox.setOnline(false)
       // When nobody can count them, one wake too many is better than an entry that stays.
       let left = (try? await outbox.count()) ?? 1
-      if !active, left > 0 { await sender.wait(outbox.pause) }
+      if !active, left > 0, station.sendsLater { await sender.wait(outbox.pause) }
     }
     if task != .invalid { UIApplication.shared.endBackgroundTask(task) }
   }

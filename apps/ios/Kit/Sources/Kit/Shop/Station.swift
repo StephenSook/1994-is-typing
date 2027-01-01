@@ -94,7 +94,8 @@ public struct Found: Sendable, Equatable, Identifiable {
   /// The preview of an undo that is not there yet.
   @ObservationIgnored private var undoing: UndoWait?
   /// Nothing goes out while the phone is offline, or while the person deletes everything.
-  private var mayGoOut: Bool { !phone.offline && !deleting }
+  /// A shop that is over gets nothing more. What is left in it is for the person to decide.
+  private var mayGoOut: Bool { !phone.offline && !deleting && link != .ended }
   /// The entry that the person looked at last. When the book changes it is asked about again.
   @ObservationIgnored private var looked: String?
   /// Questions that got no answer and are asked again after a while.
@@ -355,7 +356,11 @@ public struct Found: Sendable, Equatable, Identifiable {
     stopUndo()
     live?.close()
     (link, askedAt, page) = (.ended, nil, page?.reconnected())
-    Task { await reread() }
+    let line = outbox
+    Task {
+      await line?.setOnline(false)
+      await reread()
+    }
   }
 
   private func leave() {
@@ -409,7 +414,7 @@ public struct Found: Sendable, Equatable, Identifiable {
           // It was gone already, or it does not know this phone any more.
         } catch {
           let line = outbox
-          if link != .ended { Task { await line?.setOnline(mayGoOut) } }
+          Task { await line?.setOnline(mayGoOut) }
           throw error
         }
       }
@@ -781,9 +786,13 @@ public struct Found: Sendable, Equatable, Identifiable {
   /// The app is not on the screen, and the server answers again. So there is a way to it, whatever the phone said about its signal
   /// before it slept. One round for everything that waits.
   public func sendWaiting() async {
-    guard !deleting else { return }
+    guard !deleting, link != .ended else { return }
     await outbox?.setOnline(true)
   }
+  /// The app is on the screen again, so the line goes on.
+  public func sendAgain() async { await outbox?.setOnline(mayGoOut) }
+  /// Is there something that goes out without the person, when there is a way to the server?
+  public var sendsLater: Bool { outbox != nil && unanswered > 0 && link != .ended }
 
   /// Is the app on the screen?
   public func look(_ now: Bool) async {
