@@ -46,7 +46,9 @@ class PromiseTest {
         { _, url, _, body -> url.substringAfterLast('/').let { asked += it to body.orEmpty(); answers[it]?.invoke(body.orEmpty()) ?: throw OFFLINE } },
         { url, p, ears -> FakeWire(url, p, ears).also { wires += it } }, { start + currentTime + skip }, { UUID.randomUUID().toString() }, disk = StandardTestDispatcher(testScheduler),
     )
-    private fun say(job: JobInSnapshot?) = Reply(200, if (job == null) "null" else Contract.json.encodeToString(JobInSnapshot.serializer(), job))
+    private fun say(job: JobInSnapshot?) = Reply(200, if (job == null) "null" else answerOf(job, shopAsked()).toString())
+    /** The shop that the last call with one named. */
+    private fun shopAsked() = asked.map { it.second }.last { "\"shop_id\"" in it }.let { text(it, "shop_id") }
     private fun text(body: String, name: String) = Contract.json.parseToJsonElement(body).jsonObject.getValue(name).jsonPrimitive.content
     private fun server() {
         answers["open_guest_shop"] = { Reply(200, Contract.GUEST.write(shopA).toString()) }
@@ -58,10 +60,9 @@ class PromiseTest {
         answers["add_job"] = { body -> Contract.JOB.read(Contract.json.parseToJsonElement(body).jsonObject.getValue("job")).let { say(JobInSnapshot(it.id, it.kind, JobState.Waiting, 1, queuePosition = 0)) } }
     }
     private fun calls(name: String) = asked.filter { it.first == name }.map { it.second }
-    private fun entry(name: String = "ANN", id: String = Recorded.add.id) = Mine(id, JobKind.Add, form.id, form.version, mapOf("name" to name), mapOf("name" to name, "postcode" to "13010000", "state" to "SP", "group" to "N"))
+    private fun entry(name: String = "ANN", id: String = Recorded.add.id) = Mine(id, JobKind.Add, form.id, form.version, mapOf("name" to name), allBoxes("name" to name, "postcode" to "13010000", "state" to "SP"))
     private fun saved(entry: Mine = entry(), version: Long = 4): JobInSnapshot {
-        val fields = entry.send.map { (k, v) -> ReceiptField(k, v, v, v) } + ReceiptField("code", "7", "7", "7")
-        return JobInSnapshot(entry.id, JobKind.Add, JobState.Saved, version, receipt = ReceiptView(entry.id, Place.Cloud, JobKind.Add, 41, "aws", "CADCLI.DBF", 22, 23, 9000, fields, false))
+        return JobInSnapshot(entry.id, JobKind.Add, JobState.Saved, version, receipt = receiptFor(entry))
     }
     private fun JobInSnapshot.with(change: ReceiptView.() -> ReceiptView) = copy(receipt = receipt!!.change())
     private fun ReceiptView.box(key: String, change: ReceiptField.() -> ReceiptField) = copy(fields = fields.map { if (it.key == key) it.change() else it })
@@ -94,14 +95,14 @@ class PromiseTest {
         assertEquals("the pattern of the box", JobState.Saved, state("postcode", "13010-000", "13010000"))
         assertEquals(JobState.Unsure, state("postcode", "13010-001", "13010000"))
         assertEquals("another sign than the pattern has", JobState.Unsure, state("postcode", "13010.000", "13010000"))
-        assertEquals("a number", JobState.Saved, state("code", "00007", "7"))
+        assertEquals("the key of the record is a plain number", JobState.Unsure, state("code", "00007", "7"))
         assertEquals(JobState.Unsure, state("name", "A-B", "0A-B"))
     }
 
     @Test fun `a box that was emptied has to be empty in the file`() {
         val edit = entry().copy(kind = JobKind.Edit, send = mapOf("city" to ""), row = EditsRow("7", 1, "a".repeat(64)))
         val other = ReceiptField("name", "ANN", "ANN", "ANN")
-        fun receipt(vararg fields: ReceiptField) = ReceiptView(edit.id, Place.Cloud, JobKind.Edit, 1, "aws", "CADCLI.DBF", 22, 22, 1, fields.toList(), false)
+        fun receipt(vararg fields: ReceiptField) = receiptFor(edit).copy(fields = fields.toList())
         assertTrue(agrees(receipt(other, ReceiptField("city", "", "", "")), edit))
         assertFalse(agrees(receipt(other, ReceiptField("city", "", "", "SP")), edit))
         assertFalse("it says nothing about the city", agrees(receipt(other), edit))

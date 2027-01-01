@@ -28,10 +28,10 @@ import typing1994.contract.Vals
 import typing1994.logic.*
 
 /** A file with fewer stories than it had is not a file that we agree with. */
-private const val STORIES = 38
+private const val STORIES = 45
 private val KEYS = setOf("name", "about", "words", "send", "steps", "say", "counts", "asks", "sends", "form", "leftOut", "notWithout")
-private val STEP_KEYS = setOf("do", "hears", "seq", "headRev", "eventNo", "jobs", "job", "shop", "words")
-private val STEPS = setOf("save", "send", "read", "snapshot", "event", "shop_ends", "join", "close", "open", "offline", "online", "look", "back", "take", "clear", "type", "try_again")
+private val STEP_KEYS = setOf("do", "hears", "seq", "headRev", "eventNo", "jobs", "job", "shop", "words", "text")
+private val STEPS = setOf("save", "send", "read", "snapshot", "event", "noise", "shop_ends", "join", "close", "open", "offline", "online", "look", "back", "take", "clear", "type", "try_again")
 /** What a story can need that not every client has. This app asks before it leaves a shop, and then the entries of that shop go. */
 private val HAS_NOT = setOf("old_shops")
 /** The states of this phone in the words of the file. */
@@ -115,6 +115,7 @@ class StoryTest {
                 if (shop != null && shop != "other") unknown("A shop", shop)
                 own.machine(real(step.getValue("job")) + (step - setOf("do", "job", "shop")) + ("t" to JsonPrimitive("job")), other = shop != null)
             }
+            "noise" -> own.noise(step.text("text"))
             "shop_ends" -> own.end()
             "join" -> own.does { check(phone.join("s".repeat(24), false, phone.leaving()!!)) }
             "close" -> { phone.hold(); own.close() }

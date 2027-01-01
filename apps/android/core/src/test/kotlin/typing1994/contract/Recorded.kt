@@ -4,6 +4,7 @@ import java.io.File
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
@@ -29,3 +30,7 @@ object Recorded {
 }
 
 fun JsonElement.with(name: String, value: JsonElement) = JsonObject(jsonObject + (name to value))
+
+/** How every function of the database gives back a job. The rules of the contract are not asked here, so a test can also send a bad one. */
+fun answerOf(job: JobInSnapshot, shopId: String = Recorded.add.shopId): JsonObject =
+    JsonObject(Contract.json.encodeToJsonElement(JobInSnapshot.serializer(), job).jsonObject + ("shopId" to JsonPrimitive(shopId)))
