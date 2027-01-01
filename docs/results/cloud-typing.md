@@ -7,7 +7,7 @@ It does not cover the machine of the cloud, its jobs or its pictures. Each line 
 **Two numbers, for the three maps that the learner made itself:**
 
 - Learned: 3 of 3. For Alankar, the cash register and the car shop the learner found the whole way to a saved record, and the record passed our proof. Our AI agent gave the way to each form and answered the questions about keys. No person did that in these runs.
-- Usable with the driver of the cloud: 1 of 3, the car shop. Usable means that the driver typed one record that sorts first and one that sorts last, and found both again after a new start. In Alankar it found only the one that sorts first. In the cash register it stopped in the first box.
+- Usable with the driver of the cloud: 1 of 3, the car shop. Usable means that the driver typed one record that sorts first and one that sorts last, and found both again after a new start. In Alankar it found only the one that sorts first. With a search by name and one text of the shop filled in, it found both there too. In the cash register it stopped in the first box.
 
 | Program | Map | SHA-256 of the map | Commit of the learner | Record | File | How it ended |
 |---|---|---|---|---|---|---|
@@ -19,8 +19,8 @@ It does not cover the machine of the cloud, its jobs or its pictures. Each line 
 | The cash register | [made by the learner](cloud-typing/cash-register-learned.json) | `e9ee0ec276e7` | `e51610d6` | stock number 100077 | not looked at | stopped: `Unsure("the box 'stock-number' does not show what was typed")` |
 | The car shop | [made by the learner](cloud-typing/sccv-learned.json) | `2e1af3b5727b` | `1a595203` | SAMPLE, MARA LIMA, consortium N | row 23 | saved, and every box shows it again after a new start |
 | The car shop | [made by the learner](cloud-typing/sccv-learned.json) | `2e1af3b5727b` | `1a595203` | the same, consortium S | not looked at | stopped: `Unsure("the form did not close after the save key. ┌────────────────C o n s o r c i o s─────────────────────────┐")` |
-| Alankar | [made by the learner, with the way to a record changed by our AI agent](cloud-typing/alankar-by-name.json) | `0dde75d9095a` | `4c0f6992` | AARON TEST SHOP | row 23 | saved, and every box shows it again after a new start |
-| Alankar | [made by the learner, with the way to a record changed by our AI agent](cloud-typing/alankar-by-name.json) | `0dde75d9095a` | `4c0f6992` | ZETA TEST SHOP | row 23 | saved, and every box shows it again after a new start |
+| Alankar | [made by the learner with the keys for a search by name, and one client code filled in](cloud-typing/alankar-by-name.json) | `cbe1c545cfa1` | `c19de0ee` | AARON TEST SHOP | row 23 | saved, and every box shows it again after a new start |
+| Alankar | [made by the learner with the keys for a search by name, and one client code filled in](cloud-typing/alankar-by-name.json) | `cbe1c545cfa1` | `c19de0ee` | ZETA TEST SHOP | row 23 | saved, and every box shows it again after a new start |
 
 Every run used the driver of commit `56cb00923147c5662a6c5b063dc8a19c8a34d952` of `crates/driver`. The commit of the learner stands in the table: it gives the container, the proof and the reading of the files. The container holds DOSBox Staging 0.83.1 for x86-64, and the laptop has macOS 27.0 on arm64.
 
@@ -39,7 +39,7 @@ What these runs show:
 - The driver cannot type into the cash register yet. While a value goes in, that program draws bars in the free part of the box, and the driver reads them as the value. It never came to the save key. The learner knows this form, so it counts as learned and as not usable with the driver of commit `56cb0092`.
 - In the car shop the learned map (`2e1af3b5727b`) saved a customer and found it again, with N at the question about the consortium. This was the first learned map of that program that the driver could use.
 - With S the same program opens a second window after the save. The driver stopped there and said so, with the words of that window. The learner now offers only N for this box, and its report says why.
-- In Alankar the fault is in our map and not in the driver. The map says that the form opens on the last record (`openRow`, `by: last`), and the program opens it on the first name of the alphabet. Our own test names came first, so the learner did not see it. With the search by name (F7, then the client code, then the name) the driver found both AARON TEST SHOP and ZETA TEST SHOP. That search needs a client code of the shop. The learner never puts such an old value into a map, so our AI agent wrote it in for these two runs.
+- In Alankar the fault is in our map and not in the driver. The map says that the form opens on the last record (`openRow`, `by: last`), and the program opens it on the first name of the alphabet. Our own test names came first, so the learner did not see it. When the learner also gets the keys for a search by name (`--show`: F7, a client code, then the name), it makes a map with that search. With this map (`cbe1c545cfa1`) the driver found both AARON TEST SHOP and ZETA TEST SHOP. The search needs a client code of the shop. The learner never writes such a text into a map, it leaves the place `{show-8}`. Our AI agent filled in `MISC` there, as a shop would. Without that text `learn/ready.py` does not call the map usable.
 - An AI agent of ours gave the keys and the answers in all of these runs. No person did.
 
 ## The map that the driver could use
