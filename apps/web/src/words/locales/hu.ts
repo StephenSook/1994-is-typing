@@ -137,6 +137,7 @@ export default {
     windowProof: "Bizonyíték",
     howKnow: "Honnan tudja?",
     windowLimits: "Nem működik, ha",
+    fitAsk: "Működni fog az üzletemben?",
     windowTrash: "Lomtár",
     windowRecent: "Mi történt az imént?",
     windows: "Ablakok",

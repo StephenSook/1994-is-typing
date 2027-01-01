@@ -463,20 +463,20 @@ export type Rows = z.infer<typeof Rows>;
 
 /** Nothing is decided yet. Such an entry carries no receipt and no value, so a picture has room for all of them. */
 const OPEN = new Set<JobState>(['waiting', 'typing', 'checking']);
-type JobPart = { id: string; kind: JobKind; state: JobState; queuePosition?: number; reason?: string; receipt?: ReceiptView; receiptTooLarge?: true };
+type JobPart = { id: string; kind: JobKind; state: JobState; queuePosition?: number; reason?: string; receipt?: ReceiptView; receiptTooLarge?: true; targetJobId?: string };
 /** Instead of a receipt that does not fit into a message. Nobody can tell from it what is in the file, so no client says Saved or Undone over it. */
 const TooLarge = z.literal(true).optional();
 
-/** The one list of what a job carries in each state, for a picture, an answer and a message. docs/plan/CONTRACT.md, "What a state carries". */
+/** The one list of what a job carries in each state, for a picture, an answer and a message. Only an answer proves, so only there saved needs its receipt. docs/plan/CONTRACT.md, "What a state carries". */
 function jobRules(j: JobPart, ctx: z.RefinementCtx) {
   const wrong = (message: string, path: keyof JobPart) => ctx.addIssue({ code: 'custom', message, path: [path] });
   const open = OPEN.has(j.state);
   if ((j.state === 'waiting') !== (j.queuePosition !== undefined)) wrong('a waiting job, and no other one, has its place in line', 'queuePosition');
   if (j.state === 'saved' && j.reason !== undefined) wrong('nothing went wrong, so there is no reason', 'reason');
-  if (j.state === 'saved' && !j.receipt && !j.receiptTooLarge) wrong('saved needs its receipt', 'receipt');
   if (open && j.receipt) wrong('an open job has no receipt', 'receipt');
   if (j.receiptTooLarge && (open || j.receipt)) wrong('it has its receipt, or the receipt was too large', 'receiptTooLarge');
   if (j.receipt && (j.receipt.jobId !== j.id || j.receipt.kind !== j.kind)) wrong('receipt belongs to another job or kind', 'receipt');
+  if (j.targetJobId !== undefined && (j.kind !== 'undo' || (j.receipt && j.receipt.targetJobId !== j.targetJobId))) wrong('only an undo has a target, and it has one', 'targetJobId');
 }
 
 export const JobInSnapshot = z.strictObject({
@@ -488,6 +488,7 @@ export const JobInSnapshot = z.strictObject({
   reason: Reason.optional(),
   receipt: ReceiptView.optional(),
   receiptTooLarge: TooLarge,
+  targetJobId: Uuid.optional(), // the entry that an undo takes back, also where the receipt is not there
 }).superRefine(jobRules);
 export type JobInSnapshot = z.infer<typeof JobInSnapshot>;
 
@@ -496,7 +497,9 @@ export type JobInSnapshot = z.infer<typeof JobInSnapshot>;
  * rightsVersion goes up when what this person may see or do changes. Then no value that was read before is kept. The highest stateVersion, the state and a
  * contradiction between two words about it stay. An answer about another shop is refused. When two phones send one draft, both get the one job that was accepted, so its id can be the other phone's.
  */
-export const JobAnswer = z.strictObject({ ...JobInSnapshot.shape, shopId: Uuid, rightsVersion: Int.min(1), draftId: Uuid.optional() }).superRefine(jobRules);
+export const JobAnswer = z.strictObject({ ...JobInSnapshot.shape, shopId: Uuid, rightsVersion: Int.min(1), draftId: Uuid.optional() }).superRefine(jobRules).superRefine((j, ctx) => {
+  if (j.state === 'saved' && !j.receipt && !j.receiptTooLarge) ctx.addIssue({ code: 'custom', message: 'saved needs its receipt', path: ['receipt'] });
+});
 export type JobAnswer = z.infer<typeof JobAnswer>;
 
 const JobEvent = z.strictObject({ ...wire, t: z.literal('job'), ...JobInSnapshot.shape, headRev: Count }).superRefine(jobRules);
@@ -554,7 +557,7 @@ export const ClientMessage = z.discriminatedUnion('t', [
   z.strictObject({ t: z.literal('give_keyboard'), jobId: Uuid, lease: Int.min(1) }),
   z.strictObject({ t: z.literal('press'), jobId: Uuid, lease: Int.min(1), n: Int.min(1), press: Key }), // n counts the presses of this lease, so a repeated message types once
   z.strictObject({ t: z.literal('learn'), programId: Id }),
-  z.strictObject({ t: z.literal('here') }), // every 20 s while the page is on the screen. AWS cuts a silent socket after 60 s
+  z.strictObject({ t: z.literal('here') }), // every 10 s while the page is on the screen. AWS cuts a silent socket after 60 s
 ]);
 export type ClientMessage = z.infer<typeof ClientMessage>;
 

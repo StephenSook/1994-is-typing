@@ -503,8 +503,8 @@
       }
     },
     "headRev": 8,
-    "saved": false,
-    "why": "The receipt is from after the newest book this device knows. It has to ask for the new picture first."
+    "saved": true,
+    "why": "The answer came before the news of the newer book. headRev is for the book, and it says nothing about whether an entry is Saved."
   },
   {
     "name": "the receipt of a job that was taken back",

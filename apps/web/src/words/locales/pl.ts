@@ -141,6 +141,7 @@ export default {
     windowProof: "Dowód",
     howKnow: "Skąd to wiadomo?",
     windowLimits: "Nie działa, gdy",
+    fitAsk: "Czy to zadziała w moim sklepie?",
     windowTrash: "Kosz",
     windowRecent: "Ostatnia czynność",
     windows: "Okna",

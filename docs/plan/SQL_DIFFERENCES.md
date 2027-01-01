@@ -67,6 +67,37 @@ What already fits: `request_undo` looks for a known request before it looks at t
 
 The author of a job (`made_by`, `made_by_session`), the hash of a record (`seen_hash`), the version after a delete (`put_record`, highest in `copy_records` plus 1), the accepted draft in `checks.proof` and `publish` that takes no other one, the picture under the lock of the shop, the comparison of the client's own body, completeness only for an add, 60 waiting jobs with `line_is_full`, and a machine loss that is counted before another machine takes over.
 
+## New from real runs with your driver (Jan 1)
+
+We let `crates/driver` of `lane/driver` 56cb0092 type one record into a fresh copy of each real program, on a Mac and not on AWS. "Saved" means: in the file, on the screen again after a new start, and accepted by the checker as far as it can go without the day of the server.
+
+| Program and map | Result |
+|---|---|
+| Alankar, your map | Saved |
+| Alankar, the map that our learner made by itself | Saved with the name AARON. With ZETA the record was in the file, but the program showed another address after the new start, and your driver said unsure. That was a fault of our map, and the learner now tests both ends of the list |
+| Camera 3, the map of `main` | Saved. With a CPF whose check number is wrong, your driver stopped with the program's own words, "CPF Digitado é Inválido" |
+| D H Cash Register, every map that we tried | **Not saved.** See 31 |
+
+| # | Where | What it does now | What is needed | Why it matters |
+|---|---|---|---|---|
+| 31 | `crates/driver/src/page.rs:103`, `shown()` | Takes only blanks away around a value. The cash register fills the free part of a box with the sign 0x16 while a value goes in, so the screen shows `▬▬▬▬▬▬▬▬100077`, and `typed()` in `walk.rs` says "the box 'stock' does not show what was typed" | Read the fill signs as blanks. Our learner takes signs below 32 and the signs of frames as blank (`fill_as_space` in `crates/finder`) | No record goes into the cash register. Try any one, for example stock 100077. We do not know what comes after this box |
+| 32 | `line` of a question in `map.json` | `find()` reads it as: the whole question stands on this one row. Our maps of Alankar and the cash register on `main` had a `line` on a window of several rows | Nothing on your side. We take the two lines out | Alankar ended unsure with our map and saved with yours |
+| 33 | `crates/runner/src/book.rs:93`, `read_folder()` | Every folder inside the book is `Strange` | A decision. The cash register makes a folder `FORKED` with one file when it makes its first sale | Safe today: nothing is published. But a shop that has made one sale cannot be carried by the machine |
+| 34 | The answer of the checker, `deletedPlaces` | Until now only a desk visit or an import could bring one | Nothing is refused or hidden by it. Keep it with the answer for an add or an edit from the phone too. It names a deleted record whose long text gave way to a new one | No screen of ours shows it yet |
+
+## Calls that our screens need and the migrations do not have
+
+The screens exist. Each one waits for its call and says so until then. Names are proposals, and the types are in `packages/contract` when they are there already.
+
+| Screen | What it needs |
+|---|---|
+| Owner setup (16) | Start and finish an upload, the settings of the shop, staff and their roles, publish a form |
+| The file window (11, 16) | The list of the copies with their receipts and the time when each was saved, the difference of two copies as this role may see it, a download of the newest copy. A restore takes its copy by shop and number, never from the machine |
+| Trick 2, "cut after the save" (17) | Set the cut for one entry, take it back, and a message when it happened |
+| Any screen with a guest | The role of the person who calls |
+| The closing list and the old program's bill (18) | The time zone of the shop, the list for the whole shop, the text of the bill tied to its job |
+| The lock screen (M6) | Give and take back the address of a phone for messages, and what stands in such a message |
+
 ## A proposal for better gates in the work order
 
 This is only a proposal. `TASKS.md`, `DEEM_TASKS.md` and the dates in `PLAN.md` are Deem's plan, and we changed nothing there.

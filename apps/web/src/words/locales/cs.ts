@@ -141,6 +141,7 @@ export default {
     windowProof: "Důkaz",
     howKnow: "Jak to víte?",
     windowLimits: "Nefunguje, když",
+    fitAsk: "Bude to fungovat v mém obchodě?",
     windowTrash: "Koš",
     windowRecent: "Co se právě stalo",
     windows: "Okna",
