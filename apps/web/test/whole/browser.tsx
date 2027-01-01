@@ -246,9 +246,8 @@ export function browser(by: Chance, words: Said, { lasting = true } = {}) {
       const run = (): Answer => { try { const data = ask(own, name, args); return { data: own && !Array.isArray(data) ? under(lessOf(own, world.blind)(data)) : data, error: null }; } catch (error) { return { data: null, error: error as { code: string }, status: (error as { status?: number }).status ?? 500 }; } };
       const doubts = tabs.map((each) => [each, each.doubts.get(id!)] as const);
       if (name === 'request_undo' && now.get().page?.headRev !== heads.get(args.preview_id as string)) wrongs.push(`H: a yes to a preview of an older book went out for ${id}`);
-      const pictures = () => now.get().page?.pictures ?? 0;
-      /** What was said of it up to now. Only the answer to a send is not older than the messages about it, because they come from the same send. */
-      const words = () => pictures() + (name === 'read_job' ? (now.get().page?.words.get(id!) ?? 0) + (tab.counted.get(id!) ?? 0) : 0);
+      /** What was said of it up to now. */
+      const words = () => (now.get().page?.pictures ?? 0) + (now.get().page?.words.get(id!) ?? 0) + (tab.counted.get(id!) ?? 0);
       const [before, head] = [words(), now.get().page?.headRev ?? 0];
       const give = (answer: Answer, moment = own?.moment ?? 0) => {
         stirs++;
