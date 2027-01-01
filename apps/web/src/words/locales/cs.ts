@@ -299,6 +299,7 @@ export default {
     twiceHint: "Pak tam může být dvakrát.",
     buttonTwice: "Uložit znovu",
     sentNoAnswer: "Odesláno, zatím bez odpovědi",
+    checkArrived: "Ověřujeme, zda to dorazilo",
     queue: {
       one: "Před vámi {count} záznam",
       few: "Před vámi {count} záznamy",

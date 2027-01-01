@@ -293,6 +293,7 @@ export default {
     twiceHint: "Тогава може да са два записа.",
     buttonTwice: "Запишете отново",
     sentNoAnswer: "Изпратено, още няма отговор",
+    checkArrived: "Проверяваме дали е пристигнало",
     queue: {
       one: "Преди вас има {count} запис",
       other: "Преди вас има {count} записа",

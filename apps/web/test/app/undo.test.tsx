@@ -105,3 +105,17 @@ it('a machine that starts for the preview does not end the wait for it', async (
   expect(asked[1]!.signal.aborted).toBe(true);
   await hear();
 });
+
+it('an undo that worked says Undone, in the list and when it is opened, and never Saved', async () => {
+  const { hear } = await openPage({ entries: [mine({}, { kind: 'undo', of: '5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e03', shopId: '1994', taken: true })] });
+  const receipt = { ...receiptFor(ID, {}), kind: 'undo' as const, rowsBefore: 23, rowsAfter: 22, rev: 8 } as ReceiptView;
+  await hear(table([{ ...waitingJob({ id: ID, kind: 'undo' }), state: 'saved', stateVersion: 4, queuePosition: undefined, receipt }], 8) as never);
+  const row = document.querySelector<HTMLElement>('.last button')!;
+  expect(row).toRead(/This entry was undone/);
+  await user.click(row);
+  const answer = document.querySelector<HTMLElement>('.answer-say')!;
+  expect(answer).toRead(/This entry was undone/);
+  expect(answer.textContent).not.toMatch(/Saved/);
+  // The fact stands there once.
+  expect(answer.querySelectorAll('.answer-line')).toHaveLength(0);
+});

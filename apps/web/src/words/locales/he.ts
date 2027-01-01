@@ -296,6 +296,7 @@ export default {
     twiceHint: "אז אולי יהיו שניים.",
     buttonTwice: "לשמור שוב",
     sentNoAnswer: "נשלח, עדיין אין תשובה",
+    checkArrived: "בודקים אם זה הגיע",
     queue: {
       one: "מספר הרישומים לפניך: {count}",
       two: "מספר הרישומים לפניך: {count}",

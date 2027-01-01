@@ -293,6 +293,7 @@ export default {
     twiceHint: "Dann steht es vielleicht zweimal da.",
     buttonTwice: "Nochmals speichern",
     sentNoAnswer: "Gesendet, noch keine Antwort",
+    checkArrived: "Wir prüfen, ob es angekommen ist",
     queue: {
       one: "{count} Eintrag vor Ihnen",
       other: "{count} Einträge vor Ihnen",

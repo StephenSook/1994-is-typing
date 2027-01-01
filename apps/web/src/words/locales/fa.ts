@@ -293,6 +293,7 @@ export default {
     twiceHint: "آن وقت شاید دو تا باشد.",
     buttonTwice: "ذخیرهٔ دوباره",
     sentNoAnswer: "فرستاده شد، هنوز پاسخی نیست",
+    checkArrived: "در حال بررسی رسیدن آن",
     queue: {
       one: "پیش از شما {count} ثبت در صف است",
       other: "پیش از شما {count} ثبت در صف است",

@@ -293,6 +293,7 @@ export default {
     twiceHint: "O zaman iki tane olabilir.",
     buttonTwice: "Tekrar kaydet",
     sentNoAnswer: "Gönderildi, henüz yanıt yok",
+    checkArrived: "Ulaşıp ulaşmadığına bakılıyor",
     queue: {
       one: "Önünüzde {count} kayıt var",
       other: "Önünüzde {count} kayıt var",

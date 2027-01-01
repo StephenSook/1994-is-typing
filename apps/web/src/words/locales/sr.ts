@@ -296,6 +296,7 @@ export default {
     twiceHint: "Онда их може бити два.",
     buttonTwice: "Сачувајте поново",
     sentNoAnswer: "Послато, још нема одговора",
+    checkArrived: "Проверавамо да ли је стигло",
     queue: {
       one: "Испред вас је {count} унос",
       few: "Испред вас су {count} уноса",

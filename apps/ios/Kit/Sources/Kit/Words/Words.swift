@@ -124,6 +124,8 @@ public enum Words {
   public static func changed(program: String) -> String { String(localized: "changed \(apart(program))", table: "Words", bundle: .module) }
   /// Still there after reopening
   public static var checkAgain: String { String(localized: "checkAgain", table: "Words", bundle: .module) }
+  /// Checking whether it arrived
+  public static var checkArrived: String { String(localized: "checkArrived", table: "Words", bundle: .module) }
   /// The check digit does not match. Compare each letter.
   public static var checkDigit: String { String(localized: "checkDigit", table: "Words", bundle: .module) }
   /// File matches ({found}/{total})

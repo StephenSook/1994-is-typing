@@ -305,6 +305,7 @@ export default {
     twiceHint: "عندها قد يوجد مرتين.",
     buttonTwice: "احفظه مرة أخرى",
     sentNoAnswer: "أُرسل، ولا رد بعد",
+    checkArrived: "نتحقق مما إذا كان قد وصل",
     queue: {
       zero: "عدد الإدخالات قبلك: {count}",
       one: "عدد الإدخالات قبلك: {count}",

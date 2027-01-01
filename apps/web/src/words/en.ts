@@ -292,6 +292,7 @@ export const en = {
   twiceHint: "Then there may be two.",
   buttonTwice: "Save it again",
   sentNoAnswer: "Sent, no answer yet",
+  checkArrived: "Checking whether it arrived",
   queue: {
     one: "{count} entry ahead",
     other: "{count} entries ahead",

@@ -299,6 +299,7 @@ export default {
     twiceHint: "Тогда их может быть две.",
     buttonTwice: "Сохранить ещё раз",
     sentNoAnswer: "Отправлено, ответа пока нет",
+    checkArrived: "Проверяем, дошло ли",
     queue: {
       one: "Впереди {count} запись",
       few: "Впереди {count} записи",

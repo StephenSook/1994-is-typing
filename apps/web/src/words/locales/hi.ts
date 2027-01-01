@@ -293,6 +293,7 @@ export default {
     twiceHint: "तब शायद दो हो जाएँगे।",
     buttonTwice: "फिर से सहेजें",
     sentNoAnswer: "भेजा गया, अभी जवाब नहीं आया",
+    checkArrived: "जाँच रहे हैं कि पहुँचा या नहीं",
     queue: {
       one: "आपसे पहले कतार में {count} एंट्री है",
       other: "आपसे पहले कतार में {count} एंट्रियाँ हैं",
