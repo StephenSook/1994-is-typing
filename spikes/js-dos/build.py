@@ -5,7 +5,7 @@ build.py engine <js-dos package>      copies js-dos 8.5.4's own files, unchanged
 build.py book <clean SCCV folder>     packs SCCV and its 22 invented customers into local/sccv/sccv.pack
 build.py check                        do the shipped files still belong to this source? Exit 1 if not
 """
-import gzip, hashlib, json, os, pathlib, subprocess, sys
+import gzip, hashlib, json, os, pathlib, re, subprocess, sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 LOCAL = ROOT / "apps/web/src/local"
@@ -29,16 +29,24 @@ def sha(raw):
 
 
 def source_sha():
-    """One hash over every Rust file the checker is made of, and the lock file."""
+    """One hash over every Rust file the checker is made of, every file that stands inside them, and the lock file."""
     files = [ROOT / "Cargo.lock"]
     for c in CRATES:
         files += [p for p in (ROOT / c).rglob("*") if p.suffix in (".rs", ".toml") and not {"tests", "pkg", "target"} & set(p.relative_to(ROOT / c).parts)]
-    return sha("".join(f"{sha(p.read_bytes())}  {p.relative_to(ROOT).as_posix()}\n" for p in sorted(files)).encode())
+    files = {p.resolve() for p in files} | inside(files[1:])
+    return sha("".join(f"{sha(p.read_bytes())}  {p.relative_to(ROOT.resolve()).as_posix()}\n" for p in sorted(files)).encode())
+
+
+def inside(files):
+    """Every other file that the compiler puts into the code, like the lists of files of our programs. Those of a test are not."""
+    code = {p: p.read_text().split("#[cfg(test)]")[0] for p in files}
+    return {(p.parent / name).resolve() for p in files for name in re.findall(r'include_(?:str|bytes)!\(\s*"([^"]+)"', code[p])}
 
 
 def checker():
     out = ROOT / "crates/web/pkg/practice"
-    flags = f"--remap-path-prefix={ROOT}=. --remap-path-prefix={os.path.expanduser('~')}=home"
+    # Every visitor of the practice copy downloads this one, so it is built small and without the names of its functions. The check takes milliseconds either way.
+    flags = f"--remap-path-prefix={ROOT}=. --remap-path-prefix={os.path.expanduser('~')}=home -Copt-level=z -Cstrip=symbols"
     subprocess.run(["rustup", "run", "stable", "wasm-pack", "build", "crates/web", "--release", "--target", "web", "--out-dir", "pkg/practice", "--no-opt", "--", "--locked"],
                    cwd=ROOT, check=True, env={**os.environ, "CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUSTFLAGS": flags})
     raw = (out / "web_bg.wasm").read_bytes()
@@ -91,4 +99,5 @@ def check():
     sys.exit(bool(bad))
 
 
-{"checker": checker, "engine": engine, "book": book, "check": check}[sys.argv[1]](*sys.argv[2:])
+if __name__ == "__main__":
+    {"checker": checker, "engine": engine, "book": book, "check": check}[sys.argv[1]](*sys.argv[2:])

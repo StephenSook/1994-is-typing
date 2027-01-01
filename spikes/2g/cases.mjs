@@ -27,6 +27,7 @@ function typed(sample, kind, name) {
   const draft = recorded('shapes/receipt-draft-' + kind);
   const add = kind === 'add';
   const key = add ? '24' : '23';
+  map.programId = 'sample';
   map.file = file;
   map.keyColumn = 'ID';
   map.boxes = [{ ...map.boxes[0], column: 'NAME', maxBytes: 6 }];
@@ -34,7 +35,8 @@ function typed(sample, kind, name) {
   const fields = [{...recorded('shapes/field'), key:'name', box:map.boxes[0], hiddenFor:[]}];
   job.values = {name};
   if (add) {
-    next[file][4]++;
+    // A program writes the day of its computer beside the number of rows.
+    next[file].splice(1, 4, 126, 12, 31, next[file][4] + 1);
     next[file].splice(-1, 0, ...letters('  24' + name.padEnd(16)));
   } else {
     job.editsRow = {key, rowVersion:2, seenHash:hash({name:'sample'})};
@@ -43,7 +45,8 @@ function typed(sample, kind, name) {
   Object.assign(draft, {file, kind, jobId:job.id, parentRev:7, otherFilesChanged:[], changedRowKey:key,
     fileRowKey:key, screenRowKey:key, rowsBefore:3, rowsAfter:add ? 4 : 3, asked:{name},
     screenReadback:{name}, found:{name}, askedBytes:{name:hex(name)}, foundBytes:{name:hex(name)}});
-  return {job, map, fields, draft, parent, next, parentSha:hash(parent), parentRev:7, rowVersion:2};
+  return {job, map, fields, draft, parent, next, parentSha:hash(parent), parentRev:7, rowVersion:2,
+    machineDays:{start:'20261231', end:'20261231'}, list:structuredClone(sample.list)};
 }
 
 function bulk(sample, kind) {
@@ -67,6 +70,23 @@ function bulk(sample, kind) {
   return c;
 }
 
+// An add that is taken out again. The book of that add is the head, and the new copy is the book before it.
+function undo(sample) {
+  const c = typed(sample, 'add', 'AL');
+  const added = {...c.draft, sha:hash(c.next)};
+  const {id, deviceId, shopId, place, placeVersion} = c.job;
+  c.target = c.next;
+  c.next = c.parent;
+  c.next[file].splice(1, 3, 126, 12, 31);
+  c.parent = structuredClone(c.target);
+  c.parentSha = hash(c.parent);
+  c.parentRev = c.targetRev = 8;
+  c.job = {...recorded('requests/undo'), deviceId, shopId, place, placeVersion, targetJobId:id, expectedHead:8};
+  c.undoes = {receipt:added, rowVersion:2};
+  c.draft = {kind:'undo', jobId:c.job.id, place, parentRev:8, ms:1, otherFilesChanged:[], goneRowKey:'24', laterJobsSame:true};
+  return c;
+}
+
 export function cases(sample) {
   const list = [];
   function push(label, c, code) {
@@ -74,11 +94,11 @@ export function cases(sample) {
     list.push({label, c, code});
   }
   function test(label, code, change, kind='add') {
-    const c = ['add','edit'].includes(kind) ? typed(sample,kind,'AL') : bulk(sample,kind);
+    const c = kind === 'undo' ? undo(sample) : ['add','edit'].includes(kind) ? typed(sample,kind,'AL') : bulk(sample,kind);
     change(c, c.next[file]);
     push(label,c,code);
   }
-  for (const kind of ['add','edit','desk','import','restore']) test(kind,null,()=>{},kind);
+  for (const kind of ['add','edit','desk','import','restore','undo']) test(kind,null,()=>{},kind);
   test('wrong customer','found',(_,b)=>b[174]=88);
   test('double add','rows',(_,b)=>{b[4]++; b.splice(-1,0,...letters('  25BO'.padEnd(20)));});
   test('duplicate key','key',(_,b)=>b[173]=51);
@@ -171,6 +191,12 @@ export function cases(sample) {
     c.draft.fileRowKey = c.draft.screenRowKey = c.draft.changedRowKey = '1';
     c.map.file = c.draft.file = 'SAMPLE.DAT';
   },'edit');
+  // The list of files says which columns this program gives its table.
+  function columns(c,old,now) {
+    const table = c.list.find(f=>f.file===file);
+    if (!table.columns.includes(old)) throw Error('no column '+old);
+    table.columns = table.columns.replace(old,now);
+  }
   // Rewrite the sample's six-byte text field in both files. The old
   // rows keep the same bytes across the add, including their memo pointers.
   function formatted(c,kind,approved,stored) {
@@ -190,6 +216,7 @@ export function cases(sample) {
       }
     }
     c.parentSha = hash(c.parent);
+    columns(c,'NAME C6',date ? 'NAME D8' : 'NAME N8.2');
     c.job.values.name = c.draft.asked.name = c.draft.found.name = c.draft.screenReadback.name = approved;
     c.draft.askedBytes.name = c.draft.foundBytes.name = hex(stored);
   }
@@ -208,5 +235,38 @@ export function cases(sample) {
     c.draft.screenReadback.name='**';
     c.draft.askedBytes.name='ff';
   });
+  test('undo of a changed record','conflict',c=>c.undoes.rowVersion++,'undo');
+  test('undo without the add','undo',c=>delete c.undoes,'undo');
+  // The head of the file gets the day of the old computer.
+  const day = (c,start,end) => { c.next[file].splice(1,3,126,12,31); c.machineDays = {start,end}; };
+  test('day of the computer',null,c=>day(c,'20261230','20261231'));
+  test('another day','day',c=>day(c,'20270101','20270102'));
+  test('a day that nobody knows','day',c=>{ day(c); delete c.machineDays; });
+  // The memo column becomes a number that the program counts up by itself.
+  const counts = (c,to) => {
+    for (const data of [c.parent[file],c.next[file]]) data[107] = 78;
+    c.next[file].splice(160,10,...letters(String(to).padStart(10)));
+    c.parent[file].splice(160,10,...letters('1'.padStart(10)));
+    c.parentSha = hash(c.parent);
+    columns(c,'NOTE M10','NOTE N10');
+    // Then no table has its texts in the memo file, and the list may not say so.
+    const memo = c.list.findIndex(f=>f.file==='SAMPLE.DBT');
+    c.list[memo] = {file:'SAMPLE.DBT',role:'kept',why:'nobody reads it'};
+    c.map.sideChanges.push({file,kind:'counter',column:'NOTE',note:'count'});
+  };
+  // No real save shows an edit that moves a counter, not even by one.
+  test('counter goes one step','counter',c=>counts(c,2),'edit');
+  test('counter jumps','counter',c=>counts(c,3),'edit');
+  // The list of files is where the checker starts.
+  test('no list of files','map',c=>delete c.list);
+  test('a file that is gone','file',c=>{ delete c.next['SAMPLE.IDX']; c.draft.otherFilesChanged=['SAMPLE.IDX']; });
+  test('a file that nobody listed','file',c=>{ c.next['NEW.IDX']=[1]; c.draft.otherFilesChanged=['NEW.IDX']; });
+  test('an index with a rule that nobody can read','index',c=>{
+    Object.assign(c.list.find(f=>f.file==='SAMPLE.IDX'),{role:'index',of:file,why:undefined});
+  });
+  test('the desk changes a file that nobody reads',null,c=>{
+    c.next['COUNT.DAT'][0]++;
+    c.draft.otherFilesChanged=['COUNT.DAT'];
+  },'desk');
   return list;
 }

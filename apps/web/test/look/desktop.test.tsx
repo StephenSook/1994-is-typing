@@ -13,6 +13,7 @@ import { IDLE_MS } from '../../src/look/desktop/idle';
 import { THEMES } from '../../src/look/desktop/themes';
 import { keepIn, programZoom, reduce, tidy, WINDOW_IDS, WINDOWS } from '../../src/look/desktop/windows';
 import { loadWords } from '../../src/words';
+import { ripe } from '../app/ripe';
 
 const { t } = await loadWords('en');
 const phoneCss = readFileSync(join(import.meta.dirname, '../../src/phone/view/phone.css'), 'utf8');
@@ -282,7 +283,7 @@ it('the power is cut only after a question, and Esc leaves it on', async () => {
   expect(screen.queryByRole('alertdialog')).toBeNull();
   await ask();
   expect(line.cut).not.toHaveBeenCalled();
-  await user.click(screen.getByRole('button', { name: 'Cut it' }));
+  await user.click(await ripe('Cut it'));
   expect(line.cut).toHaveBeenCalledTimes(1);
 });
 

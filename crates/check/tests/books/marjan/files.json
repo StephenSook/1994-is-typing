@@ -1,0 +1,14 @@
+[
+  {"file": "ARCNR.NTX", "role": "index", "of": "ARCNRS.DBF", "tags": [{"rule": "arcnr", "head": "6e0e05cb7acd0961763f169a8fa68968a3051d33aeefdc916fc753dd605db060"}]},
+  {"file": "ARCNRS.DBF", "role": "table", "columns": "ARCNR N2, ARCNAME C20"},
+  {"file": "CATEGORY.DBF", "role": "table", "columns": "CATNR N2, CATEGORY C20"},
+  {"file": "CATEGORY.NTX", "role": "index", "of": "CATEGORY.DBF", "tags": [{"rule": "catnr", "head": "d1d416a07c369d77882952565c161cff682927d5b78e8119dfd00fd9c2c638ac"}]},
+  {"file": "DISKNR.NTX", "role": "index", "of": "DISKNRS.DBF", "tags": [{"rule": "disknr", "head": "6fd8711263c69a9f66a3245404de0311639f9cb5bb51717d2eb4e69b2d3d6fcc"}]},
+  {"file": "DISKNRS.DBF", "role": "table", "columns": "DISKNR C5, TYPENR N2, VLAG L1"},
+  {"file": "PROGCAT.NTX", "role": "index", "of": "PROGRAMS.DBF", "tags": [{"rule": "STR(catnr)+UPPER(name)", "head": "3ebd05ed82541f3315a3d24365de7f81aa4433f670246bf1628a9efeb0426df4"}]},
+  {"file": "PROGDISK.NTX", "role": "index", "of": "PROGRAMS.DBF", "tags": [{"rule": "disknr+STR(catnr)+UPPER(name)", "head": "4f2f6c369c170f5a70ed575cd6e7c8def609ce195aab921a88e1c070517e4256"}]},
+  {"file": "PROGNAME.NTX", "role": "index", "of": "PROGRAMS.DBF", "tags": [{"rule": "UPPER(name)+disknr", "head": "00771d3c84a317dd8b984c4664b0ef77f7972912e6da7ad3032df328ab60b526"}]},
+  {"file": "PROGRAMS.DBF", "role": "table", "columns": "NAME C30, DISKNR C5, MERK L1, DISKS N2, ARCNR N2, CATNR N2"},
+  {"file": "TYPENR.NTX", "role": "index", "of": "TYPENRS.DBF", "tags": [{"rule": "typenr", "head": "dabfb9184e1f55e8a8bdc475651a3eaeedfacfd16312a26dc930622a066f8292"}]},
+  {"file": "TYPENRS.DBF", "role": "table", "columns": "TYPENR N2, MEDIA C5, CAPACITY C5"}
+]

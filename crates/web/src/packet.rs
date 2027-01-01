@@ -1,5 +1,5 @@
-use check::{Files, Input};
-use contract::{BookSource, BookTable, SideChanges};
+use check::{BookFile, Files, Input};
+use contract::{BookSource, BookTable, FormMap, SideChanges};
 use serde::Deserialize;
 
 type Directory = Vec<(String, u32)>;
@@ -15,6 +15,10 @@ struct Metadata {
     input: Option<Input>,
     #[serde(default)]
     allowed: SideChanges,
+    map: Option<FormMap>,
+    /// Which files a learned program has. Our own programs have a list inside the checker.
+    #[serde(default)]
+    book_files: Vec<BookFile>,
 }
 
 pub struct Packet {
@@ -23,6 +27,8 @@ pub struct Packet {
     pub target: Option<Files>,
     pub input: Option<Input>,
     pub allowed: SideChanges,
+    pub map: Option<FormMap>,
+    pub book_files: Vec<BookFile>,
 }
 
 impl Packet {
@@ -46,6 +52,6 @@ impl Packet {
         if !bytes.is_empty() {
             return Err("extra bytes".into());
         }
-        Ok(Self { parent, new, target, input: m.input, allowed: m.allowed })
+        Ok(Self { parent, new, target, input: m.input, allowed: m.allowed, map: m.map, book_files: m.book_files })
     }
 }

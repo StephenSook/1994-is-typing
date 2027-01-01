@@ -1,0 +1,69 @@
+{
+  "from": "the clean book",
+  "set": [
+    [
+      "KEYSHOP.POS",
+      0,
+      "fe02"
+    ],
+    [
+      "KEYSHOP.POS",
+      627,
+      "fe02"
+    ]
+  ],
+  "did": [
+    "start the program, Enter three times, until its list of jobs stands",
+    "the files are read here",
+    "then 1, Enter, only to see the number of the next sale",
+    "the computer is switched off"
+  ],
+  "saw": [
+    "PURCHASE #0768 Total: 0.00"
+  ],
+  "counter": {
+    "before": [
+      "fe020000",
+      "fe020000"
+    ],
+    "after": [
+      "ff020000",
+      "ff020000"
+    ]
+  },
+  "parent": "a95fcacbb243545d2a55782dfc7a11242d7c4c7e25ea850eda7e00d1b4c0daeb",
+  "sha": "c822f703fea25515ad0d260b2ce45e02a945ef5c775ba9169555f56155cf0189",
+  "sizes": {},
+  "changes": {
+    "KEYSHOP.POS": [
+      [
+        0,
+        "ff"
+      ],
+      [
+        627,
+        "ff"
+      ]
+    ],
+    "POLE.DAT": [
+      [
+        0,
+        "57454c434f4d4520544f2020202020202020202020202020202020202053414d504c452053484f50"
+      ],
+      [
+        58,
+        "24"
+      ]
+    ],
+    "WLSDFKJN.DRY": [
+      [
+        83,
+        "373637"
+      ],
+      [
+        117,
+        "343a33"
+      ]
+    ]
+  }
+}

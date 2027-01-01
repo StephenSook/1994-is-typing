@@ -35,38 +35,43 @@ jobs:
       - run: pnpm types
       - run: pnpm lint
       - run: pnpm test
-      - run: pnpm exec vitest run programs/_tools/contract.test.ts
+      - run: pnpm exec vitest run programs/_tools/contract.test.ts bench/twin
   # The real page in real browsers, in parts side by side, so that each one stays under three minutes.
+  # The box has the browsers and their libraries in it: twice Ubuntu's package server was so slow that the eight minutes were over before a test ran.
+  # Its version is the one of @playwright/test in tests/e2e/package.json. With another one no browser starts.
   e2e:
     runs-on: ubuntu-24.04
+    container:
+      image: mcr.microsoft.com/playwright:v1.66.1-noble@sha256:6e51ecafc37cbc4a35e851b5610767561f89e7f0de7d2e91032b74a24f854199
+      options: --user 1001 --ipc=host
     timeout-minutes: 8
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { part: page 1 of 4, browsers: chromium, run: pnpm --filter e2e run e2e --project=e2e --shard=1/4 }
-          - { part: page 2 of 4, browsers: chromium, run: pnpm --filter e2e run e2e --project=e2e --shard=2/4 }
-          - { part: page 3 of 4, browsers: chromium, run: pnpm --filter e2e run e2e --project=e2e --shard=3/4 }
-          - { part: page 4 of 4, browsers: chromium, run: pnpm --filter e2e run e2e --project=e2e --shard=4/4 }
-          - { part: slow computer, browsers: chromium, run: pnpm --filter e2e run e2e --project=alone --workers=1 }
-          - { part: other browsers, browsers: firefox webkit, run: pnpm --filter e2e run e2e --project=firefox --project=firefox-no-graphics --project=webkit }
-          - { part: learner in chromium, browsers: chromium, run: pnpm --filter e2e run e2e --project=learn-chromium --workers=1 }
-          - { part: learner in firefox, browsers: firefox, run: pnpm --filter e2e run e2e --project=learn-firefox --workers=1 }
-          - { part: learner in webkit, browsers: webkit, run: pnpm --filter e2e run e2e --project=learn-webkit --workers=1 }
-          - { part: practice copy in chromium, browsers: chromium, run: ENGINES=chromium node apps/web/test/local/browser.mjs }
-          - { part: practice copy in firefox, browsers: firefox, run: ENGINES=firefox node apps/web/test/local/browser.mjs }
-          - { part: practice copy in webkit, browsers: webkit, run: ENGINES=webkit node apps/web/test/local/browser.mjs }
+          - { part: page 1 of 4, run: pnpm --filter e2e run e2e --project=e2e --shard=1/4 }
+          - { part: page 2 of 4, run: pnpm --filter e2e run e2e --project=e2e --shard=2/4 }
+          - { part: page 3 of 4, run: pnpm --filter e2e run e2e --project=e2e --shard=3/4 }
+          - { part: page 4 of 4, run: pnpm --filter e2e run e2e --project=e2e --shard=4/4 }
+          - { part: slow computer, run: pnpm --filter e2e run e2e --project=alone --workers=1 }
+          - { part: other browsers, run: pnpm --filter e2e run e2e --project=firefox --project=firefox-no-graphics --project=webkit }
+          - { part: learner in chromium, run: pnpm --filter e2e run e2e --project=learn-chromium --workers=1 }
+          - { part: learner in firefox, run: pnpm --filter e2e run e2e --project=learn-firefox --workers=1 }
+          - { part: learner in webkit, run: pnpm --filter e2e run e2e --project=learn-webkit --workers=1 }
+          - { part: practice copy in chromium, run: ENGINES=chromium node apps/web/test/local/browser.mjs }
+          - { part: practice copy in firefox, run: ENGINES=firefox node apps/web/test/local/browser.mjs }
+          - { part: practice copy in webkit, run: ENGINES=webkit node apps/web/test/local/browser.mjs }
     name: e2e (${{ matrix.part }})
-    env: { PLAYWRIGHT_PACKAGE: "${{ github.workspace }}/tests/e2e/node_modules/@playwright/test" }
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
       - uses: actions/setup-node@v7
         with: { node-version: 24, cache: pnpm }
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter e2e exec playwright install --with-deps ${{ matrix.browsers }}
       - if: ${{ !startsWith(matrix.part, 'practice') }}
         run: pnpm --filter e2e run page
+      # Inside the box the folder has another path than outside, and only the shell knows the right one.
+      - run: echo "PLAYWRIGHT_PACKAGE=$GITHUB_WORKSPACE/tests/e2e/node_modules/@playwright/test" >> "$GITHUB_ENV"
       - run: ${{ matrix.run }}
   rust:
     runs-on: ubuntu-24.04
@@ -77,6 +82,10 @@ jobs:
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo test --workspace --locked
+      - name: A second reader, written without seeing ours, reads the same books
+        run: |
+          python3 -B -m unittest discover -s tests/second-reader
+          python3 -B tests/second-reader/compare.py
   wasm:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
