@@ -7,7 +7,7 @@ import type { Computers } from '../../src/local/computer';
 import { KeepError, openKeep, type Keep } from '../../src/local/keep';
 import { runPractice, type Practice } from '../../src/local/practice';
 import { openSession } from '../../src/session';
-import { book, edited, oldComputers, program, realChecker } from '../local/book';
+import { book, edited, oldComputers, program, realChecker, typed } from '../local/book';
 
 const few = (ms: number) => new Promise((done) => { setTimeout(done, ms); });
 let n = 0;
@@ -90,5 +90,22 @@ it.each([['the storage is closed', true], ['the book takes it', false]])('"Try a
   await vi.waitFor(() => expect(now.get().failed.get(id!)).toBe('unknown'));
   await ask!(id!);
   expect(now.get().failed.has(id!)).toBe(shut);
+  close();
+});
+
+it('an entry that the book never took, and a person types it by hand: "Keep it" looks for what this phone still has', async () => {
+  let left = 1; let puts = 0;
+  const byHand = (f: Parameters<typeof typed>[0]) => (left-- > 0 ? typed(f, '23', { NOMCLI: 'SAMPLE, ANA', CEPCLI: '13010000', UFCLI: 'SP', CONSOR: 'N' }) : f);
+  const { line, ids, now, practice } = await start({
+    pcs: oldComputers(await realChecker(), undefined, { before: byHand }), waiting: ['SAMPLE, ANA', 'SAMPLE, BEA'], onError: () => undefined,
+    change: (k) => ({ ...k, put: async (e) => { if (puts++ === 0) throw new KeepError('closed'); return k.put(e); } }),
+  });
+  const { ask, choose, close } = await line;
+  await vi.waitFor(() => expect(practice().question()).toBeDefined(), { timeout: 4000 });
+  await choose!('found', practice().question()!.number);
+  await vi.waitFor(() => expect(now.get().stored).toEqual(new Set([ids[1]])), { timeout: 4000 });
+  await ask!(ids[0]!);
+  await few(300);
+  expect(practice().records().filter((r) => r.values.name === 'SAMPLE, ANA')).toHaveLength(1);
   close();
 });
