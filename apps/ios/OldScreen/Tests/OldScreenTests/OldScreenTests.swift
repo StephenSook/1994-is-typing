@@ -74,6 +74,24 @@ private struct Script: Decodable {
     }
   }
 
+  @Test func the_preview_finds_the_screen_again_after_a_move() async throws {
+    let eye = try script.reader()
+    let picture = try script.picture("00.grey")
+    let (width, height) = (picture.width, picture.height)
+    let page = try #require(CGContext(
+      data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: 0))
+    page.setFillColor(gray: 7 / 255, alpha: 1)
+    page.fill(CGRect(x: 0, y: 0, width: width, height: height))
+    page.draw(picture, in: CGRect(x: 8, y: 0, width: width, height: height))
+    let moved = try #require(page.makeImage())
+    for shown in [picture, moved, picture] {
+      var letters = 0
+      for _ in 0..<4 { letters = try await eye.read(shown)?.cells.compactMap { $0 }.count ?? 0 }
+      #expect(letters == 2000)
+      try await eye.startAgain()
+    }
+  }
+
   @Test func glare_gives_the_cells_and_no_key() async throws {
     let (eye, session) = (try script.reader(), try script.session(script.job))
     let picture = try script.picture("glare.grey")

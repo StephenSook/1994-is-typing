@@ -269,6 +269,22 @@ fn regression_blank_letter() {
     assert_eq!(ScreenReader::new(table.name(), &table.sha_hex(), 25, setup, inks()).err(), Some(CoreError::BadLetters));
 }
 
+/// A person aims the phone first. Until the first key the reader finds the screen again after a move.
+#[test]
+fn a_move_before_the_first_key_is_forgiven() {
+    let (eye, session, old) = (reader(program::table()), sccv(), Program::new());
+    let (bytes, attrs) = old.page();
+    let p = Page { name: String::new(), rows: Rows::R25, table: program::table(), bytes, attrs };
+    let shots = [8, 0].map(|shift| Camera { shift, ..Default::default() }.shoot(&p));
+    let mut answers = Vec::new();
+    for taken in 1..=9 {
+        answers.push(session.see(eye.look(grey(&shots[usize::from(taken > 1)]), taken).unwrap()).unwrap());
+    }
+    // One doubt for the move, three equal pictures, then five quiet looks.
+    assert_eq!(answers[..8], [vec![Action::Wait, Action::Unsure], vec![Action::Wait; 6]].concat());
+    assert!(matches!(answers[8], Action::Send { .. }), "{answers:?}");
+}
+
 /// Bytes 0 and 255 are empty cells on a DOS screen, like the space. Their picture has no dots.
 #[test]
 fn a_chart_may_hold_every_empty_byte() {

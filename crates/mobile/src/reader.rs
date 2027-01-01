@@ -55,6 +55,8 @@ pub enum Letters {
 pub struct Eye {
     reader: Reader,
     last_taken: Option<u64>,
+    /// From the first `forget` on, so at the latest after the first key, the camera may not move any more.
+    fixed: bool,
     pub table: Table,
 }
 
@@ -67,7 +69,7 @@ impl Eye {
             Letters::Spleen(bytes) => Font::spleen(table, bytes)?,
             Letters::Chart { photo, bytes, ink } => Font::learn(table, rows, photo, bytes, *ink)?,
         };
-        Ok(Self { reader: Reader::new(rows, font, inks)?, last_taken: None, table })
+        Ok(Self { reader: Reader::new(rows, font, inks)?, last_taken: None, fixed: false, table })
     }
 
     /// `taken` only has to grow from picture to picture.
@@ -76,10 +78,12 @@ impl Eye {
             return Err(BadPicture::Old);
         }
         self.last_taken = Some(taken);
-        Ok(self.reader.read_fixed(photo))
+        // Before that a person still aims the phone. A move is told once, and then the reader finds the screen again.
+        Ok(if self.fixed { self.reader.read_fixed(photo) } else { self.reader.read(photo) })
     }
 
     pub fn forget(&mut self) {
+        self.fixed = true;
         self.reader.restart_count();
     }
 }

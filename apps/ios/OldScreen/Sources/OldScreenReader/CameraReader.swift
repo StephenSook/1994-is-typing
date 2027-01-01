@@ -23,11 +23,9 @@ public actor CameraReader: Kit.ScreenReader {
     try eye.look(picture: Self.grey(picture), taken: captureID)
   }
 
-  /// After every key or pause. A new camera position needs a new reader.
-  public func startAgain() throws {
-    try eye.startAgain()
-    try preview.startAgain()
-  }
+  /// After every key or pause. From the first call on the camera must stay where it is. If it moves, the session stops.
+  /// The preview types nothing, so it goes on finding the screen after a move.
+  public func startAgain() throws { try eye.startAgain() }
 
   /// nil: no old screen in the picture. Empty cells: a screen, but not sure yet.
   public func read(_ picture: CGImage) throws -> ScreenReading? {
