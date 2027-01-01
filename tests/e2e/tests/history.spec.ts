@@ -82,6 +82,27 @@ test('the keyboard stays in the history while an undo is open', async ({ page, s
   await expect(group.getByRole('button', { name: 'Undo', exact: true })).toBeFocused();
 });
 
+test('the long wait for an undo can be left at once, and the late answer shows nothing', async ({ page, shop }) => {
+  await shop.afterExample();
+  await shop.sitDown();
+  let answer = () => undefined as void;
+  const late = new Promise<void>((done) => { answer = done; });
+  await page.route(/preview_undo/, async (route) => { await late; await route.continue().catch(() => undefined); });
+  const all = await history(page);
+  await all.getByRole('button', { name: 'Undo this entry' }).click();
+  await expect(all).toContainText('Looking what would go');
+  const no = all.getByRole('button', { name: 'Keep it' });
+  await expect(no).toBeInViewport({ ratio: 1 });
+  await clean(page, 'the wait for an undo');
+  await no.click();
+  await expect(all.getByRole('button', { name: 'Undo this entry' })).toBeFocused();
+  const came = page.waitForResponse(/preview_undo/);
+  answer();
+  await came;
+  await expect(all).not.toContainText('Looking what would go');
+  await expect(all.getByRole('group', { name: 'Undo this entry?' })).toHaveCount(0);
+});
+
 test('a copy goes back after one question', async ({ page, shop }) => {
   await twoCopies(shop);
   await shop.sitDown();

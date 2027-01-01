@@ -33,7 +33,7 @@ export function UndoEntry({ state, target, say }: { state: DeskState; target: st
   const why = undo.at === 'over' ? say(undo.why) : undo.at === 'none' ? say('noAnswer') : undo.at === 'sent' ? (!wish ? say('refused') : !wish.taken ? say('noClear') : '') : '';
   const waits = undo.at === 'asking' || (undo.at === 'sent' && !why && !settled(job));
   return (
-    <div className="hist-undo">
+    <div className="hist-undo" data-asking={undo.at === 'asking' || undefined}>
       <p role="status">{undo.at === 'asking' ? say('looking') : why}</p>
       <button type="button" ref={button} aria-disabled={waits} onClick={() => { if (!waits) void ask(); }}>{why ? say('again') : say('undoThis')}</button>
       {undo.at === 'asking' && <button type="button" onClick={() => { rest(); button.current?.focus(); }}>{t('buttonKeep')}</button>}
