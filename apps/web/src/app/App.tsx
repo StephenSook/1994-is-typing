@@ -14,7 +14,7 @@ import { inWords } from './programs';
 import { customer, sccv } from './programs/sccv';
 import { useLine, type Connect, type Practise } from './useLine';
 import { usePhone } from './usePhone';
-import { useSample } from './useSample';
+import { useLater } from '../phone/view/useLater';
 import '../look/desktop/themes.css';
 import './app.css';
 
@@ -54,9 +54,7 @@ export function App({ session, store, connect, practise, words, onWords, forgott
   const forget = () => { leave(); return onForget(); };
   const unsent = unsentWords(session.unsent(), t);
   const phone = usePhone({ store, now, session: own, line, practise: start, form, program: sccv, words, forgotten, forget, unsent });
-  // In the practice copy the person's own words go first: they asked for it, and one entry takes a while.
-  useSample({ now, store, session: own, line, form: learned, fields: phone.fields, fixed: sccv.fixed, reader: phone.reader, busy: inBrowser && (!!phone.entry || !isEmpty(phone.draft)) });
-
+  const later = useLater(phone.moves);
   useEffect(() => words.apply(), [words]);
   const speak = useCallback((lang: Language) => void chooseLanguage(lang).then(onWords), [onWords]);
   const pickTheme = (to: ThemeKey) => { session.keepSetting('theme', to); setTheme(to); };
@@ -64,6 +62,9 @@ export function App({ session, store, connect, practise, words, onWords, forgott
 
   return (
     <WordsContext value={words}>
+      {/* The automatic example already waits for the rest of the phone. */}
+      {later && <later.Sample now={now} store={store} session={own} line={line} form={learned} fields={phone.fields}
+        fixed={sccv.fixed} reader={phone.reader} busy={inBrowser && (!!phone.entry || !isEmpty(phone.draft))} />}
       <div className="desk" data-layout={layout} data-slab={layout === 'flat' ? slabOf(width, height) : undefined} data-from-room={sitting || undefined} data-night={night || undefined} data-colours={theme} ref={root}>
         <Guard instead={<Bones layout={layout} now={now} />}>
           <Suspense fallback={<Bones layout={layout} now={now} />}>
@@ -74,7 +75,7 @@ export function App({ session, store, connect, practise, words, onWords, forgott
             />
           </Suspense>
         </Guard>
-        <main className="phone-slot on-picture"><PhoneView phone={phone} onLanguage={speak} /></main>
+        <main className="phone-slot on-picture"><PhoneView later={later} phone={phone} onLanguage={speak} /></main>
       </div>
       {layout === 'phone' && !roomFor(width, height) && <div ref={setUnder} />}
     </WordsContext>

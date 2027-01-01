@@ -107,7 +107,7 @@ for (const keys of [false, true]) test('3 no repeat reveal after ' + (keys ? 'ol
   if (keys) await expect(page.locator('.old-keys input')).toBeFocused();
 });
 
-for (const [width, height, scale] of [[768,720,100],[844,390,100],[390,844,100],[320,480,200]] as const) test('4 the result reaches the screen while later is held at ' + width, async ({ page, shop }) => {
+for (const [width, height, scale] of [[768,720,100],[844,390,100],[390,844,100],[320,480,200],[320,480,100]] as const) test('4 the result reaches the screen while later is held at ' + width + ' scale ' + scale, async ({ page, shop }) => {
   await page.setViewportSize({ width, height });
   await page.addInitScript(() => Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true }));
   let held = false;
@@ -118,7 +118,14 @@ for (const [width, height, scale] of [[768,720,100],[844,390,100],[390,844,100],
   await expect.poll(() => held).toBe(true);
   await page.locator('.bar-sound').waitFor();
   await page.evaluate(size => { document.documentElement.style.fontSize = size + '%'; }, scale);
-  await shop.person('Silva');
+  const long = width === 320 && scale === 100;
+  const groups = (n: number) => Array(n).fill('WWWWW').join(' ');
+  await shop.person(long ? groups(6) : 'Silva');
+  if (long) {
+    await page.locator('.ph-more').click();
+    for (const [name, count] of [['address',7],['city',3]] as const)
+      await page.locator('[name=' + name + ']').fill(groups(count));
+  }
   await page.evaluate(() => { Reflect.deleteProperty(document, 'visibilityState'); document.dispatchEvent(new Event('visibilitychange')); });
   await shop.save.evaluate(el => el.addEventListener('click', () => scrollTo(0, 0), { once: true }));
   await shop.save.click();
@@ -131,18 +138,22 @@ for (const [width, height, scale] of [[768,720,100],[844,390,100],[390,844,100],
     return { key: el.closest('.answer')?.getAttribute('data-key') ?? null, top: r.top, bottom: r.bottom,
       hit: el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)) };
   });
+  const sizes = () => page.locator('.ph-rows .row-value').evaluateAll(values =>
+    values.map(value => [value.clientWidth, value.clientHeight]));
+  const rows = await sizes();
   const result = await measure();
   console.warn('MEASURE 4', width, JSON.stringify(result));
   expect(result).toMatchObject({ key: 'saved', hit: true });
   expect(result.top >= 0 && result.bottom <= height).toBe(true);
   expect(await page.locator('.checks-open').count()).toBe(0);
-  expect.soft(await page.locator('.ph-rows .row').count()).toBe(3);
+  expect.soft(await page.locator('.ph-rows .row').count()).toBe(long ? 5 : 3);
   release();
   await page.locator('.checks-open').waitFor();
   await settle(page);
   const loaded = await measure();
   console.warn('RELEASE', width, result.top, loaded.top);
   expect(loaded).toEqual(result);
+  if (long) expect(await sizes()).toEqual(rows);
 });
 
 test('the small viewport cannot put Save over State', async ({ page, shop }) => {
@@ -167,8 +178,8 @@ test('a focused Save button is never followed', async ({ page, shop }) => {
   expect(await page.evaluate(() => scrollY)).toBe(0);
 });
 
-for (const action of ['touch', 'scroll', 'type']) test('a pending save respects ' + action, async ({ page, shop }) => {
-  await page.setViewportSize({ width: 844, height: 390 });
+for (const action of ['touch', 'scroll', 'type', 'scrollbar', 'inner']) test('a pending save respects ' + action, async ({ page, shop }) => {
+  if (action !== 'inner') await page.setViewportSize({ width: 844, height: 390 });
   await shop.afterExample();
   await shop.set({ hold: true });
   await shop.person('Silva');
@@ -179,11 +190,17 @@ for (const action of ['touch', 'scroll', 'type']) test('a pending save respects 
   if (action === 'type') await page.keyboard.press('x');
   if (action === 'scroll') await page.mouse.wheel(0, 42);
   await settle(page);
-  const before = await page.evaluate(() => scrollY);
+  const position = () => page.evaluate(() => [scrollY, document.querySelector('.ph')!.scrollTop]);
+  if (action === 'scrollbar' || action === 'inner') {
+    await page.evaluate(inner => (inner ? document.querySelector('.ph')! : window).scrollTo(0, 25), action === 'inner');
+    await settle(page);
+    expect((await position())[action === 'inner' ? 1 : 0]).toBe(25);
+  }
+  const before = await position();
   await shop.set({ hold: false });
   await page.locator('.answer[data-key=saved]').waitFor();
   await settle(page);
-  expect(await page.evaluate(() => scrollY)).toBe(before);
+  expect(await position()).toEqual(before);
 });
 
 test('a repeated result after reconnect is not another reveal', async ({ page, shop }) => {
@@ -210,4 +227,41 @@ test('a repeated result after reconnect is not another reveal', async ({ page, s
     await page.locator('.answer[data-key=' + state + ']').waitFor();
   }
   expect(await page.locator('body').getAttribute('data-reveals')).toBe('saved unsure ');
+});
+
+test('typing P in State leaves the layout alone', async ({ page, shop }) => {
+  await shop.afterExample();
+  const field = shop.field('State');
+  await field.focus();
+  await settle(page);
+  const measure = () => field.evaluate(el => {
+    const form = el.closest('form')!;
+    return [getComputedStyle(form).overflowY, form.clientHeight, el.getBoundingClientRect().top];
+  });
+  const before = await measure();
+  await field.press('P');
+  await settle(page);
+  await expect(page.locator('.ph-note')).not.toBeEmpty();
+  expect(await measure()).toEqual(before);
+});
+
+for (const selector of ['.find input', '.tool-language select']) test('shorten at ' + selector, async ({ page, shop }) => {
+  await page.setViewportSize({ width: 768, height: 800 });
+  await shop.afterExample();
+  await page.locator('.ph-more').click();
+  await page.locator('.extras button.tool').last().click();
+  const field = page.locator(selector);
+  await field.focus();
+  await settle(page);
+  await page.setViewportSize({ width: 768, height: 720 });
+  await settle(page);
+  const result = await field.evaluate(el => {
+    const r = el.getBoundingClientRect(), footer = el.closest('form')!.querySelector('footer')!;
+    return { focused: el === document.activeElement, top: r.top, bottom: r.bottom, save: footer.getBoundingClientRect().top,
+      position: getComputedStyle(footer).position,
+      clear: [r.top+1,r.bottom-1].every(y => el.contains(document.elementFromPoint(r.x+r.width/2,y))) };
+  });
+  console.warn('SHORT', selector, JSON.stringify(result));
+  expect(result).toMatchObject({ focused: true, position: 'static', clear: true });
+  expect(result.bottom).toBeLessThanOrEqual(result.save);
 });

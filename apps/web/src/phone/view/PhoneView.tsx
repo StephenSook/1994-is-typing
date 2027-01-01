@@ -1,23 +1,25 @@
 import '../../look/fonts/fonts.css';
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
-import type { PhoneModel } from '../../app/usePhone';
+import type { PhoneModel, StatusSaid } from '../../app/usePhone';
 import { firstBoxes } from '../../app/reader';
 import { isEmpty } from '../../app/entry';
 import type { Language } from '../../words';
 import { useWords } from '../../words/use';
 import { InputRow } from './InputRow';
 import { Note, noteFor } from './Note';
-import { useLater } from './useLater';
+import type { useLater } from './useLater';
 import './phone.css';
+
+// An entry has an outcome. Temporary messages about the line or machine are not outcomes.
+export const results = ['saved', 'saved_in_browser', 'read_back', 'refused', 'conflict', 'unsure', 'set_aside', 'undone', 'dropped', 'unknown'] as const satisfies readonly StatusSaid['key'][];
 
 interface Props { phone: PhoneModel; onLanguage: (lang: Language) => void }
 
 /** The phone: a short form, and after Save the same rows with the answer under them. */
-export function PhoneView({ phone, onLanguage }: Props) {
+export function PhoneView({ phone, onLanguage, later }: Props & { later?: ReturnType<typeof useLater> }) {
   const { t, draftLabel } = useWords();
   const page = useRef<HTMLFormElement>(null);
   const { entry, sample, status, phases, ask, draft } = phone;
-  const later = useLater(phone.moves);
   // Nobody types while the power is off, so no row is lit then.
   const now = status?.key === 'power_cut' ? undefined : [...phases].findLast(([, phase]) => phase === 'started')?.[0];
 
@@ -26,32 +28,42 @@ export function PhoneView({ phone, onLanguage }: Props) {
   const id = entry?.id;
   const key = status?.key;
   const touched = useRef(false);
+  const own = useRef<number[]>([]);
+  const panes = () => [document.documentElement, page.current!];
+  const remember = () => { own.current = panes().map(el => el.scrollTop); };
   const shown = useRef(new Set<string>());
   useLayoutEffect(() => {
     if (!id) return;
     touched.current = false;
-    const stop = () => { touched.current = true; };
-    const inputs = ['pointerdown', 'touchstart', 'wheel', 'keydown', 'input'];
-    for (const event of inputs) window.addEventListener(event, stop);
-    return () => { for (const event of inputs) window.removeEventListener(event, stop); };
+    const stop = (event: Event) => {
+      // Shorter rows can force the browser back to the new end of either pane.
+      if (event.type !== 'scroll' || panes().some((el, i) =>
+        el.scrollTop !== Math.min(own.current[i]!, el.scrollHeight - el.clientHeight))) touched.current = true;
+      else remember();
+    };
+    const inputs = ['pointerdown', 'touchstart', 'wheel', 'keydown', 'input', 'scroll'];
+    for (const event of inputs) window.addEventListener(event, stop, true);
+    return () => { for (const event of inputs) window.removeEventListener(event, stop, true); };
   }, [id]);
 
   // Losing the connection can replace the answer, without changing the entry.
   useLayoutEffect(() => {
-    if (!id || !key || !['saved', 'refused', 'unsure'].includes(key)) return;
-    const result = id + ':' + key;
-    if (shown.current.has(result)) return;
-    shown.current.add(result);
-    if (touched.current) return;
-    // Start from the top of the new sheet, even if Save was far down the old one.
-    if (window.scrollY) window.scrollTo(0, 0);
-    page.current?.querySelector('.answer-say')?.scrollIntoView?.({ block: 'nearest' });
-  }, [id, key]);
+    const form = page.current!;
+    if (id && key && results.some(result => result === key)) {
+      const result = id + ':' + key;
+      if (!shown.current.has(result) && !touched.current) {
+        if (window.scrollY) window.scrollTo(0, 0);
+        form.querySelector('.answer-say')?.scrollIntoView?.({ block: 'nearest' });
+      }
+      shown.current.add(result);
+    } else if (now && !touched.current) {
+      const row = form.querySelector<HTMLElement>('[data-phase="started"]');
+      if (row) later?.bringUp(form, row);
+    }
+  }, [id, key, now, later]);
 
-  useEffect(() => {
-    const row = now && page.current?.querySelector<HTMLElement>('[data-phase="started"]');
-    if (row && !touched.current) later?.bringUp(page.current!, row);
-  }, [now, later]);
+  // Even a single letter can shorten a wrapped row between status changes.
+  useLayoutEffect(() => { if (id && !touched.current) remember(); });
 
   useEffect(() => {
     const form = page.current!;
@@ -87,6 +99,15 @@ export function PhoneView({ phone, onLanguage }: Props) {
 
   const [compact, setCompact] = useState(false);
   useLayoutEffect(() => watchSize(page.current!, setCompact), []);
+  // When a change in text size moves Saved before the heading, the old
+  // offset into the sent rows no longer describes this part of the form.
+  useLayoutEffect(() => {
+    const form = page.current!;
+    if (compact && !touched.current && form.querySelector('.answer[data-key=saved]')) {
+      form.scrollTop = 0;
+      remember();
+    }
+  }, [compact]);
   const first = compact && status?.key === 'saved';
   const tag = sample && <span className="ph-tag">{t('example')}</span>;
   const foot = (
@@ -129,6 +150,7 @@ export function PhoneView({ phone, onLanguage }: Props) {
           ) : (
             <div className="row" key={field.key}><span className="row-label">{field.label}</span>
               <span className="row-value row-still"><bdi>{entry.values[field.key]}</bdi></span>
+              {phaseOf(field.key) === 'matched' && <i className="tick" />}
               {phaseOf(field.key) === 'matched' && patternOf(phone, field.key) && (
                 <p className="row-more row-pattern"><span>{t('wrote', { program: phone.old })}</span>
                   <bdi dir="ltr">{patternOf(phone, field.key)}</bdi></p>
