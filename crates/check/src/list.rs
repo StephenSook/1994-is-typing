@@ -44,6 +44,13 @@ pub struct BookFile {
     /// For a file that always has the same length.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub size: Option<u64>,
+    /// The program makes this file at some later time, so a book without it is whole too.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub later: bool,
+    /// For words that the program writes anew as a whole: the hash of the file with a space in every place of `ranges`. So the
+    /// file before the job may hold something else, like the slip of a sale.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub frame: Option<String>,
     /// The only bytes of a counter or of words that may change. Without them a job that changes the file is refused.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub ranges: Vec<Range>,
@@ -62,15 +69,56 @@ pub struct Range {
     /// For `words`: all that may stand there. A 9 stands for any digit.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub words: Vec<String>,
+    /// For `words` with a row of `~` in them: where the name of the shop stands. It is written to the right over these places.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<Place>,
+    /// For `count`: a number that stands at more than one place of the file.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rounds: Option<Rounds>,
+    /// For `sum` and `number`: where the program keeps what it prints here. All
+    /// these places hold the same number.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub of: Vec<Place>,
     /// What these bytes mean, or that nobody knows it.
     pub what: String,
+}
+
+/// The cash register prints a number of four digits, which begins again at 0. One byte of the file says that this happened, and
+/// another place counts on. All three have to say the same.
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Rounds {
+    /// After this number comes 0.
+    pub last: u32,
+    /// The byte that says how often that happened.
+    pub at: usize,
+    /// The number that goes on. It is as long as the other one.
+    pub whole: usize,
+    /// After this one comes 0 there.
+    pub whole_last: u32,
+}
+
+/// A few bytes of a file that nobody reads as a whole. The name of the shop stands there with spaces behind it, and a number with
+/// its low byte first.
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Place {
+    pub file: String,
+    pub at: usize,
+    pub len: usize,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Holds {
-    /// One byte that goes up by one each time.
+    /// A number that goes up by one each time, with its low byte first.
     Count,
+    /// A part of the count that names this place in its `rounds`. It is looked at together with that one.
+    WithCount,
+    /// An amount of money, `1.50`, written to the right. It is kept as 150.
+    Sum,
+    /// A whole number, written to the right.
+    Number,
     /// One byte that nobody can explain.
     Any,
     /// The day of the old computer, as `12-31-2026`.
@@ -124,9 +172,34 @@ pub fn of(map: &FormMap, given: &[BookFile]) -> Result<Vec<BookFile>, Reason> {
         if matches!(f.role, Role::Counter | Role::Words | Role::Kept) && f.why.is_none() {
             return bad(&f.file, "the list does not say why nobody reads this file");
         }
-        let fits = |r: &Range| !r.what.is_empty() && (r.len == 1 || !matches!(r.holds, Holds::Count | Holds::Any));
+        let fits = |r: &Range| {
+            let size = match r.holds {
+                Holds::Count | Holds::WithCount => 1..=4,
+                Holds::Any => 1..=1,
+                _ => 1..=usize::MAX,
+            };
+            let of = match r.holds {
+                Holds::Sum | Holds::Number => !r.of.is_empty() && r.of.iter().all(|p| (1..=4).contains(&p.len) && stays(&list, p)),
+                _ => r.of.is_empty(),
+            };
+            let parts = |c: &Range| c.rounds.as_ref().map(|more| [(more.at, 1), (more.whole, c.len)]);
+            let count = match r.holds {
+                Holds::WithCount => f.ranges.iter().filter_map(parts).any(|all| all.contains(&(r.at, r.len))),
+                Holds::Count => {
+                    let there = |(at, len)| f.ranges.iter().any(|p| p.holds == Holds::WithCount && (p.at, p.len) == (at, len));
+                    parts(r).is_none_or(|all| all.into_iter().all(there))
+                }
+                _ => r.rounds.is_none(),
+            };
+            let name = r.name.as_ref().is_none_or(|n| r.holds == Holds::Words && stays(&list, n));
+            !r.what.is_empty() && size.contains(&r.len) && of && count && name
+        };
         if !f.ranges.iter().all(fits) || !f.ranges.is_empty() && !matches!(f.role, Role::Counter | Role::Words) {
             return bad(&f.file, "the list says something about a part of this file that nobody can check");
+        }
+        let old = f.ranges.iter().any(|r| matches!(r.holds, Holds::Count | Holds::Any | Holds::WithCount));
+        if f.frame.is_some() && (f.role != Role::Words || old) || f.later && !matches!(f.role, Role::Kept) {
+            return bad(&f.file, "the list says something about this file that nobody can check");
         }
         if f.counts_up && f.file != map.file {
             return bad(&f.file, "only the table of the form gives its records a number");
@@ -141,6 +214,12 @@ pub fn of(map: &FormMap, given: &[BookFile]) -> Result<Vec<BookFile>, Reason> {
         }
     }
     Ok(list)
+}
+
+/// No range lets a job change these bytes.
+fn stays(list: &[BookFile], n: &Place) -> bool {
+    let apart = |r: &Range| r.at.saturating_add(r.len) <= n.at || n.at.saturating_add(n.len) <= r.at;
+    list.iter().any(|f| f.file == n.file && matches!(f.role, Role::Counter | Role::Words | Role::Kept) && f.ranges.iter().all(apart))
 }
 
 pub fn memo_head(data: &[u8]) -> Option<String> {
@@ -182,6 +261,8 @@ fn one(file: &str, names: &[&String], seen: &[Seen], map: &FormMap) -> BookFile 
         head: None,
         counts_up: false,
         size: None,
+        later: false,
+        frame: None,
         ranges: vec![],
         why: None,
     };

@@ -14,6 +14,8 @@ pub struct View {
     /// Indexes that are not proven. Only a visit at the desk may start from such a book, and it has to end with none.
     pub broken: Vec<String>,
     why: Option<Reason>,
+    /// Indexes with a living record that nobody finds through them. They are as the program makes them only after the right job.
+    lost: Vec<String>,
 }
 
 impl View {
@@ -48,6 +50,16 @@ impl View {
         both.is_some_and(|(was, now)| indexes::lets_go((before.data(&f.file), was), (self.data(&f.file), now)))
     }
 
+    /// Whether each record that nobody finds through this index was without a key before this job too.
+    pub fn lost(&self, f: &BookFile, before: &Self) -> Result<(), Reason> {
+        if !self.lost.contains(&f.file) {
+            return Ok(());
+        }
+        let both = f.of.as_ref().and_then(|t| before.table(t).zip(self.table(t))).filter(|_| !before.broken.contains(&f.file));
+        let Some((was, now)) = both else { return Err(reason("side", &f.file, indexes::MISSING)) };
+        indexes::lost(f, (before.data(&f.file), was), (self.data(&f.file), now))
+    }
+
     pub fn data(&self, file: &str) -> &[u8] {
         self.folder.files.get(file).map_or(&[], Vec::as_slice)
     }
@@ -57,7 +69,7 @@ impl View {
 /// map does not describe and that cannot be read counts as an empty one.
 pub fn rows_only(list: &[BookFile], book: &BookSource) -> Result<View, Reason> {
     let others = not_in_map(list, book).filter_map(|file| tables::read(book, [file]).ok()?.pop()).collect();
-    Ok(View { folder: described(book)?, others, broken: Vec::new(), why: None })
+    Ok(View { folder: described(book)?, others, broken: Vec::new(), why: None, lost: Vec::new() })
 }
 
 fn not_in_map<'a>(list: &'a [BookFile], book: &BookSource) -> impl Iterator<Item = &'a String> {
@@ -67,7 +79,12 @@ fn not_in_map<'a>(list: &'a [BookFile], book: &BookSource) -> impl Iterator<Item
 /// Everything about the book but what is in `View::why`.
 pub fn look(list: &[BookFile], map: &FormMap, book: &BookSource) -> Result<View, Reason> {
     for f in list {
-        let data = book.files.get(&f.file).ok_or_else(|| reason("file", &f.file, "a file of the program is missing"))?;
+        let Some(data) = book.files.get(&f.file) else {
+            if f.later {
+                continue;
+            }
+            return Err(reason("file", &f.file, "a file of the program is missing"));
+        };
         if f.size.is_some_and(|size| size != data.len() as u64) {
             return Err(reason("file", &f.file, "the file has another length than this program gives it"));
         }
@@ -84,7 +101,7 @@ pub fn look(list: &[BookFile], map: &FormMap, book: &BookSource) -> Result<View,
     }
     let folder = described(book)?;
     let others = tables::read(book, not_in_map(list, book))?;
-    let mut view = View { folder, others, broken: Vec::new(), why: None };
+    let mut view = View { folder, others, broken: Vec::new(), why: None, lost: Vec::new() };
     for f in list {
         if let Some(t) = view.table(&f.file) {
             if tables::columns(t) != f.columns {
@@ -100,13 +117,17 @@ pub fn look(list: &[BookFile], map: &FormMap, book: &BookSource) -> Result<View,
     for f in list.iter().filter(|f| f.role == Role::Index) {
         let Some(table) = f.of.as_ref().and_then(|of| view.table(of)) else { continue };
         let proven = if book::is_stock_index(&view.folder, &f.file) {
-            book::whole_book(&view.folder).map_or(Ok(()), |r| Err(reason("side", &r.file, &r.why)))
+            book::whole_book(&view.folder).map_or(Ok(Default::default()), |r| Err(reason("side", &r.file, &r.why)))
         } else {
             indexes::prove(f, view.data(&f.file), table, map)
         };
-        if let Err(why) = proven {
-            view.broken.push(f.file.clone());
-            view.why.get_or_insert(why);
+        match proven {
+            Ok(lost) if lost.is_empty() => {}
+            Ok(_) => view.lost.push(f.file.clone()),
+            Err(why) => {
+                view.broken.push(f.file.clone());
+                view.why.get_or_insert(why);
+            }
         }
     }
     Ok(view)

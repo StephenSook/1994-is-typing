@@ -69,7 +69,7 @@ fn tag(i: &Index) -> Tag {
 pub fn tags(data: &[u8], table: &Table, read: bool) -> Option<Vec<Tag>> {
     let all = open(data, table)?;
     let fits = |i: &Index| match read {
-        true => Key::parse(&i.rule, i.key_len, i.foxpro, table).is_some() && keys(i, table).is_ok(),
+        true => Key::parse(&i.rule, i.key_len, i.foxpro, table).is_some() && matches!(keys(i, table), Ok(lost) if lost.is_empty()),
         false => !named(&i.rule, table).is_empty() && numbers(i, table),
     };
     all.iter().all(fits).then(|| all.iter().map(tag).collect())
@@ -77,9 +77,10 @@ pub fn tags(data: &[u8], table: &Table, read: bool) -> Option<Vec<Tag>> {
 
 const UNREAD: &str = "cannot say: nobody can read how the keys of this index are made";
 const UNPROVEN: &str = "cannot say: nobody has seen what the program makes of a letter in this key";
-const MISSING: &str = "the index does not lead to every record";
+pub const MISSING: &str = "the index does not lead to every record";
 
-pub fn prove(f: &BookFile, data: &[u8], table: &Table, map: &FormMap) -> Result<(), Reason> {
+/// Gives the numbers of the living rows that no key of their own and no other record stands for. `lost` says when that is right.
+pub fn prove(f: &BookFile, data: &[u8], table: &Table, map: &FormMap) -> Result<BTreeSet<u32>, Reason> {
     let bad = |why| reason("side", &f.file, why);
     if f.tags.is_empty() {
         return Err(reason("index", &f.file, UNREAD));
@@ -88,9 +89,10 @@ pub fn prove(f: &BookFile, data: &[u8], table: &Table, map: &FormMap) -> Result<
     if !all.iter().map(tag).eq(f.tags.iter().cloned()) {
         return Err(bad("the index is made in another way than the program makes it"));
     }
+    let mut lost = BTreeSet::new();
     for index in &all {
         match keys(index, table) {
-            Ok(()) => {}
+            Ok(more) => lost.extend(more),
             Err(Why::Wrong) => return Err(bad(MISSING)),
             // The list says so, with a reason. Never for the table of the form.
             Err(Why::Unread | Why::Unproven) if f.why.is_some() && table.file != map.file => {
@@ -102,11 +104,40 @@ pub fn prove(f: &BookFile, data: &[u8], table: &Table, map: &FormMap) -> Result<
             Err(Why::Unproven) => return Err(reason("index", &f.file, UNPROVEN)),
         }
     }
+    Ok(lost)
+}
+
+/// Two people have one name, and only the first one is in the index. When the first one gets another name, the program does not
+/// put the second one in: nobody finds that record until somebody makes the index anew (docs/spikes/eac.md). So a record may
+/// stand there without a key and without another one that holds it, but only when it had no key before with the same words.
+/// Both sides are proven, so they hold the same lists in the same order.
+pub fn lost(f: &BookFile, (old, was): (&[u8], &Table), (new, now): (&[u8], &Table)) -> Result<(), Reason> {
+    let all = |data, table| open(data, table).unwrap_or_default().into_iter().filter(|i| i.unique);
+    for (a, b) in all(old, was).zip(all(new, now)) {
+        let without = |i: &Index, table: &Table, alone: bool| -> BTreeMap<(String, Vec<u8>), usize> {
+            let key = Key::parse(&i.rule, i.key_len, i.foxpro, table);
+            let numbers: BTreeSet<u32> = i.entries.iter().map(|(n, _)| *n).collect();
+            let held: BTreeSet<&[u8]> = i.entries.iter().map(|(_, key)| key.as_slice()).collect();
+            let mut all = BTreeMap::new();
+            for row in table.live().filter(|r| !numbers.contains(&r.number)) {
+                // Where nobody can read the rule, another record always holds the key. `numbers` has looked at that.
+                let Some(key) = key.as_ref().and_then(|k| k.of(row)) else { continue };
+                if !(alone && held.contains(key.as_slice())) {
+                    *all.entry((row.key.clone(), key)).or_default() += 1;
+                }
+            }
+            all
+        };
+        let before = without(&a, was, false);
+        if without(&b, now, true).iter().any(|(row, n)| before.get(row).is_none_or(|had| had < n)) {
+            return Err(reason("side", &f.file, MISSING));
+        }
+    }
     Ok(())
 }
 
-/// A living record that has no key of its own in a list of different keys, because another one holds the same key. The record is
-/// saved, and the program does not find it through this index.
+/// A living record that has no key of its own in a list of different keys. The record is saved, and the program does not find it
+/// through this index.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct NotInIndex {
@@ -114,8 +145,10 @@ pub struct NotInIndex {
     pub file: String,
     pub key: String,
     pub index: String,
-    /// The key of the record that the program finds instead.
-    pub same_as: String,
+    /// The key of the record that holds the same key, so the program finds that one instead. None when nobody holds it any more:
+    /// the holder got another name, and the program did not give its key to this one. Then nobody is found.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub same_as: Option<String>,
     /// Every box of the form that the index is made of. Who may not see one of them may not see this note. None when that is not
     /// known, or when a part of the index has no box: then only the owner of the shop may see the note. Never an empty list.
     pub boxes: Option<Vec<String>>,
@@ -162,7 +195,7 @@ pub fn left_out(f: &BookFile, data: &[u8], table: &Table, map: &FormMap) -> Vec<
     for row in table.live() {
         let mut note: Option<NotInIndex> = None;
         for list in lists.iter().filter(|l| !l.numbers.contains(&row.number)) {
-            let Some(holder) = list.of.get(&list.under(row)) else { continue };
+            let holder = list.of.get(&list.under(row)).map(|h| h.key.clone()).or_else(|| note.as_ref()?.same_as.clone());
             // A file can hold two such lists. The record is named once, with the boxes of both. What is not known stays so.
             let boxes = match note.take() {
                 None => list.boxes.clone(),
@@ -175,13 +208,7 @@ pub fn left_out(f: &BookFile, data: &[u8], table: &Table, map: &FormMap) -> Vec<
                     all
                 }),
             };
-            note = Some(NotInIndex {
-                file: table.file.clone(),
-                key: row.key.clone(),
-                index: f.file.clone(),
-                same_as: holder.key.clone(),
-                boxes,
-            });
+            note = Some(NotInIndex { file: table.file.clone(), key: row.key.clone(), index: f.file.clone(), same_as: holder, boxes });
         }
         notes.extend(note);
     }
@@ -248,10 +275,11 @@ fn numbers(index: &Index, table: &Table) -> bool {
     left.values().all(|row| index.unique && !named.is_empty() && held(row))
 }
 
-fn keys(index: &Index, table: &Table) -> Result<(), Why> {
+/// Gives the numbers of the living rows whose key nobody holds, in a list of different keys.
+fn keys(index: &Index, table: &Table) -> Result<BTreeSet<u32>, Why> {
     // No row and no key: this is right by every rule.
     if index.entries.is_empty() && table.rows.is_empty() {
-        return Ok(());
+        return Ok(BTreeSet::new());
     }
     let key = Key::parse(&index.rule, index.key_len, index.foxpro, table).ok_or(Why::Unread)?;
     let mut left: BTreeMap<u32, &Row> = table.rows.iter().map(|r| (r.number, r)).collect();
@@ -266,14 +294,19 @@ fn keys(index: &Index, table: &Table) -> Result<(), Why> {
         }
         before = Some(have);
     }
-    // A list of different keys keeps the first record of each. A record that lives needs one that lives under its key.
+    // A list of different keys keeps the first record of each. A record that lives needs one that lives under its key, or the key
+    // is not there at all.
+    let mut lost = BTreeSet::new();
     for row in left.values() {
         let want = key.of(row).ok_or(Why::Unproven)?;
-        if !index.unique || !found.get(want.as_slice()).is_some_and(|lives| *lives || row.deleted) {
-            return Err(Why::Wrong);
+        match found.get(want.as_slice()) {
+            _ if !index.unique => return Err(Why::Wrong),
+            Some(lives) if *lives || row.deleted => {}
+            None if !row.deleted => drop(lost.insert(row.number)),
+            _ => return Err(Why::Wrong),
         }
     }
-    Ok(())
+    Ok(lost)
 }
 
 #[cfg(test)]
@@ -342,7 +375,7 @@ mod tests {
         let f: BookFile = serde_json::from_str(r#"{"file": "PEOPLE.CDX", "role": "index"}"#).expect("file");
         let notes = left_out(&f, &file(lists), &table(table_name), &map);
         assert_eq!(notes.len(), 1, "one note for the record");
-        assert_eq!((notes[0].key.as_str(), notes[0].same_as.as_str()), ("2", "1"));
+        assert_eq!((notes[0].key.as_str(), notes[0].same_as.as_deref()), ("2", Some("1")));
         serde_json::to_value(&notes[0]).expect("note")["boxes"].clone()
     }
 
@@ -395,7 +428,7 @@ mod tests {
         let start = std::time::Instant::now();
         let notes = left_out(&f, &data, &people, &map);
         assert_eq!(notes.len(), 39_999);
-        assert!(notes.iter().all(|n| n.same_as == "40000"));
+        assert!(notes.iter().all(|n| n.same_as.as_deref() == Some("40000")));
         assert!(start.elapsed().as_secs() < 3, "{:?}", start.elapsed());
     }
 

@@ -138,6 +138,6 @@ fn places_stay(old: &rows::Raw, new: &rows::Raw, gone: &Row) -> bool {
         return false;
     }
     let freed = now.remove(at);
-    // No word is left in it, or it looks like another empty one. A full file has no other one to compare it with.
-    now == was && (was.contains(&freed) || freed.1.iter().all(|b| matches!(b, 0 | b' ' | b'0')))
+    // No word is left in it. Nobody gives us the book from before the add, so old words that stood there then cannot be proven.
+    now == was && freed.1.iter().all(|b| matches!(b, 0 | b' ' | b'0'))
 }

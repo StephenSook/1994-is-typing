@@ -19,7 +19,7 @@ mod dbf;
 mod fixed;
 #[path = "../../dbf/src/whole.rs"]
 mod whole;
-pub use dbf::Dbf;
+pub use dbf::{Dbf, texts_of};
 pub use fixed::Fixed;
 pub use twins::twin_key;
 pub use when::{day_exists, is_day};

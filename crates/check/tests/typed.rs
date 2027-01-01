@@ -177,11 +177,16 @@ fn with_memo(key: &str, old: &str, new: &str) -> Books {
 
 /// The memo of the row points at another place with the same words. Nobody asked for that.
 #[test]
-fn an_edit_does_not_move_the_memo_of_its_row() {
+fn an_edit_moves_the_memo_of_its_row_only_when_the_map_says_so() {
     let mut save = with_memo("23", "sample", "Sample");
     assert_eq!(answer(&save), Ok(()));
     save.2.files.get_mut(DBF).expect("table")[189] = b'2';
-    assert_eq!(answer(&save), Err("field"));
+    assert_eq!(answer(&save), Ok(()), "the same text at another place, and the map names the column");
+    save.2.files.get_mut("SAMPLE.DBT").expect("memo")[1024] = b'S';
+    assert_ne!(answer(&save), Ok(()), "another text there");
+    save.2.files.get_mut("SAMPLE.DBT").expect("memo")[1024] = b's';
+    save.0["map"]["sideChanges"] = json!([]);
+    assert_ne!(answer(&save), Ok(()), "the map does not name the column");
 }
 
 /// The program wrote the edit into the row with this key in another table.

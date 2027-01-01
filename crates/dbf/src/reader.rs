@@ -171,6 +171,21 @@ pub(crate) fn memo<'a>(source: &'a BookSource, file: &str, at: usize, raw: &[u8]
     Ok((name.clone(), start, &rest[..end]))
 }
 
+/// The texts that the memo columns of one raw row lead to, also of a deleted row. None where nothing readable stands there:
+/// after a row is deleted its block can belong to another text.
+pub fn texts_of<'a>(source: &'a BookSource, file: &str, columns: &[Column], row: &[u8]) -> Vec<Option<&'a [u8]>> {
+    let mut at = 1;
+    let mut all = Vec::new();
+    for c in columns {
+        let end = at + c.len as usize;
+        if c.kind == "M" {
+            all.push(row.get(at..end).and_then(|raw| Some(memo(source, file, at, raw).ok()?.2)));
+        }
+        at = end;
+    }
+    all
+}
+
 /// FoxPro keeps the block size in the memo file, and the kind and length before each text. All big end first.
 fn fox_memo(file: String, data: &[u8], block: usize, in_header: impl Fn() -> FileError) -> Result<Memo<'_>, FileError> {
     let name = file.as_str();

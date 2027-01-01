@@ -24,6 +24,10 @@ pub(super) fn read(kind: &str, raw: &[u8], places: Option<u8>) -> Number {
 fn digits(raw: &[u8], places: usize) -> Number {
     const INVALID: &str = "expected spaces followed by unsigned decimal digits";
     let text = std::str::from_utf8(raw).map_err(|_| INVALID)?.trim_start_matches(' ');
+    // Only spaces: nobody wrote a number here. That is not the number 0.
+    if text.is_empty() && !raw.is_empty() {
+        return Ok(String::new());
+    }
     if text.is_empty() || !text.bytes().all(|b| b.is_ascii_digit()) || (text.len() > 1 && text.starts_with('0')) {
         return Err(INVALID);
     }

@@ -239,7 +239,8 @@ pub fn on_the_book(kind: &str, input: &Input, before: &BookSource, after: &BookS
 pub fn job_on_the_book(kind: &str, input: &Input, before: &BookSource, after: &BookSource, keys: &[&str]) -> Input {
     let mut i = serde_json::to_value(input).expect("input");
     let sha = book_sha(&after.files);
-    let others: Vec<_> = after.files.iter().filter(|(n, b)| **n != input.map.file && before.files[*n] != **b).map(|(n, _)| n).collect();
+    let others: Vec<_> =
+        after.files.iter().filter(|(n, b)| **n != input.map.file && before.files.get(*n) != Some(*b)).map(|(n, _)| n).collect();
     let job = i["job"].as_object_mut().expect("job");
     job.retain(|k, _| ["id", "deviceId", "shopId", "place", "placeVersion"].contains(&k.as_str()));
     let version = job["placeVersion"].as_u64().expect("version");

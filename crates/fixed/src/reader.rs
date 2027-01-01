@@ -102,6 +102,10 @@ pub(crate) fn read(_: &BookSource, spec: &BookTable, data: &[u8], letters: &text
             let value = match col.kind.as_str() {
                 "text" if stock && col.name == spec.key_column => Some(register::key(raw, at)?),
                 "digits" if stock && col.name == "PRICE" && register::heading(record) => Some(String::new()),
+                // An item without a price is no item that the register made. Only a heading has none.
+                "digits" if stock && col.name == "PRICE" && raw.iter().all(|b| *b == b' ') => {
+                    return Err(error(file, FileProblem::UnknownType, Some(at), "the item has no price"));
+                }
                 "i32-le" if stock => Some(
                     numbers::scaled_i32(raw, usize::from(col.places.unwrap_or_default()))
                         .map_err(|why| error(file, FileProblem::UnknownType, Some(at), why))?,

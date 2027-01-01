@@ -184,13 +184,29 @@ fn between(old: &Index, new: Index) -> Result<Changes, Reason> {
     let new = &pair_up(old, new);
     let keys: BTreeSet<_> = old.keys().chain(new.keys()).collect();
     let mut rows = Changes::default();
+    // The places of the records that are gone, in the order of the file.
+    let twins: BTreeSet<_> = keys.iter().filter(|k| k.2 > 0).map(|k| (k.0, k.1)).collect();
+    let mut gone: BTreeMap<&str, Vec<u32>> = BTreeMap::new();
+    for (place, (row, _)) in old.iter().filter(|(place, _)| !new.contains_key(*place)) {
+        gone.entry(place.0).or_default().push(row.number);
+    }
+    gone.values_mut().for_each(|all| all.sort_unstable());
     for place @ &(file, key, _) in keys {
         let left = old.get(place).map(|x| x.0);
         let right = new.get(place).map(|x| x.0);
         let (list, row) = match (left, right) {
             (None, Some(r)) => (&mut rows.added, r),
             (Some(r), None) => (&mut rows.deleted, r),
-            (Some(_), Some(b)) if old.get(place) != new.get(place) => (&mut rows.changed, b),
+            // A program can close the gap of a record that it takes out. Each one behind it moves up, and that is no change of it.
+            // Two records with one key are told apart by their place, so for them it is one.
+            (Some(a), Some(b))
+                if old.get(place) != new.get(place)
+                    && (twins.contains(&(file, key))
+                        || old.get(place).map(|x| x.1) != new.get(place).map(|x| x.1)
+                        || !moved_up(a, b, gone.get(file))) =>
+            {
+                (&mut rows.changed, b)
+            }
             _ => continue,
         };
         if left
@@ -211,6 +227,12 @@ fn between(old: &Index, new: Index) -> Result<Changes, Reason> {
         });
     }
     Ok(rows)
+}
+
+/// The same record, as many places further up as records before it are gone.
+fn moved_up(was: &Row, now: &Row, gone: Option<&Vec<u32>>) -> bool {
+    let before = gone.map_or(0, |all| all.partition_point(|n| *n < was.number));
+    (&was.values, &was.bytes) == (&now.values, &now.bytes) && now.number as usize + before == was.number as usize
 }
 
 pub fn table<'a>(folder: &'a Folder, file: &str) -> Result<&'a Table, Reason> {

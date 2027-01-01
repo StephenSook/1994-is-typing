@@ -18,6 +18,7 @@ pub use list::{BookFile, Holds, Range, Role, Tag, files_of};
 pub use own::{DAY_UNKNOWN, HEAD_KEPT, MachineDays};
 pub use records::{FormRecord, Record, Records, records};
 pub use undo::Undoes;
+pub use unread::DeletedPlace;
 pub use values::{display, fits};
 
 use contract::{BookSource, Checked, Diff, Field, FormMap, Job, JobKind, Place, Proof, ReceiptDraft, Vals};
@@ -84,8 +85,11 @@ pub struct Answer {
     /// Files that this visit at the desk changed, or that an import brought, and that nobody has read as a whole.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub changed_not_read: Vec<String>,
+    /// Places that hold a deleted row which this visit or this import brought or changed. No list of records has it.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub deleted_places: Vec<DeletedPlace>,
     /// Records that this job left without a key of their own in an index. They are saved, but the program shows another one when
-    /// somebody looks there for them.
+    /// somebody looks there for them, or nobody.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub not_in_index: Vec<NotInIndex>,
     pub receipt: ReceiptDraft,
@@ -146,6 +150,12 @@ pub struct NotProven {
     pub days: Vec<String>,
     /// Files that changed and that nobody has read as a whole.
     pub files: Vec<String>,
+}
+
+/// Whether the person wrote the key of the new record into a box. Otherwise the program gives it.
+fn typed_key(i: &Input) -> bool {
+    let Job::Add { values, .. } = &i.job else { return false };
+    i.map.boxes.iter().any(|b| b.column == i.map.key_column && values.contains_key(&b.key))
 }
 
 const WAS_BROKEN: &str = "the index was broken before this job, so nobody can say that the record is found";
@@ -215,6 +225,7 @@ fn verify(i: &Input, parent: &BookSource, new: &BookSource, target: Option<&File
     } else {
         rows::changes(&before.folder, &after.folder, map, bulk)?
     };
+    let mut deleted_places = Vec::new();
     let other_rows = match kind {
         JobKind::Add | JobKind::Edit | JobKind::Undo => {
             files::check(i, &list, &before, &after, real)?;
@@ -225,7 +236,7 @@ fn verify(i: &Input, parent: &BookSource, new: &BookSource, target: Option<&File
             if kind == JobKind::Desk {
                 files::check(i, &list, &before, &after, real)?;
             }
-            unread::whole_book(&before, &after)?;
+            deleted_places = unread::whole_book((&before, parent), (&after, new))?;
             OtherRows::new()
         }
     };
@@ -250,7 +261,7 @@ fn verify(i: &Input, parent: &BookSource, new: &BookSource, target: Option<&File
     }
     let unchanged = diff.rows_before.saturating_sub((diff.changed.len() + diff.deleted.len()) as u32);
     let proof = if bulk { row_changes.proof(job)? } else { typed::proof(i, &before.folder, &after.folder, &diff)? };
-    let given = kind == JobKind::Add && list.iter().any(|f| f.counts_up) && !map.boxes.iter().any(|b| b.column == map.key_column);
+    let given = kind == JobKind::Add && list.iter().any(|f| f.counts_up) && !typed_key(i);
     if let Some(new) = diff.added.first().filter(|_| given) {
         keys::is_highest(rows::table(&before.folder, &map.file)?, &new.key)?;
     }
@@ -259,6 +270,9 @@ fn verify(i: &Input, parent: &BookSource, new: &BookSource, target: Option<&File
         rows::fit(&row_changes, &after)?;
     }
     let after = after.whole()?;
+    for f in list.iter().filter(|_| kind != JobKind::Restore) {
+        after.lost(f, &before)?;
+    }
     // A book from outside carries the days of another computer, and a restore gives back days that were accepted once.
     if !matches!(kind, JobKind::Restore | JobKind::Import) {
         if real {
@@ -311,6 +325,7 @@ fn verify(i: &Input, parent: &BookSource, new: &BookSource, target: Option<&File
         grew: Grew::new(),
         repaired: if kind == JobKind::Desk { before.broken.clone() } else { Vec::new() },
         changed_not_read: if matches!(kind, JobKind::Desk | JobKind::Import) { files::changed(&list, &before, &after) } else { Vec::new() },
+        deleted_places,
         not_in_index,
         receipt,
     })
