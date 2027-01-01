@@ -498,7 +498,7 @@ public enum Words {
   public static var restore: String { String(localized: "restore", table: "Words", bundle: .module) }
   /// Put this copy back?
   public static var restoreAsk: String { String(localized: "restoreAsk", table: "Words", bundle: .module) }
-  /// Newer entries are taken out.
+  /// Every change after this copy is taken back.
   public static var restoreHint: String { String(localized: "restoreHint", table: "Words", bundle: .module) }
   /// Check each field.
   public static var reviewPaste: String { String(localized: "reviewPaste", table: "Words", bundle: .module) }

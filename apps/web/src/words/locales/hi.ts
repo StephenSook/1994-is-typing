@@ -238,7 +238,7 @@ export default {
     buttonKeep: "रहने दें",
     buttonThrowAway: "मिटाएँ",
     restoreAsk: "यह कॉपी बहाल करें?",
-    restoreHint: "इस कॉपी के बाद की एंट्रियाँ हटा दी जाएँगी।",
+    restoreHint: "इस कॉपी के बाद का हर बदलाव वापस ले लिया जाएगा।",
     pasteLabel: "विवरण वाला एक संदेश",
     forget: "इस ब्राउज़र से सब कुछ मिटाएँ",
     forgetAsk: "यहाँ से सब कुछ मिटाएँ?",

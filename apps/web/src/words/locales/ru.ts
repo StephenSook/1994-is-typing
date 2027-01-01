@@ -242,7 +242,7 @@ export default {
     buttonKeep: "Оставить",
     buttonThrowAway: "Удалить",
     restoreAsk: "Восстановить эту копию?",
-    restoreHint: "Более новые записи будут убраны.",
+    restoreHint: "Все изменения после этой копии будут отменены.",
     pasteLabel: "Одно сообщение с данными",
     forget: "Забыть всё в этом браузере",
     forgetAsk: "Забыть здесь всё?",

@@ -246,7 +246,7 @@ export default {
     buttonKeep: "إبقاؤه",
     buttonThrowAway: "حذف",
     restoreAsk: "هل تريد إعادة هذه النسخة؟",
-    restoreHint: "ستُزال الإدخالات الأحدث.",
+    restoreHint: "سيُلغى كل تغيير حدث بعد هذه النسخة.",
     pasteLabel: "رسالة واحدة فيها البيانات",
     forget: "انسَ كل شيء في هذا المتصفح",
     forgetAsk: "هل ننسى كل شيء هنا؟",

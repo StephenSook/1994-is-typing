@@ -242,7 +242,7 @@ export default {
     buttonKeep: "Nechat",
     buttonThrowAway: "Smazat",
     restoreAsk: "Obnovit tuto kopii?",
-    restoreHint: "Novější záznamy zmizí.",
+    restoreHint: "Všechny změny po této kopii se vrátí zpět.",
     pasteLabel: "Jedna zpráva s údaji",
     forget: "Zapomenout vše v tomto prohlížeči",
     forgetAsk: "Zapomenout tady vše?",

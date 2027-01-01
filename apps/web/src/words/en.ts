@@ -237,7 +237,7 @@ export const en = {
   buttonKeep: "Keep it",
   buttonThrowAway: "Delete",
   restoreAsk: "Put this copy back?",
-  restoreHint: "Newer entries are taken out.",
+  restoreHint: "Every change after this copy is taken back.",
   pasteLabel: "One message with the details",
   forget: "Forget everything on this browser",
   forgetAsk: "Forget everything here?",

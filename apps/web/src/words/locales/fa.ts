@@ -238,7 +238,7 @@ export default {
     buttonKeep: "بماند",
     buttonThrowAway: "حذف",
     restoreAsk: "این نسخه برگردانده شود؟",
-    restoreHint: "ثبت‌های جدیدتر برداشته می‌شوند.",
+    restoreHint: "همهٔ تغییرهای بعد از این نسخه پس گرفته می‌شوند.",
     pasteLabel: "یک پیام با جزئیات",
     forget: "پاک کردن همه چیز از این مرورگر",
     forgetAsk: "همه چیز از اینجا پاک شود؟",

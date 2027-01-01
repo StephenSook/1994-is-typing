@@ -240,7 +240,7 @@ export default {
     buttonKeep: "Manter",
     buttonThrowAway: "Excluir",
     restoreAsk: "Colocar esta cópia de volta?",
-    restoreHint: "Os registros mais novos são retirados.",
+    restoreHint: "Toda mudança depois desta cópia é desfeita.",
     pasteLabel: "Uma mensagem com os dados",
     forget: "Esquecer tudo neste navegador",
     forgetAsk: "Esquecer tudo aqui?",

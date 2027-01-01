@@ -240,7 +240,7 @@ export default {
     buttonKeep: "Lascia tutto com'è",
     buttonThrowAway: "Elimina",
     restoreAsk: "Rimettere questa copia?",
-    restoreHint: "Le voci più recenti vengono tolte.",
+    restoreHint: "Ogni modifica dopo questa copia viene annullata.",
     pasteLabel: "Un messaggio con i dati",
     forget: "Dimentica tutto su questo browser",
     forgetAsk: "Dimenticare tutto qui?",

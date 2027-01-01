@@ -242,7 +242,7 @@ export default {
     buttonKeep: "Zostaw",
     buttonThrowAway: "Usuń",
     restoreAsk: "Przywrócić tę kopię?",
-    restoreHint: "Nowsze wpisy zostaną usunięte.",
+    restoreHint: "Każda zmiana po tej kopii zostanie cofnięta.",
     pasteLabel: "Jedna wiadomość z danymi",
     forget: "Zapomnij wszystko w tej przeglądarce",
     forgetAsk: "Zapomnieć tu wszystko?",

@@ -238,7 +238,7 @@ export default {
     buttonKeep: "Kalsın",
     buttonThrowAway: "Sil",
     restoreAsk: "Bu kopya geri yüklensin mi?",
-    restoreHint: "Daha yeni kayıtlar çıkarılır.",
+    restoreHint: "Bu kopyadan sonraki her değişiklik geri alınır.",
     pasteLabel: "Bilgileri içeren tek mesaj",
     forget: "Bu tarayıcıdaki her şeyi unut",
     forgetAsk: "Buradaki her şey unutulsun mu?",

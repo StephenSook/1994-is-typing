@@ -238,7 +238,7 @@ export default {
     buttonKeep: "Behalten",
     buttonThrowAway: "Löschen",
     restoreAsk: "Diese Kopie wiederherstellen?",
-    restoreHint: "Neuere Einträge werden entfernt.",
+    restoreHint: "Jede Änderung nach dieser Kopie wird zurückgenommen.",
     pasteLabel: "Eine Nachricht mit den Angaben",
     forget: "Alles in diesem Browser vergessen",
     forgetAsk: "Hier alles vergessen?",

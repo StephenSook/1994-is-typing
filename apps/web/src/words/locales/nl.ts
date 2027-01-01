@@ -238,7 +238,7 @@ export default {
     buttonKeep: "Houden",
     buttonThrowAway: "Verwijderen",
     restoreAsk: "Deze kopie terugzetten?",
-    restoreHint: "Nieuwere invoerregels worden verwijderd.",
+    restoreHint: "Elke wijziging na deze kopie wordt teruggedraaid.",
     pasteLabel: "Een bericht met de gegevens",
     forget: "Alles in deze browser vergeten",
     forgetAsk: "Hier alles vergeten?",

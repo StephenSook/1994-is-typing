@@ -238,7 +238,7 @@ export default {
     buttonKeep: "Megtartom",
     buttonThrowAway: "Törlés",
     restoreAsk: "Visszaállítja ezt a másolatot?",
-    restoreHint: "Az újabb bejegyzések kikerülnek.",
+    restoreHint: "A másolat utáni minden változás visszavonódik.",
     pasteLabel: "Egy üzenet az adatokkal",
     forget: "Minden törlése ebből a böngészőből",
     forgetAsk: "Itt mindent töröl?",

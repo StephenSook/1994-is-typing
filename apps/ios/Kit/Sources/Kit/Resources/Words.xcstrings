@@ -31703,121 +31703,121 @@
     "ar": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "ستُزال الإدخالات الأحدث."
+      "value": "سيُلغى كل تغيير حدث بعد هذه النسخة."
      }
     },
     "bg": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "По-новите записи се махат."
+      "value": "Всяка промяна след това копие се отменя."
      }
     },
     "cs": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Novější záznamy zmizí."
+      "value": "Všechny změny po této kopii se vrátí zpět."
      }
     },
     "de": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Neuere Einträge werden entfernt."
+      "value": "Jede Änderung nach dieser Kopie wird zurückgenommen."
      }
     },
     "el": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Οι νεότερες εγγραφές αφαιρούνται."
+      "value": "Κάθε αλλαγή μετά από αυτό το αντίγραφο αναιρείται."
      }
     },
     "en": {
      "stringUnit": {
       "state": "translated",
-      "value": "Newer entries are taken out."
+      "value": "Every change after this copy is taken back."
      }
     },
     "es": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Los registros más nuevos se quitan."
+      "value": "Se deshace todo cambio posterior a esta copia."
      }
     },
     "fa": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "ثبت‌های جدیدتر برداشته می‌شوند."
+      "value": "همهٔ تغییرهای بعد از این نسخه پس گرفته می‌شوند."
      }
     },
     "fr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Les saisies plus récentes sont retirées."
+      "value": "Toute modification après cette copie est annulée."
      }
     },
     "he": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "רישומים חדשים יותר יוסרו."
+      "value": "כל שינוי שנעשה אחרי העותק הזה יבוטל."
      }
     },
     "hi": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "इस कॉपी के बाद की एंट्रियाँ हटा दी जाएँगी।"
+      "value": "इस कॉपी के बाद का हर बदलाव वापस ले लिया जाएगा।"
      }
     },
     "hu": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Az újabb bejegyzések kikerülnek."
+      "value": "A másolat utáni minden változás visszavonódik."
      }
     },
     "it": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Le voci più recenti vengono tolte."
+      "value": "Ogni modifica dopo questa copia viene annullata."
      }
     },
     "nl": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Nieuwere invoerregels worden verwijderd."
+      "value": "Elke wijziging na deze kopie wordt teruggedraaid."
      }
     },
     "pl": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Nowsze wpisy zostaną usunięte."
+      "value": "Każda zmiana po tej kopii zostanie cofnięta."
      }
     },
     "pt-BR": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Os registros mais novos são retirados."
+      "value": "Toda mudança depois desta cópia é desfeita."
      }
     },
     "ru": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Более новые записи будут убраны."
+      "value": "Все изменения после этой копии будут отменены."
      }
     },
     "sr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Новији уноси се уклањају."
+      "value": "Свака промена после ове копије се поништава."
      }
     },
     "tr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Daha yeni kayıtlar çıkarılır."
+      "value": "Bu kopyadan sonraki her değişiklik geri alınır."
      }
     },
     "uk": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Новіші записи буде прибрано."
+      "value": "Усі зміни після цієї копії буде скасовано."
      }
     }
    }

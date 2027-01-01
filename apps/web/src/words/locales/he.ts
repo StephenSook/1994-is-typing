@@ -240,7 +240,7 @@ export default {
     buttonKeep: "להשאיר",
     buttonThrowAway: "מחיקה",
     restoreAsk: "להחזיר את העותק הזה?",
-    restoreHint: "רישומים חדשים יותר יוסרו.",
+    restoreHint: "כל שינוי שנעשה אחרי העותק הזה יבוטל.",
     pasteLabel: "הודעה אחת עם הפרטים",
     forget: "לשכוח הכול בדפדפן הזה",
     forgetAsk: "לשכוח כאן הכול?",

@@ -240,7 +240,7 @@ export default {
     buttonKeep: "Задржите",
     buttonThrowAway: "Обришите",
     restoreAsk: "Вратити ову копију?",
-    restoreHint: "Новији уноси се уклањају.",
+    restoreHint: "Свака промена после ове копије се поништава.",
     pasteLabel: "Једна порука са подацима",
     forget: "Заборавите све у овом прегледачу",
     forgetAsk: "Заборавити све овде?",
