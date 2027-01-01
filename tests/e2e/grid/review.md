@@ -1,97 +1,83 @@
-# What to change first
+# Saved at 390 by 844
 
-Paths below start at apps/web/src unless marked otherwise. The measurements are in
-[the generated grid](../../../docs/results/grid.json). Use the fault strings there
-for the exact selectors. These are proposed changes only.
-
-## Shop
-
-- **Saved falls below the phone.** phone/view/phone.css:181 stops pinning the
-  footer below 18rem. At double text size, keep just the verdict in a compact
-  sticky region. Let the receipt and next actions scroll. Reduce the space taken
-  by app/app.css:87 when necessary. Keep the check and words together.
-- **Starting after a restricted snapshot.** desk/machine.ts:11 uses the presence
-  of a picture to decide whether the machine is on. For no_screen use a current
-  connected snapshot with power on and show the text steps. Keep the picture and
-  bytes private.
-- **Text cut off in the phone.** phone/view/phone.css:63-71 and 84-88 need
-  wrapping notes, shrinkable text columns and overflow-wrap anywhere for long
-  words. Stack action pairs when the labels need two rows. Give multiline answer
-  titles more leading where the text ranges touch.
-  In phone/view/phone.css:169 let recent status labels shrink and wrap onto
-  a second row.
-- **Room and strip.** app/app.css:58-60 packs the title and subtitle together
-  and crops them when the room moves. Keep the sign within the visible room
-  and allow a full line for the title. In desk/room-view.css:41 let tape
-  captions wrap and the row grow. Reduce the side padding in desk/old-glass.css:9
-  and size the wake card to its list instead of clipping it at app/app.css:87.
-  In local/offer.css:12-16 let the practice offer expand the strip to fit its
-  heading and license links.
-- **Contrast.** For the tape links, controls and silence message use solid
-  backgrounds paired with readable foregrounds in desk/room-view.css:9-15,40
-  and desk/old-glass.css:6. Use system color pairs in forced colors. Check the
-  transparent copy layer in look/crt/crt.css:12-20. Keep it transparent over a
-  working canvas even in forced colors, retaining the visible fallback.
-- **English verdicts.** words/format.ts:30-31 appends English for draft Saved,
-  refused and unsure. Finish and approve these translations to retire the
-  draft glosses required by docs/plan/TASKS.md:270. Review other token matches
-  with a speaker before changing text. A word such as "in" can be local.
-
-- **Keyboard labels.** desk/OldKeys.tsx:44 passes English key names straight
-  to assistive technology. Translate the arrow labels and provide localized
-  accessible names for keycaps while keeping the original keyboard codes.
-  In contrast, learn/Others.tsx:15 renders program names. Ignore those matches.
-
-## Proof and learner
-
-- **Critical table fault.** proof/Guide.tsx:24 puts a link in the caption.
-  Axe reports an unexpected link under the table. Move the link just before
-  the table and leave plain text in the caption.
-- **Comparison button.** Give proof/proof.css:201 a minimum height and width
-  of 44px. The measured height was 41.59375px at normal size.
-- **Proof overflow.** Let source links wrap at proof/proof.css:179 and allow
-  long heading words to break at line 73. Stack cost labels and inputs at
-  line 192 when the frame is narrow. Use a solid system color pair for the
-  skip link at line 37.
-- **Proof text.** Use fewer columns for enlarged byte cells at proof/proof.css:130.
-  Check line spacing for headings at lines 42 and 73. The clipped table heads at
-  line 134 are intentional screen reader labels. Keep those labels accessible.
-- **Learner overflow.** In learn/learn.css:35-37 give the intro a shrinkable
-  column, allow words to break and increase heading line height. Wrap count
-  rows at lines 108 and 149. Allow copy labels at line 64 to span two lines
-  instead of truncating them.
-
-## Console
-
-- The browser requests /favicon.ico and gets 404. Supply the icon in the build
-  or declare a valid icon in apps/web/index.html:9, apps/web/learn/index.html:9
-  and apps/web/proof/index.html:9.
-- Chromium also logs the simulated HTTP errors requested through
-  phone/backend.ts:72. Keep the status codes for these cases and distinguish
-  them from unexpected failures when reading the report.
-
-Text ranges measure line rectangles. Adjacent rectangles in the same heading
-can touch without ink colliding. Check those candidates before changing leading.
-
-## Art review
-
-I compared the Saved picture at 390 by 844 with its double-text counterpart
-for each language below. These were the ordinary color and motion settings.
+I compared the original and repaired pictures at 100% and 200%, side by side
+for each language. All use ordinary colors and motion. The original pictures
+are from the first grid, before the translation updates on main. For example,
+the Polish name label gained a line and the French action changed.
 
 - en, pt-BR, es, fr, de, it, nl, pl, cs, hu
 - tr, el, ru, uk, bg, sr, he, ar, fa, hi
 
-I would reject the double-text composition. The customer heading takes the
-first reading position, the DOS strip keeps its full height and the person
-who just pressed Save has to hunt for the result. Often the only clue is a
-green tick at the bottom edge. In Turkish and Serbian even that clue disappears
-as the postcode explanation wraps. Prioritize the result over the form heading.
+At 100% the green panel still groups the result, receipt and next action.
+At 200% the original screen ended near the tick. In Turkish and Serbian even
+the tick could disappear. The shorter strip now leaves the top of the form
+for the green panel. The first thing I can read after saving is the result.
+The large tick on its own line costs some height but leaves the full width
+for German and Greek. The Arabic, Hebrew and Persian layouts put the tick
+at the right and keep the program menus in the original order.
 
-At normal size the green panel groups the answer and the next action clearly.
-The second verdict in English competes with the local one. In Arabic and Persian
-it also changes reading direction in the boldest line. The modern form mirrors
-while the old menus keep their order. The old program title runs off the right
-edge above them. Frame the old picture at a scale that fits its title, or crop
-deliberately around the active area with an obvious way to see the whole screen.
-Keep the top controls legible as text grows. Their fixed lettering looks
-especially small next to the enlarged form.
+I would still reject the accidental crop through the program title. Keeping
+the whole monitor shows the footer too, but spends the most height on the
+old program. I prefer a closer frame showing the whole title and omitting
+the footer. A third, short frame keeps just the title and menu in view.
+These are studies only. The normal strip is unchanged.
+
+The English gloss can have as much weight as the local verdict and can take
+a whole line in Dutch, French and Hindi. The change in reading direction
+is particularly conspicuous in Arabic and Persian. The gloss stays by design.
+The fixed top bar looks small beside the enlarged type.
+
+## Reading the two runs
+
+The [generated grid](../../../docs/results/grid.json) has the new measurements.
+For the original counts read the same file at a4dad87. Counts include repeated
+symptoms across media settings and can overlap. They are not counts of distinct
+bugs. In particular the original Saved count covered only 390px.
+
+- The first grid used line rectangles. Arabic marks and Latin descenders on
+  the room sign can occupy the same rows without touching. The new probe
+  compares glyph bounds and checks intersecting runs with canvas alpha masks.
+  The room must finish loading before the wide controls can be measured.
+- Screen menus, program names, literal key legends, approved draft glosses
+  and words shared with the local catalogue account for many English matches.
+  The translated portion of a key name is still checked. The token test cannot
+  establish that a translation is idiomatic or catch words outside its vocabulary.
+- Only the requested HTTP status on the simulated door is expected. Other
+  resources, including the icon, still count as errors.
+- The contrast probe reads the backing pixels in a second screenshot with
+  the ink hidden. It targets the flagged controls and labels. The complete
+  grid also runs axe on every case, including visible proof frames.
+- The new screen-reader names initially failed the axe label check.
+  Voice commands need the literal key label as well as a localized name.
+  The focused postcode preview also needed extra clearance in Firefox and
+  WebKit. These checks use actual submissions with enlarged text.
+
+## Triage by file
+
+Paths below start at apps/web/src. The numbers are affected cases in the
+original report. The replacement report has zero flags for these categories.
+
+| Original symptom | Cases | Change |
+| --- | ---: | --- |
+| Saved out of view at 390px | 80 | phone/view/phone.css:227 orders the answer first at large type. app/app.css:98 gives back strip height. |
+| Starting after a restricted snapshot | 906 | desk/machine.ts:11 uses the current power and connection. desk/OldComputer.tsx:28 renders completed steps. |
+| Note, tape, card and offer clip candidates | 616, 11126, 554, 48 | phone/view/phone.css:222 wraps narrow notes. desk/room-view.css:41 wraps labels. desk/desk.css:89 lets cards grow. |
+| English keyboard matches | 608 | desk/OldKeys.tsx:49 uses the printed key and localized name. words/en.ts:244 begins the new keys. |
+| Unexpected table child | 48 | proof/Guide.tsx:23 puts the source link above the named table. |
+| Short comparison button | 24 | proof/proof.css:208 gives both dimensions a 44px minimum. |
+| Horizontal scroll on proof | 8 | proof/proof.css:186 wraps sources and the tool grid shrinks. |
+| Horizontal scroll on learner | 60 | learn/learn.css:36,107,149 let headings and counts wrap. |
+| Missing icon | 21168 | apps/web/policy.ts:69 links the local monitor on every built page. |
+| Simulated resource errors | 5808 | Match exact door endpoint and response in the audit. |
+| Axe contrast | 13124 | Use system color pairs for tape labels, silent status and proof skip link. |
+
+The 320px and 1440px paired screenshot checks covered five tape labels, the
+silent status and the focused proof skip link in ordinary and forced colors.
+In the comparison run the minimum ratios were 9.68 and 7.10 before, 9.68 and
+13.99 after. These were above 4.5, despite the original axe flags. An earlier
+forced-color tape probe returned 1, which did not recur in the paired run.
+
+The Chromium timing tests at tests/e2e/tests/room.spec.ts:180 exceeded 200ms
+on both builds. The two maximum waits were 464.4 and 1166.5ms on the original
+build and 373 and 873.6ms on the repaired build. They are separate from the
+layout grid. Neither the slowdown nor the limit changed.
