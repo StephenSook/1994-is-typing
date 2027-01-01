@@ -99,20 +99,23 @@ const parts = {
 type Give = (visit: Visit) => Promise<void>;
 async function visiting(page: Page, reader: Reader, title: string, give: Give) {
   const visit = new Visit(page, reader);
-  await page.exposeFunction('pageGives', (at: number, words: string) => { visit.given.push({ at, words: plain(words) }); });
-  await page.addInitScript(() => {
-    let before: string | undefined;
-    new MutationObserver(() => {
-      const place = document.querySelector('.ph-foot .answer [role=status]');
-      // The state itself, without the line under it.
-      const now = (place?.querySelector('.answer-title') ?? place)?.textContent ?? '';
-      if (now === before) return;
-      before = now;
-      (window as unknown as { pageGives: (at: number, words: string) => void }).pageGives(Date.now(), now);
-    }).observe(document, { subtree: true, childList: true, characterData: true });
-  });
-  await visit.rules({ letter: 40 });
-  try { await give(visit); } finally {
+  // The voice listens from before this line, so all that can go wrong from here on must also stop it.
+  try {
+    await page.exposeFunction('pageGives', (at: number, words: string) => { visit.given.push({ at, words: plain(words) }); });
+    await page.addInitScript(() => {
+      let before: string | undefined;
+      new MutationObserver(() => {
+        const place = document.querySelector('.ph-foot .answer [role=status]');
+        // The state itself, without the line under it.
+        const now = (place?.querySelector('.answer-title') ?? place)?.textContent ?? '';
+        if (now === before) return;
+        before = now;
+        (window as unknown as { pageGives: (at: number, words: string) => void }).pageGives(Date.now(), now);
+      }).observe(document, { subtree: true, childList: true, characterData: true });
+    });
+    await visit.rules({ letter: 40 });
+    await give(visit);
+  } finally {
     reader.stop();
     write({ name: title, voice: reader.voice, browser: page.context().browser()?.version() ?? '', start: visit.start, given: visit.given, heard: visit.heard, steps: visit.steps, faults: visit.faults });
   }
@@ -122,6 +125,15 @@ const rehearsal = plainTest.extend<{ visit: Visit }>({ ...parts, visit: async ({
 const test = (real ? spokenTest : rehearsal) as typeof rehearsal;
 
 test.beforeAll(() => { if (real) expect(voiceOver.detect(), 'this computer has VoiceOver').toBe(true); });
+
+// Not with the voice: what goes wrong here is the preparing, and by then the voice already listens.
+plainTest('a visit that cannot start still stops the voice', async ({ page }) => {
+  let stopped = 0;
+  const reader = { voice: 'stand-in', heard: [], beats: () => 0, stop: () => { stopped++; } } as unknown as Reader;
+  page.context().request.post = () => Promise.reject(Error('no answer'));
+  await expect(visiting(page, reader, 'a visit that cannot start', () => Promise.resolve())).rejects.toThrow('no answer');
+  expect(stopped).toBe(1);
+});
 
 test('one save', async ({ visit }) => {
   await visit.arrive();
