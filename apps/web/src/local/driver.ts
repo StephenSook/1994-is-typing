@@ -25,9 +25,10 @@ export interface Plan {
 export type Step = { key: string; phase: 'started' | 'matched' | 'failed' } | { step: 'starting' } | { step: 'checking' };
 export type Tell = (step: Step) => void;
 
-/** refused: the old program would not take it. stopped: the screen was not what it must be, so nothing more was typed. */
+/** refused: the old program would not take it. stopped: the screen was not what it must be, so nothing more was typed.
+ *  touched: the disk was not as it was given any more before our first key, so nothing was typed at all. */
 export class Stop extends Error {
-  constructor(readonly how: 'refused' | 'stopped', readonly reason: string) { super(`${how}: ${reason}`); }
+  constructor(readonly how: 'refused' | 'stopped' | 'touched', readonly reason: string) { super(`${how}: ${reason}`); }
 }
 
 const ENTER = [13, 0x1c] as const;

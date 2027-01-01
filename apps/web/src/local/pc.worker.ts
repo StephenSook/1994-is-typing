@@ -6,11 +6,11 @@ import { onMenu, openCustomer, Stop, typeCustomer, type Frame, type Pc, type Pla
 
 export type Files = [name: string, bytes: Uint8Array][];
 export interface Start { engine: string; wasm: WebAssembly.Module; files: Files; today: string }
-export type Ask = { op: 'start'; start: Start } | { op: 'type'; plan: Plan } | { op: 'open'; plan: Plan } | { op: 'files' } | { op: 'rest' } | { op: 'off' };
+export type Ask = { op: 'start'; start: Start } | { op: 'type'; plan: Plan } | { op: 'open'; plan: Plan } | { op: 'files' | 'last' | 'cut' | 'rest' | 'off' };
 export type Answer =
   | { t: 'frame'; cells: Uint8Array; colours: Uint8Array; cursor: [number, number] }
   | { t: 'tell'; step: Exclude<Step, { step: 'starting' }> }
-  | { t: 'book'; files: Files } // the disk, in the moment before the first key of an entry
+  | { t: 'disk'; files?: Files } // the disk, in the moment when the plug was pulled
   | { t: 'done'; result: unknown }
   | { t: 'stop'; how: Stop['how'] | 'broken'; reason: string };
 
@@ -111,6 +111,7 @@ async function start({ engine, wasm, files, today }: Start) {
   M.FS.writeFile('/home/web_user/.jsdos/dosbox.conf', conf(today));
   M.FS.mkdirTree(BOOK);
   for (const [name, bytes] of files) M.FS.writeFile(`${BOOK}/${name}`, bytes);
+  given = files;
   tell('wc-run');
   const end = performance.now() + 30000;
   while (!find() || !onMenu(frame())) {
@@ -188,23 +189,39 @@ let filming = false;
 let shownAt = 0;
 
 const disk = (): Files => M.FS.readdir(BOOK).filter((n) => !/^\.\.?$/.test(n)).map((n) => [n, M.FS.readFile(`${BOOK}/${n}`)]);
+/** What this computer was given. Before the first key of an entry its disk must still be that, byte for byte. */
+let given: Files = [];
+function untouched() {
+  const now = new Map(disk());
+  if (now.size !== given.length || given.some(([name, old]) => { const b = now.get(name); return b?.length !== old.length || old.some((x, i) => x !== b[i]); })) throw new Stop('touched', 'somebody worked at the old computer');
+}
+/** Reads the disk and switches off in one step, so nobody can type anything between the two. */
+function last(): Files {
+  const files = disk();
+  session = '';
+  return files;
+}
 const jobs = {
   start: (ask: Extract<Ask, { op: 'start' }>) => start(ask.start),
-  type: (ask: Extract<Ask, { op: 'type' }>) => typeCustomer(pc, ask.plan, (step) => { say('step' in step && step.step === 'starting' ? { t: 'book', files: disk() } : { t: 'tell', step }); }),
+  type: (ask: Extract<Ask, { op: 'type' }>) => typeCustomer(pc, ask.plan, (step) => { if ('step' in step && step.step === 'starting') untouched(); else say({ t: 'tell', step }); }),
   open: (ask: Extract<Ask, { op: 'open' }>) => openCustomer(pc, ask.plan),
   files: async () => disk(),
+  last: async () => last(),
+  cut: async () => { let files: Files | undefined; try { files = last(); } catch { session = ''; } say({ t: 'disk', files }); },
   off: async () => { session = ''; filming = resting = false; },
   rest: async () => { resting = true; tell('wc-pause'); },
 };
 
+/** After these the computer is off. */
+const OFF = new Set<Ask['op']>(['last', 'cut', 'off']);
 self.addEventListener('message', (e: MessageEvent<Ask | undefined>) => {
   const ask = e.data;
   if (!ask || !Object.hasOwn(jobs, ask.op)) return;
   filming = true;
-  if (resting && ask.op !== 'off' && ask.op !== 'start') tell('wc-resume');
+  if (resting && !OFF.has(ask.op) && ask.op !== 'start') tell('wc-resume');
   resting = false;
   (jobs[ask.op] as (a: Ask) => Promise<unknown>)(ask).then(
-    (result) => { if (ask.op !== 'off') show(); if (ask.op === 'rest' || ask.op === 'off') filming = false; if (ask.op !== 'off') say({ t: 'done', result }); },
+    (result) => { const off = OFF.has(ask.op); if (!off) show(); if (off || ask.op === 'rest') filming = false; if (ask.op !== 'off' && ask.op !== 'cut') say({ t: 'done', result }); },
     (error: unknown) => { show(); say(error instanceof Stop ? { t: 'stop', how: error.how, reason: error.reason } : { t: 'stop', how: 'broken', reason: String(error) }); },
   );
 });

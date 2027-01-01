@@ -10,7 +10,7 @@ import type { Files } from '../../src/local/pc.worker';
 import { runPractice } from '../../src/local/practice';
 import { map } from '../../src/local/sccv';
 import { initial, receive } from '../../src/phone/store';
-import { book, customers, edited, oldComputers, program, realChecker, shape, typed, type Person } from './book';
+import { book, edited, oldComputers, program, realChecker, shape, typed, type Person } from './book';
 
 let checker: Checker;
 beforeAll(async () => { checker = await realChecker(); });
@@ -26,29 +26,6 @@ const phone = (files: Files) => edited(files, '5', { TELCLI: PHONE });
 const parts = (files: Files): Files => files.map(([name, bytes]) => [name, name === 'CVBPECAS.DBF' ? Uint8Array.from([...bytes, 7]) : bytes]);
 const once = (work: (files: Files) => Files) => { let left = 1; return (files: Files) => (left-- > 0 ? work(files) : files); };
 
-/** The old computer takes for ever to open a customer, or to type, for the nth time, until its plug is pulled. Then its files are out of reach too. */
-function hangs(nth: number, what: 'open' | 'type' = 'open') {
-  let end: (why: Error) => void = () => undefined;
-  let here: () => void = () => undefined;
-  const held = new Promise<void>((done) => { here = done; });
-  let looked = 0;
-  const pcs = (own: Computers): Computers => ({
-    make(seen) {
-      const pc = own.make(seen);
-      let off = false;
-      const held = () => new Promise<never>((_, fail) => { end = (why) => { off = true; fail(why); }; here(); });
-      return {
-        ...pc,
-        open: (plan) => (what === 'open' && ++looked === nth ? held() : pc.open(plan)),
-        type: async (plan) => { const nthTime = what === 'type' && ++looked === nth; await pc.type(plan); if (nthTime) await held(); },
-        files: () => (off ? Promise.reject(new Error('off')) : pc.files()),
-      };
-    },
-    end() { end(new Error('off')); own.end(); },
-  });
-  return { held, pcs };
-}
-
 let n = 0;
 const database = () => `desk ${n++}`;
 interface Given { person?: Person; typing?: () => Promise<void>; change?: (keep: Keep) => Keep; pcs?: (own: Computers) => Computers }
@@ -63,11 +40,8 @@ async function tab(name: string, { person, typing, change = (keep) => keep, pcs 
     practice, events, job, page: () => page,
     ends: (id: string, state: string) => vi.waitFor(() => expect(job(id)?.state).toBe(state), { timeout: 4000 }),
     typings: (id: string) => events.filter((e) => e.t === 'job' && e.id === id && e.state === 'typing').length,
-    desks: () => [...page.jobs.values()].filter((j) => j.kind === 'desk'),
   };
 }
-/** The last customers of a book, as number and name. */
-const last = (files: Files, count: number) => checker.rows(files).slice(-count).map((r) => [r.key, r.values.NOMCLI]);
 const phoneOf = (files: Files, key: string) => checker.rows(files).find((r) => r.key === key)!.values.TELCLI;
 /** What the browser itself holds, for somebody who comes back later. */
 const kept = async (name: string) => {
@@ -78,272 +52,220 @@ const kept = async (name: string) => {
   return all;
 };
 
-describe('the desk worked before the first letter, and both are kept', () => {
-  it('a customer that took our number', async () => {
+/** The disk of a book, as an old computer holds it. */
+const diskOf = (files: Files): Files => [...program, ...files];
+const without = (files: Files): Files => files.map(([name, old]) => {
+  if (name !== map.file) return [name, old];
+  const now = old.slice();
+  now[shape(old).start + 4 * shape(old).size] = 0x2a; // the mark of a deleted row, on customer 5
+  return [name, now];
+});
+const few = () => new Promise((done) => { setTimeout(done, 40); });
+const names = (files: Files) => checker.rows(files).map((r) => r.values.NOMCLI).filter((who) => !checker.rows(book).some((old) => old.values.NOMCLI === who));
+/** The browser's database gives back arrays of its own kind, so books are compared as text. */
+const text = (files?: Files) => files?.map(([name, bytes]) => `${name} ${Buffer.from(bytes).toString('hex')}`);
+
+const WORKS: [string, (files: Files) => Files][] = [
+  ['a customer that took our number', byDesk],
+  ['a new phone number for an old customer', phone],
+  ['a customer that the desk deleted', without],
+  ['something in another file of the shop', parts],
+];
+describe('the desk worked before our first letter: nothing is typed, and a person decides', () => {
+  it.each(WORKS)('%s, and the person goes on with the book as it was found', async (_, work) => {
     const name = database();
-    const { practice, ends, job, desks, typings, events } = await tab(name, { person: { before: once(byDesk) } });
+    const { practice, ends, typings, job, events } = await tab(name, { person: { before: once(work) } });
     await practice.save(ANA, ONE);
-    await ends(ONE, 'saved');
-    expect(last(practice.files(), 2)).toEqual([['23', 'SAMPLE, DESK'], ['24', 'SAMPLE, ANA']]);
-    expect(typings(ONE)).toBe(2);
-    // The work of the desk has a revision and a receipt of its own, and ours counts from there.
-    expect(desks()).toMatchObject([{ state: 'saved', receipt: { kind: 'desk', place: 'practice', rev: 1 } }]);
-    expect(job(ONE)!.receipt).toMatchObject({ rev: 2, rowsBefore: 23, rowsAfter: 24 });
-    expect(events.filter((e) => e.t === 'record')).toMatchObject([{ rev: 1, key: '23', values: { name: 'SAMPLE, DESK' } }, { rev: 2, key: '24' }]);
-    practice.close();
+    await ends(ONE, 'unsure');
+    await practice.save(BEA, TWO);
+    await few();
+    expect([typings(ONE), job(TWO)!.state, practice.stored().size]).toEqual([1, 'waiting', 0]);
+    expect(text(practice.files()), 'the book of the shop is the last good one').toEqual(text(book));
+    expect(practice.question()).toEqual({ id: ONE, files: work(diskOf(book)), usable: true });
     const all = await kept(name);
-    expect(last(all.head!.files, 2)).toEqual([['23', 'SAMPLE, DESK'], ['24', 'SAMPLE, ANA']]);
-    expect(all.line.map((e) => [e.view.kind, e.view.state]).sort()).toEqual([['add', 'saved'], ['desk', 'saved']]);
-  });
-
-  it('a new phone number for an old customer', async () => {
-    const { practice, ends, job, desks } = await tab(database(), { person: { before: once(phone) } });
+    expect(text(all.head!.files)).toEqual(text(book));
+    expect(all.questions.map((q) => [q.entry, text(q.files)])).toEqual([[ONE, text(work(diskOf(book)))]]);
+    // The same tap once more is no answer.
     await practice.save(ANA, ONE);
-    await ends(ONE, 'saved');
-    expect(phoneOf(practice.files(), '5')).toBe(PHONE);
-    expect(last(practice.files(), 1)).toEqual([['23', 'SAMPLE, ANA']]);
-    expect(desks()).toHaveLength(1);
-    expect(job(ONE)!.receipt).toMatchObject({ rev: 2, rowsBefore: 22, rowsAfter: 23 });
+    await few();
+    expect([job(ONE)!.state, typings(ONE)]).toEqual(['unsure', 1]);
+    await practice.choose('found');
+    await ends(TWO, 'saved');
+    expect(job(ONE)!.state).toBe('saved');
+    const other = (files: Files) => text(files.filter(([file]) => file === 'CVBPECAS.DBF'));
+    expect(other(practice.files())).toEqual(other(work(diskOf(book))));
+    expect(checker.rows(practice.files()).filter((r) => r.values.NOMCLI !== 'SAMPLE, ANA' && r.values.NOMCLI !== 'SAMPLE, BEA')).toEqual(checker.rows(work(book)));
+    expect(names(practice.files()).filter((who) => /ANA|BEA/.test(who!))).toEqual(['SAMPLE, ANA', 'SAMPLE, BEA']);
+    expect(job(ONE)!.receipt!.rev).toBe(2);
+    expect(events.filter((e) => e.t === 'record' && e.rev === 1)).toHaveLength(work === parts ? 0 : 1);
     practice.close();
   });
 
-  it('somebody is still in another part of the program, so it does not even come to its menu', async () => {
-    let busy = true;
-    const pcs = (own: Computers): Computers => ({ ...own, make: (seen) => {
-      const pc = own.make(seen);
-      let here = false;
-      return { ...pc, type: async (plan) => { if (busy) { busy = false; here = true; throw new Stop('stopped', 'no menu'); } return pc.type(plan); }, files: async () => (here ? phone(await pc.files()) : pc.files()) };
-    } });
-    const { practice, ends } = await tab(database(), { pcs });
+  it('the person goes back to the last good book', async () => {
+    const name = database();
+    const { practice, ends } = await tab(name, { person: { before: once(phone) } });
     await practice.save(ANA, ONE);
+    await ends(ONE, 'unsure');
+    await practice.choose('last');
     await ends(ONE, 'saved');
-    expect(phoneOf(practice.files(), '5')).toBe(PHONE);
-    expect(last(practice.files(), 1)).toEqual([['23', 'SAMPLE, ANA']]);
+    expect([phoneOf(practice.files(), '5'), names(practice.files())]).toEqual([phoneOf(book, '5'), ['SAMPLE, ANA']]);
     practice.close();
+    expect((await kept(name)).questions).toEqual([]);
   });
 
-  it('a customer that the desk deleted', async () => {
-    const without = (files: Files) => files.map(([name, old]) => {
-      if (name !== map.file) return [name, old] as [string, Uint8Array];
-      const now = old.slice();
-      now[shape(old).start + 4 * shape(old).size] = 0x2a;
-      return [name, now] as [string, Uint8Array];
-    });
-    const { practice, ends, events } = await tab(database(), { person: { before: once(without) } });
+  it('the desk goes on and on: each time a person is asked, and nothing is typed by itself', async () => {
+    let left = 3;
+    const { practice, ends, typings } = await tab(database(), { person: { before: (files) => (left > 0 ? edited(files, String(4 + left--), { TELCLI: PHONE }) : files) } });
     await practice.save(ANA, ONE);
+    for (let asked = 1; asked <= 3; asked++) {
+      await vi.waitFor(() => expect([typings(ONE), practice.question()?.usable]).toEqual([asked, true]));
+      await few();
+      expect(typings(ONE)).toBe(asked);
+      await practice.choose('found');
+    }
     await ends(ONE, 'saved');
-    expect(checker.rows(practice.files()).map((r) => r.key)).toEqual(['1', '2', '3', '4', ...Array.from({ length: 18 }, (_, i) => String(i + 6))]);
-    expect(events.filter((e) => e.t === 'record')).toMatchObject([{ op: 'delete', rev: 1, key: '5' }, { op: 'upsert', rev: 2, key: '23' }]);
-    practice.close();
-  });
-
-  it('two times in a row, so it takes no try away from the entry', async () => {
-    let left = 2;
-    const person: Person = { before: (files) => (left-- > 0 ? edited(files, String(left + 5), { TELCLI: PHONE }) : files) };
-    const { practice, ends, desks } = await tab(database(), { person });
-    await practice.save(ANA, ONE);
-    await ends(ONE, 'saved');
-    expect([phoneOf(practice.files(), '5'), phoneOf(practice.files(), '6')]).toEqual([PHONE, PHONE]);
-    expect(desks()).toHaveLength(2);
-    practice.close();
-  });
-
-  it('the plug is pulled while the work of the desk is being looked at', async () => {
-    const { held, pcs } = hangs(1);
-    const { practice, ends } = await tab(database(), { person: { before: once(phone) }, pcs });
-    await practice.save(ANA, ONE);
-    await held;
-    await practice.cut();
-    await ends(ONE, 'saved');
-    expect(phoneOf(practice.files(), '5')).toBe(PHONE);
-    expect(last(practice.files(), 1)).toEqual([['23', 'SAMPLE, ANA']]);
-    practice.close();
-  });
-
-  it('the plug is pulled while we type after the desk', async () => {
-    const { held, pcs } = hangs(1, 'type');
-    const { practice, ends } = await tab(database(), { person: { before: once(phone) }, pcs });
-    await practice.save(ANA, ONE);
-    await held;
-    await practice.cut();
-    await ends(ONE, 'saved');
-    expect(phoneOf(practice.files(), '5')).toBe(PHONE);
-    expect(last(practice.files(), 1)).toEqual([['23', 'SAMPLE, ANA']]);
+    expect(['5', '6', '7'].map((key) => phoneOf(practice.files(), key))).toEqual([PHONE, PHONE, PHONE]);
     practice.close();
   });
 });
 
-describe('when it cannot be told apart, nothing is called saved, and the work of the desk stays', () => {
-  it('an old customer changed while we typed', async () => {
+describe('the desk worked while we typed', () => {
+  it.each([...WORKS.slice(1), ['one customer more than we typed', (files: Files) => typed(files, '77', { NOMCLI: 'SAMPLE, DESK', CEPCLI: '13010001', UFCLI: 'SP', CONSOR: 'N' })] as (typeof WORKS)[number]])('%s: our entry can be in that book, so it is not typed again', async (_, work) => {
     const name = database();
-    const { practice, ends, typings } = await tab(name, { person: { after: once(phone) } });
+    const first = await tab(name, { person: { after: once(work) } });
+    await first.practice.save(ANA, ONE);
+    await first.ends(ONE, 'unsure');
+    expect([first.practice.stored().size, first.typings(ONE)]).toEqual([0, 1]);
+    const found = first.practice.question()!.files!;
+    expect(names(found)).toContain('SAMPLE, ANA');
+    // It all stays after a cut and in the next page.
+    await first.practice.cut();
+    expect(text(first.practice.question()!.files)).toEqual(text(found));
+    first.practice.close();
+    const { practice, ends, job, typings } = await tab(name);
+    await few();
+    expect(practice.question()).toMatchObject({ id: ONE, usable: true });
+    expect(text(practice.question()!.files)).toEqual(text(found));
+    await practice.choose('found');
+    expect(job(ONE)).toMatchObject({ state: 'unsure', reason: 'may_be_there' });
+    // "It is not there" and "Try again": the copy looks, and it can be there.
     await practice.save(ANA, ONE);
-    await ends(ONE, 'unsure');
-    expect(practice.stored().has(ONE)).toBe(false);
-    expect(typings(ONE)).toBe(1);
-    expect(phoneOf(practice.files(), '5')).toBe(PHONE);
-    expect(phoneOf((await kept(name)).head!.files, '5')).toBe(PHONE);
-    // The next entry goes on from that book.
+    await few();
+    expect([job(ONE)!.state, typings(ONE), practice.question()]).toEqual(['unsure', 0, undefined]);
     await practice.save(BEA, TWO);
     await ends(TWO, 'saved');
-    expect(phoneOf(practice.files(), '5')).toBe(PHONE);
-    expect(last(practice.files(), 1)[0]![1]).toBe('SAMPLE, BEA');
-    practice.close();
-  });
-
-  it('the plug is pulled at that moment: our entry can be in the book, so it is not typed a second time', async () => {
-    const { held, pcs } = hangs(2); // the first time is the computer where we typed
-    const { practice, ends, typings } = await tab(database(), { person: { after: once(phone) }, pcs });
-    await practice.save(ANA, ONE);
-    await held;
-    await practice.cut();
-    await ends(ONE, 'unsure');
-    expect(phoneOf(practice.files(), '5')).toBe(PHONE);
-    expect(checker.rows(practice.files()).filter((r) => r.values.NOMCLI === 'SAMPLE, ANA')).toHaveLength(1);
-    expect(typings(ONE)).toBe(2); // the second time it came to its turn, and no key was pressed
-    practice.close();
-  });
-
-  it('one customer more than we typed', async () => {
-    const { practice, ends } = await tab(database(), { person: { after: once((files) => typed(files, '77', { NOMCLI: 'SAMPLE, DESK', CEPCLI: '13010001', UFCLI: 'SP', CONSOR: 'N' })) } });
-    await practice.save(ANA, ONE);
-    await ends(ONE, 'unsure');
-    expect(last(practice.files(), 1)).toEqual([['77', 'SAMPLE, DESK']]);
-    practice.close();
-  });
-
-  it('something in another file of the shop: no screen of ours can show it, so a person taps before anything is typed', async () => {
-    const { practice, ends } = await tab(database(), { person: { before: once(parts) } });
-    await practice.save(ANA, ONE);
-    await ends(ONE, 'conflict');
-    const had = parts(book).find(([name]) => name === 'CVBPECAS.DBF')![1];
-    const has = () => practice.files().find(([name]) => name === 'CVBPECAS.DBF')![1];
-    expect(has()).toEqual(had);
-    expect(last(practice.files(), 1)[0]![0]).toBe('22');
+    expect(names(practice.files()).filter((who) => who === 'SAMPLE, ANA')).toHaveLength(1);
     expect(practice.stored().has(ONE)).toBe(false);
-    // "Keep mine" sends the same entry again. It is typed into the book with the work of the desk.
-    expect(await practice.save(ANA, ONE)).toEqual({ id: ONE });
-    await ends(ONE, 'saved');
-    expect(has()).toEqual(had);
-    expect(last(practice.files(), 1)).toEqual([['23', 'SAMPLE, ANA']]);
     practice.close();
   });
 
-  it('the second computer does not show it as the file has it: nothing is typed into the older book, not even after a tap', async () => {
-    let bad = true;
-    const pcs = (own: Computers): Computers => ({ ...own, make: (seen) => { const pc = own.make(seen); return { ...pc, open: async (plan) => (bad && checker.decode(plan.code) === '5' ? undefined : pc.open(plan)) }; } });
-    const { practice, ends, job } = await tab(database(), { person: { before: once(phone) }, pcs });
+  it('with the last good book our entry is typed again, because that book never had it', async () => {
+    const { practice, ends } = await tab(database(), { person: { after: once(phone) } });
     await practice.save(ANA, ONE);
-    await ends(ONE, 'conflict');
-    const first = job(ONE)!.stateVersion;
-    await practice.save(ANA, ONE);
-    await vi.waitFor(() => expect(job(ONE)).toMatchObject({ state: 'conflict', stateVersion: expect.toSatisfy((v: number) => v > first) as number }));
-    expect(practice.files().map(([, b]) => b.length)).toEqual(book.map(([, b]) => b.length));
-    bad = false;
-    await practice.save(ANA, ONE);
+    await ends(ONE, 'unsure');
+    await practice.choose('last');
     await ends(ONE, 'saved');
-    expect(phoneOf(practice.files(), '5')).toBe(PHONE);
+    expect([phoneOf(practice.files(), '5'), names(practice.files())]).toEqual([phoneOf(book, '5'), ['SAMPLE, ANA']]);
     practice.close();
   });
 
-  it('a browser without room', async () => {
-    let room = false;
-    const change = (keep: Keep): Keep => ({ ...keep, save: async (...all) => { if (!room) throw new KeepError('full'); return keep.save(...all); } });
-    const { practice, ends, job } = await tab(database(), { person: { before: once(phone) }, change });
+  it('a wrong word in our own customer: nobody can say whose word that is', async () => {
+    const { practice, ends } = await tab(database(), { person: { after: once((files) => edited(files, '23', { NOMCLI: 'SAMPLE, ENA' })) } });
     await practice.save(ANA, ONE);
-    await ends(ONE, 'set_aside');
-    expect(job(ONE)!.reason).toBe('storage_full');
-    room = true;
-    await practice.save(ANA, ONE);
-    await ends(ONE, 'saved');
-    expect(phoneOf(practice.files(), '5')).toBe(PHONE);
+    await ends(ONE, 'unsure');
+    await practice.choose('found');
+    await few();
+    expect([names(practice.files()), practice.stored().size]).toEqual([['SAMPLE, ENA'], 0]);
     practice.close();
   });
 
-  it('another tab went on from the same book, so the two cannot both be kept', async () => {
-    const name = database();
-    let work = (files: Files) => files;
-    const here = await tab(name, { person: { before: (files) => work(files) } });
-    const other = await tab(name);
-    await other.practice.save(BEA, TWO);
-    await other.ends(TWO, 'saved');
-    work = phone;
-    await here.practice.save(ANA, ONE);
-    await here.ends(ONE, 'conflict');
-    work = (files) => files;
-    await here.practice.save(ANA, ONE);
-    await vi.waitFor(() => expect(here.typings(ONE)).toBeGreaterThan(1));
-    await here.ends(ONE, 'conflict');
-    expect(here.practice.stored().has(ONE)).toBe(false);
-    other.practice.close();
-    here.practice.close();
-  });
-
-  it('another tab went on, and somebody worked at the computer that still stood here', async () => {
-    const name = database();
-    let worked = false;
-    const pcs = (own: Computers): Computers => ({ ...own, make: (seen) => { const pc = own.make(seen); return { ...pc, files: async () => (worked ? phone(await pc.files()) : pc.files()) }; } });
-    const here = await tab(name, { pcs });
-    const other = await tab(name);
-    await other.practice.save(ANA, ONE);
-    await other.ends(ONE, 'saved');
-    await here.practice.save(ANA, ONE); // the same entry, so this tab takes over the book of the other one and types nothing
-    await here.ends(ONE, 'saved');
-    worked = true;
-    await here.practice.save(BEA, TWO);
-    await here.ends(TWO, 'conflict');
-    expect(here.practice.stored().has(TWO)).toBe(false);
-    other.practice.close();
-    here.practice.close();
+  it('a file is gone: the shop cannot go on with that disk, but it is kept until the person takes the last good book', async () => {
+    const { practice, ends } = await tab(database(), { person: { after: once((files) => files.filter(([name]) => name !== 'CVBPECAS.DBF')) } });
+    await practice.save(ANA, ONE);
+    await ends(ONE, 'unsure');
+    expect(practice.question()).toMatchObject({ usable: false, files: expect.any(Array) as unknown });
+    await expect(practice.choose('found')).rejects.toThrow('cannot go on');
+    expect(practice.question()!.files).toHaveLength(book.length + program.length - 1);
+    await practice.choose('last');
+    await ends(ONE, 'saved');
+    practice.close();
   });
 });
 
-describe('a fault of our own typing, or of a file, is nobody else\'s work', () => {
-  const wrongWord = (files: Files) => edited(files, '23', { NOMCLI: 'SAMPLE, ENA' });
-  it('a wrong word in our own customer is typed again from the clean book', async () => {
-    const { practice, ends, desks, typings } = await tab(database(), { person: { after: once(wrongWord) } });
+describe('the plug is pulled', () => {
+  const held = () => { let open!: () => void; const shut = new Promise<void>((done) => { open = done; }); let times = 0; return { open, typing: () => (times++ ? Promise.resolve() : shut) }; };
+  it('while we typed, and the disk can be read and holds nothing else: it is typed again by itself', async () => {
+    const { practice, ends, typings } = await tab(database(), { typing: held().typing });
+    await practice.save(ANA, ONE);
+    await vi.waitFor(() => expect(typings(ONE)).toBe(1));
+    await practice.cut();
+    await ends(ONE, 'saved');
+    expect([typings(ONE), names(practice.files())]).toEqual([2, ['SAMPLE, ANA']]);
+    practice.close();
+  });
+
+  it('while we typed, and the disk cannot be read: a person taps first', async () => {
+    const pcs = (own: Computers): Computers => ({ ...own, cut: async () => { await own.cut(); return undefined; } });
+    const { practice, ends, job, typings } = await tab(database(), { typing: held().typing, pcs });
+    await practice.save(ANA, ONE);
+    await vi.waitFor(() => expect(typings(ONE)).toBe(1));
+    await practice.cut();
+    await few();
+    expect([job(ONE), typings(ONE)]).toMatchObject([{ state: 'unsure', reason: 'computer_lost' }, 1]);
+    await practice.choose('last');
+    await ends(ONE, 'saved');
+    expect(names(practice.files())).toEqual(['SAMPLE, ANA']);
+    practice.close();
+  });
+
+  it('while nobody typed here, but somebody worked at the desk: the next entry asks', async () => {
+    const pcs = (own: Computers): Computers => ({ ...own, cut: async () => { const disk = await own.cut(); return disk && phone(disk); } });
+    const { practice, ends, typings } = await tab(database(), { pcs });
+    await practice.cut();
+    await practice.save(ANA, ONE);
+    await ends(ONE, 'unsure');
+    expect(typings(ONE)).toBe(0);
+    await practice.choose('found');
+    await ends(ONE, 'saved');
+    expect([phoneOf(practice.files(), '5'), names(practice.files())]).toEqual([PHONE, ['SAMPLE, ANA']]);
+    practice.close();
+  });
+});
+
+describe('a fault of our own, and nobody was at the desk', () => {
+  const stops = (times: number) => { let left = times; return async () => { if (left-- > 0) throw new Stop('stopped', 'the screen was not what it must be'); }; };
+  it.each([[1, 'saved', 2], [9, 'set_aside', 2]])('the typing stops %i times: %s', async (times, end, tries) => {
+    const { practice, ends, typings } = await tab(database(), { typing: stops(times) });
+    await practice.save(ANA, ONE);
+    await ends(ONE, end);
+    expect([typings(ONE), practice.question()]).toEqual([tries, undefined]);
+    expect(names(practice.files())).toEqual(end === 'saved' ? ['SAMPLE, ANA'] : []);
+    practice.close();
+  });
+
+  it('a browser without room for the question still types nothing', async () => {
+    let room = false;
+    const change = (keep: Keep): Keep => ({ ...keep, ask: async (...all) => { if (!room) throw new KeepError('full'); return keep.ask(...all); } });
+    const { practice, ends, typings } = await tab(database(), { person: { before: once(phone) }, change });
+    await practice.save(ANA, ONE);
+    await ends(ONE, 'unsure');
+    await practice.save(ANA, ONE);
+    await few();
+    expect([typings(ONE), practice.question()!.usable, text(practice.files())]).toEqual([1, true, text(book)]);
+    await expect(practice.choose('found')).rejects.toMatchObject({ why: 'full' });
+    expect(practice.question()!.usable).toBe(true);
+    room = true;
+    await practice.choose('found');
+    await ends(ONE, 'saved');
+    expect(phoneOf(practice.files(), '5')).toBe(PHONE);
+    practice.close();
+  });
+
+  it('nobody was there: one typing and one revision', async () => {
+    const { practice, ends, typings, job } = await tab(database());
     await practice.save(ANA, ONE);
     await ends(ONE, 'saved');
-    expect(typings(ONE)).toBe(2);
-    expect(desks()).toEqual([]);
-    expect(last(practice.files(), 2)).toEqual([[...last(book, 1)[0]!], ['23', 'SAMPLE, ANA']]);
-    practice.close();
-  });
-
-  it('the same wrong word two times sets the entry aside, and the book stays as it was', async () => {
-    const { practice, ends, desks } = await tab(database(), { person: { after: wrongWord } });
-    await practice.save(ANA, ONE);
-    await ends(ONE, 'set_aside');
-    expect(desks()).toEqual([]);
-    expect(customers(practice.files())).toEqual(customers(book));
-    practice.close();
-  });
-
-  it.each([1, 9])('an old record that is wrong only in the file that came out %i times: the old screen shows the right one', async (times) => {
-    let left = times;
-    const pcs = (own: Computers): Computers => ({ ...own, make: (seen) => {
-      const pc = own.make(seen);
-      return { ...pc, async files() {
-        const files = await pc.files();
-        // Only after typing. The second computer of the same entry then reads what the first one gave.
-        if (shape(customers(files)).count !== 23 || left-- <= 0) return files;
-        return edited(files, '1', { NOMCLI: 'ZAMPLE' });
-      } };
-    } });
-    const { practice, ends, desks, typings } = await tab(database(), { pcs });
-    await practice.save(ANA, ONE);
-    await ends(ONE, times === 1 ? 'saved' : 'set_aside');
-    expect(typings(ONE)).toBe(2);
-    expect(desks()).toEqual([]);
-    expect(checker.rows(practice.files())[0]!.values.NOMCLI).toBe(checker.rows(book)[0]!.values.NOMCLI);
-    practice.close();
-  });
-
-  it('nobody was there: one typing, one revision, and no work of a desk', async () => {
-    const { practice, ends, desks, typings, job } = await tab(database());
-    await practice.save(ANA, ONE);
-    await ends(ONE, 'saved');
-    expect([typings(ONE), desks().length, job(ONE)!.receipt!.rev]).toEqual([1, 0, 1]);
+    expect([typings(ONE), job(ONE)!.receipt!.rev, practice.question()]).toEqual([1, 1, undefined]);
     practice.close();
   });
 });

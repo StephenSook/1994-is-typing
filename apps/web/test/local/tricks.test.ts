@@ -30,7 +30,8 @@ async function open({ slow = false, broken }: { slow?: boolean; broken?: Checker
   const reports: Report[] = [];
   tricks.face.subscribe(() => { const now = tricks.face.get(); if (now) reports.push(now); });
   const states = () => events.flatMap((e) => (e.t === 'job' && e.id === ID ? [e.state] : []));
-  const saved = () => vi.waitFor(() => expect(practice.stored().has(ID)).toBe(true));
+  // The book is kept a moment before the copy says so. Both must have happened.
+  const saved = () => vi.waitFor(() => { expect(practice.stored().has(ID)).toBe(true); expect(states().at(-1)).toBe('saved'); });
   return { practice, tricks, reports, events, states, saved, last: () => reports.at(-1) };
 }
 /** An entry that nobody touches. */

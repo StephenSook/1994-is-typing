@@ -43,6 +43,12 @@ const save = (page, values = JOAO) => page.evaluate((v) => window.practice.save(
 const reached = (page, id, states) => page.waitForFunction(([i, s]) => window.events.find((e) => e.t === 'job' && e.id === i && s.includes(e.state)), [id, states], { timeout: 60000, polling: 20 }).then((h) => h.jsonValue());
 const DONE = ['saved', 'refused', 'set_aside', 'conflict', 'unsure'];
 const kept = (page) => page.evaluate(() => ({ rows: window.practice.records().length, stored: [...window.practice.stored()], names: window.practice.records().map((r) => r.values.name) }));
+/** Waits until the copy asks a person, the entry with this number, and says what was found. `after` = so many times it was typed by then. */
+const asks = (page, id, after) => page.waitForFunction(([i, n]) => {
+  const q = window.practice.question();
+  const typings = window.events.filter((e) => e.t === 'job' && e.id === i && e.state === 'typing').length;
+  return q?.id === i && typings >= n && { typings, usable: q.usable, kept: !!q.files, key: window.say(i).key };
+}, [id, after], { timeout: 60000, polling: 20 }).then((h) => h.jsonValue());
 const clean = async (page) => assert.deepEqual(await page.evaluate(() => window.wrong), [], 'every message keeps the contract');
 /** What the browser's database itself holds, read without our code. */
 const database = (page) => page.evaluate(() => new Promise((done, fail) => {
@@ -136,7 +142,14 @@ const tests = {
       assert.equal(states[0] === 'saved', rev === 1);
       seen.add(rev);
       await page.evaluate(() => window.begin(0));
-      if (rev === 0) assert.equal((await reached(page, id, DONE)).state, 'saved', 'it is typed again from the old book');
+      if (rev === 0) {
+        // Nobody can see any more what was on that computer. So nothing is typed before a person taps.
+        assert.deepEqual(await asks(page, id, 0), { typings: 0, usable: false, kept: false, key: 'unsure' });
+        await page.waitForTimeout(100);
+        assert.equal((await kept(page)).rows, START_ROWS);
+        await page.evaluate(() => window.practice.choose('last'));
+        assert.equal((await reached(page, id, ['saved', 'set_aside', 'refused'])).state, 'saved', 'it is typed again into the old book');
+      }
       assert.deepEqual(await kept(page), { rows: START_ROWS + 1, stored: [id], names: (await kept(page)).names }, 'once, not twice');
       await clean(page);
       await page.evaluate(() => window.practice.clear());
@@ -144,6 +157,20 @@ const tests = {
     }
     assert.deepEqual([...seen].sort(), [0, 1], 'the cuts must fall on both sides of the write');
     return 'cut 15 times';
+  },
+
+  async pulled_plug_reads_the_disk({ context }) {
+    // The page stays, only the old computer loses its power. Its disk can still be read, and it holds nothing but our work. So nobody is asked.
+    const page = await open(context, true, 25);
+    for (const [when, wait] of [['typing', 0], ['typing', 700], ['checking', 0], ['checking', 30]]) {
+      const id = await save(page, { ...JOAO, name: `Cut ${when} ${wait}` });
+      await reached(page, id, [when]);
+      await page.waitForTimeout(wait);
+      await page.evaluate(() => window.practice.cut());
+      assert.equal((await reached(page, id, DONE)).state, 'saved', `${when} ${wait}`);
+    }
+    assert.deepEqual((await kept(page)).names.slice(START_ROWS), ['CUT TYPING 0', 'CUT TYPING 700', 'CUT CHECKING 0', 'CUT CHECKING 30'], 'each once, not twice');
+    await clean(page);
   },
 
   async practice_never_sends({ context }) {
@@ -174,11 +201,18 @@ const tests = {
     }, at);
     for (const at of ['new', 'old']) {
       await bend(at);
-      const end = await reached(page, await save(page), DONE);
-      assert.equal(end.state, 'set_aside', `a wrong byte in the ${at} row`);
-      assert.ok(await page.evaluate(() => window.bent) >= 2, 'the test must really change the file');
-      await page.evaluate(() => window.unbend());
-      assert.deepEqual(await database(page).then(({ rev, receipts }) => [rev, receipts]), [0, 0]);
+      const was = await database(page);
+      const id = await save(page);
+      // Nobody can say who wrote that byte. So the copy asks, each time, and a person who takes the last good book gets it typed again.
+      for (const times of [1, 2]) {
+        assert.deepEqual(await asks(page, id, times), { typings: times, usable: true, kept: true, key: 'unsure' }, `a wrong byte in the ${at} row`);
+        assert.ok(await page.evaluate(() => window.bent) >= times, 'the test must really change the file');
+        assert.deepEqual(await database(page).then(({ rev, receipts }) => [rev, receipts]), [was.rev, was.receipts]);
+        if (times === 2) await page.evaluate(() => window.unbend());
+        await page.evaluate(() => window.practice.choose('last'));
+      }
+      await page.waitForFunction((i) => window.practice.stored().has(i), id, { timeout: 60000 });
+      assert.equal((await database(page)).rev, was.rev + 1);
     }
     assert.equal((await reached(page, await save(page), DONE)).state, 'saved', 'an honest computer still saves');
     // Then somebody changes one byte of the kept book.
@@ -216,24 +250,32 @@ const tests = {
       };
     }, what);
     const five = (page) => page.evaluate(() => window.practice.records().find((r) => r.key === '5')?.values.phone ?? 'gone');
-    for (const [what, end, phone] of [['phone', 'saved', '(0019)555-0199'], ['gone', 'saved', 'gone'], ['parts', 'conflict', '(0019)555-0104']]) {
-      const page = await open(context, false);
+    const joao = async (page) => (await kept(page)).names.filter((n) => n === 'SAMPLE, JOÃO').length;
+    const OLD = '(0019)555-0104';
+    for (const [what, takes, phone] of [['phone', 'found', '(0019)555-0199'], ['gone', 'last', OLD], ['parts', 'found', OLD]]) {
+      let page = await open(context, false);
       await work(page, what);
       await page.evaluate(() => window.begin(0));
       const id = await save(page);
-      const first = await reached(page, id, DONE);
-      assert.equal(first.state, end, `${what}: ${first.reason ?? ''}`);
+      assert.deepEqual(await asks(page, id, 1), { typings: 1, usable: true, kept: true, key: 'unsure' }, what);
+      const waits = await save(page, { ...JOAO, name: 'Second' });
+      // A reload in between loses nothing, and types nothing.
+      const found = () => page.evaluate(() => window.practice.question().files.map(([n, b]) => [n, [...b]]));
+      const before = await found();
+      await page.close();
+      page = await open(context);
+      assert.deepEqual(await asks(page, id, 0), { typings: 0, usable: true, kept: true, key: 'unsure' }, what);
+      assert.deepEqual(await found(), before, 'the disk exactly as it was found');
+      assert.deepEqual([await five(page), await joao(page), (await database(page)).rev], [OLD, 0, 0], 'the shop has the last good book');
+      await page.evaluate((b) => window.practice.choose(b), takes);
+      await page.waitForFunction((i) => window.practice.stored().has(i), waits, { timeout: 60000 });
       assert.equal(await five(page), phone, what);
-      // Once it found the work of the desk, and once it typed or asked. A third time would be a computer that got stuck.
-      assert.equal(await page.evaluate((i) => window.events.filter((e) => e.t === 'job' && e.id === i && e.state === 'typing').length, id), 2, `${what}: tries`);
-      assert.equal((await database(page)).rev, end === 'saved' ? 2 : 1, 'the work of the desk has its own number');
-      if (end === 'conflict') {
-        assert.notEqual(await page.evaluate((i) => window.say(i).key, id), 'saved_in_browser');
-        // The person taps again, and the same entry goes into that book.
-        await page.evaluate(([i, v]) => window.practice.save(v, i), [id, JOAO]);
-        await page.waitForFunction((i) => window.practice.stored().has(i), id, { timeout: 60000 });
-      }
-      assert.deepEqual((await kept(page)).names.filter((n) => n === 'SAMPLE, JOÃO').length, 1, 'once, not twice');
+      // In the book that was found our entry can be there already, so the copy does not say that it is saved and never types it again.
+      const now = await page.evaluate((i) => window.say(i).key, id);
+      assert.equal(now, takes === 'found' ? 'unsure' : 'saved_in_browser', what);
+      await page.evaluate(([i, v]) => window.practice.save(v, i), [id, JOAO]);
+      await page.waitForTimeout(300);
+      assert.equal(await joao(page), 1, 'once, not twice');
       await clean(page);
       await page.evaluate(() => window.practice.clear());
       await page.close();
@@ -327,7 +369,7 @@ else for (const engine of (process.env.ENGINES ?? 'chromium,firefox,webkit').spl
     try {
       const note = await Promise.race([test({ context, engine }), new Promise((_, fail) => { setTimeout(() => fail(Error('took over 2 minutes')), 120000).unref(); })]);
       console.log(note?.startsWith('only') ? 'SKIP' : 'pass', engine, name, `${Date.now() - start} ms`, note ?? '');
-    } catch (error) { bad++; console.log('FAIL', engine, name, error.message); }
+    } catch (error) { bad++; console.log('FAIL', engine, name, error.message, 'actual' in error ? JSON.stringify(error.actual) : ''); }
     await context.close();
   }
   await browser.close();

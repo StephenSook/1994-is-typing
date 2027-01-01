@@ -5,8 +5,6 @@ import type { Answer, Ask, Files, Start } from './pc.worker';
 export interface Seen {
   frame(f: Extract<Answer, { t: 'frame' }>): void;
   tell(step: Extract<Answer, { t: 'tell' }>['step']): void;
-  /** What is on the disk when an entry is about to be typed. Its first key comes right after that. */
-  book(files: Files): void;
 }
 export interface Computer {
   start(files: Files, today: Date): Promise<void>;
@@ -14,14 +12,23 @@ export interface Computer {
   /** Nothing when the program says that it has no such customer. */
   open(plan: Plan): Promise<Shown | undefined>;
   files(): Promise<Files>;
+  /** The disk as it is, and the computer is off in the same moment. */
+  last(): Promise<Files>;
   /** Stops its clock, so a computer that waits costs nothing. */
   rest(): Promise<void>;
   end(): void;
 }
-export interface Computers { make(seen: Seen): Computer; end(): void }
+export interface Computers {
+  make(seen: Seen): Computer;
+  /** Pulls the plug, and gives back what was on the disk in that moment. Nothing when it could not be read any more. */
+  cut(): Promise<Files | undefined>;
+  end(): void;
+}
 
 /** Longer than any single wait of the driver. After this the worker itself is gone or stuck. */
 const LIMIT = 180000;
+/** How long a computer whose plug is pulled has to say what is on its disk. */
+const LAST = 3000;
 
 type Waits = { done: (result: unknown) => void; fail: (error: Error) => void; timer: ReturnType<typeof setTimeout> };
 
@@ -39,7 +46,6 @@ export function computers(engine: Pick<Start, 'engine' | 'wasm'>): Computers {
       const answer = e.data;
       if (answer.t === 'frame') on?.frame(answer);
       else if (answer.t === 'tell') on?.tell(answer.step);
-      else if (answer.t === 'book') on?.book(answer.files);
       else if (answer.t === 'done') settle()?.done(answer.result);
       else if (answer.t === 'stop') settle()?.fail(answer.how === 'broken' ? new Error(answer.reason) : new Stop(answer.how, answer.reason));
     };
@@ -59,6 +65,7 @@ export function computers(engine: Pick<Start, 'engine' | 'wasm'>): Computers {
     type: (plan) => own(seen, { op: 'type', plan }),
     open: (plan) => own(seen, { op: 'open', plan }),
     files: () => own(seen, { op: 'files' }),
+    last: async () => { const files = await own<Files>(seen, { op: 'last' }); if (on === seen) on = undefined; return files; },
     rest: () => own(seen, { op: 'rest' }),
     end() {
       if (on !== seen) return;
@@ -67,5 +74,20 @@ export function computers(engine: Pick<Start, 'engine' | 'wasm'>): Computers {
       else worker?.postMessage({ op: 'off' } satisfies Ask);
     },
   });
-  return { make, end: () => pull(new Stop('stopped', 'the practice copy was closed')) };
+  function cut() {
+    const old = worker;
+    const ran = on;
+    worker = undefined;
+    on = undefined;
+    settle()?.fail(new Stop('stopped', 'the power was cut'));
+    if (!old || !ran) { old?.terminate(); return Promise.resolve(undefined); }
+    return new Promise<Files | undefined>((done) => {
+      const end = (files?: Files) => { clearTimeout(timer); old.terminate(); done(files); };
+      const timer = setTimeout(end, LAST);
+      old.onmessage = (e: MessageEvent<Answer>) => { if (e.data.t === 'disk') end(e.data.files); };
+      old.onerror = () => { end(); };
+      old.postMessage({ op: 'cut' } satisfies Ask);
+    });
+  }
+  return { make, cut, end: () => pull(new Stop('stopped', 'the practice copy was closed')) };
 }

@@ -1,0 +1,68 @@
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
+import type { Checker } from '../../src/local/checker';
+import { realChecker } from './book';
+import { ACTS, MOMENTS, play, type Happens, type Tap } from './model';
+
+let checker: Checker;
+beforeAll(async () => { checker = await realChecker(); });
+
+/** The 14 faults that a review found in the code that merged the work of the desk by itself, one line for each. */
+const FOUND: [string, Happens[], Tap[]?][] = [
+  ['1 a reload after the mixed book was kept', [{ at: 'typed', does: 'phone5' }, { at: 'after keep', does: 'reload' }]],
+  ['2 the desk finishes our form, then a new try', [{ at: 'typing', does: 'ours' }, { at: 'typing', does: 'phone5' }]],
+  ['3 a new try of an entry that is in doubt', [{ at: 'typed', does: 'phone5' }]],
+  ['4 the desk before and during the same try', [{ at: 'first', does: 'phone5' }, { at: 'typing', does: 'phone6' }]],
+  ['5 the desk takes the number that we had in mind', [{ at: 'typing', does: 'add' }]],
+  ['6 another file of the shop', [{ at: 'typing', does: 'parts' }]],
+  ['7 a broken letter hides real work', [{ at: 'typed', does: 'phone5' }, { at: 'typed', does: 'corrupt' }]],
+  ['8 a broken letter, and no screen to ask', [{ at: 'typed', does: 'corrupt' }, { at: 'open 1', does: 'noScreen' }], ['last', 'again']],
+  ['9 the plug is pulled after the desk worked while we typed', [{ at: 'typed', does: 'phone5' }, { at: 'typed', does: 'cut' }]],
+  ['10 a reload while the work of the desk waits', [{ at: 'idle', does: 'phone5' }, { at: 'open 2', does: 'noScreen' }], ['reload', 'again']],
+  ['11a the first computer, after its disk was read', [{ at: 'typed', does: 'phone5' }, { at: 'open 1', does: 'phone6' }]],
+  ['11b the second computer, while we look', [{ at: 'opened 2', does: 'phone5' }]],
+  ['12 the desk works again and again', [1, 2, 3, 4, 5].map((nth) => ({ at: 'first', does: nth % 2 ? 'phone5' : 'phone6', nth }) as Happens)],
+  ['13 another tab went on', [{ at: 'idle', does: 'phone5' }, { at: 'idle', does: 'tab' }], ['again', 'other', 'again']],
+  ['14 the screen shows another customer', [{ at: 'idle', does: 'phone5' }, { at: 'open 2', does: 'wrongCode' }]],
+];
+it.each(FOUND)('%s', async (_name, happens, taps) => { expect(await play(checker, happens, taps)).toEqual([]); });
+/** Faults of the new rule that the random orders found while it was written. */
+const OURS: [string, Happens[], Tap[]][] = [
+  ['the plug is pulled during the last look', [{ at: 'idle', does: 'add' }, { at: 'files 2', does: 'cut' }], ['last', 'again']],
+  ['the same tap while the question is written down', [{ at: 'typed', does: 'phone5' }, { at: 'before keep', does: 'again' }], ['again', 'found', 'again']],
+];
+it.each(OURS)('%s', async (_name, happens, taps) => { expect(await play(checker, happens, taps)).toEqual([]); });
+it('nothing happens, and the entry is saved', async () => { expect(await play(checker, [])).toEqual([]); });
+
+// What goes wrong here is planted, so its warnings say nothing new.
+beforeEach(() => { vi.spyOn(console, 'warn').mockReturnValue(undefined); });
+afterEach(() => { vi.restoreAllMocks(); });
+
+/** The same numbers for the same seed, so a fault can be played again. */
+function dice(seed: number) {
+  let a = seed * 0x9e3779b1;
+  return (below: number) => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) % below;
+  };
+}
+const TAPS: Tap[] = ['found', 'last', 'again', 'reload', 'other'];
+function orders(seed: number): [Happens[], Tap[]] {
+  const any = dice(seed);
+  return [
+    Array.from({ length: 1 + any(4) }, () => ({ at: MOMENTS[any(MOMENTS.length)]!, does: ACTS[any(ACTS.length)]!, nth: any(4) ? 1 : 2 })),
+    [...Array.from({ length: 5 }, () => TAPS[any(TAPS.length)]!), 'found', 'again'],
+  ];
+}
+const FROM = Number(process.env.MODEL_FROM ?? 1);
+const MANY = Number(process.env.MODEL_ORDERS ?? 200);
+it(`${MANY} random orders`, async () => {
+  const wrong: string[] = [];
+  for (let seed = FROM; seed < FROM + MANY; seed++) {
+    const [happens, taps] = orders(seed);
+    const broken = await play(checker, happens, taps);
+    if (broken.length) wrong.push(`${seed}: ${happens.map((h) => `${h.does} at ${h.at} (${h.nth})`).join(', ')}; ${taps.join(' ')}: ${broken[0]}`);
+  }
+  expect(wrong).toEqual([]);
+}, 10000 + MANY * 3000);

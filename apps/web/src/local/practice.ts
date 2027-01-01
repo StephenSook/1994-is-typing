@@ -1,13 +1,15 @@
 // The practice copy. It runs the real program in this browser and gives the page the same messages as the cloud.
 // One entry: type it, let the program close its files, take them out, open them again in a second old computer,
 // read the record there, check both books, and only then keep the book and its receipt in one step.
+// Every old computer is looked at once more before it goes, every file of it. What our entry does not explain is kept as it was found,
+// nothing is saved and nothing is typed, until a person takes the book as it was found or the last good one.
 import type { JobInSnapshot, LiveEvent, Power, PracticeJob, ReceiptDraft, ReceiptView, Vals } from '@1994/contract';
 import { bookSha, hex, Refusal, seenHash, type BookRow, type Checker } from './checker';
 import type { Computer, Computers, Seen } from './computer';
 import { Stop, type Plan, type Shown } from './driver';
-import { KeepError, type Entry, type Head, type Keep, type Shop } from './keep';
+import { KeepError, type Entry, type Head, type Keep, type Question, type Shop } from './keep';
 import type { Files } from './pc.worker';
-import { approve, BOXES, columnFor, keysFor, map, plain, readBox, readColumn, shownFor, type Approved } from './sccv';
+import { approve, BOXES, columnFor, keysFor, map, readBox, readColumn, shownFor, type Approved } from './sccv';
 
 type Pictures = Parameters<Seen['frame']>[0];
 type Body<T> = T extends unknown ? Omit<T, 'shopId' | 'fence' | 'seq'> : never;
@@ -36,9 +38,9 @@ export interface Hand {
   /** It was kept with its receipt. */
   kept(): void;
 }
-/** Somebody else worked at the old computer, and a person has to look. conflict = nothing of this entry is in the book. unsure = it can be in there. */
-class Theirs extends Error {
-  constructor(readonly state: 'conflict' | 'unsure') { super('somebody else worked at the old computer'); }
+/** The disk holds something that our entry does not explain. Without a disk nobody could look. */
+class Odd extends Error {
+  constructor(readonly disk?: Files) { super(disk ? 'the old computer holds something that is not ours' : 'nobody could look at the old computer'); }
 }
 export type SaveAnswer = { id: string; problem?: undefined } | { id?: undefined; problem: NonNullable<Approved['problem']> };
 export interface Practice {
@@ -47,6 +49,11 @@ export interface Practice {
   stored(): ReadonlySet<string>;
   /** Takes the values of the form. The entry is kept in the browser first, so a cut only makes it wait. */
   save(values: Vals, id?: string): Promise<SaveAnswer>;
+  /** What a person has to decide before anything is typed again, and the entry that it is asked with. `files` is the disk as it was found,
+   *  and `usable` says that the shop can go on with it. */
+  question(): { id?: string; files?: Files; usable: boolean } | undefined;
+  /** The answer: go on with the book as it was found, or with the last good one. Then the other one is gone. */
+  choose(book: 'found' | 'last'): Promise<void>;
   /** Lets a hand at the files of the entry with this number, the next time it is typed and only then. A reload forgets it. */
   meddle(id: string, hand: Hand): void;
   /** Sends the snapshot and the whole screen again. */
@@ -68,25 +75,28 @@ const DEVICE = 'This browser';
 const MAX_TRIES = 2;
 const base64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes));
 const digits = (text: string) => Uint8Array.from(text, (c) => c.charCodeAt(0));
-const EMPTY: Vals = Object.fromEntries(BOXES.map((b) => [b.key, '']));
-/** An empty box with a pattern shows its marks. In the file it is nothing at all when a person only pressed Enter there. */
-const bare = (box: (typeof BOXES)[number], text: string) => (box.pattern && !box.kind && !plain(text) ? '' : text);
 const valuesOf = (row: BookRow): Vals => Object.fromEntries(BOXES.map((b) => [b.key, readColumn(b, row.values[b.column]!)]));
-/** The numbers of the customers that are not the same in both books, or are in only one of them. */
-function changedRows(a: BookRow[], b: BookRow[]): string[] {
-  const [x, y] = [a, b].map((rows) => new Map(rows.map((r) => [JSON.stringify([r.number, r.key, r.values, r.bytes]), r.key]))) as [Map<string, string>, Map<string, string>];
-  return [...new Set([...[...x].filter(([row]) => !y.has(row)), ...[...y].filter(([row]) => !x.has(row))].map(([, key]) => key))];
+const sameBytes = (a?: Uint8Array, b?: Uint8Array) => a?.length === b?.length && !a?.some((x, i) => x !== b![i]);
+const same = (a: BookRow, b: BookRow) => JSON.stringify([a.number, a.key, a.bytes]) === JSON.stringify([b.number, b.key, b.bytes]);
+/** The customers of `b` that are new there or not as in `a`. */
+const changedRows = (a: BookRow[], b: BookRow[]) => b.filter((row) => !a.some((old) => same(old, row)));
+/** Where the customers begin in their file, how many there are, and how long one is. */
+function shape(file: Uint8Array) {
+  const v = new DataView(file.buffer, file.byteOffset, file.length);
+  return { count: v.getUint32(4, true), start: v.getUint16(8, true), size: v.getUint16(10, true) };
 }
 
 export async function runPractice(parts: Parts, { onEvent, onGone, pace = 25, dark = 1500 }: Options): Promise<Practice> {
   const { keep, checker, computers, program, book } = parts;
   let shop: Shop;
   let line: Entry[];
+  let questions: Question[];
   let head: Head;
   try {
     shop = await keep.shop({ shopId: crypto.randomUUID(), deviceId: crypto.randomUUID() });
     const kept = await keep.load();
     line = kept.line;
+    questions = kept.questions;
     head = kept.head ?? { rev: 0, sha: await bookSha(book), files: book };
   } catch (error) { throw error instanceof KeepError ? new PracticeError(error.why === 'full' ? 'full' : 'closed') : error; }
   // The kept book must be byte for byte what was kept. We never type into another one.
@@ -100,9 +110,8 @@ export async function runPractice(parts: Parts, { onEvent, onGone, pace = 25, da
   let power: Power = 'on';
   let cuts = 0;
   let desk: { computer: Computer; sha: string } | undefined; // the computer that stands on the desk, and the book that it was given
-  /** What somebody else typed at the old computer and is not kept yet, the book that it was typed into, and the entry that can be in it too.
-   *  While there is such work nothing is typed, because every other book that we have is older. */
-  let theirs: { files: Files; from: string; mixed?: string } | undefined;
+  /** The disk of the computer whose plug was pulled last, and whether the entry that was in it has looked at it. */
+  let pulled: { disk: Promise<Files | undefined>; taken: boolean } | undefined;
   const emit = (body: Body<LiveEvent>) => { if (!ended) onEvent({ ...body, shopId: shop.shopId, fence: 1, seq: ++seq } as LiveEvent); };
 
   // ---------- the picture ----------
@@ -143,7 +152,7 @@ export async function runPractice(parts: Parts, { onEvent, onGone, pace = 25, da
 
   // ---------- the old computers ----------
   async function computer(files: Files) {
-    const pc = computers.make({ frame: onFrame, tell: (step) => { listen.tell(step); }, book: (all) => { listen.book(all); } });
+    const pc = computers.make({ frame: onFrame, tell: (step) => { listen(step); } });
     await pc.start([...program, ...files], new Date());
     return pc;
   }
@@ -164,7 +173,8 @@ export async function runPractice(parts: Parts, { onEvent, onGone, pace = 25, da
     if (strange || found.size !== parent.length) throw new Refusal('files', strange ?? map.file, 'a file is new or gone');
     return parent.map(([name]) => [name, found.get(name)!]);
   }
-  const take = async (pc: Computer, parent: Files) => sameFiles(bookOn(await pc.files()), parent);
+  /** Is this disk the book with this number, and the program with it? */
+  const holds = async (disk: Files, sha: string) => { try { return (await bookSha(bookOn(disk))) === sha; } catch { return false; } };
 
   function planFor(number: string, values: Vals): Plan {
     return {
@@ -205,76 +215,68 @@ export async function runPractice(parts: Parts, { onEvent, onGone, pace = 25, da
 
   const hands = new Map<string, Hand>();
   const allowed = new Set(map.sideChanges.map((s) => s.file));
+  const days = new Set(map.sideChanges.flatMap((s) => ('column' in s && s.column ? [s.column] : [])));
 
-  /** Does the old program show these customers as the file has them, and none under a number that is gone? */
-  async function shows(pc: Computer, rows: BookRow[], keys: string[]) {
-    for (const key of keys) {
-      const row = rows.find((r) => r.key === key);
-      const shown = await pc.open(planFor(key, EMPTY));
-      if (!row || !shown) { if (row || shown) return false; continue; }
-      const inFile = valuesOf(row);
-      if (BOXES.some((box, i) => bare(box, readBox(box, checker.decode(shown.boxes[i]!))) !== bare(box, inFile[box.key]!))) return false;
+  /** Is everything that is not as in the older book the work of this entry? That is one new customer at the end with our number, whose boxes
+   *  hold our words or nothing, the count and the day in the head of that file, and its index. All other bytes of every file are as before.
+   *  The index is not read here: that an index of ours points to the right customer, the second old computer shows. */
+  function explains(disk: Files, parent: Files, number: string, values: Vals): boolean {
+    let files: Files;
+    try { files = sameFiles(bookOn(disk), parent); } catch { return false; }
+    const [a, b] = [parent, files].map((f) => f.find(([name]) => name === map.file)![1]) as [Uint8Array, Uint8Array];
+    const [old, now] = [shape(a), shape(b)];
+    const grown = now.count - old.count;
+    const others = files.every(([name, bytes], i) => name === map.file || (grown === 1 && allowed.has(name)) || sameBytes(bytes, parent[i]![1]));
+    const rowsEnd = old.start + old.count * old.size;
+    if (!others || grown < 0 || grown > 1 || now.start !== old.start || now.size !== old.size || a[0] !== b[0]) return false;
+    if (!sameBytes(a.subarray(8, rowsEnd), b.subarray(8, rowsEnd))) return false;
+    if (grown === 0) return sameBytes(a.subarray(rowsEnd), b.subarray(rowsEnd));
+    const end = rowsEnd + now.size;
+    if (b.length < end || b.length > end + 1 || (b.length > end && b[end] !== 0x1a)) return false;
+    let row: BookRow | undefined;
+    try { row = checker.rows(files).find((x) => x.number === now.count) ?? checker.rows(files).filter((x) => x.key === number).at(-1); } catch { return false; }
+    if (!row || row.key !== number) return false;
+    return Object.entries(row.values).every(([column, text]) => {
+      const box = BOXES.find((x) => x.column === column);
+      if (!text.trim() || column === map.keyColumn || days.has(column)) return true;
+      return !!box && row.bytes[column]!.replace(/^(20)+|(20)+$/g, '') === hex(checker.encode(columnFor(box, values[box.key]!))).replace(/^(20)+|(20)+$/g, '');
+    });
+  }
+
+  /** Can this customer of a book be our entry? The number that we typed it under, or the same name, is enough to say so. */
+  const canBe = (entry: Entry, row: BookRow) => row.key === entry.number
+    || (entry.job.kind === 'add' && readColumn(BOXES[0]!, row.values[BOXES[0]!.column]!).trim() === entry.job.values[BOXES[0]!.key]);
+  let judged: { files?: Files; ok: boolean } | undefined; // the page asks with every picture, and the answer of a disk stays the same
+  const isUsable = (q: Question) => {
+    if (!q.files || q.from !== head.sha) return false;
+    if (judged?.files !== q.files) {
+      judged = { files: q.files, ok: true };
+      try { checker.rows(sameFiles(bookOn(q.files), head.files)); } catch { judged.ok = false; }
     }
-    return true;
-  }
+    return judged.ok;
+  };
 
-  /** Keeps what somebody else typed, as the cloud does: as a job of its own, with its own revision and receipt, in front of the entry that
-   *  waits. A second old computer must show every customer that changed as the file has it. */
-  async function keepTheirs(id: string, before: number) {
-    const { files, from, mixed } = theirs!;
-    const stop = new Theirs(mixed === id ? 'unsure' : 'conflict');
-    // Another tab went on from the same book, and two books cannot be made into one.
-    if (from !== head.sha) throw stop;
-    const started = performance.now();
-    const parent = head;
-    let pc: Computer | undefined;
-    try {
-      const rows = checker.rows(files);
-      const changed = changedRows(checker.rows(parent.files), rows);
-      drop();
-      powered(before);
-      pc = await computer(files);
-      if (!(await shows(pc, rows, changed))) throw new Refusal('screen', map.file, 'the old screen shows something else than the file');
-      const sha = await bookSha(files);
-      if ((await bookSha(await take(pc, files))) !== sha) throw new Refusal('files', map.file, 'the files changed while we only looked');
-      const rev = parent.rev + 1;
-      const own = crypto.randomUUID();
-      const receipt: ReceiptView = { jobId: own, place: 'practice', kind: 'desk', rev, device: DEVICE, file: map.file, ms: Math.round(performance.now() - started), fields: [], hidden: false };
-      const job: PracticeJob = { id: own, ...shop, placeVersion: 1, place: 'practice', kind: 'desk', sessionId: shop.deviceId };
-      const entry: Entry = { n: (line.at(-1)?.n ?? 0) + 1, job, tries: 0, view: { id: own, kind: 'desk', state: 'saved', stateVersion: 1, receipt } };
-      powered(before);
-      await keep.save({ rev, sha, files }, entry, parent);
-      head = { rev, sha, files };
-      theirs = undefined;
-      line.push(entry);
-      changedBytes(parent.files, files);
-      for (const key of changed) {
-        const row = rows.find((r) => r.key === key);
-        const values = row && valuesOf(row);
-        const about = { t: 'record', rev, formId: map.formId, key, rowVersion: rev } as const;
-        emit(values ? { ...about, op: 'upsert', hash: await seenHash(values), values } : { ...about, op: 'delete' });
-      }
-      tellJob(entry);
-      if (cuts === before) { desk = { computer: pc, sha }; pc = undefined; }
-    } catch (error) {
-      powered(before);
-      if (error instanceof KeepError && stop.state === 'conflict') throw error;
-      console.warn('The work at the old computer is not kept yet.', error);
-      throw stop;
-    } finally { pc?.end(); }
-    // No screen of ours shows the other files of the shop, so there a person has to say that it goes on.
-    const others = (book: Files) => JSON.stringify(book.filter(([name]) => name !== map.file && !allowed.has(name)).map(([name, bytes]) => [name, hex(bytes)]).sort());
-    if (stop.state === 'conflict' && others(files) === others(parent.files)) return;
-    await desk?.computer.rest().catch(() => { drop(); });
-    throw stop;
+  const unwritten = new Set<Question>();
+  let coming: Question | undefined; // it is being written down. A tap in this moment is no answer either
+  const isAsked = (id: string) => [...questions, coming].some((q) => q?.entry === id);
+  /** Keeps the disk as it was found and lets the entry wait for a person. From here on nothing is typed. */
+  async function ask(entry: Entry | undefined, from: string, files?: Files) {
+    const question: Question = { id: crypto.randomUUID(), n: (questions.at(-1)?.n ?? 0) + 1, entry: entry?.view.id, from, files };
+    await keepQuestion(question, entry);
   }
-
-  /** Did somebody else type while we typed? Only the customer with our number can be ours.
-   *  A file that says more than the old screen shows came out wrong, and is nobody's work. */
-  async function typedToo(pc: Computer, typed: Files, parent: Head, number: string) {
-    const rows = checker.rows(typed);
-    const others = changedRows(checker.rows(parent.files), rows).filter((key) => key !== number);
-    return others.length > 0 && shows(pc, rows, others).catch(() => true);
+  async function keepQuestion(question: Question, entry: Entry | undefined) {
+    if (entry) step(entry, { state: 'unsure', reason: question.files ? 'somebody_else' : 'computer_lost' });
+    coming = question;
+    try { await keep.ask(question, head, entry); unwritten.delete(question); } catch (error) {
+      if (gone(error)) return;
+      unwritten.add(question);
+      // The browser cannot write it down. It stays open here, and the entry is known there as one whose computer was lost.
+      console.warn('The question is only open in this tab.', error);
+    }
+    coming = undefined;
+    // The question and the state of the entry come out together.
+    if (!questions.includes(question)) questions.push(question);
+    if (entry) tellJob(entry);
   }
 
   /** Every new step asks this first. So nothing goes on in secret after the plug was pulled. */
@@ -283,70 +285,47 @@ export async function runPractice(parts: Parts, { onEvent, onGone, pace = 25, da
   async function run(entry: Entry) {
     const job = entry.job as Extract<PracticeJob, { kind: 'add' }>;
     const before = cuts;
+    const parent = head;
+    const number = String(Math.max(0, ...checker.rows(parent.files).map((r) => Number(r.key))) + 1);
+    const plan = planFor(number, job.values);
     entry.tries++;
+    entry.number = number;
     const hand = hands.get(job.id);
     hands.delete(job.id);
     let said: ReturnType<typeof draftFor> | undefined;
     step(entry, { state: 'typing' });
-    let pc: Computer | undefined;
-    let second: Computer | undefined;
+    // The computer that is on, and the question whether its disk holds nothing but our work.
+    let on: { pc: Computer; fits(disk: Files): boolean | Promise<boolean> } | undefined;
+    let began = false;
+    let seen: Files | undefined; // the last disk that was read, when it was ours
     try {
-      await keep.put(entry); // so a page that closes now knows it was tried
+      await keep.put(entry); // so a page that closes now knows that it can have been typed
       tellJob(entry);
-      const tell = (s: { key: string; phase: 'started' | 'matched' | 'failed' } | { step: 'checking' }) => {
+      powered(before);
+      const started = performance.now();
+      listen = (s) => {
         if ('key' in s) emit({ t: 'box', jobId: job.id, key: s.key, phase: s.phase });
         else { step(entry, { state: 'checking' }); tellJob(entry); }
       };
-      powered(before);
-      if (desk && desk.sha !== head.sha) {
-        // Another tab went on. Before this computer goes, we look whether somebody worked at it.
-        const old = desk;
-        desk = undefined;
-        const left = await old.computer.files().then(bookOn).catch(() => undefined);
-        old.computer.end();
-        if (left && (await bookSha(left)) !== old.sha) theirs = { files: left, from: old.sha };
-      }
-      if (theirs) await keepTheirs(job.id, before);
-      powered(before);
-      const parent = head;
-      const number = String(Math.max(0, ...checker.rows(parent.files).map((r) => Number(r.key))) + 1);
-      const plan = planFor(number, job.values);
-      const started = performance.now();
-      const disk: { first?: Files } = {};
-      listen = { tell, book: (all) => { disk.first = all; } };
-      pc = desk?.computer ?? await computer(parent.files);
+      const pc = desk?.computer ?? await computer(parent.files);
       desk = undefined;
-      let stopped: unknown;
-      try { await pc.type(plan); } catch (error) { stopped = error; }
-      // Before our first key nothing is ours, and nothing at all when it did not even come to the menu. So what had changed until then is
-      // somebody else's. The next turn of this entry keeps that first, also after a cut, and types into the book that it gives.
-      const first = disk.first ?? (stopped ? await pc.files().catch(() => undefined) : undefined);
-      const found = first && bookOn(first);
-      if (found && (await bookSha(found)) !== parent.sha) { theirs = { files: found, from: parent.sha }; throw new Stop('stopped', 'somebody worked at the old computer'); }
+      on = { pc, fits: (disk) => explains(disk, parent.files, number, job.values) };
       powered(before);
-      let typed: Files;
-      try {
-        typed = bookOn(await pc.files());
-        if (await typedToo(pc, typed, parent, number)) theirs = { files: typed, from: parent.sha, ...(entry.view.state === 'checking' && { mixed: job.id }) };
-      } catch (error) { throw stopped ?? error; }
-      if (theirs) {
-        // Both typed at the same time. When our save key was pressed, our entry can be in that book too.
-        pc.end();
-        pc = undefined;
-        await keepTheirs(job.id, before);
-        throw new Theirs('conflict');
-      }
-      if (stopped) throw stopped;
-      const clean = sameFiles(typed, parent.files);
+      began = true;
+      await pc.type(plan);
+      powered(before);
+      const disk = await pc.last();
+      on = undefined;
+      if (!explains(disk, parent.files, number, job.values)) throw new Odd(disk);
+      seen = disk;
+      const clean = sameFiles(bookOn(disk), parent.files);
       const files = hand ? hand.touch(clean) : clean;
-      pc.end();
-      pc = undefined;
-      powered(before);
-      second = await computer(files);
-      const shown = await second.open(plan);
-      const again = await take(second, files);
       const sha = await bookSha(files);
-      if ((await bookSha(again)) !== sha) throw new Refusal('files', map.file, 'the files changed while we only looked');
+      powered(before);
+      const second = await computer(files);
+      on = { pc: second, fits: (now) => holds(now, sha) };
+      const shown = await second.open(plan);
+      if (!(await holds(await second.files(), sha))) throw new Refusal('files', map.file, 'the files changed while we only looked');
       said = draftFor(job, parent, files, sha, shown, Math.round(performance.now() - started));
       const { draft, own } = said;
       const strange = draft.otherFilesChanged.find((name) => !allowed.has(name));
@@ -364,27 +343,53 @@ export async function runPractice(parts: Parts, { onEvent, onGone, pace = 25, da
       // From here on it is true: the browser has finished writing both.
       line[line.indexOf(entry)] = saved;
       head = nextHead;
+      on = undefined;
+      // The second computer already holds the new book, so it stays on the desk for the next entry.
+      if (cuts === before) desk = { computer: second, sha };
       changedBytes(parent.files, files);
       const { values } = job;
       emit({ t: 'record', op: 'upsert', rev, formId: map.formId, key: verdict.receipt.kind === 'add' ? verdict.receipt.fileRowKey : '', rowVersion: 1, hash: await seenHash(values), values });
       tellJob(saved);
       hand?.kept();
       // Cut in this last moment: the entry is kept, and only its computer is gone.
-      if (cuts !== before) return;
-      // The second computer already holds the new book, so it stays on the desk for the next entry.
-      desk = { computer: second, sha };
-      second = undefined;
-      await desk.computer.rest().catch(() => { drop(); });
+      if (cuts === before) await second.rest().catch(() => undefined);
     } catch (error) {
-      if (!ended) hand?.stopped({ error, cut: cuts !== before, ...said });
-      await failed(entry, error, cuts !== before || !!hand || !!theirs);
-    } finally {
-      if (pc) pc.end();
-      if (second) second.end();
+      if (ended) return on?.pc.end();
+      let odd = error instanceof Odd ? error : undefined;
+      if (on) {
+        // Before this computer goes, we look at all of its files once more.
+        const disk = await lastLook(on.pc);
+        on.pc.end();
+        if (error instanceof Stop && error.how === 'touched') { began = false; odd = new Odd(disk); }
+        else if (disk ? !(await on.fits(disk)) : began) odd = new Odd(disk ?? seen);
+      }
+      if (pulled) pulled.taken = true;
+      if (ended) return;
+      const cut = cuts !== before;
+      hand?.stopped({ error, cut, ...said });
+      if (!odd) return failed(entry, error, cut || !!hand);
+      if (error === odd) console.warn('The practice copy stops and asks.', odd.message);
+      else console.warn('The practice copy stops and asks.', odd.message, error);
+      if (!began) entry.number = undefined;
+      await ask(entry, parent.sha, odd.disk);
     }
   }
-  let listen: Pick<Seen, 'tell' | 'book'> = { tell: () => undefined, book: () => undefined };
-  const drop = () => { if (desk) desk.computer.end(); desk = undefined; };
+  let listen: Seen['tell'] = () => undefined;
+  /** All files of a computer that is about to go. When the plug is pulled before or during this look, the cut has read them. */
+  async function lastLook(pc: Computer) {
+    const disk = pulled ? undefined : await pc.last().catch(() => undefined);
+    if (!pulled) return disk;
+    pulled.taken = true;
+    return disk ?? pulled.disk;
+  }
+  /** Takes a computer off the desk that does not hold the last good book any more. What somebody typed into it is kept first. */
+  async function leave() {
+    const old = desk!;
+    desk = undefined;
+    const disk = await lastLook(old.computer);
+    old.computer.end();
+    if (disk && !ended && !(await holds(disk, old.sha))) await ask(undefined, old.sha, disk);
+  }
 
   /** Another page was faster. What it kept is what is true, so this page takes it over and goes on from there. */
   async function takeOver() {
@@ -394,7 +399,10 @@ export async function runPractice(parts: Parts, { onEvent, onGone, pace = 25, da
       // The page has already heard of a higher number, and would not believe a lower one.
       if (mine && mine.state !== e.view.state && mine.stateVersion >= e.view.stateVersion) e.view = { ...e.view, stateVersion: mine.stateVersion + 1 };
     }
-    line = kept.line;
+    // What this browser had no room for is only known here. There the entry still looks as if it is being typed.
+    const asking = (e: Entry) => e.view.state !== 'saved' && [...unwritten].some((q) => q.entry === e.view.id);
+    line = kept.line.map((e) => (asking(e) && line.find((x) => x.view.id === e.view.id)) || e);
+    questions = [...kept.questions, ...unwritten];
     head = kept.head ?? head;
     look();
   }
@@ -412,10 +420,9 @@ export async function runPractice(parts: Parts, { onEvent, onGone, pace = 25, da
       try { return await takeOver(); } catch (closed) { error = closed; }
     }
     if (gone(error)) return;
-    if (error instanceof Theirs) step(entry, { state: error.state, reason: 'somebody_else' });
-    else if (error instanceof KeepError) step(entry, { state: 'set_aside', reason: error.why === 'full' ? 'storage_full' : `storage_${error.why}` });
+    if (error instanceof KeepError) step(entry, { state: 'set_aside', reason: error.why === 'full' ? 'storage_full' : `storage_${error.why}` });
     else if (error instanceof Stop && error.how === 'refused') step(entry, { state: 'refused', reason: error.reason });
-    // A person who pulls the plug, changes the files or works at the old computer takes no try away from the entry.
+    // A person who pulls the plug or changes the files on purpose takes no try away from the entry.
     else if (inTheWay) { entry.tries--; step(entry, { state: 'waiting' }); }
     else if (entry.tries < MAX_TRIES) { console.warn('The practice copy tries again.', error); step(entry, { state: 'waiting' }); }
     else step(entry, { state: 'set_aside', reason: error instanceof Error ? error.message : String(error) });
@@ -433,9 +440,10 @@ export async function runPractice(parts: Parts, { onEvent, onGone, pace = 25, da
     fields: BOXES.map(({ key }) => ({ key, asked: r.asked[key], shown: r.screenReadback[key], found: r.found[key] })), hidden: false,
   });
 
+  const customerFile = (files: Files) => files.find(([name]) => name === map.file)![1];
   /** The bytes of the customer file that are new, in pieces. Two pieces with fewer than 8 old bytes between them are one. */
   function changedBytes(before: Files, after: Files) {
-    const [a, b] = [before, after].map((f) => f.find(([name]) => name === map.file)![1]) as [Uint8Array, Uint8Array];
+    const [a, b] = [customerFile(before), customerFile(after)];
     let from = -1;
     let last = -1;
     const send = () => { if (from >= 0) emit({ t: 'bytes', file: map.file, at: from, hex: hex(b.subarray(from, last + 1)) }); };
@@ -447,28 +455,91 @@ export async function runPractice(parts: Parts, { onEvent, onGone, pace = 25, da
     send();
   }
 
+  /** Is there an entry to type, or one to ask an open question with? */
+  const ready = () => next() && (!questions[0] || !questions[0].entry);
+  let stand = false;
   function work() {
     if (power !== 'on') return;
     working ??= (async () => {
-      for (let e = next(); e && !ended && power === 'on'; e = next()) {
+      while (!ended && power === 'on') {
+        if (desk && desk.sha !== head.sha) await leave();
+        const [question] = questions;
+        const e = next();
+        if (question && e && !question.entry) { question.entry = e.view.id; await keepQuestion(question, e); }
+        if (question || !e) break;
         await run(e);
         line.filter(active).forEach((w) => { if (w.view.state === 'waiting') { step(w, { state: 'waiting', queuePosition: place(w) }); tellJob(w); } });
       }
+      // After an answer the old computer shows the book that the person took.
+      if (stand && !desk && !questions.length && !next() && !ended && power === 'on') {
+        const since = cuts;
+        const pc = await computer(head.files);
+        if (cuts === since) { desk = { computer: pc, sha: head.sha }; await pc.rest(); }
+      }
+      stand = false;
     })().finally(() => { working = undefined; });
     // An entry that came in the last moment starts the line again.
-    void working.then(() => { if (next() && !ended) work(); }, (error: unknown) => { console.error(error); });
+    void working.then(() => { if (ready() && !ended) work(); }, (error: unknown) => { console.error(error); });
+  }
+
+  async function choose(which: 'found' | 'last') {
+    await working?.catch(() => undefined);
+    const [question] = questions;
+    if (!question || ended) return;
+    if (which === 'found' && !isUsable(question)) throw new Error('The shop cannot go on with the book as it was found.');
+    // A browser that had no room for the question must have room for it now, or the answer would be lost with the next page.
+    if (unwritten.has(question)) { await keep.ask(question, head); unwritten.delete(question); }
+    const good = head;
+    const entry = line.find((e) => e.view.id === question.entry && (e.view.state === 'unsure' || active(e)));
+    const more = questions.some((q) => q !== question && q.entry === question.entry);
+    const then = entry && { ...entry, tries: 0, view: { ...entry.view } };
+    let found: Head | undefined;
+    if (which === 'found') {
+      const files = sameFiles(bookOn(question.files!), good.files);
+      found = { rev: good.rev + 1, sha: await bookSha(files), files };
+    }
+    const [before, after] = [good, found ?? good].map(({ files }) => checker.rows(files)) as [BookRow[], BookRow[]];
+    // Our entry is never typed again while it can be in the book.
+    if (then) {
+      then.doubt = (then.doubt ? after : changedRows(before, after)).some((row) => canBe(then, row));
+      step(then, more ? { state: 'unsure', reason: 'somebody_else' } : then.doubt ? { state: 'unsure', reason: 'may_be_there' } : { state: 'waiting' });
+    }
+    try { await keep.choose(question, good, found, then); } catch (error) {
+      if (gone(error)) return;
+      if (moved(error)) return takeOver();
+      throw error;
+    }
+    questions.shift();
+    if (then) line[line.indexOf(entry!)] = then;
+    if (found) {
+      head = found;
+      const { rev } = found;
+      if (customerFile(good.files).length <= customerFile(found.files).length) changedBytes(good.files, found.files);
+      const about = { t: 'record', rev, formId: map.formId, rowVersion: rev } as const;
+      for (const row of changedRows(before, after)) { const values = valuesOf(row); emit({ ...about, key: row.key, op: 'upsert', hash: await seenHash(values), values }); }
+      for (const { key } of before.filter((old) => !after.some((row) => row.key === old.key))) emit({ ...about, key, op: 'delete' });
+    }
+    look();
+    stand = true;
+    work();
   }
 
   const say = (to: Power) => { power = to; look(); };
   async function cut() {
     if (power !== 'on' || ended) return;
     cuts++;
+    const stood = desk?.sha;
     desk = undefined;
     picture = undefined;
-    computers.end();
+    const mine = pulled = { disk: computers.cut().catch(() => undefined), taken: false };
     say('stopped');
-    // The entry that was in it goes back to the line before anything starts again.
+    // The entry that was in it goes back to the line, or asks, before anything starts again.
     await working?.catch(() => {});
+    const disk = await mine.disk;
+    pulled = undefined;
+    // No entry was in it, or it was kept already. Somebody can have worked there all the same.
+    const was = stood ?? (mine.taken ? undefined : head.sha);
+    if (disk && was && !ended && !(await holds(disk, was))) await ask(undefined, was, disk);
     await new Promise((done) => { setTimeout(done, dark); });
     if (ended) return;
     say('starting');
@@ -478,7 +549,7 @@ export async function runPractice(parts: Parts, { onEvent, onGone, pace = 25, da
     if (!pc || ended) return pc?.end();
     desk = { computer: pc, sha: head.sha };
     // An entry that comes while it goes to rest waits for "on".
-    if (!next()) await pc.rest();
+    if (!ready()) await pc.rest();
     say('on');
     work();
   }
@@ -489,21 +560,19 @@ export async function runPractice(parts: Parts, { onEvent, onGone, pace = 25, da
     keep.close();
   };
 
-  // An entry that was cut is typed again from the old book, because nothing of it was kept.
-  for (const e of line.filter(active)) {
-    if (e.tries >= MAX_TRIES) step(e, { state: 'set_aside', reason: 'cut twice' });
-    else step(e, { state: 'waiting' });
-  }
+  // Somebody closed the page while this entry was typed. Its computer is gone, and nobody can see any more what was on it.
+  for (const e of line.filter((x) => x.view.state === 'typing' || x.view.state === 'checking')) await ask(e, head.sha);
   look();
   try {
     const pc = await computer(head.files);
     desk = { computer: pc, sha: head.sha };
-    if (!next()) await pc.rest();
+    if (!ready()) await pc.rest();
   } catch (error) { close(); throw error; }
-  if (next()) work();
+  if (ready()) work();
 
   return {
-    shopId: shop.shopId, look, close, cut,
+    shopId: shop.shopId, look, close, cut, choose,
+    question: () => questions[0] && { id: questions[0].entry, files: questions[0].files, usable: isUsable(questions[0]) },
     meddle: (id, hand) => { hands.set(id, hand); },
     check: () => (ended ? Promise.resolve() : keep.here()).catch((error: unknown) => { if (!gone(error)) console.warn(error); }),
     stored: () => new Set(line.filter((e) => e.view.state === 'saved').map((e) => e.view.id)),
@@ -512,12 +581,15 @@ export async function runPractice(parts: Parts, { onEvent, onGone, pace = 25, da
     async save(values, id = crypto.randomUUID()) {
       const ok = approve(values);
       if (ok.problem) return { problem: ok.problem };
-      /** The same tap once more. An entry that a person has to decide about is tried again under its own number, because another page can have saved it meanwhile. */
+      /** The same tap once more. An entry that a person has to decide about is tried again under its own number, because another page can have saved it meanwhile.
+       *  But never while a question is open about it, or while it can be in the book. Then the answer stays "could not tell", because only
+       *  `choose` is an answer: a page also sends an entry again by itself when it was closed too early. */
       const known = () => {
         const old = line.find((e) => e.view.id === id);
         if (!old) return;
         if (old.job.kind !== 'add' || JSON.stringify(old.job.values) !== JSON.stringify(ok.values)) throw new Error('Job number reused with a different body');
-        if (['set_aside', 'conflict', 'unsure'].includes(old.view.state)) {
+        if (isAsked(id) || (old.doubt && checker.rows(head.files).some((row) => canBe(old, row)))) tellJob(old);
+        else if (['set_aside', 'conflict', 'unsure'].includes(old.view.state)) {
           old.tries = 0;
           step(old, { state: 'waiting' });
           old.view.queuePosition = place(old);
@@ -526,6 +598,8 @@ export async function runPractice(parts: Parts, { onEvent, onGone, pace = 25, da
         }
         return { id };
       };
+      // Another tab can have answered the question, and even have saved the entry.
+      if (!working && questions.some((q) => q.entry === id)) try { await takeOver(); } catch (error) { if (gone(error)) throw new PracticeError('open_elsewhere'); }
       const old = known();
       if (old) return old;
       const job: PracticeJob = { id, ...shop, placeVersion: 1, place: 'practice', kind: 'add', formId: map.formId, formVersion: map.version, values: ok.values };

@@ -3,7 +3,11 @@ import type { JobInSnapshot, PracticeJob } from '@1994/contract';
 import type { Files } from './pc.worker';
 
 export interface Head { rev: number; sha: string; files: Files }
-export interface Entry { n: number; job: PracticeJob; view: JobInSnapshot; tries: number }
+/** `number` is the customer number that it was typed under last. `doubt`: a person took a book that it can be in, and it has no receipt. */
+export interface Entry { n: number; job: PracticeJob; view: JobInSnapshot; tries: number; number?: string; doubt?: boolean }
+/** The old computer held something that our entry does not explain, or nobody could look. Nothing is typed until a person decides.
+ *  `from` is the book that the computer was given, and `files` the disk exactly as it was found. Without files nobody could read it. */
+export interface Question { id: string; n: number; entry?: string; from: string; files?: Files }
 export interface Shop { shopId: string; deviceId: string }
 
 /** full = the browser has no room. closed = it lets us keep nothing. moved = another page changed the book. gone = another page threw it
@@ -64,6 +68,9 @@ export async function openKeep(name = '1994:practice') {
     };
   });
 
+  const QUESTIONS = IDBKeyRange.bound('question ', 'question ~');
+  const keyOf = (id: string) => `question ${id}`;
+
   return {
     shop: async (fresh: Shop) => {
       const shop = await within<Shop>('readwrite', (store, give) => {
@@ -75,10 +82,11 @@ export async function openKeep(name = '1994:practice') {
     },
     /** Fails when the book is gone. */
     here: () => inBook('readonly', () => undefined),
-    load: () => inBook<{ head?: Head; line: Entry[] }>('readonly', (store, give) => {
+    load: () => inBook<{ head?: Head; line: Entry[]; questions: Question[] }>('readonly', (store, give) => {
       const head = store('book').get('head') as IDBRequest<Head | undefined>;
+      const questions = store('book').getAll(QUESTIONS) as IDBRequest<Question[]>;
       const line = store('line').getAll() as IDBRequest<Entry[]>;
-      line.onsuccess = () => give({ head: head.result, line: line.result.sort((a, b) => a.n - b.n) });
+      line.onsuccess = () => give({ head: head.result, line: line.result.sort((a, b) => a.n - b.n), questions: questions.result.sort((a, b) => a.n - b.n) });
     }),
     /** Another page can have the same entry. What it saved stays, and an older state is never put over a newer one. */
     put: (entry: Entry) => inBook('readwrite', (store, _give, stop) => {
@@ -89,10 +97,34 @@ export async function openKeep(name = '1994:practice') {
         store('line').put(entry);
       };
     }),
-    /** The new book and its receipt together, or neither. Only on top of the book that was typed into. */
-    save: (head: Head, entry: Entry, parent: { rev: number; sha: string }) => inBook('readwrite', (store, _give, stop) => {
+    /** The question, the last good book and the entry that waits for the answer, in one step. What another page saved stays saved. */
+    ask: (question: Question, good: Head, entry?: Entry) => inBook('readwrite', (store) => {
+      store('book').put(question, keyOf(question.id));
+      const now = store('book').get('head') as IDBRequest<Head | undefined>;
+      now.onsuccess = () => { if (!now.result && good.rev === 0) store('book').put(good, 'head'); };
+      if (!entry) return;
+      const old = store('line').get(entry.view.id) as IDBRequest<Entry | undefined>;
+      old.onsuccess = () => { if (old.result?.view.state !== 'saved') store('line').put(entry); };
+    }),
+    /** The answer of a person in one step: the question goes, the book that was found takes the place of the good one or not, and the entry goes on. */
+    choose: (question: Question, good: Head, found?: Head, entry?: Entry) => inBook('readwrite', (store, _give, stop) => {
+      const asked = store('book').get(keyOf(question.id)) as IDBRequest<Question | undefined>;
       const now = store('book').get('head') as IDBRequest<Head | undefined>;
       now.onsuccess = () => {
+        if (!asked.result || (now.result ? now.result.sha !== good.sha || now.result.rev !== good.rev : good.rev !== 0)) return stop(new KeepError('moved'));
+        store('book').delete(keyOf(question.id));
+        if (found) store('book').put(found, 'head');
+        if (!entry) return;
+        const old = store('line').get(entry.view.id) as IDBRequest<Entry | undefined>;
+        old.onsuccess = () => { if (old.result?.view.state !== 'saved') store('line').put(entry); };
+      };
+    }),
+    /** The new book and its receipt together, or neither. Only on top of the book that was typed into, and never while a question is open. */
+    save: (head: Head, entry: Entry, parent: { rev: number; sha: string }) => inBook('readwrite', (store, _give, stop) => {
+      const open = store('book').count(QUESTIONS);
+      const now = store('book').get('head') as IDBRequest<Head | undefined>;
+      now.onsuccess = () => {
+        if (open.result) return stop(new KeepError('moved'));
         if (now.result ? now.result.rev !== parent.rev || now.result.sha !== parent.sha : parent.rev !== 0) return stop(new KeepError('moved'));
         const old = store('line').get(entry.view.id) as IDBRequest<Entry | undefined>;
         old.onsuccess = () => {

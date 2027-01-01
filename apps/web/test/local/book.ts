@@ -60,34 +60,41 @@ export interface Person { before?(files: Files): Files; after?(files: Files): Fi
 
 /** Shows what stands in the file, as the old program does. `typing` can hold it in the middle of an entry. */
 export function oldComputers(checker: Checker, typing: (say: (key: string) => void) => Promise<void> = async () => undefined, person: Person = {}): Computers {
+  let now: { files: Files; off: boolean; end: (why: Error) => void } | undefined;
+  const pull = () => { if (!now || now.off) return undefined; now.off = true; now.end(new Stop('stopped', 'off')); return now.files; };
   return {
     make: (seen) => {
-      let files: Files = [];
-      let off = false;
+      const pc = { files: [] as Files, off: false, end: (_why: Error): void => undefined };
+      let given: Files = [];
+      const alive = () => { if (pc.off) throw new Stop('stopped', 'off'); };
       return {
-        start: async (all) => { files = all; },
-        async type(plan: Plan) {
-          files = person.before?.(files) ?? files;
-          seen.book(files);
+        start: async (all) => { pc.files = given = all; now = pc; },
+        type: (plan: Plan) => new Promise<void>((done, fail) => { pc.end = fail; void (async () => {
+          alive();
+          pc.files = person.before?.(pc.files) ?? pc.files;
+          if (pc.files.length !== given.length || pc.files.some(([name, bytes], i) => name !== given[i]![0] || Buffer.compare(bytes, given[i]![1]))) throw new Stop('touched', 'somebody worked at the old computer');
           await typing((key) => seen.tell({ key, phase: 'started' }));
-          if (off) throw new Error('off');
-          const own = files.filter(([name]) => book.some(([n]) => n === name));
+          alive();
+          const own = pc.files.filter(([name]) => book.some(([n]) => n === name));
           if (checker.rows(own).some((r) => r.key === checker.decode(plan.code))) throw new Stop('stopped', 'the customer number is taken');
           const values = Object.fromEntries(BOXES.map((box, i) => [box.column, checker.decode(plan.boxes[i]!.want)]));
           if (values.NASCLI?.trim().length !== 8) values.NASCLI = '';
           values.CEPCLI = values.CEPCLI!.replace(/\D/g, '');
-          const next = typed(own, checker.decode(plan.code), values);
-          files = [...program, ...next];
+          pc.files = [...program, ...typed(own, checker.decode(plan.code), values)];
           seen.tell({ step: 'checking' });
-          files = person.after?.(files) ?? files;
-        },
+          pc.files = person.after?.(pc.files) ?? pc.files;
+        })().then(done, fail); }),
         async open(plan: Plan) {
-          const row = checker.rows(files.filter(([name]) => book.some(([n]) => n === name))).find((r) => r.key === checker.decode(plan.code));
+          alive();
+          const row = checker.rows(pc.files.filter(([name]) => book.some(([n]) => n === name))).find((r) => r.key === checker.decode(plan.code));
           return row && { code: checker.encode(row.key), boxes: BOXES.map((box) => checker.encode(readColumn(box, row.values[box.column]!))) };
         },
-        files: async () => files, rest: async () => undefined, end() { off = true; },
+        files: async () => { alive(); return pc.files; },
+        last: async () => { alive(); pc.off = true; return pc.files; },
+        rest: async () => undefined, end() { pc.off = true; },
       } satisfies Computer;
     },
-    end: () => undefined,
+    cut: async () => pull(),
+    end: () => { pull(); },
   };
 }
