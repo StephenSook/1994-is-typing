@@ -2,6 +2,7 @@ import type { OldScreenProps, OldScreenView } from '../look/crt';
 import { practising } from '../app/now';
 import { useClock } from '../app/useClock';
 import { PracticeOffer } from '../local/PracticeOffer';
+import { direction } from '../words';
 import { useWords } from '../words/use';
 import { OldGlass } from './OldGlass';
 import type { DeskState } from './types';
@@ -18,15 +19,20 @@ interface Props extends Pick<OldScreenProps, 'glass' | 'zoom' | 'follow'> {
 
 /** The old computer's glass in every place where it stands: the room, the desk and the phone. */
 export function OldComputer({ state, tiny, onView, ...look }: Props) {
-  const { t } = useWords();
+  const { t, lang } = useWords();
   const { now, machine, form, silentFor, act } = state;
   const seconds = useClock(machine === 'starting' ? now.askedAt : undefined);
   const offer = useOffer(state);
   const offered = !tiny && offer;
   const silent = machine === 'on' ? silentFor : undefined;
+  if (!now.sees && machine === 'on') {
+    return <div className="old steps"><div className="old-card" dir={direction(lang)}>
+      <ul>{(['stepShop', 'stepMachine', 'stepProgram'] as const).map(key => <li key={key} data-done>{t(key)}</li>)}</ul>
+    </div></div>;
+  }
   return (
     <OldGlass
-      {...look} label={t(practising(now) ? 'practiceCopy' : 'windowProgram')} lang={form.oldLanguage} picture={now.page?.screen} box={machine === 'on' ? state.box : undefined} dark={machine === 'off'} canCopy onView={onView}
+      {...look} label={t(practising(now) ? 'practiceCopy' : 'windowProgram')} lang={form.oldLanguage} picture={now.sees ? now.page?.screen : undefined} box={machine === 'on' ? state.box : undefined} dark={machine === 'off'} canCopy onView={onView}
       silentFor={silent} silentWords={silent === undefined ? undefined : t('silent', { count: Math.floor(silent / 1000) })}
     >
       {offered ? <PracticeOffer why={whyNone(state, t)} problem={now.practice === 'starting' || now.practice === 'open' ? undefined : now.practice} onStart={act.practise!} />

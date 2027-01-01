@@ -95,7 +95,10 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     // The door knows of the computer, but it is the computer itself that has to speak. Only "it is starting" is a reason to wait longer.
     const quietFrom = answer.source === 'aws' ? now.get().quietFrom ?? clock.now() : answer.source === 'starting' ? clock.now() : undefined;
     const link = answer.source === 'practice' ? (answer.reason === 'full' ? 'busy' : 'closed') : answer.source === 'old_app' ? 'old' : 'opening';
-    now.set({ link, quietFrom, lostAt: undefined, phone: { ...said, offline: phone.offline }, sees: answer.source !== 'aws' || answer.sees === 'everything' });
+    const sees = answer.source !== 'aws' || answer.sees === 'everything';
+    const previous = now.get().page;
+    now.set({ link, quietFrom, lostAt: undefined, phone: { ...said, offline: phone.offline }, sees,
+      ...(!sees && previous && { page: { ...previous, screen: undefined, bytes: undefined }, typed: undefined }) });
     if (link === 'busy') later(20000, open);
   }
 

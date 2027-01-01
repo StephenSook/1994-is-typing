@@ -314,6 +314,30 @@ public enum Words {
   public static var joining: String { String(localized: "joining", table: "Words", bundle: .module) }
   /// Keep what I am writing
   public static var keepDraft: String { String(localized: "keepDraft", table: "Words", bundle: .module) }
+  /// Delete
+  public static var keyDelete: String { String(localized: "keyDelete", table: "Words", bundle: .module) }
+  /// Down
+  public static var keyDown: String { String(localized: "keyDown", table: "Words", bundle: .module) }
+  /// Enter
+  public static var keyEnter: String { String(localized: "keyEnter", table: "Words", bundle: .module) }
+  /// Escape
+  public static var keyEsc: String { String(localized: "keyEsc", table: "Words", bundle: .module) }
+  /// Function
+  public static var keyFunction: String { String(localized: "keyFunction", table: "Words", bundle: .module) }
+  /// Insert
+  public static var keyInsert: String { String(localized: "keyInsert", table: "Words", bundle: .module) }
+  /// Left
+  public static var keyLeft: String { String(localized: "keyLeft", table: "Words", bundle: .module) }
+  /// Page down
+  public static var keyPageDown: String { String(localized: "keyPageDown", table: "Words", bundle: .module) }
+  /// Page up
+  public static var keyPageUp: String { String(localized: "keyPageUp", table: "Words", bundle: .module) }
+  /// Right
+  public static var keyRight: String { String(localized: "keyRight", table: "Words", bundle: .module) }
+  /// Tab
+  public static var keyTab: String { String(localized: "keyTab", table: "Words", bundle: .module) }
+  /// Up
+  public static var keyUp: String { String(localized: "keyUp", table: "Words", bundle: .module) }
   /// You have the keyboard
   public static var keyboardMine: String { String(localized: "keyboardMine", table: "Words", bundle: .module) }
   /// Someone has the keyboard

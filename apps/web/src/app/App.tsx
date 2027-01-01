@@ -70,7 +70,7 @@ export function App({ session, store, connect, practise, words, onWords, forgott
   const { run } = phone;
   const keyboard = now.page?.keyboard;
   const mine = keyboard?.holder === 'person' && keyboard.mine;
-  const runs = now.link === 'open' && machineOf(now) === 'on';
+  const runs = now.sees && now.link === 'open' && machineOf(now) === 'on';
   const ready = !inBrowser && runs;
   // As the phone says it: another entry only when nothing of the last one is open. After a refusal the words are still needed.
   const done = phone.job && (phone.sample ? settled(phone.job) : !!savedBy(now, phone.job) || phone.job.state === 'undone');
