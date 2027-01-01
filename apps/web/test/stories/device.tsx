@@ -34,6 +34,8 @@ export function device(words: Said) {
   const waits: Asked[] = [];
   /** Questions about a number whose answers the story holds back, the oldest first. */
   const away: Asked[] = [];
+  /** Entries that went out and whose answers the story holds back. */
+  const going: Asked[] = [];
   /** Every body that went out, the oldest first. */
   const sent: { id: string; values: Vals }[] = [];
   /** What each question about a number hears, until the machine or the shop says something newer. */
@@ -96,6 +98,7 @@ export function device(words: Said) {
     // The answers of what it had asked reach nobody.
     waits.length = 0;
     away.length = 0;
+    going.length = 0;
   }
 
   const quiet = () => act(async () => { for (let n = 0; n < 40; n++) await new Promise<void>((done) => { setImmediate(done); }); });
@@ -112,11 +115,17 @@ export function device(words: Said) {
 
   return {
     get tab() { return tab; }, kept, sent, open, close, does, quiet,
-    async send(hears: Hears) {
+    async send(hears: Hears) { await this.sendStarts(); await this.sendEnds(hears); },
+    /** The entry goes out, and the answer is on its way. */
+    async sendStarts() {
       await until('the client sends', () => waits.some((w) => w.name === 'add_job'));
       standing = undefined;
-      const [one] = waits.splice(waits.findIndex((w) => w.name === 'add_job'), 1);
-      await does(() => one!.done(answerOf(hears, one!.shopId)));
+      going.push(...waits.splice(waits.findIndex((w) => w.name === 'add_job'), 1));
+    },
+    async sendEnds(hears: Hears) {
+      const one = going.shift();
+      if (!one) throw Error('No entry is on its way');
+      await does(() => one.done(answerOf(hears, one.shopId)));
     },
     async read(hears: Hears) {
       const before = answered;
