@@ -121,6 +121,17 @@ What a sale and the start after it write (`dhpos-runs-sale-of-500-*`, `dhpos-run
 - **A start on the next day** of the old computer changes the same files as one on the same day, and the sums stay. Only the clock on the slip is different.
 - **Our entry after a sale** changes the files that it changes without one, and `NULL1` and `NULL2`, which every start after a sale writes.
 
+### The name of the shop on its sign
+
+The name was typed in the register's own setup program, and then the register was started once (`dhpos-name-*.json`). The setup takes up to 26 letters and keeps them at 26 to 51 of `KEYSHOP.POS`. The start writes the sign into `POLE.DAT`: `WELCOME TO` in the first 20 places and the name in the next 20, at their right end.
+
+| Name | On the sign |
+|---|---|
+| `SAMPLE SHOP MNOPQRST`, 20 letters | all of it |
+| `SAMPLE SHOP MNOPQRSTU`, 21 letters | `AMPLE SHOP MNOPQRSTU`: the sign cuts the **front** |
+| `SAMPLE SHOP MNOPQRSTUVWXYZ`, 26 letters | ` SHOP MNOPQRSTUVWXYZ`: the last 20, and the first of them is a space |
+| ` SAMPLE SHOP B`, a space in front | The setup shows the space while it is typed and then keeps the name without it |
+
 `after.mjs` reads the disk only when two looks two seconds apart are the same. A start and a sale are not the same bytes each time: the clock in `WLSDFKJN.DRY` and `KEYSHOP.HR`, and all of `FORKED/AKLJHN.FGH`.
 
 ## The saves
@@ -131,7 +142,7 @@ What a sale and the start after it write (`dhpos-runs-sale-of-500-*`, `dhpos-run
 python3 spikes/eac/books.py FOLDER     # writes both whole books of each save, after both hashes are right
 ```
 
-`dhpos-runs-*.json`, `dhpos-after-sale-*.json` and `camera3-same-name-*.json` are steps of the last two parts, made by `spikes/eac/after.mjs`. They are no saves of our form, so they have no `values`. `from` names the step before, `set` the bytes that we put in ourselves, and `sizes` the length of each file that is new or has another length.
+`dhpos-runs-*.json`, `dhpos-after-sale-*.json`, `dhpos-name-*.json` and `camera3-same-name-*.json` are steps of the last two parts, made by `spikes/eac/after.mjs`. They are no saves of our form, so they have no `values`. `from` names the step before, `set` the bytes that we put in ourselves, and `sizes` the length of each file that is new or has another length.
 
 It also prints the name and the key of each save. `camera3-eac.json` lists all saves, with what was typed, what the box showed and the order of the keys. In the saves `pair-2`, `pair-4`, `pair-5`, `pair-6`, `sign-pair-2`, `sign-pair-4`, `sign-pair-5` and `sign-pair-6` the book before is the one after another save, which `on` names. All others begin with the clean book of `programs/camera3/book`.
 
@@ -144,6 +155,7 @@ pnpm exec node spikes/eac/boxes.mjs          # small letters in every text box o
 pnpm exec node spikes/eac/after.mjs names    # two members with one name, in Camera 3
 pnpm exec node spikes/eac/after.mjs runs     # the counter of the cash register
 pnpm exec node spikes/eac/after.mjs rounds   # the same after 19999 and after 32766
+POSCONFG=FILE pnpm exec node spikes/eac/after.mjs shops    # the name on its sign. The setup program is in the maker's package
 pnpm exec node spikes/eac/after.mjs later    # its number 10000, large sales, the next day, and our entry after a sale
 pnpm exec node spikes/eac/boxes.mjs keys     # signs, digits and accents in the name index of Alankar and fluxo-caixa
 ```
