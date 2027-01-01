@@ -402,8 +402,8 @@ describe('the shop and the practice copy never mix', () => {
     expect([field('Name'), field('Address')].map((box) => (box as HTMLInputElement).value)).toEqual(['', '2 Way']);
     await user.type(field('Name'), 'Bea');
     await user.type(field('Postcode'), '13010-000');
+    await user.selectOptions(page.getByRole('combobox', { name: 'State' }), 'SP');
     await user.click(button('Save'));
-    console.info(document.querySelector('.ph-note')?.textContent, [...document.querySelectorAll('[data-problem]')].map((e) => e.textContent));
     await waitFor(() => expect(engine.saved).toHaveLength(1));
     expect(engine.saved[0]!.values).toMatchObject({ name: 'BEA', address: '2 WAY' });
     expect(JSON.stringify(engine.saved[0]!.values)).not.toMatch(/SAMPLE|RECIFE/);

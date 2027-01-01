@@ -13,6 +13,7 @@ import { ID, maria, mine, openPage } from './open-page';
 
 const user = userEvent.setup();
 const answer = () => within(document.querySelector<HTMLElement>('.ph-foot')!);
+const shown = () => document.querySelector<HTMLElement>('.answer-say')!;
 const says = (words: string) => page.getByText(words, { normalizer: plain });
 const field = (name: string) => page.getByRole('textbox', { name });
 /** What the old program asks for before it takes a new customer. */
@@ -85,7 +86,7 @@ it('shows the box that is being typed: old letters first, then what is still to 
   expect(row).toRead('SAMPLE, MA');
   expect(row.querySelector('.row-rest')).toRead(/^ria$/);
   expect(container.querySelectorAll('[data-phase="started"]')).toHaveLength(1);
-  expect(answer().getByRole('status')).toRead('1994 is typing');
+  expect(shown()).toRead('1994 is typing');
   expect(page.getByText('Example')).toBeSeen();
 });
 
@@ -163,7 +164,7 @@ it('Saved shows one new row, and the checks of its receipt behind one tap', asyn
   const { hear } = await openPage({ entries: [mine()] });
   await openLast();
   await hear(job(ID, 'typing'), job(ID, 'saved', { receipt: receiptFor(ID, mine().send) }));
-  expect(answer().getAllByRole('status')[0]!).toRead("SavedFound in the shop's file. 1 new row. 22 old rows the same.");
+  expect(shown()).toRead("SavedFound in the shop's file. 1 new row. 22 old rows the same.");
   expect(answer().getByText('Row count matches').closest('[hidden]')).not.toBeNull();
   await user.click(page.getByRole('button', { name: 'Receipt' }));
   for (const line of ['Screen matches (9/9)', 'File matches (9/9)', 'Row count matches']) expect(answer().getByText(line)).toBeSeen();
@@ -202,7 +203,7 @@ it.each([
   const { hear, line, session } = await openPage({ entries: [mine(maria, { taken: true })], line: { read: vi.fn(() => new Promise<boolean>((done) => { there = done; })) } });
   await hear(job(ID, 'typing'), job(ID, state, more));
   await openLast();
-  expect(answer().getByRole('status')).toRead(/^Could not tell/);
+  expect(shown()).toRead(/^Could not tell/);
   await user.click(page.getByRole('button', { name: 'It is not there' }));
   expect(session.mine()[0]).toMatchObject({ id: ID, noted: 'missing' });
   await user.click(page.getByRole('button', { name: 'Try again' }));
@@ -236,7 +237,7 @@ it('an entry that was set aside and is there now is shown as it is, and nothing 
   await openLast();
   await user.click(page.getByRole('button', { name: 'Try again' }));
   await hear(job(ID, 'saved', { receipt: receiptFor(ID, mine().send) }));
-  expect(answer().getAllByRole('status')[0]!).toRead(/^Saved/);
+  expect(shown()).toRead(/^Saved/);
   expect(page.queryByRole('group', { name: 'It may be in already. Save it again?' })).toBeNull();
   expect(line.send).not.toHaveBeenCalled();
 });
@@ -258,7 +259,7 @@ it('when nobody could tell, one tap asks again with the same number, and there i
   const { line, store } = await openPage({ entries: [mine(maria, { tried: true })] });
   await act(async () => store.set({ failed: new Map([[ID, 'unknown']]) }));
   await openLast();
-  expect(answer().getByRole('status')).toRead(/^Could not tell/);
+  expect(shown()).toRead(/^Could not tell/);
   expect(page.queryByRole('button', { name: 'Change it' })).toBeNull();
   await user.click(answer().getByRole('button', { name: 'Try again' }));
   expect(line.ask.mock.calls).toEqual([[ID]]);
@@ -270,7 +271,7 @@ it('offline says how many entries are only on this phone', async () => {
   await fillIn();
   store.set({ phone: { ...store.get().phone, offline: true } });
   await user.click(page.getByRole('button', { name: 'Save' }));
-  expect(answer().getByRole('status')).toRead('1 waiting on this phone');
+  expect(shown()).toRead('1 waiting on this phone');
   expect(document.body.textContent).not.toMatch(/saved/i);
 });
 
@@ -281,7 +282,7 @@ it('without an address of an old computer the page says so, keeps the entry and 
   await user.click(page.getByRole('button', { name: 'Save' }));
   expect(session.waiting()).toMatchObject([{ values: { name: 'Ann' } }]);
   expect(line.send).not.toHaveBeenCalled();
-  expect(answer().getByRole('status')).toRead('1 waiting on this phone');
+  expect(shown()).toRead('1 waiting on this phone');
 });
 
 it('of an old record only the changed boxes go out', async () => {
@@ -370,7 +371,7 @@ it('an entry of an ended shop goes away when its words are in the next shop, and
   const [before, now] = ['5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e02', '5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e01'];
   const { line, session } = await openPage({ now: { shopId: now }, entries: [mine(maria, { shopId: before })] });
   await openLast();
-  expect(answer().getByRole('status')).toRead(/^Not typed in/);
+  expect(shown()).toRead(/^Not typed in/);
   // Reading it takes nothing away.
   expect(session.mine()).toMatchObject([{ id: ID }]);
   await user.click(page.getByRole('button', { name: 'Put it in the new shop' }));
@@ -387,7 +388,7 @@ it('after the end of the shop a tap opens the next one, and nothing goes by itse
   await fillIn();
   await user.click(page.getByRole('button', { name: 'Save' }));
   expect(session.mine()[0]).toMatchObject({ kind: 'add', shopId });
-  expect(answer().getByRole('status')).toRead(/^Not typed in/);
+  expect(shown()).toRead(/^Not typed in/);
   await user.click(page.getByRole('button', { name: 'Put it in the new shop' }));
   expect(line.again).toHaveBeenCalledTimes(1);
   expect(line.send).toHaveBeenCalledTimes(1);
@@ -397,5 +398,5 @@ it('after the end of the shop a tap opens the next one, and nothing goes by itse
 it('an empty form says in words that the power is off', async () => {
   const { store } = await openPage();
   await act(async () => store.set({ cut: 'stopped', link: 'lost' }));
-  expect(answer().getByRole('status')).toRead('Power is off');
+  expect(document.querySelector('.ph-note')).toRead('Power is off');
 });

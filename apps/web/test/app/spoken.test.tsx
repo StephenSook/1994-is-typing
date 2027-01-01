@@ -6,24 +6,60 @@ import { ID, maria, mine, openPage } from './open-page';
 
 const OTHER = '5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e03';
 const foot = () => document.querySelector<HTMLElement>('.ph-foot')!;
-const spoken = () => within(foot()).getByRole('status');
+const spoken = () => document.querySelector<HTMLElement>('.ph > [role="status"]')!;
 
-it('the reason of a refusal is told once, together with the refusal, in the language of the old program', async () => {
+const LATER = { timeout: 3000 };
+const until = (words: string | RegExp) => vi.waitFor(() => expect(spoken()).toRead(words), LATER);
+
+it('the reason of a refusal is told together with the refusal, in the language of the old program', async () => {
   const { hear } = await openPage({ entries: [mine()] });
   fireEvent.click(document.querySelector<HTMLElement>('.last button')!);
   await hear(job(ID, 'refused', { reason: 'CODIGO JA CADASTRADO' }));
-  expect(spoken()).toRead(/^The old program said no.*CODIGO JA CADASTRADO$/);
-  const all = page.getAllByText('CODIGO JA CADASTRADO');
-  expect(all).toHaveLength(1);
-  expect(all[0]!.closest('[lang]')!.getAttribute('lang')).toBe('pt');
+  await until(/^The old program said no.*CODIGO JA CADASTRADO$/);
+  expect(within(spoken()).getByText('CODIGO JA CADASTRADO').getAttribute('lang')).toBe('pt');
+  // What is seen names the language too.
+  expect(within(foot()).getByText('CODIGO JA CADASTRADO').closest('[lang]')!.getAttribute('lang')).toBe('pt');
 });
 
 it('what happens to the example is told as the example', async () => {
   const { hear } = await openPage({ entries: [mine(undefined, { sample: true })] });
   await hear(job(ID, 'waiting'), job(ID, 'typing'), box(ID, 'name', 'started'));
-  expect(spoken()).toRead(/^Example\. .*is typing/);
+  await until(/^Example\. .*is typing/);
   await hear(job(ID, 'checking'));
-  expect(spoken()).toRead(/^Example\. /);
+  await until(/^Example\. (?!.*typing)/);
+});
+
+it('there is one place for what is said. It stands there before the first tap and after every other one, and nothing beside it speaks', async () => {
+  const { hear } = await openPage({ entries: [mine()] });
+  const place = spoken();
+  const only = () => { expect(spoken()).toBe(place); expect(foot().querySelector('[role="status"], [role="alert"], [aria-live]')).toBeNull(); };
+  only();
+  fireEvent.click(document.querySelector<HTMLElement>('.last button')!);
+  only();
+  await hear(job(ID, 'refused', { reason: 'X' }));
+  only();
+  fireEvent.click(page.getByRole('button', { name: 'Change it' }));
+  only();
+});
+
+it('a word comes after the keyboard has moved, one that was gone again is not said, and each one stays long enough to be heard', async () => {
+  const { hear } = await openPage({ entries: [mine()] });
+  const place = spoken();
+  const heard: [words: string, at: number][] = [];
+  const watch = new MutationObserver(() => heard.push([place.textContent!, performance.now()]));
+  watch.observe(place, { childList: true, subtree: true, characterData: true });
+  const tapped = performance.now();
+  fireEvent.click(document.querySelector<HTMLElement>('.last button')!);
+  expect(foot()).toHaveKeyboard();
+  await hear(job(ID, 'waiting'));
+  await hear(job(ID, 'typing'));
+  await until(/is typing/);
+  await hear(job(ID, 'checking'));
+  await vi.waitFor(() => expect(spoken().textContent).not.toMatch(/is typing/), LATER);
+  watch.disconnect();
+  expect(heard.map(([words]) => words)).toHaveLength(2);
+  expect(heard[0]![1] - tapped).toBeGreaterThan(200);
+  expect(heard[1]![1] - heard[0]![1]).toBeGreaterThan(900);
 });
 
 it('an empty box that must be filled says so, and is called wrong only after our own check', async () => {
@@ -41,23 +77,24 @@ it('an empty box that must be filled says so, and is called wrong only after our
   expect(must[0]!.getAttribute('aria-invalid')).toBe('true');
 });
 
-it('what is missing is said in a place that was there before the tap on Save, once for each tap', async () => {
+it('what is missing is said after the keyboard came to the box, once for each tap on Save', async () => {
   await openPage();
-  const place = document.querySelector('.ph > [role="status"]')!;
-  expect(place.textContent).toBe('');
+  const place = spoken();
   const heard: string[] = [];
   const watch = new MutationObserver((all) => { for (const { addedNodes } of all) for (const node of addedNodes) heard.push(node.textContent!); });
-  watch.observe(place, { childList: true, subtree: true });
+  watch.observe(place, { childList: true });
   const save = () => act(async () => page.getByRole('button', { name: 'Save' }).click());
   await save();
   const name = page.getByRole('textbox', { name: 'Name' });
   expect(name).toHaveKeyboard();
-  expect(document.querySelector('.ph > [role="status"]')).toBe(place);
-  expect(place.textContent).toMatch(/Name/);
+  expect(heard).toEqual([]);
+  await until(/^Fill in .?Name/);
   // The box itself does not say it a second time.
   expect(name.getAttribute('aria-describedby')).toBeNull();
   await save();
-  expect(heard).toEqual([place.textContent, place.textContent]);
+  await vi.waitFor(() => expect(heard).toHaveLength(2), LATER);
+  expect(heard[1]).toBe(heard[0]);
+  expect(spoken()).toBe(place);
   watch.disconnect();
 });
 
@@ -178,6 +215,7 @@ describe('the example leaves 6 seconds after it is saved and a hand was seen', (
     // The desk goes on, and the phone still tells of the example alone. That the glass itself changes is a picture, which a test without a browser cannot see.
     expect(desk()).not.toBe(before);
     expect(store.get().page!.jobs.get(OTHER)!.state).toBe('typing');
+    await pass(1500);
     expect(spoken()).toRead(/^Example\. .*Saved/);
     expect(document.querySelectorAll('.ph [data-phase="started"]')).toHaveLength(0);
   });

@@ -8,6 +8,7 @@ import { useWords } from '../../words/use';
 import { Cross, Slips, Tick } from './marks';
 import { NoSignal } from './NoSignal';
 import { Proof } from './Proof';
+import { oldSaid } from './Spoken';
 import { ThrowAway } from './ThrowAway';
 import { Undo } from './Undo';
 
@@ -17,9 +18,6 @@ const TONES: Partial<Record<Key, Tone>> = {
   typing: 'old', saved: 'good', saved_in_browser: 'good', read_back: 'good', refused: 'stop', conflict: 'warn', unsure: 'warn', set_aside: 'warn',
   unknown: 'warn', power_cut: 'warn', waiting_on_phone: 'warn', offline: 'warn', dropped: 'warn', old_app: 'warn',
 };
-/** A code such as strange_screen is for us. Everything else is what the old program really said. */
-const isCode = (reason: string) => /^[a-z0-9_]+$/.test(reason);
-
 /** Long words take the small letters, so they stay on one line. */
 const cellFor = (words: string) => (words.length > 22 ? 8 : 12);
 
@@ -35,16 +33,14 @@ export function Answer({ phone }: { phone: PhoneModel }) {
   const unclear = key === 'unsure' || key === 'set_aside';
   const twice = phone.twice && unclear;
   const noRoom = key === 'set_aside' && phone.practising && (reason === 'storage_full' || phone.now.practice === 'full');
-  // What the old program said stands on its screen. So only those who may see that read it.
   const { sees } = phone.now;
-  const said = sees && key === 'refused' && reason && !isCode(reason) ? reason : undefined;
+  const said = oldSaid(phone);
   const button = (label: string, onClick: () => void, main = false): ReactNode => <button type="button" className={main ? 'ph-main' : 'ph-second'} onClick={onClick}>{label}</button>;
   const next = button(sample ? t('buttonTurn') : t('buttonAnother'), phone.another, true);
 
   return (
     <div className="answer" data-tone={TONES[key] ?? 'plain'} data-key={key}>
-      {/* This element stays while its words change, so a screen reader hears each change once. */}
-      <div className={key === 'typing' ? 'answer-say bubble' : 'answer-say'} role="status">
+      <div className={key === 'typing' ? 'answer-say bubble' : 'answer-say'}>
         {sample && <span className="sr-only">{t('example')}. </span>}
         {key === 'waiting' && <Slips ahead={(status.position ?? 1) - 1} />}
         {/* While an entry is on its way there is a signal. Only a phone without one, or a line that is down, shows the mark. */}
@@ -54,7 +50,6 @@ export function Answer({ phone }: { phone: PhoneModel }) {
         {key === 'typing'
           ? <><PixelText text={title} colour="#ffffff" cell={cellFor(title)} /><span className="bubble-dots" aria-hidden="true"><i /><i /><i /></span></>
           : <div><p className="answer-title">{title}</p>{more && <p className="answer-line">{more}</p>}{link && <p className="answer-line">{link}</p>}</div>}
-        {/* The reason belongs to the refusal, so both are heard together. */}
         {said && <div className="old-words" {...oldWords(phone.form.oldLanguage)}><PixelText text={said} colour="#ffffff" cell={cellFor(said)} /></div>}
       </div>
       {key === 'typing' && !sample && more && <p className="answer-line">{more}</p>}

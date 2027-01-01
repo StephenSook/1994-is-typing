@@ -26,7 +26,7 @@ it.each(['connected', 'without an address of a shop'])('a browser that keeps not
   const { line, session, store } = await openPage({ lasting: false, ...(how !== 'connected' && { now: { link: 'off', shop: false }, on: false }) });
   await fillIn();
   await user.click(button('Save'));
-  expect(page.getByText('This browser does not let us keep anything.')).toBeSeen();
+  expect(document.querySelector('.ph-note')).toRead('This browser does not let us keep anything.');
   expect(field('Name')).toHold('Ann');
   expect(line.send).not.toHaveBeenCalled();
   expect([session.mine(), session.waiting(), store.get().waiting]).toEqual([[], [], 0]);

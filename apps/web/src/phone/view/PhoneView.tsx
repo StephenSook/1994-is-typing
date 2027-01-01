@@ -10,6 +10,7 @@ import { useWords } from '../../words/use';
 import { InputRow } from './InputRow';
 import { Note, noteFor } from './Note';
 import { PlainAnswer, PlainList } from './Plain';
+import { Spoken } from './Spoken';
 import type { useLater } from './useLater';
 import './phone.css';
 
@@ -17,7 +18,7 @@ interface Props { phone: PhoneModel; onLanguage: (lang: Language) => void }
 
 /** The phone: a short form, and after Save the same rows with the answer under them. */
 export function PhoneView({ phone, onLanguage }: Props) {
-  const { t, draftLabel } = useWords();
+  const { t, draftLabel, problem } = useWords();
   const page = useRef<HTMLFormElement>(null);
   const { entry, sample, status, ask, draft } = phone;
   const { parts: later, failed } = phone.later;
@@ -36,11 +37,15 @@ export function PhoneView({ phone, onLanguage }: Props) {
     page.current?.scrollTo?.({ top: 0 });
   }, [moves, entry]);
 
+  const asked = entry ? undefined : phone.fields.find((f) => f.key === ask.key);
+  const wrong = asked && phone.checks[asked.key]?.problems[0];
+
   return (
     <form
       ref={page} className="ph" noValidate autoComplete="off" aria-label={t('phone')}
       onSubmit={(e: FormEvent) => { e.preventDefault(); if (!entry) phone.save(); }} onKeyDown={nextBox}
     >
+      <Spoken phone={phone} wrong={wrong && problem(wrong, asked, phone.program)} />
       <header className="ph-head">
         <div>
           <h2 tabIndex={-1}>{(entry ? entry.row : draft.row) ? t('editing') : phone.form.name}</h2>
@@ -64,7 +69,7 @@ export function PhoneView({ phone, onLanguage }: Props) {
             <button type="submit" className="ph-main">{t('buttonSave')}</button>
           </>
         )}
-        {entry && phone.trouble && <p className="ph-note" role="alert">{t(phone.trouble)}</p>}
+        {entry && phone.trouble && <p className="ph-note">{t(phone.trouble)}</p>}
       </footer>
     </form>
   );
@@ -83,12 +88,8 @@ function OpenForm({ phone, onLanguage, ask, later, failed }: Props & { ask: Phon
   const rows = useRef<HTMLDivElement>(null);
   // After a tap on Save the first box that needs a fix takes the keyboard.
   useEffect(() => { if (ask.key) rows.current?.querySelector<HTMLElement>(`[name="${ask.key}"]`)?.focus(); }, [ask]);
-  const asked = fields.find((f) => f.key === ask.key);
-  const wrong = asked && checks[asked.key]?.problems[0];
   return (
     <>
-      {/* It is there before the tap on Save, because only then a screen reader says what comes into it. A new piece for each tap, so it is said each time. */}
-      <div className="sr-only" role="status">{wrong && <p key={ask.n}>{problem(wrong, asked, phone.program)}</p>}</div>
       <div className="ph-rows" ref={rows}>
         {seen.map((field, i) => {
           const checked = checks[field.key];

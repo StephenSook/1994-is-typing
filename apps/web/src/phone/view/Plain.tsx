@@ -17,7 +17,7 @@ export function PlainAnswer({ phone, failed }: Props) {
   const { title, more } = phone.status!;
   return (
     <>
-      <div role="status"><p className="answer-title">{title}</p>{more && <p className="answer-line">{more}</p>}</div>
+      <div className="answer-say"><div><p className="answer-title">{title}</p>{more && <p className="answer-line">{more}</p>}</div></div>
       <button type="button" className="ph-main" onClick={phone.another}>{t('buttonAnother')}</button>
       <Again phone={phone} failed={failed} />
     </>

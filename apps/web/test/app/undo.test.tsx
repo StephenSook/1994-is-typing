@@ -76,7 +76,7 @@ it.each([['undoSlow', 'Not ready yet. Nothing was changed.'], ['undoCannot', 'Th
   const { asked } = await open();
   await user.click(button('Undo'));
   await act(async () => { asked[0]!.wait.fail(new NoPreview(says)); });
-  expect(page.getByRole('alert').textContent).toBe(words);
+  expect(document.querySelector('.ph-foot > .ph-note')!.textContent).toBe(words);
   expect(page.queryByRole('button', { name: 'Keep it' })).toBeNull();
   expect(document.activeElement).toBe(button('Undo'));
 });

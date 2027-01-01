@@ -36,7 +36,7 @@ export function noteFor(model: PhoneModel, t: Said['t']): Noted | undefined {
 
 export function Note({ note, t }: { note?: Noted; t: Said['t'] }) {
   return (
-    <div className="ph-note" data-kind={note?.kind} role="status">
+    <div className="ph-note" data-kind={note?.kind}>
       {note?.kind === 'offline' && <NoSignal size={18} />}
       {note && (
         <p>
