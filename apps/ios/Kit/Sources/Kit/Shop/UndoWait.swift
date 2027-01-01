@@ -10,6 +10,13 @@ public enum UndoTrouble: Error, Equatable {
   case cannot
 }
 
+extension UndoPreview {
+  /// What the person would see of a row that goes.
+  public static func words(_ row: RowChange) -> String { (row.after ?? row.before ?? [:]).sorted { $0.key < $1.key }.map(\.value).filter { !$0.isEmpty }.prefix(2).joined(separator: ", ") }
+  /// Without one row that can be seen there is nothing to say yes to.
+  var showsARow: Bool { gone.contains { !Self.words($0).isEmpty } }
+}
+
 @MainActor final class UndoWait {
   static let next: TimeInterval = 2, ring: TimeInterval = 10, longest: TimeInterval = 120
 

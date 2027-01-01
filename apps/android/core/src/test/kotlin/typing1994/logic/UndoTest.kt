@@ -50,7 +50,10 @@ class UndoTest {
     private lateinit var line: Line
     private lateinit var hands: CoroutineScope
 
-    private fun ready(head: Long) = Reply(200, Contract.PREVIEW.write(UndoPreview(UUID.randomUUID().toString(), id, head, emptyList(), 0, guest.endsAt)).toString())
+    private fun of(head: Long, gone: List<RowChange> = goes(), endsAt: String = guest.endsAt, target: String = id) = UndoPreview(UUID.randomUUID().toString(), target, head, gone, 0, endsAt)
+    private fun said(preview: UndoPreview) = Reply(200, Contract.PREVIEW.write(preview).toString())
+    private fun ready(head: Long) = said(of(head))
+    private val wishes = mutableListOf<String>()
     private fun no(word: String) = Reply(409, """{"code":"PT409","details":"$word"}""")
     private val head get() = line.news.value.page!!.headRev
 
@@ -71,6 +74,8 @@ class UndoTest {
                 most = maxOf(most, ++under)
                 try { preview(questions.size, heads.last()) } finally { under-- }
             }
+            "add_job" -> Reply(200, Contract.json.encodeToString(JobInSnapshot.serializer(), JobInSnapshot(id, JobKind.Add, JobState.Waiting, 1, queuePosition = 0)))
+            "request_undo" -> said.jsonObject.getValue("request_id").jsonPrimitive.content.let { wishes += it; Reply(200, Contract.json.encodeToString(JobInSnapshot.serializer(), JobInSnapshot(it, JobKind.Undo, JobState.Waiting, 1, queuePosition = 0))) }
             else -> throw OFFLINE
         }
     }
@@ -385,5 +390,61 @@ class UndoTest {
         assertEquals(one.await(), other.await())
         assertEquals(listOf(0L, 2, 4), questions)
         assertEquals(1, most)
+    }
+
+    // ---------- the yes ----------
+
+    /** With an entry of this phone in the shop, so that there is something to take back. */
+    private fun TestScope.posted() {
+        phone()
+        counts = false
+        line.post(Mine(id, JobKind.Add, Recorded.form.id, Recorded.form.version, mapOf("name" to "Maria"), mapOf("name" to "MARIA")))
+        pass(1)
+        counts = true
+    }
+    private suspend fun no(preview: UndoPreview) { assertTrue(try { line.undo(preview); null } catch (e: Exception) { e } is OldPreview) }
+
+    @Test fun `a yes goes out only while the preview stands`() = runTest {
+        posted()
+        val good = of(head)
+        no(good.copy(expectedHead = head - 1))
+        no(good.copy(endsAt = Instant.ofEpochMilli(start + currentTime).toString()))
+        no(good.copy(targetJobId = UUID.randomUUID().toString()))
+        for (nothing in listOf(emptyList(), goes(emptyMap()), goes(mapOf("name" to "")))) no(good.copy(gone = nothing))
+        // A new picture is on its way.
+        inSight = false; line.look(); slept += 10_000; inSight = true; line.look()
+        no(good)
+        wires.last().say(Recorded.snapshot.copy(seq = 2, eventNo = Recorded.snapshot.eventNo + 1))
+        assertEquals(emptyList<String>(), wishes)
+        val wish = line.undo(good)
+        assertEquals(listOf(wish), wishes)
+    }
+
+    /** The contract allows an empty list. It is never a question to say yes to. */
+    @Test fun `without a row to see there is no question`() = runTest {
+        phone()
+        for (nothing in listOf(emptyList(), goes(emptyMap()), goes(mapOf("name" to "")))) {
+            preview = { _, head -> said(of(head, nothing)) }
+            val going = tap()
+            pass(119)
+            assertFalse(going.isCompleted)
+            pass(1)
+            assertTrue(going.why() is UndoSlow)
+        }
+    }
+
+    @Test fun `a preview for a book that moved on its way, or whose time is over, is not shown`() = runTest {
+        phone()
+        val first = head
+        preview = { n, head ->
+            if (n == 1) wires.last().say((Recorded.event("job-typing") as JobSaid).copy(seq = 2, headRev = first + 1))
+            if (n == 2) said(of(head, endsAt = Instant.ofEpochMilli(start + currentTime).toString())) else ready(head)
+        }
+        val going = tap()
+        pass(2)
+        assertFalse(going.isCompleted)
+        pass(2)
+        assertEquals(first + 1, going.await()!!.expectedHead)
+        assertTrue(rings.isEmpty())
     }
 }

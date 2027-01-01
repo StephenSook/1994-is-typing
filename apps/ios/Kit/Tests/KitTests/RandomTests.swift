@@ -246,7 +246,7 @@ import Testing
       let word = shop.mayUndo(text("target_job_id"), Int(head)) { 1 + undos.roll(3) } ?? (undos.chance(15) ? "cannot_rebuild" : nil)
       if word == "" { saw("preview not ready"); return (Data("null".utf8), 200, nil) }
       if let word { saw(word == "book_moved" ? "book moved" : "preview refused"); return (Data(#"{"code":"PT409","details":"\#(word)"}"#.utf8), 409, nil) }
-      let preview = UndoPreview(previewId: newNumber(), targetJobId: text("target_job_id"), expectedHead: shop.headRev, gone: [], laterJobs: 0, endsAt: shop.shop.endsAt)
+      let preview = UndoPreview(previewId: newNumber(), targetJobId: text("target_job_id"), expectedHead: shop.headRev, gone: [World.row(["name": shop.work[text("target_job_id")]?.send["name"] ?? "?"])], laterJobs: 0, endsAt: shop.shop.endsAt)
       previews[preview.previewId] = preview.targetJobId
       return (json(preview), 200, nil)
     case "request_undo":

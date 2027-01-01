@@ -66,6 +66,11 @@ private let token = "abcdefghij_KLMNOPQRST-0123"
   }
   func say(_ body: LiveEvent.Body, _ seq: Int) { sockets.last!.say(LiveEvent(shopId: guest.shopId, fence: 7, seq: seq, body: body)) }
   func snapshot(_ seq: Int = 1, _ jobs: [JobInSnapshot] = []) { say(.snapshot(.init(headRev: 41, eventNo: 100 + seq, power: .on, paused: false, jobs: jobs)), seq) }
+  /// What would go, as the shop says it: one row, for the book that this phone knows.
+  func preview(_ id: String, head: Int? = nil, rows: [Vals] = [["name": "MARIA", "state": "SP"]]) -> UndoPreview {
+    UndoPreview(previewId: newNumber(), targetJobId: id, expectedHead: head ?? station.page?.headRev ?? 1, gone: rows.map(Self.row), laterJobs: 0, endsAt: guest.endsAt)
+  }
+  static func row(_ words: Vals) -> RowChange { RowChange(file: "CVBCLIEN.DBF", rowNumber: 23, key: "23", before: words, after: nil, beforeBytes: nil, afterBytes: nil) }
   func onDisk(_ letters: String) -> Bool {
     let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
     return files.contains { (try? Data(contentsOf: $0))?.range(of: Data(letters.utf8)) != nil }

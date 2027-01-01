@@ -318,7 +318,7 @@ class Day(private val context: Context, val seed: Long, private val talk: Boolea
                 val no = shop.mayUndo(target, head) { 1 + undos.roll(3) }.let { if (it == null && undos.chance(15)) "cannot_rebuild" else it }
                 if (no == "") { saw("preview not ready"); return Answer(200, "null") }
                 if (no != null) { saw(if (no == "book_moved") "book moved" else "preview refused"); return Answer(409, """{"code":"PT409","details":"$no"}""") }
-                val preview = UndoPreview(UUID.nameUUIDFromBytes("$seed preview ${previews.size}".encodeToByteArray()).toString(), target, head, emptyList(), 0, shop.shop.endsAt)
+                val preview = UndoPreview(UUID.nameUUIDFromBytes("$seed preview ${previews.size}".encodeToByteArray()).toString(), target, head, listOf(RowChange("CVBCLIEN.DBF", 23, "23", mapOf("name" to shop.work.getValue(target).send["name"].orEmpty().ifEmpty { "?" }), null, null, null)), 0, shop.shop.endsAt)
                 previews[preview.previewId] = target
                 Answer(200, Contract.json.encodeToString(UndoPreview.serializer(), preview))
             }

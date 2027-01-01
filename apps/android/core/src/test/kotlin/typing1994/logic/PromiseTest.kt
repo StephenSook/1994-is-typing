@@ -375,7 +375,7 @@ class PromiseTest {
         var tries = 0
         answers["request_undo"] = { body -> number = text(body, "request_id"); tries++; throw OFFLINE }
         answers["read_job"] = { body -> say(if (text(body, "job_id") == number) JobInSnapshot(number, JobKind.Undo, JobState.Waiting, 1, queuePosition = 0) else null) }
-        fun preview() = UndoPreview(UUID.randomUUID().toString(), entry().id, 42, emptyList(), 0, shopA.endsAt)
+        fun preview() = UndoPreview(UUID.randomUUID().toString(), entry().id, 42, goes(), 0, shopA.endsAt)
         assertTrue(runCatching { line.undo(preview()) }.isFailure)
         assertEquals(Say.Unsure, line.says(number))
         assertEquals(Stake(unknown = 1), line.news.value.stake)
@@ -414,7 +414,7 @@ class PromiseTest {
         answers["request_undo"] = takes(JobKind.Undo)
         answers["keep_mine"] = takes(JobKind.Edit)
         answers["find_records"] = { Reply(200, "[$row]") }
-        fun preview() = UndoPreview(UUID.randomUUID().toString(), entry().id, 42, emptyList(), 0, shopA.endsAt)
+        fun preview() = UndoPreview(UUID.randomUUID().toString(), entry().id, 42, goes(), 0, shopA.endsAt)
         val made = mutableListOf<String>()
         repeat(2) { backgroundScope.launch { made += line.undo(preview()) } }
         settle(1000)

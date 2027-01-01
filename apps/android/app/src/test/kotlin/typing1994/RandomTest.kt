@@ -430,7 +430,8 @@ private class Walk(val day: Day) {
         day.saving = Wish("", entry.shopId, JobKind.Undo, over = entry.id)
         val before = day.wishes.keys.toSet()
         val twice = dice.chance(30)
-        day.does { if (twice) coroutineScope { launch { phone.undo(preview) }; launch { phone.undo(preview) } } else phone.undo(preview) }
+        suspend fun yes() { try { day.line.undo(preview) } catch (e: CancellationException) { throw e } catch (_: Exception) { } }
+        day.does { if (twice) coroutineScope { launch { yes() }; launch { yes() } } else yes() }
         if (fuse.dead) return
         if (day.session.mine().count { it.kind == JobKind.Undo && it.id !in before } > 1) day.fail("C two taps on undo are two jobs")
         for (one in day.session.mine()) if (one.kind == JobKind.Undo && one.id !in day.wishes) took(one.id, day.saving!!, null)

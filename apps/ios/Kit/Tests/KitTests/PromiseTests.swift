@@ -294,7 +294,7 @@ import Testing
       two.world.jobs[number] = JobInSnapshot(id: number, kind: .undo, state: .waiting, stateVersion: 1, queuePosition: 0, reason: nil, receipt: nil)
       throw URLError(.timedOut)
     }
-    func preview() -> UndoPreview { UndoPreview(previewId: newNumber(), targetJobId: id, expectedHead: 41, gone: [], laterJobs: 0, endsAt: two.world.guest.endsAt) }
+    func preview() -> UndoPreview { two.world.preview(id) }
     let entry = two.station.mine[0]
     _ = try? await two.station.undo(preview(), of: entry)
     #expect(two.said(number) == .unsure)
@@ -473,7 +473,7 @@ import Testing
       return (json(made), 200)
     }
     (two.instead["request_undo"], two.instead["keep_mine"]) = (takes, takes)
-    func preview() -> UndoPreview { UndoPreview(previewId: newNumber(), targetJobId: id, expectedHead: 41, gone: [], laterJobs: 0, endsAt: two.world.guest.endsAt) }
+    func preview() -> UndoPreview { two.world.preview(id) }
     let entry = two.station.mine[0]
     async let one = two.station.undo(preview(), of: entry)
     async let other = two.station.undo(preview(), of: entry)

@@ -9,12 +9,20 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import typing1994.contract.RowChange
 import typing1994.contract.UndoPreview
 
 /** Nobody made a preview in two minutes. Nothing was changed, and a new tap goes on with the same one. */
 class UndoSlow : Exception()
 /** The shop says that this entry cannot be taken back. Nothing was changed. */
 class UndoCannot : Exception()
+/** The preview does not stand any more: the book moved, or its time is over. Nothing went out, and the person is asked again. */
+class OldPreview : Exception()
+
+/** What the person would see of a row that goes: what they know it by, in the order of the form. A row of another file has other boxes. */
+fun wordsOf(row: RowChange, keys: List<String>): List<String> = (row.after ?: row.before).orEmpty().let { all -> keys.mapNotNull { all[it] }.filter { it.isNotEmpty() }.ifEmpty { all.values.filter { it.isNotEmpty() } }.take(2) }
+/** Without one row that can be seen there is nothing to say yes to. */
+internal val UndoPreview.showsARow get() = gone.any { wordsOf(it, emptyList()).isNotEmpty() }
 
 /** `ask` = one question, null = not yet. `ring` = wakes the machine. What comes of the ring changes nothing here. */
 internal class UndoWait(val id: String, private val scope: CoroutineScope, private val now: () -> Long, private val ask: suspend () -> UndoPreview?, private val ring: suspend () -> Unit) {

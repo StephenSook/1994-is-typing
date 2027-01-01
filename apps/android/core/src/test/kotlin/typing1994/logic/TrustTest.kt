@@ -421,10 +421,10 @@ class TrustTest {
     @Test fun `a second tap on Undo or on Keep mine after a lost answer uses the same number`() = runTest {
         val at = Servers()
         val phone = Phone(this, at)
-        phone.line.look(); settle(500)
+        phone.line.look(); settle(500); phone.snapshot(); phone.line.post(entry()); settle(500)
         val asked = mutableListOf<String>()
         at.instead["request_undo"] = { b -> asked += at.text(b, "request_id"); throw OFFLINE }
-        val preview = UndoPreview(UUID.randomUUID().toString(), entry().id, 41, emptyList(), 0, far)
+        val preview = UndoPreview(UUID.randomUUID().toString(), entry().id, 41, goes(), 0, far)
         repeat(2) { assertTrue(runCatching { phone.line.undo(preview) }.isFailure) }
         assertEquals(2, asked.size); assertEquals(1, asked.distinct().size)
         asked.clear()

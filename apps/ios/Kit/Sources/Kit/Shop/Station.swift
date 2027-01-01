@@ -686,11 +686,14 @@ public struct Found: Sendable, Equatable, Identifiable {
     stopUndo()
     let wait = UndoWait(id, clock: clock, ask: { [weak self] in
       // The book as this phone knows it now. It can have moved since the last question.
-      guard let page = self?.page else { return nil }
+      guard let self, let page else { return nil }
       // A new picture is on its way. The head of the old one brings nothing, so the next question waits for it. Without a line the old
       // head is the best that there is.
       if page.needSnapshot, page.seq > 0 { throw ServerError(status: 409, word: .book_moved) }
-      return try await backend.previewUndo(id, head: page.headRev)
+      let found = try await backend.previewUndo(id, head: page.headRev)
+      // One for a book that has moved meanwhile, or that shows nothing, is not one to ask the person about.
+      if let found, !isOfNow(found) { throw ServerError(status: 409, word: .book_moved) }
+      return found
     }, ring: { backend.wakeQuietly() })
     undoing = wait
     defer { if undoing === wait { undoing = nil } }
@@ -702,10 +705,19 @@ public struct Found: Sendable, Equatable, Identifiable {
     undoing?.end(.success(nil))
     undoing = nil
   }
+  /// Is it still about the book of now, and is there something to see in it?
+  private func isOfNow(_ preview: UndoPreview) -> Bool {
+    guard let ends = moment(preview.endsAt), ends > clock.now(), preview.showsARow else { return false }
+    return page?.headRev == preview.expectedHead
+  }
+  /// The person said yes to exactly this preview. When it does not stand any more it throws Misuse.oldPreview, and nothing went out.
   public func undo(_ preview: UndoPreview, of entry: Entry) async throws -> String { try await once("undo " + entry.id) { try await self.takeBack(preview, entry) } }
   private func takeBack(_ preview: UndoPreview, _ entry: Entry) async throws -> String {
     guard let backend, entry.shopId == shop?.shopId else { throw Misuse.noShop }
+    guard preview.targetJobId == entry.id else { throw Misuse.oldPreview }
     if let first = try await askedBefore(.undo, entry.id) { return first }
+    // Asked last, because the book can move while the shop answers.
+    guard link != .ended, entry.shopId == shop?.shopId, page?.needSnapshot == false, isOfNow(preview) else { throw Misuse.oldPreview }
     var next = entry
     (next.id, next.kind, next.last, next.lastAt, next.noted, next.at) = (number(for: "undo", preview.previewId), .undo, nil, nil, nil, clock.now())
     (next.over, next.replaces, next.kin, next.heirs) = (entry.id, nil, nil, nil)

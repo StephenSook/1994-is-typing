@@ -26,7 +26,7 @@ public struct ServerError: Error, Equatable {
   public var status: Int, code: String?, word: Word?
   public init(status: Int, code: String? = nil, word: Word? = nil) { (self.status, self.code, self.word) = (status, code, word) }
 }
-public enum Misuse: Error, Equatable { case noShop, wrongShop, wrongForm, wrongAnswer, anotherShop, sameNumberOtherBody, closed, unread }
+public enum Misuse: Error, Equatable { case noShop, wrongShop, wrongForm, wrongAnswer, anotherShop, sameNumberOtherBody, closed, unread, oldPreview }
 
 /// Reads what the database said about one job, and believes it only when it is about this job.
 public func cloudAnswer(_ data: Data, id: String, kind: JobKind? = nil) throws -> JobInSnapshot {

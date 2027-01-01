@@ -75,4 +75,7 @@ class FakeWire(val url: String, val protocols: List<String>, val ears: Ears) : W
     fun say(e: typing1994.contract.LiveEvent) = ears.message(Contract.EVENT.write(e).toString())
 }
 
+/** What would go, as the shop says it: one row. */
+fun goes(words: Map<String, String> = mapOf("name" to "MARIA", "state" to "SP")) = listOf(typing1994.contract.RowChange("CVBCLIEN.DBF", 23, "23", words, null, null, null))
+
 val OFFLINE get() = IOException("offline")

@@ -379,8 +379,10 @@ private let invitation = "abcd-1234"
       guard case .object(let body) = call.body, case .text(let number)? = body["request_id"] else { return (Data(), 400) }
       return (json(JobInSnapshot(id: number, kind: .undo, state: .set_aside, stateVersion: 1, queuePosition: nil, reason: nil, receipt: nil)), 200)
     }
-    let preview = UndoPreview(previewId: newNumber(), targetJobId: id, expectedHead: 41, gone: [], laterJobs: 0, endsAt: two.world.guest.endsAt)
-    await form.undo(preview)
+    two.world.say(.job(.init(headRev: 42, job: two.good(id, rev: 42))), 2)
+    two.instead["preview_undo"] = { _ in (json(two.world.preview(id)), 200) }
+    await form.askUndo()
+    await form.undo(try #require(form.preview))
     let back = try #require(form.entry)
     #expect(back.kind == .undo)
     await form.tryAgain()
@@ -398,7 +400,7 @@ private let invitation = "abcd-1234"
       throw URLError(.timedOut)
     }
     (two.instead["request_undo"], two.instead["keep_mine"]) = (lost, lost)
-    let preview = UndoPreview(previewId: newNumber(), targetJobId: id, expectedHead: 41, gone: [], laterJobs: 0, endsAt: two.world.guest.endsAt)
+    let preview = two.world.preview(id)
     let entry = two.station.mine[0]
     for _ in 0..<2 { _ = try? await two.station.undo(preview, of: entry) }
     #expect(numbers.count == 2 && Set(numbers).count == 1)
@@ -539,7 +541,7 @@ private let invitation = "abcd-1234"
     let two = try Two(), (_, id) = try await two.open()
     await two.taken(id)
     two.instead["request_undo"] = { _ in (Data("{\"code\":\"P0001\"}".utf8), 409) }
-    let preview = UndoPreview(previewId: newNumber(), targetJobId: id, expectedHead: 41, gone: [], laterJobs: 0, endsAt: two.world.guest.endsAt)
+    let preview = two.world.preview(id)
     await #expect(throws: ServerError.self) { try await two.station.undo(preview, of: two.station.mine[0]) }
     #expect(two.station.mine.map(\.id) == [id])
   }

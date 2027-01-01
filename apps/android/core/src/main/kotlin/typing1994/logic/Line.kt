@@ -2,6 +2,7 @@
 // It writes what it hears into the one state of the app and invents nothing. The same rules as apps/web/src/app/line.ts.
 package typing1994.logic
 
+import java.time.Instant
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
@@ -131,6 +132,8 @@ data class Now(
     }
     /** Nothing of it can stand in the book, so its words may be used for another entry: it was refused, or it left the line before its turn. */
     fun surelyOver(id: String): Boolean = said(id).status.say.let { it == Say.Refused || it == Say.Dropped }
+    /** The wish to take this entry back that went out, when the shop did not say no to it. */
+    fun undoOf(id: String): Mine? = mine.find { it.kind == JobKind.Undo && it.over == id && it.last?.state?.isNotIn != true }
 
     /** The box that the machine types into at this moment, and the job it is for. */
     val box: Pair<String, String>?
@@ -591,7 +594,8 @@ class Line(
             // A new picture is on its way. The head of the old one brings nothing, so the next question waits for it. Without a line the old
             // head is the best that there is.
             if (page != null && page.needSnapshot && page.seq > 0) throw Refusal(null, 409, Refusal.Word.BookMoved)
-            client.previewUndo(jobId, page?.headRev ?: 0)
+            // One for a book that has moved meanwhile, or that shows nothing, is not one to ask the person about.
+            client.previewUndo(jobId, page?.headRev ?: 0)?.also { if (!isOfNow(it)) throw Refusal(null, 409, Refusal.Word.BookMoved) }
         }, ring = { quietly { client.wake() } })
         undoing = wait
         wait.look(front)
@@ -635,8 +639,15 @@ class Line(
         return entry.id
     }
 
+    /** Is it still about the book of now, and is there something to see in it? */
+    private fun isOfNow(preview: UndoPreview) = preview.showsARow && preview.expectedHead == state.value.page?.headRev && Instant.parse(preview.endsAt).toEpochMilli() > now()
+    /** The person said yes to exactly this preview. When it does not stand any more it throws OldPreview, and nothing went out. */
     suspend fun undo(preview: UndoPreview): String = once("undo ${preview.targetJobId}") {
         askedBefore(JobKind.Undo, preview.targetJobId)?.let { return@once it }
+        // Asked last, because the book can move while the shop answers.
+        val here = state.value
+        val of = here.mine.find { it.id == preview.targetJobId }?.shopId
+        if (here.link == Link.Ended || of == null || of != shop?.shopId || here.page?.needSnapshot != false || !isOfNow(preview)) throw OldPreview()
         val entry = Mine(numberFor("undo", preview.previewId), JobKind.Undo, form.id, form.version, shopId = checkNotNull(shop).shopId, over = preview.targetJobId)
         wish(entry) { it.requestUndo(entry.id, preview.previewId) }
     }
