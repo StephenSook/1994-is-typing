@@ -93,6 +93,9 @@ try {
     const trial = only === 'trial';
     const about = await ask('about');
     const controls = await ask('controls');
+    // A judge that refuses a right book would call every entry wrong. Then nothing is measured, and nothing starts.
+    const right = controls['the right book'];
+    if (right.outcome !== 'right' || right.checker !== 'accepted') throw new Error(`The judge does not take the right book: ${right.outcome}, ${right.checker}`);
     const rounds = [];
     for (let i = 0; i < (trial ? 1 : ROUNDS); i++) {
       rounds.push(await loaded(trial ? 'tryRound' : 'round'));

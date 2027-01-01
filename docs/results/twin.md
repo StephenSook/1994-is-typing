@@ -293,6 +293,15 @@ Written and committed before it starts.
 - Nothing of the first run is changed or removed. A test holds `twin.json` to its first bytes.
 - We know these three cases, and the repair was made for them. What we tried with tuning entries before this run is no result: with the first repair `desk-1` and `desk-3` twice and `desk-2` once, and with the one that stands now `desk-1`, `desk-3` and `stop-1` once each. In those ours asked a person twice and was right once. The plain typer got past `desk-1` with a wrong customer and was right in `desk-3`. So the second run shows what the repair does there and whether something else broke. It is no proof for faults that nobody planted.
 
+### What went wrong in the second run
+
+Written after it. The run is kept as it came out.
+
+- Part 1 says 0 of 20 in every round, for both sides. That measures our judge, not the typing. The shared checker takes no save without the days of the old computer since commit `f6fd1398`. Our judge did not give them, so it was told no for each of the 120 books. In all of them the judge found the entry, nothing else had moved, and the customer opened the same again.
+- The run showed it before its first round: "the right book" is refused in the table "Can the judge say no?". Nothing stopped there. Now the run stops when the judge does not take the right book, and a test holds the judge against the real checker.
+- Part 2 does not ask the shared checker. Its numbers stand as they are.
+- So there is no second number for part 1. This page names every run that is made after this one. So far that is one trial with the three tuning entries, to see the repaired judge work. It took the right book, and both sides had 3 of 3. That is no result.
+
 <!-- second run: written by bench/twin/run.mjs -->
 
 ## Results of the second run

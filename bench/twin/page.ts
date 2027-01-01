@@ -176,7 +176,7 @@ async function round(jobs: readonly Values[], pace = PACE, who: ('plain' | 'ours
       const want = wanted(values)!;
       const read = readBook(checker.rows(before), checker.rows(after), [want], TODAY);
       const { opened, same } = read.numbers[0] ? await reopen(after, [{ number: read.numbers[0], want }]) : { opened: [], same: true };
-      const check = await shared(checker, before, after, want, opened[0]);
+      const check = await shared(checker, before, after, want, opened[0], TODAY);
       const good = outcome(read, [answer.done]);
       runs.push({
         job: i + 1, outcome: good === 'right' && !(opened[0]?.same && same && check === 'accepted') ? 'got through' : good,
@@ -275,7 +275,7 @@ async function controls() {
   const say = async (files: Files, done = true) => {
     const read = readBook(checker.rows(book), checker.rows(files), [want], TODAY);
     const { opened } = read.numbers[0] ? await reopen(files, [{ number: read.numbers[0], want }]) : { opened: [] };
-    return { outcome: outcome({ ...read, wrong: [...read.wrong, ...strangeFiles(book, files)] }, [done]), checker: await shared(checker, book, files, want, opened[0]) };
+    return { outcome: outcome({ ...read, wrong: [...read.wrong, ...strangeFiles(book, files)] }, [done]), checker: await shared(checker, book, files, want, opened[0], TODAY) };
   };
   return {
     'the right book': await say(good),

@@ -94,7 +94,7 @@ export async function openAgain(checker: Checker, pc: Computer, number: string, 
 }
 
 /** One entry against the shared checker of crates/web, the one that decides Saved in our product. */
-export async function shared(checker: Checker, parent: Files, files: Files, asked: Vals, opened: Opened | undefined): Promise<string> {
+export async function shared(checker: Checker, parent: Files, files: Files, asked: Vals, opened: Opened | undefined, today: string): Promise<string> {
   try {
     const before = checker.rows(parent);
     const after = checker.rows(files);
@@ -122,7 +122,8 @@ export async function shared(checker: Checker, parent: Files, files: Files, aske
       oldRowsSame: before.every((b) => after.some((r) => r.number === b.number && JSON.stringify(r.bytes) === JSON.stringify(b.bytes))) as true,
       rowsBefore: before.length, rowsAfter: after.length,
     };
-    checker.check({ job, map, parentRev: 0, parentSha: await bookSha(parent), draft }, parent, files);
+    // The days of the old computer: the program writes them into the book, and the checker takes no save without them.
+    checker.check({ job, map, parentRev: 0, parentSha: await bookSha(parent), machineDays: { start: today, end: today }, draft }, parent, files);
     return 'accepted';
   } catch (error) { return `refused: ${error instanceof Refusal ? error.message : String(error)}`; }
 }

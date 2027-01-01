@@ -1,10 +1,11 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
-import { approve, BOXES } from '../../apps/web/src/local/sccv';
+import { approve, BOXES, columnFor } from '../../apps/web/src/local/sccv';
+import { book, realChecker, typed } from '../../apps/web/test/local/book';
 import type { Note } from './driver';
 import { FAULTS, JOBS, TUNING } from './jobs';
-import { asked, differences, outcome, readBook, strangeFiles, withoutEmptyMarks, type Row } from './judge';
+import { asked, differences, outcome, readBook, shared, strangeFiles, withoutEmptyMarks, type Row } from './judge';
 import { plainKeys } from './plain';
 import { table, withSecond } from './report';
 import { parting } from './trace';
@@ -182,6 +183,17 @@ test('the second run is written under its rule, and nothing before it moves', ()
   expect(withSecond('no rule here', text)).toBeUndefined();
 });
 
+test('the judge and the real checker of today take a right book, and refuse one with another day', async () => {
+  const checker = await realChecker();
+  const asked = want(1);
+  const columns = Object.fromEntries(BOXES.map((b) => [b.column, columnFor(b, asked[b.key]!)]));
+  const next = typed(book, '23', columns);
+  const opened = { number: '23', shown: asked, same: true };
+  expect(await shared(checker, book, next, asked, opened, TODAY)).toBe('accepted');
+  expect(await shared(checker, book, next, asked, opened, '20270101')).toMatch(/^refused: day/);
+});
+
+// The second run is not in this list. Its judge refused every right book, as docs/results/twin.md says.
 test.each(['twin.json'])('the kept result %s belongs to these jobs, and its controls went red', (name) => {
   const kept = JSON.parse(result(name));
   expect(kept.rounds).toHaveLength(3);
