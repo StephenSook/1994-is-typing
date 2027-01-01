@@ -1,6 +1,6 @@
-# What Camera 3 keeps of a name with accents
+# What Camera 3 keeps of a name with accents and signs
 
-Camera 3 keeps an index by name in `SOCIOS01.CDX`, made by the rule `EAC(NOME_SOCIO)`. `EAC` is a function of the program itself. This page says only what its bytes show in 37 saves of December 31, 2026. Two more, `maria` and `jose`, belong to the small letters below. Nobody read the program's code for it.
+Camera 3 keeps an index by name in `SOCIOS01.CDX`, made by the rule `EAC(NOME_SOCIO)`. `EAC` is a function of the program itself. This page says only what its bytes show in 37 saves of December 31, 2026. Two more, `maria` and `jose`, belong to the small letters below. The saves `sign-...` of January 1, 2027 are for signs, digits and spaces. Nobody read the program's code for it.
 
 ## What came out
 
@@ -25,9 +25,30 @@ Camera 3 keeps an index by name in `SOCIOS01.CDX`, made by the rule `EAC(NOME_SO
 | ü Ü | 81 9a | 75 u, 55 U | no: `"` and the letter stay two signs |
 | ç Ç | 87 80 | 63 c, 43 C | `'c` and its capital |
 
-Also seen: `ñ` (a4) and `Ñ` (a5) become `n` and `N`. These stay as they are in the key: `è ì ò ù È Ì Ò Ù ¢ £ ª º ¿ ½ ¼ ¡ « »`, the capitals A to Z, space, comma and `"`. **Not seen:** digits, other signs and the other bytes from 80 on. What the key makes of them is not known.
+Also seen: `ñ` (a4) and `Ñ` (a5) become `n` and `N`. These stay as they are in the key: `è ì ò ù È Ì Ò Ù ¢ £ ª º ¿ ½ ¼ ¡ « »`, the capitals A to Z, space, comma and `"`. **Not seen:** the other bytes from 80 on. What the key makes of them is not known.
 
-The signs `'`, `` ` ``, `^` and `~` show nothing until the next letter comes, and then both are one letter. `^u` gives a plain `U`, the code page has no letter for it. A name can hold none of the four signs alone.
+The signs `'`, `` ` ``, `^` and `~` show nothing until the next letter comes, and then both are one letter. `^u` gives a plain `U`, the code page has no letter for it. `''` gives one `'`, and so a name can hold that one: see below.
+
+## Signs, digits and spaces
+
+**Each of them has the same byte in the key as in the customer file. None is left out, none becomes a space.** Each was in at least two saves, at two different places (`;` at the same place in both), with the letters around it at their own place in the key.
+
+| Seen | Bytes |
+|---|---|
+| space, also two in a row, and one or two at the front of a name | 20 |
+| `! " # $ % &` | 21 to 26 |
+| `'` | 27 |
+| `( ) * + , - . /` | 28 to 2f |
+| digits 0 to 9 | 30 to 39 |
+| `: ; < = > ? @` | 3a to 40 |
+| `[ \ ]` and `_` | 5b 5c 5d, 5f |
+| `{`, the upright line, `}` | 7b 7c 7d |
+
+- Spaces at the end are not in the key.
+- `D'AVILA` cannot be typed like that: the box makes `DÁVILA` (86), and the key has `DAVILA`. With `'` pressed twice the box shows one `'`. Our form refuses the sign.
+- **Names that differ only in a sign are two names.** `A. SILVA` and `A SILVA`, in both orders, `ANA-MARIA SILVA` and `ANA MARIA SILVA`, and `JOSE A. SILVA` with one and with two spaces: the second one gets its own key each time, 24 keys for 24 rows.
+
+**Alankar and fluxo-caixa change no byte of a name in their index.** Two names each, with `. - ' , / & ( ) [ ]`, a space in front, two in a row, the ten digits and `á à â é ê í ó ô ú ü ç ñ É Ü Ç Ñ`, stand in `ADDRESS.CDX` and `BANCONT.NTX` byte for byte (`spikes/eac/keys.json`). The index that S.C.C.V. and DHPOS write for a new entry is by customer number and by stock number, not by name.
 
 ## What our side does with them today
 
@@ -67,7 +88,7 @@ January 1, 2027. In each text box without a pattern each letter from a to z and 
 python3 spikes/eac/books.py FOLDER     # writes both whole books of each save, after both hashes are right
 ```
 
-It also prints the name and the key of each save. `camera3-eac.json` lists all saves, with what was typed, what the box showed and the order of the keys. In four saves, `pair-2`, `pair-4`, `pair-5` and `pair-6`, the book before is the one after another save, which `on` names. All others begin with the clean book of `programs/camera3/book`.
+It also prints the name and the key of each save. `camera3-eac.json` lists all saves, with what was typed, what the box showed and the order of the keys. In the saves `pair-2`, `pair-4`, `pair-5`, `pair-6`, `sign-pair-2`, `sign-pair-4`, `sign-pair-5` and `sign-pair-6` the book before is the one after another save, which `on` names. All others begin with the clean book of `programs/camera3/book`.
 
 ## How they were made, and how to make them again
 
@@ -75,6 +96,7 @@ It also prints the name and the key of each save. `camera3-eac.json` lists all s
 pnpm exec node spikes/eac/run.mjs control    # one save that we have from the other emulator, once more
 pnpm exec node spikes/eac/run.mjs write      # all saves, about 70 seconds each
 pnpm exec node spikes/eac/boxes.mjs          # small letters in every text box of the five programs
+pnpm exec node spikes/eac/boxes.mjs keys     # signs, digits and accents in the name index of Alankar and fluxo-caixa
 ```
 
 - The unchanged `CAM3.EXE` runs in js-dos in a headless Chromium, on a copy of the book that is thrown away. All people are invented.
