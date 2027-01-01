@@ -56,7 +56,7 @@ export default function History({ state, onClose }: { state: DeskState; onClose:
     if (e.defaultPrevented) return;
     if (e.key === 'Escape') onClose();
     if (e.key !== 'Tab') return;
-    const all = [...self.current!.querySelectorAll<HTMLElement>('button, select, input:checked')];
+    const all = [...self.current!.querySelectorAll<HTMLElement>('button, select, input:checked')].filter((el) => !el.checkVisibility || el.checkVisibility());
     const has = document.activeElement;
     if (e.shiftKey ? has === all[0] || has === self.current : has === all.at(-1)) { e.preventDefault(); (e.shiftKey ? all.at(-1) : all[0])?.focus(); }
   };

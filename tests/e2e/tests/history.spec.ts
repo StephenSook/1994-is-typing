@@ -68,6 +68,20 @@ test('an undo shows what goes first, and an outdated answer is asked for again',
   expect(jobs.map((j) => [j.kind, j.state])).toEqual([['add', 'undone'], ['add', 'saved'], ['undo', 'saved']]);
 });
 
+test('the keyboard stays in the history while an undo is open', async ({ page, shop }) => {
+  await twoCopies(shop);
+  await shop.sitDown();
+  const all = await history(page);
+  await all.getByRole('radio').nth(1).check();
+  await all.getByRole('button', { name: 'Undo this entry' }).click();
+  const group = all.getByRole('group', { name: 'Undo this entry?' });
+  await group.getByRole('button', { name: 'Undo', exact: true }).focus();
+  await page.keyboard.press('Tab');
+  await expect(all.getByRole('button', { name: 'Close' })).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(group.getByRole('button', { name: 'Undo', exact: true })).toBeFocused();
+});
+
 test('a copy goes back after one question', async ({ page, shop }) => {
   await twoCopies(shop);
   await shop.sitDown();
