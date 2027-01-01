@@ -33,6 +33,8 @@ opt-level = 3
 
 [profile.release]
 opt-level = 3
+# The shipped checker must stop where the tests stop. Without this, a number that is too big starts again at zero.
+overflow-checks = true
 lto = "thin"
 codegen-units = 1
 
