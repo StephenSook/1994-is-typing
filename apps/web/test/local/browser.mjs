@@ -130,7 +130,8 @@ const tests = {
   async cut_during_save({ context }) {
     const seen = new Set();
     // Closed at many moments, the last ones around the write itself. Each round starts from an empty browser.
-    for (const [when, wait] of [['typing', 0], ['typing', 150], ['checking', 0], ...Array.from({ length: 12 }, (_, i) => ['checking', 60 + 25 * i])]) {
+    // A slow computer can need longer than all of these, so the last round waits for the write itself.
+    for (const [when, wait] of [['typing', 0], ['typing', 150], ['checking', 0], ...Array.from({ length: 12 }, (_, i) => ['checking', 60 + 25 * i]), ['saved', 0]]) {
       let page = await open(context);
       const id = await save(page);
       await reached(page, id, [when]);
@@ -156,7 +157,7 @@ const tests = {
       await page.close();
     }
     assert.deepEqual([...seen].sort(), [0, 1], 'the cuts must fall on both sides of the write');
-    return 'cut 15 times';
+    return 'cut 16 times';
   },
 
   async pulled_plug_reads_the_disk({ context }) {

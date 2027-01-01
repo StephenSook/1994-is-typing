@@ -269,3 +269,71 @@ describe('a fault of our own, and nobody was at the desk', () => {
     practice.close();
   });
 });
+
+describe('two tabs, in a browser that cannot hold one back', () => {
+  it('what was found is older than the book that the other tab saved: it cannot take its place', async () => {
+    const name = database();
+    let met = false;
+    const meets = async () => {
+      if (met) return;
+      met = true;
+      const second = await tab(name);
+      await second.practice.choose('last');
+      await second.ends(ONE, 'saved');
+      second.practice.close();
+    };
+    const { practice, ends } = await tab(name, { typing: meets, person: { after: once(phone) } });
+    await practice.save(ANA, ONE);
+    await vi.waitFor(() => expect(practice.question()?.files).toBeDefined(), { timeout: 4000 });
+    await practice.choose('found');
+    expect(practice.question()).toMatchObject({ usable: false });
+    await expect(practice.choose('found')).rejects.toThrow('cannot go on');
+    expect(names(practice.files())).toEqual(['SAMPLE, ANA']);
+    await practice.choose('last');
+    await ends(ONE, 'saved');
+    expect([names(practice.files()), phoneOf(practice.files(), '5') === PHONE]).toEqual([['SAMPLE, ANA'], false]);
+    practice.close();
+  });
+
+  it('somebody works at a computer that stands idle while the other tab goes on: that work is kept too', async () => {
+    const name = database();
+    let desk = false;
+    const pcs = (own: Computers): Computers => ({ ...own, make: (seen) => { const pc = own.make(seen); return { ...pc, last: async () => { const disk = await pc.last(); return desk ? parts(disk) : disk; } }; } });
+    const { practice } = await tab(name, { person: { before: once(phone) }, pcs });
+    await practice.save(ANA, ONE);
+    await vi.waitFor(() => expect(practice.question()?.usable).toBe(true), { timeout: 4000 });
+    await practice.cut(); // a new computer stands there now, and the question is still open
+    const second = await tab(name);
+    await second.practice.choose('last');
+    await second.ends(ONE, 'saved');
+    second.practice.close();
+    desk = true;
+    await practice.choose('last');
+    await vi.waitFor(() => expect(practice.question()?.files).toBeDefined(), { timeout: 4000 });
+    expect(practice.question()).toMatchObject({ usable: false });
+    expect(text(practice.question()!.files)).toEqual(text(parts(diskOf(book))));
+    expect(names(practice.files())).toEqual(['SAMPLE, ANA']);
+    practice.close();
+  });
+
+  it('two questions about one entry: after the first answer it still asks', async () => {
+    const name = database();
+    const first = await tab(name, { person: { before: once(phone) } });
+    await first.practice.save(ANA, ONE);
+    await vi.waitFor(() => expect(first.practice.question()?.usable).toBe(true), { timeout: 4000 });
+    first.practice.close();
+    const { head, questions: [asked] } = await kept(name);
+    const keep = await openKeep(name);
+    await keep.shop({ shopId: '', deviceId: '' });
+    await keep.ask({ ...asked!, id: TWO, n: asked!.n + 1 }, head!);
+    keep.close();
+    const { practice, ends, job, typings } = await tab(name);
+    await practice.choose('last');
+    await few();
+    expect([job(ONE)!.state, practice.question()?.id, typings(ONE)]).toEqual(['unsure', ONE, 0]);
+    await practice.choose('last');
+    await ends(ONE, 'saved');
+    expect(names(practice.files())).toEqual(['SAMPLE, ANA']);
+    practice.close();
+  });
+});

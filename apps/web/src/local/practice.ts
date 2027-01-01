@@ -506,7 +506,8 @@ export async function runPractice(parts: Parts, { onEvent, onGone, pace = 25, da
     }
     try { await keep.choose(question, good, found, then); } catch (error) {
       if (gone(error)) return;
-      if (moved(error)) return takeOver();
+      // Another tab was faster. The computer that stands here has an older book now, and it is looked at before it goes.
+      if (moved(error)) { await takeOver(); stand = true; return work(); }
       throw error;
     }
     questions.shift();

@@ -50,6 +50,7 @@ export async function play(checker: Checker, happens: Happens[], taps: Tap[] = [
   let loaded: () => void = () => undefined; // tells that the page was loaded again
   let twin = false; // the desk typed the same person as we do
   let cuts = 0;
+  let tabs = 0; // how often another tab wrote first. What was typed on its older book cannot be kept, so it is typed once more.
   let adopted = false;
   let corrupted = false;
   let live: Box | undefined;
@@ -85,7 +86,7 @@ export async function play(checker: Checker, happens: Happens[], taps: Tap[] = [
       const box = pc ?? live;
       if (h.does === 'cut') { cuts++; void tab?.practice?.cut(); await wait(0); }
       else if (h.does === 'reload') { unseen(live, at === 'before keep'); await reload(); if (at !== 'idle') await new Promise(() => undefined); } // the page that was there does nothing more
-      else if (h.does === 'tab') await elsewhere();
+      else if (h.does === 'tab') { tabs++; await elsewhere(); }
       else if (h.does === 'again') { asked[ONE]!++; void tab?.practice?.save(ANA, ONE); }
       else if (h.does === 'stop' && !at.includes('keep')) throw new Stop('stopped', 'the screen was not what it must be');
       else if (box && !box.off) {
@@ -237,7 +238,7 @@ export async function play(checker: Checker, happens: Happens[], taps: Tap[] = [
       const pending = kept.line.some((e) => ['conflict', 'unsure'].includes(e.view.state)) && !kept.line.some((e) => e.view.state === 'saved' && e.job.kind === 'add');
       if (!pending) say(`the work of the desk is gone: ${c.what}`);
     }
-    for (const id of [ONE, TWO]) if (keys[id]! > 2 * Math.max(1, asked[id]!) + cuts) say(`typed ${keys[id]} times after ${asked[id]} taps`);
+    for (const id of [ONE, TWO]) if (keys[id]! > 2 * Math.max(1, asked[id]!) + cuts + tabs) say(`typed ${keys[id]} times after ${asked[id]} taps`);
   };
   async function step(when: string, work: () => Promise<unknown>) {
     // A page that was loaded again never answers what the one before it was asked.
