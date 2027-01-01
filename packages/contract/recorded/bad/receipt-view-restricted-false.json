@@ -1,0 +1,21 @@
+{
+  "schema": "ReceiptView",
+  "value": {
+    "jobId": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
+    "place": "cloud",
+    "kind": "edit",
+    "rev": 9,
+    "device": "phone",
+    "file": "CVBCLIEN.DBF",
+    "changedRowKey": "23",
+    "rowsBefore": 23,
+    "rowsAfter": 23,
+    "ms": 5210,
+    "fields": [],
+    "restricted": false,
+    "hidden": [
+      "salary"
+    ]
+  },
+  "why": "restricted is true or left out"
+}

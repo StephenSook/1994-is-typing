@@ -7,6 +7,7 @@
     "t": "snapshot",
     "headRev": 7,
     "eventNo": 31,
+    "rightsVersion": 1,
     "power": "on",
     "paused": false,
     "jobs": [
@@ -46,7 +47,7 @@
               "found": "4045550100"
             }
           ],
-          "hidden": false,
+          "hidden": [],
           "place": "cloud"
         }
       }

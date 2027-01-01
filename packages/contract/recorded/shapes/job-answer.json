@@ -2,6 +2,7 @@
   "schema": "JobAnswer",
   "value": {
     "shopId": "5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e01",
+    "rightsVersion": 1,
     "id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
     "kind": "add",
     "state": "saved",
@@ -30,13 +31,61 @@
           "found": "MARIA EXAMPLE"
         },
         {
+          "key": "address",
+          "asked": "RUA DO EXEMPLO, 7",
+          "shown": "RUA DO EXEMPLO, 7",
+          "found": "RUA DO EXEMPLO, 7"
+        },
+        {
+          "key": "city",
+          "asked": "CAMPINAS",
+          "shown": "CAMPINAS",
+          "found": "CAMPINAS"
+        },
+        {
+          "key": "postcode",
+          "asked": "13010000",
+          "shown": "13010000",
+          "found": "13010000"
+        },
+        {
+          "key": "state",
+          "asked": "SP",
+          "shown": "SP",
+          "found": "SP"
+        },
+        {
           "key": "phone",
           "asked": "4045550100",
           "shown": "(4045)550-100",
           "found": "4045550100"
+        },
+        {
+          "key": "rg",
+          "asked": "123456789",
+          "shown": "123456789",
+          "found": "123456789"
+        },
+        {
+          "key": "cic",
+          "asked": "",
+          "shown": "",
+          "found": ""
+        },
+        {
+          "key": "birthday",
+          "asked": "",
+          "shown": "",
+          "found": ""
+        },
+        {
+          "key": "group",
+          "asked": "N",
+          "shown": "N",
+          "found": "N"
         }
       ],
-      "hidden": false,
+      "hidden": [],
       "place": "cloud"
     }
   }

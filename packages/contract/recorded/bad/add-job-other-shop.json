@@ -13,7 +13,14 @@
       "formVersion": 1,
       "values": {
         "name": "MARIA EXAMPLE",
-        "phone": "4045550100"
+        "address": "RUA DO EXEMPLO, 7",
+        "city": "CAMPINAS",
+        "postcode": "13010000",
+        "state": "SP",
+        "phone": "4045550100",
+        "rg": "123456789",
+        "cic": "",
+        "birthday": ""
       },
       "draft": {
         "id": "3f9d40b1-628a-4fce-9d94-5ea081724d35",

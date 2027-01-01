@@ -67,6 +67,7 @@ pub enum Said {
     Snapshot {
         head_rev: u32,
         event_no: u32,
+        rights_version: u32,
         power: Power,
         paused: bool,
         jobs: Vec<JobInSnapshot>,
@@ -196,7 +197,8 @@ impl Checked for LiveEvent {
             r.need(cursor.0 < 50 && cursor.1 < 80, "the cursor is off the screen");
         }
         match &self.said {
-            Said::Snapshot { jobs, head_rev, .. } => {
+            Said::Snapshot { jobs, head_rev, rights_version, .. } => {
+                r.need(*rights_version > 0, "rights versions start at 1");
                 for j in jobs {
                     r.need(j.receipt.as_ref().is_none_or(|v| v.rev <= *head_rev), "a receipt from after the head");
                     r.also(j.problems());
@@ -227,7 +229,7 @@ impl Checked for LiveEvent {
                     );
             }
             Said::Box { job_id, key, .. } => {
-                r.uuid(job_id).id(key);
+                r.uuid(job_id).field_key(key);
             }
             Said::Job { id, kind, state, state_version, queue_position, reason, receipt, head_rev } => {
                 let waits = *state == JobState::Waiting;

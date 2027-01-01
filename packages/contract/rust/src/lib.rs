@@ -24,6 +24,11 @@ pub const CONTRACT_VERSION: u32 = 1;
 pub type Vals = BTreeMap<String, String>;
 
 pub(crate) fn vals_fit(v: &Vals) -> bool {
+    named_fit(v) && v.keys().all(|k| is_field_key(k))
+}
+
+/// The same by the columns of a file, or by any other name.
+pub(crate) fn named_fit(v: &Vals) -> bool {
     v.len() <= 64 && v.iter().all(|(k, x)| is_id(k) && x.chars().count() <= 2000)
 }
 
@@ -85,6 +90,12 @@ pub(crate) fn is_id(s: &str) -> bool {
     (1..=80).contains(&s.chars().count())
 }
 
+/// The key of a field: `[a-z][A-Za-z0-9_]*`, at most 80 letters. Plain letters, so that every language finds the same two keys equal.
+/// A column of a file is no such key.
+pub(crate) fn is_field_key(s: &str) -> bool {
+    s.len() <= 80 && s.starts_with(|c: char| c.is_ascii_lowercase()) && s.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
+}
+
 /// "2027-01-08T20:15:00Z", with at most 9 decimals of a second: a day and a time that exist, always in UTC.
 pub(crate) fn is_moment(s: &str) -> bool {
     let Some((whole, part)) = s.strip_suffix('Z').and_then(|s| s.split_at_checked(19)) else { return false };
@@ -128,6 +139,9 @@ impl Rules {
     }
     pub(crate) fn id(&mut self, s: &str) -> &mut Self {
         self.need(is_id(s), "a name of 1 to 80 letters")
+    }
+    pub(crate) fn field_key(&mut self, s: &str) -> &mut Self {
+        self.need(is_field_key(s), "a key of a field")
     }
     pub(crate) fn moment(&mut self, s: &str) -> &mut Self {
         self.need(is_moment(s), "expected a moment in UTC")
