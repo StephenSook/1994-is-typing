@@ -19,7 +19,7 @@ export default function Watch({ state, layout }: { state: DeskState; layout: Lay
   return (
     <>
       <Listener now={state.now} />
-      {next && !closed && state.now.cut !== 'failed' && <Guard instead={null}><Suspense><Aftermath story={next} state={state} layout={layout} onClose={() => setClosed(true)} /></Suspense></Guard>}
+      {next && !next.over && !closed && state.now.cut !== 'failed' && <Guard instead={null}><Suspense><Aftermath story={next} state={state} layout={layout} onClose={() => setClosed(true)} /></Suspense></Guard>}
     </>
   );
 }

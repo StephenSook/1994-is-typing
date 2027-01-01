@@ -44,6 +44,10 @@ export interface Story {
   end?: End;
   /** The book after the end. */
   after?: Book;
+  /** The shop that it happened in. */
+  shopId?: string;
+  /** It is not true any more, or it is about another shop. Nothing of it is shown, and only a new cut begins another. */
+  over?: true;
   /** The last picture that went in here. */
   from: Pick<Now, 'page' | 'cut' | 'answers'>;
 }
@@ -80,14 +84,30 @@ export function look(before: Seen, { page }: Now, form: Form): Seen {
 /** The database counts every change of an entry. Typed again it takes three to "saved": typing, checking, saved. With fewer the finished copy was used. */
 const NOT_TYPED_AGAIN = 2;
 
+const IN_FILE: ReadonlySet<End> = new Set(['again', 'kept', 'already', 'later']);
+/** A finished story is about its own moment. When its entry goes another way later, the old sentence must not stay. */
+function later(story: Story, now: Now): Story {
+  const { seen: { job }, end } = story;
+  if (!job || !end || !now.page || now.page.needSnapshot) return story;
+  const state = jobOf(now, job.id)?.state;
+  if (state === (IN_FILE.has(end) ? 'saved' : end)) return story;
+  if (state === 'undone' && IN_FILE.has(end)) return { ...story, end: state, after: bookOf(now) };
+  return { ...story, at: 'back', over: true };
+}
+
 /** One step on, with everything that the page knows now. The same object comes back when nothing changed. */
 export function follow(was: Story | undefined, now: Now, form: Form): Story | undefined {
   const from = { page: now.page, cut: now.cut, answers: now.answers };
   if (!now.cut) return undefined;
-  const begins = !was || (now.cut === 'asked' && was.from.cut !== 'asked');
-  if (!begins && was.from.page === from.page && was.from.cut === from.cut && was.from.answers === from.answers) return was;
-  const story: Story = begins ? { at: 'asked', seen: { boxes: [] }, thrown: false, from } : { ...was, from };
-  if (story.end) return story;
+  const shopId = now.shopId ?? now.page?.shopId;
+  const begins = now.cut === 'asked' && was?.from.cut !== 'asked';
+  // Who did not see the time before the cut has nothing to tell.
+  if (!was && !begins) return undefined;
+  if (was && !begins && was.from.page === from.page && was.from.cut === from.cut && was.from.answers === from.answers) return was;
+  const story: Story = begins ? { at: 'asked', seen: { boxes: [] }, thrown: false, shopId, from } : { ...was!, from };
+  if (story.over) return story;
+  if (story.shopId !== shopId) return { ...story, at: 'back', over: true };
+  if (story.end) return later(story, now);
   if (story.at === 'asked') {
     const off = machineOf(now) === 'off' || ['stopped', 'starting', 'ready'].includes(now.cut);
     if (!off) return { ...story, seen: look(story.seen, now, form), book: bookOf(now) ?? story.book };
