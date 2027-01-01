@@ -5,8 +5,11 @@
   python3 apps/ios/screens.py --list
 
 "rest" runs every test that no other part names. A part fails when the number of passed tests is not the number that it should run.
-The Pictures class is not run here: it checks nothing by itself, it takes pictures for people."""
-import json, pathlib, re, subprocess, sys
+The Pictures class is not run here: it checks nothing by itself, it takes pictures for people.
+
+When a test says nothing for some seconds, the log gets what the main thread of the app does at that moment. It changes no limit and no
+result. It is there because a screen that hangs for one person in fifty cannot be found in any other way."""
+import json, os, pathlib, re, subprocess, sys, threading, time
 
 PARTS = {
     "save": ["MainPath/test_a_customer_is_typed_and_only_then_saved", "MainPath/test_an_entry_goes_out_while_the_app_is_away", "MainPath/test_without_an_address_it_says_so_and_keeps_the_entry"],
@@ -48,6 +51,59 @@ def simulator():
     raise SystemExit("this machine has no iPhone 17 simulator with iOS 27")
 
 
+QUIET = 6  # seconds without a word from the tests
+ANIMATES = "App animations complete notification not received"
+
+
+def main_thread(text):
+    """The frames of the main thread in a report of `sample`, without their addresses."""
+    found = re.search(r"^ +\d+ Thread_\w+[^\n]*main-thread.*?(?=^ +\d+ Thread_|^\s*$)", text, re.S | re.M)
+    frames = [re.sub(r"\s*\[0x[^\]]*\]", "", line.replace("+ ", "").strip(" +!:|")) for line in (found[0].splitlines() if found else [])]
+    return [f"{frame[:170]}" for frame in frames]
+
+
+def look_at_app(device, file):
+    """What the app does now, written to the file, and its main thread to the log."""
+    asked = subprocess.run(["ps", "-axo", "pid=,command="], capture_output=True, text=True).stdout.splitlines()
+    pids = [line.split()[0] for line in asked if device in line and line.endswith("/Typing1994.app/Typing1994")] or [line.split()[0] for line in asked if device in line and "/Typing1994.app/Typing1994 " in line]
+    if not pids:
+        return print("QUIET: the app does not run", flush=True)
+    for before in [[], ["sudo", "-n"]] if os.environ.get("CI") else [[]]:
+        subprocess.run([*before, "sample", pids[0], "2", "10", "-mayDie", "-file", str(file)], capture_output=True, timeout=60)
+        if file.exists():
+            break
+    else:
+        return print("QUIET: the app could not be looked at", flush=True)
+    frames = main_thread(file.read_text(errors="replace"))
+    print(f"QUIET for {QUIET} s, load {os.getloadavg()[0]:.0f}. The main thread of the app, {len(frames)} frames:", *frames[:12], "...", *frames[-min(60, max(0, len(frames) - 12)):], sep="\n  ", flush=True)
+
+
+def run_tests(command, device, out):
+    """Runs the tests, hands on what they say, and looks at the app when they go quiet. Gives the code and the number of stalls."""
+    at, ended, stalls = [time.monotonic()], threading.Event(), 0
+
+    def watch():
+        looked = None
+        for n in range(1, 21):
+            while time.monotonic() - at[0] < QUIET or looked == at[0]:
+                if ended.wait(0.5):
+                    return
+            looked = at[0]
+            try:
+                look_at_app(device, out / f"quiet-{n}.txt")
+            except Exception as error:  # Looking is extra. It never decides about a test.
+                print(f"QUIET: {error!r}", flush=True)
+
+    with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace") as tests:
+        threading.Thread(target=watch, daemon=True).start()
+        for line in tests.stdout:
+            at[0] = time.monotonic()
+            stalls += ANIMATES in line
+            print(line, end="", flush=True)
+        ended.set()
+    return tests.returncode, stalls
+
+
 def main():
     parts = tests()
     if sys.argv[1:] == ["--list"]:
@@ -66,8 +122,9 @@ def main():
     # The first start takes minutes on a new machine. The tests begin when it is over.
     subprocess.run(["xcrun", "simctl", "bootstatus", device, "-b"], check=True, timeout=600)
     report = out / "report.xcresult"
-    code = subprocess.run(["xcodebuild", "test-without-building", "-xctestrun", plans[0], "-destination", f"id={device}", "-parallel-testing-enabled", "NO", "-resultBundlePath", report,
-                           *[f"-only-testing:UITests/{t}" for t in run]]).returncode
+    code, stalls = run_tests(["xcodebuild", "test-without-building", "-xctestrun", plans[0], "-destination", f"id={device}", "-parallel-testing-enabled", "NO", "-resultBundlePath", report,
+                           *[f"-only-testing:UITests/{t}" for t in run]], device, out)
+    print(f"{name}: the app was still moving after a minute {stalls} times")
     if code:
         raise SystemExit(code)
     told = json.loads(subprocess.run(["xcrun", "xcresulttool", "get", "test-results", "summary", "--path", report], check=True, capture_output=True).stdout)
