@@ -28,6 +28,7 @@ START = {
     "stop_at": None,     # the box where a job in mode typing or power stands still
     "stop_after": 6,     # after so many letters
     "undo": "soon",      # soon: null until the bell was rung after the first question, as the real one. never: always null. Or the word of a refusal
+    "find": "good",      # or the word of a refusal: search_too_wide answer_too_large
     "hide": None,        # the box that the old screen does not show
     "wish": "good",      # the yes to an undo. held: the shop thinks about it. lost: it is taken, and the answer is lost. refuse: it is not taken
 }
@@ -199,6 +200,7 @@ def rpc(name, a):
         s.devices.append(a["job"]["deviceId"])
         return 200, take(s, {**a["job"], "values": {**v, **FIXED}} if adds else a["job"])
     if name == "read_job": return (200, s.answer(s.jobs[a["job_id"]])) if a["job_id"] in s.jobs else (200, None)
+    if name == "find_records" and control["find"] != "good": return 422, {"code": "PT422", "details": control["find"], "message": "no"}
     if name == "find_records": return 200, [r for r in s.rows.values() if r["key"] == a["query"] or a["query"].upper() in " ".join(r["values"].values())]
     if name == "keep_mine":
         old = s.jobs[a["job_id"]]

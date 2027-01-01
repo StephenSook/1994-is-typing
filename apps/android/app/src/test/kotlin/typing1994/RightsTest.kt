@@ -52,9 +52,11 @@ class RightsTest {
         println(sum)
         assertTrue(sum + bad.map { (what, seeds) -> "\n$what: ${seeds.size} runs, seeds ${seeds.take(12)}" }.joinToString(""), bad.isEmpty())
         if (runs < 300) return
-        for (what in listOf("saved", "torn", "rights", "rights after torn", "restart", "old picture", "late answer", "old answer", "other shop", "again", "undo asked", "undo sent", "record kept", "lost send", "failed write", "asked before a picture", "sent before a newer word", "asked before an answer", "said on the line", "another state in an answer", "damaged", "another state beside a damaged receipt", "unreadable",
+        for (what in listOf("saved", "torn", "rights", "rights after torn", "restart", "old picture", "late answer", "old answer", "other shop", "again", "undo asked", "undo sent", "record kept", "lost send", "failed write", "asked before a picture", "sent before a newer word", "said on the line", "another state in an answer", "damaged", "another state beside a damaged receipt", "unreadable",
             "another person in the same shop", "picture of lower rights", "a no", "a no with the door under way", "values shown", "values hidden"))
             assertTrue("never happened: $what", (seen[what] ?: 0) > 0)
+        // It comes about once in 250 walks, so 300 of them can be without one. The shared stories about late answers hold it every time.
+        if (runs >= 3000) assertTrue((seen["asked before an answer"] ?: 0) > 0)
     }
 }
 
@@ -274,6 +276,7 @@ private class RightsWalk(private val context: Context, seed: Long, private val t
                 return of(said(id, shop))
             }
             "read_job" -> {
+                if (text("job_id") !in shop.jobs && shops.any { it.key != at && text("job_id") in it.value.jobs }) fail("G a shop is asked about an entry of another one")
                 val old = one(answers[text("job_id")].orEmpty())
                 if (old != null && dice.chance(25)) { saw("old answer"); return of(old) }
                 val job = said(text("job_id"), shop)

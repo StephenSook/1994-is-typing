@@ -4,8 +4,10 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import org.junit.Assert.assertEquals
@@ -105,6 +107,13 @@ class PicturesTest(private val name: String, private val phone: String, private 
         for ((label, picture) in listOf(R.string.buttonPaste to "17-paste", R.string.find to "18-find", R.string.lastJobs to "19-history", R.string.settings to "20-settings")) {
             tap(label)
             if (label == R.string.settings) { keep(picture); tap(R.string.deleteAll); keep("21-delete"); tap(R.string.buttonKeep); tap(R.string.language); keep("22-language"); back() } else keep(picture)
+            if (label == R.string.find) for ((no, says) in listOf("search_too_wide" to R.string.findWide, "answer_too_large" to R.string.findLarge)) {
+                shop.set("""{"find":"$no"}""")
+                rule.onNode(hasSetTextAction()).let { it.performTextReplacement("a"); it.performImeAction() }
+                rule.until(no) { rule.onAllNodesWithText(word(says)).fetchSemanticsNodes().isNotEmpty() }
+                keep("18-find-$no")
+                shop.set("""{"find":"good"}""")
+            }
             back()
         }
         rule.onNodeWithContentDescriptionOf(word(R.string.windowProgram)).performClick(); keep("23-glass"); back()
