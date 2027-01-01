@@ -56,11 +56,12 @@ export function useLine(connect: Connect | null, practise: Practise, session: Se
         document.addEventListener('visibilitychange', look);
         if (practised) start(); else look();
       } else if (begun) {
-        // The line goes first, so nothing is on its way any more. What another tab does from here on is not known to this page.
+        // The line goes first, so nothing is on its way any more. What another tab does from here on is not known to this page, so it
+        // starts from what stands in the store when it works again.
         begun = false;
         leave();
         session.quiet();
-        now.set({ ...letGo(now.get()), working: false });
+        now.set({ ...letGo(now.get()), page: null, working: false });
       } else now.set({ working: false });
     });
     return () => {

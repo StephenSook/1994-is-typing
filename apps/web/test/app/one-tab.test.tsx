@@ -35,9 +35,8 @@ it('the second tab asks for no shop and no door, and "Use it here" turns the two
   await act(async () => b.one.take());
   await settle();
   expect(works(a, b)).toEqual([false, true]);
-  // The one that lost it holds no value of the shop, and the other one has the entry.
-  expect([...a.now.get().page!.jobs.values()].filter((job) => job.receipt || job.id !== ID)).toEqual([]);
-  expect([a.now.get().valuesShown, a.now.get().page!.screen]).toEqual([false, undefined]);
+  // The one that lost it holds nothing of the shop, and the other one has the entry.
+  expect([a.now.get().valuesShown, a.now.get().page]).toEqual([false, null]);
   expect(b.now.get().mine.map((e) => e.id)).toEqual([ID]);
   expect([opened.length, b.now.get().shopId]).toEqual([1, opened[0]]);
   // Nothing goes out of the quiet one, whatever is tapped there.
@@ -192,4 +191,25 @@ it('a question from before the tab went quiet confirms nothing and brings nothin
   await settle();
   expect(a.now.get().valuesShown).toBe(false);
   expect(a.now.get().page?.jobs.get(ID)?.stateVersion).toBe(before.page?.jobs.get(ID)?.stateVersion);
+});
+
+it('what the other tab heard counts: a proof that it took away does not come back with the tab that had it', async () => {
+  const { a, b, opened, database } = await two();
+  const proof = (tab: Tab) => [tab.session.mine()[0]!.heard?.on, tab.now.get().page?.proofs.get(ID)].map((on) => typeof on);
+  await a.save(mine(undefined, { shopId: opened[0] }));
+  database.read_job = async () => ({ ...waitingJob({ id: ID, kind: 'add' }), state: 'undone', stateVersion: 5, queuePosition: undefined });
+  await act(async () => void await (await a.line()).read(ID));
+  await settle();
+  expect(proof(a)).toEqual(['object', 'object']);
+  await act(async () => b.one.take());
+  await settle();
+  database.read_job = async () => null as never;
+  await act(async () => void await (await b.line()).read(ID).catch(() => undefined));
+  await settle();
+  expect(proof(b)).toEqual(['undefined', 'undefined']);
+  database.read_job = async () => { throw { status: 503 }; };
+  await act(async () => a.one.take());
+  await settle();
+  expect(a.now.get().working).toBe(true);
+  expect(proof(a)).toEqual(['undefined', 'undefined']);
 });
