@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import typing1994.logic.KEYBOARD_DESCRIPTOR
+import typing1994.logic.KeyConnection
 import typing1994.logic.KeyRoad
 import typing1994.logic.NOTHING_PRESSED
 
@@ -38,17 +39,42 @@ enum class KeyboardState(@param:StringRes val says: Int? = null) {
 class BluetoothKeyboard(private val context: Context) : KeyRoad {
     private val said = MutableStateFlow(KeyboardState.Off)
     val state: StateFlow<KeyboardState> = said.asStateFlow()
-    private var hid: BluetoothHidDevice? = null
+    @Volatile private var hid: BluetoothHidDevice? = null
     private var to: BluetoothDevice? = null
     private val adapter get() = context.getSystemService(BluetoothManager::class.java)?.adapter
 
-    override val connected get() = said.value == KeyboardState.Connected
-    override fun send(report: ByteArray): Boolean {
+    private var number = 0L
+    private var needsLook = false
+
+    override val connection: KeyConnection?
+        @Synchronized get() = to?.takeIf { said.value == KeyboardState.Connected }?.let { KeyConnection(number, it) }
+
+    @Synchronized override fun send(expected: KeyConnection, report: ByteArray): Boolean {
         val device = to ?: return false
-        return connected && hid?.sendReport(device, KEYS.toInt(), report) == true
+        if (expected != connection) return false
+        return try {
+            hid?.sendReport(device, KEYS.toInt(), report) == true
+        } catch (_: SecurityException) {
+            false
+        }
     }
 
-    fun start() {
+    @Synchronized override fun interrupted() {
+        needsLook = true
+        if (hid != null) said.value = KeyboardState.Lost
+    }
+
+    /** Capture this number before looking again. A reconnect during the look invalidates it. */
+    val pendingLook: Long?
+        @Synchronized get() = if (needsLook && to != null) number else null
+
+    @Synchronized fun lookedAgain(at: Long) {
+        if (pendingLook != at) return
+        needsLook = false
+        said.value = KeyboardState.Connected
+    }
+
+    @Synchronized fun start() {
         if (hid != null || said.value == KeyboardState.Starting) return
         if (Build.VERSION.SDK_INT >= 31 && context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) { said.value = KeyboardState.AskFirst; return }
         said.value = KeyboardState.Starting
@@ -57,11 +83,12 @@ class BluetoothKeyboard(private val context: Context) : KeyRoad {
     }
 
     /** The person pairs the old computer with the phone in the phone's own settings, and picks it here. */
-    fun connect(device: BluetoothDevice): Boolean = hid?.takeIf { said.value == KeyboardState.Ready || said.value == KeyboardState.Lost }?.connect(device) == true
+    @Synchronized fun connect(device: BluetoothDevice): Boolean = hid?.takeIf { said.value == KeyboardState.Ready || said.value == KeyboardState.Lost }?.connect(device) == true
 
-    fun stop() {
+    @Synchronized fun stop() {
         val (service, device) = hid to to
         // First, so that what the system says about the end changes nothing here.
+        if (device != null) needsLook = true
         hid = null
         to = null
         said.value = KeyboardState.Off
@@ -72,35 +99,56 @@ class BluetoothKeyboard(private val context: Context) : KeyRoad {
     }
 
     private val services = object : BluetoothProfile.ServiceListener {
-        override fun onServiceConnected(profile: Int, proxy: BluetoothProfile) {
-            if (said.value != KeyboardState.Starting) { adapter?.closeProfileProxy(profile, proxy); return } // Stopped while it was asked for.
+        override fun onServiceConnected(profile: Int, proxy: BluetoothProfile): Unit = synchronized(this@BluetoothKeyboard) {
+            if (said.value != KeyboardState.Starting) { adapter?.closeProfileProxy(profile, proxy); return@synchronized } // Stopped while it was asked for.
             val service = proxy as BluetoothHidDevice
             hid = service
             val card = BluetoothHidDeviceAppSdpSettings("1994 Is Typing", "Keyboard", "1994 Is Typing", BluetoothHidDevice.SUBCLASS1_KEYBOARD, KEYBOARD_DESCRIPTOR)
-            if (!service.registerApp(card, null, null, context.mainExecutor, calls)) { stop(); said.value = KeyboardState.NotHere }
+            if (!service.registerApp(card, null, null, context.mainExecutor, calls(service))) { stop(); said.value = KeyboardState.NotHere }
         }
-        override fun onServiceDisconnected(profile: Int) {
-            if (hid == null) return
+        override fun onServiceDisconnected(profile: Int): Unit = synchronized(this@BluetoothKeyboard) {
+            if (hid == null) return@synchronized
+            if (to != null) needsLook = true
             hid = null
             to = null
             said.value = KeyboardState.NotHere
         }
     }
 
-    private val calls = object : BluetoothHidDevice.Callback() {
-        override fun onAppStatusChanged(pluggedDevice: BluetoothDevice?, registered: Boolean) {
-            if (hid == null) return
-            // Another app took the keyboard, or Bluetooth went off.
-            said.value = if (registered) KeyboardState.Ready else if (to != null) KeyboardState.Lost else KeyboardState.NotHere
-            if (!registered) to = null
+    private fun calls(service: BluetoothHidDevice) = object : BluetoothHidDevice.Callback() {
+        override fun onAppStatusChanged(pluggedDevice: BluetoothDevice?, registered: Boolean): Unit = synchronized(this@BluetoothKeyboard) {
+            if (hid !== service) return@synchronized
+            if (!registered && to != null) {
+                to = null
+                interrupted()
+            } else if (to == null) {
+                said.value = if (registered) KeyboardState.Ready else KeyboardState.NotHere
+            }
         }
-        override fun onConnectionStateChanged(device: BluetoothDevice, state: Int) {
-            if (hid == null) return
-            if (state == BluetoothProfile.STATE_CONNECTED) { to = device; said.value = KeyboardState.Connected }
-            else if (device == to) { to = null; said.value = KeyboardState.Lost }
+
+        override fun onConnectionStateChanged(device: BluetoothDevice, state: Int): Unit = synchronized(this@BluetoothKeyboard) {
+            if (hid !== service) return@synchronized
+            if (state == BluetoothProfile.STATE_CONNECTED) {
+                if (to != null) needsLook = true
+                number++
+                to = device
+                said.value = if (needsLook) KeyboardState.Lost else KeyboardState.Connected
+            } else if (device == to) {
+                to = null
+                interrupted()
+            }
         }
-        override fun onVirtualCableUnplug(device: BluetoothDevice) { if (device == to) { to = null; said.value = KeyboardState.Lost } }
-        override fun onGetReport(device: BluetoothDevice, type: Byte, id: Byte, bufferSize: Int) { hid?.replyReport(device, type, id, NOTHING_PRESSED) }
-        override fun onSetReport(device: BluetoothDevice, type: Byte, id: Byte, data: ByteArray) { hid?.reportError(device, BluetoothHidDevice.ERROR_RSP_SUCCESS) }
+
+        override fun onVirtualCableUnplug(device: BluetoothDevice) {
+            onConnectionStateChanged(device, BluetoothProfile.STATE_DISCONNECTED)
+        }
+
+        override fun onGetReport(device: BluetoothDevice, type: Byte, id: Byte, bufferSize: Int) {
+            if (hid === service) service.replyReport(device, type, id, NOTHING_PRESSED)
+        }
+
+        override fun onSetReport(device: BluetoothDevice, type: Byte, id: Byte, data: ByteArray) {
+            if (hid === service) service.reportError(device, BluetoothHidDevice.ERROR_RSP_SUCCESS)
+        }
     }
 }

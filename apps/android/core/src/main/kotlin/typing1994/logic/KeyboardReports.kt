@@ -3,7 +3,10 @@
 package typing1994.logic
 
 import java.text.Normalizer
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 
 /** One key with what is held down beside it. usage is the number of the key in the USB HID tables. */
 data class Stroke(val usage: Int, val held: Int = 0)
@@ -62,8 +65,15 @@ enum class Layout(plain: String, shifted: String, altGr: String = "", private va
     }
 }
 
-/** The road to the old computer. send is false when the report did not go out. */
-interface KeyRoad { val connected: Boolean; fun send(report: ByteArray): Boolean }
+/** Even reconnecting to the same device gives a new number. */
+data class KeyConnection(val number: Long, val device: Any)
+
+interface KeyRoad {
+    val connection: KeyConnection?
+    /** Check the connection and send under the same lock. */
+    fun send(expected: KeyConnection, report: ByteArray): Boolean
+    fun interrupted()
+}
 
 sealed interface Typed
 data object AllTyped : Typed
@@ -74,32 +84,44 @@ data class Stopped(val after: Int) : Typed
 
 /** Types one group of letters and never two groups at once. */
 class KeyTyper(private val road: KeyRoad, private val layout: Layout, private val pause: Long = 15) {
-    private var busy = false
+    private val busy = AtomicBoolean()
 
     suspend fun text(group: String): Typed {
-        val letters = lettersOf(group)
-        val strokes = letters.map { layout.strokes(it) ?: return NoKey(it) } // Before the first key, so that no half word goes out.
-        return press(strokes)
+        val link = road.connection ?: return Stopped(0)
+        val strokes = lettersOf(group).map { layout.strokes(it) ?: return NoKey(it) }
+        return press(link, strokes)
     }
 
-    suspend fun key(name: String): Typed = NAMED_KEYS[name]?.let { press(listOf(listOf(it))) } ?: NoKey(name)
+    suspend fun key(name: String): Typed {
+        val stroke = NAMED_KEYS[name] ?: return NoKey(name)
+        return press(road.connection ?: return Stopped(0), listOf(listOf(stroke)))
+    }
 
-    private suspend fun press(all: List<List<Stroke>>): Typed {
-        check(!busy) { "One key group at a time" }
-        busy = true
+    private suspend fun press(link: KeyConnection, all: List<List<Stroke>>): Typed {
+        check(busy.compareAndSet(false, true)) { "One key group at a time" }
+        var complete = false
         try {
             all.forEachIndexed { i, strokes ->
-                for (stroke in strokes) {
-                    if (!put(report(stroke))) return Stopped(i)
-                    // A key that is not let go repeats for ever. If this report is lost too, the lost connection lets it go.
-                    if (!put(NOTHING_PRESSED)) return Stopped(i)
+                for ((index, stroke) in strokes.withIndex()) {
+                    currentCoroutineContext().ensureActive()
+                    if (!road.send(link, report(stroke))) return Stopped(i)
+                    // Only a successful key down enters this block. Release even if the delay is cancelled.
+                    val released: Boolean
+                    try {
+                        delay(pause)
+                    } finally {
+                        released = road.send(link, NOTHING_PRESSED)
+                    }
+                    if (!released) return Stopped(i)
+                    delay(pause)
+                    if (road.connection != link) return Stopped(if (index == strokes.lastIndex) i + 1 else i)
                 }
             }
+            complete = true
             return AllTyped
         } finally {
-            busy = false
+            if (!complete) road.interrupted()
+            busy.set(false)
         }
     }
-
-    private suspend fun put(report: ByteArray) = (road.connected && road.send(report)).also { if (it) delay(pause) }
 }
