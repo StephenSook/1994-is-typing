@@ -1,6 +1,6 @@
 import type { JobAnswer, JobInSnapshot, LiveEvent } from '@1994/contract';
 import './match';
-import { bare, doubtful, emptied, initial, settled, sure, type EventOf, type Page } from './page';
+import { bare, doubtful, emptied, initial, isOld, settled, sure, type EventOf, type Page } from './page';
 import type { Unread } from './hear';
 import { note, textOf } from './note';
 import { neither, type Damaged, type On } from './proofs';
@@ -89,6 +89,9 @@ function touch(page: Page, job: JobInSnapshot, state: JobInSnapshot['state'] | u
   return kind === 'undo' && targetJobId && !damaged?.any ? disturbed(next, targetJobId) : shaken(next, id);
 }
 
+/** The entry without its receipt, when its record grew too large after that one: what it shows is not the present any more. */
+const told = (page: Page, job: JobInSnapshot): JobInSnapshot => (job.receipt?.changedRowKey !== undefined && isOld(page, job.receipt.changedRowKey, job.receipt.rev) ? bare(job) : job);
+
 /** How an answer came. `at`: when its question went out. `late`: something happened since then, its time was over, or it is older than what is known. `fits`: does its receipt prove this entry? */
 export interface Came { at: number; late?: boolean; fits: boolean }
 const FINAL: ReadonlySet<string> = new Set(['saved', 'undone']);
@@ -107,7 +110,7 @@ export function answer(page: Page, job: JobAnswer, { at, late, fits }: Came): Pa
   asks.delete(id);
   if (said.book.get(id)?.torn) return { ...said, asks };
   if (final) proofs.set(id, fits ? { at, ...(sure(page) && { plain: true as const }) } : 'unfit'); else proofs.delete(id);
-  return { ...said, asks, proofs, jobs: new Map(said.jobs).set(id, final && fits ? job : bare(job)) };
+  return { ...said, asks, proofs, jobs: new Map(said.jobs).set(id, final && fits ? told(said, job) : bare(job)) };
 }
 
 /** The shop does not have this number. So nothing that was heard of it counts any more, and the next word about it is the first one. */
@@ -153,7 +156,10 @@ function take(before: Page, e: LiveEvent, now: number, unread?: Unread): Page {
     if (damaged) return { state: damaged.state, damaged };
     return { state: job.state, reason: next.live || e.t === 'snapshot' || next.local ? job.reason ?? '' : undefined, ...(next.local && job.receipt && { rest: textOf(job.receipt) }) };
   };
-  if (e.t === 'record' && e.op === 'too_large') next.large = new Map(page.large).set('key' in e ? e.key : '', e.rev);
+  if (e.t === 'record' && e.op === 'too_large') {
+    next.large = new Map(page.large).set('key' in e ? e.key : '', e.rev);
+    next.jobs = new Map([...next.jobs].map(([id, job]) => [id, told(next, job)]));
+  }
   if (e.t === 'snapshot') {
     // It is older than the page, so it is no picture of now. What it says of each entry is compared all the same.
     if (e.eventNo < page.eventNo || e.headRev < page.headRev) return doubtful(e.jobs.reduce((all, job) => named(all, job, said(job)), stirred(next)));
