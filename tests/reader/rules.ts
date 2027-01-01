@@ -12,7 +12,17 @@ export const STANDS = 1500;
 export const plain = (words: string) => words.replace(/[\u2066-\u2069]/g, '').replace(/\s+/g, ' ').trim();
 const escaped = (words: string) => words.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /** The words as whole words, so that "Name" is not found in "Surname". */
-export const holds = (spoken: string, words: string) => new RegExp(`(?<![\\p{L}\\p{N}])${escaped(plain(words))}(?![\\p{L}\\p{N}])`, 'iu').test(plain(spoken));
+const whole = (words: string) => `(?<![\\p{L}\\p{N}])${escaped(plain(words))}(?![\\p{L}\\p{N}])`;
+export const holds = (spoken: string, words: string) => new RegExp(whole(words), 'iu').test(plain(spoken));
+
+interface Said { at: number; turn: number; place: number; all: string; sure: boolean }
+/** Every place where the words are spoken, also twice in one breath. Sure: they open a sentence. In "Not saved" they do not, and that is no "Saved". */
+const places = (words: string, heard: readonly Heard[]): Said[] => heard.flatMap(({ at, words: spoken }, turn) => {
+  const all = plain(spoken);
+  const opens = new RegExp(`(^|[.!?]|${whole(words)})$`, 'iu');
+  return [...all.matchAll(new RegExp(whole(words), 'giu'))].map(({ index }) => ({ at, turn, place: index, all, sure: opens.test(all.slice(0, index).trimEnd()) }));
+});
+const earlier = (a: Said, b: Said) => (a.at - b.at || a.turn - b.turn || a.place - b.place) < 0;
 
 /** What VoiceOver says about the kind and the state of a box. Without these and the letters in it, only its name is left. */
 const KINDS = /\b(secure |search )?(edit text|text field|insertion point.*|pop ?up button|radio button|radio group|combo box|required|invalid data|invalid entry|has focus|has keyboard focus|selected|unselected|blank|empty|\d+ of \d+|group|web content)\b/gi;
@@ -34,24 +44,27 @@ export function states(given: readonly Given[], heard: readonly Heard[], end: nu
   const faults: string[] = [];
   const stood = given.filter((state, i) => state.words && (given[i + 1]?.at ?? end) - state.at >= STANDS);
   if (!stood.length) return ['the page gave no state that stood long enough to be spoken'];
-  let last = { at: 0, words: '' };
+  let last: { said: Said; words: string } | undefined;
   for (const state of stood) {
-    const all = heard.filter(({ words }) => holds(words, state.words));
+    const all = places(state.words, heard).filter(({ sure }) => sure);
     const first = all[0];
     if (!first) { faults.push(`"${state.words}" was never spoken`); continue; }
     if (all.length > 1) faults.push(`"${state.words}" was spoken ${all.length} times`);
     if (first.at < state.at) faults.push(`"${state.words}" was spoken before the page had it`);
-    if (first.at < last.at) faults.push(`"${state.words}" was spoken before "${last.words}"`);
-    last = { at: first.at, words: state.words };
+    if (last && earlier(first, last.said)) faults.push(`"${state.words}" was spoken before "${last.words}"`);
+    last = { said: first, words: state.words };
   }
   return faults;
 }
 
-/** "Saved" is spoken after the receipt was let go, and not before. */
+/** "Saved" is spoken once, after the receipt was let go, and never as a part of something else. */
 export function savedAfter(receipt: number, heard: readonly Heard[]): string[] {
-  const saved = heard.filter(({ words }) => holds(words, 'Saved'));
-  if (!saved.length) return ['"Saved" was never spoken'];
-  return saved.filter(({ at }) => at < receipt).map(({ words }) => `spoken before the receipt: "${words}"`);
+  const all = places('Saved', heard);
+  const faults = all.filter(({ sure }) => !sure).map((one) => `spoken as something else: "${one.all}"`);
+  const saved = all.filter(({ sure }) => sure);
+  if (!saved.length) faults.push('"Saved" was never spoken');
+  if (saved.length > 1) faults.push(`"Saved" was spoken ${saved.length} times`);
+  return [...faults, ...saved.filter(({ at }) => at < receipt).map((one) => `spoken before the receipt: "${one.all}"`)];
 }
 
 /** All these words were spoken. */

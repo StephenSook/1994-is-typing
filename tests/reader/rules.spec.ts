@@ -40,6 +40,25 @@ test('Saved belongs after the receipt', () => {
   expect(savedAfter(0, heard.slice(0, 2))).toEqual(['"Saved" was never spoken']);
 });
 
+test('a state that is denied, doubled or in the wrong order inside one breath is a fault', () => {
+  const last = (words: string) => [...heard.slice(0, 2), { at: 10300, words }];
+  for (const denied of ['Not saved', 'Not saved. Try again.', 'It is not yet saved']) {
+    expect(states(given, last(denied), 15000), denied).toEqual(['"Saved" was never spoken']);
+    expect(savedAfter(10000, last(denied)), denied).toEqual([`spoken as something else: "${denied}"`, '"Saved" was never spoken']);
+  }
+  // The right word does not make the wrong one good.
+  expect(savedAfter(10000, [...heard, { at: 12000, words: 'Not saved' }])).toEqual(['spoken as something else: "Not saved"']);
+  for (const twice of ['Saved. Saved.', 'Saved Saved', "Saved. Found in the shop's file. Saved."]) {
+    expect(states(given, last(twice), 15000), twice).toEqual(['"Saved" was spoken 2 times']);
+    expect(savedAfter(10000, last(twice)), twice).toEqual(['"Saved" was spoken 2 times']);
+  }
+  const both = (words: string) => [heard[0]!, { at: 10300, words }];
+  expect(states(given, both('Checking the file. Saved.'), 15000)).toEqual([]);
+  expect(states(given, both('Saved. Checking the file.'), 15000)).toEqual(['"Saved" was spoken before "Checking the file"']);
+  // "Waiting" is a state of its own, and not a part of "1 waiting on this phone".
+  expect(states([{ at: 0, words: 'Waiting' }], [{ at: 100, words: '1 waiting on this phone' }, { at: 200, words: 'Waiting. You are next.' }], 9000)).toEqual([]);
+});
+
 test('words and headings that were not spoken are named', () => {
   expect(missing(['Saved', 'Fill in Name'], heard)).toEqual(['"Fill in Name" was never spoken']);
   const wanted = [{ level: 1, words: 'Does it work?' }, { level: 2, words: 'Results' }];
