@@ -65,3 +65,7 @@ export function draftOf(entry: Mine): Draft {
   const { row, was = {}, shopId } = entry;
   return { values: wordsOf(entry), unsure: [], ...(row && { row: { key: row.key, rowVersion: row.rowVersion, hash: row.seenHash, values: was }, shopId }) };
 }
+
+/** Where words come from that a person takes up again. */
+export type Origin = Pick<Mine, 'kin' | 'heirs'>;
+export const originOf = ({ id, kin = id, heirs = [id] }: Mine): Origin => ({ kin, heirs });

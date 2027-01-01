@@ -27,8 +27,8 @@ export function PhoneView({ phone, onLanguage }: Props) {
   // On a small phone the box being typed can be below the edge, or under the answer.
   useEffect(() => {
     const row = now && page.current?.querySelector<HTMLElement>('[data-phase="started"]');
-    if (row) bringUp(page.current!, row);
-  }, [now]);
+    if (row) later?.bringUp(page.current!, row);
+  }, [now, later]);
 
   // When all is typed the person sees the entry from its start again.
   const over = settled(phone.job);
@@ -76,16 +76,6 @@ export function PhoneView({ phone, onLanguage }: Props) {
       </footer>
     </form>
   );
-}
-
-/** Moves only the form. The browser's own scrollIntoView moves the whole page too, and then the old screen above is cut off. */
-function bringUp(form: HTMLElement, row: HTMLElement) {
-  const [all, own, foot] = [form, row, form.querySelector('.ph-foot')!].map((el) => el.getBoundingClientRect()) as [DOMRect, DOMRect, DOMRect];
-  // In the room the form is drawn larger or smaller than it is. The scroll counts in its own pixels.
-  const scale = all.height / form.offsetHeight || 1;
-  const [below, above] = [own.bottom - Math.min(foot.top, all.bottom), own.top - all.top];
-  if (below > 0) form.scrollTop += Math.ceil(below / scale) + 8;
-  else if (above < 0) form.scrollTop += Math.floor(above / scale) - 8;
 }
 
 function OpenForm({ phone, onLanguage, ask, later }: Props & { ask: PhoneModel['ask']; later: ReturnType<typeof useLater> }) {

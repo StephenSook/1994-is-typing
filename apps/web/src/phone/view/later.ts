@@ -1,5 +1,9 @@
 // The parts of the phone that nobody needs before the first tap. They come right after the first screen.
+import { parts } from '../../app/parts';
+import * as twice from '../../app/twice';
 import '../../words/rest';
+
+parts.twice = twice;
 export { Answer } from './Answer';
 export { Extras } from './Extras';
 export { LastJobs } from './LastJobs';
@@ -12,3 +16,4 @@ export { takeSample } from '../../app/sample';
 export { forgetBrowser } from '../../app/forget';
 export { startPractice } from '../../app/startPractice';
 export { handOver } from '../../app/download';
+export { bringUp } from './bringUp';

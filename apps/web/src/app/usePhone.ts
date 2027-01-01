@@ -6,12 +6,12 @@ import { initial } from '../phone/page';
 import { UNKNOWN, type Mine, type Session } from '../session';
 import type { Said } from '../words/use';
 import { nameOf } from '../words';
-import { checkAll, draftOf, EMPTY, isEmpty, ready, wordsOf, type Draft } from './entry';
+import { checkAll, draftOf, EMPTY, isEmpty, originOf, ready, wordsOf, type Draft } from './entry';
 import type { NoPreview } from './preview';
 import { boxNow, jobOf, phasesOf, practising, settled, withAnswers, wordsBehind, type Line, type Now, type NowStore } from './now';
 import type { ProgramNamed } from './programs';
 import { fieldsFor, readerFor } from './reader';
-import { isOther, mayBeIn, originOf, tellAll } from './twice';
+import { parts } from './parts';
 import { shopEnded } from './whichShop';
 
 /** How long the finished example stays before the empty form comes back by itself. */
@@ -135,7 +135,7 @@ export function usePhone({ store, now, session, line, practise, form, program, w
     const next = { ...written, shopId: written.shopId ?? here(), ...(rest && { heirs: [...rest, written.id] }) };
     // First on this phone, then to the shop. So a phone that dies now has lost nothing. What it cannot keep goes nowhere, and the form stays.
     // The list comes first: an entry that is only there is seen, and one that waits also goes.
-    if ((rest && !tellAll(session, next, next.heirs!)) || !session.remember(next) || !session.wait(next)) {
+    if ((rest && !parts.twice!.tellAll(session, next, next.heirs!)) || !session.remember(next) || !session.wait(next)) {
       session.drop(next.id);
       return setTrouble(session.lasting ? 'phoneFull' : 'practiceClosed');
     }
@@ -186,12 +186,18 @@ export function usePhone({ store, now, session, line, practise, form, program, w
     if (elsewhere()) return setAsk((was) => ({ n: was.n + 1 }));
     const next = ready(draft, form, fields, checks, numbers.save(), program.fixed);
     setDoubt(false);
+    const { twice } = parts;
+    if ('entry' in next && draft.kin && !twice) {
+      // It is not known yet whether these words are in already, so they stay in the form.
+      void import('../phone/view/later').catch(console.warn);
+      return setTrouble('didNotWork');
+    }
     if ('entry' in next) {
       const { heirs } = draft;
-      const kin = draft.kin && draft.cleared && isOther(session.mine(), draft, next.entry, fields[0]!.key) ? undefined : draft.kin;
+      const kin = draft.kin && draft.cleared && twice!.isOther(session.mine(), draft, next.entry, fields[0]!.key) ? undefined : draft.kin;
       // The practice book knows nothing of the shop, so what may be in there is no question here.
       const ours = !practising(store.get()) || session.mine().some((e) => (e.kin ?? e.id) === kin);
-      const rest = kin && ours ? mayBeIn(store.get(), session, { kin, heirs }).filter((id) => id !== next.entry.id) : undefined;
+      const rest = kin && ours ? twice!.mayBeIn(store.get(), session, { kin, heirs }).filter((id) => id !== next.entry.id) : undefined;
       if (!rest?.length || sure) return post({ ...next.entry, kin }, rest, draft);
       setDoubt(true);
     }
@@ -251,7 +257,7 @@ export function usePhone({ store, now, session, line, practise, form, program, w
       if (!entry || twice !== entry.id) return;
       setTwice(undefined);
       const origin = originOf(entry);
-      post({ ...entry, ...origin, id: numbers.start('add_another'), of: undefined, taken: undefined, tried: undefined, refused: undefined, noted: undefined, sample: undefined }, mayBeIn(store.get(), session, origin));
+      post({ ...entry, ...origin, id: numbers.start('add_another'), of: undefined, taken: undefined, tried: undefined, refused: undefined, noted: undefined, sample: undefined }, parts.twice!.mayBeIn(store.get(), session, origin));
     },
     /** Asks what became of it. The number stays, so it can never go in twice. */
     askAgain: () => entry && void run((l) => l.ask(entry.id)),
