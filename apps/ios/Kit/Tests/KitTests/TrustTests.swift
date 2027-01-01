@@ -222,7 +222,7 @@ private let invitation = "abcd-1234"
     _ = try? await read.value
     #expect(two.said(id) == .undone)
   }
-  @Test func an_answer_older_than_a_picture_raises_nothing_when_the_second_question_gets_lost() async throws {
+  @Test func an_answer_older_than_a_picture_leaves_only_its_version_when_the_second_question_gets_lost() async throws {
     let two = try Two(), (_, id) = try await two.open()
     await two.taken(id)
     let saved = two.good(id), gate = Gate()
@@ -239,10 +239,10 @@ private let invitation = "abcd-1234"
     gate.release()
     _ = try? await read.value
     #expect(times >= 2 && two.said(id) != .saved, "it may be about the time before")
-    #expect(two.station.mine[0].mark?.version != saved.stateVersion && two.station.mine[0].last?.stateVersion != saved.stateVersion)
+    #expect(two.station.mine[0].mark?.version == saved.stateVersion && two.station.mine[0].last?.stateVersion != saved.stateVersion)
     for _ in 0..<5 { _ = await two.station.draft() }
     let kept = try await two.station.storage.mine()[0]
-    #expect(kept.mark?.version != saved.stateVersion && kept.last?.stateVersion != saved.stateVersion)
+    #expect(kept.mark?.version == saved.stateVersion && kept.last?.stateVersion != saved.stateVersion)
   }
   @Test func an_answer_that_comes_after_the_line_was_opened_again_leaves_its_version() async throws {
     let two = try Two(), gate = Gate()

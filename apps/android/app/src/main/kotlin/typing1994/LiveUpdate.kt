@@ -92,7 +92,7 @@ class LiveUpdate : Service() {
             val there = context.getSystemService(NotificationManager::class.java).activeNotifications.find { it.id == ANSWER }?.notification ?: return
             val id = there.extras.getString(JOB) ?: return
             if (now.mine.none { it.id == id }) return seen(context)
-            if (now.said(id).status.say !in ANSWERS && id !in now.doubted) return
+            if (now.said(id).status.say !in ANSWERS && !now.isShaken(id)) return
             val next = note(context, parts, LockCard(id, JobState.Saved, 0), now)
             if (listOf(Notification.EXTRA_TITLE, Notification.EXTRA_TEXT).any { "${next.extras.getCharSequence(it)}" != "${there.extras.getCharSequence(it)}" }) show(context, next, ANSWER)
         }

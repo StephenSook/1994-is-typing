@@ -162,22 +162,25 @@ import Testing
     }
     if answer != nil, before != shown || toldBefore != told[id] {
       saw(path != "read_job" ? "sent before a newer word" : before != shown ? "asked before a picture" : "asked before an answer")
-      // It proves nothing and raises nothing, whatever it says. So here it says something that the shop never had.
-      if var late = answer {
-        if at == here, !fuse.dead, late.rightsVersion >= rights, station.said(id).status.name == .saved { saw("late against saved"); shaken.insert(id) }
-        late.job.stateVersion += 2; data = json(late)
+      // It can take Saved away and never gives it: its version counts, and its receipt proves nothing.
+      if var late = answer, at == here, !fuse.dead {
+        let known = heard[id], version = late.job.stateVersion
+        if late.rightsVersion >= rights, known == nil || version > known!.version || version == known!.version && known!.states.contains(where: { $0 != late.job.state }) {
+          if station.said(id).status.name == .saved { saw("late against saved") }
+          told[id, default: 0] += 1
+        }
+        late.job.receipt = nil
+        hear([late.job], late.rightsVersion)
       }
     }
     else if let answer, at == here, !fuse.dead {
-      if answer.rightsVersion >= rights, under == rights { told[id, default: 0] += 1; shaken.remove(id) }
+      if answer.rightsVersion >= rights, under == rights { told[id, default: 0] += 1 }
       hear([answer.job], answer.rightsVersion)
     }
     return (data, 200)
   }
   /// How many answers the phone took in about each entry. Like a picture, each of them makes an answer that is still on its way worthless.
   private var told: [String: Int] = [:]
-  /// Entries that said Saved when a late answer knew a higher version. Saved is over until an answer in time.
-  private var shaken: Set<String> = []
   private var previews: [String: String] = [:]
   private func words(_ job: Job) -> Vals { switch job.ask { case .add(let one), .edit(let one, _): one.values; default: [:] } }
   /// What the shop says of it now, for the rights of now. A Saved has its receipt, and the receipt names the rights it was made for.
@@ -301,7 +304,6 @@ import Testing
     case 11, 12:
       saw("restart")
       say("restart")
-      shaken = []
       await form.hold()
       fuse.blow()
       for gate in held { gate.release() }
@@ -390,11 +392,10 @@ import Testing
       let said = station.said(entry.id), heard = heard[entry.id]
       if said.status.name == .saved {
         saw("saved")
-        if shaken.contains(entry.id) { fail("C it still says saved, and a late answer knew more") }
         if heard?.states != [.saved] { fail("A it says saved, and the newest word is \(heard?.states.map(\.rawValue).sorted() ?? [])\(said.known == nil ? "" : ", with its time")") }
         if heard?.proof != true { fail("A it says saved, and no receipt came with the newest word") }
       }
-      // What a late answer said may not stay in the book either.
+      // A version that nobody named may not be in the book.
       if let mark = entry.mark, mark.version > heard?.version ?? 0 { fail("F the phone keeps a version that no word of now named") }
       for job in [station.job(entry.id), station.answers[entry.id], station.page?.jobs[entry.id]] {
         if let receipt = job?.receipt, old(receipt.device, "DEVICE") != nil { fail("B a receipt of older rights is shown") }
@@ -434,7 +435,7 @@ import Testing
     steps += 1
     shows(at, last: true)
     await rest()
-    // A Saved that a late answer spoke against waits for an answer in time, and the shop can give an old one first.
+    // An entry that is asked about waits for an answer, and the shop can give an old one first.
     for _ in 0..<8 where station.mine.contains(where: { station.said($0.id).status.name == .refreshing }) {
       await time()
       await rest()

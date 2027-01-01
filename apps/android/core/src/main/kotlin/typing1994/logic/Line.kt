@@ -67,8 +67,6 @@ data class Now(
     val typed: String? = null,
     /** Saved entries of which the shop says that it does not know their number. Only a word from after the question brings Saved back. */
     val gone: Map<String, Gone> = emptyMap(),
-    /** Saved entries of which a late answer said something else. Only an answer to a newer question brings Saved back. */
-    val doubted: Set<String> = emptySet(),
     /** Goes up when this phone goes into a shop or out of one, when its shop is over, and when this person may see more or less than before. */
     val turn: Int = 0,
 ) {
@@ -98,17 +96,15 @@ data class Now(
             val job = live.believed(entry)
             val open = live.state == JobState.Saved && live.proof(entry, page?.headRev) == Proof.Open
             // A book that this phone has not seen can have undone it.
-            return if (open || job.state == JobState.Saved && (page?.needSnapshot != false || link == Link.Ended || id in gone || id in doubted)) Past(job, entry?.lastAt) else Present(job)
+            return if (open || job.state == JobState.Saved && (page?.needSnapshot != false || link == Link.Ended || id in gone)) Past(job, entry?.lastAt) else Present(job)
         }
         return entry?.last?.let { Past(it, entry.lastAt) }
     }
 
-    /** What a late answer says can only take Saved away. */
-    internal fun isShaken(late: JobInSnapshot): Boolean {
-        val said = known(late.id).let { (it as? Present)?.job ?: (it as? Past)?.job }
-        val marks = listOfNotNull(mine.find { it.id == late.id }?.mark, page?.proofs?.marks?.get(late.id))
-        return said?.state == JobState.Saved && marks.isNotEmpty() && marks.all { Proofs.speaksAgainst(it, late) }
-    }
+    /** Does a late answer know of something that nobody said here? */
+    internal fun isNews(late: JobInSnapshot): Boolean = listOfNotNull(mine.find { it.id == late.id }?.mark, page?.proofs?.marks?.get(late.id)).all { Proofs.speaksAgainst(it, late) }
+    /** It was saved, and then somebody named something newer that nobody here could take in. Not even the lock screen goes on saying Saved. */
+    fun isShaken(id: String): Boolean = job(id) == null && mine.find { it.id == id }?.last.let { it?.state == JobState.Saved && it.stateVersion < highest(id) }
 
     /** Nothing of it is in the book, or can still get there. */
     internal fun isOut(id: String): Boolean = when (val known = known(id)) {
@@ -156,7 +152,7 @@ data class Now(
             if (open.say != Say.Refreshing) return Said(open.copy(offline = phone.offline, waiting = phone.waiting), link, ended)
         }
         val before = past?.job?.state
-        if ((before == JobState.Saved && entry?.proven != null || before == JobState.Undone) && (ended || id !in doubted && page?.needSnapshot != false && page?.doubt != true))
+        if ((before == JobState.Saved && entry?.proven != null || before == JobState.Undone) && (ended || !isShaken(id) && page?.needSnapshot != false && page?.doubt != true))
             return say(if (before == JobState.Saved) Say.Saved else Say.Undone).copy(before = before, at = entry?.proven ?: past.at)
         val status = says((page ?: Page("")).let { p -> p.copy(jobs = if (job == null) p.jobs - id else p.jobs + (id to job)) }, id, phone)
         // What was known is never said as the state of now.
@@ -267,15 +263,14 @@ class Line(
     }
     /** The same for a question that goes out now. An answer whose receipt nobody can read stays unclear, but the version and the state that it names are kept. */
     private suspend fun counts(at: String, ask: suspend () -> JobInSnapshot): JobInSnapshot = try { counts(ask(), at) } catch (e: DamagedAnswer) { noted(counts(e.job, at), at); throw e }
-    /** An answer that came after a newer word. It gives nothing. Higher rights count all the same, and what it knows better takes Saved away until the next answer. */
+    /** An answer that came after a newer word. It gives nothing. Higher rights count all the same. A version that nobody named here is kept, without anything of its content, so nothing older can say Saved any more. */
     private fun late(job: JobInSnapshot, at: String) {
         if (at != shop?.shopId || state.value.link == Link.Ended || job.rights < rights) return
         if (job.rights > rights) raise(job.rights)
-        if (state.value.isShaken(job)) state.update { it.copy(doubted = it.doubted + job.id) }
+        if (state.value.isNews(job)) { words.one(job.id); noted(job.copy(reason = null, receipt = null, receiptTooLarge = null, unread = true, named = job.claim), at) }
     }
     private fun noted(job: JobInSnapshot, at: String) {
         if (at != shop?.shopId || state.value.link == Link.Ended) return
-        state.update { it.copy(doubted = it.doubted - job.id) }
         state.value.page?.proofs?.let { book -> state.update { it.copy(page = it.page?.copy(proofs = book.note(job))) } }
         live?.note(job)
         val entry = state.value.mine.find { it.id == job.id } ?: return
@@ -291,7 +286,7 @@ class Line(
             val version = maxOf(s.page?.jobs?.get(id)?.stateVersion ?: 0, s.answers[id]?.stateVersion ?: 0, s.highest(id), s.gone[id]?.version ?: 0)
             val own = s.mine.any { it.id == id }
             s.copy(
-                answers = s.answers - id, doubted = s.doubted - id, page = s.page?.ended(id), mine = s.mine.map { if (it.id == id) it.ended() else it },
+                answers = s.answers - id, page = s.page?.ended(id), mine = s.mine.map { if (it.id == id) it.ended() else it },
                 gone = if (own) s.gone + (id to Now.Gone(s.page?.eventNo ?: 0, version)) else s.gone,
             )
         }
@@ -400,14 +395,12 @@ class Line(
         val was = state.value
         // Nobody can be asked any more, so it is only what was known, with its time.
         if (was.link == Link.Ended) return heard(job)
+        // It settles nothing, and while nobody knows how the entry stands the shop is asked again.
+        if (job.stateVersion < was.highest(job.id)) { if (was.job(job.id) == null) askLater(job.id, UnclearAnswer("Older than what is known")); return }
         val page = was.page ?: remembered(checkNotNull(shop).shopId)
-        val (next, now) = job.takeIf { it.stateVersion >= was.highest(it.id) }?.let { page.weigh(it, was.answers[it.id]) } ?: run {
-            // It is older than what is known, so it settles nothing.
-            if (job.id in was.doubted) askLater(job.id, UnclearAnswer("Older than what is known"))
-            return
-        }
+        val (next, now) = page.weigh(job, was.answers[job.id]) ?: return
         live?.weigh(job, was.answers[job.id])
-        state.update { it.copy(page = next, answers = it.answers + (job.id to now), gone = it.gone - job.id, doubted = it.doubted - job.id) }
+        state.update { it.copy(page = next, answers = it.answers + (job.id to now), gone = it.gone - job.id) }
         heard(now)
         mark()
     }
@@ -492,7 +485,7 @@ class Line(
         again.clear()
         marks = emptyMap()
         onLetGo(false)
-        state.update { it.copy(page = null, answers = emptyMap(), gone = emptyMap(), doubted = emptySet(), turn = it.turn + 1) }
+        state.update { it.copy(page = null, answers = emptyMap(), gone = emptyMap(), turn = it.turn + 1) }
         return openLine(client, next)
     }
 

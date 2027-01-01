@@ -190,7 +190,7 @@ class TrustTest : TwoShops() {
         phone.kill()
     }
 
-    @Test fun `an answer older than a picture raises nothing when the second question gets lost`() = runTest {
+    @Test fun `an answer older than a picture leaves only its version when the second question gets lost`() = runTest {
         val at = Servers()
         val phone = Phone(this, at)
         phone.line.look(); runCurrent()
@@ -205,7 +205,7 @@ class TrustTest : TwoShops() {
         hold.complete(Unit); runCurrent(); read.join()
         assertTrue(times >= 2)
         assertNotEquals("it may be about the time before", Say.Saved, phone.says(entry().id))
-        assertTrue(phone.line.news.value.mine.single().let { it.last?.stateVersion != 4L && it.mark?.version != 4L })
+        assertTrue(phone.line.news.value.mine.single().let { it.last?.stateVersion != 4L && it.mark?.version == 4L })
         phone.kill()
     }
 

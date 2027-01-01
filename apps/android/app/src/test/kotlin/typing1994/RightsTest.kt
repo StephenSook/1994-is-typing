@@ -162,8 +162,6 @@ private class RightsWalk(private val context: Context, seed: Long, private val t
 
     /** How many answers the phone took in about each entry. Like a picture, each of them makes an answer that is still on its way worthless. */
     private val told = mutableMapOf<String, Int>()
-    /** Entries that said Saved when a late answer knew a higher version. Saved is over until an answer in time. */
-    private val shaken = mutableSetOf<String>()
     private suspend fun called(name: String, ask: JsonObject, fuse: Fuse): Reply {
         if (fuse.dead) throw IOException("dead")
         // The shop that the question names. The phone can be in another one by the time that it gets here.
@@ -178,13 +176,17 @@ private class RightsWalk(private val context: Context, seed: Long, private val t
         }
         if (before != shown to told[id]) {
             saw(if (name != "read_job") "sent before a newer word" else if (before.first != shown) "asked before a picture" else "asked before an answer")
-            // It proves nothing and raises nothing, whatever it says. So here it says something that the shop never had.
+            // It can take Saved away and never gives it: its version counts, and its receipt proves nothing.
             answer.said?.let { (job, its) ->
-                if (at == here && !fuse.dead && its >= rights && line.news.value.said(job.id).status.say == Say.Saved) { saw("late against saved"); shaken += job.id }
-                return Reply(answer.status, answer.text.replace("\"stateVersion\":${job.stateVersion}", "\"stateVersion\":${job.stateVersion + 2}"))
+                val known = heard[job.id]
+                if (at == here && !fuse.dead && its >= rights && (known == null || job.stateVersion > known.version || job.stateVersion == known.version && known.states.any { it != job.state })) {
+                    if (line.news.value.said(job.id).status.say == Say.Saved) saw("late against saved")
+                    told.merge(job.id, 1, Int::plus)
+                }
+                if (at == here && !fuse.dead) hear(listOf(job.copy(receipt = null)), its)
             }
         }
-        else answer.said?.let { (job, its) -> if (at == here && !fuse.dead) { if (its >= rights && under == rights) { told.merge(job.id, 1, Int::plus); shaken -= job.id }; hear(listOf(job), its) } }
+        else answer.said?.let { (job, its) -> if (at == here && !fuse.dead) { if (its >= rights && under == rights) told.merge(job.id, 1, Int::plus); hear(listOf(job), its) } }
         return Reply(answer.status, answer.text)
     }
     private fun answer(name: String, ask: JsonObject, at: String?): Answer {
@@ -357,7 +359,6 @@ private class RightsWalk(private val context: Context, seed: Long, private val t
             }
             11, 12 -> {
                 saw("restart"); say("restart")
-                shaken.clear()
                 phone.hold()
                 fuse.blow()
                 for (one in held) one.complete(Unit)
@@ -422,11 +423,10 @@ private class RightsWalk(private val context: Context, seed: Long, private val t
         for (entry in mine) {
             if (news.said(entry.id).status.say == Say.Saved) {
                 saw("saved")
-                if (entry.id in shaken) fail("C it still says saved, and a late answer knew more")
                 if (heard[entry.id]?.states != setOf(JobState.Saved)) fail("A it says saved, and the newest word is ${heard[entry.id]?.states}")
                 if (heard[entry.id]?.proof != true) fail("A it says saved, and no receipt came with the newest word")
             }
-            // What a late answer said may not stay in the book either.
+            // A version that nobody named may not be in the book.
             if ((entry.mark?.version ?: 0) > (heard[entry.id]?.version ?: 0)) fail("F the phone keeps a version that no word of now named")
             for (job in listOf(news.job(entry.id), news.answers[entry.id], news.page?.jobs?.get(entry.id))) if (old(job?.receipt?.device.orEmpty(), "DEVICE")) fail("B a receipt of older rights is shown")
             if (old(entry.record?.values?.values.orEmpty().joinToString(), "SECRET")) fail("B a record of older rights is kept")
@@ -455,7 +455,7 @@ private class RightsWalk(private val context: Context, seed: Long, private val t
         shop.eventNo++
         steps++
         shows(at, last = true)
-        // A Saved that a late answer spoke against waits for an answer in time, and the shop can give an old one first.
+        // An entry that is asked about waits for an answer, and the shop can give an old one first.
         for (i in 0 until 8) if (mine.any { line.news.value.said(it.id).status.say == Say.Refreshing }) { clock.advanceTimeBy(20_000); rest() }
         for (entry in mine) if (shop.jobs[entry.id] != null && entry.kind != JobKind.Undo) line.news.value.said(entry.id).status.say.let { if (it != Say.Saved) fail("D a newer Saved does not count, it says $it") }
         check()

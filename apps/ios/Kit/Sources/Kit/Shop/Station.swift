@@ -113,8 +113,6 @@ public struct Found: Sendable, Equatable, Identifiable {
   /// Saved entries of which the shop says that it does not know their number, with the picture and the version of that moment. Only a word
   /// from after the question brings Saved back.
   private var gone: [String: (picture: Int, version: Int)] = [:]
-  /// Saved entries of which a late answer said something else. Only an answer to a newer question brings Saved back.
-  private var doubted: Set<String> = []
   /// Entries that are asked about again at the first picture, because what was known of them had to go.
   @ObservationIgnored private var again: Set<String> = []
   /// What waits until somebody looks again.
@@ -444,7 +442,7 @@ public struct Found: Sendable, Equatable, Identifiable {
     for stop in asking.values { stop() }
     asking = [:]
     (live, outbox, page, answers, failed, line, loose, looked, askedAt, withheld) = (nil, nil, nil, [:], [:], [:], [], nil, nil, [])
-    (gone, doubted, owed, again, mayLook, rights, wiped, wiping) = ([:], [], nil, [], nil, 0, 0, 0)
+    (gone, owed, again, mayLook, rights, wiped, wiping) = ([:], nil, [], nil, 0, 0, 0)
     phone = PhoneState(offline: phone.offline)
   }
   /// A shop that is over, and nothing of it is left.
@@ -633,13 +631,12 @@ public struct Found: Sendable, Equatable, Identifiable {
     guard link != .ended else { return news(job) }
     guard job.stateVersion >= highest(job.id), var page = page ?? shop.map({ remembered($0.shopId) }), let now = page.weigh(job, answers[job.id]) else {
       // It is older than what is known, so it settles nothing.
-      if doubted.contains(job.id) { askLater(job.id, after: Unclear.answer("Older than what is known")) }
+      if self.job(job.id) == nil { askLater(job.id, after: Unclear.answer("Older than what is known")) }
       return
     }
     live?.weigh(job, answers[job.id])
     let job = now
     gone[job.id] = nil
-    doubted.remove(job.id)
     (self.page, answers[job.id]) = (page, job)
     news(job)
     mark()
@@ -678,28 +675,38 @@ public struct Found: Sendable, Equatable, Identifiable {
     words.one(job.id)
     return job
   }
-  /// An answer that came after a newer word. It gives nothing. Higher rights count all the same, and what it knows better takes Saved away
-  /// until the next answer.
+  /// An answer that came after a newer word. It gives nothing. Higher rights count all the same. A version that nobody named here is kept,
+  /// without anything of its content, so nothing older can say Saved any more.
   private func late(_ job: JobInSnapshot, in shopId: String?) {
     guard shopId == shop?.shopId, link != .ended, job.rights >= rights else { return }
     if job.rights > rights { raise(to: job.rights) }
     let marks = [mine.first { $0.id == job.id }?.mark, page?.proofs.marks[job.id]].compactMap(\.self)
-    guard var said = switch known(job.id) { case .now(let one), .before(let one, _): one; case .nothing: nil as JobInSnapshot? } else { return }
-    guard said.state == .saved, !marks.isEmpty, marks.allSatisfy({ Proofs.speaksAgainst($0, job) }), doubted.insert(job.id).inserted else { return }
-    // Saved without its receipt: the lock screen says that it is being checked.
-    said.receipt = nil
-    withheld.insert(job.id)
-    onNews(said)
+    guard marks.allSatisfy({ Proofs.speaksAgainst($0, job) }) else { return }
+    words.one(job.id)
+    var facts = job
+    (facts.named, facts.unread) = (job.claim, UUID())
+    (facts.reason, facts.receipt, facts.receiptTooLarge) = (nil, nil, nil)
+    note(facts)
+  }
+  /// Keeps the version and the state, and nothing else.
+  private func note(_ job: JobInSnapshot) {
+    page?.note(job)
+    live?.note(job)
+    if let i = mine.firstIndex(where: { $0.id == job.id }) {
+      mine[i].noted(job)
+      // Saved without its receipt: the lock screen says that it is being checked.
+      if var last = mine[i].last, last.state == .saved, self.job(job.id)?.state != .saved, withheld.insert(job.id).inserted {
+        last.receipt = nil
+        onNews(last)
+      }
+    }
+    Task { do { try await storage.noted(job) } catch { onError(error) } }
   }
   /// An answer whose receipt nobody can read stays unclear, but the version and the state that it names are kept.
   private func keepFacts(_ job: JobInSnapshot, in shopId: String) throws {
     guard shopId == shop?.shopId, link != .ended else { return }
-    defer { doubted.remove(job.id) }
     _ = try counts(job, in: shopId)
-    page?.note(job)
-    live?.note(job)
-    if let i = mine.firstIndex(where: { $0.id == job.id }) { mine[i].noted(job) }
-    Task { do { try await storage.noted(job) } catch { onError(error) } }
+    note(job)
   }
   /// The shop says that it has no such job, and that counts. It ends the history of this number, and a Saved from before is an open question.
   private func ended(_ id: String) async {
@@ -709,7 +716,6 @@ public struct Found: Sendable, Equatable, Identifiable {
     if let own, let word = page?.jobs[id] ?? answers[id] { mine[own].hear(word, at: clock.now()) }
     if own != nil { gone[id] = (page?.eventNo ?? 0, max(page?.jobs[id]?.stateVersion ?? 0, highest(id), answers[id]?.stateVersion ?? 0, gone[id]?.version ?? 0)) }
     answers[id] = nil
-    doubted.remove(id)
     page?.ended(id)
     live?.ended(id)
     if let own {
@@ -1184,7 +1190,7 @@ public struct Found: Sendable, Equatable, Identifiable {
       let job = live.believed(for: entry)
       let open = live.state == .saved && live.proof(for: entry, head: page?.headRev) == .open
       // A book that this phone has not seen can have undone it.
-      if open || job.state == .saved && (page?.needSnapshot != false || link == .ended || gone[id] != nil || doubted.contains(id)) { return .before(job, entry?.lastAt ?? clock.now()) }
+      if open || job.state == .saved && (page?.needSnapshot != false || link == .ended || gone[id] != nil) { return .before(job, entry?.lastAt ?? clock.now()) }
       return .now(job)
     }
     if let last = entry?.last, let at = entry?.lastAt { return .before(last, at) }
@@ -1233,7 +1239,7 @@ public struct Found: Sendable, Equatable, Identifiable {
       let status = says(open, id, PhoneState(machine: .aws))
       if status.name != .refreshing { return Said(status: Status(name: status.name, offline: phone.offline, waiting: phone.waiting, line: status.line), why: nil) }
     }
-    if let before, before.0.state == .saved ? entry?.proven != nil : before.0.state == .undone, over || !doubted.contains(id) && page.needSnapshot && !page.doubt {
+    if let before, before.0.state == .saved ? entry?.proven != nil : before.0.state == .undone, over || highest(id) <= before.0.stateVersion && page.needSnapshot && !page.doubt {
       return Said(status: Status(name: before.0.state == .saved ? .saved : .undone, offline: phone.offline, waiting: phone.waiting), why: link, known: .init(state: before.0.state, at: entry?.proven ?? before.1, kind: before.0.kind))
     }
     let status = says(page, id, phone)
