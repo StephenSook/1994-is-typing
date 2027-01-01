@@ -35,7 +35,7 @@ jobs:
       - run: pnpm types
       - run: pnpm lint
       - run: pnpm test
-      - run: pnpm exec vitest run programs/_tools/contract.test.ts
+      - run: pnpm exec vitest run programs/_tools/contract.test.ts bench/twin
   # The real page in real browsers, in parts side by side, so that each one stays under three minutes.
   e2e:
     runs-on: ubuntu-24.04
