@@ -28,7 +28,7 @@ export function Others({ tried, words: { t, lang } }: { tried: Tried[]; words: W
               ? <dl><div><dt>{t('good')}</dt><dd>{t('nOf', { n: p.test[0], of: p.test[1] })}</dd></div><div><dt>{t('never')}</dt><dd>{t('nOf', { n: p.unseen[0], of: p.unseen[1] })}</dd></div></dl>
               : <p>{t('noTest')}. {t(p.boxes[0] < p.boxes[1] ? 'noForm' : 'notReached', { n: p.boxes[0], of: p.boxes[1] })}</p>}
             {(['blind', 'ourOwn'] as const).map((key) => p[key] && <p key={key}>{t(key)}</p>)}
-            <p className="hand">{t('fromPerson', { keys: p.person.keys, answers: p.person.answers, texts: p.person.texts }).replace(/ (?=\p{Nd})/gu, '\u00a0')}{p.person.layout && ` ${t('layout')}`}</p>
+            <p className="hand">{t('fromPerson', { keys: p.person.keys, answers: p.person.answers, texts: p.person.texts }).replace(/ (?=\p{Nd})/gu, '\u00a0')}{p.person.layout && ` ${t('layout')}`}{p.person.uncounted && `. ${t('uncounted')}`}</p>
           </li>
         ))}
       </ul>

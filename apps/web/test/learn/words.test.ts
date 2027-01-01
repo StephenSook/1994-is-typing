@@ -35,7 +35,7 @@ it('shows every program that was tried, the failed one too, with the numbers of 
   expect(tried.map((t) => t.id).sort()).toEqual([...new Set(file.map((p) => p.program))].sort());
   for (const { program, published, final } of file) expect(tried.find((t) => t.id === program), program).toMatchObject({ learned: published, test: /^\d+ of \d+$/.test(final.saved) ? final.saved.split(' of ').map(Number) : null });
   expect(tried.find((t) => t.id === 'signa')).toMatchObject({ learned: false, test: null, unseen: null, bytes: [93, 158], boxes: [9, 11] });
-  expect(tried.find((t) => t.id === 'sccv')).toMatchObject({ learned: true, test: [5, 5], unseen: [5, 5], bytes: [178, 178], person: { keys: 1 } });
+  expect(tried.find((t) => t.id === 'sccv')).toMatchObject({ learned: true, test: [5, 5], unseen: [5, 5], bytes: [178, 178], person: { keys: 1, uncounted: true } });
   // The card of the blind test tells its last run, and that the first test failed.
   expect(tried.find((t) => t.blind)).toMatchObject({ id: 'chessclub', name: 'ChessClubDB', year: 1989, home: 'https://github.com/smakonin/ChessClubDB', boxes: [6, 6] });
   expect(tried.filter((t) => t.ourOwn).map((t) => t.name)).toEqual(['Club', 'Boats']);
@@ -45,7 +45,9 @@ it('says on every card that it is an earlier run, so a stored pass is not read a
   const cards = renderToStaticMarkup(createElement(Others, { tried: readTried(), words: say('en', en) })).split('<li').slice(1);
   expect(cards.length).toBe(readTried().length);
   expect(cards.some((c) => c.includes('Learned. Ten new records were saved and shown again.'))).toBe(true);
-  for (const card of cards) expect(card).toContain('Earlier run on our computer');
+  for (const card of cards) expect(card).toContain('Earlier run on our computer, with an older version');
+  // The rows of before have no count of the keys that were allowed. That is no count of zero.
+  expect(cards.filter((c) => c.includes('How many keys were allowed was not counted then.')).length).toBe(readTried().filter((t) => t.person.uncounted).length);
   // No card says more than what the ten records showed.
   expect(cards.join('')).not.toContain('Every check passed');
 });

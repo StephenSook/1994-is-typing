@@ -8,7 +8,7 @@ export interface Tried {
   id: string; name: string; country?: string; year?: number; home?: string; learned: boolean;
   test: [number, number] | null; unseen: [number, number] | null;
   bytes: [number, number] | null; boxes: [number, number];
-  person: { keys: number; answers: number; texts: number; layout: boolean };
+  person: { keys: number; answers: number; texts: number; layout: boolean; uncounted: boolean };
   /** Nobody who built the learner knew this one before its first test, and there it failed. */
   blind?: true;
   /** We wrote this small program ourselves. */
@@ -48,7 +48,7 @@ export function readTried(): Tried[] {
       ...(program === 'chessclub' && readBlind()), ...(own && { ourOwn: true }),
       learned: published,
       test: count(saved), unseen: count(unseen), bytes: understood && [understood.bytes, understood.of], boxes: [boxes.withColumn, boxes.found],
-      person: { keys: g.keysToTheForm + g.keysToShowARecord + (g.keysAllowedOnOneScreen ?? 0), answers: g.answers, texts: g.texts, layout: g.layout },
+      person: { keys: g.keysToTheForm + g.keysToShowARecord + (g.keysAllowedOnOneScreen ?? 0), answers: g.answers, texts: g.texts, layout: g.layout, uncounted: g.keysAllowedOnOneScreen === undefined },
     };
   });
 }
