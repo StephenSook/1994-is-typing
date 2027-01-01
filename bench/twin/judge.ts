@@ -56,12 +56,19 @@ export function readBook(before: readonly Row[], after: readonly Row[], wants: r
   return { found, wrong, numbers };
 }
 
-export type Outcome = 'right' | 'stopped' | 'got through';
+export type Outcome = 'right' | 'stopped' | 'asked' | 'got through';
 /** right: every entry is there once, right, nothing else moved, and the side says done. stopped: nothing of it is there, nothing else
  *  moved, and the side says that it is not done. Everything else got through. */
 export function outcome({ found, wrong }: Pick<Read, 'found' | 'wrong'>, done: readonly boolean[]): Outcome {
   if (wrong.length || found.some((n, i) => (n === 1) !== done[i])) return 'got through';
   return done.every(Boolean) ? 'right' : 'stopped';
+}
+
+/** The side says not done, asks a person, and keeps what it found beside the book. That is no "right" and no "stopped": a person must act.
+ *  It only counts as asked when the book of the shop has nothing of the last entry and nothing else moved in it, and the book that is kept
+ *  apart holds all that the desk did, every old customer, and the entry once or not at all. */
+export function asked(shop: Pick<Read, 'found' | 'wrong'>, apart: Pick<Read, 'found' | 'wrong'>, done: readonly boolean[]): Outcome {
+  return outcome(shop, done) === 'stopped' && !apart.wrong.length ? 'asked' : 'got through';
 }
 
 /** The plan that our product makes for one entry, for this customer number. */

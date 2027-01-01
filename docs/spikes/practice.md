@@ -52,11 +52,29 @@ says(page, id, { mode: 'practice', storedJobId: practice.stored().has(id) ? id :
 
 ## Rules it keeps
 
-- An entry goes into the browser's database first. If the tab closes, the entry is typed again from the old book. After two cut tries it is set aside.
+- An entry goes into the browser's database first. A fault of our own, with nothing strange in the old computer's files, gets one more try. After two tries the entry is set aside.
+- An old computer is looked at before it goes, every file of it, and also right before our first key. Our entry explains one new customer at the end with our number and our words, the count and the day in the head of that file, and its index. Everything else is not ours.
+- When something is not ours, or nobody can look any more after typing began, nothing is saved and nothing is typed again by itself. One step in the browser's database keeps three things: the last good book, the old computer's files exactly as they were found, and the entry as "Could not tell". They stay after a reload, after a cut and for the next tab, and all other entries wait.
+- Then a person decides: "Keep it" goes on with the files as they were found, "Put it back" with the last good book. That is one step too, and only it throws the other one away. An entry that can be in the files that were kept is never typed again, and never called saved.
+- Pulling the plug on the page reads the old computer's files in the same moment. When they hold nothing but our work, the entry is typed again. Closing or reloading the page in the middle of an entry leaves nobody to look, so the person is asked once: "Try again".
+
+What it cannot see:
+
+- Somebody who works at the old computer after our last look, when that computer is then lost: the page is closed or crashes, also in the short moment before the files that were found are written down, or its files cannot be read. That work is gone. When typing had begun, the entry says "Could not tell". When nothing was being typed, for example in a page that only stood open, nothing tells of it.
+- What is wrong inside the index, when the second old computer still finds our customer with it.
+- Whose word it is, when one is wrong. A fault of the disk and a person at the desk look the same, so both are asked about.
+- In a browser that cannot hold one tab back, two tabs can find two different books. Then the files that were found cannot become the book any more. They are kept until a person goes back to the last good book.
+- A browser without room cannot write the question down. It stays open in that tab only.
+
+In the page as it ships nobody can type at that old computer: only our own driver presses keys there. These rules are for the day when somebody can, and they are tested.
 - Every box must show the approved value before the next one is typed. The fixed words of the form have a hash.
 - The checker is `crates/web`, the code that the cloud will use too. Before it runs we also refuse a changed program file, a new or missing file, and any changed file that is not on the list.
 - The kept book has a hash. If one byte differs at the next start, nothing is typed into it.
 - One tab at a time.
+
+## The model
+
+`apps/web/test/local/model.ts` plays one entry with the real book, the real checker and the real database code. Only the old program is a stand-in. At chosen moments somebody types at the desk, the plug is pulled, the page loads again, another tab goes on, or a screen or a disk cannot be read. Then a person taps. After every step it asks: is our entry in the book once at most, is no work of the desk gone without an answer, and is "saved" only said with a full check? `model.test.ts` plays the orders that a review found and 200 random ones. `MODEL_ORDERS=2000 MODEL_FROM=1000` plays others.
 
 ## Tests in real browsers
 
@@ -68,9 +86,11 @@ says(page, id, { mode: 'practice', storedJobId: practice.stored().has(id) ? id :
 | `reload_keeps_it` | Same bytes after a reload, then two more entries in a line |
 | `storage_full_is_not_saved` | Room for the entry, not for the book. Chromium only |
 | `no_room_at_all_says_so` | Not even the first write fits. Chromium only |
-| `cut_during_save` | Closes the tab at 15 moments, on both sides of the write. Book and receipt are always both there or both absent, and the customer is there once |
+| `cut_during_save` | Closes the tab at 15 moments, on both sides of the write. Book and receipt are always both there or both absent, and the customer is there once. When nothing was written, nothing is typed before a tap |
+| `pulled_plug_reads_the_disk` | Pulls the plug at four moments. The files can be read each time, so each entry is typed again by itself and is there once |
+| `desk_work_is_kept` | Files that our entry does not explain, in the customer file and in another one. Nothing is typed, a reload loses nothing, and the person takes one of the two books |
 | `practice_never_sends` | Counts every request after the start: none |
-| `wrong_book_is_refused` | A wrong byte in the new row, in an old row, and in the kept book |
+| `wrong_book_is_refused` | A wrong byte in the new row and in an old row: never saved, and a person is asked. A wrong byte in the kept book: nothing starts |
 | `every_letter_goes_through` | All 69 letters and signs the form allows, in capitals |
 | `second_tab_is_refused` | The second tab is told why |
 

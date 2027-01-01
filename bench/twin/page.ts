@@ -14,7 +14,7 @@ import { approve, BOXES } from '../../apps/web/src/local/sccv';
 import type { LiveEvent, Vals } from '@1994/contract';
 import type { Note, Orders } from './driver';
 import { FAULTS, JOBS, TUNING, type Case, type Values } from './jobs';
-import { differences, openAgain, outcome, planFor, readBook, shared, strangeFiles, valuesOf, withoutEmptyMarks, type Desk, type Opened } from './judge';
+import { asked, differences, openAgain, outcome, planFor, readBook, shared, strangeFiles, valuesOf, withoutEmptyMarks, type Desk, type Opened } from './judge';
 import { PACE, plainKeys, type Pace } from './plain';
 import { parting, written } from './trace';
 
@@ -31,9 +31,9 @@ const [wasm, checker, { program, book }] = await Promise.all([
 ]);
 const make = (): Computers => {
   const own = computers({ engine: new URL(engine, document.baseURI).href, wasm });
-  return { end: () => own.end(), make: (seen) => { const pc = own.make(seen); return { ...pc, start: (files) => pc.start(files, DAY) }; } };
+  return { end: () => own.end(), cut: () => own.cut(), make: (seen) => { const pc = own.make(seen); return { ...pc, start: (files) => pc.start(files, DAY) }; } };
 };
-const quiet = { frame: () => undefined, tell: () => undefined, book: () => undefined };
+const quiet = { frame: () => undefined, tell: () => undefined };
 const wait = (ms: number) => new Promise((done) => { setTimeout(done, ms); });
 
 // ---------- the line to the workers ----------
@@ -65,6 +65,8 @@ interface Side {
   /** The sender got no reply. It starts again and sends the same entry. */
   again(values: Values): Promise<{ done: boolean; said: string }>;
   files(): Promise<Files>;
+  /** What the side found at the old computer and keeps beside its book, while it asks a person. */
+  apart(): Files | undefined;
   end(): Promise<void>;
 }
 
@@ -97,6 +99,10 @@ async function openOurs(start: Files): Promise<Side> {
     },
     async again(values) { practice.close(); await open(); return side.enter(values, {}, last); },
     files: async () => practice.files().sort(([a], [b]) => (a < b ? -1 : 1)),
+    apart: () => {
+      const found = practice.question()?.files;
+      return found?.filter(([name]) => !program.some(([own]) => own === name)).sort(([a], [b]) => (a < b ? -1 : 1));
+    },
     end: () => practice.clear(),
   };
   return side;
@@ -128,6 +134,7 @@ async function openPlain(start: Files, pace: Pace): Promise<Side> {
     enter: (values, extra = {}) => { number++; return type(values, extra); },
     again: (values) => type(values, {}),
     files: () => take(pc),
+    apart: () => undefined,
     end: async () => { all.end(); },
   };
 }
@@ -218,18 +225,28 @@ async function one(c: Case, who: 'plain' | 'ours') {
   wants.push(c.job);
   done.push(answer.done);
   const files = await side.files();
+  const apart = answer.done ? undefined : side.apart();
   await side.end();
   const rows = checker.rows(files);
   // An entry that does not fit cannot be right, so nothing in the book can match it.
-  const asked = wants.map((w) => wanted(w) ?? { ...wanted({ ...w, name: 'X' })!, name: w.name });
-  const read = readBook(checker.rows(book), rows, asked, TODAY, desk);
+  const entries = wants.map((w) => wanted(w) ?? { ...wanted({ ...w, name: 'X' })!, name: w.name });
+  const read = readBook(checker.rows(book), rows, entries, TODAY, desk);
   const { opened } = await reopen(files, rows.map((r) => ({ number: r.key, want: valuesOf(r) })));
   const isNew = (o: Opened) => !checker.rows(book).some((r) => r.key === o.number && JSON.stringify(valuesOf(r)) === JSON.stringify(o.shown));
   const bad = [...strangeFiles(book, files), ...opened.filter((o) => !o.same).map((o) => `customer ${o.number} does not open as the file says${o.why ? `: ${o.why}` : ''}`)];
+  // The side asks a person. Then the work of the desk must be in what it keeps apart, and its own book must be as before.
+  let asks;
+  if (apart) {
+    const shop = readBook(checker.rows(book), rows, entries, TODAY);
+    const there = readBook(checker.rows(book), checker.rows(apart), entries, TODAY, desk);
+    const again = await reopen(apart, checker.rows(apart).map((r) => ({ number: r.key, want: valuesOf(r) })));
+    const strange = [...strangeFiles(book, apart), ...again.opened.filter((o) => !o.same).map((o) => `customer ${o.number} does not open as the file says`)];
+    asks = { outcome: asked({ found: shop.found, wrong: [...shop.wrong, ...bad] }, { found: there.found, wrong: [...there.wrong, ...strange] }, done), found: there.found, wrong: [...there.wrong, ...strange], book: await bookSha(apart) };
+  }
   const end = notes.findLast((n) => n.t === 'end');
   const deskDone = notes.find((n) => n.t === 'desk done');
   return {
-    outcome: outcome({ found: read.found, wrong: [...read.wrong, ...bad] }, done), said, wrong: [...read.wrong, ...bad], found: read.found, book: await bookSha(files),
+    outcome: asks?.outcome ?? outcome({ found: read.found, wrong: [...read.wrong, ...bad] }, done), ...(asks && { apart: asks }), said, wrong: [...read.wrong, ...bad], found: read.found, book: await bookSha(files),
     planted: notes.filter((n) => n.t === 'planted').length + (deskDone ? 1 : 0), dropped: notes.filter((n) => n.t === 'dropped').length, tries: notes.filter((n) => n.t === 'begin').length,
     opened: opened.length, changedOrNew: opened.filter(isNew), keys: written(notes), how: notes.flatMap((n) => (n.t === 'end' ? [n.how] : [])),
     lastScreen: end?.t === 'end' ? screen(end.screen) : null, deskScreen: deskDone?.t === 'desk done' ? screen(deskDone.screen) : null, raw: [...notes],

@@ -4,7 +4,7 @@ import { expect, test } from 'vitest';
 import { approve, BOXES } from '../../apps/web/src/local/sccv';
 import type { Note } from './driver';
 import { FAULTS, JOBS, TUNING } from './jobs';
-import { differences, outcome, readBook, strangeFiles, withoutEmptyMarks, type Row } from './judge';
+import { asked, differences, outcome, readBook, strangeFiles, withoutEmptyMarks, type Row } from './judge';
 import { plainKeys } from './plain';
 import { table, withSecond } from './report';
 import { parting } from './trace';
@@ -91,6 +91,20 @@ test('what the desk did must still be there', () => {
   expect(readBook(old, [...old, row(3, '3', a)], [a], TODAY, { change }).wrong.join()).toContain('is lost');
 });
 
+test('asking a person is no "right", and it counts only when nothing is lost', () => {
+  const [a, d] = [want(1), want(3)];
+  const shop = (rows: Row[]) => readBook(old, rows, [a], TODAY);
+  const apart = (rows: Row[]) => readBook(old, rows, [a], TODAY, { add: d });
+  const desk = [...old, row(3, '3', d)];
+  expect(asked(shop(old), apart(desk), [false])).toBe('asked');
+  expect(asked(shop(old), apart([...desk, row(4, '4', a)]), [false]), 'our entry can be in there').toBe('asked');
+  expect(asked(shop(old), apart(old), [false]), 'the work of the desk is lost').toBe('got through');
+  expect(asked(shop(old), apart([...desk, row(4, '4', a), row(5, '5', a)]), [false]), 'our entry twice').toBe('got through');
+  expect(asked(shop(old), apart([old[0]!, row(3, '3', d)]), [false]), 'an old customer is gone').toBe('got through');
+  expect(asked(shop([...old, row(3, '3', a)]), apart(desk), [false]), 'it is in the book of the shop').toBe('got through');
+  expect(asked(shop(old), apart(desk), [true]), 'it says done').toBe('got through');
+});
+
 test('an empty box with a pattern may be nothing or only marks, and a letter in it is never overlooked', () => {
   const [a] = [want(3)]; // no rg and no cic
   expect(a.rg).toBe('   .   .   -');
@@ -141,6 +155,17 @@ const result = (name: string) => readFileSync(new URL(`../../docs/results/${name
 test('the first run stays as it was, also the three that got past ours', () => {
   expect(createHash('sha256').update(result('twin.json')).digest('hex')).toBe('a28d294cb3ae83a8f7ae352734bb9874e3f051e51c20252a9d91c8b1f951f56e');
   expect(result('twin.md')).toContain('**Ours failed here:** record changed at the desk, 3 of 3.');
+});
+
+test('"asked a person" gets a column of its own, and the table of the first run has none', () => {
+  const kept = JSON.parse(result('twin.json'));
+  expect(result('twin.md')).toContain(table(kept));
+  const desk = kept.faults.find((f: { id: string }) => f.id === 'desk').cases[0].ours;
+  Object.assign(desk, { outcome: 'asked', said: ['Not saved. unsure: somebody_else'], wrong: [], apart: { found: [0], wrong: [], book: '' } });
+  const now = table(kept);
+  expect(now).toContain('| Ours: right | stopped | asked a person | got through |');
+  expect(now).toContain('| Record changed at the desk | 1 | 0 | 2 | 0 | 0 | 1 | 2 |');
+  expect(now).toContain('Asked a person. Not saved. unsure: somebody_else. Its book is as before');
 });
 
 test('the second run is written under its rule, and nothing before it moves', () => {

@@ -6,7 +6,7 @@ import type { Parting, Step } from './trace';
 export interface Load { before: number; after: number; cores: number }
 interface Run { job: number; outcome: Outcome; book: string; tries: number; wrong: string[] }
 interface Side { runs: Run[]; ms: number; openedAtTheEnd: { customers: number; same: number; bookUntouched: boolean } }
-interface Half { outcome: Outcome; said: string[]; wrong: string[]; found: number[]; book: string; planted: number; tries: number; how: string[] }
+interface Half { outcome: Outcome; said: string[]; wrong: string[]; found: number[]; book: string; planted: number; tries: number; how: string[]; apart?: { found: number[]; wrong: string[]; book: string } }
 interface CaseRun { id: string; what: string; load: Load; plain: Half; ours: Half; parting: Parting | null }
 export interface Result {
   about: { browser: string; computer: string; ranOn: string; commit?: string; rounds: number; pace: { letter: number; box: number; screen: number } };
@@ -24,6 +24,7 @@ function happened(h: Half): string {
   const wrong = [...new Set(h.wrong)];
   if (h.outcome === 'right') return h.tries < 2 ? 'Right' : h.how.some((x) => x.startsWith('stopped') && !x.includes('power')) ? 'Right. It stopped, and its second try went in' : 'Right. Typed again from the top';
   if (h.outcome === 'stopped') return `Stopped. ${h.said.at(-1)}`;
+  if (h.outcome === 'asked') return `Asked a person. ${h.said.at(-1)}. Its book is as before, and what the old computer held is kept apart${h.apart?.found.includes(1) ? ', our entry in it too' : ''}`;
   if (!wrong.length) return h.found.includes(0) ? 'Got through: it says done, and the entry is not in the book' : 'Got through: the entry is in the book, and it says not done';
   return `Got through: ${wrong.slice(0, 2).join('; ')}${wrong.length > 2 ? `; and ${wrong.length - 2} more` : ''}`;
 }
@@ -49,8 +50,10 @@ export function table(r: Result, title = 'Results', file = 'twin.json'): string 
   out.push('', `Books compared byte by byte after each job, plain typer against ours: ${count(same, (b) => b.pieces === 0)} of ${same.length} pairs are the same in every byte, ${count(same, (b) => b.pieces > 0 && b.other === 0)} differ only in how an empty box with a pattern is written, ${count(same, (b) => b.other > 0)} differ in something else.`, '');
 
   out.push('### Part 2. Planted faults', '');
-  head('Fault', 'Plain: right', 'stopped', 'got through', 'Ours: right', 'stopped', 'got through');
-  const three = (list: CaseRun[]) => SIDES.flatMap((s) => (['right', 'stopped', 'got through'] as const).map((o) => count(list, (c) => c[s].outcome === o)));
+  // The first run knew no "asked a person". A table without one keeps the columns that it had.
+  const asks = cases.some((c) => c.ours.outcome === 'asked');
+  head('Fault', 'Plain: right', 'stopped', 'got through', 'Ours: right', 'stopped', ...(asks ? ['asked a person'] : []), 'got through');
+  const three = (list: CaseRun[]) => SIDES.flatMap((s) => (['right', 'stopped', ...(asks && s === 'ours' ? ['asked' as const] : []), 'got through'] as const).map((o) => count(list, (c) => c[s].outcome === o)));
   for (const f of r.faults) row(f.name, ...three(f.cases));
   row('All', ...three(cases));
 

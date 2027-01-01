@@ -172,10 +172,13 @@ We tried each fault with the three tuning entries to see that the test really pl
 
 ### Changes
 
-None before the first run. After it, and before the second run:
+None before the first run. After it, and before the second run, on 2026-12-31:
 
-- The rules, the 20 jobs, the 7 faults, the pauses of the plain typer and the judge's answers are the same.
-- The test had to learn two things that ours can do since the repair. Ours can now end an entry with "Someone changed this" or "cannot tell if it is saved". The test takes both for "not done". And the old program can now say that it does not know a number. The judge takes that for "does not open".
+- The rules, the 20 jobs, the 7 faults and the pauses of the plain typer are the same. "Right", "stopped" and "got through" mean what they meant.
+- **There is a fourth answer: "asked a person".** Since the repair ours can find files at the old computer that it did not write. Then it types nothing, leaves its book as it was, keeps those files apart, and asks a person which of the two to take. By the first rules that is "got through", because the work of the desk is not in the book. It is not lost either. So it gets a column of its own. **It is never counted as right, and not as stopped.**
+- "Asked a person" is only given when the judge finds all of this itself: the side says not done, its book is as before, the files that it keeps apart hold all that the desk did and every old customer, every customer in them opens again in the old program, and our entry is in them once or not at all. If one of these is missing, it got through.
+- We made this answer after we had seen the first run, and for the three cases that ours failed there. So for these three "right" is not possible for ours any more, and the best that it can reach is "asked a person". The table of the first run has no such column and stays as it is.
+- The test had to learn that ours can end an entry with "cannot tell", which is "not done", and that the old program can say that it does not know a number, which is "does not open".
 - The second run is kept in its own file, and the run writes down its commit.
 
 <!-- results: written by bench/twin/run.mjs -->
@@ -274,17 +277,21 @@ One thing for the person's part: an empty phone, RG or CIC is written with its m
 
 ## The second run
 
-The first run found a real fault in ours: 3 of 21 got past it, all three where somebody had worked at the old computer. It is repaired in the commits `c989046` and `6e946a3`. The practice copy now looks at the old computer's files right before its first key. When something changed since its last entry, it keeps that work first, as its own numbered change, and types the entry after it, with the full check.
+The first run found a real fault in ours: 3 of 21 got past it, all three where somebody had worked at the old computer.
+
+Our first repair (commits `c989046` and `6e946a3`) put the work of the desk into the book by itself. A review found 14 faults in it: in some orders an entry was typed twice, in others work of the desk was still lost. That repair was taken out before any second run.
+
+Now the copy looks at every file of the old computer right before its first key and again before that computer goes. When there is something that it did not write, it stops, keeps those files and its own last good book, and asks a person which one to take. It does not put two books together any more. So on these three faults it is careful and not clever: a person has to answer. What it still cannot see stands in [the rules of the practice copy](../spikes/practice.md#rules-it-keeps).
 
 ### The rule for the second run
 
 Written and committed before it starts.
 
-- The same rules, jobs, faults, pauses and judge as in the first run. The whole test runs again, not only the three.
+- The same rules, jobs, faults and pauses as in the first run. The judge has one more answer, "asked a person", as said under "Changes" above. The whole test runs again, not only the three.
 - It runs once, on a clean commit that has the repair, and on what ships at that moment. The commit is written down with the result.
 - The first whole run after this rule counts, whatever it says. It is kept in `twin-2.json` and shown below. A run that breaks off before its table shows nothing that counts, and it is named here.
 - Nothing of the first run is changed or removed. A test holds `twin.json` to its first bytes.
-- We know these three cases. The repair was made for them, and after it we tried them with tuning entries, `desk-1` and `desk-3` twice and `desk-2` once: ours was right each time. So the second run shows that the repair holds and that nothing else broke. It is no proof for faults that nobody planted.
+- We know these three cases, and the repair was made for them. What we tried with tuning entries before this run is no result: with the first repair `desk-1` and `desk-3` twice and `desk-2` once, and with the one that stands now `desk-1`, `desk-3` and `stop-1` once each. In those ours asked a person twice and was right once. The plain typer got past `desk-1` with a wrong customer and was right in `desk-3`. So the second run shows what the repair does there and whether something else broke. It is no proof for faults that nobody planted.
 
 <!-- second run: written by bench/twin/run.mjs -->
 
