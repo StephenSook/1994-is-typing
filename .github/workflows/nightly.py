@@ -8,7 +8,7 @@
 The night is the number of the workflow run, so every run has days of its own, and a second try of the same run has the same days.
 A part that fails names one start number and the command that plays only that one, and plays it once more to see whether it fails again.
 """
-import argparse, contextlib, os, pathlib, re, subprocess, sys, tempfile, time
+import argparse, contextlib, os, pathlib, re, subprocess, sys, tempfile, textwrap, time
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 # Above every number that a test in this repo uses by itself.
@@ -163,6 +163,18 @@ def must(ok, why):
         sys.exit(f"nightly: selftest failed: {why}")
 
 
+def shell(step, **env):
+    """Runs the lines of one step of nightly.yml as GitHub does, and gives back how it ended and what it put out for the other jobs."""
+    yml = pathlib.Path(__file__).with_suffix(".yml").read_text(encoding="utf-8")
+    found = re.search(rf"(?m)^( +)- (?:id|name): {step}\n\1  run: \|\n((?:\1    .*\n)+)", yml)
+    must(found, f"nightly.yml has no step {step}")
+    with tempfile.TemporaryDirectory() as box:
+        out = pathlib.Path(box, "out")
+        out.touch()
+        code = subprocess.run(["bash", "-e", "-c", env.pop("before", "") + "\n" + textwrap.dedent(found.group(2))], env=dict(os.environ, GITHUB_OUTPUT=str(out), **env), capture_output=True).returncode
+        return code, out.read_text()
+
+
 def selftest():
     """A stand-in for a test, with one bad day in it."""
     code = (
@@ -224,6 +236,17 @@ def selftest():
                 must(no.code == 2, no.code)
     finally:
         night = play_it
+    # The last job. Only a night that was played to its end is good, and only a said end of the judging is quiet.
+    good, none = "success " * 4, "skipped " * 4
+    for play_, all_, red in [
+        ("yes", "success " + good, 0), ("retired", "success " + none, 0), ("", "failure " + none, 1), ("yes", "failure " + none, 1), ("", "success " + none, 1),
+        ("yes", "success " + none, 1), ("yes", "success failure success success success", 1), ("yes", "success cancelled success success success", 1), ("retired", "failure " + none, 1)]:
+        must(shell("verdict", PLAY=play_, ALL=all_.strip())[0] == red, f"the verdict of '{play_}' with {all_}")
+    for today, play_ in [("20270213", "play=yes\n"), ("20270214", "play=retired\n"), ("", "play=yes\n")]:
+        must(shell("day", before=f"date() {{ echo {today}; }}")[1] == play_, f"the plan on day '{today}'")
+    yml = pathlib.Path(__file__).with_suffix(".yml").read_text(encoding="utf-8")
+    must(re.search(r"\n  nightly:\n(?:    .*\n)*?    if: always\(\)\n", yml), "the last job must also run after a red plan")
+    must(yml.index("id: day") < yml.index("actions/checkout"), "after the judging the plan must stop before the checkout")
     print("nightly: selftest ok, a bad day is found, named and played again")
 
 
