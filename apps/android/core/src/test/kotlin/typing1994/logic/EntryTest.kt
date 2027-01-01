@@ -89,7 +89,7 @@ class EntryTest {
         assertFalse(checksOf(r.copy(fields = r.fields.map { it.copy(shown = "x") })).screenRight)
         assertFalse(checksOf(r.copy(fields = emptyList())).screenRight)
         checksOf(r.copy(rowsAfter = null)).let { assertNull(it.added); assertFalse(it.rowsRight) }
-        checksOf(r.copy(fields = r.fields.map { it.copy(shown = null, notSeenOnScreen = true) })).let { assertEquals("and the number that the program picked", 3, it.hidden); assertEquals(0, it.shownOf) }
+        checksOf(r.copy(fields = r.fields.map { it.copy(shown = null, notSeenOnScreen = true) })).let { assertEquals("and the number that the program picked", r.fields.size, it.hidden); assertEquals(0, it.shownOf) }
     }
 
     @Test fun `every old letter has a picture and an unproven table never guesses`() {

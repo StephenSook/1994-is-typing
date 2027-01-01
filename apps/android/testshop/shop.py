@@ -63,10 +63,10 @@ class Shop:
 
     def answer(self, j):
         """Every function gives a job back with its shop."""
-        return {**self.view(j), "shopId": self.id}
+        return {**self.view(j), "shopId": self.id, "rightsVersion": 1}
 
     def snapshot(self):
-        return dict(t="snapshot", headRev=self.head, eventNo=self.seq, power=self.power, paused=False, jobs=[self.view(j) for j in self.jobs.values()])
+        return dict(t="snapshot", headRev=self.head, eventNo=self.seq, rightsVersion=1, power=self.power, paused=False, jobs=[self.view(j) for j in self.jobs.values()])
 
     def state(self, j, state, **more):
         for k in ("queuePosition", "reason", "receipt"): j.pop(k, None)
@@ -134,7 +134,7 @@ async def work(shop, j):
     await asyncio.sleep(c["speed"] * 10)
     before = len(shop.rows) + 22
     shop.head += 1
-    receipt = dict(jobId=j["id"], place="cloud", kind=j["kind"], rev=shop.head, device="yard", file=FORM["file"], ms=7420, hidden=False, fields=[])
+    receipt = dict(jobId=j["id"], place="cloud", kind=j["kind"], rev=shop.head, device="yard", file=FORM["file"], ms=7420, hidden=[], fields=[])
     if j["kind"] == "undo":
         gone = shop.jobs[j["targetJobId"]]
         shop.rows.pop(gone.get("row"), None)
@@ -197,7 +197,7 @@ def rpc(name, a):
         j = s.jobs[a["target_job_id"]]
         values = j["values"]
         p = dict(previewId=str(uuid.uuid4()), targetJobId=j["id"], expectedHead=s.head, laterJobs=0, endsAt=now_iso(300), gone=[dict(
-            file="CVBCLIEN.DBF", rowNumber=int(j["row"]), key=j["row"], before=None, after=values, beforeBytes=None, afterBytes={k: v.encode("cp860", "replace").hex() for k, v in values.items()})])
+            file="CVBCLIEN.DBF", rowNumber=int(j["row"]), key=j["row"], before=values, after=None, beforeBytes=None, afterBytes=None)])
         s.previews[p["previewId"]] = j["id"]
         return 200, p
     if name == "request_undo": return 200, take(s, {"id": a["request_id"], "kind": "undo", "targetJobId": s.previews[a["preview_id"]]})

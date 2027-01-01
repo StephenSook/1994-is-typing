@@ -102,18 +102,18 @@ class ModelShop(val shop: GuestShop, val own: Boolean, private val lists: Int = 
                     End.Extra -> listOf(ReceiptField("obs1", "X", "X", "X"))
                     else -> emptyList()
                 }
-                val proof = receipt(id, lines, row?.key ?: "${nextKey - 1}", hidden = wanted in setOf(End.WrongFound, End.WrongAsked, End.Missing))
+                val proof = receipt(id, lines, row?.key ?: "${nextKey - 1}")
                 set(id, JobState.Saved, if (wanted == End.OtherJob) proof.copy(jobId = java.util.UUID.nameUUIDFromBytes("another $id".encodeToByteArray()).toString()) else proof)
             }
         }
         return listOf(one.job)
     }
     companion object { const val FILE = "CVBCLIEN.DBF" }
-    private fun receipt(id: String, lines: List<ReceiptField>, key: String?, hidden: Boolean = false): ReceiptView {
+    private fun receipt(id: String, lines: List<ReceiptField>, key: String?): ReceiptView {
         val kind = work.getValue(id).job.kind
         // The program picks the number of a new customer, and the database fills in the group.
         val filled = if (kind == JobKind.Add) listOf(ReceiptField("code", shown = key, found = key), ReceiptField("group", "N", "N", "N")) else emptyList()
-        return ReceiptView(id, Place.Cloud, kind, headRev, "yard", FILE, changedRowKey = key, rowsBefore = 22, rowsAfter = when (kind) { JobKind.Add -> 23; JobKind.Edit -> 22; else -> 21 }, ms = 1, fields = filled + lines, hidden = hidden)
+        return ReceiptView(id, Place.Cloud, kind, headRev, "yard", FILE, changedRowKey = key, rowsBefore = 22, rowsAfter = when (kind) { JobKind.Add -> 23; JobKind.Edit -> 22; else -> 21 }, ms = 1, fields = filled + lines, hidden = emptyList())
     }
     /** The book holds exactly these words now, because of this job. */
     fun holds(id: String) = work[id]?.let { it.job.state == JobState.Saved && it.right } ?: false

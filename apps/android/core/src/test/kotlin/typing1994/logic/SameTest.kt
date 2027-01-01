@@ -118,7 +118,7 @@ class SameTest {
             "the same box twice" to saved().with { copy(fields = fields + box("name", "ANN")) },
             "the key of the record, twice" to saved().with { copy(fields = fields + ReceiptField("code", shown = "7", found = "7")) },
             "a city that nobody wrote" to saved().with { copy(fields = fields.filter { it.key != "city" } + box("city", "SANTOS")) },
-            "a city that only the file has" to saved().with { copy(hidden = true, fields = fields.filter { it.key != "city" } + ReceiptField("city", found = "SANTOS")) },
+            "a city that only the file has" to saved().with { copy(fields = fields.filter { it.key != "city" } + ReceiptField("city", found = "SANTOS")) },
             "a box that this form does not have" to saved().with { copy(fields = fields + box("shoe", "42")) },
             "nothing about a city that was sent empty" to saved().with { copy(fields = fields.filter { it.key != "city" }) },
         )
@@ -150,7 +150,12 @@ class SameTest {
             settle()
             // An entry with a receipt that the contract refuses, or of another kind, is an entry that nobody can tell of, and at once. The
             // other two say nothing about it, and the shop is asked again.
-            val word = if ("kind" in why || why == "another entry") JobState.Unsure to Say.Unsure else null to Say.Refreshing
+            // An undo that nobody can read can have changed other entries, so the whole book is asked about again.
+            val word = when (why) {
+                "another entry", "another kind" -> JobState.Unsure to Say.Unsure
+                "another kind of both" -> JobState.Unsure to Say.Refreshing
+                else -> null to Say.Refreshing
+            }
             assertEquals("the form: $why", word.second, line.says())
             assertEquals("the lock screen: $why", word.first, next(LockCard(entry().id, JobState.Waiting, 0), line.news.value)?.state)
             assertNotEquals("the list: $why", JobState.Saved, line.news.value.job(entry().id)?.state)

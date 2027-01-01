@@ -72,13 +72,14 @@ class PromiseTest {
 
     // ---------- B: Saved needs a receipt of these exact words ----------
 
-    @Test fun `a receipt with hidden boxes is still held against the words of this entry`() {
-        val good = saved().with { copy(hidden = true) }
+    @Test fun `a receipt is held against the words of this entry`() {
+        val good = saved()
         assertEquals("the control", JobState.Saved, good.believed(entry()).state)
         val wrong = mapOf(
             "another person" to good.with { box("name") { ReceiptField("name", "BOB", "ANN", "BOB") } },
             "another person on the screen" to good.with { box("name") { copy(shown = "BOB") } },
             "another person in the file" to good.with { box("name") { copy(found = "BOB") } },
+            "a hidden box that the form hides from nobody" to good.with { copy(fields = fields.filter { it.key != "name" }, hidden = listOf("name")) },
             "the box is not in it" to good.with { copy(fields = fields.filter { it.key != "name" }) },
             "nothing about the file" to good.with { box("name") { copy(found = null) } },
             "a contradiction in a box that nobody sent" to good.with { box("code") { copy(found = "8") } },

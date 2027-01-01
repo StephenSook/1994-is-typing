@@ -68,7 +68,7 @@ class ContractTest {
         assertEquals(emptyList<Issue>(), problems("LiveEvent", event.with("seq", JsonPrimitive(4))))
     }
 
-    /** The same list stands in the iPhone app (RulesTests). */
+    /** The list of the iPhone app (RulesTests), and one rule more: a number is written with digits only (CONTRACT.md, "Units and starting points"). */
     @Test fun `a time is taken only when the app can read it`() {
         val shop = Recorded.value("requests/guest-shop")
         fun takes(time: String) = problems("GuestShop", shop.with("endsAt", JsonPrimitive(time))).isEmpty()
@@ -81,12 +81,12 @@ class ContractTest {
             assertTrue(time, !takes(time))
     }
 
-    /** The same list stands in the iPhone app (RulesTests). */
+    /** The list of the iPhone app (RulesTests), and one rule more: a number is written with digits only (CONTRACT.md, "Units and starting points"). */
     @Test fun `a number is taken only when every side can count to it`() {
         val typing = Recorded.value("events/box-started")
         fun takes(number: String) = problems("LiveEvent", typing.with("seq", Json.parseToJsonElement(number))).isEmpty()
-        for (number in listOf("1", "4.0", "4e2", "2147483647")) assertTrue(number, takes(number))
-        for (number in listOf("-1", "4.5", "2147483648", "9007199254740991", "9223372036854775807", "9223372036854775808", "1e30", "1e999999999")) assertTrue(number, !takes(number))
+        for (number in listOf("1", "2147483647")) assertTrue(number, takes(number))
+        for (number in listOf("-1", "4.0", "4e2", "08", "4.5", "2147483648", "9007199254740991", "9223372036854775807", "9223372036854775808", "1e30", "1e999999999")) assertTrue(number, !takes(number))
     }
 
     /** The same list runs in TypeScript, Rust and Swift. */

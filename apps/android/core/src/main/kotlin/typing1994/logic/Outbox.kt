@@ -38,7 +38,8 @@ fun cloudAnswer(data: JsonElement, id: String, shopId: String, kind: JobKind? = 
     val same = if (answer.id == id) draftId == null || answer.draftId == null || answer.draftId == draftId else draftId != null && answer.draftId == draftId
     if (!same || answer.shopId != shopId || kind != null && answer.kind != kind) throw UnclearAnswer("Wrong job answer")
     if (answer.receipt != null && answer.receipt.place != Place.Cloud) throw UnclearAnswer("Wrong receipt")
-    return answer.job
+    // The receipt did not fit into the answer, so nobody can tell what is in the file.
+    return if (answer.receiptTooLarge == true) answer.job.copy(state = JobState.Unsure) else answer.job
 }
 
 /**

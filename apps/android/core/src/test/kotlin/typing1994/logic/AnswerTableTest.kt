@@ -17,7 +17,7 @@ class AnswerTableTest {
     private fun JsonObject.text(key: String) = getValue(key).jsonPrimitive.content
 
     @Test fun `every answer says what stands in the table, and no case is lost`() {
-        assertTrue("${cases.size} cases", cases.size >= 21)
+        assertTrue("${cases.size} cases", cases.size >= 25)
         for (answer in listOf("job", "null", "unclear")) assertTrue(answer, cases.any { it.text("gives") == answer })
         for (case in cases) {
             assertTrue(case.text("name"), case.keys.minus("id") == setOf("name", "sent", "answer", "gives", "why"))

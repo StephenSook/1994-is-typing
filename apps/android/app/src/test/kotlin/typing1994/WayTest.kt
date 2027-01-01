@@ -301,20 +301,25 @@ class WayTest {
         assertNotEquals(first, parts.db.get("shop"))
     }
 
+    /** The apps of earlier tests still look for their own shop, and the system gives an address out again. So a stranger may knock here first. */
     @Test fun `an answer that never ends is cut off, and says nothing about the entry`() {
         val far = java.net.ServerSocket(0)
-        val sender = kotlin.concurrent.thread {
-            far.accept().use { s ->
-                val out = s.getOutputStream()
-                out.write("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n\r\n".toByteArray())
-                try { while (true) out.write(ByteArray(65536) { ' '.code.toByte() }) } catch (_: java.io.IOException) { }
-            }
+        val mine = java.util.UUID.randomUUID().toString()
+        val hungUp = java.util.concurrent.CountDownLatch(1)
+        fun answer(s: java.net.Socket) = s.use {
+            if (s.getInputStream().bufferedReader().readLine()?.contains(mine) != true) return@use
+            val out = s.getOutputStream()
+            out.write("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n\r\n".toByteArray())
+            try { while (true) out.write(ByteArray(65536) { ' '.code.toByte() }) } catch (_: java.io.IOException) { hungUp.countDown() }
         }
-        val net = Net(parts.scope)
-        val reply = kotlinx.coroutines.runBlocking { net.call("GET", "http://127.0.0.1:${far.localPort}/", emptyMap(), null) }
-        assertTrue(reply.body.length > typing1994.logic.LONGEST_ANSWER)
-        sender.join(5000)
-        assertFalse("it hung up", sender.isAlive)
+        kotlin.concurrent.thread(isDaemon = true) {
+            try { while (true) far.accept().let { s -> kotlin.concurrent.thread(isDaemon = true) { answer(s) } } } catch (_: java.io.IOException) { }
+        }
+        java.net.Socket("127.0.0.1", far.localPort).use {
+            val reply = kotlinx.coroutines.runBlocking { Net(parts.scope).call("GET", "http://127.0.0.1:${far.localPort}/$mine", emptyMap(), null) }
+            assertTrue(reply.body.length > typing1994.logic.LONGEST_ANSWER)
+        }
+        assertTrue("it hung up", hungUp.await(5, java.util.concurrent.TimeUnit.SECONDS))
         far.close()
     }
 

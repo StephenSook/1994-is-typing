@@ -72,7 +72,8 @@ data class Now(
     /** It was so once. Nobody can say at this moment whether it still is. */
     private data class Past(val job: JobInSnapshot, val at: Long?) : Known
 
-    private fun live(id: String): JobInSnapshot? = page?.jobs?.get(id).let { said -> answers[id]?.let { latest(said, it) } ?: said }
+    /** An answer from before the rights of this person changed says nothing any more. */
+    private fun live(id: String): JobInSnapshot? = page?.jobs?.get(id).let { said -> answers[id]?.takeIf { it.rights == 0L || it.rights >= (page?.rights ?: 0) }?.let { latest(said, it) } ?: said }
     /** The highest version of a job that this phone ever heard of, also when nothing says so any more. */
     internal fun highest(id: String): Long = maxOf(page?.omitted?.get(id) ?: 0, mine.find { it.id == id }?.last?.stateVersion ?: 0)
     private fun known(id: String): Known? {
@@ -567,6 +568,7 @@ class Line(
             fun book() = state.value.page.let { it?.headRev to (it?.power != null) }
             val before = book()
             val job = checkNotNull(api).readJob(jobId).ifStill(asked)
+            if (job.rights < (state.value.page?.rights ?: 0)) return@repeat
             if (book() == before) return answered(job)
             // It does not count as the state of now, but its version stays known, also when the next question gets lost.
             heard(job)
@@ -579,7 +581,7 @@ class Line(
         val here = checkNotNull(shop).shopId
         return api!!.findRecords(form.id, query).ifStill(asked).map { Found(it, here) }
     }
-    suspend fun previewUndo(jobId: String): UndoPreview { val asked = life; return checkNotNull(api).previewUndo(jobId, state.value.page?.headRev ?: 0).ifStill(asked) }
+    suspend fun previewUndo(jobId: String): UndoPreview { val asked = life; return checkNotNull(api).previewUndo(jobId, state.value.page?.headRev ?: 0).ifStill(asked) ?: throw UnclearAnswer("The preview is still being made") }
 
     fun note(entry: Mine, noted: String) { session.note(entry.id, noted); refresh(); live?.send(ClientMessage("need_snapshot")) }
 

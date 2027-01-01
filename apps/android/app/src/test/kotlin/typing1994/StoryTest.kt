@@ -28,9 +28,9 @@ import typing1994.contract.Vals
 import typing1994.logic.*
 
 /** A file with fewer stories than it had is not a file that we agree with. */
-private const val STORIES = 45
+private const val STORIES = 54
 private val KEYS = setOf("name", "about", "words", "send", "steps", "say", "counts", "asks", "sends", "form", "leftOut", "notWithout")
-private val STEP_KEYS = setOf("do", "hears", "seq", "headRev", "eventNo", "jobs", "job", "shop", "words", "text")
+private val STEP_KEYS = setOf("do", "hears", "seq", "headRev", "eventNo", "rightsVersion", "jobs", "job", "shop", "words", "text")
 private val STEPS = setOf("save", "send", "read", "snapshot", "event", "noise", "shop_ends", "join", "close", "open", "offline", "online", "look", "back", "take", "clear", "type", "try_again")
 /** What a story can need that not every client has. This app asks before it leaves a shop, and then the entries of that shop go. */
 private val HAS_NOT = setOf("old_shops")
@@ -109,7 +109,7 @@ class StoryTest {
             }
             "send" -> own.send(real(step.getValue("hears")))
             "read" -> if (!own.read(real(step.getValue("hears")))) println("STORY read not asked on this phone: ${story.text("name")}. The picture of the shop had told it the same.") else Unit
-            "snapshot" -> own.machine(real(step) - "do" + mapOf("t" to JsonPrimitive("snapshot"), "power" to JsonPrimitive("on"), "paused" to JsonPrimitive(false)), other = false)
+            "snapshot" -> own.machine(mapOf("rightsVersion" to JsonPrimitive(1)) + (real(step) - "do") + mapOf("t" to JsonPrimitive("snapshot"), "power" to JsonPrimitive("on"), "paused" to JsonPrimitive(false)), other = false)
             "event" -> {
                 val shop = step["shop"]?.jsonPrimitive?.content
                 if (shop != null && shop != "other") unknown("A shop", shop)

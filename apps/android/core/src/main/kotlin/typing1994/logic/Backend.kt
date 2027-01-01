@@ -12,6 +12,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -33,10 +34,18 @@ data class Addresses(val url: String, val key: String, val gate: String) {
     }
 }
 
-/** No true answer is longer. Everything longer is thrown away unread, by whoever gets it first. */
+/** No true answer is longer, in bytes of UTF-8. Everything longer is thrown away unread, by whoever gets it first. */
 const val LONGEST_ANSWER = 1 shl 20
+internal fun fits(text: String): Boolean {
+    var bytes = 0
+    for (c in text) {
+        bytes += when { c < '\u0080' -> 1; c < '\u0800' || c.isSurrogate() -> 2; else -> 3 }
+        if (bytes > LONGEST_ANSWER) return false
+    }
+    return true
+}
 /** What it said about an entry is unknown then, so this is no failure of the entry. */
-private fun readable(reply: Reply) { if (reply.body.length > LONGEST_ANSWER) throw UnclearAnswer("The answer is too long") }
+private fun readable(reply: Reply) { if (!fits(reply.body)) throw UnclearAnswer("The answer is too long") }
 
 private val DOOR_STATUS = mapOf(DoorSource.Aws to 200, DoorSource.OldPc to 200, DoorSource.Starting to 202, DoorSource.Wait to 202, DoorSource.OldApp to 426, DoorSource.Practice to 503)
 
@@ -179,8 +188,12 @@ class Backend(private val at: Addresses, private val http: Http, private val sco
 
     suspend fun requestUndo(id: String, previewId: String) = job("request_undo", id, JobKind.Undo, buildJsonObject { put("request_id", id); put("preview_id", previewId) })
 
-    suspend fun previewUndo(target: String, head: Long): UndoPreview {
-        val answer = Contract.PREVIEW.read(call("preview_undo", buildJsonObject { put("target_job_id", target); put("expected_head", head) }))
+    /** One question. Null = the shop has asked a machine for it, and there is none yet. */
+    suspend fun previewUndo(target: String, head: Long): UndoPreview? {
+        val said = call("preview_undo", buildJsonObject { put("target_job_id", target); put("expected_head", head) })
+        // Nobody has made it yet. The shop says that in two ways.
+        if (said is JsonNull || said == buildJsonObject { put("state", "pending") }) return null
+        val answer = Contract.PREVIEW.read(said)
         check(answer.expectedHead == head && answer.targetJobId == target) { "Wrong preview" }
         return answer
     }
