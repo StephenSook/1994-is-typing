@@ -1,6 +1,7 @@
 //! Tables that the map does not describe. Nobody reads their fields, but the rows can be counted and compared byte for byte.
-use crate::{Files, Reason, reason};
+use crate::{Files, Input, OtherRows, Reason, reason};
 use contract::{BookSource, JobKind};
+use sha2::{Digest, Sha256};
 
 /// The parts of a DBF file: everything around the rows, and the rows.
 struct Table<'a> {
@@ -31,9 +32,11 @@ pub fn new_day(name: &str, before: &Files, after: &Files) -> Option<[u8; 3]> {
     day(after).filter(|now| day(before).as_ref() != Some(now))
 }
 
-/// A typed entry may put a line into another table of the program, and the undo of it may take one out. Every other line
-/// stays as it is. What stands in the new line is not checked, because nobody knows what it means.
-pub fn check(kind: JobKind, parent: &BookSource, new: &BookSource) -> Result<(), Reason> {
+/// What one job may do to a table that the map does not describe. A new customer can bring one line, and the undo of it takes
+/// this line out again. An edit brings none: no real save shows one that does. Every other line stays as it is. What stands
+/// in the new line is not checked, because nobody knows what it means. `published` is the book as the undone add left it.
+pub fn check(i: &Input, parent: &BookSource, new: &BookSource, published: Option<&Files>) -> Result<OtherRows, Reason> {
+    let mut brought = OtherRows::new();
     for (name, was) in &parent.files {
         let Some(now) = new.files.get(name) else { continue };
         if was == now || parent.tables.iter().any(|t| t.file == *name) {
@@ -44,16 +47,46 @@ pub fn check(kind: JobKind, parent: &BookSource, new: &BookSource) -> Result<(),
             (Some(a), Some(b)) => (a, b),
             // A table by its name or by its bytes, and now one of the two cannot be taken apart.
             (None, None) if !name.to_ascii_uppercase().ends_with(".DBF") => continue,
+            (Some(_), None) if now.len() < was.len() => return Err(reason("side", name, "a file is cut off")),
             _ => return bad("nobody can see which rows of this table changed"),
         };
         if (&a.head[..1], &a.head[8..], a.end) != (&b.head[..1], &b.head[8..], b.end) {
             return bad("the head or the end of another table changed");
         }
-        let (mut old, mut left) = (a.rows, b.rows);
-        let same = if kind == JobKind::Undo { left.all(|row| old.any(|r| r == row)) } else { old.all(|row| left.next() == Some(row)) };
-        if !same {
-            return bad("an old row of another table changed");
+        let (old, left): (Vec<_>, Vec<_>) = (a.rows.collect(), b.rows.collect());
+        let most = usize::from(i.job.kind() == JobKind::Add);
+        if left.len() > old.len() + most {
+            return bad("another table has more new rows than this entry can bring");
+        }
+        if left.len() >= old.len() {
+            if left[..old.len()] != old[..] {
+                return bad("an old row of another table changed");
+            }
+            brought.extend(left.get(old.len()).map(|row| (name.clone(), row_sha(row))));
+            continue;
+        }
+        if i.job.kind() != JobKind::Undo || left.len() + 1 < old.len() {
+            return bad("rows of another table are missing");
+        }
+        if !own_line(i, name, &old, &left, published) {
+            return bad("the row that is missing from another table is not the one of the add");
         }
     }
-    Ok(())
+    Ok(brought)
+}
+
+fn row_sha(row: &[u8]) -> String {
+    text::raw_hex(&Sha256::digest(row))
+}
+
+/// One line is gone. It is the one that the checker saw when it accepted the add, and it stands where the add wrote it.
+/// That the add changed this file is no proof: it may have written only the day into the head.
+fn own_line(i: &Input, name: &str, old: &[&[u8]], left: &[&[u8]], published: Option<&Files>) -> bool {
+    let Some(kept) = i.undoes.as_ref().and_then(|u| u.other_rows.get(name)) else { return false };
+    let Some(then) = published.and_then(|files| files.get(name)).and_then(|data| table(data)) else { return false };
+    let then: Vec<_> = then.rows.collect();
+    let Some((own, earlier)) = then.split_last() else { return false };
+    let gone = |at: usize| old[at] == *own && old[..at] == left[..at] && old[at + 1..] == left[at..];
+    // Lines only come at the end, so it stands where the add wrote it, or higher when an earlier add was undone since.
+    row_sha(own) == *kept && if old.starts_with(&then) { gone(earlier.len()) } else { (0..old.len().min(earlier.len())).any(gone) }
 }

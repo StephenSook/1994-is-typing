@@ -34,38 +34,63 @@ fn with_a_line(data: &mut Vec<u8>, line: &[u8]) {
     data[1..4].copy_from_slice(&[DAY[2..4].parse().expect("year"), 12, 31]);
 }
 
+/// Every real save of Marjan writes one line with the number of the new diskette.
 #[test]
 fn a_new_line_is_right_and_an_old_one_stays() {
     let mut tried = 0;
-    for id in ["marjan-1", "marjan-5"] {
-        let (input, before, after) = replay(id);
-        assert_eq!(answer(&input, &before, &after), Ok(()), "{id}: the real save");
+    for id in ["marjan-1", "marjan-2", "marjan-3", "marjan-4", "marjan-5"] {
+        let (input, before, good) = replay(id);
+        assert_eq!(answer(&input, &before, &good), Ok(()), "{id}: the real save");
         let (head, width, rows) = shape(&before.files[DISKS]);
-        let mut good = after.clone();
-        let line = before.files[DISKS][head..head + width].to_vec();
-        with_a_line(good.files.get_mut(DISKS).expect("disks"), &line);
-        assert_eq!(answer(&input, &before, &good), Ok(()), "{id}: a new diskette");
+        assert_eq!(shape(&good.files[DISKS]).2, rows + 1, "{id}");
         for row in 0..rows {
             for at in [0, 1, width - 1] {
-                for book in [&after, &good] {
-                    let mut bad = book.clone();
-                    bad.files.get_mut(DISKS).expect("disks")[head + row * width + at] ^= 1;
-                    assert_eq!(answer(&input, &before, &bad), Err("rows"), "{id}: row {row}, byte {at}");
-                    tried += 1;
-                }
+                let mut bad = good.clone();
+                bad.files.get_mut(DISKS).expect("disks")[head + row * width + at] ^= 1;
+                assert_eq!(answer(&input, &before, &bad), Err("rows"), "{id}: row {row}, byte {at}");
+                tried += 1;
             }
         }
-        // An old line is gone and a new one came, so the number is right.
-        let mut swapped = good.clone();
-        let data = swapped.files.get_mut(DISKS).expect("disks");
-        data.drain(head..head + width);
-        data[4..8].copy_from_slice(&(rows as u32).to_le_bytes());
-        // The other lines of these books are not all alike, or nobody could see it.
-        if data[head..head + width * rows] != before.files[DISKS][head..head + width * rows] {
-            assert_eq!(answer(&input, &before, &swapped), Err("rows"), "{id}: an old line is gone");
+        // An old line is gone and the new one came, so the number is as before. Then both new ones are gone too.
+        for lost in [1, 2, rows] {
+            let mut less = good.clone();
+            let data = less.files.get_mut(DISKS).expect("disks");
+            data.drain(head..head + lost * width);
+            data[4..8].copy_from_slice(&((rows + 1 - lost) as u32).to_le_bytes());
+            assert_eq!(answer(&input, &before, &less), Err("rows"), "{id}: {lost} old lines are gone");
         }
     }
-    assert!(tried > 20, "{tried}");
+    assert!(tried > 300, "{tried}");
+}
+
+/// One entry is one line at the most.
+#[test]
+fn an_add_that_brings_two_lines_is_refused() {
+    for id in ["marjan-1", "marjan-5"] {
+        let (input, before, mut book) = replay(id);
+        let (head, width, _) = shape(&before.files[DISKS]);
+        let line = before.files[DISKS][head..head + width].to_vec();
+        for more in 2..4 {
+            with_a_line(book.files.get_mut(DISKS).expect("disks"), &line);
+            assert_eq!(answer(&input, &before, &book), Err("rows"), "{id}: {more} new lines");
+        }
+    }
+}
+
+/// No real save shows an edit that writes a line here. S.C.C.V. gets the table of Marjan beside its own.
+#[test]
+fn an_edit_brings_no_line() {
+    let (mut input, mut before, mut after) = saves::edited();
+    let disks = replay("marjan-1").1.files[DISKS].clone();
+    for book in [&mut before, &mut after] {
+        book.files.insert(DISKS.into(), disks.clone());
+    }
+    let rule = json!({ "file": DISKS, "kind": "counter", "note": "sample" });
+    input.map.side_changes.push(serde_json::from_value(rule).expect("rule"));
+    assert_eq!(answer(&input, &before, &after), Ok(()));
+    let (head, width, _) = shape(&disks);
+    with_a_line(after.files.get_mut(DISKS).expect("disks"), &disks[head..head + width]);
+    assert_eq!(answer(&input, &before, &after), Err("rows"));
 }
 
 #[test]

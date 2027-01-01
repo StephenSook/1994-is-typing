@@ -99,7 +99,9 @@ fn every_real_add_can_be_undone() {
     for id in REAL {
         let (add, parent, after) = replay(id);
         let Proof::Add { typed, .. } = &add.draft.proof else { panic!("an add") };
-        assert_eq!(undo(&add, &after, &after, &parent, 0, as_it_is), Ok(typed.file_row_key.clone()), "{id}");
+        let kept = other_rows(&add, &parent, &after);
+        let say = |i: &mut Value| i["undoes"]["otherRows"] = kept.clone();
+        assert_eq!(undo(&add, &after, &after, &parent, 0, say), Ok(typed.file_row_key.clone()), "{id}");
         assert_eq!(undo(&add, &after, &after, &after, 0, as_it_is), Err("rows"), "{id}: nothing was undone");
     }
 }
@@ -293,4 +295,97 @@ fn an_undo_needs_a_rule_of_the_right_kind_for_a_file() {
         }
     }
     assert!(wrong.is_empty(), "{wrong:?}");
+}
+
+const DISKS: &str = "DISKNRS.DBF";
+
+/// Take these lines out of the list of diskettes, which the map does not describe.
+fn lose(book: &mut BookSource, lines: &[usize]) {
+    let data = file(book, DISKS);
+    let two = |at: usize| usize::from(u16::from_le_bytes([data[at], data[at + 1]]));
+    let (head, width) = (two(8), two(10));
+    data[4] -= lines.len() as u8;
+    for line in lines.iter().rev() {
+        data.drain(head + line * width..head + (line + 1) * width);
+    }
+}
+
+/// What the checker said about the add, as the database keeps it: the line that it wrote into another table.
+fn other_rows(add: &Input, before: &BookSource, after: &BookSource) -> Value {
+    let answer = check(add, before, after, None).expect("the real add");
+    serde_json::to_value(answer).expect("answer")["otherRows"].clone()
+}
+
+/// The add of Marjan wrote one line there, the last one. Its undo takes out this line, or nothing.
+#[test]
+fn an_undo_takes_only_its_own_line_out_of_another_table() {
+    let (add, before, after) = replay("marjan-1");
+    let old = usize::from(before.files[DISKS][4]);
+    assert_eq!(usize::from(after.files[DISKS][4]), old + 1);
+    let kept = other_rows(&add, &before, &after);
+    let without = |lines: &[usize], kept: Option<&Value>| {
+        let mut book = before.clone();
+        book.files.insert(DISKS.into(), after.files[DISKS].clone());
+        lose(&mut book, lines);
+        let say = |i: &mut Value| i["undoes"]["otherRows"] = kept.cloned().unwrap_or(json!({}));
+        undo(&add, &after, &after, &book, 0, say).map(drop)
+    };
+    assert_eq!(without(&[old], Some(&kept)), Ok(()), "its own line");
+    for (what, lines) in [
+        ("two lines", vec![old - 1, old]),
+        ("its own and the first line", vec![0, old]),
+        ("every line", (0..=old).collect()),
+        ("the first line", vec![0]),
+        ("the line before its own", vec![old - 1]),
+    ] {
+        assert_eq!(without(&lines, Some(&kept)), Err("rows"), "{what}");
+    }
+    // That the add changed the file proves nothing about its rows.
+    let other_line = json!({ DISKS: "0".repeat(64) });
+    for (what, kept) in [("no line is kept", None), ("another line", Some(&other_line))] {
+        assert!(add.draft.other_files_changed.contains(&DISKS.to_owned()));
+        assert_eq!(without(&[old], kept), Err("rows"), "{what}");
+    }
+}
+
+/// The program wrote only the day into the head of its list. The last line there is an old one, and it stays.
+#[test]
+fn an_add_that_only_wrote_the_day_gives_its_undo_no_line() {
+    let (mut add, mut before, mut after) = replay("marjan-1");
+    after.files.insert(DISKS.into(), before.files[DISKS].clone());
+    assert_eq!(after.files[DISKS][1..4], [26, 12, 31]);
+    file(&mut before, DISKS)[3] = 30; // the day before
+    let old = usize::from(before.files[DISKS][4]);
+    add.parent_sha = book_sha(&before.files);
+    add.draft.sha = book_sha(&after.files);
+    assert!(add.draft.other_files_changed.contains(&DISKS.to_owned()));
+    let kept = other_rows(&add, &before, &after);
+    assert_eq!(kept, json!({}));
+    let mut lost = before.clone();
+    lost.files.insert(DISKS.into(), after.files[DISKS].clone());
+    assert_eq!(undo(&add, &after, &after, &lost, 0, |i| i["undoes"]["otherRows"] = kept.clone()).map(drop), Ok(()), "nothing is lost");
+    lose(&mut lost, &[old - 1]);
+    assert_eq!(undo(&add, &after, &after, &lost, 0, as_it_is).map(drop), Err("rows"), "nothing is kept");
+    assert_eq!(undo(&add, &after, &after, &lost, 0, |i| i["undoes"]["otherRows"] = kept.clone()).map(drop), Err("rows"));
+}
+
+/// Another add came after it and wrote a line too.
+#[test]
+fn an_undo_leaves_the_line_of_a_later_add() {
+    let (add, mut before, mut after) = replay("marjan-1");
+    let old = usize::from(before.files[DISKS][4]);
+    let kept = other_rows(&add, &before, &after);
+    let published = after.clone();
+    for book in [&mut before, &mut after] {
+        let data = file(book, DISKS);
+        let end = data.len() - 1;
+        data.splice(end..end, *b" S0200 1");
+        data[4] += 1;
+    }
+    let say = |i: &mut Value| i["undoes"]["otherRows"] = kept.clone();
+    assert_eq!(undo(&add, &published, &after, &before, 1, say).map(drop), Ok(()));
+    let mut wrong = before.clone();
+    wrong.files.insert(DISKS.into(), after.files[DISKS].clone());
+    lose(&mut wrong, &[old + 1]);
+    assert_eq!(undo(&add, &published, &after, &wrong, 1, say).map(drop), Err("rows"));
 }

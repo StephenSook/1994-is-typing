@@ -19,6 +19,8 @@ use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
 
 pub type Files = BTreeMap<String, Vec<u8>>;
+/// A file name and the SHA-256 of the bytes of one row in it.
+pub type OtherRows = BTreeMap<String, String>;
 
 /// Only draft comes from the runner. Version history and field visibility
 /// cannot be recovered from DOS bytes. Load them from the same parent revision.
@@ -56,6 +58,9 @@ pub struct Answer {
     pub row_changes: rows::Changes,
     /// The same rows by the fields of the form. For the server only, because hidden fields are in here too.
     pub records: Records,
+    /// The row that this entry wrote into each table that the map does not describe. Keep it: an undo needs it as
+    /// `undoes.otherRows`, and it is the only proof that such a row belongs to this entry.
+    pub other_rows: OtherRows,
     pub receipt: ReceiptDraft,
 }
 
@@ -153,6 +158,11 @@ fn verify(i: &Input, parent: &BookSource, new: &BookSource, target: Option<&File
     } else {
         rows::changes(&before, &after, map, bulk)?
     };
+    // At the desk a person may change any table of the program, and a book from outside is a new book.
+    let other_rows = match job.kind() {
+        JobKind::Add | JobKind::Edit | JobKind::Undo => unread::check(i, parent, new, target)?,
+        _ => OtherRows::new(),
+    };
     // The receipt says that every other row stayed the same. So a date or a counter that the program moves
     // by itself is only allowed in the row of this entry, or in a table of its own.
     if !bulk {
@@ -193,10 +203,6 @@ fn verify(i: &Input, parent: &BookSource, new: &BookSource, target: Option<&File
         }
         own::counters(i, &diff, &row_changes.changed)?;
     }
-    // At the desk a person may change any table of the program, and a book from outside is a new book.
-    if matches!(job.kind(), JobKind::Add | JobKind::Edit | JobKind::Undo) {
-        unread::check(job.kind(), parent, new)?;
-    }
     let names: BTreeSet<_> = parent.files.keys().chain(new.files.keys()).collect();
     let other_files_changed = names.into_iter().filter(|s| **s != map.file && parent.files.get(*s) != new.files.get(*s)).cloned().collect();
     let receipt = ReceiptDraft {
@@ -223,6 +229,7 @@ fn verify(i: &Input, parent: &BookSource, new: &BookSource, target: Option<&File
         diff,
         records: records::of_changes(map, &row_changes),
         row_changes,
+        other_rows,
         receipt,
     })
 }

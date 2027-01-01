@@ -1,7 +1,7 @@
 //! Take one record out again. The new book is the head without the row that one earlier job added, and nothing else differs.
 //!
 //! The book is made again on a side copy, so later rows may stand in other places. Their bytes and their order are the same.
-use crate::{Files, Input, Reason, book_sha, reason, rows};
+use crate::{Files, Input, OtherRows, Reason, book_sha, reason, rows};
 use contract::{BookSource, Checked, Diff, Folder, Job, Proof, ReceiptDraft, Row, RowChange};
 use serde::{Deserialize, Serialize};
 
@@ -13,6 +13,9 @@ pub struct Undoes {
     pub receipt: ReceiptDraft,
     /// The version that the record got from that add. `Input::row_version` is the one it has now.
     pub row_version: u32,
+    /// `Answer::other_rows` of that add, as the database kept it. Without it the undo takes no row out of another table.
+    #[serde(default, skip_serializing_if = "OtherRows::is_empty")]
+    pub other_rows: OtherRows,
 }
 
 /// The row as it is in the head, after we know that it is the one that the add made and that nobody touched it since.
