@@ -46,7 +46,10 @@ export function initial(shopId: string): Page {
   };
 }
 
+/** The boxes of a receipt by their keys. In which order they came says nothing. */
+const inOrder = (r: JobInSnapshot['receipt']) => r && { ...r, fields: [...r.fields].sort((a, b) => (a.key < b.key ? -1 : 1)), hidden: [...r.hidden].sort() };
+const contentOf = ({ state, reason, receipt }: JobInSnapshot) => JSON.stringify([state, reason, inOrder(receipt)]);
 /** One version of an entry has one content: its state, its reason and its receipt. Only the place of a waiting entry moves without a new version. */
-export const sameContent = (a: JobInSnapshot, b: JobInSnapshot) => JSON.stringify([a.state, a.reason, a.receipt]) === JSON.stringify([b.state, b.reason, b.receipt]);
+export const sameContent = (a: JobInSnapshot, b: JobInSnapshot) => contentOf(a) === contentOf(b);
 /** What is left of an entry when two words about one version speak against each other. */
 export const neither = ({ id, kind, stateVersion }: JobInSnapshot): JobInSnapshot => ({ id, kind, state: 'unsure', stateVersion });
