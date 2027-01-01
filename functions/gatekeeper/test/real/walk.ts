@@ -9,7 +9,7 @@ import type { Machines } from '@1994/lambda/machines';
 import { guarded } from '@1994/lambda/web';
 import type { Rust } from '../../../checker/src/judge.ts';
 import { work as check } from '../../../checker/src/work.ts';
-import { savedCustomer } from '../../../checker/test/saved.ts';
+import { machineDays, savedCustomer } from '../../../checker/test/saved.ts';
 import { work, type Tools } from '../../src/work.ts';
 
 /** The real tables behind a stand-in for the Data API. */
@@ -50,8 +50,11 @@ export function cloud(db: Database, rust: Rust) {
   };
 }
 
+/** What a phone sends: without the group, which the form fixes. */
+const asSent = (all: Record<string, string>) => { const { group: _, ...rest } = all; return rest; };
+
 /** One customer, from the phone of a guest into the head of the shop. Only the old program is missing: its book was saved earlier. */
-export async function walk(db: Database, rust: Rust, values = (all: Record<string, string>) => { const { code: _, ...rest } = all; return rest; }) {
+export async function walk(db: Database, rust: Rust) {
   const save = savedCustomer();
   const c = cloud(db, rust);
   c.store.set(db.object, pack(save.before));
@@ -59,15 +62,15 @@ export async function walk(db: Database, rust: Rust, values = (all: Record<strin
   const guest = (await c.visitor('open_guest_shop', {})) as { shopId: string; guestCredential: string };
   const who = { shopId: guest.shopId, guestCredential: guest.guestCredential };
   if (save.held.request.kind !== 'add') throw Error('an add');
-  const request = { ...save.held.request, shopId: guest.shopId, values: values(save.held.request.values) };
+  const request = { ...save.held.request, shopId: guest.shopId, values: asSent(save.held.request.values) };
   const id = request.id;
   const sent = await c.visitor('add_job', { job: request, guest_credential: guest.guestCredential });
 
   const door = { contract: CONTRACT_VERSION, ...who };
   const doors = await Promise.all([c.gate('/door', door), c.gate('/door', door), c.gate('/wake', { ...who, jobId: id })]);
   const me = c.started[0] as { shopId: string; fence: number; secret: string; reservationId: string };
-  const ours = { shop_id: me.shopId, fence: me.fence, secret: me.secret };
-  const claims = { shopId: me.shopId, fence: me.fence, secret: me.secret };
+  const ours = { shop_id: me.shopId, fence: me.fence, secret: me.secret, runner: 1 };
+  const claims = { shopId: me.shopId, fence: me.fence, secret: me.secret, runner: 1 };
 
   // The machine, with nothing but what it got at its start.
   const head = (await c.visitor('read_head', ours)) as Record<string, unknown>;
@@ -79,10 +82,10 @@ export async function walk(db: Database, rust: Rust, values = (all: Record<strin
   const turn = { ...ours, job_id: job.jobId, attempt: job.attempt };
   await c.visitor('start_checking', turn);
   const draft = { ...save.draft, jobId: id };
-  const early = await c.checker({ ...claims, jobId: id, attempt: job.attempt, draft, evidence: null });
+  const early = await c.checker({ ...claims, jobId: id, attempt: job.attempt, draft, evidence: null, machineDays });
   const place = await c.gate('/copy', { ...claims, write: draft.sha });
   c.store.set(place.body.url, pack(save.after));
-  const checked = await c.checker({ ...claims, jobId: id, attempt: job.attempt, draft, evidence: null });
+  const checked = await c.checker({ ...claims, jobId: id, attempt: job.attempt, draft, evidence: null, machineDays });
   const publish = () => c.visitor('publish', { ...turn, parent_rev: job.parentRev, sha: draft.sha, receipt_draft: checked.body.receipt ?? draft });
   const read = () => c.visitor('read_job', { job_id: id, guest_credential: guest.guestCredential }) as Promise<Record<string, unknown>>;
   const find = (query: string) => c.visitor('find_records', { shop_id: guest.shopId, form_id: request.formId, query, guest_credential: guest.guestCredential });
