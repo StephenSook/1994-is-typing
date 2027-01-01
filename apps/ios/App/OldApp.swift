@@ -31,7 +31,12 @@ import SwiftUI
 @MainActor final class Cover {
   private var windows: [UIWindow] = []
   func show(_ now: Bool) {
-    guard now else { return windows = [] }
+    // Drawn at once, and not at the end of this turn: what the app does next, with the disk for example, can take long.
+    defer { CATransaction.flush() }
+    guard now else {
+      for window in windows { window.isHidden = true }
+      return windows = []
+    }
     guard windows.isEmpty else { return }
     windows = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.map { scene in
       let window = UIWindow(windowScene: scene)
@@ -39,6 +44,7 @@ import SwiftUI
       window.rootViewController = UIHostingController(rootView: PixelText(Words.brand, Paint.text, size: 8).frame(maxWidth: .infinity, maxHeight: .infinity).background(Paint.sheet).ignoresSafeArea()
         .accessibilityElement().accessibilityIdentifier("cover"))
       window.isHidden = false
+      window.layoutIfNeeded()
       return window
     }
   }

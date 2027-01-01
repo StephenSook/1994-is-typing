@@ -167,6 +167,50 @@ final class MainPath: ShopCase {
     shot("last-apps")
   }
 
+  /// The disk and the server take ten seconds when the person comes back. The cover waits for neither.
+  /// Only pictures of the screen are looked at, because an app that is busy gives no answer about itself.
+  func test_the_cover_is_gone_before_the_app_does_anything_else() {
+    launch(language: "en", more: ["TEST_SLOW_DISK": "10"])
+    app.buttons["Open your own shop"].tap()
+    see("settings").tap()
+    XCTAssertTrue(app.buttons["Close"].firstMatch.comes(4))
+    Thread.sleep(forTimeInterval: 1)
+    let page = look(), system = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+    XCTAssertTrue(same(look(), page), "the control")
+    server.late = 10
+    let over = system.descendants(matching: .any)["lockscreen-date-view"].firstMatch
+    func drag(_ from: Double, _ to: Double) {
+      system.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: from)).press(forDuration: 0.1, thenDragTo: system.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: to)))
+    }
+    for _ in 0..<3 where !over.exists { drag(0, 0.9); _ = over.comes(4) }
+    XCTAssertTrue(over.exists, "iOS did not open its page")
+    XCTAssertFalse(same(look(), page), "the control")
+    var began = Date(), now = page
+    // A pull can get lost. Then the page of iOS is still there, and the time begins again.
+    for _ in 0..<3 {
+      drag(0.99, 0.1)
+      began = Date()
+      repeat { now = look() } while !same(now, page) && Date().timeIntervalSince(began) < 20
+      if same(now, page) || !over.exists { break }
+    }
+    let seconds = Date().timeIntervalSince(began)
+    print("the cover was gone after \(seconds) s")
+    shot("came-back")
+    XCTAssertTrue(same(now, page), "the page did not come back")
+    XCTAssertLessThan(seconds, 5, "the cover waited for the disk")
+  }
+  /// The screen without the clock of iOS, in small grey points.
+  private func look() -> [UInt8] {
+    let picture = XCUIScreen.main.screenshot().image.cgImage!, (wide, high) = (60, 130)
+    var points = [UInt8](repeating: 0, count: wide * high)
+    points.withUnsafeMutableBytes { room in
+      let paper = CGContext(data: room.baseAddress, width: wide, height: high, bitsPerComponent: 8, bytesPerRow: wide, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue)!
+      paper.draw(picture, in: CGRect(x: 0, y: 0, width: wide, height: high))
+    }
+    return Array(points.dropFirst(wide * 12))
+  }
+  private func same(_ a: [UInt8], _ b: [UInt8]) -> Bool { zip(a, b).filter { abs(Int($0) - Int($1)) > 12 }.count * 100 < a.count }
+
   func test_without_an_address_it_says_so_and_keeps_the_entry() {
     launch(server: false, language: "en")
     XCTAssertTrue(app.staticTexts["The old computer is not connected yet."].comes(8))

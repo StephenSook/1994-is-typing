@@ -10,7 +10,7 @@ import UIKit
   private let watch = NWPathMonitor()
   private var beginning: Task<Void, Never>?, round: Task<Void, Never>?
   private var active = false
-  private let offline: Bool
+  private let offline: Bool, disk: () -> Void
   /// See lowBattery.
   let battery: () -> Int?
   /// Only what kind of thing went wrong. Never a name, a key or a word of an entry.
@@ -19,7 +19,7 @@ import UIKit
   /// Throws when what the phone kept cannot be read yet. See Opening.
   fileprivate init(_ settings: Settings, sender: Sender?, inFront: Bool) throws {
     self.sender = sender
-    (offline, battery) = (settings.offline, settings.battery)
+    (offline, battery, disk) = (settings.offline, settings.battery, settings.disk)
     let folder = URL.applicationSupportDirectory.appending(path: "shop", directoryHint: .isDirectory)
     let keeper = Keychain()
     if settings.fresh { try? FileManager.default.removeItem(at: folder) }
@@ -74,6 +74,7 @@ import UIKit
 
   func here() async {
     active = true
+    disk()
     await begin()
     await sender?.stop()
     await station.sendAgain()
@@ -150,6 +151,8 @@ import UIKit
   var addresses: Addresses?, site: Site?, fresh = false
   /// Only a test sets this: a phone without a signal.
   var offline = false
+  /// Only a test sets this: a disk that answers late when the person comes back to the app, and holds up everything after it.
+  var disk: () -> Void = {}
   var battery: () -> Int? = { lowBattery(UIDevice.current.batteryLevel, unplugged: UIDevice.current.batteryState == .unplugged) }
   var connect: (Door) -> any LiveSocket = { WebSocket($0) }
 
@@ -165,6 +168,10 @@ import UIKit
     }
     settings.fresh = test["TEST_FRESH"] != nil
     settings.offline = test["TEST_OFFLINE"] != nil
+    if let seconds = test["TEST_SLOW_DISK"].flatMap(TimeInterval.init) {
+      var began = false
+      settings.disk = { if began { Thread.sleep(forTimeInterval: seconds) } else { began = true } }
+    }
     // A simulator has no battery.
     if let level = test["TEST_BATTERY"].flatMap(Float.init) { settings.battery = { lowBattery(level / 100, unplugged: true) } }
     if let site = test["TEST_SITE"] { settings.site = Site(site) }

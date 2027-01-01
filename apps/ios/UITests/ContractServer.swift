@@ -13,7 +13,7 @@ final class ContractServer: @unchecked Sendable {
   private var _jobs: [Object] = [], _calls: [(path: String, body: Object)] = [], _lost: [(path: String, body: Object)] = [], _extra: Object?, _hides = false
   private var _door = "aws", _down = false, _records: [Object] = []
   /// The preview of an undo: it was asked for, a machine made it, no machine makes it, or the shop says this word.
-  private var _asked = false, _made = false, _slow = false, _undo: String?
+  private var _asked = false, _made = false, _slow = false, _undo: String?, _late: TimeInterval = 0
   private var cells = [UInt8](repeating: 32, count: 2000), colours = [UInt8](repeating: 0x07, count: 2000), cursor = [9, 22]
   private(set) var port: UInt16 = 0
   var url: String { "http://127.0.0.1:\(port)" }
@@ -42,6 +42,8 @@ final class ContractServer: @unchecked Sendable {
   var door: String { get { queue.sync { _door } } set { queue.sync { _door = newValue } } }
   /// Answers nothing, as when there is no way to the server.
   var down: Bool { get { queue.sync { _down } } set { queue.sync { _down = newValue; if newValue { for one in live.values { one.cancel() }; live = [:] } } } }
+  /// Every answer of the database and the door comes so many seconds late.
+  var late: TimeInterval { get { queue.sync { _late } } set { queue.sync { _late = newValue } } }
   var calls: [(path: String, body: Object)] { queue.sync { _calls } }
   /// What came while the server was down. Nobody answered it.
   var lost: [(path: String, body: Object)] { queue.sync { _lost } }
@@ -214,7 +216,9 @@ final class ContractServer: @unchecked Sendable {
       self._calls.append((path, said))
       let (status, answer) = self.answer(path, said)
       let out = (try? JSONSerialization.data(withJSONObject: answer, options: .fragmentsAllowed)) ?? Data()
-      connection.send(content: Data("HTTP/1.1 \(status) X\r\nContent-Type: application/json\r\nContent-Length: \(out.count)\r\nConnection: close\r\n\r\n".utf8) + out, completion: .contentProcessed { _ in connection.cancel() })
+      self.queue.asyncAfter(deadline: .now() + self._late) {
+        connection.send(content: Data("HTTP/1.1 \(status) X\r\nContent-Type: application/json\r\nContent-Length: \(out.count)\r\nConnection: close\r\n\r\n".utf8) + out, completion: .contentProcessed { _ in connection.cancel() })
+      }
     }
   }
   private func answer(_ path: String, _ said: Object) -> (Int, Any) {
