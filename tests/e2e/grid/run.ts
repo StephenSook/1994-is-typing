@@ -3,7 +3,7 @@ import { appendFileSync, mkdirSync } from 'node:fs';
 import { chromium, type Page } from '@playwright/test';
 import { JobState, LiveEvent, WakeAnswer } from '@1994/contract';
 import { door, doors, cuts, power } from './gate.ts';
-import { audit, listen, openProof } from './audit.ts';
+import { audit, listen, openProof, requestedError } from './audit.ts';
 
 export const languages = 'en pt-BR es fr de it nl pl cs hu tr el ru uk bg sr he ar fa hi'.split(' ');
 const widths = [390, 320, 360, 768, 1100, 1440];
@@ -145,10 +145,13 @@ async function run(index: number) {
         if (v % 8 === 0) await page.setViewportSize({ width, height: 844 });
         if (v % 2 === 0) await page.emulateMedia({ reducedMotion: reduce ? 'reduce' : 'no-preference', forcedColors: forced ? 'active' : 'none' });
         const faults = await audit(page, lang, scale, state);
-        if (state === 'no_screen' && await page.locator('.wake').first().isVisible())
-          faults.push('wake after no_screen snapshot');
+        if (state === 'no_screen') {
+          if (await page.locator('.wake:visible').count()) faults.push('wake after no_screen snapshot');
+          if (!await page.locator('.old-card li[data-done]:visible').count()) faults.push('steps missing');
+          if (await page.locator('.crt canvas:visible,.crt-words:not(:empty)').count()) faults.push('picture on no_screen');
+        }
         if (state === 'saved' && v < 2) await page.screenshot({ path: out + '/' + lang + scale + '.png' });
-        appendFileSync(out + '/' + index + '.jsonl', JSON.stringify({ state, v, faults, errors: [...new Set(errors)] }) + '\n');
+        appendFileSync(out + '/' + index + '.jsonl', JSON.stringify({ state, v, faults, errors: [...new Set(errors)].filter(message => !requestedError(message, state)) }) + '\n');
       }
     }
   } catch (e) { console.error(index, lang, group); throw e; } finally {

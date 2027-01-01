@@ -9,7 +9,7 @@ const counts: Record<string, number> = {
   scroll: 0, clip: 0, overlap: 0, target: 0, saved: 0, language: 0, direction: 0,
   mirror: 0, 'english?': 0, icon: 0, console: 0, exception: 0,
 };
-const savedVisibility: Record<number, { measured: number; outside: number }> = {};
+const savedVisibility: Record<string, { measured: number; outside: number }> = {};
 let failedBeyondConsole = 0;
 const locations: Record<string, Record<string, number>> = {};
 const signatures: number[][] = [];
@@ -40,10 +40,10 @@ for (const [i, { lang, states, group }] of plans.entries()) {
       measured++;
       if (found.size) failed++;
       const variant = variants[v]!;
-      if (state === 'saved' && variant.width === 390) {
-        const total = savedVisibility[variant.scale] ??= { measured: 0, outside: 0 };
+      if (state === 'saved' && [320, 360, 390].includes(variant.width)) {
+        const total = savedVisibility[variant.width + 'px/' + variant.scale + '%'] ??= { measured: 0, outside: 0 };
         total.measured++;
-        if (found.has('saved outside viewport')) total.outside++;
+        if ([...found].some(f => f.startsWith('saved '))) total.outside++;
       }
       const kinds = new Set([...found].map(f => {
         const issue = f.replace(/^(cost|compare)\.html /, '');
@@ -75,7 +75,7 @@ for (const [i, { lang, states, group }] of plans.entries()) {
 const result = {
   expected, measured, omitted: expected - measured, repeated, failed, passed: measured - failed, counts, failedBeyondConsole, locations, savedVisibility, missing,
   format: 'cases[language][state][variant index] is a zero-based index into signatures, or -1 for absent. Each signature lists every applicable zero-based fault index. Counts are affected cases, categories can overlap.',
-  scope: 'Chromium, height 844. The form uses a real checked submission with replayed snapshots. Door and cut states name network replies. Proof has all details open, learner is paused. Console errors apply from occurrence through the rest of that visit. English token matches and text rectangle intersections need human review.',
+  scope: 'Chromium, height 844. The form uses a real checked submission with replayed snapshots. Door and cut states name network replies. Proof has all details open, learner is paused. Console errors apply from occurrence through the rest of that visit. English candidates exclude shared local vocabulary and draft verdict glosses. Text ranges are checked against glyph bounds. Requested HTTP failures are matched by endpoint and status.',
   variants, faults, signatures, cases,
 };
 const json = JSON.stringify(result, null, 1)

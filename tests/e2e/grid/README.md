@@ -22,7 +22,7 @@ Use a fresh directory after any product or test change.
 
 For CI after the build use `pnpm --filter e2e exec playwright test grid.spec.ts --project=e2e`.
 The short run checks the example, a narrow translation, the wide room, the proof
-and the learner. It fails on findings, including deliberate draft English.
+and the learner. It fails on findings, including unexpected English.
 
 ## Reading the output
 
@@ -35,12 +35,18 @@ Door scenarios describe replies, which can share the same visible message.
 The proof page is English. It includes the visible calculator and comparison frames.
 The learner runs in the browser and is paused to avoid moving labels during axe.
 
-The text probe intersects DOM text ranges and overflow boundaries. Intersections
-can include empty space around glyphs. The sticky footer masks the scrolling form.
+The text probe checks intersecting ranges against canvas glyph bounds.
+These bound ink on each line, including gaps inside a word. The sticky footer masks the scrolling form.
 Canvas lettering is outside this probe. English matches use the two English
-catalogues and include shared words, abbreviations and the required draft glosses.
+catalogues plus keyboard names. Shared local words, program names, machine
+commands and the prescribed draft glosses are accounted for.
 They are review candidates. A token outside the catalogues can go undetected.
-Console errors include browser HTTP errors from deliberate server responses.
+Only a matching HTTP status at the simulated door is expected.
+
+Run `node tests/e2e/grid/saved.ts chromium` with the server running. Substitute
+firefox or webkit for the other engines. This submits a new entry at each
+width with enlarged type already applied. The grid-probes spec checks planted
+faults and compares text against a second exposure with the ink hidden.
 
 Run `pnpm --filter e2e exec tsc -p grid` to type check the standalone workers.
 See [review.md](review.md) for the visual review and suggested changes by file.
