@@ -143,6 +143,11 @@ async function run(index: number) {
       for (const [v, variant] of variants.entries()) {
         const { width, scale, reduce, forced } = variant;
         if (v % 8 === 0) await page.setViewportSize({ width, height: 844 });
+        // On entering the wide room React briefly renders the still header
+        // while the room module loads. Wait for the real controls, even if
+        // this is the first wide variant of a new visit.
+        if (v % 8 === 0 && width >= 1100 && group !== 'learn' && group !== 'proof')
+          await page.locator('.desk[data-layout=room] .room-place:not(header)').first().waitFor();
         if (v % 2 === 0) await page.emulateMedia({ reducedMotion: reduce ? 'reduce' : 'no-preference', forcedColors: forced ? 'active' : 'none' });
         const faults = await audit(page, lang, scale, state);
         if (state === 'no_screen') {

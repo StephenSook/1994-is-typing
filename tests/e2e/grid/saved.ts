@@ -4,7 +4,7 @@ import { languages } from './run.ts';
 
 const engine = process.argv[2] ?? 'chromium';
 const browser = await ({ chromium, firefox, webkit }[engine])!.launch({
-  executablePath: engine === 'chromium' ? process.env.CHROME : undefined,
+  executablePath: engine === 'chromium' ? process.env.CHROME : engine === 'webkit' ? process.env.WEBKIT : undefined,
 });
 let failures = 0;
 let measured = 0;
@@ -22,8 +22,11 @@ try {
         for (const [key, value] of Object.entries({ name: 'Silva ' + width, postcode: '50010000', state: 'PE' })) {
           const input = page.locator('input[name=' + key + ']');
           await input.fill(value);
-          await input.scrollIntoViewIfNeeded();
-          const clear = await input.evaluate(el => {
+          const clear = await input.evaluate(async el => {
+            await document.fonts.ready;
+            await new Promise(requestAnimationFrame);
+            await new Promise(requestAnimationFrame);
+            if (document.activeElement !== el) return false;
             const r = el.getBoundingClientRect();
             return [r.top + 1, r.bottom - 1].every(y => document.elementFromPoint(r.x + r.width / 2, y) === el);
           });
