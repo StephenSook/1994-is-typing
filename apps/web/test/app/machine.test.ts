@@ -3,8 +3,8 @@ import { atRest, openNow, type Now } from '../../src/app/now';
 import { hear } from '../../src/app/sounds';
 import { machineOf, silence } from '../../src/desk/machine';
 import { box, job, machine, receiptFor, screen, snapshot } from '../../src/draft-assets/recorded';
-import { initial } from '../../src/phone/page';
-import { answer, receive } from '../../src/phone/store';
+import { doubtful, initial } from '../../src/phone/page';
+import { answer, receive, reconnect } from '../../src/phone/store';
 import { ID, mine } from './open-page';
 
 function talk() {
@@ -33,6 +33,20 @@ it('a picture is called old sooner while the program types', () => {
   expect([silence(store.get(), undefined), silence(store.get(), 5), silence(store.get(), 31)]).toEqual([undefined, undefined, 31000]);
   step(job(ID, 'typing'));
   expect(silence(store.get(), 5)).toBe(5000);
+});
+
+it('the last picture of a line that is dead never stands there as if it were live: it is called old at once', () => {
+  const { store, step } = talk();
+  step(snapshot(), screen('main-menu'));
+  const page = store.get().page!;
+  expect(silence({ ...store.get(), page }, 3)).toBeUndefined();
+  for (const dead of [reconnect(page), doubtful(page)]) {
+    expect(machineOf({ ...store.get(), link: 'opening', page: dead })).toBe('on');
+    // A line that is there again within the same second does not make it blink.
+    expect([0, 1, 3].map((s) => silence({ ...store.get(), page: dead }, s))).toEqual([undefined, 1000, 3000]);
+  }
+  // The copy in this browser has no line that can die.
+  expect(silence({ ...store.get(), page: doubtful(page), phone: { mode: 'practice' } }, 3)).toBeUndefined();
 });
 
 it('each sound belongs to a real thing, and Saved rings only with a receipt', () => {
