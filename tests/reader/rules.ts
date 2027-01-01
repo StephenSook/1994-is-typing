@@ -48,11 +48,14 @@ export function nameless(label: string, spoken: readonly string[]): string[] {
   return [rest.length ? `${name}: spoken as "${rest.join(' / ')}"` : `${name}: a box without a name`];
 }
 
+/** What the page may show on the way to the first state that the test waits for: the entry is written down and waits for its turn. Nothing else may come, however short. */
+const PASSING = /^(\d+ waiting on this phone|Sent, no answer yet|Waiting)$/;
+
 /** What the page has to show between the press and the end. The states come from here and not from the page, or a wrong one would only have to be spoken well. */
 export function went(wanted: readonly string[], given: readonly Given[]): string[] {
   const all = given.map(({ words }) => words).filter(Boolean);
-  const good = all.at(-1) === wanted.at(-1) && all.filter((words) => wanted.includes(words)).join() === wanted.join();
-  return good ? [] : [`the page went "${all.join(' / ')}", and not "${wanted.join(' / ')}"`];
+  const begun = all.findIndex((words) => !PASSING.test(words));
+  return wanted.length && JSON.stringify(begun < 0 ? [] : all.slice(begun)) === JSON.stringify(wanted) ? [] : [`the page went "${all.join(' / ')}", and not "${wanted.join(' / ')}"`];
 }
 
 /** Each state that stood long enough is spoken once, in the order of the page, and never before the page had it. */
@@ -80,6 +83,9 @@ export function states(given: readonly Given[], heard: readonly Heard[], end: nu
 /** What the page says under "Saved" when the checker found the one new record in the file of a shop. No other save ends like this. */
 export const SHOP_LINE = /^Found in the shop's file\. 1 new row\. \d+ old rows? the same\.$/;
 const SHOP_SAVE = new RegExp(`^Saved\\.? ${SHOP_LINE.source.slice(1)}`);
+
+/** The same on the page, where the two lines can also be two pieces. */
+export const SHOP_PAGE = new RegExp(`^Saved(\\. )?${SHOP_LINE.source.slice(1)}`);
 
 /** The save in a shop is spoken once, in exactly its own words, and after the receipt was let go. "Saved in this browser" is another one. */
 export function savedAfter(receipt: number, heard: readonly Heard[]): string[] {

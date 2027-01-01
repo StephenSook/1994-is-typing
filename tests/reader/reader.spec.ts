@@ -8,7 +8,7 @@ import { voiceOver } from '@guidepup/guidepup';
 import { voiceOverTest } from '@guidepup/playwright';
 import { expect, test as plainTest, type Page } from '@playwright/test';
 import { standIn, type Reader } from './reader.ts';
-import { headings, holds, missing, nameless, plain, savedAfter, SHOP_LINE, states, went, type Given, type Heard } from './rules.ts';
+import { headings, holds, missing, nameless, plain, savedAfter, SHOP_PAGE, states, went, type Given, type Heard } from './rules.ts';
 import { write } from './spoken.ts';
 import { voiceOverReader } from './voiceover.ts';
 
@@ -27,12 +27,11 @@ class Visit {
   readonly reader: Reader;
   constructor(page: Page, reader: Reader) { this.page = page; this.reader = reader; }
 
-  /** The state of the entry. Under it there can be a second place, which speaks about an undo. */
-  get answer() { return this.page.locator('.ph-foot [role=status]').first(); }
+  /** The one place that speaks about the entry. With none or two of them every question to it fails. */
+  get answer() { return this.page.locator(SPEAKS); }
   /** The save in a shop, in its exact words. A save that only the browser has also begins with "Saved". */
   async saved() {
-    await expect(this.answer.locator('.answer-title')).toHaveText('Saved', { timeout: 60000 });
-    await expect(this.answer.locator('.answer-line')).toHaveText(SHOP_LINE);
+    await expect(this.answer).toHaveText(SHOP_PAGE, { timeout: 60000 });
   }
   get heard() { return this.reader.heard; }
   since = (at: number) => this.heard.filter((one) => one.at >= at);
@@ -135,24 +134,36 @@ class Visit {
 const parts = {
   extraHTTPHeaders: async ({}, give: (headers: Record<string, string>) => Promise<void>) => give({ 'x-world': randomUUID() }), // eslint-disable-line no-empty-pattern -- playwright reads the names from here
 };
+interface Spoken { words: string; places: number }
+/** The place is under the form, or it is the first one in the phone and always there. An undo has a place of its own. */
+const SPEAKS = '.ph [role=status]:not(.undo-say)';
+/** In the page: the state that the phone speaks about, without the line under it, and how many places speak. Nothing when no entry was sent. */
+function spoken(speaks: string): Spoken {
+  if (!document.querySelector('.ph-foot :is(.answer, .answer-title)')) return { words: '', places: 1 };
+  const all = [...document.querySelectorAll(speaks)];
+  return { words: (all[0]?.querySelector('.answer-title')?.textContent ?? all[0]?.textContent ?? '').split('. ')[0]!, places: all.length };
+}
+/** In the page: gives each change of it. */
+function listens(read: typeof spoken, speaks: string) {
+  let before: string | undefined;
+  new MutationObserver(() => {
+    const now = read(speaks);
+    if (JSON.stringify(now) === before) return;
+    before = JSON.stringify(now);
+    (window as unknown as { pageGives: (at: number, now: Spoken) => void }).pageGives(Date.now(), now);
+  }).observe(document, { subtree: true, childList: true, characterData: true });
+}
 type Give = (visit: Visit) => Promise<void>;
 async function visiting(page: Page, reader: Reader, title: string, give: Give) {
   const visit = new Visit(page, reader);
   let stopped: string | undefined;
   // The voice listens from before this line, so all that can go wrong from here on must also stop it.
   try {
-    await page.exposeFunction('pageGives', (at: number, words: string) => { visit.given.push({ at, words: plain(words) }); });
-    await page.addInitScript(() => {
-      let before: string | undefined;
-      new MutationObserver(() => {
-        const place = document.querySelector('.ph-foot .answer [role=status]');
-        // The state itself, without the line under it.
-        const now = (place?.querySelector('.answer-title') ?? place)?.textContent ?? '';
-        if (now === before) return;
-        before = now;
-        (window as unknown as { pageGives: (at: number, words: string) => void }).pageGives(Date.now(), now);
-      }).observe(document, { subtree: true, childList: true, characterData: true });
+    await page.exposeFunction('pageGives', (at: number, { words, places }: Spoken) => {
+      if (places === 1) visit.given.push({ at, words: plain(words) });
+      else visit.faults.push(`the phone has ${places} places that speak about the entry`);
     });
+    await page.addInitScript(`(${listens})(${spoken}, ${JSON.stringify(SPEAKS)})`);
     await visit.rules({ letter: 40 });
     await give(visit);
     // What goes wrong in the test itself does not come through here. Playwright keeps it.
@@ -198,6 +209,18 @@ plainTest('a voice that stays where it is takes no place away, and is not asked 
   };
   expect(await walk(['More button', 'Last form element More button', 'Save button'])).toBe(3);
   expect(await walk(['Last form element More button'])).toBe('3 "Save" was not spoken in 2 places');
+});
+
+plainTest('the one place that speaks is found under the form and at its head, and none or two are a fault', async ({ page }) => {
+  const line = "Found in the shop's file. 1 new row. 23 old rows the same.";
+  const seen = (speaks = '') => `<footer class="ph-foot"><div class="answer"><div ${speaks}><p class="answer-title">Saved</p><p class="answer-line">${line}</p></div><p class="undo-say" role="status"></p></div></footer>`;
+  const head = `<div role="status"><p>Saved. ${line}</p></div>`;
+  for (const [form, places] of [[seen('role="status"'), 1], [head + seen(), 1], [seen(), 0], [head + seen('role="status"'), 2]] as const) {
+    await page.setContent(`<form class="ph">${form}</form>`);
+    expect(await page.evaluate(`(${spoken})(${JSON.stringify(SPEAKS)})`), form).toEqual({ words: places ? 'Saved' : '', places });
+    const answer = expect(page.locator(SPEAKS)).toHaveText(SHOP_PAGE, { timeout: 200 });
+    await (places === 1 ? answer : expect(answer).rejects.toThrow());
+  }
 });
 
 test('one save', async ({ visit }) => {

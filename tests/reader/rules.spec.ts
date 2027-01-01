@@ -67,6 +67,10 @@ test('the page has to go the way that the test expects', () => {
   expect(went(way, [given[2]!, given[1]!, given[3]!])).toHaveLength(1);
   expect(went(way, [...given, { at: 12000, words: 'Could not tell' }])).toHaveLength(1);
   expect(went(way, [])).toHaveLength(1);
+  expect(went(way, [{ at: 0, words: '1 waiting on this phone' }, { at: 1, words: 'Sent, no answer yet' }, ...given])).toEqual([]);
+  // A wrong word is wrong also when it stands for a tenth of a second and the right end follows, and a passing state has its place before the typing.
+  for (const words of ['Saved in this browser', 'Could not tell', 'Waiting', '1994 is typing']) expect(went(way, [...given.slice(0, 2), { at: 4900, words }, ...given.slice(2)]), words).toHaveLength(1);
+  expect(went(way, [{ at: 0, words: 'Saved in this browser' }, ...given])).toHaveLength(1);
 });
 
 test('a state that is denied, doubled or in the wrong order inside one breath is a fault', () => {
