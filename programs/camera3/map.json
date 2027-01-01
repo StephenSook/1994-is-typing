@@ -36,7 +36,7 @@
       "column": "NOME_SOCIO",
       "required": true,
       "maxBytes": 33,
-      "letters": "as_typed",
+      "letters": "capitals",
       "readBack": "trimmed"
     },
     {
@@ -78,7 +78,7 @@
       "column": "CIDA_SOCIO",
       "required": false,
       "maxBytes": 21,
-      "letters": "as_typed",
+      "letters": "capitals",
       "readBack": "trimmed"
     },
     {
@@ -92,7 +92,7 @@
       "column": "ESTA_SOCIO",
       "required": false,
       "maxBytes": 2,
-      "letters": "as_typed",
+      "letters": "capitals",
       "readBack": "trimmed"
     },
     {
@@ -151,7 +151,7 @@
       "column": "IDEN_SOCIO",
       "required": false,
       "maxBytes": 14,
-      "letters": "as_typed",
+      "letters": "capitals",
       "readBack": "trimmed"
     },
     {
@@ -188,7 +188,7 @@
       "column": "DEP1_SOCIO",
       "required": false,
       "maxBytes": 30,
-      "letters": "as_typed",
+      "letters": "capitals",
       "readBack": "trimmed"
     },
     {
@@ -202,7 +202,7 @@
       "column": "DEP2_SOCIO",
       "required": false,
       "maxBytes": 30,
-      "letters": "as_typed",
+      "letters": "capitals",
       "readBack": "trimmed"
     },
     {
@@ -216,7 +216,7 @@
       "column": "DEP3_SOCIO",
       "required": false,
       "maxBytes": 30,
-      "letters": "as_typed",
+      "letters": "capitals",
       "readBack": "trimmed"
     },
     {
@@ -230,7 +230,7 @@
       "column": "DEP4_SOCIO",
       "required": false,
       "maxBytes": 30,
-      "letters": "as_typed",
+      "letters": "capitals",
       "readBack": "trimmed"
     }
   ],
