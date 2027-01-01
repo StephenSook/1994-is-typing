@@ -325,12 +325,16 @@ export async function play(checker: Checker, happens: Happens[], taps: Tap[] = [
           const found = what.startsWith('found') && shown.usable;
           if (found) { adopted = true; if (twin) most[ONE] = Math.max(1, checker.rows(shown.files!.filter(([f]) => book.some(([b]) => b === f))).filter((r) => readable(r.values.NOMCLI!) === 'SAMPLE, ANA').length); }
           // Every change that is only in the book as it was found goes with this choice.
-          else for (const c of changes) if (!c.given && shown.files && c.there(shown.files)) c.given = 'choice';
+          const goes = found ? [] : changes.filter((c) => !c.given && shown.files && c.there(shown.files));
+          for (const c of goes) c.given = 'choice';
           answered.add(shown.number);
           const answer = practice.choose(found ? 'found' : 'last', shown.number);
           await moment('answer').catch(() => undefined);
           // A book that another tab made old meanwhile cannot be taken any more.
-          await answer.catch((error: unknown) => { if (!String(error).includes('cannot go on')) throw error; });
+          const no = await answer.then(() => undefined, (error: unknown) => error);
+          // The storage failed, so nothing was decided, and the same question still stands there.
+          if (no instanceof KeepError && question()?.number === shown.number) { answered.delete(shown.number); for (const c of goes) c.given = undefined; return; }
+          if (no && !String(no).includes('cannot go on')) throw no;
           if (!twice) return;
           // The second tap comes 200 ms later, whatever stands in that place by then.
           first.shows(shown.number); ms.now += READ_FIRST;

@@ -129,6 +129,23 @@ it.each(['while it stands there', 'by the next entry'])('nobody can read the dis
   practice.close();
 });
 
+it('nobody can read the disk of a computer that makes room for the book that was found: a person is asked', async () => {
+  const name = db();
+  const one = await tab(name, { person: { before: once(phone) } });
+  await one.practice.save(ANA, ONE); await one.ends(ONE, 'unsure');
+  one.practice.close();
+  let gone = false;
+  const pcs = (own: Computers): Computers => ({ ...own, make: (seen) => { const pc = own.make(seen); return { ...pc, last: async () => { const d = await pc.last(); if (gone) { gone = false; throw new Error('the disk cannot be read'); } return d; } }; } });
+  const { practice } = await tab(name, { pcs }); // a computer with the last good book stands there
+  const first = practice.question()!.number;
+  gone = true;
+  await practice.choose('found', first);
+  await vi.waitFor(() => expect(practice.question()).toMatchObject({ files: undefined }));
+  expect(practice.question()).toMatchObject({ id: undefined });
+  expect(practice.question()!.number).not.toBe(first);
+  practice.close();
+});
+
 it('an entry that was given up is looked up too, and one that is not in the book that was found keeps its state', async () => {
   let stops = 4; let desk: ((f: Files) => Files) | undefined;
   const pcs = (own: Computers): Computers => ({ ...own, cut: async () => { const d = await own.cut(); return d && desk ? desk(d) : d; } });

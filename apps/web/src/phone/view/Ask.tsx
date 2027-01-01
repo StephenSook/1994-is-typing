@@ -3,7 +3,9 @@ import type { Asks } from '../../app/now';
 import { wordsOf } from '../../local/words';
 import { useWords } from '../../words/use';
 import { READ_FIRST, readFirst } from './readFirst';
-import './ask.css';
+
+/** It keeps its place, its words and the focus. Not in a style sheet, because the first page would have to know of another file. */
+const QUIET = { background: '#eceff0', boxShadow: 'none', color: 'var(--muted)', cursor: 'default', transform: 'none' };
 
 /** The practice copy found something that it did not type. Both books are kept until a person takes one of them. When nobody could look, there is
  *  only the last good book. It comes with the practice copy, so the first page does not carry it, and it needs no network when it is wanted. */
@@ -40,7 +42,7 @@ export function Ask({ phone }: { phone: Asks }) {
   const button = (label: string, book: 'found' | 'last', main: boolean) => (
     // Not `disabled`: that would throw the keyboard off the button.
     <button
-      type="button" className={main ? 'ph-main' : 'ph-second'} aria-disabled={quiet}
+      type="button" className={main ? 'ph-main' : 'ph-second'} aria-disabled={quiet} style={quiet ? QUIET : undefined}
       onPointerDown={() => first.begins()}
       onKeyDown={(e: KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') first.begins(e.repeat); }}
       onClick={() => {
