@@ -9,6 +9,7 @@ pub mod look;
 pub mod map;
 pub mod names;
 pub mod place;
+pub mod proof;
 pub mod question;
 pub mod saved;
 pub mod words;

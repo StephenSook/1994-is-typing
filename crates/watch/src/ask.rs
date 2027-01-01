@@ -2,7 +2,7 @@
 use crate::folders::Folders;
 use crate::walk;
 use contract::{BookSource, BookTable, FormMap, Reader, Row, Vals};
-use finder::learn::{danger, evidence, gate, invent, look, map, names, question, saved};
+use finder::learn::{danger, evidence, gate, invent, look, map, names, place, proof, question, saved};
 use finder::table;
 use serde::Deserialize;
 use serde_json::{Value, json, to_value};
@@ -33,6 +33,9 @@ enum Ask {
         press: danger::Press,
         #[serde(default)]
         around: look::Around,
+        /// The box that our text goes into, when it shows nothing but the letters that went in so far.
+        #[serde(default)]
+        into: Option<look::At>,
     },
     Content {
         frame: look::Frame,
@@ -95,6 +98,9 @@ enum Ask {
     Record {
         before: String,
         after: String,
+        /// Once it is known, the table of the record.
+        #[serde(default)]
+        file: Option<String>,
         typed: BTreeMap<String, String>,
     },
     /// Which columns of the new row in this table hold these values.
@@ -140,9 +146,8 @@ enum Ask {
         shown: String,
     },
     Required {
-        empty: Option<usize>,
+        empty: bool,
         stopped: bool,
-        full: usize,
         kind: String,
     },
     /// Where a record and its columns stand in the file, and the bytes that differ from the same record of another copy.
@@ -178,12 +183,15 @@ enum Ask {
         table: String,
         rule: Box<contract::BoxRule>,
     },
-    Saved {
+    /// The one proof about a record. It gets raw things, and no conclusions.
+    Proof {
         map: Box<FormMap>,
         before: String,
         after: String,
         asked: Vals,
-        reopened: Option<look::Frame>,
+        run: proof::Run,
+        again: Option<(proof::Run, look::Frame)>,
+        bad: Option<String>,
     },
     Understood {
         folder: String,
@@ -193,12 +201,9 @@ enum Ask {
     Question {
         open: Vec<question::Open>,
     },
-    /// Who said no to the wrong value of a bad record, or why this run proves nothing.
-    Refusal {
-        bad: gate::Bad,
-    },
     Publish {
         tries: Vec<gate::Try>,
+        earlier: Vec<Vals>,
     },
     /// The bytes of a text in the old letters. None when one of them is not in the table.
     Encode {
@@ -283,9 +288,12 @@ impl Rules {
                     "asks": asks,
                 })
             }
-            Ask::May { frame, table, press, around } => {
+            Ask::May { frame, table, press, around, into } => {
                 whole(&frame)?;
-                json!(danger::refused(&frame, &letters(&table)?, &press, &around))
+                if into.is_some_and(|a| a.0 >= frame.rows || a.1 + a.2 > contract::Rows::COLS) {
+                    return Err("this place is not on the screen".into());
+                }
+                json!(place::asked(&frame, &letters(&table)?, &press, &around, into, into.is_some()).err())
             }
             Ask::Content { frame, table, at } => {
                 whole(&frame)?;
@@ -313,12 +321,12 @@ impl Rules {
             Ask::Value { want, seed, way } => json!(invent::value(&want, seed, way)),
             Ask::Bad { want } => json!(invent::bad(&want)),
             Ask::LetterTable { folder, screens } => self.letter_table(&folder, &screens)?,
-            Ask::Record { before, after, typed } => {
-                let rows = evidence::landed(&self.0.get(&before)?.tables, &self.0.get(&after)?.tables, &typed);
+            Ask::Record { before, after, file, typed } => {
+                let rows = evidence::landed(&self.0.get(&before)?.tables, &self.0.get(&after)?.tables, file.as_deref(), &typed);
                 out(walk::record(rows, typed.len()))?
             }
             Ask::Held { before, after, file, typed } => {
-                let rows = evidence::landed(&self.0.get(&before)?.tables, &self.0.get(&after)?.tables, &typed);
+                let rows = evidence::landed(&self.0.get(&before)?.tables, &self.0.get(&after)?.tables, Some(&file), &typed);
                 json!(rows.into_iter().find(|l| l.file == file).map(|l| l.found).unwrap_or_default())
             }
             Ask::Causes { file, row, one, two, changed } => {
@@ -337,7 +345,7 @@ impl Rules {
             }
             Ask::Taken { folder, value } => json!(evidence::taken(&self.0.get(&folder)?.tables, &value)),
             Ask::Proven { typed, stored, shown } => json!(walk::proven(&typed, &stored, &shown)),
-            Ask::Required { empty, stopped, full, kind } => json!(walk::required(empty, stopped, full, &kind)),
+            Ask::Required { empty, stopped, kind } => json!(walk::required(empty, stopped, &kind)),
             Ask::Bytes { folder, file, row, other } => {
                 let (mine, t) = (self.0.get(&folder)?, self.0.table(&folder, &file)?);
                 let (record, columns) = walk::places(&mine.files, t, row).ok_or("the record has no place in the file")?;
@@ -363,17 +371,16 @@ impl Rules {
                 whole(&frame)?;
                 json!(saved::read_box(&frame, &letters(&table)?, &rule, 0))
             }
-            Ask::Saved { map, before, after, asked, reopened } => {
-                reopened.as_ref().map(whole).transpose()?;
-                out(saved::saved(&map, &self.0.get(&before)?.files, &self.0.get(&after)?.files, &asked, reopened.as_ref()))?
+            Ask::Proof { map, before, after, asked, run, again, bad } => {
+                let runs = [Some(&run), again.as_ref().map(|a| &a.0)].into_iter().flatten();
+                runs.flat_map(|r| r.steps.iter().map(|s| &s.on).chain(&r.last)).chain(again.iter().map(|a| &a.1)).try_for_each(whole)?;
+                let (before, after) = (&self.0.get(&before)?.files, &self.0.get(&after)?.files);
+                let again = again.as_ref().map(|(run, form)| (run, form));
+                out(proof::prove(&proof::Raw { map: &map, before, after, asked: &asked, run: &run, again, bad: bad.as_deref() }))?
             }
             Ask::Understood { folder, file, known } => out(evidence::understood(&self.0.table(&folder, &file)?.columns, 1, &known))?,
             Ask::Question { open } => json!(question::best(&open)),
-            Ask::Refusal { bad } => match gate::refusal(&bad) {
-                Ok(how) => json!({ "refused": true, "how": how }),
-                Err(how) => json!({ "refused": false, "how": how }),
-            },
-            Ask::Publish { tries } => out(gate::publish(&tries))?,
+            Ask::Publish { tries, earlier } => out(gate::publish(&tries, &earlier))?,
             Ask::Encode { table, text } => {
                 let t = letters(&table)?;
                 json!(text.chars().map(|c| t.byte(c)).collect::<Option<Vec<u8>>>())

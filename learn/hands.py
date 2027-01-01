@@ -195,7 +195,7 @@ class Hands:
         self.stat()
         if "picture" in f:
             return f
-        return {"rows": f["rows"], "cursor": f["cursor"], "changes": len(self.changes), "cells": f["cells"].hex(), "colours": f["colours"].hex(), "print": self.print(f)}
+        return {"rows": f["rows"], "cursor": f["cursor"], "changes": len(self.changes), "cells": f["cells"].hex(), "colours": f["colours"].hex(), "print": self.print(f), "whole": self.whole(f)}
 
     def parts(self, f, ignore):
         """What has to be the same for the same screen. `ignore` holds the places of a clock, and only its digits and marks may change
@@ -209,13 +209,18 @@ class Hands:
     def print(self, f):
         return hashlib.sha256(repr(self.parts(f, self.ignore)).encode()).hexdigest()
 
+    @staticmethod
+    def whole(f):
+        """The whole screen, with every place that moves by itself. A digit of a clock can be the name of a key a moment later."""
+        return hashlib.sha256(repr((bytes(f["cells"]), bytes(f["colours"]), tuple(f["cursor"]))).encode()).hexdigest()
+
     def key(self, seen, name=None, byte=None):
-        """One key: a name, or one letter as its byte in the letter table. It goes in only on the screen that was `seen`, the one that
-        the other side looked at when it allowed the key. This is the only way to send anything."""
+        """One key: a name, or one letter as its byte in the letter table. It goes in only on exactly the screen that was `seen`, the one
+        that the other side looked at when it allowed the key. This is the only way to send anything."""
         code = KEYS[name] if name else (old.scan_of(chr(byte)) if byte < 127 else 0, byte)
-        said = self.p.put(code, lambda f: self.print(f) == seen)
+        said = self.p.put(code, lambda f: self.whole(f) == seen)
         self.keys += said == "taken"
-        return {"moved": True} if said == "moved" else {"taken": said == "taken"}
+        return {"moved": said == "moved", "taken": said == "taken", "gap": self.p.gap}
 
     def letter(self, seen, byte, limit=0.2):
         """One letter, and then a moment until it shows."""
@@ -223,7 +228,7 @@ class Hands:
         end = time.time() + limit
         while got.get("taken") and time.time() < end:
             try:
-                if self.print(self.p.frame()) != seen:
+                if self.whole(self.p.frame()) != seen:
                     break
             except old.WrongMode:
                 break
@@ -234,7 +239,7 @@ class Hands:
         """A frozen copy of the shop's files, for the checker outside."""
         shutil.copytree(WORK, f"/out/{name}", symlinks=True)  # a link stays a link, and is refused outside
         self.stat()
-        return {"changes": self.changes, "keys": self.keys, "gap": getattr(self.p, "gap", 0.0)}
+        return {"changes": self.changes, "keys": self.keys}
 
     def stop(self):
         self.p.stop()

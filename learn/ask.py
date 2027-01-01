@@ -42,6 +42,10 @@ def table(text):
     return int(n[1])
 
 
+def one_by_one(text):
+    raise BadAnswer("say it with learn/allow.py, one key on one screen at a time")
+
+
 # About, question, how its answer is read, and what the answer does.
 QUESTIONS = {
     "program": ("a question of the program", "{words}", one_word, "it is given to the program when it asks exactly this"),
@@ -49,6 +53,7 @@ QUESTIONS = {
     "save": ("the save key", "Which key saves the record?", keys, "these keys are tried first after the last box"),
     "column": ("the box {box}", "Where does the program keep {box}?", one_word, f"this column is taken for the box, and the tests decide. The word {NOWHERE} leaves the box alone"),
     "letters": ("the letter table", "Which letters does the shop use?", table, "this table is used from the start"),
+    "allow": ("keys on screens where a dangerous word stands", "Which of these keys may the learner press?", one_by_one, "python3 -B learn/allow.py <folder of the result> shows each screen and asks"),
     "show": ("the way to a record", "Which keys show a saved record?", keys, "the same as --show"),
 }
 

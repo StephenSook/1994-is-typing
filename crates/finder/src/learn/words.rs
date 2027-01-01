@@ -22,7 +22,7 @@ pub fn words(text: &str) -> impl Iterator<Item = String> {
     plain(text).split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).map(str::to_owned).collect::<Vec<_>>().into_iter()
 }
 
-/// Delete, purge, print, format: a word that begins like this names a key that is never pressed.
+/// Delete, purge, print, format: where a word begins like this, no key goes in without the yes of a person.
 const DANGER: &[&str] = &[
     // delete, in English, Portuguese, Italian, Spanish, French, German
     "delet", "erase", "remov", "exclu", "apaga", "elimin", "cancell", "borra", "suprim", "supprim", "effac", "losch", "loesch", "entfern",
@@ -49,7 +49,7 @@ const DANGER_WHOLE: &[&str] = &[
     "kill",
     "drop",
 ];
-/// Close, as in close the day or close the register. With Esc it only closes a window.
+/// Close, as in close the day or close the register.
 const CLOSE: &[&str] = &["close", "closing", "fecha", "chiud", "chius", "cerrar", "cierre", "clotur", "abschluss", "schliess"];
 
 /// German puts words together: "Tagesabschluss", "Ausdrucken", "Datenlöschung". These count anywhere in a word.
@@ -107,8 +107,6 @@ pub fn asks_to_choose(text: &str) -> bool {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Judged {
-    /// A word for delete, close, print and so on stands near it. Nobody says Yes, not even a person through us.
-    Danger,
     /// Anything we cannot tell. A person has to read it.
     Unknown,
     Harmless,
@@ -143,24 +141,6 @@ pub fn leaving(text: &str) -> bool {
     any(text, LEAVING)
 }
 
-/// Titles are often written wide: "D E L E T E". Four single letters or more in a row are one word.
-fn wide(text: &str) -> Option<String> {
-    let mut got = String::new();
-    let mut run = String::new();
-    for w in words(text).chain(["  ".to_owned()]) {
-        if w.chars().count() == 1 {
-            run.push_str(&w);
-            continue;
-        }
-        if run.chars().count() >= 4 {
-            got.push_str(&run);
-            got.push(' ');
-        }
-        run.clear();
-    }
-    (!got.is_empty()).then_some(got)
-}
-
 fn starts(word: &str, list: &[&str]) -> bool {
     list.iter().any(|s| word.starts_with(s))
 }
@@ -169,19 +149,33 @@ fn any(text: &str, list: &[&str]) -> bool {
     words(text).any(|w| starts(&w, list))
 }
 
-/// Does the screen call this delete, post, close, purge, print or format?
+/// Does one of these words say delete, post, close, purge, print or format?
 pub fn dangerous(text: &str) -> bool {
-    let bad = |t: &str| {
-        words(t).any(|w| starts(&w, DANGER) || DANGER_WHOLE.contains(&w.as_str()))
-            || any(t, CLOSE)
-            || words(t).any(|w| INSIDE.iter().any(|i| w.contains(i)))
-    };
-    bad(text) || wide(text).is_some_and(|t| bad(&t))
+    words(text).any(|w| starts(&w, DANGER) || starts(&w, CLOSE) || DANGER_WHOLE.contains(&w.as_str()) || INSIDE.iter().any(|i| w.contains(i)))
 }
 
-/// The same, for the key Esc, that may close a window.
-pub fn dangerous_leaving(text: &str) -> bool {
-    words(text).any(|w| (starts(&w, DANGER) && !w.starts_with("cancell")) || DANGER_WHOLE.contains(&w.as_str()))
+/// The dangerous word on this line, whatever stands around it or between its letters: `[D]elete`, `D E L E T E`, `F2Delete`. It reads no
+/// layout, so it finds too much rather than too little.
+pub fn anywhere(line: &str) -> Option<String> {
+    let mut apart = String::new(); // digits and capitals begin a new word
+    let mut last = ' ';
+    for c in line.chars() {
+        if c.is_ascii_digit() != last.is_ascii_digit() || (last.is_lowercase() && c.is_uppercase()) {
+            apart.push(' ');
+        }
+        apart.push(c);
+        last = c;
+    }
+    let close: String = line.chars().filter(|c| c.is_alphabetic() || *c == ' ').collect();
+    let parts: Vec<&str> = close.split_whitespace().collect();
+    // One letter that stands alone can belong to the letters behind it.
+    let joined = (0..parts.len()).map(|i| {
+        let single = parts[i..].iter().take_while(|p| p.chars().count() == 1).count();
+        parts[i..(i + single + 1).min(parts.len())].concat()
+    });
+    [line.to_owned(), apart, close.clone()].into_iter().chain(joined).find_map(|t| {
+        words(&t).chain([t.clone()]).find(|w| dangerous(w))
+    })
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]

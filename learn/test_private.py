@@ -35,9 +35,9 @@ class Stand:
 
 def copy(lines, texts):
     c = one.Copy.__new__(one.Copy)
-    c.s = types.SimpleNamespace(home="", table="cp437", texts=texts, told=[], byte=ord, quiet=0)
-    c.brain, c.f, c.form, c.ours, c.idle, c.typed, c.keys, c.steps, c.t0 = Stand(), dict(lines=lines, cells="", cursor=[0, 0], print="p", rows=25), None, {}, set(), [], [], [], 0
-    c.log, c.sent, c.shown, c.stood, c.tried, c.opened, c.way = [], [], {}, {}, {}, (), ()
+    c.s = types.SimpleNamespace(home="", table="cp437", texts=texts, told=[], byte=ord, quiet=0, gaps=[])
+    c.brain, c.f, c.form, c.ours, c.idle, c.typed, c.keys, c.steps, c.t0 = Stand(), dict(lines=lines, cells="", cursor=[0, 0], print="p", whole="p", rows=25), None, {}, set(), [], [], [], 0
+    c.log, c.sent, c.shown, c.stood, c.tried, c.opened, c.way, c.entered, c.run = [], [], {}, {}, None, (), (), {}, []
     c.note = lambda what, **more: c.log.append(dict(what=what, **more))
     c._gate = lambda *_, **__: None
     c.still = lambda *_, **__: c.f
@@ -45,7 +45,7 @@ def copy(lines, texts):
 
     def hands(do, **more):
         c.sent.append(more)
-        c.f = dict(c.f, print=c.f["print"] + "+")  # each key makes another screen
+        c.f = dict(c.f, print=c.f["print"] + "+", whole=c.f["whole"] + "+")  # each key makes another screen
         return dict(taken=True)
 
     c.raw = lambda at: b""
@@ -130,7 +130,7 @@ class Texts(unittest.TestCase):
     def learner(self, top, **keys):
         (top / "given").mkdir()
         (top / "given/A.DBF").write_bytes(b"x")
-        a = types.SimpleNamespace(work=top, folder=top / "given", run="A.EXE", letters=437, conf=[], quiet=0, id="a", form="f", name=None, language="en", fixes=None, layout=None,
+        a = types.SimpleNamespace(work=top, folder=top / "given", run="A.EXE", letters=437, conf=[], quiet=0, id="a", form="f", name=None, language="en", fixes=None, layout=None, out=top, wait=0,
                                   **{**dict(start=[], menu=[], show=[], answer=[]), **keys})
         real, learn.Brain = learn.Brain, Stand
         try:
@@ -258,7 +258,7 @@ class Gate(unittest.TestCase):
             if moved and moved.pop(0):
                 return dict(moved=True)
             if more.get("byte") not in deaf:
-                c.f = dict(c.f, print=c.f["print"] + "+")
+                c.f = dict(c.f, print=c.f["print"] + "+", whole=c.f["whole"] + "+")
             return dict(taken=True)
 
         c.brain, c.hands, c.around = brain, hands, lambda: {}
@@ -269,7 +269,7 @@ class Gate(unittest.TestCase):
         return [x for x in c.hears if x[0] != "may"]
 
     def test_nothing_goes_in_when_the_place_is_not_proven(self):
-        for no, error in (("ended", one.Ended), ("unknown", one.Unproven), ("danger", one.Danger)):
+        for no, error in (("ended", one.Ended), ("unknown", one.Unproven), ("question", one.Danger)):
             c = self.copy(lambda *_: no)
             for act in (lambda: c.type([0, 0, 9], "ABC"), lambda: c.press("Enter"), lambda: c.command("Y"), lambda: c.clear([0, 0, 9])):
                 try:
@@ -294,7 +294,7 @@ class Gate(unittest.TestCase):
     def test_a_letter_that_does_nothing_gets_one_more_chance_and_then_the_text_stops(self):
         c = self.copy(lambda *_: None, deaf=[66])
         got = c.type([0, 0, 9], "ABC")
-        self.assertEqual((got["typed"], got["silent"], c.tried["sent"], c.tried["took"]), (1, [1], 3, 1))
+        self.assertEqual((got["typed"], got["silent"], c.tried), (1, [1], "B"))
         self.assertEqual(self.sent(c), [("letter", 65), ("letter", 66), ("letter", 66)])
         c = self.copy(lambda *_: None, deaf=[66])
         self.assertEqual(c.type([0, 0, 9], "ABC", skip=True)["typed"], 2, "only to learn which letters a box takes")
@@ -324,23 +324,22 @@ class Gate(unittest.TestCase):
 
 
 class Bad(unittest.TestCase):
-    """What counts as a refusal of the bad record. The runs are played, and only the numbers of a run go to the Rust side."""
+    """The proof gets raw things: files, screens, keys. The learner hands them on and adds no conclusion of its own."""
 
     def ask(self, made, said=None):
         k = learn.Learner.__new__(learn.Learner)
-        k.s, k.form_opened, k.new, k.a, asked = types.SimpleNamespace(home=""), None, lambda name: name, types.SimpleNamespace(unseen=5), []
+        k.s, k.form_opened, k.new, k.a, asked = types.SimpleNamespace(home="", seen=[{(1, 1, 5): "1005"}]), "empty", lambda name: name, types.SimpleNamespace(unseen=5), []
         k.record, k.bad_record, k.say = lambda n: dict(price=str(n)), lambda: (dict(price="ABC"), dict(box="price", what="letters")), lambda *_: None
-        k.each, k.brain = lambda jobs: [f(*rest) for f, *rest in jobs], lambda op, **more: more
+        k.each, k.brain, k.boxes = lambda jobs: [f(*rest) for f, *rest in jobs], lambda op, **more: more, [dict(key="price", at=[1, 1, 5])]
 
         def brain(op, **more):
-            if op == "refusal":
-                asked.append(more["bad"])
-                return dict(refused=False, how="x")
-            return dict(dict(saved=False, shownAt=None, unread=False), **(said or {}))
+            self.assertEqual(op, "proof")
+            asked.append(more)
+            return dict(dict(state="notSaved", openedAgain=False, shownAt=None, bad=more["bad"] and dict(fate="refused", how="x", left=[])), **(said or {}))
 
         k.brain_new = brain
         real, learn.type_record = learn.type_record, lambda *_, **__: made
-        again, learn.open_again = learn.open_again, lambda *_: dict(frame=None, stop=None)
+        again, learn.open_again = learn.open_again, lambda *_: dict(run="again", stop=None)
         k.setup = lambda **_: None
         try:
             k.test(dict(map={}, form={}))
@@ -348,22 +347,20 @@ class Bad(unittest.TestCase):
             learn.type_record, learn.open_again = real, again
         return asked, k
 
-    def test_a_run_that_never_typed_the_value_says_so(self):
-        asked, k = self.ask(dict(after="x", stop="waited too long", sent={}, at_box=None, told_no=True))
-        self.assertEqual(asked, [dict(sent=0, took=0, of=0, stopped=dict(here=False, byBox=True), rows=0, wrong=False, unread=False)])
-        self.assertEqual([g["refused"] for g in k.tries], [False] * 11, "and a missing record alone is no refusal")
+    def test_the_proof_gets_the_run_and_the_files(self):
+        asked, k = self.ask(dict(after="x", stop=None, run="run"))
+        self.assertEqual([a["bad"] for a in asked], [None] * 5 + ["price"] + [None] * 5)
+        self.assertEqual(asked[5], dict(map={}, before="", after="x", asked=dict(price="ABC"), run="run", again=["again", "empty"], bad="price"))
+        self.assertEqual(k.verdict["tries"][5], dict(part="bad", values=dict(price="ABC"), map=k.shas["map"], state="notSaved", openedAgain=False, fate="refused"))
+        self.assertEqual(k.verdict["earlier"], [dict(price="1005")], "what any copy typed before, the walks too")
 
-    def test_the_numbers_of_its_own_box_go_along(self):
-        asked, _ = self.ask(dict(after="x", stop="s", sent=dict(price=dict(sent=2, took=0, of=3, at=[1])), at_box="price", told_no=True))
-        self.assertEqual(asked, [dict(sent=2, took=0, of=3, stopped=dict(here=True, byBox=True), rows=0, wrong=False, unread=False)])
+    def test_a_run_that_stopped_is_not_opened_again(self):
+        asked, _ = self.ask(dict(after="x", stop="s", run="run"))
+        self.assertEqual({str(a["again"]) for a in asked}, {"None"})
 
-    def test_a_file_that_nobody_can_read_is_told(self):
-        made = dict(after="x", stop=None, sent=dict(price=dict(sent=3, took=3, of=3, at=[1])), at_box=None, told_no=False)
-        asked, _ = self.ask(made, dict(rows=0, unread=True))
-        self.assertTrue(asked[0]["unread"])
-        asked, _ = self.ask(dict(made, after=None))
-        self.assertTrue(asked[0]["unread"], "no files came back at all")
-        self.assertEqual([learn.row_left(x) for x in (dict(rows=0, unread=True), {}, dict(rows=1, unread=False), dict(rows=0, unread=False))], [None, None, True, False])
+    def test_no_files_at_all_prove_nothing(self):
+        asked, k = self.ask(dict(after=None, stop="the emulator", run=None))
+        self.assertEqual((asked, k.tries[5]["fate"], {g["state"] for g in k.tries}), ([], "cannot_say", {"notSaved"}))
 
     def test_a_part_of_the_values_is_no_record(self):
         k = learn.Learner.__new__(learn.Learner)
@@ -371,6 +368,67 @@ class Bad(unittest.TestCase):
         self.assertEqual((k.held(g), k.held(dict(g, landed=None))), ((1, 2), (0, 2)))
         note = lambda **found: k.ending(dict(g, name="F10", rows=1, stop=None, landed=dict(found=found)))
         self.assertEqual((note(a=["A"])["record"], note(a=["A"], b=["B"])["record"]), (False, True))
+
+
+class Map(unittest.TestCase):
+    """What a failed test leaves behind, and which file a try is read from."""
+
+    def once(self, published):
+        built = Texts.BUILT
+        with tempfile.TemporaryDirectory() as t:
+            top = pathlib.Path(t).resolve()
+            (top / "given").mkdir(), (top / "given/A.DBF").write_bytes(b"x")
+            a = types.SimpleNamespace(work=None, folder=top / "given", out=top / "out", run="A.EXE", letters=437, conf=[], quiet=0, id="a", form="f", name=None, language="en", fixes=None, layout=None,
+                                      wait=0, unseen=0, start=[], menu=[], show=[], answer=[])
+
+            def go(k):
+                k.shas = {n: learn.digest(built[n]) for n in built}
+                k.verdict = dict(published=published, why=["no"])
+                return built
+
+            class Brain(Stand):
+                close = lambda _: None
+
+            real = learn.Brain, learn.Learner.go, learn.page
+            learn.Brain, learn.Learner.go, learn.page = Brain, go, lambda *_: ""
+            try:
+                with contextlib.redirect_stdout(io.StringIO()):
+                    learn.once(a, top)
+            finally:
+                learn.Brain, learn.Learner.go, learn.page = real
+            return sorted(p.name for p in (top / "out").glob("*.json") if p.name != "allow.json")
+
+    def test_a_map_that_failed_its_test_is_not_written(self):
+        self.assertEqual(self.once(False), ["report.json"])
+        self.assertEqual(self.once(True), ["form.json", "map.json", "report.json"])
+
+    def test_every_try_is_read_from_the_file_of_the_record(self):
+        k, asked = learn.Learner.__new__(learn.Learner), []
+        k.s, k.file = types.SimpleNamespace(home="", table="cp437"), "B.DBF"
+        k.brain = lambda op, **more: asked.append(more["file"]) or dict(landed=[])
+        k.landed(dict(after="x"), dict(a="1")), k.ours_made(dict(after="x"), dict(a="1")), k.my_row(dict(after="x"))
+        self.assertEqual(asked, ["B.DBF"] * 3)
+
+    def test_a_record_of_any_earlier_copy_is_told_to_the_rule(self):
+        """The copy that only looked around typed Anna. So Anna is no new record later."""
+        k, told = learn.Learner.__new__(learn.Learner), {}
+        k.s, k.a = types.SimpleNamespace(seen=[{(3, 10, 10): "Anna"}]), types.SimpleNamespace(unseen=1)
+        k.boxes, k.say = [dict(key="name", at=[3, 10, 10])], lambda *_: None
+        k.record, k.bad_record, k.each = lambda s: dict(name=f"S{s}"), lambda: (None, None), lambda jobs: [dict(part=p, values=v, map="m", state="saved", openedAgain=True, fate=None, bad=None) for _, p, v in jobs]
+        k.brain = lambda op, **more: told.update(more) or dict(published=False)
+        k.test(Texts.BUILT)
+        self.assertEqual(told["earlier"], [dict(name="Anna")])
+        self.assertEqual({t["part"] for t in told["tries"]}, {"test", "unseen"})
+
+    def test_a_box_may_stay_empty_only_when_its_own_column_is_empty(self):
+        for found, row, required in ((dict(b=["B"]), dict(A=" "), False), (dict(b=["B"]), dict(A="other"), True), (dict(b=["C"]), dict(A=""), True)):
+            k = learn.Learner.__new__(learn.Learner)
+            k.boxes, k.base = [dict(key="a", column="A"), dict(key="b", column="B")], dict(a="1", b="2")
+            k.kinds = dict(A=dict(type="C"), B=dict(type="C"))
+            k.with_values = lambda vs: [dict(landed=dict(found=found), stop=None) for _ in vs]
+            k.my_row = lambda g: row
+            k.empties()
+            self.assertEqual(k.boxes[0]["required"], required, (found, row))
 
 
 class Ending(unittest.TestCase):
@@ -416,7 +474,7 @@ class Letters(unittest.TestCase):
             bad = v["a"].find("^")
             if bad < 0:
                 return dict(after="x", stop=None, at_box=None, sent={}, shown={(3, 3, 30): v["a"]}, row=dict(A=v["a"]))
-            return dict(after="x", stop="s", at_box="a", sent=dict(a=dict(last="^")), shown={(3, 3, 30): v["a"][:bad] + "?"}, row={})
+            return dict(after="x", stop="s", at_box="a", sent=dict(a="^"), shown={(3, 3, 30): v["a"][:bad] + "?"}, row={})
 
         k.pair, k.with_values, k.my_row = [run(k.base)], lambda vs: [run(v) for v in vs], lambda g: g["row"]
         k.prove_letters()
@@ -431,7 +489,7 @@ class Ends(unittest.TestCase):
     def learner(self, rows):
         k = learn.Learner.__new__(learn.Learner)
         k.s, k.answers, k.end, k.tail, k.form = types.SimpleNamespace(table="cp437", home="", idle=[]), dict(save=None), "a file changed", [], None
-        k.w, k.boxes, k.tried, k.said_lines = types.SimpleNamespace(over=None), [dict(key="a")], [], []
+        k.w, k.boxes, k.tried, k.said_lines, k.file = types.SimpleNamespace(over=None), [dict(key="a")], [], [], None
         k.record, k.say = (lambda *_: dict(a="x")), k.said_lines.append
         k.brain = lambda op, **_: dict(keys=[])
         k.each, k.shorten = (lambda jobs: [f(*rest) for f, *rest in jobs]), lambda: None
@@ -441,7 +499,7 @@ class Ends(unittest.TestCase):
             keys = [s["press"]["key"] for s in end + leave]
             k.tried.append(keys)
             n = rows(keys)
-            return dict(name=name, values=dict(a="x"), one=self_one, landed=dict(found=dict(a=["A"])) if n == 1 else None, rows=n, stop=None, open=None)
+            return dict(name=name, values=dict(a="x"), one=self_one, landed=dict(file="A.DBF", found=dict(a=["A"])) if n == 1 else None, rows=n, stop=None, open=None)
 
         k.try_ending = try_ending
         return k
@@ -474,7 +532,7 @@ class Ends(unittest.TestCase):
 class Asks(unittest.TestCase):
     """Every question that exists takes an answer, on the command line and at the terminal, and uses it."""
 
-    GOOD = dict(program=("Y", "Y"), way=("Y", "Y"), save=("F10 Enter", ["F10", "Enter"]), column=("LNAME", "LNAME"), letters=("cp860", 860), show=('Down "=F" ={last-name}', ["Down", "=F", "={last-name}"]))
+    GOOD = dict(program=("Y", "Y"), way=("Y", "Y"), save=("F10 Enter", ["F10", "Enter"]), column=("LNAME", "LNAME"), letters=("cp860", 860), allow=None, show=('Down "=F" ={last-name}', ["Down", "=F", "={last-name}"]))
     BAD = dict(program=" ", way=" ", save="press ten", column=" ", letters="greek", show='Down "=F')
 
     def test_every_question_is_made_in_one_place(self):
@@ -484,7 +542,7 @@ class Asks(unittest.TestCase):
         self.assertEqual(set(self.GOOD), set(ask.QUESTIONS))
 
     def test_every_answer_is_read_on_the_command_line(self):
-        for kind, (text, read) in self.GOOD.items():
+        for kind, (text, read) in {k: v for k, v in self.GOOD.items() if v}.items():
             words = dict(words="Really = go (Y/N)?") if kind in ("program", "way") else dict(box="last-name") if kind == "column" else {}
             q = ask.question(kind, **words)["question"]
             told = ask.told(f"{q}={text}")
@@ -495,7 +553,7 @@ class Asks(unittest.TestCase):
                 ask.answer([dict(question=q, answer=self.BAD[kind])], kind, **words)
 
     def test_every_answer_is_taken_at_the_terminal(self):
-        for kind, (text, _) in self.GOOD.items():
+        for kind, (text, _) in {k: v for k, v in self.GOOD.items() if v}.items():
             q = ask.question(kind, settles=["x"], words="Go on (Y/N)", box="last-name")
             said = [self.BAD[kind], text]
             with contextlib.redirect_stdout(io.StringIO()):
@@ -522,6 +580,15 @@ class Asks(unittest.TestCase):
         os.close(tty)
         self.assertIn(b"Which key saves the record?", seen)
         self.assertIn(b"GOT 'F10'", seen)
+
+    def test_nobody_allows_keys_in_one_word(self):
+        with self.assertRaises(ask.BadAnswer):
+            ask.answer([dict(question=ask.question("allow")["question"], answer="all")], "allow")
+
+    def test_an_answer_corrects_the_command_line(self):
+        with tempfile.TemporaryDirectory() as t:
+            k = Texts.learner(self, pathlib.Path(t).resolve(), show=["End"], answer=["Which keys show a saved record?=PageUp"])
+            self.assertEqual(k.a.show, ["PageUp"])
 
     def test_an_offered_answer_can_be_given_back_as_it_stands(self):
         self.assertEqual(ask.keys("Save the record = F10"), ["F10"])
@@ -565,11 +632,11 @@ class Asks(unittest.TestCase):
         c.s.told, sent = [dict(question="Go on (Y/N)", answer="Y")], []
         look = lambda before=None: dict(lines=[""], here=None, keys=[], asks=None if sent else q, answers=[])
         c.look = look
-        c._send = lambda may, do, **more: sent.append(more)
+        c._send = lambda may, do, press, **more: sent.append(more)
         c.go(["Enter"])
         self.assertEqual([s for s, _ in c.steps][:1] + [c.steps[-1][0]], ["=Y", "Enter"])
         c, sent = copy(["Go on (Y/N)"], {}), []
-        c.s.told, c.look, c._send = [dict(question="Go on (Y/N)", answer="Y")], look, lambda may, do, **more: sent.append(more)
+        c.s.told, c.look, c._send = [dict(question="Go on (Y/N)", answer="Y")], look, lambda may, do, press, **more: sent.append(more)
         c.go(["=Y"])
         self.assertEqual([s for s, _ in c.steps], ["=Y"], "the person's own key is the answer, so it goes in once")
 
@@ -596,7 +663,7 @@ class Shows(unittest.TestCase):
         c, went = copy([""], {}), []
         c.values, c.s.texts = {"last-name": "Olive"}, {"show-1": "Winter"}
         c.look = lambda before=None: dict(lines=[""], here=[0, 0, 9], keys=[], asks=None, answers=[])
-        c.type = lambda at, text, ours=True, given=False: went.append((text, given)) or dict(silent=[])
+        c.type = lambda at, text, ours=True, given=False, source=None: went.append((text, given)) or dict(silent=[])
         c.go(["={last-name}", "={show-1}"])
         self.assertEqual(went, [("Olive", False), ("Winter", True)])
 

@@ -1,7 +1,7 @@
 //! Answers the questions of `learn/`, one line of JSON at a time. All decisions are in the library. This only opens files.
 
 use contract::{BookSource, BookTable, FormMap, Reader, Vals};
-use finder::learn::{danger, evidence, gate, invent, look, map, names, place, question, saved};
+use finder::learn::{danger, evidence, gate, invent, look, map, names, place, proof, question, saved};
 use finder::table;
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -55,6 +55,7 @@ enum Ask {
         before: PathBuf,
         after: PathBuf,
         table: String,
+        file: Option<String>,
         typed: BTreeMap<String, String>,
     },
     Causes {
@@ -127,18 +128,15 @@ enum Ask {
         table: String,
         rule: Box<contract::BoxRule>,
     },
-    Shown {
-        frame: look::Frame,
-        table: String,
-        map: Box<FormMap>,
-        asked: Vals,
-    },
-    Saved {
+    /// The one proof about a record. It gets raw things, and no conclusions.
+    Proof {
         map: Box<FormMap>,
         before: PathBuf,
         after: PathBuf,
         asked: Vals,
-        reopened: Option<look::Frame>,
+        run: proof::Run,
+        again: Option<(proof::Run, look::Frame)>,
+        bad: Option<String>,
     },
     Understood {
         folder: PathBuf,
@@ -149,12 +147,9 @@ enum Ask {
     Question {
         open: Vec<question::Open>,
     },
-    /// Did anybody say no to the wrong value of the bad record?
-    Refusal {
-        bad: gate::Bad,
-    },
     Publish {
         tries: Vec<gate::Try>,
+        earlier: Vec<Vals>,
     },
 }
 
@@ -217,7 +212,7 @@ fn answer(ask: Ask) -> Result<Value, Failed> {
         Ask::May { frame, table, press, around, form, text } => {
             whole(&frame)?;
             let t = letters(&table)?;
-            json!({ "refused": place::may(&frame, &t, &press, &around, &form, text.as_deref()).err(), "idle": frame.hidden(&t, &look::Around { moving: around.moving, ..Default::default() }) })
+            json!({ "refused": place::may(&frame, &t, &press, &around, &form, text.as_deref()).err() })
         }
         Ask::Shows { before, frame, table, at, typed } => {
             whole(&before)?;
@@ -254,10 +249,10 @@ fn answer(ask: Ask) -> Result<Value, Failed> {
                 table::Answer::Unknown => json!({ "unknown": true }),
             }
         }
-        Ask::Landed { before, after, table, typed } => {
+        Ask::Landed { before, after, table, file, typed } => {
             let (a, b) = (files(&before)?, files(&after)?);
             json!({
-                "landed": evidence::landed(&evidence::tables(&a, &table), &evidence::tables(&b, &table), &typed),
+                "landed": evidence::landed(&evidence::tables(&a, &table), &evidence::tables(&b, &table), file.as_deref(), &typed),
                 "changed": evidence::changed_files(&a, &b),
             })
         }
@@ -306,25 +301,18 @@ fn answer(ask: Ask) -> Result<Value, Failed> {
             whole(&frame)?;
             json!({ "shown": saved::read_box(&frame, &letters(&table)?, &rule, 0) })
         }
-        Ask::Shown { frame, table, map, asked } => {
-            whole(&frame)?;
-            json!({ "shift": saved::shown(&frame, &letters(&table)?, &map, &asked).map(|s| s.0) })
-        }
-        Ask::Saved { map, before, after, asked, reopened } => {
-            if let Some(f) = &reopened {
-                whole(f)?;
-            }
-            serde_json::to_value(saved::saved(&map, &files(&before)?, &files(&after)?, &asked, reopened.as_ref()))?
+        Ask::Proof { map, before, after, asked, run, again, bad } => {
+            let runs = [Some(&run), again.as_ref().map(|a| &a.0)].into_iter().flatten();
+            runs.flat_map(|r| r.steps.iter().map(|s| &s.on).chain(&r.last)).chain(again.iter().map(|a| &a.1)).try_for_each(whole)?;
+            let (before, after) = (files(&before)?, files(&after)?);
+            let again = again.as_ref().map(|(run, form)| (run, form));
+            serde_json::to_value(proof::prove(&proof::Raw { map: &map, before: &before, after: &after, asked: &asked, run: &run, again, bad: bad.as_deref() }))?
         }
         Ask::Understood { folder, table, file, known } => {
             serde_json::to_value(evidence::understood(&one_table(&folder, &table, &file)?.columns, 1, &known))?
         }
         Ask::Question { open } => json!({ "ask": question::best(&open) }),
-        Ask::Refusal { bad } => match gate::refusal(&bad) {
-            Ok(by) => json!({ "refused": true, "how": by }),
-            Err(why) => json!({ "refused": false, "how": why }),
-        },
-        Ask::Publish { tries } => serde_json::to_value(gate::publish(&tries))?,
+        Ask::Publish { tries, earlier } => serde_json::to_value(gate::publish(&tries, &earlier))?,
     })
 }
 

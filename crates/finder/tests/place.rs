@@ -143,9 +143,7 @@ fn the_small_box_of_a_menu_never_takes_text() {
     for back in [&first, &again] {
         assert!(ended(typed(back, &seen(from_ref(&first), &[form()], 2, false), &text(small))), "it waited there before");
     }
-    // Another menu than the ones on the way: after the form, and right where the form should open.
-    assert!(unknown(typed(&first, &seen(&[menu(0)], &[form()], 2, false), &text(small))));
-    assert!(unknown(typed(&first, &seen(&[menu(0)], from_ref(&first), 0, false), &text(small))));
+    // Another menu than the ones on the way, right where the form should open.
     let asks = at(screen(&[(9, 5, "Your choice")]), (9, 18, 1));
     assert!(unknown(typed(&asks, &seen(&[menu(0)], from_ref(&asks), 0, false), &text((9, 18, 1)))));
 }
@@ -277,7 +275,7 @@ fn a_box_that_was_emptied_for_a_new_record_is_a_box() {
 #[test]
 fn a_dangerous_word_still_comes_first() {
     let f = at(screen(&[(4, 5, "Delete a boat")]), (4, 5, 13));
-    assert!(matches!(typed(&f, &seen(&[screen(&[])], from_ref(&f), 0, false), &text((4, 5, 13))), Err(No::Danger(_))));
+    assert!(matches!(typed(&f, &seen(&[screen(&[])], from_ref(&f), 0, false), &text((4, 5, 13))), Err(No::Allow { .. })));
 }
 
 const CHOICE: [(usize, usize, &str); 3] = [(4, 5, "A. Add"), (5, 5, "D. Delete all"), (9, 5, "Choice:")];
@@ -291,11 +289,11 @@ fn first(lines: &[(usize, usize, &str)], place: At) -> Result<(), No> {
 #[test]
 fn a_place_for_a_choice_takes_no_text_whatever_its_width() {
     for n in [1, 2, 3, 4, 20] {
-        assert!(unknown(first(&CHOICE, (9, 16, n))), "{n} cells");
-        assert!(unknown(first(&[CHOICE[0], CHOICE[1], (9, 5, "Number:")], (9, 16, n))), "a list of keys, {n} cells");
+        assert!(matches!(first(&[CHOICE[0], CHOICE[1], (9, 5, "Number:")], (9, 16, n)), Err(No::Allow { .. })), "a dangerous line, {n} cells");
+        assert!(unknown(first(&[CHOICE[0], CHOICE[2]], (9, 16, n))), "the name of the place, {n} cells");
         assert!(unknown(first(&[(9, 5, "Your choice")], (9, 18, n))), "the words, {n} cells");
     }
-    // Numbers in front of the names of boxes are no menu: each line has its own box.
+    // Numbers in front of the names of boxes are no menu.
     let f = at(at(at(screen(&[(4, 5, "1. Name"), (5, 5, "2. Street"), (6, 5, "3. Town")]), (6, 16, 9)), (5, 16, 9)), (4, 16, 9));
     assert_eq!(typed(&f, &seen(&[screen(&[])], from_ref(&f), 0, false), &text((4, 16, 9))), Ok(()));
 }
@@ -421,26 +419,6 @@ fn colour_alone_makes_no_menu_a_form() {
 }
 
 #[test]
-fn a_filled_box_behind_keyed_words_counts_only_when_we_came_through_it() {
-    let lines = [(4, 5, "1. Name"), (4, 16, "Ann"), (5, 5, "2. Street"), (5, 16, "Mill Road"), (6, 5, "3. Town")];
-    let f = at(light(screen(&lines), &[(4, 16, 12), (5, 16, 12)]), (6, 16, 12));
-    let go = |had: &[At]| {
-        let form = Form { way: vec![], opened: vec![f.clone()], had: had.to_vec(), wrote: false };
-        typed(&f, &form, &text((6, 16, 12)))
-    };
-    assert!(unknown(go(&[])));
-    assert_eq!(go(&[(4, 16, 12), (5, 16, 12)]), Ok(()));
-}
-
-#[test]
-fn a_label_with_points_and_a_filled_box_right_behind_it_is_no_key() {
-    let lines = [(4, 5, "T.E.L.: 555-0144"), (5, 5, "Z.I.P.: 50173"), (7, 5, "Town")];
-    let f = at(light(screen(&lines), &[(4, 13, 9), (5, 13, 9)]), (7, 13, 9));
-    let form = Form { way: vec![], opened: vec![f.clone()], had: vec![(4, 13, 9), (5, 13, 9)], wrote: false };
-    assert_eq!(typed(&f, &form, &text((7, 13, 9))), Ok(()));
-}
-
-#[test]
 fn a_question_of_the_form_gets_no_enter_either() {
     let f = at(at(screen(&[(9, 5, "Active? (Y/N)"), (11, 5, "Town")]), (11, 30, 9)), (9, 30, 1));
     let around = Around { before: Some(f.clone()), ..Around::default() };
@@ -455,18 +433,28 @@ fn a_question_stops_the_later_letters_too() {
     let mut now = cursor(at(screen(&words), (9, 16, 8)), 9, 17);
     now.cells[9 * 80 + 16] = b'S';
     let t = Text { typed: Some((before.clone(), "S".into())), ..text((9, 16, 8)) };
-    assert!(matches!(typed(&now, &seen(&[], from_ref(&before), 0, false), &t), Err(No::Danger(_))));
+    assert!(matches!(typed(&now, &seen(&[], from_ref(&before), 0, false), &t), Err(No::Allow { .. })));
 }
 
+/// A letter of a text needs the same yes as a key. One yes for this box on this screen counts for the whole text in it.
 #[test]
-fn the_first_letter_is_no_key_of_a_dangerous_line() {
-    let f = at(screen(&[(5, 5, "D. Delete all"), (9, 5, "Number")]), (9, 16, 4));
-    assert!(matches!(letter(&f, (9, 16, 4), 'd'), Err(No::Danger(_))));
-    assert_eq!(letter(&f, (9, 16, 4), 'x'), Ok(()));
-    let foot = at(screen(&[(24, 2, "F4-edit  DEL-delete  INS-insert"), (9, 5, "Number")]), (9, 16, 4));
-    assert_eq!(letter(&foot, (9, 16, 4), 'D'), Ok(()), "that is the key Delete, and no letter");
-    let bare = at(screen(&[(5, 5, "Delete all boats"), (9, 5, "Number")]), (9, 16, 4));
-    assert!(matches!(letter(&bare, (9, 16, 4), 'D'), Err(No::Danger(_))), "a line can start with its first letter too");
+fn a_text_beside_a_dangerous_word_needs_one_yes() {
+    let place = (9, 16, 4);
+    let show = |shown: &str| at(screen(&[(24, 2, "F4-edit  DEL-delete"), (9, 5, "Number"), (9, 16, shown)]), place);
+    let (empty, one) = (show(""), cursor(show("7"), 9, 17));
+    let Err(No::Allow { word, screen }) = letter(&empty, place, '7') else { panic!("the word stands there") };
+    assert_eq!(word, "del");
+    let around = Around { told: vec![finder::learn::look::Told { question: screen, answer: "text".into() }], ..Around::default() };
+    let form = seen(&[], from_ref(&empty), 0, false);
+    let go = |now: &Frame, t: Text| may(now, &table(), &Press::Typed('8'), &around, &form, Some(&t));
+    assert_eq!(go(&empty, text(place)), Ok(()));
+    let after = || Text { typed: Some((empty.clone(), "7".into())), ..text(place) };
+    assert_eq!(go(&one, after()), Ok(()));
+    let mut other = one.clone();
+    other.cells[24 * 80 + 4] = b'5';
+    assert!(go(&other, after()).is_err(), "another screen");
+    let got = may(&empty, &table(), &Press::Key("Enter".into()), &around, &form, None);
+    assert!(matches!(got, Err(No::Allow { .. })), "Enter needs its own yes");
 }
 
 #[test]
@@ -489,7 +477,7 @@ fn words_that_ask_for_a_choice_count_in_every_colour() {
 
 #[test]
 fn a_column_of_lit_keys_is_no_column_of_boxes() {
-    let f = screen(&[(4, 5, "Add"), (5, 5, "Delete"), (6, 5, "Quit"), (5, 1, "To")]);
+    let f = screen(&[(4, 5, "Add"), (5, 5, "Scrap"), (6, 5, "Quit"), (5, 1, "To")]);
     let lit = cursor(light(f, &[(4, 5, 1), (5, 5, 1), (6, 5, 1)]), 5, 5);
     assert!(letter(&lit, (5, 5, 1), 'x').is_err());
     let one = screen(&[(4, 5, "Add"), (5, 5, "X"), (6, 5, "Quit"), (5, 1, "To")]);

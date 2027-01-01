@@ -15,6 +15,7 @@ all learning is done.
 import json, pathlib, subprocess, sys
 
 from compare import compare
+from learn import FATES
 
 REPO = pathlib.Path(__file__).resolve().parents[1]
 PRODUCT, MADE_ON, SEALED = ["sccv", "alankar", "camera3", "dhpos"], ["sccv", "alankar", "camera3"], ["signa"]
@@ -26,7 +27,7 @@ def load(p):
     return json.loads(p.read_text("utf8")) if p.exists() else None
 
 
-KINDS = {"the box": "a box", "the save key": "a key", "a question": "a question", "the letter table": "the letters", "the way to a record": "a way through the menus"}
+KINDS = {"the box": "a box", "the save key": "a key", "a question": "a question", "the letter table": "the letters", "the way to a record": "a way through the menus", "keys on screens": "keys on screens with a dangerous word"}
 
 
 def kind_of(about):
@@ -38,18 +39,16 @@ def numbers(run):
     r = load(pathlib.Path(run["folder"]) / "report.json") if run["folder"] else None
     if r is None:
         return dict(published=False, why=run["why"], saved="0 of 5, not reached", unseen="0 of 5, not reached")
-    count = lambda part: f"{sum(t['saved'] for t in r['tries'] if t['part'] == part)} of 5" if r["tries"] else "0 of 5, not reached"
+    count = lambda part: f"{sum(t["state"] == "saved" and t["openedAgain"] for t in r['tries'] if t['part'] == part)} of 5" if r["tries"] else "0 of 5, not reached"
     bad = [t for t in r["tries"] if t["part"] == "bad"]
     u, g = r["understood"], r["given"]
     if bad:
-        # A report from before the refusal had its own proof says only that the record was not saved.
-        b = bad[0]
-        row = {True: ", and an unfinished row without that value stayed in the file", None: ", and our reader could not read the file after that, so a part of the row may be in it"}.get(b.get("rowInTheFile"), "")
-        said = "saved, and that is wrong" if b["saved"] else OLDER if "refused" not in b else f"{'refused' if b['refused'] else 'not tested'}: {b['how']}{row}"
-    return dict(published=r["published"], why=run["why"], saved=count("test"), unseen=count("unseen"), badRecord=said if bad else None, longestGapMs=r.get("longestGapMs"),
+        b = bad[0]["bad"]
+        said = f"{FATES[b['fate']].format(left=', '.join(b['left']) or 'no value')} How: {b['how']}."
+    return dict(published=r["published"], why=run["why"], saved=count("test"), unseen=count("unseen"), badRecord=said if bad else None, badFate=bad[0]["bad"]["fate"] if bad else None, longestGapMs=r.get("longestGapMs"),
                 boxes=dict(found=len(r["boxes"]), withColumn=sum(bool(b["column"]) for b in r["boxes"]), leftAlone=len(r["leftAlone"])),
                 understood=u and dict(bytes=u["bytes"], of=u["of"], unknown=[[x["at"], x["len"]] for x in u["unknown"]]), copies=r["copies"], seconds=r["seconds"], asks=r["ask"] and kind_of(r["ask"]["about"]),
-                givenByPerson=dict(keysToTheForm=len(g["start"]) + len(g["menu"]), keysToShowARecord=len(g["show"]), answers=len(g["answers"]), names=g["names"], layout=g.get("layout", False), texts=len(g.get("texts", []))),
+                givenByPerson=dict(keysToTheForm=len(g["start"]) + len(g["menu"]), keysToShowARecord=len(g["show"]), answers=len(g["answers"]), keysAllowedOnOneScreen=g["allowed"]["yes"], keysRefusedOnOneScreen=g["allowed"]["no"], names=g["names"], layout=g.get("layout", False), texts=len(g.get("texts", []))),
                 answerFilesStaged=r["staged"]["answerFiles"])
 
 

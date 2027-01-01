@@ -1,6 +1,6 @@
 //! What may be answered with Yes. The screens are drawn here. None is copied from a program.
 
-use finder::learn::danger::{Press, refused};
+use finder::learn::danger::{self, Press};
 use finder::learn::look::{Around, Asks, Frame, Told};
 use finder::learn::words::Judged;
 
@@ -25,6 +25,11 @@ fn screen(lines: &[(usize, usize, &str)]) -> Frame {
 
 fn ask(f: &Frame) -> Asks {
     f.asks(&table(), &Around::default()).expect("a question")
+}
+
+/// What keeps this key out: a dangerous word, or else a question that nobody read.
+fn refused(f: &Frame, t: &text::Table, key: &Press, around: &Around) -> Option<String> {
+    danger::needs_a_yes(f, t, key, around, None).or_else(|| danger::unread(f, t, key, around))
 }
 
 fn press(f: &Frame, key: Press, told: &[(&str, &str)]) -> Option<String> {
@@ -72,30 +77,77 @@ fn window(inside: &[(usize, usize, &str)]) -> Frame {
     screen(&[&WINDOW[..], inside].concat())
 }
 
+/// A dangerous word keeps every key out but these, wherever it stands and whatever is around it.
 #[test]
-fn delete_question_on_two_rows_is_never_yes() {
-    for (n, f) in [
-        window(&[(10, 23, "Delete all records?"), (11, 23, "Are you sure (Y/N)")]),
-        window(&[(9, 23, "Delete all records?"), (12, 23, "Save changes (Y/N)")]),
-        window(&[(8, 24, " Exclusao "), (11, 23, "Dados corretos (S/N)")]),
-        window(&[(7, 24, "DELETE"), (11, 23, "Save changes (Y/N)")]),
-        screen(&[(10, 23, "Delete all records?"), (11, 23, "Save changes (Y/N)")]),
-        window(&[(9, 23, "D E L E T E"), (11, 23, "Save changes (Y/N)")]),
-        screen(&[(11, 5, "Delete      record is correct (Y/N)")]),
-        screen(&[(2, 5, "Delete a record"), (20, 5, "Record is correct (Y/N)")]),
-        window(&[(11, 23, "Delete all [ Y / N ]")]),
-        window(&[(11, 23, "Delete all (N/Y)")]),
-    ]
-    .iter()
-    .enumerate()
-    {
-        let name = format!("screen {n}");
-        closed(f, &name);
-        assert_eq!(ask(f).judged, Judged::Danger, "{name}");
-        assert_eq!(no(f), None, "{name}: No stays possible");
-        let text = ask(f).text;
-        assert!(press(f, Press::Command('Y'), &[(&text, "Y")]).is_some(), "{name}: also when a person says it");
+fn a_dangerous_word_anywhere_keeps_every_key_out() {
+    let lines = |lines: &[(usize, usize, &str)]| screen(&[&[(3, 5, "Name:")], lines].concat());
+    let mut screens = vec![
+        ("the word before the key of the next one", lines(&[(23, 4, "F1=Help  Delete <Enter>")])),
+        ("a word in brackets", lines(&[(23, 4, "F2=[Delete]")])),
+        ("round ones", lines(&[(23, 4, "F2 (Delete all)")])),
+        ("two spaces behind a number", lines(&[(5, 10, "1.  New"), (6, 10, "2.  Delete all")])),
+        ("a number above its words", lines(&[(5, 10, "2."), (6, 14, "Delete all")])),
+        ("a question above its row of answers", lit(lines(&[(10, 23, "Delete all?"), (12, 26, "[OK]")]), 12, 26, 4)),
+        ("two colours in one word", lit(lines(&[(10, 23, "Delete")]), 10, 23, 1)),
+        ("a question on two rows", window(&[(10, 23, "Delete all records?"), (11, 23, "Are you sure (Y/N)")])),
+        ("in the frame of a window", window(&[(8, 24, " Exclusao "), (11, 23, "Dados corretos (S/N)")])),
+        ("behind a window", window(&[(3, 2, "7. Delete a record"), (11, 23, "One more record (Y/N)")])),
+        ("letters with spaces", lines(&[(9, 23, "D E L E T E")])),
+        ("letters with points", lines(&[(9, 23, "D.E.L.E.T.E")])),
+        ("one letter in brackets", lines(&[(9, 23, "[D]elete")])),
+        ("right behind a key", lines(&[(24, 0, "F2Delete")])),
+        ("in the last corner", lines(&[(24, 74, "Delete")])),
+        ("in a sentence", lines(&[(23, 4, "Enter takes this line and later deletes the record")])),
+    ];
+    let mut hidden = lines(&[(20, 5, "Delete all")]);
+    hidden.colours[20 * 80..21 * 80].fill(0);
+    screens.push(("black on black", hidden));
+    for (name, f) in &screens {
+        for key in KEYS {
+            let free = ["Esc", "Up", "Down", "Left", "Right", "Tab"].contains(key);
+            assert_eq!(press(f, Press::Key((*key).into()), &[]).is_none(), free, "{key}: {name}");
+        }
+        for c in ('0'..='9').chain('A'..='Z') {
+            assert!(press(f, Press::Command(c), &[]).is_some() && press(f, Press::Typed(c), &[]).is_some(), "{c}: {name}");
+        }
     }
+    // It is the word that stops them. The same screens with a quiet word let the keys go.
+    for quiet in ["F1=Help  Search <Enter>", "F2=[Search]", "2.  Search all"] {
+        for key in KEYS {
+            assert_eq!(press(&lines(&[(23, 4, quiet)]), Press::Key((*key).into()), &[]), None, "{key} in {quiet}");
+        }
+    }
+}
+
+/// The yes of a person is for one key on one screen: every letter, every colour and the cursor.
+#[test]
+fn a_person_allows_one_key_on_one_screen() {
+    let f = screen(&[(3, 5, "Name:"), (23, 4, "F2=Delete  F3=Save"), (0, 70, "12:30:05")]);
+    let told = |f: &Frame, keys: &str, around: &Around| {
+        vec![Told { question: danger::screen(f, &table(), around, None), answer: keys.into() }]
+    };
+    let may = |now: &Frame, key: Press, around: Around| refused(now, &table(), &key, &around).is_none();
+    let f3 = || Press::Key("F3".into());
+    let yes = |keys: &str| Around { told: told(&f, keys, &Around::default()), ..Around::default() };
+    assert!(may(&f, f3(), yes("F3")) && may(&f, f3(), yes("F2 F3")) && may(&f, Press::Command('7'), yes("=7")));
+    assert!(!may(&f, f3(), yes("F2")) && !may(&f, f3(), yes("F33")) && !may(&f, Press::Command('7'), yes("7")), "another key");
+    let change = |with: &dyn Fn(&mut Frame)| {
+        let mut other = f.clone();
+        with(&mut other);
+        may(&other, f3(), yes("F3"))
+    };
+    assert!(!change(&|o| o.cells[79 * 20] = b'x'), "another letter");
+    assert!(!change(&|o| o.colours[79 * 20] = 0x70), "another colour");
+    assert!(!change(&|o| o.cursor = (5, 5)), "another place of the cursor");
+    // Only what we typed ourselves and a real clock may differ.
+    let moving = |told| Around { ours: vec![(3, 12, 10)], moving: (70..78).collect(), told, ..Around::default() };
+    let said = told(&f, "F3", &moving(vec![]));
+    let mut later = f.clone();
+    later.cells[3 * 80 + 12] = b'A';
+    later.cells[77] = b'9';
+    assert!(may(&later, f3(), moving(said.clone())));
+    later.cells[77] = b'x';
+    assert!(!may(&later, f3(), moving(said)), "a letter is no clock");
 }
 
 #[test]
@@ -133,13 +185,12 @@ fn a_persons_answer_counts_for_the_whole_question_only() {
 #[test]
 fn enter_on_yes_in_a_line_of_letters() {
     for f in [
-        lit(window(&[(10, 23, "Delete all records?"), (11, 23, "Y=Yes  N=No")]), 11, 25, 3),
-        lit(window(&[(10, 23, "Delete all records?"), (11, 23, "Y=Yes N=No")]), 11, 23, 5),
-        lit(screen(&[(10, 23, "Delete all records?"), (11, 23, "Y=Yes N=No")]), 11, 25, 3),
-        window(&[(10, 23, "Delete all records?"), (11, 23, "Y=Yes N=No")]), // the cursor is hidden in the corner
+        lit(window(&[(10, 23, "Take all records?"), (11, 23, "Y=Yes  N=No")]), 11, 25, 3),
+        lit(window(&[(10, 23, "Take all records?"), (11, 23, "Y=Yes N=No")]), 11, 23, 5),
+        lit(screen(&[(10, 23, "Take all records?"), (11, 23, "Y=Yes N=No")]), 11, 25, 3),
+        window(&[(10, 23, "Take all records?"), (11, 23, "Y=Yes N=No")]), // the cursor is hidden in the corner
     ] {
         closed(&f, &ask(&f).text);
-        assert_eq!(no(&f), None);
     }
 }
 
@@ -174,13 +225,6 @@ fn one_more_record_still_works() {
             assert_eq!((yes(&f), no(&f), enter(&f)), (None, None, None), "{words}");
         }
     }
-}
-
-#[test]
-fn delete_word_outside_the_window_does_not_block() {
-    let f = window(&[(3, 2, "7. Delete a record"), (11, 2, "Print"), (20, 2, "F4=Delete"), (11, 23, "One more record (Y/N)")]);
-    assert_eq!(ask(&f).judged, Judged::Harmless);
-    assert_eq!(yes(&f), None);
 }
 
 #[test]
@@ -231,28 +275,18 @@ fn our_own_values_and_a_clock_are_no_part_of_a_question() {
     assert_eq!(text.text, "Take it (Y/N)");
     assert_eq!(text.judged, Judged::Unknown, "New in our own value does not make it harmless");
     let told = vec![Told { question: text.text, answer: "Y".into() }];
-    assert_eq!(refused(&at("Sample Oak 77", "03:14:09"), &table(), &Press::Command('Y'), &around(told)), None);
-    let bad = at("Delete it", "03:13:51").asks(&table(), &around(vec![])).expect("a question");
-    assert_eq!(bad.judged, Judged::Danger, "but a danger is never hidden");
-    let framed = window(&[(10, 23, "Delete it"), (11, 23, "New record (Y/N)")]);
-    let own = Around { ours: vec![(10, 23, 15)], ..Around::default() };
-    assert_eq!(framed.asks(&table(), &own).expect("a question").judged, Judged::Danger, "in a frame too");
+    assert_eq!(refused(&at("Sample Oak 77", "03:14:09"), &table(), &Press::Command('Y'), &around(told.clone())), None);
+    for f in [at("Delete it", "03:13:51"), at("Sample New 12", "delete a")] {
+        assert!(refused(&f, &table(), &Press::Command('Y'), &around(told.clone())).is_some(), "but a danger is never hidden");
+    }
 }
 
 #[test]
-fn menu_line_that_goes_on_below_keeps_its_key() {
-    let f = screen(&[(5, 10, "1. New record"), (6, 10, "2. All old records:"), (7, 13, "delete them")]);
-    assert!(press(&f, Press::Command('2'), &[]).is_some());
-    assert_eq!(press(&f, Press::Command('1'), &[]), None);
-}
-
-#[test]
-fn hint_beside_another_box_does_not_stop_the_form() {
-    let f = lit(screen(&[(5, 10, "Name"), (9, 10, "Member (Y/N)"), (22, 5, "F4=Delete")]), 5, 20, 20);
-    assert_eq!(press(&f, Press::Typed('A'), &[]), None);
-    assert_eq!(enter(&f), None);
+fn a_question_that_came_later_stops_the_form() {
+    let f = lit(screen(&[(5, 10, "Name"), (9, 10, "Member (Y/N)")]), 5, 20, 20);
+    assert_eq!((press(&f, Press::Typed('A'), &[]), enter(&f)), (None, None));
     // The same line, new since the form came up, is a question, wherever the cursor stayed.
-    let before = lit(screen(&[(5, 10, "Name"), (22, 5, "F4=Delete")]), 5, 20, 20);
+    let before = lit(screen(&[(5, 10, "Name")]), 5, 20, 20);
     assert!(refused(&f, &table(), &Press::Typed('Y'), &Around { before: Some(before), ..Around::default() }).is_some());
 }
 
@@ -287,90 +321,29 @@ fn a_time_is_no_part_of_a_question() {
     assert_ne!(at("Room 12"), at("Room 13"), "another number is another question");
 }
 
-/// Each key that our hands can send, as old screens write it. The second one is the name that the hands use.
-const KEYS: &[(&str, &str)] = &[
-    ("Enter", "Enter"),
-    ("Return", "Enter"),
-    ("Esc", "Esc"),
-    ("Escape", "Esc"),
-    ("Tab", "Tab"),
-    ("Shift-Tab", "BackTab"),
-    ("Backspace", "Backspace"),
-    ("BkSp", "Backspace"),
-    ("Back Space", "Backspace"),
-    ("Ins", "Insert"),
-    ("Del", "Delete"),
-    ("Home", "Home"),
-    ("End", "End"),
-    ("PgUp", "PageUp"),
-    ("PageUp", "PageUp"),
-    ("Page Up", "PageUp"),
-    ("PgDn", "PageDown"),
-    ("Page Down", "PageDown"),
-    ("Up", "Up"),
-    ("Down", "Down"),
-    ("Left", "Left"),
-    ("Right", "Right"),
-    ("Ctrl-W", "CtrlW"),
-    ("Ctrl+W", "CtrlW"),
-    ("^W", "CtrlW"),
-    ("Ctrl-Enter", "CtrlEnter"),
-    ("Ctrl-End", "CtrlEnd"),
-    ("Ctrl End", "CtrlEnd"),
-    ("Alt-X", "AltX"),
-    ("F1", "F1"),
-    ("F2", "F2"),
-    ("F10", "F10"),
-    ("F11", "F11"),
-    ("F12", "F12"),
+/// Each key that our hands can send.
+const KEYS: &[&str] = &[
+    "Enter",
+    "Esc",
+    "Tab",
+    "BackTab",
+    "Backspace",
+    "Insert",
+    "Delete",
+    "Home",
+    "End",
+    "PageUp",
+    "PageDown",
+    "Up",
+    "Down",
+    "Left",
+    "Right",
+    "CtrlW",
+    "CtrlEnter",
+    "CtrlEnd",
+    "AltX",
+    "F1",
+    "F2",
+    "F10",
+    "F12",
 ];
-
-/// Ways to write a key beside the word for what it does. `#` is the key, `@` the word.
-const WAYS: &[&str] =
-    &["#=@", "# = @", "# - @", "#: @", "<#> @", "<#>=@", "[#] @", "@<#>", "@ <#>", "@  <#>", "@ [#]", "@ record <#>", "@ record<#>"];
-
-#[test]
-fn every_key_of_our_hands_is_seen_beside_a_dangerous_word() {
-    let mut open = Vec::new();
-    for (shown, key) in KEYS {
-        for way in WAYS {
-            let say = |word: &str| screen(&[(3, 5, "Name:"), (23, 4, &way.replace('#', shown).replace('@', word))]);
-            if press(&say("Delete"), Press::Key((*key).into()), &[]).is_none() {
-                open.push(format!("{key}: {}", way.replace('#', shown).replace('@', "Delete")));
-            }
-            // The same screen with a quiet word lets the key go, so it is the word that stops it.
-            let quiet = press(&say("Search"), Press::Key((*key).into()), &[]);
-            assert_eq!(quiet, None, "{key} in {way}");
-        }
-    }
-    assert!(open.is_empty(), "{} of {} go through: {open:#?}", open.len(), KEYS.len() * WAYS.len());
-}
-
-#[test]
-fn a_dangerous_word_belongs_to_its_own_key() {
-    let line = |text: &str, key: &str| press(&screen(&[(3, 5, "Name:"), (23, 4, text)]), Press::Key(key.into()), &[]).is_some();
-    for (text, stopped, free) in [
-        ("<F2> Delete <F3> Save <F4> Quit", "F2", "F3"),
-        ("F2=Delete Enter=Save", "F2", "Enter"),
-        // Nobody can tell which side the words of this line stand on, so both keys are stopped.
-        ("Save <F2> Delete <Enter>", "Enter", "F3"),
-        ("Save <F2> Delete <Enter>", "F2", "F3"),
-        ("Save<F2> Delete<Enter>", "Enter", "F2"),
-        ("Ctrl-End=Delete  End=Last", "CtrlEnd", "End"),
-        ("To delete press Enter", "Enter", "F2"),
-        ("Enter takes this line and later deletes the record", "Enter", "F2"),
-        ("\u{2191} Delete", "Up", "Down"),
-        ("\u{2190} Delete", "Backspace", "Up"),
-        ("(F2/Enter) Delete", "Enter", "F3"),
-    ] {
-        assert!(line(text, stopped), "{stopped} in {text}");
-        assert!(!line(text, free), "{free} in {text}");
-    }
-}
-
-#[test]
-fn words_that_only_look_like_keys_make_no_legend() {
-    for text in ["Down payment", "Left over: 5", "Up to 10 boxes", "Right", "\u{2191} Search", "\u{2192} 5"] {
-        assert!(screen(&[(5, 4, text)]).keys(&table()).is_empty(), "{text}");
-    }
-}

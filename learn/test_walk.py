@@ -87,7 +87,7 @@ class Screen:
     """An old program with one box."""
 
     def __init__(self):
-        self.cells, self.at, self.got = bytearray(b" " * 2000), (4, 10), []
+        self.cells, self.at, self.got, self.gap = bytearray(b" " * 2000), (4, 10), [], 0
 
     def frame(self):
         return dict(rows=25, cells=bytes(self.cells), colours=b"\x07" * 2000, cursor=list(self.at))
@@ -112,13 +112,13 @@ class Fingers(unittest.TestCase):
     def hands(self, p):
         h = hands.Hands()
         h.p = p
-        return h, h.print(p.frame())
+        return h, h.whole(p.frame())
 
     def test_a_key_goes_in_only_on_the_screen_that_was_seen(self):
         h, seen = self.hands(p := Screen())
-        self.assertEqual([h.letter("old", 65), h.key("old", name="Enter")], [dict(moved=True)] * 2)
-        self.assertEqual(h.letter(seen, 65), dict(taken=True))
-        self.assertEqual([h.letter(seen, 66), h.key(seen, name="Delete")], [dict(moved=True)] * 2, "its own letter made another screen")
+        self.assertEqual([h.letter("old", 65)["moved"], h.key("old", name="Enter")["moved"]], [True] * 2)
+        self.assertEqual(h.letter(seen, 65)["moved"], False)
+        self.assertEqual([h.letter(seen, 66)["moved"], h.key(seen, name="Delete")["moved"]], [True] * 2, "its own letter made another screen")
         self.assertEqual((bytes(p.got), h.keys), (b"A", 1))
 
     def test_nothing_can_be_sent_without_a_screen(self):
@@ -126,16 +126,15 @@ class Fingers(unittest.TestCase):
         for send in (lambda: h.key(name="Enter"), lambda: h.letter(byte=65)):
             self.assertRaises(TypeError, send)
 
-    def test_only_digits_and_marks_are_a_clock(self):
-        h, _ = self.hands(p := Screen())
+    def test_the_whole_screen_counts_also_where_it_moves(self):
+        h, seen = self.hands(p := Screen())
         h.ignore = [5, 6]
-        p.cells[5:7] = b"59"
-        seen = h.print(p.frame())
-        p.cells[5:7] = b"00"
-        self.assertEqual(h.print(p.frame()), seen)
-        for new in (b"0D", b"?0"):
-            p.cells[5:7] = new
-            self.assertNotEqual(h.print(p.frame()), seen)
+        for cells, colours, at in ((b"59", 7, (4, 10)), (b"  ", 0x70, (4, 10)), (b"  ", 7, (4, 11))):
+            p.cells[5:7], p.at = cells, at
+            f = dict(p.frame(), colours=bytes([colours]) * 2000)
+            self.assertNotEqual(h.whole(f), seen)
+        p.cells[5:7], p.at = b"59", (4, 10)
+        self.assertEqual((h.key(seen, name="Enter")["moved"], p.got), (True, []), "a clock that ticks is another screen for a key")
 
 
 class Held(unittest.TestCase):

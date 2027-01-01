@@ -111,10 +111,12 @@ fn new_rows<'a>(before: &[Table], after: &'a Table) -> (bool, Vec<&'a Row>) {
     (same || after.rows.iter().zip(old).all(|(b, a)| a == b || a.deleted), new.collect())
 }
 
-/// Look for the new record of one run. Tables with a living row first, then those with the most typed values.
-pub fn landed(before: &[Table], after: &[Table], typed: &BTreeMap<String, String>) -> Vec<Landed> {
+/// Look for the new record of one run. Tables with a living row first, then those with the most typed values. Once the file of the record
+/// is known, `file` names it, and a row somewhere else says nothing.
+pub fn landed(before: &[Table], after: &[Table], file: Option<&str>, typed: &BTreeMap<String, String>) -> Vec<Landed> {
     let mut got: Vec<Landed> = after
         .iter()
+        .filter(|t| file.is_none_or(|f| f == t.file))
         .filter_map(|t| {
             let (old_rows_same, new) = new_rows(before, t);
             let live: Vec<_> = new.iter().filter(|r| !r.deleted).collect();

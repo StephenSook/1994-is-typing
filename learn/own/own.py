@@ -58,7 +58,7 @@ def main():
     else:
         (top / "layout.json").write_text(json.dumps(layout()))
         way = ["--menu", "=1", "--show", "=2", "={code}", "Enter", "--layout", top / "layout.json"]
-    sys.exit(subprocess.run([HERE.parents[1] / "scripts/learn", top / name, "--run", f"{name.upper()}.COM", *way, "--out", top / "out", "--work", top]).returncode)
+    sys.exit(subprocess.run([HERE.parents[1] / "scripts/learn", top / name, "--run", f"{name.upper()}.COM", *way, "--out", top / "out", "--work", top, *sys.argv[3:]]).returncode)
 
 
 if __name__ == "__main__":

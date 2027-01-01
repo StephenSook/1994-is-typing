@@ -229,7 +229,8 @@ pub fn asked_words(frame: &Frame, table: &Table, row: usize, typed: &[String]) -
 
 /// The new row that the values are in, when there is one. A row with the deleted mark is no record.
 pub fn record(rows: Vec<Landed>, typed: usize) -> Option<Landed> {
-    rows.into_iter().find(|r| r.alive == 1 && r.old_rows_same && r.found.len() * 2 >= typed)
+    let good = |r: &Landed| r.alive == 1 && r.old_rows_same && r.found.len() * 2 >= typed;
+    rows.into_iter().filter(good).min_by_key(|r| std::cmp::Reverse(r.found.len()))
 }
 
 /// Which column belongs to each box, and why. `alone` holds the columns that changed when only this box changed, and `held` the columns
@@ -284,9 +285,10 @@ pub fn proven(typed: &str, stored: &str, shown: &str) -> String {
     typed.chars().zip(stored.chars()).zip(shown.chars()).filter(|((a, b), c)| a == b && a == c).map(|((a, _), _)| a).collect()
 }
 
-/// `empty`: how many values were found when this box was left empty. A number is stored as 0 then, so such a box must be filled.
-pub fn required(empty: Option<usize>, stopped: bool, full: usize, kind: &str) -> bool {
-    !(empty.is_some_and(|found| found + 1 >= full) && !stopped && !is_number(kind))
+/// `empty`: when this box was left empty, its own column stayed empty and every other value stood in its own column. A number is stored as 0
+/// then, so such a box must be filled.
+pub fn required(empty: bool, stopped: bool, kind: &str) -> bool {
+    !(empty && !stopped && !is_number(kind))
 }
 
 /// Where one record and one column stand in a dBase file: from which byte, how many.

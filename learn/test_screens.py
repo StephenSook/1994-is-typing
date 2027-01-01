@@ -5,10 +5,11 @@
 `cargo test -p finder` runs it too, with the gate that it just built. Each program notes every key with the screen that it had when the
 key came. So a test can say: this letter never came while that menu stood there.
 """
-import os, contextlib, json, pathlib, sys, tempfile, types, unittest
+import contextlib, json, os, pathlib, struct, sys, tempfile, time, types, unittest
 
 sys.path[:0] = [str(pathlib.Path(__file__).resolve().parent), str(pathlib.Path(__file__).resolve().parents[1] / "spikes/2a")]
 import follow, hands, one
+from allow import Allowed
 from walk import Walk
 
 PLAIN, LIT = 0x07, 0x70
@@ -17,6 +18,8 @@ NAMES = {code: name for name, code in hands.KEYS.items()}
 
 class Program:
     """A screen, a cursor, and `react`: what the program does with one key. `later` changes the screen after so many looks at it."""
+
+    gap = 0
 
     def __init__(self, lines, lit=(), cursor=(24, 0), react=None):
         self.got, self.changes, self.looks, self.later, self.react = [], [], 0, None, react or Program.write
@@ -116,8 +119,19 @@ class InProcess(hands.Hands):
         pass
 
 
+class Nobody(Allowed):
+    """Nobody sits there. It counts who would have been asked."""
+
+    def __init__(self):
+        self.all, self.asked = {}, []
+
+    def ask(self, screen, key, word, lines, cursor):
+        self.asked.append((screen, key, word))
+        return False
+
+
 def setup(**more):
-    return types.SimpleNamespace(**{**dict(folder="", home="", lines=[], number=437, table="cp437", conf={}, idle=[], start=[], menu=[], quiet=0, seed=1, told=[], secret=set(), texts={},
+    return types.SimpleNamespace(**{**dict(folder="", home="", lines=[], number=437, table="cp437", conf={}, idle=[], start=[], menu=[], quiet=0, seed=1, told=[], allowed=Nobody(), seen=[], gaps=[], secret=set(), texts={},
                                            byte=lambda ch: ch.encode("cp437")[0]), **more})
 
 
@@ -248,10 +262,20 @@ class Letters(Case):
         p = Program([(9, 0, "Code")], [[9, 16, 1]], (9, 16))
         c = self.copy(p, idle=list(range(9 * 80, 9 * 80 + 13)))
         c.begin([9, 16, 1])
-        seen = c.f["print"]
+        seen = c.f["whole"]
         p.put_words(9, 0, "Delete? (Y/N)")
         got = c.hands("key", byte=ord("Y"), seen=seen)
         self.assertEqual((got.get("moved"), p.keys()), (True, []))
+
+    def test_a_digit_of_a_clock_is_a_change_too(self):
+        """"2. Delete" can come out of a clock, and the 2 is a key. So the place of a clock is compared like every other place."""
+        p = Program([(0, 70, "10:20:31"), (9, 5, "Name")], [BOX], (9, 16))
+        c = self.copy(p, idle=[76, 77])
+        for do, more in (("key", dict(name="Enter")), ("letter", dict(byte=65))):
+            p.put_words(0, 77, "1")
+            c.still(0)
+            p.put_words(0, 77, "2")
+            self.assertEqual((c.hands(do, seen=c.f["whole"], **more).get("moved"), p.keys()), (True, []), do)
 
     def test_a_clock_still_ticks(self):
         p = Program([(0, 70, "10:20:30"), (9, 5, "Name")], [BOX], (9, 16))
@@ -260,7 +284,7 @@ class Letters(Case):
 
         def tick(p):
             p.put_words(0, 76, f"{(p.looks * 7) % 60:02d}")
-            p.later = (p.looks + 1, tick)
+            p.later = (p.looks + 9, tick)
         p.later = (1, tick)
         self.assertEqual((c.type(BOX, "Anna")["typed"], p.letters()), (4, "Anna"))
 
@@ -333,7 +357,14 @@ class Letters(Case):
             InProcess.program = p
             m = dict(self.MAP, openRow=dict(by="key", keys=[dict(press=dict(text="{last-name}"))]))
             got = follow.open_again(setup(home=self.top.name, folder=self.top.name), m, {"last-name": "D"}, self.out(), None)
-            self.assertEqual((p.letters(), got["frame"]), ("", None), box)
+            self.assertEqual((p.letters(), got["run"]), ("", None), box)
+
+    def test_the_longest_moment_counts_while_a_record_is_opened_again_too(self):
+        p = Program([(9, 5, "Boats")], (), (20, 0), lambda p, key: None)
+        p.gap, InProcess.program = 0.25, p
+        s = setup(home=self.top.name, folder=self.top.name)
+        follow.open_again(s, dict(self.MAP, openRow=dict(by="last", keys=[dict(press=dict(key="End"))])), {"last-name": "D"}, self.out(), None)
+        self.assertEqual((p.keys(), max(s.gaps)), (["End"], 0.25))
 
     def test_the_key_of_the_record_never_goes_into_a_menu(self):
         p = Program(self.MENU, [[9, 16, 4]], (9, 16), lambda p, key: None)
@@ -369,9 +400,8 @@ class Letters(Case):
 
 
 class Keys(Case):
-    def test_every_key_of_our_hands_is_stopped_by_a_dangerous_word_beside_it(self):
+    def test_every_key_of_our_hands_is_stopped_by_a_dangerous_word_anywhere(self):
         self.assertGreater(len(hands.KEYS), 25)
-        shown = lambda k: {"BackTab": "Shift-Tab"}.get(k, k.replace("Ctrl", "Ctrl-").replace("Alt", "Alt-").replace("Page", "Page "))
         program = Program([(3, 5, "Name:")])
         c = self.copy(program)
 
@@ -381,11 +411,42 @@ class Keys(Case):
             return c._gate({"key": key}, key)
 
         for key in hands.KEYS:
-            name = shown(key)
-            for way in (f"{name}=Delete", f"<{name}> Delete", f"Delete <{name}>", f"Delete<{name}>"):
-                with self.assertRaises(one.Danger, msg=way):
-                    gate(key, way)
-            self.assertIsNone(gate(key, f"{name}=Search"), key)
+            for line in ("F1=Help  Delete <Enter>", "2.  Delete all", "D e l e t e", "[DELETE]"):
+                if key in ("Esc", "Up", "Down", "Left", "Right", "Tab"):
+                    self.assertIsNone(gate(key, line), (key, line))
+                else:
+                    with self.assertRaises(one.Danger, msg=(key, line)):
+                        gate(key, line)
+            self.assertIsNone(gate(key, "F1=Help  Search <Enter>"), key)
+
+    def test_a_person_allows_one_key_on_one_screen(self):
+        p = Program([(3, 5, "Name:"), (23, 4, "F2 Delete")])
+        top = tempfile.TemporaryDirectory()
+        self.addCleanup(top.cleanup)
+        given = Allowed(top.name)
+        c = self.copy(p, allowed=given)
+        for key in ("Enter", "F2"):
+            with self.assertRaises(one.Danger):
+                c.press(key)
+        [(screen, asked)] = given.all.items()
+        self.assertEqual((asked["keys"], asked["lines"][23].strip()), (dict(Enter=None, F2=None), "F2 Delete"))
+        given.say(screen, "Enter", True), given.say(screen, "F2", False)
+        c = self.copy(p, allowed=Allowed(top.name))
+        c.press("Enter")
+        with self.assertRaises(one.Danger):
+            c.press("F2")
+        p.put_words(23, 4, "F2 Delete all")
+        c.still(0)
+        with self.assertRaises(one.Danger, msg="one letter more is another screen"):
+            c.press("Enter")
+        self.assertEqual((p.keys(), Allowed(top.name).count()), (["Enter"], dict(screens=2, yes=1, no=1, open=1)))
+
+    def test_nobody_there_is_a_no_and_waits_once(self):
+        with tempfile.TemporaryDirectory() as top:
+            given, t = Allowed(top, 0.6), time.time()
+            for key in ("F1", "F2", "F3"):
+                self.assertFalse(given.ask("s", key, "delete", [""], [0, 0]))
+            self.assertLess(time.time() - t, 2)
 
 
 class NotTaken(Case):
@@ -417,7 +478,7 @@ class NotTaken(Case):
         for after in (0, 2):
             p, c = self.deaf(after)
             self.assertEqual(self.stuck(c, lambda: c.type(BOX, "ABC")), after + 1)
-            self.assertEqual((c.tried["sent"], c.tried["took"], len(p.got)), (after, after, after))
+            self.assertEqual((c.tried, len(p.got)), ("B" if after else None, after))
 
     def test_an_answer_that_was_not_taken_is_no_answer(self):
         p, c = self.deaf()
@@ -440,27 +501,36 @@ class NotTaken(Case):
         finally:
             follow.Typist.open_form = real
 
-    def refused(self, made):
+    def fate(self, made, wrote=b""):
+        """What the one proof says, with real files: one old row, and what the program wrote."""
+        m = json.loads((one.REPO / "docs/results/learned/sccv/map.json").read_text("utf8"))
+        box = dict(Letters.MAP["boxes"][0], key="name", at=BOX, column="LAST", maxBytes=8)
+        m.update(boxes=[box], keyColumn="LAST", file="A.DBF", endKeys=[dict(press=dict(key="F10"))], maskedCells=[], openRow=dict(by="key", keys=[]))
+        head = b"\x03\x5f\x01\x01" + struct.pack("<IHH", 1, 65, 9) + bytes(20) + b"LAST".ljust(11, b"\0") + b"C" + bytes(4) + bytes([8, 0]) + bytes(14) + b"\r"
+        home = pathlib.Path(self.top.name) / "home"
+        for folder, more in ((home, b""), (pathlib.Path(made["after"]), wrote)):
+            folder.mkdir(exist_ok=True)
+            (folder / "A.DBF").write_bytes(head + b" Oldest  " + more + b"\x1a")
         brain = one.Brain()
         self.addCleanup(brain.close)
-        typed = {k: made["sent"].get("name", {}).get(k, 0) for k in ("sent", "took", "of")}
-        return brain("refusal", bad=dict(typed, stopped=dict(here=made["at_box"] == "name", byBox=made["told_no"]), rows=0, wrong=False, unread=False))
+        return brain("proof", map=m, before=str(home), after=str(made["after"]), asked=dict(name="ABC"), run=made["run"], again=None, bad="name")["bad"]
 
     def test_a_run_with_such_a_key_is_no_refusal(self):
         p = Program([(9, 5, "Name")], [BOX], BOX[:2])
         p.put = lambda code, same: "left"
         made = self.record(p)
         self.assertIn("did not take the key", made["stop"])
-        self.assertEqual((made["told_no"], self.refused(made)["refused"]), (False, False))
+        self.assertEqual(self.fate(made)["fate"], "cannot_say")
 
-    def test_a_box_that_changes_our_letters_says_no_and_the_proof_stays(self):
+    def test_a_box_that_changes_our_letters_says_no(self):
         def react(p, key):
             p.write(key)
             if key == "B":
                 p.put_words(*BOX[:2], "??")
 
         made = self.record(Program([(9, 5, "Name")], [BOX], BOX[:2], react))
-        self.assertEqual(self.refused(made), dict(self.refused(made), refused=True, how="its box did not take letter 2 of 3"))
+        self.assertEqual(self.fate(made), dict(fate="refused", how="its box did not take letter 2 of 3", left=[]))
+        self.assertEqual([s["from"] for s in made["run"]["steps"]], ["name"] * 2)
 
     def test_a_change_somewhere_else_is_no_answer_of_the_box(self):
         def react(p, key):
@@ -470,7 +540,7 @@ class NotTaken(Case):
 
         made = self.record(Program([(9, 5, "Name")], [BOX], BOX[:2], react))
         self.assertTrue(made["stop"])
-        self.assertFalse(self.refused(made)["refused"])
+        self.assertEqual(self.fate(made)["fate"], "cannot_say")
 
 
 class Forms(Case):

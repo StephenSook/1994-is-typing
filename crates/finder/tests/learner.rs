@@ -1,14 +1,13 @@
 //! The rules of the learner that must be right. Files and names are made here.
 
 use contract::Column;
-use finder::learn::danger::{Press, refused};
 use finder::learn::evidence::{self, Files};
-use finder::learn::gate::{Bad, Part, Stopped, Try, publish, refusal};
+use finder::learn::gate::{Part, Try, publish};
 use finder::learn::invent::{Kind, Want, bad, value};
-use finder::learn::look::{Around, Frame};
 use finder::learn::names::{Fix, name};
 use finder::learn::question::{Open, best};
-use finder::learn::saved::stands_alone;
+use finder::learn::proof::Fate;
+use finder::learn::saved::{State, stands_alone};
 use finder::learn::words::dangerous;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -47,12 +46,12 @@ fn typed() -> BTreeMap<String, String> {
 
 #[test]
 fn a_deleted_row_is_no_record() {
-    let got = evidence::landed(&read(&[OLD]), &read(&[OLD, ('*', "Sample", "7")]), &typed());
+    let got = evidence::landed(&read(&[OLD]), &read(&[OLD, ('*', "Sample", "7")]), None, &typed());
     assert_eq!((got[0].alive, got[0].dead), (0, 1));
-    let got = evidence::landed(&read(&[OLD]), &read(&[OLD, (' ', "Sample", "7")]), &typed());
+    let got = evidence::landed(&read(&[OLD]), &read(&[OLD, (' ', "Sample", "7")]), None, &typed());
     assert_eq!((got[0].alive, got[0].dead, got[0].old_rows_same), (1, 0, true));
     assert_eq!(got[0].found["name"], ["NAME"]);
-    let got = evidence::landed(&read(&[OLD]), &read(&[(' ', "Pine", "1"), (' ', "Sample", "7")]), &typed());
+    let got = evidence::landed(&read(&[OLD]), &read(&[(' ', "Pine", "1"), (' ', "Sample", "7")]), None, &typed());
     assert!(!got[0].old_rows_same, "an old row was changed");
 }
 
@@ -104,23 +103,6 @@ fn dangerous_keys_in_the_languages_of_our_programs() {
 }
 
 #[test]
-fn a_dangerous_key_is_not_pressed() {
-    let t = text::Table::by_name("cp437").expect("cp437");
-    let mut f = Frame { rows: 25, cursor: (3, 3), cells: vec![32; 2000], colours: vec![7; 2000] };
-    for (i, b) in b"F2-print  F4-edit  DEL-delete  F10=Close day  7. Close Register  F3-save".iter().enumerate() {
-        f.cells[24 * 80 + i] = *b;
-    }
-    let press = |p: Press| refused(&f, &t, &p, &Around::default());
-    for k in ["F2", "Delete", "F10"] {
-        assert!(press(Press::Key(k.into())).is_some(), "{k}");
-    }
-    assert!(press(Press::Command('7')).is_some());
-    for k in ["F4", "F3", "Esc", "Down"] {
-        assert_eq!(press(Press::Key(k.into())), None, "{k}");
-    }
-}
-
-#[test]
 fn renamed_field_stays_renamed() {
     let at = (8, 22, 5);
     let boxes = [(Some("Codigo".to_owned()), at), (Some("Nome".to_owned()), (9, 22, 35))];
@@ -138,11 +120,11 @@ fn renamed_field_stays_renamed() {
 fn tries() -> Vec<Try> {
     let one = |part, n: usize| Try {
         part,
-        values: format!("{part:?}{n}"),
+        values: [("name".to_owned(), format!("{part:?}{n}"))].into(),
         map: "m".into(),
-        checked: part != Part::Bad,
-        reopened: part != Part::Bad,
-        refused: part == Part::Bad,
+        state: if part == Part::Bad { State::NotSaved } else { State::Saved },
+        opened_again: part != Part::Bad,
+        fate: (part == Part::Bad).then_some(Fate::Refused),
     };
     let mut all: Vec<Try> = (0..5).map(|n| one(Part::Test, n)).collect();
     all.push(one(Part::Bad, 0));
@@ -152,21 +134,28 @@ fn tries() -> Vec<Try> {
 
 #[test]
 fn published_only_after_all_tests() {
-    assert!(publish(&tries()).published);
+    let first = tries()[0].values.clone();
+    assert!(publish(&tries(), std::slice::from_ref(&first)).published);
     let no = |change: &dyn Fn(&mut Vec<Try>), why: &str| {
         let mut t = tries();
         change(&mut t);
-        assert!(!publish(&t).published, "{why}");
+        assert!(!publish(&t, &[]).published, "{why}");
     };
-    no(&|t| t[2].checked = false, "a test record is missing");
-    no(&|t| t[2].reopened = false, "it was not seen again");
+    no(&|t| t[2].state = State::NotSaved, "a test record is missing");
+    no(&|t| t[2].opened_again = false, "it was not seen again");
     no(&|t| t[2].values = t[1].values.clone(), "the same record twice");
     no(&|t| drop(t.remove(5)), "no bad record");
-    no(&|t| (t[5].checked, t[5].refused) = (true, false), "the bad record was saved");
-    no(&|t| t[8].checked = false, "a new record is missing");
+    no(&|t| (t[5].state, t[5].fate) = (State::Saved, Some(Fate::Accepted)), "the bad record was saved");
+    for fate in [None, Some(Fate::Accepted), Some(Fate::Changed), Some(Fate::CannotSay)] {
+        no(&|t| t[5].fate = fate, "nobody can say that it was refused");
+    }
+    no(&|t| t[8].state = State::NotSaved, "a new record is missing");
     no(&|t| drop(t.pop()), "four new records");
     no(&|t| t[8].values = t[0].values.clone(), "a new record was seen before");
     no(&|t| t[8].map = "other".into(), "the map changed");
+    // A copy that only looked around typed it already. That is no new record either.
+    let typed_before = tries()[8].values.clone();
+    assert!(!publish(&tries(), &[typed_before]).published);
 }
 
 #[test]
@@ -257,35 +246,6 @@ fn a_number_in_bytes_does_not_shorten_its_box() {
     assert_eq!(finder::learn::map::limit(7, "digits", 5), 5);
     assert_eq!(finder::learn::map::limit(30, "C", 20), 20);
     assert_eq!(finder::learn::map::limit(30, "text-len", 21), 20, "the first byte is the length");
-}
-
-/// 0: a letter was refused. 1: the program stayed in the box. 2: nothing was saved. 3: our check found something else.
-fn bad_run(what: usize) -> Bad {
-    let here = Some(Stopped { here: true, by_box: true });
-    match what {
-        0 => Bad { sent: 2, took: 0, of: 5, stopped: here, ..Bad::default() },
-        1 => Bad { sent: 5, took: 5, of: 5, stopped: here, ..Bad::default() },
-        2 => Bad { sent: 5, took: 5, of: 5, ..Bad::default() },
-        _ => Bad { sent: 5, took: 5, of: 5, rows: 1, wrong: true, ..Bad::default() },
-    }
-}
-
-#[test]
-fn a_bad_record_needs_a_real_no() {
-    for n in 0..4 {
-        assert!(refusal(&bad_run(n)).is_ok(), "{n}");
-        // The same end, but the wrong value never came to its box.
-        assert!(refusal(&Bad { sent: 0, took: 0, ..bad_run(n) }).is_err(), "{n}");
-        // The same letters, but the run ended somewhere else or for another reason, like a slow screen.
-        for s in [Stopped { here: false, by_box: true }, Stopped { here: true, by_box: false }, Stopped::default()] {
-            assert!(refusal(&Bad { stopped: Some(s), ..bad_run(n) }).is_err(), "{n}");
-        }
-    }
-    assert!(refusal(&Bad { took: 3, ..bad_run(2) }).is_err(), "only a part of it");
-    assert!(refusal(&Bad { wrong: false, ..bad_run(3) }).is_err(), "it is in the file");
-    assert!(refusal(&Bad { rows: 2, ..bad_run(3) }).is_err(), "two rows say nothing about it");
-    assert!(refusal(&Bad { unread: true, ..bad_run(2) }).is_err(), "nobody could read the file, and that is not an empty file");
-    assert!(refusal(&Bad { unread: true, ..bad_run(0) }).is_ok(), "the box said no before the file counted");
 }
 
 #[test]

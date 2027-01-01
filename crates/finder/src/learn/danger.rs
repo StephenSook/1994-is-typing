@@ -1,10 +1,14 @@
-//! May this key be pressed on this screen? The one gate before every key. It says why not, in the screen's own words.
+//! May this key be pressed on this screen? What protects the shop is that the learner works on a throw-away copy. This rule protects the
+//! copy, and it is simple and closed, because nobody can read every screen right.
 //!
-//! Every way to answer a question (a letter, Enter, a key that the screen calls OK) ends in `may_answer`. It is closed by default:
-//! a Yes needs a question that is harmless by its own words, and an unknown question gets no answer at all until a person read it.
+//! When a dangerous word stands anywhere on the screen, only the keys of a short list go in. For every other key a person has to say yes
+//! to this key on this exact screen. Nobody tries to find out which key the word belongs to. Without such a word a question of the
+//! program still needs its answer: an unknown question gets none until a person read it.
 
-use super::look::{Around, Asks, Frame};
+use super::look::{Around, Asks, At, Frame};
 use super::words::{self, Judged};
+use contract::Rows;
+use sha2::{Digest, Sha256};
 use text::Table;
 
 /// A key by its name ("Enter", "F2"), or one letter as a command, or one letter typed inside a box.
@@ -16,56 +20,76 @@ pub enum Press {
     Typed(char),
 }
 
+/// These only move the cursor or leave.
+const SAFE: [&str; 6] = ["Esc", "Up", "Down", "Left", "Right", "Tab"];
+
+impl Press {
+    /// How a person allows it.
+    fn name(&self) -> String {
+        match self {
+            Press::Key(name) => name.clone(),
+            Press::Command(c) => format!("={c}"),
+            Press::Typed(_) => "text".into(),
+        }
+    }
+}
+
+/// The dangerous word that keeps this key out, when nobody allowed the key here. `at`: the box that our own text is going into. What stands in
+/// it is ours, letter for letter, and no word of the program.
+pub fn needs_a_yes(frame: &Frame, table: &Table, press: &Press, around: &Around, at: Option<At>) -> Option<String> {
+    let mut theirs = frame.clone();
+    if let Some((r, c, n)) = at.filter(|b| b.0 < frame.rows && b.1 + b.2 <= Rows::COLS) {
+        theirs.cells[r * Rows::COLS + c..r * Rows::COLS + c + n].fill(b' ');
+    }
+    let word = (0..frame.rows).find_map(|r| words::anywhere(&theirs.line(table, r)))?;
+    let name = press.name();
+    let safe = matches!(press, Press::Key(k) if SAFE.contains(&k.as_str()));
+    let said = || {
+        let screen = screen(frame, table, around, at);
+        around.told.iter().any(|t| t.question == screen && t.answer.split(' ').any(|a| a == name))
+    };
+    (!safe && !said()).then_some(word)
+}
+
+/// The name of exactly this screen: every cell, every colour and the cursor. Only our own values in their boxes and a clock are left out.
+pub fn screen(frame: &Frame, table: &Table, around: &Around, at: Option<At>) -> String {
+    let (mut cells, mut cursor) = (frame.cells.clone(), frame.cursor);
+    for i in frame.clock(table, around) {
+        cells[i] = b' ';
+    }
+    for (r, c, n) in around.ours.iter().copied().chain(at).filter(|b| b.0 < frame.rows && b.1 + b.2 <= Rows::COLS) {
+        cells[r * Rows::COLS + c..r * Rows::COLS + c + n].fill(b' ');
+        if cursor.0 == r && (c..=c + n).contains(&cursor.1) {
+            cursor.1 = c;
+        }
+    }
+    let mut all = Sha256::new();
+    for part in [cells.as_slice(), &frame.colours, format!("{cursor:?}").as_bytes()] {
+        all.update(part.len().to_le_bytes());
+        all.update(part);
+    }
+    text::raw_hex(&all.finalize()[..16])
+}
+
 /// The one place that lets an answer pass. `answer` is what is said: a letter, the chosen word, or nothing when nobody can see it.
 fn may_answer(a: &Asks, answer: Option<&str>, around: &Around) -> Option<String> {
     let is = |x: &str| answer.is_some_and(|y| words::plain(y.trim()) == words::plain(x.trim()));
-    let no = a.no.is_some_and(|n| is(&n.to_string()))
-        || answer.is_some_and(|w| words::only_answers(w) && words::says_no(w) && !words::says_yes(w));
-    match a.judged {
-        Judged::Harmless => None,
-        Judged::Danger if no => None,
-        Judged::Danger => Some(a.text.clone()),
-        Judged::Unknown if around.told.iter().any(|t| t.question == a.text && is(&t.answer)) => None,
-        Judged::Unknown => Some(format!("a person must read this question: {}", a.text)),
-    }
+    let told = || around.told.iter().any(|t| t.question == a.text && is(&t.answer));
+    (a.judged == Judged::Unknown && !told()).then(|| a.text.clone())
 }
 
-/// None: go on. Some: the words of the screen that stop this key.
-pub fn refused(frame: &Frame, table: &Table, press: &Press, around: &Around) -> Option<String> {
+/// The question that this key would answer, and that a person must read first.
+pub fn unread(frame: &Frame, table: &Table, press: &Press, around: &Around) -> Option<String> {
     let all = frame.questions(table, around);
-    let mut open = all.iter().filter(|a| a.active || a.near);
+    let mut open = all.iter().filter(|a| a.active);
     match press {
         Press::Key(name) => {
-            let danger = |w: &str| if name == "Esc" { words::dangerous_leaving(w) } else { words::dangerous(w) };
-            let shown: Vec<_> = frame.keys(table).into_iter().filter(|s| s.key == *name).collect();
-            if let Some(s) = shown.iter().find(|s| danger(&s.word)) {
-                return Some(format!("{}: {}", s.key, s.word));
-            }
             // A key that the screen calls OK or Yes is an answer, to the question it stands in.
-            let named = shown
-                .iter()
-                .filter(|s| words::says_yes(&s.word))
-                .find_map(|s| may_answer(&frame.question_at(table, around, s.at), Some(&s.word), around));
-            if named.is_some() || name != "Enter" {
-                return named;
-            }
-            // A highlight can lie about what Enter takes, so Enter never answers a dangerous question, not even with No.
-            open.find_map(|a| may_answer(a, a.chosen.as_deref().filter(|_| a.judged != Judged::Danger), around))
-                .or_else(|| frame.highlight(table).filter(|w| words::dangerous(w)))
+            let shown = frame.keys(table).into_iter().filter(|s| s.key == *name && words::says_yes(&s.word));
+            let named = shown.map(|s| (frame.question_at(table, around, s.at), s.word)).find_map(|(q, w)| may_answer(&q, Some(&w), around));
+            named.or_else(|| open.find_map(|a| may_answer(a, a.chosen.as_deref(), around)).filter(|_| name == "Enter"))
         }
-        Press::Command(c) => {
-            if all.iter().any(|a| a.active || a.near) {
-                return open.find_map(|a| may_answer(a, Some(&c.to_string()), around));
-            }
-            frame.danger_letters(table).into_iter().find(|(first, _)| same(*first, *c)).map(|(_, words)| words)
-        }
-        // Inside a box a letter is only a letter, unless the "box" is a highlighted word of a menu, or the place for an answer.
-        Press::Typed(_) => {
-            open.find_map(|a| may_answer(a, None, around)).or_else(|| frame.highlight(table).filter(|w| words::dangerous(w)))
-        }
+        Press::Command(c) => open.find_map(|a| may_answer(a, Some(&c.to_string()), around)),
+        Press::Typed(_) => open.find_map(|a| may_answer(a, None, around)),
     }
-}
-
-pub(super) fn same(a: char, b: char) -> bool {
-    a.to_uppercase().eq(b.to_uppercase())
 }

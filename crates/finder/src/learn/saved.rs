@@ -1,16 +1,25 @@
-//! Is the record saved? Three things, never less: the real checker in `crates/check` finds one new living row,
-//! each stored value is what was typed, and the old program showed the record after a new start.
+//! Is the record saved? Only the real checker in `crates/check` says so. It is asked when there is one new living row and when
+//! `proof` found that the old program itself showed the record after a new start.
 
-use super::{Frame, evidence::Files, evidence::LAYOUTS, evidence::same_value, evidence::tables, look::border};
+use super::{evidence::Files, evidence::LAYOUTS, evidence::same_value, evidence::tables, look::Frame, look::border};
 use check::{Input, book_sha};
 use contract::*;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
-/// Facts for the caller. `saved` is true only when the real checker said yes.
+/// The answer of the checker, and of nobody else.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum State {
+    Saved,
+    #[default]
+    NotSaved,
+}
+
+/// Facts for the caller.
 #[derive(Debug, Clone, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Said {
-    pub saved: bool,
+    pub state: State,
     /// The checker's own reason when it said no.
     pub why: Option<String>,
     /// Every difference between a typed value and the stored one, also those that the marks explain.
@@ -123,8 +132,9 @@ fn bytes_for(b: &BoxRule, kind: &str, table: &text::Table, value: &str) -> Vec<S
     got
 }
 
-/// The one place that can say "saved". `reopened` is the screen of the old program after a new start.
-pub fn saved(map: &FormMap, before: &Files, after: &Files, asked: &Vals, reopened: Option<&Frame>) -> Said {
+/// The one place that can say "saved". `seen`: what `proof` says about the new start: the values on the screen, how many lines away from
+/// the form, and the screen.
+pub(super) fn saved(map: &FormMap, before: &Files, after: &Files, asked: &Vals, seen: Option<Result<&(Vals, i32, Frame), &str>>) -> Said {
     let mut said = Said { other_files: super::evidence::changed_files(before, after), ..Said::default() };
     said.other_files.retain(|f| *f != map.file);
     let no = |mut said: Said, why: &str| {
@@ -159,11 +169,12 @@ pub fn saved(map: &FormMap, before: &Files, after: &Files, asked: &Vals, reopene
             ways.iter().find(|w| trimmed(&column) == **w || column == **w).or(ways.first()).cloned().unwrap_or_default(),
         );
     }
-    let Some(frame) = reopened else { return no(said, "the old program was not opened again") };
-    let Some((shift, readback)) = shown(frame, &letters, map, asked) else {
-        return no(said, "after a new start the screen did not show all values of the record in the places of the form");
+    let (readback, shift, frame) = match seen {
+        None => return no(said, "the old program was not opened again"),
+        Some(Err(why)) => return no(said, why),
+        Some(Ok(seen)) => seen,
     };
-    said.shown_at = Some(shift);
+    said.shown_at = Some(*shift);
     // The key must stand on that screen too, in its box or where the program prints it.
     if !(0..frame.rows).any(|r| stands_alone(&frame.letters(&letters, r), key.trim())) {
         return no(said, "the screen after the new start does not show the key of the row");
@@ -182,7 +193,7 @@ pub fn saved(map: &FormMap, before: &Files, after: &Files, asked: &Vals, reopene
         file_row_key: key.clone(),
         screen_row_key: key,
         asked: asked.clone(),
-        screen_readback: readback,
+        screen_readback: readback.clone(),
         found: asked.clone(),
         asked_bytes: bytes.clone(),
         found_bytes: bytes,
@@ -220,7 +231,7 @@ pub fn saved(map: &FormMap, before: &Files, after: &Files, asked: &Vals, reopene
         },
     };
     match check::check(&input, &parent, &saved, None) {
-        Ok(_) => said.saved = true,
+        Ok(_) => said.state = State::Saved,
         Err(e) => said.why = e.first().map(|r| format!("the checker: {} {}: {}", r.code, r.about, r.why)),
     }
     said

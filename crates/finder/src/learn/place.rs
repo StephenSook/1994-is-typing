@@ -1,11 +1,10 @@
 //! Is this place a box of the form that is being learned? Free text goes nowhere else.
 //!
-//! In a menu one letter can start "delete all", and the lit line of a menu looks just like a box. So a place has to prove what it is,
-//! and what is not proven is closed. `may` is the one gate, and every single letter asks it: the first one needs the proof of the place,
+//! The lit line of a menu looks just like a box. So a place has to prove what it is, and what is not proven is closed. `may` is the one gate, and every single letter asks it: the first one needs the proof of the place,
 //! and each later one needs a screen where nothing changed but the place, which shows exactly what was typed so far.
 
 use super::danger::{self, Press};
-use super::look::{Around, At, DangerLine, Frame, border};
+use super::look::{Around, At, Frame, border};
 use super::words::{self, Judged};
 use contract::Rows;
 use serde::{Deserialize, Serialize};
@@ -50,8 +49,10 @@ pub struct Text {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case", tag = "kind", content = "why")]
 pub enum No {
-    /// The gate for dangerous keys said no.
-    Danger(String),
+    /// This dangerous word stands on the screen, and no person allowed this key here. `screen` is the name of exactly this screen.
+    Allow { word: String, screen: String },
+    /// The key answers this question, and no person read it yet.
+    Question(String),
     /// The form is over, and this place belongs to another screen.
     Ended(String),
     /// Nobody can tell what this place is.
@@ -83,28 +84,10 @@ pub fn may(frame: &Frame, table: &Table, press: &Press, around: &Around, form: &
     }
     if let Some((t, (before, typed))) = text.and_then(|t| t.typed.as_ref().map(|f| (t, f))) {
         next_letter(before, frame, table, around, t, typed)?;
-        // The place shows what we typed and nothing else, so its words are ours. All others count.
-        let mut others = frame.clone();
-        let from = t.at.0 * COLS + t.at.1;
-        others.cells[from..from + t.at.2].fill(b' ');
-        let others = without_answers(&others, table, around, t.at).unwrap_or(others);
-        return danger::refused(&others, table, press, around).map_or(Ok(()), |why| Err(No::Danger(why)));
+        return asked(frame, table, press, around, Some(t.at), true);
     }
-    let field = text
-        .filter(|_| match press {
-            Press::Typed(_) => true,
-            Press::Key(k) => k == "Enter",
-            Press::Command(_) => false,
-        })
-        .and_then(|t| without_answers(frame, table, around, t.at));
-    if let Some(why) = danger::refused(field.as_ref().unwrap_or(frame), table, press, around) {
-        return Err(No::Danger(why));
-    }
-    if let (Press::Typed(c), Some(t)) = (press, text)
-        && let Some(why) = starts_danger(frame, table, around, form, t.at, *c)
-    {
-        return Err(No::Danger(why));
-    }
+    let in_box = matches!(press, Press::Typed(_)) || matches!(press, Press::Key(k) if k == "Enter");
+    asked(frame, table, press, around, text.filter(|_| in_box).map(|t| t.at), false)?;
     match (press, text) {
         (Press::Typed(_), None) => unknown("nobody proved the place"),
         (Press::Typed(_), Some(t)) if t.given => given(frame, table, t.at),
@@ -124,22 +107,19 @@ pub fn may(frame: &Frame, table: &Table, press: &Press, around: &Around, form: &
     }
 }
 
-/// If this place is no box after all, does this first letter start a dangerous line? A key in front of the words always counts. The first
-/// letter of the words counts too, but not when they name a whole key, like `DEL-delete`, or stood in the menu before the form opened.
-fn starts_danger(now: &Frame, table: &Table, around: &Around, form: &Form, at: At, letter: char) -> Option<String> {
-    let mut others = now.clone();
-    for (r, c, n) in around.ours.iter().chain([&at]).filter(|o| o.0 < now.rows && o.1 + o.2 <= COLS) {
+/// Does this key need a person first: for a dangerous word, or for a question that nobody read? `going`: a text of ours is going into the place
+/// `at`, and it shows nothing else. Before that, what stands there counts like all the rest.
+pub fn asked(frame: &Frame, table: &Table, press: &Press, around: &Around, at: Option<At>, going: bool) -> Result<(), No> {
+    let ours = at.filter(|_| going);
+    if let Some(word) = danger::needs_a_yes(frame, table, press, around, ours) {
+        return Err(No::Allow { word, screen: danger::screen(frame, table, around, ours) });
+    }
+    let mut others = frame.clone();
+    if let Some((r, c, n)) = ours {
         others.cells[r * COLS + c..r * COLS + c + n].fill(b' ');
     }
-    // `DEL-delete` and `F4=edit` name a whole key.
-    let whole = |a: At| {
-        let line = others.letters(table, a.0);
-        let name = line[a.1..a.1 + a.2].iter().take_while(|p| p.is_alphanumeric()).count();
-        name > 1 && matches!(line[a.1..].get(name), Some('-' | '=' | ':'))
-    };
-    let old = |a: At| form.way.iter().any(|o| o.rows == now.rows && cells(o, a) == cells(now, a));
-    let hit = |d: &DangerLine| danger::same(d.letter, letter) && (d.keyed || !(whole(d.at) || old(d.at)));
-    others.danger_lines(table).into_iter().find(hit).map(|d| d.words)
+    let others = at.and_then(|at| without_answers(&others, table, around, at)).unwrap_or(others);
+    danger::unread(&others, table, press, around).map_or(Ok(()), |q| Err(No::Question(q)))
 }
 
 fn cells(f: &Frame, (r, c, n): At) -> &[u8] {
@@ -155,7 +135,7 @@ fn words_in(f: &Frame, table: &Table, at: At) -> bool {
 }
 
 /// Is a yes or no of the form itself waiting here, like `Active (Y/N)`? The form showed it from its first moment, its words are no
-/// question and nothing about saving or danger, and an empty box of the same colour comes after it. A question at the end has none.
+/// question and nothing about saving, and an empty box of the same colour comes after it. A question at the end has none.
 /// Gives back the screen without the two answers, so that all other checks still run on it.
 pub fn without_answers(now: &Frame, table: &Table, around: &Around, at: At) -> Option<Frame> {
     let (r, c, n) = at;
@@ -166,7 +146,6 @@ pub fn without_answers(now: &Frame, table: &Table, around: &Around, at: At) -> O
     let left: String = line[..c].iter().collect();
     let fine = n == 1
         && one.judged == Judged::Unknown
-        && !one.near
         && !left.contains('?')
         && !words::harmless(&left)
         && opened.letters(table, r)[..c] == line[..c];
@@ -227,7 +206,7 @@ fn given(now: &Frame, table: &Table, at: At) -> Result<(), No> {
     if !inside(now, at) {
         return unknown("the cursor is not in this place");
     }
-    if now.highlight(table).is_some() {
+    if now.lit(table).is_some() {
         return unknown("the cursor stands on a word, so this can be the line of a menu");
     }
     Ok(())
@@ -276,9 +255,6 @@ fn proof(now: &Frame, table: &Table, around: &Around, form: &Form, t: &Text) -> 
     if label.as_deref().is_some_and(words::asks_to_choose) || words::asks_to_choose(&now.words_before(table, at)) {
         return unknown("the words in front of this place ask for a choice, so this can be a menu");
     }
-    if menu_lines(now, table, form, at) >= 2 {
-        return unknown("a list of keys stands on the screen, so this can be its place for a choice");
-    }
     if asks_beside(now, table, around, at)
         || now.asks(table, around).is_some_and(|a| a.active && without_answers(now, table, around, at).is_none())
     {
@@ -304,24 +280,6 @@ fn proof(now: &Frame, table: &Table, around: &Around, form: &Form, t: &Text) -> 
         Some((start, step, back)) if walked(start, step, back, now, table, around, at) => Ok(()),
         Some(_) => unknown("the cursor does not walk inside this place, so it is no box for text"),
     }
-}
-
-/// Lines with a key in front, like "2. Delete" or "D) Delete", outside the line of the place. "2. Street" with a box behind its words
-/// belongs to a form with numbers: a box that is empty, or one that we came through. A lit key or a lit line is no box.
-fn menu_lines(now: &Frame, table: &Table, form: &Form, (row, c, _): At) -> usize {
-    // A value right behind its name would be a part of the words.
-    let mut bare = now.clone();
-    for b in form.had.iter().filter(|b| b.0 < now.rows && b.1 + b.2 <= COLS) {
-        bare.cells[b.0 * COLS + b.1..b.0 * COLS + b.1 + b.2].fill(b' ');
-    }
-    let lit = now.colours[row * COLS + c];
-    let filled = |b: At| has(now, table, b, |p| p.is_alphanumeric() && p != '0');
-    let of_form = |r: usize, end: usize| bare.box_behind(table, r, end, lit).is_some_and(|b| form.had.contains(&b) || !filled(b));
-    (0..now.rows)
-        .filter(|r| *r != row)
-        .flat_map(|r| bare.keyed_words(table, r).into_iter().map(move |e| (r, e)))
-        .filter(|(r, e)| !of_form(*r, *e))
-        .count()
 }
 
 /// Does a line at this place ask something: words with a question mark behind them, on its own line or on a line that touches it?
@@ -359,7 +317,9 @@ fn changed(a: &Frame, b: &Frame, table: &Table, around: &Around) -> BTreeSet<usi
         return (0..b.cells.len()).collect();
     }
     let clock = Around { moving: around.moving.clone(), ..Around::default() };
-    let idle: BTreeSet<usize> = a.hidden(table, &clock).into_iter().chain(b.hidden(table, &clock)).collect();
+    let (one, two) = (a.clock(table, &clock), b.clock(table, &clock));
+    // A place is a clock only when it is one on both screens.
+    let idle: BTreeSet<&usize> = one.intersection(&two).collect();
     (0..b.cells.len()).filter(|i| (a.cells[*i], a.colours[*i]) != (b.cells[*i], b.colours[*i]) && !idle.contains(i)).collect()
 }
 

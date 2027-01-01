@@ -5,7 +5,7 @@ The same meaning of a map as `programs/_tools/run_map.py`. Every key still goes 
 import re, time
 
 import ask
-from one import BOX, Asked, Copy, Danger, Differs, Gone, Stuck
+from one import BOX, Asked, Copy, Danger, Gone, Stuck
 
 
 class Stop(Exception):
@@ -75,11 +75,10 @@ class Typist(Copy):
             return exact
         if here in self.map["maskedCells"]:
             return {"pass": here}
-        for more in (0, 1):  # just behind a full box, when no other box is there
-            for b in self.map["boxes"]:
-                r, c, n = b["at"]
-                if row == r and c <= col < c + n + more:
-                    return b
+        for b in self.map["boxes"]:
+            r, c, n = b["at"]
+            if row == r and c <= col < c + n:  # one place behind it can be its neighbour
+                return b
         return None
 
     def open_form(self, check=False):
@@ -137,9 +136,9 @@ class Typist(Copy):
         if value:
             f = self.f
             try:
-                got = self.type(b["at"], value, ours=b["key"] not in self.s.secret, skip=loose)
+                got = self.type(b["at"], value, ours=b["key"] not in self.s.secret, skip=loose, source=b["key"])
             finally:
-                self.sent[b["key"]] = self.tried  # also when the box stopped the text: that is the proof of a refusal
+                self.sent[b["key"]] = self.tried
             if got["typed"] == len(value) and not got["silent"]:
                 # A full box moves on with its last letter, so nobody sees that letter in it. All the others were there.
                 cut = 2 * (r * 80 + c), 2 * (r * 80 + c + n)
@@ -151,8 +150,6 @@ class Typist(Copy):
             if not loose and before != value:
                 raise Stop(f"the box {b['key']} does not show what was typed")
             self.press("Enter", quiet=0.12, at=b["at"])
-            if value:
-                self.tried["whole"] = True
         self.still(0.12)
         if not loose and read(self.f) != value:
             # The last box can save and take the form away. Then what it showed right before that key counts, and the file decides.
@@ -187,7 +184,7 @@ def type_record(setup, map, values, out, check=False, loose=False):
     """One record in one copy. Says where it stopped, when it did. What is saved is not its business."""
     try:
         with Typist(setup, out, map) as c:
-            stop, open, told_no = None, None, False
+            stop, open = None, None
             c.extra = []
             try:
                 c.open_form(check)
@@ -196,15 +193,14 @@ def type_record(setup, map, values, out, check=False, loose=False):
             except (Stop, Stuck, Danger) as e:
                 c.note("stopped", why=str(e))
                 stop, open = str(e), e.open if isinstance(e, Asked) else None
-                told_no = isinstance(e, (Stop, Differs))  # the box itself, and not a screen that nobody can read
                 if isinstance(e, Danger) and e.asked:
                     open = ask.question("program", [], ["how to go on after this question"], words=e.asked)
             kept = c.keep()
             shown = {at: raw.decode(setup.table, "replace") for at, raw in c.shown.items()}
-            return dict(shown=shown, after=out / "after", stop=stop, open=open, extra=c.extra, changes=kept["changes"], keys=kept["keys"], answered=c.answered, frame=c.f, gap=kept.get("gap", 0.0),
-                        sent=c.sent, at_box=c.at_box if stop else None, told_no=told_no)
+            return dict(shown=shown, after=out / "after", stop=stop, open=open, extra=c.extra, changes=kept["changes"], keys=kept["keys"], answered=c.answered,
+                        sent=c.sent, at_box=c.at_box if stop else None, run=dict(steps=c.run, last=c.f))
     except (Gone, RuntimeError) as e:
-        return dict(shown={}, after=None, stop=f"the emulator: {e}", open=None, extra=[], changes=[], keys=0, answered=[], frame=None, gap=0.0, sent={}, at_box=None, told_no=False)
+        return dict(shown={}, after=None, stop=f"the emulator: {e}", open=None, extra=[], changes=[], keys=0, answered=[], sent={}, at_box=None, run=None)
 
 
 def asks_for(steps):
@@ -214,7 +210,7 @@ def asks_for(steps):
 
 
 def open_again(setup, map, values, out, form):
-    """A new start of the old program on the files after the save, and the way to the record. Gives back the last screen.
+    """A new start of the old program on the files after the save, and the way to the record. Gives back the run, with every key and screen.
 
     `values`: the record that was saved, `form`: the empty form as the learner saw it open. The key goes only into its own box there."""
     boxes = {b["column"]: b for b in map["boxes"]}
@@ -228,7 +224,7 @@ def open_again(setup, map, values, out, form):
                 here = c.cursor_box()
                 if map["openRow"]["by"] == "key" and not done and not named and own and here and here.get("key") == own["key"]:
                     c.opened, c.form = [form], form
-                    c.type(own["at"], values[own["key"]], ours=own["key"] not in c.s.secret)
+                    c.type(own["at"], values[own["key"]], ours=own["key"] not in c.s.secret, source=own["key"])
                     if c.in_box(own["at"]):
                         c.press("Enter", quiet=0.12, at=own["at"])
                     c.opened, c.form = (), None  # from here on the keys of the map count again
@@ -242,7 +238,7 @@ def open_again(setup, map, values, out, form):
                 type_key()
                 c.still(c.s.quiet)
             except (Stop, Stuck, Danger) as e:
-                return dict(frame=None, stop=str(e))
-            return dict(frame=c.f, stop=None, typed=bool(done or named))
+                return dict(run=None, stop=str(e))
+            return dict(run=dict(steps=c.run, last=c.f), stop=None, typed=bool(done or named))
     except (Gone, RuntimeError) as e:
-        return dict(frame=None, stop=f"the emulator: {e}")
+        return dict(run=None, stop=f"the emulator: {e}")
