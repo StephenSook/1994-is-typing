@@ -33,9 +33,9 @@ export function Page({ words, draftWord }: { words: Words; draftWord?: string })
   const shown = screen.state === 'read' ? screen.got : screen.state === 'problem' ? FAILED : undefined;
   const sheet = weigh(answers, folder.state === 'read' ? about(folder.got, program) : undefined, shown);
   const why = (problem: Problem) => t(problem, { limit: size(LIMIT), rows: MOST.rows, cols: MOST.cols });
-  // While a folder is on its way, or when it failed, nobody has examined it. Then there is no answer.
+  // While a folder is on its way, or when it failed, nobody has examined it. Then only the person's own answers can say something.
   const waits = folder.state === 'reading' ? t('reading') : folder.state === 'problem' ? why(folder.problem) : undefined;
-  const step = uploadStep(answers, owner, folder.state === 'read', waits ? 'onlyTry' : sheet.verdict);
+  const step = uploadStep(answers, owner, folder.state === 'read', sheet.verdict);
 
   const again = () => { startAgain(); title.current?.focus(); };
   const dirty = folder.state !== 'none' || given(shop);
@@ -45,8 +45,8 @@ export function Page({ words, draftWord }: { words: Words; draftWord?: string })
     const ours = one && <p className="ours"><Own text={t('sample', { name: nameOf(one) })} /></p>;
     if (read.state === 'reading') return <>{ours}<p>{t('reading')}</p></>;
     const remove = <button type="button" onClick={() => { takeOut(part); }}>{t(part === 'folder' ? 'removeFolder' : 'removeScreen')}</button>;
-    // A failed screen stands on the sheet, and a sample holds the person's own shop back. So there has to be a way to take them out.
-    if (read.state === 'problem') return <>{ours}<p className="problem">{why(read.problem)}</p>{(part === 'screen' || ours) && remove}</>;
+    // What failed stands on the sheet too, in place of an answer. So there has to be a way to take it out.
+    if (read.state === 'problem') return <>{ours}<p className="problem">{why(read.problem)}</p>{remove}</>;
     return <>{ours}<p>{read.n === 1 ? <bdi className="own">{read.name}</bdi> : <Own text={t('read', { name: read.name, n: read.n, size: size(read.bytes) })} />}</p>{remove}</>;
   };
   const needs: Record<Need, string> = { folder: t('folder'), maker: t('maker'), own: t('pOwn'), letters: t('pLetters'), country: t('country'), zone: t('zone'), drive: t('drive'), pcs: t('pPcs') };

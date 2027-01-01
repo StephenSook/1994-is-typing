@@ -38,15 +38,17 @@ function Rows({ rows, answers, words: { t, language } }: { rows: Row[]; answers:
 export interface Fact { name: string; value: string; own?: true }
 
 /** `sample`: these are files of ours. The sheet says so, also on paper. `waits`: the folder is
-    still being read, or why it could not be read. That stands in place of an answer. `note`: a screen is still being read. `onAgain`: empties the whole page. */
+    still being read, or why it could not be read. That stands in place of an answer, and above
+    it when what the person said, or a screen, is enough to stop the program. `note`: a screen is still being read. `onAgain`: empties the whole page. */
 export function Sheet({ sheet: { verdict, rows, missing }, answers, words, facts, sample, waits, note, onAgain }: { sheet: Weighed; answers: Answers; words: Words; facts: Fact[]; sample?: Sample; waits?: string; note?: string; onAgain?: () => void }) {
   const { t, list } = words;
   // Nobody could open the program itself. That is the first thing to say under the answer.
   const closed = rows.open.flatMap(({ lines }) => lines).find(({ rule }) => rule.point === 'system' && rule.when === 'unread');
   // Only this one line goes up. What else there is to say about the program stays in its row.
   const shown = { ...rows, open: rows.open.map((row) => ({ ...row, lines: row.lines.filter((line) => line !== closed) })).filter(({ lines }) => lines.length) };
+  const silent = waits !== undefined && verdict !== 'stops';
   return (
-    <section className="sheet" aria-labelledby="answer" data-verdict={waits ? undefined : verdict}>
+    <section className="sheet" aria-labelledby="answer" data-verdict={silent ? undefined : verdict}>
       <header>
         <h2 id="answer" tabIndex={-1}>{t('answer')}</h2>
         <p className="day">{words.day(new Date())}</p>
@@ -54,7 +56,8 @@ export function Sheet({ sheet: { verdict, rows, missing }, answers, words, facts
       {/* One piece for a screen reader, so the answer is never heard without whose program it is and what we did not check. */}
       <div role="status">
         {sample && <p className="sample"><strong><Own text={t('sample', { name: nameOf(sample) })} /></strong> <bdi dir="ltr">{sample.maker}</bdi>. <a href={`${HOME}programs/${sample.id}/LICENSE`}>{t('pOwn')}{sample.licence && <> <bdi dir="ltr">{sample.licence}</bdi></>}</a> {[sample.source, sample.download].map((url) => url && <a key={url} href={url} dir="ltr">{url.replace(/^https?:\/\/|\/tree\/.*$/g, '')}</a>)}</p>}
-        {waits ? <p className="note">{waits}</p> : <>
+        {waits && <p className="note">{waits}</p>}
+        {!silent && <>
           <p className="verdict">{t(verdict)}</p>
           {closed && <p className="closed" data-point="system"><Own text={t(closed.rule.why, closed.values)} /></p>}
           {verdict === 'onlyTry' ? <p>{t('next')}</p> : <ul className="grid" data-mark="stops"><Rows rows={rows.stops} answers={answers} words={words} /></ul>}

@@ -296,12 +296,13 @@ it('M1: while a sample is on its way, and when it fails, the piece that is read 
   await sample('fluxo');
   expect(aloud()).toContain(en.onlyTry);
 });
-it('M1: while a folder is on its way, no answer stops the form for its owner, and one line says that we read', async () => {
+it('M1: while a folder is on its way, only what the person answered stops the form for its owner, and one line says that we read', async () => {
   render(<Page words={say('en', en)} />);
   mine();
   expect(document.querySelector('.step')!.textContent).toBe(en.stopped);
   await choose('A.EXE');
-  expect(document.querySelector('.step')!.textContent).not.toBe(en.stopped);
+  expect(document.querySelector('.step')!.textContent).toBe(en.stopped);
+  expect(document.querySelector('.sheet [role=status] .verdict')!.textContent).toBe(en.stops);
   const text = [...document.querySelectorAll<HTMLInputElement>('input[type=file]')][1]!;
   Object.defineProperty(text, 'files', { value: [new File(['F1 Help'], 'MENU.TXT')], configurable: true });
   fireEvent.change(text);

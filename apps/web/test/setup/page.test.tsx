@@ -321,6 +321,30 @@ it.each<[what: string, names: string[], answer: object | 'dies' | undefined, why
   answer();
   expect(verdict()).toBe(ONLY);
 });
+it('M2: after a folder that failed, an answer that stops the program is shown beside the reason, and the folder can be taken out', async () => {
+  show();
+  owner();
+  await tell(await put(0, 'SHOP1'), { problem: 'cannotRead' });
+  owner();
+  answer();
+  const why = 'These files could not be read.';
+  expect([verdict(), words('.sheet .note')]).toEqual([undefined, expect.stringContaining(why)]);
+  choose('screen', 'pictures');
+  expect([verdict(), words('.sheet .note')]).toEqual([STOPS, expect.stringContaining(why)]);
+  expect(words('.sheet [role=status] [data-mark="stops"]')).toContain('Pictures');
+  expect(step()).toBe('This stops here. This program will not be uploaded.');
+  choose('screen', 'letters');
+  expect([verdict(), words('.sheet .note')]).toEqual([undefined, expect.stringContaining(why)]);
+  await userEvent.click(screen.getByRole('button', { name: 'Take out the folder' }));
+  expect(document.querySelector('.problem')).toBeNull();
+  expect(words('.sheet')).not.toContain(why);
+});
+it('M2: while a folder is being read, an answer that stops the program is not held back', async () => {
+  show();
+  await put(0, 'SHOP1');
+  choose('screen', 'pictures');
+  expect([verdict(), words('.sheet .note')]).toEqual([STOPS, 'Reading...']);
+});
 it('says so when the worker does not start', async () => {
   vi.stubGlobal('Worker', function Worker() { throw new Error('not allowed'); });
   show();
@@ -378,6 +402,12 @@ it.each(Array.from({ length: 40 }, (_, i) => i + 1))('in any order, and with tim
     'screen fails': async () => { const part = shop.screen; if (part.state !== 'reading') return; await tell(now(part.asked), { problem: 'noScreen' }); shop.screen = none('problem'); },
     answer: async () => { const own = roll() < 0.5 ? 'bought' : 'free'; choose('own', own); shop.own = own; await settle(); },
     owner: async () => { shop.maker = `M${done.length}`; fireEvent.change(maker(), { target: { value: shop.maker } }); await settle(); },
+    'take out folder': async () => {
+      const b = screen.queryByRole('button', { name: 'Take out the folder' });
+      // Whatever was read, or could not be read, can be taken out.
+      expect(!!b, done.join(' > ')).toBe(shop.folder.state === 'read' || shop.folder.state === 'problem');
+      if (b) { fireEvent.click(b); replace(none()); await settle(); }
+    },
     'start again': async () => { const b = screen.queryByRole('button', { name: 'Start again' }); if (!b) return; fireEvent.click(b); replace(none()); shop.cleared = false; await settle(); },
     'time passes': async () => {
       // To one moment before, at or after a limit, or to any other one.

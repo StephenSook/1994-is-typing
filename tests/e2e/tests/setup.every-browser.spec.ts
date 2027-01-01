@@ -155,6 +155,14 @@ test('a folder over 20 MB is not read', async ({ page }) => {
   await folder(page).setInputFiles(big);
   await expect(page.locator('.said').getByText(/^This folder has more than .20 MB./)).toBeVisible();
   await expect(row(page, 'files')).toHaveCount(0);
+  // What the person answers can still stop the program, and the reason stays beside it.
+  const sheet = page.locator('.sheet [role="status"]');
+  await expect(sheet.locator('.verdict')).toHaveCount(0);
+  await page.locator('.questions [data-point="screen"] input[value="pictures"]').check();
+  await expect(sheet.locator('[data-mark="stops"]')).toContainText('Pictures');
+  await expect(sheet.locator('.note')).toContainText('This folder has more than');
+  await page.getByRole('button', { name: 'Take out the folder' }).click();
+  await expect(sheet.locator('.note')).toHaveCount(0);
 });
 
 test('all of it works with the keyboard alone', async ({ page, browserName }) => {
