@@ -12,7 +12,7 @@ import type { Mine } from '../../src/session';
 import { loadWords } from '../../src/words';
 
 /** A file with fewer cases than it had is not a file that we agree with. */
-const CASES = 170;
+const CASES = 174;
 const KEYS = ['name', 'sent', 'hiddenFor', 'formWithout', 'job', 'contract', 'headRev', 'saved', 'why'];
 const words = await loadWords('en');
 

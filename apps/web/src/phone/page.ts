@@ -46,8 +46,9 @@ export function initial(shopId: string): Page {
   };
 }
 
-/** The boxes of a receipt by their keys. In which order they came says nothing. */
-const inOrder = (r: JobInSnapshot['receipt']) => r && { ...r, fields: [...r.fields].sort((a, b) => (a.key < b.key ? -1 : 1)), hidden: [...r.hidden].sort() };
+/** The boxes of a receipt by their keys, and its notes by file, key and index. In which order they came says nothing. */
+const sorted = <T>(all: readonly T[], by: (one: T) => string) => [...all].sort((a, b) => (by(a) < by(b) ? -1 : 1));
+const inOrder = (r: JobInSnapshot['receipt']) => r && { ...r, fields: sorted(r.fields, (f) => f.key), hidden: [...r.hidden].sort(), notInIndex: r.notInIndex && sorted(r.notInIndex, (n) => JSON.stringify([n.file, n.key, n.index])) };
 const contentOf = ({ state, reason, receipt }: JobInSnapshot) => JSON.stringify([state, reason, inOrder(receipt)]);
 /** One version of an entry has one content: its state, its reason and its receipt. Only the place of a waiting entry moves without a new version. */
 export const sameContent = (a: JobInSnapshot, b: JobInSnapshot) => contentOf(a) === contentOf(b);

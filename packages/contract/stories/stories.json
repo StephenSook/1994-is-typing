@@ -3503,5 +3503,96 @@
     ],
     "say": "saved",
     "counts": {"never": 0, "unknown": 0, "refused": 0}
+  },
+  {
+    "name": "the same receipt with its notes in another order",
+    "about": "CONTRACT.md, \"One version has one content\". The notes about an index are compared by file, key and index. The order says nothing.",
+    "words": {"name": "ANN SAMPLE", "address": "RUA 1, N. 2-B", "postcode": "13010000", "state": "SP", "phone": "00195550101"},
+    "send": {"name": "ANN SAMPLE", "address": "RUA 1, N. 2-B", "postcode": "13010000", "state": "SP", "phone": "00195550101", "city": "", "rg": "", "cic": "", "birthday": ""},
+    "steps": [
+      {"do": "save"},
+      {"do": "send", "hears": {"answer": "job", "job": {"id": "id:J", "kind": "add", "state": "waiting", "stateVersion": 1, "queuePosition": 0}}},
+      {
+        "do": "snapshot",
+        "seq": 1,
+        "headRev": 8,
+        "eventNo": 8,
+        "jobs": [
+          {
+            "id": "id:J",
+            "kind": "add",
+            "state": "saved",
+            "stateVersion": 4,
+            "receipt": {
+              "jobId": "id:J",
+              "place": "cloud",
+              "kind": "add",
+              "rev": 8,
+              "device": "phone",
+              "file": "CVBCLIEN.DBF",
+              "changedRowKey": "23",
+              "rowsBefore": 22,
+              "rowsAfter": 23,
+              "ms": 7420,
+              "fields": [
+                {"key": "code", "shown": "23", "found": "23"},
+                {"key": "name", "asked": "ANN SAMPLE", "shown": "ANN SAMPLE", "found": "ANN SAMPLE"},
+                {"key": "address", "asked": "RUA 1, N. 2-B", "shown": "RUA 1, N. 2-B", "found": "RUA 1, N. 2-B"},
+                {"key": "postcode", "asked": "13010000", "shown": "13010000", "found": "13010000"},
+                {"key": "state", "asked": "SP", "shown": "SP", "found": "SP"},
+                {"key": "phone", "asked": "00195550101", "shown": "00195550101", "found": "00195550101"},
+                {"key": "city", "asked": "", "shown": "", "found": ""},
+                {"key": "rg", "asked": "", "shown": "", "found": ""},
+                {"key": "cic", "asked": "", "shown": "", "found": ""},
+                {"key": "birthday", "asked": "", "shown": "", "found": ""},
+                {"key": "group", "asked": "N", "shown": "N", "found": "N"}
+              ],
+              "hidden": [],
+              "notInIndex": [{"file": "CVBCLIEN.DBF", "key": "23", "index": "CVICLI1.NTX", "sameAs": "22"}, {"file": "CVBCLIEN.DBF", "key": "23", "index": "CVICLI2.NTX", "sameAs": "21"}]
+            }
+          }
+        ]
+      },
+      {
+        "do": "event",
+        "seq": 2,
+        "headRev": 8,
+        "job": {
+          "id": "id:J",
+          "kind": "add",
+          "state": "saved",
+          "stateVersion": 4,
+          "receipt": {
+            "jobId": "id:J",
+            "place": "cloud",
+            "kind": "add",
+            "rev": 8,
+            "device": "phone",
+            "file": "CVBCLIEN.DBF",
+            "changedRowKey": "23",
+            "rowsBefore": 22,
+            "rowsAfter": 23,
+            "ms": 7420,
+            "fields": [
+              {"key": "code", "shown": "23", "found": "23"},
+              {"key": "name", "asked": "ANN SAMPLE", "shown": "ANN SAMPLE", "found": "ANN SAMPLE"},
+              {"key": "address", "asked": "RUA 1, N. 2-B", "shown": "RUA 1, N. 2-B", "found": "RUA 1, N. 2-B"},
+              {"key": "postcode", "asked": "13010000", "shown": "13010000", "found": "13010000"},
+              {"key": "state", "asked": "SP", "shown": "SP", "found": "SP"},
+              {"key": "phone", "asked": "00195550101", "shown": "00195550101", "found": "00195550101"},
+              {"key": "city", "asked": "", "shown": "", "found": ""},
+              {"key": "rg", "asked": "", "shown": "", "found": ""},
+              {"key": "cic", "asked": "", "shown": "", "found": ""},
+              {"key": "birthday", "asked": "", "shown": "", "found": ""},
+              {"key": "group", "asked": "N", "shown": "N", "found": "N"}
+            ],
+            "hidden": [],
+            "notInIndex": [{"file": "CVBCLIEN.DBF", "key": "23", "index": "CVICLI2.NTX", "sameAs": "21"}, {"file": "CVBCLIEN.DBF", "key": "23", "index": "CVICLI1.NTX", "sameAs": "22"}]
+          }
+        }
+      }
+    ],
+    "say": "saved",
+    "counts": {"never": 0, "unknown": 0, "refused": 0}
   }
 ]

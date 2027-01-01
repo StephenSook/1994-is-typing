@@ -370,6 +370,48 @@
     "why": "The key says 23 and the box with the number says 99."
   },
   {
+    "name": "the preview does not show the box with the key",
+    "asked": {
+      "target_job_id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
+      "expected_head": 8
+    },
+    "of": {
+      "file": "CVBCLIEN.DBF",
+      "changedRowKey": "23"
+    },
+    "answer": {
+      "previewId": "7d1e9a52-61c4-4b0e-9f0a-3c5b8e2d7f11",
+      "targetJobId": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
+      "expectedHead": 8,
+      "gone": [
+        {
+          "file": "CVBCLIEN.DBF",
+          "rowNumber": 23,
+          "key": "23",
+          "before": {
+            "name": "MARIA EXAMPLE",
+            "address": "RUA DO EXEMPLO, 7",
+            "city": "CAMPINAS",
+            "postcode": "13010000",
+            "state": "SP",
+            "phone": "4045550100",
+            "rg": "123456789",
+            "cic": "",
+            "birthday": "",
+            "group": "N"
+          },
+          "after": null,
+          "beforeBytes": null,
+          "afterBytes": null
+        }
+      ],
+      "laterJobs": 2,
+      "endsAt": "2027-01-05T18:10:00Z"
+    },
+    "gives": "unclear",
+    "why": "CONTRACT.md, \"The preview\". The box with the key is hidden from nobody, so it is always there and says the same key."
+  },
+  {
     "name": "the preview does not show a box that is hidden from this person",
     "asked": {
       "target_job_id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
@@ -597,5 +639,781 @@
     },
     "gives": "again",
     "why": "No word at all: the same."
+  },
+  {
+    "name": "no box for the key: the preview",
+    "program": "camera3",
+    "asked": {
+      "target_job_id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
+      "expected_head": 8
+    },
+    "of": {
+      "file": "SOCIOS.DBF",
+      "changedRowKey": "23",
+      "fields": [
+        {
+          "key": "name",
+          "asked": "SAMPLE, MARIA MACIEIRA",
+          "shown": "SAMPLE, MARIA MACIEIRA",
+          "found": "SAMPLE, MARIA MACIEIRA"
+        },
+        {
+          "key": "address",
+          "asked": "RUA DO EXEMPLO, 7",
+          "shown": "RUA DO EXEMPLO, 7",
+          "found": "RUA DO EXEMPLO, 7"
+        },
+        {
+          "key": "district",
+          "asked": "CENTRO",
+          "shown": "CENTRO",
+          "found": "CENTRO"
+        },
+        {
+          "key": "city",
+          "asked": "CAMPINAS",
+          "shown": "CAMPINAS",
+          "found": "CAMPINAS"
+        },
+        {
+          "key": "state",
+          "asked": "SP",
+          "shown": "SP",
+          "found": "SP"
+        },
+        {
+          "key": "postcode",
+          "asked": "13010",
+          "shown": "13010",
+          "found": "13010"
+        },
+        {
+          "key": "phone",
+          "asked": "5550199",
+          "shown": "5550199",
+          "found": "5550199"
+        },
+        {
+          "key": "cpf",
+          "asked": "11122239912",
+          "shown": "11122239912",
+          "found": "11122239912"
+        },
+        {
+          "key": "id",
+          "asked": "1099",
+          "shown": "1099",
+          "found": "1099"
+        },
+        {
+          "key": "birthday",
+          "asked": "05/06/62",
+          "shown": "05/06/62",
+          "found": "05/06/62"
+        },
+        {
+          "key": "person1",
+          "asked": "",
+          "shown": "",
+          "found": ""
+        },
+        {
+          "key": "person2",
+          "asked": "",
+          "shown": "",
+          "found": ""
+        },
+        {
+          "key": "person3",
+          "asked": "",
+          "shown": "",
+          "found": ""
+        },
+        {
+          "key": "person4",
+          "asked": "",
+          "shown": "",
+          "found": ""
+        }
+      ]
+    },
+    "answer": {
+      "previewId": "7d1e9a52-61c4-4b0e-9f0a-3c5b8e2d7f11",
+      "targetJobId": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
+      "expectedHead": 8,
+      "gone": [
+        {
+          "file": "SOCIOS.DBF",
+          "rowNumber": 23,
+          "key": "23",
+          "before": {
+            "name": "SAMPLE, MARIA MACIEIRA",
+            "address": "RUA DO EXEMPLO, 7",
+            "district": "CENTRO",
+            "city": "CAMPINAS",
+            "state": "SP",
+            "postcode": "13010",
+            "phone": "5550199",
+            "cpf": "11122239912",
+            "id": "1099",
+            "birthday": "05/06/62",
+            "person1": "",
+            "person2": "",
+            "person3": "",
+            "person4": ""
+          },
+          "after": null,
+          "beforeBytes": null,
+          "afterBytes": null
+        }
+      ],
+      "laterJobs": 2,
+      "endsAt": "2027-01-05T18:10:00Z"
+    },
+    "gives": "preview",
+    "why": "CONTRACT.md, \"The preview\". The form has no box for the key, so each value has to be the one of the saved entry."
+  },
+  {
+    "name": "no box for the key: one value of another record",
+    "program": "camera3",
+    "asked": {
+      "target_job_id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
+      "expected_head": 8
+    },
+    "of": {
+      "file": "SOCIOS.DBF",
+      "changedRowKey": "23",
+      "fields": [
+        {
+          "key": "name",
+          "asked": "SAMPLE, MARIA MACIEIRA",
+          "shown": "SAMPLE, MARIA MACIEIRA",
+          "found": "SAMPLE, MARIA MACIEIRA"
+        },
+        {
+          "key": "address",
+          "asked": "RUA DO EXEMPLO, 7",
+          "shown": "RUA DO EXEMPLO, 7",
+          "found": "RUA DO EXEMPLO, 7"
+        },
+        {
+          "key": "district",
+          "asked": "CENTRO",
+          "shown": "CENTRO",
+          "found": "CENTRO"
+        },
+        {
+          "key": "city",
+          "asked": "CAMPINAS",
+          "shown": "CAMPINAS",
+          "found": "CAMPINAS"
+        },
+        {
+          "key": "state",
+          "asked": "SP",
+          "shown": "SP",
+          "found": "SP"
+        },
+        {
+          "key": "postcode",
+          "asked": "13010",
+          "shown": "13010",
+          "found": "13010"
+        },
+        {
+          "key": "phone",
+          "asked": "5550199",
+          "shown": "5550199",
+          "found": "5550199"
+        },
+        {
+          "key": "cpf",
+          "asked": "11122239912",
+          "shown": "11122239912",
+          "found": "11122239912"
+        },
+        {
+          "key": "id",
+          "asked": "1099",
+          "shown": "1099",
+          "found": "1099"
+        },
+        {
+          "key": "birthday",
+          "asked": "05/06/62",
+          "shown": "05/06/62",
+          "found": "05/06/62"
+        },
+        {
+          "key": "person1",
+          "asked": "",
+          "shown": "",
+          "found": ""
+        },
+        {
+          "key": "person2",
+          "asked": "",
+          "shown": "",
+          "found": ""
+        },
+        {
+          "key": "person3",
+          "asked": "",
+          "shown": "",
+          "found": ""
+        },
+        {
+          "key": "person4",
+          "asked": "",
+          "shown": "",
+          "found": ""
+        }
+      ]
+    },
+    "answer": {
+      "previewId": "7d1e9a52-61c4-4b0e-9f0a-3c5b8e2d7f11",
+      "targetJobId": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
+      "expectedHead": 8,
+      "gone": [
+        {
+          "file": "SOCIOS.DBF",
+          "rowNumber": 23,
+          "key": "23",
+          "before": {
+            "name": "SAMPLE, MARIA MACIEIRA",
+            "address": "RUA DO EXEMPLO, 7",
+            "district": "CENTRO",
+            "city": "CAMPINAS",
+            "state": "SP",
+            "postcode": "13010",
+            "phone": "5550198",
+            "cpf": "11122239912",
+            "id": "1099",
+            "birthday": "05/06/62",
+            "person1": "",
+            "person2": "",
+            "person3": "",
+            "person4": ""
+          },
+          "after": null,
+          "beforeBytes": null,
+          "afterBytes": null
+        }
+      ],
+      "laterJobs": 2,
+      "endsAt": "2027-01-05T18:10:00Z"
+    },
+    "gives": "unclear",
+    "why": "CONTRACT.md, \"The preview\". The form has no box for the key, so each value has to be the one of the saved entry."
+  },
+  {
+    "name": "no box for the key: a box is missing",
+    "program": "camera3",
+    "asked": {
+      "target_job_id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
+      "expected_head": 8
+    },
+    "of": {
+      "file": "SOCIOS.DBF",
+      "changedRowKey": "23",
+      "fields": [
+        {
+          "key": "name",
+          "asked": "SAMPLE, MARIA MACIEIRA",
+          "shown": "SAMPLE, MARIA MACIEIRA",
+          "found": "SAMPLE, MARIA MACIEIRA"
+        },
+        {
+          "key": "address",
+          "asked": "RUA DO EXEMPLO, 7",
+          "shown": "RUA DO EXEMPLO, 7",
+          "found": "RUA DO EXEMPLO, 7"
+        },
+        {
+          "key": "district",
+          "asked": "CENTRO",
+          "shown": "CENTRO",
+          "found": "CENTRO"
+        },
+        {
+          "key": "city",
+          "asked": "CAMPINAS",
+          "shown": "CAMPINAS",
+          "found": "CAMPINAS"
+        },
+        {
+          "key": "state",
+          "asked": "SP",
+          "shown": "SP",
+          "found": "SP"
+        },
+        {
+          "key": "postcode",
+          "asked": "13010",
+          "shown": "13010",
+          "found": "13010"
+        },
+        {
+          "key": "phone",
+          "asked": "5550199",
+          "shown": "5550199",
+          "found": "5550199"
+        },
+        {
+          "key": "cpf",
+          "asked": "11122239912",
+          "shown": "11122239912",
+          "found": "11122239912"
+        },
+        {
+          "key": "id",
+          "asked": "1099",
+          "shown": "1099",
+          "found": "1099"
+        },
+        {
+          "key": "birthday",
+          "asked": "05/06/62",
+          "shown": "05/06/62",
+          "found": "05/06/62"
+        },
+        {
+          "key": "person1",
+          "asked": "",
+          "shown": "",
+          "found": ""
+        },
+        {
+          "key": "person2",
+          "asked": "",
+          "shown": "",
+          "found": ""
+        },
+        {
+          "key": "person3",
+          "asked": "",
+          "shown": "",
+          "found": ""
+        },
+        {
+          "key": "person4",
+          "asked": "",
+          "shown": "",
+          "found": ""
+        }
+      ]
+    },
+    "answer": {
+      "previewId": "7d1e9a52-61c4-4b0e-9f0a-3c5b8e2d7f11",
+      "targetJobId": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
+      "expectedHead": 8,
+      "gone": [
+        {
+          "file": "SOCIOS.DBF",
+          "rowNumber": 23,
+          "key": "23",
+          "before": {
+            "name": "SAMPLE, MARIA MACIEIRA",
+            "address": "RUA DO EXEMPLO, 7",
+            "district": "CENTRO",
+            "city": "CAMPINAS",
+            "state": "SP",
+            "postcode": "13010",
+            "cpf": "11122239912",
+            "id": "1099",
+            "birthday": "05/06/62",
+            "person1": "",
+            "person2": "",
+            "person3": "",
+            "person4": ""
+          },
+          "after": null,
+          "beforeBytes": null,
+          "afterBytes": null
+        }
+      ],
+      "laterJobs": 2,
+      "endsAt": "2027-01-05T18:10:00Z"
+    },
+    "gives": "unclear",
+    "why": "CONTRACT.md, \"The preview\". The form has no box for the key, so each value has to be the one of the saved entry. A box that the receipt shows is in the preview too."
+  },
+  {
+    "name": "no box for the key: a box that the receipt does not show",
+    "program": "camera3",
+    "asked": {
+      "target_job_id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
+      "expected_head": 8
+    },
+    "of": {
+      "file": "SOCIOS.DBF",
+      "changedRowKey": "23",
+      "fields": [
+        {
+          "key": "name",
+          "asked": "SAMPLE, MARIA MACIEIRA",
+          "shown": "SAMPLE, MARIA MACIEIRA",
+          "found": "SAMPLE, MARIA MACIEIRA"
+        },
+        {
+          "key": "address",
+          "asked": "RUA DO EXEMPLO, 7",
+          "shown": "RUA DO EXEMPLO, 7",
+          "found": "RUA DO EXEMPLO, 7"
+        },
+        {
+          "key": "district",
+          "asked": "CENTRO",
+          "shown": "CENTRO",
+          "found": "CENTRO"
+        },
+        {
+          "key": "city",
+          "asked": "CAMPINAS",
+          "shown": "CAMPINAS",
+          "found": "CAMPINAS"
+        },
+        {
+          "key": "state",
+          "asked": "SP",
+          "shown": "SP",
+          "found": "SP"
+        },
+        {
+          "key": "postcode",
+          "asked": "13010",
+          "shown": "13010",
+          "found": "13010"
+        },
+        {
+          "key": "cpf",
+          "asked": "11122239912",
+          "shown": "11122239912",
+          "found": "11122239912"
+        },
+        {
+          "key": "id",
+          "asked": "1099",
+          "shown": "1099",
+          "found": "1099"
+        },
+        {
+          "key": "birthday",
+          "asked": "05/06/62",
+          "shown": "05/06/62",
+          "found": "05/06/62"
+        },
+        {
+          "key": "person1",
+          "asked": "",
+          "shown": "",
+          "found": ""
+        },
+        {
+          "key": "person2",
+          "asked": "",
+          "shown": "",
+          "found": ""
+        },
+        {
+          "key": "person3",
+          "asked": "",
+          "shown": "",
+          "found": ""
+        },
+        {
+          "key": "person4",
+          "asked": "",
+          "shown": "",
+          "found": ""
+        }
+      ]
+    },
+    "answer": {
+      "previewId": "7d1e9a52-61c4-4b0e-9f0a-3c5b8e2d7f11",
+      "targetJobId": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
+      "expectedHead": 8,
+      "gone": [
+        {
+          "file": "SOCIOS.DBF",
+          "rowNumber": 23,
+          "key": "23",
+          "before": {
+            "name": "SAMPLE, MARIA MACIEIRA",
+            "address": "RUA DO EXEMPLO, 7",
+            "district": "CENTRO",
+            "city": "CAMPINAS",
+            "state": "SP",
+            "postcode": "13010",
+            "phone": "5550199",
+            "cpf": "11122239912",
+            "id": "1099",
+            "birthday": "05/06/62",
+            "person1": "",
+            "person2": "",
+            "person3": "",
+            "person4": ""
+          },
+          "after": null,
+          "beforeBytes": null,
+          "afterBytes": null
+        }
+      ],
+      "laterJobs": 2,
+      "endsAt": "2027-01-05T18:10:00Z"
+    },
+    "gives": "unclear",
+    "why": "CONTRACT.md, \"The preview\". The form has no box for the key, so each value has to be the one of the saved entry. Nothing says that this value is right."
+  },
+  {
+    "name": "no box for the key: no value at all",
+    "program": "camera3",
+    "asked": {
+      "target_job_id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
+      "expected_head": 8
+    },
+    "of": {
+      "file": "SOCIOS.DBF",
+      "changedRowKey": "23",
+      "fields": [
+        {
+          "key": "name",
+          "asked": "SAMPLE, MARIA MACIEIRA",
+          "shown": "SAMPLE, MARIA MACIEIRA",
+          "found": "SAMPLE, MARIA MACIEIRA"
+        },
+        {
+          "key": "address",
+          "asked": "RUA DO EXEMPLO, 7",
+          "shown": "RUA DO EXEMPLO, 7",
+          "found": "RUA DO EXEMPLO, 7"
+        },
+        {
+          "key": "district",
+          "asked": "CENTRO",
+          "shown": "CENTRO",
+          "found": "CENTRO"
+        },
+        {
+          "key": "city",
+          "asked": "CAMPINAS",
+          "shown": "CAMPINAS",
+          "found": "CAMPINAS"
+        },
+        {
+          "key": "state",
+          "asked": "SP",
+          "shown": "SP",
+          "found": "SP"
+        },
+        {
+          "key": "postcode",
+          "asked": "13010",
+          "shown": "13010",
+          "found": "13010"
+        },
+        {
+          "key": "phone",
+          "asked": "5550199",
+          "shown": "5550199",
+          "found": "5550199"
+        },
+        {
+          "key": "cpf",
+          "asked": "11122239912",
+          "shown": "11122239912",
+          "found": "11122239912"
+        },
+        {
+          "key": "id",
+          "asked": "1099",
+          "shown": "1099",
+          "found": "1099"
+        },
+        {
+          "key": "birthday",
+          "asked": "05/06/62",
+          "shown": "05/06/62",
+          "found": "05/06/62"
+        },
+        {
+          "key": "person1",
+          "asked": "",
+          "shown": "",
+          "found": ""
+        },
+        {
+          "key": "person2",
+          "asked": "",
+          "shown": "",
+          "found": ""
+        },
+        {
+          "key": "person3",
+          "asked": "",
+          "shown": "",
+          "found": ""
+        },
+        {
+          "key": "person4",
+          "asked": "",
+          "shown": "",
+          "found": ""
+        }
+      ]
+    },
+    "answer": {
+      "previewId": "7d1e9a52-61c4-4b0e-9f0a-3c5b8e2d7f11",
+      "targetJobId": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
+      "expectedHead": 8,
+      "gone": [
+        {
+          "file": "SOCIOS.DBF",
+          "rowNumber": 23,
+          "key": "23",
+          "before": {},
+          "after": null,
+          "beforeBytes": null,
+          "afterBytes": null
+        }
+      ],
+      "laterJobs": 2,
+      "endsAt": "2027-01-05T18:10:00Z"
+    },
+    "gives": "unclear",
+    "why": "CONTRACT.md, \"The preview\". The form has no box for the key, so each value has to be the one of the saved entry."
+  },
+  {
+    "name": "no box for the key: another record",
+    "program": "camera3",
+    "asked": {
+      "target_job_id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
+      "expected_head": 8
+    },
+    "of": {
+      "file": "SOCIOS.DBF",
+      "changedRowKey": "23",
+      "fields": [
+        {
+          "key": "name",
+          "asked": "SAMPLE, MARIA MACIEIRA",
+          "shown": "SAMPLE, MARIA MACIEIRA",
+          "found": "SAMPLE, MARIA MACIEIRA"
+        },
+        {
+          "key": "address",
+          "asked": "RUA DO EXEMPLO, 7",
+          "shown": "RUA DO EXEMPLO, 7",
+          "found": "RUA DO EXEMPLO, 7"
+        },
+        {
+          "key": "district",
+          "asked": "CENTRO",
+          "shown": "CENTRO",
+          "found": "CENTRO"
+        },
+        {
+          "key": "city",
+          "asked": "CAMPINAS",
+          "shown": "CAMPINAS",
+          "found": "CAMPINAS"
+        },
+        {
+          "key": "state",
+          "asked": "SP",
+          "shown": "SP",
+          "found": "SP"
+        },
+        {
+          "key": "postcode",
+          "asked": "13010",
+          "shown": "13010",
+          "found": "13010"
+        },
+        {
+          "key": "phone",
+          "asked": "5550199",
+          "shown": "5550199",
+          "found": "5550199"
+        },
+        {
+          "key": "cpf",
+          "asked": "11122239912",
+          "shown": "11122239912",
+          "found": "11122239912"
+        },
+        {
+          "key": "id",
+          "asked": "1099",
+          "shown": "1099",
+          "found": "1099"
+        },
+        {
+          "key": "birthday",
+          "asked": "05/06/62",
+          "shown": "05/06/62",
+          "found": "05/06/62"
+        },
+        {
+          "key": "person1",
+          "asked": "",
+          "shown": "",
+          "found": ""
+        },
+        {
+          "key": "person2",
+          "asked": "",
+          "shown": "",
+          "found": ""
+        },
+        {
+          "key": "person3",
+          "asked": "",
+          "shown": "",
+          "found": ""
+        },
+        {
+          "key": "person4",
+          "asked": "",
+          "shown": "",
+          "found": ""
+        }
+      ]
+    },
+    "answer": {
+      "previewId": "7d1e9a52-61c4-4b0e-9f0a-3c5b8e2d7f11",
+      "targetJobId": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
+      "expectedHead": 8,
+      "gone": [
+        {
+          "file": "SOCIOS.DBF",
+          "rowNumber": 23,
+          "key": "24",
+          "before": {
+            "name": "SAMPLE, MARIA MACIEIRA",
+            "address": "RUA DO EXEMPLO, 7",
+            "district": "CENTRO",
+            "city": "CAMPINAS",
+            "state": "SP",
+            "postcode": "13010",
+            "phone": "5550199",
+            "cpf": "11122239912",
+            "id": "1099",
+            "birthday": "05/06/62",
+            "person1": "",
+            "person2": "",
+            "person3": "",
+            "person4": ""
+          },
+          "after": null,
+          "beforeBytes": null,
+          "afterBytes": null
+        }
+      ],
+      "laterJobs": 2,
+      "endsAt": "2027-01-05T18:10:00Z"
+    },
+    "gives": "unclear",
+    "why": "CONTRACT.md, \"The preview\". The form has no box for the key, so each value has to be the one of the saved entry."
   }
 ]
