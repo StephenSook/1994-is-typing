@@ -172,7 +172,11 @@ We tried each fault with the three tuning entries to see that the test really pl
 
 ### Changes
 
-None.
+None before the first run. After it, and before the second run:
+
+- The rules, the 20 jobs, the 7 faults, the pauses of the plain typer and the judge's answers are the same.
+- The test had to learn two things that ours can do since the repair. Ours can now end an entry with "Someone changed this" or "cannot tell if it is saved". The test takes both for "not done". And the old program can now say that it does not know a number. The judge takes that for "does not open".
+- The second run is kept in its own file, and the run writes down its commit.
 
 <!-- results: written by bench/twin/run.mjs -->
 
@@ -267,3 +271,21 @@ In the practice copy a visitor cannot reach that keyboard: only our driver press
 - Ours stopped 7 times. Then a person has to act: shorten the name, or send again.
 
 One thing for the person's part: an empty phone, RG or CIC is written with its marks by ours and as nothing by Enter. A person's file will differ there too, in the way the rules above allow.
+
+## The second run
+
+The first run found a real fault in ours: 3 of 21 got past it, all three where somebody had worked at the old computer. It is repaired in commit `c989046`. The practice copy now looks at the old computer's files right before its first key. When something changed since its last entry, it keeps that work first, as its own numbered change, and types the entry after it, with the full check.
+
+### The rule for the second run
+
+Written and committed before it starts.
+
+- The same rules, jobs, faults, pauses and judge as in the first run. The whole test runs again, not only the three.
+- It runs once, on a clean commit that has the repair, and on what ships at that moment. The commit is written down with the result.
+- The first whole run after this rule counts, whatever it says. It is kept in `twin-2.json` and shown below. A run that breaks off before its table shows nothing that counts, and it is named here.
+- Nothing of the first run is changed or removed. A test holds `twin.json` to its first bytes.
+- We know these three cases. The repair was made for them, and after it we tried each once with a tuning entry: ours was right in all three. So the second run shows that the repair holds and that nothing else broke. It is no proof for faults that nobody planted.
+
+<!-- second run: written by bench/twin/run.mjs -->
+
+Not run yet.
