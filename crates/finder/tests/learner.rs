@@ -231,6 +231,18 @@ fn the_number_that_the_program_gives_out_names_the_row() {
     assert_eq!(key(&[OLD, (' ', "Oak", "1")], "NAME"), None);
 }
 
+/// Red before: one more than the highest number there is stopped the whole reader.
+#[test]
+fn a_counter_at_its_end_has_no_next_number() {
+    let mut t = read(&[OLD, (' ', "Pine", "2"), (' ', "Sample", "3")]).remove(0);
+    for r in &mut t.rows {
+        r.values.insert("CODE".into(), u64::MAX.to_string());
+    }
+    assert_eq!(evidence::key_column(&t, 3, &["NAME".to_owned()]).as_deref(), Some("NAME"), "the same number in every row names nobody");
+    assert!(!evidence::next_number(std::slice::from_ref(&t), "0"));
+    assert!(!evidence::next_number(&[t], &u64::MAX.to_string()));
+}
+
 #[test]
 fn a_given_layout_is_read_and_nothing_else() {
     let layout = r#"[{"file":"B.DAT","reader":"fixed","keyColumn":"ID","layout":{"recordBytes":8,"headerBytes":0,"columns":[{"name":"ID","at":0,"len":4,"type":"text"},{"name":"N","at":4,"len":4,"type":"i32-le"}]}}]"#;

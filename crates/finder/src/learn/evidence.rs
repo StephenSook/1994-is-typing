@@ -171,7 +171,7 @@ pub fn key_column(t: &Table, row: u32, typed: &[String]) -> Option<String> {
     let value = |r: &Row, c: &str| r.values.get(c).filter(|v| !v.is_empty()).cloned();
     let counted = |c: &str| {
         let old: Option<Vec<u64>> = t.live().filter(|r| r.number != row).map(|r| value(r, c)?.parse().ok()).collect();
-        let next = old.filter(|o| o.len() >= 2).and_then(|o| o.into_iter().max()).map(|m| m + 1);
+        let next = old.filter(|o| o.len() >= 2).and_then(|o| o.into_iter().max()).and_then(|m| m.checked_add(1));
         next.is_some() && next == value(new, c).and_then(|v| v.parse().ok())
     };
     let rank = |c: &String| match (typed.contains(c), counted(c)) {
@@ -267,7 +267,7 @@ pub fn next_number(tables: &[Table], value: &str) -> bool {
     tables.iter().any(|t| {
         t.columns.iter().any(|c| {
             let all: Vec<u64> = t.live().filter_map(|r| r.values.get(&c.name)?.parse().ok()).collect();
-            all.len() >= 2 && all.len() == t.live().count() && all.iter().max().is_some_and(|m| m + 1 == n)
+            all.len() >= 2 && all.len() == t.live().count() && all.iter().max().and_then(|m| m.checked_add(1)) == Some(n)
         })
     })
 }
