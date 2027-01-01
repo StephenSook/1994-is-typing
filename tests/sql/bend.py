@@ -17,12 +17,15 @@ def bent(pg, n, line):
     texts = [f.read_text(encoding="utf-8") for f in run.migrations()]
     # Lines may end anywhere in the migration.
     old = re.compile(r"\s+".join(re.escape(x) for x in old.split()))
-    if sum(len(old.findall(t)) for t in texts) != 1:
+    # A function can come back whole in a later migration. Only its newest text counts.
+    last = max((i for i, t in enumerate(texts) if old.search(t)), default=None)
+    if last is None or len(old.findall(texts[last])) != 1:
         return line, "BAD LINE: it has to stand in one place"
+    texts[last] = old.sub(lambda _: new, texts[last])
     db = f"bent_{n}"
     pg.run("createdb", "-U", "postgres", "-T", "blank", "-O", run.OWNER, db)
     try:
-        pg.sql(db, "-1", "-f", "-", user=run.OWNER, stdin="\n".join(old.sub(lambda _: new, t) for t in texts))
+        pg.sql(db, "-1", "-f", "-", user=run.OWNER, stdin="\n".join(texts))
         run.tools(pg, db)
     except SystemExit as e:
         return line, "BAD LINE: it does not load. " + str(e)[-300:]

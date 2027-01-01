@@ -48,16 +48,18 @@ declare
 begin
   perform t.add(a, t.id(1), 'MARIA EXAMPLE');
   c := t.claim(m);
-  v := jsonb_set(jsonb_set(t.verdict(c), '{proof,notSeenOnScreen}', '["city"]'), '{proof,screenReadback,city}', '"CAMP"');
+  v := jsonb_set(t.verdict(c), '{proof,notSeenOnScreen}', '["city"]') #- '{proof,screenReadback,city}';
   perform t.checking(m, c), t.check(m, c, v), t.publish(m, c, v);
   j := public.read_job(t.id(1), a.key);
-  return next is(j - 'receipt', jsonb_build_object('id', t.id(1), 'kind', 'add', 'state', 'saved', 'stateVersion', 4), 'the job');
+  return next is(j - 'receipt', jsonb_build_object('id', t.id(1), 'shopId', a.id, 'rightsVersion', 1, 'kind', 'add', 'state', 'saved', 'stateVersion', 4), 'the job');
   return next is((j -> 'receipt') - 'fields', jsonb_build_object('jobId', t.id(1), 'place', 'cloud', 'kind', 'add', 'rev', 1, 'device', '', 'file', 'CVBCLIEN.DBF',
-    'rowsBefore', 3, 'rowsAfter', 4, 'ms', 7420, 'hidden', false), 'exactly a ReceiptView');
+    'rowsBefore', 3, 'rowsAfter', 4, 'ms', 7420, 'changedRowKey', '4', 'hidden', '[]'::jsonb), 'exactly a ReceiptView');
   return next is((select array_agg(f ->> 'key' order by n) from jsonb_array_elements(j #> '{receipt,fields}') with ordinality x(f, n)),
-    array['name', 'address', 'city', 'postcode', 'state', 'phone', 'rg', 'cic', 'birthday', 'group'], 'each value that was sent, in the order of the form');
-  return next is(j #> '{receipt,fields,0}', '{"key": "name", "asked": "MARIA EXAMPLE", "shown": "MARIA EXAMPLE", "found": "MARIA EXAMPLE"}', 'sent, seen and found');
-  return next is(j #> '{receipt,fields,2,notSeenOnScreen}', 'true', 'and what the old screen could not show says so');
+    array['code', 'name', 'address', 'city', 'postcode', 'state', 'phone', 'rg', 'cic', 'birthday', 'group'], 'every box, in the order of the form');
+  return next is(j #> '{receipt,fields,0}', '{"key": "code", "shown": "4", "found": "4"}', 'the number that the program picked, which nobody asked for');
+  return next is(j #>> '{receipt,fields,10,asked}', 'N', 'what the form fixes is there like the others');
+  return next is(j #> '{receipt,fields,1}', '{"key": "name", "asked": "MARIA EXAMPLE", "shown": "MARIA EXAMPLE", "found": "MARIA EXAMPLE"}', 'sent, seen and found');
+  return next is(j #> '{receipt,fields,3}', '{"key": "city", "asked": "CAMPINAS", "found": "CAMPINAS", "notSeenOnScreen": true}', 'what the old screen could not show says so, and has no value from there');
 end $$;
 
 create function cases.publish_needs_checking() returns setof text language plpgsql as $$
@@ -379,10 +381,13 @@ declare
   p jsonb;
 begin
   perform t.add(a, t.id(1), 'ONE'), t.add(a, t.id(2), 'TWO'), t.add(a, t.id(3), 'THREE'), t.save(m), t.claim(m);
-  p := public.shop_picture(m.shop, m.fence, m.secret, m.runner, 'guest');
-  return next is(array[p ->> 'headRev', p ->> 'eventNo', p ->> 'paused'], array['1', '7', 'false'], 'where the shop stands');
+  p := public.shop_picture(m.shop, m.fence, m.secret, m.runner, t.session(a)::uuid);
+  return next is(array[p ->> 'headRev', p ->> 'eventNo', p ->> 'paused', p ->> 'rightsVersion'], array['1', '7', 'false', '1'], 'where the shop stands');
   return next is((select array_agg(x ->> 'state' order by n) from jsonb_array_elements(p -> 'jobs') with ordinality q(x, n)), array['saved', 'typing', 'waiting'], 'the jobs in their order');
-  return next is(p #> '{jobs,0}', public.read_job(t.id(1), a.key), 'each one as the phone reads it');
+  return next is(p #> '{jobs,0}', public.read_job(t.id(1), a.key) - 'shopId' - 'rightsVersion', 'each one as the phone reads it');
+  return next throws_ok(format('select public.shop_picture(%L, %s, %L, %s, %L)', m.shop, m.fence, m.secret, m.runner, t.id(7)), 'PT410', null, 'a session that is not there gets nothing');
+  perform public.end_guest_session(a.key);
+  return next throws_ok(format('select public.shop_picture(%L, %s, %L, %s, %L)', m.shop, m.fence, m.secret, m.runner, t.session(a)), 'PT410', null, 'nor does one that has ended, though its line is still open');
 end $$;
 
 create function cases.a_save_keeps_what_nobody_can_find_out_later() returns setof text language plpgsql as $$

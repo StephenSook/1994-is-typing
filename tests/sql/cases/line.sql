@@ -352,7 +352,7 @@ begin
   return next is(t.publish(m, c, v) ->> 'state', 'unsure', 'this one had begun, so nobody says that nothing was typed');
   return next is(array[t.state(a.id, t.id(2)), t.head(a.id)::text], array['dropped', '0'], 'the other one never began, and the book stays');
   return next is(t.claim(m), null, 'nothing is left to do');
-  return next throws_ok(format('select public.read_job(%L, %L)', t.id(1), a.key), 'PT404', null, 'for the phone the shop is over, which is not the same as "no such job"');
+  return next throws_ok(format('select public.read_job(%L, %L)', t.id(1), a.key), 'PT410', null, 'for the phone the shop is over, which is not the same as "no such job"');
 end $$;
 
 create function cases.the_door_knows_who_may_see_the_screen() returns setof text language plpgsql as $$
@@ -366,5 +366,5 @@ begin
   perform t.sign_in('padaria-owner');
   return next is(array[public.may_open(shop) ->> 'sees', public.may_open(shop) ->> 'role'], array['everything', 'owner'], 'not for the owner');
   perform t.sign_in('somebody');
-  return next throws_ok(format('select public.may_open(%L)', shop), 'PT404', null, 'and a stranger sees no shop');
+  return next throws_ok(format('select public.may_open(%L)', shop), 'PT410', null, 'and a stranger sees no shop');
 end $$;

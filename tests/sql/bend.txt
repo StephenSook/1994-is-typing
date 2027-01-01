@@ -17,7 +17,7 @@ or length(vals ->> f.key) > f.max_bytes => (nothing)
 or (f.required and btrim(vals ->> f.key) = '') => (nothing)
 if 'none' in (v_text #>> '{input,proof}', v_text #>> '{screen,proof}', v_text #>> '{storage,proof}') then => if false then
 or exists (select from regexp_split_to_table(vals ->> f.key, '') c where strpos(v_letters, c) = 0) then => then
-elsif whole and not f.is_key and => elsif false and
+elsif whole and not f.picked and => elsif false and
 if d.job_id is not null then => if false then
 if d.version::text is distinct from job #>> '{draft,version}' then => if false then
 insert into private.wakes (shop_id, job_id) values (shop.id, j.id); => (nothing)
@@ -30,7 +30,7 @@ cross join lateral (select private.only_keys(r."values" || coalesce(p."values", 
 # machines
 if m.state in ('reserved', 'starting', 'ready', 'stopping') then => if m.state in ('ready', 'stopping') then
 if m.state in ('reserved', 'starting') and m.reserved_at <= => if false and m.reserved_at <=
-and m.fence = as_machine.fence and m.state = any (in_states)) then => and m.fence = as_machine.fence) then
+and m.fence = as_machine.fence and m.state = any (in_states) => and m.fence = as_machine.fence
 where m.shop_id = shop and m.fence = as_machine.fence and m.secret_hash = v_hash) then => where m.shop_id = shop and m.fence = as_machine.fence) then
 if loaded_rev is distinct from c.rev or loaded_sha is distinct from c.sha => if false
 if j.interruptions >= 3 then => if j.interruptions >= 4 then
@@ -71,12 +71,10 @@ perform private.keep_copy(s.id, s.head_rev); => (nothing)
 # desk
 elsif j.kind = 'desk' and here is not null and not j.request ->> 'sessionId' = any (array_remove(here, null)) then => elsif false then
 b.job_id = j.id and b.fence = s.fence and b.given_back_at is null and b.until > clock_timestamp()) => b.job_id = j.id and b.fence = s.fence and b.given_back_at is null)
-b.job_id = j.id and b.fence = s.fence and b.given_back_at is null and b.until > clock_timestamp()) => b.job_id = j.id and b.given_back_at is null and b.until > clock_timestamp())
 where b.shop_id = s.id and b.lease = renew_keyboard.lease returning => where b.shop_id = s.id returning
 b.given_back_at is not null and b.given_back_at <= b.until => true
 and b.holder_session = j.request ->> 'sessionId') then 'no_keyboard' => ) then 'no_keyboard'
 if not private.sees_all(s.program_id, who.role) then => if false then
-elsif j.kind = 'desk' and not private.lease_lives(s, j) then => elsif false then
 # keep mine and undo
 if o.kind <> 'edit' or o.state <> 'conflict' then => if false then
 if who.role = 'staff' and j.made_by is distinct from who.user_id then => if false then
@@ -108,7 +106,7 @@ v_version integer := 1 + coalesce( => v_version integer := 1 + 0 * coalesce(
 # what a second reader found
 and case when shop is null then credential is null else m.shop_id = shop end => and (shop is null or m.shop_id = shop)
 and (shop is null or g.shop_id = shop) => (nothing)
-s := private.as_machine(check_job.shop_id, check_job.fence, check_job.secret); => select * into s from private.shops t where t.id = check_job.shop_id and t.fence = check_job.fence;
+s := private.as_machine(check_job.shop_id, check_job.fence, check_job.secret, check_job.runner); => select * into s from private.shops t where t.id = check_job.shop_id and t.fence = check_job.fence;
 if not private.is_whole(j.kind, verdict) then => if false then
 or not private.only_text(r -> 'values') then => then
 if not private.only_text(p -> part) then => if false then
@@ -117,10 +115,10 @@ or not private.is_count(p -> 'parentRev') or not private.is_count(p -> 'ms') the
 if exists (select from jsonb_array_elements_text(p -> 'notSeenOnScreen') x(key) where not v_asked ? x.key) then => if false then
 or (a.value <> '' and p -> 'askedBytes' ->> a.key = '') => (nothing)
 where not f.is_key and not v_asked ? f.key and coalesce(v_row -> 'values' ->> f.key, '') <> '' => where false
-or private.strange_table(s.program_id, j.form_id, j.map_version, k.row_changes) then => then
+or private.strange_table(s.program_id, j.form_id, j.map_version, k.records) then => then
 k.proof -> 'laterJobsSame' is distinct from 'true' then => false then
 or k.proof ->> 'goneRowKey' is distinct from o.receipt ->> 'fileRowKey' => (nothing)
-filter (where a.key in (select private.seen_keys(s.program_id, j.form_id, who))) as fields => as fields
+from f where f.seen and (f.was_asked => from f where (f.was_asked
 'stateVersion', j.state_version, 'reason', private.seen_reason(j, who), => 'stateVersion', j.state_version, 'reason', j.reason,
 where j.reason ~ '^[a-z0-9]+(_[a-z0-9]+)+$' or => where j.reason ~ '^[a-z0-9_]+$' or
 select case when private.sees_all(s.program_id, who) then r else r || ( => select case when true then r else r || (
@@ -130,7 +128,7 @@ if private.is_over(s) then select * into j => if false then select * into j
 set done_at = case when j.state <> 'waiting' then now() end where w.shop_id = shop and w.job_id = job and (w.done_at is null) <> (j.state = 'waiting'); => set done_at = now() where w.shop_id = shop and w.job_id = job and w.done_at is null and j.state <> 'waiting';
 update private.machines t set state = 'stopping' => update private.machines t set state = t.state
 exists (select from private.machines m where m.shop_id = s.id and m.fence = s.fence and m.state <> 'ready') then => false then
-and m.reservation_id = machine_ready.reservation_id; => ;
+and m.reservation_id = machine_ready.reservation_id and => and
 if private.has_moved(s, j) then perform private.refuse => if false then perform private.refuse
 elsif private.has_moved(s, j) then => elsif false then
 if private.has_moved(s, j) then return array => if false then return array
@@ -140,5 +138,22 @@ or not private.is_count(job #> '{editsRow,rowVersion}', 1) => or job #>> '{edits
 and r.hash = row_seen ->> 'seenHash' => (nothing)
 if o.kind <> 'edit' or o.state <> 'conflict' then => if o.state <> 'conflict' then
 and o.at > now() - interval '1 hour') >= t.opens_an_hour => and o.at > now() - interval '1 hour') >= 1000
-if j.kind = 'desk' then => if false then
+if j.kind = 'desk' then -- A person typed, and nobody can type that again. => if false then
 any (array_remove(here, null)) then => any (here) then
+# Jan 1: one runner, rights, boxes, answers and phones
+and (m.runner = as_machine.runner or (m.runner < as_machine.runner and 'reserved' = any (in_states)))) then => ) then
+(m.runner < as_machine.runner and 'reserved' = any (in_states)) => m.runner < as_machine.runner
+and a.runner = claim_next.runner and a.outcome is null) then => and a.outcome is null and false) then
+case when j.state = 'waiting' then 'dropped' else 'unsure' end, 'shop_over' => 'dropped', 'shop_over'
+elsif j.kind = 'desk' then => elsif false then
+where vals ? n.key and (n.picked or n.fixed is not null)) then => where false) then
+if v_shop is distinct from who.shop_id then => if false then
+case when found then private.job_answer(j, who) end => private.job_answer(j, who)
+c.shop_id = r.shop_id and c.rev = r.rev => c.shop_id = r.shop_id and c.rev = (select max(z.rev) from private.copies z where z.shop_id = r.shop_id)
+if jsonb_array_length(v_found) > 1 and v_one is null then => if false then
+if who.user_id is not null and not exists (select from private.member_sessions ms where ms.id = who.session_id and ms.sign_in <> '') then => if false then
+before insert or update of role on private.members => before insert on private.members
+and t.used_at is null and t.ends_at > clock_timestamp() and s.kind = 'guest' and s.ends_at > clock_timestamp(); => and s.kind = 'guest' and s.ends_at > clock_timestamp();
+where g.id = who.session_id and g.first) then => where g.id = who.session_id) then
+where z.bytes <= private.most_bytes() - octet_length(v_open::text); => ;
+if v_asked is distinct from v_wanted then => if false then

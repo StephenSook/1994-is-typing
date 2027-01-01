@@ -7,18 +7,6 @@ create function t.hide(field text) returns void language sql as $$
   update private.forms f set form = jsonb_set(f.form, array['fields', x.n::text], x.f || '{"hiddenFor": ["staff"]}')
     from (select n - 1 as n, e as f from private.forms o cross join lateral jsonb_array_elements(o.form -> 'fields') with ordinality y(e, n) where e ->> 'key' = field) x
 $$;
--- The word of the refusal, or null when it went well.
-create function t.word(call text) returns text language plpgsql as $$
-declare
-  w text;
-begin
-  execute call;
-  return null;
-exception when others then
-  get stacked diagnostics w = pg_exception_detail;
-  return sqlstate || ' ' || w;
-end $$;
-
 -- ---------- who is asking ----------
 
 create function cases.dead_guest_key_opens_no_other_shop() returns setof text language plpgsql as $$
@@ -32,11 +20,11 @@ begin
   return next is(public.pause_line('demo', a.key, shop) ->> 'paused', 'true', 'a shop that is named is that shop');
   update private.shops s set paused_reason = null;
   update private.guest_sessions g set ended_at = now();
-  return next is(t.word(format('select public.pause_line(''demo'', %L)', a.key)), 'PT404 not_found', 'pause');
-  return next is(t.word(format('select public.resume_line(%L)', a.key)), 'PT404 not_found', 'resume');
-  return next is(t.word(format('select public.restore_copy(%L, 0, 1, %L)', t.id(1), a.key)), 'PT404 not_found', 'restore');
-  return next is(t.word(format('select public.take_keyboard(%L, %L)', t.id(1), a.key)), 'PT404 not_found', 'the keyboard');
-  return next is(t.word(format('select public.read_job(%L, %L)', t.id(1), a.key)), 'PT404 not_found', 'and it is not told to send the entry again');
+  return next is(t.word(format('select public.pause_line(''demo'', %L)', a.key)), 'PT410 gone', 'pause');
+  return next is(t.word(format('select public.resume_line(%L)', a.key)), 'PT410 gone', 'resume');
+  return next is(t.word(format('select public.restore_copy(%L, 0, 1, %L)', t.id(1), a.key)), 'PT410 gone', 'restore');
+  return next is(t.word(format('select public.take_keyboard(%L, %L)', t.id(1), a.key)), 'PT410 gone', 'the keyboard');
+  return next is(t.word(format('select public.read_job(%L, %L)', t.id(1), a.key)), 'PT410 gone', 'and it is not told to send the entry again');
   return next is((select count(*)::int from private.shops s where s.paused_reason is not null), 0, 'nothing happened to the real shop');
 end $$;
 
@@ -180,7 +168,8 @@ begin
   perform t.sign_in('padaria-staff');
   j := public.read_job(t.id(1));
   return next is((select count(*)::int from jsonb_array_elements(j #> '{receipt,fields}') f where f ->> 'key' = 'phone'), 0, 'not in a receipt');
-  return next is(j #> '{receipt,hidden}', 'true', 'which says that something is missing');
+  return next is(j #> '{receipt,hidden}', '["phone"]', 'which says what is missing');
+  return next is(j #> '{receipt,restricted}', null, 'an add has no changed part');
 
   perform public.add_job(t.job(shop, t.id(2), jsonb_build_object('values', t.vals('BY STAFF') - 'phone')));
   perform t.sign_in('padaria-owner'), t.add(a, t.id(3), 'NEXT');
@@ -191,7 +180,7 @@ begin
   return next is(public.read_job(t.id(2)) ->> 'reason', 'TELEFONE 999888777 JA EXISTE', 'the owner reads the words of the old program');
   perform t.sign_in('padaria-staff');
   return next is(public.read_job(t.id(2)) ->> 'reason', null, 'staff do not, because the program can say a hidden value');
-  return next is((select array_agg(x ->> 'reason') from jsonb_array_elements(public.shop_picture(shop, m.fence, m.secret, m.runner, 'staff') -> 'jobs') x), array[null, null, null]::text[], 'and not in the first picture of a page');
+  return next is((select array_agg(x ->> 'reason') from jsonb_array_elements(public.shop_picture(shop, m.fence, m.secret, m.runner, (public.may_open(shop) ->> 'session')::uuid) -> 'jobs') x), array[null, null, null]::text[], 'and not in the first picture of a page');
   perform public.add_job(t.job(shop, t.id(4), jsonb_build_object('values', t.vals('MOVED') - 'phone')));
   update private.shops s set place_version = 2 where s.id = shop;
   perform t.claim(m);

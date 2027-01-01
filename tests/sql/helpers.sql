@@ -14,13 +14,13 @@ create function t.program() returns void language sql as $$
 $$;
 
 create function t.start_row(key text, name text) returns jsonb language sql immutable as $$
-  select jsonb_build_object('formId', 'customer', 'key', key, 'values', t.vals(name) || jsonb_build_object('code', key))
+  select jsonb_build_object('formId', 'customer', 'key', key, 'values', t.vals(name) || jsonb_build_object('code', key, 'group', 'N'))
 $$;
 
--- What a phone sends for a new customer: each box but the number, which the machine finds by itself.
+-- What a phone sends for a new customer: each box but the number, which the program finds, and the group, which the form says.
 create function t.vals(name text, city text default 'CAMPINAS') returns jsonb language sql immutable as $$
   select jsonb_build_object('name', name, 'address', 'RUA 1', 'city', city, 'postcode', '13010000', 'state', 'SP', 'phone', '00195550101',
-                            'rg', '', 'cic', '', 'birthday', '', 'group', 'N')
+                            'rg', '', 'cic', '', 'birthday', '')
 $$;
 
 create function t.id(n integer) returns uuid language sql immutable as $$ select ('00000000-0000-4000-8000-' || lpad(n::text, 12, '0'))::uuid $$;
@@ -43,7 +43,10 @@ begin
   return s.id;
 end $$;
 
-create function t.sign_in(who text) returns void language sql as $$ select set_config('test.uid', coalesce(who, ''), true) $$;
+-- `phone`: two sign-ins of one person have two session numbers in their tokens.
+create function t.sign_in(who text, phone text default 'one') returns void language sql as $$
+  select set_config('test.uid', coalesce(who, ''), true), set_config('test.jwt', case when who is null then '' else jsonb_build_object('sub', who, 'sid', who || ' ' || phone)::text end, true)
+$$;
 
 create function t.job(shop uuid, id uuid, more jsonb) returns jsonb language sql stable as $$
   select jsonb_build_object('id', id, 'deviceId', t.id(900), 'shopId', shop, 'placeVersion', 1, 'place', 'cloud',
@@ -247,3 +250,15 @@ create function t.desk_verdict(c jsonb, rows jsonb) returns jsonb language sql s
   select t.bulk(c, encode(private.hash_of(c::text), 'hex'), desk_verdict.rows, jsonb_build_object('changedRowKeys',
     (select coalesce(jsonb_agg(r -> 'key'), '[]') from jsonb_array_elements((desk_verdict.rows -> 'added') || (desk_verdict.rows -> 'changed') || (desk_verdict.rows -> 'deleted')) r)))
 $$;
+
+-- The word of the refusal, or null when it went well.
+create function t.word(call text) returns text language plpgsql as $$
+declare
+  w text;
+begin
+  execute call;
+  return null;
+exception when others then
+  get stacked diagnostics w = pg_exception_detail;
+  return sqlstate || ' ' || w;
+end $$;
