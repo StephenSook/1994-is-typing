@@ -46,6 +46,7 @@ One meaning for each, so two builders cannot read them in two ways.
 | `at` in `BadByte` and `BadLetter` | place in the value, from 0: bytes for the first, letters for the second |
 | `queuePosition` | 0 is next |
 | `RecordRow.rev`, `RecordRow.copy` | the revision that last changed this record, and the `sha` of the book at that revision, not at the head. A starting record has `rev: 0`. `rowVersion` starts at 1 |
+| `changedRowKeys` of a visit at the desk and of an import | the keys of the changed records. With `lane/fixcheck` it may also hold row places of other tables, and `rowChanges` of the checker names the file of each |
 | `RecordRow.hash`, `seenHash` | point 4 of `DATABASE.md` |
 | `ms`, `endsAt`, `until` | milliseconds; times are UTC in ISO 8601 with a `Z` |
 | `century.from` | the first year of the hundred years that two digits can mean. `from: 1930` reads 29 as 2029 and 30 as 1930 |
@@ -208,6 +209,8 @@ Nothing of this comes from the machine, except the new book, its draft and its d
 | `rowVersion` | the version of the record now: `records`. If it is another one, the answer is the refusal `conflict` | 1 |
 | `undoes.otherRows`, `undoes.grew` | the answer of the checker to the add, kept in `checks` | file name and SHA-256 of the row, file name and bytes: `{"OTHER.DBF": "9f2c..."}`, `{"NOTES.DBT": 512}`. `{}` when there was nothing |
 | `machineDays` | the two days of the machine that made the undo, kept with the attempt of the job or of the preview | `{"start":"20270105","end":"20270105"}` |
+
+**`rowVersion` only goes up, also after a delete and a restore, and an undo relies on it:** when the record of an add was deleted and a newer one has the same key and the same bytes, that one has version 2, so the undo of the add with version 1 ends as `conflict`, and with version 1 again the undo would take away the newer record. Point 5 of `DATABASE.md` says how the number is found.
 
 - If `otherRows` or `grew` of the add is missing, leave it out. An undo that needs it is refused. Never fill in a guess.
 - `goneRowKey` and `laterJobsSame: true` are in the draft of the machine. They count only after the checker accepted that draft.
