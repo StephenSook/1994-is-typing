@@ -11,6 +11,12 @@ import { withPage } from './withPage';
 
 interface Options { session: Session; now: NowStore; form: Form; newBook?: boolean; onGone?: (error: unknown) => void; open?: typeof openPractice; clear?: typeof clearPractice }
 
+/** What the copy knows besides its messages: the entries that are kept with their receipt, and what a person has to decide. */
+const known = (practice: Practice) => {
+  const question = practice.question();
+  return { stored: practice.stored(), question: question && { id: question.id, kept: !!question.files, usable: question.usable } };
+};
+
 /** Changes with each new book, so that the other tabs hear of it. */
 const BOOK = 'book';
 const cannot = () => Promise.reject(Error('The practice copy cannot do this'));
@@ -30,7 +36,7 @@ export async function openPracticeLine({ session, now, form: whole, newBook, onG
       onGone() { stopLooking(); onGone?.(Object.assign(Error('Another tab threw the practice book away'), { why: 'open_elsewhere' })); },
       onEvent(event) {
         const page = receive(now.get().page ?? initial(event.shopId), event, Date.now());
-        now.set({ ...withPage(now.get(), page, form), shopId: event.shopId, ...(practice && { stored: practice.stored() }) });
+        now.set({ ...withPage(now.get(), page, form), shopId: event.shopId, ...(practice && known(practice)) });
         tricks.hears(event);
       },
     });
@@ -64,14 +70,14 @@ export async function openPracticeLine({ session, now, form: whole, newBook, onG
     }
   }
 
-  now.set({ practice: 'open', shop: true, shopId: book.shopId, stored: book.stored() });
+  now.set({ practice: 'open', shop: true, shopId: book.shopId, ...known(book) });
   // Written while it was still starting, or when the page was closed too early.
   for (const entry of session.waiting()) await send(entry);
   return {
     send, ask: cannot, look: book.look, close() { stopLooking(); book.close(); }, files: book.files,
-    cut, tricks: tricks.face,
+    cut, tricks: tricks.face, choose: book.choose,
     takeKeyboard: cannot, find: cannot, previewUndo: cannot, undo: cannot, restore: cannot,
-    // The book has the work of the desk by now. So "mine" is the same entry once more, typed into that book.
+    // The same entry under its own number. The copy looks first whether it can be in the book already.
     keepMine: async (entry) => { await send(entry); return entry.id; },
     giveKeyboard: () => undefined, press: () => undefined, again: () => undefined, read: async () => true,
   };

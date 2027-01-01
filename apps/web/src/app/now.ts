@@ -44,6 +44,9 @@ export interface Now {
   form?: Form;
   /** Entries that this browser has written down together with their receipt. */
   stored?: ReadonlySet<string>;
+  /** The practice copy found something that it did not type, or could not look. Nothing is typed until a person answers, and this entry asks.
+   *  kept: what was found is kept apart. usable: the shop can go on with it. */
+  question?: { id?: string; kept: boolean; usable: boolean };
 }
 /** damaged = the kept book is not what was kept. elsewhere = another tab has it. broken = anything else, such as a file that did not come. */
 export type NotStarted = 'damaged' | 'open_elsewhere' | 'full' | 'closed' | 'broken';
@@ -73,6 +76,8 @@ export interface Line {
   files?(): [name: string, bytes: Uint8Array][];
   /** Ways to get in the way of an entry. Only the practice copy has them. The line to the cloud does not. */
   tricks?: Tricks;
+  /** Goes on with the book as it was found, or with the last good one. Only the practice copy asks that. */
+  choose?(book: 'found' | 'last'): Promise<void>;
   /** Starts again after "busy", "closed" or the end of the shop. */
   again(): void;
   close(): void;

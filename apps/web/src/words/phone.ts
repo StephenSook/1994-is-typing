@@ -45,8 +45,7 @@ export function phoneWords(t: Translate) {
       case 'waiting': return words(t(key), position === 1 ? t('next') : position ? t('queue', { count: position - 1 }) : undefined);
       case 'typing': return words(program?.year && program.yearProof.trim() ? t('typingYear', { year: program.year }) : t(key), t('putDown'));
       case 'unsure': return words(t(key), t('unsureHint'));
-      // Somebody who adds a record opened nothing.
-      case 'conflict': return words(t(key), page.jobs.get(id)?.kind === 'add' ? undefined : t('conflictHint'));
+      case 'conflict': return words(t(key), t('conflictHint'));
       case 'set_aside': return words(t(key), t(ASIDE[page.jobs.get(id)?.reason ?? ''] ?? 'setAsideHint'));
       case 'dropped': return words(t(key), t('droppedHint'));
       case 'offline': return words(t(key), t('offlineHint'));
