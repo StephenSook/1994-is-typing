@@ -56,11 +56,13 @@ describe('the rules in the browser', () => {
     expect(rules.ask('prove', { boxes: [{ key: 'name', alone: ['NOMCLI', 'CIDCLI'], held: [] }] })[0]![0]).toBeNull();
   });
 
-  it('refuse the key that says yes to deleting', () => {
-    const frame = screen(['', '', 'Excluir este registro (S/N)?']);
-    expect(rules.ask('may', { frame, table: 'cp860', press: { typed: 'S' } })).toMatchObject({ kind: 'allow' });
-    // A box on a quiet screen takes the same letter, so the refusal above is about the words.
-    expect(rules.ask('may', { frame: screen(['', '', 'Nome: ']), table: 'cp860', press: { typed: 'S' } })).toBeNull();
+  it('let no letter and no key in without a proof or a yes', () => {
+    for (const line of ['Excluir este registro (S/N)?', 'Nome: ', '']) {
+      const q = { frame: screen(['', '', line]), table: 'cp860' };
+      expect(rules.ask('may', { ...q, press: { typed: 'S' } }), line).toMatchObject({ kind: 'unknown' });
+      expect(rules.ask('may', { ...q, press: { command: 'S' } }), line).toMatchObject({ kind: 'allow' });
+      expect(rules.ask('may', { ...q, press: { key: 'Left' } }), line).toBeNull();
+    }
   });
 
   it('publish only when every kind of test ran and passed', () => {
@@ -71,7 +73,9 @@ describe('the rules in the browser', () => {
     expect(out(tries.map((t, i) => ({ ...t, openedAgain: i !== 3 && t.openedAgain })))).toBe(false);
     expect(out(tries, [{ name: 'unseen 2' }]), 'a record that any copy typed before').toBe(false);
     expect(out(tries, []), 'nobody said what was typed before').toBe(false);
-    for (const part of ['test', 'bad', 'unseen']) expect(out(tries.filter((t) => t.part !== part)), part).toBe(false);
+    // The wrong value is information and no gate.
+    expect(out(tries.filter((t) => t.part !== 'bad'))).toBe(true);
+    for (const part of ['test', 'unseen']) expect(out(tries.filter((t) => t.part !== part)), part).toBe(false);
   });
 
   it('say so when a folder is not there', () => { expect(() => rules.ask('taken', { folder: 'nowhere', value: '1' })).toThrow('nowhere'); });

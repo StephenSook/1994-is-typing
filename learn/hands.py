@@ -148,12 +148,25 @@ class Patient(old.Old):
             ran = time.monotonic()
 
 
+def contents(top):
+    """What each file of a folder holds, as a number that is another one when a byte is another one."""
+    got = {}
+    for at, _, names in os.walk(top):
+        for path in (os.path.join(at, n) for n in names if n != ".gitkeep"):
+            with open(path, "rb") as f:
+                got[os.path.relpath(path, top).upper()] = hashlib.file_digest(f, "sha256").digest()
+    return got
+
+
 class Hands:
+    first = {}  # what every file held before the program started
+
     def __init__(self):
         self.p, self.seen, self.keys, self.changes, self.ignore = None, {}, 0, [], ()
 
     def start(self, lines, letters, conf, keep=False):
         self.lines, self.letters, self.conf = lines, letters, conf
+        self.first = contents(WORK if keep else "/prog")
         self.p = Patient("/prog", lines, letters, {"machine": "svga_s3", **conf}, work=WORK, keep=keep, helper="/opt/x")
         self.stat()
         self.changes = []
@@ -174,7 +187,14 @@ class Hands:
         for n, s in now.items():
             if self.seen.get(n) != s:
                 self.changes.append([n, self.keys])
+        self.changes += [[n, self.keys] for n in self.seen if n not in now]  # a file that is gone
         self.seen = now
+
+    def changed(self):
+        """The files that hold something else than at the start, or are new, or are gone. A program can write a file again with the same
+        bytes, and that is no change."""
+        now = contents(WORK)
+        return sorted(n for n in {*now, *self.first} if now.get(n) != self.first.get(n))
 
     def still(self, limit=6.0, ignore=(), quiet=0.1):
         """The screen once nothing moved for a moment. `ignore` holds the places of a clock."""

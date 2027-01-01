@@ -1,7 +1,7 @@
 // One worker holds one old computer at a time. The page asks for a whole job, like "walk through the form" or "save this record".
 // Each job gets a new computer with new memory and a new disk, and ends with its files.
 import type { KeyStep, Vals } from '@1994/contract';
-import { Copy, Stuck, type Learned, type Note, type Plan, type Setup, type Typed, type Walked } from './copy';
+import { changedFiles, Copy, Stuck, type Learned, type Note, type Plan, type Setup, type Typed, type Walked } from './copy';
 import { Emulator, say, type Code, type Power } from './emulator';
 import { loadRules, type Files, type Frame, type Rules, type Run } from './rules';
 
@@ -11,16 +11,16 @@ export type Job =
   | { op: 'walk'; plan: Plan; learned: Learned }
   | { op: 'record'; plan: Plan; values: Vals; explore: boolean }
   | { op: 'reopen'; plan: Plan; by: 'key' | 'last'; keyBox?: string; key?: string };
-export interface Visited { steps: KeyStep[]; first: Frame; opened: Frame; idle: number[] }
+export interface Visited { steps: KeyStep[]; first: Frame; opened: Frame; idle: number[]; /** files that this visit changed */ changed: string[] }
 export interface Results { visit: Visited; walk: Walked; record: Typed; reopen: { typed: boolean } }
-/** Why a copy stopped before its end, and a question that a person must read. */
-export interface Stop { why: string; ask?: { question: string; answers: string[] } }
+/** Why a copy stopped before its end. */
+export interface Stop { why: string }
 /** `files` is there also when the copy stopped: what it did to them is evidence too. */
 export type Outcome<K extends Job['op']> = { got?: Results[K]; stop?: Stop; /** every key and its screen, of a job that proves something */ run?: Run; /** the last text of each place */ entered: Record<string, string>; files: Files };
 
 export type Ask =
   | { t: 'plug'; power: Power; rules: Code; book: Files; letters: string }
-  | { t: 'job'; id: number; job: Job; setup: Setup; today: string; /** in place of the book: the files of another copy */ files?: Files }
+  | { t: 'job'; id: number; job: Job; setup: Setup; /** in place of the book: the files of another copy */ files?: Files }
   | { t: 'pause'; on: boolean };
 export type Answer =
   | { t: 'ready' }
@@ -55,12 +55,12 @@ function camera(e: Emulator) {
   };
 }
 
-async function run(job: Job, setup: Setup, files: Files, today: string): Promise<Outcome<Job['op']>> {
+async function run(job: Job, setup: Setup, files: Files): Promise<Outcome<Job['op']>> {
   const e = pc = new Emulator();
-  await e.start(power, files, setup.given.lines, today);
+  await e.start(power, files, setup.given.lines, setup.given.day);
   if (paused) e.pause();
   const film = camera(e);
-  const c = new Copy(e, rules, setup, (note) => { film(true); tell({ t: 'note', note }); });
+  const c = new Copy(e, rules, setup, files, (note) => { film(true); tell({ t: 'note', note }); });
   let heard = 0;
   e.onRest = () => {
     film();
@@ -76,7 +76,7 @@ async function run(job: Job, setup: Setup, files: Files, today: string): Promise
           const idle = await c.watch(1200);
           for (const key of ['Esc', 'Esc']) await c.press(key);
           await c.still(150);
-          return { ...way, idle };
+          return { ...way, idle, changed: changedFiles(files, e.files()) };
         }
         case 'walk': await c.open(job.plan); return c.walk(job.learned);
         case 'record': {
@@ -92,7 +92,7 @@ async function run(job: Job, setup: Setup, files: Files, today: string): Promise
   } catch (error) {
     if (!(error instanceof Stuck)) throw error;
     film(true);
-    return { stop: { why: error.message, ask: error.ask }, ...left() };
+    return { stop: { why: error.message }, ...left() };
   } finally {
     e.onRest = () => {};
     e.end();
@@ -111,7 +111,7 @@ self.addEventListener('message', (e: MessageEvent<Ask | undefined>) => {
     loadRules(ask.rules).then((r) => { rules = r; r.keep('book', letters, book); tell({ t: 'ready' }); }, (error: unknown) => { tell({ t: 'broke', why: String(error) }); });
   } else if (ask?.t === 'job') {
     const { id } = ask;
-    run(ask.job, ask.setup, ask.files ?? book, ask.today).then(
+    run(ask.job, ask.setup, ask.files ?? book).then(
       (outcome) => { tell({ t: 'done', id, outcome }, outcome.files.map(([, b]) => b.buffer as ArrayBuffer)); },
       (error: unknown) => { tell({ t: 'broke', id, why: String(error) }); },
     );

@@ -93,10 +93,8 @@ export class Copies<W> {
       this.started++;
       lane.wait = wait;
       lane.heard = performance.now();
-      const now = new Date();
-      const two = (x: number) => String(x).padStart(2, '0');
       this.watcher.begin(n, wait.work as W);
-      lane.worker.postMessage({ t: 'job', id: ++this.id, job: wait.job, setup: wait.setup, files: wait.files, today: `${two(now.getMonth() + 1)}-${two(now.getDate())}-${now.getFullYear()}` } satisfies Ask);
+      lane.worker.postMessage({ t: 'job', id: ++this.id, job: wait.job, setup: wait.setup, files: wait.files } satisfies Ask);
     }
   }
 

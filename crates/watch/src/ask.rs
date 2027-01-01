@@ -2,7 +2,7 @@
 use crate::folders::Folders;
 use crate::walk;
 use contract::{BookSource, BookTable, FormMap, Reader, Row, Vals};
-use finder::learn::{danger, evidence, gate, invent, look, map, names, place, proof, question, saved};
+use finder::learn::{evidence, gate, invent, keys, look, map, names, place, proof, saved};
 use finder::table;
 use serde::Deserialize;
 use serde_json::{Value, json, to_value};
@@ -30,12 +30,24 @@ enum Ask {
     May {
         frame: look::Frame,
         table: String,
-        press: danger::Press,
+        press: keys::Press,
         #[serde(default)]
         around: look::Around,
-        /// The box that our text goes into, when it shows nothing but the letters that went in so far.
         #[serde(default)]
-        into: Option<look::At>,
+        form: Box<place::Form>,
+        #[serde(default)]
+        text: Option<Box<place::Text>>,
+        /// A person gave this key for the way to the form, or as an answer.
+        #[serde(default)]
+        given: bool,
+    },
+    /// Does this place show what was typed since `before`?
+    Shows {
+        before: look::Frame,
+        frame: look::Frame,
+        table: String,
+        at: look::At,
+        typed: String,
     },
     Content {
         frame: look::Frame,
@@ -191,15 +203,13 @@ enum Ask {
         asked: Vals,
         run: proof::Run,
         again: Option<(proof::Run, look::Frame)>,
-        bad: Option<String>,
+        /// The box of the wrong value, and the folder after an empty visit to the form.
+        bad: Option<(String, String)>,
     },
     Understood {
         folder: String,
         file: String,
         known: BTreeSet<String>,
-    },
-    Question {
-        open: Vec<question::Open>,
     },
     Publish {
         tries: Vec<gate::Try>,
@@ -289,12 +299,17 @@ impl Rules {
                     "asks": asks,
                 })
             }
-            Ask::May { frame, table, press, around, into } => {
+            Ask::May { frame, table, press, around, form, text, given } => {
                 whole(&frame)?;
-                if into.is_some_and(|a| a.0 >= frame.rows || a.1 + a.2 > contract::Rows::COLS) {
+                json!(place::may(&frame, &letters(&table)?, &press, &around, &form, text.as_deref(), given).err())
+            }
+            Ask::Shows { before, frame, table, at, typed } => {
+                whole(&before)?;
+                whole(&frame)?;
+                if at.0 >= frame.rows.min(before.rows) || at.1 + at.2 > contract::Rows::COLS {
                     return Err("this place is not on the screen".into());
                 }
-                json!(place::asked(&frame, &letters(&table)?, &press, &around, into, into.map(|_| None)).err())
+                json!(place::shows(&before, &frame, &letters(&table)?, at, &typed))
             }
             Ask::Content { frame, table, at } => {
                 whole(&frame)?;
@@ -377,10 +392,10 @@ impl Rules {
                 runs.flat_map(|r| r.steps.iter().map(|s| &s.on).chain(&r.last)).chain(again.iter().map(|a| &a.1)).try_for_each(whole)?;
                 let (before, after) = (&self.0.get(&before)?.files, &self.0.get(&after)?.files);
                 let again = again.as_ref().map(|(run, form)| (run, form));
-                out(proof::prove(&proof::Raw { map: &map, before, after, asked: &asked, run: &run, again, bad: bad.as_deref() }))?
+                let bad = bad.as_ref().map(|(key, visit)| Ok::<_, String>((key.as_str(), &self.0.get(visit)?.files))).transpose()?;
+                out(proof::prove(&proof::Raw { map: &map, before, after, asked: &asked, run: &run, again, other: None, bad }))?
             }
             Ask::Understood { folder, file, known } => out(evidence::understood(&self.0.table(&folder, &file)?.columns, 1, &known))?,
-            Ask::Question { open } => json!(question::best(&open)),
             Ask::Publish { tries, earlier } => out(gate::publish(&tries, &earlier))?,
             Ask::Encode { table, text } => {
                 let t = letters(&table)?;

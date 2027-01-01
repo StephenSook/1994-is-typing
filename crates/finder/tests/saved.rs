@@ -5,7 +5,7 @@
 mod saves;
 
 use contract::BookSource;
-use finder::learn::danger::Press;
+use finder::learn::keys::Press;
 use finder::learn::look::Frame;
 use finder::learn::proof::{Raw, Run, Step, prove};
 use finder::learn::saved::{Said, State};
@@ -72,7 +72,7 @@ fn said_when(
     let form = Frame { cells: vec![b' '; 25 * 80], ..frame.clone() };
     let again = Run { steps: vec![Step { on: form.clone(), press: Press::Key("End".into()), from: None }], last: Some(frame) };
     let (before, after) = (&before.files, &after.files);
-    prove(&Raw { map: &map, before, after, asked: &asked, run: &Run::default(), again: Some((&again, &form)), bad: None }).said
+    prove(&Raw { map: &map, before, after, asked: &asked, run: &Run::default(), again: Some((&again, &form)), other: None, bad: None }).said
 }
 
 /// 01310-100 in São Paulo. The column holds a number, so the phone sends it without the zero.
@@ -103,24 +103,13 @@ fn m6_a_comma_on_the_screen_is_a_point_in_the_file() {
     }
 }
 
-/// The new member has the number 24. Another number with these two digits in it is another member.
+/// The new member has the number 24, and no box holds it. One record alone cannot show which 24 on the screen is that number. The test
+/// `a_number_without_a_box_needs_two_records` in tests/proof.rs has the cases with two.
 #[test]
-fn m7_the_number_of_another_record_is_no_proof() {
-    let about = |number: &str| said_about("camera3-eac-pair-2", "camera3", Some(number), |_| {}, |_| {}).state;
-    for good in ["24", "00024", "No. 24"] {
-        assert_eq!(about(good), State::SavedDateNotProven, "{good}");
-    }
-    for bad in ["124", "245", "125", "24A", "24/12/26", "1.24", "24:10"] {
-        assert_eq!(about(bad), State::NotSaved, "{bad}");
-    }
-    // The house number 24 stands in the box of the address. That is no word about the member with the number 24.
-    let moved = |book: &mut BookSource| {
-        let data = book.files.get_mut("SOCIOS.DBF").expect("members");
-        let at = data.windows(18).rposition(|w| w == b"RUA DO EXEMPLO, 7 ").expect("address");
-        data[at..at + 18].copy_from_slice(b"RUA DO EXEMPLO, 24");
-    };
-    let about = |number| said_when("camera3-eac-pair-2", "camera3", number, &[("address", "RUA DO EXEMPLO, 24")], |_| {}, moved).state;
-    assert_eq!((about(Some("24")), about(None)), (State::SavedDateNotProven, State::NotSaved));
+fn m7_a_number_on_one_screen_alone_is_no_proof() {
+    let said = said_about("camera3-eac-pair-2", "camera3", Some("24"), |_| {}, |_| {});
+    assert_eq!(said.state, State::NotSaved);
+    assert!(said.why.is_some_and(|w| w.contains("could not tell")));
 }
 
 /// The learner does not hear which day the old computer had, so it never says that a date is right.

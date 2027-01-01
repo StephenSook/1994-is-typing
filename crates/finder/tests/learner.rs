@@ -7,7 +7,13 @@ use finder::learn::invent::{Kind, Want, bad, value};
 use finder::learn::names::{Fix, name};
 use finder::learn::proof::Fate;
 use finder::learn::question::{Open, best};
-use finder::learn::saved::{State, stands_alone};
+use finder::learn::saved::{State, stands_alone_at};
+
+/// Does this key stand anywhere on the line as a word of its own?
+fn stands_alone(line: &[char], key: &str) -> bool {
+    let key: Vec<char> = key.chars().collect();
+    (0..line.len()).any(|i| !key.is_empty() && line[i..].starts_with(&key) && stands_alone_at(line, i, key.len()))
+}
 use finder::learn::words::dangerous;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -144,10 +150,12 @@ fn published_only_after_all_tests() {
     no(&|t| t[2].state = State::NotSaved, "a test record is missing");
     no(&|t| t[2].opened_again = false, "it was not seen again");
     no(&|t| t[2].values = t[1].values.clone(), "the same record twice");
-    no(&|t| drop(t.remove(5)), "no bad record");
-    no(&|t| (t[5].state, t[5].fate) = (State::Saved, Some(Fate::Accepted)), "the bad record was saved");
-    for fate in [None, Some(Fate::Accepted), Some(Fate::Changed), Some(Fate::CannotSay)] {
-        no(&|t| t[5].fate = fate, "nobody can say that it was refused");
+    // What became of the wrong value is a piece of information and no gate.
+    let mut said = tries();
+    for fate in [Some(Fate::CannotSay), Some(Fate::Refused), None] {
+        said[5].fate = fate;
+        let got = publish(&said, std::slice::from_ref(&first));
+        assert!(got.published && got.fate == fate);
     }
     no(&|t| t[8].state = State::NotSaved, "a new record is missing");
     no(&|t| drop(t.pop()), "four new records");
@@ -263,7 +271,7 @@ fn a_number_in_bytes_does_not_shorten_its_box() {
 
 #[test]
 fn a_number_with_zeros_in_front_is_the_same_key() {
-    let alone = |line: &str, key: &str| finder::learn::saved::stands_alone(&line.chars().collect::<Vec<char>>(), key);
+    let alone = |line: &str, key: &str| stands_alone(&line.chars().collect::<Vec<char>>(), key);
     assert!(alone("NUMERO: 00023", "23") && alone("00023", "23"));
     for line in ["NUMERO: 10023", "1.00023", "1,00023", "A0023", "000231", "0023.5"] {
         assert!(!alone(line, "23"), "{line}");

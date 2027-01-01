@@ -27,9 +27,11 @@ export function PhoneForm({ s, words: { t, bytes }, open, onPick }: { s: State; 
         })}
       </ul>
       <dl className="tests" data-on={tested || undefined}>
-        {([['good', tests.test], ['bad', tests.bad], ['never', tests.unseen]] as const).map(([key, { good, of }]) => (
+        {([['good', tests.test], ['never', tests.unseen]] as const).map(([key, { good, of }]) => (
           <div key={key} data-full={good === of || undefined}><dt>{t(key)}</dt><dd>{t('nOf', { n: good, of })}</dd></div>
         ))}
+        {/* Information, and no gate: a wrong value is no record. */}
+        {s.verdict?.fate && <div><dt>{t('bad')}</dt><dd>{t(s.verdict.fate === 'refused' ? 'refused' : 'cannotSay')}</dd></div>}
       </dl>
     </section>
   );

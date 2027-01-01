@@ -3,8 +3,7 @@
 //! The lit line of a menu looks just like a box. So a place has to prove what it is, and what is not proven is closed. `may` is the one gate, and every single letter asks it: the first one needs the proof of the place,
 //! and each later one needs a screen where nothing changed but the place, which shows exactly what was typed so far.
 
-use super::cover::{self, Cover};
-use super::danger::{self, Press};
+use super::keys::{self, Press};
 use super::look::{Around, At, Frame, border};
 use super::words::{self, Judged};
 use contract::Rows;
@@ -44,35 +43,14 @@ pub struct Text {
     /// No letters at all: the place is being emptied, key by key.
     #[serde(default)]
     pub typed: Option<(Frame, String)>,
-    /// A value of the shop, and not one that we made up.
-    #[serde(default)]
-    pub shop: bool,
-    /// The screens before and after we typed our text into this place, and the text. Only then can Backspace be ours.
-    #[serde(default)]
-    pub filled: Option<(Frame, Frame, String)>,
 }
 
 /// Why a text or a key stays out.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case", tag = "kind", content = "why")]
 pub enum No {
-    /// This dangerous word stands on the screen, and no person allowed this key here. `screen` is the name of exactly this screen. `lines` and
-    /// `cursor` are for the list of open keys: what a person typed is hidden there. `once`: the name holds for this run only.
-    /// `calm`: nothing but a clock moved since the last key. Nobody is asked about any other screen. `labels`: where the danger stands.
-    /// `kind`: a yes counts for this kind of key on the whole form, or with `alone` in this one box. Without it, for this screen only.
-    Allow {
-        word: Box<str>,
-        screen: String,
-        once: bool,
-        calm: bool,
-        lines: Box<[String]>,
-        cursor: (usize, usize),
-        labels: Box<[String]>,
-        kind: Option<String>,
-        alone: bool,
-    },
-    /// The key answers this question, and no person read it yet.
-    Question(String),
+    /// The learner may not press this key by itself, and no person allowed it here.
+    Allow(Box<keys::Open>),
     /// The form is over, and this place belongs to another screen.
     Ended(String),
     /// Nobody can tell what this place is.
@@ -93,92 +71,41 @@ fn unknown(why: &str) -> Result<(), No> {
     Err(No::Unknown(why.into()))
 }
 
-/// The one gate before a key or a text. `text` must come with every typed letter, or the letter stays out.
-pub fn may(frame: &Frame, table: &Table, press: &Press, around: &Around, form: &Form, text: Option<&Text>) -> Result<(), No> {
-    let seen = text.iter().flat_map(|t| {
-        t.typed
-            .iter()
-            .map(|f| &f.0)
-            .chain(t.walked.iter().flat_map(|w| [&w.0, &w.1, &w.2]))
-            .chain(t.filled.iter().flat_map(|f| [&f.0, &f.1]))
-    });
+/// The one gate before a key or a text. `text` must come with every typed letter, or the letter stays out. With a key it says that the
+/// cursor is in this box, and that needs the same proof. `given`: a person gave this key for the way to the form, or as an answer.
+pub fn may(frame: &Frame, table: &Table, press: &Press, around: &Around, form: &Form, text: Option<&Text>, given: bool) -> Result<(), No> {
+    let seen = text
+        .iter()
+        .flat_map(|t| t.typed.iter().map(|f| &f.0).chain(t.walked.iter().flat_map(|w| [&w.0, &w.1, &w.2])))
+        .chain(around.boxes.iter().flat_map(|b| [&b.start, &b.done]));
     if !form.way.iter().chain(&form.opened).chain(seen).chain([frame]).all(Frame::whole) {
         return unknown("a screen is not whole");
     }
     if text.is_some_and(|t| t.at.0 >= frame.rows || t.at.2 == 0 || t.at.1 + t.at.2 > COLS) {
         return unknown("this place is not on the screen");
     }
-    let cover = cover::cover(frame, table, press, around, form, text);
-    if let Some((t, (before, typed))) = text.and_then(|t| t.typed.as_ref().map(|f| (t, f))) {
-        next_letter(before, frame, table, around, t, typed)?;
-        return asked_with(frame, table, press, around, Some(t.at), Some(Some(before)), cover);
+    if let Some(t) = text {
+        match &t.typed {
+            Some((before, typed)) => next_letter(before, frame, table, around, t, typed)?,
+            None if t.given => self::given(frame, table, t.at)?,
+            None => proof(frame, table, around, form, t)?,
+        }
     }
-    let in_box = matches!(press, Press::Typed(_)) || matches!(press, Press::Key(k) if k == "Enter");
-    asked_with(frame, table, press, around, text.filter(|_| in_box).map(|t| t.at), None, cover)?;
-    match (press, text) {
-        (Press::Typed(_), None) => unknown("nobody proved the place"),
-        (Press::Typed(_), Some(t)) if t.given => given(frame, table, t.at),
-        (Press::Typed(_), Some(t)) => proof(frame, table, around, form, t),
+    match press {
+        Press::Typed(_) if text.is_none() => unknown("nobody proved the place"),
+        Press::Typed(_) => Ok(()),
+        _ if given || press.free() => Ok(()),
         // Enter takes the lit line of a menu. When the program is back on a screen from before the form, that is no key of the form.
-        (Press::Key(name), _) if name == "Enter" && !form.opened.is_empty() && frame.asks(table, around).is_none() => {
-            match frame.here(table).filter(|at| waited(frame, table, form, *at)) {
-                Some(_) => ended("the program is back at a place where it waited before the form opened"),
-                None => Ok(()),
-            }
+        Press::Key(name)
+            if name == "Enter"
+                && !form.opened.is_empty()
+                && frame.asks(table, around).is_none()
+                && frame.here(table).is_some_and(|at| waited(frame, table, form, at)) =>
+        {
+            ended("the program is back at a place where it waited before the form opened")
         }
-        // On the way to the form a person chose the lines of the menus. Later one letter is only ever the answer to a question.
-        (Press::Command(_), _) if !form.opened.is_empty() && frame.asks(table, around).is_none_or(|a| !a.active) => {
-            unknown("no question waits for a letter, so it can start a line of a menu")
-        }
-        _ => Ok(()),
+        _ => keys::allowed(frame, table, press, around, form, text.map(|t| t.at)).map_err(No::Allow),
     }
-}
-
-/// Does this key need a person first: for a dangerous word, or for a question that nobody read? `going`: a text of ours is going into the place
-/// `at`, and it shows nothing else, with the screen before it when that is known. Before that, what stands there counts like all the rest.
-pub fn asked(
-    frame: &Frame,
-    table: &Table,
-    press: &Press,
-    around: &Around,
-    at: Option<At>,
-    going: Option<Option<&Frame>>,
-) -> Result<(), No> {
-    asked_with(frame, table, press, around, at, going, None)
-}
-
-fn asked_with(
-    frame: &Frame,
-    table: &Table,
-    press: &Press,
-    around: &Around,
-    at: Option<At>,
-    going: Option<Option<&Frame>>,
-    cover: Option<Cover>,
-) -> Result<(), No> {
-    let ours = at.filter(|_| going.is_some());
-    let text = ours.zip(going);
-    let word = danger::needs_a_yes(frame, table, press, around, text).filter(|_| !cover.as_ref().is_some_and(|c| c.said));
-    if let Some(word) = word {
-        let shown = around.private.frame(frame, table);
-        let lines = (0..shown.rows).map(|r| shown.line(table, r)).collect();
-        let calm = danger::calm(frame, table, around);
-        let labels = cover::labels(&shown, table).into();
-        let (screen, once, kind, alone) = match cover {
-            Some(c) => (c.screen, c.once, Some(c.kind), c.alone),
-            None => {
-                let (screen, once) = danger::screen(frame, table, around, text);
-                (screen, once, None, false)
-            }
-        };
-        return Err(No::Allow { word: word.into(), screen, once, calm, lines, cursor: shown.cursor, labels, kind, alone });
-    }
-    let mut others = frame.clone();
-    if let Some((r, c, n)) = ours {
-        others.cells[r * COLS + c..r * COLS + c + n].fill(b' ');
-    }
-    let others = at.and_then(|at| without_answers(&others, table, around, at)).unwrap_or(others);
-    danger::unread(&others, table, press, around).map_or(Ok(()), |q| Err(No::Question(q)))
 }
 
 fn cells(f: &Frame, (r, c, n): At) -> &[u8] {
@@ -277,10 +204,9 @@ fn inside(f: &Frame, (r, c, n): At) -> bool {
 
 fn proof(now: &Frame, table: &Table, around: &Around, form: &Form, t: &Text) -> Result<(), No> {
     let at = t.at;
-    // What we typed here ourselves says nothing about the place, and it can fill it up to the end.
+    // What we typed here ourselves says nothing about the place.
     let ours = around.ours.contains(&at);
-    let behind = ours && now.cursor == (at.0, at.1 + at.2);
-    if now.here(table) != Some(at) || !(inside(now, at) || behind) {
+    if now.here(table) != Some(at) || !inside(now, at) {
         return unknown("the cursor is not in this place");
     }
     let known: Vec<&Frame> = form.opened.iter().filter(|o| o.rows == now.rows).collect();
@@ -390,8 +316,8 @@ fn next_letter(before: &Frame, now: &Frame, table: &Table, around: &Around, t: &
         // The same letter can have stood there. Then nobody sees a change, and nobody can tell.
         return Err(No::Nothing("the letter did nothing".into()));
     }
-    // Just behind the last cell a program can wait too, when the box is full.
-    if now.cursor.0 != r || !(c..=c + n).contains(&now.cursor.1) {
+    // Just behind the last cell the next letter can already belong to something else.
+    if !inside(now, t.at) {
         return unknown("the last key led away from this place");
     }
     let place = r * COLS + c..r * COLS + c + n;

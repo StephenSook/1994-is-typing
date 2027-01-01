@@ -2,7 +2,7 @@
 
 use contract::{BookSource, BookTable, FormMap, Reader, Vals};
 use finder::learn::private::Private;
-use finder::learn::{cover, cue, danger, evidence, gate, invent, look, map, names, place, proof, question, saved};
+use finder::learn::{cue, evidence, gate, invent, keys, look, map, names, place, proof, question, saved};
 use finder::table;
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -22,7 +22,7 @@ enum Ask {
     May {
         frame: look::Frame,
         table: String,
-        press: danger::Press,
+        press: keys::Press,
         #[serde(default)]
         around: look::Around,
         /// What was seen of the form so far. Without it no typed letter goes in.
@@ -30,14 +30,9 @@ enum Ask {
         form: Box<place::Form>,
         #[serde(default)]
         text: Option<Box<place::Text>>,
-    },
-    /// What did a key under the yes for a form do besides its work in the box?
-    Effect {
-        before: look::Frame,
-        frame: look::Frame,
-        table: String,
-        around: look::Around,
-        at: look::At,
+        /// A person gave this key for the way to the form, or as an answer.
+        #[serde(default)]
+        given: bool,
     },
     /// Does this place show exactly what was typed, and nothing that the program put there?
     Shows {
@@ -143,9 +138,6 @@ enum Ask {
         holes: Vec<(u8, u8, u8)>,
         table: String,
     },
-    Ready {
-        map: Box<FormMap>,
-    },
     Build {
         seen: Box<map::Seen>,
         before: PathBuf,
@@ -164,7 +156,11 @@ enum Ask {
         asked: Vals,
         run: proof::Run,
         again: Option<(proof::Run, look::Frame)>,
-        bad: Option<String>,
+        /// A second record of our own: the folders before and after it, and the screen that showed it after a new start.
+        #[serde(default)]
+        other: Option<(PathBuf, PathBuf, look::Frame)>,
+        /// The box of the wrong value, and the folder after an empty visit to the form.
+        bad: Option<(String, PathBuf)>,
     },
     Understood {
         folder: PathBuf,
@@ -238,19 +234,9 @@ fn answer(ask: Ask) -> Result<Value, Failed> {
                 "answers": around.before.filter(|b| b.whole() && b.rows == frame.rows).map(|b| frame.answers(&t, &b)).unwrap_or_default(),
             })
         }
-        Ask::May { frame, table, press, around, form, text } => {
+        Ask::May { frame, table, press, around, form, text, given } => {
             whole(&frame)?;
-            let t = letters(&table)?;
-            let refused = place::may(&frame, &t, &press, &around, &form, text.as_deref()).err();
-            // The yes for a whole form that lets this key in. What the key does decides whether that yes goes on.
-            let under =
-                cover::cover(&frame, &t, &press, &around, &form, text.as_deref()).filter(|c| c.said && !c.alone && refused.is_none());
-            json!({ "refused": refused, "under": under.map(|c| (c.screen, c.kind)) })
-        }
-        Ask::Effect { before, frame, table, around, at } => {
-            whole(&before)?;
-            whole(&frame)?;
-            json!({ "did": cover::effect(&before, &frame, &letters(&table)?, &around, at) })
+            json!({ "refused": place::may(&frame, &letters(&table)?, &press, &around, &form, text.as_deref(), given).err() })
         }
         Ask::Shows { before, frame, table, at, typed } => {
             whole(&before)?;
@@ -343,7 +329,6 @@ fn answer(ask: Ask) -> Result<Value, Failed> {
             on.iter().chain([&form]).try_for_each(whole)?;
             json!({ "line": cue::line(&form, &on, &cue, &holes, &letters(&table)?) })
         }
-        Ask::Ready { map } => json!({ "why": cue::not_ready(&map) }),
         Ask::Build { seen, before, afters } => {
             let afters = afters.iter().map(|d| files(d)).collect::<Result<Vec<_>, _>>()?;
             serde_json::to_value(map::build(*seen, &files(&before)?, &afters)?)?
@@ -352,19 +337,23 @@ fn answer(ask: Ask) -> Result<Value, Failed> {
             whole(&frame)?;
             json!({ "shown": saved::read_box(&frame, &letters(&table)?, &rule, 0) })
         }
-        Ask::Proof { map, before, after, asked, run, again, bad } => {
+        Ask::Proof { map, before, after, asked, run, again, other, bad } => {
             let runs = [Some(&run), again.as_ref().map(|a| &a.0)].into_iter().flatten();
-            runs.flat_map(|r| r.steps.iter().map(|s| &s.on).chain(&r.last)).chain(again.iter().map(|a| &a.1)).try_for_each(whole)?;
-            let (before, after) = (files(&before)?, files(&after)?);
-            let again = again.as_ref().map(|(run, form)| (run, form));
+            let more = again.iter().map(|a| &a.1).chain(other.iter().map(|o| &o.2));
+            runs.flat_map(|r| r.steps.iter().map(|s| &s.on).chain(&r.last)).chain(more).try_for_each(whole)?;
+            let other = other
+                .map(|(b, a, screen)| Ok::<_, Box<dyn std::error::Error>>(proof::Other { before: files(&b)?, after: files(&a)?, screen }));
+            let other = other.transpose()?;
+            let bad = bad.map(|(key, visit)| files(&visit).map(|f| (key, f))).transpose()?;
             serde_json::to_value(proof::prove(&proof::Raw {
                 map: &map,
-                before: &before,
-                after: &after,
+                before: &files(&before)?,
+                after: &files(&after)?,
                 asked: &asked,
                 run: &run,
-                again,
-                bad: bad.as_deref(),
+                again: again.as_ref().map(|(run, form)| (run, form)),
+                other: other.as_ref(),
+                bad: bad.as_ref().map(|(key, visit)| (key.as_str(), visit)),
             }))?
         }
         Ask::Understood { folder, table, file, known } => {

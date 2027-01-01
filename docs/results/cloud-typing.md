@@ -4,33 +4,39 @@ The driver that types in our cloud typed one record into a fresh copy of a real 
 
 It does not cover the machine of the cloud, its jobs or its pictures. Each line is one run, on 1 January 2027. All names in the records are invented, and so are the older rows that the screens show.
 
-**Two numbers, for the two maps that the learner made itself:**
+**Two numbers, for the three maps that the learner made itself:**
 
-- Learned: 2 of 2. For Alankar and the cash register the learner found the whole way to a saved record, and the record passed our proof. A person answered 19 questions about keys for Alankar and 3 for the cash register. Alankar was done before its questions were put together into fewer.
-- Usable with the driver of the cloud: 0 of 2. In Alankar the driver saved both records, and found only the one whose name comes first in the alphabet again. In the cash register it stopped in the first box.
+- Learned: 3 of 3. For Alankar, the cash register and the car shop the learner found the whole way to a saved record, and the record passed our proof. Our AI agent gave the way to each form and answered the questions about keys. No person did that in these runs.
+- Usable with the driver of the cloud: 0 of 3. In Alankar the driver saved both records, and found only the one whose name comes first in the alphabet again. In the cash register it stopped in the first box. In the car shop one answer worked from end to end, and with the other one a second window stayed open.
 
-| Program | Map | SHA-256 of the map | Record | File | How it ended |
-|---|---|---|---|---|---|
-| Alankar | [made by the learner](cloud-typing/alankar-learned.json) | `41eeb3274ebd` | AARON TEST SHOP | row 23 | saved, and every box shows it again after a new start |
-| Alankar | [made by the learner](cloud-typing/alankar-learned.json) | `41eeb3274ebd` | ZETA TEST SHOP | row 23 | stopped: `Unsure("the record was opened again, and the box 'name' shows something else")` |
-| Alankar | [corrected by a person, without the `line` of its save question](cloud-typing/alankar-person.json) | `9a4e4391be1a` | ZETA TEST SHOP | row 23 | saved, and every box shows it again after a new start |
-| Camera 3 | [corrected by a person](cloud-typing/camera3-person.json) | `238df97b0866` | SAMPLE, ZELIA MACIEIRA | row 23 | saved, and every box shows it again after a new start |
-| Camera 3 | [corrected by a person](cloud-typing/camera3-person.json) | `238df97b0866` | the same, with a wrong tax number | no new row | stopped: `Refuse("CPF Digitado é Inválido !!!                              │")` |
-| The cash register | [made by the learner](cloud-typing/cash-register-learned.json) | `e9ee0ec276e7` | stock number 100077 | no new row | stopped: `Unsure("the box 'stock-number' does not show what was typed")` |
+| Program | Map | SHA-256 of the map | Commit of the learner | Record | File | How it ended |
+|---|---|---|---|---|---|---|
+| Alankar | [made by the learner](cloud-typing/alankar-learned.json) | `41eeb3274ebd` | `e51610d6` | AARON TEST SHOP | row 23 | saved, and every box shows it again after a new start |
+| Alankar | [made by the learner](cloud-typing/alankar-learned.json) | `41eeb3274ebd` | `e51610d6` | ZETA TEST SHOP | row 23 | stopped: `Unsure("the record was opened again, and the box 'name' shows something else")` |
+| Alankar | [from the repo, not made by the learner, without the `line` of its save question](cloud-typing/alankar-person.json) | `9a4e4391be1a` | `e51610d6` | ZETA TEST SHOP | row 23 | saved, and every box shows it again after a new start |
+| Camera 3 | [from the repo, not made by the learner](cloud-typing/camera3-person.json) | `238df97b0866` | `e51610d6` | SAMPLE, ZELIA MACIEIRA | row 23 | saved, and every box shows it again after a new start |
+| Camera 3 | [from the repo, not made by the learner](cloud-typing/camera3-person.json) | `238df97b0866` | `e51610d6` | the same, with a wrong tax number | not looked at | stopped: `Refuse("CPF Digitado é Inválido !!!                              │")` |
+| The cash register | [made by the learner](cloud-typing/cash-register-learned.json) | `e9ee0ec276e7` | `e51610d6` | stock number 100077 | not looked at | stopped: `Unsure("the box 'stock-number' does not show what was typed")` |
+| The car shop | [made by the learner](cloud-typing/sccv-learned.json) | `2e1af3b5727b` | `1a595203` | SAMPLE, MARA LIMA, consortium N | row 23 | saved, and every box shows it again after a new start |
+| The car shop | [made by the learner](cloud-typing/sccv-learned.json) | `2e1af3b5727b` | `1a595203` | the same, consortium S | not looked at | stopped: `Unsure("the form did not close after the save key. ┌────────────────C o n s o r c i o s─────────────────────────┐")` |
 
-All six runs used the same code. Driver: commit `56cb00923147c5662a6c5b063dc8a19c8a34d952` of `crates/driver`. The container, the proof and the reading of the files: commit `e51610d67663ef31baea5912b24994f85c821b20`.
+Every run used the driver of commit `56cb00923147c5662a6c5b063dc8a19c8a34d952` of `crates/driver`. The commit of the learner stands in the table: it gives the container, the proof and the reading of the files. The container holds DOSBox Staging 0.83.1 for x86-64, and the laptop has macOS 27.0 on arm64.
 
-The two learned maps were made earlier on the same day and the same laptop, by a state of the learner between two commits. The map files here are the same bytes.
+"Not looked at" means that the driver stopped and the harness of that commit did not read the files then, so we do not know what stands in them. In the car shop that was after the save key, in the two others before it. Later commits read the files at every end.
+
+The maps were made earlier on the same day and the same laptop, the first two by a state of the learner between two commits and the one of the car shop by commit `1a595203`. The map files here are the same bytes.
 
 "Saved" means what our proof says: the record is in the file with every value, the old rows are the same, and it stood on the screen after a new start, where nobody had typed it. The date of the file could not be proven, so the word for it is `savedDateNotProven`.
 
 What these runs show:
 
 - A map that the learner made itself worked with the driver from end to end, on the laptop, in Alankar with the name AARON TEST SHOP. This name comes first in the alphabet.
-- With the name ZETA TEST SHOP the same map (`41eeb3274ebd`) saved the record too. But after the new start the program showed another address, because its list is sorted. The driver stopped and did not say "verified". The learner now tests each such map with a name that comes first and one that comes last, and calls this map not ready.
-- The map that a person corrected (`9a4e4391be1a`) finds ZETA TEST SHOP, because it asks the program for the name.
-- Camera 3 refused a record with a wrong tax number. The driver stopped with the program's own words: "CPF Digitado é Inválido !!!". Nothing was saved.
-- The driver cannot type into the cash register yet. While a value goes in, that program draws bars in the free part of the box, and the driver reads them as the value. Nothing was saved. The learner knows this form, so it counts as learned and as not usable with the driver of commit `56cb0092`.
+- With the name ZETA TEST SHOP the same map (`41eeb3274ebd`) saved the record too. But after the new start the program showed another address, because its list is sorted. The driver stopped and did not say "verified". Since then a script lets the driver itself type one record that comes first and one that comes last, and only both together make a map usable.
+- The map from the repo (`9a4e4391be1a`) finds ZETA TEST SHOP, because it asks the program for the name.
+- Camera 3 refused a record with a wrong tax number. The driver stopped with the program's own words: "CPF Digitado é Inválido !!!". It never came to the save key.
+- The driver cannot type into the cash register yet. While a value goes in, that program draws bars in the free part of the box, and the driver reads them as the value. It never came to the save key. The learner knows this form, so it counts as learned and as not usable with the driver of commit `56cb0092`.
+- In the car shop the learned map (`2e1af3b5727b`) saved a customer and found it again, with N at the question about the consortium. This was the first learned map of that program that the driver could use.
+- With S the same program opens a second window after the save. The driver stopped there and said so, with the words of that window. The learner now offers only N for this box, and its report says why.
 
 ## Alankar: AARON TEST SHOP
 
@@ -271,7 +277,7 @@ On the laptop, driver `56cb0092`, learner `e51610d6`. Map, SHA-256: `238df97b086
 
 Keys: `MASTER` `Right` `Enter` `SAMPLE, ZELIA MACIEIRA` `Enter` `Enter` `RUA DO EXEMPLO, 7` `Enter` `CENTRO` `Enter` `CAMPINAS` `Enter` `SP` `13010` `5550199` `11122239963`
 
-In the file: no new row.
+In the file: not looked at.
 
 The form when it opened:
 
@@ -347,7 +353,7 @@ On the laptop, driver `56cb0092`, learner `e51610d6`. Map, SHA-256: `e9ee0ec276e
 
 Keys: `Enter` `Enter` `Enter` `3` `Enter` `2` `Enter` `End` `Down` `100077`
 
-In the file: no new row.
+In the file: not looked at.
 
 The form when it opened:
 
@@ -407,4 +413,230 @@ The last screen:
 │                                                                              │
 └──────────┬─────────┬──────────┬──────────────────────┬───────────┬───────────┘
 [F1]=Search│[F3]=Copy│[F4]=Paste│[F5]=Move/Export lines│[F6]=Groups│[F8]=Prices
+```
+
+## The car shop: SAMPLE, MARA LIMA, consortium N
+
+On the laptop, driver `56cb0092`, learner `1a595203`. Map, SHA-256: `2e1af3b5727b9be199294691604931f333d3cd3ff948a28489607b75d563502f`
+
+| Box | Value |
+|---|---|
+| codigo | 77 |
+| nome | SAMPLE, MARA LIMA |
+| endereco | RUA DO EXEMPLO, 7 |
+| cidade | RECIFE |
+| cep | 50010000 |
+| u-f | PE |
+| telefone | 08185550199 |
+| r-g | 1234567890 |
+| cic | 11122239912000 |
+| nascimento | 05/06/62 |
+| participa-de-consorcio | N |
+
+Keys: `Enter` `77` `Enter` `S` `SAMPLE, MARA LIMA` `Enter` `RUA DO EXEMPLO, 7` `Enter` `RECIFE` `Enter` `50010000` `PE` `08185550199` `1234567890` `11122239912000` `05/06/62` `Enter` `N` `S` **StartChecking** `N` **CheckFiles** **Reopen** `Enter` `77` `Enter`
+
+In the file: row 23, and these columns hold the values: CEPCLI, CICCLI, CIDCLI, CODCLI, CONSOR, ENDCLI, NASCLI, NOMCLI, RGCLI, TELCLI, UFCLI.
+
+The proof: `savedDateNotProven`, opened again: yes, files with a date that is not proven: CVBCLIEN.DBF.
+
+The form when it opened:
+
+```text
+
+                S.C.C.V - Controle de Concessionaria Versao 1.0
+    Clientes      Funcionários    Fornecedores      Serviços     Estoques
+ ┌────────────┐
+ │ Manutenção │
+ │ Consulta   │
+ │ Relató┌───────────────Manutencao    de    Clientes─────────────────┐
+ └───────│                                                            │
+         │Codigo....:     0                                           │
+         │Nome......:                                                 │
+         │Endereco..:                                                 │
+         │Cidade....:                                                 │
+         │CEP.......:                                                 │
+         │U.F.......:                             Data:               │
+         │Telefone..:                                                 │
+         │R.G.......:                                                 │
+         │CIC.......:                 Participa de Consorcio..:       │
+         │Nascimento:                                                 │
+         │                                                            │
+         └────────────────────────────────────────────────────────────┘
+
+
+     <F1>-Espaco de Disco         <F2>-Calculadora          <ALT>+<X>-Sair
+Mensagens..:   <Esc>-Retorna <ENTER>-Tabela de Codigos
+
+```
+
+The screen when the save key went in:
+
+```text
+
+                S.C.C.V - Controle de Concessionaria Versao 1.0
+    Clientes      Funcionários    Fornecedores      Serviços     Estoques
+ ┌────────────┐
+ │ Manutenção │
+ │ Consulta   │
+ │ Relató┌───────────────Manutencao    de    Clientes─────────────────┐
+ └───────│                                                            │
+         │Codigo....:    77                                           │
+         │Nome......: SAMPLE, MARA LIMA                               │
+         │Endereco..: RUA DO EXEMPLO, 7                               │
+         │Cidade....: RECIFE                                          │
+         │CEP.......: 50010-000                                       │
+         │U.F.......: PE                          Data: 01/01/27      │
+         │Telefone..: (0818)555-0199                                  │
+         │R.G.......: 123.456.789-0                                   │
+         │CIC.......: 11122239912-000 Participa de Consorcio..: N     │
+         │Nascimento: 05/06/62                                        │
+         │                                                            │
+         └────────────────────────────────────────────────────────────┘
+
+
+     <F1>-Espaco de Disco         <F2>-Calculadora          <ALT>+<X>-Sair
+Mensagens..:  Os dados estao corretos  (S/N)?
+
+```
+
+The screen after the new start:
+
+```text
+
+                S.C.C.V - Controle de Concessionaria Versao 1.0
+    Clientes      Funcionários    Fornecedores      Serviços     Estoques
+ ┌────────────┐
+ │ Manutenção │
+ │ Consulta   │
+ │ Relató┌───────────────Manutencao    de    Clientes─────────────────┐
+ └───────│                                                            │
+         │Codigo....:    77                                           │
+         │Nome......: SAMPLE, MARA LIMA                               │
+         │Endereco..: RUA DO EXEMPLO, 7                               │
+         │Cidade....: RECIFE                                          │
+         │CEP.......: 50010-000                                       │
+         │U.F.......: PE                          Data: 01/01/27      │
+         │Telefone..: (0818)555-0199                                  │
+         │R.G.......: 123.456.789-0                                   │
+         │CIC.......: 11122239912-000 Participa de Consorcio..: N     │
+         │Nascimento: 05/06/62                                        │
+         │                                                            │
+         └────────────────────────────────────────────────────────────┘
+
+
+     <F1>-Espaco de Disco         <F2>-Calculadora          <ALT>+<X>-Sair
+Mensagens..:Cliente ja cadastrado <A>ltera; <R>etorna; <E>xclui R
+
+```
+
+## The car shop: the same, consortium S
+
+On the laptop, driver `56cb0092`, learner `1a595203`. Map, SHA-256: `2e1af3b5727b9be199294691604931f333d3cd3ff948a28489607b75d563502f`
+
+| Box | Value |
+|---|---|
+| codigo | 77 |
+| nome | SAMPLE, MARA LIMA |
+| endereco | RUA DO EXEMPLO, 7 |
+| cidade | RECIFE |
+| cep | 50010000 |
+| u-f | PE |
+| telefone | 08185550199 |
+| r-g | 1234567890 |
+| cic | 11122239912000 |
+| nascimento | 05/06/62 |
+| participa-de-consorcio | S |
+
+Keys: `Enter` `77` `Enter` `S` `SAMPLE, MARA LIMA` `Enter` `RUA DO EXEMPLO, 7` `Enter` `RECIFE` `Enter` `50010000` `PE` `08185550199` `1234567890` `11122239912000` `05/06/62` `Enter` `S` `S` **StartChecking**
+
+In the file: not looked at.
+
+The form when it opened:
+
+```text
+
+                S.C.C.V - Controle de Concessionaria Versao 1.0
+    Clientes      Funcionários    Fornecedores      Serviços     Estoques
+ ┌────────────┐
+ │ Manutenção │
+ │ Consulta   │
+ │ Relató┌───────────────Manutencao    de    Clientes─────────────────┐
+ └───────│                                                            │
+         │Codigo....:     0                                           │
+         │Nome......:                                                 │
+         │Endereco..:                                                 │
+         │Cidade....:                                                 │
+         │CEP.......:                                                 │
+         │U.F.......:                             Data:               │
+         │Telefone..:                                                 │
+         │R.G.......:                                                 │
+         │CIC.......:                 Participa de Consorcio..:       │
+         │Nascimento:                                                 │
+         │                                                            │
+         └────────────────────────────────────────────────────────────┘
+
+
+     <F1>-Espaco de Disco         <F2>-Calculadora          <ALT>+<X>-Sair
+Mensagens..:   <Esc>-Retorna <ENTER>-Tabela de Codigos
+
+```
+
+The screen when the save key went in:
+
+```text
+
+                S.C.C.V - Controle de Concessionaria Versao 1.0
+    Clientes      Funcionários    Fornecedores      Serviços     Estoques
+ ┌────────────┐
+ │ Manutenção │
+ │ Consulta   │
+ │ Relató┌───────────────Manutencao    de    Clientes─────────────────┐
+ └───────│                                                            │
+         │Codigo....:    77                                           │
+         │Nome......: SAMPLE, MARA LIMA                               │
+         │Endereco..: RUA DO EXEMPLO, 7                               │
+         │Cidade....: RECIFE                                          │
+         │CEP.......: 50010-000                                       │
+         │U.F.......: PE                          Data: 01/01/27      │
+         │Telefone..: (0818)555-0199                                  │
+         │R.G.......: 123.456.789-0                                   │
+         │CIC.......: 11122239912-000 Participa de Consorcio..: S     │
+         │Nascimento: 05/06/62                                        │
+         │                                                            │
+         └────────────────────────────────────────────────────────────┘
+
+
+     <F1>-Espaco de Disco         <F2>-Calculadora          <ALT>+<X>-Sair
+Mensagens..:  Os dados estao corretos  (S/N)?
+
+```
+
+The last screen:
+
+```text
+
+                S.C.C.V - Controle de Concessionaria Versao 1.0
+    Clientes      Funcionários    Fornecedores      Serviços     Estoques
+ ┌────────────┐
+ │ Manutenção │
+ │ Consulta   │
+ │ Relató┌───────────────Manutencao    de    Clientes─────────────────┐
+ └───────│┌────────────────C o n s o r c i o s─────────────────────────┐
+         ││Codigo do Cliente:         77                               │
+         ││Nome.............: SAMPLE, MARA LIMA                        │
+         ││Codigo do Carro..:     0                                    │
+         ││Codigo Do Grupo..:                                          │
+         ││Nº de Part.......:                                          │
+         ││Valor Da Presta..:                                          │
+         ││Nº De Meses......:                                          │
+         ││Data.............:                                          │
+         ││Numero do Parti..:                                          │
+         ││Codigo do func...:                                          │
+         ││                                                            │
+         └│                                                            │
+          └────────────────────────────────────────────────────────────┘
+
+     <F1>-Espaco de Disco         <F2>-Calculadora          <ALT>+<X>-Sair
+Mensagens..:       <ESC>-Retorna ; <ENTER>-Tabela de codigos
+
 ```

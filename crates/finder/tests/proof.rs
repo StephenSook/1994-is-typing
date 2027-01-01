@@ -1,11 +1,11 @@
 //! The one proof about a record, with the real checker, for files of records of one length.
 
 use contract::{Checked, FormMap, Vals};
-use finder::learn::danger::Press;
 use finder::learn::evidence::{Files, LAYOUTS, landed, tables};
+use finder::learn::keys::Press;
 use finder::learn::look::Frame;
 use finder::learn::map::{Seen, build};
-use finder::learn::proof::{Fate, Proof, Raw, Run, Step, prove};
+use finder::learn::proof::{Fate, Other, Proof, Raw, Run, Step, prove};
 use finder::learn::saved::{Said, State};
 
 const LAYOUT: &str = r#"[{"file":"B.DAT","reader":"fixed","keyColumn":"NAME","layout":{"recordBytes":19,"headerBytes":0,"columns":[
@@ -106,7 +106,16 @@ fn check(new: Vec<u8>, screen: [&str; 4]) -> Proof {
     let (before, after, values) = (files(&old()), with(new), asked(GOOD));
     let found = landed(&tables(&before, "cp437"), &tables(&after, "cp437"), Some("B.DAT"), &values).remove(0).found;
     assert!(found.contains_key("name"), "the learner finds the column of a text");
-    prove(&Raw { map: &map(), before: &before, after: &after, asked: &values, run: &no_run(), again: Some((&again, &empty())), bad: None })
+    prove(&Raw {
+        map: &map(),
+        before: &before,
+        after: &after,
+        asked: &values,
+        run: &no_run(),
+        again: Some((&again, &empty())),
+        other: None,
+        bad: None,
+    })
 }
 
 fn good() -> Vec<u8> {
@@ -150,112 +159,39 @@ impl Dice {
     }
 }
 
-/// A made-up program gets a wrong value in the box `code`. It takes some letters or all, and then it does one of the things that old programs
-/// do with such a record. What it did is known, and the proof sees only files, screens and keys.
+/// A wrong value in the box `code`, and what the files hold then. Every byte decides, and nobody reads half rows.
 #[test]
-fn the_proof_agrees_with_every_made_up_program_about_a_wrong_value() {
-    let (map, mut dice, mut seen) = (map(), Dice(7), std::collections::BTreeMap::new());
-    for turn in 0..6000 {
-        let wrong = "ABCDE";
-        let takes = [5, 5, 5, dice.roll(6)][dice.roll(4)];
-        let mut shows = ["Marlin", "312", "7", ""].map(str::to_owned);
-        let mut steps = vec![press(&empty(), "Enter")];
-        steps.extend(type_into(3, &mut shows, &wrong[..takes], Some("code")));
-        let here = |shows: &[String; 4], cursor: (usize, usize)| Frame { cursor, ..shown(std::array::from_fn(|i| shows[i].as_str())) };
-        let mut last = here(&shows, (6, 10 + takes));
-        let mut after = files(&old());
-        let add = |after: &mut Files, file: &str, bytes: &[u8]| after.get_mut(file).expect("the file").extend(bytes);
-        let truth = if takes < 5 {
-            // The learner sends the letter a second time and stops there. The one in the browser goes on with the other letters.
-            let broke = dice.roll(6) == 0;
-            let sent =
-                if broke { String::new() } else { [wrong[takes..=takes].repeat(2), wrong[takes..].to_owned()][dice.roll(2)].clone() };
-            steps.extend(sent.chars().map(|c| Step { on: last.clone(), press: Press::Typed(c), from: Some("code".into()) }));
-            if broke { Fate::CannotSay } else { Fate::Refused }
-        } else {
-            steps.push(press(&last, "Enter"));
-            match dice.roll(5) {
-                // The program does not let us go on.
-                0 => Fate::Refused,
-                // It empties the box.
-                1 => {
-                    shows[3].clear();
-                    last = here(&shows, (3, 10));
-                    Fate::Refused
-                }
-                // The run breaks on the way.
-                2 => {
-                    last = here(&shows, (3, 10));
-                    Fate::CannotSay
-                }
-                // It goes on to the key that saves.
-                _ => {
-                    last = here(&shows, (3, 10));
-                    steps.push(press(&last, "F10"));
-                    Fate::Refused
-                }
-            }
-        };
-        // What the files say comes before the screens.
-        let mut truth = truth;
-        match dice.roll(12) {
-            0 | 1 => {
-                let code = [*b"ABCDE", *b"AB   "][dice.roll(2)];
-                add(&mut after, "B.DAT", &row("Marlin", 312, 7, &code));
-                truth = Fate::Accepted;
-            }
-            2 | 3 => {
-                let code = [[0; 5], *b"00000", *b"     "][dice.roll(3)];
-                add(&mut after, "B.DAT", &row("Marlin", [0, 312][dice.roll(2)], 7, &code));
-                truth = if truth == Fate::Refused { Fate::Unfinished } else { truth };
-            }
-            4 => {
-                let at = dice.roll(2) * 19;
-                let new = row("Marlin", 312, 7, [b"ABCDE", b"10001"][dice.roll(2)]);
-                after.get_mut("B.DAT").expect("the file")[at..at + 19].copy_from_slice(&new);
-                truth = Fate::Changed;
-            }
-            5 => {
-                let note = [b"ABCDE   ", b"a row   "][dice.roll(2)];
-                add(&mut after, "L.DAT", note);
-                truth = if note[0] == b'A' {
-                    Fate::Accepted
-                } else if truth == Fate::Refused {
-                    Fate::Unfinished
-                } else {
-                    truth
-                };
-            }
-            6 => {
-                after.get_mut("B.DAT").expect("the file").pop();
-                truth = Fate::CannotSay;
-            }
-            7 => {
-                after.insert("WORK.TMP".into(), [&b"1 "[..], wrong.to_lowercase().as_bytes()].concat());
-                truth = Fate::CannotSay;
-            }
-            8 => {
-                after.insert("WORK.TMP".into(), b"1".to_vec());
-            }
-            _ => {}
-        }
-        // Many programs clear the form at the end, whatever they did.
-        if takes == 5 && steps.len() > 7 && dice.roll(2) == 0 {
-            last = empty();
-        }
-        let run = Run { steps, last: (dice.roll(20) > 0).then_some(last) };
-        if run.last.is_none() && matches!(truth, Fate::Refused | Fate::Unfinished) {
-            truth = Fate::CannotSay;
-        }
-        let values = asked(["Marlin", "312", "7", wrong]);
-        let got =
-            prove(&Raw { map: &map, before: &files(&old()), after: &after, asked: &values, run: &run, again: None, bad: Some("code") });
-        let bad = got.bad.expect("a wrong value");
-        assert_eq!(bad.fate, truth, "turn {turn}, {takes} letters: {}", bad.how);
+fn a_wrong_value_is_refused_only_when_no_file_changed() {
+    let (map, before, values) = (map(), files(&old()), asked(["Marlin", "312", "7", "ABCDE"]));
+    let steps = type_into(3, &mut ["Marlin", "312", "7", ""].map(str::to_owned), "ABC", Some("code"));
+    let run = Run { last: Some(steps[0].on.clone()), steps };
+    // An empty visit to the form writes the day into the log.
+    let mut visit = before.clone();
+    visit.insert("L.DAT".into(), b"visited ".to_vec());
+    let fate = |run: &Run, after: &Files| {
+        let raw = Raw { map: &map, before: &before, after, asked: &values, run, again: None, other: None, bad: Some(("code", &visit)) };
+        let got = prove(&raw);
         assert_eq!(got.said.state, State::NotSaved);
-        *seen.entry(format!("{truth:?}")).or_insert(0) += 1;
+        got.fate.expect("a wrong value")
+    };
+    assert_eq!(fate(&run, &before), Fate::Refused);
+    assert_eq!(fate(&run, &visit), Fate::Refused, "only what an empty visit changes too");
+    for (name, all) in &before {
+        for at in 0..all.len() {
+            let mut after = before.clone();
+            after.get_mut(name).expect("the file")[at] ^= 1;
+            assert_eq!(fate(&run, &after), Fate::CannotSay, "{name}, byte {at}");
+        }
+        let mut after = before.clone();
+        after.remove(name);
+        assert_eq!(fate(&run, &after), Fate::CannotSay, "{name} is gone");
     }
-    assert!(seen.len() == 5 && seen.values().all(|n| *n > 300), "{seen:?}");
+    let mut more = before.clone();
+    more.insert("WORK.TMP".into(), vec![]);
+    assert_eq!(fate(&run, &more), Fate::CannotSay, "an empty new file");
+    assert_eq!(fate(&Run { last: None, ..run.clone() }, &before), Fate::CannotSay, "the run broke on the way");
+    let other = type_into(1, &mut [""; 4].map(str::to_owned), "3", Some("berth"));
+    assert_eq!(fate(&Run { steps: other, ..run.clone() }, &before), Fate::CannotSay, "the value never went into its box");
 }
 
 /// A new start of a made-up program. It finds the record and shows it, or it only echoes what is typed into an empty form. Some values were typed
@@ -294,10 +230,11 @@ fn only_the_program_itself_can_show_the_record_again() {
             asked: &values,
             run: &no_run(),
             again: Some((&run, &empty())),
+            other: None,
             bad: None,
         });
-        // The name finds the record, so it proves nothing by itself.
-        let truth = finds && typed[1..].contains(&0) && !typed.contains(&2);
+        // The name finds the record, so it proves nothing by itself. Only a box into which no key went counts.
+        let truth = finds && typed[1..].contains(&0);
         assert_eq!(got.opened_again, truth, "turn {turn}: {finds} {typed:?} {:?}", got.said.why);
         assert_eq!(got.said.state == State::Saved, truth, "{:?}", got.said.why);
         seen[usize::from(truth)] += 1;
@@ -305,139 +242,95 @@ fn only_the_program_itself_can_show_the_record_again() {
     assert!(seen.iter().all(|n| *n > 300), "{seen:?}");
 }
 
-/// The neighbour of a box begins one place behind its last column.
+/// A key that went in while the cursor stood in a box proves nothing about that box, whatever the key was. And an empty form that shows the
+/// same value proves nothing either.
 #[test]
-fn a_letter_beside_the_box_is_no_letter_for_the_box() {
-    let mut steps = type_into(3, &mut ["Marlin", "312", "7", ""].map(str::to_owned), "A", Some("code"));
-    steps.push(steps[0].clone());
-    for (col, fate) in [(9, Fate::CannotSay), (10, Fate::Refused), (14, Fate::Refused), (15, Fate::CannotSay)] {
-        for s in &mut steps {
-            s.on.cursor = (6, col);
+fn when_no_box_is_left_nobody_can_tell() {
+    let (map, before, after, values) = (map(), files(&old()), with(good()), asked(GOOD));
+    let opened = |touched: &[usize], form: &Frame| {
+        let steps = touched.iter().map(|i| {
+            let mut s = press(&empty(), "Down");
+            s.on.cursor = (usize::from(PLACES[*i].0), usize::from(PLACES[*i].1));
+            s
+        });
+        let run = Run { steps: steps.collect(), last: Some(shown(GOOD)) };
+        let raw = Raw {
+            map: &map,
+            before: &before,
+            after: &after,
+            asked: &values,
+            run: &no_run(),
+            again: Some((&run, form)),
+            other: None,
+            bad: None,
+        };
+        let got = prove(&raw);
+        assert_eq!(got.opened_again, got.said.state == State::Saved);
+        if !got.opened_again {
+            assert!(got.said.why.as_deref().is_some_and(|w| w.starts_with("could not tell")), "{:?}", got.said.why);
         }
-        let run = Run { steps: steps.clone(), last: Some(steps[0].on.clone()) };
-        let values = asked(["Marlin", "312", "7", "ABCDE"]);
-        let same = files(&old());
-        let got = prove(&Raw { map: &map(), before: &same, after: &same, asked: &values, run: &run, again: None, bad: Some("code") });
-        assert_eq!(got.bad.expect("a wrong value").fate, fate, "column {col}");
-    }
-}
-
-/// A dBase table with a name, a code and a long text in its own file. The mark `x` is none that the format knows, so a table with such a row
-/// cannot be read.
-fn dbf(rows: &[(&str, &str, u32, char)]) -> Vec<u8> {
-    let mut got = vec![0x83, 126, 12, 31];
-    got.extend((rows.len() as u32).to_le_bytes());
-    got.extend([129u16.to_le_bytes(), 26u16.to_le_bytes()].concat());
-    got.resize(32, 0);
-    for (name, kind, len) in [("NAME", b'C', 10), ("CODE", b'C', 5), ("NOTE", b'M', 10)] {
-        let mut field = name.as_bytes().to_vec();
-        field.resize(11, 0);
-        field.extend([kind, 0, 0, 0, 0, len]);
-        field.resize(32, 0);
-        got.extend(field);
-    }
-    got.push(13);
-    for (name, code, note, mark) in rows {
-        got.extend(format!("{mark}{name:<10}{code:<5}{:>10}", if *note == 0 { String::new() } else { note.to_string() }).bytes());
-    }
-    got.push(26);
-    got
-}
-
-/// What nobody can read is no refusal, and never "nothing was left". Only an unfinished row that explains it is an answer.
-#[test]
-fn a_dbase_file_that_nobody_can_read_is_an_answer_only_when_its_new_rows_explain_it() {
-    let mut map = map();
-    map.file = "D.DBF".into();
-    map.boxes[3].column = "CODE".into();
-    let shop = [("Pike", "10001", 1, ' '), ("Tench", "10002", 0, ' ')];
-    let memo = [vec![0; 512], b"an old note\x1a".to_vec()].concat();
-    let before = Files::from([("D.DBF".into(), dbf(&shop)), ("D.DBT".into(), memo.clone())]);
-    assert_eq!(tables(&before, "cp437").len(), 1, "the reader knows this file");
-    let fate = |after: &Files| {
-        let steps = type_into(3, &mut ["Marlin", "312", "7", ""].map(str::to_owned), "A", Some("code"));
-        let steps = [steps.clone(), steps].concat();
-        let run = Run { last: Some(steps[0].on.clone()), steps };
-        let asked = asked(["Marlin", "312", "7", "ABCDE"]);
-        prove(&Raw { map: &map, before: &before, after, asked: &asked, run: &run, again: None, bad: Some("code") })
-            .bad
-            .expect("a wrong value")
+        got.opened_again
     };
-    let with = |file: &str, bytes: Vec<u8>| {
-        let mut f = before.clone();
-        f.insert(file.into(), bytes);
+    assert!(opened(&[], &empty()) && opened(&[0, 1, 2], &empty()));
+    assert!(!opened(&[1, 2, 3], &empty()), "only the name is left, and the name finds the record");
+    assert!(!opened(&[], &shown(GOOD)) && !opened(&[], &shown(["", "312", "7", "40519"])), "the empty form shows the same");
+    assert!(opened(&[], &shown(["", "312", "7", "1"])));
+}
+
+/// The program gives out the number of a boat by itself, and no box holds it. It counts only at a place that changed with two records.
+#[test]
+fn a_number_without_a_box_needs_two_records() {
+    let mut map = map();
+    map.boxes.remove(3); // CODE has no box now, and it is the key
+    map.key_column = "CODE".into();
+    let (before, after, values) = (files(&old()), with(good()), asked(GOOD));
+    let mut values = values;
+    values.remove("code");
+    let two = files(&[old(), vec![good(), row("Sprat", 313, 8, b"40520")]].concat());
+    let screen = |words: &[(usize, usize, &str)], values: [&str; 4]| {
+        let mut f = shown([values[0], values[1], values[2], ""]);
+        for (r, c, w) in words {
+            f.cells[r * 80 + c..r * 80 + c + w.len()].copy_from_slice(w.as_bytes());
+        }
         f
     };
-    let changed = |rows: &[(&str, &str, u32, char)], at: usize, by: u8| {
-        let mut d = dbf(rows);
-        d[at] = d[at].wrapping_add(by);
-        with("D.DBF", d)
+    let opened = |mine: &[(usize, usize, &str)], form: &[(usize, usize, &str)], second: Option<&[(usize, usize, &str)]>| {
+        let run = Run { steps: vec![press(&empty(), "End")], last: Some(screen(mine, GOOD)) };
+        let other = second.map(|s| Other { before: after.clone(), after: two.clone(), screen: screen(s, ["Sprat", "313", "8", ""]) });
+        let form = screen(form, [""; 4]);
+        let again = Some((&run, &form));
+        let raw =
+            Raw { map: &map, before: &before, after: &after, asked: &values, run: &no_run(), again, other: other.as_ref(), bad: None };
+        prove(&raw).opened_again
     };
-    assert_eq!(fate(&before).fate, Fate::Refused);
-    assert_eq!(fate(&changed(&shop, 3, 1)).fate, Fate::Refused, "another date, and everything can be read");
-    let unfinished = [shop[0], shop[1], ("Marlin", "", 0, 'x')];
-    for (at, by) in [(0, 0), (1, 1), (3, 1)] {
-        let got = fate(&changed(&unfinished, at, by));
-        assert_eq!((got.fate, got.left), (Fate::Unfinished, vec!["NAME".to_owned()]), "byte {at}");
+    assert!(opened(&[(6, 10, "40519")], &[], Some(&[(6, 10, "40520")])));
+    assert!(!opened(&[(6, 10, "40519")], &[], None), "one record alone");
+    assert!(!opened(&[(6, 10, "40519")], &[], Some(&[(6, 10, "40519")])), "the place never changes");
+    assert!(!opened(&[(6, 10, "40519")], &[], Some(&[(7, 10, "40520")])), "another place");
+    assert!(!opened(&[(6, 10, "40519")], &[(6, 10, "40519")], Some(&[(6, 10, "40520")])), "the empty form shows it already");
+    for (at, good) in [(6, "No. 40519"), (8, "0040519")] {
+        assert!(opened(&[(6, at, good)], &[], Some(&[(6, 10, "40520")])), "{good}");
     }
-    assert_eq!(fate(&with("D.DBF", dbf(&[shop[0], shop[1], ("Marlin", "ABC", 0, 'x')]))).fate, Fate::Accepted);
-    assert_eq!(fate(&with("D.DBF", dbf(&[shop[0], ("Tench", "ABCDE", 0, 'x')]))).fate, Fate::Changed);
-    // Each group of bytes in the head, alone and together with an unfinished row: version, number of rows, size of the head and of a row, what
-    // is reserved, the fields, the end of the fields. What the reader does not look at is no reason to call the file unreadable when it stands alone.
-    for (at, alone) in
-        [(0, true), (4, true), (5, true), (8, true), (10, true), (43, true), (48, true), (128, true), (14, false), (28, false), (60, false)]
-    {
-        for by in [1, 255] {
-            if alone {
-                assert_eq!(fate(&changed(&shop, at, by)).fate, Fate::CannotSay, "only byte {at}");
-            }
-            assert_eq!(fate(&changed(&unfinished, at, by)).fate, Fate::CannotSay, "byte {at} and a row");
-        }
+    for bad in ["40519A", "405190", "40519/12/26", "40519.50", "40519:10"] {
+        assert!(!opened(&[(6, 10, bad)], &[], Some(&[(6, 10, "40520")])), "{bad}");
     }
-    // The long texts: changed so that nobody can read them, cut off, gone. Alone, and beside an unfinished row.
-    for rows in [&shop[..], &unfinished[..]] {
-        let mut gone = with("D.DBF", dbf(rows));
-        gone.remove("D.DBT");
-        let mut all = vec![gone];
-        for bytes in [memo[..512].to_vec(), memo[..memo.len() - 1].to_vec(), Vec::new()] {
-            all.push(with("D.DBF", dbf(rows)));
-            all.last_mut().expect("files").insert("D.DBT".into(), bytes);
-        }
-        for (n, after) in all.iter().enumerate() {
-            assert_eq!(fate(after).fate, Fate::CannotSay, "{n} with {} rows", rows.len());
-        }
+    for (at, bad) in [(9, "140519"), (8, "1.40519")] {
+        assert!(!opened(&[(6, at, bad)], &[], Some(&[(6, 10, "40520")])), "{bad}");
     }
-    // A table that nobody could read before the run either.
-    let mut odd = with("E.DBF", b"none".to_vec());
-    assert_eq!(fate(&odd).fate, Fate::CannotSay);
-    odd.remove("E.DBF");
-    odd.remove("D.DBF");
-    assert_eq!(fate(&odd).fate, Fate::CannotSay, "the table is gone");
+    assert!(!opened(&[(3, 20, "x 40519")], &[], Some(&[])), "nothing stands there for the other one");
 }
 
-/// A short value cannot be looked for in a file that nobody can read. And an empty form that nobody can read does not show that it was empty.
+/// An empty form that is not whole does not show that it was empty.
 #[test]
 fn what_nobody_can_read_says_nothing() {
     let mut map = map();
-    let same = files(&old());
-    let values = asked(["Marlin", "312", "AB", "40519"]);
-    let steps = type_into(2, &mut ["Marlin", "312", "", ""].map(str::to_owned), "A", Some("crew"));
-    let run = Run { last: Some(steps[0].on.clone()), steps: [steps.clone(), steps].concat() };
-    let mut after = same.clone();
-    let fate = |after: &Files| {
-        prove(&Raw { map: &map, before: &same, after, asked: &values, run: &run, again: None, bad: Some("crew") }).bad.expect("bad").fate
-    };
-    assert_eq!(fate(&after), Fate::Refused);
-    after.insert("WORK.TMP".into(), b"1".to_vec());
-    assert_eq!(fate(&after), Fate::CannotSay);
-
+    let (same, after, good) = (files(&old()), with(good()), asked(GOOD));
     let again = Run { steps: vec![press(&empty(), "End")], last: Some(shown(GOOD)) };
-    let (after, good) = (with(good()), asked(GOOD));
     map.boxes.iter_mut().for_each(|b| b.required = false);
     let short = Frame { rows: 2, cells: vec![32; 160], colours: vec![7; 160], cursor: (0, 0) };
     for (form, opened) in [(empty(), true), (short, false)] {
-        let got =
-            prove(&Raw { map: &map, before: &same, after: &after, asked: &good, run: &no_run(), again: Some((&again, &form)), bad: None });
+        let again = Some((&again, &form));
+        let got = prove(&Raw { map: &map, before: &same, after: &after, asked: &good, run: &no_run(), again, other: None, bad: None });
         assert_eq!(got.opened_again, opened);
     }
 }

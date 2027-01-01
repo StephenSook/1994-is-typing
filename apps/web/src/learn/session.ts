@@ -29,7 +29,6 @@ export class Session {
   private kit?: Promise<Kit>;
   private copies?: Copies<Work>;
   private judge?: Judge;
-  private learner?: Learner;
   private run = 0;
   private broke = false;
 
@@ -83,12 +82,13 @@ export class Session {
       this.put({ t: 'broke', why: error instanceof Error ? error.message : String(error) });
       // Nothing of a run that broke is used again: not its rules, and not its files, because they can be the reason.
       this.broke = true;
-      this.kit = this.learner = undefined;
+      this.kit = undefined;
     }
     if (run !== this.run) return;
     this.copies?.end();
     this.copies = undefined;
-    if (this.broke || !this.state.question) { this.judge?.end(); this.judge = undefined; } // nobody asks the rules any more
+    this.judge?.end();
+    this.judge = undefined;
   }
 
   /** From the start, on new computers. */
@@ -107,21 +107,7 @@ export class Session {
       this.copies = this.plug(kit);
       this.copies.hide(document.hidden);
       this.judge = judge(kit.rules, given.table, kit.book);
-      this.learner = new Learner(this.copies, this.judge, given, program, (e) => { if (run === this.run) this.put(e); });
-      await this.learner.go();
-    });
-  }
-
-  /** A person has read the question of the program. */
-  answer(letter: string) {
-    const { question } = this.state;
-    const { learner, kit } = this;
-    if (!question || !learner || !kit || this.copies) return;
-    this.kept.delete(question.box);
-    this.put({ t: 'answered', lanes: this.lanes });
-    void this.during(async () => {
-      this.copies = this.plug(await kit);
-      await learner.answer(question, letter, this.copies);
+      await new Learner(this.copies, this.judge, given, program, (e) => { if (run === this.run) this.put(e); }).go();
     });
   }
 
@@ -135,6 +121,6 @@ export class Session {
     this.stopped = false;
     this.copies?.end();
     this.judge?.end();
-    this.copies = this.judge = this.learner = undefined;
+    this.copies = this.judge = undefined;
   }
 }

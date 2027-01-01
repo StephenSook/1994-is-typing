@@ -5,7 +5,7 @@ It needs no old program and no container: the two other sides are played by smal
 import ast, concurrent.futures, contextlib, io, json, os, pathlib, pty, re, subprocess, sys, tempfile, types, unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-import ask, learn, one, out, texts
+import ask, cloud, learn, one, out, ready, texts
 
 SECRET = "hunter2x"
 
@@ -46,7 +46,7 @@ def copy(lines, texts):
     c = one.Copy.__new__(one.Copy)
     c.s = types.SimpleNamespace(home="", table="cp437", texts=texts, told=[], byte=ord, quiet=0, gaps=[], secret=set(), private=out.Out(Stand))
     c.brain, c.f, c.form, c.ours, c.idle, c.typed, c.keys, c.steps, c.t0 = Stand(), dict(lines=lines, cells="", cursor=[0, 0], print="p", whole="p", rows=25), None, {}, set(), [], [], [], 0
-    c.log, c.sent, c.shown, c.stood, c.tried, c.opened, c.way, c.entered, c.run, c.hidden, c.hide, c.into, c.since, c.calm, c.put_in = [], [], {}, {}, None, (), (), {}, [], {}, lambda *_: None, None, [], True, {}
+    c.log, c.sent, c.shown, c.stood, c.tried, c.opened, c.way, c.entered, c.run, c.hidden, c.hide, c.into, c.since, c.calm, c.filled_with, c.saves = [], [], {}, {}, None, (), (), {}, [], {}, lambda *_: None, None, [], True, {}, True
     c.note = lambda what, **more: c.log.append(dict(what=what, **more))
     c._gate = lambda *_, **__: None
     c.still = lambda *_, **__: c.f
@@ -139,7 +139,7 @@ class Texts(unittest.TestCase):
     def learner(self, top, private=None, **keys):
         (top / "given").mkdir()
         (top / "given/A.DBF").write_bytes(b"x")
-        a = types.SimpleNamespace(work=top, folder=top / "given", run="A.EXE", letters=437, conf=[], quiet=0, id="a", form="f", name=None, language="en", fixes=None, layout=None, wait=0,
+        a = types.SimpleNamespace(work=top, folder=top / "given", run="A.EXE", letters=437, conf=[], quiet=0, id="a", form="f", name=None, language="en", fixes=None, layout=None, wait=0, allowed=None, again=False,
                                   **{**dict(out=top, start=[], menu=[], show=[], answer=[]), **keys})
         real, learn.Brain = learn.Brain, Stand
         try:
@@ -251,12 +251,10 @@ class Texts(unittest.TestCase):
             (top / "one").mkdir(), (top / "two").mkdir()
             for folder, text in (("one", "=Q"), ("two", "=D")):
                 k = self.learner(top / folder, private, out=top, show=[text])
-                self.assertEqual(k.s.allowed.told(k.texts), [], "nobody said yes to this text")
-                want = dict(screen="s", word="delete", once=False, lines=[""], cursor=[0, 0])
-                self.assertFalse(k.s.allowed.ask(want, "={show-1}"))
-                k.s.allowed.say("s", "={show-1}", True), k.s.allowed.say("s", "Enter", True)
-                self.assertEqual([x["answer"] for x in k.s.allowed.told(k.texts)], [text, "Enter"])
-                k.s.allowed.change(lambda all: all["s"]["keys"].pop("Enter"))
+                want = dict(screen="s", labels=[], clocks=[], once=True, lines=[""], cursor=[0, 0])
+                self.assertFalse(k.s.allowed.ask(want, ["={show-1}"]), "nobody said yes to this text")
+                k.s.allowed.look("s", {"={show-1}": True})
+                self.assertTrue(k.s.allowed.ask(want, ["={show-1}"]))
 
     def test_a_letter_outside_the_table_is_not_repeated(self):
         with tempfile.TemporaryDirectory() as t, self.assertRaises(SystemExit):
@@ -429,7 +427,7 @@ class Gate(unittest.TestCase):
         return [x for x in c.hears if x[0] != "may"]
 
     def test_nothing_goes_in_when_the_place_is_not_proven(self):
-        for no, error in (("ended", one.Ended), ("unknown", one.Unproven), ("question", one.Danger)):
+        for no, error in (("ended", one.Ended), ("unknown", one.Unproven), ("unproven", one.Unproven)):
             c = self.copy(lambda *_: no)
             for act in (lambda: c.type([0, 0, 9], "ABC"), lambda: c.press("Enter"), lambda: c.command("Y"), lambda: c.clear([0, 0, 9])):
                 try:
@@ -489,6 +487,7 @@ class Bad(unittest.TestCase):
 
     def ask(self, made, said=None):
         k = learn.Learner.__new__(learn.Learner)
+        k.other, k.visit = None, "visit"
         k.s, k.form_opened, k.new, k.a, asked = types.SimpleNamespace(home="", seen=[{(1, 1, 5): "1005"}]), "empty", lambda name: name, types.SimpleNamespace(unseen=5), []
         k.record, k.bad_record, k.say = lambda n: dict(price=str(n)), lambda: (dict(price="ABC"), dict(box="price", what="letters")), lambda *_: None
         k.each, k.brain, k.boxes = lambda jobs: [f(*rest) for f, *rest in jobs], lambda op, **more: more, [dict(key="price", at=[1, 1, 5])]
@@ -496,7 +495,7 @@ class Bad(unittest.TestCase):
         def brain(op, **more):
             self.assertEqual(op, "proof")
             asked.append(more)
-            return dict(dict(state="notSaved", openedAgain=False, shownAt=None, bad=more["bad"] and dict(fate="refused", how="x", left=[])), **(said or {}))
+            return dict(dict(state="notSaved", openedAgain=False, shownAt=None, fate=more["bad"] and "refused"), **(said or {}))
 
         k.brain_new = brain
         real, learn.type_record = learn.type_record, lambda *_, **__: made
@@ -510,8 +509,8 @@ class Bad(unittest.TestCase):
 
     def test_the_proof_gets_the_run_and_the_files(self):
         asked, k = self.ask(dict(after="x", stop=None, run="run"))
-        self.assertEqual([a["bad"] for a in asked], [None] * 5 + ["price"] + [None] * 5)
-        self.assertEqual(asked[5], dict(map={}, before="", after="x", asked=dict(price="ABC"), run="run", again=["again", "empty"], bad="price"))
+        self.assertEqual([a["bad"] for a in asked], [None] * 5 + [["price", "visit"]] + [None] * 5)
+        self.assertEqual(asked[5], dict(map={}, before="", after="x", asked=dict(price="ABC"), run="run", again=["again", "empty"], other=None, bad=["price", "visit"]))
         self.assertEqual(k.verdict["tries"][5], dict(part="bad", values=dict(price="ABC"), map=k.shas["map"], state="notSaved", openedAgain=False, fate="refused"))
         self.assertEqual(k.verdict["earlier"], [dict(price="1005")], "what any copy typed before, the walks too")
 
@@ -540,11 +539,13 @@ class Map(unittest.TestCase):
             top = pathlib.Path(t).resolve()
             (top / "given").mkdir(), (top / "given/A.DBF").write_bytes(b"x")
             a = types.SimpleNamespace(work=None, folder=top / "given", out=top / "out", run="A.EXE", letters=437, conf=[], quiet=0, id="a", form="f", name=None, language="en", fixes=None, layout=None,
-                                      wait=0, unseen=0, start=[], menu=[], show=[], answer=[])
+                                      wait=0, allowed=None, again=False, unseen=0, start=[], menu=[], show=[], answer=[])
 
             def go(k):
                 k.shas = {n: learn.digest(built[n]) for n in built}
                 k.verdict = dict(published=published, why=["no"])
+                k.boxes = [dict(key=n, whose=w, at=[1, 1, 9], how=0, guess=dict(kind="text", label=n)) for n, w in (("name", "ours"), ("city", "borrowed"))]
+                k.tries, k.report = [dict(part="test", values=dict(name="Anna", city="Springfield"))], lambda *_: dict(published=published, why="", seconds=0)
                 return built
 
             real = learn.Brain, learn.Learner.go, learn.page
@@ -554,11 +555,12 @@ class Map(unittest.TestCase):
                     learn.once(a, top)
             finally:
                 learn.Brain, learn.Learner.go, learn.page = real
+            self.assertNotIn("Springfield", "".join(p.read_text() for p in (top / "out").iterdir()), "a value of the shop")
             return sorted(p.name for p in (top / "out").glob("*.json"))
 
     def test_a_map_that_failed_its_test_is_not_written(self):
         self.assertEqual(self.once(False), ["report.json"])
-        self.assertEqual(self.once(True), ["form.json", "map.json", "report.json"])
+        self.assertEqual(self.once(True), ["form.json", "map.json", "records.json", "report.json"])
 
     def test_every_try_is_read_from_the_file_of_the_record(self):
         k, asked = learn.Learner.__new__(learn.Learner), []
@@ -578,7 +580,7 @@ class Map(unittest.TestCase):
         self.assertEqual(told["earlier"], [dict(name="Anna")])
         self.assertEqual({t["part"] for t in told["tries"]}, {"test", "unseen"})
 
-    def words(self, open_row, show=(), texts=None, menu="1. New  F. Last", good=True, moving=False, old=(), shows=lambda name: True, signs=(), stays=None, asks=None):
+    def words(self, open_row, texts=None, menu="1. New  F. Last", good=True, old=(), asks=None):
         """The words of two proven records. The program is played: one menu in front of every key."""
         k = learn.Learner.__new__(learn.Learner)
         m = dict(startKeys=[dict(press=dict(key="Enter"))], pathKeys=[], endKeys=[dict(press=dict(key="F10"))], leaveKeys=[], openRow=open_row, boxes=[dict(key="name", at=[3, 10, 10], column="NAME")],
@@ -587,7 +589,7 @@ class Map(unittest.TestCase):
         k.record, k.new, k.setup, k.say = lambda s: dict(name=f"Sample {s}"), lambda part: part, lambda **_: None, lambda *_: None
         k.each, k.old, self.asked = (lambda jobs: [f(*rest) for f, *rest in jobs]), (lambda ts: [t in old for t in ts]), []
         k.boxes = [dict(key="name", whose="ours", at=[3, 10, 10], guess=dict(kind="text"))]
-        k.proof = lambda _, values, *__: dict(state="saved" if good else "notSaved", openedAgain=shows(values["name"]))
+        k.proof = lambda _, values, *__: dict(state="saved" if good else "notSaved", openedAgain=True)
 
         def brain(op, **more):
             if op == "words":
@@ -604,56 +606,34 @@ class Map(unittest.TestCase):
         if not asks:
             k.question_lines = lambda *_: None
         real = learn.type_record, learn.open_again
-        learn.type_record = lambda *_, **__: dict(signs=list(signs), stays=stays, asked_on=[("New number", dict(n=3))] if asks else [], after="x", stop=None, before=made, run=dict(last=dict(n=9)))
+        learn.type_record = lambda *_, **__: dict(asked_on=[("New number", dict(n=3))] if asks else [], after="x", stop=None, before=made, run=dict(last=dict(n=9)))
         learn.open_again = lambda *_, **__: dict(run=1, before=[("startKeys", 0, dict(n=0))] + [("openRow", i, dict(n=5 + i)) for i in range(len(open_row["keys"]))])
         try:
-            return k.fill_words(dict(map=m))["map"], k.not_ready
+            return k.fill_words(dict(map=m))["map"]
         finally:
             learn.type_record, learn.open_again = real
 
     def test_every_row_gets_words_of_the_program_and_none_of_a_person_or_the_shop(self):
         last = dict(by="last", keys=[dict(press=dict(key="End")), dict(press=dict(key="Up"), waitFor="kept")])
-        m, _ = self.words(last, texts={"start-1": "secretword"}, old=["Shop Words"])
+        m = self.words(last, texts={"start-1": "secretword"}, old=["Shop Words"])
         self.assertEqual([m["startKeys"][0]["waitFor"], m["endKeys"][0]["waitFor"], *[s["waitFor"] for s in m["openRow"]["keys"]]], ["Good words", "Good words", "Good words", "kept"])
         self.assertEqual([f["n"] for f in self.asked[1]["gone"]], [9, 9], "the words of the ending must go away")
 
     def test_without_two_proven_records_no_words_come(self):
-        m, _ = self.words(dict(by="last", keys=[dict(press=dict(key="End"))]), good=False)
+        m = self.words(dict(by="last", keys=[dict(press=dict(key="End"))]), good=False)
         self.assertNotIn("waitFor", json.dumps(m))
 
     def test_a_letter_that_the_menu_shows_is_no_placeholder(self):
         way = lambda: dict(by="last", keys=[dict(press=dict(text="{show-6}"))])
-        m, why = self.words(way(), texts={"show-6": "F"})
-        self.assertEqual((m["openRow"]["keys"][0]["press"], why), (dict(text="F"), []))
-        m, why = self.words(way(), texts={"show-6": "F"}, menu="nothing")
-        self.assertEqual((m["openRow"]["keys"][0]["press"], why), (dict(text="{show-6}"), ["the text show-6"]))
-
-    def test_the_newest_record_is_not_the_first_one_of_a_sorted_list(self):
-        """Red before: all our names come before those of the shop, so the newest record stood first, and the map was called ready."""
-        last = lambda: dict(by="last", keys=[dict(press=dict(key="F7"))])
-        self.assertEqual(self.words(last())[1], [])
-        for sorted_list in (lambda name: name < "T", lambda name: name > "B"):
-            [why] = self.words(last(), shows=sorted_list)[1]
-            self.assertIn("in the order of the program", why)
-        self.assertEqual(self.words(dict(by="key", keys=[dict(press=dict(key="F7"))]), shows=lambda name: name < "T")[1], [], "a way that asks for the key needs no luck")
-
-    def test_a_box_that_shows_its_own_signs_while_a_value_goes_in_is_not_ready(self):
-        """Red before: the cash register draws bars in the free part of its box, the driver took them for the value, and the map said ready."""
-        way = lambda: dict(by="key", keys=[dict(press=dict(key="F7"))])
-        self.assertEqual(self.words(way())[1], [])
-        [why] = self.words(way(), signs=["stock"])[1]
-        self.assertIn("stock", why)
-
-    def test_a_map_that_leaves_another_window_open_is_not_ready(self):
-        """Red before: the program of a car shop goes on with a second form after the save. The map said ready, and the driver stopped there."""
-        way = lambda: dict(by="key", keys=[dict(press=dict(key="F7"))])
-        self.assertIn("'Consorcios'", self.words(way(), stays="Consorcios")[1][0])
-        self.assertIn("does not go away", self.words(way(), stays="")[1][0])
+        m = self.words(way(), texts={"show-6": "F"})
+        self.assertEqual(m["openRow"]["keys"][0]["press"], dict(text="F"))
+        m = self.words(way(), texts={"show-6": "F"}, menu="nothing")
+        self.assertEqual(m["openRow"]["keys"][0]["press"], dict(text="{show-6}"))
 
     def test_a_question_on_one_row_gets_its_line_and_no_text_of_the_shop(self):
         """Red before: the program wipes that line after the answer, and without it in the map the driver took this for something unknown."""
         way = lambda: dict(by="key", keys=[dict(press=dict(key="F7"))])
-        line = lambda asks, **more: self.words(way(), asks=asks, **more)[0]["afterSaveAnswers"][0].get("line")
+        line = lambda asks, **more: self.words(way(), asks=asks, **more)["afterSaveAnswers"][0].get("line")
         self.assertEqual(line("New number! Add (Y/N)?")["text"], "New number! Add (Y/N)?")
         self.assertIsNone(line("New number for Sample 17?"), "a value of the record")
         self.assertIsNone(line("New number for Anna?", old=["New number for Anna?"]))
@@ -668,30 +648,13 @@ class Map(unittest.TestCase):
             k.choices()
             return k.boxes[0], k.base["group"]
 
-        box, base = took(dict(S="Consorcios", N=None))
-        self.assertEqual((box["choices"], sorted(box["took"]), base), (["N"], ["N", "S"], "N"))
-        self.assertIn("Consorcios", box["further"])
+        for back in (None, ""):  # the form went away, or stands there again. Red before for the form itself
+            box, base = took(dict(S="the window 'Consorcios'", N=back))
+            self.assertEqual((box["choices"], sorted(box["took"]), base), (["N"], ["N", "S"], "N"))
+            self.assertIn("Consorcios", box["further"])
         for same in (None, "Consorcios"):  # with no other way the letters stay, and the whole map is not ready
             box, _ = took(dict(S=same, N=same))
             self.assertEqual((sorted(box["choices"]), box.get("further")), (["N", "S"], None))
-
-    def test_a_record_at_the_edge_keeps_the_kind_of_every_value(self):
-        k = learn.Learner.__new__(learn.Learner)
-        box = lambda key, kind="text", **more: dict(key=key, whose="ours", at=[3, 10, 14], guess=dict(kind=kind, **more))
-        k.boxes = [box("name"), box("stock"), box("day", mask="99/99/99"), dict(box("state"), choices=["SP"]), box("tax"), dict(box("code"), whose="borrowed")]
-        k.record = lambda s: dict(name="Sample Olive", stock="258466", day="05/06/62", state="SPSPSP", tax="1", code="MISCEL")
-        same = dict(day="05/06/62", state="SPSPSP", tax="1", code="MISCEL")
-        self.assertEqual(k.at_the_edge(True), dict(name="AAmple Olive", stock="108466", **same))
-        self.assertEqual(k.at_the_edge(False), dict(name="ZZmple Olive", stock="998466", **same))
-
-    def test_a_map_with_a_placeholder_is_not_called_ready(self):
-        """Red before: such a map went out as published, and nothing said that the driver of the cloud cannot use it."""
-        ready, text = "The driver of the cloud can use this map.", lambda why: "\n".join(learn.ready_lines(why))
-        _, why = self.words(dict(by="key", keys=[dict(press=dict(text="{code}"))]))
-        self.assertNotIn(ready, text(why))
-        self.assertIn("the text code", text(why))
-        self.assertIn("nobody looked", text(None))
-        self.assertIn(ready, text([]))
 
     def test_the_value_of_a_box_does_not_belong_in_the_keys_back(self):
         k = learn.Learner.__new__(learn.Learner)
@@ -904,6 +867,13 @@ class Asks(unittest.TestCase):
             k = Texts.learner(self, pathlib.Path(t).resolve(), show=["End"], answer=["Which keys show a saved record?=PageUp"])
             self.assertEqual(k.a.show, ["PageUp"])
 
+    def test_a_text_is_no_key_that_saves(self):
+        """The keys that save stand in the map, so a password would go out with it."""
+        self.assertEqual(ask.save_keys('F10 "=Y"'), ["F10", "=Y"])
+        with self.assertRaises(ask.BadAnswer) as got:
+            ask.save_keys("F10 =SampleToken")
+        self.assertNotIn("Sample", str(got.exception))
+
     def test_an_offered_answer_can_be_given_back_as_it_stands(self):
         self.assertEqual(ask.keys("Save the record = F10"), ["F10"])
 
@@ -986,7 +956,7 @@ class Shows(unittest.TestCase):
             c = copy([""], {})
             c.values, pressed = {"last-name": "Olive"}, []
             c.look = lambda before=None: dict(lines=[""], here=[0, 0, 5], keys=[], asks=None, answers=[])
-            c.press, c.in_box = lambda k, quiet=0: pressed.append(k), lambda at: cursor[0] == 0
+            c.press, c.in_box = lambda k, **_: pressed.append(k), lambda at: cursor[0] == 0
             c.type = lambda *_, **__: dict(silent=[])
             c.go(["={last-name}", "Enter"])
             self.assertEqual(pressed, sent)
@@ -1027,6 +997,31 @@ class Answers(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             b("x", value=1)
         b.p.wait(5)
+
+
+class Ready(unittest.TestCase):
+    """The two records that the real driver of the cloud types."""
+
+    def test_one_record_sorts_first_and_one_last(self):
+        box = lambda key, kind="text", **more: dict(dict.fromkeys(("choices", "pool", "mask", "further")), key=key, kind=kind, whose="ours", **more)
+        boxes = [box("name"), box("number", "digits"), box("day", "date") | dict(mask="99/99/99"), box("state") | dict(pool=["SPSPSP"]), box("city") | dict(whose="borrowed")]
+        held = []
+        k = types.SimpleNamespace(s=types.SimpleNamespace(home="", table="cp437"), private=types.SimpleNamespace(hold=held.append),
+                                  brain=lambda op, **more: dict(values=["Springfield"]) if op == "borrow" else dict(taken=more["value"] in ("1", "999")))
+        record = dict(name="Sample Olive", number="258", day="05/06/62", state="SPSPSP")
+        records = dict(borrowed=dict(city=dict(label="City", slots=12, how=0)), records=[record] * 5)
+        got = ready.edges(k, dict(boxes=[dict(key=b["key"], column=b["key"].upper()) for b in boxes], keyColumn="NUMBER"), dict(boxes=boxes), records)
+        same = dict(day="05/06/62", state="SPSPSP", city="Springfield")
+        self.assertEqual(got, [("first", dict(name="AAmple Olive", number="2", **same)), ("last", dict(name="ZZmple Olive", number="998", **same))])
+        self.assertEqual(held, ["Springfield"], "a value of the shop stands in no result")
+
+    def test_the_driver_gets_every_screen_that_changed_before_its_key(self):
+        """Red before: the key went in on a screen that the driver never saw."""
+        m, sent = cloud.Machine.__new__(cloud.Machine), []
+        m.k, m.run, m.f = types.SimpleNamespace(s=types.SimpleNamespace(byte=ord)), [], dict(whole="search")
+        m.hands = lambda do, seen=None, **more: sent.append((do, seen)) or dict(moved=True)
+        self.assertFalse(m.key(dict(key="F2")))
+        self.assertEqual((sent, m.run), ([("key", "search")], []), "one try, and only on the screen that the driver saw")
 
 
 if __name__ == "__main__":

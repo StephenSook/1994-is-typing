@@ -1,7 +1,7 @@
-//! Which words a map waits for, and when a map is ready for the driver of the cloud.
+//! Which words a map waits for, and the line of a question.
 
-use contract::{FormMap, Key, NamedKey, OpenBy, Title};
-use finder::learn::cue::{Moment, line, not_ready, words};
+use contract::Title;
+use finder::learn::cue::{Moment, line, words};
 use finder::learn::look::Frame;
 
 fn table() -> text::Table {
@@ -88,59 +88,9 @@ fn what_came_with_the_screen_stands_first_and_what_stays_after_the_key_is_out() 
     assert_eq!(all(&m), ["Are they right"]);
 }
 
-fn map(program: &str) -> FormMap {
-    let path = format!("{}/../../programs/{program}/map.json", env!("CARGO_MANIFEST_DIR"));
-    serde_json::from_slice(&std::fs::read(path).expect("a map")).expect("the shape of a map")
-}
-
 #[test]
-fn the_maps_made_by_hand_are_ready() {
-    for program in ["sccv", "alankar", "camera3", "dhpos", "fluxo"] {
-        assert_eq!(not_ready(&map(program)), [""; 0], "{program}");
-    }
-}
-
-#[test]
-fn a_map_with_a_placeholder_is_never_ready() {
-    type Change = fn(&mut FormMap, Key);
-    let places: [Change; 5] = [
-        |m, k| m.start_keys[0].press = k,
-        |m, k| m.path_keys[0].press = k,
-        |m, k| m.end_keys[0].press = k,
-        |m, k| m.leave_keys[0].press = k,
-        |m, k| m.open_row.keys[0].press = k,
-    ];
-    for (n, change) in places.into_iter().enumerate() {
-        for name in ["{start-1}", "{show-6}", "{code}", "{last-name}"] {
-            let mut m = map("fluxo");
-            change(&mut m, Key::Text(name.into()));
-            let why = not_ready(&m);
-            assert!(why.len() == 1 && why[0].contains(&format!("the text {},", name.trim_matches(['{', '}']))), "{n} {name}: {why:?}");
-        }
-    }
-}
-
-#[test]
-fn the_first_key_of_each_row_needs_words_and_a_key_needs_its_box() {
-    type Change = fn(&mut FormMap);
-    let changes: [(Change, &str); 7] = [
-        (|m| m.start_keys[0].wait_for = None, "to start the program"),
-        (|m| m.path_keys[0].wait_for = Some("  ".into()), "to the form"),
-        (|m| m.end_keys[0].wait_for = None, "that save"),
-        (|m| m.leave_keys[0].wait_for = None, "that leave the form"),
-        (|m| m.open_row.keys[0].wait_for = None, "back to the record"),
-        (|m| m.key_column = "NOBODY".into(), "no such box"),
-        (|m| (m.open_row.by, m.open_row.column) = (OpenBy::Column, Some("NOBODY".into())), "no such box"),
-    ];
-    for (change, words) in changes {
-        let mut m = map("fluxo");
-        change(&mut m);
-        let why = not_ready(&m);
-        assert!(why.len() == 1 && why[0].contains(words), "{words}: {why:?}");
-    }
-    let mut m = map("fluxo");
-    (m.key_column, m.open_row.by) = ("NOBODY".into(), OpenBy::Last);
-    assert_eq!(not_ready(&m), [""; 0], "the last record needs no key");
-    m.danger_keys = vec![contract::DangerKey { label: "delete".into(), press: Key::Key(NamedKey::Enter) }];
-    assert!(not_ready(&m).iter().any(|w| w.contains("calls 'delete'")));
+fn a_title_below_the_last_row_is_no_title() {
+    let mut m = moment(&[&[(2, 5, "Customers")]]);
+    m.title = Some(Title { row: 30, col: 5, text: "Customers".into() });
+    assert_eq!(all(&m), ["Customers"]);
 }

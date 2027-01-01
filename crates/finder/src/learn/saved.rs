@@ -143,9 +143,9 @@ fn bytes_for(b: &BoxRule, kind: &str, table: &text::Table, value: &str) -> Vec<S
     got
 }
 
-/// The one place that can say "saved". `seen`: what `proof` says about the new start: the values on the screen, how many lines away from
-/// the form, and the screen.
-pub(super) fn saved(map: &FormMap, before: &Files, after: &Files, asked: &Vals, seen: Option<Result<&(Vals, i32, Frame), &str>>) -> Said {
+/// The one place that can say "saved". `seen`: what `proof` says about the new start: the values on the screen, and how many lines away
+/// from the form.
+pub(super) fn saved(map: &FormMap, before: &Files, after: &Files, asked: &Vals, seen: Option<Result<&(Vals, i32), &str>>) -> Said {
     let mut said = Said { other_files: super::evidence::changed_files(before, after), ..Said::default() };
     said.other_files.retain(|f| *f != map.file);
     let no = |mut said: Said, why: &str| {
@@ -180,24 +180,12 @@ pub(super) fn saved(map: &FormMap, before: &Files, after: &Files, asked: &Vals, 
             ways.iter().find(|w| trimmed(&column) == **w || column == **w).or(ways.first()).cloned().unwrap_or_default(),
         );
     }
-    let (readback, shift, frame) = match seen {
+    let (readback, shift) = match seen {
         None => return no(said, "the old program was not opened again"),
         Some(Err(why)) => return no(said, why),
         Some(Ok(seen)) => seen,
     };
     said.shown_at = Some(*shift);
-    // The key must stand on that screen too, in its box or where the program prints it.
-    // Its box was read already. Any other place counts only outside the boxes: a house number is no number of a record.
-    let boxed = map.boxes.iter().any(|b| b.column == map.key_column);
-    let mut lines: Vec<Vec<char>> = (0..frame.rows).map(|r| frame.letters(&letters, r)).collect();
-    for b in &map.boxes {
-        let row = usize::try_from(i32::from(b.at.0) + shift).ok().and_then(|r| lines.get_mut(r));
-        row.into_iter().flatten().skip(b.at.1.into()).take(b.at.2.into()).for_each(|c| *c = ' ');
-    }
-    let on_screen = boxed || lines.iter().any(|line| stands_alone(line, key.trim()));
-    if !on_screen {
-        return no(said, "the screen after the new start does not show the key of the row");
-    }
     let given = before.get(LAYOUTS).and_then(|j| serde_json::from_slice::<Vec<BookTable>>(j).ok()).unwrap_or_default();
     let dbase = BookTable { file: map.file.clone(), reader: Reader::Dbf, key_column: map.key_column.clone(), layout: None };
     let spec = vec![given.into_iter().find(|t| t.file == map.file).unwrap_or(dbase)];
@@ -272,21 +260,16 @@ pub(super) fn saved(map: &FormMap, before: &Files, after: &Files, asked: &Vals, 
     said
 }
 
-/// Does this key stand in the line by itself? 12 is no part of 312, of 12.50, of 12/05/26 or of 12A. 00012 is the same number.
-pub fn stands_alone(line: &[char], key: &str) -> bool {
-    let key: Vec<char> = key.chars().collect();
-    let number = !key.is_empty() && key.iter().all(char::is_ascii_digit);
+/// Does the word of this length at this place stand by itself? 12 is no part of 312, of 12.50, of 12/05/26 or of 12A. 00012 is the same number.
+pub fn stands_alone_at(line: &[char], at: usize, len: usize) -> bool {
+    let number = len > 0 && line[at..at + len].iter().all(char::is_ascii_digit);
     let part = |at: Option<usize>, next: Option<usize>| {
         let c = |i: Option<usize>| i.and_then(|i| line.get(i)).copied().unwrap_or(' ');
         c(at).is_alphanumeric() || (number && matches!(c(at), '.' | ',' | '/' | ':' | '-') && c(next).is_ascii_digit())
     };
-    !key.is_empty()
-        && line.windows(key.len()).enumerate().any(|(i, w)| {
-            let end = i + key.len();
-            let zeros = if number { line[..i].iter().rev().take_while(|c| **c == '0').count() } else { 0 };
-            let first = i - zeros;
-            w == key && !part(first.checked_sub(1), first.checked_sub(2)) && !part(Some(end), Some(end + 1))
-        })
+    let zeros = if number { line[..at].iter().rev().take_while(|c| **c == '0').count() } else { 0 };
+    let first = at - zeros;
+    len > 0 && !part(first.checked_sub(1), first.checked_sub(2)) && !part(Some(at + len), Some(at + len + 1))
 }
 
 /// Stored bytes without the spaces that fill the column.

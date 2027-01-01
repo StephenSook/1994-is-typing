@@ -1,5 +1,5 @@
 // What the page knows, built only from what the learner tells. No rule stands here.
-import type { Found, Learning, Question, Stage, Told, Work } from './learner';
+import type { Found, Learning, Stage, Told, Work } from './learner';
 import type { Place, Understood, Verdict } from './rules';
 
 export type Now = 'loading' | 'running' | 'paused' | 'ended' | 'broke';
@@ -17,13 +17,12 @@ export interface State {
   /** All places are settled: a box without a changed copy has the only column that holds its word. */
   settled: boolean;
   understood?: Understood;
-  tests: { test: Tally; bad: Tally; unseen: Tally };
+  tests: { test: Tally; unseen: Tally };
   /** The program wrote a date by itself, and nobody can prove it, because we do not see its clock. */
   undated?: boolean;
   /** A save changed a file that nobody has read as a whole. */
   unread?: boolean;
   verdict?: Verdict;
-  question?: Question;
   /** the last copy that stopped answering, from 1 */
   lost?: number;
   /** why the run ended early, in English, for the person who has to look into it */
@@ -36,11 +35,9 @@ export type Event =
   | { t: 'done'; lane: number }
   | { t: 'lost'; lane: number }
   | { t: 'pause'; on: boolean }
-  /** It learns on, with the answer of a person. */
-  | { t: 'answered'; lanes: number }
   | { t: 'broke'; why: string };
 
-const none = () => ({ test: { good: 0, of: 5 }, bad: { good: 0, of: 1 }, unseen: { good: 0, of: 5 } });
+const none = () => ({ test: { good: 0, of: 5 }, unseen: { good: 0, of: 5 } });
 const free = (n: number): Lane[] => Array.from({ length: n }, () => ({ lost: false }));
 export const start = (lanes: number): State => ({ now: 'loading', lanes: free(lanes), boxes: [], found: {}, settled: false, tests: none() });
 
@@ -80,9 +77,7 @@ export function next(s: State, e: Event): State {
       const old = s.tests[e.part];
       return { ...s, undated: s.undated || e.undated, unread: s.unread || e.unread, tests: { ...s.tests, [e.part]: { ...old, good: old.good + Number(e.ok) } } };
     }
-    case 'question': return { ...s, question: e.question };
-    case 'end': return { ...s, now: 'ended', verdict: e.verdict, lanes: free(s.lanes.length), question: undefined };
-    case 'answered': return { ...s, now: 'running', verdict: undefined, question: undefined, undated: undefined, unread: undefined, lanes: free(e.lanes), tests: none() };
+    case 'end': return { ...s, now: 'ended', verdict: e.verdict, lanes: free(s.lanes.length) };
     case 'pause': return s.now === 'running' && e.on ? { ...s, now: 'paused' } : s.now === 'paused' && !e.on ? { ...s, now: 'running' } : s;
     case 'broke': return { ...s, now: 'broke', why: e.why, lanes: free(s.lanes.length) };
   }

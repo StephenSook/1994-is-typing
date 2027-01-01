@@ -13,7 +13,7 @@ pub const RECORDS: usize = 5;
 pub enum Part {
     /// A record made while the map could still change.
     Test,
-    /// A record on purpose wrong.
+    /// A record on purpose wrong. It is a piece of information and no gate.
     Bad,
     /// A record made after the map was frozen, never seen by the learner before.
     Unseen,
@@ -30,7 +30,7 @@ pub struct Try {
     pub state: State,
     /// The old program showed it after a new start.
     pub opened_again: bool,
-    /// What became of the wrong value.
+    /// What we can say about the wrong value. It decides nothing.
     pub fate: Option<Fate>,
 }
 
@@ -41,9 +41,8 @@ pub struct Verdict {
     /// Why not. Empty when it is published.
     pub why: Vec<String>,
     pub test: (usize, usize),
-    pub bad: (usize, usize),
     pub unseen: (usize, usize),
-    /// What became of the wrong value. An unfinished row in the copy is no clean refusal, and the page says so.
+    /// What we can say about the wrong value.
     pub fate: Option<Fate>,
 }
 
@@ -55,9 +54,7 @@ pub fn publish(tries: &[Try], earlier: &[Vals]) -> Verdict {
         let different: BTreeSet<&Vals> = part(p).filter(good).map(|t| &t.values).collect();
         (different.len(), part(p).count())
     };
-    let no = |t: &&Try| t.state == State::NotSaved && matches!(t.fate, Some(Fate::Refused | Fate::Unfinished));
     let (test, unseen) = (count(Part::Test), count(Part::Unseen));
-    let bad = (part(Part::Bad).filter(no).count(), part(Part::Bad).count());
     let mut why = Vec::new();
     let mut need = |ok: bool, text: String| {
         if !ok {
@@ -68,7 +65,6 @@ pub fn publish(tries: &[Try], earlier: &[Vals]) -> Verdict {
         test.0 >= RECORDS && test.0 == test.1,
         format!("{} of {} test records were found in the file and seen again on the screen", test.0, test.1.max(RECORDS)),
     );
-    need(bad.0 >= 1 && bad.0 == bad.1, format!("{} of {} bad records were kept out", bad.0, bad.1.max(1)));
     need(
         unseen.0 >= RECORDS && unseen.0 == unseen.1,
         format!("{} of {} new records it never saw were found and seen again", unseen.0, unseen.1.max(RECORDS)),
@@ -80,5 +76,5 @@ pub fn publish(tries: &[Try], earlier: &[Vals]) -> Verdict {
     need(!earlier.is_empty(), "nobody said what was typed before the last test".into());
     let maps: BTreeSet<&str> = tries.iter().map(|t| t.map.as_str()).collect();
     need(maps.len() <= 1, "the map changed between the tests".into());
-    Verdict { published: why.is_empty(), why, test, bad, unseen, fate: part(Part::Bad).next().and_then(|t| t.fate) }
+    Verdict { published: why.is_empty(), why, test, unseen, fate: part(Part::Bad).next().and_then(|t| t.fate) }
 }

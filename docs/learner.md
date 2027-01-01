@@ -2,7 +2,7 @@
 
 The learner looks at one form of an old program and writes down how to fill it.
 
-**What protects the shop is the copy.** Every run works on a throw-away copy of the files, in a closed container without a network. The shop's own files are never touched. When the learner presses a wrong key, it breaks a copy. All the rules about keys below come after that. They keep the copies useful, and nobody should trust them with real files.
+**What protects the shop is the copy.** Every run works on a throw-away copy of the files, in a closed container without a network. The shop's own files are never touched. When the learner presses a wrong key, it breaks a copy. All the rules about keys below come after that. They keep the copies useful, and nobody should trust them with real files. Use invented records, and a password that you can throw away.
 
 ```
 ./scripts/learn programs/sccv --run "set CLIPPER=F40;SCCV.EXE" --letters 860 \
@@ -45,7 +45,9 @@ The learner asks one question at a time. Each question takes an answer: on the c
 | Where does the program keep a box? | The name of the column, or `nowhere` |
 | Which letters does the shop use? | A table, like `860` |
 | Which keys show a saved record? | The same as `--show` |
-| Which of these keys may the learner press? | `python3 -B learn/allow.py <private folder>` shows each screen and asks for each key |
+| Which of these keys may the learner press? | `python3 -B learn/allow.py <private folder>` shows the screen, and wants a yes or no for each key |
+
+In the runs that we list, our AI agent answered these questions and no person did. To answer them yourself, start the command at the top of this page in a terminal. It shows each screen there and asks for a yes or no for each key.
 
 Some programs ask for a name before they show a record. Then `--show` names the box: `={last-name}` types what the saved record holds in the box `last-name`. When that value fills its place, the program goes on by itself, and an `Enter` after it stays out.
 
@@ -58,33 +60,27 @@ Some programs ask for a name before they show a record. Then `--show` names the 
 5. One box changes in each copy. This shows which column belongs to the box.
 6. Letters: only a letter that was typed, shown and stored may be typed for a person later. A letter that a box changes is left out, and the others get another try.
 7. A new start of the program. The record must stand on the screen again.
-8. Five test records and one bad record. Then five more records, made after the map is fixed.
+8. Five test records, and one wrong value. Then five more records, made after the map is fixed.
 
 The record needs one column that names it. A number that the program gives out itself comes first, because nobody typed it. Then comes a typed column. A name is a weak choice, because two people can have the same one.
 
-A form is published only when all ten good records land and the bad one is kept out.
+A form is published when three things are true. Every box is proven. Five records were saved, found in the files by the checker, and read back after a new start. Five more records that the learner had not used before came out the same way.
 
-### What became of the bad record
+### What became of the wrong value
 
-One function in Rust decides this, on our computer and in the browser page. It gets the raw things: the files before, the files after, every screen with the key between them, and where each typed letter came from. It gets no opinion of the learner. Its answers are:
+This is a piece of information and decides nothing about the form. There are two answers:
 
-| Answer | When | Form |
-|---|---|---|
-| Refused | The wrong value was typed into its own box. Every table was read whole before and after. No row is new, and none is changed. | can be written |
-| Kept out, but unfinished | The checker finds no such record, but a new row stayed in the file. The report names its columns. | can be written, and the page says it |
-| Saved | The bad value stands in a living row | never |
-| An old row changed | Any row that was there before is another one now | never |
-| Nobody can say | A file could not be read, or the value never came to its box | never |
-
-@DHPOS@
+- Refused, no file changed. The wrong value went into its own box, and then every file was byte for byte the same as before. What an empty visit to the form changes too does not count.
+- We could not tell. That is everything else. We do not try to read half a row.
 
 ## Saved
 
-A record is saved when three things are true:
+A record is saved when these things are true:
 
 - The checker in `crates/check` finds one new living row. A row with the deleted mark is no record.
 - Each stored value is the typed one. Marks and capitals that the program adds are listed.
-- The old program shows the record after a new start. Each value must stand in its place on a screen after that start, and nobody typed it in that run. The value that finds the record proves nothing by itself: at least one other box must come from the program.
+- The old program shows the record after a new start. Each value must stand in its place on a screen after that start. Only a box counts into which no key went in that run, and which the empty form shows in another way. When no such box is left, the answer is "could not tell", and there is no form.
+- When the number of the record stands in no box, two records have to show it. Each one shows its own number at the same place, and the empty form shows neither.
 
 Only the checker says "saved". It has two more things to say, and the report and the page show both:
 
@@ -95,34 +91,44 @@ Each value of a try is looked for in one file, in one box, for one record.
 
 ## Is the map ready for the driver of the cloud?
 
-A tested map can still be of no use to the program that types in the cloud. So the page and the report say it each time, under `notReady`. An empty list means that the driver can use the map.
+Only the real driver can tell, so we ask it. The learner holds no copy of its rules.
 
-- No text of a person and no value of a record stands in the keys. The driver types the value of a box by itself, so the way back to a record ends in front of that box.
-- The first key of each part has words to wait for. They stood at the same place in two more proven records, outside of the boxes.
-- No key of the map is one that the screen calls dangerous.
-- While a value goes in, its box shows the value and nothing else. The cash register draws bars in the free part of its box. The learner knows that form, and the driver of the cloud cannot read its boxes yet. So that program counts as learned, and as not usable with the driver.
-- Some maps show the newest record after a new start without asking for it. Then the learner saves two more records: one that comes first in the order of the names, and one that comes last. When the program does not show both, the map is not ready.
+```
+python3 -B learn/ready.py <program folder> --result <private folder> --typist <program> --driver <its commit>
+```
 
-`learn/cloud.py` lets the driver of the cloud type one record into a fresh copy of the real program. It runs by hand and not in our checks, because that driver is not on this branch.
+The driver gets the learned map and types two records into fresh copies. One comes first in the order of the program, and one comes last. Both have to be in the files, and both have to be found again after a new start. Then the map is usable with the driver of that commit. Otherwise the report and the page say "learned, not usable with the cloud typist yet", with the words of the driver.
+
+So there are two numbers: how many programs were learned, and how many of these maps the driver could use. Both stand in [finder.json](results/finder.json).
+
+The learner helps the driver where it can:
+
+- A key gets words to wait for. They stood at the same place in two more proven records, outside the boxes.
+- When the program asks something on one row, the map names that row. It never does so for a window.
+- Sometimes one letter in a box opens another window after the save. Then the map offers only the other letters, and the report says so.
+
+`learn/cloud.py` lets the driver of the cloud type one record into a fresh copy of the real program. [Every run of it](results/cloud-typing.md) is written down. Both run by hand and not in our checks, because that driver is not on this branch.
 
 ## Keys and questions
 
-All keys go through one function in Rust, on our computer and in the browser page. Nobody can read every screen right, so it does not try to. Its rule is short:
+All keys go through one function in Rust, on our computer and in the browser page. It does not read words to find out if a key is dangerous, because nobody can read every screen right. It has a short list of what may go in without a question:
 
-- It looks for a word like delete, post, close, purge, print or format, in the languages of our programs, anywhere on the screen. Colour, frames, brackets and spaces between the letters do not matter.
-- When such a word stands there, only Esc, Tab and the arrows go in. They move or leave.
-- Every other key needs a person who says yes to this key on exactly this screen. One other letter, one other colour or another place of the cursor makes it another screen. Our own values in their boxes do not count.
-- When a window opens over a form, some of our letters can still look out on its left side. They do not count either, but only in a box that was proven to hold our text just before, and only while letter and colour are unchanged and the cursor is not there. Every cell of the window counts, and so do its place, its size and the letters on its right side.
-- In the boxes of a form, one yes covers one kind of key on that form. The kinds are: our own invented text, which also comes out again with Backspace, and each of Enter, Home and End by itself. A person decides all of them in one look, and can take one out. The question shows the dangerous words of the screen and says how far the yes goes.
-- Such a yes holds only while everything outside the boxes is the same as before, no question stands on the screen, and the cursor stands in a box of this form. Backspace also needs a letter of ours in that box. When a key does more than move the cursor or change its own box, the yes ends, and the next question says what happened. That question names the key twice: for the other boxes, and for the box where it did more. The same happens when a copy stops before anybody could see what the key did.
-- A yes for a form never covers a key that the screen itself calls dangerous. With `D-delete` or `[D]elete` on the screen that is the letter d, also in the middle of our own text. The other letters go on. The words on both sides of a letter or a key count, because nobody can tell for sure which ones belong to it. So `Delete customer (D)` counts too. It also never covers an F key, Esc, or a key on a screen that asks something. It also does not cover a value from the shop's own book or a text that a person gave.
-- The key Delete is never asked about while a box is emptied, because there is another way to do it. Where a dangerous word stands, it stays out.
-- Before the learner asks a person, it looks at the screen for two seconds. When anything but a time of day and the cursor moves there, nobody is asked and the key stays out.
-- One more thing does not count: the digits of a time of day, like `14:05:09` or `2:05:09pm`, that the learner saw going on by itself on this very screen. A time that stands still counts. Some programs take the cursor along while they draw the clock. Then its place on the clock does not count, and the one other place where it rests does. When it goes between two other places, or was seen on the clock only, the screen has no name. Nobody is asked, and the learner stops and says so.
+- The arrows and Tab. They move the cursor.
+- The letters of a value that the learner made up, each one inside a box that is proven at that moment.
+- The keys that a person gave for the way to the form, and the answers that a person gave to a question of the program.
 
-It does not try to find out which key the word belongs to. So it asks too often. `@ASKS@`
+Every other key needs a yes for exactly this key on exactly this screen. That holds for Enter, Backspace and End in a box, and for the key that saves. The question shows the screen. When a word like "delete" stands on it, the question says so louder, and the word decides nothing.
 
-The key names on a screen are read in two ways. A short reading finds the key that opens a new record. There, the word of a key ends at the next key, and the second name in `DEL-delete` is a word and no key. A key that deletes or leaves is never taken for a new record. All checks that keep a key out use a wide reading instead. Every key name counts there, its words go on to the end of the line, and keys that stand together share their words. So in `F10 or Enter: OK` both keys are an answer.
+- One question can name several keys of one screen. Each gets its own yes or no. Nobody can say yes to all at once.
+- A yes holds for one key, on one screen, in one run. Another letter, another colour or another place of the cursor makes it another screen.
+- Two things do not count: what stands in a proven box, and the digits of a clock that the learner saw going on by itself on this very screen. So one yes for Enter holds in all boxes of a form. A clock without seconds can bring a new question each minute.
+- When a window lies over the form, our own letters beside it do not count either. Every cell of the window does.
+- The key Delete is never asked about while a box is emptied, because there is another way to do it.
+- Before the learner asks, it looks at the screen for a moment. When more than a clock moves there, nobody is asked and the key stays out.
+
+A list from an earlier run can be given at the start with `--allowed`. These answers hold only for the same screens, and the report counts them apart. A date on the screen belongs to the screen, so such a list ends with its day.
+
+**A free key can save too.** Some programs write a record when the cursor leaves the last box. So the walk and the saving step may change files, and that copy is thrown away after it. In every other step the first changed file ends the copy, and the report says why. A file that is gone never passes.
 
 The yes and the no stand in `allowed.json` in the private folder. `python3 -B learn/allow.py <private folder>` shows each open screen and asks. With `--wait <seconds>` the learner waits for that answer. Without an answer it does not press the key, and the report says which keys are open. Nobody can say yes to all at once.
 
@@ -130,9 +136,7 @@ Some screens can show a text that a person typed on the way, like a password. A 
 
 A key that is only a guess comes last. The learner first tries what the program itself showed, one way after the other, so a person is asked less.
 
-On the browser page nobody can allow a key. There such a word stops the copy.
-
-What it does not see: a word that is broken over two lines, a word that it does not know, and a danger that has no word on the screen.
+On the browser page nobody is asked. It has a fixed list for its one program, and the page shows these keys. Our AI agent looked at each of those screens and allowed them.
 
 A question gets Yes only when its own words are harmless. For words that we do not know, the learner presses nothing. A person must read the whole question.
 
@@ -167,7 +171,7 @@ The buffer cannot tell a key that was read from one that the program threw away.
 
 ### What the gate leaves out on purpose
 
-The gate knows no meaning. It cannot tell a menu that it never saw, with an empty lit place, from a box, when no dangerous word and no words that ask for a choice stand on it. Lines like `1. New` do not stop it. There one letter can go in, into the copy.
+The gate knows no meaning. It cannot tell a menu that it never saw, with an empty lit place, from a box, when no words that ask for a choice stand on it. Lines like `1. New` do not stop it, and neither does a place called `Number:`. There one of our own letters can go in, into the copy. Only the copy protects there.
 
 Some honest forms stay closed, because a repair would make the gate weaker:
 
@@ -180,6 +184,8 @@ Some honest forms stay closed, because a repair would make the gate weaker:
 ## Private first
 
 The result is private to the shop. It can hold words from the shop's book, and nobody takes them out. The folder is for one user only, and it is never in the repo. The files are exactly what was tested: they have the same hash.
+
+The learner is made for a copy and for invented data. Its report holds the screens that it saw. We do not promise that no private text can get out, so give it only a password that you can throw away.
 
 A text that a person gave to type can be a password. The map holds a name for it, like `{start-1}`. The program that types must put the real text there. One letter stays in the map only when the menu shows that letter.
 

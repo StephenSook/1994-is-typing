@@ -1,8 +1,7 @@
-//! What a map needs before the driver of the cloud may use it: words to wait for in front of its keys, and no key that only a person
-//! knows. The words come from screens of proven records and from nowhere else.
+//! What helps the driver of the cloud: words to wait for in front of the keys of a map, and the line of a question. The words come from screens of proven records and from nowhere else.
 
 use super::{Frame, look::border, words};
-use contract::{FormMap, Key, KeyStep, OpenBy, QuestionLine, Title};
+use contract::{QuestionLine, Title};
 use serde::{Deserialize, Serialize};
 use text::Table;
 
@@ -57,8 +56,8 @@ pub fn words(moment: &Moment, table: &Table) -> Words {
     let Some((first, others)) = moment.on.split_first() else { return got };
     let is_form = |f: &Frame| {
         moment.title.as_ref().is_some_and(|t| {
-            let line: String = f.line(table, usize::from(t.row)).chars().skip(usize::from(t.col)).collect();
-            usize::from(t.row) < f.rows && line.starts_with(&t.text)
+            let line = || f.line(table, usize::from(t.row)).chars().skip(usize::from(t.col)).collect::<String>();
+            usize::from(t.row) < f.rows && line().starts_with(&t.text)
         })
     };
     let form = moment.on.iter().any(is_form);
@@ -122,44 +121,4 @@ pub fn line(form: &Frame, on: &[Frame], cue: &str, holes: &[(u8, u8, u8)], table
     };
     let first = one(on.first()?)?;
     on.iter().all(|now| one(now).as_ref() == Some(&first)).then_some(first)
-}
-
-/// Is this text a place for something that only a person or a record knows, like `{code}`?
-fn placeholder(key: &Key) -> Option<&str> {
-    let Key::Text(text) = key else { return None };
-    text.strip_prefix('{')?.strip_suffix('}').filter(|name| !name.is_empty())
-}
-
-/// Why the driver of the cloud cannot use this map. Nothing means that it is ready.
-pub fn not_ready(map: &FormMap) -> Vec<String> {
-    let chains = [
-        ("to start the program", &map.start_keys),
-        ("to the form", &map.path_keys),
-        ("that save", &map.end_keys),
-        ("that leave the form", &map.leave_keys),
-        ("back to the record", &map.open_row.keys),
-    ];
-    let mut why = Vec::new();
-    for (what, steps) in chains {
-        if steps.first().is_some_and(|s: &KeyStep| s.wait_for.as_ref().is_none_or(|w| w.trim().is_empty())) {
-            why.push(format!("no words stood in the same place in front of the first of the keys {what}"));
-        }
-        let names = steps.iter().filter_map(|s| placeholder(&s.press));
-        why.extend(names.map(|name| format!("the keys {what} need the text {name}, and a map may not hold it")));
-    }
-    let answers = map.after_save_answers.iter().flat_map(|a| &a.press).filter_map(placeholder);
-    why.extend(answers.map(|name| format!("an answer needs the text {name}, and a map may not hold it")));
-    let column = match map.open_row.by {
-        OpenBy::Last => None,
-        OpenBy::Key => Some(map.key_column.as_str()),
-        OpenBy::Column => Some(map.open_row.column.as_deref().unwrap_or_default()),
-    };
-    if let Some(column) = column.filter(|c| !map.boxes.iter().any(|b| b.column == *c)) {
-        why.push(format!("the program asks for {column} to show a record again, and the form has no such box"));
-    }
-    let presses = chains.iter().flat_map(|c| c.1).map(|s| &s.press).chain(map.after_save_answers.iter().flat_map(|a| &a.press));
-    for danger in map.danger_keys.iter().filter(|d| presses.clone().any(|p| *p == d.press)) {
-        why.push(format!("the map presses a key that the program calls '{}'", danger.label));
-    }
-    why
 }

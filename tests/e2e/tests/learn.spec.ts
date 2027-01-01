@@ -36,7 +36,7 @@ test('it learns the program in this browser, and finds the same places as the ma
   await expect(page.locator('.badge')).toHaveText('Learned. Something is not proven.');
   // S.C.C.V. writes the day by itself, and this page does not see the clock that it writes it from.
   await expect(page.locator('.now')).toContainText('so the date is not proven.');
-  await expect(page.locator('.tests dd')).toHaveText(['5 of 5', '1 of 1', '5 of 5']);
+  await expect(page.locator('.tests dd')).toHaveText(['5 of 5', '5 of 5', 'Refused. No file changed.']);
   await expect(page.locator('.legend b')).toHaveText('178 of 178 bytes understood');
   // The word in each box is the word that stands in the bytes of that box.
   for (const box of await page.locator('.phone button').all()) {
@@ -46,44 +46,36 @@ test('it learns the program in this browser, and finds the same places as the ma
   }
   await noFaults(page);
   expect(errors).toEqual([]);
-
-  // The program asked something that only a person may answer. After the answer every test runs again.
-  await page.getByRole('button', { name: /^Answer \W?S\W?$/ }).click();
-  await expect(page.getByRole('button', { name: 'Pause' })).toBeFocused();
-  await expect(page.locator('.badge')).toHaveText('Rough, still learning');
-  await ended(page);
-  await expect(page.locator('.badge')).toHaveText('Learned. Something is not proven.');
-  await expect(page.locator('.tests dd')).toHaveText(['5 of 5', '1 of 1', '5 of 5']);
-  await expect(page.locator('.question')).toHaveCount(0);
 });
 
-/** Writes down every real worker of the page: what it was sent, whether it answered, and whether it was ended. */
+/** Writes down every real worker of the page: what it was sent, whether it finished a piece of work, and whether it was ended. */
 const watched = (page: Page) => page.addInitScript(() => {
   /** Every compiled program in a message, however deep it lies. */
   const modules = (x: unknown): number => x instanceof WebAssembly.Module ? 1 : ArrayBuffer.isView(x) || !x || typeof x !== 'object' ? 0 : Object.values(x).reduce((n: number, v) => n + modules(v), 0);
-  const all: { name: string; modules: number; answered: boolean; ended: boolean }[] = [];
+  const all: { name: string; modules: number; finished: boolean; ended: boolean }[] = [];
   Object.assign(window, {
     workersOfTheTest: all, countsModules: modules({ a: [new WebAssembly.Module(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0]))] }),
     Worker: class extends Worker {
-      private it = { name: '', modules: 0, answered: false, ended: false };
-      constructor(url: string | URL, o?: WorkerOptions) { super(url, o); this.it.name = o?.name ?? ''; all.push(this.it); this.addEventListener('message', () => { this.it.answered = true; }); }
+      private it = { name: '', modules: 0, finished: false, ended: false };
+      constructor(url: string | URL, o?: WorkerOptions) { super(url, o); this.it.name = o?.name ?? ''; all.push(this.it); this.addEventListener('message', ({ data }: MessageEvent<{ t?: string; outcome?: { stop?: object }; got?: unknown }>) => { this.it.finished ||= data.t === 'done' ? !data.outcome?.stop : data.got !== undefined; }); }
       override postMessage(m: unknown, ...more: []) { this.it.modules += modules(m); super.postMessage(m, ...more); }
       override terminate() { this.it.ended = true; super.terminate(); }
     },
   });
 });
-const workers = (page: Page) => page.evaluate(() => (window as unknown as { workersOfTheTest: { name: string; modules: number; answered: boolean; ended: boolean }[] }).workersOfTheTest);
+const workers = (page: Page) => page.evaluate(() => (window as unknown as { workersOfTheTest: { name: string; modules: number; finished: boolean; ended: boolean }[] }).workersOfTheTest);
 
 // Safari's engine makes machine code in the background, and keeps it in a table of the compiled program. When several workers share one
 // compiled program they share that table, and WebKit 2413 sometimes ended the whole page over it.
 test('every worker really runs, and none shares a compiled program with another one', async ({ page }) => {
   await watched(page);
   await page.goto('/learn/');
-  await expect(main(page)).toHaveAttribute('data-stage', 'boxes', { timeout: 60000 });
+  const names = ['rules', ...Array.from({ length: Number(await page.locator('.copies').getAttribute('data-n')) }, (_, n) => `copy ${n + 1}`)].sort();
+  expect(names.length, 'the copies and the rules').toBeGreaterThan(2);
+  // A first message only says that the script was loaded. Each one has to bring a whole piece of work to its end.
+  const finished = async () => [...new Set((await workers(page)).filter((w) => w.finished).map((w) => w.name))].sort();
+  await expect.poll(finished, { timeout: 90000 }).toEqual(names);
   const all = await workers(page);
-  expect(new Set(all.map((w) => w.name)).size, 'the copies and the rules').toBeGreaterThan(2);
-  expect(all.filter((w) => w.name === 'rules' && w.answered)).toHaveLength(1);
-  expect(all.filter((w) => w.name.startsWith('copy') && w.answered).length).toBeGreaterThan(1);
   expect(await page.evaluate(() => (window as unknown as { countsModules: number }).countsModules), 'the count can see one').toBe(1);
   expect(all.map((w) => w.modules)).toEqual(all.map(() => 0));
 });

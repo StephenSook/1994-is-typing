@@ -23,7 +23,7 @@ AS_IS = {
     "texts": "the names of these places, like start-2",
     "part": "one of three words of ours",
     "state": "one of two words of ours",
-    "fate": "one of five words of ours",
+    "fate": "one of two words of ours",
     "sha": "a hash of the files that were there before anything was typed",
     "shas": "hashes of the form and of the map, and `exact` looked through both of them",
     "screen": "the name of a screen in the list of keys. Where a private text can stand on it, a secret of the run is in the hash",

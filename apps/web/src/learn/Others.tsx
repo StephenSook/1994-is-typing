@@ -16,7 +16,7 @@ export function Others({ tried, words: { t, lang } }: { tried: Tried[]; words: W
             <h3><bdi dir="ltr">{p.home ? <a href={p.home}>{p.name}</a> : p.name}</bdi></h3>
             <p className="where">{[p.country && country.of(CODES[p.country] ?? p.country), p.year].filter(Boolean).join(', ')}</p>
             <p className="earlier">{t('earlier')}</p>
-            <p className="verdict">{t(!p.learned ? 'notLearned' : p.unsure ? 'unproven' : 'learned')}</p>
+            <p className="verdict">{t(p.learned ? 'learned' : 'notLearned')}</p>
             {/* Without bytes the row stays, so the cards keep standing level. */}
             {!p.bytes ? <div /> : (
               <div className="amount">
@@ -27,7 +27,7 @@ export function Others({ tried, words: { t, lang } }: { tried: Tried[]; words: W
             {p.test && p.unseen
               ? <dl><div><dt>{t('good')}</dt><dd>{t('nOf', { n: p.test[0], of: p.test[1] })}</dd></div><div><dt>{t('never')}</dt><dd>{t('nOf', { n: p.unseen[0], of: p.unseen[1] })}</dd></div></dl>
               : <p>{t('noTest')}. {t(p.boxes[0] < p.boxes[1] ? 'noForm' : 'notReached', { n: p.boxes[0], of: p.boxes[1] })}</p>}
-            {(['blind', 'ourOwn', 'unfinished'] as const).map((key) => p[key] && <p key={key}>{t(key)}</p>)}
+            {(['blind', 'ourOwn'] as const).map((key) => p[key] && <p key={key}>{t(key)}</p>)}
             <p className="hand">{t('fromPerson', { keys: p.person.keys, answers: p.person.answers, texts: p.person.texts }).replace(/ (?=\p{Nd})/gu, '\u00a0')}{p.person.layout && ` ${t('layout')}`}</p>
           </li>
         ))}

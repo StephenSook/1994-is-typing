@@ -1,6 +1,6 @@
 //! Where free text may go in. The screens are drawn here, and none is copied from a program.
 
-use finder::learn::danger::Press;
+use finder::learn::keys::{Press, Yes};
 use finder::learn::look::{Around, At, Frame};
 use finder::learn::place::{Form, No, Text, may, shows};
 use std::slice::from_ref;
@@ -56,15 +56,20 @@ fn seen(way: &[Frame], opened: &[Frame], had: usize, wrote: bool) -> Form {
 }
 
 fn text(at: At) -> Text {
-    Text { at, given: false, walked: None, typed: None, shop: false, filled: None }
+    Text { at, given: false, walked: None, typed: None }
+}
+
+/// The gate for a key or a letter that no person gave.
+fn gate(f: &Frame, table: &text::Table, press: &Press, around: &Around, form: &Form, t: Option<&Text>) -> Result<(), No> {
+    may(f, table, press, around, form, t, false)
 }
 
 fn typed(f: &Frame, form: &Form, t: &Text) -> Result<(), No> {
-    may(f, &table(), &Press::Typed('S'), &Around::default(), form, Some(t))
+    gate(f, &table(), &Press::Typed('S'), &Around::default(), form, Some(t))
 }
 
 fn enter(f: &Frame, form: &Form) -> Result<(), No> {
-    may(f, &table(), &Press::Key("Enter".into()), &Around::default(), form, None)
+    gate(f, &table(), &Press::Key("Enter".into()), &Around::default(), form, None)
 }
 
 #[test]
@@ -79,7 +84,7 @@ fn our_own_question_mark_is_no_question() {
     let lines = [&LINES[..], &LABELS[..], &[(11, 40, "Street"), (11, 52, "why?")]].concat();
     let f = cursor(at(at(at(screen(&lines), (11, 52, 20)), NAME), COLOUR), 12, 52);
     let form = seen(&[menu(0)], &[cursor(form(), 10, 52)], 1, false);
-    let go = |ours: Vec<At>| may(&f, &table(), &Press::Typed('S'), &Around { ours, ..Around::default() }, &form, Some(&text(COLOUR)));
+    let go = |ours: Vec<At>| gate(&f, &table(), &Press::Typed('S'), &Around { ours, ..Around::default() }, &form, Some(&text(COLOUR)));
     assert!(unknown(go(vec![])), "nobody typed it, so the program asks");
     assert_eq!(go(vec![(11, 52, 20)]), Ok(()));
 }
@@ -107,7 +112,7 @@ fn a_box_of_the_form_takes_text() {
 #[test]
 fn nothing_goes_in_without_a_proof() {
     let f = form();
-    assert!(unknown(may(&f, &table(), &Press::Typed('S'), &Around::default(), &seen(&[menu(0)], &[form()], 0, false), None)), "no place");
+    assert!(unknown(gate(&f, &table(), &Press::Typed('S'), &Around::default(), &seen(&[menu(0)], &[form()], 0, false), None)), "no place");
     assert!(unknown(typed(&f, &Form::default(), &text(NAME))), "nobody saw the form open");
     let s = seen(&[menu(0)], &[form()], 0, false);
     assert!(unknown(typed(&cursor(form(), 0, 0), &s, &text(NAME))), "the cursor is somewhere else");
@@ -194,7 +199,7 @@ fn words_in_a_box_need_a_cursor_that_walks() {
     assert!(unknown(typed(&red(52), &s, &walked(red(52), cursor(form(), 12, 53), red(52)))), "something else changed");
     // Letters that we typed there ourselves are no words of the program.
     let ours = Around { ours: vec![COLOUR], ..Around::default() };
-    assert_eq!(may(&red(52), &table(), &Press::Typed('S'), &ours, &seen(&[menu(0)], &[form()], 1, false), Some(&text(COLOUR))), Ok(()));
+    assert_eq!(gate(&red(52), &table(), &Press::Typed('S'), &ours, &seen(&[menu(0)], &[form()], 1, false), Some(&text(COLOUR))), Ok(()));
 }
 
 #[test]
@@ -224,7 +229,7 @@ fn the_rest_waits_for_the_first_letter() {
     assert!(unknown(rest(&other)), "something else changed");
     let clock = Around { moving: vec![20 * 80], ..Around::default() };
     let t = Text { typed: Some((form(), "s".into())), ..text(NAME) };
-    assert_eq!(may(&other, &table(), &Press::Typed('S'), &clock, &s, Some(&t)), Ok(()), "a clock is nothing");
+    assert_eq!(gate(&other, &table(), &Press::Typed('S'), &clock, &s, Some(&t)), Ok(()), "a clock is nothing");
 }
 
 #[test]
@@ -249,19 +254,7 @@ fn enter_takes_no_line_of_a_menu_after_the_form() {
     let s = seen(&[menu(0)], &[form()], 2, false);
     let back = at(screen(&[&LINES[..], &LABELS[..]].concat()), LINE);
     assert!(ended(enter(&back, &s)));
-    assert_eq!(enter(&form(), &s), Ok(()));
-    assert_eq!(enter(&back, &seen(&[menu(0)], &[], 0, false)), Ok(()), "on the way to the form a person said it");
-}
-
-#[test]
-fn after_the_form_opened_a_letter_is_only_an_answer() {
-    let letter = |f: &Frame, form: &Form| may(f, &table(), &Press::Command('S'), &Around::default(), form, None);
-    let s = seen(&[menu(0)], &[form()], 2, false);
-    // "Scrap all boats" is no word that we know as dangerous, and S starts it.
-    assert!(unknown(letter(&menu(0), &s)));
-    assert_eq!(letter(&menu(0), &seen(&[], &[], 0, false)), Ok(()), "on the way to the form a person said it");
-    let asks = cursor(screen(&[(20, 5, "Save this boat? (S/N)")]), 20, 27);
-    assert_eq!(letter(&asks, &s), Ok(()));
+    assert!(matches!(enter(&form(), &s), Err(No::Allow(_))), "a person can allow it in the form");
 }
 
 #[test]
@@ -272,13 +265,7 @@ fn a_box_that_was_emptied_for_a_new_record_is_a_box() {
     assert!(ended(typed(&old("Marlin"), &seen(&[old("Marlin")], &[old("Marlin")], 0, false), &text(NAME))));
 }
 
-#[test]
-fn a_dangerous_word_still_comes_first() {
-    let f = at(screen(&[(4, 5, "Delete a boat")]), (4, 5, 13));
-    assert!(matches!(typed(&f, &seen(&[screen(&[])], from_ref(&f), 0, false), &text((4, 5, 13))), Err(No::Allow { .. })));
-}
-
-const CHOICE: [(usize, usize, &str); 3] = [(4, 5, "A. Add"), (5, 5, "D. Delete all"), (9, 5, "Choice:")];
+const CHOICE: [(usize, usize, &str); 2] = [(4, 5, "A. Add"), (9, 5, "Choice:")];
 
 /// The place as the first one of a form that just opened.
 fn first(lines: &[(usize, usize, &str)], place: At) -> Result<(), No> {
@@ -289,11 +276,7 @@ fn first(lines: &[(usize, usize, &str)], place: At) -> Result<(), No> {
 #[test]
 fn a_place_for_a_choice_takes_no_text_whatever_its_width() {
     for n in [1, 2, 3, 4, 20] {
-        assert!(
-            matches!(first(&[CHOICE[0], CHOICE[1], (9, 5, "Number:")], (9, 16, n)), Err(No::Allow { .. })),
-            "a dangerous line, {n} cells"
-        );
-        assert!(unknown(first(&[CHOICE[0], CHOICE[2]], (9, 16, n))), "the name of the place, {n} cells");
+        assert!(unknown(first(&[CHOICE[0], CHOICE[1]], (9, 16, n))), "the name of the place, {n} cells");
         assert!(unknown(first(&[(9, 5, "Your choice")], (9, 18, n))), "the words, {n} cells");
     }
     // Numbers in front of the names of boxes are no menu.
@@ -323,11 +306,11 @@ fn a_yes_or_no_of_the_form_is_a_box() {
         let f = screen(&[(9, 5, words), (11, 5, "Town")]);
         let f = at(if after { at(f, (11, 30, 9)) } else { f }, (9, 30, 1));
         let around = Around { before: Some(f.clone()), ..Around::default() };
-        may(&f, &table(), &Press::Typed('N'), &around, &seen(&[screen(&[])], from_ref(&f), 0, false), Some(&text((9, 30, 1))))
+        gate(&f, &table(), &Press::Typed('N'), &around, &seen(&[screen(&[])], from_ref(&f), 0, false), Some(&text((9, 30, 1))))
     };
     assert_eq!(ask("Active (Y/N)", true), Ok(()));
     assert!(ask("Active (Y/N)", false).is_err(), "nothing comes after it, so it can be the last question");
-    for words in ["Active? (Y/N)", "Save (Y/N)", "Delete (Y/N)"] {
+    for words in ["Active? (Y/N)", "Save (Y/N)"] {
         assert!(ask(words, true).is_err(), "{words}");
     }
 }
@@ -394,7 +377,7 @@ fn a_short_key_that_was_emptied_is_a_box() {
 /// The gate for one letter into a place of a form that opened like this.
 fn letter(f: &Frame, place: At, ch: char) -> Result<(), No> {
     let around = Around { before: Some(f.clone()), ..Around::default() };
-    may(f, &table(), &Press::Typed(ch), &around, &seen(&[], from_ref(f), 0, false), Some(&text(place)))
+    gate(f, &table(), &Press::Typed(ch), &around, &seen(&[], from_ref(f), 0, false), Some(&text(place)))
 }
 
 fn light(mut f: Frame, places: &[At]) -> Frame {
@@ -405,60 +388,11 @@ fn light(mut f: Frame, places: &[At]) -> Frame {
 }
 
 #[test]
-fn colour_alone_makes_no_menu_a_form() {
-    const MENU: [(usize, usize, &str); 4] = [(4, 5, "A. Add a boat"), (5, 5, "D. Delete all"), (6, 5, "Q. Quit"), (9, 5, "Number:")];
-    let plain = at(screen(&MENU), (9, 16, 4));
-    let rows = |c: usize, n: usize| [4, 5, 6].map(|r| (r, c, n));
-    let panel: Vec<At> = (2..12).filter(|r| *r != 9).map(|r| (r, 25, 12)).collect();
-    // The keys, the whole lines, one line, a blank bar behind the words that goes on where no words are, and a far bar behind other words.
-    for lit in [&[][..], &rows(5, 1), &rows(5, 13), &[(5, 5, 13)], &panel, &[(4, 60, 4), (5, 60, 4)]] {
-        let mut f = light(plain.clone(), lit);
-        if lit.len() == 2 {
-            f.cells[4 * 80 + 40..4 * 80 + 44].copy_from_slice(b"Fast");
-            f.cells[5 * 80 + 40..5 * 80 + 44].copy_from_slice(b"Slow");
-        }
-        assert!(letter(&f, (9, 16, 4), 'x').is_err(), "{lit:?}");
-    }
-}
-
-#[test]
 fn a_question_of_the_form_gets_no_enter_either() {
     let f = at(at(screen(&[(9, 5, "Active? (Y/N)"), (11, 5, "Town")]), (11, 30, 9)), (9, 30, 1));
     let around = Around { before: Some(f.clone()), ..Around::default() };
-    let got = may(&f, &table(), &Press::Key("Enter".into()), &around, &seen(&[], from_ref(&f), 0, false), Some(&text((9, 30, 1))));
+    let got = gate(&f, &table(), &Press::Key("Enter".into()), &around, &seen(&[], from_ref(&f), 0, false), Some(&text((9, 30, 1))));
     assert!(got.is_err());
-}
-
-#[test]
-fn a_question_stops_the_later_letters_too() {
-    let words = [(9, 5, "Name"), (20, 5, "Delete all? (Y/N)")];
-    let before = at(screen(&words), (9, 16, 8));
-    let mut now = cursor(at(screen(&words), (9, 16, 8)), 9, 17);
-    now.cells[9 * 80 + 16] = b'S';
-    let t = Text { typed: Some((before.clone(), "S".into())), ..text((9, 16, 8)) };
-    assert!(matches!(typed(&now, &seen(&[], from_ref(&before), 0, false), &t), Err(No::Allow { .. })));
-}
-
-/// A letter of a text needs the same yes as a key. One yes for this box on this screen counts for the whole text in it.
-#[test]
-fn a_text_beside_a_dangerous_word_needs_one_yes() {
-    let place = (9, 16, 4);
-    let show = |shown: &str| at(screen(&[(24, 2, "F4-edit  DEL-delete"), (9, 5, "Number"), (9, 16, shown)]), place);
-    let (empty, one) = (show(""), cursor(show("7"), 9, 17));
-    let Err(No::Allow { word, screen, .. }) = letter(&empty, place, '7') else { panic!("the word stands there") };
-    assert_eq!(&*word, "del");
-    let yes = finder::learn::cover::FormYes { form: screen, kind: "text".into(), except: vec![] };
-    let around = Around { forms: vec![yes], ..Around::default() };
-    let form = seen(&[], from_ref(&empty), 0, false);
-    let go = |now: &Frame, t: Text| may(now, &table(), &Press::Typed('8'), &around, &form, Some(&t));
-    assert_eq!(go(&empty, text(place)), Ok(()));
-    let after = || Text { typed: Some((empty.clone(), "7".into())), ..text(place) };
-    assert_eq!(go(&one, after()), Ok(()));
-    let mut other = one.clone();
-    other.cells[24 * 80 + 4] = b'5';
-    assert!(go(&other, after()).is_err(), "another screen");
-    let got = may(&empty, &table(), &Press::Key("Enter".into()), &around, &form, None);
-    assert!(matches!(got, Err(No::Allow { .. })), "Enter needs its own yes");
 }
 
 #[test]
@@ -493,7 +427,7 @@ fn a_password_can_have_a_drawn_cursor_behind_its_stars() {
     let show = |shown: &str, col: usize| cursor(screen(&[(9, 5, "Password:"), (9, 15, shown)]), 9, col);
     let go = |shown: &str, typed: &str| {
         let t = Text { typed: Some((show("\u{2588}", 15), typed.into())), given: true, ..text((9, 15, 20)) };
-        may(&show(shown, 15 + typed.len()), &table(), &Press::Typed('X'), &Around::default(), &seen(&[], &[], 0, false), Some(&t))
+        gate(&show(shown, 15 + typed.len()), &table(), &Press::Typed('X'), &Around::default(), &seen(&[], &[], 0, false), Some(&t))
     };
     assert_eq!(go("*\u{2588}", "M"), Ok(()));
     assert_eq!(go("**\u{2588}", "MA"), Ok(()));
@@ -501,15 +435,35 @@ fn a_password_can_have_a_drawn_cursor_behind_its_stars() {
     assert!(go("*x\u{2588}", "MA").is_err(), "that is no star");
 }
 
-/// A box that is filled with a sign keeps its name while a text goes in, so a person is asked once and not for each letter.
+/// Our own letters need no yes, whatever else the screen says. A word of ours that the program would read as an order is still only a text:
+/// it goes in only while the cursor stands strictly inside the proven place.
 #[test]
-fn one_yes_holds_for_every_letter_of_a_text() {
+fn letters_go_in_only_strictly_inside_the_box() {
     let place = (9, 16, 4);
-    let show = |shown: &str| at(screen(&[(24, 2, "DEL-delete"), (9, 5, "Number"), (9, 16, shown)]), place);
-    let (empty, one) = (show("____"), cursor(show("7___"), 9, 17));
-    let name = |f: &Frame, going| finder::learn::danger::screen(f, &table(), &Around::default(), going).0;
-    assert_eq!(name(&empty, None), name(&one, Some((place, Some(&empty)))));
-    let mut more = one.clone();
-    more.cells[9 * 80 + 30] = b'!';
-    assert_ne!(name(&empty, None), name(&more, Some((place, Some(&empty)))));
+    let show = |shown: &str| at(screen(&[(24, 2, "F4-edit  DEL-delete"), (9, 5, "Number"), (9, 16, shown)]), place);
+    assert_eq!(letter(&show(""), place, '7'), Ok(()));
+    for (row, col) in [(9, 15), (9, 20), (8, 16), (10, 16)] {
+        assert!(letter(&cursor(show(""), row, col), place, '7').is_err(), "{row} {col}");
+    }
+    let full = Text { typed: Some((show(""), "1234".into())), ..text(place) };
+    let form = seen(&[], from_ref(&show("")), 0, false);
+    assert!(typed(&cursor(show("1234"), 9, 20), &form, &full).is_err(), "behind the last cell the next letter can be a command");
+    assert_eq!(typed(&cursor(show("123"), 9, 19), &form, &Text { typed: Some((show(""), "123".into())), ..text(place) }), Ok(()));
+}
+
+/// Enter and every other key in a box needs a yes, and a key that a person gave for the way has one.
+#[test]
+fn a_key_needs_a_yes_or_was_given() {
+    let (f, form) = (form(), seen(&[menu(0)], &[form()], 0, false));
+    let press = |name: &str, given| may(&f, &table(), &Press::Key(name.into()), &Around::default(), &form, Some(&text(NAME)), given);
+    for name in ["Enter", "Backspace", "Delete", "F2", "Esc"] {
+        let Err(No::Allow(open)) = press(name, false) else { panic!("{name} went in") };
+        assert_eq!(press(name, true), Ok(()), "{name}");
+        let yes = vec![Yes { screen: open.screen, key: name.into(), clocks: vec![] }];
+        let around = Around { yes, ..Around::default() };
+        assert_eq!(gate(&f, &table(), &Press::Key(name.into()), &around, &form, Some(&text(NAME))), Ok(()));
+        let second = cursor(f.clone(), 12, 52);
+        assert_eq!(gate(&second, &table(), &Press::Key(name.into()), &around, &form, Some(&text(COLOUR))), Ok(()), "the next box");
+    }
+    assert_eq!(press("Tab", false), Ok(()));
 }

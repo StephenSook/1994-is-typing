@@ -35,6 +35,14 @@ def keys(text):
     return steps
 
 
+def save_keys(text):
+    """They stand in the map, and a map goes out. So a longer text, which can be a password, is none of them."""
+    steps = keys(text)
+    if any(s.startswith("=") and len(s) > 2 for s in steps):
+        raise BadAnswer("a key that saves is the name of a key or one letter")
+    return steps
+
+
 def table(text):
     n = re.fullmatch(r"(?:cp)?(\d{3,4})", text.strip().lower())
     if not n:
@@ -50,10 +58,10 @@ def one_by_one(text):
 QUESTIONS = {
     "program": ("a question of the program", "{words}", one_word, "it is given to the program when it asks exactly this"),
     "way": ("a question on the way to the form", "{words}", one_word, "it is given to the program when it asks exactly this, and it stands in the map"),
-    "save": ("the save key", "Which key saves the record?", keys, "these keys are tried first after the last box"),
+    "save": ("the save key", "Which key saves the record?", save_keys, "these keys are tried first after the last box"),
     "column": ("the box {box}", "Where does the program keep {box}?", one_word, f"this column is taken for the box, and the tests decide. The word {NOWHERE} leaves the box alone"),
     "letters": ("the letter table", "Which letters does the shop use?", table, "this table is used from the start"),
-    "allow": ("keys on screens where a dangerous word stands", "Which of these keys may the learner press?", one_by_one, "python3 -B learn/allow.py <folder of the result> shows each screen and asks"),
+    "allow": ("keys that need a yes", "Which of these keys may the learner press?", one_by_one, "python3 -B learn/allow.py <folder of the result> shows each screen and asks"),
     "show": ("the way to a record", "Which keys show a saved record?", keys, "the same as --show"),
 }
 

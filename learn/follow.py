@@ -1,11 +1,10 @@
 """Types one record with a map and nothing else. It decides nothing: when the screen is not what the map says, it stops and says so.
 
-The same meaning of a map as `programs/_tools/run_map.py`. Every key still goes through the gate for dangerous keys.
+The same meaning of a map as `programs/_tools/run_map.py`. Every key still goes through the one gate.
 """
 import re, time
 
-import ask
-from one import BOX, Asked, Copy, Danger, Gone, Stuck
+from one import BOX, Asked, Copy, Danger, Gone, Stuck, moved
 
 
 class Stop(Exception):
@@ -20,7 +19,6 @@ class Typist(Copy):
     def __init__(self, setup, out, map):
         super().__init__(setup, out)
         self.map, self.answered, self.asked_on, self.sent, self.at_box = map, [], [], {}, None
-        self.signs = set()  # boxes with signs of the program itself while a value goes in
         self.before = []  # the screen in front of each key of the map: (which keys, the how manieth, the screen)
 
     def lines(self):
@@ -33,14 +31,13 @@ class Typist(Copy):
                 raise Stop(f"waited for {words!r}")
             self.still(0.12)
 
-    def do(self, press):
+    def do(self, press, given=False, also=()):
         if "key" in press:
-            if self.moved_on:
-                return self.go([press["key"]])
-            return self.press(press["key"], quiet=0.12)
+            skip, self.moved_on = self.moved_on and press["key"] == "Enter", False  # the value filled its box, and the program went on by itself
+            return None if skip else self.press(press["key"], quiet=0.12, given=given, also=also)
         text = press["text"]
         if len(text) == 1:  # a placeholder is longer, and `go` puts the real text in
-            return self.command(text, quiet=0.12)
+            return self.command(text, quiet=0.12, given=given)
         self.go([f"={text}"])
 
     def ask_nothing(self):
@@ -49,15 +46,24 @@ class Typist(Copy):
         ends = [e.get("waitFor") for e in self.map["endKeys"]]
         for q in self.map["afterSaveAnswers"]:
             if q["whenShown"] not in ends and any(q["whenShown"] in line for line in lines):
-                if self.answered[-3:] == [q["whenShown"]] * 3:
+                if sum(words == q["whenShown"] and f["print"] == self.f["print"] for words, f in self.asked_on) >= 3 or len(self.asked_on) >= 40:
                     raise Stop(f"the question {q['whenShown']!r} does not go away")
                 self.asked_on.append((q["whenShown"], self.f))
+                asks = self.look()["asks"]
+                given = asks and asks["judged"] == "unknown" and self.told(asks)  # a person answered exactly this question
                 for press in q["press"]:
-                    self.do(press)
+                    self.do(press, given == (press.get("text") or press["key"]))
                 self.answered.append(q["whenShown"])
                 self.still(0.2)
                 return True
         return False
+
+    def given(self, name, n, press):
+        """Did a person give this key? The keys to the form, but for the one that the learner found on the screen, and the keys of an answer."""
+        if name == "openRow":
+            return n < self.s.given_row
+        own = name == "pathKeys" and self.s.added and n == len(self.map["pathKeys"]) - 1
+        return name in ("startKeys", "pathKeys") and not own or press in self.s.given_end
 
     def play(self, name, between=None):
         for n, step in enumerate(self.map["openRow"]["keys"] if name == "openRow" else self.map[name]):
@@ -66,9 +72,9 @@ class Typist(Copy):
                 between()
             if "waitFor" in step:
                 self.shows(step["waitFor"])
-            self.still(self.s.quiet if step in self.map["startKeys"] or step in self.map["pathKeys"] else 0.12)
+            self.still(0.12 if name == "endKeys" else self.s.quiet)
             self.before.append((name, n, self.f))
-            self.do(step["press"])
+            self.do(step["press"], self.given(name, n, step["press"]), self.s.tries if name == "endKeys" else ())
 
     def cursor_box(self):
         """The box of the map under the cursor. A place that is left alone counts only when it is a box on this screen too: the map also
@@ -96,7 +102,7 @@ class Typist(Copy):
         if check:
             t, line = self.map["expectTitle"], None
             for _ in range(50):
-                line = self.lines()[self.map["expectTitle"]["row"]]
+                line = "".join(self.lines()[t["row"] : t["row"] + 1])  # a screen with fewer rows has no such line
                 if self.cursor_box() is not None and line[t["col"] :].startswith(t["text"]):
                     break
                 self.still(0.12)
@@ -107,16 +113,19 @@ class Typist(Copy):
 
     def fill(self, values, loose=False):
         """Each value into its own box, in the order of the map. `loose` lets a box show something else: only for the learner's own tests."""
-        todo = list(self.map["boxes"])
+        todo, asked = list(self.map["boxes"]), False
         for _ in range(3 * len(todo) + 9):
             if not todo:
                 return
             if self.ask_nothing():
+                asked = True
                 continue
             b = self.cursor_box()
             if b is None:
                 self.still(0.12)
                 continue
+            if len(self.had) == 1 and len(self.opened) == 1 and (asked or moved(self.f, self.opened[0], self.idle)[0] > 200):
+                self.form, self.opened = self.f, [*self.opened, self.f]  # the rest of the form came after its first box, as in the walk
             if "pass" in b:
                 self.begin(b["pass"])
                 self.press("Enter", quiet=0.12, at=b["pass"])
@@ -151,8 +160,6 @@ class Typist(Copy):
         self.still(0.12)
         if self.in_box(b["at"]):  # a full box moves on by itself
             before = read(self.f)
-            if any(0 < x < 32 or 0xB0 <= x < 0xE0 for x in self.raw(b["at"]).strip(b"\0 ")):
-                self.signs.add(b["key"])  # like the bar of the cash register in the free part of its box: only the learner reads it as blank
             if not loose and before != value:
                 raise Stop(f"the box {b['key']} does not show what was typed")
             self.press("Enter", quiet=0.12, at=b["at"])
@@ -186,24 +193,27 @@ class Typist(Copy):
         self.still(0.5)
 
     def stays(self, values):
-        """What still stands there after the save. None: the form went away, and nothing new asks for anything. Else the words of the new
-        window, or nothing when it is the form itself or when it has no words that we may repeat."""
+        """What still stands there after the save. None: the form went away, and nothing new asks for anything. Nothing: it is the form
+        itself. Else what comes after it, in words that we may repeat."""
         title = self.map.get("expectTitle")
         if not title:
             return None
-        form = self.lines()[title["row"]][title["col"] :].startswith(title["text"])
+        form = "".join(self.lines()[title["row"] : title["row"] + 1])[title["col"] :].startswith(title["text"])
         read = lambda b: self.brain("read_box", frame=self.f, table=self.s.table, rule=b)["shown"]
         typed = all(read(b) == values.get(b["key"], "") for b in self.map["boxes"])
         here = self.look()["here"]
         known = [b["at"] for b in self.map["boxes"]] + self.map["maskedCells"]
         asks = self.where(self.f, self.form, [])[0] in ("question", "answers")
-        if not form and not typed and not asks and (not here or here in known):
-            return None
-        if not here or here in known:
+        if here in known or typed and not asks:
             return ""
-        over = self.brain("title", frame=self.f, table=self.s.table, first=here, covered=[])["title"]
+        if asks:
+            return "a question"
+        if not here and (not form or moved(self.f, self.opened[-1], self.idle)[0] < 20):
+            return "" if form else None
+        over = self.brain("title", frame=self.f, table=self.s.table, first=here or [*self.f["cursor"], 1], covered=[])["title"]
         words = [" ".join(over["text"].split())] if over else []
-        return next((w for w, old, c in zip(words, self.brain("old", folder=self.s.home, table=self.s.table, texts=words)["old"], self.s.private.clean(words)) if not old and w == c and not self.has_typed(w)), "")
+        old = self.brain("old", folder=self.s.home, table=self.s.table, texts=words)["old"]
+        return next((f"the window {w!r}" for w, o, c in zip(words, old, self.s.private.clean(words)) if not o and w == c and not self.has_typed(w)), "another window")
 
 
 def type_record(setup, map, values, out, check=False, loose=False):
@@ -220,14 +230,12 @@ def type_record(setup, map, values, out, check=False, loose=False):
             except (Stop, Stuck, Danger) as e:
                 c.note("stopped", why=str(e))
                 stop, open = str(e), e.open if isinstance(e, Asked) else None
-                if isinstance(e, Danger) and e.asked:
-                    open = ask.question("program", [], ["how to go on after this question"], words=e.asked)
             kept = c.keep()
             shown = {at: raw.decode(setup.table, "replace") for at, raw in c.shown.items()}
-            return dict(shown=shown, signs=sorted(c.signs), asked_on=c.asked_on, stays=stays, after=out / "after", stop=stop, open=open, extra=c.extra, changes=kept["changes"], keys=kept["keys"], answered=c.answered,
+            return dict(shown=shown, asked_on=c.asked_on, stays=stays, after=out / "after", stop=stop, open=open, extra=c.extra, changes=kept["changes"], keys=kept["keys"], answered=c.answered,
                         sent=c.sent, before=c.before, at_box=c.at_box if stop else None, run=dict(steps=c.run, last=c.f))
     except (Gone, RuntimeError) as e:
-        return dict(shown={}, signs=[], asked_on=[], stays=None, after=None, stop=f"the emulator: {e}", open=None, extra=[], changes=[], keys=0, answered=[], sent={}, before=[], at_box=None, run=None)
+        return dict(shown={}, asked_on=[], stays=None, after=None, stop=f"the emulator: {e}", open=None, extra=[], changes=[], keys=0, answered=[], sent={}, before=[], at_box=None, run=None)
 
 
 def asks_for(steps):
@@ -246,7 +254,7 @@ def open_again(setup, map, values, out, form):
     named = asks_for(map["openRow"]["keys"])
     try:
         with Typist(setup, out, map) as c:
-            c.values = {k: values.get(k, "") for k in named}
+            c.values, c.saves = {k: values.get(k, "") for k in named}, False
 
             def type_key():
                 here = c.cursor_box()
