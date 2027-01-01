@@ -85,6 +85,22 @@ pub(crate) fn read_right(plan: &Plan, memory: &Memory, screen: &Screen, now: Pha
     Page::new(plan, memory, screen, typed).check(None).is_ok().then_some(typed)
 }
 
+/// A phase is stored between two looks, and the map can change in that time. Every index below relies on this.
+fn fits(plan: &Plan, now: Phase) -> bool {
+    let (map, at) = (&plan.map, At::read(now.at));
+    let last = match now.step {
+        Step::Done => return true,
+        Step::Start => map.start_keys.len(),
+        Step::Path => map.path_keys.len(),
+        Step::Fill => 2 * plan.asked.len(),
+        Step::Save => map.end_keys.len(),
+        Step::Leave => map.leave_keys.len(),
+        Step::Reopen => map.start_keys.len() + map.open_row.keys.len() + 1,
+        Step::Form | Step::Review | Step::Answer | Step::File | Step::Compare => 0,
+    };
+    at.place <= last && at.again <= AGAIN && at.key <= map.after_save_answers.iter().map(|a| a.press.len()).sum()
+}
+
 /// A text was typed last, and its box shows exactly that. Then the program took it, also when the screen did not change
 /// because the same value stood there before.
 pub(crate) fn shows_the_text(plan: &Plan, memory: &Memory, screen: &Screen, now: Phase) -> bool {
@@ -98,6 +114,9 @@ pub(crate) fn shows_the_text(plan: &Plan, memory: &Memory, screen: &Screen, now:
 }
 
 pub(crate) fn decide(plan: &Plan, memory: &Memory, screen: &Screen, from: Phase) -> (Action, Phase) {
+    if !fits(plan, from) {
+        return (unsure("the stored step does not fit this map"), DONE);
+    }
     let page = Page::new(plan, memory, screen, typed_boxes(plan, from).unwrap_or(0));
     let mut now = from;
     // Every `Go` goes forward, so this ends.
@@ -341,7 +360,7 @@ fn save(page: &Page, place: usize) -> Next {
     let keys = &page.plan.map.end_keys;
     let all = page.plan.asked.len();
     // A key without words of its own belongs to the question that is already open.
-    let Some(asks) = keys[..=place].iter().rev().find(|s| s.wait_for.is_some()) else {
+    let Some(asks) = keys.iter().take(place + 1).rev().find(|s| s.wait_for.is_some()) else {
         return Later(unsure("the map has no save question"));
     };
     let in_the_last_box = page.cursor_in(all - 1);

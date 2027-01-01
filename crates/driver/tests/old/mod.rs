@@ -148,6 +148,12 @@ impl Page {
         self
     }
 
+    /// The same page on a screen with 50 lines. The lower half is empty.
+    pub fn tall(&self) -> Screen {
+        let (cells, colours) = ([&self.cells[..], &[32; 2000]].concat(), [&self.colours[..], &[7; 2000]].concat());
+        Screen::from_parts(&cells, &colours, Rows::R50, self.cursor, &Table::by_name(self.table).unwrap()).unwrap()
+    }
+
     pub fn screen(&self) -> Screen {
         Screen::from_parts(&self.cells, &self.colours, Rows::R25, self.cursor, &Table::by_name(self.table).unwrap()).unwrap()
     }
@@ -186,8 +192,13 @@ impl Watch {
 
     /// Shows one page until the driver says something else than Wait. A minute of silence is an error.
     pub fn until(&mut self, page: &Page) -> Action {
+        self.show(&page.screen())
+    }
+
+    pub fn show(&mut self, screen: &Screen) -> Action {
         for _ in 0..60_000 / LOOK {
-            match self.see(page) {
+            self.now += LOOK;
+            match self.driver.see(screen, self.now) {
                 Action::Wait => {}
                 other => return other,
             }

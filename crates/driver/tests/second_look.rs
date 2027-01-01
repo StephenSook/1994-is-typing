@@ -383,3 +383,87 @@ fn a_window_about_the_printer_is_answered_no() {
     let end = w.until(&window(&full, (9, 18), 44, "- Notice", &["Receipt is not found", "Print a new one ?", "", ""]));
     assert!(matches!(&end, Action::NeedsPerson(why) if why.contains("printer")), "{end:?}");
 }
+
+/// Recorded pages, with 25 empty lines DRAWN below the form, and then the same page without them.
+#[test]
+fn a_screen_with_fewer_lines_is_unsure() {
+    let mut long = map("sccv");
+    let tall = |page: &Page| page.tall();
+    let holes: Vec<_> = long.boxes.iter().map(|b| b.at).chain(long.masked_cells.iter().copied()).collect();
+    long.screen_print = text::raw_hex(&tall(&recorded(699)).print(&holes));
+    let mut w = Watch::sccv_with(long, &vals(SCCV));
+    assert_eq!(w.show(&tall(&recorded(699))), Action::Key(text("23")));
+    unsure(&w.until(&recorded(1605)), "does not know");
+}
+
+/// A stored step can be from another map or from a broken file. Every one ends, and none breaks the program.
+#[test]
+fn a_stored_step_that_does_not_fit_is_unsure() {
+    use contract::{Phase, Step};
+    use driver::step;
+    let steps = [
+        Step::Start,
+        Step::Path,
+        Step::Form,
+        Step::Fill,
+        Step::Review,
+        Step::Save,
+        Step::Answer,
+        Step::Leave,
+        Step::File,
+        Step::Reopen,
+        Step::Compare,
+        Step::Done,
+    ];
+    for program in ["sccv", "alankar", "camera3", "dhpos", "fluxo"] {
+        let map = map(program);
+        let mut values = sample(program);
+        if program == "sccv" {
+            values.extend(vals(&[("code", "23")]));
+        }
+        let job = job(&map, &values);
+        let form = drawn_empty(program);
+        let screens = [form.screen(), form.tall(), form.at(255, 255).screen(), recorded(12423).screen()];
+        for now in steps {
+            for at in [0, 1, 2, 7, 64, 999, 1_000, 5_001, 999_999, 5_000_000, 6_000_000, u32::MAX] {
+                for tries in [0, 99, 100, u32::MAX] {
+                    for screen in &screens {
+                        let (action, _) = step(&map, &job, screen, Phase { step: now, at, tries });
+                        if at > 6_000_000 && now != Step::Done {
+                            unsure(&action, "stored step");
+                        }
+                    }
+                }
+            }
+        }
+        let far = Phase { step: Step::Save, at: map.end_keys.len() as u32 + 1, tries: 0 };
+        unsure(&step(&map, &job, &screens[0], far).0, "stored step");
+    }
+}
+
+/// Real forms with DRAWN noise: words, frames and single bytes at places that change with every round. No page breaks the
+/// driver, and no page with a wrong name gets the save key.
+#[test]
+fn noise_on_the_form_breaks_nothing() {
+    let mut seed = 7u32;
+    let mut next = |below: usize| {
+        seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+        (seed >> 8) as usize % below
+    };
+    let words = ["[Save]", "is not found", "F6 Delete", "<E>", "┌──┐", "│", "INS-insert", "Post (Y/N)?", "E", "   ", "[", "3.)"];
+    for program in ["alankar", "fluxo", "dhpos"] {
+        for _ in 0..60 {
+            let (mut w, full) = drawn_form(program, &sample(program));
+            let (row, col, _) =
+                map(program).boxes.iter().find(|b| ["name", "account", "description"].contains(&b.key.as_str())).unwrap().at;
+            let mut page = full.put(row.into(), col.into(), "X");
+            for _ in 0..1 + next(8) {
+                let word = words[next(words.len())];
+                page = page.put(next(25), next(80 - word.chars().count()), word).paint(next(25), next(40), 40, next(256) as u8);
+            }
+            page = page.put(row.into(), col.into(), "X").at(next(25) as u8, next(80) as u8);
+            let action = w.until(&page);
+            assert!(!matches!(action, Action::Key(_)), "{program}: {action:?}");
+        }
+    }
+}

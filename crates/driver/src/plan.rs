@@ -127,7 +127,10 @@ fn check_boxes(map: &FormMap) -> Result<(), Action> {
 /// Every key of the map must have words to wait for where it begins, and none may be dangerous.
 fn check_keys(map: &FormMap) -> Result<(), Action> {
     let chains = [&map.start_keys, &map.path_keys, &map.end_keys, &map.leave_keys, &map.open_row.keys];
-    if map.path_keys.is_empty() || chains.iter().any(|c| c.len() > 64) || map.after_save_answers.len() > 64 {
+    if map.path_keys.is_empty()
+        || chains.iter().any(|c| c.len() > 64)
+        || map.after_save_answers.iter().map(|a| a.press.len()).sum::<usize>() > 64
+    {
         return person("the map has no way to the form, or too many keys");
     }
     if chains.iter().any(|c| c.first().is_some_and(|s| s.wait_for.as_ref().is_none_or(|w| w.trim().is_empty()))) {
