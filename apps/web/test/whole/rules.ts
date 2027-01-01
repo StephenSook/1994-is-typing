@@ -1,6 +1,6 @@
 // What must be true after every step of the random test, whatever happened before.
 import type { ReceiptView } from '@1994/contract';
-import { jobOf, phasesOf, practising, savedBy } from '../../src/app/now';
+import { jobOf, phasesOf, practising, savedBy, versionOf } from '../../src/app/now';
 import { sccv } from '../../src/app/programs/sccv';
 import { statusOf } from '../../src/app/usePhone';
 import { receiptIds } from '../../src/desk/roomFacts';
@@ -31,7 +31,7 @@ export interface Meant {
 /** An entry in such a state is not in the book, and never will be. */
 export const GONE = new Set(['refused', 'undone', 'dropped', 'conflict']);
 
-export function broken({ worker, denied, shops, live, out, wrongs, written, waits, receipted, proven, world }: Browser, wishes: ReadonlyMap<string, Wish>, meant: Meant, words: Said): string[] {
+export function broken({ worker, denied, shops, live, out, wrongs, written, waits, receipted, proven, unclear, world }: Browser, wishes: ReadonlyMap<string, Wish>, meant: Meant, words: Said): string[] {
   const all = [...wrongs];
   const say = (rule: string, what: string) => all.push(`${rule}: ${what}`);
   const shopOf = (id: string) => [...shops.values()].find((s) => s.jobs.has(id));
@@ -49,7 +49,7 @@ export function broken({ worker, denied, shops, live, out, wrongs, written, wait
     // K. The page shows nothing that this person was not told since their right to see it began, and nothing at all of a shop that they left.
     const shown = [...now.page?.jobs.values() ?? []].flatMap(({ id, receipt }) => (receipt ? [[id, saysOf(receipt)] as const] : []));
     if (practising(now) || now.link === 'ended') { if (shown.length || now.page?.screen || now.page?.bytes || now.typed) say('K', `something of the shop is still there: ${shown.map(([id]) => id).join(', ')}`); } else if (tab.blind !== undefined) {
-      for (const [id, receipt] of shown) if (!tab.told.has(receipt)) say('K', `a receipt that this person may not see now: ${id}`);
+      for (const [id, receipt] of shown) if ((tab.told.get(receipt) ?? 0) < now.page!.rights) say('K', `a receipt that this person may not see now: ${id}`);
       if (tab.blind && !now.sees && (now.page?.screen || now.page?.bytes || now.typed)) say('K', 'the old screen is still there');
     }
     // The practice copy has its own book, and its own tests.
@@ -61,10 +61,12 @@ export function broken({ worker, denied, shops, live, out, wrongs, written, wait
     for (const id of now.page?.jobs.keys() ?? []) if (!shops.get(now.shopId ?? '')?.jobs.has(id)) say('E', `an entry of another shop is on the page: ${id}`);
     for (const { id, kind, proven: mark } of now.mine) {
       const { key, marked } = statusOf(now, id, words, sccv);
+      // N. Two things were said under one version, and nothing newer came. So nobody can tell, whatever this person may see now.
+      if (key === 'saved' && now.link !== 'ended' && versionOf(now, id) <= (tab.torn.get(id) ?? 0)) say('N', `saved, and the machine said two things under this version: ${id}`);
       // L. A mark comes only after a proof, and a proven entry does not become "could not tell" because its receipt had to go.
       if (mark !== undefined && !(receipted.has(id) && shopOf(id)?.held(id))) say('L', `a mark without a proof before it: ${id}`);
       if (marked && mark === undefined && !(key === 'undone' && now.mine.some((m) => m.of === id && m.proven !== undefined))) say('L', `saved without a proof and without a mark: ${id}`);
-      if (proven.has(id) && ['unknown', 'unsure', 'dropped'].includes(key) && !live().some((t) => t.doubts.has(id)) && shopOf(id)?.holds(id, Math.max(0, ...live().map((t) => t.heard.get(id) ?? 0)))) say('L', `it was proven, nothing newer came, and the page says ${key}: ${id}`);
+      if (proven.has(id) && ['unknown', 'unsure', 'dropped'].includes(key) && !live().some((t) => t.doubts.has(id)) && !unclear.has(id) && shopOf(id)?.holds(id, Math.max(0, ...live().map((t) => t.heard.get(id) ?? 0)))) say('L', `it was proven, nothing newer came, and the page says ${key}: ${id}`);
       if (marked) { /* The shop can hide a box before the page hears of it from the door. */ if (now.link !== 'ended' && now.sees && !world.blind) say('L', `the details are there and the page says that they are gone: ${id}`); continue; }
       const proof = savedBy(now, jobOf(now, id));
       // An undo that is saved in the book is called undone.

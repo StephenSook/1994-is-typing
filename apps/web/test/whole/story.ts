@@ -189,7 +189,7 @@ export async function story(seed: number, words: Said, other: Said, steps = 32) 
   const yes = new Map<string, Parameters<Tab['phone']['undo']>[0]>();
   /** The shop of the record in the form. */
   const opened = new WeakMap<Tab, string>();
-  const found = new WeakMap<Tab, { shopId: string; rows: Parameters<Tab['phone']['open']>[0][] }>();
+  const found = new WeakMap<Tab, { shopId: string; at?: number; rows: Parameters<Tab['phone']['open']>[0][] }>();
   async function find(tab: Tab) {
     const had = found.get(tab);
     if (had?.rows.length && !tab.phone.entry && !Object.values(tab.phone.draft.values).some(Boolean)) {
@@ -197,7 +197,7 @@ export async function story(seed: number, words: Said, other: Said, steps = 32) 
       if (had.shopId === tab.now.get().shopId) opened.set(tab, had.shopId);
       const row = by.of(had.rows);
       if (had.shopId === tab.now.get().shopId) person.set(tab, row.values.name!);
-      await does(() => tab.phone.open(row, had.shopId));
+      await does(() => tab.phone.open(row, had.shopId, had.at));
       if (tab.phone.draft.row && opened.get(tab) !== had.shopId) throw Error('E: a record of another shop was opened');
       return undefined;
     }
@@ -369,7 +369,14 @@ export async function story(seed: number, words: Said, other: Said, steps = 32) 
       case 'others': shop?.elsewhere(); return undefined;
       case 'remade': return remade(tab);
       // Somebody changes what this person may see. The machine ends the line, and the page comes back with the other right.
-      case 'rights': world.blind = !world.blind; for (const each of tabs) await does(() => b.drop(each)); await does(() => { time(4000); }); await quiet(); if (!tab.dead) await does(() => b.hear(tab)); return undefined;
+      case 'rights': {
+        const now = by.luck(50);
+        await does(() => b.rights(now));
+        if (!now) return undefined;
+        await does(() => { time(4000); }); await quiet();
+        if (!tab.dead) await does(() => b.hear(tab));
+        return undefined;
+      }
       case 'speak': return does(() => speak(tab));
       case 'practice': return does(() => tab.practice(by.luck(75)));
       case 'fullStart': world.full = world.wasFull = true; b.die(tab); return open();
@@ -534,14 +541,13 @@ export async function story(seed: number, words: Said, other: Said, steps = 32) 
       const job = shop.jobs.get(id);
       if (!job) { if (!refused) throw Error(`end: ${id} never came to the shop, and the page says ${key}`); continue; }
       // The shop did not find it once, and no newer picture or answer came since. Or a box that this phone sent is hidden from this person now, so nothing proves it to them.
-      // The same for an answer that the shop gave while it hid boxes, when it changed back before this page heard of it.
-      const hides = tab.blind || tab.now.get().page?.jobs.get(id)?.receipt?.hidden;
-      const doubt = tab.doubts.has(id) || (hides && mine.some((m) => m.id === id && Object.hasOwn(m.send, 'address')));
+      // The same when something came that nobody could read, or two things under one version, and nothing newer since.
+      const doubt = tab.doubts.has(id) || (b.unclear.get(id) ?? 0) >= job.stateVersion || (tab.blind && mine.some((m) => m.id === id && Object.hasOwn(m.send, 'address')));
       const right = job.state === 'saved' ? (shop.holds(id, shop.moment) ? ['saved', ...(doubt ? ['unsure'] : [])] : ['unsure', 'refreshing', 'unknown'])
         // An answer with the receipt of another entry is thrown away whole, also when it says undone.
         : job.state === 'undone' && job.receipt?.jobId !== id ? ['undone', 'refreshing', 'unknown', 'unsure']
           // It was taken back, and the undo itself is not among the jobs that this page was told of. So nothing proves it here.
-          : job.state === 'undone' ? ['undone', 'unsure'] : job.state;
+          : [job.state, ...(job.state === 'undone' || doubt ? ['unsure'] : [])];
       if (![right].flat().includes(key as never)) throw Error(`end: the shop says ${job.state}, and the page says ${key}: ${id}`);
     }
     if (tab.now.get().waiting) throw Error(`end: ${tab.now.get().waiting} still waiting`);

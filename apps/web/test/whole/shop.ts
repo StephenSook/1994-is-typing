@@ -102,7 +102,7 @@ export class Shop {
     if (!this.wished.has(`${of} ${head}`)) { this.wished.add(`${of} ${head}`); return null; }
     const previewId = this.by.uuid();
     this.previews.set(previewId, { of, head });
-    return { previewId, targetJobId: of, expectedHead: head, gone: [{ file: FILE, rowNumber: 23, key: row.key, before: null, after: { ...row.values }, beforeBytes: null, afterBytes: null }], laterJobs: 0, endsAt: LATER };
+    return { previewId, targetJobId: of, expectedHead: head, gone: [{ file: FILE, rowNumber: 23, key: row.key, before: { ...row.values }, after: null, beforeBytes: null, afterBytes: null }], laterJobs: 0, endsAt: LATER };
   }
   undo(id: string, previewId: string): JobAnswer {
     this.open();
