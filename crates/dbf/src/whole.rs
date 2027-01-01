@@ -4,6 +4,9 @@ use crate::dbf::{bad, memo, memo_of, short};
 use contract::{BookSource, FileError, Table};
 use std::collections::BTreeSet;
 
+const WRONG_COUNT: &str =
+    "cannot say: the head of the memo file counts other blocks than the file has, so nobody knows where its long texts stand";
+
 /// `table` is what the reader made of this file.
 pub fn whole_table(source: &BookSource, table: &Table) -> Result<(), FileError> {
     let file = &table.file;
@@ -60,7 +63,8 @@ fn real_date(raw: &[u8]) -> bool {
 }
 
 /// The head of a memo file names the next free block. The next text goes there, so it is the first
-/// block behind the end of the file. Two rows may share one text, but no text may reach into another one.
+/// block behind the end of the file. This is also what shows that the blocks have the size that we take them for: with blocks of
+/// another size the same file has another number of them. Two rows may share one text, but no text may reach into another one.
 fn memo_file(source: &BookSource, file: &str, texts: &BTreeSet<(usize, usize)>) -> Result<(), FileError> {
     let (name, data, foxpro) = memo_of(source, file)?;
     let head = data.get(..512).ok_or_else(|| short(name, data.len()))?;
@@ -70,7 +74,7 @@ fn memo_file(source: &BookSource, file: &str, texts: &BTreeSet<(usize, usize)>) 
         (512, u32::from_le_bytes([head[0], head[1], head[2], head[3]]))
     };
     if next as usize != data.len().div_ceil(size) {
-        return Err(bad(name, 0, "the next free block of the memo file is not the first one behind its end"));
+        return Err(bad(name, 0, WRONG_COUNT));
     }
     if texts.iter().zip(texts.iter().skip(1)).any(|(a, b)| b.0 < a.1) {
         return Err(bad(name, 0, "two texts of the memo file overlap"));

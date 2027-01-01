@@ -226,6 +226,11 @@ pub fn memo_head(data: &[u8]) -> Option<String> {
     Some(text::raw_hex(&Sha256::digest(data.get(4..512)?)))
 }
 
+/// Whether the reader looks for the texts of this table in this file. `data` is the table itself.
+pub fn holds_texts_of(file: &str, table: &Table, data: &[u8]) -> bool {
+    tables::is_dbf(table) && table.columns.iter().any(|c| c.kind == "M") && book::memo_name(&table.file, data) == file
+}
+
 /// The tables of one book and its files.
 struct Seen<'a> {
     folder: contract::Folder,
@@ -268,9 +273,8 @@ fn one(file: &str, names: &[&String], seen: &[Seen], map: &FormMap) -> BookFile 
     };
     let listed = |kind| map.side_changes.iter().any(|s| s.file == file && s.kind == kind && s.column.is_none());
     let table = |s: &'_ Seen, name: &str| s.folder.tables.iter().chain(&s.others).find(|t| t.file == name).cloned();
-    let stem = |f: &str| f.rsplit_once('.').map_or(f, |(stem, _)| stem).to_owned();
-    let has_memo =
-        |name: &&&String| stem(name) == stem(file) && table(&seen[0], name).is_some_and(|t| t.columns.iter().any(|c| c.kind == "M"));
+    // A memo file that the reader does not open is kept as it is, like every other file that nobody reads.
+    let has_memo = |name: &&&String| table(&seen[0], name).is_some_and(|t| holds_texts_of(file, &t, &seen[0].files[**name]));
     // The same answer from every book, or none.
     let tags = |name: &str, read: bool| {
         let mut all = seen.iter().map(|s| indexes::tags(s.files.get(file)?, &table(s, name)?, read));
@@ -280,7 +284,7 @@ fn one(file: &str, names: &[&String], seen: &[Seen], map: &FormMap) -> BookFile 
     let index = |read: bool| names.iter().find_map(|name| Some(((*name).clone(), tags(name, read)?)));
     if let Some(t) = table(&seen[0], file) {
         (f.role, f.columns) = (Role::Table, tables::columns(&t));
-    } else if let Some(name) = names.iter().find(has_memo).filter(|_| file.ends_with(".DBT") || file.ends_with(".FPT")) {
+    } else if let Some(name) = names.iter().find(has_memo) {
         (f.role, f.of) = (Role::Memo, Some((*name).clone()));
         f.head = memo_head(&seen[0].files[file]);
     } else if book::is_stock_index(&seen[0].folder, file) {

@@ -6,6 +6,7 @@ use sha2::{Digest, Sha256};
 use std::collections::BTreeSet;
 
 const AT_THE_SHOP: &str = "a later job can have changed this file, so only the program at the shop can take the record out";
+const TEXT_IS_GONE: &str = "cannot say: the text of a deleted record changed, so only the program at the shop can take the record out";
 
 /// One place of a table: the bytes in the file, and the texts of its memo fields, which stand in a file of their own.
 #[derive(PartialEq, Eq)]
@@ -71,6 +72,7 @@ pub fn whole_book((before, parent): (&View, &BookSource), (after, child): (&View
         if !new.iter().enumerate().all(stays) {
             return Err(reason("rows", &a.file, "a deleted record changed"));
         }
+        // Every text here can be read, also behind a deleted row. `look` has refused the book otherwise.
         let text = |b, row| book::texts_of(b, &a.file, &a.columns, row);
         for (at, p) in new.iter().enumerate().filter(|(_, p)| !p.lives) {
             let quiet = old.get(at).is_some_and(|was| {
@@ -83,6 +85,58 @@ pub fn whole_book((before, parent): (&View, &BookSource), (after, child): (&View
         }
     }
     Ok(named)
+}
+
+/// A job from the phone leaves the texts behind the deleted rows alone, because the program can bring such a row back. One change is
+/// right: a program may give the block of a deleted row to a new text. Then a living row leads there, its text is looked at like
+/// every other one, and the answer names the deleted row. After an undo no living row leads there any more, and nobody tells us
+/// what stood there before the add. So that undo is refused.
+pub fn deleted_texts(
+    i: &Input,
+    (before, parent): (&View, &BookSource),
+    (after, child): (&View, &BookSource),
+) -> Result<Vec<DeletedPlace>, Reason> {
+    let mut named = Vec::new();
+    let why = match i.job.kind() {
+        JobKind::Undo => TEXT_IS_GONE,
+        _ => "cannot say: the text of a deleted record changed, and the program can bring it back",
+    };
+    for a in before.tables().filter(|t| tables::is_dbf(t) && t.columns.iter().any(|c| c.kind == "M")) {
+        let b = after.table(&a.file).ok_or_else(|| reason("file", &a.file, "missing table"))?;
+        let (old, new) = (places(before, a)?, places(after, b)?);
+        let text = |book, row| book::texts_of(book, &a.file, &a.columns, row);
+        let taken: BTreeSet<_> = new.iter().filter(|p| p.lives).flat_map(|p| blocks(a, p.raw)).collect();
+        for (at, p) in old.iter().enumerate().filter(|(_, p)| !p.lives) {
+            let texts = text(parent, p.raw).into_iter().zip(text(child, p.raw));
+            let mut changed = texts.zip(blocks(a, p.raw)).filter(|((was, now), _)| was != now).peekable();
+            if changed.peek().is_none() {
+                continue;
+            }
+            if !changed.all(|(_, block)| taken.contains(block)) {
+                return Err(reason("rows", &a.file, why));
+            }
+            // A place that holds a new record now stands in the list of rows. An undo can move the rows, and then `at` would be
+            // another one. But it does not come here: a living row leads to the changed text, and an undo changes no such text.
+            if new.get(at).is_some_and(|now| !now.lives) {
+                named.push(DeletedPlace { file: a.file.clone(), row_number: at as u32 + 1 });
+            }
+        }
+    }
+    Ok(named)
+}
+
+/// The numbers of the blocks that the memo columns of one raw row lead to.
+fn blocks<'a>(t: &'a Table, raw: &'a [u8]) -> impl Iterator<Item = &'a [u8]> {
+    let mut at = 1;
+    let cells = t.columns.iter().filter_map(move |c| {
+        let from = at;
+        at += c.len as usize;
+        (c.kind == "M").then(|| raw.get(from..at).unwrap_or_default())
+    });
+    cells.map(|cell| {
+        let digits = cell.trim_ascii();
+        &digits[digits.iter().take_while(|b| **b == b'0').count()..]
+    })
 }
 
 /// A place in a table, counted from one, with a row that is marked as deleted.
