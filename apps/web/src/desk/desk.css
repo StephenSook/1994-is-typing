@@ -4,6 +4,8 @@
 .menu > button[aria-expanded='true'] { background: var(--ink); color: var(--paper); }
 .menu { position: relative; display: flex; }
 .menu-list { position: absolute; top: calc(100% + 2px); inset-inline-start: 0; min-width: 210px; padding: 4px 0; background: var(--paper); box-shadow: 0 0 0 2px var(--ink), 6px 6px 0 2px var(--ink); }
+/* As high as the window leaves room below the bar. 100% is the height of the bar. */
+.menu-list { box-sizing: border-box; max-height: calc(100dvh - 100% - 12px); overflow-y: auto; overscroll-behavior: contain; }
 .menu-list button { display: flex; align-items: center; justify-content: space-between; gap: 20px; width: 100%; min-height: 36px; padding: 0; padding-inline: 34px 16px; text-align: start; white-space: nowrap; }
 .menu-list button[aria-checked]::before { content: ''; position: absolute; inset-inline-start: 14px; width: 10px; height: 10px; }
 .menu-list button[aria-checked='true']::before { background: currentcolor; }

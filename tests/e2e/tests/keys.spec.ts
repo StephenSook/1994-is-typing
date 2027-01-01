@@ -1,6 +1,8 @@
 import { readdirSync } from 'node:fs';
 import { expect, test, type Shop } from './shop.ts';
 
+const LANGUAGES = ['en', ...readdirSync(new URL('../../../apps/web/src/words/locales', import.meta.url)).filter((file) => file.endsWith('.ts')).map((file) => file.slice(0, -3))];
+
 test.use({ viewport: { width: 360, height: 800 } });
 
 test('Tab reaches Proof and wraps in both directions', async ({ page, shop }) => {
@@ -119,9 +121,8 @@ test('both menus fit at 360 pixels with normal and double text', async ({ page, 
 
 // Only larger letters may take a second line.
 test('the bar is one line at 360 pixels in every language', async ({ browser }) => {
-  const languages = ['en', ...readdirSync(new URL('../../../apps/web/src/words/locales', import.meta.url)).filter((file) => file.endsWith('.ts')).map((file) => file.slice(0, -3))];
-  expect(languages.length).toBeGreaterThan(10);
-  for (const locale of languages) {
+  expect(LANGUAGES.length).toBeGreaterThan(10);
+  for (const locale of LANGUAGES) {
     const page = await browser.newPage({ locale });
     await page.goto('/');
     await expect(page.locator('html')).toHaveAttribute('lang', locale);
@@ -131,6 +132,42 @@ test('the bar is one line at 360 pixels in every language', async ({ browser }) 
     await page.close();
   }
 });
+
+for (const locale of LANGUAGES) {
+  test(`the last line of each menu can be reached on a short phone with double text: ${locale}`, async ({ browser }) => {
+    const page = await browser.newPage({ locale, viewport: { width: 360, height: 568 } });
+    await page.goto('/');
+    await expect(page.locator('html')).toHaveAttribute('lang', locale);
+    await expect(page.locator('.bar .menu')).toHaveCount(2);
+    await page.evaluate(() => {
+      const larger = new CSSStyleSheet();
+      larger.replaceSync('.bar { font-size: 40px !important; line-height: 1.2 !important; }');
+      document.adoptedStyleSheets = [larger];
+    });
+    for (const height of [568, 640]) {
+      await page.setViewportSize({ width: 360, height });
+      for (const which of [0, 1]) {
+        await page.locator('.bar .menu > button').nth(which).click();
+        const list = page.locator('.menu-list');
+        const at = `${height} menu ${which}`;
+        const box = (await list.boundingBox())!;
+        expect.soft(box.y + box.height, at).toBeLessThanOrEqual(height);
+        // A finger draws the list up, and then the last line is there to be pressed. The example goes on meanwhile, and the list can get one more line.
+        await list.hover();
+        await expect.soft.poll(async () => {
+          await page.mouse.wheel(0, 5000);
+          return list.locator('button').last().evaluate((el) => {
+            const r = el.getBoundingClientRect();
+            return r.bottom <= innerHeight && el.contains(document.elementFromPoint(r.x + r.width / 2, r.bottom - 4));
+          });
+        }, { message: at, timeout: 2000 }).toBe(true);
+        await page.keyboard.press('Escape');
+        await expect(list).toHaveCount(0);
+      }
+    }
+    await page.close();
+  });
+}
 
 test.describe('room', () => {
   test.use({ viewport: { width: 1280, height: 800 } });
@@ -188,6 +225,31 @@ test.describe('room', () => {
     await expect(page.locator('.win[data-front]')).toHaveId('win-proof');
   });
 
+  test('while a question is open nothing behind it can be pressed', async ({ page, shop }) => {
+    await shop.afterExample();
+    const drawer = page.locator('[data-thing=drawer]');
+    const at = (await drawer.boundingBox())!;
+    const middle = { x: at.x + at.width / 2, y: at.y + at.height / 2 };
+    await page.locator('[data-thing=power]').click();
+    const question = page.getByRole('alertdialog');
+    const box = (await question.boundingBox())!;
+    expect(middle.x < box.x || middle.x > box.x + box.width || middle.y < box.y || middle.y > box.y + box.height, 'the drawer is beside the question').toBe(true);
+    await page.mouse.click(middle.x, middle.y);
+    // The press took the keyboard from the question. Single keys still sleep, and Tab only finds the question.
+    await page.keyboard.press('z');
+    await page.waitForTimeout(600);
+    await expect(page.locator('#win-files')).toHaveCount(0);
+    await expect(shop.button('Stand up')).toHaveCount(0);
+    await expect(question).toBeVisible();
+    await page.keyboard.press('Tab');
+    await expect(question.getByRole('button').first()).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(question).toHaveCount(0);
+    await expect(page.locator('[data-thing=power]')).toBeFocused();
+    await page.mouse.click(middle.x, middle.y);
+    await expect(page.locator('#win-files')).toBeVisible();
+  });
+
   // The power strip can be pressed in two places: the thing in the room, and its tape under the monitor.
   for (const place of ['[data-thing=power]', '[data-tape=power]']) {
     test(`Power cancels the pending drawer, so nothing opens behind its question: ${place}`, async ({ page, shop }) => {
@@ -219,28 +281,3 @@ test.describe('room', () => {
     await expect(front).toHaveId('win-files');
   });
 });
-  test('while a question is open nothing behind it can be pressed', async ({ page, shop }) => {
-    await shop.afterExample();
-    const drawer = page.locator('[data-thing=drawer]');
-    const at = (await drawer.boundingBox())!;
-    const middle = { x: at.x + at.width / 2, y: at.y + at.height / 2 };
-    await page.locator('[data-thing=power]').click();
-    const question = page.getByRole('alertdialog');
-    const box = (await question.boundingBox())!;
-    expect(middle.x < box.x || middle.x > box.x + box.width || middle.y < box.y || middle.y > box.y + box.height, 'the drawer is beside the question').toBe(true);
-    await page.mouse.click(middle.x, middle.y);
-    // The press took the keyboard from the question. Single keys still sleep, and Tab only finds the question.
-    await page.keyboard.press('z');
-    await page.waitForTimeout(600);
-    await expect(page.locator('#win-files')).toHaveCount(0);
-    await expect(shop.button('Stand up')).toHaveCount(0);
-    await expect(question).toBeVisible();
-    await page.keyboard.press('Tab');
-    await expect(question.getByRole('button').first()).toBeFocused();
-    await page.keyboard.press('Escape');
-    await expect(question).toHaveCount(0);
-    await expect(page.locator('[data-thing=power]')).toBeFocused();
-    await page.mouse.click(middle.x, middle.y);
-    await expect(page.locator('#win-files')).toBeVisible();
-  });
-
