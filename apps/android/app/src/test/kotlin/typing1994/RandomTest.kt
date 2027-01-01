@@ -34,15 +34,19 @@ class RandomTest {
         val bad = sortedMapOf<String, MutableList<Long>>()
         val seen = sortedMapOf<String, Int>()
         var steps = 0
-        for (seed in first until first + runs) {
+        val at = sortedMapOf<String, Long>()
+        // These days hold what happens on few days only. Every longer run plays them too, so "never happened" is a fault of the walk and no bad luck.
+        val days = first until first + runs
+        for (seed in days + (if (runs >= 60) listOf(15L, 16L, 21L, 34L, 48L, 79L, 108L, 138L) else emptyList()).filter { it !in days }) {
             val walk = Walk(Day(context, seed, env["TALK"] != null))
             walk.run()?.let { bad.getOrPut(it) { mutableListOf() } += seed }
             steps += walk.day.steps
-            for ((what, n) in walk.day.seen) seen[what] = (seen[what] ?: 0) + n
+            for ((what, n) in walk.day.seen) { seen[what] = (seen[what] ?: 0) + n; at.putIfAbsent(what, seed) }
             walk.day.clear()
         }
         val sum = "RANDOM runs $runs steps $steps seen $seen"
         println(sum)
+        if (env["TALK"] != null) println("RANDOM first seen in $at")
         assertTrue(sum + bad.map { (what, seeds) -> "\n$what: ${seeds.size} runs, seeds ${seeds.take(12)}" }.joinToString(""), bad.isEmpty())
         // A walk that never gets anywhere would find nothing either.
         assertTrue(steps >= runs * 25)

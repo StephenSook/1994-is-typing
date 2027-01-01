@@ -14,9 +14,11 @@ import Testing
     var bad: [String: [UInt64]] = [:], steps = 0, seen: [String: Int] = [:], at: [String: UInt64] = [:]
     // More that find what the first sixty do not: an end while an entry waits to go again, an answer from before the first picture that is
     // still believed after it, two taps that make two entries, and a saved with the receipt of another job (136, 176) or with none (228),
-    // and a preview that the machine cannot make (1605).
-    let more: [UInt64] = env["RUNS"] == nil ? [136, 176, 1605, 228, 300_016, 300_056, 300_124] : []
-    for seed in Array(first..<first + UInt64(runs)) + more {
+    // and a preview that the machine cannot make (1605). The last ones hold what happens on few days only. Every longer run plays all of them,
+    // so "never happened" is a fault of the walk and no bad luck.
+    let days = first..<first + UInt64(runs)
+    let more: [UInt64] = runs >= 60 ? [136, 176, 1605, 228, 300_016, 300_056, 300_124, 125, 133, 144, 169, 189, 227, 236] : []
+    for seed in Array(days) + more.filter({ !days.contains($0) }) {
       let day = try Day(seed, talk: env["TALK"] != nil)
       if let broken = await day.run() { bad[broken, default: []].append(seed) }
       steps += day.steps
