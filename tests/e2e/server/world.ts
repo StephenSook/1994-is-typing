@@ -280,6 +280,7 @@ export class World {
     const end = body.kind === 'edit' && seen?.rowVersion !== body.editsRow.rowVersion ? 'conflict' : this.rules.end;
     if (end === 'conflict' || end === 'refused') {
       this.show(say(this.picture, 'CODIGO JA CADASTRADO'));
+      for (const other of this.unheard.splice(0)) this.tellJob(this.jobs.get(other)!);
       return this.move(id, end, { reason: end === 'refused' ? 'CODIGO JA CADASTRADO' : 'row_changed' });
     }
     this.show(say(this.picture, 'Os dados estao corretos  (S/N)?'));
@@ -358,8 +359,17 @@ export class World {
       page.send(LiveEvent.parse({ ...body, fence: this.fence - 1, seq: page.seq + 1 }));
     }
   }
-  /** Somebody else changes a record of the shop. */
-  changeRecord(key: string) { this.records = this.records.map((r) => (r.key === key ? { ...r, rowVersion: r.rowVersion + 1, hash: 'b'.repeat(64), values: { ...r.values, address: '99 RUA OUTRA' } } : r)); }
+  /** Another phone changes a record of the shop. This page has not heard of it yet: the news comes with the answer to its own change. */
+  changeRecord(key: string) {
+    const address = '99 RUA OUTRA';
+    const id = randomUUID();
+    const rev = this.head = ++this.rev;
+    this.records = this.records.map((r) => (r.key === key ? { ...r, rev, rowVersion: r.rowVersion + 1, hash: 'b'.repeat(64), values: { ...r.values, address } } : r));
+    const receipt: ReceiptView = { jobId: id, place: 'cloud', kind: 'edit', rev, device: 'Phone', file: 'CVBCLIEN.DBF', rowsBefore: this.rows, rowsAfter: this.rows, ms: 4100, hidden: false, fields: [{ key: 'address', asked: address, shown: address, found: address }] };
+    this.jobs.set(id, { id, kind: 'edit', state: 'saved', stateVersion: 4, receipt });
+    this.unheard.push(id);
+  }
+  private unheard: string[] = [];
   recordList = () => this.records.map(({ key, rowVersion, values }) => ({ key, rowVersion, values }));
   /** The shop goes back to an older copy while a phone was away. */
   restoreAway(rev: number) { this.restoreTo(rev); this.head = ++this.rev; this.fence++; }
