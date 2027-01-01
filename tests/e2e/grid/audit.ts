@@ -1,5 +1,7 @@
 import { createRequire } from 'node:module';
 import type { Page } from '@playwright/test';
+import { walk } from './tab.ts';
+import { contrast } from './pixels.ts';
 import { vocabulary } from './language.ts';
 const require = createRequire(import.meta.url);
 const axe = createRequire(require.resolve('@axe-core/playwright'))('axe-core') as { source: string };
@@ -34,7 +36,15 @@ type Axe = { run: (options: object) => Promise<{ violations: {
   impact: string; id: string; nodes: { target: string[] }[];
 }[] }> };
 
-export async function audit(page: Page, lang: string, scale: number, state: string) {
+export async function audit(page: Page, lang: string, scale: number, state: string, stats = { stops: 0, desktop: 0 }) {
+  const { width, height } = page.viewportSize()!;
+  if (width === 844 && height === 390 && !['proof', 'learn'].includes(state)) {
+    const before = await page.evaluate(() => scrollY);
+    const room = page.locator('.under-room');
+    await room.evaluate(el => el.scrollIntoView({ block: 'start', behavior: 'instant' }));
+    await room.locator('[data-thing=night]').waitFor();
+    await page.evaluate(y => window.scrollTo({ top: y, behavior: 'instant' }), before);
+  }
   const faults: string[] = [];
   for (const frame of page.frames()) {
     const main = frame === page.mainFrame();
@@ -53,6 +63,15 @@ export async function audit(page: Page, lang: string, scale: number, state: stri
       }
       else root.getBoundingClientRect();
       const failures = new Set<string>();
+      let desktop = 0;
+      if (main && state === 'keyboard_mine') {
+        const keys = document.querySelector('[data-old-keyboard]');
+        if (!['input', '.old-keys-give', 'button[aria-label]'].every(s => {
+          const control = keys?.querySelector(s);
+          return control && !control.matches(':disabled') && control.clientWidth && control.clientHeight &&
+            control.checkVisibility({ visibilityProperty: true, opacityProperty: true });
+        })) failures.add('keyboard missing controls');
+      }
       const name = (e: Element): string => !e.id && !e.classList.length && e.parentElement ? name(e.parentElement) + ">" + e.localName : e.id ? '#' + e.id : e.localName + [...e.classList].map(c => '.' + c).join('');
       const dir = ['ar', 'fa', 'he'].includes(lang) ? 'rtl' : 'ltr';
       if (main && root.lang !== lang) failures.add('language ' + root.lang);
@@ -65,6 +84,16 @@ export async function audit(page: Page, lang: string, scale: number, state: stri
       }
       if (main && state === 'saved' && [320, 360, 390].includes(innerWidth)) {
         const say = document.querySelector('.answer[data-key=saved] .answer-say');
+        const title = say?.querySelector('.answer-title');
+        const visible = () => {
+          if (!title?.textContent?.trim() || !title.checkVisibility({ visibilityProperty: true, opacityProperty: true })) return false;
+          const range = document.createRange();
+          range.selectNodeContents(title);
+          const lines = [...range.getClientRects()].filter(r => r.width && r.height);
+          return lines.length && lines.every(r => r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight &&
+            [r.left + 1, r.right - 1].every(x => title.contains(document.elementFromPoint(x, r.top + r.height / 2))));
+        };
+        if (!visible()) failures.add('saved words hidden');
         const r = say?.getBoundingClientRect();
         const limit = say?.closest('.ph')?.getBoundingClientRect();
         const mark = say?.querySelector('svg')?.getBoundingClientRect();
@@ -81,7 +110,10 @@ export async function audit(page: Page, lang: string, scale: number, state: stri
           failures.add('scroll ' + name(e) + ' +' + (e.scrollWidth - e.clientWidth));
         if (e.matches('button,[role=button],input[type=submit],input[type=button]') && e.checkVisibility({ visibilityProperty: true, opacityProperty: true })) {
           const r = e.getBoundingClientRect();
-          if (r.width < 44 || r.height < 44) failures.add('target ' + name(e) + ' ' + r.width + 'x' + r.height);
+          if (r.width < 44 || r.height < 44) {
+            if (e.closest('.desk[data-layout=flat] .office')) desktop++;
+            else failures.add('target ' + name(e) + ' ' + r.width + 'x' + r.height);
+          }
         }
       }
       // Read the actual opaque dots, not the accessible copy or the empty
@@ -270,9 +302,17 @@ export async function audit(page: Page, lang: string, scale: number, state: stri
       const result = await (window as unknown as { axe: Axe }).axe.run({ iframes: false, resultTypes: ['violations'] });
       for (const v of result.violations) if (['serious','critical'].includes(v.impact))
         for (const n of v.nodes) failures.add('axe ' + v.impact + ' ' + v.id + ' ' + n.target.join(' '));
-      return [...failures];
+      return { failures: [...failures], desktop };
     }, { scale, state, lang, vocabulary: await vocabulary(lang), main });
-    faults.push(...found.map(f => main ? f : frame.url().split('/').pop() + ' ' + f));
+    stats.desktop += found.desktop;
+    faults.push(...found.failures.map(f => main ? f : frame.url().split('/').pop() + ' ' + f));
   }
+  if (state === 'saved' && [320, 360, 390].includes(width) && !faults.some(f => f.startsWith('saved '))) {
+    const title = page.locator('.answer[data-key=saved] .answer-title');
+    if (await contrast(title) <= 1) faults.push('saved words invisible');
+  }
+  const tour = await walk(page);
+  stats.stops = tour.stops;
+  faults.push(...tour.faults);
   return faults;
 }

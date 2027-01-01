@@ -4,8 +4,8 @@ Run from the repository root with the pinned dependencies and a Playwright Chrom
 Set CHROME to a local Chromium executable to use that build instead.
 
 1. Set `export GRID=$(mktemp -d)` and run `node tests/e2e/grid/build.ts` from a clean checkout.
-2. In one terminal start `pnpm --filter e2e serve`.
-3. In another, run the commands below. Each number owns a separate browser and shop.
+2. Export the printed number with `export GRID_RUN=...`. In one terminal start `pnpm --filter e2e serve`.
+3. In the terminal with GRID and GRID_RUN, run the commands below. Each number owns a separate browser and shop.
    The report exits 1 for any finding or missing case. The capture workers exit nonzero
    for an interrupted shard. Keep the directory to inspect its pictures or resume.
 
@@ -14,14 +14,19 @@ node tests/e2e/grid/run.ts list | xargs -P 2 -n 1 node tests/e2e/grid/run.ts
 node tests/e2e/grid/report.ts
 ```
 
-To split across machines use disjoint parts of the list, build the same commit and collect build.json and all numbered
-JSONL files in the same directory before reporting. Run a failed shard again by
-passing its number. The report unions findings from repeated measurements.
-Use a fresh directory after any product or test change. Each row carries the build
-from the commit meta tag, the page language, shard number, group, state and measured
-variant. The worker checks these against the plan. The report checks the file name,
-build, group, language, state and full variant again. Test this with
-`node --test tests/e2e/grid/identity.test.ts`. Set GRID_REPORT for a separate output file.
+One run has one build.json. Share that manifest and the matching build
+with workers on other machines. The worker and report both require GRID_RUN.
+To continue a run, set GRID and GRID_RUN to that directory and number on
+purpose. Pass an interrupted shard number to run.ts. A completed shard is
+published by rename and cannot be appended to. An incomplete .part file
+does not count. Repeated cases fail the report.
+
+Start in an empty directory after a product or test change. Each row carries
+the run, commit read from the page, language, shard, group, state, measured
+variant, Tab stop count and number of small desktop controls. The report
+checks identity against the file name, manifest and plan. Run the rejection
+tests with `node --test tests/e2e/grid/identity.test.ts`. Set GRID_REPORT
+for a separate output file.
 
 For CI after the build use `pnpm --filter e2e exec playwright test grid.spec.ts --project=e2e`.
 The short run checks the example, a narrow translation, the wide room, the proof
@@ -29,10 +34,24 @@ and the learner. It fails on findings, including unexpected English.
 
 ## Reading the output
 
-Each variant uses CSS pixels and a root font percentage. The first 56 variants
-include 844 by 390 landscape. Shop states add eight measurements after Sit down
-at 1440 by 844. Each idle form adds one 390 by 844 measurement with the state
-field focused and the visual viewport height simulated at 490px. The two media settings
+Each variant uses CSS pixels and a root font percentage. All pages have
+nine sizes including 844 by 390, 768 by 568 and 1100 by 480. The landscape
+room loads before measurement. Shop states add eight views after Sit down
+at 1440 by 844. The 1100 by 480 shop opens directly on the desktop. The
+own keyboard requires enabled keys, input and Give back. Its wide views
+stay seated because standing up gives away the keyboard. Idle adds three
+simulated visual heights with State focused, 490px on the 390px phone and
+140px and 160px in landscape. Read the indices in cases against shopVariants
+for the shop, keyboardVariants for keyboard_mine and variants for other pages.
+
+Each observation walks native Tab from the start of the document, including
+same-origin proof tools. The walk checks the focus against the visual viewport,
+the sticky footer and hit testing. It checks link fragments and the centres of
+irregular room objects separately. Small mouse controls inside the old desktop
+office are counted outside faults. Saved includes visible text ranges and a
+second exposure without their ink at the three portrait phone widths.
+
+The two media settings
 vary independently. Each state is a held observation, not a benchmark.
 The on state uses the live guest server. The other job pictures use contract
 snapshots for the same checked entry. They test rendering, not legal transitions

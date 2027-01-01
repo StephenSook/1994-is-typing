@@ -1,22 +1,27 @@
 import { isDeepStrictEqual } from 'node:util';
 import { randomUUID } from 'node:crypto';
-import { appendFileSync, readFileSync } from 'node:fs';
+import { appendFileSync, existsSync, renameSync } from 'node:fs';
 import { chromium, type Page } from '@playwright/test';
 import { JobState, LiveEvent, WakeAnswer } from '@1994/contract';
+import { manifest } from './manifest.ts';
 import { door, doors, cuts, power } from './gate.ts';
 import { audit, listen, openProof, requestedError } from './audit.ts';
 
 export const languages = 'en pt-BR es fr de it nl pl cs hu tr el ru uk bg sr he ar fa hi'.split(' ');
 const views = [
   ...[390, 320, 360, 768, 1100, 1440, 844].map(width => ({ width, height: width === 844 ? 390 : 844, seated: false })),
+  { width: 768, height: 568, seated: false },
+  { width: 1100, height: 480, seated: false },
   { width: 1440, height: 844, seated: true },
 ];
 export const variants = views.flatMap(view => [false, true].flatMap(reduce => [false, true].flatMap(forced =>
   [100, 200].map(scale => ({ ...view, visualHeight: view.height, reduce, forced, scale })))));
 variants.push({ ...variants[0]!, visualHeight: 490 });
+for (const visualHeight of [140, 160]) variants.push({ ...variants[48]!, visualHeight });
 export function forState(state: string) {
-  return variants.filter(v => (!v.seated || !['learn', 'proof'].includes(state)) &&
-    (v.visualHeight === v.height || state === 'idle'));
+  const shop = !['learn', 'proof'].includes(state);
+  return variants.filter(v => (!v.seated || shop) && (v.visualHeight === v.height || state === 'idle'))
+    .map(v => shop && v.width >= 1100 && (v.height === 480 || state === 'keyboard_mine') ? { ...v, seated: true } : v);
 }
 const baseURL = 'https://localhost:' + (process.env.PORT ?? 4194);
 const out = process.env.GRID ?? '/tmp/grid';
@@ -99,14 +104,19 @@ async function snapshot(page: Page, state: string, version: number) {
     await page.locator('.row[data-field=postcode][data-phase=' + state.slice(4) + ']').waitFor();
     return 'typing';
   }
-  if (state === 'keyboard_mine') return 'keyboard_taken';
+  if (state === 'keyboard_mine') {
+    await page.locator('[data-old-keyboard] input:visible').waitFor();
+    return 'keyboard_taken';
+  }
   return power === 'starting' ? 'machine_starting' : power !== 'on' ? 'power_cut' : state;
 }
 
 async function run(index: number) {
   const { lang, group, states } = plans[index]!;
-  const { build } = JSON.parse(readFileSync(out + '/build.json', 'utf8')) as { build: string };
-  if (!/^[0-9a-f]{40}$/.test(build)) throw Error('Invalid build');
+  const { build, run } = manifest(out);
+  const file = out + '/' + index + '.jsonl';
+  if (existsSync(file)) throw Error('Already completed shard ' + index);
+  const part = file + '.' + randomUUID() + '.part';
   const browser = await chromium.launch({ executablePath: process.env.CHROME });
   const context = await browser.newContext({ baseURL, locale: lang, ignoreHTTPSErrors: true,
     viewport: { width: 390, height: 844 }, extraHTTPHeaders: { "Accept-Encoding": "identity", 'x-world': randomUUID() } });
@@ -153,22 +163,25 @@ async function run(index: number) {
       }
       for (const [v, variant] of forState(state).entries()) {
         const { width, height, visualHeight, scale, reduce, forced, seated } = variant;
-        if (v % 8 === 0) await page.setViewportSize({ width, height });
+        const keyboard = visualHeight < height;
+        if (v % 8 === 0 || keyboard) await page.setViewportSize({ width, height });
         // On entering the wide room React briefly renders the still header
         // while the room module loads. Wait for the real controls, even if
         // this is the first wide variant of a new visit.
-        if (v % 8 === 0 && width >= 1100 && group !== 'learn' && group !== 'proof')
+        const sit = seated && height !== 480 && (state !== 'keyboard_mine' || width === 1100);
+        if (v % 8 === 0 && width >= 1100 && height !== 480 && (!seated || sit) && group !== 'learn' && group !== 'proof')
           await page.locator('.desk[data-layout=room] .room-place:not(header)').first().waitFor();
-        if (v % 2 === 0) await page.emulateMedia({ reducedMotion: reduce ? 'reduce' : 'no-preference', forcedColors: forced ? 'active' : 'none' });
+        if (v % 2 === 0 || keyboard) await page.emulateMedia({ reducedMotion: reduce ? 'reduce' : 'no-preference', forcedColors: forced ? 'active' : 'none' });
         if (seated && v % 8 === 0) {
-          await page.locator('[data-tape=sit]').click();
+          // Standing up gives the keyboard away. Stay seated through the
+          // wide variants of a lease, until all its controls have been tested.
+          if (sit) await page.locator('[data-tape=sit]').click();
           await page.locator('.desk[data-layout=flat]:not(:has(.room-place:not([data-away]))) .program-glass').waitFor();
           await page.waitForFunction(() => {
             const office = document.querySelector('.office');
             return office && getComputedStyle(office).opacity === '1';
           });
         }
-        const keyboard = visualHeight < height;
         if (keyboard) {
           await page.locator('input[name=state]').focus();
           await page.evaluate(h => {
@@ -176,15 +189,19 @@ async function run(index: number) {
             visualViewport!.dispatchEvent(new Event('resize'));
           }, visualHeight);
         }
-        const faults = await audit(page, lang, scale, state);
+        const stats = { stops: 0, desktop: 0 };
+        const faults = await audit(page, lang, scale, state, stats);
+        if (faults.includes('keyboard missing controls')) throw Error('Missing own keyboard at ' + v);
         if (state === 'no_screen') {
           if (seated) {
             const fits = await page.locator('.program-glass .old-card').evaluateAll(cards =>
-              cards.some(c => c.clientHeight > 0 && c.clientHeight >= c.scrollHeight && c.querySelectorAll('li[data-done]').length === 3));
+              cards.some(c => c.clientHeight > 0 && c.clientHeight >= c.scrollHeight && c.querySelectorAll('li').length === 3));
             if (!fits) faults.push('steps collapsed');
           }
           if (await page.locator('.wake:visible').count()) faults.push('wake after no_screen snapshot');
-          if (!await page.locator('.old-card li[data-done]:visible').count()) faults.push('steps missing');
+          const steps = await page.locator('.old-card:visible').evaluateAll(cards => cards.length && cards.every(c =>
+            [...c.querySelectorAll('li')].map(li => Number(li.hasAttribute('data-done'))).join('') === '110'));
+          if (!steps) faults.push('steps not confirmed');
           if (await page.locator('.crt canvas:visible,.crt-words:not(:empty)').count()) faults.push('picture on no_screen');
         }
         if (state === 'saved' && v < 2) await page.screenshot({ path: out + '/' + lang + scale + '.png' });
@@ -201,9 +218,9 @@ async function run(index: number) {
         if (observed.build !== build || !isDeepStrictEqual(variant, observed.variant) || observed.lang !== lang)
           throw Error('Unexpected page ' + JSON.stringify({ lang, variant, observed }));
         if (keyboard && observed.active !== 'state') faults.push('focus lost');
-        appendFileSync(out + '/' + index + '.jsonl', JSON.stringify({ build, shard: index, group, lang: observed.lang,
+        appendFileSync(part, JSON.stringify({ run, build, ...stats, shard: index, group, lang: observed.lang,
           variant: observed.variant, state, v, faults, errors: [...new Set(errors)].filter(message => !requestedError(message, state)) }) + '\n');
-        if (seated && v % 8 === 7) {
+        if (seated && width === 1440 && variants[v]!.seated && v % 8 === 7) {
           await page.locator('.bar-stand').click();
           await page.locator('.desk[data-layout=room] .phone-slot:not([data-rides])').waitFor();
         }
@@ -213,6 +230,7 @@ async function run(index: number) {
         });
       }
     }
+    renameSync(part, file);
   } catch (e) { console.error(index, lang, group); throw e; } finally {
     await context.request.post('/control', { data: { set: { hold: false } } });
     await browser.close();

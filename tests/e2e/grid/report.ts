@@ -1,11 +1,12 @@
 import { isDeepStrictEqual } from 'node:util';
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { manifest } from './manifest.ts';
 import { plans, variants, forState } from './run.ts';
 
 const out = process.env.GRID ?? '/tmp/grid';
-const { build } = JSON.parse(readFileSync(join(out, 'build.json'), 'utf8')) as { build: string };
-if (!/^[0-9a-f]{40}$/.test(build)) throw Error('Invalid build');
+const { build, run } = manifest(out);
+let tabStops = 0, desktopCases = 0, desktopControls = 0;
 for (const file of readdirSync(out).filter(f => f.endsWith('.jsonl'))) {
   if (!plans.some((_, index) => file === index + '.jsonl')) throw Error('Unknown shard ' + file);
 }
@@ -25,7 +26,7 @@ let measured = 0;
 let failed = 0;
 let expected = 0;
 let repeated = 0;
-type Row = { build: string; shard: number; lang: string; group: string; variant: typeof variants[number];
+type Row = { run: number; stops: number; desktop: number; build: string; shard: number; lang: string; group: string; variant: typeof variants[number];
   state: string; v: number; faults: string[]; errors: string[] };
 
 for (const [i, { lang, states, group }] of plans.entries()) {
@@ -33,11 +34,15 @@ for (const [i, { lang, states, group }] of plans.entries()) {
   const observed = new Map<string, Set<string>>();
   if (existsSync(path)) for (const line of readFileSync(path, 'utf8').trim().split('\n')) {
     const row = JSON.parse(line) as Row;
-    if (row.shard !== i || row.build !== build || row.lang !== lang || row.group !== group ||
+    if (row.run !== run || !Number.isSafeInteger(row.stops) || row.stops < 0 ||
+        !Number.isSafeInteger(row.desktop) || row.desktop < 0 || row.shard !== i || row.build !== build || row.lang !== lang || row.group !== group ||
         !states.includes(row.state) || !Number.isInteger(row.v) || !row.variant ||
         !isDeepStrictEqual(row.variant, forState(row.state)[row.v]) ||
         ![row.errors, row.faults].every(list => Array.isArray(list) && list.every(f => typeof f === 'string')))
       throw Error('Wrong shard ' + i + ' at ' + row.state + '/' + row.v);
+    tabStops += row.stops;
+    desktopControls += row.desktop;
+    if (row.desktop) desktopCases++;
     const key = row.state + '/' + row.v;
     if (observed.has(key)) repeated++;
     observed.set(key, new Set([...(observed.get(key) ?? []), ...row.faults, ...row.errors]));
@@ -84,11 +89,11 @@ for (const [i, { lang, states, group }] of plans.entries()) {
   }
 }
 const result = {
-  build,
+  build, run, tabStops, acceptedSmallDesktopTargets: { cases: desktopCases, controls: desktopControls },
   expected, measured, omitted: expected - measured, repeated, failed, passed: measured - failed, counts, failedBeyondConsole, locations, savedVisibility, missing,
   format: 'cases[language][state][variant index] is a zero-based index into signatures, or -1 for absent. Each signature lists every applicable zero-based fault index. Counts are affected cases, categories can overlap.',
-  scope: 'Chromium. Landscape at 844 by 390. The seated desktop applies to the shop. A 490px visual viewport is simulated during idle only. The form uses a real checked submission with replayed snapshots. Door and cut states name network replies. Proof has all details open, learner is paused. Console errors apply from occurrence through the rest of that visit. English candidates exclude shared local vocabulary and draft verdict glosses. Text ranges are checked against glyph bounds. Requested HTTP failures are matched by endpoint and status.',
-  variants, faults, signatures, cases,
+  scope: 'Chromium. Landscape at 844 by 390. Shop views at 1100 by 480 and own keyboard views at desktop widths are seated. Only idle simulates visual heights of 490, 140 and 160. The form uses a real checked submission with replayed snapshots. Door and cut states name network replies. Proof has all details open, learner is paused. Console errors apply from occurrence through the rest of that visit. English candidates exclude shared local vocabulary and draft verdict glosses. Text ranges are checked against glyph bounds. Requested HTTP failures are matched by endpoint and status.',
+  variants, keyboardVariants: forState('keyboard_mine'), shopVariants: forState('idle'), faults, signatures, cases,
 };
 const json = JSON.stringify(result, null, 1)
   .replace(/\[\s*(-?\d+(?:,\s*-?\d+)*)\s*\]/g, (_, ids: string) => '[' + ids.replace(/\s/g, '') + ']')
@@ -96,4 +101,4 @@ const json = JSON.stringify(result, null, 1)
   c => '\\u' + c.charCodeAt(0).toString(16));
 writeFileSync(process.env.GRID_REPORT ?? join(import.meta.dirname, '../../../docs/results/grid.json'), json + '\n');
 console.warn({ expected, measured, failed, repeated, counts, omitted: expected - measured });
-if (missing.length || failed) process.exitCode = 1;
+if (missing.length || repeated || failed) process.exitCode = 1;
