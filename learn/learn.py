@@ -1063,8 +1063,6 @@ def once(given, top, private=None):
     if private:
         private.new_start()
     k = Learner(a, private)
-    for path in k.s.allowed.old():
-        k.say(f"an earlier learner wrote whole screens into {path}. A text that you typed can stand in it. Please delete it")
     built, fail = None, None
     try:
         built = k.go()

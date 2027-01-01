@@ -14,7 +14,6 @@ import contextlib, json, pathlib, sys, threading, time
 from out import PLAIN
 
 NAME = "allowed.json"
-OLD = "allow.json", "allow.new"  # an earlier learner wrote whole screens into these
 
 
 class Allowed:
@@ -28,10 +27,6 @@ class Allowed:
         if not again:
             rows = [dict(r, asked=0, given=[k["press"] for k in r["keys"]]) for r in rows if not r["once"]]
         self.all = self.change(lambda all: (all.clear(), all.update(by_screen(r for r in rows if r["keys"]))))
-
-    def old(self):
-        """Lists of an earlier learner that can hold texts of a person. Only a person deletes them."""
-        return [str(self.path.with_name(n)) for n in OLD if self.path.with_name(n).exists()]
 
     def change(self, do=lambda all: None):
         """Reads the list, changes it and writes it back, one at a time, also between two programs."""
@@ -131,8 +126,7 @@ def about(one, keys):
     what = lambda key: f"type the letter {key[1:]}" if key.startswith("=") else f"press {key}"
     says = [f"CAREFUL. This screen says: {', '.join(one['labels'])}"] if one["labels"] else []
     enter = ["Enter in the last box of a form can save."] if "Enter" in keys else []
-    step = f", and only for this step: {one['step']}" if one.get("step") else ""  # a list of an earlier learner does not know it
-    copy = f"The learner works on a copy. A yes counts for this key on exactly this screen, in this run{step}."
+    copy = f"The learner works on a copy. A yes counts for this key on exactly this screen, in this run, and only for this step: {one['step']}."
     if len(keys) == 1:
         return [*says, *enter, f"{copy} It wants to {what(keys[0])}."]
     return [*says, *enter, f"{copy} It wants to try:", *[f"  {n}. {what(k)}" for n, k in enumerate(keys, 1)]]

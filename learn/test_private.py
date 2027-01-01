@@ -675,7 +675,7 @@ class Map(unittest.TestCase):
 
     def test_a_yes_to_several_keys_is_asked_again_and_is_never_a_yes_to_all(self):
         """Red before: the word yes was a silent no for every key."""
-        one = dict(lines=["Form"], cursor=[0, 0], labels=[], keys={"Enter": None, "End": None})
+        one = dict(lines=["Form"], cursor=[0, 0], labels=[], step="the form", keys={"Enter": None, "End": None})
 
         def said(*answers):
             left, told = list(answers), []

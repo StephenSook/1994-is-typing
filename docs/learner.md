@@ -64,7 +64,7 @@ Some programs ask for a name before they show a record. Then `--show` names the 
 7. A new start of the program. The record must stand on the screen again. When the way back names no record, two more records go in. One name begins with ZZ and the other with AA. So a program that opens on the first or the last name of its list does not pass as one that opens on the last record. A list in the order of a number is not tried here. 
 8. Five test records. Then five more records, made after the map is fixed.
 
-The record needs one column that names it. A number that the program gives out itself comes first, because nobody typed it. Then comes a typed column. A name is a weak choice, because two people can have the same one.
+The record needs one column that names it, and a box of the form has to fill that column. When the program counts its records in a column that no box fills, there is no form. An empty form can show the next number before anything is saved, so that number on the screen proves nothing. And a name beside the number can come twice.
 
 A form is published when three things are true. Every box is proven. Five records were saved, found in the files by the checker, and read back after a new start. Five more records that the learner had not used before came out the same way.
 
@@ -75,7 +75,6 @@ A record is saved when these things are true:
 - The checker in `crates/check` finds one new living row. A row with the deleted mark is no record.
 - Each stored value is the typed one. Marks and capitals that the program adds are listed.
 - The screen shows the record after a new start. Each value must stand in its place. At least one box has to prove that the program read it from its file: the box that names the record does not count, no key went into that box in this run, its value was not typed anywhere in this run, and the empty form shows something else there. When no such box is left, the answer is "could not tell", and there is no form.
-- When the number of the record stands in no box, two records have to show it. Each one shows its own number at the same place, the empty form shows neither, and the second record passes the rule above too. Only `camera3` of our eight programs needs this. The browser page makes no second record, so such a program is not learned there.
 
 Only the checker says "saved". It has two more things to say. The report shows both, and so does the run on the page /learn. The cards of earlier runs there do not:
 

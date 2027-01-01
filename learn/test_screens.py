@@ -756,12 +756,6 @@ class Keys(Case):
             allow.at_terminal, allow.sys = real
         self.assertEqual(seen, ["hunter2x"])
 
-    def test_a_list_of_an_earlier_learner_is_named_and_stays(self):
-        old = pathlib.Path(self.top.name) / "allow.json"
-        old.write_text('{"s": {"lines": ["hunter2x"]}}')
-        given = Allowed(self.top.name)
-        self.assertEqual((given.old(), given.all, old.read_text()), ([str(old)], {}, '{"s": {"lines": ["hunter2x"]}}'))
-
     def test_an_old_value_of_the_shop_is_hidden_like_a_text_of_a_person(self):
         p = Program([(3, 5, "Customer:"), (20, 5, "F2 Post")], [[3, 15, 10]], (3, 15))
         given = Allowed(self.top.name)
@@ -840,7 +834,7 @@ class Keys(Case):
         said = "\n".join(allow.about(dict(labels=["DEL-delete"], step="the save"), ["Enter"]))
         for words in ("CAREFUL. This screen says: DEL-delete", "press Enter", "exactly this screen", "can save", "only for this step: the save"):
             self.assertIn(words, said)
-        self.assertNotIn("CAREFUL", "\n".join(allow.about(dict(labels=[]), ["F2", "F3"])))
+        self.assertNotIn("CAREFUL", "\n".join(allow.about(dict(labels=[], step="the form"), ["F2", "F3"])))
 
     def test_delete_is_never_asked_about(self):
         """Backspace does nothing in this box."""
