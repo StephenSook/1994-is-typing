@@ -1,4 +1,5 @@
-// Run against the built shop and its stand-in. Each row uses real Tab and touch input.
+// Run against the built shop and its stand-in. WebKit needs a display
+// (Xvfb is enough) for the native language picker to open.
 import { randomUUID } from 'node:crypto';
 import { chromium, webkit, type Locator, type Page } from '@playwright/test';
 import { labels } from './language.ts';
@@ -6,7 +7,7 @@ import { labels } from './language.ts';
 const widths = [[320,480],[667,375],[1280,720],[360,640],[375,667],[768,575],[768,640],[768,720],[844,390]] as const;
 const fields = 'name address city postcode state phone rg cic birthday'.split(' ');
 const engine = process.argv[2]!;
-const browser = await ({ chromium, webkit }[engine])!.launch({ executablePath: engine === 'webkit' ? webkit.executablePath() : undefined });
+const browser = await ({ chromium, webkit }[engine])!.launch({ headless: engine !== 'webkit', executablePath: engine === 'webkit' ? webkit.executablePath() : undefined });
 let failed = 0;
 
 async function clear(el: Locator, centre = false) {
@@ -24,7 +25,9 @@ async function clear(el: Locator, centre = false) {
 }
 
 async function reach(page: Page, touch: boolean, n: number) {
-  const issues = [];
+  const issues: string[] = [];
+  const resized: string[] = [];
+  let picker = false;
   const more = page.locator('.ph-more');
   const save = page.locator('.ph-foot .ph-main');
   const tap = async (el: Locator, label: string) => {
@@ -47,6 +50,33 @@ async function reach(page: Page, touch: boolean, n: number) {
     }
     await tap(save, 'Save');
   } else {
+    // More stays expanded through the resize checks and the native Tab walk.
+    await page.locator('.extras button.tool').last().press('Space');
+    await page.locator('.find input').waitFor();
+    const { width, height } = page.viewportSize()!;
+    for (const key of [...fields, 'find', 'language']) {
+      const field = page.locator(key === 'find' ? '.find input' : key === 'language' ? '.tool-language select' : '[name=' + key + ']');
+      await page.setViewportSize({ width, height: height + 80 });
+      await field.focus();
+      await field.evaluate(async (el, h) => {
+        await new Promise(requestAnimationFrame);
+        if (document.activeElement !== el || innerHeight !== h) throw Error('Wrong height or focus before resize');
+      }, height + 80);
+      if (key === 'language') {
+        await field.press(engine === 'webkit' ? 'Space' : 'Alt+ArrowDown');
+        await page.locator('.tool-language select:open').waitFor({ state: 'attached' });
+        picker = true;
+      }
+      await page.setViewportSize({ width, height });
+      const focused = await field.evaluate(async (el, size) => {
+        await new Promise(requestAnimationFrame);
+        await new Promise(requestAnimationFrame);
+        return el === document.activeElement && innerHeight === size && getComputedStyle(el.closest('form')!.querySelector('footer')!).position === 'static';
+      }, height);
+      if (!focused || !await clear(field)) issues.push('shorter ' + key);
+      if (key === 'language') await page.keyboard.press('Escape');
+      resized.push(key);
+    }
     await page.locator('.ph-head h2').focus();
     for (let i = 0; i < 50; i++) {
       await page.keyboard.press('Tab');
@@ -87,7 +117,7 @@ async function reach(page: Page, touch: boolean, n: number) {
     await page.keyboard.press('Space');
   }
   if (await receipt.getAttribute('aria-expanded') !== 'true') issues.push('receipt closed');
-  return issues;
+  return { issues, resized, picker };
 }
 
 try {
@@ -121,9 +151,10 @@ try {
           innerWidth === width && innerHeight === height && document.documentElement.lang === lang &&
           parseFloat(getComputedStyle(document.documentElement).fontSize) === 16 * scale / 100, row))
           throw Error('Unexpected language, viewport or text size');
-        const issues = await reach(page, touch, ++n);
-        if (issues.length) failed++;
-        process.stdout.write(JSON.stringify({ ...row, issues }) + '\n');
+        const result = await reach(page, touch, ++n);
+        if (await page.evaluate(() => document.documentElement.lang) !== lang) result.issues.push('language changed');
+        if (result.issues.length) failed++;
+        process.stdout.write(JSON.stringify({ ...row, ...result }) + '\n');
       } catch (error) {
         failed++;
         process.stdout.write(JSON.stringify({ ...row, error: String(error).slice(0, 170) }) + '\n');

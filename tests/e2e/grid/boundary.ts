@@ -23,13 +23,25 @@ try {
         const foot = form.querySelector<HTMLElement>('.ph-foot')!;
         const rows = [...form.querySelectorAll<HTMLElement>('.ph-rows .row')].map(e => e.offsetHeight).sort((a,b) => b-a);
         return { lang: document.documentElement.lang, width: innerWidth, height: innerHeight,
-          fixed: getComputedStyle(foot).position === 'sticky', form: form.clientHeight, save: foot.offsetHeight,
+          position: getComputedStyle(foot).position, fixed: getComputedStyle(form).overflowY === 'auto', form: form.clientHeight, save: foot.offsetHeight,
           rows, free: form.clientHeight - foot.offsetHeight - rows[0]! - rows[1]! };
       });
-      const ok = result.width === width && result.height === height && result.lang === lang &&
-        result.fixed === (height === 720) && result.rows.length >= 2 && result.free >= 0;
+      const state = page.locator('input[name=state]');
+      await state.fill('P');
+      const note = await state.evaluate(async field => {
+        await new Promise(requestAnimationFrame);
+        const form = field.closest('form')!;
+        const r = field.getBoundingClientRect();
+        return { form: form.clientHeight, height: form.querySelector<HTMLElement>('.ph-note')!.offsetHeight,
+          save: form.querySelector<HTMLElement>('footer')!.offsetHeight,
+          visible: [r.top + 1, r.bottom - 1].every(y => document.elementFromPoint(r.x + r.width / 2, y) === field) };
+      });
+      await state.fill('');
+      const ok = note.height > 0 && note.visible && note.save <= note.form && (!result.fixed || note.form === result.form && result.free >= note.save - result.save) &&
+        result.width === width && result.height === height && result.lang === lang &&
+        result.position === 'static' && result.fixed === (height === 720) && result.rows.length >= 2 && result.free >= 0;
       if (!ok) failed++;
-      process.stdout.write(JSON.stringify({ engine, ...result, ok }) + '\n');
+      process.stdout.write(JSON.stringify({ engine, ...result, note, ok }) + '\n');
     }
     await page.close();
   }

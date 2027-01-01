@@ -83,7 +83,7 @@ body { background: #fff; color: #1c1e1b; }
 [data-layout='phone'] > .bar { padding: 0 2px; }
 [data-layout='phone'] > .bar h1 { padding-inline-end: 6px; }
 [data-layout='phone'] > .bar h1 svg { display: none; }
-[data-layout='phone'] > .phone-slot { position: relative; container: slot / inline-size; box-sizing: border-box; width: 100%; max-width: 560px; justify-self: center; }
+[data-layout='phone'] > .phone-slot { position: relative; box-sizing: border-box; width: 100%; max-width: 560px; justify-self: center; }
 .strip { position: relative; padding: 8px 0 9px; background: linear-gradient(#e4d8c4, #cbbda6); border-bottom: 2px solid #3a3226; }
 .strip-glass { direction: ltr; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; height: 200px; overflow: hidden; background: #000; box-shadow: inset 0 0 0 2px #15120d; }
 .strip-wait { margin: 0; padding: 0 24px; color: #fff; font: 400 30px/32px 'Jersey 20', 'Jersey 20 near', monospace; text-align: center; text-wrap: balance; }
@@ -94,18 +94,20 @@ body { background: #fff; color: #1c1e1b; }
 /* Height media queries use the large viewport. Match it with lvh, so a
    changing address bar cannot substitute a shorter svh or dvh after the
    query passes. The outer page can still scroll when the bars are visible.
-   Extra rows, notes and enlarged type can always grow the page. */
+   The form scrolls as a unit, including its notes and Save. */
 [data-layout='phone'] .ph { height: auto; overflow: visible; }
 @media (min-width: 20em) and (min-height: 45em) {
-  .desk[data-layout='phone']:not(:has(.old-keys, .old-card, .ph-note:not(:empty))) {
+  .desk[data-layout='phone'] {
     min-height: 100lvh;
     grid-template-rows: 48px auto minmax(14.75rem, 1fr);
   }
-  @container slot (min-width: 18rem) {
-    [data-layout='phone']:not(:has(.old-keys, .old-card, .ph-note:not(:empty))) .ph { position: absolute; inset: 0; overflow-y: auto; }
-  }
+  [data-layout='phone'] .ph { position: absolute; inset: 0; overflow-y: auto; container-type: size; }
 }
 
 /* A cropped slice of the program gives no useful context for a large verdict. */
 [data-layout='phone']:has(.ph-foot:first-child) .strip:not(:has(.old-card, .old-keys)) { display: none; }
 [data-layout='phone'] > .phone-slot { grid-row: 3; }
+
+/* As the sent rows replace the form, the browser must not follow the room
+   below them. That scroll would look like a deliberate move by the reader. */
+html:has(.ph .answer), .ph:has(.answer) { overflow-anchor: none; }
