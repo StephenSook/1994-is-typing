@@ -8,7 +8,7 @@ export interface Question {
   kind: 'restore' | 'undo' | 'cut';
   shopId: string;
   mode?: Mode;
-  /** How often the store was emptied before. */
+  /** How often the page let go of a shop before. */
   visit: number;
   fence: number;
   head: number;
@@ -68,7 +68,7 @@ export function yes(now: NowStore, q: Question): string {
   now.set({ asks: [...asks.filter((a) => a !== before), { id, q, said: 'asked' }] });
   return id;
 }
-/** What the shop said to it. False: the store was emptied since, so nobody here asked. */
+/** What the shop said to it. False: the page let go of that shop, so nobody here asked. */
 export function told(now: NowStore, id: string, change: Partial<Pick<Ask, 'said' | 'cutId' | 'row'>>): boolean {
   const { asks = [] } = now.get();
   if (!asks.some((a) => a.id === id)) return false;
@@ -90,13 +90,12 @@ const OPEN: ReadonlySet<string> = new Set(['waiting', 'typing', 'checking']);
 /** How far it is. Proven only with the proof in the store. */
 export function stateOf(ask: Ask, now: Now): State {
   const { q, said } = ask;
-  // A shop that has ended says nothing more.
-  const until = (state: State): State => (now.link === 'ended' ? 'unknown' : state);
   const waits = !now.page || now.page.needSnapshot;
   const job = q.kind === 'cut' ? undefined : jobOf(now, ask.id);
-  if (!job) return said === 'asked' || (said === 'accepted' && (waits || q.kind === 'cut')) ? until(said) : said === 'accepted' ? 'unknown' : said;
+  // The shop said that it has it, and the next picture of the shop does not.
+  if (!job) return said === 'accepted' && !waits && q.kind !== 'cut' ? 'unknown' : said;
   if (NO.has(job.state)) return 'refused';
-  if (OPEN.has(job.state) || (job.state === 'saved' && waits)) return until('accepted');
+  if (OPEN.has(job.state) || (job.state === 'saved' && waits)) return 'accepted';
   return job.state === 'saved' && proves(ask, job.receipt, now) ? 'proven' : 'unknown';
 }
 

@@ -32,13 +32,15 @@ interface Props {
   practise: Practise;
   words: Said;
   onWords: (words: Said) => void;
+  /** Set while the page speaks English only because the words of the person did not come. */
+  wordsAgain?: () => Promise<void>;
   /** This visit began with "Forget everything". */
   forgotten: boolean;
   onForget: () => Promise<void>;
 }
 
 /** The one page: the old computer, and beside it or under it the phone. */
-export function App({ session, store, connect, practise, words, onWords, forgotten, onForget }: Props) {
+export function App({ session, store, connect, practise, words, onWords, wordsAgain, forgotten, onForget }: Props) {
   const now = useSyncExternalStore(store.subscribe, store.get);
   const [width, height] = useSize();
   const [sitting, setSitting] = useState(false);
@@ -56,13 +58,14 @@ export function App({ session, store, connect, practise, words, onWords, forgott
   // The line goes first, so that nothing is on its way when the stores are emptied.
   const forget = () => { leave(); return onForget(); };
   const unsent = unsentWords(session.unsent(), t);
-  const phone = usePhone({ store, now, session: own, line, practise: start, form, program: sccv, words, forgotten, forget, unsent });
+  const phone = usePhone({ store, now, session: own, line, practise: start, form, program: sccv, words, forgotten, forget, unsent, wordsAgain });
   // In the practice copy the person's own words go first: they asked for it, and one entry takes a while.
   useSample({ now, store, session: own, line, form: learned, fields: phone.fields, fixed: sccv.fixed, reader: phone.reader, busy: inBrowser && (!!phone.entry || !isEmpty(phone.draft)) });
   const sounds = useSounds(store);
 
   useEffect(() => words.apply(), [words]);
-  const speak = useCallback((lang: Language) => void chooseLanguage(lang).then(onWords), [onWords]);
+  const { didNotWork } = phone;
+  const speak = useCallback((lang: Language) => void chooseLanguage(lang).then(onWords).catch(didNotWork), [onWords, didNotWork]);
   const pickTheme = (to: ThemeKey) => { session.keepSetting('theme', to); setTheme(to); };
   const turnLamp = (dark: boolean) => { session.keepSetting('night', dark ? 'on' : 'off'); setNight(dark); };
 

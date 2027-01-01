@@ -1,12 +1,12 @@
 // What must be true after every step of the random test, whatever happened before.
 import type { ReceiptView } from '@1994/contract';
-import { jobOf, phasesOf, savedBy } from '../../src/app/now';
+import { jobOf, phasesOf, practising, savedBy } from '../../src/app/now';
 import { sccv } from '../../src/app/programs/sccv';
 import { statusOf } from '../../src/app/usePhone';
 import { receiptIds } from '../../src/desk/roomFacts';
 import { copiesOf } from '../../src/look/desktop/copies';
 import type { Said } from '../../src/words/use';
-import type { Browser } from './browser';
+import { saysOf, type Browser } from './browser';
 
 /** What one person wanted to have in the book once. */
 export interface Wish {
@@ -17,6 +17,8 @@ export interface Wish {
   ids: Set<string>;
   /** How often the person read that there can be two, and wanted it. */
   twice: number;
+  /** The birthday that the person meant, as the old program writes it. */
+  day?: string;
 }
 /** What the person did on purpose with an entry. Nothing else takes one away. */
 export interface Meant {
@@ -37,6 +39,15 @@ export function broken({ shops, live, out, wrongs, written, waits }: Browser, wi
 
   for (const tab of live()) {
     const now = tab.now.get();
+    // K. The page shows nothing that this person was not told since their right to see it began, and nothing at all of a shop that they left.
+    const shown = [...now.page?.jobs.values() ?? [], ...now.answers.values()].flatMap(({ id, receipt }) => (receipt ? [[id, saysOf(receipt)] as const] : []));
+    if (practising(now) || now.link === 'ended') { if (shown.length || now.page?.screen || now.page?.bytes || now.typed) say('K', `something of the shop is still there: ${shown.map(([id]) => id).join(', ')}`); } else if (tab.blind !== undefined) {
+      for (const [id, receipt] of shown) if (!tab.told.has(receipt)) say('K', `a receipt that this person may not see now: ${id}`);
+      if (tab.blind && !now.sees && (now.page?.screen || now.page?.bytes || now.typed)) say('K', 'the old screen is still there');
+    }
+    // The practice copy has its own book, and its own tests.
+    if (practising(now)) continue;
+    for (const m of written()) if (!m.taken && !tab.session.mine().some((e) => e.id === m.id)) say('D', `this browser keeps an entry, and the page does not know it: ${m.id}`);
     const receipts = receiptIds(now);
     const copies = new Set(copiesOf(now).map((r: ReceiptView) => r.jobId));
     // E. Nothing of another shop is on this page.
@@ -55,6 +66,8 @@ export function broken({ shops, live, out, wrongs, written, waits }: Browser, wi
       if ((saved || proof) && !shopOf(id)?.holds(id, tab.heard.get(id) ?? 0)) say('B', `saved, and the shop does not hold these words: ${id}`);
       if (!proof && saved !== false) say('B', `saved without a receipt: ${id}`);
       if (!proof && shopOf(id)?.jobs.get(id)?.state === 'saved' && !now.page?.boxes.get(id) && [...phasesOf(now, id).values()].includes('matched')) say('A', `a tick without a receipt: ${id}`);
+      // G. A receipt from before the shop did not find the entry is no proof. Only a later answer or a newer word of the machine is.
+      if ((saved || proof) && (jobOf(now, id)?.stateVersion ?? 0) <= (tab.doubts.get(id) ?? -1)) say('G', `saved, and the receipt is older than the question: ${id}`);
       // F. The three are told apart.
       if (key === 'waiting_on_phone' && out.has(id)) say('F', `"waiting on this phone", and it went out: ${id}`);
       if (key === 'dropped' && out.get(id) === 'no, but it went before') say('F', `"not typed in", and nobody asked after the earlier send: ${id}`);
@@ -70,6 +83,8 @@ export function broken({ shops, live, out, wrongs, written, waits }: Browser, wi
   for (const [tag, wish] of wishes) {
     const there = [...shops.values()].map((shop) => ({ shop, jobs: [...shop.jobs.values()].filter((j) => Object.values(j.send).some((v) => v.startsWith(`${tag} `))) }));
     for (const { shop, jobs } of there) {
+      // I. A day stays the same day.
+      for (const { send } of jobs) if (wish.day && send.birthday && send.birthday !== wish.day) say('I', `"${tag}" has the birthday ${wish.day}, and ${send.birthday} went out`);
       // C. The same words are there once, but for each time that the person read of two and wanted them.
       const more = jobs.filter((j) => !GONE.has(j.state)).length;
       if (more > 1 + wish.twice) say('C', `${more} times "${tag}" in one shop, and the person was asked ${wish.twice} times`);

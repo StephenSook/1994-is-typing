@@ -1,12 +1,14 @@
 // One browser of the random test: its storage, its network with all its faults, and its tabs. Each tab is the real session, line, outbox and phone.
-import { act, useSyncExternalStore } from 'react';
+import type { JobInSnapshot, ReceiptView } from '@1994/contract';
+import { act, useMemo, useState, useSyncExternalStore } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import '../../src/phone/view/later';
 import { openLine } from '../../src/app/line';
-import { atRest, openNow, type Line, type NowStore } from '../../src/app/now';
+import { atRest, openNow, practising, type Line, type NowStore } from '../../src/app/now';
+import { startPractice } from '../../src/app/startPractice';
 import { customer, sccv } from '../../src/app/programs/sccv';
 import { usePhone, type PhoneModel } from '../../src/app/usePhone';
-import { openSession, outboxOf, type Session, type Store } from '../../src/session';
+import { openSession, outboxOf, type Mine, type Session, type Store } from '../../src/session';
 import type { Said } from '../../src/words/use';
 import { listIn } from '../map-store';
 import type { Chance } from './chance';
@@ -16,8 +18,19 @@ type Answer = { data: unknown; error: { code?: string } | null; status?: number 
 const BROKEN: Answer = { data: null, error: { code: '' }, status: 0 };
 
 export interface Tab {
+  /** What the last door gave: true when this person may not see the old screen and not every box. */
+  blind?: boolean;
+  /** Every receipt that this tab was told of since then. Nothing else may be on its page. */
+  told: Set<string>;
   dead: boolean; session: Session; now: NowStore; line: Line; phone: PhoneModel; root: Root;
   socket?: Wire;
+  /** The language of this page. */
+  speak(words: Said): void;
+  /** The copy in this browser takes the place of the shop, or does not start. */
+  practice(starts: boolean): void;
+  leavePractice?: () => void;
+  /** Entries that a shop did not find, with the newest version that was known then. Only a later answer may call one Saved. */
+  doubts: Map<string, number>;
   /** For each entry the newest moment of the shop that this tab was told about. */
   heard: Map<string, number>;
 }
@@ -30,17 +43,30 @@ class Wire {
   open = true;
   /** It began with an old picture. The machine tells the newer one when it has caught up. */
   behind = false;
-  constructor(readonly shop: Shop, private readonly slow: () => boolean) {}
+  constructor(readonly shop: Shop, private readonly slow: () => boolean, readonly blind: boolean) {}
   send(text: string) {
     if (!this.open || this.shop.over) return;
     const { t } = JSON.parse(text) as { t: string };
     // A picture that was already on its way comes instead of the new one, and the new one a little later.
     if (t === 'need_snapshot') { this.behind = this.slow(); this.pipe.push(this.behind ? this.shop.old.at(-1)! : this.shop.picture()); }
+    if (t === 'need_full_screen') this.pipe.push(this.screen());
     // A page that hears nothing for too long takes the line for dead.
     if (t === 'here') this.pipe.push({ moment: this.shop.moment, about: [], event: { t: 'here' } });
   }
   close() { this.open = false; }
+  /** A picture of the old screen. What stands on it does not matter here. */
+  screen(): Word {
+    const blank = btoa(' '.repeat(2000));
+    return { moment: this.shop.moment, about: [], event: { t: 'screen', full: true, frame: this.seq + this.pipe.length + 1, rows: 25, cols: 80, cells: blank, colours: blank, cursor: [0, 0], table: 'cp437' } };
+  }
 }
+/** Everything in a receipt that a person could read. */
+export const saysOf = ({ jobId, rev, hidden, fields }: ReceiptView) => JSON.stringify([jobId, rev, hidden, fields.map(({ key, asked, shown, found }) => [key, asked, shown, found])]);
+/** What goes to somebody who may not see every box: the same words without the address. A receipt that proves nothing stays as it is, so that it still proves nothing. */
+const lessOf = (shop: Shop, blind: boolean) => function less<T>(job: T): T {
+  const { id, receipt } = (job ?? {}) as Partial<JobInSnapshot>;
+  return blind && receipt && receipt.kind !== 'undo' && shop.holds(id!, shop.moment) ? { ...job, receipt: { ...receipt, hidden: true, fields: receipt.fields.filter((f) => f.key !== 'address') } } : job;
+};
 
 /** The time of the story. The line keeps the clock of the computer otherwise, and then the time of day goes on while a story stands still. */
 const clock = { now: () => Date.now(), later: (ms: number, run: () => Promise<void>) => { const t = setTimeout(() => void run(), ms); return () => clearTimeout(t); } };
@@ -74,11 +100,16 @@ export function browser(by: Chance, words: Said, { lasting = true } = {}) {
   const out = new Map<string, 'went' | 'not there' | 'no, but it went before'>();
   const sends = new Map<string, number>();
   const happened = new Set<string>();
+  /** The book that each preview was made from. */
+  const heads = new Map<string, number>();
   const wrongs: string[] = [];
   /** Some lines are bad and some are good. */
   const bad = by.of([0.2, 1, 2]);
-  const world = { full: false, offline: false, faults: true, dying: 0, writes: 0, tellTabs: false, loseAnswers: false };
+  const world = { full: false, blind: false, forgets: false, offline: false, faults: true, dying: 0, writes: 0, tellTabs: false, loseAnswers: false };
 
+  const whole = (part: 'mine' | 'waiting') => JSON.parse(kept.get(`1994:${part}`) ?? '[]') as Mine[];
+  /** What stands there in the old form and in the new one. */
+  const both = (part: 'mine' | 'waiting') => { const own = listIn(kept, part); return [...whole(part).filter((e) => !own.some((o) => o.id === e.id)), ...own]; };
   const live = () => tabs.filter((tab) => !tab.dead);
   const tell = (shop: Shop, word: Word) => { for (const tab of live()) if (tab.socket?.open && tab.socket.shop === shop) tab.socket.pipe.push(word); };
   const newShop = () => { const shop = new Shop(by.uuid(), by, tell); shops.set(shop.id, shop); return shop; };
@@ -121,7 +152,7 @@ export function browser(by: Chance, words: Said, { lasting = true } = {}) {
   }
 
   function open(): Tab {
-    const tab = { dead: false, heard: new Map() } as unknown as Tab;
+    const tab = { dead: false, heard: new Map(), doubts: new Map(), told: new Set() } as unknown as Tab;
     const session = openSession(() => storeOf(tab), Date.now, by.uuid);
     if (session.sample() === null) session.keepSample('none');
     const now = openNow(atRest(true, session.mine(), session.toGo()));
@@ -135,11 +166,18 @@ export function browser(by: Chance, words: Said, { lasting = true } = {}) {
       if (tab.dead) return done(BROKEN);
       if (goes && out.get(id!) === 'went') wrongs.push(`C: ${name} went out again before anybody asked about ${id}`);
       if (goes) { out.set(id!, 'went'); sends.set(id!, (sends.get(id!) ?? 0) + 1); }
-      const run = (): Answer => { try { return { data: ask(own, name, args), error: null }; } catch (error) { return { data: null, error: error as { code: string }, status: (error as { status?: number }).status ?? 500 }; } };
+      const run = (): Answer => { try { const data = ask(own, name, args); return { data: own && !Array.isArray(data) ? lessOf(own, world.blind)(data) : data, error: null }; } catch (error) { return { data: null, error: error as { code: string }, status: (error as { status?: number }).status ?? 500 }; } };
+      const doubt = tab.doubts.get(id!);
+      if (name === 'request_undo' && now.get().page?.headRev !== heads.get(args.preview_id as string)) wrongs.push(`H: a yes to a preview of an older book went out for ${id}`);
+      const may = !!tab.blind;
       const give = (answer: Answer, moment = own?.moment ?? 0) => {
         stirs++;
         if (tab.dead) return done(BROKEN);
-        const said = answer.data as { id?: string } | null;
+        if (name === 'preview_undo' && answer.data) { const { previewId, expectedHead } = answer.data as { previewId: string; expectedHead: number }; heads.set(previewId, expectedHead); }
+        // An answer to a question from before the doubt does not end it.
+        if (!answer.error && answer.data && id && tab.doubts.get(id) === doubt) tab.doubts.delete(id);
+        const said = answer.data as { id?: string; receipt?: ReceiptView } | null;
+        if (said?.receipt && may === !!tab.blind) tab.told.add(saysOf(said.receipt));
         if (!answer.error && said?.id) tab.heard.set(said.id, Math.max(moment, tab.heard.get(said.id) ?? 0));
         if (name === 'read_job' && !answer.error && answer.data === null) out.set(id!, 'not there');
         // A no to a later send says nothing about the one before.
@@ -147,6 +185,16 @@ export function browser(by: Chance, words: Said, { lasting = true } = {}) {
         done(answer);
       };
       if (world.offline) return give(BROKEN);
+      // A shop that does not find what it has. The page must not make "not typed in" of it, when anybody had named the entry before.
+      const named = session.mine().find((e) => e.id === id);
+      const { page, answers, heard } = now.get();
+      const known = Math.max(0, page?.jobs.get(id!)?.stateVersion ?? 0, page?.omitted.get(id!) ?? 0, answers.get(id!)?.stateVersion ?? 0, heard?.get(id!) ?? 0);
+      if (name === 'read_job' && own?.jobs.has(id!) && named?.taken && named.of === undefined && (world.forgets || (world.faults && by.luck(6)))) {
+        happened.add('a shop that did not find it');
+        tab.doubts.set(id!, Math.max(known, tab.doubts.get(id!) ?? 0));
+        stirs++;
+        return done({ data: null, error: null });
+      }
       const how = world.loseAnswers && goes ? 'answerLost' : world.faults ? by.pick({ good: 60 / bad, lost: 8, answerLost: 9, late: 6, held: 5, strange: 1, no: goes ? (sends.get(id!)! > 1 ? 8 : 1) : 0 }) : 'good';
       if (how === 'lost') return give(BROKEN);
       if (how === 'answerLost') { run(); return give(BROKEN); }
@@ -166,27 +214,51 @@ export function browser(by: Chance, words: Said, { lasting = true } = {}) {
       if (tab.dead || world.offline || (world.faults && by.luck(8 * bad))) throw new TypeError('Failed to fetch');
       if (shops.get(shopId)!.over) return new Response(null, { status: 410 });
       if (!url.endsWith('/door')) return Response.json({ state: 'starting' }, { status: 202 });
-      return Response.json({ source: 'aws', url: 'wss://machine.example/live', token: 'only-for-this-test', port: 8080, endsAt: LATER, sees: 'everything' });
+      // Before its first door a page takes it that the person may see everything.
+      if (!!tab.blind !== world.blind) tab.told.clear();
+      tab.blind = world.blind;
+      return Response.json({ source: 'aws', url: 'wss://machine.example/live', token: 'only-for-this-test', port: 8080, endsAt: LATER, sees: world.blind ? 'no_screen' : 'everything' });
     };
     class Socket extends Wire {
       constructor() {
         const shop = shops.get(now.get().shopId!)!;
-        super(shop, () => world.faults && !!shop.old.length && by.luck(20));
+        super(shop, () => world.faults && !!shop.old.length && by.luck(20), !!tab.blind);
         stirs++;
         if (tab.dead) return;
         tab.socket = this;
         // A machine that is behind can still say something old first.
         this.behind = world.faults && !!shop.old.length && by.luck(20);
         this.pipe.push(this.behind ? by.of(shop.old) : shop.picture());
+        // A machine that sends it to somebody who may not see it makes a mistake, and the page must not show it.
+        if (!this.blind || by.luck(30)) this.pipe.push(this.screen());
       }
     }
     Object.assign(tab, { session, now });
-    tab.line = openLine({ addresses: { url: '', key: '', gate: 'https://gate.example' }, session, now, form: customer, rpc, request, Socket, clock });
+    // As the page does it: a line that was left can still get an answer, and must not write into the one after it.
+    let stop: () => void = () => undefined;
+    const own = (): NowStore => { let left = false; stop = () => { left = true; }; return { ...now, set: (change) => { if (!left) now.set(change); } }; };
+    const cloud = async () => { stop(); tab.line = openLine({ addresses: { url: '', key: '', gate: 'https://gate.example' }, session, now: own(), form: customer, rpc, request, Socket, clock }); };
+    void cloud();
     const line = async () => { if (tab.dead) throw Error('This page is gone'); return tab.line; };
     const nothing = async () => undefined;
+    tab.practice = (starts) => startPractice({
+      now, session, newBook: false, cloud, leave() { stop(); tab.line.close(); if (tab.socket) tab.socket.open = false; },
+      async open(how, who) { tab.line = await how({ session: who, now: own(), form: customer, onError: nothing }); },
+      async practise({ session: book, now: page, onGone }) {
+        if (!starts) throw Error('The file did not come');
+        tab.leavePractice = () => onGone(Error('The book is gone'));
+        page.set({ practice: 'open', link: 'open', shop: true, shopId: 'practice' });
+        const no = () => Promise.reject(Error('The practice copy cannot do this'));
+        return { async send(entry) { book.sent(entry.id); book.mark(entry.id, { taken: true, shopId: 'practice' }); page.set({ mine: book.mine() }); }, close: nothing, look: nothing, again: nothing, giveKeyboard: nothing, press: nothing, read: async () => true, ask: no, cut: no, takeKeyboard: no, find: no, previewUndo: no, undo: no, restore: no, keepMine: no, lookAgain: no };
+      },
+    });
     function Phone() {
       const said = useSyncExternalStore(now.subscribe, now.get);
-      tab.phone = usePhone({ store: now, now: said, session, line, practise: () => undefined, form: customer, program: sccv, words, forgotten: false, forget: nothing, unsent: '' });
+      const [spoken, speak] = useState(words);
+      tab.speak = speak;
+      const inBrowser = practising(said);
+      const book = useMemo(() => (inBrowser ? session.practice() : session), [inBrowser]);
+      tab.phone = usePhone({ store: now, now: said, session: book, line, practise: () => undefined, form: customer, program: sccv, words: spoken, forgotten: false, forget: nothing, unsent: '' });
       return null;
     }
     tab.root = createRoot(document.createElement('div'));
@@ -213,7 +285,10 @@ export function browser(by: Chance, words: Said, { lasting = true } = {}) {
   function hear(tab: Tab, most = Infinity) {
     const wire = tab.socket;
     for (let n = 0; n < most && !tab.dead && wire?.open && wire.pipe.length; n++) {
-      const { event, moment, about } = wire.pipe.shift()!;
+      const { moment, about, event: whole } = wire.pipe.shift()!;
+      const less = lessOf(wire.shop, wire.blind);
+      const event = less(whole.jobs ? { ...whole, jobs: (whole.jobs as JobInSnapshot[]).map(less) } : whole);
+      for (const { receipt } of [event as unknown as JobInSnapshot, ...(event.jobs as JobInSnapshot[] | undefined) ?? []]) if (receipt) tab.told.add(saysOf(receipt));
       stirs++;
       wire.seq++;
       if (world.faults && by.luck(5)) continue;
@@ -244,8 +319,15 @@ export function browser(by: Chance, words: Said, { lasting = true } = {}) {
       return rows;
     },
     /** What this browser has written down, also when no page is open. */
-    written: () => listIn(kept, 'mine').reverse(),
-    waits: () => listIn(kept, 'waiting'),
+    written: () => both('mine').reverse(),
+    waits: () => both('waiting'),
+    /** A tab that still has the page of yesterday keeps its lists whole, and knows nothing of shops of other people. */
+    yesterday(entry: Mine) {
+      if (!lasting || world.full) return false;
+      for (const part of ['mine', 'waiting'] as const) kept.set(`1994:${part}`, JSON.stringify(part === 'mine' ? [entry, ...whole(part)] : [...whole(part), entry]));
+      world.tellTabs = true;
+      return true;
+    },
   };
 }
 export type Browser = ReturnType<typeof browser>;

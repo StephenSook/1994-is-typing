@@ -3,7 +3,7 @@ import type { CutStatus, Form, JobInSnapshot, Key, ReceiptView, RecordRow, UndoP
 import type { Ask, Question } from '../desk/history/asked';
 import { proofOf } from '../phone/match';
 import type { Phone } from '../phone/says';
-import { forgotten, type Page } from '../phone/page';
+import type { Page } from '../phone/page';
 import type { Mine } from '../session';
 
 export interface Now {
@@ -38,7 +38,7 @@ export interface Now {
   cut?: CutStatus['state'];
   /** What this tab asked of the shop: put back, undo and cut, the oldest first. */
   asks?: readonly Ask[];
-  /** One more each time the store is emptied. */
+  /** One more each time the page lets go of a shop. */
   visit?: number;
   /** The shop cannot be reached since then. */
   lostAt?: number;
@@ -88,12 +88,12 @@ export const atRest = (connected: boolean, mine: readonly Mine[], waiting: numbe
   link: connected ? 'resting' : 'off', shop: false, page: null, answers: new Map(), failed: new Map(), phone: { mode: 'cloud' }, waiting, mine, sees: true,
 });
 
-/** Another shop, in or out of practice, or another right to see: then nothing that was said before stays. This is the only place that empties the store. */
+/** Nobody has to remember to let go: the store sees by itself that it is another shop, in or out of practice, or another right to see. */
 function emptied(now: Now, next: Now): Partial<Now> {
   const shopOf = ({ shopId, page }: Now) => shopId ?? page?.shopId;
   const moved = (!!shopOf(now) && shopOf(now) !== shopOf(next)) || practising(now) !== practising(next);
   if (!moved && maySee(now) === maySee(next)) return {};
-  return { page: moved || !now.page ? null : forgotten(now.page), answers: new Map(), heard: undefined, asks: [], typed: undefined, cut: undefined, visit: (now.visit ?? 0) + 1, ...(moved && { failed: new Map() }) };
+  return { ...letGo(now), ...(moved && { failed: new Map() }) };
 }
 
 /**
@@ -102,12 +102,20 @@ function emptied(now: Now, next: Now): Partial<Now> {
  * windows, the room and the sounds can never read two different states of one entry.
  */
 export function openNow(first: Now) {
-  const whole = (next: Now): Now => {
+  function whole(next: Now): Now {
+    // What the machine or an answer said before the last doubt about an entry is no proof any more. Only a newer word, or a new answer, is.
+    const stale = next.mine.filter((e) => e.since !== undefined && (jobOf(next, e.id)?.stateVersion ?? Infinity) <= e.since);
+    if (stale.length) {
+      const answers = new Map(next.answers);
+      const page = next.page && { ...next.page, jobs: new Map(next.page.jobs), omitted: new Map(next.page.omitted) };
+      for (const { id, since } of stale) { answers.delete(id); page?.jobs.delete(id); page?.omitted.set(id, Math.max(since!, page.omitted.get(id) ?? 0)); }
+      next = { ...next, answers, page };
+    }
     if (!next.page) return next;
     const page = withAnswers(next.page, next.answers);
-    // Who loses the right to see the screen keeps no picture of it, no letters and no bytes, anywhere on the page.
+    // Who may not see the screen keeps no picture of it, no letters and no bytes, anywhere on the page.
     return maySee(next) ? { ...next, page } : { ...next, typed: undefined, page: { ...page, screen: undefined, bytes: undefined } };
-  };
+  }
   let now = whole(first);
   const heard = new Set<() => void>();
   return {
@@ -133,6 +141,17 @@ export function jobOf({ page, answers }: Pick<Now, 'page' | 'answers'>, id: stri
   const answer = answers.get(id);
   return answer && (!page || newer(page, answer)) ? answer : page?.jobs.get(id);
 }
+/** The newest version that anybody named of this job. 0: nobody did. */
+export const versionOf = ({ page, answers, heard }: Pick<Now, 'page' | 'answers' | 'heard'>, id: string) =>
+  Math.max(0, ...[page?.jobs.get(id)?.stateVersion, page?.omitted.get(id), answers.get(id)?.stateVersion, heard?.get(id)].filter((n) => n !== undefined));
+/**
+ * The one place where a page lets go of a shop: another shop, the end of it, the practice copy, or a person who may see more or less than before.
+ * Nothing that it was told stays. Only the versions do, so that an older picture is not believed later. What is shown next comes out of the next picture.
+ */
+export const letGo = (now: Now) => ({
+  page: null, answers: new Map(), typed: undefined, asks: [], cut: undefined, visit: (now.visit ?? 0) + 1,
+  heard: new Map([...now.heard ?? [], ...now.page?.omitted ?? [], ...now.page?.jobs ?? [], ...now.answers].map(([id]) => [id, versionOf(now, id)])),
+} satisfies Partial<Now>);
 export const settled = (job: JobInSnapshot | undefined) => !!job && SETTLED.has(job.state);
 
 /** The page with the database's own answers put in, where they are newer. */

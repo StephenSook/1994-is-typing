@@ -1,5 +1,7 @@
-import type { ReceiptView } from '@1994/contract';
+import type { Form, ReceiptView } from '@1994/contract';
 import { provenBy, type Now } from '../../app/now';
+import { fieldsFor } from '../../app/reader';
+import { seenOf } from '../../phone/view/checks';
 
 type Known = Pick<Now, 'mine' | 'phone' | 'page'>;
 
@@ -13,5 +15,5 @@ export function copiesOf(now: Known): ReceiptView[] {
   return [...byRev.values()].sort((a, b) => b.rev - a.rev);
 }
 
-/** The newest saved entry whose words this person may read. */
-export const lastProof = (now: Known) => copiesOf(now).find((r) => r.fields.length > 0);
+/** The newest saved entry whose words this person may read, with only the boxes that they may see. */
+export const lastProof = (now: Known, form: Form) => copiesOf(now).map((r) => seenOf(r, fieldsFor(form, 'guest'))).find((r) => r.fields.length > 0);

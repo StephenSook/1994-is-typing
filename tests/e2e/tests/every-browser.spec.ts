@@ -158,3 +158,59 @@ test('an undo waits for its preview, and the keyboard alone is enough', async ({
   await page.keyboard.press('Enter');
   await expect(shop.answer).toContainText('This entry was undone');
 });
+
+/** The files that do not come for now, until the signal is back. */
+async function without(page: Page, missing: (path: string, html: string) => boolean) {
+  const html = await (await page.context().request.get('/')).text();
+  const state = { down: true, refused: 0 };
+  await page.route('**/assets/*.js', async (route) => {
+    if (state.down && missing(new URL(route.request().url()).pathname, html)) { state.refused++; return route.abort(); }
+    return route.continue();
+  });
+  return state;
+}
+
+test('without any later file the form is filled, sent and answered, and "Try again" brings the rest', async ({ page, shop }) => {
+  const files = await without(page, (path, html) => !html.includes(path));
+  test.setTimeout(60000);
+  await page.goto('/');
+  const form = page.locator('.ph');
+  await form.locator('[name=name]').fill('Sample, Ann');
+  await form.locator('[name=postcode]').fill('50010000');
+  await form.locator('[name=state]').fill('PE');
+  await form.locator('.ph-main').click();
+  await expect(form.locator('.answer-title')).toHaveText(/\S/);
+  // Every next step is there: another one, and another try.
+  await expect(form.getByRole('button', { name: 'Add another' })).toBeVisible();
+  await expect(form.getByRole('button', { name: 'Try again' })).toBeVisible();
+  // Without the file of the line it is still on this phone, and the page says so.
+  await expect(form.locator('.answer-title')).not.toHaveText('Saved');
+  expect((await shop.see()).jobs.filter((j) => j.values?.name === 'SAMPLE, ANN')).toEqual([]);
+  expect(files.refused).toBeGreaterThan(0);
+
+  files.down = false;
+  await form.getByRole('button', { name: 'Try again' }).click();
+  await expect.poll(async () => (await shop.see()).jobs.find((j) => j.values?.name === 'SAMPLE, ANN')?.state, { timeout: 20000 }).toBe('saved');
+  // Either the whole answer comes in its place, or the page is loaded anew and has the entry in its list. Only the later files know both.
+  await expect(form.locator('.answer, .last button').first()).toBeVisible({ timeout: 15000 });
+  await expect(form).toContainText('Saved', { timeout: 15000 });
+});
+
+test.describe('another language whose words do not come', () => {
+  test.use({ locale: 'pt-BR' });
+  test('the page is there in English, says so, and speaks the language when the words come', async ({ page }) => {
+    const files = await without(page, (path) => /\/pt-BR-/.test(path));
+    await page.goto('/');
+    await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeVisible();
+    await expect(page.locator('.ph').getByRole('button', { name: 'Try again' })).toBeVisible();
+    files.down = false;
+    await page.locator('.ph').getByRole('button', { name: 'Try again' }).click();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'pt-BR', { timeout: 15000 });
+    await expect(page.locator('.ph').getByRole('button', { name: 'Salvar', exact: true })).toBeVisible();
+  });
+  test('without the file that says who read a translation, the translation is there all the same', async ({ page }) => {
+    await without(page, (path) => /\/review-/.test(path));
+    await page.goto('/');
+    await expect(page.locator('.ph').getByRole('button', { name: 'Salvar', exact: true })).toBeVisible();
+  });
+});

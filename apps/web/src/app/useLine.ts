@@ -19,7 +19,9 @@ export function useLine(connect: Connect | null, practise: Practise, session: Se
     // A line that was left can still get an answer. It must not write into the one that came after it.
     const own: NowStore = { ...now, set: (change) => { if (!left) now.set(change); } };
     const line = how({ session: who, now: own, form, onError: (error) => console.warn(error) });
-    opened.current = { line, leave: () => { left = true; void line.then((l) => l.close(), () => undefined); } };
+    const mine = opened.current = { line, leave: () => { left = true; void line.then((l) => l.close(), () => undefined); } };
+    // One that did not open is not kept, so the next tap opens a new one.
+    line.catch(() => { if (opened.current === mine) opened.current = undefined; });
     return line;
   }, [leave, now, form]);
 
@@ -34,12 +36,14 @@ export function useLine(connect: Connect | null, practise: Practise, session: Se
     const look = () => {
       if (document.visibilityState !== 'visible') return;
       document.removeEventListener('visibilitychange', look);
-      if (connect && !opened.current) cloud().catch((error: unknown) => { opened.current = undefined; console.error(error); now.set({ link: 'lost', lostAt: now.get().lostAt ?? Date.now() }); });
+      // The file of the line did not come. The next signal brings another try, and so does the next tap.
+      if (connect && !opened.current) cloud().catch((error: unknown) => { console.error(error); now.set({ link: 'lost', lostAt: now.get().lostAt ?? Date.now() }); window.addEventListener('online', look, { once: true }); });
     };
     document.addEventListener('visibilitychange', look);
     look();
     return () => {
       document.removeEventListener('visibilitychange', look);
+      window.removeEventListener('online', look);
       leave();
     };
   }, [connect, cloud, leave, now]);

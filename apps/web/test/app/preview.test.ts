@@ -245,3 +245,20 @@ it.each<[string, (o: Awaited<ReturnType<typeof open>>) => unknown]>([
   if (_ !== 'the page goes away') expect(page.now.get().link).toBe('ended');
   page.line.close();
 });
+
+it('a page that is hidden before the first answer rings nobody, and goes on when somebody looks again', async () => {
+  let answer: (v: null) => void = () => undefined;
+  const { ask, clock, rings, heads, page } = await open(() => new Promise((done) => { answer = done; }), () => null, previewAt);
+  const end = ask();
+  await clock.settle();
+  see('hidden');
+  answer(null);
+  await clock.pass(MINUTE);
+  expect([heads.length, rings]).toEqual([1, []]);
+  see('visible');
+  await clock.settle();
+  expect(rings).toEqual([undefined]);
+  await clock.pass(2000);
+  expect(end.preview).toBeTruthy();
+  page.line.close();
+});

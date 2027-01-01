@@ -26,7 +26,7 @@ export function mayBeIn(now: Now, session: Session, origin: Origin): string[] {
   const all = family(mine, origin);
   const out = (e: Mine) => {
     const job = jobOf(now, e.id);
-    return job ? NOT_IN.has(job.state) : e.refused || (now.failed.get(e.id) ?? UNKNOWN) !== UNKNOWN || (!e.tried && !e.taken && !!e.shopId && !open.includes(e.shopId));
+    return job ? NOT_IN.has(job.state) : !e.gone && (e.refused || (now.failed.get(e.id) ?? UNKNOWN) !== UNKNOWN || (!e.tried && !e.taken && !!e.shopId && !open.includes(e.shopId)));
   };
   const missing = [...origin.heirs ?? [], ...all.flatMap((e) => e.heirs ?? [])].filter((id) => !mine.some((e) => e.id === id));
   return [...new Set([...all.filter((e) => !out(e)).map((e) => e.id), ...missing])];

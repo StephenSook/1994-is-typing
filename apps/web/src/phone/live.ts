@@ -1,7 +1,6 @@
 import { ClientMessage, DoorAnswer, LiveEvent, type Door, type Key } from '@1994/contract';
 import { MOST } from './limit';
-import { forgotten } from './page';
-import { initial, receive, reconnect, signalAge, type Page } from './store';
+import { initial, receive, reconnect, seenBy, signalAge, type Page } from './store';
 
 /** AWS cuts a socket after 60 silent seconds, and counts each message as somebody being there. */
 const HERE_EVERY = 20000;
@@ -182,6 +181,8 @@ export function live(options: Options) {
     try {
       const answer = DoorAnswer.parse(await options.door());
       if (closed || id !== generation) return;
+      // First this line lets go, and then the page is told.
+      if (answer.source === 'aws' && answer.sees !== page.sees) page = seenBy(page, answer.sees);
       options.onDoor?.(answer);
       if (closed || answer.source === 'practice' || answer.source === 'old_pc' || answer.source === 'old_app') return;
       if (answer.source !== 'aws') return schedule(answer.retryAfterSeconds * 1000);
@@ -211,8 +212,6 @@ export function live(options: Options) {
   return {
     ready: open(),
     get page() { return page; },
-    /** The store was emptied, so this copy of it is too. */
-    forget() { update(forgotten(page)); },
     get badMessages() { return badMessages; },
     send,
     /** One key for the old program. Only the person who holds the keyboard has a lease, and each press has its number. */

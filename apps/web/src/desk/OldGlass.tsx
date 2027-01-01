@@ -6,7 +6,7 @@ import { useWords } from '../words/use';
 import type { BoxAt, OldPicture } from './types';
 import './old-glass.css';
 
-interface Props extends Pick<OldScreenProps, 'glass' | 'zoom' | 'follow' | 'canCopy' | 'lang'> {
+interface Props extends Pick<OldScreenProps, 'glass' | 'zoom' | 'follow' | 'canCopy' | 'lang' | 'quiet'> {
   picture?: OldPicture;
   label: string;
   /** The box that is being typed now. It gets a frame around it, never a new colour. */

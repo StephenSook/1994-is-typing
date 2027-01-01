@@ -1,0 +1,158 @@
+// What a person may no longer see is nowhere on the page: not in the store, not on the old screen, not in what is read out.
+import type { JobInSnapshot, ReceiptView } from '@1994/contract';
+import { act, fireEvent, render, screen as page } from '@testing-library/react';
+import { afterEach, expect, it, vi } from 'vitest';
+import { OldScreen } from '../../src/look/crt';
+import { machineOf } from '../../src/desk/machine';
+import { whatNow } from '../../src/desk/whatNow';
+import { atRest, jobOf, type Now } from '../../src/app/now';
+import { sccv, customer } from '../../src/app/programs/sccv';
+import { startPractice } from '../../src/app/startPractice';
+import { statusOf } from '../../src/app/usePhone';
+import { initial } from '../../src/phone/page';
+import { job, receiptFor, screen } from '../../src/draft-assets/recorded';
+import { loadWords } from '../../src/words';
+import { ID, mine, openPage } from './open-page';
+import { LATER, phone, table } from './real-line';
+
+const words = await loadWords('en');
+afterEach(() => vi.useRealTimers());
+const SECRET = '11122233344000';
+const whole = receiptFor(ID, mine().send);
+const less: ReceiptView = { ...whole, hidden: true, fields: whole.fields.filter((f) => f.key !== 'cic') };
+const saved = (receipt: ReceiptView): JobInSnapshot => ({ id: ID, kind: 'add', state: 'saved', stateVersion: 4, receipt });
+const door = (sees: 'everything' | 'no_screen') => async () => Response.json({ source: 'aws', url: 'wss://machine.example/live', token: 'only-for-this-test', port: 8080, endsAt: LATER, sees });
+/** The person's own words stay, and everything that the shop told is looked at. */
+const told = ({ page: p, answers, typed }: Now) => JSON.stringify([[...p?.jobs.values() ?? []], [...answers.values()], typed, p?.screen && [...p.screen.cells], p?.bytes]);
+const bytes = { t: 'bytes', file: 'CVBCLIEN.DBF', at: 1, hex: '53' } as const;
+
+async function open() {
+  const all = phone({ computer: true });
+  const tab = all.open();
+  await tab.hear(table([], 1));
+  tab.session.remember(mine(undefined, { shopId: all.opened[0], tried: true }));
+  tab.now.set({ mine: tab.session.mine() });
+  await tab.hear(table([saved(whole)], 8), screen('main-menu'), bytes);
+  expect(told(tab.now.get())).toContain(SECRET);
+  expect(tab.now.get().page!.screen).toBeTruthy();
+  return { ...all, ...tab };
+}
+
+it('a new picture of the shop with fewer boxes in a receipt of the same version is taken as it is', async () => {
+  const { hear, now, line } = await open();
+  await hear({ ...table([saved(less)], 8), eventNo: 9 } as never);
+  expect(told(now.get())).not.toContain(SECRET);
+  expect(jobOf(now.get(), ID)?.receipt?.fields).toEqual(less.fields);
+  line.close();
+});
+
+it('with the right to see the screen everything goes at once, and nothing of it comes back with the right', async () => {
+  const { hear, now, line, gate, newSocket } = await open();
+  gate.door = door('no_screen');
+  await newSocket();
+  const gone = () => { expect([now.get().page?.screen, now.get().page?.bytes, now.get().typed]).toEqual([undefined, undefined, undefined]); expect(told(now.get())).not.toContain(SECRET); };
+  gone();
+  expect(now.get().sees).toBe(false);
+  // A machine that sends them by mistake changes nothing.
+  await hear({ ...table([saved(less)], 8), eventNo: 9 } as never, screen('main-menu'), bytes);
+  gone();
+  expect(jobOf(now.get(), ID)?.receipt?.fields).toEqual(less.fields);
+  gate.door = door('everything');
+  await newSocket();
+  gone();
+  expect(jobOf(now.get(), ID)).toBeUndefined();
+  // An older picture is not believed either, because the page still knows how far the entry was.
+  await hear({ ...table([{ ...saved(whole), state: 'checking', stateVersion: 3, receipt: undefined }], 8), eventNo: 9 } as never);
+  expect(jobOf(now.get(), ID)).toBeUndefined();
+  line.close();
+});
+
+it('an answer that was given to somebody who might see more is asked for again', async () => {
+  const { now, line, gate, newSocket, database, session, calls } = await open();
+  let answer = (_: unknown) => {};
+  database.read_job = () => new Promise((done) => { answer = done; });
+  const reading = line.read(ID);
+  await vi.waitFor(() => expect(calls.some(([name]) => name === 'read_job')).toBe(true));
+  gate.door = door('no_screen');
+  await newSocket();
+  database.read_job = async () => saved(less);
+  answer(saved(whole));
+  await reading;
+  expect(told(now.get())).not.toContain(SECRET);
+  expect(session.mine()[0]!.taken).toBe(true);
+  line.close();
+});
+
+it.each([401, 403, 404, 410])('a shop that ends with %i leaves nothing of itself on the page, and its entry is "could not tell"', async (status) => {
+  const { now, line, gate, is } = await open();
+  gate.door = async () => new Response(null, { status });
+  line.again();
+  await is('ended');
+  expect(now.get().page).toBeNull();
+  expect(told(now.get())).not.toContain(SECRET);
+  expect(machineOf(now.get())).toBe('none');
+  expect(statusOf(now.get(), ID, words, sccv).title).toBe('Could not tell');
+  line.close();
+});
+
+it('the practice copy begins without the shop, and the shop begins without the practice copy', async () => {
+  const { now, line, session } = await open();
+  const begin = { now, session, newBook: false, practise: () => new Promise<never>(() => undefined), leave: () => line.close(), cloud: async () => undefined };
+  let gone = (_: unknown) => {};
+  startPractice({ ...begin, open: (how, who) => { void how({ session: who, now, form: customer, onError: () => undefined }); return new Promise((_, fail) => { gone = fail; }); } });
+  expect(told(now.get())).not.toContain(SECRET);
+  expect(now.get().page).toBeNull();
+  now.set({ page: { ...initial('practice'), jobs: new Map([[ID, saved(whole)]]) } });
+  gone(Error('The book is gone'));
+  await vi.waitFor(() => expect(now.get().page).toBeNull());
+  // How far the entry was is still known, so an old picture cannot bring back what was before.
+  expect(now.get().heard?.get(ID)).toBe(4);
+});
+
+it('the words of the old screen go in the same moment as its picture, also those that are read out', () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  const event = (name: string) => { const { cells, colours, ...rest } = screen(name) as { cells: string; colours: string; rows: 25; cols: 80; frame: number; cursor: [number, number]; table: string }; const of = (t: string) => Uint8Array.from(atob(t), (c) => c.charCodeAt(0)); return { ...rest, cells: of(cells), colours: of(colours) }; };
+  const { rerender, container } = render(<OldScreen label="x" lang="pt" screen={event('main-menu')} />);
+  const now = () => ['.crt-words', '.crt-say'].map((c) => container.querySelector(c)!.textContent!.trim() !== '');
+  act(() => { vi.advanceTimersByTime(3000); });
+  expect(now()).toEqual([true, true]);
+  rerender(<OldScreen label="x" lang="pt" screen={null} />);
+  expect(now()).toEqual([false, false]);
+  act(() => { vi.advanceTimersByTime(3000); });
+  expect(now()).toEqual([false, false]);
+});
+
+it('who may not see the screen is not asked to look at it, and reads no words of it', async () => {
+  const { hear, store } = await openPage({ entries: [mine()] });
+  fireEvent.click(document.querySelector<HTMLElement>('.last button')!);
+  await hear(job(ID, 'unsure'));
+  expect(page.getByText('Please look at the screen. Is it there?')).toBeTruthy();
+  act(() => store.set({ sees: false }));
+  const foot = document.querySelector<HTMLElement>('.ph-foot')!;
+  expect(foot.textContent).toContain('Someone who sees the screen has to look.');
+  expect(foot.textContent).not.toContain('Is it there?');
+  expect([...foot.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Add another']);
+  await hear({ ...job(ID, 'refused', { reason: 'CODIGO JA CADASTRADO' }), stateVersion: 40 } as never);
+  expect(foot.textContent).toContain('The old program said no');
+  expect(foot.textContent).not.toContain('CODIGO');
+});
+
+it('the desk and the phone say the same about the machine', () => {
+  const base: Now = { ...atRest(true, [], 0), link: 'open', shop: true, shopId: 's', phone: { mode: 'cloud', machine: 'aws' } };
+  const at = (change: Partial<Now>, own = {}) => ({ ...base, ...change, page: { ...initial('s'), seq: 1, power: 'on' as const, needSnapshot: false, ...own } });
+  const both = (now: Now) => {
+    const machine = machineOf(now);
+    return [machine, statusOf(now, ID, words, sccv).title === whatNow({ now, form: customer, machine } as never, words.t)];
+  };
+  for (const sees of [true, false]) {
+    expect(both(at({ sees }, { power: 'stop_asked' }))).toEqual(['off', true]);
+    expect(both(at({ sees }, { power: 'stopped' }))).toEqual(['off', true]);
+    expect(both(at({ sees }, { power: 'starting' }))).toEqual(['starting', true]);
+    // A gap in the numbers, and the time until the new picture is here.
+    expect(both(at({ sees }, { needSnapshot: true }))).toEqual(['checking', true]);
+    expect(both(at({ sees, link: 'opening' }, { needSnapshot: true }))).toEqual(['checking', true]);
+  }
+  expect(machineOf(at({ sees: false }))).toBe('on');
+  // The first picture ever is still on its way.
+  expect(machineOf(at({ sees: true, askedAt: 1 }))).toBe('starting');
+});

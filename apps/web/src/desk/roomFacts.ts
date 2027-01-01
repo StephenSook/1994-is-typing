@@ -20,7 +20,7 @@ const IN_LINE = new Set(['waiting', 'typing', 'checking']);
 export const papersOf = ({ page }: Now) => Math.min(SPIKE, [...(page?.jobs.values() ?? [])].filter((job) => IN_LINE.has(job.state)).length);
 
 export const powerOf = (machine: MachineState): Pick<RoomState, 'power' | 'cut'> => ({
-  power: machine === 'on' || machine === 'starting' ? machine : 'stopped',
+  power: machine === 'checking' ? 'on' : machine === 'on' || machine === 'starting' ? machine : 'stopped',
   // No computer at all is not a power cut: the lamp stays on, and the glass says why it is dark.
   cut: machine === 'off',
 });

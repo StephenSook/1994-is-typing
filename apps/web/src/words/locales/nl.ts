@@ -36,6 +36,7 @@ export default {
     phoneOnly: "Alleen op deze telefoon.",
     offlineHint: "Je kunt het formulier nog invullen.",
     unsureHint: "Kijk op het scherm. Staat het er?",
+    unsureElse: "Iemand die het scherm ziet, moet kijken.",
     practiceHint: "Deze kopie blijft in de browser.",
     practiceCopy: "Oefenkopie in je browser",
     practiceOffer: "Het echte oude programma draait ook in deze browser. Geen winkel krijgt wat je typt.",

@@ -36,6 +36,7 @@ export default {
     phoneOnly: "Jen v tomto telefonu.",
     offlineHint: "Formulář můžete dál vyplňovat.",
     unsureHint: "Podívejte se na obrazovku. Je to tam?",
+    unsureElse: "Musí se podívat někdo, kdo vidí obrazovku.",
     practiceHint: "Kopie zůstane v prohlížeči.",
     practiceCopy: "Cvičná kopie ve vašem prohlížeči",
     practiceOffer: "Skutečný starý program lze spustit i v tomto prohlížeči. Žádný obchod nedostane, co napíšete.",

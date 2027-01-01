@@ -69,7 +69,7 @@ it('maps each new request to its named function with the same id', async () => {
   expect(rpc).toHaveBeenCalledTimes(1);
   rpc.mockResolvedValueOnce({ data: null, error: { code: 'PT409', details: 'book_moved' }, status: 409 });
   await expect(api.previewUndo(preview.targetJobId, preview.expectedHead)).rejects.toMatchObject({ code: 'PT409', status: 409, details: 'book_moved' });
-  const ask = { request_id: job.id, guest_credential: session.guestCredential };
+  const ask = { shop_id: session.shopId, request_id: job.id, guest_credential: session.guestCredential };
   for (const kind of ['undo', 'restore', 'desk', 'edit'] as const) {
     rpc.mockResolvedValueOnce({ data: { ...job, kind }, error: null });
     switch (kind) {

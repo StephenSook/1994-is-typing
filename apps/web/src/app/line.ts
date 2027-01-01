@@ -11,8 +11,10 @@ import { NoSuchJob, UnclearAnswer } from '../phone/answer';
 import { permanentReason } from '../phone/delivery';
 import { outboxOf, UNKNOWN, type Addresses, type Mine, type Session } from '../session';
 import { dropDatabase } from './forget';
-import { jobOf, settled, type Line, type NowStore } from './now';
+import { after, type Happened } from './job';
+import { jobOf, letGo, settled, versionOf, type Line, type NowStore } from './now';
 import { previews, waitForPreview } from './preview';
+import { OtherRecord, sameRecord } from './reread';
 import { goesByItself, type OpenShop } from './whichShop';
 import { withPage } from './withPage';
 
@@ -52,27 +54,35 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
   let closed = false;
   /** Counts the shops that begin and end here. What was still busy with one before finds out that it is over. */
   let turn = 0;
+  /** Counts how often it changed what this person may see. */
+  let rights = 0;
   const waits = previews();
   let cancelLook: (() => void) | undefined;
   let failures = 0;
   let cancel: (() => void) | undefined;
 
   const mine = () => now.set({ mine: session.list(shop?.shopId) });
-  /** An answer that is older than another one about the same entry is thrown away. `visit`: and so is one from before the store was emptied. */
+  /** An answer that is older than another one about the same entry is thrown away. `visit`: and so is one that was asked for before the page let go. */
   const answered = (job: JobInSnapshot, visit = now.get().visit) => {
+    learn(job.id, { it: 'answer' });
+    mine();
     const { answers } = now.get();
     if (visit !== now.get().visit) return;
     if (job.stateVersion >= (answers.get(job.id)?.stateVersion ?? 0)) now.set({ answers: new Map(answers).set(job.id, job) });
   };
   const head = () => now.get().page?.headRev ?? 0;
-  /** A good answer that was on its way while the book changed can be out of date, so the database is asked again. */
+  /** A good answer that was on its way while the book changed can be out of date, and so can one that was asked for before the last doubt. Then the database is asked again. */
   async function fresh(id: string, ask: () => Promise<JobInSnapshot>): Promise<JobInSnapshot> {
     for (let next = ask; ; next = () => api.readJob(id)) {
-      const before = head();
+      const [before, asked, seen] = [head(), entryOf(id)?.asked, rights];
       const job = await next();
-      if (job.state !== 'saved' || before === head()) return job;
+      // What somebody was told who might see more is nothing for somebody who may see less.
+      if ((job.state !== 'saved' || before === head()) && asked === entryOf(id)?.asked && seen === rights) return job;
     }
   }
+  /** Something happened to an entry of this phone. It counts on this page also when there is no room to write it down. */
+  function learn(id: string, what: Happened) { const entry = entryOf(id); if (entry) session.know(id, after(entry, what)); }
+  const missing = (id: string) => learn(id, { it: 'missing', known: versionOf(now.get(), id) });
   const count = () => now.set({ waiting: session.toGo(now.get().link === 'ended' ? '' : shop?.shopId) });
   /** The shop that takes entries now. Another tab can have moved this browser to a different one, and then nothing goes to this one. */
   const taking = (): OpenShop | null => {
@@ -90,7 +100,18 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     const before = now.get().page;
     now.set(withPage(now.get(), page, form));
     // The shop has one that it said no to. An earlier send of it was only slow. So nobody says any longer that it is not there.
-    for (const { id, refused } of now.get().mine) if (refused && page.jobs.has(id) && !before?.jobs.has(id)) void ask(id).catch(onError);
+    let more = false;
+    for (const { id, refused, gone, taken, since = 0 } of now.get().mine) {
+      const job = page.jobs.get(id);
+      if (!job) continue;
+      if (refused) { if (!before?.jobs.has(id)) void ask(id).catch(onError); continue; }
+      if (page.needSnapshot) continue;
+      // A new picture still has one that the database did not find. Only the database can end that doubt, so it is asked again.
+      if (gone) { if (!before || before.needSnapshot) void readNow(id).catch(onError); continue; }
+      // The machine named it, so the shop has it. That stays known also when the next answer does not come.
+      if (!taken && job.stateVersion > since) { learn(id, { it: 'answer' }); more = true; }
+    }
+    if (more) mine();
   };
 
   function onDoor(answer: DoorAnswer) {
@@ -100,10 +121,10 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     // The door knows of the computer, but it is the computer itself that has to speak. Only "it is starting" is a reason to wait longer.
     const quietFrom = answer.source === 'aws' ? now.get().quietFrom ?? clock.now() : answer.source === 'starting' ? clock.now() : undefined;
     const link = answer.source === 'practice' ? (answer.reason === 'full' ? 'busy' : 'closed') : answer.source === 'old_app' ? 'old' : 'opening';
-    // Only the door of a real computer says what this page may see. Until then it is what it was.
-    const { visit } = now.get();
-    now.set({ link, quietFrom, lostAt: undefined, phone: { ...said, offline: phone.offline }, sees: answer.source === 'aws' ? answer.sees === 'everything' : now.get().sees });
-    if (now.get().visit !== visit) socket?.forget();
+    // Only a door that opens says what this person may see. While it is shut nothing changes about that.
+    const sees = answer.source === 'aws' ? answer.sees === 'everything' : now.get().sees;
+    if (sees !== now.get().sees) rights++;
+    now.set({ ...(sees !== now.get().sees && letGo(now.get())), link, quietFrom, lostAt: undefined, phone: { ...said, offline: phone.offline }, sees });
     if (link === 'busy') later(20000, open);
   }
 
@@ -130,7 +151,8 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     waits.stop(Error('That shop has ended'));
     socket?.close();
     if (shop) session.forgetShop(shop.shopId);
-    now.set({ link: 'ended', shop: false, askedAt: undefined, cut: undefined });
+    now.set({ ...letGo(now.get()), link: 'ended', shop: false, askedAt: undefined });
+    mine();
     outbox?.close();
     outbox = undefined;
     count();
@@ -192,11 +214,23 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
   async function openEntries({ shopId }: GuestShop, over: () => boolean) {
     outbox?.close();
     if (!session.keepOutbox(shopId)) throw noRoom();
+    async function readOwn(id: string) {
+      try { return await fresh(id, () => api.readJob(id, shopId)); } catch (error) {
+        // The shop had it and does not find it any more. That is no reason to send it once more: a person decides.
+        if (!(error instanceof NoSuchJob) || !entryOf(id)?.taken) throw error;
+        missing(id);
+        mine();
+        throw new UnclearAnswer();
+      }
+    }
     const own = await openOutbox({
-      shopId, onError, send: (job) => fresh(job.id, () => api.addJob(job)), readJob: (id) => fresh(id, () => api.readJob(id, shopId)),
-      onChange: (_, answer) => { if (answer) { session.mark(answer.id, { taken: true, refused: undefined }); answered(answer); } count(); void refused(); },
+      shopId, onError, readJob: readOwn,
+      // The machine can have named it while it waited here. Then it is there already, and is only asked about.
+      send: (job) => (entryOf(job.id)?.taken ? readOwn(job.id) : fresh(job.id, () => api.addJob(job))),
+      onChange: (_, answer) => { if (answer) answered(answer); count(); void refused(); },
       mayGo(id) {
-        if (session.shop()?.shopId !== shopId || !session.mark(id, { tried: true })) return false;
+        const entry = entryOf(id);
+        if (session.shop()?.shopId !== shopId || (entry && !session.mark(id, after(entry, { it: 'goes' })))) return false;
         // From this moment on it does not wait on this phone any more, however long the answer takes.
         mine();
         count();
@@ -256,7 +290,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     const all = (await outbox?.failed()) ?? [];
     const failed = new Map(all.flatMap(({ job, reason }) => (job && typeof job === 'object' && 'id' in job ? [[String(job.id), reason] as const] : [])));
     // A clear no: from here on we know that the shop does not have it, also when its line is gone.
-    for (const [id, reason] of failed) if (reason !== UNKNOWN && session.mine().some((e) => e.id === id && !e.refused)) session.mark(id, { tried: undefined, refused: true });
+    for (const [id, reason] of failed) if (reason !== UNKNOWN && session.mine().some((e) => e.id === id && !e.refused && !e.gone)) learn(id, { it: 'no', known: versionOf(now.get(), id) });
     now.set({ failed });
     mine();
     count();
@@ -292,12 +326,13 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
   async function settle(entry: Mine) {
     const { visit } = now.get();
     const job = await known(entry);
-    if (job) { session.mark(job.id, { taken: true, refused: undefined }); answered(job, visit); mine(); }
-    else notThere(entry);
+    if (job) answered(job, visit);
+    // The first request for an undo can still be on its way, so its number lives as long as its preview does.
+    else if (!(entry.until! > clock.now())) notThere(entry);
   }
   /** Words of a person stay until the person knows. An undo has none. */
   function notThere({ id, kind }: Pick<Mine, 'id' | 'kind'>) {
-    if (kind === 'edit') session.mark(id, { tried: undefined, refused: true });
+    if (kind === 'edit') learn(id, { it: 'no', known: versionOf(now.get(), id) });
     else session.drop(id);
     mine();
   }
@@ -307,7 +342,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
    * The same wish again, after an answer that was lost, is the same number: the shop is asked about it before it goes once more.
    * `own` = the number that this tab gave it. Then no wish of another tab is taken for it.
    */
-  async function asked(kind: Mine['kind'], of: string, run: (id: string) => Promise<JobInSnapshot>, from?: Mine, own?: string): Promise<string> {
+  async function asked(kind: Mine['kind'], of: string, run: (id: string) => Promise<JobInSnapshot>, from?: Partial<Mine>, may: () => void = () => undefined, own?: string): Promise<string> {
     const here = shop!.shopId;
     const { visit } = now.get();
     // What was taken back or kept in the meantime is not done a second time.
@@ -317,9 +352,11 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     // That one had its answer and is over, so this is a new wish.
     const over = !own && !!before?.taken && !!job && done(job);
     if (over) job = null;
-    const id = own ?? (before && !over ? before.id : crypto.randomUUID());
+    // A yes to another preview is another request. The first one can still arrive, so it keeps its own number.
+    const id = own ?? (before && !over && before.preview === from?.preview ? before.id : crypto.randomUUID());
     if (!job) {
-      const entry: Mine = { formId: form.id, formVersion: form.version, values: {}, send: {}, ...from, id, kind, of, shopId: here, tried: true, taken: undefined, sample: undefined, noted: undefined, refused: undefined };
+      may();
+      const entry: Mine = { formId: form.id, formVersion: form.version, values: {}, send: {}, ...from, id, kind, of, shopId: here, tried: true, taken: undefined, gone: undefined, since: undefined, asked: undefined, sample: undefined, noted: undefined, refused: undefined };
       inThisShop(here);
       if (!session.remember(entry)) throw noRoom();
       mine();
@@ -329,19 +366,18 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
         throw error;
       }
     }
-    session.mark(id, { taken: true });
-    mine();
     answered(job, visit);
-    return id;
+    // Also the number of an earlier yes, when that one was on its way all the time.
+    return job.id;
   }
 
   /** Sends one yes, and writes down what the shop said to it. */
-  async function wish(q: Question, run: (id: string) => Promise<JobInSnapshot>) {
+  async function wish(q: Question, run: (id: string) => Promise<JobInSnapshot>, from?: Partial<Mine>) {
     if (stands(q, now.get()) !== 'yes') return;
     inThisShop(q.shopId);
     const id = yes(now, q);
     try {
-      await asked(q.kind as 'undo' | 'restore', q.kind === 'undo' ? q.jobId! : q.target, run, undefined, id);
+      await asked(q.kind as 'undo' | 'restore', q.kind === 'undo' ? q.jobId! : q.target, run, from, undefined, id);
       told(now, id, { said: 'accepted' });
     } catch (error) {
       told(now, id, { said: !(error instanceof UnclearAnswer) && permanentReason(error) ? 'refused' : 'unknown' });
@@ -380,9 +416,21 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     inThisShop(entry?.shopId);
     if (entry!.of !== undefined) return settle(entry!);
     // From here on it can go out again, so nobody says any more that the shop does not have it.
-    if (!session.mark(jobId, { taken: undefined, tried: true, refused: undefined, gone: undefined })) throw noRoom();
+    if (!session.mark(jobId, after(entry!, { it: 'retry', known: versionOf(now.get(), jobId) }))) throw noRoom();
     mine();
     await outbox?.askAgain(bodyOf(entry!, entry!.shopId!, session.deviceId), true);
+  }
+
+  async function readNow(jobId: string) {
+    const here = shop?.shopId;
+    const { visit } = now.get();
+    const entry = entryOf(jobId);
+    inThisShop(entry ? entry.shopId : here);
+    const job = await known({ id: jobId, shopId: here });
+    // A page that went to another shop meanwhile shows nothing of this one.
+    if (job) answered(job, visit);
+    else if (entry && !job) { missing(jobId); mine(); }
+    return !!job;
   }
 
   const connected = () => now.set({ phone: { ...now.get().phone, offline: false } });
@@ -469,9 +517,12 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
       return waits.of(jobId, (end) => waitForPreview({ ask, ring: () => api.wake(), clock, signal: end }), signal);
     },
     async undo(preview, q) {
-      if (q) return wish(q, (id) => api.requestUndo(id, preview.previewId));
+      const from = { preview: preview.previewId, until: Date.parse(preview.endsAt) };
+      if (q) return wish(q, (id) => api.requestUndo(id, preview.previewId), from);
       inThisShop(entryOf(preview.targetJobId)?.shopId);
-      await asked('undo', preview.targetJobId, (id) => api.requestUndo(id, preview.previewId));
+      // The person read what goes in one version of the book. In a newer one it can be something else.
+      const still = () => { if (head() !== preview.expectedHead) throw Error('The book went on after this preview'); };
+      await asked('undo', preview.targetJobId, (id) => api.requestUndo(id, preview.previewId), from, still);
     },
     restore: (q) => wish(q, (id) => api.restoreCopy(id, Number(q.target), q.head)),
     async keepMine(entry) {
@@ -479,27 +530,17 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
       if (!entry.row) throw Error('Only a change of a record can be kept over another one');
       const row = (await api.findRecords(entry.formId, entry.row.key)).find((r) => r.key === entry.row!.key);
       if (!row) throw Error('The record is gone');
+      // The same number can be somebody else by now, and then these words are not for them.
+      if (!sameRecord({ rowVersion: entry.row.rowVersion, hash: entry.row.seenHash }, row, now.get().page?.jobs.values())) throw new OtherRecord(row);
       inThisShop(entry.shopId);
       return asked('edit', entry.id, (id) => api.keepMine(id, entry.id, row.rowVersion, row.hash), { ...entry, row: { key: row.key, rowVersion: row.rowVersion, seenHash: row.hash }, was: row.values });
     },
     ask,
     look: () => void socket?.send({ t: 'need_snapshot' }),
-    async read(jobId) {
-      const here = shop?.shopId;
-      const { visit } = now.get();
-      const entry = entryOf(jobId);
-      inThisShop(entry ? entry.shopId : here);
-      const job = await known({ id: jobId, shopId: here });
-      // A page that went to another shop meanwhile shows nothing of this one.
-      if (job) answered(job, visit);
-      if (entry && (job ? entry.gone && session.mark(jobId, { gone: undefined })
-        // It was saved once. A shop that lives forgets no entry, so what became of it is not known, and it does not go again by itself.
-        : session.mark(jobId, entry.gone || jobOf(now.get(), jobId)?.state === 'saved' ? { gone: true, tried: true } : { taken: undefined, tried: undefined, refused: true }))) mine();
-      return !!job;
-    },
+    read: readNow,
     again() {
       failures = 0;
-      if (now.get().link === 'ended') { shop = null; outbox?.close(); outbox = undefined; now.set({ shopId: undefined, page: null }); void start(); } else open();
+      if (now.get().link === 'ended') { shop = null; outbox?.close(); outbox = undefined; now.set({ ...letGo(now.get()), shopId: undefined, failed: new Map() }); void start(); } else open();
     },
     close() {
       closed = true;

@@ -30,10 +30,22 @@ it('a box whose name every object of the language knows is a box like the others
   for (const key of ['constructor', 'toString']) {
     const more: ReceiptView = { ...receipt, fields: [...receipt.fields, { key, asked: 'X', shown: 'X', found: 'X' }] };
     expect(isFor(more, send), `${key}: the person left it empty`).toBe(false);
-    const { unmount } = render(<WordsContext value={words}><Proof receipt={more} fields={customer.fields} sent={send} /></WordsContext>);
+    const { unmount } = render(<WordsContext value={words}><Proof receipt={more} fields={[...customer.fields, { ...customer.fields[0]!, key }]} sent={send} /></WordsContext>);
     fireEvent.click(page.getByRole('button', { expanded: false }));
     expect(within(page.getAllByRole('listitem').at(-1)!).queryAllByRole('term').map((dt) => dt.textContent)).toEqual([words.t('shown'), words.t('found')]);
     unmount();
   }
   expect(isFor(receipt, send)).toBe(true);
+});
+
+it('a box that this person may not see is not shown, also when the receipt itself holds it', () => {
+  const { sent, job } = cases.find((c) => c.name === 'a box that nobody is asked for is filled')!;
+  const seen = customer.fields.filter((f) => !f.hiddenFor.includes('guest'));
+  const receipt = job.receipt as ReceiptView;
+  expect(receipt.hidden).toBe(false);
+  render(<WordsContext value={words}><Proof receipt={receipt} fields={seen} sent={sent.values as unknown as Vals} /></WordsContext>);
+  fireEvent.click(page.getByRole('button', { expanded: false }));
+  const cards = [...document.querySelectorAll('.cards li')].map((li) => li.querySelector('strong')!.textContent);
+  expect(cards).toEqual(receipt.fields.flatMap((f) => seen.find((x) => x.key === f.key)?.label ?? []));
+  expect(cards.length).toBeLessThan(receipt.fields.length);
 });

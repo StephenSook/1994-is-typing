@@ -36,6 +36,7 @@ export default {
     phoneOnly: "Nur auf diesem Handy.",
     offlineHint: "Sie können das Formular weiter ausfüllen.",
     unsureHint: "Bitte auf den Bildschirm schauen. Steht es dort?",
+    unsureElse: "Jemand, der den Bildschirm sieht, muss nachschauen.",
     practiceHint: "Diese Kopie bleibt im Browser.",
     practiceCopy: "Übungskopie in Ihrem Browser",
     practiceOffer: "Das echte alte Programm kann auch in diesem Browser laufen. Kein Laden bekommt, was Sie schreiben.",

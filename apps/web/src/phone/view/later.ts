@@ -12,7 +12,7 @@ export { replaceAt, twinOf } from './letters';
 export { PixelText } from '../../desk/PixelText';
 export { exampleFor } from '../../app/example';
 export { exampleLeaves } from '../../app/exampleLeaves';
-export { reread } from '../../app/reread';
+export { openAgain, reread } from '../../app/reread';
 export { takeSample } from '../../app/sample';
 export { forgetBrowser } from '../../app/forget';
 export { startPractice } from '../../app/startPractice';

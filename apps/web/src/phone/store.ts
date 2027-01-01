@@ -1,12 +1,17 @@
 import type { JobInSnapshot, LiveEvent } from '@1994/contract';
-import { highest, initial, type EventOf, type Page } from './page';
+import { initial, type EventOf, type Page } from './page';
 
-export { highest, initial, type Page };
+export { initial, type Page };
 
 // Sequence numbers restart on every connection. Keep job versions across connections.
 export function reconnect(page: Page): Page {
   return { ...page, seq: 0, needSnapshot: true, keyboard: undefined, needFullScreen: page.needFullScreen || !!page.screen };
 }
+
+/** Another right to see. Everything that was told under the one before goes. The versions stay, so an older picture is not believed later. */
+export const seenBy = (page: Page, sees: Page['sees']): Page => ({
+  ...initial(page.shopId), sees, fence: page.fence, headRev: page.headRev, eventNo: page.eventNo, power: page.power, omitted: highest(page.omitted, page.jobs.values()),
+});
 
 export function signalAge(page: Page, now: number) {
   return page.lastSignal === undefined ? null : Math.max(0, now - page.lastSignal);
@@ -35,6 +40,7 @@ function screenUpdate(page: Page, e: EventOf<'screen'>): Page {
   return { ...page, screen: { ...prior, frame, cursor, cells, colours } };
 }
 
+/** For one message. A whole picture is taken as it is, unless it is behind: what it no longer shows is no longer shown. */
 function latest(old: JobInSnapshot | undefined, next: JobInSnapshot) {
   if (!old || old.stateVersion < next.stateVersion) return next;
   // Other jobs moving can change position without changing this job's state.
@@ -42,9 +48,21 @@ function latest(old: JobInSnapshot | undefined, next: JobInSnapshot) {
   return old;
 }
 
+/** The highest version of each job that this page heard of, whatever comes late. */
+export const highest = (known: ReadonlyMap<string, number>, jobs: Iterable<JobInSnapshot>) => {
+  const all = new Map(known);
+  for (const { id, stateVersion } of jobs) all.set(id, Math.max(stateVersion, all.get(id) ?? 0));
+  return all;
+};
+
 const changesOthers = ({ kind }: JobInSnapshot) => kind === 'restore' || kind === 'undo';
 
 export function receive(page: Page, e: LiveEvent, now: number): Page {
+  const next = take(page, e, now);
+  // Also when a machine sends it by mistake, and nobody asks for it.
+  return next.sees === 'no_screen' ? { ...next, screen: undefined, bytes: undefined, needFullScreen: false } : next;
+}
+function take(page: Page, e: LiveEvent, now: number): Page {
   if (e.shopId !== page.shopId || e.fence < page.fence) return page;
   if (e.fence === page.fence && e.seq <= page.seq) return page;
   const base = e.fence > page.fence ? reconnect(page) : page;
@@ -58,7 +76,8 @@ export function receive(page: Page, e: LiveEvent, now: number): Page {
     const jobs = new Map<string, JobInSnapshot>();
     for (const job of e.jobs) {
       if ((page.omitted.get(job.id) ?? 0) > job.stateVersion) continue;
-      jobs.set(job.id, latest(jobs.get(job.id) ?? page.jobs.get(job.id), job));
+      const old = jobs.get(job.id) ?? page.jobs.get(job.id);
+      jobs.set(job.id, old && old.stateVersion > job.stateVersion ? old : job);
       omitted.delete(job.id);
     }
     return {

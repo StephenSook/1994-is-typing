@@ -61,9 +61,11 @@ export function waitForPreview({ ask, ring, clock, signal }: Options): Promise<U
     const stop = () => end(() => fail(signal.reason));
 
     function bell() {
+      // Nobody looks. The next look rings.
+      if (hidden()) { rang = -Infinity; return; }
       rang = clock.now();
       void ring().catch(() => undefined);
-      if (!hidden()) plan('ring', RING_AGAIN, bell);
+      plan('ring', RING_AGAIN, bell);
     }
     async function question() {
       if (asking) return;
@@ -87,7 +89,7 @@ export function waitForPreview({ ask, ring, clock, signal }: Options): Promise<U
       since = now;
       plan('stop', Math.min(PATIENCE - seen, began + COUNTS - now), () => end(() => fail(new NoPreview('undoSlow'))));
       if (now - began >= COUNTS) return;
-      if (rang !== undefined) plan('ring', rang + RING_AGAIN - now, bell);
+      if (rang !== undefined) { if (rang + RING_AGAIN > now) plan('ring', rang + RING_AGAIN - now, bell); else bell(); }
       void question();
     }
 

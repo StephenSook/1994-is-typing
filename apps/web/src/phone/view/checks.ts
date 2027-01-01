@@ -6,6 +6,9 @@ export { foundRight, shownRight };
 
 export interface Check { key: 'screen' | 'file' | 'rows'; ok: boolean; words: string }
 
+/** The receipt with only the boxes of this form, as this person may see it. Everything that shows single boxes reads them from here, because a receipt can hold more. */
+export const seenOf = (receipt: ReceiptView, fields: readonly Field[]): ReceiptView => ({ ...receipt, fields: receipt.fields.filter((f) => fields.some((x) => x.key === f.key)) });
+
 /** Boxes that are right in the file, and on the screen where the screen can show them. */
 export const boxesRight = ({ fields }: ReceiptView, boxes?: readonly Field[]) => fields.filter((f) => foundRight(f) && (f.notSeenOnScreen || shownRight(f, boxes))).length;
 

@@ -32,6 +32,7 @@ export function whatNow(state: DeskState, t: Said['t']): string {
   if (machine === 'none') return whyNone(state, t);
   if (machine === 'off') return t('power_cut');
   if (machine === 'starting') return t(practising(now) ? 'practiceStarting' : 'machine_starting');
+  if (machine === 'checking' || (now.page!.needSnapshot && !practising(now))) return t('refreshing');
   const { keyboard, jobs, paused } = now.page!;
   if (keyboard?.holder === 'person') return t(keyboard.mine ? 'keyboardMine' : 'keyboard_taken');
   const field = form.fields.find((f) => f.key === boxKey);

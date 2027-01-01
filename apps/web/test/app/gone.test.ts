@@ -46,12 +46,32 @@ it('a living shop that no longer knows a saved entry: nobody says Saved, and nob
   next.line.close();
 });
 
-it('a shop that has ended says so: the proof of its own day stays, and the page knows that the shop is over', async () => {
+it('a shop that has ended says so: nothing of it stays on the page, and what it had is "could not tell" and not a no', async () => {
   const { page, database } = await saved();
   database.read_job = async () => { throw { status: 410, code: 'SHOP_ENDED' }; };
   await expect(page.line.read(ID)).rejects.toThrow();
   expect(page.now.get().link).toBe('ended');
-  expect(said(page).key).toBe('saved');
+  expect(page.now.get().page).toBeNull();
+  expect(said(page).title).toBe('Could not tell');
   expect(page.session.mine().find((e) => e.id === ID)).not.toMatchObject({ refused: true });
   page.line.close();
+});
+
+it('an entry that the machine named, and that the shop then does not find, does not go out again by itself', async () => {
+  const { open, database, sentTo } = phone({ computer: true });
+  const page = open();
+  await page.hear(table([], 7));
+  database.add_job = async () => { throw { code: '', status: 0 }; };
+  await page.save(mine()).catch(() => undefined);
+  await vi.waitFor(() => expect(sentTo()).toHaveLength(1));
+  database.read_job = async () => null;
+  await page.hear(table([waitingJob({ id: ID, kind: 'add' })], 7));
+  expect(page.session.mine().find((e) => e.id === ID)).toMatchObject({ taken: true });
+  page.line.close();
+  const next = open();
+  await vi.waitFor(() => expect(next.session.mine().find((e) => e.id === ID)).toMatchObject({ gone: true }));
+  await next.look();
+  expect(sentTo()).toHaveLength(1);
+  expect(said(next).title).toBe('Could not tell');
+  next.line.close();
 });
