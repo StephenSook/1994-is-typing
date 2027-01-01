@@ -238,6 +238,7 @@ final class MainPath: ShopCase {
     // A refusal is said, and the entry stays as it is.
     server.noUndo = "changed_later"
     app.buttons["Undo"].tap()
+    XCTAssertTrue(app.staticTexts["This entry cannot be undone."].comes(5))
     XCTAssertTrue(app.buttons["Undo"].comes(5))
     XCTAssertFalse(app.staticTexts["Undo this entry?"].exists)
     shot("undo-refused")

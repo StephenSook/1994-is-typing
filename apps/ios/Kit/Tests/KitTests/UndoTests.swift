@@ -230,6 +230,18 @@ import Testing
     await going.value
     #expect(one.form.trouble == .undoSlow)
   }
+  @Test func away_and_back_during_a_question_asks_no_second_one() async throws {
+    let one = try await Taking(), gate = Gate()
+    one.preview = { _, head in await gate.wait(); return one.ready(head) }
+    let going = await one.tap()
+    await one.world.station.look(false)
+    await one.world.station.look(true)
+    await one.pass(5)
+    #expect(one.questions == [0] && one.most == 1)
+    gate.release()
+    await going.value
+    #expect(one.form.preview != nil)
+  }
   @Test func two_taps_are_one_waiting() async throws {
     let one = try await Taking()
     one.preview = { n, head in n < 3 ? (Data("null".utf8), 200) : one.ready(head) }
