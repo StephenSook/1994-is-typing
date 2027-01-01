@@ -30,7 +30,7 @@ export function noteFor(model: PhoneModel, t: Said['t']): Noted | undefined {
     case 'closed': return { kind: 'plain', title: t('off'), act: { label: t('buttonRetry'), run: again } };
     case 'ended': return { kind: 'plain', title: t('droppedHint'), act: { label: t('buttonReload'), run: again } };
     case 'old': return { kind: 'plain', title: t('old_app'), act: isEmpty(draft) ? { label: t('buttonReload'), run: () => location.reload() } : undefined };
-    default: return Object.values(draft.values).some(Boolean) && form.fields.every((f) => f.box.letters === 'capitals') ? { kind: 'plain', title: t('capitals', { program: old }) } : undefined;
+    default: return form.fields.some((f) => f.box.letters === 'capitals' && draft.values[f.key]) ? { kind: 'plain', title: t('capitals', { program: old }) } : undefined;
   }
 }
 

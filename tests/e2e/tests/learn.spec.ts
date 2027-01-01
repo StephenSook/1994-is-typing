@@ -33,7 +33,9 @@ test('it learns the program in this browser, and finds the same places as the ma
   await ended(page);
   expect(truth).toHaveLength(11);
   expect(await found(page)).toEqual(truth);
-  await expect(page.locator('.badge')).toHaveText('Learned. Every check passed.');
+  await expect(page.locator('.badge')).toHaveText('Learned. Something is not proven.');
+  // S.C.C.V. writes the day by itself, and this page does not see the clock that it writes it from.
+  await expect(page.locator('.now')).toContainText('so the date is not proven.');
   await expect(page.locator('.tests dd')).toHaveText(['5 of 5', '1 of 1', '5 of 5']);
   await expect(page.locator('.legend b')).toHaveText('178 of 178 bytes understood');
   // The word in each box is the word that stands in the bytes of that box.
@@ -50,7 +52,7 @@ test('it learns the program in this browser, and finds the same places as the ma
   await expect(page.getByRole('button', { name: 'Pause' })).toBeFocused();
   await expect(page.locator('.badge')).toHaveText('Rough, still learning');
   await ended(page);
-  await expect(page.locator('.badge')).toHaveText('Learned. Every check passed.');
+  await expect(page.locator('.badge')).toHaveText('Learned. Something is not proven.');
   await expect(page.locator('.tests dd')).toHaveText(['5 of 5', '1 of 1', '5 of 5']);
   await expect(page.locator('.question')).toHaveCount(0);
 });
@@ -72,7 +74,7 @@ test('a copy that dies in the middle is said, and a new one does its work', asyn
   await expect(page.locator('.now')).toContainText('Copy 2 stopped. A new one does its work.', { timeout: 40000 });
   await ended(page);
   expect(await found(page)).toEqual(truth);
-  await expect(page.locator('.badge')).toHaveText('Learned. Every check passed.');
+  await expect(page.locator('.badge')).toHaveText('Learned. Something is not proven.');
 });
 
 test('it stops when the reader says so, and goes on from there', async ({ page }) => {

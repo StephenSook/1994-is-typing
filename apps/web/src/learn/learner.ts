@@ -24,7 +24,7 @@ export type Told =
   | { t: 'record'; file: string; row: number; bytes: Bytes; columns: Column[]; size: number; noise: string[] }
   | { t: 'found'; found: Found }
   | { t: 'columns'; boxes: Learning[]; places: Bytes['columns']; understood: Understood }
-  | { t: 'try'; part: Try['part']; ok: boolean; why?: string; what?: string }
+  | { t: 'try'; part: Try['part']; ok: boolean; undated?: boolean; unread?: boolean; why?: string; what?: string }
   /** The program asked something that the rules may not answer. This value stays out until a person has said what to do. */
   | { t: 'question'; question: Question }
   | { t: 'end'; verdict: Verdict; form: Form; map: FormMap };
@@ -434,7 +434,7 @@ export class Learner {
       const { got } = await this.reopen(built.map, this.base, files, { stage: 'again' });
       if (!got) continue;
       const said = await this.judge.ask('saved', { map: built.map, before: 'book', after, asked: this.base, reopened: got.frame });
-      if (!said.saved) continue;
+      if (said.state === 'notSaved') continue;
       if (way.by === 'key' && !got.typed) built = await this.build({ ...way, by: 'last' }); // nobody asked for a key on this way
       return built;
     }
@@ -453,9 +453,9 @@ export class Learner {
       const again = made.stop ? undefined : await this.reopen(map, values, made.files, work);
       const said = await this.judge.ask('saved', { map, before: 'book', after: name, asked: values, reopened: again?.got?.frame ?? null });
       this.judge.forget(name);
-      const checked = said.saved && !made.stop;
+      const checked = said.state !== 'notSaved' && !made.stop;
       const got: Try = { part, values: await digest(values), map: sha, checked, reopened: checked && said.shownAt !== null, refused: !checked };
-      this.tell({ t: 'try', part, ok: part === 'bad' ? got.refused : got.checked && got.reopened, why: made.stop?.why ?? again?.stop?.why ?? said.why ?? undefined, what });
+      this.tell({ t: 'try', part, ok: part === 'bad' ? got.refused : got.checked && got.reopened, undated: checked && said.state === 'savedDateNotProven', unread: checked && !!said.notRead?.length, why: made.stop?.why ?? again?.stop?.why ?? said.why ?? undefined, what });
       return got;
     };
     this.stage('test');

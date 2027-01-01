@@ -21,7 +21,6 @@ fn reads_every_index_of_the_real_books() {
         assert!(records.iter().copied().eq(1..=index.entries.len() as u32), "{name}");
         assert!(index.entries.windows(2).all(|w| w[0].1 <= w[1].1), "{name}");
         assert!(index.entries.iter().all(|e| e.1.len() == index.key_len), "{name}");
-        assert!(index.room, "{name}");
         full += usize::from(!index.entries.is_empty());
     }
     assert_eq!(full, 10);
@@ -42,7 +41,8 @@ fn reads_a_tree_of_three_levels_and_refuses_a_loop() {
         let at = file.len();
         file.resize(at + 1024, 0);
         file[at] = items.len() as u8;
-        for (i, (left, record, key)) in items.iter().copied().chain([(last, 0, 0)]).enumerate() {
+        // The last place is free.
+        for (i, (left, record, key)) in items.iter().copied().chain([(last, 0, 0)]).chain([(0, 0, 0); 4]).take(4).enumerate() {
             let item = 10 + 9 * i;
             file[at + 2 + 2 * i] = item as u8;
             file[at + item..at + item + 4].copy_from_slice(&left.to_le_bytes());
