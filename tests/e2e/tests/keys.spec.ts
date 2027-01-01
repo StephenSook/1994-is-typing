@@ -17,6 +17,32 @@ test('Tab reaches Proof and wraps in both directions', async ({ page, shop }) =>
   await expect(table).toBeFocused();
 });
 
+test('a question in Shop files keeps the keyboard, and then the sheet has it again', async ({ page, shop }) => {
+  await shop.afterExample();
+  // A second save, so there is an older copy to go back to.
+  await shop.person();
+  await shop.save.click();
+  await expect(shop.answer).toContainText('Saved');
+  await shop.window('Shop files');
+  const sheet = page.getByRole('dialog', { name: 'Shop files' });
+  await sheet.getByRole('radio').nth(1).check();
+  const restore = sheet.getByRole('button', { name: 'Put it back' }).first();
+  await restore.press('Enter');
+  const question = page.getByRole('alertdialog');
+  const keep = question.getByRole('button', { name: 'Keep it' });
+  const yes = question.getByRole('button', { name: 'Put it back' });
+  await expect(keep).toBeFocused();
+  for (const [key, there] of [['Shift+Tab', yes], ['Tab', keep], ['Tab', yes], ['Tab', keep], ['Shift+Tab', yes], ['Shift+Tab', keep]] as const) {
+    await page.keyboard.press(key);
+    await expect(there, key).toBeFocused();
+  }
+  await page.keyboard.press('Escape');
+  await expect(question).toHaveCount(0);
+  await expect(restore).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(sheet.getByRole('button', { name: 'Close' })).toBeFocused();
+});
+
 async function take(shop: Shop) {
   await shop.afterExample();
   const desk = shop.button('Desk');

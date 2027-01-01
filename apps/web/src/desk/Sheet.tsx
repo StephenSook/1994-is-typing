@@ -8,6 +8,8 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
   useEffect(() => { const back = document.activeElement; self.current?.focus(); return () => { if (back instanceof HTMLElement) back.focus(); }; }, []);
   // Tab stays inside, because the page behind is covered.
   const keys = (e: KeyboardEvent) => {
+    // A question in the sheet has moved the keyboard already, and it keeps it.
+    if (e.defaultPrevented) return;
     if (e.key === 'Escape') { e.stopPropagation(); onClose(); }
     if (e.key !== 'Tab') return;
     // Firefox also puts the scrolling sheet in the Tab order before its focusable contents.
