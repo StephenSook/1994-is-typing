@@ -126,3 +126,52 @@ fn a_clock_on_a_masked_line_is_no_answer_to_a_key() {
     }
     assert_eq!(w.until(&page.put(4, 0, "900099").at(4, 6)), Action::Key(ENTER));
 }
+
+/// Recorded form of the second opening, with values DRAWN into it before the number was typed.
+#[test]
+fn left_over_values_are_no_proof() {
+    let reopened = || {
+        let mut w = Watch::sccv();
+        w.walk(&to_the_save_question());
+        w.walk(&to_the_file_check());
+        w.walk(&[(13416, Action::Key(ENTER))]);
+        w
+    };
+    // Everything stands there but the number.
+    let code = map("sccv").boxes[0].at;
+    let left = recorded(15217).put(8, 22, "    0").at(code.0, code.1);
+    unsure(&reopened().until(&left), "before its key was typed");
+    // The program may still be drawing.
+    let mut w = reopened();
+    for _ in 0..50 {
+        assert_eq!(w.see(&left), Action::Wait);
+    }
+    assert_eq!(w.until(&recorded(14545)), Action::Key(text("23")));
+    // The number alone is typed. Enter follows whatever the other boxes show by now.
+    assert_eq!(w.until(&recorded(15217).at(8, 26)), Action::Key(ENTER));
+    for _ in 0..100 {
+        assert_eq!(w.see(&recorded(15217).at(8, 26)), Action::Wait);
+    }
+    assert!(matches!(w.until(&recorded(15217)), Action::ScreenVerified(_)));
+}
+
+/// The real form of Alankar with DRAWN values. To find a record, the map itself types MISC into another box first.
+#[test]
+fn what_the_map_types_at_reopening_is_not_left_over() {
+    let values = sample("alankar");
+    let (mut w, full) = drawn_form("alankar", &values);
+    assert_eq!(w.until(&save_window(&full, 0)), Action::Key(RIGHT));
+    assert_eq!(w.until(&save_window(&full, 1)), Action::Key(ENTER));
+    assert_eq!(w.until(&menu("alankar", "INS-insert")), Action::StartChecking);
+    assert_eq!(w.until(&menu("alankar", "INS-insert")), Action::Key(Key::Key(NamedKey::Esc)));
+    let main = menu("alankar", "ADDRESS BOOK");
+    assert_eq!(w.until(&main), Action::CheckFiles);
+    assert_eq!(w.until(&main), Action::Reopen);
+    let mut at = main;
+    for (i, s) in map("alankar").open_row.keys.iter().enumerate() {
+        at = s.wait_for.as_ref().map_or(at, |cue| menu("alankar", cue)).at(20, i as u8);
+        assert_eq!(w.until(&at), Action::Key(s.press.clone()));
+    }
+    let form = drawn_empty("alankar").put(1, 60, "SELECT MODE").put(6, 18, "MISC").at(8, 14);
+    assert_eq!(w.until(&form), Action::Key(text("SAMPLE, MARIA MAPLE")));
+}

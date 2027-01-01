@@ -371,16 +371,19 @@ fn reopen(page: &Page, place: usize) -> Next {
     let here = page.cursor_box() == Some(i);
     if place == first + map.open_row.keys.len() {
         // Values that stand there before the key was typed are left over, and prove nothing.
-        return match page.first_wrong() {
-            None => Soon(unsure("the typed form is still open, so it cannot be opened again")),
-            Some(_) if here => Do(Action::Key(Key::Text(page.plan.asked[i].clone())), phase(Step::Reopen, place + 1)),
-            Some(_) => Later(unsure(format!("the old program did not ask for the box {} to open the record again", name(page, i)))),
+        return match page.left_over(i) {
+            Some(b) => {
+                Later(unsure(format!("the typed form is still open: the box {} shows something before its key was typed", name(page, b))))
+            }
+            None if here => Do(Action::Key(Key::Text(page.plan.asked[i].clone())), phase(Step::Reopen, place + 1)),
+            None => Later(unsure(format!("the old program did not ask for the box {} to open the record again", name(page, i)))),
         };
     }
     if !page.holds(i) {
         return Soon(unsure(format!("the box {} does not show what was typed", name(page, i))));
     }
-    if here && page.first_wrong().is_some() { press(page, &ENTER, phase(Step::Compare, 0)) } else { compare }
+    // A full box moved on by itself. Any other one waits for Enter, whatever the other boxes show by now.
+    if here { press(page, &ENTER, phase(Step::Compare, 0)) } else { compare }
 }
 
 fn compare(page: &Page) -> Next {

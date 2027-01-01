@@ -2,7 +2,7 @@
 use crate::plan::{Plan, is_clock};
 use crate::window::{self, Area, Cell};
 use crate::words::{locate, mentions, squeezed};
-use contract::{BoxSeen, FormMap, KeyStep, QuestionLine, ReadBack, Rows, ScreenEvidence};
+use contract::{BoxSeen, FormMap, Key, KeyStep, QuestionLine, ReadBack, Rows, ScreenEvidence};
 use screen::Screen;
 
 type At = (u8, u8, u8);
@@ -129,6 +129,16 @@ impl<'a> Page<'a> {
             self.plan.opens_by == Some(i) && whole && shown.trim().chars().all(|c| c.is_ascii_digit())
         };
         (0..self.plan.asked.len()).find(|&i| !self.empty(i) && !proposed(i))
+    }
+
+    /// A box that shows something before the record's key was typed into box `key`. What the map itself types on the way is
+    /// fine: in Alankar a client code opens the list in which the name is looked up.
+    pub fn left_over(&self, key: usize) -> Option<usize> {
+        let typed = |i: usize| {
+            let shown = self.shown(i);
+            self.plan.map.open_row.keys.iter().any(|s| matches!(&s.press, Key::Text(text) if shown.as_ref() == Some(text)))
+        };
+        (0..self.plan.asked.len()).find(|&i| i != key && !self.empty(i) && !typed(i))
     }
 
     pub fn first_wrong(&self) -> Option<usize> {
