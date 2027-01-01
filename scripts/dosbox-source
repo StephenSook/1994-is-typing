@@ -2,7 +2,9 @@
 """Collect a local source archive, or compare a wdosbox build with both shipped files."""
 import argparse
 import hashlib
+import json
 from pathlib import Path
+import posixpath
 import runpy
 import shutil
 import subprocess
@@ -26,8 +28,8 @@ PARTS = {
     "native/sokol-lib": "fa3d7cbe9ca85b8b87824ac366c724cb0e33a6af",
     "native/sokol-tools-bin": "8573f3ccbb2a8d05ff5a97295f8d2c7bdc2f6065",
 }
-# What the archive must hold stands here and not in the archive. One hash over the sorted list of every file and link that is not ours.
-TREE = "0263b53d3ed5a4d7d5e102f80c53bf29174363800216de584afa3e042e309f4e"
+# What the archive must hold stands here and not in the archive. One hash over the sorted list of every file and folder that is not ours.
+TREE = "cb407906fcd221736a802e3a6f23fc12227f58e5c1752e8a48c52a1f83ad36a9"
 # The archive that we keep. Its copies of our own files are from commit cf027cc.
 KEPT = "43d95529ea827bdfec18f452cda975d4fd8fc1de09754b4cc3f76f9a80801f8f"
 OURS = {"LICENSE.txt": LOCAL / "LICENSE.txt", "SOURCE.md": LOCAL / "SOURCE.md", "build.py": BUILD, "dosbox-source": Path(__file__)}
@@ -75,19 +77,28 @@ def pins():
 
 
 def tree(entries):
-    """One hash over the names, the bytes, the links and the right to run."""
-    return hashlib.sha256("".join(f"{name}\0{entries[name]}\n" for name in sorted(entries)).encode()).hexdigest()
+    """One hash over the names, the bytes, the folders and the right to run. JSON marks where each part ends, so two lists never read the same."""
+    return hashlib.sha256(json.dumps(sorted(entries.items()), ensure_ascii=True, separators=(",", ":")).encode()).hexdigest()
 
 
 def verify(output):
     """The archive holds the source of the two files that we ship. Its own list must agree too, but that list proves nothing."""
-    actual, links, runs, small = {}, {}, set(), {}
+    actual, folders, runs, small = {}, set(), set(), {}
     with tarfile.open(output, "r|gz") as archive:
         for member in archive:
-            if member.name in actual or member.name in links:
-                raise SystemExit(f"{member.name} is in the archive twice")
-            if not member.isfile():
-                links[member.name] = f"{member.type.decode()} {member.linkname}"
+            # A name can trick the reader of a list, or lead out of the folder. So it is looked at before anything else.
+            name = member.name
+            if not name.isprintable() or not member.linkname.isprintable():
+                raise SystemExit(f"a name with a control character is in the archive: {ascii(name)}")
+            if name.startswith("/") or ".." in name.split("/") or name != posixpath.normpath(name):
+                raise SystemExit(f"{name} is not a plain path inside the archive")
+            # The source has no links.
+            if member.type not in (tarfile.REGTYPE, tarfile.DIRTYPE) or member.linkname:
+                raise SystemExit(f"{name} is not a file and not a folder")
+            if name in actual or name in folders:
+                raise SystemExit(f"{name} is in the archive twice")
+            if member.isdir():
+                folders.add(name)
                 continue
             if member.mode & 0o100:
                 runs.add(member.name)
@@ -110,14 +121,14 @@ def verify(output):
         if revisions.get(repo) != commit:
             raise SystemExit(f"wrong or missing revision for {repo}")
     notes = ("REVISIONS", "BINARY.sha256", *OURS)
-    found = tree(links | {name: sha + " runs" * (name in runs) for name, sha in actual.items() if name not in notes})
+    found = tree(dict.fromkeys(folders, "folder") | {name: sha + " runs" * (name in runs) for name, sha in actual.items() if name not in notes})
     if found != TREE:
         raise SystemExit(f"the files in the archive are not the source that is pinned here: {found}")
     whole = digest(output)
     other = [name for name, path in OURS.items() if actual[name] != digest(path)]
     if other and whole != KEPT:
         raise SystemExit("not our own file of today: " + ", ".join(other))
-    print(whole, output, f"{len(actual) + len(links)} files and links")
+    print(whole, output, f"{len(actual)} files and {len(folders)} folders")
 
 
 def collect(base, output):

@@ -13,7 +13,7 @@ SMALL = M["tree"]({name: hashlib.sha256(b"x").hexdigest() for name, body in FILE
 
 
 class Archive(unittest.TestCase):
-    def verify(self, files):
+    def verify(self, files, more=()):
         """files = pairs of name and bytes. The list of hashes is always right for them."""
         files = list(files)
         sums = "".join(f"{hashlib.sha256(b).hexdigest()}  {n}\n" for n, b in dict(files).items()).encode()
@@ -21,15 +21,18 @@ class Archive(unittest.TestCase):
             path = pathlib.Path(tmp) / "a.tar.gz"
             with tarfile.open(path, "w:gz") as tar:
                 for name, body in [*files, ("SHA256SUMS", sums)]:
-                    info = tarfile.TarInfo(name)
-                    info.size = len(body)
+                    info = tarfile.TarInfo("x")
+                    # The short form of a name ends at the first zero. This one holds every character.
+                    info.pax_headers, info.size = {"path": name}, len(body)
                     tar.addfile(info, io.BytesIO(body))
+                for member in more:
+                    tar.addfile(member)
             with contextlib.redirect_stdout(io.StringIO()):
                 M["verify"](path)
 
-    def refused(self, files, why, pin=SMALL):
+    def refused(self, files, why, pin=SMALL, more=()):
         with self.assertRaisesRegex(SystemExit, why), mock.patch.dict(M["verify"].__globals__, TREE=pin):
-            self.verify(files)
+            self.verify(files, more)
 
     def test_an_archive_without_source_that_agrees_with_itself(self):
         self.refused(FILES.items(), "not the source that is pinned here", pin=M["TREE"])
@@ -59,6 +62,30 @@ class Archive(unittest.TestCase):
 
     def test_the_same_name_twice(self):
         self.refused([("build.py", b"other"), *FILES.items()], "twice")
+        folder = tarfile.TarInfo("build.py")
+        folder.type = tarfile.DIRTYPE
+        self.refused(FILES.items(), "twice", more=[folder])
+
+    def test_two_files_in_the_name_of_one(self):
+        """A name can hold the hash of one file, the end of the line and the name of the next. In a list that is only joined, that one file reads like both."""
+        one, two = hashlib.sha256(b"x").hexdigest(), hashlib.sha256(b"y").hexdigest()
+        trick = f"emulators/a.c\0{one}\nemulators/b.c"
+        others = {name: one for name, body in FILES.items() if body == b"x"}
+        good = M["tree"](others | {"emulators/a.c": one, "emulators/b.c": two})
+        self.refused((FILES | {trick: b"y"}).items(), "control character", pin=good)
+        self.assertNotEqual(M["tree"](others | {trick: two}), good)
+
+    def test_names_that_are_not_plain_paths(self):
+        for name, why in (("/etc/x", "plain path"), ("../x", "plain path"), ("emulators/../../x", "plain path"), ("./build.py", "plain path"), ("emulators//x", "plain path"), ("a\nb", "control"), ("a\x1b[2Jb", "control"), ("a\u202eb", "control")):
+            with self.subTest(name):
+                self.refused((FILES | {name: b"x"}).items(), why)
+
+    def test_nothing_but_files_and_folders(self):
+        for kind, link in ((tarfile.SYMTYPE, "build.py"), (tarfile.LNKTYPE, "build.py"), (tarfile.SYMTYPE, "a\nb"), (tarfile.FIFOTYPE, ""), (tarfile.CHRTYPE, "")):
+            with self.subTest(f"{kind} {link}"):
+                member = tarfile.TarInfo("emulators/more")
+                member.type, member.linkname = kind, link
+                self.refused(FILES.items(), "control character" if "\n" in link else "not a file and not a folder", more=[member])
 
     def test_another_build_or_revision(self):
         self.refused((FILES | {"BINARY.sha256": b"0  wdosbox.js\n"}).items(), "another build")
