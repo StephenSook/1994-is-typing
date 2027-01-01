@@ -9,14 +9,18 @@ rust-version.workspace = true
 
 [dependencies]
 base64 = "0.22.1"
+book = { path = "../book" }
 check = { path = "../check" }
 contract.workspace = true
+driver = { path = "../driver" }
 hmac = "0.13.0"
+jiff = { version = "0.2", default-features = false, features = ["std", "tz-system", "tzdb-zoneinfo"] }
 screen = { path = "../screen" }
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
 text = { path = "../text" }
+ureq = { version = "3.5.1", default-features = false, features = ["rustls"] }
 
 [lints]
 workspace = true
