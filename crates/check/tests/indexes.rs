@@ -140,15 +140,11 @@ fn an_edit_of_a_name_moves_it_in_the_index() {
     assert_eq!(answer(&input, &parent, &after), Ok(()));
 }
 
-/// Nothing is claimed about an index that was not right before we came, or that is made in a way we do not know.
+/// Nothing is claimed about an index that is made in a way we do not know.
 #[test]
 fn an_index_that_we_do_not_understand_does_not_stop_a_save() {
     let (input, parent, after) = replay("sccv");
-    let harm: [Harm; 4] = [
-        ("an old customer was missing", &|d| {
-            let at = entry(d, 4);
-            d[at + 12] ^= 1;
-        }),
+    let harm: [Harm; 3] = [
         ("equal keys are left out", &|d| d[278] = 1),
         ("a rule with a function that we do not know", &|d| d[22..35].copy_from_slice(b"alltrim(cod)\0")),
         ("a newer kind", &|d| d[0] = 7),
@@ -339,21 +335,127 @@ fn a_list_of_different_names_may_leave_out_a_second_one() {
     assert_eq!(whole_book("desk", &input, &parent, &wrong, &["1", "2", MEMBER]), Err("side"));
 }
 
-/// A rule of the program that writes every letter as the next one. Its keys are right, and a new letter must not stop the save.
-#[test]
-fn a_function_that_changes_letters_is_left_alone() {
+/// Fluxo with an index whose keys are made by a function of the program that we do not know: every letter becomes the next one.
+fn coded() -> (Input, BookSource, BookSource) {
     let (input, mut parent, mut after) = replay("fluxo-1");
     for book in [&mut parent, &mut after] {
-        let index = file(book, "BANCONT.NTX");
+        let index = file(book, CODED);
         let (len, count) = (usize::from(index[14]), usize::from(index[1024]));
         for at in (0..count).map(|n| entry(index, n) + 8).collect::<Vec<_>>() {
             index[at..at + len].iter_mut().for_each(|b| *b += 1);
         }
         index[22..39].copy_from_slice(b"CODE(BAN->BANCO)\0");
     }
-    let seen: std::collections::BTreeSet<u8> = parent.files["BANCO.DBF"].iter().copied().collect();
-    let name = input.job.values().expect("values")["account"].clone();
-    let table = text::Table::by_name("cp850").expect("table");
-    assert!(name.chars().any(|c| !seen.contains(&table.byte(c).expect("letter"))), "{name} brings a new letter");
+    (input, parent, after)
+}
+
+const CODED: &str = "BANCONT.NTX";
+
+/// The place of this record number among the entries.
+fn place(index: &[u8], record: u8) -> usize {
+    (0..usize::from(index[1024])).find(|n| index[entry(index, *n) + 4] == record).expect("record")
+}
+
+/// The older keys show what the function makes of each letter. The new name has two letters that no key had before, and what
+/// they become nobody can say. Everything else about the index still has to be right.
+#[test]
+fn a_function_that_changes_letters_is_learned_and_then_holds() {
+    let (input, parent, after) = coded();
     assert_eq!(answer(&input, &parent, &after), Ok(()));
+    let index = &after.files[CODED];
+    let (new, old) = (entry(index, place(index, 23)) + 8, entry(index, place(index, 5)) + 8);
+    let tildes: Vec<usize> = (new..new + 40).filter(|at| index[*at] == 0xc8).collect();
+    let seen = book::ntx::read(&parent.files[CODED]).expect("index");
+    assert!(tildes.len() == 2 && seen.entries.iter().all(|(_, key)| !key.contains(&0xc8)), "one new letter, twice");
+
+    // Another result for the new letter is as good, when it is the same one in both places.
+    let mut other = after.clone();
+    tildes.iter().for_each(|at| file(&mut other, CODED)[*at] = 0x7f);
+    assert_eq!(answer(&input, &parent, &other), Ok(()));
+
+    let harm: [Harm; 9] = [
+        ("the index from before", &|d| d.clone_from(&parent.files[CODED])),
+        ("a missing entry", &|d| {
+            let (at, last) = (place(d, 23), usize::from(d[1024]) - 1);
+            d.copy_within(1026 + 2 * (at + 1)..1026 + 2 * (last + 1), 1026 + 2 * at);
+            d[1024] -= 1;
+        }),
+        ("a record that is not there", &|d| d[new - 4] = 24),
+        ("the numbers of two records are exchanged", &|d| d.swap(new - 4, old - 4)),
+        ("one record twice and another one not at all", &|d| d[new - 4] = 5),
+        ("an entry doubled", &|d| {
+            let at = place(d, 23);
+            let last = usize::from(d[1024]);
+            d.copy_within(1026 + 2 * at..1026 + 2 * last, 1026 + 2 * (at + 1));
+            d[1024] += 1;
+        }),
+        ("one letter of an old key", &|d| d[old + 9] ^= 1),
+        ("one known letter of the new key", &|d| d[new + 5] = b'Z'),
+        ("the new letter became two things", &|d| d[tildes[1]] = 0x7f),
+    ];
+    let mut through = Vec::new();
+    for (what, harm) in harm {
+        let mut other = after.clone();
+        harm(file(&mut other, CODED));
+        assert!(other.files[CODED] != after.files[CODED], "{what}");
+        let said = [answer(&input, &parent, &other)].into_iter().chain(JOBS.map(|k| whole_book(k, &input, &parent, &other, &["1001"])));
+        through.extend(said.filter(|said| *said != Err("side")).map(|said| (what, said)));
+    }
+    assert!(through.is_empty(), "{through:?}");
+}
+
+/// The same index in a book that has no older one beside it.
+#[test]
+fn a_book_with_a_function_that_changes_letters_has_records() {
+    let (input, parent, after) = coded();
+    for book in [&parent, &after] {
+        assert!(check::records(book, &input.map).is_ok());
+    }
+    let mut wrong = after.clone();
+    let index = file(&mut wrong, CODED);
+    let old = entry(index, place(index, 5)) + 8;
+    index[old + 9] ^= 1;
+    assert!(check::records(&wrong, &input.map).is_err());
+}
+
+/// The index was wrong before anybody typed. The old damage must not go on under a new yes.
+#[test]
+fn nothing_is_saved_on_top_of_a_broken_index() {
+    let harm: [Harm; 4] = [
+        ("an old customer was missing", &|d| {
+            let at = entry(d, 4);
+            d[at + 12] ^= 1;
+        }),
+        ("a record twice", &|d| {
+            let at = entry(d, 4);
+            d[at + 4] = 4;
+        }),
+        ("a page that leads to itself", &|d| {
+            let at = entry(d, 4);
+            d[at + 1] = 4;
+        }),
+        ("erased", &|d| d.fill(0)),
+    ];
+    let (input, parent, after) = replay("sccv");
+    for (what, harm) in harm {
+        let (mut before, mut now) = (parent.clone(), after.clone());
+        harm(file(&mut before, INDEX));
+        let why = |now: &BookSource| {
+            let mut i = input.clone();
+            i.parent_sha = book_sha(&before.files);
+            i.draft.sha = book_sha(&now.files);
+            check(&i, &before, now, None).expect_err(what)[0].why.clone()
+        };
+        let broken = "the index was broken before this job, so nobody can say that the record is found";
+        assert_eq!(why(&now), broken, "{what}");
+        // Outside of an entry the old program can have written its index again. That one is judged alone.
+        for kind in JOBS {
+            assert_eq!(whole_book(kind, &input, &before, &now, &["23"]), Ok(()), "{kind}: {what}");
+        }
+        harm(file(&mut now, INDEX));
+        assert_eq!(why(&now), broken, "{what}");
+        for kind in JOBS {
+            assert_eq!(whole_book(kind, &input, &before, &now, &["23"]), Err("side"), "{kind}: {what}");
+        }
+    }
 }

@@ -85,14 +85,30 @@ fn ours<'a>(files: &'a [(&str, Vec<Index>)], table: &'a Table, map: &FormMap) ->
     read
 }
 
-pub fn check(before: &Folder, after: &Folder, map: &FormMap) -> Result<(), Reason> {
+/// Of a file that we cannot open: an erased index or a damaged Clipper one. Of a FoxPro file that we cannot read we do not know if it is damaged or new to us.
+fn is_damaged(data: &[u8]) -> bool {
+    files::one_byte_only(data) || data.len() > 278 && data[..2] == [6, 0] && data[278] == 0
+}
+
+pub const WAS_BROKEN: &str = "the index was broken before this job, so nobody can say that the record is found";
+
+/// `mends` is for a visit at the desk and a book from outside. Those may bring a good index where a broken one was, and then the
+/// new one is judged alone. Any other job on top of a broken index is refused.
+pub fn check(before: &Folder, after: &Folder, map: &FormMap, mends: bool) -> Result<(), Reason> {
     let (old, new) = (rows::table(before, &map.file)?, rows::table(after, &map.file)?);
     let bad = |file: &str, why| Err(reason("side", file, why));
+    let broken = |file: &str, there: bool| if mends && there { alone(after, map) } else { bad(file, WAS_BROKEN) };
     let listed = listed(map);
     let mut read = Vec::new();
     for (file, data) in &before.files {
-        let Some(tags) = open(data, Some(old)) else { continue };
         let now = after.files.get(file);
+        let Some(tags) = open(data, Some(old)) else {
+            // Shorter than any head of an index: an empty file that nobody has written yet.
+            if listed.contains(file.as_str()) && data.len() >= 512 && is_damaged(data) {
+                broken(file, now.is_some())?;
+            }
+            continue;
+        };
         let Some(after) = now.and_then(|d| open(d, Some(new))) else {
             if now.is_some() || listed.contains(file.as_str()) {
                 return bad(file, "the index is damaged or gone");
@@ -113,8 +129,12 @@ pub fn check(before: &Folder, after: &Folder, map: &FormMap) -> Result<(), Reaso
     let (was, is): (Vec<_>, Vec<_>) = read.into_iter().map(|(file, tags, after)| ((file, tags), after)).unzip();
     let mut led = BTreeSet::new();
     for (file, at, index, key) in ours(&was, old, map) {
-        let Some(shown) = Shown::by(&key, index, old, map) else { continue };
         let now = was.iter().position(|(name, _)| *name == file).and_then(|n| is[n].get(at));
+        let Some(shown) = Shown::by(&key, index, old, map) else {
+            broken(file, now.is_some())?;
+            led.insert(file);
+            continue;
+        };
         if !now.is_some_and(|now| shown.leads_to_all(&key, now, new, map)) {
             return bad(file, "the index does not lead to every record");
         }
@@ -130,18 +150,16 @@ pub fn check(before: &Folder, after: &Folder, map: &FormMap) -> Result<(), Reaso
     Ok(())
 }
 
-/// A book without an older one beside it. An index that we can read and that does not lead to every record is broken, and so
-/// is an erased one and a damaged Clipper index. Of a FoxPro file that we cannot read we do not know if it is damaged or new to us.
+/// A book without an older one beside it. An index that we can read and that does not lead to every record is broken.
 pub fn alone(folder: &Folder, map: &FormMap) -> Result<(), Reason> {
     let table = rows::table(folder, &map.file)?;
     let bad = |file: &str, why| Err(reason("side", file, why));
     let mut files = Vec::new();
     for file in listed(map) {
         let Some(data) = folder.files.get(file) else { continue };
-        let clipper = data.len() > 278 && data[..2] == [6, 0] && data[278] == 0;
         match open(data, Some(table)) {
             Some(tags) => files.push((file, tags)),
-            None if clipper || files::one_byte_only(data) => return bad(file, "the index is damaged"),
+            None if is_damaged(data) => return bad(file, "the index is damaged"),
             None => {}
         }
     }
@@ -166,6 +184,9 @@ struct Shown {
     letters: BTreeMap<(usize, u8), u8>,
     /// The same for a whole piece of a key.
     pieces: BTreeMap<(usize, Vec<u8>), Vec<u8>>,
+    /// Parts made by a function that turns letters into other ones. A letter that no key has shown may become anything there,
+    /// but the same thing in every key.
+    codes: BTreeSet<usize>,
     /// The first of these two bytes comes before the second one.
     first: BTreeSet<(u8, u8)>,
     /// Rows that a list of different keys leaves out.
@@ -173,14 +194,12 @@ struct Shown {
 }
 
 impl Shown {
-    /// None when the index does not lead to every record, or when it follows a rule that we do not know.
+    /// None when the index does not lead to every record, each under a key that one rule makes letter by letter.
     fn by(key: &Key, index: &Index, table: &Table, map: &FormMap) -> Option<Self> {
         let mut shown = Self::default();
-        let missing = shown.entries(key, index, table, &|_, _| true)?;
-        // A function that turns letters into something else. What it makes of a letter that is new here nobody can say.
-        if shown.letters.iter().any(|((part, from), to)| key.is_own(*part) && !may_become(*from, *to, map)) {
-            return None;
-        }
+        let missing = shown.entries(key, index, table, &|_, _, _| true)?;
+        let codes = shown.letters.iter().filter(|((part, from), to)| key.is_own(*part) && !may_become(*from, **to, map));
+        shown.codes = codes.map(|((part, _), _)| *part).collect();
         for pair in index.entries.windows(2) {
             if let Some((x, y)) = differ(&pair[0].1, &pair[1].1) {
                 if x > y && known(x, y) {
@@ -214,7 +233,7 @@ impl Shown {
     /// Every record once, each under its own key, and in an order in which a search finds it.
     fn leads_to_all(&self, key: &Key, index: &Index, table: &Table, map: &FormMap) -> bool {
         let mut shown = self.clone();
-        let Some(missing) = shown.entries(key, index, table, &|from, to| may_become(from, to, map)) else { return false };
+        let Some(missing) = shown.entries(key, index, table, &|part, from, to| self.may(part, from, to, map)) else { return false };
         index.entries.windows(2).all(|pair| self.in_order(&pair[0].1, &pair[1].1))
             && missing.into_iter().all(|row| {
                 let words: Vec<_> = key.of(row).into_iter().map(|(stored, _)| stored).collect();
@@ -222,9 +241,13 @@ impl Shown {
             })
     }
 
+    fn may(&self, part: usize, from: u8, to: u8, map: &FormMap) -> bool {
+        self.codes.contains(&part) || may_become(from, to, map)
+    }
+
     /// Compares every entry with its record and learns from it. The answer is the rows without an entry, which only a list
     /// of different keys has. `may` says what a letter may become that no key has shown so far.
-    fn entries<'t>(&mut self, key: &Key, index: &Index, table: &'t Table, may: &dyn Fn(u8, u8) -> bool) -> Option<Vec<&'t Row>> {
+    fn entries<'t>(&mut self, key: &Key, index: &Index, table: &'t Table, may: &dyn Fn(usize, u8, u8) -> bool) -> Option<Vec<&'t Row>> {
         let mut left: BTreeSet<u32> = table.rows.iter().map(|r| r.number).collect();
         for (number, have) in &index.entries {
             let row = table.rows.get((*number as usize).checked_sub(1)?)?;
@@ -235,22 +258,22 @@ impl Shown {
         (left.is_empty() || index.unique).then(|| table.rows.iter().filter(|r| left.contains(&r.number)).collect())
     }
 
-    fn is_key(&mut self, key: &Key, row: &Row, have: &[u8], may: &dyn Fn(u8, u8) -> bool) -> bool {
+    fn is_key(&mut self, key: &Key, row: &Row, have: &[u8], may: &dyn Fn(usize, u8, u8) -> bool) -> bool {
         key.of(row).into_iter().zip(key.pieces(have)).enumerate().all(|(part, ((stored, want), have))| {
             let Some(want) = want else {
                 // No rule says how this looks. In the older book that is a lesson, and in the new one a guess.
                 let seen = self.pieces.get(&(part, stored.clone())).map(|p| p == have);
-                if seen.is_none() && may(0, 1) {
+                if seen.is_none() && may(part, 0, 1) {
                     self.pieces.insert((part, stored), have.to_vec());
                 }
-                return seen.unwrap_or(may(0, 1));
+                return seen.unwrap_or(may(part, 0, 1));
             };
             want.len() == have.len()
                 && want.iter().zip(have).all(|(want, have)| match *want {
                     Byte::Is(b) => b == *have,
                     Byte::From(b) => match self.letters.get(&(part, b)) {
                         Some(shown) => shown == have,
-                        None => may(b, *have) && self.letters.insert((part, b), *have).is_none(),
+                        None => may(part, b, *have) && self.letters.insert((part, b), *have).is_none(),
                     },
                 })
         })
@@ -258,7 +281,8 @@ impl Shown {
 
     /// Another record with the same key is in the index.
     fn has_twin(&self, key: &Key, index: &Index, row: &Row, map: &FormMap) -> bool {
-        index.unique && index.entries.iter().any(|(_, have)| self.clone().is_key(key, row, have, &|from, to| may_become(from, to, map)))
+        index.unique
+            && index.entries.iter().any(|(_, have)| self.clone().is_key(key, row, have, &|part, from, to| self.may(part, from, to, map)))
     }
 
     /// The order of bytes, unless the older keys show another one. Some programs sort by the rules of a language.

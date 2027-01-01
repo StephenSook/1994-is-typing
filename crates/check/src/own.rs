@@ -19,6 +19,11 @@ impl MachineDays {
     }
 }
 
+/// The caller did not say the day. This is no judgement about the book.
+pub const DAY_UNKNOWN: &str = "cannot say: the program writes the day of its computer, and the caller did not give machineDays";
+/// A known limit: a program that adds a row and leaves the old day in the head is refused. None of ours does that.
+pub const HEAD_KEPT: &str = "this program does not date its file: a row is new and the old day is still in the head";
+
 /// Every day that the program wrote is one of `machineDays`.
 pub fn days(i: &Input, before: &Folder, after: &Folder, diff: &Diff, changed: &[RowChange]) -> Result<(), Reason> {
     let visit = i.job.kind() == JobKind::Desk;
@@ -30,7 +35,7 @@ pub fn days(i: &Input, before: &Folder, after: &Folder, diff: &Diff, changed: &[
     {
         return Err(reason("day", "machineDays", "expected two days that exist, as YYYYMMDD, the first one first"));
     }
-    let known = || days.ok_or_else(|| reason("day", "machineDays", "the program writes the day of its computer, and nobody said which"));
+    let known = || days.ok_or_else(|| reason("day", "machineDays", DAY_UNKNOWN));
     let mut heads = Vec::new();
     for old in &before.tables {
         let head = |folder: &Folder| {
@@ -39,15 +44,16 @@ pub fn days(i: &Input, before: &Folder, after: &Folder, diff: &Diff, changed: &[
         };
         let (was, now) = (head(before)?, head(after)?);
         let written = was.zip(now).filter(|(was, now)| was.0 != now.0 || adds && was.1 != now.1);
-        heads.extend(written.map(|(_, now)| (&old.file, now.0)));
+        heads.extend(written.map(|(was, now)| (&old.file, now.0, was.0 == now.0)));
     }
     let described = |name: &String| before.tables.iter().any(|t| t.file == *name);
     for name in before.files.keys().filter(|name| !described(name)) {
-        heads.extend(unread::new_day(name, &before.files, &after.files, adds).map(|day| (name, day)));
+        heads.extend(unread::new_day(name, &before.files, &after.files, adds).map(|(day, kept)| (name, day, kept)));
     }
-    for (file, day) in heads {
+    for (file, day, kept) in heads {
         if !in_head(known()?, day, visit) {
-            return Err(reason("day", file, "the day in the head of the file is not the day of the computer"));
+            let why = if kept { HEAD_KEPT } else { "the day in the head of the file is not the day of the computer" };
+            return Err(reason("day", file, why));
         }
     }
     // At the desk a person types dates and numbers as well, and the file does not say who wrote them.

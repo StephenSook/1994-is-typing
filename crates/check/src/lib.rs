@@ -10,9 +10,10 @@ mod typed;
 mod undo;
 mod unread;
 mod values;
-pub use own::MachineDays;
+pub use own::{DAY_UNKNOWN, HEAD_KEPT, MachineDays};
 pub use records::{FormRecord, Record, Records, records};
 pub use undo::Undoes;
+pub use unread::undated;
 pub use values::{display, fits};
 
 use contract::{BookSource, Checked, Diff, Field, FormMap, Job, JobKind, Place, Proof, ReceiptDraft, Vals};
@@ -198,7 +199,7 @@ fn verify(i: &Input, parent: &BookSource, new: &BookSource, target: Option<&File
     let unchanged = diff.rows_before.saturating_sub((row_changes.changed.len() + row_changes.deleted.len()) as u32);
     let proof = if bulk { row_changes.proof(job)? } else { typed::proof(i, &before, &after, &diff)? };
     if job.kind() != JobKind::Restore {
-        indexes::check(&before, &after, map)?;
+        indexes::check(&before, &after, map, matches!(job.kind(), JobKind::Desk | JobKind::Import))?;
     }
     // A book from outside carries the days of another computer, and a restore gives back days that were accepted once.
     if !matches!(job.kind(), JobKind::Restore | JobKind::Import) {

@@ -213,3 +213,105 @@ fn the_learner_can_ask_everything_but_the_days() {
     input.draft.sha = check::book_sha(&bad.files);
     assert_eq!(check::check_but_the_days(&input, &parent, &bad).expect_err("another row")[0].code, "rows");
 }
+
+const WHOLE: [&str; 16] = [
+    "sccv", "alankar", "camera3", "fluxo-1", "fluxo-2", "fluxo-3", "fluxo-4", "fluxo-5", "marjan-1", "marjan-2", "marjan-3", "marjan-4",
+    "marjan-5", "kiosk-1", "kiosk-2", "dhpos",
+];
+
+/// The real saves were written on December 31, 2026. The register and the kiosk keep no day in a head.
+#[test]
+fn a_real_save_over_midnight_passes_and_a_stale_one_does_not() {
+    for id in WHOLE {
+        let (input, parent, after) = replay(id);
+        let keeps_days = !id.starts_with("kiosk") && id != "dhpos";
+        for (start, end, good) in [
+            ("20261230", "20261231", true),
+            ("20261231", "20270101", true),
+            ("20261231", "20261231", true),
+            ("20261230", "20261230", false),
+            ("20270101", "20270101", false),
+            ("20270101", "20270102", false),
+            // The same day and month of another year, and the day that is 31 in another month.
+            ("20251231", "20251231", false),
+            ("20271231", "20271231", false),
+            ("20261031", "20261031", false),
+        ] {
+            let want = if good || !keeps_days { Ok(()) } else { Err("day") };
+            assert_eq!(answer(&on(&input, start, end), &parent, &after), want, "{id} {start} {end}");
+        }
+    }
+}
+
+/// The ends of months and years, and both ways to write a year in one byte. 1999 and 2000 are 99 and then 0 or 100.
+#[test]
+fn a_save_over_the_end_of_a_month_or_a_year() {
+    type Turn = ([&'static str; 4], [[u8; 3]; 4], &'static [[u8; 3]]);
+    // The day before, the two days of the save, the day after. Then their heads, and other ways to write the two in the middle.
+    let turns: [Turn; 5] = [
+        (
+            ["20270129", "20270130", "20270131", "20270201"],
+            [[27, 1, 29], [27, 1, 30], [27, 1, 31], [27, 2, 1]],
+            &[[127, 1, 30], [127, 1, 31]],
+        ),
+        (
+            ["20270130", "20270131", "20270201", "20270202"],
+            [[27, 1, 30], [27, 1, 31], [27, 2, 1], [27, 2, 2]],
+            &[[127, 1, 31], [127, 2, 1]],
+        ),
+        (
+            ["20280228", "20280229", "20280301", "20280302"],
+            [[28, 2, 28], [28, 2, 29], [28, 3, 1], [28, 3, 2]],
+            &[[128, 2, 29], [128, 3, 1]],
+        ),
+        (["19991230", "19991231", "20000101", "20000102"], [[99, 12, 30], [99, 12, 31], [0, 1, 1], [0, 1, 2]], &[[100, 1, 1]]),
+        (
+            ["20261230", "20261231", "20270101", "20270102"],
+            [[26, 12, 30], [26, 12, 31], [27, 1, 1], [27, 1, 2]],
+            &[[126, 12, 31], [127, 1, 1]],
+        ),
+    ];
+    for (days, heads, others) in turns {
+        for (id, file) in [("sccv", TABLE), ("alankar", "ADDRESS.TRP"), ("camera3", "SOCIOS.DBF"), ("fluxo-1", "BANCO.DBF")] {
+            let (input, mut parent, after) = replay(id);
+            parent.files.get_mut(file).expect("table")[1..4].copy_from_slice(&heads[0]);
+            let save = on(&input, days[1], days[2]);
+            let with = |head: [u8; 3]| {
+                let mut book = if id == "sccv" { dated(&after, days[1].as_bytes().try_into().expect("day"), head) } else { after.clone() };
+                book.files.get_mut(file).expect("table")[1..4].copy_from_slice(&head);
+                answer(&save, &parent, &book)
+            };
+            for head in others.iter().copied().chain([heads[1], heads[2]]) {
+                assert_eq!(with(head), Ok(()), "{id} {days:?} {head:?}");
+            }
+            for head in [heads[0], heads[3]] {
+                assert_eq!(with(head), Err("day"), "{id} {days:?} {head:?}");
+            }
+        }
+    }
+}
+
+/// Three different things, and each has words of its own: nobody said the day, the program does not date its file, a wrong day.
+#[test]
+fn a_refusal_about_the_day_says_which_kind_it_is() {
+    let why = |input: &Input, parent: &BookSource, after: &BookSource| {
+        let mut i = input.clone();
+        i.parent_sha = book_sha(&parent.files);
+        i.draft.sha = book_sha(&after.files);
+        let said = check(&i, parent, after, None).expect_err("a day").remove(0);
+        assert_eq!(said.code, "day");
+        (said.about, said.why)
+    };
+    let (input, parent, after) = replay("sccv");
+    let unknown = Input { machine_days: None, ..input.clone() };
+    assert_eq!(why(&unknown, &parent, &after), ("machineDays".into(), check::DAY_UNKNOWN.into()));
+    let old = dated(&after, b"20261231", [26, 12, 30]);
+    assert_eq!(&parent.files[TABLE][1..4], &[26, 12, 30]);
+    assert_eq!(why(&input, &parent, &old), (TABLE.into(), check::HEAD_KEPT.into()));
+    assert_eq!(check::undated(&parent, &old), [TABLE]);
+    assert!(check::undated(&parent, &after).is_empty());
+    let wrong = dated(&after, b"20261231", [26, 12, 29]);
+    assert_eq!(why(&input, &parent, &wrong), (TABLE.into(), "the day in the head of the file is not the day of the computer".into()));
+    // Without the day nobody can say that the program left it alone.
+    assert_eq!(why(&unknown, &parent, &old), ("machineDays".into(), check::DAY_UNKNOWN.into()));
+}

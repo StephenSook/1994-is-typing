@@ -166,6 +166,8 @@ fn the_minus_of_a_number_counts() {
             book.files.get_mut("SOCIOS.DBF").expect("members")[end - 299..end - 294].copy_from_slice(old);
         }
         b.files.get_mut("SOCIOS.DBF").expect("members")[end + 1..end + 6].copy_from_slice(new);
+        // The program would have written these numbers into its indexes as well.
+        [&mut a, &mut b].into_iter().for_each(saves::foxpro::index_again);
         run(&desk(&input, &a, &b, &[key]), &a, &b, None).map(drop)
     };
     assert_eq!(answer(b"  -23", b"   23", "23"), Ok(()));

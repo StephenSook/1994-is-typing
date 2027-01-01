@@ -27,12 +27,19 @@ fn table(data: &[u8]) -> Option<Table<'_>> {
 }
 
 /// The day in the head of a table that nobody described, when this job wrote another one there, or with `adds` another number
-/// of rows.
-pub fn new_day(name: &str, before: &Files, after: &Files, adds: bool) -> Option<[u8; 3]> {
+/// of rows. The second answer says that it is the day from before.
+pub fn new_day(name: &str, before: &Files, after: &Files, adds: bool) -> Option<([u8; 3], bool)> {
     let head =
         |files: &Files| files.get(name).and_then(|d| table(d)).and_then(|t| Some((<[u8; 3]>::try_from(&t.head[1..4]).ok()?, t.rows.len())));
     let (was, now) = (head(before), head(after)?);
-    was.is_none_or(|was| was.0 != now.0 || adds && was.1 != now.1).then_some(now.0)
+    was.is_none_or(|was| was.0 != now.0 || adds && was.1 != now.1).then(|| (now.0, was.is_some_and(|was| was.0 == now.0)))
+}
+
+/// The files that got a row and still have the day from before in the head. Either the program does not date its file, and then
+/// every entry of it will be refused, or the last save before was on the same day. Only the day of that computer could tell.
+pub fn undated(parent: &BookSource, new: &BookSource) -> Vec<String> {
+    let kept = |name: &&String| new_day(name, &parent.files, &new.files, true).is_some_and(|(_, kept)| kept);
+    parent.files.keys().filter(kept).cloned().collect()
 }
 
 /// What one job may do to a table that the map does not describe. A new customer can bring one line, and the undo of it takes
