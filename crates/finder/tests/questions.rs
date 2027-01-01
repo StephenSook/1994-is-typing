@@ -180,15 +180,21 @@ fn a_person_allows_one_key_on_one_screen() {
     assert!(!change(&|o| o.cells[79 * 20] = b'x'), "another letter");
     assert!(!change(&|o| o.colours[79 * 20] = 0x70), "another colour");
     assert!(!change(&|o| o.cursor = (5, 5)), "another place of the cursor");
-    // Only what we typed ourselves and a real clock may differ.
-    let moving = |told| Around { ours: vec![(3, 12, 10)], moving: (70..78).collect(), told, ..Around::default() };
-    let said = told(&f, "F3", &moving(vec![]));
+    // Only what we typed ourselves and a clock that was seen going on may differ.
+    let moving = |now: &Frame, told| {
+        let mut before = now.clone();
+        before.cells[77] = b'1';
+        Around { ours: vec![(3, 12, 10)], since: vec![before], told, ..Around::default() }
+    };
+    let said = told(&f, "F3", &moving(&f, vec![]));
     let mut later = f.clone();
     later.cells[3 * 80 + 12] = b'A';
     later.cells[77] = b'9';
-    assert!(may(&later, f3(), moving(said.clone())));
+    assert!(may(&later, f3(), moving(&later, said.clone())));
+    let still = Around { since: vec![later.clone()], ..moving(&later, said.clone()) };
+    assert!(!may(&later, f3(), still), "nobody saw this time go on");
     later.cells[77] = b'x';
-    assert!(!may(&later, f3(), moving(said)), "a letter is no clock");
+    assert!(!may(&later, f3(), moving(&later, said)), "a letter is no clock");
 }
 
 #[test]
@@ -389,20 +395,31 @@ const KEYS: &[&str] = &[
     "F12",
 ];
 
-/// The clock of an old program is no other screen, and neither is the cursor that the program takes along while it draws the clock.
+fn named(f: &Frame, since: &[&Frame]) -> String {
+    danger::screen(f, &table(), &Around { since: since.iter().map(|f| (*f).clone()).collect(), ..Around::default() }, None).0
+}
+
+/// A menu with a clock in the corner. The clock stands in row 3, from column 2 to column 10.
+fn menu(clock: &str, cursor: (usize, usize)) -> Frame {
+    Frame { cursor, ..screen(&[(3, 2, clock), (9, 5, "4. Show"), (10, 5, "5. Void")]) }
+}
+
+/// Only a time that was seen going on is a clock. A closing hour that stands still is a text.
 #[test]
-fn a_clock_does_not_rename_a_screen() {
-    let show = |clock: &str, cursor| Frame { cursor, ..screen(&[(3, 2, clock), (9, 5, "5. Void")]) };
-    let name = |f: &Frame, since: &[&Frame]| {
-        danger::screen(f, &table(), &Around { since: since.iter().map(|f| (*f).clone()).collect(), ..Around::default() }, None).0
-    };
-    let still = |clock: &str| name(&show(clock, (20, 5)), &[]);
-    for (a, b) in [("1:03:22am", "12:59:00am"), ("11:03pm", "10:59pm"), ("14:05:09", "23:59:59"), ("14:05", "00:00")] {
-        assert_eq!(still(a).len(), 32);
-        // The clock can become one digit shorter, and then its marks stand elsewhere. That is another screen.
-        assert_eq!(still(a) == still(b), a.find(':') == b.find(':'), "{a} {b}");
+fn only_a_clock_that_goes_on_is_left_out() {
+    let at = (20, 5);
+    let went = |a: &str, b: &str| (named(&menu(a, at), &[&menu(b, at)]), named(&menu(b, at), &[&menu(a, at)]));
+    for (a, b) in [("1:03:22am", "1:03:23am"), ("11:03pm", "11:04pm"), ("14:05:09", "14:05:10"), ("14:05", "14:06")] {
+        let (one, two) = went(a, b);
+        assert_eq!(one, two, "{a} {b}");
+        assert_ne!(named(&menu(a, at), &[]), named(&menu(b, at), &[]), "nobody saw {a} go on");
+        assert_ne!(named(&menu(a, at), &[&menu(a, at)]), named(&menu(b, at), &[&menu(b, at)]), "{a} stood still");
     }
-    // Only a real time. An amount or a code that looks like one is a text.
+    // Another time that stands still beside the clock counts.
+    let two = |clock: &str, closes: &str| Frame { cursor: at, ..screen(&[(3, 2, clock), (5, 2, closes), (10, 5, "5. Void")]) };
+    let name = |closes: &str| named(&two("14:05:09", closes), &[&two("14:05:10", closes)]);
+    assert_ne!(name("18:00"), name("19:00"));
+    // Only a real time. An amount or a code that looks like one is a text, also when it changes.
     for (a, b) in [
         ("1:03:22am", "1:03:22pm"),
         ("1:03amp", "1:04amp"),
@@ -421,33 +438,43 @@ fn a_clock_does_not_rename_a_screen() {
         ("1105am", "1106am"),
         ("11.05", "11.06"),
     ] {
-        assert_ne!(still(a), still(b), "{a} {b}");
+        let (one, two) = went(a, b);
+        assert_ne!(one, two, "{a} {b}");
+        let around = Around { since: vec![menu(b, at)], ..Around::default() };
+        assert!(!danger::calm(&menu(a, at), &table(), &around), "{a} {b}");
     }
-    // The cursor goes by itself, there and back, while the clock goes on.
-    let (a, b, c) = (show("1:03:22am", (2, 10)), show("1:03:23am", (3, 4)), show("1:03:24am", (2, 10)));
-    let went = [&a, &b, &c];
-    assert_eq!(name(&a, &went), name(&b, &went));
-    assert_eq!(name(&a, &went), name(&show("1:07:01am", (3, 11)), &[&b, &a, &show("1:07:01am", (3, 11))]), "another copy saw other places");
-    assert_ne!(name(&a, &[]), name(&b, &[]), "nobody saw it go");
-    assert_ne!(name(&a, &[&a, &b]), name(&b, &[&a, &b]), "once can be a key that came late");
-    let quiet = [show("1:03:22am", (2, 10)), show("1:03:22am", (3, 4)), show("1:03:22am", (2, 10))];
-    assert_ne!(name(&quiet[0], &[&quiet[0], &quiet[1], &quiet[2]]), name(&quiet[0], &went), "no clock takes it along");
-    assert_ne!(name(&show("1:03:24am", (9, 5)), &went), name(&a, &went), "it stands at a line of the menu");
+}
+
+/// A clock can take the cursor along. Its place on the clock does not count, and every other place where it rests does.
+#[test]
+fn a_clock_does_not_hide_the_chosen_line() {
+    let (clock, a, b) = ((3, 4), (9, 5), (10, 5));
+    let between = |line| {
+        let (one, two, three) = (menu("1:03:22am", line), menu("1:03:23am", clock), menu("1:03:24am", line));
+        let names = [&one, &two, &three].map(|now| named(now, &[&one, &two, &three]));
+        assert!(names.iter().all(|n| *n == names[0]), "one screen has one name while the clock goes on");
+        names[0].clone()
+    };
+    assert_ne!(between(a), between(b), "the cursor is all that shows the chosen line");
+    let went = |cursor| named(&menu("1:03:22am", cursor), &[&menu("1:03:23am", a)]);
+    for beside in [(3, 1), (3, 2), (3, 11)] {
+        assert_eq!(went(beside), went(a), "{beside:?}");
+    }
+    for elsewhere in [(3, 0), (3, 12), (2, 4), (4, 4)] {
+        assert_ne!(went(elsewhere), went(a), "{elsewhere:?}");
+    }
+    // Without a clock that goes on, every place counts.
+    assert_ne!(named(&menu("1:03:22am", clock), &[]), named(&menu("1:03:22am", (3, 5)), &[]));
 }
 
 /// What was seen on one screen says nothing about the next one.
 #[test]
-fn a_cursor_goes_by_itself_on_one_screen_only() {
-    let show = |words: &str, clock: &str, cursor| Frame { cursor, ..screen(&[(3, 2, clock), (9, 5, words)]) };
-    let first = [show("5. Void", "1:03:22am", (2, 10)), show("5. Void", "1:03:23am", (3, 4)), show("5. Void", "1:03:24am", (2, 10))];
+fn a_clock_of_another_screen_proves_nothing_here() {
+    let other = |clock: &str| Frame { cursor: (9, 5), ..screen(&[(3, 2, clock), (9, 5, "6. Void")]) };
+    let first = [menu("1:03:22am", (2, 10)), menu("1:03:23am", (3, 4))];
+    let since = [&first[0], &first[1]];
+    assert_eq!(named(&other("1:03:24am"), &since), named(&other("1:03:24am"), &[]), "no clock and no cursor of the first one");
     let around = Around { since: first.to_vec(), ..Around::default() };
-    let none = Around::default();
-    let name = |f: &Frame, around: &Around| danger::screen(f, &table(), around, None).0;
-    assert_ne!(name(&first[0], &around), name(&first[0], &none));
-    for cursor in [(2, 10), (3, 4)] {
-        let other = show("6. Void", "1:03:25am", cursor);
-        assert_eq!(name(&other, &around), name(&other, &none), "the cursor counts there");
-        assert!(!danger::calm(&other, &table(), &around));
-    }
+    assert!(!danger::calm(&other("1:03:24am"), &table(), &around));
     assert!(danger::calm(&first[1], &table(), &around));
 }

@@ -246,9 +246,10 @@ class Copy:
         if no["kind"] == "allow" and not (self.calm and no["why"]["calm"]):
             # Before a person is asked, the screen has to stand still for a moment. Only a clock may go on, and the cursor with it.
             for _ in range(3):
-                self.since = [self.f]
-                self.watch()
-                self.still()
+                self.since = [self.f]  # all that was seen goes to the gate, and only the gate says what a clock is
+                for _ in range(6):
+                    time.sleep(0.4)
+                    self.still(0.05)
                 got = self.brain("may", frame=self.f, table=self.s.table, press=press, around=self.around(), form=form, text=text)["refused"]
                 self.calm = not got or got["kind"] != "allow" or got["why"]["calm"]
                 if self.calm:
@@ -503,7 +504,6 @@ class Copy:
         for _ in range(int(seconds / 0.4)):
             time.sleep(0.4)
             now = self.hands("still", quiet=0.05)
-            self.since = [*self.since[-11:], now]
             idle |= {i for i, (a, b) in enumerate(zip(cells(first), cells(now))) if a != b}
         self.idle |= idle
         return sorted(idle)

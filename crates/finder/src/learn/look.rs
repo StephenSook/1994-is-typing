@@ -358,10 +358,11 @@ impl Frame {
         ours.chain(self.clock(table, around)).collect()
     }
 
-    /// The digits of every time of day: `14:05`, `14:05:09`, and `2:05:09pm` with am or pm right behind it. A number that is no real
-    /// time is a text like all others, and so is am or pm.
-    pub fn times(&self, table: &Table) -> BTreeSet<usize> {
-        let mut got = BTreeSet::new();
+    /// Every time of day, with its row, its first column and the column behind it: `14:05`, `14:05:09`, and `2:05:09pm` with am or pm
+    /// right behind it. A number that is no real time is a text like all others. It can still be a closing hour: only a time that was seen
+    /// going on is a clock.
+    pub fn times(&self, table: &Table) -> Vec<At> {
+        let mut got = Vec::new();
         for row in 0..self.rows {
             let line = self.letters(table, row);
             let part = |x: &usize| line[*x].is_ascii_digit() || line[*x] == ':';
@@ -382,7 +383,7 @@ impl Frame {
                 let rest = matches!(parts.len(), 2 | 3) && parts[1..].iter().all(|p| p.len() == 2 && p.parse::<u8>().is_ok_and(|n| n < 60));
                 let end = if half { to + 2 } else { to };
                 if hour && rest && !beside(from.checked_sub(1).and_then(|x| line.get(x))) && !beside(line.get(end)) {
-                    got.extend((from..to).filter(|x| line[*x] != ':').map(|x| row * COLS + x));
+                    got.push((row, from, end - from));
                 }
             }
         }
@@ -403,7 +404,7 @@ impl Frame {
                 let to = (from + 1..COLS).find(|x| !digit(line.get(from)) || !part(*x)).unwrap_or(COLS);
                 next = to;
                 let word = &line[from..to];
-                let time = times.contains(&(row * COLS + from));
+                let time = times.iter().any(|t| (t.0, t.1) == (row, from));
                 let moves = (from..to).any(|x| around.moving.contains(&(row * COLS + x)));
                 let named = !time && (from > 0 && line[from - 1].is_alphabetic())
                     || !time && line.get(to).is_some_and(|c| c.is_alphanumeric() || *c == '=');

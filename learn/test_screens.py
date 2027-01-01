@@ -408,7 +408,8 @@ class Keys(Case):
         self.assertGreater(len(hands.KEYS), 25)
         program = Program([(3, 5, "Name:")])
         c = self.copy(program)
-        c.watch = lambda *_: None  # nothing moves here, and there are a hundred keys to ask for
+        real, one.time = one.time, types.SimpleNamespace(time=time.time, sleep=lambda _: None)  # nothing moves here, and there are a hundred keys to ask for
+        self.addCleanup(setattr, one, "time", real)
 
         def gate(key, line):
             program.draw([(3, 5, "Name:"), (23, 4, line)])
@@ -451,12 +452,12 @@ class Keys(Case):
         def tick(p):
             p.seconds += 1
             p.put_words(1, 2, f"1:03:{10 + p.seconds % 50}am")
-            p.cursor_at = [(1, 4), (2, 10)][p.seconds % 2]
+            p.cursor_at = [(1, 4), (p.row, 5)][p.seconds % 2]
             more(p)
             p.later = (p.looks + 9, tick)
 
         p = Program([(1, 2, "1:03:10am"), (9, 5, "3. Files"), (11, 5, "5. Void")], (), (1, 4), lambda p, key: None)
-        p.seconds, p.later = 0, (1, tick)
+        p.seconds, p.row, p.later = 0, 9, (1, tick)
         return p, Allowed(self.top.name, begins=True)
 
     def test_a_yes_holds_while_a_clock_ticks(self):
@@ -470,6 +471,28 @@ class Keys(Case):
         for _ in range(2):
             self.copy(p, allowed=given).press("F3")
         self.assertEqual((p.keys(), len(given.all)), (["F3", "F3"], 1))
+
+    def test_the_chosen_line_counts_while_a_clock_ticks(self):
+        """Only the cursor shows the chosen line, and the clock takes it along every second. A yes for one line is none for the next."""
+        p, given = self.ticking()
+        p.react = lambda p, key: key == "Down" and setattr(p, "row", 11)
+        p.row = 9
+        c = self.copy(p, allowed=given)
+        with self.assertRaises(one.Danger):
+            c.press("Enter")
+        [(screen, _)] = given.all.items()
+        given.say(screen, "Enter", True)
+        c.press("Down")
+        with self.assertRaises(one.Danger):
+            c.press("Enter")
+        self.assertEqual((p.keys(), len(given.all)), (["Down"], 2))
+
+    def test_what_moved_while_a_person_was_asked_is_forgotten(self):
+        p, given = self.ticking()
+        c = self.copy(p, allowed=given)
+        with self.assertRaises(one.Danger):
+            c.press("F3")
+        self.assertEqual(c.idle, set())
 
     def test_nobody_is_asked_about_a_screen_that_does_not_stand_still(self):
         """An amount that runs is no clock."""
