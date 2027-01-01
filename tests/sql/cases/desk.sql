@@ -110,7 +110,7 @@ declare
 begin
   perform public.take_keyboard(t.id(1), a.key), t.add(a, t.id(2), 'WAITS');
   return next is(t.claim(m) ->> 'jobId', t.id(2)::text, 'the person has left, so the line goes on');
-  return next is(public.read_job(t.id(1), a.key) - 'stateVersion', jsonb_build_object('id', t.id(1), 'kind', 'desk', 'state', 'dropped', 'reason', 'person_gone'), 'and nothing was typed');
+  return next is(public.read_job(t.id(1), a.key) - 'stateVersion', jsonb_build_object('id', t.id(1), 'shopId', a.id, 'rightsVersion', 1, 'kind', 'desk', 'state', 'dropped', 'reason', 'person_gone'), 'and nothing was typed');
   return next is((select count(*)::int from private.keyboards), 0, 'nobody got the keyboard');
 end $$;
 
@@ -137,7 +137,7 @@ declare
 begin
   perform t.desk(a, m, t.id(1), t.rows(deleted => jsonb_build_array(t.row('2'))));
   return next is(public.add_job(jsonb_set(old, '{id}', to_jsonb(t.id(4))), a.key) ->> 'state', 'conflict', 'it is gone');
-  perform t.desk(a, m, t.id(2), t.rows(added => jsonb_build_array(t.row('2', t.vals('BRUNO EXAMPLE')))));
+  perform t.desk(a, m, t.id(2), t.rows(added => jsonb_build_array(t.row('2', t.vals('BRUNO EXAMPLE') || '{"group": "N"}'))));
   return next is((select r.hash from private.records r where r.key = '2'), old #>> '{editsRow,seenHash}', 'made again with the same words');
   return next is(public.add_job(old, a.key) ->> 'state', 'conflict', 'and it is another record');
 end $$;
