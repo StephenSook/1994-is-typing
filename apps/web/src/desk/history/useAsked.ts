@@ -8,7 +8,8 @@ export function useAsked(now: Now) {
   const [asked, setAsked] = useState<{ rev: number; head: number; shopId: string }>();
   const [over, setOver] = useState(false);
   const { head, shopId } = placeOf(now);
-  const counts = !asked || (asked.head === head && asked.shopId === shopId);
+  // While the line is away nothing is known, so nothing is said. The shop itself compares the number of the book once more.
+  const counts = !asked || ((shopId ?? asked.shopId) === asked.shopId && (head ?? asked.head) === asked.head);
   if (!counts) { setAsked(undefined); setOver(true); }
   return {
     asked: counts ? asked : undefined,

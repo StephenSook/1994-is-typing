@@ -14,15 +14,15 @@ import { WordsContext } from '../../src/words/use';
 const words = await loadWords('en');
 const [A, B] = ['5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e01', '5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e02'];
 const { send } = mine();
-const shop = (shopId: string, revs: number[]): Now => ({
+const shop = (shopId: string, revs: number[], headRev = 99): Now => ({
   ...atRest(true, [], 0), shopId, link: 'open',
   page: {
-    ...initial(shopId), needSnapshot: false, headRev: 99,
+    ...initial(shopId), needSnapshot: false, headRev,
     jobs: new Map(revs.map((rev) => { const id = `0000000${rev}-0000-4000-8000-000000000000`; return [id, { id, kind: 'add', state: 'saved', stateVersion: 4, receipt: { ...receiptFor(id, send), rev } } as JobInSnapshot]; })),
   },
 });
 
-it.each([['the browser goes to another shop', shop(B, [3, 4]), []], ['a newer copy comes', shop(A, [1, 2, 5]), [[2]]]] as const)('a question that is open when %s', async (_, next, restored) => {
+it.each([['the browser goes to another shop', shop(B, [3, 4]), []], ['a newer copy comes', shop(A, [1, 2, 5], 100), []], ['the line was away and nothing changed', shop(A, [1, 2]), [[2, 99, A]]]] as const)('a question that is open when %s', async (_, next, restored) => {
   const restore = vi.fn();
   const files = (now: Now) => <WordsContext value={words}><Inside id="files" state={{ now, act: { restore } } as unknown as DeskState} /></WordsContext>;
   const view = render(files(shop(A, [1, 2])));
