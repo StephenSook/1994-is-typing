@@ -174,7 +174,8 @@ it.each([['with the very same words', phone, 'unsure', 1], ['and the desk gave t
   await few();
   expect([job(ONE)!.state, often(practice.files(), 'SAMPLE, ANA')]).toEqual(['unsure', was]); // nobody looked
   await practice.save(ANA, ONE, true);
-  await few(400);
+  // On a slow computer typing takes longer. That nothing is typed needs a moment to be seen.
+  if (end === 'saved') await ends(ONE, end); else await few(400);
   expect([job(ONE)!.state, often(practice.files(), 'SAMPLE, ANA')]).toEqual([end, times]);
   practice.close();
 });
