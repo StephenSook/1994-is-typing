@@ -65,7 +65,7 @@ It begins with a client that has a shop, `S`, opened by this device and not by a
 | `form` | The shop changes its form: from now on it keeps these boxes from a role, as in `receipts.json`. The next `snapshot` brings the newer rights |
 | `line` in a `snapshot` or an `event` | The number of the live line that brings it, 1 is the first one of the story. Without it that is the newest one. The step waits until the client has opened that line. An older line that the client has given up can still bring something |
 | `here` | The machine answers the `here` of the client, with its `seq` and its `line` like an `event` |
-| `find_starts`, `find_ends` | The person looks for a record. The question goes out, and then `hears` is what comes back: `records`, a list of `RecordRow` |
+| `find_starts`, `find_ends` | The person looks for a record. The question goes out, and then `hears` is what comes back: `records`, a list of `RecordRow`, or a `refused` as below |
 | `breaks` | The newest live line ends. The client opens a new one by itself |
 | `noise` | The machine sends `text` on the live line, and nobody can read it. It has no `seq` |
 | `wait` | `seconds` go by, and nothing else happens. A question or a send of the client in that time stays on its way until the story says more |
