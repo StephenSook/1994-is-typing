@@ -89,8 +89,10 @@ export function phone({ computer = false, clock }: { computer?: boolean; clock?:
     /** The next socket counts from one again. */
     const newSocket = async () => { const n = sockets.length; seq = 0; line.again(); await vi.waitFor(() => expect(sockets.length).toBeGreaterThan(n)); };
     /** The time goes on until the page looks for what other tabs left. */
-    const look = async () => { await waits.splice(waits.findIndex((w) => w.ms === 15000), 1)[0]!.run(); };
-    return { look, session, now, line, is, save, end, hear, newSocket, sockets };
+    const look = () => after(15000);
+    /** The time goes on until that what waits for so long is due. */
+    const after = async (ms: number) => { const at = waits.findIndex((w) => w.ms === ms); if (at < 0) throw Error(`Nothing waits for ${ms}: ${waits.map((w) => w.ms).join()}`); await waits.splice(at, 1)[0]!.run(); };
+    return { look, after, session, now, line, is, save, end, hear, newSocket, sockets };
   }
   const sentTo = () => calls.filter(([name]) => name === 'add_job').map(([, { job }]) => { const { id, shopId, kind } = job as Job; return { id, shopId, kind }; });
   return { gate, rings, open, opened, calls, sentTo, database, others, full, over, all, store, stand };

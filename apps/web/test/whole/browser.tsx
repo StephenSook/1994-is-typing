@@ -251,9 +251,12 @@ export function browser(by: Chance, words: Said, { lasting = true } = {}) {
       /** What was said of it up to now. */
       const words = () => (now.get().page?.forAll ?? 0) + (now.get().page?.words.get(id!) ?? 0) + (tab.counted.get(id!) ?? 0);
       const [before, head] = [words(), now.get().page?.headRev ?? 0];
+      const went = Date.now();
       const give = (answer: Answer, moment = own?.moment ?? 0) => {
         stirs++;
         if (tab.dead) return done(BROKEN);
+        // The page gave this question up, so it hears nothing of it.
+        if (name === 'read_job' && Date.now() - went >= 25000) { happened.add('an answer after its time'); return done(BROKEN); }
         // It was asked for before the newest word came in. So it proves nothing and ends no doubt, and the page has to ask again.
         if (id && !answer.error && name !== 'preview_undo' && before !== words()) { happened.add(now.get().page?.forAll ? 'an answer from before a newer word' : 'an old answer and no picture'); const late = answer.data as JobAnswer | null; if (late) tab.hinted.set(id, Math.max(late.stateVersion, tab.hinted.get(id) ?? 0)); return done(answer); }
         const own = answer.data as JobAnswer | null;

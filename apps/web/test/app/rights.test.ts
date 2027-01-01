@@ -593,6 +593,20 @@ it('only one question about an entry is on its way, and what comes up meanwhile 
   expect(waits).toHaveLength(2);
   page.line.close();
 });
+it('a question without an answer ends after a while, and then the next one goes out', async () => {
+  const page = await open();
+  await page.picture([J]);
+  const { waits, asked } = await reads(page);
+  await asked(1);
+  const next = page.line.read(J.id);
+  await page.after(25000);
+  await vi.waitFor(() => expect(waits).toHaveLength(2));
+  waits[0]!({ ...U5, rightsVersion: 1 });
+  waits[1]!({ ...J, rightsVersion: 1 });
+  await next;
+  expect(page.key()).toBe('saved');
+  page.line.close();
+});
 it.each([
   ['a saved undo', async (page: Awaited<ReturnType<typeof open>>) => page.hear({ t: 'job', headRev: 9, ...UNDO } as never)],
   ['a new line', async (page: Awaited<ReturnType<typeof open>>) => page.newSocket()],

@@ -39,6 +39,8 @@ const ownClock: Clock = {
   later: (ms, run) => { const t = setTimeout(() => void run(), ms); return () => clearTimeout(t); },
 };
 const LOOK_EVERY = 15000;
+/** A question that gets no answer for so long is over, because the next one about the same entry waits for it. */
+const ANSWER_IN = 25000;
 const CUT_ENDS = new Set(['ready', 'failed']);
 /** What this page sent and has no answer to yet, by the number of the job. It goes on when the line that sent it is closed, so the next line has to know of it. */
 const onItsWay = new Map<string, Promise<unknown>>();
@@ -74,6 +76,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
         }
         heard = words(id);
         const going = Promise.resolve(ask(...args));
+        if (name === 'readJob') return new Promise((yes, no) => { const stop = clock.later(ANSWER_IN, async () => no(Error('No answer in time'))); void going.then(yes, no).finally(stop); });
         if (!SENDS.has(name)) return going;
         onItsWay.set(id, going);
         return going.finally(() => { if (onItsWay.get(id) === going) onItsWay.delete(id); });
