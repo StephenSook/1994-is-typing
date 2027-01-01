@@ -143,7 +143,7 @@ export function program(path: string, b: Uint8Array): Program {
   const it: Program = { text, kind: 'broken', needs: b.length + 256, packed: false, tail: false };
   if (!/^(MZ|ZM)/.test(text)) {
     // It is loaded as it is, in one piece of 64 KB, and a text is not a program.
-    if (kindOf(path) === 'COM' && b.length > 0 && b.length <= 0xff00 && !b.every((n) => between(n, 32, 126) || [9, 10, 13, 26].includes(n))) it.kind = 'com';
+    if (kindOf(path) === 'COM' && b.length > 0 && b.length <= 0xff00 && b.some((n) => n) && !b.every((n) => between(n, 32, 126) || [9, 10, 13, 26].includes(n))) it.kind = 'com';
     return it;
   }
   if (b.length < 28) return it;

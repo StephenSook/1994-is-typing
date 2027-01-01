@@ -6,7 +6,7 @@ export const MOST_FILES = 5_000;
 export interface Picked { path: string; file: File }
 /** Is the person gone on to something else? Then nobody waits for this walk. */
 export type Gone = () => boolean;
-export type Taken = Picked[] | 'tooBig' | 'twoFolders';
+export type Taken = Picked[] | 'tooBig' | 'twoFolders' | 'cannotRead';
 
 export const sizeOf = (files: Picked[]) => files.reduce((n, { file }) => n + file.size, 0);
 
@@ -25,7 +25,10 @@ export function picked(list: FileList): Taken {
 
 /** The browser gives the entries only while the drop event runs, so take them first and read them after. */
 export function dropped(data: DataTransfer): (gone?: Gone) => Promise<Taken> {
-  const entries = [...data.items].flatMap((item) => item.webkitGetAsEntry() ?? []);
+  const items = [...data.items].filter((item) => item.kind !== 'string');
+  const entries = items.flatMap((item) => item.webkitGetAsEntry() ?? []);
+  // The browser does not hand over one of them. Then the rest is not what the person dropped.
+  if (entries.length && entries.length < items.length) return () => Promise.resolve('cannotRead');
   // Two folders can be two shops. Together they would look like one program that nobody has.
   if (entries.length > 1 && entries.some((e) => e.isDirectory)) return () => Promise.resolve('twoFolders');
   const loose = picked(data.files);

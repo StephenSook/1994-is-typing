@@ -2,7 +2,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { LETTERS, QUESTIONS, RULES } from '../../src/extras/fit/rules';
+import { LETTERS, QUESTIONS, RULES, type Mark } from '../../src/extras/fit/rules';
 import { weigh, type Answers, type Finding } from '../../src/extras/fit/verdict';
 import { uploadStep, COUNTRIES, type Owner } from '../../src/setup/upload';
 
@@ -35,64 +35,52 @@ describe('the table', () => {
   it('says "we looked" only from a result, never from the plan', () => { for (const r of RULES) if (r.mark === 'looked') expect(r.from.file, `${r.point} ${r.when}`).not.toMatch(/^docs\/plan/); });
 
   // Each line of the table alone, in a shop where nothing else is wrong.
-  const expected = {
-    stops: ['screen pictures', 'key yes', 'pcs several', 'own rent', 'letters rtl', 'letters other', 'system windows', 'memory tooMuch'],
-    unknown: ['screen failed', 'screen unsure', 'key unsure', 'pcs unsure', 'own unsure', 'years unsure', 'known lacks', 'files damaged', 'files maybe', 'files cut', 'files noMemo', 'files noTable', 'files other', 'system none', 'system pick', 'system broken'],
-    nothing: ['screen letters', 'screen seen', 'key no', 'key seen', 'pcs one', 'own bought', 'own free', 'job add', 'job change', 'years no', 'years yes', 'letters en', 'letters pt', 'letters de', 'letters nl', 'letters stored', 'known same', 'known changed',
-      'files opened', 'files twins', 'files ourDamage', 'files some', 'files ourKind', 'keys some', 'keys none', 'keys odd', 'system dos', 'system com', 'system tail', 'system packed', 'error200 seen', 'error200 said', 'memory fits', 'memory more', 'memory above', 'memory said', 'serial seen', 'print seen'],
-  };
-  it('has each line once, and this test knows them all', () => { expect(RULES.map((r) => `${r.point} ${r.when}`).sort()).toEqual(Object.values(expected).flat().sort()); });
+  const stops = ['screen pictures', 'screen error', 'key yes', 'pcs several', 'own rent', 'job change', 'letters rtl', 'letters other', 'system windows', 'memory tooMuch'];
+  it('only these lines stop a program, and every other one leads to the one other answer', () => {
+    expect(RULES.filter((r) => r.mark === 'stops').map((r) => `${r.point} ${r.when}`).sort()).toEqual(stops.toSorted());
+    expect(new Set(RULES.map((r) => `${r.point} ${r.when}`)).size).toBe(RULES.length);
+  });
   it.each(RULES.map((r) => [`${r.point} ${r.when}`, r] as const))('%s leads to its answer and is on the sheet', (name, rule) => {
     const { point, when } = rule;
     const asked = point in QUESTIONS && (QUESTIONS[point as keyof typeof QUESTIONS] as readonly string[]).includes(when);
     const answers = asked ? { ...good, [point]: when } : point === 'letters' ? { ...good, letters: Object.entries(LETTERS).find(([, w]) => w === when)![0] as Answers['letters'] } : good;
     const sheet = weigh(answers, asked || point === 'letters' ? clean : [...clean, { point, when }]);
-    expect(expected[sheet.verdict]).toContain(name);
-    expect(sheet.rows.find((r) => r.point === point)!.lines.map((l) => l.rule)).toContain(rule);
-    if (sheet.verdict === 'unknown') expect(sheet.missing).toEqual([point]);
+    expect(sheet.verdict).toBe(stops.includes(name) ? 'stops' : 'onlyTry');
+    expect(sheet.rows[rule.mark].find((r) => r.point === point)!.lines.map((l) => l.rule)).toContain(rule);
   });
-  it('an own word of the person is never called looked at, and only what stops has that mark', () => {
-    for (const r of RULES) if (r.point in QUESTIONS || r.point === 'letters') expect(r.mark === 'looked', `${r.point} ${r.when}`).toBe(`${r.point} ${r.when}` === 'screen seen');
-    for (const r of RULES) if (r.when === 'unsure') expect(r).toMatchObject({ mark: 'open', wait: true });
-    for (const r of RULES) if (r.mark === 'stops') expect(r.wait).toBeUndefined();
+  it('the own word of a person stands under what they answered, and never under what we saw', () => {
+    for (const r of RULES) if (r.mark === 'said') expect(r.point in QUESTIONS || r.point === 'letters', `${r.point} ${r.when}`).toBe(true);
+    for (const r of RULES) if (r.when === 'unsure') expect(r.mark).toBe('said');
   });
 });
 
 describe('the answer', () => {
-  it('there is none until every question has its answer and a folder is there, but a stop does not wait', () => {
-    expect(weigh({})).toMatchObject({ verdict: 'unknown', missing: ['folder', 'screen', 'key', 'pcs', 'own', 'job', 'years', 'letters'] });
-    for (const point of Object.keys(good) as (keyof Answers)[]) expect(weigh({ ...good, [point]: undefined }, clean), point).toMatchObject({ verdict: 'unknown', missing: [point] });
-    expect(weigh(good)).toMatchObject({ verdict: 'unknown', missing: ['folder'] });
-    expect(weigh(good, clean)).toMatchObject({ verdict: 'nothing', missing: [] });
+  it('is the same for an empty page, a folder that was read and every answer given, and a stop does not wait', () => {
+    for (const sheet of [weigh({}), weigh({}, []), weigh(good), weigh(good, clean)]) expect(sheet.verdict).toBe('onlyTry');
     expect(weigh({ key: 'yes' }).verdict).toBe('stops');
+  });
+  it('tells which answers are missing', () => {
+    expect(weigh({}).missing).toEqual(['folder', 'screen', 'key', 'pcs', 'own', 'job', 'years', 'letters']);
+    for (const point of Object.keys(good) as (keyof Answers)[]) expect(weigh({ ...good, [point]: undefined }, clean).missing, point).toEqual([point]);
+    expect(weigh(good, clean).missing).toEqual([]);
   });
   it('a trace of a key in the files is no answer to the question about the key', () => {
     expect(weigh({ ...good, key: undefined }, [...clean, { point: 'key', when: 'seen', values: { what: 'HASP' } }]).missing).toEqual(['key']);
   });
-  it('each topic stands once, with the weaker word, and every line of it is kept', () => {
+  it('each topic stands once in each part, and every line is kept', () => {
     const traced: Finding[] = [...clean, { point: 'key', when: 'seen', values: { what: 'HASPDOS.SYS' } }, { point: 'files', when: 'damaged', values: { what: 'B.DBF' } }];
-    const screen: Finding[] = [{ point: 'screen', when: 'seen' }, { point: 'key', when: 'seen', values: { what: 'HASP' } }];
-    const { rows } = weigh(good, traced, screen);
-    expect(new Set(rows.map((r) => r.point)).size).toBe(rows.length);
-    const of = (point: string) => { const row = rows.find((r) => r.point === point)!; return [row.mark, ...row.lines.map((l) => l.rule.when)]; };
-    expect(of('files')).toEqual(['open', 'damaged', 'opened']);
-    expect(of('screen')).toEqual(['said', 'letters', 'seen']);
-    expect(of('key')).toEqual(['open', 'seen', 'seen', 'no']);
-    expect(weigh(good, clean).rows.find((r) => r.point === 'key')!.mark).toBe('said');
+    const { rows } = weigh(good, traced, [{ point: 'screen', when: 'seen' }, { point: 'key', when: 'seen', values: { what: 'HASP' } }]);
+    const of = (part: Mark) => rows[part].map((r) => [r.point, ...r.lines.map((l) => l.rule.when)]);
+    expect(of('looked')).toEqual([['system', 'dos'], ['files', 'opened'], ['screen', 'seen'], ['memory', 'fits']]);
+    expect(of('open')).toEqual([['files', 'damaged'], ['key', 'seen', 'seen']]);
+    expect(of('said')).toHaveLength(7);
+    expect(of('stops')).toEqual([]);
   });
   it('takes letters from a saved screen, unless the person saw pictures', () => {
     const screen: Finding[] = [{ point: 'screen', when: 'seen' }];
-    expect(weigh({ ...good, screen: undefined }, clean, screen)).toMatchObject({ verdict: 'nothing' });
+    expect(weigh({ ...good, screen: undefined }, clean, screen).missing).toEqual([]);
+    expect(weigh({ ...good, screen: undefined }, clean, [{ point: 'screen', when: 'failed' }]).missing).toEqual(['screen']);
     expect(weigh({ ...good, screen: 'pictures' }, clean, screen).verdict).toBe('stops');
-  });
-  it('a topic that stops it gives the reason and nothing beside it', () => {
-    const row = weigh({ ...good, key: 'yes' }, [...clean, { point: 'key', when: 'seen', values: { what: 'HASP' } }]).rows[0]!;
-    expect([row.point, ...row.lines.map((l) => l.rule.when)]).toEqual(['key', 'yes']);
-  });
-  it('puts what decides on top', () => {
-    const marks = weigh({ ...good, own: 'rent' }, [...clean, { point: 'serial', when: 'seen' }, { point: 'system', when: 'broken' }]).rows.map((r) => `${r.mark} ${r.point}`);
-    expect(marks.slice(0, 3)).toEqual(['stops own', 'open system', 'open serial']);
-    expect(marks.at(-1)).toBe('looked memory');
   });
 });
 
@@ -106,9 +94,9 @@ describe('the upload', () => {
     expect(uploadStep({ own: 'rent' }, { maker: '', country: '', zone: '', drive: '' }, false, weigh({ own: 'rent' }).verdict)).toBe('stopped');
   });
   it('asks for each answer that is missing, and a licence that nobody knows is missing', () => {
-    expect(uploadStep({}, { maker: ' ', country: '', zone: '', drive: '' }, false, 'unknown')).toEqual(['folder', 'maker', 'own', 'letters', 'country', 'zone', 'drive', 'pcs']);
-    expect(uploadStep({ ...good, own: 'unsure' }, owner, true, 'unknown')).toEqual(['own']);
-    expect(uploadStep({ ...good, pcs: 'unsure' }, owner, true, 'unknown')).toEqual(['pcs']);
+    expect(uploadStep({}, { maker: ' ', country: '', zone: '', drive: '' }, false, 'onlyTry')).toEqual(['folder', 'maker', 'own', 'letters', 'country', 'zone', 'drive', 'pcs']);
+    expect(uploadStep({ ...good, own: 'unsure' }, owner, true, 'onlyTry')).toEqual(['own']);
+    expect(uploadStep({ ...good, pcs: 'unsure' }, owner, true, 'onlyTry')).toEqual(['pcs']);
   });
   it('knows each country once, by a name', () => {
     expect(new Set(COUNTRIES).size).toBe(249);

@@ -43,6 +43,14 @@ it('does not make one shop out of two folders', async () => {
   expect(await dropped(drop(one('/SHOP1')))()).toHaveLength(1);
   expect(await dropped(drop(file('/A.EXE'), file('/A.DBF')))()).toHaveLength(2);
 });
+it('a drop of which the browser holds one thing back is not read as if it were whole', async () => {
+  const data = drop(file('/A.EXE'), file('/A.DBF'));
+  const items = [...data.items as unknown as object[]];
+  const held = (...more: object[]) => ({ items: [...items, ...more], files: listOf() }) as unknown as DataTransfer;
+  expect(await dropped(held({ kind: 'file', webkitGetAsEntry: () => null }))()).toBe('cannotRead');
+  // A text beside the files is none of them.
+  expect(await dropped(held({ kind: 'string', webkitGetAsEntry: () => null }))()).toHaveLength(2);
+});
 it('a walk that nobody waits for any more opens nothing more', async () => {
   [opened, lists] = [0, 0];
   let gone = false;

@@ -1,5 +1,5 @@
 // @vitest-environment node
-// The faults of two reviews, each as the folder of a shop. A yes that is not earned is the worst thing this page can do.
+// The faults of two reviews, each as the folder of a shop. There is no yes any more, so what counts is that each fault is named.
 import { beforeAll, describe, expect, it } from 'vitest';
 import { program } from '../../src/setup/shapes';
 import { readScreen } from '../../src/extras/fit/screen';
@@ -8,9 +8,8 @@ import { screen } from '../../src/setup/screens';
 import { bytes, change, exe, fileOf, judge, readers, real } from './kit';
 
 beforeAll(async () => { await readers(); });
-const no = 'unknown';
-/** The best that this page can say. */
-const best = 'nothing';
+/** What this page says about every program that nothing is seen to stop, whole or not. */
+const only = 'onlyTry';
 const cut = (n: number) => (b: Uint8Array) => b.slice(0, n);
 
 describe('one file is one thing', () => {
@@ -18,7 +17,7 @@ describe('one file is one thing', () => {
   it.each([['a table', 'CVBCLIEN.DBF'], ['an index', 'CVICLI1.NTX'], ['a memo file', 'CVBFORNE.DBT']])('%s called .COM or .EXE is not a program', async (_, name) => {
     for (const as of ['BOOK.COM', 'BOOK.EXE']) {
       const got = await judge([[`SHOP/${as}`, fileOf(sccv, name)], ['SHOP/A.DBF', fileOf(sccv, 'CVBCLIEN.DBF')]]);
-      expect(got.verdict, as).toBe(no);
+      expect(got.verdict, as).toBe(only);
       expect(got.system, as).toEqual(['none']);
     }
   });
@@ -26,7 +25,7 @@ describe('one file is one thing', () => {
     expect((await judge([['SHOP/BOOK.COM', fileOf(real('alankar'), 'CLIENT.CDX')], ['SHOP/A.DBF', fileOf(sccv, 'CVBCLIEN.DBF')]])).system).toEqual(['none']);
   });
   it('a .COM has no head, so nobody can see that it is whole', async () => {
-    for (const code of ['\xe8', '\xcd\x20', '\xb4\x09\xcd\x21']) expect(await judge([['SHOP/GO.COM', bytes(code)], ['SHOP/A.DBF', fileOf(sccv, 'CVBCLIEN.DBF')]])).toMatchObject({ verdict: best, system: ['com GO.COM'] });
+    for (const code of ['\xe8', '\xcd\x20', '\xb4\x09\xcd\x21']) expect(await judge([['SHOP/GO.COM', bytes(code)], ['SHOP/A.DBF', fileOf(sccv, 'CVBCLIEN.DBF')]])).toMatchObject({ verdict: only, system: ['com GO.COM'] });
   });
 });
 
@@ -34,38 +33,38 @@ describe('one answer for one program', () => {
   const table = fileOf(real('sccv'), 'CVBCLIEN.DBF');
   it('the person says which program they start, when there are more', async () => {
     const two: Files = [['SHOP/A.EXE', exe()], ['SHOP/B.EXE', exe()], ['SHOP/A.DBF', table]];
-    expect(await judge(two)).toMatchObject({ verdict: no, system: ['pick'] });
+    expect(await judge(two)).toMatchObject({ verdict: only, system: ['pick'] });
     expect((await judge(two, 'B.EXE')).system).toEqual(['dos B.EXE']);
-    expect((await judge(two, 'B.EXE')).verdict).toBe(best);
+    expect((await judge(two, 'B.EXE')).verdict).toBe(only);
   });
   it('a helper for DOS does not hide a program for Windows', async () => {
     const shop: Files = [['SHOP/SHOP.EXE', exe({ next: 'PE\0\0' })], ['SHOP/A.DBF', table]];
     expect((await judge(shop)).verdict).toBe('stops');
     const more: Files = [...shop, ['SHOP/HELP.COM', bytes('\xcd\x20')], ['SHOP/HELP.EXE', exe()]];
-    expect((await judge(more)).verdict).toBe(no);
+    expect((await judge(more)).verdict).toBe(only);
     expect((await judge(more, 'SHOP.EXE')).verdict).toBe('stops');
   });
   it('an answer about the program is never one about its files: that stands on the sheet every time', async () => {
     // SCCV beside another program and a table of that one. Nobody can see from the files whose table it is.
     const got = await judge([['SHOP/SCCV.EXE', fileOf(real('sccv'), 'SCCV.EXE')], ['SHOP/ALANKAR.EXE', fileOf(real('alankar'), 'ALANKAR.EXE')], ['SHOP/COLORS.DBF', fileOf(real('alankar'), 'COLORS.DBF')]], 'SCCV.EXE', []);
-    expect(got).toMatchObject({ verdict: best, files: ['opened COLORS.DBF'] });
+    expect(got).toMatchObject({ verdict: only, files: ['opened COLORS.DBF'] });
   });
 });
 
-describe('damage holds back the yes', () => {
+describe('damage is named', () => {
   const patch = (b: Uint8Array, ...to: [at: number, n: number][]) => { const c = b.slice(); for (const [at, n] of to) new DataView(c.buffer).setUint16(at, n, true); return c; };
   it('a program whose list of places to mend does not fit, or points outside', async () => {
     const shop = real('sccv');
     for (const [what, to] of Object.entries<[number, number][]>({ 'too many': [[6, 65535], [24, 65535]], 'behind the head': [[24, 30000]], 'one too many for the head': [[6, 6600]], 'a place outside': [[30, 0xffff], [32, 0xffff]] })) {
-      expect(await judge(change(shop, 'SCCV.EXE', (b) => patch(b, ...to))), what).toMatchObject({ verdict: no, system: ['broken SCCV.EXE'] });
+      expect(await judge(change(shop, 'SCCV.EXE', (b) => patch(b, ...to))), what).toMatchObject({ verdict: only, system: ['broken SCCV.EXE'] });
     }
-    expect((await judge(shop)).verdict).toBe(best);
+    expect((await judge(shop)).verdict).toBe(only);
   });
   it('a program for Windows that ends before its own sign', async () => {
     const table = fileOf(real('sccv'), 'CVBCLIEN.DBF');
     const win = exe({ next: 'PE\0\0' });
     new DataView(win.buffer).setUint32(60, 1024, true);
-    for (const b of [win, exe({ next: 'XX' })]) expect(await judge([['SHOP/A.EXE', b], ['SHOP/A.DBF', table]])).toMatchObject({ verdict: no, system: ['broken A.EXE'] });
+    for (const b of [win, exe({ next: 'XX' })]) expect(await judge([['SHOP/A.EXE', b], ['SHOP/A.DBF', table]])).toMatchObject({ verdict: only, system: ['broken A.EXE'] });
   });
   it('a second head that does not fit in the file', () => {
     const at = (sign: string, next: number, more: (v: DataView) => void = () => { /* nothing more */ }) => {
@@ -89,16 +88,15 @@ describe('damage holds back the yes', () => {
   });
   it('a damaged table beside 22 good ones', async () => {
     const got = await judge(change(real('sccv'), 'CVBCLIEN.DBF', (b) => b.slice(0, -60)));
-    expect(got.verdict).toBe(no);
+    expect(got.verdict).toBe(only);
     expect(got.files[0]).toBe('damaged CVBCLIEN.DBF');
-    expect(got.missing).toEqual(['files']);
   });
   it('an empty or cut index or memo file', async () => {
     const [sccv, alankar] = [real('sccv'), real('alankar')];
-    for (const n of [0, 1, 512, 1024, 1500]) expect(await judge(change(sccv, 'CVICLI1.NTX', cut(n))), String(n)).toMatchObject({ verdict: no, files: expect.arrayContaining(['cut CVICLI1.NTX']) as string[] });
-    for (const n of [0, 1, 1024, 1536, 2560]) expect(await judge(change(alankar, 'CLIENT.CDX', cut(n))), String(n)).toMatchObject({ verdict: no, files: expect.arrayContaining(['cut CLIENT.CDX']) as string[] });
-    expect((await judge(change(sccv, 'CVBFORNE.DBT', cut(0)))).verdict).toBe(no);
-    expect((await judge(change(alankar, 'CLIENT.FPT', cut(100)))).verdict).toBe(no);
+    for (const n of [0, 1, 512, 1024, 1500]) expect(await judge(change(sccv, 'CVICLI1.NTX', cut(n))), String(n)).toMatchObject({ verdict: only, files: expect.arrayContaining(['cut CVICLI1.NTX']) as string[] });
+    for (const n of [0, 1, 1024, 1536, 2560]) expect(await judge(change(alankar, 'CLIENT.CDX', cut(n))), String(n)).toMatchObject({ verdict: only, files: expect.arrayContaining(['cut CLIENT.CDX']) as string[] });
+    expect((await judge(change(sccv, 'CVBFORNE.DBT', cut(0)))).verdict).toBe(only);
+    expect((await judge(change(alankar, 'CLIENT.FPT', cut(100)))).verdict).toBe(only);
   });
   it('a whole index is not called a cut one', async () => {
     for (const id of ['sccv', 'alankar', 'camera3', 'fluxo']) expect((await judge(real(id), undefined, [])).files.filter((f) => f.startsWith('cut')), id).toEqual([]);
@@ -106,7 +104,7 @@ describe('damage holds back the yes', () => {
   it('a cut table of any name is named, however little is left', async () => {
     for (const n of [0, 5, 12, 32, 40, 200, 6000]) {
       const got = await judge(change(real('alankar'), 'ADDRESS.TRP', cut(n)));
-      expect(got.verdict, String(n)).toBe(no);
+      expect(got.verdict, String(n)).toBe(only);
       expect(got.files[0], String(n)).toBe('damaged ADDRESS.TRP');
     }
     // Alone with its name, its first 12 bytes are enough: kind, day and length of the head.
@@ -136,7 +134,7 @@ describe('a saved screen', () => {
     const got = readScreen(b);
     if ('problem' in got) throw new Error(got.problem);
     expect(got.lines[0]).toBe('F1 Help');
-    expect(screen(got, await readers()).map((f) => `${f.point} ${f.when}`)).toContain('error200 said');
+    expect(screen(got, await readers()).map((f) => `${f.point} ${f.when}`)).toContain('screen error');
   });
   it('the bytes of the screen itself have no end mark and no new lines', () => {
     for (const sign of [0x1a, 0x0a, 0x0d, 0x0c, 0x09]) {

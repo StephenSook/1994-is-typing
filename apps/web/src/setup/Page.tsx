@@ -41,7 +41,7 @@ export function Page({ words, draftWord }: { words: Words; draftWord?: string })
     if (read.state === 'none') return null;
     if (read.state === 'reading') return <p>{t('reading')}</p>;
     const remove = <button type="button" onClick={() => { takeOut(part); }}>{t(part === 'folder' ? 'removeFolder' : 'removeScreen')}</button>;
-    // A failed screen holds back the answer, so there has to be a way to take it back.
+    // A failed screen stands on the sheet, so there has to be a way to take it back.
     if (read.state === 'problem') return <><p className="problem">{why(read.problem)}</p>{part === 'screen' && remove}</>;
     return <><p>{read.n === 1 ? <bdi className="own">{read.name}</bdi> : <Own text={t('read', { name: read.name, n: read.n, size: size(read.bytes) })} />}</p>{remove}</>;
   };
@@ -81,7 +81,7 @@ export function Page({ words, draftWord }: { words: Words; draftWord?: string })
           </div>
           <Questions words={words} answers={{ ...answers, screen: answers.screen ?? (screen.state === 'read' ? 'letters' : undefined) }} onAnswer={answer} />
         </div>
-        <div className="desk"><Sheet sheet={sheet} answers={answers} words={words} facts={facts} reading={reading} reason={folder.state === 'problem' ? why(folder.problem) : undefined} onAgain={dirty ? again : undefined} /></div>
+        <div className="desk"><Sheet sheet={sheet} answers={answers} words={words} facts={facts} note={reading ? t('reading') : folder.state === 'problem' ? why(folder.problem) : undefined} onAgain={dirty ? again : undefined} /></div>
         <OwnerForm words={words} owner={owner} step={step} needs={needs} onChange={tellOwner} />
       </main>
     </>

@@ -23,8 +23,9 @@ it('a question that is stopped ends the worker at once, and a new one goes on wi
   expect(await a.answer).toHaveProperty('problem');
   expect([fake.made, fake.ended]).toEqual([2, 1]);
   expect(fake.asked.map((q) => q.name)).toEqual(['A', 'B', 'B']);
-  // The first worker is gone, so its late word is heard by nobody.
+  // The first worker is gone. Its late words, good or bad, are heard by nobody, also when the number of the question is the same.
   fake.asked[1]!.answer({ problem: 'notText' });
+  fake.asked[1]!.die();
   fake.asked[2]!.answer({ found: [{ point: 'screen', when: 'seen' }] });
   expect(await b.answer).toMatchObject({ found: [{ point: 'screen' }] });
   b.stop();

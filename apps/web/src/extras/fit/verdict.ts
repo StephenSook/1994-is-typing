@@ -1,18 +1,17 @@
-// From answers and findings to one of three answers. The page looks for what stops a program. It never says that one will work.
+// From answers and findings to one of two answers: something stops the program, or only a try can tell. Files can never say that a program will
+// work, so there is no better answer than the second one, however much was read.
 import { LETTERS, POINTS, QUESTIONS, RULES, type Asked, type Letters, type Mark, type Point, type Rule } from './rules';
 
 export type Answers = { [K in Asked]?: (typeof QUESTIONS)[K][number] } & { letters?: Letters };
 /** One thing that was read out of the files, with the words for its sentence. */
 export interface Finding { point: Point; when: string; values?: Record<string, string | number> }
 export interface Line { rule: Rule; values?: Finding['values'] }
-/** One topic, with everything that is known about it. `mark`: the weakest of its lines. */
-export interface Row { point: Point; mark: Mark; lines: Line[] }
-export type Verdict = 'stops' | 'unknown' | 'nothing';
-/** `missing`: what has to be there, or has to be put right, before there is an answer. */
-export interface Sheet { verdict: Verdict; rows: Row[]; missing: ('folder' | Point)[] }
+/** One topic in one part of the sheet. */
+export interface Row { point: Point; lines: Line[] }
+export type Verdict = 'stops' | 'onlyTry';
+/** `missing`: what the person has not told yet. */
+export interface Sheet { verdict: Verdict; rows: Record<Mark, Row[]>; missing: ('folder' | Point)[] }
 
-/** The weaker word wins, and the weakest topic stands first. */
-const WEAK: Mark[] = ['stops', 'open', 'said', 'looked'];
 const ASKED = [...Object.keys(QUESTIONS), 'letters'] as (Asked | 'letters')[];
 
 export function lineOf({ point, when, values }: Finding): Line {
@@ -28,19 +27,11 @@ export function weigh(answers: Answers, folder?: Finding[], screen: Finding[] = 
     return when === undefined ? [] : [{ point, when: point === 'letters' ? LETTERS[when as Letters] : when }];
   });
   const found = [...said, ...(folder ?? []), ...screen].map(lineOf);
-  const rows = POINTS.flatMap((point): Row[] => {
-    const all = found.filter((l) => l.rule.point === point);
-    const stops = all.filter((l) => l.rule.mark === 'stops');
-    const lines = (stops.length ? stops : all).toSorted((a, b) => WEAK.indexOf(a.rule.mark) - WEAK.indexOf(b.rule.mark));
-    return lines.length ? [{ point, mark: lines[0]!.rule.mark, lines }] : [];
+  const of = (mark: Mark) => POINTS.flatMap((point): Row[] => {
+    const lines = found.filter((l) => l.rule.point === point && l.rule.mark === mark);
+    return lines.length ? [{ point, lines }] : [];
   });
-  const waits = (row: Row) => row.lines.some((l) => l.rule.wait);
-  const asked = ASKED.filter((point) => !rows.some((r) => r.point === point && r.lines.some((l) => l.rule.mark !== 'open' || l.rule.wait)));
-  // Without a word about a program nothing was looked at, and then nothing found says nothing.
-  const missing = [...(!folder ? ['folder' as const] : rows.some((r) => r.point === 'system') ? [] : ['system' as const]), ...asked, ...rows.filter(waits).map((r) => r.point)];
-  return {
-    verdict: rows.some((r) => r.mark === 'stops') ? 'stops' : missing.length ? 'unknown' : 'nothing',
-    rows: rows.toSorted((a, b) => WEAK.indexOf(a.mark) - WEAK.indexOf(b.mark) || Number(waits(b)) - Number(waits(a))),
-    missing,
-  };
+  const rows = { stops: of('stops'), looked: of('looked'), open: of('open'), said: of('said') };
+  const told = (point: Point) => said.some((f) => f.point === point) || (point === 'screen' && screen.some((f) => f.when === 'seen'));
+  return { verdict: rows.stops.length ? 'stops' : 'onlyTry', rows, missing: [...(folder ? [] : ['folder' as const]), ...ASKED.filter((point) => !told(point))] };
 }

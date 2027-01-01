@@ -17,9 +17,8 @@ it('every language of the site has every line, with the same places for words', 
       expect(words[key].trim(), `${lang} ${key}`).not.toBe('');
       expect(words[key], `${lang} ${key}`).not.toMatch(/[\u2013\u2014\u201c\u201d]/);
     }
-    // The grid tells four marks apart by their words too.
-    expect(new Set([words.markStops, words.markOpen, words.markSaid, words.markLooked]).size, lang).toBe(4);
-    expect(new Set([words.stops, words.unknown, words.nothing]).size, lang).toBe(3);
+    expect(words.stops, lang).not.toBe(words.onlyTry);
+    expect(new Set([words.notChecked, words.saw, words.stillOpen, words.answered]).size, lang).toBe(4);
     expect(words.removeFolder, lang).not.toBe(words.removeScreen);
     expect(say(lang, words).draft).toBe(true);
   }

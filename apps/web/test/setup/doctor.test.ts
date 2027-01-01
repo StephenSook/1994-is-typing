@@ -21,14 +21,14 @@ const one = async (file: Uint8Array, more: Files = []) => Object.fromEntries((aw
 const system = async (b: Uint8Array, name = 'SHOP/A.EXE') => plain(await found([[name, b]])).filter((f) => f.point === 'system');
 
 describe('the five programs that we ran', () => {
-  it('says that they are the ones we tested, and finds nothing that stops them', async () => {
+  it('says that they are the ones we tested, and sees nothing that stops them', async () => {
     expect(await says(real('sccv'))).toEqual(['known same', 'files opened', 'system dos', 'memory fits']);
     expect(await says(real('alankar'))).toEqual(['known same', 'files opened', 'system dos', 'system tail', 'memory fits']);
     expect(await says(real('camera3'))).toEqual(['known same', 'files opened', 'system dos', 'system tail', 'memory fits']);
     // The third row of this table is broken since we got it: programs/fluxo/SOURCE.md.
-    expect(await says(real('fluxo'))).toEqual(['known same', 'files ourDamage', 'files opened', 'system dos', 'system tail', 'memory fits']);
-    expect(await says(real('dhpos'), 'POS.EXE')).toEqual(['known same', 'files ourKind', 'system dos', 'memory fits', 'serial seen']);
-    for (const [id, pick] of [['sccv'], ['alankar'], ['camera3'], ['fluxo'], ['dhpos', 'POS.EXE']] as const) expect((await judge(real(id), pick)).verdict, id).toBe('nothing');
+    expect(await says(real('fluxo'))).toEqual(['known same', 'files damaged', 'files opened', 'system dos', 'system tail', 'memory fits']);
+    expect(await says(real('dhpos'), 'POS.EXE')).toEqual(['known same', 'files other', 'system dos', 'memory fits', 'serial seen']);
+    for (const [id, pick] of [['sccv'], ['alankar'], ['camera3'], ['fluxo'], ['dhpos', 'POS.EXE']] as const) expect((await judge(real(id), pick)).verdict, id).toBe('onlyTry');
   });
   it('names every table that it opened', async () => {
     const names = real('sccv').map(([path]) => path.slice(5)).filter((n) => n.endsWith('.DBF')).sort();
@@ -94,9 +94,9 @@ describe('a table that our reader does not open', () => {
     const one: Files = [['A.DBF', memo.slice(0, 161 + 3 * 52)]];
     expect(await tables(one)).toMatchObject([{ when: 'damaged' }, { when: 'noMemo', values: { what: 'A.DBF' } }]);
   });
-  it('names twelve damaged ones at most', async () => {
+  it('names every damaged one, however many there are', async () => {
     const names = Array.from({ length: 13 }, (_, i) => `${String.fromCharCode(65 + i)}.DBF`);
-    expect((await tables(names.map((n) => [n, impress])))[0]!.values).toEqual({ what: `${names.slice(0, 12).join(', ')}, ...` });
+    expect((await tables(names.map((n) => [n, impress])))[0]!.values).toEqual({ what: names.join(', ') });
   });
 });
 
@@ -154,7 +154,7 @@ describe('known troubles', () => {
   it('a .COM has no head, and a text or an empty file is not one', async () => {
     expect((await one(exe(), [['SHOP/GO.COM', bytes('\xb4\x09\xcd\x21')]])).system).toMatchObject({ when: 'dos' });
     expect(await system(bytes('\xb4\x09\xcd\x21'), 'SHOP/GO.COM')).toMatchObject([{ when: 'com' }]);
-    for (const b of [new Uint8Array(0), bytes('hello\r\n'), new Uint8Array(0xff01).fill(0x90)]) expect(await system(b, 'SHOP/GO.COM')).toMatchObject([{ when: 'broken' }]);
+    for (const b of [new Uint8Array(0), bytes('hello\r\n'), new Uint8Array(0xff01).fill(0x90), new Uint8Array(256)]) expect(await system(b, 'SHOP/GO.COM')).toMatchObject([{ when: 'broken' }]);
   });
   it('holds out against files that are cut short or lie', async () => {
     const table = fileOf(real('sccv'), 'CVBCLIEN.DBF');
@@ -239,12 +239,13 @@ describe('one saved screen', () => {
   });
   it('knows the errors that stop a program', () => {
     const of = (text: string) => screen(lines(bytes(text)), rules).map((f) => `${f.point} ${f.when}`);
-    expect(of('C:\\SHOP>A\r\nRuntime error 200 at 0D3A:0091.\r\n')).toContain('error200 said');
+    expect(of('C:\\SHOP>A\r\nRuntime error 200 at 0D3A:0091.\r\n')).toContain('screen error');
     expect(of('Program too big to fit in memory\r\n')).toContain('memory said');
     expect(of('HASP not found\r\n')).toContain('key seen');
     // Over two lines, and with more than one blank.
-    expect(of('Runtime  error\r\n 200 at 0D3A:0091.\r\n')).toContain('error200 said');
-    expect(of('Runtime error 2001\r\n')).not.toContain('error200 said');
+    expect(of('Runtime  error\r\n 200 at 0D3A:0091.\r\n')).toContain('screen error');
+    expect(of('Runtime error 2001\r\n')).not.toContain('screen error');
+    for (const error of ['Runtime error 002 at 0000:12AB', 'Run-time error 6', 'RUNTIME ERROR: 203']) expect(of(error), error).toContain('screen error');
     expect(of('NAME: SAMPLE\r\n')).toEqual(['screen seen', 'keys none']);
   });
 });

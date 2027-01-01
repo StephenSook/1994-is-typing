@@ -8,7 +8,8 @@ export class FakeWorker {
   onmessage?: (e: { data: object }) => void;
   onerror?: () => void;
   constructor() { fake.made++; }
-  terminate() { this.onmessage = undefined; fake.ended++; }
+  /** Its late words still come, for a browser may have them on the way already. */
+  terminate() { fake.ended++; }
   postMessage(sent: Sent) {
     const ask = sent.ask ?? sent;
     fake.asked.push({ kind: ask.screen ? 'screen' : 'folder', name: ask.screen?.name ?? ask.folder![0]!.path, answer: (a) => this.onmessage?.({ data: { id: sent.id, ...a } }), die: () => this.onerror?.() });

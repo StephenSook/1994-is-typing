@@ -1,7 +1,7 @@
 // One saved screen of an old program, as text. A file from an old computer, from Notepad, or the 4,000 bytes of the screen itself.
 /** The tallest screen that our reader knows has 50 rows of 80. What is larger is refused, never cut. */
 export const MOST = { bytes: 64 * 1024, rows: 50, cols: 80 };
-/** `behind`: there is more behind the end mark of the text. `old`: each letter is still one byte of the old computer, and nobody told us which table it is from. */
+/** `behind`: there was more behind the end mark of the text, and it is in the lines too. `old`: each letter is still one byte of the old computer, and nobody told us which table it is from. */
 export type Screen = { lines: string[]; old: boolean; behind?: true } | { problem: 'notText' | 'noScreen' };
 
 /** PNG, GIF, JPEG, BMP, PDF, a zip, a program. */
@@ -52,7 +52,8 @@ function asText(b: Uint8Array): Screen {
   // An old text file ends with sign 26, and a page with sign 12.
   const end = text.indexOf('\x1a');
   const behind = end >= 0 && /[^\0\s\x1a]/.test(text.slice(end)); // eslint-disable-line no-control-regex
-  text = (end < 0 ? text : text.slice(0, end)).replaceAll('\f', '');
+  // What stands behind the mark is read too, as a line of its own, for an error can stand there.
+  text = text.replaceAll('\x1a', behind ? '\n' : '').replaceAll('\f', '');
   const odd = text.match(/[\0-\x08\x0e-\x1f]/g)?.length ?? 0; // eslint-disable-line no-control-regex
   if (odd > text.length / 50) return { problem: 'notText' };
   const got = sized(bare(text).split(/\r\n|\r|\n/), old);

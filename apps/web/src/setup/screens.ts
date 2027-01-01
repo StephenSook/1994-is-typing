@@ -26,8 +26,9 @@ export function screen(got: { lines: string[]; old: boolean }, rules: Rules): Fi
   const text = got.lines.join(' ').replace(/\s+/g, ' ');
   const rows = [25, 43, 50].find((n) => got.lines.length <= n)!;
   const out: Finding[] = [{ point: 'screen', when: 'seen', values: { cols: 80, rows } }];
-  if (/runtime error 200\b/i.test(text)) out.push({ point: 'error200', when: 'said' });
-  if (/(not enough|insufficient|out of) memory|too big to fit in memory|runtime error 203\b/i.test(text)) out.push({ point: 'memory', when: 'said' });
+  const error = /run-?time error:? ?\d{1,3}\b/i.exec(text)?.[0];
+  if (error) out.push({ point: 'screen', when: 'error', values: { what: error } });
+  if (/(not enough|insufficient|out of) memory|too big to fit in memory/i.test(text)) out.push({ point: 'memory', when: 'said' });
   const key = KEY.exec(text)?.[1];
   if (key) out.push({ point: 'key', when: 'seen', values: { what: key } });
   if (out.length > 1) return out;

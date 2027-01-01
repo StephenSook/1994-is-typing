@@ -65,15 +65,14 @@ legend, .field > span { display: block; padding-block-end: var(--s-2); font-weig
 .sheet h2 { font-size: inherit; }
 .verdict { margin-block: var(--s-2) var(--s-3); font: 400 clamp(2rem, 1.5rem + 1.8vw, 2.75rem)/1 var(--font-desk); text-wrap: balance; }
 [data-verdict='stops'] .verdict { color: var(--bad); }
-:is([data-verdict='unknown'], [data-verdict='reading']) .verdict { color: var(--ink-soft); }
-.next { margin-block-end: var(--s-4); }
-.sheet dl { display: grid; gap: 0 var(--s-5); grid-template-columns: repeat(auto-fill, minmax(min(12rem, 100%), 1fr)); margin-block-end: var(--s-4); font-size: var(--size-label); }
+.note, .missing { margin-block: var(--s-3); }
+.sheet dl { margin-block: var(--s-4) 0; display: grid; gap: 0 var(--s-5); grid-template-columns: repeat(auto-fill, minmax(min(12rem, 100%), 1fr)); font-size: var(--size-label); }
 .sheet dl > div { padding-block: var(--s-1); }
 .sheet dt { color: var(--ink-soft); }
 .sheet dd { font-weight: var(--weight-strong); overflow-wrap: anywhere; }
 .sheet h3 { margin-block: var(--s-4) var(--s-1); font-size: var(--size-body); }
 .grid { border-block-start: 2px solid var(--line); }
-.grid li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 0 var(--s-3); padding-block: var(--s-2); border-block-end: 1px solid var(--head); }
+.grid li { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 var(--s-3); padding-block: var(--s-2); border-block-end: 1px solid var(--head); }
 .grid b { font-weight: var(--weight-strong); }
 .grid li > div { grid-column: 1 / -1; font-size: var(--size-label); overflow-wrap: anywhere; }
 .grid strong { font-weight: var(--weight-strong); }
@@ -82,10 +81,6 @@ legend, .field > span { display: block; padding-block-end: var(--s-2); font-weig
 /* A small link, so the place to press is made higher. */
 .grid a { display: inline-block; padding-block: 0.35rem; margin-inline-end: var(--s-3); }
 .never { padding-inline-start: 1.25em; list-style: disc; font-size: var(--size-label); }
-.mark { display: inline-flex; align-items: baseline; gap: var(--s-1); font-size: var(--size-label); font-weight: var(--weight-strong); }
-.mark svg { flex: none; align-self: center; width: 1rem; height: 1rem; fill: none; stroke: currentcolor; stroke-width: 2; }
-[data-mark='stops'] .mark { color: var(--bad); }
-[data-mark='open'] .mark { color: var(--warn); }
 .sheet footer { display: none; }
 .print { display: flex; flex-wrap: wrap; gap: var(--s-3); margin-block-start: var(--s-4); }
 
@@ -105,7 +100,7 @@ legend, .field > span { display: block; padding-block-end: var(--s-2); font-weig
 /* Both look at their own width, so large letters give one column again. */
 .desk, .owner { container-type: inline-size; }
 @container (min-width: 38rem) {
-  .grid li { grid-template-columns: 10rem 9rem minmax(0, 1fr); }
+  .grid li { grid-template-columns: 10rem minmax(0, 1fr); }
   .grid li > div { grid-column: auto; }
 }
 @container (min-width: 30rem) { .fields { grid-template-columns: 1fr 1fr; } }
@@ -125,9 +120,10 @@ legend, .field > span { display: block; padding-block-end: var(--s-2); font-weig
   main, .desk, .sheet { display: block; max-width: none; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; position: static; }
   body { font-size: 9pt; line-height: 1.17; }
   .verdict { font-size: 20pt; margin-block: 1mm; }
-  .next, .sheet dl { margin-block-end: 2mm; }
-  .sheet header, .sheet dl, .grid li > div, .mark, .never { font-size: inherit; }
-  .grid li { grid-template-columns: 30mm 28mm minmax(0, 1fr); padding-block: 0.4mm; break-inside: avoid; }
+  .note, .missing { margin-block: 1mm; }
+  .sheet dl { margin-block: 2mm 0; }
+  .sheet header, .sheet dl, .grid li > div, .never { font-size: inherit; }
+  .grid li { grid-template-columns: 34mm minmax(0, 1fr); padding-block: 0.4mm; break-inside: avoid; }
   .grid li > div { grid-column: auto; }
   /* Nobody can press a link on paper. */
   .grid a { display: none; }

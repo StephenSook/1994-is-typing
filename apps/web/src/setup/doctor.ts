@@ -37,15 +37,13 @@ interface Traces { key?: string; serial?: string; crt: boolean; prints: boolean 
 
 const folderOf = (path: string) => path.split('/').slice(0, -1).join('/');
 const stem = (path: string) => path.replace(/\.[^./]*$/, '').toUpperCase();
-/** A long list would push the rest off the printed page. */
-const few = (names: string[]) => names.slice(0, 12).join(', ') + (names.length > 12 ? ', ...' : '');
+const paths = (files: One[]) => files.map((f) => f.path).join(', ');
 
 /** The same, with the name of a folder only once for all that is in it. */
-function inFolders(files: One[], most: number): string {
+function inFolders(files: One[]): string {
   const by = new Map<string, string[]>();
-  for (const f of files.slice(0, most)) by.set(f.folder, [...by.get(f.folder) ?? [], f.name]);
-  const each = [...by].map(([folder, names]) => (!folder ? names.join(', ') : names.length > 1 ? `${folder}/ (${names.join(', ')})` : `${folder}/${names[0]!}`));
-  return each.join(', ') + (files.length > most ? ', ...' : '');
+  for (const f of files) by.set(f.folder, [...by.get(f.folder) ?? [], f.name]);
+  return [...by].map(([folder, names]) => (!folder ? names.join(', ') : names.length > 1 ? `${folder}/ (${names.join(', ')})` : `${folder}/${names[0]!}`)).join(', ');
 }
 
 /** Every path without the folder that was dropped, which is the same for all. In the order of their names, so that it does not matter how
@@ -59,7 +57,7 @@ function inside(files: Files): Files {
 /** What one table is: opened, damaged, or of a kind that we do not know. */
 type State = 'opened' | 'some' | 'damaged';
 
-export async function examine(given: Files, rules: Rules, book: Book, known: readonly Known[]): Promise<Examined> {
+export async function examine(given: Files, rules: Rules, checker: Book, known: readonly Known[]): Promise<Examined> {
   const files = inside(given);
   const kinds = tableNames(files);
   const all = files.map(([path, bytes]): One => ({ path, folder: folderOf(path), name: base(path), bytes, shape: shapeOf(path, bytes, kinds) }));
@@ -74,20 +72,18 @@ export async function examine(given: Files, rules: Rules, book: Book, known: rea
     const text = heads.get(f)?.text ?? latin.decode(f.bytes);
     traces.set(f, { key: script ? undefined : KEY.exec(text)?.[1], serial: SERIAL.exec(text)?.[0], crt: !script && text.includes(CRT), prints: /\.BAT$/i.test(f.name) && prints(text) });
   }
-  const states = new Map(all.filter((f) => f.shape === 'table').map((f) => [f, stateOf(f, all, rules, book)]));
+  const states = new Map(all.filter((f) => f.shape === 'table').map((f) => [f, stateOf(f, all, rules, checker)]));
 
+  const book = bookOf(all, states);
   const found = async (me: One): Promise<Finding[]> => {
     const near = all.filter((f) => f.folder === me.folder);
     const ours = await compare(me, near, known);
-    return [...(ours ? knownOf(ours) : []), ...bookOf(all, states, ours?.same), ...startOf(me, near, heads, traces)];
+    return [...(ours ? knownOf(ours) : []), ...book, ...startOf(me, near, heads, traces)];
   };
-  // One of our programs whose own file is no program any more. Its name still tells which one it was.
-  const was = programs.length ? undefined : all.find((f) => /\.(EXE|COM)$/i.test(f.name));
-  const ours = was && await compare(was, all.filter((f) => f.folder === was.folder), known);
   return {
     n: files.length,
     programs: await Promise.all(programs.map(async (f) => ({ path: f.path, kind: heads.get(f)!.kind, found: await found(f) }))),
-    rest: [...(ours ? knownOf(ours) : []), ...bookOf(all, states), { point: 'system', when: programs.length ? 'pick' : 'none', values: { n: programs.length } }],
+    rest: [...book, { point: 'system', when: programs.length ? 'pick' : 'none', values: { n: programs.length } }],
   };
 }
 
@@ -96,17 +92,17 @@ export function about({ programs, rest }: Pick<Examined, 'programs' | 'rest'>, p
   return (programs.length === 1 ? programs[0] : programs.find((p) => p.path === pick))?.found ?? rest;
 }
 
-function knownOf({ name, lacks, changed }: Compared<One>): Finding[] {
+function knownOf({ name, lacks, changed }: Compared): Finding[] {
   const out: Finding[] = [];
-  if (lacks.length) out.push({ point: 'known', when: 'lacks', values: { name, what: few(lacks) } });
-  if (changed.length) out.push({ point: 'known', when: 'changed', values: { name, what: few(changed.map((f) => f.path)) } });
+  if (lacks.length) out.push({ point: 'known', when: 'lacks', values: { name, what: lacks.join(', ') } });
+  if (changed.length) out.push({ point: 'known', when: 'changed', values: { name, what: changed.join(', ') } });
   return out.length ? out : [{ point: 'known', when: 'same', values: { name } }];
 }
 
-/** Every table in the folder by its state, and the files that belong to one. `ours`: files that are the same in our own copy of this program. */
-function bookOf(all: One[], states: Map<One, State>, ours?: Set<One>): Finding[] {
+/** Every table in the folder by its state, and the files that belong to one. Each list is whole, so a name that is not in it is not meant. */
+function bookOf(all: One[], states: Map<One, State>): Finding[] {
   const out: Finding[] = [];
-  const say = (when: string, files: One[]) => { if (files.length) out.push({ point: 'files', when, values: { what: few(files.map((f) => f.path)) } }); };
+  const say = (when: string, files: One[]) => { if (files.length) out.push({ point: 'files', when, values: { what: paths(files) } }); };
   const tables = [...states.keys()];
   const at = (state: State) => tables.filter((f) => states.get(f) === state);
   const beside = (f: One, others: One[]) => others.some((o) => o.folder === f.folder && stem(o.name) === stem(f.name));
@@ -117,17 +113,16 @@ function bookOf(all: One[], states: Map<One, State>, ours?: Set<One>): Finding[]
   // So little can be left of a table that nothing in it says what it was. Then only the files that belong to it tell.
   const maybe = all.filter((f) => f.shape === 'other' && beside(f, helpers) && !beside(f, tables));
 
-  say('damaged', at('damaged').filter((f) => !ours?.has(f)));
+  say('damaged', at('damaged'));
   say('maybe', maybe);
-  say('cut', more.filter((f) => !ours?.has(f) && !isWhole(f.shape as 'index' | 'memo', f.name, f.bytes)));
+  say('cut', more.filter((f) => !isWhole(f.shape as 'index' | 'memo', f.name, f.bytes)));
   say('noMemo', tables.filter((f) => wantsMemo(f.bytes) && !beside(f, memos)));
   say('noTable', memos.filter((f) => !beside(f, [...tables, ...maybe])));
-  say('ourDamage', at('damaged').filter((f) => ours?.has(f)));
   say('twins', tables.filter((f) => tables.some((o) => o !== f && o.name.toUpperCase() === f.name.toUpperCase())));
   say('some', at('some'));
   const opened = at('opened');
-  if (opened.length) out.push({ point: 'files', when: 'opened', values: { what: inFolders(opened, 40) } });
-  else if (!at('damaged').length) out.push({ point: 'files', when: ours ? 'ourKind' : 'other' });
+  if (opened.length) out.push({ point: 'files', when: 'opened', values: { what: inFolders(opened) } });
+  else if (!at('damaged').length) out.push({ point: 'files', when: 'other' });
   return out;
 }
 
@@ -144,7 +139,7 @@ function startOf(me: One, near: One[], heads: Map<One, Program>, traces: Map<One
   if (kind === 'windows') say('system', 'windows', { what });
   else if (kind === 'com') say('system', 'com', { what });
   else if (kind !== 'broken') say('system', head.packed ? 'packed' : 'dos', { what });
-  if (broken.length) say('system', 'broken', { what: few(broken.map((f) => f.path)) });
+  if (broken.length) say('system', 'broken', { what: paths(broken) });
   if (head.tail && kind !== 'com') say('system', 'tail', { what });
 
   if (kind === 'above') say('memory', 'above', { what });

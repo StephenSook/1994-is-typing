@@ -3,8 +3,9 @@ import { mkdirSync, readFileSync, rmSync, truncateSync, writeFileSync } from 'no
 import { join } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { answer, file, fillAll, folder, pick, repo, row, shop, temp, verdict } from './setup-shop';
+import { answer, file, fillAll, folder, pick, repo, row, shop, stopAll, temp, verdict } from './setup-shop';
 
+const ONLY = 'Only a try can tell';
 const noFaults = async (page: Page) => { expect((await new AxeBuilder({ page }).analyze()).violations.map((v) => `${v.id}: ${v.nodes.map((n) => `${n.target} ${n.failureSummary}`).join()}`)).toEqual([]); };
 const sideways = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
 /** Who sticks out, for the message of a failed test. */
@@ -20,7 +21,7 @@ const outgoing = (page: Page) => {
 const opened = async (page: Page) => {
   const asked = outgoing(page);
   await page.goto('/setup/');
-  await expect(verdict(page)).toHaveText('We cannot say yet');
+  await expect(verdict(page)).toHaveText(ONLY);
   await page.waitForLoadState('networkidle');
   return asked;
 };
@@ -30,26 +31,25 @@ test('a real program folder is read on this computer, and nothing of it is sent'
   page.on('pageerror', (e) => errors.push(e.message));
   const asked = await opened(page);
   const before = asked.length;
-  await answer(page);
-  await expect(verdict(page)).toHaveText('We cannot say yet');
-  await expect(page.locator('.next')).toHaveText(/^Still missing: \u2068Your program's folder\u2069$/);
-  await expect(page.locator('.never li')).toHaveCount(4);
-  // What was said before the first folder stays.
+  await expect(page.locator('.missing')).toContainText("Your program's folder");
   await folder(page).setInputFiles(shop('sccv'));
   await expect(page.locator('.said').first()).toContainText('SCCV');
-  await expect(verdict(page)).toHaveText('We found nothing that stops it');
-  await expect(page.locator('.next')).toHaveText('The next step is a try with a copy.');
-  await expect(row(page, 'known')).toContainText('the same as in \u2068S.C.C.V.\u2069, a program that we tested.');
+  await answer(page);
+  await expect(page.locator('.missing')).toHaveCount(0);
+  // All was read, every answer is there, and the headline is the one of the empty page.
+  await expect(verdict(page)).toHaveText(ONLY);
+  await expect(page.locator('.sheet [role="status"]')).toContainText('The next step is a try with a copy.');
+  await expect(row(page, 'known')).toContainText('These are the files of \u2068S.C.C.V.\u2069, a program we tested.');
   await expect(row(page, 'files')).toContainText('CVBCLIEN.DBF');
   await expect(row(page, 'system')).toContainText('SCCV.EXE');
-  await expect(page.locator('.never li')).toHaveCount(4);
+  await expect(page.locator('.sheet [role="status"] .never li')).toHaveCount(4);
   expect(asked.slice(before)).toEqual([]);
   await noFaults(page);
   expect(errors).toEqual([]);
   // Another folder is another shop. What was said before it is gone.
   await folder(page).setInputFiles(shop('alankar'));
   await expect(page.locator('.said').first()).toContainText('ALANKAR');
-  await expect(page.locator('.next')).toContainText('Hardware key');
+  await expect(page.locator('.missing')).toContainText('Hardware key');
   await expect(page.locator('.questions input:checked')).toHaveCount(0);
 });
 
@@ -67,7 +67,7 @@ test('what the page fetches is the same for every folder, and tells nothing abou
     ['normal', shop('sccv'), async (page) => { await expect(row(page, 'system').first()).toContainText('SCCV.EXE'); await answer(page, {}, 'de'); await page.getByLabel('Country of the shop').selectOption('PL'); }],
     ['too large', big, (page) => expect(page.locator('.said').getByText(/^This folder has more than/)).toBeVisible()],
     ['at the limit', limit, (page) => expect(row(page, 'system')).toContainText('No DOS program')],
-    ['damaged', shop('fluxo'), (page) => expect(row(page, 'files')).toContainText('IMPRESS.DBF')],
+    ['damaged', shop('fluxo'), (page) => expect(row(page, 'files', 'open')).toContainText('IMPRESS.DBF')],
     ['odd names', odd, async (page) => { await page.locator('.which select').selectOption({ index: 1 }); await expect(row(page, 'system')).toContainText('.EXE'); }],
   ];
   const lists: Record<string, string[]> = {};
@@ -98,14 +98,14 @@ test('the cash register is known by its files, and a folder that lacks one of th
   await pick(page, 'POS.EXE');
   await answer(page, {}, 'en');
   await expect(row(page, 'serial')).toContainText('COM1');
-  await expect(row(page, 'files')).toContainText('We worked out how this program builds its files.');
-  await expect(verdict(page)).toHaveText('We found nothing that stops it');
+  await expect(row(page, 'known')).toContainText('a program we tested.');
+  await expect(verdict(page)).toHaveText(ONLY);
   const less = shop('sccv', 'LESS');
   rmSync(join(less, 'CVBCLIEN.DBF'));
   await folder(page).setInputFiles(less);
   await expect(row(page, 'known')).toContainText('In our copy of \u2068S.C.C.V.\u2069, but not here: \u2068CVBCLIEN.DBF\u2069.');
-  await answer(page);
-  await expect(verdict(page)).toHaveText('We cannot say yet');
+  await expect(page.locator('.sheet')).not.toContainText('a program we tested');
+  await expect(verdict(page)).toHaveText(ONLY);
 });
 
 test('rented_program_upload_stops', async ({ page }) => {
@@ -135,14 +135,15 @@ test('one screen saved as text answers for the screens and shows its keys, and a
   await expect(row(page, 'keys')).toContainText('F1 Espaco de Disco, F2 Calculadora');
   await expect(page.locator('[data-point="screen"] input[value="letters"]')).toBeChecked();
   await expect(row(page, 'screen')).toContainText('letters, 80 by 25');
-  await expect(page.locator('.next')).not.toContainText('Screens');
+  await expect(page.locator('.missing')).not.toContainText('Screens');
   await file(page).setInputFiles({ name: 'ERROR.TXT', mimeType: 'text/plain', buffer: Buffer.from('C:\\SHOP>GO\r\nRuntime error 200 at 0D3A:0091.\r\n') });
-  await expect(row(page, 'error200')).toContainText('the computer is too fast');
+  await expect(page.locator('[data-mark="stops"]')).toContainText('Runtime error 200');
+  await expect(verdict(page)).toHaveText('This stops it');
   await file(page).setInputFiles(join(repo, 'apps/web/public/room/room-day-phone.avif'));
   await expect(page.getByText('This is not text.')).toBeVisible();
-  await expect(row(page, 'error200')).toHaveCount(0);
+  await expect(page.locator('[data-mark="stops"]')).toHaveCount(0);
   // Something was there that we could not read, and the sheet says that too.
-  await expect(row(page, 'screen')).toContainText('could not be read');
+  await expect(row(page, 'screen', 'open')).toContainText('could not be read');
 });
 
 test('a folder over 20 MB is not read', async ({ page }) => {
@@ -169,12 +170,12 @@ test('all of it works with the keyboard alone', async ({ page, browserName }) =>
   await page.keyboard.press(tab); // take out
   await page.keyboard.press(tab); // choose text file
   for (let i = 0; i < 6; i++) { await page.keyboard.press(tab); await page.keyboard.press('Space'); }
-  await expect(page.locator('.next')).toHaveText('Still missing: \u2068Language\u2069');
+  await expect(page.locator('.missing')).toHaveText('Still missing: \u2068Language\u2069');
   await page.keyboard.press(tab);
   await expect(page.locator('.questions select')).toBeFocused();
   await page.keyboard.type('Port');
   await expect(page.locator('.questions select')).toHaveValue('pt');
-  await expect(verdict(page)).toHaveText('We found nothing that stops it');
+  await expect(page.locator('.missing')).toHaveCount(0);
 
   // On to a control, never with the mouse. The links of the sheet stand between.
   const reach = async (target: Locator) => {
@@ -196,15 +197,19 @@ test('all of it works with the keyboard alone', async ({ page, browserName }) =>
 
   await file(page).setInputFiles({ name: 'MENU.TXT', mimeType: 'text/plain', buffer: Buffer.from('F1 Help\r\n') });
   await expect(row(page, 'keys')).toContainText('F1 Help');
-  for (const name of ['Take out the folder', 'Take out the screen', 'Start again']) {
+  for (const name of ['Take out the screen', 'Start again']) {
     // From the top of the page, as a person who starts over does.
     await page.evaluate(() => { const top = document.querySelector('h1')!; top.focus(); });
     await reach(page.getByRole('button', { name }));
     await page.keyboard.press('Enter');
     await expect(page.getByRole('button', { name })).toHaveCount(0);
   }
-  await expect(verdict(page)).toHaveText('We cannot say yet');
+  await expect(page.locator('.grid')).toHaveCount(0);
   await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+  await folder(page).setInputFiles(shop('sccv'));
+  await reach(page.getByRole('button', { name: 'Take out the folder' }));
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.grid')).toHaveCount(0);
 });
 
 for (const lang of ['en', 'ar'] as const) for (const scheme of ['light', 'dark'] as const) {
@@ -214,7 +219,7 @@ for (const lang of ['en', 'ar'] as const) for (const scheme of ['light', 'dark']
     await page.goto('/setup/');
     await folder(page).setInputFiles(shop('dhpos'));
     await pick(page, 'POS.EXE');
-    await answer(page, { job: 'change' });
+    await answer(page);
     await expect(row(page, 'serial')).toBeVisible();
     await expect(page.locator('html')).toHaveAttribute('dir', lang === 'ar' ? 'rtl' : 'ltr');
     await noFaults(page);
@@ -229,21 +234,22 @@ for (const lang of ['en', 'ar'] as const) for (const scheme of ['light', 'dark']
 test('a damaged table is named first', async ({ page }) => {
   await page.goto('/setup/');
   await folder(page).setInputFiles(shop('fluxo'));
-  // We have it in this state since we got it, so it is no new damage.
-  await expect(row(page, 'files')).toContainText('Damaged, and also damaged in our test copy: \u2068IMPRESS.DBF\u2069.');
+  // We have it in this state since we got it. So it is damaged, and the files are still the ones that we tested.
+  await expect(row(page, 'files', 'open')).toContainText('IMPRESS.DBF');
+  await expect(row(page, 'known')).toContainText('a program we tested.');
   const broken = shop('fluxo', 'BROKEN');
   truncateSync(join(broken, 'BANCO.DBF'), 100);
   await folder(page).setInputFiles(broken);
-  await expect(row(page, 'files').locator('p').first()).toHaveText('Damaged table: \u2068BANCO.DBF\u2069. Please try a fresh copy.');
-  await answer(page);
-  await expect(verdict(page)).toHaveText('We cannot say yet');
+  await expect(row(page, 'files', 'open').locator('p')).toHaveText('Damaged table: \u2068BANCO.DBF, IMPRESS.DBF\u2069. Please try a fresh copy.');
+  await expect(row(page, 'known')).toContainText('Not the same as in our copy of');
+  await expect(verdict(page)).toHaveText(ONLY);
 });
 
 test('a licence that only the owner has read is their word, not our check', async ({ page }) => {
   await page.goto('/setup/');
   await answer(page);
-  await expect(row(page, 'own')).toContainText('your answer');
-  await expect(row(page, 'own')).toHaveAttribute('data-mark', 'said');
+  await expect(page.locator('[data-mark="said"]')).toContainText('What you answered');
+  await expect(row(page, 'own', 'said')).toBeVisible();
 });
 
 test('a page that cannot start its worker says so, and does not wait for ever', async ({ page }) => {
@@ -277,7 +283,7 @@ test('a screen can be dropped as a file', async ({ page }) => {
     data.items.add(new File(['C:\\SHOP>GO\r\nRuntime error 200 at 0D3A:0091.\r\n'], 'ERROR.TXT', { type: 'text/plain' }));
     drop.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: data }));
   });
-  await expect(row(page, 'error200')).toContainText('the computer is too fast');
+  await expect(page.locator('[data-mark="stops"]')).toContainText('Runtime error 200');
 });
 
 test('the policy of the page stops nothing that the page does', async ({ page }) => {
@@ -291,7 +297,7 @@ test('the policy of the page stops nothing that the page does', async ({ page })
   const policy = await page.locator('meta[http-equiv="Content-Security-Policy"]').getAttribute('content');
   for (const rule of ["default-src 'none'", "style-src 'self'", "style-src-attr 'none'", "connect-src 'self'", "form-action 'none'"]) expect(policy!.split('; ')).toContain(rule);
   await fillAll(page);
-  await expect(row(page, 'files').first()).toContainText('IMPRESS.DBF');
+  await expect(row(page, 'files', 'open')).toContainText('IMPRESS.DBF');
   await file(page).setInputFiles({ name: 'MENU.TXT', mimeType: 'text/plain', buffer: Buffer.from('NAME: SAMPLE\r\n') });
   await expect(row(page, 'keys')).toBeVisible();
   await page.emulateMedia({ media: 'print' });
@@ -312,9 +318,12 @@ for (const locale of ['en', 'de', 'el', 'hi', 'ar']) {
     await page.setViewportSize({ width: 703, height: 1031 });
     await page.emulateMedia({ media: 'print' });
     await expect(page.locator('.ask')).toBeHidden();
-    const height = await page.locator('.sheet').evaluate((s) => s.getBoundingClientRect().height);
-    expect(height).toBeGreaterThan(400);
-    expect(height).toBeLessThanOrEqual(1031);
+    for (const more of [undefined, stopAll]) {
+      if (more) { await page.emulateMedia({ media: 'screen' }); await more(page); await page.emulateMedia({ media: 'print' }); }
+      const height = await page.locator('.sheet').evaluate((s) => s.getBoundingClientRect().height);
+      expect(height).toBeGreaterThan(400);
+      expect(height, more ? 'with what stops it' : 'without').toBeLessThanOrEqual(1031);
+    }
     await context.close();
   });
 }

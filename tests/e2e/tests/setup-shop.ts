@@ -1,5 +1,5 @@
 // What the two specs of /setup share. The programs are real ones of this repo. Their files are only read, never run.
-import { appendFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, type Page } from '@playwright/test';
@@ -15,9 +15,12 @@ export const shop = (id: string, name = id.toUpperCase()) => {
 };
 /** A folder with every trouble that the doctor knows, so its sheet is as long as a sheet can be. */
 export const worst = () => {
-  const to = shop('dhpos', 'WORST');
+  // One of our own programs, with a part behind its first one. One of its files is missing and one is another one.
+  const to = shop('alankar', 'WORST');
+  rmSync(join(to, 'CLIENT.TRP'));
+  cpSync(join(repo, 'programs/sccv/book/CVBCLIEN.DBF'), join(to, 'COLORS.DBF'));
   cpSync(join(repo, 'programs/fluxo/book'), to, { recursive: true });
-  writeFileSync(join(to, 'GO.BAT'), 'SET KEY=HASP\r\nCOPY BILL.TXT LPT1\r\n');
+  writeFileSync(join(to, 'GO.BAT'), 'MODE COM1\r\nCOPY BILL.TXT LPT1\r\n');
   writeFileSync(join(to, 'HASPDOS.SYS'), 'x');
   // A true head of 32 bytes, then the code that makes the error.
   const crt = Buffer.alloc(512);
@@ -27,8 +30,7 @@ export const worst = () => {
   crt.write('\xf7\xd0\xf7\xd2\xb9\x37\x00\xf7\xf1', 64, 'latin1');
   writeFileSync(join(to, 'CRT.EXE'), crt);
   for (const name of ['BROKEN1.EXE', 'BROKEN2.EXE', 'BROKEN3.EXE', 'BROKEN4.EXE']) writeFileSync(join(to, name), 'MZ');
-  // A part behind the program, an index that is cut, a whole one, a table of another kind, and the book of another program.
-  appendFileSync(join(to, 'POS.EXE'), Buffer.alloc(600, 1));
+  // An index that is cut, a whole one, a table of another kind, and the book of another program.
   cpSync(join(repo, 'programs/sccv/book/CVICLI1.NTX'), join(to, 'WHOLE.NTX'));
   writeFileSync(join(to, 'CUT.NTX'), '');
   const other = readFileSync(join(to, 'IMPRESS.DBF'));
@@ -42,7 +44,8 @@ export const worst = () => {
 export const folder = (page: Page) => page.locator('input[type=file][webkitdirectory]');
 export const file = (page: Page) => page.locator('input[type=file]:not([webkitdirectory])');
 export const verdict = (page: Page) => page.locator('.verdict');
-export const row = (page: Page, point: string) => page.locator(`.grid [data-point="${point}"]`);
+/** A topic can stand in more than one part of the sheet: what we saw, what is still open, what the person answered. */
+export const row = (page: Page, point: string, part?: 'looked' | 'open' | 'said') => page.locator(`.sheet [data-mark${part ? `="${part}"` : ''}] [data-point="${point}"]`);
 /** Says which program the shop starts. The page asks only when there is more than one. */
 export const pick = (page: Page, program: string) => page.locator('.which select').selectOption(program);
 const GOOD = { screen: 'letters', key: 'no', pcs: 'one', own: 'bought', job: 'add', years: 'no' };
@@ -50,17 +53,23 @@ export async function answer(page: Page, change: Partial<typeof GOOD> = {}, lett
   for (const [point, value] of Object.entries({ ...GOOD, ...change })) await page.locator(`[data-point="${point}"] input[value="${value}"]`).check();
   await page.locator('.questions select').selectOption(letters);
 }
-/** A saved screen that says every trouble a screen can say. */
-const TROUBLES = 'HASP not found\r\nNot enough memory\r\nRuntime error 200 at 0D3A:0091.\r\n';
+const TROUBLES = 'HASP not found\r\nNot enough memory\r\n';
 /** Everything on the sheet at once: each answer that is not a plain yes, and the findings of a folder beside those of a screen. */
 export async function fillAll(page: Page) {
-  await answer(page, { screen: 'unsure', key: 'unsure', pcs: 'unsure', own: 'unsure', job: 'change', years: 'yes' }, 'es');
   await folder(page).setInputFiles(worst());
-  await pick(page, 'POS.EXE');
-  for (const point of ['error200', 'serial', 'print', 'key'] as const) await row(page, point).waitFor();
+  await pick(page, 'ALANKAR.EXE');
+  // A change of the program clears every answer, so they come after it.
+  await answer(page, { screen: 'unsure', key: 'unsure', pcs: 'unsure', own: 'unsure', years: 'yes' }, 'es');
+  for (const point of ['error200', 'serial', 'print', 'key'] as const) await row(page, point, 'open').waitFor();
   await file(page).setInputFiles({ name: 'ERROR.TXT', mimeType: 'text/plain', buffer: Buffer.from(TROUBLES) });
-  for (const [point, n] of [['known', 1], ['error200', 2], ['memory', 2], ['system', 3], ['files', 5], ['key', 3], ['screen', 2]] as const) await expect(row(page, point).locator('p'), point).toHaveCount(n);
+  for (const [point, n] of [['known', 2], ['error200', 1], ['memory', 2], ['system', 3], ['files', 6], ['key', 3], ['screen', 2]] as const) await expect(row(page, point).locator('p'), point).toHaveCount(n);
   await page.locator('.owner input').fill('Sample Software and Sons, Limited');
   await page.locator('.owner select').nth(0).selectOption('BA');
   await page.locator('.owner select').nth(2).selectOption('C');
+}
+/** The same sheet with two things that stop the program. Then the facts of the owner are gone from it. */
+export async function stopAll(page: Page) {
+  await file(page).setInputFiles({ name: 'ERROR.TXT', mimeType: 'text/plain', buffer: Buffer.from(`${TROUBLES}Runtime error 200 at 0D3A:0091.\r\n`) });
+  await page.locator('[data-point="job"] input[value="change"]').check();
+  await expect(page.locator('[data-mark="stops"] li')).toHaveCount(2);
 }

@@ -8,19 +8,22 @@ export interface Reader { ask(ask: DoctorAsk): Asking }
 /** `ms`: a file that makes our reader hang is given up after this time. */
 export function openReader(ms = 60_000): Reader {
   let next = 0;
+  let worker: Worker | undefined;
   const open = new Map<number, { ask: DoctorAsk; done: (a: DoctorAnswer) => void }>();
   /** After a file that hangs, nothing starts it again, for that would be a request because of a file. The message says to load the page again. */
   const end = (a: DoctorAnswer) => { worker?.terminate(); worker = undefined; for (const { done } of [...open.values()]) done(a); };
   const begin = (): Worker | undefined => {
     try {
       const made = new Worker(new URL('./doctor.worker.ts', import.meta.url), { type: 'module', name: 'doctor' });
-      made.onmessage = ({ data: { id, ...answer } }: MessageEvent<DoctorSays>) => { open.get(id)?.done(answer); };
-      made.onerror = () => { end({ problem: 'noReader' }); };
-      made.onmessageerror = () => { end({ problem: 'noReader' }); };
+      // A new worker gets the open questions under their old numbers. So only the worker of now is heard, not a late word of one before it.
+      const ended = () => { if (made === worker) end({ problem: 'noReader' }); };
+      made.onmessage = ({ data: { id, ...answer } }: MessageEvent<DoctorSays>) => { if (made === worker) open.get(id)?.done(answer); };
+      made.onerror = ended;
+      made.onmessageerror = ended;
       return made;
     } catch { return undefined; /* Every question gets the answer below. */ }
   };
-  let worker = begin();
+  worker = begin();
   return {
     ask(ask) {
       const id = ++next;
