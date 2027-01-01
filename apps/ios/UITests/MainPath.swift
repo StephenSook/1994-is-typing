@@ -197,6 +197,7 @@ final class MainPath: ShopCase {
     print("the cover was gone after \(seconds) s")
     shot("came-back")
     XCTAssertTrue(same(now, page), "the page did not come back")
+    // 0.21 s on a Mac. 5 is for a slow computer, and still half of what the disk takes.
     XCTAssertLessThan(seconds, 5, "the cover waited for the disk")
   }
   /// The screen without the clock of iOS, in small grey points.
