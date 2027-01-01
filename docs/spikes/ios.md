@@ -29,7 +29,7 @@ On GitHub the screen tests have their own file, `.github/workflows/ios-screens.y
 - **Send later is a background URLSession, not BGTask.** It only wakes the app. When there is a signal the system knocks at the gate, with a GET that carries no key and no word of an entry. Then the app sends the job itself, with the key that it reads from the keychain into memory. Nothing is written to a file for the system to send. A BGTask runs when the system likes. One job at a time goes out, and the next one only after the answer of the one before. A shop that is over orders no wake, and before the phone was unlocked once nothing is read and nothing is taken away.
 - **An unknown outcome stays unknown.** The line writes down "sent" before the first send. After a lost or unclear answer the app says "Could not tell" and asks again with the same number. "Saved" needs a receipt whose boxes and rows agree with the entry.
 - **The app covers itself whenever it is not the active one,** so the picture among the last apps holds no words of a customer. The keyboard is a window of the system and stays visible over the cover.
-- **The cover goes before the app does anything else.** iOS draws a change only when the main thread is done with its turn, so the app draws this one at once. With a disk that holds up the main thread for 10 seconds at the return, the cover was gone after 6.0 seconds before this change and after 0.2 seconds with it, measured from the end of the pull. On slow cores iOS itself needed 3.5 to 6.9 seconds in three of four returns before it told the app that it is active. The cover stands there for so long, and the app cannot change that. Once, on GitHub, it stood there for about 28 seconds. That is not explained.
+- **The cover goes before the app does anything else.** See "The cover" below.
 - **The app opens no shop by itself, and an invitation joins nothing by itself.** A yes on one screen is needed. A scan for a box cannot join: the code does not get the invitation.
 - **The lock screen is driven by the app for now.** It moves on only while the app runs. After 120 seconds without news it says that the state is old. The state it takes (`id, kind, state, stateVersion, queuePosition, rev`) is ready for a push, and an older `stateVersion` is ignored.
 - **The app reads no old screen with the camera.** The place for such a reader and the package `OldScreen` were taken out on January 1, 2027, because typing into a real old computer is not part of the product.
@@ -116,6 +116,29 @@ Each has a test in `SameTests` that failed on the code before. After a person cl
 ## The keyboard and "Invalid frame dimension"
 
 The warning came from the bar that the system puts over the keyboard (`ToolbarItemGroup(placement: .keyboard)`): one warning with it, none without it, at the moment when the keyboard opens on the name box. No size of ours was wrong. The buttons are now a row of our own above the keyboard. The number of rows of the old screen can also no longer be below 0.
+
+## The cover
+
+Hiding is why it exists. iOS keeps two pictures of the app, for light and for dark, and shows them among the last apps. A screen test opens these very files: only the name of the app may stand in them. It turns red without the cover, and also when the cover comes one second late.
+
+At the return there are two pauses:
+
+1. **Until iOS tells the app that it is active.** The cover stands there, and the app cannot change that.
+2. **From that word until the cover is off the screen.** This one is the app's. iOS draws a change only when the main thread is done with its turn, so the app draws this one at once.
+
+| Measured | Pause 1 | Pause 2 |
+|---|---:|---:|
+| Release build, simulator, no test tool, 10 returns from the pulled down page of iOS | 0.81 to 0.83 s | 3 to 5 ms |
+| The same, 10 returns from another app | 0.42 to 0.44 s | 3 to 4 ms |
+| Debug build, slow cores, test tool, before the repair, 4 returns | 0.9 to 6.9 s | once at least 4.7 s, else 0.3 s or less |
+
+Pause 2 ends when the app has given the change to the system. In the screen test the first picture without the cover was there 0.1 to 0.2 seconds after the word of iOS, and 0.5 seconds on slow cores.
+
+The screen test holds up the main thread right after that word, until it has looked at the screen. Without drawing at once it is red, and also when the app does something for 8 seconds first. It judges only pause 2, with 5 seconds as the limit. Pause 1 is written into the log and not judged.
+
+On slow cores the main thread also stood still for up to 27 seconds when the keyboard opened for the first time. The stacks that were looked at showed iOS and the test tool there, and 0 to 3 in 100 of the samples were the app's own functions.
+
+**Not explained:** once, on GitHub, the cover stood there for about 28 seconds after the return. Nothing here came near that. All of this is a simulator on a Mac. Nobody has timed a real iPhone yet.
 
 ## Save and the keyboard
 
