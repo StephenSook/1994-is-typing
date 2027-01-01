@@ -13,6 +13,10 @@ export interface Draft extends Pick<Mine, 'kin' | 'heirs'> {
   from?: string;
   /** The form was emptied, and what stands in it now was typed after that. */
   cleared?: boolean;
+  /** The version of the book at which that record was last looked at. */
+  at?: number;
+  /** Boxes of that record that somebody else changed too, while they were written here. */
+  clash?: readonly string[];
   /** Boxes that were filled from a message and need a look. */
   unsure: readonly string[];
 }
@@ -61,3 +65,7 @@ export function draftOf(entry: Mine): Draft {
   const { row, was = {}, shopId } = entry;
   return { values: wordsOf(entry), unsure: [], ...(row && { row: { key: row.key, rowVersion: row.rowVersion, hash: row.seenHash, values: was }, shopId }) };
 }
+
+/** Where words come from that a person takes up again. */
+export type Origin = Pick<Mine, 'kin' | 'heirs'>;
+export const originOf = ({ id, kin = id, heirs = [id] }: Mine): Origin => ({ kin, heirs });

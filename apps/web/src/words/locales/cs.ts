@@ -231,6 +231,8 @@ export default {
     noChange: "Zatím nic nezměněno.",
     buttonUndo: "Vrátit zpět",
     undoAsk: "Vrátit tento záznam zpět?",
+    undoSlow: "Ještě není připraveno. Nic se nezměnilo.",
+    undoCannot: "Tento záznam nelze vrátit zpět.",
     buttonKeep: "Nechat",
     buttonThrowAway: "Smazat",
     restoreAsk: "Obnovit tuto kopii?",
@@ -297,6 +299,7 @@ export default {
     twiceHint: "Pak tam může být dvakrát.",
     buttonTwice: "Uložit znovu",
     sentNoAnswer: "Odesláno, zatím bez odpovědi",
+    checkArrived: "Ověřujeme, zda to dorazilo",
     queue: {
       one: "Před vámi {count} záznam",
       few: "Před vámi {count} záznamy",

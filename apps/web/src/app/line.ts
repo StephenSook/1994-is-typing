@@ -11,6 +11,7 @@ import { permanentReason } from '../phone/delivery';
 import { outboxOf, UNKNOWN, type Addresses, type Mine, type Session } from '../session';
 import { dropDatabase } from './forget';
 import { jobOf, settled, type Line, type NowStore } from './now';
+import { previews, waitForPreview } from './preview';
 import { goesByItself, type OpenShop } from './whichShop';
 import { withPage } from './withPage';
 
@@ -49,6 +50,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
   let closed = false;
   /** Counts the shops that begin and end here. What was still busy with one before finds out that it is over. */
   let turn = 0;
+  const waits = previews();
   let cancelLook: (() => void) | undefined;
   let failures = 0;
   let cancel: (() => void) | undefined;
@@ -119,6 +121,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
   /** The shop of this visitor is gone. What waited for it was never typed in. */
   function ended() {
     turn++;
+    waits.stop(Error('That shop has ended'));
     socket?.close();
     if (shop) session.forgetShop(shop.shopId);
     now.set({ link: 'ended', shop: false, askedAt: undefined });
@@ -156,7 +159,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
       session.leaveOldShops(shop.shopId);
       api.enter(shop);
       // Nothing that was said about the shop before may stand beside this one.
-      if (now.get().shopId !== shop.shopId) now.set({ page: null, answers: new Map(), failed: new Map() });
+      if (now.get().shopId !== shop.shopId) { waits.stop(Error('That shop has ended')); now.set({ page: null, answers: new Map(), failed: new Map() }); }
       now.set({ shop: true, shopId: shop.shopId, mine: session.list(shop.shopId) });
       await openEntries(shop, over);
       if (over()) return;
@@ -213,7 +216,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
       if (session.shop()?.shopId !== shop!.shopId) return leave();
       // Nobody looks at it, so it keeps no database awake.
       if (document.visibilityState === 'hidden') return lookAgain(asking);
-      const open = new Set(session.mine().filter((e) => e.of && e.tried && !e.taken).map((e) => e.id));
+      const open = new Set(session.mine().filter((e) => e.of !== undefined && e.tried && !e.taken).map((e) => e.id));
       await goOn(shop!.shopId, asking).catch(onError);
       if (!closed && outbox === here) lookAgain(open);
     });
@@ -238,7 +241,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
       if (entry.taken || entry.refused || entry.sample || !(entry.tried ? entry.shopId === shopId : goesByItself(entry, taking()!))) continue;
       if (!entry.tried) await enqueue(entry).catch(onError);
       // Another tab can have asked for this one a moment ago. Then it is too early to say that the shop does not have it.
-      else if (entry.of) { if (!old || old.has(entry.id)) void settle(entry).catch(onError); }
+      else if (entry.of !== undefined) { if (!old || old.has(entry.id)) void settle(entry).catch(onError); }
       else void here?.askAgain(bodyOf(entry, shopId, session.deviceId)).catch(onError);
     }
   }
@@ -268,10 +271,15 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     count();
   }
 
+  /** The database says that this shop is over. That says nothing against what was proven before. */
+  function overBy(error: unknown, shopId: string | undefined) {
+    if (status(error) === 410 && shop && shop.shopId === shopId && now.get().link !== 'ended') ended();
+  }
   /** A job that went out without the form and got no answer. Null: the shop does not have it. */
   async function known(entry: Pick<Mine, 'id' | 'shopId'>): Promise<JobInSnapshot | null> {
     try { return await fresh(entry.id, () => api.readJob(entry.id, entry.shopId)); } catch (error) {
       if (error instanceof NoSuchJob) return null;
+      overBy(error, entry.shopId);
       throw error;
     }
   }
@@ -321,9 +329,9 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
   async function ask(jobId: string) {
     const entry = entryOf(jobId);
     inThisShop(entry?.shopId);
-    if (entry!.of) return settle(entry!);
+    if (entry!.of !== undefined) return settle(entry!);
     // From here on it can go out again, so nobody says any more that the shop does not have it.
-    if (!session.mark(jobId, { taken: undefined, tried: true, refused: undefined })) throw noRoom();
+    if (!session.mark(jobId, { taken: undefined, tried: true, refused: undefined, gone: undefined })) throw noRoom();
     mine();
     await outbox?.askAgain(bodyOf(entry!, entry!.shopId!, session.deviceId), true);
   }
@@ -332,7 +340,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
   const disconnected = () => now.set({ phone: { ...now.get().phone, offline: true } });
   const elsewhere = ({ key }: StorageEvent) => {
     // Another tab wrote down what became of an entry. This one must not say any longer that it waits.
-    if (key === '1994:mine') { mine(); count(); }
+    if (key?.startsWith('1994:mine')) { mine(); count(); }
     // Another tab went to another shop. What is written here was meant for this one, so nothing goes on by itself.
     const stored = key === '1994:shop' ? session.shop() : null;
     if (shop && stored && stored.shopId !== shop.shopId && now.get().link !== 'ended') leave();
@@ -380,9 +388,18 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
       inThisShop(at);
       return rows;
     },
-    async previewUndo(jobId) {
-      inThisShop(entryOf(jobId)?.shopId);
-      return api.previewUndo(jobId, head());
+    async previewUndo(jobId, signal) {
+      const here = entryOf(jobId)?.shopId;
+      inThisShop(here);
+      const ask = async () => {
+        const at = head();
+        try {
+          const preview = await api.previewUndo(jobId, at);
+          // The book went on meanwhile, so this one is of a book that is over.
+          return at === head() ? preview : null;
+        } catch (error) { overBy(error, here); throw error; }
+      };
+      return waits.of(jobId, (end) => waitForPreview({ ask, ring: () => api.wake(), clock, signal: end }), signal);
     },
     async undo(preview) {
       inThisShop(entryOf(preview.targetJobId)?.shopId);
@@ -406,8 +423,9 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
       const job = await known({ id: jobId, shopId: here });
       // A page that went to another shop meanwhile shows nothing of this one.
       if (job && shop?.shopId === here) answered(job);
-      // The shop had it once and has no such number now, so it is not there.
-      if (!job && entry && session.mark(jobId, { taken: undefined, tried: undefined, refused: true })) mine();
+      if (entry && (job ? entry.gone && session.mark(jobId, { gone: undefined })
+        // It was saved once. A shop that lives forgets no entry, so what became of it is not known, and it does not go again by itself.
+        : session.mark(jobId, entry.gone || jobOf(now.get(), jobId)?.state === 'saved' ? { gone: true, tried: true } : { taken: undefined, tried: undefined, refused: true }))) mine();
       return !!job;
     },
     again() {
@@ -416,6 +434,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     },
     close() {
       closed = true;
+      waits.stop(Error('This page is gone'));
       cancel?.();
       cancelLook?.();
       window.removeEventListener('storage', elsewhere);
@@ -434,7 +453,9 @@ const who = (shop: GuestShop | null) => (shop ? { contract: CONTRACT_VERSION, sh
 const FIRST_PLACE = 1;
 
 function bodyOf(entry: Mine, shopId: string, deviceId: string): CloudJob {
-  const { id, formId, formVersion, send: values } = entry;
+  const { id, kind, formId, formVersion, send: values } = entry;
+  // Anything else has no form. As a form it would be an empty customer.
+  if (kind !== 'add' && kind !== 'edit') throw Error('Only an entry goes out as a form');
   const base = { id, deviceId, shopId, placeVersion: FIRST_PLACE, place: 'cloud' as const, formId, formVersion, values };
   return entry.row ? { ...base, kind: 'edit', editsRow: entry.row } : { ...base, kind: 'add' };
 }

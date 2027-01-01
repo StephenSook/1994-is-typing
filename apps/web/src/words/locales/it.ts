@@ -229,6 +229,8 @@ export default {
     noChange: "Ancora nessuna modifica.",
     buttonUndo: "Annulla",
     undoAsk: "Annullare questa voce?",
+    undoSlow: "Non è ancora pronto. Non è cambiato nulla.",
+    undoCannot: "Questa voce non si può annullare.",
     buttonKeep: "Lascia tutto com'è",
     buttonThrowAway: "Elimina",
     restoreAsk: "Rimettere questa copia?",
@@ -294,6 +296,7 @@ export default {
     twiceHint: "Allora potrebbero essercene due.",
     buttonTwice: "Salva di nuovo",
     sentNoAnswer: "Inviato, ancora nessuna risposta",
+    checkArrived: "Verifichiamo se è arrivato",
     queue: {
       one: "{count} voce prima di te",
       many: "{count} voci prima di te",

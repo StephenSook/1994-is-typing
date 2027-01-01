@@ -13,6 +13,8 @@ export function noteFor({ now, trouble, ask, old, form, draft, again, forgotten,
   if (trouble) return { kind: 'warn', title: t(trouble) };
   if (elsewhere) return { kind: 'warn', title: t('wordsElsewhere'), act: { label: t('buttonNewShop'), run: moveHere } };
   if (doubt) return { kind: 'warn', title: t('twiceAsk'), more: draft.row ? undefined : t('twiceHint'), act: { label: t('buttonTwice'), run: saveTwice } };
+  // Both wrote in the same box. What the book has now stands here, and what the person wrote stays in the box.
+  if (draft.row && draft.clash) return { kind: 'warn', title: t('conflict'), more: form.fields.filter((f) => draft.clash!.includes(f.key)).map((f) => `${f.label}: ${draft.row!.values[f.key] || '-'}`).join(', ') };
   if (forgotten && isEmpty(draft)) return { kind: 'plain', title: t('forgotten') };
   if (ask.same) return { kind: 'plain', title: t('noChange') };
   if (waiting > 0 && (phone.offline || link !== 'open')) return { kind: 'offline', title: t('waiting_on_phone', { count: waiting }), more: t('ifLost') };

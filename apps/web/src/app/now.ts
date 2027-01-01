@@ -61,7 +61,8 @@ export interface Line {
   giveKeyboard(): void;
   press(key: Key): void;
   find(formId: string, query: string): Promise<RecordRow[]>;
-  previewUndo(jobId: string): Promise<UndoPreview>;
+  /** What an undo would do. A machine makes that first, so this can take up to two minutes. The signal ends the waiting. */
+  previewUndo(jobId: string, signal?: AbortSignal): Promise<UndoPreview>;
   undo(preview: UndoPreview): Promise<void>;
   /** `head` and `shopId`: the shop as the person saw it when saying yes. */
   restore(rev: number, head: number, shopId: string): Promise<void>;
@@ -127,7 +128,7 @@ type Known = Pick<Now, 'mine' | 'phone' | 'page' | 'form'>;
 /** The words of this phone behind a number, and the form of the boxes they went into. */
 export const wordsBehind = ({ mine, form }: Pick<Now, 'mine' | 'form'>, id: string) => {
   const entry = mine.find((m) => m.id === id);
-  return { sent: entry?.kind, send: entry?.send, boxes: form?.fields };
+  return { sent: entry?.kind, send: entry?.send, boxes: form?.fields, gone: entry?.gone };
 };
 /** The one rule about a receipt, for the phone, the desk and the room. */
 export const provenBy = (now: Known, job: JobInSnapshot): ReceiptView | 'unsure' | undefined =>

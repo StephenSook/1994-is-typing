@@ -226,6 +226,8 @@ export const en = {
   noChange: "Nothing is changed yet.",
   buttonUndo: "Undo",
   undoAsk: "Undo this entry?",
+  undoSlow: "Not ready yet. Nothing was changed.",
+  undoCannot: "This entry cannot be undone.",
   buttonKeep: "Keep it",
   buttonThrowAway: "Delete",
   restoreAsk: "Put this copy back?",
@@ -290,6 +292,7 @@ export const en = {
   twiceHint: "Then there may be two.",
   buttonTwice: "Save it again",
   sentNoAnswer: "Sent, no answer yet",
+  checkArrived: "Checking whether it arrived",
   queue: {
     one: "{count} entry ahead",
     other: "{count} entries ahead",

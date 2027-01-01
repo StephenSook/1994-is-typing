@@ -7,7 +7,7 @@ import { cloudAnswer, UnclearAnswer } from './answer';
 import { limited } from './limit';
 
 type Rpc = (name: string, args: Record<string, unknown>) =>
-  PromiseLike<{ data: unknown; error: { code?: string } | null; status?: number }>;
+  PromiseLike<{ data: unknown; error: { code?: string; details?: string } | null; status?: number }>;
 
 type Config = {
   gate: string;
@@ -61,7 +61,7 @@ export function backend(config: Config) {
     const { data, error, status } = await rpc(name, args);
     // A truncated success body reaches us as an SDK error with the original HTTP status.
     if (error && !error.code && status && status >= 200 && status < 300) throw new UnclearAnswer('Invalid database answer');
-    if (error) throw Object.assign(Error('Database request failed'), { code: error.code, status });
+    if (error) throw Object.assign(Error('Database request failed'), { code: error.code, status, details: error.details });
     return data;
   }
 
@@ -178,9 +178,10 @@ export function backend(config: Config) {
     requestUndo(id: string, previewId: string) {
       return job('request_undo', { request_id: id, preview_id: previewId }, id, 'undo');
     },
+    /** One question. Null: a machine has to make the preview first. */
     async previewUndo(target: string, head: number) {
-      const answer = UndoPreview.parse(await call('preview_undo', { target_job_id: target, expected_head: head }));
-      if (answer.expectedHead !== head || answer.targetJobId !== target) throw Error('Wrong preview');
+      const answer = UndoPreview.nullable().parse(await call('preview_undo', { target_job_id: target, expected_head: head }));
+      if (answer && (answer.expectedHead !== head || answer.targetJobId !== target)) throw Error('Wrong preview');
       return answer;
     },
     restoreCopy(id: string, rev: number, head: number) {

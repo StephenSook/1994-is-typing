@@ -227,6 +227,8 @@ export default {
     noChange: "Még nem változott semmi.",
     buttonUndo: "Visszavonás",
     undoAsk: "Visszavonja ezt a bejegyzést?",
+    undoSlow: "Még nincs kész. Semmi sem változott.",
+    undoCannot: "Ez a bejegyzés nem vonható vissza.",
     buttonKeep: "Megtartom",
     buttonThrowAway: "Törlés",
     restoreAsk: "Visszaállítja ezt a másolatot?",
@@ -291,6 +293,7 @@ export default {
     twiceHint: "Akkor kettő lehet belőle.",
     buttonTwice: "Mentés újra",
     sentNoAnswer: "Elküldve, még nincs válasz",
+    checkArrived: "Ellenőrizzük, megérkezett-e",
     queue: {
       one: "Ön előtt {count} bejegyzés",
       other: "Ön előtt {count} bejegyzés",

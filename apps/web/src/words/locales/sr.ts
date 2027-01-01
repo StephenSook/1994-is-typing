@@ -229,6 +229,8 @@ export default {
     noChange: "Још ништа није измењено.",
     buttonUndo: "Поништите",
     undoAsk: "Поништити овај унос?",
+    undoSlow: "Још није спремно. Ништа није промењено.",
+    undoCannot: "Овај унос не може да се поништи.",
     buttonKeep: "Задржите",
     buttonThrowAway: "Обришите",
     restoreAsk: "Вратити ову копију?",
@@ -294,6 +296,7 @@ export default {
     twiceHint: "Онда их може бити два.",
     buttonTwice: "Сачувајте поново",
     sentNoAnswer: "Послато, још нема одговора",
+    checkArrived: "Проверавамо да ли је стигло",
     queue: {
       one: "Испред вас је {count} унос",
       few: "Испред вас су {count} уноса",

@@ -231,6 +231,8 @@ export default {
     noChange: "Пока ничего не изменено.",
     buttonUndo: "Отменить",
     undoAsk: "Отменить эту запись?",
+    undoSlow: "Ещё не готово. Ничего не изменено.",
+    undoCannot: "Эту запись нельзя отменить.",
     buttonKeep: "Оставить",
     buttonThrowAway: "Удалить",
     restoreAsk: "Восстановить эту копию?",
@@ -297,6 +299,7 @@ export default {
     twiceHint: "Тогда их может быть две.",
     buttonTwice: "Сохранить ещё раз",
     sentNoAnswer: "Отправлено, ответа пока нет",
+    checkArrived: "Проверяем, дошло ли",
     queue: {
       one: "Впереди {count} запись",
       few: "Впереди {count} записи",

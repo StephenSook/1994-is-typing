@@ -227,6 +227,8 @@ export default {
     noChange: "Τίποτε δεν άλλαξε ακόμη.",
     buttonUndo: "Αναίρεση",
     undoAsk: "Αναίρεση αυτής της εγγραφής;",
+    undoSlow: "Δεν είναι έτοιμο ακόμη. Δεν άλλαξε τίποτα.",
+    undoCannot: "Αυτή η εγγραφή δεν μπορεί να αναιρεθεί.",
     buttonKeep: "Να μείνει",
     buttonThrowAway: "Διαγραφή",
     restoreAsk: "Να μπει ξανά αυτό το αντίγραφο;",
@@ -291,6 +293,7 @@ export default {
     twiceHint: "Τότε μπορεί να υπάρχει δύο φορές.",
     buttonTwice: "Αποθήκευση ξανά",
     sentNoAnswer: "Στάλθηκε, δεν ήρθε απάντηση ακόμα",
+    checkArrived: "Ελέγχουμε αν έφτασε",
     queue: {
       one: "{count} εγγραφή πριν από εσάς",
       other: "{count} εγγραφές πριν από εσάς",

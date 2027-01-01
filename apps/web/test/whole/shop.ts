@@ -39,6 +39,7 @@ export class Shop {
   private readonly listed: number;
   private keys = 900;
   private readonly previews = new Map<string, string>();
+  private readonly wished = new Set<string>();
   constructor(readonly id: string, private readonly by: Chance, private readonly tell: (shop: Shop, word: Word) => void) { this.listed = by.of([1, 2, 5]); }
 
   private seen({ id, kind, state, stateVersion, receipt, reason }: Job): JobInSnapshot {
@@ -92,7 +93,13 @@ export class Shop {
     this.open();
     const job = this.jobs.get(of);
     const row = [...this.rows.values()].find((r) => r.rev === job?.receipt?.rev);
-    if (job?.kind !== 'add' || job.state !== 'saved' || !row || head !== this.headRev) throw no('NOT_POSSIBLE');
+    const refuse = (details: string) => Object.assign(Error(details), { status: 409, code: 'PT409', details });
+    if (job?.kind !== 'add') throw refuse('only_an_add');
+    if (job.state !== 'saved') throw refuse('not_saved');
+    if (!row) throw refuse('changed_later');
+    if (head !== this.headRev) throw refuse('book_moved');
+    // A machine has to make it, so the first answer is always: not yet.
+    if (!this.wished.has(`${of} ${head}`)) { this.wished.add(`${of} ${head}`); return null; }
     const previewId = this.by.uuid();
     this.previews.set(previewId, of);
     return { previewId, targetJobId: of, expectedHead: head, gone: [], laterJobs: 0, endsAt: LATER };

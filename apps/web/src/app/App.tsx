@@ -9,7 +9,6 @@ import type { Session } from '../session';
 import { chooseLanguage, type Language } from '../words';
 import { WordsContext, type Said } from '../words/use';
 import { Bones } from './Bones';
-import { handOver } from './download';
 import { isEmpty } from './entry';
 import { Guard } from './Guard';
 import { boxNow, practising, savedBy, settled, type NowStore } from './now';
@@ -77,7 +76,7 @@ export function App({ session, store, connect, practise, words, onWords, forgott
   const act: DeskActs = {
     practise: phone.practise,
     forget: { run: () => void phone.forget(), unsent },
-    ...(now.practice === 'open' && { download: (file: string) => void run(async (l) => { const found = l.files?.().find(([name]) => name === file); if (found) handOver(...found); }) }),
+    ...(now.practice === 'open' && { download: (file: string) => void run(async (l) => { const found = l.files?.().find(([name]) => name === file); if (found) (await import('../phone/view/later')).handOver(...found); }) }),
     ...((ready || (runs && now.practice === 'open')) && { cut: (when, jobId) => void run((l) => l.cut(when, jobId)) }),
     ...(ready && { restore: (rev: number, head: number, shopId: string) => void run((l) => l.restore(rev, head, shopId)), previewUndo: phone.previewUndo, undo: phone.undo }),
     ...(ready && !mine && { take: () => void run((l) => l.takeKeyboard()) }),

@@ -229,6 +229,8 @@ export default {
     noChange: "Aún no hay cambios.",
     buttonUndo: "Deshacer",
     undoAsk: "¿Deshacer este registro?",
+    undoSlow: "Aún no está listo. No se ha cambiado nada.",
+    undoCannot: "Este registro no se puede deshacer.",
     buttonKeep: "Dejar como está",
     buttonThrowAway: "Eliminar",
     restoreAsk: "¿Volver a poner esta copia?",
@@ -294,6 +296,7 @@ export default {
     twiceHint: "Entonces puede haber dos.",
     buttonTwice: "Guardar otra vez",
     sentNoAnswer: "Enviado, aún sin respuesta",
+    checkArrived: "Comprobando si llegó",
     queue: {
       one: "{count} registro por delante",
       many: "{count} registros por delante",

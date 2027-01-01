@@ -227,6 +227,8 @@ export default {
     noChange: "Nog niets gewijzigd.",
     buttonUndo: "Ongedaan maken",
     undoAsk: "Deze invoerregel ongedaan maken?",
+    undoSlow: "Nog niet klaar. Er is niets veranderd.",
+    undoCannot: "Deze invoerregel kan niet ongedaan worden gemaakt.",
     buttonKeep: "Houden",
     buttonThrowAway: "Verwijderen",
     restoreAsk: "Deze kopie terugzetten?",
@@ -291,6 +293,7 @@ export default {
     twiceHint: "Dan staan er misschien twee.",
     buttonTwice: "Nog eens opslaan",
     sentNoAnswer: "Verstuurd, nog geen antwoord",
+    checkArrived: "We kijken of het is aangekomen",
     queue: {
       one: "{count} invoerregel vóór je",
       other: "{count} invoerregels vóór je",

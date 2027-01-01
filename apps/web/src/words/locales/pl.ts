@@ -231,6 +231,8 @@ export default {
     noChange: "Nic jeszcze nie zmieniono.",
     buttonUndo: "Cofnij",
     undoAsk: "Cofnąć ten wpis?",
+    undoSlow: "Jeszcze niegotowe. Nic nie zmieniono.",
+    undoCannot: "Tego wpisu nie można cofnąć.",
     buttonKeep: "Zostaw",
     buttonThrowAway: "Usuń",
     restoreAsk: "Przywrócić tę kopię?",
@@ -297,6 +299,7 @@ export default {
     twiceHint: "Wtedy mogą być dwa.",
     buttonTwice: "Zapisz jeszcze raz",
     sentNoAnswer: "Wysłane, jeszcze bez odpowiedzi",
+    checkArrived: "Sprawdzamy, czy dotarło",
     queue: {
       one: "Przed tobą {count} wpis",
       few: "Przed tobą {count} wpisy",

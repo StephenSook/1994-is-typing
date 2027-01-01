@@ -229,6 +229,8 @@ export default {
     noChange: "Nada mudou ainda.",
     buttonUndo: "Desfazer",
     undoAsk: "Desfazer este registro?",
+    undoSlow: "Ainda não está pronto. Nada foi alterado.",
+    undoCannot: "Este registro não pode ser desfeito.",
     buttonKeep: "Manter",
     buttonThrowAway: "Excluir",
     restoreAsk: "Colocar esta cópia de volta?",
@@ -294,6 +296,7 @@ export default {
     twiceHint: "Aí pode haver dois.",
     buttonTwice: "Salvar de novo",
     sentNoAnswer: "Enviado, ainda sem resposta",
+    checkArrived: "Conferindo se chegou",
     queue: {
       one: "{count} registro na frente",
       many: "{count} registros na frente",

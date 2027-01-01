@@ -227,6 +227,8 @@ export default {
     noChange: "Noch nichts geändert.",
     buttonUndo: "Rückgängig",
     undoAsk: "Diesen Eintrag rückgängig machen?",
+    undoSlow: "Noch nicht fertig. Es wurde nichts geändert.",
+    undoCannot: "Dieser Eintrag kann nicht rückgängig gemacht werden.",
     buttonKeep: "Behalten",
     buttonThrowAway: "Löschen",
     restoreAsk: "Diese Kopie wiederherstellen?",
@@ -291,6 +293,7 @@ export default {
     twiceHint: "Dann steht es vielleicht zweimal da.",
     buttonTwice: "Nochmals speichern",
     sentNoAnswer: "Gesendet, noch keine Antwort",
+    checkArrived: "Wir prüfen, ob es angekommen ist",
     queue: {
       one: "{count} Eintrag vor Ihnen",
       other: "{count} Einträge vor Ihnen",

@@ -227,6 +227,8 @@ export default {
     noChange: "Още нищо не е променено.",
     buttonUndo: "Отмяна",
     undoAsk: "Да се отмени ли този запис?",
+    undoSlow: "Още не е готово. Нищо не е променено.",
+    undoCannot: "Този запис не може да се отмени.",
     buttonKeep: "Оставете без промяна",
     buttonThrowAway: "Изтриване",
     restoreAsk: "Да се възстанови ли това копие?",
@@ -291,6 +293,7 @@ export default {
     twiceHint: "Тогава може да са два записа.",
     buttonTwice: "Запишете отново",
     sentNoAnswer: "Изпратено, още няма отговор",
+    checkArrived: "Проверяваме дали е пристигнало",
     queue: {
       one: "Преди вас има {count} запис",
       other: "Преди вас има {count} записа",

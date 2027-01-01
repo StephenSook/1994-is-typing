@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState } from 'react';
 import type { Session } from '../session';
 import type { Said } from '../words/use';
 import { App } from './App';
-import { forgetBrowser } from './forget';
 import type { NowStore } from './now';
 import type { Connect, Practise } from './useLine';
 
@@ -23,6 +22,8 @@ export function Visit({ begin, words: first, ...rest }: Props) {
 
   const next = useCallback(() => setVisit({ ...begin(), n: n + 1 }), [begin, n]);
   const forget = useCallback(async () => {
+    // It comes with the button that asks for it.
+    const { forgetBrowser } = await import('../phone/view/later');
     const databases = session.end();
     await forgetBrowser(databases);
     next();

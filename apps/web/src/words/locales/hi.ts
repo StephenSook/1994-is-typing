@@ -227,6 +227,8 @@ export default {
     noChange: "अभी कुछ नहीं बदला है।",
     buttonUndo: "वापस लें",
     undoAsk: "यह एंट्री वापस लें?",
+    undoSlow: "अभी तैयार नहीं है। कुछ भी नहीं बदला।",
+    undoCannot: "यह एंट्री वापस नहीं ली जा सकती।",
     buttonKeep: "रहने दें",
     buttonThrowAway: "मिटाएँ",
     restoreAsk: "यह कॉपी बहाल करें?",
@@ -291,6 +293,7 @@ export default {
     twiceHint: "तब शायद दो हो जाएँगे।",
     buttonTwice: "फिर से सहेजें",
     sentNoAnswer: "भेजा गया, अभी जवाब नहीं आया",
+    checkArrived: "जाँच रहे हैं कि पहुँचा या नहीं",
     queue: {
       one: "आपसे पहले कतार में {count} एंट्री है",
       other: "आपसे पहले कतार में {count} एंट्रियाँ हैं",

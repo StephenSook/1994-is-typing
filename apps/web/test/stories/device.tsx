@@ -3,6 +3,8 @@ import type { JobInSnapshot, Vals } from '@1994/contract';
 import { act, useSyncExternalStore } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { vi } from 'vitest';
+// As on the page: this is there before anybody can take up old words.
+import '../../src/phone/view/later';
 import { openLine } from '../../src/app/line';
 import { atRest, openNow, type Line, type NowStore } from '../../src/app/now';
 import { customer, sccv } from '../../src/app/programs/sccv';
@@ -44,6 +46,7 @@ export function device(words: Said) {
     const own = { dead: false } as Tab;
     const store: Store = {
       getItem: (n) => (own.dead ? null : kept.get(n) ?? null), removeItem: (n) => { if (!own.dead) kept.delete(n); },
+      key: (n) => (own.dead ? null : [...kept.keys()][n] ?? null), get length() { return own.dead ? 0 : kept.size; },
       setItem: (n, v) => { if (own.dead) throw Error('This page is gone'); kept.set(n, v); },
     };
     const session = openSession(() => store);

@@ -1,5 +1,5 @@
 import type { ReceiptView } from '@1994/contract';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { PhoneModel } from '../../app/usePhone';
 import { PixelText } from '../../desk/PixelText';
 import { oldWords } from '../../words';
@@ -16,6 +16,8 @@ const TONES: Partial<Record<Key, Tone>> = {
   typing: 'old', saved: 'good', saved_in_browser: 'good', read_back: 'good', refused: 'stop', conflict: 'warn', unsure: 'warn', set_aside: 'warn',
   unknown: 'warn', power_cut: 'warn', waiting_on_phone: 'warn', offline: 'warn', dropped: 'warn', old_app: 'warn',
 };
+/** They stand over a saved entry for a while, and it is saved all the same. */
+const PAUSES = new Set<Key>(['offline', 'database_asleep', 'power_cut', 'machine_starting', 'machine_wait', 'refreshing']);
 /** A code such as strange_screen is for us. Everything else is what the old program really said. */
 const isCode = (reason: string) => /^[a-z0-9_]+$/.test(reason);
 
@@ -26,6 +28,7 @@ const cellFor = (words: string) => (words.length > 22 ? 8 : 12);
 export function Answer({ phone }: { phone: PhoneModel }) {
   const { t } = useWords();
   const { status, job, entry, sample } = phone;
+  const [undoing, setUndoing] = useState(false);
   if (!status || !entry) return null;
   const { key, title, more } = status;
   const reason = job?.reason;
@@ -40,6 +43,7 @@ export function Answer({ phone }: { phone: PhoneModel }) {
     <div className="answer" data-tone={TONES[key] ?? 'plain'} data-key={key}>
       {/* This element stays while its words change, so a screen reader hears each change once. */}
       <div className={key === 'typing' ? 'answer-say bubble' : 'answer-say'} role="status">
+        {sample && <span className="sr-only">{t('example')}. </span>}
         {key === 'waiting' && <Slips ahead={(status.position ?? 1) - 1} />}
         {/* While an entry is on its way there is a signal. Only a phone without one, or a line that is down, shows the mark. */}
         {(key === 'offline' || (key === 'waiting_on_phone' && more)) && <NoSignal size={28} />}
@@ -48,11 +52,12 @@ export function Answer({ phone }: { phone: PhoneModel }) {
         {key === 'typing'
           ? <><PixelText text={title} colour="#ffffff" cell={cellFor(title)} /><span className="bubble-dots" aria-hidden="true"><i /><i /><i /></span></>
           : <div><p className="answer-title">{title}</p>{more && <p className="answer-line">{more}</p>}</div>}
+        {/* The reason belongs to the refusal, so both are heard together. */}
+        {said && <div className="old-words" {...oldWords(phone.form.oldLanguage)}><PixelText text={said} colour="#ffffff" cell={cellFor(said)} /></div>}
       </div>
       {key === 'typing' && !sample && more && <p className="answer-line">{more}</p>}
       {key === 'checking' && <i className="reading" aria-hidden="true" />}
-      {said && <div className="old-words" {...oldWords(phone.form.oldLanguage)}><PixelText text={said} colour="#ffffff" cell={cellFor(said)} /></div>}
-      {(key === 'saved' || key === 'saved_in_browser') && job?.receipt && <Proof receipt={job.receipt as ReceiptView} fields={phone.form.fields} />}
+      {(key === 'saved' || key === 'saved_in_browser') && job?.receipt && <Proof receipt={job.receipt as ReceiptView} fields={phone.form.fields} sent={entry.send} />}
       {entry.noted && (key === 'unsure' || key === 'set_aside') && <p className="answer-line">{t('noted')}</p>}
 
       {(key === 'saved' || key === 'undone' || key === 'read_back' || key === 'saved_in_browser' || (sample && key !== 'typing')) && next}
@@ -75,7 +80,8 @@ export function Answer({ phone }: { phone: PhoneModel }) {
       {!sample && !['typing', 'saved', 'undone', 'refused', 'dropped', 'set_aside', 'conflict', 'unsure', 'read_back', 'saved_in_browser', 'old_app'].includes(key) && button(t('buttonAnother'), phone.another)}
       {phone.throwAway && <ThrowAway key={entry.id} onYes={phone.throwAway} />}
       {key === 'old_app' && button(t('buttonReload'), () => location.reload(), true)}
-      {key === 'saved' && !sample && (entry.kind === 'add' || entry.kind === 'edit') && <Undo phone={phone} jobId={entry.id} />}
+      {/* Only an entry that was added can be taken back. While it waits, the machine can start or the line can break, and that does not end it. */}
+      {(key === 'saved' || (undoing && PAUSES.has(key))) && !sample && entry.kind === 'add' && <Undo key={entry.id} phone={phone} jobId={entry.id} onOpen={setUndoing} />}
     </div>
   );
 }

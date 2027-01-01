@@ -231,6 +231,8 @@ export default {
     noChange: "Ще нічого не змінено.",
     buttonUndo: "Скасувати",
     undoAsk: "Скасувати цей запис?",
+    undoSlow: "Ще не готово. Нічого не змінено.",
+    undoCannot: "Цей запис не можна скасувати.",
     buttonKeep: "Залишити",
     buttonThrowAway: "Видалити",
     restoreAsk: "Відновити цю копію?",
@@ -297,6 +299,7 @@ export default {
     twiceHint: "Тоді їх може бути два.",
     buttonTwice: "Зберегти ще раз",
     sentNoAnswer: "Надіслано, відповіді ще немає",
+    checkArrived: "Перевіряємо, чи дійшло",
     queue: {
       one: "Попереду {count} запис",
       few: "Попереду {count} записи",

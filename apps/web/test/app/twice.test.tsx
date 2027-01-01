@@ -3,6 +3,7 @@ import { screen as page } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, it, vi } from 'vitest';
 import { receiptFor } from '../../src/draft-assets/recorded';
+import { parts } from '../../src/app/parts';
 import type { Mine } from '../../src/session';
 import { ID, maria, mine, openPage } from './open-page';
 import { phone, waitingJob } from './real-line';
@@ -214,4 +215,19 @@ it('a page that begins in the shop before leaves the line of the shop that anoth
   await here.save(mine(undefined, { shopId: B }));
   await vi.waitFor(() => expect(here.session.mine()[0]).toMatchObject({ id: ID, taken: true }));
   for (const tab of [old, here, late]) tab.line.close();
+});
+
+it('while nobody can say whether old words are in already, they stay in the form and nothing goes', async () => {
+  const { line } = await openPage({ now: { shopId: A }, entries: [mine(maria, { shopId: A, refused: true })] });
+  await openOld();
+  await user.click(button('Change it'));
+  const { twice } = parts;
+  parts.twice = undefined;
+  await user.click(button('Save'));
+  expect(page.getByText('That did not work. Please try again.')).toBeSeen();
+  expect(line.send).not.toHaveBeenCalled();
+  expect(page.getByRole<HTMLInputElement>('textbox', { name: 'Name' }).value).toBe('Sample, Maria');
+  parts.twice = twice;
+  await user.click(button('Save'));
+  expect(sent(line)).toHaveLength(1);
 });

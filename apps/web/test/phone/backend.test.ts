@@ -10,7 +10,7 @@ const job = snapshot.jobs.find(j => j.id === add.id)!;
 const row = RecordRow.parse(recorded('shapes/record-row'));
 const cut = CutAnswer.parse(recorded('requests/cut-answer'));
 function setup() {
-  const rpc = vi.fn(async (_name: string, _args: object): Promise<{ data: unknown; error: null | { code: string } }> =>
+  const rpc = vi.fn(async (_name: string, _args: object): Promise<{ data: unknown; error: null | { code: string; details?: string }; status?: number }> =>
     ({ data: job, error: null }));
   const request = vi.fn(async (_url: string, _init: RequestInit) => Response.json(recorded('requests/wake-answer')));
   const api = backend({ gate: '/gate', session, rpc, request });
@@ -63,6 +63,12 @@ it('maps each new request to its named function with the same id', async () => {
   expect(await api.previewUndo(preview.targetJobId, preview.expectedHead)).toEqual(preview);
   rpc.mockResolvedValueOnce({ data: preview, error: null });
   await expect(api.previewUndo(crypto.randomUUID(), preview.expectedHead)).rejects.toThrow();
+  // The machine is not ready with it. That is an answer, and one question stays one question.
+  rpc.mockClear().mockResolvedValueOnce({ data: null, error: null });
+  expect(await api.previewUndo(preview.targetJobId, preview.expectedHead)).toBeNull();
+  expect(rpc).toHaveBeenCalledTimes(1);
+  rpc.mockResolvedValueOnce({ data: null, error: { code: 'PT409', details: 'book_moved' }, status: 409 });
+  await expect(api.previewUndo(preview.targetJobId, preview.expectedHead)).rejects.toMatchObject({ code: 'PT409', status: 409, details: 'book_moved' });
   const ask = { request_id: job.id, guest_credential: session.guestCredential };
   for (const kind of ['undo', 'restore', 'desk', 'edit'] as const) {
     rpc.mockResolvedValueOnce({ data: { ...job, kind }, error: null });

@@ -227,6 +227,8 @@ export default {
     noChange: "Henüz değişiklik yok.",
     buttonUndo: "Geri al",
     undoAsk: "Bu kayıt geri alınsın mı?",
+    undoSlow: "Henüz hazır değil. Hiçbir şey değişmedi.",
+    undoCannot: "Bu kayıt geri alınamaz.",
     buttonKeep: "Kalsın",
     buttonThrowAway: "Sil",
     restoreAsk: "Bu kopya geri yüklensin mi?",
@@ -291,6 +293,7 @@ export default {
     twiceHint: "O zaman iki tane olabilir.",
     buttonTwice: "Tekrar kaydet",
     sentNoAnswer: "Gönderildi, henüz yanıt yok",
+    checkArrived: "Ulaşıp ulaşmadığına bakılıyor",
     queue: {
       one: "Önünüzde {count} kayıt var",
       other: "Önünüzde {count} kayıt var",
