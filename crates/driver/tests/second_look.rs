@@ -572,7 +572,7 @@ fn values_beside_an_open_question_are_no_proof() {
         (on(23, "Cliente nao cadastrado. Inclui? S/N"), "asks something"),
         // Below the line that always stands there.
         (on(24, "Cliente nao cadastrado. Inclui? S/N"), "asks something"),
-        (on(23, "Codigo novo! Deseja cadastrar <S>im <N>ao S"), "does not find the new record"),
+        (on(23, "  Codigo novo! Deseja cadastrar (S/N)?"), "does not find the new record"),
         (recorded(15217), ""),
     ];
     for (page, why) in cases {

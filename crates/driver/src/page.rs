@@ -380,7 +380,9 @@ impl<'a> Page<'a> {
 
     /// A new question, on whichever line it stands.
     pub fn asks(&self) -> Option<String> {
-        self.all_news().find(|q| q.contains('?'))
+        // Without the form from before nobody knows which words are new, so a question anywhere beside the boxes counts.
+        let rows = if self.form().is_some() { 0 } else { self.lines.len() };
+        self.all_news().chain((0..rows).map(|r| self.quote(r as u8))).find(|q| q.contains('?'))
     }
 
     fn all_news(&self) -> impl Iterator<Item = String> + '_ {
