@@ -2,7 +2,7 @@
 import { cpSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 
 export const repo = join(import.meta.dirname, '../../..');
 export const temp = mkdtempSync(join(tmpdir(), 'setup-'));
@@ -19,7 +19,14 @@ export const worst = () => {
   cpSync(join(repo, 'programs/fluxo/book'), to, { recursive: true });
   writeFileSync(join(to, 'GO.BAT'), 'SET KEY=HASP\r\nCOPY BILL.TXT LPT1\r\n');
   writeFileSync(join(to, 'HASPDOS.SYS'), 'x');
-  writeFileSync(join(to, 'CRT.EXE'), Buffer.from('MZ' + '\0'.repeat(40) + '\xf7\xd0\xf7\xd2\xb9\x37\x00\xf7\xf1', 'latin1'));
+  // A true head of 32 bytes, then the code that makes the error.
+  const crt = Buffer.alloc(512);
+  crt.write('MZ');
+  crt.writeUInt16LE(1, 4);
+  crt.writeUInt16LE(2, 8);
+  crt.write('\xf7\xd0\xf7\xd2\xb9\x37\x00\xf7\xf1', 64, 'latin1');
+  writeFileSync(join(to, 'CRT.EXE'), crt);
+  for (const name of ['BROKEN1.EXE', 'BROKEN2.EXE', 'BROKEN3.EXE', 'BROKEN4.EXE']) writeFileSync(join(to, name), 'MZ');
   return to;
 };
 export const folder = (page: Page) => page.locator('input[type=file][webkitdirectory]');
@@ -31,11 +38,16 @@ export async function answer(page: Page, change: Partial<typeof GOOD> = {}, lett
   for (const [point, value] of Object.entries({ ...GOOD, ...change })) await page.locator(`[data-point="${point}"] input[value="${value}"]`).check();
   await page.locator('.questions select').selectOption(letters);
 }
-/** Everything on the sheet at once. */
+/** A saved screen that says every trouble a screen can say. */
+const TROUBLES = 'HASP not found\r\nNot enough memory\r\nRuntime error 200 at 0D3A:0091.\r\n';
+/** Everything on the sheet at once: each answer that is not a plain yes, and the findings of a folder beside those of a screen. */
 export async function fillAll(page: Page) {
   await answer(page, { screen: 'unsure', key: 'unsure', pcs: 'unsure', own: 'unsure', job: 'change', years: 'yes' }, 'he');
   await folder(page).setInputFiles(worst());
   for (const point of ['error200', 'serial', 'print', 'key'] as const) await row(page, point).last().waitFor();
+  await file(page).setInputFiles({ name: 'ERROR.TXT', mimeType: 'text/plain', buffer: Buffer.from(TROUBLES) });
+  for (const point of ['error200', 'memory', 'system']) await expect(row(page, point), point).toHaveCount(2);
+  await expect(row(page, 'key')).toHaveCount(3);
   await page.locator('.owner input').fill('Sample Software and Sons, Limited');
   await page.locator('.owner select').nth(0).selectOption('BA');
   await page.locator('.owner select').nth(2).selectOption('C');

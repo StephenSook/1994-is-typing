@@ -2,7 +2,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { answer, file, fillAll, folder, repo, row, shop, temp, verdict } from './setup-shop';
 
 const noFaults = async (page: Page) => { expect((await new AxeBuilder({ page }).analyze()).violations.map((v) => `${v.id}: ${v.nodes.map((n) => `${n.target} ${n.failureSummary}`).join()}`)).toEqual([]); };
@@ -10,11 +10,22 @@ const sideways = (page: Page) => page.evaluate(() => document.documentElement.sc
 /** Who sticks out, for the message of a failed test. */
 const outside = (page: Page) => page.evaluate(() => [...document.querySelectorAll('main *, .top *')].filter((e) => { const b = e.getBoundingClientRect(); return b.right > innerWidth + 1 || b.left < -1; }).slice(0, 6).map((e) => `${e.tagName}.${e.className} ${e.textContent?.slice(0, 30)}`).join(' | '));
 
-/** Everything that leaves the page from now on. Safari reads a chosen file through an address in its own memory, blob:, which no other computer has. */
+/** Everything that leaves the page from now on, with its whole address. Safari reads a chosen file through an address in its own memory, blob:, which no other computer has. */
 const outgoing = (page: Page) => {
-  const asked: { path: string; method: string; body: string | null }[] = [];
-  page.on('request', (r) => { if (!r.url().startsWith('blob:')) asked.push({ path: new URL(r.url()).pathname, method: r.method(), body: r.postData() }); });
+  const asked: { url: string; method: string; body: string | null }[] = [];
+  page.on('request', (r) => { if (!r.url().startsWith('blob:')) asked.push({ url: r.url(), method: r.method(), body: r.postData() }); });
   return asked;
+};
+/** Our worker and both parts of our reader, each by its plain address on our own site. Nothing else, and the same for every folder. */
+const onlyOurReader = (page: Page, asked: ReturnType<typeof outgoing>) => {
+  const home = new URL(page.url()).origin;
+  const names = asked.map(({ url, method, body }) => {
+    expect([method, body]).toEqual(['GET', null]);
+    const name = /^\/assets\/(doctor\.worker|watch_bg|web_bg)[\w.-]*$/.exec(url.startsWith(home + '/') ? url.slice(home.length) : '')?.[1];
+    expect(name, url).toBeTruthy();
+    return name;
+  });
+  expect([...new Set(names)].sort()).toEqual(['doctor.worker', 'watch_bg', 'web_bg']);
 };
 
 test('a real program folder is read on this computer, and nothing of it is sent', async ({ page }) => {
@@ -23,8 +34,9 @@ test('a real program folder is read on this computer, and nothing of it is sent'
   await page.goto('/setup/');
   await expect(verdict(page)).toHaveText('Questions left: 7');
   await answer(page);
-  // Without the folder it never says a plain yes.
-  await expect(verdict(page)).toHaveText('Should work, with limits');
+  // Without the folder it says no kind of yes, and names what is missing.
+  await expect(verdict(page)).toHaveText('We cannot say yet');
+  await expect(page.locator('.person')).toHaveText(/^Still missing: \u2068Your program's folder\u2069$/);
   await expect(row(page, 'files')).toHaveAttribute('data-mark', 'notTried');
   const asked = outgoing(page);
   await folder(page).setInputFiles(shop('sccv'));
@@ -33,22 +45,21 @@ test('a real program folder is read on this computer, and nothing of it is sent'
   await expect(row(page, 'system')).toContainText('SCCV.EXE');
   await expect(page.locator('.not-seen')).toContainText('Runtime error 200');
   await expect(page.locator('.person')).toContainText('Nobody has run your program here yet.');
-  // The worker and our own reader were fetched, and that was all.
-  expect(asked.length).toBeGreaterThan(0);
-  for (const { path, method, body } of asked) { expect(path).toMatch(/^\/assets\/(doctor\.worker|watch_bg)/); expect([method, body]).toEqual(['GET', null]); }
+  onlyOurReader(page, asked);
   await noFaults(page);
   expect(errors).toEqual([]);
-  await page.getByRole('button', { name: 'Take out' }).click();
-  await expect(verdict(page)).toHaveText('Should work, with limits');
+  await page.getByRole('button', { name: 'Take out the folder' }).click();
+  await expect(verdict(page)).toHaveText('We cannot say yet');
 });
 
-test('the cash register gets its limits, each with a reason', async ({ page }) => {
+test('the cash register gets no yes, for nobody has read its own kind of files', async ({ page }) => {
   await page.goto('/setup/');
   await answer(page, {}, 'en');
   await folder(page).setInputFiles(shop('dhpos'));
   await expect(row(page, 'serial')).toContainText('COM1');
   await expect(row(page, 'files')).toContainText('No dBase table.');
-  await expect(verdict(page)).toHaveText('Should work, with limits');
+  await expect(verdict(page)).toHaveText('We cannot say yet');
+  await expect(page.locator('.person')).toHaveText(/^Still missing: \u2068Files\u2069$/);
 });
 
 test('rented_program_upload_stops', async ({ page }) => {
@@ -104,13 +115,46 @@ test('all of it works with the keyboard alone', async ({ page, browserName }) =>
   await expect(page.getByRole('button', { name: 'Choose folder' })).toBeFocused();
   await page.keyboard.press('Enter');
   await (await chooser).setFiles(shop('sccv'));
-  await expect(page.getByRole('button', { name: 'Take out' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Take out the folder' })).toBeVisible();
   await page.keyboard.press(tab); // take out
   await page.keyboard.press(tab); // choose text file
   for (let i = 0; i < 6; i++) { await page.keyboard.press(tab); await page.keyboard.press('Space'); }
   await expect(verdict(page)).toHaveText('Questions left: 1');
   await page.keyboard.press(tab);
   await expect(page.locator('.questions select')).toBeFocused();
+  await page.keyboard.type('Port');
+  await expect(page.locator('.questions select')).toHaveValue('pt');
+  await expect(verdict(page)).toHaveText('Should work');
+
+  // On to a control, never with the mouse. The links of the sheet stand between.
+  const reach = async (target: Locator) => {
+    for (let i = 0; i < 40; i++) { await page.keyboard.press(tab); if (await target.evaluate((e) => e === document.activeElement)) return; }
+    throw new Error(`the keyboard does not reach ${target}`);
+  };
+  await page.evaluate(() => { Object.assign(window, { printed: 0, print: () => { (window as unknown as { printed: number }).printed++; } }); });
+  await reach(page.getByRole('button', { name: 'Print this sheet' }));
+  await page.keyboard.press('Enter');
+  expect(await page.evaluate(() => (window as unknown as { printed: number }).printed)).toBe(1);
+  await reach(page.getByLabel('Maker of the program'));
+  await page.keyboard.type('Sample Software');
+  await reach(page.getByLabel('Country of the shop'));
+  await page.keyboard.type('Braz');
+  await expect(page.getByLabel('Country of the shop')).toHaveValue('BR');
+  await reach(page.getByLabel('Drive letter it lived on'));
+  await page.keyboard.type('C');
+  await expect(page.locator('.step')).toContainText('Everything is here.');
+
+  await file(page).setInputFiles({ name: 'MENU.TXT', mimeType: 'text/plain', buffer: Buffer.from('F1 Help\r\n') });
+  await expect(row(page, 'keys')).toContainText('F1 Help');
+  for (const name of ['Take out the folder', 'Take out the screen', 'Start again']) {
+    // From the top of the page, as a person who starts over does.
+    await page.evaluate(() => { const top = document.querySelector('h1')!; top.focus(); });
+    await reach(page.getByRole('button', { name }));
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('button', { name })).toHaveCount(0);
+  }
+  await expect(verdict(page)).toHaveText('Questions left: 7');
+  await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
 });
 
 for (const lang of ['en', 'ar'] as const) for (const scheme of ['light', 'dark'] as const) {
@@ -138,9 +182,8 @@ test('a damaged table is named, with what our reader has against it', async ({ p
   await folder(page).setInputFiles(shop('fluxo'));
   await expect(row(page, 'files')).toContainText('We can read 6 of 7 dBase tables. Our reader finds damage in: \u2068IMPRESS.DBF\u2069.');
   await expect(verdict(page)).toHaveText('Should work, with limits');
-  // The checker is fetched to say why. The files still go nowhere.
-  expect(asked.map((a) => a.path).filter((a) => /web_bg/.test(a))).toHaveLength(1);
-  for (const { path, method, body } of asked) { expect(path).toMatch(/^\/assets\/(doctor\.worker|watch_bg|web_bg)/); expect([method, body]).toEqual(['GET', null]); }
+  // The same is fetched as for a whole folder, so it tells nobody that a table is damaged.
+  onlyOurReader(page, asked);
 });
 
 test('a licence that only the owner has read is their word, not our check', async ({ page }) => {
@@ -148,6 +191,30 @@ test('a licence that only the owner has read is their word, not our check', asyn
   await answer(page);
   await expect(row(page, 'own')).toContainText('your word');
   await expect(row(page, 'own')).toHaveAttribute('data-mark', 'yourWord');
+});
+
+test('a page that cannot start its worker says so, and does not wait for ever', async ({ page }) => {
+  await page.addInitScript(() => { Object.assign(window, { Worker: function Worker() { throw new Error('not allowed'); } }); });
+  await page.goto('/setup/');
+  await folder(page).setInputFiles(shop('sccv'));
+  await expect(page.locator('.said').first()).toHaveText(/^Our reader did not start\. Load this page again/);
+});
+
+test('a reader that does not arrive is said too', async ({ page }) => {
+  await page.route(/web_bg/, (r) => r.abort());
+  await page.goto('/setup/');
+  await folder(page).setInputFiles(shop('sccv'));
+  await expect(page.locator('.said').first()).toHaveText(/^Our reader did not start\./);
+});
+
+test('the page comes in English when the words of another language do not arrive', async ({ browser }) => {
+  const context = await browser.newContext({ locale: 'de', ignoreHTTPSErrors: true });
+  const page = await context.newPage();
+  await page.route(/\/assets\/de[-.]/, (r) => r.abort());
+  await page.goto('/setup/');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Will it work for my shop?');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  await context.close();
 });
 
 test('a screen can be dropped as a file', async ({ page }) => {
