@@ -16,7 +16,8 @@ interface At { url: string; publicKey: string; gatekeeper: string; checker: stri
 
 /** The real tables behind a stand-in for the Data API, or behind Amplify's own one on this computer (functions/stack.sh). */
 export async function database() {
-  if (process.env.STACK) {
+  // An empty one is a mistake, and must not quietly test the stand-in.
+  if (process.env.STACK !== undefined) {
     // It takes every signature, so these open nothing.
     Object.assign(process.env, { AWS_ACCESS_KEY_ID: 'local', AWS_SECRET_ACCESS_KEY: 'local', AWS_REGION: 'us-east-1' });
     return { ...(JSON.parse(process.env.STACK) as At), stop: async () => undefined as unknown };

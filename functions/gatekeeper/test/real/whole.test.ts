@@ -51,6 +51,6 @@ test('a machine with the wrong secret gets no address, no check and no job', asy
 test('a visitor cannot call what is for our Lambdas', async () => {
   const c = cloud(db, rust);
   for (const [name, args] of [['open_work', { caller_key: db.gatekeeper }], ['present_machine', { shop_id: '00000000-0000-4000-8000-000000000001', caller_key: db.gatekeeper }]] as const) {
-    await expect(c.visitor(name, args)).rejects.toMatchObject({ status: 403 });
+    await expect(c.visitor(name, args)).rejects.toMatchObject({ status: 401 });
   }
 });

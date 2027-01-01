@@ -68,7 +68,7 @@ commit;
             return self.say(200, out.strip() or "null")
         code = (re.search(r"(?:ERROR|FATAL):\s+(\w{5}):\s+(.*)", out) or [None, "XX000", out[-300:]])
         details = re.search(r"^DETAIL:\s+(.*)", out, re.M)
-        status = int(code[1][2:]) if re.fullmatch(r"PT\d{3}", code[1]) else {"42501": 403, "42883": 404}.get(code[1], 400)
+        status = int(code[1][2:]) if re.fullmatch(r"PT\d{3}", code[1]) else {"42501": 401 if role == "anon" else 403, "42883": 404}.get(code[1], 400)
         self.say(status, json.dumps({"code": code[1], "message": code[2], "details": details and details[1], "hint": None}))
 
 

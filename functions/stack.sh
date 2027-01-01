@@ -32,5 +32,5 @@ with open("seed.sql", "w") as f:
 with open("at.json", "w") as f:
     json.dump({"url": run["endpoint"], "publicKey": run["publishable_key"], "gatekeeper": sys.argv[1], "checker": sys.argv[2], "sha": seed["start"]["sha"], "object": seed["start"]["object"]}, f)
 ' "$gate" "$check"
-aws amplifygen3 local db query --file seed.sql > /dev/null
+aws amplifygen3 local db query --all-results --file seed.sql > /dev/null
 cat at.json
