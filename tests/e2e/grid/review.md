@@ -1,83 +1,95 @@
-# Saved at 390 by 844
+# Phone and desktop follow-up
 
-I compared the original and repaired pictures at 100% and 200%, side by side
-for each language. All use ordinary colors and motion. The original pictures
-are from the first grid, before the translation updates on main. For example,
-the Polish name label gained a line and the French action changed.
+The [generated report](../../../docs/results/grid.json) identifies the page
+build as b733904. See the same paths at 5aceb43 for the earlier six-width grid.
+The follow-up adds landscape, the seated desktop and a simulated keyboard.
+The two totals cover different sets of views.
 
-- en, pt-BR, es, fr, de, it, nl, pl, cs, hu
-- tr, el, ru, uk, bg, sr, he, ar, fa, hi
+## Reproductions
 
-At 100% the green panel still groups the result, receipt and next action.
-At 200% the original screen ended near the tick. In Turkish and Serbian even
-the tick could disappear. The shorter strip now leaves the top of the form
-for the green panel. The first thing I can read after saving is the result.
-The large tick on its own line costs some height but leaves the full width
-for German and Greek. The Arabic, Hebrew and Persian layouts put the tick
-at the right and keep the program menus in the original order.
+The first 13 tests in [layout-review.spec.ts](../tests/layout-review.spec.ts)
+failed against an independent build of 5aceb43. The repairs and the first
+canvas and focus probes are in dbf4117. The shard checks, additional views
+and handling of empty canvases before the first keystroke are in e919598.
+A further test caught Save moving as the field lost focus in e919598.
+It passed on 5aceb43. The correction in b733904 keeps the document layout
+stable on short phones and waits for the seated desktop to finish fading in.
 
-I would still reject the accidental crop through the program title. Keeping
-the whole monitor shows the footer too, but spends the most height on the
-old program. I prefer a closer frame showing the whole title and omitting
-the footer. A third, short frame keeps just the title and menu in view.
-These are studies only. The normal strip is unchanged.
+| Test | Cause | Repair |
+| --- | --- | --- |
+| typing and refused fit | The bitmap width grew with the font even when the form could not grow. | PixelText measures the space remaining in the line and switches to wrapping text. |
+| typing and refused use system ink | Forced colors changed the backing but could not change painted pixels. | Show the same words as text using CanvasText. |
+| Saved strip | A shallow crop showed an arbitrary band. | Hide the picture for a compact Saved answer. Keep steps and active keyboard controls. |
+| Saved order | The flex order differed from document order. | Render the keyed footer before the header when the container is narrow in rem. Put the Example label before its answer. |
+| tall field | Opposite edges competed for too little space. | Align to the top when both edges cannot fit. Test five sizes and a fractional offset. |
+| replacement row | The observer stayed on removed elements. | Observe the current form children again when they change. |
+| viewport shrink | The layout viewport ignored the keyboard. | Watch visual viewport height, offset and scroll. Leave space for the sticky footer. |
+| seated steps | An absolutely positioned card contributed no height to the window. | Put the card in flow in the seated program glass. |
+| normal preview | Focusing a field moved its example by 12px. | Keep the normal baseline and limit the extra clearance to stacked rows. |
+| planted canvas and footer | Text ranges miss bitmaps. Hit testing alone can miss a footer. | Read painted pixels and clipping bounds. Intersect the focused field with the sticky footer even when clicks pass through. |
 
-The English gloss can have as much weight as the local verdict and can take
-a whole line in Dutch, French and Hindi. The change in reading direction
-is particularly conspicuous in Arabic and Persian. The gloss stays by design.
-The fixed top bar looks small beside the enlarged type.
+Five malformed cases in [identity.test.ts](identity.test.ts) were accepted
+as measurements by the earlier report. They are now rejected before output.
+Every measurement records the page's language and commit, actual viewport
+sizes, text scale, media settings, shard, group, state and variant index.
 
-## Reading the two runs
+## Normal text
 
-The [generated grid](../../../docs/results/grid.json) has the new measurements.
-For the original counts read the same file at a4dad87. Counts include repeated
-symptoms across media settings and can overlap. They are not counts of distinct
-bugs. In particular the original Saved count covered only 390px.
+I compared the new 390 by 844 captures with the previous run. In all 20
+languages the area from y=267 through 569, including the form fields, matched
+pixel for pixel. The complete frames differ, including the animated cursor
+and check. The normal program framing stays as it was.
 
-- The first grid used line rectangles. Arabic marks and Latin descenders on
-  the room sign can occupy the same rows without touching. The new probe
-  compares glyph bounds and checks intersecting runs with canvas alpha masks.
-  The room must finish loading before the wide controls can be measured.
-- Screen menus, program names, literal key legends, approved draft glosses
-  and words shared with the local catalogue account for many English matches.
-  The translated portion of a key name is still checked. The token test cannot
-  establish that a translation is idiomatic or catch words outside its vocabulary.
-- Only the requested HTTP status on the simulated door is expected. Other
-  resources, including the icon, still count as errors.
-- The contrast probe reads the backing pixels in a second screenshot with
-  the ink hidden. It targets the flagged controls and labels. The complete
-  grid also runs axe on every case, including visible proof frames.
-- The new screen-reader names initially failed the axe label check.
-  Voice commands need the literal key label as well as a localized name.
-  The focused postcode preview also needed extra clearance in Firefox and
-  WebKit. These checks use actual submissions with enlarged text.
+At normal size these changes remain for specific reasons.
 
-## Triage by file
+- The focused input paints above the adjacent preview for hit testing.
+  The preview stays put. The old-style renderer loads with the other deferred
+  fields to keep the first scripts under 90 KiB. Plain text is available first.
+- Long labels wrap if they would lose letters. Forced colors use system ink
+  at every size. Ordinary text that fits keeps the original dots.
+- The phone keeps its grid row when the picture is absent. On short phones
+  the document scrolls. A keyboard that shrinks the visual viewport gives
+  the active field space by temporarily hiding the picture. Desktop
+  steps take up space even when there is no picture.
+- The scroll helper tracks replacement rows and aligns a field that cannot
+  fit. The footer moves only when the form matches the compact query.
 
-Paths below start at apps/web/src. The numbers are affected cases in the
-original report. The replacement report has zero flags for these categories.
+## Reading the failures
 
-| Original symptom | Cases | Change |
-| --- | ---: | --- |
-| Saved out of view at 390px | 80 | phone/view/phone.css:227 orders the answer first at large type. app/app.css:98 gives back strip height. |
-| Starting after a restricted snapshot | 906 | desk/machine.ts:11 uses the current power and connection. desk/OldComputer.tsx:28 renders completed steps. |
-| Note, tape, card and offer clip candidates | 616, 11126, 554, 48 | phone/view/phone.css:222 wraps narrow notes. desk/room-view.css:41 wraps labels. desk/desk.css:89 lets cards grow. |
-| English keyboard matches | 608 | desk/OldKeys.tsx:49 uses the printed key and localized name. words/en.ts:244 begins the new keys. |
-| Unexpected table child | 48 | proof/Guide.tsx:23 puts the source link above the named table. |
-| Short comparison button | 24 | proof/proof.css:208 gives both dimensions a 44px minimum. |
-| Horizontal scroll on proof | 8 | proof/proof.css:186 wraps sources and the tool grid shrinks. |
-| Horizontal scroll on learner | 60 | learn/learn.css:36,107,149 let headings and counts wrap. |
-| Missing icon | 21168 | apps/web/policy.ts:69 links the local monitor on every built page. |
-| Simulated resource errors | 5808 | Match exact door endpoint and response in the audit. |
-| Axe contrast | 13124 | Use system color pairs for tape labels, silent status and proof skip link. |
+The report counted 53,676 cases once each. Of these, 46,951 passed.
+All 6,725 flagged cases (6,560 seated and 165 landscape) have a target below
+44 by 44. The other categories overlap those cases.
 
-The 320px and 1440px paired screenshot checks covered five tape labels, the
-silent status and the focused proof skip link in ordinary and forced colors.
-In the comparison run the minimum ratios were 9.68 and 7.10 before, 9.68 and
-13.99 after. These were above 4.5, despite the original axe flags. An earlier
-forced-color tape probe returned 1, which did not recur in the paired run.
+- The seated desktop has 18px close buttons and 28px title buttons in
+  look/desktop/office.css. The close button also has an extended pseudo-element.
+  The grid reports the button rectangle. Landscape exposed a room object
+  measuring 39.34375px wide.
+- German, Ukrainian and Bulgarian desktop icon labels intersect. The desktop
+  proof window also reports clipped parts after wake replies. These are
+  separate from the standalone proof page.
+- The English candidates in the seated windows are the prescribed draft
+  Saved gloss in LineWindow and the stand-in receipt device named Phone
+  in FilesWindow. Both remain visible in the raw findings.
+- The Arabic keyboard shard timed out at startup and completed on a rerun
+  with the original limit. All observations in this report come from the
+  final build. There are no omitted or repeated cases.
 
-The Chromium timing tests at tests/e2e/tests/room.spec.ts:180 exceeded 200ms
-on both builds. The two maximum waits were 464.4 and 1166.5ms on the original
-build and 373 and 873.6ms on the repaired build. They are separate from the
-layout grid. Neither the slowdown nor the limit changed.
+The display tests use the built page with a stand-in and replayed states.
+The simulated viewport is not a physical keyboard. Document order and focus
+measurements do not certify the speech output of a particular screen reader.
+
+## Build and suite
+
+With the commit included in both builds, the gzip totals in bytes were
+
+| Build | Live scripts | Offline scripts | Styles |
+| --- | ---: | ---: | ---: |
+| 5aceb43 | 92,155 | 92,143 | 7,366 |
+| b733904 | 91,968 | 91,962 | 7,330 |
+
+The Chromium suite passed 144 of 146 tests including all 14 layout review
+tests. Both software rendering checks at room.spec.ts line 180 exceeded
+the 200 ms limit (387.5 and 311.8 ms). No limit changed.
+
+Chromium, Firefox and WebKit each passed all 60 direct Saved checks
+on b733904 at double text size (20 languages and three phone widths).
