@@ -9,8 +9,10 @@ const PARTS = [{ icon: 'typist', words: 'partTypes' }, { icon: 'reader', words: 
 /** The last saved entry, three times: as it was sent, as the old screen showed it, as the file holds it. */
 export function ProofWindow({ state: { now, form } }: { state: DeskState }) {
   const { t } = useWords();
-  const receipt = lastProof(now);
-  const hidden = !receipt && copiesOf(now).some((r) => r.hidden);
+  const receipt = lastProof(now, form);
+  // What this phone sent is known here. Everything else in the receipt was filled in by the machine, whatever the receipt calls it.
+  const own = receipt && now.mine.find((e) => e.id === receipt.jobId)?.send;
+  const hidden = !receipt && copiesOf(now).some((r) => r.hidden || r.fields.length > 0);
   return (
     <div className="proof">
       {receipt ? (
@@ -19,8 +21,8 @@ export function ProofWindow({ state: { now, form } }: { state: DeskState }) {
           <tbody>
             {receipt.fields.map((f) => (
               <tr key={f.key}>
-                <th scope="row">{form.fields.find((x) => x.key === f.key)?.label ?? f.key}</th>
-                <td data-head={t('sent')}><bdi>{f.asked}</bdi></td><td data-head={t('shown')}><bdi>{f.shown}</bdi></td><td data-head={t('found')}><bdi>{f.found}</bdi></td>
+                <th scope="row">{form.fields.find((x) => x.key === f.key)!.label}</th>
+                <td data-head={t('sent')}><bdi>{!own || Object.hasOwn(own, f.key) ? f.asked : ''}</bdi></td><td data-head={t('shown')}><bdi>{f.shown}</bdi></td><td data-head={t('found')}><bdi>{f.found}</bdi></td>
               </tr>
             ))}
           </tbody>
