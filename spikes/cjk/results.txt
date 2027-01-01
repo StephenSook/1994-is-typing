@@ -1,0 +1,104 @@
+case type, aarch64. The program's own look at the machine: DOS/V. Letters at C400:0000
+yes 1: the line, read from memory: '顧客名\u3000十日町ソース店\u3000ｶﾅ\u3000電話 03'
+yes 2: before the file was opened the line was not there, and the word was not there
+yes 3: the last ten key codes in the keyboard ring: F194 F05C F193 F06F F195 F05C F18B F0EF F193 F058
+yes 4: the word, read back from memory: '一行目能登表具店'
+yes 5: 54 bytes before, 64 after, 64 wanted
+    file   88 ea 8d 73 96 da 94 5c 93 6f 95 5c 8b ef 93 58 0d 0a 8c da 8b 71 96 bc 81 40 8f 5c 93 fa 92 ac 83 5c 81 5b 83 58 93 58 81 40 b6 c5 81 40 93 64 98 62 20 30 33 0d 0a 8e 4f 8d 73 96 da 0d 0a 1a
+PASS type
+exit 0
+
+case type, aarch64. The program's own look at the machine: DOS/V. Letters at C400:0000
+yes 1: the line, read from memory: '顧客名\u3000十日町ソース店\u3000ｶﾅ\u3000電話 03'
+yes 2: before the file was opened the line was not there, and the word was not there
+yes 3: the last ten key codes in the keyboard ring: F194 F05C F193 F06F F195 F05C F18B F0EF F193 F058
+yes 4: the word, read back from memory: '一行目能登表具店'
+yes 5: 54 bytes before, 64 after, 64 wanted
+    file   88 ea 8d 73 96 da 94 5c 93 6f 95 5c 8b ef 93 58 0d 0a 8c da 8b 71 96 bc 81 40 8f 5c 93 fa 92 ac 83 5c 81 5b 83 58 93 58 81 40 b6 c5 81 40 93 64 98 62 20 30 33 0d 0a 8e 4f 8d 73 96 da 0d 0a 1a
+PASS type
+exit 0
+
+case plain, aarch64. The program's own look at the machine: DOS/V. Letters at C400:0000
+yes 1: the line, read from memory: '顧客名\u3000十日町ソース店\u3000ｶﾅ\u3000電話 03'
+yes 2: before the file was opened the line was not there, and the word was not there
+yes 3: the last ten key codes in the keyboard ring: F194 F05C F193 F06F F195 F05C F18B F0EF F193 F058
+yes 4: the word, read back from memory: '一行目能登表具店'
+NO  5: 53 bytes before, 64 after, 63 wanted
+    wanted 88 ea 8d 73 96 da 94 5c 93 6f 95 5c 8b ef 93 58 0d 0a 8c da 8b 71 96 bc 81 40 8f 5c 93 fa 92 ac 83 5c 81 5b 83 58 93 58 81 40 b6 c5 81 40 93 64 98 62 20 30 33 0d 0a 8e 4f 8d 73 96 da 0d 0a
+    file   88 ea 8d 73 96 da 94 5c 93 6f 95 5c 8b ef 93 58 0d 0a 8c da 8b 71 96 bc 81 40 8f 5c 93 fa 92 ac 83 5c 81 5b 83 58 93 58 81 40 b6 c5 81 40 93 64 98 62 20 30 33 0d 0a 8e 4f 8d 73 96 da 0d 0a 1a
+FAIL plain
+exit 1
+
+case quiet, aarch64. The program's own look at the machine: DOS/V. Letters at C400:0000
+yes 1: the line, read from memory: '顧客名\u3000十日町ソース店\u3000ｶﾅ\u3000電話 03'
+yes 2: before the file was opened the line was not there, and the word was not there
+NO  3: the last ten key codes in the keyboard ring: 0000 0000 0000 0000 1C0D 1C0D 48E0 48E0 47E0 4FE0
+NO  4: the word, read back from memory: '一行目'
+NO  5: 54 bytes before, 54 after, 64 wanted
+    wanted 88 ea 8d 73 96 da 94 5c 93 6f 95 5c 8b ef 93 58 0d 0a 8c da 8b 71 96 bc 81 40 8f 5c 93 fa 92 ac 83 5c 81 5b 83 58 93 58 81 40 b6 c5 81 40 93 64 98 62 20 30 33 0d 0a 8e 4f 8d 73 96 da 0d 0a 1a
+    file   88 ea 8d 73 96 da 0d 0a 8c da 8b 71 96 bc 81 40 8f 5c 93 fa 92 ac 83 5c 81 5b 83 58 93 58 81 40 b6 c5 81 40 93 64 98 62 20 30 33 0d 0a 8e 4f 8d 73 96 da 0d 0a 1a
+FAIL quiet
+exit 1
+
+case off, aarch64. The program's own look at the machine: IBM PC. Letters at B800:0000
+NO  1: the line, read from memory: None
+yes 2: before the file was opened the line was not there, and the word was not there
+yes 3: the last ten key codes in the keyboard ring: F194 F05C F193 F06F F195 F05C F18B F0EF F193 F058
+NO  4: the word, read back from memory: None
+yes 5: 54 bytes before, 64 after, 64 wanted
+    file   88 ea 8d 73 96 da 94 5c 93 6f 95 5c 8b ef 93 58 0d 0a 8c da 8b 71 96 bc 81 40 8f 5c 93 fa 92 ac 83 5c 81 5b 83 58 93 58 81 40 b6 c5 81 40 93 64 98 62 20 30 33 0d 0a 8e 4f 8d 73 96 da 0d 0a 1a
+FAIL off
+exit 1
+
+case type, x86_64. The program's own look at the machine: DOS/V. Letters at C400:0000
+yes 1: the line, read from memory: '顧客名\u3000十日町ソース店\u3000ｶﾅ\u3000電話 03'
+yes 2: before the file was opened the line was not there, and the word was not there
+yes 3: the last ten key codes in the keyboard ring: F194 F05C F193 F06F F195 F05C F18B F0EF F193 F058
+yes 4: the word, read back from memory: '一行目能登表具店'
+yes 5: 54 bytes before, 64 after, 64 wanted
+    file   88 ea 8d 73 96 da 94 5c 93 6f 95 5c 8b ef 93 58 0d 0a 8c da 8b 71 96 bc 81 40 8f 5c 93 fa 92 ac 83 5c 81 5b 83 58 93 58 81 40 b6 c5 81 40 93 64 98 62 20 30 33 0d 0a 8e 4f 8d 73 96 da 0d 0a 1a
+PASS type
+exit 0
+
+case type, x86_64. The program's own look at the machine: DOS/V. Letters at C400:0000
+yes 1: the line, read from memory: '顧客名\u3000十日町ソース店\u3000ｶﾅ\u3000電話 03'
+yes 2: before the file was opened the line was not there, and the word was not there
+yes 3: the last ten key codes in the keyboard ring: F194 F05C F193 F06F F195 F05C F18B F0EF F193 F058
+yes 4: the word, read back from memory: '一行目能登表具店'
+yes 5: 54 bytes before, 64 after, 64 wanted
+    file   88 ea 8d 73 96 da 94 5c 93 6f 95 5c 8b ef 93 58 0d 0a 8c da 8b 71 96 bc 81 40 8f 5c 93 fa 92 ac 83 5c 81 5b 83 58 93 58 81 40 b6 c5 81 40 93 64 98 62 20 30 33 0d 0a 8e 4f 8d 73 96 da 0d 0a 1a
+PASS type
+exit 0
+
+case plain, x86_64. The program's own look at the machine: DOS/V. Letters at C400:0000
+yes 1: the line, read from memory: '顧客名\u3000十日町ソース店\u3000ｶﾅ\u3000電話 03'
+yes 2: before the file was opened the line was not there, and the word was not there
+yes 3: the last ten key codes in the keyboard ring: F194 F05C F193 F06F F195 F05C F18B F0EF F193 F058
+yes 4: the word, read back from memory: '一行目能登表具店'
+NO  5: 53 bytes before, 64 after, 63 wanted
+    wanted 88 ea 8d 73 96 da 94 5c 93 6f 95 5c 8b ef 93 58 0d 0a 8c da 8b 71 96 bc 81 40 8f 5c 93 fa 92 ac 83 5c 81 5b 83 58 93 58 81 40 b6 c5 81 40 93 64 98 62 20 30 33 0d 0a 8e 4f 8d 73 96 da 0d 0a
+    file   88 ea 8d 73 96 da 94 5c 93 6f 95 5c 8b ef 93 58 0d 0a 8c da 8b 71 96 bc 81 40 8f 5c 93 fa 92 ac 83 5c 81 5b 83 58 93 58 81 40 b6 c5 81 40 93 64 98 62 20 30 33 0d 0a 8e 4f 8d 73 96 da 0d 0a 1a
+FAIL plain
+exit 1
+
+case quiet, x86_64. The program's own look at the machine: DOS/V. Letters at C400:0000
+yes 1: the line, read from memory: '顧客名\u3000十日町ソース店\u3000ｶﾅ\u3000電話 03'
+yes 2: before the file was opened the line was not there, and the word was not there
+NO  3: the last ten key codes in the keyboard ring: 0000 0000 0000 0000 1C0D 1C0D 48E0 48E0 47E0 4FE0
+NO  4: the word, read back from memory: '一行目'
+NO  5: 54 bytes before, 54 after, 64 wanted
+    wanted 88 ea 8d 73 96 da 94 5c 93 6f 95 5c 8b ef 93 58 0d 0a 8c da 8b 71 96 bc 81 40 8f 5c 93 fa 92 ac 83 5c 81 5b 83 58 93 58 81 40 b6 c5 81 40 93 64 98 62 20 30 33 0d 0a 8e 4f 8d 73 96 da 0d 0a 1a
+    file   88 ea 8d 73 96 da 0d 0a 8c da 8b 71 96 bc 81 40 8f 5c 93 fa 92 ac 83 5c 81 5b 83 58 93 58 81 40 b6 c5 81 40 93 64 98 62 20 30 33 0d 0a 8e 4f 8d 73 96 da 0d 0a 1a
+FAIL quiet
+exit 1
+
+case off, x86_64. The program's own look at the machine: IBM PC. Letters at B800:0000
+NO  1: the line, read from memory: None
+yes 2: before the file was opened the line was not there, and the word was not there
+yes 3: the last ten key codes in the keyboard ring: F194 F05C F193 F06F F195 F05C F18B F0EF F193 F058
+NO  4: the word, read back from memory: None
+yes 5: 54 bytes before, 64 after, 64 wanted
+    file   88 ea 8d 73 96 da 94 5c 93 6f 95 5c 8b ef 93 58 0d 0a 8c da 8b 71 96 bc 81 40 8f 5c 93 fa 92 ac 83 5c 81 5b 83 58 93 58 81 40 b6 c5 81 40 93 64 98 62 20 30 33 0d 0a 8e 4f 8d 73 96 da 0d 0a 1a
+FAIL off
+exit 1
+

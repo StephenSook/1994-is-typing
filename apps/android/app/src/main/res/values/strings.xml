@@ -31,7 +31,7 @@
     <string name="buttonUndo">Undo</string>
     <string name="buttonUse">Use %1$s</string>
     <string name="cameraOff">This app may not use the camera.</string>
-    <string name="capitals">%1$s only has capitals.</string>
+    <string name="capitals">%1$s turns plain letters into capitals.</string>
     <string name="century">Check the full year.</string>
     <string name="checkFile">File matches (%1$s/%2$s)</string>
     <string name="checkRows">Row count matches</string>
