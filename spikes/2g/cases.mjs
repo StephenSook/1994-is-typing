@@ -34,7 +34,8 @@ function typed(sample, kind, name) {
   const fields = [{...recorded('shapes/field'), key:'name', box:map.boxes[0], hiddenFor:[]}];
   job.values = {name};
   if (add) {
-    next[file][4]++;
+    // A program writes the day of its computer beside the number of rows.
+    next[file].splice(1, 4, 126, 12, 31, next[file][4] + 1);
     next[file].splice(-1, 0, ...letters('  24' + name.padEnd(16)));
   } else {
     job.editsRow = {key, rowVersion:2, seenHash:hash({name:'sample'})};
@@ -43,7 +44,8 @@ function typed(sample, kind, name) {
   Object.assign(draft, {file, kind, jobId:job.id, parentRev:7, otherFilesChanged:[], changedRowKey:key,
     fileRowKey:key, screenRowKey:key, rowsBefore:3, rowsAfter:add ? 4 : 3, asked:{name},
     screenReadback:{name}, found:{name}, askedBytes:{name:hex(name)}, foundBytes:{name:hex(name)}});
-  return {job, map, fields, draft, parent, next, parentSha:hash(parent), parentRev:7, rowVersion:2};
+  return {job, map, fields, draft, parent, next, parentSha:hash(parent), parentRev:7, rowVersion:2,
+    machineDays:{start:'20261231', end:'20261231'}};
 }
 
 function bulk(sample, kind) {
@@ -74,6 +76,7 @@ function undo(sample) {
   const {id, deviceId, shopId, place, placeVersion} = c.job;
   c.target = c.next;
   c.next = c.parent;
+  c.next[file].splice(1, 3, 126, 12, 31);
   c.parent = structuredClone(c.target);
   c.parentSha = hash(c.parent);
   c.parentRev = c.targetRev = 8;
