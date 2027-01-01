@@ -11,6 +11,7 @@ import { permanentReason } from '../phone/delivery';
 import { outboxOf, UNKNOWN, type Addresses, type Mine, type Session } from '../session';
 import { dropDatabase } from './forget';
 import { jobOf, settled, type Line, type NowStore } from './now';
+import { previews, waitForPreview } from './preview';
 import { goesByItself, type OpenShop } from './whichShop';
 import { withPage } from './withPage';
 
@@ -49,6 +50,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
   let closed = false;
   /** Counts the shops that begin and end here. What was still busy with one before finds out that it is over. */
   let turn = 0;
+  const waits = previews();
   let cancelLook: (() => void) | undefined;
   let failures = 0;
   let cancel: (() => void) | undefined;
@@ -119,6 +121,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
   /** The shop of this visitor is gone. What waited for it was never typed in. */
   function ended() {
     turn++;
+    waits.stop(Error('That shop has ended'));
     socket?.close();
     if (shop) session.forgetShop(shop.shopId);
     now.set({ link: 'ended', shop: false, askedAt: undefined });
@@ -156,7 +159,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
       session.leaveOldShops(shop.shopId);
       api.enter(shop);
       // Nothing that was said about the shop before may stand beside this one.
-      if (now.get().shopId !== shop.shopId) now.set({ page: null, answers: new Map(), failed: new Map() });
+      if (now.get().shopId !== shop.shopId) { waits.stop(Error('That shop has ended')); now.set({ page: null, answers: new Map(), failed: new Map() }); }
       now.set({ shop: true, shopId: shop.shopId, mine: session.list(shop.shopId) });
       await openEntries(shop, over);
       if (over()) return;
@@ -268,12 +271,15 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     count();
   }
 
+  /** The database says that this shop is over. That says nothing against what was proven before. */
+  function overBy(error: unknown, shopId: string | undefined) {
+    if (status(error) === 410 && shop && shop.shopId === shopId && now.get().link !== 'ended') ended();
+  }
   /** A job that went out without the form and got no answer. Null: the shop does not have it. */
   async function known(entry: Pick<Mine, 'id' | 'shopId'>): Promise<JobInSnapshot | null> {
     try { return await fresh(entry.id, () => api.readJob(entry.id, entry.shopId)); } catch (error) {
       if (error instanceof NoSuchJob) return null;
-      // Its shop is over. That says nothing against what was proven before.
-      if (status(error) === 410 && shop && shop.shopId === entry.shopId && now.get().link !== 'ended') ended();
+      overBy(error, entry.shopId);
       throw error;
     }
   }
@@ -382,9 +388,18 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
       inThisShop(at);
       return rows;
     },
-    async previewUndo(jobId) {
-      inThisShop(entryOf(jobId)?.shopId);
-      return api.previewUndo(jobId, head());
+    async previewUndo(jobId, signal) {
+      const here = entryOf(jobId)?.shopId;
+      inThisShop(here);
+      const ask = async () => {
+        const at = head();
+        try {
+          const preview = await api.previewUndo(jobId, at);
+          // The book went on meanwhile, so this one is of a book that is over.
+          return at === head() ? preview : null;
+        } catch (error) { overBy(error, here); throw error; }
+      };
+      return waits.of(jobId, (end) => waitForPreview({ ask, ring: () => api.wake(), clock, signal: end }), signal);
     },
     async undo(preview) {
       inThisShop(entryOf(preview.targetJobId)?.shopId);
@@ -419,6 +434,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     },
     close() {
       closed = true;
+      waits.stop(Error('This page is gone'));
       cancel?.();
       cancelLook?.();
       window.removeEventListener('storage', elsewhere);

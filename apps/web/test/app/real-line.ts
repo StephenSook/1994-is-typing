@@ -13,7 +13,7 @@ type Job = { id: string; kind: JobKind; shopId: string };
 export const waitingJob = (job: Pick<Job, 'id' | 'kind'>): JobInSnapshot => ({ id: job.id, kind: job.kind, state: 'waiting', stateVersion: 1, queuePosition: 0 });
 
 /** One browser with the real line. Every guest shop that it asks for is a new one, and the test can end a shop. `computer`: the door gives one, so the test can speak as the machine. */
-export function phone({ computer = false } = {}) {
+export function phone({ computer = false, clock }: { computer?: boolean; clock?: Pick<Timers, 'now' | 'later'> } = {}) {
   const all = new Map<string, string>();
   /** What this browser refuses to write. */
   const full = { of: (_name: string) => false };
@@ -29,7 +29,7 @@ export function phone({ computer = false } = {}) {
   /** Any other call of the database, by its name. */
   const others: Record<string, (args: Record<string, unknown>) => Promise<unknown>> = {};
   /** The next time the door is asked, this is its answer. */
-  const gate: { door?: () => Promise<Response> } = {};
+  const gate: { door?: () => Promise<Response>; wake?: () => Promise<Response> } = {};
   const failure = (error: unknown) => ({ data: null, error: { code: '', ...(error as object) }, status: (error as { status?: number }).status });
   const rpc = async (name: string, args: Record<string, unknown>) => {
     if (name === 'open_guest_shop') {
@@ -42,8 +42,11 @@ export function phone({ computer = false } = {}) {
       return { data, error: null };
     } catch (error) { return failure(error); }
   };
+  /** Every ring at the gate, with the job that it was for. */
+  const rings: (string | undefined)[] = [];
   const request = async (url: string, init: RequestInit) => {
-    const { shopId } = JSON.parse(String(init.body)) as { shopId: string };
+    const { shopId, jobId } = JSON.parse(String(init.body)) as { shopId: string; jobId?: string };
+    if (url.endsWith('/wake')) { rings.push(jobId); if (gate.wake) return gate.wake(); }
     if (gate.door && url.endsWith('/door')) return gate.door();
     if (over.has(shopId)) return new Response(null, { status: 410 });
     if (!url.endsWith('/door')) return Response.json({ state: 'starting' }, { status: 202 });
@@ -65,7 +68,7 @@ export function phone({ computer = false } = {}) {
     const waits: { ms: number; run: () => Promise<void> }[] = [];
     const line = openLine({
       addresses: { url: '', key: '', gate: 'https://gate.example' }, session, now, form: { id: 'customer', version: 1, fields: [] } as never,
-      rpc, request, Socket, clock: { now: Date.now, later(ms, run) { const one = { ms, run }; waits.push(one); return () => { if (waits.includes(one)) waits.splice(waits.indexOf(one), 1); }; } },
+      rpc, request, Socket, clock: clock ?? { now: Date.now, later(ms, run) { const one = { ms, run }; waits.push(one); return () => { if (waits.includes(one)) waits.splice(waits.indexOf(one), 1); }; } },
     });
     const is = (link: string) => vi.waitFor(() => expect(now.get().link).toBe(link));
     /** What the page does with a tap on Save. */
@@ -85,8 +88,34 @@ export function phone({ computer = false } = {}) {
     return { look, session, now, line, is, save, end, hear, newSocket };
   }
   const sentTo = () => calls.filter(([name]) => name === 'add_job').map(([, { job }]) => { const { id, shopId, kind } = job as Job; return { id, shopId, kind }; });
-  return { gate, open, opened, calls, sentTo, database, others, full, over, all };
+  return { gate, rings, open, opened, calls, sentTo, database, others, full, over, all };
 }
+
+/** A clock that only goes when the test says so. */
+export function timers() {
+  let time = Date.parse('2027-01-04T09:00:00Z');
+  const all = new Set<{ at: number; run: () => Promise<void> }>();
+  const settle = async () => { for (let i = 0; i < 8; i++) await new Promise<void>((done) => { setImmediate(done); }); };
+  return {
+    now: () => time,
+    later(ms: number, run: () => Promise<void>) { const one = { at: time + ms, run }; all.add(one); return () => { all.delete(one); }; },
+    settle,
+    /** The time goes on, and whatever is due happens in its order. */
+    async pass(ms: number) {
+      const end = time + ms;
+      for (;;) {
+        await settle();
+        const next = [...all].filter((t) => t.at <= end).sort((a, b) => a.at - b.at)[0];
+        if (!next) break;
+        all.delete(next);
+        time = Math.max(time, next.at);
+        await next.run();
+      }
+      time = end;
+    },
+  };
+}
+type Timers = ReturnType<typeof timers>;
 
 export const table = (jobs: JobInSnapshot[], headRev: number, eventNo = headRev): Bare => ({ t: 'snapshot', headRev, eventNo, power: 'on', paused: false, jobs });
 

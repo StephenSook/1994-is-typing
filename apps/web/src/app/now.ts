@@ -58,7 +58,8 @@ export interface Line {
   giveKeyboard(): void;
   press(key: Key): void;
   find(formId: string, query: string): Promise<RecordRow[]>;
-  previewUndo(jobId: string): Promise<UndoPreview>;
+  /** What an undo would do. A machine makes that first, so this can take up to two minutes. The signal ends the waiting. */
+  previewUndo(jobId: string, signal?: AbortSignal): Promise<UndoPreview>;
   undo(preview: UndoPreview): Promise<void>;
   restore(rev: number): Promise<void>;
   keepMine(entry: Mine): Promise<string>;

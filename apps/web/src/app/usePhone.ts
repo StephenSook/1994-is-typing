@@ -7,6 +7,7 @@ import { UNKNOWN, type Mine, type Session } from '../session';
 import type { Said } from '../words/use';
 import { nameOf } from '../words';
 import { checkAll, draftOf, EMPTY, isEmpty, ready, wordsOf, type Draft } from './entry';
+import type { NoPreview } from './preview';
 import { boxNow, jobOf, phasesOf, practising, settled, withAnswers, wordsBehind, type Line, type Now, type NowStore } from './now';
 import type { ProgramNamed } from './programs';
 import { fieldsFor, readerFor } from './reader';
@@ -38,7 +39,7 @@ export function usePhone({ store, now, session, line, practise, form, program, w
   const [shown, setShown] = useState<string>();
   /** The box that needs the person, after a tap on Save. `n` changes with each tap, so the keyboard goes there again. */
   const [ask, setAsk] = useState<{ key?: string; same?: boolean; n: number }>({ n: 0 });
-  const [trouble, setTrouble] = useState<'phoneFull' | 'practiceClosed' | 'didNotWork'>();
+  const [trouble, setTrouble] = useState<'phoneFull' | 'practiceClosed' | 'didNotWork' | NoPreview['says']>();
   /** The shop was asked about this entry just now and still cannot tell. Only then may the same words go in under a new number, after a question. */
   const [twice, setTwice] = useState<string>();
   /** The words of an old entry are in the form, and they may be in the book already. The person is asked before they go again. */
@@ -84,7 +85,8 @@ export function usePhone({ store, now, session, line, practise, form, program, w
       return await work(await line());
     } catch (error) {
       console.error(error);
-      setTrouble(error instanceof Error && error.name === 'QuotaExceededError' ? 'phoneFull' : 'didNotWork');
+      // Some errors bring their own words.
+      setTrouble((error as Partial<NoPreview>).says ?? (error instanceof Error && error.name === 'QuotaExceededError' ? 'phoneFull' : 'didNotWork'));
       return undefined;
     }
   }, [line]);
@@ -272,7 +274,8 @@ export function usePhone({ store, now, session, line, practise, form, program, w
     },
     /** A record is only opened in its own shop. */
     open(row: RecordRow, shopId: string) { if (store.get().shopId === shopId) fresh({ values: { ...row.values }, row, shopId, at: foundAt.current, unsure: [] }); },
-    previewUndo: (jobId: string) => run((l) => l.previewUndo(jobId)),
+    /** Nothing, when there is none. Then the page has said why, or the person did not want to wait. */
+    previewUndo: (jobId: string, signal?: AbortSignal) => run((l) => l.previewUndo(jobId, signal).catch((error): undefined => { if (!signal?.aborted) throw error; })),
     undo: (preview: UndoPreview) => run((l) => l.undo(preview)),
     again: () => void run(async (l) => l.again()),
     t,
