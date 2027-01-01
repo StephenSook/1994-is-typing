@@ -54,10 +54,14 @@ pub fn replay(id: &str) -> (Input, BookSource, BookSource) {
             })
             .collect(),
     };
-    // Four saves of Camera 3 were typed after another one. docs/spikes/eac.md names them.
+    // Eight saves of Camera 3 were typed after another one. docs/spikes/eac.md names them.
     let parent = match id {
         "camera3-eac-pair-2" | "camera3-eac-pair-5" | "camera3-eac-pair-6" => replay("camera3-eac-pair-1").2,
         "camera3-eac-pair-4" => replay("camera3-eac-pair-3").2,
+        "camera3-eac-sign-pair-2" => replay("camera3-eac-sign-pair-1").2,
+        "camera3-eac-sign-pair-4" => replay("camera3-eac-sign-pair-3").2,
+        "camera3-eac-sign-pair-5" => replay("camera3-eac-sign-10").2,
+        "camera3-eac-sign-pair-6" => replay("camera3-eac-sign-9").2,
         _ => parent,
     };
     assert_eq!(book_sha(&parent.files), save.parent);
@@ -82,6 +86,10 @@ pub fn replay(id: &str) -> (Input, BookSource, BookSource) {
     job["formId"] = json!(map.form_id);
     job["formVersion"] = json!(map.version);
     let others: Vec<_> = save.changes.keys().filter(|name| **name != map.file).collect();
+    // A capture gives the bytes of a box without the spaces at their front. The file has them.
+    let front = save.run["values"]["name"].as_str().map_or(0, |name| name.len() - name.trim_start_matches(' ').len());
+    let mut fields = save.fields;
+    fields.entry("name".into()).and_modify(|hex| hex.insert_str(0, &"20".repeat(front)));
     let input = serde_json::from_value(json!({
         "job": job, "map": map, "parentRev": 0, "parentSha": save.parent,
         "machineDays": { "start": DAY, "end": DAY },
@@ -92,7 +100,7 @@ pub fn replay(id: &str) -> (Input, BookSource, BookSource) {
             "changedRowKey": save.key, "fileRowKey": save.key, "screenRowKey": save.key,
             "rowsBefore": save.rows, "rowsAfter": save.rows + 1, "oldRowsSame": true,
             "asked": job["values"], "found": job["values"], "screenReadback": save.run["again"],
-            "askedBytes": save.fields, "foundBytes": save.fields, "notSeenOnScreen": [], "reopenedSame": true
+            "askedBytes": fields, "foundBytes": fields, "notSeenOnScreen": [], "reopenedSame": true
         }
     }))
     .expect("input");

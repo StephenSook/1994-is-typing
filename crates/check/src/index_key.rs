@@ -144,13 +144,17 @@ const EAC: [(u8, u8, &str); 28] = [
 ];
 
 /// The bytes that `EAC()` leaves as they are, each with the save that shows it.
-const SAME_IN_EAC: [(&[u8], &str); 3] = [
+const SAME_IN_EAC: [(&[u8], &str); 7] = [
     (b" ,ABCDEFGHIJKLMNOPQRSTUVWXYZ", "camera3-eac-plain, and the comma in camera3-eac-pair-1"),
     (b"\"", "camera3-eac-dead-3"),
     (b"\x8a\x8d\x95\x97\x92\x98\xa9\x9d\x9b\x9c\xa6\xa7\xa8\xab\xac\xad\xae\xaf", "camera3-eac-others"),
+    (b"0123456789", "camera3-eac-sign-3"),
+    (b"&()-./[]{}", "camera3-eac-sign-1"),
+    (b"!#$%*+:;<=>?@\\_|", "camera3-eac-sign-5"),
+    (b"'", "camera3-eac-sign-13"),
 ];
 
-/// None for a byte that no real save has shown in a key, like a digit.
+/// None for a byte that no real save has shown in a key, like `^`.
 fn eac(b: u8) -> Option<u8> {
     let same = SAME_IN_EAC.iter().any(|(bytes, _)| bytes.contains(&b)).then_some(b);
     same.or_else(|| EAC.iter().find(|(from, ..)| *from == b).map(|(_, to, _)| *to))
@@ -193,7 +197,7 @@ mod tests {
     #[test]
     fn every_byte_of_the_table_comes_from_a_real_save() {
         let saves = saves();
-        assert_eq!(saves.len(), 37);
+        assert_eq!(saves.len(), 59);
         let shows = |id: &str, from: u8, to: u8| {
             let (name, key) = &saves[id];
             name.iter().zip(key.as_ref().expect("a key")).any(|pair| pair == (&from, &to))
@@ -213,6 +217,6 @@ mod tests {
             let made: Vec<u8> = name.iter().map(|b| eac(*b).expect("seen")).collect();
             assert_eq!(made.trim_ascii_end(), key.trim_ascii_end(), "{id}");
         }
-        assert_eq!((0..=255).filter(|b| eac(*b).is_some()).count(), 28 + 28 + 1 + 18);
+        assert_eq!((0..=255).filter(|b| eac(*b).is_some()).count(), 28 + 28 + 1 + 18 + 37);
     }
 }

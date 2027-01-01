@@ -373,8 +373,15 @@ fn a_letter_that_no_real_key_has_shown_cannot_be_judged() {
         (&b"SAMPLE, JOS\x90 ANDR\x90"[..], &b"SAMPLE, JOS\x90 ANDR\x90"[..], Err("side")),
         (b"SAMPLE, JOS\x90 ANDR\x90", b"SAMPLE, JOSE ANDRE", Ok(())),
         (b"SAMPLE, JOS\x90 ANDR\x90", b"SAMPLE, JOS! ANDR!", Err("side")),
-        (b"SAMPLE, JOAO 2", b"SAMPLE, JOAO 2", Err("index")),
-        (b"SAMPLE, JOAO (A)", b"SAMPLE, JOAO (A)", Err("index")),
+        (b"SAMPLE, JOAO 2", b"SAMPLE, JOAO 2", Ok(())),
+        (b"SAMPLE, JOAO (A)", b"SAMPLE, JOAO (A)", Ok(())),
+        (b"SAMPLE, JOSE A. SILVA-REIS", b"SAMPLE, JOSE A. SILVA-REIS", Ok(())),
+        // A sign is no space, and none is left out.
+        (b"SAMPLE, JOSE A. SILVA", b"SAMPLE, JOSE A  SILVA", Err("side")),
+        (b"SAMPLE, JOSE A. SILVA", b"SAMPLE, JOSE A SILVA", Err("side")),
+        (b"SAMPLE, JOAO ^", b"SAMPLE, JOAO ^", Err("index")),
+        (b"SAMPLE, JOAO ~", b"SAMPLE, JOAO ~", Err("index")),
+        (b"SAMPLE, JOAO `", b"SAMPLE, JOAO `", Err("index")),
         (b"SAMPLE, STRA\xe1E", b"SAMPLE, STRA\xe1E", Err("index")),
         (b"SAMPLE, MAX YARA", b"SAMPLE, MAX YARA", Ok(())),
     ] {
