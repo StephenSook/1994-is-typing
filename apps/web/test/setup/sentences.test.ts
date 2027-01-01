@@ -81,6 +81,9 @@ describe('missing: only when nothing in the whole folder can be the other half',
   it('a file with the name of a memo file and other bytes lacks no table', async () => {
     for (const text of ['Dear Anna', 'Dear Anna. '.repeat(100)]) expect(await files(['SHOP/A.DBT', bytes(text)])).toEqual(['unchecked A.DBT', 'other']);
   });
+  it('a table under the name of a memo file is not checked, and nobody says that there is no table', async () => {
+    for (const name of ['A.DBT', 'A.FPT']) expect(await files([`SHOP/${name}`, fileOf(sccv, 'CVBCLIEN.DBF')])).toEqual([`unchecked ${name}`]);
+  });
   it('a file of ours that stands in another folder is not missing, and then nobody says that all is the same', async () => {
     const list = sccv.map(([path, b]): Files[number] => [path.endsWith('.EXE') ? path : path.replace('/', '/DATA/'), b]);
     const got = await judge(list);
@@ -117,6 +120,11 @@ describe('a program: what its own bytes prove', () => {
     silent.fill(0, 64, 128);
     expect(kind(silent)).toBe('unsure');
   });
+  it.each(['PE\0\0', 'NE'])('only a known refusal says so, in large or small letters, and not the word Windows alone: %s', (next) => {
+    const says = (text: string) => { const b = exe({ next }); b.fill(0, 64, 128); b.set(bytes(text), 72); return kind(b); };
+    for (const text of ['This program cannot be run in DOS mode.', 'This program requires Microsoft Windows.', 'This program must be run under Win32']) for (const as of [text, text.toUpperCase()]) expect(says(as), as).toBe('windows');
+    for (const text of ['DOS mode: Mon-Fri 9-5', 'Windows and doors', 'Win32']) expect(says(text), text).toBe('unsure');
+  });
   it('a program for both has a DOS part that is a program of its own', async () => {
     const small = exe({ next: 'PE\0\0' });
     const both = new Uint8Array(8192 + small.length).fill(0x90);
@@ -137,7 +145,7 @@ describe('a program: what its own bytes prove', () => {
   });
   it('a table or a text with the name of a maker names no hardware key', async () => {
     const key = async (name: string) => (await judge([go, [`SHOP/${name}`, table()]])).all.some((f) => f.point === 'key');
-    for (const name of ['SENTINEL.DBF', 'HASPEL.TXT']) expect(await key(name), name).toBe(false);
-    for (const name of ['HASPDOS.SYS', 'hardlock.vxd']) expect(await key(name), name).toBe(true);
+    for (const name of ['SENTINEL.DBF', 'HASPEL.TXT', 'HASPAID.EXE', 'HASPRICE.EXE', 'KEYLOKER.COM']) expect(await key(name), name).toBe(false);
+    for (const name of ['HASPDOS.SYS', 'hardlock.vxd', 'SENTINEL.386', 'SENTDOS.SYS']) expect(await key(name), name).toBe(true);
   });
 });
