@@ -2,7 +2,7 @@ import type { JobAnswer, JobInSnapshot, LiveEvent } from '@1994/contract';
 import './match';
 import { emptied, initial, settled, type EventOf, type Page } from './page';
 import type { Unread } from './hear';
-import { note } from './proofs';
+import { note } from './note';
 
 export { initial, type Page };
 

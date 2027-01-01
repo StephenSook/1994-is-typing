@@ -1,6 +1,7 @@
 // What must be true after every step of the random test, whatever happened before.
 import type { ReceiptView } from '@1994/contract';
-import { jobOf, phasesOf, practising, savedBy, versionOf } from '../../src/app/now';
+import { jobOf, practising, savedBy, versionOf } from '../../src/app/now';
+import { phasesOf } from '../../src/app/phases';
 import { sccv } from '../../src/app/programs/sccv';
 import { statusOf } from '../../src/app/usePhone';
 import { receiptIds } from '../../src/desk/roomFacts';

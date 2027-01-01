@@ -8,7 +8,7 @@ import { nameOf } from '../words';
 import { readBy, withOrders } from './dates';
 import { checkAll, EMPTY, isEmpty, onlyOwn, ready, type Draft } from './entry';
 import type { Refused } from './preview';
-import { boxNow, elsewhere, inEpoch, jobOf, LetGo, phasesOf, practising, savedBy, settled, told, unread, type Line, type Now, type NowStore } from './now';
+import { boxNow, elsewhere, inEpoch, jobOf, LetGo, practising, savedBy, settled, told, unread, type Line, type Now, type NowStore } from './now';
 import type { ProgramNamed } from './programs';
 import { fieldsFor, readerFor } from './reader';
 import { parts } from './parts';
@@ -245,7 +245,6 @@ export function usePhone({ store, now, session, line, practise, form, program, w
     sample: !!entry?.sample, practising: practising(now),
     status,
     job: entry && jobOf(now, entry.id),
-    phases: phasesOf(now, entry?.id ?? ''),
     change(key: string, value: string) {
       written((was) => ({ ...was, values: { ...was.values, [key]: value }, unsure: was.unsure.filter((k) => k !== key) }));
       setExample('gone');

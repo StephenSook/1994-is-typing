@@ -163,22 +163,6 @@ export function savedBy(now: Known, job: JobInSnapshot | undefined): ReceiptView
   return proof === 'unsure' ? undefined : proof;
 }
 
-type Phases = Page['boxes'] extends ReadonlyMap<string, infer P> ? P : never;
-const NOTHING: Phases = new Map();
-
-/** What happened to each box of one job. The live line forgets it at every new start, so a saved job reads it from its receipt. */
-export function phasesOf(now: Now, id: string): Phases {
-  const live = now.page?.boxes.get(id) ?? NOTHING;
-  const job = jobOf(now, id);
-  // Nobody could tell what is in the file, so no box has a tick.
-  if (job?.state === 'unsure' || (job?.state === 'saved' && provenBy(now, job) === 'unsure')) return new Map([...live].filter(([, phase]) => phase !== 'matched'));
-  const receipt = savedBy(now, job);
-  if (!receipt) return live;
-  const all = new Map(live);
-  for (const { key, asked, found } of receipt.fields) if (asked !== undefined && found === asked && live.get(key) !== 'changed') all.set(key, 'matched');
-  return all;
-}
-
 /** The box that the machine types into at this moment, and the job it is for. */
 export function boxNow({ page }: Now): { jobId: string; key: string } | undefined {
   if (!page || page.needSnapshot) return undefined;

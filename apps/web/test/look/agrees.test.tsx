@@ -2,7 +2,8 @@
 // and no other part of the page may say, ring, print or tick anything else.
 import { act, fireEvent, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { atRest, openNow, phasesOf } from '../../src/app/now';
+import { atRest, openNow } from '../../src/app/now';
+import { phasesOf } from '../../src/app/phases';
 import { sccv } from '../../src/app/programs/sccv';
 import { hear } from '../../src/app/sounds';
 import { newReceipt, printed } from '../../src/desk/roomFacts';

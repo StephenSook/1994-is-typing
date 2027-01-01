@@ -3,7 +3,8 @@
 import { act, fireEvent, screen, within } from '@testing-library/react';
 import type { JobAnswer, JobInSnapshot } from '@1994/contract';
 import { beforeEach, expect, it } from 'vitest';
-import { atRest, openNow, phasesOf, savedBy, type Now } from '../../src/app/now';
+import { atRest, openNow, savedBy, type Now } from '../../src/app/now';
+import { phasesOf } from '../../src/app/phases';
 import { sccv } from '../../src/app/programs/sccv';
 import { hear } from '../../src/app/sounds';
 import { statusOf } from '../../src/app/usePhone';

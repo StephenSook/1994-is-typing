@@ -1,12 +1,14 @@
 // The rows of one entry after Save, with the box that is being typed.
 import { useEffect, type RefObject } from 'react';
 import { shownAs } from '../../app/dates';
+import { phasesOf } from '../../app/phases';
 import type { PhoneModel } from '../../app/usePhone';
 import { bringUp } from './bringUp';
 import { SentRow } from './SentRow';
 
 export function SentRows({ phone, page }: { phone: PhoneModel; page: RefObject<HTMLFormElement | null> }) {
-  const { entry, status, phases } = phone;
+  const { entry, status } = phone;
+  const phases = phasesOf(phone.now, entry?.id ?? '');
   // Nobody types while the power is off, so no row is lit then.
   const now = status?.key === 'power_cut' ? undefined : [...phases].findLast(([, phase]) => phase === 'started')?.[0];
   const phaseOf = (key: string) => (phases.get(key) === 'started' && key !== now ? undefined : phases.get(key));
