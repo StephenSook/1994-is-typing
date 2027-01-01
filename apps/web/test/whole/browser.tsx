@@ -218,6 +218,8 @@ export function browser(by: Chance, words: Said, { lasting = true } = {}) {
     if (!kept.has('1994:sample')) kept.set('1994:sample', '"none"');
     tab.one = oneTab(() => storeOf(tab) as Storage, withLocks ? locksOf(tab) : undefined);
     const session = openSession(() => storeOf(tab), Date.now, by.uuid, '1994', { over: false, may: tab.one.may });
+    // A doubt that was written down begins again with the page. With a full storage that can be one that an answer had ended.
+    for (const { id, since } of session.mine()) if (since !== undefined) tab.doubts.set(id, since);
     const now = openNow(atRest(true, session.mine(), session.toGo()));
 
     const rpc = (name: string, args: Record<string, unknown>) => new Promise<Answer>((done) => {

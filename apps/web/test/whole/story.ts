@@ -1,6 +1,6 @@
 // One random story: a person, a browser with faults, and a shop. After every step the rules are checked against the shop.
 import { act } from 'react';
-import type { Vals } from '@1994/contract';
+import { JobInSnapshot, type Vals } from '@1994/contract';
 import type { Mine } from '../../src/session';
 import type { Said } from '../../src/words/use';
 import { sccv } from '../../src/app/programs/sccv';
@@ -544,8 +544,8 @@ export async function story(seed: number, words: Said, other: Said, steps = 32) 
       // The same when two things came under one version, and nothing newer since.
       const doubt = tab.doubts.has(id) || (b.unclear.get(id) ?? 0) >= job.stateVersion || (tab.blind && mine.some((m) => m.id === id && (m.kind === 'add' || Object.hasOwn(m.send, 'address'))));
       const right = job.state === 'saved' ? (shop.holds(id, shop.moment) ? ['saved', ...(doubt ? ['unsure'] : [])] : ['unsure', 'refreshing', 'unknown'])
-        // An answer with the receipt of another entry is thrown away whole, also when it says undone.
-        : job.state === 'undone' && job.receipt?.jobId !== id ? ['undone', 'refreshing', 'unknown', 'unsure']
+        // An answer that the contract does not read, or with the receipt of another entry, is thrown away whole, also when it says undone.
+        : job.state === 'undone' && (job.receipt?.jobId !== id || !JobInSnapshot.safeParse({ id, kind: job.kind, state: job.state, stateVersion: job.stateVersion, receipt: job.receipt }).success) ? ['undone', 'refreshing', 'unknown', 'unsure']
           // It was taken back, and the undo itself is not among the jobs that this page was told of. So nothing proves it here.
           : [job.state, ...(job.state === 'undone' || doubt ? ['unsure'] : [])];
       if (![right].flat().includes(key as never)) throw Error(`end: the shop says ${job.state}, and the page says ${key}: ${id}`);
