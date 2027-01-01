@@ -36,6 +36,7 @@ export default {
     phoneOnly: "Csak ezen a telefonon.",
     offlineHint: "Az űrlap továbbra is kitölthető.",
     unsureHint: "Nézze meg a képernyőt. Ott van?",
+    unsureElse: "Olyasvalaki nézze meg, aki látja a képernyőt.",
     practiceHint: "A másolat a böngészőben marad.",
     practiceCopy: "Gyakorlópéldány a böngészőben",
     practiceOffer: "Az igazi régi program ebben a böngészőben is futtatható. Egyik bolt sem kapja meg, amit beír.",

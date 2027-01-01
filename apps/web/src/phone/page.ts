@@ -30,6 +30,8 @@ export interface Page {
   /** The last bytes that changed in the shop's file, with the place where they are. */
   bytes?: Pick<EventOf<'bytes'>, 'file' | 'at' | 'hex'>;
   needSnapshot: boolean;
+  /** What the door said that this person may see. The pictures and the bytes of the shop are only for those who see everything. */
+  sees?: 'everything' | 'no_screen';
   needFullScreen: boolean;
 }
 

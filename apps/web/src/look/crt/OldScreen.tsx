@@ -27,6 +27,8 @@ export interface OldScreenProps {
   power?: Wishes['power'];
   age?: number;
   canCopy?: boolean;
+  /** Nobody is told what changes on it. Its words are there for whoever goes to them. */
+  quiet?: boolean;
   onView?: (view: OldScreenView | null) => void;
 }
 
@@ -40,7 +42,7 @@ const watchCalm = (run: () => void) => {
   return () => m?.removeEventListener('change', run);
 };
 
-export function OldScreen({ screen, label, lang, glass = 'window', zoom = 1, heavy = false, follow = null, box = null, power = 'on', age = 0, canCopy = false, onView }: OldScreenProps) {
+export function OldScreen({ screen, label, lang, glass = 'window', zoom = 1, heavy = false, follow = null, box = null, power = 'on', age = 0, canCopy = false, quiet = false, onView }: OldScreenProps) {
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<OldScreenView | null>(null);
   const [width, setWidth] = useState(0);
@@ -82,21 +84,26 @@ export function OldScreen({ screen, label, lang, glass = 'window', zoom = 1, hea
   return (
     <div ref={host} className="crt" role="group" aria-label={label} data-letters={letters ? undefined : 'none'}>
       <pre className="crt-words" lang={lang} dir="ltr" data-can-copy={canCopy || undefined}>{words.text}</pre>
-      <p className="crt-say" role="status" lang={lang}>{words.say}</p>
+      <p className="crt-say" role="status" lang={lang}>{quiet ? '' : words.say}</p>
     </div>
   );
 }
 
+const NO_WORDS = { text: '', say: '' };
 /** The screen's words, a moment after the typing stopped, and what to say about them. */
-function useQuietWords(screen: ScreenState | null): { text: string; say: string } {
-  const [words, setWords] = useState<{ text: string; say: string }>({ text: '', say: '' });
+function useQuietWords(screen: ScreenState | null): typeof NO_WORDS {
+  const [words, setWords] = useState(NO_WORDS);
+  // They go together with the picture, and not a moment later.
+  if (!screen && words !== NO_WORDS) setWords(NO_WORDS);
   const told = useRef<ScreenState | null>(null);
   useEffect(() => {
+    if (!screen) { told.current = null; return; }
     const t = setTimeout(() => {
-      const say = screen ? news(told.current, screen) : '';
+      const say = news(told.current, screen);
       told.current = screen;
-      const text = screen ? screenText(screen).join('\n') : '';
-      setWords((old) => (old.text === text ? old : { text, say: say || old.say }));
+      const text = screenText(screen).join('\n');
+      // What was said of a picture that is gone is not said any more.
+      setWords((old) => (old.text === text ? old : { text, say }));
     }, QUIET_MS);
     return () => clearTimeout(t);
   }, [screen]);

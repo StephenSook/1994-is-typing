@@ -36,6 +36,7 @@ export default {
     phoneOnly: "Solo en este teléfono.",
     offlineHint: "Puedes seguir llenando el formulario.",
     unsureHint: "Mira la pantalla. ¿Está ahí?",
+    unsureElse: "Tiene que mirar alguien que vea la pantalla.",
     practiceHint: "Esta copia se queda en el navegador.",
     practiceCopy: "Copia de práctica en tu navegador",
     practiceOffer: "El programa antiguo de verdad también funciona en este navegador. Ninguna tienda recibe lo que escribes.",

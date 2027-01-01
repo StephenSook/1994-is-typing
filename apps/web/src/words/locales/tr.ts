@@ -36,6 +36,7 @@ export default {
     phoneOnly: "Yalnızca bu telefonda.",
     offlineHint: "Formu doldurmaya devam edebilirsiniz.",
     unsureHint: "Lütfen ekrana bakın. Orada mı?",
+    unsureElse: "Ekranı gören birinin bakması gerekiyor.",
     practiceHint: "Bu kopya tarayıcıda kalır.",
     practiceCopy: "Tarayıcınızda deneme kopyası",
     practiceOffer: "Gerçek eski program bu tarayıcıda da çalışabilir. Yazdıklarınız hiçbir dükkâna gitmez.",

@@ -20,7 +20,8 @@ export type BoxPhase = EventOf<'box'>['phase'];
 export type FileBytes = Pick<EventOf<'bytes'>, 'file' | 'at' | 'hex'>;
 
 /** What the old computer is doing, from what is known and nothing else. "none" = there is no computer to show. */
-export type MachineState = 'on' | 'off' | 'starting' | 'none';
+/** checking = it was there, and a new picture of it is on its way. */
+export type MachineState = 'on' | 'off' | 'starting' | 'checking' | 'none';
 
 /** Everything the desk and its windows show. All of it comes from the one store. */
 export interface DeskState {

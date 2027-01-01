@@ -35,6 +35,7 @@ export const en = {
   phoneOnly: "Only on this phone.",
   offlineHint: "You can still fill in the form.",
   unsureHint: "Please look at the screen. Is it there?",
+  unsureElse: "Someone who sees the screen has to look.",
   practiceHint: "This copy stays in your browser.",
   practiceCopy: "Practice copy in your browser",
   practiceOffer: "The real old program can run in this browser too. No shop gets what you type.",
