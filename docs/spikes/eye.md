@@ -1,5 +1,8 @@
 # NO PHOTO FROM A REAL CAMERA WAS USED YET
 
+**This part was taken out of the product.** No app uses it. It can give a wrong
+letter and be sure of it: see "The picture that it reads wrong".
+
 **Keep old PC typing off until hardware tests pass.** The reader released
 all 21 clear SCCV screens on the third frame. On the final blind test it
 released 20 of 21 middle screens within six frames. It released no hard
@@ -45,6 +48,37 @@ The fix samples sharp dots at the nearest pixel. It also checks whether
 two estimates of the light could change the visible colour. I reserved
 fresh settings and seeds for the final blind run. Treat both sets as seen
 for future work.
+
+## The picture that it reads wrong
+
+Found by a review in a later build of the reader. Run again on
+Jan 1, 2027 with the reader in this folder, which is older. It has the fault too.
+
+The picture is drawn. It shows `SAMPLE, MARIA MAEIEIRA`, white on red (greys 244
+and 84). In the first E of the last name, the three dots of the middle stroke
+keep only a part of their light. A C has no such dots. The other dots of that
+letter stand some grey levels nearer to the middle.
+
+**An E was read as a C, and the reader was sure.** With 25% of the light left and
+six levels, it refused the first two pictures, as it always waits for three equal
+ones. With the third it gave the whole screen, and the name was MACIEIRA. This is
+what one picture gives for that letter. A question mark means "not sure".
+
+| Other dots off by | 100% | 50% | 40% | 35% | 30% | 25% | 20% | 10% |
+|---:|---|---|---|---|---|---|---|---|
+| 0 | E | ? | ? | C | C | C | C | C |
+| 2 | E | ? | ? | C | C | C | C | C |
+| 4 | E | ? | ? | ? | C | C | C | C |
+| 6 | E | ? | ? | ? | ? | C | C | C |
+| 8 | E | ? | ? | ? | ? | ? | ? | C |
+| 10 | ? | ? | ? | ? | ? | ? | ? | ? |
+
+The tests above have no picture like this one, so their zero does not speak
+about it. This picture tries two letters only. Other pairs were not tried.
+
+`tests/eye/faint.rs` holds the picture as an expected failure. Run it alone:
+`rustup run stable cargo test -p eye --release --locked faint -- --nocapture --test-threads=1`.
+Nobody should use the reader in an app while `should_panic` stands there.
 
 ## How to use the reader
 
