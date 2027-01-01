@@ -52,6 +52,7 @@ input.row-value, select.row-value { width: 100%; height: 48px; border: 0; backgr
 
 .ph .row-more { grid-column: 1 / -1; padding: 0 0 12px; padding-inline-start: 6rem; font-size: 0.9375rem; line-height: 1.25rem; }
 .ph .row-pattern { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: -6px; padding-block: 0 13px; color: var(--muted); font-size: 0.875rem; line-height: 1rem; }
+.ph .row:focus-within .row-pattern { margin-top: 6px; padding-bottom: 1px; }
 .row-problem { color: var(--stop); font-weight: 560; }
 .row[data-problem] { background: var(--stop-soft); border-bottom-color: #efc9c5; }
 .row[data-problem] .row-label { color: #5d3a36; }
@@ -215,4 +216,15 @@ input.row-value, select.row-value { width: 100%; height: 48px; border: 0; backgr
 @media (prefers-reduced-motion: reduce) {
   .ph *, .ph *::before, .ph *::after { animation: none !important; transition: none !important; }
   .reading::after { width: 100%; }
+}
+
+/* Keep the whole answer in flow so the next field can always scroll into view. */
+.ph-foot, .ph-note > p, .answer-say > div { min-width: 0; overflow-wrap: anywhere; }
+.ph-foot, .answer { grid-template-columns: minmax(0, 1fr); }
+.ph-note { flex-wrap: wrap; }
+.ph .ph-note p + .ph-quiet, .last span { flex-shrink: 1; overflow-wrap: anywhere; }
+@container phone (width < 18rem) {
+  .ph-foot:has(.answer[data-key='saved']) { order: -1; margin-top: 0; }
+  .answer[data-key='saved'] .answer-say { gap: 8px; }
+  .answer[data-key='saved'] .answer-title { text-wrap: auto; }
 }

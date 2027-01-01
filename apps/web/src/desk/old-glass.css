@@ -17,3 +17,6 @@
 .wake-seconds { display: flex; flex-wrap: wrap; gap: 4px; width: 100%; max-width: 464px; min-height: 28px; margin-top: 8px; }
 .wake-seconds i { width: 12px; height: 12px; background: #ffe23d; }
 .wake-seconds i:nth-child(10n) { margin-inline-end: 8px; }
+@media (forced-colors: active) {
+  .old-silent { color: CanvasText; background: Canvas; }
+}
