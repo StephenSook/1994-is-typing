@@ -284,7 +284,7 @@ Written and committed before it starts.
 - It runs once, on a clean commit that has the repair, and on what ships at that moment. The commit is written down with the result.
 - The first whole run after this rule counts, whatever it says. It is kept in `twin-2.json` and shown below. A run that breaks off before its table shows nothing that counts, and it is named here.
 - Nothing of the first run is changed or removed. A test holds `twin.json` to its first bytes.
-- We know these three cases. The repair was made for them, and after it we tried each once with a tuning entry: ours was right in all three. So the second run shows that the repair holds and that nothing else broke. It is no proof for faults that nobody planted.
+- We know these three cases. The repair was made for them, and after it we tried them with tuning entries, `desk-1` and `desk-3` twice and `desk-2` once: ours was right each time. So the second run shows that the repair holds and that nothing else broke. It is no proof for faults that nobody planted.
 
 <!-- second run: written by bench/twin/run.mjs -->
 
