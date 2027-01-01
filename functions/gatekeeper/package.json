@@ -7,8 +7,9 @@
   "scripts": {
     "build": "node ../shared/bundle.ts",
     "types": "tsc -p .",
-    "test": "vitest run --exclude 'test/real/**'",
-    "test:real": "vitest run test/real"
+    "test": "vitest run --exclude 'test/real/**' --exclude 'test/machine/**'",
+    "test:real": "vitest run test/real",
+    "test:machine": "vitest run test/machine"
   },
   "dependencies": {
     "@1994/contract": "workspace:*",
