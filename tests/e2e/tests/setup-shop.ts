@@ -29,10 +29,9 @@ export const worst = () => {
   crt.writeUInt16LE(2, 8);
   crt.write('\xf7\xd0\xf7\xd2\xb9\x37\x00\xf7\xf1', 64, 'latin1');
   writeFileSync(join(to, 'CRT.EXE'), crt);
-  for (const name of ['BROKEN1.EXE', 'BROKEN2.EXE', 'BROKEN3.EXE', 'BROKEN4.EXE']) writeFileSync(join(to, name), 'MZ');
-  // An index that is cut, a whole one, a table of another kind, and the book of another program.
-  cpSync(join(repo, 'programs/sccv/book/CVICLI1.NTX'), join(to, 'WHOLE.NTX'));
-  writeFileSync(join(to, 'CUT.NTX'), '');
+  for (const name of ['BROKEN1.EXE', 'BROKEN2.EXE', 'BROKEN3.EXE', 'BROKEN4.EXE']) writeFileSync(join(to, name), '');
+  // A memo file without its table, a table of another kind, and the book of another program.
+  cpSync(join(repo, 'programs/sccv/book/CVREPAR.DBT'), join(to, 'LEFT.DBT'));
   const other = readFileSync(join(to, 'IMPRESS.DBF'));
   other[0] = 0x30;
   writeFileSync(join(to, 'OTHER.DBF'), other);
@@ -40,6 +39,18 @@ export const worst = () => {
   cpSync(join(repo, 'programs/sccv/book'), join(to, 'ANOTHER PROGRAM'), { recursive: true });
   cpSync(join(to, 'BANCO.DBF'), join(to, 'ANOTHER PROGRAM/BANCO.DBF'));
   return to;
+};
+/** A whole table that makes our fast reader break down: it looks for the next number of a counter, and behind this one there is none. */
+export const crash = () => {
+  const rows = ['1', '18446744073709551615', '5'];
+  const head = Buffer.alloc(66);
+  head.set([3, 99, 1, 1, rows.length]);
+  head.writeUInt16LE(66, 8);
+  head.writeUInt16LE(21, 10);
+  head.write('NUMBER\0\0\0\0\0C', 32, 'latin1');
+  head[48] = 20;
+  head[64] = 13;
+  return Buffer.concat([head, Buffer.from(rows.map((row) => ` ${row.padEnd(20)}`).join('') + '\x1a', 'latin1')]);
 };
 export const folder = (page: Page) => page.locator('input[type=file][webkitdirectory]');
 export const file = (page: Page) => page.locator('input[type=file]:not([webkitdirectory])');

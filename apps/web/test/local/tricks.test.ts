@@ -10,6 +10,7 @@ import { runPractice, type Hand } from '../../src/local/practice';
 import { map } from '../../src/local/sccv';
 import { openTricks, type Report } from '../../src/local/tricks';
 import { book, columns, customers, oldComputers, program, realChecker, shape } from './book';
+import { waits } from './waits';
 
 let checker: Checker;
 beforeAll(async () => { checker = await realChecker(); });
@@ -24,15 +25,18 @@ async function open({ slow = false, broken }: { slow?: boolean; broken?: Checker
   const typing = async (say: (key: string) => void) => { say('postcode'); if (held) { held = false; await new Promise((done) => { setTimeout(done, 200); }); } };
   const keep = await openKeep(`tricks ${n++}`);
   let hears: (event: LiveEvent) => void = () => undefined;
-  const practice = await runPractice({ keep, checker: broken ?? checker, computers: oldComputers(checker, typing), program, book }, { dark: 0, onEvent(event) { events.push(event); hears(event); } });
+  const states = () => events.flatMap((e) => (e.t === 'job' && e.id === ID ? [e.state] : []));
+  const { ends, until, heard } = waits(() => states().at(-1));
+  const practice = await runPractice({ keep, checker: broken ?? checker, computers: oldComputers(checker, typing), program, book }, { dark: 0, onEvent(event) { events.push(event); hears(event); heard(); } });
   const tricks = openTricks(practice);
   hears = tricks.hears;
   const reports: Report[] = [];
-  tricks.face.subscribe(() => { const now = tricks.face.get(); if (now) reports.push(now); });
-  const states = () => events.flatMap((e) => (e.t === 'job' && e.id === ID ? [e.state] : []));
-  // The book is kept a moment before the copy says so. Both must have happened.
-  const saved = () => vi.waitFor(() => { expect(practice.stored().has(ID)).toBe(true); expect(states().at(-1)).toBe('saved'); });
-  return { practice, tricks, reports, events, states, saved, last: () => reports.at(-1) };
+  tricks.face.subscribe(() => { const now = tricks.face.get(); if (now) reports.push(now); heard(); });
+  const last = () => reports.at(-1);
+  // The copy says so after the book is kept. So then it must stand there.
+  const saved = async () => { await ends(ID, 'saved'); expect(practice.stored().has(ID)).toBe(true); };
+  const stopped = () => until(ID, 'the attack is stopped', () => last()?.state === 'stopped');
+  return { practice, tricks, reports, events, states, saved, stopped, last };
 }
 /** An entry that nobody touches. */
 const plain = async () => {
@@ -52,11 +56,11 @@ describe('each attack is found, and the entry is typed again from the clean book
     ['old', { by: 'old', row: '1' }],
     ['power', { by: 'cut' }],
   ] as const)('%s', async (trick, finding) => {
-    const { practice, tricks, reports, states, saved, last } = await open({ slow: trick === 'power' });
+    const { practice, tricks, reports, states, saved, stopped, last } = await open({ slow: trick === 'power' });
     tricks.face.arm(trick);
     tricks.sends(ID);
     await practice.save(ANA, ID);
-    await vi.waitFor(() => expect(last()?.state).toBe('stopped'));
+    await stopped();
     expect(practice.stored().has(ID)).toBe(false);
     await saved();
     expect(reports.map((r) => r.state)).toEqual(['ready', 'done', 'stopped']);

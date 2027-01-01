@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { Finding } from '../../src/extras/fit/verdict';
 import { Page } from '../../src/setup/Page';
 import { WALK } from '../../src/setup/shop';
+import { LISTED } from '../../src/setup/folder';
 import { say } from '../../src/setup/words';
 import { en } from '../../src/setup/words/en';
 import { fake, FakeWorker, folderWith, start, whole, type Asked } from './fake-reader';
@@ -35,7 +36,8 @@ const MENU: Finding[] = [{ point: 'screen', when: 'seen' }];
 /** A trouble on a screen that stops nothing. */
 const LITTLE: Finding[] = [...MENU, { point: 'memory', when: 'said' }];
 const little = () => rows('memory').filter((r) => r.includes('too little memory')).length;
-const verdict = () => document.querySelector('.verdict')!.textContent;
+/** Nothing at all, as long as nobody has examined the folder. */
+const verdict = () => document.querySelector('.verdict')?.textContent;
 const rows = (point: string) => [...document.querySelectorAll(`.grid [data-point="${point}"]`)].map((p) => p.textContent ?? '');
 const choose = (point: string, value: string) => { fireEvent.click(document.querySelector(`.questions [data-point="${point}"] input[value="${value}"]`)!); };
 const answer = () => {
@@ -127,21 +129,33 @@ it('H5: the time limit of a screen that was let go does not touch the next one',
   expect(aloud()).not.toContain('Our reader did not start');
   expect(rows('screen').join()).toContain('Runtime error 200');
 });
-it('a folder that the browser never finishes to list is given up, and what comes later is dropped', async () => {
+it('a folder that the browser never finishes to list is given up and named, and what comes later is dropped', async () => {
   show();
   vi.useFakeTimers();
   try {
     let give: (e: object[]) => void = () => { /* set below */ };
     const entry = { isFile: false, isDirectory: true, fullPath: '/SHOP', createReader: () => ({ readEntries: (done: (e: object[]) => void) => { give = done; } }) };
     fireEvent.drop(document.querySelector('.drop')!, { dataTransfer: { items: [{ webkitGetAsEntry: () => entry }], files: [] } });
-    await act(() => vi.advanceTimersByTimeAsync(WALK - 1));
+    await act(() => vi.advanceTimersByTimeAsync(LISTED - 1));
     expect(words('.note')).toBe('Reading...');
-    await act(() => vi.advanceTimersByTimeAsync(1));
-    expect(words('.note')).toMatch(/^These files could not be read/);
-    await act(async () => { give([]); await vi.advanceTimersByTimeAsync(10); });
-    expect(words('.note')).toMatch(/^These files could not be read/);
     expect(fake.asked).toEqual([]);
+    await act(() => vi.advanceTimersByTimeAsync(1));
+    // The reader gets the name of the folder, and so the sheet can say which one it was.
+    expect(fake.asked.map((a) => a.name)).toEqual(['/SHOP']);
+    await act(async () => { give([]); await vi.advanceTimersByTimeAsync(WALK); });
+    expect(fake.asked).toHaveLength(1);
   } finally { vi.useRealTimers(); }
+});
+it('the number of files counts files, and not a folder that was not listed to its end', async () => {
+  show();
+  const file = (name: string) => ({ isFile: true, isDirectory: false, fullPath: `/SHOP/${name}`, file: (done: (f: File) => void) => { done(new File(['x'], name)); } });
+  const shut = { isFile: false, isDirectory: true, fullPath: '/SHOP/OLD', createReader: () => ({ readEntries: (_: unknown, fail: (e: Error) => void) => { fail(new Error('locked')); } }) };
+  const lists: object[][] = [[file('A.EXE'), file('B.DBF'), shut], []];
+  const entry = { isFile: false, isDirectory: true, fullPath: '/SHOP', createReader: () => ({ readEntries: (done: (e: object[]) => void) => { done(lists.shift()!); } }) };
+  fireEvent.drop(document.querySelector('.drop')!, { dataTransfer: { items: [{ webkitGetAsEntry: () => entry }], files: [] } });
+  await settle();
+  await tell(fake.asked[0], { examined: { ...folderWith(whole).examined, n: 3 } });
+  expect(words('.said')).toContain('SHOP: 2 files');
 });
 it('a screen that cannot be read is said on the sheet', async () => {
   show();
@@ -294,17 +308,42 @@ it.each<[what: string, names: string[], answer: object | 'dies' | undefined, why
   ['a worker that ends before it read all files', ['A.EXE', 'A.DBF'], 'dies', /Our reader did not start\./],
   ['a worker that read fewer files than there are', ['A.EXE', 'A.DBF'], folderWith(whole), /These files could not be read\./],
   ['an answer that names no program', ['A.EXE'], { examined: { n: 1, programs: [{ path: 'A.EXE', kind: 'dos', found: [] }], rest: [] } }, /Only a try can tell/],
-])('nothing read looks no better and no worse than much read: %s', async (_, names, reply, why) => {
+])('nothing examined gets no answer, only the reason, where the answer stands: %s', async (_, names, reply, why) => {
   show();
   const asked = await dropFolder(...names);
   expect(!!asked).toBe(names.length > 0);
   if (reply === 'dies') { asked!.die(); await settle(); } else if (reply) await tell(asked, reply);
-  expect(verdict()).toBe(ONLY);
-  expect(words('.sheet')).toMatch(why);
+  const examined = typeof reply === 'object' && 'examined' in reply && (reply.examined as { n: number }).n === names.length;
+  expect(verdict()).toBe(examined ? ONLY : undefined);
+  expect(words(examined ? '.sheet' : '.sheet [role=status]')).toMatch(why);
   if (reply === 'dies') return;
   await tell(await dropFolder('A.EXE'), folderWith(whole));
   answer();
   expect(verdict()).toBe(ONLY);
+});
+it('M2: after a folder that failed, an answer that stops the program is shown beside the reason, and the folder can be taken out', async () => {
+  show();
+  owner();
+  await tell(await put(0, 'SHOP1'), { problem: 'cannotRead' });
+  owner();
+  answer();
+  const why = 'These files could not be read.';
+  expect([verdict(), words('.sheet .note')]).toEqual([undefined, expect.stringContaining(why)]);
+  choose('screen', 'pictures');
+  expect([verdict(), words('.sheet .note')]).toEqual([STOPS, expect.stringContaining(why)]);
+  expect(words('.sheet [role=status] [data-mark="stops"]')).toContain('Pictures');
+  expect(step()).toBe('This stops here. This program will not be uploaded.');
+  choose('screen', 'letters');
+  expect([verdict(), words('.sheet .note')]).toEqual([undefined, expect.stringContaining(why)]);
+  await userEvent.click(screen.getByRole('button', { name: 'Take out the folder' }));
+  expect(document.querySelector('.problem')).toBeNull();
+  expect(words('.sheet')).not.toContain(why);
+});
+it('M2: while a folder is being read, an answer that stops the program is not held back', async () => {
+  show();
+  await put(0, 'SHOP1');
+  choose('screen', 'pictures');
+  expect([verdict(), words('.sheet .note')]).toEqual([STOPS, 'Reading...']);
 });
 it('says so when the worker does not start', async () => {
   vi.stubGlobal('Worker', function Worker() { throw new Error('not allowed'); });
@@ -363,6 +402,12 @@ it.each(Array.from({ length: 40 }, (_, i) => i + 1))('in any order, and with tim
     'screen fails': async () => { const part = shop.screen; if (part.state !== 'reading') return; await tell(now(part.asked), { problem: 'noScreen' }); shop.screen = none('problem'); },
     answer: async () => { const own = roll() < 0.5 ? 'bought' : 'free'; choose('own', own); shop.own = own; await settle(); },
     owner: async () => { shop.maker = `M${done.length}`; fireEvent.change(maker(), { target: { value: shop.maker } }); await settle(); },
+    'take out folder': async () => {
+      const b = screen.queryByRole('button', { name: 'Take out the folder' });
+      // Whatever was read, or could not be read, can be taken out.
+      expect(!!b, done.join(' > ')).toBe(shop.folder.state === 'read' || shop.folder.state === 'problem');
+      if (b) { fireEvent.click(b); replace(none()); await settle(); }
+    },
     'start again': async () => { const b = screen.queryByRole('button', { name: 'Start again' }); if (!b) return; fireEvent.click(b); replace(none()); shop.cleared = false; await settle(); },
     'time passes': async () => {
       // To one moment before, at or after a limit, or to any other one.
@@ -389,7 +434,7 @@ it.each(Array.from({ length: 40 }, (_, i) => i + 1))('in any order, and with tim
     const reading = shop.folder.state === 'reading' || shop.screen.state === 'reading';
     const said = [...document.querySelectorAll('.said')].map((s) => s.textContent ?? '');
     const page = {
-      reading: document.querySelector('.note')?.textContent === 'Reading...', folder: said[0]!.includes('SHOP'), folderFailed: !!document.querySelectorAll('.drop')[0]!.querySelector('.problem'), name: said[0]!.match(/SHOP\d+/)?.[0] ?? '',
+      reading: [...document.querySelectorAll('.note')].some((p) => p.textContent === 'Reading...'), folder: said[0]!.includes('SHOP'), folderFailed: !!document.querySelectorAll('.drop')[0]!.querySelector('.problem'), name: said[0]!.match(/SHOP\d+/)?.[0] ?? '',
       screenFailed: rows('screen').some((r) => r.includes('could not be read')), little: little(), serial: rows('serial').length, program: rows('system').length, cleared: aloud().includes(CLEARED),
       own: document.querySelector<HTMLInputElement>('.questions [data-point="own"] :checked')?.value ?? '', maker: maker().value, again: !!screen.queryByRole('button', { name: 'Start again' }),
     };

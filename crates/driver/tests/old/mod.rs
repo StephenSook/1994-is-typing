@@ -132,6 +132,12 @@ impl Page {
         self
     }
 
+    /// The same byte in a part of a line.
+    pub fn fill(mut self, row: usize, col: usize, len: usize, byte: u8) -> Self {
+        self.cells[row * 80 + col..row * 80 + col + len].fill(byte);
+        self
+    }
+
     /// Everything moved up, as when a program writes below its last line.
     pub fn up(mut self, lines: usize) -> Self {
         self.cells.rotate_left(lines * 80);

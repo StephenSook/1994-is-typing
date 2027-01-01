@@ -10,6 +10,7 @@ import { runPractice } from '../../src/local/practice';
 import { initial, receive } from '../../src/phone/store';
 import { book, edited, oldComputers, program, realChecker, typed, type Person } from './book';
 import { play } from './model';
+import { waits } from './waits';
 
 let checker: Checker;
 beforeAll(async () => { checker = await realChecker(); });
@@ -26,11 +27,12 @@ const once = (work: (files: Files) => Files) => { let left = 1; return (files: F
 let n = 0;
 async function tab(name: string, { person, typing, change = (k: Keep) => k, pcs = (own: Computers) => own }: { person?: Person; typing?: () => Promise<void>; change?: (k: Keep) => Keep; pcs?: (own: Computers) => Computers } = {}) {
   let page = initial('');
-  const practice = await runPractice({ keep: change(await openKeep(name)), checker, computers: pcs(oldComputers(checker, typing, person)), program, book }, {
-    dark: 0, retry: 5, onEvent(e: LiveEvent) { if (!page.shopId) page = initial(e.shopId); page = receive(page, e, 0); },
-  });
   const state = (id: string) => page.jobs.get(id)?.state;
-  return { practice, state, page: () => page, ends: (id: string, s: string) => vi.waitFor(() => expect(state(id)).toBe(s), { timeout: 4000 }) };
+  const { until, heard } = waits(state);
+  const practice = await runPractice({ keep: change(await openKeep(name)), checker, computers: pcs(oldComputers(checker, typing, person)), program, book }, {
+    dark: 0, retry: 5, onEvent(e: LiveEvent) { if (!page.shopId) page = initial(e.shopId); page = receive(page, e, 0); heard(); },
+  });
+  return { practice, state, until, page: () => page, ends: (id: string, s: string) => vi.waitFor(() => expect(state(id)).toBe(s), { timeout: 4000 }) };
 }
 const db = () => `given up ${Date.now()} ${n++}`;
 
@@ -103,10 +105,10 @@ it('the old computer dies while it stands idle, then an entry: it ends', async (
   let dead = false;
   const pcs = (own: Computers): Computers => ({ ...own, make: (seen) => { const pc = own.make(seen); let mine = false; const gone = () => { if (mine && dead) throw new Stop('stopped', 'the old computer was switched off'); }; return { ...pc,
     start: async (f, d) => { mine = !dead; await pc.start(f, d); }, type: async (p) => { gone(); await pc.type(p); }, last: async () => { gone(); return pc.last(); } }; } });
-  const { practice, ends, state } = await tab(db(), { pcs });
+  const { practice, ends, until, state } = await tab(db(), { pcs });
   dead = true;
   await practice.save(ANA, ONE);
-  await vi.waitFor(() => expect(['saved', 'unsure']).toContain(state(ONE)));
+  await until(ONE, 'saved or unsure', () => ['saved', 'unsure'].includes(state(ONE)!));
   if (practice.question()) await practice.choose('last', practice.question()!.number);
   await ends(ONE, 'saved');
   expect(often(practice.files(), 'SAMPLE, ANA')).toBe(1);
@@ -116,10 +118,10 @@ it('the old computer dies while it stands idle, then an entry: it ends', async (
 it.each(['while it stands there', 'by the next entry'])('nobody can read the disk of a computer that stood there without an entry: a person is asked (%s)', async (how) => {
   let gone = false;
   const pcs = (own: Computers): Computers => ({ ...own, cut: async () => { const d = await own.cut(); return gone ? undefined : d; }, make: (seen) => { const pc = own.make(seen); return { ...pc, last: async () => { const d = await pc.last(); if (gone) throw new Error('the disk cannot be read'); return d; } }; } });
-  const { practice, ends, state } = await tab(db(), { pcs });
+  const { practice, ends, until, state } = await tab(db(), { pcs });
   gone = true;
   if (how === 'by the next entry') await practice.save({ ...ANA, name: 'Sample, Ana' }, ONE); else await practice.cut();
-  await vi.waitFor(() => expect(practice.question()).toBeDefined());
+  await until(ONE, 'a question', () => !!practice.question());
   gone = false;
   expect(practice.question()).toMatchObject({ files: undefined, usable: false });
   await practice.choose('last', practice.question()!.number);
@@ -136,13 +138,12 @@ it('nobody can read the disk of a computer that makes room for the book that was
   one.practice.close();
   let gone = false;
   const pcs = (own: Computers): Computers => ({ ...own, make: (seen) => { const pc = own.make(seen); return { ...pc, last: async () => { const d = await pc.last(); if (gone) { gone = false; throw new Error('the disk cannot be read'); } return d; } }; } });
-  const { practice } = await tab(name, { pcs }); // a computer with the last good book stands there
+  const { practice, until } = await tab(name, { pcs }); // a computer with the last good book stands there
   const first = practice.question()!.number;
   gone = true;
   await practice.choose('found', first);
-  await vi.waitFor(() => expect(practice.question()).toMatchObject({ files: undefined }));
-  expect(practice.question()).toMatchObject({ id: undefined });
-  expect(practice.question()!.number).not.toBe(first);
+  await until(ONE, 'another question', () => !!practice.question() && practice.question()!.number !== first);
+  expect(practice.question()).toMatchObject({ id: undefined, files: undefined });
   practice.close();
 });
 

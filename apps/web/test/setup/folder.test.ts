@@ -19,7 +19,8 @@ it('stops at the limit while it walks, not after the whole disk', async () => {
   [opened, lists] = [0, 0];
   expect(await walk([folder('/A', (i) => file(`/A/${i}`), 1_000_000)])).toBe('tooBig');
   expect(lists).toBeLessThanOrEqual(MOST_FILES / 100 + 1);
-  expect(opened).toBe(0);
+  // What is heard of is opened at once, for the rest of the list may never come. But never more than 50 at a time.
+  expect(opened).toBeLessThanOrEqual(50);
   const deep = (path: string): FileSystemEntry => folder(path, (i) => deep(`${path}/${i}`), 50);
   expect(await walk([deep('/B')])).toBe('tooBig');
 });
