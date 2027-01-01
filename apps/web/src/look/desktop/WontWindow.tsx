@@ -7,7 +7,7 @@ export function WontWindow() {
   return (
     <>
       <ul className="wont">{LIST.map((key) => <li key={key}>{t(key)}</li>)}</ul>
-      <a href="/setup/" target="_blank" rel="noopener" style={{ display: 'inline-block', padding: '12px 16px' }}>{t('fitAsk')}</a>
+      <a href="/setup/" target="_blank" rel="noopener" style={{ display: 'inline-block', padding: '12px 16px', color: 'inherit' }}>{t('fitAsk')}</a>
     </>
   );
 }
