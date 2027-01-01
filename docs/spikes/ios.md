@@ -103,6 +103,26 @@ Each has a test in `SameTests` that failed on the code before. After a person cl
 
 The warning came from the bar that the system puts over the keyboard (`ToolbarItemGroup(placement: .keyboard)`): one warning with it, none without it, at the moment when the keyboard opens on the name box. No size of ours was wrong. The buttons are now a row of our own above the keyboard. The number of rows of the old screen can also no longer be below 0.
 
+## Save and the keyboard
+
+Now and then every tap after Save took 60 seconds in the screen tests. XCTest counts the animations that the system begins and ends, and waits up to 60 seconds for a missing end. The app did not freeze: its main thread was idle and it answered.
+
+The animation that never reported its end was the slide of the keyboard at Save, while the bar with Save and the boxes gave way to the answer. In the run that was looked at, 14 began, 13 ended, and no layer moved any more.
+
+One loop of Save on a simulator with slow cores, for each way. A loop stops at its first wait.
+
+| At Save | Loops | Rounds | Waits of 60 s |
+|---|---:|---:|---:|
+| As it was | 1 | 25 | 1 |
+| The answer waits until the keyboard is gone | 1 | 23 | 1 |
+| **The keyboard goes at once, without its slide** | 2 | 122 | 0 |
+
+Two more loops broke off with another error while other builds ran beside them: 7 rounds of the first way and 1 of the third. They count as neither. Before the change the loops had 1 wait in about 24 rounds. 122 rounds without one by luck have a chance of about 0.6 in 100.
+
+So the keyboard goes at Save without its slide. No test waits longer or skips a look.
+
+**Still open:** once, on GitHub, the test that joins a shop by a typed code stood still after the tap on the code box. It was never seen again in 4 loops on slow cores, and there is no stack of it, so its cause is not known. One thing gives the same picture: with the system's privacy service (`tccd`) stopped for 20 seconds, the keyboard's own queue stood still at that tap. `screens.py` writes down the stack of the app if it happens again.
+
 ## What only a real phone can show
 
 | State | Simulator | Real phone |
