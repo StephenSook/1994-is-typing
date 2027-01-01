@@ -1,6 +1,6 @@
 import type { JobAnswer, JobInSnapshot, LiveEvent } from '@1994/contract';
 import './match';
-import { bare, emptied, initial, settled, type EventOf, type Page } from './page';
+import { bare, doubtful, emptied, initial, settled, sure, type EventOf, type Page } from './page';
 import type { Unread } from './hear';
 import { note, textOf } from './note';
 import { neither, type Damaged, type On } from './proofs';
@@ -9,8 +9,8 @@ export { initial, type Page };
 
 /** A new connection: its numbers begin again. `ended`: there was a line before, so the page can have missed something at its end. */
 export function reconnect(page: Page, ended = true): Page {
-  const next = { ...page, seq: 0, live: false, needSnapshot: true, keyboard: undefined, needFullScreen: page.needFullScreen || !!page.screen };
-  return ended ? { ...stirred(next), proofs: new Map([...page.proofs].map(([id, on]) => [id, typeof on === 'object' ? { at: on.at } : on])) } : next;
+  const next = doubtful({ ...page, seq: 0, live: false, keyboard: undefined, needFullScreen: page.needFullScreen || !!page.screen });
+  return ended ? stirred(next) : next;
 }
 
 export function signalAge(page: Page, now: number) {
@@ -106,7 +106,7 @@ export function answer(page: Page, job: JobAnswer, { at, late, fits }: Came): Pa
   const [asks, proofs] = [new Set(said.asks), new Map(said.proofs)];
   asks.delete(id);
   if (said.book.get(id)?.torn) return { ...said, asks };
-  if (final) proofs.set(id, fits ? { at, ...(page.live && { plain: true as const }) } : 'unfit'); else proofs.delete(id);
+  if (final) proofs.set(id, fits ? { at, ...(sure(page) && { plain: true as const }) } : 'unfit'); else proofs.delete(id);
   return { ...said, asks, proofs, jobs: new Map(said.jobs).set(id, final && fits ? job : bare(job)) };
 }
 
@@ -119,7 +119,8 @@ export function forget(page: Page, id: string): Page {
 /** The page under these rights. They only go up. Then the values go and every proof but one with its time, and what was unfit for the old ones can be right now. */
 function under(page: Page, rights: number): Page {
   if (!page.rights || rights <= page.rights) return rights <= page.rights ? page : { ...page, rights };
-  const next = renewed(emptied(page, { rights }));
+  // First the plain ones: after emptied() none is left to find.
+  const next = emptied(renewed(page), { rights });
   return { ...next, proofs: new Map([...next.proofs].filter(([, on]) => on !== 'unfit')) };
 }
 
@@ -155,7 +156,7 @@ function take(before: Page, e: LiveEvent, now: number, unread?: Unread): Page {
   if (e.t === 'record' && e.op === 'too_large') next.large = new Map(page.large).set('key' in e ? e.key : '', e.rev);
   if (e.t === 'snapshot') {
     // It is older than the page, so it is no picture of now. What it says of each entry is compared all the same.
-    if (e.eventNo < page.eventNo || e.headRev < page.headRev) return { ...e.jobs.reduce((all, job) => named(all, job, said(job)), lost(next)), needSnapshot: true };
+    if (e.eventNo < page.eventNo || e.headRev < page.headRev) return doubtful(e.jobs.reduce((all, job) => named(all, job, said(job)), stirred(next)));
     const there = new Set(e.jobs.map((j) => j.id));
     const now = renewed(next);
     // What the picture does not name is as it was, as far as anybody knows. In the line it is not any more, because the picture has all of those.
@@ -174,7 +175,7 @@ function take(before: Page, e: LiveEvent, now: number, unread?: Unread): Page {
   const heard = e.t === 'job' ? named(next, e, said(e)) : next;
   if (base.needSnapshot || gap) {
     const rev = e.t === 'record' ? e.rev : e.t === 'job' ? e.headRev : 0;
-    return { ...heard, headRev: Math.max(page.headRev, rev), needSnapshot: true, needFullScreen: needFullScreen || !!base.screen || e.t === 'screen' };
+    return doubtful({ ...heard, headRev: Math.max(page.headRev, rev), needFullScreen: needFullScreen || !!base.screen || e.t === 'screen' });
   }
   switch (e.t) {
     case 'screen': return screenUpdate(next, e);
@@ -183,7 +184,7 @@ function take(before: Page, e: LiveEvent, now: number, unread?: Unread): Page {
       return { ...next, boxes: new Map(page.boxes).set(e.jobId, phases) };
     }
     case 'job': return { ...heard, headRev: Math.max(page.headRev, e.headRev) };
-    case 'power': return { ...next, power: e.state, needSnapshot: e.state !== 'on' };
+    case 'power': { const to = { ...next, power: e.state }; return e.state === 'on' ? to : doubtful(to); }
     case 'keyboard': return { ...next, keyboard: e };
     case 'line': return { ...next, paused: e.paused, lineReason: e.reason };
     case 'record': return { ...next, headRev: Math.max(page.headRev, e.rev) };

@@ -4,7 +4,7 @@ import { CONTRACT_VERSION, type CloudJob, type DoorAnswer, type Form, type Guest
 import { backend } from '../phone/backend';
 import { ANSWER_IN } from '../phone/clocks';
 import { live } from '../phone/live';
-import { emptied, initial, seeded, heardOf, type Page } from '../phone/page';
+import { doubtful, emptied, initial, seeded, heardOf, sure, type Page } from '../phone/page';
 import { answer, disturbed, forget, reconnect } from '../phone/store';
 import { eraseRows, openOutbox } from '../phone/outbox';
 import { fromDoor } from '../phone/door';
@@ -127,7 +127,8 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     const [at, asked, heard, known, rights] = [clock.now(), right.asks(), words(id), versionOf(id), now.get().page?.rights ?? 0];
     let over = false;
     const going = api.readJob(id, shop!.shopId).catch((error: unknown) => (error instanceof NoSuchJob ? null : readable(error))).then((job): Said => {
-      const undisturbed = !over && heard === words(id);
+      // A device that slept can hear the answer before the clock.
+      const undisturbed = !over && asked.at + ANSWER_IN > (clock.steady ?? clock.now)() && heard === words(id);
       if (!job) {
         // What was heard of this number is over. The next job under it begins at its first version.
         if (undisturbed && (versionOf(id) || entryOf(id)?.taken)) { missing(id); mine(); turn((page) => forget(page, id)); }
@@ -178,7 +179,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     // Whoever named them, the picture or the database: what this person may see is another thing now. So all of it goes. What was asked for goes on.
     if (before?.rights && page.rights > before.rights) { right.forget(); now.set(hidden(now.get())); }
     // A line that has brought its picture says with each message that this person may see what is there.
-    if (page.live && page.seq !== seq) confirm();
+    if (sure(page) && page.seq !== seq) confirm();
     seq = page.seq;
     put(page);
     // The machine named it, so the shop has it, also one that it said no to or did not find. That stays known when the next answer does not come.
@@ -186,6 +187,8 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     for (const { id } of named) learn(id, { it: 'answer' });
     if (named.length) mine();
     keepMarks();
+    // The line is open, and its picture is missing from now on. That can take long, so the shop is asked about each Saved at once: rule 9.
+    if (before && sure(before) && page.live && !sure(page)) for (const id of page.proofs.keys()) questions.must(id);
     questions.pump();
   };
 
@@ -466,7 +469,11 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     if (!receipt || !previewFits(preview, receipt, form)) throw Error('Wrong preview');
   }
 
-  const network = (said?: Event) => now.set({ phone: { ...now.get().phone, offline: said ? said.type === 'offline' : !navigator.onLine } });
+  const network = (said?: Event) => {
+    const offline = said ? said.type === 'offline' : !navigator.onLine;
+    now.set({ phone: { ...now.get().phone, offline } });
+    if (offline) turn(doubtful); else socket?.back();
+  };
   window.addEventListener('online', network);
   window.addEventListener('offline', network);
   // It can have come back while this page had no line, and then nobody heard of it.

@@ -125,7 +125,7 @@ it('an undo is only Undone when its receipt is about that entry, its record, and
   const page = all.open();
   const said = (change: object) => {
     const job = { ...waitingJob({ id: ID, kind: 'undo' }), state: 'saved', stateVersion: 4, queuePosition: undefined, receipt: { ...right, ...change } } as never;
-    page.now.set({ mine: [undo], phone: { mode: 'cloud' }, page: { ...initial('1994'), live: true } });
+    page.now.set({ mine: [undo], phone: { mode: 'cloud' }, page: { ...initial('1994'), live: true, needSnapshot: false } });
     page.now.set({ page: answer(page.now.get().page!, { ...(job as JobAnswer), shopId: '1994', rightsVersion: 1 }, { at: 1, fits: fits(job, told(page.now.get())) }) });
     return key(page);
   };

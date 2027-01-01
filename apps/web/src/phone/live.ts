@@ -1,7 +1,7 @@
 import { ClientMessage, DoorAnswer, type Door, type Key } from '@1994/contract';
 import { HERE_EVERY, LOST_AFTER, PICTURE_IN } from './clocks';
 import { hear } from './hear';
-import { emptied } from './page';
+import { doubtful, emptied } from './page';
 import { initial, lost as shaken, receive, reconnect, signalAge, type Page } from './store';
 import { waitAfter } from './wait';
 
@@ -98,6 +98,9 @@ export function live(options: Options) {
     if (!closed) schedule(waitAfter(failures++));
   }
 
+  /** It said nothing for so long that nobody can say what became of it. */
+  const mute = () => !!page.seq && (signalAge(page, steady()) ?? 0) >= LOST_AFTER;
+
   /** false = it did not go out. A dead line starts again by itself. */
   function send(message: ClientMessage) {
     if (!socket) return false;
@@ -116,7 +119,7 @@ export function live(options: Options) {
     const left = LOST_AFTER - (signalAge(page, steady()) ?? 0);
     cancelHere = clock.later(Math.min(HERE_EVERY, Math.max(0, left)), async () => {
       if (id !== generation || closed) return;
-      if ((signalAge(page, steady()) ?? 0) >= LOST_AFTER) return retry();
+      if (mute()) return retry();
       if (!sight.seen() || send({ t: 'here' })) sayHere();
     });
   }
@@ -129,14 +132,14 @@ export function live(options: Options) {
     if (resting) {
       failures = 0;
       void open();
-    } else if (page.seq && (signalAge(page, steady()) ?? 0) >= LOST_AFTER) {
+    } else if (mute()) {
       // Nobody can say what became of that line meanwhile. A new one brings its own picture.
       failures = 0;
       retry();
     } else if (page.seq && send({ t: 'here' })) {
       sayHere();
       // Nothing old is shown as the present until the machine has told it all again.
-      if (slept) { update({ ...page, needSnapshot: true }); askSnapshot(); }
+      if (slept) { update(doubtful(page)); askSnapshot(); }
     }
   });
 
@@ -151,7 +154,7 @@ export function live(options: Options) {
     if (!event || unread) badMessages++;
     if (lost) {
       // What it said can be anything, so nothing good is said any more until the machine has told it all again.
-      update({ ...shaken(page), needSnapshot: true });
+      update(doubtful(shaken(page)));
       if (socket === current) askSnapshot();
       return;
     }
@@ -199,7 +202,7 @@ export function live(options: Options) {
       current.onmessage = e => {
         if (socket !== current) return;
         // A sleeping phone may receive buffered messages before the renewal timer runs.
-        if (clock.now() >= endsAt) return retry();
+        if (clock.now() >= endsAt || mute()) return retry();
         message(current, e.data);
       };
       current.onclose = current.onerror = () => { if (socket === current) retry(); };
@@ -223,8 +226,12 @@ export function live(options: Options) {
     letGo() { page = emptied(page); },
     /** True from the question at the door until the first picture, or until the next wait. */
     get opening() { return trying && !page.live; },
+    /** The network is back. What was said meanwhile is lost, also when the socket still looks open, so the machine tells it all again. */
+    back() { if (socket && page.needSnapshot) askSnapshot(); },
     /** The database said something about a job. */
     change(run: (page: Page) => Page) {
+      // A device that slept can hear the database before its clocks.
+      if (socket && mute()) retry();
       const next = run(page);
       if (next === page) return;
       const more = page.rights && next.rights > page.rights;

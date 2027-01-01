@@ -1,7 +1,7 @@
 // When the shop is asked about an entry: docs/plan/CONTRACT.md, rules 9, 10 and 13. Every question goes out here, so there is one for each entry at a time, three in all.
 import type { JobAnswer } from '@1994/contract';
 import { askOpenEntriesEvery, askTheRightAfter } from '@1994/contract/clocks.json';
-import type { Page } from '../phone/page';
+import { sure, type Page } from '../phone/page';
 import { waitAfter } from '../phone/wait';
 import { LetGo } from './now';
 
@@ -56,7 +56,7 @@ export function asker(o: Options) {
     if (!known) return { now: o.taken(id) };
     if (known.torn || on === 'unfit' || state === 'unsure') return { now: false };
     if (note.must) return { now: true };
-    if (state === 'saved' || state === 'undone') return { now: typeof on !== 'object' || (!on.plain && page.live) };
+    if (state === 'saved' || state === 'undone') return { now: typeof on !== 'object' || (!on.plain && sure(page)) };
     if (page.live || !known.state || !OPEN.has(known.state)) return { now: false };
     const left = note.asked + OPEN_EVERY - o.steady();
     return { now: left <= 0, left };
