@@ -44,6 +44,9 @@ test('watch it again plays what this page received, marked as a replay, and is g
   await place.press('End');
   await expect(glass(page)).toContainText('SAMPLE, ANN');
   await expect(sheet(page).locator('.x-step')).toHaveText('Saved');
+  // The number of the customer stood in this picture. Nobody on a phone sees it, here too.
+  await expect(glass(page)).toContainText(/Codigo.*\*{5}/);
+  await expect(glass(page)).not.toContainText('924');
   await place.press('Home');
   await expect(glass(page)).not.toContainText('SAMPLE, ANN');
   await expect(glass(page)).toContainText('S.C.C.V');
@@ -122,8 +125,13 @@ test('the real program can be watched again in the practice copy', async ({ page
   await expect(shop.answer).toContainText('Saved in this browser', { timeout: 40000 });
   await more(page, shop, 'Watch it again');
   await expect(sheet(page).locator('.x-step')).toHaveText(/Typing in .*Name/);
-  await expect(sheet(page)).not.toContainText('missed a part');
+  await expect(sheet(page)).not.toContainText('is missing');
+  await expect(sheet(page)).toContainText(/Typed at .+, in .+/);
   await expect(glass(page)).toContainText('SAMPLE, ANN', { timeout: 20000 });
+  // The program had the example before it still open. The replay begins with the empty form all the same.
+  await sheet(page).getByRole('slider').press('Home');
+  await expect(glass(page)).toContainText('S.C.C.V');
+  await expect(glass(page)).not.toContainText('SAMPLE');
 });
 
 test('reads the saved record from the file, not from what was typed', async ({ page, shop }) => {
@@ -162,9 +170,10 @@ test('the helper gets the text that the person saw, without the hidden boxes', a
   expect(text).toMatch(/State: The old program said no, CODIGO JA CADASTRADO/);
   expect(text).toMatch(/Last step: Typing in State, then a hidden box/);
   expect(text).toContain('SAMPLE, ANN');
-  // The number of the customer is a box that nobody on the phone sees. The program had 923 in it.
+  // The number of the customer is a box that nobody on the phone sees. The program had 924 in it.
+  await expect(page.locator('.old .crt-words').first()).toContainText('924');
   expect(text).toMatch(/Codigo.*\*{5}/);
-  expect(text).not.toContain('923');
+  expect(text).not.toContain('924');
   await sheet(page).getByRole('button', { name: 'Copy the text' }).click();
   await expect(sheet(page).getByRole('status').filter({ hasText: 'Copied.' })).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(text);
@@ -174,11 +183,12 @@ test('the helper gets the text that the person saw, without the hidden boxes', a
 
 test('the closing list has the true states and the age of the oldest that waits, on one page of paper', async ({ page, shop }) => {
   await page.clock.install();
+  const came: string[] = [];
+  page.on('requestfinished', (request) => came.push(request.url()));
   await shop.afterExample();
   await saved(shop, 'Sample, Ann');
-  // The next one never leaves the phone. The sheet was opened before, so its files are here.
-  await more(page, shop);
-  await page.keyboard.press('Escape');
+  // The next one never leaves the phone. Nobody opened the sheet before, but its files came when the browser had nothing else to do.
+  await expect.poll(() => ['js', 'css'].map((end) => came.some((url) => new RegExp(`/Sheet-[^/]+\\.${end}$`).test(url)))).toEqual([true, true]);
   await shop.button('Add another').click();
   await page.context().setOffline(true);
   await shop.person('Sample, Bea');
@@ -193,7 +203,7 @@ test('the closing list has the true states and the age of the oldest that waits,
   await expect(rows).toHaveCount(2);
   await expect(rows.nth(0)).toContainText(/Sample, Bea.*waiting on this phone/);
   await expect(rows.nth(1)).toContainText('Sample, Ann');
-  await expect(sheet(page)).toContainText('Only entries from this phone.');
+  await expect(sheet(page)).toContainText(/Only entries from this phone\. Times: .+ Time/);
 
   await page.evaluate(() => { window.print = () => { Object.assign(window, { printed: true }); }; });
   await sheet(page).getByRole('button', { name: 'Print' }).click();
@@ -204,6 +214,29 @@ test('the closing list has the true states and the age of the oldest that waits,
   const paper = (await page.pdf({ format: 'A4' })).toString('latin1');
   expect(paper.match(/\/Type\s*\/Page\b/g)).toHaveLength(1);
 });
+
+for (const [lang, save, part] of [['nl', 'Opslaan', 1], ['el', 'Αποθήκευση', 0]] as const) {
+  test(`long words and large letters stay inside their places on a narrow phone: ${lang}`, async ({ page, shop }) => {
+    await voices(page, [{ lang, localService: true }]);
+    await shop.afterExample();
+    await shop.person();
+    await shop.button('More').click();
+    await shop.field('Tax number').fill('11122233344');
+    await page.locator('select:has(option[value=ar])').selectOption(lang);
+    await shop.button(save).click();
+    await page.setViewportSize({ width: 320, height: 700 });
+    await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
+    await page.locator('.x-more').click();
+    await page.locator('.x-menu button').nth(part).click();
+    await expect(page.locator(part ? '.x-aloud dt' : '.x-play input').last()).toBeVisible();
+    const tooWide = await page.locator('.x').evaluate((all) => [...all.querySelectorAll('dt, dd, button, .x-in')].filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => el.textContent));
+    expect(tooWide).toEqual([]);
+    if (part) return;
+    const [button, place] = [await page.locator('.x-play button').boundingBox(), await page.locator('.x-play input').boundingBox()];
+    expect(place!.width).toBeGreaterThan(150);
+    expect(button!.x + button!.width <= place!.x || button!.y + button!.height <= place!.y, 'the button and the slider lie apart').toBe(true);
+  });
+}
 
 test('names the box that lost letters, from the receipt', async ({ page, shop }) => {
   // The check of this shop finds a shorter name in the file than the one that was asked for.
