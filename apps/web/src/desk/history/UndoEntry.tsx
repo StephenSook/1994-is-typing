@@ -36,6 +36,7 @@ export function UndoEntry({ state, target, say }: { state: DeskState; target: st
     <div className="hist-undo">
       <p role="status">{undo.at === 'asking' ? say('looking') : why}</p>
       <button type="button" ref={button} aria-disabled={waits} onClick={() => { if (!waits) void ask(); }}>{why ? say('again') : say('undoThis')}</button>
+      {undo.at === 'asking' && <button type="button" onClick={() => { rest(); button.current?.focus(); }}>{t('buttonKeep')}</button>}
     </div>
   );
 }

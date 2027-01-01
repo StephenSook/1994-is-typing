@@ -44,8 +44,8 @@ export interface DeskActs {
   give?: () => void;
   press?: (key: Key) => void;
   restore?: (rev: number, head: number, shopId: string) => void;
-  /** What would go with this entry. Undefined: no answer came, and the phone says so. */
-  previewUndo?: (jobId: string) => Promise<UndoPreview | undefined>;
+  /** What would go with this entry. It can take minutes. Undefined: no answer came, and the phone says so. */
+  previewUndo?: (jobId: string, signal?: AbortSignal) => Promise<UndoPreview | undefined>;
   undo?: (preview: UndoPreview) => Promise<void>;
   /** Starts the copy of the program in this browser. */
   practise?: (newBook?: boolean) => void;

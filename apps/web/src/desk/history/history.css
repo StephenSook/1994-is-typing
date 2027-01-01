@@ -41,6 +41,7 @@
 .hist .hist-job { margin-top: 14px; padding: 8px; background: var(--head); color: inherit; }
 .hist-acts { display: grid; gap: 10px; margin-top: 18px; }
 .hist-acts > button, .hist-undo > button { width: 100%; }
+.hist-undo > button + button { margin-top: 10px; }
 .hist-undo > p:empty { display: none; }
 .hist-undo > p { padding: 4px 0 8px; }
 .hist-undo[role='group'] { padding: 12px; border: 2px solid var(--ink); }
