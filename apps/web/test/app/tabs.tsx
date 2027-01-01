@@ -20,7 +20,7 @@ export function lockManager() {
       await null;
       if (held && !steal) return run(null);
       held?.stolen(new DOMException('Somebody else has it', 'AbortError'));
-      const own = { stolen: (_why: unknown) => undefined as void };
+      const own: { stolen: (why: unknown) => void } = { stolen: () => undefined };
       const over = new Promise((_, fail) => { own.stolen = fail; });
       held = own;
       return Promise.race([over, Promise.resolve(run({} as Lock)).then(() => { if (held === own) held = undefined; })]);

@@ -6,7 +6,8 @@ import { OldScreen } from '../../src/look/crt';
 import { machineOf } from '../../src/desk/machine';
 import { OldComputer } from '../../src/desk/OldComputer';
 import { whatNow } from '../../src/desk/whatNow';
-import { atRest, jobOf, LetGo, type Now } from '../../src/app/now';
+import { markOf } from '../../src/app/mark';
+import { atRest, jobOf, LetGo, versionOf, type Now } from '../../src/app/now';
 import { sccv, customer } from '../../src/app/programs/sccv';
 import { startPractice } from '../../src/app/startPractice';
 import { statusOf } from '../../src/app/usePhone';
@@ -19,6 +20,7 @@ import { LATER, phone, table } from './real-line';
 
 const words = await loadWords('en');
 afterEach(() => vi.useRealTimers());
+const SHOP = '7c0f2f8a-3a55-4c1b-8d2e-90b1f0a4c5d6';
 const SECRET = '11122233344000';
 const whole = receiptFor(ID, mine().send);
 const less: ReceiptView = { ...whole, hidden: true, fields: whole.fields.filter((f) => f.key !== 'cic') };
@@ -156,7 +158,10 @@ it('the practice copy begins without the shop, and the shop begins without the p
   expect(now.get().page).toBeNull();
   now.set({ page: { ...initial('practice'), jobs: new Map([[ID, saved(whole)]]) } });
   gone(Error('The book is gone'));
-  await vi.waitFor(() => expect(now.get().page).toBeNull());
+  // Only the versions stay, for the way back. No word and no picture.
+  await vi.waitFor(() => expect(now.get().page?.jobs.size ?? 0).toBe(0));
+  expect([now.get().page?.screen, now.get().page?.bytes, now.get().left]).toEqual([undefined, undefined, undefined]);
+  expect(versionOf(now.get(), ID)).toBe(4);
   expect(told(now.get())).not.toContain(SECRET);
 });
 
@@ -221,4 +226,11 @@ it('the glass says that the old computer is on to somebody who may not see its s
   expect(glass({ sees: false })).not.toContain('Starting the old computer');
   expect(glass({ sees: false })).not.toContain('The old program is open');
   expect(glass({ sees: false }, { power: 'starting' })).toContain('Starting the old computer');
+});
+
+it('an older word takes no proof away, and a newer one does', () => {
+  const entry = mine(undefined, { shopId: SHOP, tried: true, taken: true, proven: 7 });
+  const at = (job: Partial<JobInSnapshot>) => markOf({ ...atRest(true, [entry], 0), page: { ...initial(SHOP), needSnapshot: false, jobs: new Map([[ID, { id: ID, kind: 'add', stateVersion: 1, ...job } as JobInSnapshot]]) } }, entry, 9);
+  expect([at({ state: 'waiting' }), at({ state: 'checking', stateVersion: 3 })]).toEqual([7, 7]);
+  expect([at({ state: 'undone', stateVersion: 5 }), at({ state: 'refused', stateVersion: 5 })]).toEqual([undefined, undefined]);
 });

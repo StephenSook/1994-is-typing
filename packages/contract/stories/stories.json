@@ -1825,7 +1825,7 @@
       {"do": "read", "hears": {"answer": "job", "job": {"id": "id:J", "kind": "add", "state": "undone", "stateVersion": 5}}},
       {"do": "snapshot", "seq": 1, "headRev": 8, "eventNo": 8, "jobs": [{"id": "id:J", "kind": "add", "state": "saved", "stateVersion": 4, "receipt": {"jobId": "id:J", "place": "cloud", "kind": "add", "rev": 8, "device": "phone", "file": "CVBCLIEN.DBF", "changedRowKey": "23", "rowsBefore": 22, "rowsAfter": 23, "ms": 7420, "fields": [{"key": "code", "shown": "23", "found": "23"}, {"key": "name", "asked": "ANN SAMPLE", "shown": "ANN SAMPLE", "found": "ANN SAMPLE"}, {"key": "address", "asked": "RUA 1, N. 2-B", "shown": "RUA 1, N. 2-B", "found": "RUA 1, N. 2-B"}, {"key": "postcode", "asked": "13010000", "shown": "13010000", "found": "13010000"}, {"key": "state", "asked": "SP", "shown": "SP", "found": "SP"}, {"key": "phone", "asked": "00195550101", "shown": "00195550101", "found": "00195550101"}, {"key": "city", "asked": "", "shown": "", "found": ""}, {"key": "rg", "asked": "", "shown": "", "found": ""}, {"key": "cic", "asked": "", "shown": "", "found": ""}, {"key": "birthday", "asked": "", "shown": "", "found": ""}, {"key": "group", "asked": "N", "shown": "N", "found": "N"}], "hidden": false}}]}
     ],
-    "say": "checking_again",
+    "say": "undone",
     "counts": {"never": 0, "unknown": 0, "refused": 0}
   },
   {

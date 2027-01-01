@@ -39,6 +39,9 @@ const ownClock: Clock = {
 };
 const LOOK_EVERY = 15000;
 const CUT_ENDS = new Set(['ready', 'failed']);
+/** What this page sent and has no answer to yet, by the number of the job. It goes on when the line that sent it is closed, so the next line has to know of it. */
+const onItsWay = new Map<string, Promise<unknown>>();
+const SENDS: ReadonlySet<string> = new Set(['addJob', 'requestUndo', 'restoreCopy', 'takeKeyboard']);
 const noRoom = () => new DOMException('This browser has no room', 'QuotaExceededError');
 const status = (error: unknown) => (error && typeof error === 'object' && 'status' in error ? Number(error.status) : 0);
 
@@ -53,7 +56,19 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
   const api = new Proxy(server, { get(of, name: keyof typeof server) {
     const ask = of[name] as (...args: unknown[]) => unknown;
     return name === 'enter' || name === 'stopWakes' ? ask : async (...args: unknown[]) => {
-      const said = await inEpoch(now, async () => ask(...args));
+      const id = args[0] && typeof args[0] === 'object' && 'id' in args[0] ? String(args[0].id) : String(args[0]);
+      const said = await inEpoch(now, async () => {
+        // The shop cannot say that it does not have a job that is still on its way there.
+        if (name === 'readJob' && onItsWay.has(id)) {
+          const began = epoch();
+          await onItsWay.get(id)!.catch(() => undefined);
+          if (epoch() !== began || !now.get().working) throw new LetGo();
+        }
+        const going = Promise.resolve(ask(...args));
+        if (!SENDS.has(name)) return going;
+        onItsWay.set(id, going);
+        return going.finally(() => { if (onItsWay.get(id) === going) onItsWay.delete(id); });
+      });
       if (said && typeof said === 'object') bornIn.set(said, epoch());
       return said;
     };
@@ -98,6 +113,13 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
       const [before, asked] = [head(), entryOf(id)?.asked];
       const job = await next();
       if ((job.state !== 'saved' || before === head()) && asked === entryOf(id)?.asked) return job;
+    }
+  }
+  /** Sends one job. When the shop has answered it once, trouble with the next question is no answer to the send. */
+  async function sent(id: string, send: () => Promise<JobAnswer>) {
+    let had = false;
+    try { return await fresh(id, async () => { const job = await send(); had = true; return job; }); } catch (error) {
+      throw had && !(error instanceof LetGo) ? new UnclearAnswer() : error;
     }
   }
   /** Something happened to an entry of this phone. It counts on this page also when there is no room to write it down. */
@@ -240,7 +262,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     const own = await openOutbox({
       shopId, onError, readJob: readOwn,
       // The machine can have named it while it waited here. Then it is there already, and is only asked about.
-      send: (job) => (entryOf(job.id)?.taken ? readOwn(job.id) : fresh(job.id, () => api.addJob(job))),
+      send: (job) => (entryOf(job.id)?.taken ? readOwn(job.id) : sent(job.id, () => api.addJob(job))),
       onChange: (_, answer) => { if (answer) answered(answer); count(); void refused(); },
       mayGo(id) {
         const entry = entryOf(id);
@@ -256,8 +278,8 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     outbox = own;
     count();
     await refused();
-    await goOn(shopId);
-    if (!over()) lookAgain();
+    // A request can take long. The page is open before that.
+    void goOn(shopId).catch(onError).then(() => { if (!closed && outbox === own) lookAgain(); });
   }
 
   /** A tab that was closed cannot send what it left. So each open one looks for that now and then. */
@@ -362,7 +384,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
       inThisShop(here);
       if (!session.remember(entry)) throw noRoom();
       mine();
-      try { job = await fresh(id, () => run(id)); } catch (error) {
+      try { job = await sent(id, () => run(id)); } catch (error) {
         // After a clear no the next try is a new one.
         if (!(error instanceof UnclearAnswer) && permanentReason(error)) notThere(id);
         throw error;

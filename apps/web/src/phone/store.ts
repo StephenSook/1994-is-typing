@@ -1,4 +1,5 @@
 import type { JobInSnapshot, LiveEvent } from '@1994/contract';
+import './match';
 import { highest, initial, settled, type EventOf, type Page } from './page';
 
 export { initial, type Page };
@@ -118,11 +119,11 @@ function take(page: Page, e: LiveEvent, now: number, unread?: ReadonlySet<string
       const job = latest(page, e, !!unread);
       if (!job || job === old) return next;
       if (e.state === 'saved' && e.headRev < page.headRev) return { ...next, needSnapshot: true, away: undefined, omitted: highest(page.omitted, [e]) };
-      // A restore or undo can also change jobs we have not heard about yet.
+      // A restore or undo can also change jobs we have not heard about yet. And when the book is more than one step further, nobody told what was between.
       const needSnapshot = e.state === 'saved' && changesOthers(e);
       const jobs = new Map(page.jobs).set(e.id, job);
       const still = [...page.unread.keys()].filter((id) => id !== e.id);
-      return { ...next, jobs, unread: notRead(jobs, unread ? [...still, e.id] : still), headRev: Math.max(page.headRev, e.headRev), ...(e.state === 'saved' && !needSnapshot && { toldRev: e.headRev }), needSnapshot };
+      return { ...next, jobs, unread: notRead(jobs, unread ? [...still, e.id] : still), headRev: Math.max(page.headRev, e.headRev), ...(e.state === 'saved' && !needSnapshot && e.headRev === page.toldRev + 1 && { toldRev: e.headRev }), needSnapshot };
     }
     case 'power': return { ...next, power: e.state, needSnapshot: e.state !== 'on', away: e.state !== 'on' || undefined };
     case 'keyboard': return { ...next, keyboard: e };

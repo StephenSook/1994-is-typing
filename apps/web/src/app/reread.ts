@@ -25,7 +25,7 @@ export function reread(draft: Draft, now: RecordRow | undefined, at: number, how
   if (!old || !now || now.key !== old.key) return { ...draft, at };
   // A page that asked twice can hear the older answer last.
   if (now.rowVersion < (draft.newer ?? old).rowVersion) return { ...draft, at };
-  if (bare || (now.rowVersion === old.rowVersion && now.hash === old.hash)) return openAgain(draft, now, at, how);
-  const untouched = !Object.keys(onlyOwn(draft, how.fields, how.reader).values).length && of(old.values, how.name) === of(now.values, how.name);
+  if (bare === true || (now.rowVersion === old.rowVersion && now.hash === old.hash)) return openAgain(draft, now, at, how);
+  const untouched = !bare && !Object.keys(onlyOwn(draft, how.fields, how.reader).values).length && of(old.values, how.name) === of(now.values, how.name);
   return untouched ? openAgain(draft, now, at, how) : { ...draft, at, newer: now };
 }

@@ -1,6 +1,6 @@
 // Everything the page knows about the old computer, in one place. line.ts writes it, the page only reads it.
 import type { CutStatus, Form, JobInSnapshot, Key, RecordRow, ReceiptView, UndoPreview } from '@1994/contract';
-import { proofOf, type Behind } from '../phone/match';
+import { proofOf, type Behind } from '../phone/proof';
 import { emptied, type Page } from '../phone/page';
 import type { Phone } from '../phone/says';
 import type { Mine } from '../session';
@@ -22,6 +22,8 @@ export interface Now {
   /** False: another tab of this browser works. This one is quiet. */
   working: boolean;
   phone: Phone;
+  /** While the practice copy runs: the shop in the cloud, and the versions that were heard there. An older word is not believed after the way back either. */
+  left?: Pick<Now, 'page' | 'shopId'>;
   /** Entries that the shop refused to take at all, with its code. They were never typed. UNKNOWN: nobody could tell. */
   failed: ReadonlyMap<string, string>;
   /** Entries that are only on this phone. One that went out and has no answer is not among them. */

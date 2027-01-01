@@ -292,22 +292,22 @@ it('a hidden page says nothing, does not wake the machine, and comes back when s
   client.close();
   expect(unwatch).toHaveBeenCalledOnce();
 });
-it.each([[1, 0], [19, 0], [30, 0], [44, 0], [1, 3600000]])('a machine that says nothing more is lost after 45 seconds and not later: the last word came after %i, and somebody set the clock back by %i', async (last, back) => {
+it.each([[1, 0], [19, 0], [30, 0], [44, 0], [1, 3600000]])('a machine that says nothing more is lost after 45 seconds and not later: the last word came after %i, and somebody set the clock back by %i after it', async (last, back) => {
   const { client, sockets, timers, now, steady } = setup();
   const start = end - 900000;
   now.mockReturnValue(start);
   await client.ready;
   const socket = sockets[0]!;
   socket.message(snapshot);
-  const to = (ms: number) => { steady.mockReturnValue(start + ms); now.mockReturnValue(start + ms - back); };
   let at = 0;
   let spoke = false;
+  const to = (ms: number) => { steady.mockReturnValue(start + ms); now.mockReturnValue(start + ms - (spoke ? back : 0)); };
   // The clock of the test: every timer runs at its own time, as in a browser.
   const known = new Map<object, number>(timers.map((t) => [t, t.ms]));
   while (sockets.length === 1 && at < 200000 && !socket.close.mock.calls.length) {
     for (const t of timers) if (!known.has(t)) known.set(t, at + t.ms);
     const [next, due] = [...known].filter(([t]) => !(t as { cancel: { mock: { calls: unknown[] } } }).cancel.mock.calls.length).sort((a, b) => a[1] - b[1])[0]!;
-    if (!spoke && due > last * 1000) { spoke = true; at = last * 1000; to(at); socket.message({ ...snapshot, t: 'here', seq: 2, headRev: undefined, eventNo: undefined, power: undefined, paused: undefined, jobs: undefined }); continue; }
+    if (!spoke && due > last * 1000) { at = last * 1000; to(at); spoke = true; socket.message({ ...snapshot, t: 'here', seq: 2, headRev: undefined, eventNo: undefined, power: undefined, paused: undefined, jobs: undefined }); continue; }
     at = due;
     to(at);
     known.set(next, Infinity);

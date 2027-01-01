@@ -27,11 +27,6 @@ const SAY: Record<string, string> = {
   unsure: 'unsure', unknown: 'unsure', set_aside: 'set_aside', undone: 'undone', refreshing: 'checking_again',
 };
 const SAYS = new Set([...Object.values(SAY), 'sent_no_answer']);
-/**
- * The file says "checking again" here, from the time when a page kept the answers of the database apart from the picture. This page has one list, in which
- * the newest version counts, so it still says what the database said. The word in the file is for the owner of the contract to change.
- */
-const NEWEST_COUNTS: Record<string, string> = { 'the shop is asked, and the machine is behind it': 'undone' };
 const words = await loadWords('en');
 
 beforeEach(() => {
@@ -108,7 +103,7 @@ it.each(stories)('$name', async (story) => {
     expect(now.get().mine.map((m) => m.id), 'the entry is in the list').toContain(id);
     const { key, title } = statusOf(now.get(), id, words, sccv);
     const say = title === words.t('checkArrived') ? 'sent_no_answer' : SAY[key] ?? key;
-    expect(say, story.about).toBe(NEWEST_COUNTS[story.name] ?? story.say);
+    expect(say, story.about).toBe(story.say);
     if (phone().entry?.id === id) expect(phone().status?.title).toBe(title);
     // Nothing else on the page knows of a saved entry when the form does not.
     expect(receiptIds(now.get()).has(id)).toBe(say === 'saved');

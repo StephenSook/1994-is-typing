@@ -1,5 +1,5 @@
 import type { JobInSnapshot, JobState, Mode, ReceiptView } from '@1994/contract';
-import { newRows, proofOf, type Reading } from './match';
+import { newRows, proofOf, type Reading } from './proof';
 import type { Page } from './store';
 
 export interface Phone {

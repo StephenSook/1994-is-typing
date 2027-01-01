@@ -12,8 +12,11 @@ export interface Draft extends Pick<Mine, 'kin' | 'heirs' | 'orders'> {
   shopId?: string;
   /** Written for the practice book. Nothing of it goes to a shop before the person says so. */
   practice?: boolean;
-  /** Only what the person wrote is here. What the shop has in this record is read first, and nothing goes before the person saw it. */
-  bare?: boolean;
+  /**
+   * Only what the person wrote is here. What the shop has in this record is read first, and nothing goes before the person saw it.
+   * `seen` = the record stood in this form before, and had to go. Another one under its number does not take its place by itself.
+   */
+  bare?: true | 'seen';
   /** What the shop has under this number now, when it is not what stands here. Nothing goes before the person looked at it. */
   newer?: RecordRow;
   /** The entry of an ended shop that these words were taken from. It goes away when they are kept again, and not before. */
@@ -43,7 +46,7 @@ export const sends = (draft: Draft, fields: readonly Field[], reader: Reader): r
 /** What the person wrote, without anything that the shop told. The record is read again before it goes out. */
 export const onlyOwn = (draft: Draft, fields: readonly Field[], reader: Reader): Draft => (draft.row ? {
   ...draft, values: Object.fromEntries(sends(draft, fields, reader).map((f) => [f.key, draft.values[f.key] ?? ''])),
-  row: { ...draft.row, values: {} }, bare: true, newer: undefined, clash: undefined, at: undefined,
+  row: { ...draft.row, values: {} }, bare: draft.bare ?? 'seen', newer: undefined, clash: undefined, at: undefined,
 } : draft);
 
 export function checkAll(draft: Draft, form: Pick<Form, 'text'>, fields: readonly Field[], reader: Reader): Readonly<Record<string, Checked>> {

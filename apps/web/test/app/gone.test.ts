@@ -75,3 +75,45 @@ it('an entry that the machine named, and that the shop then does not find, does 
   expect(said(next).title).toBe('Could not tell');
   next.line.close();
 });
+
+it('an entry that is still on its way when the line is changed: the shop is only asked about it after that request is over', async () => {
+  const { open, database, sentTo } = phone({ computer: true });
+  const page = open();
+  await page.hear(table([], 7));
+  const job = waitingJob({ id: ID, kind: 'add' });
+  let arrived = false;
+  let arrive!: () => void;
+  database.add_job = () => new Promise((done) => { arrive = () => { arrived = true; done(job); }; });
+  const asked = vi.fn(async () => (arrived ? job : null));
+  database.read_job = asked as never;
+  void page.save(mine()).catch(() => undefined);
+  await vi.waitFor(() => expect(sentTo()).toHaveLength(1));
+  page.line.close();
+  const next = open();
+  await next.hear(table([], 7));
+  await new Promise((done) => { setTimeout(done, 50); });
+  // Nobody was told that the shop does not have it, because that is not known.
+  expect(next.session.mine().find((e) => e.id === ID)).not.toMatchObject({ refused: true });
+  arrive();
+  await vi.waitFor(() => expect(next.session.mine().find((e) => e.id === ID)).toMatchObject({ taken: true }));
+  expect(sentTo()).toHaveLength(1);
+  next.line.close();
+});
+
+it('the shop took it, and ends before the page asks once more: nobody knows what became of it, and nobody says that it was refused', async () => {
+  const { open, database } = phone({ computer: true });
+  const page = open();
+  await page.hear(table([], 7));
+  const job = waitingJob({ id: ID, kind: 'add' });
+  let arrive!: () => void;
+  database.add_job = () => new Promise((done) => { arrive = () => done({ ...job, state: 'saved', stateVersion: 4, queuePosition: undefined } as never); });
+  database.read_job = async () => { throw { status: 410, code: 'SHOP_ENDED' }; };
+  void page.save(mine()).catch(() => undefined);
+  await vi.waitFor(() => expect(arrive).toBeTruthy());
+  // The book goes on while the answer is on its way, so the page asks again. By then the shop is over.
+  await page.hear(table([], 8, 9));
+  arrive();
+  await vi.waitFor(() => expect(said(page)).toMatchObject({ key: 'unknown', title: 'Could not tell' }));
+  expect(page.session.mine().find((e) => e.id === ID)).not.toMatchObject({ refused: true });
+  page.line.close();
+});

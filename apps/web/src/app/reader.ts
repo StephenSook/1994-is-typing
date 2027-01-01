@@ -13,7 +13,9 @@ export function readerFor(lang: string, tag = navigator.language): Required<Pick
 }
 
 /** A number pad has no slash. So the page puts it in while the person types, and never when they take letters away. */
-export function dateTyped(before: string, now: string, order: Order): string {
+export function dateTyped(before: string, typed: string, order: Order): string {
+  // Somebody who types the slash too has one, and not two.
+  const now = typed.replace(/\/+/g, '/');
   if (now.length < before.length || /[^\d/]/.test(now)) return now;
   const digits = now.replace(/\D/g, '');
   const sizes = [...order].map((k) => (k === 'y' ? 4 : 2));

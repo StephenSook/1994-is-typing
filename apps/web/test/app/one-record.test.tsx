@@ -4,8 +4,10 @@ import userEvent from '@testing-library/user-event';
 import { expect, it, vi } from 'vitest';
 import type { JobInSnapshot, ReceiptView, RecordRow } from '@1994/contract';
 import type { Practise } from '../../src/app/useLine';
+import { onlyOwn } from '../../src/app/entry';
 import { atRest } from '../../src/app/now';
 import { customer } from '../../src/app/programs/sccv';
+import { reread } from '../../src/app/reread';
 import { plain } from '../look/see';
 import { openPage } from './open-page';
 
@@ -97,4 +99,19 @@ it('words that were written in the practice copy never become a change in the sh
   await user.click(button('Save'));
   expect(line.send).not.toHaveBeenCalled();
   expect(field('Address'), 'nothing that was written is lost').toHold('9 Practice Road');
+});
+
+it('a record that had to leave the form comes back by itself, and another one under its number only after a tap', () => {
+  const reader = { lang: 'en', order: 'dmy' } as never;
+  const how = { fields: customer.fields, reader, name: 'name' };
+  const old = version(1);
+  const gone = onlyOwn({ row: old, values: { ...old.values }, unsure: [] }, customer.fields, reader);
+  expect([gone.values, gone.row!.values], 'nothing of it stays').toEqual([{}, {}]);
+  expect(reread(gone, old, 1, how)).toMatchObject({ values: ann, bare: undefined });
+  const other = version(2, { name: 'EXAMPLE, BOB' });
+  const asks = reread(gone, other, 2, how);
+  expect(asks.values).toEqual({});
+  expect(asks.newer).toBe(other);
+  // The same after it had to go a second time.
+  expect(reread(onlyOwn(asks, customer.fields, reader), other, 3, how).newer).toBe(other);
 });

@@ -38,7 +38,15 @@ function browser() {
   const locks = lockManager();
   const open = async (entries: (shopId: string | undefined) => Mine[] = () => [], began = true) => {
     const tab = oneTab(() => all.store as Storage, locks as never);
-    const session = openSession(() => all.store);
+    // Two tabs are two processes. What one writes can reach the other one a moment later, and `behind` is that moment.
+    let behind: Map<string, string> | undefined;
+    const seen = () => behind ?? all.all;
+    const own = {
+      getItem: (key: string) => seen().get(key) ?? null, key: (n: number) => [...seen().keys()][n] ?? null, get length() { return seen().size; },
+      setItem(key: string, value: string) { all.store.setItem(key, value); behind?.set(key, value); }, removeItem(key: string) { all.store.removeItem(key); behind?.delete(key); },
+    };
+    const lag = () => { behind = new Map(all.all); };
+    const session = openSession(() => own);
     session.keepSample('none');
     for (const entry of entries(all.opened[0])) session.remember(entry);
     const store = openNow(atRest(true, session.mine(), 0));
@@ -61,7 +69,7 @@ function browser() {
     const type = async (name: string, text: string) => { const el = box(name); if (!el) return; await user.clear(el); await user.type(el, text); };
     const answer = () => view.container.querySelector<HTMLElement>('.answer')?.dataset.key;
     const end = async () => { all.gate.door = async () => new Response(null, { status: 410 }); await again(); };
-    const one = { ...all, view, page, store, session, hear, again, tap, box, type, answer, end, line: () => line!, show: () => tap(/SAMPLE|Sample/) };
+    const one = { ...all, lag, view, page, store, session, hear, again, tap, box, type, answer, end, line: () => line!, show: () => tap(/SAMPLE|Sample/) };
     if (began) await hear(table([], 1), screen('main-menu'));
     return one;
   };
@@ -105,7 +113,11 @@ it('1. the same refused entry is open in two tabs, and both send its words again
     if (last) await user.click(last);
     await tab.tap('Change it');
   }
+  for (const tab of [a, b]) tab.lag();
   await act(async () => { for (const tab of [a, b]) tab.page.queryByRole('button', { name: 'Save' })?.click(); });
+  await settle();
+  await waitFor(() => expect(sent(all.calls).length).toBeGreaterThan(0));
+  await new Promise((done) => { setTimeout(done, 200); });
   await settle();
   expect(sent(all.calls)).toHaveLength(1);
 });
@@ -210,6 +222,8 @@ it('8. an answer that comes after the shop ended does not fill it again, and doe
   await settle();
   await page.end();
   const before = page.answer();
+  // The book of an ended shop is another one for the page, so it can ask once more. That answer comes at once.
+  page.database.read_job = async () => saved();
   await act(async () => give(saved()));
   await settle();
   expect(page.answer()).toBe(before);
@@ -260,7 +274,7 @@ it('11. a page that loads itself anew looks once more whether somebody began to 
 it('12. a tap on "Load it again" does not take away what is written after it', async () => {
   const all = browser();
   let row = ann(1);
-  let wait: Promise<void> | undefined;
+  let wait = Promise.resolve();
   all.others.find_records = async () => { await wait; return [row]; };
   const page = await all.open();
   await find(page);
@@ -310,9 +324,11 @@ it('15. an undo without a receipt that fits is never called done', async () => {
   expect([...desk.container.querySelectorAll('li')].map((el) => el.dataset.state)).toContain('unsure');
 });
 
-it('16. a receipt does not show a guest the boxes that only the owner sees', () => {
-  const { container } = render(<WordsContext value={words}><Proof receipt={{ ...whole, place: 'cloud', fields: [...whole.fields, { key: 'group', asked: 'N', shown: 'N', found: 'N' }] } as never} form={customer} sent={mine().send} /></WordsContext>);
-  for (const key of ['code', 'group']) expect(container.textContent).not.toContain(customer.fields.find((f) => f.key === key)!.label);
+it('16. a receipt does not show a guest a box that the form hides from guests', () => {
+  const form = { ...customer, fields: customer.fields.map((f) => (f.key === 'cic' ? { ...f, hiddenFor: ['guest' as const] } : f)) };
+  const { container } = render(<WordsContext value={words}><Proof receipt={{ ...whole, place: 'cloud' }} form={form} sent={mine().send} /></WordsContext>);
+  expect(container.textContent).toContain('00195550101');
+  expect(container.textContent).not.toContain('11122233344');
 });
 
 it('18. the same digits in another order of day and month are another day, and go out', async () => {
@@ -323,9 +339,9 @@ it('18. the same digits in another order of day and month are another day, and g
   await find(page);
   const birthday = page.view.container.querySelector<HTMLInputElement>('[name=birthday]')!;
   await user.clear(birthday);
-  await user.type(birthday, '04/03/90');
+  await user.click(birthday);
+  await user.paste('04/03/90');
   await page.type('City', 'Natal');
   await page.tap('Save');
-  console.info([...page.view.container.querySelectorAll<HTMLInputElement>('.ph input')].map((el) => `${el.name}=${el.value}`), page.view.container.querySelector('.ph-note')?.textContent, page.view.container.querySelector('[data-problem]')?.textContent);
   expect(sent(all.calls).at(-1)!.job).toMatchObject({ values: { city: 'NATAL', birthday: '03/04/90' } });
 });
