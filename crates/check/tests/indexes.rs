@@ -5,7 +5,7 @@ use check::{Input, book_sha, check};
 use contract::BookSource;
 use saves::{
     edit_of, edited,
-    foxpro::{index_again, index_sorted},
+    foxpro::{index_again, index_picked, index_sorted},
     replay, whole_book,
 };
 
@@ -429,6 +429,26 @@ fn a_list_of_different_names_may_leave_out_a_second_one() {
     index_again(&mut wrong);
     file(&mut wrong, "SOCIOS.DBF")[609 + 6] = b'B';
     assert_eq!(whole_book("desk", &input, &parent, &wrong, &["1", "2", MEMBER]), Err("side"));
+}
+
+/// Such a list holds one of two equal names and not both, and the one that it holds has to be a record that lives.
+#[test]
+fn a_list_of_different_names_leads_to_one_that_lives() {
+    let (input, parent, mut after) = replay("camera3");
+    let first = parent.files["SOCIOS.DBF"][609 + 6..609 + 39].to_vec();
+    let row = parent.files["SOCIOS.DBF"].len() - 1 + 6;
+    file(&mut after, "SOCIOS.DBF")[row..row + 33].copy_from_slice(&first);
+    let mut both = after.clone();
+    index_picked(&mut both, |key| key.to_vec(), |_| {});
+    assert_eq!(both.files["SOCIOS01.CDX"][2562], 23);
+    assert_eq!(whole_book("desk", &input, &parent, &both, &[MEMBER]), Err("side"));
+    // The first one is deleted now, and the list still leads to it.
+    file(&mut after, "SOCIOS.DBF")[609] = b'*';
+    let mut dead = after.clone();
+    index_again(&mut dead);
+    assert_eq!(whole_book("desk", &input, &parent, &dead, &[MEMBER, "1"]), Err("side"));
+    index_picked(&mut after, |key| key.to_vec(), |keys| keys.retain(|(key, record)| *record != 1 || *key != first));
+    assert_eq!(whole_book("desk", &input, &parent, &after, &[MEMBER, "1"]), Ok(()));
 }
 
 /// The index was wrong before anybody typed. The old damage must not go on under a new yes.

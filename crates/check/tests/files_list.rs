@@ -1,7 +1,7 @@
 //! The list of files itself. Everything starts from it, so a list with a mistake in it stops the work.
 #[path = "saves/mod.rs"]
 mod saves;
-use check::{BookFile, Input, Role, check};
+use check::{BookFile, Input, Role, check, files_of};
 use contract::{BookSource, SideChange, SideKind};
 use saves::replay;
 
@@ -45,13 +45,23 @@ fn without_a_list_there_is_no_answer() {
 fn every_mistake_in_a_list_has_the_name_of_its_file() {
     let (i, ..) = learned();
     let name = |role: Role| i.files.iter().find(|f| f.role == role).expect("role").file.clone();
-    let (index, kept) = (name(Role::Index), name(Role::Kept));
+    let (index, kept, table) = (name(Role::Index), name(Role::Kept), name(Role::Table));
     assert_eq!(refused(|i| i.files.push(i.files[0].clone())), ("map", i.files[0].file.clone()), "twice");
     assert_eq!(refused(|i| one(&mut i.files, |f| f.role == Role::Index).of = None), ("map", index.clone()), "no table");
     assert_eq!(refused(|i| one(&mut i.files, |f| f.role == Role::Index).of = Some(kept.clone())), ("map", index), "no table of that name");
     assert_eq!(refused(|i| one(&mut i.files, |f| f.role == Role::Kept).why = None), ("map", kept.clone()), "no reason");
     let rule = SideChange { file: kept.clone(), kind: SideKind::Counter, column: None, note: "moves".into() };
     assert_eq!(refused(|i| i.map.side_changes.push(rule)), ("map", kept.clone()), "the map and the list disagree");
-    let rule = SideChange { file: kept.clone(), kind: SideKind::Index, column: None, note: "sorted".into() };
-    assert_eq!(refused(|i| i.map.side_changes.push(rule)).0, "map", "no index");
+    let rule = SideChange { file: table.clone(), kind: SideKind::Index, column: None, note: "sorted".into() };
+    assert_eq!(refused(|i| i.map.side_changes.push(rule)), ("map", table), "a table and no index");
+}
+
+/// An index that holds only some of the records looks sound. Nobody may take it for one that leads to all of them.
+#[test]
+fn an_index_of_some_records_is_not_taken_for_a_whole_one() {
+    let (i, mut book, _) = replay("camera3");
+    let index = |book: &BookSource| files_of(&[book], &i.map).expect("list").into_iter().find(|f| f.file == "SOCIOS02.CDX").expect("index");
+    assert_eq!(index(&book).tags.len(), 1);
+    book.files.get_mut("SOCIOS02.CDX").expect("index")[1536 + 14] |= 8;
+    assert!(index(&book).tags.is_empty());
 }

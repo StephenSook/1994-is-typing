@@ -164,8 +164,8 @@ fn finding_08_an_undo_with_two_equal_lines() {
     assert_eq!(code(ask(&undo, &head, &undone, Some(&published.files))), Err("undo"));
 }
 
-#[test]
-fn finding_09_an_undo_keeps_the_last_byte_of_a_later_job() {
+/// An add that put one byte at the end of a file that nobody reads: the undo of it, the book before it and the one it left.
+fn with_a_counter() -> (Input, BookSource, BookSource) {
     let (mut add, mut before, mut published) = replay("sccv");
     before.files.insert("COUNT.DAT".into(), vec![1, 2]);
     published.files.insert("COUNT.DAT".into(), vec![1, 2, 3]);
@@ -173,7 +173,12 @@ fn finding_09_an_undo_keeps_the_last_byte_of_a_later_job() {
     saves::as_another(&mut add, &[&before, &published]);
     add.parent_sha = check::book_sha(&before.files);
     add.draft = ask(&add, &before, &published, None).expect("the add").receipt;
-    let undo = undo_of(&add, &before, &published);
+    (undo_of(&add, &before, &published), before, published)
+}
+
+#[test]
+fn finding_09_an_undo_keeps_the_last_byte_of_a_later_job() {
+    let (undo, before, published) = with_a_counter();
     let mut head = published.clone();
     file(&mut head, "COUNT.DAT").push(4);
     let with = |bytes: &[u8]| {
@@ -184,6 +189,19 @@ fn finding_09_an_undo_keeps_the_last_byte_of_a_later_job() {
     assert_eq!(with(&[1, 2, 3]), Err("side"));
     assert_eq!(with(&[1, 2]), Err("side"));
     assert_eq!(with(&[1, 2, 4]), Ok(()));
+}
+
+/// The later job wrote over what the add had put there. Nobody can say any more which byte was whose.
+#[test]
+fn an_undo_of_a_file_that_was_written_over_goes_to_the_shop() {
+    let (undo, before, published) = with_a_counter();
+    let mut head = published.clone();
+    *file(&mut head, "COUNT.DAT") = vec![9, 2, 3, 4];
+    for bytes in [&[1, 2][..], &[9, 2, 4], &[9, 2, 3, 4]] {
+        let mut undone = before.clone();
+        *file(&mut undone, "COUNT.DAT") = bytes.to_vec();
+        assert_eq!(code(ask(&undo, &head, &undone, Some(&published.files))), Err("undo"), "{bytes:?}");
+    }
 }
 
 #[test]

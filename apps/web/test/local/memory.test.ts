@@ -28,12 +28,13 @@ it('a hundred thousand records with one key are refused before they are read', a
     tables: [{ file: 'ONE.DBF', reader: 'dbf', keyColumn: 'ID', layout: null }],
     storageTable: map.text.storage.table,
     files: [['ONE.DBF', file.length]],
-    map: { ...map, file: 'ONE.DBF', keyColumn: 'ID' },
+    map: { ...map, programId: 'one', file: 'ONE.DBF', keyColumn: 'ID' },
+    bookFiles: [{ file: 'ONE.DBF', role: 'table', columns: 'ID N1' }],
   };
   const answer = JSON.parse(records(JSON.stringify(meta), file)) as { Err: { code: string } };
   expect(answer.Err.code).toBe('key');
   // A page that only reads the book gets the same answer, also before any row is built.
-  const read = JSON.parse(read_book(JSON.stringify({ ...meta, map: undefined }), file)) as { Err: { code: string; detail: string } };
+  const read = JSON.parse(read_book(JSON.stringify({ ...meta, map: undefined, bookFiles: undefined }), file)) as { Err: { code: string; detail: string } };
   expect(read.Err).toMatchObject({ code: 'bad_header', detail: 'two records have the same key' });
   // It used to take seventy million bytes for these two hundred thousand.
   expect(wasm.memory.buffer.byteLength - before).toBeLessThan(5_000_000);

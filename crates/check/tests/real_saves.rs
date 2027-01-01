@@ -387,16 +387,13 @@ fn a_side_file_is_not_gone_and_not_cut() {
     for (id, file, cut) in [
         ("sccv", "CVICLI1.NTX", "side"),
         ("dhpos", "POLE.DAT", "file"),
-        ("dhpos", "WLSDFKJN.DRY", ""),
+        ("dhpos", "WLSDFKJN.DRY", "side"),
         ("marjan-1-plain", "DISKNRS.DBF", "file"),
     ] {
         let (input, parent, mut after) = replay(id);
         let size = parent.files[file].len();
         after.files.get_mut(file).expect("file").truncate(size - 1);
-        // The last thing that the register printed has another length each time.
-        if !cut.is_empty() {
-            assert_eq!(refused(&input, &parent, &after), cut, "{file} is cut");
-        }
+        assert_eq!(refused(&input, &parent, &after), cut, "{file} is cut");
         after.files.remove(file);
         assert_eq!(refused(&input, &parent, &after), "file", "{file} is gone");
     }

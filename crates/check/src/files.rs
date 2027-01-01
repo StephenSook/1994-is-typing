@@ -19,7 +19,8 @@ pub fn changed(list: &[BookFile], before: &View, after: &View) -> Vec<String> {
     blind.filter(|f| before.data(&f.file) != after.data(&f.file)).map(|f| f.file.clone()).collect()
 }
 
-/// What a job from the phone may do to them. The map was asked before: it lists every file that may change at all.
+/// What a job from the phone may do to them. The map was asked before: it lists every file that may change at all, and no list
+/// of files is taken in which one of those is `kept`.
 /// `published` is the book as the undone add left it.
 pub fn check(i: &Input, list: &[BookFile], before: &View, after: &View, published: Option<&View>) -> Result<(), Reason> {
     for f in list.iter().filter(|f| unread(f)) {
@@ -28,8 +29,6 @@ pub fn check(i: &Input, list: &[BookFile], before: &View, after: &View, publishe
         // What an add put at the end of a file goes away with it. Totals of one length, and words, are written over each time.
         if i.job.kind() == JobKind::Undo && f.role == Role::Counter && f.size.is_none() {
             taken_back(i, &f.file, was, now, published)?;
-        } else if was != now && f.role == Role::Kept {
-            return bad("nothing that is typed from the phone may change this file");
         } else if now.len() < was.len() && i.job.kind() != JobKind::Undo {
             return bad("a file got shorter");
         }
