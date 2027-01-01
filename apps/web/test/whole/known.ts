@@ -17,6 +17,7 @@ export class Known {
   readonly torn = new Map<string, number>();
   /** The last answer that proved something, or the opposite of it. */
   private readonly good = new Map<string, { state: JobState; version: number; holds: boolean; stamp: string }>();
+  private readonly fresh: { id: string; mark: { version: number; times: Set<number> }; stamp: string; was: number }[] = [];
   constructor(private readonly kept: Marks) {}
 
   /** What this phone wrote down before this page began. */
@@ -46,8 +47,20 @@ export class Known {
     const mark = this.kept.at.get(id);
     if (mark?.version === stateVersion) mark.times.add(asked); else this.kept.at.set(id, { version: stateVersion, times: new Set([asked]) });
   }
-  /** The shop does not have it. */
-  gone(id: string, ...when: number[]) { this.trace('gone', id, when); for (const all of [this.version, this.state, this.torn, this.good, this.kept.at]) all.delete(id); this.one.set(id, (this.one.get(id) ?? 0) + 1); }
+  /**
+   * The shop does not have it. When something else came at the same moment, nobody can say from here which of the two the page heard first. So `settle` gives
+   * the time of the proof back then, and both words are right.
+   */
+  gone(id: string, epoch: number) {
+    this.trace('gone', id);
+    const mark = this.kept.at.get(id);
+    for (const all of [this.version, this.state, this.torn, this.good, this.kept.at]) all.delete(id);
+    this.one.set(id, (this.one.get(id) ?? 0) + 1);
+    if (mark) this.fresh.push({ id, mark, stamp: this.stamp(id), was: epoch });
+  }
+
+  /** Nothing moves any more. */
+  settle(epoch: number) { for (const { id, mark, stamp, was } of this.fresh.splice(0)) if (stamp !== this.stamp(id) || was !== epoch) this.kept.at.set(id, mark); }
 
   isTorn(id: string) { return (this.torn.get(id) ?? 0) >= (this.version.get(id) ?? 1); }
   /** What the last answer said, when it still counts. */

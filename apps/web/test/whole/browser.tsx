@@ -252,7 +252,7 @@ export function browser(by: Chance, words: Said, { lasting = true } = {}) {
       const run = (): Answer => { try { const data = ask(own, name, args); return { data: own && !Array.isArray(data) ? under(lessOf(own, world.blind)(data)) : data, error: null }; } catch (error) { return { data: null, error: error as { code: string }, status: (error as { status?: number }).status ?? 500 }; } };
       if (name === 'request_undo' && now.get().page?.headRev !== heads.get(args.preview_id as string)) wrongs.push(`H: a yes to a preview of an older book went out for ${id}`);
       const [before, epoch] = [tab.known.stamp(id!), now.get().epoch];
-      const [went, noes] = [Date.now(), tab.noes];
+      const [went, noes, under0] = [Date.now(), tab.noes, now.get().page?.rights];
       const give = (answer: Answer, moment = own?.moment ?? 0, forgot = false) => {
         stirs++;
         if (tab.dead) return done(BROKEN);
@@ -266,12 +266,12 @@ export function browser(by: Chance, words: Said, { lasting = true } = {}) {
           const { known } = tab;
           const late = over || before !== known.stamp(id);
           if (late && name === 'read_job') happened.add('an answer from before a newer word');
-          if (!said) { if (!late && name === 'read_job' && (known.version.has(id) || session.mine().find((e) => e.id === id)?.taken)) { known.gone(id, went, Date.now()); tab.doubts.set(id, 0); } } else {
+          if (!said) { if (!late && name === 'read_job' && (known.version.has(id) || session.mine().find((e) => e.id === id)?.taken)) { known.gone(id, epoch); tab.doubts.set(id, 0); } } else {
             tab.doubts.delete(id);
             // The form that this person works with hides the same box.
             if (said.rightsVersion >= (now.get().page?.rights ?? 0)) now.set({ form: said.rightsVersion % 2 ? customer : HIDES });
             const [rights, old] = [now.get().page?.rights || said.rightsVersion, known.version.get(id) ?? 0];
-            const good = name === 'read_job' && !late && rights === said.rightsVersion && said.stateVersion >= old && noes === tab.noes;
+            const good = name === 'read_job' && !late && rights === said.rightsVersion && (under0 || rights) === rights && said.stateVersion >= old && noes === tab.noes;
             known.word(said);
             if (said.rightsVersion > rights) known.every(false);
             // Of one that was taken back the receipt is the one of its save, if there is one.
@@ -324,7 +324,8 @@ export function browser(by: Chance, words: Said, { lasting = true } = {}) {
       if (!url.endsWith('/door')) return Response.json({ state: 'starting' }, { status: 202 });
       if (world.faults && by.luck(3)) { refuses(tab); return new Response(null, { status: 403 }); }
       // Before its first door a page takes it that the person may see everything.
-      if (!!tab.blind !== world.blind) tab.told.clear();
+      // A question from before the door said so counts for nothing.
+      if (!!tab.blind !== world.blind) { tab.noes++; for (const [says, rights] of tab.told) if (rights < world.rights) tab.told.delete(says); }
       tab.blind = world.blind;
       rightsOf.set(tab, world.rights);
       return Response.json({ source: 'aws', url: 'wss://machine.example/live', token: 'only-for-this-test', port: 8080, endsAt: LATER, sees: world.blind ? 'no_screen' : 'everything' });
@@ -383,6 +384,7 @@ export function browser(by: Chance, words: Said, { lasting = true } = {}) {
         if (world.tellTabs) { world.tellTabs = false; still = -1; window.dispatchEvent(new StorageEvent('storage', { key: WORKS })); }
       }
     });
+    for (const tab of tabs) tab.known.settle(tab.now.get().epoch);
     for (const tab of tabs.splice(0)) if (tab.dead) act(() => tab.root.unmount()); else tabs.push(tab);
   }
 
