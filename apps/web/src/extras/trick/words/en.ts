@@ -1,0 +1,25 @@
+// The words of "Try to fool it". They stand apart, so the first page does not grow.
+export const en = {
+  open: "Try to fool it",
+  lead: "{name} is typed as usual. You get in the way.",
+  byte: "Change one letter of the new name",
+  gone: "Take the new record out of the file",
+  old: "Change another customer's record",
+  power: "Cut the power while it types",
+  back: "Back",
+  soon: "First the entry is typed.",
+  at: "Byte {at} of {file}",
+  out: "Bytes taken out of {file}: {n}",
+  cut: "The power went out in the box {label}.",
+  field: "This check found it. The file says {found}. You asked for {asked}.",
+  missing: "This check found it. The new record is not in the file.",
+  row: "This check found it. The record of customer {row} is not as before.",
+  check: "This check found it.",
+  program: "The old program could not go on with this file.",
+  nothing: "Nothing of that try was kept.",
+  again: "That try was not saved. The entry stays and is typed again from the clean book.",
+  through: "This got through. The phone says Saved, and that is wrong. It is a fault of ours.",
+  before: "Before",
+  after: "After",
+};
+export type Key = keyof typeof en;
