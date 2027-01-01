@@ -1974,7 +1974,7 @@
   },
   {
     "name": "saved, and then a picture under older rights",
-    "about": "It was on its way while the rights changed, so it says nothing, and the client asks for a new one.",
+    "about": "A picture under older rights is dropped, and what was known stays. The client asks for a new picture.",
     "words": {"name": "ANN SAMPLE", "address": "RUA 1, N. 2-B", "postcode": "13010000", "state": "SP", "phone": "00195550101"},
     "send": {"name": "ANN SAMPLE", "address": "RUA 1, N. 2-B", "postcode": "13010000", "state": "SP", "phone": "00195550101", "city": "", "rg": "", "cic": "", "birthday": ""},
     "steps": [
@@ -2063,7 +2063,7 @@
         ]
       }
     ],
-    "say": "checking_again",
+    "say": "saved",
     "counts": {"never": 0, "unknown": 0, "refused": 0}
   },
   {
@@ -2911,6 +2911,590 @@
               {"key": "address", "asked": "RUA 1, N. 2-B", "shown": "RUA 1, N. 2-B", "found": "RUA 1, N. 2-B"},
               {"key": "name", "asked": "ANN SAMPLE", "shown": "ANN SAMPLE", "found": "ANN SAMPLE"},
               {"key": "code", "shown": "23", "found": "23"}
+            ],
+            "hidden": []
+          }
+        }
+      }
+    ],
+    "say": "saved",
+    "counts": {"never": 0, "unknown": 0, "refused": 0}
+  },
+  {
+    "name": "a picture comes, and then a question is asked and answered",
+    "about": "The question started after the newest picture, so its answer counts.",
+    "words": {"name": "ANN SAMPLE", "address": "RUA 1, N. 2-B", "postcode": "13010000", "state": "SP", "phone": "00195550101"},
+    "send": {"name": "ANN SAMPLE", "address": "RUA 1, N. 2-B", "postcode": "13010000", "state": "SP", "phone": "00195550101", "city": "", "rg": "", "cic": "", "birthday": ""},
+    "steps": [
+      {"do": "save"},
+      {"do": "send", "hears": {"answer": "job", "job": {"id": "id:J", "kind": "add", "state": "waiting", "stateVersion": 1, "queuePosition": 0}}},
+      {"do": "look"},
+      {"do": "snapshot", "seq": 1, "headRev": 8, "eventNo": 8, "jobs": []},
+      {"do": "read_starts"},
+      {
+        "do": "read_ends",
+        "hears": {
+          "answer": "job",
+          "job": {
+            "id": "id:J",
+            "kind": "add",
+            "state": "saved",
+            "stateVersion": 4,
+            "receipt": {
+              "jobId": "id:J",
+              "place": "cloud",
+              "kind": "add",
+              "rev": 8,
+              "device": "phone",
+              "file": "CVBCLIEN.DBF",
+              "changedRowKey": "23",
+              "rowsBefore": 22,
+              "rowsAfter": 23,
+              "ms": 7420,
+              "fields": [
+                {"key": "code", "shown": "23", "found": "23"},
+                {"key": "name", "asked": "ANN SAMPLE", "shown": "ANN SAMPLE", "found": "ANN SAMPLE"},
+                {"key": "address", "asked": "RUA 1, N. 2-B", "shown": "RUA 1, N. 2-B", "found": "RUA 1, N. 2-B"},
+                {"key": "postcode", "asked": "13010000", "shown": "13010000", "found": "13010000"},
+                {"key": "state", "asked": "SP", "shown": "SP", "found": "SP"},
+                {"key": "phone", "asked": "00195550101", "shown": "00195550101", "found": "00195550101"},
+                {"key": "city", "asked": "", "shown": "", "found": ""},
+                {"key": "rg", "asked": "", "shown": "", "found": ""},
+                {"key": "cic", "asked": "", "shown": "", "found": ""},
+                {"key": "birthday", "asked": "", "shown": "", "found": ""},
+                {"key": "group", "asked": "N", "shown": "N", "found": "N"}
+              ],
+              "hidden": []
+            }
+          }
+        }
+      }
+    ],
+    "say": "saved",
+    "counts": {"never": 0, "unknown": 0, "refused": 0}
+  },
+  {
+    "name": "a question is on its way, and a newer picture comes before its answer",
+    "about": "The question started before the newest picture. Its answer can be older than that picture, so it proves nothing and the client asks again.",
+    "words": {"name": "ANN SAMPLE", "address": "RUA 1, N. 2-B", "postcode": "13010000", "state": "SP", "phone": "00195550101"},
+    "send": {"name": "ANN SAMPLE", "address": "RUA 1, N. 2-B", "postcode": "13010000", "state": "SP", "phone": "00195550101", "city": "", "rg": "", "cic": "", "birthday": ""},
+    "steps": [
+      {"do": "save"},
+      {"do": "send", "hears": {"answer": "job", "job": {"id": "id:J", "kind": "add", "state": "waiting", "stateVersion": 1, "queuePosition": 0}}},
+      {"do": "look"},
+      {"do": "snapshot", "seq": 1, "headRev": 8, "eventNo": 8, "jobs": []},
+      {"do": "read_starts"},
+      {"do": "snapshot", "seq": 2, "headRev": 9, "eventNo": 9, "jobs": []},
+      {
+        "do": "read_ends",
+        "hears": {
+          "answer": "job",
+          "job": {
+            "id": "id:J",
+            "kind": "add",
+            "state": "saved",
+            "stateVersion": 4,
+            "receipt": {
+              "jobId": "id:J",
+              "place": "cloud",
+              "kind": "add",
+              "rev": 8,
+              "device": "phone",
+              "file": "CVBCLIEN.DBF",
+              "changedRowKey": "23",
+              "rowsBefore": 22,
+              "rowsAfter": 23,
+              "ms": 7420,
+              "fields": [
+                {"key": "code", "shown": "23", "found": "23"},
+                {"key": "name", "asked": "ANN SAMPLE", "shown": "ANN SAMPLE", "found": "ANN SAMPLE"},
+                {"key": "address", "asked": "RUA 1, N. 2-B", "shown": "RUA 1, N. 2-B", "found": "RUA 1, N. 2-B"},
+                {"key": "postcode", "asked": "13010000", "shown": "13010000", "found": "13010000"},
+                {"key": "state", "asked": "SP", "shown": "SP", "found": "SP"},
+                {"key": "phone", "asked": "00195550101", "shown": "00195550101", "found": "00195550101"},
+                {"key": "city", "asked": "", "shown": "", "found": ""},
+                {"key": "rg", "asked": "", "shown": "", "found": ""},
+                {"key": "cic", "asked": "", "shown": "", "found": ""},
+                {"key": "birthday", "asked": "", "shown": "", "found": ""},
+                {"key": "group", "asked": "N", "shown": "N", "found": "N"}
+              ],
+              "hidden": []
+            }
+          }
+        }
+      }
+    ],
+    "say": "checking_again",
+    "counts": {"never": 0, "unknown": 0, "refused": 0}
+  },
+  {
+    "name": "a question is on its way, a newer picture comes, and the question is asked again",
+    "about": "The answer to the new question counts.",
+    "words": {"name": "ANN SAMPLE", "address": "RUA 1, N. 2-B", "postcode": "13010000", "state": "SP", "phone": "00195550101"},
+    "send": {"name": "ANN SAMPLE", "address": "RUA 1, N. 2-B", "postcode": "13010000", "state": "SP", "phone": "00195550101", "city": "", "rg": "", "cic": "", "birthday": ""},
+    "steps": [
+      {"do": "save"},
+      {"do": "send", "hears": {"answer": "job", "job": {"id": "id:J", "kind": "add", "state": "waiting", "stateVersion": 1, "queuePosition": 0}}},
+      {"do": "look"},
+      {"do": "snapshot", "seq": 1, "headRev": 8, "eventNo": 8, "jobs": []},
+      {"do": "read_starts"},
+      {"do": "snapshot", "seq": 2, "headRev": 9, "eventNo": 9, "jobs": []},
+      {
+        "do": "read_ends",
+        "hears": {
+          "answer": "job",
+          "job": {
+            "id": "id:J",
+            "kind": "add",
+            "state": "saved",
+            "stateVersion": 4,
+            "receipt": {
+              "jobId": "id:J",
+              "place": "cloud",
+              "kind": "add",
+              "rev": 8,
+              "device": "phone",
+              "file": "CVBCLIEN.DBF",
+              "changedRowKey": "23",
+              "rowsBefore": 22,
+              "rowsAfter": 23,
+              "ms": 7420,
+              "fields": [
+                {"key": "code", "shown": "23", "found": "23"},
+                {"key": "name", "asked": "ANN SAMPLE", "shown": "ANN SAMPLE", "found": "ANN SAMPLE"},
+                {"key": "address", "asked": "RUA 1, N. 2-B", "shown": "RUA 1, N. 2-B", "found": "RUA 1, N. 2-B"},
+                {"key": "postcode", "asked": "13010000", "shown": "13010000", "found": "13010000"},
+                {"key": "state", "asked": "SP", "shown": "SP", "found": "SP"},
+                {"key": "phone", "asked": "00195550101", "shown": "00195550101", "found": "00195550101"},
+                {"key": "city", "asked": "", "shown": "", "found": ""},
+                {"key": "rg", "asked": "", "shown": "", "found": ""},
+                {"key": "cic", "asked": "", "shown": "", "found": ""},
+                {"key": "birthday", "asked": "", "shown": "", "found": ""},
+                {"key": "group", "asked": "N", "shown": "N", "found": "N"}
+              ],
+              "hidden": []
+            }
+          }
+        }
+      },
+      {"do": "read", "hears": {"answer": "job", "job": {"id": "id:J", "kind": "add", "state": "undone", "stateVersion": 5}}}
+    ],
+    "say": "undone",
+    "counts": {"never": 0, "unknown": 0, "refused": 0}
+  },
+  {
+    "name": "a newer picture comes also while the new question is on its way",
+    "about": "The new question started before the newest picture too, so its answer proves nothing either, and the client asks once more.",
+    "words": {"name": "ANN SAMPLE", "address": "RUA 1, N. 2-B", "postcode": "13010000", "state": "SP", "phone": "00195550101"},
+    "send": {"name": "ANN SAMPLE", "address": "RUA 1, N. 2-B", "postcode": "13010000", "state": "SP", "phone": "00195550101", "city": "", "rg": "", "cic": "", "birthday": ""},
+    "steps": [
+      {"do": "save"},
+      {"do": "send", "hears": {"answer": "job", "job": {"id": "id:J", "kind": "add", "state": "waiting", "stateVersion": 1, "queuePosition": 0}}},
+      {"do": "look"},
+      {"do": "snapshot", "seq": 1, "headRev": 8, "eventNo": 8, "jobs": []},
+      {"do": "read_starts"},
+      {"do": "snapshot", "seq": 2, "headRev": 9, "eventNo": 9, "jobs": []},
+      {
+        "do": "read_ends",
+        "hears": {
+          "answer": "job",
+          "job": {
+            "id": "id:J",
+            "kind": "add",
+            "state": "saved",
+            "stateVersion": 4,
+            "receipt": {
+              "jobId": "id:J",
+              "place": "cloud",
+              "kind": "add",
+              "rev": 8,
+              "device": "phone",
+              "file": "CVBCLIEN.DBF",
+              "changedRowKey": "23",
+              "rowsBefore": 22,
+              "rowsAfter": 23,
+              "ms": 7420,
+              "fields": [
+                {"key": "code", "shown": "23", "found": "23"},
+                {"key": "name", "asked": "ANN SAMPLE", "shown": "ANN SAMPLE", "found": "ANN SAMPLE"},
+                {"key": "address", "asked": "RUA 1, N. 2-B", "shown": "RUA 1, N. 2-B", "found": "RUA 1, N. 2-B"},
+                {"key": "postcode", "asked": "13010000", "shown": "13010000", "found": "13010000"},
+                {"key": "state", "asked": "SP", "shown": "SP", "found": "SP"},
+                {"key": "phone", "asked": "00195550101", "shown": "00195550101", "found": "00195550101"},
+                {"key": "city", "asked": "", "shown": "", "found": ""},
+                {"key": "rg", "asked": "", "shown": "", "found": ""},
+                {"key": "cic", "asked": "", "shown": "", "found": ""},
+                {"key": "birthday", "asked": "", "shown": "", "found": ""},
+                {"key": "group", "asked": "N", "shown": "N", "found": "N"}
+              ],
+              "hidden": []
+            }
+          }
+        }
+      },
+      {"do": "read_starts"},
+      {"do": "snapshot", "seq": 3, "headRev": 10, "eventNo": 10, "jobs": []},
+      {"do": "read_ends", "hears": {"answer": "job", "job": {"id": "id:J", "kind": "add", "state": "undone", "stateVersion": 5}}}
+    ],
+    "say": "checking_again",
+    "counts": {"never": 0, "unknown": 0, "refused": 0}
+  },
+  {
+    "name": "a newer picture comes twice, and the third question is answered",
+    "about": "No picture came after the third question, so its answer counts.",
+    "words": {"name": "ANN SAMPLE", "address": "RUA 1, N. 2-B", "postcode": "13010000", "state": "SP", "phone": "00195550101"},
+    "send": {"name": "ANN SAMPLE", "address": "RUA 1, N. 2-B", "postcode": "13010000", "state": "SP", "phone": "00195550101", "city": "", "rg": "", "cic": "", "birthday": ""},
+    "steps": [
+      {"do": "save"},
+      {"do": "send", "hears": {"answer": "job", "job": {"id": "id:J", "kind": "add", "state": "waiting", "stateVersion": 1, "queuePosition": 0}}},
+      {"do": "look"},
+      {"do": "snapshot", "seq": 1, "headRev": 8, "eventNo": 8, "jobs": []},
+      {"do": "read_starts"},
+      {"do": "snapshot", "seq": 2, "headRev": 9, "eventNo": 9, "jobs": []},
+      {
+        "do": "read_ends",
+        "hears": {
+          "answer": "job",
+          "job": {
+            "id": "id:J",
+            "kind": "add",
+            "state": "saved",
+            "stateVersion": 4,
+            "receipt": {
+              "jobId": "id:J",
+              "place": "cloud",
+              "kind": "add",
+              "rev": 8,
+              "device": "phone",
+              "file": "CVBCLIEN.DBF",
+              "changedRowKey": "23",
+              "rowsBefore": 22,
+              "rowsAfter": 23,
+              "ms": 7420,
+              "fields": [
+                {"key": "code", "shown": "23", "found": "23"},
+                {"key": "name", "asked": "ANN SAMPLE", "shown": "ANN SAMPLE", "found": "ANN SAMPLE"},
+                {"key": "address", "asked": "RUA 1, N. 2-B", "shown": "RUA 1, N. 2-B", "found": "RUA 1, N. 2-B"},
+                {"key": "postcode", "asked": "13010000", "shown": "13010000", "found": "13010000"},
+                {"key": "state", "asked": "SP", "shown": "SP", "found": "SP"},
+                {"key": "phone", "asked": "00195550101", "shown": "00195550101", "found": "00195550101"},
+                {"key": "city", "asked": "", "shown": "", "found": ""},
+                {"key": "rg", "asked": "", "shown": "", "found": ""},
+                {"key": "cic", "asked": "", "shown": "", "found": ""},
+                {"key": "birthday", "asked": "", "shown": "", "found": ""},
+                {"key": "group", "asked": "N", "shown": "N", "found": "N"}
+              ],
+              "hidden": []
+            }
+          }
+        }
+      },
+      {"do": "read_starts"},
+      {"do": "snapshot", "seq": 3, "headRev": 10, "eventNo": 10, "jobs": []},
+      {"do": "read_ends", "hears": {"answer": "job", "job": {"id": "id:J", "kind": "add", "state": "undone", "stateVersion": 5}}},
+      {"do": "read", "hears": {"answer": "job", "job": {"id": "id:J", "kind": "add", "state": "undone", "stateVersion": 5}}}
+    ],
+    "say": "undone",
+    "counts": {"never": 0, "unknown": 0, "refused": 0}
+  },
+  {
+    "name": "taken back without a receipt that fits, and then saved under the same version",
+    "about": "The state can be read, also when the receipt is too large. Two states under one version speak against each other.",
+    "words": {"name": "ANN SAMPLE", "address": "RUA 1, N. 2-B", "postcode": "13010000", "state": "SP", "phone": "00195550101"},
+    "send": {"name": "ANN SAMPLE", "address": "RUA 1, N. 2-B", "postcode": "13010000", "state": "SP", "phone": "00195550101", "city": "", "rg": "", "cic": "", "birthday": ""},
+    "steps": [
+      {"do": "save"},
+      {"do": "send", "hears": {"answer": "job", "job": {"id": "id:J", "kind": "add", "state": "waiting", "stateVersion": 1, "queuePosition": 0}}},
+      {
+        "do": "snapshot",
+        "seq": 1,
+        "headRev": 8,
+        "eventNo": 8,
+        "jobs": [
+          {
+            "id": "id:J",
+            "kind": "add",
+            "state": "saved",
+            "stateVersion": 4,
+            "receipt": {
+              "jobId": "id:J",
+              "place": "cloud",
+              "kind": "add",
+              "rev": 8,
+              "device": "phone",
+              "file": "CVBCLIEN.DBF",
+              "changedRowKey": "23",
+              "rowsBefore": 22,
+              "rowsAfter": 23,
+              "ms": 7420,
+              "fields": [
+                {"key": "code", "shown": "23", "found": "23"},
+                {"key": "name", "asked": "ANN SAMPLE", "shown": "ANN SAMPLE", "found": "ANN SAMPLE"},
+                {"key": "address", "asked": "RUA 1, N. 2-B", "shown": "RUA 1, N. 2-B", "found": "RUA 1, N. 2-B"},
+                {"key": "postcode", "asked": "13010000", "shown": "13010000", "found": "13010000"},
+                {"key": "state", "asked": "SP", "shown": "SP", "found": "SP"},
+                {"key": "phone", "asked": "00195550101", "shown": "00195550101", "found": "00195550101"},
+                {"key": "city", "asked": "", "shown": "", "found": ""},
+                {"key": "rg", "asked": "", "shown": "", "found": ""},
+                {"key": "cic", "asked": "", "shown": "", "found": ""},
+                {"key": "birthday", "asked": "", "shown": "", "found": ""},
+                {"key": "group", "asked": "N", "shown": "N", "found": "N"}
+              ],
+              "hidden": []
+            }
+          }
+        ]
+      },
+      {"do": "event", "seq": 2, "headRev": 9, "job": {"id": "id:J", "kind": "add", "state": "undone", "stateVersion": 5, "receiptTooLarge": true}},
+      {
+        "do": "event",
+        "seq": 3,
+        "headRev": 9,
+        "job": {
+          "id": "id:J",
+          "kind": "add",
+          "state": "saved",
+          "stateVersion": 5,
+          "receipt": {
+            "jobId": "id:J",
+            "place": "cloud",
+            "kind": "add",
+            "rev": 8,
+            "device": "phone",
+            "file": "CVBCLIEN.DBF",
+            "changedRowKey": "23",
+            "rowsBefore": 22,
+            "rowsAfter": 23,
+            "ms": 7420,
+            "fields": [
+              {"key": "code", "shown": "23", "found": "23"},
+              {"key": "name", "asked": "ANN SAMPLE", "shown": "ANN SAMPLE", "found": "ANN SAMPLE"},
+              {"key": "address", "asked": "RUA 1, N. 2-B", "shown": "RUA 1, N. 2-B", "found": "RUA 1, N. 2-B"},
+              {"key": "postcode", "asked": "13010000", "shown": "13010000", "found": "13010000"},
+              {"key": "state", "asked": "SP", "shown": "SP", "found": "SP"},
+              {"key": "phone", "asked": "00195550101", "shown": "00195550101", "found": "00195550101"},
+              {"key": "city", "asked": "", "shown": "", "found": ""},
+              {"key": "rg", "asked": "", "shown": "", "found": ""},
+              {"key": "cic", "asked": "", "shown": "", "found": ""},
+              {"key": "birthday", "asked": "", "shown": "", "found": ""},
+              {"key": "group", "asked": "N", "shown": "N", "found": "N"}
+            ],
+            "hidden": []
+          }
+        }
+      }
+    ],
+    "say": "unsure",
+    "counts": {"never": 0, "unknown": 0, "refused": 0}
+  },
+  {
+    "name": "taken back with a damaged receipt, and then saved under the same version",
+    "about": "The state can be read, also when the receipt is damaged. Two states under one version speak against each other.",
+    "words": {"name": "ANN SAMPLE", "address": "RUA 1, N. 2-B", "postcode": "13010000", "state": "SP", "phone": "00195550101"},
+    "send": {"name": "ANN SAMPLE", "address": "RUA 1, N. 2-B", "postcode": "13010000", "state": "SP", "phone": "00195550101", "city": "", "rg": "", "cic": "", "birthday": ""},
+    "steps": [
+      {"do": "save"},
+      {"do": "send", "hears": {"answer": "job", "job": {"id": "id:J", "kind": "add", "state": "waiting", "stateVersion": 1, "queuePosition": 0}}},
+      {
+        "do": "snapshot",
+        "seq": 1,
+        "headRev": 8,
+        "eventNo": 8,
+        "jobs": [
+          {
+            "id": "id:J",
+            "kind": "add",
+            "state": "saved",
+            "stateVersion": 4,
+            "receipt": {
+              "jobId": "id:J",
+              "place": "cloud",
+              "kind": "add",
+              "rev": 8,
+              "device": "phone",
+              "file": "CVBCLIEN.DBF",
+              "changedRowKey": "23",
+              "rowsBefore": 22,
+              "rowsAfter": 23,
+              "ms": 7420,
+              "fields": [
+                {"key": "code", "shown": "23", "found": "23"},
+                {"key": "name", "asked": "ANN SAMPLE", "shown": "ANN SAMPLE", "found": "ANN SAMPLE"},
+                {"key": "address", "asked": "RUA 1, N. 2-B", "shown": "RUA 1, N. 2-B", "found": "RUA 1, N. 2-B"},
+                {"key": "postcode", "asked": "13010000", "shown": "13010000", "found": "13010000"},
+                {"key": "state", "asked": "SP", "shown": "SP", "found": "SP"},
+                {"key": "phone", "asked": "00195550101", "shown": "00195550101", "found": "00195550101"},
+                {"key": "city", "asked": "", "shown": "", "found": ""},
+                {"key": "rg", "asked": "", "shown": "", "found": ""},
+                {"key": "cic", "asked": "", "shown": "", "found": ""},
+                {"key": "birthday", "asked": "", "shown": "", "found": ""},
+                {"key": "group", "asked": "N", "shown": "N", "found": "N"}
+              ],
+              "hidden": []
+            }
+          }
+        ]
+      },
+      {"do": "event", "seq": 2, "headRev": 9, "job": {"id": "id:J", "kind": "add", "state": "undone", "stateVersion": 5, "receipt": {}}},
+      {
+        "do": "event",
+        "seq": 3,
+        "headRev": 9,
+        "job": {
+          "id": "id:J",
+          "kind": "add",
+          "state": "saved",
+          "stateVersion": 5,
+          "receipt": {
+            "jobId": "id:J",
+            "place": "cloud",
+            "kind": "add",
+            "rev": 8,
+            "device": "phone",
+            "file": "CVBCLIEN.DBF",
+            "changedRowKey": "23",
+            "rowsBefore": 22,
+            "rowsAfter": 23,
+            "ms": 7420,
+            "fields": [
+              {"key": "code", "shown": "23", "found": "23"},
+              {"key": "name", "asked": "ANN SAMPLE", "shown": "ANN SAMPLE", "found": "ANN SAMPLE"},
+              {"key": "address", "asked": "RUA 1, N. 2-B", "shown": "RUA 1, N. 2-B", "found": "RUA 1, N. 2-B"},
+              {"key": "postcode", "asked": "13010000", "shown": "13010000", "found": "13010000"},
+              {"key": "state", "asked": "SP", "shown": "SP", "found": "SP"},
+              {"key": "phone", "asked": "00195550101", "shown": "00195550101", "found": "00195550101"},
+              {"key": "city", "asked": "", "shown": "", "found": ""},
+              {"key": "rg", "asked": "", "shown": "", "found": ""},
+              {"key": "cic", "asked": "", "shown": "", "found": ""},
+              {"key": "birthday", "asked": "", "shown": "", "found": ""},
+              {"key": "group", "asked": "N", "shown": "N", "found": "N"}
+            ],
+            "hidden": []
+          }
+        }
+      }
+    ],
+    "say": "unsure",
+    "counts": {"never": 0, "unknown": 0, "refused": 0}
+  },
+  {
+    "name": "two states under one version, one without its receipt, and then a higher version",
+    "about": "The higher version has one content again.",
+    "words": {"name": "ANN SAMPLE", "address": "RUA 1, N. 2-B", "postcode": "13010000", "state": "SP", "phone": "00195550101"},
+    "send": {"name": "ANN SAMPLE", "address": "RUA 1, N. 2-B", "postcode": "13010000", "state": "SP", "phone": "00195550101", "city": "", "rg": "", "cic": "", "birthday": ""},
+    "steps": [
+      {"do": "save"},
+      {"do": "send", "hears": {"answer": "job", "job": {"id": "id:J", "kind": "add", "state": "waiting", "stateVersion": 1, "queuePosition": 0}}},
+      {
+        "do": "snapshot",
+        "seq": 1,
+        "headRev": 8,
+        "eventNo": 8,
+        "jobs": [
+          {
+            "id": "id:J",
+            "kind": "add",
+            "state": "saved",
+            "stateVersion": 4,
+            "receipt": {
+              "jobId": "id:J",
+              "place": "cloud",
+              "kind": "add",
+              "rev": 8,
+              "device": "phone",
+              "file": "CVBCLIEN.DBF",
+              "changedRowKey": "23",
+              "rowsBefore": 22,
+              "rowsAfter": 23,
+              "ms": 7420,
+              "fields": [
+                {"key": "code", "shown": "23", "found": "23"},
+                {"key": "name", "asked": "ANN SAMPLE", "shown": "ANN SAMPLE", "found": "ANN SAMPLE"},
+                {"key": "address", "asked": "RUA 1, N. 2-B", "shown": "RUA 1, N. 2-B", "found": "RUA 1, N. 2-B"},
+                {"key": "postcode", "asked": "13010000", "shown": "13010000", "found": "13010000"},
+                {"key": "state", "asked": "SP", "shown": "SP", "found": "SP"},
+                {"key": "phone", "asked": "00195550101", "shown": "00195550101", "found": "00195550101"},
+                {"key": "city", "asked": "", "shown": "", "found": ""},
+                {"key": "rg", "asked": "", "shown": "", "found": ""},
+                {"key": "cic", "asked": "", "shown": "", "found": ""},
+                {"key": "birthday", "asked": "", "shown": "", "found": ""},
+                {"key": "group", "asked": "N", "shown": "N", "found": "N"}
+              ],
+              "hidden": []
+            }
+          }
+        ]
+      },
+      {"do": "event", "seq": 2, "headRev": 9, "job": {"id": "id:J", "kind": "add", "state": "undone", "stateVersion": 5, "receiptTooLarge": true}},
+      {
+        "do": "event",
+        "seq": 3,
+        "headRev": 9,
+        "job": {
+          "id": "id:J",
+          "kind": "add",
+          "state": "saved",
+          "stateVersion": 5,
+          "receipt": {
+            "jobId": "id:J",
+            "place": "cloud",
+            "kind": "add",
+            "rev": 8,
+            "device": "phone",
+            "file": "CVBCLIEN.DBF",
+            "changedRowKey": "23",
+            "rowsBefore": 22,
+            "rowsAfter": 23,
+            "ms": 7420,
+            "fields": [
+              {"key": "code", "shown": "23", "found": "23"},
+              {"key": "name", "asked": "ANN SAMPLE", "shown": "ANN SAMPLE", "found": "ANN SAMPLE"},
+              {"key": "address", "asked": "RUA 1, N. 2-B", "shown": "RUA 1, N. 2-B", "found": "RUA 1, N. 2-B"},
+              {"key": "postcode", "asked": "13010000", "shown": "13010000", "found": "13010000"},
+              {"key": "state", "asked": "SP", "shown": "SP", "found": "SP"},
+              {"key": "phone", "asked": "00195550101", "shown": "00195550101", "found": "00195550101"},
+              {"key": "city", "asked": "", "shown": "", "found": ""},
+              {"key": "rg", "asked": "", "shown": "", "found": ""},
+              {"key": "cic", "asked": "", "shown": "", "found": ""},
+              {"key": "birthday", "asked": "", "shown": "", "found": ""},
+              {"key": "group", "asked": "N", "shown": "N", "found": "N"}
+            ],
+            "hidden": []
+          }
+        }
+      },
+      {
+        "do": "event",
+        "seq": 4,
+        "headRev": 9,
+        "job": {
+          "id": "id:J",
+          "kind": "add",
+          "state": "saved",
+          "stateVersion": 6,
+          "receipt": {
+            "jobId": "id:J",
+            "place": "cloud",
+            "kind": "add",
+            "rev": 8,
+            "device": "phone",
+            "file": "CVBCLIEN.DBF",
+            "changedRowKey": "23",
+            "rowsBefore": 22,
+            "rowsAfter": 23,
+            "ms": 7420,
+            "fields": [
+              {"key": "code", "shown": "23", "found": "23"},
+              {"key": "name", "asked": "ANN SAMPLE", "shown": "ANN SAMPLE", "found": "ANN SAMPLE"},
+              {"key": "address", "asked": "RUA 1, N. 2-B", "shown": "RUA 1, N. 2-B", "found": "RUA 1, N. 2-B"},
+              {"key": "postcode", "asked": "13010000", "shown": "13010000", "found": "13010000"},
+              {"key": "state", "asked": "SP", "shown": "SP", "found": "SP"},
+              {"key": "phone", "asked": "00195550101", "shown": "00195550101", "found": "00195550101"},
+              {"key": "city", "asked": "", "shown": "", "found": ""},
+              {"key": "rg", "asked": "", "shown": "", "found": ""},
+              {"key": "cic", "asked": "", "shown": "", "found": ""},
+              {"key": "birthday", "asked": "", "shown": "", "found": ""},
+              {"key": "group", "asked": "N", "shown": "N", "found": "N"}
             ],
             "hidden": []
           }

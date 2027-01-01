@@ -34,6 +34,8 @@ export function device(words: Said) {
   const kept = new Map<string, string>();
   const over = new Set<string>();
   const waits: Asked[] = [];
+  /** Questions about a number whose answers the story holds back, the oldest first. */
+  const away: Asked[] = [];
   /** Every body that went out, the oldest first. */
   const sent: { id: string; values: Vals }[] = [];
   /** What each question about a number hears, until the machine or the shop says something newer. */
@@ -96,6 +98,7 @@ export function device(words: Said) {
     act(() => tab.root.unmount());
     // The answers of what it had asked reach nobody.
     waits.length = 0;
+    away.length = 0;
   }
 
   const quiet = () => act(async () => { for (let n = 0; n < 40; n++) await new Promise<void>((done) => { setImmediate(done); }); });
@@ -126,6 +129,17 @@ export function device(words: Said) {
         return answered > before;
       });
       await quiet();
+    },
+    /** The client asks, and the answer is on its way. */
+    async readStarts() {
+      standing = undefined;
+      await until('the client asks about the number', () => waits.some((w) => w.name === 'read_job'));
+      away.push(...waits.splice(waits.findIndex((w) => w.name === 'read_job'), 1));
+    },
+    async readEnds(hears: Hears) {
+      const one = away.shift();
+      if (!one) throw Error('No question is on its way');
+      await does(() => one.done(answerOf(hears, one.shopId)));
     },
     async machine(event: object, other: boolean) { await this.noise(JSON.stringify({ ...event, shopId: other ? crypto.randomUUID() : tab.now.get().shopId, fence: 2 })); },
     /** Whatever the machine sends. The contract can refuse it, and the page gets it all the same. */

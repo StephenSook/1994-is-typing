@@ -56,6 +56,8 @@ It begins with a client that has a shop, `S`, opened by this device and not by a
 | `save` | The person types `words` and taps Save |
 | `send` | The client sends the entry, and `hears` is what comes back. Let the time go on until it sends. A client that does not send fails here |
 | `read` | The client asks what became of the number, and `hears` is what comes back. Let the time go on until it asks. The same answer stands for more such questions until the next `send`, `snapshot` or `event`. After that a question waits for a `read` of its own, and at the end of a story it can still be waiting |
+| `read_starts` | The client asks what became of the number, and the answer is still on its way. Let the time go on until it asks |
+| `read_ends` | The answer to the oldest question on its way comes now, and `hears` is what comes back. It is the answer to that question alone |
 | `snapshot`, `event` | The machine says this on the live line. A number that is left out in `seq` is a message that was lost. A `snapshot` that names no `rightsVersion` has 1. A job in it can have a body or a receipt that the contract refuses. A runner sends it all the same. `shop: other` is a word about a shop that this device is not in |
 | `form` | The shop changes its form: from now on it keeps these boxes from a role, as in `receipts.json`. The next `snapshot` brings the newer rights |
 | `noise` | The machine sends `text` on the live line, and nobody can read it |
