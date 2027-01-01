@@ -8,7 +8,7 @@ the words in it that are also first names are printed, for a person to read.
 import os, re, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from check_book import folder_sha
+from check_book import folder_sha, require_book
 
 PROGRAM, STORE, BOOK = sys.argv[1:4]
 OURS = {b"SAMPLE", b"SHOP", b"KITCHEN", b"GIFTS", b"TOYS", b"PAPER"}
@@ -22,6 +22,7 @@ def read(folder, name):
     return open(f"{folder}/{name}", "rb").read()
 
 
+require_book("dhpos", BOOK)
 things = words(read(STORE, "KEYSHOP.TBL"))
 program = set().union(*(words(read(PROGRAM, n)) for n in os.listdir(PROGRAM) if n.upper().endswith((".EXE", ".BAT", ".TXT"))))
 sales = set().union(*(words(read(STORE, n)) for n in ("KEYSHOP.POS", "KEYSHOP.REC")))

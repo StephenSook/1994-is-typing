@@ -8,14 +8,17 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
   useEffect(() => { const back = document.activeElement; self.current?.focus(); return () => { if (back instanceof HTMLElement) back.focus(); }; }, []);
   // Tab stays inside, because the page behind is covered.
   const keys = (e: KeyboardEvent) => {
+    // A question in the sheet has moved the keyboard already, and it keeps it.
+    if (e.defaultPrevented) return;
     if (e.key === 'Escape') { e.stopPropagation(); onClose(); }
     if (e.key !== 'Tab') return;
-    const all = [...self.current!.querySelectorAll<HTMLElement>('button:not(:disabled), input, a[href], select')];
-    const [first, last] = [all[0], all.at(-1)];
-    if (e.shiftKey ? document.activeElement === first || document.activeElement === self.current : document.activeElement === last) {
-      e.preventDefault();
-      (e.shiftKey ? last : first)?.focus();
-    }
+    // Firefox also puts the scrolling sheet in the Tab order before its focusable contents.
+    const all = [...self.current!.querySelectorAll<HTMLElement>('button, input, a[href], select, textarea, [tabindex="0"]')]
+      .filter(el => el.tabIndex >= 0 && !el.matches(':disabled') && el.getClientRects().length);
+    const at = all.indexOf(e.target as HTMLElement);
+    e.preventDefault();
+    if (e.shiftKey) (at <= 0 ? all.at(-1) : all[at - 1])?.focus();
+    else (all[at + 1] ?? all[0])?.focus();
   };
   return (
     <section className="sheet" ref={self} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} onKeyDown={keys}>

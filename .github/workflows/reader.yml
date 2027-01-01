@@ -1,0 +1,53 @@
+name: reader
+# The phone form, one save and the page of the proof with a real screen reader: VoiceOver on a Mac of GitHub, driven by Guidepup.
+# What was spoken is kept as an artifact, also when a test fails. It only runs when asked, or when its own files change in a pull request.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: [tests/reader/**, .github/workflows/reader.yml]
+permissions:
+  contents: read
+concurrency:
+  group: reader-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  voiceover:
+    runs-on: macos-26
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24, cache: pnpm, cache-dependency-path: "pnpm-lock.yaml\ntests/reader/pnpm-lock.yaml" }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter e2e run page
+      # Its own small list of packages, so that the main one stays as it is.
+      - run: pnpm install --ignore-workspace --frozen-lockfile
+        working-directory: tests/reader
+      - run: pnpm run types
+        working-directory: tests/reader
+      - run: pnpm exec playwright install webkit
+        working-directory: tests/reader
+      - name: The script itself, with a stand-in for the voice
+        run: pnpm run rules
+        working-directory: tests/reader
+      - name: Let the runner be driven by VoiceOver, and fetch its settings
+        run: pnpm exec guidepup setup --ci && pnpm exec guidepup install
+        working-directory: tests/reader
+      - name: Listen
+        run: pnpm run listen
+        working-directory: tests/reader
+        env: { READER: voiceover }
+      - if: always()
+        name: What was spoken, on the page of this run
+        run: cat out/spoken-*.md >> "$GITHUB_STEP_SUMMARY"
+        working-directory: tests/reader
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: spoken
+          path: |
+            tests/reader/out
+            tests/reader/test-results
+          retention-days: 30
+          if-no-files-found: error

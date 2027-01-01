@@ -341,7 +341,8 @@ for (const [width, height] of [[390, 844], [1440, 900]] as const) {
     await expect(shop.answer).toContainText('Waiting');
     await clean(page, 'waiting');
     if (width > 700) await shop.button('Power').click(); else { await shop.button('Desk').click(); await page.getByRole('menuitem', { name: 'Power' }).click(); }
-    await clean(page, 'the question before the power goes');
+    // The rest of the page cannot be reached now: the title, the line under it and the two buttons are all there is.
+    await clean(page, 'the question before the power goes', 4);
     await shop.button('Cut it').click();
     await expect(shop.answer).toContainText('Power is off');
     await clean(page, 'the power is off');

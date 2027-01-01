@@ -4,6 +4,8 @@
 .menu > button[aria-expanded='true'] { background: var(--ink); color: var(--paper); }
 .menu { position: relative; display: flex; }
 .menu-list { position: absolute; top: calc(100% + 2px); inset-inline-start: 0; min-width: 210px; padding: 4px 0; background: var(--paper); box-shadow: 0 0 0 2px var(--ink), 6px 6px 0 2px var(--ink); }
+/* As high as the window leaves room below the bar. 100% is the height of the bar. */
+.menu-list { box-sizing: border-box; max-height: calc(100dvh - 100% - 12px); overflow-y: auto; overscroll-behavior: contain; }
 .menu-list button { display: flex; align-items: center; justify-content: space-between; gap: 20px; width: 100%; min-height: 36px; padding: 0; padding-inline: 34px 16px; text-align: start; white-space: nowrap; }
 .menu-list button[aria-checked]::before { content: ''; position: absolute; inset-inline-start: 14px; width: 10px; height: 10px; }
 .menu-list button[aria-checked='true']::before { background: currentcolor; }
@@ -15,10 +17,13 @@
 .bar .bar-sound { display: grid; place-items: center; margin-inline-start: auto; }
 .bar .bar-stand + .bar-sound { margin-inline-start: 0; }
 [data-layout='phone'] .bar .bar-sound { margin-inline-start: 0; padding: 0; }
-[data-layout='phone'] .bar .menu > button { padding: 0 9px; }
+[data-layout='phone'] .bar .menu > button { padding: 0 8px; }
 /* The bar is 48 pixels with its line. A finger may also use the line. */
-[data-layout='phone'] .bar button { min-height: 48px; }
-[data-layout='phone'] .menu-list { inset-inline: auto 0; }
+[data-layout='phone'] .bar > button, [data-layout='phone'] .menu > button { min-height: 48px; margin-bottom: -2px; }
+[data-layout='phone'] .menu-list button { min-height: 48px; }
+[data-layout='phone'] .menu { position: static; }
+[data-layout='phone'] .menu-list { inset-inline: auto 8px; width: max-content; max-width: calc(100% - 16px); }
+[data-layout='phone'] .menu-list button { white-space: normal; overflow-wrap: anywhere; }
 
 .ask {
   position: absolute; z-index: 60; inset: 0; margin: auto; box-sizing: border-box; width: min(380px, calc(100% - 40px)); height: fit-content; padding: 22px 24px 20px;

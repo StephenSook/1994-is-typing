@@ -78,8 +78,9 @@ body { background: #fff; color: #1c1e1b; }
 .desk[data-slab='big'] .ph { zoom: 1.5; }
 
 /* On a phone: a strip of the old screen above, the form below. */
-.desk[data-layout='phone'] { height: 100svh; grid-template: 48px auto minmax(0, 1fr) / minmax(0, 1fr); background: #fff; }
-[data-layout='phone'] > .bar { padding: 0 2px; }
+.desk[data-layout='phone'] { height: 100svh; grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr); background: #fff; }
+/* Larger letters take a second line. Without it the menus would be pushed out of the page. */
+[data-layout='phone'] > .bar { flex-wrap: wrap; height: auto; min-height: 48px; padding: 0 2px; }
 [data-layout='phone'] > .bar h1 { padding-inline-end: 6px; }
 [data-layout='phone'] > .bar h1 svg { display: none; }
 [data-layout='phone'] > .phone-slot { box-sizing: border-box; width: 100%; max-width: 560px; justify-self: center; }

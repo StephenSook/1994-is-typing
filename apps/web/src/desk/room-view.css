@@ -7,6 +7,7 @@
 .tapes :is(button, a) { display: grid; place-items: center; min-width: 48px; min-height: 44px; padding: 0 2px; border: 0; background: none; color: inherit; font: 400 20px/24px 'Jersey 20', 'Jersey 20 near', monospace; cursor: pointer; touch-action: manipulation; text-decoration: none; }
 /* A strip of label tape: raised white letters on blue plastic. */
 .tapes span { display: block; padding: 0 9px; background: linear-gradient(#24456e, #1a3352); color: #f4f7fb; box-shadow: 0 1px 2px rgb(0 0 0 / 0.55), inset 0 1px 0 rgb(255 255 255 / 0.18); white-space: nowrap; }
+.tapes svg { vertical-align: middle; }
 .tapes button[aria-pressed='true'] span { background: #ffe23d; color: #15181a; }
 .tapes a { margin-inline-start: 12px; }
 .tapes a span { background: #ece5d3; color: #2b2418; text-decoration: underline 1px; text-underline-offset: 4px; }

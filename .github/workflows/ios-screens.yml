@@ -29,13 +29,13 @@ jobs:
     runs-on: xcode-27
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
-      - run: brew install xcodegen
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: ./scripts/install-xcodegen
       - run: xcodegen --spec apps/ios/project.yml
       - name: Build once for all parts
         run: xcodebuild -project apps/ios/Typing1994.xcodeproj -scheme Typing1994 -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/dd" ARCHS=arm64 -quiet build-for-testing
       - run: tar -czf "$RUNNER_TEMP/tests.tgz" -C "$RUNNER_TEMP/dd/Build" Products
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with: { name: ios-tests, path: "${{ runner.temp }}/tests.tgz", retention-days: 1, compression-level: 0, if-no-files-found: error }
   part:
     needs: build
@@ -47,15 +47,15 @@ jobs:
         # The last part runs everything that the others do not name, so a new test can never be left out.
         part: [save, delete, scan, rest]
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v8
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with: { name: ios-tests, path: "${{ runner.temp }}" }
       - run: tar -xzf "$RUNNER_TEMP/tests.tgz" -C "$RUNNER_TEMP"
       - name: Run this part
         run: python3 apps/ios/screens.py "${{ matrix.part }}" "$RUNNER_TEMP/Products" "$RUNNER_TEMP/out"
         env: { TEST_RUNNER_SLOW: "4" }
       - if: failure()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with: { name: "ios-report-${{ matrix.part }}", path: "${{ runner.temp }}/out", retention-days: 5 }
   # One name for the whole, green only when every part is.
   ios-screens:

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import tried from 'virtual:tried';
+import { Notices } from '../local/notices';
 import { brand, oldWords } from '../words';
 import { FileView } from './FileView';
 import { fly } from './fly';
@@ -91,6 +92,7 @@ export function Page({ session, words, draftWord }: Props) {
           </dl>
         </section>
         <Others tried={tried} words={words} />
+        <Notices />
       </main>
     </>
   );

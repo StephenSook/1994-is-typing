@@ -36,7 +36,10 @@ describe.each(programs)('%s', (id) => {
     const { fixedFiles, bookFiles } = read(id, 'manifest.json');
     for (const f of Object.keys(fixedFiles)) expect(existsSync(join(root, id, 'files', f)), f).toBe(true);
     const have = readdirSync(join(root, id, 'book'));
-    for (const f of have) expect(bookFiles, f).toContain(f);
+    const recorded = readFileSync(join(root, id, 'FILES.sha256'), 'utf8').split('\n')
+      .flatMap(line => line.match(/^[a-f0-9]{64}  book\/(.+)$/)?.slice(1) ?? []);
+    expect(have.sort()).toEqual(recorded.sort());
+    expect(bookFiles.sort()).toEqual(recorded);
   });
 });
 
