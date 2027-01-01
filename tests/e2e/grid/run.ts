@@ -163,6 +163,10 @@ async function run(index: number) {
         if (seated && v % 8 === 0) {
           await page.locator('[data-tape=sit]').click();
           await page.locator('.desk[data-layout=flat]:not(:has(.room-place:not([data-away]))) .program-glass').waitFor();
+          await page.waitForFunction(() => {
+            const office = document.querySelector('.office');
+            return office && getComputedStyle(office).opacity === '1';
+          });
         }
         const keyboard = visualHeight < height;
         if (keyboard) {

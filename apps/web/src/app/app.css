@@ -98,8 +98,4 @@ body { background: #fff; color: #1c1e1b; }
 [data-layout='phone']:has(.ph-foot:first-child) .strip:not(:has(.old-card, .old-keys)) { display: none; }
 [data-layout='phone'] > .phone-slot { grid-row: 3; }
 .desk[data-layout='phone'][data-keyboard] { height: var(--visible); min-height: 0; }
-.desk[data-layout='phone'][data-keyboard]:has(.ph input:focus, .ph select:focus, .ph textarea:focus) .strip { display: none; }
-@media (max-height: 560px) {
-  .desk[data-layout='phone']:has(.ph input:focus, .ph select:focus, .ph textarea:focus) { height: var(--visible, 100svh); min-height: 0; }
-  .desk[data-layout='phone']:has(.ph input:focus, .ph select:focus, .ph textarea:focus) .strip { display: none; }
-}
+.desk[data-layout='phone'][data-keyboard] .strip:not(:has(.old-keys)) { display: none; }

@@ -141,7 +141,10 @@ function useVisibleField(root: RefObject<HTMLElement | null>) {
       const r = field.getBoundingClientRect();
       const footer = form.querySelector<HTMLElement>('.ph-foot');
       const top = viewport?.offsetTop ?? 0;
-      const start = Math.max(top, box.top);
+      // On short landscape phones the form grows with its content and
+      // the document scrolls. Do not change the layout between press and click.
+      const onPage = box.height > (viewport?.height ?? innerHeight) && form.clientHeight === form.scrollHeight;
+      const start = onPage ? top : Math.max(top, box.top);
       const end = Math.min(box.bottom, top + (viewport?.height ?? innerHeight),
         footer && getComputedStyle(footer).position === 'sticky' ? footer.getBoundingClientRect().top : Infinity);
       // When both edges cannot fit, always choose the same edge. Rounding
@@ -150,7 +153,8 @@ function useVisibleField(root: RefObject<HTMLElement | null>) {
       const move = (end - start - r.height) * scale < 1 || r.top < start
         ? Math.floor((r.top - start) * scale)
         : Math.max(0, Math.ceil((r.bottom - end) * scale));
-      if (move) form.scrollTop += move;
+      if (move && onPage) window.scrollBy(0, move);
+      else if (move) form.scrollTop += move;
     };
     const resize = () => {
       const small = viewport && viewport.height < innerHeight && viewport.scale === 1;

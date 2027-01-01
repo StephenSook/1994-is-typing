@@ -156,3 +156,18 @@ test('grid counts a sticky footer over a focused field even with click through',
   await page.locator('input').focus();
   expect((await audit(page, 'en', 100, 'idle')).some(f => f.startsWith('focus covered'))).toBe(true);
 });
+
+test('a short phone keeps Save still as the field loses focus', async ({ page, shop }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await shop.set({ start: 0, letter: 2 });
+  await shop.afterExample();
+  await shop.person();
+  await expect(shop.field('State')).toBeFocused();
+  await expect.poll(() => shop.field('State').evaluate(el => {
+    const r = el.getBoundingClientRect();
+    return r.top >= 0 && r.bottom <= innerHeight &&
+      document.elementFromPoint(r.x + r.width / 2, r.bottom - 1) === el;
+  })).toBe(true);
+  await shop.save.click();
+  await expect(shop.answer).toContainText('Saved');
+});
