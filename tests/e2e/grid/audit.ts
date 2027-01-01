@@ -94,6 +94,12 @@ export async function audit(page: Page, lang: string, scale: number, state: stri
       const scan = (e: Element, text: string) => {
         if (lang === 'en' || e.closest('.crt-words,.old-words,.row-value,.bytes,[data-column] b,.given code,.given kbd,.others h3 bdi,.old-keys [lang]')) return;
         if (e.matches('.old-keys kbd') && e.parentElement?.hasAttribute('aria-label')) return;
+        if (e.matches('.old-keys button[aria-label]')) {
+          const caption = e.querySelector('[lang]')?.textContent;
+          if (caption && text.endsWith(' ' + caption)) text = text.slice(0, -caption.length - 1);
+          const key = e.querySelector('kbd')?.textContent;
+          if (key && text.endsWith(', ' + key)) text = text.slice(0, -key.length - 2);
+        }
         if (e.matches('.answer-title,.last span'))
           text = text.replace(/(?<=\S) \(\u2068(?:Saved|The old program said no|Could not tell)\u2069\)$/, '');
         if (e.matches('.wake p,.old-silent,.offer-start')) text = text.replace(/(\p{N})\s*(?:MB|s)\b/gu, '$1');
@@ -127,11 +133,39 @@ export async function audit(page: Page, lang: string, scale: number, state: stri
         ctx.font = css.fontWeight + ' ' + css.fontSize + ' ' + css.fontFamily;
         const m = ctx.measureText(text);
         const height = m.fontBoundingBoxAscent + m.fontBoundingBoxDescent;
-        if (!height) return line;
+        if (!height) return { top: line.top, bottom: line.bottom, left: line.left, right: line.right, paint: undefined };
         const zoom = line.height / height;
         const baseline = line.top + zoom * m.fontBoundingBoxAscent;
-        return { top: baseline - zoom * m.actualBoundingBoxAscent, bottom: baseline + zoom * m.actualBoundingBoxDescent,
+        const font = css.fontStyle + ' ' + ctx.font;
+        const direction = css.direction === 'rtl' ? 'rtl' : 'ltr';
+        const letterSpacing = css.letterSpacing === 'normal' ? '0px' : css.letterSpacing;
+        function paint(x: number, y: number, width: number, height: number) {
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          const pen = canvas.getContext('2d')!;
+          pen.font = font;
+          pen.textAlign = 'left';
+          pen.direction = direction;
+          pen.letterSpacing = letterSpacing;
+          pen.translate(line.left - x, Math.round(baseline) - y);
+          pen.scale(zoom, zoom);
+          pen.fillText(text, 0, 0);
+          return pen.getImageData(0, 0, width, height).data;
+        }
+        return { paint, top: baseline - zoom * m.actualBoundingBoxAscent, bottom: baseline + zoom * m.actualBoundingBoxDescent,
           left: line.left - zoom * m.actualBoundingBoxLeft, right: line.right + zoom * (m.actualBoundingBoxRight - m.width) };
+      }
+      // Descenders and accents can share a row of pixels at different x positions.
+      // Rasterize both runs over just their intersection and compare alpha masks.
+      function collides(a: ReturnType<typeof ink>, b: ReturnType<typeof ink>) {
+        const x = Math.floor(Math.max(a.left, b.left)), y = Math.floor(Math.max(a.top, b.top));
+        const w = Math.ceil(Math.min(a.right, b.right)) - x, h = Math.ceil(Math.min(a.bottom, b.bottom)) - y;
+        if (w <= 0 || h <= 0) return false;
+        if (!a.paint || !b.paint) return true;
+        const first = a.paint(x, y, w, h), second = b.paint(x, y, w, h);
+        for (let i = 3; i < first.length; i += 4) if (first[i] && second[i]) return true;
+        return false;
       }
       const boxes: { ink: () => ReturnType<typeof ink>; e: Element; left: number; top: number; right: number; bottom: number }[] = [];
       for (let n = walker.nextNode(); n; n = walker.nextNode()) {
@@ -162,7 +196,7 @@ export async function audit(page: Page, lang: string, scale: number, state: stri
           if (right <= left || bottom <= top) continue;
           for (const b of boxes) if (left < b.right && right > b.left && top < b.bottom && bottom > b.top &&
             glyphs().left < b.ink().right && glyphs().right > b.ink().left &&
-            glyphs().top < b.ink().bottom && glyphs().bottom > b.ink().top)
+            glyphs().top < b.ink().bottom && glyphs().bottom > b.ink().top && collides(glyphs(), b.ink()))
             if (e.closest(".ph-foot") === b.e.closest(".ph-foot") || getComputedStyle(document.querySelector(".ph-foot")!).position !== "sticky") failures.add('overlap ' + name(e) + ' / ' + name(b.e));
           boxes.push({ ink: glyphs, e, left, top, right, bottom });
         }
