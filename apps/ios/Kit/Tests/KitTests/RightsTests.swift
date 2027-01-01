@@ -41,7 +41,7 @@ import Testing
   private(set) var seen: [String: Int] = [:]
   /// The disk has dice of its own, so the other steps of a walk stay as they were.
   private var mishaps: Dice, spoils: Dice, failures = 0, shaky = false
-  private var dice: Dice, steps = 0, broken: String?, counter = 0
+  private var dice: Dice, steps = 0, broken: String?, counter = 0, looked = ""
   private let talk: Bool, folder = FileManager.default.temporaryDirectory.appending(path: "1994-rights-" + newNumber()), timers = Timers(now: moment(LiveTests.aws.endsAt)! - 100_000)
   private var shops = Dictionary(uniqueKeysWithValues: names.map { ($0, Shop()) }), keys: [KeptShop] = []
   private var fuse = Fuse(), storage: Storage!, station: Station!, form: FormModel!
@@ -405,15 +405,42 @@ import Testing
     if old((form.values.values + (form.row?.values.values.map { $0 } ?? [])).joined(), "SECRET") != nil { fail("B a box of older rights stands in the form") }
     if let preview = form.preview, old(preview.gone.compactMap(\.before).flatMap(\.values).joined(), "SECRET") != nil { fail("B a preview of older rights is open") }
     guard let here else { return }
-    func onDisk(_ text: String) -> Bool { ((try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []).contains { (try? Data(contentsOf: $0))?.range(of: Data(text.utf8)) != nil } }
-    if onDisk("DEVICE-") { fail("B a receipt is on the disk") }
-    for one in 1..<max(1, rights) {
-      let mark = "SECRET-\(here.prefix(4))-r\(one)-"
-      // On a busy computer the last write can still be under way. One that never comes is a failure.
-      for _ in 0..<200 where onDisk(mark) && !shaky { try? await Task.sleep(for: .milliseconds(10)) }
-      // When the disk failed the words can still be there. Then the mark says that they may never be shown, and it is gone.
-      if onDisk(mark), !shaky || FileManager.default.fileExists(atPath: folder.appending(path: "line-2.db.shows").path) { fail("B a record of older rights is on the disk") }
+    // What this step did not change on the disk was already looked at.
+    let now = "\(here) \(rights) \(disk())"
+    if now == looked { return }
+    if onDisk("DEVICE-", 0) != [] { fail("B a receipt is on the disk") }
+    // "SECRET-", the shop, and the rights under which it was read.
+    func older() -> Bool { onDisk("SECRET-\(here.prefix(4))-r", 4).contains { Int($0.prefix { $0.isNumber }) ?? 0 < rights } }
+    // On a busy computer the last write can still be under way. One that never comes is a failure.
+    var tries = 0
+    while tries < 200, !shaky, older() {
+      tries += 1
+      try? await Task.sleep(for: .milliseconds(10))
     }
+    // When the disk failed the words can still be there. Then the mark says that they may never be shown, and it is gone.
+    if older(), !shaky || FileManager.default.fileExists(atPath: folder.appending(path: "line-2.db.shows").path) { fail("B a record of older rights is on the disk") }
+    looked = now
+  }
+  private func files() -> [String] { ((try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []).sorted() }
+  /// What follows each place where the text stands on the disk.
+  private func onDisk(_ text: String, _ count: Int) -> Set<String> {
+    var found: Set<String> = []
+    for file in files().compactMap({ try? Data(contentsOf: folder.appending(path: $0)) }) {
+      var from = file.startIndex
+      while let place = file.range(of: Data(text.utf8), in: from..<file.endIndex) {
+        found.insert(String(decoding: file[place.upperBound...].prefix(count), as: UTF8.self))
+        from = place.upperBound
+      }
+    }
+    return found
+  }
+  /// Changes with each write into one of the files.
+  private func disk() -> String {
+    files().map { name in
+      var about = stat()
+      stat(folder.appending(path: name).path, &about)
+      return "\(name) \(about.st_size) \(about.st_mtimespec.tv_sec).\(about.st_mtimespec.tv_nsec)"
+    }.joined(separator: " ")
   }
   /// At the end a newer version comes for every entry, and every one of them counts.
   private func ends() async {
