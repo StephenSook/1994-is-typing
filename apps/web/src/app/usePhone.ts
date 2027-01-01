@@ -12,6 +12,7 @@ import { boxNow, cutOff, inEpoch, jobOf, LetGo, over as isOver, pageOf, practisi
 import type { ProgramNamed } from './programs';
 import { fieldsFor, readerFor } from './reader';
 import { parts } from './parts';
+import type { Misses } from './reread';
 import { shopEnded } from './whichShop';
 import { OVER } from '../phone/says';
 import { laterParts, useLater } from '../phone/view/useLater';
@@ -119,14 +120,22 @@ export function usePhone({ store, now, session, line, practise, form, program, w
   const { row, at } = draft;
   const rev = row && draft.shopId === now.shopId && now.valuesShown && !now.page?.needSnapshot ? now.page?.headRev : undefined;
   const key = row?.key;
+  const [missed, setMissed] = useState(0);
+  const misses = useRef<Misses>({ fails: 0, until: 0 });
   const how = useMemo(() => ({ fields, reader, name: fields[0]!.key }), [fields, reader]);
   useEffect(() => {
     if (rev === undefined || rev === at) return;
     let left = false;
-    void Promise.all([laterParts(), line().then((l) => l.find(form.id, key!))])
-      .then(([{ reread }, rows]) => { if (!left) setDraft((was) => reread(was, rows.find((r) => r.key === key), rev, how)); }).catch((error: unknown) => { console.warn(error); const { says } = error as Partial<Refused>; if (says && !left) setTrouble(says); });
-    return () => { left = true; };
-  }, [rev, at, key, gone, line, form, how]);
+    let stop = () => { left = true; };
+    void laterParts().then(({ readOn, reread }) => {
+      if (!left) stop = readOn({
+        misses: misses.current, key: key!, shown: missed, find: () => line().then((l) => l.find(form.id, key!)),
+        came: (now) => { setMissed(0); setDraft((was) => reread(was, now, rev, how)); },
+        missed(fails, error) { setMissed(fails); const says = (error as Partial<Refused> | undefined)?.says; if (says) setTrouble(says); },
+      });
+    }, console.warn);
+    return () => stop();
+  }, [rev, at, key, gone, missed, line, form, how]);
 
   // The last entries under the form. Three are enough at first, and all that no shop has: what this browser keeps of a customer can always be seen here.
   const kin = now.mine.filter((m) => !m.sample);
@@ -260,6 +269,8 @@ export function usePhone({ store, now, session, line, practise, form, program, w
     moveHere: () => setDraft((was) => ({ ...asNew(inPlace(was)), practice: false, shopId: here() })),
     /** What the shop has in this record now, with the words of the person in it. */
     openAgain: () => { if (draft.newer) { const { newer, at } = draft; setDraft((was) => later.parts!.openAgain(was, newer, at!, how)); } },
+    /** So often in a row the open record could not be read. It is asked for by itself, or at once after a tap. */
+    missed, readAgain: () => { misses.current.key = undefined; setMissed(0); },
     useExample: () => void laterParts().then(({ exampleFor }) => setDraft((was) => (isEmpty(inPlace(was)) ? withOrders(EMPTY, { shopId: here(), values: exampleFor(form, fields, ++turn.current, reader), unsure: [], practice: practising(store.get()) }, fields, reader, true) : was))).catch(didNotWork),
     another,
     /** Opens one entry of this phone again, with its answer. */

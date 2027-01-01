@@ -2,7 +2,7 @@
 // Loaded after the first screen. It writes what it hears into the one store and invents nothing.
 import { CONTRACT_VERSION, type CloudJob, type DoorAnswer, type Form, type GuestShop, type JobAnswer, type UndoPreview } from '@1994/contract';
 import { backend } from '../phone/backend';
-import { ANSWER_IN } from '../phone/clocks';
+import { ANSWER_IN, LONGEST_WAIT } from '../phone/clocks';
 import { live } from '../phone/live';
 import { doubtful, emptied, initial, seeded, heardOf, sure, type Page } from '../phone/page';
 import { answer, disturbed, forget, reconnect } from '../phone/store';
@@ -48,11 +48,15 @@ const MOST_OPS = 100;
 const CUT_ENDS = new Set(['ready', 'failed']);
 /** What asks for values of the shop. A no to one of these is about all of them. */
 const READS: ReadonlySet<string> = new Set(['readJob', 'findRecords', 'door']);
+/** After so long without a no the next one is the first one again. Longer than the longest wait, else every no would be the first one. */
+const CALM = 2 * LONGEST_WAIT;
 const noRoom = () => new DOMException('This browser has no room', 'QuotaExceededError');
 const status = (error: unknown) => (error && typeof error === 'object' && 'status' in error ? Number(error.status) : 0);
 
 export function openLine({ addresses, session, now, form, onError = () => undefined, clock = ownClock, request, rpc, Socket = WebSocket }: Options): Line {
-  const place = { gate: addresses.gate, request, onWakeError: onError };
+  /** A ring goes out by itself too, and a no to it says as much as one to a question. */
+  const onWakeError = (error: unknown) => { saidNo('wake', error, shop?.shopId); onError(error); };
+  const place = { gate: addresses.gate, request, onWakeError };
   // A visitor who comes back within the life of the shop gets the same shop again.
   const kept = session.shop();
   const server = backend(rpc ? { ...place, rpc, session: who(kept) } : { ...place, url: addresses.url, publishableKey: addresses.key, session: who(kept) });
@@ -75,6 +79,8 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
   const waits = previews();
   let cancelLook: (() => void) | undefined;
   let failures = 0;
+  /** How often in a row the shop said no to a question of an open line, and when the last time was. */
+  let [noes, lastNo] = [0, -Infinity];
   let starts = 0;
   let cancel: (() => void) | undefined;
 
@@ -223,6 +229,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
 
   /** The shop of this visitor is gone. What waited for it was never typed in. */
   function ended() {
+    cancel?.();
     socket?.close();
     socket = undefined;
     if (shop) session.forgetShop(shop.shopId);
@@ -233,19 +240,24 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     count();
   }
 
-  function open() {
-    if (closed || !shop) return;
+  /** The line ends, and what it knew goes on. That it ended can have hidden something. */
+  function shut() {
     const had = !!socket;
     socket?.close();
     socket = undefined;
-    // What this line knew goes on. That it ended can have hidden something.
     if (had && now.get().page) onPage(reconnect(now.get().page!));
     now.set({ link: 'opening', askedAt: now.get().page?.screen ? undefined : now.get().askedAt ?? clock.now(), quietFrom: now.get().quietFrom ?? clock.now() });
+  }
+  function open() {
+    cancel?.();
+    if (closed || !shop) return;
+    shut();
     socket = live({ shopId: shop.shopId, known: now.get().page ?? undefined, door, Socket, clock, onPage, onDoor, onError });
     void api.wake().catch(() => undefined); // onWakeError already heard it
   }
 
   async function start() {
+    cancel?.();
     if (closed) return;
     const own = ++starts;
     let at = epoch();
@@ -396,7 +408,13 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     right.refuse();
     now.set({ refused: true });
     // The line that asked at the door comes back by itself.
-    if (socket && name !== 'door') open();
+    if (!socket || name === 'door') return;
+    // A new line can bring the values back, and then the same question and the same no come again. So after each no in a row the next line waits longer.
+    const at = (clock.steady ?? clock.now)();
+    if (at - lastNo > CALM) noes = 0;
+    lastNo = at;
+    shut();
+    if (noes++) later(waitAfter(noes - 2), open); else open();
   }
   /** What became of a job that went out without the form and got no answer. */
   async function settle(entry: Mine, person = false) {
@@ -543,7 +561,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
       takes(preview);
       // The person read what goes in one version of the book. In a newer one it can be something else.
       const still = () => { if (head() !== preview.expectedHead) throw Error('The book went on after this preview'); };
-      await asked('undo', preview.targetJobId, (id) => api.requestUndo(id, preview.previewId).catch(notSaved(preview.targetJobId)), { goneRow: preview.gone.find((r) => r.file === form.file)?.key, preview: preview.previewId, until: Date.parse(preview.endsAt) }, still);
+await asked('undo', preview.targetJobId, (id) => api.requestUndo(id, preview.previewId).catch(notSaved(preview.targetJobId)), { goneRow: preview.gone.find((r) => r.file === form.file)?.key, preview: preview.previewId, until: Date.parse(preview.endsAt) }, still);
     },
     async restore(to) {
       // The person read what goes, in one version of the book. Over a newer one it would take out what nobody saw.
@@ -555,7 +573,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     read: readNow,
     again() {
       failures = 0;
-      if (now.get().link === 'ended') { shop = null; outbox?.close(); outbox = undefined; drop({ page: null, shopId: undefined, failed: new Map() }); void start(); } else open();
+      if (now.get().link === 'ended') { shop = null; outbox?.close(); outbox = undefined; drop({ page: null, shopId: undefined, failed: new Map() }); void start(); } else if (shop) open(); else void start();
     },
     close() {
       closed = true;

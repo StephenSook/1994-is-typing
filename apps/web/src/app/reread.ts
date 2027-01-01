@@ -1,6 +1,8 @@
 import type { Field, RecordRow } from '@1994/contract';
 import type { Reader } from '../phone/rules';
+import { waitAfter } from '../phone/wait';
 import { onlyOwn, type Draft } from './entry';
+import { steady } from './useClock';
 
 const of = (values: Draft['values'], key: string) => values[key] ?? '';
 
@@ -28,4 +30,35 @@ export function reread(draft: Draft, now: RecordRow | undefined, at: number, how
   if (bare === true || (now.rowVersion === old.rowVersion && now.hash === old.hash)) return openAgain(draft, now, at, how);
   const untouched = !bare && !Object.keys(onlyOwn(draft, how.fields, how.reader).values).length && of(old.values, how.name) === of(now.values, how.name);
   return untouched ? openAgain(draft, now, at, how) : { ...draft, at, newer: now };
+}
+
+/** How often in a row the open record could not be read, and when it may be asked about again. It outlives the form going away under a no of the shop. */
+export interface Misses { key?: string; fails: number; until: number }
+interface Reading {
+  misses: Misses;
+  key: string;
+  /** So many of them the page shows already. */
+  shown: number;
+  find: () => Promise<readonly RecordRow[]>;
+  came: (row: RecordRow | undefined) => void;
+  /** After this the page calls again, and that waits as long as it has to. */
+  missed: (fails: number, error?: unknown) => void;
+}
+/** Asks for the open record. After each miss the next question waits longer, like one about an entry: docs/plan/CONTRACT.md, rule 10. Gives back what ends it. */
+export function readOn({ misses, key, shown, find, came, missed }: Reading): () => void {
+  if (misses.key !== key) Object.assign(misses, { key, fails: 0, until: 0 });
+  if (shown !== misses.fails) { missed(misses.fails); return () => undefined; }
+  let over = false;
+  const ask = () => void find().then((rows) => {
+    misses.fails = misses.until = 0;
+    if (!over) came(rows.find((r) => r.key === key));
+  }, (error: unknown) => {
+    // Also when nobody waits for it any more: a no takes the values away, and with them this question, and the next one comes with the next line.
+    misses.until = steady() + waitAfter(misses.fails++);
+    missed(misses.fails, error);
+  });
+  const wait = misses.until - steady();
+  if (wait <= 0) { ask(); return () => { over = true; }; }
+  const timer = setTimeout(ask, wait);
+  return () => { over = true; clearTimeout(timer); };
 }
