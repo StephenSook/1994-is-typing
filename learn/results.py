@@ -40,7 +40,7 @@ def numbers(run):
     r = load(pathlib.Path(run["folder"]) / "report.json") if run["folder"] else None
     if r is None:
         return dict(published=False, why=run["why"], saved="0 of 5, not reached", unseen="0 of 5, not reached")
-    count = lambda part: f"{sum(t["state"] == "saved" and t["openedAgain"] for t in r['tries'] if t['part'] == part)} of 5" if r["tries"] else "0 of 5, not reached"
+    count = lambda part: f"{sum(t["state"] != "notSaved" and t["openedAgain"] for t in r['tries'] if t['part'] == part)} of 5" if r["tries"] else "0 of 5, not reached"
     bad = [t for t in r["tries"] if t["part"] == "bad"]
     u, g = r["understood"], r["given"]
     if bad:

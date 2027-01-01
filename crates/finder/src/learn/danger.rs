@@ -9,7 +9,6 @@ use super::look::{Around, Asks, At, Frame};
 use super::words::{self, Judged};
 use contract::Rows;
 use sha2::{Digest, Sha256};
-use std::collections::BTreeSet;
 use text::Table;
 
 /// A key by its name ("Enter", "F2"), or one letter as a command, or one letter typed inside a box.
@@ -92,27 +91,36 @@ fn same(a: &Frame, b: &Frame, table: &Table) -> bool {
     a.whole() && b.whole() && a.rows == b.rows && a.colours == b.colours && bare(a) == bare(b)
 }
 
-/// Did nothing but a time and the cursor move since the last key? A person is asked only about such a screen.
-pub fn calm(frame: &Frame, table: &Table, around: &Around) -> bool {
-    around.since.iter().all(|f| same(f, frame, table))
+/// The clocks of this screen, which are the times that were seen going on since the last key, and the one place where the cursor rests.
+/// A clock can take the cursor along, so a place on a clock or right beside it is no rest. Nobody knows the place when there is none, or
+/// when there is more than one: the order of two places can be the only thing that shows the chosen line.
+fn rest(frame: &Frame, table: &Table, around: &Around) -> (Vec<At>, Option<(usize, usize)>) {
+    let here: Vec<&Frame> = around.since.iter().filter(|s| same(s, frame, table)).chain([frame]).collect();
+    let cell = |s: &Frame, (r, c, n): At| s.cells[r * Rows::COLS + c..r * Rows::COLS + c + n].to_vec();
+    let clocks: Vec<At> = frame.times(table).into_iter().filter(|t| here.iter().any(|s| cell(s, *t) != cell(frame, *t))).collect();
+    let on = |at: (usize, usize)| clocks.iter().any(|(r, c, n)| at.0 == *r && (c.saturating_sub(1)..=c + n).contains(&at.1));
+    let mut places = here.iter().map(|s| s.cursor).filter(|at| !on(*at));
+    let one = places.next().filter(|first| places.all(|at| at == *first));
+    (clocks, one)
 }
 
-/// The name of exactly this screen: every cell, every colour and every place where the cursor rested since the last key. Our own values are
-/// left out, each one only while its box shows exactly what we typed. Nothing else is left out unless it was seen changing by itself,
-/// on this very screen since the last key, and it is a clock: then its digits do not count, and no cursor on it or right beside it.
+/// Did nothing but a clock move since the last key, and the cursor only between this clock and one place? A person is asked only about
+/// such a screen.
+pub fn calm(frame: &Frame, table: &Table, around: &Around) -> bool {
+    around.since.iter().all(|f| same(f, frame, table)) && rest(frame, table, around).1.is_some()
+}
+
+/// The name of exactly this screen: every cell, every colour and the one place where the cursor rests. Without such a place there is no
+/// name. Our own values are left out, each one only while its box shows exactly what we typed. Nothing else is left out unless it was seen
+/// changing by itself, on this very screen since the last key, and it is a clock: then its digits do not count.
 ///
 /// A name that is made from a password could be used to find the password. So when a private text can stand on the screen, a secret of this
 /// run goes into the name. Then the name holds for this run only, and `true` says so: a yes of an earlier run never counts for such a screen.
 pub fn screen(frame: &Frame, table: &Table, around: &Around, going: Option<Going>) -> (String, bool) {
     let mut f = without(frame, going);
-    let here: Vec<&Frame> = around.since.iter().filter(|s| same(s, frame, table)).chain([frame]).collect();
-    let cell = |s: &Frame, (r, c, n): At| s.cells[r * Rows::COLS + c..r * Rows::COLS + c + n].to_vec();
-    let clocks: Vec<At> = frame.times(table).into_iter().filter(|t| here.iter().any(|s| cell(s, *t) != cell(frame, *t))).collect();
-    let mut rests: BTreeSet<(usize, usize)> = here.iter().map(|s| s.cursor).collect();
-    rests.retain(|at| !clocks.iter().any(|(r, c, n)| at.0 == *r && (c.saturating_sub(1)..=c + n).contains(&at.1)));
+    let (clocks, mut place) = rest(frame, table, around);
     // A cursor in a box with a text of ours stands at its end. That counts as the place where it stood before.
-    let mut back =
-        |(r, c, n): At, to| rests = rests.iter().map(|at| if at.0 == r && (c..=c + n).contains(&at.1) { to } else { *at }).collect();
+    let mut back = |(r, c, n): At, to| place = place.map(|at| if at.0 == r && (c..=c + n).contains(&at.1) { to } else { at });
     if let Some((at, _)) = going {
         back(at, f.cursor);
     }
@@ -121,13 +129,13 @@ pub fn screen(frame: &Frame, table: &Table, around: &Around, going: Option<Going
         back((r, c, n), (r, c));
     }
     let once = around.private.on(&f, table, going.map(|g| g.0));
-    if once && around.private.salt.is_empty() {
-        return (String::new(), true); // no name at all, so no yes can belong to it
-    }
+    let Some(place) = place.filter(|_| !once || !around.private.salt.is_empty()) else {
+        return (String::new(), once); // no name at all, so no yes can belong to it
+    };
     blank(&mut f, &clocks);
     let mut all = Sha256::new();
     let salt = if once { around.private.salt.as_bytes() } else { &[] };
-    for part in [salt, f.cells.as_slice(), &f.colours, format!("{rests:?}").as_bytes()] {
+    for part in [salt, f.cells.as_slice(), &f.colours, format!("{place:?}").as_bytes()] {
         all.update(part.len().to_le_bytes());
         all.update(part);
     }

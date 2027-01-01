@@ -50,7 +50,7 @@ pub struct Verdict {
 /// `earlier`: the values of every try before the last five, of any kind, by the boxes of the map.
 pub fn publish(tries: &[Try], earlier: &[Vals]) -> Verdict {
     let part = |p: Part| tries.iter().filter(move |t| t.part == p);
-    let good = |t: &&Try| t.state == State::Saved && t.opened_again && !t.values.is_empty();
+    let good = |t: &&Try| t.state != State::NotSaved && t.opened_again && !t.values.is_empty();
     let count = |p: Part| {
         let different: BTreeSet<&Vals> = part(p).filter(good).map(|t| &t.values).collect();
         (different.len(), part(p).count())

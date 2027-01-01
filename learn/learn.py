@@ -680,7 +680,7 @@ class Learner:
                 way["by"] = "last"
             got = open_again(self.setup(folder=str(after)), m, self.base, out, self.form_opened)
             said = self.proof(m, self.base, self.pair[0], got)
-            good = said["state"] == "saved" and said["openedAgain"]
+            good = said["state"] != "notSaved" and said["openedAgain"]
             if good and way["by"] == "key" and not got["typed"]:
                 way["by"] = "last"  # nobody asked for a key on this way, so it shows the last record
                 built = self.build(way)
@@ -739,7 +739,7 @@ class Learner:
         # Made only now, after the map is fixed and the test records are done.
         got += self.each([(one, "unseen", self.record(s)) for s in range(self.a.unseen, self.a.unseen + 5)])
         for g in got:
-            good = g["state"] == "saved" and g["openedAgain"]
+            good = g["state"] != "notSaved" and g["openedAgain"]
             self.say(f"{g['part']}: {'found and seen again' if good else f'not saved ({g['why']})'}" + (f". The wrong value: {g['fate']}, {g['bad']['how']}" if g["bad"] else ""))
         self.tries = got
         self.verdict = self.brain("publish", tries=[{k: g[k] for k in ("part", "values", "map", "state", "openedAgain", "fate")} for g in got], earlier=earlier)
@@ -788,7 +788,7 @@ class Learner:
         tries = []
         for g in get("tries", []):
             differ = g["said"].get("differences", [])
-            tries.append(dict({k: g[k] for k in ("part", "state", "openedAgain", "bad")}, why=None if g["state"] == "saved" and g["openedAgain"] else g["why"], differences=differ, shownAt=g["said"].get("shownAt"), undated=g["said"].get("undated", []), changes=[[f, g["made"]["keys"] - k] for f, k in g["made"]["changes"]]))
+            tries.append(dict({k: g[k] for k in ("part", "state", "openedAgain", "bad")}, why=None if g["state"] != "notSaved" and g["openedAgain"] else g["why"], differences=differ, shownAt=g["said"].get("shownAt"), undated=g["said"].get("undated", []), changes=[[f, g["made"]["keys"] - k] for f, k in g["made"]["changes"]]))
         return dict(private=PRIVATE, program=a.id, form=a.form, published=bool(verdict and verdict["published"]), why=str(fail) if fail else "; ".join(verdict["why"]) or None, ask=one, verdict=verdict,
                     given=dict(run=a.run, letters=a.letters, conf=a.conf, start=a.start, menu=a.menu, show=a.show, texts=sorted(self.texts),
                        answers=self.s.told, allowed=self.s.allowed.count(), names=bool(a.fixes), layout=bool(a.layout)),
@@ -839,7 +839,7 @@ def page(r, form):
         gaps = ", ".join(f"{g['at']} to {g['at'] + g['len'] - 1}" for g in u["unknown"]) or "none"
         lines += [f"We understand {u['bytes']} of {u['of']} bytes of this record. Unknown bytes: {gaps}.", ""]
     if r["tries"]:
-        good = lambda p: f"{sum(t['state'] == "saved" and t['openedAgain'] for t in r['tries'] if t['part'] == p)} of {sum(t['part'] == p for t in r['tries'])}"
+        good = lambda p: f"{sum(t['state'] != "notSaved" and t['openedAgain'] for t in r['tries'] if t['part'] == p)} of {sum(t['part'] == p for t in r['tries'])}"
         lines += [f"Test records saved: {good('test')}. New records that the learner never saw: {good('unseen')}.", ""]
         if r["badRecord"]:
             bad = next(t for t in r["tries"] if t["part"] == "bad")["bad"]

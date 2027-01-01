@@ -501,6 +501,12 @@ class Keys(Case):
             self.copy(p, allowed=given).press("F3")
         self.assertEqual((p.keys(), given.all), ([], {}))
 
+    def test_nobody_is_asked_while_the_cursor_goes_between_two_lines(self):
+        p, given = self.ticking(lambda p: setattr(p, "row", 20 - p.row))
+        with self.assertRaisesRegex(one.Danger, "does not stand still"):
+            self.copy(p, allowed=given).press("F3")
+        self.assertEqual((p.keys(), given.all), ([], {}))
+
     def test_a_cursor_that_a_key_moved_still_counts(self):
         p = Program([(9, 5, "3. Files"), (10, 5, "5. Void")], (), (9, 4), lambda p, key: setattr(p, "cursor_at", (p.cursor_at[0] + 1, 4)))
         given = Allowed(self.top.name, begins=True)

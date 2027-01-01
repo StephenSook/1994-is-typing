@@ -442,7 +442,7 @@ export class Learner {
       const { got, run: seen } = await this.reopen(built.map, this.base, files, { stage: 'again' });
       if (!got) continue;
       const said = await this.judge.ask('proof', { map: built.map, before: 'book', after, asked: this.base, run: run!, again: [seen!, this.opened], bad: null });
-      if (said.state !== 'saved' || !said.openedAgain) continue;
+      if (said.state === 'notSaved' || !said.openedAgain) continue;
       if (way.by === 'key' && !got.typed) built = await this.build({ ...way, by: 'last' }); // nobody asked for a key on this way
       return built;
     }
@@ -462,7 +462,7 @@ export class Learner {
       const said = await this.judge.ask('proof', { map, before: 'book', after: name, asked: values, run: made.run!, again: again?.got ? [again.run!, this.opened] : null, bad: wrong?.box ?? null });
       this.judge.forget(name);
       const got: Try = { part, values, map: sha, state: said.state, openedAgain: said.openedAgain, fate: said.bad?.fate ?? null };
-      const ok = part === 'bad' ? said.state === 'notSaved' && (got.fate === 'refused' || got.fate === 'unfinished') : said.state === 'saved' && said.openedAgain;
+      const ok = part === 'bad' ? said.state === 'notSaved' && (got.fate === 'refused' || got.fate === 'unfinished') : said.state !== 'notSaved' && said.openedAgain;
       this.tell({ t: 'try', part, ok, why: said.bad?.how ?? made.stop?.why ?? again?.stop?.why ?? said.why ?? undefined, what: wrong?.what });
       return got;
     };

@@ -467,6 +467,33 @@ fn a_clock_does_not_hide_the_chosen_line() {
     assert_ne!(named(&menu("1:03:22am", clock), &[]), named(&menu("1:03:22am", (3, 5)), &[]));
 }
 
+/// The cursor can go from line A to line B by itself. Both orders have the same places, and only one of them ends at A.
+#[test]
+fn a_cursor_with_two_places_gives_no_name() {
+    let (a, b) = ((9, 5), (10, 5));
+    let seen = |at: &[(usize, usize)], ticks: bool| -> Vec<Frame> {
+        at.iter().enumerate().map(|(n, at)| menu(&format!("1:03:{}am", 20 + if ticks { n } else { 0 }), *at)).collect()
+    };
+    for ticks in [false, true] {
+        for way in [vec![a, b], vec![b, a], vec![a, (3, 4), b], vec![b, (3, 4), a], vec![a, b, a, b, a], vec![a, b, b, b]] {
+            let all = seen(&way, ticks);
+            let now = all.last().unwrap();
+            let around = Around { since: all.clone(), ..Around::default() };
+            assert_eq!(named(now, &all.iter().collect::<Vec<_>>()), "", "{way:?}");
+            assert!(!danger::calm(now, &table(), &around), "{way:?}");
+            // Not even a yes without a screen fits it.
+            let told = vec![Told { question: String::new(), answer: "F3".into() }];
+            assert!(refused(now, &table(), &Press::Key("F3".into()), &Around { told, ..around }).is_some());
+        }
+    }
+    // Looked at again from the place where it came to rest, the screen has its name.
+    let settled = seen(&[b, (3, 4), b], true);
+    assert!(!named(&settled[2], &settled.iter().collect::<Vec<_>>()).is_empty());
+    // A cursor that was seen only on the clock has a place that nobody saw.
+    let hidden = seen(&[(3, 4), (3, 4)], true);
+    assert_eq!(named(&hidden[1], &[&hidden[0]]), "");
+}
+
 /// What was seen on one screen says nothing about the next one.
 #[test]
 fn a_clock_of_another_screen_proves_nothing_here() {

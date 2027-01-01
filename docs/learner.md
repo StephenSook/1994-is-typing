@@ -96,7 +96,7 @@ All keys go through one function in Rust, on our computer and in the browser pag
 - When such a word stands there, only Esc, Tab and the arrows go in. They move or leave.
 - Every other key needs a person who says yes to this key on exactly this screen. One other letter, one other colour or another place of the cursor makes it another screen. Our own values in their boxes do not count.
 - Before the learner asks a person, it looks at the screen for two seconds. When anything but a time of day and the cursor moves there, nobody is asked and the key stays out.
-- One more thing does not count: the digits of a time of day, like `14:05:09` or `2:05:09pm`, that the learner saw going on by itself on this very screen. A time that stands still counts. Some programs take the cursor along while they draw the clock. Then its place on the clock does not count, and every other place where it rests does.
+- One more thing does not count: the digits of a time of day, like `14:05:09` or `2:05:09pm`, that the learner saw going on by itself on this very screen. A time that stands still counts. Some programs take the cursor along while they draw the clock. Then its place on the clock does not count, and the one other place where it rests does. When it goes between two other places, or was seen on the clock only, the screen has no name. Nobody is asked, and the learner stops and says so.
 
 It does not try to find out which key the word belongs to. So it asks too often. `@ASKS@`
 
