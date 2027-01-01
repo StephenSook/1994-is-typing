@@ -788,6 +788,14 @@
       "file": "docs/JUDGE.md",
       "before": "310 questions from the wrong people",
       "now": "310 questions about who may see what, 0 wrong answers"
+    },
+    {
+      "about": "Whether the camera reader gives a wrong letter",
+      "date": "Jan 01, 2027",
+      "commit": "88956d6",
+      "file": "docs/proof/numbers.json",
+      "before": "0 wrong letters in this test. With 6 pictures of each screen",
+      "now": "Yes. In a drawn picture it read an E as a C and was sure of it, so it gave another name."
     }
   ],
   "troubles": [
