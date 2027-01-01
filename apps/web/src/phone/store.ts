@@ -1,6 +1,7 @@
 import type { JobAnswer, JobInSnapshot, LiveEvent } from '@1994/contract';
 import './match';
 import { emptied, initial, settled, type EventOf, type Page } from './page';
+import type { Unread } from './hear';
 import { note } from './proofs';
 
 export { initial, type Page };
@@ -51,13 +52,13 @@ const under = (page: Page, rights: number): Page => (page.rights && rights > pag
 
 const changesOthers = ({ kind }: JobInSnapshot) => kind === 'restore' || kind === 'undo';
 
-/** unread = the words in it that are only a mark that nobody can tell. */
-export function receive(page: Page, e: LiveEvent, now: number, unread?: ReadonlySet<JobInSnapshot>): Page {
+/** unread = the words in it that are only a mark that nobody can tell, each with what could be read of it. */
+export function receive(page: Page, e: LiveEvent, now: number, unread?: Unread): Page {
   const next = take(page, e, now, unread);
   // Also when a machine sends it by mistake, and nobody asks for it.
   return next.sees === 'no_screen' ? { ...next, screen: undefined, bytes: undefined, needFullScreen: false } : next;
 }
-function take(before: Page, e: LiveEvent, now: number, unread?: ReadonlySet<JobInSnapshot>): Page {
+function take(before: Page, e: LiveEvent, now: number, unread?: Unread): Page {
   if (e.shopId !== before.shopId || e.fence < before.fence) return before;
   if (e.fence === before.fence && e.seq <= before.seq) return before;
   const page = e.t === 'snapshot' ? under(before, Math.max(before.rights, e.rightsVersion)) : before;
@@ -66,6 +67,8 @@ function take(before: Page, e: LiveEvent, now: number, unread?: ReadonlySet<JobI
   const needFullScreen = base.needFullScreen || (gap && !!base.screen);
   const next = { ...base, fence: e.fence, seq: e.seq, lastSignal: now, needFullScreen };
   const book = new Map(page.book);
+  // A message about one entry has one word.
+  const damaged = e.t === 'job' ? unread?.values().next().value : undefined;
   if (e.t === 'record' && e.op === 'too_large') next.large = new Map(page.large).set('key' in e ? e.key : '', e.rev);
   if (e.t === 'snapshot') {
     if (e.rightsVersion < page.rights || e.eventNo < page.eventNo || e.headRev < page.headRev) return { ...next, needSnapshot: true };
@@ -74,11 +77,11 @@ function take(before: Page, e: LiveEvent, now: number, unread?: ReadonlySet<JobI
     const named = new Set(e.jobs.map((j) => j.id));
     const jobs = new Map([...page.jobs].filter(([id, job]) => !named.has(id) && same && settled(job)));
     for (const job of e.jobs) {
-      const word = note(book, job, unread?.has(job)) ?? jobs.get(job.id) ?? page.jobs.get(job.id);
+      const word = note(book, job, unread?.get(job)) ?? jobs.get(job.id) ?? page.jobs.get(job.id);
       if (word) jobs.set(job.id, word);
     }
     return {
-      ...next, lineRights: e.rightsVersion, headRev: e.headRev, toldRev: e.headRev, eventNo: e.eventNo, power: e.power, paused: e.paused,
+      ...next, pictures: page.pictures + 1, lineRights: e.rightsVersion, headRev: e.headRev, toldRev: e.headRev, eventNo: e.eventNo, power: e.power, paused: e.paused,
       lineReason: undefined, boxes: new Map(), jobs, book, needSnapshot: false, away: undefined,
     };
   }
@@ -86,7 +89,7 @@ function take(before: Page, e: LiveEvent, now: number, unread?: ReadonlySet<JobI
     const late = { ...next, needSnapshot: true, needFullScreen: needFullScreen || !!base.screen || e.t === 'screen' };
     const old = e.t === 'job' ? page.jobs.get(e.id) : undefined;
     // Nothing is said from it before the new picture. But it is known now, so an older picture cannot bring back what was before it, and what it ends goes.
-    const word = e.t === 'job' ? note(book, e, !!unread, page.lineRights === page.rights) : undefined;
+    const word = e.t === 'job' ? note(book, e, damaged, page.lineRights === page.rights) : undefined;
     const over = old && word && (word.stateVersion > old.stateVersion || word.state !== old.state);
     // An undo names itself and not what it took back, and a record names no entry at all. After those every picture of an older book is too old.
     const rev = e.t === 'record' ? e.rev : e.t === 'job' && e.state === 'saved' && changesOthers(e) ? e.headRev : 0;
@@ -99,7 +102,7 @@ function take(before: Page, e: LiveEvent, now: number, unread?: ReadonlySet<JobI
       return { ...next, boxes: new Map(page.boxes).set(e.jobId, phases) };
     }
     case 'job': {
-      const job = note(book, e, !!unread);
+      const job = note(book, e, damaged);
       if (!job) return next;
       if (e.state === 'saved' && e.headRev < page.headRev) return { ...next, book, needSnapshot: true, away: undefined };
       // A restore or undo can also change jobs we have not heard about yet, also one that nobody could read. And when the book is more than one step further, nobody told what was between.

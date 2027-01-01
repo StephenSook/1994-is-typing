@@ -350,3 +350,50 @@ it('a line that opens asks the browser if there is a network, because nobody tol
   expect(again.now.get().phone.offline).toBe(false);
   again.line.close();
 });
+
+it.each([['an older word', { ...U5, rightsVersion: 2 }], ['that there is no such entry', null]])('an answer to a question from before the newest picture proves nothing and raises nothing: %s', async (_, old) => {
+  const page = await open();
+  const waits: ((job: object | null) => void)[] = [];
+  page.database.read_job = () => new Promise((done) => { waits.push(done as never); });
+  const read = page.line.read(J.id).catch(quiet);
+  await vi.waitFor(() => expect(waits).toHaveLength(1));
+  await page.picture([J]);
+  expect(page.key()).toBe('saved');
+  waits[0]!(old);
+  await vi.waitFor(() => expect(waits).toHaveLength(2));
+  expect(page.key()).toBe('saved');
+  expect(page.now.get().page!.rights).toBe(1);
+  waits[1]!({ ...U5, rightsVersion: 1 });
+  await read;
+  expect(page.key()).toBe('undone');
+  page.line.close();
+});
+
+const U4 = { ...U5, stateVersion: 4 };
+const { receipt: _none, ...bareJ } = J;
+const SPOILED = [['damaged', X], ['missing', bareJ], ['too large', { ...bareJ, receiptTooLarge: true }]] as const;
+it.each(SPOILED)('another state after one whose receipt was %s is torn too', async (_, spoiled) => {
+  const page = await open();
+  await page.picture([spoiled]);
+  await page.picture([U4]);
+  expect(page.key()).toBe('unsure');
+  await page.picture([U5]);
+  expect(page.key()).toBe('undone');
+  page.line.close();
+});
+it.each(SPOILED)('the state counts also when the receipt beside it is %s', async (_, spoiled) => {
+  const page = await open();
+  await page.picture([spoiled]);
+  expect(page.key()).toBe('unsure');
+  // Only the receipt may become readable again under the same version.
+  await page.picture([J]);
+  expect(page.key()).toBe('saved');
+  await page.picture([spoiled]);
+  await page.picture([U4]);
+  expect(page.key()).toBe('unsure');
+  await page.picture([J]);
+  expect(page.key()).toBe('unsure');
+  await page.picture([U5]);
+  expect(page.key()).toBe('undone');
+  page.line.close();
+});

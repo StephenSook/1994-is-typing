@@ -2,14 +2,19 @@
 // then stay wrong: docs/plan/CONTRACT.md, "Reading the live line".
 import { fromText, JobInSnapshot, LiveEvent } from '@1994/contract';
 import { MOST } from './limit';
+import type { Damaged } from './proofs';
 import type { Page } from './store';
 
-/** unread: the words in it that are only a mark, because nobody could read what stood there. lost: nobody can tell what it said, so what is on the screen may be wrong. */
-export type Heard = { event: LiveEvent; unread?: ReadonlySet<JobInSnapshot> } | { lost: true } | { lost?: undefined; event?: undefined };
+export type Unread = ReadonlyMap<JobInSnapshot, Damaged>;
+/** unread: the words in it that are only a mark, because nobody could read what stood there, each with its state when that one could be read. lost: nobody can tell what it said, so what is on the screen may be wrong. */
+export type Heard = { event: LiveEvent; unread?: Unread } | { lost: true } | { lost?: undefined; event?: undefined };
 
 const Id = JobInSnapshot.shape.id;
 const Version = JobInSnapshot.shape.stateVersion;
 const Kind = JobInSnapshot.shape.kind;
+const State = JobInSnapshot.shape.state;
+/** A state says something only together with its version. */
+const left = (job: Record<string, unknown>): Damaged => (Version.safeParse(job.stateVersion).success ? { state: State.safeParse(job.state).data } : {});
 const fields = (value: unknown): Record<string, unknown> => (value !== null && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : {});
 
 /**
@@ -40,7 +45,7 @@ export function hear(data: unknown, page: Page): Heard {
   if (said.t === 'job') {
     const job = noWord(said, page);
     const event = job && LiveEvent.safeParse({ shopId, fence, seq, headRev, t: 'job', ...job }).data;
-    return event ? { event, unread: new Set([job!]) } : { lost: true };
+    return event ? { event, unread: new Map([[job!, left(said)]]) } : { lost: true };
   }
   if (said.t !== 'snapshot' || !Array.isArray(said.jobs)) return { lost: true };
   const frame = LiveEvent.safeParse({ ...said, jobs: [] }).data;
@@ -53,5 +58,5 @@ export function hear(data: unknown, page: Page): Heard {
   }
   const unread = damaged.map((one) => noWord(fields(one), page, jobs));
   if (!unread.every((job) => job !== undefined)) return { lost: true };
-  return { event: { ...frame, jobs: [...jobs, ...unread] }, unread: new Set(unread) };
+  return { event: { ...frame, jobs: [...jobs, ...unread] }, unread: new Map(unread.map((job, n) => [job, left(fields(damaged[n]))])) };
 }

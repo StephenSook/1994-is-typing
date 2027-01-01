@@ -14,6 +14,8 @@ export interface Proof {
   rest?: string;
 }
 export type Proofs = ReadonlyMap<string, Proof>;
+/** A word that nobody could read whole. */
+export interface Damaged { state?: JobInSnapshot['state'] }
 
 /** What this person may see is another thing now, or the page lets go of the shop. The versions, the states and the torn marks stay. */
 export const raise = (book: Proofs): Proofs => new Map([...book].map(([id, { rest: _, ...proof }]) => [id, proof]));
@@ -27,21 +29,20 @@ const plain = (value: unknown): unknown => (Array.isArray(value) ? value.map((v)
 
 /**
  * Writes down a word about an entry, and gives back what counts from now on. Nothing: the word is older than one that was heard already.
- * `under`: false when it was perhaps said for what this person could see before, so its receipt is compared with nothing.
+ * `damaged`: nobody could read it, and this is the state that stood there, if that one could be read. `under`: false when it was perhaps said for what this person could see before, so its receipt is compared with nothing.
  */
-export function note(book: Map<string, Proof>, job: JobInSnapshot, unread = false, under = true): JobInSnapshot | undefined {
-  const { id, state, reason, receipt, stateVersion: version } = job;
+export function note(book: Map<string, Proof>, job: JobInSnapshot, damaged?: Damaged, under = true): JobInSnapshot | undefined {
+  const { id, reason, receipt, stateVersion: version } = job;
+  const state = damaged ? damaged.state : job.state;
   const old = book.get(id);
   if (old && old.version > version) return undefined;
   const same = old?.version === version ? old : undefined;
   if (same?.torn) return neither(job);
-  // Nobody could read it, or its receipt did not fit. What a readable word of this version said before is still compared with the next one.
-  if (unread || job.receiptTooLarge) {
-    book.set(id, same ?? { version });
-    return neither(job);
-  }
-  const rest = under ? JSON.stringify([reason, plain(receipt)]) : same?.rest;
-  const torn = same?.state !== undefined && (same.state !== state || (same.rest !== undefined && same.rest !== rest));
-  book.set(id, torn ? { version, torn } : { version, state, ...(rest !== undefined && { rest }) });
-  return torn ? neither(job) : job;
+  // Nobody could read its receipt, or that one did not fit. Then only the state is compared, and what was read of this version before stays for the next one.
+  const whole = !damaged && !job.receiptTooLarge;
+  const rest = whole && under ? JSON.stringify([reason, plain(receipt)]) : same?.rest;
+  const torn = same?.state !== undefined && state !== undefined && (same.state !== state || (same.rest !== undefined && same.rest !== rest));
+  const known = state ?? same?.state;
+  book.set(id, torn ? { version, torn } : { version, ...(known && { state: known }), ...(rest !== undefined && { rest }) });
+  return torn || !whole ? neither(job) : job;
 }

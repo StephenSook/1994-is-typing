@@ -31,6 +31,8 @@ export interface Page {
   book: Proofs;
   /** The number of what this person may see and do here. Nothing that was said under another one stands on the page. 0: nobody named it yet. */
   rights: number;
+  /** How many pictures came in. An answer to a question from before the newest one is an old answer. */
+  pictures: number;
   /** Under which one the machine talks on this line. It says so in each picture and nowhere else. */
   lineRights: number;
   /** Records that have grown too large to be told, by their number, and since which version of the book. '' is every record of the form. */
@@ -55,7 +57,7 @@ export interface Page {
 export function initial(shopId: string): Page {
   return {
     shopId, fence: 0, seq: 0, headRev: 0, toldRev: 0, eventNo: 0, jobs: new Map(), boxes: new Map(),
-    book: new Map(), large: new Map(), rights: 0, lineRights: 0, paused: false, needSnapshot: true, needFullScreen: false,
+    book: new Map(), large: new Map(), rights: 0, lineRights: 0, pictures: 0, paused: false, needSnapshot: true, needFullScreen: false,
   };
 }
 
@@ -64,5 +66,5 @@ export function initial(shopId: string): Page {
  * `now`: what this person may see from here on.
  */
 export const emptied = (page: Page, now: Partial<Pick<Page, 'sees' | 'rights'>> = {}): Page => ({
-  ...initial(page.shopId), sees: page.sees, rights: page.rights, ...now, fence: page.fence, headRev: page.headRev, eventNo: page.eventNo, power: page.power, book: raise(page.book),
+  ...initial(page.shopId), sees: page.sees, rights: page.rights, pictures: page.pictures, ...now, fence: page.fence, headRev: page.headRev, eventNo: page.eventNo, power: page.power, book: raise(page.book),
 });

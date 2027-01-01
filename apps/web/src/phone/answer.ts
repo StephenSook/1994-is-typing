@@ -20,8 +20,7 @@ export function cloudAnswer(data: unknown, { id, shopId, kind, draftId }: Asked)
   const same = answer.id === id ? !draftId || !draft || draft === draftId : !!draftId && draft === draftId;
   if (!same || answer.shopId !== shopId || (kind && answer.kind !== kind)) throw new UnclearAnswer('Wrong job answer');
   if (answer.receipt && answer.receipt.place !== 'cloud') throw new UnclearAnswer('Wrong receipt');
-  // The receipt did not fit into the answer, so nobody can tell what is in the file.
-  return answer.receiptTooLarge ? { ...answer, state: 'unsure' } : answer;
+  return answer;
 }
 
 const CANNOT = new Set(['only_an_add', 'not_saved', 'changed_later', 'cannot_rebuild', 'index', 'preview_too_large']);

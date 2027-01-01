@@ -109,11 +109,15 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     if (changed) mine();
   }
   const head = () => now.get().page?.headRev ?? 0;
+  const pictures = () => now.get().page?.pictures ?? 0;
   /** A good answer that was on its way while the book changed can be out of date, and so can one that was asked for before the last doubt. Then the database is asked again. */
   async function fresh(id: string, ask: () => Promise<JobAnswer>): Promise<JobAnswer> {
     for (let next = ask; ; next = () => api.readJob(id)) {
-      const [before, asked] = [head(), entryOf(id)?.asked];
-      const job = await next();
+      const [before, asked, seen] = [head(), entryOf(id)?.asked, pictures()];
+      const job = await next().catch((error: unknown) => { if (!(error instanceof NoSuchJob)) throw error; return error; });
+      // A picture came in meanwhile, so this can be from before it. It proves nothing, and its rights are no news.
+      if (seen !== pictures()) continue;
+      if (job instanceof NoSuchJob) throw job;
       // It was written for what this person could see before. So it says nothing now, and somebody asks again.
       if (job.rightsVersion < (now.get().page?.rights ?? 0)) throw new UnclearAnswer();
       if ((job.state !== 'saved' || before === head()) && asked === entryOf(id)?.asked) return job;
