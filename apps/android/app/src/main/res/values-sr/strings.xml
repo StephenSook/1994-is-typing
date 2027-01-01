@@ -163,11 +163,13 @@
     </plurals>
     <string name="undo">Унос је поништен.</string>
     <string name="undoAsk">Поништити овај унос?</string>
+    <string name="undoCannot">Овај унос не може да се поништи.</string>
     <plurals name="undoLater" tools:ignore="ImpliedQuantity,MissingQuantity">
         <item quantity="one">%1$s новији унос се поново куца.</item>
         <item quantity="few">%1$s новија уноса се поново куцају.</item>
         <item quantity="other">%1$s новијих уноса се поново куца.</item>
     </plurals>
+    <string name="undoSlow">Још није спремно. Ништа није промењено.</string>
     <string name="undone">Унос је поништен</string>
     <string name="unsupported">Формат није подржан.</string>
     <string name="unsure">Није могуће потврдити (⁨Could not tell⁩)</string>

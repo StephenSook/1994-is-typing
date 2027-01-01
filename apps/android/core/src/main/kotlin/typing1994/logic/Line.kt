@@ -320,6 +320,7 @@ class Line(
 
     /** The shop of this phone is over. It stays remembered until the person opens another one, so that its entries are never without an owner. */
     private fun over() {
+        stopUndo()
         live?.close()
         state.update { it.copy(link = Link.Ended, page = it.page?.let(::reconnect)) }
         refresh()
@@ -569,7 +570,29 @@ class Line(
         val here = checkNotNull(shop).shopId
         return api!!.findRecords(form.id, query).ifStill(asked).map { Found(it, here) }
     }
-    suspend fun previewUndo(jobId: String): UndoPreview { val asked = life; return checkNotNull(api).previewUndo(jobId, state.value.page?.headRev ?: 0).ifStill(asked) }
+
+    /** The preview of an undo that is not there yet. */
+    private var undoing: UndoWait? = null
+    private var front = true
+    /** The app comes in front of the person or goes away. The lock screen does not count: nobody can say yes to an undo there. */
+    fun inFront(now: Boolean) { front = now; undoing?.look(now) }
+    /**
+     * What would go. A machine has to make it, so this waits and asks again, at most two minutes. Null = it was stopped: by the person, or
+     * because the shop is another one or over.
+     */
+    suspend fun previewUndo(jobId: String): UndoPreview? {
+        undoing?.let { if (it.id == jobId) return it.value() }
+        val client = checkNotNull(api) { "No shop" }
+        check(state.value.page != null && state.value.link != Link.Ended && !deleting) { "No shop" }
+        stopUndo()
+        // The book as this phone knows it now. It can have moved since the last question.
+        val wait = UndoWait(jobId, scope, now, ask = { client.previewUndo(jobId, state.value.page?.headRev ?: 0) }, ring = { quietly { client.wake() } })
+        undoing = wait
+        wait.look(front)
+        return try { wait.value() } finally { if (undoing === wait) undoing = null }
+    }
+    /** The person wants no undo any more, or has left the entry. An answer that is still on its way changes nothing. */
+    fun stopUndo() { undoing?.end(null); undoing = null }
 
     fun note(entry: Mine, noted: String) { session.note(entry.id, noted); refresh(); live?.send(ClientMessage("need_snapshot")) }
 
@@ -638,6 +661,7 @@ class Line(
         if (losing != null) session.everything().let { if (it.exceeds(losing)) { refresh(); throw WouldLose(it) } }
         life++ // A join or an opening that is still on its way brings nothing back.
         // Nothing more goes out for a shop that is over.
+        stopUndo()
         val line = outbox
         deleting = true
         try {
@@ -678,6 +702,7 @@ class Line(
     fun close() { life++; closeLine() }
 
     private fun closeLine() {
+        stopUndo()
         retry?.cancel()
         retry = null
         askNoMore()

@@ -160,10 +160,12 @@
     </plurals>
     <string name="undo">Invoerregel ongedaan gemaakt.</string>
     <string name="undoAsk">Deze invoerregel ongedaan maken?</string>
+    <string name="undoCannot">Deze invoerregel kan niet ongedaan worden gemaakt.</string>
     <plurals name="undoLater" tools:ignore="ImpliedQuantity,MissingQuantity">
         <item quantity="one">%1$s nieuwere invoerregel wordt opnieuw getypt.</item>
         <item quantity="other">%1$s nieuwere invoerregels worden opnieuw getypt.</item>
     </plurals>
+    <string name="undoSlow">Nog niet klaar. Er is niets veranderd.</string>
     <string name="undone">Invoerregel ongedaan gemaakt</string>
     <string name="unsupported">Deze indeling wordt niet ondersteund.</string>
     <string name="unsure">Niet te bevestigen (⁨Could not tell⁩)</string>

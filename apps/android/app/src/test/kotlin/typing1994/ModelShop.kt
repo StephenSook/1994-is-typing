@@ -66,6 +66,19 @@ class ModelShop(val shop: GuestShop, val own: Boolean, private val lists: Int = 
         one.job = one.job.copy(state = state, stateVersion = one.job.stateVersion + 1, queuePosition = if (state == JobState.Waiting) 0 else null, receipt = receipt)
     }
 
+    /** The previews that a machine still has to make, by the entry and the book it was asked with: how many questions still get nothing. */
+    private val undoing = mutableMapOf<Pair<String, Long>, Int>()
+    /** What the shop says to one question about an undo: the word of a refusal, "" = not yet, or null = here it is. */
+    fun mayUndo(target: String, head: Long, questions: () -> Int): String? {
+        val job = work[target]?.job ?: return "not_saved"
+        if (job.kind != JobKind.Add) return "only_an_add"
+        if (job.state != JobState.Saved) return "not_saved"
+        if (head != headRev) return "book_moved"
+        val left = undoing.getOrPut(target to head, questions)
+        undoing[target to head] = left - 1
+        return if (left > 0) "" else null
+    }
+
     /** The machine takes the next job and goes one step on. It returns the jobs that have a new state. */
     fun step(asked: End): List<JobInSnapshot> {
         if (over) return emptyList()

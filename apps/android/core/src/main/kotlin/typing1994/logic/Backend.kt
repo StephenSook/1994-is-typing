@@ -12,6 +12,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -65,7 +66,8 @@ class Backend(private val at: Addresses, private val http: Http, private val sco
         readable(reply)
         val data = try { Contract.json.parseToJsonElement(reply.body) } catch (_: SerializationException) { null }
         if (reply.status in 200..299) return data ?: throw UnclearAnswer("Invalid database answer")
-        throw Refusal(((data as? JsonObject)?.get("code") as? JsonPrimitive)?.contentOrNull, reply.status)
+        fun said(key: String) = ((data as? JsonObject)?.get(key) as? JsonPrimitive)?.contentOrNull
+        throw Refusal(said("code"), reply.status, if (reply.status == 409) said("details").let { word -> Refusal.Word.entries.find { it.text == word } } else null)
     }
 
     private suspend fun gate(path: String, body: JsonElement? = null): Reply {
@@ -176,8 +178,11 @@ class Backend(private val at: Addresses, private val http: Http, private val sco
 
     suspend fun requestUndo(id: String, previewId: String) = job("request_undo", id, JobKind.Undo, buildJsonObject { put("request_id", id); put("preview_id", previewId) })
 
-    suspend fun previewUndo(target: String, head: Long): UndoPreview {
-        val answer = Contract.PREVIEW.read(call("preview_undo", buildJsonObject { put("target_job_id", target); put("expected_head", head) }))
+    /** One question. Null = the shop has asked a machine for it, and there is none yet. */
+    suspend fun previewUndo(target: String, head: Long): UndoPreview? {
+        val said = call("preview_undo", buildJsonObject { put("target_job_id", target); put("expected_head", head) })
+        if (said is JsonNull) return null
+        val answer = Contract.PREVIEW.read(said)
         check(answer.expectedHead == head && answer.targetJobId == target) { "Wrong preview" }
         return answer
     }

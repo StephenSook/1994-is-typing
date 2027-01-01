@@ -24,6 +24,7 @@ START = {
     "slow": 2.0,         # seconds that every answer takes when net is slow
     "stop_at": None,     # the box where a job in mode typing or power stands still
     "stop_after": 6,     # after so many letters
+    "undo": "soon",      # soon: null until the bell was rung after the first question, as the real one. never: always null. Or the word of a refusal
 }
 control = dict(START)
 shops, asked, lines = {}, [], {}
@@ -38,6 +39,7 @@ class Shop:
         self.id, self.key, self.jobs, self.rows = str(uuid.uuid4()), "guest-" + uuid.uuid4().hex, {}, {}
         self.sockets = set()
         self.head, self.seq, self.ears, self.previews, self.row, self.frame = 0, 0, set(), {}, 22, 0
+        self.made = {}  # the previews that were asked for: True = the machine has made it
         self.power, self.cells, self.colours, self.cursor = "on", None, None, None
         self.show("main-menu")
 
@@ -185,6 +187,11 @@ def rpc(name, a):
         return 200, take(s, {"id": a["request_id"], "kind": "edit", "values": old["values"], "editsRow": {"key": old["editsRow"]["key"], "rowVersion": a["row_version"], "seenHash": a["seen_hash"]}})
     if name == "preview_undo":
         j = s.jobs[a["target_job_id"]]
+        no = "only_an_add" if j["kind"] != "add" else "not_saved" if j["state"] != "saved" else "book_moved" if a["expected_head"] != s.head else control["undo"] if control["undo"] not in ("soon", "never") else None
+        if no: return 409, {"code": "PT409", "details": no, "message": "no"}
+        if control["undo"] == "never" or not s.made.get(j["id"]):
+            s.made.setdefault(j["id"], False)
+            return 200, None
         values = j["values"]
         p = dict(previewId=str(uuid.uuid4()), targetJobId=j["id"], expectedHead=s.head, laterJobs=0, endsAt=now_iso(300), gone=[dict(
             file="CVBCLIEN.DBF", rowNumber=int(j["row"]), key=j["row"], before=None, after=values, beforeBytes=None, afterBytes={k: v.encode("cp860", "replace").hex() for k, v in values.items()})])
@@ -257,7 +264,10 @@ async def client(reader, writer):
                 asked.append(path)
                 if control["net"] == "down": return
                 if path == "/door": status, answer = door(next((s for s in shops.values() if s.id == data["shopId"] and s.key == data.get("guestCredential")), None))
-                elif path == "/wake": status, answer = 200, {"state": "on"}
+                elif path == "/wake":
+                    status, answer = 200, {"state": "on"}
+                    for s in shops.values():
+                        if s.id == data["shopId"]: s.made = {k: True for k in s.made}
                 elif control["net"] == "refuse" and path.endswith("_job") and "job" in data: status, answer = 400, {"code": "23514"}
                 elif path.startswith("/rest/rpc/"): status, answer = rpc(path[10:], data)
                 else: status, answer = 404, {}

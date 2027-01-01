@@ -163,11 +163,13 @@
     </plurals>
     <string name="undo">Saisie annulée.</string>
     <string name="undoAsk">Annuler cette saisie ?</string>
+    <string name="undoCannot">Cette saisie ne peut pas être annulée.</string>
     <plurals name="undoLater" tools:ignore="ImpliedQuantity,MissingQuantity">
         <item quantity="one">%1$s saisie plus récente est retapée.</item>
         <item quantity="many">%1$s saisies plus récentes sont retapées.</item>
         <item quantity="other">%1$s saisies plus récentes sont retapées.</item>
     </plurals>
+    <string name="undoSlow">Pas encore prêt. Rien n\'a été modifié.</string>
     <string name="undone">Saisie annulée</string>
     <string name="unsupported">Format non pris en charge.</string>
     <string name="unsure">On ne sait pas (⁨Could not tell⁩)</string>

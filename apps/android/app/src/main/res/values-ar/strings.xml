@@ -172,6 +172,7 @@
     </plurals>
     <string name="undo">تم التراجع عن الإدخال.</string>
     <string name="undoAsk">هل تريد التراجع عن هذا الإدخال؟</string>
+    <string name="undoCannot">لا يمكن التراجع عن هذا الإدخال.</string>
     <plurals name="undoLater" tools:ignore="ImpliedQuantity,MissingQuantity">
         <item quantity="zero">لا إدخالات أحدث (%1$s).</item>
         <item quantity="one">إدخال أحدث واحد (%1$s) يُكتب من جديد.</item>
@@ -180,6 +181,7 @@
         <item quantity="many">%1$s إدخالًا أحدث يُكتب من جديد.</item>
         <item quantity="other">%1$s إدخال أحدث يُكتب من جديد.</item>
     </plurals>
+    <string name="undoSlow">ليس جاهزًا بعد. لم يتغير شيء.</string>
     <string name="undone">تم التراجع عن الإدخال</string>
     <string name="unsupported">هذه الصيغة غير مدعومة.</string>
     <string name="unsure">تعذر التأكد (⁨Could not tell⁩)</string>

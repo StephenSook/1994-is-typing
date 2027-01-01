@@ -32,6 +32,8 @@ import typing1994.logic.Reader
 import typing1994.logic.Same
 import typing1994.logic.Say
 import typing1994.logic.Stake
+import typing1994.logic.UndoCannot
+import typing1994.logic.UndoSlow
 import typing1994.logic.WouldLose
 import typing1994.logic.checkAll
 import typing1994.logic.fieldsFor
@@ -41,7 +43,7 @@ import typing1994.logic.originOf
 import typing1994.logic.paste
 import typing1994.logic.ready
 
-enum class Trouble { Full, Failed, /** These words are of another shop. */ Elsewhere }
+enum class Trouble { Full, Failed, /** These words are of another shop. */ Elsewhere, /** Nobody made the preview of an undo in time. */ UndoSlow, /** The shop does not take it back. */ UndoCannot }
 /** The box that needs the person after a tap on Save. n changes with each tap, so the keyboard goes there again. */
 data class Ask(val key: String? = null, val same: Boolean = false, val n: Int = 0)
 
@@ -58,7 +60,16 @@ class PhoneModel(val line: Line, val form: Form, val program: Program, private v
     val fields = fieldsFor(form, Role.Guest)
     var draft by mutableStateOf(DraftEntry()); private set
     /** The entry on the screen. Null = the open form. */
-    var shown by mutableStateOf<String?>(null); private set
+    var shown: String?
+        get() = onScreen
+        private set(id) { if (id != onScreen) keepIt(); onScreen = id }
+    private var onScreen by mutableStateOf<String?>(null)
+    /** The person tapped Undo, and what would go is not known yet. */
+    var preparing by mutableStateOf(false); private set
+    /** What would go. The person still has to say yes. */
+    var preview by mutableStateOf<UndoPreview?>(null); private set
+    /** Goes up with every tap that starts or stops an undo, so that an answer to an older one is thrown away. */
+    private var undos = 0
     var ask by mutableStateOf(Ask()); private set
     /** How many saved entries the person has looked at and left. */
     var finished by mutableStateOf(0); private set
@@ -265,7 +276,30 @@ class PhoneModel(val line: Line, val form: Form, val program: Program, private v
 
     fun keepMine(entry: Mine) { launch { l -> shown = l.keepMine(entry) } }
     fun note(entry: Mine, noted: String) { launch { it.note(entry, noted) } }
-    suspend fun previewUndo(id: String): UndoPreview? = run { it.previewUndo(id) }
+    /** Only an entry that was added can be taken back. A change has an old record under it. */
+    fun mayUndo(entry: Mine) = entry.kind == JobKind.Add && line.news.value.said(entry.id).status.say == Say.Saved
+    /** First what would go. A second tap while it waits changes nothing. */
+    fun askUndo(entry: Mine) {
+        if (shown != entry.id || !mayUndo(entry) || preparing || preview != null) return
+        val mine = ++undos
+        preparing = true
+        trouble = null
+        scope.launch {
+            var found: UndoPreview? = null
+            val why = try { found = line.previewUndo(entry.id); null } catch (e: CancellationException) { throw e } catch (_: UndoSlow) { Trouble.UndoSlow } catch (_: UndoCannot) { Trouble.UndoCannot } catch (_: Exception) { Trouble.Failed }
+            if (mine != undos) return@launch
+            preview = found
+            trouble = why
+            preparing = false
+        }
+    }
+    /** "Keep it", also while it still waits. */
+    fun keepIt() {
+        undos++
+        if (preparing) line.stopUndo()
+        preparing = false
+        preview = null
+    }
     suspend fun undo(preview: UndoPreview): String? = run { it.undo(preview) }
     suspend fun find(query: String): List<Found>? = run { it.find(query) }
 

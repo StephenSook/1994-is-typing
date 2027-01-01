@@ -160,10 +160,12 @@
     </plurals>
     <string name="undo">Bejegyzés visszavonva.</string>
     <string name="undoAsk">Visszavonja ezt a bejegyzést?</string>
+    <string name="undoCannot">Ez a bejegyzés nem vonható vissza.</string>
     <plurals name="undoLater" tools:ignore="ImpliedQuantity,MissingQuantity">
         <item quantity="one">%1$s újabb bejegyzést újra begépel.</item>
         <item quantity="other">%1$s újabb bejegyzést újra begépel.</item>
     </plurals>
+    <string name="undoSlow">Még nincs kész. Semmi sem változott.</string>
     <string name="undone">Bejegyzés visszavonva</string>
     <string name="unsupported">Nem támogatott formátum.</string>
     <string name="unsure">Nem sikerült megállapítani (⁨Could not tell⁩)</string>

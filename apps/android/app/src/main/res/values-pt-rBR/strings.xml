@@ -163,11 +163,13 @@
     </plurals>
     <string name="undo">Registro desfeito.</string>
     <string name="undoAsk">Desfazer este registro?</string>
+    <string name="undoCannot">Este registro não pode ser desfeito.</string>
     <plurals name="undoLater" tools:ignore="ImpliedQuantity,MissingQuantity">
         <item quantity="one">%1$s registro mais novo é digitado de novo.</item>
         <item quantity="many">%1$s registros mais novos são digitados de novo.</item>
         <item quantity="other">%1$s registros mais novos são digitados de novo.</item>
     </plurals>
+    <string name="undoSlow">Ainda não está pronto. Nada foi alterado.</string>
     <string name="undone">Registro desfeito</string>
     <string name="unsupported">Formato incompatível.</string>
     <string name="unsure">Não deu para confirmar (⁨Could not tell⁩)</string>

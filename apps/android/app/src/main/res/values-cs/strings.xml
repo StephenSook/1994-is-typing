@@ -166,12 +166,14 @@
     </plurals>
     <string name="undo">Zápis vrácen zpět.</string>
     <string name="undoAsk">Vrátit tento záznam zpět?</string>
+    <string name="undoCannot">Tento záznam nelze vrátit zpět.</string>
     <plurals name="undoLater" tools:ignore="ImpliedQuantity,MissingQuantity">
         <item quantity="one">%1$s novější záznam se napíše znovu.</item>
         <item quantity="few">%1$s novější záznamy se napíšou znovu.</item>
         <item quantity="many">%1$s novějšího záznamu se napíše znovu.</item>
         <item quantity="other">%1$s novějších záznamů se napíše znovu.</item>
     </plurals>
+    <string name="undoSlow">Ještě není připraveno. Nic se nezměnilo.</string>
     <string name="undone">Záznam vrácen zpět</string>
     <string name="unsupported">Nepodporovaný formát.</string>
     <string name="unsure">Nelze potvrdit (⁨Could not tell⁩)</string>

@@ -166,12 +166,14 @@
     </plurals>
     <string name="undo">Запись отменена.</string>
     <string name="undoAsk">Отменить эту запись?</string>
+    <string name="undoCannot">Эту запись нельзя отменить.</string>
     <plurals name="undoLater" tools:ignore="ImpliedQuantity,MissingQuantity">
         <item quantity="one">%1$s более новая запись будет введена снова.</item>
         <item quantity="few">%1$s более новые записи будут введены снова.</item>
         <item quantity="many">%1$s более новых записей будет введено снова.</item>
         <item quantity="other">%1$s более новой записи будет введено снова.</item>
     </plurals>
+    <string name="undoSlow">Ещё не готово. Ничего не изменено.</string>
     <string name="undone">Запись отменена</string>
     <string name="unsupported">Формат не поддерживается.</string>
     <string name="unsure">Не удалось подтвердить (⁨Could not tell⁩)</string>

@@ -63,6 +63,7 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         parts.open = true
+        parts.line.inFront(true)
         LiveUpdate.seen(this)
         parts.line.look()
     }
@@ -70,6 +71,7 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         super.onStop()
         parts.open = false
+        parts.line.inFront(false)
         parts.phone.hold()
         parts.line.look()
         if (parts.connected && parts.line.news.value.unanswered > 0) SendLater.plan(this)

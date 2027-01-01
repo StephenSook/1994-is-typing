@@ -160,10 +160,12 @@
     </plurals>
     <string name="undo">Eintrag rückgängig gemacht.</string>
     <string name="undoAsk">Diesen Eintrag rückgängig machen?</string>
+    <string name="undoCannot">Dieser Eintrag kann nicht rückgängig gemacht werden.</string>
     <plurals name="undoLater" tools:ignore="ImpliedQuantity,MissingQuantity">
         <item quantity="one">%1$s neuerer Eintrag wird erneut getippt.</item>
         <item quantity="other">%1$s neuere Einträge werden erneut getippt.</item>
     </plurals>
+    <string name="undoSlow">Noch nicht fertig. Es wurde nichts geändert.</string>
     <string name="undone">Eintrag rückgängig gemacht</string>
     <string name="unsupported">Format nicht unterstützt.</string>
     <string name="unsure">Keine Bestätigung möglich (⁨Could not tell⁩)</string>

@@ -160,10 +160,12 @@
     </plurals>
     <string name="undo">एंट्री वापस ली गई।</string>
     <string name="undoAsk">यह एंट्री वापस लें?</string>
+    <string name="undoCannot">यह एंट्री वापस नहीं ली जा सकती।</string>
     <plurals name="undoLater" tools:ignore="ImpliedQuantity,MissingQuantity">
         <item quantity="one">इसके बाद की %1$s एंट्री फिर टाइप होगी।</item>
         <item quantity="other">इसके बाद की %1$s एंट्रियाँ फिर टाइप होंगी।</item>
     </plurals>
+    <string name="undoSlow">अभी तैयार नहीं है। कुछ भी नहीं बदला।</string>
     <string name="undone">यह एंट्री वापस ली गई</string>
     <string name="unsupported">यह प्रारूप नहीं चलेगा।</string>
     <string name="unsure">पुष्टि नहीं हो सकी (⁨Could not tell⁩)</string>

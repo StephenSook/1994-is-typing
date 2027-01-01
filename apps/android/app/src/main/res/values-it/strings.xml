@@ -163,11 +163,13 @@
     </plurals>
     <string name="undo">Voce annullata.</string>
     <string name="undoAsk">Annullare questa voce?</string>
+    <string name="undoCannot">Questa voce non si può annullare.</string>
     <plurals name="undoLater" tools:ignore="ImpliedQuantity,MissingQuantity">
         <item quantity="one">%1$s voce più recente viene digitata di nuovo.</item>
         <item quantity="many">%1$s voci più recenti vengono digitate di nuovo.</item>
         <item quantity="other">%1$s voci più recenti vengono digitate di nuovo.</item>
     </plurals>
+    <string name="undoSlow">Non è ancora pronto. Non è cambiato nulla.</string>
     <string name="undone">Voce annullata</string>
     <string name="unsupported">Formato non supportato.</string>
     <string name="unsure">Impossibile confermare (⁨Could not tell⁩)</string>

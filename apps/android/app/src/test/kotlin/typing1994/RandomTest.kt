@@ -7,6 +7,7 @@ package typing1994
 
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import org.junit.Assert.assertTrue
@@ -16,6 +17,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import typing1994.contract.JobKind
 import typing1994.contract.JobState
+import typing1994.contract.UndoPreview
 import typing1994.logic.Link
 import typing1994.logic.Reader
 import typing1994.logic.Say
@@ -45,7 +47,7 @@ class RandomTest {
         // A walk that never gets anywhere would find nothing either.
         assertTrue(steps >= runs * 25)
         if (runs >= 60) for (what in listOf("saved", "join", "kill in a write", "lost answer", "full", "undone", "wrong receipt", "older snapshot", "asked before a second one", "old words asked first", "draft came back",
-            "a box twice", "a box too many", "receipt of another job", "answer before the first picture", "picture without a known job", "taken back by somebody else", "two taps on try again", "end in the pause", "looked before the first picture", "checking", "saved without proof", "saved without a receipt"))
+            "a box twice", "a box too many", "receipt of another job", "answer before the first picture", "picture without a known job", "taken back by somebody else", "two taps on try again", "end in the pause", "looked before the first picture", "checking", "saved without proof", "saved without a receipt", "preview not ready", "preview refused", "book moved", "kept while it waited", "out of sight while it waited"))
             assertTrue("never happened: $what", (seen[what] ?: 0) > 0)
     }
 }
@@ -380,9 +382,49 @@ private class Walk(val day: Day) {
             day.saving = null
         }
     }
+    /** The phone waits for the preview, and meanwhile the day goes on: the book moves, the app goes out of sight, the person keeps it. */
+    private fun waits(id: String): UndoPreview? {
+        val line = day.line
+        var out: Result<UndoPreview?>? = null
+        day.does { out = try { Result.success(line.previewUndo(id)) } catch (e: CancellationException) { throw e } catch (e: Exception) { Result.failure(e) } }
+        for (i in 0 until 12) {
+            if (out != null || fuse.dead) break
+            when (day.undos.roll(12)) {
+                0 -> { day.saw("kept while it waited"); day.say("keeps it"); line.stopUndo() }
+                1 -> {
+                    day.saw("out of sight while it waited"); day.say("out of sight")
+                    line.inFront(false)
+                    day.rest()
+                    val before = day.questions
+                    day.time(31)
+                    if (day.questions != before) day.fail("C it asks about an undo while nobody looks")
+                    line.inFront(true)
+                }
+                in 2..5 -> moves(id)
+                else -> Unit
+            }
+            if (!fuse.dead) day.time(2)
+        }
+        if (fuse.dead) return null
+        if (out == null) { line.stopUndo(); day.rest() }
+        if (out == null) day.fail("C the waiting for a preview does not end")
+        val before = day.questions
+        day.time(3)
+        if (day.questions != before) day.fail("C it asks about an undo after the end")
+        return if (fuse.dead) null else out?.getOrNull()
+    }
+    /** The book goes on, and the phone hears of it only after its next question. */
+    private fun moves(id: String) {
+        val shop = day.here ?: return
+        if (shop.over) return
+        if (shop.work.values.none { it.job.state in setOf(JobState.Waiting, JobState.Typing, JobState.Checking) }) day.undos.one(shop.work.keys.filter { it != id && shop.holds(it) })?.let { takeBack(shop, it) }
+        val news = (0..2).flatMap { shop.step(ModelShop.End.Saved) }
+        day.time(2)
+        if (!fuse.dead) news.forEach(day::news)
+    }
     private fun undo() {
-        val entry = day.news.mine.find { it.kind != JobKind.Undo && day.news.said(it.id).status.say == Say.Saved } ?: return
-        val preview = day.does { phone.previewUndo(entry.id) }?.getOrNull() ?: return
+        val entry = day.news.mine.find { phone.mayUndo(it) } ?: return
+        val preview = waits(entry.id) ?: return
         light()
         day.say("takes back ${entry.send["name"]}")
         day.saving = Wish("", entry.shopId, JobKind.Undo, over = entry.id)

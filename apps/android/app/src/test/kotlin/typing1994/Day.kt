@@ -36,6 +36,11 @@ data class Wish(val name: String, val shop: String?, val kind: JobKind, val over
 @OptIn(ExperimentalCoroutinesApi::class)
 class Day(private val context: Context, val seed: Long, private val talk: Boolean = false) {
     val dice = Dice(seed)
+    /** For everything about the preview of an undo. So the other steps of a day stay as they were. */
+    val undos = Dice(seed xor 0x1994)
+    /** How often the shop was asked for a preview, and how many of those questions are not answered yet. */
+    var questions = 0; private set
+    private var under = 0
     var steps = 0
     val seen = sortedMapOf<String, Int>()
     var broken: String? = null; private set
@@ -237,7 +242,8 @@ class Day(private val context: Context, val seed: Long, private val talk: Boolea
             out[text("request_id")] = true
             everLeft += text("request_id")
         }
-        slow(name)
+        if (name == "preview_undo" && ++under > 1) fail("C two questions about an undo at once")
+        try { slow(name) } finally { if (name == "preview_undo") under-- }
         if (how == Bad.CallLost) { saw("lost call"); throw IOException("lost") }
         if (how == Bad.Broken) return Reply(503, "")
         val answer = answer(name, ask, ::text, how)
@@ -307,7 +313,11 @@ class Day(private val context: Context, val seed: Long, private val talk: Boolea
             "preview_undo" -> {
                 val target = text("target_job_id")
                 val head = text("expected_head").toLong()
-                if (shop.work[target]?.job?.state != JobState.Saved || head != shop.headRev) return Answer(400, """{"code":"23514"}""")
+                questions++
+                // The first answer is always null, as from the real one. Now and then the machine cannot build the book again.
+                val no = shop.mayUndo(target, head) { 1 + undos.roll(3) }.let { if (it == null && undos.chance(15)) "cannot_rebuild" else it }
+                if (no == "") { saw("preview not ready"); return Answer(200, "null") }
+                if (no != null) { saw(if (no == "book_moved") "book moved" else "preview refused"); return Answer(409, """{"code":"PT409","details":"$no"}""") }
                 val preview = UndoPreview(UUID.nameUUIDFromBytes("$seed preview ${previews.size}".encodeToByteArray()).toString(), target, head, emptyList(), 0, shop.shop.endsAt)
                 previews[preview.previewId] = target
                 Answer(200, Contract.json.encodeToString(UndoPreview.serializer(), preview))

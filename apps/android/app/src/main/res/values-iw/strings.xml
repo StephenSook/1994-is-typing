@@ -163,11 +163,13 @@
     </plurals>
     <string name="undo">הרישום בוטל.</string>
     <string name="undoAsk">לבטל את הרישום הזה?</string>
+    <string name="undoCannot">אי אפשר לבטל את הרישום הזה.</string>
     <plurals name="undoLater" tools:ignore="ImpliedQuantity,MissingQuantity">
         <item quantity="one">רישום חדש יותר שיוקלד שוב: %1$s.</item>
         <item quantity="two">רישומים חדשים יותר שיוקלדו שוב: %1$s.</item>
         <item quantity="other">%1$s רישומים חדשים יותר יוקלדו שוב.</item>
     </plurals>
+    <string name="undoSlow">עדיין לא מוכן. שום דבר לא השתנה.</string>
     <string name="undone">הרישום הזה בוטל</string>
     <string name="unsupported">התבנית אינה נתמכת.</string>
     <string name="unsure">לא ניתן לדעת (⁨Could not tell⁩)</string>

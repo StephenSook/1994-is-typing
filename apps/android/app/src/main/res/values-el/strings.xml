@@ -160,10 +160,12 @@
     </plurals>
     <string name="undo">Η εγγραφή αναιρέθηκε.</string>
     <string name="undoAsk">Αναίρεση αυτής της εγγραφής;</string>
+    <string name="undoCannot">Αυτή η εγγραφή δεν μπορεί να αναιρεθεί.</string>
     <plurals name="undoLater" tools:ignore="ImpliedQuantity,MissingQuantity">
         <item quantity="one">%1$s νεότερη εγγραφή πληκτρολογείται ξανά.</item>
         <item quantity="other">%1$s νεότερες εγγραφές πληκτρολογούνται ξανά.</item>
     </plurals>
+    <string name="undoSlow">Δεν είναι έτοιμο ακόμη. Δεν άλλαξε τίποτα.</string>
     <string name="undone">Η εγγραφή αναιρέθηκε</string>
     <string name="unsupported">Η μορφή δεν υποστηρίζεται.</string>
     <string name="unsure">Δεν μπορέσαμε να διαπιστώσουμε τι έγινε (⁨Could not tell⁩)</string>

@@ -161,10 +161,12 @@
     </plurals>
     <string name="undo">Entry undone.</string>
     <string name="undoAsk">Undo this entry?</string>
+    <string name="undoCannot">This entry cannot be undone.</string>
     <plurals name="undoLater" tools:ignore="ImpliedQuantity,MissingQuantity">
         <item quantity="one">%1$s newer entry is typed again.</item>
         <item quantity="other">%1$s newer entries are typed again.</item>
     </plurals>
+    <string name="undoSlow">Not ready yet. Nothing was changed.</string>
     <string name="undone">This entry was undone</string>
     <string name="unsupported">This format is not supported.</string>
     <string name="unsure">Could not tell</string>

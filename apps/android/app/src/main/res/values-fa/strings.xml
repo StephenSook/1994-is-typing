@@ -160,10 +160,12 @@
     </plurals>
     <string name="undo">ثبت واگرد شد.</string>
     <string name="undoAsk">این ثبت واگرد شود؟</string>
+    <string name="undoCannot">این ثبت واگرد نمی‌شود.</string>
     <plurals name="undoLater" tools:ignore="ImpliedQuantity,MissingQuantity">
         <item quantity="one">%1$s ثبت جدیدتر دوباره تایپ می‌شود.</item>
         <item quantity="other">%1$s ثبت جدیدتر دوباره تایپ می‌شوند.</item>
     </plurals>
+    <string name="undoSlow">هنوز آماده نیست. چیزی تغییر نکرد.</string>
     <string name="undone">این ثبت واگرد شد</string>
     <string name="unsupported">این قالب پشتیبانی نمی‌شود.</string>
     <string name="unsure">مشخص نشد (⁨Could not tell⁩)</string>

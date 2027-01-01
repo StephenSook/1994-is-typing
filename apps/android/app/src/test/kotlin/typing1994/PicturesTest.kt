@@ -67,7 +67,7 @@ class PicturesTest(private val name: String, private val phone: String, private 
         go("saved"); says(Say.Saved); keep("07-saved")
         tap(R.string.receipt); keep("08-checks")
         tap(R.string.receipt)
-        tap(R.string.buttonUndo); rule.until("preview") { rule.onAllNodesWithTextCount(word(R.string.undoAsk)) == 1 }; keep("09-undo")
+        tap(R.string.buttonUndo); rule.until("the moment") { rule.onAllNodesWithTextCount(word(R.string.moment)) == 1 }; keep("09-moment"); rule.until("preview") { rule.onAllNodesWithTextCount(word(R.string.undoAsk)) == 1 }; keep("09-undo")
         tap(R.string.buttonKeep)
         tap(R.string.buttonAnother)
 

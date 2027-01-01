@@ -160,10 +160,12 @@
     </plurals>
     <string name="undo">Записът е отменен.</string>
     <string name="undoAsk">Да се отмени ли този запис?</string>
+    <string name="undoCannot">Този запис не може да се отмени.</string>
     <plurals name="undoLater" tools:ignore="ImpliedQuantity,MissingQuantity">
         <item quantity="one">%1$s по-нов запис се въвежда отново.</item>
         <item quantity="other">%1$s по-нови записа се въвеждат отново.</item>
     </plurals>
+    <string name="undoSlow">Още не е готово. Нищо не е променено.</string>
     <string name="undone">Записът е отменен</string>
     <string name="unsupported">Форматът не се поддържа.</string>
     <string name="unsure">Няма потвърждение (⁨Could not tell⁩)</string>

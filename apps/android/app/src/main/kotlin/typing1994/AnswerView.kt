@@ -57,7 +57,6 @@ import typing1994.contract.Form
 import typing1994.contract.JobKind
 import typing1994.contract.Letters
 import typing1994.contract.ReceiptView
-import typing1994.contract.UndoPreview
 import typing1994.logic.Link
 import typing1994.logic.Mine
 import typing1994.logic.Now
@@ -126,10 +125,11 @@ private fun Next(now: Now, entry: Mine, told: Told, onGo: (Page) -> Unit) {
     val phone = LocalParts.current.phone
     val another = words.t(R.string.buttonAnother)
     if (entry.held) return Held(now, entry)
+    if (phone.preparing || phone.preview != null) return Undo()
     when (told.say) {
         Say.Saved, Say.Undone, Say.ReadBack -> {
             MainButton(another, onClick = phone::another)
-            if (told.say == Say.Saved && (entry.kind == JobKind.Add || entry.kind == JobKind.Edit)) Undo(entry.id)
+            if (told.say == Say.Saved && entry.kind == JobKind.Add) QuietButton(words.t(R.string.buttonUndo)) { phone.askUndo(entry) }
         }
         Say.Typing -> Unit
         Say.Refused, Say.Dropped -> if (told.say == Say.Dropped && told.ended) {
@@ -177,7 +177,7 @@ private fun Twice(entry: Mine) {
     }
 }
 
-private fun sayOf(trouble: Trouble) = when (trouble) { Trouble.Full -> R.string.phoneFull; Trouble.Failed -> R.string.didNotWork; Trouble.Elsewhere -> R.string.wordsElsewhere }
+private fun sayOf(trouble: Trouble) = when (trouble) { Trouble.Full -> R.string.phoneFull; Trouble.Failed -> R.string.didNotWork; Trouble.Elsewhere -> R.string.wordsElsewhere; Trouble.UndoSlow -> R.string.undoSlow; Trouble.UndoCannot -> R.string.undoCannot }
 
 /** An entry that the person did not want to send to the shop of somebody else. It stays until they send it or throw it away. */
 @Composable
@@ -411,23 +411,24 @@ private fun Fact(label: String, right: Boolean?, value: @Composable () -> Unit) 
     }
 }
 
-/** Takes one entry back. First it shows what would go, from the shop's own answer. */
+/** Takes one entry back. First a machine finds out what would go, and the person can say no at once. Then it shows that, from the shop's own answer. */
 @Composable
-private fun Undo(id: String) {
+private fun Undo() {
     val words = LocalWords.current
     val phone = LocalParts.current.phone
     val scope = rememberCoroutineScope()
-    var asked by remember(id) { mutableStateOf<UndoPreview?>(null) }
-    var soon by remember(id) { mutableStateOf(false) }
-    fun ask(work: suspend () -> Unit) { soon = true; scope.launch { try { work() } finally { soon = false } } }
-    val preview = asked
-    if (preview == null) return QuietButton(words.t(R.string.buttonUndo), enabled = !soon) { ask { asked = phone.previewUndo(id) } }
+    var soon by remember { mutableStateOf(false) }
+    val preview = phone.preview
+    if (preview == null) {
+        Say(words.t(R.string.moment), Type.button, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+        return SecondButton(words.t(R.string.buttonKeep), Modifier.fillMaxWidth(), onClick = phone::keepIt)
+    }
     Say(words.t(R.string.undoAsk), Type.button)
     // What a person knows it by, in the order of the form. A row of another file has other boxes.
     for (row in preview.gone) (row.after ?: row.before).orEmpty().let { all -> Say(phone.fields.mapNotNull { all[it.key] }.ifEmpty { all.values }.filter { it.isNotEmpty() }.take(2).joinToString(", ") { isolate(it) }, Type.value) }
     if (preview.laterJobs > 0) Say(words.n(R.plurals.undoLater, preview.laterJobs.toLong()), Type.label)
     Pair { side ->
-        SecondButton(words.t(R.string.buttonKeep), side, !soon) { asked = null }
-        SecondButton(words.t(R.string.buttonUndo), side, !soon, LocalLook.current.stop) { ask { phone.undo(preview)?.let { phone.show(it); asked = null } } }
+        SecondButton(words.t(R.string.buttonKeep), side, !soon, onClick = phone::keepIt)
+        SecondButton(words.t(R.string.buttonUndo), side, !soon, LocalLook.current.stop) { soon = true; scope.launch { try { phone.undo(preview)?.let(phone::show) } finally { soon = false } } }
     }
 }

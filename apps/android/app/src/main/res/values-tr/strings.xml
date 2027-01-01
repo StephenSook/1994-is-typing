@@ -160,10 +160,12 @@
     </plurals>
     <string name="undo">Kayıt geri alındı.</string>
     <string name="undoAsk">Bu kayıt geri alınsın mı?</string>
+    <string name="undoCannot">Bu kayıt geri alınamaz.</string>
     <plurals name="undoLater" tools:ignore="ImpliedQuantity,MissingQuantity">
         <item quantity="one">Daha sonra girilen %1$s kayıt yeniden yazılır.</item>
         <item quantity="other">Daha sonra girilen %1$s kayıt yeniden yazılır.</item>
     </plurals>
+    <string name="undoSlow">Henüz hazır değil. Hiçbir şey değişmedi.</string>
     <string name="undone">Kayıt geri alındı</string>
     <string name="unsupported">Bu biçim desteklenmiyor.</string>
     <string name="unsure">Doğrulanamadı (⁨Could not tell⁩)</string>

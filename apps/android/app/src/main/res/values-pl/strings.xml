@@ -166,12 +166,14 @@
     </plurals>
     <string name="undo">Cofnięto wpis.</string>
     <string name="undoAsk">Cofnąć ten wpis?</string>
+    <string name="undoCannot">Tego wpisu nie można cofnąć.</string>
     <plurals name="undoLater" tools:ignore="ImpliedQuantity,MissingQuantity">
         <item quantity="one">%1$s nowszy wpis zostanie wpisany ponownie.</item>
         <item quantity="few">%1$s nowsze wpisy zostaną wpisane ponownie.</item>
         <item quantity="many">%1$s nowszych wpisów zostanie wpisanych ponownie.</item>
         <item quantity="other">%1$s nowszego wpisu zostanie wpisane ponownie.</item>
     </plurals>
+    <string name="undoSlow">Jeszcze niegotowe. Nic nie zmieniono.</string>
     <string name="undone">Cofnięto wpis</string>
     <string name="unsupported">Nieobsługiwany format.</string>
     <string name="unsure">Nie udało się potwierdzić (⁨Could not tell⁩)</string>

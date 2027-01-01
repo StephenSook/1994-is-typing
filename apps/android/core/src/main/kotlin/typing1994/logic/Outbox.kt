@@ -26,7 +26,14 @@ open class UnclearAnswer(message: String) : Exception(message)
 /** The database has no job with this number in this shop. */
 class NoSuchJob : UnclearAnswer("No such job")
 /** The other side said no, with its own code or the number of the reply. */
-class Refusal(val code: String?, val status: Int?) : Exception("Request failed: ${code ?: status}")
+class Refusal(val code: String?, val status: Int?, val word: Word? = null) : Exception("Request failed: ${code ?: status}") {
+    /** Why the shop does not take an entry back, in the `details` of its answer. */
+    enum class Word(val text: String) {
+        OnlyAnAdd("only_an_add"), NotSaved("not_saved"), ChangedLater("changed_later"), CannotRebuild("cannot_rebuild"), BookMoved("book_moved");
+        /** Another question brings no other answer. */
+        val isFinal get() = this != BookMoved
+    }
+}
 
 fun cloudAnswer(data: JsonElement, id: String, kind: JobKind? = null): JobInSnapshot {
     if (data is JsonNull) throw NoSuchJob()
