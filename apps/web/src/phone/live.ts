@@ -1,14 +1,10 @@
 import { ClientMessage, DoorAnswer, type Door, type JobAnswer, type Key } from '@1994/contract';
+import { HERE_EVERY, LOST_AFTER, PICTURE_IN } from './clocks';
 import { hear } from './hear';
 import { emptied } from './page';
 import { answer, forget, initial, lost as shaken, receive, reconnect, signalAge, type Page } from './store';
 import { waitAfter } from './wait';
 
-/** AWS cuts a socket after 60 silent seconds, and counts each message as somebody being there. */
-const HERE_EVERY = 20000;
-const LOST_AFTER = 45000;
-/** After a long sleep the machine gets this long for its first word. */
-const ANSWER_IN = 5000;
 /** After a look away of this length the browser may have dropped messages, also when the socket still looks open. */
 const SHORT_LOOK = 5000;
 /** A browser takes a wait of more than about 25 days for no wait at all. */
@@ -115,7 +111,7 @@ export function live(options: Options) {
     cancelHere?.();
     const id = generation;
     const left = LOST_AFTER - (signalAge(page, steady()) ?? 0);
-    cancelHere = clock.later(left > 0 ? Math.min(HERE_EVERY, left) : ANSWER_IN, async () => {
+    cancelHere = clock.later(Math.min(HERE_EVERY, Math.max(0, left)), async () => {
       if (id !== generation || closed) return;
       if ((signalAge(page, steady()) ?? 0) >= LOST_AFTER) return retry();
       if (!sight.seen() || send({ t: 'here' })) sayHere();
@@ -130,6 +126,10 @@ export function live(options: Options) {
     if (resting) {
       failures = 0;
       void open();
+    } else if (page.seq && (signalAge(page, steady()) ?? 0) >= LOST_AFTER) {
+      // Nobody can say what became of that line meanwhile. A new one brings its own picture.
+      failures = 0;
+      retry();
     } else if (page.seq && send({ t: 'here' })) {
       sayHere();
       // Nothing old is shown as the present until the machine has told it all again.
@@ -140,7 +140,7 @@ export function live(options: Options) {
   function askSnapshot() {
     if (cancelAsk || !send({ t: 'need_snapshot' })) return;
     const id = generation;
-    cancelAsk = clock.later(5000, async () => { if (id === generation && !closed) retry(); });
+    cancelAsk = clock.later(PICTURE_IN, async () => { if (id === generation && !closed) retry(); });
   }
 
   function message(current: Socket, data: unknown) {
@@ -198,7 +198,7 @@ export function live(options: Options) {
       };
       current.onclose = current.onerror = () => { if (socket === current) retry(); };
       schedule(remaining - Math.min(30000, remaining / 2));
-      cancelConnect = clock.later(8000, async () => {
+      cancelConnect = clock.later(PICTURE_IN, async () => {
         if (socket === current && cancelConnect) retry();
       });
     } catch (error) {

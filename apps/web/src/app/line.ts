@@ -2,6 +2,7 @@
 // Loaded after the first screen. It writes what it hears into the one store and invents nothing.
 import { CONTRACT_VERSION, type CloudJob, type DoorAnswer, type Form, type GuestShop, type JobAnswer, type JobInSnapshot, type UndoPreview } from '@1994/contract';
 import { backend } from '../phone/backend';
+import { ANSWER_IN, HIDE_AFTER } from '../phone/clocks';
 import { live } from '../phone/live';
 import { answer, forget, initial, saysNew, signalAge } from '../phone/store';
 import { eraseRows, openOutbox } from '../phone/outbox';
@@ -40,10 +41,6 @@ const ownClock: Clock = {
   later: (ms, run) => { const t = setTimeout(() => void run(), ms); return () => clearTimeout(t); },
 };
 const LOOK_EVERY = 15000;
-/** A question that gets no answer for so long is over, because the next one about the same entry waits for it. */
-const ANSWER_IN = 25000;
-/** What the shop gave stands on the page for so long after the last sign that this person may see it. */
-const SHOWN_FOR = 30000;
 const CUT_ENDS = new Set(['ready', 'failed']);
 /** What this page sent and has no answer to yet, by the number of the job. It goes on when the line that sent it is closed, so the next line has to know of it. */
 const onItsWay = new Map<string, Promise<unknown>>();
@@ -269,7 +266,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     const { page, link } = now.get();
     const age = page && signalAge(page, (clock.steady ?? clock.now)());
     if (closed || link !== 'lost' || typeof age !== 'number') return;
-    if (age < SHOWN_FOR) { hiding = clock.later(SHOWN_FOR - age, async () => hide()); return; }
+    if (age < HIDE_AFTER) { hiding = clock.later(HIDE_AFTER - age, async () => hide()); return; }
     socket?.letGo();
     drop();
   }

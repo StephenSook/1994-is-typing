@@ -1,2 +1,4 @@
-/** How long the phone waits after so many tries that failed. The contract has these numbers for a line and for a question without an answer. */
-export const waitAfter = (failures: number) => Math.min(30000, 500 * 2 ** failures);
+import { FIRST_WAIT, LONGEST_WAIT } from './clocks';
+
+/** How long the phone waits after so many tries that failed, for a line and for a question without an answer. */
+export const waitAfter = (failures: number) => Math.min(LONGEST_WAIT, FIRST_WAIT * 2 ** failures);

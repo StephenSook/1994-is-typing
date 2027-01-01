@@ -47,7 +47,7 @@ it('validates every message and requests a full screen for a missing frame', asy
   expect(socket.url).not.toContain(aws.token);
   socket.message(snapshot);
   // Nobody can read what it says about this entry, so nothing good is said of it any more, and at once.
-  socket.message({ ...event('job-saved', 'job'), seq: 2, receipt: undefined });
+  socket.message({ ...event('job-saved', 'job'), seq: 2, state: 'eaten' });
   expect(client.page.jobs.get(add.id)?.state).toBe('unsure');
   expect(client.page.needSnapshot).toBe(false);
   socket.message(null);
@@ -245,28 +245,28 @@ it('sends a key only with my own lease and numbers every press', async () => {
 
 const here = JSON.stringify({ t: 'here' });
 
-it('says every 20 seconds that somebody is looking, so AWS keeps the socket and the machine', async () => {
+it('says every 10 seconds that somebody is looking, so AWS keeps the socket and the machine', async () => {
   const { client, sockets, timers, now } = setup();
   await client.ready;
   const socket = sockets[0]!;
-  expect(timers.some((t) => t.ms === 20000)).toBe(false);
+  expect(timers.some((t) => t.ms === 10000)).toBe(false);
   socket.message(snapshot);
   socket.send.mockClear();
   for (let n = 1; n <= 3; n++) {
-    now.mockReturnValue(end - 90000 + n * 20000);
-    await timers.filter((t) => t.ms === 20000).at(-1)!.run();
+    now.mockReturnValue(end - 90000 + n * 10000);
+    await timers.filter((t) => t.ms === 10000).at(-1)!.run();
     expect(socket.send.mock.calls.filter(([m]) => m === here)).toHaveLength(n);
     socket.message({ ...event('here', 'here'), seq: 1 + n });
   }
   expect(sockets).toHaveLength(1);
   client.close();
 });
-it('treats 45 silent seconds as a lost machine', async () => {
+it('treats 25 silent seconds as a lost machine', async () => {
   const { client, sockets, timers, now } = setup();
   await client.ready;
   sockets[0]!.message(snapshot);
-  now.mockReturnValue(end - 90000 + 46000);
-  await timers.filter((t) => t.ms === 20000).at(-1)!.run();
+  now.mockReturnValue(end - 90000 + 26000);
+  await timers.filter((t) => t.ms === 10000).at(-1)!.run();
   expect(sockets[0]!.close).toHaveBeenCalled();
   expect(client.page.needSnapshot).toBe(true);
   await timers.at(-1)!.run();
@@ -280,7 +280,7 @@ it('a hidden page says nothing, does not wake the machine, and comes back when s
   socket.message(snapshot);
   look(false);
   socket.send.mockClear();
-  await timers.filter((t) => t.ms === 20000).at(-1)!.run();
+  await timers.filter((t) => t.ms === 10000).at(-1)!.run();
   expect(socket.send).not.toHaveBeenCalled();
   socket.drop(); // AWS cuts it after a minute
   await timers.at(-1)!.run();
@@ -292,7 +292,7 @@ it('a hidden page says nothing, does not wake the machine, and comes back when s
   client.close();
   expect(unwatch).toHaveBeenCalledOnce();
 });
-it.each([[1, 0], [19, 0], [30, 0], [44, 0], [1, 3600000]])('a machine that says nothing more is lost after 45 seconds and not later: the last word came after %i, and somebody set the clock back by %i after it', async (last, back) => {
+it.each([[1, 0], [9, 0], [19, 0], [24, 0], [1, 3600000]])('a machine that says nothing more is lost after 25 seconds and not later: the last word came after %i, and somebody set the clock back by %i after it', async (last, back) => {
   const { client, sockets, timers, now, steady } = setup();
   const start = end - 900000;
   now.mockReturnValue(start);
@@ -314,7 +314,7 @@ it.each([[1, 0], [19, 0], [30, 0], [44, 0], [1, 3600000]])('a machine that says 
     await (next as (typeof timers)[number]).run();
   }
   expect(client.badMessages).toBe(0);
-  expect(at).toBe(last * 1000 + 45000);
+  expect(at).toBe(last * 1000 + 25000);
   client.close();
 });
 it('a page that slept longer than a short look away believes nothing it knew before a new picture comes', async () => {
@@ -325,7 +325,7 @@ it('a page that slept longer than a short look away believes nothing it knew bef
   expect(client.page.needSnapshot).toBe(false);
   look(false);
   socket.send.mockClear();
-  now.mockReturnValue(end - 90000 + 30000);
+  now.mockReturnValue(end - 90000 + 20000);
   look(true);
   // The browser may have dropped what came meanwhile, and the socket still looks open.
   expect(client.page.needSnapshot).toBe(true);
@@ -333,6 +333,20 @@ it('a page that slept longer than a short look away believes nothing it knew bef
   socket.message({ ...snapshot, seq: 2 });
   expect(client.page.needSnapshot).toBe(false);
   expect(sockets).toHaveLength(1);
+  client.close();
+});
+it('a page that slept longer than a line may be silent does not ask the old line any more: it opens a new one at once', async () => {
+  const { client, sockets, timers, look, now } = setup();
+  await client.ready;
+  sockets[0]!.message(snapshot);
+  look(false);
+  sockets[0]!.send.mockClear();
+  now.mockReturnValue(end - 90000 + 25000);
+  look(true);
+  expect(sockets[0]!.send).not.toHaveBeenCalled();
+  expect(sockets[0]!.close).toHaveBeenCalled();
+  await timers.at(-1)!.run();
+  expect(sockets).toHaveLength(2);
   client.close();
 });
 it('a page opened in a hidden tab waits, and a short look away keeps its socket', async () => {
