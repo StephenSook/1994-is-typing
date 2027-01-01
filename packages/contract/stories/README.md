@@ -9,12 +9,12 @@ May this device say Saved? A list of cases.
 | Key | What it is |
 |---|---|
 | `sent` | What this device sent under the number of the job: `kind`, `values`, and for a change the `row` |
-| `job` | The job as the server gives it, with its receipt. It fits `JobInSnapshot` |
+| `job` | The job as the server gives it, with its receipt. It fits `JobInSnapshot`. Only one with the receipt of another job or kind does not: the contract refuses it, a runner checks that, and then asks the client all the same |
 | `headRev` | The newest book that this device was told about, by a complete picture of the shop |
 | `saved` | The answer |
 | `why` | The reason, for the person who reads a red test |
 
-The device is in the cloud shop, the line is open and nothing is missing. The form is `programs/sccv/form.json`. Nobody is asked for its boxes `code` and `group`: the machine finds the `code`, and every client sends `group` as `N`.
+The device is in the cloud shop, the line is open and nothing is missing. The form is `programs/sccv/form.json`. Nobody is asked for its boxes `code` and `group`: the machine finds the `code`, and every client sends `group` as `N`. So a receipt has the `code` without `asked`.
 
 A `ReceiptView` names its place and not its shop or its record, so there is no case about those two. Another shop is in `stories.json`.
 
@@ -31,7 +31,7 @@ It begins with a client that has a shop, `S`, opened by this device and not by a
 | `save` | The person types `words` and taps Save |
 | `send` | The client sends the entry, and `hears` is what comes back. Let the time go on until it sends. A client that does not send fails here |
 | `read` | The client asks what became of the number, and `hears` is what comes back. Let the time go on until it asks. The same answer stands for more such questions until the next `send`, `snapshot` or `event`. After that a question waits for a `read` of its own, and at the end of a story it can still be waiting |
-| `snapshot`, `event` | The machine says this on the live line. A number that is left out in `seq` is a message that was lost. `shop: other` is a word about a shop that this device is not in |
+| `snapshot`, `event` | The machine says this on the live line. A number that is left out in `seq` is a message that was lost. So is a message that the contract refuses: the receipt of another job or kind. A runner sends it all the same. `shop: other` is a word about a shop that this device is not in |
 | `shop_ends` | The door says that the shop is over, and its time is up |
 | `join` | The person follows an invitation to the shop of somebody else |
 | `close`, `open` | The app is closed at this moment, and opened again. A new live line has no word on it yet |

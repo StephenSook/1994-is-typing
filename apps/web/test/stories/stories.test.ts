@@ -7,7 +7,7 @@ import { sccv } from '../../src/app/programs/sccv';
 import { statusOf } from '../../src/app/usePhone';
 import { receiptIds } from '../../src/desk/roomFacts';
 import { loadWords } from '../../src/words';
-import { device, type Hears } from './device';
+import { device, foreign, type Hears } from './device';
 
 /** A file with fewer stories than it had is not a file that we agree with. */
 const STORIES = 38;
@@ -57,9 +57,13 @@ it.each(stories)('$name', async (story) => {
   await own.quiet();
   let id = '';
   const phone = () => own.tab.phone;
-  /** The number of the entry in the place of its name, and then the job as the contract reads it. */
+  /** The number of the entry in the place of its name. Such a job has to fit the contract. Only a foreign receipt does not, and the page throws that message away by itself. */
   const real = <T,>(value: T): T => JSON.parse(JSON.stringify(value).replaceAll('id:J', id)) as T;
-  const jobOf = (value: unknown) => JobInSnapshot.parse(real(value));
+  const jobOf = (value: unknown) => {
+    const job = real(value) as JobInSnapshot;
+    expect(JobInSnapshot.safeParse(job).error?.issues.map((i) => i.message)).toEqual(foreign(job) ? ['receipt belongs to another job or kind'] : undefined);
+    return job;
+  };
   const type = async (values: Vals) => { for (const [key, value] of Object.entries(values)) await own.does(() => phone().change(key, value)); };
   const take = () => own.does(() => (phone().ended ? phone().intoNewShop() : phone().changeIt()));
   const heard = ({ hears }: Step) => ({ ...hears!, ...(hears!.job && { job: jobOf(hears!.job) }) });

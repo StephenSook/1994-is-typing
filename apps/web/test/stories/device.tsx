@@ -12,6 +12,8 @@ import type { Said } from '../../src/words/use';
 
 const LATER = '2099-01-01T00:00:00Z';
 export type Hears = { answer: string; code?: string; status?: number; job?: JobInSnapshot };
+/** The receipt of another job or kind. It is the one thing in these files that the contract refuses. */
+export const foreign = ({ id, kind, receipt }: JobInSnapshot) => !!receipt && (receipt.jobId !== id || receipt.kind !== kind);
 type Answer = { data: unknown; error: { code?: string } | null; status?: number };
 interface Asked { name: string; id: string; done: (answer: Answer) => void }
 interface Tab { dead: boolean; session: Session; now: NowStore; line: Line; phone: PhoneModel; root: Root; socket?: Wire }

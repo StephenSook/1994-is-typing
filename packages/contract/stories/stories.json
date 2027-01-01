@@ -717,7 +717,7 @@
   },
   {
     "name": "the receipt of another job",
-    "about": "Table: Wrong receipt job ID. No list, no history and no lock screen may say more than the form.",
+    "about": "Table: Wrong receipt job ID. The contract refuses the message, so no client reads it. The next one shows that a message is missing, and the client asks for a new picture. No list, no history and no lock screen may say more than the form.",
     "words": {"name": "ANN SAMPLE", "address": "RUA 1, N. 2-B", "postcode": "13010000", "state": "SP", "phone": "00195550101"},
     "send": {"name": "ANN SAMPLE", "address": "RUA 1, N. 2-B", "postcode": "13010000", "state": "SP", "phone": "00195550101", "group": "N"},
     "steps": [
@@ -754,7 +754,8 @@
             "hidden": false
           }
         }
-      }
+      },
+      {"do": "event", "seq": 3, "headRev": 8, "job": {"id": "0a4f6f0e-3c0b-4c52-9d3e-6f1f6b0c7a12", "kind": "add", "state": "waiting", "stateVersion": 1, "queuePosition": 0}}
     ],
     "say": "checking_again",
     "counts": {"never": 0, "unknown": 0, "refused": 0}
