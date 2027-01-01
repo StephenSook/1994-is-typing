@@ -146,6 +146,15 @@ fn our_save_is_right_at_every_number() {
     }
 }
 
+/// The phone starts the program once, so two more runs are one too many. At the desk they are right.
+#[test]
+fn our_save_makes_one_run() {
+    let before = step("dhpos-runs-9998-1").0;
+    let two = step("dhpos-runs-9998-2").1;
+    assert!(ask(&replay("dhpos").0, &before, &and_our_item(&two), None).is_err());
+    assert_eq!(code(&desk("dhpos", &(before, two), &[])), Ok(()));
+}
+
 /// Nobody knows which of the two numbers is right. The program itself never makes such a book.
 #[test]
 fn a_book_with_two_numbers_of_runs_is_not_judged() {
@@ -256,6 +265,21 @@ fn a_deletion_gives_the_key_to_the_second_one() {
     }
 }
 
+/// Nobody is gone, so nobody moves up. Two members who stand in each other's place are named.
+#[test]
+fn a_member_at_another_place_without_a_reason_is_named() {
+    let before = replay("camera3").1;
+    let mut after = before.clone();
+    let d = after.files.get_mut("SOCIOS.DBF").expect("table");
+    let (first, second) = d[609..].split_at_mut(300);
+    first.swap_with_slice(&mut second[..300]);
+    saves::foxpro::index_again(&mut after);
+    let key =
+        |at: usize| String::from_utf8(before.files["SOCIOS.DBF"][609 + at * 300 + 1..][..5].to_vec()).expect("number").trim().to_owned();
+    let (_, rows) = told(desk("camera3", &(before.clone(), after), &[&key(0), &key(1)]));
+    assert_eq!(rows, json!([[], [key(0), key(1)], []]));
+}
+
 /// A member who had a key, or who is new, does not stay without one.
 #[test]
 fn nobody_else_stays_without_a_key() {
@@ -263,6 +287,11 @@ fn nobody_else_stays_without_a_key() {
     let (_, whole) = step("camera3-same-name-edit-organize");
     let lost = desk("camera3", &(whole.clone(), renamed.clone()), &[]);
     assert_eq!(code(&lost), Err("side SOCIOS01.CDX: the index does not lead to every record".into()));
+    // The index was broken before the visit, so nobody can say that 24 had no key.
+    let mut broken = step("camera3-same-name-edit").0;
+    broken.files.get_mut("SOCIOS01.CDX").expect("index").truncate(600);
+    assert!(desk("camera3", &(broken.clone(), renamed.clone()), &["23"]).is_err());
+    assert_eq!(code(&desk("camera3", &(broken, whole), &["23"])), Ok(()), "made anew");
     // 24 is new here, and the index has only the 23 others.
     let one = replay("camera3-eac-pair-6").1;
     for kind in ["desk", "import"] {
