@@ -86,7 +86,12 @@ A record is saved when three things are true:
 - Each stored value is the typed one. Marks and capitals that the program adds are listed.
 - The old program shows the record after a new start. Each value must stand in its place on a screen after that start, and nobody typed it in that run. The value that finds the record proves nothing by itself: at least one other box must come from the program.
 
-Only the checker says "saved". Each value of a try is looked for in one file, in one box, for one record.
+Only the checker says "saved". It has two more things to say, and the report and the page show both:
+
+- The date is not proven. Many programs write the day by themselves, into the record or into the head of the file. The learner does not see the clock of the old computer, so it cannot say that this day is right, also when it looks right.
+- A file was changed that nobody has read as a whole. Nothing is proven about such a file, and the report names it.
+
+Each value of a try is looked for in one file, in one box, for one record.
 
 ## Keys and questions
 

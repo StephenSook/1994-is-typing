@@ -26,39 +26,19 @@ pub fn compare(before: &Folder, after: &Folder, allowed: &SideChanges) -> Diff {
     diff
 }
 
-/// What must hold in a copy of the whole book, whatever changed in it. `before` is there when the program itself went on
-/// with that book: then a new day in a table's header is its work. A book from outside may carry the day of another tool.
-pub fn whole_book(before: Option<&Folder>, after: &Folder) -> Vec<Refused> {
-    let mut refused = Vec::new();
-    if register::is_stock_list(after) {
-        refused.extend(register::wrong_index(after));
-    }
-    for table in &after.tables {
-        let dbf = table.columns.first().is_some_and(|c| matches!(c.kind.as_str(), "C" | "N" | "F" | "D" | "L" | "M"));
-        if dbf
-            && let Some(a) = before.and_then(|folder| folder.files.get(&table.file))
-            && after.files.get(&table.file).is_none_or(|b| !day_is_kept_or_real(a, b))
-        {
-            refused.push(Refused { file: table.file.clone(), why: NO_DAY.into() });
-        }
-    }
-    refused
+/// What must hold between the files of the cash register.
+pub fn whole_book(folder: &Folder) -> Option<Refused> {
+    register::is_stock_list(folder).then(|| register::wrong_index(folder)).flatten()
 }
 
-const NO_DAY: &str = "the header has a day of the last change that does not exist";
+/// The index of the cash register. It has a form of its own, and `whole_book` compares every byte of it with the stock list.
+pub fn is_stock_index(folder: &Folder, file: &str) -> bool {
+    file == register::INDEX && register::is_stock_list(folder)
+}
 
-/// Bytes 1 to 3 of a DBF header: the year since 1900 or in its century, the month and the day.
 /// An old day that is wrong, or was never filled in, may stay. The one that a save writes is a day.
-fn day_is_kept_or_real(a: &[u8], b: &[u8]) -> bool {
-    let (Some(old), Some(&[year, month, day])) = (a.get(1..4), b.get(1..4)) else { return false };
-    let last = match month {
-        // 0 can be 2000 and 200 is 2100, which has no such day.
-        2 => 28 + u8::from(year % 4 == 0 && year != 200),
-        4 | 6 | 9 | 11 => 30,
-        1..=12 => 31,
-        _ => 0,
-    };
-    old == [year, month, day] || (1..=last).contains(&day)
+fn day_is_kept_or_real(old: &[u8], new: &[u8]) -> bool {
+    old[1..4] == new[1..4] || new[1..4] != [0; 3] && crate::when::head_day_exists([new[1], new[2], new[3]])
 }
 
 struct Check<'a> {
@@ -118,7 +98,7 @@ impl Check<'_> {
             self.refuse("the DBF structure or reserved bytes changed");
         }
         if !day_is_kept_or_real(a.header, b.header) {
-            self.refuse(NO_DAY);
+            self.refuse("the header has a day of the last change that does not exist");
         }
         // The contract's header rule covers only date and count together.
         if a.header[1..8] != b.header[1..8] && self.allows(SideKind::Header, None) {

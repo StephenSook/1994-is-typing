@@ -502,7 +502,7 @@ class Keys(Case):
         self.assertEqual((p.keys(), given.all), ([], {}))
 
     def test_nobody_is_asked_while_the_cursor_goes_between_two_lines(self):
-        p, given = self.ticking(lambda p: setattr(p, "row", 20 - p.row))
+        p, given = self.ticking(lambda p: setattr(p, "cursor_at", ([9, 11][p.seconds % 2], 5)))
         with self.assertRaisesRegex(one.Danger, "does not stand still"):
             self.copy(p, allowed=given).press("F3")
         self.assertEqual((p.keys(), given.all), ([], {}))

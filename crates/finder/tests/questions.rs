@@ -477,7 +477,7 @@ fn a_cursor_with_two_places_gives_no_name() {
     for ticks in [false, true] {
         for way in [vec![a, b], vec![b, a], vec![a, (3, 4), b], vec![b, (3, 4), a], vec![a, b, a, b, a], vec![a, b, b, b]] {
             let all = seen(&way, ticks);
-            let now = all.last().unwrap();
+            let now = all.last().expect("a screen");
             let around = Around { since: all.clone(), ..Around::default() };
             assert_eq!(named(now, &all.iter().collect::<Vec<_>>()), "", "{way:?}");
             assert!(!danger::calm(now, &table(), &around), "{way:?}");

@@ -15,7 +15,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if std::env::args().nth(1).as_deref() == Some("sample") {
         let s = sample::mixed();
         let allowed = [sample::allow(sample::DBF, contract::SideKind::Header)];
-        println!("{}", serde_json::json!({"files":s.files,"tables":s.tables,"storageTable":s.storage_table,"allowed":allowed}));
+        let list: serde_json::Value = serde_json::from_str(sample::FILES)?;
+        println!("{}", serde_json::json!({"files":s.files,"tables":s.tables,"storageTable":s.storage_table,"allowed":allowed,"list":list}));
         return Ok(());
     }
     for line in io::stdin().lock().lines() {

@@ -1,49 +1,59 @@
-//! The files that are no described table: indexes, counters, texts of memo fields, and tables that nobody described.
-//! Most of them nobody can read. What can be seen is whether they are there, how long they are, and whether they were erased.
-use crate::{Grew, Input, Reason, reason};
-use book::{cdx, ntx};
-use contract::{BookSource, JobKind, SideKind};
+//! The files whose content nobody reads as a whole. The list of files names the few bytes that the real saves changed in them.
+//! Every other byte stays as it is, or nobody can say that the job is right.
+use crate::{BookFile, Input, Reason, Role, View, list::Holds, list::Range, own, reason};
+use contract::JobKind;
 
-/// How much longer each of these files got.
-pub fn grew(before: &BookSource, after: &BookSource) -> Grew {
-    let others = before.files.iter().filter(|(name, _)| before.tables.iter().all(|t| t.file != **name));
-    let longer = others.filter_map(|(name, was)| Some((name, after.files.get(name)?.len().checked_sub(was.len())?)));
-    longer.filter(|(_, more)| *more > 0).filter_map(|(name, more)| Some((name.clone(), u32::try_from(more).ok()?))).collect()
+pub const UNSEEN: &str = "cannot say: a part of this file changed that no real save has changed";
+
+fn unread(f: &BookFile) -> bool {
+    matches!(f.role, Role::Counter | Role::Words | Role::Kept)
 }
 
-/// An old program adds to these files when it saves. So one that is gone, shorter or erased was damaged, and the next search
-/// would miss a customer.
-pub fn check(i: &Input, before: &BookSource, after: &BookSource) -> Result<(), Reason> {
-    let kind = i.job.kind();
-    let typed = matches!(kind, JobKind::Add | JobKind::Edit);
-    for (name, was) in &before.files {
-        let bad = |why| Err(reason("side", name, why));
-        let Some(now) = after.files.get(name) else {
-            // At the desk or from outside an index or a file of no use to us may be gone. The program makes it again.
-            let needed = i.map.side_changes.iter().any(|r| r.file == *name && r.kind != SideKind::Index);
-            if typed || kind == JobKind::Undo || needed {
-                return bad("a file is gone");
+/// The files that changed and that nobody has read as a whole.
+pub fn changed(list: &[BookFile], before: &View, after: &View) -> Vec<String> {
+    let blind = list.iter().filter(|f| unread(f) || f.role == Role::Index && f.why.is_some());
+    blind.filter(|f| before.data(&f.file) != after.data(&f.file)).map(|f| f.file.clone()).collect()
+}
+
+/// What a job may do to them. `real` is false for the learner, which tries a program out that nobody described: it may hear
+/// that a file changed for which the list has no ranges, and it has to name that file.
+pub fn check(i: &Input, list: &[BookFile], before: &View, after: &View, real: bool) -> Result<(), Reason> {
+    for f in list.iter().filter(|f| unread(f)) {
+        let (was, now) = (before.data(&f.file), after.data(&f.file));
+        let learned = !real && f.role != Role::Kept && f.ranges.is_empty() && now.len() >= was.len();
+        // The old file with the new bytes in the ranges has to be the new file.
+        let mut right = was.to_vec();
+        for r in &f.ranges {
+            let span = r.at..r.at.saturating_add(r.len);
+            let (Some(old), Some(new)) = (right.get_mut(span.clone()), now.get(span)) else {
+                return Err(reason("side", &f.file, UNSEEN));
+            };
+            if old != new && !may(i, r, old, new) {
+                return Err(reason("side", &f.file, "a part of this file holds something that this program does not write there"));
             }
-            continue;
-        };
-        if one_byte_only(now) && !one_byte_only(was) {
-            return bad("a file was erased");
+            old.copy_from_slice(new);
         }
-        let shorter = was.len().saturating_sub(now.len());
-        if shorter > 0 && (typed || kind == JobKind::Undo && !takes_back(i, before, name, now, shorter)) {
-            return bad("a file got shorter");
+        if right != now && !learned {
+            return Err(reason("side", &f.file, UNSEEN));
         }
     }
     Ok(())
 }
 
-/// An undo makes the book again without one record. Files that we can read were compared by what stands in them.
-/// Any other one may lose as much as the add brought.
-fn takes_back(i: &Input, before: &BookSource, name: &str, now: &[u8], shorter: usize) -> bool {
-    let grew = i.undoes.as_ref().and_then(|u| u.grew.get(name)).is_some_and(|more| shorter <= *more as usize);
-    let memo = i.map.side_changes.iter().any(|r| r.file == *name && r.kind == SideKind::Memo);
-    let table = before.tables.iter().any(|t| t.file == *name) || name.ends_with(".DBF");
-    grew || memo || table || ntx::read(now).is_some() || cdx::read(now, |_| false).is_some()
+/// Whether this job can have changed the old bytes into the new ones.
+fn may(i: &Input, r: &Range, old: &[u8], new: &[u8]) -> bool {
+    match (r.holds, i.job.kind()) {
+        (Holds::Any, _) => true,
+        // The undo takes back the one step of its add. In a visit the program can start more than once.
+        (Holds::Count, JobKind::Undo) => new[0].checked_add(1) == Some(old[0]),
+        (Holds::Count, JobKind::Desk) => new[0] > old[0],
+        (Holds::Count, _) => old[0].checked_add(1) == Some(new[0]),
+        (Holds::Day, kind) => own::printed_day(i.machine_days.as_ref(), new, kind),
+        (Holds::Words, _) => r
+            .words
+            .iter()
+            .any(|w| w.len() == new.len() && w.bytes().zip(new).all(|(w, b)| if w == b'9' { b.is_ascii_digit() } else { w == *b })),
+    }
 }
 
 pub fn one_byte_only(d: &[u8]) -> bool {

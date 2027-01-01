@@ -24,7 +24,7 @@ export type Told =
   | { t: 'record'; file: string; row: number; bytes: Bytes; columns: Column[]; size: number; noise: string[] }
   | { t: 'found'; found: Found }
   | { t: 'columns'; boxes: Learning[]; places: Bytes['columns']; understood: Understood }
-  | { t: 'try'; part: Try['part']; ok: boolean; why?: string; what?: string }
+  | { t: 'try'; part: Try['part']; ok: boolean; undated?: boolean; unread?: boolean; why?: string; what?: string }
   /** The program asked something that the rules may not answer. This value stays out until a person has said what to do. */
   | { t: 'question'; question: Question }
   | { t: 'end'; verdict: Verdict; form: Form; map: FormMap };
@@ -462,8 +462,9 @@ export class Learner {
       const said = await this.judge.ask('proof', { map, before: 'book', after: name, asked: values, run: made.run!, again: again?.got ? [again.run!, this.opened] : null, bad: wrong?.box ?? null });
       this.judge.forget(name);
       const got: Try = { part, values, map: sha, state: said.state, openedAgain: said.openedAgain, fate: said.bad?.fate ?? null };
-      const ok = part === 'bad' ? said.state === 'notSaved' && (got.fate === 'refused' || got.fate === 'unfinished') : said.state !== 'notSaved' && said.openedAgain;
-      this.tell({ t: 'try', part, ok, why: said.bad?.how ?? made.stop?.why ?? again?.stop?.why ?? said.why ?? undefined, what: wrong?.what });
+      const there = said.state !== 'notSaved' && said.openedAgain;
+      const ok = part === 'bad' ? said.state === 'notSaved' && (got.fate === 'refused' || got.fate === 'unfinished') : there;
+      this.tell({ t: 'try', part, ok, undated: there && said.state === 'savedDateNotProven', unread: there && !!said.notRead?.length, why: said.bad?.how ?? made.stop?.why ?? again?.stop?.why ?? said.why ?? undefined, what: wrong?.what });
       return got;
     };
     this.stage('test');

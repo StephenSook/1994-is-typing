@@ -47,6 +47,7 @@ def numbers(run):
         b = bad[0]["bad"]
         said = f"{FATES[b['fate']].format(left=', '.join(b['left']) or 'no value')} How: {b['how']}."
     return dict(published=r["published"], why=run["why"], saved=count("test"), unseen=count("unseen"), badRecord=said if bad else None, badFate=bad[0]["bad"]["fate"] if bad else None, longestGapMs=r.get("longestGapMs"),
+                dateNotProven=sorted({f for t in r["tries"] for f in t["undated"]}), notRead=sorted({f for t in r["tries"] for f in t["notRead"]}),
                 boxes=dict(found=len(r["boxes"]), withColumn=sum(bool(b["column"]) for b in r["boxes"]), leftAlone=len(r["leftAlone"])),
                 understood=u and dict(bytes=u["bytes"], of=u["of"], unknown=[[x["at"], x["len"]] for x in u["unknown"]]), copies=r["copies"], seconds=r["seconds"], asks=r["ask"] and kind_of(r["ask"]["about"]),
                 givenByPerson=dict(keysToTheForm=len(g["start"]) + len(g["menu"]), keysToShowARecord=len(g["show"]), answers=len(g["answers"]), keysAllowedOnOneScreen=g["allowed"]["yes"], keysRefusedOnOneScreen=g["allowed"]["no"], names=g["names"], layout=g.get("layout", False), texts=len(g.get("texts", []))),

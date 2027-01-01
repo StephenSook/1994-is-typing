@@ -1,0 +1,7 @@
+[
+  {"file": "SAMPLE.DBF", "role": "table", "columns": "ID N3, NAME C6, NOTE M10"},
+  {"file": "SAMPLE.DBT", "role": "memo", "of": "SAMPLE.DBF", "head": "64d6c19683061d281bcee4c3cb3fa451f3724613dcc114467cebfd53ee182e31"},
+  {"file": "SAMPLE.IDX", "role": "kept", "why": "eight bytes that belong to no program"},
+  {"file": "COUNT.DAT", "role": "counter", "size": 1, "why": "one invented number"},
+  {"file": "SAMPLE.DAT", "role": "table"}
+]

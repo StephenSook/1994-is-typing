@@ -1,0 +1,21 @@
+[
+  {"file": "CAM3.CFG", "role": "kept", "why": "settings of the program. Each one has a name that begins with CF_"},
+  {"file": "COMPR01.CDX", "role": "index", "of": "COMPROV.DBF", "tags": [{"name": "COMPR01", "rule": "NUME_COMPR", "head": "9fb4bd23da242649b79e34f4e43534db663c75804dca24641fa279d4c24692c0"}]},
+  {"file": "COMPR02.CDX", "role": "index", "of": "COMPROV.DBF", "tags": [{"name": "COMPR02", "rule": "STR(NUME_SOCIO,5)+STR(NUME_COMPR,6)", "head": "47d7917c08a0de3f09141a35cffd5a38a0324615081bfedf5d4f1081d8f9c51d"}]},
+  {"file": "COMPROV.DBF", "role": "table", "columns": "NUME_COMPR N6, NUME_SOCIO N5, DATA_SAIDA D8, DATA_PREVI D8, DATA_DEVOL D8, NUME_FITA1 C7, VALO_FITA1 N9.2, FORM_PAGAM N1, QTDE_DIAS N2, PAGOU_ L1"},
+  {"file": "CONTROLE.CDX", "role": "index", "of": "CONTROLE.DBF", "tags": [{"name": "CONTROLE", "rule": "NUME_SOCIO+CODI_FITA", "head": "8ec837102ec3d3b7f6d85b8ef2706f3779b2d99f3bfd5f7e903a51e04cb503be"}]},
+  {"file": "CONTROLE.DBF", "role": "table", "columns": "DATA_ALUG C3, NUME_SOCIO C3, CODI_FITA C4"},
+  {"file": "FITAS.DBF", "role": "table", "columns": "NUMER_FITA C4, TITUL_FITA C40, TITUL_ORIG C40, DIRET_FITA C35, ELENC_FITA C40, NACAO_FITA C3, ANO_LANC C4, CODIGO_G C2, CODIGO_P C2, SAIDA_FITA D8, NUMER_SAID N3, NUM_COPIAS N2, COPIA_FORA N2, SINOP_FITA M10, FORNE_FITA C40"},
+  {"file": "FITAS.FPT", "role": "memo", "of": "FITAS.DBF", "head": "64d6c19683061d281bcee4c3cb3fa451f3724613dcc114467cebfd53ee182e31"},
+  {"file": "FITAS01.CDX", "role": "index", "of": "FITAS.DBF", "tags": [{"name": "FITAS01", "rule": "EAC(TITUL_FITA)", "head": "9df59b276a406cd54ce6eb48d4a9f659d77bb272d6571f6a58be48df803029da"}], "why": "nobody has seen what EAC() makes of a digit and of some signs, and a title can have one"},
+  {"file": "FITAS02.CDX", "role": "index", "of": "FITAS.DBF", "tags": [{"name": "FITAS02", "rule": "CODIGO_G+NUMER_FITA", "head": "55c6e5dcdb676c7420b401a7b1a6b06b829109698aeb43b78d0be44bea198b58"}]},
+  {"file": "FITAS03.CDX", "role": "index", "of": "FITAS.DBF", "tags": [{"name": "FITAS03", "rule": "DESCEND(STR(ROUND(NUMER_SAID/(NUM_COPIAS+0.0000001),2),2))+CODIGO_G+NUMER_FITA", "head": "ca2be39868800f436d22df0a62d550ba999cfd29fb42ba63a7c2dd70f668b8b0"}], "why": "its keys come from a division and are turned round with DESCEND(), which we cannot read"},
+  {"file": "GENERO_F.CDX", "role": "index", "of": "GENERO_F.DBF", "tags": [{"name": "GENERO_F", "rule": "CODIGO_G", "head": "ea896833c20ac93db57f7d2ec3a71ecadbaf03ac44af68b230caccd0d17d70cb"}]},
+  {"file": "GENERO_F.DBF", "role": "table", "columns": "CODIGO_G C2, TITULO_G C15"},
+  {"file": "MOVIMENT.DBF", "role": "table", "columns": "TIPO_MOVIM C1, NUME_DOCUM N6, NUME_SOCIO N5, VALOR_PAGO N10.2, DATA_PAGAM D8"},
+  {"file": "PRECOS.CDX", "role": "index", "of": "PRECOS.DBF", "tags": [{"name": "PRECOS", "rule": "CODIGO_P", "head": "dc69651759d81d11ed98274da45ecf47d24d6fb7192872ad12f4705ba07ba7a5"}]},
+  {"file": "PRECOS.DBF", "role": "table", "columns": "TITULO_P C15, CODIGO_P C2, PRECO_24H N8.2, PRECO_48H N8.2, PRECO_SAB N8.2, PRECO_ESP N8.2, PRECO_MUL N8.2"},
+  {"file": "SOCIOS.DBF", "role": "table", "countsUp": true, "columns": "NUME_SOCIO N5, NOME_SOCIO C33, ENDE_SOCIO C33, BAIR_SOCIO C21, CIDA_SOCIO C21, ESTA_SOCIO C2, CEP__SOCIO C6, FONE_SOCIO C8, IDEN_SOCIO C14, CPF__SOCIO C14, DEP1_SOCIO C30, DEP2_SOCIO C30, DEP3_SOCIO C30, DEP4_SOCIO C30, ANIV_SOCIO D8, NUME_FITAS N3, ULTIM_ALUG D8, FICHA_CRED N3"},
+  {"file": "SOCIOS01.CDX", "role": "index", "of": "SOCIOS.DBF", "tags": [{"name": "SOCIOS01", "rule": "EAC(NOME_SOCIO)", "head": "fc7f78718fb688c684150b2cbbbb2b05fe214ba97cac9a01f1bc17c7118e5e70"}]},
+  {"file": "SOCIOS02.CDX", "role": "index", "of": "SOCIOS.DBF", "tags": [{"name": "SOCIOS02", "rule": "NUME_SOCIO", "head": "a3164e7f624d44a6347f51959bb72c33b32a33a13d09b6798f37144fa6826de4"}]}
+]

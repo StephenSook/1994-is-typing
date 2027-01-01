@@ -8,6 +8,7 @@ guards:
 	python3 scripts/guards.py --selftest
 	python3 scripts/guards.py
 	python3 spikes/js-dos/build.py check
+	python3 -B spikes/js-dos/test_build.py
 	python3 -B learn/test_fetch.py
 	python3 -B learn/test_private.py
 	python3 -B learn/test_share.py

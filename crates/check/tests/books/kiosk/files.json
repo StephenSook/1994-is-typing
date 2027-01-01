@@ -1,0 +1,11 @@
+[
+  {"file": "ARTIKEL.DAT", "role": "kept", "why": "nobody described this file"},
+  {"file": "ARTIKEL.IDX", "role": "kept", "why": "nobody described this file"},
+  {"file": "KUNDEN.DAT", "role": "table"},
+  {"file": "KUNDEN.IDX", "role": "index", "of": "KUNDEN.DAT"},
+  {"file": "LIEFER.DAT", "role": "kept", "why": "nobody described this file"},
+  {"file": "LIEFER.IDX", "role": "kept", "why": "nobody described this file"},
+  {"file": "ORDINDEX.ACT", "role": "kept", "why": "nobody described this file"},
+  {"file": "OSINDEX.ACT", "role": "kept", "why": "nobody described this file"},
+  {"file": "PRINTER.DAT", "role": "kept", "why": "nobody described this file"}
+]

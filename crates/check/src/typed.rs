@@ -10,6 +10,7 @@ fn edit(i: &Input, before: &Folder, after: &Folder, new: &Row, asked: &Vals) -> 
     let Job::Edit { edits_row, .. } = &i.job else { return Ok(()) };
     let map = &i.map;
     let t = rows::table(before, &map.file)?;
+    keys::alone(t, &edits_row.key)?;
     let old = row(t, &edits_row.key)?;
     // The same words in other bytes are a change of the key too.
     if old.number != new.number || new.key != edits_row.key || old.bytes.get(&map.key_column) != new.bytes.get(&map.key_column) {

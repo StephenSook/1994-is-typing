@@ -13,15 +13,15 @@ pub(crate) fn known_version(version: u8) -> bool {
 
 impl Book for Dbf {
     fn read(source: &BookSource) -> Result<Folder, FileError> {
-        read_tables(source, read)
+        Ok(Folder { tables: read_tables(source, &source.tables, read)?, files: source.files.clone() })
     }
 }
 
-fn bad(file: &str, at: usize, why: &str) -> FileError {
+pub(crate) fn bad(file: &str, at: usize, why: &str) -> FileError {
     error(file, FileProblem::BadHeader, Some(at), why)
 }
 
-fn short(file: &str, at: usize) -> FileError {
+pub(crate) fn short(file: &str, at: usize) -> FileError {
     error(file, FileProblem::CutShort, Some(at), "the file ends early")
 }
 
@@ -75,6 +75,10 @@ pub(crate) fn read(source: &BookSource, spec: &BookTable, data: &[u8], letters: 
     let width = u16::from_le_bytes([data[10], data[11]]) as usize;
     let header = data.get(..start).ok_or_else(|| short(file, data.len()))?;
     let columns = columns(file, header, letters)?;
+    // Byte 14 is a change that never ended, and byte 15 says that the rows are in secret writing.
+    if header[14..16] != [0, 0] {
+        return Err(bad(file, 14, "the table is locked, or a change of it never ended"));
+    }
     if 1 + columns.iter().map(|c| c.len as usize).sum::<usize>() != width {
         return Err(bad(file, 10, "the row size does not match the fields"));
     }
@@ -127,10 +131,21 @@ pub(crate) fn read(source: &BookSource, spec: &BookTable, data: &[u8], letters: 
     Ok(Table { file: file.clone(), columns, rows })
 }
 
-/// The memo file, the place of the text in it, and the text as raw bytes.
-type Memo<'a> = (String, usize, &'a [u8]);
+/// The memo file of a table, and whether its blocks are of the FoxPro kind.
+pub(crate) fn memo_of<'a>(source: &'a BookSource, file: &str) -> Result<(&'a String, &'a Vec<u8>, bool), FileError> {
+    let (stem, _) = crate::split_extension(file);
+    let foxpro = source.files.get(file).and_then(|d| d.first()) == Some(&0xf5);
+    let name = format!("{stem}.{}", if foxpro { "FPT" } else { "DBT" });
+    let found = source.files.iter().find(|(path, _)| path.eq_ignore_ascii_case(&name));
+    let (name, data) = found.ok_or_else(|| error(&name, FileProblem::Missing, None, "the memo file is missing"))?;
+    // Some Clipper programs write the dBase kind of memo under the FoxPro name. Its block size reads as zero.
+    Ok((name, data, foxpro && data.get(6..8) != Some(&[0, 0])))
+}
 
-fn memo<'a>(source: &'a BookSource, file: &str, at: usize, raw: &[u8]) -> Result<Memo<'a>, FileError> {
+/// The memo file, the place of the text in it, and the text as raw bytes.
+pub(crate) type Memo<'a> = (String, usize, &'a [u8]);
+
+pub(crate) fn memo<'a>(source: &'a BookSource, file: &str, at: usize, raw: &[u8]) -> Result<Memo<'a>, FileError> {
     if raw == [0; 10] {
         return Ok((String::new(), 0, &[]));
     }
@@ -146,16 +161,8 @@ fn memo<'a>(source: &'a BookSource, file: &str, at: usize, raw: &[u8]) -> Result
     if block == 0 {
         return Ok((String::new(), 0, &[]));
     }
-    let (stem, _) = crate::split_extension(file);
-    let foxpro = source.files.get(file).and_then(|d| d.first()) == Some(&0xf5);
-    let name = format!("{stem}.{}", if foxpro { "FPT" } else { "DBT" });
-    let (name, data) = source
-        .files
-        .iter()
-        .find(|(path, _)| path.eq_ignore_ascii_case(&name))
-        .ok_or_else(|| error(&name, FileProblem::Missing, None, "the memo file is missing"))?;
-    // Some Clipper programs write the dBase kind of memo under the FoxPro name. Its block size reads as zero.
-    if foxpro && data.get(6..8) != Some(&[0, 0]) {
+    let (name, data, foxpro) = memo_of(source, file)?;
+    if foxpro {
         return fox_memo(name.clone(), data, block, || bad(file, at, "the memo block is inside the header of the memo file"));
     }
     let start = block.checked_mul(512).ok_or_else(|| bad(file, at, "the memo block is out of range"))?;

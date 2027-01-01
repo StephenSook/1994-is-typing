@@ -35,10 +35,15 @@ fn in_dbf(table: &BookTable, data: &[u8]) -> Option<Places> {
     let two = |at: usize| Some(usize::from(u16::from_le_bytes(data.get(at..at + 2)?.try_into().ok()?)));
     let (start, width) = (two(8)?, two(10)?);
     let mut at = 1;
-    for field in data.get(32..start)?.as_chunks::<32>().0.iter().take_while(|f| f[0] != 13) {
+    let fields = || data.get(32..start).unwrap_or_default().as_chunks::<32>().0.iter().take_while(|f| f[0] != 13);
+    for field in fields() {
         // Clipper keeps the high byte of a long text field where the decimal places of a number stand.
         let len = usize::from(field[16]) + if field[11] == b'C' { usize::from(field[17]) * 256 } else { 0 };
         if field[..11].split(|b| *b == 0).next() == Some(table.key_column.as_bytes()) {
+            // Two people can have one name. The checker looks at such a pair itself.
+            if field[11] == b'C' && fields().all(|f| f[11] != b'M') {
+                return None;
+            }
             return Some((start, width, at, len));
         }
         at += len;

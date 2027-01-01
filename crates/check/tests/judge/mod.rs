@@ -101,6 +101,39 @@ pub fn holds_what_was_asked(real: &Input, i: &Input, old: &BookSource, new: &Boo
         if before != after && (!rule || after.len() < before.len()) {
             return Err(format!("{name} changed"));
         }
+        // The cash register: the places that change in 653 runs of it, and what stands there.
+        let places: &[(std::ops::Range<usize>, &str)] = match name.as_str() {
+            "KEYSHOP.POS" => &[(0..1, "one more"), (627..628, "one more")],
+            "POLE.DAT" => &[(0..40, "the sign"), (58..59, "")],
+            "WLSDFKJN.DRY" => &[(82..86, "digits"), (116..118, "digits"), (119..121, "digits")],
+            _ => &[],
+        };
+        if stock && name != "KEYSHOP.IDX" && before != after {
+            let (mut a, mut b) = (before.clone(), after.clone());
+            for (place, what) in places {
+                let (Some(x), Some(y)) = (a.get_mut(place.clone()), b.get_mut(place.clone())) else {
+                    return Err(format!("{name} is cut"));
+                };
+                let fine = match *what {
+                    "one more" => x == y || y[0] == x[0].wrapping_add(1) && y[0] > 0,
+                    "digits" => y.iter().all(u8::is_ascii_digit),
+                    "the sign" => {
+                        x == y
+                            || y.starts_with(b"WELCOME TO                   SAMPLE SHOP")
+                            || y.starts_with(b"REGISTER IS CLOSED    PLEASE USE ANOTHER")
+                    }
+                    _ => true,
+                };
+                if !fine {
+                    return Err(format!("{name}: {what}"));
+                }
+                x.fill(0);
+                y.fill(0);
+            }
+            if a != b {
+                return Err(format!("{name}: a byte that the program does not touch"));
+            }
+        }
         if before != after && name.ends_with(".DBF") {
             // The old lines of another table, the fields before them and the mark after them. Only whole lines are new.
             let (start, width, rows) = (number(&before[8..10]), number(&before[10..12]), number(&before[4..8]));
@@ -224,9 +257,20 @@ pub fn holds_what_was_asked(real: &Input, i: &Input, old: &BookSource, new: &Boo
         .collect();
     for rule in map.side_changes.iter().filter(|s| s.kind == SideKind::Index) {
         let (before, after) = (&old.files[&rule.file], &new.files[&rule.file]);
-        // One is the program's list of diskettes, and the other has its own rule below.
-        let another = ["DISKNR.NTX", "KEYSHOP.IDX"].contains(&rule.file.as_str());
-        if !index::good(&rule.file, before, after, &all) || !edit && !another && before == after {
+        let good = match rule.file.as_str() {
+            // It has its own rule below.
+            "KEYSHOP.IDX" => true,
+            // The program's list of diskettes: the number is the first column.
+            "DISKNR.NTX" => {
+                let d = &new.files["DISKNRS.DBF"];
+                let (start, width) = (number(&d[8..10]), number(&d[10..12]));
+                let list: Vec<_> = (0..number(&d[4..8])).map(|n| move |_: &str| d[start + n * width + 1..][..5].to_vec()).collect();
+                let marked = (0..list.len()).all(|n| matches!(d[start + n * width], b' ' | b'*'));
+                marked && index::good(&rule.file, before, after, &list)
+            }
+            _ => index::good(&rule.file, before, after, &all) && (edit || before != after),
+        };
+        if !good {
             return Err(format!("the index {}", rule.file));
         }
     }

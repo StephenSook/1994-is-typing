@@ -39,13 +39,18 @@ pub fn index_again(book: &mut BookSource) {
 
 /// The same for a program that does not sort by the bytes. `place` makes the bytes that it goes by.
 pub fn index_sorted(book: &mut BookSource, place: impl Fn(&[u8]) -> Vec<u8>) {
+    index_picked(book, place, |keys| keys.dedup_by(|a, b| a.0 == b.0));
+}
+
+/// `pick` says which keys go into an index that keeps equal ones apart. Each has the number of its record beside it.
+pub fn index_picked(book: &mut BookSource, place: impl Fn(&[u8]) -> Vec<u8>, pick: impl Fn(&mut Vec<(Vec<u8>, u64)>)) {
     for (table, index, apart, parts) in RULES {
         let Some(d) = book.files.get(table) else { continue };
         let (rows, start, width) = (number(&d[4..8]), number(&d[8..10]), number(&d[10..12]));
         let mut keys: Vec<(Vec<u8>, u64)> = (0..rows).map(|n| (key(&d[start + n * width..], parts), n as u64 + 1)).collect();
         keys.sort_by_cached_key(|(key, record)| (place(key), *record));
         if apart {
-            keys.dedup_by(|a, b| a.0 == b.0);
+            pick(&mut keys);
         }
         let fill = if parts[0].2 { 0 } else { b' ' };
         let page = &mut book.files.get_mut(index).expect("index")[PAGE..PAGE + 512];

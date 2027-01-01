@@ -11,7 +11,7 @@ pub struct Fixed;
 
 impl Book for Fixed {
     fn read(source: &BookSource) -> Result<Folder, FileError> {
-        read_tables(source, read)
+        Ok(Folder { tables: read_tables(source, &source.tables, read)?, files: source.files.clone() })
     }
 }
 

@@ -122,7 +122,7 @@ fn a_new_row_brings_the_day_of_the_computer_into_the_head() {
         assert_eq!(whole_book("desk", &input, &parent, &after, &[&keys[0]]), Ok(()), "{id} at the desk");
     }
     // A table that the map does not describe gets a line, and its head keeps an old day.
-    let (input, mut parent, mut after) = replay("marjan-1");
+    let (input, mut parent, mut after) = replay("marjan-1-plain");
     for book in [&mut parent, &mut after] {
         book.files.get_mut("DISKNRS.DBF").expect("list")[1..4].copy_from_slice(&[26, 3, 4]);
     }
@@ -188,12 +188,12 @@ fn a_counter_of_a_new_row_starts_at_zero() {
     }
 }
 
-/// Camera 3 counts the films that a member has at home. An edit may move that by one, and by no more.
+/// Camera 3 counts the films that a member has at home. No real save shows an edit that moves this, so none may.
 #[test]
-fn a_counter_of_an_old_row_goes_one_step() {
+fn a_counter_of_an_old_row_stays() {
     let (input, parent, after) = edit_of("camera3", "address", "RUA DO EXEMPLO, 7", "RUA DO EXEMPLO, 9");
     let at = after.files["SOCIOS.DBF"].len() - 1 - 300 + 286;
-    for (films, good) in [(b"  0", true), (b"  1", true), (b"  2", false), (b" 16", false), (b" -1", false)] {
+    for (films, good) in [(b"  0", true), (b"  1", false), (b"  2", false), (b" 16", false), (b" -1", false)] {
         let mut book = after.clone();
         let cell = &mut book.files.get_mut("SOCIOS.DBF").expect("members")[at..at + 3];
         assert_eq!(cell, b"  0");
@@ -214,17 +214,29 @@ fn the_learner_can_ask_everything_but_the_days() {
     assert_eq!(check::check_but_the_days(&input, &parent, &bad).expect_err("another row")[0].code, "rows");
 }
 
-const WHOLE: [&str; 16] = [
-    "sccv", "alankar", "camera3", "fluxo-1", "fluxo-2", "fluxo-3", "fluxo-4", "fluxo-5", "marjan-1", "marjan-2", "marjan-3", "marjan-4",
-    "marjan-5", "kiosk-1", "kiosk-2", "dhpos",
+const WHOLE: [&str; 14] = [
+    "sccv",
+    "alankar",
+    "camera3",
+    "fluxo-1",
+    "fluxo-2",
+    "fluxo-3",
+    "fluxo-4",
+    "fluxo-5",
+    "marjan-1-plain",
+    "marjan-2-plain",
+    "marjan-3-plain",
+    "marjan-4-plain",
+    "marjan-5-plain",
+    "dhpos",
 ];
 
-/// The real saves were written on December 31, 2026. The register and the kiosk keep no day in a head.
+/// The real saves were written on December 31, 2026. The register keeps no day in a head.
 #[test]
 fn a_real_save_over_midnight_passes_and_a_stale_one_does_not() {
     for id in WHOLE {
         let (input, parent, after) = replay(id);
-        let keeps_days = !id.starts_with("kiosk") && id != "dhpos";
+        let keeps_days = id != "dhpos";
         for (start, end, good) in [
             ("20261230", "20261231", true),
             ("20261231", "20270101", true),
@@ -308,8 +320,15 @@ fn a_refusal_about_the_day_says_which_kind_it_is() {
     let old = dated(&after, b"20261231", [26, 12, 30]);
     assert_eq!(&parent.files[TABLE][1..4], &[26, 12, 30]);
     assert_eq!(why(&input, &parent, &old), (TABLE.into(), check::HEAD_KEPT.into()));
-    assert_eq!(check::undated(&parent, &old), [TABLE]);
-    assert!(check::undated(&parent, &after).is_empty());
+    // Who does not know the day cannot say that any of them is right, also not the one that looks good.
+    let undated = |after: &BookSource| {
+        let mut i = input.clone();
+        i.draft.sha = book_sha(&after.files);
+        check::check_but_the_days(&i, &parent, after).expect("all but the days").days
+    };
+    for book in [&old, &after, &dated(&after, b"19940101", [26, 12, 31])] {
+        assert_eq!(undated(book), [TABLE]);
+    }
     let wrong = dated(&after, b"20261231", [26, 12, 29]);
     assert_eq!(why(&input, &parent, &wrong), (TABLE.into(), "the day in the head of the file is not the day of the computer".into()));
     // Without the day nobody can say that the program left it alone.

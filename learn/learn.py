@@ -788,7 +788,8 @@ class Learner:
         tries = []
         for g in get("tries", []):
             differ = g["said"].get("differences", [])
-            tries.append(dict({k: g[k] for k in ("part", "state", "openedAgain", "bad")}, why=None if g["state"] != "notSaved" and g["openedAgain"] else g["why"], differences=differ, shownAt=g["said"].get("shownAt"), undated=g["said"].get("undated", []), changes=[[f, g["made"]["keys"] - k] for f, k in g["made"]["changes"]]))
+            there = g["state"] != "notSaved" and g["openedAgain"]
+            tries.append(dict({k: g[k] for k in ("part", "state", "openedAgain", "bad")}, why=None if there else g["why"], differences=differ, shownAt=g["said"].get("shownAt"), undated=g["said"].get("undated", []) if there else [], notRead=g["said"].get("notRead", []) if there else [], changes=[[f, g["made"]["keys"] - k] for f, k in g["made"]["changes"]]))
         return dict(private=PRIVATE, program=a.id, form=a.form, published=bool(verdict and verdict["published"]), why=str(fail) if fail else "; ".join(verdict["why"]) or None, ask=one, verdict=verdict,
                     given=dict(run=a.run, letters=a.letters, conf=a.conf, start=a.start, menu=a.menu, show=a.show, texts=sorted(self.texts),
                        answers=self.s.told, allowed=self.s.allowed.count(), names=bool(a.fixes), layout=bool(a.layout)),
@@ -841,6 +842,12 @@ def page(r, form):
     if r["tries"]:
         good = lambda p: f"{sum(t['state'] != "notSaved" and t['openedAgain'] for t in r['tries'] if t['part'] == p)} of {sum(t['part'] == p for t in r['tries'])}"
         lines += [f"Test records saved: {good('test')}. New records that the learner never saw: {good('unseen')}.", ""]
+        old = sorted({f for t in r["tries"] for f in t.get("undated", [])})
+        if old:
+            lines += [f"Saved, but the date is not proven: the program writes it by itself into {', '.join(old)}, and nobody tells us the day of its clock.", ""]
+        closed = sorted({f for t in r["tries"] for f in t.get("notRead", [])})
+        if closed:
+            lines += [f"The save also changed {', '.join(closed)}. Nobody has read these files as a whole, so nothing is proven about them.", ""]
         if r["badRecord"]:
             bad = next(t for t in r["tries"] if t["part"] == "bad")["bad"]
             lines += [f"A bad record ({r['badRecord']['what']}, in {r['badRecord']['box']}): {FATES[bad['fate']].format(left=', '.join(bad['left']) or 'no value')} How: {bad['how']}.", ""]

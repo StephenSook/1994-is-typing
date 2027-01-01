@@ -5,7 +5,7 @@ use check::{Input, book_sha, check};
 use contract::BookSource;
 use saves::{
     edit_of, edited,
-    foxpro::{index_again, index_sorted},
+    foxpro::{index_again, index_picked, index_sorted},
     replay, whole_book,
 };
 
@@ -61,7 +61,7 @@ fn every_index_that_we_can_read_must_know_the_new_record() {
     for (id, names) in [
         ("sccv", &["CVICLI1.NTX"][..]),
         ("fluxo-1", &["BANNRO.NTX", "BANCONT.NTX"]),
-        ("marjan-1", &["PROGNAME.NTX", "PROGDISK.NTX", "PROGCAT.NTX"]),
+        ("marjan-1-plain", &["PROGNAME.NTX", "PROGDISK.NTX", "PROGCAT.NTX"]),
     ] {
         let (input, parent, after) = replay(id);
         assert_eq!(answer(&input, &parent, &after), Ok(()), "{id}");
@@ -75,10 +75,10 @@ fn every_index_that_we_can_read_must_know_the_new_record() {
     }
 }
 
-/// An index that did not change at all does not know the new record. Of the one of the kiosk that is all we can see.
+/// An index that did not change at all does not know the new record.
 #[test]
-fn an_index_with_the_name_of_the_table_must_at_least_change() {
-    for (id, names) in [("alankar", &["ADDRESS.CDX"][..]), ("camera3", &["SOCIOS01.CDX", "SOCIOS02.CDX"]), ("kiosk-1", &["KUNDEN.IDX"])] {
+fn a_foxpro_index_from_before_is_refused() {
+    for (id, names) in [("alankar", &["ADDRESS.CDX"][..]), ("camera3", &["SOCIOS01.CDX", "SOCIOS02.CDX"])] {
         let (input, parent, after) = replay(id);
         for name in names {
             let mut old = after.clone();
@@ -140,9 +140,9 @@ fn an_edit_of_a_name_moves_it_in_the_index() {
     assert_eq!(answer(&input, &parent, &after), Ok(()));
 }
 
-/// Nothing is claimed about an index that is made in a way we do not know.
+/// The checker knows how the program makes its index. One that says something else about itself is not from this program.
 #[test]
-fn an_index_that_we_do_not_understand_does_not_stop_a_save() {
+fn an_index_made_in_another_way_is_refused() {
     let (input, parent, after) = replay("sccv");
     let harm: [Harm; 3] = [
         ("equal keys are left out", &|d| d[278] = 1),
@@ -153,14 +153,67 @@ fn an_index_that_we_do_not_understand_does_not_stop_a_save() {
         let (mut before, mut now) = (parent.clone(), after.clone());
         harm(file(&mut before, INDEX));
         harm(file(&mut now, INDEX));
-        assert_eq!(answer(&input, &before, &now), Ok(()), "{what}");
+        assert_eq!(answer(&input, &before, &now), Err("side"), "{what}");
+        assert_eq!(whole_book("desk", &input, &before, &now, &["23"]), Err("side"), "{what}");
     }
+}
+
+/// The list of a program that we learned says that nobody can read the keys of one index. Then every row still has to stand in it,
+/// once. For the table of the form that is not enough, because nobody could say that the program finds the new record.
+#[test]
+fn an_index_whose_keys_nobody_reads_still_has_every_row() {
+    let (mut input, mut parent, mut after) = replay("marjan-1-plain");
+    let code = |book: &mut BookSource, name: &str| {
+        let index = file(book, name);
+        let rule = index[22..60].split(|b| *b == 0).next().expect("rule").to_vec();
+        let coded = [&b"CODE("[..], &rule, b")\0"].concat();
+        index[22..22 + coded.len()].copy_from_slice(&coded);
+    };
+    for book in [&mut parent, &mut after] {
+        code(book, "DISKNR.NTX");
+    }
+    saves::as_another(&mut input, &[&parent, &after]);
+    // The list of the programs has the same column and as many rows. A person has to say whose index it is.
+    input.files.iter_mut().filter(|f| f.file == "DISKNR.NTX").for_each(|f| f.of = Some("DISKNRS.DBF".into()));
+    let of = |name: &str| input.files.iter().find(|f| f.file == name).expect("listed").clone();
+    assert!(of("DISKNR.NTX").why.is_some() && of("PROGNAME.NTX").why.is_none());
+    assert_eq!(answer(&input, &parent, &after), Ok(()));
+    let rows = usize::from(after.files["DISKNRS.DBF"][4]);
+    let harm: [Harm; 5] = [
+        ("one entry less", &|d| d[1024] -= 1),
+        ("a record that is not there", &|d| {
+            let at = entry(d, 0);
+            d[at + 4] = rows as u8 + 1;
+        }),
+        ("one record twice and another one not at all", &|d| {
+            let (one, two) = (entry(d, 0), entry(d, 1));
+            d[one + 4] = d[two + 4];
+        }),
+        ("one entry more", &|d| {
+            let at = entry(d, rows);
+            d[at..at + 8].copy_from_slice(&[0, 0, 0, 0, 1, 0, 0, 0]);
+            d[1024] += 1;
+        }),
+        ("another rule", &|d| d[22] = b'N'),
+    ];
+    for (what, harm) in harm {
+        let mut other = after.clone();
+        harm(file(&mut other, "DISKNR.NTX"));
+        assert_eq!(answer(&input, &parent, &other), Err("side"), "{what}");
+    }
+    // The same in an index of the form, with the same word from the list.
+    for book in [&mut parent, &mut after] {
+        code(book, "PROGNAME.NTX");
+    }
+    saves::as_another(&mut input, &[&parent, &after]);
+    input.files.iter_mut().filter(|f| f.file == "PROGNAME.NTX").for_each(|f| f.why = Some("nobody can read it".into()));
+    assert_eq!(answer(&input, &parent, &after), Err("index"));
 }
 
 /// Marjan keeps a list of diskettes of its own. A program on a diskette that is there already does not touch it.
 #[test]
 fn an_index_of_another_table_may_stay_as_it_was() {
-    let (input, parent, mut after) = replay("marjan-1");
+    let (input, parent, mut after) = replay("marjan-1-plain");
     for name in ["DISKNR.NTX", "DISKNRS.DBF"] {
         *file(&mut after, name) = parent.files[name].clone();
     }
@@ -195,7 +248,7 @@ fn a_number_below_zero_does_not_stand_for_any_key() {
         let new = entry(&after.files[INDEX], 22);
         file(&mut after, INDEX)[new + 8..new + 13].copy_from_slice(key);
         for kind in JOBS {
-            assert_eq!(whole_book(kind, &input, &parent, &after, &["-1"]), Err("side"), "{kind} {key:?}");
+            assert_eq!(whole_book(kind, &input, &parent, &after, &["-1"]), Err("index"), "{kind} {key:?}");
         }
     }
     // A minus comes before the digits, so this one stands in the right order as well. It is still only a guess.
@@ -204,25 +257,33 @@ fn a_number_below_zero_does_not_stand_for_any_key() {
     index[new + 8..new + 13].copy_from_slice(b"000-1");
     index[1026..1026 + 46].rotate_right(2);
     for kind in JOBS {
-        assert_eq!(whole_book(kind, &input, &parent, &after, &["-1"]), Err("side"), "{kind} first");
+        assert_eq!(whole_book(kind, &input, &parent, &after, &["-1"]), Err("index"), "{kind} first");
     }
 }
 
-/// The new name ends in `Financi\u{eb}n \u{e9}\u{e9}n`. A program may leave such a letter or make a capital of it, in the same way each time.
+/// The new name ends in `Financi\u{eb}n \u{e9}\u{e9}n`. Nobody has shown us what such a letter becomes in a key, so there is no yes, also
+/// not for the real save. With plain letters there the right key passes and no other one does.
 #[test]
 fn an_accented_letter_does_not_stand_for_any_byte() {
-    let mark = |at: usize, byte: u8| move |d: &mut Vec<u8>| d[at] = byte;
-    let (after, letter) = (replay("marjan-1").2, 0x89);
+    let (input, parent, after) = replay("marjan-1");
     for (name, at) in [("PROGNAME.NTX", 1649), ("PROGDISK.NTX", 3280), ("PROGCAT.NTX", 1576)] {
-        assert_eq!(after.files[name][at], letter, "{name}");
+        assert_eq!(after.files[name][at], 0x89, "{name}");
+        let plain = replay("marjan-1-plain").2;
+        assert_eq!(plain.files[name][at], b'Z', "{name}");
+        for byte in [0x89, b'E', b'!', b'X', 0x82, 0] {
+            let mut other = after.clone();
+            file(&mut other, name)[at] = byte;
+            assert_eq!(answer(&input, &parent, &other), Err("index"), "{name} {byte}");
+        }
+        let mark = |byte: u8| move |d: &mut Vec<u8>| d[at] = byte;
         refused(
-            "marjan-1",
-            &["Sample Financi\u{eb}n \u{e9}\u{e9}n"],
+            "marjan-1-plain",
+            &["Sample FinanciZn ZZn"],
             &[
-                (name, "a mark", &mark(at, b'!')),
-                (name, "another letter", &mark(at, b'X')),
-                (name, "another accent", &mark(at, 0x82)),
-                (name, "nothing", &mark(at, 0)),
+                (name, "a mark", &mark(b'!')),
+                (name, "another letter", &mark(b'X')),
+                (name, "an accent", &mark(0x82)),
+                (name, "nothing", &mark(0)),
             ],
         );
     }
@@ -232,8 +293,8 @@ fn an_accented_letter_does_not_stand_for_any_byte() {
 #[test]
 fn names_that_stay_keep_their_order() {
     refused(
-        "marjan-1",
-        &["Sample Financi\u{eb}n \u{e9}\u{e9}n"],
+        "marjan-1-plain",
+        &["Sample FinanciZn ZZn"],
         &[("PROGNAME.NTX", "two places", &|d| {
             d.swap(1034, 1036);
             d.swap(1035, 1037);
@@ -302,31 +363,38 @@ fn a_foxpro_index_leads_to_every_record() {
     }
 }
 
-/// `EAC()` is a function of the program. Its keys so far show that it leaves capitals alone, and nothing about an accent.
+/// `EAC()` is a function of the program. Its real keys show what it makes of each letter of Portuguese, and nothing about a digit,
+/// a sign or the sharp s. An X and a Y stay as they are.
 #[test]
-fn an_accent_in_a_foxpro_key_stays_or_goes_but_always_in_one_way() {
+fn a_letter_that_no_real_key_has_shown_cannot_be_judged() {
     let (input, parent, mut after) = replay("camera3");
     let row = parent.files["SOCIOS.DBF"].len() - 1 + 6;
-    let name = [&b"SAMPLE, JOS\x90 ANDR\x90"[..], &[b' '; 33]].concat();
-    file(&mut after, "SOCIOS.DBF")[row..row + 33].copy_from_slice(&name[..33]);
-    let with = |one: u8, two: u8| {
-        let mut book = after.clone();
-        let cell = &mut file(&mut book, "SOCIOS.DBF")[row..row + 33];
-        (cell[11], cell[17]) = (one, two);
-        index_again(&mut book);
-        file(&mut book, "SOCIOS.DBF").clone_from(&after.files["SOCIOS.DBF"]);
-        whole_book("desk", &input, &parent, &book, &[MEMBER])
-    };
-    assert_eq!(with(0x90, 0x90), Ok(()));
-    assert_eq!(with(b'E', b'E'), Ok(()));
-    for (one, two) in [(b'E', 0x90), (0x90, b'E'), (b'!', b'!'), (b'F', b'F'), (b' ', b' ')] {
-        assert_eq!(with(one, two), Err("side"), "{one} {two}");
+    for (name, key, said) in [
+        (&b"SAMPLE, JOS\x90 ANDR\x90"[..], &b"SAMPLE, JOS\x90 ANDR\x90"[..], Err("side")),
+        (b"SAMPLE, JOS\x90 ANDR\x90", b"SAMPLE, JOSE ANDRE", Ok(())),
+        (b"SAMPLE, JOS\x90 ANDR\x90", b"SAMPLE, JOS! ANDR!", Err("side")),
+        (b"SAMPLE, JOAO 2", b"SAMPLE, JOAO 2", Err("index")),
+        (b"SAMPLE, JOAO (A)", b"SAMPLE, JOAO (A)", Err("index")),
+        (b"SAMPLE, STRA\xe1E", b"SAMPLE, STRA\xe1E", Err("index")),
+        (b"SAMPLE, MAX YARA", b"SAMPLE, MAX YARA", Ok(())),
+    ] {
+        let mut put = |name: &[u8], again: bool| {
+            let cell = &mut file(&mut after, "SOCIOS.DBF")[row..row + 33];
+            cell.fill(b' ');
+            cell[..name.len()].copy_from_slice(name);
+            if again {
+                index_again(&mut after);
+            }
+        };
+        put(key, true);
+        put(name, false);
+        assert_eq!(whole_book("desk", &input, &parent, &after, &[MEMBER]), said, "{name:?} {key:?}");
     }
 }
 
-/// Some programs put an accented letter beside the plain one. The older keys show it, and a new name follows them.
+/// Keys stand in the order of their bytes in every real index of our programs. One that is sorted by a language is not from them.
 #[test]
-fn a_program_that_sorts_by_its_language_may_go_on() {
+fn an_accent_stands_where_its_byte_says() {
     let (input, mut parent, mut after) = replay("alankar");
     let like = |key: &[u8]| key.iter().map(|b| if *b == 0x90 { b'E' } else { *b }).collect::<Vec<u8>>();
     let start = 450 + 36;
@@ -337,15 +405,14 @@ fn a_program_that_sorts_by_its_language_may_go_on() {
             cell.fill(b' ');
             cell[..4].copy_from_slice(name);
         }
+        index_again(book);
     }
-    index_sorted(&mut parent, like);
-    let mut raw = after.clone();
-    index_sorted(&mut after, like);
-    index_again(&mut raw);
-    assert!(raw.files != after.files);
+    let mut language = after.clone();
+    index_sorted(&mut language, like);
+    assert!(language.files != after.files);
     for kind in JOBS {
         assert_eq!(whole_book(kind, &input, &parent, &after, &[PERSON]), Ok(()), "{kind}");
-        assert_eq!(whole_book(kind, &input, &parent, &raw, &[PERSON]), Err("side"), "{kind}");
+        assert_eq!(whole_book(kind, &input, &parent, &language, &[PERSON]), Err("side"), "{kind}");
     }
 }
 
@@ -363,91 +430,28 @@ fn a_list_of_different_names_may_leave_out_a_second_one() {
     // The index knows the first one under another name, so nobody finds either of them.
     file(&mut wrong, "SOCIOS.DBF")[609 + 300 + 6..609 + 300 + 39].copy_from_slice(&first);
     index_again(&mut wrong);
-    file(&mut wrong, "SOCIOS.DBF")[609 + 6] = b'X';
+    file(&mut wrong, "SOCIOS.DBF")[609 + 6] = b'B';
     assert_eq!(whole_book("desk", &input, &parent, &wrong, &["1", "2", MEMBER]), Err("side"));
 }
 
-/// Fluxo with an index whose keys are made by a function of the program that we do not know: every letter becomes the next one.
-fn coded() -> (Input, BookSource, BookSource) {
-    let (input, mut parent, mut after) = replay("fluxo-1");
-    for book in [&mut parent, &mut after] {
-        let index = file(book, CODED);
-        let (len, count) = (usize::from(index[14]), usize::from(index[1024]));
-        for at in (0..count).map(|n| entry(index, n) + 8).collect::<Vec<_>>() {
-            index[at..at + len].iter_mut().for_each(|b| *b += 1);
-        }
-        index[22..39].copy_from_slice(b"CODE(BAN->BANCO)\0");
-    }
-    (input, parent, after)
-}
-
-const CODED: &str = "BANCONT.NTX";
-
-/// The place of this record number among the entries.
-fn place(index: &[u8], record: u8) -> usize {
-    (0..usize::from(index[1024])).find(|n| index[entry(index, *n) + 4] == record).expect("record")
-}
-
-/// The older keys show what the function makes of each letter. The new name has two letters that no key had before, and what
-/// they become nobody can say. Everything else about the index still has to be right.
+/// Such a list holds one of two equal names and not both, and the one that it holds has to be a record that lives.
 #[test]
-fn a_function_that_changes_letters_is_learned_and_then_holds() {
-    let (input, parent, after) = coded();
-    assert_eq!(answer(&input, &parent, &after), Ok(()));
-    let index = &after.files[CODED];
-    let (new, old) = (entry(index, place(index, 23)) + 8, entry(index, place(index, 5)) + 8);
-    let tildes: Vec<usize> = (new..new + 40).filter(|at| index[*at] == 0xc8).collect();
-    let seen = book::ntx::read(&parent.files[CODED]).expect("index");
-    assert!(tildes.len() == 2 && seen.entries.iter().all(|(_, key)| !key.contains(&0xc8)), "one new letter, twice");
-
-    // Another result for the new letter is as good, when it is the same one in both places.
-    let mut other = after.clone();
-    tildes.iter().for_each(|at| file(&mut other, CODED)[*at] = 0x7f);
-    assert_eq!(answer(&input, &parent, &other), Ok(()));
-
-    let harm: [Harm; 9] = [
-        ("the index from before", &|d| d.clone_from(&parent.files[CODED])),
-        ("a missing entry", &|d| {
-            let (at, last) = (place(d, 23), usize::from(d[1024]) - 1);
-            d.copy_within(1026 + 2 * (at + 1)..1026 + 2 * (last + 1), 1026 + 2 * at);
-            d[1024] -= 1;
-        }),
-        ("a record that is not there", &|d| d[new - 4] = 24),
-        ("the numbers of two records are exchanged", &|d| d.swap(new - 4, old - 4)),
-        ("one record twice and another one not at all", &|d| d[new - 4] = 5),
-        ("an entry doubled", &|d| {
-            let at = place(d, 23);
-            let last = usize::from(d[1024]);
-            d.copy_within(1026 + 2 * at..1026 + 2 * last, 1026 + 2 * (at + 1));
-            d[1024] += 1;
-        }),
-        ("one letter of an old key", &|d| d[old + 9] ^= 1),
-        ("one known letter of the new key", &|d| d[new + 5] = b'Z'),
-        ("the new letter became two things", &|d| d[tildes[1]] = 0x7f),
-    ];
-    let mut through = Vec::new();
-    for (what, harm) in harm {
-        let mut other = after.clone();
-        harm(file(&mut other, CODED));
-        assert!(other.files[CODED] != after.files[CODED], "{what}");
-        let said = [answer(&input, &parent, &other)].into_iter().chain(JOBS.map(|k| whole_book(k, &input, &parent, &other, &["1001"])));
-        through.extend(said.filter(|said| *said != Err("side")).map(|said| (what, said)));
-    }
-    assert!(through.is_empty(), "{through:?}");
-}
-
-/// The same index in a book that has no older one beside it.
-#[test]
-fn a_book_with_a_function_that_changes_letters_has_records() {
-    let (input, parent, after) = coded();
-    for book in [&parent, &after] {
-        assert!(check::records(book, &input.map).is_ok());
-    }
-    let mut wrong = after.clone();
-    let index = file(&mut wrong, CODED);
-    let old = entry(index, place(index, 5)) + 8;
-    index[old + 9] ^= 1;
-    assert!(check::records(&wrong, &input.map).is_err());
+fn a_list_of_different_names_leads_to_one_that_lives() {
+    let (input, parent, mut after) = replay("camera3");
+    let first = parent.files["SOCIOS.DBF"][609 + 6..609 + 39].to_vec();
+    let row = parent.files["SOCIOS.DBF"].len() - 1 + 6;
+    file(&mut after, "SOCIOS.DBF")[row..row + 33].copy_from_slice(&first);
+    let mut both = after.clone();
+    index_picked(&mut both, |key| key.to_vec(), |_| {});
+    assert_eq!(both.files["SOCIOS01.CDX"][2562], 23);
+    assert_eq!(whole_book("desk", &input, &parent, &both, &[MEMBER]), Err("side"));
+    // The first one is deleted now, and the list still leads to it.
+    file(&mut after, "SOCIOS.DBF")[609] = b'*';
+    let mut dead = after.clone();
+    index_again(&mut dead);
+    assert_eq!(whole_book("desk", &input, &parent, &dead, &[MEMBER, "1"]), Err("side"));
+    index_picked(&mut after, |key| key.to_vec(), |keys| keys.retain(|(key, record)| *record != 1 || *key != first));
+    assert_eq!(whole_book("desk", &input, &parent, &after, &[MEMBER, "1"]), Ok(()));
 }
 
 /// The index was wrong before anybody typed. The old damage must not go on under a new yes.
@@ -480,10 +484,9 @@ fn nothing_is_saved_on_top_of_a_broken_index() {
         };
         let broken = "the index was broken before this job, so nobody can say that the record is found";
         assert_eq!(why(&now), broken, "{what}");
-        // Outside of an entry the old program can have written its index again. That one is judged alone.
-        for kind in JOBS {
-            assert_eq!(whole_book(kind, &input, &before, &now, &["23"]), Ok(()), "{kind}: {what}");
-        }
+        // At the desk the old program can have written its index again. That one is judged alone.
+        assert_eq!(whole_book("desk", &input, &before, &now, &["23"]), Ok(()), "{what}");
+        assert_eq!(whole_book("import", &input, &before, &now, &["23"]), Err("side"), "{what}");
         harm(file(&mut now, INDEX));
         assert_eq!(why(&now), broken, "{what}");
         for kind in JOBS {
@@ -492,7 +495,7 @@ fn nothing_is_saved_on_top_of_a_broken_index() {
     }
 }
 
-/// The book without the harm is right in all of these. But only a whole new book or a visit at the desk may bring it.
+/// The book without the harm is right in all of these. But only a visit at the desk may bring it.
 #[test]
 fn an_edit_does_not_mend_a_broken_index() {
     let (input, mut parent, after) = edited();
@@ -522,8 +525,9 @@ fn a_mended_index_is_made_by_the_same_rule() {
     for (what, harm) in breaks {
         let mut before = parent.clone();
         harm(file(&mut before, INDEX));
+        assert_eq!(whole_book("import", &input, &before, &after, &["23"]), Err("side"), "{what}");
+        assert_eq!(whole_book("desk", &input, &before, &after, &["23"]), Ok(()), "{what}");
         for kind in JOBS {
-            assert_eq!(whole_book(kind, &input, &before, &after, &["23"]), Ok(()), "{kind}: {what}");
             for (rule, harm) in &rules {
                 let mut now = after.clone();
                 harm(file(&mut now, INDEX));

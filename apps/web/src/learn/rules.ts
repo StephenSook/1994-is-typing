@@ -34,11 +34,13 @@ export interface Place { at: number; len: number }
 export interface Bytes { record: Place; columns: Record<string, Place>; bytes: number[]; differ: Place[] | null }
 export interface Named { key: string; oldLabel: string; label: string; at: At; byPerson: boolean }
 export interface Open { about: string; question: string; answers: string[]; settles: string[] }
-/** What the checker says about a record. Nobody else says "saved". */
-export type State = 'saved' | 'notSaved';
+/** What the checker says about a record. Nobody else says that one is saved.
+ * `savedDateNotProven`: the record is in the file, and the program wrote a date by itself. We do not see its clock, so nobody can prove the date. */
+export type State = 'saved' | 'savedDateNotProven' | 'notSaved';
 /** What became of the one wrong value. The names of `Fate` in crates/finder/src/learn/proof.rs. */
 export type Fate = 'refused' | 'unfinished' | 'accepted' | 'changed' | 'cannot_say';
-export interface Proof { state: State; why: string | null; openedAgain: boolean; shownAt: number | null; bad: { fate: Fate; how: string; left: string[] } | null }
+/** `notRead`: files that the save changed and that nobody has read as a whole. */
+export interface Proof { state: State; undated?: string[]; notRead?: string[]; why: string | null; openedAgain: boolean; shownAt: number | null; bad: { fate: Fate; how: string; left: string[] } | null }
 export interface Try { part: 'test' | 'bad' | 'unseen'; values: Vals; map: string; state: State; openedAgain: boolean; fate: Fate | null }
 export interface Verdict { published: boolean; why: string[]; test: [number, number]; bad: [number, number]; unseen: [number, number]; fate: Fate | null }
 export interface Understood { bytes: number; of: number; unknown: Place[] }
