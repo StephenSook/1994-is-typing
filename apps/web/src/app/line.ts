@@ -242,8 +242,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
 
   /** The line ends, and what it knew goes on. That it ended can have hidden something. */
   function shut() {
-    const had = !!socket;
-    socket?.close();
+    const had = socket?.close();
     socket = undefined;
     if (had && now.get().page) onPage(reconnect(now.get().page!));
     now.set({ link: 'opening', askedAt: now.get().page?.screen ? undefined : now.get().askedAt ?? clock.now(), quietFrom: now.get().quietFrom ?? clock.now() });

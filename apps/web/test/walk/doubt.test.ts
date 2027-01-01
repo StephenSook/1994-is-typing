@@ -121,3 +121,19 @@ it('a quiet page on a good line asks for nothing', async () => {
   await w.pass(60000, undefined, 250);
   expect([calls(w, 'read_job', from), calls(w, 'door', from)]).toEqual([0, 0]);
 });
+
+it('a line that ended is over once: the next try to open one makes no answer late', async () => {
+  const { w } = on;
+  const id = await saved(w);
+  w.plan.push({ name: 'door', status: 503, ms: 50, always: true });
+  await w.breaks();
+  await w.pass(3000);
+  w.latency = () => 800;
+  const from = w.log.length;
+  await w.does(() => { void w.tab.line.read(id).catch(() => undefined); });
+  await w.pass(200);
+  await w.does(() => w.tab.phone.again());
+  await w.pass(3000);
+  expect(w.says(id).key).toBe('saved_at');
+  expect(calls(w, 'read_job', from)).toBe(1);
+});

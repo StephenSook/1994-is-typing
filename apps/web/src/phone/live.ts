@@ -249,10 +249,13 @@ export function live(options: Options) {
       if (keyboard.lease !== lease) [lease, pressed] = [keyboard.lease, 0];
       return send({ t: 'press', jobId: keyboard.jobId, lease, n: ++pressed, press });
     },
+    /** True: a line was there, and it ends now. */
     close() {
+      const had = !!socket;
       closed = true;
       unwatch();
       disconnect();
+      return had;
     },
   };
 }
