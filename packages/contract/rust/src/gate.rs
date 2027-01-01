@@ -58,6 +58,9 @@ pub enum DoorAnswer {
         port: u32,
         sees: Sees,
         ends_at: String,
+        /// The one of the person who asked. An open door with it confirms that this person may see the shop, and without it it confirms nothing.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        rights_version: Option<u32>,
     },
     Starting {
         waiting_for: WaitingFor,
@@ -80,10 +83,11 @@ impl Checked for DoorAnswer {
     fn problems(&self) -> Vec<String> {
         let mut r = Rules::new();
         match self {
-            Self::Aws { url, token, port, ends_at, .. } => {
+            Self::Aws { url, token, port, ends_at, rights_version, .. } => {
                 r.need(is_address(url, &["wss://"]), "an address that begins with wss://")
                     .need(!token.is_empty(), "the key is missing")
                     .need(*port == 8080, "the key opens port 8080 and no other")
+                    .need(*rights_version != Some(0), "rights versions start at 1")
                     .moment(ends_at);
             }
             Self::Starting { retry_after_seconds, .. } | Self::Wait { retry_after_seconds } => {

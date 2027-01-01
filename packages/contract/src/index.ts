@@ -463,20 +463,20 @@ export type Rows = z.infer<typeof Rows>;
 
 /** Nothing is decided yet. Such an entry carries no receipt and no value, so a picture has room for all of them. */
 const OPEN = new Set<JobState>(['waiting', 'typing', 'checking']);
-type JobPart = { id: string; kind: JobKind; state: JobState; queuePosition?: number; reason?: string; receipt?: ReceiptView; receiptTooLarge?: true };
+type JobPart = { id: string; kind: JobKind; state: JobState; queuePosition?: number; reason?: string; receipt?: ReceiptView; receiptTooLarge?: true; targetJobId?: string };
 /** Instead of a receipt that does not fit into a message. Nobody can tell from it what is in the file, so no client says Saved or Undone over it. */
 const TooLarge = z.literal(true).optional();
 
-/** The one list of what a job carries in each state, for a picture, an answer and a message. docs/plan/CONTRACT.md, "What a state carries". */
+/** The one list of what a job carries in each state, for a picture, an answer and a message. Only an answer proves, so only there saved needs its receipt. docs/plan/CONTRACT.md, "What a state carries". */
 function jobRules(j: JobPart, ctx: z.RefinementCtx) {
   const wrong = (message: string, path: keyof JobPart) => ctx.addIssue({ code: 'custom', message, path: [path] });
   const open = OPEN.has(j.state);
   if ((j.state === 'waiting') !== (j.queuePosition !== undefined)) wrong('a waiting job, and no other one, has its place in line', 'queuePosition');
   if (j.state === 'saved' && j.reason !== undefined) wrong('nothing went wrong, so there is no reason', 'reason');
-  if (j.state === 'saved' && !j.receipt && !j.receiptTooLarge) wrong('saved needs its receipt', 'receipt');
   if (open && j.receipt) wrong('an open job has no receipt', 'receipt');
   if (j.receiptTooLarge && (open || j.receipt)) wrong('it has its receipt, or the receipt was too large', 'receiptTooLarge');
   if (j.receipt && (j.receipt.jobId !== j.id || j.receipt.kind !== j.kind)) wrong('receipt belongs to another job or kind', 'receipt');
+  if (j.targetJobId !== undefined && (j.kind !== 'undo' || (j.receipt && j.receipt.targetJobId !== j.targetJobId))) wrong('only an undo has a target, and it has one', 'targetJobId');
 }
 
 export const JobInSnapshot = z.strictObject({
@@ -488,6 +488,7 @@ export const JobInSnapshot = z.strictObject({
   reason: Reason.optional(),
   receipt: ReceiptView.optional(),
   receiptTooLarge: TooLarge,
+  targetJobId: Uuid.optional(), // the entry that an undo takes back, also where the receipt is not there
 }).superRefine(jobRules);
 export type JobInSnapshot = z.infer<typeof JobInSnapshot>;
 
@@ -496,7 +497,9 @@ export type JobInSnapshot = z.infer<typeof JobInSnapshot>;
  * rightsVersion goes up when what this person may see or do changes. Then no value that was read before is kept. The highest stateVersion, the state and a
  * contradiction between two words about it stay. An answer about another shop is refused. When two phones send one draft, both get the one job that was accepted, so its id can be the other phone's.
  */
-export const JobAnswer = z.strictObject({ ...JobInSnapshot.shape, shopId: Uuid, rightsVersion: Int.min(1), draftId: Uuid.optional() }).superRefine(jobRules);
+export const JobAnswer = z.strictObject({ ...JobInSnapshot.shape, shopId: Uuid, rightsVersion: Int.min(1), draftId: Uuid.optional() }).superRefine(jobRules).superRefine((j, ctx) => {
+  if (j.state === 'saved' && !j.receipt && !j.receiptTooLarge) ctx.addIssue({ code: 'custom', message: 'saved needs its receipt', path: ['receipt'] });
+});
 export type JobAnswer = z.infer<typeof JobAnswer>;
 
 const JobEvent = z.strictObject({ ...wire, t: z.literal('job'), ...JobInSnapshot.shape, headRev: Count }).superRefine(jobRules);
@@ -562,9 +565,10 @@ export type ClientMessage = z.infer<typeof ClientMessage>;
 
 export const DoorRequest = z.strictObject({ contract: Int.min(1), shopId: Uuid, guestCredential: letters(20, 200).optional() });
 export type DoorRequest = z.infer<typeof DoorRequest>;
-/** 200 aws or old_pc, 202 starting or wait, 426 old_app, 503 practice. 410 a shop that ended, and the same for one that is not yours or not there. */
+/** rightsVersion is the one of the person who asked. An open door with it confirms that this person may see the shop, and without it it confirms nothing.
+ * 200 aws or old_pc, 202 starting or wait, 426 old_app, 503 practice. 410 a shop that ended, and the same for one that is not yours or not there. */
 export const DoorAnswer = z.discriminatedUnion('source', [
-  z.strictObject({ source: z.literal('aws'), url: z.string().regex(/^wss:\/\/[A-Za-z0-9][!-~]*$/, 'an address that begins with wss://'), token: z.string().min(1), port: z.literal(8080), sees: z.enum(['everything', 'no_screen']), endsAt: Moment }),
+  z.strictObject({ source: z.literal('aws'), url: z.string().regex(/^wss:\/\/[A-Za-z0-9][!-~]*$/, 'an address that begins with wss://'), token: z.string().min(1), port: z.literal(8080), sees: z.enum(['everything', 'no_screen']), endsAt: Moment, rightsVersion: Int.min(1).optional() }),
   z.strictObject({ source: z.literal('starting'), waitingFor: z.enum(['database', 'machine']), retryAfterSeconds: Int.min(1) }),
   z.strictObject({ source: z.literal('wait'), retryAfterSeconds: Int.min(1) }), // a real shop: its jobs stay in line
   z.strictObject({ source: z.literal('practice'), reason: z.enum(['full', 'off']) }), // guests only

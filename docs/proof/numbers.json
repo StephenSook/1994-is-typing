@@ -1027,8 +1027,8 @@
       "kept": "What was sent, shown and found",
       "source": {
         "file": "packages/contract/test/contract.test.ts",
-        "line": 35,
-        "text": "saved_event_without_receipt_is_rejected"
+        "line": 36,
+        "text": "saved_answer_without_receipt_is_rejected"
       },
       "state": "saved"
     },
