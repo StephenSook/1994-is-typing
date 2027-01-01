@@ -73,7 +73,7 @@ import Testing
 
 func json(_ value: some Encodable) -> Data { try! Contract.write(value) }
 /// How every function of the database gives back a job. Nobody checks it here, so a test can also send a bad one.
-func json(_ job: JobInSnapshot, shop: String = Recorded.read(GuestShop.self, "requests/guest-shop").shopId) -> Data { json(JobAnswer(job: job, shopId: shop, rightsVersion: 1)) }
+func json(_ job: JobInSnapshot, rights: Int = 1, shop: String = Recorded.read(GuestShop.self, "requests/guest-shop").shopId) -> Data { json(JobAnswer(job: job, shopId: shop, rightsVersion: rights)) }
 extension LiveEvent.Snapshot {
   /// The rights of this person never change in these tests. The shared stories have the ones where they do.
   init(headRev: Int, eventNo: Int, power: Power, paused: Bool, jobs: [JobInSnapshot]) { self.init(headRev: headRev, eventNo: eventNo, rightsVersion: 1, power: power, paused: paused, jobs: jobs) }
@@ -101,4 +101,51 @@ func added(_ send: Vals, key: String) -> [ReceiptView.Line] {
     if await what() { return }
     try? await Task.sleep(for: .milliseconds(1))
   }
+}
+extension LiveEvent.Body {
+  /// The entries that it says something about.
+  var jobs: [JobInSnapshot] {
+    switch self {
+    case .snapshot(let shot): shot.jobs
+    case .job(let event): [event.job]
+    default: []
+    }
+  }
+}
+extension TypingState {
+  /// As if the shop had just said this of an entry. Its receipt is the proof.
+  init(_ job: JobInSnapshot, at: Date) {
+    let word: Book.Word = !job.state.needsProof ? .state(job.state) : job.receipt == nil ? .checking(again: false) : .timed(job.state, at)
+    self.init(id: job.id, kind: job.kind, Facts(version: job.stateVersion, state: job.state, at: at), word, position: job.queuePosition, rev: job.receipt?.rev)!
+  }
+}
+/// What stands there for an entry, as one job. nil = nothing is known, or it is being checked.
+extension Station {
+  func job(_ id: String) -> JobInSnapshot? {
+    let state: JobState
+    switch word(id) {
+    case .nothing, .checking: return nil
+    case .couldNotTell: state = .unsure
+    case .state(let said), .plain(let said), .timed(let said, _): state = said
+    }
+    var job = JobInSnapshot(id: id, kind: mine.first { $0.id == id }?.kind ?? .add, state: state, stateVersion: max(1, book.facts(id)?.version ?? 0))
+    (job.queuePosition, job.reason, job.receipt) = (book.position(id), book.reason(id), book.receipt(id))
+    return job
+  }
+  /// Asks and waits for an answer that counts. The clock of a test stands still, so a question that would have to wait is a tap on "Try again".
+  func read(_ id: String) async throws { if book.all[id]?.fails ?? 0 > 0 { try await ask(id) } else { _ = try await question(id) } }
+}
+/// What is kept of an entry and may be said of it. Saved and Undone only over their proof.
+extension Entry {
+  struct Last: Equatable { var state: JobState, stateVersion: Int }
+  var last: Last? {
+    guard let facts else { return nil }
+    let state: JobState = switch Book.word(facts) {
+    case .nothing, .checking: .checking
+    case .couldNotTell: .unsure
+    case .state(let said), .plain(let said), .timed(let said, _): said
+    }
+    return Last(state: state, stateVersion: facts.version)
+  }
+  var proven: Date? { facts?.proven }
 }

@@ -33,17 +33,17 @@ import Testing
   @Test(arguments: ["less", "over"]) func what_the_book_said_leaves_the_form_the_entries_and_the_disk(_ how: String) async throws {
     let two = try Two(), (_, id) = try await two.open(), form = FormModel(two.station, reader: Reader(order: .dmy))
     await two.taken(id)
-    two.world.snapshot(2, [two.good(id, version: 4)])
-    form.open(Found(row: ann, shopId: two.world.guest.shopId, turn: two.station.turn))
+    await two.proven(id)
+    form.open(Found(row: ann, shopId: two.world.guest.shopId, turn: two.station.turn, rights: two.station.book.rights))
     form.change(box(form, "city"), to: "Olinda")
     await form.hold()
     if how == "less" { await seesLess(two) } else { await isOver(two) }
     #expect(form.values == ["city": "Olinda"] && form.row?.values == [:] && form.row?.key == ann.key, "\(form.values)")
-    #expect(two.station.page?.jobs == [:] && two.station.answers == [:])
+    #expect(two.station.receipt(id) == nil && two.station.reason(id) == nil)
     #expect(!two.world.onDisk("RECIFE"))
     // What is proven about the person's own entry is the word, with its time.
     let said = two.station.said(id)
-    #expect(said.status.name == .saved && said.known?.state == .saved && two.station.mine.first { $0.id == id }?.last?.receipt == nil)
+    #expect(said.status.name == .saved && said.known?.state == .saved)
   }
   @Test func a_row_from_before_cannot_be_opened_any_more() async throws {
     let two = try Two()
@@ -59,7 +59,7 @@ import Testing
   @Test(arguments: [false, true]) func a_preview_goes_with_the_right_to_see_it(_ newer: Bool) async throws {
     let two = try Two(), (form, id) = try await two.open()
     await two.taken(id)
-    two.world.snapshot(2, [two.good(id, version: 4)])
+    await two.proven(id)
     let preview = two.world.preview(id)
     two.instead["preview_undo"] = { _ in (json(preview), 200) }
     await form.askUndo()
@@ -75,7 +75,7 @@ import Testing
   @Test(arguments: ["no_preview", "book_moved", "index", "a_word_from_later"]) func the_word_of_the_shop_after_the_yes(_ word: String) async throws {
     let two = try Two(), (form, id) = try await two.open()
     await two.taken(id)
-    two.world.snapshot(2, [two.good(id, version: 4)])
+    await two.proven(id)
     let preview = two.world.preview(id)
     two.instead["preview_undo"] = { _ in (json(preview), 200) }
     two.instead["request_undo"] = { _ in Taking.no(word) }
@@ -100,7 +100,7 @@ import Testing
     await isOver(two)
     gate.release()
     await slow.value
-    #expect(two.station.answers == [:])
+    #expect(two.station.receipt(id) == nil && two.station.book.facts(id)?.version == 1)
   }
   @Test func a_question_on_its_way_keeps_its_number_when_the_right_changes() async throws {
     let two = try Two(), (_, id) = try await two.open(), gate = Gate()
@@ -123,7 +123,7 @@ import Testing
   @Test func a_wish_on_its_way_keeps_its_number_when_the_right_changes() async throws {
     let two = try Two(), (form, id) = try await two.open(), gate = Gate()
     await two.taken(id)
-    two.world.snapshot(2, [two.good(id, version: 4)])
+    await two.proven(id)
     let preview = two.world.preview(id)
     two.instead["preview_undo"] = { _ in (json(preview), 200) }
     var number = "", asked: [String] = []
@@ -153,7 +153,7 @@ import Testing
     let two = try Two(), form = FormModel(two.station, reader: Reader(order: .dmy))
     try await two.station.openGuestShop()
     two.world.snapshot()
-    form.open(Found(row: ann, shopId: two.world.guest.shopId, turn: two.station.turn))
+    form.open(Found(row: ann, shopId: two.world.guest.shopId, turn: two.station.turn, rights: two.station.book.rights))
     form.change(box(form, "city"), to: "Olinda")
     await form.save()
     let id = try #require(form.shown)
@@ -168,11 +168,11 @@ import Testing
     let two = try Two(), form = FormModel(two.station, reader: Reader(order: .dmy))
     try await two.station.openGuestShop()
     two.world.snapshot()
-    form.open(Found(row: ann, shopId: two.world.guest.shopId, turn: two.station.turn))
+    form.open(Found(row: ann, shopId: two.world.guest.shopId, turn: two.station.turn, rights: two.station.book.rights))
     form.change(box(form, "city"), to: "Olinda")
     await form.save()
     let id = try #require(form.shown)
-    form.open(Found(row: ann, shopId: two.world.guest.shopId, turn: two.station.turn))
+    form.open(Found(row: ann, shopId: two.world.guest.shopId, turn: two.station.turn, rights: two.station.book.rights))
     form.change(box(form, "name"), to: "Anna")
     await form.hold()
     func shows(_ form: FormModel) async -> Bool { "\(two.station.mine) \(String(describing: await two.station.draft())) \(form.values) \(String(describing: form.row))".contains("RECIFE") }
@@ -190,7 +190,7 @@ import Testing
     let two = try Two(), form = FormModel(two.station, reader: Reader(order: .dmy)), gate = Gate()
     try await two.station.openGuestShop()
     two.world.snapshot()
-    form.open(Found(row: ann, shopId: two.world.guest.shopId, turn: two.station.turn))
+    form.open(Found(row: ann, shopId: two.world.guest.shopId, turn: two.station.turn, rights: two.station.book.rights))
     form.change(box(form, "city"), to: "Olinda")
     await form.save()
     let id = try #require(form.shown)
@@ -218,7 +218,7 @@ import Testing
     let two = try Two(), (_, id) = try await two.open(), rows = [ann], form = FormModel(two.station, reader: Reader(order: .dmy))
     await two.taken(id)
     let began = two.world.timers.all.count
-    two.world.snapshot(2, [two.good(id, version: 4)])
+    await two.proven(id)
     two.instead["find_records"] = { _ in (json(rows), 200) }
     let found = try #require(try await two.station.find("customer", "ann").first)
     form.open(found)
@@ -256,6 +256,7 @@ import Testing
   /// A timer of a sleeping phone comes too late. So it is looked at before anything is drawn.
   @Test func whoever_comes_back_after_half_a_minute_sees_nothing_of_the_shop_before_it_speaks() async throws {
     let (two, form, id, found, _) = try await full()
+    two.instead["read_job"] = { _ in throw URLError(.timedOut) }
     await two.station.look(false)
     two.world.timers.now += 31
     let back = Task { await two.station.look(true) }
@@ -366,7 +367,7 @@ import Testing
   @Test func saved_stays_saved_while_only_the_line_is_new() async throws {
     let two = try Two(), (_, id) = try await two.open()
     await two.taken(id)
-    two.world.snapshot(2, [two.good(id, version: 4)])
+    await two.proven(id)
     #expect(two.station.said(id).status.line != nil)
     await two.station.setOffline(true)
     #expect(two.said(id) == .saved && two.station.said(id).status.offline)
@@ -374,28 +375,33 @@ import Testing
     await two.station.again()
     let said = two.station.said(id)
     #expect(said.status.name == .saved && said.known?.state == .saved && Words.say(said, .sccv).title == Words.saved)
-    // Now the machine lists everything and not this one. That is a word of the shop, so it is asked about again.
+    // Now the machine lists everything and not this one. That is a word of the shop, so it is asked about again. What was proven stays true
+    // with its time until the answer comes.
+    let asked = two.world.server.paths.count { $0 == "read_job" }
     two.instead["read_job"] = { _ in throw URLError(.timedOut) }
     two.world.snapshot(3, [])
-    #expect(two.said(id) == .refreshing)
+    #expect(two.said(id) == .saved && two.station.said(id).known != nil)
+    await until { two.world.server.paths.count { $0 == "read_job" } > asked }
+    #expect(two.world.server.paths.count { $0 == "read_job" } > asked)
   }
   @Test func a_lost_word_is_no_new_line() async throws {
     let two = try Two(), (_, id) = try await two.open()
     await two.taken(id)
-    two.world.snapshot(2, [two.good(id, version: 4)])
+    await two.proven(id)
     two.world.say(.line(.init(paused: false, reason: nil)), 9)
     #expect(two.said(id) == .refreshing, "what was lost can have been about this one")
     await two.station.again()
     #expect(two.said(id) == .refreshing, "and a new connection does not bring it back")
   }
 
-  /// An older picture, a Saved from before the book that is known, and a change that can have taken others back. Each can have been about this one.
+  /// An older picture and a change that can have taken others back: each can have been about this one. That another entry was saved in an older
+  /// book says nothing about this one.
   @Test(arguments: ["older picture", "older book", "others"]) func a_word_that_cannot_be_placed_is_no_new_line(_ how: String) async throws {
     let two = try Two(), (_, id) = try await two.open(), other = "0f0e0d0c-0b0a-4900-8807-060504030201"
     await two.taken(id)
-    two.world.snapshot(2, [two.good(id, version: 4)])
+    await two.proven(id)
     let page = try #require(two.station.page)
-    #expect(!page.doubt && !page.needSnapshot, "the control")
+    #expect(!page.needSnapshot, "the control")
     func saved(_ kind: JobKind, _ head: Int) -> LiveEvent.Body {
       var one = two.good(id, version: 3)
       (one.id, one.kind) = (other, kind)
@@ -409,7 +415,7 @@ import Testing
     case "older book": two.world.say(saved(.add, page.headRev - 1), 3)
     default: two.world.say(saved(.restore, page.headRev + 1), 3)
     }
-    #expect(two.station.page?.doubt == true && two.said(id) == .refreshing)
+    #expect(two.said(id) == (how == "older book" ? .saved : .refreshing))
   }
 
   @Test func an_undo_that_was_saved_is_called_undone_also_from_before() {
@@ -423,7 +429,7 @@ import Testing
     let two = try Two(), form = FormModel(two.station, reader: Reader(order: .dmy))
     try await two.station.openGuestShop()
     two.world.snapshot()
-    form.open(Found(row: ann, shopId: two.world.guest.shopId, turn: two.station.turn))
+    form.open(Found(row: ann, shopId: two.world.guest.shopId, turn: two.station.turn, rights: two.station.book.rights))
     form.change(box(form, "city"), to: "Olinda")
     await form.save()
     let id = try #require(form.shown)

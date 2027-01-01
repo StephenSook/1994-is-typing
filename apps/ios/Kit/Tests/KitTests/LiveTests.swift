@@ -10,7 +10,20 @@ import Testing
   static let snapshot = Recorded.snapshot, saved = Recorded.event("job-saved"), part = Recorded.event("screen-part")
   let timers = Timers(now: end - 90)
   final class Seen {
-    var live: Live?, sockets: [FakeSocket] = [], doors: [DoorAnswer] = [], asked = 0
+    var live: Live?, sockets: [FakeSocket] = [], doors: [DoorAnswer] = [], asked = 0, book = Book(shopId: Recorded.shopId)
+    /// The same as Station does with them.
+    func heard(_ word: LineWord, _ now: Date) {
+      let time = now.timeIntervalSince1970
+      switch word {
+      case .knocks: book.knocks()
+      case .opens: book.lineOpens()
+      case .ends: book.lineEnds()
+      case .lost: book.lost()
+      case .job(let job): book.hint(job, time, now)
+      case .speaks: book.speaks(time)
+      case .picture(let jobs, let rights): book.picture(jobs, rights: rights, time, now)
+      }
+    }
   }
   let seen = Seen()
 
@@ -18,12 +31,12 @@ import Testing
     var left = answers
     let live = Live(shopId: Recorded.shopId, seen: looking, clock: timers.clock,
                     door: { seen.asked += 1; return left.isEmpty ? .aws(Self.aws) : Recorded.read(DoorAnswer.self, "requests/door-answer-" + left.removeFirst()) },
-                    connect: { let s = FakeSocket($0); seen.sockets.append(s); return s }, onDoor: { seen.doors.append($0) })
+                    connect: { let s = FakeSocket($0); seen.sockets.append(s); return s }, onWord: { [timers] in seen.heard($0, timers.now) }, onDoor: { seen.doors.append($0) })
     seen.live = live
     await live.open()
     return live
   }
-  func state(_ live: Live) -> JobState? { live.page.jobs[Recorded.add.job.id]?.state }
+  var word: Book.Word { seen.book.word(Recorded.add.job.id) }
 
   /// The real clock, because a pretended one hides this: the door is asked again from inside a timer, and asking puts that timer away.
   @Test func a_timer_that_is_put_away_by_its_own_work_does_not_stop_that_work() async throws {
@@ -48,9 +61,9 @@ import Testing
     let live = await open(), s = seen.sockets[0]
     s.say(Self.snapshot)
     let bad = Self.saved.at(2).withJob { $0.job.queuePosition = 3 }
-    // Nobody can read what it says about this entry, so nothing good is said of it any more, and at once.
+    // The contract refuses what it says about this entry. Its version and its state can be read, and nothing is proven by them.
     s.say(bad)
-    #expect(state(live) == .unsure && !live.page.needSnapshot)
+    #expect(word == .checking(again: false) && live.badMessages == 1 && !live.page.needSnapshot)
     s.onMessage?("null")
     s.onMessage?("{")
     // And nobody can tell what the last two said, so the machine is asked for everything, once.
@@ -61,7 +74,7 @@ import Testing
     all.headRev = 8
     later.body = .snapshot(all)
     s.say(later)
-    #expect(state(live) == .waiting)
+    #expect(word == .state(.waiting))
     s.say(Self.part.at(6))
     s.say(Recorded.event("box-started").at(7))
     #expect(s.sent == [Self.ask, Self.full])
@@ -71,7 +84,7 @@ import Testing
     s.say(Self.snapshot)
     timers.now = Self.end + 1
     s.say(Self.saved.at(2))
-    #expect(live.page.needSnapshot && state(live) == .waiting && s.closed == 1)
+    #expect(live.page.needSnapshot && word == .state(.waiting) && s.closed == 1)
   }
   @Test func waits_for_starting_and_wait_then_opens_no_socket_for_practice() async {
     _ = await open("starting", "wait", "practice")
@@ -91,7 +104,7 @@ import Testing
     first.say(Self.saved.at(2))
     #expect(live.page.needSnapshot && seen.sockets.count == 2)
     seen.sockets[1].say(Self.snapshot)
-    #expect(!live.page.needSnapshot && state(live) == .waiting)
+    #expect(!live.page.needSnapshot && word == .state(.waiting))
     live.close()
     await timers.all[1].run()
     #expect(seen.asked == 2)
@@ -228,7 +241,7 @@ import Testing
     #expect(s.sent.isEmpty)
     s.onClose?() // AWS cuts it after a minute
     await timers.all.last!.run()
-    #expect(seen.asked == 1 && !live.page.jobs.isEmpty)
+    #expect(seen.asked == 1 && seen.book.facts(Recorded.add.job.id) != nil)
     await live.look(true)
     #expect(seen.sockets.count == 2 && seen.asked == 2)
   }

@@ -25,32 +25,35 @@ import Testing
       change(&job.receipt!)
       job.stateVersion = 5 + n
       two.world.snapshot(2 + n, [job])
+      await until { two.said(id) == .unsure }
       #expect(two.said(id) == .unsure, "\(why)")
     }
     var right = good
     right.stateVersion = 90
     two.world.snapshot(90, [right])
+    await until { two.said(id) == .saved }
     #expect(two.said(id) == .saved, "the control")
   }
   @Test func signs_count_in_a_box_of_words_and_a_pattern_only_where_the_form_has_one() async throws {
     let two = try Two(), (_, id) = try await two.open("A-B")
     await two.taken(id)
     let good = two.good(id)
-    func say(_ n: Int, _ key: String, shown: String, found: String) -> Status.Name {
+    func say(_ n: Int, _ key: String, shown: String, found: String) async -> Status.Name {
       var job = good
       let i = job.receipt!.fields.firstIndex { $0.key == key }!
       (job.receipt!.fields[i].shown, job.receipt!.fields[i].found, job.stateVersion) = (shown, found, n)
       two.world.snapshot(n, [job])
+      await until { ![.checking, .refreshing].contains(two.said(id)) }
       return two.said(id)
     }
-    #expect(say(10, "name", shown: "AB", found: "A-B") == .unsure)
-    #expect(say(11, "name", shown: "A-B", found: "AB") == .unsure)
-    #expect(say(12, "name", shown: "A-B  ", found: "A-B") == .saved, "spaces at the end are what trimmed means")
-    #expect(say(13, "postcode", shown: "13010-000", found: "13010000") == .saved, "the pattern of the box")
-    #expect(say(14, "postcode", shown: "13010-001", found: "13010000") == .unsure)
-    #expect(say(15, "postcode", shown: "13010.000", found: "13010000") == .unsure, "another sign than the pattern has")
-    #expect(say(16, "code", shown: "00007", found: "7") == .unsure, "the key of the record is a plain number")
-    #expect(say(17, "name", shown: "A-B", found: "0A-B") == .unsure)
+    #expect(await say(10, "name", shown: "AB", found: "A-B") == .unsure)
+    #expect(await say(11, "name", shown: "A-B", found: "AB") == .unsure)
+    #expect(await say(12, "name", shown: "A-B  ", found: "A-B") == .saved, "spaces at the end are what trimmed means")
+    #expect(await say(13, "postcode", shown: "13010-000", found: "13010000") == .saved, "the pattern of the box")
+    #expect(await say(14, "postcode", shown: "13010-001", found: "13010000") == .unsure)
+    #expect(await say(15, "postcode", shown: "13010.000", found: "13010000") == .unsure, "another sign than the pattern has")
+    #expect(await say(16, "code", shown: "00007", found: "7") == .unsure, "the key of the record is a plain number")
+    #expect(await say(17, "name", shown: "A-B", found: "0A-B") == .unsure)
   }
   @Test func a_box_that_was_emptied_has_to_be_empty_in_the_file() {
     let row = Recorded.read(RecordRow.self, "shapes/record-row")
@@ -229,9 +232,11 @@ import Testing
     #expect(two.station.page?.needSnapshot == true, "the control")
     two.world.jobs[id] = two.good(id)
     try await two.station.read(id)
-    #expect(two.said(id) != .saved && two.station.job(id)?.state != .saved && !two.world.news.contains { $0.state == .saved }, "the form, the list and the lock screen")
+    // The answer proves it, and no open line would say when it changes. So it has its time, on the form, in the list and on the lock screen.
+    #expect(two.station.said(id).known?.state == .saved && two.station.said(id).status.line == nil && two.world.news.allSatisfy { $0.shown != .saved || $0.time != nil })
     await two.world.timers.all.last { !$0.cancelled && $0.seconds == 0.5 }?.run()
     two.world.snapshot(1, [two.good(id)])
+    await until { two.said(id) == .saved }
     #expect(two.said(id) == .saved && two.world.news.last?.state == .saved)
   }
 
@@ -240,10 +245,12 @@ import Testing
     await two.taken(id)
     let old = two.good(id)
     two.world.snapshot(2, [old])
+    await until { two.said(id) == .saved }
     #expect(two.said(id) == .saved, "the control")
     var undone = old
     (undone.state, undone.stateVersion, undone.receipt) = (.undone, 5, nil)
     two.world.say(.snapshot(.init(headRev: 42, eventNo: 200, power: .on, paused: false, jobs: [undone])), 3)
+    await until { two.said(id) == .undone }
     #expect(two.said(id) == .undone, "the control")
     await until { (try? await two.station.storage.mine().first?.last?.state) == .undone }
     if restart {
@@ -286,6 +293,7 @@ import Testing
     bad.receipt!.fields.removeAll { $0.key == "name" }
     two.world.jobs[id] = bad
     two.world.snapshot(2, [bad])
+    await until { two.said(id) == .unsure }
     #expect(two.said(id) == .unsure)
     await form.note(.missing)
     await form.tryAgain()
@@ -298,7 +306,7 @@ import Testing
   @Test func a_wish_with_a_lost_answer_is_asked_about_before_it_goes_again() async throws {
     let two = try Two(), (_, id) = try await two.open()
     await two.taken(id)
-    two.world.snapshot(2, [two.good(id)])
+    await two.proven(id)
     var number = "", tries = 0
     two.instead["request_undo"] = { call in
       if case .object(let body) = call.body, case .text(let one)? = body["request_id"] { number = one }
@@ -451,7 +459,7 @@ import Testing
   }
   @Test func words_of_an_unknown_entry_go_into_the_next_shop_only_with_a_question() async throws {
     let two = try Two(), (form, first) = try await two.open()
-    await until { two.said(first) == .waiting }
+    await until { two.said(first) == .waiting && two.station.unanswered == 0 }
     // While the shop is open it is asked, and the words stay where they are.
     form.changeIt()
     #expect(form.shown == first)
@@ -466,7 +474,7 @@ import Testing
     #expect(form.doubt && form.wouldLose == nil)
     await form.openShop()
     // The shop had taken this entry, so nothing of the phone is lost with the old shop.
-    #expect(form.wouldLose == nil)
+    #expect(form.wouldLose == nil, "\(String(describing: form.wouldLose))")
     #expect(two.station.shop?.shopId == two.other.shopId && form.values["name"] == "Maria")
     await form.save()
     #expect(form.doubt && two.sent().count == 1)
@@ -476,7 +484,7 @@ import Testing
   @Test func one_wish_is_one_job_also_with_two_taps_and_after_it_was_done() async throws {
     let two = try Two(), (_, id) = try await two.open()
     await two.taken(id)
-    two.world.snapshot(2, [two.good(id)])
+    await two.proven(id)
     await until { two.said(id) == .saved }
     var numbers: [String] = []
     let takes: @MainActor (FakeServer.Call) async throws -> (Data, Int) = { call in
@@ -574,7 +582,7 @@ import Testing
     await until { two.station.unanswered == 0 }
     two.world.jobs[id] = two.good(id, rev: 1)
     try await two.station.read(id)
-    #expect(two.station.answers[id]?.state == .saved, "the control")
+    #expect(two.station.book.facts(id)?.state == .saved, "the control")
     #expect(two.said(id) == .saved, "its receipt is from after the book that this phone knows, and that says nothing about it")
     two.instead["read_job"] = { _ in throw URLError(.timedOut) }
     snapshot(2, 2)

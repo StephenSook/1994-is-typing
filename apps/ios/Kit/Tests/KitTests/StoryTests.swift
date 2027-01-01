@@ -16,7 +16,7 @@ struct Story: Sendable, CustomTestStringConvertible {
 
 @MainActor @Suite struct StoryTests {
   /// A file with fewer stories than it had is not a file that we agree with.
-  private let stories = 170
+  private let stories = 171
   private let keys: Set = ["name", "about", "words", "send", "steps", "say", "counts", "asks", "sends", "lines", "questions", "atOnce", "at", "values", "records", "tryAgain", "form", "leftOut", "notWithout"]
   private let stepKeys: Set = ["do", "hears", "seq", "headRev", "eventNo", "rightsVersion", "jobs", "job", "shop", "words", "text", "hiddenFor", "question", "seconds", "line", "entry"]
   private let steps: Set = ["save", "list", "undo", "here", "find_starts", "find_ends", "wait", "breaks", "send", "send_starts", "send_ends", "read", "read_starts", "read_ends", "snapshot", "event", "noise", "shop_ends", "join", "close", "open", "offline", "online", "look", "back", "take", "clear", "type", "try_again", "form"]
@@ -57,6 +57,8 @@ struct Story: Sendable, CustomTestStringConvertible {
     var id: String { ids.first ?? "" }
     /// The shop has another form by now than this app.
     var oldForm = false
+    /// The entry was on the screen when the app was closed.
+    var shownBefore = false
     init(_ own: StoryPhone, _ story: JSON, _ says: [Status.Name: String]) { (self.own, self.story, self.says, typed) = (own, story, says, story["words"]!.vals!) }
     var form: FormModel { own.form }
     var station: Station { own.station }
@@ -103,6 +105,7 @@ struct Story: Sendable, CustomTestStringConvertible {
     }
 
     func play(_ step: JSON) async throws {
+      if ["save", "look", "back", "take"].contains(step["do"]?.text ?? "") { for id in ids { station.shows(row: id, false) } }
       switch step["do"]!.text! {
       case "save":
         if let entry = step["entry"]?.number {
@@ -115,6 +118,13 @@ struct Story: Sendable, CustomTestStringConvertible {
         guard let shown = form.shown, let entry = form.entry else { throw StoryError("it was not taken, \(form.ask ?? "") \(String(describing: form.trouble))") }
         ids.append(shown)
         #expect(entry.send == story["send"]!.vals!, "what has to go out")
+      // Every row of the list is on the screen, until the person goes on to another page.
+      case "list":
+        form.another()
+        await own.quiet()
+        #expect(ids.allSatisfy { id in station.mine.contains { $0.id == id } }, "all of them are in the list")
+        for id in ids { station.shows(row: id, true) }
+        await own.quiet()
       case "send": try await own.send(.object(real(step["hears"]!)))
       case "send_starts": try await own.sendStarts()
       case "send_ends": try await own.sendEnds(.object(real(step["hears"]!)))
@@ -146,13 +156,14 @@ struct Story: Sendable, CustomTestStringConvertible {
         if !form.mayUndo { throw StoryError("there is no such button, \(station.said(id).status.name)") }
         await own.does { [form] in await form.askUndo() }
         try await own.answer("preview_undo", step["hears"]!)
-      case "list":
-        form.another()
-        await own.quiet()
-        #expect(ids.allSatisfy { id in station.mine.contains { $0.id == id } }, "all of them are in the list")
       case "shop_ends": try await own.end()
-      case "close": await own.close()
-      case "open": try await own.open()
+      case "close":
+        shownBefore = form.shown == id
+        await own.close()
+      // The entry that was on the screen is looked at again. Nobody asks about one that nobody sees.
+      case "open":
+        try await own.open()
+        if shownBefore { await look() }
       case "offline": await own.online(false)
       case "online": await own.online(true)
       case "look": await look()
@@ -170,23 +181,23 @@ struct Story: Sendable, CustomTestStringConvertible {
       }
     }
 
-    private static let savedOnce = ["two contents under one version", "an entry that was taken back, and its receipt does not fit",
-                                  "taken back without a receipt that fits", "taken back with a damaged receipt"]
-
     func judge() async throws {
       await own.quiet()
       if let right = oldForm ? "unsure" : story["say"]?.text {
         #expect(station.mine.contains { $0.id == id }, "the entry is in the list")
         let said = station.said(id)
-        let say = Words.say(said, .sccv).title == Words.checkArrived ? "sent_no_answer" : says[said.status.name] ?? said.status.name.rawValue
-        #expect(say == right)
-        // The list and the lock screen know nothing of a saved entry when the form does not.
-        // After a picture that was dropped it is the Saved that was known before, with its time.
-        #expect((station.job(id)?.state == .saved || right == "saved" && said.known?.state == .saved) == (right == "saved"), "the list")
-        if right == "saved" { #expect(own.news.last?.shown == .saved, "the lock screen") }
-        // It was Saved once in these, and the lock screen said so. Its last word may not be that one.
-        else if story["name"]!.text!.hasPrefix("saved, and then") || Self.savedOnce.contains(where: story["name"]!.text!.hasPrefix), right != "checking_again" { #expect(own.news.last?.shown != .saved, "the lock screen") }
-        else if right != "undone", right != "checking_again" { #expect(!own.news.contains { $0.shown == .saved }, "the lock screen") }
+        let say = switch (said.status.name, said.known) {
+        case (.saved, .some): "saved_at"
+        case (.undone, .some): "undone_at"
+        default: Words.say(said, .sccv).title == Words.checkArrived ? "sent_no_answer" : says[said.status.name] ?? said.status.name.rawValue
+        }
+        #expect(say == right, "\(say)")
+        // The history and the lock screen say the same.
+        #expect((station.state(id) == .saved) == ["saved", "saved_at"].contains(right), "the history")
+        if let last = own.news.last(where: { $0.id == id }) {
+          #expect((last.shown == .saved) == ["saved", "saved_at"].contains(right) && (last.shown == .undone) == ["undone", "undone_at"].contains(right), "the lock screen")
+          #expect(last.time == nil || last.time == said.known?.at || said.known == nil, "the time on the lock screen")
+        } else { #expect(!right.hasPrefix("saved") && !right.hasPrefix("undone"), "the lock screen") }
       }
       if let c = story["counts"] { #expect(try await station.atStake() == Stake(never: c["never"]!.number!, unknown: c["unknown"]!.number!, refused: c["refused"]!.number!), "it counts") }
       if let sends = story["sends"]?.number { #expect(own.sent.count == sends, "it went out so often") }
@@ -195,8 +206,8 @@ struct Story: Sendable, CustomTestStringConvertible {
       if let records = story["records"]?.number { #expect(own.records == records, "the records of the search") }
       if let again = story["tryAgain"]?.bool { #expect(station.said(id).asks == again, "the shop does not answer, try again") }
       if let atOnce = story["atOnce"]?.number { #expect(own.atOnce == atOnce, "questions at one time") }
-      if let questions = story["questions"]?.number { #expect(own.questions.count == questions, "it asked about a number so often") }
-      if let lines = story["lines"]?.number { #expect(own.lines == lines, "it opened a live line so often") }
+      if let questions = story["questions"]?.number { #expect(own.questions.count == questions, "it asked about a number so often: \(own.questions.count)") }
+      if let lines = story["lines"]?.number { #expect(own.lines == lines, "it opened a live line so often: \(own.lines)") }
       if let words = story["form"]?.vals { #expect(filled == words, "in the form") }
       for one in own.sent { #expect(one == story["send"]!.vals!, "what went out") }
       if let asks = story["asks"]?.bool {

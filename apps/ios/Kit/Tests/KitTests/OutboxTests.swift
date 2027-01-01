@@ -329,7 +329,7 @@ import Testing
     await #expect(throws: Misuse.closed) { try await storage.keep(entry, life: 0) }
     await #expect(throws: Misuse.closed) { try await storage.remember(entry, life: 0) }
     await #expect(throws: Misuse.closed) { try await storage.enqueue(job(), life: 0) }
-    try await storage.hear(Self.yes(entry.id), at: Date())
+    try await storage.keep(entry.id, Facts(version: 1, state: .waiting, at: Date()))
     try await storage.note(.there, on: entry.id)
     #expect(onDisk("PRIVATE NAME").isEmpty)
     try await storage.keep(entry, life: 1)
@@ -339,7 +339,7 @@ import Testing
     let storage = try Storage(nil)
     func entry(_ n: Int) -> Entry {
       var entry = Entry(id: "e\(n)", formId: "f", formVersion: 1, values: [:], send: [:], at: Date(timeIntervalSince1970: Double(n)))
-      if n > 0 { entry.last = Self.yes(entry.id) }
+      if n > 0 { entry.facts = Facts(version: 1, state: .waiting) }
       return entry
     }
     try await storage.keep(entry(0), life: 0)

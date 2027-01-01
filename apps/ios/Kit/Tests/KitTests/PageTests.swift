@@ -9,6 +9,46 @@ private let saved = Recorded.event("job-saved"), undone = Recorded.event("job-un
 private let full = Recorded.event("screen-full"), part = Recorded.event("screen-part")
 private func newId() -> String { UUID().uuidString.lowercased() }
 
+/// The page and what is known of the entries, fed like the app feeds them.
+private struct Both {
+  var page = Page(shopId: Recorded.shopId), book = Book(shopId: Recorded.shopId), time = 100.0
+  private var date: Date { Date(timeIntervalSince1970: time) }
+  func receive(_ e: LiveEvent) -> Both {
+    var next = self, told: [Page.Told]
+    next.time += 1
+    if next.book.line == .none { next.book.knocks(); next.book.lineOpens() }
+    (next.page, told) = page.hear(e)
+    for one in told {
+      switch one {
+      case .lost: next.book.lost()
+      case .oldRights: break
+      case .job: next.book.hint(Hint(e.job.job), next.time, next.date)
+      case .picture(let rights):
+        guard case .snapshot(let shot) = e.body else { break }
+        next.book.picture(shot.jobs.map(Hint.init), rights: rights, next.time, next.date)
+      }
+    }
+    return next
+  }
+  /// The shop is asked about it and says this, in time.
+  func answer(_ job: JobInSnapshot?) -> Both {
+    var next = self
+    var job = job
+    job?.rights = book.rights
+    let number = next.book.ask(job?.id ?? id, time, date)
+    _ = next.book.answer(number, job, proves: job?.proves(nil) ?? false, time)
+    return next
+  }
+  func reconnected() -> Both {
+    var next = self
+    next.page = page.reconnected()
+    next.book.lineEnds()
+    return next
+  }
+  var word: Book.Word { book.word(id) }
+}
+private let begun = Both().receive(Recorded.snapshot)
+
 @Suite struct PageTests {
   /// One whole save that was recorded from the real program: every event in its order, from the empty form to the receipt.
   @Test func a_real_save_from_the_first_key_to_the_receipt() throws {
@@ -38,9 +78,10 @@ private func newId() -> String { UUID().uuidString.lowercased() }
     #expect(proof.fields.allSatisfy { boxes.contains($0.key) })
   }
   @Test func seq_gap_asks_for_snapshot() {
-    let gap = fresh.receive(saved)
-    #expect(saved.seq > 2 && gap.needSnapshot && gap.jobs[id]?.state == .waiting)
-    #expect(!gap.receive(Recorded.snapshot.at(saved.seq + 1)).needSnapshot)
+    let gap = begun.receive(saved)
+    #expect(saved.seq > 2 && gap.page.needSnapshot && begun.word == .state(.waiting))
+    #expect(gap.word == .checking(again: false), "its version and its state count all the same, and nothing is proven by it")
+    #expect(!gap.receive(Recorded.snapshot.at(saved.seq + 1)).page.needSnapshot)
   }
   @Test func old_fence_is_ignored() {
     #expect(fresh.receive(saved.at(2, fence: fresh.fence - 1)) == fresh)
@@ -50,12 +91,13 @@ private func newId() -> String { UUID().uuidString.lowercased() }
     #expect(fresh.receive(other) == fresh)
   }
   @Test func late_success_after_restore_is_not_shown_as_saved() {
-    let one = fresh.receive(saved.at(2))
-    #expect(one.jobs[id]?.state == .saved)
+    let one = begun.receive(saved.at(2)).answer(saved.job.job)
+    #expect(one.word == .plain(.saved))
     let two = one.receive(undone.at(3).withJob { $0.headRev = 9 })
-    #expect(two.receive(saved.at(4).withJob { $0.headRev = 9 }).jobs[id]?.state == .undone)
+    #expect(two.receive(saved.at(4).withJob { $0.headRev = 9 }).word == .checking(again: true))
     let late = two.reconnected().receive(Recorded.snapshot.withShot { $0.headRev = 9; $0.jobs = [saved.job.job] })
-    #expect(late.jobs[id]?.state == .undone && late.headRev == 9)
+    #expect(late.word == .checking(again: true) && late.page.headRev == 9)
+    #expect(late.answer(saved.job.job).word == .checking(again: true) && late.answer(undone.job.job).word == .plain(.undone))
   }
   /// Every pair of states, in both orders: the higher version always stays.
   @Test func an_older_version_never_wins() {
@@ -63,7 +105,11 @@ private func newId() -> String { UUID().uuidString.lowercased() }
     for a in states { for b in states {
       var (low, high) = (a, b)
       (low.stateVersion, high.stateVersion) = (4, 5)
-      #expect(Page.latest(high, low) == high && Page.latest(low, high) == high)
+      for order in [[low, high], [high, low]] {
+        var book = Book(shopId: Recorded.shopId)
+        for job in order { book.hint(Hint(job), 1, Date(timeIntervalSince1970: 1)) }
+        #expect(book.facts(high.id)?.version == 5 && book.facts(high.id)?.state == high.state)
+      }
     } }
   }
   @Test func repeated_seq_changes_nothing() {
@@ -71,12 +117,13 @@ private func newId() -> String { UUID().uuidString.lowercased() }
     #expect(first.receive(undone.at(2)) == first)
   }
   @Test func asks_for_a_snapshot_when_a_record_arrives_ahead_of_a_saved_job() {
-    let checking = fresh.receive(Recorded.event("job-checking").at(2))
+    let checking = begun.receive(Recorded.event("job-checking").at(2))
     let ahead = checking.receive(Recorded.event("record-upsert").at(3).with { if case .record(var r) = $0 { r.rev = saved.job.headRev + 1; $0 = .record(r) } })
     let late = ahead.receive(saved.at(4))
-    #expect(late.needSnapshot && late.headRev == ahead.headRev && late.jobs[id]?.state == .checking)
-    let now = late.receive(Recorded.snapshot.at(5).withShot { $0.headRev = ahead.headRev; $0.jobs = [saved.job.job] })
-    #expect(!now.needSnapshot && now.jobs[id]?.state == .saved)
+    // The book of now is the later one, and nobody believes the word alone.
+    #expect(late.page.headRev == ahead.page.headRev && late.word == .checking(again: false))
+    let now = late.receive(Recorded.snapshot.at(5).withShot { $0.headRev = ahead.page.headRev; $0.jobs = [saved.job.job] })
+    #expect(!now.page.needSnapshot && now.word == .checking(again: false) && now.answer(saved.job.job).word == .plain(.saved))
   }
   @Test(arguments: [25, 43, 50]) func merges_text_and_colour_rows(_ rows: Int) throws {
     guard case .full(var f) = full.body, case .part(let p) = part.body else { return }
@@ -116,66 +163,65 @@ private func newId() -> String { UUID().uuidString.lowercased() }
 
 @Suite struct SaysTests {
   func job(_ state: JobState) -> LiveEvent { Recorded.event("job-" + state.rawValue.replacingOccurrences(of: "_", with: "-")) }
-  func page(_ state: JobState) -> Page { fresh.receive(job(state).at(2)) }
-  func shot(_ change: (inout LiveEvent.Snapshot) -> Void) -> Page { fresh.receive(Recorded.snapshot.at(2).withShot(change)) }
 
   @Test(arguments: JobState.allCases) func recorded(_ state: JobState) {
-    let said = says(page(state), id)
-    #expect(said.name.rawValue == state.rawValue)
-    #expect(said.position == (state == .waiting ? 3 : nil))
-    #expect((said.line != nil) == (state == .saved))
+    let now = begun.receive(job(state).at(2)), said = says(now.book.facts(id)?.state, now.book.position(id), now.page)
+    // Only an answer says that it is saved or undone.
+    #expect(said.name.rawValue == ([.saved, .undone].contains(state) ? "checking" : state.rawValue))
+    #expect(said.position == (state == .waiting ? 3 : nil) && said.line == nil)
   }
-  @Test func old_refusal_stays_in_its_language() { #expect(page(.refused).jobs[id]?.reason == "CODIGO JA CADASTRADO") }
+  @Test func old_refusal_stays_in_its_language() { #expect(begun.receive(job(.refused).at(2)).book.reason(id) == "CODIGO JA CADASTRADO") }
   @Test func offline_never_says_saved() {
-    #expect(says(page(.saved), id, PhoneState(offline: true)) == Status(name: .offline, offline: true, waiting: 0))
-    #expect(says(page(.typing), id, PhoneState(offline: true)).name == .typing)
-    #expect(says(page(.saved), "new", PhoneState(waiting: 3, offline: true)) == Status(name: .waiting_on_phone, offline: true, waiting: 3))
-    #expect(says(page(.saved).reconnected(), id).name == .refreshing)
+    #expect(says(.waiting, 0, fresh, PhoneState(offline: true)) == Status(name: .offline, offline: true, waiting: 0))
+    #expect(says(.typing, nil, fresh, PhoneState(offline: true)).name == .typing)
+    #expect(says(nil, nil, fresh, PhoneState(waiting: 3, offline: true)) == Status(name: .waiting_on_phone, offline: true, waiting: 3))
+    // What is proven stays true, and it says when that was.
+    let good = begun.receive(saved.at(2)).answer(saved.job.job), at = Date(timeIntervalSince1970: good.time)
+    #expect(good.word == .plain(.saved) && good.reconnected().word == .timed(.saved, at))
+    var off = good
+    off.book.offline()
+    #expect(off.word == .timed(.saved, at))
   }
   @Test func waking_has_its_own_words() {
-    #expect(says(fresh, id, PhoneState(databaseAsleep: true)).name == .database_asleep)
-    #expect(says(fresh, id, PhoneState(machine: .starting)).name == .machine_starting)
-    #expect(says(fresh, id, PhoneState(machine: .wait)).name == .machine_wait)
-    #expect(says(fresh.receive(Recorded.event("power-stopped").at(2)), id).name == .power_cut)
-    #expect(says(fresh.receive(Recorded.event("line-paused").at(2)), id).name == .line_paused)
-    #expect(says(fresh.receive(Recorded.event("keyboard-other").at(2)), id).name == .keyboard_taken)
+    func says(_ page: Page, _ phone: PhoneState = PhoneState()) -> Status.Name { Kit.says(.waiting, 0, page, phone).name }
+    #expect(says(fresh, PhoneState(databaseAsleep: true)) == .database_asleep)
+    #expect(says(fresh, PhoneState(machine: .starting)) == .machine_starting)
+    #expect(says(fresh, PhoneState(machine: .wait)) == .machine_wait)
+    #expect(says(fresh.receive(Recorded.event("power-stopped").at(2))) == .power_cut)
+    #expect(says(fresh.receive(Recorded.event("line-paused").at(2))) == .line_paused)
+    #expect(says(fresh.receive(Recorded.event("keyboard-other").at(2))) == .keyboard_taken)
   }
-  @Test(arguments: [Place.cloud, .practice, .old_pc]) func only_a_matching_phone_uses_a_receipt(_ place: Place) {
-    var row = page(.saved).jobs[id]!
+  @Test(arguments: [Place.cloud, .practice, .old_pc]) func only_a_matching_place_uses_a_receipt(_ place: Place) {
+    var row = saved.job.job
     row.receipt!.place = place
-    let now = shot { $0.headRev = row.receipt!.rev; $0.jobs = [row] }
-    for mode in [Place.cloud, .practice, .old_pc] {
-      let said = says(now, id, PhoneState(mode: mode))
-      let good: Status.Name = [.cloud: .saved, .practice: .practice, .old_pc: .read_back][mode]!
-      #expect(said.name == (mode == place ? good : .refreshing))
-      #expect((said.line != nil) == (mode == .cloud && place == .cloud))
-    }
+    for mode in [Place.cloud, .practice, .old_pc] { #expect((row.proof(for: nil, place: mode) == .good) == (mode == place)) }
+    // This app asks only about the shop in the cloud.
+    #expect(row.proves(nil) == (place == .cloud))
+    #expect(begun.receive(saved.at(2)).answer(row).word == (place == .cloud ? .plain(.saved) : .couldNotTell))
   }
   @Test(arguments: JobKind.allCases) func receipt_line_comes_from_this_job(_ kind: JobKind) {
-    var row = page(.saved).jobs[id]!
+    var row = saved.job.job
     (row.kind, row.receipt!.kind, row.receipt!.rowsBefore, row.receipt!.rowsAfter) = (kind, kind, 45, kind == .add ? 46 : 45)
     // An undo has its own evidence: the entry and the record that it took back, and one row less.
     if kind == .undo { (row.receipt!.changedRowKey, row.receipt!.fields, row.receipt!.targetJobId, row.receipt!.goneRowKey, row.receipt!.laterJobsSame, row.receipt!.rowsBefore) = (nil, [], newId(), "23", true, 46) }
-    let head = row.receipt!.rev
-    #expect(says(shot { $0.headRev = head; $0.jobs = [row] }, id).line == (kind == .add ? .init(kind: kind, added: 1, unchanged: 45) : .init(kind: kind)))
+    #expect(row.proves(nil) && savedLine(row.receipt!) == (kind == .add ? .init(kind: kind, added: 1, unchanged: 45) : .init(kind: kind)))
     row.receipt!.jobId = newId()
-    #expect(says(shot { $0.jobs = [row] }, id).name != .saved)
+    #expect(!row.proves(nil) && begun.answer(row).word != .plain(.saved))
   }
-  @Test func restore_makes_other_receipts_old_until_the_next_snapshot() {
-    let other = newId()
-    let now = page(.saved).receive(job(.saved).at(3).withJob { j in
-      (j.headRev, j.job.id, j.job.kind) = (9, other, .restore)
-      (j.job.receipt!.jobId, j.job.receipt!.kind, j.job.receipt!.rev) = (other, .restore, 9)
+  @Test func restore_makes_other_proofs_old_until_the_next_answer() {
+    let now = begun.receive(saved.at(2)).answer(saved.job.job).receive(job(.saved).at(3).withJob { j in
+      (j.headRev, j.job.id, j.job.kind) = (9, newId(), .restore)
+      (j.job.receipt!.jobId, j.job.receipt!.kind, j.job.receipt!.rev) = (j.job.id, .restore, 9)
     })
-    #expect(says(now, id).name == .refreshing)
+    #expect(now.word == .checking(again: true) && now.answer(saved.job.job).word == .plain(.saved))
   }
   @Test func leaving_out_an_undone_job_cannot_bring_back_a_late_receipt() {
-    let gone = page(.saved).receive(undone.at(3).withJob { $0.headRev = 9 })
-    let omitted = gone.receive(Recorded.snapshot.at(4).withShot { $0.headRev = 9; $0.jobs = [] })
-    #expect(says(omitted.receive(job(.saved).at(5).withJob { $0.headRev = 9 }), id).name != .saved)
+    let gone = begun.receive(saved.at(2)).answer(saved.job.job).receive(undone.at(3).withJob { $0.headRev = 9 })
+    let omitted = gone.receive(Recorded.snapshot.at(4).withShot { $0.headRev = 9; $0.jobs = [] }).receive(saved.at(5).withJob { $0.headRev = 9 })
+    #expect(omitted.word == .checking(again: true) && omitted.answer(saved.job.job).word == .checking(again: true))
   }
   @Test(arguments: [("aws", Status.Name.waiting), ("starting", .machine_starting), ("database", .database_asleep), ("wait", .machine_wait), ("practice", .waiting), ("old-app", .old_app)])
   func the_door_decides_the_words(_ answer: String, _ name: Status.Name) {
-    #expect(says(page(.waiting), id, PhoneState(door: Recorded.read(DoorAnswer.self, "requests/door-answer-" + answer))).name == name)
+    #expect(says(.waiting, 0, fresh, PhoneState(door: Recorded.read(DoorAnswer.self, "requests/door-answer-" + answer))).name == name)
   }
 }

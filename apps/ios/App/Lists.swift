@@ -74,8 +74,11 @@ struct EntriesView: View {
         .padding(.vertical, 4).contentShape(.rect)
       }
       .buttonStyle(.plain).accessibilityElement(children: .combine)
+      // The shop is asked about the rows that somebody sees, and about no other one.
+      .onAppear { station.shows(row: entry.id, true) }.onDisappear { station.shows(row: entry.id, false) }
     }
     .listStyle(.plain)
+    .onDisappear { for entry in station.mine { station.shows(row: entry.id, false) } }
     .overlay { if station.mine.isEmpty { ContentUnavailableView(Words.nothingYet, systemImage: "tray", description: Text(Words.intro)) } }
     .navigationTitle(Words.lastJobs)
   }

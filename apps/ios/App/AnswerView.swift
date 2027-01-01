@@ -8,16 +8,16 @@ struct AnswerView: View {
   @Binding var proof: Bool
 
   var body: some View {
-    let said = station.said(entry.id), saying = Words.say(said, form.program), tone = said.tone, job = station.job(entry.id)
+    let said = station.said(entry.id), saying = Words.say(said, form.program), tone = said.tone
     VStack(alignment: .leading, spacing: 14) {
       if said.status.name == .typing {
         VStack(alignment: .leading, spacing: 10) {
-          Bubble(text: saying.title, news: station.page?.boxNow?.key).padding(.leading, 12)
+          Bubble(text: saying.title, news: station.boxNow?.key).padding(.leading, 12)
           if let more = saying.more { Text(more).font(.subheadline).foregroundStyle(Paint.muted) }
         }
-      } else { fact(said, saying, tone, job) }
+      } else { fact(said, saying, tone) }
       if let trouble = form.trouble { Trouble(trouble: trouble) }
-      if let theirs = form.theirs { compare(theirs) } else if let preview = form.preview { undo(preview) } else if form.preparing || form.takingBack { moment } else { steps(said, job) }
+      if let theirs = form.theirs { compare(theirs) } else if let preview = form.preview { undo(preview) } else if form.preparing || form.takingBack { moment } else { steps(said) }
     }
     .frame(maxWidth: .infinity, alignment: .leading)
     .padding(.horizontal, 20).padding(.top, 16).padding(.bottom, 12)
@@ -30,7 +30,7 @@ struct AnswerView: View {
     } message: { Text(Words.twiceHint) }
   }
 
-  @ViewBuilder private func fact(_ said: Said, _ saying: Saying, _ tone: Tone, _ job: JobInSnapshot?) -> some View {
+  @ViewBuilder private func fact(_ said: Said, _ saying: Saying, _ tone: Tone) -> some View {
     HStack(alignment: .center, spacing: 14) {
       switch said.status.name {
       case .waiting: if let place = said.status.position, place > 1 { Slips(ahead: place - 1) }
@@ -58,7 +58,7 @@ struct AnswerView: View {
     .accessibilityElement(children: .combine)
     if said.status.name == .checking { Reading() }
     // The old program's own words, as it said them. A code of ours is not for the person.
-    if said.status.name == .refused, station.mayShow, let reason = job?.reason, reason.wholeMatch(of: /[a-z0-9_]+/) == nil {
+    if said.status.name == .refused, let reason = station.reason(entry.id), reason.wholeMatch(of: /[a-z0-9_]+/) == nil {
       PixelText(reason, Paint.oldWhite, size: reason.count > 22 ? 8 : 10).padding(.horizontal, 12).padding(.vertical, 9).background(Paint.oldBlack)
         .accessibilityElement(children: .combine)
     }
@@ -71,7 +71,9 @@ struct AnswerView: View {
     Image(systemName: symbol).font(.title.bold()).foregroundStyle(ink ?? tone.ink).accessibilityHidden(true)
   }
 
-  @ViewBuilder private func steps(_ said: Said, _ job: JobInSnapshot?) -> some View {
+  @ViewBuilder private func steps(_ said: Said) -> some View {
+    // The shop did not answer, and the person need not wait for the next time by itself.
+    if said.silent, said.asks, said.status.name != .unsure { main(Words.buttonRetry) { Task { await form.ask() } } }
     switch said.status.name {
     case .typing: EmptyView()
     case .refused: if entry.mayChange { main(Words.buttonChange) { form.changeIt() } } else { main(Words.buttonAnother) { form.another() } }

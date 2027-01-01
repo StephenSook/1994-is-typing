@@ -29,7 +29,7 @@ import Testing
     #expect([text("x", 1_048_576), text("x", 1_048_577), text("\u{e9}", 1_048_576), text("\u{e9}", 1_048_578)].map(taken) == [true, false, true, false])
   }
   @Test func one_odd_number_makes_the_whole_picture_a_lost_one() throws {
-    let event = Recorded.event("snapshot"), picture = String(decoding: try Contract.write(event), as: UTF8.self), page = Page(Proofs(shopId: event.shopId))
+    let event = Recorded.event("snapshot"), picture = String(decoding: try Contract.write(event), as: UTF8.self), page = Page(shopId: event.shopId)
     guard case .event = page.hear(picture) else { Issue.record("a good picture was lost"); return }
     guard case .lost = page.hear(picture.replacing(/"stateVersion":([0-9]+)/, maxReplacements: 1) { "\"stateVersion\":\($0.1).0" }) else { Issue.record("an odd number was taken"); return }
   }

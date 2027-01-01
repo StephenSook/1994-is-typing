@@ -19,7 +19,7 @@ import Testing
     var row = Recorded.read(RecordRow.self, "shapes/record-row")
     row.values = ["name": "ANN", "city": "RECIFE", "state": "SP"]
     row.rowVersion = 3
-    form.open(Found(row: row, shopId: two.world.guest.shopId, turn: two.station.turn))
+    form.open(Found(row: row, shopId: two.world.guest.shopId, turn: two.station.turn, rights: two.station.book.rights))
     form.change(box(form, "city"), to: "Olinda")
     await form.save()
     let id = try #require(form.shown)
@@ -55,7 +55,8 @@ import Testing
   @Test func a_saved_entry_that_the_shop_forgets_is_could_not_tell_and_never_goes_out_again_by_itself() async throws {
     let two = try Two(), (form, id) = try await two.open()
     await two.taken(id)
-    two.world.snapshot(2, [two.good(id)])
+    await two.proven(id)
+    await until { two.said(id) == .saved }
     #expect(two.said(id) == .saved, "the control")
     two.world.jobs[id] = nil
     two.world.say(.snapshot(.init(headRev: 43, eventNo: 300, power: .on, paused: false, jobs: [])), 3)
@@ -69,7 +70,7 @@ import Testing
   @Test func saved_comes_back_only_with_a_picture_from_after_the_question() async throws {
     let two = try Two(), (form, id) = try await two.open()
     await two.taken(id)
-    two.world.snapshot(2, [two.good(id)])
+    await two.proven(id)
     two.world.jobs[id] = nil
     await form.ask()
     #expect(two.said(id) == .unsure && two.station.job(id)?.state != .saved && !form.mayUndo, "the receipt is from before the answer")
@@ -82,7 +83,9 @@ import Testing
     gate.release()
     await again
     #expect(two.said(id) == .unsure)
+    two.instead["read_job"] = nil
     two.world.snapshot(3, [two.good(id, version: 5)])
+    await until { two.said(id) == .saved }
     #expect(two.said(id) == .saved, "the machine says it again, after the question")
   }
 
@@ -125,7 +128,7 @@ import Testing
     world.snapshot()
     let form = FormModel(world.station, reader: Reader(order: .mdy))
     let row = RecordRow(rev: 1, formId: "customer", key: "7", rowVersion: 1, hash: String(repeating: "a", count: 64), values: ["name": "MARIA", "city": "RECIFE", "birthday": "04/03/90"], copy: String(repeating: "b", count: 64))
-    form.open(Found(row: row, shopId: try #require(world.station.shop?.shopId), turn: world.station.turn))
+    form.open(Found(row: row, shopId: try #require(world.station.shop?.shopId), turn: world.station.turn, rights: world.station.book.rights))
     let birthday = box(form, "birthday")
     #expect(form.values["birthday"] == "03/04/90" && form.checked(birthday) == nil)
     form.change(birthday, to: "3/4/1990")

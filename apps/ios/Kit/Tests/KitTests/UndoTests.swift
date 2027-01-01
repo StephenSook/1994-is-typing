@@ -337,6 +337,7 @@ import Testing
     var gone = one.world.saved(one.id)
     (gone.state, gone.stateVersion, gone.receipt) = (.undone, 9, nil)
     one.picture(43, gone)
+    await until { station.said(one.id).status.name == .undone }
     #expect(station.said(one.id).status.name == .undone && !one.form.mayUndo)
   }
   @Test func a_waiting_goes_on_after_a_sleep_only_with_the_new_picture() async throws {
@@ -509,7 +510,7 @@ import Testing
     let world = try World(), form = FormModel(world.station, reader: Reader(order: .dmy)), row = BackendTests.row
     try await world.station.openGuestShop()
     world.snapshot()
-    form.open(Found(row: row, shopId: world.guest.shopId, turn: world.station.turn))
+    form.open(Found(row: row, shopId: world.guest.shopId, turn: world.station.turn, rights: world.station.book.rights))
     form.change(form.fields.first { $0.key == "name" }!, to: "Another Name")
     await form.save()
     let id = try #require(form.shown)

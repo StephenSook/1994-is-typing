@@ -29,7 +29,9 @@ public struct ServerError: Error, Equatable {
     var isFinal: Bool { self != .book_moved && self != .no_preview }
   }
   public var status: Int, code: String?, word: Word?
-  public init(status: Int, code: String? = nil, word: Word? = nil) { (self.status, self.code, self.word) = (status, code, word) }
+  /// So many seconds the shop wants to be left alone.
+  public var after: TimeInterval = 0
+  public init(status: Int, code: String? = nil, word: Word? = nil, after: TimeInterval = 0) { (self.status, self.code, self.word, self.after) = (status, code, word, after) }
 }
 public enum Misuse: Error, Equatable { case noShop, wrongShop, wrongForm, wrongAnswer, anotherShop, sameNumberOtherBody, closed, unread, oldPreview, anotherRecord }
 
@@ -44,7 +46,7 @@ public func cloudAnswer(_ data: Data, id: String, shopId: String, kind: JobKind?
   let same = job.id == id ? draftId == nil || answer.draftId == nil || answer.draftId == draftId : draftId != nil && answer.draftId == draftId
   guard same, answer.shopId == shopId, kind == nil || job.kind == kind else { throw Unclear.answer("Wrong job answer") }
   if whole == nil || job.receipt.map({ $0.place != .cloud }) == true {
-    (job.named, job.state, job.receipt, job.reason, job.unread) = (named ?? job.state, .unsure, nil, nil, UUID())
+    (job.named, job.state, job.receipt, job.reason) = (named ?? job.state, .unsure, nil, nil)
     throw Unclear.damaged(job)
   }
   // The receipt did not fit into the answer, so nobody can tell what is in the file.
@@ -100,7 +102,8 @@ public struct Clock {
   public static let network: Send = {
     let config = URLSessionConfiguration.ephemeral
     config.requestCachePolicy = .reloadIgnoringLocalCacheData
-    config.timeoutIntervalForRequest = Times.questionLimit
+    // Station gives up after 25 seconds by itself. What comes a little later is heard all the same, because it can speak against a Saved.
+    config.timeoutIntervalForRequest = 2 * Times.questionLimit
     let session = URLSession(configuration: config, delegate: NoRedirect(), delegateQueue: nil)
     return { request in
       let (bytes, response) = try await session.bytes(for: request)
@@ -109,7 +112,10 @@ public struct Clock {
         data.append(byte)
         if data.count > Contract.longest { bytes.task.cancel(); break }
       }
-      return (data, (response as? HTTPURLResponse)?.statusCode ?? 0)
+      let http = response as? HTTPURLResponse, status = http?.statusCode ?? 0
+      // The one question that is asked again and again by itself waits as long as the shop says.
+      if status >= 400, request.url?.lastPathComponent == "read_job", let after = http?.value(forHTTPHeaderField: "Retry-After").flatMap(TimeInterval.init), after > 0 { throw ServerError(status: status, after: after) }
+      return (data, status)
     }
   }()
 

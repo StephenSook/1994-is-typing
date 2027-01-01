@@ -72,7 +72,7 @@ extension JSON {
       if !fuse.dead { self.socket = next; self.sockets.append(next) }
       return next
     }
-    station.onNews = { job, at in if !fuse.dead { self.news.append(TypingState(job, at: at)) } }
+    station.onNews = { if !fuse.dead { self.news.append($0) } }
     form = FormModel(station, reader: Reader(order: .dmy))
     await storage.dies { fuse.dead }
     if offline { await station.setOffline(true) }
@@ -240,18 +240,16 @@ extension JSON {
   var records: Int { found.count(where: station.shows) }
 
   func machine(_ event: [String: JSON], other: Bool, line: Int?) async throws {
-    // A machine that is behind takes nothing away from what the shop answers.
-    let said = (event["jobs"]?.list ?? []).compactMap { $0["stateVersion"]?.number } + [event["stateVersion"]?.number].compactMap { $0 }
-    let stays = event["t"]?.text == "here" || standing?["job"]?["stateVersion"]?.number ?? 0 > said.max() ?? .max
+    let stays = event["t"]?.text == "here"
     try await noise(String(decoding: Contract.write(JSON.object(event.merging(["shopId": .text(other ? newNumber() : station.shop!.shopId), "fence": .number(2)]) { $1 })), as: UTF8.self), stays: stays, line: line)
   }
   /// Whatever the machine sends. The contract can refuse it, and the phone gets it all the same.
   func noise(_ text: String, stays: Bool = false, line: Int? = nil) async throws {
     if !stays { standing = nil }
     if let line { try await until("live line \(line) is there") { sockets.count >= line } }
-    // An older line can still bring something after the phone gave it up.
+    // A line can still bring something after the phone gave it up.
     var from = line.map { sockets[$0 - 1] }
-    if from == nil || from === socket {
+    if from == nil {
       try await until("the live line is open") { socket?.closed == 0 }
       from = socket
     }

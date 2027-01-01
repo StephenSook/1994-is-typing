@@ -23,13 +23,8 @@ public struct Entry: Codable, Sendable, Equatable, Identifiable {
   /// The order of day, month and year in which the person wrote the dates of `values`.
   public var order: DateRule.Order?
   public var at: Date
-  /// The last thing the shop said about it, and when. Shown with that time, never as the present state.
-  public var last: JobInSnapshot?
-  public var lastAt: Date?
-  /// Since when the form could say Saved, with a good receipt beside a picture of the book. Any newer word takes it away.
-  public var proven: Date?
-  /// Its version, its rights, and whether two different things were said. So the next start goes on from there.
-  public var mark: Proofs.Mark?
+  /// What is known of it: see Book, which is the only one that changes it. nil = the shop never said a word about it.
+  public var facts: Facts?
   public var shopId: String?
   /// The refused entry whose words the person took up again in this one. It makes room for this one in the same step.
   public var replaces: String?
@@ -44,7 +39,7 @@ public struct Entry: Codable, Sendable, Equatable, Identifiable {
   /// Something stands on the disk under this number, and nobody can read it. So nobody can tell, and it stays in the list.
   init(unreadable id: String, shop: String?, at: Date) {
     self.init(id: id, formId: "", formVersion: 0, values: [:], send: [:], at: at)
-    (shopId, last, lastAt) = (shop, JobInSnapshot(id: id, kind: .add, state: .unsure, stateVersion: 1), at)
+    (shopId, facts) = (shop, Facts(version: 1, state: .unsure, at: at))
   }
   public init(id: String, kind: JobKind = .add, formId: String, formVersion: Int, values: Vals, send: Vals, record: RecordRow? = nil, at: Date) {
     (self.id, self.kind, self.formId, self.formVersion, self.values, self.send, self.record, self.at) = (id, kind, formId, formVersion, values, send, record, at)
@@ -53,56 +48,17 @@ public struct Entry: Codable, Sendable, Equatable, Identifiable {
 
   /// The same words under a new number. Nothing that was heard under the old one is about this one.
   mutating func begin(as number: String, _ kind: JobKind, at now: Date) {
-    (id, self.kind, at, noted, last, lastAt, mark, proven) = (number, kind, now, nil, nil, nil, nil, nil)
+    (id, self.kind, at, noted, facts) = (number, kind, now, nil, nil)
   }
-  /// Keeps the newest thing the shop said, as far as its own evidence agrees with these words. The highest version stays, whatever comes late.
-  mutating func hear(_ job: JobInSnapshot, at now: Date) {
-    guard var next = Proofs.weigh(mark, job) else { return }
-    // The receipt holds what stands in the book. What stays on this phone is only the word about the entry, and when it was said.
-    var word = job.believed(for: self)
-    (word.receipt, word.receiptTooLarge) = (nil, nil)
-    if let mark, let last, mark.version == next.version, last.stateVersion == mark.version, mark.rights == next.rights, last.unread == nil, last.receiptTooLarge != true, job.unread == nil, mark.state == job.state {
-      // The same state once more. Another reason, or a receipt that proves it no more, is a second content of one version.
-      if last.reason != word.reason || last.state != .unsure && word.state == .unsure { next.torn = true }
-    }
-    if next.torn, word.unread == nil { word = Page.neither(word) }
-    word.stateVersion = next.version
-    (last, lastAt, mark) = (word, now, next)
-    if word.state != .saved { proven = nil }
-  }
-  /// Only the version and the state of an answer whose receipt nobody can read. The last word stays as it is, but Saved is proven no more by an
-  /// older one, or by one that another speaks against.
-  mutating func noted(_ job: JobInSnapshot) {
-    guard let next = Proofs.weigh(mark, job) else { return }
-    mark = next
-    if next.torn || next.version != last?.stateVersion { proven = nil }
-  }
-  /// The shop does not know this number any more. Its last word stays as what was known, but nothing that comes now is weighed against it.
-  mutating func ended() { (mark, proven) = (nil, nil) }
-  /// What this phone knows already, for a disk that had no room before.
-  mutating func take(_ newer: Entry) {
-    guard newer.mark?.version ?? 0 >= mark?.version ?? 0 else { return }
-    (last, lastAt, mark, proven) = (newer.last, newer.lastAt, newer.mark, newer.proven)
-  }
-
-  /// The shop's values go: what the record held, and the reason of the shop. The person's own words stay.
-  mutating func letGo() {
-    record?.values = [:]
-    forget()
-  }
-  /// Of the last word of the shop only the state and its time stay. Its reason can be a line of the old screen.
-  mutating func forget() {
-    guard var word = last, word.receipt != nil || word.reason != nil else { return }
-    // So that the next answer of the same version counts, and is not one that speaks against this.
-    (word.receipt, word.reason, word.receiptTooLarge) = (nil, nil, true)
-    last = word
-  }
+  /// The shop's values go. The person's own words stay.
+  mutating func letGo() { record?.values = [:] }
 
   /// Did this phone send that box? The machine fills some by itself, for example the number of a new customer.
   public func sent(_ key: String) -> Bool { send[key] != nil }
 
-  /// The machine had it in its hands, by the last word of the shop. So it can stand in the book, whatever the shop says about its number now.
-  public var mayBeTyped: Bool { last.map { [.typing, .checking, .saved, .unsure].contains($0.state) } ?? false }
+  /// The last state that the shop named.
+  public var state: JobState? { facts?.state }
+  public var mayBeTyped: Bool { facts?.mayBeTyped ?? false }
 
   /// Can its words be changed or sent once more? What takes back another entry has no words of its own.
   public var mayChange: Bool { !formId.isEmpty && kind == .add || (kind == .edit && row != nil) }
@@ -181,6 +137,8 @@ public struct Kept: Sendable {
   public var places = 0, fresh = 0
   /// The rights of this person in this shop, as the last picture said.
   public var rights = 0
+  /// The undos and restores that disturbed the entries already, each with its version. See Book.
+  public var operations: [String: Int] = [:]
 }
 public struct Failed: Sendable, Equatable { public let id: String?, body: Data, reason: String }
 public struct StorageError: Error { public let code: Int32 }
@@ -223,7 +181,7 @@ public actor Storage {
     for option in beside == 0 ? ["", "?immutable=1"] : [""] {
       var handle: OpaquePointer?
       let opened = sqlite3_open_v2(file.absoluteString + option, &handle, SQLITE_OPEN_READONLY | SQLITE_OPEN_URI | SQLITE_OPEN_FULLMUTEX, nil)
-      if opened == SQLITE_OK, let handle, sqlite3_exec(handle, "SELECT refusal FROM line; SELECT person FROM place; SELECT id FROM mine; SELECT id FROM unsent", nil, nil, nil) == SQLITE_OK {
+      if opened == SQLITE_OK, let handle, sqlite3_exec(handle, "SELECT refusal FROM line; SELECT person FROM place; SELECT version FROM operations; SELECT id FROM mine; SELECT id FROM unsent", nil, nil, nil) == SQLITE_OK {
         self.handle = Handle(handle)
         return
       }
@@ -258,6 +216,7 @@ public actor Storage {
       CREATE TABLE IF NOT EXISTS mine (id TEXT PRIMARY KEY, at REAL NOT NULL, shop TEXT, entry BLOB NOT NULL);
       CREATE TABLE IF NOT EXISTS place (one INTEGER PRIMARY KEY CHECK (one = 1), shop TEXT NOT NULL, person TEXT NOT NULL, joined INTEGER NOT NULL, ends TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS rights (shop TEXT PRIMARY KEY, n INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS operations (shop TEXT NOT NULL, id TEXT NOT NULL, version INTEGER NOT NULL, PRIMARY KEY (shop, id)) WITHOUT ROWID;
       CREATE TABLE IF NOT EXISTS draft (one INTEGER PRIMARY KEY CHECK (one = 1), shop TEXT, words BLOB NOT NULL);
       """, nil, nil, nil)
     guard ready == SQLITE_OK else { throw StorageError(code: ready) }
@@ -314,7 +273,7 @@ public actor Storage {
         try run("DELETE FROM mine WHERE id = ? AND EXISTS (SELECT 1 FROM mine WHERE id = ?)", [.text(answer.id), .text(id)])
         try run("UPDATE mine SET id = ? WHERE id = ?", [.text(answer.id), .text(id)])
       }
-      try write(news: answer, at)
+      try change(answer.id) { if $0.facts == nil { $0.facts = Facts(version: answer.stateVersion, state: answer.claim, at: at) } }
       try run("DELETE FROM line WHERE place = ?", [.int(place)])
     }
   }
@@ -348,7 +307,7 @@ public actor Storage {
       never: try count("SELECT count(*) FROM unsent WHERE shop = ?") + count("SELECT count(*) FROM line WHERE shop = ? AND NOT \(out)"),
       // Also a wish to take something back, or to insist on it, whose answer got lost. It stands only among the last entries.
       unknown: try count("SELECT count(*) FROM line WHERE shop = ? AND \(out)") + count("""
-        SELECT count(*) FROM mine WHERE shop = ? AND CASE WHEN json_valid(CAST(entry AS TEXT)) THEN json_extract(CAST(entry AS TEXT), '$.last') IS NULL ELSE 0 END
+        SELECT count(*) FROM mine WHERE shop = ? AND CASE WHEN json_valid(CAST(entry AS TEXT)) THEN json_extract(CAST(entry AS TEXT), '$.facts') IS NULL ELSE 0 END
           AND id NOT IN (SELECT id FROM unsent) AND NOT EXISTS (SELECT 1 FROM line WHERE \(Self.number) = mine.id) AND NOT EXISTS (SELECT 1 FROM failed WHERE failed.id = mine.id)
         """),
       refused: try count("SELECT count(*) FROM failed WHERE shop = ?"))
@@ -367,6 +326,7 @@ public actor Storage {
     kept.moment = reads
     guard let shop else { return kept }
     kept.rights = try rights(shop)
+    for row in try rows("SELECT id, version FROM operations WHERE shop = ?", [.text(shop)]) { kept.operations[row.text(0)] = Int(row.int(1)) }
     (kept.line, kept.places) = (try line(shop: shop), try count(shop: shop))
     kept.fresh = Int(try rows("SELECT count(*) FROM line WHERE shop = ? AND checking = ?", [.text(shop), .int(Step.new.rawValue)])[0].int(0))
     kept.failed = Dictionary(try failed(shop: shop).compactMap { one in one.id.map { ($0, one.reason) } }) { _, b in b }
@@ -401,30 +361,25 @@ public actor Storage {
   }
   public func remember(_ entry: Entry, life: Int) throws {
     try mayWrite(entry, life)
-    let older = try mine().filter { $0.kind == entry.kind && $0.over != nil && $0.over == entry.over && $0.last == nil && $0.id != entry.id }
+    let older = try mine().filter { $0.kind == entry.kind && $0.over != nil && $0.over == entry.over && $0.facts == nil && $0.id != entry.id }
     try inOneStep { for one in older { try drop(one.id) }; try write(entry) }
   }
   /// Takes away one that was only remembered, because the shop refused what it asked for.
   public func drop(_ id: String) throws { try run("DELETE FROM mine WHERE id = ?", [.text(id)]) }
   /// The two things that change in an entry later. Each writes only its own part of what stands on the disk at that moment, so neither
   /// can take the other back. One that was taken away stays away.
-  /// False = no entry of this phone.
-  @discardableResult public func hear(_ job: JobInSnapshot, at: Date) throws -> Bool {
-    guard try !rows("SELECT 1 FROM mine WHERE id = ?", [.text(job.id)]).isEmpty else { return false }
-    try inOneStep { try write(news: job, at) }
-    return true
-  }
-  /// The same for what this phone had no room for before. Its receipt is gone, so weighing it once more would take Saved away.
-  public func catchUp(_ entry: Entry) throws {
+  /// What is known of it now, as one piece. Once the shop has it, it waits for nothing here, and an earlier refusal was not the last word.
+  public func keep(_ id: String, _ facts: Facts) throws {
     try inOneStep {
-      try change(entry.id) { $0.take(entry) }
-      if entry.last != nil { try settled(entry.id) }
+      try change(id) { $0.facts = facts }
+      if facts.version > 0 || facts.gone { for table in ["line", "failed"] { try run("DELETE FROM \(table) WHERE \(Self.number) = ?", [.text(id)]) } }
     }
   }
-  /// Nobody could read the receipt, so the entry stays where it is, and only the version and the state are kept.
-  public func noted(_ job: JobInSnapshot) throws { try inOneStep { try change(job.id) { $0.noted(job) } } }
-  public func ended(_ id: String) throws { try inOneStep { try change(id) { $0.ended() } } }
-  public func prove(_ id: String, _ at: Date?) throws { try inOneStep { try change(id) { $0.proven = at } } }
+  /// An undo or a restore disturbs only once, also after the next start.
+  public func keep(operations: [String: Int], shop: String) throws {
+    guard try place()?.shopId == shop else { return }
+    try inOneStep { for (id, version) in operations { try run("INSERT OR REPLACE INTO operations VALUES (?, ?, ?)", [.text(shop), .text(id), .int(Int64(version))]) } }
+  }
   public func note(_ noted: Entry.Noted, on id: String) throws { try inOneStep { try change(id) { $0.noted = noted } } }
   private func change(_ id: String, _ change: (inout Entry) -> Void) throws {
     guard var entry = try rows("SELECT entry, shop FROM mine WHERE id = ?", [.text(id)]).first.flatMap(Self.entry) else { return }
@@ -437,13 +392,6 @@ public actor Storage {
     guard try place()?.shopId == shop else { return }
     try run("INSERT OR REPLACE INTO rights VALUES (?, max(?, coalesce((SELECT n FROM rights WHERE shop = ?), 0)))", [.text(shop), .int(Int64(rights)), .text(shop)])
   }
-  /// The highest version stays, whatever comes late.
-  private func write(news job: JobInSnapshot, _ at: Date) throws {
-    try change(job.id) { $0.hear(job, at: at) }
-    try settled(job.id)
-  }
-  /// Whatever the shop says about it: it has it. So it waits for nothing here, and an earlier refusal was not the last word.
-  private func settled(_ id: String) throws { for table in ["line", "failed"] { try run("DELETE FROM \(table) WHERE \(Self.number) = ?", [.text(id)]) } }
   private func mayWrite(_ entry: Entry, _ life: Int) throws {
     guard life == self.life, entry.shopId.map({ !left.contains($0) }) ?? true else { throw Misuse.closed }
   }
@@ -454,7 +402,7 @@ public actor Storage {
     try run("""
       DELETE FROM mine WHERE id NOT IN (SELECT id FROM mine ORDER BY at DESC LIMIT ?) AND id NOT IN (SELECT id FROM unsent)
         AND NOT EXISTS (SELECT 1 FROM line WHERE \(Self.number) = mine.id) AND NOT EXISTS (SELECT 1 FROM failed WHERE failed.id = mine.id)
-        AND CASE WHEN json_valid(CAST(entry AS TEXT)) THEN json_extract(CAST(entry AS TEXT), '$.last') IS NOT NULL ELSE 0 END
+        AND CASE WHEN json_valid(CAST(entry AS TEXT)) THEN json_extract(CAST(entry AS TEXT), '$.facts') IS NOT NULL ELSE 0 END
       """, [.int(Int64(Self.lastEntries))])
   }
   /// The one way of an entry to the disk, and the draft has one of its own. What came out of a book is only ever in memory.
@@ -466,10 +414,6 @@ public actor Storage {
   private static func entry(_ row: Row) -> Entry? {
     var entry = try? JSONDecoder().decode(Entry.self, from: row.data(0))
     entry?.shopId = row.optionalText(1)
-    if let mark = entry?.mark, var last = entry?.last {
-      (last.rights, last.torn) = (mark.rights, mark.torn)
-      entry?.last = last
-    }
     return entry
   }
 
@@ -480,7 +424,7 @@ public actor Storage {
     _ = try? rows("PRAGMA wal_checkpoint(TRUNCATE)", [])
   }
   private func wipe(_ shop: String) throws {
-    for table in ["line", "ids", "failed", "unsent", "mine", "draft", "place", "rights"] { try run("DELETE FROM \(table) WHERE shop = ?", [.text(shop)]) }
+    for table in ["line", "ids", "failed", "unsent", "mine", "draft", "place", "rights", "operations"] { try run("DELETE FROM \(table) WHERE shop = ?", [.text(shop)]) }
   }
 
   // MARK: The shop
@@ -533,7 +477,7 @@ public actor Storage {
 
   /// Everything on this phone is gone after this, also from the free pages of the file. `life` is the number of the life that begins now.
   public func forgetEverything(life: Int) throws {
-    try inOneStep { for table in ["line", "ids", "failed", "unsent", "mine", "draft", "place", "rights"] { try run("DELETE FROM \(table)", []) } }
+    try inOneStep { for table in ["line", "ids", "failed", "unsent", "mine", "draft", "place", "rights", "operations"] { try run("DELETE FROM \(table)", []) } }
     self.life = life
     // The rows are overwritten already. This only makes the file small again, and it needs room that a full phone does not have.
     try? run("VACUUM", [])

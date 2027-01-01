@@ -31,6 +31,7 @@ import Observation
     didSet {
       guard shown != oldValue else { return }
       opened += 1
+      station.shows(entry: shown)
       keepIt()
     }
   }
@@ -328,7 +329,6 @@ import Observation
     // What was said about the one before is not about this one.
     if shown != id { (trouble, mayDouble) = (nil, false) }
     shown = id
-    if station.job(id) == nil, station.shop != nil { try? await station.read(id) }
   }
   /// Asks once more what became of the entry on the screen, with its own number.
   public func ask() async {
@@ -434,7 +434,7 @@ import Observation
       station.onError(error)
       guard here == opened else { return }
       // Without an answer nobody knows whether the shop has it. It is an entry of its own, and that one is asked about.
-      if let wish = station.mine.first(where: { $0.kind == .undo && $0.over == entry.id && $0.last?.state.isNotIn != true }) { shown = wish.id } else { trouble = .failed }
+      if let wish = station.mine.first(where: { $0.kind == .undo && $0.over == entry.id && $0.state?.isNotIn != true }) { shown = wish.id } else { trouble = .failed }
     }
   }
   /// A shop of one's own. When something of the shop before would go away, nothing happens until the person has seen what.

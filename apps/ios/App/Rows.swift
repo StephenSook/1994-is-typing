@@ -119,12 +119,12 @@ struct SentRow: View {
   }
   /// What the receipt found in the file for this box. Only from a job that is saved.
   private var found: ReceiptView.Line? {
-    guard station.job(entry.id)?.state == .saved else { return nil }
+    guard station.state(entry.id) == .saved else { return nil }
     return station.receipt(entry.id)?.fields.first { $0.key == field.key }
   }
 
   var body: some View {
-    let value = form.words(of: entry)[field.key] ?? entry.send[field.key] ?? "", now = phase == .started && station.job(entry.id)?.state == .typing
+    let value = form.words(of: entry)[field.key] ?? entry.send[field.key] ?? "", now = phase == .started && station.state(entry.id) == .typing
     let right = phase == .matched || found.map { $0.asked != nil && $0.found == $0.asked } == true
     let old = found?.shown ?? (phase == .matched || phase == .changed ? typed : "")
     Row(label: Words.label(field), paper: now ? Paint.typing : nil, labelInk: now ? Paint.onTyping : Paint.muted) {

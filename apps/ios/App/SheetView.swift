@@ -37,7 +37,7 @@ struct SheetView: View {
         }
         .scrollDismissesKeyboard(.interactively)
         .onChange(of: box) { _, key in if let key { withAnimation { scroll.scrollTo(key, anchor: .center) } } }
-        .onChange(of: station.page?.boxNow?.key) { _, key in if entry != nil, !onePage, let key { withAnimation { scroll.scrollTo(key, anchor: .center) } } }
+        .onChange(of: station.boxNow?.key) { _, key in if entry != nil, !onePage, let key { withAnimation { scroll.scrollTo(key, anchor: .center) } } }
       }
     }
     .safeAreaInset(edge: .bottom, spacing: 0) { if entry == nil, box != nil { keys } else if entry == nil || !onePage { foot } }
@@ -56,7 +56,7 @@ struct SheetView: View {
 
   @ViewBuilder private var strip: some View {
     if let screen = station.screen, station.sees, box == nil, height != .compact {
-      LiveStrip(screen: screen, target: station.page?.boxNow, form: form, open: openScreen)
+      LiveStrip(screen: screen, target: station.boxNow, form: form, open: openScreen)
     }
   }
 

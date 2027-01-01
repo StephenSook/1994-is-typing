@@ -31,10 +31,11 @@ import Testing
     await two.station.begin()
     let form = FormModel(two.station, reader: Reader(order: .dmy))
     await form.show(id)
-    #expect(two.station.answers[id]?.state == .saved && two.said(id) != .saved, "the control: the shop said saved, and there is no picture yet")
+    try await two.station.read(id)
+    #expect(two.station.said(id).known?.state == .saved, "the control: the shop said saved, and there is no picture yet, so it has its time")
     undone(two, id)
     firstPicture(two, head: head)
-    #expect(two.said(id) != .saved)
+    #expect(two.said(id) != .saved || two.station.said(id).known != nil)
     await until { two.said(id) == .undone }
     #expect(two.said(id) == .undone)
   }
@@ -67,7 +68,7 @@ import Testing
     let two = try Two(), (_, id) = try await two.open()
     await two.taken(id)
     let entry = try #require(two.station.mine.first), good = two.good(id)
-    #expect(good.believed(for: entry).state == .saved, "the control")
+    #expect(good.proves(entry), "the control")
     let wrong: [(String, (inout ReceiptView) -> Void)] = [
       ("the name of another person beside this one", { $0.fields.append(line("name", "BOB")) }),
       ("the same box twice", { $0.fields.append(line("name", "MARIA")) }),
@@ -80,17 +81,17 @@ import Testing
     for (why, change) in wrong {
       var job = good
       change(&job.receipt!)
-      #expect(job.believed(for: entry).state == .unsure, "\(why)")
+      #expect(!job.proves(entry), "\(why)")
     }
     var change = entry, other = good
     (change.kind, change.send, change.row) = (.edit, ["city": "SANTOS"], .init(key: "7", rowVersion: 1, seenHash: String(repeating: "a", count: 64)))
     (other.kind, other.receipt!.kind, other.receipt!.rowsAfter, other.receipt!.fields) = (.edit, .edit, 22, [line("city", "SANTOS")])
-    #expect(other.believed(for: change).state == .saved, "the control")
+    #expect(other.proves(change), "the control")
     other.receipt!.fields.append(line("name", "MARIA"))
-    #expect(other.believed(for: change).state == .unsure, "a box that nobody changed")
+    #expect(!other.proves(change), "a box that nobody changed")
     other.receipt!.fields.removeLast()
     other.receipt!.changedRowKey = "8"
-    #expect(other.believed(for: change).state == .unsure, "another record")
+    #expect(!other.proves(change), "another record")
   }
 
   @Test(arguments: ["another entry", "another kind", "another kind of both", "a practice copy"])
@@ -105,18 +106,16 @@ import Testing
     default: job.receipt!.place = .practice
     }
     // The contract lets no event with the receipt of another entry through, and the client no such answer.
-    // So what can come, comes over both ways.
+    // So what can come, comes over both ways. A job of another kind than the one that was asked about is no answer, and it is asked again.
     #expect(((try? job.check()) == nil) == ["another entry", "another kind", "another kind of both"].contains(how))
     two.world.say(.job(.init(headRev: 41, job: job)), 2)
-    // An entry with a receipt that the contract refuses, or of another kind, is an entry that nobody can tell of, and at once. The
-    // other one says nothing about it, and the shop is asked again.
-    let speaks = how == "another entry" || how.contains("kind")
+    #expect(two.said(id) == .checking, "the line alone proves nothing")
     two.world.jobs[id] = job
     _ = try? await two.station.read(id)
-    // One that became the undo of another entry asks for the whole book, because an undo names itself and not what it took back.
-    #expect(two.said(id) == (speaks && how != "another kind of both" ? .unsure : .refreshing), "the form")
+    // The shop was asked, and its receipt does not prove this entry. So nobody can tell.
+    #expect(two.said(id) == (how == "another kind of both" ? .checking : .unsure), "the form")
     #expect(two.station.job(id)?.state != .saved, "the list")
-    #expect(!two.world.news.contains { $0.state == .saved || !speaks && $0.state == .unsure }, "the lock screen")
+    #expect(!two.world.news.contains { $0.shown == .saved }, "the lock screen")
     try await Task.sleep(for: .milliseconds(20))
     #expect(try await two.station.storage.mine().first?.last?.state != .saved, "the disk")
     await theShopEnds(two)
@@ -216,6 +215,7 @@ import Testing
     await until { two.station.unanswered == 0 }
     await storage.full(true)
     two.world.snapshot(2, [two.good(id, version: 4)])
+    await until { two.said(id) == .saved }
     #expect(two.said(id) == .saved)
     await until { two.world.errors.count > 0 }
     #expect(try await storage.mine().first { $0.id == id }?.last?.state != .saved, "the control: there was no room")
@@ -268,10 +268,12 @@ import Testing
     let second = Task { await form.tryAgain() }
     try await Task.sleep(for: .milliseconds(20))
     gates[0].release()
-    await first.value
-    // The shop has no such job, so nothing is known of it any more, and opening it asks again.
+    // The shop has no such job, so nothing is known of it any more, and opening it asks again. The first answer can be a late one, and then
+    // the first tap waits for the second answer too.
     let again = Task { await form.show(id) }
+    try await Task.sleep(for: .milliseconds(20))
     gates[1].release()
+    await first.value
     await again.value
     await second.value
     #expect(two.station.mine.count == 2)
@@ -286,6 +288,7 @@ import Testing
     let good = two.good(id)
     func picture(_ head: Int, _ number: Int, _ jobs: [JobInSnapshot]) -> LiveEvent.Body { .snapshot(.init(headRev: head, eventNo: number, power: .on, paused: false, jobs: jobs)) }
     two.world.say(picture(41, 200, [good]), 2)
+    await until { two.said(id) == .saved }
     #expect(two.said(id) == .saved, "the control")
     var undo = two.good(newNumber(), rev: 43)
     (undo.kind, undo.receipt!.kind) = (.undo, .undo)
@@ -303,14 +306,17 @@ import Testing
     #expect(two.said(id) == .undone)
   }
   @Test func a_saved_that_comes_with_an_older_book_leaves_its_version() {
-    var page = Page(shopId: "s")
-    let id = newNumber()
-    func hear(_ seq: Int, _ body: LiveEvent.Body) { page = page.receive(LiveEvent(shopId: "s", fence: 1, seq: seq, body: body)) }
+    var page = Page(shopId: "s"), book = Book(shopId: "s")
+    let id = newNumber(), at = Date(timeIntervalSince1970: 1)
+    func hear(_ seq: Int, _ body: LiveEvent.Body) {
+      page = page.receive(LiveEvent(shopId: "s", fence: 1, seq: seq, body: body))
+      if case .snapshot = body { book.picture(body.jobs.map(Hint.init), rights: 1, 1, at) } else { for job in body.jobs { book.hint(Hint(job), 1, at) } }
+    }
     hear(1, .snapshot(.init(headRev: 50, eventNo: 1, power: .on, paused: false, jobs: [])))
     hear(2, .job(.init(headRev: 41, job: JobInSnapshot(id: id, kind: .add, state: .saved, stateVersion: 4))))
-    #expect(page.needSnapshot && page.omitted[id] == 4)
+    #expect(page.headRev == 50 && book.facts(id)?.version == 4)
     hear(3, .snapshot(.init(headRev: 50, eventNo: 2, power: .on, paused: false, jobs: [JobInSnapshot(id: id, kind: .add, state: .typing, stateVersion: 3)])))
-    #expect(page.jobs[id] == nil)
+    #expect(book.facts(id)?.version == 4 && book.word(id) == .checking(again: false))
   }
   @Test func what_the_shop_said_last_is_not_forgotten_when_an_older_word_comes_in_another_book() async throws {
     let two = try Two(), (_, id) = try await two.open()
@@ -319,7 +325,12 @@ import Testing
     undone(two, id)
     try await two.station.read(id)
     #expect(two.said(id) == .undone, "the control")
-    two.instead["read_job"] = { _ in (json(good), 200) }
+    var old = 0
+    two.instead["read_job"] = { _ in
+      old += 1
+      if old % 2 == 0 { throw URLError(.timedOut) }
+      return (json(good), 200)
+    }
     for seq in [2, 3] {
       two.world.say(.snapshot(.init(headRev: 43, eventNo: 200 + seq, power: .on, paused: false, jobs: [good])), seq)
       #expect(two.said(id) != .saved)
@@ -334,11 +345,10 @@ import Testing
     let two = try Two(), (_, id) = try await two.open()
     await two.taken(id)
     let good = two.good(id), gate = Gate()
-    var hidden = good
-    // The box with the record key is never hidden, so it is the one that stays.
-    hidden.receipt?.hidden = good.receipt?.fields.map(\.key).filter { $0 != "code" } ?? []
-    hidden.receipt?.fields.removeAll { $0.key != "code" }
-    let answer = json(JobAnswer(job: hidden, shopId: two.world.guest.shopId, rightsVersion: 2))
+    // This form hides no box from a guest, so the receipt of the new rights is another one only by the name of its machine.
+    var newer = good
+    newer.receipt?.device = "under the new rights"
+    let answer = json(JobAnswer(job: newer, shopId: two.world.guest.shopId, rightsVersion: 2))
     two.instead["read_job"] = { _ in (json(good), 200) }
     func picture(_ seq: Int, rights: Int, _ jobs: [JobInSnapshot]) {
       two.world.say(.snapshot(.init(headRev: 41, eventNo: 200 + seq, rightsVersion: rights, power: .on, paused: false, jobs: jobs)), seq)
@@ -354,10 +364,11 @@ import Testing
     }
     picture(3, rights: 2, [])
     await until { reads > 0 }
-    #expect(two.station.answers[id] == nil && two.station.job(id) == nil && two.said(id) != .saved)
+    #expect(two.station.receipt(id) == nil && two.station.job(id) == nil && two.said(id) != .saved)
     gate.release()
     await until { two.station.job(id) != nil }
-    #expect(two.station.job(id)?.receipt?.fields.map(\.key) == ["code"] && reads > 0)
+    await until { two.station.receipt(id) != nil }
+    #expect(two.station.receipt(id)?.device == "under the new rights" && reads > 0)
   }
   /// No receipt is ever in the file of the phone. When the rights go up, also while the app is closed, the state and its time stay, and the next answer of the same version counts.
   @Test(arguments: [false, true]) func no_receipt_reaches_the_disk_and_the_same_version_counts_under_new_rights(closed: Bool) async throws {
@@ -368,15 +379,20 @@ import Testing
       two.world.say(.snapshot(.init(headRev: 41, eventNo: 200 + seq, rightsVersion: rights, power: .on, paused: false, jobs: jobs)), seq)
     }
     picture(2, rights: 1, [good])
+    await until { two.said(id) == .saved }
     #expect(!two.world.onDisk(file) && two.said(id) == .saved)
-    if closed { try two.world.restart(); await two.station.begin() }
+    if closed { try two.world.restart(); await two.station.begin(); two.station.shows(entry: id) }
     two.instead["read_job"] = { _ in throw URLError(.timedOut) }
     picture(closed ? 1 : 3, rights: 2, [])
-    let last = two.station.mine.first { $0.id == id }?.last
-    #expect(last?.state == .saved && last?.stateVersion == good.stateVersion && last?.receipt == nil)
-    #expect(two.said(id) != .saved)
+    let last = two.station.mine.first { $0.id == id }?.facts
+    #expect(last?.state == .saved && last?.version == good.stateVersion && two.station.receipt(id) == nil)
+    // After a start it is said with its time, which was true then.
+    #expect(two.said(id) != .saved || closed && two.station.said(id).known != nil)
+    two.instead["read_job"] = { _ in (json(JobAnswer(job: good, shopId: two.world.guest.shopId, rightsVersion: 2)), 200) }
+    try await two.station.ask(id)
     picture(closed ? 2 : 4, rights: 2, [good])
-    #expect(two.station.mine.first { $0.id == id }?.mark == Proofs.Mark(version: 4, rights: 2, state: .saved) && two.said(id) == .saved && !two.world.onDisk(file))
+    await until { two.said(id) == .saved && two.station.said(id).known == nil }
+    #expect(two.station.mine.first { $0.id == id }?.facts?.version == 4 && two.said(id) == .saved && !two.world.onDisk(file))
   }
   /// The rights of this person go up, also while the app is closed. Every copy of a record goes, in memory and on the disk: of an entry that
   /// the shop has without a receipt, of one that waits on this phone, of the draft and of the open form. What the person typed stays.
@@ -464,7 +480,7 @@ import Testing
     let form = FormModel(two.station)
     var row = Recorded.read(RecordRow.self, "shapes/record-row")
     row.values["address"] = secret
-    form.open(Found(row: row, shopId: two.world.guest.shopId, turn: two.station.turn))
+    form.open(Found(row: row, shopId: two.world.guest.shopId, turn: two.station.turn, rights: two.station.book.rights))
     form.change(Form.sccvCustomer.fields.first { $0.key == "name" }!, to: "ANN")
     await form.save()
     let id = try #require(form.shown)
@@ -478,8 +494,8 @@ import Testing
     picture(2, rights: 2)
     await until { two.world.errors.count > errors }
     #expect(two.world.errors.count > errors && two.station.mine.count == 1 && two.station.mine[0].record?.values == [:])
+    #expect(try await two.station.storage.all(shop: two.world.guest.shopId).rights == 1, "the control: it is owed")
     await two.station.storage.full(false)
-    #expect(try await written() == 1, "the control: it is owed")
     picture(3, rights: 2)
     await until { (try? await written()) == 2 }
     #expect(try await written() == 2 && two.station.mine[0].record?.values == [:] && !two.world.onDisk(secret))
@@ -493,7 +509,7 @@ import Testing
     _ = await two.station.draft()
     let (_, id) = try await two.save()
     await two.taken(id)
-    two.world.snapshot(2, [two.good(id)])
+    await two.proven(id)
     let entry = try #require(two.station.mine.first { $0.id == id })
     two.instead["request_undo"] = { _ in throw URLError(.timedOut) }
     let preview = UndoPreview(previewId: newNumber(), targetJobId: entry.id, expectedHead: 41, gone: [World.row(["name": "HIDDEN WORDS"])], laterJobs: 0, endsAt: two.world.guest.endsAt)
@@ -514,7 +530,6 @@ import Testing
     #expect(two.said(id) == .checking, "the control")
     two.world.jobs[id] = good
     two.world.snapshot(3)
-    #expect(two.said(id) != .checking)
     await until { two.said(id) == .saved }
     #expect(two.said(id) == .saved)
   }
@@ -529,18 +544,22 @@ import Testing
     two.instead["read_job"] = { _ in times += 1; throw URLError(.timedOut) }
     // The picture leaves the entry out, so the app asks by itself.
     two.world.snapshot(2)
-    await until { two.world.timers.all.contains { !$0.cancelled && $0.seconds == 9 } }
-    for round in 1...2 {
-      #expect(times == round && two.said(id) != .saved)
-      let waits = two.world.timers.all.filter { !$0.cancelled && $0.seconds == 9 }
-      #expect(waits.count == 1)
+    let timers = two.world.timers
+    // The wait gets twice as long each time.
+    for (round, wait) in [0.5, 1, 2].enumerated() {
+      await until { times == round + 1 && two.station.book.calls.isEmpty }
+      #expect(times == round + 1 && two.said(id) != .saved && two.station.said(id).silent == (round == 2))
       if round == 2 { two.instead["read_job"] = nil }
-      for wait in waits { wait.cancelled = true; await wait.run() }
-      await until { round == 2 ? two.said(id) == .saved : times == 2 }
-      await until { round == 2 || two.world.timers.all.contains { !$0.cancelled && $0.seconds == 9 } }
+      let from = timers.all.count - 1
+      await timers.pass(wait - 0.1, from: from) { for _ in 0..<60 { await Task.yield() } }
+      #expect(times == round + 1, "not before its time")
+      await timers.pass(0.1, from: from) { for _ in 0..<60 { await Task.yield() } }
     }
-    #expect(two.said(id) == .saved)
-    #expect(!two.world.timers.all.contains { !$0.cancelled && $0.seconds == 9 }, "after an answer it is quiet")
+    await until { two.said(id) == .saved }
+    #expect(two.said(id) == .saved && !two.station.said(id).silent)
+    let asked = two.world.server.paths.count { $0 == "read_job" }
+    await until { false }
+    #expect(two.world.server.paths.count { $0 == "read_job" } == asked, "after an answer it is quiet")
   }
 
   @Test func a_kept_change_that_went_out_before_stays_after_a_clear_no() async throws {

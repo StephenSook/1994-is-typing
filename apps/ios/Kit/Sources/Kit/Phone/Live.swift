@@ -9,6 +9,18 @@ import Foundation
   func close()
 }
 
+/// What the live line means for the entries, in the order in which it happened.
+enum LineWord: Sendable, Equatable {
+  /// The door is asked. There is a line now. It is gone, or there will be none.
+  case knocks, opens, ends
+  /// A word never came, or nobody could read it.
+  case lost
+  case picture([Hint], rights: Int)
+  case job(Hint)
+  /// Any message that counts, also one that changes nothing.
+  case speaks
+}
+
 @MainActor public final class Live {
   /// After a longer absence what was known is old, also when the socket still looks well.
   static let shortLook: TimeInterval = 5
@@ -16,8 +28,7 @@ import Foundation
   public private(set) var page: Page
   public private(set) var badMessages = 0
   private let shopId: String, door: () async throws -> DoorAnswer, connect: (Door) -> any LiveSocket, clock: Clock
-  /// Called for each message of this line that could be read, from its first picture on.
-  private let onWord: () -> Void
+  private let onWord: (LineWord) -> Void
   private let onPage: (Page) -> Void, onDoor: (DoorAnswer) -> Void, onError: (any Error) -> Void
 
   private var socket: (any LiveSocket)?
@@ -30,21 +41,17 @@ import Foundation
   private var heardAt: TimeInterval = 0
   private var askedFullScreen = false
   private var asksTheDoor = false
-  /// This line has brought a picture.
-  private var pictured = false
   private var failures = 0, generation = 0
   private var cancel: Cancel?, cancelConnect: Cancel?, cancelHere: Cancel?
   /// Set while a new snapshot is on its way.
   private var cancelAsk: Cancel?
-  /// Every word that is taken in is counted here.
-  private let words: WordCount
 
   /// `known` = what the connection before knew of the same shop. Without it an old snapshot would bring old states back.
-  public init(shopId: String, known: Page? = nil, seen: Bool = true, clock: Clock = .real, words: WordCount = WordCount(), door: @escaping () async throws -> DoorAnswer, connect: @escaping (Door) -> any LiveSocket = { WebSocket($0) },
-              onWord: @escaping () -> Void = {}, onPage: @escaping (Page) -> Void = { _ in }, onDoor: @escaping (DoorAnswer) -> Void = { _ in }, onError: @escaping (any Error) -> Void = { _ in }) {
+  init(shopId: String, known: Page? = nil, seen: Bool = true, clock: Clock = .real, door: @escaping () async throws -> DoorAnswer, connect: @escaping (Door) -> any LiveSocket = { WebSocket($0) },
+              onWord: @escaping (LineWord) -> Void = { _ in }, onPage: @escaping (Page) -> Void = { _ in }, onDoor: @escaping (DoorAnswer) -> Void = { _ in }, onError: @escaping (any Error) -> Void = { _ in }) {
     page = known.flatMap { $0.shopId == shopId ? $0.reconnected() : nil } ?? Page(shopId: shopId)
     (self.shopId, self.seen, self.clock, self.door, self.connect, self.onPage, self.onDoor, self.onError) = (shopId, seen, clock, door, connect, onPage, onDoor, onError)
-    (self.words, self.onWord) = (words, onWord)
+    self.onWord = onWord
   }
 
   public func open() async {
@@ -54,15 +61,18 @@ import Foundation
     resting = !seen
     if resting { return }
     asksTheDoor = true
+    onWord(.knocks)
     do {
       let answer = try await door()
       if closed || id != generation { return }
       asksTheDoor = false
       onDoor(answer)
-      if closed { return }
+      if closed || id != generation { return }
       switch answer {
-      case .practice, .old_pc, .old_app: return
-      case .starting(_, let seconds), .wait(let seconds): return schedule(TimeInterval(seconds))
+      case .practice, .old_pc, .old_app: onWord(.ends)
+      case .starting(_, let seconds), .wait(let seconds):
+        onWord(.ends)
+        schedule(TimeInterval(seconds))
       case .aws(let door): connected(door)
       }
     } catch {
@@ -78,6 +88,7 @@ import Foundation
     if remaining <= 0 { return retry() }
     let current = connect(door)
     socket = current
+    onWord(.opens)
     current.onMessage = { [weak self, unowned current] text in
       guard let self, self.socket === current else { return }
       // A sleeping phone may receive buffered messages before the renewal timer runs.
@@ -135,10 +146,10 @@ import Foundation
   }
 
   private func heard(_ text: String, from current: any LiveSocket) {
-    let event: LiveEvent
+    let event: LiveEvent, jobs: [Hint]
     switch page.hear(text) {
-    case .event(let said, let whole):
-      event = said
+    case .event(let said, let all, let whole):
+      (event, jobs) = (said, all)
       if !whole { badMessages += 1 }
     case .notOurs:
       badMessages += 1
@@ -146,21 +157,26 @@ import Foundation
     case .lost:
       badMessages += 1
       // What it said can be anything, so nothing good is said any more until the machine has told it all again.
-      words.unread()
+      onWord(.lost)
       var next = page
-      (next.needSnapshot, next.doubt) = (true, true)
+      next.needSnapshot = true
       update(next)
       if socket === current { askSnapshot() }
       return
     }
-    let next = page.receive(event)
+    let (next, told) = page.hear(event)
     if next == page { return }
     heardAt = clock.steady()
-    // It was made for the time before this person's rights changed. So it says nothing, and the machine behind it knows nothing newer.
-    if case .snapshot(let shot) = event.body, shot.rightsVersion < page.rights { return retry() }
-    words.message(event)
-    if case .snapshot = event.body, !next.needSnapshot { pictured = true }
-    if pictured { onWord() }
+    for one in told {
+      switch one {
+      case .lost: onWord(.lost)
+      // The machine behind it knows nothing newer.
+      case .oldRights: return retry()
+      case .job: for job in jobs { onWord(.job(job)) }
+      case .picture(let rights): onWord(.picture(jobs, rights: rights))
+      }
+    }
+    onWord(.speaks)
     update(next)
     guard socket === current else { return }
     // A machine that is going down cannot answer. Ask the door for the next one.
@@ -182,12 +198,6 @@ import Foundation
   func giveUp() {
     if socket != nil || asksTheDoor { retry() }
   }
-  /// This person may see more or less than before, so what they were shown goes.
-  func letGo(_ answers: [String: JobInSnapshot]) { page = page.emptied(answers) }
-  /// An answer of the database, for the same book. So an older picture cannot bring back what was before it.
-  func weigh(_ job: JobInSnapshot, _ answer: JobInSnapshot?) { _ = page.weigh(job, answer) }
-  func ended(_ id: String) { page.ended(id) }
-  func note(_ job: JobInSnapshot) { page.note(job) }
   /// The database named higher rights before the machine did. What this line says is from before them.
   func raise(to rights: Int) {
     guard rights > page.rights else { return }
@@ -222,9 +232,10 @@ import Foundation
 
   private func disconnect() {
     generation += 1
+    if socket != nil || asksTheDoor { onWord(.ends) }
     for stop in [cancel, cancelAsk, cancelConnect, cancelHere] { stop?() }
     (cancel, cancelAsk, cancelConnect, cancelHere) = (nil, nil, nil, nil)
-    (askedFullScreen, pictured, asksTheDoor) = (false, false, false)
+    (askedFullScreen, asksTheDoor) = (false, false)
     let old = socket
     socket = nil
     old?.close()

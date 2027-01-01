@@ -76,7 +76,7 @@ struct OldScreenView: View {
         if let screen = station.screen {
           let fit = min(place.size.width / CGFloat(screen.cols), place.size.height / CGFloat(screen.rows) / 2)
           let cell = large ? OldType.cell(max(10, fit * 2), dots: dots) : OldType.cell(fit, dots: dots, atMost: true)
-          let box = station.page?.boxNow.flatMap { now in form.fields.first { $0.key == now.key }?.box.at }
+          let box = station.boxNow.flatMap { now in form.fields.first { $0.key == now.key }?.box.at }
           let all = Cells(screen: screen, corner: Corner(row: 0, col: 0), rows: screen.rows, cols: screen.cols, cell: cell, box: box)
           Group {
             if large { ScrollView([.horizontal, .vertical]) { all.padding(8) }.defaultScrollAnchor(.center) }

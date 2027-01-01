@@ -13,6 +13,11 @@ struct Right: Sendable, Equatable {
   /// Only what began after this number confirms anything: the last no of the shop has it.
   private var after = 0
   private var over = false
+  /// The last word about it was a no.
+  private var refused = false
+
+  /// `after` = the highest number that was given out in the session before.
+  init(after: Int = 0) { self.after = after }
 
   func holds(at now: TimeInterval) -> Bool { left(at: now) > 0 }
   /// How long the values may still stand there.
@@ -21,10 +26,18 @@ struct Right: Sendable, Equatable {
   /// A question that had its answer in time, or a line that said something. `began` = the number of that question or that line. `at` = when the
   /// question went out, or when the word of the line came.
   mutating func confirm(_ began: Int, at: TimeInterval) {
-    if !over, began > after { confirmed = max(confirmed ?? at, at) }
+    if !over, began > after { (confirmed, refused) = (max(confirmed ?? at, at), false) }
   }
-  /// The shop said no, or the rights are others now. `last` = the highest number that was given out until then.
-  mutating func refuse(_ last: Int) { (confirmed, after) = (nil, max(after, last)) }
+  /// The rights are others now. What the shop says under them confirms them.
+  mutating func forget() { confirmed = nil }
+  /// When somebody has to ask for it again. At once after a no, and after other rights when no line is on its way that would say it.
+  func asks(opening: Bool) -> TimeInterval? {
+    if over { return nil }
+    if let confirmed { return confirmed + Times.askTheRightAfter }
+    return opening && !refused ? nil : 0
+  }
+  /// The shop said no. `last` = the highest number that was given out until then.
+  mutating func refuse(_ last: Int) { (confirmed, after, refused) = (nil, max(after, last), true) }
   /// The session is over, and nothing confirms anything any more.
   mutating func end() { (confirmed, over) = (nil, true) }
 }

@@ -11,16 +11,12 @@ public struct JobInSnapshot: Contracted, Equatable {
   public var receiptTooLarge: Bool?
   /// The entry that an undo takes back, also where the receipt is not there.
   public var targetJobId: String?
-  /// Nobody could read what the machine said of it last, and this names that one time. This app puts it there. It goes into no message and onto no disk.
-  public var unread: UUID?
-  /// The rights of this person when this was said (0 = nobody knows), and if two different things were said under one version. This app puts both there.
-  public var rights = 0, torn = false
-  /// The state that somebody named, when its receipt is missing, too large or damaged and `state` says that nobody can tell. This app puts it there.
+  /// The rights of this person when this was said. 0 = nobody knows. This app puts it there.
+  public var rights = 0
+  /// The state that the shop named, when its receipt is too large or damaged and `state` says that nobody can tell. This app puts it there.
   public var named: JobState?
-  /// The state that the shop gave this version, whatever became of its receipt. nil = nobody could read one, or two different ones were named.
-  public var claim: JobState? { torn ? nil : named ?? (unread == nil ? state : nil) }
-  /// Nobody can tell which version or which state this is about.
-  public var dark: Bool { unread != nil && named == nil }
+  /// The state that the shop gave this version, whatever became of its receipt.
+  public var claim: JobState { named ?? state }
   private enum CodingKeys: CodingKey { case id, kind, state, stateVersion, queuePosition, reason, receipt, receiptTooLarge, targetJobId }
   public func check() throws {
     try Rule.uuid(id, "id")

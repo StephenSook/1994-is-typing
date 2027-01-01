@@ -32,6 +32,11 @@ extension Words {
   }
 
   public static func say(_ said: Said, _ program: Program) -> Saying {
+    var saying = what(said, program)
+    if said.silent { saying.more = noAnswer }
+    return saying
+  }
+  private static func what(_ said: Said, _ program: Program) -> Saying {
     let status = said.status
     switch status.name {
     // "Saved" over an entry that was just taken back reads as the opposite.

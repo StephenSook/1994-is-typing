@@ -18,7 +18,8 @@ import Testing
     print("RIGHTS runs \(runs) seen \(seen.sorted { $0.key < $1.key }.map { "\($0.key) \($0.value)" }.joined(separator: ", "))")
     for (what, seeds) in bad.sorted(by: { $0.key < $1.key }) { Issue.record("\(what): \(seeds.count) runs, seeds \(seeds.prefix(12))") }
     guard runs >= 300 else { return }
-    for what in ["saved", "torn", "rights", "rights after torn", "restart", "old picture", "late answer", "old answer", "other shop", "again", "undo asked", "undo sent", "record kept", "lost send", "failed write", "asked before a picture", "sent before a newer word", "damaged", "another state beside a damaged receipt", "unreadable"] {
+    for what in ["saved", "torn", "rights", "rights after torn", "restart", "old picture", "late answer", "old answer", "other shop", "again", "undo asked", "undo sent", "record kept", "lost send", "failed write", "asked before a picture", "sent before a newer word", "damaged", "another state beside a damaged receipt", "unreadable",
+                 "another person in the same shop", "picture of lower rights", "a no", "a no with the door under way", "values shown", "values hidden"] {
       #expect(seen[what, default: 0] > 0, "never happened: \(what)")
     }
     // About one walk in a hundred has it. The stories have it each time.
@@ -29,7 +30,8 @@ import Testing
 @MainActor final class RightsWalk {
   /// The shop as it is, and not what the phone knows of it.
   private struct Shop { var rights = 1, head = 41, eventNo = 200, jobs: [String: JobInSnapshot] = [:], asks: [String: Job] = [:], over: [String: String] = [:] }
-  /// What the phone heard of one entry: the highest version, every state that was named under it, and if a receipt came with it that can be read.
+  /// What the phone heard of one entry: the highest version, every state that was named under it, and if an answer of read_job proves it that
+  /// nothing has disturbed since its question.
   private struct Heard { var version = 0, states: Set<JobState> = [], proof = false }
   private struct Box: ShopKeeping {
     let walk: RightsWalk, fuse: Fuse
@@ -40,7 +42,9 @@ import Testing
 
   private(set) var seen: [String: Int] = [:]
   /// The disk has dice of its own, so the other steps of a walk stay as they were.
-  private var mishaps: Dice, spoils: Dice, failures = 0, shaky = false
+  private var mishaps: Dice, spoils: Dice, denying: Dice, failures = 0, shaky = false
+  /// The end of the walk, when nothing is damaged any more.
+  private var calm = false
   private var dice: Dice, steps = 0, broken: String?, counter = 0, looked = ""
   private let talk: Bool, folder = FileManager.default.temporaryDirectory.appending(path: "1994-rights-" + newNumber()), timers = Timers(now: moment(LiveTests.aws.endsAt)! - 100_000)
   private var shops = Dictionary(uniqueKeysWithValues: names.map { ($0, Shop()) }), keys: [KeptShop] = []
@@ -48,15 +52,23 @@ import Testing
   private var socket: FakeSocket?, seq = 0, calls = 0, inFlight = 0, held: [Gate] = [], holds = false
   /// What reached the phone in this shop, and how far its pictures went since the start.
   private var heard: [String: Heard] = [:], rights = 0, last = (head: 0, eventNo: 0)
-  /// How many pictures counted. An answer to a question from before the newest one proves nothing.
-  private var shown = 0
+  /// How often something disturbed every entry, and one of them. An answer to a question from before that proves nothing.
+  private var shown = 0, told: [String: Int] = [:]
+  /// The undos that took the proof of their entry away already, each with its version.
+  private var undos: [String: Int] = [:]
+  /// Every question and every way to the door has a number, and so has every no of the shop. Only what has a higher one than the last no
+  /// confirms the right to see, and it does so for half a minute.
+  private var order = 0, noes: [String: Int] = [:], allowed: Date?, denies = false, doors = 0
+  private var no: Int { noes[who ?? ""] ?? 0 }
+  private func tick() -> Int { order += 1; return order }
   private var pictures: [(shop: String, shot: LiveEvent.Snapshot)] = [], answers: [String: [JobAnswer]] = [:]
   private var here: String? { station.shop?.shopId }
   /// The shop that the numbers above are about. An answer to a join can come later than the step that asked for it.
   private var about: String?
-  private func moved() { if here != about { (about, heard, rights, last) = (here, [:], 0, (0, 0)) } }
+  private var who: String? { station.shop?.guestCredential }
+  private func moved() { if who != about { (about, heard, rights, last, allowed, undos) = (who, [:], 0, (0, 0), nil, [:]) } }
 
-  init(_ seed: UInt64, talk: Bool) throws { (dice, mishaps, spoils, self.talk) = (Dice(seed), Dice(seed ^ 0x1994), Dice(seed ^ 0x2027), talk); try start() }
+  init(_ seed: UInt64, talk: Bool) throws { (dice, mishaps, spoils, denying, self.talk) = (Dice(seed), Dice(seed ^ 0x1994), Dice(seed ^ 0x2027), Dice(seed ^ 0x403), talk); try start() }
   func clear() { fuse.blow(); for gate in held { gate.release() }; try? FileManager.default.removeItem(at: folder) }
   private func saw(_ what: String) { seen[what, default: 0] += 1 }
   private func say(_ text: @autoclosure () -> String) { if talk { print("  \(steps) " + text()) } }
@@ -109,12 +121,25 @@ import Testing
     defer { inFlight -= 1 }
     // The shop that the question names. The phone can be in another one by the time that it gets here.
     let at = box["shop_id"]?.text ?? box["job"]?["shopId"]?.text ?? here ?? "", ends = ISO8601DateFormatter().string(from: timers.now + 90_000)
+    moved()
+    let began = tick(), asked = timers.now, person = who
     var answer: JobAnswer?, data = Data("null".utf8)
     switch path {
     case "open_guest_shop", "join_guest_shop":
-      let id = Self.names.first { $0 != here }!
-      return (json(GuestShop(shopId: id, guestCredential: "only-for-this-test-" + id, endsAt: ends)), 200)
-    case "door": return (Data("{\"source\":\"aws\",\"url\":\"wss://machine.example/live\",\"token\":\"only-for-this-test\",\"port\":8080,\"endsAt\":\"\(ends)\",\"sees\":\"everything\"}".utf8), 200)
+      var id = Self.names.first { $0 != here }!
+      if path == "join_guest_shop", let here, denying.chance(40) { (id, _) = (here, saw("another person in the same shop")) }
+      return (json(GuestShop(shopId: id, guestCredential: "only-for-this-test-\(began)-" + id, endsAt: ends)), 200)
+    case "door":
+      if denying.chance(30) {
+        // The shop can say no to something else before the door has answered.
+        let gate = Gate()
+        doors += 1
+        held.append(gate)
+        await gate.wait()
+        doors -= 1
+        if fuse.dead { throw URLError(.cancelled) }
+      }
+      return (Data("{\"source\":\"aws\",\"url\":\"wss://machine.example/live\",\"token\":\"only-for-this-test-\(began)\",\"port\":8080,\"endsAt\":\"\(ends)\",\"sees\":\"everything\"}".utf8), 200)
     case "wake": return (Data("{\"state\":\"starting\"}".utf8), 202)
     case "add_job":
       let job = try Contract.read(CloudJob.self, from: box["job"]!).job, lost = dice.chance(25)
@@ -139,6 +164,12 @@ import Testing
       answer = said(text("job_id"), at)
       if let old = answers[text("job_id")]?.randomElement(using: &dice), dice.chance(25) { saw("old answer"); answer = old }
     case "find_records":
+      if denies {
+        (denies, _) = (false, saw(doors > 0 ? "a no with the door under way" : "a no"))
+        say("no")
+        if person == who { (noes[who ?? ""], allowed) = (tick(), nil) }
+        return (Data("{}".utf8), 403)
+      }
       var row = Recorded.read(RecordRow.self, "shapes/record-row")
       row.values["address"] = "SECRET-\(at.prefix(4))-r\(shops[at]!.rights)-"
       data = json([row])
@@ -151,7 +182,7 @@ import Testing
     default: return (Data("{}".utf8), 200)
     }
     if let whole = answer { answer!.job = spoilt(whole.job) }
-    let id = answer?.job.id ?? "", before = shown, toldBefore = told[id], under = rights
+    let id = answer?.job.id ?? "", before = shown, toldBefore = told[id]
     if let answer { answers[answer.job.id, default: []].append(answer); data = json(answer) }
     if holds, dice.chance(50) {
       saw("late answer")
@@ -160,34 +191,27 @@ import Testing
       await gate.wait()
       if fuse.dead { throw URLError(.cancelled) }
     }
-    if answer != nil, before != shown || toldBefore != told[id] {
-      saw(path != "read_job" ? "sent before a newer word" : before != shown ? "asked before a picture" : "asked before an answer")
-      // It can take Saved away and never gives it: its version counts, and its receipt proves nothing.
-      if var late = answer, at == here, !fuse.dead {
-        let known = heard[id], version = late.job.stateVersion
-        if late.rightsVersion >= rights, known == nil || version > known!.version || version == known!.version && known!.states.contains(where: { $0 != late.job.state }) {
-          if station.said(id).status.name == .saved { saw("late against saved") }
-          told[id, default: 0] += 1
-        }
-        late.job.receipt = nil
-        hear([late.job], late.rightsVersion)
-      }
-    }
-    else if let answer, at == here, !fuse.dead {
-      if answer.rightsVersion >= rights, under == rights { told[id, default: 0] += 1 }
-      hear([answer.job], answer.rightsVersion)
-    }
+    guard let answer, person == who, !fuse.dead else { return (data, 200) }
+    let isLate = before != shown || toldBefore != told[id] || timers.now.timeIntervalSince(asked) >= Times.questionLimit
+    if isLate { saw(path != "read_job" ? "sent before a newer word" : before != shown ? "asked before a picture" : "asked before an answer") }
+    if isLate, answer.job.stateVersion == heard[id]?.version, heard[id]!.states != [answer.job.state], station.said(id).status.name == .saved { saw("late against saved") }
+    let known = heard[id]?.version ?? 0, old = answer.rightsVersion < rights, raises = rights > 0 && answer.rightsVersion > rights
+    if answer.rightsVersion > rights { (rights, allowed) = (answer.rightsVersion, nil) }
+    hint(answer.job)
+    guard path == "read_job" else { return (data, 200) }
+    if !old, began > no, timers.now.timeIntervalSince(asked) < Times.questionLimit { allowed = max(allowed ?? asked, asked) }
+    if !isLate, !old, !raises, answer.job.stateVersion >= known, answer.job.receiptTooLarge != true, answer.job.state != .saved || answer.job.receipt != nil { heard[id]!.proof = true }
     return (data, 200)
   }
-  /// How many answers the phone took in about each entry. Like a picture, each of them makes an answer that is still on its way worthless.
-  private var told: [String: Int] = [:]
   private var previews: [String: String] = [:]
   private func words(_ job: Job) -> Vals { switch job.ask { case .add(let one), .edit(let one, _): one.values; default: [:] } }
   /// What the shop says of it now, for the rights of now. A Saved has its receipt, and the receipt names the rights it was made for.
   private func said(_ id: String, _ at: String) -> JobAnswer? { shops[at]!.jobs[id].map { JobAnswer(job: full($0, at), shopId: at, rightsVersion: shops[at]!.rights) } }
   private func full(_ job: JobInSnapshot, _ at: String) -> JobInSnapshot {
+    var job = job
+    if job.kind == .undo { job.targetJobId = shops[at]!.over[job.id] }
     guard job.state == .saved else { return job }
-    var job = job, receipt = Recorded.event("job-saved").job.job.receipt!
+    var receipt = Recorded.event("job-saved").job.job.receipt!
     let shop = shops[at]!, mark = "DEVICE-\(at.prefix(4))-r\(shop.rights)-"
     if job.kind == .undo { receipt = Recorded.read(ReceiptView.self, "shapes/receipt-view-undo"); (receipt.targetJobId, receipt.goneRowKey) = (shop.over[job.id], "7") }
     else {
@@ -220,34 +244,45 @@ import Testing
 
   // MARK: What the phone hears
 
-  private func hear(_ jobs: [JobInSnapshot], _ under: Int) {
-    moved()
-    guard under >= rights else { return }
-    rights = under
-    for job in jobs {
-      var one = heard[job.id] ?? Heard()
+  /// One word about an entry, wherever it came from. It proves nothing.
+  private func hint(_ job: JobInSnapshot) {
+    var one = heard[job.id] ?? Heard()
+    if job.stateVersion > one.version || job.stateVersion == one.version && !one.states.contains(job.state) {
       if job.stateVersion > one.version { one = Heard(version: job.stateVersion) }
-      if job.stateVersion == one.version { one.states.insert(job.state); if job.receipt != nil { one.proof = true } }
+      one.states.insert(job.state)
+      one.proof = false
       heard[job.id] = one
+      told[job.id, default: 0] += 1
     }
+    guard job.kind == .undo, job.state == .saved, let target = job.targetJobId, job.stateVersion > undos[job.id] ?? 0 else { return }
+    undos[job.id] = job.stateVersion
+    heard[target]?.proof = false
+    told[target, default: 0] += 1
   }
   /// The receipt is too large, or it is missing. The state and its version can still be read.
   private func spoilt(_ job: JobInSnapshot) -> JobInSnapshot {
-    guard job.receipt != nil, spoils.chance(8) else { return job }
+    guard job.receipt != nil, !calm, spoils.chance(8) else { return job }
     saw("damaged")
     var job = job
     (job.receipt, job.receiptTooLarge) = (nil, spoils.chance(50) ? true : nil)
     return job
   }
-  private func picture(_ at: String, _ whole: LiveEvent.Snapshot, last end: Bool = false) {
+  private func picture(_ at: String, _ whole: LiveEvent.Snapshot) {
     guard let socket, socket.closed == 0, at == here else { return }
     moved()
     var shot = whole
-    if !end { shot.jobs = whole.jobs.map(spoilt) }
+    shot.jobs = whole.jobs.map(spoilt)
     seq += 1
-    if shot.rightsVersion >= rights, shot.eventNo >= last.eventNo, shot.headRev >= last.head { (last, shown) = ((shot.headRev, shot.eventNo), shown + 1); hear(shot.jobs, shot.rightsVersion) }
+    let low = shot.rightsVersion < rights
+    if !low, shot.eventNo >= last.eventNo, shot.headRev >= last.head {
+      if shot.rightsVersion > rights { (rights, allowed) = (shot.rightsVersion, nil) }
+      (last, shown) = ((shot.headRev, shot.eventNo), shown + 1)
+      for job in shot.jobs { hint(job) }
+      if Int(socket.door.token.split(separator: "-").last!)! > no { allowed = timers.now }
+    }
     say("picture r\(shot.rightsVersion) \(shot.jobs.map { "\($0.id.prefix(4)) \($0.state) \($0.stateVersion)" })")
     socket.say(LiveEvent(shopId: at, fence: 7, seq: seq, body: .snapshot(shot)))
+    if low { saw("picture of lower rights"); if socket.closed == 0 { fail("G a line that brought lower rights stays") } }
   }
   private func now(_ at: String) -> LiveEvent.Snapshot {
     let shop = shops[at]!
@@ -277,7 +312,14 @@ import Testing
   private func step() async {
     guard let at = here else { return }
     // Nobody can read it, so it can have been about any entry.
-    if let socket, socket.closed == 0, spoils.chance(5) { saw("unreadable"); say("unreadable"); shown += 1; socket.onMessage?("{") }
+    if let socket, socket.closed == 0, spoils.chance(5) { saw("unreadable"); say("unreadable"); shown += 1; for id in heard.keys { heard[id]!.proof = false }; socket.onMessage?("{") }
+    if denying.chance(8) {
+      denies = true
+      let station = station!
+      await does { _ = try? await station.find("customer", "NOBODY") }
+      denies = false
+      return
+    }
     switch dice.roll(18) {
     case 0, 1: await writes()
     case 2: await changes()
@@ -304,7 +346,10 @@ import Testing
     case 11, 12:
       saw("restart")
       say("restart")
-      await form.hold()
+      allowed = nil
+      let old = form!
+      // While a join waits for the door, the words wait too, and then the phone dies without them.
+      await does { await old.hold() }
       fuse.blow()
       for gate in held { gate.release() }
       held = []
@@ -317,7 +362,8 @@ import Testing
       await wake()
       if kept {
         heard = [:]
-        for entry in station.mine { if let mark = entry.mark { heard[entry.id] = Heard(version: mark.version, states: mark.torn ? [.saved, .undone] : Set([mark.state].compactMap { $0 }), proof: entry.last?.state == .saved) } }
+        for entry in station.mine { if let facts = entry.facts { heard[entry.id] = Heard(version: facts.version, states: facts.doubt == .torn ? [.saved, .undone] : Set([facts.state].compactMap { $0 }), proof: facts.proven != nil) } }
+        undos = (try? await storage.all(shop: at).operations) ?? [:]
       }
       if dice.chance(70) { shows(at) }
     case 13:
@@ -345,10 +391,10 @@ import Testing
   }
   /// What the phone that is gone still had to do comes to nothing.
   private func rest0() async { for _ in 0..<40 { await Task.yield() } }
-  private func shows(_ at: String, last: Bool = false) {
+  private func shows(_ at: String) {
     let shot = now(at)
     pictures.append((at, shot))
-    picture(at, shot, last: last)
+    picture(at, shot)
   }
   private func time() async {
     let due = timers.all.filter { !$0.cancelled && $0.seconds <= 20 }
@@ -388,18 +434,21 @@ import Testing
   }
   private func check() async {
     moved()
+    saw(station.mayShow ? "values shown" : "values hidden")
+    if station.mayShow, allowed.map({ timers.now.timeIntervalSince($0) >= Times.hideValuesAfter }) ?? true { fail("G the shop's values stand there, and nothing confirmed the right to see them"); say("allowed \(String(describing: allowed)) now \(timers.now) no \(no) \(noes) who \(who ?? "")") }
+    // Somebody has the list open, so the phone asks about its rows.
+    for entry in station.mine { station.shows(row: entry.id, true) }
     for entry in station.mine {
       let said = station.said(entry.id), heard = heard[entry.id]
+      if said.status.name == .undone, heard?.states != [.undone] || heard?.proof != true { fail("A it says undone, and nothing proves it") }
       if said.status.name == .saved {
         saw("saved")
         if heard?.states != [.saved] { fail("A it says saved, and the newest word is \(heard?.states.map(\.rawValue).sorted() ?? [])\(said.known == nil ? "" : ", with its time")") }
-        if heard?.proof != true { fail("A it says saved, and no receipt came with the newest word") }
+        if heard?.proof != true { fail("A it says saved, and no answer proves the newest word") }
       }
       // A version that nobody named may not be in the book.
-      if let mark = entry.mark, mark.version > heard?.version ?? 0 { fail("F the phone keeps a version that no word of now named") }
-      for job in [station.job(entry.id), station.answers[entry.id], station.page?.jobs[entry.id]] {
-        if let receipt = job?.receipt, old(receipt.device, "DEVICE") != nil { fail("B a receipt of older rights is shown") }
-      }
+      if let facts = entry.facts, facts.version > heard?.version ?? 0 { fail("F the phone keeps a version that no word of now named") }
+      if let receipt = station.book.receipt(entry.id), old(receipt.device, "DEVICE") != nil { fail("B a receipt of older rights is shown") }
       if let record = entry.record, old(record.values.values.joined(), "SECRET") != nil { fail("B a record of older rights is kept") }
     }
     if old((form.values.values + (form.row?.values.values.map { $0 } ?? [])).joined(), "SECRET") != nil { fail("B a box of older rights stands in the form") }
@@ -451,10 +500,11 @@ import Testing
     shops[at]!.head += 1
     shops[at]!.eventNo += 1
     steps += 1
-    shows(at, last: true)
+    calm = true
+    shows(at)
     await rest()
     // An entry that is asked about waits for an answer, and the shop can give an old one first.
-    for _ in 0..<8 where station.mine.contains(where: { station.said($0.id).status.name == .refreshing }) {
+    for _ in 0..<40 where station.mine.contains(where: { [.refreshing, .checking].contains(station.said($0.id).status.name) }) {
       await time()
       await rest()
     }

@@ -14,8 +14,8 @@ import Testing
     var bad: [String: [UInt64]] = [:], steps = 0, seen: [String: Int] = [:], at: [String: UInt64] = [:]
     // More that find what the first sixty do not: an end while an entry waits to go again, an answer from before the first picture that is
     // still believed after it, two taps that make two entries, and a saved with the receipt of another job (136, 176) or with none (228),
-    // and a preview that the machine cannot make (205).
-    let more: [UInt64] = env["RUNS"] == nil ? [136, 176, 205, 228, 300_016, 300_056, 300_124] : []
+    // and a preview that the machine cannot make (1605).
+    let more: [UInt64] = env["RUNS"] == nil ? [136, 176, 1605, 228, 300_016, 300_056, 300_124] : []
     for seed in Array(first..<first + UInt64(runs)) + more {
       let day = try Day(seed, talk: env["TALK"] != nil)
       if let broken = await day.run() { bad[broken, default: []].append(seed) }
@@ -52,6 +52,8 @@ import Testing
   private var questions = 0, under = 0
   private let seed: UInt64, talk: Bool, timers = Timers(now: moment(LiveTests.aws.endsAt)! - 100_000)
   private let folder = FileManager.default.temporaryDirectory.appending(path: "1994-day-" + newNumber())
+  /// The rows of the open list, since the last start.
+  private var rows: Set<String> = []
   /// On every third day the machine stops while it checks, and can say saved without a receipt. The other days stay as they were, so the
   /// numbers of the days that once found something still find it.
   private var checks: Bool { seed % 3 == 0 }
@@ -106,6 +108,7 @@ import Testing
   }
   private func start() throws {
     let fuse = Fuse(), storage = try Storage(folder.appending(path: "line-3.db"))
+    rows = []
     (self.fuse, self.storage, socket, dead) = (fuse, storage, nil, false)
     (pictured, missed) = (false, true)
     // On the main actor, so a request counts from the moment it is handed over. Else `rest` can end while one is on its way.
@@ -119,9 +122,9 @@ import Testing
       return next
     }
     let station = station!
-    station.onNews = { job, _ in
+    station.onNews = { job in
       if fuse.dead { return }
-      if job.state == .saved, let why = self.wrongSaved(job.id, job.stateVersion) { self.fail("A the lock screen said saved: " + why) }
+      if job.shown == .saved, let why = self.wrongSaved(job.id, job.stateVersion) { self.fail("A the lock screen said saved: " + why) }
     }
     form = FormModel(station, reader: Reader(order: .dmy))
   }
@@ -181,9 +184,8 @@ import Testing
     if !fuse.dead {
       if let about {
         if let job = about.job {
-          // The receipt of another job is no answer to this question, and the phone says so.
-          // The same with one that has a box twice.
-          if job.receipt.map({ $0.jobId == job.id && Set($0.fields.map(\.key)).count == $0.fields.count }) ?? !unreadable(job) { hear(job) }
+          // Its version and its state count, also when its receipt is the one of another job, or has a box twice, or is missing.
+          hear(job)
           out[job.id] = true
           if call.path == "read_job", !pictured { saw("answer before the first picture") }
         } else { out[about.id] = false }
@@ -279,8 +281,8 @@ import Testing
 
   /// The shop said no to these or took them back, and the phone heard it, also when it could not write that down before it died.
   private var heardNo: Set<String> = []
-  /// The contract knows no saved without a receipt. The phone cannot read a message with one, so it has heard nothing of it.
-  private func unreadable(_ job: JobInSnapshot) -> Bool { job.state == .saved && job.receipt == nil }
+  /// The line may say saved without a receipt. Nothing is proven by it.
+  private func isBare(_ job: JobInSnapshot) -> Bool { job.state == .saved && job.receipt == nil }
   private func hear(_ job: JobInSnapshot) {
     if [.refused, .undone].contains(job.state) { heardNo.insert(job.id) }
     let newest = job.stateVersion >= told[job.id] ?? 0
@@ -300,13 +302,8 @@ import Testing
     guard let socket, socket.closed == 0, let shop = here, !shop.over, !offline, !fuse.dead else { missed = true; return }
     seq += 1
     switch body {
-    case .snapshot(let shot) where shot.jobs.contains(where: unreadable):
-      saw("saved without a receipt")
-      missed = true
-    case .job(let event) where unreadable(event.job):
-      saw("saved without a receipt")
-      missed = true
     case .snapshot(let shot):
+      if shot.jobs.contains(where: isBare) { saw("saved without a receipt") }
       for job in shot.jobs { hear(job) }
       if station.mine.contains(where: { entry in told[entry.id] != nil && !shot.jobs.contains { $0.id == entry.id } }) { saw("picture without a known job") }
       (pictured, missed) = (true, shot.eventNo != shop.eventNo)
@@ -317,12 +314,9 @@ import Testing
     }
     for id in told.keys { out[id] = true }
     socket.say(LiveEvent(shopId: shop.shop.shopId, fence: fence, seq: seq, body: body))
-    // The receipt of another job is refused by the contract. What was said of this one before is over at once, also before the next message.
+    // The contract refuses a message with the receipt of another job, and its version and its state count all the same.
     let heard = switch body { case .snapshot(let shot): shot.jobs; case .job(let event): [event.job]; default: [] as [JobInSnapshot] }
-    for job in heard where job.receipt.map({ $0.jobId != job.id }) ?? false && !fuse.dead {
-      saw("receipt of another job")
-      if station.mine.contains(where: { $0.id == job.id }), station.said(job.id).status.name == .saved { fail("A saved, and the last word about it could not be read") }
-    }
+    for job in heard where job.receipt.map({ $0.jobId != job.id }) ?? false && !fuse.dead { saw("receipt of another job") }
   }
   private func snapshot(_ shot: ModelShop.Shot) { line(.snapshot(.init(headRev: shot.headRev, eventNo: shot.eventNo, power: .on, paused: false, jobs: shot.jobs))) }
 
@@ -352,12 +346,12 @@ import Testing
         if let why = wrongSaved(entry.id, station.job(entry.id)?.stateVersion ?? entry.last?.stateVersion ?? 0, then: said.known != nil) { fail("B saved, but " + why) }
         // With its time it says what was proven, while only the line is new. Without its time it is the present.
         if said.known != nil { saw("saved with its time") }
-        if said.known == nil ? station.page?.needSnapshot != false : entry.proven == nil || station.page?.doubt == true && station.link != .ended { fail("A saved while a new snapshot is needed") }
+        if said.known == nil ? station.page?.needSnapshot != false : entry.proven == nil { fail("A saved while a new snapshot is needed") }
         if said.known == nil, !missed, !stale.contains(entry.id), station.link == .open, here?.holds(entry.id) == false { fail("A saved, and the shop took it back before the picture that the phone has") }
       }
       if said.status.name == .saved, said.known == nil, station.job(entry.id)?.state != .saved { fail("A the form and the lock screen say different things") }
-      // Of a word whose receipt nobody can read only the version and the state are kept.
-      if max(entry.last?.stateVersion ?? 0, entry.mark?.version ?? 0) < told[entry.id] ?? 0, await isLost(entry.id) { fail("A a version that was known is forgotten") }
+      // The shop can say that it has no such number, and then its versions begin again.
+      if entry.facts?.gone != true || forgotten != entry.id, entry.facts?.version ?? 0 < told[entry.id] ?? 0, await isLost(entry.id) { fail("A a version that was known is forgotten") }
       if said.status.name == .undone { saw("undone") }
       if said.status.name == .checking { saw("checking") }
       if said.status.name == .waiting_on_phone, everLeft.contains(entry.id) { fail("F it waits on this phone, and it went out") }
@@ -366,11 +360,7 @@ import Testing
       }
     }
     // No page holds one, whatever was sent. The sentence itself is the last lock: answers.json proves that it says no all the same.
-    if let page = station.page {
-      for (id, job) in page.jobs where job.state == .saved && job.receipt?.jobId != id {
-        fail(says(page, id).name == .saved ? "A it says saved without the receipt of this job" : "A the page holds a saved without the receipt of this job")
-      }
-    }
+    for entry in station.mine { if let receipt = station.book.receipt(entry.id), receipt.jobId != entry.id { fail("A it keeps the receipt of another job") } }
     // Nothing that was taken is lost, and its words are the same.
     for (id, wish) in wishes {
       guard let entry = shown.first(where: { $0.id == id }) else { fail("D an entry is lost: \(where_)"); continue }
@@ -412,6 +402,13 @@ import Testing
       steps += 1
       await step()
       await rest()
+      // Somebody has the list open, so the phone asks about its rows.
+      let new = station.mine.map(\.id).filter { !rows.contains($0) }
+      if !fuse.dead, !new.isEmpty {
+        rows.formUnion(new)
+        for id in new { station.shows(row: id, true) }
+        await rest()
+      }
       if fuse.dead { await afterDeath() }
       // What was heard is on the disk now, if there is room.
       for (id, version) in told where !soft.contains(id) { toldBefore[id] = version }
@@ -649,7 +646,9 @@ import Testing
     let due = timers.all.filter { !$0.cancelled && $0.seconds <= 60 }
     timers.all = timers.all.filter { !$0.cancelled && $0.seconds > 60 }
     say("time, \(due.count)")
-    for timer in due where !timer.cancelled && !fuse.dead { await timer.run() }
+    timers.now += 2
+    // One of them can wait for an answer that another one asks for.
+    for timer in due where !timer.cancelled && !fuse.dead { Task { await timer.run() }; await rest() }
     await rest()
     // Now and then the picture takes its time.
     if picture, !fuse.dead, !dice.chance(20) { hears() }

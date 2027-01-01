@@ -78,11 +78,9 @@ struct ReceiptCase: Decodable, Sendable, CustomTestStringConvertible {
     #expect((world.station.said(id).status.name == .saved) == one.saved, "the form: \(one.why)")
     #expect((world.station.job(id)?.state == .saved) == one.saved, "the list: \(one.why)")
     #expect(world.news.contains { $0.state == .saved } == one.saved, "the lock screen: \(one.why)")
-    // What is kept is shown with its time, so there a book that this phone has not seen yet is no reason.
-    let kept = one.saved || one.job.state == .saved && one.job.receipt!.rev > one.headRev
-    #expect((world.station.mine.first?.last?.state == .saved) == kept, "what is kept: \(one.why)")
-    await until { (try? await world.station.storage.mine().first?.last) != nil }
-    #expect((try await world.station.storage.mine().first?.last?.state == .saved) == kept, "the disk: \(one.why)")
+    #expect((world.station.mine.first?.last?.state == .saved) == one.saved, "what is kept: \(one.why)")
+    await until { (try? await world.station.storage.mine().first?.facts) == world.station.mine.first?.facts }
+    #expect((try await world.station.storage.mine().first?.last?.state == .saved) == one.saved, "the disk: \(one.why)")
   }
 }
 

@@ -21,15 +21,10 @@ extension JobInSnapshot {
     guard receipt.agrees(with: entry, form) else { return .bad }
     return .good
   }
-
-  /// What may be believed and kept of a job. Saved without evidence that is good is an open question, and never a success.
-  func believed(for entry: Entry?) -> JobInSnapshot {
-    // What is said under the number of this entry, but about another kind of job, is no word about it.
-    let wrong = unread == nil && entry.map { $0.kind != kind } == true
-    guard wrong || state == .saved && proof(for: entry) != .good else { return self }
-    var job = self
-    job.state = .unsure
-    return job
+  /// Does this answer prove what it says? Undone needs no receipt, and one that is there has to fit all the same. `entry` as above.
+  func proves(_ entry: Entry?) -> Bool {
+    if receiptTooLarge == true || named != nil { return false }
+    return claim == .undone && receipt == nil || proof(for: entry) == .good
   }
 }
 
