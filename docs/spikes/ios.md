@@ -162,6 +162,17 @@ So the keyboard goes at Save without its slide. No test waits longer or skips a 
 
 It happened a second time on GitHub, at the first tap on the name box in the test of Save: the app answered every question, and no box got the keyboard. The tests now wait until the app says that the box is being written in, before they type. That makes the failure clear. It does not cure it.
 
+**A third one, the test tool's:** after a return from the pulled down page of iOS, the tap on Close of the settings page sometimes makes XCTest wait 60 seconds for an animation that never reports its end. The test goes on and passes. The cover is not the reason, because it also happens without one:
+
+| Loop of settings, page of iOS, back, Close | Rounds until the first wait |
+|---|---:|
+| With the cover of today | 7 |
+| With the cover before its last change | 12 |
+| Without any cover | 12 |
+| With the cover of today, but without the page of iOS | none in 30 |
+
+Which animation it is was not looked at, and nothing was changed for it.
+
 ## What only a real phone can show
 
 | State | Simulator | Real phone |
