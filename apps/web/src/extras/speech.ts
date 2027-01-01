@@ -47,7 +47,8 @@ export function sayLines(voice: SpeechSynthesisVoice, lines: readonly { key: str
     one.voice = voice;
     one.lang = voice.lang;
     one.onstart = () => { if (!over) on.line(key); };
-    one.onerror = end;
+    // The rest would go on without a button that stops it.
+    one.onerror = () => { if (!over) { end(); all.cancel(); } };
     if (i === lines.length - 1) one.onend = end;
     return one;
   });

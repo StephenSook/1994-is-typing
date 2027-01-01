@@ -32,8 +32,9 @@ export function Sheet({ phone, words, onClose }: PartProps & { onClose: () => vo
   const lines = receipt && voice ? linesOf(receipt, fields) : [];
   // Saved is only said when nothing is lost. So this speaks up where the page says that it could not tell.
   const lost = job && !receipt && (job.state !== 'saved' || provenBy(now, job) === 'unsure') ? lostLetters(job.receipt, fields) : [];
-  // A replay goes away with its shop, also while it is on the screen.
-  const shown = view === 'watch' && !tape ? undefined : view;
+  // A replay goes away with its shop, and the reading with its receipt, also while they run. Neither begins again by itself.
+  const shown = (view === 'watch' && !tape) || (view === 'aloud' && !lines.length) ? undefined : view;
+  if (view !== shown) setView(shown);
 
   // The keys of the desk behind it stay asleep.
   const keys = (e: KeyboardEvent) => e.stopPropagation();
@@ -59,7 +60,7 @@ export function Sheet({ phone, words, onClose }: PartProps & { onClose: () => vo
           </>
         )}
         {shown === 'watch' && <Replay phone={phone} words={words} tape={tape!} />}
-        {shown === 'aloud' && voice && <Aloud lines={lines} voice={voice} words={words} />}
+        {shown === 'aloud' && voice && <Aloud key={JSON.stringify(lines)} lines={lines} voice={voice} words={words} />}
         {shown === 'helper' && <Helper phone={phone} words={words} />}
         {shown === 'today' && <Today phone={phone} words={words} />}
       </div>

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { sayLines, spoken, type Line } from './speech';
 import type { ExtraWords } from './words';
 
-/** The record as the file holds it, read box by box. It begins with the tap that opened it. */
+/** The record as the file held it when the entry was saved, read box by box. It begins with the tap that opened it. */
 export function Aloud({ lines, voice, words }: { lines: readonly Line[]; voice: SpeechSynthesisVoice; words: ExtraWords }) {
   const [now, setNow] = useState<string>();
   const [runs, setRuns] = useState(true);

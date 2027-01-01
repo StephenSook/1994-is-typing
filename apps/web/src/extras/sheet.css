@@ -25,16 +25,17 @@
    The old program reads from left to right in every language, or the picture hangs out on the wrong side. */
 .x-glass { direction: ltr; display: grid; justify-items: center; margin: 0 -20px; padding: 12px 0; background: #000; overflow: hidden; }
 .x .x-step { min-height: 1.375rem; font-weight: 580; }
-.x-play { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 16px; }
-.x .x-play button { display: flex; align-items: center; gap: 10px; min-height: 52px; min-width: 7.5rem; padding: 0 18px; border-radius: 14px; background: var(--action); color: #fff; font-weight: 600; }
-.x-play input { width: 100%; height: 48px; margin: 0; accent-color: var(--action); }
+/* With long words or large letters the slider goes under the button, and keeps its length. */
+.x-play { display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; }
+.x .x-play button { display: flex; align-items: center; gap: 10px; min-height: 52px; min-width: 7.5rem; max-width: 100%; padding: 0 18px; border-radius: 14px; background: var(--action); color: #fff; font-weight: 600; }
+.x-play input { flex: 1 1 10rem; min-width: 0; height: 48px; margin: 0; accent-color: var(--action); }
 
 .x-aloud dl { margin: 0 -20px; border-top: 1px solid var(--line); }
 .x-aloud dl > div { display: grid; grid-template-columns: 6rem minmax(0, 1fr); gap: 8px; padding: 12px 20px; border-bottom: 1px solid var(--line); }
 .x-aloud dl > div[data-now] { background: var(--ok-soft); box-shadow: inset 4px 0 var(--ok); }
 .x-aloud dl > div[data-now] dd { font-weight: 640; }
 .x-aloud dl > div[data-now]:dir(rtl) { box-shadow: inset -4px 0 var(--ok); }
-.x dt { color: var(--muted); font-size: 0.9375rem; }
+.x dt { color: var(--muted); font-size: 0.9375rem; overflow-wrap: anywhere; }
 .x dd { margin: 0; overflow-wrap: anywhere; font-weight: 520; }
 
 .x-helper textarea { width: 100%; max-height: 52dvh; padding: 12px; border: 1px solid var(--field-line); border-radius: 10px; background: #f7f8f5; color: inherit; font: 0.8125rem/1.125rem ui-monospace, Menlo, Consolas, monospace; white-space: pre; overflow: auto; resize: none; }

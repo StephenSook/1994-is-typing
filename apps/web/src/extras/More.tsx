@@ -1,24 +1,29 @@
-import { useState } from 'react';
-import type { PhoneModel } from '../app/usePhone';
+import { useEffect, useState } from 'react';
 import { settled } from '../app/now';
+import type { PhoneModel } from '../app/usePhone';
+import type { Language } from '../words';
 import { useWords } from '../words/use';
 import type { ExtraWords } from './words';
 import './more.css';
 
 type Parts = { Sheet: typeof import('./Sheet').Sheet; words: ExtraWords };
 
-/** One quiet button under an entry that is over. Everything behind it is loaded at the tap. */
+const load = (lang: Language) => Promise.all([import('./Sheet'), import('./words').then((m) => m.loadExtraWords(lang))]);
+
+/** One quiet button under an entry that is over. What is behind it comes when the browser has nothing else to do, so that it opens without a network too. */
 export function More({ phone }: { phone: PhoneModel }) {
   const { t, lang } = useWords();
   const [parts, setParts] = useState<Parts>();
   const [state, setState] = useState<'busy' | 'failed'>();
-  if (phone.sample || !phone.entry || !settled(phone.job)) return null;
+  const over = !phone.sample && !!phone.entry && settled(phone.job);
+  // What does not come now comes at the tap, and that one says when it fails. Safari has no idle time to ask for.
+  useEffect(() => { if (over) (window.requestIdleCallback ?? setTimeout)(() => void load(lang).catch(() => undefined)); }, [over, lang]);
+  if (!over) return null;
   // Not switched off while it loads: a button that is off loses the focus, and the sheet gives it back here.
   const open = () => {
     if (state === 'busy') return;
     setState('busy');
-    void Promise.all([import('./Sheet'), import('./words').then((m) => m.loadExtraWords(lang))])
-      .then(([{ Sheet }, words]) => { setParts({ Sheet, words }); setState(undefined); }, (error: unknown) => { console.warn(error); setState('failed'); });
+    void load(lang).then(([{ Sheet }, words]) => { setParts({ Sheet, words }); setState(undefined); }, (error: unknown) => { console.warn(error); setState('failed'); });
   };
   return (
     <>
