@@ -64,12 +64,16 @@ export function usePhone({ store, now, session, line, practise, form, program, w
   if (example === 'before' && typing) setExample(begun ? 'gone' : 'shown');
   const over = example === 'shown' && settled(sampleJob);
   useEffect(() => {
-    if (!over) return;
+    // Somebody is in the answer already, or comes there. The keys of a screen reader do not reach the page, but the focus that they move does.
+    const inPhone = (el: EventTarget | null) => !!(el as Element | null)?.closest?.('.ph');
+    if (!over || inPhone(document.activeElement)) return;
     const back = setTimeout(() => setExample('gone'), EXAMPLE_STAYS);
     const stay = () => clearTimeout(back);
+    const come = (e: FocusEvent) => { if (inPhone(e.target)) stay(); };
     window.addEventListener('pointerdown', stay, { once: true });
     window.addEventListener('keydown', stay, { once: true });
-    return () => { stay(); window.removeEventListener('pointerdown', stay); window.removeEventListener('keydown', stay); };
+    window.addEventListener('focusin', come);
+    return () => { stay(); window.removeEventListener('pointerdown', stay); window.removeEventListener('keydown', stay); window.removeEventListener('focusin', come); };
   }, [over]);
 
   const id = shown ?? (example === 'shown' ? sampleId ?? undefined : undefined);
