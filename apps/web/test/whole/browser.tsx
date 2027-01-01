@@ -38,6 +38,8 @@ export interface Tab {
   doubts: Map<string, number>;
   /** For each entry the newest moment of the shop that this tab was told about. */
   heard: Map<string, number>;
+  /** The highest version of each entry that a picture, a message or an answer in time named to this tab. */
+  named: Map<string, number>;
 }
 class Wire {
   onmessage: WebSocket['onmessage'] = null;
@@ -191,6 +193,7 @@ export function browser(by: Chance, words: Said, { lasting = true } = {}) {
   /** The ticket of each tab: what the person could see when the door gave it. */
   const rightsOf = new WeakMap<Tab, number>();
   const tells = (tab: Tab, receipt: ReceiptView, rights: number) => { const says = saysOf(receipt); tab.told.set(says, Math.max(rights, tab.told.get(says) ?? 0)); };
+  const names = (tab: Tab, { id, stateVersion }: JobInSnapshot) => { tab.named.set(id, Math.max(stateVersion, tab.named.get(id) ?? 0)); };
   /** The boxes of a receipt come in any order. */
   const shuffled = (job: JobInSnapshot): JobInSnapshot => (job.receipt && by.luck(20) ? { ...job, receipt: { ...job.receipt, fields: job.receipt.fields.toReversed() } } : job);
 
@@ -199,11 +202,16 @@ export function browser(by: Chance, words: Said, { lasting = true } = {}) {
     if (!world.faults || !jobs.length || !by.luck(6)) return { jobs };
     const one = by.of(jobs);
     const beside = (other: JobInSnapshot) => jobs.flatMap((job) => (job !== one ? [job] : by.luck(50) ? [job, other] : [other, job]));
-    const bad = { ...one, state: 'saved' as const, queuePosition: undefined, receiptTooLarge: undefined, receipt: { ...(one.receipt ?? { rev: 1, hidden: [], fields: [] }), jobId: by.uuid() } } as JobInSnapshot;
+    // Its receipt is the one of another entry, or it is not there. The state beside it can be read, and it is the right one or another one.
+    const state = by.luck(70) ? one.state : by.of(['saved', 'undone', 'unsure'] as const);
+    const receipt = by.luck(70) || state !== 'saved' ? { ...(one.receipt ?? { rev: 1, hidden: [], fields: [] }), jobId: by.uuid() } : undefined;
+    const bad = { ...one, state, queuePosition: undefined, receiptTooLarge: undefined, receipt } as JobInSnapshot;
     const how = by.pick({ damaged: 3, beside: 3, two: 4 });
     happened.add(`a picture with an entry that is ${how}`);
     if (how !== 'two') hurt.add(one.id);
-    if (how === 'beside') return { jobs: beside(bad) };
+    // Two states under one version, and it does not matter that only one of the two receipts could be read.
+    if (how !== 'two' && state !== one.state) { happened.add('a damaged entry with another state'); unclear.set(one.id, Math.max(one.stateVersion, unclear.get(one.id) ?? 0)); }
+    if (how === 'beside') return { jobs: beside(bad), ...(state !== one.state && { two: one }) };
     if (how === 'damaged') return { jobs: jobs.map((job) => (job === one ? bad : job)) };
     unclear.set(one.id, Math.max(one.stateVersion, unclear.get(one.id) ?? 0));
     const fields = one.receipt?.fields ?? [];
@@ -215,7 +223,7 @@ export function browser(by: Chance, words: Said, { lasting = true } = {}) {
   function drop(tab: Tab) { const wire = tab.socket; if (wire?.open) { wire.open = false; wire.onclose?.call(wire as unknown as WebSocket, new CloseEvent('close')); } }
 
   function open(): Tab {
-    const tab = { dead: false, heard: new Map(), doubts: new Map(), told: new Map(), torn: new Map() } as unknown as Tab;
+    const tab = { dead: false, heard: new Map(), named: new Map(), doubts: new Map(), told: new Map(), torn: new Map() } as unknown as Tab;
     if (!kept.has('1994:sample')) kept.set('1994:sample', '"none"');
     tab.one = oneTab(() => storeOf(tab) as Storage, withLocks ? locksOf(tab) : undefined);
     const session = openSession(() => storeOf(tab), Date.now, by.uuid, '1994', { over: false, may: tab.one.may });
@@ -236,14 +244,18 @@ export function browser(by: Chance, words: Said, { lasting = true } = {}) {
       const run = (): Answer => { try { const data = ask(own, name, args); return { data: own && !Array.isArray(data) ? under(lessOf(own, world.blind)(data)) : data, error: null }; } catch (error) { return { data: null, error: error as { code: string }, status: (error as { status?: number }).status ?? 500 }; } };
       const doubts = tabs.map((each) => [each, each.doubts.get(id!)] as const);
       if (name === 'request_undo' && now.get().page?.headRev !== heads.get(args.preview_id as string)) wrongs.push(`H: a yes to a preview of an older book went out for ${id}`);
+      const pictures = now.get().page?.pictures;
       const give = (answer: Answer, moment = own?.moment ?? 0) => {
         stirs++;
         if (tab.dead) return done(BROKEN);
+        // It was asked for before the newest picture came in. So it proves nothing and ends no doubt, and the page has to ask again.
+        if (id && !answer.error && name !== 'preview_undo' && pictures !== now.get().page?.pictures) { happened.add('an answer from before a picture'); return done(answer); }
         if (name === 'preview_undo' && answer.data) { const { previewId, expectedHead } = answer.data as { previewId: string; expectedHead: number }; heads.set(previewId, expectedHead); }
         // An answer to a question from before the doubt does not end it. Every tab reads the same note about the entry, so it ends for all of them.
         if (!answer.error && answer.data && id) for (const [each, doubt] of doubts) if (each.doubts.get(id) === doubt) each.doubts.delete(id);
         const said = answer.data as { id?: string; receipt?: ReceiptView; rightsVersion?: number } | null;
         if (said?.receipt) { receipted.add(said.receipt.jobId); tells(tab, said.receipt, said.rightsVersion!); }
+        if (!answer.error && said?.id) names(tab, said as JobInSnapshot);
         if (!answer.error && said?.id) tab.heard.set(said.id, Math.max(moment, tab.heard.get(said.id) ?? 0));
         if (name === 'read_job' && !answer.error && answer.data === null) { out.set(id!, 'not there'); denied.add(id!); }
         // A no to a later send says nothing about the one before.
@@ -357,10 +369,12 @@ export function browser(by: Chance, words: Said, { lasting = true } = {}) {
       if (whole.t === 'over') return drop(tab);
       const { jobs, two } = spoiled(((whole.jobs as JobInSnapshot[] | undefined) ?? []).map((job) => shuffled(less(job))));
       const event = less(whole.jobs ? { ...whole, jobs, rightsVersion: wire.rights } : whole);
-      for (const { receipt } of [event as unknown as JobInSnapshot, ...jobs]) if (receipt) { receipted.add(receipt.jobId); tells(tab, receipt, wire.rights); }
+      const words = whole.jobs ? jobs : whole.t === 'job' ? [event as unknown as JobInSnapshot] : [];
+      for (const { receipt } of words) if (receipt) { receipted.add(receipt.jobId); tells(tab, receipt, wire.rights); }
       stirs++;
       wire.seq++;
       if (world.faults && by.luck(5)) continue;
+      for (const job of words) names(tab, job);
       const ids = about === 'all' ? [...wire.shop.jobs.keys()] : about;
       for (const id of ids) tab.heard.set(id, Math.max(moment, tab.heard.get(id) ?? 0));
       wire.onmessage?.call(wire as unknown as WebSocket, new MessageEvent('message', { data: JSON.stringify({ ...event, shopId: wire.shop.id, fence: 2, seq: wire.seq }) }));
