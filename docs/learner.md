@@ -47,7 +47,7 @@ The learner asks one question at a time. Each question takes an answer: on the c
 | Which keys show a saved record? | The same as `--show` |
 | Which of these keys may the learner press? | `python3 -B learn/allow.py <private folder>` shows the screen, and wants a yes or no for each key |
 
-In the runs that we list, our AI agent answered these questions and no person did. To answer them yourself, start the command at the top of this page in a terminal. It shows each screen there and asks for a yes or no for each key.
+In the runs that we list, an AI agent of ours gave the keys to each form and answered these questions. No person did. The page /learn says "Given to it" for these. To answer them yourself, start the command at the top of this page in a terminal. It shows each screen there and asks for a yes or no for each key.
 
 Some programs ask for a name before they show a record. Then `--show` names the box: `={last-name}` types what the saved record holds in the box `last-name`. When that value fills its place, the program goes on by itself, and an `Enter` after it stays out.
 
