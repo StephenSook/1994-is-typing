@@ -1,10 +1,8 @@
 import { expect, it } from 'vitest';
 import { addresses, openSession, type Mine, type Store } from '../src/session';
+import { storeOn } from './map-store';
 
-const box = (): Store & { all: Map<string, string> } => {
-  const all = new Map<string, string>();
-  return { all, getItem: (n) => all.get(n) ?? null, setItem: (n, v) => void all.set(n, v), removeItem: (n) => void all.delete(n) };
-};
+const box = () => storeOn(new Map());
 const shop = { shopId: '5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e01', guestCredential: 'x'.repeat(24), endsAt: '2027-01-05T18:00:00Z' };
 const entry = (id: string): Mine => ({ id, kind: 'add', formId: 'customer', formVersion: 1, values: { name: 'a' }, send: { name: 'A' } });
 
@@ -107,10 +105,7 @@ it('a full browser does not say that it joined', () => {
 it.each(['mine', 'waiting'])('a browser that cannot mark what stays behind does not go to the other shop: %s', (list) => {
   const kept = new Map<string, string>();
   let full = false;
-  const session = openSession(() => ({
-    getItem: (n) => kept.get(n) ?? null, removeItem: (n) => void kept.delete(n),
-    setItem: (n, v) => { if (full && n === `1994:${list}` && v.includes('left')) throw Error('full'); kept.set(n, v); },
-  }));
+  const session = openSession(() => storeOn(kept, { setItem: (n, v) => { if (full && n.startsWith(`1994:${list}`) && v.includes('left')) throw Error('full'); kept.set(n, v); } }));
   const shop = (shopId: string) => ({ shopId, guestCredential: 'x', endsAt: '2099-01-01T00:00:00Z' });
   session.keepShop(shop('a'));
   const entry = { id: '1', kind: 'add' as const, formId: 'customer', formVersion: 1, values: { name: 'Ann' }, send: { name: 'ANN' } };

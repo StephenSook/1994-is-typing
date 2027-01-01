@@ -44,21 +44,21 @@ export function isFor({ kind, place, fields }: ReceiptView, send: Vals, boxes: B
     return said?.asked !== undefined && !twice && (said.asked === value || (place === 'practice' && bare(key, said.asked, boxes) === bare(key, value, boxes))) && proves(said, boxes);
   };
   // In a new record a box that the person saw and left empty stays empty, whoever says so.
-  const extra = (f: Box) => kind === 'add' && !(f.key in send) && [f.asked, f.found, f.shown].some((text) => text && bare(f.key, text, boxes)) && !boxes.find((b) => b.key === f.key)?.hiddenFor.includes('guest');
+  const extra = (f: Box) => kind === 'add' && !Object.hasOwn(send, f.key) && [f.asked, f.found, f.shown].some((text) => text && bare(f.key, text, boxes)) && !boxes.find((b) => b.key === f.key)?.hiddenFor.includes('guest');
   return Object.entries(send).every(([key, value]) => same(key, value)) && !fields.some(extra);
 }
 
 /** Where a receipt is read, and the words it has to be about. `sent` and `send` are only known for an entry of this phone. */
-export interface Reading { page: Page; mode?: Mode; sent?: JobKind; send?: Vals; boxes?: Boxes }
+export interface Reading { page: Page; mode?: Mode; sent?: JobKind; send?: Vals; boxes?: Boxes; /** The shop said later that it has no such number. */ gone?: boolean }
 
 /**
  * What may be said of an entry that the machine calls saved. Everything on the page asks this one rule, so no part of it says more
  * than another: 'unsure' when the receipt speaks against it, and nothing while the receipt is not there, belongs to something else,
  * or the page waits for a new picture of the shop.
  */
-export function proofOf({ id, kind, receipt, stateVersion }: JobInSnapshot, { page, mode, sent = kind, send, boxes }: Reading): ReceiptView | 'unsure' | undefined {
+export function proofOf({ id, kind, receipt, stateVersion }: JobInSnapshot, { page, mode, sent = kind, send, boxes, gone }: Reading): ReceiptView | 'unsure' | undefined {
   // An older word about this entry proves nothing any more.
   if ((page.jobs.get(id)?.stateVersion ?? 0) > stateVersion) return undefined;
   if (page.needSnapshot || receipt?.jobId !== id || receipt.kind !== kind || receipt.place !== mode || receipt.rev > page.headRev) return undefined;
-  return sent === kind && agrees(receipt, boxes) && (!send || isFor(receipt, send, boxes)) ? receipt : 'unsure';
+  return !gone && sent === kind && agrees(receipt, boxes) && (!send || isFor(receipt, send, boxes)) ? receipt : 'unsure';
 }

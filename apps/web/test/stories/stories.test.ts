@@ -10,7 +10,7 @@ import { loadWords } from '../../src/words';
 import { device, type Hears } from './device';
 
 /** A file with fewer stories than it had is not a file that we agree with. */
-const STORIES = 38;
+const STORIES = 41;
 interface Step { do: string; hears?: Hears; seq?: number; headRev?: number; eventNo?: number; jobs?: unknown[]; job?: unknown; shop?: string; words?: Vals }
 interface Story {
   name: string; about: string; words: Vals; send: Vals; steps: Step[]; say?: string; counts?: { never: number; unknown: number; refused: number };

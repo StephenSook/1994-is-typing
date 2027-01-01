@@ -231,6 +231,8 @@ export default {
     noChange: "Nic jeszcze nie zmieniono.",
     buttonUndo: "Cofnij",
     undoAsk: "Cofnąć ten wpis?",
+    undoSlow: "Jeszcze niegotowe. Nic nie zmieniono.",
+    undoCannot: "Tego wpisu nie można cofnąć.",
     buttonKeep: "Zostaw",
     buttonThrowAway: "Usuń",
     restoreAsk: "Przywrócić tę kopię?",

@@ -586,8 +586,12 @@ public enum Words {
   public static var undo: String { String(localized: "undo", table: "Words", bundle: .module) }
   /// Undo this entry?
   public static var undoAsk: String { String(localized: "undoAsk", table: "Words", bundle: .module) }
+  /// This entry cannot be undone.
+  public static var undoCannot: String { String(localized: "undoCannot", table: "Words", bundle: .module) }
   /// {count} newer entries are typed again.
   public static func undoLater(count: Int) -> String { String(localized: "undoLater \(count)", table: "Words", bundle: .module) }
+  /// Not ready yet. Nothing was changed.
+  public static var undoSlow: String { String(localized: "undoSlow", table: "Words", bundle: .module) }
   /// This entry was undone
   public static var undone: String { String(localized: "undone", table: "Words", bundle: .module) }
   /// This format is not supported.

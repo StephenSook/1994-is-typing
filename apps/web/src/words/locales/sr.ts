@@ -229,6 +229,8 @@ export default {
     noChange: "Још ништа није измењено.",
     buttonUndo: "Поништите",
     undoAsk: "Поништити овај унос?",
+    undoSlow: "Још није спремно. Ништа није промењено.",
+    undoCannot: "Овај унос не може да се поништи.",
     buttonKeep: "Задржите",
     buttonThrowAway: "Обришите",
     restoreAsk: "Вратити ову копију?",

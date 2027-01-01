@@ -3,7 +3,8 @@ import type { JobInSnapshot, JobKind, LiveEvent } from '@1994/contract';
 import { expect, vi } from 'vitest';
 import { openLine } from '../../src/app/line';
 import { atRest, openNow } from '../../src/app/now';
-import { openSession, type Mine, type Store } from '../../src/session';
+import { openSession, type Mine } from '../../src/session';
+import { storeOn } from '../map-store';
 
 export const LATER = '2099-01-01T00:00:00Z';
 type Bare = LiveEvent extends infer E ? (E extends unknown ? Omit<E, 'shopId' | 'fence' | 'seq'> : never) : never;
@@ -16,10 +17,7 @@ export function phone({ computer = false } = {}) {
   const all = new Map<string, string>();
   /** What this browser refuses to write. */
   const full = { of: (_name: string) => false };
-  const store: Store = {
-    getItem: (n) => all.get(n) ?? null, removeItem: (n) => void all.delete(n),
-    setItem: (n, v) => { if (full.of(n)) throw new DOMException('no room', 'QuotaExceededError'); all.set(n, v); },
-  };
+  const store = storeOn(all, { setItem: (n, v) => { if (full.of(n)) throw new DOMException('no room', 'QuotaExceededError'); all.set(n, v); } });
   const opened: string[] = [];
   const over = new Set<string>();
   const calls: [string, Record<string, unknown>][] = [];

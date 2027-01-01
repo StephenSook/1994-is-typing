@@ -231,6 +231,8 @@ export default {
     noChange: "Zatím nic nezměněno.",
     buttonUndo: "Vrátit zpět",
     undoAsk: "Vrátit tento záznam zpět?",
+    undoSlow: "Ještě není připraveno. Nic se nezměnilo.",
+    undoCannot: "Tento záznam nelze vrátit zpět.",
     buttonKeep: "Nechat",
     buttonThrowAway: "Smazat",
     restoreAsk: "Obnovit tuto kopii?",

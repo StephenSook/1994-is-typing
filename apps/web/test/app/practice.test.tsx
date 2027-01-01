@@ -403,6 +403,27 @@ describe('the shop and the practice copy never mix', () => {
     expect(session.practice().mine()[0]).toMatchObject({ kind: 'add' });
   });
 
+  it('a copy that does not start gives the open record back: Save changes that customer and makes no second one', async () => {
+    const row = { rev: 1, formId: customer.id, key: '923', rowVersion: 1, hash: 'a'.repeat(64), copy: 'a'.repeat(64), values: { name: 'SAMPLE, ANN', city: 'RECIFE', postcode: '50010-000', state: 'PE' } };
+    const engine = standIn();
+    engine.open.mockRejectedValueOnce(Error('This browser cannot run it'));
+    const { store, line } = await openOff(engine, { connected: true, now: { link: 'open', shopId: SHOP }, line: { find: vi.fn(async () => [row]) } });
+    await user.click(button('More'));
+    await user.click(button('Find a record'));
+    await user.keyboard('ann{Enter}');
+    await user.click(await page.findByRole('button', { name: /SAMPLE, ANN/ }));
+    await user.type(field('Address'), '2 Way');
+    await act(async () => store.set({ link: 'busy' }));
+    vi.spyOn(console, 'warn').mockImplementationOnce(() => undefined);
+    await user.click(button(START));
+    await waitFor(() => expect(store.get().practice).toBe('broken'));
+    await act(async () => store.set({ link: 'open', shopId: SHOP }));
+    expect(field('Address')).toHold('2 Way');
+    expect(page.getByRole('heading', { name: 'Change a record' })).toBeSeen();
+    await user.click(button('Save'));
+    expect(line.send.mock.calls.at(-1)![0]).toMatchObject({ kind: 'edit', shopId: SHOP, send: { address: '2 WAY' }, row: { key: '923', rowVersion: 1, seenHash: row.hash } });
+  });
+
   it('a late answer of the cloud does not write into the copy', async () => {
     let cloud: Parameters<NonNullable<Parameters<typeof openPage>[0]>['connect'] & object>[0] | undefined;
     const close = vi.fn();

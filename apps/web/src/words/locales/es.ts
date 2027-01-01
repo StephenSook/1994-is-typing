@@ -229,6 +229,8 @@ export default {
     noChange: "Aún no hay cambios.",
     buttonUndo: "Deshacer",
     undoAsk: "¿Deshacer este registro?",
+    undoSlow: "Aún no está listo. No se ha cambiado nada.",
+    undoCannot: "Este registro no se puede deshacer.",
     buttonKeep: "Dejar como está",
     buttonThrowAway: "Eliminar",
     restoreAsk: "¿Volver a poner esta copia?",

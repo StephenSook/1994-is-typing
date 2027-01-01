@@ -213,7 +213,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
       if (session.shop()?.shopId !== shop!.shopId) return leave();
       // Nobody looks at it, so it keeps no database awake.
       if (document.visibilityState === 'hidden') return lookAgain(asking);
-      const open = new Set(session.mine().filter((e) => e.of && e.tried && !e.taken).map((e) => e.id));
+      const open = new Set(session.mine().filter((e) => e.of !== undefined && e.tried && !e.taken).map((e) => e.id));
       await goOn(shop!.shopId, asking).catch(onError);
       if (!closed && outbox === here) lookAgain(open);
     });
@@ -238,7 +238,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
       if (entry.taken || entry.refused || entry.sample || !(entry.tried ? entry.shopId === shopId : goesByItself(entry, taking()!))) continue;
       if (!entry.tried) await enqueue(entry).catch(onError);
       // Another tab can have asked for this one a moment ago. Then it is too early to say that the shop does not have it.
-      else if (entry.of) { if (!old || old.has(entry.id)) void settle(entry).catch(onError); }
+      else if (entry.of !== undefined) { if (!old || old.has(entry.id)) void settle(entry).catch(onError); }
       else void here?.askAgain(bodyOf(entry, shopId, session.deviceId)).catch(onError);
     }
   }
@@ -272,6 +272,8 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
   async function known(entry: Pick<Mine, 'id' | 'shopId'>): Promise<JobInSnapshot | null> {
     try { return await fresh(entry.id, () => api.readJob(entry.id, entry.shopId)); } catch (error) {
       if (error instanceof NoSuchJob) return null;
+      // Its shop is over. That says nothing against what was proven before.
+      if (status(error) === 410 && shop && shop.shopId === entry.shopId && now.get().link !== 'ended') ended();
       throw error;
     }
   }
@@ -321,9 +323,9 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
   async function ask(jobId: string) {
     const entry = entryOf(jobId);
     inThisShop(entry?.shopId);
-    if (entry!.of) return settle(entry!);
+    if (entry!.of !== undefined) return settle(entry!);
     // From here on it can go out again, so nobody says any more that the shop does not have it.
-    if (!session.mark(jobId, { taken: undefined, tried: true, refused: undefined })) throw noRoom();
+    if (!session.mark(jobId, { taken: undefined, tried: true, refused: undefined, gone: undefined })) throw noRoom();
     mine();
     await outbox?.askAgain(bodyOf(entry!, entry!.shopId!, session.deviceId), true);
   }
@@ -332,7 +334,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
   const disconnected = () => now.set({ phone: { ...now.get().phone, offline: true } });
   const elsewhere = ({ key }: StorageEvent) => {
     // Another tab wrote down what became of an entry. This one must not say any longer that it waits.
-    if (key === '1994:mine') { mine(); count(); }
+    if (key?.startsWith('1994:mine')) { mine(); count(); }
     // Another tab went to another shop. What is written here was meant for this one, so nothing goes on by itself.
     const stored = key === '1994:shop' ? session.shop() : null;
     if (shop && stored && stored.shopId !== shop.shopId && now.get().link !== 'ended') leave();
@@ -406,8 +408,9 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
       const job = await known({ id: jobId, shopId: here });
       // A page that went to another shop meanwhile shows nothing of this one.
       if (job && shop?.shopId === here) answered(job);
-      // The shop had it once and has no such number now, so it is not there.
-      if (!job && entry && session.mark(jobId, { taken: undefined, tried: undefined, refused: true })) mine();
+      if (entry && (job ? entry.gone && session.mark(jobId, { gone: undefined })
+        // It was saved once. A shop that lives forgets no entry, so what became of it is not known, and it does not go again by itself.
+        : session.mark(jobId, entry.gone || jobOf(now.get(), jobId)?.state === 'saved' ? { gone: true, tried: true } : { taken: undefined, tried: undefined, refused: true }))) mine();
       return !!job;
     },
     again() {
@@ -434,7 +437,9 @@ const who = (shop: GuestShop | null) => (shop ? { contract: CONTRACT_VERSION, sh
 const FIRST_PLACE = 1;
 
 function bodyOf(entry: Mine, shopId: string, deviceId: string): CloudJob {
-  const { id, formId, formVersion, send: values } = entry;
+  const { id, kind, formId, formVersion, send: values } = entry;
+  // Anything else has no form. As a form it would be an empty customer.
+  if (kind !== 'add' && kind !== 'edit') throw Error('Only an entry goes out as a form');
   const base = { id, deviceId, shopId, placeVersion: FIRST_PLACE, place: 'cloud' as const, formId, formVersion, values };
   return entry.row ? { ...base, kind: 'edit', editsRow: entry.row } : { ...base, kind: 'add' };
 }

@@ -227,6 +227,8 @@ export default {
     noChange: "هنوز چیزی تغییر نکرده است.",
     buttonUndo: "واگرد",
     undoAsk: "این ثبت واگرد شود؟",
+    undoSlow: "هنوز آماده نیست. چیزی تغییر نکرد.",
+    undoCannot: "این ثبت واگرد نمی‌شود.",
     buttonKeep: "بماند",
     buttonThrowAway: "حذف",
     restoreAsk: "این نسخه برگردانده شود؟",

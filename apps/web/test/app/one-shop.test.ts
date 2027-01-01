@@ -4,6 +4,7 @@ import type { CloudJob } from '@1994/contract';
 import { sccv } from '../../src/app/programs/sccv';
 import { statusOf } from '../../src/app/usePhone';
 import { loadWords } from '../../src/words';
+import { listIn } from '../map-store';
 import { ID, mine } from './open-page';
 import { LATER, phone, waitingJob } from './real-line';
 
@@ -41,8 +42,8 @@ it('the shop is written down before the send. A browser that cannot do that send
   const { open, opened, sentTo, database, full, all } = phone();
   const page = open();
   await page.is('busy');
-  const seen: string[] = [];
-  database.add_job = async (job) => { seen.push(...['waiting', 'mine'].map((list) => all.get(`1994:${list}`)!)); return waitingJob(job); };
+  const seen: unknown[] = [];
+  database.add_job = async (job) => { seen.push(...(['waiting', 'mine'] as const).map((list) => listIn(all, list))); return waitingJob(job); };
   page.session.remember(mine());
   page.session.wait(mine());
   full.of = () => true;
@@ -51,7 +52,8 @@ it('the shop is written down before the send. A browser that cannot do that send
   full.of = () => false;
   await page.line.send(mine());
   expect(sentTo()).toHaveLength(1);
-  for (const list of seen) expect(JSON.parse(list)).toMatchObject([{ id: ID, shopId: opened[0] }]);
+  expect(seen).toHaveLength(2);
+  for (const list of seen) expect(list).toMatchObject([{ id: ID, shopId: opened[0] }]);
   page.line.close();
 });
 
@@ -161,4 +163,39 @@ it('an entry that the shop refused at once is still "Not typed in"', async () =>
   await page.end();
   expect(said(page)).toEqual(['Not typed in', 'This copy of the shop has ended.']);
   page.line.close();
+});
+
+it('the keyboard that was asked for and got no answer never goes out as a new customer', async () => {
+  const { open, calls, database, others } = phone();
+  const first = open();
+  await first.is('busy');
+  others.take_keyboard = async () => { throw { status: 0, message: 'no answer' }; };
+  await expect(first.line.takeKeyboard()).rejects.toThrow();
+  const [wish] = first.session.mine();
+  expect(wish).toMatchObject({ kind: 'desk', of: '', tried: true });
+  first.line.close();
+  // The shop cannot say yet, so the wish is still there when the page looks around and when somebody asks.
+  database.read_job = async () => { throw { status: 0, message: 'no answer' }; };
+  const next = open();
+  await next.is('busy');
+  await next.line.ask(wish!.id).catch(() => undefined);
+  await next.look();
+  database.read_job = async () => null;
+  await next.look();
+  await vi.waitFor(() => expect(next.session.mine()).toEqual([]));
+  await next.look();
+  next.line.close();
+  expect(calls.map(([name]) => name)).not.toContain('add_job');
+});
+
+it('somebody who asks what became of the keyboard gets an answer, and it is not sent as a form', async () => {
+  const { open, calls, others } = phone();
+  const { line, session, is } = open();
+  await is('busy');
+  others.take_keyboard = async () => { throw { status: 0, message: 'no answer' }; };
+  await expect(line.takeKeyboard()).rejects.toThrow();
+  await line.ask(session.mine()[0]!.id);
+  expect(session.mine(), 'the shop does not have it, and an empty wish is no entry').toEqual([]);
+  expect(calls.map(([name]) => name)).not.toContain('add_job');
+  line.close();
 });

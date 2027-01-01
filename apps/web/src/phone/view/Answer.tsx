@@ -40,6 +40,7 @@ export function Answer({ phone }: { phone: PhoneModel }) {
     <div className="answer" data-tone={TONES[key] ?? 'plain'} data-key={key}>
       {/* This element stays while its words change, so a screen reader hears each change once. */}
       <div className={key === 'typing' ? 'answer-say bubble' : 'answer-say'} role="status">
+        {sample && <span className="sr-only">{t('example')}. </span>}
         {key === 'waiting' && <Slips ahead={(status.position ?? 1) - 1} />}
         {/* While an entry is on its way there is a signal. Only a phone without one, or a line that is down, shows the mark. */}
         {(key === 'offline' || (key === 'waiting_on_phone' && more)) && <NoSignal size={28} />}
@@ -48,11 +49,12 @@ export function Answer({ phone }: { phone: PhoneModel }) {
         {key === 'typing'
           ? <><PixelText text={title} colour="#ffffff" cell={cellFor(title)} /><span className="bubble-dots" aria-hidden="true"><i /><i /><i /></span></>
           : <div><p className="answer-title">{title}</p>{more && <p className="answer-line">{more}</p>}</div>}
+        {/* The reason belongs to the refusal, so both are heard together. */}
+        {said && <div className="old-words" {...oldWords(phone.form.oldLanguage)}><PixelText text={said} colour="#ffffff" cell={cellFor(said)} /></div>}
       </div>
       {key === 'typing' && !sample && more && <p className="answer-line">{more}</p>}
       {key === 'checking' && <i className="reading" aria-hidden="true" />}
-      {said && <div className="old-words" {...oldWords(phone.form.oldLanguage)}><PixelText text={said} colour="#ffffff" cell={cellFor(said)} /></div>}
-      {(key === 'saved' || key === 'saved_in_browser') && job?.receipt && <Proof receipt={job.receipt as ReceiptView} fields={phone.form.fields} />}
+      {(key === 'saved' || key === 'saved_in_browser') && job?.receipt && <Proof receipt={job.receipt as ReceiptView} fields={phone.form.fields} sent={entry.send} />}
       {entry.noted && (key === 'unsure' || key === 'set_aside') && <p className="answer-line">{t('noted')}</p>}
 
       {(key === 'saved' || key === 'undone' || key === 'read_back' || key === 'saved_in_browser' || (sample && key !== 'typing')) && next}
