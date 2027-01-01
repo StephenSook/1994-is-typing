@@ -264,7 +264,7 @@ impl Checked for Form {
             .need(!self.fields.is_empty(), "a form needs fields")
             .need(
                 self.fields.iter().all(|f| self.row_key.field.as_ref() != Some(&f.key) || f.hidden_for.is_empty()),
-                "the box of the key is hidden from nobody",
+                "the key is never hidden",
             )
             .need(keys.len() == self.fields.len(), "two fields have the same key")
             .need(self.fields.iter().all(|f| f.key == f.rule.key), "a field and its box need the same key")

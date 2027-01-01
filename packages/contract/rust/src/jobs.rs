@@ -197,10 +197,9 @@ impl Typed {
             r.need(part.keys().eq(self.asked.keys()), &format!("{name} does not hold exactly the fields that were asked"));
         }
         r.need(self.not_seen_on_screen.iter().all(|k| self.asked.contains_key(k)), "a hidden field nobody asked for")
-            .need(self.screen_readback.keys().all(|k| self.asked.contains_key(k)), "the screen shows a field nobody asked for")
             .need(
-                self.asked.iter().all(|(k, v)| self.screen_readback.get(k) == (!self.not_seen_on_screen.contains(k)).then_some(v)),
-                "the screen shows what was asked, and nothing for a field that it could not show",
+                self.asked.iter().filter(|(k, _)| !self.not_seen_on_screen.contains(k)).eq(&self.screen_readback),
+                "the screen shows something else",
             )
             .need(
                 self.asked.iter().all(|(k, v)| v.is_empty() || self.asked_bytes.get(k) != Some(&String::new())),
