@@ -10,10 +10,11 @@ import Testing
   static let snapshot = Recorded.snapshot, saved = Recorded.event("job-saved"), part = Recorded.event("screen-part")
   let timers = Timers(now: end - 90)
   final class Seen {
-    var live: Live?, sockets: [FakeSocket] = [], doors: [DoorAnswer] = [], asked = 0, book = Book(shopId: Recorded.shopId)
+    var live: Live?, sockets: [FakeSocket] = [], doors: [DoorAnswer] = [], asked = 0, book = Book(shopId: Recorded.shopId), words: [LineWord] = []
     /// The same as Station does with them.
     func heard(_ word: LineWord, _ now: Date) {
       let time = now.timeIntervalSince1970
+      words.append(word)
       switch word {
       case .knocks: book.knocks()
       case .opens: book.lineOpens()
@@ -283,5 +284,25 @@ import Testing
     await live.look(true)
     await timers.last(8).run()
     #expect(s.closed == 1 && live.page.needSnapshot)
+  }
+
+  /// What lay in the socket while the phone slept can be as old as the sleep (rule 16).
+  @Test(arguments: [true, false], [7.9, 8]) func a_picture_that_the_line_owed_for_too_long_does_not_count(_ first: Bool, _ slept: TimeInterval) async {
+    let live = await open(), s = seen.sockets[0]
+    if !first {
+      s.say(Self.snapshot)
+      s.onMessage?("{")
+      #expect(live.page.needSnapshot)
+    }
+    timers.now += slept
+    s.say(Self.snapshot.at(first ? 1 : 2))
+    #expect(live.page.needSnapshot == (slept == 8) && s.closed == (slept == 8 ? 1 : 0))
+  }
+  /// The question of the door has its answer, so nobody may think that it is still under way.
+  @Test func a_door_that_is_over_already_ends_the_knocking() async {
+    timers.now = Self.end + 1
+    let live = await open()
+    #expect(seen.sockets.isEmpty && seen.words.last == .ends, "\(seen.words)")
+    live.close()
   }
 }

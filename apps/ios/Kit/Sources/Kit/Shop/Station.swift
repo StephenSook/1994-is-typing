@@ -335,7 +335,7 @@ public struct Found: Sendable, Equatable, Identifiable {
 
   private func start() async {
     guard let backend, starting != turn else { return }
-    let turn = turn
+    let (turn, session) = (turn, session)
     starting = turn
     defer { if starting == turn { starting = nil } }
     cancel?()
@@ -355,10 +355,11 @@ public struct Found: Sendable, Equatable, Identifiable {
         return await start()
       }
       try await openEntries()
-      guard turn == self.turn, link != .ended else { return }
+      // A no or other rights in the meantime are no reason to stay without a line, unless somebody else opened one.
+      guard session == self.session, turn == self.turn || live == nil, link != .ended else { return }
       await open()
     } catch {
-      guard turn == self.turn, link != .ended else { return }
+      guard session == self.session, turn == self.turn || shop != nil && live == nil, link != .ended else { return }
       onError(error)
       if let status = (error as? ServerError)?.status, Outcome.shopOver.contains(status), shop != nil { return end(status) }
       link = .lost
@@ -390,13 +391,11 @@ public struct Found: Sendable, Equatable, Identifiable {
       if turn == self.turn { failures = 0 }
       return answer
     } catch {
-      if turn == self.turn, session == self.session {
-        // A slow failure from before the end does not open the shop again.
-        let status = (error as? ServerError)?.status ?? 0
-        if Outcome.shopOver.contains(status) { end(status) } else if link != .ended {
-          if Outcome.isNo(status) { refused() } else { saysNo = false }
-          link = .lost
-        }
+      if session == self.session {
+        // A no counts also when it is late. A slow failure from before the last no says nothing about the line of now.
+        let isLate = turn != self.turn, isNo = (error as? ServerError)?.isNo == true
+        heardNo(error)
+        if !isLate, link != .ended { (link, saysNo) = (.lost, isNo) }
       }
       throw error
     }
@@ -1130,13 +1129,13 @@ public struct Found: Sendable, Equatable, Identifiable {
   /// before it slept. One round for everything that waits.
   public func sendWaiting() async {
     guard !deleting, link != .ended else { return }
-    let turn = turn
+    let session = session
     woken = true
     await outbox?.setOnline(true)
-    guard let backend, let left = try? await outbox?.count(), left > 0, turn == self.turn, link != .ended else { return }
+    guard let backend, let left = try? await outbox?.count(), left > 0, session == self.session, link != .ended else { return }
     // Something is left. When the shop is over, no wake helps it, and only the door knows that for sure.
     do { _ = try await backend.door() } catch let error as ServerError where Outcome.shopOver.contains(error.status) {
-      if turn == self.turn { end(error.status) }
+      if session == self.session { end(error.status) }
     } catch { }
   }
   /// The app is on the screen again, so the line goes on.

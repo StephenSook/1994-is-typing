@@ -172,4 +172,70 @@ import Testing
   @Test func a_copy_that_was_put_back_says_restored() {
     #expect(Words.title(Said.Known(state: .saved, at: Date(), kind: .restore), .sccv) == Words.restore)
   }
+
+  /// A no counts also when it is late, and a 410 ends the shop wherever it comes (rule 15).
+  @Test(arguments: [403, 410]) func a_slow_no_of_the_door_counts_after_other_rights(_ status: Int) async throws {
+    let two = try TrustTests.Two(), (_, id) = try await two.open()
+    await two.taken(id)
+    let gate = Gate()
+    var asks = 0
+    two.instead["door"] = { call in
+      asks += 1
+      guard asks == 1 else { return try await two.usual(call) }
+      await gate.wait()
+      return (Data("{}".utf8), status)
+    }
+    let slow = Task { await two.station.again() }
+    await until { asks == 1 }
+    // Other rights come with an answer, so that door is given up and another one is asked.
+    two.world.rights = 2
+    let lines = two.world.sockets.count
+    _ = try? await two.station.ask(id)
+    await passes(two, 2)
+    #expect(asks > 1 && two.world.sockets.count > lines, "the control: the second door brought a line")
+    two.world.snapshot()
+    await settled()
+    #expect(two.station.mayShow, "the control")
+    two.instead["read_job"] = { _ in throw URLError(.timedOut) }
+    gate.release()
+    await slow.value
+    await settled()
+    #expect(!two.station.mayShow)
+    if status == 410 { #expect(two.station.link == .ended) }
+  }
+
+  /// A search can hear a no while the phone still reads its entries. That is no reason to stay without a line.
+  @Test func a_no_during_the_start_leaves_no_phone_without_a_line() async throws {
+    let two = try TrustTests.Two()
+    _ = try await two.open()
+    two.instead["find_records"] = { _ in (Data("{}".utf8), 403) }
+    var early = 0
+    for wait in 0..<40 {
+      try two.world.restart()
+      let lines = two.world.sockets.count, station = two.station
+      let start = Task { await station.begin() }
+      while station.shop == nil { await Task.yield() }
+      for _ in 0..<wait { await Task.yield() }
+      let hadLine = two.world.sockets.count > lines
+      _ = try? await station.find("customer", "ann")
+      if !hadLine { early += 1 }
+      await start.value
+      await settled()
+      await passes(two, 1)
+      #expect(two.world.sockets.count > lines, "the no came \(wait) steps after the start")
+    }
+    #expect(early > 0, "the control")
+  }
+
+  /// Rule 10: nobody waits longer after the person came back.
+  @Test func an_hour_away_makes_no_wait_longer() {
+    var book = Book(shopId: "shop", rights: 1)
+    let day = Date(timeIntervalSince1970: 0)
+    book.lineOpens()
+    book.picture([Hint(id: "a", kind: .add, state: .saved, version: 2)], rights: 1, 100, day)
+    book.rests(true, 100)
+    for _ in 0..<8 { _ = book.fails(book.ask("a", 3000, day), 3000) }
+    book.rests(false, 3600)
+    #expect(book.next(["a"], must: [], 3630).id == "a")
+  }
 }

@@ -83,6 +83,11 @@ Seeds 528, 4064, 4646, 5835 and 9554 were mistakes of the test's own shop.
 Everything that is heard about an entry goes through one class, `Book`, and everything about the right to see goes through `Right`. Both apps follow rules 1 to 19 of `docs/plan/CONTRACT.md`, with the times of `packages/contract/clocks.json`. In one line each:
 
 - Only an answer to `read_job` proves Saved. What disturbs the entry after the question went out makes that answer late, and then the phone asks again.
+- The first late answer about an entry is asked again at once. From the second in a row on the next question waits: half a second, then twice as long each time, at most 30 seconds. An answer in its time, or a tap on "Try again", begins from the start.
+- The time with the app away is no reason to wait. After the person came back no question waits longer than 30 seconds.
+- A line owes a picture when it opens and when the phone asks for one. After 8 seconds without it the line is given up, and a picture that comes later does not count, also when the phone slept with its timers.
+- A no of the door counts also when it comes late. Only the word about the line of now does not change with it.
+- The list keeps the last 40 entries. An older one goes only when it is surely saved or surely undone. Every other one stays until the person has done something with it, or until the shop says how it ended.
 - Without a line, plain Saved becomes "Saved at 10:32", with the time of the question that proved it. It stays over a restart.
 - The shop's values stand on the screen only while the right to see them was confirmed in the last 30 seconds. They are records, previews, receipts, the old screen, and what the shop put into a box that nobody touched.
 - A no from the shop hides them at once. Only a question or a line that began after the no confirms the right again, and never one of the session before.
@@ -99,7 +104,8 @@ Everything that is heard about an entry goes through one class, `Book`, and ever
 Two limits, accepted:
 
 - A doubt ("could not tell") that a full phone could not write down is lost when the app is closed. "Saved at" stays true by its time.
-- On the lock screen the app does not say Saved without an answer of the shop. While the app is closed nobody asks, so the lock screen says Saved only after the app was opened again. There is no push from the server yet.
+- The system keeps nothing of a form: no screen of the app asks it to. The app keeps what the person wrote itself.
+- On the lock screen Saved and Undone stand with the time of the proof. The app does not say Saved without an answer of the shop. While the app is closed nobody asks, so the lock screen says Saved only after the app was opened again. There is no push from the server yet.
 
 `RightsTests` walks rights that go up, a picture with lower ones, a no, a no while the door is being asked, another person in the same shop, restarts, late and damaged answers, failed writes, undo and two shops, in any order. On January 1, 2027, 3,000 of these walks broke nothing. CI takes 300. `ConfirmTests` holds what may confirm the right, `BackTests` holds the phone that comes back from no network, a sleep or a no, `PersonTests` holds the record that is being changed, the half typed words and the undos over a restart, and `BookTests` holds the class alone. `ChangedTests` asks the reader about 5,000 messages that a small change made odd, and it answers like the website.
 

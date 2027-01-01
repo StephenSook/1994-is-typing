@@ -39,6 +39,8 @@ enum LineWord: Sendable, Equatable {
   private var away: TimeInterval?
   /// When the machine last said a word.
   private var heardAt: TimeInterval = 0
+  /// Since when this line owes a picture: its first one, or one that the phone asked for.
+  private var owedSince: TimeInterval?
   private var askedFullScreen = false
   private var asksTheDoor = false
   private var failures = 0, generation = 0
@@ -83,11 +85,15 @@ enum LineWord: Sendable, Equatable {
   }
 
   private func connected(_ door: Door) {
-    guard let endsAt = moment(door.endsAt) else { return retry() }
-    let remaining = endsAt.timeIntervalSince(clock.now())
-    if remaining <= 0 { return retry() }
+    let endsAt = moment(door.endsAt) ?? .distantPast, remaining = endsAt.timeIntervalSince(clock.now())
+    if remaining <= 0 {
+      // The door answered, and nobody can use what it said.
+      onWord(.ends)
+      return retry()
+    }
     let current = connect(door)
     socket = current
+    owedSince = clock.steady()
     onWord(.opens)
     current.onMessage = { [weak self, unowned current] text in
       guard let self, self.socket === current else { return }
@@ -106,8 +112,12 @@ enum LineWord: Sendable, Equatable {
     }
   }
 
-  /// Nothing came for so long that this line counts as gone, also when the timer that looks for that slept with the phone.
-  private var isSilent: Bool { socket != nil && cancelConnect == nil && clock.steady() - heardAt >= Times.lostAfter }
+  /// Nothing came for so long, or the picture that it owes, that this line counts as gone, also when the timer that looks for that slept with
+  /// the phone.
+  private var isSilent: Bool {
+    guard socket != nil else { return false }
+    return cancelConnect == nil && clock.steady() - heardAt >= Times.lostAfter || owedSince.map { clock.steady() - $0 >= Times.pictureLimit } ?? false
+  }
   /// The phone wakes up. A line that was silent for too long is gone before anything is drawn, and the next one opens as soon as somebody looks.
   func wakes() {
     guard !closed else { return }
@@ -203,7 +213,7 @@ enum LineWord: Sendable, Equatable {
       failures = 0
       cancelAsk?()
       cancelConnect?()
-      (cancelAsk, cancelConnect) = (nil, nil)
+      (cancelAsk, cancelConnect, owedSince) = (nil, nil, nil)
       sayHere()
     }
     if !next.needFullScreen { askedFullScreen = false } else if !askedFullScreen { askedFullScreen = send(.need_full_screen) }
@@ -220,6 +230,7 @@ enum LineWord: Sendable, Equatable {
 
   private func askSnapshot() {
     guard cancelAsk == nil, send(.need_snapshot) else { return }
+    owedSince = clock.steady()
     let id = generation
     cancelAsk = clock.later(Times.pictureLimit) { [weak self] in
       guard let self, id == self.generation, !self.closed else { return }
@@ -247,7 +258,7 @@ enum LineWord: Sendable, Equatable {
     generation += 1
     if socket != nil || asksTheDoor { onWord(.ends) }
     for stop in [cancel, cancelAsk, cancelConnect, cancelHere] { stop?() }
-    (cancel, cancelAsk, cancelConnect, cancelHere) = (nil, nil, nil, nil)
+    (cancel, cancelAsk, cancelConnect, cancelHere, owedSince) = (nil, nil, nil, nil, nil)
     (askedFullScreen, asksTheDoor) = (false, false)
     let old = socket
     socket = nil

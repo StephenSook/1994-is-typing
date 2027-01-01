@@ -519,8 +519,13 @@ import Testing
     held = []
     await rest()
     guard let at = here else { return }
-    // First the line, because what still waited goes out with it.
-    for _ in 0..<5 where socket == nil || socket!.closed > 0 { let station = station!; await time(); await does { await station.again() } }
+    // First the line, because what still waited goes out with it. After two late answers in a row the next question waits for a moment, and the
+    // entry that it is about waits with it.
+    for round in 0..<25 where socket == nil || socket!.closed > 0 || round < 20 && station.unanswered > 0 {
+      let station = station!, hasLine = socket?.closed == 0
+      await time()
+      if hasLine { await rest() } else { await does { await station.again() } }
+    }
     if socket == nil || socket!.closed > 0 { return fail("E the phone finds no line at the end") }
     for id in shops[at]!.jobs.keys.sorted() {
       let old = shops[at]!.jobs[id]!

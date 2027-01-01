@@ -69,6 +69,8 @@ public struct Book: Sendable, Equatable {
     var late = false, unnamed = false, tried = false
     /// Nobody asks before that moment. How many questions in a row had no answer.
     var wait: TimeInterval = 0, fails = 0
+    /// How many answers in a row came late.
+    var lates = 0
     /// When it was asked about last.
     var asked: TimeInterval
   }
@@ -293,7 +295,10 @@ public struct Book: Sendable, Equatable {
     guard let call = calls.removeValue(forKey: number) else { return .nothing }
     let id = call.id
     guard let job else {
-      if call.late || call.over || isOver(call, time) { return .late }
+      if call.late || call.over || isOver(call, time) {
+        cameLate(id, time)
+        return .late
+      }
       let knew = all[id]!.facts.version > 0 || all[id]!.facts.gone
       all[id]!.answered(time)
       if knew {
@@ -321,7 +326,7 @@ public struct Book: Sendable, Equatable {
     if state == .saved, job.kind == .undo || job.kind == .restore { operation(id, job.kind, job.stateVersion, job.targetJobId ?? job.receipt?.targetJobId) }
     if whole, inTime { right.confirm(number, at: call.at) }
     if late {
-      all[id]!.late = true
+      cameLate(id, time)
       return raises ? .otherRights : .late
     }
     let tried = all[id]!.tried
@@ -332,6 +337,13 @@ public struct Book: Sendable, Equatable {
       (all[id]!.plain, all[id]!.receipt) = (line == .open && rests == nil, job.receipt)
     }
     return .good
+  }
+  /// The first late answer is asked again at once. After the second one in a row the next question waits, or a shop that stays behind is
+  /// asked without end.
+  private mutating func cameLate(_ id: String, _ time: TimeInterval) {
+    if all[id]!.lates > 0 { all[id]!.wait = max(all[id]!.wait, time + Times.wait(after: all[id]!.lates)) }
+    all[id]!.lates += 1
+    all[id]!.late = true
   }
   private func isOver(_ call: Call, _ time: TimeInterval) -> Bool { time - call.at >= Times.questionLimit }
   /// Is this question of this session, and can its answer still say something?
@@ -353,7 +365,7 @@ public struct Book: Sendable, Equatable {
   /// The person tapped "Try again", so nothing waits any more.
   public mutating func tryAgain(_ id: String, _ time: TimeInterval) {
     guard all[id] != nil else { return follow(id, time) }
-    (all[id]!.tried, all[id]!.wait, all[id]!.fails) = (true, 0, 0)
+    (all[id]!.tried, all[id]!.wait, all[id]!.fails, all[id]!.lates) = (true, 0, 0, 0)
   }
   /// Gives up every question whose time is over, and names their entries.
   public mutating func giveUp(_ time: TimeInterval) -> [String] {
@@ -371,7 +383,8 @@ public struct Book: Sendable, Equatable {
       for n in calls.keys { calls[n]!.cut = true }
     } else if let since = rests {
       rests = nil
-      for id in all.keys { if all[id]!.wait > since { all[id]!.wait += time - since } }
+      // A question of the work in the background can have failed meanwhile, so its wait began later than the rest did.
+      for (id, one) in all where one.wait > since { all[id]!.wait = min(one.wait + time - since, max(one.wait, time + Times.longestWait)) }
       // A question that was cut off counts as never asked.
       for n in calls.keys where calls[n]!.cut && isOver(calls[n]!, time) { calls[n]!.over = true }
     }
@@ -420,7 +433,7 @@ private extension Book.One {
     (facts.proven, plain, receipt) = (nil, false, nil)
   }
   /// An answer came in its time, so nothing is owed any more.
-  mutating func answered(_ time: TimeInterval) { (late, unnamed, tried, wait, fails, asked) = (false, false, false, 0, 0, time) }
+  mutating func answered(_ time: TimeInterval) { (late, unnamed, tried, wait, fails, lates, asked) = (false, false, false, 0, 0, 0, time) }
 }
 extension JobState {
   /// Only these two are believed over an answer alone.

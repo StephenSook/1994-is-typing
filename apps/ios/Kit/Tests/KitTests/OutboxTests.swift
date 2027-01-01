@@ -335,17 +335,44 @@ import Testing
     try await storage.keep(entry, life: 1)
     #expect(try await storage.mine() == [entry])
   }
+  private func done(_ state: JobState, _ doubt: Facts.Doubt? = nil) -> Facts {
+    var facts = Facts(version: 4, state: state)
+    (facts.proven, facts.doubt) = (Date(), doubt)
+    return facts
+  }
   @Test func only_the_last_entries_stay_but_never_lose_an_unsent_one() async throws {
     let storage = try Storage(nil)
     func entry(_ n: Int) -> Entry {
       var entry = Entry(id: "e\(n)", formId: "f", formVersion: 1, values: [:], send: [:], at: Date(timeIntervalSince1970: Double(n)))
-      if n > 0 { entry.facts = Facts(version: 1, state: .waiting) }
+      if n > 0 { entry.facts = done(n % 2 == 0 ? .saved : .undone) }
       return entry
     }
     try await storage.keep(entry(0), life: 0)
     for n in 1...60 { try await storage.remember(entry(n), life: 0) }
     let mine = try await storage.mine()
     #expect(mine.count == 41 && mine.first?.id == "e60" && mine.last?.id == "e0")
+  }
+  /// With these the person has something to do still, so newer entries do not push them out of the list.
+  @Test func only_what_is_surely_saved_or_undone_leaves_the_list() async throws {
+    let storage = try Storage(nil)
+    var n = 0
+    func put(_ name: String, _ facts: Facts?) async throws -> String {
+      n += 1
+      var entry = Entry(id: name, formId: "f", formVersion: 1, values: [:], send: [:], at: Date(timeIntervalSince1970: Double(n)))
+      entry.facts = facts
+      try await storage.remember(entry, life: 0)
+      return name
+    }
+    var open: [String] = []
+    for state in JobState.allCases where !state.needsProof { open.append(try await put("open \(state)", Facts(version: 2, state: state))) }
+    open.append(try await put("not proven", Facts(version: 4, state: .saved)))
+    open.append(try await put("torn", done(.saved, .torn)))
+    open.append(try await put("nobody knows", nil))
+    let settled = try await [put("saved", done(.saved)), put("undone", done(.undone))]
+    #expect(try await storage.mine().count == open.count + 2, "the control")
+    for m in 1...40 { _ = try await put("new \(m)", done(.saved)) }
+    let left = Set(try await storage.mine().map(\.id))
+    #expect(open.allSatisfy(left.contains) && !settled.contains(where: left.contains) && left.count == open.count + 40, "\(left)")
   }
   @Test func one_number_for_one_intent() {
     var n = 0

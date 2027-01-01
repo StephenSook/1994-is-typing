@@ -398,11 +398,11 @@ public actor Storage {
   private static func shop(_ entry: Entry) -> Value { entry.shopId.map(Value.text) ?? .null }
   private func write(_ entry: Entry) throws {
     try run("INSERT INTO mine VALUES (?, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET entry = excluded.entry", [.text(entry.id), .real(entry.at.timeIntervalSince1970), Self.shop(entry), .data(try Self.data(entry))])
-    // Never one that did not reach the shop, or of which nobody knows whether it did: its words can be nowhere else.
+    // Only one that is surely saved or surely undone. With every other one the person has something to do still.
     try run("""
       DELETE FROM mine WHERE id NOT IN (SELECT id FROM mine ORDER BY at DESC LIMIT ?) AND id NOT IN (SELECT id FROM unsent)
         AND NOT EXISTS (SELECT 1 FROM line WHERE \(Self.number) = mine.id) AND NOT EXISTS (SELECT 1 FROM failed WHERE failed.id = mine.id)
-        AND CASE WHEN json_valid(CAST(entry AS TEXT)) THEN json_extract(CAST(entry AS TEXT), '$.facts') IS NOT NULL ELSE 0 END
+        AND CASE WHEN json_valid(CAST(entry AS TEXT)) THEN json_extract(CAST(entry AS TEXT), '$.facts.proven') IS NOT NULL AND json_extract(CAST(entry AS TEXT), '$.facts.doubt') IS NULL ELSE 0 END
       """, [.int(Int64(Self.lastEntries))])
   }
   /// The one way of an entry to the disk, and the draft has one of its own. What came out of a book is only ever in memory.

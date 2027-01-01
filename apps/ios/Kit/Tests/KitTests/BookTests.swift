@@ -39,6 +39,39 @@ import Testing
     return job
   }
 
+  // MARK: Late answers
+
+  /// One late answer is asked again at once. From the second in a row on the question waits like one without an answer (rule 10).
+  @Test(arguments: [false, true]) func after_the_second_late_answer_in_a_row_the_next_question_waits(_ none: Bool) {
+    let desk = Desk(), hint = Hint(id: "a", kind: .add, state: .typing, version: 2)
+    desk.picture([hint])
+    var rights = 1
+    func late() {
+      let number = desk.ask("a")
+      rights += 1
+      desk.picture([hint], rights: rights)
+      #expect(desk.answer(number, none ? nil : job(2, .typing, rights: rights - 1)) == .late)
+    }
+    func next() -> (id: String?, later: TimeInterval?) { desk.book.next(["a"], must: [], desk.now) }
+    late()
+    #expect(next().id == "a", "the first one at once")
+    var waits: [TimeInterval] = []
+    for _ in 0..<8 {
+      late()
+      guard next().id == nil, let later = next().later else { Issue.record("no wait after \(waits)"); return }
+      waits.append(later - desk.now)
+      desk.now = later
+      #expect(next().id == "a")
+    }
+    #expect(waits == [0.5, 1, 2, 4, 8, 16, 30, 30])
+    desk.asked("a", job(3, .typing, rights: rights))
+    late()
+    #expect(next().id == "a", "an answer in its time begins again")
+    late()
+    desk.book.tryAgain("a", desk.now)
+    #expect(next().id == "a", "the person does not wait")
+  }
+
   // MARK: One version, two contents
 
   /// What was heard twice under one version in two ways stays unclear: under newer rights, after a restart, and until a higher version.
