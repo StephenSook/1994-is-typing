@@ -223,7 +223,6 @@ export default {
     trashEmpty: "Il cestino è vuoto.",
     trashOld: "Questo file vuole un computer più nuovo.",
     nothing: "Niente da digitare.",
-    bytesNone: "Il file non è cambiato.",
     bytesChanged: "Cambiato in {file}",
     confirmHint: "Il biglietto dice di no. Al ritorno la tua voce viene ricontrollata.",
     cutFailed: "Non è stato possibile staccare la corrente.",

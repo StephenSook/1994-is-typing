@@ -225,7 +225,6 @@ export default {
     trashEmpty: "Koš je prázdný.",
     trashOld: "Tento soubor chce novější počítač.",
     nothing: "Není co psát.",
-    bytesNone: "Soubor se nezměnil.",
     bytesChanged: "Změna v {file}",
     confirmHint: "Na lístku stojí, že se proud nemá vypínat. Po obnovení napájení se váš záznam znovu zkontroluje.",
     cutFailed: "Proud se nepodařilo vypnout.",

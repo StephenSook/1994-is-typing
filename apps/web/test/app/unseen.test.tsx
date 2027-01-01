@@ -8,6 +8,7 @@ import { OldComputer } from '../../src/desk/OldComputer';
 import type { DeskState } from '../../src/desk/types';
 import { FilesWindow } from '../../src/look/desktop/FilesWindow';
 import { LineWindow } from '../../src/look/desktop/LineWindow';
+import { ProgramWindow } from '../../src/look/desktop/ProgramWindow';
 import { ProofWindow } from '../../src/look/desktop/ProofWindow';
 import { Window } from '../../src/look/desktop/Window';
 import { initial, seeded } from '../../src/phone/page';
@@ -59,6 +60,17 @@ it('after a no of the shop an entry on the phone does not speak of the connectio
     expect(new Set(no.lines).size, what).toBe(no.lines.length);
     expect([no.title, no.at], what).toEqual([cut.title, cut.at]);
   }
+});
+it('without bytes the page says nothing about the file, whatever became of the entry', () => {
+  const foot = (bytes?: object) => {
+    const now = { ...seen, page: { ...initial('s'), needSnapshot: false, bytes } } as unknown as Now;
+    const { container, unmount } = render(<WordsContext value={words}><ProgramWindow state={desk(now, 'on', { take: () => undefined })} /></WordsContext>);
+    const got = [...container.querySelector('.program-foot')!.children].map((e) => e.textContent);
+    unmount();
+    return got;
+  };
+  expect(foot()).toEqual([words.t('nothing'), words.t('buttonTake')]);
+  expect(foot({ file: 'CVBCLIEN.DBF', at: 1, hex: '53' }).join(' ')).toContain('CVBCLIEN.DBF');
 });
 it('the first visit of somebody who sent nothing says what will come there', () => {
   expect(says({ ...seen, mine: [], valuesShown: false })).toEqual([words.t('lineEmpty'), words.t('filesEmpty'), words.t('proofEmpty')]);

@@ -225,7 +225,6 @@ export default {
     trashEmpty: "Kosz jest pusty.",
     trashOld: "Ten plik wymaga nowszego komputera.",
     nothing: "Nic do wpisania.",
-    bytesNone: "Plik się nie zmienił.",
     bytesChanged: "Zmiana w {file}",
     confirmHint: "Na kartce jest napisane, żeby nie. Potem wpis zostanie sprawdzony ponownie.",
     cutFailed: "Nie udało się odciąć prądu.",

@@ -221,7 +221,6 @@ export default {
     trashEmpty: "A Lomtár üres.",
     trashOld: "Ehhez a fájlhoz újabb gép kell.",
     nothing: "Nincs mit beírni.",
-    bytesNone: "A fájl nem változott.",
     bytesChanged: "Változás itt: {file}",
     confirmHint: "A cetli szerint nem szabad kikapcsolni. Amikor újra van áram, ismét ellenőrizzük a bejegyzését.",
     cutFailed: "Nem sikerült megszakítani az áramellátást.",
