@@ -91,10 +91,16 @@ pub fn seen_hash(public: &Vals) -> String {
 }
 
 pub fn check(input: &Input, parent: &BookSource, new: &BookSource, target: Option<&Files>) -> Result<Answer, Vec<Reason>> {
-    verify(input, parent, new, target).map_err(|e| vec![e])
+    verify(input, parent, new, target, true).map_err(|e| vec![e])
 }
 
-fn verify(i: &Input, parent: &BookSource, new: &BookSource, target: Option<&Files>) -> Result<Answer, Reason> {
+/// For the learner only, which tries a program out and does not hear which day its old computers have.
+/// Every rule but the one about days. An answer of this function is no reason to keep a book.
+pub fn check_but_the_days(input: &Input, parent: &BookSource, new: &BookSource) -> Result<(), Vec<Reason>> {
+    verify(input, parent, new, None, false).map(drop).map_err(|e| vec![e])
+}
+
+fn verify(i: &Input, parent: &BookSource, new: &BookSource, target: Option<&Files>, days: bool) -> Result<Answer, Reason> {
     let Input { job, map, draft, .. } = i;
     if !job.problems().is_empty() || job.place() == Place::OldPc || job.id() != draft.job_id || job.place() != draft.place {
         return Err(reason("request", "jobId", "invalid request or wrong job or place"));
@@ -181,7 +187,10 @@ fn verify(i: &Input, parent: &BookSource, new: &BookSource, target: Option<&File
     }
     // A book from outside carries the days of another computer, and a restore gives back days that were accepted once.
     if !matches!(job.kind(), JobKind::Restore | JobKind::Import) {
-        own::check(i, &before, &after, &diff, &row_changes.changed)?;
+        if days {
+            own::days(i, &before, &after, &diff, &row_changes.changed)?;
+        }
+        own::counters(i, &diff, &row_changes.changed)?;
     }
     let names: BTreeSet<_> = parent.files.keys().chain(new.files.keys()).collect();
     let other_files_changed = names.into_iter().filter(|s| **s != map.file && parent.files.get(*s) != new.files.get(*s)).cloned().collect();

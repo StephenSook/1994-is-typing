@@ -19,9 +19,9 @@ impl MachineDays {
     }
 }
 
-/// Every day that the program wrote is one of `machineDays`, and every counter that it moved went one step.
-pub fn check(i: &Input, before: &Folder, after: &Folder, diff: &Diff, changed: &[RowChange]) -> Result<(), Reason> {
-    let kind = i.job.kind();
+/// Every day that the program wrote is one of `machineDays`.
+pub fn days(i: &Input, before: &Folder, after: &Folder, diff: &Diff, changed: &[RowChange]) -> Result<(), Reason> {
+    let visit = i.job.kind() == JobKind::Desk;
     let days = i.machine_days.as_ref();
     if let Some(d) = days
         && !(values::is_day(&d.start) && values::is_day(&d.end) && d.start <= d.end)
@@ -36,39 +36,61 @@ pub fn check(i: &Input, before: &Folder, after: &Folder, diff: &Diff, changed: &
         };
         let (was, now) = (head(before)?, head(after)?);
         if let Some(day) = now.filter(|_| was != now)
-            && !in_head(known()?, day, kind == JobKind::Desk)
+            && !in_head(known()?, day, visit)
         {
             return Err(reason("day", &old.file, "the day in the head of the file is not the day of the computer"));
         }
     }
     // At the desk a person types dates and numbers as well, and the file does not say who wrote them.
-    if kind == JobKind::Desk {
+    if visit {
         return Ok(());
     }
-    for rule in &i.map.side_changes {
-        let Some(name) = &rule.column else { continue };
-        if rule.kind == SideKind::Date {
-            known()?;
-        }
-        for row in diff.added.iter().chain(changed).filter(|r| r.file == rule.file) {
-            let bytes = |side: &Option<contract::Vals>| side.as_ref().and_then(|v| v.get(name)).cloned();
-            if row.before.is_some() && bytes(&row.before_bytes) == bytes(&row.after_bytes) {
-                continue;
-            }
-            let (was, now) = (bytes(&row.before).unwrap_or_default(), bytes(&row.after).unwrap_or_default());
-            match rule.kind {
-                SideKind::Date if !known()?.has(&now, false) => {
-                    return Err(reason("day", name, "the date that the program fills in is not the day of the computer"));
-                }
-                // A new row starts at zero, and `starts_clean` looks at that.
-                SideKind::Counter if row.before.is_some() && !one_step(&was, &now) => {
-                    return Err(reason("counter", name, "a counter moved by more than one step"));
-                }
-                _ => {}
-            }
+    if i.map.side_changes.iter().any(|r| r.kind == SideKind::Date && r.column.is_some()) {
+        known()?;
+    }
+    for w in written(i, SideKind::Date, diff, changed) {
+        if !known()?.has(&w.now, false) {
+            return Err(reason("day", w.column, "the date that the program fills in is not the day of the computer"));
         }
     }
     Ok(())
+}
+
+/// Every counter that the program moved went one step. A new row starts at zero, and `starts_clean` looks at that.
+pub fn counters(i: &Input, diff: &Diff, changed: &[RowChange]) -> Result<(), Reason> {
+    if i.job.kind() == JobKind::Desk {
+        return Ok(());
+    }
+    for w in written(i, SideKind::Counter, diff, changed) {
+        if !w.new_row && !one_step(&w.was, &w.now) {
+            return Err(reason("counter", w.column, "a counter moved by more than one step"));
+        }
+    }
+    Ok(())
+}
+
+/// A value that the program wrote into a column of its own.
+struct Written<'a> {
+    column: &'a str,
+    was: String,
+    now: String,
+    new_row: bool,
+}
+
+fn written<'a>(i: &'a Input, kind: SideKind, diff: &Diff, changed: &[RowChange]) -> Vec<Written<'a>> {
+    let value = |side: &Option<contract::Vals>, name: &str| side.as_ref().and_then(|v| v.get(name)).cloned();
+    let mut all = Vec::new();
+    for rule in i.map.side_changes.iter().filter(|r| r.kind == kind) {
+        let Some(column) = rule.column.as_deref() else { continue };
+        for row in diff.added.iter().chain(changed).filter(|r| r.file == rule.file) {
+            if row.before.is_some() && value(&row.before_bytes, column) == value(&row.after_bytes, column) {
+                continue;
+            }
+            let (was, now) = (value(&row.before, column).unwrap_or_default(), value(&row.after, column).unwrap_or_default());
+            all.push(Written { column, was, now, new_row: row.before.is_none() });
+        }
+    }
+    all
 }
 
 /// Bytes 1 to 3 of a DBF head: the year, the month and the day. Some programs write the year since 1900 and some the year

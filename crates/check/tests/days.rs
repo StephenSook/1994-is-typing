@@ -150,3 +150,15 @@ fn a_counter_of_an_old_row_goes_one_step() {
         assert_eq!(answer(&input, &parent, &book), if good { Ok(()) } else { Err("counter") }, "{films:?}");
     }
 }
+
+/// The learner does not hear the day of its old computers. It asks without the days, and only the days are left out.
+#[test]
+fn the_learner_can_ask_everything_but_the_days() {
+    let (mut input, parent, after) = replay("sccv");
+    input.machine_days = None;
+    assert!(check::check_but_the_days(&input, &parent, &after).is_ok());
+    let mut bad = after.clone();
+    bad.files.get_mut("CVBCLIEN.DBF").expect("customers")[418 + 6] ^= 1;
+    input.draft.sha = check::book_sha(&bad.files);
+    assert_eq!(check::check_but_the_days(&input, &parent, &bad).expect_err("another row")[0].code, "rows");
+}
