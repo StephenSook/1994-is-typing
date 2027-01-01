@@ -309,6 +309,59 @@ import Testing
       #expect(two.said(id) != .saved)
     }
   }
+  /// The rights of this person go up, and the new picture does not list the entry. What was read under the old rights is not shown until
+  /// the shop answers again. Both ways are tried: the phone was told by the database, or by the picture before.
+  @Test(arguments: [true, false]) func what_was_read_under_older_rights_is_not_shown_when_the_new_picture_leaves_the_entry_out(asked: Bool) async throws {
+    let two = try Two(), (_, id) = try await two.open()
+    await two.taken(id)
+    let good = two.good(id), gate = Gate()
+    var hidden = good
+    hidden.receipt?.hidden = good.receipt?.fields.map(\.key) ?? []
+    hidden.receipt?.fields = []
+    let answer = json(JobAnswer(job: hidden, shopId: two.world.guest.shopId, rightsVersion: 2))
+    two.instead["read_job"] = { _ in (json(good), 200) }
+    func picture(_ seq: Int, rights: Int, _ jobs: [JobInSnapshot]) {
+      two.world.say(.snapshot(.init(headRev: 41, eventNo: 200 + seq, rightsVersion: rights, power: .on, paused: false, jobs: jobs)), seq)
+    }
+    picture(2, rights: 1, asked ? [] : [good])
+    try await two.station.read(id)
+    #expect(two.said(id) == .saved && two.station.job(id)?.receipt?.fields.isEmpty == false, "the control")
+    var reads = 0
+    two.instead["read_job"] = { _ in
+      reads += 1
+      await gate.wait()
+      return (answer, 200)
+    }
+    picture(3, rights: 2, [])
+    await until { reads > 0 }
+    #expect(two.station.answers[id] == nil && two.station.job(id) == nil && two.said(id) != .saved)
+    gate.release()
+    await until { two.station.job(id) != nil }
+    #expect(two.station.job(id)?.receipt?.fields.isEmpty == true && reads > 0)
+  }
+  /// What was read under older rights does not stay in the file of the phone either, also when the app was closed while they went up.
+  /// The state and its time stay, and the next answer of the same version counts.
+  @Test(arguments: [false, true]) func what_was_read_under_older_rights_leaves_the_disk(closed: Bool) async throws {
+    let two = try Two(), (_, id) = try await two.open()
+    await two.taken(id)
+    let good = two.good(id), file = try #require(good.receipt?.file)
+    func picture(_ seq: Int, rights: Int, _ jobs: [JobInSnapshot]) {
+      two.world.say(.snapshot(.init(headRev: 41, eventNo: 200 + seq, rightsVersion: rights, power: .on, paused: false, jobs: jobs)), seq)
+    }
+    picture(2, rights: 1, [good])
+    await until { two.world.onDisk(file) }
+    #expect(two.world.onDisk(file) && two.said(id) == .saved, "the control")
+    if closed { try two.world.restart(); await two.station.begin() }
+    two.instead["read_job"] = { _ in throw URLError(.timedOut) }
+    picture(closed ? 1 : 3, rights: 2, [])
+    await until { !two.world.onDisk(file) }
+    #expect(!two.world.onDisk(file))
+    let last = two.station.mine.first { $0.id == id }?.last
+    #expect(last?.state == .saved && last?.stateVersion == good.stateVersion && last?.receipt == nil)
+    #expect(two.said(id) != .saved)
+    picture(closed ? 2 : 4, rights: 2, [good])
+    #expect(two.station.mine.first { $0.id == id }?.last == two.station.job(id) && two.said(id) == .saved)
+  }
   @Test func an_old_answer_about_an_entry_on_its_way_ends_with_the_next_picture() async throws {
     let two = try Two(), (_, id) = try await two.open()
     await two.taken(id)

@@ -19,6 +19,8 @@ extension KeptPlace { init(_ kept: KeptShop) { self.init(shopId: kept.shop.shopI
 /// One row of a search, with the shop where it was found. The same key is somebody else in another shop.
 public struct Found: Sendable, Equatable, Identifiable {
   public let row: RecordRow, shopId: String
+  /// The rights of this person when it was asked for (0 = nobody knew).
+  var rights = 0
   public var id: String { row.id }
 }
 
@@ -317,15 +319,23 @@ public struct Found: Sendable, Equatable, Identifiable {
     // database is only for the time being. An entry on its way goes on without a new book, so an answer about it counts until the next
     // picture. The entries that the picture leaves out, or knows less of, are asked about again.
     let first = page?.power == nil && next.power != nil, picture = first || page?.eventNo != next.eventNo
-    let early = answers.filter { (first || picture && !$1.state.isSettled) && (next.jobs[$0]?.stateVersion ?? 0) < $1.stateVersion }.map(\.key)
+    // What was read under older rights can hold what this person may no longer see. This is the one place where it goes, so nothing that
+    // reads an answer has to ask for the rights.
+    let raised = page.map { $0.rights != 0 && $0.rights < next.rights } ?? false
+    func old(_ job: JobInSnapshot) -> Bool { job.rights != 0 && job.rights < next.rights }
+    let early = answers.filter { (first || old($1) || picture && !$1.state.isSettled) && (next.jobs[$0]?.stateVersion ?? 0) < $1.stateVersion }.map(\.key)
     // A book that went to another version can have undone an entry, so an old answer of the database counts no more.
     // One that is older than a state the machine once named does not come back either.
     let before = answers
     // Version 0 is the first one of a new book, so the head alone does not tell that there was a picture.
-    answers = first || page?.headRev != next.headRev ? [:] : answers.filter { $1.stateVersion >= next.omitted[$0] ?? 0 && !(picture && !$1.state.isSettled) }
+    answers = first || page?.headRev != next.headRev ? [:] : answers.filter { !old($1) && $1.stateVersion >= next.omitted[$0] ?? 0 && !(picture && !$1.state.isSettled) }
+    if page?.rights ?? 0 != next.rights {
+      for i in mine.indices where mine[i].shopId == next.shopId { _ = mine[i].forget(under: next.rights) }
+      Task { do { try await storage.forget(shop: next.shopId, under: next.rights) } catch { onError(error) } }
+    }
     page = next
     for id in early where id != looked { askQuietly(id) }
-    if let looked, before[looked] != nil, answers[looked] == nil, next.jobs[looked] == nil { askQuietly(looked) }
+    if let looked, before[looked] != nil || raised && line[looked] == nil, answers[looked] == nil, next.jobs[looked] == nil { askQuietly(looked) }
     if next.screen != nil || !sees { askedAt = nil }
     for job in Array(next.jobs.values) + Array(next.early.values) where job.unread == nil || fresh.contains(job.id) { news(job) }
     // Something that a full phone heard, and this picture leaves the entry out or knows less of it. There may be room again.
@@ -526,7 +536,6 @@ public struct Found: Sendable, Equatable, Identifiable {
   }
   /// What counts of the word of the machine and that of the database. An answer that is still there beside a word that nobody could read came later.
   private static func now(_ said: JobInSnapshot, _ answer: JobInSnapshot?) -> JobInSnapshot {
-    if let answer, answer.rights != 0, answer.rights < said.rights { return said }
     if said.unread != nil, let answer { return Page.latest(said, answer) }
     return Page.latest(answer, said)
   }
@@ -575,10 +584,13 @@ public struct Found: Sendable, Equatable, Identifiable {
 
   public func find(_ formId: String, _ query: String) async throws -> [Found] {
     guard let backend, let shop else { throw Misuse.noShop }
-    let turn = turn, rows = try await backend.findRecords(formId, query)
+    let turn = turn, rights = page?.rights ?? 0, rows = try await backend.findRecords(formId, query)
     guard turn == self.turn else { throw Misuse.anotherShop }
-    return rows.map { Found(row: $0, shopId: shop.shopId) }
+    return rows.map { Found(row: $0, shopId: shop.shopId, rights: rights) }
   }
+  /// May this row still be shown? What was found in one shop is somebody else in another, and what was found under older rights can hold
+  /// what this person may no longer see.
+  public func shows(_ found: Found) -> Bool { found.shopId == shop?.shopId && (found.rights == 0 || found.rights >= page?.rights ?? 0) }
   /// Reads one job from the database, for an entry that the machine did not list.
   public func read(_ id: String) async throws {
     guard backend != nil, shop != nil else { throw Misuse.noShop }
@@ -612,6 +624,7 @@ public struct Found: Sendable, Equatable, Identifiable {
     for _ in 0..<4 {
       let (head, seen) = (page?.headRev, page?.power != nil), answer = try await backend.readJob(id)
       guard turn == self.turn else { return }
+      if answer.rights != 0, answer.rights < page?.rights ?? 0 { continue }
       if head == page?.headRev, seen == (page?.power != nil) { return took(answer) }
       // It does not count as the state of now, but its version stays known, also when the next question gets lost.
       news(answer)
@@ -762,11 +775,11 @@ public struct Found: Sendable, Equatable, Identifiable {
     case before(JobInSnapshot, Date)
     case nothing
   }
+  /// The word of the machine and that of the database as one. Only what was said under the rights of now is still there.
+  private func live(_ id: String) -> JobInSnapshot? { page?.jobs[id].map { Self.now($0, answers[id]) } ?? answers[id] }
   private func known(_ id: String) -> Known {
     let entry = mine.first { $0.id == id }
-    var live = answers[id]
-    if let said = page?.jobs[id] { live = Self.now(said, live) }
-    if let live, live.stateVersion >= highest(id) {
+    if let live = live(id), live.stateVersion >= highest(id) {
       let job = live.believed(for: entry)
       let open = live.state == .saved && live.proof(for: entry, head: page?.headRev) == .open
       // A book that this phone has not seen can have undone it.
@@ -797,7 +810,7 @@ public struct Found: Sendable, Equatable, Identifiable {
     func say(_ name: Status.Name, asks: Bool = false, sent: Bool = false) -> Said { Said(status: Status(name: name, offline: phone.offline, waiting: phone.waiting), why: link == .ended ? .ended : nil, asks: asks, sent: sent) }
     let settled = (job ?? before?.0)?.state.isSettled == true, over = link == .ended
     // The shop calls it saved, and its receipt does not hold these words.
-    if job?.state == .unsure, (self.page?.jobs[id].map { Self.now($0, answers[id]) } ?? answers[id])?.state == .saved { return say(.unsure, asks: !over) }
+    if job?.state == .unsure, live(id)?.state == .saved { return say(.unsure, asks: !over) }
     if !settled, failed[id] != nil { return say(.dropped) }
     if !settled, job == nil, before == nil, entry != nil, line[id] == nil, !loose.contains(id) { return say(.unsure, asks: !over, sent: true) } // asked for, and the answer got lost
     if !settled, over {

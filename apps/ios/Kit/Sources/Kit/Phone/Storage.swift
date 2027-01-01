@@ -23,6 +23,8 @@ public struct Entry: Codable, Sendable, Equatable, Identifiable {
   /// The last thing the shop said about it, and when. Shown with that time, never as the present state.
   public var last: JobInSnapshot?
   public var lastAt: Date?
+  /// The rights of this person when it was said. Nothing = nobody knows.
+  public var lastRights: Int?
   public var shopId: String?
   /// The refused entry whose words the person took up again in this one. It makes room for this one in the same step.
   public var replaces: String?
@@ -42,11 +44,21 @@ public struct Entry: Codable, Sendable, Equatable, Identifiable {
   /// Keeps the newest thing the shop said, as far as its own evidence agrees with these words. The highest version stays, whatever comes late.
   mutating func hear(_ job: JobInSnapshot, at now: Date) {
     let job = job.believed(for: self)
+    if job.unread == nil, let last, last.stateVersion > job.stateVersion { return }
     // "Nobody can tell" was kept without its reason. So a word of the same version that can be read counts, but never after two different ones.
     let own = last.map { $0.state == .unsure && !$0.torn && $0.stateVersion == job.stateVersion } == true && job.state != .unsure
     let newest = own ? job : Page.latest(last, job)
     if newest == job { lastAt = now }
-    last = newest
+    (last, lastRights) = (newest, newest.rights == 0 ? nil : newest.rights)
+  }
+  /// What was read under older rights can hold what this person may no longer see. Only the state and its time stay. True when something went.
+  mutating func forget(under rights: Int) -> Bool {
+    guard var old = last, old.rights < rights, old.receipt != nil || old.reason != nil else { return false }
+    // For the contract a job without its receipt is one whose receipt nobody can read here, so the next answer of the same version counts.
+    if old.receipt != nil { (old.receipt, old.receiptTooLarge) = (nil, true) }
+    old.reason = nil
+    last = old
+    return true
   }
 
   /// Can its words be changed or sent once more? What takes back another entry has no words of its own.
@@ -327,9 +339,23 @@ public actor Storage {
     change(&entry)
     try run("UPDATE mine SET entry = ? WHERE id = ?", [.data(try JSONEncoder().encode(entry)), .text(id)])
   }
+  /// The rights of this person in each shop, as the last picture said.
+  private var rights: [String: Int] = [:]
+  /// Nothing that was read in this shop under older rights stays on the disk.
+  public func forget(shop: String, under rights: Int) throws {
+    self.rights[shop] = rights
+    let old = try mine().filter { var entry = $0; return entry.shopId == shop && entry.forget(under: rights) }
+    if old.isEmpty { return }
+    try inOneStep { for one in old { try change(one.id) { _ = $0.forget(under: rights) } } }
+    _ = try? rows("PRAGMA wal_checkpoint(TRUNCATE)", [])
+  }
   /// The highest version stays, whatever comes late.
   private func write(news job: JobInSnapshot, _ at: Date) throws {
-    try change(job.id) { $0.hear(job, at: at) }
+    try change(job.id) {
+      $0.hear(job, at: at)
+      // It can have been on its way to the disk while the rights changed.
+      _ = $0.forget(under: $0.shopId.flatMap { rights[$0] } ?? 0)
+    }
     // Whatever the shop says about it: it has it. So it waits for nothing here, and an earlier refusal was not the last word.
     for table in ["line", "failed"] { try run("DELETE FROM \(table) WHERE \(Self.number) = ?", [.text(job.id)]) }
   }
@@ -349,6 +375,8 @@ public actor Storage {
   private static func entry(_ row: Row) -> Entry? {
     var entry = try? JSONDecoder().decode(Entry.self, from: row.data(0))
     entry?.shopId = row.optionalText(1)
+    let rights = entry?.lastRights ?? 0
+    entry?.last?.rights = rights
     return entry
   }
 

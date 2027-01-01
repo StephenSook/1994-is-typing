@@ -146,6 +146,12 @@ import Testing
     form.open(found[0])
     #expect(form.row == row, "the control")
     form.another()
+    // The rights of this person go up. What was found before can hold what they may no longer see.
+    two.world.say(.snapshot(.init(headRev: 41, eventNo: 300, rightsVersion: 2, power: .on, paused: false, jobs: [])), 2)
+    form.open(found[0])
+    #expect(!two.station.shows(found[0]) && form.row == nil)
+    let again = try await two.station.find("customer", "MARIA")
+    #expect(two.station.shows(again[0]))
     try await two.station.join("abcd-1234")
     form.open(found[0])
     #expect(form.row == nil && form.isEmpty && form.trouble == .elsewhere)

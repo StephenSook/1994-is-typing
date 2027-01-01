@@ -206,9 +206,10 @@ import Observation
     let (kin, heirs) = (entry.origin.kin, entry.origin.heirs.filter { $0 != entry.id })
     origin = Origin(kin: kin, heirs: station.mayBeIn(Origin(kin: kin, heirs: heirs)))
   }
-  /// Not into another shop than the one where it was found.
+  /// Not into another shop than the one where it was found, and not what was found under older rights.
   public func open(_ found: Found) {
     guard found.shopId == station.shop?.shopId else { trouble = .elsewhere; return }
+    guard station.shows(found) else { return }
     fresh(found.row.values, row: found.row, of: found.shopId)
   }
   /// The same words under a new number. The shop is asked first. When it knows the number, the person has to say that they want it twice.
