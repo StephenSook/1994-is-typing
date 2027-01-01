@@ -218,7 +218,7 @@ describe('any one file of a real program taken out, cut, swapped or blanked', ()
       const claims = one.kind === 'blank' || (one.kind === 'cut' && ['DBF', 'TRP', 'EXE'].includes(kind) && one.to!.length < whole(one.was, kind));
       if (!claims) continue;
       seen.named++;
-      const faults = JSON.stringify(got.all.filter((f) => ['damaged', 'maybe', 'cut', 'broken', 'tail'].includes(f.when)));
+      const faults = JSON.stringify(got.all.filter((f) => ['damaged', 'unchecked', 'maybe', 'cut', 'broken', 'tail'].includes(f.when)));
       expect(faults, label).toContain(one.name);
     }
     expect(seen.named).toBeGreaterThan(20);

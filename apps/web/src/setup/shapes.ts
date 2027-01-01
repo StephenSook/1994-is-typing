@@ -14,14 +14,16 @@ export const dosName = (name: string) => name.replace(/[a-z]/g, (c) => c.toUpper
 const kindOf = (path: string) => /\.([^.]*)$/.exec(dosName(base(path)))?.[1] ?? '';
 
 /** The kinds of dBase table, by their first byte. Our reader knows some of them. The others are named as another kind. */
-export const KINDS = [0x03, 0x04, 0x30, 0x43, 0x63, 0x83, 0x8b, 0xcb, 0xf5, 0xfb];
-/** Kind, day of the last change, and a head of whole fields of 32 bytes. That much is left of a table that was cut after 12 bytes. */
-export function isTable(b: Uint8Array): boolean {
-  if (b.length < 12 || !KINDS.includes(b[0]!)) return false;
+export const KINDS: ReadonlySet<number | undefined> = new Set([0x03, 0x04, 0x30, 0x43, 0x63, 0x83, 0x8b, 0xcb, 0xf5, 0xfb]);
+/** Kind, and a head of whole fields of 32 bytes. Nothing else goes to our readers, for other bytes can make them fall over. */
+export function hasForm(b: Uint8Array): boolean {
+  if (b.length < 12 || !KINDS.has(b[0])) return false;
   const [head, row] = [view(b).getUint16(8, true), view(b).getUint16(10, true)];
   // Some programs put one byte more behind the fields, and Visual FoxPro puts 263.
-  return b[2]! <= 12 && b[3]! <= 31 && row >= 2 && head >= 65 && ([1, 2].includes(head % 32) || (head - 263) % 32 === 1);
+  return row >= 2 && head >= 65 && (head % 32 === 1 || head % 32 === 2 || (head - 263) % 32 === 1);
 }
+/** With a true day of the last change too. That much is left of a table that was cut after 12 bytes, and by this alone we know one under any name. */
+export const isTable = (b: Uint8Array) => hasForm(b) && b[2]! <= 12 && b[3]! <= 31;
 
 const INDEX = ['NTX', 'CDX', 'IDX', 'NDX', 'MDX'];
 const isNtx = (b: Uint8Array) => b.length >= 22 && [6, 7].includes(view(b).getUint16(0, true)) && view(b).getUint16(12, true) === view(b).getUint16(14, true) + 8 && view(b).getUint32(4, true) % 1024 === 0;
@@ -50,11 +52,33 @@ export function wantsMemo(b: Uint8Array): boolean {
   for (let at = 32; at + 32 <= head && b[at] !== 13; at += 32) if ('MGP'.includes(String.fromCharCode(b[at + 11]!))) return true;
   return false;
 }
-/** Shorter than its own head says. */
-export const isShort = (b: Uint8Array) => b.length < view(b).getUint16(8, true) + view(b).getUint32(4, true) * view(b).getUint16(10, true);
+/** The kinds of table whose inside we know: their list of fields and their rows have this form, and no other. */
+const PLAIN: ReadonlySet<number | undefined> = new Set([0x03, 0x83, 0xf5, 0xfb]);
+/** Is there a broken place in this table itself? This list is all that we call damage: the file is shorter than its rows, its list of fields does not
+    end where its head ends, a row is not as long as its fields, or a row has a mark that no row has. Each can be seen in these bytes alone, so neither
+    the name of the file, nor another file, nor a reader that gives up can make a table damaged. */
+export function isBroken(b: Uint8Array): boolean {
+  if (!isTable(b)) return false;
+  const [head, width, rows] = [view(b).getUint16(8, true), view(b).getUint16(10, true), view(b).getUint32(4, true)];
+  const end = head + rows * width;
+  if (b.length < end) return true;
+  if (!PLAIN.has(b[0])) return false;
+  // Clipper keeps the length of a long text in two bytes. Others leave something else in the second one.
+  let [at, short, long] = [32, 1, 1];
+  for (; at < head && b[at] !== 13; at += 32) {
+    short += b[at + 16]!;
+    long += b[at + 16]! + (b[at + 11] === 0x43 ? 256 * b[at + 17]! : 0);
+  }
+  // Behind its end stands nothing, one more byte, or the 263 of Visual FoxPro.
+  const behind = head - at;
+  if ((behind !== 1 && behind !== 2 && behind !== 264) || (short !== width && long !== width)) return true;
+  // Byte 15 says that the rows are in secret writing.
+  for (let row = head; !b[15] && row < end; row += width) if (b[row] !== 0x20 && b[row] !== 0x2a) return true;
+  return false;
+}
 
 export type Shape = 'table' | 'index' | 'memo' | 'program' | 'part' | 'other';
-/** `tables`: the last parts of names that tables have in this folder. Alankar calls its tables .TRP, so a broken .TRP is a table too. */
+/** `tables`: the last parts of names that tables have in this folder. Alankar calls its tables .TRP, so what is left of a .TRP is looked at too. */
 export function shapeOf(path: string, b: Uint8Array, tables: ReadonlySet<string>): Shape {
   const kind = kindOf(path);
   const program = kind === 'EXE' || kind === 'COM';

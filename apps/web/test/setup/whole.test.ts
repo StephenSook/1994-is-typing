@@ -48,7 +48,7 @@ const flat = (what: string) => what.replace(/(\S+\/) \(([^)]*)\)/g, (_, folder: 
 const each = (found: Finding[]): Said[] => found.flatMap(({ point, when, values }) =>
   flat(String(values?.what ?? values?.name ?? '')).split(', ').map((what) => ({ point, when, what, file: /\(([^)]*)\)$/.exec(what)?.[1] ?? what })));
 const key = ({ point, when, what }: Said) => `${point} ${when} ${what}`;
-/** The tables of these folders in which the reader itself finds a broken place. No other file can change that. */
+/** The tables of these folders with a broken place in themselves. No other file can change that. */
 const PROVED: Record<string, string[]> = { fluxo: ['IMPRESS.DBF'], 'a folder with every trouble': ['TORN.DBF'] };
 
 /** What is wrong with this answer about a folder that is not whole, next to the one for the whole folder. */
@@ -137,16 +137,17 @@ it('H2: no reader of ours gets a memo file that was not read, as if it were an e
   expect(sizes.length).toBeGreaterThan(0);
   expect(sizes).not.toContain(0);
 });
-it('a long text in a form that the checker cannot judge is no damage', async () => {
+it('a long text in a form that we cannot judge is no damage', async () => {
   const other = memo();
   // So begins a text of dBASE IV.
   other.set([0xff, 0xff, 8, 0, 20, 0, 0, 0], 512);
   const plain = table('ANNA', '1');
   plain[0] = 0x03;
-  for (const pair of [[['S/WORDS.DBF', table('ANNA', '1')], ['S/WORDS.DBT', other]], [['S/WORDS.DBF', plain], ['S/WORDS.DBT', memo()]]] satisfies Files[])
-    expect(each(await say(some(pair, new Map()))).filter((s) => s.point === 'files').map(key)).toEqual(['files some WORDS.DBF', 'files other ']);
+  const files = async (pair: Files) => each(await say(some(pair, new Map()))).filter((s) => s.point === 'files').map(key);
+  expect(await files([['S/WORDS.DBF', table('ANNA', '1')], ['S/WORDS.DBT', other]])).toEqual(['files unchecked WORDS.DBF']);
+  expect(await files([['S/WORDS.DBF', plain], ['S/WORDS.DBT', memo()]])).toEqual(['files some WORDS.DBF', 'files other ']);
 });
-describe('the reader tells what is proved, and no detector of ours beside it', () => {
+describe('only a broken place in the table itself is damage', () => {
   const files = async (list: Files, not: [string, How][] = []) => each(await say(some(list, new Map(not)))).filter((s) => s.point === 'files').map(key);
   const changed = (b: Uint8Array, at: number, to: number) => { const out = b.slice(); out[at] = to; return out; };
   const words = (t: Uint8Array, m = memo()): Files => [['S/WORDS.DBF', t], ['S/WORDS.DBT', m]];
@@ -160,9 +161,9 @@ describe('the reader tells what is proved, and no detector of ours beside it', (
     expect(await files(list)).toContain('files damaged WORDS.DBF');
     for (const how of ['unread', 'cut'] as const) expect(await files(list, [['S/WORDS.DBT', how]])).toContain('files damaged WORDS.DBF');
   });
-  it('damage that the reader finds in the memo file is not said of the table while something else is locked', async () => {
+  it('a fault in the memo file is not said of the table', async () => {
     const list: Files = [...words(table('ANNA', '1'), new Uint8Array(0)), ['S/NOTE.TXT', bytes('x')]];
-    expect(await files(list)).toContain('files damaged WORDS.DBF');
+    expect(await files(list)).toEqual(['files cut WORDS.DBT', 'files unchecked WORDS.DBF']);
     expect(await files(list, [['S/NOTE.TXT', 'unread']])).toEqual(['files unread NOTE.TXT', 'files rest ']);
   });
   it.each([['A.DBT', 'a.dbt'], ['a.dbt', 'A.DBT']])('two memo files with one name for DOS: both are named, and the table is not judged (%s empty)', async (empty, good) => {
@@ -178,11 +179,11 @@ describe('the reader tells what is proved, and no detector of ours beside it', (
     expect(got).toContain('files damaged A.DBF');
     expect(got.join()).not.toContain('unchecked');
   });
-  it('a file that only its name calls a table is not called damaged when something is locked', async () => {
+  it('a file that only its name calls a table is not called damaged', async () => {
     const locked: Files[number] = ['S/NOTE.TXT', bytes('x')];
     // The first byte of this one is no kind of table. And nothing but the other .TRP says that the second one was ever a table.
     for (const list of [[['S/A.DBF', bytes('x'.repeat(900))]], [['S/GOOD.TRP', table()], ['S/GOOD.DBT', memo()], ['S/BAD.TRP', Uint8Array.of(3, 1)]]] satisfies Files[]) {
-      expect((await files(list)).join()).toContain('files damaged');
+      expect((await files(list)).join()).toMatch(/files unchecked (A\.DBF|BAD\.TRP)/);
       expect(await files([...list, locked], [['S/NOTE.TXT', 'unread']])).toEqual(['files unread NOTE.TXT', 'files rest ']);
     }
   });
@@ -191,7 +192,7 @@ describe('the reader tells what is proved, and no detector of ours beside it', (
   });
   it('a last part of a name that was learned in another folder decides nothing when something is locked', async () => {
     const list: Files = [['S/GO.EXE', exe()], ['S/A.OVL', new Uint8Array(600)], ['S/A.DBT', memo()], ['S/B/X.OVL', table()]];
-    expect(await files(list)).toContain('files damaged A.OVL');
+    expect(await files(list)).toContain('files unchecked A.OVL');
     for (const how of ['unread', 'cut'] as const) {
       const got = each(await say(some(list, new Map([['S/B/X.OVL', how]])))).map(key);
       expect(got.join()).not.toMatch(/broken|noTable|damaged|maybe/);

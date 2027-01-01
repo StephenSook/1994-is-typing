@@ -42,7 +42,7 @@ describe('a file that the browser cannot open', () => {
     expect(await files('B.EXE')).toEqual([['files', 'B.EXE, C.DBF'], ['system', 'B.EXE']]);
   });
   it('an empty file is still an empty file', async () => {
-    expect((await judge(change(real('sccv'), 'CVBCLIEN.DBF', () => new Uint8Array(0)))).files).toContain('damaged CVBCLIEN.DBF');
+    expect((await judge(change(real('sccv'), 'CVBCLIEN.DBF', () => new Uint8Array(0)))).files).toContain('unchecked CVBCLIEN.DBF');
   });
 });
 
@@ -70,12 +70,16 @@ describe('a table that makes our fast reader break down', () => {
 
     const rules = steadyRules(await wasm());
     const files: Files = [...real('sccv'), ['SCCV/CRASH.DBF', crash()], ['SCCV/CRASH2.DBF', crash()]];
-    const say = async (f: Files) => about(await examine(f, rules, checker, KNOWN)).filter((x) => x.point === 'files');
+    let opened = 0;
+    const counted = { ...rules, ask: ((...to: Parameters<typeof rules.ask>) => { const got = rules.ask(...to); opened++; return got; }) as typeof rules.ask };
+    const say = async (f: Files) => { opened = 0; return about(await examine(f, counted, checker, KNOWN)).filter((x) => x.point === 'files'); };
+    await say(real('sccv'));
+    const all = opened;
+    expect(all).toBeGreaterThan(10);
     const one = await say(files.slice(0, -1));
-    expect(one.find((f) => f.when === 'unread')?.values).toEqual({ what: 'CRASH.DBF' });
-    // CVMGRUPO and all that comes behind CRASH in the order of names.
-    for (const name of ['CVBCLIEN.DBF', 'CVVPEC.DBF']) expect(one.find((f) => f.when === 'opened')?.values?.what).toContain(name);
-    expect(one.some((f) => f.when === 'damaged')).toBe(false);
+    expect(one.map((f) => [f.when, f.values?.what])).toEqual([['unread', 'CRASH.DBF'], ['rest', undefined]]);
+    // Most of them come behind CRASH in the order of names.
+    expect(opened).toBe(all);
     expect(ask(rules, whole)).toBeGreaterThan(5);
     // However many of them there are, a fresh reader takes the place of each. Screens need it too.
     const other = crash();
@@ -90,10 +94,10 @@ describe('a table that makes our fast reader break down', () => {
   });
   it('alone in its folder, it is not called a table of another kind', async () => {
     const got = about(await examine([['S/A.EXE', exe()], ['S/CRASH.DBF', crash()]], steadyRules(await wasm()), checker, KNOWN));
-    expect(got.filter((f) => f.point === 'files').map((f) => f.when)).toEqual(['unread']);
+    expect(got.filter((f) => f.point === 'files').map((f) => f.when)).toEqual(['unread', 'rest']);
   });
-  it('with a second file of its name, it is still one that could not be read', async () => {
+  it('with a second file of its name, nobody reads it, and both are named', async () => {
     const got = about(await examine([['S/A.EXE', exe()], ['S/X/CRASH.DBF', crash()], ['S/x/CRASH.DBF', crash()]], steadyRules(await wasm()), checker, KNOWN));
-    expect(got.filter((f) => f.point === 'files').map((f) => f.when)).toEqual(['twice', 'unread']);
+    expect(got.filter((f) => f.point === 'files').map((f) => f.when)).toEqual(['twice', 'unchecked']);
   });
 });

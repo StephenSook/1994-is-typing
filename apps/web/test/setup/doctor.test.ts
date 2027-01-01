@@ -72,13 +72,13 @@ describe('a table that our reader does not open', () => {
     ]);
   });
   it('counts a table with a memo file that our reader knows by the sign fb', async () => {
-    expect(KINDS).toContain(0xfb);
+    expect(KINDS.has(0xfb)).toBe(true);
     const fox = whole.slice();
     fox[0] = 0xfb;
     expect(await tables([['A.TRP', fox]])).not.toMatchObject([{ when: 'other' }]);
   });
   it('a file called .DBF with nothing or nonsense in it is never just left out', async () => {
-    for (const b of [new Uint8Array(0), bytes('hello'), new Uint8Array(500)]) expect(await tables([['A.DBF', whole], ['B.DBF', b]])).toMatchObject([{ when: 'damaged', values: { what: 'B.DBF' } }, { when: 'opened' }]);
+    for (const b of [new Uint8Array(0), bytes('hello'), new Uint8Array(500)]) expect(await tables([['A.DBF', whole], ['B.DBF', b]])).toMatchObject([{ when: 'unchecked', values: { what: 'B.DBF' } }, { when: 'opened' }]);
   });
   it('an empty table is no trouble', async () => {
     const empty = new Uint8Array([...whole.slice(0, 161), 0x1a]);
@@ -92,7 +92,7 @@ describe('a table that our reader does not open', () => {
     new DataView(memo.buffer).setUint16(10, 52, true);
     for (let row = 0; row < 3; row++) memo.set(bytes(' 1EPSON     ' + '1'.padStart(10) + ' '.repeat(30)), 161 + row * 52);
     const one: Files = [['A.DBF', memo.slice(0, 161 + 3 * 52)]];
-    expect(await tables(one)).toMatchObject([{ when: 'damaged' }, { when: 'noMemo', values: { what: 'A.DBF' } }]);
+    expect(await tables(one)).toMatchObject([{ when: 'noMemo', values: { what: 'A.DBF' } }, { when: 'unchecked' }]);
   });
   it('names every damaged one, however many there are', async () => {
     const names = Array.from({ length: 13 }, (_, i) => `${String.fromCharCode(65 + i)}.DBF`);

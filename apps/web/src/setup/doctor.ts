@@ -3,11 +3,14 @@
 //
 // A folder is whole, or it is not. It is not when one file could not be read, or one list of names did not come to its end. Then a file that we do not
 // have can change what any two others mean together. So about such a folder we say only what one file proves by itself: what stands in the program that
-// is started, and a table of which the reader itself names a broken place in that same file. One sentence says that the rest was not checked.
+// is started, and a table with a broken place in itself. One sentence says that the rest was not checked.
+//
+// "Damaged" is said only for the broken places that `isBroken` knows. When a reader of ours refuses a table for another reason, or for one that we do
+// not know yet, the table was not checked. An owner who hears about a healthy customer file that it is damaged does not come back.
 import type { Finding } from '../extras/fit/verdict';
 import type { Files, Rules } from '../learn/rules';
 import { compare, which, type Compared, type Known } from './known';
-import { base, dosName, isBlank, isShort, isWhole, KINDS, program, shapeOf, tableName, UNLISTED, UNOPENED, wantsMemo, type Program, type Shape } from './shapes';
+import { base, dosName, hasForm, isBlank, isBroken, isWhole, program, shapeOf, tableName, UNLISTED, UNOPENED, wantsMemo, type Program, type Shape } from './shapes';
 
 /** What the old computer has for programs: 640 KB without our own printer helper. */
 export const TOP = 640 * 1024 - 16_880;
@@ -74,11 +77,9 @@ function inside(given: Files): { files: Files; cut: { path: string; name: string
   return { files: all.filter((f) => f.bytes !== UNLISTED).map(({ path, bytes }) => [path, bytes]), cut: all.filter((f) => f.bytes === UNLISTED) };
 }
 
-/** What one table is: opened, damaged, or of a kind that we do not know. `unchecked`: two files have its name or the name of its memo file, and nobody
-    knows which one the program gets. */
+/** What one table is: opened, damaged, or of a kind that we do not know. `unchecked`: our readers do not open it, and that is all we know. Or two files
+    have its name or the name of its memo file, and nobody knows which one the program gets. */
 type State = 'opened' | 'some' | 'damaged' | 'unread' | 'unchecked';
-/** `alone`: the reader named a broken place in the table itself, so no other file can change that. */
-interface Table { state: State; alone: boolean }
 
 /** What is asked of the files in one folder. The sheet names the program itself when it is one of them, and else the first file that is. */
 const ASKS = {
@@ -108,8 +109,7 @@ export async function examine(given: Files, rules: Rules, checker: Book, known: 
   const look = <T, E>(path: string, at: () => T, or: E): T | E => { try { return at(); } catch { unread.add(path); return or; } };
 
   const own = files.map(([path, bytes]) => look(path, () => shapeOf(path, bytesOf(bytes), NO_KINDS), undefined));
-  const whole = !cut.length && !unread.size;
-  const kinds = new Set(files.flatMap(([path, bytes], i) => (whole && own[i] === 'table' && tableName(path, bytes)) || []));
+  const kinds = new Set(files.flatMap(([path, bytes], i) => (own[i] === 'table' && tableName(path, bytes)) || []));
   const all = files.map(([path, bytes], i): One => {
     const dos = dosName(path);
     // Only of these two can the name of another table tell more.
@@ -127,23 +127,24 @@ export async function examine(given: Files, rules: Rules, checker: Book, known: 
     f.traces = { key: script ? undefined : KEY.exec(text)?.[1], serial: SERIAL.exec(text)?.[0], crt: !script && text.includes(CRT), prints: /\.BAT$/i.test(f.name) && prints(text) };
   }
   const sameName = by(all, (f) => f.dos);
-  // One that was not read never goes to a reader as an empty file. With two memo files of one name the reader gets none of them, and only tells what the
-  // table says by itself.
-  const beside = new Map([...by(all.filter((f) => /\.(DBT|FPT)$/.test(f.dos) && !unread.has(f.path)), (f) => f.stem)].map(([stem, list]) => {
-    const two = list.some((m) => sameName.get(m.dos)!.length > 1);
-    return [stem, { two, memos: two ? [] : list }];
+  // One that was not read never goes to a reader as an empty file.
+  const beside = new Map([...by(all.filter((f) => /\.(DBT|FPT)$/.test(f.dos) && !unread.has(f.path)), (f) => f.stem)]
+    .map(([stem, memos]) => [stem, { memos, two: memos.some((m) => sameName.get(m.dos)!.length > 1) }]));
+  const states = new Map(all.filter((f) => f.shape === 'table').map((f): [One, State] => {
+    const { memos = [], two = false } = beside.get(f.stem) ?? {};
+    return [f, look(f.path, () => (isBroken(f.bytes) ? 'damaged' : two || sameName.get(f.dos)!.length > 1 ? 'unchecked' : stateOf(f.bytes, memos, rules, checker)), 'unread')];
   }));
-  const states = new Map(all.filter((f) => f.shape === 'table').map((f): [One, Table] => {
-    const { two: twoMemos = false, memos = [] } = beside.get(f.stem) ?? {};
-    const two = twoMemos || sameName.get(f.dos)!.length > 1;
-    const { state, alone } = look(f.path, () => stateOf(f, memos.filter((m) => m !== f), rules, checker), { state: 'unread' as const, alone: false });
-    return [f, { state: two && !alone && state !== 'unread' ? 'unchecked' : state, alone }];
-  }));
+  // Two folders with one name for DOS are one folder there, and nobody knows what the program finds in it.
+  const spelled = new Map<string, Set<string>>();
+  for (const f of all) { const dos = folderOf(f.dos); spelled.set(dos, (spelled.get(dos) ?? new Set<string>()).add(folderOf(f.path))); }
+  const sameFolder = [...spelled.values()].filter((list) => list.size > 1).flatMap((list) => [...list].map((path) => ({ path: `${path}/` })));
+  const book = bookOf(all, states, sameName, sameFolder, look);
 
-  const book = whole ? bookOf(all, states, sameName, look) : [];
+  // The one place that decides it, when every reader of ours is through. A file over which one of them fell is one that we do not have.
+  const whole = !cut.length && !unread.size;
   const shut = [...cut.map((c) => ({ path: c.name })), ...all.filter((f) => unread.has(f.path))];
   const lost: Finding[] = shut.length ? [{ point: 'files', when: 'unread', values: { what: paths(shut) } }] : [];
-  const broke = whole ? [] : [...states].filter(([, t]) => t.alone).map(([f]) => f);
+  const broke = [...states].filter(([, state]) => state === 'damaged').map(([f]) => f);
   const sure: Finding[] = broke.length ? [{ point: 'files', when: 'damaged', values: { what: paths(broke) } }] : [];
   const rest: Finding[] = whole ? [] : [{ point: 'files', when: 'rest' }];
   const twice = book.some((f) => f.when === 'twice');
@@ -153,7 +154,7 @@ export async function examine(given: Files, rules: Rules, checker: Book, known: 
     const others = shut.length === 1 && unread.has(me.path) ? [] : lost;
     if (!whole) return [...sure, ...others, ...rest, ...startOf(me, folder([me], broken))];
     const near = folders.get(folderOf(me.dos))!;
-    const ours = await which(me.bytes, known);
+    const ours = sameFolder.length ? undefined : await which(me.bytes, known);
     return [...(ours ? knownOf(await compare(ours, near.names), twice) : []), ...book, ...others, ...startOf(me, near)];
   };
   const none: Finding[] = [...(programs.length ? [] : folder(all, broken).broken), { point: 'system', when: programs.length ? 'pick' : 'none', values: { n: programs.length } }];
@@ -180,11 +181,11 @@ function knownOf({ name, lacks, changed }: Compared, twice: boolean): Finding[] 
 }
 
 /** Every table of a whole folder by its state, and the files that belong to one. Each list is whole, so a name that is not in it is not meant. */
-function bookOf(all: One[], states: Map<One, Table>, sameName: Map<string, One[]>, look: (path: string, at: () => boolean, or: boolean) => boolean): Finding[] {
+function bookOf(all: One[], states: Map<One, State>, sameName: Map<string, One[]>, sameFolder: { path: string }[], look: (path: string, at: () => boolean, or: boolean) => boolean): Finding[] {
   const out: Finding[] = [];
-  const say = (when: string, files: One[], what = paths(files)) => { if (files.length) out.push({ point: 'files', when, values: { what } }); };
+  const say = (when: string, files: { path: string }[], what = paths(files)) => { if (files.length) out.push({ point: 'files', when, values: { what } }); };
   const tables = [...states.keys()];
-  const at = (state: State) => tables.filter((f) => states.get(f)!.state === state);
+  const at = (state: State) => tables.filter((f) => states.get(f) === state);
   const memos = all.filter((f) => f.shape === 'memo');
   const [ofTable, ofMemo, ofHelper] = [stems(tables), stems(memos), stems([...memos, ...all.filter((f) => f.shape === 'index' && /\.CDX$/i.test(f.name))])];
   const inTables = new Set(tables.map((f) => folderOf(f.dos)));
@@ -200,12 +201,12 @@ function bookOf(all: One[], states: Map<One, Table>, sameName: Map<string, One[]
   say('cut', more.filter((f) => look(f.path, () => !isWhole(f.shape as 'index' | 'memo', f.name, f.bytes), false)));
   say('noMemo', tables.filter((f) => !ofMemo.has(f.stem) && look(f.path, () => wantsMemo(f.bytes), false)));
   say('noTable', memos.filter((f) => !ofTable.has(f.stem) && !ofMaybe.has(f.stem)));
-  say('twice', all.filter((f) => sameName.get(f.dos)!.length > 1));
+  say('twice', [...sameFolder, ...all.filter((f) => sameName.get(f.dos)!.length > 1)]);
   say('unchecked', at('unchecked'));
   say('twins', tables.filter((f) => placesOf.get(base(f.dos))!.size > 1));
   say('some', at('some'));
   say('opened', at('opened'), inFolders(at('opened')));
-  if (tables.every((f) => states.get(f)!.state === 'some')) out.push({ point: 'files', when: 'other' });
+  if (tables.every((f) => states.get(f) === 'some')) out.push({ point: 'files', when: 'other' });
   return out;
 }
 
@@ -237,32 +238,32 @@ function startOf(me: One, near: Folder): Finding[] {
   return out;
 }
 
-/** Opens one table with its memo file: first with our fast reader, and when that says no, with the reader of the checker, which says why. */
-function stateOf(table: One, memos: One[], rules: Rules, book: Book): Table {
-  const b = table.bytes;
-  // A cut table of a strange kind is a cut table, so this goes before what the reader says about its kind.
-  const torn = !KINDS.includes(b[0]!) || b.length < 65 || isShort(b);
-  const one = [table, ...memos].map((f): Files[number] => [f.name, f.bytes]);
-  if (!torn) try {
+/** Opens one healthy table with its memo file: first with our fast reader, and when that says no, with the reader of the checker. */
+function stateOf(b: Uint8Array, memos: One[], rules: Rules, book: Book): State {
+  // Only its name says that this is a table.
+  if (!hasForm(b)) return 'unchecked';
+  // The readers get names of ours. So large and small letters, and the last part of a name, make no difference to them.
+  const one: Files = [[TABLE, b], ...memos.map((m): Files[number] => [`TABLE${m.dos.slice(-4)}`, m.bytes])];
+  try {
     rules.keep('one', PAGE, one);
-    rules.ask('columns', { folder: 'one', file: table.name, row: 1, typed: [] });
-    return { state: 'opened', alone: false };
+    rules.ask('columns', { folder: 'one', file: TABLE, row: 1, typed: [] });
+    return 'opened';
   } catch (e) {
     // Our reader broke down over it. Then we do not say that we opened it.
     if (e instanceof WebAssembly.RuntimeError) throw e;
-    /* An empty table has no row 1. The checker tells that from damage. */
+    /* An empty table has no row 1. The checker knows that. */
   } finally { rules.forget('one'); }
   const end = b.indexOf(0, 32);
-  // One letter table for the name of the column and for the rows. With two, an old letter in the name would look like damage.
+  // One letter table for the name of the column and for the rows. With two, the reader does not find a column with an old letter in its name.
   const keyColumn = book.decode(PAGE, b.slice(32, Math.min(43, end < 0 ? 43 : end))).trimEnd();
-  const meta = { storageTable: PAGE, files: one.map(([name, bytes]) => [name, bytes.length]), tables: [{ file: table.name, reader: 'dbf', keyColumn }] };
+  const meta = { storageTable: PAGE, files: one.map(([name, bytes]) => [name, bytes.length]), tables: [{ file: TABLE, reader: 'dbf', keyColumn }] };
   const joined = new Uint8Array(one.reduce((n, [, bytes]) => n + bytes.length, 0));
   one.reduce((at, [, bytes]) => { joined.set(bytes, at); return at + bytes.length; }, 0);
-  const { Err: no } = JSON.parse(book.read_book(JSON.stringify(meta), joined)) as { Err?: { code: string; file: string; at?: number; detail: string } };
-  if (!no) return { state: 'opened', alone: false };
-  // Byte 0 tells the kind of table. A field or a memo of a kind that we do not know is no damage either, and when the checker cannot judge a table, it
-  // begins with these words.
-  const strange = no.code === 'unknown_type' || no.detail.startsWith('cannot say') || (no.code === 'bad_header' && no.at === 0);
-  return { state: strange && !torn ? 'some' : 'damaged', alone: !strange && no.file === table.name && no.at !== undefined };
+  const { Err: no } = JSON.parse(book.read_book(JSON.stringify(meta), joined)) as { Err?: { code: string; at?: number } };
+  if (!no) return 'opened';
+  // A field of a kind that it does not know, and byte 0, which tells the kind of table. We only guess which column is the key, so the same key twice is
+  // no fault, and neither are more rows than it can hold at once. So every other no means only that we did not check this table.
+  return no.code === 'unknown_type' || (no.code === 'bad_header' && no.at === 0) ? 'some' : 'unchecked';
 }
 const PAGE = 'cp437';
+const TABLE = 'TABLE.DBF';

@@ -139,7 +139,8 @@ describe('damage is named', () => {
     for (const n of [0, 5, 12, 32, 40, 200, 6000]) {
       const got = await judge(change(real('alankar'), 'ADDRESS.TRP', cut(n)));
       expect(got.verdict, String(n)).toBe(only);
-      expect(got.files[0], String(n)).toBe('damaged ADDRESS.TRP');
+      // In the first 12 bytes stand its kind, its day and its size. With less than that nobody can tell that it was a table, so it is only named.
+      expect(got.files, String(n)).toContain(`${n < 12 ? 'unchecked' : 'damaged'} ADDRESS.TRP`);
     }
     // Alone with its name, its first 12 bytes are enough: kind, day and length of the head.
     const lone: Files = [...real('sccv'), ['SCCV/ADDRESS.XYZ', fileOf(real('alankar'), 'ADDRESS.TRP').slice(0, 32)]];
