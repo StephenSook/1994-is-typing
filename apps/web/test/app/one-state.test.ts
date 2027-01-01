@@ -124,3 +124,19 @@ it('an undo is only Undone when its receipt is about that entry, its record, and
   for (const wrong of [{ rowsAfter: 24 }, { rowsAfter: 23 }, { targetJobId: other }, { goneRowKey: '24' }, { file: 'OTHER.DBF' }]) expect(said(wrong), JSON.stringify(wrong)).toBe('unsure');
   page.line.close();
 });
+
+it('an entry that was proven undone stays undone when its shop has ended, and so does the undo', async () => {
+  const { page, database, job, opened } = await saved();
+  const { changedRowKey } = (job as { receipt: { changedRowKey: string } }).receipt;
+  const undo = crypto.randomUUID();
+  page.session.remember(mine({}, { id: undo, kind: 'undo', of: ID, goneRow: changedRowKey, shopId: opened[0], tried: true, taken: true }));
+  page.now.set({ mine: page.session.mine() });
+  const receipt = { jobId: undo, place: 'cloud', kind: 'undo', rev: 9, device: 'phone', ms: 5, hidden: false, fields: [], file: 'CVBCLIEN.DBF', targetJobId: ID, goneRowKey: changedRowKey, laterJobsSame: true, rowsBefore: 23, rowsAfter: 22 };
+  await page.hear(table([{ ...(job as object), state: 'undone', stateVersion: 5 } as never, { id: undo, kind: 'undo', state: 'saved', stateVersion: 4, receipt } as never], 9));
+  expect([key(page), key(page, undo)]).toEqual(['undone', 'undone']);
+  database.read_job = async () => { throw { status: 410, code: 'SHOP_ENDED' }; };
+  await expect(page.line.read(ID)).rejects.toThrow();
+  expect(page.now.get().link).toBe('ended');
+  expect([key(page), key(page, undo)]).toEqual(['undone', 'undone']);
+  page.line.close();
+});

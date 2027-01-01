@@ -63,7 +63,7 @@ export function broken({ worker, denied, shops, live, out, wrongs, written, wait
       const { key, marked } = statusOf(now, id, words, sccv);
       // L. A mark comes only after a proof, and a proven entry does not become "could not tell" because its receipt had to go.
       if (mark !== undefined && !(receipted.has(id) && shopOf(id)?.held(id))) say('L', `a mark without a proof before it: ${id}`);
-      if (marked && mark === undefined) say('L', `saved without a proof and without a mark: ${id}`);
+      if (marked && mark === undefined && !(key === 'undone' && now.mine.some((m) => m.of === id && m.proven !== undefined))) say('L', `saved without a proof and without a mark: ${id}`);
       if (proven.has(id) && ['unknown', 'unsure', 'dropped'].includes(key) && !live().some((t) => t.doubts.has(id)) && shopOf(id)?.holds(id, Math.max(0, ...live().map((t) => t.heard.get(id) ?? 0)))) say('L', `it was proven, nothing newer came, and the page says ${key}: ${id}`);
       if (marked) { /* The shop can hide a box before the page hears of it from the door. */ if (now.link !== 'ended' && now.sees && !world.blind) say('L', `the details are there and the page says that they are gone: ${id}`); continue; }
       const proof = savedBy(now, jobOf(now, id));

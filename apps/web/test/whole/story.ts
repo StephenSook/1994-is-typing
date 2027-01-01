@@ -97,6 +97,8 @@ export async function story(seed: number, words: Said, other: Said, steps = 32) 
     if (tab.phone.elsewhere) {
       if (by.luck(50)) { takeAlong(tab, tab.phone.draft.values, hereOf(tab)); await does(() => tab.phone.moveHere()); }
     }
+    // The record of an old change can come later than the person looked for it. They read whose it is before they tap Save.
+    if (person.get(tab) === '') person.set(tab, tab.phone.draft.row?.values.name ?? '');
     const wish = forms.get(tab);
     const before = tab.phone;
     const old = wish ? mayBeIn(wish) : [];

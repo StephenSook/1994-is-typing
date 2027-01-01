@@ -53,7 +53,7 @@ export function resultOf(job: JobInSnapshot, page: Page, phone: Phone): Result {
   const proof = proofOf(job, { ...phone, page, mode });
   if (!proof) return 'refreshing';
   // It was proven before, and only the receipt went away with the right to see it.
-  if (proof === 'unsure') return sent?.proven === undefined ? 'unsure' : 'saved';
+  if (proof === 'unsure') return sent?.proven === undefined || kind === 'undo' ? 'unsure' : 'saved';
   if (mode === 'practice') return stored?.has(id) ? 'saved_in_browser' : 'practice';
   return mode === 'old_pc' ? 'read_back' : kind === 'undo' ? 'undone' : 'saved';
 }

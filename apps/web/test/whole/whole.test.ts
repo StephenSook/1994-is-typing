@@ -13,7 +13,7 @@ import { story } from './story';
 const FIRST = Number(process.env.WHOLE_SEED ?? 1);
 const RUNS = Number(process.env.WHOLE_RUNS ?? 200);
 /** Stories that were wrong once. The plain run plays them too: a quiet page that came from the practice copy, a version that was forgotten there, and an old "waiting" that took a proof away. */
-const ONCE_WRONG = process.env.WHOLE_SEED ? [] : [1814, 1952, 50037, 51301, 101420, 101500, 105641, 105645, 105794, 200602, 204612, 206414, 208170, 306034, 402091, 402288];
+const ONCE_WRONG = process.env.WHOLE_SEED ? [] : [1814, 1952, 50037, 51301, 101420, 101500, 105641, 105645, 105794, 200602, 204612, 206414, 208170, 306034, 402091, 402288, 501942, 506342];
 const words = await loadWords('en');
 const other = await loadWords('fr');
 /** What has to happen in some of the stories. */
