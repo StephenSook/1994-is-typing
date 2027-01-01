@@ -73,7 +73,7 @@ export const inView = (page: Page, selector: string) => page.locator(selector).f
 
 /** axe finds nothing. The yellow line lies over the whole page, and the colour of the desk is a layer of its own. Both take no click, but axe cannot
  *  see a colour under them and then says nothing at all about contrast. So they are away while axe looks, and the words of the phone must have been measured. */
-export async function clean(page: Page, where: string) {
+export async function clean(page: Page, where: string, words = 5) {
   await page.evaluate(() => {
     const away = new CSSStyleSheet();
     away.replaceSync('.thread, .desk::before { display: none !important; } .desk[data-layout=flat] { background: var(--desk); }');
@@ -86,5 +86,5 @@ export async function clean(page: Page, where: string) {
   const measured = [...violations, ...passes].filter((v) => v.id === 'color-contrast').flatMap((v) => v.nodes).length;
   const missed = incomplete.filter((v) => v.id === 'color-contrast').flatMap((v) => v.nodes.map((n) => `${n.target.join(' ')} ${n.any[0]?.message ?? ''}`));
   if (process.env.AXE) process.stderr.write(`${where}: ${measured} measured, not: ${missed.join(' | ')}\n`);
-  expect.soft(measured, `${where}: words whose contrast was measured`).toBeGreaterThan(4);
+  expect.soft(measured, `${where}: words whose contrast was measured`).toBeGreaterThanOrEqual(words);
 }

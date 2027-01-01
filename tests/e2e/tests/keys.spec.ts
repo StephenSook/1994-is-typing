@@ -219,3 +219,28 @@ test.describe('room', () => {
     await expect(front).toHaveId('win-files');
   });
 });
+  test('while a question is open nothing behind it can be pressed', async ({ page, shop }) => {
+    await shop.afterExample();
+    const drawer = page.locator('[data-thing=drawer]');
+    const at = (await drawer.boundingBox())!;
+    const middle = { x: at.x + at.width / 2, y: at.y + at.height / 2 };
+    await page.locator('[data-thing=power]').click();
+    const question = page.getByRole('alertdialog');
+    const box = (await question.boundingBox())!;
+    expect(middle.x < box.x || middle.x > box.x + box.width || middle.y < box.y || middle.y > box.y + box.height, 'the drawer is beside the question').toBe(true);
+    await page.mouse.click(middle.x, middle.y);
+    // The press took the keyboard from the question. Single keys still sleep, and Tab only finds the question.
+    await page.keyboard.press('z');
+    await page.waitForTimeout(600);
+    await expect(page.locator('#win-files')).toHaveCount(0);
+    await expect(shop.button('Stand up')).toHaveCount(0);
+    await expect(question).toBeVisible();
+    await page.keyboard.press('Tab');
+    await expect(question.getByRole('button').first()).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(question).toHaveCount(0);
+    await expect(page.locator('[data-thing=power]')).toBeFocused();
+    await page.mouse.click(middle.x, middle.y);
+    await expect(page.locator('#win-files')).toBeVisible();
+  });
+
