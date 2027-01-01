@@ -6,8 +6,6 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteException
 import android.database.sqlite.SQLiteOpenHelper
-import java.io.File
-import java.io.FileOutputStream
 import typing1994.logic.Added
 import typing1994.logic.Failed
 import typing1994.logic.Keep
@@ -18,17 +16,6 @@ import typing1994.logic.Step
 
 class Db(context: Context, name: String = FILE) : SQLiteOpenHelper(context, name, null, VERSION), Keep {
     private val path = context.getDatabasePath(name)
-    /** While it stands and is not empty, what came out of a book may be shown. */
-    private val mark = File(path.path + ".shows")
-    /** Set when the mark could be neither deleted nor emptied. Then only this run of the app knows it. */
-    private var hidden = false
-    override val mayShow get() = !hidden && mark.length() > 0
-    override fun show(may: Boolean) {
-        // A step can still fail and bring back what it erased, and this file would stay.
-        if (may && at.inTransaction()) return
-        if (may) hidden = runCatching { mark.writeText("1") }.isFailure
-        else if (!mark.delete() && mark.exists()) hidden = runCatching { FileOutputStream(mark).close() }.isFailure
-    }
     init { setWriteAheadLoggingEnabled(false) }
 
     override fun onConfigure(db: SQLiteDatabase) {
@@ -134,9 +121,9 @@ class Db(context: Context, name: String = FILE) : SQLiteOpenHelper(context, name
     }
 
     companion object {
-        /** The name goes up when something else is kept than before. What the version before kept is deleted whole, before anything is read. */
-        const val FILE = "line-2.db"
-        fun forgetOlder(context: Context) { for (old in listOf("line.db", "line.db-journal", "line.db-wal", "line.db-shm", "line.db.shows")) context.getDatabasePath(old).delete() }
+        /** The name goes up when something else is kept than before. What the versions before kept is deleted whole, before anything is read. */
+        const val FILE = "line-3.db"
+        fun forgetOlder(context: Context) { for (old in listOf("line.db", "line-2.db")) for (beside in listOf("", "-journal", "-wal", "-shm", ".shows")) context.getDatabasePath(old + beside).delete() }
         private const val VERSION = 1
         private val OF_SHOP = listOf("line", "failed", "used")
         private val TABLES = OF_SHOP + "kept"

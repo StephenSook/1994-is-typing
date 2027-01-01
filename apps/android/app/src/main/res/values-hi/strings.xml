@@ -105,6 +105,7 @@
     <string name="moment">इसमें थोड़ा समय लगेगा।</string>
     <string name="next">अगली बारी आपकी है।</string>
     <string name="no">नहीं</string>
+    <string name="noAnswer">पुराना कंप्यूटर जवाब नहीं दे रहा।</string>
     <string name="noChange">अभी कुछ नहीं बदला है।</string>
     <string name="notConnected">पुराना कंप्यूटर अभी जुड़ा नहीं है।</string>
     <string name="noted">नोट किया।</string>

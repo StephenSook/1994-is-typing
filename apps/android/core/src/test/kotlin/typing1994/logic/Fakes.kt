@@ -1,7 +1,15 @@
 package typing1994.logic
 
 import java.io.IOException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import typing1994.contract.Contract
+import typing1994.contract.JobInSnapshot
+import typing1994.contract.JobKind
+import typing1994.contract.JobState
 
 /** A line in memory with the rules of the real one. DbTest and RandomTest ask the same of the one on the disk. */
 class MemoryLines(private val keep: MemoryKeep? = null) : LineStore {
@@ -59,9 +67,6 @@ class MemoryKeep(private val written: () -> Unit = {}) : Keep {
         if (depth == 0) written()
         return out
     }
-    /** As on the phone: no write, so it needs no room. */
-    override var mayShow = false
-    override fun show(may: Boolean) { check(!may || depth == 0) { "The mark stays when this step fails" }; if (!may || !full) mayShow = may }
     override fun get(name: String) = all[name]
     override fun set(name: String, value: String) = write(mapOf(name to value))
     override fun remove(name: String) = step { all.remove(name); Unit }
@@ -86,9 +91,27 @@ class FakeWire(val url: String, val protocols: List<String>, val ears: Ears) : W
 fun goes(words: Map<String, String> = mapOf("name" to "MARIA", "state" to "SP"), key: String = "7") =
     listOf(typing1994.contract.RowChange("CVBCLIEN.DBF", 23, key, if (words.values.all { it.isEmpty() }) words else words + ("code" to key), null, null, null))
 
+/** A phone that asks again and again without a pause would run for ever here, so it is stopped and the test fails. */
+fun <T> MutableList<T>.askedOnceMore(what: T) { add(what); if (size > 5_000) throw AssertionError("The phone asks without a pause: $what") }
+
 val OFFLINE get() = IOException("offline")
 
 /** Both taps of "Keep mine": the person sees the record as it is now, and sends the words over exactly that one. */
 internal suspend fun Line.keep(entry: Mine) = entry.asOf(this).let { keepMine(it, theirs(it)) }
 /** The entry with what the shop said last about it, as the person sees it. */
-internal fun Mine.asOf(line: Line) = copy(last = line.news.value.mine.find { it.id == id }?.last)
+internal fun Mine.asOf(line: Line) = copy(facts = line.news.value.mine.find { it.id == id }?.facts)
+
+/** What is kept of an entry and may be said of it. Saved and Undone only over their proof. */
+internal data class Last(val state: JobState, val version: Long)
+internal val Mine.last: Last? get() = facts?.let { f ->
+    Last(when (val word = f.word()) { Word.Nothing, is Word.Checking -> JobState.Checking; Word.CouldNotTell -> JobState.Unsure; is Word.Of -> word.state; is Word.Plain -> word.state; is Word.Timed -> word.state }, f.version)
+}
+/** The entry as the lists show it. Null = nobody can say how it stands. */
+internal fun Now.job(id: String): JobInSnapshot? {
+    val state = when (word(id)) { Word.CouldNotTell -> JobState.Unsure; else -> state(id) ?: return null }
+    return JobInSnapshot(id, mine.find { it.id == id }?.kind ?: JobKind.Add, state, maxOf(1, entries.facts(id)?.version ?: 0), entries[id]?.position, reason(id), receipt(id))
+}
+/** Asks and waits for an answer that counts. A question that would have to wait is a tap on "Try again". */
+internal suspend fun Line.read(id: String) { if ((news.value.entries[id]?.fails ?: 0) > 0) ask(id) else question(id) }
+/** Somebody has the list of all entries open, so the shop is asked about each of them. */
+internal fun Line.listOpen(scope: CoroutineScope) = scope.launch(start = CoroutineStart.UNDISPATCHED) { news.map { now -> now.mine.map { it.id } }.distinctUntilChanged().collect { ids -> for (id in ids) shows(id, true) } }

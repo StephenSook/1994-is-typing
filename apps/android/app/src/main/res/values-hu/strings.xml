@@ -105,6 +105,7 @@
     <string name="moment">Ez eltart egy pillanatig.</string>
     <string name="next">Ön következik.</string>
     <string name="no">Nem</string>
+    <string name="noAnswer">A régi gép nem válaszol.</string>
     <string name="noChange">Még nem változott semmi.</string>
     <string name="notConnected">A régi gép még nincs csatlakoztatva.</string>
     <string name="noted">Feljegyezve.</string>

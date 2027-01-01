@@ -27,8 +27,10 @@ import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -108,7 +110,8 @@ fun FindScreen(now: Now, onBack: () -> Unit) {
                 TextBox(query, Modifier.focusRequester(focus), words.t(R.string.findLabel), action = ImeAction.Search, onDone = { if (!busy) { keyboard.clearFocus(); look() } }, onChange = { query = it })
             }
             if (busy) Reading()
-            if (rows?.isEmpty() == true) Say(words.t(R.string.findNone), modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }, colour = LocalLook.current.muted)
+            if (rows != null && !now.mayShow) Say(words.t(R.string.lostLine), modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }, colour = LocalLook.current.muted)
+            else if (rows?.isEmpty() == true) Say(words.t(R.string.findNone), modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }, colour = LocalLook.current.muted)
             if (parts.phone.trouble != null) Say(words.t(R.string.didNotWork), colour = LocalLook.current.stop)
         }
         // The rights of this person changed. What was found is gone, and an answer that was still on its way counts no more, so it is asked for again.
@@ -145,7 +148,9 @@ fun HistoryScreen(now: Now, onBack: () -> Unit) {
     val words = LocalWords.current
     Screen(words.t(R.string.lastJobs), onBack) {
         if (now.mine.isEmpty()) Say(words.t(R.string.nothing), modifier = Modifier.padding(20.dp), colour = LocalLook.current.muted)
-        for (m in now.mine) {
+        for (m in now.mine) key(m.id) {
+            // Whoever sees a row sees how it stands now, so the shop is asked about it.
+            DisposableEffect(m.id) { parts.line.shows(m.id, true); onDispose { parts.line.shows(m.id, false) } }
             val name = m.values.values.firstOrNull { it.isNotEmpty() } ?: words.t(if (m.kind == JobKind.Undo) R.string.buttonUndo else R.string.editing)
             GoRow(name, words.told(now, m.id, parts.program).let { it.was ?: it.title }) { parts.phone.show(m.id); onBack() }
         }

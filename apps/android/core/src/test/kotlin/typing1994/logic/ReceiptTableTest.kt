@@ -68,13 +68,15 @@ class ReceiptTableTest {
                 val form = CUSTOMER.copy(fields = CUSTOMER.fields.filter { it.key !in without.orEmpty() }.map { f -> f.copy(hiddenFor = hides?.get(f.key)?.let { Contract.json.decodeFromJsonElement<List<Role>>(it) } ?: f.hiddenFor) })
                 return@flatMap listOf("the rule" to (job.state == JobState.Saved && job.proof(entry, form = form) == Proof.Good == saved)).wrong()
             }
-            val now = Now(Link.Open, shopId = "s", page = Page("s", headRev = head, jobs = mapOf(job.id to job), power = Power.On, needSnapshot = false), mine = listOfNotNull(entry))
+            // The shop was asked and answers this.
+            val book = Book("s", 1).apply { lineOpens(); picture(emptyList(), 1, 1, 1); answer(ask(job.id, 1, 1), job.copy(rights = 1), job.proves(entry), 1) }
+            val now = Now(Link.Open, shopId = "s", page = Page("s", headRev = head, power = Power.On, needSnapshot = false), entries = book.all, mayShow = true, mine = listOfNotNull(entry?.copy(facts = book.facts(job.id))))
             if (entry == null) return@flatMap listOf("the list" to (now.job(job.id)?.state == JobState.Saved == saved)).wrong()
             listOf(
                 "the form" to (now.said(job.id).status.say == Say.Saved == saved),
                 "the list" to (now.job(job.id)?.state == JobState.Saved == saved),
                 "the lock screen" to (next(LockCard(job.id, JobState.Waiting, 0), now)?.state == JobState.Saved == saved),
-                "what is kept" to (entry.heard(job, 1).last?.state == JobState.Saved == saved),
+                "what is kept" to (now.mine.single().last?.state == JobState.Saved == saved),
             ).wrong()
         }
         assertEquals("", wrong.joinToString("\n"))

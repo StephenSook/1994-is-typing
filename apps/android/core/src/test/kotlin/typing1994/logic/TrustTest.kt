@@ -163,8 +163,9 @@ class TrustTest : TwoShops() {
         phone.line.post(entry()); runCurrent()
         phone.snapshot(1, 41, listOf(saved(entry(), 4)))
         val hold = CompletableDeferred<Unit>()
-        at.instead["read_job"] = { hold.await(); at.say(saved(entry(), 4)) }
-        val read = phone.does { phone.line.read(entry().id) }
+        var times = 0
+        at.instead["read_job"] = { if (times++ == 0) { hold.await(); at.say(saved(entry(), 4)) } else at.say(JobInSnapshot(entry().id, JobKind.Add, JobState.Undone, 5)) }
+        val read = phone.does { phone.line.ask(entry().id) }
         runCurrent()
         phone.wires.last().say(JobSaid(shopA.shopId, Recorded.snapshot.fence, 2, "job", id = entry().id, kind = JobKind.Add, state = JobState.Undone, stateVersion = 5, headRev = 41))
         phone.snapshot(3, 41, emptyList())
@@ -205,7 +206,7 @@ class TrustTest : TwoShops() {
         hold.complete(Unit); runCurrent(); read.join()
         assertTrue(times >= 2)
         assertNotEquals("it may be about the time before", Say.Saved, phone.says(entry().id))
-        assertTrue(phone.line.news.value.mine.single().let { it.last?.stateVersion != 4L && it.mark?.version == 4L })
+        assertTrue(phone.line.news.value.mine.single().let { it.facts?.version == 4L && it.facts.proven == null })
         phone.kill()
     }
 
@@ -253,6 +254,7 @@ class TrustTest : TwoShops() {
         assertEquals("asking is no answer", Say.Unsure, phone.says(entry().id))
         hold.complete(Unit); read.join()
         assertEquals(Say.Unsure, phone.says(entry().id))
+        at.instead -= "read_job"
         phone.snapshot(2, 41, listOf(saved(entry(), 5)))
         assertEquals("the machine says it again, after the question", Say.Saved, phone.says(entry().id))
         phone.kill()
@@ -432,7 +434,8 @@ class TrustTest : TwoShops() {
     }
 
     @Test fun `a refusal after a lost answer does not say not typed in when only the shop is gone`() = runTest {
-        for (status in listOf(401, 403, 404, 410)) {
+        // A 403 is a no of a shop that is there. Then its null to the number is the truth, and the entry is not in.
+        for (status in listOf(401, 404, 410)) {
             val at = Servers()
             var times = 0
             at.instead["add_job"] = { if (times++ == 0) throw OFFLINE else Reply(status, "{}") }
@@ -453,8 +456,8 @@ class TrustTest : TwoShops() {
         val times = listOf("2027-01-08T20:15Z", "2027-01-08T20:15:00.0000000000Z", "never", "")
         val stored = listOf("shop", "waiting", "mine", "joined", "device", "held").flatMap { name -> broken.map { mapOf("shop" to far, name to it) } } +
             times.map { mapOf("shop" to far.replace(shopA.endsAt, it)) } + listOf(emptyMap(), mapOf("shop" to far))
-        for (all in stored) for (end in listOf(Reply(200, "null"), Reply(404, "{}"), Reply(410, "{}"), Reply(401, "{}"))) {
-            val phone = Phone(this, Servers().apply { instead["end_guest_shop"] = { end } }, Stop(all, emptyMap(), emptyList(), true))
+        for (all in stored) for (end in listOf(Reply(200, "null"), Reply(410, "{}"), Reply(401, "{}"))) {
+            val phone = Phone(this, Servers().apply { instead["end_guest_shop"] = { end } }, Stop(all, emptyMap(), emptyList()))
             var gone = false
             phone.line.deleteAccount { gone = true }
             assertTrue("$all", gone && phone.keep.all.isEmpty())
@@ -465,7 +468,7 @@ class TrustTest : TwoShops() {
     @Test fun `with a stored time that nobody can read the shop is over, and Save still keeps the entry`() = runTest {
         for (time in listOf("2027-01-08T20:15Z", "2027-01-08T20:15:00.0000000000Z", "never")) {
             val stored = Contract.json.encodeToString(GuestShop.serializer(), shopA.copy(guestCredential = checkNotNull(safe.seal(shopA.guestCredential)), endsAt = time))
-            val phone = Phone(this, Servers(), Stop(mapOf("shop" to stored), emptyMap(), emptyList(), true))
+            val phone = Phone(this, Servers(), Stop(mapOf("shop" to stored), emptyMap(), emptyList()))
             assertNull(phone.session.shop())
             assertTrue(phone.line.post(entry()))
             assertEquals(1, phone.session.waiting().size)
@@ -484,7 +487,7 @@ class TrustTest : TwoShops() {
         val before = phone.now.page
         phone.wires.last().ears.message(" ".repeat(2_000_000) + Contract.EVENT.write(Recorded.snapshot.copy(shopId = shopA.shopId, seq = 2, headRev = 41)).toString())
         assertFalse(before!!.needSnapshot)
-        assertEquals("nothing of it is believed, and nobody knows what it said, so a new picture is asked for", before.copy(needSnapshot = true, doubt = true), phone.now.page)
+        assertEquals("nothing of it is believed, and nobody knows what it said, so a new picture is asked for", before.copy(needSnapshot = true), phone.now.page)
         phone.kill()
     }
 

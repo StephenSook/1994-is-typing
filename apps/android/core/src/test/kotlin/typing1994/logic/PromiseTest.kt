@@ -42,11 +42,15 @@ class PromiseTest {
     private val answers = mutableMapOf<String, suspend (String) -> Reply>()
     private var skip = 0L
 
+    /** What the shop has. The machine tells the same, so whoever asks hears it again. */
+    private val has = mutableMapOf<String, JobInSnapshot>()
+    private var time: TestScope? = null
+
     private fun TestScope.line() = Line(
         Addresses("https://db.example.org", "k", "https://gate.example.org"), Session(keep, safe, { start + currentTime + skip }, keep::store, { Recorded.add.deviceId }, form), form, SCCV, backgroundScope,
-        { _, url, _, body -> url.substringAfterLast('/').let { asked += it to body.orEmpty(); answers[it]?.invoke(body.orEmpty()) ?: throw OFFLINE } },
+        { _, url, _, body -> url.substringAfterLast('/').let { asked.askedOnceMore(it to body.orEmpty()); answers[it]?.invoke(body.orEmpty()) ?: throw OFFLINE } },
         { url, p, ears -> FakeWire(url, p, ears).also { wires += it } }, { start + currentTime + skip }, { UUID.randomUUID().toString() }, disk = StandardTestDispatcher(testScheduler),
-    )
+    ).also { time = this; it.listOpen(backgroundScope) }
     private fun say(job: JobInSnapshot?) = Reply(200, if (job == null) "null" else answerOf(job, shopAsked()).toString())
     /** The shop that the last call with one named. */
     private fun shopAsked() = asked.map { it.second }.last { "\"shop_id\"" in it }.let { text(it, "shop_id") }
@@ -56,9 +60,9 @@ class PromiseTest {
         answers["join_guest_shop"] = { Reply(200, Contract.GUEST.write(shopB).toString()) }
         answers["door"] = { Reply(200, Contract.DOOR.write(Contract.DOOR.read(Recorded.value("requests/door-answer-aws")).copy(endsAt = shopA.endsAt)).toString()) }
         answers["wake"] = { Reply(200, """{"state":"on"}""") }
-        answers["read_job"] = { say(null) }
+        answers["read_job"] = { say(has[text(it, "job_id")]) }
         for (end in listOf("end_guest_shop", "end_guest_session")) answers[end] = { Reply(200, "null") }
-        answers["add_job"] = { body -> Contract.JOB.read(Contract.json.parseToJsonElement(body).jsonObject.getValue("job")).let { say(JobInSnapshot(it.id, it.kind, JobState.Waiting, 1, queuePosition = 0)) } }
+        answers["add_job"] = { body -> Contract.JOB.read(Contract.json.parseToJsonElement(body).jsonObject.getValue("job")).let { say(has.getOrPut(it.id) { JobInSnapshot(it.id, it.kind, JobState.Waiting, 1, queuePosition = 0) }) } }
     }
     private fun calls(name: String) = asked.filter { it.first == name }.map { it.second }
     private fun entry(name: String = "ANN", id: String = Recorded.add.id) = Mine(id, JobKind.Add, form.id, form.version, mapOf("name" to name), allBoxes("name" to name, "postcode" to "13010000", "state" to "SP"))
@@ -67,7 +71,11 @@ class PromiseTest {
     }
     private fun JobInSnapshot.with(change: ReceiptView.() -> ReceiptView) = copy(receipt = receipt!!.change())
     private fun ReceiptView.box(key: String, change: ReceiptField.() -> ReceiptField) = copy(fields = fields.map { if (it.key == key) it.change() else it })
-    private fun snapshot(seq: Long, vararg jobs: JobInSnapshot) = wires.last().say(Recorded.snapshot.copy(shopId = shopA.shopId, seq = seq, headRev = 41 + seq, eventNo = 100 + seq, jobs = jobs.toList()))
+    private fun snapshot(seq: Long, vararg jobs: JobInSnapshot) {
+        for (job in jobs) if ((has[job.id]?.stateVersion ?: 0) <= job.stateVersion) has[job.id] = job
+        wires.last().say(Recorded.snapshot.copy(shopId = shopA.shopId, seq = seq, headRev = 41 + seq, eventNo = 100 + seq, jobs = jobs.toList()))
+        time?.runCurrent()
+    }
     private fun Line.says(id: String = entry().id) = news.value.said(id).status.say
     private fun TestScope.settle(ms: Long = 1) { advanceTimeBy(ms); runCurrent() }
 
@@ -75,7 +83,7 @@ class PromiseTest {
 
     @Test fun `a receipt is held against the words of this entry`() {
         val good = saved()
-        assertEquals("the control", JobState.Saved, good.believed(entry()).state)
+        assertTrue("the control", good.proves(entry()))
         val wrong = mapOf(
             "another person" to good.with { box("name") { ReceiptField("name", "BOB", "ANN", "BOB") } },
             "another person on the screen" to good.with { box("name") { copy(shown = "BOB") } },
@@ -86,19 +94,19 @@ class PromiseTest {
             "a contradiction in a box that nobody sent" to good.with { box("code") { copy(found = "8") } },
             "no receipt" to good.copy(receipt = null),
         )
-        for ((why, job) in wrong) assertEquals(why, JobState.Unsure, job.believed(entry()).state)
+        for ((why, job) in wrong) assertFalse(why, job.proves(entry()))
     }
 
     @Test fun `signs count in a box of words, and a pattern only where the form has one`() {
-        fun state(key: String, shown: String, found: String) = saved(entry("A-B")).with { box(key) { copy(shown = shown, found = found) } }.believed(entry("A-B")).state
-        assertEquals(JobState.Unsure, state("name", "AB", "A-B"))
-        assertEquals(JobState.Unsure, state("name", "A-B", "AB"))
-        assertEquals("spaces at the end are what trimmed means", JobState.Saved, state("name", "A-B  ", "A-B"))
-        assertEquals("the pattern of the box", JobState.Saved, state("postcode", "13010-000", "13010000"))
-        assertEquals(JobState.Unsure, state("postcode", "13010-001", "13010000"))
-        assertEquals("another sign than the pattern has", JobState.Unsure, state("postcode", "13010.000", "13010000"))
-        assertEquals("the key of the record is a plain number", JobState.Unsure, state("code", "00007", "7"))
-        assertEquals(JobState.Unsure, state("name", "A-B", "0A-B"))
+        fun state(key: String, shown: String, found: String) = saved(entry("A-B")).with { box(key) { copy(shown = shown, found = found) } }.proves(entry("A-B"))
+        assertEquals(false, state("name", "AB", "A-B"))
+        assertEquals(false, state("name", "A-B", "AB"))
+        assertEquals("spaces at the end are what trimmed means", true, state("name", "A-B  ", "A-B"))
+        assertEquals("the pattern of the box", true, state("postcode", "13010-000", "13010000"))
+        assertEquals(false, state("postcode", "13010-001", "13010000"))
+        assertEquals("another sign than the pattern has", false, state("postcode", "13010.000", "13010000"))
+        assertEquals("the key of the record is a plain number", false, state("code", "00007", "7"))
+        assertEquals(false, state("name", "A-B", "0A-B"))
     }
 
     @Test fun `a box that was emptied has to be empty in the file`() {
@@ -160,9 +168,9 @@ class PromiseTest {
             var line = line()
             line.post(entry()); settle()
             if (why == "the clock") { line.close(); skip = 7_200_000; line = line(); line.look(); settle() }
-            else { answers["door"] = { Reply(404, "") }; line.again(); settle() }
+            else { answers["door"] = { Reply(410, "") }; line.again(); settle() }
             assertEquals(why, Link.Ended, line.news.value.link)
-            if (why == "the server says so too") answers["end_guest_shop"] = { Reply(404, "") }
+            if (why == "the server says so too") answers["end_guest_shop"] = { Reply(410, "") }
             if (!reached) answers["end_guest_shop"] = { throw OFFLINE }
             val done = runCatching { line.deleteAccount { } }
             settle()
@@ -228,7 +236,7 @@ class PromiseTest {
         val line = line()
         line.join(token, false); settle()
         val door = answers.getValue("door")
-        answers["door"] = { Reply(404, "") }
+        answers["door"] = { Reply(410, "") }
         line.again(); settle()
         assertEquals(Link.Ended, line.news.value.link)
         assertTrue(line.post(entry())); settle()
@@ -254,7 +262,7 @@ class PromiseTest {
         // The rights of this person go up. What was found before can hold what they may no longer see.
         fun picture(seq: Long, rights: Long) = wires.last().say(Recorded.snapshot.copy(shopId = shopA.shopId, seq = seq, rightsVersion = rights, jobs = emptyList()))
         val early = line.find("x").single()
-        assertTrue("the control", line.news.value.shows(early))
+        assertFalse("nobody has said yet that this person may see it", line.news.value.shows(early))
         picture(1, 1)
         assertFalse("nobody knew the rights when it was asked for", line.news.value.shows(early))
         val found = line.find("x").single()
@@ -270,7 +278,7 @@ class PromiseTest {
 
     // ---------- A: the highest version that is known ----------
 
-    @Test fun `while a new snapshot is needed Saved stands only with its time, and the lock screen does not say it anew`() = runTest {
+    @Test fun `while a new snapshot is needed Saved stands only with its time, also on the lock screen`() = runTest {
         server()
         val line = line()
         line.post(entry()); settle()
@@ -283,8 +291,7 @@ class PromiseTest {
         val said = line.news.value.said(entry().id)
         assertEquals(Say.Saved to JobState.Saved, said.status.say to said.before)
         assertNotNull("Saved from before always has its time", said.at)
-        assertNotEquals(JobState.Saved, next(card, line.news.value)?.state)
-        assertNull(line.news.value.job(entry().id))
+        assertEquals("the lock screen reads the same words", JobState.Saved, next(card, line.news.value)?.state)
     }
 
     @Test fun `an entry that was undone does not come back as Saved, over a new connection and over a restart`() = runTest {
@@ -303,8 +310,9 @@ class PromiseTest {
         snapshot(1, saved())
         assertNotEquals(Say.Saved, next.says())
         assertNotEquals(JobState.Saved, next(LockCard(entry().id, JobState.Typing, 3), next.news.value)?.state)
-        answers["read_job"] = { say(saved()) }
-        next.read(entry().id); settle()
+        var old = 0
+        answers["read_job"] = { if (++old % 2 == 0) throw OFFLINE else say(saved()) }
+        assertTrue("an older answer is no answer", runCatching { next.read(entry().id) }.isFailure); settle()
         assertNotEquals("also not by an old answer of the database", Say.Saved, next.says())
     }
 
@@ -337,7 +345,7 @@ class PromiseTest {
             keep.full = false
             if (less) snapshot(3, JobInSnapshot(one.id, JobKind.Add, JobState.Waiting, 1, queuePosition = 0)) else snapshot(3)
             line.close()
-            assertEquals("knows less: $less", 2L, line().news.value.mine.first { it.id == one.id }.last?.stateVersion)
+            assertEquals("knows less: $less", 2L, line().news.value.mine.first { it.id == one.id }.last?.version)
         }
     }
 
@@ -421,7 +429,7 @@ class PromiseTest {
         fun wish(id: String) = entry(id = id).copy(kind = JobKind.Undo, over = "o")
         session.remember(wish("1")); session.remember(wish("2"))
         assertEquals(listOf("2"), session.mine().map { it.id })
-        session.hear(JobInSnapshot("2", JobKind.Undo, JobState.Waiting, 1), 1)
+        session.keep("2", Facts(1, JobState.Waiting, 1))
         session.remember(wish("3"))
         assertEquals("one that the shop has stays", listOf("3", "2"), session.mine().map { it.id })
     }
@@ -471,7 +479,7 @@ class PromiseTest {
         val line = line()
         line.post(entry()); settle()
         var asks = 0
-        answers["door"] = { if (++asks == 1) { delay(5000); throw OFFLINE } else Reply(404, "") }
+        answers["door"] = { if (++asks == 1) { delay(5000); throw OFFLINE } else Reply(410, "") }
         line.again(); settle()
         line.again(); settle()
         assertEquals("the control", Link.Ended, line.news.value.link)
@@ -511,7 +519,7 @@ class PromiseTest {
         answers["find_records"] = { Reply(200, "[${Recorded.value("shapes/record-row")}]") }
         answers["keep_mine"] = { throw OFFLINE }
         val line = line()
-        line.post(entry()); settle()
+        line.post(entry()); settle(); snapshot(1)
         assertTrue(runCatching { line.keep(entry().copy(kind = JobKind.Edit, row = THERE.let { EditsRow(it.key, it.rowVersion, it.hash) }, record = THERE, shopId = shopA.shopId)) }.isFailure)
         val kept = line.news.value.mine.first { it.kind == JobKind.Edit }
         assertEquals(Say.Unsure to entry().send, line.says(kept.id) to kept.send)
@@ -532,7 +540,7 @@ class PromiseTest {
         book(1, 0)
         answers["read_job"] = { say(saved().with { copy(rev = 1) }) }
         line.read(entry().id)
-        assertEquals("the control: the answer is known", JobState.Saved, line.news.value.answers[entry().id]?.state)
+        assertEquals("the control: the answer is known", JobState.Saved, line.news.value.job(entry().id)?.state)
         assertEquals("its receipt is from after the book that this phone knows, and that says nothing about it", Say.Saved, line.says())
         answers["read_job"] = { throw OFFLINE }
         book(2, 2); settle()

@@ -28,12 +28,8 @@ fun JobInSnapshot.proof(entry: Mine?, at: Place = Place.Cloud, form: Form = CUST
     }
 }
 
-/** What may be believed and kept of a job. Saved without evidence that is good is an open question, and never a success. */
-fun JobInSnapshot.believed(entry: Mine?, form: Form = CUSTOMER): JobInSnapshot {
-    // "Undone" under the number of this entry, but about another kind of job, is no word about it.
-    val wrong = state == JobState.Undone && entry != null && entry.kind != kind
-    return if (wrong || state == JobState.Saved && proof(entry, form = form) != Proof.Good) copy(state = JobState.Unsure) else this
-}
+/** Does this answer prove what it says? Undone needs no receipt, and one that is there has to fit all the same. entry as above. */
+fun JobInSnapshot.proves(entry: Mine?): Boolean = receiptTooLarge != true && named == null && !unread && (state == JobState.Undone && receipt == null || proof(entry) == Proof.Good)
 
 /** Nobody signs in on this phone yet: everybody has the credential of a guest. Whoever brings a sign-in brings the role with the form. */
 private val ROLE = Role.Guest

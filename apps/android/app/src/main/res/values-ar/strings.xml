@@ -109,6 +109,7 @@
     <string name="moment">يستغرق هذا لحظة.</string>
     <string name="next">أنت التالي.</string>
     <string name="no">لا</string>
+    <string name="noAnswer">الحاسوب القديم لا يجيب.</string>
     <string name="noChange">لم يتغير شيء بعد.</string>
     <string name="notConnected">الحاسوب القديم غير متصل بعد.</string>
     <string name="noted">تم التدوين.</string>

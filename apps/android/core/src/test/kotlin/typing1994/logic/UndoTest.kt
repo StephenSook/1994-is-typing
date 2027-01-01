@@ -63,6 +63,8 @@ class UndoTest {
             "open_guest_shop" -> Reply(200, Contract.GUEST.write(guest).toString())
             "door" -> door()
             "end_guest_shop" -> none
+            // What the machine told of it.
+            "read_job" -> saved.find { it.id == said.jsonObject.getValue("job_id").jsonPrimitive.content }?.let { Reply(200, answerOf(it, guest.shopId).toString()) } ?: throw OFFLINE
             "wake" -> if (!counts) Reply(200, """{"state":"on"}""") else {
                 assertFalse("the bell is rung for no job", "jobId" in said.jsonObject && said.jsonObject.getValue("jobId").toString() != "null")
                 rings += (currentTime - tapped) / 1000
@@ -86,6 +88,7 @@ class UndoTest {
         hands = CoroutineScope(backgroundScope.coroutineContext + SupervisorJob())
         line = Line(Addresses("https://db.example.org", "k", "https://gate.example.org"), Session(keep, safe, { start + currentTime + slept }, keep::store, { Recorded.add.deviceId }, Recorded.form), Recorded.form, SCCV, backgroundScope,
             { _, url, _, body -> called(url, body) }, { url, p, ears -> FakeWire(url, p, ears).also { wires += it } }, { start + currentTime + slept }, { UUID.randomUUID().toString() }, seen = { inSight }, disk = StandardTestDispatcher(testScheduler))
+        line.listOpen(backgroundScope)
         line.look()
         runCurrent()
         wires.last().say(Recorded.snapshot)
@@ -97,7 +100,14 @@ class UndoTest {
         if (questions.isEmpty()) tapped = currentTime
         return hands.async { line.previewUndo(id) }.also { runCurrent() }
     }
-    private fun TestScope.pass(seconds: Long) { advanceTimeBy(seconds * 1000); runCurrent() }
+    /** The machine says now and then that it is there, as the real one does. */
+    private fun TestScope.pass(seconds: Long) {
+        for (i in 1..seconds) {
+            advanceTimeBy(1000); runCurrent()
+            val page = line.news.value.page
+            if (i % 10 == 0L && inSight && line.news.value.link == Link.Open && page?.needSnapshot == false) { wires.last().say(HereSaid(guest.shopId, page.fence, page.seq + 1, "here")); runCurrent() }
+        }
+    }
     private suspend fun Deferred<UndoPreview?>.why() = try { await(); null } catch (e: Exception) { e }
 
     @Test fun `not ready and then there`() = runTest {
@@ -256,7 +266,7 @@ class UndoTest {
     @Test fun `the end of the shop stops it, and so does another shop`() = runTest {
         phone()
         val going = tap()
-        door = { Reply(404, "") }
+        door = { Reply(410, "") }
         line.again()
         runCurrent()
         assertEquals(Link.Ended, line.news.value.link)
@@ -428,7 +438,7 @@ class UndoTest {
         // A new picture is on its way.
         inSight = false; line.look(); slept += 10_000; inSight = true; line.look()
         no(good)
-        wires.last().say(Recorded.snapshot.copy(seq = 3, eventNo = Recorded.snapshot.eventNo + 2, jobs = saved))
+        wires.last().say(Recorded.snapshot.copy(seq = 3, eventNo = Recorded.snapshot.eventNo + 2, jobs = saved)); runCurrent()
         assertEquals(emptyList<String>(), wishes)
         val wish = line.undo(good)
         assertEquals(listOf(wish), wishes)

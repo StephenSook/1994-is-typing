@@ -106,6 +106,7 @@
     <string name="moment">Cela prend un instant.</string>
     <string name="next">Vous êtes la prochaine personne à passer.</string>
     <string name="no">Non</string>
+    <string name="noAnswer">L\'ancien ordinateur ne répond pas.</string>
     <string name="noChange">Rien n\'a encore changé.</string>
     <string name="notConnected">L\'ancien ordinateur n\'est pas encore connecté.</string>
     <string name="noted">Noté.</string>

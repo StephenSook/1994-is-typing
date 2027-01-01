@@ -98,7 +98,7 @@ fun Pages() {
         }
     }
 
-    val glass = page == Page.Form && parts.phone.shown?.let { id -> now.page?.screen != null && now.sees && now.job(id)?.state == typing1994.contract.JobState.Typing } == true
+    val glass = page == Page.Form && parts.phone.shown?.let { id -> now.screen != null && now.state(id) == typing1994.contract.JobState.Typing } == true
     val dark = isSystemInDarkTheme()
     val view = LocalView.current
     if (!view.isInEditMode) SideEffect {
@@ -137,7 +137,7 @@ fun Pages() {
                     Page.History -> HistoryScreen(now, back)
                     Page.Settings -> SettingsScreen(now, go, back)
                     Page.Language -> LanguageScreen(back)
-                    Page.Glass -> GlassPage(now.page?.screen?.takeIf { now.sees }, back)
+                    Page.Glass -> GlassPage(now.screen, back)
                 }
             }
         }

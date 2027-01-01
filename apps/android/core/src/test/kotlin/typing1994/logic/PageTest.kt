@@ -21,13 +21,15 @@ class PageTest {
     private val undone = job("undone")
     private val full = Recorded.event("screen-full") as ScreenSaid
     private val part = Recorded.event("screen-part") as ScreenSaid
-    private fun Page.state() = jobs[add.id]?.state
+    private val begun get() = Both().receive(snapshot)
 
     @Test fun seq_gap_asks_for_snapshot() {
-        val gap = receive(fresh, saved)
-        assertTrue(gap.needSnapshot)
-        assertEquals(JobState.Waiting, gap.state())
-        assertFalse(receive(gap, snapshot.copy(seq = saved.seq + 1)).needSnapshot)
+        val first = begun
+        assertEquals(Word.Of(JobState.Waiting), first.word)
+        val gap = first.receive(saved)
+        assertTrue(gap.page.needSnapshot)
+        assertEquals("its version and its state count all the same, and nothing is proven by it", Word.Checking(again = false), gap.word)
+        assertFalse(gap.receive(snapshot.copy(seq = saved.seq + 1)).page.needSnapshot)
     }
 
     @Test fun old_fence_is_ignored() {
@@ -37,13 +39,26 @@ class PageTest {
     }
 
     @Test fun late_success_after_restore_is_not_shown_as_saved() {
-        val one = receive(fresh, saved.copy(seq = 2))
-        assertEquals(JobState.Saved, one.state())
-        val two = receive(one, undone.copy(seq = 3, headRev = 9))
-        assertEquals(JobState.Undone, receive(two, saved.copy(seq = 4, headRev = 9)).state())
-        val late = receive(reconnect(two), snapshot.copy(headRev = 9, jobs = listOf(saved.job)))
-        assertEquals(JobState.Undone, late.state())
-        assertEquals(9, late.headRev)
+        val one = begun.receive(saved.copy(seq = 2)).answer(saved.job)
+        assertEquals(Word.Plain(JobState.Saved), one.word)
+        val two = one.receive(undone.copy(seq = 3, headRev = 9))
+        assertEquals(Word.Checking(again = true), two.receive(saved.copy(seq = 4, headRev = 9)).word)
+        val late = two.reconnected().receive(snapshot.copy(headRev = 9, jobs = listOf(saved.job)))
+        assertEquals(Word.Checking(again = true) to 9L, late.word to late.page.headRev)
+        assertEquals(Word.Checking(again = true), late.answer(saved.job).word)
+        assertEquals(Word.Plain(JobState.Undone), late.answer(undone.job).word)
+    }
+
+    /** Every pair of states, in both orders: the higher version always stays. */
+    @Test fun `an older version never wins`() {
+        for (a in JobState.entries) for (b in JobState.entries) {
+            val (low, high) = Hint(add.id, JobKind.Add, a, 4) to Hint(add.id, JobKind.Add, b, 5)
+            for (order in listOf(listOf(low, high), listOf(high, low))) {
+                val book = Book(add.shopId)
+                for (hint in order) book.hint(hint, 1, 1)
+                assertEquals(5L to b, book.facts(add.id).let { it?.version to it?.state })
+            }
+        }
     }
 
     @Test fun `repeated seq cannot update the job or the clock`() {
@@ -52,15 +67,15 @@ class PageTest {
     }
 
     @Test fun `asks for a snapshot when a record arrives ahead of a saved job`() {
-        val checking = receive(fresh, job("checking").copy(seq = 2))
-        val ahead = receive(checking, (Recorded.event("record-upsert") as RecordSaid).copy(seq = 3, rev = saved.headRev + 1))
-        val late = receive(ahead, saved.copy(seq = 4))
-        assertTrue(late.needSnapshot)
-        assertEquals(ahead.headRev, late.headRev)
-        assertEquals(JobState.Checking, late.state())
-        val current = receive(late, snapshot.copy(seq = 5, headRev = ahead.headRev, jobs = listOf(saved.job)))
-        assertFalse(current.needSnapshot)
-        assertEquals(JobState.Saved, current.state())
+        val checking = begun.receive(job("checking").copy(seq = 2))
+        val ahead = checking.receive((Recorded.event("record-upsert") as RecordSaid).copy(seq = 3, rev = saved.headRev + 1))
+        val head = ahead.page.headRev
+        val late = ahead.receive(saved.copy(seq = 4))
+        assertEquals("the book of now is the later one, and nobody believes the word alone", head to Word.Checking(again = false), late.page.headRev to late.word)
+        val current = late.receive(snapshot.copy(seq = 5, headRev = head, jobs = listOf(saved.job)))
+        assertFalse(current.page.needSnapshot)
+        assertEquals(Word.Checking(again = false), current.word)
+        assertEquals(Word.Plain(JobState.Saved), current.answer(saved.job).word)
     }
 
     @Test fun `merges text and colour rows at every size`() {

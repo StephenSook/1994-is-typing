@@ -22,17 +22,12 @@ import typing1994.contract.*
     /** The person said No to sending it to the shop of somebody else. It stays here until they send it or throw it away. */
     val held: Boolean = false,
     /**
-     * The whole record as it stood when the person opened it. So "Change it" stays a change of that record. It goes when the rights of this
-     * person go up, and then "Change it" reads the record again.
+     * The record as it stood when the person opened it. So "Change it" stays a change of that record. Its boxes are only in memory, as long as
+     * they may be shown. Without them "Change it" reads the record again.
      */
     val record: RecordRow? = null,
-    /** The last thing the shop said about it, and when. It is never shown as the present state. */
-    val last: JobInSnapshot? = null,
-    val lastAt: Long? = null,
-    /** Its version, its rights, and whether two different things were said. So the next start goes on from there. */
-    val mark: Proofs.Mark? = null,
-    /** Since when the form could say Saved, with a good receipt beside a picture of the book. Any newer word takes it away. */
-    val proven: Long? = null,
+    /** What is known of it: see Book, which is the only one that changes it. Null = the shop never said a word about it. */
+    val facts: Facts? = null,
     /** The refused entry whose words the person took up again in this one. It makes room for this one in the same step. */
     val replaces: String? = null,
     /** The entry that this one takes back or insists on. So a second tap finds the first try, also under another number. */
@@ -47,37 +42,15 @@ import typing1994.contract.*
     /** Nobody can read what this phone kept of it. That it is there still counts, and it goes nowhere by itself. */
     val unread: Boolean = false,
 ) {
-    /** The machine had it in its hands, by the last word of the shop. So it can stand in the book, whatever the shop says about its number now. */
-    val mayBeTyped get() = last?.state in setOf(JobState.Typing, JobState.Checking, JobState.Saved, JobState.Unsure)
+    val mayBeTyped get() = facts?.mayBeTyped ?: false
+    /** The last state that the shop named. */
+    val state get() = facts?.state
     /** Some shop spoke about it. */
-    val known get() = last != null
-    /** With the newest thing the shop said, as far as its own evidence agrees with these words. The highest version stays, whatever comes late. */
-    fun heard(job: JobInSnapshot, at: Long): Mine {
-        var next = Proofs.weigh(mark, job) ?: return this
-        // The receipt holds what stands in the book. What stays on this phone is only the word about the entry, and when it was said.
-        var word = job.believed(this).copy(receipt = null, receiptTooLarge = null)
-        if (mark != null && last != null && mark.version == next.version && last.stateVersion == mark.version && mark.rights == next.rights && !last.unread && last.receiptTooLarge != true && !job.unread && mark.state == job.state) {
-            // The same state once more. Another reason, or a receipt that proves it no more, is a second content of one version.
-            if (last.reason != word.reason || last.state != JobState.Unsure && word.state == JobState.Unsure) next = next.copy(torn = true)
-        }
-        if (next.torn && !word.unread) word = neither(word)
-        word = word.copy(stateVersion = next.version)
-        return if (word == last && next == mark) this else copy(last = word, lastAt = at, mark = next, proven = proven.takeIf { word.state == JobState.Saved })
-    }
-    /** Only the version and the state of an answer whose receipt nobody can read. The last word stays as it is, but Saved is proven no more by an older one, or by one that another speaks against. */
-    fun noted(job: JobInSnapshot) = Proofs.weigh(mark, job)?.let { copy(mark = it, proven = proven.takeIf { _ -> !it.torn && it.version == last?.stateVersion }) } ?: this
-    /** The shop does not know this number any more. Its last word stays as what was known, but nothing that comes now is weighed against it. */
-    fun ended() = copy(mark = null, proven = null)
-    /** What this phone knows already, for a disk that had no room before. */
-    fun take(newer: Mine) = if ((newer.mark?.version ?: 0) < (mark?.version ?: 0)) this else copy(last = newer.last, lastAt = newer.lastAt, mark = newer.mark, proven = newer.proven)
+    val known get() = facts != null
     /** The same words under a new number. Nothing that was heard under the old one is about this one. */
-    fun begin(id: String, kind: JobKind) = copy(id = id, kind = kind, noted = null, last = null, lastAt = null, mark = null, proven = null)
-    /** The right to see the book is gone, and with it what the record held. The person's own words stay. */
-    fun letGo() = copy(record = record?.copy(values = emptyMap())).forget()
-    /** Of the last word of the shop only the state and its time stay. Its reason can be a line of the old screen. */
-    fun forget() = if (last == null || last.receipt == null && last.reason == null) this
-        // So that the next answer of the same version counts, and is not one that speaks against this.
-        else copy(last = last.copy(receipt = null, reason = null, receiptTooLarge = true))
+    fun begin(id: String, kind: JobKind) = copy(id = id, kind = kind, noted = null, facts = null)
+    /** The shop's values go. The person's own words stay. */
+    fun letGo() = if (record == null || record.values.isEmpty()) this else copy(record = record.copy(values = emptyMap()))
     /** Only what the person wrote in the form can go back into it, or go out once more. Taking back an entry is no such thing. */
     val mayChange get() = kind == JobKind.Add || kind == JobKind.Edit && row != null
 }

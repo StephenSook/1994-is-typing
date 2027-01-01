@@ -105,6 +105,7 @@
     <string name="moment">Bu biraz sürer.</string>
     <string name="next">Sırada siz varsınız.</string>
     <string name="no">Hayır</string>
+    <string name="noAnswer">Eski bilgisayar yanıt vermiyor.</string>
     <string name="noChange">Henüz değişiklik yok.</string>
     <string name="notConnected">Eski bilgisayar henüz bağlı değil.</string>
     <string name="noted">Not edildi.</string>

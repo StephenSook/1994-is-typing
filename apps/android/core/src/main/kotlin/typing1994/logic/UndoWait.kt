@@ -78,7 +78,7 @@ internal class UndoWait(val id: String, private val scope: CoroutineScope, /** C
                 preview != null -> return@launch end(preview)
                 why is Refusal && why.word?.isFinal == true -> return@launch fail(UndoCannot())
                 // The book has moved, or the question or its answer got lost. The next one can bring it.
-                why is IOException || why is Refusal && (why.word?.isFinal == false || (why.status ?: 0) >= 500) -> Unit
+                why is IOException || why is Refusal && (why.word?.isFinal == false || isNoAnswer(why.status)) -> Unit
                 why != null -> return@launch fail(why)
                 rung.let { it == null || steady() - it >= RING } -> { rung = steady(); scope.launch { ring() } }
             }

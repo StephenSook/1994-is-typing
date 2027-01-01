@@ -81,7 +81,6 @@ fun Answer(now: Now, entry: Mine, told: Told, fields: List<Field>, scrolls: Bool
     val words = LocalWords.current
     val phone = LocalParts.current.phone
     val say = told.say
-    val job = now.job(entry.id)
     val tone = toneOf(say)
     val (ground, ink) = when (tone) { Tone.Good -> look.okSoft to look.text; Tone.Warn -> look.warnSoft to look.warn; Tone.Stop -> look.stopSoft to look.stop; Tone.Plain -> look.paper to look.text }
     val feel = LocalHapticFeedback.current
@@ -109,10 +108,10 @@ fun Answer(now: Now, entry: Mine, told: Told, fields: List<Field>, scrolls: Bool
             if (say == Say.Typing) told.more?.let { Say(it, Type.label, colour = look.muted) }
             if (say == Say.Checking || say == Say.Refreshing) Reading()
             if (say == Say.WaitingOnPhone) Battery()
-            if (say == Say.Refused) job?.reason?.takeIf { !CODE.matches(it) }?.let { reason ->
+            if (say == Say.Refused) now.reason(entry.id)?.takeIf { !CODE.matches(it) }?.let { reason ->
                 Box(Modifier.background(Color.Black).padding(horizontal = 12.dp, vertical = 9.dp)) { PixelText(reason, Color.White, cell = if (reason.length > 22) 8 else 12) }
             }
-            if (say == Say.Saved) job?.receipt?.let { Proof(it, phone.seen(it), entry) }
+            if (say == Say.Saved) now.receipt(entry.id)?.let { Proof(it, phone.seen(it), entry) }
             if (say == Say.Unsure && entry.noted != null) Say(words.t(R.string.noted), Type.label)
             phone.trouble?.let { Say(words.t(sayOf(it)), Type.label, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, look.stop) }
             Next(now, entry, told, onGo)
@@ -128,6 +127,8 @@ private fun Next(now: Now, entry: Mine, told: Told, onGo: (Page) -> Unit) {
     if (entry.held) return Held(now, entry)
     if (phone.preparing || phone.takingBack || phone.preview != null) return Undo()
     phone.theirs?.let { return Compare(entry, it) }
+    // The shop did not answer three times in a row. The same number asks again.
+    if (told.silent && told.asks && told.say != Say.Unsure) MainButton(words.t(R.string.buttonRetry)) { phone.ask(entry) }
     when (told.say) {
         Say.Saved, Say.Undone, Say.ReadBack -> {
             MainButton(another, onClick = phone::another)
@@ -163,7 +164,7 @@ private fun Next(now: Now, entry: Mine, told: Told, onGo: (Page) -> Unit) {
         // The old screen shows what the person can compare. Everything else only waits.
         else -> SecondButton(another, Modifier.fillMaxWidth(), onClick = phone::another)
     }
-    if (told.say == Say.Unsure && now.page?.screen != null && now.sees) QuietButton(words.t(R.string.windowProgram)) { onGo(Page.Glass) }
+    if (told.say == Say.Unsure && now.screen != null) QuietButton(words.t(R.string.windowProgram)) { onGo(Page.Glass) }
 }
 
 /** What the other person wrote beside what this one wrote. Only then can the person say that theirs counts. */

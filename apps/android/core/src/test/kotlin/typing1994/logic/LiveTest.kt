@@ -33,11 +33,13 @@ class LiveTest {
         var asked = 0
         var shown = true
         var slept = 0L
+        val words = mutableListOf<LineWord>()
         val live = Live(Page(add.shopId), scope.backgroundScope, { asked++; this.answers.removeFirstOrNull() ?: aws }, { url, p, ears -> FakeWire(url, p, ears).also { wires += it } },
-            { end - 90_000 + scope.currentTime + slept }, { shown }, onDoor = { doors += it.source })
+            { end - 90_000 + scope.currentTime + slept }, { shown }, onWord = { words += it }, onDoor = { doors += it.source })
         init { live.open(); scope.runCurrent() }
         fun pass(ms: Long) { scope.advanceTimeBy(ms); scope.runCurrent() }
-        fun state() = live.page.jobs[add.id]?.state
+        /** What the line said last about the entry. The state is null when nobody could read it. */
+        fun last() = words.filterIsInstance<LineWord.Job>().last { it.job.id == add.id }.job
     }
     private fun FakeWire.asks() = sent.map { Contract.MESSAGE.read(Contract.json.parseToJsonElement(it)).t }
 
@@ -50,7 +52,7 @@ class LiveTest {
         wire.say(snapshot)
         // Nobody can read what it says about this entry, so nothing good is said of it any more, and at once.
         wire.ears.message(Contract.json.encodeToString(LiveEvent.serializer(), saved.copy(seq = 2, queuePosition = 3)))
-        assertEquals(JobState.Unsure, s.state())
+        assertEquals("what can be read of it counts, and its receipt never did", JobState.Saved to 4L, s.last().let { it.state to it.version })
         assertTrue(wire.sent.isEmpty())
         wire.ears.message("null")
         wire.ears.message("{")
@@ -58,7 +60,7 @@ class LiveTest {
         assertEquals(3, s.live.badMessages)
         assertEquals(listOf("need_snapshot"), wire.asks())
         wire.say(snapshot.copy(seq = 5, headRev = 8, jobs = snapshot.jobs.map { if (it.id == Recorded.add.id) it.copy(stateVersion = 5) else it }))
-        assertEquals(JobState.Waiting, s.state())
+        assertEquals(JobState.Waiting, s.words.filterIsInstance<LineWord.Picture>().last().jobs.first { it.id == add.id }.state)
         wire.say(part.copy(seq = 6))
         assertEquals(listOf("need_snapshot", "need_full_screen"), wire.asks())
         wire.say((Recorded.event("box-started") as BoxSaid).copy(seq = 7))
@@ -71,7 +73,7 @@ class LiveTest {
         s.slept = 90_001
         s.wires[0].say(saved.copy(seq = 2))
         assertTrue(s.live.page.needSnapshot)
-        assertEquals(JobState.Waiting, s.state())
+        assertTrue("nobody heard the word", s.words.none { it is LineWord.Job })
         assertEquals(1, s.wires[0].closed)
     }
 
@@ -97,7 +99,7 @@ class LiveTest {
         assertTrue(s.live.page.needSnapshot)
         s.wires[1].say(snapshot)
         assertFalse(s.live.page.needSnapshot)
-        assertEquals(JobState.Waiting, s.state())
+        assertTrue("nobody heard the word", s.words.none { it is LineWord.Job })
         s.live.close()
         s.pass(600_000)
         assertEquals(2, s.asked)
@@ -193,7 +195,7 @@ class LiveTest {
         s.wires[0].ears.gone()
         s.pass(60_000)
         assertEquals(1, s.asked)
-        assertTrue(s.live.page.jobs.isNotEmpty())
+        assertTrue(s.words.any { it is LineWord.Picture })
         s.shown = true
         s.live.looked()
         s.pass(0)

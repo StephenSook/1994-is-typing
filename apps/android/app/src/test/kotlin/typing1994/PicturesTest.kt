@@ -50,7 +50,7 @@ class PicturesTest(private val name: String, private val phone: String, private 
     private fun again() { rule.runOnUiThread { parts.phone.another() }; rule.waitForIdle() }
 
     @Test fun everyState() {
-        rule.until("open") { now.link == Link.Open && now.page?.screen != null }
+        rule.until("open") { now.link == Link.Open && now.screen != null }
         keep("01-empty")
         tap(R.string.buttonSave); keep("02-needed")
         needed()

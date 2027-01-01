@@ -53,7 +53,7 @@ class Net(private val scope: CoroutineScope) : Http, Wires {
                 val reply = try { response.use { r ->
                     // Only what a true answer can hold is read, so a wrong one cannot fill the memory. One letter more tells the line that it is too long.
                     val source = r.body.source()
-                    if (source.request(LONGEST_ANSWER + 1L)) Reply(r.code, " ".repeat(LONGEST_ANSWER + 1)) else Reply(r.code, r.body.string())
+                    if (source.request(LONGEST_ANSWER + 1L)) Reply(r.code, " ".repeat(LONGEST_ANSWER + 1)) else Reply(r.code, r.body.string(), r.header("Retry-After")?.trim()?.toLongOrNull()?.takeIf { it > 0 })
                 } } catch (e: IOException) { return onFailure(call, e) }
                 if (waiting.isActive) waiting.resume(reply)
             }

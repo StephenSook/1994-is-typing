@@ -10,6 +10,8 @@ import androidx.annotation.StringRes
 import java.text.DateFormatSymbols
 import java.text.NumberFormat
 import java.text.DateFormat
+import java.time.Instant
+import java.time.ZoneId
 import java.util.Date
 import java.util.Locale
 import typing1994.contract.Calendar
@@ -32,7 +34,7 @@ val LANGUAGES = listOf("en", "pt-BR", "es", "fr", "de", "it", "nl", "pl", "cs", 
 
 /** title and more are what a person reads. say is what the app decides with. */
 data class Told(val say: Say, val title: String, val more: String? = null, val status: Status, val ended: Boolean, val asks: Boolean = false, /** The last thing a shop that is over said, with its time. */ val was: String? = null,
-    /** That the phone has no line now, when the word above it was proven before. */ val line: String? = null)
+    /** That the phone has no line now, when the word above it was proven before. */ val line: String? = null, /** The shop did not answer three times in a row. */ val silent: Boolean = false)
 
 class Words(private val context: Context) {
     val locale: Locale = context.resources.configuration.locales[0]
@@ -112,7 +114,12 @@ class Words(private val context: Context) {
         if (draft && all.writing != Writing.Nothing) add(t(R.string.goesDraft))
     }
 
-    private fun clock(at: Long) = DateFormat.getTimeInstance(DateFormat.SHORT, regional()).format(Date(at))
+    /** Of another day with its date, because the time alone would be read as the one of today. */
+    private fun clock(at: Long): String {
+        fun day(at: Long) = Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()).toLocalDate()
+        val format = if (day(at) == day(System.currentTimeMillis())) DateFormat.getTimeInstance(DateFormat.SHORT, regional()) else DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, regional())
+        return format.format(Date(at))
+    }
     /** Why there is no line to the old computer now. */
     private fun why(link: Link): String? = when (link) {
         Link.Off -> t(R.string.notConnected); Link.Busy -> t(R.string.full); Link.Closed -> t(R.string.off); Link.Lost -> t(R.string.lostLine)
@@ -163,7 +170,7 @@ class Words(private val context: Context) {
         val proven = s.say == Say.Saved || s.say == Say.Undone
         val line = if (!proven || said.before == null && !s.offline) null else if (s.offline) t(R.string.offline) else if (said.ended) t(R.string.droppedHint) else why(said.link) ?: t(R.string.refreshing)
         val time = if (proven) said.before?.let { said.at }?.let(::clock) else null
-        return Told(s.say, title, time ?: more ?: was, s, said.ended, said.asks, was, line)
+        return Told(s.say, title, if (said.silent) t(R.string.noAnswer) else time ?: more ?: was, s, said.ended, said.asks, was, line, said.silent)
     }
 
     private companion object {

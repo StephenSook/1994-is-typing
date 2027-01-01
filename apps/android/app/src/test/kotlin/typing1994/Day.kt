@@ -159,6 +159,8 @@ class Day(private val context: Context, val seed: Long, private val talk: Boolea
     fun stop() { fuse.blow(); scope.cancel(); clock.runCurrent(); db.close() }
     fun clear() { stop(); context.deleteDatabase(file) }
 
+    /** Somebody has the list open, so the phone asks about its rows. */
+    fun lists() { for (entry in news.mine) line.shows(entry.id, true); rest() }
     /** Until nothing moves any more at this moment. */
     fun rest() = clock.runCurrent()
     /** Something that a screen does, until it is done. A phone that dies in the middle of it says nothing about it. */
@@ -214,8 +216,8 @@ class Day(private val context: Context, val seed: Long, private val talk: Boolea
 
     /** The shop said no to these or took them back, and the phone heard it, also when it could not write that down before it died. */
     private val heardNo = mutableSetOf<String>()
-    /** The contract knows no saved without a receipt. The phone cannot read a message with one, so it has heard nothing of it. */
-    private fun unreadable(job: JobInSnapshot) = job.state == JobState.Saved && job.receipt == null
+    /** The line may say saved without a receipt. Nothing is proven by it. */
+    private fun isBare(job: JobInSnapshot) = job.state == JobState.Saved && job.receipt == null
     private fun hear(job: JobInSnapshot) {
         val newest = job.stateVersion >= (told[job.id] ?: 0)
         if (job.stateVersion == here?.work?.get(job.id)?.job?.stateVersion) stale -= job.id
@@ -231,24 +233,21 @@ class Day(private val context: Context, val seed: Long, private val talk: Boolea
         // The machine says nothing on a new connection before its picture.
         val early = type != Snapshot.serializer() && to?.pictured != true
         if (to == null || shop == null || early || to.closed || shop.over || offline || fuse.dead) { missed = true; return }
-        if (jobs.any(::unreadable)) { missed = true; saw("saved without a receipt") } else for (job in jobs) { hear(job); out[job.id] = true }
+        if (jobs.any(::isBare)) saw("saved without a receipt")
+        for (job in jobs) { hear(job); out[job.id] = true }
         to.ears.message(Contract.json.encodeToString(type, event(shop.shop.shopId, ++to.seq)))
         rest()
-        // The receipt of another job is refused by the contract. What was said of this one before is over at once, also before the next message.
-        if (!fuse.dead) for (job in jobs) if (job.receipt != null && job.receipt?.jobId != job.id) {
-            saw("receipt of another job")
-            if (news.mine.any { it.id == job.id } && news.said(job.id).status.say == Say.Saved) fail("A saved, and the last word about it could not be read")
-        }
+        // The contract refuses a message with the receipt of another job, and its version and its state count all the same.
+        if (!fuse.dead && jobs.any { job -> job.receipt != null && job.receipt?.jobId != job.id }) saw("receipt of another job")
     }
     fun snapshot(shot: ModelShop.Shot) {
         val to = socket?.takeIf { !it.closed && here?.over == false && !offline && !fuse.dead } ?: return
         if (news.mine.any { entry -> told[entry.id] != null && shot.jobs.none { it.id == entry.id } }) saw("picture without a known job")
-        val clear = shot.jobs.none(::unreadable)
-        if (clear) to.pictured = true
+        to.pictured = true
         missed = shot.eventNo != here!!.shot.eventNo
         picture(shot)
         // With a picture everything that was heard is written down, when there is room.
-        if (clear && !full && !fuse.dead) soft.clear()
+        if (!full && !fuse.dead) soft.clear()
     }
     private fun picture(shot: ModelShop.Shot) = tell(Snapshot.serializer(), shot.jobs) { shop, seq -> Snapshot(shop, fence, seq, "snapshot", shot.headRev, shot.eventNo, 1, Power.On, false, shot.jobs) }
     fun news(job: JobInSnapshot) = tell(JobSaid.serializer(), listOf(job)) { shop, seq ->
@@ -291,8 +290,8 @@ class Day(private val context: Context, val seed: Long, private val talk: Boolea
         if (how == Bad.AnswerLost) { saw("lost answer"); throw IOException("lost") }
         // From here on the phone knows it.
         if (!fuse.dead) answer.about?.let { (id, job) -> if (job == null) out[id] = false else {
-            // The receipt of another job, one with a box twice, or a saved without one is no answer to this question, and the phone says so.
-            if (!unreadable(job) && job.receipt.let { r -> r == null || r.jobId == id && r.fields.distinctBy { it.key }.size == r.fields.size }) hear(job)
+            // Its version and its state count, also when its receipt is the one of another job, or has a box twice, or is missing.
+            hear(job)
             out[id] = true
             if (name == "read_job" && socket?.pictured != true) saw("answer before the first picture")
         } }
@@ -324,7 +323,7 @@ class Day(private val context: Context, val seed: Long, private val talk: Boolea
                 if (lives < 10_800) shops.getValue(guest.shopId).endsAt += 10_740_000
                 return Answer(200, Contract.json.encodeToString(GuestShop.serializer(), guest))
             }
-            "door" -> { rung++; return if (shops[text("shopId")]?.over != false) Answer(404, "") else Answer(200, """{"source":"aws","url":"wss://machine.example.com/live","token":"t","port":8080,"endsAt":"${Instant.ofEpochMilli(now).plusSeconds(100_000)}","sees":"everything"}""") }
+            "door" -> { rung++; return if (shops[text("shopId")]?.over != false) Answer(410, "") else Answer(200, """{"source":"aws","url":"wss://machine.example.com/live","token":"t","port":8080,"endsAt":"${Instant.ofEpochMilli(now).plusSeconds(100_000)}","sees":"everything"}""") }
             // One for an entry that just arrived belongs to sending it, and that goes on out of sight.
             "wake" -> { if (text("jobId").isEmpty()) rung++; return Answer(200, """{"state":"starting"}""") }
         }
@@ -337,7 +336,7 @@ class Day(private val context: Context, val seed: Long, private val talk: Boolea
         if (shop.over) {
             // To a first try this is a clear no.
             job?.getValue("id")?.jsonPrimitive?.content?.let { if (it !in shop.work) refused += it }
-            return Answer(404, "")
+            return Answer(410, "")
         }
         return when (name) {
             "add_job" -> job!!.getValue("id").jsonPrimitive.content.let { id -> if (how == Bad.Refused && id !in shop.work) saidNo(id) else saidOf(shop.take(job)) }
@@ -394,19 +393,14 @@ class Day(private val context: Context, val seed: Long, private val talk: Boolea
     }
     /** What any surface could say of this state: they all read said(). */
     private fun glance(now: Now) {
-        // No page holds one, whatever was sent. The sentence itself is the last lock: answers.json proves that it says no all the same.
-        now.page?.let { page ->
-            for ((id, job) in page.jobs) if (job.state == JobState.Saved && job.receipt?.jobId != id) {
-                fail(if (says(page, id).say == Say.Saved) "A it says saved without the receipt of this job" else "A the page holds a saved without the receipt of this job")
-            }
-        }
+        for (entry in now.mine) if (now.copy(mayShow = true).receipt(entry.id).let { it != null && it.jobId != entry.id }) fail("A it keeps the receipt of another job")
         for (entry in now.mine) if (now.said(entry.id).status.say == Say.Saved) {
             saw("saved")
             // With its time it says what was proven, while only the line is new. Without its time it is the present.
             val past = now.said(entry.id).before != null
             wrongSaved(entry.id, now, past)?.let { fail("B saved, but $it") }
             if (past) saw("saved with its time")
-            if (if (past) entry.proven == null || now.page?.doubt == true && now.link != Link.Ended else now.page?.needSnapshot != false) fail("A saved while a new snapshot is needed")
+            if (if (past) now.said(entry.id).at == null else now.page?.needSnapshot != false) fail("A saved while a new snapshot is needed")
             if (!past && next(LockCard(entry.id, JobState.Waiting, 0), now)?.state != JobState.Saved) fail("A the form and the lock screen say different things")
         }
     }
@@ -425,8 +419,8 @@ class Day(private val context: Context, val seed: Long, private val talk: Boolea
         } }
         for (entry in now.mine) {
             val say = now.said(entry.id).status.say
-            // Of a word whose receipt nobody can read only the version and the state are kept.
-            if (maxOf(entry.last?.stateVersion ?: 0, entry.mark?.version ?: 0) < (told[entry.id] ?: 0) && !full && entry.id !in soft) { say("${entry.send["name"]} ${entry.last} told ${told[entry.id]}"); fail("A a version that was known is forgotten") }
+            // The shop can say that it has no such number, and then its versions begin again.
+            if (!(entry.facts?.gone == true && (forgotten == entry.id || here?.work?.contains(entry.id) != true)) && (entry.facts?.version ?: 0) < (told[entry.id] ?: 0) && !full && entry.id !in soft) { say("${entry.send["name"]} ${entry.facts} told ${told[entry.id]}"); fail("A a version that was known is forgotten") }
             if (say == Say.Undone) saw("undone")
             if (say == Say.Checking) saw("checking")
             // With its time it is what was known before, and no word about now.

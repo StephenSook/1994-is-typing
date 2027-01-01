@@ -84,7 +84,7 @@ class Parts(private val context: Context, addresses: Addresses?, dbName: String 
     }
 
     init {
-        scope.launch { line.news.distinctUntilChanged { a, b -> a.mine == b.mine && a.gone == b.gone && a.page?.jobs == b.page?.jobs }.collect { LiveUpdate.renew(context, this@Parts, it) } }
+        scope.launch { line.news.distinctUntilChanged { a, b -> a.mine == b.mine && a.entries == b.entries && a.mayShow == b.mayShow && a.link == b.link }.collect { LiveUpdate.renew(context, this@Parts, it) } }
     }
 
     /** Called after a tap on Save. */

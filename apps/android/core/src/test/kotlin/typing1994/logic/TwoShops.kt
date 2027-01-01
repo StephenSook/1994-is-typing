@@ -46,7 +46,7 @@ abstract class TwoShops {
         private var shopAsked = ""
         fun text(body: String, name: String) = Contract.json.parseToJsonElement(body).jsonObject.getValue(name).jsonPrimitive.content
         suspend fun answer(path: String, body: String): Reply {
-            asked += path
+            asked.askedOnceMore(path)
             if ("\"shop_id\"" in body) shopAsked = text(body, "shop_id")
             if (path == "add_job") Contract.JOB.read(Contract.json.parseToJsonElement(body).jsonObject.getValue("job")).let { given += it.shopId to it }
             instead[path]?.let { return it(body) }
@@ -63,7 +63,7 @@ abstract class TwoShops {
         fun shopsOf(id: String) = given.filter { it.second.id == id }.map { it.first }.distinct()
     }
 
-    protected class Stop(val keep: Map<String, String>, val lines: Map<String, MemoryLines>, val given: List<Pair<String, Job>>, val mayShow: Boolean)
+    protected class Stop(val keep: Map<String, String>, val lines: Map<String, MemoryLines>, val given: List<Pair<String, Job>>)
 
     /** One phone with its file. */
     protected inner class Phone(private val scope: TestScope, val at: Servers, from: Stop? = null, val shift: Long = 0) {
@@ -77,11 +77,11 @@ abstract class TwoShops {
         /** Somebody looks at the app. */
         var looks = true
         init {
-            from?.let { f -> keep.all += f.keep; keep.mayShow = f.mayShow; f.lines.forEach { (id, l) -> lines[id] = l.copy(keep) } }
+            from?.let { f -> keep.all += f.keep; f.lines.forEach { (id, l) -> lines[id] = l.copy(keep) } }
         }
         /** The file as it stands at this moment. */
-        fun stop() = Stop(keep.all.toMap(), lines.mapValues { it.value.copy() }, at.given.toList(), keep.mayShow)
-        private fun stopped() { if (!dead) stops += Stop(keep.all.toMap(), lines.mapValues { it.value.copy() }, at.given.toList(), keep.mayShow) }
+        fun stop() = Stop(keep.all.toMap(), lines.mapValues { it.value.copy() }, at.given.toList())
+        private fun stopped() { if (!dead) stops += Stop(keep.all.toMap(), lines.mapValues { it.value.copy() }, at.given.toList()) }
         val session get() = Session(keep, safe, { start + scope.currentTime + shift }, keep::store, { Recorded.add.deviceId }, form)
         val line = Line(
             Addresses("https://db.example.org", "k", "https://gate.example.org"), session, form, SCCV, life,
@@ -89,12 +89,17 @@ abstract class TwoShops {
             { url, p, ears -> FakeWire(url, p, ears).also { wires += it } }, 
             { start + scope.currentTime + shift }, { UUID.randomUUID().toString() }, seen = { looks }, disk = StandardTestDispatcher(scope.testScheduler), onError = { errors += it },
         )
+        init { line.listOpen(life) }
         val now get() = line.news.value
         fun kill() { dead = true; life.cancel() }
         fun does(work: suspend () -> Unit): Work = life.launch { try { work() } catch (_: Exception) { } }
         fun says(id: String) = now.said(id).status.say
-        fun snapshot(seq: Long = 1, head: Long = 41, jobs: List<JobInSnapshot> = emptyList()) =
+        /** The machine tells what the shop has. So whoever asks the shop hears the same, unless it knows something newer. */
+        fun snapshot(seq: Long = 1, head: Long = 41, jobs: List<JobInSnapshot> = emptyList()) {
+            for (job in jobs) if ((at.jobs[job.id]?.stateVersion ?: 0) <= job.stateVersion) at.jobs[job.id] = job
             wires.last().say(Recorded.snapshot.copy(shopId = shopHere(), seq = seq, headRev = head, eventNo = 100 + seq, jobs = jobs))
+            scope.runCurrent()
+        }
         private fun shopHere() = session.last()!!.shopId
     }
 

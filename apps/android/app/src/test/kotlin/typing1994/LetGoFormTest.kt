@@ -145,7 +145,7 @@ class LetGoFormTest {
 
     @Test fun `a receipt shows only the boxes that this person is asked for`() {
         saved()
-        val receipt = line.news.value.job(phone.shown!!)!!.receipt!!
+        val receipt = line.news.value.receipt(phone.shown!!)!!
         assertTrue("the control", receipt.fields.any { box -> phone.fields.none { it.key == box.key } })
         assertEquals(emptyList<String>(), phone.seen(receipt).fields.map { it.key } - phone.fields.map { it.key }.toSet())
         tap(R.string.receipt)

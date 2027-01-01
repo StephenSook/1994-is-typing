@@ -75,6 +75,7 @@ private class Walk(val day: Day) {
             day.steps++
             try {
                 step()
+                if (!fuse.dead) day.lists()
                 if (!fuse.dead && day.flows.chance(4)) day.hides()
                 if (!fuse.dead && day.flows.chance(8)) day.forgets()
             } catch (e: Exception) { if (!fuse.dead) throw e }
@@ -301,7 +302,8 @@ private class Walk(val day: Day) {
         val sends = dice.chance(50)
         val loose = day.open(null).filter { id -> day.session.waiting().any { it.id == id && !it.held } }
         if (sends) day.yes += loose
-        val open = before?.let(day::open).orEmpty().size
+        // Counted before the join. While it runs, an answer can settle what nobody was sure about.
+        val open = before?.let(day::open).orEmpty().size - day.vague.size
         val writing = phone.writing
         leaving = before
         val done = day.does { phone.join("t".repeat(24), sends, goes) }
@@ -310,7 +312,7 @@ private class Walk(val day: Day) {
         if (day.news.shopId != before) {
             day.saw("join")
             if (done?.getOrNull() != true) day.fail("E it went into another shop and says that it did not")
-            if (open - day.vague.size > goes.stake.never + goes.stake.unknown + goes.stake.refused) day.fail("F more went away than the person was told")
+            if (open > goes.stake.never + goes.stake.unknown + goes.stake.refused) day.fail("F more went away than the person was told")
             if (writing != Writing.Nothing && goes.writing == Writing.Nothing) day.fail("F words in the form went away and nobody was asked")
             before?.let(::forget)
             draft = null

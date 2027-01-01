@@ -5,26 +5,30 @@ import kotlinx.serialization.SerializationException
 import typing1994.contract.*
 
 /** done and of count boxes that the old program really took. Nothing here is guessed from the time. */
-data class LockCard(val jobId: String, val state: JobState, val stateVersion: Long, val done: Int = 0, val of: Int = 0, val receipt: ReceiptView? = null) {
+data class LockCard(val jobId: String, val state: JobState, val stateVersion: Long, val done: Int = 0, val of: Int = 0) {
     val over get() = state.settled
 }
 
 /** One message of the contract, as text: the same `job` and `box` events that the socket carries. */
 fun pushed(text: String): LiveEvent? = try { Contract.liveEvent(Contract.fromText(text)).takeIf { it is JobSaid || it is BoxSaid } } catch (_: SerializationException) { null } catch (_: NotTheContract) { null }
 
-/** Null = nothing new. The same message twice, an older state and a word about another entry change nothing. */
-fun next(card: LockCard, e: LiveEvent, entry: Mine): LockCard? = when {
-    // Saved without its proof is no news yet.
-    e is JobSaid && e.id == card.jobId && e.id == entry.id && e.stateVersion > card.stateVersion && !(e.state == JobState.Saved && e.job.proof(entry) == Proof.Open) -> e.job.believed(entry).let { job ->
-        card.copy(state = job.state, stateVersion = job.stateVersion, receipt = job.receipt?.takeIf { job.state == JobState.Saved })
-    }
-    else -> null
-}
+/**
+ * Null = nothing new. The same message twice, an older state and a word about another entry change nothing. A push proves nothing, so what needs
+ * a proof is still being checked until the app has an answer.
+ */
+fun next(card: LockCard, e: LiveEvent): LockCard? =
+    if (e is JobSaid && e.id == card.jobId && e.stateVersion > card.stateVersion) card.copy(state = if (e.state.needsProof) JobState.Checking else e.state, stateVersion = e.stateVersion) else null
 
-/** The card from the state of the app. It never goes back either. */
+/** The card from the state of the app. It never goes back to an older state either. The same version can come with less than before, when its proof is gone. */
 fun next(card: LockCard, now: Now): LockCard? {
-    val job = now.job(card.jobId) ?: return null
-    if (job.stateVersion < card.stateVersion) return null
+    val state = when (now.word(card.jobId)) {
+        Word.Nothing -> return null
+        is Word.Checking -> JobState.Checking
+        Word.CouldNotTell -> JobState.Unsure
+        else -> checkNotNull(now.state(card.jobId))
+    }
+    val version = now.mine.find { it.id == card.jobId }?.facts?.version ?: now.entries.facts(card.jobId)?.version ?: 0
+    if (version < card.stateVersion && state != JobState.Unsure) return null
     val done = now.phases(card.jobId).values.count { it == BoxPhase.Matched || it == BoxPhase.Changed }
-    return card.copy(state = job.state, stateVersion = job.stateVersion, done = maxOf(card.done, done), receipt = job.receipt?.takeIf { job.state == JobState.Saved }).takeIf { it != card }
+    return card.copy(state = state, stateVersion = maxOf(version, card.stateVersion), done = maxOf(card.done, done)).takeIf { it != card }
 }

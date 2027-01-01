@@ -62,10 +62,10 @@ class RaiseTest {
         open("EVE")
         assertTrue(phone.hold())
         assertEquals("the control", List(2) { secret }, here.now.mine.map { it.record?.values?.get("address") })
-        assertTrue("the control", here.onDisk(secret))
+        assertFalse("nothing of the book is ever on the disk", here.onDisk(secret))
         if (closed) {
             here.close(); here.open(); seq = 0
-            assertEquals("the control", secret, phone.draft.values["address"])
+            assertEquals("only the person's own words come back", mapOf("name" to "EVE"), phone.draft.values)
         }
 
         finds(null)

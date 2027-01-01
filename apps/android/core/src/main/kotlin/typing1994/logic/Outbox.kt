@@ -26,12 +26,10 @@ import typing1994.contract.*
 open class UnclearAnswer(message: String) : Exception(message)
 /** Nobody can tell what the receipt said, but the state and its version could be read, and those are kept. */
 class DamagedAnswer(val job: JobInSnapshot) : UnclearAnswer("A job without a receipt that can be read")
-/** A newer word about the entry came while the call was on its way, so what the answer says of the entry is worth nothing. */
-class LateAnswer : UnclearAnswer("A newer word came first")
 /** The database has no job with this number in this shop. */
 class NoSuchJob : UnclearAnswer("No such job")
 /** The other side said no, with its own code or the number of the reply. */
-class Refusal(val code: String?, val status: Int?, val word: Word? = null) : Exception("Request failed: ${code ?: status}") {
+class Refusal(val code: String?, val status: Int?, val word: Word? = null, /** The shop said how many milliseconds to wait. */ val after: Long = 0) : Exception("Request failed: ${code ?: status}") {
     /** Why the shop does not take an entry back, in the `details` of its answer. */
     enum class Word(val text: String) {
         OnlyAnAdd("only_an_add"), NotSaved("not_saved"), ChangedLater("changed_later"), CannotRebuild("cannot_rebuild"), Index("index"), PreviewTooLarge("preview_too_large"),
@@ -112,7 +110,7 @@ internal fun permanentReason(error: Exception): String? {
     if (error !is Refusal) return null
     val status = error.status
     // 401: the sign-in ran out. The entries wait on the phone until the person signs in again.
-    if (status != null && (status == 0 || status == 401 || status == 408 || status == 429 || status >= 500)) return null
+    if (status != null && (status == 401 || isNoAnswer(status))) return null
     val code = error.code.orEmpty()
     if (code in temporary || code.startsWith("08")) return null
     // Only codes are kept, never the text of an error, which could hold private words.
@@ -133,7 +131,11 @@ internal data class Later(val error: Exception) : Delivered
 private val Exception.isUnclear get() = this is UnclearAnswer || this is NotTheContract || this is SerializationException
 
 /** The shop does not know this phone any more. That tells nothing about an entry which went out before. */
-internal val SHOP_OVER = setOf(401, 403, 404, 410)
+internal val SHOP_OVER = setOf(401, 410)
+/** Nobody had time, or something in between answered: the shop has no 404 of its own. */
+internal fun isNoAnswer(status: Int?) = status == null || status < 400 || status >= 500 || status in setOf(404, 408, 429)
+/** The shop says that this person may not ask for this now. */
+internal fun isNo(status: Int?) = !isNoAnswer(status) && status !in SHOP_OVER
 
 class Delivery(val shopId: String, val send: suspend (Job) -> JobInSnapshot, val read: suspend (String, String) -> JobInSnapshot)
 

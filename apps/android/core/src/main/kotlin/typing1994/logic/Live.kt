@@ -21,6 +21,20 @@ private const val SHORT_LOOK = 5_000L
 /** AWS reads the key and the port from the list of protocols, so neither is ever in an address or a log. */
 internal fun protocols(door: DoorAnswer) = listOf("lambda-microvms", "lambda-microvms.authentication.${door.token}", "lambda-microvms.port.${door.port}")
 
+/** What the live line means for the entries, in the order in which it happened. */
+sealed interface LineWord {
+    /** The door is asked. There is a line now. It is gone, or there will be none. */
+    data object Knocks : LineWord
+    data object Opens : LineWord
+    data object Ends : LineWord
+    /** A word never came, or nobody could read it. */
+    data object Lost : LineWord
+    data class Picture(val jobs: List<Hint>, val rights: Long) : LineWord
+    data class Job(val job: Hint) : LineWord
+    /** Any message that counts, also one that changes nothing. */
+    data object Speaks : LineWord
+}
+
 class Live(
     /** What this phone knows already, also from before a new connection or a restart. Nothing older comes back with this one. */
     known: Page,
@@ -35,8 +49,7 @@ class Live(
     private val onError: (Exception) -> Unit = {},
     /** Counts on whatever somebody does to the clock on the wall. */
     private val steady: () -> Long = now,
-    /** Every word that is taken in is counted here. */
-    private val words: WordCount = WordCount(),
+    private val onWord: (LineWord) -> Unit = {},
 ) {
     private val shopId = known.shopId
     var page = known; private set
@@ -56,17 +69,17 @@ class Live(
     private var firstSnapshot: Job? = null
     private var here: Job? = null
 
-    /** This person may see more or less than before, so what they were shown goes. */
-    fun letGo(answers: Map<String, JobInSnapshot>) { page = page.emptied(answers) }
+    /** Set while the door is asked. */
+    private var knocking = false
 
-    /** An answer of the database named higher rights. What was read before goes here too, and nothing under lower ones counts. */
+    fun hide() { page = page.hidden() }
+    /**
+     * The shop said no to something else, so this line counts no more, and neither does one that the door is asked about now. The next one
+     * begins with its own question at the door.
+     */
+    fun giveUp() { if (wire != null || knocking) again() }
+    /** Somebody named higher rights before this line did. A picture under lower ones counts no more. */
     fun raise(to: Long) { page = page.raised(to) }
-    /** An answer of the database. Its version, and whether it speaks against the machine, goes into the next message too. */
-    internal fun weigh(job: JobInSnapshot, answer: JobInSnapshot?) { page.weigh(job, answer)?.let { page = it.first } }
-
-    /** Of an answer whose receipt nobody could read only the version and the state. */
-    internal fun ended(id: String) { page = page.ended(id) }
-    internal fun note(job: JobInSnapshot) { page = page.copy(proofs = page.proofs.note(job)) }
 
     private fun update(next: Page) { page = next; onPage(next) }
 
@@ -77,6 +90,8 @@ class Live(
 
     private fun disconnect() {
         generation++
+        if (wire != null || knocking) onWord(LineWord.Ends)
+        knocking = false
         // The one that runs now may be one of these. It has nothing to wait for any more, so ending it is safe.
         listOf(retry, ask, firstSnapshot, here).forEach { it?.cancel() }
         retry = null; ask = null; firstSnapshot = null; here = null
@@ -135,15 +150,22 @@ class Live(
         if (heard !is Event || !heard.whole) badMessages++
         if (heard is Lost) {
             // What it said can be anything, so nothing good is said any more until the machine has told it all again.
-            words.unread()
-            update(page.copy(needSnapshot = true, doubt = true))
+            onWord(LineWord.Lost)
+            update(page.copy(needSnapshot = true))
             if (wire === from) askSnapshot()
         }
-        val event = (heard as? Event)?.event ?: return
-        val next = receive(page, event)
+        val (event, jobs) = heard as? Event ?: return
+        val (next, told) = page.hear(event)
         if (next === page) return
         heardAt = steady()
-        words.message(event)
+        for (one in told) when (one) {
+            Told.Lost -> onWord(LineWord.Lost)
+            // The machine behind it knows nothing newer.
+            Told.OldRights -> return again()
+            Told.Job -> jobs.forEach { onWord(LineWord.Job(it)) }
+            is Told.Picture -> onWord(LineWord.Picture(jobs, one.rights))
+        }
+        onWord(LineWord.Speaks)
         update(next)
         if (wire !== from) return
         // A machine that goes down cannot answer. Ask the door for the next one.
@@ -165,15 +187,18 @@ class Live(
         if (page.seq > 0) update(reconnect(page))
         resting = !seen()
         if (resting) return
+        knocking = true
+        onWord(LineWord.Knocks)
         scope.launch {
             try {
                 val answer = door()
                 if (closed || id != generation) return@launch
+                knocking = false
                 onDoor(answer)
-                if (closed) return@launch
+                if (closed || id != generation) return@launch
                 when (answer.source) {
-                    DoorSource.Practice, DoorSource.OldPc, DoorSource.OldApp -> Unit
-                    DoorSource.Starting, DoorSource.Wait -> schedule(answer.retryAfterSeconds!! * 1000)
+                    DoorSource.Practice, DoorSource.OldPc, DoorSource.OldApp -> onWord(LineWord.Ends)
+                    DoorSource.Starting, DoorSource.Wait -> { onWord(LineWord.Ends); schedule(answer.retryAfterSeconds!! * 1000) }
                     DoorSource.Aws -> connect(answer)
                 }
             } catch (e: CancellationException) {
@@ -200,6 +225,7 @@ class Live(
             override fun gone() { if (wire === current) again() }
         })
         wire = current
+        onWord(LineWord.Opens)
         schedule(remaining - minOf(30_000, remaining / 2))
         firstSnapshot = later(Times.PICTURE_LIMIT) { if (wire === current) again() }
     }

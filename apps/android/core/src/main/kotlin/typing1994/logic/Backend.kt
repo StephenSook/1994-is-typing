@@ -20,7 +20,7 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
 import typing1994.contract.*
 
-class Reply(val status: Int, val body: String)
+class Reply(val status: Int, val body: String, /** What the header Retry-After says, when it is a number of seconds. */ val retryAfter: Long? = null)
 /** One request over the network. It throws an IOException when there was no reply. */
 fun interface Http { suspend fun call(method: String, url: String, headers: Map<String, String>, body: String?): Reply }
 
@@ -67,7 +67,7 @@ class Backend(private val at: Addresses, private val http: Http, private val sco
         val data = try { Contract.fromText(reply.body) } catch (_: SerializationException) { null }
         if (reply.status in 200..299) return data ?: throw UnclearAnswer("Invalid database answer")
         fun said(key: String) = ((data as? JsonObject)?.get(key) as? JsonPrimitive)?.contentOrNull
-        throw Refusal(said("code"), reply.status, if (reply.status == 409) said("details").let { word -> Refusal.Word.entries.find { it.text == word } } else null)
+        throw Refusal(said("code"), reply.status, if (reply.status == 409) said("details").let { word -> Refusal.Word.entries.find { it.text == word } } else null, if (name == "read_job") (reply.retryAfter ?: 0) * 1000 else 0)
     }
 
     private suspend fun gate(path: String, body: JsonElement? = null): Reply {
@@ -155,9 +155,9 @@ class Backend(private val at: Addresses, private val http: Http, private val sco
         return job("add_job", job.id, job.kind, buildJsonObject { put("job", body) }, job.draft?.id)
     }
 
-    suspend fun readJob(id: String, shopId: String = current().shopId): JobInSnapshot {
+    suspend fun readJob(id: String, shopId: String = current().shopId, kind: JobKind? = null): JobInSnapshot {
         check(shopId == current().shopId) { "Wrong shop" }
-        return job("read_job", id, null, buildJsonObject { put("job_id", id) })
+        return job("read_job", id, kind, buildJsonObject { put("job_id", id) })
     }
 
     // Somebody can have a right in two shops, so every question names the one it is about.

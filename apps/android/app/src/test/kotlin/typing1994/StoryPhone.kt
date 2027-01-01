@@ -16,7 +16,6 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -45,6 +44,16 @@ class StoryPhone(private val context: Context) {
     private val waits = mutableListOf<Asked>()
     /** Every body that went out, the oldest first. */
     val sent = mutableListOf<Vals>()
+    /** All live lines, the oldest first. */
+    private val sockets = mutableListOf<Socket>()
+    /** How often the phone opened a live line. */
+    val lines get() = sockets.size
+    /** When each question about a number went out, the oldest first. */
+    val questions = mutableListOf<Long>()
+    /** The most of them that were on their way at one time. */
+    var atOnce = 0; private set
+    /** What the last search brought, as the page of the search keeps it. */
+    private var found = emptyList<Found>()
     /** What each question about a number hears, until the machine or the shop says something newer. */
     private var standing: JsonObject? = null
     private var answered = 0
@@ -67,7 +76,7 @@ class StoryPhone(private val context: Context) {
         line = Line(
             Addresses("https://db.example.org", "k", "https://gate.example.org"), Session(db, keys, time, db::store, newId, CUSTOMER), CUSTOMER, SCCV, scope,
             { _, url, _, body -> called(url.substringAfterLast('/'), Contract.json.parseToJsonElement(body ?: "null") as? JsonObject ?: JsonObject(emptyMap())) },
-            { _, _, ears -> Socket(ears).also { socket = it } }, time, newId, disk = hands,
+            { _, _, ears -> Socket(ears).also { socket = it; sockets += it } }, time, newId, disk = hands,
         )
         phone = PhoneModel(line, CUSTOMER, SCCV, scope, newId)
         // The network of a phone that was closed without one can be there again when it opens.
@@ -77,15 +86,17 @@ class StoryPhone(private val context: Context) {
         if (!now.shop) line.again()
         quiet()
     }
-    /** What a search hears. No story searches. */
+    /** What a search hears, for the tests that are no story. */
     var finds: (() -> Reply)? = null
     fun onDisk(words: String) = words in context.getDatabasePath(file).readBytes().toString(Charsets.ISO_8859_1)
     private var online = true
-    fun close() { line.close(); scope.cancel(); quiet(); db.close(); waits.clear() }
+    fun close() { line.close(); scope.cancel(); quiet(); db.close(); waits.clear(); open = 0 }
     fun clear() { close(); context.deleteDatabase(file) }
     fun quiet() { clock.runCurrent(); fell?.let { throw AssertionError("the app fell over: $it", it) } }
     fun does(work: suspend () -> Unit) { scope.launch { work() }; quiet() }
 
+    /** The time goes on, and nothing else happens. */
+    fun wait(seconds: Int) { repeat(seconds) { clock.advanceTimeBy(1000); quiet() } }
     /** Lets the time go on until something is so. */
     private fun until(what: String, seconds: Int = 150, isSo: () -> Boolean) {
         repeat(seconds) { quiet(); if (isSo()) return; clock.advanceTimeBy(1000) }
@@ -102,18 +113,20 @@ class StoryPhone(private val context: Context) {
             "door" -> if (text(body, "shopId") in over) Reply(410, "") else Reply(200, """{"source":"aws","url":"wss://machine.example/live","token":"only-for-this-test","port":8080,"endsAt":"${ends()}","sees":"everything"}""")
             "wake" -> Reply(202, """{"state":"starting"}""")
             "add_job" -> { sent += body.getValue("job").jsonObject.getValue("values").jsonObject.mapValues { it.value.jsonPrimitive.content }; reply(wait(name), body) }
-            "read_job" -> reply(standing?.also { answered++ } ?: wait(name), body)
-            "find_records" -> (finds ?: unknown("A call", name))()
+            "read_job" -> { questions += START + clock.currentTime; reply(standing?.also { answered++ } ?: wait(name), body) }
+            "find_records" -> finds?.invoke() ?: reply(wait(name), body)
+            "preview_undo" -> reply(wait(name), body)
             else -> unknown("A call", name)
         }
     }
-    private suspend fun wait(name: String) = Asked(name).also { waits += it }.done.await()
+    private suspend fun wait(name: String) = Asked(name).also { one -> waits += one; atOnce = maxOf(atOnce, waits.count { it.name == "read_job" }) }.done.await()
     private fun reply(hears: JsonObject, body: JsonObject): Reply = when (val answer = text(hears, "answer")) {
         "none" -> throw IOException("the line broke")
         "unclear" -> Reply(200, "{}")
-        "refused" -> Reply(hears.getValue("status").jsonPrimitive.int, """{"code":"${text(hears, "code")}"}""")
+        "refused" -> Reply(hears.getValue("status").jsonPrimitive.int, JsonObject(hears.filterKeys { it == "code" || it == "details" }).toString())
+        "records" -> Reply(200, hears.getValue("records").toString())
         "null" -> Reply(200, "null")
-        "job" -> Reply(200, JsonObject(mapOf("shopId" to body.getValue("shop_id"), "rightsVersion" to JsonPrimitive(1)) + hears.getValue("job").jsonObject).toString())
+        "job" -> Reply(200, JsonObject(mapOf("shopId" to body.getValue("shop_id"), "rightsVersion" to JsonPrimitive(1)) + hears.getValue("job").jsonObject).toString().let { all -> body["job_id"]?.let { all.replace("id:asked", it.jsonPrimitive.content) } ?: all })
         else -> unknown("An answer", answer)
     }
 
@@ -129,29 +142,23 @@ class StoryPhone(private val context: Context) {
         one.done.complete(hears)
         quiet()
     }
-    /** False when the phone did not ask, because the machine had told it this very answer already. */
-    fun read(hears: JsonObject): Boolean {
+    fun read(hears: JsonObject) {
         val before = answered
-        val known = hears["job"]?.let { Contract.json.decodeFromJsonElement<JobInSnapshot>(JsonObject(it.jsonObject - "shopId" - "draftId" - "rightsVersion")) }?.takeIf { now.page?.needSnapshot == false && now.page?.jobs?.get(it.id)?.copy(rights = 0) == it } != null
         standing = hears
         open = 0
-        fun asks(): Boolean {
+        until("the phone asks about the number") {
             for (one in waits.filter { it.name == "read_job" }) { waits -= one; answered++; one.done.complete(hears) }
-            return answered > before
+            answered > before
         }
-        try { until("the phone asks about the number", if (known) 5 else 150, ::asks) } catch (e: AssertionError) { if (known) return false; throw e }
         quiet()
-        return true
     }
     /** How many questions of the story have no answer yet. */
     private var open = 0
-    /** The question goes out, and nothing comes back yet. When one of the story is on its way already, one more goes out beside it, as when the person opens the entry. */
-    fun readStarts(id: String) {
+    /** The phone asks by itself, and nothing comes back yet. */
+    fun readStarts() {
         standing = null
-        fun away() = waits.count { it.name == "read_job" }
         open++
-        if (open > 1) does { try { line.read(id) } catch (_: UnclearAnswer) { } }
-        until("the phone asks about the number") { away() >= open }
+        until("the phone asks about the number") { waits.count { it.name == "read_job" } >= open }
     }
     /** The answer to the oldest question on its way, or to the one after it, and to that one alone. */
     fun readEnds(hears: JsonObject, question: Int) {
@@ -161,18 +168,38 @@ class StoryPhone(private val context: Context) {
         one.done.complete(hears)
         quiet()
     }
-    fun machine(event: Map<String, kotlinx.serialization.json.JsonElement>, other: Boolean) {
-        val shop = if (other) UUID.randomUUID().toString() else now.shopId!!
-        // A machine that is behind takes nothing away from what the shop answers.
-        val said = (event["jobs"] as? kotlinx.serialization.json.JsonArray).orEmpty() + listOfNotNull(event["job"] ?: event.takeIf { "stateVersion" in it }?.let(::JsonObject))
-        noise(JsonObject(event + mapOf("shopId" to JsonPrimitive(shop), "fence" to JsonPrimitive(2))).toString(), stays = version(standing?.get("job")) > (said.maxOfOrNull(::version) ?: Int.MAX_VALUE))
+    /** The person looks for a record, as in the page of the search. */
+    fun findStarts() {
+        found = emptyList()
+        does { found = phone.find("ann").orEmpty() }
+        until("the search goes out") { waits.any { it.name == "find_records" } }
     }
-    private fun version(job: kotlinx.serialization.json.JsonElement?) = (job as? JsonObject)?.get("stateVersion")?.jsonPrimitive?.int ?: 0
+    /** How many records of the last search the phone still shows. */
+    val records get() = found.count(now::shows)
+    /** The answer to the first call of this kind that is on its way. */
+    fun answer(name: String, hears: JsonObject) {
+        until("$name goes out") { waits.any { it.name == name } }
+        val one = waits.first { it.name == name }
+        waits -= one
+        one.done.complete(hears)
+        quiet()
+    }
+    fun machine(event: Map<String, kotlinx.serialization.json.JsonElement>, other: Boolean, line: Int? = null) {
+        val shop = if (other) UUID.randomUUID().toString() else now.shopId!!
+        noise(JsonObject(event + mapOf("shopId" to JsonPrimitive(shop), "fence" to JsonPrimitive(2))).toString(), stays = event["t"]?.jsonPrimitive?.content == "here", line = line)
+    }
     /** Whatever the machine sends. The contract can refuse it, and the phone gets it all the same. */
-    fun noise(text: String, stays: Boolean = false) {
+    fun noise(text: String, stays: Boolean = false, line: Int? = null) {
         if (!stays) standing = null
+        // A line can still bring something after the phone gave it up.
+        if (line != null) until("live line $line is there") { sockets.size >= line } else until("the live line is open") { socket?.open == true }
+        (if (line == null) socket!! else sockets[line - 1]).ears.message(text)
+        quiet()
+    }
+    /** The line ends, and the door still knows the shop. */
+    fun breaks() {
         until("the live line is open") { socket?.open == true }
-        socket!!.ears.message(text)
+        socket!!.let { it.open = false; it.ears.gone() }
         quiet()
     }
     fun end() {

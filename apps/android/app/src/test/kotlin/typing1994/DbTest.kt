@@ -105,20 +105,6 @@ class DbTest {
         assertEquals(listOf(null, "3"), listOf("a", "b").map(db::get))
     }
 
-    /** Taking the right away needs no room, and it holds after the next start. */
-    @Test fun `a full phone can still be told to show nothing of a book`() {
-        assertFalse("nobody said yes yet", db.mayShow)
-        db.show(true)
-        restart()
-        assertTrue("the control", db.mayShow)
-        db.writableDatabase.rawQuery("PRAGMA query_only = ON", null).use { it.moveToFirst() }
-        assertFalse("the control: it is full", db.write(mapOf("a" to "1")))
-        db.show(false)
-        assertFalse(db.mayShow)
-        restart()
-        assertFalse(db.mayShow)
-    }
-
     @Test fun `what went out once is known after a restart`() {
         val line = db.store("A")
         line.add("one", "d", "one"); line.add("two", "d", "two")
@@ -153,7 +139,7 @@ class DbTest {
     /** Nobody has an app with the older files. So they go whole, by their own names, and nothing else goes with them. */
     @Test fun `a file of another version goes whole before anything is read`() {
         db.set("x", "1")
-        val older = listOf("line.db", "line.db-journal", "line.db-wal", "line.db-shm", "line.db.shows").map(context::getDatabasePath)
+        val older = listOf("line.db", "line.db-journal", "line.db-wal", "line.db-shm", "line.db.shows", "line-2.db", "line-2.db-journal", "line-2.db.shows").map(context::getDatabasePath)
         val others = listOf("line.db.txt", "another.db").map(context::getDatabasePath)
         for (file in older + others) file.writeText("OLD WORDS")
         Db.forgetOlder(context)
@@ -164,48 +150,35 @@ class DbTest {
         assertEquals("1", db.get("x"))
     }
 
-    /**
-     * The right went on a phone that could not erase. Then the shop says something with a reason, and the disk fails at any write of that. The
-     * mark that lets the book be seen stands outside of the step, so it may not stay behind when the step is taken back.
-     */
-    @Test fun `a step that fails after the erase brings nothing of the book back`() {
+    /** The disk fails at any write of a step, and the steps after it go on. Nothing that came out of a book is ever written, so nothing of it can stay. */
+    @Test fun `no way to the disk takes anything of a book along`() {
         val key = object : Safe { override fun seal(plain: String) = plain; override fun open(sealed: String) = sealed; override fun forget() = Unit }
-        val said = JobInSnapshot(ONE, JobKind.Edit, JobState.Refused, 3, reason = "the line of the old screen")
-        var late = 0
-        for (way in listOf("hear", "finish")) for (n in 0..12) {
-            db.close(); context.deleteDatabase("t.db"); context.getDatabasePath("t.db.shows").delete()
+        val record = RecordRow(8, "customer", "23", 1, "0".repeat(64), mapOf("address" to "HIDDEN STREET"), "0".repeat(64))
+        var failed = 0
+        for (way in listOf("keep", "remember", "hold", "facts")) for (n in 0 until 12) {
+            db.close(); context.deleteDatabase("t.db")
             db = Db(context, "t.db")
             fun session() = Session(db, key, { 1_000L }, db::store, { ONE }, CUSTOMER)
             session().enter(GuestShop("5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e01", "only-for-this-test", java.time.Instant.ofEpochMilli(90_000_000).toString()))
-            val record = RecordRow(8, "customer", "23", 1, "0".repeat(64), mapOf("address" to "SECRET"), "0".repeat(64))
             val entry = Mine(ONE, JobKind.Edit, CUSTOMER.id, CUSTOMER.version, mapOf("name" to "ANN"), mapOf("name" to "ANN"), shopId = session().last()!!.shopId, record = record)
-            session().remember(entry)
-            val line = db.store(entry.shopId!!)
-            line.add(ONE, "d", "one")
-            assertTrue("the control", db.mayShow && onDisk("SECRET"))
-            db.fails = { true }
-            assertTrue(runCatching { session().letGo(entry.shopId, 2) }.isFailure)
-            assertTrue("the control: it is owed", !db.mayShow && onDisk("SECRET"))
-
+            fun step() = when (way) {
+                "keep" -> session().keep(entry)
+                "remember" -> session().remember(entry)
+                "hold" -> check(session().hold(Held(DraftEntry(mapOf("name" to "ANN", "address" to "HIDDEN STREET"), record, shopId = entry.shopId)))) { "no room" }
+                else -> { session().remember(entry); session().keep(ONE, Facts(3, JobState.Refused, 1_000L)) }
+            }
             var left = n
             db.fails = { left-- == 0 }
-            val failed = runCatching { if (way == "hear") session().hear(said, 1) else session().finish(entry.shopId!!, 1, ONE, said, 1) }.isFailure
+            if (runCatching(::step).isFailure) failed++
             db.fails = { false }
+            val again = runCatching(::step).isSuccess
             restart()
-            if (failed && !onDisk("SECRET")) late++
-            assertFalse("$way $n: the erase was taken back, and it may be shown", onDisk("SECRET") && db.mayShow)
-            assertEquals("$way $n", emptyList<Vals>(), session().mine().mapNotNull { it.record?.values }.filter { it.isNotEmpty() })
+            assertTrue("the next step goes on, $way $n", again)
+            if (way == "hold") assertEquals("the person's own words, $n", mapOf("name" to "ANN"), session().held()?.draft?.values)
+            else assertEquals("the person's own words, $way $n", listOf(mapOf("name" to "ANN")), session().mine().map { it.values })
+            assertFalse("$way $n", onDisk("HIDDEN"))
         }
-        assertTrue("the control: it also failed after the erase", late > 1)
-    }
-    @Test fun `the right to see cannot be given while a step is open`() {
-        db.step { db.show(true) }
-        assertFalse(db.mayShow)
-        assertTrue(runCatching { db.step { db.show(true); throw NoRoom() } }.isFailure)
-        assertFalse(db.mayShow)
-        db.show(true)
-        db.step { db.show(false) }
-        assertFalse("to take it away is right at any time", db.mayShow)
+        assertTrue("the control: $failed", failed >= 4)
     }
 
     @Test fun `small things are written over and taken away`() {

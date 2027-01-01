@@ -72,7 +72,7 @@ class PhoneModel(val line: Line, val form: Form, val program: Program, private v
     /** The entry on the screen. Null = the open form. */
     var shown: String?
         get() = onScreen
-        private set(id) { if (id != onScreen) { opened++; keepIt() }; onScreen = id }
+        private set(id) { if (id != onScreen) { opened++; keepIt() }; onScreen = id; line.shows(id) }
     private var onScreen by mutableStateOf<String?>(null)
     /** The person tapped Undo, and what would go is not known yet. */
     var preparing by mutableStateOf(false); private set
@@ -110,6 +110,7 @@ class PhoneModel(val line: Line, val form: Form, val program: Program, private v
 
     init {
         line.onLetGo = ::letGo
+        line.onShow = { if (draft.isBare) readAgain() }
         line.inForm = { draft.takeUnless { it.isEmpty }?.shopId }
         if (!line.keeps()) trouble = Trouble.Full
         // What was being written when Android ended the app.
@@ -117,7 +118,6 @@ class PhoneModel(val line: Line, val form: Form, val program: Program, private v
             draft = held.draft
             stored = !draft.isEmpty
             shown = held.shown?.takeIf { id -> line.news.value.mine.any { it.id == id } }
-            if (draft.isBare && line.news.value.link != Link.Off && !over) readAgain()
         }
     }
 
@@ -149,15 +149,16 @@ class PhoneModel(val line: Line, val form: Form, val program: Program, private v
     /** Everything was deleted, so the form holds nothing either. */
     fun forget() { stored = false; fresh(); ask = Ask(); wouldLose = null }
 
-    /** What came out of the book goes, at the moment when this person may not see it any more. Their own words stay. raised = their rights went up, so the record can be read again. */
-    private fun letGo(raised: Boolean) {
-        keepIt()
+    /** What came out of the book goes, at the moment when this person may not see it any more. Their own words stay. The record is read again when the shop says that they may. */
+    private fun letGo() {
+        // Whoever still waits for the question of an undo goes on waiting. The line ends that when it has to.
+        preview = null
+        theirs = null
         val less = draft.letGo(form)
         if (less == draft) return
         draft = less
         // A join took the draft off the disk already, and then it must not come back.
-        if (raised || stored && line.held() != null) hold()
-        if (raised) readAgain()
+        if (stored && line.held() != null) hold()
     }
 
     private fun launch(work: suspend (Line) -> Unit) = scope.launch { run(work) }
@@ -234,7 +235,7 @@ class PhoneModel(val line: Line, val form: Form, val program: Program, private v
 
     /** Back to the form. Words that were not saved yet are still in it. */
     fun another() {
-        if (shown?.let { line.news.value.job(it)?.state } == JobState.Saved) finished++
+        if (shown?.let { line.news.value.state(it) } == JobState.Saved) finished++
         if (shown != null && !draft.isEmpty) { shown = null; trouble = null; mayDouble = false } else fresh()
     }
     /** Not into another shop than the one where it was found. */
@@ -244,7 +245,6 @@ class PhoneModel(val line: Line, val form: Form, val program: Program, private v
         shown = id
         trouble = null
         mayDouble = false
-        if (line.news.value.job(id) == null && line.news.value.link !in setOf(Link.Off, Link.Ended)) about { it.read(id) }
     }
 
     /**
@@ -383,13 +383,15 @@ class PhoneModel(val line: Line, val form: Form, val program: Program, private v
     }
     private fun prepare(id: String) {
         val mine = ++undos
+        val turn = line.news.value.turn
         preparing = true
         trouble = null
         scope.launch {
             var found: UndoPreview? = null
             val why = try { found = line.previewUndo(id); null } catch (e: CancellationException) { throw e } catch (_: UndoSlow) { Trouble.UndoSlow } catch (_: UndoCannot) { Trouble.UndoCannot } catch (_: Exception) { Trouble.Failed }
             if (mine != undos) return@launch
-            preview = found
+            // Between the answer and this line the right to see it can have gone.
+            preview = found?.takeIf { line.news.value.let { now -> now.turn == turn && now.mayShow } }
             trouble = why
             preparing = false
         }

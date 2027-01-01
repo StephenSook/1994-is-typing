@@ -28,7 +28,7 @@ class LetGoTest : TwoShops() {
         return phone
     }
     private fun TestScope.again(phone: Phone) { phone.line.again(); runCurrent() }
-    private fun Servers.isOver() { instead["door"] = { Reply(404, "{}") } }
+    private fun Servers.isOver() { instead["door"] = { Reply(410, "{}") } }
     private val change = Mine("0f0e0d0c-0b0a-4900-8807-060504030201", JobKind.Edit, form.id, form.version, mapOf("city" to "Olinda"), mapOf("city" to "OLINDA"), EditsRow(ann.key, ann.rowVersion, ann.hash), shopId = shopA.shopId, record = ann)
 
     @Test fun `what the book said leaves the entries and the disk`() = runTest {
@@ -37,17 +37,17 @@ class LetGoTest : TwoShops() {
             val phone = open(at)
             phone.line.post(change); runCurrent()
             phone.line.hold(Held(DraftEntry(ann.values + ("name" to "Anna"), ann, shopId = shopA.shopId)))
-            assertTrue("the control", phone.keep.all.values.any { "RECIFE" in it })
+            assertTrue("the control: it is only in memory", "RECIFE" in "${phone.now.mine}" && phone.keep.all.values.none { "RECIFE" in it })
+            at.instead["read_job"] = { throw OFFLINE }
             if (how == "less") at.seesLess() else at.isOver()
             again(phone)
-            assertEquals(how, emptyMap<String, JobInSnapshot>(), phone.now.page?.jobs.orEmpty() + phone.now.answers)
-            assertFalse("$how: ${phone.keep.all}", phone.keep.all.values.any { "RECIFE" in it })
+            assertNull(how, phone.now.receipt(entry().id))
+            assertFalse("$how: ${phone.keep.all}", "RECIFE" in "${phone.now.mine}" || phone.keep.all.values.any { "RECIFE" in it })
             assertEquals("the person's own words stay", mapOf("name" to "Anna"), phone.session.held()?.draft?.values)
             // What is proven about the person's own entry is the word, with its time.
             val said = phone.now.said(entry().id)
             assertEquals(how, Say.Saved to JobState.Saved, said.status.say to said.before)
             assertNotNull(said.at)
-            assertNull(phone.now.mine.first { it.id == entry().id }.last?.receipt)
             phone.kill()
         }
     }
@@ -85,7 +85,7 @@ class LetGoTest : TwoShops() {
         at.isOver(); again(phone)
         assertEquals("the control", Link.Ended, phone.now.link)
         gate.complete(Unit); runCurrent()
-        assertEquals(emptyMap<String, JobInSnapshot>(), phone.now.answers)
+        assertNull(phone.now.receipt(entry().id))
         phone.kill()
     }
 
@@ -141,16 +141,16 @@ class LetGoTest : TwoShops() {
     /** The entry with its record in the line, and a draft of the same record. */
     private fun TestScope.holdsTheBook(at: Servers): Phone {
         val phone = Phone(this, at)
-        phone.line.look(); runCurrent()
+        phone.line.look(); runCurrent(); phone.snapshot(1, 41)
         phone.line.post(change); runCurrent()
-        phone.snapshot(1, 41, listOf(JobInSnapshot(change.id, JobKind.Edit, JobState.Waiting, 1, queuePosition = 0))); runCurrent()
+        phone.snapshot(2, 41, listOf(JobInSnapshot(change.id, JobKind.Edit, JobState.Waiting, 1, queuePosition = 0))); runCurrent()
         assertTrue(phone.line.hold(Held(DraftEntry(ann.values + ("name" to "Anna"), ann, shopId = shopA.shopId), change.id)))
         return phone
     }
     private fun Phone.showsTheBook() = listOf(now.mine, line.held()).any { "RECIFE" in "$it" }
 
-    /** What could not be erased is never shown again, whatever becomes of the line or of the app, and it goes as soon as there is room. */
-    @Test fun `an erase that found no room is still owed after the next start`() = runTest {
+    /** What came out of the book is never written, so a full disk and a new start have nothing that would have to go. */
+    @Test fun `nothing of the book is on the disk or comes back with the next start`() = runTest {
         for (how in listOf("less", "over")) {
             val at = Servers()
             val phone = holdsTheBook(at)
@@ -164,29 +164,13 @@ class LetGoTest : TwoShops() {
             again(phone)
             assertFalse("$how, the line is back", phone.showsTheBook())
             val next = Phone(this, at, phone.stop())
-            next.keep.full = true
             next.line.look(); runCurrent()
             assertFalse("$how, the app started again", next.showsTheBook())
             assertEquals("the person's own words stay", mapOf("name" to "Anna"), next.line.held()?.draft?.values)
             assertEquals(mapOf("city" to "Olinda"), next.now.mine.first { it.id == change.id }.values)
-            next.keep.full = false
-            again(next); next.line.setOnline(true); runCurrent()
-            assertFalse("$how, there is room: ${next.keep.all}", next.keep.all.values.any { "RECIFE" in it })
+            for (one in phone.stops + phone.stop() + next.stop()) assertFalse(how, one.keep.values.any { "RECIFE" in it })
             phone.kill(); next.kill()
         }
-    }
-
-    /** There is room again, and the next thing that is written is another record. What had to go does not come back with it. */
-    @Test fun `a new record does not open what is owed`() = runTest {
-        val phone = holdsTheBook(Servers())
-        phone.keep.full = true
-        assertTrue(runCatching { phone.session.letGo() }.exceptionOrNull() is NoRoom)
-        phone.keep.full = false
-        val other = ann.copy(key = "24", values = mapOf("city" to "NATAL"))
-        assertTrue(phone.session.hold(Held(DraftEntry(other.values, other, shopId = shopA.shopId))))
-        assertEquals(other, phone.session.held()?.draft?.row)
-        assertFalse(phone.keep.all.values.any { "RECIFE" in it } || "RECIFE" in "${phone.session.mine()}")
-        phone.kill()
     }
 
     /** The shop is asked about the first try, and while it answers this person may see less. */
@@ -199,7 +183,7 @@ class LetGoTest : TwoShops() {
         val seen = ann.copy(rowVersion = 4, hash = "b".repeat(64), values = ann.values + ("city" to "NATAL"))
         at.instead["keep_mine"] = { throw OFFLINE }
         assertTrue(runCatching { phone.line.keepMine(change.asOf(phone.line), seen) }.isFailure)
-        assertTrue("the control", phone.keep.all.values.any { "NATAL" in it })
+        assertTrue("the control", "NATAL" in "${phone.now.mine}")
         val gate = CompletableDeferred<Unit>()
         at.instead["read_job"] = { gate.await(); Reply(200, "null") }
         phone.does { phone.line.keepMine(change.asOf(phone.line), seen) }; runCurrent()
@@ -207,15 +191,6 @@ class LetGoTest : TwoShops() {
         gate.complete(Unit); runCurrent()
         for (word in listOf("NATAL", "RECIFE")) assertFalse(word, word in "${phone.now.mine}" || phone.keep.all.values.any { word in it })
         phone.kill()
-    }
-
-    @Test fun `a receipt that shows less counts when the rights went up, and under the same rights the two speak against each other`() {
-        val full = saved(entry()).copy(rights = 1)
-        val less = full.copy(receipt = full.receipt!!.copy(hidden = listOf("name"), fields = emptyList()))
-        val newer = less.copy(rights = 2)
-        assertEquals(newer, latest(full, newer))
-        assertEquals("an older right says nothing", newer, latest(newer, full))
-        assertTrue(latest(full, less).torn)
     }
 
     @Test fun `saved stays saved while only the line is new`() = runTest {
@@ -228,14 +203,17 @@ class LetGoTest : TwoShops() {
         phone.now.said(entry().id).let { assertEquals(Say.Saved to JobState.Saved, it.status.say to it.before) }
         // Now the machine lists everything and not this one. That is a word of the shop, so it is asked about again.
         at.instead["read_job"] = { throw OFFLINE }
+        val asked = at.asked.count { it == "read_job" }
         phone.snapshot(1, 42); runCurrent()
-        assertEquals(Say.Refreshing, phone.says(entry().id))
+        phone.now.said(entry().id).let { assertEquals("what was proven was true at its time", Say.Saved to JobState.Saved, it.status.say to it.before) }
+        assertTrue(at.asked.count { it == "read_job" } > asked)
         phone.kill()
     }
 
     @Test fun `a lost word is no new line`() = runTest {
         val at = Servers()
         val phone = open(at)
+        at.instead["read_job"] = { throw OFFLINE }
         phone.wires.last().say(LineSaid(shopA.shopId, Recorded.snapshot.fence, 9, "line", false, null)); runCurrent()
         assertEquals("what was lost can have been about this one", Say.Refreshing, phone.says(entry().id))
         again(phone)

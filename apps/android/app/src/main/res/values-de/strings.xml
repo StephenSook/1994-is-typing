@@ -105,6 +105,7 @@
     <string name="moment">Das dauert einen Moment.</string>
     <string name="next">Sie sind als Nächstes dran.</string>
     <string name="no">Nein</string>
+    <string name="noAnswer">Der alte Rechner antwortet nicht.</string>
     <string name="noChange">Noch nichts geändert.</string>
     <string name="notConnected">Der alte Rechner ist noch nicht verbunden.</string>
     <string name="noted">Notiert.</string>

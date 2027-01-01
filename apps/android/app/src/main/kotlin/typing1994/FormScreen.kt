@@ -121,11 +121,11 @@ fun FormScreen(now: Now, onGo: (Page) -> Unit) {
     val form = remember(words) { words.inWords(parts.form) }
     val fields = remember(form) { fieldsFor(form, typing1994.contract.Role.Guest) }
     val entry = phone.shown?.let { id -> now.mine.find { it.id == id } }
-    val screen = now.page?.screen?.takeIf { now.sees }
+    val screen = now.screen
     val told = entry?.let { words.told(now, it.id, parts.program) }
     // Nobody types while the power is off, so no row is lit then.
     val lit = now.box?.takeIf { entry != null && it.first == entry.id && told?.say != Say.PowerCut }?.second
-    val glass = screen != null && entry != null && now.job(entry.id)?.state == JobState.Typing
+    val glass = screen != null && entry != null && now.state(entry.id) == JobState.Typing
     val scroll = rememberScrollState()
 
     BoxWithConstraints(Modifier.fillMaxSize().background(look.paper)) {
@@ -416,7 +416,7 @@ private fun OldWay(says: String, text: String) = Column(Modifier.padding(bottom 
 
 /** How the old program wrote a box, when that is more than capitals. From the receipt, or else not at all. */
 private fun writtenAs(now: Now, entry: Mine, key: String): String? =
-    now.job(entry.id)?.receipt?.fields?.find { it.key == key }?.shown?.trim()?.takeIf { it.isNotEmpty() && it != entry.values[key]?.uppercase(java.util.Locale.ROOT) }
+    now.receipt(entry.id)?.fields?.find { it.key == key }?.shown?.trim()?.takeIf { it.isNotEmpty() && it != entry.values[key]?.uppercase(java.util.Locale.ROOT) }
 
 /** One box after Save: closed, being typed in 1994, or typed. typed is set while the machine is in it. */
 @Composable

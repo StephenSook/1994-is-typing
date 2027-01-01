@@ -107,6 +107,7 @@
     <string name="moment">Это займёт минутку.</string>
     <string name="next">Ваша запись следующая в очереди.</string>
     <string name="no">Нет</string>
+    <string name="noAnswer">Старый компьютер не отвечает.</string>
     <string name="noChange">Пока ничего не изменено.</string>
     <string name="notConnected">Старый компьютер ещё не подключён.</string>
     <string name="noted">Отмечено.</string>

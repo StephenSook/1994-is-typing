@@ -27,6 +27,7 @@ import typing1994.contract.JobState
 import typing1994.logic.LockCard
 import typing1994.logic.Now
 import typing1994.logic.Say
+import typing1994.logic.Word
 import typing1994.logic.next
 
 class LiveUpdate : Service() {
@@ -42,6 +43,9 @@ class LiveUpdate : Service() {
         val type = if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SHORT_SERVICE else 0
         ServiceCompat.startForeground(this, NOTE, note(this, parts, card, parts.line.news.value), type)
         parts.following = true
+        // Somebody sees it there, so the shop is asked about it. The line of the app alone proves nothing.
+        parts.line.noticed = id
+        parts.line.rest()
         seen(this)
         follow?.cancel()
         follow = parts.scope.launch {
@@ -67,6 +71,7 @@ class LiveUpdate : Service() {
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         stopSelf()
         follow?.cancel()
+        parts.line.rest()
     }
 
     companion object {
@@ -92,7 +97,7 @@ class LiveUpdate : Service() {
             val there = context.getSystemService(NotificationManager::class.java).activeNotifications.find { it.id == ANSWER }?.notification ?: return
             val id = there.extras.getString(JOB) ?: return
             if (now.mine.none { it.id == id }) return seen(context)
-            if (now.said(id).status.say !in ANSWERS && !now.isShaken(id)) return
+            if (now.said(id).status.say !in ANSWERS && now.word(id) != Word.Checking(again = true)) return
             val next = note(context, parts, LockCard(id, JobState.Saved, 0), now)
             if (listOf(Notification.EXTRA_TITLE, Notification.EXTRA_TEXT).any { "${next.extras.getCharSequence(it)}" != "${there.extras.getCharSequence(it)}" }) show(context, next, ANSWER)
         }

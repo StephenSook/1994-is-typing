@@ -52,9 +52,9 @@ class LineTest {
     private var slow: String? = null
 
     private fun TestScope.line(at: Addresses? = Addresses("https://db.example.org", "k", "https://gate.example.org")) = Line(
-        at, session(), form, SCCV, backgroundScope, { _, url, _, body -> url.substringAfterLast('/').let { asked += it to body; if (it == held) hold?.await(); if (it == slow) delay(50); answers[it]?.invoke(body) ?: throw OFFLINE } },
+        at, session(), form, SCCV, backgroundScope, { _, url, _, body -> url.substringAfterLast('/').let { asked.askedOnceMore(it to body); if (it == held) hold?.await(); if (it == slow) delay(50); answers[it]?.invoke(body) ?: throw OFFLINE } },
         { url, p, ears -> FakeWire(url, p, ears).also { wires += it } }, { start + currentTime + skip }, { UUID.randomUUID().toString() }, disk = StandardTestDispatcher(testScheduler), onError = { errors += it },
-    )
+    ).also { it.listOpen(backgroundScope) }
     private fun TestScope.session() = Session(keep, safe, { start + currentTime + skip }, keep::store, { ids.removeFirstOrNull() ?: Recorded.add.deviceId }, form)
     private fun entry(id: String = Recorded.add.id) = Mine(id, JobKind.Add, form.id, form.version, mapOf("name" to "Maria"), mapOf("name" to "MARIA"))
     private fun server(opens: GuestShop = guest) {
@@ -90,7 +90,7 @@ class LineTest {
         runCurrent()
         assertEquals(listOf(entry().id), sentIds())
         assertTrue(session().waiting().isEmpty())
-        assertEquals("the machine said nothing yet", Say.Refreshing, line.news.value.said(entry().id).status.say)
+        assertEquals("the shop has it, and the machine said nothing yet", Say.Waiting, line.news.value.said(entry().id).status.say)
         val wire = wires.single()
         wire.say(Recorded.snapshot)
         assertEquals(Link.Open, line.news.value.link)
@@ -99,6 +99,9 @@ class LineTest {
         wire.say((Recorded.event("box-started") as BoxSaid).copy(seq = 3))
         assertEquals(entry().id to "name", line.news.value.box)
         wire.say((Recorded.event("job-saved") as JobSaid).copy(seq = 4, receipt = receiptFor(said, rev = 8)))
+        assertEquals("only an answer of the shop proves it", Say.Checking, line.news.value.said(entry().id).status.say)
+        answers["read_job"] = { Reply(200, answerOf(JobInSnapshot(said.id, said.kind, JobState.Saved, (Recorded.event("job-saved") as JobSaid).stateVersion, receipt = receiptFor(said, rev = 8)), guest.shopId).toString()) }
+        line.ask(said.id)
         assertEquals(Say.Saved, line.news.value.said(entry().id).status.say)
         assertEquals(0, line.news.value.unanswered)
     }
@@ -435,7 +438,7 @@ class LineTest {
             Reply(200, answerOf(JobInSnapshot(id, JobKind.Edit, JobState.Waiting, 1, 0), guest.shopId).toString())
         }
         val line = line()
-        line.look(); runCurrent()
+        line.look(); runCurrent(); wires.last().say(Recorded.snapshot.copy(shopId = guest.shopId, jobs = emptyList()))
         val old = entry().copy(kind = JobKind.Edit, row = THERE.let { EditsRow(it.key, it.rowVersion, it.hash) }, record = THERE, shopId = guest.shopId)
         line.post(old); runCurrent()
         val id = line.keep(old)
@@ -478,7 +481,7 @@ class LineTest {
             advanceTimeBy(120_000); runCurrent()
             assertEquals("$name $checking", listOf(0, 0), listOf(store.count(), store.failed().size))
             assertTrue("$name $checking ${keep.all}", keep.all.isEmpty())
-            line.news.value.let { assertTrue(it.answers.isEmpty() && it.failed.isEmpty() && it.mine.isEmpty() && it.unanswered == 0 && it.page == null) }
+            line.news.value.let { assertTrue(it.entries.isEmpty() && it.failed.isEmpty() && it.mine.isEmpty() && it.unanswered == 0 && it.page == null) }
             hold = null; held = null
         }
     }

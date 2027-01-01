@@ -245,7 +245,7 @@ class WayTest {
         for (table in listOf("line", "failed", "used", "kept")) assertEquals(table, 0, rows(table))
         for (words in listOf(WHO, old, shopId, credential)) assertFalse(words, onPhone(words))
         assertNull("the key in the safe", shop.safe.key)
-        now.run { assertTrue(answers.isEmpty() && failed.isEmpty() && page == null && unanswered == 0 && stake == Stake() && shopName == null) }
+        now.run { assertTrue(entries.isEmpty() && failed.isEmpty() && page == null && unanswered == 0 && stake == Stake() && shopName == null) }
         parts.phone.let { assertTrue(it.draft.isEmpty && it.shown == null && it.unused == null) }
         assertEquals(0, shade.activeNotifications.size)
         assertNull("the service of the lock screen", shadowOf(app).nextStartedService.takeIf { parts.following })
@@ -344,7 +344,7 @@ class WayTest {
         open()
         val seen = typing1994.contract.RecordRow(41, parts.form.id, "7", 3, "a".repeat(64), mapOf("name" to "OLD NAME", "city" to "CAMPINAS"), "c".repeat(64))
         rule.runOnUiThread {
-            parts.phone.open(Found(seen, now.shopId!!, now.turn)); parts.phone.change("name", WHO)
+            parts.phone.open(Found(seen, now.shopId!!, now.turn, now.rights)); parts.phone.change("name", WHO)
             shop.set("""{"net":"refuse"}""")
             assertTrue(parts.phone.save(Words(rule.activity).reader))
             val entry = now.mine.single { it.id == parts.phone.shown }
