@@ -31,7 +31,7 @@ On GitHub the screen tests have their own file, `.github/workflows/ios-screens.y
 - **The app covers itself whenever it is not the active one,** so the picture among the last apps holds no words of a customer. The keyboard is a window of the system and stays visible over the cover.
 - **The app opens no shop by itself, and an invitation joins nothing by itself.** A yes on one screen is needed. A scan for a box cannot join: the code does not get the invitation.
 - **The lock screen is driven by the app for now.** It moves on only while the app runs. After 120 seconds without news it says that the state is old. The state it takes (`id, kind, state, stateVersion, queuePosition, rev`) is ready for a push, and an older `stateVersion` is ignored.
-- **The camera reader has a place and no pretence:** `Kit/Sources/Kit/Shop/ScreenReading.swift` is only a protocol for `crates/eye` through UniFFI.
+- **The app reads no old screen with the camera.** The place for such a reader and the package `OldScreen` were taken out on January 1, 2027, because typing into a real old computer is not part of the product.
 
 ## The seven promises
 

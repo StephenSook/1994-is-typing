@@ -1,5 +1,7 @@
 # The shared core for both phones
 
+> Taken out on January 1, 2027: typing into a real old computer is not part of the product. The two app packages (`apps/ios/OldScreen`, `apps/android/oldscreen`) and `scripts/mobile-core` are gone, so the commands below do not run any more. `crates/mobile` is still here. The rest is a record.
+
 `crates/mobile` is one Rust library for iPhone and Android. It reads an old screen from a grey picture, and it types one job with care. The apps do not use it yet. The old computer mode stays hidden until a real camera and a real keyboard route have worked together.
 
 ## Build it

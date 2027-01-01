@@ -196,7 +196,7 @@ side.
 | Shop unreachable, app killed, shop back, app opened | Pixel 10, test shop | Sent once, Saved |
 | Refused, and an undo | Pixel 10, test shop | The old program's own words; "This entry was undone" |
 | Lock screen card | Emulator, Pixel 10 | Android promotes it to a Live Update |
-| Register as a Bluetooth keyboard and leave again | Pixel 10 | Works, nothing was paired |
+| Register as a Bluetooth keyboard and leave again (taken out later) | Pixel 10 | Works, nothing was paired |
 
 Two of these failed at first. After a quick restart WorkManager did not wake,
 so the app has a receiver of its own. And a Pixel kept a lone retry back for
@@ -212,6 +212,8 @@ In the slowest case above the phone was awake and charging. Deep sleep was
 not tried.
 
 ## Bluetooth keyboard
+
+> Taken out on January 1, 2027: typing into a real old computer is not part of the product. No build of the app asks for Bluetooth. The rest is a record.
 
 It is switched off. No screen starts it, and the shipped app does not ask for
 the Bluetooth permission. Only the debug build does, for one test.
