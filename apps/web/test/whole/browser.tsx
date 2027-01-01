@@ -244,12 +244,12 @@ export function browser(by: Chance, words: Said, { lasting = true } = {}) {
       const run = (): Answer => { try { const data = ask(own, name, args); return { data: own && !Array.isArray(data) ? under(lessOf(own, world.blind)(data)) : data, error: null }; } catch (error) { return { data: null, error: error as { code: string }, status: (error as { status?: number }).status ?? 500 }; } };
       const doubts = tabs.map((each) => [each, each.doubts.get(id!)] as const);
       if (name === 'request_undo' && now.get().page?.headRev !== heads.get(args.preview_id as string)) wrongs.push(`H: a yes to a preview of an older book went out for ${id}`);
-      const pictures = now.get().page?.pictures;
+      const pictures = now.get().page?.pictures ?? 0;
       const give = (answer: Answer, moment = own?.moment ?? 0) => {
         stirs++;
         if (tab.dead) return done(BROKEN);
         // It was asked for before the newest picture came in. So it proves nothing and ends no doubt, and the page has to ask again.
-        if (id && !answer.error && name !== 'preview_undo' && pictures !== now.get().page?.pictures) { happened.add('an answer from before a picture'); return done(answer); }
+        if (id && !answer.error && name !== 'preview_undo' && pictures !== (now.get().page?.pictures ?? 0)) { happened.add('an answer from before a picture'); return done(answer); }
         if (name === 'preview_undo' && answer.data) { const { previewId, expectedHead } = answer.data as { previewId: string; expectedHead: number }; heads.set(previewId, expectedHead); }
         // An answer to a question from before the doubt does not end it. Every tab reads the same note about the entry, so it ends for all of them.
         if (!answer.error && answer.data && id) for (const [each, doubt] of doubts) if (each.doubts.get(id) === doubt) each.doubts.delete(id);
