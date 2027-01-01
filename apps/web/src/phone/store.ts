@@ -1,5 +1,6 @@
 import type { JobInSnapshot, LiveEvent } from '@1994/contract';
 import { initial, type EventOf, type Page } from './page';
+import './match';
 
 export { initial, type Page };
 

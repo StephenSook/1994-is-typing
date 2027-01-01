@@ -1,14 +1,11 @@
 // Is this the receipt of this entry? Letters and signs count. Only what the form declares for a box may differ, and the same rules stand in
 // docs/plan/CONTRACT.md, under "The key of a record in a receipt" and "One rule for the fill and one for the pattern".
-import type { Form, JobInSnapshot, Mode, ReceiptView } from '@1994/contract';
-import type { Mine } from '../session';
+import type { ReceiptView } from '@1994/contract';
 import { customer } from '../app/programs/sccv';
-import type { Page } from './store';
+import { judge, newRows, type Sent, type Told } from './proof';
 
-/** What the form says about a receipt: its boxes, the file that a save writes, and where the key of the record stands. */
-export type Told = Pick<Form, 'fields' | 'file' | 'rowKey'>;
-/** The whole entry that this phone sent. `of` and `goneRow` only for one that takes another back. */
-export type Sent = Pick<Mine, 'kind' | 'send' | 'of' | 'goneRow'> & { row?: Pick<NonNullable<Mine['row']>, 'key'> };
+export { newRows, proofOf, type Reading, type Sent, type Told } from './proof';
+
 type Box = ReceiptView['fields'][number];
 
 const unfilled = (text: string) => text.replace(/ +$/, '');
@@ -52,8 +49,6 @@ export const shownRight = (f: Box, form: Told = customer) => {
 export const foundRight = (f: Box, form: Told = customer) => f.found !== undefined && f.found === wanted(f, form);
 /** The whole evidence for one box: the file, and the screen where the program shows it. */
 const proves = (f: Box, form: Told) => foundRight(f, form) && (f.notSeenOnScreen || shownRight(f, form));
-/** Undefined when nobody counted. */
-export const newRows = ({ rowsBefore, rowsAfter }: ReceiptView) => (rowsBefore === undefined || rowsAfter === undefined ? undefined : rowsAfter - rowsBefore);
 
 /** The box with the key names the record that changed, in the file and on the screen. Nothing may be hidden here. */
 function namesItsRecord(f: Box, { kind, changedRowKey }: ReceiptView, form: Told): boolean {
@@ -104,17 +99,4 @@ export function isFor(receipt: ReceiptView, sent: Sent, form: Told = customer): 
     && (kind === 'edit' || fields.every((f) => known.has(f.key) || isPicked(f.key, form) || isHidden(f.key)));
 }
 
-/** Where a receipt is read, and the entry it has to be about. `sent` is only known for an entry of this phone. */
-export interface Reading { page: Page; mode?: Mode; sent?: Sent; form?: Told }
-
-/**
- * What may be said of an entry that the machine calls saved. Everything on the page asks this one rule, so no part of it says more
- * than another: 'unsure' when the receipt speaks against it, and nothing while the receipt is not there, belongs to something else,
- * or the page waits for a new picture of the shop.
- */
-export function proofOf({ id, kind, receipt, stateVersion }: JobInSnapshot, { page, mode, sent, form }: Reading): ReceiptView | 'unsure' | undefined {
-  // An older word about this entry proves nothing any more.
-  if ((page.jobs.get(id)?.stateVersion ?? 0) > stateVersion) return undefined;
-  if (page.needSnapshot || receipt?.jobId !== id || receipt.kind !== kind || receipt.place !== mode || receipt.rev > page.headRev) return undefined;
-  return agrees(receipt, form) && (!sent || isFor(receipt, sent, form)) ? receipt : 'unsure';
-}
+judge.fits = (receipt, sent, form) => agrees(receipt, form) && (!sent || isFor(receipt, sent, form));

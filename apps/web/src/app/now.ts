@@ -1,6 +1,6 @@
 // Everything the page knows about the old computer, in one place. line.ts writes it, the page only reads it.
 import type { CutStatus, Form, JobInSnapshot, Key, ReceiptView, RecordRow, UndoPreview } from '@1994/contract';
-import { proofOf } from '../phone/match';
+import { proofOf } from '../phone/proof';
 import type { Phone } from '../phone/says';
 import type { Page } from '../phone/store';
 import type { Mine } from '../session';
