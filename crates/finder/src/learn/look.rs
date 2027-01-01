@@ -441,10 +441,7 @@ impl Frame {
     /// The question that waits for a key: on the line of the cursor first, then any.
     /// `(S/N)` beside a box is only a hint while the cursor stands in a box of another line and the line was there before.
     pub fn asks(&self, table: &Table, around: &Around) -> Option<Asks> {
-        self.questions(table, around)
-            .into_iter()
-            .filter(|a| a.active)
-            .min_by_key(|a| a.row != self.cursor.0)
+        self.questions(table, around).into_iter().filter(|a| a.active).min_by_key(|a| a.row != self.cursor.0)
     }
 
     /// Answers that stand apart on one line, in brackets or in their own colour, with the cursor or the odd colour on one of them.
@@ -525,7 +522,6 @@ impl Frame {
     pub fn words_before(&self, table: &Table, (r, c, _): At) -> String {
         parts(&self.letters(table, r)[..c]).pop().map(|p| p.1).unwrap_or_default()
     }
-
 }
 
 /// `(S/N)`, `[Y / N]`, `(K/E)` at the start of these cells: the letter for yes and the letter for no.

@@ -33,7 +33,8 @@ impl Private {
     fn marks(&self, line: &[char]) -> Vec<bool> {
         let low = |c: &char| plain(&c.to_string()).chars().next().unwrap_or(*c);
         let bare = |w: &[char]| w.iter().copied().filter(|c| c.is_alphanumeric()).collect::<Vec<_>>();
-        let texts: Vec<Vec<char>> = self.texts.iter().flat_map(|t| t.split_whitespace()).map(|t| t.chars().map(|c| low(&c)).collect()).collect();
+        let texts: Vec<Vec<char>> =
+            self.texts.iter().flat_map(|t| t.split_whitespace()).map(|t| t.chars().map(|c| low(&c)).collect()).collect();
         let mut got = vec![false; line.len()];
         let mut at = 0;
         for word in line.split(|c| c.is_whitespace()) {

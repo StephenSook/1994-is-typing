@@ -289,7 +289,10 @@ fn first(lines: &[(usize, usize, &str)], place: At) -> Result<(), No> {
 #[test]
 fn a_place_for_a_choice_takes_no_text_whatever_its_width() {
     for n in [1, 2, 3, 4, 20] {
-        assert!(matches!(first(&[CHOICE[0], CHOICE[1], (9, 5, "Number:")], (9, 16, n)), Err(No::Allow { .. })), "a dangerous line, {n} cells");
+        assert!(
+            matches!(first(&[CHOICE[0], CHOICE[1], (9, 5, "Number:")], (9, 16, n)), Err(No::Allow { .. })),
+            "a dangerous line, {n} cells"
+        );
         assert!(unknown(first(&[CHOICE[0], CHOICE[2]], (9, 16, n))), "the name of the place, {n} cells");
         assert!(unknown(first(&[(9, 5, "Your choice")], (9, 18, n))), "the words, {n} cells");
     }

@@ -126,9 +126,10 @@ fn typed_at(run: &Run, value: &str) -> Option<usize> {
 fn opened(map: &FormMap, asked: &Vals, run: &Run, form: &Frame) -> Result<(Vals, i32, Frame), String> {
     let table = text::Table::by_name(&map.text.storage.table).ok_or("no such letter table")?;
     let last = run.last.as_ref().ok_or("the second start did not come to its end")?;
-    let (shift, values) =
-        shown(last, &table, map, asked).ok_or("after a new start the screen did not show all values of the record in the places of the form")?;
-    let empty = |b: &BoxRule| [0, shift].into_iter().all(|s| read_box(form, &table, b, s).is_some_and(|v| bare(&v) != bare(&asked[&b.key])));
+    let (shift, values) = shown(last, &table, map, asked)
+        .ok_or("after a new start the screen did not show all values of the record in the places of the form")?;
+    let empty =
+        |b: &BoxRule| [0, shift].into_iter().all(|s| read_box(form, &table, b, s).is_some_and(|v| bare(&v) != bare(&asked[&b.key])));
     let full: Vec<(&BoxRule, Option<usize>)> =
         map.boxes.iter().filter(|b| !bare(&asked[&b.key]).is_empty()).map(|b| (b, typed_at(run, &asked[&b.key]))).collect();
     let own: Vec<&BoxRule> = full.iter().filter(|(b, t)| t.is_none() && b.column != map.key_column && empty(b)).map(|f| f.0).collect();
@@ -251,7 +252,9 @@ fn stayed(raw: &Raw, rule: &BoxRule, value: &str, letters: &text::Table) -> Resu
         let rows: Vec<Filled> = match (find(&old), find(&new)) {
             (Some(a), Some(b)) => differ(&a, &b)?,
             (Some(a), None) => torn(raw, &a, letters)?,
-            (None, _) => return Err((Fate::CannotSay, "the run made a file that was not there before, or nobody could read it before".into())),
+            (None, _) => {
+                return Err((Fate::CannotSay, "the run made a file that was not there before, or nobody could read it before".into()));
+            }
         };
         if !rows.is_empty() {
             left.get_or_insert_default();
@@ -347,7 +350,11 @@ fn torn(raw: &Raw, old: &Table, letters: &text::Table) -> Result<Vec<Filled>, Go
             let raw = now.get(at..at + c.len as usize).unwrap_or_default();
             at += c.len as usize;
             if raw.iter().any(|x| !matches!(x, 0 | 32)) {
-                row.push((c.name.clone(), "C".into(), raw.iter().filter_map(|x| letters.picture(*x)).collect::<String>().trim().to_owned()));
+                row.push((
+                    c.name.clone(),
+                    "C".into(),
+                    raw.iter().filter_map(|x| letters.picture(*x)).collect::<String>().trim().to_owned(),
+                ));
             }
         }
         got.push(row);

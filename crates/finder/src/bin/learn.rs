@@ -1,8 +1,8 @@
 //! Answers the questions of `learn/`, one line of JSON at a time. All decisions are in the library. This only opens files.
 
 use contract::{BookSource, BookTable, FormMap, Reader, Vals};
-use finder::learn::{danger, evidence, gate, invent, look, map, names, place, proof, question, saved};
 use finder::learn::private::Private;
+use finder::learn::{danger, evidence, gate, invent, look, map, names, place, proof, question, saved};
 use finder::table;
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -316,7 +316,15 @@ fn answer(ask: Ask) -> Result<Value, Failed> {
             runs.flat_map(|r| r.steps.iter().map(|s| &s.on).chain(&r.last)).chain(again.iter().map(|a| &a.1)).try_for_each(whole)?;
             let (before, after) = (files(&before)?, files(&after)?);
             let again = again.as_ref().map(|(run, form)| (run, form));
-            serde_json::to_value(proof::prove(&proof::Raw { map: &map, before: &before, after: &after, asked: &asked, run: &run, again, bad: bad.as_deref() }))?
+            serde_json::to_value(proof::prove(&proof::Raw {
+                map: &map,
+                before: &before,
+                after: &after,
+                asked: &asked,
+                run: &run,
+                again,
+                bad: bad.as_deref(),
+            }))?
         }
         Ask::Understood { folder, table, file, known } => {
             serde_json::to_value(evidence::understood(&one_table(&folder, &table, &file)?.columns, 1, &known))?

@@ -110,7 +110,14 @@ pub fn may(frame: &Frame, table: &Table, press: &Press, around: &Around, form: &
 
 /// Does this key need a person first: for a dangerous word, or for a question that nobody read? `going`: a text of ours is going into the place
 /// `at`, and it shows nothing else, with the screen before it when that is known. Before that, what stands there counts like all the rest.
-pub fn asked(frame: &Frame, table: &Table, press: &Press, around: &Around, at: Option<At>, going: Option<Option<&Frame>>) -> Result<(), No> {
+pub fn asked(
+    frame: &Frame,
+    table: &Table,
+    press: &Press,
+    around: &Around,
+    at: Option<At>,
+    going: Option<Option<&Frame>>,
+) -> Result<(), No> {
     let ours = at.filter(|_| going.is_some());
     let text = ours.zip(going);
     if let Some(word) = danger::needs_a_yes(frame, table, press, around, text) {

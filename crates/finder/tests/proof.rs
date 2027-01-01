@@ -168,7 +168,8 @@ fn the_proof_agrees_with_every_made_up_program_about_a_wrong_value() {
         let truth = if takes < 5 {
             // The learner sends the letter a second time and stops there. The one in the browser goes on with the other letters.
             let broke = dice.roll(6) == 0;
-            let sent = if broke { String::new() } else { [wrong[takes..=takes].repeat(2), wrong[takes..].to_owned()][dice.roll(2)].clone() };
+            let sent =
+                if broke { String::new() } else { [wrong[takes..=takes].repeat(2), wrong[takes..].to_owned()][dice.roll(2)].clone() };
             steps.extend(sent.chars().map(|c| Step { on: last.clone(), press: Press::Typed(c), from: Some("code".into()) }));
             if broke { Fate::CannotSay } else { Fate::Refused }
         } else {
@@ -217,7 +218,13 @@ fn the_proof_agrees_with_every_made_up_program_about_a_wrong_value() {
             5 => {
                 let note = [b"ABCDE   ", b"a row   "][dice.roll(2)];
                 add(&mut after, "L.DAT", note);
-                truth = if note[0] == b'A' { Fate::Accepted } else if truth == Fate::Refused { Fate::Unfinished } else { truth };
+                truth = if note[0] == b'A' {
+                    Fate::Accepted
+                } else if truth == Fate::Refused {
+                    Fate::Unfinished
+                } else {
+                    truth
+                };
             }
             6 => {
                 after.get_mut("B.DAT").expect("the file").pop();
@@ -241,7 +248,8 @@ fn the_proof_agrees_with_every_made_up_program_about_a_wrong_value() {
             truth = Fate::CannotSay;
         }
         let values = asked(["Marlin", "312", "7", wrong]);
-        let got = prove(&Raw { map: &map, before: &files(&old()), after: &after, asked: &values, run: &run, again: None, bad: Some("code") });
+        let got =
+            prove(&Raw { map: &map, before: &files(&old()), after: &after, asked: &values, run: &run, again: None, bad: Some("code") });
         let bad = got.bad.expect("a wrong value");
         assert_eq!(bad.fate, truth, "turn {turn}, {takes} letters: {}", bad.how);
         assert_eq!(got.said.state, State::NotSaved);
@@ -273,12 +281,21 @@ fn only_the_program_itself_can_show_the_record_again() {
             shows[i].clear();
             let at = steps.len();
             steps.extend(type_into(i, &mut shows, GOOD[i], None));
-            steps[at].on = Frame { cursor: steps[at].on.cursor, ..shown(std::array::from_fn(|i| if finds { GOOD[i] } else { &asked_for[i] })) };
+            steps[at].on =
+                Frame { cursor: steps[at].on.cursor, ..shown(std::array::from_fn(|i| if finds { GOOD[i] } else { &asked_for[i] })) };
             steps.push(press(&empty(), "Tab"));
         }
         let run = Run { steps, last: Some(shown(std::array::from_fn(|i| shows[i].as_str()))) };
         let (before, after, values) = (files(&old()), with(good()), asked(GOOD));
-        let got = prove(&Raw { map: &map, before: &before, after: &after, asked: &values, run: &no_run(), again: Some((&run, &empty())), bad: None });
+        let got = prove(&Raw {
+            map: &map,
+            before: &before,
+            after: &after,
+            asked: &values,
+            run: &no_run(),
+            again: Some((&run, &empty())),
+            bad: None,
+        });
         // The name finds the record, so it proves nothing by itself.
         let truth = finds && typed[1..].contains(&0) && !typed.contains(&2);
         assert_eq!(got.opened_again, truth, "turn {turn}: {finds} {typed:?} {:?}", got.said.why);
@@ -342,7 +359,9 @@ fn a_dbase_file_that_nobody_can_read_is_an_answer_only_when_its_new_rows_explain
         let steps = [steps.clone(), steps].concat();
         let run = Run { last: Some(steps[0].on.clone()), steps };
         let asked = asked(["Marlin", "312", "7", "ABCDE"]);
-        prove(&Raw { map: &map, before: &before, after, asked: &asked, run: &run, again: None, bad: Some("code") }).bad.expect("a wrong value")
+        prove(&Raw { map: &map, before: &before, after, asked: &asked, run: &run, again: None, bad: Some("code") })
+            .bad
+            .expect("a wrong value")
     };
     let with = |file: &str, bytes: Vec<u8>| {
         let mut f = before.clone();
@@ -365,7 +384,9 @@ fn a_dbase_file_that_nobody_can_read_is_an_answer_only_when_its_new_rows_explain
     assert_eq!(fate(&with("D.DBF", dbf(&[shop[0], ("Tench", "ABCDE", 0, 'x')]))).fate, Fate::Changed);
     // Each group of bytes in the head, alone and together with an unfinished row: version, number of rows, size of the head and of a row, what
     // is reserved, the fields, the end of the fields. What the reader does not look at is no reason to call the file unreadable when it stands alone.
-    for (at, alone) in [(0, true), (4, true), (5, true), (8, true), (10, true), (43, true), (48, true), (128, true), (14, false), (28, false), (60, false)] {
+    for (at, alone) in
+        [(0, true), (4, true), (5, true), (8, true), (10, true), (43, true), (48, true), (128, true), (14, false), (28, false), (60, false)]
+    {
         for by in [1, 255] {
             if alone {
                 assert_eq!(fate(&changed(&shop, at, by)).fate, Fate::CannotSay, "only byte {at}");
@@ -403,7 +424,9 @@ fn what_nobody_can_read_says_nothing() {
     let steps = type_into(2, &mut ["Marlin", "312", "", ""].map(str::to_owned), "A", Some("crew"));
     let run = Run { last: Some(steps[0].on.clone()), steps: [steps.clone(), steps].concat() };
     let mut after = same.clone();
-    let fate = |after: &Files| prove(&Raw { map: &map, before: &same, after, asked: &values, run: &run, again: None, bad: Some("crew") }).bad.expect("bad").fate;
+    let fate = |after: &Files| {
+        prove(&Raw { map: &map, before: &same, after, asked: &values, run: &run, again: None, bad: Some("crew") }).bad.expect("bad").fate
+    };
     assert_eq!(fate(&after), Fate::Refused);
     after.insert("WORK.TMP".into(), b"1".to_vec());
     assert_eq!(fate(&after), Fate::CannotSay);
@@ -413,7 +436,8 @@ fn what_nobody_can_read_says_nothing() {
     map.boxes.iter_mut().for_each(|b| b.required = false);
     let short = Frame { rows: 2, cells: vec![32; 160], colours: vec![7; 160], cursor: (0, 0) };
     for (form, opened) in [(empty(), true), (short, false)] {
-        let got = prove(&Raw { map: &map, before: &same, after: &after, asked: &good, run: &no_run(), again: Some((&again, &form)), bad: None });
+        let got =
+            prove(&Raw { map: &map, before: &same, after: &after, asked: &good, run: &no_run(), again: Some((&again, &form)), bad: None });
         assert_eq!(got.opened_again, opened);
     }
 }

@@ -151,7 +151,8 @@ fn any(text: &str, list: &[&str]) -> bool {
 
 /// Does one of these words say delete, post, close, purge, print or format?
 pub fn dangerous(text: &str) -> bool {
-    words(text).any(|w| starts(&w, DANGER) || starts(&w, CLOSE) || DANGER_WHOLE.contains(&w.as_str()) || INSIDE.iter().any(|i| w.contains(i)))
+    words(text)
+        .any(|w| starts(&w, DANGER) || starts(&w, CLOSE) || DANGER_WHOLE.contains(&w.as_str()) || INSIDE.iter().any(|i| w.contains(i)))
 }
 
 /// The dangerous word on this line, whatever stands around it or between its letters: `[D]elete`, `D E L E T E`, `F2Delete`. It reads no
@@ -173,9 +174,7 @@ pub fn anywhere(line: &str) -> Option<String> {
         let single = parts[i..].iter().take_while(|p| p.chars().count() == 1).count();
         parts[i..(i + single + 1).min(parts.len())].concat()
     });
-    [line.to_owned(), apart, close.clone()].into_iter().chain(joined).find_map(|t| {
-        words(&t).chain([t.clone()]).find(|w| dangerous(w))
-    })
+    [line.to_owned(), apart, close.clone()].into_iter().chain(joined).find_map(|t| words(&t).chain([t.clone()]).find(|w| dangerous(w)))
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
