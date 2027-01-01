@@ -57,10 +57,13 @@ pub(crate) fn only_tells(plan: &Plan, now: Phase) -> bool {
     now.step == Step::File || (plan.file_check && now.step == Step::Save && At::read(now.at).place == plan.map.end_keys.len())
 }
 
-/// After the first save key the record can be there, whatever the program says.
-fn not_a_refusal(end: Action, now: Phase) -> Action {
+/// A refusal says that nothing was saved. After the first save key the record can be there, whatever the program says. A
+/// program without a save question writes each box at once, so there it can be there after the first letter.
+fn not_a_refusal(page: &Page, end: Action, now: Phase) -> Action {
+    let typed = now.step == Step::Fill && now.at > 0 || matches!(now.step, Step::Review | Step::Save);
+    let saving = now.step == Step::Save && At::read(now.at).place > 0;
     match end {
-        Action::Refuse(words) if now.step == Step::Save && At::read(now.at).place > 0 => Action::Unsure(words),
+        Action::Refuse(words) if saving || (typed && page.saves_at_once()) => Action::Unsure(words),
         end => end,
     }
 }
@@ -95,7 +98,7 @@ pub(crate) fn decide(plan: &Plan, memory: &Memory, screen: &Screen, from: Phase)
             Soon(end) => (SETTLE, end),
         };
         if now.tries >= limit {
-            return (not_a_refusal(end, now), DONE);
+            return (not_a_refusal(&page, end, now), DONE);
         }
         return (Action::Wait, Phase { tries: now.tries + 1, ..now });
     }
@@ -304,10 +307,11 @@ fn save(page: &Page, place: usize) -> Next {
     let Some(asks) = keys[..=place].iter().rev().find(|s| s.wait_for.is_some()) else {
         return Later(unsure("the map has no save question"));
     };
+    let in_the_last_box = page.cursor_box() == Some(all - 1);
     let Some(question) = find(page, asks) else {
         return match page.check(None) {
             Err(trouble) => tell(page, trouble, None),
-            Ok(()) if page.cursor_box() == Some(all - 1) => stuck(page, all - 1),
+            Ok(()) if in_the_last_box => stuck(page, all - 1),
             Ok(()) => waiting_for(asks),
         };
     };
@@ -315,6 +319,8 @@ fn save(page: &Page, place: usize) -> Next {
         return stop;
     }
     match page.check(question.area.as_ref()) {
+        // Words that always stand on the form do not say that the program took the last box.
+        Ok(()) if question.area.is_none() && in_the_last_box => stuck(page, all - 1),
         Ok(()) => press(page, &keys[place].press, phase(Step::Save, place + 1)),
         Err(trouble) => tell(page, trouble, None),
     }

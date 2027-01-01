@@ -189,3 +189,28 @@ fn a_step_is_no_end_when_the_last_key_changed_nothing() {
     w.walk(&[(14545, Action::Key(text("23"))), (15158, Action::Key(ENTER))]);
     assert!(matches!(w.until(&recorded(15217)), Action::ScreenVerified(_)));
 }
+
+/// DRAWN list of the cash register, which writes each box at once and asks nothing before it saves.
+#[test]
+fn a_program_that_saves_at_once_never_refuses() {
+    let values = sample("dhpos");
+    let (mut w, mut page) = drawn_start("old_pc", "dhpos", &values);
+    for (key, at) in [("stock", (4, 0)), ("description", (4, 15)), ("tax", (4, 40)), ("price", (4, 44))] {
+        page = page.at(at.0, at.1);
+        assert_eq!(w.until(&page), Action::Key(text(&values[key])));
+        page = page.put(at.0.into(), at.1.into(), &values[key]).at(at.0, at.1 + 1);
+        assert_eq!(w.until(&page), Action::Key(ENTER));
+    }
+    // The price does not let the cursor go. Stock number and description are in the file already.
+    unsure(&w.until(&page), "price");
+
+    // The last box does not let it go either. Esc is the save key here, and it would leave a half written line.
+    let (mut w, full) = drawn_form("dhpos", &values);
+    for _ in 0..100 {
+        assert_eq!(w.see(&full), Action::Wait);
+    }
+    // Something moved, and the cursor is in the last box still.
+    unsure(&w.until(&full.clone().at(4, 52)), "sale");
+    let (mut w, _) = drawn_form("dhpos", &values);
+    assert_eq!(w.until(&full.at(4, 60)), Action::Key(Key::Key(NamedKey::Esc)));
+}

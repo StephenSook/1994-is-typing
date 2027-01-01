@@ -211,9 +211,7 @@ impl<'a> Page<'a> {
             let text: Vec<char> = l.chars().collect();
             locate(&text, cue).map(|at| (r, text, at))
         })?;
-        let title = &self.plan.map.expect_title;
-        let old = self.form().and_then(|f| f.row_text(row as u8)).is_some_and(|old| mentions(&old, cue));
-        if old || (row == usize::from(title.row) && mentions(&title.text, cue)) {
+        if self.on_the_form(cue, Some(row)) {
             return Some(Question { area: None, words: squeezed(&self.lines[row]) });
         }
         let in_a_box = |c: usize| self.plan.map.boxes.iter().any(|b| inside(b.at, row as u8, c as u8));
@@ -222,6 +220,20 @@ impl<'a> Page<'a> {
         let part = |l: &String| l.chars().skip(area.cols.start).take(area.cols.len()).collect::<String>();
         let words = self.lines.iter().skip(area.rows.start).take(area.rows.len()).map(part).collect::<Vec<_>>().join(" ");
         Some(Question { words: squeezed(&words), area: Some(area) })
+    }
+
+    /// Do these words stand on the form all the time, in this row or in any?
+    fn on_the_form(&self, cue: &str, row: Option<usize>) -> bool {
+        let title = &self.plan.map.expect_title;
+        let here = |r: u8| row.is_none_or(|row| row == usize::from(r));
+        let in_row = |r: u8| self.form().and_then(|f| f.row_text(r)).is_some_and(|l| mentions(&l, cue));
+        (here(title.row) && mentions(&title.text, cue)) || (0..Rows::R50.count() as u8).any(|r| here(r) && in_row(r))
+    }
+
+    /// No question comes before the save key of this map: its words are a part of the form itself.
+    pub fn saves_at_once(&self) -> bool {
+        let first = self.plan.map.end_keys.first();
+        first.is_some_and(|s| s.line.is_none() && s.wait_for.as_deref().is_some_and(|cue| self.on_the_form(cue, None)))
     }
 
     fn line_text(&self, line: &QuestionLine) -> String {
@@ -309,9 +321,10 @@ impl<'a> Page<'a> {
     /// and the whole menu must look as it did at the start.
     fn is_back_at(&self, step: Option<&KeyStep>, before: Option<&Screen>) -> bool {
         let Some((cue, line)) = step.and_then(|s| Some((s.wait_for.as_deref()?, s.line.as_ref()))) else { return false };
-        let Some(form) = self.form() else { return self.find(cue, line).is_some() };
-        let on_the_form = (0..form.rows().count() as u8).filter_map(|r| form.row_text(r)).any(|l| mentions(&l, cue));
-        self.find(cue, line).is_some() && (!on_the_form || before.is_some_and(|b| self.same_words(b)))
+        if self.form().is_none() {
+            return self.find(cue, line).is_some();
+        }
+        self.find(cue, line).is_some() && (!self.on_the_form(cue, None) || before.is_some_and(|b| self.same_words(b)))
     }
 
     /// The same words and lines. Numbers, marks and clocks may differ: a menu can count its records.
