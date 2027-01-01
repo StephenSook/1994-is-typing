@@ -93,7 +93,7 @@ fn yes_no_question_answered() {
 fn picks_from_a_list() {
     let (base, bright) = (0x07, 0x70);
     let values = vals(&[
-        ("name", "Sample, Maria"),
+        ("name", "SAMPLE, MARIA"),
         ("address", ""),
         ("district", ""),
         ("city", ""),
