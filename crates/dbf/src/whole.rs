@@ -9,10 +9,11 @@ pub fn whole_table(source: &BookSource, table: &Table) -> Result<(), FileError> 
     let file = &table.file;
     let data = source.files.get(file).map_or(&[][..], Vec::as_slice);
     let head = data.get(..32).ok_or_else(|| short(file, data.len()))?;
-    // Byte 28 says that the index file with the name of the table belongs to it. Nothing stands in the places around it.
+    // Byte 28 says that the index file with the name of the table belongs to it, and then that file is there. Nothing stands in
+    // the places around it.
     let (stem, _) = crate::split_extension(file);
     let own_index = source.files.contains_key(&format!("{stem}.CDX"));
-    if head[12..28].iter().chain(&head[29..]).any(|b| *b != 0) || head[28] > u8::from(own_index) {
+    if head[12..28].iter().chain(&head[29..]).any(|b| *b != 0) || head[28] != u8::from(own_index) {
         return Err(bad(file, 12, "the head says something that we cannot read"));
     }
     if !crate::when::head_day_exists([head[1], head[2], head[3]]) {
@@ -20,6 +21,15 @@ pub fn whole_table(source: &BookSource, table: &Table) -> Result<(), FileError> 
     }
     let two = |at: usize| usize::from(u16::from_le_bytes([head[at], head[at + 1]]));
     let (start, width) = (two(8), two(10));
+    // Behind the columns stand one mark and zeros.
+    let columns = data.get(32..start).unwrap_or_default();
+    let (each, behind) = columns.split_at_checked(32 * table.columns.len()).unwrap_or_default();
+    if behind.first() != Some(&13) || behind[1..].iter().any(|b| *b != 0) {
+        return Err(bad(file, 32 + each.len(), "the head says something behind the columns that we cannot read"));
+    }
+    if data.get(start + table.rows.len() * width..) != Some(&[0x1a]) {
+        return Err(bad(file, data.len(), "the mark for the end of the file is not there"));
+    }
     let mut texts = BTreeSet::new();
     for index in 0..table.rows.len() {
         let mut at = start + index * width + 1;
@@ -46,8 +56,8 @@ fn real_date(raw: &[u8]) -> bool {
     raw.iter().all(|b| *b == b' ') || std::str::from_utf8(raw).is_ok_and(crate::is_day)
 }
 
-/// The head of a memo file names the next free block. The next text goes there, so no text in use may stand behind it, and the
-/// file ends before it. Two rows may share one text, but no text may reach into another one.
+/// The head of a memo file names the next free block. The next text goes there, so it is the first
+/// block behind the end of the file. Two rows may share one text, but no text may reach into another one.
 fn memo_file(source: &BookSource, file: &str, texts: &BTreeSet<(usize, usize)>) -> Result<(), FileError> {
     let (name, data, foxpro) = memo_of(source, file)?;
     let head = data.get(..512).ok_or_else(|| short(name, data.len()))?;
@@ -56,9 +66,8 @@ fn memo_file(source: &BookSource, file: &str, texts: &BTreeSet<(usize, usize)>) 
     } else {
         (512, u32::from_le_bytes([head[0], head[1], head[2], head[3]]))
     };
-    let free = next as u64 * size as u64;
-    if free < data.len() as u64 || next == 0 {
-        return Err(bad(name, 0, "the next free block of the memo file is in use"));
+    if next as usize != data.len().div_ceil(size) {
+        return Err(bad(name, 0, "the next free block of the memo file is not the first one behind its end"));
     }
     if texts.iter().zip(texts.iter().skip(1)).any(|(a, b)| b.0 < a.1) {
         return Err(bad(name, 0, "two texts of the memo file overlap"));

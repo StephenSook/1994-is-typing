@@ -30,6 +30,13 @@ dbg_macro = "deny"
 opt-level = 3
 [profile.dev.package.mobile]
 opt-level = 3
+# The same for the test that damages every part of five books: it hashes and reads some 100,000 books.
+[profile.dev.package.sha2]
+opt-level = 3
+[profile.dev.package.book]
+opt-level = 3
+[profile.dev.package.check]
+opt-level = 3
 
 [profile.release]
 opt-level = 3

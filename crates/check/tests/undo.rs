@@ -218,7 +218,7 @@ fn an_undo_leaves_the_other_files_alone_and_the_index_right() {
     }
     let mut other = undone.clone();
     file(&mut other, TABLE).pop();
-    assert_eq!(undo(&add, &published, &head, &other, 4, as_it_is), Err("side"));
+    assert_eq!(undo(&add, &published, &head, &other, 4, as_it_is), Err("file"));
 }
 
 #[test]
@@ -532,7 +532,7 @@ fn an_undo_leaves_the_line_of_a_later_add() {
     for book in [&mut before, &mut after] {
         let data = file(book, DISKS);
         let end = data.len() - 1;
-        data.splice(end..end, *b" S0200 1");
+        data.splice(end..end, *b" S0200 1 ");
         data[4] += 1;
         saves::disks_again(book);
     }

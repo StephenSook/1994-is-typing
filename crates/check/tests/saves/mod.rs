@@ -217,6 +217,12 @@ pub fn edit_of(id: &str, field: &str, old: &str, new: &str) -> (Input, BookSourc
 /// A restore goes back to `after`, which was revision 0 as well.
 #[allow(dead_code)]
 pub fn on_the_book(kind: &str, input: &Input, before: &BookSource, after: &BookSource, keys: &[&str]) -> Result<Answer, &'static str> {
+    let target = (kind == "restore").then_some(&after.files);
+    check(&job_on_the_book(kind, input, before, after, keys), before, after, target).map_err(|e| e[0].code)
+}
+
+#[allow(dead_code)]
+pub fn job_on_the_book(kind: &str, input: &Input, before: &BookSource, after: &BookSource, keys: &[&str]) -> Input {
     let mut i = serde_json::to_value(input).expect("input");
     let sha = book_sha(&after.files);
     let others: Vec<_> = after.files.iter().filter(|(n, b)| **n != input.map.file && before.files[*n] != **b).map(|(n, _)| n).collect();
@@ -236,14 +242,58 @@ pub fn on_the_book(kind: &str, input: &Input, before: &BookSource, after: &BookS
     draft.as_object_mut().expect("draft").extend(proof.as_object().expect("proof").clone());
     i["draft"] = draft;
     i["parentSha"] = book_sha(&before.files).into();
-    let target = (kind == "restore").then_some(&after.files);
-    if target.is_some() {
+    if kind == "restore" {
         i["targetRev"] = 0.into();
     }
-    check(&serde_json::from_value(i).expect("input"), before, after, target).map_err(|e| e[0].code)
+    serde_json::from_value(i).expect("input")
 }
 
 #[allow(dead_code)]
 pub fn whole_book(kind: &str, input: &Input, before: &BookSource, after: &BookSource, keys: &[&str]) -> Result<(), &'static str> {
     on_the_book(kind, input, before, after, keys).map(drop)
+}
+
+/// The same request about other books, from a runner that hashes and lists what is there. Only the checker can see that
+/// something is wrong. `target` is the book that the undone add left.
+#[allow(dead_code)]
+pub fn ask(input: &Input, parent: &BookSource, child: &BookSource, target: Option<&check::Files>) -> Result<Answer, Vec<check::Reason>> {
+    let mut v = serde_json::to_value(input).expect("input");
+    let other = |name: &&String| **name != input.map.file && parent.files.get(*name) != child.files.get(*name);
+    let names: std::collections::BTreeSet<_> = parent.files.keys().chain(child.files.keys()).filter(other).collect();
+    v["draft"]["otherFilesChanged"] = json!(names);
+    v["draft"]["sha"] = json!(book_sha(&child.files));
+    v["parentSha"] = json!(book_sha(&parent.files));
+    if v["job"]["uploadSha"].is_string() {
+        v["job"]["uploadSha"] = v["draft"]["sha"].clone();
+    }
+    if let Some(files) = target.filter(|_| v["undoes"].is_object()) {
+        v["undoes"]["receipt"]["sha"] = json!(book_sha(files));
+    }
+    check(&serde_json::from_value(v).expect("input"), parent, child, target)
+}
+
+/// The undo of an add that nothing came after. The caller says the hashes with `ask`.
+#[allow(dead_code)]
+pub fn undo_of(add: &Input, before: &BookSource, after: &BookSource) -> Input {
+    let example: Value = serde_json::from_str(include_str!("../../../../packages/contract/recorded/requests/undo.json")).expect("example");
+    let mut job = example["value"].clone();
+    job["targetJobId"] = json!(add.draft.job_id);
+    job["expectedHead"] = json!(1);
+    let contract::Proof::Add { typed, .. } = &add.draft.proof else { panic!("an add") };
+    let said = serde_json::to_value(check(add, before, after, None).expect("the add")).expect("answer");
+    // The book from before the add has the day of an older save. The old computer that makes it again had that day.
+    let day = match &before.files[&add.map.file][..4] {
+        [3, year, month, day] => format!("20{year:02}{month:02}{day:02}"),
+        _ => DAY.to_owned(),
+    };
+    serde_json::from_value(json!({
+        "machineDays": { "start": day, "end": day }, "job": job, "map": add.map, "files": add.files, "parentRev": 1, "parentSha": "",
+        "rowVersion": 1, "targetRev": 1,
+        "undoes": { "receipt": add.draft, "rowVersion": 1, "otherRows": said["otherRows"], "grew": said["grew"] },
+        "draft": {
+            "kind": "undo", "jobId": job["id"], "place": job["place"], "parentRev": 1, "ms": 1, "sha": "",
+            "otherFilesChanged": [], "goneRowKey": typed.file_row_key, "laterJobsSame": true
+        }
+    }))
+    .expect("undo")
 }
