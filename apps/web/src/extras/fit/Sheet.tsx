@@ -1,7 +1,7 @@
 // The answer on one sheet of paper. This is all that gets printed.
 import { brand } from '../../words/brand';
 import { Own } from '../../setup/Own';
-import type { Sample } from '../../setup/samples';
+import { nameOf, type Sample } from '../../setup/samples';
 import type { Key, Words } from '../../setup/words';
 import { LETTERS, type Mark, type Point } from './rules';
 import type { Answers, Row, Sheet as Weighed } from './verdict';
@@ -42,16 +42,17 @@ export function Sheet({ sheet: { verdict, rows, missing }, answers, words, facts
   const { t, list } = words;
   // Nobody could open the program itself. That is the first thing to say under the answer.
   const closed = rows.open.flatMap(({ lines }) => lines).find(({ rule }) => rule.point === 'system' && rule.when === 'unread');
-  const shown = { ...rows, open: closed ? rows.open.filter(({ point }) => point !== 'system') : rows.open };
+  // Only this one line goes up. What else there is to say about the program stays in its row.
+  const shown = { ...rows, open: rows.open.map((row) => ({ ...row, lines: row.lines.filter((line) => line !== closed) })).filter(({ lines }) => lines.length) };
   return (
     <section className="sheet" aria-labelledby="answer" data-verdict={verdict}>
       <header>
-        <h2 id="answer">{t('answer')}</h2>
+        <h2 id="answer" tabIndex={-1}>{t('answer')}</h2>
         <p className="day">{words.day(new Date())}</p>
       </header>
-      {sample && <p className="sample"><strong><Own text={t('sample', { name: sample.name.replace(/\.$/, '') })} /></strong> <bdi dir="ltr">{sample.maker}</bdi>. <a href={`${HOME}programs/${sample.id}/LICENSE`}>{t('pOwn')}</a> <a href={sample.source} dir="ltr">{sample.source.replace(/^https?:\/\/|\/tree\/.*$/g, '')}</a></p>}
-      {/* One piece for a screen reader, so the answer is never heard without what we did not check. */}
+      {/* One piece for a screen reader, so the answer is never heard without whose program it is and what we did not check. */}
       <div role="status">
+        {sample && <p className="sample"><strong><Own text={t('sample', { name: nameOf(sample) })} /></strong> <bdi dir="ltr">{sample.maker}</bdi>. <a href={`${HOME}programs/${sample.id}/LICENSE`}>{t('pOwn')}{sample.licence && <> <bdi dir="ltr">{sample.licence}</bdi></>}</a> {[sample.source, sample.download].map((url) => url && <a key={url} href={url} dir="ltr">{url.replace(/^https?:\/\/|\/tree\/.*$/g, '')}</a>)}</p>}
         <p className="verdict">{t(verdict)}</p>
         {closed && <p className="closed" data-point="system"><Own text={t(closed.rule.why, closed.values)} /></p>}
         {verdict === 'onlyTry' ? <p>{t('next')}</p> : <ul className="grid" data-mark="stops"><Rows rows={rows.stops} answers={answers} words={words} /></ul>}

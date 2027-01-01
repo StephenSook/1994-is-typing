@@ -12,8 +12,10 @@ import type { Owner } from './upload';
 
 export type Problem = 'tooBig' | 'twoFolders' | 'noFiles' | 'noSample' | 'cannotRead' | 'noReader' | 'notText' | 'noScreen';
 /** What came out of one drop. The files themselves are let go as soon as they are read. `sample`: it is a program of ours and not theirs. */
-export type Read<T> = { state: 'none' } | { state: 'reading' } | { state: 'problem'; problem: Problem } | { state: 'read'; name: string; n: number; bytes: number; got: T; sample?: Sample };
-export interface Shop { folder: Read<Examined>; program?: string; answers: Answers; owner: Owner; screen: Read<Finding[]>; cleared: boolean }
+export type Read<T> = { state: 'none' } | { state: 'reading'; sample?: Sample } | { state: 'problem'; problem: Problem; sample?: Sample } | { state: 'read'; name: string; n: number; bytes: number; got: T; sample?: Sample };
+/** `mine`: what the person had before a sample took its place. It comes back when the sample goes. */
+export interface Shop { folder: Read<Examined>; program?: string; answers: Answers; owner: Owner; screen: Read<Finding[]>; cleared: boolean; mine?: Shop }
+export const sampleOf = (read: Read<unknown>) => (read.state === 'none' ? undefined : read.sample);
 
 export const nobody = (): Owner => ({ maker: '', country: '', zone: Intl.DateTimeFormat().resolvedOptions().timeZone, drive: '' });
 /** `cleared`: something of the person went with the old one, and the page has to say so. */
@@ -23,6 +25,12 @@ export function given({ answers, owner, screen }: Shop): boolean {
   const start = nobody();
   return screen.state !== 'none' || Object.keys(answers).length > 0 || (Object.keys(start) as (keyof Owner)[]).some((key) => owner[key] !== start[key]);
 }
+
+/** A file that was still being read is let go. */
+const still = <T,>(read: Read<T>): Read<T> => (read.state === 'reading' ? { state: 'none' } : read);
+const putAway = (s: Shop): Shop => s.mine ?? { ...s, folder: still(s.folder), screen: still(s.screen), cleared: false };
+/** What was said about a sample goes with it. That is told only when nothing of the person's own comes back. */
+const back = (s: Shop): Shop => (s.mine ? { ...s.mine, cleared: given(s) && !given(s.mine) } : s);
 
 type Part = 'folder' | 'screen';
 /** A folder that the browser never finishes to list is given up after this time. */
@@ -38,18 +46,21 @@ export function useShop(reader: Reader) {
 
   const change = (next: Partial<Shop>) => { set((s) => ({ ...s, ...next })); };
   /** Another folder, or none. Everything that was said or shown before belongs to another program. */
-  const fresh = (folder?: Shop['folder']) => { begin('screen'); set((s) => empty(folder, given(s) || (s.cleared && folder?.state === 'problem'))); return begin('folder'); };
+  const fresh = (folder?: Shop['folder']) => { begin('screen'); set((s) => ({ ...empty(folder, given(s) || (s.cleared && folder?.state === 'problem')), mine: folder && sampleOf(folder) && s.mine })); return begin('folder'); };
 
   const chooseFolder = async (get: (gone: Gone) => Promise<Taken>, sample?: Sample) => {
-    const first = shop.folder.state === 'none';
-    if (first) change({ folder: { state: 'reading' } });
-    const n = first ? begin('folder') : fresh({ state: 'reading' });
+    // A sample is never the person's own shop, so nothing of theirs may stand on its sheet.
+    if (sample) { begin('screen'); set((s) => ({ ...empty({ state: 'reading', sample }), mine: putAway(s) })); }
+    else if (shop.mine) { begin('screen'); set(back); }
+    const first = (shop.mine ?? shop).folder.state === 'none';
+    if (first && !sample) change({ folder: { state: 'reading' } });
+    const n = first || sample ? begin('folder') : fresh({ state: 'reading' });
     const gone = () => at.current.folder.n !== n;
     const fail = (problem: Problem) => {
       if (gone()) return;
       // A file must not make the worker start again, for that could be seen from outside. So a screen still being read is only left alone.
       at.current.screen.leave?.();
-      fresh({ state: 'problem', problem });
+      fresh({ state: 'problem', problem, sample });
     };
     const late = setTimeout(() => { fail('cannotRead'); }, WALK);
     at.current.folder.stop = () => { clearTimeout(late); };
@@ -64,7 +75,7 @@ export function useShop(reader: Reader) {
       if (gone()) return;
       // Fewer files read than found: then the lists on the sheet are not whole.
       if (!('examined' in answer) || answer.examined.n !== files.length) { fail('problem' in answer ? answer.problem : 'cannotRead'); return; }
-      change({ folder: { state: 'read', name: files[0]!.path.split('/').find(Boolean)!, n: files.length, bytes: sizeOf(files), got: answer.examined, sample } });
+      change({ folder: { state: 'read', name: files[0]!.path.split('/').find(Boolean)!, n: files.filter((f) => !f.cut).length, bytes: sizeOf(files), got: answer.examined, sample } });
     } catch { fail('cannotRead'); } finally { clearTimeout(late); }
   };
   const chooseScreen = async (files: Picked[]) => {
@@ -82,12 +93,12 @@ export function useShop(reader: Reader) {
   return {
     shop, chooseFolder, chooseScreen,
     startAgain: () => { fresh(); change({ cleared: false }); },
-    takeOut: (part: Part) => { if (part === 'folder') fresh(); else { begin('screen'); change({ screen: { state: 'none' } }); } },
+    takeOut: (part: Part) => { if (part === 'folder') { if (shop.mine) { begin('screen'); begin('folder'); set(back); } else fresh(); } else { begin('screen'); change({ screen: { state: 'none' } }); } },
     /** Another program is another shop too. Only its folder stays. */
     pick: (program: string) => {
       if (shop.program === undefined) { change({ program }); return; }
       begin('screen');
-      set((s) => ({ ...empty(s.folder, given(s)), program }));
+      set((s) => ({ ...empty(s.folder, given(s)), program, mine: s.mine }));
     },
     answer: (next: Partial<Answers>) => { set((s) => ({ ...s, answers: { ...s.answers, ...next } })); },
     tellOwner: (next: Partial<Owner>) => { set((s) => ({ ...s, owner: { ...s.owner, ...next } })); },

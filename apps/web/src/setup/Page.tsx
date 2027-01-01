@@ -10,8 +10,8 @@ import { dropped, LIMIT, picked, type Picked } from './folder';
 import { Own } from './Own';
 import { OwnerForm } from './OwnerForm';
 import { openReader } from './reader';
-import { fetchSample, LARGE, SAMPLES } from './samples';
-import { given, useShop, type Problem, type Read } from './shop';
+import { fetchSample, LARGE, nameOf, SAMPLES } from './samples';
+import { given, sampleOf, useShop, type Problem, type Read } from './shop';
 import { uploadStep, type Need } from './upload';
 import type { Key, Words } from './words';
 
@@ -28,7 +28,7 @@ export function Page({ words, draftWord }: { words: Words; draftWord?: string })
   const title = useRef<HTMLHeadingElement>(null);
 
   const programs = folder.state === 'read' ? folder.got.programs : [];
-  const sample = folder.state === 'read' ? folder.sample : undefined;
+  const sample = sampleOf(folder);
   // A screen that fails is no missing screen. Something was there that we could not read.
   const shown = screen.state === 'read' ? screen.got : screen.state === 'problem' ? FAILED : undefined;
   const sheet = weigh(answers, folder.state === 'read' ? about(folder.got, program) : undefined, shown);
@@ -40,11 +40,13 @@ export function Page({ words, draftWord }: { words: Words; draftWord?: string })
   const why = (problem: Problem) => t(problem, { limit: size(LIMIT), rows: MOST.rows, cols: MOST.cols });
   const tell = (read: Read<unknown>, part: 'folder' | 'screen') => {
     if (read.state === 'none') return null;
-    if (read.state === 'reading') return <p>{t('reading')}</p>;
+    const one = sampleOf(read);
+    const ours = one && <p className="ours"><Own text={t('sample', { name: nameOf(one) })} /></p>;
+    if (read.state === 'reading') return <>{ours}<p>{t('reading')}</p></>;
     const remove = <button type="button" onClick={() => { takeOut(part); }}>{t(part === 'folder' ? 'removeFolder' : 'removeScreen')}</button>;
-    // A failed screen stands on the sheet, so there has to be a way to take it back.
-    if (read.state === 'problem') return <><p className="problem">{why(read.problem)}</p>{part === 'screen' && remove}</>;
-    return <><p>{read.n === 1 ? <bdi className="own">{read.name}</bdi> : <Own text={t('read', { name: read.name, n: read.n, size: size(read.bytes) })} />}</p>{remove}</>;
+    // A failed screen stands on the sheet, and a sample holds the person's own shop back. So there has to be a way to take them out.
+    if (read.state === 'problem') return <>{ours}<p className="problem">{why(read.problem)}</p>{(part === 'screen' || ours) && remove}</>;
+    return <>{ours}<p>{read.n === 1 ? <bdi className="own">{read.name}</bdi> : <Own text={t('read', { name: read.name, n: read.n, size: size(read.bytes) })} />}</p>{remove}</>;
   };
   const needs: Record<Need, string> = { folder: t('folder'), maker: t('maker'), own: t('pOwn'), letters: t('pLetters'), country: t('country'), zone: t('zone'), drive: t('drive'), pcs: t('pPcs') };
   const all: [key: Key, value: string, own?: true][] = [
@@ -81,6 +83,8 @@ export function Page({ words, draftWord }: { words: Words; draftWord?: string })
                 {programs.map(({ path, kind }) => <option key={path} value={path}>{kind === 'windows' ? t('onWindows', { what: path }) : path}</option>)}
               </select>
             </label>}
+            {/* On a phone the sheet stands below all questions. This says that something happened, and leads there. */}
+            {folder.state === 'read' && <p className="jump" data-verdict={sheet.verdict}><strong>{t(sheet.verdict)}</strong> <a href="#answer" onClick={() => { document.getElementById('answer')?.focus(); }}>{t('answer')}</a></p>}
             <Drop title={t('screen')} note={t('screenNote')} choose={t('chooseScreen')}
               onFiles={(list) => { void chooseScreen(alone(list)); }} onDrop={(data) => { void chooseScreen(alone(data.files)); }}>{tell(screen, 'screen')}</Drop>
           </div>
