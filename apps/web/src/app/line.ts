@@ -12,7 +12,7 @@ import { outboxOf, UNKNOWN, type Addresses, type Mine, type Session } from '../s
 import { dropDatabase } from './forget';
 import { jobOf, settled, type Line, type NowStore } from './now';
 import { goesByItself, type OpenShop } from './whichShop';
-import { withPage } from './withPage';
+import { keepsUnsure, withPage } from './withPage';
 
 type Clock = Parameters<typeof live>[0]['clock'];
 interface Options {
@@ -58,6 +58,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
   const answered = (job: JobInSnapshot) => {
     const { answers } = now.get();
     if (job.stateVersion >= (answers.get(job.id)?.stateVersion ?? 0)) now.set({ answers: new Map(answers).set(job.id, job) });
+    keepsUnsure(session, now);
   };
   const head = () => now.get().page?.headRev ?? 0;
   /** A good answer that was on its way while the book changed can be out of date, so the database is asked again. */
@@ -84,6 +85,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
   const onPage = (page: Page) => {
     const before = now.get().page;
     now.set(withPage(now.get(), page, form));
+    keepsUnsure(session, now);
     // The shop has one that it said no to. An earlier send of it was only slow. So nobody says any longer that it is not there.
     for (const { id, refused } of now.get().mine) if (refused && page.jobs.has(id) && !before?.jobs.has(id)) void ask(id).catch(onError);
   };

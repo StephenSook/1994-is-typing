@@ -89,9 +89,15 @@ it('P1 after "Keep it" on an entry that may be there: "It is not there", "Try ag
   await waitFor(() => expect(said()).toContain('Is it there?'), { timeout: 4000 });
   await user.click(await ripe('It is not there'));
   const was = said();
+  const reason = 'A customer with the same words is in the book.';
+  expect(was).not.toContain(reason);
   await user.click(await ripe('Try again'));
   await few();
   expect(said()).not.toBe(was);
+  // The same question once more. The page says why, and still says where to look.
+  expect(said()).toContain('Is it there?');
+  expect(said()).toContain(reason);
+  expect(document.querySelector('.answer-say[role="status"]')!.textContent).toContain(reason);
 }, 20000);
 
 it('files that were found and kept later: "It is not there" has to be said again', async () => {

@@ -9,7 +9,7 @@ import { Ask } from '../phone/view/Ask';
 import { initial, receive } from '../phone/store';
 import { UNKNOWN, type Mine, type Session } from '../session';
 import { jobOf, type Line, type Now, type NowStore } from './now';
-import { withPage } from './withPage';
+import { keepsUnsure, withPage } from './withPage';
 
 interface Options { session: Session; now: NowStore; form: Form; newBook?: boolean; onGone?: (error: unknown) => void; onError?: (error: unknown) => void; open?: typeof openPractice; clear?: typeof clearPractice }
 
@@ -31,7 +31,12 @@ const known = (practice: Practice, now: NowStore) => {
     const id = typed(at) ?? at.mine.find((m) => states(at, m.id) === 'waiting')?.id;
     return id !== shown?.id && at.mine.some((m) => m.id === id) && (shown ? typed(at) && states(at, shown.id) === 'waiting' : !begun) ? id : undefined;
   };
-  const fate: Now['fate'] = (id, lang) => { const how = lost.get(id); return how && { title: wordsOf(lang, () => { now.set({}); })[how] }; };
+  const fate: Now['fate'] = (id, lang) => {
+    const words = () => wordsOf(lang, () => { now.set({}); });
+    const how = lost.get(id);
+    if (how) return { title: words()[how] };
+    return jobOf(now.get(), id)?.reason === 'same_words' ? { why: words().same } : undefined;
+  };
   return { stored: practice.stored(), fate, question: question && { number: question.number, kept: !!question.files, usable: question.usable, under, up } };
 };
 
@@ -66,6 +71,7 @@ export async function openPracticeLine({ session, now, form: whole, newBook, onG
         const page = receive(now.get().page ?? initial(event.shopId), event, Date.now());
         if (practice) onTheList(practice);
         now.set({ ...withPage(now.get(), page, form), shopId: event.shopId, ...(practice && known(practice, now)) });
+        keepsUnsure(session, now);
         tricks.hears(event);
       },
     });
@@ -122,6 +128,7 @@ export async function openPracticeLine({ session, now, form: whole, newBook, onG
   // A question can be there from the start.
   onTheList(book);
   now.set({ practice: 'open', shop: true, shopId: book.shopId, ...known(book, now) });
+  keepsUnsure(session, now);
   // Written while it was still starting, or when the page was closed too early. They get into the line in this order, before anything that comes later.
   // Nobody waits for them here: while the first one is typed, the page needs this line for the plug and for going away.
   for (const entry of session.waiting()) {

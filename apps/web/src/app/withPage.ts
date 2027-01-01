@@ -1,7 +1,8 @@
 import type { Form, JobInSnapshot } from '@1994/contract';
 import { typedSoFar } from '../desk/oldText';
 import { highest, type Page } from '../phone/store';
-import { boxNow, settled, type Now } from './now';
+import type { Session } from '../session';
+import { boxNow, jobOf, settled, type Now, type NowStore } from './now';
 
 /** What changes for the whole page when the machine said something new. */
 export function withPage(before: Now, said: Page, form: Form): Partial<Now> {
@@ -28,4 +29,18 @@ export function withPage(before: Now, said: Page, form: Form): Partial<Now> {
     link: page.needSnapshot ? before.link : 'open',
     quietFrom: page.needSnapshot ? before.quietFrom : undefined,
   };
+}
+
+/** What waits for a person to decide. */
+const UNSURE = new Set<JobInSnapshot['state']>(['unsure', 'set_aside', 'conflict']);
+
+/** The list of this phone is short. An entry that a person has to decide about stays on it until that is done, however many come after it. */
+export function keepsUnsure(session: Session, now: NowStore) {
+  let changed = false;
+  for (const { id, unsure, noted } of session.mine()) {
+    const state = jobOf(now.get(), id)?.state;
+    // Who saw it on the old screen has decided.
+    if (state && (UNSURE.has(state) && noted !== 'there') !== !!unsure) changed = session.mark(id, { unsure: !unsure || undefined }) || changed;
+  }
+  if (changed) now.set({ mine: session.list(now.get().shopId) });
 }

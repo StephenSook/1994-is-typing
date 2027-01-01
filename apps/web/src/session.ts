@@ -22,6 +22,8 @@ export interface Mine {
   taken?: boolean;
   /** It went out to that shop. Without an answer nobody can say that the shop does not have it. */
   tried?: boolean;
+  /** A person has to decide about it. */
+  unsure?: boolean;
   /** That shop said a clear no to it, so it is not there. */
   refused?: boolean;
   /** What a job without a form of its own is about: an entry to take back, a copy to put back. The same wish keeps the same number. */
@@ -160,9 +162,9 @@ export function openSession(open: () => Store = () => localStorage, now: () => n
       const other = this.shop()?.shopId;
       return mine().filter((e) => !shopId || !e.shopId || e.shopId === shopId || e.shopId !== other);
     },
-    /** The list is short, but one that no shop has yet never falls out of it. */
+    /** The list is short, but one that no shop has yet, or that a person has to decide about, never falls out of it. */
     remember(entry: Mine) {
-      return keeps(entry) && write('mine', [entry, ...mine().filter((e) => e.id !== entry.id)].filter((e, i) => i < LAST_JOBS || unsent(e)));
+      return keeps(entry) && write('mine', [entry, ...mine().filter((e) => e.id !== entry.id)].filter((e, i) => i < LAST_JOBS || e.unsure || unsent(e)));
     },
     /** Takes one out: it could not be kept, its words are kept again under another number, or a person throws it away. Nothing else takes an entry
      *  away that no shop has. False: it is still in the list. */

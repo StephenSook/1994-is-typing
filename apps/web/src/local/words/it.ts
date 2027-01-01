@@ -6,4 +6,5 @@ export default {
   changed: "Il record è stato cambiato nel vecchio programma.",
   hint: "I file contengono modifiche che non abbiamo scritto noi. Se rimette la copia, vanno perse.",
   unread: "Il vecchio computer si è fermato prima che potessimo leggerlo.",
+  same: "Nel libro c'è un cliente con le stesse parole.",
 } satisfies Record<Key, string>;

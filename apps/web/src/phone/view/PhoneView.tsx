@@ -61,7 +61,7 @@ export function PhoneView({ phone, onLanguage }: Props) {
       {entry ? (
         <div className="ph-rows" data-many={Object.values(entry.values).filter(Boolean).length > 5 || undefined}>
           {later && phone.fields.filter((f) => entry.values[f.key]).map((field) => (
-            <later.SentRow key={field.key} field={field} form={phone.form} value={entry.values[field.key]!} phase={phaseOf(field.key)} typed={now === field.key ? phone.now.typed : undefined} pattern={patternOf(phone, field.key)} old={phone.old} />
+            <later.SentRow key={field.key} field={field} form={phone.form} value={entry.values[field.key]!} phase={phaseOf(field.key)} typed={now === field.key ? phone.now.typed : undefined} pattern={later.patternOf(phone, field.key)} old={phone.old} />
           ))}
         </div>
       ) : <OpenForm phone={phone} onLanguage={onLanguage} ask={ask} later={later} />}
@@ -136,10 +136,4 @@ function nextBox(e: KeyboardEvent<HTMLFormElement>) {
   if (!next) return;
   e.preventDefault();
   next.focus();
-}
-
-/** How the old program wrote a box, when it put marks of its own into it. From the receipt, or else not at all. */
-function patternOf({ job, entry }: PhoneModel, key: string): string | undefined {
-  const shown = job?.receipt?.fields.find((f) => f.key === key)?.shown?.trim();
-  return shown && /[^\p{L}\p{N} ]/u.test(shown) && shown !== entry?.values[key]?.toUpperCase() ? shown : undefined;
 }

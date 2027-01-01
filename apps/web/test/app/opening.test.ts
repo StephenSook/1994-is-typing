@@ -109,3 +109,21 @@ it('an entry that the book never took, and a person types it by hand: "Keep it" 
   expect(practice().records().filter((r) => r.values.name === 'SAMPLE, ANA')).toHaveLength(1);
   close();
 });
+
+it('an entry of which nobody can tell stays on the list, however many come after it, and goes when it is settled', async () => {
+  let left = 1;
+  const { line, ids, now, practice, session } = await start({
+    pcs: oldComputers(await realChecker(), undefined, { after: (f) => (left-- > 0 ? edited(f, '5', { TELCLI: '(0019)555-0199' }) : f) }), waiting: ['SAMPLE, ANA'],
+  });
+  const { choose, close } = await line;
+  const others = (n: number) => { for (let i = 0; i < n; i++) session.remember({ ...session.mine()[0]!, id: crypto.randomUUID(), taken: true, unsure: undefined }); };
+  const there = () => session.mine().some((m) => m.id === ids[0]);
+  await vi.waitFor(() => expect(practice().question()).toBeDefined(), { timeout: 4000 });
+  others(13);
+  expect([there(), session.mine().length]).toEqual([true, 13]);
+  await choose!('last', practice().question()!.number);
+  await vi.waitFor(() => expect(now.get().stored?.size).toBe(1), { timeout: 4000 });
+  others(1);
+  expect([there(), session.mine().length]).toEqual([false, 12]);
+  close();
+});

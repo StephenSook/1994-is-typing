@@ -26,10 +26,11 @@ const cellFor = (words: string) => (words.length > 22 ? 8 : 12);
 
 /** The foot of the phone after Save. One fact, one next step. */
 export function Answer({ phone }: { phone: PhoneModel }) {
-  const { t } = useWords();
+  const { t, lang } = useWords();
   const { status, job, entry, sample } = phone;
   if (!status || !entry) return null;
   const { key, title, more } = status;
+  const why = phone.now.fate?.(entry.id, lang)?.why;
   const Ask = phone.now.question?.under(entry.id);
   const reason = job?.reason;
   const good = TONES[key] === 'good';
@@ -56,7 +57,7 @@ export function Answer({ phone }: { phone: PhoneModel }) {
         {good && <Tick size={40} />}
         {key === 'typing'
           ? <><PixelText text={title} colour="#ffffff" cell={cellFor(title)} /><span className="bubble-dots" aria-hidden="true"><i /><i /><i /></span></>
-          : <div><p className="answer-title">{title}</p>{more && !Ask && <p className="answer-line">{more}</p>}</div>}
+          : <div><p className="answer-title">{title}</p>{why && !Ask && <p className="answer-line">{why}</p>}{more && !Ask && <p className="answer-line">{more}</p>}</div>}
       </div>
       {key === 'typing' && !sample && more && <p className="answer-line">{more}</p>}
       {key === 'checking' && <i className="reading" aria-hidden="true" />}

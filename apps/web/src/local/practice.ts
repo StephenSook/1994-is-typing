@@ -690,7 +690,10 @@ export async function runPractice(parts: Parts, { onEvent, onGone, pace = 25, da
     if (!old) return undefined;
     if (old.job.kind !== 'add' || JSON.stringify(old.job.values) !== JSON.stringify(values)) throw new Error('Job number reused with a different body');
     const canBeThere = old.doubt && checker.rows(head.files).some((row) => (looked ? isSame : canBe)(old, row));
-    if (!canBeThere && !questions.some((q) => q.entry === id) && ['set_aside', 'conflict', 'unsure'].includes(old.view.state)) {
+    const waits = !questions.some((q) => q.entry === id) && ['set_aside', 'conflict', 'unsure'].includes(old.view.state);
+    // The same question comes again, so the page has to say why.
+    if (waits && canBeThere && looked) step(old, { state: 'unsure', reason: 'same_words' });
+    if (waits && !canBeThere) {
       old.tries = 0;
       if (looked) old.doubt = false;
       step(old, { state: 'waiting' });
