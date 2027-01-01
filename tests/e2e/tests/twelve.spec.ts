@@ -289,6 +289,8 @@ for (const [width, height] of [[1280, 800], [390, 844]] as const) {
     if (width > 700) await page.keyboard.press('Enter');
     await expect(shop.button('Leave it on')).toBeFocused();
     await tabTo(page, 'Cut it');
+    // It takes an answer only after the question could be read.
+    await expect(shop.button('Cut it')).toBeEnabled();
     await page.keyboard.press('Enter');
     await expect(shop.answer).toContainText('Power is off');
     await expect(shop.answer).toContainText('Saved', { timeout: 15000 });

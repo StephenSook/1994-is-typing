@@ -9,14 +9,23 @@ import type { Files } from './pc.worker';
 import { runPractice, type Options, type Practice } from './practice';
 import pack from './sccv/sccv.pack?url';
 
-async function get(url: string) {
-  const answer = await fetch(url);
-  if (!answer.ok) throw new Error(`${answer.status} for a file of the practice copy`);
-  return answer;
+/** A host that sends nothing for so long is gone. A slow one that goes on sending is not. */
+const SILENT = 30000;
+export async function get(url: string, silent = SILENT): Promise<Uint8Array<ArrayBuffer>> {
+  const stop = new AbortController();
+  let timer: ReturnType<typeof setTimeout>;
+  const heard = () => { clearTimeout(timer); timer = setTimeout(() => stop.abort(new Error('nothing came for a file of the practice copy')), silent); };
+  heard();
+  try {
+    const answer = await fetch(url, { signal: stop.signal });
+    if (!answer.ok || !answer.body) throw new Error(`${answer.status} for a file of the practice copy`);
+    const counted = answer.body.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({ transform(piece, on) { heard(); on.enqueue(piece); } }));
+    return new Uint8Array(await new Response(counted).arrayBuffer());
+  } finally { clearTimeout(timer!); }
 }
 /** We pack the big files ourselves, because not every host packs WebAssembly. A host that unpacks them on the way is fine too. */
 async function unpacked(url: string): Promise<Uint8Array<ArrayBuffer>> {
-  const raw = new Uint8Array(await (await get(url)).arrayBuffer());
+  const raw = await get(url);
   if (raw[0] !== 0x1f || raw[1] !== 0x8b) return raw;
   return new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
 }

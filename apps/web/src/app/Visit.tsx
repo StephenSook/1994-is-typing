@@ -36,7 +36,7 @@ export function Visit({ begin, words: first, missed: atFirst = false, tab = alon
 
   const next = useCallback(() => setVisit({ ...begin(), n: n + 1 }), [begin, n]);
   const forget = useCallback(async () => {
-    // It comes with the button that asks for it.
+    // First of all, so that nothing is half gone when it does not come. It comes with the button that asks for it.
     const { forgetBrowser } = await laterParts();
     const databases = session.end();
     await forgetBrowser(databases);

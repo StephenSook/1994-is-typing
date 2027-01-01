@@ -65,7 +65,7 @@ export function PhoneView({ phone, onLanguage }: Props) {
       <footer className="ph-foot" tabIndex={-1} role="group" aria-label={entry ? t('windowRecent') : undefined}>
         {entry && status ? (later ? <later.Answer phone={phone} /> : <PlainAnswer phone={phone} failed={failed} />) : (
           <>
-            <Note note={noteFor(phone, t)} t={t} />
+            <Note note={noteFor(phone, t)} t={t} later={later} />
             <button type="submit" className="ph-main">{t('buttonSave')}</button>
           </>
         )}

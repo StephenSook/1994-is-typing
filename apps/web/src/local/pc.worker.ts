@@ -2,14 +2,15 @@
 // new memory and a new disk, gives it the book, and lets the driver type. So nothing is fetched again after the first start.
 // How the screen is read: js-dos can copy the first megabyte as the old computer sees it. We look once for the place
 // where that memory really is, and read and write there from then on. No picture is ever read.
-import { onMenu, openCustomer, Stop, typeCustomer, type Frame, type Pc, type Plan, type Tell } from './driver';
+import { onMenu, openCustomer, Stop, typeCustomer, type Frame, type Pc, type Plan, type Step } from './driver';
 
 export type Files = [name: string, bytes: Uint8Array][];
 export interface Start { engine: string; /** Not compiled yet. Each worker compiles its own, once. */ wasm: Uint8Array<ArrayBuffer>; files: Files; today: string; seconds: number }
-export type Ask = { op: 'start'; start: Start } | { op: 'type'; plan: Plan } | { op: 'open'; plan: Plan } | { op: 'files' } | { op: 'nights' } | { op: 'rest' } | { op: 'off' };
+export type Ask = { op: 'start'; start: Start } | { op: 'type'; plan: Plan } | { op: 'open'; plan: Plan } | { op: 'files' | 'last' | 'nights' | 'cut' | 'rest' | 'off' };
 export type Answer =
   | { t: 'frame'; cells: Uint8Array; colours: Uint8Array; cursor: [number, number] }
-  | { t: 'tell'; step: Parameters<Tell>[0] }
+  | { t: 'tell'; step: Exclude<Step, { step: 'starting' }> }
+  | { t: 'disk'; files?: Files } // the disk, in the moment when the plug was pulled
   | { t: 'done'; result: unknown }
   | { t: 'stop'; how: Stop['how'] | 'broken'; reason: string };
 
@@ -91,8 +92,13 @@ async function loadEngine(url: string): Promise<Load> {
   return load;
 }
 
+/** So long js-dos has for its own start, and after that the program for its menu. */
+const SLOW = 30000;
 async function start({ engine, wasm, files, today, seconds }: Start) {
-  const [load, code] = await Promise.all([engineOnce ??= loadEngine(engine), compiled ??= WebAssembly.compile(wasm)]);
+  const [load, code] = await Promise.all([
+    engineOnce ??= loadEngine(engine).catch((error: unknown) => { engineOnce = undefined; throw error; }),
+    compiled ??= WebAssembly.compile(wasm).catch((error: unknown) => { compiled = undefined; throw error; }),
+  ]);
   const own = session = `practice ${++count}`;
   base = video = nights = 0;
   clock = Math.max(0, seconds - 10) * 18.2; // so a midnight while it starts counts too
@@ -109,25 +115,33 @@ async function start({ engine, wasm, files, today, seconds }: Start) {
   };
   let ready = () => {};
   const waits = new Promise<void>((done) => { ready = done; });
-  M = await load({
+  // js-dos asks us for its program and then waits for ever. So when that fails we have to say it ourselves.
+  let broke: (error: unknown) => void = () => {};
+  const fails = new Promise<never>((_, fail) => { broke = fail; });
+  fails.catch(() => undefined); // it can break when nobody waits for it any more
+  M = await Promise.race([fails, load({
+    onAbort: (why: unknown) => { broke(new Error(`js-dos stopped: ${String(why)}`)); },
     postMessage: (name: string) => { if (name === 'ws-ready') ready(); },
     instantiateWasm: (imports: WebAssembly.Imports, done: (i: WebAssembly.Instance, m: WebAssembly.Module) => void) => {
-      void WebAssembly.instantiate(code, imports).then((instance) => done(instance, code));
+      WebAssembly.instantiate(code, imports).then((instance) => done(instance, code)).catch(broke);
       return {};
     },
-  });
+  })]);
   tell = (name) => M.messageHandler({ data: { name, props: { sessionId: own } } });
   M.callMain([own]);
-  await waits;
+  const late = sleep(SLOW).then(() => { throw new Stop('stopped', 'js-dos does not answer'); });
+  late.catch(() => undefined);
+  await Promise.race([fails, late, waits]);
   M.FS.mkdirTree('/home/web_user/.jsdos');
   M.FS.writeFile('/home/web_user/.jsdos/dosbox.conf', conf(today));
   M.FS.mkdirTree(BOOK);
   for (const [name, bytes] of files) M.FS.writeFile(`${BOOK}/${name}`, bytes);
+  given = files;
   tell('wc-run');
-  const end = performance.now() + 30000;
+  const end = performance.now() + SLOW;
   while (!find() || !onMenu(frame())) {
     if (performance.now() > end) throw new Stop('stopped', 'the program did not start');
-    await sleep(20);
+    await Promise.race([fails, sleep(20)]);
   }
 }
 
@@ -199,24 +213,41 @@ let resting = false;
 let filming = false;
 let shownAt = 0;
 
+const disk = (): Files => M.FS.readdir(BOOK).filter((n) => !/^\.\.?$/.test(n)).map((n) => [n, M.FS.readFile(`${BOOK}/${n}`)]);
+/** What this computer was given. Before the first key of an entry its disk must still be that, byte for byte. */
+let given: Files = [];
+function untouched() {
+  const now = new Map(disk());
+  if (now.size !== given.length || given.some(([name, old]) => { const b = now.get(name); return b?.length !== old.length || old.some((x, i) => x !== b[i]); })) throw new Stop('touched', 'somebody worked at the old computer');
+}
+/** Reads the disk and switches off in one step, so nobody can type anything between the two. */
+function last(): Files {
+  const files = disk();
+  session = '';
+  return files;
+}
 const jobs = {
   start: (ask: Extract<Ask, { op: 'start' }>) => start(ask.start),
-  type: (ask: Extract<Ask, { op: 'type' }>) => typeCustomer(pc, ask.plan, (step) => { say({ t: 'tell', step }); }),
+  type: (ask: Extract<Ask, { op: 'type' }>) => typeCustomer(pc, ask.plan, (step) => { if ('step' in step && step.step === 'starting') untouched(); else say({ t: 'tell', step }); }),
   open: (ask: Extract<Ask, { op: 'open' }>) => openCustomer(pc, ask.plan),
-  files: async (): Promise<Files> => M.FS.readdir(BOOK).filter((n) => !/^\.\.?$/.test(n)).map((n) => [n, M.FS.readFile(`${BOOK}/${n}`)]),
+  files: async () => disk(),
+  last: async () => last(),
+  cut: async () => { let files: Files | undefined; try { files = last(); } catch { session = ''; } say({ t: 'disk', files }); },
   nights: async () => { watchClock(); return nights; },
   off: async () => { session = ''; filming = resting = false; },
   rest: async () => { resting = true; tell('wc-pause'); },
 };
 
+/** After these the computer is off. */
+const OFF = new Set<Ask['op']>(['last', 'cut', 'off']);
 self.addEventListener('message', (e: MessageEvent<Ask | undefined>) => {
   const ask = e.data;
   if (!ask || !Object.hasOwn(jobs, ask.op)) return;
   filming = true;
-  if (resting && ask.op !== 'off' && ask.op !== 'start') tell('wc-resume');
+  if (resting && !OFF.has(ask.op) && ask.op !== 'start') tell('wc-resume');
   resting = false;
   (jobs[ask.op] as (a: Ask) => Promise<unknown>)(ask).then(
-    (result) => { if (ask.op !== 'off') show(); if (ask.op === 'rest' || ask.op === 'off') filming = false; if (ask.op !== 'off') say({ t: 'done', result }); },
+    (result) => { const off = OFF.has(ask.op); if (!off) show(); if (off || ask.op === 'rest') filming = false; if (ask.op !== 'off' && ask.op !== 'cut') say({ t: 'done', result }); },
     (error: unknown) => { show(); say(error instanceof Stop ? { t: 'stop', how: error.how, reason: error.reason } : { t: 'stop', how: 'broken', reason: String(error) }); },
   );
 });

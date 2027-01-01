@@ -7,6 +7,7 @@ import { Refused } from '../../src/app/preview';
 import { receiptFor } from '../../src/draft-assets/recorded';
 import { ID, mine, openPage } from './open-page';
 import { ofChange, table, waitingJob } from './real-line';
+import { ripe } from './ripe';
 
 const user = userEvent.setup();
 const later = <T,>() => { let done!: (v: T) => void; let fail!: (e: Error) => void; const promise = new Promise<T>((a, b) => { done = a; fail = b; }); return { promise, done, fail }; };
@@ -132,7 +133,7 @@ it('a book that goes on ends the preview at once, and a new one is asked for', a
   expect(asked).toHaveLength(2);
   expect(document.activeElement).toBe(button('Keep it'));
   await act(async () => { asked[1]!.wait.done({ ...preview, expectedHead: 9 }); });
-  await user.click(button('Undo'));
+  await user.click(await ripe('Undo'));
   expect(line.undo.mock.calls.map(([p]) => (p as UndoPreview).expectedHead)).toEqual([9]);
 });
 
@@ -151,7 +152,7 @@ it('the keyboard stays where it is while an undo is on its way, and goes to the 
   line.undo.mockImplementation(() => gone.promise);
   await user.click(button('Undo'));
   await act(async () => { asked[0]!.wait.done(preview); });
-  button('Undo').focus();
+  (await ripe('Undo')).focus();
   await user.keyboard('{Enter}');
   expect(document.activeElement).toBe(button('Undo'));
   // A second Enter asks for nothing.

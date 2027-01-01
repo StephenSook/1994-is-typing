@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { PhoneModel } from '../../app/usePhone';
 import { unsentWords } from '../left';
 import { useWords } from '../../words/use';
+import { Careful } from './Careful';
 
 /** For a phone or a computer that other people use too. It says what goes, and asks once. */
 export function Forget({ phone }: { phone: PhoneModel }) {
@@ -19,7 +20,7 @@ export function Forget({ phone }: { phone: PhoneModel }) {
       {unsent && <p className="forget-lost">{unsent}</p>}
       <div className="answer-pair">
         <button type="button" className="ph-second" autoFocus onClick={() => { back.current = true; setAsked(false); }}>{t('buttonKeep')}</button>
-        <button type="button" className="ph-second" disabled={asked === 'soon'} onClick={() => { setAsked('soon'); void phone.forget().then(() => setAsked(false)); }}>{t('buttonForget')}</button>
+        <Careful what={`forget ${phone.unsent}`} className="ph-second" busy={asked === 'soon'} onAnswer={() => { setAsked('soon'); void phone.forget().then(() => setAsked(false)); }}>{t('buttonForget')}</Careful>
       </div>
     </div>
   );

@@ -12,6 +12,7 @@ import { loadWords } from '../../src/words';
 import { WordsContext } from '../../src/words/use';
 import { plain } from '../look/see';
 import { ID, maria, mine, openPage } from './open-page';
+import { ripe } from './ripe';
 
 const user = userEvent.setup();
 const answer = () => within(document.querySelector<HTMLElement>('.ph-foot')!);
@@ -212,9 +213,9 @@ it.each([
   await hear(job(ID, 'typing'), job(ID, state, more));
   await openLast();
   expect(shown()).toRead(/^Could not tell/);
-  await user.click(page.getByRole('button', { name: 'It is not there' }));
+  await user.click(await ripe('It is not there'));
   expect(session.mine()[0]).toMatchObject({ id: ID, noted: 'missing' });
-  await user.click(page.getByRole('button', { name: 'Try again' }));
+  await user.click(await ripe('Try again'));
   // The shop has not answered yet, so nothing went and nothing is offered.
   expect(line.read.mock.calls).toEqual([[ID]]);
   expect(line.send).not.toHaveBeenCalled();
@@ -223,7 +224,7 @@ it.each([
   const question = page.getByRole('group', { name: 'It may be in already. Save it again?' });
   expect(question).toRead('Then there may be two.');
   expect(line.send).not.toHaveBeenCalled();
-  await user.click(within(question).getByRole('button', { name: 'Save it again' }));
+  await user.click(await ripe('Save it again'));
   expect(line.send).toHaveBeenCalledTimes(1);
   const [sent] = line.send.mock.calls[0]! as [Mine];
   expect(sent.id).not.toBe(ID);
@@ -235,7 +236,7 @@ it('a shop that does not have the old number gets the same number again, and no 
   const { hear, line } = await openPage({ entries: [mine(maria, { taken: true })], line: { read: vi.fn(async () => false) } });
   await hear(job(ID, 'typing'), job(ID, 'set_aside', { reason: 'failed_twice' }));
   await openLast();
-  await user.click(page.getByRole('button', { name: 'Try again' }));
+  await user.click(await ripe('Try again'));
   expect([line.read.mock.calls, line.ask.mock.calls, line.send.mock.calls]).toEqual([[[ID]], [[ID]], []]);
 });
 
@@ -243,7 +244,7 @@ it('an entry that was set aside and is there now is shown as it is, and nothing 
   const { hear, line } = await openPage({ entries: [mine(maria, { taken: true })], line: { read: vi.fn(async () => true) } });
   await hear(job(ID, 'typing'), job(ID, 'set_aside', { reason: 'failed_twice' }));
   await openLast();
-  await user.click(page.getByRole('button', { name: 'Try again' }));
+  await user.click(await ripe('Try again'));
   await hear(job(ID, 'saved', { receipt: receiptFor(ID, mine().send) }));
   expect(shown()).toRead(/^Saved/);
   expect(page.queryByRole('group', { name: 'It may be in already. Save it again?' })).toBeNull();
@@ -257,7 +258,7 @@ it('when nobody could tell, one tap asks again with the same number, and there i
   await openLast();
   expect(shown()).toRead(/^Could not tell/);
   expect(page.queryByRole('button', { name: 'Change it' })).toBeNull();
-  await user.click(answer().getByRole('button', { name: 'Try again' }));
+  await user.click(await ripe('Try again'));
   expect(line.ask.mock.calls).toEqual([[ID]]);
   expect(line.send).not.toHaveBeenCalled();
 });

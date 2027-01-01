@@ -18,7 +18,7 @@ interface Reason { code: string; about: string; why: string }
 
 /** The checker said no. Nothing may be saved. */
 export class Refusal extends Error {
-  constructor(readonly code: string, about: string, why: string) { super(`${code}: ${about}: ${why}`); }
+  constructor(readonly code: string, readonly about: string, why: string) { super(`${code}: ${about}: ${why}`); }
 }
 
 const TABLE = 'cp860';

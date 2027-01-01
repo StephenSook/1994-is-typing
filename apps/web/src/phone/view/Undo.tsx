@@ -2,6 +2,7 @@ import type { UndoPreview } from '@1994/contract';
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 import type { PhoneModel } from '../../app/usePhone';
 import { useWords } from '../../words/use';
+import { Careful } from './Careful';
 
 interface Props { phone: PhoneModel; jobId: string; onOpen: (open: boolean) => void }
 
@@ -53,7 +54,8 @@ export function Undo({ phone, jobId, onOpen }: Props) {
           {at.laterJobs > 0 && <p className="answer-line">{t('undoLater', { count: at.laterJobs })}</p>}
           <div className="answer-pair">
             {keepIt}
-            <button type="button" className="ph-second" onClick={() => { go('sending'); void phone.undo(at).then(() => go(undefined)); }}>{t('buttonUndo')}</button>
+            {/* A list that was read again is another question. */}
+            <Careful what={`undo ${at.previewId}`} className="ph-second" onAnswer={() => { go('sending'); void phone.undo(at).then(() => go(undefined)); }}>{t('buttonUndo')}</Careful>
           </div>
         </div>
       )}

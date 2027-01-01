@@ -3,11 +3,11 @@ import { isEmpty } from '../../app/entry';
 import type { PhoneModel } from '../../app/usePhone';
 import type { Said } from '../../words/use';
 import { NoSignal } from './NoSignal';
-import { reloadPage } from './useLater';
+import { reloadPage, type useLater } from './useLater';
 
 type Kind = 'offline' | 'warn' | 'plain';
-/** `both` = what the shop has in a box, and what the person wrote there. */
-export interface Noted { kind: Kind; title: string; more?: string; both?: { key: string; label: string; theirs?: string; mine?: string }[]; act?: { label: string; run: () => void } }
+/** `both` = what the shop has in a box, and what the person wrote there. `what` = the question that the button answers, when something is typed after it. */
+export interface Noted { kind: Kind; title: string; more?: string; both?: { key: string; label: string; theirs?: string; mine?: string }[]; act?: { label: string; run: () => void; what?: string } }
 
 /** The one line above Save. Two facts are never mixed: this phone, and the old computer. */
 export function noteFor(model: PhoneModel, t: Said['t']): Noted | undefined {
@@ -34,7 +34,8 @@ export function noteFor(model: PhoneModel, t: Said['t']): Noted | undefined {
   }
 }
 
-export function Note({ note, t }: { note?: Noted; t: Said['t'] }) {
+export function Note({ note, t, later }: { note?: Noted; t: Said['t']; later: ReturnType<typeof useLater>['parts'] }) {
+  const { act } = note ?? {};
   return (
     <div className="ph-note" data-kind={note?.kind}>
       {note?.kind === 'offline' && <NoSignal size={18} />}
@@ -47,7 +48,7 @@ export function Note({ note, t }: { note?: Noted; t: Said['t'] }) {
           ))}
         </p>
       )}
-      {note?.act && <button type="button" className="ph-quiet" onClick={note.act.run}>{note.act.label}</button>}
+      {act && (act.what ? later && <later.Careful what={act.what} className="ph-quiet" onAnswer={act.run}>{act.label}</later.Careful> : <button type="button" className="ph-quiet" onClick={act.run}>{act.label}</button>)}
     </div>
   );
 }

@@ -12,6 +12,7 @@ import { openSession, type Mine, type Session } from '../../src/session';
 import '../../src/phone/view/later';
 import { chooseLanguage, loadWords } from '../../src/words';
 import { plain } from '../look/see';
+import { ripe } from './ripe';
 
 const user = userEvent.setup();
 const SHOP = '5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e01';
@@ -85,7 +86,7 @@ it('takes away every entry, id, setting and database, and the page goes on as so
   await user.click(button('Forget everything on this browser'));
   expect(page.getByRole('group', { name: 'Forget everything here?' })).toRead('Never sent: 1');
   expect(document.activeElement).toBe(button('Keep it'));
-  await user.click(button('Forget everything'));
+  await user.click(await ripe('Forget everything'));
 
   await waitFor(() => expect(visits).toHaveLength(2));
   const now = await everything();
@@ -120,7 +121,7 @@ it('a send that was under way writes nothing back, and the next shop meets a new
   expect(await everything()).toContain(ids[0]);
 
   await user.click(button('Forget everything on this browser'));
-  await user.click(button('Forget everything'));
+  await user.click(await ripe('Forget everything'));
   await waitFor(() => expect(visits).toHaveLength(2));
   await act(async () => { answer(); await new Promise((done) => { setTimeout(done, 50); }); });
 
@@ -164,7 +165,7 @@ it('a 401 takes what the shop told, and the customer that is half typed waits fo
   expect(page.getByRole('textbox', { name: 'Name' })).toHold('Half A Customer');
   expect(visits[0]!.session.mine().map((e) => e.id)).toEqual([ids[0]]);
   await user.click(button('Forget everything on this browser'));
-  await user.click(button('Forget everything'));
+  await user.click(await ripe('Forget everything'));
   await waitFor(() => expect(visits).toHaveLength(2));
   expect(page.getByRole('textbox', { name: 'Name' })).toHold('');
   expect(visits[1]!.session.mine()).toEqual([]);

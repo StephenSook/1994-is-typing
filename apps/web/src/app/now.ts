@@ -1,12 +1,17 @@
 // Everything the page knows about the old computer, in one place. line.ts writes it, the page only reads it.
+import type { ComponentType } from 'react';
 import type { CutStatus, Form, JobInSnapshot, Key, RecordRow, ReceiptView, UndoPreview } from '@1994/contract';
+import type { Tricks } from '../local/tricks';
 import { emptied, initial, seeded, settled, type Page } from '../phone/page';
 import type { Phone } from '../phone/says';
 import type { Mine } from '../session';
+import type { Language } from '../words';
 import type { Seen } from './seen';
 
 export { settled } from '../phone/page';
 
+/** What the question needs of the phone. */
+export interface Asks { now: Now; run(work: (line: Line) => Promise<unknown>): Promise<unknown> }
 export interface Now {
   /** off = this build has no address of an old computer. resting = nobody looked at the page yet. */
   link: 'off' | 'resting' | 'opening' | 'open' | 'lost' | 'ended' | 'busy' | 'closed' | 'old';
@@ -53,6 +58,12 @@ export interface Now {
   form?: Form;
   /** Entries that this browser has written down together with their receipt. */
   stored?: ReadonlySet<string>;
+  /** What to say of an entry that was saved and whose record does not stand in the kept book as it was saved. Nothing for all others. */
+  fate?(id: string, lang: Language): { title: string } | undefined;
+  /** The practice copy found something that it did not type, or could not look. Nothing is typed until a person answers the question with this number.
+   *  kept: what was found is kept apart. usable: the shop can go on with it. under: how the page asks, if it asks under this entry.
+   *  up: the entry that comes up by itself, so that the question is seen. */
+  question?: { number: string; kept: boolean; usable: boolean; under(shown: string): ComponentType<{ phone: Asks }> | undefined; up(now: Now, shown: Mine | undefined, begun: boolean): string | undefined };
 }
 /** damaged = the kept book is not what was kept. elsewhere = another tab has it. broken = anything else, such as a file that did not come. */
 export type NotStarted = 'damaged' | 'open_elsewhere' | 'full' | 'closed' | 'broken';
@@ -81,6 +92,10 @@ export interface Line {
   ask(jobId: string): Promise<void>;
   /** The shop's files as they are now, name and bytes. Only the practice copy can give them so far. */
   files?(): [name: string, bytes: Uint8Array][];
+  /** Ways to get in the way of an entry. Only the practice copy has them. The line to the cloud does not. */
+  tricks?: Tricks;
+  /** Goes on with the book as it was found, or with the last good one. Only the practice copy asks that. */
+  choose?(book: 'found' | 'last', question: string): Promise<void>;
   /** Starts again after "busy", "closed" or the end of the shop. */
   again(): void;
   close(): void;
@@ -96,7 +111,7 @@ export const hidden = (now: Now) => ({ gone: now.gone + 1, valuesShown: false, p
  * The one place where a page lets go of a shop: another shop, the end of it, the practice copy or another tab. No value that it was told stays, and no
  * answer to a question from before comes in any more.
  */
-export const letGo = (now: Now) => ({ ...hidden(now), epoch: now.epoch + 1, silent: new Set(), cut: undefined } satisfies Partial<Now>);
+export const letGo = (now: Now) => ({ ...hidden(now), epoch: now.epoch + 1, silent: new Set(), cut: undefined, fate: undefined, question: undefined } satisfies Partial<Now>);
 
 /** The page let go meanwhile. That is no fault, so nobody is told. */
 export class LetGo extends Error {}

@@ -1,4 +1,5 @@
 import { useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react';
+import { Careful } from '../phone/view/Careful';
 import { useWords } from '../words/use';
 
 /** Asks before something that cannot be taken back at once. The quiet answer has the keyboard first. */
@@ -18,7 +19,7 @@ export function Question({ title, line, no, yes, onNo, onYes }: { title: string;
     <div className="ask on-picture" ref={self} role="alertdialog" aria-modal="true" aria-labelledby="ask-title" aria-describedby="ask-line" onKeyDown={keys}>
       <h2 id="ask-title">{title}</h2>
       <p id="ask-line">{line}</p>
-      <div><button type="button" ref={first} onClick={onNo}>{no}</button><button type="button" onClick={onYes}>{yes}</button></div>
+      <div><button type="button" ref={first} onClick={onNo}>{no}</button><Careful what={title} onAnswer={onYes}>{yes}</Careful></div>
     </div>
   );
 }

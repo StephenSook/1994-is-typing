@@ -3,8 +3,10 @@ import { useState, type ReactNode } from 'react';
 import { isEmpty } from '../../app/entry';
 import type { PhoneModel } from '../../app/usePhone';
 import { PixelText } from '../../desk/PixelText';
+import { Trick } from '../../extras/trick';
 import { oldWords } from '../../words';
 import { useWords } from '../../words/use';
+import { Careful } from './Careful';
 import { Cross, Slips, Tick } from './marks';
 import { NoSignal } from './NoSignal';
 import { Proof } from './Proof';
@@ -28,28 +30,35 @@ export function Answer({ phone }: { phone: PhoneModel }) {
   const [undoing, setUndoing] = useState(false);
   if (!status || !entry) return null;
   const { key, title, more, marked, link } = status;
+  const Ask = phone.now.question?.under(entry.id);
   const reason = job?.reason;
+  const good = TONES[key] === 'good';
   // The browser is full. A new practice book is the only thing here that makes room.
   const unclear = key === 'unsure' || key === 'set_aside';
-  const twice = phone.twice && unclear;
+  const twice = !sample && phone.twice && unclear;
   const noRoom = key === 'set_aside' && phone.practising && (reason === 'storage_full' || phone.now.practice === 'full');
   const { sees } = phone.now;
   const said = oldSaid(phone);
-  const button = (label: string, onClick: () => void, main = false): ReactNode => <button type="button" className={main ? 'ph-main' : 'ph-second'} onClick={onClick}>{label}</button>;
-  const next = button(sample ? t('buttonTurn') : t('buttonAnother'), phone.another, true);
+  // One open question, one green button: its own. What leads away from it comes back when it is answered.
+  const look = (main: boolean) => (main && !Ask ? 'ph-main' : 'ph-second');
+  const button = (label: string, onClick: () => void, main = false): ReactNode => <button type="button" className={look(main)} onClick={onClick}>{label}</button>;
+  /** An answer after which something is typed or given up. Each time the entry is in another state it is another question. */
+  const answer = (label: string, onAnswer: () => void, main = false): ReactNode => <Careful what={`${entry.id} ${key} ${job?.stateVersion} ${entry.noted} ${twice}`} className={look(main)} onAnswer={onAnswer}>{label}</Careful>;
+  const next = !Ask && button(sample ? t('buttonTurn') : t('buttonAnother'), phone.another, true);
 
   return (
     <div className="answer" data-tone={TONES[key] ?? 'plain'} data-key={key}>
+      <Trick phone={phone} part="Report" />
       <div className={key === 'typing' ? 'answer-say bubble' : 'answer-say'}>
         {sample && <span className="sr-only">{t('example')}. </span>}
         {key === 'waiting' && <Slips ahead={(status.position ?? 1) - 1} />}
         {/* While an entry is on its way there is a signal. Only a phone without one, or a line that is down, shows the mark. */}
         {(key === 'offline' || (key === 'waiting_on_phone' && more)) && <NoSignal size={28} />}
         {(key === 'refused' || key === 'dropped') && <Cross size={26} />}
-        {TONES[key] === 'good' && <Tick size={40} />}
+        {good && <Tick size={40} />}
         {key === 'typing'
           ? <><PixelText text={title} colour="#ffffff" cell={cellFor(title)} /><span className="bubble-dots" aria-hidden="true"><i /><i /><i /></span></>
-          : <div><p className="answer-title">{title}</p>{more && <p className="answer-line">{more}</p>}{link && <p className="answer-line">{link}</p>}</div>}
+          : <div><p className="answer-title">{title}</p>{more && !Ask && <p className="answer-line">{more}</p>}{link && <p className="answer-line">{link}</p>}</div>}
         {said && <div className="old-words" {...oldWords(phone.form.oldLanguage)}><PixelText text={said} colour="#ffffff" cell={cellFor(said)} /></div>}
       </div>
       {key === 'typing' && !sample && more && <p className="answer-line">{more}</p>}
@@ -57,30 +66,36 @@ export function Answer({ phone }: { phone: PhoneModel }) {
       {(key === 'saved' || key === 'saved_at' || key === 'saved_in_browser') && job?.receipt && <Proof receipt={job.receipt as ReceiptView} form={phone.form} sent={entry.send} />}
       {entry.noted && unclear && <p className="answer-line">{t('noted')}</p>}
 
-      {(key === 'saved' || key === 'saved_at' || key === 'undone' || key === 'undone_at' || key === 'read_back' || key === 'saved_in_browser' || (sample && key !== 'typing')) && next}
-      {sample && key === 'typing' && next}
+      {(good || key === 'saved_at' || key === 'undone' || key === 'undone_at' || sample) && next}
       {!sample && (key === 'dropped' || key === 'unknown') && phone.ended && button(t('buttonNewShop'), phone.intoNewShop, true)}
       {!sample && (key === 'refused' || (key === 'dropped' && !phone.ended)) && button(t('buttonChange'), phone.changeIt, true)}
       {!sample && status.shopSilent && key !== 'unknown' && button(t('buttonRetry'), phone.askNow, true)}
-      {!sample && key === 'unknown' && !phone.ended && button(t('buttonRetry'), phone.askAgain, true)}
-      {!sample && sees && key === 'set_aside' && !noRoom && !twice && (entry.noted === 'there' ? next : button(t('buttonRetry'), phone.tryAgain, true))}
-      {noRoom && <><p className="answer-line">{t('newBookHint')}</p>{button(t('buttonNewBook'), () => phone.practise(true), true)}</>}
-      {!sample && key === 'conflict' && <div className="answer-pair">{entry.kind === 'edit' && button(t('buttonTheirs'), phone.another)}{entry.kind === 'edit' ? button(t('buttonChange'), phone.changeIt, true) : next}</div>}
-      {!sample && !sees && unclear && button(t('buttonAnother'), phone.another, true)}
-      {!sample && sees && key === 'unsure' && !entry.noted && !twice && <div className="answer-pair">{button(t('buttonMissing'), () => phone.note('missing'))}{button(t('buttonThere'), () => phone.note('there'))}</div>}
-      {!sample && sees && twice && (
+      {!sample && key === 'unknown' && !phone.ended && answer(t('buttonRetry'), phone.askAgain, true)}
+      {!sample && sees && key === 'set_aside' && !noRoom && !twice && (entry.noted === 'there' ? next : answer(t('buttonRetry'), phone.tryAgain, true))}
+      {noRoom && <><p className="answer-line">{t('newBookHint')}</p>{answer(t('buttonNewBook'), () => phone.practise(true), true)}</>}
+      {!sample && key === 'conflict' && <div className="answer-pair">{entry.kind === 'edit' && answer(t('buttonTheirs'), phone.another)}{entry.kind === 'edit' ? button(t('buttonChange'), phone.changeIt, true) : next}</div>}
+      {Ask && <Ask phone={phone} />}
+      {!sample && !sees && unclear && !Ask && button(t('buttonAnother'), phone.another, true)}
+      {!sample && sees && key === 'unsure' && !Ask && !twice && (
+        <div className="answer-pair">
+          {entry.noted
+            ? <>{button(t('buttonAnother'), phone.another)}{entry.noted === 'missing' && answer(t('buttonRetry'), phone.tryAgain)}</>
+            : <>{answer(t('buttonMissing'), () => phone.note('missing'))}{answer(t('buttonThere'), () => phone.note('there'))}</>}
+        </div>
+      )}
+      {sees && twice && (
         <div className="undo" role="group" aria-label={t('twiceAsk')}>
           <p className="undo-ask">{t('twiceAsk')}</p>
           {entry.kind === 'add' && <p className="answer-line">{t('twiceHint')}</p>}
-          <div className="answer-pair">{button(t('buttonThere'), () => phone.note('there'))}{button(t('buttonTwice'), phone.sendTwice)}</div>
+          <div className="answer-pair">{answer(t('buttonThere'), () => phone.note('there'))}{answer(t('buttonTwice'), phone.sendTwice)}</div>
         </div>
       )}
-      {!sample && sees && key === 'unsure' && entry.noted && !twice && <div className="answer-pair">{button(t('buttonAnother'), phone.another)}{entry.noted === 'missing' && button(t('buttonRetry'), phone.tryAgain)}</div>}
       {!sample && !['typing', 'saved', 'saved_at', 'undone', 'undone_at', 'refused', 'dropped', 'set_aside', 'conflict', 'unsure', 'read_back', 'saved_in_browser', 'old_app'].includes(key) && button(t('buttonAnother'), phone.another)}
       {phone.throwAway && <ThrowAway key={entry.id} onYes={phone.throwAway} />}
       {key === 'old_app' && isEmpty(phone.draft) && button(t('buttonReload'), () => location.reload(), true)}
       {/* Only an entry that was added can be taken back. While it waits the line can break, and that does not end it. What the page let go of is over. */}
       {(undoing ? key === 'saved' || key === 'saved_at' || key === 'refreshing' : key === 'saved' && !link) && !sample && !marked && entry.kind === 'add' && <Undo key={`${entry.id} ${phone.now.gone}`} phone={phone} jobId={entry.id} onOpen={setUndoing} />}
+      <Trick phone={phone} part="Offer" />
     </div>
   );
 }

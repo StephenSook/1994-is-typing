@@ -5,7 +5,7 @@ import { shownAs } from '../../app/dates';
 import type { Noted } from './Note';
 
 export function askNote({ ask, form, draft, now, openAgain, moveHere, doubt, saveTwice, reader }: PhoneModel, t: Said['t']): Noted | undefined {
-  if (doubt) return { kind: 'warn', title: t('twiceAsk'), more: draft.row ? undefined : t('twiceHint'), act: { label: t('buttonTwice'), run: saveTwice } };
+  if (doubt) return { kind: 'warn', title: t('twiceAsk'), more: draft.row ? undefined : t('twiceHint'), act: { label: t('buttonTwice'), run: saveTwice, what: 'twice' } };
   // The shop has something else in this record now. So the person looks at that before anything is saved.
   if (draft.newer) return { kind: 'warn', title: t('conflict'), more: t('conflictHint'), act: { label: t('buttonReload'), run: openAgain } };
   // Only the words of the person are here. The record is being read, or the shop has none under this number any more.

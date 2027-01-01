@@ -6,6 +6,7 @@ import '../../words/rest';
 parts.twice = twice;
 export { Answer } from './Answer';
 export { askNote } from './askNote';
+export { Careful } from './Careful';
 export { Extras } from './Extras';
 export { LastJobs } from './LastJobs';
 export { SentRows } from './SentRows';

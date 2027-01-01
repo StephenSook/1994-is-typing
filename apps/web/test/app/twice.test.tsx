@@ -6,6 +6,7 @@ import { parts } from '../../src/app/parts';
 import type { Mine } from '../../src/session';
 import { ID, maria, mine, openPage } from './open-page';
 import { phone, waitingJob, settle } from './real-line';
+import { ripe } from './ripe';
 
 const user = userEvent.setup();
 const [A, B, OTHER] = ['5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e01', '5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e02', '5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e03'];
@@ -33,7 +34,7 @@ it('refused words go again without a question once, and after that only when the
   // Another tap on Save is no answer to the question.
   await user.click(button('Save'));
   expect(sent(line)).toHaveLength(1);
-  await user.click(button('Save it again'));
+  await user.click(await ripe('Save it again'));
   expect(new Set([ID, ...sent(line).map((e) => e.id)]).size).toBe(3);
   expect(sent(line)[1]!.send).toEqual(sent(line)[0]!.send);
 });
@@ -60,7 +61,7 @@ it.each([
   await user.click(button('Save'));
   expect(!!page.queryByText(ASKS)).toBe(asks);
   expect(sent(line)).toHaveLength(asks ? 0 : 1);
-  if (asks) await user.click(button('Save it again'));
+  if (asks) await user.click(await ripe('Save it again'));
   expect(sent(line)).toMatchObject([{ shopId: B, kind: 'add' }]);
   expect(sent(line)[0]!.id).not.toBe(ID);
 });
@@ -68,8 +69,8 @@ it.each([
 it('the same words under a new number: what was known of the old number is not known of the new one', async () => {
   const { line, session } = await openPage({ now: { shopId: A }, line: { read: vi.fn(async () => true) }, entries: [mine(maria, { shopId: A, tried: true, taken: true, gone: true, had: true, heard: { version: 4, state: 'saved' }, noted: 'missing' })] });
   await openOld();
-  await user.click(button('Try again'));
-  await user.click(await page.findByRole('button', { name: 'Save it again' }));
+  await user.click(await ripe('Try again'));
+  await user.click(await ripe('Save it again'));
   const [next] = sent(line);
   expect(next!.id).not.toBe(ID);
   for (const word of ['tried', 'taken', 'gone', 'had', 'heard', 'noted'] as const) expect(next![word], word).toBeUndefined();
@@ -98,7 +99,7 @@ it('the same words typed again after the form was emptied are still the same wor
   await user.click(button('Save'));
   expect(page.getByText(ASKS)).toBeSeen();
   expect(sent(line)).toEqual([]);
-  await user.click(button('Save it again'));
+  await user.click(await ripe('Save it again'));
   expect(sent(line)).toHaveLength(1);
   // The old entry was not taken up again, so it is still here.
   expect(session.mine().map((e) => e.id)).toContain(ID);

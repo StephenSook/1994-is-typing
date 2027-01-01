@@ -1,0 +1,31 @@
+/* "Try to fool it": one quiet button, a page of its own for the choice, and a slip of paper above the answer. */
+.ph .trick-open { justify-self: center; margin: -4px 0; }
+
+/* While the visitor chooses there is nothing else on the phone. */
+.ph:has(.trick-choice) > :is(.ph-head, .ph-rows) { display: none; }
+.ph:has(.trick-choice) > .ph-foot { position: static; flex: 1 0 auto; margin: 0; padding: 0; grid-template-rows: 1fr; }
+.answer:has(> .trick-choice) { margin: 0 !important; padding: 18px 20px max(12px, env(safe-area-inset-bottom)); border: 0; background: #fff !important; grid-template-columns: minmax(0, 1fr) !important; }
+.answer:has(> .trick-choice) > :not(.trick-choice) { display: none; }
+.trick-choice { display: grid; align-content: start; gap: 16px; }
+.trick-choice h2 { margin: 0; font-size: 1.625rem; line-height: 2rem; font-weight: 640; letter-spacing: -0.022em; text-wrap: balance; }
+.ph .trick-choice h2:focus { outline: 0; }
+.answer .trick-choice .answer-line { color: var(--muted); }
+.trick-ways { margin: 0 -20px; border-top: 1px solid var(--line); }
+.trick-ways label { display: grid; grid-template-columns: 24px minmax(0, 1fr); align-items: center; gap: 14px; min-height: 60px; padding: 8px 20px; border-bottom: 1px solid var(--line); font-weight: 500; cursor: pointer; }
+.trick-ways input { appearance: none; box-sizing: border-box; width: 24px; height: 24px; margin: 0; border: 2px solid var(--field-line); border-radius: 50%; background: #fff; cursor: pointer; outline: 0; }
+.trick-ways input:checked { border: 7px solid var(--action); }
+.trick-ways label:has(:checked) { background: var(--ok-soft); }
+.trick-ways label:has(:focus-visible) { box-shadow: inset 0 0 0 3px var(--focus); }
+.ph .trick-choice > .ph-quiet { justify-self: center; margin: -8px 0 0; }
+
+.trick-told { width: 100%; display: grid; gap: 6px; padding: 12px 14px; border: 1px solid var(--field-line); border-radius: 10px; background: #fff; font-size: 0.9375rem; line-height: 1.25rem; }
+.trick-told h3 { margin: 0; font-size: 1rem; line-height: 1.25rem; font-weight: 620; text-wrap: balance; }
+.trick-news { display: grid; gap: 6px; color: var(--muted); }
+.trick-change { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
+.trick-change > p { flex: 1 1 6rem; overflow-wrap: anywhere; }
+/* The bytes stand on the black of the old screen, because they are the old computer's. */
+.trick-bytes { display: flex; align-items: center; gap: 8px; padding: 5px 8px; background: #000; color: #fff; }
+.trick-bytes svg { flex: none; }
+.trick-told .trick-found { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 8px; color: var(--text); font-weight: 560; }
+.trick-found svg { color: var(--stop); }
+.trick-told[data-state='through'] { border: 2px solid var(--stop); background: var(--stop-soft); }
