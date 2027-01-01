@@ -15,8 +15,8 @@ button, input, select { font: inherit; color: inherit; }
 /* Words out of the person's own files: only fonts that are on their computer, so a rare letter in a name never fetches one. */
 .own { font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', sans-serif; }
 :is(a, button, select, .field input):focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
-/* "Start again" puts the reader here. It is a place to go on from, not a thing to press. */
-h1:focus { outline: 0; }
+/* "Start again" and the way to the answer put the reader here. It is a place to go on from, not a thing to press. */
+:is(h1, h2):focus { outline: 0; }
 
 .top, main { max-width: 86rem; margin: 0 auto; padding-inline: var(--s-4); }
 .top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 var(--s-4); padding-block: var(--s-2); }
@@ -38,9 +38,15 @@ h1 { font: 400 clamp(2.5rem, 1.6rem + 3.6vw, 4.25rem)/0.92 var(--font-desk); let
 .said { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 var(--s-4); }
 .said p { min-width: 0; padding-block: calc((var(--touch) + 1px - 1.5em) / 2); font-weight: var(--weight-strong); overflow-wrap: anywhere; }
 .said .cleared { flex-basis: 100%; padding-block-start: 0; font-weight: var(--weight-body); }
+.said .ours { flex-basis: 100%; padding-block-end: 0; font-size: var(--size-label); }
 .said .problem { color: var(--bad); }
+.jump { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s-4); }
+.jump[data-verdict='stops'] strong { color: var(--bad); }
+.jump a { display: inline-flex; align-items: center; min-height: calc(var(--touch) + 1px); font-weight: var(--weight-strong); }
 /* One pixel more than the least: Firefox puts a control between two pixels and then measures 43.99. */
-.said button { min-height: calc(var(--touch) + 1px); padding: 0; border: 0; background: none; text-decoration: underline; text-underline-offset: 0.2em; cursor: pointer; }
+:is(.said, .samples) button { min-height: calc(var(--touch) + 1px); padding: 0; border: 0; background: none; text-decoration: underline; text-underline-offset: 0.2em; cursor: pointer; }
+.samples { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s-4); font-size: var(--size-label); }
+.samples p { flex-basis: 100%; }
 .drop > button, .print button { min-height: calc(var(--touch) + 1px); padding: 0 var(--s-4); border: 2px solid var(--line); background: var(--paper); font-weight: var(--weight-strong); cursor: pointer; box-shadow: 3px 3px 0 var(--shadow); }
 :is(.drop > button, .print button):active { transform: translate(1px, 1px); box-shadow: 2px 2px 0 var(--shadow); }
 
@@ -63,10 +69,13 @@ legend, .field > span { display: block; padding-block-end: var(--s-2); font-weig
 .desk { align-self: start; margin-inline: calc(-1 * var(--s-4)); padding: var(--s-4) var(--s-4) var(--s-5); background: var(--desk) radial-gradient(var(--desk-dot) 1px, transparent 1.5px) 0 0 / 6px 6px; }
 .sheet { padding: var(--s-4); background: var(--paper); color: var(--ink); border: 2px solid var(--line); box-shadow: var(--hard-shadow) var(--hard-shadow) 0 var(--shadow); }
 .sheet header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 var(--s-4); color: var(--ink-soft); font-size: var(--size-label); }
-.sheet h2 { font-size: inherit; }
+.sheet h2 { font-size: inherit; scroll-margin-block-start: var(--s-5); }
 .verdict { margin-block: var(--s-2) var(--s-3); font: 400 clamp(2rem, 1.5rem + 1.8vw, 2.75rem)/1 var(--font-desk); text-wrap: balance; }
 [data-verdict='stops'] .verdict { color: var(--bad); }
-.note, .missing { margin-block: var(--s-3); }
+.note, .missing, .closed, .sample { margin-block: var(--s-3); }
+.sample { padding-block-end: var(--s-2); border-block-end: 2px solid var(--line); font-size: var(--size-label); overflow-wrap: anywhere; }
+.sample a { display: inline-block; padding-block: 0.35rem; margin-inline-end: var(--s-3); }
+.closed { color: var(--bad); font-weight: var(--weight-strong); overflow-wrap: anywhere; }
 .sheet dl { margin-block: var(--s-4) 0; display: grid; gap: 0 var(--s-5); grid-template-columns: repeat(auto-fill, minmax(min(12rem, 100%), 1fr)); font-size: var(--size-label); }
 .sheet dl > div { padding-block: var(--s-1); }
 .sheet dt { color: var(--ink-soft); }
@@ -108,6 +117,8 @@ legend, .field > span { display: block; padding-block-end: var(--s-2); font-weig
 @media (min-width: 64rem) {
   main { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: var(--s-6) var(--s-7); }
   .intro { grid-column: 1 / -1; }
+  /* Here the sheet stands beside the folder. */
+  .jump { display: none; }
   .desk { grid-area: 2 / 2 / 4 / 3; margin-inline: 0; padding: var(--s-5); align-self: stretch; }
   .sheet { position: sticky; top: var(--s-5); padding: var(--s-5); }
 }
@@ -121,7 +132,8 @@ legend, .field > span { display: block; padding-block-end: var(--s-2); font-weig
   main, .desk, .sheet { display: block; max-width: none; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; position: static; }
   body { font-size: 9pt; line-height: 1.17; }
   .verdict { font-size: 20pt; margin-block: 1mm; }
-  .note, .missing { margin-block: 1mm; }
+  .note, .missing, .closed, .sample { margin-block: 1mm; }
+  .sample, .sample a { padding: 0; font-size: inherit; }
   .sheet dl { margin-block: 2mm 0; }
   .sheet header, .sheet dl, .grid li > div, .never { font-size: inherit; }
   .grid li { grid-template-columns: 34mm minmax(0, 1fr); padding-block: 0.4mm; break-inside: avoid; }
