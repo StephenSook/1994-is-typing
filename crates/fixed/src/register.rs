@@ -3,6 +3,7 @@ use crate::{FileError, FileProblem, error};
 use contract::{Diff, FixedLayout, Folder, Refused, SideChange, SideKind};
 
 pub(crate) const FILE: &str = "KEYSHOP.TBL";
+pub(crate) const INDEX: &str = "KEYSHOP.IDX";
 
 pub(super) fn validate(layout: &FixedLayout, data: &[u8]) -> Result<(), FileError> {
     let has = |name, kind, at, len| layout.columns.iter().any(|c| c.name == name && c.kind == kind && c.at == at && c.len == len);
@@ -67,11 +68,11 @@ pub(crate) fn check_changes(before: &Folder, after: &Folder, allowed: &[SideChan
 pub(crate) fn wrong_index(folder: &Folder) -> Option<Refused> {
     let table = folder.tables.iter().find(|t| t.file == FILE)?;
     let valid =
-        folder.files.get("KEYSHOP.IDX").is_some_and(|index| {
+        folder.files.get(INDEX).is_some_and(|index| {
             index.len() == table.rows.len()
                 && table.rows.iter().zip(index).all(|(row, &byte)| {
                     if row.deleted { byte == 0 } else { row.key.parse::<u64>().is_ok_and(|n| n % 256 == u64::from(byte)) }
                 })
         });
-    (!valid).then(|| Refused { file: "KEYSHOP.IDX".into(), why: "the index does not match the stock list".into() })
+    (!valid).then(|| Refused { file: INDEX.into(), why: "the index does not match the stock list".into() })
 }

@@ -3,24 +3,9 @@ use contract::{BoxRule, Calendar, Column, DateOrder, DateRule, FormMap, LetterOr
 
 /// Year, month and day of a day that exists.
 fn day(s: &str) -> Option<(u32, u32, u32)> {
-    if s.len() != 8 || !s.bytes().all(|b| b.is_ascii_digit()) {
-        return None;
-    }
-    let year = s[..4].parse::<u32>().ok()?;
-    let month = s[4..6].parse::<u32>().ok()?;
-    let day = s[6..].parse::<u32>().ok()?;
-    let leap = year.is_multiple_of(4) && (!year.is_multiple_of(100) || year.is_multiple_of(400));
-    let last = match month {
-        2 => 28 + u32::from(leap),
-        4 | 6 | 9 | 11 => 30,
-        1..=12 => 31,
-        _ => return None,
-    };
-    (year > 0 && day > 0 && day <= last).then_some((year, month, day))
-}
-
-pub fn is_day(s: &str) -> bool {
-    day(s).is_some()
+    let part = |from: usize, to: usize| s.get(from..to)?.parse().ok();
+    book::is_day(s).then_some(())?;
+    Some((part(0, 4)?, part(4, 6)?, part(6, 8)?))
 }
 
 fn date(rule: &DateRule, s: &str) -> Option<String> {
@@ -103,11 +88,11 @@ pub fn fits(b: &BoxRule, s: &str) -> bool {
         return false;
     }
     let Some(mask) = &b.mask else { return b.read_back != ReadBack::Masked };
-    mask.chars().count() <= usize::from(b.at.2) && in_mask(b, s)
+    mask.chars().count() <= usize::from(b.at.2) && shown_in_mask(b, s)
 }
 
 /// Every place of the mask holds a letter that may stand there. An empty box fits too, and so does every value without a mask.
-pub fn in_mask(b: &BoxRule, s: &str) -> bool {
+fn in_mask(b: &BoxRule, s: &str) -> bool {
     let Some(mask) = b.mask.as_ref().filter(|_| !s.is_empty()) else { return true };
     let mut letters = s.chars();
     for m in mask.chars() {
@@ -122,6 +107,13 @@ pub fn in_mask(b: &BoxRule, s: &str) -> bool {
         }
     }
     letters.next().is_none()
+}
+
+/// The one rule for a value in a box with a mask. A column of numbers keeps no zeros in front, so the postcode 01310-100 is
+/// 1310100 there, and a phone sends it so. Such a number can be shorter than its mask. Every other value fills all of it.
+pub fn shown_in_mask(b: &BoxRule, s: &str) -> bool {
+    let places = b.mask.as_ref().map_or(usize::MAX, |mask| mask.chars().filter(|m| matches!(m, '9' | 'X')).count());
+    in_mask(b, s) || b.number.is_some() && s.len() <= places && s.bytes().all(|c| c.is_ascii_digit())
 }
 
 pub fn read(b: &BoxRule, c: &Column, map: &FormMap, row: &Row, want: &str) -> Result<(String, String), Reason> {
@@ -230,7 +222,14 @@ pub fn stored(c: &Column, map: &FormMap, raw: &str) -> Option<(Vec<u8>, Vec<u8>)
     let data = if c.kind == "digits" {
         let digits = raw.replace('.', "");
         let significant = digits.trim_start_matches('0');
-        if significant.is_empty() { vec![b'0'] } else { significant.as_bytes().to_vec() }
+        // An empty box leaves the column empty. The number nothing is a 0.
+        if digits.is_empty() {
+            vec![]
+        } else if significant.is_empty() {
+            vec![b'0']
+        } else {
+            significant.as_bytes().to_vec()
+        }
     } else {
         text::encode(raw, &map.text.storage).ok()?
     };
@@ -291,6 +290,14 @@ mod tests {
     fn row(value: &str, bytes: &str) -> Row {
         let one = |s: String| [("N".to_owned(), s)].into();
         Row { number: 1, key: "1".into(), deleted: false, values: one(value.into()), bytes: one(text::raw_hex(bytes.as_bytes())) }
+    }
+
+    /// Invented: no form of ours has a box that may be empty over such a column.
+    #[test]
+    fn an_empty_number_is_blank_and_not_0() {
+        let map: FormMap = serde_json::from_str(include_str!("../../../programs/dhpos/map.json")).expect("map");
+        let whole = |raw| stored(&column("digits", 7, 2), &map, raw).expect("fits").1;
+        assert_eq!([whole(""), whole("0.00"), whole("1.50")], [b"       ", b"      0", b"    150"]);
     }
 
     #[test]

@@ -347,12 +347,12 @@
     {
       "file": "SOCIOS01.CDX",
       "kind": "index",
-      "note": "its own list by number"
+      "note": "its own list by name"
     },
     {
       "file": "SOCIOS02.CDX",
       "kind": "index",
-      "note": "its own list by name"
+      "note": "its own list by number"
     }
   ],
   "text": {

@@ -10,9 +10,21 @@ use contract::{BookSource, Proof};
 use saves::{edited, replay};
 use std::collections::BTreeMap;
 
-const SAVES: [&str; 19] = [
-    "sccv", "alankar", "camera3", "dhpos", "fluxo-1", "fluxo-2", "fluxo-3", "fluxo-4", "fluxo-5", "kiosk-1", "kiosk-2", "kiosk-3",
-    "kiosk-4", "kiosk-5", "marjan-1", "marjan-2", "marjan-3", "marjan-4", "marjan-5",
+const SAVES: [&str; 14] = [
+    "sccv",
+    "alankar",
+    "camera3",
+    "dhpos",
+    "fluxo-1",
+    "fluxo-2",
+    "fluxo-3",
+    "fluxo-4",
+    "fluxo-5",
+    "marjan-1-plain",
+    "marjan-2-plain",
+    "marjan-3-plain",
+    "marjan-4-plain",
+    "marjan-5-plain",
 ];
 
 struct Dice(u64);

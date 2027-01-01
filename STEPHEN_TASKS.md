@@ -42,8 +42,7 @@
 | H5 | Two-step sign-in on GitHub and AWS | Thu Dec 31 |
 | H6 | Pick the room and the phone form | Thu Dec 31 |
 | H7 | Two test phones | Thu Dec 31 |
-| H8 | Apple push key, Google ID check, Firebase project | Sat Jan 2 |
-| H9 | Keyboard board and adapter, $15 to $40 (ESTIMATE) | Sat Jan 2 |
+| H8 | Apple push key (the Firebase project is made, and Google asks for no further ID check) | Sat Jan 2 |
 | H10 | Find people who speak Portuguese, Spanish and German, 20 minutes each | Fri Jan 8 |
 | H12 | Publish | Tue Jan 12, 7 PM |
 

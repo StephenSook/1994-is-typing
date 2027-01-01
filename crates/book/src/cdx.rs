@@ -33,9 +33,19 @@ pub struct Cdx<'a> {
     /// The header of the list of names, without its first twelve bytes.
     pub shape: &'a [u8],
     pub tags: Vec<Tag<'a>>,
-    /// The start of every block of 512 bytes that is in use.
-    pub live: BTreeSet<u32>,
 }
+
+/// The most that an index of this table can hold, so that a small hostile file cannot fill the memory.
+#[derive(Debug, Clone, Copy)]
+pub struct Most {
+    /// Keys in one index: the rows of the table.
+    pub entries: usize,
+    /// Bytes of all keys in the file, when they are unpacked.
+    pub bytes: usize,
+}
+
+/// What a key needs in memory beside its own bytes.
+const BESIDE: usize = 48;
 
 fn two(d: &[u8], at: usize) -> Option<usize> {
     Some(usize::from(u16::from_le_bytes(d.get(at..at + 2)?.try_into().ok()?)))
@@ -45,28 +55,31 @@ fn four(d: &[u8], at: usize) -> Option<u32> {
     Some(u32::from_le_bytes(d.get(at..at + 4)?.try_into().ok()?))
 }
 
-/// `is_number` says whether an expression makes numbers. Their keys end in zeros and not in spaces.
-pub fn read<'a>(d: &'a [u8], is_number: impl Fn(&str) -> bool) -> Option<Cdx<'a>> {
+/// The whole file is proven: every block of 512 bytes is used once. `is_number` says whether an expression makes numbers. Their keys end in zeros and not in spaces.
+pub fn read<'a>(d: &'a [u8], most: Most, is_number: impl Fn(&str) -> bool) -> Option<Cdx<'a>> {
     if !d.len().is_multiple_of(PAGE) {
         return None;
     }
-    let mut file = File { d, live: BTreeSet::new(), free: BTreeSet::new() };
-    let names = file.tag(0, Vec::new(), &is_number)?;
+    let mut file = File { d, live: BTreeSet::new(), left: most.bytes };
+    // Each index needs three blocks at least.
+    let names = file.tag(0, Vec::new(), d.len() / (3 * PAGE), &is_number)?;
     // The list of names is an index too, without a rule. Its records are the places of the other headers.
     if !names.expression.is_empty() {
         return None;
     }
     let mut tags = Vec::new();
     for (at, name) in names.entries {
-        tags.push(file.tag(at, name, &is_number)?);
+        tags.push(file.tag(at, name, most.entries, &is_number)?);
     }
-    (!tags.is_empty() && file.free.is_disjoint(&file.live)).then_some(Cdx { shape: names.shape, tags, live: file.live })
+    // Every block of the file is in use. None of the real ones has a free block.
+    (!tags.is_empty() && file.live.len() * PAGE == d.len()).then_some(Cdx { shape: names.shape, tags })
 }
 
 struct File<'a> {
     d: &'a [u8],
     live: BTreeSet<u32>,
-    free: BTreeSet<u32>,
+    /// How many bytes of keys may still come.
+    left: usize,
 }
 
 impl<'a> File<'a> {
@@ -77,7 +90,7 @@ impl<'a> File<'a> {
         self.live.insert(at).then_some(page)
     }
 
-    fn tag(&mut self, at: u32, name: Vec<u8>, is_number: &impl Fn(&str) -> bool) -> Option<Tag<'a>> {
+    fn tag(&mut self, at: u32, name: Vec<u8>, most: usize, is_number: &impl Fn(&str) -> bool) -> Option<Tag<'a>> {
         self.page(at)?;
         self.page(at.checked_add(PAGE as u32)?)?;
         let head = self.d.get(at as usize..at as usize + HEAD)?;
@@ -93,14 +106,10 @@ impl<'a> File<'a> {
         }
         let words = head.get(PAGE..)?.get(two(head, 508)?..)?;
         let expression = std::str::from_utf8(words.split(|&b| b == 0).next()?).ok()?;
-        let spare = four(head, 4)?;
-        if spare != 0 && spare != NOTHING {
-            if !(spare as usize).is_multiple_of(PAGE) || spare as usize >= self.d.len() {
-                return None;
-            }
-            self.free.insert(spare);
+        if ![0, NOTHING].contains(&four(head, 4)?) {
+            return None;
         }
-        let mut tree = Tree { key_len, fill: if is_number(expression) { 0 } else { b' ' }, entries: Vec::new(), leaves: Vec::new() };
+        let mut tree = Tree { most, key_len, fill: if is_number(expression) { 0 } else { b' ' }, entries: Vec::new(), leaves: Vec::new() };
         tree.walk(self, four(head, 0)?, true, DEEPEST)?;
         // Each page of keys names the pages beside it, and a program that reads on goes along them.
         let beside = |i: Option<usize>| i.and_then(|i| tree.leaves.get(i)).map_or(NOTHING, |l| l.0);
@@ -112,6 +121,7 @@ impl<'a> File<'a> {
 }
 
 struct Tree {
+    most: usize,
     key_len: usize,
     fill: u8,
     entries: Vec<(u32, Vec<u8>)>,
@@ -128,6 +138,11 @@ impl Tree {
         }
         if kind & 2 != 0 {
             self.leaves.push((at, four(page, 4)?, four(page, 8)?));
+            // Asked before any key is unpacked.
+            if count > self.most - self.entries.len() {
+                return None;
+            }
+            file.left = file.left.checked_sub(count * (self.key_len + BESIDE))?;
             return self.keys(page, count);
         }
         // A page above the keys: the last key under each page, its record, and where the page is. Both numbers big end first.

@@ -36,6 +36,16 @@ describe('what the page knows', () => {
     expect(next(s, { t: 'answered', lanes: 2 })).toMatchObject({ now: 'running', verdict: undefined, tests: { test: { good: 0 } } });
   });
 
+  it('remembers that a date was not proven, until the tests run again', () => {
+    const s = go([{ t: 'try', part: 'test', ok: true, undated: true }, { t: 'try', part: 'unseen', ok: true, undated: false }]);
+    expect(s).toMatchObject({ undated: true, tests: { test: { good: 1 }, unseen: { good: 1 } } });
+    expect(next(s, { t: 'stage', stage: 'test' }).undated).toBeUndefined();
+    expect(next(s, { t: 'answered', lanes: 2 }).undated).toBeUndefined();
+    const read = go([{ t: 'try', part: 'test', ok: true, unread: true }, { t: 'try', part: 'unseen', ok: true, unread: false }]);
+    expect(read.unread).toBe(true);
+    expect(next(read, { t: 'stage', stage: 'test' }).unread).toBeUndefined();
+  });
+
   it('stays paused when a stage changes, and says which copy was lost', () => {
     const s = go([{ t: 'stage', stage: 'same' }, { t: 'pause', on: true }, { t: 'stage', stage: 'walk' }, { t: 'lost', lane: 1 }]);
     expect([s.now, s.stage, s.lost, s.lanes[1]!.lost]).toEqual(['paused', 'walk', 2, true]);

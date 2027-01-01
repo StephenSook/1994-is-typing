@@ -42,7 +42,7 @@ const { id, problem } = await practice.save(values);
 says(page, id, { mode: 'practice', storedJobId: practice.stored().has(id) ? id : undefined });
 ```
 
-- `apps/web/src/local/index.ts` is all that belongs in the first bundle. `PracticeOffer` is the card with the button "Start practice, 0.9 MB". Nothing is fetched before that tap.
+- `apps/web/src/local/index.ts` is all that belongs in the first bundle. `PracticeOffer` is the card with the button "Start practice, 1 MB". Nothing is fetched before that tap.
 - The events are the contract's own: `snapshot`, `screen`, `keyboard`, `job`, `box`, `bytes`, `record`. In the contract the place is called `practice`, not `browser`.
 - `forPractice` and `checkBox` in `sccv.ts` fit the form of the program to the practice copy.
 - `practice.clear()` empties the browser. The page needs a clear button for it.

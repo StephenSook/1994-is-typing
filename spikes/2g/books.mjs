@@ -11,14 +11,17 @@ export function* generated(sample) {
     const dbf = files['SAMPLE.DBF'] = files['SAMPLE.DBF'].slice(0, 130);
     const fixed = files['SAMPLE.DAT'] = [72, 68];
     const count = dbf[4] = draw() % 15;
+    const ids = new Set();
     for (let i = 0; i < count; i++) {
       const id = draw() % 1000;
+      ids.add(id);
       const name = 'S' + String(draw() % 100000).padStart(5, '0');
       dbf.push(draw() % 5 === 1 ? 42 : 32, ...Buffer.from(String(id).padStart(3) + name + ' '.repeat(10)));
       fixed.push(id & 255, id >> 8, draw() & 255, ...Buffer.from(name), draw() & 255);
     }
     if (!(draw() & 1)) dbf.push(26);
-    yield files;
+    // The second file has no deleted places. Two records with one number are refused before any row is built.
+    yield {files, twins:ids.size < count};
   }
 }
 
@@ -53,7 +56,7 @@ export function* oldBooks(dir, api) {
   }
 }
 
-export function packet(op, {tables, storageTable, allowed}, {parent, next, target, map, ...input}) {
+export function packet(op, {tables, storageTable, allowed}, {parent, next, target, map, list, ...input}) {
   const bytes = [];
   function directory(files) {
     if (!files) return undefined;
@@ -63,6 +66,7 @@ export function packet(op, {tables, storageTable, allowed}, {parent, next, targe
     });
   }
   const meta = JSON.stringify({tables, storageTable, allowed, parent:directory(parent),
-    files:directory(next), target:directory(target), input:op==='check' ? {...input, map} : undefined, map:op==='records' ? map : undefined});
+    files:directory(next), target:directory(target), input:op==='check' ? {...input, map, files:list} : undefined,
+    map:op==='records' ? map : undefined, bookFiles:op==='records' ? list : undefined});
   return {op,meta,bytes};
 }
