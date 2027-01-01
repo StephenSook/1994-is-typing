@@ -25,7 +25,7 @@ import Testing
 
   @Test(arguments: [41, 43]) func an_answer_from_before_the_first_picture_is_asked_again_when_the_picture_leaves_the_entry_out(_ head: Int) async throws {
     let two = try Two(), (_, id) = try await two.open()
-    await until { two.station.unanswered == 0 }
+    await two.taken(id)
     two.world.jobs[id] = two.good(id)
     try two.world.restart()
     await two.station.begin()
@@ -40,7 +40,7 @@ import Testing
   }
   @Test func an_answer_that_was_asked_before_the_first_picture_and_comes_after_it_is_asked_again() async throws {
     let two = try Two(), (_, id) = try await two.open()
-    await until { two.station.unanswered == 0 }
+    await two.taken(id)
     let old = two.good(id), gate = Gate()
     try two.world.restart()
     await two.station.begin()
@@ -65,7 +65,7 @@ import Testing
 
   @Test func a_receipt_with_a_box_twice_or_with_a_box_that_the_person_left_empty_is_not_saved() async throws {
     let two = try Two(), (_, id) = try await two.open()
-    await until { two.station.unanswered == 0 }
+    await two.taken(id)
     let entry = try #require(two.station.mine.first), good = two.good(id)
     #expect(good.believed(for: entry).state == .saved, "the control")
     func line(_ key: String, _ value: String) -> ReceiptView.Line { .init(key: key, asked: value, shown: value, found: value, notSeenOnScreen: nil) }
@@ -94,7 +94,7 @@ import Testing
   @Test(arguments: ["another entry", "another kind", "another kind of both", "a practice copy", "after the head"])
   func a_receipt_of_something_else_is_saved_nowhere(_ how: String) async throws {
     let two = try Two(), (_, id) = try await two.open()
-    await until { two.station.unanswered == 0 }
+    await two.taken(id)
     var job = two.good(id)
     switch how {
     case "another entry": job.receipt!.jobId = newNumber()
@@ -209,7 +209,7 @@ import Testing
 
   @Test func two_taps_on_try_again_are_one_new_entry() async throws {
     let two = try Two(), (form, id) = try await two.open()
-    await until { two.station.unanswered == 0 }
+    await two.taken(id)
     var open = two.good(id)
     (open.state, open.receipt) = (.set_aside, nil)
     two.world.snapshot(2, [open])
@@ -232,7 +232,7 @@ import Testing
   /// The person opens the old one again before the second answer comes.
   @Test func a_second_tap_from_before_makes_no_new_entry_when_the_old_one_is_opened_again() async throws {
     let two = try Two(), (form, id) = try await two.open()
-    await until { two.station.unanswered == 0 }
+    await two.taken(id)
     var open = two.good(id)
     (open.state, open.receipt) = (.set_aside, nil)
     two.world.snapshot(2, [open])
@@ -260,7 +260,7 @@ import Testing
   /// An undo names itself and not the entry that it took back, and a record names no entry at all.
   @Test(arguments: ["an undo", "a record"]) func a_change_that_is_heard_in_a_gap_makes_every_older_picture_too_old(_ what: String) async throws {
     let two = try Two(), (_, id) = try await two.open()
-    await until { two.station.unanswered == 0 }
+    await two.taken(id)
     let good = two.good(id)
     func picture(_ head: Int, _ number: Int, _ jobs: [JobInSnapshot]) -> LiveEvent.Body { .snapshot(.init(headRev: head, eventNo: number, power: .on, paused: false, jobs: jobs)) }
     two.world.say(picture(41, 200, [good]), 2)
@@ -290,7 +290,7 @@ import Testing
   }
   @Test func what_the_shop_said_last_is_not_forgotten_when_an_older_word_comes_in_another_book() async throws {
     let two = try Two(), (_, id) = try await two.open()
-    await until { two.station.unanswered == 0 }
+    await two.taken(id)
     let good = two.good(id)
     undone(two, id)
     try await two.station.read(id)
@@ -306,7 +306,7 @@ import Testing
   }
   @Test func an_old_answer_about_an_entry_on_its_way_ends_with_the_next_picture() async throws {
     let two = try Two(), (_, id) = try await two.open()
-    await until { two.station.unanswered == 0 }
+    await two.taken(id)
     let checking = JobInSnapshot(id: id, kind: .add, state: .checking, stateVersion: 3), good = two.good(id)
     two.world.jobs[id] = checking
     two.world.snapshot(2)
@@ -323,7 +323,7 @@ import Testing
 
   @Test func a_question_that_got_no_answer_is_asked_again() async throws {
     let two = try Two(), (_, id) = try await two.open()
-    await until { two.station.unanswered == 0 }
+    await two.taken(id)
     two.world.jobs[id] = two.good(id)
     var times = 0
     two.instead["read_job"] = { _ in times += 1; throw URLError(.timedOut) }
