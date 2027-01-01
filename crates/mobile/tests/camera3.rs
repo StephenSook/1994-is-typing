@@ -1,3 +1,6 @@
+//! The gate that could type into a real old computer is not in the product (docs/plan/MOBILE.md). These tests keep what it does with
+//! small letters, and that it refuses Camera 3 as its map is.
+//!
 //! The phone's gate against the real Camera 3, in capitals. The screens were recorded from the unchanged program by
 //! spikes/eac/run.mjs, one after each key. A key that is not the recorded one ends the test.
 #![allow(clippy::unwrap_used)]
@@ -22,7 +25,7 @@ fn with_words() -> FormMap {
 }
 
 /// The same without its danger key, whose word stands in the menu in front of the form. This is for these tests of letters only:
-/// with the map as it is, the gate types nothing in Camera 3 (`the_gate_stops_before_the_first_key_with_the_map_as_it_is`).
+/// with the map as it is, the gate types nothing in Camera 3 (`no_product_path_uses_this_gate_and_it_types_nothing_with_the_map_as_it_is`).
 fn map() -> FormMap {
     FormMap { danger_keys: Vec::new(), ..with_words() }
 }
@@ -90,7 +93,7 @@ fn run(map: FormMap, values: &Vals, old: &Recorded) -> (usize, Action) {
 }
 
 #[test]
-fn the_gate_stops_before_the_first_key_with_the_map_as_it_is() {
+fn no_product_path_uses_this_gate_and_it_types_nothing_with_the_map_as_it_is() {
     let map: FormMap = contract::read(&file("programs/camera3/map.json")).unwrap();
     let old = recorded("maria");
     let start = Session::start(map, job(&old.values), Mode::OldPc, walk());

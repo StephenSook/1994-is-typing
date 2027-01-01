@@ -1,5 +1,5 @@
 // "Put this copy back?" is a question about one copy of one shop. It never turns into a question about another one.
-import { fireEvent, render, screen as page } from '@testing-library/react';
+import { fireEvent, render, screen as page, waitFor } from '@testing-library/react';
 import type { JobInSnapshot } from '@1994/contract';
 import { expect, it, vi } from 'vitest';
 import { atRest, type Now } from '../../src/app/now';
@@ -30,6 +30,10 @@ it.each([['the browser goes to another shop', shop(B, [3, 4]), []], ['a newer co
   view.rerender(files({ ...shop(next.shopId!, []), page: null }));
   view.rerender(files(next));
   const question = page.queryByRole('alertdialog');
-  if (question) fireEvent.click([...question.querySelectorAll('button')].find((b) => b.textContent === words.t('buttonRestore'))!);
+  if (question) {
+    const yes = [...question.querySelectorAll('button')].find((b) => b.textContent === words.t('buttonRestore'))!;
+    await waitFor(() => expect(yes.getAttribute('aria-disabled')).toBe('false'), { timeout: 3000 });
+    fireEvent.click(yes);
+  }
   expect(restore.mock.calls).toEqual(restored);
 });
