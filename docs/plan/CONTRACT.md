@@ -329,7 +329,7 @@ Two lists, by what goes wrong when a point comes later.
 | 3.1 | T | **One runner for each attempt** | Point 71 of `DATABASE.md` | - |
 | 3.2 | | **One version, one content** | Raise `stateVersion` with each change of the job itself: its state, its reason, its receipt | yes |
 | 3.3 | | **A picture is one moment** | `headRev`, jobs, `paused` and `eventNo` from one state of the database | - |
-| 3.4 | | **Room in a message** | 60 waiting jobs, 50 records, and a named refusal above that. Room for a job that goes back to waiting. `receiptTooLarge` for a job that does not fit, `op: "too_large"` and `answer_too_large` for a record | they read the two new fields. The words for the three refusals are missing |
+| 3.4 | | **Room in a message** | 60 waiting jobs, 50 records, and a named refusal above that. Room for a job that goes back to waiting. `receiptTooLarge` for a job that does not fit, `op: "too_large"` and `answer_too_large` for a record | they read the two new fields. The web has the words for the refusals (`lane/web2`), the phones do not yet |
 | 3.5 | | **The end of a shop** | Waiting jobs are `dropped`, a job that has begun is `unsure`. Point 18 of `DATABASE.md` | - |
 | 3.6 | T | **Jobs that the database builds** | The device and the session of the caller, point 73 of `DATABASE.md`. The map for the checker, point 74 | - |
 | 3.7 | T | **A visit at the desk** | A return in time is kept with its frozen copy and may still be published. Without one it is `unsure` and never typed again. `DATABASE.md`, "Checks by kind" | - |
@@ -341,7 +341,7 @@ Two lists, by what goes wrong when a point comes later.
 |---|---|---|---|---|
 | 4.1 | | **An edit is never complete** | At least one box that the sender may change, and nothing filled in | yes |
 | 4.2 | | **`restricted`** | In the view of an edit that changed a box which this person may not see | yes |
-| 4.3 | | **Keep mine** | Point 72 of `DATABASE.md`. The client sends the version and the hash that the person saw, and never reads a newer record after the tap | not yet. `lane/fixapps` has it for both phones, and the web comes with `lane/web2` |
+| 4.3 | | **Keep mine** | Point 72 of `DATABASE.md`. The client sends the version and the hash that the person saw, and never reads a newer record after the tap | `lane/web2` has it for the web and `lane/fixapps` for both phones |
 | 4.4 | T | **The version after a delete or a restore** | One more than the highest that the key ever had | - |
 | 4.5 | | **The view of a restore** | Add `sameAsRev` | yes |
 
@@ -350,8 +350,8 @@ Two lists, by what goes wrong when a point comes later.
 | # | | What | What to do | Apps on `main` |
 |---|---|---|---|---|
 | 5.1 | T | **The preview is checked** | A claim and an attempt of its own. The machine makes the trial book, and the checker judges it like an undo and alone writes the result. It belongs to the person who asked. Point 64 of `DATABASE.md` | - |
-| 5.2 | | **The answer of `preview_undo`** | `{ "state": "pending" }` or `null` while it is made, without a number. Then `gone` with exactly one record | yes for the answer. The web and the phones do not ask again by themselves yet |
-| 5.3 | | **The words of a refusal** | The table under "Who may do what" | they know none of the words |
+| 5.2 | | **The answer of `preview_undo`** | `{ "state": "pending" }` or `null` while it is made, without a number. Then `gone` with exactly one record | yes for the answer. The web asks again by itself (`lane/web2`), the phones do not yet |
+| 5.3 | | **The words of a refusal** | The table under "Who may do what" | the web has the words for a search and for an undo (`lane/web2`), the phones know none |
 | 5.4 | | **Later adds keep their keys** | 24 stays 24 when 23 goes, or the refusal is `cannot_rebuild` | - |
 | 5.5 | T | **The input for an undo** | Everything in the table under "Proof for an undo" | - |
 | 5.6 | | **The hash of the preview** | `publish` compares the hash that the checker found with `previews.sha` | - |
@@ -365,14 +365,14 @@ The server does nothing for these. They say what the code makes of a right answe
 | Rule | Web | iPhone | Android |
 |---|---|---|---|
 | One bad entry in a picture spoils only itself | yes | yes | yes |
-| Two contents under one `stateVersion` prove nothing | yes under the same rights. Across a rise of the rights: `lane/web2` | the same: `lane/fixapps` | the same: `lane/fixapps` |
+| Two contents under one `stateVersion` prove nothing | yes, also across a rise of the rights: `lane/web2` | the same: `lane/fixapps` | the same: `lane/fixapps` |
 | A starting record has `rev: 0` | yes | yes | yes |
 | A refusal has its word in `details` | in part, it keeps the word and does not say it yet | no, the same | no, the same |
 | The fill and the pattern of a box | yes | yes | yes |
-| A higher `rightsVersion`: old views go, open numbers stay | in part: an older answer and an older picture do not count, and the jobs of the shop go. Found records and the rest: `lane/web2` | in part. Old answers, found records, the receipts and every copy of a record in memory and on the disk: `lane/fixapps`. An open question about an undo stays on the screen | as on the iPhone |
+| A higher `rightsVersion`: old views go, open numbers stay | yes: `lane/web2` | in part. Old answers, found records, the receipts and every copy of a record in memory and on the disk: `lane/fixapps`. An open question about an undo stays on the screen | as on the iPhone |
 | A missing box is measured against the role of the person who gets the receipt, and an empty box that the database wrote is taken | yes | yes | yes |
 | A draft that another phone finished with other values is followed, and is not called Saved for these values | yes | yes | yes |
-| `restricted`, `search_too_wide`, `answer_too_large` and the refusals of an undo have words | no | no | no |
+| `restricted`, `search_too_wide`, `answer_too_large` and the refusals of an undo have words | yes: `lane/web2` | no | no |
 
 ### What the checker will say or ask for soon
 
