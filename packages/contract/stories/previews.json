@@ -1,0 +1,350 @@
+[
+  {
+    "name": "null",
+    "asked": {
+      "target_job_id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
+      "expected_head": 8
+    },
+    "answer": null,
+    "gives": "making",
+    "why": "Nothing yet: a machine makes the preview now. The client asks again."
+  },
+  {
+    "name": "pending",
+    "asked": {
+      "target_job_id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
+      "expected_head": 8
+    },
+    "answer": {
+      "state": "pending"
+    },
+    "gives": "making",
+    "why": "The same, said in a word."
+  },
+  {
+    "name": "the preview",
+    "asked": {
+      "target_job_id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
+      "expected_head": 8
+    },
+    "answer": {
+      "previewId": "7d1e9a52-61c4-4b0e-9f0a-3c5b8e2d7f11",
+      "targetJobId": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
+      "expectedHead": 8,
+      "gone": [
+        {
+          "file": "CVBCLIEN.DBF",
+          "rowNumber": 23,
+          "key": "23",
+          "before": {
+            "name": "MARIA EXAMPLE",
+            "address": "RUA DO EXEMPLO, 7",
+            "city": "CAMPINAS",
+            "postcode": "13010000",
+            "state": "SP",
+            "phone": "4045550100",
+            "rg": "123456789",
+            "cic": "",
+            "birthday": "",
+            "group": "N",
+            "code": "23"
+          },
+          "after": null,
+          "beforeBytes": null,
+          "afterBytes": null
+        }
+      ],
+      "laterJobs": 2,
+      "endsAt": "2027-01-05T18:10:00Z"
+    },
+    "gives": "preview",
+    "why": "The person sees the record that goes."
+  },
+  {
+    "name": "an empty object",
+    "asked": {
+      "target_job_id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
+      "expected_head": 8
+    },
+    "answer": {},
+    "gives": "unclear",
+    "why": "It says neither the one nor the other."
+  },
+  {
+    "name": "another state",
+    "asked": {
+      "target_job_id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
+      "expected_head": 8
+    },
+    "answer": {
+      "state": "ready"
+    },
+    "gives": "unclear",
+    "why": "pending is the only state."
+  },
+  {
+    "name": "pending with a number",
+    "asked": {
+      "target_job_id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
+      "expected_head": 8
+    },
+    "answer": {
+      "state": "pending",
+      "previewId": "7d1e9a52-61c4-4b0e-9f0a-3c5b8e2d7f11"
+    },
+    "gives": "unclear",
+    "why": "Nobody may say yes to something that is not there to be seen."
+  },
+  {
+    "name": "the preview of another entry",
+    "asked": {
+      "target_job_id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
+      "expected_head": 8
+    },
+    "answer": {
+      "previewId": "7d1e9a52-61c4-4b0e-9f0a-3c5b8e2d7f11",
+      "targetJobId": "1d7b2e9f-4068-4dac-9b72-3c8e6f502b13",
+      "expectedHead": 8,
+      "gone": [
+        {
+          "file": "CVBCLIEN.DBF",
+          "rowNumber": 23,
+          "key": "23",
+          "before": {
+            "name": "MARIA EXAMPLE",
+            "address": "RUA DO EXEMPLO, 7",
+            "city": "CAMPINAS",
+            "postcode": "13010000",
+            "state": "SP",
+            "phone": "4045550100",
+            "rg": "123456789",
+            "cic": "",
+            "birthday": "",
+            "group": "N",
+            "code": "23"
+          },
+          "after": null,
+          "beforeBytes": null,
+          "afterBytes": null
+        }
+      ],
+      "laterJobs": 2,
+      "endsAt": "2027-01-05T18:10:00Z"
+    },
+    "gives": "unclear",
+    "why": "The person asked about a different one."
+  },
+  {
+    "name": "two records would go",
+    "asked": {
+      "target_job_id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
+      "expected_head": 8
+    },
+    "answer": {
+      "previewId": "7d1e9a52-61c4-4b0e-9f0a-3c5b8e2d7f11",
+      "targetJobId": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
+      "expectedHead": 8,
+      "gone": [
+        {
+          "file": "CVBCLIEN.DBF",
+          "rowNumber": 23,
+          "key": "23",
+          "before": {
+            "name": "MARIA EXAMPLE",
+            "address": "RUA DO EXEMPLO, 7",
+            "city": "CAMPINAS",
+            "postcode": "13010000",
+            "state": "SP",
+            "phone": "4045550100",
+            "rg": "123456789",
+            "cic": "",
+            "birthday": "",
+            "group": "N",
+            "code": "23"
+          },
+          "after": null,
+          "beforeBytes": null,
+          "afterBytes": null
+        },
+        {
+          "file": "CVBCLIEN.DBF",
+          "rowNumber": 23,
+          "key": "23",
+          "before": {
+            "name": "MARIA EXAMPLE",
+            "address": "RUA DO EXEMPLO, 7",
+            "city": "CAMPINAS",
+            "postcode": "13010000",
+            "state": "SP",
+            "phone": "4045550100",
+            "rg": "123456789",
+            "cic": "",
+            "birthday": "",
+            "group": "N",
+            "code": "23"
+          },
+          "after": null,
+          "beforeBytes": null,
+          "afterBytes": null
+        }
+      ],
+      "laterJobs": 2,
+      "endsAt": "2027-01-05T18:10:00Z"
+    },
+    "gives": "unclear",
+    "why": "An undo takes out exactly one."
+  },
+  {
+    "name": "a word",
+    "asked": {
+      "target_job_id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
+      "expected_head": 8
+    },
+    "answer": "pending",
+    "gives": "unclear",
+    "why": "The word stands in state."
+  },
+  {
+    "name": "refused: only_an_add",
+    "asked": {
+      "target_job_id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
+      "expected_head": 8
+    },
+    "refused": {
+      "status": 409,
+      "details": "only_an_add"
+    },
+    "gives": "cannot",
+    "why": "Only an add can be taken back."
+  },
+  {
+    "name": "refused: not_saved",
+    "asked": {
+      "target_job_id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
+      "expected_head": 8
+    },
+    "refused": {
+      "status": 409,
+      "details": "not_saved"
+    },
+    "gives": "cannot",
+    "why": "There is nothing in the book to take out."
+  },
+  {
+    "name": "refused: changed_later",
+    "asked": {
+      "target_job_id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
+      "expected_head": 8
+    },
+    "refused": {
+      "status": 409,
+      "details": "changed_later"
+    },
+    "gives": "cannot",
+    "why": "Somebody touched the record after the add."
+  },
+  {
+    "name": "refused: cannot_rebuild",
+    "asked": {
+      "target_job_id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
+      "expected_head": 8
+    },
+    "refused": {
+      "status": 409,
+      "details": "cannot_rebuild"
+    },
+    "gives": "cannot",
+    "why": "A later entry cannot be made again exactly."
+  },
+  {
+    "name": "refused: index",
+    "asked": {
+      "target_job_id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
+      "expected_head": 8
+    },
+    "refused": {
+      "status": 409,
+      "details": "index"
+    },
+    "gives": "cannot",
+    "why": "Nobody can say that an index of the trial book is right."
+  },
+  {
+    "name": "refused: preview_too_large",
+    "asked": {
+      "target_job_id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
+      "expected_head": 8
+    },
+    "refused": {
+      "status": 409,
+      "details": "preview_too_large"
+    },
+    "gives": "cannot",
+    "why": "The record does not fit into a message, so nobody can show it."
+  },
+  {
+    "name": "refused: preview_failed",
+    "asked": {
+      "target_job_id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
+      "expected_head": 8
+    },
+    "refused": {
+      "status": 409,
+      "details": "preview_failed"
+    },
+    "gives": "again",
+    "why": "A fault of our service. It says nothing about the entry."
+  },
+  {
+    "name": "refused: book_moved",
+    "asked": {
+      "target_job_id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
+      "expected_head": 8
+    },
+    "refused": {
+      "status": 409,
+      "details": "book_moved"
+    },
+    "gives": "new_head",
+    "why": "The client asks with the head that it knows by then."
+  },
+  {
+    "name": "refused: no_preview",
+    "asked": {
+      "target_job_id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
+      "expected_head": 8
+    },
+    "refused": {
+      "status": 409,
+      "details": "no_preview"
+    },
+    "gives": "new_preview",
+    "why": "The preview was over, so the client asks for a new one."
+  },
+  {
+    "name": "refused: a_word_of_tomorrow",
+    "asked": {
+      "target_job_id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
+      "expected_head": 8
+    },
+    "refused": {
+      "status": 409,
+      "details": "a_word_of_tomorrow"
+    },
+    "gives": "again",
+    "why": "A word that the client does not know says nothing about the entry, and it is never silence."
+  },
+  {
+    "name": "refused: without a word",
+    "asked": {
+      "target_job_id": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
+      "expected_head": 8
+    },
+    "refused": {
+      "status": 409,
+      "details": null
+    },
+    "gives": "again",
+    "why": "No word at all: the same."
+  }
+]

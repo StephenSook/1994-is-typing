@@ -1,15 +1,17 @@
 // What the page still believes of each entry when the machine sends a new picture that does not name it.
-import type { JobInSnapshot } from '@1994/contract';
+import type { JobAnswer, JobInSnapshot } from '@1994/contract';
 import { expect, it } from 'vitest';
 import { initial } from '../../src/phone/page';
-import { answer, receive, reconnect } from '../../src/phone/store';
+import { answer as told, receive, reconnect, type Page } from '../../src/phone/store';
 import { snapshot } from '../phone/recorded';
 
 const job = (id: string, state: string, stateVersion = 3) => ({ id, kind: 'add', state, stateVersion }) as JobInSnapshot;
+const answer = (page: Page, one: JobInSnapshot) => told(page, { shopId: page.shopId, rightsVersion: 1, ...one } as JobAnswer);
 /** The book at version 7. The database said of one that nobody could tell, and of the other that it was being checked. */
-const page = [job('a', 'unsure'), job('b', 'checking')].reduce(answer, { ...initial(snapshot.shopId), fence: 1, seq: 1, headRev: 7, toldRev: 7, eventNo: 5, needSnapshot: false });
+const page = [job('a', 'unsure'), job('b', 'checking')].reduce<Page>(answer, { ...initial(snapshot.shopId), fence: 1, seq: 1, headRev: 7, toldRev: 7, eventNo: 5, needSnapshot: false });
 const picture = (seq: number, headRev: number, jobs: JobInSnapshot[] = []) => ({ ...snapshot, fence: 1, seq, headRev, eventNo: 5 + seq, jobs });
-const left = ({ jobs, omitted }: typeof page) => [[...jobs.keys()], [...omitted]];
+/** The ones that are still on the page, and how far the others were. */
+const left = ({ jobs, book }: Page) => [[...jobs.keys()], [...book].filter(([id]) => !jobs.has(id)).map(([id, { version }]) => [id, version])];
 
 it('of the same book: what was over stays, and what was on its way has gone on', () => {
   expect(left(receive(page, picture(2, 7), 0))).toEqual([['a'], [['b', 3]]]);

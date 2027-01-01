@@ -7,8 +7,18 @@ use serde_json::Value;
 use std::{collections::BTreeSet, fs, path::PathBuf};
 
 /// Only the web and the Gatekeeper use these. They live in TypeScript alone.
-const WEB_ONLY: [&str; 9] =
-    ["DoorRequest", "DoorAnswer", "CutRequest", "CutAnswer", "CutStatus", "WakeRequest", "WakeAnswer", "GuestShop", "UndoPreview"];
+const WEB_ONLY: [&str; 10] = [
+    "DoorRequest",
+    "DoorAnswer",
+    "CutRequest",
+    "CutAnswer",
+    "CutStatus",
+    "WakeRequest",
+    "WakeAnswer",
+    "GuestShop",
+    "UndoPreview",
+    "PreviewAnswer",
+];
 
 fn round<T: DeserializeOwned + Serialize + Checked>(v: &Value) -> Result<Value, String> {
     let t: T = contract::read(&v.to_string())?;

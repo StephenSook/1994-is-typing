@@ -18,9 +18,8 @@ const pattern = (mask = '') => mask.replaceAll('9', '0');
 
 export function phoneWords(t: Translate) {
   function savedLine(line: NonNullable<Status['line']>) {
-    const text = t(line.key);
-    if (line.key !== 'add' || line.added === undefined || line.unchanged === undefined) return text;
-    return [text, t('added', { count: line.added }), t('unchanged', { count: line.unchanged })].join(' ');
+    const { key, added, unchanged, restricted, byNumber } = line;
+    return [t(key), ...(added === undefined || unchanged === undefined ? [] : [t('added', { count: added }), t('unchanged', { count: unchanged })]), restricted && t('partHidden'), byNumber && t('byNumber')].filter(Boolean).join(' ');
   }
 
   function problem(issue: Checked['problems'][number], { label, box }: Boxed, program: Program) {
@@ -50,7 +49,7 @@ export function phoneWords(t: Translate) {
       case 'dropped': return words(t(key), t('droppedHint'));
       case 'offline': return words(t(key), t('offlineHint'));
       case 'practice': return words(t(key), t('practiceHint'));
-      case 'saved_in_browser': return words(t(key), t('practiceReceipt'));
+      case 'saved_in_browser': return words(t(key), [t('practiceReceipt'), line?.byNumber && t('byNumber')].filter(Boolean).join(' '));
       case 'machine_starting': case 'machine_wait': return words(t(key), t('safe'));
       case 'database_asleep': return words(t(key), t('moment'));
       case 'power_cut': return words(t(key), t('checkingEntry'));

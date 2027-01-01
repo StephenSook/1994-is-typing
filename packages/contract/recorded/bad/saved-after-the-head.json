@@ -34,13 +34,61 @@
           "found": "MARIA EXAMPLE"
         },
         {
+          "key": "address",
+          "asked": "RUA DO EXEMPLO, 7",
+          "shown": "RUA DO EXEMPLO, 7",
+          "found": "RUA DO EXEMPLO, 7"
+        },
+        {
+          "key": "city",
+          "asked": "CAMPINAS",
+          "shown": "CAMPINAS",
+          "found": "CAMPINAS"
+        },
+        {
+          "key": "postcode",
+          "asked": "13010000",
+          "shown": "13010000",
+          "found": "13010000"
+        },
+        {
+          "key": "state",
+          "asked": "SP",
+          "shown": "SP",
+          "found": "SP"
+        },
+        {
           "key": "phone",
           "asked": "4045550100",
           "shown": "(4045)550-100",
           "found": "4045550100"
+        },
+        {
+          "key": "rg",
+          "asked": "123456789",
+          "shown": "123456789",
+          "found": "123456789"
+        },
+        {
+          "key": "cic",
+          "asked": "",
+          "shown": "",
+          "found": ""
+        },
+        {
+          "key": "birthday",
+          "asked": "",
+          "shown": "",
+          "found": ""
+        },
+        {
+          "key": "group",
+          "asked": "N",
+          "shown": "N",
+          "found": "N"
         }
       ],
-      "hidden": false,
+      "hidden": [],
       "place": "cloud"
     }
   }

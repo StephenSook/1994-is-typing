@@ -12,7 +12,7 @@ export function ProofWindow({ state: { now, form } }: { state: DeskState }) {
   const receipt = lastProof(now, form);
   // What this phone sent is known here. Everything else in the receipt was filled in by the machine, whatever the receipt calls it.
   const own = receipt && now.mine.find((e) => e.id === receipt.jobId)?.send;
-  const hidden = !receipt && copiesOf(now).some((r) => r.hidden || r.fields.length > 0);
+  const hidden = !receipt && copiesOf(now).some((r) => r.hidden.length > 0 || r.restricted || r.fields.length > 0);
   return (
     <div className="proof">
       {receipt ? (

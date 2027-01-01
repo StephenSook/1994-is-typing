@@ -15,10 +15,10 @@ enum Proof: Sendable {
 extension JobInSnapshot {
   /// Whose job, which kind, which place, which revision, and every box. `entry` = what this phone sent, nil for a job that is not its own.
   /// `head` = the revision of the book in the picture of now, nil for what is kept and only shown with its time.
-  func proof(for entry: Entry?, head: Int? = nil, place: Place = .cloud) -> Proof {
+  func proof(for entry: Entry?, head: Int? = nil, place: Place = .cloud, form: Form = .sccvCustomer) -> Proof {
     guard let receipt, receipt.jobId == id, receipt.kind == kind, receipt.place == place else { return .open }
     if let entry, entry.id != id || entry.kind != kind { return .bad }
-    guard receipt.agrees(with: entry) else { return .bad }
+    guard receipt.agrees(with: entry, form) else { return .bad }
     if let head, receipt.rev > head { return .open }
     return .good
   }
@@ -34,42 +34,51 @@ extension JobInSnapshot {
   }
 }
 
+/// Nobody signs in on this phone yet: everybody has the credential of a guest. Whoever brings a sign-in brings the role with the form.
+private let role = Role.guest
+
 extension ReceiptView {
-  /// Does it agree with itself, and with the whole entry that this phone sent? The rules stand in docs/plan/CONTRACT.md, under
-  /// "The key of a record in a receipt".
-  func agrees(with entry: Entry?) -> Bool {
-    if kind == .undo { return entry.map(takesBack) ?? true }
-    guard kind == .add || kind == .edit else { return true }
-    let form = entry.map(Form.of) ?? .sccvCustomer
-    if ReceiptChecks(self, form).rowsRight == false { return false }
-    // A box that stands there twice says two things, and nobody can tell which one is in the file.
-    guard Set(fields.map(\.key)).count == fields.count else { return false }
-    let key = form?.rowKey.box
-    if kind == .add, let form, let key, form.rowKey.picked, !fields.contains(where: { $0.key == key }) { return false }
-    // For this role some boxes can be taken out. What is left must not speak against itself, and a box that was sent is never one of them.
-    guard hidden || !fields.isEmpty, fields.allSatisfy({ box in
-      if let form, box.key == key { box.names(changedRowKey, of: kind, form) } else { hidden ? !box.contradicts(form) : box.proves(form) }
-    }) else { return false }
-    return entry.map { isOf($0, form) } ?? true
-  }
-
-  private func isOf(_ entry: Entry, _ form: Form?) -> Bool {
+  /// Does it agree with itself and with the form, and with the whole entry that this phone sent? The rules stand in docs/plan/CONTRACT.md, under
+  /// "The key of a record in a receipt". `today` = the form as it is now.
+  func agrees(with entry: Entry?, _ today: Form = .sccvCustomer) -> Bool {
+    if kind == .restore { return entry.map { one in sameAsRev.map(String.init) == one.over && sameAsRev != nil } ?? true }
+    guard kind == .add || kind == .edit || kind == .undo else { return true }
     // Without the form of the entry nobody knows which file and which record it was about.
-    guard let form, let file, same(file, form.file), !entry.send.isEmpty, let changedRowKey else { return false }
-    func holds(_ key: String, _ value: String) -> Bool { fields.contains { $0.key == key && $0.asked.map { same($0, value) } == true && $0.proves(form) } }
-    func isHidden(_ key: String) -> Bool { hidden && fields.allSatisfy { $0.key != key || ($0.asked == nil && $0.shown == nil && $0.found == nil) } }
-    guard entry.send.allSatisfy(holds) else { return false }
-    if entry.kind == .edit { return entry.row.map { same($0.key, changedRowKey) } ?? false }
-    if let box = form.rowKey.box, !form.rowKey.picked, entry.send[box].map({ same($0, changedRowKey) }) != true { return false }
-    // In a new record the database fills the boxes with a fixed value, and any other box was filled by nobody that we know of.
-    return form.fields.allSatisfy { box in box.fixed.map { holds(box.key, $0) } ?? true || isHidden(box.key) }
-      && fields.allSatisfy { box in entry.send[box.key] != nil || form.fields.first { $0.key == box.key }?.fixed != nil || form.picks(box.key) || isHidden(box.key) }
+    let form = today
+    guard entry.map({ $0.formId == form.id && $0.formVersion == form.version }) ?? true, let file, same(file, form.file) else { return false }
+    let rows: Int? = if let rowsBefore, let rowsAfter { rowsAfter - rowsBefore } else { nil }
+    if kind == .undo {
+      guard let goneRowKey, rows == -1 else { return false }
+      return entry.map { one in targetJobId == one.over && one.goneRow.map { same($0, goneRowKey) } == true } ?? true
+    }
+    let key = form.rowKey.box
+    func right(_ line: Line) -> Bool {
+      guard let box = form.fields.first(where: { $0.key == line.key }) else { return false }
+      if line.key == key { return line.names(changedRowKey, of: kind, form) }
+      return line.proves(form) && (kind == .edit || box.fixed.map { same(line.asked ?? "", $0) } ?? true)
+    }
+    /// A box may be kept from this person only when the form keeps this very role from it, and the one that names the record never is.
+    func mayHide(_ name: String) -> Bool { name != key && form.fields.contains { $0.key == name && $0.hiddenFor.contains(role) } }
+    // A new record tells of every box. A change tells of one at least, or says that it is about a part that this person cannot see.
+    let there = fields.map(\.key) + hidden
+    guard kind == .add ? form.fields.allSatisfy({ there.contains($0.key) }) : restricted == true || fields.contains(where: { $0.key != key }) else { return false }
+    // A box that stands there twice says two things, and nobody can tell which one is in the file.
+    guard Set(there).count == there.count, rows == nil || rows == (kind == .add ? 1 : 0) else { return false }
+    return fields.allSatisfy(right) && hidden.allSatisfy(mayHide) && (entry.map { isOf($0, form) } ?? true)
   }
 
-  /// Undone is said of this wish only when the right entry and the right record are gone, and one row less is there.
-  private func takesBack(_ entry: Entry) -> Bool {
-    guard let form = Form.of(entry), let file, same(file, form.file), let targetJobId, targetJobId == entry.over, let goneRowKey, let gone = entry.goneRow, same(goneRowKey, gone),
-          let rowsBefore, let rowsAfter else { return false }
-    return rowsAfter == rowsBefore - 1
+  /// What this phone sent needs its whole evidence, unless the box is hidden from this person now.
+  private func isOf(_ entry: Entry, _ form: Form) -> Bool {
+    guard !entry.send.isEmpty else { return false }
+    if entry.kind == .edit { guard let row = entry.row, let changedRowKey, same(row.key, changedRowKey) else { return false } }
+    // It was looked at before if this box may be hidden. A box that left the form is a part that this person cannot see.
+    guard entry.send.allSatisfy({ key, value in
+      hidden.contains(key) || restricted == true && !form.fields.contains { $0.key == key } || fields.contains { $0.key == key && $0.asked.map { same($0, value) } == true }
+    }) else { return false }
+    // Any box of a new record that nobody sent was filled by the program, with the key, or by the database: with a fixed value, or with an empty
+    // text, because the box was hidden from this person when the entry was taken. What the form hides today says nothing about that time.
+    return entry.kind == .edit || fields.allSatisfy { box in
+      entry.send[box.key] != nil || form.picks(box.key) || box.asked == "" || form.fields.first { $0.key == box.key }?.fixed != nil
+    }
   }
 }

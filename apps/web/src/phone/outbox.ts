@@ -1,4 +1,4 @@
-import { CloudJob, type JobInSnapshot } from '@1994/contract';
+import { CloudJob, type JobAnswer } from '@1994/contract';
 import { outboxOf, UNKNOWN } from '../session';
 import { deliverOne, inLine, type Delivery, type FailedJob } from './delivery';
 
@@ -7,7 +7,7 @@ interface Options extends Delivery {
   /** Asked right before each send. False: this browser is no longer in that shop, or cannot write down that the entry goes. Then nothing goes. */
   mayGo?: (jobId: string) => boolean;
   later?: (ms: number, run: () => void) => () => void;
-  onChange?: (count: number, answer?: JobInSnapshot) => void;
+  onChange?: (count: number, answer?: JobAnswer) => void;
   onError?: (error: unknown) => void;
 }
 

@@ -352,7 +352,7 @@ private fun Proof(r: ReceiptView, entry: Mine) {
     var open by rememberSaveable { mutableStateOf(false) }
     val c = remember(r) { checksOf(r) }
     val checks = buildList {
-        if (r.fields.isNotEmpty() && !r.hidden) {
+        if (r.fields.isNotEmpty()) {
             add(c.screenRight to words.t(R.string.checkScreen, c.shown, c.shownOf) + if (c.hidden > 0) ". " + words.t(R.string.hidden, c.hidden) else "")
             add(c.fileRight to words.t(R.string.checkFile, c.found, c.of))
         }
@@ -367,7 +367,7 @@ private fun Proof(r: ReceiptView, entry: Mine) {
             Say(text, Type.label)
         }
     }
-    if (r.fields.isEmpty() || r.hidden || r.kind != JobKind.Add && r.kind != JobKind.Edit) return
+    if (r.fields.isEmpty() || r.kind != JobKind.Add && r.kind != JobKind.Edit) return
     Say(words.t(R.string.boxesMatch, r.fields.count { (it.notSeenOnScreen == true || shownRight(it)) && foundRight(it) }, r.fields.size), Type.button)
     for (b in r.fields) Column(Modifier.fillMaxWidth().background(look.paper, androidx.compose.foundation.shape.RoundedCornerShape(10.dp)).padding(14.dp), Arrangement.spacedBy(8.dp)) {
         Say(fields.find { it.key == b.key }?.label ?: b.key, Type.button)

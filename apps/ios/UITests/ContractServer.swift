@@ -114,18 +114,32 @@ final class ContractServer: @unchecked Sendable {
 
   private var head: Int { _jobs.contains { $0["state"] as? String == "saved" } ? 42 : 41 }
   private static func shown(_ job: Object) -> Object { job.filter { ["id", "kind", "state", "stateVersion", "queuePosition", "reason", "receipt"].contains($0.key) } }
+  /// How every function gives back a job: with the shop that it belongs to.
+  private func told(_ job: Object) -> Object { Self.shown(job).merging(["shopId": shop, "rightsVersion": 1]) { $1 } }
+  private var shop: String { _calls.contains { $0.path == "join_guest_shop" } ? Self.other : Self.guest }
+  /// The record that an entry wrote. The program picks the number of a new customer, and it stands on the old screen.
+  private static func key(_ job: Object) -> String { (job["editsRow"] as? Object)?["key"] as? String ?? picked }
+  private static let picked = "901"
   private func receipt(_ job: Object) -> Object {
-    let values = job["values"] as? [String: String] ?? [:], adds = job["kind"] as? String == "add"
-    let fields = Self.boxes.compactMap { box in values[box.0].map { ["key": box.0, "asked": $0, "shown": Self.masked($0, box.3), "found": $0] } } + (values["group"].map { [["key": "group", "asked": $0, "shown": $0, "found": $0]] } ?? [])
-    return ["jobId": job["id"]!, "kind": job["kind"]!, "rev": 42, "device": "phone", "file": "CVBCLIEN.DBF", "rowsBefore": 22, "rowsAfter": adds ? 23 : 22, "ms": 7420, "fields": fields, "hidden": false, "place": "cloud"]
+    let values = job["values"] as? [String: String] ?? [:], kind = job["kind"] as? String, key = Self.key(job)
+    var out: Object = ["jobId": job["id"]!, "kind": job["kind"]!, "rev": 42, "device": "phone", "file": "CVBCLIEN.DBF", "ms": 7420, "hidden": [String](), "place": "cloud"]
+    if kind == "undo" {
+      let target = _jobs.first { $0["id"] as? String == job["targetJobId"] as? String } ?? [:]
+      return out.merging(["targetJobId": job["targetJobId"]!, "goneRowKey": Self.key(target), "laterJobsSame": true, "rowsBefore": 23, "rowsAfter": 22, "fields": [Object]()]) { $1 }
+    }
+    // Every box of the request, also an empty one. And the number that the program picked, which nobody asked for.
+    var fields: [Object] = Self.boxes.compactMap { box in values[box.0].map { ["key": box.0, "asked": $0, "shown": Self.masked($0, box.3), "found": $0] } }
+    if let group = values["group"] { fields.append(["key": "group", "asked": group, "shown": group, "found": group]) }
+    if kind == "add" { fields.insert(["key": "code", "shown": key, "found": key], at: 0) }
+    (out["changedRowKey"], out["rowsBefore"], out["rowsAfter"], out["fields"]) = (key, 22, kind == "add" ? 23 : 22, fields)
+    return out
   }
   private func snapshot() {
-    send(["t": "snapshot", "headRev": head, "eventNo": 100 + seq, "power": "on", "paused": false, "jobs": _jobs.map(Self.shown)])
+    send(["t": "snapshot", "headRev": head, "eventNo": 100 + seq, "rightsVersion": 1, "power": "on", "paused": false, "jobs": _jobs.map(Self.shown)])
     screen()
   }
   private func send(_ event: Object) {
     seq += 1
-    let shop = _calls.contains { $0.path == "join_guest_shop" } ? Self.other : Self.guest
     guard let text = try? JSONSerialization.data(withJSONObject: event.merging(["shopId": shop, "fence": 7, "seq": seq]) { $1 }) else { return }
     var data = Data([0x81])
     if text.count < 126 { data.append(UInt8(text.count)) } else { data.append(contentsOf: [126, UInt8(text.count >> 8), UInt8(text.count & 255)]) }
@@ -194,20 +208,27 @@ final class ContractServer: @unchecked Sendable {
     case "wake": return (200, ["state": "starting"])
     case "add_job":
       guard let job = said["job"] as? Object, let id = job["id"] as? String else { return (400, ["code": "BAD"]) }
-      if let known = _jobs.first(where: { $0["id"] as? String == id }) { return (200, Self.shown(known)) }
-      _jobs.append(["id": id, "kind": job["kind"]!, "state": "waiting", "stateVersion": 1, "queuePosition": _jobs.count { $0["state"] as? String == "waiting" }, "values": job["values"]!])
-      return (200, Self.shown(_jobs.last!))
-    case "read_job": return (200, _jobs.first { $0["id"] as? String == said["job_id"] as? String }.map(Self.shown) ?? NSNull())
+      if let known = _jobs.first(where: { $0["id"] as? String == id }) { return (200, told(known)) }
+      // The database fills in the box that stays the same in every new record. A phone that sends it, or the picked number, is refused.
+      var values = job["values"] as? [String: String] ?? [:]
+      if job["kind"] as? String == "add" {
+        guard values["group"] == nil, values["code"] == nil else { return (400, ["code": "22000"]) }
+        values["group"] = "N"
+      }
+      _jobs.append(["id": id, "kind": job["kind"]!, "state": "waiting", "stateVersion": 1, "queuePosition": _jobs.count { $0["state"] as? String == "waiting" }, "values": values, "editsRow": job["editsRow"] ?? NSNull()])
+      return (200, told(_jobs.last!))
+    case "read_job": return (200, _jobs.first { $0["id"] as? String == said["job_id"] as? String }.map(told) ?? NSNull())
     case "find_records":
       let query = (said["query"] as? String ?? "").lowercased()
       return (200, _records.filter { row in ((row["values"] as? [String: String])?.values.contains { $0.lowercased().contains(query) } ?? false) || row["key"] as? String == query })
     case "preview_undo":
-      let values = _jobs.first { $0["id"] as? String == said["target_job_id"] as? String }?["values"] as? [String: String] ?? [:]
+      let target = _jobs.first { $0["id"] as? String == said["target_job_id"] as? String } ?? [:], values = target["values"] as? [String: String] ?? [:]
       return (200, ["previewId": "7d1e9a52-61c4-4b0e-9f0a-3c5b8e2d7f11", "targetJobId": said["target_job_id"]!, "expectedHead": said["expected_head"]!, "laterJobs": 0, "endsAt": later,
-                    "gone": [["file": "CVBCLIEN.DBF", "rowNumber": 23, "key": "23", "before": NSNull(), "after": values, "beforeBytes": NSNull(), "afterBytes": values.mapValues { $0.utf8.map { String(format: "%02x", $0) }.joined() }]]])
+                    "gone": [["file": "CVBCLIEN.DBF", "rowNumber": 23, "key": Self.key(target), "before": values, "after": NSNull(), "beforeBytes": NSNull(), "afterBytes": NSNull()]]])
     case "request_undo":
-      _jobs.append(["id": said["request_id"]!, "kind": "undo", "state": "waiting", "stateVersion": 1, "queuePosition": 0])
-      return (200, Self.shown(_jobs.last!))
+      let target = _calls.last { $0.path == "preview_undo" }?.body["target_job_id"]
+      _jobs.append(["id": said["request_id"]!, "kind": "undo", "targetJobId": target ?? NSNull(), "state": "waiting", "stateVersion": 1, "queuePosition": 0])
+      return (200, told(_jobs.last!))
     case "end_guest_session": return (200, NSNull())
     default: return (404, ["code": "NO_FUNCTION"])
     }

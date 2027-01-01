@@ -23,7 +23,10 @@ import typing1994.contract.*
     val held: Boolean = false,
     /** Written by the first app only: a shop answered that it has this entry. Now `last` says it. */
     val taken: Boolean = false,
-    /** The whole record as it stood when the person opened it. So "Change it" stays a change of that record. */
+    /**
+     * The whole record as it stood when the person opened it. So "Change it" stays a change of that record. It goes when the rights of this
+     * person go up, and then "Change it" reads the record again.
+     */
     val record: RecordRow? = null,
     /** The last thing the shop said about it, and when. It is never shown as the present state. */
     val last: JobInSnapshot? = null,
@@ -41,7 +44,19 @@ import typing1994.contract.*
     /** Some shop spoke about it. */
     val known get() = last != null || taken
     /** With the newest thing the shop said, as far as its own evidence agrees with these words. The highest version stays, whatever comes late. */
-    fun heard(job: JobInSnapshot, at: Long): Mine = latest(last, job.believed(this)).let { if (it == last) this else copy(last = it, lastAt = at) }
+    fun heard(job: JobInSnapshot, at: Long): Mine {
+        if (!job.unread && last != null && last.stateVersion > job.stateVersion) return this
+        val said = job.believed(this)
+        // "Nobody can tell" was kept without its reason. So a word of the same version that can be read counts, but never after two different ones.
+        val own = last?.state == JobState.Unsure && !last.torn && said.state != JobState.Unsure && last.stateVersion == said.stateVersion
+        return (if (own) said else latest(last, said)).let { if (it == last) this else copy(last = it, lastAt = at) }
+    }
+    /** The rights went up, so what was read before can hold what this person may no longer see. What they typed stays. */
+    fun letGo(rights: Long): Mine = copy(record = null).under(rights)
+    /** Of the last word of the shop under older rights only the state and its time stay. */
+    fun under(rights: Long): Mine = if (last == null || last.rights >= rights || last.receipt == null && last.reason == null) this
+        // For the contract a job without its receipt is one whose receipt nobody can read here, so the next answer of the same version counts.
+        else copy(last = last.copy(receipt = null, reason = null, receiptTooLarge = if (last.receipt != null) true else last.receiptTooLarge))
     /** Only what the person wrote in the form can go back into it, or go out once more. Taking back an entry is no such thing. */
     val mayChange get() = kind == JobKind.Add || kind == JobKind.Edit && row != null
 }
@@ -57,6 +72,12 @@ fun bodyOf(e: Mine, shopId: String, deviceId: String) = Job(
 
 @Serializable data class DraftEntry(val values: Vals = emptyMap(), val row: RecordRow? = null, val unsure: Set<String> = emptySet(), /** The shop where the record is, or where these words were written. Null = there was none. */ val shopId: String? = null, /** The refused entry whose words these were. */ val replaces: String? = null, /** Set when these words were in an entry before. */ val origin: Origin? = null) {
     val isEmpty get() = row == null && values.values.none { it.isNotEmpty() }
+    /** The record is known, and not one box of it. It has to be read again before anything is done with it. */
+    val isBare get() = row != null && row.values.isEmpty()
+    /** The rights went up: the boxes of the record go, and what the person typed stays. */
+    fun letGo() = if (row == null || isBare) this else copy(values = values.filter { (key, word) -> word != row.values[key].orEmpty() }, row = row.copy(values = emptyMap()))
+    /** The record as it is now, with what the person typed on top. It stays the version that they opened, so the shop can still tell when somebody else changed it. */
+    fun readAgain(now: RecordRow) = copy(values = now.values + values, row = now.copy(rowVersion = checkNotNull(row).rowVersion, hash = row.hash))
 }
 
 /** The boxes this draft sends. Of an old record only the changed ones go, so nothing else in it can be touched. */

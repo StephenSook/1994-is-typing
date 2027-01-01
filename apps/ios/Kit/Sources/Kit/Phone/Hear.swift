@@ -11,6 +11,9 @@ enum Heard {
   case notOurs
 }
 
+/// The server says that the receipt did not fit, so nobody can tell. It counts like an entry that nobody could read.
+private func noRoom(_ jobs: [JobInSnapshot]) -> Bool { jobs.contains { $0.receiptTooLarge == true } }
+
 private extension JSON {
   subscript(_ key: String) -> JSON? { if case .object(let v) = self { v[key] } else { nil } }
   var words: String? { if case .text(let v) = self { v } else { nil } }
@@ -22,7 +25,13 @@ extension Page {
   func hear(_ text: String) -> Heard {
     let data = Data(text.utf8)
     guard data.count <= Backend.longest else { return .lost }
-    if let whole = try? Contract.read(LiveEvent.self, from: data) { return whole.shopId == shopId ? .event(whole, whole: true) : .notOurs }
+    let read = try? Contract.read(LiveEvent.self, from: data)
+    let large = switch read?.body {
+    case .job(let j): noRoom([j.job])
+    case .snapshot(let s): noRoom(s.jobs)
+    default: false
+    }
+    if let read, !large || read.shopId != shopId { return read.shopId == shopId ? .event(read, whole: true) : .notOurs }
     guard let said = try? JSONDecoder().decode(JSON.self, from: data), case .object(var frame) = said else { return .lost }
     if let shop = said["shopId"]?.uuid, shop != shopId { return .notOurs }
     if let other = said["fence"]?.version, other < fence { return .notOurs }
@@ -35,7 +44,7 @@ extension Page {
       guard var event = try? Contract.read(LiveEvent.self, from: .object(frame)), case .job(var job) = event.body else { return .lost }
       job.job = mark
       event.body = .job(job)
-      return .event(event, whole: false)
+      return .event(event, whole: large)
     }
     guard said["t"]?.words == "snapshot", case .list(let entries) = said["jobs"] else { return .lost }
     func picture(_ jobs: [JSON]) -> (LiveEvent, LiveEvent.Snapshot)? {
@@ -46,11 +55,11 @@ extension Page {
     guard case (var event, var snapshot)? = picture([]) else { return .lost }
     var marks: [JobInSnapshot] = [], good: [JobInSnapshot] = []
     for one in entries {
-      if let alone = picture([one]) { good += alone.1.jobs } else if let mark = noWord(one) { marks.append(mark) } else { return .lost }
+      if let alone = picture([one]), !noRoom(alone.1.jobs) { good += alone.1.jobs } else if let mark = noWord(one) { marks.append(mark) } else { return .lost }
     }
     snapshot.jobs = good.filter { job in !marks.contains { $0.id == job.id } } + marks
     event.body = .snapshot(snapshot)
-    return .event(event, whole: false)
+    return .event(event, whole: large)
   }
 
   /// What is left of an entry that nobody can read: its number, and that nobody can tell. It never goes back behind a version that was known.

@@ -13,6 +13,6 @@ fun receiptFor(entry: Mine, rev: Long = 41, key: String = "7"): ReceiptView {
     val own = entry.send.map { (k, v) -> box(k, v) }
     return ReceiptView(
         entry.id, Place.Cloud, entry.kind, rev, "aws", "CVBCLIEN.DBF", changedRowKey = entry.row?.key ?: key, rowsBefore = 22, rowsAfter = if (adds) 23 else 22, ms = 9000,
-        fields = if (adds) listOf(ReceiptField("code", shown = key, found = key)) + own + box("group", "N") else own, hidden = false,
+        fields = if (adds) listOf(ReceiptField("code", shown = key, found = key)) + own + box("group", "N") else own, hidden = emptyList(),
     )
 }

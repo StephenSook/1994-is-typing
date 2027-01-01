@@ -62,7 +62,7 @@ function Find({ phone, onDone }: { phone: PhoneModel; onDone: () => void }) {
   const id = useId();
   const [query, setQuery] = useState('');
   const [found, setFound] = useState<{ shopId: string; rows: readonly RecordRow[] }>();
-  const rows = found?.rows;
+  const rows = found?.rows.filter((row) => !phone.now.page?.large.has(row.key));
   const [busy, setBusy] = useState(false);
   const look = () => {
     if (!query.trim() || busy) return;

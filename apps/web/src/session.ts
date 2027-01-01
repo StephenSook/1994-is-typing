@@ -27,6 +27,8 @@ export interface Mine {
   gone?: boolean;
   /** Up to this version the words of the machine about it are older than the last question, so they prove nothing any more. */
   since?: number;
+  /** Two different things were said about this version of it, so nobody can tell until a higher one comes. */
+  torn?: number;
   /** When this entry of this phone was proven saved in its shop. Nothing out of the book stands here. Only `markOf` says what it is. */
   proven?: number;
   /** How often there was a new question or a new doubt. An answer to a question from before the last one counts no more. */

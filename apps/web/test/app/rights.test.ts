@@ -1,0 +1,331 @@
+// What an outside review of the contract found in a page of this kind, each with its exact message. The line, its store and its words are the real
+// ones, and every message goes through the contract. Only the database, the door and the socket are stand-ins.
+import { ReceiptView, type Form, type JobInSnapshot } from '@1994/contract';
+import undone from '@1994/contract/recorded/shapes/receipt-view-undo.json';
+import { afterEach, expect, it, vi } from 'vitest';
+import cases from '../../../../packages/contract/stories/receipts.json';
+import { LetGo, type Now } from '../../src/app/now';
+import { customer, sccv } from '../../src/app/programs/sccv';
+import { statusOf } from '../../src/app/usePhone';
+import { screen } from '../../src/draft-assets/recorded';
+import { agrees, isFor } from '../../src/phone/match';
+import type { Mine } from '../../src/session';
+import { loadWords } from '../../src/words';
+import { goneRow, LATER, phone, table, waitingJob } from './real-line';
+
+const words = await loadWords('en');
+afterEach(() => vi.restoreAllMocks());
+const first = cases[0]! as unknown as { sent: { values: Record<string, string> }; job: JobInSnapshot & { receipt: ReceiptView } };
+const J = first.job;
+const S = '5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e01';
+const U5: JobInSnapshot = { id: J.id, kind: 'add', state: 'undone', stateVersion: 5 };
+/** The same number with the receipt of another entry: a damaged copy. */
+const X = { ...J, receipt: { ...J.receipt, jobId: S } } as JobInSnapshot;
+const sent: Mine = { id: J.id, kind: 'add', formId: 'customer', formVersion: 1, values: first.sent.values, send: first.sent.values, taken: true, tried: true };
+/** J with one box more or less, or with another receipt. */
+const withReceipt = (change: Partial<ReceiptView>, more: object = {}) => ({ ...J, ...more, receipt: { ...J.receipt, ...change } }) as JobInSnapshot;
+const less = (key: string, hidden: string[] = []) => withReceipt({ hidden, fields: J.receipt.fields.filter((f) => f.key !== key) });
+const formWith = (key: string, change: object | null): Form => ({ ...customer, fields: customer.fields.flatMap((f) => (f.key !== key ? [f] : change ? [{ ...f, ...change }] : [])) });
+const rowOf = (rowVersion: number, more: object = {}) => ({ rev: 8, formId: 'customer', key: '23', rowVersion, hash: String(rowVersion).repeat(64), values: { name: 'ANN SAMPLE' }, ...more });
+const quiet = () => undefined;
+
+async function open(entry: Partial<Mine> = {}) {
+  const all = phone({ computer: true });
+  const tab = all.open();
+  let eventNo = 1;
+  await tab.hear(table([], 1));
+  tab.session.remember({ ...sent, shopId: all.opened[0], ...entry });
+  tab.now.set({ mine: tab.session.mine() });
+  /** A picture of the whole shop, under the rights that it names. */
+  const picture = (jobs: unknown[], { rights = 1, head = 8 } = {}) => tab.hear({ ...table(jobs as JobInSnapshot[], head, ++eventNo), rightsVersion: rights } as never);
+  /** The database answers, and the page asked for it. */
+  const database = async (job: object | null) => { all.database.read_job = async () => job; await tab.line.read(J.id).catch(quiet); };
+  const said = (now: Now = tab.now.get()) => statusOf(now, J.id, words, sccv);
+  return { ...all, ...tab, picture, answer: database, said, key: () => said().key };
+}
+
+// ---------- H1: more or less to see ----------
+it('H1. a higher number of rights in an answer about another entry makes everything old that was read before', async () => {
+  const page = await open();
+  await page.picture([J]);
+  expect(page.said()).toMatchObject({ key: 'saved' });
+  let give: (rows: unknown) => void = quiet;
+  page.others.find_records = () => new Promise((done) => { give = done; });
+  const search = expect(page.line.find('customer', 'ann')).rejects.toThrow(LetGo);
+  page.database.read_job = async () => ({ ...U5, id: S, rightsVersion: 2 });
+  await page.line.read(S).catch(quiet);
+  give([rowOf(1)]);
+  await search;
+  const told = () => JSON.stringify([...page.now.get().page!.jobs.values()]);
+  expect(told()).not.toContain('ANN SAMPLE');
+  // The picture from before is late. It was made for what this person could see then.
+  await page.picture([J]);
+  expect(told()).not.toContain('ANN SAMPLE');
+  expect(page.now.get().page!.needSnapshot).toBe(true);
+  page.line.close();
+});
+
+it('H1. what was on its way keeps its number, and is asked for again under the new rights', async () => {
+  const page = await open();
+  await page.picture([]);
+  const entry = { ...sent, id: crypto.randomUUID(), shopId: page.opened[0], taken: false, tried: false };
+  page.database.add_job = () => new Promise(() => undefined);
+  void page.save(entry).catch(quiet);
+  await vi.waitFor(() => expect(page.sentTo()).toHaveLength(1));
+  const asked: string[] = [];
+  page.database.read_job = async (id) => { asked.push(id); return { ...waitingJob({ id, kind: 'add' }), rightsVersion: 2 }; };
+  await page.picture([waitingJob({ id: entry.id, kind: 'add' })], { rights: 2 });
+  await vi.waitFor(() => expect(statusOf(page.now.get(), entry.id, words, sccv).key).toBe('waiting'));
+  expect(page.sentTo().map(({ id }) => id)).toEqual([entry.id]);
+  expect(page.now.get().mine.find((e) => e.id === entry.id)).toMatchObject({ taken: true });
+  page.line.close();
+});
+
+// ---------- H2: no right to the screen ----------
+it('H2. a page that may not see the screen takes none, also when a machine sends one', async () => {
+  const page = await open();
+  await page.hear(screen('main-menu'));
+  expect(page.now.get().page!.screen).toBeTruthy();
+  page.gate.door = async () => Response.json({ source: 'aws', url: 'wss://machine.example/live', token: 'only-for-this-test', port: 8080, endsAt: LATER, sees: 'no_screen' });
+  await page.newSocket();
+  await page.picture([J]);
+  await page.hear(screen('main-menu'));
+  expect([page.now.get().page!.screen, page.now.get().page!.bytes, page.now.get().typed]).toEqual([undefined, undefined, undefined]);
+  page.line.close();
+});
+
+// ---------- H3 and H4: one version has one content ----------
+it.each([['a damaged copy beside it', [U5, X], 1], ['the damaged copy first', [X, U5], 1], ['more rights after it', [U5], 2]] as const)('H3. an entry that was taken back is not Saved again by an older word: %s', async (_, jobs, rights) => {
+  const page = await open();
+  await page.picture([...jobs]);
+  await page.picture([J], { rights });
+  expect(page.key()).not.toBe('saved');
+  page.line.close();
+});
+
+it('H4. two things under one version: nobody can tell, whatever the book does, and a higher version ends it', async () => {
+  const page = await open();
+  await page.picture([J]);
+  await page.answer({ ...U5, stateVersion: 4 });
+  expect(page.key()).toBe('unsure');
+  await page.picture([J], { head: 9 });
+  expect(page.key()).toBe('unsure');
+  await page.picture([{ ...J, stateVersion: 5 }], { head: 10 });
+  expect(page.key()).toBe('saved');
+  page.line.close();
+});
+
+it('H4. the same entry twice in one picture with two names', async () => {
+  const page = await open();
+  await page.picture([J, withReceipt({ fields: J.receipt.fields.map((f) => (f.key === 'name' ? { ...f, found: 'BOB' } : f)) })]);
+  expect(page.key()).toBe('unsure');
+  await page.picture([]);
+  await page.answer(J);
+  expect(page.key()).toBe('unsure');
+  page.line.close();
+});
+
+it('the order of the boxes in a receipt is no content', async () => {
+  const page = await open();
+  await page.picture([J]);
+  await page.picture([withReceipt({ fields: J.receipt.fields.toReversed() })]);
+  expect(page.said()).toMatchObject({ key: 'saved' });
+  page.line.close();
+});
+
+// ---------- torn, and the rights go up ----------
+it('torn, more rights, the same Saved again: nobody can tell, also after the page is loaded again', async () => {
+  const page = await open();
+  await page.picture([J]);
+  await page.answer({ ...U5, stateVersion: 4 });
+  await page.picture([J], { rights: 2 });
+  expect(page.key()).toBe('unsure');
+  page.line.close();
+  const next = page.open();
+  await next.hear({ ...table([J], 8, 20), rightsVersion: 2 } as never);
+  expect(statusOf(next.now.get(), J.id, words, sccv).key).toBe('unsure');
+  await next.hear({ ...table([{ ...J, stateVersion: 5 }], 8, 21), rightsVersion: 2 } as never);
+  expect(statusOf(next.now.get(), J.id, words, sccv).key).toBe('saved');
+  next.line.close();
+});
+
+it('torn, more rights, a higher version: that one counts', async () => {
+  const page = await open();
+  await page.picture([J]);
+  await page.answer({ ...U5, stateVersion: 4 });
+  await page.picture([{ ...J, stateVersion: 5 }], { rights: 2 });
+  expect(page.key()).toBe('saved');
+  page.line.close();
+});
+
+it('Saved, more rights, the same version with one box that is hidden now: Saved, and not torn', async () => {
+  const page = await open();
+  await page.picture([J]);
+  page.now.set({ form: formWith('phone', { hiddenFor: ['guest'] }) });
+  await page.picture([less('phone', ['phone'])], { rights: 2 });
+  expect(page.key()).toBe('saved');
+  expect(page.now.get().page!.book.get(J.id)?.torn).toBeUndefined();
+  page.line.close();
+});
+
+it('Saved under the first rights and Undone under the next, at one version: nobody can tell', async () => {
+  const page = await open();
+  await page.picture([J]);
+  await page.picture([{ ...U5, stateVersion: 4 }], { rights: 2 });
+  expect(page.key()).toBe('unsure');
+  page.line.close();
+});
+
+// ---------- H5: a shop and a number together ----------
+it('H5. an entry of another shop is not proven by a job with its number in this shop', async () => {
+  const page = await open({ shopId: '1c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02' });
+  await page.picture([J]);
+  expect(page.key()).not.toBe('saved');
+  expect(page.session.mine().find((e) => e.id === J.id)?.proven).toBeUndefined();
+  page.line.close();
+});
+
+// ---------- H6, H7, M4, M5: what a receipt proves ----------
+const both = (receipt: ReceiptView, mine: Parameters<typeof isFor>[1] = { kind: 'add', send: sent.send }, form: Form = customer) => agrees(receipt, form) && isFor(receipt, mine, form);
+const change = (key: string, to: object) => ({ ...J.receipt, fields: J.receipt.fields.map((f) => (f.key === key ? { key, ...to } : f)) }) as ReceiptView;
+it('H6. a box that is kept from this person, and stands there all the same, proves nothing. An undo shows no box', () => {
+  expect(both(J.receipt)).toBe(true);
+  expect(both(J.receipt, undefined, formWith('phone', { hiddenFor: ['guest'] }))).toBe(false);
+  const undo = ReceiptView.parse(undone.value);
+  const wish = { kind: 'undo', send: {}, of: undo.targetJobId, goneRow: undo.goneRowKey } as const;
+  expect(both(undo, wish)).toBe(true);
+  expect(both({ ...undo, fields: [{ key: 'name', found: 'ALICE' }] }, wish)).toBe(false);
+  expect(both({ ...undo, hidden: ['name'] }, wish)).toBe(false);
+});
+
+it('H7. "the screen cannot show it" excuses a missing picture and never another one', () => {
+  expect(both(change('group', { asked: 'N', shown: 'S', found: 'N', notSeenOnScreen: true }))).toBe(false);
+  const { phone: _, ...without } = sent.send;
+  expect(both(change('phone', { asked: '', shown: 'OTHER', found: '', notSeenOnScreen: true }), { kind: 'add', send: without })).toBe(false);
+  expect(both(change('name', { asked: 'ANN SAMPLE', found: 'ANN SAMPLE', notSeenOnScreen: true }))).toBe(true);
+});
+
+it('M4. a box that was sent and has left the form since is no fault, and a hidden one that the form does not hide is', () => {
+  const gone = { ...J.receipt, fields: J.receipt.fields.filter((f) => f.key !== 'phone') };
+  expect(both(gone, undefined, formWith('phone', null))).toBe(true);
+  expect(both({ ...gone, hidden: ['phone'] })).toBe(false);
+});
+
+it('M5. a change proves the boxes that were asked for and no other, and says when it changed a hidden one', () => {
+  const name = { key: 'name', asked: 'ANNA', shown: 'ANNA', found: 'ANNA' };
+  const edit = { ...J.receipt, kind: 'edit', rowsBefore: 23, rowsAfter: 23, fields: [name] } as ReceiptView;
+  const wish = { kind: 'edit', send: { name: 'ANNA' }, row: { key: '23' } } as const;
+  expect(both(edit, wish)).toBe(true);
+  expect(both({ ...edit, fields: [name, { key: 'phone', asked: '999', shown: '999', found: '999' }] }, wish)).toBe(false);
+  const two = { ...wish, send: { name: 'ANNA', phone: '999' } };
+  const hides = formWith('phone', { hiddenFor: ['guest'] });
+  expect(both({ ...edit, hidden: ['phone'] }, two, hides)).toBe(false);
+  expect(both({ ...edit, hidden: ['phone'], restricted: true }, two, hides)).toBe(true);
+});
+
+// ---------- H8 and H9: what was seen is what is sent ----------
+it('H8. a change goes out on the version that the person saw, and not on a newer one', async () => {
+  const page = await open();
+  await page.picture([J]);
+  page.others.find_records = async () => [rowOf(3)];
+  await page.line.find('customer', '23');
+  const row = { key: '23', rowVersion: 2, seenHash: 'b'.repeat(64) };
+  await page.save({ ...sent, id: crypto.randomUUID(), kind: 'edit', shopId: page.opened[0], send: { name: 'ANNA' }, row, taken: false, tried: false }).catch(quiet);
+  const edits = page.calls.filter(([name]) => name === 'add_job').map(([, { job }]) => (job as { editsRow: object }).editsRow);
+  expect(edits).toEqual([row]);
+  page.line.close();
+});
+
+it.each([['another record', { key: '24' }], ['another file', { file: 'OTHER.DBF' }]])('H9. a list of what an undo takes away that names %s is not shown and not sent', async (_, wrong) => {
+  const page = await open();
+  await page.picture([J]);
+  const preview = { previewId: crypto.randomUUID(), targetJobId: J.id, expectedHead: 8, gone: [{ ...goneRow, key: '23' }], laterJobs: 0, endsAt: LATER };
+  const bad = { ...preview, gone: [{ ...goneRow, key: '23', ...wrong }] };
+  page.others.preview_undo = async () => preview;
+  await expect(page.line.previewUndo(J.id)).resolves.toMatchObject({ gone: [{ key: '23' }] });
+  page.others.preview_undo = async () => bad;
+  await expect(page.line.previewUndo(J.id)).rejects.toThrow();
+  await expect(page.line.undo(bad)).rejects.toThrow();
+  expect(page.calls.filter(([name]) => name === 'request_undo')).toEqual([]);
+  page.line.close();
+});
+
+// ---------- the medium ones ----------
+it('M1. an answer under older rights is thrown away before its version counts', async () => {
+  const page = await open();
+  await page.picture([J], { rights: 2 });
+  await page.answer({ ...U5, rightsVersion: 1 });
+  await page.picture([J], { rights: 2 });
+  expect(page.said()).toMatchObject({ key: 'saved' });
+  page.line.close();
+});
+
+it('M2. a receipt that is too large is "could not tell" at once, and the whole one of the same version ends that', async () => {
+  const page = await open();
+  await page.picture([J]);
+  const { receipt: _, ...bare } = J;
+  await page.answer({ ...bare, receiptTooLarge: true });
+  expect(page.key()).toBe('unsure');
+  await page.answer(J);
+  expect(page.key()).toBe('saved');
+  page.line.close();
+});
+
+it('M3. a damaged copy says how far the entry is and nothing more, so the good one of the same version counts', async () => {
+  const page = await open();
+  await page.picture([{ ...X, stateVersion: 5 }]);
+  expect(page.key()).toBe('unsure');
+  await page.picture([]);
+  await page.picture([{ ...J, stateVersion: 5 }]);
+  expect(page.key()).toBe('saved');
+  page.line.close();
+});
+
+it('M6. the machine is called for the number that the shop gave', async () => {
+  const page = await open();
+  await page.picture([]);
+  const entry = { ...sent, id: crypto.randomUUID(), shopId: page.opened[0], taken: false, tried: false };
+  page.rings.length = 0;
+  await page.save(entry);
+  expect(page.rings).toEqual([entry.id]);
+  page.line.close();
+});
+
+it('M8. a shop that ended says nothing about an entry that was on its way: it keeps its number and its shop', async () => {
+  const page = await open();
+  await page.picture([]);
+  const entry = { ...sent, id: crypto.randomUUID(), shopId: page.opened[0], taken: false, tried: false };
+  page.database.add_job = async () => { throw { status: 410, code: 'PT410', details: 'shop_ended' }; };
+  await page.save(entry).catch(quiet);
+  await page.is('ended');
+  const kept = page.session.mine().find((e) => e.id === entry.id);
+  expect(kept).toMatchObject({ id: entry.id, shopId: entry.shopId, send: entry.send });
+  expect([kept?.refused, kept?.gone]).toEqual([undefined, undefined]);
+  page.line.close();
+});
+
+it('M9. more records than the contract allows are no answer, and the two other refusals have words of their own', async () => {
+  const page = await open();
+  await page.picture([J]);
+  page.others.find_records = async () => Array.from({ length: 51 }, (_, n) => rowOf(1, { key: String(n + 1) }));
+  await expect(page.line.find('customer', 'ann')).rejects.toThrow();
+  for (const [details, says] of [['search_too_wide', 'findWide'], ['answer_too_large', 'findLarge']] as const) {
+    page.others.find_records = async () => { throw { status: 422, code: 'PT422', details }; };
+    await expect(page.line.find('customer', 'ann')).rejects.toMatchObject({ says });
+  }
+  page.line.close();
+});
+
+it('M13. Saved says when a hidden part was changed, and when the old program finds the record only by its number', async () => {
+  const page = await open();
+  await page.picture([withReceipt({ notInIndex: [{ file: 'CVBCLIEN.DBF', index: 'CLINOME', key: '23', sameAs: '7' }] })]);
+  expect(JSON.stringify(page.said())).toContain(words.t('byNumber'));
+  page.line.close();
+  const edit = await open({ kind: 'edit', send: { name: 'ANNA', phone: '999' }, values: { name: 'ANNA', phone: '999' }, row: { key: '23', rowVersion: 2, seenHash: 'b'.repeat(64) } });
+  edit.now.set({ form: formWith('phone', { hiddenFor: ['guest'] }) });
+  const name = { key: 'name', asked: 'ANNA', shown: 'ANNA', found: 'ANNA' };
+  await edit.picture([withReceipt({ kind: 'edit', rowsBefore: 23, rowsAfter: 23, fields: [name], hidden: ['phone'], restricted: true }, { kind: 'edit' })]);
+  expect(edit.key()).toBe('saved');
+  expect(JSON.stringify(edit.said())).toContain(words.t('partHidden'));
+  edit.line.close();
+});

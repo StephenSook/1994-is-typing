@@ -10,6 +10,8 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -118,7 +120,7 @@ class SameTest {
             "the same box twice" to saved().with { copy(fields = fields + box("name", "ANN")) },
             "the key of the record, twice" to saved().with { copy(fields = fields + ReceiptField("code", shown = "7", found = "7")) },
             "a city that nobody wrote" to saved().with { copy(fields = fields.filter { it.key != "city" } + box("city", "SANTOS")) },
-            "a city that only the file has" to saved().with { copy(hidden = true, fields = fields.filter { it.key != "city" } + ReceiptField("city", found = "SANTOS")) },
+            "a city that only the file has" to saved().with { copy(fields = fields.filter { it.key != "city" } + ReceiptField("city", found = "SANTOS")) },
             "a box that this form does not have" to saved().with { copy(fields = fields + box("shoe", "42")) },
             "nothing about a city that was sent empty" to saved().with { copy(fields = fields.filter { it.key != "city" }) },
         )
@@ -150,7 +152,12 @@ class SameTest {
             settle()
             // An entry with a receipt that the contract refuses, or of another kind, is an entry that nobody can tell of, and at once. The
             // other two say nothing about it, and the shop is asked again.
-            val word = if ("kind" in why || why == "another entry") JobState.Unsure to Say.Unsure else null to Say.Refreshing
+            // An undo that nobody can read can have changed other entries, so the whole book is asked about again.
+            val word = when (why) {
+                "another entry", "another kind" -> JobState.Unsure to Say.Unsure
+                "another kind of both" -> JobState.Unsure to Say.Refreshing
+                else -> null to Say.Refreshing
+            }
             assertEquals("the form: $why", word.second, line.says())
             assertEquals("the lock screen: $why", word.first, next(LockCard(entry().id, JobState.Waiting, 0), line.news.value)?.state)
             assertNotEquals("the list: $why", JobState.Saved, line.news.value.job(entry().id)?.state)
@@ -290,6 +297,99 @@ class SameTest {
         assertNotEquals(Say.Checking, line.says())
         settle()
         assertEquals(Say.Saved, line.says())
+    }
+
+    /**
+     * The rights of this person go up, and the new picture does not list the entry. What was read under the old rights is not shown until
+     * the shop answers again. Both ways are tried: the phone was told by the database, or by the picture before.
+     */
+    @Test fun `what was read under older rights is not shown when the new picture leaves the entry out`() {
+        for (listed in listOf(false, true)) runTest {
+            server()
+            val line = line()
+            line.post(entry()); settle()
+            fun picture(seq: Long, rights: Long, vararg jobs: JobInSnapshot) =
+                wires.last().say(Recorded.snapshot.copy(shopId = shop.shopId, seq = seq, headRev = 41, eventNo = 100 + seq, rightsVersion = rights, jobs = jobs.toList()))
+            if (listed) picture(1, 1, saved()) else picture(1, 1)
+            answers["read_job"] = { say(saved()) }
+            line.read(entry().id); settle()
+            assertEquals("the control", Say.Saved, line.says())
+            assertTrue("the control", line.news.value.job(entry().id)!!.receipt!!.fields.isNotEmpty())
+            val gate = CompletableDeferred<Unit>()
+            var reads = 0
+            val hidden = saved().with { copy(fields = emptyList(), hidden = fields.map { it.key }) }
+            answers["read_job"] = { reads += 1; gate.await(); Reply(200, JsonObject(answerOf(hidden, shop.shopId).jsonObject + ("rightsVersion" to JsonPrimitive(2))).toString()) }
+            picture(2, 2); settle()
+            assertEquals(1, reads)
+            assertEquals(null, line.news.value.answers[entry().id])
+            assertEquals(null, line.news.value.job(entry().id))
+            assertNotEquals(Say.Saved, line.says())
+            gate.complete(Unit); settle()
+            assertTrue(line.news.value.job(entry().id)!!.receipt!!.fields.isEmpty())
+            assertEquals(1, reads)
+            line.close()
+            keep.all.clear(); keep.lines.clear(); wires.clear(); asked.clear()
+        }
+    }
+
+    /**
+     * What was read under older rights does not stay on this phone either, also when the app was closed while they went up. The state and its
+     * time stay, and the next answer of the same version counts.
+     */
+    @Test fun `what was read under older rights leaves the disk`() {
+        for (closed in listOf(false, true)) runTest {
+            keep.all.clear(); keep.lines.clear(); wires.clear()
+            server()
+            var line = line()
+            line.post(entry()); settle()
+            fun picture(seq: Long, rights: Long, vararg jobs: JobInSnapshot) =
+                wires.last().say(Recorded.snapshot.copy(shopId = shop.shopId, seq = seq, headRev = 41, eventNo = 100 + seq, rightsVersion = rights, jobs = jobs.toList()))
+            val file = saved().receipt!!.file!!
+            fun onDisk() = keep.all.values.any { file in it }
+            picture(1, 1, saved()); settle()
+            assertTrue("the control", onDisk() && line.says() == Say.Saved)
+            if (closed) { line.close(); line = line(); line.look(); settle() }
+            answers["read_job"] = { throw OFFLINE }
+            picture(if (closed) 1 else 2, 2); settle()
+            assertFalse(onDisk())
+            fun last() = line.news.value.mine.single().last!!
+            assertEquals(Triple(JobState.Saved, 4L, null), Triple(last().state, last().stateVersion, last().receipt))
+            assertNotEquals(Say.Saved, line.says())
+            picture(if (closed) 2 else 3, 2, saved()); settle()
+            assertEquals(Say.Saved, line.says())
+            assertEquals(line.news.value.job(entry().id), last())
+            line.close()
+        }
+    }
+
+    /** There is no room on the phone while the rights go up. The copies go from memory at once, and from the disk at the next picture with room. */
+    @Test fun `a full phone wipes at the next picture that finds room`() = runTest {
+        server()
+        val line = line()
+        val secret = "HIDDEN STREET 9"
+        line.post(entry("BOB", "00000000-0000-4000-8000-00000000000b")); settle()
+        fun picture(seq: Long, rights: Long) =
+            wires.last().say(Recorded.snapshot.copy(shopId = shop.shopId, seq = seq, headRev = 41, eventNo = 100 + seq, rightsVersion = rights, jobs = emptyList()))
+        fun onDisk() = keep.all.values.any { secret in it }
+        answers["read_job"] = { throw OFFLINE }
+        var raises = 0
+        line.onRaise = { raises++ }
+        picture(1, 1); settle()
+        line.post(entry().copy(record = RecordRow(8, "customer", "23", 1, "0".repeat(64), mapOf("address" to secret), "0".repeat(64)))); settle()
+        fun record() = line.news.value.mine.single { it.id == entry().id }.record
+        assertTrue("the control", onDisk() && record() != null)
+        val before = raises
+        keep.full = true
+        picture(2, 2); settle()
+        assertTrue("the control", onDisk())
+        line.sendWaiting(); settle() // It reads the lists from the disk again.
+        assertEquals(null, record())
+        keep.full = false
+        picture(3, 2); settle()
+        assertFalse(onDisk())
+        assertEquals(null, record())
+        assertEquals("the open form is asked once", 1, raises - before)
+        line.close()
     }
 
     // ---------- while everything is deleted ----------

@@ -211,7 +211,10 @@ import Testing
     for one in jobs { try await line.enqueue(one) }
     await line.setOnline(true)
     #expect(calls.read == [jobs[0].job.id] && calls.sent == jobs && timers.all.isEmpty)
-    #expect(calls.changes.contains { $0.0 == 1 && $0.1 == Self.yes(jobs[0].job.id) })
+    var right = Self.yes(jobs[0].job.id)
+    right.rights = 1
+    let first = calls.changes.filter { $0.0 == 1 }.map(\.1)
+    #expect(first.contains(right))
     #expect(try await line.failed().isEmpty)
   }
   /// Unlike the web: an answer that nobody can use says nothing about the entry, so it stays an open question.

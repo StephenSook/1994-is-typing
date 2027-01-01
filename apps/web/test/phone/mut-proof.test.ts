@@ -7,7 +7,7 @@ import { add, event, form, snapshot } from './recorded';
 
 const saved = event('job-saved', 'job');
 if (saved.state !== 'saved') throw Error('fixture');
-const receipt = saved.receipt;
+const receipt = saved.receipt!;
 const page = (change: Partial<ReceiptView>) => receive(initial(add.shopId), {
   ...snapshot, headRev: receipt.rev, jobs: [{ ...saved, receipt: { ...receipt, ...change } }],
 }, 0);

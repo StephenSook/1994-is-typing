@@ -15,7 +15,7 @@ it.each([{ status: 0, code: 'NETWORK' }, { status: 200 }, { status: 408 }, { sta
 it('an entry already waiting for a check is read once even after another tap', async () => {
   const job = { ...add, shopId: crypto.randomUUID() };
   const send = vi.fn();
-  const readJob = vi.fn(async () => ({ ...answer, shopId: job.shopId }));
+  const readJob = vi.fn(async () => ({ ...answer, shopId: job.shopId, rightsVersion: 1 }));
   const onChange = vi.fn();
   const box = await openOutbox({ shopId: job.shopId, send, readJob, onChange, online: false });
   try {

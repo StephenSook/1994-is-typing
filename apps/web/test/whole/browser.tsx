@@ -68,7 +68,7 @@ export const saysOf = ({ jobId, rev, hidden, fields }: ReceiptView) => JSON.stri
 /** What goes to somebody who may not see every box: the same words without the address. A receipt that proves nothing stays as it is, so that it still proves nothing. */
 const lessOf = (shop: Shop, blind: boolean) => function less<T>(job: T): T {
   const { id, receipt } = (job ?? {}) as Partial<JobInSnapshot>;
-  return blind && receipt && receipt.kind !== 'undo' && shop.holds(id!, shop.moment) ? { ...job, receipt: { ...receipt, hidden: true, fields: receipt.fields.filter((f) => f.key !== 'address') } } : job;
+  return blind && receipt && receipt.kind !== 'undo' && shop.holds(id!, shop.moment) ? { ...job, receipt: { ...receipt, hidden: ['address'], fields: receipt.fields.filter((f) => f.key !== 'address') } } : job;
 };
 
 /** The time of the story. The line keeps the clock of the computer otherwise, and then the time of day goes on while a story stands still. */

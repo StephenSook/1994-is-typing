@@ -8,7 +8,7 @@ import { snapshot } from '../../src/draft-assets/recorded';
 import type { Mine } from '../../src/session';
 import { loadWords } from '../../src/words';
 import { ID, maria, mine, openPage } from './open-page';
-import { LATER, phone, waitingJob } from './real-line';
+import { goneRow, KEY, LATER, phone, savedJob, table, waitingJob } from './real-line';
 
 const user = userEvent.setup();
 const words = await loadWords('en');
@@ -30,13 +30,14 @@ it('an entry that is on its way does not wait on this phone, however long the an
 });
 
 it('two taps on Undo are one wish while the first one is on its way', async () => {
-  const { open, opened, others, calls, database } = phone();
+  const { open, opened, others, calls, database } = phone({ computer: true });
   const tab = open();
-  await tab.is('busy');
-  tab.session.remember(mine(undefined, { shopId: opened[0], taken: true }));
+    tab.session.remember(mine(undefined, { shopId: opened[0], taken: true }));
+  tab.now.set({ mine: tab.session.mine() });
+  await tab.hear(table([savedJob(mine())], 8));
   others.request_undo = async ({ request_id }) => waitingJob({ id: String(request_id), kind: 'undo' });
   database.read_job = async (id) => waitingJob({ id, kind: 'undo' });
-  const preview = { previewId: A, targetJobId: ID, expectedHead: 0, gone: [], laterJobs: 0, endsAt: LATER };
+  const preview = { previewId: A, targetJobId: ID, expectedHead: 8, gone: [goneRow], laterJobs: 0, endsAt: LATER };
   await tab.line.undo(preview);
   await tab.line.undo(preview);
   expect(calls.filter(([name]) => name === 'request_undo')).toHaveLength(1);
@@ -88,15 +89,16 @@ it('an entry that went away with its shop leaves an empty form, and its number i
 });
 
 it('an undo that was already done when the second tap came is not asked for again', async () => {
-  const { open, opened, others, calls, database } = phone();
+  const { open, opened, others, calls, database } = phone({ computer: true });
   const tab = open();
-  await tab.is('busy');
-  tab.session.remember(mine(undefined, { shopId: opened[0], taken: true }));
+    tab.session.remember(mine(undefined, { shopId: opened[0], taken: true }));
+  tab.now.set({ mine: tab.session.mine() });
+  await tab.hear(table([savedJob(mine())], 8));
   others.request_undo = async ({ request_id }) => waitingJob({ id: String(request_id), kind: 'undo' });
-  const preview = { previewId: A, targetJobId: ID, expectedHead: 0, gone: [{ file: 'CVBCLIEN.DBF', rowNumber: 23, key: '23', before: null, after: {}, beforeBytes: null, afterBytes: null }], laterJobs: 0, endsAt: LATER };
+  const preview = { previewId: A, targetJobId: ID, expectedHead: 8, gone: [goneRow], laterJobs: 0, endsAt: LATER };
   await tab.line.undo(preview);
   // It is done, and this page has not heard so yet.
-  database.read_job = async (id) => ({ id, kind: 'undo', state: 'saved', stateVersion: 4, receipt: { jobId: id, place: 'cloud', kind: 'undo', rev: 2, device: 'phone', ms: 5, hidden: false, file: 'CVBCLIEN.DBF', targetJobId: ID, goneRowKey: '23', rowsBefore: 23, rowsAfter: 22, laterJobsSame: true, fields: [] } });
+  database.read_job = async (id) => ({ id, kind: 'undo', state: 'saved', stateVersion: 4, receipt: { jobId: id, place: 'cloud', kind: 'undo', rev: 9, device: 'phone', ms: 5, hidden: [], file: 'CVBCLIEN.DBF', targetJobId: ID, goneRowKey: KEY, rowsBefore: 23, rowsAfter: 22, laterJobsSame: true, fields: [] } });
   await tab.line.undo(preview);
   expect(calls.filter(([name]) => name === 'request_undo')).toHaveLength(1);
   tab.line.close();

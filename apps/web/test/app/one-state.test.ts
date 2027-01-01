@@ -9,12 +9,12 @@ import { statusOf } from '../../src/app/usePhone';
 import { receiptFor } from '../../src/draft-assets/recorded';
 import { loadWords } from '../../src/words';
 import { ID, mine } from './open-page';
-import { LATER, phone, table, waitingJob } from './real-line';
+import { goneRow, LATER, phone, table, waitingJob } from './real-line';
 
 const words = await loadWords('en');
 type Page = ReturnType<ReturnType<typeof phone>['open']>;
 const key = ({ now }: Page, id = ID) => statusOf(now.get(), id, words, sccv).key;
-const preview = (expectedHead: number): UndoPreview => ({ previewId: crypto.randomUUID(), targetJobId: ID, expectedHead, gone: [], laterJobs: 0, endsAt: LATER });
+const preview = (expectedHead: number): UndoPreview => ({ previewId: crypto.randomUUID(), targetJobId: ID, expectedHead, gone: [goneRow], laterJobs: 0, endsAt: LATER });
 
 async function saved() {
   const all = phone({ computer: true });
@@ -68,14 +68,14 @@ it('a browser that cannot write it down still says what it knows', async () => {
 });
 
 it('an undo whose answer got lost keeps its number over a reload, so the same preview is asked for once', async () => {
-  const { page, open, others, database, calls } = await saved();
+  const { page, open, others, database, calls, job } = await saved();
   others.request_undo = () => Promise.reject({ status: 0 });
   const first = preview(8);
   await expect(page.line.undo(first)).rejects.toBeTruthy();
   page.line.close();
   database.read_job = async () => null;
   const next = open();
-  await next.hear(table([], 8, 10));
+  await next.hear(table([job], 8, 10));
   await next.look();
   await next.line.undo(first).catch(() => undefined);
   const ids = calls.filter(([name]) => name === 'request_undo').map(([, args]) => args.request_id);
@@ -94,7 +94,8 @@ it('a preview of a book that went on is not sent', async () => {
 });
 
 it('every call that names a job names its shop too', async () => {
-  const { page, calls, opened, others } = await saved();
+  const { page, calls, opened, others, database, job } = await saved();
+  database.read_job = async () => job;
   others.preview_undo = async () => preview(8);
   others.request_undo = async ({ request_id }) => waitingJob({ id: request_id as string, kind: 'undo' });
   others.restore_copy = async ({ request_id }) => waitingJob({ id: request_id as string, kind: 'restore' });
@@ -112,12 +113,12 @@ it('every call that names a job names its shop too', async () => {
 it('an undo is only Undone when its receipt is about that entry, its record, and one row less', () => {
   const [of, other] = [crypto.randomUUID(), crypto.randomUUID()];
   const undo = mine({}, { kind: 'undo', of, goneRow: '23', shopId: '1994', taken: true });
-  const right = { jobId: ID, place: 'cloud', kind: 'undo', rev: 8, device: 'phone', ms: 5, hidden: false, fields: [], file: 'CVBCLIEN.DBF', targetJobId: of, goneRowKey: '23', laterJobsSame: true, rowsBefore: 23, rowsAfter: 22 };
+  const right = { jobId: ID, place: 'cloud', kind: 'undo', rev: 8, device: 'phone', ms: 5, hidden: [], fields: [], file: 'CVBCLIEN.DBF', targetJobId: of, goneRowKey: '23', laterJobsSame: true, rowsBefore: 23, rowsAfter: 22 };
   const all = phone({ computer: true });
   const page = all.open();
   const said = (change: object) => {
     const job = { ...waitingJob({ id: ID, kind: 'undo' }), state: 'saved', stateVersion: 4, queuePosition: undefined, receipt: { ...right, ...change } } as never;
-    page.now.set({ mine: [undo], phone: { mode: 'cloud' }, page: { ...page.now.get().page!, shopId: '1994', headRev: 8, jobs: new Map([[ID, job]]), omitted: new Map(), boxes: new Map(), needSnapshot: false } as never });
+    page.now.set({ mine: [undo], phone: { mode: 'cloud' }, page: { ...page.now.get().page!, shopId: '1994', headRev: 8, jobs: new Map([[ID, job]]), book: new Map(), boxes: new Map(), needSnapshot: false } as never });
     return key(page);
   };
   expect(said({})).toBe('undone');
@@ -131,7 +132,7 @@ it('an entry that was proven undone stays undone when its shop has ended, and so
   const undo = crypto.randomUUID();
   page.session.remember(mine({}, { id: undo, kind: 'undo', of: ID, goneRow: changedRowKey, shopId: opened[0], tried: true, taken: true }));
   page.now.set({ mine: page.session.mine() });
-  const receipt = { jobId: undo, place: 'cloud', kind: 'undo', rev: 9, device: 'phone', ms: 5, hidden: false, fields: [], file: 'CVBCLIEN.DBF', targetJobId: ID, goneRowKey: changedRowKey, laterJobsSame: true, rowsBefore: 23, rowsAfter: 22 };
+  const receipt = { jobId: undo, place: 'cloud', kind: 'undo', rev: 9, device: 'phone', ms: 5, hidden: [], fields: [], file: 'CVBCLIEN.DBF', targetJobId: ID, goneRowKey: changedRowKey, laterJobsSame: true, rowsBefore: 23, rowsAfter: 22 };
   await page.hear(table([{ ...(job as object), state: 'undone', stateVersion: 5 } as never, { id: undo, kind: 'undo', state: 'saved', stateVersion: 4, receipt } as never], 9));
   expect([key(page), key(page, undo)]).toEqual(['undone', 'undone']);
   database.read_job = async () => { throw { status: 410, code: 'SHOP_ENDED' }; };

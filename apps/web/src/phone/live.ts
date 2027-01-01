@@ -1,4 +1,4 @@
-import { ClientMessage, DoorAnswer, type Door, type JobInSnapshot, type Key } from '@1994/contract';
+import { ClientMessage, DoorAnswer, type Door, type JobAnswer, type Key } from '@1994/contract';
 import { hear } from './hear';
 import { emptied } from './page';
 import { answer, initial, receive, reconnect, signalAge, type Page } from './store';
@@ -180,7 +180,7 @@ export function live(options: Options) {
       const door = DoorAnswer.parse(await options.door());
       if (closed || id !== generation) return;
       // First this line lets go, and then the page is told.
-      if (door.source === 'aws' && door.sees !== page.sees) page = (page.sees ?? 'everything') === door.sees ? { ...page, sees: door.sees } : emptied(page, door.sees);
+      if (door.source === 'aws' && door.sees !== page.sees) page = (page.sees ?? 'everything') === door.sees ? { ...page, sees: door.sees } : emptied(page, { sees: door.sees });
       options.onDoor?.(door);
       if (closed || door.source === 'practice' || door.source === 'old_pc' || door.source === 'old_app') return;
       if (door.source !== 'aws') return schedule(door.retryAfterSeconds * 1000);
@@ -213,7 +213,13 @@ export function live(options: Options) {
     get badMessages() { return badMessages; },
     send,
     /** The database said something about a job. */
-    answer(job: JobInSnapshot) { const next = answer(page, job); if (next !== page) update(next); },
+    answer(job: JobAnswer) {
+      const next = answer(page, job);
+      if (next === page) return;
+      const ask = next.needSnapshot && !page.needSnapshot;
+      update(next);
+      if (ask) askSnapshot();
+    },
     /** One key for the old program. Only the person who holds the keyboard has a lease, and each press has its number. */
     press(press: Key) {
       const { keyboard } = page;

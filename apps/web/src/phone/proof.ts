@@ -26,7 +26,7 @@ export interface Reading { page: Page; mode?: Mode; behind?: Behind; form?: Told
  */
 export function proofOf({ id, kind, receipt, stateVersion }: JobInSnapshot, { page, mode, behind, form }: Reading): ReceiptView | 'unsure' | undefined {
   // An older word about this entry proves nothing any more.
-  if (Math.max(page.jobs.get(id)?.stateVersion ?? 0, page.omitted.get(id) ?? 0) > stateVersion) return undefined;
+  if ((page.book.get(id)?.version ?? 0) > stateVersion) return undefined;
   if ((page.needSnapshot && !page.away) || receipt?.jobId !== id || receipt.kind !== kind || receipt.place !== mode || receipt.rev > page.headRev) return undefined;
   const sent = behind?.(id);
   // Without the rule nobody has looked at the receipt, so nothing may be said.

@@ -74,7 +74,7 @@ import Testing
       ("the key of the record, twice", { $0.fields.append($0.fields.first { $0.key == "code" }!) }),
       ("nothing about a city that was sent empty", { $0.fields.removeAll { $0.key == "city" } }),
       ("a city that nobody wrote", { $0.fields.removeAll { $0.key == "city" }; $0.fields.append(line("city", "SANTOS")) }),
-      ("a city that only the file has", { $0.hidden = true; $0.fields.removeAll { $0.key == "city" }; $0.fields.append(.init(key: "city", asked: nil, shown: nil, found: "SANTOS", notSeenOnScreen: nil)) }),
+      ("a city that only the file has", { $0.fields.removeAll { $0.key == "city" }; $0.fields.append(.init(key: "city", asked: nil, shown: nil, found: "SANTOS", notSeenOnScreen: nil)) }),
       ("a box that this form does not have", { $0.fields.append(line("shoe", "42")) }),
     ]
     for (why, change) in wrong {
@@ -111,7 +111,8 @@ import Testing
     let speaks = how == "another entry" || how.contains("kind")
     two.world.jobs[id] = job
     _ = try? await two.station.read(id)
-    #expect(two.said(id) == (speaks ? .unsure : .refreshing), "the form")
+    // One that became the undo of another entry asks for the whole book, because an undo names itself and not what it took back.
+    #expect(two.said(id) == (speaks && how != "another kind of both" ? .unsure : .refreshing), "the form")
     #expect(two.station.job(id)?.state != .saved, "the list")
     #expect(!two.world.news.contains { $0.state == .saved || !speaks && $0.state == .unsure }, "the lock screen")
     if how == "after the head" { return }
@@ -308,6 +309,185 @@ import Testing
       #expect(two.said(id) != .saved)
     }
   }
+  /// The rights of this person go up, and the new picture does not list the entry. What was read under the old rights is not shown until
+  /// the shop answers again. Both ways are tried: the phone was told by the database, or by the picture before.
+  @Test(arguments: [true, false]) func what_was_read_under_older_rights_is_not_shown_when_the_new_picture_leaves_the_entry_out(asked: Bool) async throws {
+    let two = try Two(), (_, id) = try await two.open()
+    await two.taken(id)
+    let good = two.good(id), gate = Gate()
+    var hidden = good
+    hidden.receipt?.hidden = good.receipt?.fields.map(\.key) ?? []
+    hidden.receipt?.fields = []
+    let answer = json(JobAnswer(job: hidden, shopId: two.world.guest.shopId, rightsVersion: 2))
+    two.instead["read_job"] = { _ in (json(good), 200) }
+    func picture(_ seq: Int, rights: Int, _ jobs: [JobInSnapshot]) {
+      two.world.say(.snapshot(.init(headRev: 41, eventNo: 200 + seq, rightsVersion: rights, power: .on, paused: false, jobs: jobs)), seq)
+    }
+    picture(2, rights: 1, asked ? [] : [good])
+    try await two.station.read(id)
+    #expect(two.said(id) == .saved && two.station.job(id)?.receipt?.fields.isEmpty == false, "the control")
+    var reads = 0
+    two.instead["read_job"] = { _ in
+      reads += 1
+      await gate.wait()
+      return (answer, 200)
+    }
+    picture(3, rights: 2, [])
+    await until { reads > 0 }
+    #expect(two.station.answers[id] == nil && two.station.job(id) == nil && two.said(id) != .saved)
+    gate.release()
+    await until { two.station.job(id) != nil }
+    #expect(two.station.job(id)?.receipt?.fields.isEmpty == true && reads > 0)
+  }
+  /// What was read under older rights does not stay in the file of the phone either, also when the app was closed while they went up.
+  /// The state and its time stay, and the next answer of the same version counts.
+  @Test(arguments: [false, true]) func what_was_read_under_older_rights_leaves_the_disk(closed: Bool) async throws {
+    let two = try Two(), (_, id) = try await two.open()
+    await two.taken(id)
+    let good = two.good(id), file = try #require(good.receipt?.file)
+    func picture(_ seq: Int, rights: Int, _ jobs: [JobInSnapshot]) {
+      two.world.say(.snapshot(.init(headRev: 41, eventNo: 200 + seq, rightsVersion: rights, power: .on, paused: false, jobs: jobs)), seq)
+    }
+    picture(2, rights: 1, [good])
+    await until { two.world.onDisk(file) }
+    #expect(two.world.onDisk(file) && two.said(id) == .saved, "the control")
+    if closed { try two.world.restart(); await two.station.begin() }
+    two.instead["read_job"] = { _ in throw URLError(.timedOut) }
+    picture(closed ? 1 : 3, rights: 2, [])
+    await until { !two.world.onDisk(file) }
+    #expect(!two.world.onDisk(file))
+    let last = two.station.mine.first { $0.id == id }?.last
+    #expect(last?.state == .saved && last?.stateVersion == good.stateVersion && last?.receipt == nil)
+    #expect(two.said(id) != .saved)
+    picture(closed ? 2 : 4, rights: 2, [good])
+    #expect(two.station.mine.first { $0.id == id }?.last == two.station.job(id) && two.said(id) == .saved)
+  }
+  /// The rights of this person go up, also while the app is closed. Every copy of a record goes, in memory and on the disk: of an entry that
+  /// the shop has without a receipt, of one that waits on this phone, of the draft and of the open form. What the person typed stays.
+  @Test(arguments: [false, true]) func a_record_that_was_read_under_older_rights_goes_everywhere(closed: Bool) async throws {
+    let two = try Two(), secret = "HIDDEN STREET 9"
+    try await two.station.openGuestShop()
+    func picture(_ seq: Int, rights: Int, _ jobs: [JobInSnapshot] = []) {
+      two.world.say(.snapshot(.init(headRev: 41, eventNo: 200 + rights * 10 + seq, rightsVersion: rights, power: .on, paused: false, jobs: jobs)), seq)
+    }
+    picture(1, rights: 1)
+    // The network of this test answers at once. What the first picture starts on the disk goes first here, as it does on a phone.
+    _ = await two.station.draft()
+    var row = Recorded.read(RecordRow.self, "shapes/record-row")
+    row.values["address"] = secret
+    let rows = Rows(row)
+    two.instead["find_records"] = { _ in
+      guard let row = rows.row else { throw URLError(.timedOut) }
+      return (json([row]), 200)
+    }
+    let name = Form.sccvCustomer.fields.first { $0.key == "name" }!
+    func change(_ form: FormModel, _ to: String) async throws -> String {
+      form.open(try await two.station.find("customer", "MARIA")[0])
+      form.change(name, to: to)
+      await form.save()
+      return try #require(form.shown)
+    }
+    var form = FormModel(two.station)
+    let there = try await change(form, "ANN")
+    await two.taken(there)
+    two.instead["add_job"] = { _ in throw URLError(.timedOut) }
+    let waits = try await change(form, "BOB")
+    form.another()
+    form.open(try await two.station.find("customer", "MARIA")[0])
+    form.change(name, to: "EVE")
+    #expect(await form.hold())
+    #expect(two.station.mine.map { $0.record?.values["address"] } == [secret, secret] && two.world.onDisk(secret), "the control")
+    if closed {
+      try two.world.restart()
+      await two.station.begin()
+      form = FormModel(two.station)
+      await form.restore()
+      #expect(form.values["address"] == secret, "the control")
+    }
+    rows.row = nil
+    picture(closed ? 1 : 2, rights: 2)
+    await until { !two.world.onDisk(secret) && form.trouble != nil }
+    #expect(!two.world.onDisk(secret) && two.station.mine.allSatisfy { $0.record == nil } && two.station.mine.count == 2)
+    #expect(two.station.mine.first { $0.id == waits }?.send == ["name": "BOB"])
+    #expect(form.values == ["name": "EVE"] && form.row?.values.isEmpty == true && form.writing == .change && form.trouble == .failed)
+    await form.save()
+    #expect(form.shown == nil && form.trouble == .failed && two.station.mine.count == 2, "without the network nothing goes out")
+
+    (row.values["address"], row.rowVersion) = ("NEW STREET", 2)
+    rows.row = row
+    await form.save()
+    #expect(form.shown == nil && form.values["address"] == "NEW STREET" && form.values["name"] == "EVE", "the person sees the record first")
+    await form.save()
+    let sent = two.station.mine.first { $0.id == form.shown }
+    #expect(sent?.send == ["name": "EVE"] && sent?.row?.rowVersion == 1)
+
+    // "Change it" reads the record again too.
+    picture(closed ? 2 : 3, rights: 2, [JobInSnapshot(id: there, kind: .edit, state: .refused, stateVersion: 5, reason: "no")])
+    form.another()
+    await form.show(there)
+    rows.row = nil
+    form.changeIt()
+    await until { form.trouble != nil }
+    #expect(form.trouble == .failed && form.shown == there)
+    rows.row = row
+    form.changeIt()
+    await until { form.shown == nil }
+    #expect(form.values["address"] == "NEW STREET" && form.values["name"] == "ANN" && form.row?.rowVersion == 1)
+  }
+  /// There is no room on the phone while the rights go up. The copies go from memory at once, and from the disk at the next picture with room.
+  @Test func a_full_phone_wipes_at_the_next_picture_that_finds_room() async throws {
+    let (two, secret) = (try Two(), "HIDDEN STREET 9")
+    try await two.station.openGuestShop()
+    func picture(_ seq: Int, rights: Int) {
+      two.world.say(.snapshot(.init(headRev: 41, eventNo: 200 + seq, rightsVersion: rights, power: .on, paused: false, jobs: [])), seq)
+    }
+    picture(1, rights: 1)
+    _ = await two.station.draft()
+    let form = FormModel(two.station)
+    var row = Recorded.read(RecordRow.self, "shapes/record-row")
+    row.values["address"] = secret
+    form.open(Found(row: row, shopId: two.world.guest.shopId, rights: 1))
+    form.change(Form.sccvCustomer.fields.first { $0.key == "name" }!, to: "ANN")
+    await form.save()
+    let id = try #require(form.shown)
+    await two.taken(id)
+    #expect(two.station.mine.map(\.record) == [row] && two.world.onDisk(secret), "the control")
+    var raises = 0
+    two.station.onRaise.append { raises += 1 }
+
+    await two.station.storage.full(true)
+    let errors = two.world.errors.count
+    picture(2, rights: 2)
+    await until { two.world.errors.count > errors }
+    for _ in 0..<5 { _ = await two.station.draft() }
+    #expect(two.world.errors.count > errors && two.world.onDisk(secret), "the control")
+    #expect(two.station.mine.count == 1 && two.station.mine[0].record == nil)
+    await two.station.storage.full(false)
+    picture(3, rights: 2)
+    await until { !two.world.onDisk(secret) }
+    #expect(!two.world.onDisk(secret) && two.station.mine[0].record == nil)
+    #expect(raises == 1, "the open form is asked once")
+  }
+  /// The number of an undo is remembered without the record of the entry that it takes back.
+  @Test func an_undo_keeps_no_copy_of_the_record() async throws {
+    let two = try Two()
+    try await two.station.openGuestShop()
+    two.world.snapshot()
+    _ = await two.station.draft()
+    let form = FormModel(two.station), row = Recorded.read(RecordRow.self, "shapes/record-row")
+    form.open(Found(row: row, shopId: two.world.guest.shopId, rights: 1))
+    form.change(Form.sccvCustomer.fields.first { $0.key == "name" }!, to: "ANN")
+    await form.save()
+    let entry = try #require(two.station.mine.first { $0.id == form.shown })
+    #expect(entry.record == row, "the control")
+    two.instead["request_undo"] = { _ in throw URLError(.timedOut) }
+    let preview = UndoPreview(previewId: newNumber(), targetJobId: entry.id, expectedHead: 41, gone: [], laterJobs: 0, endsAt: two.world.guest.endsAt)
+    _ = try? await two.station.undo(preview, of: entry)
+    let undo = try #require(two.station.mine.first { $0.kind == .undo })
+    #expect(undo.record == nil && undo.over == entry.id)
+  }
+  /// What the shop finds. Nothing = no network.
+  @MainActor final class Rows { var row: RecordRow?; init(_ row: RecordRow?) { self.row = row } }
   @Test func an_old_answer_about_an_entry_on_its_way_ends_with_the_next_picture() async throws {
     let two = try Two(), (_, id) = try await two.open()
     await two.taken(id)

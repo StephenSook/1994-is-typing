@@ -9,7 +9,7 @@ import { add, snapshot, recorded } from './recorded';
 function setup() {
   const shopId = crypto.randomUUID();
   const job = { ...add, shopId };
-  const answer: JobAnswer = { ...snapshot.jobs.find(j => j.id === job.id)!, shopId };
+  const answer: JobAnswer = { ...snapshot.jobs.find(j => j.id === job.id)!, shopId, rightsVersion: 1 };
   const send = vi.fn(async (body: CloudJob) => ({ ...answer, id: body.id }));
   const readJob = vi.fn(async (_id: string, _shopId: string): Promise<JobAnswer> => answer);
   const later = vi.fn((_ms: number, _run: () => void) => vi.fn());
@@ -38,7 +38,7 @@ it('reload_keeps_the_line, and asks about an entry that went out before it sends
 it('an entry that went out and never arrived goes again with the same number, after the shop said so', async () => {
   const { job, options, send } = setup();
   const did: string[] = [];
-  send.mockImplementationOnce(async () => { did.push('send'); throw Error('reply lost'); }).mockImplementationOnce(async () => { did.push('send'); return { ...snapshot.jobs[0]!, id: job.id, shopId: job.shopId }; });
+  send.mockImplementationOnce(async () => { did.push('send'); throw Error('reply lost'); }).mockImplementationOnce(async () => { did.push('send'); return { ...snapshot.jobs[0]!, id: job.id, shopId: job.shopId, rightsVersion: 1 }; });
   options.readJob.mockImplementation(async () => { did.push('read'); throw new NoSuchJob('No such job'); });
   const first = await openOutbox(options);
   await first.enqueue(job);
@@ -197,7 +197,7 @@ it.each(['wrong job', 'invalid', 'wrong place'])('checks a %s answer against the
   const { job, options, answer, send, later } = setup();
   const next = { ...job, id: crypto.randomUUID() };
   const saved = snapshot.jobs.find(j => j.state === 'saved')!;
-  const wrongPlace = { ...saved, shopId: job.shopId, id: job.id, receipt: { ...saved.receipt!, jobId: job.id, place: 'practice' as const } };
+  const wrongPlace = { ...saved, shopId: job.shopId, rightsVersion: 1, id: job.id, receipt: { ...saved.receipt!, jobId: job.id, place: 'practice' as const } };
   const wrong = problem === 'wrong place' ? wrongPlace : problem === 'invalid' ? { ...answer, stateVersion: 0 } : { ...answer, id: next.id };
   send.mockResolvedValueOnce(wrong);
   const onChange = vi.fn();

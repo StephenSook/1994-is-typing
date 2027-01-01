@@ -150,7 +150,7 @@ extension JSON {
     case "null": return (Data("null".utf8), 200)
     case "job":
       guard case .object(let job)? = hears["job"], let shop = body["shop_id"] else { throw StoryError("a call without its shop, or a story without its job") }
-      return (try Contract.write(JSON.object(["shopId": shop].merging(job) { $1 })), 200)
+      return (try Contract.write(JSON.object(["shopId": shop, "rightsVersion": .number(1)].merging(job) { $1 })), 200)
     case let other:
       unknown = "An answer that this runner does not know: \(other ?? "none at all")"
       return (Data(), 500)
@@ -167,7 +167,7 @@ extension JSON {
   func read(_ hears: JSON) async throws -> Bool {
     let before = answered
     var known = false
-    if let job = hears["job"], let said = try? Contract.read(JobInSnapshot.self, from: job) { known = station.page?.needSnapshot == false && station.page?.jobs[said.id] == said }
+    if let job = hears["job"], let said = try? Contract.read(JobInSnapshot.self, from: job) { known = station.page?.needSnapshot == false && station.page?.jobs[said.id].map { ($0.state, $0.stateVersion) == (said.state, said.stateVersion) } == true }
     standing = hears
     do {
       try await until("the phone asks about the number", seconds: known ? 5 : 150) {

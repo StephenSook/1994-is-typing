@@ -58,7 +58,7 @@ it.each(['waiting', 'checking'])('a cut in practice interrupts %s', state => {
 it.each([['practice', 'practice'], ['old-pc', 'read_back']] as const)('the %s door cannot give a cloud save', (source, key) => {
   const phone = fromDoor(DoorAnswer.parse(recorded('requests/door-answer-' + source)));
   const place: 'practice' | 'old_pc' = source === 'practice' ? 'practice' : 'old_pc';
-  const job = { ...saved, receipt: { ...saved.receipt, place } } as const;
+  const job = { ...saved, receipt: { ...saved.receipt!, place } } as const;
   const page = receive(first, { ...snapshot, seq: 2, headRev: saved.headRev, jobs: [job] }, 1);
   expect(says(page, add.id, phone).key).toBe(key);
 });
@@ -83,7 +83,7 @@ it('a practice page with no entry has nothing to interrupt', () => {
   expect(says(first, 'new', { mode: 'practice' }).key).toBe('practice');
 });
 
-it('the same version cannot undo a refusal by repeating a save', () => {
+it('a refusal and a save under one version: nobody can tell', () => {
   const refused = receive(first, { ...event('job-refused', 'job'), seq: 2, stateVersion: saved.stateVersion }, 1);
-  expect(says(receive(refused, { ...saved, seq: 3 }, 2), add.id).key).toBe('refused');
+  expect(says(receive(refused, { ...saved, seq: 3 }, 2), add.id).key).toBe('unsure');
 });

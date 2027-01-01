@@ -1,4 +1,4 @@
-use crate::{BookTable, Checked, Rules, SideKind, Vals, is_hex, vals_fit};
+use crate::{BookTable, Checked, Rules, SideKind, Vals, is_hex, named_fit};
 use serde::{Deserialize, Serialize};
 use std::fmt;
 
@@ -216,7 +216,7 @@ impl Checked for Diff {
         let mut r = Rules::new();
         for row in self.added.iter().chain(&self.changed).chain(&self.deleted) {
             r.need(row.row_number > 0, "rows count from 1")
-                .need([&row.before, &row.after].into_iter().flatten().all(vals_fit), "too many fields, or one too long")
+                .need([&row.before, &row.after].into_iter().flatten().all(named_fit), "too many fields, or one too long")
                 .need(
                     [&row.before_bytes, &row.after_bytes].into_iter().flatten().flat_map(Vals::values).all(|b| is_hex(b)),
                     "bytes are lower-case hex",
@@ -275,7 +275,7 @@ impl Checked for ScreenEvidence {
     fn problems(&self) -> Vec<String> {
         let mut r = Rules::new();
         for b in &self.boxes {
-            r.id(&b.key).need(is_hex(&b.bytes), "bytes are lower-case hex");
+            r.field_key(&b.key).need(is_hex(&b.bytes), "bytes are lower-case hex");
         }
         r.done()
     }

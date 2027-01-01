@@ -1,5 +1,6 @@
 use crate::{Checked, JobInSnapshot, Rules, Vals, is_hex, vals_fit};
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeSet;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -305,7 +306,7 @@ pub struct ViewField {
 }
 
 /// What a visitor may see. Never used as proof. An add and an edit name the record that changed.
-/// An undo names the entry it took back and the record that is gone.
+/// An undo names the entry it took back, the record that is gone and its file. A restore names the revision that the book is equal to now.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ReceiptView {
@@ -326,21 +327,49 @@ pub struct ReceiptView {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub later_jobs_same: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub same_as_rev: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rows_before: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rows_after: Option<u32>,
     pub ms: u32,
     pub fields: Vec<ViewField>,
-    /// True when fields were taken out for this role.
-    pub hidden: bool,
+    /// An edit that changed a box which this person may not see. Never `Some(false)`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub restricted: Option<bool>,
+    /// The boxes of this entry that this person may not see. Nobody has to guess why a box is missing.
+    pub hidden: Vec<String>,
+    /// A note and no proof: it never makes an entry Saved and never takes that away. Never an empty list.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub not_in_index: Option<Vec<NotInIndex>>,
+    /// How many more this person may know of. Only after a full list.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub not_in_index_more: Option<u32>,
+}
+
+/// The old program lists a name only once in this index, and it lists the record `same_as`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct NotInIndex {
+    pub file: String,
+    pub key: String,
+    pub index: String,
+    pub same_as: String,
 }
 impl Checked for ReceiptView {
     fn problems(&self) -> Vec<String> {
         let mut r = Rules::new();
-        r.uuid(&self.job_id).need(self.rev > 0, "revisions start at 1");
+        r.uuid(&self.job_id)
+            .need(self.rev > 0, "revisions start at 1")
+            .need(self.device.chars().count() <= 80, "the name of a device is too long");
         for field in &self.fields {
-            r.id(&field.key);
+            r.field_key(&field.key);
         }
+        for key in &self.hidden {
+            r.field_key(key);
+        }
+        let mut once = BTreeSet::new();
+        r.need(self.fields.iter().map(|f| &f.key).chain(&self.hidden).all(|k| once.insert(k)), "a box is there once, or hidden once");
         let named = |key: &Option<String>| key.as_ref().is_some_and(|k| !k.is_empty());
         match self.kind {
             JobKind::Add | JobKind::Edit => r.need(
@@ -349,6 +378,33 @@ impl Checked for ReceiptView {
             ),
             _ => r.need(self.changed_row_key.is_none(), "only an add or an edit changes one record"),
         };
+        let needs_file = self.kind == JobKind::Undo || (self.place != Place::OldPc && matches!(self.kind, JobKind::Add | JobKind::Edit));
+        r.need(self.file.as_ref().map_or(!needs_file, |f| !f.is_empty()), "it names the file")
+            .need(
+                self.same_as_rev.is_some() == (self.kind == JobKind::Restore),
+                "a restore, and nothing else, names the revision that it is equal to",
+            )
+            .need(self.same_as_rev.is_none_or(|rev| rev < self.rev), "a restore is equal to an older revision");
+        r.need(
+            self.restricted.is_none() || (self.restricted == Some(true) && self.kind == JobKind::Edit),
+            "only an edit can change a part that this person cannot see",
+        );
+        let full = self.not_in_index.as_ref().is_some_and(|notes| notes.len() == 20);
+        r.need(self.not_in_index_more.is_none_or(|more| more > 0 && full), "more only after a full list");
+        if let Some(notes) = &self.not_in_index {
+            let mut once = BTreeSet::new();
+            r.need(!notes.is_empty() && notes.len() <= 20, "one note to 20, or no list")
+                .need(self.kind != JobKind::Restore, "a restore has no note about an index")
+                .need(
+                    notes.iter().all(|n| [&n.file, &n.key, &n.index, &n.same_as].iter().all(|t| !t.is_empty())),
+                    "a note with an empty name",
+                )
+                .need(
+                    notes.iter().all(|n| n.key != n.same_as && (self.kind != JobKind::Undo || Some(&n.key) != self.gone_row_key.as_ref())),
+                    "the note names two records, and the first is in the book",
+                )
+                .need(notes.iter().all(|n| once.insert((&n.file, &n.key, &n.index))), "one note for a record and an index");
+        }
         if self.kind == JobKind::Undo {
             r.uuid(self.target_job_id.as_deref().unwrap_or_default())
                 .need(
@@ -392,12 +448,14 @@ impl Checked for RecordRow {
     }
 }
 
-/// How every database function gives back a job: with its shop, and with the draft it was made from.
+/// How every database function gives back a job: with its shop, with the draft it was made from, and with the rights of the person who asks.
+/// `rights_version` goes up when what this person may see or do changes. Nothing that was read under another number may be compared or kept.
 /// When two phones send one draft, both get the one job that was accepted, so its id can be the other phone's.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct JobAnswer {
     pub shop_id: String,
+    pub rights_version: u32,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub draft_id: Option<String>,
     #[serde(flatten)]
@@ -406,7 +464,7 @@ pub struct JobAnswer {
 impl Checked for JobAnswer {
     fn problems(&self) -> Vec<String> {
         let mut r = Rules::new();
-        r.uuid(&self.shop_id).also(self.job.problems());
+        r.uuid(&self.shop_id).need(self.rights_version > 0, "rights versions start at 1").also(self.job.problems());
         if let Some(draft) = &self.draft_id {
             r.uuid(draft);
         }

@@ -59,7 +59,7 @@ public struct BoxRule: Contracted, Equatable {
   public var date: DateRule?, number: NumberRule?, choices: [String]?, mask: String?
   public var readBack: ReadBack
   public func check() throws {
-    try Rule.id(key, "box.key")
+    try Rule.field(key, "box.key")
     try span(at)
     try Rule.positive(maxBytes, "maxBytes")
     try date?.check()
@@ -76,7 +76,7 @@ public struct Field: Contracted, Equatable, Identifiable {
   public var fixed: String?
   public var id: String { key }
   public func check() throws {
-    try Rule.id(key, "key")
+    try Rule.field(key, "key")
     try Rule.text(label, "label")
     if let fixed { try Rule.letters(fixed, 1...2000, "fixed") }
     try box.check()
@@ -103,6 +103,7 @@ public struct Form: Contracted, Equatable, Identifiable {
     try need(Set(fields.map(\.key)).count == fields.count, "two fields have the same key")
     try need(fields.allSatisfy { same($0.key, $0.box.key) }, "a field and its box need the same key")
     try Rule.text(file, "file")
+    if let box = rowKey.box { try Rule.field(box, "rowKey.box") }
     let key = rowKey.box.map { box in fields.contains { same($0.key, box) && $0.fixed == nil } } ?? rowKey.picked
     try need(key, "the key has a box that somebody fills, or the program picks it")
   }
@@ -231,7 +232,7 @@ public struct ProgramManifest: Contracted, Equatable {
     if let year { try need((1975...2015).contains(year), "year") }
     try need(country.unicodeScalars.count == 2 && language.unicodeScalars.count >= 2, "country or language")
     try need(URL(string: source)?.scheme != nil, "source is not an address")
-    try Rule.values(start.conf, "conf")
+    try Rule.named(start.conf, "conf")
     for (name, sha) in fixedFiles { try Rule.sha(sha, name) }
     try need(!bookFiles.isEmpty && !tables.isEmpty, "a book has files and tables")
     try tables.check()

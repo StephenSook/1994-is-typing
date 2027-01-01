@@ -2,10 +2,10 @@
 import type { UndoPreview } from '@1994/contract';
 import { afterEach, expect, it, vi } from 'vitest';
 import { ID, mine } from './open-page';
-import { LATER, phone, table, timers, waitingJob } from './real-line';
+import { goneRow, LATER, phone, savedJob, table, timers } from './real-line';
 
 const MINUTE = 60000;
-const previewAt = (expectedHead: number): UndoPreview => ({ previewId: crypto.randomUUID(), targetJobId: ID, expectedHead, gone: [], laterJobs: 0, endsAt: LATER });
+const previewAt = (expectedHead: number): UndoPreview => ({ previewId: crypto.randomUUID(), targetJobId: ID, expectedHead, gone: [goneRow], laterJobs: 0, endsAt: LATER });
 const no = (details: string, status = 409) => Object.assign(Error('no'), { code: `PT${status}`, details, status });
 const see = (state: 'visible' | 'hidden') => { vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(state); document.dispatchEvent(new Event('visibilitychange')); };
 afterEach(() => vi.restoreAllMocks());
@@ -18,7 +18,7 @@ async function open(...answers: ((head: number) => unknown)[]) {
   await page.hear(table([], 7));
   await page.save(mine());
   await clock.settle();
-  await page.hear(table([waitingJob({ id: ID, kind: 'add' })], 7, 8));
+  await page.hear(table([savedJob(mine(), 7)], 7, 8));
   all.rings.length = 0;
   const heads: number[] = [];
   /** How many questions have no answer yet, at most. */
@@ -111,7 +111,7 @@ it('a book that moved in between is asked about with the head that the page know
   const { ask, clock, heads, page } = await open(() => null, () => no('book_moved'), previewAt);
   const end = ask();
   await clock.pass(2000);
-  await page.hear(table([waitingJob({ id: ID, kind: 'add' })], 9, 9));
+  await page.hear(table([savedJob(mine(), 7)], 9, 9));
   await clock.pass(2000);
   expect(end.preview).toMatchObject({ expectedHead: 9 });
   expect(heads).toEqual([7, 7, 9]);
@@ -123,7 +123,7 @@ it('a preview of the book before is not shown over the new one', async () => {
   const { ask, clock, heads, page } = await open((head) => new Promise((done) => { give = () => done(previewAt(head)); }), previewAt);
   const end = ask();
   await clock.settle();
-  await page.hear(table([waitingJob({ id: ID, kind: 'add' })], 9, 9));
+  await page.hear(table([savedJob(mine(), 7)], 9, 9));
   give();
   await clock.pass(2000);
   expect(end.preview).toMatchObject({ expectedHead: 9 });

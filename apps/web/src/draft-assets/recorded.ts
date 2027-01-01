@@ -42,7 +42,7 @@ export function screen(name: string): Bare {
 
 type Job = Extract<LiveEvent, { t: 'job' }>;
 let version = 0;
-export const snapshot = (jobs: Extract<LiveEvent, { t: 'snapshot' }>['jobs'] = []): Bare => ({ t: 'snapshot', headRev: 1, eventNo: 1, power: 'on', paused: false, jobs });
+export const snapshot = (jobs: Extract<LiveEvent, { t: 'snapshot' }>['jobs'] = []): Bare => ({ t: 'snapshot', headRev: 1, eventNo: 1, rightsVersion: 1, power: 'on', paused: false, jobs });
 export const job = (id: string, state: Job['state'], more: Partial<Job> = {}): Bare => ({ t: 'job', headRev: state === 'saved' ? 2 : 1, id, kind: 'add', state, stateVersion: ++version, ...(state === 'waiting' && { queuePosition: 0 }), ...more } as Bare);
 export const box = (jobId: string, key: string, phase: 'started' | 'matched' | 'changed' | 'failed'): Bare => ({ t: 'box', jobId, key, phase });
 
@@ -54,7 +54,7 @@ export function receiptFor(jobId: string, sent: Record<string, string>): Receipt
   // The program picked this number, so it stands there without being asked for.
   const key = fields.find((f) => f.key === rowKey.box)!;
   const number = on(key).trim();
-  const boxes = fields.flatMap((f) => { const word = sent[f.key] ?? f.fixed; return f === key || word === undefined ? [] : [{ key: f.key, asked: word, shown: on(f), found: word }]; });
+  const boxes = fields.flatMap((f) => { const word = sent[f.key] ?? f.fixed ?? ''; return f === key ? [] : [{ key: f.key, asked: word, shown: word && on(f), found: word }]; });
   return ReceiptView.parse({ ...jobSaved.value.receipt, jobId, rev: 2, changedRowKey: number, fields: [{ key: key.key, shown: number, found: number }, ...boxes] });
 }
 

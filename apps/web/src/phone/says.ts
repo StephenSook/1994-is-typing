@@ -24,12 +24,17 @@ export interface Status {
   offline: boolean;
   waiting: number;
   position?: number;
-  line?: { key: ReceiptView['kind']; added?: number; unchanged?: number };
+  line?: { key: ReceiptView['kind']; added?: number; unchanged?: number;
+    /** It changed a box that this person may not see. */ restricted?: true;
+    /** The old program finds another record by this name. */ byNumber?: true };
 }
 
 function receiptLine(receipt: ReceiptView) {
-  const { kind } = receipt;
-  return kind === 'add' && newRows(receipt) === 1 ? { key: kind, added: 1, unchanged: receipt.rowsBefore } : { key: kind };
+  const { kind, changedRowKey, notInIndex, restricted } = receipt;
+  return {
+    key: kind, ...(kind === 'add' && newRows(receipt) === 1 && { added: 1, unchanged: receipt.rowsBefore }),
+    ...(restricted && { restricted }), ...(notInIndex?.some(({ key }) => key === changedRowKey) && { byNumber: true as const }),
+  };
 }
 
 /** What the old computer itself does. The phone and the desk both ask here, so they say the same. Nothing = it is there and it works. */

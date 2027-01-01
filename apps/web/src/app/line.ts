@@ -1,6 +1,6 @@
 // The line to the old computer: the visitor's shop, the door, the socket and the entries that go out.
 // Loaded after the first screen. It writes what it hears into the one store and invents nothing.
-import { CONTRACT_VERSION, type CloudJob, type DoorAnswer, type Form, type GuestShop, type JobAnswer, type JobInSnapshot } from '@1994/contract';
+import { CONTRACT_VERSION, type CloudJob, type DoorAnswer, type Form, type GuestShop, type JobAnswer, type JobInSnapshot, type UndoPreview } from '@1994/contract';
 import { backend } from '../phone/backend';
 import { live } from '../phone/live';
 import { answer, initial } from '../phone/store';
@@ -12,9 +12,9 @@ import { permanentReason } from '../phone/delivery';
 import { outboxOf, UNKNOWN, type Addresses, type Mine, type Session } from '../session';
 import { dropDatabase } from './forget';
 import { after, type Happened, NEW } from './job';
-import { markOf } from './mark';
-import { inEpoch, jobOf, letGo, LetGo, settled, versionOf, type Line, type Now, type NowStore } from './now';
-import { previews, waitForPreview } from './preview';
+import { markOf, tornAt } from './mark';
+import { inEpoch, jobOf, letGo, LetGo, savedBy, settled, versionOf, type Line, type Now, type NowStore } from './now';
+import { previews, Refused, waitForPreview } from './preview';
 import { stands } from './seen';
 import { steady } from './useClock';
 import { goesByItself, type OpenShop } from './whichShop';
@@ -57,6 +57,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     const ask = of[name] as (...args: unknown[]) => unknown;
     return name === 'enter' || name === 'stopWakes' ? ask : async (...args: unknown[]) => {
       const id = args[0] && typeof args[0] === 'object' && 'id' in args[0] ? String(args[0].id) : String(args[0]);
+      const here = shop?.shopId;
       const said = await inEpoch(now, async () => {
         // The shop cannot say that it does not have a job that is still on its way there.
         if (name === 'readJob' && onItsWay.has(id)) {
@@ -68,7 +69,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
         if (!SENDS.has(name)) return going;
         onItsWay.set(id, going);
         return going.finally(() => { if (onItsWay.get(id) === going) onItsWay.delete(id); });
-      });
+      }).catch((error) => { if (name !== 'door') overBy(error, here); throw error; });
       if (said && typeof said === 'object') bornIn.set(said, epoch());
       return said;
     };
@@ -87,13 +88,13 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
 
   const mine = () => now.set({ mine: session.mine() });
   /** All of it goes at once: what the page knows, what is on its way, and who waits for a preview. */
-  const drop = (more: Partial<Now>) => { waits.stop(new LetGo()); now.set({ ...letGo(now.get()), ...more }); };
+  const drop = (more: Partial<Now> = {}) => { waits.stop(new LetGo()); now.set({ ...letGo(now.get()), ...more }); };
   const epoch = () => now.get().epoch;
-  const answered = (job: JobInSnapshot) => {
+  const answered = (job: JobAnswer) => {
     if (bornIn.get(job) !== epoch()) return;
     learn(job.id, { it: 'answer' });
     mine();
-    if (socket) socket.answer(job); else now.set({ page: answer(now.get().page ?? initial(shop!.shopId), job) });
+    if (socket) socket.answer(job); else onPage(answer(now.get().page ?? initial(shop!.shopId), job));
     keepMarks();
   };
   /** That an entry was proven is a fact of this phone. Its receipt is not, and goes with the right to see it. */
@@ -101,8 +102,8 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     const all = now.get();
     let changed = false;
     for (const entry of all.mine) {
-      const proven = markOf(all, entry, clock.now());
-      if (proven !== entry.proven) { session.know(entry.id, { proven }); changed = true; }
+      const marks = { proven: markOf(all, entry, clock.now()), torn: tornAt(all, entry) };
+      if (marks.proven !== entry.proven || marks.torn !== entry.torn) { session.know(entry.id, marks); changed = true; }
     }
     if (changed) mine();
   }
@@ -112,6 +113,8 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     for (let next = ask; ; next = () => api.readJob(id)) {
       const [before, asked] = [head(), entryOf(id)?.asked];
       const job = await next();
+      // It was written for what this person could see before. So it says nothing now, and somebody asks again.
+      if (job.rightsVersion < (now.get().page?.rights ?? 0)) throw new UnclearAnswer();
       if ((job.state !== 'saved' || before === head()) && asked === entryOf(id)?.asked) return job;
     }
   }
@@ -137,11 +140,13 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
 
   const onPage = (page: Page) => {
     const before = now.get().page;
+    // Whoever named it, the picture or the database: what this person may see is another thing now. So all of it goes, also what is still on its way.
+    if (before?.rights && page.rights > before.rights) drop();
     now.set(withPage(now.get(), page, form));
     // The shop has one that it said no to. An earlier send of it was only slow. So nobody says any longer that it is not there.
     let more = false;
     for (const { id, refused, gone, taken, since = 0 } of now.get().mine) {
-      const job = page.jobs.get(id);
+      const job = jobOf(now.get(), id);
       if (!job) continue;
       if (refused) { if (!before?.jobs.has(id)) void ask(id).catch(onError); continue; }
       if (page.needSnapshot) continue;
@@ -344,7 +349,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     count();
   }
 
-  /** The database says that this shop is over. That says nothing against what was proven before. */
+  /** Whoever was asked says that this shop is over. That says nothing against what was proven before, and nothing about what is on its way. */
   function overBy(error: unknown, shopId: string | undefined) {
     if (status(error) === 410 && shop && shop.shopId === shopId && now.get().link !== 'ended') ended();
   }
@@ -352,7 +357,6 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
   async function known(entry: Pick<Mine, 'id' | 'shopId'>): Promise<JobAnswer | null> {
     try { return await fresh(entry.id, () => api.readJob(entry.id, entry.shopId)); } catch (error) {
       if (error instanceof NoSuchJob) return null;
-      overBy(error, entry.shopId);
       throw error;
     }
   }
@@ -417,6 +421,12 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     return !!job;
   }
 
+  /** What goes has to be the one record that this entry made, and its receipt names it. */
+  function takes({ gone, targetJobId }: UndoPreview) {
+    const receipt = savedBy(now.get(), jobOf(now.get(), targetJobId));
+    if (gone.length !== 1 || gone[0]!.file !== receipt?.file || gone[0]!.key !== receipt.changedRowKey) throw Error('Wrong preview');
+  }
+
   const connected = () => now.set({ phone: { ...now.get().phone, offline: false } });
   const disconnected = () => now.set({ phone: { ...now.get().phone, offline: true } });
   window.addEventListener('online', connected);
@@ -456,23 +466,27 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     press: (key) => void socket?.press(key),
     async find(formId, query) {
       inThisShop(shop?.shopId);
-      return api.findRecords(formId, query);
+      return api.findRecords(formId, query).catch((error: { details?: unknown }) => {
+        const says = ({ search_too_wide: 'findWide', answer_too_large: 'findLarge' } as const)[String(error.details)];
+        throw says ? new Refused(says) : error;
+      });
     },
     async previewUndo(jobId, signal) {
       const here = entryOf(jobId)?.shopId;
       inThisShop(here);
       const ask = async () => {
         const at = head();
-        try {
           const preview = await api.previewUndo(jobId, at);
           // The book went on meanwhile, so this one is of a book that is over.
-          return at === head() ? preview : null;
-        } catch (error) { overBy(error, here); throw error; }
+          if (!preview || at !== head()) return null;
+          takes(preview);
+          return preview;
       };
       return waits.of(jobId, (end) => waitForPreview({ ask, ring: () => api.wake(), clock, signal: end }), signal);
     },
     async undo(preview) {
       inThisShop(entryOf(preview.targetJobId)?.shopId);
+      takes(preview);
       // The person read what goes in one version of the book. In a newer one it can be something else.
       const still = () => { if (head() !== preview.expectedHead) throw Error('The book went on after this preview'); };
       await asked('undo', preview.targetJobId, (id) => api.requestUndo(id, preview.previewId), { goneRow: preview.gone.find((r) => r.file === form.file)?.key, preview: preview.previewId, until: Date.parse(preview.endsAt) }, still);

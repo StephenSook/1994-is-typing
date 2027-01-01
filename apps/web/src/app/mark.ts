@@ -1,6 +1,6 @@
 // What stays of a proof when its receipt has to go: that this entry was saved, or taken back, and when. No value of the book is in it.
 import type { Mine } from '../session';
-import { jobOf, practising, provenBy, savedBy, settled, type Now } from './now';
+import { elsewhere, jobOf, practising, provenBy, savedBy, settled, type Now } from './now';
 
 /**
  * The mark of an entry that this phone sent. It begins while the proof holds, and only then. It ends when a newer word of the same shop says something
@@ -10,6 +10,12 @@ export function markOf(now: Now, { id, taken, proven }: Mine, at: number): numbe
   const job = jobOf(now, id);
   if (!job || practising(now)) return proven;
   if (savedBy(now, job)) return taken ? proven ?? at : proven;
-  const silent = !settled(job) || (job.state === 'saved' && (provenBy(now, job) !== 'unsure' || job.receipt?.hidden));
+  const silent = !settled(job) || (job.state === 'saved' && (provenBy(now, job) !== 'unsure' || !!job.receipt?.hidden.length || job.receipt?.restricted));
   return silent ? proven : undefined;
+}
+
+/** The version of it that has two contents, as long as nobody names a higher one. It outlives a reload, because the next picture shows only one of the two. */
+export function tornAt(now: Now, { id, shopId, torn }: Mine): number | undefined {
+  const known = elsewhere(now, { shopId }) ? undefined : now.page?.book.get(id);
+  return known && known.version >= (torn ?? 0) ? (known.torn ? known.version : known.version === torn ? torn : undefined) : torn;
 }

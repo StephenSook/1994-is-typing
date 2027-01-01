@@ -13,9 +13,9 @@ struct Story: Sendable, CustomTestStringConvertible {
 
 @MainActor @Suite struct StoryTests {
   /// A file with fewer stories than it had is not a file that we agree with.
-  private let stories = 45
+  private let stories = 54
   private let keys: Set = ["name", "about", "words", "send", "steps", "say", "counts", "asks", "sends", "form", "leftOut", "notWithout"]
-  private let stepKeys: Set = ["do", "hears", "seq", "headRev", "eventNo", "jobs", "job", "shop", "words", "text"]
+  private let stepKeys: Set = ["do", "hears", "seq", "headRev", "eventNo", "rightsVersion", "jobs", "job", "shop", "words", "text"]
   private let steps: Set = ["save", "send", "read", "snapshot", "event", "noise", "shop_ends", "join", "close", "open", "offline", "online", "look", "back", "take", "clear", "type", "try_again"]
   /// What a story can need that not every client has. This app asks before it leaves a shop, and then the entries of that shop go.
   private let hasNot: Set = ["old_shops"]
@@ -106,6 +106,7 @@ struct Story: Sendable, CustomTestStringConvertible {
       case "snapshot":
         var event = try real(step)
         event["do"] = nil
+        if event["rightsVersion"] == nil { event["rightsVersion"] = .number(1) }
         (event["t"], event["power"], event["paused"]) = (.text("snapshot"), .text("on"), .bool(false))
         try await own.machine(event, other: false)
       case "noise": try await own.noise(step["text"]!.text!)
@@ -132,6 +133,8 @@ struct Story: Sendable, CustomTestStringConvertible {
       }
     }
 
+    private static let savedOnce: Set = ["two contents under one version", "an entry that was taken back, and its receipt does not fit"]
+
     func judge() async throws {
       await own.quiet()
       if let right = story["say"]?.text {
@@ -143,7 +146,7 @@ struct Story: Sendable, CustomTestStringConvertible {
         #expect((station.job(id)?.state == .saved) == (right == "saved"), "the list")
         if right == "saved" { #expect(own.news.last?.state == .saved, "the lock screen") }
         // It was Saved once in these, and the lock screen said so. Its last word may not be that one.
-        else if story["name"]!.text!.hasPrefix("saved, and then"), right != "checking_again" { #expect(own.news.last?.state != .saved, "the lock screen") }
+        else if story["name"]!.text!.hasPrefix("saved, and then") || Self.savedOnce.contains(story["name"]!.text!), right != "checking_again" { #expect(own.news.last?.state != .saved, "the lock screen") }
         else if right != "undone", right != "checking_again" { #expect(!own.news.contains { $0.state == .saved }, "the lock screen") }
       }
       if let c = story["counts"] { #expect(try await station.atStake() == Stake(never: c["never"]!.number!, unknown: c["unknown"]!.number!, refused: c["refused"]!.number!), "it counts") }

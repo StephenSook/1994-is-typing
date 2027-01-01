@@ -167,7 +167,8 @@ import Testing
       if let about {
         if let job = about.job {
           // The receipt of another job is no answer to this question, and the phone says so.
-          if job.receipt.map({ $0.jobId == job.id }) ?? true { hear(job) }
+          // The same with one that has a box twice.
+          if job.receipt.map({ $0.jobId == job.id && Set($0.fields.map(\.key)).count == $0.fields.count }) ?? true { hear(job) }
           out[job.id] = true
           if call.path == "read_job", !pictured { saw("answer before the first picture") }
         } else { out[about.id] = false }
@@ -231,7 +232,7 @@ import Testing
       return (json(shop.rows.filter { $0.key == text("query") || ($0.words["name"] ?? "").contains(text("query")) }.map { RecordRow(rev: shop.headRev, formId: "customer", key: $0.key, rowVersion: $0.version, hash: String(repeating: "a", count: 64), values: $0.words, copy: String(repeating: "b", count: 64)) }), 200, nil)
     case "preview_undo":
       if text("target_job_id").isEmpty || shop.work[text("target_job_id")]?.job.state != .saved { return (no, 400, nil) }
-      let gone = shop.rows.first { $0.by == text("target_job_id") }.map { RowChange(file: Form.sccvCustomer.file, rowNumber: 1, key: $0.key, before: nil, after: $0.words, beforeBytes: nil, afterBytes: [:]) }
+      let gone = shop.rows.first { $0.by == text("target_job_id") }.map { RowChange(file: Form.sccvCustomer.file, rowNumber: 1, key: $0.key, before: $0.words, after: nil, beforeBytes: nil, afterBytes: nil) }
       let preview = UndoPreview(previewId: newNumber(), targetJobId: text("target_job_id"), expectedHead: shop.headRev, gone: gone.map { [$0] } ?? [], laterJobs: 0, endsAt: shop.shop.endsAt)
       previews[preview.previewId] = preview.targetJobId
       return (json(preview), 200, nil)

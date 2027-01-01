@@ -53,7 +53,7 @@ function standIn() {
     } as unknown as Practice;
   });
   const receipt = (id: string, values: Record<string, string>): ReceiptView => ({
-    jobId: id, place: 'practice', kind: 'add', rev: 2, device: 'This browser', file: 'CVBCLIEN.DBF', changedRowKey: '23', rowsBefore: 22, rowsAfter: 23, ms: 1, hidden: false,
+    jobId: id, place: 'practice', kind: 'add', rev: 2, device: 'This browser', file: 'CVBCLIEN.DBF', changedRowKey: '23', rowsBefore: 22, rowsAfter: 23, ms: 1, hidden: [],
     // The program picks the number, and the copy puts the group in.
     fields: [{ key: 'code', shown: '23', found: '23' }, ...Object.entries({ ...values, group: 'N' }).map(([key, asked]) => ({ key, asked, shown: asked, found: asked }))],
   });

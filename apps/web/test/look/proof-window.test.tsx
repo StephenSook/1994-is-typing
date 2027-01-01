@@ -10,6 +10,7 @@ import { initial } from '../../src/phone/page';
 import { loadWords } from '../../src/words';
 import { WordsContext } from '../../src/words/use';
 import { ID, mine } from '../app/open-page';
+import { ofChange } from '../app/real-line';
 
 const words = await loadWords('en');
 function open(receipt: ReceiptView, entry = mine(undefined, { shopId: 's', taken: true }), form = customer) {
@@ -22,7 +23,7 @@ const whole = (): ReceiptView => ({ ...receiptFor(ID, mine().send), rev: 8 });
 
 it('what this phone did not send is not "sent"', () => {
   // A change sends only some boxes, and the receipt can name the number of the record too.
-  const receipt: ReceiptView = { ...whole(), kind: 'edit', rowsAfter: undefined, rowsBefore: undefined };
+  const receipt = ofChange(whole(), mine().send);
   receipt.fields = receipt.fields.map((f) => (f.key === 'code' ? { ...f, asked: '901' } : f));
   const { cells } = open(receipt, mine(undefined, { shopId: 's', taken: true, kind: 'edit', row: { key: '901', rowVersion: 1, seenHash: 'a'.repeat(64) } }));
   expect(cells('name')).toEqual(Array(3).fill('SAMPLE, MARIA'));

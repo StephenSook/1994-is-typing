@@ -124,7 +124,7 @@
      2
     ],
     "column": "UFCLI",
-    "key": "u-f",
+    "key": "u_f",
     "letters": "as_typed",
     "maxBytes": 2,
     "readBack": "trimmed",
@@ -133,7 +133,7 @@
    },
    "hiddenFor": [],
    "hint": "It must be one that the program knows already",
-   "key": "u-f",
+   "key": "u_f",
    "kind": "text",
    "label": "U.F",
    "oldLabel": "U.F"
@@ -168,7 +168,7 @@
      13
     ],
     "column": "RGCLI",
-    "key": "r-g",
+    "key": "r_g",
     "letters": "as_typed",
     "mask": "999.999.999-9",
     "maxBytes": 10,
@@ -177,7 +177,7 @@
     "screen": "main"
    },
    "hiddenFor": [],
-   "key": "r-g",
+   "key": "r_g",
    "kind": "text",
    "label": "R.G",
    "oldLabel": "R.G"
@@ -246,7 +246,7 @@
      "S"
     ],
     "column": "CONSOR",
-    "key": "participa-de-consorcio",
+    "key": "participa_de_consorcio",
     "letters": "as_typed",
     "maxBytes": 1,
     "readBack": "trimmed",
@@ -254,7 +254,7 @@
     "screen": "main"
    },
    "hiddenFor": [],
-   "key": "participa-de-consorcio",
+   "key": "participa_de_consorcio",
    "kind": "choice",
    "label": "Participa de Consorcio",
    "oldLabel": "Participa de Consorcio"

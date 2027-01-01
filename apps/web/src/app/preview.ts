@@ -1,6 +1,6 @@
 // The preview of an undo is made by a machine, so the first answer is often: not yet. The waiting for it is here and nowhere else.
 import type { UndoPreview } from '@1994/contract';
-import { UnclearAnswer } from '../phone/answer';
+import { refusedPreview, UnclearAnswer } from '../phone/answer';
 
 /** Seconds and minutes of the contract, under the table of rights. */
 const ASK_AGAIN = 2000;
@@ -9,20 +9,20 @@ const PATIENCE = 120000;
 /** So long the shop keeps a preview. Whoever comes back later than that would only start a new one. */
 const COUNTS = 600000;
 
-/** No preview, and the words that say why. */
-export class NoPreview extends Error {
-  constructor(readonly says: 'undoSlow' | 'undoCannot') { super(says); }
+/** It did not come, and the words that say why. */
+export class Refused extends Error {
+  constructor(readonly says: 'undoSlow' | 'undoCannot' | 'findWide' | 'findLarge') { super(says); }
 }
 /** Nobody waits for it any more. That is no fault, so nothing is said. */
 const left = () => new DOMException('Nobody waits for this preview', 'AbortError');
-const REFUSED = new Set(['only_an_add', 'not_saved', 'changed_later', 'cannot_rebuild']);
 
 /** What an error of the shop means for somebody who waits. Nothing: it is only not there yet. */
 function endOf(error: unknown): unknown {
   const { details, status } = (error ?? {}) as { details?: unknown; status?: unknown };
-  if (REFUSED.has(details as string)) return new NoPreview('undoCannot');
+  const means = refusedPreview(details);
+  if (means === 'cannot') return new Refused('undoCannot');
   // The next question has the head of the book that the page knows by then.
-  if (details === 'book_moved' || error instanceof UnclearAnswer || error instanceof TypeError) return undefined;
+  if (means !== 'again' || error instanceof UnclearAnswer || error instanceof TypeError) return undefined;
   return status === 0 || Number(status) >= 500 ? undefined : error;
 }
 
@@ -87,7 +87,7 @@ export function waitForPreview({ ask, ring, clock, signal }: Options): Promise<U
       const now = clock.now();
       if (hidden()) { seen += now - since; return still(); }
       since = now;
-      plan('stop', Math.min(PATIENCE - seen, began + COUNTS - now), () => end(() => fail(new NoPreview('undoSlow'))));
+      plan('stop', Math.min(PATIENCE - seen, began + COUNTS - now), () => end(() => fail(new Refused('undoSlow'))));
       if (now - began >= COUNTS) return;
       if (rang !== undefined) { if (rang + RING_AGAIN > now) plan('ring', rang + RING_AGAIN - now, bell); else bell(); }
       void question();

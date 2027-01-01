@@ -13,11 +13,15 @@ data class Page(
     val seq: Long = 0,
     val headRev: Long = 0,
     val eventNo: Long = 0,
+    /** The number of what this person may see and do. Nothing that was said under another one stands here. 0 = no picture yet. */
+    val rights: Long = 0,
     val jobs: Map<String, JobInSnapshot> = emptyMap(),
     /** Versions of jobs that fell out of the snapshot, so that a late message cannot bring an old state back. */
     val omitted: Map<String, Long> = emptyMap(),
     /** What the machine said about jobs while a new snapshot was on its way. It is never shown, but its versions count. */
     val early: Map<String, JobInSnapshot> = emptyMap(),
+    /** Entries of which two different things were said under one version. Nobody can tell until a higher version comes. */
+    val torn: Map<String, Long> = emptyMap(),
     val boxes: Map<String, Map<String, BoxPhase>> = emptyMap(),
     val keyboard: KeyboardSaid? = null,
     val power: Power? = null,
@@ -51,17 +55,32 @@ private fun screenUpdate(page: Page, e: ScreenSaid): Page {
     return page.copy(screen = OldScreen(prior.rows, prior.cols, e.frame, cells, colours, row, col, prior.table))
 }
 
-/** The newer of two answers about one job. */
+/** One version of an entry has one content: its state, its reason and its receipt. Only the place of a waiting entry moves without a new version. */
+private fun sameContent(a: JobInSnapshot, b: JobInSnapshot) = a.state == b.state && a.reason == b.reason && a.receipt == b.receipt
+/** What is left of an entry when two things that were said under one version speak against each other. */
+private fun neither(job: JobInSnapshot) = JobInSnapshot(job.id, job.kind, JobState.Unsure, job.stateVersion, rights = job.rights, torn = true)
+
+/** The newer of two answers about one job. What was said under other rights is not compared. */
 internal fun latest(old: JobInSnapshot?, next: JobInSnapshot) = when {
     // Nobody can read what the machine says now. That counts at once, also over a newer word, and keeps the version of that one.
     next.unread -> next.copy(stateVersion = maxOf(next.stateVersion, old?.stateVersion ?: 0))
-    old == null || old.stateVersion < next.stateVersion -> next
-    // One version has one state. So this "nobody can tell" was our own, and now there is a word again that can be read.
-    old.stateVersion == next.stateVersion && old.state == JobState.Unsure && next.state != JobState.Unsure -> next
+    old == null -> next
+    old.rights != 0L && next.rights != 0L && old.rights != next.rights -> if (next.rights > old.rights) next else old
+    old.stateVersion != next.stateVersion -> if (next.stateVersion > old.stateVersion) next else old
+    // Nobody could read the old one, so this word of the same version counts.
+    old.unread || old.receiptTooLarge == true -> next
+    old.torn || next.receiptTooLarge == true -> old
+    !sameContent(old, next) -> neither(next)
     // Other jobs that move can change a place in the line without a new state of this job.
-    old.stateVersion == next.stateVersion && old.state == JobState.Waiting && next.state == JobState.Waiting -> next
+    next.state == JobState.Waiting -> next
     else -> old
 }
+/** The same for the page, which also remembers the entries that fell out of the picture. */
+private fun Page.newer(old: JobInSnapshot?, next: JobInSnapshot): JobInSnapshot {
+    val job = latest(old, next.copy(rights = rights))
+    return if (!job.unread && (torn[job.id] ?: 0) >= job.stateVersion) neither(job) else job
+}
+private fun tornOf(jobs: Map<String, JobInSnapshot>) = jobs.filterValues { it.torn }.mapValues { it.value.stateVersion }
 
 fun receive(page: Page, e: LiveEvent, now: Long): Page {
     if (e.shopId != page.shopId || e.fence < page.fence) return page
@@ -75,7 +94,7 @@ fun receive(page: Page, e: LiveEvent, now: Long): Page {
         // An undo names itself and not what it took back, and a record names no entry at all. After those every picture of an older book is too old.
         val rev = when (e) { is RecordSaid -> e.rev; is JobSaid -> if (changesOthers(e)) e.headRev else 0; else -> 0 }
         val known = late.copy(headRev = maxOf(page.headRev, rev))
-        if (e !is JobSaid) known else known.copy(early = page.early + (e.id to latest(page.early[e.id], e.job)), omitted = page.omitted + (e.id to maxOf(page.omitted[e.id] ?: 0, e.stateVersion)))
+        if (e !is JobSaid) known else known.copy(early = page.early + (e.id to page.newer(page.early[e.id], e.job)), omitted = page.omitted + (e.id to maxOf(page.omitted[e.id] ?: 0, e.stateVersion)))
     }
     return when (e) {
         is Snapshot -> next
@@ -84,12 +103,12 @@ fun receive(page: Page, e: LiveEvent, now: Long): Page {
         is BoxSaid -> next.copy(boxes = page.boxes + (e.jobId to (page.boxes[e.jobId].orEmpty() + (e.key to e.phase))))
         is JobSaid -> {
             val old = page.jobs[e.id]
-            val job = latest(old, e.job)
+            val job = page.newer(old, e.job)
             when {
                 job === old || e.stateVersion <= (page.omitted[e.id] ?: 0) && !e.unread -> next
                 e.state == JobState.Saved && e.headRev < page.headRev -> next.copy(needSnapshot = true, omitted = page.omitted + (e.id to e.stateVersion))
                 else -> next.copy(
-                    jobs = page.jobs + (e.id to job), headRev = maxOf(page.headRev, e.headRev),
+                    jobs = page.jobs + (e.id to job), torn = page.torn + tornOf(mapOf(e.id to job)), headRev = maxOf(page.headRev, e.headRev),
                     // A restore or an undo can also change jobs that nobody spoke about yet.
                     needSnapshot = changesOthers(e),
                 )
@@ -103,17 +122,22 @@ fun receive(page: Page, e: LiveEvent, now: Long): Page {
     }
 }
 
-private fun changesOthers(e: JobSaid) = e.state == JobState.Saved && (e.kind == JobKind.Restore || e.kind == JobKind.Undo)
+private fun changesOthers(e: JobSaid) = (e.state == JobState.Saved || e.unread) && (e.kind == JobKind.Restore || e.kind == JobKind.Undo)
 
-private fun snapshot(page: Page, next: Page, e: Snapshot): Page {
-    if (e.eventNo < page.eventNo || e.headRev < page.headRev) return next.copy(needSnapshot = true)
+private fun snapshot(was: Page, after: Page, e: Snapshot): Page {
+    if (e.rightsVersion < was.rights || e.eventNo < was.eventNo || e.headRev < was.headRev) return after.copy(needSnapshot = true)
+    // What was read under other rights is not compared and not kept.
+    fun Page.now() = if (was.rights == 0L || was.rights == e.rightsVersion) copy(rights = e.rightsVersion)
+        else copy(rights = e.rightsVersion, jobs = emptyMap(), omitted = emptyMap(), early = emptyMap(), torn = emptyMap(), screen = null, needFullScreen = false)
+    val page = was.now()
+    val next = after.now()
     val omitted = page.omitted.toMutableMap()
     for (job in page.jobs.values) omitted[job.id] = maxOf(omitted[job.id] ?: 0, job.stateVersion)
     val jobs = linkedMapOf<String, JobInSnapshot>()
     for (job in e.jobs) {
         if ((page.omitted[job.id] ?: 0) > job.stateVersion) continue
-        jobs[job.id] = latest(jobs[job.id] ?: page.jobs[job.id], job)
+        jobs[job.id] = page.newer(jobs[job.id] ?: page.jobs[job.id], job)
         omitted.remove(job.id)
     }
-    return next.copy(headRev = e.headRev, eventNo = e.eventNo, power = e.power, paused = e.paused, lineReason = null, boxes = emptyMap(), jobs = jobs, omitted = omitted, early = emptyMap(), needSnapshot = false)
+    return next.copy(headRev = e.headRev, eventNo = e.eventNo, power = e.power, paused = e.paused, lineReason = null, boxes = emptyMap(), jobs = jobs, omitted = omitted, torn = page.torn + tornOf(jobs), early = emptyMap(), needSnapshot = false)
 }

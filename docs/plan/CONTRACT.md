@@ -21,7 +21,7 @@ Task 1 writes `packages/contract/src/index.ts`, with zod checks at run time, and
   - **A picture is one moment.** `headRev`, `jobs`, `paused` and `eventNo` come from one state of the database. After it every later event follows in order, the first one being `eventNo` plus 1.
   - If the frame itself cannot be read (no JSON, too large, an unknown kind, a bad shop, fence or `seq`, an entry without a readable number), every positive word on the screen goes back to "checking again" at once, and the client asks for a new picture.
   - After an entry that nobody could read, the next good word with the same or a higher `stateVersion` counts again. An older one does not count, and it does not end the waiting for a good one.
-  - **One version has one content.** The content of an entry is its `state`, its `reason` and its receipt. The server raises `stateVersion` with each change of the job itself. Two different readable contents under one `stateVersion` prove nothing, whichever came first: the entry becomes "could not tell" and stays so until a higher version comes. This also holds for the same entry twice in one picture. Only `queuePosition` of a waiting entry may move without a new version, and there the newest message counts.
+  - **One version has one content.** The content of an entry is its `state`, its `reason` and its receipt. The server raises `stateVersion` with each change of the job itself. Two different readable contents under one `stateVersion` prove nothing, whichever came first: the entry becomes "could not tell" and stays so until a higher version comes. This also holds for the same entry twice in one picture. Only `queuePosition` of a waiting entry may move without a new version, and there the newest message counts. The highest `stateVersion` that the client heard counts, from a picture, a message or an answer of the database. A picture with an older one takes no newer word away.
   - **`rightsVersion`: what a person may see and do has a number.** Each person has one in each shop. It stands in every picture and in every `JobAnswer`. It goes up when the role of the person changes or when a box becomes hidden from that role or visible to it, and no `stateVersion` moves for that. What the server does then stands in point 67 of `DATABASE.md`. An answer with a lower number than the client has is dropped. A client that gets a higher number does this:
     - It drops every view, every value that it had read from the shop, and every answer that is still on its way.
     - It never drops the number of an open request, with its shop and its kind. It asks the shop about that number again. Without it, a save whose answer got lost would be typed a second time.
@@ -292,25 +292,25 @@ Two lists, by what goes wrong when a point comes later.
 | # | | What | What to do | Apps on `main` |
 |---|---|---|---|---|
 | 1.1 | T | **Who made a job** | Store the person or the guest session with the job. Use only that for "their own", also after a change of device | - |
-| 1.2 | T | **`rightsVersion`** | In every picture and every `JobAnswer`. `may_open`, the signed ticket, both readers of the ticket and the reads of the machine change in one step, because the reader in Rust refuses a ticket with a field that it does not know. Point 67 of `DATABASE.md` | no |
-| 1.3 | | **`shop_id`** in `read_job`, `keep_mine`, `request_undo`, `add_job` and `find_records` | Optional, as in the five functions that had it. Somebody in two shops who leaves it out gets 409 `which_shop` | they send it only in `find_records` |
+| 1.2 | T | **`rightsVersion`** | In every picture and every `JobAnswer`. `may_open`, the signed ticket, both readers of the ticket and the reads of the machine change in one step, because the reader in Rust refuses a ticket with a field that it does not know. Point 67 of `DATABASE.md` | they read it and drop an answer with a lower number. What goes at a higher one: see the table below |
+| 1.3 | | **`shop_id`** in `read_job`, `keep_mine`, `request_undo`, `add_job` and `find_records` | Optional, as in the five functions that had it. Somebody in two shops who leaves it out gets 409 `which_shop` | yes |
 | 1.4 | | **No 404** | 410 for a shop that does not exist, is not yours or has ended. `read_job` answers `null` for a number that the shop does not have | yes |
-| 1.5 | | **`hidden` is a list** | The keys of the boxes that you took out for this role, `[]` for none. Before it was true or false | no |
+| 1.5 | | **`hidden` is a list** | The keys of the boxes that you took out for this role, `[]` for none. Before it was true or false | yes |
 | 1.6 | | **The calls for guest shops and joined phones** | `make_invitation`, `list_joined`, `inspect_invitation`, `join_guest_shop`, `end_guest_session`, `end_guest_shop` | the phones know `join_guest_shop` and `end_guest_session` without `invitation_id` |
-| 1.7 | | **The form for a client** | Add `file`, `rowKey` and, on a box, `fixed` | no |
+| 1.7 | | **The form for a client** | Add `file`, `rowKey` and, on a box, `fixed` | yes |
 
 ### Step 2: one checked save
 
 | # | | What | What to do | Apps on `main` |
 |---|---|---|---|---|
-| 2.1 | | **The key that the program picks** (SCCV: `code`) | `add_job` comes without it. Put the key box into `fields` of the view, without `asked`, with `shown` from `screenRowKey` and `found` from `fileRowKey`, and the same number into `changedRowKey` | no |
-| 2.2 | | **Fixed boxes** (SCCV: `group`, N) | `add_job` comes without them, and a call that holds one is refused. Write the `fixed` value into the stored request. The receipt carries the box with `asked`, `shown` and `found` | no |
-| 2.3 | | **Empty boxes** | Refuse an add in which another box is missing that the sender may see. Write `""` for a hidden one | no |
-| 2.4 | | **Every answer with a job is a `JobAnswer`** | Give the job with its `shopId` | no |
-| 2.5 | | **Numbers, keys and texts** | The table "Units and starting points". Answers from `jsonb` | in part |
+| 2.1 | | **The key that the program picks** (SCCV: `code`) | `add_job` comes without it. Put the key box into `fields` of the view, without `asked`, with `shown` from `screenRowKey` and `found` from `fileRowKey`, and the same number into `changedRowKey` | yes |
+| 2.2 | | **Fixed boxes** (SCCV: `group`, N) | `add_job` comes without them, and a call that holds one is refused. Write the `fixed` value into the stored request. The receipt carries the box with `asked`, `shown` and `found` | yes |
+| 2.3 | | **Empty boxes** | Refuse an add in which another box is missing that the sender may see. Write `""` for a hidden one | yes |
+| 2.4 | | **Every answer with a job is a `JobAnswer`** | Give the job with its `shopId` | yes |
+| 2.5 | | **Numbers, keys and texts** | The table "Units and starting points". Answers from `jsonb` | yes |
 | 2.6 | T | **The accepted draft** | Keep the draft of the checker in `checks`. `publish` uses that one and no other | - |
 | 2.7 | T | **`hash` of a record** | `check::seen_hash`, point 4 of `DATABASE.md` | - |
-| 2.8 | T | **Starting records** | `rev: 0`. `copy` is the book at `rev`, not at the head | they refuse `rev: 0` |
+| 2.8 | T | **Starting records** | `rev: 0`. `copy` is the book at `rev`, not at the head | yes |
 | 2.9 | T | **`machineDays {start, end}`** | Take the two days from the machine that typed, keep them with the attempt and pass them on as they are. Point 37 of `DATABASE.md` | - |
 
 ### Step 3: recovery and live reads
@@ -318,35 +318,35 @@ Two lists, by what goes wrong when a point comes later.
 | # | | What | What to do | Apps on `main` |
 |---|---|---|---|---|
 | 3.1 | T | **One runner for each attempt** | Point 71 of `DATABASE.md` | - |
-| 3.2 | | **One version, one content** | Raise `stateVersion` with each change of the job itself: its state, its reason, its receipt | no |
+| 3.2 | | **One version, one content** | Raise `stateVersion` with each change of the job itself: its state, its reason, its receipt | yes |
 | 3.3 | | **A picture is one moment** | `headRev`, jobs, `paused` and `eventNo` from one state of the database | - |
-| 3.4 | | **Room in a message** | 60 waiting jobs, 50 records, and a named refusal above that. Room for a job that goes back to waiting. `receiptTooLarge` for a job that does not fit, `op: "too_large"` and `answer_too_large` for a record | they do not know the three refusals, and they refuse the two new fields: an entry then reads "could not tell", and after the message about the record they ask for a new picture |
+| 3.4 | | **Room in a message** | 60 waiting jobs, 50 records, and a named refusal above that. Room for a job that goes back to waiting. `receiptTooLarge` for a job that does not fit, `op: "too_large"` and `answer_too_large` for a record | they read the two new fields. The words for the three refusals are missing |
 | 3.5 | | **The end of a shop** | Waiting jobs are `dropped`, a job that has begun is `unsure`. Point 18 of `DATABASE.md` | - |
 | 3.6 | T | **Jobs that the database builds** | The device and the session of the caller, point 73 of `DATABASE.md`. The map for the checker, point 74 | - |
 | 3.7 | T | **A visit at the desk** | A return in time is kept with its frozen copy and may still be published. Without one it is `unsure` and never typed again. `DATABASE.md`, "Checks by kind" | - |
-| 3.8 | | **Two phones, one draft** | `add_job` with a draft that is already accepted answers with the accepted job and with `draftId` | no |
+| 3.8 | | **Two phones, one draft** | `add_job` with a draft that is already accepted answers with the accepted job and with `draftId` | yes |
 
 ### Step 4: edit and restore
 
 | # | | What | What to do | Apps on `main` |
 |---|---|---|---|---|
 | 4.1 | | **An edit is never complete** | At least one box that the sender may change, and nothing filled in | yes |
-| 4.2 | | **`restricted`** | In the view of an edit that changed a box which this person may not see | no |
+| 4.2 | | **`restricted`** | In the view of an edit that changed a box which this person may not see | yes |
 | 4.3 | | **Keep mine** | Point 72 of `DATABASE.md` | no, all three read the newest record after the tap and send that one, so a person can overwrite a change that they never saw |
 | 4.4 | T | **The version after a delete or a restore** | One more than the highest that the key ever had | - |
-| 4.5 | | **The view of a restore** | Add `sameAsRev` | no |
+| 4.5 | | **The view of a restore** | Add `sameAsRev` | yes |
 
 ### Step 5: undo
 
 | # | | What | What to do | Apps on `main` |
 |---|---|---|---|---|
 | 5.1 | T | **The preview is checked** | A claim and an attempt of its own. The machine makes the trial book, and the checker judges it like an undo and alone writes the result. It belongs to the person who asked. Point 64 of `DATABASE.md` | - |
-| 5.2 | | **The answer of `preview_undo`** | `{ "state": "pending" }` or `null` while it is made, without a number. Then `gone` with exactly one record | no |
+| 5.2 | | **The answer of `preview_undo`** | `{ "state": "pending" }` or `null` while it is made, without a number. Then `gone` with exactly one record | yes for the answer. The web and the phones do not ask again by themselves yet |
 | 5.3 | | **The words of a refusal** | The table under "Who may do what" | they know none of the words |
 | 5.4 | | **Later adds keep their keys** | 24 stays 24 when 23 goes, or the refusal is `cannot_rebuild` | - |
 | 5.5 | T | **The input for an undo** | Everything in the table under "Proof for an undo" | - |
 | 5.6 | | **The hash of the preview** | `publish` compares the hash that the checker found with `previews.sha` | - |
-| 5.7 | | **The view of an undo** | `file`, `targetJobId`, `goneRowKey`, `rowsBefore`, `rowsAfter` and `laterJobsSame: true`, all required | no |
+| 5.7 | | **The view of an undo** | `file`, `targetJobId`, `goneRowKey`, `rowsBefore`, `rowsAfter` and `laterJobsSame: true`, all required | yes |
 | 5.8 | | **Undo rights** | Staff may take back their own adds, a guest the ones of the own guest shop, the owner all | the server decides it alone |
 
 ### What the apps still have to learn
@@ -355,19 +355,19 @@ The server does nothing for these. They say what an app on `main` makes of a rig
 
 | Rule | Web | iPhone | Android |
 |---|---|---|---|
-| One bad entry in a picture spoils only itself | no, it drops the whole message | no, the same | no, the same |
-| Two contents under one `stateVersion` prove nothing | no, it keeps the first one | no, the same | no, the same |
-| A starting record has `rev: 0` | no, it refuses the record | no, the same | no, the same |
-| A refusal has its word in `details` | no, it keeps only the code and the status | no, the same | no, the same |
-| The fill and the pattern of a box | no, it takes off more than the rule says | no, an empty box that shows its pattern fails, because the fill does not go a second time | no, the same as the iPhone |
-| A higher `rightsVersion`: old views go, open numbers stay | no | no | no |
-| A missing box is measured against the role of the person who gets the receipt, and an empty box that the database wrote is taken | no | no | no |
-| A draft that another phone finished with other values is followed, and is not called Saved for these values | no, it does not know `draftId` | no, the same | no, the same |
+| One bad entry in a picture spoils only itself | yes | yes | yes |
+| Two contents under one `stateVersion` prove nothing | yes | yes | yes |
+| A starting record has `rev: 0` | yes | yes | yes |
+| A refusal has its word in `details` | in part, it keeps the word and does not say it yet | no, the same | no, the same |
+| The fill and the pattern of a box | yes | yes | yes |
+| A higher `rightsVersion`: old views go, open numbers stay | in part: an older answer and an older picture do not count. What was read before, like found records, stays | yes, but for an open question about an undo: old answers, found records, the receipts and every copy of a record go, in memory and on the disk. What the person typed stays. The form, "Change it" and "keep mine" read the record again first, and the open entry is asked about again | as on the iPhone |
+| A missing box is measured against the role of the person who gets the receipt, and an empty box that the database wrote is taken | yes | yes | yes |
+| A draft that another phone finished with other values is followed, and is not called Saved for these values | yes | yes | yes |
 | `restricted`, `search_too_wide`, `answer_too_large` and the refusals of an undo have words | no | no | no |
 
 ### What the checker will say or ask for soon
 
-These come with `lane/fixcheck`. **They are not on `main` yet** and may still change in review.
+These came with `lane/fixcheck`. They are on `main`.
 
 | Field | What it is | What to do |
 |---|---|---|
@@ -378,7 +378,7 @@ These come with `lane/fixcheck`. **They are not on `main` yet** and may still ch
 | the refusal code `undo` | also for an undo that a later job made impossible to do exactly. `why` sends the person to the program at the shop | The same as with every refusal |
 | `notInIndex` | a list of `{file, key, index, sameAs, boxes}`, like `[{"file": "SOCIOS.DBF", "key": "24", "index": "SOCIOS01.CDX", "sameAs": "23", "boxes": ["name"]}]`, at the top of the answer beside `repaired`. Left out when empty. The record `key` is saved, but this index holds each name only once and has it for the record `sameAs` already. So the old program shows `sameAs` when somebody looks for the name. `boxes` is always there: the list of all boxes of the form that the index is made of, with at least one, or `null` when the checker does not know them all. It is never `[]`. It can come with every kind but a restore. It is a yes and no refusal | Keep the whole list in `checks` and put it into the view of the receipt as the text below says |
 
-**`notInIndex` in the view of a receipt** (not on `main` yet, neither in the checker nor in `ReceiptView`):
+**`notInIndex` in the view of a receipt** (the checker gives it, and `ReceiptView` has it):
 
 - An entry there is `{file, key, index, sameAs}`, four texts. Take `boxes` off: a phone refuses it.
 - It is a note and no proof. It never makes an entry Saved and never takes Saved away. Left out when there is nothing to say, never an empty list. When an entry of it cannot be read, the whole receipt counts as one that nobody can read.

@@ -58,12 +58,6 @@ internal fun namesItsRecord(b: ReceiptField, r: ReceiptView, form: Form): Boolea
     if (!form.rowKey.picked) return proves(b.copy(asked = b.asked ?: b.found), form)
     return b.shown == b.found && if (b.asked == null) form.isNumberOf(b.found, b.key) else r.kind == JobKind.Edit && b.asked == b.found
 }
-/** Two things that stand there and are not the same. What the screen says of a box that it cannot show is no evidence, for or against. */
-internal fun contradicts(b: ReceiptField, form: Form?): Boolean {
-    if (b.asked != null && b.found != null && !foundRight(b, form)) return true
-    val text = b.asked ?: b.found
-    return b.notSeenOnScreen != true && b.shown != null && text != null && !agrees(text, b.shown, form.field(b.key))
-}
 /** The whole evidence for one box. */
 internal fun proves(b: ReceiptField, form: Form?) = foundRight(b, form) && (b.notSeenOnScreen == true || shownRight(b, form))
 
@@ -76,5 +70,7 @@ fun checksOf(r: ReceiptView): Checks {
     val seen = r.fields.filter { it.notSeenOnScreen != true }
     val (before, after) = r.rowsBefore to r.rowsAfter
     val added = if (before == null || after == null) null else after - before
-    return Checks(seen.count { shownRight(it) }, seen.size, r.fields.size - seen.size, r.fields.count { foundRight(it) }, r.fields.size, added, added == if (r.kind == JobKind.Add) 1L else 0L)
+    // One more after an add, one less after an undo, and the same after a change.
+    val more = when (r.kind) { JobKind.Add -> 1L; JobKind.Undo -> -1L; else -> 0L }
+    return Checks(seen.count { shownRight(it) }, seen.size, r.fields.size - seen.size, r.fields.count { foundRight(it) }, r.fields.size, added, added == more)
 }

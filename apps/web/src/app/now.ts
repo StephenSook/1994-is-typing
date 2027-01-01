@@ -2,6 +2,7 @@
 import type { CutStatus, Form, JobInSnapshot, Key, RecordRow, ReceiptView, UndoPreview } from '@1994/contract';
 import { proofOf, type Behind } from '../phone/proof';
 import { emptied, type Page } from '../phone/page';
+import { neither } from '../phone/proofs';
 import type { Phone } from '../phone/says';
 import type { Mine } from '../session';
 import type { Seen } from './seen';
@@ -103,14 +104,20 @@ export async function inEpoch<T>(store: Pick<NowStore, 'get'>, work: () => Promi
 
 /** The one source of truth. A very small store, so that the first page needs no library for it. */
 export function openNow(first: Now) {
-  /** What the machine said before the last doubt about an entry is no proof any more. Only a newer word, or a new answer, is. */
+  /**
+   * What this phone wrote down about its entries goes into the book of the page. What the machine said before the last doubt is no proof any more: only
+   * a newer word, or a new answer, is. And a version with two contents stays one that nobody can tell, also after a reload.
+   */
   function whole(next: Now): Now {
     const { page } = next;
-    const stale = next.mine.filter((e) => e.since !== undefined && (page?.jobs.get(e.id)?.stateVersion ?? Infinity) <= e.since);
-    if (!page || !stale.length) return next;
-    const [jobs, omitted] = [new Map(page.jobs), new Map(page.omitted)];
-    for (const { id, since } of stale) { jobs.delete(id); omitted.set(id, Math.max(since!, omitted.get(id) ?? 0)); }
-    return { ...next, page: { ...page, jobs, omitted } };
+    const known = (e: Mine) => (elsewhere(next, e) ? Infinity : page?.book.get(e.id)?.version ?? 0);
+    const torn = next.mine.filter((e) => e.torn !== undefined && known(e) <= e.torn && !(known(e) === e.torn && page?.book.get(e.id)?.torn));
+    const stale = next.mine.filter((e) => e.since !== undefined && !elsewhere(next, e) && (page?.jobs.get(e.id)?.stateVersion ?? Infinity) <= e.since);
+    if (!page || !(stale.length + torn.length)) return next;
+    const [jobs, book] = [new Map(page.jobs), new Map(page.book)];
+    for (const { id, torn: version } of torn) { book.set(id, { version: version!, torn: true }); const job = jobs.get(id); if (job) jobs.set(id, neither({ ...job, stateVersion: version! })); }
+    for (const { id, since } of stale) { jobs.delete(id); if (since! > versionOf(next, id)) book.set(id, { version: since! }); }
+    return { ...next, page: { ...page, jobs, book } };
   }
   let now = whole(first);
   const heard = new Set<() => void>();
@@ -128,16 +135,19 @@ export function openNow(first: Now) {
 }
 export type NowStore = ReturnType<typeof openNow>;
 
+/** An entry belongs to its shop and its number together. What another shop says under the same number is not about it. */
+export const elsewhere = ({ page }: Pick<Now, 'page'>, entry: Pick<Mine, 'shopId'> | undefined) => !!page && !!entry?.shopId && entry.shopId !== page.shopId;
 /** One job as we know it now. */
-export const jobOf = ({ page }: Pick<Now, 'page'>, id: string): JobInSnapshot | undefined => page?.jobs.get(id);
+export const jobOf = ({ page, mine }: Pick<Now, 'page' | 'mine'>, id: string): JobInSnapshot | undefined =>
+  (elsewhere({ page }, mine.find((m) => m.id === id)) ? undefined : page?.jobs.get(id));
 /** The newest version that anybody named of this job. 0: nobody did. */
-export const versionOf = ({ page }: Pick<Now, 'page'>, id: string) => Math.max(page?.jobs.get(id)?.stateVersion ?? 0, page?.omitted.get(id) ?? 0);
+export const versionOf = ({ page }: Pick<Now, 'page'>, id: string) => page?.book.get(id)?.version ?? 0;
 
 type Known = Pick<Now, 'mine' | 'phone' | 'page' | 'form' | 'stored'>;
 /** All that this phone knows itself about a job: the entry behind its number, the form it was written in, and if it was proven before. */
-export const told = ({ mine, phone, form, stored }: Known): Phone & { behind: Behind } => ({
+export const told = ({ mine, phone, form, stored, page }: Known): Phone & { behind: Behind } => ({
   ...phone, form, stored,
-  behind: (id) => mine.find((m) => m.id === id),
+  behind: (id) => mine.find((m) => m.id === id && !elsewhere({ page }, m)),
 });
 /** The one rule about a receipt, for the phone, the desk and the room. */
 export const provenBy = (now: Known, job: JobInSnapshot): ReceiptView | 'unsure' | undefined => (now.page ? proofOf(job, { page: now.page, ...told(now) }) : undefined);

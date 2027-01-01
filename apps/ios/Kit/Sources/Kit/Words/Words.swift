@@ -104,6 +104,8 @@ public enum Words {
   public static var buttonUndo: String { String(localized: "buttonUndo", table: "Words", bundle: .module) }
   /// Use {letter}
   public static func buttonUse(letter: String) -> String { String(localized: "buttonUse \(apart(letter))", table: "Words", bundle: .module) }
+  /// The old program lists this name only once, so look for it by its number.
+  public static var byNumber: String { String(localized: "byNumber", table: "Words", bundle: .module) }
   /// Changed in {file}
   public static func bytesChanged(file: String) -> String { String(localized: "bytesChanged \(apart(file))", table: "Words", bundle: .module) }
   /// The file has not changed.
@@ -236,8 +238,12 @@ public enum Words {
   public static var find: String { String(localized: "find", table: "Words", bundle: .module) }
   /// Name or number
   public static var findLabel: String { String(localized: "findLabel", table: "Words", bundle: .module) }
+  /// This record is too large to show here.
+  public static var findLarge: String { String(localized: "findLarge", table: "Words", bundle: .module) }
   /// Nothing found.
   public static var findNone: String { String(localized: "findNone", table: "Words", bundle: .module) }
+  /// Too many records match. Type more of the name.
+  public static var findWide: String { String(localized: "findWide", table: "Words", bundle: .module) }
   /// No box can hold this.
   public static var fitsNothing: String { String(localized: "fitsNothing", table: "Words", bundle: .module) }
   /// Forget everything on this browser
@@ -418,6 +424,8 @@ public enum Words {
   public static var otherTab: String { String(localized: "otherTab", table: "Words", bundle: .module) }
   /// Our check. Not the program's bill.
   public static var ownCheck: String { String(localized: "ownCheck", table: "Words", bundle: .module) }
+  /// A part that you cannot see was changed.
+  public static var partHidden: String { String(localized: "partHidden", table: "Words", bundle: .module) }
   /// This part cuts the power. Nothing else.
   public static var partPower: String { String(localized: "partPower", table: "Words", bundle: .module) }
   /// This part reads the file. It cannot type.

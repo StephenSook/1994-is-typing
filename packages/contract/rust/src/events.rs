@@ -24,6 +24,9 @@ pub struct JobInSnapshot {
     pub reason: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub receipt: Option<ReceiptView>,
+    /// `Some(true)` instead of a receipt that does not fit into a message. Nobody can tell from it what is in the file.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub receipt_too_large: Option<bool>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -50,6 +53,8 @@ pub enum BoxPhase {
 pub enum RecordOp {
     Upsert,
     Delete,
+    /// The record changed and does not fit into a message, so what a page knew of it is old.
+    TooLarge,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -67,6 +72,7 @@ pub enum Said {
     Snapshot {
         head_rev: u32,
         event_no: u32,
+        rights_version: u32,
         power: Power,
         paused: bool,
         jobs: Vec<JobInSnapshot>,
@@ -107,7 +113,9 @@ pub enum Said {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         reason: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        receipt: Option<ReceiptView>,
+        receipt: Option<Box<ReceiptView>>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        receipt_too_large: Option<bool>,
     },
     /// Hidden fields never travel here.
     Record {
@@ -171,8 +179,20 @@ pub fn base64_len(s: &str) -> Option<usize> {
     ok.then(|| s.len() / 4 * 3 - pad)
 }
 
-fn job_rules(r: &mut Rules, id: &str, kind: JobKind, state: JobState, place: Option<u32>, receipt: Option<&ReceiptView>) {
-    r.need(state != JobState::Saved || receipt.is_some(), "saved needs its receipt")
+fn job_rules(
+    r: &mut Rules,
+    id: &str,
+    kind: JobKind,
+    state: JobState,
+    place: Option<u32>,
+    receipt: Option<&ReceiptView>,
+    too_large: Option<bool>,
+) {
+    r.need(state != JobState::Saved || receipt.is_some() || too_large.is_some(), "saved needs its receipt")
+        .need(
+            too_large.is_none_or(|yes| yes && receipt.is_none() && state != JobState::Waiting),
+            "it has its receipt, or the receipt was too large",
+        )
         .need(state != JobState::Waiting || place.is_some(), "waiting needs its place in line");
     if let Some(v) = receipt {
         r.need(v.job_id == id && v.kind == kind, "receipt belongs to another job or kind").also(v.problems());
@@ -183,7 +203,7 @@ impl Checked for JobInSnapshot {
     fn problems(&self) -> Vec<String> {
         let mut r = Rules::new();
         r.uuid(&self.id).need(self.state_version > 0, "versions start at 1");
-        job_rules(&mut r, &self.id, self.kind, self.state, self.queue_position, self.receipt.as_ref());
+        job_rules(&mut r, &self.id, self.kind, self.state, self.queue_position, self.receipt.as_ref(), self.receipt_too_large);
         r.done()
     }
 }
@@ -196,7 +216,8 @@ impl Checked for LiveEvent {
             r.need(cursor.0 < 50 && cursor.1 < 80, "the cursor is off the screen");
         }
         match &self.said {
-            Said::Snapshot { jobs, head_rev, .. } => {
+            Said::Snapshot { jobs, head_rev, rights_version, .. } => {
+                r.need(*rights_version > 0, "rights versions start at 1");
                 for j in jobs {
                     r.need(j.receipt.as_ref().is_none_or(|v| v.rev <= *head_rev), "a receipt from after the head");
                     r.also(j.problems());
@@ -227,9 +248,9 @@ impl Checked for LiveEvent {
                     );
             }
             Said::Box { job_id, key, .. } => {
-                r.uuid(job_id).id(key);
+                r.uuid(job_id).field_key(key);
             }
-            Said::Job { id, kind, state, state_version, queue_position, reason, receipt, head_rev } => {
+            Said::Job { id, kind, state, state_version, queue_position, reason, receipt, receipt_too_large, head_rev } => {
                 let waits = *state == JobState::Waiting;
                 r.uuid(id)
                     .need(*state_version > 0, "versions start at 1")
@@ -237,7 +258,7 @@ impl Checked for LiveEvent {
                     .need(!waits || receipt.is_none(), "a waiting job has no receipt")
                     .need(!(waits || *state == JobState::Saved) || reason.is_none(), "nothing went wrong, so there is no reason")
                     .need(receipt.as_ref().is_none_or(|v| v.rev <= *head_rev), "a receipt from after the head");
-                job_rules(&mut r, id, *kind, *state, *queue_position, receipt.as_ref());
+                job_rules(&mut r, id, *kind, *state, *queue_position, receipt.as_deref(), *receipt_too_large);
             }
             Said::Record { op, rev, form_id, row_version, hash, values, .. } => {
                 r.id(form_id)
@@ -248,7 +269,7 @@ impl Checked for LiveEvent {
                 }
                 let has = hash.is_some() && values.is_some();
                 let none = hash.is_none() && values.is_none();
-                r.need(if *op == RecordOp::Upsert { has } else { none }, "a new record has its values, a deleted one has none");
+                r.need(if *op == RecordOp::Upsert { has } else { none }, "a new record has its values, any other word about one has none");
             }
             Said::Bytes { file, hex, .. } => {
                 r.need(!file.is_empty() && is_hex(hex), "bytes are lower-case hex");

@@ -48,7 +48,7 @@ class BackendTest {
         assertEquals("https://db.example.org/rest/rpc/open_guest_shop", asked[0].url)
         assertEquals("{}", asked[0].body.toString())
         assertEquals("publishable", asked[0].headers["apikey"])
-        assertEquals(job, api.addJob(add.copy(shopId = guest.shopId)))
+        assertEquals(job.copy(rights = 1), api.addJob(add.copy(shopId = guest.shopId)))
         val body = asked[1].body!!.jsonObject
         assertEquals(setOf("shop_id", "job", "guest_credential"), body.keys)
         assertEquals(JsonPrimitive(guest.shopId), body["shop_id"])
@@ -65,7 +65,7 @@ class BackendTest {
 
     @Test fun `reads only checked jobs and rows and reports a sleeping database`() = runTest {
         val api = api()
-        assertEquals(job, api.readJob(job.id))
+        assertEquals(job.copy(rights = 1), api.readJob(job.id))
         reply(200, JsonArray(listOf(row)))
         assertEquals(listOf(Contract.ROW.read(row)), api.findRecords("customer", "Maria"))
         reply(200, JsonArray(listOf(row.with("hash", JsonPrimitive("?")))))
@@ -140,7 +140,7 @@ class BackendTest {
         val api = api()
         reply(200, json(job))
         replies += { throw OFFLINE }
-        assertEquals(job, api.addJob(add))
+        assertEquals(job.copy(rights = 1), api.addJob(add))
         runCurrent()
         assertEquals(1, calls("/wake").size)
         advanceTimeBy(1001); runCurrent()
@@ -173,6 +173,6 @@ class BackendTest {
         assertEquals(guest, api.openGuestShop())
         finish.complete(Unit)
         assertNotNull(late.await().exceptionOrNull())
-        assertEquals(job, api.addJob(add.copy(shopId = guest.shopId)))
+        assertEquals(job.copy(rights = 1), api.addJob(add.copy(shopId = guest.shopId)))
     }
 }

@@ -1,5 +1,6 @@
 // What a page knows of one shop, before anybody said a word. The part that listens is in store.ts, and it comes with the line.
 import type { JobInSnapshot, LiveEvent, Power, Rows } from '@1994/contract';
+import { raise, type Proofs } from './proofs';
 
 export type EventOf<T> = Extract<LiveEvent, { t: T }>;
 type Screen = {
@@ -24,9 +25,12 @@ export interface Page {
   toldRev: number;
   eventNo: number;
   jobs: ReadonlyMap<string, JobInSnapshot>;
-  omitted: ReadonlyMap<string, number>;
-  /** Entries whose last word nobody could read, as they stand in `jobs`. The next readable word of the same version counts again. */
-  unread: ReadonlyMap<string, JobInSnapshot>;
+  /** What was heard of each entry, also of one that is in no list any more. Every word goes through it, whatever its way: proofs.ts. */
+  book: Proofs;
+  /** The number of what this person may see and do here. Nothing that was said under another one stands on the page. 0: nobody named it yet. */
+  rights: number;
+  /** Records that have grown too large to be told. What was read of them before is not the present any more. */
+  large: ReadonlySet<string>;
   boxes: ReadonlyMap<string, ReadonlyMap<string, EventOf<'box'>['phase']>>;
   keyboard?: EventOf<'keyboard'>;
   power?: Power;
@@ -47,18 +51,14 @@ export interface Page {
 export function initial(shopId: string): Page {
   return {
     shopId, fence: 0, seq: 0, headRev: 0, toldRev: 0, eventNo: 0, jobs: new Map(), boxes: new Map(),
-    omitted: new Map(), unread: new Map(), paused: false, needSnapshot: true, needFullScreen: false,
+    book: new Map(), large: new Set(), rights: 0, paused: false, needSnapshot: true, needFullScreen: false,
   };
 }
 
-/** The highest version of each job that this page heard of, whatever comes late. */
-export const highest = (known: ReadonlyMap<string, number>, jobs: Iterable<JobInSnapshot>) => {
-  const all = new Map(known);
-  for (const { id, stateVersion } of jobs) all.set(id, Math.max(stateVersion, all.get(id) ?? 0));
-  return all;
-};
-
-/** The page of a shop after it let go of everything that it was told. The versions stay, so an older picture is not believed later. */
-export const emptied = (page: Page, sees = page.sees): Page => ({
-  ...initial(page.shopId), sees, fence: page.fence, headRev: page.headRev, eventNo: page.eventNo, power: page.power, omitted: highest(page.omitted, page.jobs.values()),
+/**
+ * The page of a shop after it let go of everything that it was told. What is known of the versions stays, so an older word is not believed later.
+ * `now`: what this person may see from here on.
+ */
+export const emptied = (page: Page, now: Partial<Pick<Page, 'sees' | 'rights'>> = {}): Page => ({
+  ...initial(page.shopId), sees: page.sees, rights: page.rights, ...now, fence: page.fence, headRev: page.headRev, eventNo: page.eventNo, power: page.power, book: raise(page.book),
 });

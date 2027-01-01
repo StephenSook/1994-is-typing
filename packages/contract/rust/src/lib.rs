@@ -24,6 +24,11 @@ pub const CONTRACT_VERSION: u32 = 1;
 pub type Vals = BTreeMap<String, String>;
 
 pub(crate) fn vals_fit(v: &Vals) -> bool {
+    named_fit(v) && v.keys().all(|k| is_field_key(k))
+}
+
+/// The same by the columns of a file, or by any other name.
+pub(crate) fn named_fit(v: &Vals) -> bool {
     v.len() <= 64 && v.iter().all(|(k, x)| is_id(k) && x.chars().count() <= 2000)
 }
 
@@ -49,14 +54,41 @@ fn countable(v: &Value) -> bool {
 /// Read a value and check its rules. Use this at every edge, never plain `serde_json::from_str`.
 /// Whatever does not come back out of the type is refused: a key that nobody knows, or a null where the key has to be left out.
 pub fn read<T: DeserializeOwned + Serialize + Checked>(json: &str) -> Result<T, String> {
-    let given: Value = serde_json::from_str(json).map_err(|e| e.to_string())?;
-    if !countable(&given) {
+    read_value(&serde_json::from_str(json).map_err(|e| e.to_string())?)
+}
+
+/// The same for JSON that was read already.
+pub fn read_value<T: DeserializeOwned + Serialize + Checked>(given: &Value) -> Result<T, String> {
+    let value = checked::<T>(given)?;
+    if serde_json::to_value(&value).map_err(|e| e.to_string())? != *given {
+        return Err(NOT_HERE.to_owned());
+    }
+    Ok(value)
+}
+
+/// The same for a type that refuses an unknown key by itself. The only key that may be `null` in one is the century of a date.
+pub fn read_plain<T: DeserializeOwned + Checked>(given: &Value) -> Result<T, String> {
+    if has_null(given) {
+        return Err(NOT_HERE.to_owned());
+    }
+    checked(given)
+}
+
+const NOT_HERE: &str = "a key or a null that does not belong here";
+
+fn has_null(v: &Value) -> bool {
+    match v {
+        Value::Array(all) => all.iter().any(has_null),
+        Value::Object(all) => all.iter().any(|(key, v)| key != "century" && has_null(v)),
+        _ => v.is_null(),
+    }
+}
+
+fn checked<T: DeserializeOwned + Checked>(given: &Value) -> Result<T, String> {
+    if !countable(given) {
         return Err("a number that is not whole or too large".to_owned());
     }
-    let value = T::deserialize(&given).map_err(|e| e.to_string())?;
-    if serde_json::to_value(&value).map_err(|e| e.to_string())? != given {
-        return Err("a key or a null that does not belong here".to_owned());
-    }
+    let value = T::deserialize(given).map_err(|e| e.to_string())?;
     let problems = value.problems();
     if problems.is_empty() { Ok(value) } else { Err(problems.join("; ")) }
 }
@@ -83,6 +115,12 @@ pub(crate) fn is_uuid(s: &str) -> bool {
 /// 1 to 80 letters. One letter is one Unicode code point.
 pub(crate) fn is_id(s: &str) -> bool {
     (1..=80).contains(&s.chars().count())
+}
+
+/// The key of a field: `[a-z][A-Za-z0-9_]*`, at most 80 letters. Plain letters, so that every language finds the same two keys equal.
+/// A column of a file is no such key.
+pub(crate) fn is_field_key(s: &str) -> bool {
+    s.len() <= 80 && s.starts_with(|c: char| c.is_ascii_lowercase()) && s.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
 }
 
 /// "2027-01-08T20:15:00Z", with at most 9 decimals of a second: a day and a time that exist, always in UTC.
@@ -128,6 +166,9 @@ impl Rules {
     }
     pub(crate) fn id(&mut self, s: &str) -> &mut Self {
         self.need(is_id(s), "a name of 1 to 80 letters")
+    }
+    pub(crate) fn field_key(&mut self, s: &str) -> &mut Self {
+        self.need(is_field_key(s), "a key of a field")
     }
     pub(crate) fn moment(&mut self, s: &str) -> &mut Self {
         self.need(is_moment(s), "expected a moment in UTC")

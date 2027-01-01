@@ -13,7 +13,7 @@ it('seq_gap_asks_for_snapshot', () => {
   expect(gap.needSnapshot).toBe(true);
   // What it said before is over, and the word itself has to be confirmed.
   expect(gap.jobs.has(add.id)).toBe(false);
-  expect(gap.omitted.get(add.id)).toBe(saved.stateVersion);
+  expect(gap.book.get(add.id)?.version).toBe(saved.stateVersion);
   expect(receive(gap, { ...snapshot, seq: saved.seq + 1 }, 2).needSnapshot).toBe(false);
 });
 it('old_fence_is_ignored', () => {
@@ -103,13 +103,13 @@ it('the last changed bytes of the file stay on the page', () => {
 it('the highest version of a job is never lost, neither in a gap nor when it comes too late', () => {
   const known = receive(fresh, { ...saved, seq: 2 }, 1);
   const gap = receive(known, { ...undone, seq: 4, headRev: 9 }, 2);
-  expect([gap.needSnapshot, gap.omitted.get(add.id)]).toEqual([true, undone.stateVersion]);
+  expect([gap.needSnapshot, gap.book.get(add.id)?.version]).toEqual([true, undone.stateVersion]);
   const old = receive(gap, { ...snapshot, seq: 5, headRev: saved.headRev, jobs: [saved] }, 3);
   expect(old.jobs.has(add.id)).toBe(false);
   // Also through a second old picture, and through a word that is older than the book.
   expect(receive(old, { ...snapshot, seq: 6, headRev: saved.headRev, jobs: [saved] }, 4).jobs.has(add.id)).toBe(false);
   const late = receive({ ...fresh, headRev: 20 }, { ...saved, seq: 2 }, 1);
-  expect([late.needSnapshot, late.omitted.get(add.id)]).toEqual([true, saved.stateVersion]);
+  expect([late.needSnapshot, late.book.get(add.id)?.version]).toEqual([true, saved.stateVersion]);
 });
 it('an undo or a record that is heard in a gap makes every older picture too old', () => {
   const known = receive(fresh, { ...saved, seq: 2 }, 1);
@@ -130,6 +130,6 @@ it('a job that a picture leaves out stays as it was only when every step of the 
     const headRev = saved.headRev + step;
     const next = receive(known, { ...other, headRev } as Parameters<typeof receive>[1], 2);
     const picture = receive(next, { ...snapshot, seq: 4, headRev, eventNo: 99, jobs: [] }, 3);
-    expect([picture.jobs.has(add.id), picture.omitted.get(add.id)]).toEqual(stays ? [true, undefined] : [false, saved.stateVersion]);
+    expect([picture.jobs.has(add.id), picture.book.get(add.id)?.version]).toEqual([stays, saved.stateVersion]);
   }
 });

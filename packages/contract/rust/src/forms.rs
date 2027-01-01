@@ -1,4 +1,4 @@
-use crate::{Checked, Rows, Rules, Vals, vals_fit};
+use crate::{Checked, Rows, Rules, Vals, named_fit};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -103,6 +103,8 @@ pub struct Century {
 pub struct DateRule {
     pub order: DateOrder,
     pub year_digits: u8,
+    /// `null` is an answer too, so the key is always there.
+    #[serde(deserialize_with = "Option::deserialize")]
     pub century: Option<Century>,
     pub calendar: Calendar,
 }
@@ -171,7 +173,7 @@ pub struct BoxRule {
 impl Checked for BoxRule {
     fn problems(&self) -> Vec<String> {
         let mut r = Rules::new();
-        r.id(&self.key)
+        r.field_key(&self.key)
             .need(self.at.2 > 0 && self.max_bytes > 0, "a box needs a length")
             .need(self.choices.as_ref().is_none_or(|c| !c.is_empty()), "a list needs choices");
         if let Some(d) = &self.date {
@@ -212,7 +214,7 @@ pub struct Field {
 impl Checked for Field {
     fn problems(&self) -> Vec<String> {
         Rules::new()
-            .id(&self.key)
+            .field_key(&self.key)
             .need(!self.label.is_empty(), "a field needs a label")
             .need(self.fixed.as_ref().is_none_or(|f| (1..=2000).contains(&f.chars().count())), "a fixed value has 1 to 2000 letters")
             .also(self.rule.problems())
@@ -614,7 +616,7 @@ impl Checked for ProgramManifest {
                 "a program has a name, a maker and a licence",
             )
             .need(self.country.chars().count() == 2 && self.language.chars().count() >= 2, "a country has two letters")
-            .need(vals_fit(&self.start.conf) && !self.start.command.is_empty(), "a program has its start command")
+            .need(named_fit(&self.start.conf) && !self.start.command.is_empty(), "a program has its start command")
             .need(self.year.is_none_or(|y| (1975..=2015).contains(&y)), "that is not the year of an old program")
             .need(self.source.split_once("://").is_some_and(|(a, b)| !a.is_empty() && !b.is_empty()), "the source is an address")
             .need(!self.book_files.is_empty() && !self.tables.is_empty(), "a program needs its book files and tables")

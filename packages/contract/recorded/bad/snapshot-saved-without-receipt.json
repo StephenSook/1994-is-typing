@@ -8,6 +8,7 @@
     "t": "snapshot",
     "headRev": 7,
     "eventNo": 31,
+    "rightsVersion": 1,
     "power": "on",
     "paused": false,
     "jobs": [

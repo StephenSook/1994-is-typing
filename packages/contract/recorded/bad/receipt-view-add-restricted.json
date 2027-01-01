@@ -1,0 +1,85 @@
+{
+  "schema": "ReceiptView",
+  "value": {
+    "jobId": "0c6a1d8e-3f57-4c9b-8a61-2b7d5e4f1a02",
+    "kind": "add",
+    "rev": 8,
+    "device": "yard",
+    "file": "CVBCLIEN.DBF",
+    "changedRowKey": "23",
+    "rowsBefore": 22,
+    "rowsAfter": 23,
+    "ms": 7420,
+    "fields": [
+      {
+        "key": "code",
+        "shown": "23",
+        "found": "23"
+      },
+      {
+        "key": "name",
+        "asked": "MARIA EXAMPLE",
+        "shown": "MARIA EXAMPLE",
+        "found": "MARIA EXAMPLE"
+      },
+      {
+        "key": "address",
+        "asked": "RUA DO EXEMPLO, 7",
+        "shown": "RUA DO EXEMPLO, 7",
+        "found": "RUA DO EXEMPLO, 7"
+      },
+      {
+        "key": "city",
+        "asked": "CAMPINAS",
+        "shown": "CAMPINAS",
+        "found": "CAMPINAS"
+      },
+      {
+        "key": "postcode",
+        "asked": "13010000",
+        "shown": "13010000",
+        "found": "13010000"
+      },
+      {
+        "key": "state",
+        "asked": "SP",
+        "shown": "SP",
+        "found": "SP"
+      },
+      {
+        "key": "phone",
+        "asked": "4045550100",
+        "shown": "(4045)550-100",
+        "found": "4045550100"
+      },
+      {
+        "key": "rg",
+        "asked": "123456789",
+        "shown": "123456789",
+        "found": "123456789"
+      },
+      {
+        "key": "cic",
+        "asked": "",
+        "shown": "",
+        "found": ""
+      },
+      {
+        "key": "birthday",
+        "asked": "",
+        "shown": "",
+        "found": ""
+      },
+      {
+        "key": "group",
+        "asked": "N",
+        "shown": "N",
+        "found": "N"
+      }
+    ],
+    "hidden": [],
+    "place": "cloud",
+    "restricted": true
+  },
+  "why": "only an edit can change a part that this person cannot see"
+}

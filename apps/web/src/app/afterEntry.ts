@@ -5,7 +5,7 @@ import type { Mine, Session } from '../session';
 import { draftOf, originOf } from './again';
 import { isEmpty, type Draft } from './entry';
 import { NEW } from './job';
-import type { NoPreview } from './preview';
+import type { Refused } from './preview';
 import { jobOf, practising, type Line, type Now, type NowStore } from './now';
 import { mayBeIn } from './twice';
 
@@ -23,7 +23,7 @@ export interface Lent {
   post: (written: Mine, rest?: string[]) => void;
   throwAway: (id: string) => Promise<void>;
   setTwice: (id?: string) => void;
-  setTrouble: (what: 'phoneFull' | NoPreview['says']) => void;
+  setTrouble: (what: 'phoneFull' | Refused['says']) => void;
   written: (change: (was: Draft) => Draft, all?: boolean) => void;
   noExample: () => void;
   another: () => void;

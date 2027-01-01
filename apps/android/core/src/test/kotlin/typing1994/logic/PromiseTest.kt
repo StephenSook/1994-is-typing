@@ -72,13 +72,14 @@ class PromiseTest {
 
     // ---------- B: Saved needs a receipt of these exact words ----------
 
-    @Test fun `a receipt with hidden boxes is still held against the words of this entry`() {
-        val good = saved().with { copy(hidden = true) }
+    @Test fun `a receipt is held against the words of this entry`() {
+        val good = saved()
         assertEquals("the control", JobState.Saved, good.believed(entry()).state)
         val wrong = mapOf(
             "another person" to good.with { box("name") { ReceiptField("name", "BOB", "ANN", "BOB") } },
             "another person on the screen" to good.with { box("name") { copy(shown = "BOB") } },
             "another person in the file" to good.with { box("name") { copy(found = "BOB") } },
+            "a hidden box that the form hides from nobody" to good.with { copy(fields = fields.filter { it.key != "name" }, hidden = listOf("name")) },
             "the box is not in it" to good.with { copy(fields = fields.filter { it.key != "name" }) },
             "nothing about the file" to good.with { box("name") { copy(found = null) } },
             "a contradiction in a box that nobody sent" to good.with { box("code") { copy(found = "8") } },
@@ -249,6 +250,17 @@ class PromiseTest {
         val line = line()
         line.look(); settle()
         assertEquals(listOf(shopA.shopId), line.find("x").map { it.shopId })
+        // The rights of this person go up. What was found before can hold what they may no longer see.
+        fun picture(seq: Long, rights: Long) = wires.last().say(Recorded.snapshot.copy(shopId = shopA.shopId, seq = seq, rightsVersion = rights, jobs = emptyList()))
+        val early = line.find("x").single()
+        assertTrue("the control", line.news.value.shows(early))
+        picture(1, 1)
+        assertFalse("nobody knew the rights when it was asked for", line.news.value.shows(early))
+        val found = line.find("x").single()
+        assertTrue("the control", line.news.value.shows(found))
+        picture(2, 2)
+        assertFalse(line.news.value.shows(found))
+        assertTrue(line.news.value.shows(line.find("x").single()))
         val change = entry().copy(kind = JobKind.Edit, row = EditsRow("23", 1, "0".repeat(64)), shopId = shopA.shopId)
         line.join(token, true); settle()
         assertTrue(runCatching { line.post(change) }.isFailure)

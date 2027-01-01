@@ -61,7 +61,7 @@ class Net(private val scope: CoroutineScope) : Http, Wires {
 
     override fun open(url: String, protocols: List<String>, ears: Ears): Wire {
         val socket = sockets.newWebSocket(Request.Builder().url(socketAddress(url)).header("Sec-WebSocket-Protocol", protocols.joinToString(", ")).build(), object : WebSocketListener() {
-            override fun onMessage(webSocket: WebSocket, text: String) { if (text.length <= LONGEST_ANSWER) scope.launch { ears.message(text) } }
+            override fun onMessage(webSocket: WebSocket, text: String) { scope.launch { ears.message(text) } }
             override fun onClosing(webSocket: WebSocket, code: Int, reason: String) { webSocket.close(1000, null) }
             override fun onClosed(webSocket: WebSocket, code: Int, reason: String) { scope.launch { ears.gone() } }
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) { scope.launch { ears.gone() } }

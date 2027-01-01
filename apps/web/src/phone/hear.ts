@@ -4,26 +4,31 @@ import { JobInSnapshot, LiveEvent } from '@1994/contract';
 import { MOST } from './limit';
 import type { Page } from './store';
 
-/** unread: entries that the message names and says nothing readable about. lost: nobody can tell what it said, so what is on the screen may be wrong. */
-export type Heard = { event: LiveEvent; unread?: ReadonlySet<string> } | { lost: true } | { lost?: undefined; event?: undefined };
+/** unread: the words in it that are only a mark, because nobody could read what stood there. lost: nobody can tell what it said, so what is on the screen may be wrong. */
+export type Heard = { event: LiveEvent; unread?: ReadonlySet<JobInSnapshot> } | { lost: true } | { lost?: undefined; event?: undefined };
 
 const Id = JobInSnapshot.shape.id;
 const Version = JobInSnapshot.shape.stateVersion;
 const Kind = JobInSnapshot.shape.kind;
 const fields = (value: unknown): Record<string, unknown> => (value !== null && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : {});
 
-/** What is left of an entry that nobody can read: its number, and that nobody can tell. It never goes back behind a version that was known. */
-function noWord(job: Record<string, unknown>, page: Page): JobInSnapshot | undefined {
+/**
+ * What is left of an entry that nobody can read: its number, its version, and that nobody can tell. When the version cannot be read either, it can be
+ * about the newest one that anybody knows: the page, or the same message in another place.
+ */
+function noWord(job: Record<string, unknown>, page: Page, beside: readonly JobInSnapshot[] = []): JobInSnapshot | undefined {
   const id = Id.safeParse(job.id).data;
   if (!id) return;
-  const old = page.jobs.get(id);
-  const stateVersion = Math.max(1, old?.stateVersion ?? 0, page.omitted.get(id) ?? 0, Version.safeParse(job.stateVersion).data ?? 0);
-  return { id, kind: old?.kind ?? Kind.safeParse(job.kind).data ?? 'add', state: 'unsure', stateVersion };
+  const stateVersion = Version.safeParse(job.stateVersion).data ?? Math.max(1, page.book.get(id)?.version ?? 0, ...beside.filter((j) => j.id === id).map((j) => j.stateVersion));
+  return { id, kind: page.jobs.get(id)?.kind ?? Kind.safeParse(job.kind).data ?? 'add', state: 'unsure', stateVersion };
 }
+
+/** A letter can take three bytes, so only a long text is counted byte by byte. */
+const fits = (text: string) => text.length * 3 <= MOST || (text.length <= MOST && new TextEncoder().encode(text).length <= MOST);
 
 export function hear(data: unknown, page: Page): Heard {
   let value: unknown;
-  try { value = typeof data === 'string' && data.length <= MOST ? JSON.parse(data) : undefined; } catch { /* said below */ }
+  try { value = typeof data === 'string' && fits(data) ? JSON.parse(data) : undefined; } catch { /* said below */ }
   const whole = LiveEvent.safeParse(value).data;
   if (whole) return whole.shopId === page.shopId ? { event: whole } : {};
   const said = fields(value);
@@ -35,19 +40,18 @@ export function hear(data: unknown, page: Page): Heard {
   if (said.t === 'job') {
     const job = noWord(said, page);
     const event = job && LiveEvent.safeParse({ shopId, fence, seq, headRev, t: 'job', ...job }).data;
-    return event ? { event, unread: new Set([job!.id]) } : { lost: true };
+    return event ? { event, unread: new Set([job!]) } : { lost: true };
   }
   if (said.t !== 'snapshot' || !Array.isArray(said.jobs)) return { lost: true };
   const frame = LiveEvent.safeParse({ ...said, jobs: [] }).data;
   if (frame?.t !== 'snapshot') return { lost: true };
-  const unread = new Map<string, JobInSnapshot>();
   const jobs: JobInSnapshot[] = [];
+  const damaged: unknown[] = [];
   for (const one of said.jobs as unknown[]) {
     const alone = LiveEvent.safeParse({ ...frame, jobs: [one] }).data;
-    if (alone?.t === 'snapshot') { jobs.push(...alone.jobs); continue; }
-    const job = noWord(fields(one), page);
-    if (!job) return { lost: true };
-    unread.set(job.id, job);
+    if (alone?.t === 'snapshot') jobs.push(...alone.jobs); else damaged.push(one);
   }
-  return { event: { ...frame, jobs: [...jobs.filter((j) => !unread.has(j.id)), ...unread.values()] }, unread: new Set(unread.keys()) };
+  const unread = damaged.map((one) => noWord(fields(one), page, jobs));
+  if (!unread.every((job) => job !== undefined)) return { lost: true };
+  return { event: { ...frame, jobs: [...jobs, ...unread] }, unread: new Set(unread) };
 }

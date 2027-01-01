@@ -77,6 +77,9 @@ class StoryPhone(private val context: Context) {
         if (!now.shop) line.again()
         quiet()
     }
+    /** What a search hears. No story searches. */
+    var finds: (() -> Reply)? = null
+    fun onDisk(words: String) = words in context.getDatabasePath(file).readBytes().toString(Charsets.ISO_8859_1)
     private var online = true
     fun close() { line.close(); scope.cancel(); quiet(); db.close(); waits.clear() }
     fun clear() { close(); context.deleteDatabase(file) }
@@ -100,6 +103,7 @@ class StoryPhone(private val context: Context) {
             "wake" -> Reply(202, """{"state":"starting"}""")
             "add_job" -> { sent += body.getValue("job").jsonObject.getValue("values").jsonObject.mapValues { it.value.jsonPrimitive.content }; reply(wait(name), body) }
             "read_job" -> reply(standing?.also { answered++ } ?: wait(name), body)
+            "find_records" -> (finds ?: unknown("A call", name))()
             else -> unknown("A call", name)
         }
     }
@@ -109,7 +113,7 @@ class StoryPhone(private val context: Context) {
         "unclear" -> Reply(200, "{}")
         "refused" -> Reply(hears.getValue("status").jsonPrimitive.int, """{"code":"${text(hears, "code")}"}""")
         "null" -> Reply(200, "null")
-        "job" -> Reply(200, JsonObject(mapOf("shopId" to body.getValue("shop_id")) + hears.getValue("job").jsonObject).toString())
+        "job" -> Reply(200, JsonObject(mapOf("shopId" to body.getValue("shop_id"), "rightsVersion" to JsonPrimitive(1)) + hears.getValue("job").jsonObject).toString())
         else -> unknown("An answer", answer)
     }
 
@@ -124,7 +128,7 @@ class StoryPhone(private val context: Context) {
     /** False when the phone did not ask, because the machine had told it this very answer already. */
     fun read(hears: JsonObject): Boolean {
         val before = answered
-        val known = hears["job"]?.let { Contract.json.decodeFromJsonElement<JobInSnapshot>(JsonObject(it.jsonObject - "shopId" - "draftId")) }?.takeIf { now.page?.needSnapshot == false && now.page?.jobs?.get(it.id) == it } != null
+        val known = hears["job"]?.let { Contract.json.decodeFromJsonElement<JobInSnapshot>(JsonObject(it.jsonObject - "shopId" - "draftId" - "rightsVersion")) }?.takeIf { now.page?.needSnapshot == false && now.page?.jobs?.get(it.id)?.copy(rights = 0) == it } != null
         standing = hears
         fun asks(): Boolean {
             for (one in waits.filter { it.name == "read_job" }) { waits -= one; answered++; one.done.complete(hears) }

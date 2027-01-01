@@ -7,6 +7,8 @@ import Testing
   static let session = Recorded.read(DoorRequest.self, "requests/door"), guest = Recorded.read(GuestShop.self, "requests/guest-shop")
   static let row = Recorded.read(RecordRow.self, "shapes/record-row")
   static let job = OutboxTests.answer
+  /// The same, as the client keeps it: with the rights under which the database wrote it.
+  static let heard = { var heard = job; heard.rights = 1; return heard }()
   static let there = Addresses(url: "https://db.example.org", key: "public.local", gate: "https://gate.example.org/gate")!
   let server = FakeServer(), timers = Timers()
 
@@ -41,7 +43,7 @@ import Testing
   }
   @Test func reads_only_checked_jobs_and_rows() async throws {
     let api = backend()
-    #expect(try await api.readJob(Self.job.id) == Self.job)
+    #expect(try await api.readJob(Self.job.id) == Self.heard)
     server.answer = { _ in (json([Self.row]), 200) }
     #expect(try await api.findRecords(Self.row.formId, "Maria") == [Self.row])
     await #expect(throws: Misuse.wrongForm) { try await api.findRecords("another", "") }
@@ -112,7 +114,7 @@ import Testing
       if call.path == "wake", !failed { failed = true; throw URLError(.timedOut) }
       return (call.path == "wake" ? json(Recorded.value("requests/wake-answer")) : json(Self.job), 200)
     }
-    #expect(try await api.addJob(Recorded.add) == Self.job)
+    #expect(try await api.addJob(Recorded.add) == Self.heard)
     await until { !timers.all.isEmpty }
     await timers.all[0].run()
     #expect(server.paths.filter { $0 == "wake" }.count == 2 && server.paths.filter { $0 == "add_job" }.count == 1)
@@ -157,7 +159,7 @@ import Testing
     await until { server.calls.count == 1 }
     _ = try await api.openGuestShop()
     gate.release()
-    #expect(try await pending.value == Self.job)
+    #expect(try await pending.value == Self.heard)
     #expect(!server.paths.contains("wake"))
   }
   @Test func the_key_of_the_guest_is_never_in_an_address() async throws {

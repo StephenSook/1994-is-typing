@@ -3,17 +3,23 @@ import type { ReceiptView, Vals } from '@1994/contract';
 import { expect, it } from 'vitest';
 import map from '../../../../programs/sccv/map.json';
 import { customer } from '../../src/app/programs/sccv';
-import { agrees, isFor, type Sent } from '../../src/phone/match';
+import { agrees, isFor as isOf, type Sent } from '../../src/phone/match';
 
+/** The two questions that every part of the page asks together (`judge`): does it agree with itself, and is it about this entry? */
+const isFor: typeof isOf = (receipt, sent, form) => agrees(receipt, form) && isOf(receipt, sent, form);
 const ID = '5fa9664a-42b8-4e89-b572-3596e1c9cede';
 const words = { name: 'ANN', postcode: '13010000', state: 'SP' };
 const box = (key: string, value: string) => ({ key, asked: value, shown: value, found: value });
 /** The program picks the number of a new customer, and nobody asks for it. */
 const NUMBER = { key: 'code', shown: '23', found: '23' };
-/** A receipt that says these words three times, as the cloud writes it. In a new record the group comes from the form. */
+/** The boxes of a form that nobody filled. In a new record the group comes from the form. */
+const EMPTY = Object.fromEntries(customer.fields.filter((f) => f.key !== 'code').map((f) => [f.key, f.fixed ?? '']));
+/** The form of a shop that keeps these boxes from a guest. */
+const hiding = (...keys: string[]): typeof customer => ({ ...customer, fields: customer.fields.map((f) => (keys.includes(f.key) ? { ...f, hiddenFor: ['guest'] } : f)) });
+/** A receipt that says these words three times, as the cloud writes it. */
 const receipt = (said: Vals, more: Partial<ReceiptView> = {}): ReceiptView => ({
-  jobId: ID, place: 'cloud', kind: 'add', rev: 2, device: 'Phone', file: 'CVBCLIEN.DBF', changedRowKey: '23', rowsBefore: 22, rowsAfter: more.kind === 'edit' ? 22 : 23, ms: 1, hidden: false,
-  fields: Object.entries(more.kind === 'edit' ? said : { group: 'N', ...said }).map(([key, value]) => box(key, value)).concat(more.kind === 'edit' ? [] : [NUMBER as never]), ...more,
+  jobId: ID, place: 'cloud', kind: 'add', rev: 2, device: 'Phone', file: 'CVBCLIEN.DBF', changedRowKey: '23', rowsBefore: 22, rowsAfter: more.kind === 'edit' ? 22 : 23, ms: 1, hidden: [],
+  fields: Object.entries(more.kind === 'edit' ? said : { ...EMPTY, ...said }).map(([key, value]) => box(key, value)).concat(more.kind === 'edit' ? [] : [NUMBER as never]), ...more,
 });
 const add = (send: Vals): Sent => ({ kind: 'add', send });
 const edit = (send: Vals, key = '23'): Sent => ({ kind: 'edit', send, row: { key } });
@@ -56,9 +62,11 @@ it.each([
 });
 
 it('a box that was sent and is not in the receipt is not agreement, whoever reads it', () => {
-  for (const hidden of [false, true]) {
-    expect(isFor(receipt({ name: 'ANN', postcode: '13010000' }, { hidden }), add(words))).toBe(false);
-    expect(isFor(receipt({}, { hidden }), add(words))).toBe(false);
+  for (const hidden of [[], ['city']]) {
+    const without = (...keys: string[]) => { const r = receipt(words, { hidden }); return { ...r, fields: r.fields.filter((f) => ![...keys, ...hidden].includes(f.key)) }; };
+    expect(isFor(without(), add(words), hiding(...hidden))).toBe(true);
+    expect(isFor(without('state'), add(words), hiding(...hidden))).toBe(false);
+    expect(isFor(without('name', 'postcode', 'state'), add(words), hiding(...hidden))).toBe(false);
   }
 });
 
@@ -72,18 +80,18 @@ it('a cleared box needs a receipt that says it is empty', () => {
 it('a new record with words that nobody wrote is not this one', () => {
   expect(isFor(receipt({ ...words, city: 'RECIFE' }), add(words))).toBe(false);
   expect(isFor(receipt(words), add(words))).toBe(true);
-  // A change names only its own boxes. The rest of the record is what it was.
-  expect(isFor(receipt({ ...words, city: 'RECIFE' }, { kind: 'edit' }), edit(words))).toBe(true);
+  // A change names only the boxes that somebody asked for. Nobody asked for a city.
+  expect(isFor(receipt({ ...words, city: 'RECIFE' }, { kind: 'edit' }), edit(words))).toBe(false);
 });
 
 it('the number that the program picked stands there whole, without being asked for, and nothing else does', () => {
   const good = (number: Record<string, unknown> | undefined, more: Partial<ReceiptView> = {}) => {
     const r = receipt(words, more);
-    const said = { ...r, fields: [...r.fields.filter((f) => f.key !== 'code'), ...(number ? [{ key: 'code', ...number }] : [])] } as ReceiptView;
-    return agrees(said) && isFor(said, add(words));
+    const said = { ...r, fields: [...r.fields.filter((f) => f.key !== 'code' && !r.hidden.includes(f.key)), ...(number ? [{ key: 'code', ...number }] : [])] } as ReceiptView;
+    return agrees(said, hiding(...r.hidden)) && isFor(said, add(words), hiding(...r.hidden));
   };
-  expect(good(NUMBER)).toBe(true);
-  for (const hidden of [false, true]) {
+  for (const hidden of [[], ['city']]) {
+    expect(good(NUMBER, { hidden })).toBe(true);
     for (const number of [
       undefined, {}, { shown: '23' }, { found: '23' }, { shown: '24', found: '23' }, { shown: '24', found: '24' }, { shown: '', found: '' }, { shown: 'ANN', found: 'ANN' },
       { shown: '023', found: '023' }, { shown: ' 23', found: '23' }, { found: '23', notSeenOnScreen: true }, { asked: '23', shown: '23', found: '23' },
@@ -130,19 +138,33 @@ it('one box said twice must say the same twice', () => {
 });
 
 it('hidden excuses what is not there, and never what stands there', () => {
-  const rest = receipt(words, { hidden: true }).fields.filter((f) => f.key !== 'name');
-  const said = (box: Partial<(typeof rest)[number]>) => agrees({ ...receipt(words, { hidden: true }), fields: [{ key: 'name', ...box }, ...rest] });
-  expect(said({})).toBe(true);
-  expect(said({ asked: 'ANN' })).toBe(true);
-  expect(said({ shown: 'ANN' })).toBe(true);
-  expect(said({ asked: 'ANN', found: 'BOB' })).toBe(false);
-  expect(said({ asked: 'ANN', shown: 'BOB' })).toBe(false);
-  expect(said({ found: 'BOB', shown: 'ANN' })).toBe(false);
+  const all = receipt(words, { hidden: ['name'] });
+  const rest = all.fields.filter((f) => f.key !== 'name');
+  const said = (fields: ReceiptView['fields'], form = hiding('name')) => agrees({ ...all, fields }, form) && isFor({ ...all, fields }, add(words), form);
+  expect(said(rest)).toBe(true);
+  // The form keeps it from nobody, or only from somebody else.
+  expect(said(rest, customer)).toBe(false);
+  expect(said(rest, { ...customer, fields: customer.fields.map((f) => ({ ...f, hiddenFor: ['staff'] })) })).toBe(false);
+  // It cannot be hidden and there.
+  expect(said([...rest, box('name', 'ANN')])).toBe(false);
   // The finding of the phones: the words of somebody else under a receipt that hides something.
-  expect(whole(words, { ...words, name: 'BOB' }, { hidden: true })).toBe(false);
+  const other = receipt({ ...words, name: 'BOB' }, { hidden: ['city'] });
+  const shown = { ...other, fields: other.fields.filter((f) => f.key !== 'city') };
+  expect(agrees(shown, hiding('city'))).toBe(true);
+  expect(isFor(shown, add(words), hiding('city'))).toBe(false);
+  // The number of the record is never hidden.
+  expect(agrees({ ...receipt(words, { hidden: ['code'] }), fields: receipt(words).fields.filter((f) => f.key !== 'code') }, hiding('code'))).toBe(false);
+});
+
+it('a box that was hidden from the sender when the entry was taken is empty in the receipt, whatever the form hides today', () => {
+  expect(whole(words, words)).toBe(true);
+  const said = (change: object) => { const r = receipt(words); return isFor({ ...r, fields: r.fields.map((f) => (f.key === 'city' ? { ...f, ...change } : f)) }, add(words)); };
+  expect(said({})).toBe(true);
+  expect(said({ asked: 'RECIFE', shown: 'RECIFE', found: 'RECIFE' })).toBe(false);
 });
 
 it('what the old screen shows is held to the same letters and signs', () => {
-  const said = (shown: string) => agrees({ ...receipt(words), fields: [NUMBER, { key: 'name', asked: 'A-B', shown, found: 'A-B' }] });
+  const whole = receipt(words);
+  const said = (shown: string) => agrees({ ...whole, fields: whole.fields.map((f) => (f.key === 'name' ? { key: 'name', asked: 'A-B', shown, found: 'A-B' } : f)) });
   expect([said('A-B'), said('AB'), said('A B')]).toEqual([true, false, false]);
 });

@@ -16,14 +16,14 @@ import { job, receiptFor, screen } from '../../src/draft-assets/recorded';
 import { loadWords } from '../../src/words';
 import { WordsContext } from '../../src/words/use';
 import { ID, mine, openPage } from './open-page';
-import { LATER, phone, table } from './real-line';
+import { LATER, ofChange, phone, table } from './real-line';
 
 const words = await loadWords('en');
 afterEach(() => vi.useRealTimers());
 const SHOP = '7c0f2f8a-3a55-4c1b-8d2e-90b1f0a4c5d6';
 const SECRET = '11122233344000';
 const whole = receiptFor(ID, mine().send);
-const less: ReceiptView = { ...whole, hidden: true, fields: whole.fields.filter((f) => f.key !== 'cic') };
+const less: ReceiptView = { ...whole, hidden: ['cic'], fields: whole.fields.filter((f) => f.key !== 'cic') };
 const saved = (receipt: ReceiptView): JobInSnapshot => ({ id: ID, kind: 'add', state: 'saved', stateVersion: 4, receipt });
 const door = (sees: 'everything' | 'no_screen') => async () => Response.json({ source: 'aws', url: 'wss://machine.example/live', token: 'only-for-this-test', port: 8080, endsAt: LATER, sees });
 /** The person's own words stay, and everything that the shop told is looked at. */
@@ -43,9 +43,9 @@ async function open() {
   return { ...all, ...tab };
 }
 
-it('a new picture of the shop with fewer boxes in a receipt of the same version is taken as it is', async () => {
+it('a picture under other rights, with fewer boxes in a receipt of the same version, is taken as it is', async () => {
   const { hear, now, line } = await open();
-  await hear({ ...table([saved(less)], 8), eventNo: 9 } as never);
+  await hear({ ...table([saved(less)], 8), eventNo: 9, rightsVersion: 2 } as never);
   expect(told(now.get())).not.toContain(SECRET);
   expect(jobOf(now.get(), ID)?.receipt?.fields).toEqual(less.fields);
   line.close();
@@ -117,13 +117,14 @@ it('a mark begins with a proof, goes with a newer word, and comes with no value 
   // Saved by the machine's word, and its receipt is about other words.
   await hear(table([saved({ ...whole, fields: whole.fields.map((f) => (f.key === 'name' ? { ...f, asked: 'X', found: 'X', shown: 'X' } : f)) })], 8));
   expect([proven(), said(now)]).toEqual([undefined, 'unsure']);
-  await hear({ ...table([saved(whole)], 8), eventNo: 9 } as never);
+  // The same version cannot say two things. A newer one counts.
+  await hear({ ...table([{ ...saved(whole), stateVersion: 5 }], 8), eventNo: 9 } as never);
   expect(proven()).toBeTypeOf('number');
   const { values, send, ...rest } = session.mine()[0]!;
   expect(JSON.stringify([values, send])).toContain('MARIA');
   expect(JSON.stringify(rest)).not.toContain('MARIA');
   // Now it was taken back at the desk, and then the shop ends.
-  await hear({ ...table([{ ...saved(whole), state: 'undone', stateVersion: 5 }], 9), eventNo: 10 } as never);
+  await hear({ ...table([{ ...saved(whole), state: 'undone', stateVersion: 6 }], 9), eventNo: 10 } as never);
   expect([proven(), said(now)]).toEqual([undefined, 'undone']);
   gate.door = async () => new Response(null, { status: 410 });
   line.again();
@@ -139,12 +140,12 @@ it('a change stays saved when the box that it changed is hidden from this person
   await hear(table([], 1));
   session.remember(mine(undefined, { shopId: all.opened[0], tried: true, kind: 'edit', row: { key: '901', rowVersion: 1, seenHash: 'a'.repeat(64) } }));
   now.set({ mine: session.mine() });
-  const edit = { ...whole, kind: 'edit' as const, rowsBefore: undefined, rowsAfter: undefined };
+  const edit = ofChange(whole, mine().send);
   await hear(table([{ ...saved(edit), kind: 'edit' }], 8));
   expect(said(now)).toBe('saved');
   gate.door = door('no_screen');
   await newSocket();
-  await hear({ ...table([{ ...saved({ ...edit, hidden: true, fields: edit.fields.filter((f) => f.key !== 'name') }), kind: 'edit' }], 8), eventNo: 9 } as never);
+  await hear({ ...table([{ ...saved({ ...edit, hidden: ['name'], restricted: true, fields: edit.fields.filter((f) => f.key !== 'name') }), kind: 'edit' }], 8), eventNo: 9 } as never);
   expect(statusOf(now.get(), ID, words, sccv)).toMatchObject({ key: 'saved', marked: true });
   line.close();
 });

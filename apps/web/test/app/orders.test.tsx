@@ -203,7 +203,7 @@ it.each(['the right to see it', 'the shop', 'the shop, and practice begins'])('6
 
 it('7. an open list of what an undo takes away goes with the right to see it', async () => {
   const all = browser();
-  const preview: UndoPreview = { previewId: '5fa9664a-42b8-4e89-b572-0000000000aa', targetJobId: ID, expectedHead: 8, gone: [{ file: 'CVBCLIEN.DBF', rowNumber: 23, key: '23', before: null, after: { name: 'SECRET, BOB' }, beforeBytes: null, afterBytes: null }], laterJobs: 0, endsAt: LATER } as never;
+  const preview: UndoPreview = { previewId: '5fa9664a-42b8-4e89-b572-0000000000aa', targetJobId: ID, expectedHead: 8, gone: [{ file: 'CVBCLIEN.DBF', rowNumber: 23, key: '901', before: { name: 'SECRET, BOB' }, after: null, beforeBytes: null, afterBytes: null }], laterJobs: 0, endsAt: LATER } as never;
   all.others.preview_undo = async () => preview;
   const page = await proven(all);
   await page.tap('Undo');
@@ -237,7 +237,7 @@ it('9. a receipt that lost a box does not get it back when a later picture leave
   const page = await proven();
   page.database.read_job = async () => saved();
   await act(async () => void await page.line().read(ID));
-  const less = { ...whole, hidden: true, fields: whole.fields.filter((f) => f.key !== 'cic') };
+  const less = { ...whole, hidden: ['cic'], fields: whole.fields.filter((f) => f.key !== 'cic') };
   await page.hear({ ...table([saved(4, { receipt: less } as never)], 8), eventNo: 9 } as Bare, { ...table([], 8), eventNo: 10 } as Bare);
   expect(JSON.stringify([...page.store.get().page!.jobs.values()])).not.toContain('11122233344000');
 });
@@ -305,7 +305,7 @@ it('14. an undo that worked has one word, on the phone and on the desk', async (
   const undo = '5fa9664a-42b8-4e89-b572-00000000000b';
   page.session.remember(mine({}, { id: undo, kind: 'undo', of: ID, goneRow: whole.changedRowKey, shopId: page.opened[0], tried: true, taken: true }));
   act(() => page.store.set({ mine: page.session.mine() }));
-  const receipt = { jobId: undo, place: 'cloud', kind: 'undo', rev: 9, device: 'phone', file: 'CVBCLIEN.DBF', targetJobId: ID, goneRowKey: whole.changedRowKey, laterJobsSame: true, rowsBefore: 23, rowsAfter: 22, ms: 900, hidden: false, fields: [] };
+  const receipt = { jobId: undo, place: 'cloud', kind: 'undo', rev: 9, device: 'phone', file: 'CVBCLIEN.DBF', targetJobId: ID, goneRowKey: whole.changedRowKey, laterJobsSame: true, rowsBefore: 23, rowsAfter: 22, ms: 900, hidden: [], fields: [] };
   await page.hear({ ...table([undone, { id: undo, kind: 'undo', state: 'saved', stateVersion: 4, receipt } as never], 9) } as Bare);
   const desk = render(<WordsContext value={words}><LineWindow state={{ now: page.store.get(), program: { yearProof: '' } } as unknown as DeskState} /></WordsContext>);
   close.push(desk.unmount);
@@ -317,7 +317,7 @@ it('15. an undo without a receipt that fits is never called done', async () => {
   const undo = '5fa9664a-42b8-4e89-b572-00000000000b';
   page.session.remember(mine({}, { id: undo, kind: 'undo', of: ID, goneRow: whole.changedRowKey, shopId: page.opened[0], tried: true, taken: true }));
   act(() => page.store.set({ mine: page.session.mine() }));
-  const wrong = { jobId: undo, place: 'cloud', kind: 'undo', rev: 9, device: 'phone', file: 'CVBCLIEN.DBF', targetJobId: ID, goneRowKey: '999', laterJobsSame: true, rowsBefore: 23, rowsAfter: 22, ms: 900, hidden: false, fields: [] };
+  const wrong = { jobId: undo, place: 'cloud', kind: 'undo', rev: 9, device: 'phone', file: 'CVBCLIEN.DBF', targetJobId: ID, goneRowKey: '999', laterJobsSame: true, rowsBefore: 23, rowsAfter: 22, ms: 900, hidden: [], fields: [] };
   await page.hear(table([saved(), { id: undo, kind: 'undo', state: 'saved', stateVersion: 4, receipt: wrong } as never], 9) as Bare);
   const desk = render(<WordsContext value={words}><LineWindow state={{ now: page.store.get(), program: { yearProof: '' } } as unknown as DeskState} /></WordsContext>);
   close.push(desk.unmount);

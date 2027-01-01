@@ -117,7 +117,7 @@ export class World {
   }
 
   /** Every job that the shop gives back names its shop. */
-  private answer = (job: JobInSnapshot): JobAnswer => ({ shopId: this.shopId, ...job });
+  private answer = (job: JobInSnapshot): JobAnswer => ({ shopId: this.shopId, rightsVersion: 1, ...job });
 
   private add(body: CloudJob): JobAnswer {
     const old = this.jobs.get(body.id);
@@ -151,8 +151,9 @@ export class World {
     const { receipt } = job;
     const previewId = randomUUID();
     this.previews.set(previewId, { target, head: expectedHead });
-    const after = Object.fromEntries((receipt?.fields ?? []).map((f) => [f.key, f.found ?? '']));
-    return { previewId, targetJobId: target, expectedHead, gone: [{ file: 'CVBCLIEN.DBF', rowNumber: this.rows, key: receipt?.changedRowKey ?? '', before: null, after, beforeBytes: null, afterBytes: null }], laterJobs: this.head - (receipt?.rev ?? this.head), endsAt: this.endsAt };
+    // The record that goes out again: it is there before the undo, and not after it.
+    const before = Object.fromEntries((receipt?.fields ?? []).map((f) => [f.key, f.found ?? '']));
+    return { previewId, targetJobId: target, expectedHead, gone: [{ file: 'CVBCLIEN.DBF', rowNumber: this.rows, key: receipt?.changedRowKey ?? '', before, after: null, beforeBytes: null, afterBytes: null }], laterJobs: this.head - (receipt?.rev ?? this.head), endsAt: this.endsAt };
   }
 
   // ---------- the gate ----------
@@ -222,7 +223,7 @@ export class World {
   private full = (): Body => ({ t: 'screen', full: true, frame: this.frame, rows: 25, cols: 80, cells: b64(this.picture.cells), colours: b64(this.picture.colours), cursor: this.picture.cursor, table: TABLE });
 
   private snapshot(page: Page) {
-    this.to(page, { t: 'snapshot', headRev: this.head, eventNo: 1, power: this.power, paused: this.paused, jobs: [...this.jobs.values()] });
+    this.to(page, { t: 'snapshot', headRev: this.head, eventNo: 1, rightsVersion: 1, power: this.power, paused: this.paused, jobs: [...this.jobs.values()] });
     this.to(page, this.full());
     this.to(page, this.holder());
   }
@@ -328,7 +329,7 @@ export class World {
     const shown = fields.filter((f) => f.key in values || (add && f.fixed !== undefined));
     const word = (f: (typeof fields)[number]) => values[f.key] ?? f.fixed!;
     const receipt: ReceiptView = {
-      jobId: id, place: 'cloud', kind: body.kind, rev: this.rev, device: 'Phone', file: 'CVBCLIEN.DBF', changedRowKey: key, rowsBefore: before, rowsAfter: this.rows, ms: 4100, hidden: false,
+      jobId: id, place: 'cloud', kind: body.kind, rev: this.rev, device: 'Phone', file: 'CVBCLIEN.DBF', changedRowKey: key, rowsBefore: before, rowsAfter: this.rows, ms: 4100, hidden: [],
       // The program picked the number of a new customer, and nobody asked for it.
       fields: [...(add ? [{ key: customer.rowKey.box!, shown: key, found: key }] : []), ...shown.map((f) => ({ key: f.key, asked: word(f), shown: inBox(f, word(f)), found: word(f) }))],
     };
@@ -348,7 +349,7 @@ export class World {
     } else this.restoreTo(Number(target));
     this.head = ++this.rev;
     this.keepBook();
-    this.move(job.id, 'saved', { receipt: { jobId: job.id, place: 'cloud', kind: job.kind, rev: this.rev, device: 'Phone', file: 'CVBCLIEN.DBF', rowsBefore: before, rowsAfter: this.rows, ...gone, ms: 900, hidden: false, fields: [] } });
+    this.move(job.id, 'saved', { receipt: { jobId: job.id, place: 'cloud', kind: job.kind, rev: this.rev, device: 'Phone', file: 'CVBCLIEN.DBF', rowsBefore: before, rowsAfter: this.rows, ...gone, ms: 900, hidden: [], fields: [] } });
   }
   private restoreTo(rev: number) {
     const last = [...this.books.keys()].filter((at) => at <= rev).at(-1);
@@ -369,7 +370,7 @@ export class World {
     this.move(jobId, 'checking');
     this.tell(this.holder());
     this.head = ++this.rev;
-    this.move(jobId, 'saved', { receipt: { jobId, place: 'cloud', kind: 'desk', rev: this.rev, device: 'Phone', ms: 900, hidden: false, fields: [] } });
+    this.move(jobId, 'saved', { receipt: { jobId, place: 'cloud', kind: 'desk', rev: this.rev, device: 'Phone', ms: 900, hidden: [], fields: [] } });
     void this.work();
   }
   private press(key: Key) {
@@ -395,7 +396,7 @@ export class World {
     const id = randomUUID();
     const rev = this.head = ++this.rev;
     this.records = this.records.map((r) => (r.key === key ? { ...r, rev, rowVersion: r.rowVersion + 1, hash: hashOf({ ...r.values, address }), values: { ...r.values, address } } : r));
-    const receipt: ReceiptView = { jobId: id, place: 'cloud', kind: 'edit', rev, device: 'Phone', file: 'CVBCLIEN.DBF', rowsBefore: this.rows, rowsAfter: this.rows, ms: 4100, hidden: false, fields: [{ key: 'address', asked: address, shown: address, found: address }] };
+    const receipt: ReceiptView = { jobId: id, place: 'cloud', kind: 'edit', rev, device: 'Phone', file: 'CVBCLIEN.DBF', rowsBefore: this.rows, rowsAfter: this.rows, ms: 4100, hidden: [], fields: [{ key: 'address', asked: address, shown: address, found: address }] };
     this.jobs.set(id, { id, kind: 'edit', state: 'saved', stateVersion: 4, receipt });
     this.keepBook();
   }

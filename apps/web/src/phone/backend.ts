@@ -1,7 +1,7 @@
 import { createClient } from '@aws-amplifygen3/backend-client-js';
 import {
   CloudJob, CONTRACT_VERSION, CutAnswer, CutRequest, CutStatus, DoorAnswer, DoorRequest,
-  GuestShop, RecordRow, UndoPreview, WakeAnswer, WakeRequest, type JobKind,
+  GuestShop, PreviewAnswer, RecordRow, WakeAnswer, WakeRequest, type JobKind,
 } from '@1994/contract';
 import { cloudAnswer, draftOf, UnclearAnswer } from './answer';
 import { limited } from './limit';
@@ -16,6 +16,8 @@ type Config = {
   onWakeError?: (error: unknown) => void;
 } & ({ url: string; publishableKey: string; rpc?: never } | { rpc: Rpc });
 
+/** The shop never cuts a list. With more than these it asks for a longer word. */
+const MOST_ROWS = 50;
 const DOOR_STATUS = { aws: 200, old_pc: 200, starting: 202, wait: 202, old_app: 426, practice: 503 };
 
 function database(config: Config): Rpc {
@@ -114,7 +116,7 @@ export function backend(config: Config) {
     const answer = cloudAnswer(await call(name, args), { id, kind, shopId, draftId });
     // A failed wake must not put an accepted job back on the phone. A job whose first answer
     // was lost is only seen here by reading it back, and it needs the machine just as much.
-    if (generation === wakeGeneration && answer.state === 'waiting') void sendWake(id).catch(() => undefined);
+    if (generation === wakeGeneration && answer.state === 'waiting') void sendWake(answer.id).catch(() => undefined);
     return answer;
   }
 
@@ -147,7 +149,7 @@ export function backend(config: Config) {
       return job('read_job', { shop_id: shopId, job_id: id }, id);
     },
     async findRecords(formId: string, query: string) {
-      const rows = RecordRow.array().parse(await call('find_records', { form_id: formId, query }));
+      const rows = RecordRow.array().max(MOST_ROWS).parse(await call('find_records', { form_id: formId, query }));
       if (rows.some(row => row.formId !== formId)) throw Error('Wrong form');
       return rows;
     },
@@ -178,8 +180,9 @@ export function backend(config: Config) {
     },
     /** One question. Null: a machine has to make the preview first. */
     async previewUndo(target: string, head: number) {
-      const answer = UndoPreview.nullable().parse(await call('preview_undo', { shop_id: current().shopId, target_job_id: target, expected_head: head }));
-      if (answer && (answer.expectedHead !== head || answer.targetJobId !== target)) throw Error('Wrong preview');
+      const answer = PreviewAnswer.parse(await call('preview_undo', { shop_id: current().shopId, target_job_id: target, expected_head: head }));
+      if (!answer || 'state' in answer) return null;
+      if (answer.expectedHead !== head || answer.targetJobId !== target) throw Error('Wrong preview');
       return answer;
     },
     restoreCopy(id: string, rev: number, head: number) {

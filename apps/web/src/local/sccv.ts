@@ -76,14 +76,14 @@ export const map: FormMap = {
   handFixes: 0,
 };
 
-/** The copy takes less than the program in a shop: some boxes have a fixed list here. A list of one is no question, so nobody is asked. */
+/** The copy takes less than the program in a shop: some boxes have a shorter list here. */
 export const forPractice = (form: Form): Form => ({
   ...form,
   text: { ...form.text, provenLetters: [...form.text.provenLetters].filter((c) => map.text.provenLetters.includes(c)).join('') },
   fields: form.fields.map((field) => {
     const { choices } = BOXES.find((b) => b.key === field.key) ?? {};
     if (!choices) return field;
-    return { ...field, kind: 'choice', box: { ...field.box, choices }, hiddenFor: choices.length > 1 ? field.hiddenFor : ['owner', 'staff', 'guest'] };
+    return { ...field, kind: 'choice', box: { ...field.box, choices } };
   }),
 });
 export const tables: BookTable[] = [{ file: FILE, reader: 'dbf', keyColumn: 'CODCLI' }];

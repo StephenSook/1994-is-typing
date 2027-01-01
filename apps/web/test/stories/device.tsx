@@ -25,7 +25,7 @@ function answerOf({ answer, code, status, job }: Hears, shopId: unknown): Answer
     case 'unclear': return { data: {}, error: null };
     case 'refused': return { data: null, error: { code }, status };
     case 'null': return { data: null, error: null };
-    case 'job': return { data: { shopId, ...job }, error: null };
+    case 'job': return { data: { shopId, rightsVersion: 1, ...job }, error: null };
     default: throw Error(`An answer that this runner does not know: ${answer}`);
   }
 }

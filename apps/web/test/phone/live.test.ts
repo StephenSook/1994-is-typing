@@ -307,7 +307,7 @@ it.each([[1, 0], [19, 0], [30, 0], [44, 0], [1, 3600000]])('a machine that says 
   while (sockets.length === 1 && at < 200000 && !socket.close.mock.calls.length) {
     for (const t of timers) if (!known.has(t)) known.set(t, at + t.ms);
     const [next, due] = [...known].filter(([t]) => !(t as { cancel: { mock: { calls: unknown[] } } }).cancel.mock.calls.length).sort((a, b) => a[1] - b[1])[0]!;
-    if (!spoke && due > last * 1000) { at = last * 1000; to(at); spoke = true; socket.message({ ...snapshot, t: 'here', seq: 2, headRev: undefined, eventNo: undefined, power: undefined, paused: undefined, jobs: undefined }); continue; }
+    if (!spoke && due > last * 1000) { at = last * 1000; to(at); spoke = true; socket.message({ ...snapshot, t: 'here', seq: 2, rightsVersion: undefined, headRev: undefined, eventNo: undefined, power: undefined, paused: undefined, jobs: undefined }); continue; }
     at = due;
     to(at);
     known.set(next, Infinity);

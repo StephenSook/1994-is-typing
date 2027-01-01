@@ -1,6 +1,7 @@
 // The real line of the page, with a stand-in for the database, the door and the socket.
-import type { JobInSnapshot, JobKind, LiveEvent } from '@1994/contract';
+import type { JobInSnapshot, JobKind, LiveEvent, ReceiptView } from '@1994/contract';
 import { expect, vi } from 'vitest';
+import { receiptFor } from '../../src/draft-assets/recorded';
 import { openLine } from '../../src/app/line';
 import { atRest, openNow } from '../../src/app/now';
 import { customer } from '../../src/app/programs/sccv';
@@ -40,9 +41,9 @@ export function phone({ computer = false, clock }: { computer?: boolean; clock?:
     calls.push([name, args]);
     try {
       const data = name === 'add_job' ? await database.add_job(args.job as Job) : name === 'read_job' ? await database.read_job(args.job_id as string) : others[name] ? await others[name]!(args) : [];
-      // Every job that the shop gives back names its shop.
+      // Every job that the shop gives back names its shop, and the rights of the person who asks.
       const isJob = !!data && typeof data === 'object' && 'stateVersion' in data;
-      return { data: isJob ? { shopId: args.shop_id, ...data } : data, error: null };
+      return { data: isJob ? { shopId: args.shop_id, rightsVersion: 1, ...data } : data, error: null };
     } catch (error) { return failure(error); }
   };
   /** Every ring at the gate, with the job that it was for. */
@@ -121,7 +122,15 @@ export function timers() {
 }
 type Timers = ReturnType<typeof timers>;
 
-export const table = (jobs: JobInSnapshot[], headRev: number, eventNo = headRev): Bare => ({ t: 'snapshot', headRev, eventNo, power: 'on', paused: false, jobs });
+/** The number that the recorded screen gives to a new record. */
+export const KEY = '901';
+/** The entry of a new record, saved, with its receipt. */
+export const savedJob = (entry: Pick<Mine, 'id' | 'send'>, rev = 8): JobInSnapshot => ({ id: entry.id, kind: 'add', state: 'saved', stateVersion: 4, receipt: { ...receiptFor(entry.id, entry.send), rev } });
+/** The receipt of a change tells only of the boxes that somebody asked for, and of the record. */
+export const ofChange = (whole: ReceiptView, send: object): ReceiptView => ({ ...whole, kind: 'edit', rowsBefore: undefined, rowsAfter: undefined, fields: whole.fields.filter((f) => f.key in send || f.key === 'code') });
+/** The record that an undo of that entry takes out. */
+export const goneRow = { file: 'CVBCLIEN.DBF', rowNumber: 23, key: KEY, before: {}, after: null, beforeBytes: null, afterBytes: null };
+export const table = (jobs: JobInSnapshot[], headRev: number, eventNo = headRev): Bare => ({ t: 'snapshot', headRev, eventNo, rightsVersion: 1, power: 'on', paused: false, jobs });
 
 /** All rows of the line to a shop, as this browser keeps them. */
 export const rows = (shopId: string) => new Promise<string>((done) => {

@@ -60,9 +60,10 @@ it('SCCV shows the generated key and accounts for every submitted value', () => 
   const stored = { ...job.values, group: 'N' };
   expect(full.asked).toEqual(stored);
   expect([full.changedRowKey, full.fileRowKey, full.screenRowKey]).toEqual(['23', '23', '23']);
-  expect(saved.receipt.fields).toHaveLength(Object.keys(stored).length + 1);
-  expect(saved.receipt.fields.filter(f => f.key === 'code')).toEqual([{ key: 'code', shown: '23', found: '23' }]);
+  const view = saved.receipt!;
+  expect(view.fields).toHaveLength(Object.keys(stored).length + 1);
+  expect(view.fields.filter(f => f.key === 'code')).toEqual([{ key: 'code', shown: '23', found: '23' }]);
   for (const [key, value] of Object.entries(stored)) {
-    expect(saved.receipt.fields.find(f => f.key === key)).toMatchObject({ asked: value, found: value });
+    expect(view.fields.find(f => f.key === key)).toMatchObject({ asked: value, found: value });
   }
 });

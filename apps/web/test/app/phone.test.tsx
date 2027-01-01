@@ -167,7 +167,7 @@ it('Saved shows one new row, and the checks of its receipt behind one tap', asyn
   expect(shown()).toRead("SavedFound in the shop's file. 1 new row. 22 old rows the same.");
   expect(answer().getByText('Row count matches').closest('[hidden]')).not.toBeNull();
   await user.click(page.getByRole('button', { name: 'Receipt' }));
-  for (const line of ['Screen matches (9/9)', 'File matches (9/9)', 'Row count matches']) expect(answer().getByText(line)).toBeSeen();
+  for (const line of ['Screen matches (11/11)', 'File matches (11/11)', 'Row count matches']) expect(answer().getByText(line)).toBeSeen();
   // The receipt says nothing about a second opening, so the page does not either.
   expect(answer().queryByText('Still there after reopening')).toBeNull();
 });
@@ -180,10 +180,10 @@ it('the checks come from the receipt, so a lost letter or a lost row shows', asy
   expect(fourChecks(lost, t).map((c) => c.ok)).toEqual([false, false, false]);
   // What the receipt does not carry gets no line, good or bad.
   expect(fourChecks({ ...whole, rowsAfter: undefined }, t).map((c) => c.key)).toEqual(['screen', 'file']);
-  expect(fourChecks({ ...whole, hidden: true, fields: whole.fields.map(({ key }) => ({ key })) }, t).map((c) => c.key)).toEqual(['rows']);
+  expect(fourChecks({ ...whole, hidden: whole.fields.map(({ key }) => key), fields: [] }, t).map((c) => c.key)).toEqual(['rows']);
   expect(fourChecks({ ...whole, kind: 'undo', rowsBefore: 23, rowsAfter: 22, fields: [] }, t)).toEqual([]);
   const hides = { ...whole, fields: whole.fields.map(({ shown, ...f }) => (f.key === 'name' ? { ...f, notSeenOnScreen: true } : { ...f, shown })) };
-  expect(fourChecks(hides, t)[0]).toMatchObject({ ok: true, words: expect.stringContaining('8/8') as string });
+  expect(fourChecks(hides, t)[0]).toMatchObject({ ok: true, words: expect.stringContaining('10/10') as string });
 });
 
 it('old_refusal_stays_in_its_language', async () => {

@@ -1,10 +1,10 @@
 // Is this the receipt of this entry? Letters and signs count. Only what the form declares for a box may differ, and the same rules stand in
 // docs/plan/CONTRACT.md, under "The key of a record in a receipt" and "One rule for the fill and one for the pattern".
-import type { ReceiptView } from '@1994/contract';
+import type { ReceiptView, Role } from '@1994/contract';
 import { customer } from '../app/programs/sccv';
 import { judge, newRows, type Sent, type Told } from './proof';
 
-export { newRows, proofOf, type Behind, type Reading, type Sent, type Told } from './proof';
+export { newRows, proofOf, type Reading, type Sent, type Told } from './proof';
 
 type Box = ReceiptView['fields'][number];
 
@@ -47,8 +47,8 @@ export const shownRight = (f: Box, form: Told = customer) => {
   return word !== undefined && f.shown !== undefined && (isPicked(f.key, form) ? f.shown === word : bare(f.key, f.shown, form) === bare(f.key, word, form));
 };
 export const foundRight = (f: Box, form: Told = customer) => f.found !== undefined && f.found === wanted(f, form);
-/** The whole evidence for one box: the file, and the screen where the program shows it. */
-const proves = (f: Box, form: Told) => foundRight(f, form) && (f.notSeenOnScreen || shownRight(f, form));
+/** The whole evidence for one box: the file, and the screen where the program shows it. What the screen shows has to be right, whatever else is said about it. */
+const proves = (f: Box, form: Told) => foundRight(f, form) && (f.shown === undefined ? !!f.notSeenOnScreen : shownRight(f, form));
 
 /** The box with the key names the record that changed, in the file and on the screen. Nothing may be hidden here. */
 function namesItsRecord(f: Box, { kind, changedRowKey }: ReceiptView, form: Told): boolean {
@@ -57,46 +57,54 @@ function namesItsRecord(f: Box, { kind, changedRowKey }: ReceiptView, form: Told
   return f.shown === f.found && (f.asked === undefined ? isNumberOf(f.found, f.key, form) : kind === 'edit' && f.asked === f.found);
 }
 
-/** Does the receipt agree with itself: the same words in the file and on the screen, each box once, one record, and no row too many or too few? */
-export function agrees(receipt: ReceiptView, form: Told = customer): boolean {
-  const { kind, fields, hidden } = receipt;
-  if (kind !== 'add' && kind !== 'edit') return true;
-  const key = form.rowKey.box;
-  const right = (f: Box) => {
-    if (f.key === key) return namesItsRecord(f, receipt, form);
-    // What a role may not see is left out, and says nothing against it. What stands there still has to agree.
-    const asked = f.asked ?? (hidden ? f.found ?? f.shown : undefined);
-    const told = { asked, found: f.found ?? (hidden ? asked : undefined), shown: f.shown ?? (hidden ? asked : undefined) };
-    return (hidden && asked === undefined) || proves({ ...f, ...told }, form);
-  };
-  const rows = newRows(receipt);
-  return new Set(fields.map((f) => f.key)).size === fields.length && (rows === undefined || rows === (kind === 'add' ? 1 : 0))
-    && (kind !== 'add' || !form.rowKey.picked || !key || fields.some((f) => f.key === key)) && (hidden || fields.length > 0) && fields.every(right);
-}
+/** Nobody signs in on this page yet: everybody has the credential of a guest. Whoever brings a sign-in brings the role with the form. */
+const ROLE: Role = 'guest';
+/** A box may be kept from this person only when the form keeps this very role from it, and then it has to be. The one that names the record never is. */
+const kept = (key: string, { fields, rowKey }: Told) => key !== rowKey.box && !!fields.find((f) => f.key === key)?.hiddenFor.includes(ROLE);
 
-/** Is this the receipt of this entry? The number alone does not say so. What this phone sent needs its whole evidence, also when something is hidden. */
-export function isFor(receipt: ReceiptView, sent: Sent, form: Told = customer): boolean {
-  const { kind, place, fields, hidden, file, changedRowKey } = receipt;
-  if (kind !== sent.kind) return false;
+/** Does the receipt agree with itself and with the form, whoever sent the entry: its file, one record, each box once and with its evidence? */
+export function agrees(receipt: ReceiptView, form: Told = customer): boolean {
+  const { kind, fields, hidden, file, restricted } = receipt;
   if (kind !== 'add' && kind !== 'edit' && kind !== 'undo') return true;
   if (file !== form.file) return false;
-  if (kind === 'undo') return receipt.targetJobId === sent.of && receipt.goneRowKey === sent.goneRow && newRows(receipt) === -1;
-  const own = Object.entries(sent.send);
-  const { box, picked } = form.rowKey;
-  // In a new record the database fills the boxes with a fixed value, and the program can pick the key.
-  const fixed = kind === 'add' ? form.fields.flatMap((f) => (f.fixed === undefined ? [] : [[f.key, f.fixed] as const])) : [];
-  const record = kind === 'edit' ? sent.row?.key : picked || !box ? changedRowKey : own.find(([key]) => key === box)?.[1];
-  if (!own.length || record === undefined || changedRowKey !== record) return false;
-  const same = (key: string, value: string) => {
-    const [said, twice] = fields.filter((f) => f.key === key);
-    // The practice copy writes the marks of a pattern into the request. The cloud keeps it letter by letter.
-    return said?.asked !== undefined && !twice && (said.asked === value || (place === 'practice' && bare(key, said.asked, form) === bare(key, value, form))) && proves(said, form);
+  const rows = newRows(receipt);
+  // It tells of no box. So nothing that stands there can be right.
+  if (kind === 'undo') return rows === -1 && !fields.length && !hidden.length;
+  const right = (f: Box) => {
+    const box = form.fields.find((b) => b.key === f.key);
+    if (!box || kept(f.key, form)) return false;
+    if (f.key === form.rowKey.box) return namesItsRecord(f, receipt, form);
+    return proves(f, form) && (kind === 'edit' || box.fixed === undefined || (f.asked === box.fixed && f.shown !== undefined));
   };
-  const isHidden = (key: string) => hidden && fields.every((f) => f.key !== key || (f.asked ?? f.shown ?? f.found) === undefined);
-  // Any other box of a new record was filled by nobody that we know of.
-  const known = new Set([...own, ...fixed].map(([key]) => key));
-  return own.every(([key, value]) => same(key, value)) && fixed.every(([key, value]) => same(key, value) || isHidden(key))
-    && (kind === 'edit' || fields.every((f) => known.has(f.key) || isPicked(f.key, form) || isHidden(f.key)));
+  const there = new Set([...fields.map((f) => f.key), ...hidden]);
+  // A new record tells of every box. A change tells of one at least, or says that it is about a part that this person cannot see. It says so too when it names a hidden box.
+  const whole = kind === 'add' ? form.fields.every((f) => there.has(f.key)) : restricted || (!hidden.length && fields.some((f) => f.key !== form.rowKey.box));
+  return whole === true && there.size === fields.length + hidden.length && (rows === undefined || rows === (kind === 'add' ? 1 : 0))
+    && fields.every(right) && hidden.every((key) => kept(key, form));
+}
+
+/** Is this the receipt of this entry? The number alone does not say so. What this phone sent needs its whole evidence, unless the box is hidden from this person now. */
+export function isFor(receipt: ReceiptView, sent: Sent, form: Told = customer): boolean {
+  const { kind, place, fields, hidden, restricted, changedRowKey } = receipt;
+  if (kind !== sent.kind) return false;
+  if (kind === 'undo') return receipt.targetJobId === sent.of && receipt.goneRowKey === sent.goneRow;
+  if (kind === 'restore') return String(receipt.sameAsRev) === sent.of;
+  if (kind !== 'add' && kind !== 'edit') return true;
+  const own = Object.entries(sent.send);
+  if (!own.length || (kind === 'edit' && changedRowKey !== sent.row?.key)) return false;
+  const same = ([key, value]: [string, string]) => {
+    // `agrees` has looked if this box may be hidden. A box that left the form is a part that this person cannot see either. A change of such a box is told.
+    if (hidden.includes(key) || !form.fields.some((f) => f.key === key)) return kind === 'add' || restricted === true;
+    const said = fields.find((f) => f.key === key);
+    // The practice copy writes the marks of a pattern into the request. The cloud keeps it letter by letter.
+    return said?.asked !== undefined && (said.asked === value || (place === 'practice' && bare(key, said.asked, form) === bare(key, value, form)));
+  };
+  // Any box of a new record that nobody sent was filled by the program, with the key, or by the database: with a fixed value, or with
+  // an empty text, because the box was hidden from this person when the entry was taken. What the form hides today says nothing about that time.
+  // Nobody typed there, so the screen has to show it.
+  // A change touches nothing that nobody asked for.
+  const known = ({ key, asked, shown }: Box) => Object.hasOwn(sent.send, key) || (kind === 'edit' ? key === form.rowKey.box : isPicked(key, form) || (asked === '' && shown !== undefined) || form.fields.some((f) => f.key === key && f.fixed !== undefined));
+  return own.every(same) && fields.every(known);
 }
 
 judge.fits = (receipt, sent, form) => agrees(receipt, form) && (!sent || isFor(receipt, sent, form));

@@ -22,7 +22,7 @@ const WRONG = [
   ['no new row', { ...right, rowsAfter: right.rowsBefore }],
   ['the same letters without a sign', receiptFor(ID, { ...mine().send, name: 'SAMPLE MARIA' })],
   ['a box that was sent and is not there', { ...right, fields: right.fields.filter((f) => f.key !== 'name') }],
-  ['a box that was sent and is hidden', { ...right, hidden: true, fields: right.fields.filter((f) => f.key !== 'name') }],
+  ['a box that was sent and is hidden', { ...right, hidden: ['name'] as string[], fields: right.fields.filter((f) => f.key !== 'name') }],
   ['no number of the new record', { ...right, fields: right.fields.filter((f) => f.key !== 'code') }],
   ['another file', { ...right, file: 'CVBOTHER.DBF' }],
   ['the words of another entry', receiptFor(ID, { ...mine().send, name: 'SOMEBODY ELSE' })],

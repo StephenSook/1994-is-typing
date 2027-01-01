@@ -7,8 +7,8 @@ import type { Said } from '../words/use';
 import { nameOf } from '../words';
 import { readBy, withOrders } from './dates';
 import { checkAll, EMPTY, isEmpty, onlyOwn, ready, type Draft } from './entry';
-import type { NoPreview } from './preview';
-import { boxNow, inEpoch, jobOf, LetGo, phasesOf, practising, savedBy, settled, told, type Line, type Now, type NowStore } from './now';
+import type { Refused } from './preview';
+import { boxNow, elsewhere, inEpoch, jobOf, LetGo, phasesOf, practising, savedBy, settled, told, type Line, type Now, type NowStore } from './now';
 import type { ProgramNamed } from './programs';
 import { fieldsFor, readerFor } from './reader';
 import { parts } from './parts';
@@ -40,7 +40,10 @@ export function usePhone({ store, now, session, line, practise, form, program, w
   const inPlace = (was: Draft): Draft => readBy(practising(store.get()) ? { ...asNew(was), shopId: undefined } : was, form, fields, reader);
   // The page let go of what it was told, so the form does too. What the person wrote stays.
   const [epoch, setEpoch] = useState(now.epoch);
-  const own = epoch === now.epoch ? kept : onlyOwn(kept, fields, reader);
+  // A record that has grown too large to be told is not what stands here any more. The same holds for it.
+  const grown = !!kept.row && kept.shopId === now.shopId && !!now.page?.large.has(kept.row.key);
+  const [large, setLarge] = useState(false);
+  const own = epoch === now.epoch && !grown ? kept : onlyOwn(kept, fields, reader);
   if (epoch !== now.epoch) { setEpoch(now.epoch); setDraft(own); }
   const draft = inPlace(own);
   // The practice book is open, so the change of the real record is over. From here on the words belong to practice, also after it.
@@ -50,7 +53,8 @@ export function usePhone({ store, now, session, line, practise, form, program, w
   const [shown, setShown] = useState<string>();
   /** The box that needs the person, after a tap on Save. `n` changes with each tap, so the keyboard goes there again. */
   const [ask, setAsk] = useState<{ key?: string; same?: boolean; n: number }>({ n: 0 });
-  const [trouble, setTrouble] = useState<'phoneFull' | 'practiceClosed' | 'didNotWork' | NoPreview['says'] | undefined>(() => (session.full ? 'phoneFull' : session.lasting ? undefined : 'practiceClosed'));
+  const [trouble, setTrouble] = useState<'phoneFull' | 'practiceClosed' | 'didNotWork' | Refused['says'] | undefined>(() => (session.full ? 'phoneFull' : session.lasting ? undefined : 'practiceClosed'));
+  if (grown !== large) { setLarge(grown); if (grown) { setDraft(own); setTrouble('findLarge'); } }
   /** The shop was asked about this entry just now and still cannot tell. Only then may the same words go in under a new number, after a question. */
   const [twice, setTwice] = useState<string>();
   /** The words of an old entry are in the form, and they may be in the book already. The person is asked before they go again. */
@@ -109,7 +113,7 @@ export function usePhone({ store, now, session, line, practise, form, program, w
       if (error instanceof LetGo) return undefined;
       console.error(error);
       // Some errors bring their own words.
-      setTrouble((error as Partial<NoPreview>).says ?? (error instanceof Error && error.name === 'QuotaExceededError' ? 'phoneFull' : 'didNotWork'));
+      setTrouble((error as Partial<Refused>).says ?? (error instanceof Error && error.name === 'QuotaExceededError' ? 'phoneFull' : 'didNotWork'));
       return undefined;
     }
   }, [line, store]);
@@ -123,7 +127,7 @@ export function usePhone({ store, now, session, line, practise, form, program, w
     if (rev === undefined || rev === at) return;
     let left = false;
     void Promise.all([laterParts(), line().then((l) => l.find(form.id, key!))])
-      .then(([{ reread }, rows]) => { if (!left) setDraft((was) => reread(was, rows.find((r) => r.key === key), rev, how)); }).catch(console.warn);
+      .then(([{ reread }, rows]) => { if (!left) setDraft((was) => reread(was, rows.find((r) => r.key === key), rev, how)); }).catch((error: unknown) => { console.warn(error); const { says } = error as Partial<Refused>; if (says && !left) setTrouble(says); });
     return () => { left = true; };
   }, [rev, at, key, epoch, line, form, how]);
 
@@ -288,7 +292,7 @@ export function statusOf(now: Now, id: string, words: Said, program: ProgramName
   const went = !!(entry?.tried || entry?.taken);
   // Only an entry that never left this phone waits on it.
   const waiting = entry && !went ? Math.max(1, now.waiting) : 0;
-  const from = status(now.page ?? initial(''), id, { ...told(now), waiting }, program);
+  const from = status(now.page && !elsewhere(now, entry) ? now.page : initial(''), id, { ...told(now), waiting }, program);
   // Who may not see the old screen cannot look there.
   const unsureHint = now.sees ? t('unsureHint') : t('unsureElse');
   const said = { ...from, ...(from.key === 'unsure' && { more: unsureHint }), ...(OVER.has(from.key) && !practising(now) && { link: now.phone.offline ? t('offline') : now.link === 'lost' ? t('lostLine') : undefined }) };

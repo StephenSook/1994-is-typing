@@ -1,7 +1,7 @@
 // The database can know more than the live line does. Then every part of the page says the newer thing, and while the page
 // waits for a new picture of the shop no part of it says Saved.
 import { act, fireEvent, screen, within } from '@testing-library/react';
-import type { JobInSnapshot } from '@1994/contract';
+import type { JobAnswer, JobInSnapshot } from '@1994/contract';
 import { beforeEach, expect, it } from 'vitest';
 import { atRest, openNow, phasesOf, savedBy, type Now } from '../../src/app/now';
 import { sccv } from '../../src/app/programs/sccv';
@@ -17,8 +17,8 @@ import { ID, mine, openPage } from '../app/open-page';
 
 const words = await loadWords('en');
 const receipt = receiptFor(ID, mine().send);
-const answer = (state: 'undone' | 'saved' | 'typing', more: Partial<JobInSnapshot> = {}) => ({ id: ID, kind: 'add', state, stateVersion: 9000, ...more }) as JobInSnapshot;
-const answered = (store: ReturnType<typeof openNow>, one: JobInSnapshot) => store.set({ page: said(store.get().page!, one) });
+const answer = (state: 'undone' | 'saved' | 'typing', more: Partial<JobInSnapshot> = {}) => ({ id: ID, kind: 'add', state, stateVersion: 9000, ...more, shopId: '', rightsVersion: 1 }) as JobAnswer;
+const answered = (store: ReturnType<typeof openNow>, one: JobAnswer) => store.set({ page: said(store.get().page!, { ...one, shopId: store.get().page!.shopId }) });
 const ring = (before: Now, after: Now) => {
   const played: string[] = [];
   hear(before, after, { play: (name) => { played.push(name); }, typed: () => undefined, machine: () => undefined });
@@ -78,7 +78,7 @@ it('the desk and the phone say the same word in the same moment', async () => {
   expect(both()).toEqual(['saved', 'saved']);
   await act(async () => store.set({ page: { ...store.get().page!, needSnapshot: true } }));
   expect(both()).toEqual(['refreshing', 'refreshing']);
-  await act(async () => store.set({ page: said({ ...store.get().page!, needSnapshot: false }, answer('undone')) }));
+  await act(async () => store.set({ page: said({ ...store.get().page!, needSnapshot: false }, { ...answer('undone'), shopId: store.get().page!.shopId }) }));
   expect(both()).toEqual(['undone', 'undone']);
   expect(within(line).queryByText(/^Saved/)).toBeNull();
 });
