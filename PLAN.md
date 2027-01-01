@@ -126,8 +126,8 @@ flowchart TD
 | # | Task | File(s) | Owner | Status | Deps | Accept | Notes |
 |---|---|---|---|---|---|---|---|
 | 0.1 | Repo, this plan, both task files, the detail docs | `PLAN.md`, `*_TASKS.md`, `docs/plan/` | Claude, **Stephen** checks | ✅ | n/a | Public, with a clean secret scan. Each task file matches this table row for row | Done Wed Dec 30, 11:08 PM EST: public, 81 commits scanned, no secret found. |
-| 0.2 | Your laptop works: clone, Node 24, pnpm 10, Rust stable with `wasm32-unknown-unknown`, Docker | n/a | everyone | ⬜ | H1 | `make check` passes, and you wrote your name in Notes | Windows: use WSL |
-| 0.3 | Read the contract and the database doc. Say what you'd change before code depends on them | `packages/contract/`, `docs/plan/DATABASE.md` | **Deem**, **Stephen** | ⬜ | 1 | "read, OK" or a question under Open Questions, from each of you | After that it's version 1 |
+| 0.2 | Your laptop works: clone, Node 24, pnpm 10, Rust stable with `wasm32-unknown-unknown`, Docker | n/a | everyone | 🟡 | H1 | `make check` passes, and you wrote your name in Notes | Windows: use WSL. Started Thu Dec 31, 5:39 PM EST. |
+| 0.3 | Read the contract and the database doc. Say what you'd change before code depends on them | `packages/contract/`, `docs/plan/DATABASE.md` | **Deem**, **Stephen** | 🟡 | 1 | "read, OK" or a question under Open Questions, from each of you | After that it's version 1. → Stephen: Deem has read it, five points under Q1, Thu Dec 31, 5:39 PM EST. |
 | 1 | Contract in TypeScript and Rust with recorded events, CI with guards, preview deploys, rollback steps | `packages/contract/`, `.github/`, `Makefile`, `docs/rollback.md` | Claude, **Stephen** checks | 🟡 | n/a | CI is green. Each guard was seen to fail once. Preview A, preview B, back to A, then B again | The Amplify skill was installed before the first commit: `docs/proof/` |
 
 ### Phase 1: the short tests (Thu Dec 31 to Sat Jan 2)
@@ -151,11 +151,11 @@ Each one answers a question we'd otherwise guess. Results go in `docs/spikes/<id
 |---|---|---|---|---|---|---|---|
 | 3 | Screen reader and file reader | `crates/text/`, `crates/screen/`, `crates/book/`, `crates/dbf/`, `crates/fixed/` | Claude | ✅ | 1 | One row added and the old rows are the same, on real files | The runner, the browser and the checker use this same code. Done Wed Dec 30, 11:08 PM EST: 40 of 42 real files read, 9,833 random edits all reported. |
 | 4 | The old programs: rights, clean sample books, maps | `programs/` | Claude, **Stephen** checks the rights | 🟡 | 3 for the maps | No original person's name is left in any byte. Each program has its licence and source | Started Wed Dec 30, 11:08 PM EST. |
-| 5 | **Tables, access rules, the line, the save rules** | `migrations/`, `tests/sql/`, `docs/design/` | **Deem** | ⬜ | 2e, 2f to finish | Every test named in Task 5 passes | Start on day one with the six small tables in `docs/design/` |
-| 6 | **The driver** | `crates/driver/` | **Deem** | ⬜ | 1 to start, 3 and 4 to finish | Wrong box stops before typing. A mismatch never saves | Starts on recorded screens |
+| 5 | **Tables, access rules, the line, the save rules** | `migrations/`, `tests/sql/`, `docs/design/` | **Deem** | 🟡 | 2e, 2f to finish | Every test named in Task 5 passes | Start on day one with the six small tables in `docs/design/`. Started Thu Dec 31, 5:39 PM EST. |
+| 6 | **The driver** | `crates/driver/` | **Deem** | 🟡 | 1 to start, 3 and 4 to finish | Wrong box stops before typing. A mismatch never saves | Starts on recorded screens. Started Thu Dec 31, 5:39 PM EST. |
 | 7a | **The machine: start, load, save, recover** | `crates/runner/`, `machine/` | **Deem** | ⬜ | 2a, 2b, 5, 6 | One customer goes in live. A second process downloads the file and finds the row | Passes together with 8a |
 | 7b | **The machine: keyboard restart and the 7 hour change-over** | `crates/runner/` | **Deem** | ⬜ | 11a | A swap at the age limit loses nothing |  |
-| 8a | **Checker, Gatekeeper, wake, cut, hourly sweep** | `functions/` | **Deem** | ⬜ | 1, 2b | A stored book with the wrong customer is refused. Two callers get one machine | Starts from two saved files |
+| 8a | **Checker, Gatekeeper, wake, cut, hourly sweep** | `functions/` | **Deem** | 🟡 | 1, 2b | A stored book with the wrong customer is refused. Two callers get one machine | Starts from two saved files. Started Thu Dec 31, 6:14 PM EST. |
 | 8b | **Limits, cleaning, full house** | `functions/gatekeeper/`, `functions/cleaner/` | **Deem** | ⬜ | 7a, 8a | Ten visitors on one network. Guest data is gone within 24 hours |  |
 | 9 | The phone form, every state | `apps/web/src/phone/` | **Stephen** | 🟡 | 1 | Every state from recorded events. Saved is in view at 390 x 844 without scrolling | Started Wed Dec 30, 11:08 PM EST. |
 | 10 | The desk page, flat and finished | `apps/web/src/desk/` | **Stephen** | ✅ | 1 | Six widths with no sideways scroll. Works with scripts off for the first line | Started Wed Dec 30, 11:08 PM EST. Done Thu Dec 31, 5:15 AM EST: layout.spec.ts: no sideways scroll at 6 widths. access.spec.ts: one line without scripts. |
@@ -185,7 +185,7 @@ Each one answers a question we'd otherwise guess. Results go in `docs/spikes/<id
 | W4 | Right to left | `crates/text/src/order.rs`, phone layout | **Stephen**, Claude the Rust half | 🟡 | W1, W3 | The phone turns around. The old screen never does | Started Wed Dec 30, 11:19 PM EST. |
 | W5 | Real old programs from other countries | `programs/` | Claude | 🟡 | W1, 6 | 5 of 5 records per language: typed, seen, stored, reopened | Thu Dec 31, 4:27 AM EST: Portuguese, German and Dutch 5 of 5 each, also by the real checker. Persian not run, licence not clear. Kiosk and Marjan are not in the repo: docs/spikes/w5.md |
 | W6 | **Machines near the shop** | `functions/template.yaml`, `docs/regions.md` | **Deem** | ⬜ | 8b | One real checked save in each region we name |  |
-| W7 | Japanese, one test | `docs/spikes/cjk.md` | Claude | ⬜ | Gate B | One line read, one word typed. If not, the page says so |  |
+| W7 | Japanese, one test | `docs/spikes/cjk.md` | Claude | ✅ | Gate B | One line read, one word typed. If not, the page says so | Started Thu Dec 31, 5:37 PM EST. Done Thu Dec 31, 5:37 PM EST: One line read and one word typed in a Japanese text editor of 1993, 4 of 4 starts, docs/spikes/cjk.md. No shop program tried, not supported in the product. |
 
 ### Phase 5: the look (Thu Dec 31 to Sun Jan 10)
 
@@ -304,9 +304,37 @@ None yet.
 
 ## Open Questions
 
-- [ ] **Q1:** Deem, what would you change in `packages/contract/` or `docs/plan/DATABASE.md`? Needs **Deem**, before he writes the first migration
-- [ ] **Q2:** Which hours can each of you not work before Jan 13? Needs both of you
-- [ ] **Q3:** Whose phone rings for the second alarm (row 26)? We wrote Deem. Needs **Deem**
+- [x] **Q1:** Deem, what would you change in `packages/contract/` or `docs/plan/DATABASE.md`? Needs **Deem**, before he writes the first migration
+  - **Deem, Dec 31:** read, OK, with these points. All five are answered below each one:
+  - **Q1a, blocks the first save (7a):** the phone sends no customer number (`code`), as settled in point 44. `crates/check/src/typed.rs` refuses an add when a box of the map is missing, and `programs/sccv/map.json` has `code` as a box. Can the checker let the box of the key column be missing, and take the number from the new row?
+    - **Stephen, Dec 31: yes.** Only the box of the key column may be missing, and only on an add. Every other missing box is refused as today. In work on our side, in `crates/check`. You can build on it.
+  - **Q1b, CONTRACT:** `RecordRow.rev` is 1 or more, but the 22 starting records belong to revision 0. Can it be 0 or more?
+    - **Stephen, Dec 31: yes.** 0 or more. `rowVersion` stays 1 or more. In work on our side, in both languages.
+  - **Q1c:** point 51 says the runner has no way out to the internet, but it has to call the Data API. Proposal: only the runner's own user may go out. The emulator runs as another user with no network. The test `emulator_cannot_reach_internet_or_secret` stays.
+    - **Stephen, Dec 31: yes.** Only the runner's own user, and only to the addresses it needs. Point 51 gets the new words.
+  - **Q1d:** `take_keyboard`, `restore_copy`, `preview_undo`, `pause_line` and `resume_line` do not say which shop. They get an optional `shop_id`, so today's calls keep working. A person in two shops has to send it.
+    - **Stephen, Dec 31: yes.** Optional `shop_id` in all five.
+  - **Q1e, for row 17:** `crates/check` answers "unsupported job" to an undo. It needs the undo check by Thu Jan 7.
+    - **Stephen, Dec 31: yes.** We build the undo check by Thu Jan 7.
+- [x] **Q4, for the first save (8a):** answered below, Dec 31
+  - **Deem, Dec 31:** `check` answers `rowChanges` by the columns of the file, in raw form. The database keeps records by the fields of the form, as a person reads them (`seen_hash` is made from those). The rule for that is `check::display`, in your crate, and I do not want a second one in TypeScript. Can `Answer` also carry `records: {added, changed, deleted}`, each entry `{formId, key, values, other}`? `values` has every box of the form by its key, through `display`. `other` names the changed columns that no box stands for, and on an add the ones that are not empty. A row of a table without a form has `file` and no `formId`
+  - The same for a whole book, for revision 0: `records(meta, bytes)` in `crates/web` gives `[{formId, key, values}]`. `private.put_program` takes that list for the 22 starting records
+  - **Stephen, Dec 31: yes to both.** In work on our side, in `crates/check` and `crates/web`. The aim is to have it on main by Sat Jan 2. It is only added, `rowChanges` stays as it is. The shape you can build on:
+    - `records: {added, changed, deleted}` in every accepted answer. Each entry is `{formId, key, values, other}` as you wrote it, and `{file, key, values, other}` for a table without a form, where `values` is empty and `other` names the columns. `key` is the same text as in `rowChanges`. `values` is the record after the change, and for `deleted` the record as it was
+    - One addition: a value that the rule of its box cannot show, like a birthday in another century, is never guessed. Its key is left out of `values` and stands in `unread: [key]`. The list is only there when it is not empty. An add or an edit from the phone never has it, because the check refuses those
+    - Hidden fields are in `values` too, because only the server gets this answer. Take them out before the `hash` and put them in `record_private` (point 4)
+    - `records(meta, bytes)` in `crates/web`: `meta` is as for `read_book`, plus `map`. It gives `[{formId, key, values}]` for every live record of the form's file, in the order of the file, with `unread` as above
+- [x] **Q5, for row 17:** the first `preview_undo` answers `null`, because a machine has to make the preview first. Answered below, Dec 31
+  - **Deem, Dec 31:** the web, the iPhone and the Android app read a `null` there as an error (`apps/web/src/phone/backend.ts`, `previewUndo`). Can all three ring `/wake` without a job number after a `null`, and ask again every 2 seconds until the preview is there? The bell counts an asked preview as work, so it starts a machine that is asleep. A preview that cannot be made answers 409 `cannot_rebuild`
+  - **Stephen, Dec 31: yes, all three.** In work on our side: the web, the iPhone and the Android app. Nothing changes for you, it follows what `lane/checker` does now. The rule is in `docs/plan/CONTRACT.md`, under the table of who may do what
+    - After a `null` the phone rings `/wake` without a job number, asks again every 2 seconds, and rings again every 10 seconds, in case the bell was not heard or the machine stopped
+    - While it waits, the person reads "This takes a moment." and can say no. After 2 minutes it stops and says that nothing was changed. A new tap goes on with the same preview, because yours counts for 10 minutes
+    - We read the word in `details` of the 409, so please keep those words. `book_moved` is asked again with the new head, `cannot_rebuild` and `changed_later` say that this entry cannot be undone
+    - Found on the way: our three pages also offered Undo on an edit, which `why_no_undo` rightly refuses. We take that button away
+- [x] **Q2:** Which hours can each of you not work before Jan 13? Both answered, Dec 31
+  - **Deem:** off the evening of Dec 31 and on Jan 1, busy on weekdays in the day, free otherwise
+  - **Stephen:** no hours blocked. Works on it every day, also after our side is done, so ask any time
+- [x] **Q3:** Whose phone rings for the second alarm (row 26)? **Deem's.** Yes from Deem, Dec 31
 
 ---
 

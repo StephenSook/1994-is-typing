@@ -8,11 +8,11 @@
     </plurals>
     <string name="back">Terug</string>
     <string name="battery">Batterij %1$s%%.</string>
-    <string name="boxesMatch">%1$s van %2$s vakken kloppen</string>
+    <string name="boxesMatch">Overeenkomende velden: %1$s van %2$s</string>
     <string name="buttonAnother">Nog een</string>
     <string name="buttonChange">Wijzigen</string>
     <string name="buttonDelete">Verwijderen</string>
-    <string name="buttonFill">Vakken vullen</string>
+    <string name="buttonFill">Velden invullen</string>
     <string name="buttonJoin">Aansluiten</string>
     <string name="buttonKeep">Houden</string>
     <string name="buttonMine">Mijn versie</string>
@@ -30,13 +30,13 @@
     <string name="buttonUndo">Ongedaan maken</string>
     <string name="buttonUse">Gebruik %1$s</string>
     <string name="cameraOff">Deze app mag de camera niet gebruiken.</string>
-    <string name="capitals">%1$s kent alleen hoofdletters.</string>
+    <string name="capitals">%1$s zet letters zonder accent om in hoofdletters.</string>
     <string name="century">Controleer het hele jaartal.</string>
     <string name="checkFile">Klopt in het bestand (%1$s/%2$s)</string>
     <string name="checkRows">Aantal rijen klopt</string>
     <string name="checkScreen">Klopt op het scherm (%1$s/%2$s)</string>
     <string name="checking">Bestand controleren</string>
-    <string name="checkingEntry">Je invoer wordt gecontroleerd.</string>
+    <string name="checkingEntry">Je invoerregel wordt gecontroleerd.</string>
     <string name="choice">Kies uit de lijst.</string>
     <string name="code">Code</string>
     <string name="conflict">Iemand heeft dit gewijzigd</string>
@@ -46,12 +46,12 @@
     <string name="deleteAll">Mijn account verwijderen</string>
     <string name="deleteAsk">Alles verwijderen?</string>
     <string name="deleteHint">De winkel van deze telefoon en alles wat erin staat is dan voorgoed weg.</string>
-    <string name="desk">Wijzigingen op het bureau vastgelegd.</string>
+    <string name="desk">Wijzigingen via het toetsenbord vastgelegd.</string>
     <string name="didNotWork">Dat lukte niet. Probeer het opnieuw.</string>
     <string name="draft">Voorlopige vertaling</string>
     <string name="dropped">Niet ingetypt</string>
     <string name="droppedHint">Deze kopie van de winkel is afgelopen.</string>
-    <string name="edit">Invoer bijgewerkt.</string>
+    <string name="edit">Record bijgewerkt.</string>
     <string name="editing">Record wijzigen</string>
     <string name="empty">Leeg</string>
     <string name="failed">Klopt niet</string>
@@ -78,7 +78,7 @@
     <string name="goesUnknown">Verzonden, maar geen antwoord: %1$s. Deze telefoon vergeet ze.</string>
     <string name="hidden">Verborgen op het scherm (%1$s)</string>
     <string name="idle">Klaar</string>
-    <string name="ifLost">Raakt de telefoon kwijt, dan dit ook.</string>
+    <string name="ifLost">Als je de telefoon kwijtraakt, ben je dit ook kwijt.</string>
     <string name="join">Naar een andere winkel</string>
     <string name="joinAsk">Bij deze winkel aansluiten?</string>
     <string name="joinFailed">Deze code werkt niet meer. Vraag een nieuwe.</string>
@@ -91,7 +91,7 @@
     <string name="keyboardNo">Deze telefoon kan geen toetsenbord zijn.</string>
     <string name="keyboard_taken">Toetsenbord bezet</string>
     <string name="language">Taal</string>
-    <string name="lastJobs">Mijn laatste invoer</string>
+    <string name="lastJobs">Mijn laatste invoerregels</string>
     <string name="leaveUnsent">Nog niet verstuurd: %1$s. Ze worden verwijderd.</string>
     <string name="length">%1$s te lang. %2$s heeft plaats voor %3$s.</string>
     <string name="letter">%1$s heeft geen letter %2$s</string>
@@ -103,7 +103,7 @@
     <string name="mask">Volg het patroon: %1$s</string>
     <string name="minus">Laat het minteken weg.</string>
     <string name="moment">Dit duurt even.</string>
-    <string name="next">U bent de volgende.</string>
+    <string name="next">Je bent de volgende.</string>
     <string name="no">Nee</string>
     <string name="noChange">Nog niets gewijzigd.</string>
     <string name="notConnected">De oude computer is nog niet verbonden.</string>
@@ -112,7 +112,7 @@
     <string name="number">Vul een getal in.</string>
     <string name="off">Dienst uitgeschakeld.</string>
     <string name="offline">Telefoon offline</string>
-    <string name="offlineHint">U kunt het formulier nog invullen.</string>
+    <string name="offlineHint">Je kunt het formulier nog invullen.</string>
     <string name="old_app">Deze pagina is verouderd</string>
     <string name="pasteLabel">Een bericht met de gegevens</string>
     <string name="phoneFull">Op deze telefoon is geen ruimte meer.</string>
@@ -122,8 +122,8 @@
     <string name="preview">%1$s schrijft</string>
     <string name="putDown">Je kunt de telefoon wegleggen.</string>
     <plurals name="queue" tools:ignore="ImpliedQuantity,MissingQuantity">
-        <item quantity="one">%1$s invoer voor u</item>
-        <item quantity="other">%1$s invoeren voor u</item>
+        <item quantity="one">%1$s invoerregel vóór je</item>
+        <item quantity="other">%1$s invoerregels vóór je</item>
     </plurals>
     <string name="read_back">Teruggelezen op het scherm</string>
     <string name="receipt">Bon</string>
@@ -132,7 +132,7 @@
     <string name="required">Vul %1$s in.</string>
     <string name="restore">Kopie hersteld.</string>
     <string name="reviewPaste">Controleer elk veld.</string>
-    <string name="safe">Je invoer is veilig.</string>
+    <string name="safe">Je invoerregel is veilig.</string>
     <string name="saved">Opgeslagen (⁨Saved⁩)</string>
     <string name="scan">Code scannen</string>
     <string name="scanInvitation">Dit is een uitnodiging, geen waarde voor dit vak.</string>
@@ -143,7 +143,7 @@
     <string name="sendLater">Verzending zodra er weer verbinding is.</string>
     <string name="sent">Telefoon stuurde</string>
     <string name="sentNoAnswer">Verstuurd, nog geen antwoord</string>
-    <string name="setAsideHint">We zijn gestopt. De volgende invoer gaat door.</string>
+    <string name="setAsideHint">We zijn gestopt. De volgende invoerregel gaat door.</string>
     <string name="set_aside">Apart gezet</string>
     <string name="settings">Instellingen</string>
     <string name="shown">Scherm toont</string>
@@ -157,20 +157,20 @@
         <item quantity="one">%1$s oude rij gelijk.</item>
         <item quantity="other">%1$s oude rijen gelijk.</item>
     </plurals>
-    <string name="undo">Invoer ongedaan gemaakt.</string>
-    <string name="undoAsk">Deze invoer ongedaan maken?</string>
+    <string name="undo">Invoerregel ongedaan gemaakt.</string>
+    <string name="undoAsk">Deze invoerregel ongedaan maken?</string>
     <plurals name="undoLater" tools:ignore="ImpliedQuantity,MissingQuantity">
-        <item quantity="one">%1$s nieuwere invoer wordt opnieuw getypt.</item>
-        <item quantity="other">%1$s keer nieuwere invoer wordt opnieuw getypt.</item>
+        <item quantity="one">%1$s nieuwere invoerregel wordt opnieuw getypt.</item>
+        <item quantity="other">%1$s nieuwere invoerregels worden opnieuw getypt.</item>
     </plurals>
-    <string name="undone">Invoer ongedaan gemaakt</string>
-    <string name="unsupported">Onbekende indeling.</string>
+    <string name="undone">Invoerregel ongedaan gemaakt</string>
+    <string name="unsupported">Deze indeling wordt niet ondersteund.</string>
     <string name="unsure">Niet te bevestigen (⁨Could not tell⁩)</string>
     <string name="unsureHint">Kijk op het scherm. Staat het er?</string>
     <string name="unused">Ongebruikte tekst</string>
     <string name="waiting">Wachten</string>
-    <string name="waiting_on_phone">Wacht op deze telefoon (%1$s)</string>
-    <string name="waits">Je invoer wacht.</string>
+    <string name="waiting_on_phone">In afwachting op deze telefoon (%1$s)</string>
+    <string name="waits">Je invoerregel wacht.</string>
     <string name="windowProgram">Oud programma</string>
     <string name="wordsElsewhere">Deze woorden waren niet voor deze winkel.</string>
     <string name="writeNow">Je kunt al schrijven.</string>

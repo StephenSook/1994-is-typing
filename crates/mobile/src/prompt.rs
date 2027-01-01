@@ -30,11 +30,13 @@ impl Prompt {
             return None;
         }
         let columns = expected.col..expected.col.checked_add(expected.width)?;
+        // A dialog can cover a whole row of changing stock. Read the dialog in full.
+        let covered = columns.clone().all(|col| plan.is_masked(row, col));
         let body: String = (0u8..)
             .zip(line.chars())
             .skip(usize::from(expected.col))
             .take(columns.len())
-            .map(|(col, c)| if plan.is_masked(row, col) { ' ' } else { c })
+            .map(|(col, c)| if !covered && plan.is_masked(row, col) { ' ' } else { c })
             .collect();
         // Gaps between words can vary. The first letter must stay in its own column.
         if body.starts_with(' ') || !words(&body).eq(words(&expected.text)) {

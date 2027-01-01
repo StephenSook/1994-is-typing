@@ -53,6 +53,7 @@ export class Emulator {
   private video = 0;
   private own = '';
   private sleepers = new Set<{ until: number; wake: () => void }>();
+  private runs = false;
   private pausedAt = 0;
   private lost = 0;
 
@@ -102,6 +103,8 @@ ${lines.join('\n')}
     M.FS.mkdirTree(BOOK);
     for (const [name, bytes] of files) M.FS.writeFile(`${BOOK}/${name}`, bytes);
     this.tell('wc-run');
+    this.runs = true;
+    if (this.pausedAt) this.tell('wc-pause');
   }
 
   /** Switched off: it gets no answer any more. Its memory goes when the worker goes. */
@@ -111,8 +114,9 @@ ${lines.join('\n')}
 
   /** A clock that stands still while the computer rests, so no wait runs out behind a hidden page. */
   now() { return (this.pausedAt || performance.now()) - this.lost; }
-  pause() { if (!this.pausedAt) { this.pausedAt = performance.now(); this.tell('wc-pause'); } }
-  resume() { if (this.pausedAt) { this.lost += performance.now() - this.pausedAt; this.pausedAt = 0; this.tell('wc-resume'); this.tick(); } }
+  /** A pause can come while js-dos still loads. Then nobody is there to hear it, and `start` says it as soon as the old computer runs. */
+  pause() { if (!this.pausedAt) { this.pausedAt = performance.now(); if (this.runs) this.tell('wc-pause'); } }
+  resume() { if (this.pausedAt) { this.lost += performance.now() - this.pausedAt; this.pausedAt = 0; if (this.runs) this.tell('wc-resume'); this.tick(); } }
 
   /** Safari lets no timer run while js-dos sends itself messages. So each of those messages also looks who has slept enough. */
   private tick = () => {

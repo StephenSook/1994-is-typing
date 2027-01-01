@@ -32,7 +32,7 @@ test('axe finds nothing there, and it fits on a small phone with large letters',
   await page.goto('/nothing-here');
   await expect(heading(page)).toBeVisible();
   expect((await new AxeBuilder({ page }).analyze()).violations.map((v) => v.id)).toEqual([]);
-  await page.addStyleTag({ content: 'html { font-size: 200% }' });
+  await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   for (const box of await page.locator('a, button').all()) expect((await box.boundingBox())!.height).toBeGreaterThanOrEqual(48);
 });

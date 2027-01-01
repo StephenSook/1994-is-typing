@@ -31,7 +31,7 @@
     "el": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Βρέθηκε στο αρχείο του καταστήματος."
+      "value": "Βρέθηκε στο αρχείο του μαγαζιού."
      }
     },
     "en": {
@@ -49,7 +49,7 @@
     "fa": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "در پرونده فروشگاه پیدا شد."
+      "value": "در فایل مغازه پیدا شد."
      }
     },
     "fr": {
@@ -115,13 +115,13 @@
     "tr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Mağazanın dosyasında bulundu."
+      "value": "Dükkânın dosyasında bulundu."
      }
     },
     "uk": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Знайдено у файлі магазину."
+      "value": "Знайдено у файлі крамниці."
      }
     }
    }
@@ -279,7 +279,7 @@
        "many": {
         "stringUnit": {
          "state": "needs_review",
-         "value": "%1$lld de filas nuevas."
+         "value": "%1$lld filas nuevas."
         }
        },
        "one": {
@@ -321,7 +321,7 @@
        "many": {
         "stringUnit": {
          "state": "needs_review",
-         "value": "%1$lld de nouvelles lignes."
+         "value": "%1$lld nouvelles lignes."
         }
        },
        "one": {
@@ -405,7 +405,7 @@
        "many": {
         "stringUnit": {
          "state": "needs_review",
-         "value": "%1$lld di righe nuove."
+         "value": "%1$lld righe nuove."
         }
        },
        "one": {
@@ -477,7 +477,7 @@
        "many": {
         "stringUnit": {
          "state": "needs_review",
-         "value": "%1$lld de linhas novas."
+         "value": "%1$lld linhas novas."
         }
        },
        "one": {
@@ -730,31 +730,31 @@
     "ar": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "اكتب الأسماء كما تكتبها في المتجر."
+      "value": "استخدم الحروف التي يستخدمها متجرك لكتابة الأسماء."
      }
     },
     "bg": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Пишете имената както в магазина."
+      "value": "Използвайте същите букви за имената, както във вашия магазин."
      }
     },
     "cs": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Pište jména jako v obchodě."
+      "value": "Pro jména používejte písmena, která používáte v obchodě."
      }
     },
     "de": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Namen wie im Laden schreiben."
+      "value": "Verwenden Sie für Namen die Buchstaben, die Sie im Laden benutzen."
      }
     },
     "el": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Γράψτε τα ονόματα όπως στο κατάστημα."
+      "value": "Χρησιμοποιήστε τα γράμματα που χρησιμοποιείτε στο μαγαζί για τα ονόματα."
      }
     },
     "en": {
@@ -766,85 +766,85 @@
     "es": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Escribe los nombres como en la tienda."
+      "value": "Usa las letras que se usan en la tienda para escribir los nombres."
      }
     },
     "fa": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "نام‌ها را مثل همیشه در فروشگاه بنویسید."
+      "value": "برای نوشتن نام‌ها از همان حروفی استفاده کنید که در مغازه به کار می‌برید."
      }
     },
     "fr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Écrivez les noms comme au magasin."
+      "value": "Utilisez les lettres employées dans votre magasin pour écrire les noms."
      }
     },
     "he": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "נא לכתוב שמות כמקובל בחנות."
+      "value": "נא להשתמש באותיות שבהן כותבים שמות בחנות."
      }
     },
     "hi": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "पुराना प्रोग्राम हिंदी नहीं लिख सकता। नाम वैसे लिखें जैसे दुकान में लिखते हैं।"
+      "value": "नाम लिखने के लिए वही अक्षर इस्तेमाल करें जो आपकी दुकान में इस्तेमाल होते हैं।"
      }
     },
     "hu": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "A neveket a boltban megszokott módon írja."
+      "value": "A nevekhez a boltban használt betűket használja."
      }
     },
     "it": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Scrivi i nomi come in negozio."
+      "value": "Usa le lettere che si usano in negozio per scrivere i nomi."
      }
     },
     "nl": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Schrijf namen zoals in de winkel."
+      "value": "Gebruik de letters die je in de winkel voor namen gebruikt."
      }
     },
     "pl": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Pisz nazwiska tak jak w sklepie."
+      "value": "Używaj tych samych liter co w sklepie przy wpisywaniu imion i nazwisk."
      }
     },
     "pt-BR": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Escreva os nomes como na loja."
+      "value": "Use as letras que a loja usa para escrever os nomes."
      }
     },
     "ru": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Пишите имена как в магазине."
+      "value": "Используйте для имён те же буквы, что и в вашем магазине."
      }
     },
     "sr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Пишите имена као у радњи."
+      "value": "За имена користите иста слова као у вашој радњи."
      }
     },
     "tr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Adları mağazada yazdığınız gibi yazın."
+      "value": "Adlar için dükkânda kullandığınız harfleri kullanın."
      }
     },
     "uk": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Пишіть імена як у магазині."
+      "value": "Використовуйте ті самі літери, що й у вашій крамниці для запису імен."
      }
     }
    }
@@ -915,7 +915,7 @@
     "hi": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "दूसरी प्रविष्टि"
+      "value": "किसी और की एंट्री"
      }
     },
     "hu": {
@@ -933,7 +933,7 @@
     "nl": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Een andere invoer"
+      "value": "Een andere invoerregel"
      }
     },
     "pl": {
@@ -1105,7 +1105,7 @@
     "ar": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "تطابق %1$lld من %2$lld خانات"
+      "value": "الخانات المتطابقة: %1$lld من %2$lld"
      }
     },
     "bg": {
@@ -1117,13 +1117,13 @@
     "cs": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Souhlasí %1$lld z %2$lld polí"
+      "value": "Shodná pole: %1$lld z %2$lld"
      }
     },
     "de": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "%1$lld von %2$lld Feldern stimmen"
+      "value": "Übereinstimmende Felder: %1$lld von %2$lld"
      }
     },
     "el": {
@@ -1141,7 +1141,7 @@
     "es": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Coinciden %1$lld de %2$lld casillas"
+      "value": "Campos que coinciden: %1$lld de %2$lld"
      }
     },
     "fa": {
@@ -1153,19 +1153,19 @@
     "fr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "%1$lld cases sur %2$lld correspondent"
+      "value": "Champs concordants : %1$lld sur %2$lld"
      }
     },
     "he": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "%1$lld מתוך %2$lld שדות תואמים"
+      "value": "מספר השדות התואמים: %1$lld מתוך %2$lld"
      }
     },
     "hi": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "%2$lld में से %1$lld खाने मेल खाते हैं"
+      "value": "मेल खाने वाले खानों की संख्या: %2$lld में से %1$lld"
      }
     },
     "hu": {
@@ -1177,13 +1177,13 @@
     "it": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "%1$lld caselle su %2$lld corrispondono"
+      "value": "Campi corrispondenti: %1$lld su %2$lld"
      }
     },
     "nl": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "%1$lld van %2$lld vakken kloppen"
+      "value": "Overeenkomende velden: %1$lld van %2$lld"
      }
     },
     "pl": {
@@ -1195,7 +1195,7 @@
     "pt-BR": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "%1$lld de %2$lld campos conferem"
+      "value": "Campos que conferem: %1$lld de %2$lld"
      }
     },
     "ru": {
@@ -1207,13 +1207,13 @@
     "sr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Слаже се %1$lld од %2$lld поља"
+      "value": "Поља која се поклапају: %1$lld од %2$lld"
      }
     },
     "tr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "%2$lld kutudan %1$lld tanesi uyuyor"
+      "value": "%2$lld alandan %1$lld tanesi eşleşiyor"
      }
     },
     "uk": {
@@ -1278,7 +1278,7 @@
     "fr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Autre fiche"
+      "value": "Autre saisie"
      }
     },
     "he": {
@@ -1332,7 +1332,7 @@
     "sr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Додај још"
+      "value": "Додајте нови унос"
      }
     },
     "tr": {
@@ -1361,7 +1361,7 @@
     "bg": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Включи камерата"
+      "value": "Включете камерата"
      }
     },
     "cs": {
@@ -1457,7 +1457,7 @@
     "sr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Укључи камеру"
+      "value": "Укључите камеру"
      }
     },
     "tr": {
@@ -1582,7 +1582,7 @@
     "sr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Измени"
+      "value": "Измените"
      }
     },
     "tr": {
@@ -1611,7 +1611,7 @@
     "bg": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Виж 4 проверки"
+      "value": "Вижте 4 проверки"
      }
     },
     "cs": {
@@ -1647,7 +1647,7 @@
     "fa": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "نمایش 4 بررسی"
+      "value": "نمایش ۴ بررسی"
      }
     },
     "fr": {
@@ -1665,7 +1665,7 @@
     "hi": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "4 जाँच देखें"
+      "value": "चारों जाँचें देखें"
      }
     },
     "hu": {
@@ -1707,7 +1707,7 @@
     "sr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Види 4 провере"
+      "value": "Погледајте 4 провере"
      }
     },
     "tr": {
@@ -1832,7 +1832,7 @@
     "sr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Затвори"
+      "value": "Затворите"
      }
     },
     "tr": {
@@ -1855,7 +1855,7 @@
     "ar": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "اقطعها"
+      "value": "اقطع التيار"
      }
     },
     "bg": {
@@ -1897,7 +1897,7 @@
     "fa": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "قطع کن"
+      "value": "قطع برق"
      }
     },
     "fr": {
@@ -1921,7 +1921,7 @@
     "hu": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Kikapcsolom"
+      "value": "Áramtalanítás"
      }
     },
     "it": {
@@ -1957,7 +1957,7 @@
     "sr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Искључи"
+      "value": "Искључите"
      }
     },
     "tr": {
@@ -1986,7 +1986,7 @@
     "bg": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Изтегли копие"
+      "value": "Изтеглете копие"
      }
     },
     "cs": {
@@ -1998,7 +1998,7 @@
     "de": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Kopie laden"
+      "value": "Kopie herunterladen"
      }
     },
     "el": {
@@ -2082,7 +2082,7 @@
     "sr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Преузми копију"
+      "value": "Преузмите копију"
      }
     },
     "tr": {
@@ -2105,13 +2105,13 @@
     "ar": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "إفراغ المهملات"
+      "value": "إفراغ سلة المهملات"
      }
     },
     "bg": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Изпразни"
+      "value": "Изпразнете кошчето"
      }
     },
     "cs": {
@@ -2123,7 +2123,7 @@
     "de": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Leeren"
+      "value": "Papierkorb leeren"
      }
     },
     "el": {
@@ -2201,13 +2201,13 @@
     "ru": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Очистить"
+      "value": "Очистить корзину"
      }
     },
     "sr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Испразни корпу"
+      "value": "Испразните корпу"
      }
     },
     "tr": {
@@ -2236,7 +2236,7 @@
     "bg": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Използвай пример"
+      "value": "Използвайте пример"
      }
     },
     "cs": {
@@ -2254,7 +2254,7 @@
     "el": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Παράδειγμα"
+      "value": "Χρήση παραδείγματος"
      }
     },
     "en": {
@@ -2278,7 +2278,7 @@
     "fr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Voir un exemple"
+      "value": "Utiliser un exemple"
      }
     },
     "he": {
@@ -2332,7 +2332,7 @@
     "sr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Употреби пример"
+      "value": "Употребите пример"
      }
     },
     "tr": {
@@ -2361,7 +2361,7 @@
     "bg": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Попълни полетата"
+      "value": "Попълнете полетата"
      }
     },
     "cs": {
@@ -2391,7 +2391,7 @@
     "es": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Rellenar casillas"
+      "value": "Rellenar los campos"
      }
     },
     "fa": {
@@ -2403,7 +2403,7 @@
     "fr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Remplir les cases"
+      "value": "Remplir les champs"
      }
     },
     "he": {
@@ -2427,13 +2427,13 @@
     "it": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Riempi le caselle"
+      "value": "Compila i campi"
      }
     },
     "nl": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Vakken vullen"
+      "value": "Velden invullen"
      }
     },
     "pl": {
@@ -2457,13 +2457,13 @@
     "sr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Попуни поља"
+      "value": "Попуните поља"
      }
     },
     "tr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Kutuları doldur"
+      "value": "Alanları doldur"
      }
     },
     "uk": {
@@ -2486,7 +2486,7 @@
     "bg": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Забрави всичко"
+      "value": "Забравете всичко"
      }
     },
     "cs": {
@@ -2522,7 +2522,7 @@
     "fa": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "همه را پاک کن"
+      "value": "پاک کردن همه چیز"
      }
     },
     "fr": {
@@ -2582,7 +2582,7 @@
     "sr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Заборави све"
+      "value": "Заборавите све"
      }
     },
     "tr": {
@@ -2611,7 +2611,7 @@
     "bg": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Върни я"
+      "value": "Върнете я"
      }
     },
     "cs": {
@@ -2707,7 +2707,7 @@
     "sr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Врати"
+      "value": "Вратите"
      }
     },
     "tr": {
@@ -2730,31 +2730,31 @@
     "ar": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "إخفاء الفحوص"
+      "value": "إخفاء الفحوص الأربعة"
      }
     },
     "bg": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Скрий проверките"
+      "value": "Скрийте проверките"
      }
     },
     "cs": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Skrýt kontroly"
+      "value": "Skrýt 4 kontroly"
      }
     },
     "de": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Tests ausblenden"
+      "value": "4 Tests ausblenden"
      }
     },
     "el": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Απόκρυψη ελέγχων"
+      "value": "Απόκρυψη των 4 ελέγχων"
      }
     },
     "en": {
@@ -2772,7 +2772,7 @@
     "fa": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "پنهان کردن بررسی‌ها"
+      "value": "پنهان کردن ۴ بررسی"
      }
     },
     "fr": {
@@ -2784,19 +2784,19 @@
     "he": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "הסתרת הבדיקות"
+      "value": "הסתרת 4 הבדיקות"
      }
     },
     "hi": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "जाँच छिपाएँ"
+      "value": "चारों जाँचें छिपाएँ"
      }
     },
     "hu": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Elrejtés"
+      "value": "4 ellenőrzés rejtése"
      }
     },
     "it": {
@@ -2832,13 +2832,13 @@
     "sr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Сакриј провере"
+      "value": "Сакријте провере"
      }
     },
     "tr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Kontrolleri gizle"
+      "value": "4 kontrolü gizle"
      }
     },
     "uk": {
@@ -2915,7 +2915,7 @@
     "hi": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "पहले पन्ने पर जाएँ"
+      "value": "पहले पेज पर जाएँ"
      }
     },
     "hu": {
@@ -2957,7 +2957,7 @@
     "sr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Иди на прву страну"
+      "value": "Идите на прву страницу"
      }
     },
     "tr": {
@@ -2986,7 +2986,7 @@
     "bg": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Остави го"
+      "value": "Оставете без промяна"
      }
     },
     "cs": {
@@ -3016,7 +3016,7 @@
     "es": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Conservarlo"
+      "value": "Dejar como está"
      }
     },
     "fa": {
@@ -3028,7 +3028,7 @@
     "fr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "La garder"
+      "value": "Ne rien changer"
      }
     },
     "he": {
@@ -3052,7 +3052,7 @@
     "it": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Tienila"
+      "value": "Lascia tutto com'è"
      }
     },
     "nl": {
@@ -3082,7 +3082,7 @@
     "sr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Задржи"
+      "value": "Задржите"
      }
     },
     "tr": {
@@ -3111,7 +3111,7 @@
     "bg": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Остави го"
+      "value": "Не спирайте тока"
      }
     },
     "cs": {
@@ -3129,7 +3129,7 @@
     "el": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Αφήστε το"
+      "value": "Αφήστε το ανοιχτό"
      }
     },
     "en": {
@@ -3171,7 +3171,7 @@
     "hu": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Maradjon"
+      "value": "Hagyja bekapcsolva"
      }
     },
     "it": {
@@ -3207,7 +3207,7 @@
     "sr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Не гаси"
+      "value": "Оставите укључено"
      }
     },
     "tr": {
@@ -3242,13 +3242,13 @@
     "cs": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Nechat můj"
+      "value": "Nechat moji verzi"
      }
     },
     "de": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Mein Stand"
+      "value": "Meinen behalten"
      }
     },
     "el": {
@@ -3296,7 +3296,7 @@
     "hu": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Saját marad"
+      "value": "A saját megtartása"
      }
     },
     "it": {
@@ -3314,7 +3314,7 @@
     "pl": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Zostaw mój"
+      "value": "Zachowaj moją wersję"
      }
     },
     "pt-BR": {
@@ -3332,13 +3332,13 @@
     "sr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Задржи мој"
+      "value": "Задржите мој унос"
      }
     },
     "tr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Benimki"
+      "value": "Benimkini koru"
      }
     },
     "uk": {
@@ -3611,7 +3611,7 @@
     "bg": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Започни нова книга"
+      "value": "Започнете нова книга"
      }
     },
     "cs": {
@@ -3707,7 +3707,7 @@
     "sr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Почни нову књигу"
+      "value": "Почните нову књигу"
      }
     },
     "tr": {
@@ -3736,7 +3736,7 @@
     "bg": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Добави в новия магазин"
+      "value": "Добавете в новия магазин"
      }
     },
     "cs": {
@@ -3754,7 +3754,7 @@
     "el": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Βάλ' το στο νέο μαγαζί"
+      "value": "Βάλτε το στο νέο μαγαζί"
      }
     },
     "en": {
@@ -3832,7 +3832,7 @@
     "sr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Стави у нову радњу"
+      "value": "Додајте у нову радњу"
      }
     },
     "tr": {
@@ -3855,13 +3855,13 @@
     "ar": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "الحقل التالي"
+      "value": "الخانة التالية"
      }
     },
     "bg": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Напред"
+      "value": "Следващо поле"
      }
     },
     "cs": {
@@ -3873,13 +3873,13 @@
     "de": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Weiter"
+      "value": "Nächstes Feld"
      }
     },
     "el": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Επόμενο"
+      "value": "Επόμενο πεδίο"
      }
     },
     "en": {
@@ -3897,7 +3897,7 @@
     "fa": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "بخش بعدی"
+      "value": "خانهٔ بعدی"
      }
     },
     "fr": {
@@ -3921,7 +3921,7 @@
     "hu": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Tovább"
+      "value": "Következő mező"
      }
     },
     "it": {
@@ -3939,7 +3939,7 @@
     "pl": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Dalej"
+      "value": "Następne pole"
      }
     },
     "pt-BR": {
@@ -3951,13 +3951,13 @@
     "ru": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Далее"
+      "value": "Следующее поле"
      }
     },
     "sr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Даље"
+      "value": "Следеће поље"
      }
     },
     "tr": {
@@ -3969,7 +3969,7 @@
     "uk": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Далі"
+      "value": "Наступне поле"
      }
     }
    }
@@ -4111,7 +4111,7 @@
     "bg": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Пропусни"
+      "value": "Пропуснете"
      }
     },
     "cs": {
@@ -4147,7 +4147,7 @@
     "fa": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "حذف"
+      "value": "نادیده گرفتن این حرف"
      }
     },
     "fr": {
@@ -4207,7 +4207,7 @@
     "sr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Изостави"
+      "value": "Изоставите"
      }
     },
     "tr": {
@@ -4236,7 +4236,7 @@
     "bg": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Постави текста"
+      "value": "Поставете съобщение"
      }
     },
     "cs": {
@@ -4248,13 +4248,13 @@
     "de": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Text einfügen"
+      "value": "Nachricht einfügen"
      }
     },
     "el": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Επικόλληση"
+      "value": "Επικολλήστε μήνυμα"
      }
     },
     "en": {
@@ -4296,7 +4296,7 @@
     "hu": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Beillesztés"
+      "value": "Üzenet beillesztése"
      }
     },
     "it": {
@@ -4332,7 +4332,7 @@
     "sr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Налепи поруку"
+      "value": "Налепите поруку"
      }
     },
     "tr": {
@@ -4355,7 +4355,7 @@
     "ar": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "مفتاح الكهرباء"
+      "value": "مفتاح التيار"
      }
     },
     "bg": {
@@ -4486,7 +4486,7 @@
     "bg": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Начни упражнение, %1$lld MB"
+      "value": "Започнете упражнение, %1$lld MB"
      }
     },
     "cs": {
@@ -4498,7 +4498,7 @@
     "de": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Üben starten, %1$lld MB"
+      "value": "Übung starten, %1$lld MB"
      }
     },
     "el": {
@@ -4582,7 +4582,7 @@
     "sr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Почни вежбу, %1$lld MB"
+      "value": "Почните вежбу, %1$lld MB"
      }
     },
     "tr": {
@@ -4707,7 +4707,7 @@
     "sr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Учитај поново"
+      "value": "Учитајте поново"
      }
     },
     "tr": {
@@ -4736,7 +4736,7 @@
     "bg": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Възстанови"
+      "value": "Възстановете копие"
      }
     },
     "cs": {
@@ -4748,7 +4748,7 @@
     "de": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Zurückspielen"
+      "value": "Wiederherstellen"
      }
     },
     "el": {
@@ -4832,7 +4832,7 @@
     "sr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Врати копију"
+      "value": "Вратите копију"
      }
     },
     "tr": {
@@ -4861,7 +4861,7 @@
     "bg": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Опитай пак"
+      "value": "Опитайте пак"
      }
     },
     "cs": {
@@ -4957,7 +4957,7 @@
     "sr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Покушај опет"
+      "value": "Покушајте поново"
      }
     },
     "tr": {
@@ -4986,7 +4986,7 @@
     "bg": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Запазване"
+      "value": "Записване"
      }
     },
     "cs": {
@@ -5082,7 +5082,7 @@
     "sr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Сачувај"
+      "value": "Сачувајте"
      }
     },
     "tr": {
@@ -5117,7 +5117,7 @@
     "cs": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Vstoupit"
+      "value": "Přihlásit se"
      }
     },
     "de": {
@@ -5153,7 +5153,7 @@
     "fr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Entrer"
+      "value": "Se connecter"
      }
     },
     "he": {
@@ -5189,7 +5189,7 @@
     "pl": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Zaloguj"
+      "value": "Zaloguj się"
      }
     },
     "pt-BR": {
@@ -5236,7 +5236,7 @@
     "bg": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Седни"
+      "value": "Седнете"
      }
     },
     "cs": {
@@ -5332,7 +5332,7 @@
     "sr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Седи"
+      "value": "Седите"
      }
     },
     "tr": {
@@ -5486,7 +5486,7 @@
     "bg": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Стани"
+      "value": "Станете"
      }
     },
     "cs": {
@@ -5516,7 +5516,7 @@
     "es": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Volver"
+      "value": "Levantarse"
      }
     },
     "fa": {
@@ -5582,7 +5582,7 @@
     "sr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Устани"
+      "value": "Устаните"
      }
     },
     "tr": {
@@ -5611,7 +5611,7 @@
     "bg": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Вземи клавиатурата"
+      "value": "Вземете клавиатурата"
      }
     },
     "cs": {
@@ -5683,7 +5683,7 @@
     "nl": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Toetsenbord nemen"
+      "value": "Toetsenbord overnemen"
      }
     },
     "pl": {
@@ -5707,7 +5707,7 @@
     "sr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Узми тастатуру"
+      "value": "Узмите тастатуру"
      }
     },
     "tr": {
@@ -5742,13 +5742,13 @@
     "cs": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Nechat jejich"
+      "value": "Nechat jejich verzi"
      }
     },
     "de": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Ihr Stand"
+      "value": "Anderen behalten"
      }
     },
     "el": {
@@ -5796,7 +5796,7 @@
     "hu": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Másik marad"
+      "value": "A másik megtartása"
      }
     },
     "it": {
@@ -5814,7 +5814,7 @@
     "pl": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Zostaw ich"
+      "value": "Zachowaj ich wersję"
      }
     },
     "pt-BR": {
@@ -5832,13 +5832,13 @@
     "sr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Задржи њихов"
+      "value": "Задржите њихов унос"
      }
     },
     "tr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Diğeri"
+      "value": "Diğerini koru"
      }
     },
     "uk": {
@@ -6082,7 +6082,7 @@
     "sr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Обриши"
+      "value": "Обришите"
      }
     },
     "tr": {
@@ -6111,7 +6111,7 @@
     "bg": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Подреди прозорците"
+      "value": "Подредете прозорци"
      }
     },
     "cs": {
@@ -6207,7 +6207,7 @@
     "sr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Поређај прозоре"
+      "value": "Поређајте прозоре"
      }
     },
     "tr": {
@@ -6308,7 +6308,7 @@
     "nl": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Uw beurt"
+      "value": "Jouw beurt"
      }
     },
     "pl": {
@@ -6326,7 +6326,7 @@
     "ru": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Ваш ход"
+      "value": "Теперь ваша очередь"
      }
     },
     "sr": {
@@ -6361,7 +6361,7 @@
     "bg": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Запиши пак"
+      "value": "Запишете отново"
      }
     },
     "cs": {
@@ -6397,7 +6397,7 @@
     "fa": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "دوباره ذخیره کن"
+      "value": "ذخیرهٔ دوباره"
      }
     },
     "fr": {
@@ -6457,7 +6457,7 @@
     "sr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Сачувај поново"
+      "value": "Сачувајте поново"
      }
     },
     "tr": {
@@ -6582,7 +6582,7 @@
     "sr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Поништи"
+      "value": "Поништите"
      }
     },
     "tr": {
@@ -6611,7 +6611,7 @@
     "bg": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Използвай %1$@"
+      "value": "Използвайте %1$@"
      }
     },
     "cs": {
@@ -6707,7 +6707,7 @@
     "sr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Употреби %1$@"
+      "value": "Употребите %1$@"
      }
     },
     "tr": {
@@ -6826,7 +6826,7 @@
     "ru": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Изменён %1$@"
+      "value": "Изменения в файле \"%1$@\""
      }
     },
     "sr": {
@@ -6838,13 +6838,13 @@
     "tr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Değişen dosya: %1$@"
+      "value": "%1$@ dosyasındaki değişiklikler"
      }
     },
     "uk": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Змінено %1$@"
+      "value": "Зміни у файлі \"%1$@\""
      }
     }
    }
@@ -7355,121 +7355,121 @@
     "ar": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "لا يعرف %1$@ إلا الأحرف الكبيرة."
+      "value": "يحوّل %1$@ الحروف العادية إلى حروف كبيرة."
      }
     },
     "bg": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "%1$@ има само главни букви."
+      "value": "%1$@ превръща обикновените букви в главни."
      }
     },
     "cs": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "%1$@ má jen velká písmena."
+      "value": "Program %1$@ mění malá písmena bez diakritiky na velká."
      }
     },
     "de": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "%1$@ kennt nur Großbuchstaben."
+      "value": "%1$@ schreibt die Buchstaben a bis z groß."
      }
     },
     "el": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "%1$@ έχει μόνο κεφαλαία."
+      "value": "Το %1$@ μετατρέπει τα γράμματα a-z σε κεφαλαία."
      }
     },
     "en": {
      "stringUnit": {
       "state": "translated",
-      "value": "%1$@ only has capitals."
+      "value": "%1$@ turns plain letters into capitals."
      }
     },
     "es": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "%1$@ solo tiene mayúsculas."
+      "value": "%1$@ convierte las letras sin acento en mayúsculas."
      }
     },
     "fa": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "%1$@ فقط حروف بزرگ دارد."
+      "value": "%1$@ حروف معمولی را به حروف بزرگ تبدیل می‌کند."
      }
     },
     "fr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "%1$@ n'a que des majuscules."
+      "value": "%1$@ met les lettres sans accent en majuscules."
      }
     },
     "he": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "%1$@ מכירה רק אותיות גדולות."
+      "value": "%1$@ הופכת אותיות רגילות לאותיות גדולות."
      }
     },
     "hi": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "%1$@ में केवल बड़े अक्षर हैं।"
+      "value": "%1$@ सामान्य अक्षरों को बड़े अक्षरों में बदल देता है।"
      }
     },
     "hu": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "%1$@ csak nagybetűt ismer."
+      "value": "%1$@ az ékezet nélküli kisbetűket nagybetűvé alakítja."
      }
     },
     "it": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "%1$@ ha solo maiuscole."
+      "value": "%1$@ converte le lettere senza accento in maiuscole."
      }
     },
     "nl": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "%1$@ kent alleen hoofdletters."
+      "value": "%1$@ zet letters zonder accent om in hoofdletters."
      }
     },
     "pl": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "%1$@ ma tylko wielkie litery."
+      "value": "%1$@ zamienia zwykłe litery na wielkie."
      }
     },
     "pt-BR": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "%1$@ só tem maiúsculas."
+      "value": "%1$@ converte as letras sem acento em maiúsculas."
      }
     },
     "ru": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "%1$@ знает только заглавные."
+      "value": "%1$@ превращает обычные буквы в заглавные."
      }
     },
     "sr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "%1$@ има само велика слова."
+      "value": "%1$@ претвара обична слова у велика."
      }
     },
     "tr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "%1$@ yalnızca büyük harf bilir."
+      "value": "%1$@ a-z arasındaki küçük harfleri büyük harfe çevirir."
      }
     },
     "uk": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "%1$@ має лише великі літери."
+      "value": "%1$@ перетворює звичайні літери на великі."
      }
     }
    }
@@ -7504,7 +7504,7 @@
     "el": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Γάτα καταστήματος"
+      "value": "Γάτα του μαγαζιού"
      }
     },
     "en": {
@@ -7522,7 +7522,7 @@
     "fa": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "گربه فروشگاه"
+      "value": "گربهٔ مغازه"
      }
     },
     "fr": {
@@ -7588,13 +7588,13 @@
     "tr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Mağazanın kedisi"
+      "value": "Dükkânın kedisi"
      }
     },
     "uk": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Кіт магазину"
+      "value": "Крамничний кіт"
      }
     }
    }
@@ -7611,7 +7611,7 @@
     "bg": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Проверете цялата година."
+      "value": "Проверете всичките четири цифри на годината."
      }
     },
     "cs": {
@@ -7701,13 +7701,13 @@
     "ru": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Проверьте год целиком."
+      "value": "Проверьте все четыре цифры года."
      }
     },
     "sr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Проверите целу годину."
+      "value": "Проверите све четири цифре године."
      }
     },
     "tr": {
@@ -7719,7 +7719,7 @@
     "uk": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Перевірте рік повністю."
+      "value": "Перевірте всі чотири цифри року."
      }
     }
    }
@@ -7742,7 +7742,7 @@
     "cs": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "%1$@ to změnil na"
+      "value": "Program %1$@ změnil hodnotu na"
      }
     },
     "de": {
@@ -7784,7 +7784,7 @@
     "he": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "%1$@ שינתה את זה ל"
+      "value": "התוכנה %1$@ שינתה את הערך ל:"
      }
     },
     "hi": {
@@ -7814,7 +7814,7 @@
     "pl": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "%1$@ zmienił to na"
+      "value": "Program %1$@ zmienił wartość na"
      }
     },
     "pt-BR": {
@@ -7826,13 +7826,13 @@
     "ru": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "%1$@ меняет на"
+      "value": "Программа %1$@ изменила значение на"
      }
     },
     "sr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "%1$@ је променио у"
+      "value": "Програм %1$@ је променио вредност у"
      }
     },
     "tr": {
@@ -7844,7 +7844,7 @@
     "uk": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "%1$@ змінює на"
+      "value": "Програма %1$@ змінила значення на"
      }
     }
    }
@@ -7867,7 +7867,7 @@
     "cs": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Po otevření je stále na místě"
+      "value": "Je tam i po opětovném otevření"
      }
     },
     "de": {
@@ -7879,7 +7879,7 @@
     "el": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Παραμένει μετά το άνοιγμα"
+      "value": "Παραμένει και μετά το εκ νέου άνοιγμα"
      }
     },
     "en": {
@@ -8147,7 +8147,7 @@
     "fa": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "تطابق در پرونده (%1$lld/%2$lld)"
+      "value": "تطابق در فایل (%1$lld/%2$lld)"
      }
     },
     "fr": {
@@ -8236,7 +8236,7 @@
     "bg": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Броят редове съвпада"
+      "value": "Броят на редовете съвпада"
      }
     },
     "cs": {
@@ -8272,7 +8272,7 @@
     "fa": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "تعداد ردیف‌ها درست است"
+      "value": "تعداد سطرها مطابقت دارد"
      }
     },
     "fr": {
@@ -8522,7 +8522,7 @@
     "fa": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "در حال بررسی پرونده"
+      "value": "در حال بررسی فایل"
      }
     },
     "fr": {
@@ -8665,7 +8665,7 @@
     "hi": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "आपकी प्रविष्टि की जाँच हो रही है।"
+      "value": "आपकी एंट्री की जाँच हो रही है।"
      }
     },
     "hu": {
@@ -8683,7 +8683,7 @@
     "nl": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Je invoer wordt gecontroleerd."
+      "value": "Je invoerregel wordt gecontroleerd."
      }
     },
     "pl": {
@@ -8713,7 +8713,7 @@
     "tr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Kaydınız denetleniyor."
+      "value": "Kaydınız kontrol ediliyor."
      }
     },
     "uk": {
@@ -8986,13 +8986,13 @@
     "bg": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Затвори %1$@"
+      "value": "Затворете прозореца \"%1$@\""
      }
     },
     "cs": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Zavřít %1$@"
+      "value": "Zavřít okno s názvem %1$@"
      }
     },
     "de": {
@@ -9064,7 +9064,7 @@
     "pl": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Zamknij %1$@"
+      "value": "Zamknij okno \"%1$@\""
      }
     },
     "pt-BR": {
@@ -9076,13 +9076,13 @@
     "ru": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Закрыть %1$@"
+      "value": "Закрыть окно \"%1$@\""
      }
     },
     "sr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Затвори %1$@"
+      "value": "Затворите прозор \"%1$@\""
      }
     },
     "tr": {
@@ -9094,7 +9094,7 @@
     "uk": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Закрити %1$@"
+      "value": "Закрити вікно \"%1$@\""
      }
     }
    }
@@ -9391,7 +9391,7 @@
     "es": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Equipo antiguo"
+      "value": "Ordenador antiguo"
      }
     },
     "fa": {
@@ -9546,7 +9546,7 @@
     "hu": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Kikapcsolja az áramot?"
+      "value": "Megszakítja az áramellátást?"
      }
     },
     "it": {
@@ -9605,7 +9605,7 @@
     "ar": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "الورقة تقول لا. سيُفحص إدخالك مجددًا عند عودتها."
+      "value": "تقول الملاحظة ألا تقطع التيار. سيُفحص إدخالك مجددًا عند عودة التيار."
      }
     },
     "bg": {
@@ -9617,7 +9617,7 @@
     "cs": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Na lístku stojí, že ne. Potom se váš záznam znovu zkontroluje."
+      "value": "Na lístku stojí, že se proud nemá vypínat. Po obnovení napájení se váš záznam znovu zkontroluje."
      }
     },
     "de": {
@@ -9647,7 +9647,7 @@
     "fa": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "یادداشت می‌گوید نه. بعد از آن ثبت شما دوباره بررسی می‌شود."
+      "value": "روی یادداشت نوشته شده برق را قطع نکنید. وقتی برق برگردد، ثبت شما دوباره بررسی می‌شود."
      }
     },
     "fr": {
@@ -9665,13 +9665,13 @@
     "hi": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "पर्ची पर मना लिखा है। बिजली लौटने पर आपकी प्रविष्टि फिर जाँची जाएगी।"
+      "value": "पर्ची पर बिजली बंद करने से मना किया गया है। बिजली लौटने पर आपकी एंट्री फिर जाँची जाएगी।"
      }
     },
     "hu": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "A cetli szerint nem szabad. Utána újra ellenőrizzük a bejegyzését."
+      "value": "A cetli szerint nem szabad kikapcsolni. Amikor újra van áram, ismét ellenőrizzük a bejegyzését."
      }
     },
     "it": {
@@ -9683,7 +9683,7 @@
     "nl": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Op het briefje staat van niet. Je invoer wordt daarna opnieuw gecontroleerd."
+      "value": "Op het briefje staat van niet. Je invoerregel wordt daarna opnieuw gecontroleerd."
      }
     },
     "pl": {
@@ -9713,7 +9713,7 @@
     "tr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Notta kapatmayın yazıyor. Sonra kaydınız yeniden denetlenir."
+      "value": "Notta kapatmayın yazıyor. Elektrik geri geldiğinde kaydınız yeniden kontrol edilir."
      }
     },
     "uk": {
@@ -9802,7 +9802,7 @@
     "it": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Qualcuno ha modificato la voce"
+      "value": "Qualcuno ha modificato questa scheda"
      }
     },
     "nl": {
@@ -10230,7 +10230,7 @@
     "ar": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "تعذر قطع الكهرباء."
+      "value": "تعذر قطع التيار."
      }
     },
     "bg": {
@@ -10296,7 +10296,7 @@
     "hu": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Az áramot nem sikerült kikapcsolni."
+      "value": "Nem sikerült megszakítani az áramellátást."
      }
     },
     "it": {
@@ -10367,19 +10367,19 @@
     "cs": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Spouští se databáze"
+      "value": "Probíhá probouzení"
      }
     },
     "de": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Datenbank startet"
+      "value": "Wird aufgeweckt"
      }
     },
     "el": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Εκκίνηση βάσης δεδομένων"
+      "value": "Γίνεται επανενεργοποίηση"
      }
     },
     "en": {
@@ -10463,7 +10463,7 @@
     "tr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Veritabanı açılıyor"
+      "value": "Yeniden etkinleştiriliyor"
      }
     },
     "uk": {
@@ -10986,7 +10986,7 @@
     "bg": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Промените на бюрото са отчетени."
+      "value": "Промените на бюрото са записани."
      }
     },
     "cs": {
@@ -11058,7 +11058,7 @@
     "nl": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Wijzigingen op het bureau vastgelegd."
+      "value": "Wijzigingen via het toetsenbord vastgelegd."
      }
     },
     "pl": {
@@ -11070,19 +11070,19 @@
     "pt-BR": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Alterações da mesa registradas."
+      "value": "Alterações feitas pelo teclado registradas."
      }
     },
     "ru": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Изменения на рабочем столе учтены."
+      "value": "Изменения на рабочем столе зафиксированы."
      }
     },
     "sr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Измене на радној површини су забележене."
+      "value": "Измене на радном столу су забележене."
      }
     },
     "tr": {
@@ -11094,7 +11094,7 @@
     "uk": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Зміни на робочому столі враховано."
+      "value": "Зміни на робочому столі зафіксовано."
      }
     }
    }
@@ -11272,7 +11272,7 @@
     "fa": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "فرستنده"
+      "value": "دستگاه ارسال‌کننده"
      }
     },
     "fr": {
@@ -11284,19 +11284,19 @@
     "he": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "נשלח מ"
+      "value": "מכשיר שולח"
      }
     },
     "hi": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "भेजने वाला"
+      "value": "जिस डिवाइस से भेजा गया"
      }
     },
     "hu": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Küldő"
+      "value": "Küldő eszköz"
      }
     },
     "it": {
@@ -11338,7 +11338,7 @@
     "tr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Gönderen"
+      "value": "Gönderen cihaz"
      }
     },
     "uk": {
@@ -11492,7 +11492,7 @@
     "cs": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Stahování ještě není hotové."
+      "value": "Stahování zatím není k dispozici."
      }
     },
     "de": {
@@ -11522,7 +11522,7 @@
     "fa": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "دانلود هنوز آماده نیست."
+      "value": "دریافت نسخه هنوز آماده نیست."
      }
     },
     "fr": {
@@ -11546,7 +11546,7 @@
     "hu": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "A letöltés még nem működik."
+      "value": "A letöltés még nem áll rendelkezésre."
      }
     },
     "it": {
@@ -11879,7 +11879,7 @@
     "el": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Δεν γράφτηκε"
+      "value": "Δεν πληκτρολογήθηκε"
      }
     },
     "en": {
@@ -12147,7 +12147,7 @@
     "fa": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "اطلاعات به‌روز شد."
+      "value": "رکورد به‌روز شد."
      }
     },
     "fr": {
@@ -12177,13 +12177,13 @@
     "it": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Voce aggiornata."
+      "value": "Scheda aggiornata."
      }
     },
     "nl": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Invoer bijgewerkt."
+      "value": "Record bijgewerkt."
      }
     },
     "pl": {
@@ -12207,7 +12207,7 @@
     "sr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Унос је ажуриран."
+      "value": "Запис је ажуриран."
      }
     },
     "tr": {
@@ -12236,25 +12236,25 @@
     "bg": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Промяна на картон"
+      "value": "Промяна на запис"
      }
     },
     "cs": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Změnit kartu"
+      "value": "Upravit záznam"
      }
     },
     "de": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Datensatz ändern"
+      "value": "Eintrag ändern"
      }
     },
     "el": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Αλλαγή καρτέλας"
+      "value": "Αλλαγή εγγραφής"
      }
     },
     "en": {
@@ -12272,7 +12272,7 @@
     "fa": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "تغییر پرونده"
+      "value": "تغییر رکورد"
      }
     },
     "fr": {
@@ -12284,7 +12284,7 @@
     "he": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "שינוי כרטיס"
+      "value": "שינוי רשומה"
      }
     },
     "hi": {
@@ -12296,7 +12296,7 @@
     "hu": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Adatlap módosítása"
+      "value": "Bejegyzés módosítása"
      }
     },
     "it": {
@@ -12314,37 +12314,37 @@
     "pl": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Zmień rekord"
+      "value": "Zmień wpis"
      }
     },
     "pt-BR": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Mudar um cadastro"
+      "value": "Alterar um registro"
      }
     },
     "ru": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Изменить карточку"
+      "value": "Изменить запись"
      }
     },
     "sr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Измени картон"
+      "value": "Измените запис"
      }
     },
     "tr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Kartı değiştir"
+      "value": "Kaydı değiştir"
      }
     },
     "uk": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Змінити картку"
+      "value": "Змінити запис"
      }
     }
    }
@@ -12629,7 +12629,7 @@
     "el": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Αυτός ο browser έφυγε από εκείνο."
+      "value": "Αυτό το πρόγραμμα περιήγησης αποχώρησε από εκείνο το μαγαζί."
      }
     },
     "en": {
@@ -12933,7 +12933,7 @@
     "nl": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Uw beurt is voorbij."
+      "value": "Je beurt is voorbij."
      }
     },
     "pl": {
@@ -13480,7 +13480,7 @@
     "ar": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "رقم الزبون"
+      "value": "رقم العميل"
      }
     },
     "bg": {
@@ -13766,7 +13766,7 @@
     "es": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Documento"
+      "value": "Documento de identidad"
      }
     },
     "fa": {
@@ -13802,7 +13802,7 @@
     "it": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Documento"
+      "value": "Documento d'identità"
      }
     },
     "nl": {
@@ -13826,7 +13826,7 @@
     "ru": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Удостоверение"
+      "value": "Удостоверение личности"
      }
     },
     "sr": {
@@ -13844,7 +13844,7 @@
     "uk": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Посвідчення"
+      "value": "Посвідчення особи"
      }
     }
    }
@@ -13939,7 +13939,7 @@
     "pl": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Nazwisko"
+      "value": "Imię i nazwisko"
      }
     },
     "pt-BR": {
@@ -14332,7 +14332,7 @@
     "sr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Држава"
+      "value": "Савезна држава"
      }
     },
     "tr": {
@@ -14540,7 +14540,7 @@
     "hi": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "अभी कोई कॉपी नहीं। पहली प्रविष्टि एक बनाएगी।"
+      "value": "अभी कोई कॉपी नहीं है। पहली एंट्री पर एक कॉपी बनेगी।"
      }
     },
     "hu": {
@@ -14558,7 +14558,7 @@
     "nl": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Nog geen kopieën. De eerste invoer maakt er een."
+      "value": "Nog geen kopieën. De eerste invoerregel maakt er een."
      }
     },
     "pl": {
@@ -14611,25 +14611,25 @@
     "bg": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Намиране на картон"
+      "value": "Намиране на запис"
      }
     },
     "cs": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Najít kartu"
+      "value": "Najít záznam"
      }
     },
     "de": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Datensatz suchen"
+      "value": "Eintrag suchen"
      }
     },
     "el": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Εύρεση καρτέλας"
+      "value": "Εύρεση εγγραφής"
      }
     },
     "en": {
@@ -14647,7 +14647,7 @@
     "fa": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "یافتن پرونده"
+      "value": "یافتن رکورد"
      }
     },
     "fr": {
@@ -14659,7 +14659,7 @@
     "he": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "חיפוש כרטיס"
+      "value": "חיפוש רשומה"
      }
     },
     "hi": {
@@ -14671,7 +14671,7 @@
     "hu": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Adatlap keresése"
+      "value": "Bejegyzés keresése"
      }
     },
     "it": {
@@ -14689,37 +14689,37 @@
     "pl": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Znajdź rekord"
+      "value": "Znajdź wpis"
      }
     },
     "pt-BR": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Achar um cadastro"
+      "value": "Buscar um registro"
      }
     },
     "ru": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Найти карточку"
+      "value": "Найти запись"
      }
     },
     "sr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Нађи картон"
+      "value": "Пронађите запис"
      }
     },
     "tr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Kart bul"
+      "value": "Kayıt bul"
      }
     },
     "uk": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Знайти картку"
+      "value": "Знайти запис"
      }
     }
    }
@@ -14814,7 +14814,7 @@
     "pl": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Nazwa lub numer"
+      "value": "Imię i nazwisko lub numer"
      }
     },
     "pt-BR": {
@@ -15236,7 +15236,7 @@
     "bg": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Забрави всичко в този браузър"
+      "value": "Забравете всичко в този браузър"
      }
     },
     "cs": {
@@ -15254,7 +15254,7 @@
     "el": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Διαγραφή όλων από αυτόν τον browser"
+      "value": "Διαγραφή όλων από αυτό το πρόγραμμα περιήγησης"
      }
     },
     "en": {
@@ -15272,7 +15272,7 @@
     "fa": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "همه چیز را از این مرورگر پاک کن"
+      "value": "پاک کردن همه چیز از این مرورگر"
      }
     },
     "fr": {
@@ -15332,7 +15332,7 @@
     "sr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Заборави све у овом прегледачу"
+      "value": "Заборавите све у овом прегледачу"
      }
     },
     "tr": {
@@ -15361,7 +15361,7 @@
     "bg": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Да забрави ли всичко тук?"
+      "value": "Да се забрави ли всичко тук?"
      }
     },
     "cs": {
@@ -15528,7 +15528,7 @@
     "fr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Vos saisies, la copie d'essai et vos réglages partent. Un magasin garde ce qu'il a."
+      "value": "Vos saisies, la copie d'essai et vos réglages seront supprimés de ce navigateur. Le magasin conserve ce qu'il a déjà."
      }
     },
     "he": {
@@ -15540,7 +15540,7 @@
     "hi": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "आपकी प्रविष्टियाँ, अभ्यास की कॉपी और सेटिंग मिट जाएँगी। दुकान के पास जो है, वह रहेगा।"
+      "value": "आपकी एंट्रियाँ, अभ्यास की कॉपी और सेटिंग मिट जाएँगी। दुकान के पास जो है, वह रहेगा।"
      }
     },
     "hu": {
@@ -15552,19 +15552,19 @@
     "it": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Le tue voci, la copia di prova e le impostazioni vanno via. Un negozio tiene ciò che ha."
+      "value": "Le tue voci, la copia di prova e le impostazioni vengono eliminate da questo browser. Il negozio conserva ciò che ha già."
      }
     },
     "nl": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Je invoer, de oefenkopie en je instellingen gaan weg. Een winkel houdt wat hij heeft."
+      "value": "Je invoerregels, de oefenkopie en je instellingen worden uit deze browser verwijderd. De winkel behoudt wat er al staat."
      }
     },
     "pl": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Znikną Twoje wpisy, kopia do ćwiczeń i ustawienia. Sklep zachowa to, co ma."
+      "value": "Znikną twoje wpisy, kopia do ćwiczeń i ustawienia. Sklep zachowa to, co ma."
      }
     },
     "pt-BR": {
@@ -15653,31 +15653,31 @@
     "fr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Jamais envoyées : %1$lld"
+      "value": "Nombre de saisies jamais envoyées : %1$lld"
      }
     },
     "he": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "לא נשלחו מעולם: %1$lld"
+      "value": "מספר הרישומים שלא נשלחו מעולם: %1$lld"
      }
     },
     "hi": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "कभी नहीं भेजी गईं: %1$lld"
+      "value": "कभी न भेजी गई एंट्रियों की संख्या: %1$lld"
      }
     },
     "hu": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Sosem elküldve: %1$lld"
+      "value": "El nem küldött bejegyzések: %1$lld"
      }
     },
     "it": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Mai inviate: %1$lld"
+      "value": "Numero di voci mai inviate: %1$lld"
      }
     },
     "nl": {
@@ -15695,7 +15695,7 @@
     "pt-BR": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Nunca enviados: %1$lld"
+      "value": "Número de registros nunca enviados: %1$lld"
      }
     },
     "ru": {
@@ -15707,7 +15707,7 @@
     "sr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Никад послато: %1$lld"
+      "value": "Никада није послато: %1$lld"
      }
     },
     "tr": {
@@ -15754,7 +15754,7 @@
     "el": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Διαγράφηκαν όλα από αυτόν τον browser."
+      "value": "Διαγράφηκαν όλα από αυτό το πρόγραμμα περιήγησης."
      }
     },
     "en": {
@@ -16022,7 +16022,7 @@
     "fa": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "محتوای پرونده"
+      "value": "محتوای فایل"
      }
     },
     "fr": {
@@ -16141,7 +16141,7 @@
     "es": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Todos los equipos están ocupados."
+      "value": "Todos los ordenadores están ocupados."
      }
     },
     "fa": {
@@ -16921,13 +16921,13 @@
     "hu": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Honnan tudjuk?"
+      "value": "Honnan tudja?"
      }
     },
     "it": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Come fate a saperlo?"
+      "value": "Come si fa a saperlo?"
      }
     },
     "nl": {
@@ -16945,7 +16945,7 @@
     "pt-BR": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Como vocês sabem?"
+      "value": "Como saber?"
      }
     },
     "ru": {
@@ -17183,7 +17183,7 @@
     "nl": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Raakt de telefoon kwijt, dan dit ook."
+      "value": "Als je de telefoon kwijtraakt, ben je dit ook kwijt."
      }
     },
     "pl": {
@@ -17242,7 +17242,7 @@
     "cs": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Obchod načten."
+      "value": "Obchod importován."
      }
     },
     "de": {
@@ -17254,7 +17254,7 @@
     "el": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Έγινε εισαγωγή καταστήματος."
+      "value": "Έγινε εισαγωγή του μαγαζιού."
      }
     },
     "en": {
@@ -17272,7 +17272,7 @@
     "fa": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "فروشگاه وارد شد."
+      "value": "اطلاعات مغازه وارد شد."
      }
     },
     "fr": {
@@ -17338,13 +17338,13 @@
     "tr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Mağaza içe aktarıldı."
+      "value": "Dükkân içe aktarıldı."
      }
     },
     "uk": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Магазин імпортовано."
+      "value": "Крамницю імпортовано."
      }
     }
    }
@@ -17492,7 +17492,7 @@
     "cs": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Vyplňte formulář. Starý program údaje přepíše."
+      "value": "Vyplňte formulář. Starý program údaje napíše za vás."
      }
     },
     "de": {
@@ -18361,7 +18361,7 @@
     "bg": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Влизате ли в магазина, който ви покани?"
+      "value": "Искате ли да се присъедините към магазина, който ви покани?"
      }
     },
     "cs": {
@@ -18379,7 +18379,7 @@
     "el": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Είσοδος στο μαγαζί που σας κάλεσε;"
+      "value": "Θέλετε να συμμετάσχετε στο μαγαζί που σας κάλεσε;"
      }
     },
     "en": {
@@ -18451,13 +18451,13 @@
     "ru": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Войти в магазин, который вас пригласил?"
+      "value": "Присоединиться к магазину, который вас пригласил?"
      }
     },
     "sr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Ући у радњу која вас је позвала?"
+      "value": "Придружити се радњи која вас је позвала?"
      }
     },
     "tr": {
@@ -18486,13 +18486,13 @@
     "bg": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Влез в магазина"
+      "value": "Присъединете се към магазина"
      }
     },
     "cs": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Připojit se"
+      "value": "Připojit se k obchodu"
      }
     },
     "de": {
@@ -18504,7 +18504,7 @@
     "el": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Είσοδος"
+      "value": "Συμμετοχή στο μαγαζί"
      }
     },
     "en": {
@@ -18576,13 +18576,13 @@
     "ru": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Войти в магазин"
+      "value": "Присоединиться к магазину"
      }
     },
     "sr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Уђи у радњу"
+      "value": "Придружите се радњи"
      }
     },
     "tr": {
@@ -18790,7 +18790,7 @@
     "hi": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "नई प्रविष्टियाँ दूसरी दुकान में जाएँगी।"
+      "value": "नई एंट्रियाँ दूसरी दुकान में जाएँगी।"
      }
     },
     "hu": {
@@ -18808,7 +18808,7 @@
     "nl": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Nieuwe invoer gaat naar de andere winkel."
+      "value": "Nieuwe invoerregels gaan naar de andere winkel."
      }
     },
     "pl": {
@@ -19254,7 +19254,7 @@
     "el": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Αυτός ο browser φεύγει από το τωρινό μαγαζί."
+      "value": "Αυτό το πρόγραμμα περιήγησης αποχωρεί από το τωρινό μαγαζί."
      }
     },
     "en": {
@@ -19308,7 +19308,7 @@
     "nl": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Deze browser verlaat de winkel van nu."
+      "value": "Deze browser verlaat de huidige winkel."
      }
     },
     "pl": {
@@ -19504,7 +19504,7 @@
     "el": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Ανοίξτε ξανά τον σύνδεσμο ή τον κωδικό."
+      "value": "Ανοίξτε ξανά τον σύνδεσμο ή σαρώστε ξανά τον κωδικό."
      }
     },
     "en": {
@@ -19516,7 +19516,7 @@
     "es": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Abre el enlace o lee el código otra vez."
+      "value": "Abre el enlace o escanea el código otra vez."
      }
     },
     "fa": {
@@ -19528,7 +19528,7 @@
     "fr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Ouvrez le lien ou relisez le code."
+      "value": "Ouvrez le lien ou scannez à nouveau le code."
      }
     },
     "he": {
@@ -19546,13 +19546,13 @@
     "hu": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Nyissa meg a linket, vagy olvassa be újra."
+      "value": "Nyissa meg újra a hivatkozást, vagy olvassa be újra a kódot."
      }
     },
     "it": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Apri il link o leggi di nuovo il codice."
+      "value": "Apri il link o scansiona di nuovo il codice."
      }
     },
     "nl": {
@@ -19570,7 +19570,7 @@
     "pt-BR": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Abra o link ou leia o código de novo."
+      "value": "Abra o link ou escaneie o código de novo."
      }
     },
     "ru": {
@@ -19629,7 +19629,7 @@
     "el": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Μένουν σε αυτόν τον browser."
+      "value": "Μένουν σε αυτό το πρόγραμμα περιήγησης."
      }
     },
     "en": {
@@ -19641,7 +19641,7 @@
     "es": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Se quedan en este navegador."
+      "value": "Estos datos se quedan en este navegador."
      }
     },
     "fa": {
@@ -19653,7 +19653,7 @@
     "fr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Elles restent dans ce navigateur."
+      "value": "Ces données restent dans ce navigateur."
      }
     },
     "he": {
@@ -19677,13 +19677,13 @@
     "it": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Restano in questo browser."
+      "value": "Questi dati restano in questo browser."
      }
     },
     "nl": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Die blijven in deze browser."
+      "value": "Deze gegevens blijven in deze browser."
      }
     },
     "pl": {
@@ -19695,7 +19695,7 @@
     "pt-BR": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Eles ficam neste navegador."
+      "value": "Esses dados ficam neste navegador."
      }
     },
     "ru": {
@@ -19736,25 +19736,25 @@
     "bg": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Влизане в магазина"
+      "value": "Присъединяване към магазина"
      }
     },
     "cs": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Připojování"
+      "value": "Připojování k obchodu"
      }
     },
     "de": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Tritt dem Laden bei"
+      "value": "Beitritt zum Laden läuft"
      }
     },
     "el": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Γίνεται είσοδος"
+      "value": "Συμμετοχή στο μαγαζί σε εξέλιξη"
      }
     },
     "en": {
@@ -19778,7 +19778,7 @@
     "fr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Entrée au magasin"
+      "value": "Connexion au magasin en cours"
      }
     },
     "he": {
@@ -19808,7 +19808,7 @@
     "nl": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Bezig met meedoen"
+      "value": "Je wordt aangemeld bij de winkel"
      }
     },
     "pl": {
@@ -19826,13 +19826,13 @@
     "ru": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Входим в магазин"
+      "value": "Присоединяемся к магазину"
      }
     },
     "sr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Улазак у радњу"
+      "value": "Придруживање радњи"
      }
     },
     "tr": {
@@ -20058,7 +20058,7 @@
     "nl": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "U hebt het toetsenbord"
+      "value": "Je hebt het toetsenbord"
      }
     },
     "pl": {
@@ -20540,7 +20540,7 @@
     "hi": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "मेरी पिछली प्रविष्टियाँ"
+      "value": "मेरी पिछली एंट्रियाँ"
      }
     },
     "hu": {
@@ -20558,7 +20558,7 @@
     "nl": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Mijn laatste invoer"
+      "value": "Mijn laatste invoerregels"
      }
     },
     "pl": {
@@ -20641,7 +20641,7 @@
     "es": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Sobran %1$lld. En %2$@ caben %3$lld."
+      "value": "Exceso: %1$lld. Límite de %2$@: %3$lld."
      }
     },
     "fa": {
@@ -20671,7 +20671,7 @@
     "hu": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "%1$lld betűvel hosszabb. %2$@ ennyit bír: %3$lld."
+      "value": "%1$lld karakterrel túl hosszú. A megengedett hossz a következő programban: %2$@ - %3$lld."
      }
     },
     "it": {
@@ -20707,7 +20707,7 @@
     "sr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Дуже за %1$lld. %2$@ прима %3$lld."
+      "value": "Предугачко за %1$lld. У програм %2$@ стаје %3$lld."
      }
     },
     "tr": {
@@ -20957,7 +20957,7 @@
     "sr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Тастери слова"
+      "value": "Тастери са словима"
      }
     },
     "tr": {
@@ -21230,7 +21230,7 @@
     "ar": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "حروفه لم تُثبت بعد."
+      "value": "لم يثبت بعد أن حروفه تصل سليمة."
      }
     },
     "bg": {
@@ -21242,7 +21242,7 @@
     "cs": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Jeho písmena ještě nejsou ověřená."
+      "value": "Ještě není ověřeno, že program správně zpracuje písmena."
      }
     },
     "de": {
@@ -21254,7 +21254,7 @@
     "el": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Τα γράμματά του δεν έχουν αποδειχθεί ακόμη."
+      "value": "Δεν έχει ακόμη επιβεβαιωθεί ότι τα γράμματά του εμφανίζονται σωστά."
      }
     },
     "en": {
@@ -21272,7 +21272,7 @@
     "fa": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "حروفش هنوز ثابت نشده است."
+      "value": "هنوز مشخص نشده که حروف آن درست منتقل می‌شوند."
      }
     },
     "fr": {
@@ -21284,19 +21284,19 @@
     "he": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "האותיות שלה עוד לא הוכחו."
+      "value": "עדיין לא הוכח שהאותיות שלה עוברות בשלמותן."
      }
     },
     "hi": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "इसके अक्षर अभी साबित नहीं हुए हैं।"
+      "value": "अभी यह साबित नहीं हुआ है कि इसके अक्षर सही-सलामत पहुँचते हैं।"
      }
     },
     "hu": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "A betűi még nincsenek igazolva."
+      "value": "Még nem igazoltuk, hogy a betűk helyesen jelennek meg."
      }
     },
     "it": {
@@ -21308,7 +21308,7 @@
     "nl": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "De letters zijn nog niet bewezen."
+      "value": "Het is nog niet aangetoond dat deze letters goed werken."
      }
     },
     "pl": {
@@ -21338,7 +21338,7 @@
     "tr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Harfleri henüz kanıtlanmadı."
+      "value": "Harflerin doğru aktarıldığı henüz doğrulanmadı."
      }
     },
     "uk": {
@@ -21701,7 +21701,7 @@
     "ru": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Несколько компьютеров пишут в одни файлы."
+      "value": "Несколько компьютеров записывают данные в одни и те же файлы."
      }
     },
     "sr": {
@@ -21921,7 +21921,7 @@
     "hu": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "A sor áll"
+      "value": "A várólista szünetel"
      }
     },
     "it": {
@@ -22457,7 +22457,7 @@
     "sr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "На овој адреси нема стране."
+      "value": "На овој адреси нема странице."
      }
     },
     "tr": {
@@ -22516,7 +22516,7 @@
     "es": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Iniciando el equipo antiguo"
+      "value": "Iniciando el ordenador antiguo"
      }
     },
     "fa": {
@@ -22641,7 +22641,7 @@
     "es": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "El equipo antiguo está ocupado"
+      "value": "El ordenador antiguo está ocupado"
      }
     },
     "fa": {
@@ -22838,7 +22838,7 @@
     "tr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Örneğe uyun: %1$@"
+      "value": "Şu biçime uyun: %1$@"
      }
     },
     "uk": {
@@ -23111,13 +23111,13 @@
     "bg": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Преместете %1$@ със стрелките"
+      "value": "Преместете прозореца \"%1$@\" със стрелките"
      }
     },
     "cs": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Posuňte %1$@ šipkami"
+      "value": "Pomocí šipek posuňte okno s názvem %1$@"
      }
     },
     "de": {
@@ -23189,7 +23189,7 @@
     "pl": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Przesuń %1$@ strzałkami"
+      "value": "Przesuń okno \"%1$@\" klawiszami strzałek"
      }
     },
     "pt-BR": {
@@ -23201,13 +23201,13 @@
     "ru": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Переместить %1$@ стрелками"
+      "value": "Переместить окно \"%1$@\" клавишами со стрелками"
      }
     },
     "sr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Помери %1$@ стрелицама"
+      "value": "Померите прозор \"%1$@\" тастерима са стрелицама"
      }
     },
     "tr": {
@@ -23219,7 +23219,7 @@
     "uk": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Перемістити %1$@ стрілками"
+      "value": "Перемістити вікно \"%1$@\" клавішами зі стрілками"
      }
     }
    }
@@ -23254,7 +23254,7 @@
     "el": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Οι παλιές δοκιμές σας πετιούνται."
+      "value": "Οι παλιές δοκιμαστικές εγγραφές σας διαγράφονται."
      }
     },
     "en": {
@@ -23266,19 +23266,19 @@
     "es": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Tus entradas de práctica anteriores se borran."
+      "value": "Se borran tus registros de práctica anteriores."
      }
     },
     "fa": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "نوشته‌های تمرینی قبلی شما دور ریخته می‌شود."
+      "value": "ثبت‌های تمرینی قبلی شما حذف می‌شوند."
      }
     },
     "fr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Vos anciens essais sont jetés."
+      "value": "Vos anciennes saisies d'essai seront supprimées."
      }
     },
     "he": {
@@ -23290,37 +23290,37 @@
     "hi": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "आपकी अभ्यास की पुरानी प्रविष्टियाँ हट जाती हैं।"
+      "value": "अभ्यास की आपकी पुरानी एंट्रियाँ हटा दी जाती हैं।"
      }
     },
     "hu": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "A régi gyakorló bejegyzései elvesznek."
+      "value": "A korábbi gyakorlóbejegyzései elvesznek."
      }
     },
     "it": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Le tue vecchie prove vengono buttate."
+      "value": "Le voci di prova precedenti vengono eliminate."
      }
     },
     "nl": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Je oude oefeningen worden weggegooid."
+      "value": "Je eerdere invoerregels uit de oefenkopie worden verwijderd."
      }
     },
     "pl": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Twoje stare ćwiczenia zostaną wyrzucone."
+      "value": "Twoje poprzednie wpisy ćwiczeniowe zostaną usunięte."
      }
     },
     "pt-BR": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Seus lançamentos de treino antigos são apagados."
+      "value": "Seus registros de treino anteriores são apagados."
      }
     },
     "ru": {
@@ -23355,7 +23355,7 @@
     "ar": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "دورك التالي."
+      "value": "أنت التالي."
      }
     },
     "bg": {
@@ -23373,13 +23373,13 @@
     "de": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Sie sind gleich dran."
+      "value": "Sie sind als Nächstes dran."
      }
     },
     "el": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Έρχεται η σειρά σας."
+      "value": "Είστε οι επόμενοι στη σειρά."
      }
     },
     "en": {
@@ -23397,19 +23397,19 @@
     "fa": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "نوبت بعدی شما هستید."
+      "value": "نفر بعدی شما هستید."
      }
     },
     "fr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Votre tour arrive."
+      "value": "Vous êtes la prochaine personne à passer."
      }
     },
     "he": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "התור שלך מגיע."
+      "value": "התור הבא הוא שלך."
      }
     },
     "hi": {
@@ -23427,31 +23427,31 @@
     "it": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Ora tocca a te."
+      "value": "Il prossimo turno è il tuo."
      }
     },
     "nl": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "U bent de volgende."
+      "value": "Je bent de volgende."
      }
     },
     "pl": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Teraz twoja kolej."
+      "value": "Twój wpis jest następny w kolejce."
      }
     },
     "pt-BR": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "É a sua vez a seguir."
+      "value": "Sua vez é a próxima."
      }
     },
     "ru": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Теперь ваша очередь."
+      "value": "Ваша запись следующая в очереди."
      }
     },
     "sr": {
@@ -23469,7 +23469,7 @@
     "uk": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Ваша черга наступна."
+      "value": "Ваш запис наступний у черзі."
      }
     }
    }
@@ -23766,7 +23766,7 @@
     "es": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "El equipo antiguo no responde."
+      "value": "El ordenador antiguo no responde."
      }
     },
     "fa": {
@@ -24617,7 +24617,7 @@
     "cs": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Zapsáno."
+      "value": "Bereme na vědomí."
      }
     },
     "de": {
@@ -24754,7 +24754,7 @@
     "el": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Τίποτε για γράψιμο."
+      "value": "Τίποτε για πληκτρολόγηση."
      }
     },
     "en": {
@@ -24826,7 +24826,7 @@
     "ru": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Печатать нечего."
+      "value": "Нечего вводить."
      }
     },
     "sr": {
@@ -24844,7 +24844,7 @@
     "uk": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Друкувати нічого."
+      "value": "Немає даних для введення."
      }
     }
    }
@@ -25433,7 +25433,7 @@
     "nl": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "U kunt het formulier nog invullen."
+      "value": "Je kunt het formulier nog invullen."
      }
     },
     "pl": {
@@ -25504,7 +25504,7 @@
     "el": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Αυτή η σελίδα είναι παλιά"
+      "value": "Αυτή η σελίδα δεν είναι ενημερωμένη"
      }
     },
     "en": {
@@ -25516,7 +25516,7 @@
     "es": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Esta página es antigua"
+      "value": "Esta página está desactualizada"
      }
     },
     "fa": {
@@ -25588,7 +25588,7 @@
     "tr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Bu sayfa eski"
+      "value": "Bu sayfa güncel değil"
      }
     },
     "uk": {
@@ -26028,7 +26028,7 @@
     "fr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Notre contrôle. Pas la facture du programme."
+      "value": "Notre contrôle. Pas la facture du logiciel."
      }
     },
     "he": {
@@ -26105,7 +26105,7 @@
     "ar": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "هذا الجزء يقطع الكهرباء. لا شيء غير ذلك."
+      "value": "هذا الجزء يقطع التيار. لا شيء غير ذلك."
      }
     },
     "bg": {
@@ -26171,7 +26171,7 @@
     "hu": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Ez a rész kikapcsolja az áramot. Mást nem tesz."
+      "value": "Ez a rész megszakítja az áramellátást. Mást nem tesz."
      }
     },
     "it": {
@@ -26254,7 +26254,7 @@
     "el": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Αυτό το μέρος διαβάζει το αρχείο. Δεν μπορεί να γράψει."
+      "value": "Αυτό το μέρος διαβάζει το αρχείο. Δεν μπορεί να πληκτρολογήσει."
      }
     },
     "en": {
@@ -26314,7 +26314,7 @@
     "pl": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Ta część czyta plik. Nie może pisać."
+      "value": "Ta część czyta plik. Nie może wpisywać danych."
      }
     },
     "pt-BR": {
@@ -26326,7 +26326,7 @@
     "ru": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Эта часть читает файл. Печатать она не может."
+      "value": "Эта часть читает файл. Вводить данные она не может."
      }
     },
     "sr": {
@@ -26344,7 +26344,7 @@
     "uk": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Ця частина читає файл. Друкувати вона не може."
+      "value": "Ця частина читає файл. Вводити дані вона не може."
      }
     }
    }
@@ -26379,7 +26379,7 @@
     "el": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Αυτό το μέρος γράφει. Δεν βλέπει ποτέ το αρχείο."
+      "value": "Αυτό το μέρος πληκτρολογεί. Δεν βλέπει ποτέ το αρχείο."
      }
     },
     "en": {
@@ -26439,7 +26439,7 @@
     "pl": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Ta część pisze. Nigdy nie widzi pliku."
+      "value": "Ta część wpisuje dane. Nigdy nie widzi pliku."
      }
     },
     "pt-BR": {
@@ -26451,7 +26451,7 @@
     "ru": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Эта часть печатает. Файл она не видит."
+      "value": "Эта часть вводит данные. Она никогда не видит файл."
      }
     },
     "sr": {
@@ -26469,7 +26469,7 @@
     "uk": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Ця частина друкує. Файлу вона не бачить."
+      "value": "Ця частина вводить дані. Вона ніколи не бачить файлу."
      }
     }
    }
@@ -26820,7 +26820,7 @@
     "pt-BR": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Este celular não tem espaço para guardar."
+      "value": "Não há espaço neste celular para guardar estes dados."
      }
     },
     "ru": {
@@ -27629,7 +27629,7 @@
     "el": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Αυτός ο browser δεν μας αφήνει να κρατήσουμε τίποτα."
+      "value": "Αυτό το πρόγραμμα περιήγησης δεν μας επιτρέπει να κρατήσουμε τίποτα."
      }
     },
     "en": {
@@ -27707,7 +27707,7 @@
     "sr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Овај прегледач нам не да да ишта чувамо."
+      "value": "Овај прегледач нам не дозвољава да ишта сачувамо."
      }
     },
     "tr": {
@@ -27754,7 +27754,7 @@
     "el": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Δοκιμαστικό αντίγραφο στον browser σας"
+      "value": "Δοκιμαστικό αντίγραφο στο πρόγραμμα περιήγησής σας"
      }
     },
     "en": {
@@ -27879,7 +27879,7 @@
     "el": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Το δοκιμαστικό σας βιβλίο έχει χαλάσει, άρα δεν γράφουμε εκεί."
+      "value": "Το δοκιμαστικό σας βιβλίο έχει χαλάσει, γι' αυτό δεν πληκτρολογούμε τίποτα σε αυτό."
      }
     },
     "en": {
@@ -27986,7 +27986,7 @@
     "bg": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Отворено е в друг раздел."
+      "value": "Копието е отворено в друг раздел."
      }
     },
     "cs": {
@@ -28058,7 +28058,7 @@
     "nl": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Hij is open in een ander tabblad."
+      "value": "De oefenkopie staat open in een ander tabblad."
      }
     },
     "pl": {
@@ -28254,7 +28254,7 @@
     "el": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Δεν υπάρχει χώρος σε αυτόν τον browser."
+      "value": "Δεν υπάρχει χώρος σε αυτό το πρόγραμμα περιήγησης."
      }
     },
     "en": {
@@ -28320,7 +28320,7 @@
     "pt-BR": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Este navegador não tem espaço para guardar."
+      "value": "Não há espaço neste navegador para guardar esta cópia."
      }
     },
     "ru": {
@@ -28355,31 +28355,31 @@
     "ar": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "البرنامج القديم الحقيقي يعمل في هذا المتصفح أيضًا. لا يصل ما تكتبه إلى أي متجر."
+      "value": "يمكن تشغيل البرنامج القديم الحقيقي في هذا المتصفح أيضًا. لا يصل ما تكتبه إلى أي متجر."
      }
     },
     "bg": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Истинската стара програма работи и в този браузър. Никой магазин не получава написаното."
+      "value": "Истинската стара програма може да работи и в този браузър. Никой магазин няма да получи въведеното от вас."
      }
     },
     "cs": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Skutečný starý program běží i v tomto prohlížeči. Žádný obchod nedostane, co napíšete."
+      "value": "Skutečný starý program lze spustit i v tomto prohlížeči. Žádný obchod nedostane, co napíšete."
      }
     },
     "de": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Das echte alte Programm läuft auch in diesem Browser. Kein Laden bekommt, was Sie schreiben."
+      "value": "Das echte alte Programm kann auch in diesem Browser laufen. Kein Laden bekommt, was Sie schreiben."
      }
     },
     "el": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Το αληθινό παλιό πρόγραμμα τρέχει και εδώ, στον browser. Κανένα μαγαζί δεν παίρνει ό,τι γράφετε."
+      "value": "Το πραγματικό παλιό πρόγραμμα μπορεί να εκτελεστεί και σε αυτό το πρόγραμμα περιήγησης. Κανένα μαγαζί δεν λαμβάνει όσα γράφετε."
      }
     },
     "en": {
@@ -28397,7 +28397,7 @@
     "fa": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "برنامه قدیمی واقعی در این مرورگر هم اجرا می‌شود. نوشته شما به هیچ مغازه‌ای نمی‌رسد."
+      "value": "برنامه قدیمی واقعی می‌تواند در این مرورگر هم اجرا شود. آنچه تایپ می‌کنید به هیچ مغازه‌ای نمی‌رسد."
      }
     },
     "fr": {
@@ -28409,19 +28409,19 @@
     "he": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "התוכנה הישנה האמיתית פועלת גם בדפדפן הזה. שום חנות לא מקבלת את מה שכותבים."
+      "value": "התוכנה הישנה האמיתית יכולה לפעול גם בדפדפן הזה. שום חנות לא מקבלת את מה שמקלידים."
      }
     },
     "hi": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "असली पुराना प्रोग्राम इस ब्राउज़र में भी चलता है। आप जो लिखें, वह किसी दुकान को नहीं जाता।"
+      "value": "असली पुराना प्रोग्राम इस ब्राउज़र में भी चल सकता है। आप जो टाइप करते हैं, वह किसी दुकान तक नहीं पहुँचता।"
      }
     },
     "hu": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Az igazi régi program ebben a böngészőben is fut. Egyik bolt sem kapja meg, amit beír."
+      "value": "Az igazi régi program ebben a böngészőben is futtatható. Egyik bolt sem kapja meg, amit beír."
      }
     },
     "it": {
@@ -28439,7 +28439,7 @@
     "pl": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Prawdziwy stary program działa też w tej przeglądarce. Żaden sklep nie dostanie tego, co wpiszesz."
+      "value": "Prawdziwy stary program można też uruchomić w tej przeglądarce. Żaden sklep nie dostanie tego, co wpiszesz."
      }
     },
     "pt-BR": {
@@ -28451,25 +28451,25 @@
     "ru": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Настоящая старая программа работает и в этом браузере. Ни один магазин не получит введённое."
+      "value": "Настоящую старую программу можно запустить и в этом браузере. Ни один магазин не получит введённые вами данные."
      }
     },
     "sr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Прави стари програм ради и у овом прегледачу. Ниједна радња не добија оно што упишете."
+      "value": "Прави стари програм може да ради и у овом прегледачу. Ниједна радња неће добити оно што унесете."
      }
     },
     "tr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Gerçek eski program bu tarayıcıda da çalışır. Yazdıklarınız hiçbir dükkâna gitmez."
+      "value": "Gerçek eski program bu tarayıcıda da çalışabilir. Yazdıklarınız hiçbir dükkâna gitmez."
      }
     },
     "uk": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Справжня стара програма працює і в цьому браузері. Жодна крамниця не отримає введене."
+      "value": "Справжню стару програму можна запустити й у цьому браузері. Жодна крамниця не отримає введених вами даних."
      }
     }
    }
@@ -28814,7 +28814,7 @@
     "pl": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "%1$@ pisze"
+      "value": "%1$@ wpisuje"
      }
     },
     "pt-BR": {
@@ -28826,7 +28826,7 @@
     "ru": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "%1$@ пишет"
+      "value": "%1$@ вводит"
      }
     },
     "sr": {
@@ -28844,7 +28844,7 @@
     "uk": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "%1$@ пише"
+      "value": "%1$@ вводить"
      }
     }
    }
@@ -28992,7 +28992,7 @@
     "cs": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Tiskárna potvrzení"
+      "value": "Tiskárna účtenek"
      }
     },
     "de": {
@@ -29105,7 +29105,7 @@
     "ar": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "سيظهر هنا إثبات أول إدخال لك."
+      "value": "سيظهر هنا الدليل على أول إدخال لك."
      }
     },
     "bg": {
@@ -29123,13 +29123,13 @@
     "de": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Hier erscheint der Beweis für Ihren ersten Eintrag."
+      "value": "Hier erscheint der Nachweis für Ihren ersten Eintrag."
      }
     },
     "el": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Εδώ θα έρθει η απόδειξη της πρώτης εγγραφής σας."
+      "value": "Εδώ θα εμφανιστούν τα αποδεικτικά στοιχεία για την πρώτη εγγραφή σας."
      }
     },
     "en": {
@@ -29165,7 +29165,7 @@
     "hi": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "आपकी पहली प्रविष्टि का सबूत यहाँ आएगा।"
+      "value": "आपकी पहली एंट्री का सबूत यहाँ दिखेगा।"
      }
     },
     "hu": {
@@ -29183,7 +29183,7 @@
     "nl": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Hier komt het bewijs van je eerste invoer."
+      "value": "Hier komt het bewijs van je eerste invoerregel."
      }
     },
     "pl": {
@@ -29195,13 +29195,13 @@
     "pt-BR": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "A prova do seu primeiro registro aparece aqui."
+      "value": "A comprovação do seu primeiro registro aparece aqui."
      }
     },
     "ru": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Здесь появится доказательство первой записи."
+      "value": "Здесь появится подтверждение вашей первой записи."
      }
     },
     "sr": {
@@ -29219,7 +29219,7 @@
     "uk": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Тут з'явиться доказ першого запису."
+      "value": "Тут з'явиться підтвердження вашого першого запису."
      }
     }
    }
@@ -29242,7 +29242,7 @@
     "cs": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Tento záznam není váš, jeho slova zůstanou skrytá."
+      "value": "Tento záznam není váš, proto jeho obsah zůstane skrytý."
      }
     },
     "de": {
@@ -29254,7 +29254,7 @@
     "el": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Η εγγραφή δεν είναι δική σας, τα λόγια της μένουν κρυφά."
+      "value": "Η εγγραφή δεν είναι δική σας, γι' αυτό το περιεχόμενό της παραμένει κρυφό."
      }
     },
     "en": {
@@ -29290,13 +29290,13 @@
     "hi": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "यह प्रविष्टि आपकी नहीं है, इसलिए इसके शब्द छिपे हैं।"
+      "value": "यह एंट्री आपकी नहीं है, इसलिए इसके शब्द छिपे हैं।"
      }
     },
     "hu": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Ez nem az ön bejegyzése, ezért a szavai rejtve maradnak."
+      "value": "Ez nem az Ön bejegyzése, ezért a tartalma rejtve marad."
      }
     },
     "it": {
@@ -29308,7 +29308,7 @@
     "nl": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Deze invoer is niet van jou, dus de woorden blijven verborgen."
+      "value": "Deze invoerregel is niet van jou, dus de woorden blijven verborgen."
      }
     },
     "pl": {
@@ -29338,7 +29338,7 @@
     "tr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Bu kayıt sizin değil, bu yüzden sözleri gizli."
+      "value": "Bu kayıt size ait değil, bu yüzden içeriği gizli."
      }
     },
     "uk": {
@@ -29483,37 +29483,37 @@
        "few": {
         "stringUnit": {
          "state": "needs_review",
-         "value": "قبلك %1$lld طلبات"
+         "value": "عدد الإدخالات قبلك: %1$lld"
         }
        },
        "many": {
         "stringUnit": {
          "state": "needs_review",
-         "value": "قبلك %1$lld طلبًا"
+         "value": "عدد الإدخالات قبلك: %1$lld"
         }
        },
        "one": {
         "stringUnit": {
          "state": "needs_review",
-         "value": "قبلك طلب واحد (%1$lld)"
+         "value": "عدد الإدخالات قبلك: %1$lld"
         }
        },
        "other": {
         "stringUnit": {
          "state": "needs_review",
-         "value": "قبلك %1$lld طلب"
+         "value": "عدد الإدخالات قبلك: %1$lld"
         }
        },
        "two": {
         "stringUnit": {
          "state": "needs_review",
-         "value": "قبلك اثنان (%1$lld)"
+         "value": "عدد الإدخالات قبلك: %1$lld"
         }
        },
        "zero": {
         "stringUnit": {
          "state": "needs_review",
-         "value": "لا طلبات قبلك (%1$lld)"
+         "value": "عدد الإدخالات قبلك: %1$lld"
         }
        }
       }
@@ -29651,13 +29651,13 @@
        "one": {
         "stringUnit": {
          "state": "needs_review",
-         "value": "پیش از شما %1$lld مورد در صف است"
+         "value": "پیش از شما %1$lld ثبت در صف است"
         }
        },
        "other": {
         "stringUnit": {
          "state": "needs_review",
-         "value": "پیش از شما %1$lld مورد در صف است"
+         "value": "پیش از شما %1$lld ثبت در صف است"
         }
        }
       }
@@ -29669,19 +29669,19 @@
        "many": {
         "stringUnit": {
          "state": "needs_review",
-         "value": "%1$lld fiches avant vous"
+         "value": "%1$lld saisies avant vous"
         }
        },
        "one": {
         "stringUnit": {
          "state": "needs_review",
-         "value": "%1$lld fiche avant vous"
+         "value": "%1$lld saisie avant vous"
         }
        },
        "other": {
         "stringUnit": {
          "state": "needs_review",
-         "value": "%1$lld fiches avant vous"
+         "value": "%1$lld saisies avant vous"
         }
        }
       }
@@ -29693,19 +29693,19 @@
        "one": {
         "stringUnit": {
          "state": "needs_review",
-         "value": "לפניך רשומה אחת (%1$lld)"
+         "value": "מספר הרישומים לפניך: %1$lld"
         }
        },
        "other": {
         "stringUnit": {
          "state": "needs_review",
-         "value": "לפניך %1$lld רשומות"
+         "value": "מספר הרישומים לפניך: %1$lld"
         }
        },
        "two": {
         "stringUnit": {
          "state": "needs_review",
-         "value": "לפניך שתי רשומות (%1$lld)"
+         "value": "מספר הרישומים לפניך: %1$lld"
         }
        }
       }
@@ -29717,13 +29717,13 @@
        "one": {
         "stringUnit": {
          "state": "needs_review",
-         "value": "आपसे पहले %1$lld एंट्री है"
+         "value": "आपसे पहले कतार में %1$lld एंट्री है"
         }
        },
        "other": {
         "stringUnit": {
          "state": "needs_review",
-         "value": "आपसे पहले %1$lld एंट्री हैं"
+         "value": "आपसे पहले कतार में %1$lld एंट्रियाँ हैं"
         }
        }
       }
@@ -29777,13 +29777,13 @@
        "one": {
         "stringUnit": {
          "state": "needs_review",
-         "value": "%1$lld invoer voor u"
+         "value": "%1$lld invoerregel vóór je"
         }
        },
        "other": {
         "stringUnit": {
          "state": "needs_review",
-         "value": "%1$lld invoeren voor u"
+         "value": "%1$lld invoerregels vóór je"
         }
        }
       }
@@ -30168,7 +30168,7 @@
     "pt-BR": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Conferido na tela"
+      "value": "Lido de volta na tela"
      }
     },
     "ru": {
@@ -30834,19 +30834,19 @@
     "bg": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Да се върне ли това копие?"
+      "value": "Да се възстанови ли това копие?"
      }
     },
     "cs": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Vrátit tuto kopii?"
+      "value": "Obnovit tuto kopii?"
      }
     },
     "de": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Diese Kopie zurückholen?"
+      "value": "Diese Kopie wiederherstellen?"
      }
     },
     "el": {
@@ -30888,13 +30888,13 @@
     "hi": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "यह कॉपी वापस रखें?"
+      "value": "यह कॉपी बहाल करें?"
      }
     },
     "hu": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Visszateszi ezt a másolatot?"
+      "value": "Visszaállítja ezt a másolatot?"
      }
     },
     "it": {
@@ -30924,7 +30924,7 @@
     "ru": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Вернуть эту копию?"
+      "value": "Восстановить эту копию?"
      }
     },
     "sr": {
@@ -30936,13 +30936,13 @@
     "tr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Bu kopya geri konsun mu?"
+      "value": "Bu kopya geri yüklensin mi?"
      }
     },
     "uk": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Повернути цю копію?"
+      "value": "Відновити цю копію?"
      }
     }
    }
@@ -31013,7 +31013,7 @@
     "hi": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "नई प्रविष्टियाँ हटा दी जाएँगी।"
+      "value": "इस कॉपी के बाद की एंट्रियाँ हटा दी जाएँगी।"
      }
     },
     "hu": {
@@ -31031,7 +31031,7 @@
     "nl": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Nieuwere invoer wordt weggehaald."
+      "value": "Nieuwere invoerregels worden verwijderd."
      }
     },
     "pl": {
@@ -31078,7 +31078,7 @@
     "ar": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "راجع كل حقل."
+      "value": "راجع كل خانة."
      }
     },
     "bg": {
@@ -31120,7 +31120,7 @@
     "fa": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "همه بخش‌ها را بررسی کنید."
+      "value": "هر خانه را بررسی کنید."
      }
     },
     "fr": {
@@ -31388,7 +31388,7 @@
     "hi": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "आपकी प्रविष्टि सुरक्षित है।"
+      "value": "आपकी एंट्री सुरक्षित है।"
      }
     },
     "hu": {
@@ -31406,7 +31406,7 @@
     "nl": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Je invoer is veilig."
+      "value": "Je invoerregel is veilig."
      }
     },
     "pl": {
@@ -32001,7 +32001,7 @@
     "fr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Touches de l'ancien programme"
+      "value": "Touches de l'ancien logiciel"
      }
     },
     "he": {
@@ -32453,7 +32453,7 @@
     "ar": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "توقفنا عن المحاولة. الإدخال التالي مستمر."
+      "value": "توقفنا عن المحاولة. الآن دور الإدخال التالي."
      }
     },
     "bg": {
@@ -32495,7 +32495,7 @@
     "fa": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "دیگر تلاش نکردیم. ثبت بعدی ادامه دارد."
+      "value": "تلاش دوباره را متوقف کردیم. حالا نوبت ثبت بعدی است."
      }
     },
     "fr": {
@@ -32507,13 +32507,13 @@
     "he": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "הפסקנו לנסות. הרישום הבא ממשיך."
+      "value": "הפסקנו לנסות. עכשיו תורו של הרישום הבא."
      }
     },
     "hi": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "हमने कोशिश रोक दी। अगली प्रविष्टि आगे बढ़ती है।"
+      "value": "हमने कोशिश बंद कर दी है। अब अगली एंट्री की बारी है।"
      }
     },
     "hu": {
@@ -32531,7 +32531,7 @@
     "nl": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "We zijn gestopt. De volgende invoer gaat door."
+      "value": "We zijn gestopt. De volgende invoerregel gaat door."
      }
     },
     "pl": {
@@ -32686,7 +32686,7 @@
     "tr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Ayrıldı"
+      "value": "Bir kenara bırakıldı"
      }
     },
     "uk": {
@@ -32953,7 +32953,7 @@
     "ar": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "تُظهر الشاشة"
+      "value": "تُظهر الشاشة القديمة"
      }
     },
     "bg": {
@@ -32965,19 +32965,19 @@
     "cs": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Na obrazovce"
+      "value": "Na obrazovce starého počítače"
      }
     },
     "de": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Am Bildschirm"
+      "value": "Auf dem alten Bildschirm"
      }
     },
     "el": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Δείχνει η οθόνη"
+      "value": "Δείχνει η παλιά οθόνη"
      }
     },
     "en": {
@@ -32995,7 +32995,7 @@
     "fa": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "صفحه نشان می‌دهد"
+      "value": "صفحهٔ قدیمی نشان می‌دهد"
      }
     },
     "fr": {
@@ -33007,19 +33007,19 @@
     "he": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "מופיע במסך"
+      "value": "מופיע במסך הישן"
      }
     },
     "hi": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "स्क्रीन पर"
+      "value": "पुरानी स्क्रीन पर दिखा"
      }
     },
     "hu": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "A képernyő mutatja"
+      "value": "A régi képernyő mutatja"
      }
     },
     "it": {
@@ -33061,7 +33061,7 @@
     "tr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Ekranda görünen"
+      "value": "Eski ekranda görünen"
      }
     },
     "uk": {
@@ -33257,7 +33257,7 @@
     "he": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "אין סימן כבר %1$lld שניות"
+      "value": "זמן ללא תגובה בשניות: %1$lld"
      }
     },
     "hi": {
@@ -33507,7 +33507,7 @@
     "he": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "%1$lld שניות עד עכשיו."
+      "value": "זמן שחלף בשניות: %1$lld."
      }
     },
     "hi": {
@@ -33680,7 +33680,7 @@
     "sr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "извор"
+      "value": "изворни код"
      }
     },
     "tr": {
@@ -34001,7 +34001,7 @@
     "fr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "L'ancien programme est ouvert"
+      "value": "L'ancien logiciel est ouvert"
      }
     },
     "he": {
@@ -34144,7 +34144,7 @@
     "hu": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "A bolt saját másolata"
+      "value": "Az Ön saját másolata a boltról"
      }
     },
     "it": {
@@ -34215,7 +34215,7 @@
     "cs": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Prodlužovačka"
+      "value": "Zásuvková lišta"
      }
     },
     "de": {
@@ -34727,7 +34727,7 @@
     "el": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Βιβλίο"
+      "value": "Λογιστικό βιβλίο"
      }
     },
     "en": {
@@ -35453,7 +35453,7 @@
     "ar": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "السلة فارغة."
+      "value": "سلة المهملات فارغة."
      }
     },
     "bg": {
@@ -35507,19 +35507,19 @@
     "he": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "הפח ריק."
+      "value": "סל המיחזור ריק."
      }
     },
     "hi": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "कूड़ेदान खाली है।"
+      "value": "कूड़ादान खाली है।"
      }
     },
     "hu": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "A kuka üres."
+      "value": "A Lomtár üres."
      }
     },
     "it": {
@@ -35578,7 +35578,7 @@
     "ar": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "إعادة كتابة، عرض 2009.doc"
+      "value": "إعادة كتابة، عرض سعر ⁦2009.doc⁩"
      }
     },
     "bg": {
@@ -35596,7 +35596,7 @@
     "de": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Neubau, Angebot 2009.doc"
+      "value": "Neufassung, Angebot 2009.doc"
      }
     },
     "el": {
@@ -35620,7 +35620,7 @@
     "fa": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "بازنویسی، پیش‌فاکتور 2009.doc"
+      "value": "بازنویسی، پیش‌فاکتور ⁦2009.doc⁩"
      }
     },
     "fr": {
@@ -35632,13 +35632,13 @@
     "he": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "כתיבה מחדש, הצעה 2009.doc"
+      "value": "כתיבה מחדש, הצעת מחיר ⁦2009.doc⁩"
      }
     },
     "hi": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "नया प्रोग्राम, कोटेशन 2009.doc"
+      "value": "दोबारा लिखने का कोटेशन 2009.doc"
      }
     },
     "hu": {
@@ -35763,7 +35763,7 @@
     "hi": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "इस फ़ाइल को नया कंप्यूटर चाहिए।"
+      "value": "इस फ़ाइल के लिए इससे नया कंप्यूटर चाहिए।"
      }
     },
     "hu": {
@@ -35781,7 +35781,7 @@
     "nl": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Dit bestand wil een nieuwere computer."
+      "value": "Voor dit bestand is een nieuwere computer nodig."
      }
     },
     "pl": {
@@ -36090,7 +36090,7 @@
     "cs": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Zapsáno"
+      "value": "Napsáno na klávesnici"
      }
     },
     "de": {
@@ -36102,7 +36102,7 @@
     "el": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Γράφτηκε"
+      "value": "Πληκτρολογήθηκε"
      }
     },
     "en": {
@@ -36287,7 +36287,7 @@
     "pl": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Stary program wpisuje"
+      "value": "Stary program wpisuje dane"
      }
     },
     "pt-BR": {
@@ -36299,7 +36299,7 @@
     "ru": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Старая программа печатает"
+      "value": "Старая программа вводит данные"
      }
     },
     "sr": {
@@ -36317,7 +36317,7 @@
     "uk": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Стара програма друкує"
+      "value": "Стара програма вводить дані"
      }
     }
    }
@@ -36340,7 +36340,7 @@
     "cs": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Zápis do pole %1$@"
+      "value": "Psaní do pole %1$@"
      }
     },
     "de": {
@@ -36436,7 +36436,7 @@
     "tr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Yazılan alan %1$@"
+      "value": "%1$@ alanına yazılıyor"
      }
     },
     "uk": {
@@ -36507,7 +36507,7 @@
     "he": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "%1$@ מקלידה"
+      "value": "התוכנה משנת %1$@ מקלידה"
      }
     },
     "hi": {
@@ -36537,7 +36537,7 @@
     "pl": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "%1$@ wpisuje"
+      "value": "%1$@ wpisuje dane"
      }
     },
     "pt-BR": {
@@ -36549,7 +36549,7 @@
     "ru": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "%1$@ печатает"
+      "value": "%1$@ вводит данные"
      }
     },
     "sr": {
@@ -36567,7 +36567,7 @@
     "uk": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "%1$@ друкує"
+      "value": "%1$@ вводить дані"
      }
     }
    }
@@ -36736,7 +36736,7 @@
        "zero": {
         "stringUnit": {
          "state": "needs_review",
-         "value": "لا صفوف قديمة (%1$lld)."
+         "value": "عدد الصفوف القديمة التي لم تتغير: %1$lld."
         }
        }
       }
@@ -36850,19 +36850,19 @@
        "many": {
         "stringUnit": {
          "state": "needs_review",
-         "value": "%1$lld de filas antiguas iguales."
+         "value": "%1$lld filas antiguas sin cambios."
         }
        },
        "one": {
         "stringUnit": {
          "state": "needs_review",
-         "value": "%1$lld fila antigua igual."
+         "value": "%1$lld fila antigua sin cambios."
         }
        },
        "other": {
         "stringUnit": {
          "state": "needs_review",
-         "value": "%1$lld filas antiguas iguales."
+         "value": "%1$lld filas antiguas sin cambios."
         }
        }
       }
@@ -36892,19 +36892,19 @@
        "many": {
         "stringUnit": {
          "state": "needs_review",
-         "value": "%1$lld d'anciennes lignes identiques."
+         "value": "%1$lld anciennes lignes inchangées."
         }
        },
        "one": {
         "stringUnit": {
          "state": "needs_review",
-         "value": "%1$lld ancienne ligne identique."
+         "value": "%1$lld ancienne ligne inchangée."
         }
        },
        "other": {
         "stringUnit": {
          "state": "needs_review",
-         "value": "%1$lld anciennes lignes identiques."
+         "value": "%1$lld anciennes lignes inchangées."
         }
        }
       }
@@ -36976,19 +36976,19 @@
        "many": {
         "stringUnit": {
          "state": "needs_review",
-         "value": "%1$lld di righe vecchie uguali."
+         "value": "%1$lld righe precedenti invariate."
         }
        },
        "one": {
         "stringUnit": {
          "state": "needs_review",
-         "value": "%1$lld riga vecchia uguale."
+         "value": "%1$lld riga precedente invariata."
         }
        },
        "other": {
         "stringUnit": {
          "state": "needs_review",
-         "value": "%1$lld righe vecchie uguali."
+         "value": "%1$lld righe precedenti invariate."
         }
        }
       }
@@ -37048,19 +37048,19 @@
        "many": {
         "stringUnit": {
          "state": "needs_review",
-         "value": "%1$lld de linhas antigas iguais."
+         "value": "%1$lld linhas antigas sem alterações."
         }
        },
        "one": {
         "stringUnit": {
          "state": "needs_review",
-         "value": "%1$lld linha antiga igual."
+         "value": "%1$lld linha antiga sem alterações."
         }
        },
        "other": {
         "stringUnit": {
          "state": "needs_review",
-         "value": "%1$lld linhas antigas iguais."
+         "value": "%1$lld linhas antigas sem alterações."
         }
        }
       }
@@ -37102,19 +37102,19 @@
        "few": {
         "stringUnit": {
          "state": "needs_review",
-         "value": "%1$lld стара реда иста."
+         "value": "%1$lld стара реда без измена."
         }
        },
        "one": {
         "stringUnit": {
          "state": "needs_review",
-         "value": "%1$lld стари ред исти."
+         "value": "%1$lld стари ред без измена."
         }
        },
        "other": {
         "stringUnit": {
          "state": "needs_review",
-         "value": "%1$lld старих редова истих."
+         "value": "%1$lld старих редова без измена."
         }
        }
       }
@@ -37218,7 +37218,7 @@
     "fa": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "ردیف‌ها شمرده نشدند"
+      "value": "سطرها شمرده نشدند"
      }
     },
     "fr": {
@@ -37242,7 +37242,7 @@
     "hu": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Sorok száma ismeretlen"
+      "value": "A sorokat nem számoltuk meg"
      }
     },
     "it": {
@@ -37343,25 +37343,25 @@
     "fa": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "ثبت لغو شد."
+      "value": "ثبت واگرد شد."
      }
     },
     "fr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Fiche annulée."
+      "value": "Saisie annulée."
      }
     },
     "he": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "הרשומה בוטלה."
+      "value": "הרישום בוטל."
      }
     },
     "hi": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "एंट्री रद्द की गई।"
+      "value": "एंट्री वापस ली गई।"
      }
     },
     "hu": {
@@ -37379,7 +37379,7 @@
     "nl": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Invoer ongedaan gemaakt."
+      "value": "Invoerregel ongedaan gemaakt."
      }
     },
     "pl": {
@@ -37486,7 +37486,7 @@
     "hi": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "यह प्रविष्टि वापस लें?"
+      "value": "यह एंट्री वापस लें?"
      }
     },
     "hu": {
@@ -37504,7 +37504,7 @@
     "nl": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Deze invoer ongedaan maken?"
+      "value": "Deze invoerregel ongedaan maken?"
      }
     },
     "pl": {
@@ -37662,13 +37662,13 @@
        "one": {
         "stringUnit": {
          "state": "needs_review",
-         "value": "%1$lld νεότερη εγγραφή γράφεται ξανά."
+         "value": "%1$lld νεότερη εγγραφή πληκτρολογείται ξανά."
         }
        },
        "other": {
         "stringUnit": {
          "state": "needs_review",
-         "value": "%1$lld νεότερες εγγραφές γράφονται ξανά."
+         "value": "%1$lld νεότερες εγγραφές πληκτρολογούνται ξανά."
         }
        }
       }
@@ -37698,7 +37698,7 @@
        "many": {
         "stringUnit": {
          "state": "needs_review",
-         "value": "%1$lld de registros más nuevos se escriben otra vez."
+         "value": "%1$lld registros más nuevos se escriben otra vez."
         }
        },
        "one": {
@@ -37740,7 +37740,7 @@
        "many": {
         "stringUnit": {
          "state": "needs_review",
-         "value": "%1$lld de saisies plus récentes sont retapées."
+         "value": "%1$lld saisies plus récentes sont retapées."
         }
        },
        "one": {
@@ -37788,13 +37788,13 @@
        "one": {
         "stringUnit": {
          "state": "needs_review",
-         "value": "%1$lld नई प्रविष्टि फिर टाइप होगी।"
+         "value": "इसके बाद की %1$lld एंट्री फिर टाइप होगी।"
         }
        },
        "other": {
         "stringUnit": {
          "state": "needs_review",
-         "value": "%1$lld नई प्रविष्टियाँ फिर टाइप होंगी।"
+         "value": "इसके बाद की %1$lld एंट्रियाँ फिर टाइप होंगी।"
         }
        }
       }
@@ -37824,7 +37824,7 @@
        "many": {
         "stringUnit": {
          "state": "needs_review",
-         "value": "%1$lld di voci più recenti vengono digitate di nuovo."
+         "value": "%1$lld voci più recenti vengono digitate di nuovo."
         }
        },
        "one": {
@@ -37848,13 +37848,13 @@
        "one": {
         "stringUnit": {
          "state": "needs_review",
-         "value": "%1$lld nieuwere invoer wordt opnieuw getypt."
+         "value": "%1$lld nieuwere invoerregel wordt opnieuw getypt."
         }
        },
        "other": {
         "stringUnit": {
          "state": "needs_review",
-         "value": "%1$lld keer nieuwere invoer wordt opnieuw getypt."
+         "value": "%1$lld nieuwere invoerregels worden opnieuw getypt."
         }
        }
       }
@@ -37896,7 +37896,7 @@
        "many": {
         "stringUnit": {
          "state": "needs_review",
-         "value": "%1$lld de registros mais novos são digitados de novo."
+         "value": "%1$lld registros mais novos são digitados de novo."
         }
        },
        "one": {
@@ -37974,13 +37974,13 @@
        "one": {
         "stringUnit": {
          "state": "needs_review",
-         "value": "%1$lld yeni kayıt yeniden yazılır."
+         "value": "Daha sonra girilen %1$lld kayıt yeniden yazılır."
         }
        },
        "other": {
         "stringUnit": {
          "state": "needs_review",
-         "value": "%1$lld yeni kayıt yeniden yazılır."
+         "value": "Daha sonra girilen %1$lld kayıt yeniden yazılır."
         }
        }
       }
@@ -38066,25 +38066,25 @@
     "fa": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "ثبت لغو شد"
+      "value": "این ثبت واگرد شد"
      }
     },
     "fr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Fiche annulée"
+      "value": "Saisie annulée"
      }
     },
     "he": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "הרשומה בוטלה"
+      "value": "הרישום הזה בוטל"
      }
     },
     "hi": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "यह एंट्री रद्द की गई"
+      "value": "यह एंट्री वापस ली गई"
      }
     },
     "hu": {
@@ -38102,7 +38102,7 @@
     "nl": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Invoer ongedaan gemaakt"
+      "value": "Invoerregel ongedaan gemaakt"
      }
     },
     "pl": {
@@ -38227,7 +38227,7 @@
     "nl": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Onbekende indeling."
+      "value": "Deze indeling wordt niet ondersteund."
      }
     },
     "pl": {
@@ -38298,7 +38298,7 @@
     "el": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Δεν έγινε επιβεβαίωση (⁨Could not tell⁩)"
+      "value": "Δεν μπορέσαμε να διαπιστώσουμε τι έγινε (⁨Could not tell⁩)"
      }
     },
     "en": {
@@ -38316,7 +38316,7 @@
     "fa": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "تأیید نشد (⁨Could not tell⁩)"
+      "value": "مشخص نشد (⁨Could not tell⁩)"
      }
     },
     "fr": {
@@ -38328,7 +38328,7 @@
     "he": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "לא ניתן לאשר (⁨Could not tell⁩)"
+      "value": "לא ניתן לדעת (⁨Could not tell⁩)"
      }
     },
     "hi": {
@@ -38578,7 +38578,7 @@
     "he": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "טקסט שלא נקלט"
+      "value": "טקסט שלא נעשה בו שימוש"
      }
     },
     "hi": {
@@ -38864,7 +38864,7 @@
     "pt-BR": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Na fila"
+      "value": "Aguardando"
      }
     },
     "ru": {
@@ -38977,7 +38977,7 @@
     "nl": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Wacht op deze telefoon (%1$lld)"
+      "value": "In afwachting op deze telefoon (%1$lld)"
      }
     },
     "pl": {
@@ -39001,7 +39001,7 @@
     "sr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Чека на телефону (%1$lld)"
+      "value": "На телефону чекају уноси (%1$lld)"
      }
     },
     "tr": {
@@ -39066,7 +39066,7 @@
     "fa": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "ثبت شما منتظر است."
+      "value": "ثبت شما در صف است."
      }
     },
     "fr": {
@@ -39084,7 +39084,7 @@
     "hi": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "आपकी प्रविष्टि इंतज़ार में है।"
+      "value": "आपकी एंट्री कतार में है।"
      }
     },
     "hu": {
@@ -39096,13 +39096,13 @@
     "it": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "La tua voce aspetta."
+      "value": "La tua voce è in attesa."
      }
     },
     "nl": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Je invoer wacht."
+      "value": "Je invoerregel wacht."
      }
     },
     "pl": {
@@ -39298,7 +39298,7 @@
     "el": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Αρχεία καταστήματος"
+      "value": "Αρχεία μαγαζιού"
      }
     },
     "en": {
@@ -39316,7 +39316,7 @@
     "fa": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "پرونده‌های فروشگاه"
+      "value": "فایل‌های مغازه"
      }
     },
     "fr": {
@@ -39382,13 +39382,13 @@
     "tr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Mağaza dosyaları"
+      "value": "Dükkân dosyaları"
      }
     },
     "uk": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Файли магазину"
+      "value": "Файли крамниці"
      }
     }
    }
@@ -39405,7 +39405,7 @@
     "bg": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Научи програма"
+      "value": "Изучаване на програма"
      }
     },
     "cs": {
@@ -39923,7 +39923,7 @@
     "el": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Έλεγχος"
+      "value": "Αποδεικτικά στοιχεία"
      }
     },
     "en": {
@@ -40036,19 +40036,19 @@
     "cs": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Poslední akce"
+      "value": "Co se právě stalo"
      }
     },
     "de": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Letzte Aktion"
+      "value": "Was gerade passiert ist"
      }
     },
     "el": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Τελευταία ενέργεια"
+      "value": "Τι έγινε μόλις τώρα"
      }
     },
     "en": {
@@ -40090,7 +40090,7 @@
     "hu": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Legutóbbi esemény"
+      "value": "Mi történt az imént?"
      }
     },
     "it": {
@@ -40132,7 +40132,7 @@
     "tr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Son işlem"
+      "value": "Az önce olanlar"
      }
     },
     "uk": {
@@ -40149,7 +40149,7 @@
     "ar": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "المهملات"
+      "value": "سلة المهملات"
      }
     },
     "bg": {
@@ -40507,7 +40507,7 @@
     "tr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Bu sözler bu dükkân için yazılmadı."
+      "value": "Bu bilgiler bu dükkân için yazılmadı."
      }
     },
     "uk": {
@@ -40661,7 +40661,7 @@
     "cs": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "%1$@ napsal"
+      "value": "Program %1$@ napsal"
      }
     },
     "de": {
@@ -40733,7 +40733,7 @@
     "pl": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "%1$@ napisał"
+      "value": "Program %1$@ wpisał"
      }
     },
     "pt-BR": {
@@ -40745,13 +40745,13 @@
     "ru": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "%1$@ записал"
+      "value": "Программа %1$@ ввела"
      }
     },
     "sr": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "%1$@ је написао"
+      "value": "Програм %1$@ је унео"
      }
     },
     "tr": {
@@ -40763,7 +40763,7 @@
     "uk": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "%1$@ записав"
+      "value": "Програма %1$@ ввела"
      }
     }
    }
@@ -41090,7 +41090,7 @@
     "hu": {
      "stringUnit": {
       "state": "needs_review",
-      "value": "Az öné"
+      "value": "Az Öné"
      }
     },
     "it": {
