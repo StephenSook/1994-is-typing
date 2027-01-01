@@ -40,8 +40,8 @@ Both apps keep the same seven, and both hold them in the same way.
 
 | | Promise | Where |
 |---|---|---|
-| A | One function says what is known about an entry. Form, list, history and lock screen all ask it. The highest version stays beside the entry, over a new connection and a restart. While a new snapshot is needed, nothing says Saved. An answer from before the first picture is only for the time being, and it is asked again when the picture leaves the entry out. An answer about an entry on its way ends with the next picture. An undo or a record makes every picture of an older book too old, also when it is heard in a gap. A question that got no answer is asked again after 9 seconds, as long as nobody knows how the entry stands. | `Station.known`, `Station.said` |
-| B | Saved needs the receipt of this very entry: its number, its kind, its place, and a revision that the phone has seen. Every sent box stands there once with these exact words, and in a new record no other box is filled. In the file every letter counts. Only for what stood on the screen does a box with a pattern or a number rule allow for signs and leading zeros. One function decides it for the form, the list, the lock screen, the history and the disk. | `Proof.swift`, `Letters.swift` |
+| A | One function says what is known about an entry. Form, list, history and lock screen all ask it. Only an answer to `read_job` proves Saved or Undone. Everything else is a hint. See "One book" below. | `Station.said`, `Book.swift` |
+| B | Saved needs the receipt of this very entry: its number, its kind and its place. Every sent box stands there once with these exact words, and in a new record no other box is filled. In the file every letter counts. Only for what stood on the screen does a box with a pattern or a number rule allow for signs and leading zeros. One function decides it for the form, the list, the lock screen, the history and the disk. | `Proof.swift`, `Letters.swift` |
 | C | What went out once is asked about before it goes again, under the same number. A new number for the same words needs a "not known" from the shop, or a yes to the question that there may be two. A try takes its place before that question, so two taps are one. A refusal after an earlier try counts only when the shop does not know the number. | `Outbox.swift`, `Station.isThere` |
 | D | Nothing is taken that cannot be kept. The form keeps the words and says that the phone is full. | `Storage.keep`, `FormModel.hold` |
 | E | Draft, open record, search result, history and refused entry carry their shop. The change of shop and all that happens to them is one write. | `Storage.move` |
@@ -78,28 +78,35 @@ A second look at the web's late faults found four more, each with a test of its 
 
 Seeds 528, 4064, 4646, 5835 and 9554 were mistakes of the test's own shop.
 
-### One book of proofs
+### One book
 
-Everything that is heard about an entry goes through one class, `Proofs`: a picture, a message, a read, a search, a message for the lock screen. It keeps the highest version, the state, the rights under which it was heard, and a mark when two different things were said under one version. The phone keeps the same facts on the disk, so a restart forgets nothing. `packages/contract` and `docs/plan/CONTRACT.md` hold the rules.
+Everything that is heard about an entry goes through one class, `Book`, and everything about the right to see goes through `Right`. Both apps follow rules 1 to 19 of `docs/plan/CONTRACT.md`, with the times of `packages/contract/clocks.json`. In one line each:
 
-- The number of the rights only goes up. What was read under older rights leaves the screen and the disk first, and the new answer is shown after that.
-- Two different states under one version are unclear until a higher version comes, also under newer rights.
-- An answer to a question from before the newest word about the entry says nothing. `WordCount` counts these words, and the question goes out again.
-- A state counts also when the receipt beside it is missing, too large or damaged.
-- "No such job" from the shop ends the history of a number. It can begin again at version 1.
-- After every wait the entry is read again before something is done with it.
+- Only an answer to `read_job` proves Saved. What disturbs the entry after the question went out makes that answer late, and then the phone asks again.
+- Without a line, plain Saved becomes "Saved at 10:32", with the time of the question that proved it. It stays over a restart.
+- The shop's values stand on the screen only while the right to see them was confirmed in the last 30 seconds. They are records, previews, receipts, the old screen, and what the shop put into a box that nobody touched.
+- A no from the shop hides them at once. Only a question or a line that began after the no confirms the right again, and never one of the session before.
+- A search, and the reading of a record, never repeat because of their own no. The person asks again with a tap. A search that is too wide says so and hides nothing.
+- A 401 or a 410 ends the shop, also at the preview of an undo. Two calls are left out: those around an invitation, and the one that wakes the machine. A late one from the session before ends nothing.
+- A record that is being changed loses its values with them. Its key, its version and the boxes that the person touched stay, and Save reads the record again first.
+- What was typed waits after a 401 for the same person. It goes when another person signs in. A guest is the session itself, so a guest who opens a new shop is another person, and the app asks before anything goes.
+- **No value of the shop is ever written to the disk.** The phone keeps the version, the state and the time of the proof. So a restart reads the receipt again, and a full disk leaves nothing behind.
+- The file of the app has a new name, `line-3.db`. Files of the older apps are deleted whole at the start. The app is in no store, so only test phones had one.
 
-`RightsTests` walks rights that go up, restarts, late and damaged answers, failed writes, undo and two shops in any order. 3,000 walks, none failed (January 1, 2027). On the code before, the same walks fail. `ChangedTests` asks the reader about 5,000 messages that a small change made odd, and it answers like the website.
+Two limits, accepted:
+
+- A doubt ("could not tell") that a full phone could not write down is lost when the app is closed. "Saved at" stays true by its time.
+- On the lock screen the app does not say Saved without an answer of the shop. While the app is closed nobody asks, so the lock screen says Saved only after the app was opened again. There is no push from the server yet.
+
+`RightsTests` walks rights that go up, a picture with lower ones, a no, a no while the door is being asked, another person in the same shop, restarts, late and damaged answers, failed writes, undo and two shops, in any order. On January 1, 2027, 3,000 of these walks broke nothing. CI takes 300. `ConfirmTests` holds what may confirm the right, `PersonTests` holds the record that is being changed, the half typed words and the undos over a restart, and `BookTests` holds the class alone. `ChangedTests` asks the reader about 5,000 messages that a small change made odd, and it answers like the website.
 
 ### One story, one answer
 
-`packages/contract/stories` holds receipts, previews and stories that every client answers in the same way. `ReceiptTableTests` asks the form, the list, the lock screen and the disk about each receipt. `StoryTests` plays each story with the real storage, line and form, on a clock that the test moves. Both count the cases, and a word that they do not know is an error.
+`packages/contract/stories` holds receipts, previews, odd messages, random days and stories that every client answers in the same way, and `apps/stories.json` two more of the phones. `StoryTests` plays all 171 with the real storage, line and form, on a clock that the test moves. `ReceiptTableTests` asks about each receipt. Both count the cases, and a word or a step that they do not know is an error.
 
-- One story is not for the phones: they ask before they join another shop and delete the entries of the shop before, so nobody can look at such an entry later. The test proves the question and the deletion, and prints the reason.
-- One question in the story "refused for good, and then the first send arrives after all" is not asked here. The picture just before it had told the phone the same state. The test prints that too.
-- The stories found one fault: the app said "Waiting on this phone" about an entry that was already on its way, until something else happened. Now it is said at the moment it goes. When the network goes away before that, the entry waits again.
+One story is not for the phones: they ask before they join another shop and delete the entries of the shop before, so nobody can look at such an entry later. The test proves the question and the deletion, and prints the reason.
 
-These old faults were put back one at a time, and the random days failed each time: an answer from before the first picture stays, the receipt of another job, a box twice, a box too many, "goes again" counts as never sent, "waiting" counts what went out, no place taken for a try.
+On the first app of December 31, these old faults were put back one at a time, and the random days failed each time: an answer from before the first picture stays, the receipt of another job, a box twice, a box too many, "goes again" counts as never sent, "waiting" counts what went out, no place taken for a try.
 
 ### Five more faults of the web
 
@@ -138,7 +145,11 @@ The screen test holds up the main thread right after that word, until it has loo
 
 On slow cores the main thread also stood still for up to 27 seconds when the keyboard opened for the first time. The stacks that were looked at showed iOS and the test tool there, and 0 to 3 in 100 of the samples were the app's own functions.
 
-**Not explained:** once, on GitHub, the cover stood there for about 28 seconds after the return. Nothing here came near that. All of this is a simulator on a Mac. Nobody has timed a real iPhone yet.
+**Not explained:** once, on GitHub, the cover stood there for about 28 seconds after the return. Nothing here came near that. The table above is a simulator on a Mac.
+
+**On a real iPhone 17 Pro with iOS 27.2.1** (`test_home_and_back_on_a_real_phone`, run by hand, January 1, 2027): home and back five times, with the disk answering and with the disk held up in turn. The cover came off each time. Two of them were measured, one of each kind: the app had it off 0.02 s after iOS said active, and a picture of the screen was without it at 0.45 to 0.47 s, which includes the time of taking the picture.
+
+The two pictures that iOS keeps, light and dark, were copied out of the app's own folder on that phone right after it was left with a customer's name in the form. Each is one plain colour with only the app's name in the middle: 197,706 of 198,112 blocks are plain. `apps/ios/kept.py` reads such files.
 
 ## Save and the keyboard
 
@@ -175,9 +186,11 @@ Which animation it is was not looked at, and nothing was changed for it.
 
 ## What only a real phone can show
 
+Seen on a real iPhone 17 Pro with iOS 27.2.1, 13 screen tests inside the app, against the test server on the phone. They ran on the commit `274b9250`, before the rules in "One book". The cover above was seen there too. **Not seen there yet:** the page of notifications over the app, the list of last apps, the lock screen, the camera, a push.
+
 | State | Simulator | Real phone |
 |---|---|---|
-| App on the screen, away, back | tested | to do |
+| App on the screen, away, back | tested | seen, see "The cover" |
 | Server not reachable, app away, server back: the entry goes out | tested | to do, also with a locked phone and in flight mode |
 | The system closes the app, then sends and wakes it | not tested | to do |
 | The person closes the app by hand: iOS sends nothing until the next start | from Apple's documents, not tested | to do |

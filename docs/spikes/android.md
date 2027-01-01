@@ -93,8 +93,8 @@ Both apps keep the same seven, and both hold them in the same way.
 
 | | Promise | Where |
 |---|---|---|
-| A | One function says what is known about an entry. Form, list, history and lock screen all ask it. The highest version stays beside the entry, over a new connection and a restart. While a new snapshot is needed, nothing says Saved. An answer from before the first picture is only for the time being, and it is asked again when the picture leaves the entry out. An answer about an entry on its way ends with the next picture. An undo or a record makes every picture of an older book too old, also when it is heard in a gap. A question that got no answer is asked again after 9 seconds, as long as nobody knows how the entry stands. | `Now.known`, `Now.said` |
-| B | Saved needs the receipt of this very entry: its number, its kind, its place, and a revision that the phone has seen. Every sent box stands there once with these exact words, and in a new record no other box is filled. In the file every letter counts. Only for what stood on the screen does a box with a pattern or a number rule allow for signs and leading zeros. One function decides it for the form, the list, the lock screen, the history and the disk. | `Proof.kt`, `Receipt.kt` |
+| A | One function says what is known about an entry. Form, list, history and lock screen all ask it. Only an answer to `read_job` proves Saved or Undone. Everything else is a hint. See "One book" below. | `Now.said`, `Book.kt` |
+| B | Saved needs the receipt of this very entry: its number, its kind and its place. Every sent box stands there once with these exact words, and in a new record no other box is filled. In the file every letter counts. Only for what stood on the screen does a box with a pattern or a number rule allow for signs and leading zeros. One function decides it for the form, the list, the lock screen, the history and the disk. | `Proof.kt`, `Receipt.kt` |
 | C | What went out once is asked about before it goes again, under the same number. A new number for the same words needs a "not known" from the shop, or a yes to the question that there may be two. A try takes its place before that question, so two taps are one. A refusal after an earlier try counts only when the shop does not know the number. | `Outbox.kt`, `Line.isThere` |
 | D | Nothing is taken that cannot be kept. The form keeps the words and says that the phone is full. | `Session.keep`, `PhoneModel.hold` |
 | E | Draft, open record, search result, history and refused entry carry their shop. The change of shop and all that happens to them is one write. | `Session.enter` |
@@ -146,49 +146,35 @@ own in `PromiseTest`: a slow failure of the door opened a shop that was over, tw
 taps on undo made two jobs, "Keep mine" could be written twice, and an answer
 from book version 0 was still believed in a later book.
 
-### One book of proofs
+### One book
 
-Everything that is heard about an entry goes through one class, `Proofs`: a
-picture, a message, a read, a search, a message for the lock screen. It keeps
-the highest version, the state, the rights under which it was heard, and a mark
-when two different things were said under one version. The phone keeps the same
-facts on the disk, so a restart forgets nothing. `packages/contract` and
-`docs/plan/CONTRACT.md` hold the rules.
+Everything that is heard about an entry goes through one class, `Book`, and everything about the right to see goes through `Right`. Both apps follow rules 1 to 19 of `docs/plan/CONTRACT.md`, with the times of `packages/contract/clocks.json`. In one line each:
 
-- The number of the rights only goes up. What was read under older rights leaves
-  the screen and the disk first, and the new answer is shown after that.
-- Two different states under one version are unclear until a higher version
-  comes, also under newer rights.
-- An answer to a question from before the newest word about the entry says
-  nothing. `WordCount` counts these words, and the question goes out again.
-- A state counts also when the receipt beside it is missing, too large or
-  damaged.
-- "No such job" from the shop ends the history of a number. It can begin again
-  at version 1.
-- After every wait the entry is read again before something is done with it.
+- Only an answer to `read_job` proves Saved. What disturbs the entry after the question went out makes that answer late, and then the phone asks again.
+- Without a line, plain Saved becomes "Saved at 10:32", with the time of the question that proved it. It stays over a restart.
+- The shop's values stand on the screen only while the right to see them was confirmed in the last 30 seconds. They are records, previews, receipts, the old screen, and what the shop put into a box that nobody touched.
+- A no from the shop hides them at once. Only a question or a line that began after the no confirms the right again, and never one of the session before.
+- A search, and the reading of a record, never repeat because of their own no. The person asks again with a tap. A search that is too wide says so and hides nothing.
+- A 401 or a 410 ends the shop, also at the preview of an undo. Two calls are left out: those around an invitation, and the one that wakes the machine. A late one from the session before ends nothing.
+- A record that is being changed loses its values with them. Its key, its version and the boxes that the person touched stay, and Save reads the record again first.
+- What was typed waits after a 401 for the same person. It goes when another person signs in. A guest is the session itself, so a guest who opens a new shop is another person, and the app asks before anything goes.
+- **No value of the shop is ever written to the disk.** The phone keeps the version, the state and the time of the proof. So a restart reads the receipt again, and a full disk leaves nothing behind.
+- The file of the app has a new name, `line-3.db`. Files of the older apps are deleted whole at the start. The app is in no store, so only test phones had one.
 
-`RightsTest` walks rights that go up, restarts, late and damaged answers, failed
-writes, undo and two shops in any order. 3,000 walks, none failed (January 1,
-2027). On the code before, the same walks fail. `ChangedTest` asks the reader
-about 5,000 messages that a small change made odd, and it answers like the
-website.
+Two limits, accepted:
+
+- A doubt ("could not tell") that a full phone could not write down is lost when the app is closed. "Saved at" stays true by its time.
+- The notice waits for the answer of the shop too, before it says Saved. There is no push from the server yet.
+
+`RightsTest` walks rights that go up, a picture with lower ones, a no, a no while the door is being asked, another person in the same shop, restarts, late and damaged answers, failed writes, undo and two shops, in any order. On January 1, 2027, 3,000 of these walks broke nothing. CI takes 300. `ConfirmTest` holds what may confirm the right, `PersonTest` holds the record that is being changed, the half typed words and the undos over a restart, and `BookTest` holds the class alone. `ChangedTest` asks the reader about 5,000 messages that a small change made odd, and it answers like the website.
 
 ### One story, one answer
 
-`packages/contract/stories` holds receipts, previews and stories that every client
-answers in the same way. `ReceiptTableTest` asks the form, the list, the lock
-screen and the disk about each receipt. `StoryTest` plays each story with the
-real file, line and form, on a clock that the test moves. Both count the cases,
-and a word that they do not know is an error.
+`packages/contract/stories` holds receipts, previews, odd messages, random days and stories that every client answers in the same way, and `apps/stories.json` two more of the phones. `StoryTest` plays all 171 with the real file, line and form, on a clock that the test moves. `ReceiptTableTest` asks about each receipt. Both count the cases, and a word or a step that they do not know is an error.
 
-- One story is not for the phones: they ask before they join another shop and
-  delete the entries of the shop before, so nobody can look at such an entry
-  later. The test proves the question and the deletion, and prints the reason.
-- One question in the story "refused for good, and then the first send arrives
-  after all" is not asked here. The picture just before it had told the phone the
-  same state. The test prints that too.
+One story is not for the phones: they ask before they join another shop and delete the entries of the shop before, so nobody can look at such an entry later. The test proves the question and the deletion, and prints the reason.
 
-These old faults were put back one at a time, and the random days failed for six
+On the first app of December 31, these old faults were put back one at a time, and the random days failed for six
 of them: an answer from before the first picture stays, the receipt of another
 job, a box twice, a box too many, "goes again" counts as never sent, "waiting"
 counts what went out. The seventh, no place taken for a try, never made two
@@ -261,11 +247,11 @@ Never try this first on a computer with real records.
 
 ## The owner's steps
 
-1. Make the upload key and keep it. The build here is unsigned on purpose.
+1. Done: the upload key. The build here stays unsigned on purpose, and the owner signs outside of this repo.
 2. Finish the identity check of the Google developer account.
-3. Make the app record `app.typing1994.phone` in the Play Console.
-4. Make the Firebase project for pushes, and put `google-services.json` beside
-   `app/build.gradle.kts`. Git ignores it.
+3. Done: the app record `app.typing1994.phone` in the Play Console.
+4. Done: the Firebase project for pushes. Put its `google-services.json` beside
+   `app/build.gradle.kts`. Git ignores it. The app does not use it yet.
 5. Hold the phone over a car door label, a shelf code and an invitation.
 6. Ask speakers to read the words. All 19 translations are unreviewed, and the
    app says "draft" for them.
