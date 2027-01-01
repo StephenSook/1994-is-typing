@@ -33,6 +33,8 @@ class Visit {
   since = (at: number) => this.heard.filter((one) => one.at >= at);
   async rules(set: object) { return (await this.page.context().request.post('/control', { data: { set } })).json() as Promise<{ jobs: { state: string }[] }>; }
 
+  /** What was spoken in the last step. */
+  last: string[] = [];
   /** One step of the person, and everything that is spoken until it is quiet again. */
   async step(what: string, does: () => Promise<void>): Promise<string[]> {
     const from = this.heard.length;
@@ -41,7 +43,7 @@ class Visit {
     const end = Date.now() + PATIENCE;
     while (this.heard.length === from && Date.now() < end) await pause(50);
     await this.quiet(SETTLE);
-    return this.heard.slice(from).map(({ words }) => words);
+    return this.last = this.heard.slice(from).map(({ words }) => words);
   }
   /** Waits until nothing new was spoken for this long. */
   async quiet(ms: number) {
@@ -75,6 +77,11 @@ class Visit {
     }
     await expect(this.page.getByRole('button', { name: 'Save', exact: true })).toBeVisible();
   }
+  /** A box that did not say its name when the keyboard came gets a second chance: the person asks for it. */
+  async named(label: string, spoken: string[]): Promise<string[]> {
+    if (nameless(label, spoken).length) spoken.push(...await this.step('asks where the keyboard is', this.reader.where));
+    return nameless(label, spoken);
+  }
   /** Comes to the first box by the voice alone. */
   async firstBox() {
     await this.until('Name', 'nextControl', 4);
@@ -86,13 +93,11 @@ class Visit {
   async fill(name: string, last: () => Promise<unknown>) {
     const words = { name, address: '1 Way', postcode: '50010000', state: 'PE' };
     const keys = Object.keys(words) as (keyof typeof words)[];
-    let spoken: string[] = [];
+    let spoken = this.last;
     for (const key of keys) {
       const box = this.page.locator(`[name=${key}]`);
       await expect(box).toBeFocused();
-      spoken.push(...await this.step('asks where the keyboard is', this.reader.where));
-      const label = plain((await this.page.locator(`[data-field=${key}] .row-label`).textContent())!);
-      this.faults.push(...nameless(label, spoken));
+      this.faults.push(...await this.named(plain((await this.page.locator(`[data-field=${key}] .row-label`).textContent())!), spoken));
       await this.step(`types "${words[key]}"`, () => this.reader.type(words[key]));
       await expect(box).toHaveValue(words[key]);
       if (key === keys.at(-1)) break;
@@ -199,8 +204,7 @@ test('every box has a name', async ({ visit }) => {
   let spoken = await visit.step('goes to the first box', () => visit.page.locator('.ph-rows input').first().focus());
   for (const [i, { key, choice, label }] of boxes.entries()) {
     expect(await visit.page.evaluate(() => document.activeElement?.getAttribute('name'))).toBe(key);
-    spoken.push(...await visit.step('asks where the keyboard is', visit.reader.where));
-    visit.faults.push(...nameless(plain(choice ?? label), spoken));
+    visit.faults.push(...await visit.named(plain(choice ?? label), spoken));
     // A choice such as "Yes" says nothing without the question.
     if (choice !== undefined && !spoken.some((words) => holds(words, label))) visit.faults.push(`${plain(choice)}: spoken without its question "${plain(label)}"`);
     if (i < boxes.length - 1) spoken = await visit.step('Enter', visit.reader.enter);
