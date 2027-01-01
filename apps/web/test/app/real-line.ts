@@ -13,7 +13,7 @@ type Job = { id: string; kind: JobKind; shopId: string };
 export const waitingJob = (job: Pick<Job, 'id' | 'kind'>): JobInSnapshot => ({ id: job.id, kind: job.kind, state: 'waiting', stateVersion: 1, queuePosition: 0 });
 
 /** One browser with the real line. Every guest shop that it asks for is a new one, and the test can end a shop. `computer`: the door gives one, so the test can speak as the machine. */
-export function phone({ computer = false, clock, cut }: { computer?: boolean; clock?: Pick<Timers, 'now' | 'later'>; /** Answers what is asked about the power. */ cut?: (url: string) => Promise<Response> } = {}) {
+export function phone({ computer = false, clock, cut }: { computer?: boolean; clock?: Pick<Timers, 'now' | 'later'>; /** Answers what is asked about the power. */ cut?: (url: string, init: RequestInit) => Promise<Response> } = {}) {
   const all = new Map<string, string>();
   /** What this browser refuses to write. */
   const full = { of: (_name: string) => false };
@@ -29,7 +29,7 @@ export function phone({ computer = false, clock, cut }: { computer?: boolean; cl
   /** Any other call of the database, by its name. */
   const others: Record<string, (args: Record<string, unknown>) => Promise<unknown>> = {};
   /** The next time the door is asked, this is its answer. */
-  const gate: { door?: () => Promise<Response>; wake?: () => Promise<Response> } = {};
+  const gate: { door?: (shopId: string) => Promise<Response>; wake?: () => Promise<Response> } = {};
   const failure = (error: unknown) => ({ data: null, error: { code: '', ...(error as object) }, status: (error as { status?: number }).status });
   const rpc = async (name: string, args: Record<string, unknown>) => {
     if (name === 'open_guest_shop') {
@@ -45,10 +45,10 @@ export function phone({ computer = false, clock, cut }: { computer?: boolean; cl
   /** Every ring at the gate, with the job that it was for. */
   const rings: (string | undefined)[] = [];
   const request = async (url: string, init: RequestInit) => {
-    if (cut && url.includes('/cut')) return cut(url);
+    if (cut && url.includes('/cut')) return cut(url, init);
     const { shopId, jobId } = JSON.parse(String(init.body)) as { shopId: string; jobId?: string };
     if (url.endsWith('/wake')) { rings.push(jobId); if (gate.wake) return gate.wake(); }
-    if (gate.door && url.endsWith('/door')) return gate.door();
+    if (gate.door && url.endsWith('/door')) return gate.door(shopId);
     if (over.has(shopId)) return new Response(null, { status: 410 });
     if (!url.endsWith('/door')) return Response.json({ state: 'starting' }, { status: 202 });
     if (computer) return Response.json({ source: 'aws', url: 'wss://machine.example/live', token: 'only-for-this-test', port: 8080, endsAt: LATER, sees: 'everything' });
@@ -86,7 +86,7 @@ export function phone({ computer = false, clock, cut }: { computer?: boolean; cl
     const newSocket = async () => { const n = sockets.length; seq = 0; line.again(); await vi.waitFor(() => expect(sockets.length).toBeGreaterThan(n)); };
     /** The time goes on until the page looks for what other tabs left. */
     const look = async () => { await waits.splice(waits.findIndex((w) => w.ms === 15000), 1)[0]!.run(); };
-    return { look, session, now, line, is, save, end, hear, newSocket };
+    return { look, session, now, line, is, save, end, hear, newSocket, sockets };
   }
   const sentTo = () => calls.filter(([name]) => name === 'add_job').map(([, { job }]) => { const { id, shopId, kind } = job as Job; return { id, shopId, kind }; });
   return { gate, rings, open, opened, calls, sentTo, database, others, full, over, all };

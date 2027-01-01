@@ -20,10 +20,8 @@ export interface Page {
   eventNo: number;
   jobs: ReadonlyMap<string, JobInSnapshot>;
   omitted: ReadonlyMap<string, number>;
-  /** By the number of a copy: the last record that it changed, as its form and what the shop calls it. */
-  rows?: ReadonlyMap<number, string>;
-  /** The records that are not in the shop any more, by the same name, with the number of the copy in which they went. */
-  gone?: ReadonlyMap<string, number>;
+  /** The records that the live line named without a gap up to now, as their form and key, with the copy that changed them last. One that went is not among them. */
+  records?: ReadonlyMap<string, number>;
   boxes: ReadonlyMap<string, ReadonlyMap<string, EventOf<'box'>['phase']>>;
   keyboard?: EventOf<'keyboard'>;
   power?: Power;
@@ -42,4 +40,16 @@ export function initial(shopId: string): Page {
     shopId, fence: 0, seq: 0, headRev: 0, eventNo: 0, jobs: new Map(), boxes: new Map(),
     omitted: new Map(), paused: false, needSnapshot: true, needFullScreen: false,
   };
+}
+
+/** The highest version of each job that this page heard of, whatever comes late. */
+export const highest = (known: ReadonlyMap<string, number>, jobs: Iterable<JobInSnapshot>) => {
+  const all = new Map(known);
+  for (const { id, stateVersion } of jobs) all.set(id, Math.max(stateVersion, all.get(id) ?? 0));
+  return all;
+};
+
+/** Only the numbers stay, so that nothing older is believed later. */
+export function forgotten({ shopId, fence, seq, headRev, eventNo, omitted, jobs, lastSignal }: Page): Page {
+  return { ...initial(shopId), fence, seq, headRev, eventNo, omitted: highest(omitted, jobs.values()), lastSignal };
 }

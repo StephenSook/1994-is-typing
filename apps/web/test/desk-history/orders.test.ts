@@ -10,106 +10,114 @@ const dice = (seed: number) => (n: number) => { seed = (Math.imul(seed, 1664525)
 interface Row { is: string; values: Vals }
 type Book = ReadonlyMap<string, Row>;
 
-/** `keys`: how often the page heard what the shop calls a record. `own`: how often a change was sent from here. */
-function story(seed: number, keys: number, own: number, desk = 0) {
+/** `own`: how often a change was sent from here. `desk`: how often somebody types in the old program itself. `secret`: how often a box is kept from this person. */
+function story(seed: number, own: number, desk = 0, secret = 0) {
   const roll = dice(seed);
   const often = (percent: number) => roll(100) < percent;
-  const books: Book[] = [new Map([['1', { is: 'old 1', values: { name: 'OLD', state: 'PE' } }], ['2', { is: 'old 2', values: { name: 'OLD', state: 'PE' } }]])];
+  const books: Book[] = [new Map([['1', { is: 'row 1', values: { name: 'OLD', state: 'PE' } }], ['2', { is: 'row 2', values: { name: 'OLD', state: 'PE' } }]])];
   const moments: Moment[] = [];
+  const kept = ({ state, ...rest }: Vals): Pick<Moment, 'values' | 'hidden'> => (state !== undefined && often(secret) ? { values: rest, hidden: true } : { values: { ...rest, ...(state !== undefined && { state }) }, hidden: false });
   for (let rev = 1; rev <= 8; rev++) {
     const book = new Map(books[rev - 1]);
     const rows = [...book];
-    const base = { rev, jobId: `job ${rev}`, device: 'Phone', own: true, hidden: false, values: {} };
-    const adds = rows.filter(([, r]) => r.is.startsWith('job'));
+    const base = { rev, jobId: `job ${rev}`, device: 'Phone', hidden: false, values: {} };
+    const adds = rows.filter(([, r]) => r.is.startsWith('add'));
     // Somebody types in the old program itself. The page hears that, and not what it was.
     if (desk && often(desk) && rows.length) {
       const [key, row] = rows[roll(rows.length)]!;
       if (often(70)) book.set(key, { ...row, values: { ...row.values, name: ['CID', 'DAN'][roll(2)]! } }); else book.delete(key);
-      moments.push({ ...base, kind: 'desk', own: false });
+      moments.push({ ...base, kind: 'desk' });
       books.push(book);
       continue;
     }
     const kind = (['add', 'edit', 'edit', 'undo', 'restore'] as const)[roll(5)]!;
     // Few words, so that two records are often the same letter by letter.
     const word = () => ({ name: ['OLD', 'ANN', 'BEA'][roll(3)]!, state: ['PE', 'SP'][roll(2)]! });
-    if (kind === 'edit') {
+    if (kind === 'edit' && rows.length) {
       const [key, row] = rows[roll(rows.length)]!;
       const values = word();
       if (desk && often(60)) values.name = row.values.name!;
       if (values.name === row.values.name && values.state === row.values.state) values.name = `${values.name} B`;
-      const sent = often(own);
       // A receipt names only the boxes that were sent.
       const told = desk ? Object.fromEntries(Object.entries(values).filter(([k, v]) => row.values[k] !== v)) : values;
-      moments.push({ ...base, kind, values: told, ...((sent || often(keys)) && { key }), ...(sent && { row: { key, was: row.values } }) });
+      moments.push({ ...base, kind, key, ...kept(told), ...(often(own) && !secret && { was: row.values }) });
       book.set(key, { ...row, values });
     } else if (kind === 'undo' && adds.length) {
-      const [key, row] = adds[roll(adds.length)]!;
-      moments.push({ ...base, kind, of: row.is });
+      const [key] = adds[roll(adds.length)]!;
+      moments.push({ ...base, kind, key });
       book.delete(key);
     } else if (kind === 'restore' && rev > 1) {
       const of = roll(rev);
-      moments.push({ ...base, kind, of: String(of) });
+      moments.push({ ...base, kind, of });
       book.clear();
       for (const [key, row] of books[of]!) book.set(key, row);
     } else {
       // The old program gives the first free place again.
       const key = String([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].find((n) => !book.has(String(n))));
       const values = word();
-      moments.push({ ...base, kind: 'add', values, ...(often(keys) && { key }) });
-      book.set(key, { is: `job ${rev}`, values });
+      moments.push({ ...base, kind: 'add', key, ...kept(values) });
+      book.set(key, { is: `add ${rev}`, values });
     }
     books.push(book);
   }
-  return { books, moments };
+  // The page lists the newest first.
+  return { books, moments: moments.reverse() };
 }
 
-const said = (what: string, before: Vals | undefined, after: Vals | undefined) => JSON.stringify([what, ...['name', 'state'].map((k) => [before?.[k], after?.[k]]).filter(([x, y]) => x !== y)]);
-function truth(a: Book, b: Book) {
-  const byName = (book: Book) => new Map([...book.values()].map((r) => [r.is, r.values]));
-  const [x, y] = [byName(a), byName(b)];
-  return [...new Set([...x.keys(), ...y.keys()])].map((is) => said(!x.has(is) ? 'new' : !y.has(is) ? 'gone' : 'changed', x.get(is), y.get(is))).filter((s) => s !== '["changed"]').sort();
-}
-function check(keys: number, own: number, desk = 0) {
-  let [clear, all] = [0, 0];
+const KEYS = ['name', 'state'];
+/** What is told of two copies has to be true in the simple shop, and nothing that is different there may be missing. */
+function check(own: number, desk = 0, secret = 0) {
+  let [clear, all, sure, told] = [0, 0, 0, 0];
   for (let seed = 1; seed <= 400; seed++) {
-    const { books, moments } = story(seed, keys, own, desk);
+    const { books, moments } = story(seed, own, desk, secret);
     for (let a = 0; a <= 8; a++) for (let b = a + 1; b <= 8; b++) {
       const found = compare(moments, a, b, form);
+      const at = `seed ${seed}, copy ${a} and ${b}: ${JSON.stringify(moments)}`;
       all++;
       if (found.unclear.length || found.unknown.length) { expect(found.entries).toEqual([]); continue; }
       clear++;
-      const at = `seed ${seed}, copy ${a} and ${b}: ${JSON.stringify(moments)}`;
-      const real = truth(books[a]!, books[b]!);
-      // The word above a difference is one that this very entry had in one of the two copies.
+      // Nobody can know the name of a record from before. So it is found by where it stands.
+      const at1 = (name: string) => (book: Book) => [...book].find(([key, r]) => r.is === name || `row ${key}` === name)?.[1];
+      const seen = new Set<string>();
       for (const e of found.entries) {
-        const words = [books[a]!, books[b]!].flatMap((book) => [...book].filter(([key, r]) => r.is === e.id || `row:${key}` === e.id).flatMap(([, r]) => Object.values(r.values)));
-        if (e.title && !e.id.startsWith('job:')) expect(words, `${at} ${e.id}`).toContain(e.title);
-      }
-      if (found.entries.some((e) => e.boxes.some((x) => x.before === null || x.after === null))) {
-        // A word that is not known is said to be so. The number of records and every word that is shown must be right.
-        expect(found.entries.length, at).toBe(real.length);
-        for (const e of found.entries) for (const x of e.boxes) {
-          const [p, q] = [x.before, x.after];
-          expect([...books[a]!.values()].some((r) => typeof p !== 'string' || r.values[x.key] === p) && [...books[b]!.values()].some((r) => typeof q !== 'string' || r.values[x.key] === q), at).toBe(true);
+        told++;
+        const name = e.id.replace(/^(new|gone) /, '');
+        const [x, y] = [books[a]!, books[b]!].map(at1(name));
+        for (const r of [x, y]) if (r) seen.add(r.is);
+        if (e.title) expect([x, y].flatMap((r) => Object.values(r?.values ?? {})), at).toContain(e.title);
+        if (e.what === 'unsure') continue;
+        sure++;
+        if (e.what === 'changed') {
+          expect(x?.is, at).toBe(y?.is);
+          expect(e.boxes, at).toEqual(KEYS.filter((k) => x!.values[k] !== y!.values[k]).map((key) => ({ key, before: x!.values[key], after: y!.values[key] })));
+          expect(e.boxes.length, at).toBeGreaterThan(0);
+        } else {
+          const side = e.what === 'new' ? 'after' : 'before';
+          for (const box of e.boxes) expect((e.what === 'new' ? y : x)?.values[box.key], at).toBe(box[side]);
+          if (!e.hidden && !desk) expect(e.boxes.length, at).toBe(2);
         }
-      } else {
-        const side = (e: (typeof found.entries)[number], s: 'before' | 'after') => Object.fromEntries(e.boxes.map((x) => [x.key, x[s] ?? undefined])) as Vals;
-        expect(found.entries.map((e) => said(e.what, side(e, 'before'), side(e, 'after'))).sort(), at).toEqual(real);
       }
+      const rows = (book: Book) => new Map([...book.values()].map((r) => [r.is, JSON.stringify(r.values)]));
+      const [p, q] = [rows(books[a]!), rows(books[b]!)];
+      for (const is of new Set([...p.keys(), ...q.keys()])) if (p.get(is) !== q.get(is)) expect(seen.has(is), `${at} misses ${is}`).toBe(true);
     }
   }
-  return clear / all;
+  return { clear: clear / all, sure: sure / told };
 }
 
-it('with every name known, every comparison is told, and is the same as in the simple shop', () => { expect(check(100, 100)).toBe(1); });
-it('with some names unknown, what is told is still right, and the rest says that it cannot tell', () => {
-  const part = check(50, 60);
-  expect(part).toBeGreaterThan(0.3);
-  expect(part).toBeLessThan(1);
+it('with every change sent from here, every comparison is told and sure, and is the same as in the simple shop', () => { expect(check(100)).toEqual({ clear: 1, sure: 1 }); });
+it('with changes that others sent, what is told is still right, and the rest says that it cannot tell', () => {
+  const part = check(30);
+  expect(part.clear).toBe(1);
+  expect(part.sure).toBeGreaterThan(0.5);
 });
-it('with no name known, what is told is still right', () => { expect(check(0, 50)).toBeGreaterThan(0.2); });
+it('with boxes that this person may not see, nothing is called changed that can be the same', () => {
+  const part = check(100, 0, 50);
+  expect(part.sure).toBeGreaterThan(0.3);
+  expect(part.sure).toBeLessThan(1);
+});
 it('with somebody at the old program in between, nothing old is shown as if it stood there', () => {
-  const part = check(100, 30, 20);
-  expect(part).toBeGreaterThan(0.2);
-  expect(part).toBeLessThan(1);
+  const part = check(30, 20);
+  expect(part.clear).toBeGreaterThan(0.2);
+  expect(part.clear).toBeLessThan(1);
 });

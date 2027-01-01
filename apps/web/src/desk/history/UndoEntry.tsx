@@ -1,42 +1,65 @@
 import type { UndoPreview, Vals } from '@1994/contract';
-import { useEffect, useRef } from 'react';
-import { settled, stateOf } from '../../app/now';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useWords } from '../../words/use';
 import type { DeskState } from '../types';
+import { open, type Question } from './asked';
 import { boxesFor } from './rights';
+import { useQuestion } from './useQuestion';
 import type { useSay } from './useSay';
-import { useUndo } from './useUndo';
 
 /** Takes one entry back: what would go, how much stays, and only then the button. */
 export function UndoEntry({ state, target, say }: { state: DeskState; target: string; say: ReturnType<typeof useSay> }) {
+  const { now, form, act: { previewUndo, undo } } = state;
   const { t } = useWords();
-  const { undo, job, waits: blind, rest, ask, yes } = useUndo(state, target);
-  const open = undo.at === 'shown' || undo.at === 'sending';
-  const button = useRef<HTMLButtonElement>(null);
-  const was = useRef(open);
-  // The answer that had the keyboard is gone, so it goes back to the button that asked.
-  useEffect(() => { if (was.current && !open) button.current?.focus(); was.current = open; }, [open]);
-  const wish = state.now.mine.find((m) => m.kind === 'undo' && m.of === target);
-  if (!ask || !yes) return null;
-  if (undo.at === 'shown' || undo.at === 'sending') {
-    const { gone, laterJobs } = undo.preview;
+  const { q, waits, over, ask, leave } = useQuestion(now);
+  /** What the shop answered to this one question: what would go, and the record that the receipt has to name. */
+  const [answer, setAnswer] = useState<{ to: Question; preview: UndoPreview; key: string }>();
+  const [none, setNone] = useState(false);
+  const self = useRef<HTMLDivElement>(null);
+  /** The keyboard goes on to the next step only when it was still in this one. */
+  const had = useRef(false);
+  const go = (change: () => void) => { had.current = !!self.current?.contains(document.activeElement); change(); };
+  useLayoutEffect(() => { if (had.current) self.current?.querySelector<HTMLElement>('[data-first]')?.focus(); had.current = false; });
+  // The shop can need minutes. Whoever says no, or whose question is over, does not wait for it any longer.
+  useEffect(() => {
+    if (!q || !previewUndo) return;
+    const own = new AbortController();
+    void previewUndo(target, own.signal, q.shopId).then((preview) => {
+      if (own.signal.aborted) return;
+      const file = (form as { file?: string }).file ?? preview?.gone[0]?.file;
+      const key = preview?.gone.find((row) => row.file === file)?.key;
+      const good = preview?.targetJobId === target && preview.expectedHead === q.head && key !== undefined;
+      go(() => { if (good) setAnswer({ to: q, preview, key }); else { leave(); setNone(true); } });
+    });
+    return () => own.abort();
+    // Only a new question asks the shop.
+  }, [q]);
+  if (!previewUndo || !undo) return null;
+
+  const keep = () => go(leave);
+  const start = () => go(() => { setNone(false); ask(open(now, 'undo', '', target)); });
+  const details = `goes-${target}`;
+  if (q && answer?.to === q) {
+    const { preview, key } = answer;
     return (
-      <div className="hist-undo" role="group" aria-label={t('undoAsk')}>
-        <h4>{say('goes')}</h4>
-        {gone.map((row) => <GoneRow key={`${row.file} ${row.key}`} row={row} state={state} say={say} />)}
-        <p>{say('stays', { n: laterJobs })}</p>
-        <Pair no={t('buttonKeep')} yes={t('buttonUndo')} busy={undo.at === 'sending'} waits={blind} onNo={rest} onYes={() => void yes()} />
+      <div className="hist-undo" role="group" aria-label={t('undoAsk')} ref={self}>
+        <div id={details}>
+          <h4>{say('goes')}</h4>
+          {preview.gone.map((row) => <GoneRow key={`${row.file} ${row.key}`} row={row} state={state} say={say} />)}
+          <p>{say('stays', { n: preview.laterJobs })}</p>
+        </div>
+        <div className="hist-pair">
+          <button type="button" data-first aria-describedby={details} onClick={keep}>{t('buttonKeep')}</button>
+          <button type="button" aria-disabled={waits} onClick={() => { if (!waits) { keep(); void undo(preview, { ...q, target: key }); } }}>{t('buttonUndo')}</button>
+        </div>
       </div>
     );
   }
-  // After the yes: with an answer the job tells the rest. Without one it is not known, and without a job nothing went.
-  const why = undo.at === 'over' ? say(undo.why) : undo.at === 'none' ? say('noAnswer') : undo.at === 'sent' ? (!wish ? say('refused') : !wish.taken ? say('noClear') : '') : '';
-  const waits = undo.at === 'asking' || (undo.at === 'sent' && !why && (!settled(job) || stateOf(state.now, job!) === 'refreshing'));
   return (
-    <div className="hist-undo" data-asking={undo.at === 'asking' || undefined}>
-      <p role="status">{undo.at === 'asking' ? say('looking') : why}</p>
-      <button type="button" ref={button} aria-disabled={waits} onClick={() => { if (!waits) void ask(); }}>{why ? say('again') : say('undoThis')}</button>
-      {undo.at === 'asking' && <button type="button" onClick={() => { rest(); button.current?.focus(); }}>{t('buttonKeep')}</button>}
+    <div className="hist-undo" data-asking={!!q || undefined} ref={self}>
+      <p role="status">{q ? say('looking') : none ? say('noAnswer') : over ? say('moved') : ''}</p>
+      {q ? <button key="keep" type="button" data-first onClick={keep}>{t('buttonKeep')}</button>
+        : <button key="ask" type="button" data-first onClick={start}>{none || over ? say('again') : say('undoThis')}</button>}
     </div>
   );
 }
@@ -51,17 +74,5 @@ function GoneRow({ row, state: { form }, say }: { row: UndoPreview['gone'][numbe
       <table className="hist-gone"><tbody>{seen.map((b) => <tr key={b.key}><th scope="row">{b.label}</th><td><bdi>{b.text}</bdi></td></tr>)}</tbody></table>
       {more && <p>{say('rest')}</p>}
     </>
-  );
-}
-
-function Pair({ no, yes, busy, waits, onNo, onYes }: { no: string; yes: string; busy: boolean; waits: boolean; onNo: () => void; onYes: () => void }) {
-  const first = useRef<HTMLButtonElement>(null);
-  // The quiet answer has the keyboard first.
-  useEffect(() => { first.current?.focus(); first.current?.scrollIntoView?.({ block: 'nearest' }); }, []);
-  return (
-    <div className="hist-pair">
-      <button type="button" ref={first} aria-disabled={busy} onClick={() => { if (!busy) onNo(); }}>{no}</button>
-      <button type="button" aria-disabled={busy || waits} onClick={() => { if (!busy && !waits) onYes(); }}>{yes}</button>
-    </div>
   );
 }

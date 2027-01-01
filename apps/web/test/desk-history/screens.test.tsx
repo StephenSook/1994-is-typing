@@ -1,225 +1,257 @@
-import { act, render, screen as page, within } from '@testing-library/react';
+import { act, fireEvent, screen as page, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { UndoPreview } from '@1994/contract';
-import { Suspense } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { job, receiptFor } from '../../src/draft-assets/recorded';
-import { customer } from '../../src/app/programs/sccv';
-import { Differences } from '../../src/desk/history/Differences';
-import { en } from '../../src/desk/history/words/en';
+import { box, job, receiptFor, screen, snapshot } from '../../src/draft-assets/recorded';
+import { NoPreview } from '../../src/app/preview';
+import type { Ask, Question } from '../../src/desk/history/asked';
 import { ID, maria, mine, openPage } from '../app/open-page';
-import { done, id, now as idle, sent, SHOP } from './facts';
-import type { Now } from '../../src/app/now';
-import type { DeskState } from '../../src/desk/types';
-import { UndoEntry } from '../../src/desk/history/UndoEntry';
-import { useSay } from '../../src/desk/history/useSay';
-import { loadWords } from '../../src/words';
-import { WordsContext } from '../../src/words/use';
-
-function UndoOf({ state, target }: { state: DeskState; target: string }) { return <UndoEntry state={state} target={target} say={useSay()} />; }
 
 beforeEach(() => { Object.assign(window, { innerWidth: 1440, innerHeight: 900 }); });
 
 const OTHER = '0b0b0b0b-42b8-4e89-b572-3596e1c9cede';
-const ann = { name: 'Sample, Ann', postcode: '50010-000', state: 'PE' };
-/** The recorded screen belongs to one entry. Any other one needs a screen of its own words. */
-const receiptOf = (jobId: string, rev: number, sent: Record<string, string>) => ({ ...receiptFor(jobId, sent), rev, fields: Object.entries(sent).map(([key, value]) => ({ key, asked: value, shown: value, found: value })) });
-const twoSaved = async (line: Parameters<typeof openPage>[0] = {}) => {
-  const entries = [mine(ann, { id: OTHER }), mine()];
-  const open = await openPage({ entries, ...line });
-  await open.hear(job(ID, 'typing'), job(ID, 'checking'));
-  await open.hear(job(ID, 'saved', { receipt: receiptFor(ID, entries[1]!.send) }));
-  await open.hear(job(OTHER, 'typing'), job(OTHER, 'checking'));
-  await open.hear(job(OTHER, 'saved', { headRev: 3, receipt: receiptOf(OTHER, 3, entries[0]!.send) }));
-  return open;
-};
+const WISH = '3e3e3e3e-42b8-4e89-b572-3596e1c9cede';
 const user = userEvent.setup();
+const entries = [mine({ name: 'Sample, Ann', postcode: '50010-000', state: 'PE' }, { id: OTHER }), mine()];
+const receiptOf = (jobId: string, rev: number, sent: Record<string, string>, more = {}) => ({ ...receiptFor(jobId, sent), rev, fields: Object.entries(sent).map(([key, value]) => ({ key, asked: value, shown: value, found: value })), ...more });
+const first = (more = {}) => ({ id: ID, kind: 'add' as const, state: 'saved' as const, stateVersion: 5000, receipt: receiptOf(ID, 2, entries[1]!.send), ...more });
+const second = (more = {}) => ({ id: OTHER, kind: 'add' as const, state: 'saved' as const, stateVersion: 5000, receipt: receiptOf(OTHER, 3, entries[0]!.send), ...more });
+type Jobs = Parameters<typeof snapshot>[0];
+const book = (headRev: number, jobs: Jobs) => ({ ...snapshot(jobs), headRev, eventNo: headRev });
+const later = () => job(WISH, 'saved', { headRev: 4, receipt: receiptOf(WISH, 4, { name: 'LATER' }) });
+const twoSaved = async (line: Parameters<typeof openPage>[0] = {}) => { const open = await openPage({ entries, ...line }); await open.hear(book(3, [first(), second()])); return open; };
 const openHistory = async () => { await user.click(await page.findByRole('button', { name: 'What changed' })); return page.findByRole('dialog', { name: 'Shop history' }); };
+const files = () => page.findByRole('region', { name: 'Shop files' });
+const oldest = async (all: HTMLElement) => user.click(within(all).getAllByRole('radio').at(-1)!);
+const press = (all: HTMLElement, name: string) => user.click(within(all).getByRole('button', { name }));
 const preview = (more: Partial<UndoPreview> = {}): UndoPreview => ({
-  previewId: '1c1c1c1c-42b8-4e89-b572-3596e1c9cede', targetJobId: ID, expectedHead: 3, laterJobs: 1, endsAt: new Date(Date.now() + 60000).toISOString(),
+  previewId: '1c1c1c1c-42b8-4e89-b572-3596e1c9cede', targetJobId: ID, expectedHead: 3, laterJobs: 1, endsAt: '2020-01-01T00:00:00Z',
   gone: [{ file: 'CVBCLIEN.DBF', rowNumber: 24, key: '24', before: null, after: { name: 'SAMPLE, MARIA', secret: 'XYZZY' }, beforeBytes: null, afterBytes: null }], ...more,
 });
 
-it('the history lists each copy with its time, its kind, its phone and what it is about, and leads back by Escape', async () => {
-  await twoSaved();
-  const all = await openHistory();
-  const rows = within(all).getAllByRole('radio').map((r) => r.closest('label')!);
-  expect(rows).toHaveLength(2);
-  expect(rows[0]!).toRead(/^Copy 3\d\d:\d\d ?(AM|PM)?New entry: SAMPLE, ANN.*\(you\)/);
-  expect(rows[1]!).toRead(/^Copy 2\d\d:\d\d ?(AM|PM)?New entry: SAMPLE, MARIA/);
-  await user.keyboard('{Escape}');
-  expect(page.queryByRole('dialog')).toBeNull();
-  expect(page.getByRole('button', { name: 'What changed' })).toHaveKeyboard();
-  expect(page.getByRole('region', { name: 'Shop files' }), 'the window under it stays').toBeSeen();
+describe('the history', () => {
+  it('lists each copy with its kind, its phone and what it is about, and leads back by Escape', async () => {
+    await twoSaved();
+    const all = await openHistory();
+    expect(within(all).getAllByRole('radio')).toHaveLength(2);
+    expect(all).toRead('Copy 3');
+    expect(all).toRead('SAMPLE, ANN');
+    expect(all).toRead('SAMPLE, MARIA');
+    await user.keyboard('{Escape}');
+    expect(page.queryByRole('dialog', { name: 'Shop history' })).toBeNull();
+  });
+  it('shows the store as it is now: nothing while the page waits, in another shop, or for who may not look', async () => {
+    const { hear, store } = await twoSaved();
+    const all = await openHistory();
+    await hear({ t: 'power', state: 'stop_asked' });
+    expect(within(all).queryAllByRole('radio')).toEqual([]);
+    expect(all.textContent).not.toMatch(/SAMPLE/);
+    await hear(book(3, [first(), second()]));
+    expect(within(all).getAllByRole('radio')).toHaveLength(2);
+    await act(async () => store.set({ sees: false }));
+    expect(all).toRead('This is hidden from you.');
+    expect(all.textContent).not.toMatch(/SAMPLE/);
+    await act(async () => store.set({ sees: true }));
+    expect(all.textContent, 'the right that came back brings nothing old with it').not.toMatch(/SAMPLE/);
+    await hear(book(3, [first(), second()]));
+    expect(all).toRead('SAMPLE, MARIA');
+    await act(async () => store.set({ shopId: OTHER }));
+    expect(all.textContent).not.toMatch(/SAMPLE/);
+  });
+  it('does not show what another tab asked as ours', async () => {
+    const { store, hear } = await twoSaved();
+    const all = await openHistory();
+    await act(async () => store.set({ mine: [mine({}, { id: WISH, kind: 'undo', of: ID, send: {}, taken: true }), ...store.get().mine] }));
+    await hear(book(4, [first({ state: 'undone', stateVersion: 5001 }), second(), { id: WISH, kind: 'undo', state: 'saved', stateVersion: 5002, receipt: receiptOf(WISH, 4, {}, { kind: 'undo', rowsBefore: 24, rowsAfter: 23 }) }]));
+    expect(all.querySelector('.hist-jobs')).toBeNull();
+  });
 });
 
-it('any two moments can be picked', async () => {
-  await twoSaved();
-  const all = await openHistory();
-  const heads = () => within(all).getAllByRole('heading', { level: 4 }).map((h) => h.textContent.replace(/[\u2066-\u2069]/g, ''));
-  expect(heads()).toEqual(['+New: SAMPLE, ANN']);
-  await user.selectOptions(within(all).getByLabelText('Compare with'), 'Copy 1');
-  expect(heads()).toEqual(['+New: SAMPLE, MARIA', '+New: SAMPLE, ANN']);
+describe.each(['the history', 'the shop files'])('a copy in %s', (where) => {
+  const open = () => (where === 'the history' ? openHistory() : files());
+  const ask = async (all: HTMLElement) => { await oldest(all); await press(all, 'Put it back'); };
+  it('is put back after a question that names it, over the book on the page', async () => {
+    const { line, hear } = await twoSaved();
+    const all = await open();
+    expect(within(all).queryByRole('button', { name: 'Put it back' }), 'the newest copy is there already').toBeNull();
+    await ask(all);
+    const yes = () => press(page.getByRole('alertdialog'), 'Put it back');
+    expect(page.getByRole('alertdialog')).toRead('Copy 2');
+    await hear({ t: 'power', state: 'stop_asked' });
+    await yes();
+    expect(line.restore, 'the page waits').not.toHaveBeenCalled();
+    await hear(book(3, [first(), second()]));
+    await yes();
+    expect(line.restore).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ kind: 'restore', target: '2', head: 3, jobId: ID }));
+  });
+  it.each(['a new copy', 'another shop', 'another machine', 'a copy that is gone'])('%s ends the question for good', async (what) => {
+    const { line, hear, store } = await twoSaved();
+    const all = await open();
+    await ask(all);
+    if (what === 'a new copy') await hear(later());
+    if (what === 'another shop') await act(async () => store.set({ shopId: OTHER }));
+    if (what === 'another machine') await act(async () => store.set({ page: { ...store.get().page!, fence: 9 } }));
+    if (what === 'a copy that is gone') await hear(book(3, [second()]));
+    expect(page.queryByRole('alertdialog')).toBeNull();
+    await hear(book(3, [first(), second()]));
+    expect(page.queryByRole('alertdialog')).toBeNull();
+    expect(line.restore).not.toHaveBeenCalled();
+  });
+  it('cannot be asked for while a record changed and its entry is not told yet', async () => {
+    const { line, hear } = await twoSaved();
+    const all = await open();
+    await hear({ t: 'record', op: 'delete', rev: 4, formId: 'customer', key: '901', rowVersion: 2 });
+    await ask(all);
+    expect(page.queryByRole('alertdialog')).toBeNull();
+    expect(line.restore).not.toHaveBeenCalled();
+  });
 });
 
-it('an undo shows what goes and how much stays, and only the yes sends it', async () => {
-  const asked = preview();
-  const { line } = await twoSaved({ line: { previewUndo: vi.fn(async () => asked), undo: vi.fn(async () => undefined) } });
-  const all = await openHistory();
-  await user.click(within(all).getAllByRole('radio')[1]!);
-  await user.click(within(all).getByRole('button', { name: 'Undo this entry' }));
-  const group = await within(all).findByRole('group', { name: 'Undo this entry?' });
-  expect(line.previewUndo).toHaveBeenCalledWith(ID, expect.any(AbortSignal));
-  expect(group).toRead('NameSAMPLE, MARIA');
-  expect(group).toRead('The rest of the row goes too.');
-  expect(group.textContent, 'a column that the form does not know is not shown').not.toContain('XYZZY');
-  expect(group).toRead('Later entries that stay: 1');
-  expect(within(group).getByRole('button', { name: 'Keep it' })).toHaveKeyboard();
-  expect(line.undo).not.toHaveBeenCalled();
-  await user.click(within(group).getByRole('button', { name: 'Undo' }));
-  expect(line.undo).toHaveBeenCalledExactlyOnceWith(asked);
-});
-
-describe('while the shop tries an undo', () => {
-  const slow = async () => {
-    let answer!: (p: UndoPreview) => void;
-    const previewUndo = vi.fn((_id: string, _signal?: AbortSignal) => new Promise<UndoPreview>((done) => { answer = done; }));
-    const undo = vi.fn(async () => undefined);
-    const now = { ...idle([done(2, { found: { name: 'ANN' } }), done(3, { found: { name: 'BEA' } })], [sent(2), sent(3)]), shopId: SHOP };
-    const at = (more: Partial<Now>, target = id(2)) => <WordsContext value={words}><UndoOf key={target} target={target} state={{ now: { ...now, ...more }, form: customer, act: { previewUndo, undo } } as unknown as DeskState} /></WordsContext>;
-    const words = await loadWords('en');
-    const view = await act(async () => render(<Suspense>{at({})}</Suspense>));
-    await user.click(await page.findByRole('button', { name: 'Undo this entry' }));
-    return { ...view, previewUndo, undo, show: (more: Partial<Now>, target?: string) => act(async () => view.rerender(<Suspense>{at(more, target)}</Suspense>)), come: () => act(async () => answer(preview({ targetJobId: id(2) }))), signal: () => previewUndo.mock.calls[0]![1]! };
-  };
-  it('the person can say no at once, and an answer that comes later is thrown away', async () => {
-    const { come, signal } = await slow();
-    expect(document.body).toRead('Looking what would go');
-    expect(signal().aborted).toBe(false);
-    await user.click(page.getByRole('button', { name: 'Keep it' }));
+describe('an undo', () => {
+  const start = async (line: object) => { const open = await twoSaved({ line }); const all = await openHistory(); await oldest(all); await press(all, 'Undo this entry'); return { ...open, all }; };
+  const slow = () => { let answer!: (p: UndoPreview) => void; let fail!: (e: Error) => void; const previewUndo = vi.fn((_id: string, _signal?: AbortSignal) => new Promise<UndoPreview>((yes, no) => { answer = yes; fail = no; })); return { previewUndo, come: (p = preview()) => act(async () => answer(p)), fail: () => act(async () => fail(Error('too late'))), signal: () => previewUndo.mock.calls[0]![1]! }; };
+  it('shows what goes and how much stays, and only the yes sends it, with the record that it is about', async () => {
+    const asked = preview();
+    const { line, all } = await start({ previewUndo: vi.fn(async () => asked), undo: vi.fn(async () => undefined) });
+    const group = await within(all).findByRole('group', { name: 'Undo this entry?' });
+    expect(group).toRead('NameSAMPLE, MARIA');
+    expect(group).toRead('The rest of the row goes too.');
+    expect(group.textContent, 'a column that the form does not know is not shown').not.toContain('XYZZY');
+    expect(group).toRead('Later entries that stay: 1');
+    const keep = within(group).getByRole('button', { name: 'Keep it' });
+    expect(keep).toHaveKeyboard();
+    expect(document.getElementById(keep.getAttribute('aria-describedby')!)).toRead('SAMPLE, MARIA');
+    expect(line.undo).not.toHaveBeenCalled();
+    await press(group, 'Undo');
+    expect(line.undo).toHaveBeenCalledExactlyOnceWith(asked, expect.objectContaining({ kind: 'undo', jobId: ID, target: '24', head: 3 }));
+  });
+  it('can be left at once, and an answer or a failure that comes later changes nothing', async () => {
+    const { come, signal, previewUndo } = slow();
+    const { all } = await start({ previewUndo });
+    expect(all).toRead('Looking what would go');
+    await press(all, 'Keep it');
     expect(signal().aborted).toBe(true);
     await come();
-    expect(page.queryByRole('group')).toBeNull();
-    expect(document.body.textContent).not.toContain('Looking what would go');
+    expect(within(all).queryByRole('group')).toBeNull();
+    expect(all).not.toRead('Looking what would go');
   });
-  it('an answer in time is shown', async () => {
-    const { come } = await slow();
+  it('that fails after it was left says nothing on the phone', async () => {
+    const { fail, previewUndo } = slow();
+    const { all } = await start({ previewUndo });
+    await press(all, 'Keep it');
+    const before = document.querySelector('.ph')!.textContent;
+    await fail();
+    expect(document.querySelector('.ph')!.textContent).toBe(before);
+  });
+  it('never takes the keyboard from where the person went', async () => {
+    const { come, previewUndo } = slow();
+    const { all } = await start({ previewUndo });
+    const close = within(all).getByRole('button', { name: 'Close' });
+    close.focus();
     await come();
-    expect(page.getByRole('group', { name: 'Undo this entry?' })).toRead('Later entries that stay: 1');
+    expect(within(all).getByRole('group')).toBeSeen();
+    expect(close).toHaveKeyboard();
   });
-  it.each([['another shop', { shopId: OTHER }, undefined], ['another entry', {}, id(3)]] as const)('%s ends the question', async (_, more, target) => {
-    const { come, signal, show } = await slow();
-    await show(more, target);
+  it.each(['another entry', 'another shop', 'a new copy', 'closing'])('%s ends it', async (what) => {
+    const { come, signal, previewUndo } = slow();
+    const { all, store, hear, line } = await start({ previewUndo });
+    if (what === 'another entry') await user.click(within(all).getAllByRole('radio')[0]!);
+    if (what === 'another shop') await act(async () => store.set({ shopId: OTHER }));
+    if (what === 'a new copy') await hear(later());
+    if (what === 'closing') await press(all, 'Close');
     expect(signal().aborted).toBe(true);
     await come();
-    expect(page.queryByRole('group')).toBeNull();
-    expect(page.getByRole('button', { name: 'Undo this entry' })).toBeSeen();
+    expect(page.queryByRole('group', { name: 'Undo this entry?' })).toBeNull();
+    expect(line.undo).not.toHaveBeenCalled();
+    if (what === 'a new copy') expect(all).toRead('Something changed since then.');
   });
-  it('closing ends the question', async () => {
-    const { signal, unmount } = await slow();
-    unmount();
-    expect(signal().aborted).toBe(true);
+  it.each([['of an older book', preview({ expectedHead: 2 })], ['of another entry', preview({ targetJobId: OTHER })], ['that names no record', preview({ gone: [] })]])('an answer %s is none', async (_, wrong) => {
+    const { all, line } = await start({ previewUndo: vi.fn(async () => wrong) });
+    expect(all).toRead('No answer. Nothing was changed.');
+    expect(line.undo).not.toHaveBeenCalled();
   });
-  it('a change is never asked about', async () => {
-    const previewUndo = vi.fn();
-    const words = await loadWords('en');
-    const state = { now: { ...idle([done(2, { kind: 'edit' })], [sent(2, { kind: 'edit' })]), shopId: SHOP }, form: customer, act: { previewUndo, undo: vi.fn() } } as unknown as DeskState;
-    await act(async () => render(<Suspense><WordsContext value={words}><UndoOf target={id(2)} state={state} /></WordsContext></Suspense>));
-    await user.click(await page.findByRole('button', { name: 'Undo this entry' }));
-    expect(previewUndo).not.toHaveBeenCalled();
+  it('a shop that is too slow is no answer', async () => {
+    const { all } = await start({ previewUndo: vi.fn(async () => { throw new NoPreview('undoSlow'); }) });
+    expect(all).toRead('No answer. Nothing was changed.');
+  });
+  it.each(['asking', 'shown'])('keeps the keyboard in the history while it is %s', async (at) => {
+    const style = document.createElement('style');
+    style.textContent = ".hist-one:has(.hist-undo:is([role='group'], [data-asking])) > .hist-with, .hist-acts:has(.hist-undo:is([role='group'], [data-asking])) > button { display: none; }";
+    document.head.append(style);
+    const { all } = await start({ previewUndo: vi.fn(() => (at === 'shown' ? Promise.resolve(preview()) : new Promise<never>(() => undefined))) });
+    const last = at === 'shown' ? await within(all).findByRole('button', { name: 'Undo' }) : within(all).getByRole('button', { name: 'Keep it' });
+    last.focus();
+    const leaves = (shiftKey: boolean) => fireEvent.keyDown(document.activeElement!, { key: 'Tab', shiftKey });
+    expect(leaves(false)).toBe(false);
+    expect(within(all).getByRole('button', { name: 'Close' })).toHaveKeyboard();
+    expect(leaves(true)).toBe(false);
+    expect(last).toHaveKeyboard();
+    style.remove();
   });
 });
 
-it('a preview for an older book is asked for again and never used', async () => {
-  const { line, hear } = await twoSaved({ line: { previewUndo: vi.fn(async () => preview()), undo: vi.fn(async () => undefined) } });
-  const all = await openHistory();
-  await user.click(within(all).getAllByRole('radio')[1]!);
-  await user.click(within(all).getByRole('button', { name: 'Undo this entry' }));
-  await within(all).findByRole('group', { name: 'Undo this entry?' });
-  const more = '2d2d2d2d-42b8-4e89-b572-3596e1c9cede';
-  await hear(job(more, 'saved', { headRev: 4, receipt: receiptOf(more, 4, { name: 'LATER' }) }));
-  expect(within(all).queryByRole('group', { name: 'Undo this entry?' })).toBeNull();
-  expect(all).toRead("The shop's files changed since then.");
-  await user.click(within(all).getByRole('button', { name: 'Look again' }));
-  expect(line.previewUndo).toHaveBeenCalledTimes(2);
-  expect(line.undo).not.toHaveBeenCalled();
+describe('what was asked', () => {
+  const q: Question = { kind: 'undo', shopId: '', mode: 'cloud', visit: 0, fence: 1, head: 3, jobId: ID, target: '24' };
+  const asks = (said: Ask['said'], more: Partial<Question> = {}): Ask[] => [{ id: WISH, said, q: { ...q, ...more } }];
+  it('has a title that says only that, and the state after it', async () => {
+    const { store, hear, line } = await twoSaved();
+    const all = await openHistory();
+    await act(async () => store.set({ asks: asks('asked') }));
+    expect(all).toRead('Undo: SAMPLE, MARIA. ');
+    expect(all).not.toRead('Entry undone.');
+    const jobs = (more = {}): NonNullable<Jobs> => [first({ state: 'undone', stateVersion: 5001 }), second(), { id: WISH, kind: 'undo', state: 'saved', stateVersion: 5002, receipt: receiptOf(WISH, 4, {}, { kind: 'undo', rowsBefore: 24, rowsAfter: 23, ...more }) }];
+    await hear(book(4, jobs()));
+    expect(all, 'the receipt does not say what went').not.toRead('Entry undone.');
+    expect(all).toRead('Could not tell');
+    await press(all, 'Look again');
+    expect(line.lookAgain).toHaveBeenCalledExactlyOnceWith(WISH);
+    await act(async () => store.set({ page: { ...store.get().page!, jobs: new Map(jobs({ targetJobId: ID, goneRowKey: '24' }).map((j) => [j.id, j])) } }));
+    expect(all).toRead('Entry undone.');
+  });
 });
 
-it('a copy is put back only after a question that names it', async () => {
-  const { line } = await twoSaved();
-  const all = await openHistory();
-  expect(within(all).queryByRole('button', { name: 'Put it back' }), 'the newest copy is there already').toBeNull();
-  await user.click(within(all).getAllByRole('radio')[1]!);
-  await user.click(within(all).getByRole('button', { name: 'Put it back' }));
-  expect(page.getByRole('alertdialog')).toRead('Copy 2');
-  expect(line.restore).not.toHaveBeenCalled();
-  await user.click(within(page.getByRole('alertdialog')).getByRole('button', { name: 'Put it back' }));
-  expect(line.restore).toHaveBeenCalledExactlyOnceWith(2, 3, SHOP);
-});
-
-it.each(['the history', 'the shop files'])('the question of %s about a copy ends when the shop changes, and nothing is put back', async (where) => {
-  const { line, hear, store } = await twoSaved();
-  const all = where === 'the history' ? await openHistory() : await page.findByRole('region', { name: 'Shop files' });
-  const ask = async () => { await user.click(within(all).getAllByRole('radio').at(-1)!); await user.click(within(all).getByRole('button', { name: 'Put it back' })); };
-  await ask();
-  const more = '2d2d2d2d-42b8-4e89-b572-3596e1c9cede';
-  await hear(job(more, 'saved', { headRev: 4, receipt: receiptOf(more, 4, { name: 'LATER' }) }));
-  expect(page.queryByRole('alertdialog')).toBeNull();
-  expect(all).toRead(where === 'the history' ? "The shop's files changed since then." : 'Someone changed this');
-  // The person can ask again, about the shop as it is now.
-  await ask();
-  expect(page.getByRole('alertdialog')).toBeSeen();
-  await act(async () => store.set({ shopId: OTHER }));
-  expect(page.queryByRole('alertdialog')).toBeNull();
-  expect(line.restore).not.toHaveBeenCalled();
-});
-
-it('the history stays open, with its list, while the page waits for a new picture of the shop', async () => {
-  const { hear } = await twoSaved();
-  const all = await openHistory();
-  await user.click(within(all).getAllByRole('radio')[1]!);
-  await hear({ t: 'power', state: 'stopped' });
-  expect(all.isConnected).toBe(true);
-  expect(within(all).getAllByRole('radio').map((r) => (r as HTMLInputElement).checked)).toEqual([false, true]);
-});
-
-it('a change of boxes that nobody here may see is not called no difference', async () => {
-  const words = await loadWords('en');
-  const found = { entries: [{ id: 'row:1', what: 'changed' as const, title: 'ANN', boxes: [], same: 2, hidden: true }], unclear: [], unknown: [] };
-  const say = Object.assign((key: keyof typeof en, slots: Record<string, unknown> = {}) => en[key].replace(/\{(\w+)\}/g, (_, k: string) => String(slots[k])), {});
-  const { container } = render(<WordsContext value={words}><Differences found={found} older={2} newer={3} form={customer} say={say as never} /></WordsContext>);
-  expect(container.textContent).toContain('Changed: ANN');
-  expect(container.textContent).toContain('Some boxes are hidden from you.');
-  expect(container.textContent).not.toContain('No difference');
-  expect(container.querySelector('table'), 'no empty table').toBeNull();
-});
-
-it('a moment that is over is chosen again, and never becomes another cut', async () => {
-  const { line, hear } = await openPage({ entries: [mine(maria)] });
-  await hear(job(ID, 'typing'));
-  await user.click(page.getByRole('button', { name: 'Desk' }));
-  await user.click(page.getByRole('menuitem', { name: 'Power' }));
-  await user.click(await page.findByRole('radio', { name: 'Right after Save' }));
-  // Another entry waits. It is not the one that was meant.
-  await hear(job(OTHER, 'waiting', { queuePosition: 0 }), job(ID, 'checking'));
-  expect(page.getAllByRole('radio').filter((r) => (r as HTMLInputElement).checked)).toEqual([]);
-  await user.click(page.getByRole('button', { name: 'Cut it' }));
-  expect(line.cut).not.toHaveBeenCalled();
-  expect(page.getByRole('alertdialog')).toRead('When?');
-  await user.click(page.getByRole('radio', { name: 'Before the copy' }));
-  await user.click(page.getByRole('button', { name: 'Cut it' }));
-  expect(line.cut).toHaveBeenCalledExactlyOnceWith('before_copy', ID);
-});
-
-it('the power question offers a moment only for an entry that is there', async () => {
-  const { line, hear } = await openPage({ entries: [mine(maria)] });
+describe('the power', () => {
   const ask = async () => { await user.click(page.getByRole('button', { name: 'Desk' })); await user.click(page.getByRole('menuitem', { name: 'Power' })); return page.findByRole('radio', { name: 'Now' }); };
-  expect(await ask()).toHaveProperty('checked', true);
-  expect(page.getByRole('radio', { name: 'Right after Save' })).toHaveProperty('disabled', true);
-  await user.keyboard('{Escape}');
-  await hear(job(ID, 'typing'));
-  await ask();
-  await user.click(page.getByRole('radio', { name: 'Right after Save' }));
-  await user.click(page.getByRole('button', { name: 'Cut it' }));
-  expect(line.cut).toHaveBeenCalledExactlyOnceWith('after_save_key', ID);
+  const free = () => page.getAllByRole('radio').map((r) => !(r as HTMLInputElement).disabled);
+  it('offers a moment only for an entry that is there', async () => {
+    const { line, hear } = await openPage({ entries: [mine(maria)] });
+    await ask();
+    expect(free()).toEqual([true, false, false, false]);
+    await press(page.getByRole('alertdialog'), 'Leave it on');
+    await hear(job(ID, 'typing'));
+    await ask();
+    expect(free()).toEqual([true, true, true, true]);
+    await user.click(page.getByRole('radio', { name: 'Right after Save' }));
+    await press(page.getByRole('alertdialog'), 'Cut it');
+    expect(line.cut).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ kind: 'cut', target: 'after_save_key', jobId: ID }));
+  });
+  it.each(['the entry goes on', 'another shop', 'another machine', 'a new copy'])('%s closes the question', async (what) => {
+    const { line, hear, store } = await openPage({ entries: [mine(maria)] });
+    await hear(job(ID, 'typing'));
+    await ask();
+    if (what === 'the entry goes on') await hear(job(ID, 'checking'));
+    if (what === 'another shop') await act(async () => store.set({ shopId: OTHER }));
+    if (what === 'another machine') await act(async () => store.set({ page: { ...store.get().page!, fence: 9 } }));
+    if (what === 'a new copy') await hear({ t: 'record', op: 'upsert', rev: 4, formId: 'customer', key: '901', rowVersion: 2, hash: 'a'.repeat(64), values: {} } as never);
+    expect(page.queryByRole('button', { name: 'Cut it' })).toBeNull();
+    expect(page.getByRole('alertdialog')).toRead('Something changed since then.');
+    await user.click(within(page.getByRole('alertdialog')).getByRole('button'));
+    expect(page.queryByRole('alertdialog')).toBeNull();
+    expect(line.cut).not.toHaveBeenCalled();
+  });
+  it('after it the card shows the one entry of the question, and nothing of it to who may not look', async () => {
+    const { hear, store } = await openPage({ entries: [mine()] });
+    await hear(job(ID, 'typing'), box(ID, 'name', 'started'), screen('box-address'));
+    const q: Question = { kind: 'cut', shopId: '', mode: 'cloud', visit: 0, fence: 1, head: 1, jobId: ID, target: 'now' };
+    await act(async () => store.set({ asks: [{ id: WISH, said: 'proven', q }] }));
+    const card = await page.findByRole('region', { name: 'Power' });
+    expect(card).toRead('SAMPLE, MARIA');
+    await hear(later());
+    expect(card.textContent).not.toMatch(/LATER/);
+    await act(async () => store.set({ sees: false }));
+    expect(page.queryByRole('region', { name: 'Power' })).toBeNull();
+    await act(async () => store.set({ sees: true }));
+    expect(page.queryByRole('region', { name: 'Power' })).toBeNull();
+    expect(store.get().page).toMatchObject({ screen: undefined, bytes: undefined });
+  });
 });

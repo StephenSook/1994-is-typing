@@ -1,8 +1,9 @@
 // Everything the page knows about the old computer, in one place. line.ts writes it, the page only reads it.
-import type { CutRequest, CutStatus, Form, JobInSnapshot, Key, ReceiptView, RecordRow, UndoPreview } from '@1994/contract';
+import type { CutStatus, Form, JobInSnapshot, Key, ReceiptView, RecordRow, UndoPreview } from '@1994/contract';
+import type { Ask, Question } from '../desk/history/asked';
 import { proofOf } from '../phone/match';
 import type { Phone } from '../phone/says';
-import type { Page } from '../phone/store';
+import { forgotten, type Page } from '../phone/page';
 import type { Mine } from '../session';
 
 export interface Now {
@@ -35,8 +36,10 @@ export interface Now {
   typed?: string;
   /** What became of the last time somebody cut the power. */
   cut?: CutStatus['state'];
-  /** The moment that was chosen for it. */
-  when?: CutRequest['when'];
+  /** What this tab asked of the shop: put back, undo and cut, the oldest first. */
+  asks?: readonly Ask[];
+  /** One more each time the store is emptied. */
+  visit?: number;
   /** The shop cannot be reached since then. */
   lostAt?: number;
   /** The copy in this browser: it starts, it runs, or why it did not. Nothing until somebody asked for it. */
@@ -55,17 +58,18 @@ export const practising = ({ phone }: Pick<Now, 'phone'>) => phone.mode === 'pra
 /** What the page can ask for. Every one of these goes to a real server. */
 export interface Line {
   send(entry: Mine): Promise<void>;
-  /** A moment other than now needs the entry it is about. */
-  cut(when?: CutRequest['when'], jobId?: string): Promise<void>;
+  /** These three go out only while the question still stands. */
+  cut(q: Question): Promise<void>;
   takeKeyboard(): Promise<void>;
   giveKeyboard(): void;
   press(key: Key): void;
   find(formId: string, query: string): Promise<RecordRow[]>;
   /** What an undo would do. A machine makes that first, so this can take up to two minutes. The signal ends the waiting. */
-  previewUndo(jobId: string, signal?: AbortSignal): Promise<UndoPreview>;
-  undo(preview: UndoPreview): Promise<void>;
-  /** `head` and `shopId`: the shop as the person saw it when saying yes. */
-  restore(rev: number, head: number, shopId: string): Promise<void>;
+  previewUndo(jobId: string, signal?: AbortSignal, shopId?: string): Promise<UndoPreview>;
+  undo(preview: UndoPreview, q?: Question): Promise<void>;
+  restore(q: Question): Promise<void>;
+  /** Asks once more what became of something that this tab asked. */
+  lookAgain(id: string): Promise<void>;
   keepMine(entry: Mine): Promise<string>;
   /** Asks for the present state again. */
   look(): void;
@@ -84,6 +88,14 @@ export const atRest = (connected: boolean, mine: readonly Mine[], waiting: numbe
   link: connected ? 'resting' : 'off', shop: false, page: null, answers: new Map(), failed: new Map(), phone: { mode: 'cloud' }, waiting, mine, sees: true,
 });
 
+/** Another shop, in or out of practice, or another right to see: then nothing that was said before stays. This is the only place that empties the store. */
+function emptied(now: Now, next: Now): Partial<Now> {
+  const shopOf = ({ shopId, page }: Now) => shopId ?? page?.shopId;
+  const moved = (!!shopOf(now) && shopOf(now) !== shopOf(next)) || practising(now) !== practising(next);
+  if (!moved && maySee(now) === maySee(next)) return {};
+  return { page: moved || !now.page ? null : forgotten(now.page), answers: new Map(), heard: undefined, asks: [], typed: undefined, cut: undefined, visit: (now.visit ?? 0) + 1, ...(moved && { failed: new Map() }) };
+}
+
 /**
  * The one source of truth. A very small store, so that the first page needs no library for it.
  * The database can know more of an entry than the live line said. The newer of the two is put in here, once, so the phone, the
@@ -101,7 +113,7 @@ export function openNow(first: Now) {
   return {
     get: () => now,
     set(change: Partial<Now>) {
-      now = whole({ ...now, ...change });
+      now = whole({ ...now, ...emptied(now, { ...now, ...change }), ...change });
       for (const run of heard) run();
     },
     subscribe(run: () => void) {
@@ -133,7 +145,7 @@ type Known = Pick<Now, 'mine' | 'phone' | 'page' | 'form'>;
 /** The words of this phone behind a number, and the form of the boxes they went into. */
 export const wordsBehind = ({ mine, form }: Pick<Now, 'mine' | 'form'>, id: string) => {
   const entry = mine.find((m) => m.id === id);
-  return { sent: entry?.kind, send: entry?.send, of: entry?.of, boxes: form?.fields, gone: entry?.gone };
+  return { sent: entry?.kind, send: entry?.send, boxes: form?.fields, gone: entry?.gone };
 };
 /** The one rule about a receipt, for the phone, the desk and the room. */
 export const provenBy = (now: Known, job: JobInSnapshot): ReceiptView | 'unsure' | undefined =>
@@ -144,9 +156,6 @@ export function savedBy(now: Known, job: JobInSnapshot | undefined): ReceiptView
   return proof === 'unsure' ? undefined : proof;
 }
 
-/** The state of a job in one word, as it may be said: saved only with its proof. */
-export const stateOf = (now: Known, job: JobInSnapshot): JobInSnapshot['state'] | 'refreshing' =>
-  (job.state !== 'saved' || savedBy(now, job) ? job.state : provenBy(now, job) === 'unsure' ? 'unsure' : 'refreshing');
 /** This page may see the old screen. The copy in the browser belongs to whoever opened it. */
 export const maySee = (now: Pick<Now, 'sees' | 'phone'>) => now.sees || practising(now);
 

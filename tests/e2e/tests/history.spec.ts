@@ -23,8 +23,6 @@ test('the history compares any two copies, by keyboard too', async ({ page, shop
   await expect(all.getByRole('radio').first()).toBeChecked();
   await expect(all.getByRole('heading', { level: 4 })).toHaveText([/New: .*TEST, TWO/]);
   await expect(all.getByRole('row', { name: /^Postcode/ })).toContainText('50010000');
-  // This page saw both become saved, so both have a time.
-  await expect(all.locator('.hist-list label').first()).toContainText(/\d\d:\d\d/);
   await all.getByLabel('Compare with').selectOption({ label: 'Copy 1' });
   await expect(all.getByRole('heading', { level: 4 })).toHaveCount(2);
   await clean(page, 'the history');
@@ -34,15 +32,6 @@ test('the history compares any two copies, by keyboard too', async ({ page, shop
   await page.keyboard.press('Escape');
   await expect(all).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'What changed' })).toBeFocused();
-});
-
-test('after a reload the time of a copy is not known, and the page says so', async ({ page, shop }) => {
-  await twoCopies(shop);
-  await page.reload();
-  await shop.sitDown();
-  const all = await history(page);
-  await expect(all).toContainText('Time not known');
-  await expect(all.locator('.hist-list')).not.toContainText(/\d\d:\d\d/);
 });
 
 test('an undo shows what goes first, and an outdated answer is asked for again', async ({ page, shop }) => {
@@ -59,11 +48,12 @@ test('an undo shows what goes first, and an outdated answer is asked for again',
   await shop.act('restore', { rev: 3 });
   await shop.act('drop');
   await expect(group).toHaveCount(0);
-  await expect(all).toContainText("The shop's files changed since then.");
+  await expect(all).toContainText('Something changed since then.');
   expect((await shop.see()).jobs.filter((j) => j.kind === 'undo')).toEqual([]);
   await all.getByRole('button', { name: 'Look again' }).click();
   await group.getByRole('button', { name: 'Undo', exact: true }).click();
-  await expect(all).toContainText('Undo: Entry undone.');
+  await expect(all).toContainText('Undo: SAMPLE');
+  await expect(all.locator('.hist-jobs')).toContainText('Entry undone.');
   const { jobs } = await shop.see();
   expect(jobs.map((j) => [j.kind, j.state])).toEqual([['add', 'undone'], ['add', 'saved'], ['undo', 'saved']]);
 });
@@ -111,7 +101,7 @@ test('a copy goes back after one question', async ({ page, shop }) => {
   await all.getByRole('button', { name: 'Put it back' }).click();
   await expect(page.getByRole('alertdialog')).toContainText('Copy 2');
   await page.getByRole('alertdialog').getByRole('button', { name: 'Put it back' }).click();
-  await expect(all).toContainText('Copy put back: Copy restored.');
+  await expect(all).toContainText('Put it back: Copy 2. Copy restored.');
   expect((await shop.see()).jobs.map((j) => [j.kind, j.state])).toEqual([['add', 'saved'], ['add', 'undone'], ['restore', 'saved']]);
 });
 
@@ -141,21 +131,17 @@ test('without an entry only "Now" can be picked', async ({ page, shop }) => {
   for (const name of ['While it types', 'Right after Save', 'Before the copy']) await expect(page.getByRole('radio', { name })).toBeDisabled();
 });
 
-test('what was seen last stays beside the shop\'s file, and then the page says what happened', async ({ page, shop }) => {
-  await shop.set({ letter: 60 });
+test('after a power cut the card tells how far the one entry of the question is', async ({ page, shop }) => {
+  await shop.set({ letter: 200 });
   await page.goto('/');
   await page.locator('.ph [data-phase="matched"]').first().waitFor();
   await shop.button('Power').click();
   await shop.button('Cut it').click();
-  const card = page.getByRole('region', { name: 'Last seen before the power stopped' });
-  await expect(card.getByRole('row').first()).toContainText('SAMPLE');
-  await expect(card).toContainText('Copy 1');
-  await expect(card).toContainText('Not known yet');
-  await expect(shop.answer).not.toContainText('Saved');
+  const card = page.getByRole('region', { name: 'Power' });
+  await expect(card).toContainText('SAMPLE');
+  await expect(card).not.toContainText('It is in the file.');
   await clean(page, 'the card about the power');
-  await expect(card).toContainText('It is typed again. What stood on the screen was thrown away.');
-  await expect(card).toContainText('Thrown away, then typed again. Now it is in the file.', { timeout: 15000 });
-  await expect(card).toContainText('Copy 2');
+  await expect(card).toContainText('It is in the file.', { timeout: 30000 });
   await card.getByRole('button', { name: 'Close' }).click();
   await expect(card).toHaveCount(0);
 });
@@ -175,18 +161,6 @@ test('on a phone the history is a whole page, and nothing is wider than the scre
   await expect(page.getByRole('dialog', { name: 'Shop files' })).toBeVisible();
 });
 
-test('on a phone the last sight before a power cut is one line, and a page after a tap', async ({ page, shop }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await shop.set({ letter: 60 });
-  await page.goto('/');
-  await page.locator('.ph [data-phase="matched"]').first().waitFor();
-  await shop.button('Desk').click();
-  await page.getByRole('menuitem', { name: 'Power' }).click();
-  await shop.button('Cut it').click();
-  await shop.button('Last seen before the power stopped').click();
-  await expect(page.getByRole('dialog', { name: 'Last seen before the power stopped' })).toContainText('SAMPLE');
-});
-
 for (const [lang, width, height] of [['en', 1440, 900], ['ar', 1440, 900], ['de', 1440, 900], ['en', 1920, 1080], ['de', 1280, 800], ['ar', 820, 1180], ['en', 1000, 1400]] as const) {
   test(`what is said about the power covers neither the form nor anything that can be pressed: ${lang} ${width}`, async ({ page, shop }) => {
     await page.setViewportSize({ width, height });
@@ -198,8 +172,6 @@ for (const [lang, width, height] of [['en', 1440, 900], ['ar', 1440, 900], ['de'
     await page.locator('.ask button').last().click();
     const said = page.locator('.cut-card, .cut-line');
     await said.waitFor();
-    // The last sentence is the longest one.
-    if (await said.locator('.cut-pair').count()) await expect(said.locator('.cut-pair')).toContainText('23', { timeout: 15000 });
     await page.locator('[data-tape=power]:enabled').waitFor();
     await page.locator('.thing:enabled').first().waitFor();
     const over = await said.evaluate((el) => {

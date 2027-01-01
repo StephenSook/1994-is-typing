@@ -3,7 +3,6 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode, t
 import { createPortal } from 'react-dom';
 import { Bones } from '../app/Bones';
 import { Guard } from '../app/Guard';
-import { practising } from '../app/now';
 import { useClock } from '../app/useClock';
 import type { OldScreenView } from '../look/crt';
 import { Office } from '../look/desktop/Office';
@@ -15,8 +14,10 @@ import '../words/rest';
 import { useWords } from '../words/use';
 import { Bar } from './Bar';
 import { Hand } from './Hand';
+import { open as ask } from './history/asked';
+import { useQuestion } from './history/useQuestion';
 import { machineOf, silence } from './machine';
-import { ForgetQuestion, PowerQuestion, Question } from './Question';
+import { ForgetQuestion, PowerQuestion } from './Question';
 import type { RoomViewProps } from './RoomView';
 import { Thread } from './Thread';
 import type { DeskActs, DeskState } from './types';
@@ -26,7 +27,7 @@ import './desk.css';
 
 const RoomView = lazy(() => import('./RoomView'));
 const UnderRoom = lazy(() => import('./UnderRoom'));
-const Watch = lazy(() => import('./history/Watch'));
+const PowerCard = lazy(() => import('./history/PowerCard'));
 const CutQuestion = lazy(() => import('./history/CutQuestion'));
 
 export interface DeskProps extends Pick<DeskState, 'now' | 'form' | 'program' | 'old' | 'boxKey'> {
@@ -58,12 +59,11 @@ export default function Desk(p: DeskProps) {
   const [roomView, setRoomView] = useState<OldScreenView | null>(null);
   const [there, setThere] = useState<'desk' | 'screen'>('desk');
   const [noRoom, setNoRoom] = useState(false);
-  /** The question about the power is about the computer of one shop. */
-  const [asking, setAsking] = useState<'forget' | { shopId?: string }>();
-  const shopId = now.shopId ?? now.page?.shopId;
+  const [asking, setAsking] = useState<'forget'>();
+  const power = useQuestion(now);
   const [menu, setMenu] = useState<string>();
   const [letterKeys, setLetterKeys] = useState(true);
-  const { t, lang } = useWords();
+  const { lang } = useWords();
   const windows = useWindows(width - COLUMN[slabOf(width, height) ?? 'flat'], height - BAR, direction(lang) === 'rtl');
   const machine = machineOf(now);
   // The clock runs only while there is a picture that can grow old.
@@ -86,11 +86,11 @@ export default function Desk(p: DeskProps) {
   useFocusOnMove(root, standing);
 
   const open = (id: WindowId) => { if (standing) sit(); windows.open(id); };
-  const leave = () => setAsking(undefined);
-  const cut: DeskActs['cut'] = (when, jobId) => { leave(); act.cut?.(when, jobId); };
-  // The practice copy knows one moment. The same question stands in while the one with the moments is loading.
-  const plainCut = <PowerQuestion waits={!act.cut} onNo={leave} onYes={() => cut()} />;
-  const onCut = act.cut && (() => setAsking({ shopId }));
+  const waits = !act.cut || power.waits;
+  const cut: DeskActs['cut'] = (q) => { power.leave(); act.cut?.(q); };
+  // It stands in while the one with the moments is loading.
+  const plainCut = power.q && <PowerQuestion waits={waits} onNo={power.leave} onYes={() => cut(power.q!)} />;
+  const onCut = act.cut && (() => power.ask(ask(now, 'cut', 'now')));
   const shared: Omit<RoomViewProps, 'width' | 'height' | 'standing'> = { state, night, onNight, sound, onSound, onSit: sit, onCut, onOpen: open, onBell: p.onBell, play };
   const bar = (sitter?: ReactNode) => (
     <Bar
@@ -116,8 +116,8 @@ export default function Desk(p: DeskProps) {
       {layout === 'phone' && <Hand state={state} bar={bar} width={width} onView={setDeskView} onPet={purr} windows={windows} />}
       {layout === 'flat' && <>{bar()}<Office state={state} windows={windows} onView={setDeskView} onPet={purr} /></>}
       <Thread root={root} view={standing ? roomView : deskView} picture={now.page?.screen} box={box} name={box && p.boxKey} way={layout === 'phone' || layout === 'stack' ? 'down' : 'across'} dark={machine === 'off'} />
-      <Guard instead={null}><Suspense><Watch state={state} layout={layout} /></Suspense></Guard>
-      {typeof asking === 'object' && (asking.shopId !== shopId ? <Question title={t('confirmCut')} line={t('droppedHint')} no={t('buttonLeave')} onNo={leave} /> : <Guard instead={plainCut}><Suspense fallback={plainCut}>{practising(now) ? plainCut : <CutQuestion now={now} waits={!act.cut} onNo={leave} onYes={cut} />}</Suspense></Guard>)}
+      {now.asks?.some((a) => a.q.kind === 'cut') && <Guard instead={null}><Suspense><PowerCard state={state} layout={layout} /></Suspense></Guard>}
+      {(power.q || power.over) && <Guard instead={plainCut}><Suspense fallback={plainCut}><CutQuestion q={power.q} now={now} waits={waits} onNo={power.leave} onYes={cut} /></Suspense></Guard>}
       {asking === 'forget' && act.forget && <ForgetQuestion unsent={act.forget.unsent} onNo={() => setAsking(undefined)} onYes={() => { setAsking(undefined); act.forget!.run(); }} />}
       {layout === 'phone' && !room && p.under && createPortal(<Guard instead={null}><Suspense><UnderRoom {...shared} width={width} onSit={() => scrollTo({ top: 0, behavior: 'smooth' })} /></Suspense></Guard>, p.under)}
     </>

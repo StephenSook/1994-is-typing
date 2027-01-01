@@ -1,7 +1,7 @@
 import type { JobInSnapshot, LiveEvent } from '@1994/contract';
-import { initial, type EventOf, type Page } from './page';
+import { highest, initial, type EventOf, type Page } from './page';
 
-export { initial, type Page };
+export { highest, initial, type Page };
 
 // Sequence numbers restart on every connection. Keep job versions across connections.
 export function reconnect(page: Page): Page {
@@ -42,13 +42,6 @@ function latest(old: JobInSnapshot | undefined, next: JobInSnapshot) {
   return old;
 }
 
-/** The highest version of each job that this page heard of, whatever comes late. */
-export const highest = (known: ReadonlyMap<string, number>, jobs: Iterable<JobInSnapshot>) => {
-  const all = new Map(known);
-  for (const { id, stateVersion } of jobs) all.set(id, Math.max(stateVersion, all.get(id) ?? 0));
-  return all;
-};
-
 const changesOthers = ({ kind }: JobInSnapshot) => kind === 'restore' || kind === 'undo';
 
 export function receive(page: Page, e: LiveEvent, now: number): Page {
@@ -71,6 +64,8 @@ export function receive(page: Page, e: LiveEvent, now: number): Page {
     return {
       ...next, headRev: e.headRev, eventNo: e.eventNo, power: e.power, paused: e.paused,
       lineReason: undefined, boxes: new Map(), jobs, omitted, needSnapshot: false,
+      // While nobody listened a record can have gone.
+      records: gap || base.needSnapshot ? undefined : base.records,
     };
   }
   if (base.needSnapshot || gap) {
@@ -100,10 +95,9 @@ export function receive(page: Page, e: LiveEvent, now: number): Page {
     case 'keyboard': return { ...next, keyboard: e };
     case 'line': return { ...next, paused: e.paused, lineReason: e.reason };
     case 'record': {
-      const name = `${e.formId} ${e.key}`;
-      const gone = new Map(page.gone);
-      if (e.op === 'delete') gone.set(name, e.rev); else gone.delete(name);
-      return { ...next, headRev: Math.max(page.headRev, e.rev), rows: new Map(page.rows).set(e.rev, name), gone };
+      const records = new Map(page.records);
+      if (e.op === 'delete') records.delete(`${e.formId} ${e.key}`); else records.set(`${e.formId} ${e.key}`, e.rev);
+      return { ...next, headRev: Math.max(page.headRev, e.rev), records };
     }
     case 'bytes': return { ...next, bytes: { file: e.file, at: e.at, hex: e.hex } };
     case 'here': return next;

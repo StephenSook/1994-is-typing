@@ -1,9 +1,9 @@
-// The saved copies of the shop, and what lies between two of them. Everything here is read from receipts and from what this
-// browser sent itself. Where that is not enough the answer says so.
+// The saved copies of the shop, and what lies between two of them. Everything here is read from the store as it is now.
+// Where that is not enough the answer says so.
 import type { Form, JobKind, Vals } from '@1994/contract';
 import type { Now } from '../../app/now';
 import { copiesOf } from '../../look/desktop/copies';
-import type { Mine } from '../../session';
+import type { Named } from './asked';
 import { boxesFor } from './rights';
 
 export interface Moment {
@@ -11,180 +11,125 @@ export interface Moment {
   jobId: string;
   kind: JobKind;
   device: string;
-  /** Sent from this browser. */
-  own: boolean;
-  rowsBefore?: number;
-  rowsAfter?: number;
   /** What the file held in each box that this person may see. */
   values: Vals;
   /** Some words of it are kept from this person. */
   hidden: boolean;
-  /** What the shop calls the record. Only known when this page heard it on the live line, or changed it. */
+  /** What the shop calls the record that came, changed or went. */
   key?: string;
-  /** The record that was changed, and what stood in it before. Only known for a change that this browser sent. */
-  row?: { key: string; was: Vals };
-  /** An undo: the entry that went. A copy that was put back: its number. Only known when this browser asked for it. */
-  of?: string;
+  /** All that stood in the record before the change. Only known for a change that this browser sent. */
+  was?: Vals;
+  /** The number of the copy that was put back. Only known when this browser asked for it. */
+  of?: number;
 }
 
 export function momentsOf(now: Pick<Now, 'mine' | 'phone' | 'page'>, form: Pick<Form, 'fields'>): Moment[] {
   const seen = new Set(boxesFor(form).map((f) => f.key));
   const only = (all: Vals): Vals => Object.fromEntries(Object.entries(all).filter(([key]) => seen.has(key)));
-  return copiesOf(now).map((r) => {
-    const mine: Mine | undefined = now.mine.find((m) => m.id === r.jobId);
+  return copiesOf(now).map((r: Named) => {
+    const mine = now.mine.find((m) => m.id === r.jobId);
     return {
-      rev: r.rev, jobId: r.jobId, kind: r.kind, device: r.device, own: !!mine, rowsBefore: r.rowsBefore, rowsAfter: r.rowsAfter,
-      hidden: r.hidden, values: only(Object.fromEntries(r.fields.flatMap((f) => (f.found === undefined ? [] : [[f.key, f.found]])))),
-      ...(mine?.row && mine.was && { row: { key: mine.row.key, was: only(mine.was) } }),
-      key: now.page?.rows?.get(r.rev) ?? (mine?.row && `${mine.formId} ${mine.row.key}`), of: mine?.of || undefined,
+      rev: r.rev, jobId: r.jobId, kind: r.kind, device: r.device, hidden: r.hidden,
+      values: only(Object.fromEntries(r.fields.flatMap((f) => (f.found === undefined ? [] : [[f.key, f.found]])))),
+      key: r.changedRowKey ?? r.goneRowKey,
+      ...(mine?.row && mine.was && { was: only(mine.was) }),
+      ...(r.kind === 'restore' && mine?.of && { of: Number(mine.of) }),
     };
   });
 }
 
-/** One box in both copies. Undefined: the entry is not in that copy. Null: it is, and nobody here knows what stood there. */
-export interface BoxPair { key: string; before: string | null | undefined; after: string | null | undefined }
-/** `boxes` can be empty: then the entry was changed, and nothing of it is in a box that this person may see. */
-export interface Difference { id: string; what: 'new' | 'gone' | 'changed'; title: string; boxes: BoxPair[]; same: number; hidden: boolean }
+export interface BoxPair { key: string; before: string; after: string }
+/** unsure = it was changed, and not all of it is known or may be seen. So nobody here can say how the two differ, or if they do. */
+export interface Difference { id: string; what: 'new' | 'gone' | 'changed' | 'unsure'; title: string; boxes: BoxPair[]; same: number; hidden: boolean }
 export interface Comparison {
   entries: Difference[];
   /** What happened between the two and cannot be read here. With one of these the list above is not the whole truth, so it stays empty. */
   unclear: Moment[];
-  /** Numbers of copies that this page never heard of. */
-  unknown: number[];
+  /** Copies that this page never heard of, from and to. */
+  unknown: [from: number, to: number][];
 }
+type Step = Moment | [from: number, to: number];
 
-/** One change of the shop. Only a number: this page never heard what happened there. */
-type Step = Moment | number;
-/** What a copy holds, told as the changes that led to it. */
-interface Way { base: number; steps: Step[] }
-
-function wayTo(rev: number, byRev: ReadonlyMap<number, Moment>, first: number): Way {
-  if (rev < first) return { base: rev, steps: [] };
-  const event = byRev.get(rev);
-  // The copy that was put back is the same as it was then, byte for byte. So its way is the way of that one.
-  if (event?.kind === 'restore' && event.of !== undefined && Number(event.of) < rev) return wayTo(Number(event.of), byRev, first);
-  const way = wayTo(rev - 1, byRev, first);
-  return { ...way, steps: [...way.steps, event ?? rev] };
+/** The changes that led to a copy, the newest first. A copy that was put back is the same as it was then, so its way goes on from there. */
+function wayTo(rev: number, moments: readonly Moment[]): Step[] {
+  const way: Step[] = [];
+  for (let at = rev; at > 0;) {
+    // The newest first, so this is the nearest one that the page knows.
+    const next = moments.find((m) => m.rev <= at);
+    if (next?.rev !== at) { way.push([(next?.rev ?? 0) + 1, at]); at = next?.rev ?? 0; continue; }
+    if (next.kind === 'restore' && next.of !== undefined && next.of < at) { at = next.of; continue; }
+    way.push(next);
+    at--;
+  }
+  return way;
 }
+const readable = (step: Step): step is Moment & { key: string } => !Array.isArray(step) && step.key !== undefined && ['add', 'edit', 'undo'].includes(step.kind);
 
-/** One record of the shop, as far as the steps tell of it. */
-interface Rec {
-  id: string;
-  /** What the shop calls it. Without this, any change of an unknown record could be about this one. */
-  key?: string;
-  /** Undefined: nobody here knows all of it. */
-  values?: Vals;
-  hidden: boolean;
-  /** Its changes since the two copies parted, and what stood in it right before them. */
-  edits: Moment[];
-  start?: Vals;
-  /** Steps that perhaps changed this record too. */
-  doubts: Step[];
-  /** Added entries that perhaps are this same record. */
-  maybe: string[];
-}
-type Shop = Map<string, Rec>;
+/** One record. Without `values` nobody here knows what stands in it. */
+interface Rec { id: string; values?: Vals; hidden: boolean }
+/** What the shop calls a record, and the record. Null: it is not in the shop. Missing: nothing is known of it. */
+type Book = Map<string, Rec | null>;
 
-/** The shop after these steps. What is not known for sure is written down as a doubt. `fog` collects the steps that nobody here can read. */
-function walk(from: Shop, steps: readonly Step[], fog?: Set<Step>): Shop {
-  const shop: Shop = new Map([...from].map(([id, r]) => [id, { ...r, edits: [], start: r.doubts.length ? undefined : r.values, doubts: [...r.doubts] }]));
+/** The book after these steps. */
+function replay(from: Book, steps: readonly Step[]): Book {
+  const book = new Map(from);
   for (const step of steps) {
-    if (typeof step !== 'number' && step.kind === 'add') {
-      shop.set(step.jobId, { id: step.jobId, key: step.key, values: step.values, hidden: step.hidden, edits: [], doubts: [], maybe: [] });
-    } else if (typeof step !== 'number' && step.kind === 'undo' && step.of && shop.has(step.of)) {
-      shop.delete(step.of);
-    } else if (typeof step !== 'number' && step.kind === 'edit') {
-      change(shop, step);
-    } else {
-      fog?.add(step);
-      for (const r of shop.values()) r.doubts.push(step);
-    }
+    // Whatever happened there can have changed any record.
+    if (!readable(step)) { book.clear(); continue; }
+    const { key, kind, rev, hidden, values, was } = step;
+    const before = book.get(key);
+    // The shop takes a change only when the record is still what the person had opened. So that is what stood in it.
+    if (before && was) before.values = was;
+    if (kind === 'undo') book.set(key, null);
+    else if (kind === 'add') book.set(key, { id: `add ${rev}`, values, hidden });
+    // A change that is hidden in part can have touched any box that it does not name.
+    else { const all = hidden ? {} : was ?? before?.values; book.set(key, { id: before?.id ?? `row ${key}`, values: all && { ...all, ...values }, hidden: hidden || !!before?.hidden }); }
   }
-  return shop;
+  return book;
 }
 
-function change(shop: Shop, step: Moment) {
-  const { key, row } = step;
-  let rec = key === undefined ? undefined : [...shop.values()].findLast((r) => r.key === key);
-  if (!rec) {
-    const others = [...shop.values()].filter((r) => key === undefined || r.key === undefined);
-    for (const r of others) r.doubts.push(step);
-    rec = { id: key === undefined ? `job:${step.jobId}` : `row:${key}`, key, hidden: false, edits: [], doubts: [], maybe: others.map((r) => r.id) };
-    shop.set(rec.id, rec);
-  }
-  // The shop takes a change only when the record is still what the person had opened. So that is what stood in it.
-  if (row) { rec.values = row.was; rec.doubts = []; }
-  // Something in between perhaps changed it. What this change does not name is not known then, and the old words do not come back.
-  else if (rec.doubts.length) rec.values = undefined;
-  if (!rec.edits.length) rec.start = rec.doubts.length ? undefined : rec.values;
-  rec.edits.push(step);
-  rec.values = rec.values && { ...rec.values, ...step.values };
-  rec.hidden ||= step.hidden;
+/** A record that one side never touched, as the first step of the other side found it. */
+function found(key: string, steps: readonly Step[]): Rec | null {
+  const first = steps.find((step) => readable(step) && step.key === key) as Moment;
+  return first.kind === 'add' ? null : { id: `row ${key}`, values: first.was, hidden: false };
 }
 
-const titleOf = (values: Vals, form: Pick<Form, 'fields'>) => boxesFor(form).map((f) => values[f.key]).find(Boolean) ?? '';
-
-export function compare(moments: readonly Moment[], older: number, newer: number, form: Pick<Form, 'fields'>): Comparison {
-  const byRev = new Map(moments.map((m) => [m.rev, m]));
-  const first = Math.min(...byRev.keys());
-  const [from, to] = [wayTo(Math.min(older, newer), byRev, first), wayTo(Math.max(older, newer), byRev, first)];
-  const fog = new Set<Step>();
-  // Two ways that begin at different old copies: what lies between those was before this page listened.
-  const low = Math.min(from.base, to.base);
-  for (let rev = low + 1; rev <= Math.max(from.base, to.base); rev++) fog.add(rev);
-
-  let n = 0;
-  while (n < from.steps.length && n < to.steps.length && from.steps[n] === to.steps[n]) n++;
-  const fork = walk(new Map(), from.steps.slice(0, n));
-  const [a, b] = [walk(fork, from.steps.slice(n), fog), walk(fork, to.steps.slice(n), fog)];
-
-  const order = boxesFor(form).map((f) => f.key);
-  const entries: Difference[] = [];
-  const changed: { key?: string; edits: Moment[] }[] = [];
-  for (const id of new Set([...a.keys(), ...b.keys()])) {
-    const [x, y] = [a.get(id), b.get(id)];
-    const edits = [...(x?.edits ?? []), ...(y?.edits ?? [])];
-    const one = (x ?? y)!;
-    // An added entry has the number of its job. Any other record was in the shop before.
-    if (byAdd(id, byRev)) {
-      if (x && y && !edits.length) continue;
-      if (edits.length) changed.push({ key: one.key, edits });
-      if (!x || !y) {
-        for (const step of one.doubts) fog.add(step);
-        const [what, values] = [x ? 'gone' as const : 'new' as const, one.values ?? {}];
-        entries.push({
-          id, what, title: titleOf(values, form), same: 0, hidden: one.hidden,
-          boxes: order.filter((key) => values[key]).map((key) => (what === 'new' ? { key, before: undefined, after: values[key]! } : { key, before: values[key]!, after: undefined })),
-        });
-        continue;
-      }
-    } else {
-      if (!edits.length) continue;
-      changed.push({ key: one.key, edits });
-      // It could be an entry that only one of the two copies has.
-      if ([...(x?.maybe ?? []), ...(y?.maybe ?? [])].some((other) => !a.has(other) || !b.has(other))) for (const step of edits) fog.add(step);
-    }
-    const start = (x?.edits.length ? x : y?.edits.length ? y : undefined)?.start;
-    const at = (r: Rec | undefined) => (r?.edits.length ? r.values ?? Object.assign({}, ...r.edits.map((m) => m.values)) as Vals : start);
-    const [before, after] = [at(x), at(y)];
-    const has = order.filter((k) => before?.[k] !== undefined || after?.[k] !== undefined);
-    const known = has.filter((k) => before?.[k] !== undefined && after?.[k] !== undefined);
-    // After several changes the record can be what it was before. Without one box that is known to differ nobody here can tell.
-    if (edits.length > 1 && (!before || !after || known.length < has.length) && !known.some((k) => before![k] !== after![k])) for (const step of edits) fog.add(step);
-    const moved = has.filter((k) => !before || !after || before[k] !== after[k]);
-    const hidden = edits.some((m) => m.hidden);
-    // Something that this person may not see can be different, so this is not the same as no difference.
-    if (!moved.length && !hidden) continue;
-    entries.push({
-      id, what: 'changed', title: titleOf(before ?? after ?? {}, form), same: has.length - moved.length, hidden,
-      boxes: moved.map((k) => ({ key: k, before: before?.[k] ?? null, after: after?.[k] ?? null })),
-    });
+export function compare(moments: readonly Moment[], one: number, other: number, form: Pick<Form, 'fields'>): Comparison {
+  const [from, to] = [wayTo(Math.min(one, other), moments).reverse(), wayTo(Math.max(one, other), moments).reverse()];
+  const both: Step[] = [];
+  while (from.length && to.length) {
+    const [a, b] = [from[0]!, to[0]!];
+    if (Array.isArray(a) && Array.isArray(b) && a[0] === b[0]) {
+      const end = Math.min(a[1], b[1]);
+      both.push([a[0], end]);
+      for (const [way, [, last]] of [[from, a], [to, b]] as const) { way.shift(); if (last > end) way.unshift([end + 1, last]); }
+    } else if (a === b) { both.push(a); from.shift(); to.shift(); } else break;
   }
-  // Two changes that perhaps are of one record cannot stand as two.
-  changed.forEach((one, i) => changed.slice(i + 1).forEach((other) => { if (one.key === undefined || other.key === undefined) for (const step of [...one.edits, ...other.edits]) fog.add(step); }));
+  const between = [...from, ...to];
+  const unknown = between.filter((step): step is [number, number] => Array.isArray(step)).sort((p, q) => p[0] - q[0]);
+  const unclear = between.filter((step): step is Moment => !Array.isArray(step) && !readable(step)).sort((p, q) => p.rev - q.rev);
+  if (unknown.length || unclear.length) return { entries: [], unclear, unknown };
 
-  const unclear = [...fog].filter((step) => typeof step !== 'number').sort((p, q) => p.rev - q.rev);
-  const unknown = [...fog].filter((step) => typeof step === 'number').sort((p, q) => p - q);
-  return { entries: fog.size ? [] : entries, unclear, unknown };
+  const start = replay(new Map(), both);
+  const [before, after] = [replay(start, from), replay(start, to)];
+  const boxes = boxesFor(form).map((f) => f.key);
+  const titleOf = (...all: (Rec | null)[]) => all.flatMap((r) => boxes.map((k) => r?.values?.[k])).find(Boolean) ?? '';
+  const whole = (what: 'new' | 'gone', r: Rec): Difference => ({
+    id: `${what} ${r.id}`, what, title: titleOf(r), same: 0, hidden: r.hidden,
+    boxes: boxes.flatMap((key) => { const text = r.values?.[key]; return text ? [{ key, before: what === 'gone' ? text : '', after: what === 'new' ? text : '' }] : []; }),
+  });
+  const entries = [...new Set(between.flatMap((step) => (readable(step) ? [step.key] : [])))].flatMap((key): Difference[] => {
+    const x = before.has(key) ? before.get(key)! : found(key, to);
+    const y = after.has(key) ? after.get(key)! : found(key, from);
+    if (x === y) return [];
+    // A key can be used again. Then it is another record.
+    if (!x || !y || x.id !== y.id) return [...(x ? [whole('gone', x)] : []), ...(y ? [whole('new', y)] : [])];
+    const [a, b] = [x.values ?? {}, y.values ?? {}];
+    const has = boxes.filter((k) => a[k] !== undefined || b[k] !== undefined);
+    const known = x.values && y.values && !x.hidden && !y.hidden && has.every((k) => a[k] !== undefined && b[k] !== undefined);
+    if (!known) return [{ id: x.id, what: 'unsure', title: titleOf(y, x), boxes: [], same: 0, hidden: x.hidden || y.hidden }];
+    const moved = has.filter((k) => a[k] !== b[k]);
+    return moved.length ? [{ id: x.id, what: 'changed', title: titleOf(x, y), same: has.length - moved.length, hidden: false, boxes: moved.map((k) => ({ key: k, before: a[k]!, after: b[k]! })) }] : [];
+  });
+  return { entries, unclear, unknown };
 }
-const byAdd = (id: string, byRev: ReadonlyMap<number, Moment>) => [...byRev.values()].some((m) => m.kind === 'add' && m.jobId === id);

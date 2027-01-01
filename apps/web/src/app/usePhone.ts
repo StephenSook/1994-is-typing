@@ -2,6 +2,7 @@ import type { Field, Form, RecordRow, UndoPreview, Vals } from '@1994/contract';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { jobNumbers } from '../phone/jobs';
 import { initial } from '../phone/page';
+import type { Question } from '../desk/history/asked';
 import { UNKNOWN, type Mine, type Session } from '../session';
 import type { Said } from '../words/use';
 import { nameOf } from '../words';
@@ -283,8 +284,8 @@ export function usePhone({ store, now, session, line, practise, form, program, w
     /** A record is only opened in its own shop. */
     open(row: RecordRow, shopId: string) { if (store.get().shopId === shopId) fresh({ values: { ...row.values }, row, shopId, at: foundAt.current, unsure: [] }); },
     /** Nothing, when there is none. Then the page has said why, or the person did not want to wait. */
-    previewUndo: (jobId: string, signal?: AbortSignal) => run((l) => l.previewUndo(jobId, signal).catch((error): undefined => { if (!signal?.aborted) throw error; })),
-    undo: (preview: UndoPreview) => run((l) => l.undo(preview)),
+    previewUndo: (jobId: string, signal?: AbortSignal, shopId?: string) => run((l) => l.previewUndo(jobId, signal, shopId).catch((error): undefined => { if (!signal?.aborted) throw error; })),
+    undo: (preview: UndoPreview, q?: Question) => run((l) => l.undo(preview, q)),
     again: () => void run(async (l) => l.again()),
     t,
   };

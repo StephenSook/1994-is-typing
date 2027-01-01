@@ -18,6 +18,3 @@ export const ROLE: Role = 'guest';
 
 /** The boxes that this person may see, in the order of the form. */
 export const boxesFor = (form: Pick<Form, 'fields'>, role: Role = ROLE) => form.fields.filter((f) => !f.hiddenFor.includes(role));
-/** True for a box that the owner hides from this person. A shop's file can call it by its column. */
-export const isHidden = (form: Pick<Form, 'fields'>, key: string, role: Role = ROLE) =>
-  form.fields.some((f) => f.hiddenFor.includes(role) && (f.key === key || f.box.column === key));

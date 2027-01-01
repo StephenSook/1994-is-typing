@@ -32,5 +32,5 @@ it.each([['the browser goes to another shop', shop(B, [3, 4]), []], ['a newer co
   view.rerender(files(next));
   const question = page.queryByRole('alertdialog');
   if (question) fireEvent.click([...question.querySelectorAll('button')].find((b) => b.textContent === words.t('buttonRestore'))!);
-  expect(restore.mock.calls).toEqual(restored);
+  expect(restore.mock.calls.map(([q]) => [Number(q.target), q.head, q.shopId])).toEqual(restored);
 });

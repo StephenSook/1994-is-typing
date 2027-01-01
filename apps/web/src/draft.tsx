@@ -25,7 +25,7 @@ const connect: Connect = async () => {
         say(event);
       }
     },
-    ask: no, cut: no, takeKeyboard: no, find: no, previewUndo: no, undo: no, restore: no, keepMine: no, read: no, giveKeyboard: none, press: none, look: none, again: none, close: none,
+    ask: no, cut: no, takeKeyboard: no, find: no, previewUndo: no, undo: no, restore: no, lookAgain: no, keepMine: no, read: no, giveKeyboard: none, press: none, look: none, again: none, close: none,
   };
   return line;
 };

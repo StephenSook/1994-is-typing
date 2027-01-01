@@ -1,6 +1,7 @@
 // The line to the copy of the old program in this browser. It has the same face as the line to the cloud, so the page
 // around it stays the same. Loaded only after somebody tapped on the offer.
 import type { Form } from '@1994/contract';
+import { stands, told, yes } from '../desk/history/asked';
 import { clearPractice, openPractice, whyNot, type Practice } from '../local';
 import { forPractice } from '../local/sccv';
 import { initial, receive } from '../phone/store';
@@ -18,8 +19,6 @@ export async function openPracticeLine({ session, now, form: whole, newBook, onG
   const form = forPractice(whole);
   now.set({ form });
   let practice: Practice | undefined;
-  /** An answer about an older cut is thrown away. */
-  let cuts = 0;
   // Another tab began a new book, or this one was asleep and heard nothing of it. Then the answers here are about a book that is gone.
   const look = () => { if (document.visibilityState === 'visible') void practice?.check(); };
   const heard = ({ key }: StorageEvent) => { if (key?.endsWith(`:${BOOK}`)) void practice?.check(); };
@@ -62,13 +61,19 @@ export async function openPracticeLine({ session, now, form: whole, newBook, onG
   for (const entry of session.waiting()) await send(entry);
   return {
     send, ask: cannot, look: book.look, close() { stopLooking(); book.close(); }, files: book.files,
-    async cut() {
-      const own = ++cuts;
-      const said = (cut: 'ready' | 'failed') => { if (own === cuts) now.set({ cut }); };
+    async cut(q) {
+      if (stands(q, now.get()) !== 'yes') return;
+      const id = yes(now, q);
       now.set({ cut: 'asked' });
-      try { await book.cut(); said('ready'); } catch (error) { said('failed'); throw error; }
+      try {
+        const back = book.cut();
+        // The copy in this browser says that it stopped before it gives back anything.
+        if (now.get().page?.power !== 'on') told(now, id, { said: 'proven' });
+        await back;
+        if (told(now, id, { said: 'proven' })) now.set({ cut: 'ready' });
+      } catch (error) { if (told(now, id, { said: 'refused' })) now.set({ cut: 'failed' }); throw error; }
     },
-    takeKeyboard: cannot, find: cannot, previewUndo: cannot, undo: cannot, restore: cannot, keepMine: cannot,
+    takeKeyboard: cannot, find: cannot, previewUndo: cannot, undo: cannot, restore: cannot, keepMine: cannot, lookAgain: async () => book.look(),
     giveKeyboard: () => undefined, press: () => undefined, again: () => undefined, read: async () => true,
   };
 }

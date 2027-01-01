@@ -1,5 +1,6 @@
 import { ClientMessage, DoorAnswer, LiveEvent, type Door, type Key } from '@1994/contract';
 import { MOST } from './limit';
+import { forgotten } from './page';
 import { initial, receive, reconnect, signalAge, type Page } from './store';
 
 /** AWS cuts a socket after 60 silent seconds, and counts each message as somebody being there. */
@@ -210,6 +211,8 @@ export function live(options: Options) {
   return {
     ready: open(),
     get page() { return page; },
+    /** The store was emptied, so this copy of it is too. */
+    forget() { update(forgotten(page)); },
     get badMessages() { return badMessages; },
     send,
     /** One key for the old program. Only the person who holds the keyboard has a lease, and each press has its number. */

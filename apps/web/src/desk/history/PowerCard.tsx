@@ -1,0 +1,35 @@
+import { useState } from 'react';
+import { placesFor } from '../../look/room/camera';
+import { useWords } from '../../words/use';
+import type { DeskState } from '../types';
+import type { Layout } from '../useSize';
+import { cutSaid } from './said';
+import { useSay } from './useSay';
+import './history.css';
+
+/** The card stands below the buttons under the glass. In a low window, and above the form, there is only place for one line. */
+const CARD = 150;
+function hasPlace(layout: Layout): boolean {
+  if (layout !== 'room') return layout === 'flat';
+  const { tapes } = placesFor(window.innerWidth, window.innerHeight);
+  return window.innerHeight - (tapes.y + tapes.height) >= CARD;
+}
+
+/** What became of the entry that the last power cut was about. */
+export default function PowerCard({ state: { now, form, act }, layout }: { state: DeskState; layout: Layout }) {
+  const { t } = useWords();
+  const say = useSay();
+  const [closed, setClosed] = useState<string>();
+  const said = cutSaid(now, form, { t, say });
+  if (!said || said.id === closed) return null;
+  const { id, title, name, state, again } = said;
+  const { lookAgain } = act;
+  return (
+    <section className={`${hasPlace(layout) ? 'cut-card' : 'cut-line'}${layout === 'phone' ? '' : ' on-picture'}`} aria-label={title}>
+      <h2>{title}</h2>
+      <p role="status">{name && <><bdi>{name}</bdi>: </>}{state}</p>
+      {again && lookAgain && <button type="button" onClick={() => lookAgain(id)}>{say('again')}</button>}
+      <button type="button" className="cut-close" aria-label={t('buttonClose')} onClick={() => setClosed(id)} />
+    </section>
+  );
+}

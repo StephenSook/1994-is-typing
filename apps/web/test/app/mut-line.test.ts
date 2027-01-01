@@ -46,16 +46,17 @@ it('keep mine uses the current version of the exact record, never a nearby resul
 });
 
 it('a lost restore reply is checked under the original number before repeating it', async () => {
-  const { open, opened, others, database, calls } = phone();
-  const { line, is } = open();
+  const { open, opened, others, database, calls } = phone({ computer: true });
+  const { line, hear, now } = open();
   try {
-    await is('busy');
+    await hear(table([], 7));
+    const question = { kind: 'restore', shopId: opened[0]!, mode: 'cloud', visit: now.get().visit ?? 0, fence: 2, head: 7, target: '4' } as const;
     others.restore_copy = async () => { throw { status: 503 }; };
-    await expect(line.restore(4, 7, opened[0]!)).rejects.toThrow();
+    await expect(line.restore(question)).rejects.toThrow();
     const first = calls.find(([name]) => name === 'restore_copy')![1].request_id;
     database.read_job = async () => null;
     others.restore_copy = async args => waitingJob({ id: String(args.request_id), kind: 'restore' });
-    await line.restore(4, 7, opened[0]!);
+    await line.restore(question);
     expect(calls.filter(([name]) => name === 'read_job' || name === 'restore_copy')
       .map(([name, args]) => [name, args.request_id ?? args.job_id]))
       .toEqual([['restore_copy', first], ['read_job', first], ['restore_copy', first]]);

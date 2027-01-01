@@ -1,16 +1,23 @@
-/* The history of the shop, the question about the power, and what was seen last before it stopped. The same paper and ink as the windows. */
+/* The history of the shop, the question about the power, and what became of a cut. The same paper and ink as the windows. */
 .hist-over { position: absolute; inset: 0; z-index: 75; display: grid; grid-template-rows: minmax(0, 1fr); place-items: center; background: color-mix(in srgb, var(--ink) 40%, transparent); font: 400 20px/24px 'Jersey 20', 'Jersey 20 near', monospace; }
-.hist { position: relative; display: grid; grid-template-rows: auto minmax(0, 1fr); box-sizing: border-box; width: min(860px, calc(100% - 48px)); height: min(640px, calc(100% - 48px)); background: var(--paper); color: var(--ink); box-shadow: 0 0 0 2px var(--ink), 8px 8px 0 2px var(--ink); outline: 0; }
-.hist :is(h2, h3, h4, p, fieldset), .cut-card :is(h2, p), .cut-in :is(h3, p) { margin: 0; padding: 0; border: 0; font: inherit; min-width: 0; }
-.hist-head, .cut-card header { display: flex; align-items: center; gap: 12px; min-height: 56px; padding-inline: 18px 6px; border-bottom: 2px solid var(--ink); }
+.hist { position: relative; display: grid; grid-template-rows: auto auto minmax(0, 1fr); box-sizing: border-box; width: min(860px, calc(100% - 48px)); height: min(640px, calc(100% - 48px)); background: var(--paper); color: var(--ink); box-shadow: 0 0 0 2px var(--ink), 8px 8px 0 2px var(--ink); outline: 0; }
+.hist :is(h2, h3, h4, p, fieldset), :is(.cut-card, .cut-line) :is(h2, p) { margin: 0; padding: 0; border: 0; font: inherit; min-width: 0; }
+.hist-head { display: flex; align-items: center; gap: 12px; min-height: 56px; padding-inline: 18px 6px; border-bottom: 2px solid var(--ink); }
 .hist-head h2 { font-size: 30px; line-height: 32px; }
 .hist-head span { color: var(--soft); }
 .hist button, .hist select, .cut-card button, .cut-line button { min-height: 48px; box-sizing: border-box; padding: 0 14px; border: 2px solid var(--ink); background: var(--paper); color: inherit; font: inherit; cursor: pointer; touch-action: manipulation; }
-.hist-head button, .cut-card header button { margin-inline-start: auto; border: 0; }
+.hist-head button { margin-inline-start: auto; border: 0; }
 .hist :is(button, select, input):focus-visible, .cut-card button:focus-visible, .cut-line button:focus-visible, .cut-when input:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
-.hist-head button:focus-visible, .cut-card header button:focus-visible, .cut-line button:focus-visible { outline-offset: -4px; }
+.hist-head button:focus-visible, .cut-card button:focus-visible, .cut-line button:focus-visible { outline-offset: -4px; }
 .hist button[aria-disabled='true'] { border-style: dashed; color: var(--soft); cursor: default; }
 @media (hover: hover) and (pointer: fine) { .hist button:hover:not([aria-disabled='true']), .cut-card button:hover, .cut-line button:hover { background: var(--head); } }
+
+.hist-in, .hist-none { grid-row: 3; }
+.hist .hist-none { padding: 24px 18px; }
+.hist-jobs { max-height: 156px; overflow-y: auto; border-bottom: 2px solid var(--ink); background: var(--head); }
+.hist .hist-jobs p { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; min-height: 48px; padding: 2px 18px; }
+.hist-jobs b { font-weight: 400; }
+.hist-jobs button { margin-inline-start: auto; }
 
 .hist-in { display: grid; grid-template-columns: 340px minmax(0, 1fr); min-height: 0; }
 .hist .hist-list { overflow-y: auto; border-inline-end: 2px solid var(--ink); }
@@ -32,16 +39,14 @@
 .hist-diff section + section { margin-top: 18px; }
 .hist-diff h4 { padding: 6px 8px !important; background: var(--head); overflow-wrap: anywhere; }
 .hist-diff h4 > span { display: inline-block; width: 18px; }
-.hist-diff table, .hist-gone, .cut-in table { width: 100%; border-collapse: collapse; }
-.hist-diff :is(th, td), .hist-gone :is(th, td), .cut-in :is(th, td) { padding: 4px 8px; font-weight: 400; text-align: start; vertical-align: top; overflow-wrap: anywhere; }
-.hist-diff th, .hist-gone th, .cut-in th { width: 34%; color: var(--soft); }
+.hist-diff table, .hist-gone { width: 100%; border-collapse: collapse; }
+.hist-diff :is(th, td), .hist-gone :is(th, td) { padding: 4px 8px; font-weight: 400; text-align: start; vertical-align: top; overflow-wrap: anywhere; }
+.hist-diff th, .hist-gone th { width: 34%; color: var(--soft); }
 .hist-diff thead tr { border-bottom: 2px solid var(--ink); }
-.hist-diff i, .cut-in i { font-style: normal; color: var(--soft); }
 .hist-diff section > p { padding: 4px 8px !important; color: var(--soft); }
 .hist .hist-job { margin-top: 14px; padding: 8px; background: var(--head); color: inherit; }
 .hist-acts { display: grid; gap: 10px; margin-top: 18px; }
 .hist-acts > button, .hist-undo > button { width: 100%; }
-.hist-undo > button + button { margin-top: 10px; }
 .hist-undo > p:empty { display: none; }
 .hist-undo > p { padding: 4px 0 8px; }
 .hist-undo[role='group'] { padding: 12px; border: 2px solid var(--ink); }
@@ -61,40 +66,33 @@ html:has([data-layout='phone'] .hist-over) { overflow: hidden; }
 
 /* When the power goes off */
 .ask .cut-when { display: grid; gap: 0; margin: 0 0 14px; padding: 0; border: 0; min-width: 0; }
-.ask .cut-when > p { margin: 0; }
-.cut-when > p:empty { display: none; }
 .cut-when label { display: flex; align-items: center; gap: 12px; min-height: 44px; cursor: pointer; }
 .cut-when label[data-off] { color: var(--soft, #4a5a6d); cursor: default; }
 .cut-when input:disabled { border-style: dashed; }
 .cut-when small { font: inherit; color: var(--soft, #4a5a6d); }
 
-/* What was seen last */
-.cut-card { position: absolute; z-index: 55; inset-block-end: 14px; inset-inline-start: 20px; box-sizing: border-box; width: min(520px, calc(100% - 40px)); background: var(--paper); color: var(--ink); box-shadow: 0 0 0 2px var(--ink), 6px 6px 0 2px var(--ink); font: 400 20px/24px 'Jersey 20', 'Jersey 20 near', monospace; }
-/* The room is one picture and never turns around. The power strip lies on the left and the phone stands on the right, so the card lies between them. */
-[data-layout='room'] > :is(.cut-card, .cut-armed) { left: max(20px, calc(var(--p) * 180 - var(--left))); right: auto; }
-.cut-card header { min-height: 48px; }
-.cut-pair { display: grid; grid-template-columns: minmax(0, 1fr) 140px; }
-.cut-pair > div { padding: 10px 14px; }
-.cut-pair > div + div { border-inline-start: 2px solid var(--ink); }
-.cut-pair > div:first-child { box-sizing: border-box; max-height: 112px; overflow-y: auto; }
-.cut-pair > div:first-child:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
-.cut-pair h3 { color: var(--soft); }
-.cut-in .cut-end { padding: 10px 14px; border-top: 2px solid var(--ink); background: var(--head); }
-.cut-armed { position: absolute; z-index: 55; inset-block-end: 20px; inset-inline-start: 20px; margin: 0; padding: 10px 14px; max-width: calc(100% - 40px); box-sizing: border-box; background: var(--paper); color: var(--ink); box-shadow: 0 0 0 2px var(--ink), 4px 4px 0 2px var(--ink); font: 400 20px/24px 'Jersey 20', 'Jersey 20 near', monospace; }
+/* What became of it */
+.cut-card, .cut-line, .cut-line.on-picture { position: absolute; z-index: 55; display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; box-sizing: border-box; background: var(--paper); color: var(--ink); font: 400 20px/24px 'Jersey 20', 'Jersey 20 near', monospace; }
+.cut-card { inset-block-end: 14px; inset-inline-start: 20px; width: min(420px, calc(100% - 40px)); padding-inline-end: 48px; box-shadow: 0 0 0 2px var(--ink), 6px 6px 0 2px var(--ink); }
+.cut-card h2 { flex: 1 0 100%; box-sizing: border-box; padding: 12px 16px; margin-inline-end: -48px; border-bottom: 2px solid var(--ink); }
+.cut-card p { flex: 1; padding: 12px 16px; overflow-wrap: anywhere; }
+.cut-card .cut-close { position: absolute; inset-block-start: 0; inset-inline-end: 0; }
+.cut-close { width: 48px; padding: 0; }
+.cut-card button, .cut-line button { border: 0; background: none; }
+.cut-card button:not(.cut-close), .cut-line button:not(.cut-close) { text-decoration: underline; text-underline-offset: 4px; }
+.cut-close::before { content: '\00d7'; font-size: 30px; }
 /* On a phone it lies over the name of the form, between the old screen and the first box. */
-.cut-line, [data-layout='phone'] > .cut-armed { position: absolute; z-index: 40; inset: 267px 0 auto; box-sizing: border-box; max-width: none; min-height: 50px; box-shadow: none; border-bottom: 2px solid var(--ink); background: var(--head); color: var(--ink); font: 400 20px/24px 'Jersey 20', 'Jersey 20 near', monospace; }
-.cut-line { display: flex; }
+.cut-line { z-index: 40; inset: 267px 0 auto; height: 50px; flex-wrap: nowrap; border-bottom: 2px solid var(--ink); background: var(--head); }
+.cut-line h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.cut-line p { flex: 1; padding-inline-start: 14px; display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.cut-line button { flex: none; }
+/* The room is one picture and never turns around. The power strip lies on the left and the phone stands on the right, so this lies between them. */
+[data-layout='room'] > :is(.cut-card, .cut-line) { left: max(20px, calc(var(--p) * 180 - var(--left))); right: auto; }
 /* In a low room the line lies under the buttons of the glass. Above the form it lies over them, on the edge of the glass. */
-[data-layout='room'] > .cut-line { inset: auto auto 14px max(20px, calc(var(--p) * 180 - var(--left))); z-index: 55; border: 0; box-shadow: 0 0 0 2px var(--ink); }
-[data-layout='stack'] > :is(.cut-line, .cut-armed) {
+[data-layout='room'] > .cut-line { top: auto; bottom: 14px; z-index: 55; max-width: 520px; border: 0; box-shadow: 0 0 0 2px var(--ink); }
+[data-layout='stack'] > .cut-line {
   --p: clamp(0.945px, min(calc(var(--room) / 772), calc(100vw / 1120)), 1px);
   --top: min(var(--p) * 387 - var(--room) / 2, var(--p) * 10);
-  inset: calc(var(--p) * 604 - var(--top)) auto auto calc(var(--p) * 180 - var(--left)); translate: 0 -100%; z-index: 55; border: 0; box-shadow: 0 0 0 2px var(--ink);
+  inset: calc(var(--p) * 604 - var(--top)) auto auto calc(var(--p) * 180 - var(--left)); translate: 0 -100%; z-index: 55; max-width: 520px; border: 0; box-shadow: 0 0 0 2px var(--ink);
 }
-.cut-line button { border: 0; background: none; }
-.cut-line button:last-child::before { content: '\00d7'; font-size: 30px; }
-.cut-line button:first-child { flex: 1; text-align: start; text-decoration: underline; text-underline-offset: 4px; }
-.sheet .cut-pair { grid-template-columns: 1fr; }
-.sheet .cut-pair > div:first-child { max-height: none; }
-.sheet .cut-pair > div + div { border-inline-start: 0; border-top: 2px solid var(--ink); }
-@media (min-width: 656px) { .cut-line, [data-layout='phone'] > .cut-armed { top: 483px; } }
+@media (min-width: 656px) { [data-layout='phone'] > .cut-line { top: 483px; } }

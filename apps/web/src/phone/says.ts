@@ -10,7 +10,7 @@ export interface Phone {
   databaseAsleep?: boolean;
   machine?: 'starting' | 'wait' | 'aws' | 'old_app';
   /** The words that this phone sent under this number, and the form they were written in. */
-  words?: Pick<Reading, 'sent' | 'send' | 'of' | 'boxes' | 'gone'>;
+  words?: Pick<Reading, 'sent' | 'send' | 'boxes' | 'gone'>;
 }
 
 type StatusKey = JobState | 'waiting_on_phone' | 'offline' | 'machine_starting' | 'machine_wait'
