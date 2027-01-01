@@ -137,7 +137,7 @@ private struct BatteryLine: View {
       .onReceive(NotificationCenter.default.publisher(for: UIDevice.batteryLevelDidChangeNotification)) { _ in read() }
       .onReceive(NotificationCenter.default.publisher(for: UIDevice.batteryStateDidChangeNotification)) { _ in read() }
   }
-  private func read() { low = Shop.shared.battery() }
+  private func read() { low = Start.shared.shop?.battery() }
 }
 
 /// What stands behind Saved: the checks that the receipt carries, and each box three times.

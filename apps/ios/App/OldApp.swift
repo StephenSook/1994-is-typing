@@ -4,18 +4,22 @@ import SwiftUI
 @main struct OldApp: App {
   @UIApplicationDelegateAdaptor private var system: SystemCalls
   @Environment(\.scenePhase) private var phase
-  private let shop = Shop.shared, cover = Cover()
+  private let start = Start.shared, cover = Cover()
 
   var body: some Scene {
     WindowGroup {
-      HomeView(station: shop.station, form: shop.form)
-        .task { await shop.begin() }
+      if let shop = start.shop {
+        HomeView(station: shop.station, form: shop.form)
+          .task { await shop.begin() }
+      } else { Color.clear.background(Paint.sheet) }
     }
     .onChange(of: phase) { _, now in
       cover.show(now != .active)
       switch now {
-      case .active: Task { await shop.here() }
-      case .background: Task { await shop.away() }
+      case .active:
+        start.open(inFront: true)
+        Task { await start.shop?.here() }
+      case .background: Task { await start.shop?.away() }
       default: break
       }
     }
@@ -45,7 +49,7 @@ final class SystemCalls: NSObject, UIApplicationDelegate {
   func application(_: UIApplication, handleEventsForBackgroundURLSession _: String, completionHandler: @escaping () -> Void) {
     let done = UncheckedDone(completionHandler)
     Task { @MainActor in
-      await Shop.shared.wokenUp()
+      await Start.shared.wokenUp()
       done.call()
     }
   }

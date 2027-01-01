@@ -1,12 +1,11 @@
 // The parts of the app that live as long as the app: the station, the form, the send in the background, the lock screen.
 import Kit
 import Network
+import Observation
 import OSLog
 import UIKit
 
 @MainActor final class Shop {
-  static let shared = Shop()
-
   let station: Station, form: FormModel, sender: Sender?, lock = LockScreen()
   private let watch = NWPathMonitor()
   private var beginning: Task<Void, Never>?, round: Task<Void, Never>?
@@ -17,27 +16,24 @@ import UIKit
   /// Only what kind of thing went wrong. Never a name, a key or a word of an entry.
   private static let log = Logger(subsystem: "app.oldtyping.phone", category: "shop")
 
-  private init() {
-    let settings = Settings.read()
+  /// Throws when what the phone kept cannot be read yet. See Opening.
+  fileprivate init(_ settings: Settings, sender: Sender?, inFront: Bool) throws {
+    self.sender = sender
     (offline, battery) = (settings.offline, settings.battery)
     let folder = URL.applicationSupportDirectory.appending(path: "shop", directoryHint: .isDirectory)
     let keeper = Keychain()
     if settings.fresh { try? FileManager.default.removeItem(at: folder) }
-    if settings.fresh || !UserDefaults.standard.bool(forKey: "begun") {
-      // The Keychain outlives the app. A new install starts with nothing.
-      try? keeper.write([])
-      UserDefaults.standard.set(true, forKey: "begun")
-    }
     let storage: Storage
-    do { storage = try Storage(folder.appending(path: "line.db")) } catch {
-      // Without a file nothing can be kept, so nothing is taken either: Save says that the phone is full, and the words stay in the form.
+    do { storage = try Opening.storage(in: folder, keeper: keeper) } catch {
       Self.log.error("no storage")
+      // Somebody has the app before them, so the phone was unlocked, and it still does not work. Without a file nothing can be kept, so
+      // nothing is taken either: Save says that the phone is full, and the words stay in the form. What the phone had stays as it is.
+      guard inFront else { throw error }
       storage = .refusing()
     }
     let backend = settings.addresses.map { Backend($0) }
     station = Station(storage: storage, backend: backend, keeper: keeper, device: Device(folder.appending(path: "device")), connect: settings.connect)
     form = FormModel(station, site: settings.site)
-    sender = settings.addresses.map { Sender(door: $0.gate) { await Shop.shared.wokenUp() } }
     // An app from before kept bodies with the key here, for the system to send.
     try? FileManager.default.removeItem(at: folder.appending(path: "sending"))
     station.onError = { Self.log.error("\(String(describing: type(of: $0)), privacy: .public)") }
@@ -53,11 +49,13 @@ import UIKit
     let work = beginning ?? Task { await start() }
     beginning = work
     await work.value
+    // The phone may be able to read now what it could not read before.
+    if station.unread { await station.begin() }
   }
   private func start() async {
-    watch.pathUpdateHandler = { [offline] path in
+    watch.pathUpdateHandler = { [offline, station] path in
       let offline = offline || path.status == .unsatisfied
-      Task { @MainActor in await Shop.shared.station.setOffline(offline) }
+      Task { @MainActor in await station.setOffline(offline) }
     }
     watch.start(queue: .main)
     if !active { await station.look(false) }
@@ -65,7 +63,7 @@ import UIKit
     await station.begin()
     await form.restore()
     // The app ended in the middle of a deletion: nothing of it stays on the lock screen.
-    if station.shop == nil { await lock.forget() }
+    if station.shop == nil, !station.unread { await lock.forget() }
   }
 
   /// The server answers again, or the system has started the app because of that. When this returns the app may sleep.
@@ -76,6 +74,7 @@ import UIKit
 
   func here() async {
     active = true
+    await begin()
     await sender?.stop()
     await station.outbox?.setOnline(!station.phone.offline)
     await station.look(true)
@@ -121,6 +120,28 @@ import UIKit
       if !active, left > 0 { await sender.wait(outbox.pause) }
     }
     if task != .invalid { UIApplication.shared.endBackgroundTask(task) }
+  }
+}
+
+/// The start of the app, with or without a screen. Until the phone was unlocked once there is no shop here, and nothing is touched.
+@MainActor @Observable final class Start {
+  static let shared = Start()
+  private(set) var shop: Shop?
+  @ObservationIgnored private let settings = Settings.read()
+  @ObservationIgnored private let sender: Sender?
+
+  private init() {
+    sender = settings.addresses.map { Sender(door: $0.gate) { await Start.shared.wokenUp() } }
+    open(inFront: false)
+  }
+  func open(inFront: Bool) {
+    if shop == nil { shop = try? Shop(settings, sender: sender, inFront: inFront) }
+  }
+
+  /// See Shop.wokenUp. Before the first unlock the app only asks to be woken once more.
+  func wokenUp() async {
+    open(inFront: false)
+    if let shop { await shop.wokenUp() } else { await sender?.wait(15 * 60) }
   }
 }
 

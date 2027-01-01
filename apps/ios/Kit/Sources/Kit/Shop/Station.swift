@@ -6,7 +6,8 @@ import Observation
 /// Where the guest's shop is kept between two starts. The app uses the Keychain, because it holds a key.
 @MainActor public protocol ShopKeeping {
   /// Two of them only while the phone goes from one shop into another. Storage.place says which one counts.
-  func read() -> [KeptShop]
+  /// It throws when it cannot be read now. That is never the same as nothing there: until the first unlock nobody can read it.
+  func read() throws -> [KeptShop]
   func write(_ shops: [KeptShop]) throws
 }
 public struct KeptShop: Codable, Sendable, Equatable {
@@ -88,6 +89,8 @@ public struct Found: Sendable, Equatable, Identifiable {
   /// "Take it back" and "keep mine" that are under way.
   @ObservationIgnored private var wishes: [String: Task<String, any Error>] = [:]
   @ObservationIgnored private var deleting = false
+  /// What this phone kept could not be read. Until it can, nobody knows which shop is the phone's, so no other one is opened.
+  @ObservationIgnored public private(set) var unread = false
   /// The preview of an undo that is not there yet.
   @ObservationIgnored private var undoing: UndoWait?
   /// Nothing goes out while the phone is offline, or while the person deletes everything.
@@ -113,17 +116,21 @@ public struct Found: Sendable, Equatable, Identifiable {
 
   // MARK: The shop
 
-  /// Reads what this phone kept, and goes on with the shop that still runs.
+  /// Reads what this phone kept, and goes on with the shop that still runs. When it cannot be read, nothing is changed and nothing is
+  /// taken away, and the next call tries again.
   public func begin() async {
     guard shop == nil else { return }
+    unread = true
+    guard !storage.isStandIn else { return }
     do {
-      let keys = keeper.read()
+      let keys = try keeper.read()
       var place = try await storage.place()
       if place == nil, await storage.isOld, let kept = keys.first {
         try await storage.move(to: KeptPlace(kept), losing: Stake(), takesDraft: true, life: life)
         place = KeptPlace(kept)
       }
       guard shop == nil else { return }
+      unread = false
       // The app can end in the middle of a change. Then there is a key that belongs to no shop of this phone.
       if keys.contains(where: { $0.shop.shopId != place?.shopId }) { try? keeper.write(keys.filter { $0.shop.shopId == place?.shopId }) }
       guard let place else { return await reread() }
@@ -142,7 +149,11 @@ public struct Found: Sendable, Equatable, Identifiable {
         let turn = turn
         if try await atStake().isNone, turn == self.turn, mine.allSatisfy({ $0.shopId != place.shopId }), try await storage.draft() == nil { try await forgetShop() }
       }
-    } catch { onError(error) }
+    } catch {
+      onError(error)
+      // Its entries are still shown as far as they can be read.
+      if unread { await reread() }
+    }
   }
 
   /// What would go away if the phone left its shop now. It throws when it cannot count, and then nothing may go.
@@ -197,7 +208,11 @@ public struct Found: Sendable, Equatable, Identifiable {
     let work = Task { () -> Result<Bool, any Error> in
       await before?.value
       guard wanted() else { return .success(false) }
-      let old = shop?.shopId, keys = keeper.read(), life = life
+      let old = shop?.shopId, life = life, keys: [KeptShop]
+      do { keys = try keeper.read() } catch {
+        await backend?.end(next.shop)
+        return .failure(error)
+      }
       do {
         try keeper.write(keys.filter { $0.shop.shopId != next.shop.shopId } + [next])
         draftTurn += 1
@@ -233,6 +248,11 @@ public struct Found: Sendable, Equatable, Identifiable {
     askedAt = askedAt ?? clock.now()
     do {
       if shop == nil {
+        if unread {
+          await begin()
+          if unread { throw Misuse.unread }
+          guard turn == self.turn else { return }
+        }
         let opened = try await backend.openGuestShop()
         // From here on the turn is another one, so this start hands over.
         guard try await change(to: KeptShop(opened, joined: false), losing: Stake(), takesDraft: true, if: { turn == self.turn }) else { return await backend.end(opened) }
@@ -381,7 +401,7 @@ public struct Found: Sendable, Equatable, Identifiable {
     await outbox?.setOnline(false)
     // As long as there is a key, the server is asked. That the shop is over may be only what this phone thinks: its clock can be wrong,
     // and the server can have moved the time.
-    var keys = keeper.read().map(\.shop)
+    var keys = try keeper.read().map(\.shop)
     if let shop, !shop.guestCredential.isEmpty, !keys.contains(where: { $0.guestCredential == shop.guestCredential }) { keys.append(shop) }
     if let backend {
       for key in keys {

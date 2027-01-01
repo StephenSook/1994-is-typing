@@ -13,8 +13,11 @@ private let token = "abcdefghij_KLMNOPQRST-0123"
   var shops: [KeptShop] = []
   /// The one that counts between two changes.
   var shop: KeptShop? { get { shops.first } set { shops = newValue.map { [$0] } ?? [] } }
-  func read() -> [KeptShop] { shops }
-  func write(_ shops: [KeptShop]) { self.shops = shops }
+  /// Until the first unlock of the phone.
+  var locked = false
+  struct Locked: Error {}
+  func read() throws -> [KeptShop] { if locked { throw Locked() } else { shops } }
+  func write(_ shops: [KeptShop]) throws { if locked { throw Locked() } else { self.shops = shops } }
 }
 
 /// The whole app without a screen, against a server that keeps jobs as the real one does.

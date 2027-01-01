@@ -133,13 +133,17 @@ public actor Storage {
 
   /// A phone that cannot open its file keeps nothing. So this one takes nothing either, and Save says that there is no room.
   public static func refusing() -> Storage {
-    let storage = try! Storage(nil)
+    let storage = try! Storage(nil, isStandIn: true)
     sqlite3_exec(storage.handle.db, "PRAGMA query_only = ON", nil, nil, nil)
     return storage
   }
+  /// True for refusing(). That it is empty says nothing about what the phone has.
+  public let isStandIn: Bool
 
   /// nil = only in memory, for tests and previews.
-  public init(_ file: URL?) throws {
+  public init(_ file: URL?) throws { try self.init(file, isStandIn: false) }
+  private init(_ file: URL?, isStandIn: Bool) throws {
+    self.isStandIn = isStandIn
     if let file { try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true) }
     var handle: OpaquePointer?
     var flags = SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE | SQLITE_OPEN_FULLMUTEX
