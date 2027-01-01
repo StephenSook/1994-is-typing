@@ -22,43 +22,38 @@ internal class UndoWait(val id: String, private val scope: CoroutineScope, priva
     /** One question at a time. The next one waits for the answer of this one. */
     private var asked = false
     private var again: Job? = null
-    private var stop: Job? = null
-    /** The time that counts: only while the person can see the app. */
-    private var spent = 0L
-    private var since: Long? = null
+    /** Two minutes on the clock from the tap, also while the app is hidden. A timer of a sleeping phone comes too late, so the clock is asked too. */
+    private val until = now() + LONGEST
+    private val stop = scope.launch { delay(LONGEST); fail(UndoSlow()) }
+    private var front = false
     private var rung: Long? = null
-    private val used get() = spent + (since?.let { maxOf(0, now() - it) } ?: 0)
 
     /** The preview, or null when nobody wants it any more. Whoever taps twice gets the same one. */
     suspend fun value(): UndoPreview? = outcome.await()
 
-    /** Is the app on the screen? Without anybody who looks it asks nothing, and the two minutes stand still. */
-    fun look(front: Boolean) {
-        if (outcome.isCompleted || front == (since != null)) return
-        if (front) {
-            since = now()
-            stop = scope.launch { delay(LONGEST - spent); fail(UndoSlow()) }
-            question()
-        } else {
-            spent = used
-            since = null
-            still()
-        }
+    /** Is the app on the screen? Without anybody who looks it asks nothing and rings nobody. */
+    fun look(now: Boolean) {
+        if (outcome.isCompleted || now == front) return
+        front = now
+        again?.cancel()
+        if (front) question()
     }
 
     fun end(preview: UndoPreview?) { still(); outcome.complete(preview) }
     private fun fail(why: Exception) { outcome.completeExceptionally(why); still() }
-    private fun still() { again?.cancel(); stop?.cancel() }
+    private fun still() { again?.cancel(); stop.cancel() }
+    /** True when the time is over, and then it has ended. */
+    private fun isLate(): Boolean { if (now() < until) return false; fail(UndoSlow()); return true }
 
     private fun question() {
-        if (outcome.isCompleted || since == null || asked) return
-        if (used >= LONGEST) return fail(UndoSlow())
+        if (outcome.isCompleted || !front || asked || isLate()) return
         asked = true
         scope.launch {
             var preview: UndoPreview? = null
             var why: Exception? = null
             try { preview = ask() } catch (e: CancellationException) { throw e } catch (e: Exception) { why = e } finally { asked = false }
-            if (outcome.isCompleted) return@launch
+            // What comes after the time, or while nobody looks, counts no more. Whoever comes back is asked for a new one.
+            if (outcome.isCompleted || isLate() || !front) return@launch
             when {
                 preview != null -> return@launch end(preview)
                 why is Refusal && why.word?.isFinal == true -> return@launch fail(UndoCannot())
@@ -67,7 +62,7 @@ internal class UndoWait(val id: String, private val scope: CoroutineScope, priva
                 why != null -> return@launch fail(why)
                 rung.let { it == null || now() - it >= RING } -> { rung = now(); scope.launch { ring() } }
             }
-            if (since != null) again = scope.launch { delay(NEXT); question() }
+            again = scope.launch { delay(NEXT); question() }
         }
     }
 

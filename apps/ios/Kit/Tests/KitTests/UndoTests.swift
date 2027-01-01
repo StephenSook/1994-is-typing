@@ -49,6 +49,8 @@ import Testing
   private var seconds: Int { Int(world.timers.now.timeIntervalSince(start).rounded()) }
   func rest() async { for _ in 0..<60 { await Task.yield() } }
   func pass(_ seconds: TimeInterval) async { await world.timers.pass(seconds, from: first, rest: rest) }
+  /// What the machine tells after a sleep.
+  func picture(_ head: Int, _ job: JobInSnapshot) { world.say(.snapshot(.init(headRev: head, eventNo: 110, power: .on, paused: false, jobs: [job])), 3) }
   func tap() async -> Task<Void, Never> {
     let going = Task { await form.askUndo() }
     await rest()
@@ -231,21 +233,101 @@ import Testing
     await two.ends(over)
     #expect(!two.form.preparing && two.form.preview == nil && two.form.trouble == nil)
   }
-  @Test func away_from_the_screen_it_asks_nothing_and_then_goes_on() async throws {
+  /// Two minutes are two minutes on the clock: Q5 in PLAN.md and docs/plan/CONTRACT.md name a time and no pause. Until now this test
+  /// expected that the time stands still while the app is hidden.
+  @Test func away_from_the_screen_it_asks_nothing_and_the_two_minutes_go_on() async throws {
     let one = try await Taking()
     let going = await one.tap()
     await one.pass(3)
     await one.world.station.look(false)
-    await one.pass(500)
-    #expect(one.questions == [0, 2] && one.rings == [0] && one.form.preparing, "the two minutes stand still")
+    await one.pass(57)
+    #expect(one.questions == [0, 2] && one.rings == [0] && one.form.preparing)
     await one.world.station.look(true)
+    one.picture(42, one.world.saved(one.id))
+    await one.pass(59)
+    #expect(one.questions.count > 20 && one.questions.allSatisfy { $0 < 3 || $0 >= 60 } && one.form.preparing)
+    await one.pass(1)
+    await one.ends(going)
+    #expect(one.form.trouble == .undoSlow && one.questions.last! < 120)
+  }
+  @Test func two_minutes_end_also_while_the_app_is_hidden() async throws {
+    let one = try await Taking(), going = await one.tap()
+    await one.world.station.look(false)
+    await one.pass(120)
+    await one.ends(going)
+    #expect(one.form.trouble == .undoSlow && one.questions == [0] && one.rings == [0])
+  }
+  /// The system stopped the whole app, and no timer ran.
+  @Test func whoever_comes_back_too_late_is_told_so_and_nobody_is_asked() async throws {
+    let one = try await Taking(), going = await one.tap()
+    await one.world.station.look(false)
+    one.world.timers.now += 121
+    await one.world.station.look(true)
+    await one.ends(going)
+    #expect(one.form.trouble == .undoSlow && one.questions == [0] && one.rings == [0])
+  }
+  @Test(arguments: [true, false]) func an_answer_to_a_hidden_phone_rings_nobody_and_shows_nothing(_ ready: Bool) async throws {
+    let one = try await Taking(), gate = Gate()
+    one.preview = { n, head in
+      if n == 1 { await gate.wait() }
+      return ready || n > 1 ? one.ready(head) : (Data("null".utf8), 200)
+    }
+    let going = await one.tap()
+    await one.world.station.look(false)
+    gate.release()
     await one.rest()
-    #expect(one.questions == [0, 2, 503] && one.rings == [0, 503])
-    await one.pass(116)
-    #expect(one.form.preparing)
+    #expect(one.rings.isEmpty && one.form.preview == nil && one.form.preparing)
+    await one.world.station.look(true)
+    await one.ends(going)
+    #expect(one.form.preview != nil && one.questions == [0, 0])
+  }
+  @Test func an_answer_after_the_two_minutes_is_too_late() async throws {
+    let one = try await Taking(), gate = Gate()
+    one.preview = { _, head in await gate.wait(); return one.ready(head) }
+    let going = await one.tap()
+    // The app stood still, so the timer did not run before the answer came.
+    one.world.timers.now += 120
+    gate.release()
+    await one.ends(going)
+    #expect(one.form.preview == nil && one.form.trouble == .undoSlow && one.rings.isEmpty)
+  }
+  @Test func every_lost_call_is_only_not_yet_until_the_two_minutes_end() async throws {
+    let one = try await Taking()
+    one.preview = { n, _ in if n % 2 == 1 { throw URLError(.notConnectedToInternet) }; return (Data(), 500 + n % 5) }
+    let going = await one.tap()
+    await one.pass(119)
+    #expect(one.form.preparing && one.questions.count == 60)
     await one.pass(1)
     await one.ends(going)
     #expect(one.form.trouble == .undoSlow)
+  }
+  /// The app slept, and another phone took the entry back meanwhile. The socket still looks well.
+  @Test func after_a_sleep_neither_saved_nor_undo_is_offered_before_the_new_picture() async throws {
+    let one = try await Taking(), station = one.world.station!, socket = one.world.sockets.last!
+    await station.look(false)
+    one.world.timers.now += 60
+    await station.look(true)
+    #expect(station.said(one.id).status.name == .refreshing && !one.form.mayUndo && socket.sent.last == LiveTests.ask)
+    await one.form.askUndo()
+    #expect(one.questions.isEmpty && !one.form.preparing)
+    var gone = one.world.saved(one.id)
+    (gone.state, gone.stateVersion, gone.receipt) = (.undone, 9, nil)
+    one.picture(43, gone)
+    #expect(station.said(one.id).status.name == .undone && !one.form.mayUndo)
+  }
+  @Test func a_waiting_goes_on_after_a_sleep_only_with_the_new_picture() async throws {
+    let one = try await Taking(), station = one.world.station!
+    let going = await one.tap()
+    await station.look(false)
+    await one.pass(20)
+    await station.look(true)
+    await one.pass(4)
+    #expect(one.questions == [0] && one.rings == [0], "the head that it knows may be old")
+    one.preview = { _, head in one.ready(head) }
+    one.picture(43, one.world.saved(one.id))
+    await one.pass(2)
+    await one.ends(going)
+    #expect(one.heads == [42, 43] && one.form.preview?.expectedHead == 43)
   }
   @Test func away_and_back_during_a_question_asks_no_second_one() async throws {
     let one = try await Taking(), gate = Gate()

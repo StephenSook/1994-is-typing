@@ -44,6 +44,9 @@ class UndoTest {
     private var most = 0
     private var tapped = 0L
     private var counts = false
+    /** How long the phone slept, without any timer. */
+    private var slept = 0L
+    private var inSight = true
     private lateinit var line: Line
     private lateinit var hands: CoroutineScope
 
@@ -76,8 +79,8 @@ class UndoTest {
         val keep = MemoryKeep()
         val safe = object : Safe { override fun seal(plain: String) = plain; override fun open(sealed: String) = sealed; override fun forget() = Unit }
         hands = CoroutineScope(backgroundScope.coroutineContext + SupervisorJob())
-        line = Line(Addresses("https://db.example.org", "k", "https://gate.example.org"), Session(keep, safe, { start + currentTime }, keep::store) { Recorded.add.deviceId }, Recorded.form, SCCV, backgroundScope,
-            { _, url, _, body -> called(url, body) }, { url, p, ears -> FakeWire(url, p, ears).also { wires += it } }, { start + currentTime }, { UUID.randomUUID().toString() }, disk = StandardTestDispatcher(testScheduler))
+        line = Line(Addresses("https://db.example.org", "k", "https://gate.example.org"), Session(keep, safe, { start + currentTime + slept }, keep::store) { Recorded.add.deviceId }, Recorded.form, SCCV, backgroundScope,
+            { _, url, _, body -> called(url, body) }, { url, p, ears -> FakeWire(url, p, ears).also { wires += it } }, { start + currentTime + slept }, { UUID.randomUUID().toString() }, seen = { inSight }, disk = StandardTestDispatcher(testScheduler))
         line.look()
         runCurrent()
         wires.last().say(Recorded.snapshot)
@@ -259,21 +262,104 @@ class UndoTest {
         assertEquals(listOf(0L), questions)
     }
 
-    @Test fun `away from the screen it asks nothing, and then goes on`() = runTest {
+    /**
+     * Two minutes are two minutes on the clock: Q5 in PLAN.md and docs/plan/CONTRACT.md name a time and no pause. Until now this test
+     * expected that the time stands still while the app is hidden.
+     */
+    @Test fun `away from the screen it asks nothing, and the two minutes go on`() = runTest {
         phone()
         val going = tap()
         pass(3)
         line.inFront(false)
-        pass(500)
-        assertEquals("the two minutes stand still", listOf(0L, 2) to listOf(0L), questions to rings)
-        assertFalse(going.isCompleted)
+        pass(57)
+        assertEquals(listOf(0L, 2) to listOf(0L), questions to rings)
         line.inFront(true)
-        runCurrent()
-        assertEquals(listOf(0L, 2, 503) to listOf(0L, 503), questions to rings)
-        pass(116)
+        pass(59)
+        assertEquals(listOf(0L, 2) + (60L until 120 step 2), questions)
         assertFalse(going.isCompleted)
         pass(1)
         assertTrue(going.why() is UndoSlow)
+    }
+
+    @Test fun `two minutes end also while the app is hidden`() = runTest {
+        phone()
+        val going = tap()
+        line.inFront(false)
+        pass(120)
+        assertTrue(going.isCompleted && going.why() is UndoSlow)
+        assertEquals(listOf(0L) to listOf(0L), questions to rings)
+    }
+
+    /** The phone slept, and no timer ran. */
+    @Test fun `whoever comes back too late is told so, and nobody is asked`() = runTest {
+        phone()
+        val going = tap()
+        line.inFront(false)
+        slept = 121_000
+        line.inFront(true)
+        runCurrent()
+        assertTrue(going.isCompleted && going.why() is UndoSlow)
+        assertEquals(listOf(0L) to listOf(0L), questions to rings)
+    }
+
+    @Test fun `an answer to a hidden phone rings nobody and shows nothing`() = runTest {
+        phone()
+        for (there in listOf(true, false)) {
+            questions.clear(); rings.clear()
+            val gate = CompletableDeferred<Unit>()
+            preview = { n, head -> if (n == 1) gate.await(); if (there || n > 1) ready(head) else none }
+            val going = tap()
+            line.inFront(false)
+            gate.complete(Unit)
+            runCurrent()
+            assertFalse(going.isCompleted)
+            assertTrue("a hidden phone rings nobody", rings.isEmpty())
+            line.inFront(true)
+            runCurrent()
+            assertEquals(id, going.await()!!.targetJobId)
+            assertEquals(2, questions.size)
+        }
+    }
+
+    @Test fun `an answer after the two minutes is too late`() = runTest {
+        phone()
+        val gate = CompletableDeferred<Unit>()
+        preview = { _, head -> gate.await(); ready(head) }
+        val going = tap()
+        slept = 120_000
+        gate.complete(Unit)
+        runCurrent()
+        assertTrue(going.isCompleted && going.why() is UndoSlow)
+        assertTrue(rings.isEmpty())
+    }
+
+    @Test fun `every lost call is only not yet, until the two minutes end`() = runTest {
+        phone()
+        preview = { n, _ -> if (n % 2 == 1) throw OFFLINE else Reply(500 + n % 5, "") }
+        val going = tap()
+        pass(119)
+        assertFalse(going.isCompleted)
+        assertEquals(60, questions.size)
+        pass(1)
+        assertTrue(going.why() is UndoSlow)
+    }
+
+    /** The app slept, and the socket still looks well. */
+    @Test fun `after a sleep the waiting goes on only with the new picture`() = runTest {
+        phone()
+        val going = tap()
+        inSight = false; line.inFront(false); line.look()
+        pass(20)
+        inSight = true; line.look(); line.inFront(true)
+        pass(4)
+        assertEquals("the head that it knows may be old", listOf(0L) to listOf(0L), questions to rings)
+        assertTrue(wires.last().sent.any { "need_snapshot" in it })
+        preview = { _, head -> ready(head) }
+        val first = head
+        wires.last().say(Recorded.snapshot.copy(seq = 2, headRev = first + 1, eventNo = Recorded.snapshot.eventNo + 1))
+        pass(2)
+        assertEquals(first + 1, going.await()!!.expectedHead)
+        assertEquals(listOf(first, first + 1), heads)
     }
 
     @Test fun `away and back during a question asks no second one`() = runTest {

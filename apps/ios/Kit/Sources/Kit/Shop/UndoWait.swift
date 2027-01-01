@@ -20,12 +20,16 @@ public enum UndoTrouble: Error, Equatable {
   /// One question at a time. The next one waits for the answer of this one.
   private var asked = false
   private var again: Cancel?, stop: Cancel?
-  /// The time that counts: only while the person can see the app.
-  private var spent: TimeInterval = 0, since: Date?
+  /// Two minutes on the clock from the tap, also while the app is hidden. A timer of a sleeping app comes too late, so the clock is asked too.
+  private let until: Date
+  private var front = false
   private var rung: Date?
 
   /// `ask` = one question, nil = not yet. `ring` = wakes the machine. What comes of the ring changes nothing here.
-  init(_ id: String, clock: Clock, ask: @escaping () async throws -> UndoPreview?, ring: @escaping () -> Void) { (self.id, self.clock, self.ask, self.ring) = (id, clock, ask, ring) }
+  init(_ id: String, clock: Clock, ask: @escaping () async throws -> UndoPreview?, ring: @escaping () -> Void) {
+    (self.id, self.clock, self.ask, self.ring, until) = (id, clock, ask, ring, clock.now() + Self.longest)
+    stop = clock.later(Self.longest) { [weak self] in self?.end(.failure(UndoTrouble.slow)) }
+  }
 
   /// The preview, or nil when nobody wants it any more. Whoever taps twice gets the same one.
   func value() async throws -> UndoPreview? {
@@ -33,19 +37,12 @@ public enum UndoTrouble: Error, Equatable {
     return try await withCheckedThrowingContinuation { waiters.append($0) }
   }
 
-  /// Is the app on the screen? Without anybody who looks it asks nothing, and the two minutes stand still.
+  /// Is the app on the screen? Without anybody who looks it asks nothing and rings nobody.
   func look(_ now: Bool) {
-    guard outcome == nil, now != (since != nil) else { return }
-    if now {
-      since = clock.now()
-      stop = clock.later(Self.longest - spent) { [weak self] in self?.end(.failure(UndoTrouble.slow)) }
-      question()
-    } else {
-      spent = used
-      since = nil
-      again?()
-      stop?()
-    }
+    guard outcome == nil, now != front else { return }
+    front = now
+    again?()
+    if now { question() }
   }
 
   func end(_ outcome: Result<UndoPreview?, any Error>) {
@@ -57,18 +54,23 @@ public enum UndoTrouble: Error, Equatable {
     waiters = []
   }
 
-  private var used: TimeInterval { spent + (since.map { clock.now().timeIntervalSince($0) } ?? 0) }
+  /// True when the time is over, and then it has ended.
+  private func isLate() -> Bool {
+    guard clock.now() >= until else { return false }
+    end(.failure(UndoTrouble.slow))
+    return true
+  }
 
   private func askAgain() { again = clock.later(Self.next) { [weak self] in self?.question() } }
   private func question() {
-    guard outcome == nil, since != nil, !asked else { return }
-    if used >= Self.longest { return end(.failure(UndoTrouble.slow)) }
+    guard outcome == nil, front, !asked, !isLate() else { return }
     asked = true
     Task {
       let answer: Result<UndoPreview?, any Error>
       do { answer = .success(try await ask()) } catch { answer = .failure(error) }
       asked = false
-      guard outcome == nil else { return }
+      // What comes after the time, or while nobody looks, counts no more. Whoever comes back is asked for a new one.
+      guard outcome == nil, !isLate(), front else { return }
       switch answer {
       case .success(.some): return end(answer)
       case .success(nil): if rung.map({ clock.now().timeIntervalSince($0) >= Self.ring }) ?? true { rung = clock.now(); ring() }
@@ -78,7 +80,6 @@ public enum UndoTrouble: Error, Equatable {
         // The book has moved, or the question or its answer got lost. The next one can bring it.
         guard error.word == .book_moved || error.status == 0 || error.status >= 500 else { return end(answer) }
       }
-      guard since != nil else { return }
       askAgain()
     }
   }
