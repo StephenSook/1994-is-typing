@@ -250,21 +250,23 @@ test('a damaged table is named first', async ({ page }) => {
   await expect(verdict(page)).toHaveText(ONLY);
 });
 
-test('a file that the browser cannot open is named, and so is a table that breaks our reader. The others are still read', async ({ page }) => {
+test('a file that the browser cannot open is named, and so is a table that breaks our reader. What the program tells by itself stays', async ({ page }) => {
   await page.goto('/setup/');
   const to = shop('fluxo', 'SHUT');
   writeFileSync(join(to, 'AAA.DBF'), crash());
   chmodSync(join(to, 'HISTORIC.DBF'), 0o000);
   await folder(page).setInputFiles(to);
   await expect(row(page, 'files', 'open')).toContainText('We could not read: \u2068AAA.DBF, HISTORIC.DBF\u2069.');
-  await expect(row(page, 'files', 'looked')).toContainText('MOVIMENT.DBF');
+  await expect(row(page, 'files', 'open')).toContainText('We did not check the rest');
+  await expect(row(page, 'files', 'looked')).toHaveCount(0);
   await expect(row(page, 'system', 'looked')).toContainText('FCAIXA.EXE');
   await expect(page.locator('.sheet')).not.toContainText('a program we tested');
   // Now the program itself too. That is the first thing under the answer.
   chmodSync(join(to, 'FCAIXA.EXE'), 0o000);
   await folder(page).setInputFiles(to);
   await expect(page.locator('.sheet .closed')).toHaveText('We could not read: \u2068FCAIXA.EXE\u2069. Please try a fresh copy.');
-  await expect(row(page, 'files', 'looked')).toContainText('MOVIMENT.DBF');
+  await expect(row(page, 'files', 'open')).toContainText('We did not check the rest');
+  await expect(row(page, 'files', 'looked')).toHaveCount(0);
   // The reader still works for a screen.
   await file(page).setInputFiles({ name: 'MENU.TXT', mimeType: 'text/plain', buffer: Buffer.from('F1 Help\r\n') });
   await expect(row(page, 'keys')).toContainText('F1 Help');

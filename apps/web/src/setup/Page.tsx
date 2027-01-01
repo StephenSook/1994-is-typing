@@ -32,12 +32,13 @@ export function Page({ words, draftWord }: { words: Words; draftWord?: string })
   // A screen that fails is no missing screen. Something was there that we could not read.
   const shown = screen.state === 'read' ? screen.got : screen.state === 'problem' ? FAILED : undefined;
   const sheet = weigh(answers, folder.state === 'read' ? about(folder.got, program) : undefined, shown);
-  const reading = folder.state === 'reading' || screen.state === 'reading';
-  const step = uploadStep(answers, owner, folder.state === 'read', sheet.verdict);
+  const why = (problem: Problem) => t(problem, { limit: size(LIMIT), rows: MOST.rows, cols: MOST.cols });
+  // While a folder is on its way, or when it failed, nobody has examined it. Then there is no answer.
+  const waits = folder.state === 'reading' ? t('reading') : folder.state === 'problem' ? why(folder.problem) : undefined;
+  const step = uploadStep(answers, owner, folder.state === 'read', waits ? 'onlyTry' : sheet.verdict);
 
   const again = () => { startAgain(); title.current?.focus(); };
   const dirty = folder.state !== 'none' || given(shop);
-  const why = (problem: Problem) => t(problem, { limit: size(LIMIT), rows: MOST.rows, cols: MOST.cols });
   const tell = (read: Read<unknown>, part: 'folder' | 'screen') => {
     if (read.state === 'none') return null;
     const one = sampleOf(read);
@@ -90,7 +91,7 @@ export function Page({ words, draftWord }: { words: Words; draftWord?: string })
           </div>
           <Questions words={words} answers={answers} onAnswer={answer} />
         </div>
-        <div className="desk"><Sheet sheet={sheet} answers={answers} words={words} facts={facts} sample={sample} note={reading ? t('reading') : folder.state === 'problem' ? why(folder.problem) : undefined} onAgain={dirty ? again : undefined} /></div>
+        <div className="desk"><Sheet sheet={sheet} answers={answers} words={words} facts={facts} sample={sample} waits={waits} note={folder.state !== 'reading' && screen.state === 'reading' ? t('reading') : undefined} onAgain={dirty ? again : undefined} /></div>
         <OwnerForm words={words} owner={owner} step={step} needs={needs} onChange={tellOwner} />
       </main>
     </>

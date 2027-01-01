@@ -36,7 +36,8 @@ const MENU: Finding[] = [{ point: 'screen', when: 'seen' }];
 /** A trouble on a screen that stops nothing. */
 const LITTLE: Finding[] = [...MENU, { point: 'memory', when: 'said' }];
 const little = () => rows('memory').filter((r) => r.includes('too little memory')).length;
-const verdict = () => document.querySelector('.verdict')!.textContent;
+/** Nothing at all, as long as nobody has examined the folder. */
+const verdict = () => document.querySelector('.verdict')?.textContent;
 const rows = (point: string) => [...document.querySelectorAll(`.grid [data-point="${point}"]`)].map((p) => p.textContent ?? '');
 const choose = (point: string, value: string) => { fireEvent.click(document.querySelector(`.questions [data-point="${point}"] input[value="${value}"]`)!); };
 const answer = () => {
@@ -307,13 +308,14 @@ it.each<[what: string, names: string[], answer: object | 'dies' | undefined, why
   ['a worker that ends before it read all files', ['A.EXE', 'A.DBF'], 'dies', /Our reader did not start\./],
   ['a worker that read fewer files than there are', ['A.EXE', 'A.DBF'], folderWith(whole), /These files could not be read\./],
   ['an answer that names no program', ['A.EXE'], { examined: { n: 1, programs: [{ path: 'A.EXE', kind: 'dos', found: [] }], rest: [] } }, /Only a try can tell/],
-])('nothing read looks no better and no worse than much read: %s', async (_, names, reply, why) => {
+])('nothing examined gets no answer, only the reason, where the answer stands: %s', async (_, names, reply, why) => {
   show();
   const asked = await dropFolder(...names);
   expect(!!asked).toBe(names.length > 0);
   if (reply === 'dies') { asked!.die(); await settle(); } else if (reply) await tell(asked, reply);
-  expect(verdict()).toBe(ONLY);
-  expect(words('.sheet')).toMatch(why);
+  const examined = typeof reply === 'object' && 'examined' in reply && (reply.examined as { n: number }).n === names.length;
+  expect(verdict()).toBe(examined ? ONLY : undefined);
+  expect(words(examined ? '.sheet' : '.sheet [role=status]')).toMatch(why);
   if (reply === 'dies') return;
   await tell(await dropFolder('A.EXE'), folderWith(whole));
   answer();
@@ -402,7 +404,7 @@ it.each(Array.from({ length: 40 }, (_, i) => i + 1))('in any order, and with tim
     const reading = shop.folder.state === 'reading' || shop.screen.state === 'reading';
     const said = [...document.querySelectorAll('.said')].map((s) => s.textContent ?? '');
     const page = {
-      reading: document.querySelector('.note')?.textContent === 'Reading...', folder: said[0]!.includes('SHOP'), folderFailed: !!document.querySelectorAll('.drop')[0]!.querySelector('.problem'), name: said[0]!.match(/SHOP\d+/)?.[0] ?? '',
+      reading: [...document.querySelectorAll('.note')].some((p) => p.textContent === 'Reading...'), folder: said[0]!.includes('SHOP'), folderFailed: !!document.querySelectorAll('.drop')[0]!.querySelector('.problem'), name: said[0]!.match(/SHOP\d+/)?.[0] ?? '',
       screenFailed: rows('screen').some((r) => r.includes('could not be read')), little: little(), serial: rows('serial').length, program: rows('system').length, cleared: aloud().includes(CLEARED),
       own: document.querySelector<HTMLInputElement>('.questions [data-point="own"] :checked')?.value ?? '', maker: maker().value, again: !!screen.queryByRole('button', { name: 'Start again' }),
     };

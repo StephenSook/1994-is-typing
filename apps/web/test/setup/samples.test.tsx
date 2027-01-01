@@ -278,6 +278,45 @@ it('M5: each credit that the maker or the licence asks for, also when our reader
     for (const link of links) expect(hrefs.some((h) => h.endsWith(link) || h.includes(`${link}/`)), link).toBe(true);
   }
 });
+it('M1: while a sample is on its way, and when it fails, the piece that is read aloud says so and gives no answer', async () => {
+  render(<Page words={say('en', en)} />);
+  const aloud = () => document.querySelector('.sheet [role=status]')!.textContent;
+  let fail: (e: Error) => void = () => { /* set below */ };
+  answer = () => new Promise((_, no) => { fail = no; });
+  fireEvent.click(button('Fluxo de Caixa'));
+  await settle();
+  const none = () => { for (const word of [en.onlyTry, en.stops, en.next]) expect(aloud()).not.toContain(word); expect(document.querySelector('.jump')).toBeNull(); expect(document.querySelector<HTMLElement>('.sheet')!.dataset.verdict).toBeUndefined(); };
+  expect(aloud()).toContain(en.reading);
+  none();
+  fail(new TypeError('offline'));
+  await settle();
+  expect(aloud()).toContain(en.noSample);
+  expect(aloud()).toContain('Our sample, not your program');
+  none();
+  await sample('fluxo');
+  expect(aloud()).toContain(en.onlyTry);
+});
+it('M1: while a folder is on its way, no answer stops the form for its owner, and one line says that we read', async () => {
+  render(<Page words={say('en', en)} />);
+  mine();
+  expect(document.querySelector('.step')!.textContent).toBe(en.stopped);
+  await choose('A.EXE');
+  expect(document.querySelector('.step')!.textContent).not.toBe(en.stopped);
+  const text = [...document.querySelectorAll<HTMLInputElement>('input[type=file]')][1]!;
+  Object.defineProperty(text, 'files', { value: [new File(['F1 Help'], 'MENU.TXT')], configurable: true });
+  fireEvent.change(text);
+  await settle();
+  expect(document.querySelectorAll('.note')).toHaveLength(1);
+});
+it('M2: the list of files can have the line ends of Windows and a star before each name, and a Mac may leave its own file there', () => {
+  const copy = (spoil: (list: string) => string) => { const to = mkdtempSync(join(tmpdir(), 'samples-')); cpSync(resolve(programs, 'fluxo'), join(to, 'fluxo'), { recursive: true }); const list = join(to, 'fluxo/FILES.sha256'); writeFileSync(list, spoil(readFileSync(list, 'utf8'))); return to; };
+  for (const spoil of [(l: string) => l.replaceAll('\n', '\r\n'), (l: string) => l.replaceAll('  ', ' *')]) {
+    const from = copy(spoil);
+    expect(readFileSync(join(from, 'fluxo/FILES.sha256'), 'utf8')).not.toBe(readFileSync(resolve(programs, 'fluxo/FILES.sha256'), 'utf8'));
+    writeFileSync(join(from, 'fluxo/book/.DS_Store'), 'x');
+    expect(Buffer.from(packSample('fluxo', from)).equals(Buffer.from(packSample('fluxo')))).toBe(true);
+  }
+});
 it('M6: a file that is missing, changed or too many stops the build', () => {
   const copy = (spoil: (to: string) => void) => { const to = mkdtempSync(join(tmpdir(), 'samples-')); for (const id of ['fluxo', 'sccv']) cpSync(resolve(programs, id), join(to, id), { recursive: true }); spoil(to); return to; };
   const packed = packSample as (id: string, from?: string) => Uint8Array;
