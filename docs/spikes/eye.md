@@ -59,8 +59,9 @@ for future work.
    to `read_with_visibility`. Use `read` only if the caller needs just the
    normalized `screen::Screen`. Both methods advance the same history.
 4. Stop on `Doubt`. Use zero-based row and column pairs. An empty list
-   means a frame-level refusal. Call `reset` after a key, pause or move.
-   Never send keys from `inspect`.
+   means a frame-level refusal. Call `restart_count` after a key or a pause.
+   Call `reset` only at setup. After a key it would hide a moved camera, so
+   a typing job uses `read_fixed`. Never send keys from `inspect`.
 5. Require three consecutive complete equal readings after normalization.
    A disagreement starts a new run. A shift over 0.75 pixel at any of nine
    points stops the run. Frames never vote.
