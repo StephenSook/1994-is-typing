@@ -1,17 +1,19 @@
 // A question about the files, on the real page, the real practice line, the real practice copy and database. Only the old program is a stand-in.
-import { screen as page, waitFor } from '@testing-library/react';
+import { act, screen as page, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, it, vi } from 'vitest';
-import type { Now } from '../../src/app/now';
+import { atRest, openNow, type Now } from '../../src/app/now';
 import { openPracticeLine } from '../../src/app/practiceLine';
 import type { Practise } from '../../src/app/useLine';
+import { job, machine, screen, snapshot } from '../../src/draft-assets/recorded';
 import { practiceSize } from '../../src/local';
 import { openKeep, type Keep } from '../../src/local/keep';
 import type { Files } from '../../src/local/pc.worker';
 import { runPractice, type Practice } from '../../src/local/practice';
+import { Ask } from '../../src/phone/view/Ask';
 import { book, edited, oldComputers, program, realChecker, type Person } from '../local/book';
 import { plain } from '../look/see';
-import { openPage } from './open-page';
+import { ID, mine, openPage } from './open-page';
 import { ripe } from './ripe';
 
 const user = userEvent.setup();
@@ -23,7 +25,8 @@ const phone = (files: Files) => edited(files, '5', { TELCLI: '(0019)555-0199' })
 const once = (work: (files: Files) => Files) => { let left = 1; return (files: Files) => (left-- > 0 ? work(files) : files); };
 const few = (ms = 300) => new Promise((done) => { setTimeout(done, ms); });
 let n = 0;
-async function start(person: Person, change: (k: Keep, name: string) => Keep = (k) => k) {
+const green = () => [...foot().querySelectorAll('.ph-main')].map((b) => plain(b.textContent!));
+async function start(person: Person, change: (k: Keep, name: string) => Keep = (k) => k, example = false) {
   vi.spyOn(console, 'warn').mockReturnValue(undefined);
   const name = `page ${n++}`;
   const checker = await realChecker();
@@ -32,10 +35,16 @@ async function start(person: Person, change: (k: Keep, name: string) => Keep = (
   const practise = vi.fn<Practise>((options) => openPracticeLine({ ...options, open }));
   const off: Partial<Now> = { link: 'off', shop: false };
   const all = await openPage({ now: off, connected: false, on: false, practise });
-  await user.type(field('Name'), 'Ann'); await user.type(field('Postcode'), '13010-000');
+  if (!example) { await user.type(field('Name'), 'Ann'); await user.type(field('Postcode'), '13010-000'); }
   await user.click(button(`Start practice, ${practiceSize} MB`));
   await waitFor(() => expect(all.store.get()).toMatchObject({ practice: 'open', link: 'open' }));
-  await user.selectOptions(page.getByRole('combobox', { name: 'State' }), 'SP');
+  if (!example) await user.selectOptions(page.getByRole('combobox', { name: 'State' }), 'SP');
+  if (example) {
+    // It goes in by itself as soon as there is a picture. The stand-in draws none, so the recorded one is put there.
+    const recorded = openNow(atRest(true, [], 0));
+    machine(recorded)(snapshot(), screen('main-menu'));
+    await act(async () => all.store.set({ page: { ...all.store.get().page!, screen: recorded.get().page!.screen } }));
+  }
   return { ...all, name, checker, practice: () => practice };
 }
 
@@ -43,9 +52,33 @@ it('control: the question comes up, "Keep it" works, and the entry is saved', as
   const { store } = await start({ before: once(phone) });
   await user.click(button('Save'));
   await waitFor(() => expect(said()).toContain('Put this copy back?'), { timeout: 4000 });
+  expect(green()).toEqual(['Keep it']);
   await user.click(await ripe('Keep it'));
   await waitFor(() => expect(said()).toContain('Saved in this browser'), { timeout: 4000 });
   expect(store.get().question).toBeUndefined();
+  expect(green()).toEqual(['Add another']);
+}, 20000);
+
+it.each([['Keep it', 'after'], ['Keep it', 'before'], ['Put it back', 'after']] as const)('the example, work of the desk, then "%s" (%s it was typed): "Your turn" is away while the question is open, and comes back', async (answer, when) => {
+  const { store } = await start({ [when]: once(phone) }, undefined, true);
+  await waitFor(() => expect(said()).toContain('Put this copy back?'), { timeout: 4000 });
+  expect(said()).not.toContain('Your turn');
+  expect(green()).toEqual(['Keep it']);
+  await user.click(await ripe(answer));
+  await waitFor(() => expect(store.get().question).toBeUndefined());
+  await waitFor(() => expect(green()).toEqual(['Your turn']), { timeout: 4000 });
+  await user.click(button('Your turn'));
+  expect(field('Name')).toBeDefined();
+}, 20000);
+
+it('a question under a refused entry has the only green button, and "Change it" stays', async () => {
+  const { store, hear } = await openPage({ entries: [mine()] });
+  await hear(job(ID, 'refused', { reason: 'strange_screen' }));
+  await user.click(document.querySelector<HTMLElement>('.last button')!);
+  expect(green()).toEqual(['Change it']);
+  await act(async () => store.set({ question: { number: 'one', kept: true, usable: true, under: () => Ask, up: () => undefined } }));
+  expect(green()).toEqual(['Keep it']);
+  expect(button('Change it')).toBeDefined();
 }, 20000);
 
 it('P1 after "Keep it" on an entry that may be there: "It is not there", "Try again"', async () => {

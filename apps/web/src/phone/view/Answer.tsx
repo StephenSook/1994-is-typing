@@ -37,8 +37,9 @@ export function Answer({ phone }: { phone: PhoneModel }) {
   const twice = !sample && phone.twice && stuck;
   const noRoom = key === 'set_aside' && phone.practising && (reason === 'storage_full' || phone.now.practice === 'full');
   const said = key === 'refused' && reason && !isCode(reason) && reason;
-  const button = (label: string, onClick: () => void, main = false): ReactNode => <button type="button" className={main ? 'ph-main' : 'ph-second'} onClick={onClick}>{label}</button>;
-  const next = button(sample ? t('buttonTurn') : t('buttonAnother'), phone.another, true);
+  // One open question, one green button: its own. What leads away from it comes back when it is answered.
+  const button = (label: string, onClick: () => void, main = false): ReactNode => <button type="button" className={main && !Ask ? 'ph-main' : 'ph-second'} onClick={onClick}>{label}</button>;
+  const next = !Ask && button(sample ? t('buttonTurn') : t('buttonAnother'), phone.another, true);
 
   return (
     <div className="answer" data-tone={TONES[key] ?? 'plain'} data-key={key}>
