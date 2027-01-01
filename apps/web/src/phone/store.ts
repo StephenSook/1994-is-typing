@@ -9,7 +9,7 @@ export { initial, type Page };
 
 /** Sequence numbers restart on every connection. What was said about the jobs stays. */
 export function reconnect(page: Page): Page {
-  return { ...page, seq: 0, lineRights: 0, needSnapshot: true, away: page.away || !page.needSnapshot, keyboard: undefined, needFullScreen: page.needFullScreen || !!page.screen };
+  return { ...page, seq: 0, forAll: page.forAll + 1, lineRights: 0, needSnapshot: true, away: page.away || !page.needSnapshot, keyboard: undefined, needFullScreen: page.needFullScreen || !!page.screen };
 }
 
 export function signalAge(page: Page, now: number) {
@@ -51,10 +51,13 @@ export function saysNew({ book }: Page, { id, stateVersion }: JobInSnapshot, sta
  * A late word can take Saved away and never give it. When it holds something new, its version and its state are known from then on and it counts as a
  * word. Its receipt is thrown away.
  */
-function lateWord(page: Page, job: JobInSnapshot, state?: JobInSnapshot['state']): Page {
-  if (!saysNew(page, job, state)) return page;
+function lateWord(page: Page, job: JobInSnapshot, state?: JobInSnapshot['state'], sameRights = false): Page {
   const { id, kind, stateVersion } = job;
+  const known = page.book.get(id);
   const book = new Map(page.book);
+  // Only what was made for the same eyes can be compared. Another receipt under the same version is two contents.
+  if (sameRights && known?.version === stateVersion && !known.torn) note(book, job);
+  if (!(book.get(id)?.torn && !known?.torn) && !saysNew(page, job, state)) return page;
   note(book, job, { state });
   // Saved without its receipt is "checking again", until the next word or the next answer.
   const word = book.get(id)!.torn ? neither(job) : { id, kind, state: 'saved' as const, stateVersion };
@@ -68,7 +71,7 @@ function lateWord(page: Page, job: JobInSnapshot, state?: JobInSnapshot['state']
 export function answer(page: Page, job: JobAnswer, late = false): Page {
   if (job.shopId !== page.shopId || job.rightsVersion < page.rights) return page;
   const now = under(page, job.rightsVersion);
-  if (late) return lateWord(now, job, job.state);
+  if (late) return lateWord(now, job, job.state, true);
   const book = new Map(now.book);
   const word = note(book, job);
   return word ? { ...now, book, jobs: new Map(now.jobs).set(job.id, word) } : now;
@@ -83,6 +86,8 @@ export function forget(page: Page, id: string): Page {
 /** The page under these rights. When they went up, nothing that it was told before stays, and it waits for a new picture. */
 const under = (page: Page, rights: number): Page => (page.rights && rights > page.rights ? emptied(page, { rights }) : page.rights === rights ? page : { ...page, rights });
 
+/** An entry that was in the book already. */
+const ENDED: ReadonlySet<unknown> = new Set(['saved', 'undone']);
 const changesOthers = ({ kind }: JobInSnapshot) => kind === 'restore' || kind === 'undo';
 
 /** unread = the words in it that are only a mark that nobody can tell, each with what could be read of it. */
@@ -98,8 +103,11 @@ function take(before: Page, e: LiveEvent, now: number, unread?: Unread): Page {
   const base = e.fence > page.fence ? reconnect(page) : page;
   const gap = e.seq !== base.seq + 1;
   const needFullScreen = base.needFullScreen || (gap && !!base.screen);
-  // What was lost in between can be an undo. A new line begins with a number of its own, and its picture is new.
-  const next = { ...base, fence: e.fence, seq: e.seq, lastSignal: now, needFullScreen, ...(gap && base.seq && { toldRev: NaN }) };
+  const next = { ...base, fence: e.fence, seq: e.seq, lastSignal: now, needFullScreen };
+  // A restore or an undo changes other entries too, also one that nobody could read. And what was lost in between can be one. So that is a word about
+  // every entry. A new line begins with a number of its own, and its picture is new.
+  const others = e.t === 'job' && (e.state === 'saved' || !!unread) && changesOthers(e);
+  if (others || (gap && base.seq)) Object.assign(next, { toldRev: NaN, forAll: base.forAll + 1 });
   if (e.t === 'job') next.words = more(page, e.id);
   const book = new Map(page.book);
   // A message about one entry has one word.
@@ -118,7 +126,7 @@ function take(before: Page, e: LiveEvent, now: number, unread?: Unread): Page {
       if (word) jobs.set(job.id, word);
     }
     return {
-      ...next, forAll: page.forAll + 1, lineRights: e.rightsVersion, headRev: e.headRev, toldRev: e.headRev, eventNo: e.eventNo, power: e.power, paused: e.paused,
+      ...next, forAll: next.forAll + 1, lineRights: e.rightsVersion, headRev: e.headRev, toldRev: e.headRev, eventNo: e.eventNo, power: e.power, paused: e.paused,
       lineReason: undefined, boxes: new Map(), jobs, book, needSnapshot: false, away: undefined,
     };
   }
@@ -129,7 +137,7 @@ function take(before: Page, e: LiveEvent, now: number, unread?: Unread): Page {
     const word = e.t === 'job' ? note(book, e, damaged, base.lineRights === page.rights) : undefined;
     const over = old && word && (word.stateVersion > old.stateVersion || word.state !== old.state);
     // An undo names itself and not what it took back, and a record names no entry at all. After those every picture of an older book is too old.
-    const rev = e.t === 'record' ? e.rev : e.t === 'job' && (e.state === 'saved' || !!unread) && changesOthers(e) ? e.headRev : 0;
+    const rev = e.t === 'record' ? e.rev : others ? e.headRev : 0;
     return { ...late, book, ...(over && { jobs: new Map([...page.jobs].filter(([id]) => id !== old.id)) }), headRev: Math.max(page.headRev, rev), away: base.needSnapshot && base.away && rev <= next.toldRev };
   }
   switch (e.t) {
@@ -142,9 +150,9 @@ function take(before: Page, e: LiveEvent, now: number, unread?: Unread): Page {
       const job = note(book, e, damaged);
       if (!job) return next;
       if (e.state === 'saved' && e.headRev < page.headRev) return { ...next, book, needSnapshot: true, away: undefined };
-      // A restore or undo can also change jobs we have not heard about yet, also one that nobody could read. And when the book is more than one step further, nobody told what was between.
-      const needSnapshot = (e.state === 'saved' || !!unread) && changesOthers(e);
-      return { ...next, jobs: new Map(page.jobs).set(e.id, job), book, headRev: Math.max(page.headRev, e.headRev), ...(e.state === 'saved' && !needSnapshot && e.headRev === page.toldRev + 1 && { toldRev: e.headRev }), needSnapshot };
+      // A step of the book is known when it is the first "saved" of an entry, and its own receipt has exactly that version. Nothing else is one.
+      const step = e.state === 'saved' && !others && e.headRev === page.toldRev + 1 && e.receipt?.rev === e.headRev && !ENDED.has(page.book.get(e.id)?.state);
+      return { ...next, jobs: new Map(page.jobs).set(e.id, job), book, headRev: Math.max(page.headRev, e.headRev), ...(step && { toldRev: e.headRev }), needSnapshot: others };
     }
     case 'power': return { ...next, power: e.state, needSnapshot: e.state !== 'on', away: e.state !== 'on' || undefined };
     case 'keyboard': return { ...next, keyboard: e };

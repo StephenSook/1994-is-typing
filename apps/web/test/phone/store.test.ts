@@ -125,10 +125,10 @@ it('an undo or a record that is heard in a gap makes every older picture too old
 });
 it('a job that a picture leaves out stays as it was only when every step of the book in between was told', () => {
   const known = receive(fresh, { ...saved, seq: 2 }, 1);
-  const other = { ...saved, id: crypto.randomUUID(), receipt: undefined, seq: 3 };
+  const id = crypto.randomUUID();
   for (const [step, stays] of [[1, true], [2, false]] as const) {
     const headRev = saved.headRev + step;
-    const next = receive(known, { ...other, headRev } as Parameters<typeof receive>[1], 2);
+    const next = receive(known, { ...saved, id, seq: 3, headRev, receipt: { ...saved.receipt!, jobId: id, rev: headRev } } as Parameters<typeof receive>[1], 2);
     const picture = receive(next, { ...snapshot, seq: 4, headRev, eventNo: 99, jobs: [] }, 3);
     expect([picture.jobs.has(add.id), picture.book.get(add.id)?.version]).toEqual([stays, saved.stateVersion]);
   }

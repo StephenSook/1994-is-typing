@@ -28,6 +28,7 @@ const sent: Mine = { id: J.id, kind: 'add', formId: 'customer', formVersion: 1, 
 const withReceipt = (change: Partial<ReceiptView>, more: object = {}) => ({ ...J, ...more, receipt: { ...J.receipt, ...change } }) as JobInSnapshot;
 const less = (key: string, hidden: string[] = []) => withReceipt({ hidden, fields: J.receipt.fields.filter((f) => f.key !== key) });
 const formWith = (key: string, change: object | null): Form => ({ ...customer, fields: customer.fields.flatMap((f) => (f.key !== key ? [f] : change ? [{ ...f, ...change }] : [])) });
+const UNDO = { id: S, kind: 'undo', state: 'saved', stateVersion: 4, receipt: { ...ReceiptView.parse(undone.value), jobId: S, rev: 9 } };
 const rowOf = (rowVersion: number, more: object = {}) => ({ rev: 8, formId: 'customer', key: '23', rowVersion, hash: String(rowVersion).repeat(64), copy: 'c'.repeat(64), values: { name: 'ANN SAMPLE' }, ...more });
 const quiet = () => undefined;
 
@@ -575,20 +576,39 @@ it('higher rights in an answer bring one new line at once, and that one is left 
   expect(page.key()).toBe('saved');
   page.line.close();
 });
-it('of two questions on their way only the one that is answered first counts, also when the shop has no such entry', async () => {
+it('only one question about an entry is on its way, and what comes up meanwhile starts one more after it', async () => {
   const page = await open();
   await page.picture([J]);
   const { waits, asked } = await reads(page);
   await asked(1);
-  await asked(2);
+  const more = [1, 2, 3].map(() => page.line.read(J.id).then(() => 'answered'));
+  await new Promise((done) => setTimeout(done, 20));
+  expect(waits).toHaveLength(1);
   waits[0]!(null);
-  await vi.waitFor(() => expect(page.key()).toBe('unsure'));
+  await vi.waitFor(() => expect(waits).toHaveLength(2));
+  expect(page.key()).toBe('unsure');
   waits[1]!({ ...J, rightsVersion: 1 });
-  await vi.waitFor(() => expect(waits).toHaveLength(3));
-  // It is late and gives no Saved. But it says that the shop has the entry, so the doubt is over and it is asked about.
-  expect(page.key()).toBe('refreshing');
-  waits[2]!({ ...J, rightsVersion: 1 });
-  await vi.waitFor(() => expect(page.key()).toBe('saved'));
+  expect(await Promise.all(more)).toEqual(['answered', 'answered', 'answered']);
+  expect(page.key()).toBe('saved');
+  expect(waits).toHaveLength(2);
+  page.line.close();
+});
+it.each([
+  ['a saved undo', async (page: Awaited<ReturnType<typeof open>>) => page.hear({ t: 'job', headRev: 9, ...UNDO } as never)],
+  ['a new line', async (page: Awaited<ReturnType<typeof open>>) => page.newSocket()],
+] as const)('%s is a word about every entry, so an answer on its way is late', async (_, happens) => {
+  const page = await open();
+  await page.picture([J]);
+  const { waits, asked } = await reads(page);
+  await asked(1);
+  await happens(page);
+  waits[0]!({ ...J, rightsVersion: 1 });
+  await vi.waitFor(() => expect(waits).toHaveLength(2));
+  page.line.close();
+});
+it('the receipt of a late answer is compared before it goes: another one under the same version is a contradiction', async () => {
+  const page = await late({ ...withReceipt({ ms: J.receipt.ms + 1 }), rightsVersion: 1 });
+  expect(page.key()).toBe('unsure');
   page.line.close();
 });
 

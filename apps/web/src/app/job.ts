@@ -14,7 +14,7 @@ export type Happened =
   | { it: 'retry'; known: number };
 
 /** Nobody knows anything of a new number, also when its words were sent before under another one. */
-export const NEW: Partial<Mine> = { taken: undefined, tried: undefined, gone: undefined, since: undefined, ended: undefined, torn: undefined, proven: undefined, asked: undefined, refused: undefined, noted: undefined, sample: undefined };
+export const NEW: Partial<Mine> = { taken: undefined, tried: undefined, gone: undefined, since: undefined, ended: undefined, torn: undefined, proven: undefined, refused: undefined, noted: undefined, sample: undefined };
 
 /** The shop had it once, as far as this phone was told. */
 const hadIt = (e: Mine, known = 0) => known > 0 || !!e.taken || !!e.gone || e.since !== undefined;
@@ -29,7 +29,7 @@ export function after(e: Mine, what: Happened): Partial<Mine> {
     case 'goes': return { tried: true };
     case 'answer': return { taken: true, refused: undefined, gone: undefined, since: undefined, ended: undefined };
     case 'no': return hadIt(e, what.known) ? doubt(what.known) : { taken: undefined, tried: undefined, refused: true };
-    case 'missing': return { asked: (e.asked ?? 0) + 1, ...(hadIt(e, what.known) ? doubt(what.known) : { taken: undefined, tried: undefined, refused: true }) };
-    case 'retry': return { asked: (e.asked ?? 0) + 1, taken: undefined, proven: undefined, tried: true, refused: undefined, gone: undefined, ...(hadIt(e) && { since: Math.max(e.since ?? 0, what.known) }) };
+    case 'missing': return hadIt(e, what.known) ? doubt(what.known) : { taken: undefined, tried: undefined, refused: true };
+    case 'retry': return { taken: undefined, proven: undefined, tried: true, refused: undefined, gone: undefined, ...(hadIt(e) && { since: Math.max(e.since ?? 0, what.known) }) };
   }
 }

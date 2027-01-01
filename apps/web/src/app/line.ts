@@ -119,36 +119,52 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
   const head = () => now.get().page?.headRev ?? 0;
   /** How many answers about an entry counted. */
   const answers = new Map<string, number>();
+  const counted = (id: string) => answers.set(id, (answers.get(id) ?? 0) + 1);
   /** How many words about an entry came in, whoever said them. */
   const words = (id: string) => (now.get().page?.forAll ?? 0) + (now.get().page?.words.get(id) ?? 0) + (answers.get(id) ?? 0);
   /** A good answer that was on its way while the book changed can be out of date, and so can one that was asked for before the last doubt. Then the database is asked again. */
-  async function fresh(id: string, ask: () => Promise<JobAnswer>): Promise<JobAnswer> {
-    for (let next = ask; ; next = () => api.readJob(id)) {
-      const [before, asked] = [head(), entryOf(id)?.asked];
-      const job = await next().catch((error: unknown) => { if (!(error instanceof NoSuchJob)) throw error; return error; });
-      // Somebody said something newer meanwhile, so this can be from before it. It proves nothing. A clear no to the call itself is no such
-      // answer: that one is thrown, and it counts.
-      if (heardAt.get(job) !== words(id)) {
-        if (job instanceof NoSuchJob) continue;
-        // It is no proof, but the shop named this number, so it has the entry.
-        if (!now.get().page || (job.rightsVersion >= now.get().page!.rights && saysNew(now.get().page!, job, job.state))) { learn(id, { it: 'answer' }); mine(); }
-        weigh(job, true);
-        continue;
-      }
-      if (job instanceof NoSuchJob) {
-        answers.set(id, (answers.get(id) ?? 0) + 1);
-        // What was heard of this number is over, also that two things were said about it. The next job under it begins at its first version.
-        const { page } = now.get();
-        const since = Math.max(versionOf(now.get(), id), entryOf(id)?.since ?? 0);
-        if (since && entryOf(id)) session.know(id, { ended: true, torn: undefined, since });
-        mine();
-        if (socket) socket.forget(id); else if (page) now.set({ page: forget(page, id) });
-        throw job;
-      }
-      // It was written for what this person could see before. So it says nothing now, and somebody asks again.
-      if (job.rightsVersion < (now.get().page?.rights ?? 0)) throw new UnclearAnswer();
-      if ((job.state !== 'saved' || before === head()) && asked === entryOf(id)?.asked) { answers.set(id, (answers.get(id) ?? 0) + 1); return job; }
+  const fresh = async (id: string, ask: () => Promise<JobAnswer>) => await once(id, ask) ?? read(id);
+  /** One question about each entry is on its way, and never two. What comes up meanwhile starts one more after it, for all who wait. */
+  const asking = new Map<string, { at: number; job: Promise<JobAnswer>; next?: Promise<JobAnswer> }>();
+  function read(id: string, shopId?: string): Promise<JobAnswer> {
+    const at = epoch();
+    const going = asking.get(id);
+    const again = () => { if (at !== epoch()) throw new LetGo(); return read(id, shopId); };
+    if (going?.at === at) return going.next ??= going.job.then(again, again);
+    const own = { at, job: (async () => { for (;;) { const job = await once(id, () => api.readJob(id, shopId)); if (job) return job; } })() };
+    asking.set(id, own);
+    const over = () => { if (asking.get(id) === own) asking.delete(id); };
+    own.job.then(over, over);
+    return own.job;
+  }
+  /** One question or one send. Nothing: what came back is no proof, and somebody has to ask again. */
+  async function once(id: string, ask: () => Promise<JobAnswer>): Promise<JobAnswer | undefined> {
+    const before = head();
+    const job = await ask().catch((error: unknown) => { if (!(error instanceof NoSuchJob)) throw error; return error; });
+    // Somebody said something newer meanwhile, so this can be from before it. It proves nothing. A clear no to the call itself is no such
+    // answer: that one is thrown, and it counts.
+    if (heardAt.get(job) !== words(id)) {
+      if (job instanceof NoSuchJob) return undefined;
+      // It is no proof, but the shop named this number, so it has the entry.
+      if (!now.get().page || (job.rightsVersion >= now.get().page!.rights && saysNew(now.get().page!, job, job.state))) { learn(id, { it: 'answer' }); mine(); }
+      weigh(job, true);
+      return undefined;
     }
+    if (job instanceof NoSuchJob) {
+      counted(id);
+      // What was heard of this number is over, also that two things were said about it. The next job under it begins at its first version.
+      const { page } = now.get();
+      const since = Math.max(versionOf(now.get(), id), entryOf(id)?.since ?? 0);
+      if (since && entryOf(id)) session.know(id, { ended: true, torn: undefined, since });
+      mine();
+      if (socket) socket.forget(id); else if (page) now.set({ page: forget(page, id) });
+      throw job;
+    }
+    // It was written for what this person could see before. So it says nothing now, and somebody asks again.
+    if (job.rightsVersion < (now.get().page?.rights ?? 0)) throw new UnclearAnswer();
+    if (job.state === 'saved' && before !== head()) return undefined;
+    counted(id);
+    return job;
   }
   /** Sends one job. When the shop has answered it once, trouble with the next question is no answer to the send. */
   async function sent(id: string, send: () => Promise<JobAnswer>) {
@@ -288,7 +304,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     outbox?.close();
     if (!session.keepOutbox(shopId)) throw noRoom();
     async function readOwn(id: string) {
-      try { return await fresh(id, () => api.readJob(id, shopId)); } catch (error) {
+      try { return await read(id, shopId); } catch (error) {
         // The shop had it and does not find it any more. That is no reason to send it once more: a person decides.
         if (!(error instanceof NoSuchJob) || !entryOf(id)?.taken) throw error;
         missing(id);
@@ -387,7 +403,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
   }
   /** A job that went out without the form and got no answer. Null: the shop does not have it. */
   async function known(entry: Pick<Mine, 'id' | 'shopId'>): Promise<JobAnswer | null> {
-    try { return await fresh(entry.id, () => api.readJob(entry.id, entry.shopId)); } catch (error) {
+    try { return await read(entry.id, entry.shopId); } catch (error) {
       if (error instanceof NoSuchJob) return null;
       throw error;
     }
@@ -439,6 +455,8 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     if (entry!.of !== undefined) return settle(entry!);
     // From here on it can go out again, so nobody says any more that the shop does not have it.
     if (!session.mark(jobId, after(entry!, { it: 'retry', known: versionOf(now.get(), jobId) }))) throw noRoom();
+    // An answer to a question from before this proves nothing about what goes out now.
+    counted(jobId);
     mine();
     await outbox?.askAgain(bodyOf(entry!, entry!.shopId!, session.deviceId), true);
   }

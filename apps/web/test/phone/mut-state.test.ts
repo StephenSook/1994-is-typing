@@ -27,12 +27,28 @@ it('a job that a picture of the same book does not name is as it was', () => {
   expect(says(receive(gone, { ...saved, seq: 4 }, 3), add.id).key).toBe('saved');
 });
 
+const other = crypto.randomUUID();
+const step = (change: object = {}, receipt: object = {}) => ({ ...saved, id: other, seq: 3, stateVersion: 4, headRev: saved.headRev + 1, receipt: { ...saved.receipt!, jobId: other, rev: saved.headRev + 1, ...receipt }, ...change }) as typeof saved;
+it.each([
+  ['the first saved of an add, with that version of the book', [step()], true],
+  ['a receipt of another version', [step({}, { rev: saved.headRev })], false],
+  ['an entry that was saved before', [step(), step({ seq: 4, stateVersion: 5, headRev: saved.headRev + 2 }, { rev: saved.headRev + 2 })], false],
+  ['an entry that is saved again after it was taken back', [step({ state: 'undone', receipt: undefined, headRev: saved.headRev }), step({ seq: 4, stateVersion: 5 })], false],
+  ['two versions at once', [step({ headRev: saved.headRev + 2 }, { rev: saved.headRev + 2 })], false],
+] as const)('a picture of the same book that leaves an entry out, after %s', (_, words, stays) => {
+  const known = words.reduce((page, word, at) => receive(page, word as typeof saved, 2 + at), receive(first, { ...saved, seq: 2 }, 1));
+  const next = receive(known, { ...snapshot, headRev: words.at(-1)!.headRev, jobs: [], seq: known.seq + 1 }, 9);
+  expect(next.jobs.has(add.id)).toBe(stays);
+});
+
 it.each([['before the picture', 2, 1], ['right at the picture', 0, 2]])('after a hole %s nobody knows if the book is the same, so a job that the picture does not name is asked about', (_, before, at) => {
   const known = receive(first, { ...saved, seq: 2 }, 1);
   const here = before ? receive(known, { t: 'here', shopId: add.shopId, fence: saved.fence, seq: 2 + before } as never, 2) : known;
   const next = receive(here, { ...snapshot, headRev: saved.headRev, jobs: [], seq: here.seq + at }, 3);
   expect(next.jobs.has(add.id)).toBe(false);
   expect(next.book.get(add.id)!.version).toBe(saved.stateVersion);
+  // What was lost can be about any entry, so every answer on its way is late.
+  if (before) expect(here.forAll).toBe(known.forAll + 1);
 });
 
 it('a fresh connection needs a full screen even when the frame numbers match', () => {

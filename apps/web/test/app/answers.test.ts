@@ -49,12 +49,13 @@ it('an answer that crossed a new book is asked again, also when the machine neve
   line.close();
 });
 
-it('of two answers the newer one stays, whichever comes last', async () => {
-  const { database, line, known } = await open();
+it('an answer that is older than a message about its entry does not take the newer state back', async () => {
+  const { database, hear, line, known } = await open();
   const late = held<JobInSnapshot>();
   database.read_job = vi.fn().mockReturnValueOnce(late.promise).mockResolvedValue(job('refused', 6, { reason: 'NO' }));
   const first = line.read(ID);
-  await line.read(ID);
+  await vi.waitFor(() => expect(database.read_job).toHaveBeenCalledTimes(1));
+  await hear({ t: 'job', headRev: 8, ...job('refused', 6, { reason: 'NO' }) } as never);
   late.give(job('typing', 2));
   await first;
   expect(known()).toMatchObject({ state: 'refused', stateVersion: 6 });
