@@ -12,8 +12,8 @@ import { story } from './story';
 
 const FIRST = Number(process.env.WHOLE_SEED ?? 1);
 const RUNS = Number(process.env.WHOLE_RUNS ?? 200);
-/** Stories that were wrong once. The plain run plays them too: a quiet page that came from the practice copy, a version that was forgotten there, an old "waiting" that took a proof away, a proof that came back with an older tab, and an old picture with another state. */
-const ONCE_WRONG = process.env.WHOLE_SEED ? [] : [1814, 1952, 50037, 51301, 101420, 101500, 105641, 105645, 105794, 200602, 204612, 206414, 208170, 306034, 402091, 402288, 501942, 506342, 509882, 606079, 438, 701785, 711299, 723736, 726604, 729331, 800082, 910226, 920659, 930883, 959294, 1020815, 1021166, 1030785, 1220131, 1332432, 1350597, 1360115, 2000998, 2002098, 2100748, 2200582, 2210611, 2300950, 2601711];
+/** Stories that were wrong once. The plain run plays them too: a quiet page that came from the practice copy, a version that was forgotten there, an old "waiting" that took a proof away, a proof that came back with an older tab, and an old picture with another state. 7100440: the shop does not find an entry, and the next question at the same moment proves it again with a time of its own. There the book of this test was wrong. */
+const ONCE_WRONG = process.env.WHOLE_SEED ? [] : [1814, 1952, 50037, 51301, 101420, 101500, 105641, 105645, 105794, 200602, 204612, 206414, 208170, 306034, 402091, 402288, 501942, 506342, 509882, 606079, 438, 701785, 711299, 723736, 726604, 729331, 800082, 910226, 920659, 930883, 959294, 1020815, 1021166, 1030785, 1220131, 1332432, 1350597, 1360115, 2000998, 2002098, 2100748, 2200582, 2210611, 2300950, 2601711, 7100440];
 /** Stories in which something happens that is rare. The plain run plays them too, so that it does not depend on luck. */
 const RARE = process.env.WHOLE_SEED ? [] : [950031, 950035, 950047, 951856, 952684, 2100020, 2102094];
 const words = await loadWords('en');

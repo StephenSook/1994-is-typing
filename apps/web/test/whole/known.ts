@@ -64,7 +64,18 @@ export class Known {
    * heard that no after its question went out counts the answer for nothing, also when the shop had said no before.
    */
   settle(moment: string, no: boolean) {
-    for (const { id, mark, stamp, was } of this.fresh.splice(0)) if (no || stamp !== this.stamp(id) || was !== moment) { if (mark) this.kept.at.set(id, mark); else { const good = this.good.get(id); if (good) good.either = true; } }
+    const all = this.fresh.splice(0);
+    const sure = ({ id, stamp, was }: (typeof all)[number]) => !no && stamp === this.stamp(id) && was === moment;
+    for (const [n, one] of all.entries()) {
+      if (sure(one)) continue;
+      const { id, mark } = one;
+      const good = this.good.get(id);
+      if (!mark) { if (good) good.either = true; continue; }
+      // It was asked about once more after that, and the answer proved it for sure. Then only the time of that question counts.
+      if (all.slice(n + 1).some((next) => next.id === id && !next.mark && sure(next))) continue;
+      const since = this.kept.at.get(id);
+      this.kept.at.set(id, since ? { version: since.version, times: new Set([...since.times, ...(since.version === mark.version ? mark.times : [])]) } : mark);
+    }
   }
 
   isTorn(id: string) { return (this.torn.get(id) ?? 0) >= (this.version.get(id) ?? 1); }
