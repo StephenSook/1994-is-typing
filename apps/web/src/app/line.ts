@@ -131,7 +131,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
       if (heardAt.get(job) !== words(id)) {
         if (job instanceof NoSuchJob) continue;
         // It is no proof, but the shop named this number, so it has the entry.
-        if (!now.get().page || saysNew(now.get().page!, job)) { learn(id, { it: 'answer' }); mine(); }
+        if (!now.get().page || (job.rightsVersion >= now.get().page!.rights && saysNew(now.get().page!, job, job.state))) { learn(id, { it: 'answer' }); mine(); }
         weigh(job, true);
         continue;
       }

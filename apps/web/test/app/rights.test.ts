@@ -530,6 +530,42 @@ it('a message that nobody can read can be about every entry, so each answer on i
   expect(page.key()).not.toBe('saved');
   page.line.close();
 });
+it('on a line without a picture a message brings its version and its state, and its receipt is compared with nothing', async () => {
+  const page = await open();
+  await page.picture([J]);
+  await page.newSocket();
+  await page.hear({ t: 'job', headRev: 8, ...less('address', ['address']) } as never);
+  await page.picture([J]);
+  expect(page.key()).toBe('saved');
+  page.line.close();
+});
+it('a picture under older rights is a late word about each entry that it names', async () => {
+  const page = await open();
+  await page.picture([J], { rights: 2 });
+  await page.picture([J], { rights: 1 });
+  expect(page.key()).toBe('saved');
+  await page.picture([U5], { rights: 1 });
+  expect(page.key()).toBe('refreshing');
+  expect(page.now.get().page!.book.get(J.id)).toMatchObject({ version: 5, state: 'undone' });
+  await page.picture([J], { rights: 2 });
+  expect(page.key()).not.toBe('saved');
+  page.line.close();
+});
+it('higher rights in an answer bring one new line at once, and that one is left alone until its first picture', async () => {
+  const page = await open();
+  await page.picture([J]);
+  const before = page.sockets.length;
+  await page.answer({ ...J, rightsVersion: 2 });
+  await vi.waitFor(() => expect(page.sockets).toHaveLength(before + 1));
+  await page.answer({ ...J, rightsVersion: 2 });
+  await page.picture([J], { rights: 1 });
+  await page.picture([J], { rights: 1 });
+  expect(page.sockets).toHaveLength(before + 1);
+  expect(page.key()).not.toBe('saved');
+  await page.picture([J], { rights: 2 });
+  expect(page.key()).toBe('saved');
+  page.line.close();
+});
 it('of two questions on their way only the one that is answered first counts, also when the shop has no such entry', async () => {
   const page = await open();
   await page.picture([J]);

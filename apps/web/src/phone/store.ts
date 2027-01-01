@@ -9,7 +9,7 @@ export { initial, type Page };
 
 /** Sequence numbers restart on every connection. What was said about the jobs stays. */
 export function reconnect(page: Page): Page {
-  return { ...page, seq: 0, needSnapshot: true, away: page.away || !page.needSnapshot, keyboard: undefined, needFullScreen: page.needFullScreen || !!page.screen };
+  return { ...page, seq: 0, lineRights: 0, needSnapshot: true, away: page.away || !page.needSnapshot, keyboard: undefined, needFullScreen: page.needFullScreen || !!page.screen };
 }
 
 export function signalAge(page: Page, now: number) {
@@ -43,28 +43,33 @@ function screenUpdate(page: Page, e: EventOf<'screen'>): Page {
 const more = ({ words }: Page, id: string) => new Map(words).set(id, (words.get(id) ?? 0) + 1);
 
 /** It has a higher version than anybody named here, or another state under the same one. */
-export function saysNew({ book, rights }: Page, { id, state, stateVersion, rightsVersion }: JobAnswer): boolean {
+export function saysNew({ book }: Page, { id, stateVersion }: JobInSnapshot, state?: JobInSnapshot['state']): boolean {
   const known = book.get(id);
-  return rightsVersion >= rights && (!known || stateVersion > known.version || (stateVersion === known.version && !known.torn && state !== known.state));
+  return !known || stateVersion > known.version || (stateVersion === known.version && !known.torn && state !== undefined && state !== known.state);
+}
+/**
+ * A late word can take Saved away and never give it. When it holds something new, its version and its state are known from then on and it counts as a
+ * word. Its receipt is thrown away.
+ */
+function lateWord(page: Page, job: JobInSnapshot, state?: JobInSnapshot['state']): Page {
+  if (!saysNew(page, job, state)) return page;
+  const { id, kind, stateVersion } = job;
+  const book = new Map(page.book);
+  note(book, job, { state });
+  // Saved without its receipt is "checking again", until the next word or the next answer.
+  const word = book.get(id)!.torn ? neither(job) : { id, kind, state: 'saved' as const, stateVersion };
+  return { ...page, book, words: more(page, id), jobs: new Map(page.jobs).set(id, word) };
 }
 
 /**
  * An answer of the database goes into the same list as what the machine says. One from before this person could see more or less says nothing.
- * A late one, which was on its way while a newer word came, can take Saved away and never give it. When it holds something new, its version and its
- * state are known from then on and it counts as a word. Its receipt is thrown away.
+ * `late`: it was on its way while a newer word came.
  */
 export function answer(page: Page, job: JobAnswer, late = false): Page {
   if (job.shopId !== page.shopId || job.rightsVersion < page.rights) return page;
   const now = under(page, job.rightsVersion);
+  if (late) return lateWord(now, job, job.state);
   const book = new Map(now.book);
-  if (late) {
-    if (!saysNew(page, job)) return now;
-    const { id, kind, stateVersion } = job;
-    note(book, job, { state: job.state });
-    // Saved without its receipt is "checking again", until the next word or the next answer.
-    const word = book.get(id)!.torn ? neither(job) : { id, kind, state: 'saved' as const, stateVersion };
-    return { ...now, book, words: more(now, id), jobs: new Map(now.jobs).set(id, word) };
-  }
   const word = note(book, job);
   return word ? { ...now, book, jobs: new Map(now.jobs).set(job.id, word) } : now;
 }
@@ -100,8 +105,8 @@ function take(before: Page, e: LiveEvent, now: number, unread?: Unread): Page {
   const damaged = e.t === 'job' ? unread?.values().next().value : undefined;
   if (e.t === 'record' && e.op === 'too_large') next.large = new Map(page.large).set('key' in e ? e.key : '', e.rev);
   if (e.t === 'snapshot') {
-    // It was made for what this person could see before. It is dropped, and as long as it knows of no newer book, what was known stays.
-    if (e.rightsVersion < page.rights) return { ...next, needSnapshot: true, away: !gap && (!base.needSnapshot || base.away) && e.headRev <= page.toldRev };
+    // It was made for what this person could see before, so each entry in it is a late word. As long as it knows of no newer book, the rest stays.
+    if (e.rightsVersion < page.rights) return { ...e.jobs.reduce<Page>((all, job) => lateWord(all, job, unread?.has(job) ? unread.get(job)!.state : job.state), next), needSnapshot: true, away: !gap && (!base.needSnapshot || base.away) && e.headRev <= page.toldRev };
     if (e.eventNo < page.eventNo || e.headRev < page.headRev) return { ...next, needSnapshot: true };
     // A job that the picture does not name is as it was. Only when the book went on, or the job was still on its way, nobody knows: then its version stays, and it is asked about.
     const same = e.headRev === page.toldRev;
@@ -120,7 +125,7 @@ function take(before: Page, e: LiveEvent, now: number, unread?: Unread): Page {
     const late = { ...next, needSnapshot: true, needFullScreen: needFullScreen || !!base.screen || e.t === 'screen' };
     const old = e.t === 'job' ? page.jobs.get(e.id) : undefined;
     // Nothing is said from it before the new picture. But it is known now, so an older picture cannot bring back what was before it, and what it ends goes.
-    const word = e.t === 'job' ? note(book, e, damaged, page.lineRights === page.rights) : undefined;
+    const word = e.t === 'job' ? note(book, e, damaged, base.lineRights === page.rights) : undefined;
     const over = old && word && (word.stateVersion > old.stateVersion || word.state !== old.state);
     // An undo names itself and not what it took back, and a record names no entry at all. After those every picture of an older book is too old.
     const rev = e.t === 'record' ? e.rev : e.t === 'job' && e.state === 'saved' && changesOthers(e) ? e.headRev : 0;

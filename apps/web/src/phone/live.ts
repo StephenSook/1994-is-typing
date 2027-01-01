@@ -218,9 +218,11 @@ export function live(options: Options) {
     answer(job: JobAnswer, late?: boolean) {
       const next = answer(page, job, late);
       if (next === page) return;
-      const ask = next.needSnapshot && !page.needSnapshot;
+      const [ask, more] = [next.needSnapshot && !page.needSnapshot, page.rights && next.rights > page.rights];
       update(next);
-      if (ask) askSnapshot();
+      // What this line says is for what this person could see before. So one new line opens, and that one is left alone until its first picture.
+      if (more && socket) void open();
+      else if (ask) askSnapshot();
     },
     /** One key for the old program. Only the person who holds the keyboard has a lease, and each press has its number. */
     press(press: Key) {
