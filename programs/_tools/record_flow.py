@@ -124,8 +124,9 @@ typist.p.stop()
 assert again == values, (again, values)
 assert found == values, (found, values)
 assert old_rows == new_rows[:-1], "an old row changed"
+sent = {b["key"] for b in typist.map["boxes"] if b["column"] != typist.map["keyColumn"]}  # the number of the record is not sent
 receipt = {"jobId": JOB, "place": "cloud", "kind": "add", "rev": 2, "device": "yard", "file": FILE, "rowsBefore": len(old_rows), "rowsAfter": len(new_rows),
-           "ms": int((time.time() - t0) * 1000), "fields": [{"key": k, "asked": values[k], "shown": shown[k], "found": found[k]} for k in found], "hidden": False}
+           "ms": int((time.time() - t0) * 1000), "fields": [{"key": k, **({"asked": values[k]} if k in sent else {}), "shown": shown[k], "found": found[k]} for k in found], "hidden": False}
 job("saved", 4, 2, receipt=receipt)
 
 pictures = screens([(began, first)] + [s for s in eye.seen if s[1]["cells"] != first["cells"] or s[0] > t0])

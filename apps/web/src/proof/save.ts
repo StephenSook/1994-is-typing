@@ -7,7 +7,7 @@ interface Row { row: number; cells: string; colours: string }
 interface FlowEvent {
   seq: number; t: string; full?: boolean; cells?: string; colours?: string; changed?: Row[];
   file?: string; at?: number; hex?: string;
-  receipt?: { rowsBefore: number; rowsAfter: number; fields: { key: string; asked: string; shown: string; found: string }[] };
+  receipt?: { rowsBefore: number; rowsAfter: number; fields: { key: string; /** not there for the number, which nobody sends */ asked?: string; shown: string; found: string }[] };
 }
 export interface Picture { cells: Uint8Array; colours: Uint8Array }
 export interface Box { row: number; col: number; length: number }
