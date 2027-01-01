@@ -6,6 +6,7 @@ import { openOutbox } from '../../src/phone/outbox';
 import { add } from '../phone/recorded';
 import { ID, maria, mine, openPage } from './open-page';
 import { rows } from './real-line';
+import { ripe } from './ripe';
 
 const user = userEvent.setup();
 const [A, B, OTHER] = ['5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e01', '5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e02', '5b0f3c1e-7a44-4d0b-9a55-0d6c1f2a9e03'];
@@ -32,7 +33,7 @@ it.each([['it never left', {}, 'Not typed in'], ['nobody knows', { tried: true }
   await user.click(button('Keep it'));
   expect(session.mine()).toHaveLength(2);
   await user.click(button('Delete'));
-  await user.click(button('Delete'));
+  await user.click(await ripe('Delete'));
   await waitFor(() => expect(last().map((b) => b.textContent)).toEqual([expect.stringContaining('Nobody, Ned')]));
   expect([session.mine(), session.waiting(), store.get().mine].map((all) => all.filter((e) => e.id === ID))).toEqual([[], [], []]);
   const left = await rows(A);
@@ -59,7 +60,7 @@ it('when the line of the old shop cannot be emptied, the entry stays in the list
   IDBCursor.prototype.delete = () => { throw new DOMException('no', 'UnknownError'); };
   try {
     await user.click(button('Delete'));
-    await user.click(button('Delete'));
+    await user.click(await ripe('Delete'));
     await waitFor(() => expect(page.getByText('That did not work. Please try again.')).toBeSeen());
   } finally { IDBCursor.prototype.delete = real; }
   expect(session.mine().map((e) => e.id)).toContain(ID);
