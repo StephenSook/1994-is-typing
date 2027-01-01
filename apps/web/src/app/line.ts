@@ -358,8 +358,8 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
   async function refused() {
     const all = (await outbox?.failed()) ?? [];
     const failed = new Map(all.flatMap(({ job, reason }) => (job && typeof job === 'object' && 'id' in job ? [[String(job.id), reason] as const] : [])));
-    // A clear no: from here on we know that the shop does not have it, also when its line is gone.
-    for (const [id, reason] of failed) if (reason !== UNKNOWN && session.mine().some((e) => e.id === id && !e.refused && !e.gone)) { learn(id, { it: 'no', known: versionOf(id) }); turn((page) => forget(page, id)); }
+    // A clear no: from here on we know that the shop does not have it, also when its line is gone. One that the shop has named since had an earlier send.
+    for (const [id, reason] of failed) if (reason !== UNKNOWN && session.mine().some((e) => e.id === id && !e.refused && !e.gone && !e.taken)) { learn(id, { it: 'no', known: versionOf(id) }); turn((page) => forget(page, id)); }
     now.set({ failed });
     mine();
     count();

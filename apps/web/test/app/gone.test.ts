@@ -137,3 +137,26 @@ it('the question that would end the doubt got no answer: it is asked again after
   await vi.waitFor(() => expect(said(page).key).toBe('saved'));
   page.line.close();
 });
+
+it('an old no counts once: when the shop has named the entry since, the next look at the line takes nothing away', async () => {
+  const { page, database, job } = await (async () => {
+    const all = phone({ computer: true });
+    const page = all.open();
+    await page.hear(table([], 7));
+    all.database.add_job = async () => { throw { status: 400, code: 'P0001' }; };
+    await page.save(mine());
+    await vi.waitFor(() => expect(said(page).key).toBe('dropped'));
+    const job = { ...waitingJob({ id: ID, kind: 'add' }), state: 'saved', stateVersion: 4, queuePosition: undefined, receipt: { ...receiptFor(ID, mine().send), rev: 8 } } as never;
+    return { ...all, page, job };
+  })();
+  // An earlier send was slow, and arrived after that no.
+  database.read_job = async () => job;
+  await page.hear(table([job], 8));
+  await page.line.read(ID);
+  expect(said(page).key).toBe('saved');
+  // Another entry goes through the line, and the page looks at all that is in it.
+  await page.save(mine(undefined, { id: crypto.randomUUID() }));
+  await vi.waitFor(() => expect(page.now.get().failed.size).toBe(2));
+  expect(said(page).key).toBe('saved');
+  page.line.close();
+});
