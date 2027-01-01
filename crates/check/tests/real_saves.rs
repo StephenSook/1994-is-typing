@@ -9,8 +9,7 @@ const NEW: usize = 977 * 120;
 
 #[test]
 fn every_real_save_is_accepted() {
-    let plain = MARJAN.map(|id| format!("{id}-plain"));
-    for id in ["sccv", "alankar", "camera3", "dhpos"].into_iter().chain(FLUXO).chain(plain.iter().map(String::as_str)) {
+    for id in ["sccv", "alankar", "camera3", "dhpos"].into_iter().chain(FLUXO).chain(MARJAN_PLAIN) {
         let (input, parent, after) = replay(id);
         let answer = check(&input, &parent, &after, None).expect(id);
         assert_eq!(answer.receipt, input.draft);
@@ -194,6 +193,7 @@ const FLUXO: [&str; 5] = ["fluxo-1", "fluxo-2", "fluxo-3", "fluxo-4", "fluxo-5"]
 const KIOSK: [&str; 5] = ["kiosk-1", "kiosk-2", "kiosk-3", "kiosk-4", "kiosk-5"];
 /// Five programs typed into Marjan from the Netherlands, 1992, unchanged.
 const MARJAN: [&str; 5] = ["marjan-1", "marjan-2", "marjan-3", "marjan-4", "marjan-5"];
+const MARJAN_PLAIN: [&str; 5] = ["marjan-1-plain", "marjan-2-plain", "marjan-3-plain", "marjan-4-plain", "marjan-5-plain"];
 
 /// The new row as bytes of the program's own file.
 fn new_row(id: &str) -> (Input, BookSource, BookSource, usize) {
