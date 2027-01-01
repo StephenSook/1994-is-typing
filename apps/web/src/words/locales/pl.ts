@@ -299,6 +299,7 @@ export default {
     twiceHint: "Wtedy mogą być dwa.",
     buttonTwice: "Zapisz jeszcze raz",
     sentNoAnswer: "Wysłane, jeszcze bez odpowiedzi",
+    checkArrived: "Sprawdzamy, czy dotarło",
     queue: {
       one: "Przed tobą {count} wpis",
       few: "Przed tobą {count} wpisy",

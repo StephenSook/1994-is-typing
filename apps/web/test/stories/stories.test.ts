@@ -101,7 +101,7 @@ it.each(stories)('$name', async (story) => {
   if (story.say) {
     expect(now.get().mine.map((m) => m.id), 'the entry is in the list').toContain(id);
     const { key, title } = statusOf(now.get(), id, words, sccv);
-    const say = title === words.t('sentNoAnswer') ? 'sent_no_answer' : SAY[key] ?? key;
+    const say = title === words.t('checkArrived') ? 'sent_no_answer' : SAY[key] ?? key;
     expect(say, story.about).toBe(story.say);
     if (phone().entry?.id === id) expect(phone().status?.title).toBe(title);
     // Nothing else on the page knows of a saved entry when the form does not.

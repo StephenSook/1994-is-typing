@@ -23,8 +23,10 @@ export interface Rules {
   hold: boolean;
   /** The database does not answer. */
   database: 'on' | 'off';
+  /** What becomes of the preview of an undo, after the first null. */
+  preview: 'made' | 'never' | 'cannot';
 }
-const RULES: Rules = { door: 'aws', silent: false, start: 300, letter: 12, end: 'saved', hold: false, database: 'on' };
+const RULES: Rules = { door: 'aws', silent: false, start: 300, letter: 12, end: 'saved', hold: false, database: 'on', preview: 'made' };
 type Body = LiveEvent extends infer E ? (E extends unknown ? Omit<E, 'shopId' | 'fence' | 'seq'> : never) : never;
 export interface Page { send: (event: LiveEvent) => void; close: () => void; seq: number }
 
@@ -58,6 +60,9 @@ export class World {
   private running = false;
   private cuts = new Map<string, 'asked' | 'stopped' | 'starting' | 'ready' | 'failed'>();
   private previews = new Map<string, string>();
+  private wished = new Set<string>();
+  /** The bell rang since the last wish for a preview. */
+  rung = false;
 
   // ---------- the database ----------
 
@@ -115,8 +120,18 @@ export class World {
     return job;
   }
 
+  /** The first answer is null, as in the real shop: the bell has to ring, and then a machine makes the preview. */
   private preview(target: string, expectedHead: number) {
-    const receipt = this.jobs.get(target)?.receipt;
+    const job = this.jobs.get(target);
+    const no = (word: string) => Object.assign(Error('this entry cannot be taken back'), { status: 409, code: 'PT409', details: word });
+    if (job?.kind !== 'add') throw no('only_an_add');
+    if (job.state !== 'saved') throw no('not_saved');
+    if (expectedHead !== this.head) throw no('book_moved');
+    const wish = `${target} ${expectedHead}`;
+    if (!this.wished.has(wish)) { this.wished.add(wish); this.rung = false; return null; }
+    if (!this.rung || this.rules.preview === 'never') return null;
+    if (this.rules.preview === 'cannot') throw no('cannot_rebuild');
+    const { receipt } = job;
     const previewId = randomUUID();
     this.previews.set(previewId, target);
     const after = Object.fromEntries((receipt?.fields ?? []).map((f) => [f.key, f.found ?? '']));

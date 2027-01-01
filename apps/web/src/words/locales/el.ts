@@ -293,6 +293,7 @@ export default {
     twiceHint: "Τότε μπορεί να υπάρχει δύο φορές.",
     buttonTwice: "Αποθήκευση ξανά",
     sentNoAnswer: "Στάλθηκε, δεν ήρθε απάντηση ακόμα",
+    checkArrived: "Ελέγχουμε αν έφτασε",
     queue: {
       one: "{count} εγγραφή πριν από εσάς",
       other: "{count} εγγραφές πριν από εσάς",

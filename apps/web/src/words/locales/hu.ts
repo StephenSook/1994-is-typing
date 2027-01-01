@@ -293,6 +293,7 @@ export default {
     twiceHint: "Akkor kettő lehet belőle.",
     buttonTwice: "Mentés újra",
     sentNoAnswer: "Elküldve, még nincs válasz",
+    checkArrived: "Ellenőrizzük, megérkezett-e",
     queue: {
       one: "Ön előtt {count} bejegyzés",
       other: "Ön előtt {count} bejegyzés",

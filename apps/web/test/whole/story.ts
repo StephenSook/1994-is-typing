@@ -127,7 +127,9 @@ export async function story(seed: number, words: Said, steps = 32) {
       let preview: Awaited<ReturnType<typeof phone.previewUndo>>;
       await does(async () => { void phone.previewUndo(entry.id).then((p) => { preview = p; }); });
       await quiet();
-      if (preview && !tab.dead) await does(() => { void tab.phone.undo(preview!); });
+      // The page asks again by itself. Not everybody waits for it.
+      for (let n = by.below(4); n && !preview && !tab.dead; n--) { await does(() => { time(2000); }); await quiet(); }
+      if (preview && !tab.dead) { seen.add('an undo after a wait'); await does(() => { void tab.phone.undo(preview!); }); }
       return undefined;
     }
     // The rest is a wait. Most people look at it a little longer.

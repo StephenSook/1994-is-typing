@@ -296,6 +296,7 @@ export default {
     twiceHint: "Entonces puede haber dos.",
     buttonTwice: "Guardar otra vez",
     sentNoAnswer: "Enviado, aún sin respuesta",
+    checkArrived: "Comprobando si llegó",
     queue: {
       one: "{count} registro por delante",
       many: "{count} registros por delante",

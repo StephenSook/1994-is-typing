@@ -1,5 +1,5 @@
 import type { Field, Form } from '@1994/contract';
-import { yesOrNo } from '../../app/reader';
+import { yesOrNo } from '../../app/yesOrNo';
 import { stillToCome } from '../../desk/crossing';
 import { PixelText } from '../../desk/PixelText';
 import type { BoxPhase } from '../../desk/types';

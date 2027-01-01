@@ -293,6 +293,7 @@ export default {
     twiceHint: "Dan staan er misschien twee.",
     buttonTwice: "Nog eens opslaan",
     sentNoAnswer: "Verstuurd, nog geen antwoord",
+    checkArrived: "We kijken of het is aangekomen",
     queue: {
       one: "{count} invoerregel vóór je",
       other: "{count} invoerregels vóór je",

@@ -1,6 +1,7 @@
 // One browser of the random test: its storage, its network with all its faults, and its tabs. Each tab is the real session, line, outbox and phone.
 import { act, useSyncExternalStore } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
+import '../../src/phone/view/later';
 import { openLine } from '../../src/app/line';
 import { atRest, openNow, type Line, type NowStore } from '../../src/app/now';
 import { customer, sccv } from '../../src/app/programs/sccv';
