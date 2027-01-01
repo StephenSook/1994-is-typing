@@ -74,13 +74,20 @@ describe('one_record_is_one_entry', () => {
     expect(compare(all, 1, 2, form).entries.map((e) => [e.what, e.title])).toEqual([['new', 'ANN']]);
     expect(compare(all, 2, 3, form).entries.map((e) => [e.what, e.title, e.boxes.length])).toEqual([['changed', 'ANN', 1]]);
   });
+  it('after a change at the desk, a change of one box does not bring back the old words', () => {
+    const n = now([done(2, { found: ann }), done(3, { kind: 'desk' }), done(4, { kind: 'edit', found: { state: 'SP' } })]);
+    const all = momentsOf({ ...n, page: { ...n.page!, rows: new Map([[2, 'customer 901'], [3, 'customer 901'], [4, 'customer 901']]) } }, form);
+    const found = compare(all, 3, 4, form);
+    expect(JSON.stringify(found)).not.toContain('ANN');
+    expect(found.entries.flatMap((e) => e.boxes)).toEqual([{ key: 'state', before: null, after: 'SP' }]);
+  });
   it('without the name of the added record it cannot be told, and that is said', () => {
     expect(compare(named([]), 1, 3, form)).toMatchObject({ entries: [], unclear: [{ rev: 3, kind: 'edit' }], unknown: [] });
     // With the entry in both copies there is only the change.
     expect(compare(named([]), 2, 3, form).entries).toHaveLength(1);
   });
   it('changed and then gone shows what stood there last', () => {
-    const n = now([...jobs, done(4, { kind: 'undo' })], [...change, sent(4, { kind: 'undo', of: id(2) })]);
+    const n = now([done(2, { found: ann, state: 'undone' }), jobs[1]!, done(4, { kind: 'undo' })], [...change, sent(4, { kind: 'undo', of: id(2) })]);
     const all = momentsOf({ ...n, page: { ...n.page!, rows: new Map([[2, 'customer 901']]) } }, form);
     expect(compare(all, 3, 4, form).entries.map((e) => [e.what, e.title])).toEqual([['gone', 'BEA']]);
     expect(compare(all, 1, 4, form)).toEqual({ entries: [], unclear: [], unknown: [] });

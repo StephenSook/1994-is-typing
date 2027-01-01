@@ -114,6 +114,8 @@ function change(shop: Shop, step: Moment) {
   }
   // The shop takes a change only when the record is still what the person had opened. So that is what stood in it.
   if (row) { rec.values = row.was; rec.doubts = []; }
+  // Something in between perhaps changed it. What this change does not name is not known then, and the old words do not come back.
+  else if (rec.doubts.length) rec.values = undefined;
   if (!rec.edits.length) rec.start = rec.doubts.length ? undefined : rec.values;
   rec.edits.push(step);
   rec.values = rec.values && { ...rec.values, ...step.values };
@@ -165,9 +167,10 @@ export function compare(moments: readonly Moment[], older: number, newer: number
     const start = (x?.edits.length ? x : y?.edits.length ? y : undefined)?.start;
     const at = (r: Rec | undefined) => (r?.edits.length ? r.values ?? Object.assign({}, ...r.edits.map((m) => m.values)) as Vals : start);
     const [before, after] = [at(x), at(y)];
-    // After several changes the record can be what it was before, and here nobody knows what that is.
-    if ((!before || !after) && edits.length > 1) for (const step of edits) fog.add(step);
     const has = order.filter((k) => before?.[k] !== undefined || after?.[k] !== undefined);
+    const known = has.filter((k) => before?.[k] !== undefined && after?.[k] !== undefined);
+    // After several changes the record can be what it was before. Without one box that is known to differ nobody here can tell.
+    if (edits.length > 1 && (!before || !after || known.length < has.length) && !known.some((k) => before![k] !== after![k])) for (const step of edits) fog.add(step);
     const moved = has.filter((k) => !before || !after || before[k] !== after[k]);
     const hidden = edits.some((m) => m.hidden);
     // Something that this person may not see can be different, so this is not the same as no difference.
