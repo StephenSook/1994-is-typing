@@ -1,0 +1,354 @@
+{
+ "afterSaveAnswers": [],
+ "boxes": [
+  {
+   "at": [
+    6,
+    18,
+    10
+   ],
+   "column": "CLIENTID",
+   "key": "client-code",
+   "letters": "as_typed",
+   "maxBytes": 10,
+   "readBack": "trimmed",
+   "required": true,
+   "screen": "main"
+  },
+  {
+   "at": [
+    6,
+    53,
+    15
+   ],
+   "column": "DEPT",
+   "key": "department",
+   "letters": "capitals",
+   "maxBytes": 15,
+   "readBack": "trimmed",
+   "required": false,
+   "screen": "main"
+  },
+  {
+   "at": [
+    8,
+    14,
+    40
+   ],
+   "column": "NAME",
+   "key": "name",
+   "letters": "capitals",
+   "maxBytes": 40,
+   "readBack": "trimmed",
+   "required": false,
+   "screen": "main"
+  },
+  {
+   "at": [
+    9,
+    14,
+    35
+   ],
+   "column": "ADDRESS1",
+   "key": "address",
+   "letters": "as_typed",
+   "maxBytes": 35,
+   "readBack": "trimmed",
+   "required": false,
+   "screen": "main"
+  },
+  {
+   "at": [
+    10,
+    14,
+    30
+   ],
+   "column": "ADDRESS2",
+   "key": "address-2",
+   "letters": "as_typed",
+   "maxBytes": 30,
+   "readBack": "trimmed",
+   "required": false,
+   "screen": "main"
+  },
+  {
+   "at": [
+    11,
+    14,
+    25
+   ],
+   "column": "ADDRESS3",
+   "key": "address-3",
+   "letters": "as_typed",
+   "maxBytes": 25,
+   "readBack": "trimmed",
+   "required": false,
+   "screen": "main"
+  },
+  {
+   "at": [
+    11,
+    54,
+    20
+   ],
+   "column": "PLACE",
+   "key": "place",
+   "letters": "capitals",
+   "maxBytes": 20,
+   "readBack": "trimmed",
+   "required": false,
+   "screen": "main"
+  },
+  {
+   "at": [
+    12,
+    14,
+    15
+   ],
+   "column": "CITY",
+   "key": "city",
+   "letters": "capitals",
+   "maxBytes": 15,
+   "readBack": "trimmed",
+   "required": false,
+   "screen": "main"
+  },
+  {
+   "at": [
+    12,
+    54,
+    6
+   ],
+   "column": "PINCODE",
+   "key": "pincode",
+   "letters": "as_typed",
+   "maxBytes": 6,
+   "number": {
+    "decimal": ".",
+    "places": 0,
+    "stored": "dbf-N"
+   },
+   "readBack": "trimmed",
+   "required": true,
+   "screen": "main"
+  },
+  {
+   "at": [
+    14,
+    14,
+    25
+   ],
+   "column": "PHONE",
+   "key": "phone",
+   "letters": "as_typed",
+   "maxBytes": 25,
+   "readBack": "trimmed",
+   "required": false,
+   "screen": "main"
+  },
+  {
+   "at": [
+    14,
+    49,
+    25
+   ],
+   "column": "FAX",
+   "key": "fax",
+   "letters": "as_typed",
+   "maxBytes": 25,
+   "readBack": "trimmed",
+   "required": false,
+   "screen": "main"
+  },
+  {
+   "at": [
+    16,
+    34,
+    10
+   ],
+   "column": "DESC",
+   "key": "description-for-this-address",
+   "letters": "capitals",
+   "maxBytes": 10,
+   "readBack": "trimmed",
+   "required": false,
+   "screen": "main"
+  }
+ ],
+ "dangerKeys": [
+  {
+   "label": "print",
+   "press": {
+    "key": "F2"
+   }
+  },
+  {
+   "label": "delete",
+   "press": {
+    "key": "Delete"
+   }
+  },
+  {
+   "label": "select DEL-delete",
+   "press": {
+    "key": "F7"
+   }
+  }
+ ],
+ "endKeys": [
+  {
+   "press": {
+    "key": "Right"
+   },
+   "waitFor": "What is Your Choice"
+  },
+  {
+   "press": {
+    "key": "Enter"
+   }
+  }
+ ],
+ "expectTitle": {
+  "col": 35,
+  "row": 5,
+  "text": "Address Book"
+ },
+ "file": "ADDRESS.TRP",
+ "formId": "alankar-new-record",
+ "handFixes": 0,
+ "keyColumn": "NAME",
+ "leaveKeys": [
+  {
+   "press": {
+    "key": "Esc"
+   },
+   "waitFor": "VIEW MODE"
+  }
+ ],
+ "maskedCells": [],
+ "openRow": {
+  "by": "last",
+  "keys": [
+   {
+    "press": {
+     "key": "Down"
+    },
+    "waitFor": "Up & Down arrow keys to navigate, ENTER for selection, ESC to Quit"
+   },
+   {
+    "press": {
+     "key": "Down"
+    }
+   },
+   {
+    "press": {
+     "key": "Down"
+    }
+   },
+   {
+    "press": {
+     "key": "Down"
+    }
+   },
+   {
+    "press": {
+     "key": "Down"
+    }
+   },
+   {
+    "press": {
+     "key": "Enter"
+    }
+   }
+  ]
+ },
+ "pathKeys": [
+  {
+   "press": {
+    "key": "Down"
+   },
+   "waitFor": "Up & Down arrow keys to navigate, ENTER for selection, ESC to Quit"
+  },
+  {
+   "press": {
+    "key": "Down"
+   }
+  },
+  {
+   "press": {
+    "key": "Down"
+   }
+  },
+  {
+   "press": {
+    "key": "Down"
+   }
+  },
+  {
+   "press": {
+    "key": "Down"
+   }
+  },
+  {
+   "press": {
+    "key": "Enter"
+   }
+  },
+  {
+   "press": {
+    "key": "Insert"
+   },
+   "waitFor": "ESC-go to main menu"
+  }
+ ],
+ "programId": "alankar",
+ "screenPrint": "53dc03051068a211fbd63514ea02979538362f6abd65a587deebc1e008262980",
+ "sideChanges": [
+  {
+   "file": "ADDRESS.CDX",
+   "kind": "index",
+   "note": "changes with each new record: a sorted list. We did not check what is in it"
+  },
+  {
+   "file": "ADDRESS.TRP",
+   "kind": "header",
+   "note": "the date of the last change and the number of rows"
+  },
+  {
+   "column": "TAGGED",
+   "file": "ADDRESS.TRP",
+   "kind": "counter",
+   "note": "the program fills this in itself"
+  }
+ ],
+ "startKeys": [],
+ "text": {
+  "input": {
+   "evidenceId": "learner-alankar-new-record",
+   "order": "logical",
+   "proof": "person",
+   "shaped": false,
+   "table": "cp437",
+   "tableSha": "2348ffabbba261e506d445a3308b920fc485d48a8578b5403367eb15627678e7"
+  },
+  "keyboard": "us",
+  "provenLetters": " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_abcdefghijklmnopqrstuvwxyz}~¡¢£¥ª«¬°±²µ·º»¼½¿ÄÅÆÇÉÑÖÜßàáâäåæçèéêëìíîïñòóôö÷ùúûüÿƒΓΘΣΦΩαδεπστφⁿ₧∙√∞∩≈≡≤≥⌐⌠⌡■",
+  "screen": {
+   "evidenceId": "learner-alankar-new-record",
+   "order": "logical",
+   "proof": "person",
+   "shaped": false,
+   "table": "cp437",
+   "tableSha": "2348ffabbba261e506d445a3308b920fc485d48a8578b5403367eb15627678e7"
+  },
+  "storage": {
+   "evidenceId": "learner-alankar-new-record",
+   "order": "logical",
+   "proof": "person",
+   "shaped": false,
+   "table": "cp437",
+   "tableSha": "2348ffabbba261e506d445a3308b920fc485d48a8578b5403367eb15627678e7"
+  }
+ },
+ "version": 1
+}
