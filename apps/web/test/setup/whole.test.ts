@@ -2,7 +2,7 @@
 // What we do not know must never become a finding. Each file of each folder in turn is locked, comes too late, or is not on the list that the browser
 // gave. Then no "missing", "damaged", "changed" or "the same" may stand on the sheet that the whole folder does not give, and nothing that was seen in
 // another file may get lost.
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Finding } from '../../src/extras/fit/verdict';
 import { lineOf, weigh } from '../../src/extras/fit/verdict';
 import type { Files, Rules } from '../../src/learn/rules';
@@ -244,11 +244,20 @@ describe('H3: a list that breaks off', () => {
   } }) as unknown as FileSystemEntry;
   const fluxo = () => real('fluxo').map(([path, b]) => entry(`/${path}`, b));
   const without = () => fluxo().filter((e) => !e.fullPath.endsWith('HISTORIC.DBF'));
-  const read = async (...entries: FileSystemEntry[]) => {
-    const got = await (walk as (e: FileSystemEntry[], gone: () => boolean, ms: number) => ReturnType<typeof walk>)(entries, () => false, 60);
-    if (typeof got === 'string') throw new Error(got);
-    return each(await say(got)).map(key);
+  /** The test holds the clock. So what the disk does hand over is there before the time is over, also when this computer is busy. */
+  const walked = async (...entries: FileSystemEntry[]) => {
+    vi.useFakeTimers();
+    try {
+      const got: Awaited<ReturnType<typeof walk>>[] = [];
+      void walk(entries, () => false, 60).then((all) => { got.push(all); });
+      await vi.advanceTimersByTimeAsync(60);
+      const [all] = got;
+      if (!all) throw new Error('the time is over, and the walk still waits');
+      if (typeof all === 'string') throw new Error(all);
+      return all;
+    } finally { vi.useRealTimers(); }
   };
+  const read = async (...entries: FileSystemEntry[]) => each(await say(await walked(...entries))).map(key);
   it.each(['fault', 'stuck'] as const)('%s: what is not on it is not missing, and what was read stays', async (then) => {
     const got = await read(folder('/FLUXO', [without()], then));
     expect(got.filter((s) => s.startsWith('known'))).toEqual([]);
@@ -266,8 +275,7 @@ describe('H3: a list that breaks off', () => {
     expect(got).toContain('files unread OLD/');
   });
   it('H1: a program for Windows in the first part of a list that never ends still stops it', async () => {
-    const got = await walk([folder('/S', [[entry('/S/WIN.EXE', exe({ next: 'PE\0\0' })), entry('/S/A.DBF', table())]], 'stuck')], () => false, 60);
-    if (typeof got === 'string') throw new Error(got);
+    const got = await walked(folder('/S', [[entry('/S/WIN.EXE', exe({ next: 'PE\0\0' })), entry('/S/A.DBF', table())]], 'stuck'));
     expect(got.filter((p) => p.file).map((p) => p.path)).toEqual(['/S/WIN.EXE', '/S/A.DBF']);
     expect(weigh({}, await say(got)).verdict).toBe('stops');
   });
