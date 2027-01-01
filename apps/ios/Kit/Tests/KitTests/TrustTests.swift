@@ -456,8 +456,8 @@ private let invitation = "abcd-1234"
       let text = line.replacing(/"seq":[0-9]+/, with: "\"seq\":" + seq)
       return (try? Contract.read(LiveEvent.self, from: Data(text.utf8))) != nil
     }
-    for number in ["1", "4.0", "4e2", "9007199254740991"] { #expect(takes(seq: number), "\(number)") }
-    for number in ["-1", "4.5", "9007199254740992", "9223372036854775807", "9223372036854775808", "1e30", "1e999999999"] { #expect(!takes(seq: number), "\(number)") }
+    for number in ["1", "4.0", "4e2", "2147483647"] { #expect(takes(seq: number), "\(number)") }
+    for number in ["-1", "4.5", "2147483648", "9007199254740991", "9223372036854775807", "9223372036854775808", "1e30", "1e999999999"] { #expect(!takes(seq: number), "\(number)") }
     for time in ["2027-01-08T20:15:00Z", "2027-01-08T20:15:00.5Z", "2027-01-08T20:15:00.123Z", "2027-01-08T20:15:00.123456Z", "2028-02-29T23:59:59.123456789Z"] { #expect(moment(time) != nil, "\(time)") }
     for time in ["2027-01-08T20:15Z", "2027-01-08T20:15:00.0123456789Z", "2027-02-29T20:15:00Z", "2027-13-08T20:15:00Z", "2027-01-08T24:00:00Z", "2027-01-08T20:60:00Z", "2027-01-08T20:15:60Z",
                  "2027-01-08T20:15:00", "2027-01-08T20:15:00+00:00", "2027-01-08t20:15:00z", "2027-01-08 20:15:00Z", " 2027-01-08T20:15:00Z", "2027-1-8T20:15:00Z", "+12027-01-08T20:15:00Z", "2027-01-08T20:15:00.Z", "2027-01-08T20:15:00,5Z", ""] {
@@ -467,7 +467,7 @@ private let invitation = "abcd-1234"
   @Test func a_place_in_the_line_near_the_largest_number_is_refused_and_does_not_crash() throws {
     var job = try #require(Recorded.snapshot.shot.jobs.first { $0.state == .waiting })
     job.queuePosition = 9_007_199_254_740_992
-    #expect(throws: (any Error).self) { try cloudAnswer(json(job), id: job.id) }
+    #expect(throws: (any Error).self) { try cloudAnswer(json(job, shop: Recorded.shopId), id: job.id, shopId: Recorded.shopId) }
   }
   @Test func an_answer_over_one_megabyte_is_thrown_away_unread_and_says_nothing_about_the_entry() async throws {
     let two = try Two(), long = Data(repeating: 32, count: 2_000_000) + Data("null".utf8)
@@ -479,7 +479,10 @@ private let invitation = "abcd-1234"
     #expect(two.station.failed.isEmpty && two.said(id) != .dropped)
     let before = two.station.page
     two.world.sockets.last!.onMessage?(String(repeating: " ", count: 2_000_000) + String(decoding: json(LiveEvent(shopId: two.world.guest.shopId, fence: 7, seq: 2, body: .snapshot(.init(headRev: 41, eventNo: 300, power: .on, paused: false, jobs: [])))), as: UTF8.self))
-    #expect(two.station.page == before)
+    // Nothing of it is believed. And nobody knows what it said, so a new picture is asked for.
+    var asks = before
+    asks?.needSnapshot = true
+    #expect(before?.needSnapshot == false && two.station.page == asks && two.said(id) != .dropped)
   }
 
   @Test func an_entry_that_did_not_reach_the_shop_stays_in_the_list_however_many_come_after() async throws {

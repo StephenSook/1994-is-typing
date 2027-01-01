@@ -49,13 +49,23 @@ import Testing
     s.say(Self.snapshot)
     var bad = Self.saved.at(2)
     bad = bad.withJob { $0.job.receipt = nil }
+    // Nobody can read what it says about this entry, so nothing good is said of it any more, and at once.
     s.say(bad)
+    #expect(state(live) == .unsure && !live.page.needSnapshot)
     s.onMessage?("null")
     s.onMessage?("{")
-    #expect(live.badMessages == 3 && state(live) == .waiting)
-    s.say(Self.part.at(2))
-    s.say(Recorded.event("box-started").at(3))
-    #expect(s.sent == [Self.full])
+    // And nobody can tell what the last two said, so the machine is asked for everything, once.
+    #expect(live.badMessages == 3 && live.page.needSnapshot && s.sent == [Self.ask])
+    var later = Self.snapshot.at(5)
+    guard case .snapshot(var all) = later.body else { Issue.record("no picture"); return }
+    for n in all.jobs.indices where all.jobs[n].id == Recorded.add.job.id { all.jobs[n].stateVersion = 5 }
+    all.headRev = 8
+    later.body = .snapshot(all)
+    s.say(later)
+    #expect(state(live) == .waiting)
+    s.say(Self.part.at(6))
+    s.say(Recorded.event("box-started").at(7))
+    #expect(s.sent == [Self.ask, Self.full])
   }
   @Test func rejects_a_queued_success_if_the_phone_slept_past_renewal() async {
     let live = await open(), s = seen.sockets[0]

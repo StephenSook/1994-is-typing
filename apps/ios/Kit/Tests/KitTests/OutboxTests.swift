@@ -30,13 +30,13 @@ import Testing
            send: { job in
              calls.sent.append(job)
              let said = calls.sends.isEmpty ? Self.yes(job.job.id) : try await calls.sends.removeFirst()(job)
-             return try cloudAnswer(json(said), id: job.job.id, kind: job.job.kind)
+             return try cloudAnswer(json(said, shop: shopId), id: job.job.id, shopId: shopId, kind: job.job.kind)
            },
            read: { id, shop in
              #expect(shop == shopId)
              calls.read.append(id)
              let said = calls.reads.isEmpty ? Self.yes(id) : try await calls.reads.removeFirst()(id)
-             return try cloudAnswer(json(said), id: id)
+             return try cloudAnswer(json(said, shop: shopId), id: id, shopId: shopId)
            },
            onChange: { calls.changes.append(($0, $1)) }, onError: { calls.errors.append($0) })
   }
@@ -380,7 +380,7 @@ import Testing
 @MainActor @Suite struct AwayTests {
   @Test func asks_the_same_as_the_app_itself() async throws {
     let server = FakeServer(), session = DoorRequest(shopId: Recorded.add.job.shopId, guestCredential: Recorded.read(GuestShop.self, "requests/guest-shop").guestCredential)
-    server.answer = { _ in (json(JobInSnapshot(id: Recorded.add.job.id, kind: .add, state: .waiting, stateVersion: 1, queuePosition: 0, reason: nil, receipt: nil)), 200) }
+    server.answer = { _ in (json(JobInSnapshot(id: Recorded.add.job.id, kind: .add, state: .waiting, stateVersion: 1, queuePosition: 0, reason: nil, receipt: nil), shop: Recorded.shopId), 200) }
     let backend = Backend(BackendTests.there, session: session, send: server.send)
     _ = try await backend.addJob(Recorded.add)
     _ = try await backend.readJob(Recorded.add.job.id)
@@ -395,7 +395,7 @@ import Testing
   @Test func reads_every_kind_of_answer() {
     let id = Recorded.add.job.id
     func outcome(_ text: String, _ status: Int, _ step: Step = .new, _ error: (any Error)? = nil) -> String {
-      switch Outbox.outcome(Data(text.utf8), status, error, id: id, kind: .add, step: step) {
+      switch Outbox.outcome(Data(text.utf8), status, error, id: id, shopId: Recorded.shopId, kind: .add, step: step) {
       case .answer: "answer"
       case .failed(let why): why
       case .pendingRead: "read"
@@ -404,7 +404,7 @@ import Testing
       case .retry: "retry"
       }
     }
-    let good = String(decoding: json(JobInSnapshot(id: id, kind: .add, state: .waiting, stateVersion: 1, queuePosition: 0, reason: nil, receipt: nil)), as: UTF8.self)
+    let good = String(decoding: json(JobInSnapshot(id: id, kind: .add, state: .waiting, stateVersion: 1, queuePosition: 0, reason: nil, receipt: nil), shop: Recorded.shopId), as: UTF8.self)
     #expect(outcome(good, 200) == "answer" && outcome("", 0, .new, URLError(.timedOut)) == "retry" && outcome("<html>", 200) == "read")
     #expect(outcome("null", 200, .ask) == "again" && outcome("", 404, .ask) == "retry" && outcome("", 404, .again) == "retry" && outcome("null", 200, .sent) == "again" && outcome(#"{"code":"23505"}"#, 400, .again) == "doubted" && outcome("", 404) == "404" && outcome(#"{"code":"23505"}"#, 400) == "23505" && outcome("", 503) == "retry")
   }

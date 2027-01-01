@@ -76,9 +76,12 @@ struct Dice: RandomNumberGenerator {
     if let target = one.target {
       guard work[target]?.job.state == .saved else { set(id, .refused); return [work[id]!.job] }
       headRev += 1
+      let gone = rows.first { $0.by == target }?.key
       rows.removeAll { $0.by == target }
       set(target, .undone)
-      set(id, .saved, receipt(id, []))
+      var proof = receipt(id, [], key: nil)
+      (proof.targetJobId, proof.goneRowKey, proof.laterJobsSame) = (target, gone, true)
+      set(id, .saved, proof)
       return [work[target]!.job, work[id]!.job]
     }
     var end = end
@@ -107,15 +110,17 @@ struct Dice: RandomNumberGenerator {
       }
       if end == .twice, let name = words["name"] { lines.append(.init(key: "name", asked: name, shown: name, found: name, notSeenOnScreen: nil)) }
       if end == .extra { lines.append(.init(key: "obs1", asked: "X", shown: "X", found: "X", notSeenOnScreen: nil)) }
-      var proof = receipt(id, lines, hidden: [.wrongFound, .wrongAsked, .missing].contains(end))
+      var proof = receipt(id, lines, key: one.key ?? String(nextKey - 1), hidden: [.wrongFound, .wrongAsked, .missing].contains(end))
       if end == .otherJob { proof.jobId = newNumber() }
       set(id, .saved, proof)
     }
     return [work[id]!.job]
   }
-  private func receipt(_ id: String, _ lines: [ReceiptView.Line], hidden: Bool = false) -> ReceiptView {
+  private func receipt(_ id: String, _ lines: [ReceiptView.Line], key: String?, hidden: Bool = false) -> ReceiptView {
     let kind = work[id]!.job.kind
-    return ReceiptView(jobId: id, place: .cloud, kind: kind, rev: headRev, device: "yard", file: nil, rowsBefore: 22, rowsAfter: kind == .add ? 23 : kind == .edit ? 22 : 21, ms: 1, fields: lines, hidden: hidden)
+    // The program picks the number of a new customer, and the database fills in the group.
+    let filled = kind == .add ? [.init(key: "code", asked: nil, shown: key, found: key, notSeenOnScreen: nil), line("group", "N")] : []
+    return ReceiptView(jobId: id, place: .cloud, kind: kind, rev: headRev, device: "yard", file: Form.sccvCustomer.file, changedRowKey: key, targetJobId: nil, goneRowKey: nil, laterJobsSame: nil, rowsBefore: 22, rowsAfter: kind == .add ? 23 : kind == .edit ? 22 : 21, ms: 1, fields: filled + lines, hidden: hidden)
   }
   /// The book holds exactly these words now, because of this job.
   func holds(_ id: String) -> Bool { work[id].map { $0.job.state == .saved && $0.right } ?? false }
