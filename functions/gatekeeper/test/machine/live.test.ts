@@ -83,6 +83,16 @@ test('a machine that dies while it types: the next one saves the entry once', as
   expect((await shop.find('GOIABA')).length).toBe(1);
 }, 300_000);
 
+/** After an entry the old program starts again, so for a moment there is none. There are never two. */
+async function oneEmulator() {
+  for (const until = Date.now() + 20_000; ; await new Promise((r) => setTimeout(r, 200))) {
+    const many = h.docker('exec', h.made.at(-1)!, 'sh', '-c', 'pgrep -u old | wc -l');
+    if (Number(many) > 1) throw Error(`${many} emulators`);
+    if (many === '1') return;
+    if (Date.now() > until) throw Error('no emulator came back');
+  }
+}
+
 test('only the runner dies: it comes back in the same machine and saves the entry once', async () => {
   const shop = await h.guest();
   const id = await shop.add('SAMPLE, HUGO HORTELA');
@@ -94,10 +104,11 @@ test('only the runner dies: it comes back in the same machine and saves the entr
   h.docker('exec', h.made.at(-1)!, 'pkill', '-KILL', '-x', 'runner');
   expect(await shop.ends(id)).toMatchObject({ state: 'saved', receipt: { changedRowKey: '23', rev: 1 } });
   expect(h.made.length).toBe(before);
-  expect(h.docker('exec', h.made.at(-1)!, 'pgrep', '-c', '-u', 'old')).toBe('1');
+  await oneEmulator();
 }, 300_000);
 
-test('emulator_cannot_reach_internet_or_secret', () => {
+test('emulator_cannot_reach_internet_or_secret', async () => {
+  await oneEmulator();
   const inside = (command: string) => {
     try { return h.docker('exec', '-u', 'old', h.made.at(-1)!, 'bash', '-c', `${command} && echo reached || echo no`); } catch { return 'no'; }
   };
@@ -108,6 +119,6 @@ test('emulator_cannot_reach_internet_or_secret', () => {
   expect(inside('cat /run/runner/orders')).toMatch(/no$/);
   expect(inside('ls /run/runner')).toMatch(/no$/);
   expect(inside('touch /programs/sccv/files/x')).toMatch(/no$/);
-  const env = h.docker('exec', h.made.at(-1)!, 'bash', '-c', "tr '\\0' '\\n' < /proc/$(pgrep -u old | head -1)/environ | cut -d= -f1 | sort | tr '\\n' ' '");
+  const env = h.docker('exec', '-u', 'old', h.made.at(-1)!, 'bash', '-c', "tr '\\0' '\\n' < /proc/$(pgrep -u old | head -1)/environ | cut -d= -f1 | sort | tr '\\n' ' '");
   expect(env).toBe('HOME PATH SDL_AUDIODRIVER SDL_VIDEODRIVER TZ');
 }, 60_000);
