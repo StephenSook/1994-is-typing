@@ -1,4 +1,5 @@
 // The parts of the phone that nobody needs before the first tap. They come right after the first screen.
+import '../../words/rest';
 export { Answer } from './Answer';
 export { Extras } from './Extras';
 export { LastJobs } from './LastJobs';

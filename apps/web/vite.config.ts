@@ -5,6 +5,7 @@ import { withLearn } from './src/learn/build.ts';
 import { servers, withPolicy } from './policy.ts';
 import { withProof } from './src/proof/build.ts';
 import { withSidePages } from './src/side/build.ts';
+import { splitWords } from './src/words/split.ts';
 
 const commit = process.env.COMMIT_ID ?? 'local';
 let live: ReturnType<typeof servers>;
@@ -12,6 +13,7 @@ let live: ReturnType<typeof servers>;
 export default withLearn(withSidePages(withProof(defineConfig({
   plugins: [
     react(),
+    splitWords(),
     { name: 'commit', transformIndexHtml: (html) => html.replace('%COMMIT%', commit).replace('%ROOM%', firstRoom()) },
     // The development server runs code of its own in the page, so only the built page has the policy.
     {
