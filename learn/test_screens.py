@@ -777,6 +777,52 @@ class Keys(Case):
                 self.through(q, given)
         self.assertNotIn("Enter", q.keys())
 
+    def test_what_the_last_key_did_is_never_lost(self):
+        """Red before: nobody looked any more at what the last key of a copy did, so the yes stayed in the list. An error and a stopped
+        program are two more ways out."""
+        more = lambda p, n: p.put_words(8, 30, "Rome")
+        for how in ("end", "error", "gone"):
+            folder = tempfile.TemporaryDirectory()
+            self.addCleanup(folder.cleanup)
+            given = Allowed(folder.name, begins=True)
+            p, _ = self.boxes(more)
+            with self.terminal(lambda keys: "yes"), contextlib.suppress(KeyError):
+                c = self.copy(p, allowed=given)
+                with c:
+                    c.begin(self.BOXES[0])
+                    c.type(self.BOXES[0], "Anna")
+                    if how == "gone":
+                        real = c.still
+                        c.still = lambda *a, **k: self.gone()
+                        with contextlib.suppress(one.Gone):
+                            c.press("Enter", at=self.BOXES[0])
+                    else:
+                        c.press("Enter", at=self.BOXES[0])
+                    if how == "error":
+                        raise KeyError("something else")
+            [kept] = [x for x in given.all.values() if x["over"] == "form"]
+            self.assertEqual((kept["except"], "Enter" in kept["keys"], kept["keys"]["text"]), ({"Enter": [self.BOXES[0]]}, False, True), how)
+
+    def gone(self):
+        raise one.Gone("the container ended")
+
+    def test_a_private_letter_that_enter_wrote_over_stays_private(self):
+        """Red before: only the private places of the newer screen were hidden, and the older screen still showed the letter."""
+        p, _ = self.boxes(lambda p, n: p.put_words(14, 5, "Name of  the town   "))
+        given = Allowed(self.top.name, begins=True)
+        p.put_words(14, 5, "Your sign: Q        ")
+        with self.terminal(lambda keys: "yes"):
+            c = self.copy(p, allowed=given)
+            c.hidden = {(14, 16): (1, c.front([14, 16, 1], c.f), b"Q")}
+            self.assertEqual(c.places(), [[14, 16, 1]])
+            c.begin(self.BOXES[0])
+            c.type(self.BOXES[0], "Anna")
+            c.press("Enter", at=self.BOXES[0])
+            c.settle()
+        [kept] = [x for x in given.all.values() if x.get("change")]
+        self.assertIn("Your sign:", " ".join(kept["change"]["Enter"]))
+        self.assertNotIn("Q", (pathlib.Path(self.top.name) / "allowed.json").read_text())
+
     def test_only_a_plain_answer_is_a_yes(self):
         import allow
         keys = ["text", "Enter", "End"]

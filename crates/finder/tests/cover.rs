@@ -126,6 +126,54 @@ fn backspace_goes_in_only_while_a_letter_of_ours_is_left() {
     }
 }
 
+/// Red before: the check knew only names like F3 and DEL, so a `D-delete` in the foot line never counted for the letter d.
+#[test]
+fn a_letter_that_the_screen_calls_dangerous_needs_its_own_yes() {
+    let feet = [
+        "D-delete",
+        "D=Delete",
+        "[D]elete",
+        "(D) Delete",
+        "D:Delete",
+        "<D>elete",
+        "D - Delete",
+        "D Delete",
+        "D. Delete",
+        "D/Delete",
+        "P-pay  D-delete  Q-quit",
+        "Delete (D)",
+        "Delete<D>",
+    ];
+    for foot in feet {
+        let screen = form("An", "", NAME, &[(23, 2, foot)]);
+        let mut opened = known(&[]);
+        opened.opened = vec![form("", "", NAME, &[(23, 2, foot)])];
+        let t = Text { typed: Some((opened.opened[0].clone(), "An".into())), ..text(NAME) };
+        let ask = |ch: char, around: &Around| may(&screen, &table(), &Press::Typed(ch), around, &opened, Some(&t));
+        let Err(No::Allow { screen: name, kind: Some(kind), .. }) = ask('x', &Around::default()) else {
+            panic!("{foot}: x has the yes of the form")
+        };
+        let yes = Around { forms: vec![FormYes { form: name, kind, except: vec![] }], ..Around::default() };
+        for ch in ['x', 'e', 'l', 'A', '7'] {
+            assert_eq!(ask(ch, &yes), Ok(()), "{foot}: {ch} is only a letter of our text");
+        }
+        for ch in ['d', 'D'] {
+            assert!(matches!(ask(ch, &yes), Err(No::Allow { kind: None, .. })), "{foot}: {ch}");
+        }
+    }
+    // A word with one letter in front of it is no key, and our own text in a box is none either.
+    for (foot, shown) in [("F7-select a customer to delete", ""), ("DEL-delete", "D-delete")] {
+        let screen = form(shown, "", NAME, &[(23, 2, foot)]);
+        let mut opened = known(&[]);
+        opened.opened = vec![form("", "", NAME, &[(23, 2, foot)])];
+        let t = Text { typed: Some((opened.opened[0].clone(), shown.into())), ..text(NAME) };
+        for ch in ['a', 'd'] {
+            let got = may(&screen, &table(), &Press::Typed(ch), &Around::default(), &opened, Some(&t));
+            assert!(matches!(got, Err(No::Allow { kind: Some(_), .. })), "{foot} {shown}: {ch} {got:?}");
+        }
+    }
+}
+
 #[test]
 fn a_key_that_the_screen_calls_dangerous_has_no_yes_for_the_form() {
     for (foot, press) in [

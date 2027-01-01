@@ -20,6 +20,7 @@ class Typist(Copy):
     def __init__(self, setup, out, map):
         super().__init__(setup, out)
         self.map, self.answered, self.sent, self.at_box = map, [], {}, None
+        self.signs = set()  # boxes with signs of the program itself while a value goes in
         self.before = []  # the screen in front of each key of the map: (which keys, the how manieth, the screen)
 
     def lines(self):
@@ -149,6 +150,8 @@ class Typist(Copy):
         self.still(0.12)
         if self.in_box(b["at"]):  # a full box moves on by itself
             before = read(self.f)
+            if any(0 < x < 32 or 0xB0 <= x < 0xE0 for x in self.raw(b["at"]).strip(b"\0 ")):
+                self.signs.add(b["key"])  # like the bar of the cash register in the free part of its box: only the learner reads it as blank
             if not loose and before != value:
                 raise Stop(f"the box {b['key']} does not show what was typed")
             self.press("Enter", quiet=0.12, at=b["at"])
@@ -199,10 +202,10 @@ def type_record(setup, map, values, out, check=False, loose=False):
                     open = ask.question("program", [], ["how to go on after this question"], words=e.asked)
             kept = c.keep()
             shown = {at: raw.decode(setup.table, "replace") for at, raw in c.shown.items()}
-            return dict(shown=shown, after=out / "after", stop=stop, open=open, extra=c.extra, changes=kept["changes"], keys=kept["keys"], answered=c.answered,
+            return dict(shown=shown, signs=sorted(c.signs), after=out / "after", stop=stop, open=open, extra=c.extra, changes=kept["changes"], keys=kept["keys"], answered=c.answered,
                         sent=c.sent, before=c.before, at_box=c.at_box if stop else None, run=dict(steps=c.run, last=c.f))
     except (Gone, RuntimeError) as e:
-        return dict(shown={}, after=None, stop=f"the emulator: {e}", open=None, extra=[], changes=[], keys=0, answered=[], sent={}, before=[], at_box=None, run=None)
+        return dict(shown={}, signs=[], after=None, stop=f"the emulator: {e}", open=None, extra=[], changes=[], keys=0, answered=[], sent={}, before=[], at_box=None, run=None)
 
 
 def asks_for(steps):

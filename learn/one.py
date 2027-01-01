@@ -159,8 +159,15 @@ class Copy:
         return self
 
     def __exit__(self, *_):
-        self.hands.close()
-        self.brain.close()
+        try:
+            self.settle()
+        except Exception:  # whatever broke here: what nobody could look at ends the yes
+            (screen, kind, at), *_ = self.pending
+            self.pending = None
+            self.s.allowed.ended(screen, kind, at, ["nobody could see what the key did, because the program stopped"])
+        finally:
+            self.hands.close()
+            self.brain.close()
 
     def note(self, what, **more):
         self.s.private.add(self.out / "trail.jsonl", {"t": round(time.time() - self.t0, 2), "what": what, **more})
@@ -279,11 +286,15 @@ class Copy:
     def settle(self):
         """A yes for a whole form ends when a key that went in by it did more than move the cursor and change its own box."""
         if self.pending:
-            (screen, kind, at), on = self.pending
-            self.pending = None
+            (screen, kind, at), on, places = self.pending
+            if self.f is on:
+                self.still()  # nobody looked since the key went in
             around = {**self.around(), "told": [], "forms": []}
-            did = self.brain("effect", before=on, frame=self.f, table=self.s.table, around=around, at=at)["did"] if self.f is not on else []
+            # Both screens go to the list, so what was private on one of them is hidden on both.
+            around["private"]["places"] += [p for p in places if p not in around["private"]["places"]]
+            did = self.brain("effect", before=on, frame=self.f, table=self.s.table, around=around, at=at)["did"] 
             did += ["a file of the copy changed"] if self.f["changes"] != on["changes"] else []
+            self.pending = None
             if did:
                 self.note("the yes ends", key=kind, at=at)
                 self.s.allowed.ended(screen, kind, at, did)
@@ -309,7 +320,7 @@ class Copy:
                 self.since, self.calm = [], False
                 self.alone = alone or self.alone
                 self.run.append({"on": self.f, "press": press, "from": source})
-                self.pending = self.under and (self.under, self.f)
+                self.pending = self.under and (self.under, self.f, self.places())
                 return
             if not got.get("moved"):
                 # It is not sent again: the program may have thrown it away with all keys that waited. It counts for nothing.

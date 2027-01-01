@@ -322,6 +322,38 @@ impl Frame {
         got
     }
 
+    /// The words that this screen gives to one letter: `D-delete`, `D=Delete`, `(D) Delete`, `[D]elete`, `Delete <D>`. With nothing but a
+    /// space between them the letter must begin the word, as in `D Delete`: else each small word would be a key.
+    pub fn letter_words(&self, table: &Table, letter: char) -> Vec<String> {
+        let mut got = Vec::new();
+        for row in 0..self.rows {
+            let line = self.letters(table, row);
+            let word = |i: usize| line.get(i).is_some_and(|c| c.is_alphanumeric());
+            for at in (0..line.len()).filter(|&i| words::plain(&line[i].to_string()) == words::plain(&letter.to_string())) {
+                if word(at + 1) || at.checked_sub(1).is_some_and(word) {
+                    continue;
+                }
+                let open = at.checked_sub(1).is_some_and(|i| matches!(line[i], '(' | '[' | '{' | '<'));
+                let next = line.get(at + 1).copied().unwrap_or(' ');
+                let closed = open && matches!(next, ')' | ']' | '}' | '>');
+                let rest: String = line[at + 1..].iter().collect();
+                let after = rest.trim_start_matches(|c: char| sign(c) || matches!(c, ' ' | ')' | ']' | '}' | '>' | '.' | '/' | '\\'));
+                let between = &rest[..rest.len() - after.len()];
+                let after = after.split("  ").next().unwrap_or_default().split(border).next().unwrap_or_default();
+                if closed {
+                    got.push(format!("{}{}", line[at], &rest[next.len_utf8()..]).split("  ").next().unwrap_or_default().to_owned());
+                    let before: String = line[..at - 1].iter().collect();
+                    got.extend(before.trim_end().rsplit([' ', '-', '=', ':']).next().map(str::to_owned));
+                }
+                if closed || !between.trim().is_empty() || after.chars().next().is_some_and(|c| c.eq_ignore_ascii_case(&letter)) {
+                    got.push(after.to_owned());
+                }
+            }
+        }
+        got.retain(|w| w.contains(char::is_alphabetic));
+        got
+    }
+
     /// Every key that takes something away, by one reading or the other.
     pub fn dangerous_keys(&self, table: &Table) -> Vec<Shown> {
         let mut got: Vec<Shown> = Vec::new();

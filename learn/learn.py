@@ -724,7 +724,7 @@ class Learner:
             made = type_record(self.s, m, values, self.new("words"), check=True)
             again = open_again(self.setup(folder=str(made["after"])), m, values, self.new("words-again"), self.form_opened) if made["after"] and not made["stop"] else None
             good = again and again["run"] and self.proof(m, values, made, again)
-            return [made["before"], again["before"], made["run"]["last"]] if good and good["state"] != "notSaved" and good["openedAgain"] else None
+            return [made["before"], again["before"], made["run"]["last"], made["signs"]] if good and good["state"] != "notSaved" and good["openedAgain"] else None
 
         got = self.each([(one, v) for v in records])
         if all(got):
@@ -747,6 +747,8 @@ class Learner:
                     if words:
                         step["waitFor"] = words
         self.not_ready = self.brain("ready", map=m)["why"]
+        if signs := sorted({key for g in got if g for key in g[3]}):
+            self.not_ready.append(f"the learner knows this form, but the driver of the cloud cannot read its boxes yet. While a value goes in, the program draws signs of its own beside it: {', '.join(signs)}")
         if m["openRow"]["by"] == "last" and not all(self.each([(one, self.at_the_edge(first)) for first in (True, False)])):
             self.not_ready.append("after a new start the keys of this map show the newest record only when its name comes first or last in the order of the program")
         self.say("the driver of the cloud can use this map" if not self.not_ready else f"not ready for the driver of the cloud: {'; '.join(self.not_ready)}")

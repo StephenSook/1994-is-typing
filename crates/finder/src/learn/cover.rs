@@ -74,17 +74,16 @@ pub fn cover(frame: &Frame, table: &Table, press: &Press, around: &Around, form:
     };
     let (r, c, n) = t.at;
     let in_box = frame.cursor.0 == r && (c..=c + n).contains(&frame.cursor.1) && !place::waited(frame, table, form, t.at);
-    // What the screen calls this key. `D-delete` counts for the letter too.
-    let named = |key: &str| match press {
-        Press::Typed(ch) => key.trim_start_matches('=').eq_ignore_ascii_case(&ch.to_string()),
-        Press::Key(k) => key == k,
-        Press::Command(_) => true,
-    };
-    let risky = |s: &super::look::Shown| matches!(s.role, Role::Danger | Role::Leave | Role::Save) || words::says_yes(&s.word);
-    let own = frame.every_key(table).iter().any(|s| named(&s.key) && risky(s));
+    let risky = |word: &str| matches!(words::role(word), Role::Danger | Role::Leave | Role::Save) || words::says_yes(word);
     // What we typed into the boxes is no question: an S alone can be read as a yes.
     let boxes = || form.had.iter().chain(&around.ours).copied().chain([t.at]);
     let around_boxes = outside(frame, opened, boxes());
+    // What the screen calls this key, and `D-delete` counts for the letter d. Our own text in a box is no name.
+    let own = match press {
+        Press::Typed(ch) => around_boxes.letter_words(table, *ch).iter().any(|w| risky(w)),
+        Press::Key(k) => frame.every_key(table).iter().any(|s| s.key == *k && risky(&s.word)),
+        Press::Command(_) => true,
+    };
     let others = place::without_answers(&around_boxes, table, around, t.at).unwrap_or_else(|| around_boxes.clone());
     // A `(Y/N)` that the form had from the start is a part of it. Every other question stops all of this, wherever the cursor is.
     let old = opened.questions(table, around);

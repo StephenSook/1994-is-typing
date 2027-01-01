@@ -49,7 +49,8 @@ def numbers(run):
     return dict(published=r["published"], why=run["why"], saved=count("test"), unseen=count("unseen"), badRecord=said if bad else None, badFate=bad[0]["bad"]["fate"] if bad else None, longestGapMs=r.get("longestGapMs"),
                 dateNotProven=sorted({f for t in r["tries"] for f in t["undated"]}), notRead=sorted({f for t in r["tries"] for f in t["notRead"]}),
                 boxes=dict(found=len(r["boxes"]), withColumn=sum(bool(b["column"]) for b in r["boxes"]), leftAlone=len(r["leftAlone"])),
-                understood=u and dict(bytes=u["bytes"], of=u["of"], unknown=[[x["at"], x["len"]] for x in u["unknown"]]), copies=r["copies"], seconds=r["seconds"], asks=r["ask"] and kind_of(r["ask"]["about"]),
+                understood=u and dict(bytes=u["bytes"], of=u["of"], unknown=[[x["at"], x["len"]] for x in u["unknown"]]), copies=r["copies"], seconds=r["seconds"], cloudDriver=None if r.get("notReady") is None else "can use the map" if not r["notReady"] else "cannot use the map yet",
+                looks=g["allowed"].get("looks", 0), keysDecided=g["allowed"].get("keys", 0), asks=r["ask"] and kind_of(r["ask"]["about"]),
                 givenByPerson=dict(keysToTheForm=len(g["start"]) + len(g["menu"]), keysToShowARecord=len(g["show"]), answers=len(g["answers"]), keysAllowedOnOneScreen=g["allowed"]["yes"], keysRefusedOnOneScreen=g["allowed"]["no"], names=g["names"], layout=g.get("layout", False), texts=len(g.get("texts", []))),
                 answerFilesStaged=r["staged"]["answerFiles"])
 
@@ -116,7 +117,8 @@ def main():
     old = json.loads(pathlib.Path(sys.argv[3]).read_text("utf8")) if sys.argv[2:3] == ["--after"] else None
     lists = dict(product=[program(p, runs, old) for p in PRODUCT], evaluation=[dict(program(p, runs, old), role="the script was made on this one" if p in MADE_ON else "sealed until the blind test of spike 2d") for p in MADE_ON + SEALED])
     good = lambda some: f"{sum(p['published'] for p in some)} of {len(some)}"
-    out = dict(published={k: good(v) for k, v in lists.items()}, notPublished={k: [dict(program=p["program"], why=p["final"]["why"]) for p in v if not p["published"]] for k, v in lists.items()},
+    usable = lambda some: f"{sum(p['published'] and p['final'].get('cloudDriver') == 'can use the map' for p in some)} of {len(some)}"
+    out = dict(published={k: good(v) for k, v in lists.items()}, usableWithTheCloudDriver={k: usable(v) for k, v in lists.items()}, notPublished={k: [dict(program=p["program"], why=p["final"]["why"]) for p in v if not p["published"]] for k, v in lists.items()},
                answerKey="The learner gets a copy of files/ and book/ only. Files called map, form, corrections, found or manifest are taken out of the copy, and the process ends when it opens one of them under programs/. The comparison below was made by another script after the last run. The person who wrote the learner had read the maps.",
                **lists, practice=[dict(program(p, runs, old), role=role) for p, role in PRACTICE.items() if before(p, old) or any(r["program"] == p for r in runs)])
     to = REPO / "docs/results/finder.json"

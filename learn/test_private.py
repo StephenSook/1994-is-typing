@@ -578,7 +578,7 @@ class Map(unittest.TestCase):
         self.assertEqual(told["earlier"], [dict(name="Anna")])
         self.assertEqual({t["part"] for t in told["tries"]}, {"test", "unseen"})
 
-    def words(self, open_row, show=(), texts=None, menu="1. New  F. Last", good=True, moving=False, old=(), shows=lambda name: True):
+    def words(self, open_row, show=(), texts=None, menu="1. New  F. Last", good=True, moving=False, old=(), shows=lambda name: True, signs=()):
         """The words of two proven records. The program is played: one menu in front of every key."""
         k = learn.Learner.__new__(learn.Learner)
         m = dict(startKeys=[dict(press=dict(key="Enter"))], pathKeys=[], endKeys=[dict(press=dict(key="F10"))], leaveKeys=[], openRow=open_row, boxes=[dict(key="name", at=[3, 10, 10], column="NAME")],
@@ -598,7 +598,7 @@ class Map(unittest.TestCase):
         k.brain = brain
         made = [("startKeys", 0, dict(n=0)), ("endKeys", 0, dict(n=1))]
         real = learn.type_record, learn.open_again
-        learn.type_record = lambda *_, **__: dict(after="x", stop=None, before=made, run=dict(last=dict(n=9)))
+        learn.type_record = lambda *_, **__: dict(signs=list(signs), after="x", stop=None, before=made, run=dict(last=dict(n=9)))
         learn.open_again = lambda *_, **__: dict(run=1, before=[("startKeys", 0, dict(n=0))] + [("openRow", i, dict(n=5 + i)) for i in range(len(open_row["keys"]))])
         try:
             return k.fill_words(dict(map=m))["map"], k.not_ready
@@ -630,6 +630,13 @@ class Map(unittest.TestCase):
             [why] = self.words(last(), shows=sorted_list)[1]
             self.assertIn("in the order of the program", why)
         self.assertEqual(self.words(dict(by="key", keys=[dict(press=dict(key="F7"))]), shows=lambda name: name < "T")[1], [], "a way that asks for the key needs no luck")
+
+    def test_a_box_that_shows_its_own_signs_while_a_value_goes_in_is_not_ready(self):
+        """Red before: the cash register draws bars in the free part of its box, the driver took them for the value, and the map said ready."""
+        way = lambda: dict(by="key", keys=[dict(press=dict(key="F7"))])
+        self.assertEqual(self.words(way())[1], [])
+        [why] = self.words(way(), signs=["stock"])[1]
+        self.assertIn("stock", why)
 
     def test_a_record_at_the_edge_keeps_the_kind_of_every_value(self):
         k = learn.Learner.__new__(learn.Learner)
