@@ -52,42 +52,31 @@ export async function contrast(el: Locator) {
   return (await exposure(el)).ratio;
 }
 
-// A centre hit can survive when only a thin stripe of each letter remains.
-// Compare each ink pixel against the same text without its clips.
+// Put plain text above every cover, including pseudo elements on the
+// original title. Keep the same subpixel origin, line breaks and type.
 export async function verdictInk(el: Locator) {
   const actual = await exposure(el);
-  const clips = await el.evaluateHandle(title => {
-    const restore: (() => void)[] = [];
-    // Titles are plain words. A hidden inline run must contribute its ink
-    // to the reference even when its neighbours still reach both edges.
-    if (title.childElementCount) {
-      const children = [...title.childNodes];
-      restore.push(() => title.replaceChildren(...children));
-      title.replaceChildren(title.textContent ?? '');
-    }
-    for (let node: HTMLElement | null = title as HTMLElement; node; node = node.parentElement) {
-      const { style } = node;
-      const css = getComputedStyle(node);
-      for (const prop of ['clip-path', 'mask-image', 'overflow-x', 'overflow-y']) {
-        const overflow = prop.startsWith('overflow');
-        const current = css.getPropertyValue(prop);
-        if (overflow ? !['hidden', 'clip'].includes(current) : current === 'none') continue;
-        const value = style.getPropertyValue(prop), priority = style.getPropertyPriority(prop);
-        restore.push(() => style.setProperty(prop, value, priority));
-        style.setProperty(prop, overflow ? 'visible' : 'none', 'important');
-      }
-    }
-    return restore;
+  if (actual.ratio <= 1) return 'invisible';
+  const copy = el.page().locator('[data-ink-copy]');
+  await el.evaluate(title => {
+    const box = title.getBoundingClientRect(), css = getComputedStyle(title);
+    const ref = document.createElement('div');
+    ref.dataset.inkCopy = '';
+    ref.textContent = title.textContent;
+    ref.popover = 'manual';
+    ref.dir = css.direction === 'rtl' ? 'rtl' : 'ltr';
+    for (const prop of ['font', 'font-kerning', 'font-variation-settings', 'letter-spacing', 'word-spacing', 'line-height',
+      'white-space', 'text-wrap', 'text-align', 'text-transform', 'overflow-wrap', 'word-break', 'padding', 'color'])
+      ref.style.setProperty(prop, css.getPropertyValue(prop));
+    Object.assign(ref.style, { position: 'fixed', inset: 'auto', left: box.left + 'px', top: box.top + 'px',
+      boxSizing: 'border-box', width: box.width + 'px', height: box.height + 'px', border: 'none', margin: '0' });
+    document.body.append(ref);
+    ref.showPopover();
   });
   try {
-    if (await clips.evaluate(list => list.length)) {
-      const whole = await exposure(el);
-      const seen = new Set(actual.pixels);
-      if (whole.width !== actual.width || whole.pixels.some(i => !seen.has(i))) return 'hidden';
-    }
-    return actual.ratio <= 1 ? 'invisible' : undefined;
-  } finally {
-    await clips.evaluate(list => list.forEach(restore => restore()));
-    await clips.dispose();
-  }
+    const whole = await exposure(copy);
+    const seen = new Set(actual.pixels);
+    if (!whole.pixels.length || whole.width !== actual.width || whole.pixels.some(i => !seen.has(i))) return 'hidden';
+    return undefined;
+  } finally { await copy.evaluate(node => node.remove()); }
 }
