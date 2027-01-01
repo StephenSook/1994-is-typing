@@ -8,7 +8,7 @@ import { changedRows, type Shot, type Tape } from './tape';
 
 /** For all recordings together. The oldest goes first. */
 export const BUDGET = 8_000_000;
-/** What one moment takes in a browser beside its rows. Measured, see the test. */
+/** What one moment takes beside its rows, with room to spare: 12,004 moments of one row each took 454 bytes apiece, and 161 of them are the row. */
 const SHOT = 400;
 
 /** A recording while it is made. */
