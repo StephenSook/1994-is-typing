@@ -1,8 +1,9 @@
 import { useRef, useState } from 'react';
 import { practising } from '../app/now';
 import { useWords } from '../words/use';
-import { coveredText, lastBoxOf, lastForm } from './covered';
+import { asText, lastBoxOf } from './covered';
 import type { PartProps } from './Sheet';
+import { pictureAt } from './tape';
 
 /** The text for somebody who can help. The person reads it before it goes anywhere. */
 export function Helper({ phone, words }: PartProps) {
@@ -11,7 +12,6 @@ export function Helper({ phone, words }: PartProps) {
   const [said, setSaid] = useState<'copied' | 'byHand'>();
   const { now, entry, status, job, form, fields } = phone;
   const tape = now.tapeOf?.(entry!.id);
-  const shot = lastForm(tape, form.fields);
   const { box, hiddenAfter } = lastBoxOf(tape, fields);
   const end = tape?.shots.at(-1);
   const typed = box && t('typingBox', { label: box.label });
@@ -21,7 +21,7 @@ export function Helper({ phone, words }: PartProps) {
     `${words.t('state')}: ${[status?.title, job?.reason].filter(Boolean).join(', ')}`,
     step && `${words.t('lastStep')}: ${step}`,
     '',
-    shot ? `${words.t('screen')}:\n${coveredText(shot.screen, form.fields.filter((f) => !fields.includes(f)))}` : words.t('noScreen'),
+    tape ? `${words.t('screen')}:\n${asText(pictureAt(tape, tape.shots.length - 1))}` : words.t('noScreen'),
   ].filter((line) => line !== undefined).join('\n').replace(/[\u2066-\u2069]/g, '');
 
   const copy = async () => {

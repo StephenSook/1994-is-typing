@@ -1,31 +1,48 @@
-// The text for a helper: what the old screen showed, the state and the last step. Boxes that this person may not see are covered.
-import type { Field } from '@1994/contract';
+// The old screen without what this person may not see. Only the form itself can be covered, because only there we know where each hidden box is.
+import type { Field, Form } from '@1994/contract';
+import { fieldsFor } from '../app/reader';
 import type { OldPicture } from '../desk/types';
 import { screenText } from '../look/crt/twin';
-import type { Shot, Tape } from './tape';
+import type { Tape } from './tape';
 
+const STAR = 42;
 const plain = (text: string) => text.toUpperCase().replace(/[^\p{L}\p{N}]/gu, '');
 
-/** Is this the form itself? At least half of its own labels stand in front of their boxes. Only then we know where a hidden box is. */
-export function isForm(screen: OldPicture, fields: readonly Field[]): boolean {
-  const rows = screenText(screen);
-  const right = fields.filter(({ oldLabel, box: { at: [row, col] } }) => plain(oldLabel) && plain(rows[row]?.slice(0, col) ?? '').includes(plain(oldLabel)));
-  return fields.length > 0 && right.length * 2 >= fields.length;
+export interface Covered { picture: OldPicture; /** No box holds anything yet. An empty number box can show a 0. */ empty: boolean }
+
+/**
+ * Gives the way to cover the pictures of one program. Undefined means that nobody can be sure, and then the picture is not kept: a list, a menu or a
+ * form that is half painted can show a hidden value in a place that we do not know.
+ */
+export function coverFor(form: Form): (screen: OldPicture) => Covered | undefined {
+  const seen = fieldsFor(form, 'guest');
+  const hidden = form.fields.filter((f) => !seen.includes(f));
+  return (screen) => {
+    const rows = screenText(screen);
+    /** The box is there when its own old label stands right before it. */
+    const stands = ({ oldLabel, box: { at: [row, col, length] } }: Field) =>
+      !!plain(oldLabel) && col + length <= screen.cols && plain(rows[row]?.slice(0, col) ?? '').endsWith(plain(oldLabel));
+    if (!seen.length || !hidden.every(stands) || seen.filter(stands).length * 2 < seen.length) return undefined;
+    const cells = screen.cells.slice();
+    let { cursor } = screen;
+    for (const { box: { at: [row, col, length] } } of hidden) {
+      // Over its whole width, and with the cursor at its beginning. So not even its length is told.
+      cells.fill(STAR, row * screen.cols + col, row * screen.cols + col + length);
+      if (cursor[0] === row && cursor[1] >= col && cursor[1] <= col + length) cursor = [row, col];
+    }
+    const empty = seen.every(({ box: { at: [row, col, length] } }) => !/[\p{L}1-9]/u.test(rows[row]?.slice(col, col + length) ?? ''));
+    return { picture: { ...screen, cells, cursor }, empty };
+  };
 }
 
-/** The old screen as lines of text. A hidden box is covered over its whole width, so not even its length is told. */
-export function coveredText(screen: OldPicture, hidden: readonly Field[]): string {
-  const cells = screen.cells.slice();
-  for (const { box: { at: [row, col, length] } } of hidden) for (let c = col; c < Math.min(col + length, screen.cols); c++) cells[row * screen.cols + c] = 42;
-  const rows = screenText({ ...screen, cells });
+/** A picture as lines of text, without the free space around it. */
+export function asText(screen: OldPicture): string {
+  const rows = screenText(screen);
   const full = rows.filter(Boolean);
   const edge = Math.min(...full.map((r) => r.search(/\S/)));
   const [first, last] = [rows.findIndex(Boolean), rows.findLastIndex(Boolean)];
   return full.length ? rows.slice(first, last + 1).map((r) => r.slice(edge)).join('\n') : '';
 }
-
-/** The last picture of the form in this job. Another screen, such as a list, can show a hidden value in a place we do not know, so it is never sent. */
-export const lastForm = (tape: Tape | undefined, fields: readonly Field[]): Shot | undefined => tape?.shots.findLast((s) => isForm(s.screen, fields));
 
 /** The last box that this person may see, and whether a hidden one was typed after it. */
 export function lastBoxOf(tape: Tape | undefined, seen: readonly Field[]): { box?: Field; hiddenAfter: boolean } {

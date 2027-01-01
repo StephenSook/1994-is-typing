@@ -46,6 +46,8 @@ export interface Now {
   stored?: ReadonlySet<string>;
   /** What this page saw while an entry was typed, once that is over. */
   tapeOf?: (jobId: string) => Tape | undefined;
+  /** When the newest of the entries was written that this phone keeps no longer. */
+  gone?: () => number | undefined;
 }
 /** damaged = the kept book is not what was kept. elsewhere = another tab has it. broken = anything else, such as a file that did not come. */
 export type NotStarted = 'damaged' | 'open_elsewhere' | 'full' | 'closed' | 'broken';
