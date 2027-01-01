@@ -8,6 +8,7 @@ import { loadRules, type Files, type Rules } from '../../src/learn/rules';
 import * as checker from '../../src/local/checker/web.js';
 import { about, examine } from '../../src/setup/doctor';
 import { KNOWN } from '../../src/setup/known-lists';
+import { isLitter } from '../../src/setup/lists';
 
 export const web = resolve(import.meta.dirname, '../..');
 export const programs = resolve(web, '../../programs');
@@ -22,7 +23,7 @@ export const bytes = (text: string) => Uint8Array.from(text, (c) => c.charCodeAt
 /** A real shop's folder, program and files together. */
 export const real = (id: string): Files => ['files', 'book'].flatMap((part) => {
   const folder = resolve(programs, id, part);
-  return readdirSync(folder).map((name): Files[number] => [`${id.toUpperCase()}/${name}`, new Uint8Array(readFileSync(resolve(folder, name)))]);
+  return readdirSync(folder).filter((name) => !isLitter(name)).map((name): Files[number] => [`${id.toUpperCase()}/${name}`, new Uint8Array(readFileSync(resolve(folder, name)))]);
 });
 export const fileOf = (files: Files, name: string) => files.find(([path]) => path.endsWith(`/${name}`))![1];
 /** The folder with one file changed, or with one more. */

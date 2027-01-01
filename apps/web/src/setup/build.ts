@@ -4,6 +4,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import type { Plugin, UserConfig } from 'vite';
+import { isLitter, listed } from './lists';
 
 /** One program of ours that a visitor can try. `licence`: its short name, if it has one. `download`: the maker's own file. `url`: one pack with all its
     files. `bytes`: how much comes over the line. */
@@ -28,7 +29,7 @@ export function readSample(id: string, { name, maker, licence, source, mayShare,
 type Named = [name: string, bytes: Uint8Array];
 /** Every file that the list of this program names, and no other one, each with the right hash. Else the build stops. */
 function check(id: string, from: string, files: Named[]): Named[] {
-  const sha = new Map(readFileSync(resolve(from, id, 'FILES.sha256'), 'utf8').split('\n').flatMap((line) => { const [, hash, name] = /^(\w{64}) {2}(?:files|book)\/(.+)$/.exec(line) ?? []; return hash && name ? [[name, hash] as const] : []; }));
+  const sha = new Map(listed(readFileSync(resolve(from, id, 'FILES.sha256'), 'utf8')).map(({ name, hash }) => [name, hash]));
   const wrong = files.filter(([name, bytes]) => sha.get(name) !== createHash('sha256').update(bytes).digest('hex')).map(([name]) => name);
   const missing = [...sha.keys()].filter((name) => !files.some(([here]) => here === name));
   if (!sha.size || wrong.length || missing.length || files.length !== sha.size) throw new Error(`programs/${id}/FILES.sha256: wrong ${wrong.join(', ')}; missing ${missing.join(', ')}`);
@@ -47,7 +48,7 @@ export function packSample(id: string, from = resolve(repo, 'programs')): Uint8A
   if (served) { const pack = readFileSync(resolve(repo, served)); check(id, from, unpack(pack)); return pack; }
   const files = check(id, from, ['files', 'book'].flatMap((part) => {
     const folder = resolve(from, id, part);
-    return readdirSync(folder).sort().map((name): Named => [name, readFileSync(resolve(folder, name))]);
+    return readdirSync(folder).filter((name) => !isLitter(name)).sort().map((name): Named => [name, readFileSync(resolve(folder, name))]);
   }));
   const head = JSON.stringify({ program: id, files: files.map(([name, bytes]) => [name, bytes.length]) });
   return gzipSync(Buffer.concat([Buffer.from(`${head}\n`), ...files.map(([, bytes]) => bytes)]), { level: 9 });
