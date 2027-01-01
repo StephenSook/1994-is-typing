@@ -420,14 +420,17 @@ macro_rules! shop_call {
         #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
         #[serde(deny_unknown_fields)]
         pub struct $name {
-            /// Every function takes the shop, and every client always sends it.
-            pub shop_id: String,
+            /// Every function takes the shop, and every client of ours always sends it. Only somebody with one shop may leave it out.
+            #[serde(default, skip_serializing_if = "Option::is_none")]
+            pub shop_id: Option<String>,
             $(pub $field: $ty,)*
         }
         impl Checked for $name {
             fn problems(&self) -> Vec<String> {
                 let mut rules = Rules::new();
-                rules.uuid(&self.shop_id);
+                if let Some(shop) = &self.shop_id {
+                    rules.uuid(shop);
+                }
                 let more: fn(&Self, &mut Rules) = $problems;
                 more(self, &mut rules);
                 rules.done()
@@ -437,7 +440,7 @@ macro_rules! shop_call {
 }
 
 shop_call!(AddJob { job: CloudJob }, |c, r| {
-    r.need(c.job.0.shop_id() == c.shop_id, "the job of another shop").also(c.job.problems());
+    r.need(c.shop_id.as_deref().is_none_or(|shop| shop == c.job.0.shop_id()), "the job of another shop").also(c.job.problems());
 });
 shop_call!(ReadJob { job_id: String }, |c, r| {
     r.uuid(&c.job_id);

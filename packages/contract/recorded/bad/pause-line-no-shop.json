@@ -1,7 +1,0 @@
-{
-  "schema": "PauseLine",
-  "value": {
-    "reason": "lunch"
-  },
-  "why": "every function takes the shop, also for somebody with only one"
-}

@@ -121,7 +121,13 @@ The view of an undo receipt carries `targetJobId`, `goneRowKey`, `rowsBefore`, `
 
 ## Choosing a shop
 
-Every function takes `shop_id`, and every client always sends it, also for somebody with one shop. Only `open_guest_shop` and the joining of a shop have none, because there is no shop yet. Every call checks the right in that shop.
+Every function takes `shop_id`. Our clients always send it, also for somebody with one shop.
+
+The server accepts a call without it when the person is in one shop only, and means that shop. Somebody who is in two shops or more must send it: without it the answer is a 409 with `which_shop` in `details`, and nothing is done. For `add_job` the shop in the job counts when `shop_id` is left out, and a job of another shop than `shop_id` is refused.
+
+- This was already so for `take_keyboard`, `restore_copy`, `preview_undo`, `pause_line` and `resume_line`.
+- **New since Dec 31:** the same rule holds for `read_job`, `keep_mine`, `request_undo`, `add_job` and `find_records`.
+- Only `open_guest_shop` and the joining of a shop have none, because there is no shop yet. Every call checks the right in that shop.
 
 Every function that gives back a job gives a `JobAnswer`: the job as in a snapshot, with its `shopId`. A client refuses the answer when that is another shop, just as it refuses another `id` or `kind`.
 
@@ -133,3 +139,21 @@ Every function that gives back a job gives a `JobAnswer`: the job as in a snapsh
 `add_job` with a draft that is already accepted makes no second job. It answers with the accepted job, and its `id` can be the one that the other phone made. The answer carries `draftId`.
 
 The client takes that `id` as the one of its own entry when `draftId` is the draft that it sent, and `shopId` and `kind` fit too. From then on it asks about that `id`, and the number that it made itself is never used again. Without a fitting `draftId` an answer with another `id` says nothing about the entry. `read_job` with the number of the second phone answers `null`, so the second phone sends again and gets the accepted job.
+
+## New since Dec 31
+
+What the server side has to do or to know, the most important first.
+
+1. **The key that the program picks.** `add_job` comes without it (SCCV: `code`). The view of the receipt must hold the key box in `fields`, without `asked`, with `shown` and `found`, and `changedRowKey` with the same number. Without it no client says Saved.
+2. **Fixed boxes.** `add_job` comes without `group`. The database writes the `fixed` value from the form into the stored request before the job gets its place in line, and the receipt carries the box with `asked`, `shown` and `found`. A call that holds one is refused.
+3. **Empty boxes.** An add holds every other box of the form, an empty one as `""`. A box that is missing is a reason to refuse. An empty box is in the receipt too, with empty texts.
+4. **Every answer with a job is a `JobAnswer`:** the job with its `shopId`. Clients refuse an answer without it.
+5. **Two phones, one draft.** `add_job` with a draft that is already accepted answers with the accepted job and with `draftId`. Its `id` can be another one than the call had.
+6. **The receipt view of an undo** holds `targetJobId`, `goneRowKey`, `rowsBefore`, `rowsAfter` and `laterJobsSame: true`. Without them no client says Undone.
+7. **The form for a client** holds `file`, `rowKey` and, on a box, `fixed`.
+8. **`shop_id` in `read_job`, `keep_mine`, `request_undo`, `add_job` and `find_records`,** optional as in the five functions that had it. Calls of today keep working. Somebody in two shops who leaves it out gets `which_shop`.
+9. **No 404.** A shop that does not exist, is not yours or has ended answers 410. `read_job` answers `null` for a number that the shop does not have.
+10. **Undo rights.** Staff may take back their own adds, a guest the ones of the own guest shop, the owner all.
+11. **No hash in the preview.** It is bound to `expectedHead` and the row in `gone`. `previews.sha` stays inside the database.
+12. **Numbers and texts.** Counters, versions and revisions go to 2147483647. An optional field is left out and never `null`. Lengths count code points. `packages/contract/recorded/odd.json` has the odd cases.
+13. **No pages in a list.** A message is never larger than 1 MB, so a picture holds the open jobs and the newest settled ones.

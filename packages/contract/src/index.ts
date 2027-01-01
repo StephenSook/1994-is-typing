@@ -530,11 +530,12 @@ export type Diff = z.infer<typeof Diff>;
 export const UndoPreview = z.strictObject({ previewId: Uuid, targetJobId: Uuid, expectedHead: Int.min(1), gone: z.array(RowChange), laterJobs: Count, endsAt: Moment });
 export type UndoPreview = z.infer<typeof UndoPreview>;
 
-// Function arguments, before adding the caller's credential. Every function takes the shop, and every client always sends it.
+// Function arguments, before adding the caller's credential. Every function takes the shop, and every client of ours always sends it.
+// A call without it is still good for somebody with one shop. Somebody with more gets which_shop.
 // Only open_guest_shop and the joining of a shop have none, because there is no shop yet.
-const shop = { shop_id: Uuid };
+const shop = { shop_id: Uuid.optional() };
 const wish = { ...shop, request_id: Uuid };
-export const AddJob = z.strictObject({ ...shop, job: CloudJob }).refine((a) => a.job.shopId === a.shop_id, { message: 'the job of another shop', path: ['job', 'shopId'] });
+export const AddJob = z.strictObject({ ...shop, job: CloudJob }).refine((a) => a.shop_id === undefined || a.job.shopId === a.shop_id, { message: 'the job of another shop', path: ['job', 'shopId'] });
 export const ReadJob = z.strictObject({ ...shop, job_id: Uuid });
 export const FindRecords = z.strictObject({ ...shop, form_id: Id, query: letters(0, 2000) });
 export const KeepMine = z.strictObject({ ...wish, job_id: Uuid, row_version: Int.min(1), seen_hash: Sha });
