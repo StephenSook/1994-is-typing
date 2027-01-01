@@ -78,6 +78,8 @@ class Wire {
 }
 /** Everything in a receipt that a person could read. The order of the boxes says nothing. */
 export const saysOf = ({ jobId, rev, hidden, fields }: ReceiptView) => JSON.stringify([jobId, rev, hidden, fields.map(({ key, asked, shown, found }) => JSON.stringify([key, asked, shown, found])).sort()]);
+/** What the page stands on: its shop, how often somebody said no, and what the door said that this person may see. */
+const momentOf = ({ now, noes }: Tab) => `${now.get().epoch} ${noes} ${now.get().sees}`;
 /** What goes to somebody who may not see every box: the same words without the address. A receipt that proves nothing stays as it is, so that it still proves nothing. */
 const lessOf = (shop: Shop, blind: boolean, moment = shop.moment) => function less<T>(job: T): T {
   const { id, receipt } = (job ?? {}) as Partial<JobInSnapshot>;
@@ -161,7 +163,7 @@ export function browser(by: Chance, words: Said, { lasting = true } = {}) {
   noRoom = () => world.full;
 
   /** The one that works from here on reads what the one before wrote down. */
-  function took(tab: Tab) { for (const { id, heard } of listIn(kept, 'mine')) if (heard && heard.version > (tab.known.version.get(id) ?? 0)) tab.known.begins(id, heard.version, heard.state); if (worker && worker !== tab) { world.moves++; worker.known.every(false); } worker = tab; world.tellTabs = true; }
+  function took(tab: Tab) { for (const { id, heard } of listIn(kept, 'mine')) { const has = tab.known.version.get(id) ?? 0; if (heard && (heard.version > has || (heard.version === has && !heard.state))) tab.known.begins(id, heard.version, heard.state); } if (worker && worker !== tab) { world.moves++; worker.known.every(false); } worker = tab; world.tellTabs = true; }
   const storeOf = (tab: Tab): Store => ({
     ...(!lasting && { lasting: false }),
     getItem: (name) => (tab.dead ? null : kept.get(name) ?? null),
@@ -252,7 +254,8 @@ export function browser(by: Chance, words: Said, { lasting = true } = {}) {
       const run = (): Answer => { try { const data = ask(own, name, args); return { data: own && !Array.isArray(data) ? under(lessOf(own, world.blind)(data)) : data, error: null }; } catch (error) { return { data: null, error: error as { code: string }, status: (error as { status?: number }).status ?? 500 }; } };
       if (name === 'request_undo' && now.get().page?.headRev !== heads.get(args.preview_id as string)) wrongs.push(`H: a yes to a preview of an older book went out for ${id}`);
       const [before, epoch] = [tab.known.stamp(id!), now.get().epoch];
-      const [went, noes, under0] = [Date.now(), tab.noes, now.get().page?.rights];
+      // A no of the shop, or a door that says that this person may see something else, makes every question from before it count for nothing.
+      const [went, stood, under0] = [Date.now(), momentOf(tab), now.get().page?.rights];
       const give = (answer: Answer, moment = own?.moment ?? 0, forgot = false) => {
         stirs++;
         if (tab.dead) return done(BROKEN);
@@ -266,17 +269,17 @@ export function browser(by: Chance, words: Said, { lasting = true } = {}) {
           const { known } = tab;
           const late = over || before !== known.stamp(id);
           if (late && name === 'read_job') happened.add('an answer from before a newer word');
-          if (!said) { if (!late && name === 'read_job' && (known.version.has(id) || session.mine().find((e) => e.id === id)?.taken)) { known.gone(id, epoch); tab.doubts.set(id, 0); } } else {
+          if (!said) { if (!late && name === 'read_job' && (known.version.has(id) || session.mine().find((e) => e.id === id)?.taken)) { known.gone(id, momentOf(tab)); tab.doubts.set(id, 0); } } else {
             tab.doubts.delete(id);
             // The form that this person works with hides the same box.
             if (said.rightsVersion >= (now.get().page?.rights ?? 0)) now.set({ form: said.rightsVersion % 2 ? customer : HIDES });
             const [rights, old] = [now.get().page?.rights || said.rightsVersion, known.version.get(id) ?? 0];
-            const good = name === 'read_job' && !late && rights === said.rightsVersion && (under0 || rights) === rights && said.stateVersion >= old && noes === tab.noes;
+            const good = name === 'read_job' && !late && rights === said.rightsVersion && (under0 || rights) === rights && said.stateVersion >= old && stood === momentOf(tab);
             known.word(said);
             if (said.rightsVersion > rights) known.every(false);
             // Of one that was taken back the receipt is the one of its save, if there is one.
-            if (good) known.proves(said, said.state === 'undone' ? (said.receipt ? !!own?.held(id) : !said.receiptTooLarge) : !!own?.holds(id, moment), went);
-            if (name === 'read_job' && !over && rights <= said.rightsVersion && noes === tab.noes) tab.sure = Math.max(tab.sure, went);
+            if (good) known.proves(said, said.state === 'undone' ? (said.receipt ? !!own?.held(id) : !said.receiptTooLarge) : !!own?.holds(id, moment), went, momentOf(tab));
+            if (name === 'read_job' && !over && rights <= said.rightsVersion && stood === momentOf(tab)) tab.sure = Math.max(tab.sure, went);
             if (said.receipt) tells(tab, said.receipt, said.rightsVersion);
             tab.heard.set(id, Math.max(moment, tab.heard.get(id) ?? 0));
           }
@@ -324,8 +327,7 @@ export function browser(by: Chance, words: Said, { lasting = true } = {}) {
       if (!url.endsWith('/door')) return Response.json({ state: 'starting' }, { status: 202 });
       if (world.faults && by.luck(3)) { refuses(tab); return new Response(null, { status: 403 }); }
       // Before its first door a page takes it that the person may see everything.
-      // A question from before the door said so counts for nothing.
-      if (!!tab.blind !== world.blind) { tab.noes++; for (const [says, rights] of tab.told) if (rights < world.rights) tab.told.delete(says); }
+      if (!!tab.blind !== world.blind) for (const [says, rights] of tab.told) if (rights < world.rights) tab.told.delete(says);
       tab.blind = world.blind;
       rightsOf.set(tab, world.rights);
       return Response.json({ source: 'aws', url: 'wss://machine.example/live', token: 'only-for-this-test', port: 8080, endsAt: LATER, sees: world.blind ? 'no_screen' : 'everything' });
@@ -384,7 +386,7 @@ export function browser(by: Chance, words: Said, { lasting = true } = {}) {
         if (world.tellTabs) { world.tellTabs = false; still = -1; window.dispatchEvent(new StorageEvent('storage', { key: WORKS })); }
       }
     });
-    for (const tab of tabs) tab.known.settle(tab.now.get().epoch);
+    for (const tab of tabs) tab.known.settle(momentOf(tab));
     for (const tab of tabs.splice(0)) if (tab.dead) act(() => tab.root.unmount()); else tabs.push(tab);
   }
 

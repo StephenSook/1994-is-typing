@@ -91,7 +91,7 @@ export function broken({ worker, denied, shops, live, out, wrongs, written, wait
       const timed = (one: string) => at !== undefined && !!kept0.at.get(one)?.times.has(at);
       if ((key === 'saved_at' || key === 'undone_at') && !world.wasFull && !world.crashed && ![id, ...undo.map((m) => m.id)].some(timed)) say('L', `${key}, and that time is not the time of a proof: ${id}${process.env.WHOLE_TRACE ? JSON.stringify([now.mine.map((m) => [m.id.slice(0, 4), m.heard]), [...kept0.at].map(([one, { version, times }]) => [one.slice(0, 4), version, [...times]])]) : ''}`);
       // And an entry that was proven, with nothing after it, is not called anything less.
-      if (good?.holds && good.state === 'saved' && ['unsure', 'unknown', 'dropped', 'checking', 'waiting', 'typing'].includes(key)) say('L', `it was proven, nothing newer came, and the page says ${key}: ${id}`);
+      if (good?.holds && !good.either && good.state === 'saved' && ['unsure', 'unknown', 'dropped', 'checking', 'waiting', 'typing'].includes(key)) say('L', `it was proven, nothing newer came, and the page says ${key}: ${id}`);
       const proof = savedBy(now, job);
       // An undo that is saved in the book is called undone.
       const saved = kind === 'undo' ? UNDONE.has(key) : key === 'saved' || key === 'saved_at';

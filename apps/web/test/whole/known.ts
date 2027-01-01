@@ -16,8 +16,9 @@ export class Known {
   /** The version of which two things were said. */
   readonly torn = new Map<string, number>();
   /** The last answer that proved something, or the opposite of it. */
-  private readonly good = new Map<string, { state: JobState; version: number; holds: boolean; stamp: string }>();
-  private readonly fresh: { id: string; mark: { version: number; times: Set<number> }; stamp: string; was: number }[] = [];
+  private readonly good = new Map<string, { state: JobState; version: number; holds: boolean; stamp: string; /** Or it came after something that took its right away. */ either?: true }>();
+  /** What came since the page was quiet, and the moment at which it came: the shop of the page, and how often somebody said no. */
+  private fresh: { id: string; mark?: { version: number; times: Set<number> }; stamp: string; was: string }[] = [];
   constructor(private readonly kept: Marks) {}
 
   /** What this phone wrote down before this page began. */
@@ -40,27 +41,30 @@ export class Known {
     if (receipt?.targetJobId) this.stir(receipt.targetJobId); else this.every(true);
   }
   /** An answer to read_job in time, with nothing in between. */
-  proves({ id, state, stateVersion }: JobInSnapshot, holds: boolean, asked: number) {
+  proves({ id, state, stateVersion }: JobInSnapshot, holds: boolean, asked: number, moment: string) {
     this.trace('proves', id, state, stateVersion, holds, asked);
     this.good.set(id, { state, version: stateVersion, holds, stamp: this.stamp(id) });
+    this.fresh.push({ id, stamp: this.stamp(id), was: moment });
     if (!holds || this.isTorn(id)) return void this.kept.at.delete(id);
     const mark = this.kept.at.get(id);
     if (mark?.version === stateVersion) mark.times.add(asked); else this.kept.at.set(id, { version: stateVersion, times: new Set([asked]) });
   }
-  /**
-   * The shop does not have it. When something else came at the same moment, nobody can say from here which of the two the page heard first. So `settle` gives
-   * the time of the proof back then, and both words are right.
-   */
-  gone(id: string, epoch: number) {
+  /** The shop does not have it. */
+  gone(id: string, moment: string) {
     this.trace('gone', id);
     const mark = this.kept.at.get(id);
     for (const all of [this.version, this.state, this.torn, this.good, this.kept.at]) all.delete(id);
     this.one.set(id, (this.one.get(id) ?? 0) + 1);
-    if (mark) this.fresh.push({ id, mark, stamp: this.stamp(id), was: epoch });
+    if (mark) this.fresh.push({ id, mark, stamp: this.stamp(id), was: moment });
   }
 
-  /** Nothing moves any more. */
-  settle(epoch: number) { for (const { id, mark, stamp, was } of this.fresh.splice(0)) if (stamp !== this.stamp(id) || was !== epoch) this.kept.at.set(id, mark); }
+  /**
+   * Nothing moves any more. When two things came at the same moment, nobody can say from here which of the two the page heard first. So an entry that the shop
+   * did not find may stand there with the time of its proof, and one that was proven may stand there without it.
+   */
+  settle(moment: string) {
+    for (const { id, mark, stamp, was } of this.fresh.splice(0)) if (stamp !== this.stamp(id) || was !== moment) { if (mark) this.kept.at.set(id, mark); else { const good = this.good.get(id); if (good) good.either = true; } }
+  }
 
   isTorn(id: string) { return (this.torn.get(id) ?? 0) >= (this.version.get(id) ?? 1); }
   /** What the last answer said, when it still counts. */
