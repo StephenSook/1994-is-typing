@@ -536,6 +536,8 @@ public enum Words {
   public static var settings: String { String(localized: "settings", table: "Words", bundle: .module) }
   /// Shop
   public static var shopJoined: String { String(localized: "shopJoined", table: "Words", bundle: .module) }
+  /// The shop does not answer.
+  public static var shopSilent: String { String(localized: "shopSilent", table: "Words", bundle: .module) }
   /// Old screen shows
   public static var shown: String { String(localized: "shown", table: "Words", bundle: .module) }
   /// Could not sign in.
