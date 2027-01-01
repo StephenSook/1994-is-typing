@@ -31,9 +31,11 @@ import Testing
     (start, first, self.id) = (world.timers.now, world.timers.all.count, id)
     let before = world.server.answer
     world.server.answer = { call in
-      guard ["preview_undo", "wake"].contains(call.path), case .object(let body) = call.body else { return try await before(call) }
+      guard ["preview_undo", "wake", "request_undo"].contains(call.path), case .object(let body) = call.body else { return try await before(call) }
+      if call.path == "request_undo" { return try await self.took(body) }
       if call.path == "wake" {
-        #expect(body["jobId"] == nil, "the bell is rung for no job")
+        // A ring for a job that was saved is another one. The one for a preview names no job.
+        if body["jobId"] != nil { return try await before(call) }
         self.rings.append(self.seconds)
         return try await self.wake()
       }
@@ -62,7 +64,21 @@ import Testing
     if form.preparing { Issue.record("it still waits", sourceLocation: place); form.keepIt() }
     await going.value
   }
-  func ready(_ head: Int) -> (Data, Int) { (json(UndoPreview(previewId: "7d1e9a52-61c4-4b0e-9f0a-3c5b8e2d7f11", targetJobId: id, expectedHead: head, gone: [], laterJobs: 0, endsAt: world.guest.endsAt)), 200) }
+  func ready(_ head: Int) -> (Data, Int) { (json(world.preview(id, head: head)), 200) }
+  /// The shop takes the wish, and the numbers under which it came.
+  var wishes: [String] = [], wish: @MainActor () async throws -> Void = {}
+  private func took(_ body: [String: JSON]) async throws -> (Data, Int) {
+    guard case .text(let number)? = body["request_id"] else { return (Data(), 400) }
+    wishes.append(number)
+    try await wish()
+    return (json(JobInSnapshot(id: number, kind: .undo, state: .waiting, stateVersion: 1, queuePosition: 0, reason: nil, receipt: nil)), 200)
+  }
+  /// Up to the question what would go.
+  func asked() async throws -> UndoPreview {
+    preview = { _, head in self.ready(head) }
+    await form.askUndo()
+    return try #require(form.preview)
+  }
   static func no(_ word: String) -> (Data, Int) { (Data(#"{"code":"PT409","details":"\#(word)"}"#.utf8), 409) }
 }
 
@@ -340,6 +356,136 @@ import Testing
     gate.release()
     await one.ends(going)
     #expect(one.form.preview != nil)
+  }
+  // MARK: The yes
+
+  @Test func a_yes_goes_out_for_the_preview_on_the_screen() async throws {
+    let one = try await Taking(), preview = try await one.asked()
+    await one.form.undo(one.world.preview(one.id))
+    #expect(one.wishes.isEmpty && one.form.preview == preview, "another one than the person saw")
+    await one.form.undo(preview)
+    #expect(one.wishes.count == 1 && one.form.shown == one.wishes[0] && one.form.preview == nil)
+  }
+  enum Old: CaseIterable { case the_book_moved, its_time_is_over, a_picture_is_on_its_way }
+  @Test(arguments: Old.allCases) func a_yes_to_an_old_preview_brings_a_new_question_and_takes_nothing_back(_ old: Old) async throws {
+    let one = try await Taking(), preview = try await one.asked()
+    switch old {
+    case .the_book_moved:
+      var other = one.world.saved(newNumber(), rev: 43)
+      other.stateVersion = 9
+      one.world.say(.job(.init(headRev: 43, job: other)), 3)
+    case .its_time_is_over:
+      one.world.timers.now = moment(preview.endsAt)!
+      one.preview = { _, head in
+        var next = one.world.preview(one.id, head: head)
+        next.endsAt = ISO8601DateFormatter().string(from: one.world.timers.now + 300)
+        return (json(next), 200)
+      }
+    case .a_picture_is_on_its_way:
+      await one.world.station.look(false)
+      one.world.timers.now += 10
+      await one.world.station.look(true)
+    }
+    let going = Task { await one.form.undo(preview) }
+    await one.rest()
+    if old == .a_picture_is_on_its_way {
+      #expect(one.form.preparing && one.questions == [0])
+      one.picture(43, one.world.saved(one.id))
+      await one.pass(2)
+    }
+    await one.ends(going)
+    let next = try #require(one.form.preview)
+    #expect(one.wishes.isEmpty && next.previewId != preview.previewId && one.form.trouble == nil)
+    await one.form.undo(next)
+    #expect(one.wishes.count == 1)
+  }
+  @Test func a_preview_of_another_entry_or_shop_takes_nothing_back() async throws {
+    let one = try await Taking(), entry = try #require(one.form.entry), station = one.world.station!
+    await #expect(throws: Misuse.oldPreview) { try await station.undo(one.world.preview(newNumber()), of: entry) }
+    var other = entry
+    other.shopId = newNumber()
+    await #expect(throws: Misuse.noShop) { try await station.undo(one.world.preview(one.id), of: other) }
+    #expect(one.wishes.isEmpty && station.mine.count == 1)
+  }
+  /// The contract allows an empty list. It is never a question to say yes to.
+  @Test(arguments: [[], [[:]], [["name": ""]]] as [[Vals]]) func without_a_row_to_see_there_is_no_question(_ rows: [Vals]) async throws {
+    let one = try await Taking()
+    one.preview = { _, head in (json(one.world.preview(one.id, head: head, rows: rows)), 200) }
+    let going = await one.tap()
+    await one.pass(119)
+    #expect(one.form.preview == nil && one.form.preparing)
+    await one.pass(1)
+    await one.ends(going)
+    #expect(one.form.trouble == .undoSlow)
+    let entry = try #require(one.form.entry)
+    await #expect(throws: Misuse.oldPreview) { try await one.world.station.undo(one.world.preview(one.id, rows: rows), of: entry) }
+    #expect(one.wishes.isEmpty)
+  }
+  @Test func a_preview_for_a_book_that_moved_on_its_way_is_not_shown() async throws {
+    let one = try await Taking()
+    one.preview = { n, head in
+      if n == 1 {
+        var other = one.world.saved(newNumber(), rev: 43)
+        other.stateVersion = 9
+        one.world.say(.job(.init(headRev: 43, job: other)), 3)
+      }
+      return one.ready(head)
+    }
+    let going = await one.tap()
+    #expect(one.form.preview == nil && one.form.preparing && one.rings.isEmpty)
+    await one.pass(2)
+    await one.ends(going)
+    #expect(one.form.preview?.expectedHead == 43)
+  }
+
+  // MARK: After the yes
+
+  @Test func after_the_yes_nobody_can_keep_it_and_a_lost_answer_shows_the_undo_itself() async throws {
+    let one = try await Taking(), gate = Gate(), preview = try await one.asked()
+    one.wish = { await gate.wait(); throw URLError(.timedOut) }
+    let going = Task { await one.form.undo(preview) }
+    await until { one.wishes.count == 1 }
+    #expect(one.form.takingBack && one.form.preview == nil && !one.form.preparing)
+    one.form.keepIt()
+    await one.form.askUndo()
+    #expect(one.form.takingBack && one.form.preview == nil && one.questions.count == 1, "it is no new question either")
+    gate.release()
+    await going.value
+    #expect(!one.form.takingBack && one.form.shown == one.wishes[0] && one.form.trouble == nil)
+    let said = one.world.station.said(one.wishes[0])
+    #expect(said.status.name == .unsure && said.asks && said.sent)
+  }
+  @Test(arguments: [true, false]) func a_late_answer_does_not_take_the_place_of_the_entry_on_the_screen(_ works: Bool) async throws {
+    let one = try await Taking(), gate = Gate()
+    for (key, value) in [("name", "Other"), ("postcode", "13010-000"), ("state", "SP")] { one.form.change(one.form.fields.first { $0.key == key }!, to: value) }
+    await one.form.save()
+    let other = try #require(one.form.shown)
+    await until { one.world.station.unanswered == 0 }
+    await one.form.show(one.id)
+    let preview = try await one.asked()
+    one.wish = { await gate.wait(); if !works { throw ServerError(status: 409, code: "P0001") } }
+    let going = Task { await one.form.undo(preview) }
+    await until { one.wishes.count == 1 }
+    await one.form.show(other)
+    gate.release()
+    await going.value
+    #expect(one.form.shown == other && one.form.trouble == nil && one.form.preview == nil)
+    #expect(one.world.station.mine.contains { $0.id == one.wishes[0] } == works, "its own result is among the last entries")
+  }
+  /// The same for the other steps of an entry.
+  @Test func a_late_failure_is_not_said_on_another_entry() async throws {
+    let one = try await Taking(), gate = Gate()
+    let usual = one.world.server.answer
+    one.world.server.answer = { call in
+      if call.path == "read_job" { await gate.wait(); throw URLError(.timedOut) }
+      return try await usual(call)
+    }
+    let going = Task { await one.form.ask() }
+    await one.rest()
+    one.form.another()
+    gate.release()
+    await going.value
+    #expect(one.form.shown == nil && one.form.trouble == nil)
   }
   @Test func two_taps_are_one_waiting() async throws {
     let one = try await Taking()

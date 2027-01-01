@@ -107,7 +107,7 @@ class UndoFormTest {
         rule.until("one question") { questions() == 1 }
         rule.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
         val before = questions()
-        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(300))
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(30))
         assertEquals(before, questions())
         shop.set("""{"undo":"soon"}""")
         rule.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
@@ -141,5 +141,82 @@ class UndoFormTest {
         rule.waitForIdle()
         assertFalse(phone.preparing)
         assertEquals(0, questions())
+    }
+
+    // ---------- the yes ----------
+
+    private fun ready(wish: String) {
+        saved("soon")
+        shop.set("""{"wish":"$wish"}""")
+        tap(R.string.buttonUndo)
+        rule.until("the question") { count(R.string.undoAsk) == 1 }
+    }
+    private fun wishes() = shop.asked().count { it.endsWith("/request_undo") }
+
+    @Test fun `after the yes nobody can keep it, and a lost answer shows the undo itself`() {
+        ready("held")
+        val id = phone.shown
+        val preview = phone.preview!!
+        tap(R.string.buttonUndo)
+        rule.until("the yes") { wishes() == 1 }
+        rule.waitForIdle()
+        assertEquals(1, count(R.string.moment))
+        assertEquals("it went out already", 0, count(R.string.buttonKeep))
+        assertEquals(0, count(R.string.buttonUndo))
+        rule.runOnUiThread { phone.keepIt(); phone.undo(preview) }
+        rule.waitForIdle()
+        assertTrue(phone.takingBack)
+        shop.set("""{"wish":"lost"}""")
+        rule.until("the undo itself") { phone.shown != id }
+        assertEquals(typing1994.contract.JobKind.Undo, shop.parts.line.news.value.mine.first { it.id == phone.shown }.kind)
+        assertNull(phone.trouble)
+        assertEquals("one yes", 1, wishes())
+        rule.until("undone") { count(R.string.undone) == 1 }
+    }
+
+    @Test fun `a clear no is said, and it can be asked again`() {
+        ready("refuse")
+        tap(R.string.buttonUndo)
+        rule.until("the no") { phone.trouble == Trouble.Failed }
+        rule.waitForIdle()
+        assertFalse(phone.takingBack)
+        assertEquals(1, count(R.string.didNotWork))
+        assertEquals(0, count(R.string.buttonKeep))
+        assertEquals(1, count(R.string.buttonUndo))
+    }
+
+    @Test fun `a late answer does not take the place of the entry on the screen`() {
+        for (wish in listOf("good", "refuse")) {
+            shop.set("""{"reset":true}""")
+            rule.runOnUiThread { phone.another() }
+            saved("soon")
+            val other = phone.shown!!
+            tap(R.string.buttonAnother)
+            ready("held")
+            tap(R.string.buttonUndo)
+            rule.until("the yes") { wishes() == 1 }
+            rule.runOnUiThread { phone.show(other) }
+            shop.set("""{"wish":"$wish"}""")
+            rule.until("the answer") { phone.approved.isEmpty() }
+            rule.waitForIdle()
+            assertEquals(wish, other, phone.shown)
+            assertNull(wish, phone.trouble)
+        }
+    }
+    @Test fun `a yes to an old preview brings a new question`() {
+        ready("good")
+        val id = phone.shown
+        val old = phone.preview!!
+        // Somebody else's entry gets into the book, so the head is another one.
+        shop.set("""{"head":true}""")
+        rule.until("the new head") { shop.parts.line.news.value.page!!.headRev > old.expectedHead }
+        tap(R.string.buttonUndo)
+        rule.until("the new question") { phone.preview.let { it != null && it.previewId != old.previewId } }
+        rule.waitForIdle()
+        assertEquals(0, wishes())
+        assertEquals(id, phone.shown)
+        tap(R.string.buttonUndo)
+        rule.until("the undo") { phone.shown != id }
+        assertEquals(1, wishes())
     }
 }

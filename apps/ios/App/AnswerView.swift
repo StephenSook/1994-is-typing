@@ -17,7 +17,7 @@ struct AnswerView: View {
         }
       } else { fact(said, saying, tone, job) }
       if let trouble = form.trouble { Trouble(trouble: trouble) }
-      if let preview = form.preview { undo(preview) } else if form.preparing { moment } else { steps(said, job) }
+      if let preview = form.preview { undo(preview) } else if form.preparing || form.takingBack { moment } else { steps(said, job) }
     }
     .frame(maxWidth: .infinity, alignment: .leading)
     .padding(.horizontal, 20).padding(.top, 16).padding(.bottom, 12)
@@ -95,10 +95,10 @@ struct AnswerView: View {
   }
   private func note(_ noted: Entry.Noted) { Task { await form.note(noted) } }
 
-  /// A machine finds out what would go. The person can say no at once.
+  /// A machine finds out what would go. The person can say no at once, and no more after the yes went out.
   @ViewBuilder private var moment: some View {
     Text(Words.moment).font(.headline).foregroundStyle(Paint.text).accessibilityIdentifier("moment")
-    second(Words.buttonKeep) { form.keepIt() }
+    if form.preparing { second(Words.buttonKeep) { form.keepIt() } }
   }
 
   /// First what would go, from the shop's own answer. Then the question.
@@ -106,8 +106,7 @@ struct AnswerView: View {
     VStack(alignment: .leading, spacing: 6) {
       Text(Words.undoAsk).font(.headline).foregroundStyle(Paint.text)
       ForEach(preview.gone.indices, id: \.self) { i in
-        let row = preview.gone[i]
-        Text((row.after ?? row.before ?? [:]).sorted { $0.key < $1.key }.map(\.value).filter { !$0.isEmpty }.prefix(2).joined(separator: ", ")).font(.subheadline).foregroundStyle(Paint.text)
+        Text(UndoPreview.words(preview.gone[i])).font(.subheadline).foregroundStyle(Paint.text)
       }
       if preview.laterJobs > 0 { Text(Words.undoLater(count: preview.laterJobs)).font(.subheadline).foregroundStyle(Paint.text) }
     }

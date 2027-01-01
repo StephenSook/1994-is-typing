@@ -27,13 +27,24 @@ import Observation
   /// Goes up with every Save that could not go, so that the keyboard returns to the box each time.
   public private(set) var asks = 0
   /// The entry whose answer is on the screen.
-  public private(set) var shown: String? { didSet { if shown != oldValue { keepIt() } } }
+  public private(set) var shown: String? {
+    didSet {
+      guard shown != oldValue else { return }
+      opened += 1
+      keepIt()
+    }
+  }
+  /// Goes up with every other entry on the screen, so that a late answer about the one before neither takes its place nor says something there.
+  @ObservationIgnored private var opened = 0
   /// The person tapped Undo, and what would go is not known yet.
   public private(set) var preparing = false
   /// What would go. The person still has to say yes.
   public private(set) var preview: UndoPreview?
   /// Goes up with every tap that starts or stops an undo, so that an answer to an older one is thrown away.
   @ObservationIgnored private var undos = 0
+  /// Entries whose undo the person said yes to, as long as the shop has not answered. Nobody can say "keep it" any more.
+  private var approved: Set<String> = []
+  public var takingBack: Bool { shown.map(approved.contains) ?? false }
   public var trouble: Trouble?
   /// This would go away with the shop. The person is asked, and `lose` goes on.
   public var wouldLose: Leaving?
@@ -223,7 +234,7 @@ import Observation
   public func tryAgain() async {
     guard let entry, entry.mayChange, retrying.insert(entry.id).inserted else { return }
     defer { retrying.remove(entry.id) }
-    await run {
+    await about {
       if try await self.station.isThere(entry.id) {
         // The answer can have settled it. Then there is nothing to try again.
         if self.shown == entry.id, [.unsure, .set_aside].contains(self.station.said(entry.id).status.name) { self.mayDouble = true }
@@ -253,27 +264,36 @@ import Observation
   }
   /// Opens one entry of this phone again, with its answer.
   public func show(_ id: String) async {
+    // What was said about the one before is not about this one.
+    if shown != id { (trouble, mayDouble) = (nil, false) }
     shown = id
     if station.job(id) == nil, station.shop != nil { try? await station.read(id) }
   }
   /// Asks once more what became of the entry on the screen, with its own number.
   public func ask() async {
     guard let entry else { return }
-    await run { try await self.station.ask(entry.id) }
+    await about { try await self.station.ask(entry.id) }
   }
   public func keepMine() async {
     guard let entry else { return }
-    await run { self.shown = try await self.station.keepMine(entry) }
+    let here = opened
+    await about {
+      let id = try await self.station.keepMine(entry)
+      if here == self.opened { self.shown = id }
+    }
   }
   public func note(_ noted: Entry.Noted) async {
     guard let entry else { return }
-    await run { try await self.station.note(noted, on: entry.id) }
+    await about { try await self.station.note(noted, on: entry.id) }
   }
   /// Only an entry that was added can be taken back. A change has an old record under it.
   public var mayUndo: Bool { entry.map { $0.kind == .add && station.said($0.id).status.name == .saved } ?? false }
   /// First what would go. A second tap while it waits changes nothing.
   public func askUndo() async {
-    guard mayUndo, let id = shown, !preparing, preview == nil else { return }
+    guard mayUndo, let id = shown, !preparing, preview == nil, !takingBack else { return }
+    await prepare(id)
+  }
+  private func prepare(_ id: String) async {
     undos += 1
     let mine = undos
     (preparing, trouble) = (true, nil)
@@ -297,9 +317,24 @@ import Observation
     (preparing, preview) = (false, nil)
   }
   public func undo(_ preview: UndoPreview) async {
-    guard let entry else { return }
-    self.preview = nil
-    await run { self.shown = try await self.station.undo(preview, of: entry) }
+    guard let entry, preview == self.preview else { return }
+    let here = opened
+    (self.preview, trouble) = (nil, nil)
+    approved.insert(entry.id)
+    defer { approved.remove(entry.id) }
+    do {
+      let id = try await station.undo(preview, of: entry)
+      if here == opened { shown = id }
+    } catch Misuse.oldPreview {
+      // The book moved, or the time of the preview is over. So the person sees what would go now, and is asked again.
+      approved.remove(entry.id)
+      if here == opened { await prepare(entry.id) }
+    } catch {
+      station.onError(error)
+      guard here == opened else { return }
+      // Without an answer nobody knows whether the shop has it. It is an entry of its own, and that one is asked about.
+      if let wish = station.mine.first(where: { $0.kind == .undo && $0.over == entry.id && $0.last?.state.isNotIn != true }) { shown = wish.id } else { trouble = .failed }
+    }
   }
   /// A shop of one's own. When something of the shop before would go away, nothing happens until the person has seen what.
   public func openShop() async { await openShop(agreed: nil, taking: true) }
@@ -371,6 +406,15 @@ import Observation
     return trouble == nil
   }
 
+  /// The same as `run`, for the entry on the screen. When another one is there meanwhile, nothing is said on it.
+  private func about(_ work: () async throws -> Void) async {
+    let here = opened
+    trouble = nil
+    do { try await work() } catch {
+      station.onError(error)
+      if here == opened { trouble = .failed }
+    }
+  }
   /// Runs something that needs the old computer. When it fails the app says so, once, in words.
   public func run(_ work: () async throws -> Void) async {
     trouble = nil

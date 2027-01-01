@@ -32,7 +32,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -51,7 +50,6 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.launch
 import typing1994.contract.Field
 import typing1994.contract.Form
 import typing1994.contract.JobKind
@@ -64,6 +62,7 @@ import typing1994.logic.Say
 import typing1994.logic.checksOf
 import typing1994.logic.foundRight
 import typing1994.logic.shownRight
+import typing1994.logic.wordsOf
 
 private enum class Tone { Plain, Good, Warn, Stop }
 private fun toneOf(say: Say) = when (say) {
@@ -125,7 +124,7 @@ private fun Next(now: Now, entry: Mine, told: Told, onGo: (Page) -> Unit) {
     val phone = LocalParts.current.phone
     val another = words.t(R.string.buttonAnother)
     if (entry.held) return Held(now, entry)
-    if (phone.preparing || phone.preview != null) return Undo()
+    if (phone.preparing || phone.takingBack || phone.preview != null) return Undo()
     when (told.say) {
         Say.Saved, Say.Undone, Say.ReadBack -> {
             MainButton(another, onClick = phone::another)
@@ -416,19 +415,18 @@ private fun Fact(label: String, right: Boolean?, value: @Composable () -> Unit) 
 private fun Undo() {
     val words = LocalWords.current
     val phone = LocalParts.current.phone
-    val scope = rememberCoroutineScope()
-    var soon by remember { mutableStateOf(false) }
     val preview = phone.preview
     if (preview == null) {
         Say(words.t(R.string.moment), Type.button, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-        return SecondButton(words.t(R.string.buttonKeep), Modifier.fillMaxWidth(), onClick = phone::keepIt)
+        // After the yes nobody can keep it any more.
+        if (phone.preparing) SecondButton(words.t(R.string.buttonKeep), Modifier.fillMaxWidth(), onClick = phone::keepIt)
+        return
     }
     Say(words.t(R.string.undoAsk), Type.button)
-    // What a person knows it by, in the order of the form. A row of another file has other boxes.
-    for (row in preview.gone) (row.after ?: row.before).orEmpty().let { all -> Say(phone.fields.mapNotNull { all[it.key] }.ifEmpty { all.values }.filter { it.isNotEmpty() }.take(2).joinToString(", ") { isolate(it) }, Type.value) }
+    for (row in preview.gone) Say(wordsOf(row, phone.fields.map { it.key }).joinToString(", ") { isolate(it) }, Type.value)
     if (preview.laterJobs > 0) Say(words.n(R.plurals.undoLater, preview.laterJobs.toLong()), Type.label)
     Pair { side ->
-        SecondButton(words.t(R.string.buttonKeep), side, !soon, onClick = phone::keepIt)
-        SecondButton(words.t(R.string.buttonUndo), side, !soon, LocalLook.current.stop) { soon = true; scope.launch { try { phone.undo(preview)?.let(phone::show) } finally { soon = false } } }
+        SecondButton(words.t(R.string.buttonKeep), side, onClick = phone::keepIt)
+        SecondButton(words.t(R.string.buttonUndo), side, colour = LocalLook.current.stop) { phone.undo(preview) }
     }
 }

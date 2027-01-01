@@ -26,6 +26,7 @@ import typing1994.logic.Link
 import typing1994.logic.Mine
 import typing1994.logic.NoRoom
 import typing1994.logic.Now
+import typing1994.logic.OldPreview
 import typing1994.logic.Origin
 import typing1994.logic.Program
 import typing1994.logic.Reader
@@ -62,7 +63,7 @@ class PhoneModel(val line: Line, val form: Form, val program: Program, private v
     /** The entry on the screen. Null = the open form. */
     var shown: String?
         get() = onScreen
-        private set(id) { if (id != onScreen) keepIt(); onScreen = id }
+        private set(id) { if (id != onScreen) { opened++; keepIt() }; onScreen = id }
     private var onScreen by mutableStateOf<String?>(null)
     /** The person tapped Undo, and what would go is not known yet. */
     var preparing by mutableStateOf(false); private set
@@ -70,6 +71,11 @@ class PhoneModel(val line: Line, val form: Form, val program: Program, private v
     var preview by mutableStateOf<UndoPreview?>(null); private set
     /** Goes up with every tap that starts or stops an undo, so that an answer to an older one is thrown away. */
     private var undos = 0
+    /** Goes up with every other entry on the screen, so that a late answer about the one before neither takes its place nor says something there. */
+    private var opened = 0
+    /** Entries whose undo the person said yes to, as long as the shop has not answered. Nobody can say "keep it" any more. */
+    internal var approved by mutableStateOf(emptySet<String>()); private set
+    val takingBack get() = shown in approved
     var ask by mutableStateOf(Ask()); private set
     /** How many saved entries the person has looked at and left. */
     var finished by mutableStateOf(0); private set
@@ -119,6 +125,13 @@ class PhoneModel(val line: Line, val form: Form, val program: Program, private v
     suspend fun <T> run(work: suspend (Line) -> T): T? {
         trouble = null
         return try { work(line) } catch (e: CancellationException) { throw e } catch (e: Exception) { trouble = if (e is NoRoom) Trouble.Full else Trouble.Failed; null }
+    }
+
+    /** The same for the entry on the screen. When another one is there meanwhile, nothing is said on it. */
+    private fun about(work: suspend (Line) -> Unit) = scope.launch {
+        val here = opened
+        trouble = null
+        try { work(line) } catch (e: CancellationException) { throw e } catch (e: Exception) { if (here == opened) trouble = if (e is NoRoom) Trouble.Full else Trouble.Failed }
     }
 
     private val over get() = line.news.value.link == Link.Ended
@@ -188,7 +201,7 @@ class PhoneModel(val line: Line, val form: Form, val program: Program, private v
         shown = id
         trouble = null
         mayDouble = false
-        if (line.news.value.job(id) == null && line.news.value.link !in setOf(Link.Off, Link.Ended)) launch { it.read(id) }
+        if (line.news.value.job(id) == null && line.news.value.link !in setOf(Link.Off, Link.Ended)) about { it.read(id) }
     }
 
     /**
@@ -207,18 +220,19 @@ class PhoneModel(val line: Line, val form: Form, val program: Program, private v
         val row: EditsRow = entry.row ?: return fresh(DraftEntry(entry.values, shopId = if (over) null else line.shopId, replaces = entry.id, origin = origin))
         fun open(record: RecordRow) = fresh(DraftEntry(record.values + entry.values, record, shopId = entry.shopId, replaces = entry.id, origin = origin))
         entry.record?.let { return open(it) }
-        launch { l -> open(checkNotNull(l.find(row.key).find { it.row.key == row.key }).row.copy(rowVersion = row.rowVersion, hash = row.seenHash)) }
+        val here = opened
+        about { l -> val found = l.find(row.key); if (here == opened) open(checkNotNull(found.find { it.row.key == row.key }).row.copy(rowVersion = row.rowVersion, hash = row.seenHash)) }
     }
 
     /** Asks about an entry that nobody knows about, with the number that it always had. */
-    fun ask(entry: Mine) { launch { it.ask(entry.id) } }
+    fun ask(entry: Mine) { about { it.ask(entry.id) } }
     fun sendHeld(entry: Mine) { trouble = if (line.sendHeld(entry.id)) null else Trouble.Failed; if (trouble == null) onSent(entry.id) }
-    fun throwAway(entry: Mine) { launch { it.throwAway(entry.id); another() } }
+    fun throwAway(entry: Mine) { val here = opened; about { it.throwAway(entry.id); if (here == opened) another() } }
 
     /** The same words under a new number. The shop is asked first. When it knows the number, the person has to say that they want it twice. */
     fun tryAgain(entry: Mine) {
         if (!entry.mayChange || !retrying.add(entry.id)) return
-        launch { l ->
+        about { l ->
             // The shop may not know this number, while the same words went out under another one too.
             if (!l.isThere(entry.id)) { if (l.news.value.mayBeIn(originOf(entry)).all { it == entry.id }) again(entry) else if (shown == entry.id) mayDouble = true }
             // The answer can have settled it. Then there is nothing to try again.
@@ -274,19 +288,22 @@ class PhoneModel(val line: Line, val form: Form, val program: Program, private v
         return true
     }
 
-    fun keepMine(entry: Mine) { launch { l -> shown = l.keepMine(entry) } }
-    fun note(entry: Mine, noted: String) { launch { it.note(entry, noted) } }
+    fun keepMine(entry: Mine) { val here = opened; about { l -> val id = l.keepMine(entry); if (here == opened) shown = id } }
+    fun note(entry: Mine, noted: String) { about { it.note(entry, noted) } }
     /** Only an entry that was added can be taken back. A change has an old record under it. */
     fun mayUndo(entry: Mine) = entry.kind == JobKind.Add && line.news.value.said(entry.id).status.say == Say.Saved
     /** First what would go. A second tap while it waits changes nothing. */
     fun askUndo(entry: Mine) {
-        if (shown != entry.id || !mayUndo(entry) || preparing || preview != null) return
+        if (shown != entry.id || !mayUndo(entry) || preparing || preview != null || takingBack) return
+        prepare(entry.id)
+    }
+    private fun prepare(id: String) {
         val mine = ++undos
         preparing = true
         trouble = null
         scope.launch {
             var found: UndoPreview? = null
-            val why = try { found = line.previewUndo(entry.id); null } catch (e: CancellationException) { throw e } catch (_: UndoSlow) { Trouble.UndoSlow } catch (_: UndoCannot) { Trouble.UndoCannot } catch (_: Exception) { Trouble.Failed }
+            val why = try { found = line.previewUndo(id); null } catch (e: CancellationException) { throw e } catch (_: UndoSlow) { Trouble.UndoSlow } catch (_: UndoCannot) { Trouble.UndoCannot } catch (_: Exception) { Trouble.Failed }
             if (mine != undos) return@launch
             preview = found
             trouble = why
@@ -300,7 +317,28 @@ class PhoneModel(val line: Line, val form: Form, val program: Program, private v
         preparing = false
         preview = null
     }
-    suspend fun undo(preview: UndoPreview): String? = run { it.undo(preview) }
+    /** The person said yes to what stands on the screen. */
+    fun undo(preview: UndoPreview) {
+        val id = preview.targetJobId
+        if (preview != this.preview || id != shown) return
+        val here = opened
+        this.preview = null
+        trouble = null
+        approved += id
+        scope.launch {
+            try {
+                val wish = line.undo(preview)
+                if (here == opened) show(wish)
+            } catch (e: CancellationException) { throw e } catch (_: OldPreview) {
+                // The book moved, or the time of the preview is over. So the person sees what would go now, and is asked again.
+                if (here == opened) prepare(id)
+            } catch (e: Exception) {
+                // Without an answer nobody knows whether the shop has it. It is an entry of its own, and that one is asked about.
+                val wish = line.news.value.undoOf(id)
+                if (here != opened) Unit else if (wish != null) show(wish.id) else trouble = if (e is NoRoom) Trouble.Full else Trouble.Failed
+            } finally { approved -= id }
+        }
+    }
     suspend fun find(query: String): List<Found>? = run { it.find(query) }
 
     fun paste(message: String, reader: Reader) {

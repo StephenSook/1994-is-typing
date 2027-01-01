@@ -25,6 +25,7 @@ START = {
     "stop_at": None,     # the box where a job in mode typing or power stands still
     "stop_after": 6,     # after so many letters
     "undo": "soon",      # soon: null until the bell was rung after the first question, as the real one. never: always null. Or the word of a refusal
+    "wish": "good",      # the yes to an undo. held: it is taken, and the answer waits. lost: it is taken, and the answer is lost. refuse: it is not taken
 }
 control = dict(START)
 shops, asked, lines = {}, [], {}
@@ -197,6 +198,7 @@ def rpc(name, a):
             file="CVBCLIEN.DBF", rowNumber=int(j["row"]), key=j["row"], before=None, after=values, beforeBytes=None, afterBytes={k: v.encode("cp860", "replace").hex() for k, v in values.items()})])
         s.previews[p["previewId"]] = j["id"]
         return 200, p
+    if name == "request_undo" and control["wish"] == "refuse": return 409, {"code": "P0001"}
     if name == "request_undo": return 200, take(s, {"id": a["request_id"], "kind": "undo", "targetJobId": s.previews[a["preview_id"]]})
     return 404, {"code": "PGRST202"}
 
@@ -255,6 +257,10 @@ async def client(reader, writer):
             if path == "/test":
                 if method == "POST": control.update({**(START if data.get("reset") else {}), **{k: v for k, v in data.items() if k in START}})
                 if data.get("reset"): asked.clear()
+                if data.get("head"):  # somebody else's entry gets into the book
+                    for s in shops.values():
+                        s.head += 1
+                        s.tell(t="record", op="delete", rev=s.head, formId="customer", key="1", rowVersion=2)
                 if data.get("cut"):  # every open line breaks
                     for s in shops.values():
                         for w in s.sockets: w.close()
@@ -272,6 +278,9 @@ async def client(reader, writer):
                 elif path.startswith("/rest/rpc/"): status, answer = rpc(path[10:], data)
                 else: status, answer = 404, {}
                 if control["net"] == "slow": await asyncio.sleep(control["slow"])
+                if path.endswith("/request_undo"):
+                    while control["wish"] == "held": await asyncio.sleep(0.05)
+                    if control["wish"] == "lost": return
                 if control["net"] == "unclear" and path.endswith("/add_job"): return
             text = json.dumps(answer).encode()
             if control["net"] == "garbled" and path.endswith("/add_job"): text = text[:20]
