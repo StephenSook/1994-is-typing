@@ -169,3 +169,5 @@ The test also takes the rules away, one at a time, and the program has to find a
 - A request that is slower than the answer "no such job": when somebody writes the same customer again under a new number after that answer, and the old request arrives after all, the shop has two records.
 - Two tabs of one browser: when the work goes from one tab to the other, a write that the old tab had already begun can still land after the first one of the new tab.
 - No document says when the server really sends a 403. Somebody who was removed gets a 410.
+- **The website and `Retry-After`.** Rule 10 wants the longer of the two waits. The website waits its own growing time, up to 30 seconds, and does not read the header yet: the library between it and the database does not hand it over.
+- **The form and other rights.** Rule 14 wants the form fetched again too. The website has the form of the sample shop inside it and gets none from the server yet, so nothing is fetched. This has to come with the first form from the server.

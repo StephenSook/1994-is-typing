@@ -114,7 +114,7 @@ A `reason` is a part of the content of a version, so it stands in all three or i
 Every client takes these off in the same way before it compares `shown` with `asked`. Nothing else may differ. The file holds the value itself, so `found` and `asked` are compared letter by letter.
 
 - **Fill.** Only the space (U+0020). At the end of any box, and in a number box also in front. A tab, a line end or a hard space is a letter like any other. A box with `readBack: same` keeps its spaces.
-- **Pattern.** Only in a box with `readBack: masked`. Walk over the mask and the shown text together, place by place: 9, A and X take one letter each, and any other sign of the mask is skipped only when the same sign stands at that place. In a number box the walk goes from the right. A sign at another place is one of the letters, so the texts differ. Then the fill at the end goes once more, because an empty box shows its pattern with spaces in it.
+- **Pattern.** Only in a box with `readBack: masked`. Walk over the mask and the shown text together, place by place: 9, A and X take one letter each, and any other sign of the mask is skipped only when the same sign stands at that place. In a number box the walk goes from the right. A sign at another place is one of the letters, so the texts differ. A sign that is missing in the shown text is accepted, because every letter is still compared. Then the fill at the end goes once more, because an empty box shows its pattern with spaces in it.
 - **Zeros.** In a number box, zeros in front of a digit do not count.
 
 ### Who sends what in a new record
