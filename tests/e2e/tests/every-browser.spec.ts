@@ -59,9 +59,11 @@ const whileTyping = (page: Page, act: 'cut' | 'reload') => page.evaluate((what) 
     return !!button;
   };
   let asked = false;
+  const state = () => document.querySelector('.ph-foot [role=status]')?.textContent ?? '';
   const look = () => {
-    if (!asked && !document.querySelector('.ph-foot [role=status]')?.textContent.includes('is typing')) return;
-    if (what === 'reload') { seen.disconnect(); setTimeout(() => location.reload(), 100); return; }
+    if (!asked && !state().includes('is typing')) return;
+    // What the page said in the moment of the reload is kept for the next page, because this one cannot answer any more.
+    if (what === 'reload') { seen.disconnect(); setTimeout(() => { sessionStorage.setItem('at the reload', state()); location.reload(); }, 100); return; }
     asked ||= press('Power strip');
     if (asked && press('Cut it')) { seen.disconnect(); done(); }
   };
@@ -95,8 +97,21 @@ test('the power strip cuts the real program in this browser, and the entry is ty
   }
   // Now the page itself goes away in the middle. Only this one counts as a try, so there is one more.
   await Promise.all([page.waitForEvent('load'), whileTyping(page, 'reload')]);
+  expect(await page.evaluate(() => sessionStorage.getItem('at the reload')), 'the entry was still being typed').toContain('is typing');
+  // Every state that the new page gives the entry.
+  await page.evaluate(() => {
+    const went: string[] = [];
+    Object.assign(window, { went });
+    new MutationObserver(() => {
+      const now = document.querySelector<HTMLElement>('.last button')?.dataset.key;
+      if (now && now !== went.at(-1)) went.push(now);
+    }).observe(document.body, { subtree: true, childList: true, attributes: true });
+  });
   await shop.button(/^Start practice/).click();
   await expect(page.locator('.last')).toContainText('Saved in this browser', { timeout: 40000 });
+  const went = await page.evaluate(() => (window as unknown as { went: string[] }).went);
+  expect(went.filter((key) => key === 'typing'), `typed once more after the reload: ${went.join(', ')}`).toHaveLength(1);
+  expect(went.at(-1)).toBe('saved_in_browser');
   await shop.sitDown();
   // 22 old rows and this one: typed four times, and in the file once.
   await expect(await shop.window('Shop files')).toContainText('23');
