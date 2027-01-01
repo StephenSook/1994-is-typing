@@ -75,6 +75,10 @@ pub(crate) fn read(source: &BookSource, spec: &BookTable, data: &[u8], letters: 
     let width = u16::from_le_bytes([data[10], data[11]]) as usize;
     let header = data.get(..start).ok_or_else(|| short(file, data.len()))?;
     let columns = columns(file, header, letters)?;
+    // Each kind of table keeps its texts in another way, and 0x03 says that there are none.
+    if data[0] == 0x03 && columns.iter().any(|c| c.kind == "M") {
+        return Err(bad(file, 0, "cannot say: the table says that it has no texts, and it has a column for them"));
+    }
     // Byte 14 is a change that never ended, and byte 15 says that the rows are in secret writing.
     if header[14..16] != [0, 0] {
         return Err(bad(file, 14, "the table is locked, or a change of it never ended"));
@@ -167,6 +171,11 @@ pub(crate) fn memo<'a>(source: &'a BookSource, file: &str, at: usize, raw: &[u8]
     }
     let start = block.checked_mul(512).ok_or_else(|| bad(file, at, "the memo block is out of range"))?;
     let rest = data.get(start..).ok_or_else(|| short(name, data.len()))?;
+    // FoxPro and dBASE IV write a kind and a length before the text. That length can hold the byte that ends a text here, and then
+    // the rest of the text would not be looked at.
+    if rest.starts_with(&[0, 0, 0]) || rest.starts_with(&[0xff, 0xff, 8, 0]) {
+        return Err(bad(name, start, "cannot say: this memo file is of another kind than its table says"));
+    }
     let end = rest.iter().position(|&b| b == 26).ok_or_else(|| short(name, data.len()))?;
     Ok((name.clone(), start, &rest[..end]))
 }

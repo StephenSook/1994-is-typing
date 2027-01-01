@@ -42,12 +42,17 @@ class Compare(unittest.TestCase):
         self.assertEqual(compare.run(small), 0)
         self.assertEqual(compare.run(small, strict=True), 1)
 
-    def test_memo_in_the_header(self):
-        # Rust took this text once. Both refuse it now, and it must not come back as a known difference.
+    def test_old_memo_faults(self):
+        # Rust took both once. Now both readers refuse them, and they must not come back as known differences.
         case = next(c for c in witnesses() if c.name == "fpt-header")
         left = compare.python_read(case)
         self.assertEqual(compare.judge(case, left, {"error": "BadHeader", "at": 65}), "agree")
         self.assertEqual(compare.judge(case, left, [[1, "", {"A": ""}]]), "unexpected")
+        for case in (c for c in witnesses() if c.name == "memo-version"):
+            left = compare.python_read(case)
+            self.assertEqual(compare.judge(case, left, {"error": "BadHeader", "at": 0}), "agree")
+            for shown in ([], [[1, "", {"A": ""}]]):
+                self.assertEqual(compare.judge(case, left, shown), "unexpected")
 
     def test_seed(self):
         books = list(generated(23, 100))

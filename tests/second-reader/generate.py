@@ -26,7 +26,9 @@ def one_cell(kind, key, rng=None):
     data = single(key, code, value.encode())
     if code == "L" and value == "Y":
         return Case("yes", data, key=key)
-    return Case(kind, data, key=key, valid=False, rust_value=value.strip())
+    # Both readers refuse a 0x03 table with a memo column.
+    shown = None if kind == "memo-version" else value.strip()
+    return Case(kind, data, key=key, valid=False, rust_value=shown)
 
 
 def memo_case(kind, key, rng=None, page="cp437"):

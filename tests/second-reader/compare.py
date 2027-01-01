@@ -65,8 +65,6 @@ def judge(case, left, right):
         return "heading"
     if case.name == "yes" and left == [[1, "T", {case.key: "T"}]] and right == [[1, "Y", {case.key: "Y"}]]:
         return "yes"
-    if case.name == "memo-version" and case.rust_value is None and right == []:
-        return "memo-version"
     if case.rust_value is not None and right == [[1, case.rust_value, {case.key: case.rust_value}]]:
         return case.name
     if case.name == "iv" and right == {"error": "BadHeader", "at": 0}:

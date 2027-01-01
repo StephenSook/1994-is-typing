@@ -37,7 +37,7 @@ every byte. The generator also tests the two empty tables with a row present.
 | Case | Decision and evidence |
 | --- | --- |
 | fpt-header | No difference any more. Python was right: [FoxPro](https://www.vfphelp.com/help/html/74f53aef-fd56-4f1a-a413-4f045922db21.htm) reserves the first 512 bytes. Rust took bytes inside the header as a memo and refuses them since December 31, 2026. The comparison fails if that comes back. |
-| memo-version | Python is right about the format: a 0x03 table has no memo ([version table](https://www.dbf2002.com/dbf-file-format.html)). The Rust reader takes an M column there. None of our five programs has such a table. The three with a memo in S.C.C.V. say 0x83, the two of Alankar and Camera 3 say 0xF5. |
+| memo-version | No difference any more. Python was right: a 0x03 table has no memo ([version table](https://www.dbf2002.com/dbf-file-format.html)), so nothing says how its texts are kept. Rust read them as dBASE III texts, and with texts of another kind a changed one could pass the file check (`crates/check/tests/memo_kind.rs`). Rust refuses such a table since January 1, 2027. |
 | iv | Rust has no dBASE IV support (0x8B) and refuses the table. Python reads the [IV DBT layout](https://old-file-viewer.bobpritchett.com/docs/dbase-xbase-format). None of our five programs writes it. A refusal is safe. |
 | date | Python is right that the day does not exist. The Rust reader shows the text, because it also shows a book that somebody brings. The file check refuses such a date in every row. |
 | logical, numeric, float | Python refuses the whole table, and Rust shows the text. The file check refuses such a value in every cell that the job wrote. In an old row it stays as it was. |
