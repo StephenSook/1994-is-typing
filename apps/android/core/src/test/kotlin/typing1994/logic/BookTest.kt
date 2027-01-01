@@ -123,6 +123,7 @@ class BookTest : TwoShops() {
 
     // ---------- who is asked about ----------
 
+    private fun hint(id: String, version: Long, state: JobState) = Hint(id, JobKind.Add, state, version)
     private fun saved(id: String, version: Long = 2) = Hint(id, JobKind.Add, JobState.Saved, version)
     @Test fun `three questions run at the same time, and one for each entry`() {
         val desk = Desk()
@@ -174,6 +175,37 @@ class BookTest : TwoShops() {
         assertNull(desk.next("a").id)
         desk.book.rests(false, desk.now)
         assertFalse("it counts as never asked", desk.book.fails(number, desk.now) || desk.book.isSilent("a"))
+        assertEquals("a", desk.next("a").id)
+    }
+
+    /** One late answer is asked again at once. From the second in a row on the question waits like one without an answer (rule 10). */
+    @Test fun `after the second late answer in a row the next question waits`() {
+        for (none in listOf(false, true)) {
+            val desk = Desk()
+            desk.picture(hint("a", 2, JobState.Typing))
+            var rights = 1L
+            fun late() { val n = desk.ask("a"); desk.picture(hint("a", 2, JobState.Typing), rights = ++rights); assertEquals(Book.Meaning.Late, desk.answer(n, if (none) null else job(2, JobState.Typing, rights - 1))) }
+            late()
+            assertEquals("the first one at once, none $none", "a", desk.next("a").id)
+            val waits = (1..8).map { late(); assertNull(desk.next("a").id); (desk.next("a").later!! - desk.now).also { w -> desk.now += w; assertEquals("a", desk.next("a").id) } }
+            assertEquals(listOf(500L, 1_000L, 2_000L, 4_000L, 8_000L, 16_000L, 30_000L, 30_000L), waits)
+            desk.asked("a", job(3, JobState.Typing, rights))
+            late()
+            assertEquals("an answer in its time begins again", "a", desk.next("a").id)
+            late(); desk.book.tryAgain("a", desk.now)
+            assertEquals("the person does not wait", "a", desk.next("a").id)
+        }
+    }
+    /** A question can fail while the app is away. The time away is no reason to wait longer than rule 10 says. */
+    @Test fun `after an hour away nobody waits longer than thirty seconds`() {
+        val desk = Desk()
+        desk.picture(hint("a", 2, JobState.Saved))
+        desk.book.rests(true, desk.now)
+        desk.now += 3_000_000
+        for (n in 1..8) desk.book.fails(desk.ask("a"), desk.now)
+        desk.now += 600_000
+        desk.book.rests(false, desk.now)
+        desk.now += 30_000
         assertEquals("a", desk.next("a").id)
     }
 

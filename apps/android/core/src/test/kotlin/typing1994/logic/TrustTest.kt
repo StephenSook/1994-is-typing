@@ -500,4 +500,37 @@ class TrustTest : TwoShops() {
         assertTrue(check(birthday, form.text, dateTyped("", "140319619", "dmy"), Reader(order = "dmy")).problems.isNotEmpty())
         assertTrue("the control", check(birthday, form.text, dateTyped("", "14031961", "dmy"), Reader(order = "dmy")).problems.isEmpty())
     }
+
+    /** With these the person has something to do still, so newer entries do not push them out of the list. */
+    @Test fun `only what is surely saved or undone leaves the list`() {
+        val keep = MemoryKeep()
+        val session = Session(keep, safe, { start }, keep::store, { UUID.randomUUID().toString() }, form)
+        session.enter(shopA)
+        fun put(name: String, facts: Facts?) = entry(UUID.randomUUID().toString(), name).copy(shopId = shopA.shopId).also { session.keep(it); facts?.let { f -> session.keep(it.id, f) } }.id
+        val open = JobState.entries.filter { !it.needsProof }.map { put("open $it", Facts(2, it, 1)) } +
+            put("not proven", Facts(4, JobState.Saved, 1)) + put("torn", Facts(4, JobState.Saved, 1, doubt = Facts.Doubt.Torn, proven = 1)) + put("nobody knows", null)
+        val done = listOf(JobState.Saved, JobState.Undone).map { put("done $it", Facts(4, it, 1, proven = 1)) }
+        assertEquals("the control", open.size + 2, session.mine().size)
+        val newer = (1..12).map { put("new $it", Facts(4, JobState.Saved, 1, proven = 1)) }
+        val left = session.mine().map { it.id }
+        assertEquals(emptyList<String>(), open - left.toSet())
+        assertEquals(emptyList<String>(), done.filter { it in left })
+        assertEquals(emptyList<String>(), newer - left.toSet())
+    }
+
+    /** The system starts the app to send, before the phone knows of a network. The person opens the app while that process still lives. */
+    @Test fun `a shop that the work in the background opened gets its line when somebody looks`() = runTest {
+        val at = Servers()
+        val before = Phone(this, at).also { it.line.look(); runCurrent(); it.snapshot() }
+        val stop = before.stop(); before.kill()
+        val phone = Phone(this, at, stop)
+        phone.looks = false
+        phone.line.setOnline(false)
+        phone.does { phone.line.sendWaiting() }; settle(5_000)
+        assertEquals("the control: nobody looks, so there is no line", 0, phone.wires.size)
+        phone.looks = true; phone.line.setOnline(true); phone.line.look(); settle(1_000)
+        val lines = phone.wires.size
+        phone.kill()
+        assertEquals(1, lines)
+    }
 }

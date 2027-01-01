@@ -74,6 +74,10 @@ class WayTest {
         tap(R.string.buttonSave)
         says(Say.Saved)
         rule.onNodeWithText("Saved").assertIsDisplayed()
+        // Nobody writes the notice again when it changes, so Saved stands there with its time also while the line is open (rule 12).
+        fun notice() = LiveUpdate.note(rule.activity, parts, typing1994.logic.LockCard(now.mine.first().id, typing1994.contract.JobState.Saved, 0), now).extras.run { "${getString("android.title")}, ${getString("android.text")}" }
+        assertEquals("the control: no time on the screen of the app", null, now.said(now.mine.first().id).before)
+        assertTrue(notice(), Regex("Saved, \\d{1,2}:\\d\\d.*").matches(notice()))
         val job = shop.jobs().single()
         assertEquals("saved", job.getValue("state").jsonPrimitive.content)
         assertEquals(mapOf("name" to "ZEBULON QUARTERMAIN", "address" to "", "city" to "", "postcode" to "13010000", "state" to "SP", "phone" to "00195550101", "rg" to "", "cic" to "", "birthday" to "", "group" to "N"), job.getValue("values").jsonObject.mapValues { it.value.jsonPrimitive.content })
@@ -83,6 +87,7 @@ class WayTest {
         tap(R.string.buttonUndo)
         rule.until("two jobs") { shop.jobs().size == 2 && shop.jobs().first().getValue("state").jsonPrimitive.content == "undone" }
         rule.until("it says so") { rule.onAllNodesWithTextCount(word(R.string.undone)) == 1 }
+        assertTrue(notice(), Regex("${word(R.string.undone)}, \\d{1,2}:\\d\\d.*").matches(notice()))
         assertEquals("nothing says Saved after an undo", 0, rule.onAllNodesWithTextCount(word(R.string.saved)))
     }
 

@@ -537,8 +537,12 @@ private class RightsWalk(private val context: Context, seed: Long, private val t
         rest()
         val at = here ?: return
         val shop = shops.getValue(at)
-        // First the line, because what still waited goes out with it.
-        for (i in 0 until 5) if (socket?.closed != false) { clock.advanceTimeBy(20_000); rest(); line.again(); rest() }
+        // First the line, because what still waited goes out with it. After two late answers in a row the next question waits for a moment, and
+        // the entry that it is about waits with it.
+        for (i in 0 until 25) {
+            val noLine = socket?.closed != false
+            if (noLine || i < 20 && line.news.value.unanswered > 0) { clock.advanceTimeBy(2_000); rest(); if (noLine) { line.again(); rest() } }
+        }
         if (socket?.closed != false) return fail("E the phone finds no line at the end")
         for (job in shop.jobs.values.toList()) shop.jobs[job.id] = JobInSnapshot(job.id, job.kind, JobState.Saved, job.stateVersion + 1)
         shop.head++

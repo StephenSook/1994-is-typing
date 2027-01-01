@@ -165,8 +165,9 @@ class Session(private val keep: Keep, private val safe: Safe, private val now: (
     private fun json(all: List<Mine>) = json(mines, all.map(Mine::letGo))
     private fun lists(waiting: List<Mine>, mine: List<Mine>) = put(mapOf("waiting" to json(waiting), "mine" to json(mine)))
     private fun change(id: String, with: (Mine) -> Mine) = put(mapOf("mine" to json(mine().map { if (it.id == id) with(it) else it })))
-    /** An entry of which nobody knows whether the shop has it is never pushed out by newer ones: its words can be nowhere else. */
-    private fun List<Mine>.with(entry: Mine) = (listOf(entry) + filter { it.id != entry.id }).filterIndexed { i, e -> i < LAST_JOBS || !e.known }
+    /** Only an entry that is surely saved or surely undone is pushed out by newer ones. With every other one the person has something to do still. */
+    private val Mine.isSettled get() = facts?.let { it.proven != null && it.doubt == null } == true
+    private fun List<Mine>.with(entry: Mine) = (listOf(entry) + filter { it.id != entry.id }).filterIndexed { i, e -> i < LAST_JOBS || !e.isSettled }
 
     /**
      * Kept on this phone before anything goes out. The draft with the same words goes away in the same step, or it would come back as a second

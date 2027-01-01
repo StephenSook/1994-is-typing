@@ -11,6 +11,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -68,6 +69,27 @@ class LetGoFormTest {
         assertEquals("only the box that the person wrote in", 1 to 0, boxes("name") to boxes("postcode"))
         rule.runOnUiThread { phone.another(); phone.open(row) }
         assertNull("a row from before opens nothing", phone.draft.row)
+    }
+
+    /** Android keeps the state of a screen outside of the app, and nobody can take it back from there when the right goes. */
+    @Test fun `Android gets no box of the book to keep`() {
+        saved(); tap(R.string.buttonAnother)
+        val row = found()
+        rule.runOnUiThread { phone.open(row) }
+        rule.waitForIdle()
+        fun words(of: Any?): String = when (of) {
+            is android.os.Bundle -> { @Suppress("DEPRECATION") of.keySet().joinToString { "$it=${words(of.get(it))}" } }
+            is Map<*, *> -> of.entries.joinToString { "${words(it.key)}=${words(it.value)}" }
+            is Iterable<*> -> of.joinToString { words(it) }
+            is Array<*> -> of.joinToString { words(it) }
+            is androidx.compose.runtime.State<*> -> words(of.value)
+            else -> "$of"
+        }
+        assertEquals("the control: the box is there", 1, boxes("name"))
+        val kept = android.os.Bundle()
+        rule.runOnUiThread { androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().callActivityOnSaveInstanceState(rule.activity, kept) }
+        assertTrue("the control: Compose keeps something", "SaveableStateRegistry" in words(kept))
+        assertFalse(words(kept), row.row.values.values.filter { it.length > 2 }.any { it in words(kept) })
     }
 
     /** A screen can hold an entry for a moment longer than this person may see it. */

@@ -63,6 +63,8 @@ class Live(
     private var away: Long? = null
     /** When the machine last said a word. */
     private var heardAt = 0L
+    /** Since when this line owes a picture: its first one, or one that the phone asked for. */
+    private var owedSince: Long? = null
     private var askedFullScreen = false
     private var retry: Job? = null
     private var ask: Job? = null
@@ -94,7 +96,7 @@ class Live(
         knocking = false
         // The one that runs now may be one of these. It has nothing to wait for any more, so ending it is safe.
         listOf(retry, ask, firstSnapshot, here).forEach { it?.cancel() }
-        retry = null; ask = null; firstSnapshot = null; here = null
+        retry = null; ask = null; firstSnapshot = null; here = null; owedSince = null
         askedFullScreen = false
         val old = wire
         wire = null
@@ -127,8 +129,9 @@ class Live(
         }
     }
 
-    /** Nothing came for so long that this line counts as gone, also when the timer that looks for that slept with the phone. */
-    private val isSilent get() = wire != null && firstSnapshot == null && steady() - heardAt >= Times.LOST_AFTER
+    /** Nothing came for so long, or the picture that it owes, that this line counts as gone, also when the timer that looks for that slept with the phone. */
+    private val isSilent get() = wire != null &&
+        (firstSnapshot == null && steady() - heardAt >= Times.LOST_AFTER || owedSince?.let { steady() - it >= Times.PICTURE_LIMIT } == true)
 
     /** The app came back to the screen or went away from it. */
     fun looked() {
@@ -145,6 +148,7 @@ class Live(
 
     private fun askSnapshot() {
         if (ask != null || !send(ClientMessage("need_snapshot"))) return
+        owedSince = steady()
         ask = later(Times.PICTURE_LIMIT) { again() }
     }
 
@@ -177,7 +181,7 @@ class Live(
         if (event is Snapshot) {
             failures = 0
             ask?.cancel(); firstSnapshot?.cancel()
-            ask = null; firstSnapshot = null
+            ask = null; firstSnapshot = null; owedSince = null
             sayHere()
         }
         if (!next.needFullScreen) askedFullScreen = false
@@ -208,6 +212,8 @@ class Live(
                 throw e
             } catch (e: Exception) {
                 if (closed || id != generation) return@launch
+                // The door answered, and nobody can use what it said.
+                if (!knocking) onWord(LineWord.Ends)
                 again()
                 onError(e)
             }
@@ -217,7 +223,7 @@ class Live(
     private fun connect(door: DoorAnswer) {
         val endsAt = Instant.parse(door.endsAt!!).toEpochMilli()
         val remaining = endsAt - now()
-        if (remaining <= 0) return again()
+        if (remaining <= 0) { onWord(LineWord.Ends); return again() }
         lateinit var current: Wire
         current = wires.open(door.url!!, protocols(door), object : Ears {
             override fun message(text: String) {
@@ -228,6 +234,7 @@ class Live(
             override fun gone() { if (wire === current) again() }
         })
         wire = current
+        owedSince = steady()
         onWord(LineWord.Opens)
         schedule(remaining - minOf(30_000, remaining / 2))
         firstSnapshot = later(Times.PICTURE_LIMIT) { if (wire === current) again() }

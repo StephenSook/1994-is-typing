@@ -72,11 +72,13 @@ data class One(
     val late: Boolean = false, val unnamed: Boolean = false, val tried: Boolean = false,
     /** Nobody asks before that moment. How many questions in a row had no answer. */
     val wait: Long = Long.MIN_VALUE, val fails: Int = 0,
+    /** How many answers in a row came late. */
+    val lates: Int = 0,
 ) {
     /** A Saved or an Undone that stood there does not stand there any more. */
     internal fun take() = copy(facts = facts.copy(proven = null, taken = facts.taken || facts.state?.needsProof == true && facts.proven != null), plain = false, receipt = null)
     /** An answer came in its time, so nothing is owed any more. */
-    internal fun answered(time: Long) = copy(late = false, unnamed = false, tried = false, wait = Long.MIN_VALUE, fails = 0, asked = time)
+    internal fun answered(time: Long) = copy(late = false, unnamed = false, tried = false, wait = Long.MIN_VALUE, fails = 0, lates = 0, asked = time)
 }
 
 /** After so many questions in a row without an answer the entry says that the shop does not answer (rule 10). */
@@ -273,7 +275,7 @@ class Book(
         calls = calls - number
         val id = call.id
         if (job == null) {
-            if (call.late || call.over || call.isOver(time)) return Meaning.Late
+            if (call.late || call.over || call.isOver(time)) { cameLate(id, time); return Meaning.Late }
             val knew = all.getValue(id).facts.let { it.version > 0 || it.gone }
             change(id) { one ->
                 // Whether it may have been typed is known still, and nothing else.
@@ -301,7 +303,7 @@ class Book(
         if (state == JobState.Saved && (job.kind == JobKind.Undo || job.kind == JobKind.Restore)) operation(id, job.kind, job.stateVersion, job.targetJobId ?: job.receipt?.targetJobId)
         if (whole && inTime) right = right.confirm(number, call.at)
         if (late) {
-            change(id) { it.copy(late = true) }
+            cameLate(id, time)
             return if (raises) Meaning.OtherRights else Meaning.Late
         }
         val tried = all.getValue(id).tried
@@ -312,6 +314,9 @@ class Book(
         else if (now.doubt == null || tried) change(id) { it.copy(facts = now.copy(doubt = null, proven = call.date, taken = false), plain = wire == Wire.Open && rests == null, receipt = job.receipt) }
         return Meaning.Good
     }
+    /** The first late answer is asked again at once. After the second one in a row the next question waits, or a shop that stays behind is asked without end. */
+    private fun cameLate(id: String, time: Long) =
+        change(id) { it.copy(late = true, lates = it.lates + 1, wait = if (it.lates > 0) maxOf(it.wait, time + Times.waitAfter(it.lates)) else it.wait) }
     private fun Call.isOver(time: Long) = time - at >= Times.QUESTION_LIMIT
     /** Is this question of this session, and can its answer still say something? */
     fun waits(number: Int) = number in calls
@@ -330,7 +335,7 @@ class Book(
     /** An entry that went out and has no answer. It is followed under its own number (rule 2). */
     fun follow(id: String, time: Long) { all = all + (id to (all[id] ?: One(time)).copy(late = true)) }
     /** The person tapped "Try again", so nothing waits any more. */
-    fun tryAgain(id: String, time: Long) { if (id !in all) follow(id, time) else change(id) { it.copy(tried = true, wait = Long.MIN_VALUE, fails = 0) } }
+    fun tryAgain(id: String, time: Long) { if (id !in all) follow(id, time) else change(id) { it.copy(tried = true, wait = Long.MIN_VALUE, fails = 0, lates = 0) } }
     /** Gives up every question whose time is over, and names their entries. */
     fun giveUp(time: Long): List<String> {
         val over = calls.filter { !it.value.over && it.value.isOver(time) }.toSortedMap()
@@ -346,7 +351,8 @@ class Book(
             calls { it.copy(cut = true) }
         } else if (since != null) {
             rests = null
-            changeAll { if (it.wait > since) it.copy(wait = it.wait + time - since) else it }
+            // A question of the work in the background can have failed meanwhile, so its wait began later than the rest did.
+            changeAll { if (it.wait > since) it.copy(wait = minOf(it.wait + time - since, maxOf(it.wait, time + Times.LONGEST_WAIT))) else it }
             // A question that was cut off counts as never asked.
             calls { if (it.cut && it.isOver(time)) it.copy(over = true) else it }
         }

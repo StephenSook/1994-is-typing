@@ -236,4 +236,37 @@ class LiveTest {
         assertEquals(1, s.wires[0].closed)
         assertTrue(s.live.page.needSnapshot)
     }
+
+    /** What lay in the socket while the phone slept can be as old as the sleep (rule 16). */
+    @Test fun `a picture that the line owed for longer than eight seconds does not count`() = runTest {
+        for (first in listOf(true, false)) {
+            val s = Setup(this)
+            if (!first) { s.wires[0].say(snapshot); s.wires[0].ears.message("{") }
+            s.slept = 7_999
+            s.wires[0].say(snapshot.copy(seq = if (first) 1 else 2))
+            assertFalse("the control, first $first", s.live.page.needSnapshot)
+            val t = Setup(this)
+            if (!first) { t.wires[0].say(snapshot); t.wires[0].ears.message("{") }
+            val pictures = t.words.count { it is LineWord.Picture }
+            t.slept = 8_000
+            t.wires[0].say(snapshot.copy(seq = if (first) 1 else 2))
+            assertEquals("first $first", pictures, t.words.count { it is LineWord.Picture })
+            assertTrue(t.live.page.needSnapshot && t.wires[0].closed == 1)
+        }
+    }
+
+    /** The question of the door has its answer, so nobody may think that it is still under way. */
+    @Test fun `a door that is over already ends the knocking`() = runTest {
+        val over = aws.copy(endsAt = Instant.ofEpochMilli(end - 90_001).toString())
+        val s = Setup(this, over)
+        assertTrue(s.wires.isEmpty())
+        assertEquals(LineWord.Ends, s.words.last())
+    }
+    @Test fun `a door with an address that nobody can use ends the knocking too`() = runTest {
+        val words = mutableListOf<LineWord>()
+        val live = Live(Page(add.shopId), backgroundScope, { aws }, { _, _, _ -> throw IllegalArgumentException("no address") }, { end - 90_000 + currentTime }, { true }, onWord = { words += it })
+        live.open(); runCurrent()
+        assertEquals(listOf(LineWord.Knocks, LineWord.Ends), words.takeLast(2))
+        live.close()
+    }
 }

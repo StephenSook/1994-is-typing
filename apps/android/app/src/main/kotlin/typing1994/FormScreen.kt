@@ -44,7 +44,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -347,7 +346,8 @@ fun TextBox(
     val look = LocalLook.current
     val focus = LocalFocusManager.current
     var focused by remember { mutableStateOf(false) }
-    val state = rememberTextFieldState(value)
+    // Not rememberTextFieldState: Android would keep the text, and with it what the shop put there.
+    val state = remember { TextFieldState(value) }
     BothWays(state, value, onChange)
     val fixed by rememberUpdatedState(fix)
     val line by animateColorAsState(if (wrong) look.stop else if (focused) look.action else look.fieldLine, label = "line")

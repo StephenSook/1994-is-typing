@@ -130,7 +130,7 @@ class LiveUpdate : Service() {
                 .setSmallIcon(R.drawable.note_bubble)
                 .setColor(0xFF0000AA.toInt())
                 .setContentTitle(told.title)
-                .setContentText(if (typing && card.of > 0) words.t(R.string.boxesMatch, card.done, card.of) else told.more)
+                .setContentText(if (typing && card.of > 0) words.t(R.string.boxesMatch, card.done, card.of) else told.time ?: told.more)
                 .setContentIntent(open)
                 .setDeleteIntent(gone)
                 .setOnlyAlertOnce(true)

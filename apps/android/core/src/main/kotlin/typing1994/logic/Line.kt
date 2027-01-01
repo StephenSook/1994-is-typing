@@ -133,8 +133,9 @@ data class Now(
             is Word.Plain, is Word.Timed -> {
                 val state = checkNotNull(state(id))
                 val said = say(if (state == JobState.Saved) Say.Saved else Say.Undone)
-                if (word is Word.Plain && page?.needSnapshot == false && !over) return if (state == JobState.Saved) said.copy(status = said.status.copy(line = receipt(id)?.let(::savedLine))) else said
-                return said.copy(before = state, at = if (word is Word.Timed) word.at else entries[id]?.facts?.proven)
+                val timed = said.copy(at = if (word is Word.Timed) word.at else entries[id]?.facts?.proven)
+                if (word is Word.Plain && page?.needSnapshot == false && !over) return if (state == JobState.Saved) timed.copy(status = said.status.copy(line = receipt(id)?.let(::savedLine))) else timed
+                return timed.copy(before = state)
             }
             is Word.Checking -> return say(if (word.again) Say.Refreshing else Say.Checking)
             is Word.Of -> if (word.state.settled) return tell(says(word.state, null, page ?: Page(""), phone))
@@ -172,7 +173,7 @@ data class Said(
     val status: Status, val link: Link, val ended: Boolean,
     /** Nobody knows yet, and the shop can be asked again. */
     val asks: Boolean = false,
-    /** Saved or Undone at this time, because no open line would say when it changes. */
+    /** Saved or Undone, and no open line would say when it changes. at = the time of the proof, also while there is such a line. */
     val before: JobState? = null, val at: Long? = null, val kind: JobKind? = null,
     /** It went out, and the shop never said a word about it. */
     val sent: Boolean = false,
@@ -642,14 +643,16 @@ class Line(
         line.drain()
     }
 
+    /** Somebody looks. A search can have opened the shop, or the work in the background, and no line went with it. */
+    private suspend fun shopWithLine(): Outbox? = ensureShop()?.also { if (live == null) open() }
+
     private suspend fun begin() {
-        outbox?.let { return moveWaiting(it) }
+        outbox?.let { if (live != null || state.value.link == Link.Ended) return moveWaiting(it) }
         val asked = life
         state.update { it.copy(link = Link.Opening) }
         try {
-            val line = ensureShop() ?: return
+            val line = shopWithLine() ?: return
             failures = 0
-            if (live == null) open()
             moveWaiting(line)
         } catch (e: CancellationException) {
             throw e
@@ -710,9 +713,10 @@ class Line(
             throw e
         } catch (e: Exception) {
             Unit.ifStill(asked)
-            // A slow failure from before the end, or from before the last no, says nothing about now.
-            if (here == visit && turn == state.value.turn) {
-                heardNo(e)
+            // A no counts also when it is late. A slow failure from before the last no says nothing about the line of now.
+            val isLate = turn != state.value.turn
+            if (here == visit) heardNo(e)
+            if (here == visit && !isLate) {
                 state.update { if (it.link == Link.Ended) it else it.copy(link = Link.Lost, saysNo = it.saysNo && e is Refusal && e.isNo) }
             }
             throw e
@@ -839,7 +843,7 @@ class Line(
     }
 
     suspend fun find(query: String): List<Found> {
-        checkNotNull(ensureShop()) { "The shop is over" }
+        checkNotNull(shopWithLine()) { "The shop is over" }
         val (here, rights) = visit to book.rights
         val (turn, at) = state.value.turn to checkNotNull(shop).shopId
         val rows = try { checkNotNull(api).findRecords(form.id, query) } catch (e: Refusal) { if (here == visit) heardNo(e); throw e }
