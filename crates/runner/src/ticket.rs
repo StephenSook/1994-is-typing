@@ -7,22 +7,16 @@ use sha2::Sha256;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]
-pub enum Role {
-    Owner,
-    Staff,
-    Guest,
-}
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "snake_case")]
 pub enum Sees {
     Everything,
     NoScreen,
 }
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
-#[serde(deny_unknown_fields)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Ticket {
     pub session: String,
-    pub role: Role,
+    /// The rights of this person had this number. The machine reads for the session, and closes the line when the number is another one.
+    pub rights_version: u32,
     pub sees: Sees,
     /// Milliseconds since 1970. The socket closes then.
     pub until: u64,
@@ -50,19 +44,19 @@ mod tests {
     use super::*;
 
     /// Signed by ticket.ts: `functions/shared/test/shop.test.ts` holds the same text.
-    const SIGNED: &str = "eyJzZXNzaW9uIjoicyIsInJvbGUiOiJndWVzdCIsInNlZXMiOiJldmVyeXRoaW5nIiwidW50aWwiOjF9.2a28cf972b6eb625be65b128f34418cf9081491ee842610b319456a9a21d4b7d";
+    const SIGNED: &str = "eyJzZXNzaW9uIjoicyIsInJpZ2h0c1ZlcnNpb24iOjEsInNlZXMiOiJldmVyeXRoaW5nIiwidW50aWwiOjF9.55191889d06717da50254c2c0d6a61a8794d4ea91f45eb05d339761431de5816";
     const KEY: &str = "0000000000000000000000000000000000000000000000000000000000000000";
 
     #[test]
     fn a_ticket_of_the_gatekeeper_opens_until_it_is_over() {
-        assert_eq!(open(SIGNED, KEY, 0), Some(Ticket { session: "s".into(), role: Role::Guest, sees: Sees::Everything, until: 1 }));
+        assert_eq!(open(SIGNED, KEY, 0), Some(Ticket { session: "s".into(), rights_version: 1, sees: Sees::Everything, until: 1 }));
         assert_eq!(open(SIGNED, KEY, 1), None);
     }
 
     #[test]
     fn nothing_else_opens() {
         let (body, mark) = SIGNED.split_once('.').unwrap();
-        let owner = URL_SAFE_NO_PAD.encode(r#"{"session":"s","role":"owner","sees":"everything","until":1}"#);
+        let owner = URL_SAFE_NO_PAD.encode(r#"{"session":"s","rightsVersion":2,"sees":"everything","until":1}"#);
         for bad in [
             "",
             ".",
