@@ -82,17 +82,24 @@ class Visit {
     }
     await expect(this.page.getByRole('button', { name: 'Save', exact: true })).toBeVisible();
   }
-  /** A box that did not say its name when the keyboard came gets a second chance: the person asks for it. */
+  /**
+   * A box that did not say its name when the keyboard came gets a second chance: the person asks for it. After such a question VoiceOver keeps the
+   * keys that are typed for itself, and no letter comes to the page, until the keyboard is brought back to the box.
+   */
   async named(label: string, spoken: string[]): Promise<string[]> {
-    if (nameless(label, spoken).length) spoken.push(...await this.step('asks where the keyboard is', this.reader.where));
+    if (nameless(label, spoken).length) {
+      spoken.push(...await this.step('asks where the keyboard is', this.reader.where));
+      await this.step('brings the keyboard back', this.reader.keyboardHere);
+    }
     return nameless(label, spoken);
   }
-  /** Comes to the first box by the voice alone. */
+  /** Comes to the first box by the voice alone. A button that was pressed before can also leave the keys with VoiceOver. */
   async firstBox() {
     await this.until('Name', 'nextControl', 4);
-    const box = this.page.locator('[name=name]');
-    if (!(await box.evaluate((el) => el === document.activeElement))) await this.step('brings the keyboard here', this.reader.keyboardHere);
-    await expect(box).toBeFocused();
+    const spoken = this.last;
+    await this.step('brings the keyboard here', this.reader.keyboardHere);
+    this.last = spoken;
+    await expect(this.page.locator('[name=name]')).toBeFocused();
   }
   /** Fills in the short form with real keys, and says what each box is called. The last Enter saves. */
   async fill(name: string, last: () => Promise<unknown>) {
