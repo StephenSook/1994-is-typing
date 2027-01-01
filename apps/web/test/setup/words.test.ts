@@ -20,7 +20,8 @@ it('every language of the site has every line, with the same places for words', 
     expect(new Set([words.markWorks, words.markYourWord, words.markPartly, words.markNotFound, words.markNotTried]).size, lang).toBe(5);
     // Nobody has run the shop's program, so the heading never says the plain word of a tested point.
     for (const answer of [words.works, words.limits]) expect(answer.toLocaleLowerCase(lang).split(/[ ,\u060c]+/)[0], lang).not.toBe(words.markWorks.toLocaleLowerCase(lang).split(' ')[0]);
-    expect(new Set([words.works, words.limits, words.leave]).size, lang).toBe(3);
+    expect(new Set([words.works, words.limits, words.leave, words.unknown]).size, lang).toBe(4);
+    expect(words.removeFolder, lang).not.toBe(words.removeScreen);
     expect(say(lang, words).draft).toBe(true);
   }
   expect(say('ar', en).t('wFits', { what: 'A.EXE', n: 12, of: 500 })).toMatch(/\u2068\S+ KB\u2069/);
