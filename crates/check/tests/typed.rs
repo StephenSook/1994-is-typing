@@ -196,6 +196,48 @@ fn an_edit_moves_the_memo_of_its_row_only_when_the_map_says_so() {
     assert_ne!(answer(&save), Ok(()), "the map does not name the column");
 }
 
+/// The same as in deleted_texts.rs, in the table of the form itself.
+#[test]
+fn an_edit_leaves_the_text_of_a_deleted_row_of_its_table_alone() {
+    let mut save = with_memo("23", "sample", "Sample");
+    for book in [&mut save.1, &mut save.2] {
+        let table = book.files.get_mut(DBF).expect("table");
+        table[4] += 1;
+        table.splice(150..150, *b"*  7gone           3");
+        let memo = book.files.get_mut("SAMPLE.DBT").expect("memo");
+        memo.resize(1536, 0);
+        memo.extend(b"OLD WORDS\x1a");
+        memo[0] = 4;
+    }
+    save.0["map"]["sideChanges"].as_array_mut().expect("rules").push(json!({"file": "SAMPLE.DBT", "kind": "memo", "note": "texts"}));
+    assert_eq!(answer(&save), Ok(()));
+    save.0["draft"]["otherFilesChanged"] = json!(["SAMPLE.DBT"]);
+    for n in 0..9 {
+        let mut bad = save.clone();
+        bad.2.files.get_mut("SAMPLE.DBT").expect("memo")[1536 + n] ^= 1;
+        assert_eq!(answer(&bad), Err("rows"), "{n}");
+    }
+}
+
+/// The job writes into this table, and the memo of an old row in it stands there as FoxPro or dBASE IV keep it. Nothing of it
+/// changed, and still nobody can say so.
+#[test]
+fn an_edit_beside_a_text_of_another_form_is_refused_in_plain_words() {
+    for block in [&b"\0\0\0\x01\0\0\0\x02OK\x1a"[..], b"\xff\xff\x08\0\x0a\0\0\0OK\x1a"] {
+        let mut save = with_memo("23", "sample", "Sample");
+        for book in [&mut save.1, &mut save.2] {
+            book.files.get_mut("SAMPLE.DBT").expect("memo")[512..512 + block.len()].copy_from_slice(block);
+        }
+        for (book, sha) in [(&save.1, "/parentSha"), (&save.2, "/draft/sha")] {
+            *save.0.pointer_mut(sha).expect("sha") = book_sha(&book.files).into();
+        }
+        let input: Input = serde_json::from_value(save.0.clone()).expect("input");
+        let why = check(&input, &save.1, &save.2, None).expect_err("another form").remove(0);
+        let words = "cannot say: a long text stands here in another form than the table says, so nobody can see if a word of it changed";
+        assert_eq!((why.code, why.about.as_str(), why.why.as_str()), ("file", "SAMPLE.DBT", words));
+    }
+}
+
 /// The program wrote the edit into the row with this key in another table.
 #[test]
 fn an_edit_in_another_table_is_not_the_edit() {

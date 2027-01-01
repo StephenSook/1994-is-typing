@@ -546,3 +546,66 @@ fn an_undo_does_not_mend_a_broken_index() {
         assert_eq!(why, "the index was broken before this job, so nobody can say that the record is found");
     }
 }
+
+/// Gives the table of customers a memo column. `leads` names the block for some numbers of a customer, and each text has one block.
+fn with_texts(book: &mut BookSource, leads: &[(usize, u8)], texts: &[&[u8]]) {
+    let old = file(book, TABLE).clone();
+    let end_of_columns = START - 2;
+    assert_eq!(old[end_of_columns], 13);
+    let mut column = [0; 32];
+    column[..4].copy_from_slice(b"NOTE");
+    (column[11], column[16]) = (b'M', 10);
+    let mut table = [&old[..end_of_columns], &column, &old[end_of_columns..START]].concat();
+    table[0] = 0x83;
+    table[8..10].copy_from_slice(&(START as u16 + 32).to_le_bytes());
+    table[10..12].copy_from_slice(&(WIDTH as u16 + 10).to_le_bytes());
+    for row in old[START..old.len() - 1].chunks(WIDTH) {
+        let number = String::from_utf8_lossy(&row[1..6]).trim().parse().unwrap_or(0);
+        let block = leads.iter().find(|lead| lead.0 == number).map(|lead| lead.1.to_string());
+        table.extend_from_slice(row);
+        table.extend(format!("{:>10}", block.unwrap_or_default()).bytes());
+    }
+    table.push(26);
+    *file(book, TABLE) = table;
+    let mut memo = vec![0; 512 * (texts.len() + 1)];
+    memo[0] = texts.len() as u8 + 1;
+    for (n, text) in texts.iter().enumerate() {
+        memo[512 * (n + 1)..][..text.len()].copy_from_slice(text);
+        memo[512 * (n + 1) + text.len()] = 26;
+    }
+    book.files.insert("CVBCLIEN.DBT".into(), memo);
+}
+
+/// The undo moves every later row one place up, also the deleted ones. Their texts stay where they are, and each belongs to its row.
+#[test]
+fn an_undo_that_moves_deleted_rows_leaves_their_texts_alone() {
+    const TEXTS: &str = "CVBCLIEN.DBT";
+    let (mut add, mut published, mut head, mut undone) = five();
+    let rows = usize::from(published.files[TABLE][4]);
+    for (book, place) in [(&mut head, rows), (&mut undone, rows - 1)] {
+        for row in [place, place + 2] {
+            file(book, TABLE)[START + row * WIDTH] = b'*';
+        }
+    }
+    for book in [&mut published, &mut head, &mut undone] {
+        with_texts(book, &[(24, 1), (26, 2), (25, 3)], &[b"TEXT OF 24", b"TEXT OF 26", b"TEXT OF 25", b"FREE"]);
+    }
+    add.map.side_changes.push(allow(TEXTS, SideKind::Memo));
+    saves::as_another(&mut add, &[&published, &head]);
+    add.draft.sha = book_sha(&published.files);
+    assert_eq!(undo(&add, &published, &head, &undone, 5, as_it_is), Ok("23".into()));
+    let changes: [Harm; 4] = [
+        ("the text of 24, which is deleted", &|b| file(b, TEXTS)[512] ^= 1),
+        ("the text of 26, which is deleted", &|b| file(b, TEXTS)[1024] ^= 1),
+        ("the two texts in each other's place", &|b| {
+            let (one, two) = file(b, TEXTS)[512..1536].split_at_mut(512);
+            one.swap_with_slice(two);
+        }),
+        ("the text of 25, which lives", &|b| file(b, TEXTS)[1536] ^= 1),
+    ];
+    for (what, change) in changes {
+        let mut other = undone.clone();
+        change(&mut other);
+        assert_eq!(undo(&add, &published, &head, &other, 5, as_it_is), Err("rows"), "{what}");
+    }
+}

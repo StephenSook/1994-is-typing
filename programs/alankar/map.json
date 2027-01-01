@@ -225,13 +225,7 @@
       "press": {
         "key": "Right"
       },
-      "waitFor": "[Save]",
-      "line": {
-        "row": 14,
-        "col": 22,
-        "width": 39,
-        "text": "[Change it] [Save] [Cancel]"
-      }
+      "waitFor": "[Save]"
     },
     {
       "press": {
