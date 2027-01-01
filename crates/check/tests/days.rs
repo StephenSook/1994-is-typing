@@ -40,6 +40,8 @@ fn the_day_is_the_one_of_the_computer() {
         (b"19261231", [26, 12, 31]),
         (b"        ", [26, 12, 31]),
         (b"20261231", [26, 12, 29]),
+        // The day that stood there before. Every real save that we have wrote the new one together with the number of rows.
+        (b"20261231", [26, 12, 30]),
         (b"20261231", [27, 1, 1]),
         (b"20261231", [127, 12, 31]),
     ] {
@@ -65,6 +67,8 @@ fn a_save_can_pass_midnight() {
     // Two days that are far apart are still only two days.
     let far = on(&input, "20261230", "20270102");
     assert_eq!(answer(&far, &parent, &after), Err("day"));
+    assert_eq!(answer(&far, &parent, &dated(&after, b"20261231", [26, 12, 30])), Err("day"), "the day in between, in the row");
+    assert_eq!(answer(&far, &parent, &dated(&after, b"20261230", [26, 12, 30])), Ok(()));
 }
 
 #[test]
@@ -80,15 +84,62 @@ fn a_clock_in_an_old_year_is_the_clock_of_that_computer() {
 fn nobody_guesses_the_day() {
     for id in ["sccv", "alankar", "camera3", "fluxo-1", "dhpos"] {
         let (mut input, parent, after) = replay(id);
-        // S.C.C.V. dates the row and the head. Fluxo was last changed on the same day, and the register keeps no day at all.
+        // Every DBF file has a day in its head. The register keeps no day at all.
         input.machine_days = None;
-        let good = ["fluxo-1", "dhpos"].contains(&id);
-        assert_eq!(answer(&input, &parent, &after), if good { Ok(()) } else { Err("day") }, "{id}");
+        assert_eq!(answer(&input, &parent, &after), if id == "dhpos" { Ok(()) } else { Err("day") }, "{id}");
     }
     let (input, parent, after) = replay("sccv");
     for (start, end) in [("", ""), ("20261331", "20261331"), ("2026-12-31", "2026-12-31"), ("20261231", "20261230"), ("261231", "261231")] {
         assert_eq!(answer(&on(&input, start, end), &parent, &after), Err("day"), "{start} {end}");
     }
+}
+
+/// Nothing in this file has a new day. The map says that the program dates its rows, so somebody has to know the day.
+#[test]
+fn a_program_that_dates_its_rows_needs_a_day_in_every_entry() {
+    let (mut input, parent, after) = edited();
+    assert_eq!((&parent.files[TABLE][..8], answer(&input, &parent, &after)), (&after.files[TABLE][..8], Ok(())));
+    input.machine_days = None;
+    assert_eq!(answer(&input, &parent, &after), Err("day"));
+}
+
+/// The head holds the number of rows and the day side by side, and a program writes both when it adds a row.
+#[test]
+fn a_new_row_brings_the_day_of_the_computer_into_the_head() {
+    for (id, file) in [("sccv", TABLE), ("alankar", "ADDRESS.TRP"), ("camera3", "SOCIOS.DBF"), ("fluxo-1", "BANCO.DBF")] {
+        let (mut input, mut parent, mut after) = replay(id);
+        for book in [&mut parent, &mut after] {
+            let head = book.files.get_mut(file).expect("table");
+            head[1..4].copy_from_slice(&[26, 3, 4]);
+        }
+        input.draft.other_files_changed.retain(|name| name != file);
+        assert_eq!(answer(&input, &parent, &after), Err("day"), "{id}");
+        let keys =
+            [input.draft.proof.clone()].map(|p| serde_json::to_value(p).expect("proof")["fileRowKey"].as_str().expect("key").to_owned());
+        assert_eq!(whole_book("desk", &input, &parent, &after, &[&keys[0]]), Err("day"), "{id} at the desk");
+        after.files.get_mut(file).expect("table")[1..4].copy_from_slice(&[26, 12, 31]);
+        assert_eq!(answer(&input, &parent, &after), Ok(()), "{id}");
+        assert_eq!(whole_book("desk", &input, &parent, &after, &[&keys[0]]), Ok(()), "{id} at the desk");
+    }
+    // A table that the map does not describe gets a line, and its head keeps an old day.
+    let (input, mut parent, mut after) = replay("marjan-1");
+    for book in [&mut parent, &mut after] {
+        book.files.get_mut("DISKNRS.DBF").expect("list")[1..4].copy_from_slice(&[26, 3, 4]);
+    }
+    assert_eq!(answer(&input, &parent, &after), Err("day"));
+}
+
+/// 2100 has no February 29. The head writes it as 200.
+#[test]
+fn a_visit_in_2100_has_no_leap_day() {
+    let (input, parent, after) = replay("sccv");
+    let visit = on(&input, "21000228", "21000301");
+    for (head, good) in [([200, 2, 28], true), ([200, 2, 29], false), ([200, 3, 1], true)] {
+        let book = dated(&after, b"21000228", head);
+        assert_eq!(whole_book("desk", &visit, &parent, &book, &["23"]).is_ok(), good, "{head:?}");
+    }
+    let visit = on(&input, "20000228", "20000301");
+    assert_eq!(whole_book("desk", &visit, &parent, &dated(&after, b"20000228", [100, 2, 29]), &["23"]), Ok(()));
 }
 
 #[test]

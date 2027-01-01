@@ -1,9 +1,10 @@
 //! The rows of an answer in the words of the form, as a person reads them. For the server only: hidden fields are in here too.
 //!
 //! There is one rule for showing a stored value, `values::display`, and this is where it meets the database.
-use crate::{Reason, reason, rows, values};
-use contract::{BookSource, Checked, FormMap, RowChange, Vals};
+use crate::{Reason, indexes, reason, rows, values};
+use contract::{BookSource, Checked, Folder, FormMap, Row, RowChange, Table, Vals};
 use serde::Serialize;
+use std::collections::BTreeSet;
 
 /// The same rows as `rowChanges`, in the same order.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
@@ -48,7 +49,8 @@ fn shown(map: &FormMap, row: &Vals) -> (Vals, Vec<String>) {
     let (mut shown, mut unread) = (Vals::new(), Vec::new());
     for b in &map.boxes {
         match row.get(&b.column).map(|stored| values::display(b, stored)) {
-            Some(Ok(value)) => drop(shown.insert(b.key.clone(), value)),
+            // A number has no zeros in front, so a postcode can be shorter than its mask. Its own rule has read it.
+            Some(Ok(value)) if b.number.is_some() || values::in_mask(b, &value) => drop(shown.insert(b.key.clone(), value)),
             _ => unread.push(b.key.clone()),
         }
     }
@@ -56,7 +58,7 @@ fn shown(map: &FormMap, row: &Vals) -> (Vals, Vec<String>) {
     (shown, unread)
 }
 
-fn record(map: &FormMap, change: &RowChange) -> Record {
+fn record(map: &FormMap, change: &RowChange, moved: &[String]) -> Record {
     let nothing = Vals::new();
     let of = |side: &Option<Vals>| side.clone().unwrap_or_default();
     let (before, after) = (of(&change.before), of(&change.after));
@@ -66,7 +68,7 @@ fn record(map: &FormMap, change: &RowChange) -> Record {
     // A row that stays is compared by its bytes. The value of a number can be the same in other bytes.
     let both = change.before_bytes.as_ref().zip(change.after_bytes.as_ref());
     let differs = |name: &String| match both {
-        Some((was, now)) => was.get(name) != now.get(name),
+        Some((was, now)) => was.get(name) != now.get(name) || moved.contains(name),
         None => row.get(name).is_some_and(|value| !value.is_empty()),
     };
     let names = both.map_or(&nothing, |(was, _)| was).keys().chain(row.keys());
@@ -84,13 +86,49 @@ fn record(map: &FormMap, change: &RowChange) -> Record {
     }
 }
 
-pub fn of_changes(map: &FormMap, changes: &rows::Changes) -> Records {
-    let list = |rows: &[RowChange]| rows.iter().map(|row| record(map, row)).collect();
-    Records { added: list(&changes.added), changed: list(&changes.changed), deleted: list(&changes.deleted) }
+/// `before` and `after` are the books of these changes. The value of a memo field is its text, and a changed row can point to
+/// another place with the same text.
+pub fn of_changes(map: &FormMap, changes: &rows::Changes, before: &Folder, after: &Folder) -> Records {
+    let moved = |change: &RowChange| {
+        let in_book = |folder| -> Option<(&Table, &Row)> {
+            let table = rows::table(folder, &change.file).ok()?;
+            table.live().find(|r| r.key == change.key).map(|row| (table, row))
+        };
+        let Some(((was_in, was), (now_in, now))) = in_book(before).zip(in_book(after)) else { return Vec::new() };
+        let memos = was_in.columns.iter().filter(|c| c.kind == "M").map(|c| &c.name);
+        memos
+            .filter(|name| rows::memo_pointer(before, was_in, was, name) != rows::memo_pointer(after, now_in, now, name))
+            .cloned()
+            .collect()
+    };
+    let list = |rows: &[RowChange]| rows.iter().map(|row| record(map, row, &[])).collect();
+    Records {
+        added: list(&changes.added),
+        changed: changes.changed.iter().map(|row| record(map, row, &moved(row))).collect(),
+        deleted: list(&changes.deleted),
+    }
+}
+
+/// Whether the boxes of the form stand for columns of this table, each box under a name of its own.
+pub fn boxes_fit(map: &FormMap, table: &Table) -> Result<(), Reason> {
+    let mut names = BTreeSet::new();
+    for b in &map.boxes {
+        let Some(column) = table.columns.iter().find(|c| c.name == b.column) else {
+            return Err(reason("map", &b.key, &format!("the table has no column {}", b.column)));
+        };
+        if !names.insert(&b.key) {
+            return Err(reason("map", &b.key, "two boxes have the same name"));
+        }
+        if !values::storage_matches(b, column) {
+            return Err(reason("rule", &b.key, "the column holds another kind of value than the box"));
+        }
+    }
+    Ok(())
 }
 
 /// Every live row of the form's file, in the order of the file: the records that a shop starts with.
-/// A map that does not fit the book is an error with a name, because an empty list would look like an empty shop.
+/// A map that does not fit the book is an error with a name, because an empty list would look like an empty shop. So is a book
+/// with a broken index: the program itself would not find every record in it.
 pub fn records(book: &BookSource, map: &FormMap) -> Result<Vec<FormRecord>, Reason> {
     if let Some(problem) = map.problems().first() {
         return Err(reason("map", &map.file, problem));
@@ -98,14 +136,16 @@ pub fn records(book: &BookSource, map: &FormMap) -> Result<Vec<FormRecord>, Reas
     if !book.tables.iter().any(|t| t.file == map.file && t.key_column == map.key_column) {
         return Err(reason("map", &map.file, "the book has no such table with this key column"));
     }
-    if book.storage_table != map.text.storage.table {
+    if book.storage_table != map.text.storage.table || !values::letters_known(&map.text) {
         return Err(reason("map", &map.file, "the book and the map name different letter tables"));
     }
     let folder = rows::read(book)?;
     let table = rows::table(&folder, &map.file)?;
-    if let Some(b) = map.boxes.iter().find(|b| !table.columns.iter().any(|c| c.name == b.column)) {
-        return Err(reason("map", &b.key, &format!("the table has no column {}", b.column)));
+    boxes_fit(map, table)?;
+    if let Some(r) = book::whole_book(None, &folder).first() {
+        return Err(reason("side", &r.file, &r.why));
     }
+    indexes::alone(&folder, map)?;
     Ok(table
         .live()
         .map(|row| {

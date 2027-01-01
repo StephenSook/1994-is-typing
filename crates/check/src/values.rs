@@ -1,5 +1,5 @@
 use crate::{Reason, reason};
-use contract::{BoxRule, Calendar, Column, DateOrder, DateRule, FormMap, LetterOrder, Letters, ReadBack, Row, SideKind};
+use contract::{BoxRule, Calendar, Column, DateOrder, DateRule, FormMap, LetterOrder, Letters, ReadBack, Row, SideKind, TextRule};
 
 /// Year, month and day of a day that exists.
 fn day(s: &str) -> Option<(u32, u32, u32)> {
@@ -85,6 +85,11 @@ fn is_capital(c: char) -> bool {
     c.to_uppercase().eq([c]) || c.to_uppercase().count() > 1
 }
 
+/// A table of letters has a name and the hash of what stands in it. A map that means another version of it means other letters.
+pub fn letters_known(rule: &TextRule) -> bool {
+    [&rule.storage, &rule.screen, &rule.input].iter().all(|m| text::Table::by_name(&m.table).is_some_and(|t| t.sha_hex() == m.table_sha))
+}
+
 /// The draft already has screen fill and printed mask literals removed.
 pub fn fits(b: &BoxRule, s: &str) -> bool {
     if s.is_empty() {
@@ -98,9 +103,12 @@ pub fn fits(b: &BoxRule, s: &str) -> bool {
         return false;
     }
     let Some(mask) = &b.mask else { return b.read_back != ReadBack::Masked };
-    if mask.chars().count() > usize::from(b.at.2) {
-        return false;
-    }
+    mask.chars().count() <= usize::from(b.at.2) && in_mask(b, s)
+}
+
+/// Every place of the mask holds a letter that may stand there. An empty box fits too, and so does every value without a mask.
+pub fn in_mask(b: &BoxRule, s: &str) -> bool {
+    let Some(mask) = b.mask.as_ref().filter(|_| !s.is_empty()) else { return true };
     let mut letters = s.chars();
     for m in mask.chars() {
         let ok = match m {
@@ -241,7 +249,7 @@ pub fn stored(c: &Column, map: &FormMap, raw: &str) -> Option<(Vec<u8>, Vec<u8>)
     Some((data, whole))
 }
 
-fn storage_matches(b: &BoxRule, c: &Column) -> bool {
+pub fn storage_matches(b: &BoxRule, c: &Column) -> bool {
     if b.date.is_some() {
         return b.number.is_none() && c.kind == "D";
     }

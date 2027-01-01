@@ -302,11 +302,13 @@ fn two_boxes_can_show_one_column() {
 #[test]
 fn a_map_that_does_not_fit_the_book_is_an_error() {
     let (input, book, _) = replay("sccv");
-    let wrong: [Wrong; 4] = [
+    let wrong: [Wrong; 6] = [
         ("another column", &|m| m.boxes[1].column = "NOBODY".into(), "name"),
         ("another file", &|m| m.file = "OTHER.DBF".into(), "OTHER.DBF"),
         ("another key", &|m| m.key_column = "NOMCLI".into(), TABLE),
         ("other letters", &|m| m.text.storage.table = "cp437".into(), TABLE),
+        ("another version of the letters", &|m| m.text.storage.table_sha = "0".repeat(64), TABLE),
+        ("two boxes with one name", &|m| m.boxes[2].key = "name".into(), "name"),
     ];
     for (what, change, about) in wrong {
         let mut map = input.map.clone();
@@ -314,6 +316,104 @@ fn a_map_that_does_not_fit_the_book_is_an_error() {
         let why = records(&book, &map).expect_err(what);
         assert_eq!((why.code, why.about.as_str()), ("map", about), "{what}");
     }
+}
+
+/// The receipt of a desk visit has the same records, so the same map must not get through there.
+#[test]
+fn a_desk_visit_with_two_boxes_of_one_name_is_refused() {
+    let (mut input, parent, after) = replay("sccv");
+    assert!(on_the_book("desk", &input, &parent, &after, &["23"]).is_ok());
+    input.map.boxes[2].key = "name".into();
+    for kind in ["desk", "import"] {
+        assert_eq!(on_the_book(kind, &input, &parent, &after, &["23"]).expect_err(kind), "map");
+    }
+}
+
+/// The birthday column is a date in the map, and here it holds letters.
+#[test]
+fn a_box_that_does_not_fit_its_column_is_an_error() {
+    let (input, mut parent, mut after) = replay("sccv");
+    for book in [&mut parent, &mut after] {
+        let head = book.files.get_mut(TABLE).expect("customers");
+        assert_eq!(head[299], b'D');
+        head[299] = b'C';
+    }
+    let why = records(&after, &input.map).expect_err("a date in letters");
+    assert_eq!((why.code, why.about.as_str()), ("rule", "birthday"));
+    assert_eq!(on_the_book("desk", &input, &parent, &after, &["23"]).expect_err("desk"), "rule");
+}
+
+/// The box takes digits only. A phone number with letters, or one that stands a place further on, was not typed into it.
+#[test]
+fn a_value_that_the_mask_cannot_hold_is_unread() {
+    let (input, parent, after) = replay("sccv");
+    for (stored, shown) in [
+        (b"(0019)555-0100 ", Some("00195550100")),
+        (b"               ", Some("")),
+        (b"(    )   -     ", Some("")),
+        (b"(ABCD)555-0100 ", None),
+        (b"(0019)555-01   ", None),
+        (b" (0019)555-0100", None),
+        // An older program may have kept it without the marks.
+        (b"00195550100    ", Some("00195550100")),
+    ] {
+        let mut book = after.clone();
+        write(&mut book, 1, 96, stored);
+        let what = String::from_utf8_lossy(stored).into_owned();
+        let row = &records(&book, &input.map).expect("records")[1];
+        assert_eq!(row.values.get("phone").map(String::as_str), shown, "{what}");
+        assert_eq!(row.unread, if shown.is_none() { vec!["phone"] } else { vec![] }, "{what}");
+        let answer = on_the_book("desk", &input, &parent, &book, &["23", "2"]).expect("desk");
+        assert_eq!(answer.records.changed[0].values.get("phone").map(String::as_str), shown, "{what}");
+    }
+}
+
+/// These indexes say themselves that the book is broken. The program would not find the customer, so we do not show him.
+#[test]
+fn a_book_with_a_broken_index_has_no_records() {
+    for (id, index, at, byte) in [
+        ("sccv", "CVICLI1.NTX", 1463, 22),
+        ("sccv", "CVICLI1.NTX", 9, 4),
+        ("dhpos", "KEYSHOP.IDX", 976, 0),
+        ("camera3", "SOCIOS02.CDX", 2560 + 24, 9),
+        ("alankar", "ADDRESS.CDX", 2560 + 511, b'X'),
+    ] {
+        let (input, _, mut after) = replay(id);
+        assert!(records(&after, &input.map).is_ok(), "{id}");
+        let data = after.files.get_mut(index).expect("index");
+        assert_ne!(data[at], byte, "{index}");
+        data[at] = byte;
+        let why = records(&after, &input.map).expect_err(index);
+        assert_eq!((why.code, why.about.as_str()), ("side", index));
+        after.files.get_mut(index).expect("index").fill(0);
+        assert_eq!(records(&after, &input.map).expect_err(index).code, "side", "{index}: erased");
+    }
+}
+
+/// Two blocks of the memo file hold the same words. The row points to the other one now, and that is a change of the row.
+#[test]
+fn a_memo_that_moved_is_in_other() {
+    let (input, mut parent, mut after) = replay("sccv");
+    let more = sample::mixed();
+    for book in [&mut parent, &mut after] {
+        book.files.extend(more.files.clone().into_iter().filter(|(name, _)| name != sample::FIXED));
+        book.tables.push(more.tables[0].clone());
+        let memo = book.files.get_mut("SAMPLE.DBT").expect("memo");
+        memo.truncate(1024);
+        memo.resize(1024, 0);
+        let first = memo[512..].to_vec();
+        memo.extend(first);
+        memo[0] = 3;
+    }
+    let pointer = &mut after.files.get_mut(sample::DBF).expect("sample")[140..150];
+    assert_eq!(pointer, b"         1");
+    pointer[9] = b'2';
+    let mut map = input.clone();
+    map.map.side_changes.push(sample::allow(sample::DBF, SideKind::Header));
+    let answer = on_the_book("desk", &map, &parent, &after, &["23", "1"]).expect("desk");
+    let changed = &answer.records.changed[..];
+    assert_eq!(changed.len(), 1);
+    assert_eq!((changed[0].file.as_deref(), &changed[0].other[..]), (Some(sample::DBF), &["NOTE".to_owned()][..]));
 }
 
 /// Whole books with random changes. The raw bytes say which columns differ, and each one must be in a box or in `other`.
@@ -404,8 +504,19 @@ fn records_and_row_changes_name_the_same_rows() {
                 let day = String::from_utf8_lossy(&row[141..149]).trim().to_owned();
                 let shows = if day.is_empty() { String::new() } else { format!("{}/{}/{}", &day[6..], &day[4..6], &day[2..4]) };
                 let known = day.is_empty() || day.starts_with("19");
+                // The same by hand for the three columns with marks: each digit in its place, or digits alone, or nothing.
+                let marked = [("phone", 96, "(9999)999-9999"), ("rg", 111, "999.999.999-9"), ("cic", 126, "99999999999-999")];
+                let odd = |at: usize, mask: &str| {
+                    let cell = String::from_utf8_lossy(&row[at..at + 15]).trim_end().to_owned();
+                    let like: String = cell.chars().map(|c| if c.is_ascii_digit() { '9' } else { c }).collect();
+                    let empty = mask.replace('9', " ");
+                    ![mask, mask.replace(|c: char| c != '9', "").as_str(), empty.trim_end(), ""].contains(&like.as_str())
+                };
+                let odd: Vec<&str> = marked.iter().filter(|(_, at, mask)| odd(*at, mask)).map(|(key, ..)| *key).collect();
                 assert_eq!(record.values.get("birthday"), known.then_some(&shows), "round {round}");
-                assert_eq!(record.unread.is_empty(), known, "round {round}");
+                assert!(odd.iter().all(|key| record.unread.iter().any(|k| k == key)), "round {round}: {odd:?} {record:?}");
+                let others = record.unread.iter().filter(|k| !odd.contains(&k.as_str())).count();
+                assert_eq!(others, usize::from(!known), "round {round}: {record:?}");
                 assert_eq!(record.values["name"], String::from_utf8_lossy(&row[6..41]).trim_end(), "round {round}");
                 unread += usize::from(!known);
             }

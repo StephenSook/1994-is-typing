@@ -3,7 +3,11 @@ mod saves;
 
 use check::{Input, book_sha, check};
 use contract::BookSource;
-use saves::{edit_of, edited, replay, whole_book};
+use saves::{
+    edit_of, edited,
+    foxpro::{index_again, index_sorted},
+    replay, whole_book,
+};
 
 const INDEX: &str = "CVICLI1.NTX";
 /// What is wrong, and how to do it to the bytes of an index.
@@ -71,9 +75,9 @@ fn every_index_that_we_can_read_must_know_the_new_record() {
     }
 }
 
-/// These formats we cannot read. We only see that an index with the name of the table did not change at all.
+/// An index that did not change at all does not know the new record. Of the one of the kiosk that is all we can see.
 #[test]
-fn an_index_that_we_cannot_read_must_at_least_change() {
+fn an_index_with_the_name_of_the_table_must_at_least_change() {
     for (id, names) in [("alankar", &["ADDRESS.CDX"][..]), ("camera3", &["SOCIOS01.CDX", "SOCIOS02.CDX"]), ("kiosk-1", &["KUNDEN.IDX"])] {
         let (input, parent, after) = replay(id);
         for name in names {
@@ -165,4 +169,169 @@ fn an_index_of_another_table_may_stay_as_it_was() {
         *file(&mut after, name) = parent.files[name].clone();
     }
     assert_eq!(answer(&input, &parent, &after), Ok(()));
+}
+
+/// Every pair of damage and index here got a yes before the checker knew what an unknown byte means: a guess is no match.
+fn refused(id: &str, keys: &[&str], harm: &[(&str, &str, &dyn Fn(&mut Vec<u8>))]) {
+    let (input, parent, after) = replay(id);
+    assert_eq!(answer(&input, &parent, &after), Ok(()), "{id}");
+    let mut through = Vec::new();
+    for (name, what, harm) in harm {
+        let mut other = after.clone();
+        harm(file(&mut other, name));
+        assert!(other.files[*name] != after.files[*name], "{id} {name}: {what}");
+        let said = [answer(&input, &parent, &other)].into_iter().chain(JOBS.map(|kind| whole_book(kind, &input, &parent, &other, keys)));
+        through.extend(said.filter(|said| *said != Err("side")).map(|said| (*name, *what, said)));
+    }
+    assert!(through.is_empty(), "{id}: {through:?}");
+}
+
+/// The key of customer -1 stands there as 00022, which is another customer.
+#[test]
+fn a_number_below_zero_does_not_stand_for_any_key() {
+    let (input, parent, mut after) = replay("sccv");
+    let at = parent.files["CVBCLIEN.DBF"].len();
+    file(&mut after, "CVBCLIEN.DBF")[at..at + 5].copy_from_slice(b"   -1");
+    for key in [b"00022", b"000-1", b"00001", b",,,,+"] {
+        let new = entry(&after.files[INDEX], 22);
+        file(&mut after, INDEX)[new + 8..new + 13].copy_from_slice(key);
+        for kind in JOBS {
+            assert_eq!(whole_book(kind, &input, &parent, &after, &["-1"]), Err("side"), "{kind} {key:?}");
+        }
+    }
+}
+
+/// The new name ends in `Financi\u{eb}n \u{e9}\u{e9}n`. A program may leave such a letter or make a capital of it, in the same way each time.
+#[test]
+fn an_accented_letter_does_not_stand_for_any_byte() {
+    let mark = |at: usize, byte: u8| move |d: &mut Vec<u8>| d[at] = byte;
+    let (after, letter) = (replay("marjan-1").2, 0x89);
+    for (name, at) in [("PROGNAME.NTX", 1649), ("PROGDISK.NTX", 3280), ("PROGCAT.NTX", 1576)] {
+        assert_eq!(after.files[name][at], letter, "{name}");
+        refused(
+            "marjan-1",
+            &["Sample Financi\u{eb}n \u{e9}\u{e9}n"],
+            &[
+                (name, "a mark", &mark(at, b'!')),
+                (name, "another letter", &mark(at, b'X')),
+                (name, "another accent", &mark(at, 0x82)),
+                (name, "nothing", &mark(at, 0)),
+            ],
+        );
+    }
+}
+
+/// `SAMPLE ES` and `SAMPLE ESDOORN` stood the other way round in the older book.
+#[test]
+fn names_that_stay_keep_their_order() {
+    refused(
+        "marjan-1",
+        &["Sample Financi\u{eb}n \u{e9}\u{e9}n"],
+        &[("PROGNAME.NTX", "two places", &|d| {
+            d.swap(1034, 1036);
+            d.swap(1035, 1037);
+        })],
+    );
+}
+
+/// The next new page would be written over the keys.
+#[test]
+fn a_page_in_use_is_not_free() {
+    refused("sccv", &["23"], &[(INDEX, "the first page", &|d| d[9] ^= 4)]);
+}
+
+const MEMBER: &str = "23";
+const PERSON: &str = "SAMPLE, MARIA MAPLE";
+
+#[test]
+fn a_foxpro_index_leads_to_every_record() {
+    let (page, last) = (2560, 24 + 22 * 3);
+    for (id, key, names) in [("camera3", MEMBER, &["SOCIOS01.CDX", "SOCIOS02.CDX"][..]), ("alankar", PERSON, &["ADDRESS.CDX"])] {
+        for name in names {
+            refused(
+                id,
+                &[key],
+                &[
+                    (name, "zeros", &|d| d.fill(0)),
+                    (name, "other bytes", &|d| d.iter_mut().for_each(|b| *b ^= 0x55)),
+                    (name, "one byte", &|d| d.truncate(1)),
+                    (name, "the first half", &|d| d.truncate(1536)),
+                    (name, "another record", &|d| d[page + 24] = 2),
+                    (name, "a record that is not there", &|d| d[page + last] = 99),
+                    (name, "one key less", &|d| d[page + 2] = 22),
+                    (name, "another letter", &|d| d[page + 511] ^= 1),
+                    (name, "a page in use is free", &|d| d[1536 + 5] = 10),
+                    (name, "a page that is not there", &|d| d[1536 + 1] = 20),
+                    (name, "another rule", &|d| d[2048] = b'X'),
+                    (name, "another name", &|d| d[1535] = b'X'),
+                    (name, "the free bytes are counted wrong", &|d| d[page + 12] ^= 1),
+                ],
+            );
+        }
+    }
+}
+
+/// `EAC()` is a function of the program. Its keys so far show that it leaves capitals alone, and nothing about an accent.
+#[test]
+fn an_accent_in_a_foxpro_key_stays_or_goes_but_always_in_one_way() {
+    let (input, parent, mut after) = replay("camera3");
+    let row = parent.files["SOCIOS.DBF"].len() - 1 + 6;
+    let name = [&b"SAMPLE, JOS\x90 ANDR\x90"[..], &[b' '; 33]].concat();
+    file(&mut after, "SOCIOS.DBF")[row..row + 33].copy_from_slice(&name[..33]);
+    let with = |one: u8, two: u8| {
+        let mut book = after.clone();
+        let cell = &mut file(&mut book, "SOCIOS.DBF")[row..row + 33];
+        (cell[11], cell[17]) = (one, two);
+        index_again(&mut book);
+        file(&mut book, "SOCIOS.DBF").clone_from(&after.files["SOCIOS.DBF"]);
+        whole_book("desk", &input, &parent, &book, &[MEMBER])
+    };
+    assert_eq!(with(0x90, 0x90), Ok(()));
+    assert_eq!(with(b'E', b'E'), Ok(()));
+    for (one, two) in [(b'E', 0x90), (0x90, b'E'), (b'!', b'!'), (b'F', b'F'), (b' ', b' ')] {
+        assert_eq!(with(one, two), Err("side"), "{one} {two}");
+    }
+}
+
+/// Some programs put an accented letter beside the plain one. The older keys show it, and a new name follows them.
+#[test]
+fn a_program_that_sorts_by_its_language_may_go_on() {
+    let (input, mut parent, mut after) = replay("alankar");
+    let like = |key: &[u8]| key.iter().map(|b| if *b == 0x90 { b'E' } else { *b }).collect::<Vec<u8>>();
+    let start = 450 + 36;
+    let width = after.files["ADDRESS.TRP"].len() - parent.files["ADDRESS.TRP"].len();
+    for book in [&mut parent, &mut after] {
+        for (row, name) in [(0, b"DORA"), (1, b"\x90MIL"), (2, b"FRED")] {
+            let cell = &mut file(book, "ADDRESS.TRP")[start + row * width..start + row * width + 40];
+            cell.fill(b' ');
+            cell[..4].copy_from_slice(name);
+        }
+    }
+    index_sorted(&mut parent, like);
+    let mut raw = after.clone();
+    index_sorted(&mut after, like);
+    index_again(&mut raw);
+    assert!(raw.files != after.files);
+    for kind in JOBS {
+        assert_eq!(whole_book(kind, &input, &parent, &after, &[PERSON]), Ok(()), "{kind}");
+        assert_eq!(whole_book(kind, &input, &parent, &raw, &[PERSON]), Err("side"), "{kind}");
+    }
+}
+
+/// A list that keeps one name of two leaves the other out. That is how the program made it.
+#[test]
+fn a_list_of_different_names_may_leave_out_a_second_one() {
+    let (input, parent, mut after) = replay("camera3");
+    let first = parent.files["SOCIOS.DBF"][609 + 6..609 + 39].to_vec();
+    let row = parent.files["SOCIOS.DBF"].len() - 1 + 6;
+    file(&mut after, "SOCIOS.DBF")[row..row + 33].copy_from_slice(&first);
+    let mut wrong = after.clone();
+    index_again(&mut after);
+    assert_eq!(after.files["SOCIOS01.CDX"][2562], 22);
+    assert_eq!(whole_book("desk", &input, &parent, &after, &[MEMBER]), Ok(()));
+    // The index knows the first one under another name, so nobody finds either of them.
+    file(&mut wrong, "SOCIOS.DBF")[609 + 300 + 6..609 + 300 + 39].copy_from_slice(&first);
+    index_again(&mut wrong);
+    file(&mut wrong, "SOCIOS.DBF")[609 + 6] = b'X';
+    assert_eq!(whole_book("desk", &input, &parent, &wrong, &["1", "2", MEMBER]), Err("side"));
 }

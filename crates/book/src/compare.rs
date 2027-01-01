@@ -52,7 +52,8 @@ const NO_DAY: &str = "the header has a day of the last change that does not exis
 fn day_is_kept_or_real(a: &[u8], b: &[u8]) -> bool {
     let (Some(old), Some(&[year, month, day])) = (a.get(1..4), b.get(1..4)) else { return false };
     let last = match month {
-        2 => 28 + u8::from(year % 4 == 0),
+        // 0 can be 2000 and 200 is 2100, which has no such day.
+        2 => 28 + u8::from(year % 4 == 0 && year != 200),
         4 | 6 | 9 | 11 => 30,
         1..=12 => 31,
         _ => 0,

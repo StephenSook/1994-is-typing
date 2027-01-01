@@ -12,6 +12,8 @@ use serde_json::{Value, json};
 const TABLE: &str = "CVBCLIEN.DBF";
 const INDEX: &str = "CVICLI1.NTX";
 const START: usize = 418;
+/// The last byte of a column in a row.
+const LAST: [(&str, usize); 2] = [("DATCLI", 156), ("CEPCLI", 93)];
 const WIDTH: usize = 178;
 const REAL: [&str; 19] = [
     "sccv", "alankar", "camera3", "dhpos", "fluxo-1", "fluxo-2", "fluxo-3", "fluxo-4", "fluxo-5", "kiosk-1", "kiosk-2", "kiosk-3",
@@ -100,7 +102,11 @@ fn every_real_add_can_be_undone() {
         let (add, parent, after) = replay(id);
         let Proof::Add { typed, .. } = &add.draft.proof else { panic!("an add") };
         let kept = other_rows(&add, &parent, &after);
-        let say = |i: &mut Value| i["undoes"]["otherRows"] = kept.clone();
+        let longer = grew(&add, &parent, &after);
+        let say = |i: &mut Value| {
+            i["undoes"]["otherRows"] = kept.clone();
+            i["undoes"]["grew"] = longer.clone();
+        };
         assert_eq!(undo(&add, &after, &after, &parent, 0, say), Ok(typed.file_row_key.clone()), "{id}");
         assert_eq!(undo(&add, &after, &after, &after, 0, as_it_is), Err("rows"), "{id}: nothing was undone");
     }
@@ -147,6 +153,25 @@ fn an_undo_that_takes_the_wrong_row_is_refused() {
     index[at + 4] = b'3';
     assert_eq!(undo(&add, &published, &head, &undone, 4, as_it_is), Err("rows"));
     assert_eq!(undo(&add, &published, &head, &undone, 4, |i| i["draft"]["goneRowKey"] = "24".into()), Err("rows"));
+    // Nothing is gone but an empty old place. Every row that is there is the same, so only the question for customer 23 can say no.
+    let (add, _, published) = replay("sccv");
+    let mut head = published.clone();
+    file(&mut head, TABLE)[START] = b'*';
+    let said = undo_why(&add, &published, &head, &published);
+    assert_eq!(said, "the record is still there");
+}
+
+/// The reason in words, for a rule that stands beside another one with the same code.
+fn undo_why(add: &Input, published: &BookSource, head: &BookSource, undone: &BookSource) -> String {
+    let mut why = String::new();
+    let mut input = None;
+    let keep = std::cell::RefCell::new(&mut input);
+    let _ = undo(add, published, head, undone, 1, |i| **keep.borrow_mut() = Some(i.clone()));
+    let input = serde_json::from_value(input.expect("input")).expect("input");
+    if let Err(reasons) = check(&input, head, undone, Some(&published.files)) {
+        why.clone_from(&reasons[0].why);
+    }
+    why
 }
 
 #[test]
@@ -225,6 +250,119 @@ fn an_undo_in_the_register_leaves_an_empty_place() {
     let mut other = undone.clone();
     file(&mut other, "KEYSHOP.TBL")[978 * 120 + 3] = b'x';
     assert_eq!(undo(&add, &published, &head, &other, 1, as_it_is), Err("rows"));
+}
+
+/// Every place holds an item but the one that the add took. The place that the undo gives back then looks like no other.
+#[test]
+fn an_undo_gives_back_the_last_free_place_of_the_register() {
+    let (mut add, mut parent, mut published) = replay("dhpos");
+    let item = published.files["KEYSHOP.TBL"][977 * 120..978 * 120].to_vec();
+    for place in (1..=2000).filter(|place| *place != 977) {
+        for book in [&mut parent, &mut published] {
+            let row = &mut file(book, "KEYSHOP.TBL")[place * 120..(place + 1) * 120];
+            if row[50..64] == [b' '; 14] {
+                row.copy_from_slice(&item);
+                row[50..64].copy_from_slice(format!("{:>14}", 8_000_000 + place).as_bytes());
+                file(book, "KEYSHOP.IDX")[place - 1] = ((8_000_000 + place) % 256) as u8;
+            }
+        }
+    }
+    let Proof::Add { typed, .. } = &mut add.draft.proof else { panic!("an add") };
+    (typed.rows_before, typed.rows_after) = (1999, 2000);
+    add.parent_sha = book_sha(&parent.files);
+    add.draft.sha = book_sha(&published.files);
+    check(&add, &parent, &published, None).expect("the add");
+    assert_eq!(undo(&add, &published, &published, &parent, 0, as_it_is), Ok("900099".into()));
+    let mut other = parent.clone();
+    file(&mut other, "KEYSHOP.TBL")[977 * 120 + 3] = b'x';
+    assert_eq!(undo(&add, &published, &published, &other, 0, as_it_is), Err("rows"), "words in an empty place");
+}
+
+/// Two customers were marked as deleted at the desk before the undo. They stay, and in their order.
+#[test]
+fn an_undo_keeps_the_order_of_the_deleted_rows() {
+    let (add, published, mut head, mut undone) = five();
+    for book in [&mut head, &mut undone] {
+        for row in [0, 1] {
+            file(book, TABLE)[START + row * WIDTH] = b'*';
+        }
+    }
+    assert_eq!(undo(&add, &published, &head, &undone, 5, as_it_is), Ok("23".into()));
+    let (one, two) = (START..START + WIDTH, START + WIDTH..START + 2 * WIDTH);
+    let first = undone.files[TABLE][one.clone()].to_vec();
+    let table = file(&mut undone, TABLE);
+    table.copy_within(two.clone(), START);
+    table[two].copy_from_slice(&first);
+    let index = file(&mut undone, INDEX);
+    let entry = |n: usize| 1024 + usize::from(u16::from_le_bytes([index[1026 + 2 * n], index[1027 + 2 * n]])) + 4;
+    let (a, b) = (entry(0), entry(1));
+    (index[a], index[b]) = (2, 1);
+    assert_eq!(undo(&add, &published, &head, &undone, 5, as_it_is), Err("rows"));
+}
+
+/// The dates and the counters that a map lets the program move belong to what the add or a later job wrote.
+#[test]
+fn an_undo_moves_no_date_and_no_counter_of_another_table() {
+    const SECOND: &str = "SECOND.DBF";
+    let (mut add, parent, published) = replay("sccv");
+    let (mut parent, mut published) = (parent, published);
+    let customers = parent.files[TABLE].clone();
+    let mut spec = parent.tables[0].clone();
+    spec.file = SECOND.into();
+    for book in [&mut parent, &mut published] {
+        book.files.insert(SECOND.into(), customers.clone());
+        book.tables.push(spec.clone());
+    }
+    for (column, kind) in [("DATCLI", SideKind::Date), ("CEPCLI", SideKind::Counter)] {
+        add.map.side_changes.push(contract::SideChange { column: Some(column.into()), ..allow(SECOND, kind) });
+    }
+    let Proof::Add { typed, .. } = &mut add.draft.proof else { panic!("an add") };
+    (typed.rows_before, typed.rows_after) = (44, 45);
+    add.parent_sha = book_sha(&parent.files);
+    add.draft.sha = book_sha(&published.files);
+    check(&add, &parent, &published, None).expect("the add");
+    assert_eq!(undo(&add, &published, &published, &parent, 0, as_it_is), Ok("23".into()));
+    let days = |i: &mut Value| i["machineDays"] = json!({ "start": "20261230", "end": "20261231" });
+    for (column, last) in LAST {
+        let mut other = parent.clone();
+        file(&mut other, SECOND)[START + last] += 1;
+        assert!(other.files != parent.files);
+        assert_eq!(undo(&add, &published, &published, &other, 0, days), Err("rows"), "{column}");
+    }
+}
+
+/// An undo may take away what the add wrote at the end of a file, and no more.
+#[test]
+fn an_undo_does_not_cut_or_erase_a_file() {
+    let mut through = Vec::new();
+    for (id, name) in
+        [("camera3", "SOCIOS01.CDX"), ("dhpos", "KEYSHOP.POS"), ("dhpos", "KEYSHOP.IDX"), ("sccv", INDEX), ("kiosk-1", "KUNDEN.IDX")]
+    {
+        let (add, parent, published) = replay(id);
+        let kept = grew(&add, &parent, &published);
+        let say = |i: &mut Value| i["undoes"]["grew"] = kept.clone();
+        assert!(undo(&add, &published, &published, &parent, 0, say).is_ok(), "{id}");
+        let right = &parent.files[name];
+        for (what, bytes) in [
+            ("one byte", b"X".to_vec()),
+            ("one byte less", right[..right.len() - 1].to_vec()),
+            ("zeros", vec![0; right.len()]),
+            ("spaces", vec![b' '; right.len()]),
+        ] {
+            let mut other = parent.clone();
+            *file(&mut other, name) = bytes;
+            if undo(&add, &published, &published, &other, 0, say).is_ok() {
+                through.push((id, name, what));
+            }
+        }
+    }
+    assert!(through.is_empty(), "{through:?}");
+}
+
+/// How many bytes the add put at the end of each file, as the database keeps it.
+fn grew(add: &Input, before: &BookSource, after: &BookSource) -> Value {
+    let answer = check(add, before, after, None).expect("the real add");
+    serde_json::to_value(answer).expect("answer")["grew"].clone()
 }
 
 /// The same undo in a book with a second table: two rows with a text in a memo file, one deleted row, an index and a counter.
@@ -388,4 +526,39 @@ fn an_undo_leaves_the_line_of_a_later_add() {
     wrong.files.insert(DISKS.into(), after.files[DISKS].clone());
     lose(&mut wrong, &[old + 1]);
     assert_eq!(undo(&add, &published, &after, &wrong, 1, say).map(drop), Err("rows"));
+}
+
+/// Another book in which the line of this add stands one place higher, because an earlier add was undone since. The same words
+/// stand there a second time, and the undo takes the right one of the two or none.
+#[test]
+fn an_undo_finds_its_line_after_an_earlier_undo() {
+    let (add, before, after) = replay("marjan-1");
+    let old = usize::from(before.files[DISKS][4]);
+    let kept = other_rows(&add, &before, &after);
+    let say = |i: &mut Value| i["undoes"]["otherRows"] = kept.clone();
+    let without = |book: &BookSource, lines: &[usize]| {
+        let mut book = book.clone();
+        lose(&mut book, lines);
+        book
+    };
+    let done = |head: &BookSource, lines: &[usize]| {
+        let mut undone = before.clone();
+        undone.files.insert(DISKS.into(), without(head, lines).files[DISKS].clone());
+        undo(&add, &after, head, &undone, 1, say).map(drop)
+    };
+    let head = without(&after, &[old - 1]);
+    assert_eq!(done(&head, &[old - 1]), Ok(()));
+    assert_eq!(done(&head, &[old - 2]), Err("rows"), "the line before its own");
+    // A later add wrote the same words. Its line is the last one now.
+    let mut head = after.clone();
+    let list = file(&mut head, DISKS);
+    let width = usize::from(list[10]);
+    let end = list.len() - 1;
+    let own = list[end - width..end].to_vec();
+    let mut other = own.clone();
+    other[width - 1] ^= 1;
+    list.splice(end..end, [other, own].concat());
+    list[4] += 2;
+    assert_eq!(done(&head, &[old]), Ok(()));
+    assert_eq!(done(&head, &[old + 2]), Err("rows"), "the line of the later add");
 }

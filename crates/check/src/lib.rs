@@ -1,4 +1,6 @@
 //! Compare a frozen save with the database request and independent copies.
+mod files;
+mod index_key;
 mod indexes;
 mod keys;
 mod own;
@@ -21,6 +23,8 @@ use std::collections::{BTreeMap, BTreeSet};
 pub type Files = BTreeMap<String, Vec<u8>>;
 /// A file name and the SHA-256 of the bytes of one row in it.
 pub type OtherRows = BTreeMap<String, String>;
+/// A file name and how many bytes longer it got.
+pub type Grew = BTreeMap<String, u32>;
 
 /// Only draft comes from the runner. Version history and field visibility
 /// cannot be recovered from DOS bytes. Load them from the same parent revision.
@@ -61,6 +65,8 @@ pub struct Answer {
     /// The row that this entry wrote into each table that the map does not describe. Keep it: an undo needs it as
     /// `undoes.otherRows`, and it is the only proof that such a row belongs to this entry.
     pub other_rows: OtherRows,
+    /// What this entry added to the length of each file that is no described table. Keep it with `otherRows`, as `undoes.grew`.
+    pub grew: Grew,
     pub receipt: ReceiptDraft,
 }
 
@@ -117,9 +123,7 @@ fn verify(i: &Input, parent: &BookSource, new: &BookSource, target: Option<&File
         || new.storage_table != map.text.storage.table
         || !new.tables.iter().any(|t| t.file == map.file && t.key_column == map.key_column)
         || parent.files.keys().chain(new.files.keys()).any(|s| s.is_empty() || *s != s.to_uppercase())
-        || [&map.text.storage, &map.text.screen, &map.text.input]
-            .iter()
-            .any(|m| text::Table::by_name(&m.table).is_none_or(|t| t.sha_hex() != m.table_sha))
+        || !values::letters_known(&map.text)
     {
         return Err(reason("map", &map.file, "check file names, layouts, key column and letter tables"));
     }
@@ -153,6 +157,7 @@ fn verify(i: &Input, parent: &BookSource, new: &BookSource, target: Option<&File
     };
     let before = rows::read(parent)?;
     let after = rows::read(new)?;
+    records::boxes_fit(map, rows::table(&after, &map.file)?)?;
     let (diff, row_changes) = if job.kind() == JobKind::Undo {
         undo::changes(i, parent, &before, &after, target)?
     } else {
@@ -163,6 +168,7 @@ fn verify(i: &Input, parent: &BookSource, new: &BookSource, target: Option<&File
         JobKind::Add | JobKind::Edit | JobKind::Undo => unread::check(i, parent, new, target)?,
         _ => OtherRows::new(),
     };
+    let grew = if job.kind() == JobKind::Add { files::grew(parent, new) } else { Grew::new() };
     // The receipt says that every other row stayed the same. So a date or a counter that the program moves
     // by itself is only allowed in the row of this entry, or in a table of its own.
     if !bulk {
@@ -170,11 +176,9 @@ fn verify(i: &Input, parent: &BookSource, new: &BookSource, target: Option<&File
         if row_changes.changed.iter().any(|r| r.file == map.file && Some(&r.key) != own) {
             return Err(reason("rows", &map.file, "another row changed"));
         }
-        // No reader knows what stands in an index or a counter file. But an old program adds to them when it saves,
-        // so one that is gone or shorter was damaged, and the next search would miss a customer.
-        if let Some((file, _)) = parent.files.iter().find(|(name, old)| new.files.get(*name).is_none_or(|now| now.len() < old.len())) {
-            return Err(reason("side", file, "a file is gone or got shorter"));
-        }
+    }
+    if job.kind() != JobKind::Restore {
+        files::check(i, parent, new)?;
     }
     // A restore gives back bytes that were accepted once.
     let by_program = matches!(job.kind(), JobKind::Desk | JobKind::Undo);
@@ -227,9 +231,10 @@ fn verify(i: &Input, parent: &BookSource, new: &BookSource, target: Option<&File
         table_sha: map.text.storage.table_sha.clone(),
         unchanged,
         diff,
-        records: records::of_changes(map, &row_changes),
+        records: records::of_changes(map, &row_changes, &before, &after),
         row_changes,
         other_rows,
+        grew,
         receipt,
     })
 }

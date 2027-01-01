@@ -3,10 +3,12 @@
 use contract::{BookSource, BookTable, FileError, FileProblem, Folder, Reader, Table};
 use std::collections::BTreeSet;
 
+pub mod cdx;
 mod compare;
 mod field;
 pub mod ntx;
 mod regions;
+mod twins;
 pub use compare::{compare, whole_book};
 // The format crates depend on book. Compile their readers once here so the
 // dispatcher can use both without adding a dependency in the other direction.
@@ -16,6 +18,7 @@ mod dbf;
 mod fixed;
 pub use dbf::Dbf;
 pub use fixed::Fixed;
+pub use twins::twin_key;
 
 pub trait Book {
     fn read(source: &BookSource) -> Result<Folder, FileError>;

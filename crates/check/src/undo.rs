@@ -1,8 +1,8 @@
 //! Take one record out again. The new book is the head without the row that one earlier job added, and nothing else differs.
 //!
 //! The book is made again on a side copy, so later rows may stand in other places. Their bytes and their order are the same.
-use crate::{Files, Input, OtherRows, Reason, book_sha, reason, rows};
-use contract::{BookSource, Checked, Diff, Folder, Job, Proof, ReceiptDraft, Row, RowChange};
+use crate::{Files, Grew, Input, OtherRows, Reason, book_sha, reason, rows};
+use contract::{BookSource, Checked, Diff, Folder, Job, Proof, ReceiptDraft, Row, RowChange, Vals};
 use serde::{Deserialize, Serialize};
 
 /// The add that is undone, as the database kept it. None of this comes from the runner.
@@ -16,6 +16,9 @@ pub struct Undoes {
     /// `Answer::other_rows` of that add, as the database kept it. Without it the undo takes no row out of another table.
     #[serde(default, skip_serializing_if = "OtherRows::is_empty")]
     pub other_rows: OtherRows,
+    /// `Answer::grew` of that add. Without it the undo makes no file shorter that nobody can read.
+    #[serde(default, skip_serializing_if = "Grew::is_empty")]
+    pub grew: Grew,
 }
 
 /// The row as it is in the head, after we know that it is the one that the add made and that nobody touched it since.
@@ -77,17 +80,15 @@ pub fn changes(
     if !stays.map(|(r, raw)| (&r.bytes, raw)).eq(new.live().map(|(r, raw)| (&r.bytes, raw))) {
         return Err(table("another record changed or is gone"));
     }
-    empty_places(&old, &new).ok_or_else(|| table("a place without a record changed"))?;
-    // Every other file and table, by the function that a typed entry goes through.
-    let (mut diff, mut changes) = rows::changes(&without(before, file), &without(after, file), &i.map, false)?;
-    if let Some(r) = diff.added.iter().chain(&diff.changed).chain(&diff.deleted).next() {
-        return Err(reason("rows", &r.file, "a record of another table changed"));
+    if !places_stay(&old, &new, row) {
+        return Err(table("a place without a record changed"));
     }
-    // What the program adds to an index or a counter when it saves is gone too, so the file may be shorter. But it is there.
-    if let Some((name, _)) =
-        before.files.iter().find(|(name, was)| after.files.get(*name).is_none_or(|now| now.is_empty() && !was.is_empty()))
-    {
-        return Err(reason("side", name, "a file is gone or empty"));
+    // Every other file and table, by the function that a typed entry goes through. That one lets dates and counters pass that
+    // the program moves by itself. An undo moves none: the add left them as they are, or a later job did.
+    let (mut diff, mut changes) = rows::changes(&without(before, file), &without(after, file), &i.map, false)?;
+    let moved = [&diff.added, &diff.changed, &diff.deleted, &changes.added, &changes.changed, &changes.deleted];
+    if let Some(r) = moved.into_iter().flatten().next() {
+        return Err(reason("rows", &r.file, "a record of another table changed"));
     }
     let gone = RowChange {
         file: file.clone(),
@@ -112,18 +113,29 @@ fn without(folder: &Folder, file: &str) -> Folder {
     rest
 }
 
-/// Deleted rows stay as they are. In a file with a fixed number of places the record leaves an empty one behind,
-/// and that looks like one of the empty places that are there already.
-fn empty_places(old: &rows::Raw, new: &rows::Raw) -> Option<()> {
-    let mut left: Vec<_> = new.dead().collect();
-    for place in old.dead() {
-        left.swap_remove(left.iter().position(|row| *row == place)?);
+/// The places without a record: what the fields say, because the text of a memo stands in another file, and the bytes.
+fn dead<'a>(table: &rows::Raw<'a>) -> Vec<(&'a Vals, &'a [u8])> {
+    table.places().iter().filter(|(r, _)| r.deleted).map(|(r, raw)| (&r.bytes, *raw)).collect()
+}
+
+/// Deleted rows stay as they are and where they are. In a file with a fixed number of places the record leaves an empty one
+/// behind, and the later ones may stand one place earlier.
+fn places_stay(old: &rows::Raw, new: &rows::Raw, gone: &Row) -> bool {
+    type Place<'a> = (&'a Row, &'a [u8]);
+    let same = |a: &Place, b: &Place| (a.0.deleted, &a.0.bytes, a.1) == (b.0.deleted, &b.0.bytes, b.1);
+    if new.len() + 1 == old.len() {
+        let rest = old.places().iter().filter(|(r, _)| r.number != gone.number);
+        return rest.zip(new.places()).all(|(a, b)| same(a, b));
     }
-    let one_less = new.len() + 1 == old.len();
-    let emptied = !old.dbf && new.len() == old.len();
-    match left[..] {
-        [] if one_less => Some(()),
-        [row] if emptied && old.dead().any(|place| place == row) => Some(()),
-        _ => None,
+    if old.dbf || new.len() != old.len() {
+        return false;
     }
+    let (was, mut now) = (dead(old), dead(new));
+    let at = was.iter().zip(&now).take_while(|(a, b)| a == b).count();
+    if at >= now.len() {
+        return false;
+    }
+    let freed = now.remove(at);
+    // No word is left in it, or it looks like another empty one. A full file has no other one to compare it with.
+    now == was && (was.contains(&freed) || freed.1.iter().all(|b| matches!(b, 0 | b' ' | b'0')))
 }

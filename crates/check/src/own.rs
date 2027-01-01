@@ -22,6 +22,8 @@ impl MachineDays {
 /// Every day that the program wrote is one of `machineDays`.
 pub fn days(i: &Input, before: &Folder, after: &Folder, diff: &Diff, changed: &[RowChange]) -> Result<(), Reason> {
     let visit = i.job.kind() == JobKind::Desk;
+    // Every captured add wrote the number of rows and the day beside it. An undo can bring back a file from before the add.
+    let adds = matches!(i.job.kind(), JobKind::Add | JobKind::Desk);
     let days = i.machine_days.as_ref();
     if let Some(d) = days
         && !(values::is_day(&d.start) && values::is_day(&d.end) && d.start <= d.end)
@@ -33,14 +35,15 @@ pub fn days(i: &Input, before: &Folder, after: &Folder, diff: &Diff, changed: &[
     for old in &before.tables {
         let head = |folder: &Folder| {
             let table = rows::raw(folder, &old.file)?;
-            Ok::<_, Reason>(table.dbf.then(|| table.head_day()).flatten())
+            Ok::<_, Reason>(table.dbf.then(|| table.head_day()).flatten().map(|day| (day, table.len())))
         };
         let (was, now) = (head(before)?, head(after)?);
-        heads.extend(now.filter(|_| was != now).map(|day| (&old.file, day)));
+        let written = was.zip(now).filter(|(was, now)| was.0 != now.0 || adds && was.1 != now.1);
+        heads.extend(written.map(|(_, now)| (&old.file, now.0)));
     }
     let described = |name: &String| before.tables.iter().any(|t| t.file == *name);
     for name in before.files.keys().filter(|name| !described(name)) {
-        heads.extend(unread::new_day(name, &before.files, &after.files).map(|day| (name, day)));
+        heads.extend(unread::new_day(name, &before.files, &after.files, adds).map(|day| (name, day)));
     }
     for (file, day) in heads {
         if !in_head(known()?, day, visit) {

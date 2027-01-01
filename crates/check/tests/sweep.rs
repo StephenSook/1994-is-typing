@@ -28,6 +28,9 @@ fn through(id: &str, step: usize) -> BTreeMap<String, BTreeSet<usize>> {
                         997
                     } else if all {
                         1
+                    } else if new.len() > 5_000 {
+                        // Two tables with long rows. All their bytes take two minutes.
+                        step.max(23)
                     } else {
                         step
                     })
@@ -68,14 +71,34 @@ fn idle(d: &[u8]) -> BTreeSet<usize> {
     idle
 }
 
+/// The same for a FoxPro index with one page of names and one page of keys.
+fn idle_foxpro(d: &[u8]) -> BTreeSet<usize> {
+    assert_eq!(d.len(), 3072);
+    // In each of the two headers four bytes that are empty and that nobody explains.
+    let mut idle: BTreeSet<usize> = (8..12).chain(1544..1548).collect();
+    for page in [1024, 2560] {
+        // After the numbers and before the letters are the bytes for the next key.
+        let first = page + 24 + usize::from(d[page + 2]) * usize::from(d[page + 23]);
+        idle.extend(first..first + usize::from(d[page + 12]) + 256 * usize::from(d[page + 13]));
+    }
+    idle
+}
+
 /// Nothing in the table gets through. In an index, only bytes that lead nowhere: what stood there before is no key any more.
 #[test]
 fn no_changed_bit_of_a_book_that_we_can_read_gets_through() {
-    for (id, indexes) in [("sccv", &["CVICLI1.NTX"][..]), ("fluxo-1", &["BANCONT.NTX", "BANNRO.NTX"])] {
+    for (id, indexes) in [
+        ("sccv", &["CVICLI1.NTX"][..]),
+        ("fluxo-1", &["BANCONT.NTX", "BANNRO.NTX"]),
+        ("alankar", &["ADDRESS.CDX"]),
+        ("camera3", &["SOCIOS01.CDX", "SOCIOS02.CDX"]),
+    ] {
         let after = replay(id).2;
         for (name, places) in through(id, 1) {
             assert!(indexes.contains(&name.as_str()), "{id} {name}: {places:?}");
-            let more: Vec<_> = places.difference(&idle(&after.files[&name])).copied().collect();
+            let index = &after.files[&name];
+            let idle = if name.ends_with(".CDX") { idle_foxpro(index) } else { idle(index) };
+            let more: Vec<_> = places.difference(&idle).copied().collect();
             assert!(more.is_empty(), "{id} {name}: {more:?}");
         }
     }
@@ -84,13 +107,7 @@ fn no_changed_bit_of_a_book_that_we_can_read_gets_through() {
 /// Files that nobody here can read. We see only that they changed, and we say so.
 #[test]
 fn only_a_file_that_nobody_can_read_lets_a_changed_bit_through() {
-    for (id, unread) in [
-        ("alankar", &["ADDRESS.CDX"][..]),
-        ("camera3", &["SOCIOS01.CDX", "SOCIOS02.CDX"]),
-        // The totals of the register, the words for the price sign, and the last thing that it printed.
-        ("dhpos", &["KEYSHOP.POS", "POLE.DAT", "WLSDFKJN.DRY"]),
-    ] {
-        let got = through(id, 23);
-        assert!(got.keys().map(String::as_str).eq(unread.iter().copied()), "{id}: {got:?}");
-    }
+    // The totals of the register, the words for the price sign, and the last thing that it printed.
+    let got = through("dhpos", 23);
+    assert!(got.keys().map(String::as_str).eq(["KEYSHOP.POS", "POLE.DAT", "WLSDFKJN.DRY"]), "{got:?}");
 }

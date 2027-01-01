@@ -18,6 +18,8 @@ pub struct Ntx<'a> {
     /// Each page also lists its free places, and the next new key goes into one of them. True when no two of all the places
     /// overlap, so that a new key cannot land on an old one.
     pub room: bool,
+    /// The start of every page of the tree.
+    pub live: BTreeSet<u32>,
 }
 
 fn two(d: &[u8], at: usize) -> Option<usize> {
@@ -48,7 +50,12 @@ pub fn read(d: &[u8]) -> Option<Ntx<'_>> {
     }
     let mut tree = Tree { file: d, key_len, most, seen: BTreeSet::new(), entries: Vec::new(), room: true };
     tree.walk(four(header, 4)?, DEEPEST)?;
-    Some(Ntx { expression, shape: &header[12..22], key_len, entries: tree.entries, room: tree.room })
+    // The next page that the program needs is written there, over the keys if the tree used it.
+    // What a free page says about the next free one is not checked, because no real book here has a free page.
+    if tree.seen.contains(&spare) {
+        return None;
+    }
+    Some(Ntx { expression, shape: &header[12..22], key_len, entries: tree.entries, room: tree.room, live: tree.seen })
 }
 
 struct Tree<'a> {

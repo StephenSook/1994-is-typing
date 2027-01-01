@@ -1,5 +1,8 @@
 //! Replay just the changed ranges of the captured files on the clean books.
 //! Both hashes and the expected field bytes came from the captures, independently of the reader.
+#[allow(dead_code)]
+pub mod foxpro;
+
 use check::{Answer, Input, book_sha, check};
 use contract::{BookSource, ProgramManifest, Vals};
 use serde::Deserialize;

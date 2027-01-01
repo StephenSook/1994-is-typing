@@ -29,3 +29,12 @@ fn a_number_has_a_digit_in_front_and_its_exact_places() {
         assert!(check::display(&number(places), s).is_err(), "{places} {s}");
     }
 }
+
+/// The German sharp s has no capital in the old tables, so it stays as it is in a box of capitals.
+#[test]
+fn a_letter_without_a_capital_fits_a_box_of_capitals() {
+    let b = rule(json!({"letters": "capitals"}));
+    for (word, fits) in [("WEIß", true), ("WEISS", true), ("WEIs", false), ("Ä", true), ("ä", false)] {
+        assert_eq!(check::fits(&b, word), fits, "{word}");
+    }
+}

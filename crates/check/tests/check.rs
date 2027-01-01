@@ -10,7 +10,7 @@ fn add() -> (Input, BookSource, BookSource) {
     let parent = mixed();
     let mut new = parent.clone();
     let rows = new.files.get_mut(DBF).expect("rows");
-    rows[4] = 3;
+    rows[1..5].copy_from_slice(&[26, 12, 31, 3]);
     rows.pop();
     rows.extend_from_slice(b"  24AL    ");
     rows.extend_from_slice(b"          \x1a");

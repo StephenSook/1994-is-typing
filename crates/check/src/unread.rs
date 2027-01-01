@@ -26,10 +26,13 @@ fn table(data: &[u8]) -> Option<Table<'_>> {
     matches!(end, [] | [26]).then(|| Table { head, rows: rows.chunks_exact(width), end })
 }
 
-/// The day in the head of a table that nobody described, when this job wrote another one.
-pub fn new_day(name: &str, before: &Files, after: &Files) -> Option<[u8; 3]> {
-    let day = |files: &Files| files.get(name).and_then(|d| table(d)).and_then(|t| <[u8; 3]>::try_from(&t.head[1..4]).ok());
-    day(after).filter(|now| day(before).as_ref() != Some(now))
+/// The day in the head of a table that nobody described, when this job wrote another one there, or with `adds` another number
+/// of rows.
+pub fn new_day(name: &str, before: &Files, after: &Files, adds: bool) -> Option<[u8; 3]> {
+    let head =
+        |files: &Files| files.get(name).and_then(|d| table(d)).and_then(|t| Some((<[u8; 3]>::try_from(&t.head[1..4]).ok()?, t.rows.len())));
+    let (was, now) = (head(before), head(after)?);
+    was.is_none_or(|was| was.0 != now.0 || adds && was.1 != now.1).then_some(now.0)
 }
 
 /// What one job may do to a table that the map does not describe. A new customer can bring one line, and the undo of it takes

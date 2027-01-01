@@ -1,9 +1,12 @@
 use crate::{Reason, keys, reason};
-use contract::{BookSource, Column, Diff, Folder, FormMap, Job, Proof, Row, RowChange, Table, Vals};
+use contract::{BookSource, Column, Diff, Folder, FormMap, Job, Proof, Row, RowChange, Table};
 use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet};
 
 pub fn read(source: &BookSource) -> Result<Folder, Reason> {
+    if let Some(file) = book::twin_key(source) {
+        return Err(reason("key", file, "a live key is missing, unreadable or repeated"));
+    }
     let folder = book::read_book(source).map_err(|e| reason("file", &e.file, &e.detail))?;
     let mut count = 0u32;
     for (table, spec) in folder.tables.iter().zip(&source.tables) {
@@ -63,9 +66,9 @@ impl<'a> Raw<'a> {
         self.records.iter().copied().filter(|(r, _)| !r.deleted)
     }
 
-    /// The bytes of each deleted row, and what its fields say, because the text of a memo stands in another file.
-    pub fn dead(&self) -> impl Iterator<Item = (&'a Vals, &'a [u8])> {
-        self.records.iter().filter(|(r, _)| r.deleted).map(|(r, raw)| (&r.bytes, *raw))
+    /// Every place in the order of the file, with a record in it or without.
+    pub fn places(&self) -> &[(&'a Row, &'a [u8])] {
+        &self.records
     }
 
     pub fn len(&self) -> usize {

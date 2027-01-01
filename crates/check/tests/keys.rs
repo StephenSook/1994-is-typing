@@ -3,7 +3,7 @@ mod saves;
 
 use check::{Input, book_sha, check};
 use contract::{BookSource, Proof};
-use saves::{edit_of, edited, replay, whole_book};
+use saves::{edit_of, edited, foxpro::index_again, replay, whole_book};
 
 /// A runner that believes what the file says: its hash, its list of files and its three keys all follow the file.
 #[track_caller]
@@ -32,6 +32,7 @@ fn member(number: &[u8; 5]) -> (Input, BookSource, BookSource) {
     let (input, parent, mut after) = replay("camera3");
     let at = parent.files[SOCIOS].len(); // the old end mark is the delete mark of the new row
     after.files.get_mut(SOCIOS).expect("members")[at..at + 5].copy_from_slice(number);
+    index_again(&mut after);
     (input, parent, after)
 }
 
@@ -72,6 +73,7 @@ fn two_old_rows_with_one_number_stop_the_book() {
     let last = parent.files[SOCIOS].len() - 1 - 300;
     for book in [&mut parent, &mut after] {
         book.files.get_mut(SOCIOS).expect("members")[last + 1..last + 6].copy_from_slice(b"00021");
+        index_again(book);
     }
     assert_eq!(answer(&input, &parent, &after, "23"), Err("key"));
 }
@@ -154,6 +156,7 @@ fn a_desk_visit_does_not_respell_a_number() {
         let last = parent.files[SOCIOS].len() - 1 - 300;
         assert_eq!(&data[last + 1..last + 6], b"   22");
         data[last + 1..last + 6].copy_from_slice(number);
+        index_again(&mut after);
         let keys: Vec<_> = [added, "23", gone].into_iter().filter(|k| !k.is_empty()).collect();
         whole_book("desk", &input, &parent, &after, &keys)
     };
@@ -172,6 +175,7 @@ fn a_whole_book_brings_no_new_key_that_is_not_a_number() {
     let with = |number: &[u8; 5]| {
         let mut book = after.clone();
         book.files.get_mut(SOCIOS).expect("members")[last + 1..last + 6].copy_from_slice(number);
+        index_again(&mut book);
         book
     };
     for kind in ["desk", "import"] {
@@ -185,8 +189,10 @@ fn a_whole_book_brings_no_new_key_that_is_not_a_number() {
         // One that was there before we came does not stop the work of today.
         let (mut old, mut now) = (parent.clone(), with(b"*****"));
         old.files.get_mut(SOCIOS).expect("members")[last + 1..last + 6].copy_from_slice(b"*****");
+        index_again(&mut old);
         assert_eq!(whole_book(kind, &input, &old, &now, &["23"]), Ok(()), "{kind}");
         now.files.get_mut(SOCIOS).expect("members")[last + 10] ^= 1;
+        index_again(&mut now);
         assert_eq!(whole_book(kind, &input, &old, &now, &["23", "*****"]), Ok(()), "{kind}");
     }
 }
@@ -204,6 +210,7 @@ fn a_desk_visit_writes_a_number_as_the_program_does() {
     ] {
         let mut book = after.clone();
         book.files.get_mut(SOCIOS).expect("members")[last + 1..last + 6].copy_from_slice(number);
+        index_again(&mut book);
         assert_eq!(whole_book("desk", &input, &parent, &book, keys), Err("key"), "{keys:?}");
         assert_eq!(whole_book("import", &input, &parent, &book, keys), Ok(()), "{keys:?}");
     }
@@ -274,6 +281,7 @@ fn set_name(book: &mut BookSource, at: usize, name: &str) {
     let cell = &mut book.files.get_mut("ADDRESS.TRP").expect("people")[at..at + 40];
     cell.fill(b' ');
     cell[..name.len()].copy_from_slice(name.as_bytes());
+    index_again(book);
 }
 
 #[test]
@@ -366,6 +374,7 @@ fn two_people(old: &str, new: &str) -> Result<(), &'static str> {
         let cell = &mut book.files.get_mut("ADDRESS.TRP").expect("people")[row + 36..row + 76];
         cell.fill(b' ');
         cell[..bytes(name).len()].copy_from_slice(&bytes(name));
+        index_again(book);
     };
     write(&mut parent, end - width, old);
     write(&mut after, end - width, old);

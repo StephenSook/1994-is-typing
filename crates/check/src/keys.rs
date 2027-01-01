@@ -54,6 +54,28 @@ pub fn capital(c: char) -> char {
     }
 }
 
+/// The letter under the accent, for the languages that we have programs in.
+pub fn without_accent(c: char) -> char {
+    const LETTERS: [(char, &str); 15] = [
+        ('A', "ÀÁÂÃÄÅ"),
+        ('C', "Ç"),
+        ('E', "ÈÉÊË"),
+        ('I', "ÌÍÎÏ"),
+        ('N', "Ñ"),
+        ('O', "ÒÓÔÕÖ"),
+        ('U', "ÙÚÛÜ"),
+        ('Y', "Ý"),
+        ('a', "àáâãäå"),
+        ('c', "ç"),
+        ('e', "èéêë"),
+        ('i', "ìíîï"),
+        ('n', "ñ"),
+        ('o', "òóôõö"),
+        ('u', "ùúûü"),
+    ];
+    LETTERS.iter().find(|(_, all)| all.contains(c)).map_or(c, |(plain, _)| *plain)
+}
+
 /// Compare additions with one another and with every old name, even a name removed in this visit.
 /// Two old names may already look alike. They do not stop an unrelated addition.
 pub fn distinct<'a>(before: &Table, c: &Column, mut added: impl Iterator<Item = &'a str>) -> Result<(), Reason> {

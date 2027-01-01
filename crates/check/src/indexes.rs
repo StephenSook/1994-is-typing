@@ -1,160 +1,288 @@
 //! The old program finds a record through its own index. A save that leaves the record out of it is lost work:
 //! the row is in the file, and nobody at the counter can open it.
 //!
-//! We claim only what we can read. A Clipper index (NTX) says in its header what its keys are made of. When that names the
-//! key of our table, and the index led to every record before, it must do so after. Of any other index we can only see
-//! whether it changed.
-use crate::{Reason, reason, rows, values};
-use book::ntx::{self, Ntx};
-use contract::{Column, Folder, FormMap, Row, SideKind, Table};
-use std::collections::BTreeSet;
+//! We read two kinds: Clipper (NTX) and FoxPro (CDX). Both say in their header what their keys are made of. When that is a
+//! rule that we know, and the index led to every record before, it must do so after. A byte or an order that no rule settles
+//! must be as the older keys show it. Of any other index we can only see whether it changed.
+use crate::{
+    Reason, files,
+    index_key::{Byte, Key},
+    keys, reason, rows,
+};
+use book::{cdx, ntx};
+use contract::{Folder, FormMap, Row, SideKind, Table};
+use std::collections::{BTreeMap, BTreeSet};
+
+/// One index. A FoxPro file can hold more than one of them.
+struct Index {
+    name: Vec<u8>,
+    expression: String,
+    shape: Vec<u8>,
+    key_len: usize,
+    foxpro: bool,
+    /// Of records with the same key only one is in here.
+    unique: bool,
+    partial: bool,
+    room: bool,
+    entries: Vec<(u32, Vec<u8>)>,
+}
+
+/// None for a file that is no index of these two kinds, or a damaged one.
+fn open(data: &[u8], table: Option<&Table>) -> Option<Vec<Index>> {
+    if let Some(i) = ntx::read(data) {
+        let entries = i.entries.iter().map(|(n, k)| (*n, k.to_vec())).collect();
+        let (expression, shape) = (i.expression.to_owned(), i.shape.to_vec());
+        let plain = Index {
+            name: vec![],
+            expression,
+            shape,
+            key_len: i.key_len,
+            foxpro: false,
+            unique: false,
+            partial: false,
+            room: i.room,
+            entries,
+        };
+        return Some(vec![plain]);
+    }
+    let number = |rule: &str| {
+        let name = rule.rsplit("->").next().unwrap_or(rule).trim();
+        table.is_some_and(|t| t.columns.iter().any(|c| c.name.eq_ignore_ascii_case(name) && c.kind != "C"))
+    };
+    let file = cdx::read(data, number)?;
+    let tags = file.tags.into_iter().map(|t| Index {
+        name: t.name,
+        expression: t.expression.to_owned(),
+        shape: [file.shape, t.shape].concat(),
+        key_len: t.key_len,
+        foxpro: true,
+        unique: t.unique,
+        partial: t.partial,
+        room: true,
+        entries: t.entries,
+    });
+    Some(tags.collect())
+}
+
+fn listed(map: &FormMap) -> BTreeSet<&str> {
+    map.side_changes.iter().filter(|s| s.kind == SideKind::Index && s.column.is_none()).map(|s| s.file.as_str()).collect()
+}
+
+/// The indexes of our table, each with its rule, and which one it is in its file.
+fn ours<'a>(files: &'a [(&str, Vec<Index>)], table: &'a Table, map: &FormMap) -> Vec<(&'a str, usize, &'a Index, Key<'a>)> {
+    let mut read = Vec::new();
+    for (file, tags) in files {
+        for (at, index) in tags.iter().enumerate().filter(|(_, index)| !index.partial) {
+            read.extend(Key::parse(&index.expression, index.key_len, index.foxpro, table).map(|key| (*file, at, index, key)));
+        }
+    }
+    // `BAN->BANCO` belongs to our table when another index calls our key `BAN->NCONTA`.
+    let aliases: BTreeSet<String> =
+        read.iter().filter(|(.., key)| key.names(&map.key_column)).flat_map(|(.., key)| key.aliases().cloned()).collect();
+    read.retain(|(file, _, _, key)| {
+        key.names(&map.key_column) || is_named_after(file, &map.file) || key.aliases().any(|a| aliases.contains(a))
+    });
+    read
+}
 
 pub fn check(before: &Folder, after: &Folder, map: &FormMap) -> Result<(), Reason> {
     let (old, new) = (rows::table(before, &map.file)?, rows::table(after, &map.file)?);
-    let listed: BTreeSet<&str> =
-        map.side_changes.iter().filter(|s| s.kind == SideKind::Index && s.column.is_none()).map(|s| s.file.as_str()).collect();
-    let read: Vec<_> = listed
-        .iter()
-        .filter_map(|file| before.files.get(*file).and_then(|d| ntx::read(d)).map(|index| (*file, index)))
-        .filter_map(|(file, index)| Key::parse(index.expression, old).map(|key| (file, index, key)))
-        .collect();
-    // `BAN->BANCO` belongs to our table when another index calls our key `BAN->NCONTA`.
-    let names_key = |key: &Key| key.parts.iter().any(|p| p.column.name == map.key_column);
-    let aliases: BTreeSet<_> =
-        read.iter().filter(|(_, _, key)| names_key(key)).flat_map(|(_, _, key)| &key.parts).filter_map(|p| p.alias.as_ref()).collect();
-    for (file, index, key) in &read {
-        let ours = names_key(key) || key.parts.iter().any(|p| p.alias.as_ref().is_some_and(|a| aliases.contains(a)));
-        if !ours || !key.leads_to_all(index, old) {
+    let bad = |file: &str, why| Err(reason("side", file, why));
+    let listed = listed(map);
+    let mut read = Vec::new();
+    for (file, data) in &before.files {
+        let Some(tags) = open(data, Some(old)) else { continue };
+        let now = after.files.get(file);
+        let Some(after) = now.and_then(|d| open(d, Some(new))) else {
+            if now.is_some() || listed.contains(file.as_str()) {
+                return bad(file, "the index is damaged or gone");
+            }
             continue;
-        }
-        let good = after.files.get(*file).and_then(|d| ntx::read(d)).is_some_and(|now| {
-            (now.expression, now.shape) == (index.expression, index.shape) && key.leads_to_all(&now, new) && (now.room || !index.room)
-        });
-        if !good {
-            return Err(reason("side", file, "the index does not lead to every record, or a new one would land on an old one"));
+        };
+        if listed.contains(file.as_str()) {
+            let head = |tags: &[Index]| tags.iter().map(|t| (t.name.clone(), t.expression.clone(), t.shape.clone())).collect::<Vec<_>>();
+            if head(&tags) != head(&after) {
+                return bad(file, "the index is made in another way than before");
+            }
+            if tags.iter().zip(&after).any(|(was, now)| was.room && !now.room) {
+                return bad(file, "a new record in the index would land on an old one");
+            }
+            read.push((file.as_str(), tags, after));
         }
     }
-    for file in listed.into_iter().filter(|file| is_named_after(file, &map.file)) {
+    let (was, is): (Vec<_>, Vec<_>) = read.into_iter().map(|(file, tags, after)| ((file, tags), after)).unzip();
+    let mut led = BTreeSet::new();
+    for (file, at, index, key) in ours(&was, old, map) {
+        let Some(shown) = Shown::by(&key, index, old, map) else { continue };
+        let now = was.iter().position(|(name, _)| *name == file).and_then(|n| is[n].get(at));
+        if !now.is_some_and(|now| shown.leads_to_all(&key, now, new, map)) {
+            return bad(file, "the index does not lead to every record");
+        }
+        led.insert(file);
+    }
+    // All that we can see of the others. A list of different names may stay as it was, and that one leads to every record.
+    for file in listed.into_iter().filter(|file| is_named_after(file, &map.file) && !led.contains(file)) {
         let (a, b) = (before.files.get(file), after.files.get(file));
         if a.is_some() && (b.is_none() || new.rows.len() != old.rows.len() && a == b) {
-            return Err(reason("side", file, "the index did not follow the change of the table"));
+            return bad(file, "the index did not follow the change of the table");
         }
     }
     Ok(())
 }
 
-/// `ADDRESS.CDX`, and `SOCIOS01.CDX` for `SOCIOS.DBF`. The name is all we have for an index that we cannot read.
+/// A book without an older one beside it. An index that we can read and that does not lead to every record is broken, and so
+/// is an erased one and a damaged Clipper index. Of a FoxPro file that we cannot read we do not know if it is damaged or new to us.
+pub fn alone(folder: &Folder, map: &FormMap) -> Result<(), Reason> {
+    let table = rows::table(folder, &map.file)?;
+    let bad = |file: &str, why| Err(reason("side", file, why));
+    let mut files = Vec::new();
+    for file in listed(map) {
+        let Some(data) = folder.files.get(file) else { continue };
+        let clipper = data.len() > 278 && data[..2] == [6, 0] && data[278] == 0;
+        match open(data, Some(table)) {
+            Some(tags) => files.push((file, tags)),
+            None if clipper || files::one_byte_only(data) => return bad(file, "the index is damaged"),
+            None => {}
+        }
+    }
+    for (file, _, index, key) in ours(&files, table, map) {
+        if Shown::by(&key, index, table, map).is_none() {
+            return bad(file, "the index does not lead to every record");
+        }
+    }
+    Ok(())
+}
+
+/// `ADDRESS.CDX`, and `SOCIOS01.CDX` for `SOCIOS.DBF`.
 fn is_named_after(index: &str, table: &str) -> bool {
     let stem = |s: &str| s.rsplit_once('.').map_or(s, |(stem, _)| stem).to_owned();
     stem(index).strip_prefix(&stem(table)).is_some_and(|rest| rest.bytes().all(|b| b.is_ascii_digit()))
 }
 
-enum Form {
-    /// The column alone. A number then has zeros in front.
-    Plain,
-    /// `STR()`, with the width of the result.
-    Str(usize),
-    Upper,
+/// What the keys of an index show about the program, beyond the words of the rule.
+#[derive(Clone, Default)]
+struct Shown {
+    /// A letter, by the part of the key, and what the program made of it.
+    letters: BTreeMap<(usize, u8), u8>,
+    /// The same for a whole piece of a key.
+    pieces: BTreeMap<(usize, Vec<u8>), Vec<u8>>,
+    /// The first of these two bytes comes before the second one.
+    first: BTreeSet<(u8, u8)>,
+    /// Rows that a list of different keys leaves out.
+    left_out: BTreeSet<Vec<Vec<u8>>>,
 }
 
-struct Part<'a> {
-    alias: Option<String>,
-    column: &'a Column,
-    form: Form,
-}
-
-/// The rule that makes a key out of a row.
-struct Key<'a> {
-    parts: Vec<Part<'a>>,
-}
-
-impl<'a> Key<'a> {
-    /// None for a rule with anything in it that we do not know.
-    fn parse(expression: &str, table: &'a Table) -> Option<Self> {
-        let parts = expression.split('+').map(|term| Part::parse(term, table)).collect::<Option<Vec<_>>>()?;
-        // Clipper joins only texts. A number or a date can stand alone.
-        let joins = parts.len() == 1 || parts.iter().all(|p| p.column.kind == "C" || matches!(p.form, Form::Str(_)));
-        joins.then_some(Self { parts })
+impl Shown {
+    /// None when the index does not lead to every record, or when it follows a rule that we do not know.
+    fn by(key: &Key, index: &Index, table: &Table, map: &FormMap) -> Option<Self> {
+        let mut shown = Self::default();
+        let missing = shown.entries(key, index, table, &|_, _| true)?;
+        for pair in index.entries.windows(2) {
+            if let Some((x, y)) = differ(&pair[0].1, &pair[1].1) {
+                if x > y && known(x, y) {
+                    return None;
+                }
+                shown.first.insert((x, y));
+            }
+        }
+        // Everything that follows from what was seen: a before b and b before c.
+        loop {
+            let more: Vec<_> = shown
+                .first
+                .iter()
+                .flat_map(|(a, b)| shown.first.range((*b, 0)..=(*b, u8::MAX)).map(|(_, c)| (*a, *c)))
+                .filter(|pair| !shown.first.contains(pair))
+                .collect();
+            if more.is_empty() {
+                break;
+            }
+            shown.first.extend(more);
+        }
+        for row in missing {
+            if !shown.has_twin(key, index, row, map) {
+                return None;
+            }
+            shown.left_out.insert(key.of(row).into_iter().map(|(stored, _)| stored).collect());
+        }
+        Some(shown)
     }
 
     /// Every record once, each under its own key, and in an order in which a search finds it.
-    fn leads_to_all(&self, index: &Ntx, table: &Table) -> bool {
+    fn leads_to_all(&self, key: &Key, index: &Index, table: &Table, map: &FormMap) -> bool {
+        let mut shown = self.clone();
+        let Some(missing) = shown.entries(key, index, table, &|from, to| may_become(from, to, map)) else { return false };
+        index.entries.windows(2).all(|pair| self.in_order(&pair[0].1, &pair[1].1))
+            && missing.into_iter().all(|row| {
+                let words: Vec<_> = key.of(row).into_iter().map(|(stored, _)| stored).collect();
+                self.left_out.contains(&words) || shown.has_twin(key, index, row, map)
+            })
+    }
+
+    /// Compares every entry with its record and learns from it. The answer is the rows without an entry, which only a list
+    /// of different keys has. `may` says what a letter may become that no key has shown so far.
+    fn entries<'t>(&mut self, key: &Key, index: &Index, table: &'t Table, may: &dyn Fn(u8, u8) -> bool) -> Option<Vec<&'t Row>> {
         let mut left: BTreeSet<u32> = table.rows.iter().map(|r| r.number).collect();
-        index.entries.len() == table.rows.len()
-            && index
-                .entries
-                .iter()
-                .all(|(number, key)| left.remove(number) && table.rows.get(*number as usize - 1).is_some_and(|row| self.is_of(row, key)))
-            && index.entries.windows(2).all(|pair| in_order(pair[0].1, pair[1].1))
-    }
-
-    fn is_of(&self, row: &Row, key: &[u8]) -> bool {
-        let want: Vec<Option<u8>> = self.parts.iter().flat_map(|p| p.letters(row)).collect();
-        want.len() == key.len() && want.iter().zip(key).all(|(want, have)| want.is_none_or(|w| w == *have))
-    }
-}
-
-/// Some programs sort their letters by the rules of a language. Only digits and capitals stand the same way in all of them.
-fn in_order(a: &[u8], b: &[u8]) -> bool {
-    let known = |x: u8, y: u8| [x, y].iter().all(|c| matches!(c, b' ' | b'0'..=b'9')) || [x, y].iter().all(u8::is_ascii_uppercase);
-    a.iter().zip(b).find(|(x, y)| x != y).is_none_or(|(x, y)| x < y || !known(*x, *y))
-}
-
-impl<'a> Part<'a> {
-    fn parse(term: &str, table: &'a Table) -> Option<Self> {
-        let term = term.trim().to_ascii_uppercase();
-        let inside = |name: &str| term.strip_prefix(name)?.trim_start().strip_prefix('(')?.strip_suffix(')').map(str::to_owned);
-        let (name, form) = if let Some(inside) = inside("STR") {
-            let mut words = inside.split(',').map(str::trim);
-            let name = words.next()?.to_owned();
-            let numbers = words.map(|w| w.parse::<usize>().ok()).collect::<Option<Vec<_>>>()?;
-            let (_, column) = find(&name, table)?;
-            let (width, places) = match numbers[..] {
-                [] => (column.len as usize, usize::from(column.places)),
-                [width] => (width, 0),
-                [width, places] => (width, places),
-                _ => return None,
-            };
-            if !matches!(column.kind.as_str(), "N" | "F") || places != usize::from(column.places) || width > 256 {
+        for (number, have) in &index.entries {
+            let row = table.rows.get((*number as usize).checked_sub(1)?)?;
+            if !left.remove(number) || !self.is_key(key, row, have, may) {
                 return None;
             }
-            (name, Form::Str(width))
-        } else if let Some(name) = inside("UPPER") {
-            find(&name, table).filter(|(_, c)| c.kind == "C")?;
-            (name, Form::Upper)
-        } else {
-            find(&term, table).filter(|(_, c)| matches!(c.kind.as_str(), "C" | "N" | "F" | "D"))?;
-            (term.clone(), Form::Plain)
-        };
-        let (alias, column) = find(&name, table)?;
-        Some(Self { alias, column, form })
+        }
+        (left.is_empty() || index.unique).then(|| table.rows.iter().filter(|r| left.contains(&r.number)).collect())
     }
 
-    /// The letters of this part of the key. None for a letter that we cannot be sure of.
-    fn letters(&self, row: &Row) -> Vec<Option<u8>> {
-        let stored = row.bytes.get(&self.column.name).map_or("", String::as_str);
-        let stored: Vec<u8> = (0..stored.len() / 2).filter_map(|i| u8::from_str_radix(stored.get(2 * i..2 * i + 2)?, 16).ok()).collect();
-        let number = matches!(self.column.kind.as_str(), "N" | "F");
-        let (width, fill) = match self.form {
-            Form::Plain if !number => return stored.into_iter().map(Some).collect(),
-            // Some programs make capitals of letters with accents and some do not.
-            Form::Upper => return stored.into_iter().map(|b| b.is_ascii().then(|| b.to_ascii_uppercase())).collect(),
-            Form::Plain => (stored.len(), b'0'),
-            Form::Str(width) => (width, b' '),
-        };
-        // Clipper writes a number below zero, and one that did not fit, in ways of its own.
-        let digits = stored.trim_ascii();
-        let sure = std::str::from_utf8(digits).is_ok_and(|s| !s.starts_with('-') && values::plain_number(s, self.column.places));
-        if !sure || digits.len() > width {
-            return vec![None; width];
-        }
-        std::iter::repeat_n(fill, width - digits.len()).chain(digits.iter().copied()).map(Some).collect()
+    fn is_key(&mut self, key: &Key, row: &Row, have: &[u8], may: &dyn Fn(u8, u8) -> bool) -> bool {
+        key.of(row).into_iter().zip(key.pieces(have)).enumerate().all(|(part, ((stored, want), have))| {
+            let Some(want) = want else {
+                // No rule says how this looks. In the older book that is a lesson, and in the new one a guess.
+                let seen = self.pieces.get(&(part, stored.clone())).map(|p| p == have);
+                if seen.is_none() && may(0, 1) {
+                    self.pieces.insert((part, stored), have.to_vec());
+                }
+                return seen.unwrap_or(may(0, 1));
+            };
+            want.len() == have.len()
+                && want.iter().zip(have).all(|(want, have)| match *want {
+                    Byte::Is(b) => b == *have,
+                    Byte::From(b) => match self.letters.get(&(part, b)) {
+                        Some(shown) => shown == have,
+                        None => may(b, *have) && self.letters.insert((part, b), *have).is_none(),
+                    },
+                })
+        })
+    }
+
+    /// Another record with the same key is in the index.
+    fn has_twin(&self, key: &Key, index: &Index, row: &Row, map: &FormMap) -> bool {
+        index.unique && index.entries.iter().any(|(_, have)| self.clone().is_key(key, row, have, &|from, to| may_become(from, to, map)))
+    }
+
+    /// The order of bytes, unless the older keys show another one. Some programs sort by the rules of a language.
+    fn in_order(&self, a: &[u8], b: &[u8]) -> bool {
+        differ(a, b).is_none_or(|(x, y)| match (self.first.contains(&(x, y)), self.first.contains(&(y, x))) {
+            (true, back) => !back,
+            (false, true) => false,
+            (false, false) => x < y,
+        })
     }
 }
 
-/// `BAN->NCONTA` or `NCONTA`: the short name of a table, if there is one, and a column of ours.
-fn find<'a>(name: &str, table: &'a Table) -> Option<(Option<String>, &'a Column)> {
-    let (alias, name) = name.split_once("->").map_or((None, name), |(alias, name)| (Some(alias.trim().to_owned()), name));
-    let column = table.columns.iter().find(|c| c.name.eq_ignore_ascii_case(name.trim()))?;
-    Some((alias, column))
+fn differ(a: &[u8], b: &[u8]) -> Option<(u8, u8)> {
+    a.iter().copied().zip(b.iter().copied()).find(|(x, y)| x != y)
+}
+
+/// Digits and capitals stand in their own order in every language.
+fn known(x: u8, y: u8) -> bool {
+    [x, y].iter().all(|c| matches!(c, b' ' | b'0'..=b'9')) || [x, y].iter().all(u8::is_ascii_uppercase)
+}
+
+/// What a program can make of a letter: nothing, its capital, or the one without an accent.
+fn may_become(from: u8, to: u8, map: &FormMap) -> bool {
+    if from == to {
+        return true;
+    }
+    let table = text::Table::by_name(&map.text.storage.table);
+    let Some((a, b)) = table.and_then(|t| t.letter(from).zip(t.letter(to))) else { return false };
+    let plain = keys::without_accent(a);
+    a.is_alphabetic() && [keys::capital(a), plain, keys::capital(plain)].contains(&b)
 }
