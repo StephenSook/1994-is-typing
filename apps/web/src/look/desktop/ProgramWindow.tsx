@@ -4,6 +4,7 @@ import { OldComputer } from '../../desk/OldComputer';
 import { OldKeys } from '../../desk/OldKeys';
 import type { DeskState } from '../../desk/types';
 import { useOffer } from '../../desk/useOffer';
+import { useSize } from '../../desk/useSize';
 import { whatNow } from '../../desk/whatNow';
 import { useWords } from '../../words/use';
 import { ByteStrip } from './ByteStrip';
@@ -11,6 +12,7 @@ import { ByteStrip } from './ByteStrip';
 /** The old program itself, and under it one line on what it does now. */
 export function ProgramWindow({ state, zoom, onView }: { state: DeskState; zoom?: OldScreenProps['zoom']; onView?: (view: OldScreenView | null) => void }) {
   const { t } = useWords();
+  const [, height] = useSize();
   const { now, act, form, machine } = state;
   const offered = useOffer(state);
   const keyboard = now.page?.keyboard;
@@ -27,7 +29,7 @@ export function ProgramWindow({ state, zoom, onView }: { state: DeskState; zoom?
   // While nothing runs the changed file says more than "nothing to type". The words stay for people who listen.
   const rests = !!bytes && now.link === 'open' && !jobs.some((j) => j.state === 'waiting' || j.state === 'typing' || j.state === 'checking');
   return (
-    <div className="program">
+    <div className="program" tabIndex={zoom && height < 620 ? 0 : undefined}>
       <div className="program-glass"><OldComputer state={state} zoom={zoom} onView={onView} /></div>
       {/* When there is no computer, or none that answers, the glass itself says why. */}
       {machine === 'none' || offered ? null : mine && act.press ? <OldKeys state={state} /> : (

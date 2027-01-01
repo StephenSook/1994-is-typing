@@ -43,6 +43,7 @@
 .program-glass { display: grid; place-items: center; padding: 8px 0; background: #000; }
 @media (max-height: 619px) {
   .win .program { max-height: var(--room); overflow-y: auto; }
+  .win .program:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
 }
 .program-foot { display: flex; align-items: center; gap: 16px; min-height: 60px; padding: 0 12px; border-top: 2px solid var(--ink); }
 .program-foot > p:first-child:not(.sr-only), .program-foot > .bytes { flex: 1 1 auto; }

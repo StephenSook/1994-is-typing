@@ -1,3 +1,4 @@
+import { audit } from '../grid/audit.ts';
 import { expect, test } from './shop.ts';
 import { door } from '../grid/gate.ts';
 
@@ -172,4 +173,17 @@ test('768 by 568 own keys and form can share a short page', async ({ page, shop 
   await page.getByRole('menuitem', { name: 'Take the keyboard' }).click();
   await page.locator('.old-keys input').waitFor();
   expect(await page.locator('.ph').evaluate(form => form.clientHeight >= 48)).toBe(true);
+});
+
+test('1100 by 480 starting program scrolls by keyboard without Take', async ({ page }) => {
+  await door(page, 'machine');
+  await page.setViewportSize({ width: 1100, height: 480 });
+  const program = page.locator('.win .program');
+  await program.waitFor();
+  expect.soft(await audit(page, 'en', 100, 'machine')).not.toContain('axe serious scrollable-region-focusable .program');
+  await page.locator('#win-program .win-title').focus();
+  await page.keyboard.press('Tab');
+  expect(await program.evaluate(el => el === document.activeElement)).toBe(true);
+  await page.keyboard.press('PageDown');
+  await expect.poll(() => program.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
 });
