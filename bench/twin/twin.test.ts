@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { approve, BOXES } from '../../apps/web/src/local/sccv';
@@ -134,8 +135,15 @@ test('the first step where the two differ', () => {
   expect(parting([begin, key('7', 'postcode'), key('0', 'postcode')], [begin, key('7', 'postcode')])).not.toBeNull();
 });
 
-test('the kept result belongs to these jobs, and its controls went red', () => {
-  const kept = JSON.parse(readFileSync(new URL('../../docs/results/twin.json', import.meta.url), 'utf8'));
+const result = (name: string) => readFileSync(new URL(`../../docs/results/${name}`, import.meta.url), 'utf8');
+
+test('the first run stays as it was, also the three that got past ours', () => {
+  expect(createHash('sha256').update(result('twin.json')).digest('hex')).toBe('a28d294cb3ae83a8f7ae352734bb9874e3f051e51c20252a9d91c8b1f951f56e');
+  expect(result('twin.md')).toContain('**Ours failed here:** record changed at the desk, 3 of 3.');
+});
+
+test.each(['twin.json'])('the kept result %s belongs to these jobs, and its controls went red', (name) => {
+  const kept = JSON.parse(result(name));
   expect(kept.rounds).toHaveLength(3);
   for (const r of kept.rounds) for (const side of ['plain', 'ours']) expect(r.sides[side].runs).toHaveLength(20);
   expect(kept.faults.flatMap((f: { cases: { id: string; what: string }[] }) => f.cases.map((c) => [c.id, c.what]))).toEqual(FAULTS.flatMap((f) => f.cases.map((c) => [c.id, c.what])));

@@ -1,9 +1,10 @@
 // The twin: a plain typer beside ours. Real browser, real old program, nothing recorded.
 //   make prove                                  runs everything and prints the table
-//   pnpm exec node bench/twin/run.mjs --write   the same, and keeps it in docs/results/
+//   pnpm exec node bench/twin/run.mjs --write   the same, and keeps it as the second run in docs/results/. Only once, and only from a clean commit
 //   pnpm exec node bench/twin/run.mjs trial     a short run with other entries, to see that the harness works
 //   pnpm exec node bench/twin/run.mjs tune      the search for the pauses of the plain typer
 /* eslint-disable no-console */
+import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
@@ -17,13 +18,21 @@ const root = fileURLToPath(new URL('../..', import.meta.url));
 const { chromium } = createRequire(join(root, 'tests/e2e/package.json'))('@playwright/test');
 const { build } = await import(pathToFileURL(createRequire(join(root, 'apps/web/package.json')).resolve('vite')).href);
 const here = join(root, 'bench/twin');
-const JSON_FILE = join(root, 'docs/results/twin.json');
+/** The first run is kept as it was. What ships is compared with the newest run that is kept. */
+const FIRST = join(root, 'docs/results/twin.json');
+const SECOND = join(root, 'docs/results/twin-2.json');
 const PAGE = join(root, 'docs/results/twin.md');
 const ROUNDS = 3;
 
-if (process.argv[2] === '--write' && existsSync(JSON_FILE)) {
-  console.error('docs/results/twin.json is there. The first whole run counts, so it is never written over.');
-  process.exit(2);
+const mark = '<!-- second run: written by bench/twin/run.mjs -->';
+const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
+let commit;
+if (process.argv[2] === '--write') {
+  const no = existsSync(SECOND) ? 'docs/results/twin-2.json is there. The first whole run after the rule counts, so it is never written over.'
+    : git('status', '--porcelain') ? 'Something here is not committed, so nobody could say what was measured.'
+      : !readFileSync(PAGE, 'utf8').includes(mark) ? 'docs/results/twin.md has no rule for a second run.' : '';
+  if (no) { console.error(no); process.exit(2); }
+  commit = git('rev-parse', 'HEAD');
 }
 
 const out = mkdtempSync(join(tmpdir(), 'twin-'));
@@ -98,16 +107,18 @@ try {
       faults.push({ id, name, cases: runs });
       console.error(`${name}: plain ${runs.map((r) => r.plain.outcome).join(', ')} | ours ${runs.map((r) => r.ours.outcome).join(', ')}`);
     }
-    const result = { about: { ...about, label: 'The plain typer is a common method, rebuilt by us. No person typed.', browser: `Chromium ${browser.version()}`, computer: cpus()[0].model, ranOn: new Date().toISOString().slice(0, 10), rounds: ROUNDS }, controls, rounds, faults, person: null };
-    const text = table(result);
+    const result = { about: { ...about, label: 'The plain typer is a common method, rebuilt by us. No person typed.', browser: `Chromium ${browser.version()}`, computer: cpus()[0].model, ranOn: new Date().toISOString().slice(0, 10), rounds: ROUNDS, ...(commit && { commit }) }, controls, rounds, faults, person: null };
+    const text = table(result, commit ? 'Results of the second run' : 'Results', commit ? 'twin-2.json' : 'the kept file');
     console.log(text);
-    if (only === '--write') {
-      writeFileSync(JSON_FILE, `${JSON.stringify(result, null, 1)}\n`);
-      const mark = '<!-- results: written by bench/twin/run.mjs -->';
-      writeFileSync(PAGE, `${readFileSync(PAGE, 'utf8').split(mark)[0]}${mark}\n\n${text}\n`);
+    if (commit) {
+      writeFileSync(SECOND, `${JSON.stringify(result, null, 1)}\n`);
+      const [before, after] = readFileSync(PAGE, 'utf8').split(mark);
+      writeFileSync(PAGE, `${before}${mark}\n\n${text}\n${after}`);
     } else if (!trial) {
-      const other = compare(JSON.parse(readFileSync(JSON_FILE, 'utf8')), result);
-      console.log(other.length ? `\nNot the same as docs/results/twin.json:\n${other.map((o) => `- ${o}`).join('\n')}` : '\nEvery outcome and every book is the same as in docs/results/twin.json.');
+      const kept = existsSync(SECOND) ? SECOND : FIRST;
+      const name = kept.slice(root.length);
+      const other = compare(JSON.parse(readFileSync(kept, 'utf8')), result);
+      console.log(other.length ? `\nNot the same as ${name}:\n${other.map((o) => `- ${o}`).join('\n')}` : `\nEvery outcome and every book is the same as in ${name}.`);
       bad = other.length > 0;
     }
   }

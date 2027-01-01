@@ -9,7 +9,7 @@ interface Side { runs: Run[]; ms: number; openedAtTheEnd: { customers: number; s
 interface Half { outcome: Outcome; said: string[]; wrong: string[]; found: number[]; book: string; planted: number; tries: number; how: string[] }
 interface CaseRun { id: string; what: string; load: Load; plain: Half; ours: Half; parting: Parting | null }
 export interface Result {
-  about: { browser: string; computer: string; ranOn: string; rounds: number; pace: { letter: number; box: number; screen: number } };
+  about: { browser: string; computer: string; ranOn: string; commit?: string; rounds: number; pace: { letter: number; box: number; screen: number } };
   controls: Record<string, { outcome: Outcome; checker: string }>;
   rounds: { load: Load; sides: { plain: Side; ours: Side }; between: { pieces: number; other: number }[] }[];
   faults: { id: string; name: string; cases: CaseRun[] }[];
@@ -28,7 +28,7 @@ function happened(h: Half): string {
   return `Got through: ${wrong.slice(0, 2).join('; ')}${wrong.length > 2 ? `; and ${wrong.length - 2} more` : ''}`;
 }
 
-export function table(r: Result): string {
+export function table(r: Result, title = 'Results', file = 'twin.json'): string {
   const out: string[] = [];
   const row = (...cells: (string | number)[]) => { out.push(`| ${cells.map((c) => cell(String(c))).join(' | ')} |`); };
   const head = (...cells: string[]) => { row(...cells); out.push(`|${cells.map(() => '---').join('|')}|`); };
@@ -36,8 +36,8 @@ export function table(r: Result): string {
   const lost = r.faults.filter((f) => f.cases.some((c) => c.ours.outcome === 'got through'));
   const loads = [...r.rounds, ...cases].flatMap(({ load }) => [load.before, load.after]);
 
-  out.push('## Results', '', `Ran on ${r.about.ranOn}, ${r.about.browser}, ${r.about.computer}. No person typed.`, '');
-  out.push(`Load of the computer over all runs: ${Math.min(...loads).toFixed(1)} to ${Math.max(...loads).toFixed(1)} programs waiting or running, on ${r.rounds[0]!.load.cores} cores. Each run's own load is in twin.json.`, '');
+  out.push(`## ${title}`, '', `Ran on ${r.about.ranOn}, ${r.about.browser}, ${r.about.computer}.${r.about.commit ? ` Commit ${r.about.commit.slice(0, 7)}.` : ''} No person typed.`, '');
+  out.push(`Load of the computer over all runs: ${Math.min(...loads).toFixed(1)} to ${Math.max(...loads).toFixed(1)} programs waiting or running, on ${r.rounds[0]!.load.cores} cores. Each run's own load is in ${file}.`, '');
   out.push(lost.length ? `**Ours failed here:** ${lost.map((f) => `${f.name.toLowerCase()}, ${count(f.cases, (c) => c.ours.outcome === 'got through')} of ${f.cases.length}`).join('; ')}. The details are below.` : '**Ours let nothing through.**', '');
 
   out.push('### Part 1. 20 ordinary jobs', '');
