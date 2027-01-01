@@ -375,9 +375,19 @@ impl<'a> Page<'a> {
 
     /// What the program says now and did not say on the empty form.
     pub fn news(&self) -> String {
+        self.all_news().next().unwrap_or_default()
+    }
+
+    /// A new question, on whichever line it stands.
+    pub fn asks(&self) -> Option<String> {
+        // Without the form from before nobody knows which words are new, so a question anywhere beside the boxes counts.
+        let rows = if self.form().is_some() { 0 } else { self.lines.len() };
+        self.all_news().chain((0..rows).map(|r| self.quote(r as u8))).find(|q| q.contains('?'))
+    }
+
+    fn all_news(&self) -> impl Iterator<Item = String> + '_ {
         let line = self.question_lines().map(|l| l.row).next().filter(|_| self.form().is_none());
-        let rows = self.changed().into_iter().map(|c| c.0).chain(line);
-        rows.map(|r| self.quote(r)).find(|q| !q.is_empty()).unwrap_or_default()
+        self.changed().into_iter().map(|c| c.0).chain(line).map(|r| self.quote(r)).filter(|q| !q.is_empty())
     }
 
     /// The typed form is not there any more, not its title and not its values, and the program stands where it began.
