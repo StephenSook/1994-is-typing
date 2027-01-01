@@ -266,7 +266,8 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
       if (now.get().shopId !== shop.shopId) { drop({ page: null, failed: new Map() }); at = epoch(); }
       const own = (id: string) => session.mine().some((e) => e.id === id);
       const page = now.get().page ?? { ...initial(shop.shopId), ops: new Map(keptOps(shop.shopId)) };
-      now.set({ shop: true, shopId: shop.shopId, mine: session.mine(), page: { ...seeded(page, session.mine().filter((e) => e.shopId === page.shopId)), own } });
+      // The page can be one that was left for the practice copy, and the line of that time is gone. So nothing speaks for the right to see it yet.
+      now.set({ shop: true, shopId: shop.shopId, mine: session.mine(), page: { ...seeded(page, session.mine().filter((e) => e.shopId === page.shopId)), own, live: false } });
       await openEntries(shop, over);
       if (over()) return;
       open();

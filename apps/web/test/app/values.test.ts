@@ -3,6 +3,8 @@ import type { JobInSnapshot, ReceiptView } from '@1994/contract';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import cases from '../../../../packages/contract/stories/receipts.json';
 import { atRest, inEpoch, letGo, LetGo, openNow } from '../../src/app/now';
+import { openLine } from '../../src/app/line';
+import { customer } from '../../src/app/programs/sccv';
 import { sight } from '../../src/app/sight';
 import { screen } from '../../src/draft-assets/recorded';
 import type { Mine } from '../../src/session';
@@ -286,4 +288,25 @@ it('a question from before the page let go counts for nothing, also when the pag
   give('a record');
   await before;
   await expect(inEpoch(store, async () => 'a record')).resolves.toBe('a record');
+});
+
+it('a page that comes back from the practice copy has no line yet, so an answer after a 403 brings no value', async () => {
+  const page = await open();
+  page.line.close();
+  // The practice copy gives the page back as it was when it was left.
+  page.now.set({ ...letGo(page.now.get()), link: 'opening' });
+  const give: (() => void)[] = [];
+  page.database.read_job = () => new Promise((done) => { give.push(() => done(J)); });
+  page.others.find_records = async () => { throw no(403); };
+  page.gate.door = () => new Promise(() => undefined);
+  const line = openLine({ ...page.stand, session: page.session, now: page.now, form: customer, onError: quiet, Socket: class { close = () => undefined; send = () => undefined; } as never });
+  await page.clock.settle();
+  void line.read(J.id).catch(quiet);
+  await page.clock.settle();
+  await line.find('customer', 'ann').catch(quiet);
+  for (const answer of give) answer();
+  await page.clock.settle();
+  expect(give.length).toBeGreaterThan(0);
+  expect(page.see()).toEqual(NONE);
+  line.close();
 });
