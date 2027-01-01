@@ -8,6 +8,8 @@ import { elsewhere, jobOf, practising, provenBy, savedBy, settled, type Now } fr
  */
 export function markOf(now: Now, { id, taken, proven }: Mine, at: number): number | undefined {
   const job = jobOf(now, id);
+  // A late answer shows nothing, but a word against the proof is in the book, and it ends the mark.
+  if (!practising(now) && (now.page?.book.get(id)?.state ?? 'saved') !== 'saved') return undefined;
   if (!job || practising(now)) return proven;
   if (savedBy(now, job)) return taken ? proven ?? at : proven;
   const silent = !settled(job) || (job.state === 'saved' && (provenBy(now, job) !== 'unsure' || !!job.receipt?.hidden.length || job.receipt?.restricted));

@@ -293,15 +293,21 @@ export function statusOf(now: Now, id: string, words: Said, program: ProgramName
   const from = status(now.page && !elsewhere(now, entry) ? now.page : initial(''), id, { ...told(now), waiting }, program);
   // Who may not see the old screen cannot look there.
   const unsureHint = now.sees ? t('unsureHint') : t('unsureElse');
-  const said = { ...from, ...(from.key === 'unsure' && { more: unsureHint }), ...(OVER.has(from.key) && !practising(now) && { link: now.phone.offline ? t('offline') : now.link === 'lost' ? t('lostLine') : undefined }) };
+  const link = practising(now) ? undefined : now.phone.offline ? t('offline') : now.link === 'lost' ? t('lostLine') : undefined;
+  const said = { ...from, ...(from.key === 'unsure' && { more: unsureHint }), ...(OVER.has(from.key) && { link }) };
   // It was proven while the shop was open. Now its receipt is gone, or this person may not see all of it, and it is saved all the same.
   // The same when it was taken back: then the undo has the proof.
-  const back = ended ? (entry?.kind === 'undo' ? entry : now.mine.find((m) => m.kind === 'undo' && m.of === id))?.proven : undefined;
+  // Without a line nobody knows if it is saved at this moment. So the word has the time of its proof beside it, and that stays true.
+  const silent = !!link && !job;
+  const back = ended || silent ? (entry?.kind === 'undo' ? entry : now.mine.find((m) => m.kind === 'undo' && m.of === id))?.proven : undefined;
   const proven = back ?? entry?.proven;
-  if (proven !== undefined && !practising(now) && (ended ? !job : from.key === 'saved' && !savedBy(now, job))) {
+  const when = proven === undefined ? '' : words.date(new Date(proven), { ...(new Date(proven).toDateString() !== new Date().toDateString() && { dateStyle: 'medium' }), timeStyle: 'short' });
+  if (proven !== undefined && !practising(now) && (ended || silent ? !job : from.key === 'saved' && !savedBy(now, job))) {
     const key = back === undefined ? 'saved' as const : 'undone' as const;
+    if (silent && !ended) return { ...said, key, title: `${t(key)} · ${when}`, marked: true, more: undefined, link };
     return { ...said, key, title: t(key), marked: true, more: `${words.date(new Date(proven), { dateStyle: 'medium', timeStyle: 'short' })}. ${t('noDetails')}` };
   }
+  if (when && link && from.key === 'saved') return { ...said, title: `${said.title} · ${when}` };
   if (entry?.gone && !job && !ended) return { ...said, key: 'unsure' as const, title: t('unsure'), more: unsureHint };
   if (!settled(job) && (why !== undefined || ended)) {
     const more = ended ? t(entry.left ? 'entryLeft' : 'droppedHint') : undefined;

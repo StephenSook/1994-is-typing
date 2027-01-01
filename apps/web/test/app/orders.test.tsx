@@ -470,3 +470,69 @@ it.each([['it sleeps and says nothing', () => new Promise(() => undefined)], ['e
   expect(asked).toBeLessThanOrEqual(60);
   expect(most).toBeLessThanOrEqual(3);
 }, 60000);
+
+/** The door cannot be reached any more, and the time goes on. */
+async function noDoor(all: Pick<Page, 'gate' | 'database'>, page: Pick<Page, 'hear' | 'again'>) {
+  for (const name of ['warn', 'error'] as const) vi.spyOn(console, name).mockImplementation(() => undefined);
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance', 'Date'], now: new Date('2027-01-04T10:33:00') });
+  await page.hear({ t: 'here' } as Bare);
+  const nothing = async () => { throw new TypeError('Failed to fetch'); };
+  all.gate.door = nothing;
+  all.database.read_job = nothing;
+  await page.again();
+  return async (seconds: number) => { for (let n = 0; n < seconds; n++) { await act(async () => { vi.advanceTimersByTime(1000); }); await settle(); } };
+}
+it('without the door the details of a saved entry stay for half a minute, and it says when it was saved', async () => {
+  const all = await proven();
+  all.session.know(ID, { proven: Date.parse('2027-01-04T10:32:00') });
+  act(() => all.store.set({ mine: all.session.mine() }));
+  const pass = await noDoor(all, all);
+  const title = () => all.view.container.querySelector('.answer')!.textContent;
+  const receipt = () => all.store.get().page?.jobs.get(ID)?.receipt;
+  await pass(25);
+  expect([all.answer(), !!receipt()]).toEqual(['saved', true]);
+  expect(title()).toMatch(/Saved.{0,24}10:32/);
+  await pass(8);
+  expect([all.answer(), !!receipt()]).toEqual(['saved', false]);
+  expect(title()).toMatch(/Saved.{0,24}10:32/);
+  // It comes back with the signal.
+  all.gate.door = door('everything');
+  await pass(31);
+  await all.hear(table([saved()], 8));
+  expect([all.answer(), !!receipt()]).toEqual(['saved', true]);
+  expect(title()).not.toMatch(/10:32/);
+});
+it('without the door the values of an open record go after half a minute, and the words of the person stay', async () => {
+  const all = browser();
+  all.others.find_records = async () => [ann(1)];
+  const page = await all.open();
+  await find(page);
+  await page.type('Address', '2 Way');
+  const pass = await noDoor(all, page);
+  const form = () => [...page.view.container.querySelectorAll<HTMLInputElement>('.ph input, .ph select')].map((el) => el.value).join(' ');
+  await pass(25);
+  expect(form()).toMatch(/SAMPLE/);
+  await pass(8);
+  expect(form()).toContain('2 Way');
+  expect(form()).not.toMatch(/SAMPLE|RECIFE|50010/);
+});
+it.each([
+  ['nothing came', undefined, 'saved'],
+  ['it was undone', undone, 'refreshing'],
+  ['it did not fit', { id: ID, kind: 'add', state: 'conflict', stateVersion: 5 }, 'refreshing'],
+  ['the same version has two contents', saved(4, { receipt: { ...whole, rev: 7 } }), 'refreshing'],
+])('without the door an answer that was on its way ends the word Saved, also after the half minute: %s', async (_, word, want) => {
+  const all = await proven();
+  let give!: (job: unknown) => void;
+  all.database.read_job = () => new Promise((done) => { give = done; });
+  void all.line().read(ID).catch(() => undefined);
+  await settle();
+  const asked = give;
+  const pass = await noDoor(all, all);
+  await act(async () => { if (word) asked(word); });
+  await settle();
+  await pass(40);
+  expect(all.answer()).toBe(want);
+  // What this phone wrote down says the same after a reload.
+  expect(all.session.mine().find((e) => e.id === ID)?.proven !== undefined).toBe(want === 'saved');
+});

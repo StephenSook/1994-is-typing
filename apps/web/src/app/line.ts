@@ -3,7 +3,7 @@
 import { CONTRACT_VERSION, type CloudJob, type DoorAnswer, type Form, type GuestShop, type JobAnswer, type JobInSnapshot, type UndoPreview } from '@1994/contract';
 import { backend } from '../phone/backend';
 import { live } from '../phone/live';
-import { answer, forget, initial, saysNew } from '../phone/store';
+import { answer, forget, initial, saysNew, signalAge } from '../phone/store';
 import { eraseRows, openOutbox } from '../phone/outbox';
 import { fromDoor } from '../phone/door';
 import type { Page } from '../phone/store';
@@ -42,6 +42,8 @@ const ownClock: Clock = {
 const LOOK_EVERY = 15000;
 /** A question that gets no answer for so long is over, because the next one about the same entry waits for it. */
 const ANSWER_IN = 25000;
+/** What the shop gave stands on the page for so long after the last sign that this person may see it. */
+const SHOWN_FOR = 30000;
 const CUT_ENDS = new Set(['ready', 'failed']);
 /** What this page sent and has no answer to yet, by the number of the job. It goes on when the line that sent it is closed, so the next line has to know of it. */
 const onItsWay = new Map<string, Promise<unknown>>();
@@ -257,7 +259,20 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     }
   }
 
-  const lost = () => now.set({ link: 'lost', lostAt: now.get().lostAt ?? clock.now() });
+  const lost = () => { now.set({ link: 'lost', lostAt: now.get().lostAt ?? clock.now() }); hide(); };
+
+  /** Without the door nobody can say that the right to see it is still there. So the values of the shop go after a while, and the words of the person stay. */
+  let hiding: (() => void) | undefined;
+  function hide() {
+    hiding?.();
+    hiding = undefined;
+    const { page, link } = now.get();
+    const age = page && signalAge(page, (clock.steady ?? clock.now)());
+    if (closed || link !== 'lost' || typeof age !== 'number') return;
+    if (age < SHOWN_FOR) { hiding = clock.later(SHOWN_FOR - age, async () => hide()); return; }
+    socket?.letGo();
+    drop();
+  }
 
   /** The shop of this visitor is gone. What waited for it was never typed in. */
   function ended() {
