@@ -58,6 +58,18 @@ describe('one place says if the values may stand there', () => {
     expect(hide).toHaveBeenCalledOnce();
     expect(right.confirm(old)).toBe(false);
   });
+  it('a page whose timers slept lets go of them as soon as somebody looks', () => {
+    let now = 0;
+    const hide = vi.fn();
+    const right = sight({ steady: () => now, later: () => () => undefined, hide });
+    right.confirm();
+    now = 29999;
+    right.look();
+    expect(hide).not.toHaveBeenCalled();
+    now = 30000;
+    right.look();
+    expect(hide).toHaveBeenCalledOnce();
+  });
   it('after a no only a question from after it counts', async () => {
     const { hide, right } = at();
     right.confirm();
