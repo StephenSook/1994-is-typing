@@ -288,6 +288,10 @@ impl Look<'_> {
                     });
                 }
             }
+            // The long run takes more than an hour. What it has found so far stays in its output when somebody stops it.
+            if every {
+                println!("{} {} {}: {} tried, passed {:?}", self.id, self.work.job, f.file, self.tried, self.passed.keys());
+            }
         }
     }
 }
