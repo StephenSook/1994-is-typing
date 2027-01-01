@@ -2,7 +2,7 @@
 
 It needs no old program and no container: the two other sides are played by small stand-ins.
 """
-import ast, concurrent.futures, contextlib, io, json, os, pathlib, pty, re, subprocess, sys, tempfile, types, unittest
+import ast, concurrent.futures, contextlib, io, json, os, pathlib, pty, re, subprocess, sys, tempfile, types, unittest, unittest.mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import allow, ask, cloud, learn, one, out, ready, texts
@@ -671,6 +671,29 @@ class Map(unittest.TestCase):
         self.assertEqual(said("yes", "yes", "yes", "1"), ({"Enter": False, "End": False}, 3, 1))
         for no in ("", "none", "no"):
             self.assertEqual(said(no, "1"), ({"Enter": False, "End": False}, 0, 1))
+
+    def test_a_list_by_name_is_not_taken_for_the_last_record(self):
+        """Red before: the first record also sorted first, so a program that opens on its first name passed as one that opens on the last record."""
+        def way(opens_on, second_saved=True):
+            k = learn.Learner.__new__(learn.Learner)
+            text = lambda key: dict(key=key, column=key.upper(), whose="ours", guess=dict(kind="text"))
+            k.boxes, k.columns, k.a, k.base = [text("name")], dict(key="NAME"), types.SimpleNamespace(show=[]), dict(name="Sample Olive 31")
+            k.menu_steps, k.split, k.path, k.form_opened, k.said = [dict(press=dict(key="Enter"))], 0, 1, None, []
+            k.s, k.good, k.pair, k.say = types.SimpleNamespace(home=()), dict(plan={}), [dict(after=(k.base["name"],))], k.said.append
+            k.record, k.setup, k.new = (lambda _: dict(name="Sample Cedar 12")), (lambda folder: ast.literal_eval(folder)), lambda name: name
+            k.build = lambda w: dict(map=dict(openRow=dict(w)))
+            k.proof = lambda m, values, made, again, before=(): dict(state="saved" if len(made["after"]) == len(before) + 1 else "notSaved", openedAgain=again["run"] == values["name"], fate=None, why="not shown")
+            save = lambda names, _plan, values, *_, **__: dict(after=(*names, values["name"]) if second_saved else None, stop=None if second_saved else "it broke")
+            back = lambda names, *_: dict(run=opens_on(names), typed=False, stop=None)
+            with unittest.mock.patch.multiple(learn, type_record=save, open_again=back):
+                return k.reopen()["map"]["openRow"]["by"]
+
+        self.assertEqual(way(lambda names: names[-1]), "last")
+        for wrong in (min, max, lambda names: names[0]):  # the first name, the last name, the first record
+            with self.assertRaises(learn.NotLearned):
+                way(wrong)
+        with self.assertRaises(learn.NotLearned):
+            way(lambda names: names[-1], second_saved=False)
 
     def test_the_value_of_a_box_does_not_belong_in_the_keys_back(self):
         k = learn.Learner.__new__(learn.Learner)

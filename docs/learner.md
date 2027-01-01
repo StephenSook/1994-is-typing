@@ -26,7 +26,7 @@ It writes `form.json`, `map.json`, `report.json` and `page.md`. When it cannot l
 - After that round one more small repair went in: when a box changes a letter that we typed, the proof of its refusal is kept. Only `sccv` ran again on that code, once, and it passed.
 - Nobody has tried the repaired learner on a program that none of us has seen.
 
-Every run, with its reason, is in [finder.json](results/finder.json).
+Every run, with its reason, is in [finder.json](results/finder.json). The rules of the next round were [written down before it](results/learner-round.md).
 
 ## What a person gives
 
@@ -59,7 +59,7 @@ Some programs ask for a name before they show a record. Then `--show` names the 
 4. One key less in each copy, until the record does not land any more. Two copies must agree before a key goes.
 5. One box changes in each copy. This shows which column belongs to the box.
 6. Letters: only a letter that was typed, shown and stored may be typed for a person later. A letter that a box changes is left out, and the others get another try.
-7. A new start of the program. The record must stand on the screen again.
+7. A new start of the program. The record must stand on the screen again. When the way back names no record, two more records go in. The name of one sorts last, and the name of the other sorts first. So a program that opens on the first or the last name of its list does not pass as one that opens on the last record. A list in the order of a number is not tried here. That shows only when the driver of the cloud types its two records.
 8. Five test records, and one wrong value. Then five more records, made after the map is fixed.
 
 The record needs one column that names it. A number that the program gives out itself comes first, because nobody typed it. Then comes a typed column. A name is a weak choice, because two people can have the same one.

@@ -81,6 +81,12 @@ def runs(places):
     return got
 
 
+def at_the_end(values, boxes, letters):
+    """The same record, and every free text begins with these letters: AA sorts first, ZZ sorts last. What a box allows is not changed."""
+    free = {b["key"] for b in boxes if b["guess"]["kind"] == "text" and b["whose"] == "ours" and not any(b.get(x) for x in ("choices", "pool", "further")) and not b["guess"].get("mask")}
+    return {k: letters + v[2:] if k in free and len(v) > 4 else v for k, v in values.items()}
+
+
 class Learner:
     def __init__(self, a, private=None):
         self.private = private or Out(Brain)  # one list of private texts for the whole run, and one way out
@@ -708,9 +714,18 @@ class Learner:
             raise NotLearned(f"the way to a record needs {', '.join(strange)}, and the form has only these boxes: {', '.join(sorted(boxes))}", [self.show_question()])
         after, self.other = self.pair[0]["after"], None
         boxed = any(x["column"] == self.columns["key"] for x in self.boxes)
+        # Two more records, each on top of the one before: one name sorts last, one sorts first. A program that opens on the first or the last
+        # name of its list does not open on the last record. When the program gives the number itself, only a second record shows where it stands.
+        more = []
+
+        def record_at(n):
+            if n == len(more):
+                under, values = more[-1][2]["after"] if more else after, at_the_end(self.record(9 + n), self.boxes, ("ZZ", "AA")[n])
+                more.append((under, values, type_record(self.setup(folder=str(under)), self.good["plan"], values, self.new("second"), loose=True)))
+            return more[n]
+
         if not boxed:
-            # The program gives that number itself. Only a second record with its own number shows where it stands.
-            second = type_record(self.setup(folder=str(after)), self.good["plan"], self.record(9), self.new("second"), loose=True)
+            _, two_values, second = record_at(0)
 
         def one(way, out):
             if way["by"] == "key" and not boxed:
@@ -719,7 +734,7 @@ class Learner:
             m = built["map"]
             got = open_again(self.setup(folder=str(after)), m, self.base, out, self.form_opened)
             if not boxed and second["after"]:
-                two = open_again(self.setup(folder=str(second["after"])), m, self.record(9), self.new("second-again"), self.form_opened)
+                two = open_again(self.setup(folder=str(second["after"])), m, two_values, self.new("second-again"), self.form_opened)
                 self.other = two["run"] and [after, second["after"], two["run"]["last"]]
             said = self.proof(m, self.base, self.pair[0], got)
             good = said["state"] != "notSaved" and said["openedAgain"]
@@ -727,6 +742,14 @@ class Learner:
                 way["by"] = "last"
                 way.pop("column", None)  # nobody asked for a key on this way, so it shows the last record
                 built = self.build(way)
+            for n in (0, 1) if good and boxed and way["by"] == "last" else ():
+                under, values, made = record_at(n)
+                if not made["after"] or made["stop"]:
+                    return f"another record could not be looked at: {made['stop'] or 'it was not saved'}"
+                again = open_again(self.setup(folder=str(made["after"])), built["map"], values, self.new("second-again"), self.form_opened)
+                shown = self.proof(built["map"], values, made, again, before=under)
+                if shown["state"] == "notSaved" or not shown["openedAgain"]:
+                    return "it showed the first record, and not a later one whose name stands at another place of the alphabet"
             return built if good else (got["stop"] or said["why"])
 
         self.reopens = []
@@ -810,11 +833,11 @@ class Learner:
             if shown == {"=" + self.texts[text[1:-1]]}:
                 step["press"] = dict(text=self.texts[text[1:-1]])
 
-    def proof(self, m, values, made, again=None, bad=None):
+    def proof(self, m, values, made, again=None, bad=None, before=None):
         """The one proof, from raw things: the files before and after, every screen with the key that went in on it, and where each letter
         came from."""
         seen = [again["run"], self.form_opened] if again and again["run"] else None
-        return self.brain_new("proof", map=m, before=self.s.home, after=made["after"], asked=values, run=made["run"], again=seen, other=self.other, bad=bad and [bad, self.visit])
+        return self.brain_new("proof", map=m, before=before or self.s.home, after=made["after"], asked=values, run=made["run"], again=seen, other=self.other, bad=bad and [bad, self.visit])
 
     def show_question(self):
         return ask.question("show", settles=["the second look at every record"])
