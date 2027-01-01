@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 /**
  * One copy of a book in the store. The first line is JSON, `[["CVBCLIEN.DBF",4334],...]`: names in capitals, in the order of
  * their letters, each with its number of bytes. The bytes follow in the same order. `crates/runner` writes the same form.
@@ -53,4 +54,17 @@ export function pack(files: Record<string, Uint8Array>): Uint8Array {
     at += files[n]!.length;
   }
   return object;
+}
+
+/** The name of a book: over every file in the order of its name, the name and the bytes, each with its length in front (8 bytes, little end first). */
+export function bookSha(files: Record<string, Uint8Array>): string {
+  const sum = createHash('sha256');
+  for (const name of Object.keys(files).sort()) {
+    for (const part of [Buffer.from(name), files[name]!]) {
+      const length = Buffer.alloc(8);
+      length.writeBigUInt64LE(BigInt(part.length));
+      sum.update(length).update(part);
+    }
+  }
+  return sum.digest('hex');
 }
