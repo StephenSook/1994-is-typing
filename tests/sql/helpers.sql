@@ -68,7 +68,7 @@ create function t.keys() returns void language sql as $$
   select private.put_caller('gatekeeper', encode(private.hash_of(t.gate()), 'hex')), private.put_caller('checker', encode(private.hash_of(t.checker()), 'hex'))
 $$;
 
-create type t.machine as (shop uuid, fence integer, secret text, reservation uuid);
+create type t.machine as (shop uuid, fence integer, secret text, reservation uuid, runner integer);
 
 create function t.reserve(shop uuid) returns t.machine language plpgsql as $$
 declare
@@ -76,11 +76,11 @@ declare
   r jsonb := public.reserve_machine(shop, encode(private.hash_of(v_secret), 'hex'), t.gate());
 begin
   if not (r ->> 'mustStart')::boolean then raise exception 'the shop has a machine: %', r; end if;
-  return (shop, (r ->> 'fence')::integer, v_secret, (r ->> 'reservationId')::uuid)::t.machine;
+  return (shop, (r ->> 'fence')::integer, v_secret, (r ->> 'reservationId')::uuid, 1)::t.machine;
 end $$;
 
 create function t.ready(m t.machine) returns jsonb language sql as $$
-  select public.machine_ready(m.shop, m.fence, m.secret, m.reservation, c.rev, c.sha, 1)
+  select public.machine_ready(m.shop, m.fence, m.secret, m.runner, m.reservation, c.rev, c.sha, 1)
     from private.copies c join private.shops s on s.id = c.shop_id and s.head_rev = c.rev where s.id = m.shop
 $$;
 
@@ -93,10 +93,18 @@ begin
   return m;
 end $$;
 
+-- The machine goes on, and its next runner says "ready".
+create function t.again(m t.machine) returns t.machine language plpgsql as $$
+begin
+  m.runner := m.runner + 1;
+  perform t.ready(m);
+  return m;
+end $$;
+
 create function t.lose(m t.machine) returns jsonb language sql as $$ select public.machine_lost(m.reservation, t.gate()) $$;
-create function t.claim(m t.machine) returns jsonb language sql as $$ select public.claim_next(m.shop, m.fence, m.secret) $$;
+create function t.claim(m t.machine) returns jsonb language sql as $$ select public.claim_next(m.shop, m.fence, m.secret, m.runner) $$;
 create function t.checking(m t.machine, c jsonb) returns jsonb language sql as $$
-  select public.start_checking(m.shop, m.fence, m.secret, (c ->> 'jobId')::uuid, (c ->> 'attempt')::integer)
+  select public.start_checking(m.shop, m.fence, m.secret, m.runner, (c ->> 'jobId')::uuid, (c ->> 'attempt')::integer)
 $$;
 
 create function t.hexes(vals jsonb) returns jsonb language sql immutable as $$
@@ -125,7 +133,8 @@ begin
   end if;
   return jsonb_build_object('ok', true, 'parentRev', c -> 'parentRev', 'parentSha', c -> 'parentSha', 'sha', v_sha, 'object', 'shops/' || j.shop_id || '/' || v_sha,
     'objectVersion', 'v1', 'mapVersion', c -> 'mapVersion', 'requestHash', encode(j.body_hash, 'hex'), 'diff', '{}'::jsonb, 'evidence', '{"title": "CLIENTES"}'::jsonb,
-    'rowChanges', jsonb_build_object('added', '[]'::jsonb, 'changed', '[]'::jsonb, 'deleted', '[]'::jsonb)
+    'rowChanges', t.rows(), 'otherRows', '{}'::jsonb, 'grew', '{}'::jsonb,
+    'records', jsonb_build_object('added', '[]'::jsonb, 'changed', '[]'::jsonb, 'deleted', '[]'::jsonb)
       || jsonb_build_object(case when v_add then 'added' else 'changed' end, jsonb_build_array(jsonb_build_object('formId', 'customer', 'key', v_key, 'values', v_vals, 'other', '[]'::jsonb))),
     'proof', jsonb_build_object('jobId', j.id, 'place', 'cloud', 'kind', j.kind, 'parentRev', c -> 'parentRev', 'sha', v_sha, 'ms', 7420, 'otherFilesChanged', '["CVICLI1.NTX"]'::jsonb,
       'file', 'CVBCLIEN.DBF', 'changedRowKey', v_key, 'fileRowKey', v_key, 'screenRowKey', v_key, 'asked', v_asked, 'screenReadback', v_asked, 'found', v_asked,
@@ -137,7 +146,7 @@ create function t.check(m t.machine, c jsonb, v jsonb) returns jsonb language sq
   select public.write_check(m.shop, m.fence, (c ->> 'jobId')::uuid, (c ->> 'attempt')::integer, v, t.checker())
 $$;
 create function t.publish(m t.machine, c jsonb, v jsonb) returns jsonb language sql as $$
-  select public.publish(m.shop, m.fence, m.secret, (c ->> 'jobId')::uuid, (c ->> 'attempt')::integer, (c ->> 'parentRev')::integer, v ->> 'sha', v -> 'proof')
+  select public.publish(m.shop, m.fence, m.secret, m.runner, (c ->> 'jobId')::uuid, (c ->> 'attempt')::integer, (c ->> 'parentRev')::integer, v ->> 'sha', v -> 'proof')
 $$;
 -- From the line into the book, as far as the check.
 create function t.until_checked(m t.machine) returns jsonb language plpgsql as $$
@@ -178,7 +187,7 @@ $$;
 -- A good verdict for a kind that is not typed from a form.
 create function t.bulk(c jsonb, sha text, rows jsonb, proof jsonb) returns jsonb language sql stable as $$
   select jsonb_build_object('ok', true, 'parentRev', c -> 'parentRev', 'parentSha', c -> 'parentSha', 'sha', bulk.sha, 'object', 'x/' || bulk.sha, 'objectVersion', 'v1', 'mapVersion', c -> 'mapVersion',
-    'requestHash', encode(j.body_hash, 'hex'), 'diff', '{}'::jsonb, 'evidence', '{}'::jsonb, 'rowChanges', bulk.rows,
+    'requestHash', encode(j.body_hash, 'hex'), 'diff', '{}'::jsonb, 'evidence', '{}'::jsonb, 'rowChanges', t.rows(), 'records', bulk.rows,
     'proof', jsonb_build_object('jobId', j.id, 'place', 'cloud', 'kind', j.kind, 'parentRev', c -> 'parentRev', 'sha', bulk.sha, 'ms', 900, 'otherFilesChanged', '[]'::jsonb) || bulk.proof)
     from private.jobs j where j.shop_id = (c #>> '{request,shopId}')::uuid and j.id = (c ->> 'jobId')::uuid
 $$;
@@ -203,8 +212,8 @@ declare
   n jsonb;
 begin
   if public.preview_undo(target, t.head(a.id), a.key) is null then
-    n := public.next_preview(m.shop, m.fence, m.secret);
-    perform public.preview_made(m.shop, m.fence, m.secret, (n ->> 'previewId')::uuid, jsonb_build_object('sha', encode(private.hash_of(n ->> 'previewId'), 'hex'), 'object', 'side/copy',
+    n := public.next_preview(m.shop, m.fence, m.secret, m.runner);
+    perform public.preview_made(m.shop, m.fence, m.secret, m.runner, (n ->> 'previewId')::uuid, jsonb_build_object('sha', encode(private.hash_of(n ->> 'previewId'), 'hex'), 'object', 'side/copy',
       'diff', jsonb_build_object('deleted', jsonb_build_array(jsonb_build_object('file', 'CVBCLIEN.DBF', 'rowNumber', 4, 'key', n -> 'key', 'before', '{"NOMCLI": "RUI", "TELCLI": "999888777", "OWN": "7"}'::jsonb,
         'after', null, 'beforeBytes', '{"NOMCLI": "525549", "TELCLI": "393939", "OWN": "37"}'::jsonb, 'afterBytes', null)))));
   end if;
@@ -224,7 +233,7 @@ begin
 end $$;
 
 create function t.session(a t.shop) returns text language sql stable as $$ select g.id::text from private.guest_sessions g where g.shop_id = a.id and g.first $$;
-create function t.claim_here(m t.machine, a t.shop) returns jsonb language sql as $$ select public.claim_next(m.shop, m.fence, m.secret, array[t.session(a)]) $$;
+create function t.claim_here(m t.machine, a t.shop) returns jsonb language sql as $$ select public.claim_next(m.shop, m.fence, m.secret, m.runner, array[t.session(a)]) $$;
 -- Somebody sits down, changes these rows and gives the keyboard back.
 create function t.desk(a t.shop, m t.machine, id uuid, rows jsonb) returns jsonb language plpgsql as $$
 declare
