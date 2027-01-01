@@ -6,7 +6,7 @@ import type { LiveEvent } from '@1994/contract';
 import type { Checker } from '../../src/local/checker';
 import type { Computer, Computers, Seen } from '../../src/local/computer';
 import { Stop, type Plan } from '../../src/local/driver';
-import { KeepError, openKeep, type Keep } from '../../src/local/keep';
+import { KeepError, openKeep, type Keep, type Question } from '../../src/local/keep';
 import type { Files } from '../../src/local/pc.worker';
 import { runPractice, type Practice } from '../../src/local/practice';
 import { BOXES, readColumn } from '../../src/local/sccv';
@@ -52,6 +52,7 @@ export async function play(checker: Checker, happens: Happens[], taps: Tap[] = [
   const ms = { now: 0 }; // the clock of the person
   const first = readFirst(() => ms.now);
   let both = false;
+  const inTab = new Set<Question>(); // questions that the storage did not take. They are open in this tab only
   let closing = false; // the page left the book and is not back yet
   let writing = 0; // a write of this page that is on its way
   let pages = 0;
@@ -117,12 +118,12 @@ export async function play(checker: Checker, happens: Happens[], taps: Tap[] = [
         unseen(live, at === 'before keep' || at === 'gap'); // its disk was read, and nothing is written down yet
         old.practice.close();
         gone.add(old);
-        setTimeout(() => { void reload().finally(() => { closing = false; }); }, 12); // what was going on goes on
+        setTimeout(() => { void reload(); }, 12); // what was going on goes on
       }
       else if (h.does === 'tab') { tabs++; await elsewhere(); }
       else if (h.does === 'slow') await wait(at === 'start' ? 80 : 15); // an answer that does not wait is done by then
       else if (h.does === 'noStart') { if (at === 'start' && tab?.practice) throw new Error('the program did not start'); }
-      else if (h.does === 'again') { asked[ONE]!++; void tab?.practice?.save(ANA, ONE); }
+      else if (h.does === 'again') { asked[ONE]!++; void tab?.practice?.save(ANA, ONE).catch(() => undefined); }
       else if (h.does === 'stop' && !at.includes('keep') && (at !== 'start' || tab?.practice)) throw new Stop('stopped', 'the screen was not what it must be');
       else if (box && !box.off) {
         if (h.does === 'corrupt') { box.corrupt = true; corrupted = true; }
@@ -215,6 +216,9 @@ export async function play(checker: Checker, happens: Happens[], taps: Tap[] = [
         if (k === 'save' && live?.odd) broken.add('a book was kept although the screen showed another customer');
         if (writes) await moment('after keep');
         return r;
+      } catch (error) {
+        if (k === 'ask' && error instanceof KeepError && error.why === 'closed' && mine === pages) inTab.add(a[0] as Question);
+        throw error;
       } finally { if (meets && mine === pages) writing--; }
     }])) as unknown as Keep;
     const watched: Checker = { ...checker, check: (...q) => { const v = checker.check(...q); passed.add(v.sha); return v; } };
@@ -230,7 +234,10 @@ export async function play(checker: Checker, happens: Happens[], taps: Tap[] = [
     writing = 0;
     old?.practice?.close();
     old?.keep.close();
+    for (const q of inTab) for (const c of changes) if (!c.given && q.files && c.there(q.files)) c.given = 'unseen'; // nobody else ever heard of that question
+    inTab.clear();
     await begin();
+    closing = false;
     loaded();
   }
   /** Another tab, in a browser that cannot lock. It saves an entry of its own. */
@@ -261,7 +268,7 @@ export async function play(checker: Checker, happens: Happens[], taps: Tap[] = [
     await db.shop({ shopId: '', deviceId: '' }); // the book that the page opened
     const kept = await db.load();
     const files = kept.head?.files ?? book;
-    const candidates = kept.questions.flatMap((q) => (q.files ? [q.files] : []));
+    const candidates = [...kept.questions, ...[...inTab].filter((q) => !answered.has(q.id))].flatMap((q) => (q.files ? [q.files] : []));
     const rows = checker.rows(files);
     const say = (text: string) => { broken.add(`${text} (${when})`); };
     // A tap on an entry that was given up is not written down before its turn. So the page can be ahead, but it never knows nothing.
@@ -328,7 +335,8 @@ export async function play(checker: Checker, happens: Happens[], taps: Tap[] = [
           if (shown.id) asked[shown.id]!++;
           const twice = what.endsWith('twice');
           const found = what.startsWith('found') && shown.usable;
-          if (found) { adopted = true; if (twin) most[ONE] = Math.max(1, checker.rows(shown.files!.filter(([f]) => book.some(([b]) => b === f))).filter((r) => readable(r.values.NOMCLI!) === 'SAMPLE, ANA').length); }
+          // An entry that could not be written down is not in the line, so nobody looks it up, and it is typed as a new one later.
+          if (found) { adopted = true; if (twin) most[ONE] = (tab!.page!.jobs.has(ONE) ? 0 : 1) + Math.max(tab!.page!.jobs.has(ONE) ? 1 : 0, checker.rows(shown.files!.filter(([f]) => book.some(([b]) => b === f))).filter((r) => readable(r.values.NOMCLI!) === 'SAMPLE, ANA').length); }
           // Every change that is only in the book as it was found goes with this choice.
           const goes = found ? [] : changes.filter((c) => !c.given && shown.files && c.there(shown.files));
           for (const c of goes) c.given = 'choice';

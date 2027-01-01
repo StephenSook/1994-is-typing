@@ -168,7 +168,8 @@ What it cannot see:
 - Somebody who works at the old computer after our last look, when that computer is then lost: the page is closed or crashes, also in the short moment before the files that were found are written down, or its files cannot be read. That work is gone. When typing had begun, the entry says "Could not tell". When the files of a computer without an entry cannot be read, the page says so and asks. When a page that only stood open is closed or crashes, nothing tells of it.
 - What is wrong inside the index, when the second old computer still finds our customer with it.
 - Whose word it is, when one is wrong. A fault of the disk and a person at the desk look the same, so both are asked about.
-- A browser without room cannot write the question down. It stays open in that tab only.
+- A browser without room, or whose storage fails in that moment, cannot write the question down. It stays open in that tab only.
+- An entry that the browser could not write down is not in the line. When files are kept that were found, nobody looks it up in them. Sent again later, it is typed as a new one.
 
 In the page as it ships nobody can type at that old computer: only our own driver presses keys there. These rules are for the day when somebody can, and they are tested.
 
