@@ -137,9 +137,12 @@ class Copy:
     had, mark, wrote = (), 0, False  # boxes begun, files changed when the last one began, and whether a file changed since then
     values = {}  # the record that this copy looks for
     answering = moved_on = False
+    alone = None  # the form as it was last seen with nothing over it, and its boxes that held our own text there
+    under = pending = None  # the yes for a whole form that the next key goes in by, and the last key that went in by one
 
     def __init__(self, setup, out):
         self.s, self.out, self.brain, self.idle, self.keys, self.t0, self.typed = setup, out, Brain(), set(setup.idle), [], time.time(), []
+        self.emptying = False  # is a box being emptied right now?
         self.since, self.calm = [], False  # every screen since the last key, and whether we looked long enough at the last one
         self.into = None  # the place that a private text is going into right now
         self.hidden = {}  # where a private text shows: place -> what stands in front of it, and what it shows
@@ -147,6 +150,7 @@ class Copy:
         setup.seen.append(self.entered)
         self.form, self.ours, self.shown, self.stood, self.tried, self.split, self.path = None, {}, {}, {}, None, 0, 0
         self.hands = Hands(setup.folder, out, setup.private)
+        self.put_in = {}  # the screens before and after our text went into a place, and the text
         self.steps = []  # (press, frame before it): how the map gets its words to wait for
         self.hands("start", lines=setup.lines, letters=setup.number, conf=setup.conf)
         self.f = None
@@ -197,7 +201,8 @@ class Copy:
     def around(self):
         """What the gate has to know besides the screen: the form, our own values that still stand in it, the clock, what a person said."""
         ours = [list(at) for at, shown in self.ours.items() if self.raw(at) == shown]
-        return dict(before=self.form, ours=ours, moving=sorted(self.idle), since=self.since, told=[*self.s.told, *self.s.allowed.told(self.s.texts)],
+        return dict(before=self.form, ours=ours, moving=sorted(self.idle), since=self.since, told=[*self.s.told, *self.s.allowed.told(self.s.texts)], said=self.s.allowed.said(), forms=self.s.allowed.forms(),
+                    under=self.alone and dict(screen=self.alone[0], ours=self.alone[1]),
                     private=dict(places=self.places(), texts=self.s.private.texts(), salt=self.s.private.salt))
 
     def raw(self, at):
@@ -237,12 +242,18 @@ class Copy:
     # ---- press ----
     def _gate(self, press, name, text=None):
         """The one gate. Says what else it wants to see before it can tell, or None. Everything else that is not yes stops here."""
+        self.settle()
+        if text:
+            text = {"shop": False, **text, "filled": self.put_in.get(tuple(text["at"]))}
         form = dict(way=list(self.way), opened=list(self.opened), had=[list(b) for b in self.had[:-1]], wrote=self.wrote)
         got = self.brain("may", frame=self.f, table=self.s.table, press=press, around=self.around(), form=form, text=text)
         no = got["refused"]
+        self.under = got.get("under") and (*got["under"], text["at"])
         if not no or no["kind"] in ("walk", "nothing"):
             return no and no["kind"]
         self.note("not pressed", key=name, kind=no["kind"])
+        if no["kind"] == "allow" and self.emptying and press == {"key": "Delete"}:
+            raise Danger(f"Delete stays out: {no['why']['word']!r} stands on the screen, and there is another way to empty a box")
         if no["kind"] == "allow" and not (self.calm and no["why"]["calm"]):
             # Before a person is asked, the screen has to stand still for a moment. Only a clock may go on, and the cursor with it.
             for _ in range(3):
@@ -257,13 +268,25 @@ class Copy:
             raise Danger(f"{name} stays out: {no['why']['word']!r} stands on the screen, and the screen does not stand still, so nobody can say yes to it")
         if no["kind"] == "allow":
             [kind], want = press, no["why"]
-            key = dict(key=name, command=f"={name}", typed="text")[kind]  # never the letter itself when a person gave it
+            key = want["kind"] or dict(key=name, command=f"={name}", typed="text")[kind]  # never the letter itself when a person gave it
             if self.s.allowed.ask(want, key, (self.look()["lines"], self.f["cursor"])):
                 return self._gate(press, name, text)
             raise Danger(f"{name} stays out: {want['word']!r} stands on the screen, and nobody allowed this key there")
         if no["kind"] == "question":
             raise Danger(f"{name} stays out: {MUST_READ}{no['why']}", no["why"])
         raise KINDS.get(no["kind"], Unproven)(f"{name} stays out: {no['why']}")
+
+    def settle(self):
+        """A yes for a whole form ends when a key that went in by it did more than move the cursor and change its own box."""
+        if self.pending:
+            (screen, kind, at), on = self.pending
+            self.pending = None
+            around = {**self.around(), "told": [], "forms": []}
+            did = self.brain("effect", before=on, frame=self.f, table=self.s.table, around=around, at=at)["did"] if self.f is not on else []
+            did += ["a file of the copy changed"] if self.f["changes"] != on["changes"] else []
+            if did:
+                self.note("the yes ends", key=kind, at=at)
+                self.s.allowed.ended(screen, kind, at, did)
 
     def _yes(self, press, name, text=None):
         """For a key: every answer of the gate that is not a plain yes stops it."""
@@ -278,11 +301,15 @@ class Copy:
             if not self.opened and (not self.way or self.way[-1] is not self.f):
                 self.way = [*self.way, self.f]
             self.sent_on = self.f
+            whole = [list(at) for at, shown in self.ours.items() if self.raw(at) == shown]
+            alone = self.opened and (len(whole) == len(self.ours) or self.had and self.in_box(self.had[-1])) and (self.f, whole)
             got = self.hands(do, seen=self.f.get("whole"), **more)
             self.s.gaps.append(got.get("gap", 0.0))
             if got.get("taken"):
                 self.since, self.calm = [], False
+                self.alone = alone or self.alone
                 self.run.append({"on": self.f, "press": press, "from": source})
+                self.pending = self.under and (self.under, self.f)
                 return
             if not got.get("moved"):
                 # It is not sent again: the program may have thrown it away with all keys that waited. It counts for nothing.
@@ -335,10 +362,10 @@ class Copy:
     def changed(self):
         return bool(self.had) and self.f["changes"] > self.mark
 
-    def prove(self, at, letter="x", given=False):
+    def prove(self, at, letter="x", given=False, shop=False):
         """Stops when this place is no proven box of the form. Words in it can be a value or the line of a menu, and only the cursor
         can tell: it walks inside a value."""
-        text = dict(at=list(at), given=given)
+        text = dict(at=list(at), given=given, shop=shop)
         if self._gate({"typed": letter}, "a text", text) != "walk":
             return
         seen, keys = [self.f], ["Right", "Left"]
@@ -365,6 +392,8 @@ class Copy:
         if not ours:
             self.s.private.hold(text)
             self.into = list(at)
+        shop = not ours and not given
+        self.put_in.pop(tuple(at), None)
         self.note("typed", at=list(at), **({"value": text} if ours else {"value": "not written down"}))
         self.typed.append(text)
         self.entered[tuple(at)] = text
@@ -375,7 +404,7 @@ class Copy:
         n = 0
         while n < len(text):
             ch = text[n]
-            may = (lambda: self.prove(at, ch, given)) if start is None else (lambda: self.next_letter(at, start, took, ch, given))
+            may = (lambda: self.prove(at, ch, given, shop)) if start is None else (lambda: self.next_letter(at, start, took, ch, given, shop))
             for _ in range(1 if given else 2):
                 try:
                     self._send(may, "letter", {"typed": ch}, source, byte=self.s.byte(ch))
@@ -407,11 +436,13 @@ class Copy:
             at = [*at[:2], min(at[2], max(len(took), 1))]  # nobody knows how wide such a box is, so only what we typed is ours
         if start and self.brain("shows", before=start, frame=self.f, table=self.s.table, at=list(at), typed=took)["shows"]:
             self.ours[tuple(at)] = self.raw(at)  # and never words that the program put there
+            if ours:
+                self.put_in[tuple(at)] = (start, self.f, took)
         return dict(typed=len(took) + marks, silent=silent, last=last)  # `last`: what stood in the box right before its last letter
 
-    def next_letter(self, at, start, took, ch="x", given=False):
+    def next_letter(self, at, start, took, ch="x", given=False, shop=False):
         """Stops unless this place shows exactly what went in since `start`, and nothing else changed. Nothing went in: it is being emptied."""
-        if self._gate({"typed": ch}, "the next letter", dict(at=list(at), given=given, typed=[start, took])):
+        if self._gate({"typed": ch}, "the next letter", dict(at=list(at), given=given, shop=shop, typed=[start, took])):
             raise Unproven("the next letter stays out: nobody can see what the last one did")
 
     def in_box(self, at):
@@ -519,6 +550,9 @@ class Copy:
         """Empty the box, key by key. Backspace first, because it never leaves a box. Home and End can jump away in a list, and Delete
         there takes a record away. So before every key the box has to show what it had, or a part of it, and nothing else changed. It ends
         when the box shows what stood there before our text: one Backspace more can leave it, for the line of another record."""
+        text = self.content(at)
+        if not text.strip() or self.raw(at) == self.stood.get(tuple(at)) and not re.search(r"[1-9A-Za-z]", text):
+            return  # it is empty already
         start = None
         for how in (("Backspace",), ("Home", "Delete"), ("End", "Backspace")):
             try:
@@ -527,7 +561,11 @@ class Copy:
 
                         def may():
                             self.prove(at) if start is None else self.next_letter(at, start, "")
-                            self._yes({"key": k}, k)
+                            self.emptying = True
+                            try:
+                                self._yes({"key": k}, k, dict(at=list(at)))
+                            finally:
+                                self.emptying = False
 
                         self._send(may, "key", {"key": k}, name=k)
                         on, start = self.sent_on, start or self.sent_on
@@ -602,6 +640,7 @@ class Copy:
 
     # ---- files ----
     def keep(self, name="after"):
+        self.settle()
         got = self.hands.keep(name)
         self.note("files", changes=got["changes"][-40:], keys=got["keys"])
         return got

@@ -93,6 +93,17 @@ Only the checker says "saved". It has two more things to say, and the report and
 
 Each value of a try is looked for in one file, in one box, for one record.
 
+## Is the map ready for the driver of the cloud?
+
+A tested map can still be of no use to the program that types in the cloud. So the page and the report say it each time, under `notReady`. An empty list means that the driver can use the map.
+
+- No text of a person and no value of a record stands in the keys. The driver types the value of a box by itself, so the way back to a record ends in front of that box.
+- The first key of each part has words to wait for. They stood at the same place in two more proven records, outside of the boxes.
+- No key of the map is one that the screen calls dangerous.
+- Some maps show the newest record after a new start without asking for it. Then the learner saves two more records: one that comes first in the order of the names, and one that comes last. When the program does not show both, the map is not ready.
+
+`learn/cloud.py` lets the driver of the cloud type one record into a fresh copy of the real program. It runs by hand and not in our checks, because that driver is not on this branch.
+
 ## Keys and questions
 
 All keys go through one function in Rust, on our computer and in the browser page. Nobody can read every screen right, so it does not try to. Its rule is short:
@@ -100,6 +111,10 @@ All keys go through one function in Rust, on our computer and in the browser pag
 - It looks for a word like delete, post, close, purge, print or format, in the languages of our programs, anywhere on the screen. Colour, frames, brackets and spaces between the letters do not matter.
 - When such a word stands there, only Esc, Tab and the arrows go in. They move or leave.
 - Every other key needs a person who says yes to this key on exactly this screen. One other letter, one other colour or another place of the cursor makes it another screen. Our own values in their boxes do not count.
+- When a window opens over a form, some of our letters can still look out on its left side. They do not count either, but only in a box that was proven to hold our text just before, and only while letter and colour are unchanged and the cursor is not there. Every cell of the window counts, and so do its place, its size and the letters on its right side.
+- In the boxes of a form, one yes covers one kind of key on that form. The kinds are: our own invented text, which also comes out again with Backspace, and each of Enter, Home and End by itself. The question shows the dangerous words of the screen and says how far the yes goes.
+- Such a yes holds only while everything outside the boxes is the same as before, no question stands on the screen, and the cursor stands in a box of this form. Backspace also needs a letter of ours in that box. When a key does more than move the cursor or change its own box, the yes ends for that box, and the next question says what happened.
+- A yes for a form never covers a key that the screen itself calls dangerous, an F key, Esc, or a key on a screen that asks something. It also does not cover a value from the shop's own book or a text that a person gave.
 - Before the learner asks a person, it looks at the screen for two seconds. When anything but a time of day and the cursor moves there, nobody is asked and the key stays out.
 - One more thing does not count: the digits of a time of day, like `14:05:09` or `2:05:09pm`, that the learner saw going on by itself on this very screen. A time that stands still counts. Some programs take the cursor along while they draw the clock. Then its place on the clock does not count, and the one other place where it rests does. When it goes between two other places, or was seen on the clock only, the screen has no name. Nobody is asked, and the learner stops and says so.
 
@@ -110,6 +125,8 @@ The key names on a screen are read in two ways. A short reading finds the key th
 The yes and the no stand in `allowed.json` in the private folder. `python3 -B learn/allow.py <private folder>` shows each open screen and asks. With `--wait <seconds>` the learner waits for that answer. Without an answer it does not press the key, and the report says which keys are open. Nobody can say yes to all at once.
 
 Some screens can show a text that a person typed on the way, like a password. A yes for such a screen holds for one run only, and for this screen with every cell as it was. The next run asks again. The same is true for a key that is such a text. When the learner starts again after an answer, that is a new run.
+
+A key that is only a guess comes last. The learner first tries what the program itself showed, one way after the other, so a person is asked less.
 
 On the browser page nobody can allow a key. There such a word stops the copy.
 

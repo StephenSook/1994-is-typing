@@ -1,7 +1,7 @@
 //! What may be answered with Yes. The screens are drawn here. None is copied from a program.
 
 use finder::learn::danger::{self, Press};
-use finder::learn::look::{self, Around, Asks, Frame, Told};
+use finder::learn::look::{self, Around, Asks, At, Frame, Told, Under};
 use finder::learn::private::Private;
 use finder::learn::words::{Judged, Role, dangerous as dangerous_word};
 
@@ -706,4 +706,130 @@ fn a_clock_of_another_screen_proves_nothing_here() {
     let around = Around { since: first.to_vec(), ..Around::default() };
     assert!(!danger::calm(&other("1:03:24am"), &table(), &around));
     assert!(danger::calm(&first[1], &table(), &around));
+}
+
+/// A form with three boxes, each filled with a text of ours.
+const FORM: [At; 3] = [(6, 14, 20), (8, 14, 20), (16, 34, 20)];
+
+fn form_with(texts: [&str; 3]) -> Frame {
+    let boxes: Vec<(usize, usize, &str)> = FORM.iter().zip(texts).map(|(b, t)| (b.0, b.1, t)).collect();
+    Frame {
+        cursor: (16, 40),
+        ..screen(&[&[(1, 2, "INSERT"), (6, 2, "Street"), (8, 2, "Town"), (22, 2, "DEL-delete")][..], &boxes].concat())
+    }
+}
+
+/// A window over this form, in its own colour, with the cursor on Save.
+fn window_over(form: &Frame, (row, col): (usize, usize), lines: &[&str]) -> Frame {
+    let mut f = form.clone();
+    for (n, line) in lines.iter().enumerate() {
+        let at = (row + n) * 80 + col;
+        let bytes = line.as_bytes();
+        f.cells[at..at + bytes.len()].copy_from_slice(bytes);
+        f.colours[at..at + bytes.len()].fill(0x1F);
+    }
+    f.cursor = (row + lines.len() - 1, col + 10);
+    f
+}
+
+const ASKS: [&str; 5] = ["+ Confirm --------+", "| Your choice     |", "|                 |", "|                 |", "|  Change  Save   |"];
+
+/// The name of the screen with the window, when the form was seen alone before with these boxes proven.
+fn under(now: &Frame, form: &Frame, ours: &[At]) -> String {
+    let whole = |b: &&At| (0..b.2).all(|i| now.cells[b.0 * 80 + b.1 + i] == form.cells[b.0 * 80 + b.1 + i]);
+    let around = Around {
+        ours: ours.iter().filter(whole).copied().collect(),
+        under: Some(Under { screen: form.clone(), ours: ours.to_vec() }),
+        ..Around::default()
+    };
+    danger::screen(now, &table(), &around, None).0
+}
+
+/// A window over the form leaves the first letters of some boxes in sight. Our own letters there ask for no new yes.
+#[test]
+fn our_letters_beside_a_window_do_not_count() {
+    let name = |texts: [&str; 3]| {
+        let form = form_with(texts);
+        under(&window_over(&form, (5, 18), &ASKS), &form, &FORM)
+    };
+    let first = name(["62 Sample Road", "OLIVE", "97 SAMPLE"]);
+    assert!(!first.is_empty());
+    assert_eq!(first, name(["52 Cedar Lane", "CEDAR", "11 OTHER"]));
+    // Nobody saw the form alone, so all letters count as they always did.
+    let plain = |texts| danger::screen(&window_over(&form_with(texts), (5, 18), &ASKS), &table(), &Around::default(), None).0;
+    assert_ne!(plain(["62 Sample Road", "OLIVE", "x"]), plain(["52 Cedar Lane", "OLIVE", "x"]));
+}
+
+#[test]
+fn every_cell_of_the_window_counts() {
+    let texts = ["62 Sample Road", "OLIVE", "97 SAMPLE"];
+    let form = form_with(texts);
+    let at = |col, lines: &[&str]| under(&window_over(&form, (5, col), lines), &form, &FORM);
+    let same = at(18, &ASKS);
+    assert_ne!(same, at(17, &ASKS), "one column further left");
+    assert_ne!(same, at(19, &ASKS), "one column further right");
+    assert_ne!(same, under(&window_over(&form, (4, 18), &ASKS), &form, &FORM), "one row higher");
+    assert_ne!(same, at(18, &[ASKS[0], ASKS[1], ASKS[2], ASKS[3], "|  Change  Void   |"]), "another word");
+    assert_ne!(same, at(18, &[ASKS[0], ASKS[1], ASKS[2], ASKS[3], "|  Change  Save    |"]), "a wider window");
+    let mut moved = window_over(&form, (5, 18), &ASKS);
+    moved.cursor.1 -= 1;
+    assert_ne!(same, under(&moved, &form, &FORM), "the cursor");
+    moved.cursor = (6, 15);
+    let other = form_with(["52 Cedar Lane", texts[1], texts[2]]);
+    let there = Frame { cursor: (6, 15), ..window_over(&other, (5, 18), &ASKS) };
+    assert_ne!(under(&moved, &form, &FORM), under(&there, &other, &FORM), "the cursor stands in the letters");
+}
+
+/// The window begins with the letter that we typed in that very cell. In another colour it is a cell that changed. In the same colour
+/// nothing changed there, and then the covered part is another one.
+#[test]
+fn a_window_cannot_hide_behind_our_letter() {
+    let form = form_with(["62 Sample Road", "OLIVE", "97 SAMPLE"]);
+    let (row, col) = (6, 18);
+    let letter = form.cells[row * 80 + col];
+    let mut window = window_over(&form, (5, col), &ASKS);
+    let same = under(&window, &form, &FORM);
+    window.cells[row * 80 + col] = letter;
+    let coloured = under(&window, &form, &FORM);
+    assert_ne!(same, coloured, "the same letter in the colour of the window");
+    window.colours[row * 80 + col] = form.colours[row * 80 + col];
+    assert_ne!(coloured, under(&window, &form, &FORM), "the same letter in the same colour, inside the window");
+    // A window of one line, whose first cell is exactly ours: what is covered begins one cell later.
+    let (line, other) = (["S Save Change"], form_with(["62 XSample Road", "OLIVE", "97 SAMPLE"]));
+    let mut hides = window_over(&form, (row, 17), &line);
+    hides.cells[row * 80 + 17] = form.cells[row * 80 + 17];
+    hides.colours[row * 80 + 17] = form.colours[row * 80 + 17];
+    assert_ne!(under(&hides, &form, &FORM), under(&window_over(&other, (row, 17), &line), &other, &FORM));
+}
+
+#[test]
+fn a_box_that_was_not_proven_counts_as_screen() {
+    let name = |street: &str, ours: &[At]| {
+        let form = form_with([street, "OLIVE", "97 SAMPLE"]);
+        under(&window_over(&form, (5, 18), &ASKS), &form, ours)
+    };
+    assert_ne!(name("62 Sample Road", &FORM[1..]), name("52 Sample Road", &FORM[1..]));
+    assert_eq!(name("62 Sample Road", &FORM), name("52 Sample Road", &FORM));
+    // And our letters must still be the ones that were proven.
+    let form = form_with(["62 Sample Road", "OLIVE", "97 SAMPLE"]);
+    let mut now = window_over(&form, (5, 18), &ASKS);
+    let same = under(&now, &form, &FORM);
+    now.cells[6 * 80 + 14] = b'9';
+    assert_ne!(same, under(&now, &form, &FORM));
+}
+
+/// A text on the screen becomes private while the learner runs, and the name of this screen changes with it. A yes of this run still holds
+/// for the very same screen, and for no other.
+#[test]
+fn a_yes_of_this_run_holds_when_a_text_becomes_private() {
+    let shows = |code: &str| screen(&[(3, 2, code), (22, 2, "DEL-delete")]);
+    let (f, enter) = (shows("MISCO"), Press::Key("Enter".into()));
+    let said = vec![Told { question: danger::screen(&f, &table(), &Around::default(), None).0, answer: "Enter".into() }];
+    let private = || Private { texts: vec!["MISCO".into()], salt: "abc".into(), ..Private::default() };
+    let may = |f: &Frame, press: &Press, around: Around| refused(f, &table(), press, &around).is_none();
+    assert!(may(&f, &enter, Around { told: said.clone(), ..Around::default() }));
+    assert!(!may(&f, &enter, Around { told: said.clone(), private: private(), ..Around::default() }), "a yes of an earlier run");
+    assert!(may(&f, &enter, Around { said: said.clone(), private: private(), ..Around::default() }));
+    assert!(!may(&f, &Press::Key("F3".into()), Around { said: said.clone(), private: private(), ..Around::default() }));
+    assert!(!may(&shows("MISCA"), &enter, Around { said, private: private(), ..Around::default() }), "another screen");
 }

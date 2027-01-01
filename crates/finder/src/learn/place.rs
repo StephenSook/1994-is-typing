@@ -3,6 +3,7 @@
 //! The lit line of a menu looks just like a box. So a place has to prove what it is, and what is not proven is closed. `may` is the one gate, and every single letter asks it: the first one needs the proof of the place,
 //! and each later one needs a screen where nothing changed but the place, which shows exactly what was typed so far.
 
+use super::cover::{self, Cover};
 use super::danger::{self, Press};
 use super::look::{Around, At, Frame, border};
 use super::words::{self, Judged};
@@ -43,6 +44,12 @@ pub struct Text {
     /// No letters at all: the place is being emptied, key by key.
     #[serde(default)]
     pub typed: Option<(Frame, String)>,
+    /// A value of the shop, and not one that we made up.
+    #[serde(default)]
+    pub shop: bool,
+    /// The screens before and after we typed our text into this place, and the text. Only then can Backspace be ours.
+    #[serde(default)]
+    pub filled: Option<(Frame, Frame, String)>,
 }
 
 /// Why a text or a key stays out.
@@ -51,8 +58,19 @@ pub struct Text {
 pub enum No {
     /// This dangerous word stands on the screen, and no person allowed this key here. `screen` is the name of exactly this screen. `lines` and
     /// `cursor` are for the list of open keys: what a person typed is hidden there. `once`: the name holds for this run only.
-    /// `calm`: nothing but a clock moved since the last key. Nobody is asked about any other screen.
-    Allow { word: String, screen: String, once: bool, calm: bool, lines: Vec<String>, cursor: (usize, usize) },
+    /// `calm`: nothing but a clock moved since the last key. Nobody is asked about any other screen. `labels`: where the danger stands.
+    /// `kind`: a yes counts for this kind of key on the whole form, or with `alone` in this one box. Without it, for this screen only.
+    Allow {
+        word: String,
+        screen: String,
+        once: bool,
+        calm: bool,
+        lines: Vec<String>,
+        cursor: (usize, usize),
+        labels: Vec<String>,
+        kind: Option<String>,
+        alone: bool,
+    },
     /// The key answers this question, and no person read it yet.
     Question(String),
     /// The form is over, and this place belongs to another screen.
@@ -77,19 +95,26 @@ fn unknown(why: &str) -> Result<(), No> {
 
 /// The one gate before a key or a text. `text` must come with every typed letter, or the letter stays out.
 pub fn may(frame: &Frame, table: &Table, press: &Press, around: &Around, form: &Form, text: Option<&Text>) -> Result<(), No> {
-    let seen = text.iter().flat_map(|t| t.typed.iter().map(|f| &f.0).chain(t.walked.iter().flat_map(|w| [&w.0, &w.1, &w.2])));
+    let seen = text.iter().flat_map(|t| {
+        t.typed
+            .iter()
+            .map(|f| &f.0)
+            .chain(t.walked.iter().flat_map(|w| [&w.0, &w.1, &w.2]))
+            .chain(t.filled.iter().flat_map(|f| [&f.0, &f.1]))
+    });
     if !form.way.iter().chain(&form.opened).chain(seen).chain([frame]).all(Frame::whole) {
         return unknown("a screen is not whole");
     }
     if text.is_some_and(|t| t.at.0 >= frame.rows || t.at.2 == 0 || t.at.1 + t.at.2 > COLS) {
         return unknown("this place is not on the screen");
     }
+    let cover = cover::cover(frame, table, press, around, form, text);
     if let Some((t, (before, typed))) = text.and_then(|t| t.typed.as_ref().map(|f| (t, f))) {
         next_letter(before, frame, table, around, t, typed)?;
-        return asked(frame, table, press, around, Some(t.at), Some(Some(before)));
+        return asked_with(frame, table, press, around, Some(t.at), Some(Some(before)), cover);
     }
     let in_box = matches!(press, Press::Typed(_)) || matches!(press, Press::Key(k) if k == "Enter");
-    asked(frame, table, press, around, text.filter(|_| in_box).map(|t| t.at), None)?;
+    asked_with(frame, table, press, around, text.filter(|_| in_box).map(|t| t.at), None, cover)?;
     match (press, text) {
         (Press::Typed(_), None) => unknown("nobody proved the place"),
         (Press::Typed(_), Some(t)) if t.given => given(frame, table, t.at),
@@ -119,14 +144,34 @@ pub fn asked(
     at: Option<At>,
     going: Option<Option<&Frame>>,
 ) -> Result<(), No> {
+    asked_with(frame, table, press, around, at, going, None)
+}
+
+fn asked_with(
+    frame: &Frame,
+    table: &Table,
+    press: &Press,
+    around: &Around,
+    at: Option<At>,
+    going: Option<Option<&Frame>>,
+    cover: Option<Cover>,
+) -> Result<(), No> {
     let ours = at.filter(|_| going.is_some());
     let text = ours.zip(going);
-    if let Some(word) = danger::needs_a_yes(frame, table, press, around, text) {
+    let word = danger::needs_a_yes(frame, table, press, around, text).filter(|_| !cover.as_ref().is_some_and(|c| c.said));
+    if let Some(word) = word {
         let shown = around.private.frame(frame, table);
         let lines = (0..shown.rows).map(|r| shown.line(table, r)).collect();
-        let (screen, once) = danger::screen(frame, table, around, text);
         let calm = danger::calm(frame, table, around);
-        return Err(No::Allow { word, screen, once, calm, lines, cursor: shown.cursor });
+        let labels = cover::labels(&shown, table);
+        let (screen, once, kind, alone) = match cover {
+            Some(c) => (c.screen, c.once, Some(c.kind), c.alone),
+            None => {
+                let (screen, once) = danger::screen(frame, table, around, text);
+                (screen, once, None, false)
+            }
+        };
+        return Err(No::Allow { word, screen, once, calm, lines, cursor: shown.cursor, labels, kind, alone });
     }
     let mut others = frame.clone();
     if let Some((r, c, n)) = ours {
@@ -203,7 +248,7 @@ fn grid(f: &Frame, table: &Table, (r, c, n): At) -> bool {
 /// Did the program wait for a key in this very place before the form opened? A menu comes back like that, with its lit line or with
 /// its small box for the choice, and so does a list with other words in its lit line. The line around the place is the same then.
 /// A wide place that held a word and is empty now is something else: the form of an old record that was emptied for a new one.
-fn waited(now: &Frame, table: &Table, form: &Form, at: At) -> bool {
+pub fn waited(now: &Frame, table: &Table, form: &Form, at: At) -> bool {
     let any = |f: &Frame| has(f, table, at, char::is_alphanumeric);
     // The form itself opened with this place empty, and under the same name.
     let emptied = |o: &Frame| {
@@ -326,7 +371,7 @@ fn walked(start: &Frame, step: &Frame, back: &Frame, now: &Frame, table: &Table,
 }
 
 /// Cells that are not the same on two screens, in letters or colour. A clock does not count.
-fn changed(a: &Frame, b: &Frame, table: &Table, around: &Around) -> BTreeSet<usize> {
+pub fn changed(a: &Frame, b: &Frame, table: &Table, around: &Around) -> BTreeSet<usize> {
     if a.rows != b.rows {
         return (0..b.cells.len()).collect();
     }

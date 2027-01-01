@@ -56,8 +56,22 @@ pub struct Around {
     pub since: Vec<Frame>,
     /// What a person said, each for the full text of one question.
     pub told: Vec<Told>,
+    /// What a person said in this run, before a text on that screen became private. The same screen has another name since then.
+    pub said: Vec<Told>,
+    /// The last screen before a window can have opened over the form.
+    pub under: Option<Under>,
+    /// What a person allowed for a whole form.
+    pub forms: Vec<super::cover::FormYes>,
     /// What a person typed on the way, and where.
     pub private: super::private::Private,
+}
+
+/// A screen of the form, and its boxes that were proven to hold our own text there, each as a whole.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Under {
+    pub screen: Frame,
+    pub ours: Vec<At>,
 }
 
 #[derive(Debug, Clone, Deserialize)]

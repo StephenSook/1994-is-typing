@@ -67,8 +67,12 @@ pub fn needs_a_yes(frame: &Frame, table: &Table, press: &Press, around: &Around,
     let name = press.name();
     let safe = matches!(press, Press::Key(k) if SAFE.contains(&k.as_str()));
     let said = || {
-        let (screen, _) = screen(frame, table, around, going);
-        !screen.is_empty() && around.told.iter().any(|t| t.question == screen && t.answer == name)
+        let (f, rest, once) = bare(frame, table, around, going);
+        let among = |all: &[super::look::Told], once| {
+            let screen = rest.as_ref().map(|r| hash(&f, r, around, once));
+            all.iter().any(|t| Some(&t.question) == screen.as_ref() && t.answer == name)
+        };
+        among(&around.told, once) || once && among(&around.said, false)
     };
     // The word itself can be a part of what a person typed.
     (!safe && !said()).then(|| word(&around.private.frame(&theirs, table)).map_or("a word on a hidden place".into(), |_| found))
@@ -118,6 +122,34 @@ pub fn calm(frame: &Frame, table: &Table, around: &Around) -> bool {
 /// A name that is made from a password could be used to find the password. So when a private text can stand on the screen, a secret of this
 /// run goes into the name. Then the name holds for this run only, and `true` says so: a yes of an earlier run never counts for such a screen.
 pub fn screen(frame: &Frame, table: &Table, around: &Around, going: Option<Going>) -> (String, bool) {
+    let (f, rest, once) = bare(frame, table, around, going);
+    (rest.map_or(String::new(), |r| hash(&f, &r, around, once)), once)
+}
+
+/// The window over the form, as the smallest rectangle around every letter and colour that changed since the form was last seen alone:
+/// first and last row, first and last column.
+fn window(frame: &Frame, under: &Frame) -> Option<(usize, usize, usize, usize)> {
+    let changed = |i: &usize| frame.cells[*i] != under.cells[*i] || frame.colours[*i] != under.colours[*i];
+    let all = || (0..frame.cells.len()).filter(changed);
+    let (top, bottom) = (all().next()? / Rows::COLS, all().last()? / Rows::COLS);
+    Some((top, bottom, all().map(|i| i % Rows::COLS).min()?, all().map(|i| i % Rows::COLS).max()?))
+}
+
+/// Our own text that still looks out on the left of a window, as places. Such a cell did not change, it stands outside of the window, and
+/// its whole box was proven to hold our text before. What stands on the right of the window counts as screen.
+fn beside(frame: &Frame, around: &Around) -> Option<((usize, usize, usize, usize), Vec<At>)> {
+    let under = around.under.as_ref().filter(|u| u.screen.whole() && u.screen.rows == frame.rows && frame.whole())?;
+    let window = window(frame, &under.screen)?;
+    let (top, bottom, left, right) = window;
+    let covered = |b: &&At| b.0 <= bottom && b.0 >= top && b.1 < left && b.1 + b.2 > left && b.1 <= right && b.1 + b.2 <= Rows::COLS;
+    let free = |(r, c, n): &At| frame.cursor.0 != *r || !(*c..c + n).contains(&frame.cursor.1);
+    let places: Vec<At> = under.ours.iter().filter(covered).map(|(r, c, _)| (*r, *c, left - c)).filter(free).collect();
+    (!places.is_empty()).then_some((window, places))
+}
+
+/// The screen without what does not count, the words for the rest of its name, or none when it can have no name, and whether it can show a
+/// private text.
+fn bare(frame: &Frame, table: &Table, around: &Around, going: Option<Going>) -> (Frame, Option<String>, bool) {
     let mut f = without(frame, going);
     let (clocks, mut place) = rest(frame, table, around);
     // A cursor in a box with a text of ours stands at its end. That counts as the place where it stood before.
@@ -129,18 +161,38 @@ pub fn screen(frame: &Frame, table: &Table, around: &Around, going: Option<Going
         f.cells[r * Rows::COLS + c..r * Rows::COLS + c + n].fill(b' ');
         back((r, c, n), (r, c));
     }
+    let beside = beside(frame, around);
+    for (r, c, n) in beside.iter().flat_map(|b| &b.1) {
+        f.cells[r * Rows::COLS + c..r * Rows::COLS + c + n].fill(b' ');
+    }
     let once = around.private.on(&f, table, going.map(|g| g.0));
-    let Some(place) = place.filter(|_| !once || !around.private.salt.is_empty()) else {
-        return (String::new(), once); // no name at all, so no yes can belong to it
-    };
+    // Without a place there is no name at all, so no yes can belong to it.
+    let place = place.filter(|_| !once || !around.private.salt.is_empty());
     blank(&mut f, &clocks);
+    let rest = place.map(|p| format!("{p:?}{}", beside.map_or(String::new(), |b| format!(" {:?}", b.0))));
+    (f, rest, once)
+}
+
+fn hash(f: &Frame, place: &str, around: &Around, once: bool) -> String {
     let mut all = Sha256::new();
     let salt = if once { around.private.salt.as_bytes() } else { &[] };
-    for part in [salt, f.cells.as_slice(), &f.colours, format!("{place:?}").as_bytes()] {
+    for part in [salt, f.cells.as_slice(), &f.colours, place.as_bytes()] {
         all.update(part.len().to_le_bytes());
         all.update(part);
     }
-    (text::raw_hex(&all.finalize()[..16]), once)
+    text::raw_hex(&all.finalize()[..16])
+}
+
+/// The name of a form: every cell and colour outside its boxes, wherever the cursor is. Only a clock that was seen going on is left out.
+/// `outside`: the screen with its boxes as they were when it opened, `now`: the screen as it is.
+pub fn form_name(outside: &Frame, now: &Frame, table: &Table, around: &Around) -> (String, bool) {
+    let once = around.private.on(outside, table, None);
+    if once && around.private.salt.is_empty() {
+        return (String::new(), once);
+    }
+    let mut f = outside.clone();
+    blank(&mut f, &rest(now, table, around).0);
+    (hash(&f, "a form", around, once), once)
 }
 
 /// The one place that lets an answer pass. `answer` is what is said: a letter, the chosen word, or nothing when nobody can see it.

@@ -20,6 +20,7 @@ class Typist(Copy):
     def __init__(self, setup, out, map):
         super().__init__(setup, out)
         self.map, self.answered, self.sent, self.at_box = map, [], {}, None
+        self.before = []  # the screen in front of each key of the map: (which keys, the how manieth, the screen)
 
     def lines(self):
         return self.look()["lines"]
@@ -56,14 +57,15 @@ class Typist(Copy):
                 return True
         return False
 
-    def play(self, steps, between=None):
-        for step in steps:
+    def play(self, name, between=None):
+        for n, step in enumerate(self.map["openRow"]["keys"] if name == "openRow" else self.map[name]):
             self.ask_nothing()
             if between:
                 between()
             if "waitFor" in step:
                 self.shows(step["waitFor"])
             self.still(self.s.quiet if step in self.map["startKeys"] or step in self.map["pathKeys"] else 0.12)
+            self.before.append((name, n, self.f))
             self.do(step["press"])
 
     def cursor_box(self):
@@ -83,8 +85,8 @@ class Typist(Copy):
 
     def open_form(self, check=False):
         self.first_screen()
-        self.play(self.map["startKeys"])
-        self.play(self.map["pathKeys"])
+        self.play("startKeys")
+        self.play("pathKeys")
         self.still(self.s.quiet)
         while self.ask_nothing():
             pass
@@ -158,7 +160,7 @@ class Typist(Copy):
 
     def save(self, explore=False):
         """The keys of the ending. With `explore` the learner also answers what the map does not know yet, and hands it back."""
-        self.play(self.map["endKeys"])
+        self.play("endKeys")
         self.extra = []
         for _ in range(4):
             if self.ask_nothing():
@@ -176,7 +178,7 @@ class Typist(Copy):
                 break
             self.extra.append((what, words, self.keys[keys:]))
             self.still(0.4)
-        self.play(self.map["leaveKeys"])
+        self.play("leaveKeys")
         self.still(0.5)
 
 
@@ -198,9 +200,9 @@ def type_record(setup, map, values, out, check=False, loose=False):
             kept = c.keep()
             shown = {at: raw.decode(setup.table, "replace") for at, raw in c.shown.items()}
             return dict(shown=shown, after=out / "after", stop=stop, open=open, extra=c.extra, changes=kept["changes"], keys=kept["keys"], answered=c.answered,
-                        sent=c.sent, at_box=c.at_box if stop else None, run=dict(steps=c.run, last=c.f))
+                        sent=c.sent, before=c.before, at_box=c.at_box if stop else None, run=dict(steps=c.run, last=c.f))
     except (Gone, RuntimeError) as e:
-        return dict(shown={}, after=None, stop=f"the emulator: {e}", open=None, extra=[], changes=[], keys=0, answered=[], sent={}, at_box=None, run=None)
+        return dict(shown={}, after=None, stop=f"the emulator: {e}", open=None, extra=[], changes=[], keys=0, answered=[], sent={}, before=[], at_box=None, run=None)
 
 
 def asks_for(steps):
@@ -214,7 +216,8 @@ def open_again(setup, map, values, out, form):
 
     `values`: the record that was saved, `form`: the empty form as the learner saw it open. The key goes only into its own box there."""
     boxes = {b["column"]: b for b in map["boxes"]}
-    own, done = boxes.get(map["keyColumn"]), []
+    way = map["openRow"]
+    own, done = boxes.get(way["column"] if way["by"] == "column" else map["keyColumn"]), []
     named = asks_for(map["openRow"]["keys"])
     try:
         with Typist(setup, out, map) as c:
@@ -222,23 +225,24 @@ def open_again(setup, map, values, out, form):
 
             def type_key():
                 here = c.cursor_box()
-                if map["openRow"]["by"] == "key" and not done and not named and own and here and here.get("key") == own["key"]:
+                if way["by"] != "last" and not done and not named and own and here and here.get("key") == own["key"]:
                     c.opened, c.form = [form], form
                     c.type(own["at"], values[own["key"]], ours=own["key"] not in c.s.secret, source=own["key"])
-                    if c.in_box(own["at"]):
+                    shown = lambda b: c.brain("read_box", frame=c.f, table=c.s.table, rule=b)["shown"]
+                    if c.in_box(own["at"]) and any(shown(b) != values[b["key"]] for b in map["boxes"]):
                         c.press("Enter", quiet=0.12, at=own["at"])
                     c.opened, c.form = (), None  # from here on the keys of the map count again
                     done.append(1)
 
             try:
                 c.first_screen()
-                c.play(map["startKeys"])
-                c.play(map["openRow"]["keys"], type_key)
+                c.play("startKeys")
+                c.play("openRow", type_key)
                 c.still(c.s.quiet)
                 type_key()
                 c.still(c.s.quiet)
             except (Stop, Stuck, Danger) as e:
                 return dict(run=None, stop=str(e))
-            return dict(run=dict(steps=c.run, last=c.f), stop=None, typed=bool(done or named))
+            return dict(run=dict(steps=c.run, last=c.f), stop=None, typed=bool(done or named), before=c.before)
     except (Gone, RuntimeError) as e:
         return dict(run=None, stop=f"the emulator: {e}")

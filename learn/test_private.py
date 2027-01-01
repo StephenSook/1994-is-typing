@@ -24,6 +24,10 @@ class Stand:
     def __call__(self, op, **ask):
         if op == "look":
             return dict(lines=ask["frame"]["lines"], keys=[], asks=None)
+        if op == "words":
+            return dict(new=[], old=[])
+        if op == "ready":
+            return dict(why=[f"the text {name}" for name in re.findall(r'"\{([^{}"]+)\}"', json.dumps(ask["map"]))])
         if op == "old":
             return dict(old=[False for _ in ask["texts"]])
         if op == "question":
@@ -42,7 +46,7 @@ def copy(lines, texts):
     c = one.Copy.__new__(one.Copy)
     c.s = types.SimpleNamespace(home="", table="cp437", texts=texts, told=[], byte=ord, quiet=0, gaps=[], secret=set(), private=out.Out(Stand))
     c.brain, c.f, c.form, c.ours, c.idle, c.typed, c.keys, c.steps, c.t0 = Stand(), dict(lines=lines, cells="", cursor=[0, 0], print="p", whole="p", rows=25), None, {}, set(), [], [], [], 0
-    c.log, c.sent, c.shown, c.stood, c.tried, c.opened, c.way, c.entered, c.run, c.hidden, c.hide, c.into, c.since, c.calm = [], [], {}, {}, None, (), (), {}, [], {}, lambda *_: None, None, [], True
+    c.log, c.sent, c.shown, c.stood, c.tried, c.opened, c.way, c.entered, c.run, c.hidden, c.hide, c.into, c.since, c.calm, c.put_in = [], [], {}, {}, None, (), (), {}, [], {}, lambda *_: None, None, [], True, {}
     c.note = lambda what, **more: c.log.append(dict(what=what, **more))
     c._gate = lambda *_, **__: None
     c.still = lambda *_, **__: c.f
@@ -466,6 +470,7 @@ class Gate(unittest.TestCase):
 
     def test_a_box_is_emptied_only_while_it_is_proven(self):
         c = self.copy(lambda press, text: "unknown" if text else None)
+        c.content = lambda at: "Anna"
         with self.assertRaises(one.Unproven):
             c.clear([0, 0, 9])
         self.assertEqual(self.sent(c), [])
@@ -572,6 +577,87 @@ class Map(unittest.TestCase):
         k.test(Texts.BUILT)
         self.assertEqual(told["earlier"], [dict(name="Anna")])
         self.assertEqual({t["part"] for t in told["tries"]}, {"test", "unseen"})
+
+    def words(self, open_row, show=(), texts=None, menu="1. New  F. Last", good=True, moving=False, old=(), shows=lambda name: True):
+        """The words of two proven records. The program is played: one menu in front of every key."""
+        k = learn.Learner.__new__(learn.Learner)
+        m = dict(startKeys=[dict(press=dict(key="Enter"))], pathKeys=[], endKeys=[dict(press=dict(key="F10"))], leaveKeys=[], openRow=open_row, boxes=[dict(key="name", at=[3, 10, 10], column="NAME")],
+                 expectTitle=dict(row=1, col=1, text="Customers"), keyColumn="NAME", afterSaveAnswers=[], dangerKeys=[])
+        k.s, k.form_opened, k.texts, k.private = types.SimpleNamespace(table="cp437", home=""), None, texts or {}, types.SimpleNamespace(clean=lambda x: x)
+        k.record, k.new, k.setup, k.say = lambda s: dict(name=f"Sample {s}"), lambda part: part, lambda **_: None, lambda *_: None
+        k.each, k.old, self.asked = (lambda jobs: [f(*rest) for f, *rest in jobs]), (lambda ts: [t in old for t in ts]), []
+        k.boxes = [dict(key="name", whose="ours", at=[3, 10, 10], guess=dict(kind="text"))]
+        k.proof = lambda _, values, *__: dict(state="saved" if good else "notSaved", openedAgain=shows(values["name"]))
+
+        def brain(op, **more):
+            if op == "words":
+                self.asked.append(more["moment"])
+                return dict(new=["Sample 17", "Secretword", "Shop Words", "Good words"], old=["Standing"])
+            return dict(lines=[menu]) if op == "look" else Stand()(op, **more)
+
+        k.brain = brain
+        made = [("startKeys", 0, dict(n=0)), ("endKeys", 0, dict(n=1))]
+        real = learn.type_record, learn.open_again
+        learn.type_record = lambda *_, **__: dict(after="x", stop=None, before=made, run=dict(last=dict(n=9)))
+        learn.open_again = lambda *_, **__: dict(run=1, before=[("startKeys", 0, dict(n=0))] + [("openRow", i, dict(n=5 + i)) for i in range(len(open_row["keys"]))])
+        try:
+            return k.fill_words(dict(map=m))["map"], k.not_ready
+        finally:
+            learn.type_record, learn.open_again = real
+
+    def test_every_row_gets_words_of_the_program_and_none_of_a_person_or_the_shop(self):
+        last = dict(by="last", keys=[dict(press=dict(key="End")), dict(press=dict(key="Up"), waitFor="kept")])
+        m, _ = self.words(last, texts={"start-1": "secretword"}, old=["Shop Words"])
+        self.assertEqual([m["startKeys"][0]["waitFor"], m["endKeys"][0]["waitFor"], *[s["waitFor"] for s in m["openRow"]["keys"]]], ["Good words", "Good words", "Good words", "kept"])
+        self.assertEqual([f["n"] for f in self.asked[1]["gone"]], [9, 9], "the words of the ending must go away")
+
+    def test_without_two_proven_records_no_words_come(self):
+        m, _ = self.words(dict(by="last", keys=[dict(press=dict(key="End"))]), good=False)
+        self.assertNotIn("waitFor", json.dumps(m))
+
+    def test_a_letter_that_the_menu_shows_is_no_placeholder(self):
+        way = lambda: dict(by="last", keys=[dict(press=dict(text="{show-6}"))])
+        m, why = self.words(way(), texts={"show-6": "F"})
+        self.assertEqual((m["openRow"]["keys"][0]["press"], why), (dict(text="F"), []))
+        m, why = self.words(way(), texts={"show-6": "F"}, menu="nothing")
+        self.assertEqual((m["openRow"]["keys"][0]["press"], why), (dict(text="{show-6}"), ["the text show-6"]))
+
+    def test_the_newest_record_is_not_the_first_one_of_a_sorted_list(self):
+        """Red before: all our names come before those of the shop, so the newest record stood first, and the map was called ready."""
+        last = lambda: dict(by="last", keys=[dict(press=dict(key="F7"))])
+        self.assertEqual(self.words(last())[1], [])
+        for sorted_list in (lambda name: name < "T", lambda name: name > "B"):
+            [why] = self.words(last(), shows=sorted_list)[1]
+            self.assertIn("in the order of the program", why)
+        self.assertEqual(self.words(dict(by="key", keys=[dict(press=dict(key="F7"))]), shows=lambda name: name < "T")[1], [], "a way that asks for the key needs no luck")
+
+    def test_a_record_at_the_edge_keeps_the_kind_of_every_value(self):
+        k = learn.Learner.__new__(learn.Learner)
+        box = lambda key, kind="text", **more: dict(key=key, whose="ours", at=[3, 10, 14], guess=dict(kind=kind, **more))
+        k.boxes = [box("name"), box("stock"), box("day", mask="99/99/99"), dict(box("state"), choices=["SP"]), box("tax"), dict(box("code"), whose="borrowed")]
+        k.record = lambda s: dict(name="Sample Olive", stock="258466", day="05/06/62", state="SPSPSP", tax="1", code="MISCEL")
+        same = dict(day="05/06/62", state="SPSPSP", tax="1", code="MISCEL")
+        self.assertEqual(k.at_the_edge(True), dict(name="AAmple Olive", stock="108466", **same))
+        self.assertEqual(k.at_the_edge(False), dict(name="ZZmple Olive", stock="998466", **same))
+
+    def test_a_map_with_a_placeholder_is_not_called_ready(self):
+        """Red before: such a map went out as published, and nothing said that the driver of the cloud cannot use it."""
+        ready, text = "The driver of the cloud can use this map.", lambda why: "\n".join(learn.ready_lines(why))
+        _, why = self.words(dict(by="key", keys=[dict(press=dict(text="{code}"))]))
+        self.assertNotIn(ready, text(why))
+        self.assertIn("the text code", text(why))
+        self.assertIn("nobody looked", text(None))
+        self.assertIn(ready, text([]))
+
+    def test_the_value_of_a_box_does_not_belong_in_the_keys_back(self):
+        k = learn.Learner.__new__(learn.Learner)
+        k.boxes, k.columns = [dict(key="name", column="NAME"), dict(key="code", column="CODE")], dict(key="NAME")
+        ways = lambda *show: (setattr(k, "a", types.SimpleNamespace(show=list(show))), [w for _, w in k.cut_ways()])[1]
+        f7 = [dict(press=dict(key="F7"))]
+        self.assertEqual(ways("F7", "={name}", "Enter"), [dict(by="key", keys=f7)])
+        self.assertEqual(ways("F7", "={code}"), [dict(by="column", column="CODE", keys=f7)])
+        for other in (("F7", "={name}", "Down"), ("F7", "={name}", "={code}"), ("={name}",), ("F7", "={show-2}"), ("F7",)):
+            self.assertEqual(ways(*other), [], other)
 
     def test_a_box_may_stay_empty_only_when_its_own_column_is_empty(self):
         for found, row, required in ((dict(b=["B"]), dict(A=" "), False), (dict(b=["B"]), dict(A="other"), True), (dict(b=["C"]), dict(A=""), True)):
@@ -695,6 +781,15 @@ class Ends(unittest.TestCase):
         with self.assertRaises(one.NotLearned) as e:
             k.find_end()
         self.assertIn("second living row", str(e.exception))
+
+    def test_a_guessed_key_waits_until_what_the_program_showed_has_failed(self):
+        """Red before: Enter, PageDown and F10 ran beside the right ending, and a person was asked about each of them."""
+        k = self.learner(lambda keys: int(keys == ["Esc"]))
+        k.find_end()
+        self.assertEqual(k.tried, [["Esc"]])
+        k = self.learner(lambda keys: int(keys == ["F10", "Esc", "Esc"]))
+        k.find_end()
+        self.assertEqual((k.tried[0], k.good["name"]), (["Esc"], "F10"))
 
     def test_the_keys_of_a_person_come_first(self):
         k = self.learner(lambda keys: 1 if keys == ["F7", "Enter"] else 0)

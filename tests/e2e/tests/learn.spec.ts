@@ -105,6 +105,18 @@ test('after a file that is no program the next run starts clean', async ({ page 
   await expect(main(page)).toHaveAttribute('data-stage', 'same', { timeout: 60000 });
 });
 
+test('a host that goes silent is said, and the next run goes on', async ({ page }) => {
+  // The host takes the question for one file and never answers. Without an end to that wait the page stood on its first sentence for ever.
+  await page.route(/watch_bg[^/]*\.pack/, () => {});
+  await page.goto('/learn/');
+  await expect(main(page)).toHaveAttribute('data-now', 'loading');
+  await expect(main(page)).toHaveAttribute('data-now', 'broke', { timeout: 40000 });
+  await expect(page.locator('.now')).toContainText('It stopped here.');
+  await page.unroute(/watch_bg[^/]*\.pack/);
+  await page.getByRole('button', { name: 'Run it again' }).click();
+  await expect(main(page)).toHaveAttribute('data-stage', 'same', { timeout: 60000 });
+});
+
 test('a copy that dies in the middle is said, and a new one does its work', async ({ page }) => {
   await page.addInitScript(() => {
     const all: { name?: string; worker: Worker }[] = [];

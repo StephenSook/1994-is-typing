@@ -77,8 +77,10 @@ export class Emulator {
     // A file that is no program never calls back. Without this the copy would wait for ever.
     let fail: (why: unknown) => void = () => {};
     const broke = new Promise<never>((_, no) => { fail = no; });
+    broke.catch(() => {}); // it can also come when nobody waits any more
     this.M = await Promise.race([broke, load({
       postMessage: (name: string) => { if (name === 'ws-ready') ready(); },
+      onAbort: (why: unknown) => { fail(new Error(`js-dos gave up: ${String(why)}`)); },
       instantiateWasm: (imports: WebAssembly.Imports, done: (i: WebAssembly.Instance, m: WebAssembly.Module) => void) => {
         void WebAssembly.instantiate(power.wasm, imports).then(({ instance, module }) => done(instance, module)).catch(fail);
         return {};
@@ -86,7 +88,7 @@ export class Emulator {
     })]);
     const M = this.M;
     M.callMain([own]);
-    await waits;
+    await Promise.race([broke, waits]);
     M.FS.mkdirTree('/home/web_user/.jsdos');
     M.FS.writeFile('/home/web_user/.jsdos/dosbox.conf', `[dosbox]
 machine=svga_s3

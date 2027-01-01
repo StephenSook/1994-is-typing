@@ -2,7 +2,7 @@
 
 use contract::{BookSource, BookTable, FormMap, Reader, Vals};
 use finder::learn::private::Private;
-use finder::learn::{danger, evidence, gate, invent, look, map, names, place, proof, question, saved};
+use finder::learn::{cover, cue, danger, evidence, gate, invent, look, map, names, place, proof, question, saved};
 use finder::table;
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -30,6 +30,14 @@ enum Ask {
         form: Box<place::Form>,
         #[serde(default)]
         text: Option<Box<place::Text>>,
+    },
+    /// What did a key under the yes for a form do besides its work in the box?
+    Effect {
+        before: look::Frame,
+        frame: look::Frame,
+        table: String,
+        around: look::Around,
+        at: look::At,
     },
     /// Does this place show exactly what was typed, and nothing that the program put there?
     Shows {
@@ -123,6 +131,13 @@ enum Ask {
         table: String,
         first: (u8, u8, u8),
         covered: Vec<(u8, u8, u8)>,
+    },
+    Words {
+        moment: cue::Moment,
+        table: String,
+    },
+    Ready {
+        map: Box<FormMap>,
     },
     Build {
         seen: Box<map::Seen>,
@@ -219,7 +234,16 @@ fn answer(ask: Ask) -> Result<Value, Failed> {
         Ask::May { frame, table, press, around, form, text } => {
             whole(&frame)?;
             let t = letters(&table)?;
-            json!({ "refused": place::may(&frame, &t, &press, &around, &form, text.as_deref()).err() })
+            let refused = place::may(&frame, &t, &press, &around, &form, text.as_deref()).err();
+            // The yes for a whole form that lets this key in. What the key does decides whether that yes goes on.
+            let under =
+                cover::cover(&frame, &t, &press, &around, &form, text.as_deref()).filter(|c| c.said && !c.alone && refused.is_none());
+            json!({ "refused": refused, "under": under.map(|c| (c.screen, c.kind)) })
+        }
+        Ask::Effect { before, frame, table, around, at } => {
+            whole(&before)?;
+            whole(&frame)?;
+            json!({ "did": cover::effect(&before, &frame, &letters(&table)?, &around, at) })
         }
         Ask::Shows { before, frame, table, at, typed } => {
             whole(&before)?;
@@ -304,6 +328,11 @@ fn answer(ask: Ask) -> Result<Value, Failed> {
             whole(&frame)?;
             json!({ "title": map::title(&frame, &letters(&table)?, first, &covered) })
         }
+        Ask::Words { moment, table } => {
+            moment.on.iter().chain(&moment.before).chain(&moment.gone).try_for_each(whole)?;
+            serde_json::to_value(cue::words(&moment, &letters(&table)?))?
+        }
+        Ask::Ready { map } => json!({ "why": cue::not_ready(&map) }),
         Ask::Build { seen, before, afters } => {
             let afters = afters.iter().map(|d| files(d)).collect::<Result<Vec<_>, _>>()?;
             serde_json::to_value(map::build(*seen, &files(&before)?, &afters)?)?

@@ -56,7 +56,7 @@ fn seen(way: &[Frame], opened: &[Frame], had: usize, wrote: bool) -> Form {
 }
 
 fn text(at: At) -> Text {
-    Text { at, given: false, walked: None, typed: None }
+    Text { at, given: false, walked: None, typed: None, shop: false, filled: None }
 }
 
 fn typed(f: &Frame, form: &Form, t: &Text) -> Result<(), No> {
@@ -447,7 +447,8 @@ fn a_text_beside_a_dangerous_word_needs_one_yes() {
     let (empty, one) = (show(""), cursor(show("7"), 9, 17));
     let Err(No::Allow { word, screen, .. }) = letter(&empty, place, '7') else { panic!("the word stands there") };
     assert_eq!(word, "del");
-    let around = Around { told: vec![finder::learn::look::Told { question: screen, answer: "text".into() }], ..Around::default() };
+    let yes = finder::learn::cover::FormYes { form: screen, kind: "text".into(), except: vec![] };
+    let around = Around { forms: vec![yes], ..Around::default() };
     let form = seen(&[], from_ref(&empty), 0, false);
     let go = |now: &Frame, t: Text| may(now, &table(), &Press::Typed('8'), &around, &form, Some(&t));
     assert_eq!(go(&empty, text(place)), Ok(()));

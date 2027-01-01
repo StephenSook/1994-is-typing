@@ -11,7 +11,7 @@ import ask
 from allow import Allowed
 from fetch import fetch
 from follow import asks_for, open_again, type_record
-from one import LAST_KEYS, REPO, Asked, Brain, Copy, Danger, Gone, NotLearned, Stuck, bare, cells, placeholders
+from one import BOX, LAST_KEYS, REPO, Asked, Brain, Copy, Danger, Gone, NotLearned, Stuck, bare, cells, placeholders
 from out import PLAIN, Out, Private, Words, as_file
 from texts import from_command
 from walk import Walk
@@ -256,13 +256,17 @@ class Learner:
 
     def waits_for(self, frame, before):
         """Words that stand on this screen and not on the one before."""
-        lines = lambda f: self.brain("look", frame=f, table=self.s.table)["lines"]
-        now = lines(frame)
-        was = lines(before) if before else [""] * len(now)
-        found = [p.strip() for a, b in zip(now, was) for p in re.split(r"[\u2500-\u259f|]| {2,}", a) if p.strip() and p.strip() not in b]
-        typed = [bare(v) for v in self.texts.values() if len(v) > 1]
-        found = [p for p in found if len(re.findall(r"[^\W\d_]", p)) >= 5 and not re.search(r"\d", p) and not any(t in bare(p) for t in typed)]
-        return max((f for f, h, c in zip(found, self.old(found), self.private.clean(found)) if not h and f == c), key=len, default=None)
+        return self.words(dict(on=[frame], before=[before] if before else []))
+
+    def words(self, moment, also=(), old=False):
+        """The longest words of this moment that are no text of a person and no value of the shop. `old`: also words that stood before."""
+        got = self.brain("words", moment=moment, table=self.s.table)
+        typed = [bare(v) for v in self.texts.values() if len(v) > 1] + [bare(v) for v in also if len(bare(v)) > 2]
+        for found in (got["new"], got["old"] if old else []):
+            found = [f for f in found if not any(t and t in bare(f) for t in typed)]
+            for f, h, c in zip(found, self.old(found), self.private.clean(found)):
+                if not h and f == c:
+                    return f
 
     def plan(self, end, after, leave):
         inside = {r * 80 + c + i for r, c, n in [b["at"] for b in self.boxes] + self.kept_boxes for i in range(n)}
@@ -358,8 +362,11 @@ class Learner:
         self.base = self.record(1)
         tries, best, self.tried_ends = self.endings(), [], []
         while tries and not best:
-            some = self.each([(self.try_ending, t, self.base) for t in tries[:AT_ONCE]])
-            tries = tries[AT_ONCE:]
+            # A key that is only a guess waits until all that the program itself showed has failed. So nobody is asked about it before.
+            known = [t for t in tries if t[0] not in LAST_KEYS]
+            now = (known or tries)[:AT_ONCE]
+            some = self.each([(self.try_ending, t, self.base) for t in now])
+            tries = [t for t in tries if t not in now]
             self.tried_ends += some
             best = [g for g in some if g["landed"]]
             # Two rows can be our own fault: a key after the save made the second one. Then fewer keys get a try in fresh copies.
@@ -663,7 +670,7 @@ class Learner:
     def reopen(self):
         """How the program shows a record again. The person's keys first, then ways that need no knowledge."""
         path = self.menu_steps[: self.path - self.split]
-        ways = [("the keys that a person gave", dict(by="key", keys=steps_of(self.a.show)))] if self.a.show else []
+        ways = self.cut_ways() + ([("the keys that a person gave", dict(by="key", keys=steps_of(self.a.show)))] if self.a.show else [])
         ways += [("its key in the first box", dict(by="key", keys=path)), ("End", dict(by="last", keys=path + steps_of(["End"]))), ("PageDown", dict(by="last", keys=path + steps_of(["PageDown"]))),
                  ("PageUp", dict(by="last", keys=path + steps_of(["PageUp"]))), ("the form as it opens", dict(by="last", keys=path))]
         ways = [w for w in ways if w[1]["keys"]]
@@ -674,29 +681,93 @@ class Learner:
         after = self.pair[0]["after"]
 
         def one(way, out):
+            if way["by"] == "key" and not any(x["column"] == self.columns["key"] for x in self.boxes):
+                way["by"] = "last"  # the program gives that number itself, so no box holds it
             built = self.build(way)
             m = built["map"]
-            key = self.key_of(m, self.base)
-            if way["by"] == "key" and key is None:
-                way["by"] = "last"
             got = open_again(self.setup(folder=str(after)), m, self.base, out, self.form_opened)
             said = self.proof(m, self.base, self.pair[0], got)
             good = said["state"] != "notSaved" and said["openedAgain"]
-            if good and way["by"] == "key" and not got["typed"]:
-                way["by"] = "last"  # nobody asked for a key on this way, so it shows the last record
+            if good and way["by"] != "last" and not got["typed"]:
+                way["by"] = "last"
+                way.pop("column", None)  # nobody asked for a key on this way, so it shows the last record
                 built = self.build(way)
             return built if good else (got["stop"] or said["why"])
 
         self.reopens = []
-        for i in range(0, len(ways), AT_ONCE):
-            some = ways[i : i + AT_ONCE]
-            for (name, _), got in zip(some, self.each([(one, w, self.new("reopen")) for _, w in some])):
-                good = isinstance(got, dict)
-                self.reopens.append((name, good, None if good else got))
-                self.say(f"see it again by {name}: {'yes' if good else got}")
-                if good:
-                    return got
+        for name, way in ways:  # one after the other, so nobody is asked about a key that is not needed
+            got = one(way, self.new("reopen"))
+            good = isinstance(got, dict)
+            self.reopens.append((name, good, None if good else got))
+            self.say(f"see it again by {name}: {'yes' if good else got}")
+            if good:
+                return got
         raise NotLearned("the record is in the file, but after a new start no screen showed all its values in the places of the form", [self.show_question()])
+
+    def cut_ways(self):
+        """A way that types the value of one box at its end. The driver of the cloud does that by itself: it goes to the place, types the
+        value of the box, and presses Enter when the record is not there yet. So these keys do not belong in the map."""
+        steps = steps_of(self.a.show)
+        typed = [(n, asks_for([s])[0]) for n, s in enumerate(steps) if asks_for([s])]
+        box = next((x for x in self.boxes if len(typed) == 1 and x["key"] == typed[0][1]), None)
+        if not box or not typed[0][0] or steps[typed[0][0] + 1 :] not in ([], steps_of(["Enter"])):
+            return []
+        by = dict(by="key") if box["column"] == self.columns["key"] else dict(by="column", column=box["column"])
+        return [("the keys that a person gave, up to the box " + box["key"], dict(by, keys=steps[: typed[0][0]]))]
+
+    def fill_words(self, built):
+        """The words in front of each key, from two more proven records. The driver of the cloud needs them in front of the first key of
+        each row. In front of the others they only make it safer. Words that stand there once and not again are no words to wait for."""
+        m, records = built["map"], [self.record(s) for s in (17, 18)]
+
+        def one(values):
+            made = type_record(self.s, m, values, self.new("words"), check=True)
+            again = open_again(self.setup(folder=str(made["after"])), m, values, self.new("words-again"), self.form_opened) if made["after"] and not made["stop"] else None
+            good = again and again["run"] and self.proof(m, values, made, again)
+            return [made["before"], again["before"], made["run"]["last"]] if good and good["state"] != "notSaved" and good["openedAgain"] else None
+
+        got = self.each([(one, v) for v in records])
+        if all(got):
+            values = [v for r in records for v in r.values()]
+            boxes = [b["at"] for b in m["boxes"]]
+            for run, names in enumerate((("startKeys", "pathKeys", "endKeys", "leaveKeys"), ("openRow",))):
+                rows = list(zip(*(g[run] for g in got)))  # the same key in each record
+                for i, same in enumerate(rows):
+                    name, n, _ = same[0]
+                    if name not in names or len({s[:2] for s in same}) > 1:
+                        continue
+                    step = (m["openRow"]["keys"] if name == "openRow" else m[name])[n]
+                    self.shown_text(step, [s[2] for s in same])
+                    if "waitFor" in step:
+                        continue
+                    frames = lambda at: [s[2] for s in rows[at]]
+                    last = name == "endKeys" and next((k for k in range(i + 1, len(rows)) if rows[k][0][0] != name), None)
+                    gone = (frames(last) if last else [g[2] for g in got]) if name == "endKeys" else []
+                    words = self.words(dict(on=frames(i), before=frames(i - 1) if i else [], gone=gone, boxes=boxes, title=m["expectTitle"]), also=values, old=n == 0)
+                    if words:
+                        step["waitFor"] = words
+        self.not_ready = self.brain("ready", map=m)["why"]
+        if m["openRow"]["by"] == "last" and not all(self.each([(one, self.at_the_edge(first)) for first in (True, False)])):
+            self.not_ready.append("after a new start the keys of this map show the newest record only when its name comes first or last in the order of the program")
+        self.say("the driver of the cloud can use this map" if not self.not_ready else f"not ready for the driver of the cloud: {'; '.join(self.not_ready)}")
+        return built
+
+    def at_the_edge(self, first):
+        """A record that comes first or last when the program sorts by any text or number of it. Only the first two letters of a proven kind
+        of value change, and a digit stays a digit."""
+        values = self.record(19)
+        free = [b for b in self.boxes if b["whose"] == "ours" and b["guess"]["kind"] in ("text", "number") and not b.get("choices") and not b["guess"].get("mask")]
+        edge = {str.isdigit: "10" if first else "99", str.isalpha: "AA" if first else "ZZ"}
+        new = lambda v: next((two + v[2:] for kind, two in edge.items() if len(v) > 3 and kind(v[:2])), v)
+        return {**values, **{b["key"]: new(values[b["key"]]) for b in free}}
+
+    def shown_text(self, step, frames):
+        """One letter that the menu itself shows is no secret, also on the way back to a record."""
+        text = step["press"].get("text", "")
+        if BOX.fullmatch(text) and text[1:-1] in self.texts:
+            shown = {self.shown_choice("=" + text, f) for f in frames}
+            if shown == {"=" + self.texts[text[1:-1]]}:
+                step["press"] = dict(text=self.texts[text[1:-1]])
 
     def proof(self, m, values, made, again=None, bad=None):
         """The one proof, from raw things: the files before and after, every screen with the key that went in on it, and where each letter
@@ -770,7 +841,7 @@ class Learner:
         self.find_end()
         self.opened()
         self.one_by_one()
-        built = self.reopen()
+        built = self.fill_words(self.reopen())
         self.test(built)
         return built
 
@@ -794,7 +865,7 @@ class Learner:
         return dict(private=PRIVATE, program=a.id, form=a.form, published=bool(verdict and verdict["published"]), why=str(fail) if fail else "; ".join(verdict["why"]) or None, ask=one, verdict=verdict,
                     given=dict(run=a.run, letters=a.letters, conf=a.conf, start=a.start, menu=a.menu, show=a.show, texts=sorted(self.texts),
                        answers=self.s.told, allowed=self.s.allowed.count(), names=bool(a.fixes), layout=bool(a.layout)),
-                    boxes=boxes, leftAlone=[list(b) for b in get("kept_boxes", [])], filledByProgram=by_itself, noise=sorted(get("causes", {}).get("noise", [])),
+                    boxes=boxes, notReady=get("not_ready"), leftAlone=[list(b) for b in get("kept_boxes", [])], filledByProgram=by_itself, noise=sorted(get("causes", {}).get("noise", [])),
                     stoppedAt=get("end"), refusedValues={str(list(at)): len(what) for at, what in (self.w.broke if get("w") else {}).items()},
                     endings=[self.ending(g) for g in get("tried_ends", [])], reopen=[dict(way=n, worked=g, why=w) for n, g, w in get("reopens", [])],
                     badRecord=get("bad_note"), tries=tries, understood=under, letterTable=get("found_table"), shas=get("shas"), ownFiles=get("own_files", []), copies=self.copies,
@@ -824,11 +895,18 @@ FATES = dict(
 )
 
 
+def ready_lines(why):
+    """May the driver of the cloud use this map? Only an empty list says yes."""
+    return ["The driver of the cloud can use this map." if why == [] else f"Not ready for the driver of the cloud: {'; '.join(why or ['nobody looked'])}.", ""]
+
+
 def page(r, form):
     """The plain page for a person."""
     lines = [r["private"], "", f"# {form['name'] if form else r['program']}", "", "Published: the form may be used." if r["published"] else f"Not published: {r['why']}.", ""]
     if r["ask"]:
         lines += [f"One question: {r['ask']['question']}", "", *[f"- {a}" for a in r["ask"]["answers"]], ""]
+    if r["published"]:
+        lines += ready_lines(r["notReady"])
     if form:
         lines += ["| Box | Old label | Kind | Limit | Must be filled |", "|---|---|---|---|---|"]
         for f in form["fields"]:
