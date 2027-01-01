@@ -131,7 +131,8 @@ export function browser(by: Chance, words: Said, { lasting = true } = {}) {
   const tell = (shop: Shop, word: Word) => { for (const tab of live()) if (tab.socket?.open && tab.socket.shop === shop) tab.socket.pipe.push(word); };
   const newShop = () => { const shop = new Shop(by.uuid(), by, tell); shops.set(shop.id, shop); return shop; };
 
-  function die(tab: Tab) { tab.dead = true; tab.line?.close(); if (held?.tab === tab) held = undefined; if (worker === tab) worker = undefined; }
+  // What it doubted can stand in the storage a little later, and the next tab reads it there.
+  function die(tab: Tab) { tab.dead = true; for (const id of tab.doubts.keys()) hurt.add(id); tab.line?.close(); if (held?.tab === tab) held = undefined; if (worker === tab) worker = undefined; }
   const locksOf = (tab: Tab) => ({
     async request(_: string, { steal }: LockOptions, run: (lock: Lock | null) => unknown) {
       await null;
