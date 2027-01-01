@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { gunzipSync } from 'node:zlib';
-import { beforeAll, expect, it } from 'vitest';
+import { beforeAll, expect, it, vi } from 'vitest';
 import { weigh } from '../../src/extras/fit/verdict';
 import type { Files, Rules } from '../../src/learn/rules';
 import * as checker from '../../src/local/checker/web.js';
@@ -14,6 +14,7 @@ import { steadyRules } from '../../src/setup/readers';
 import { shapeOf } from '../../src/setup/shapes';
 import { bytes, change, crash, exe, fileOf, judge, memo, readers, real, table, web } from './kit';
 
+vi.mock('virtual:fresh-reader', async (real) => ({ default: (await import('./falls')).falls((await real<typeof import('virtual:fresh-reader')>()).default) }));
 const isTable = (path: string, b: Uint8Array) => shapeOf(path, b, new Set()) === 'table';
 const pack = () => WebAssembly.compile(new Uint8Array(gunzipSync(readFileSync(resolve(web, 'src/learn/rules/watch_bg.wasm.pack')))));
 let rules: Rules;

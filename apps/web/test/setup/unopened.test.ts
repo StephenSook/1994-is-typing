@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { gunzipSync } from 'node:zlib';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { readScreen } from '../../src/extras/fit/screen';
 import { weigh } from '../../src/extras/fit/verdict';
 import type { Files } from '../../src/learn/rules';
@@ -16,6 +16,7 @@ import { screen } from '../../src/setup/screens';
 import { UNOPENED } from '../../src/setup/shapes';
 import { change, crash, exe, fileOf, judge, readers, real, web } from './kit';
 
+vi.mock('virtual:fresh-reader', async (real) => ({ default: (await import('./falls')).falls((await real<typeof import('virtual:fresh-reader')>()).default) }));
 beforeAll(async () => { await readers(); });
 const shut = (files: Files, name: string) => change(files, name, () => UNOPENED);
 
@@ -60,15 +61,11 @@ describe('on the way in', () => {
 describe('a table that makes our fast reader break down', () => {
   const wasm = () => WebAssembly.compile(new Uint8Array(gunzipSync(readFileSync(resolve(web, 'src/learn/rules/watch_bg.wasm.pack')))));
   it('is named, and with a fresh reader all tables behind it are still read, and screens too', async () => {
-    // With the one reader that we had before, the table after it is lost as well.
-    const old = await readers();
-    const ask = (rules: typeof old, b: Uint8Array) => { rules.keep('t', 'cp437', [['T.DBF', b]]); return rules.ask('columns', { folder: 't', file: 'T.DBF', row: 1, typed: [] }).columns.length; };
+    const ask = (of: typeof rules, b: Uint8Array) => { of.keep('t', 'cp437', [['T.DBF', b]]); return of.ask('columns', { folder: 't', file: 'T.DBF', row: 1, typed: [] }).columns.length; };
     const whole = fileOf(real('sccv'), 'CVBCLIEN.DBF');
-    expect(ask(old, whole)).toBeGreaterThan(5);
-    expect(() => ask(old, crash())).toThrow(WebAssembly.RuntimeError);
-    expect(() => ask(old, whole)).toThrow(WebAssembly.RuntimeError);
-
     const rules = steadyRules(await wasm());
+    expect(ask(rules, whole)).toBeGreaterThan(5);
+    expect(() => ask(rules, crash())).toThrow(WebAssembly.RuntimeError);
     const files: Files = [...real('sccv'), ['SCCV/CRASH.DBF', crash()], ['SCCV/CRASH2.DBF', crash()]];
     let opened = 0;
     const counted = { ...rules, ask: ((...to: Parameters<typeof rules.ask>) => { const got = rules.ask(...to); opened++; return got; }) as typeof rules.ask };
