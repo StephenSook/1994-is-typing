@@ -33,9 +33,11 @@ impl View {
         self.tables().find(|t| t.file == file)
     }
 
-    /// The living records that the program does not find through one of its indexes.
-    pub fn not_in_index(&self, list: &[BookFile]) -> Vec<indexes::NotInIndex> {
-        let of = |f: &BookFile| Some(indexes::left_out(f, self.data(&f.file), self.table(f.of.as_ref()?)?));
+    /// The living records that the program does not find through one of its indexes. Only in the tables that the map describes:
+    /// in the others nobody knows by which column a person would know the record.
+    pub fn not_in_index(&self, list: &[BookFile], map: &FormMap) -> Vec<indexes::NotInIndex> {
+        let table = |f: &BookFile| self.folder.tables.iter().find(|t| f.of.as_ref() == Some(&t.file));
+        let of = |f: &BookFile| Some(indexes::left_out(f, self.data(&f.file), table(f)?, map));
         list.iter().filter(|f| f.role == Role::Index && !self.broken.contains(&f.file)).filter_map(of).flatten().collect()
     }
 

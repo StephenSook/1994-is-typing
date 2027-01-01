@@ -260,9 +260,9 @@ fn verify(i: &Input, parent: &BookSource, new: &BookSource, target: Option<&File
     if receipt != *draft || !receipt.problems().is_empty() {
         return Err(reason("draft", &map.file, "the draft differs from the checked receipt"));
     }
-    let mut not_in_index = after.not_in_index(&list);
-    if kind != JobKind::Restore {
-        let known = before.not_in_index(&list);
+    let mut not_in_index = if kind == JobKind::Restore { Vec::new() } else { after.not_in_index(&list, map) };
+    if !not_in_index.is_empty() {
+        let known = before.not_in_index(&list, map);
         not_in_index.retain(|n| !known.iter().any(|k| (&k.file, &k.key, &k.index) == (&n.file, &n.key, &n.index)));
     }
     Ok(Answer {

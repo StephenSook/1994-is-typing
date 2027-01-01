@@ -26,7 +26,10 @@ fn every_real_name_is_accepted_and_the_answer_says_who_has_no_key() {
     }
     let note = |id: &str| {
         let of = |s: &str| s.to_owned();
-        (format!("camera3-eac-{id}"), NotInIndex { file: of("SOCIOS.DBF"), key: of("24"), index: of(INDEX), same_as: of("23") })
+        (
+            format!("camera3-eac-{id}"),
+            NotInIndex { file: of("SOCIOS.DBF"), key: of("24"), index: of(INDEX), same_as: of("23"), boxes: vec![of("name")] },
+        )
     };
     assert_eq!(without, ["pair-2", "pair-4", "pair-6"].map(note));
 }

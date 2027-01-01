@@ -113,10 +113,13 @@ pub struct NotInIndex {
     pub index: String,
     /// The key of the record that the program finds instead.
     pub same_as: String,
+    /// The boxes of the form that the index is made of. Who may not see one of them may not see this note. An empty list says
+    /// that no box shows what the index is made of.
+    pub boxes: Vec<String>,
 }
 
 /// `table` and the index of it are proven.
-pub fn left_out(f: &BookFile, data: &[u8], table: &Table) -> Vec<NotInIndex> {
+pub fn left_out(f: &BookFile, data: &[u8], table: &Table, map: &FormMap) -> Vec<NotInIndex> {
     let mut all = Vec::new();
     for index in open(data, table).unwrap_or_default().iter().filter(|i| i.unique) {
         let key = Key::parse(&index.rule, index.key_len, index.foxpro, table);
@@ -125,11 +128,18 @@ pub fn left_out(f: &BookFile, data: &[u8], table: &Table) -> Vec<NotInIndex> {
             Some((a, b)) => a == b,
             None => named.iter().all(|name| a.bytes.get(*name) == b.bytes.get(*name)),
         };
+        let shown = map.boxes.iter().filter(|b| table.file == map.file && named.contains(&&b.column));
+        let boxes: Vec<String> = shown.map(|b| b.key.clone()).collect();
         let there: BTreeSet<u32> = index.entries.iter().map(|(n, _)| *n).collect();
         for row in table.live().filter(|r| !there.contains(&r.number)) {
             let Some(holder) = table.live().find(|r| there.contains(&r.number) && same(r, row)) else { continue };
+            // A file can hold two such lists. The record is named once, with the boxes of both.
+            if let Some(n) = all.iter_mut().find(|n: &&mut NotInIndex| n.key == row.key) {
+                n.boxes.extend(boxes.iter().filter(|b| !n.boxes.contains(b)).cloned().collect::<Vec<_>>());
+                continue;
+            }
             let (file, index, same_as) = (table.file.clone(), f.file.clone(), holder.key.clone());
-            all.push(NotInIndex { file, key: row.key.clone(), index, same_as });
+            all.push(NotInIndex { file, key: row.key.clone(), index, same_as, boxes: boxes.clone() });
         }
     }
     all
