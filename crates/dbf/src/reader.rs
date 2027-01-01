@@ -4,6 +4,11 @@ use std::collections::BTreeSet;
 
 pub struct Dbf;
 
+/// What the owner of the shop can read in an answer.
+const NO_TEXTS: &str = "cannot say: the table says that it has no long texts, and it has a column for them";
+const OTHER_TEXTS: &str =
+    "cannot say: a long text stands here in another form than the table says, so nobody can see if a word of it changed";
+
 /// Text that one table may hold beyond the length of its own memo files. Many rows can point at the same text.
 const SHARED: usize = 16 << 20;
 
@@ -77,7 +82,7 @@ pub(crate) fn read(source: &BookSource, spec: &BookTable, data: &[u8], letters: 
     let columns = columns(file, header, letters)?;
     // Each kind of table keeps its texts in another way, and 0x03 says that there are none.
     if data[0] == 0x03 && columns.iter().any(|c| c.kind == "M") {
-        return Err(bad(file, 0, "cannot say: the table says that it has no texts, and it has a column for them"));
+        return Err(bad(file, 0, NO_TEXTS));
     }
     // Byte 14 is a change that never ended, and byte 15 says that the rows are in secret writing.
     if header[14..16] != [0, 0] {
@@ -171,10 +176,11 @@ pub(crate) fn memo<'a>(source: &'a BookSource, file: &str, at: usize, raw: &[u8]
     }
     let start = block.checked_mul(512).ok_or_else(|| bad(file, at, "the memo block is out of range"))?;
     let rest = data.get(start..).ok_or_else(|| short(name, data.len()))?;
-    // FoxPro and dBASE IV write a kind and a length before the text. That length can hold the byte that ends a text here, and then
-    // the rest of the text would not be looked at.
+    // FoxPro writes a kind and a length before the text, and the kind begins with 00 00 00. dBASE IV writes ff ff 08 00. The length
+    // can hold the byte that ends a text here, and then the rest of the text would not be looked at. A 00 is no letter, so a
+    // typed text does not begin like one of these.
     if rest.starts_with(&[0, 0, 0]) || rest.starts_with(&[0xff, 0xff, 8, 0]) {
-        return Err(bad(name, start, "cannot say: this memo file is of another kind than its table says"));
+        return Err(bad(name, start, OTHER_TEXTS));
     }
     let end = rest.iter().position(|&b| b == 26).ok_or_else(|| short(name, data.len()))?;
     Ok((name.clone(), start, &rest[..end]))
@@ -211,7 +217,7 @@ fn fox_memo(file: String, data: &[u8], block: usize, in_header: impl Fn() -> Fil
     let kind = number(start).ok_or_else(|| short(name, data.len()))?;
     let len = number(start + 4).ok_or_else(|| short(name, data.len()))?;
     if kind != 1 {
-        return Err(error(name, FileProblem::UnknownType, Some(start), "this memo is not text"));
+        return Err(error(name, FileProblem::UnknownType, Some(start), OTHER_TEXTS));
     }
     let text = data.get(start + 8..).and_then(|d| d.get(..len)).ok_or_else(|| short(name, data.len()))?;
     Ok((file, start + 8, text))

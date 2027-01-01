@@ -8,6 +8,7 @@ use saves::{ask, replay};
 
 const TABLE: &str = "NOTES.DBF";
 const TEXTS: &str = "NOTES.DBT";
+const FOXTEXTS: &str = "NOTES.FPT";
 
 /// One row with a name and a text in block 1.
 fn notes(version: u8) -> Vec<u8> {
@@ -52,6 +53,32 @@ fn save(version: u8, block: &[u8]) -> (Input, BookSource, BookSource) {
     (i, before, after)
 }
 
+/// The same with a FoxPro table. The blocks of its memo file have this size, and the text stands behind the head.
+fn fox(size: u16, block: &[u8]) -> (Input, BookSource, BookSource) {
+    let (mut i, mut before, mut after) = replay("sccv");
+    let book_with = |size: u16, block: &[u8], book: &BookSource| {
+        let (mut book, mut table, mut file) = (book.clone(), notes(0xf5), texts(block));
+        let each = if size == 0 { 512 } else { usize::from(size) };
+        let (row, next) = (table.len() - 2, (file.len() / each) as u32);
+        table[row - 1..=row].copy_from_slice(format!("{:>2}", 512 / each).as_bytes());
+        file[..4].copy_from_slice(&if size == 0 { next.to_le_bytes() } else { next.to_be_bytes() });
+        file[6..8].copy_from_slice(&size.to_be_bytes());
+        book.files.extend([(TABLE.into(), table), (FOXTEXTS.into(), file)]);
+        book
+    };
+    i.map.side_changes.push(SideChange { file: FOXTEXTS.into(), kind: SideKind::Memo, column: None, note: "texts".into() });
+    let plain: &[u8] = if size == 0 { b"WORD\x1a\x1a" } else { FOXPRO };
+    saves::as_another(&mut i, &[&book_with(size, plain, &before), &book_with(size, plain, &after)]);
+    (before, after) = (book_with(size, block, &before), book_with(size, block, &after));
+    (i, before, after)
+}
+
+fn harmed(book: &BookSource, file: &str, at: usize) -> BookSource {
+    let mut book = book.clone();
+    book.files.get_mut(file).expect("file")[at] ^= 1;
+    book
+}
+
 fn said(i: &Input, before: &BookSource, after: &BookSource) -> Result<(), String> {
     let why = |e: Vec<Reason>| format!("{} {}: {}", e[0].code, e[0].about, e[0].why);
     ask(i, before, after, None).map(drop).map_err(why)
@@ -66,11 +93,9 @@ const DBASE4: &[u8] = b"\xff\xff\x08\0\x1a\0\0\0EIGHTEEN  LETTERS.\x1a";
 fn a_table_that_says_it_has_no_texts_is_not_judged() {
     for (block, at) in [(&b"WORD\x1a\x1a"[..], 512), (FOXPRO, 530), (DBASE4, 530)] {
         let (i, before, after) = save(0x03, block);
-        let refused = Err(format!("file {TABLE}: cannot say: the table says that it has no texts, and it has a column for them"));
+        let refused = Err(format!("file {TABLE}: cannot say: the table says that it has no long texts, and it has a column for them"));
         assert_eq!(said(&i, &before, &after), refused, "with its texts");
-        let mut bad = after.clone();
-        bad.files.get_mut(TEXTS).expect("texts")[at] ^= 1;
-        assert_eq!(said(&i, &before, &bad), refused, "a text changed");
+        assert_eq!(said(&i, &before, &harmed(&after, TEXTS, at)), refused, "a text changed");
         let (mut never, mut lost) = (before.clone(), after.clone());
         never.files.remove(TEXTS);
         lost.files.remove(TEXTS);
@@ -88,27 +113,103 @@ fn a_learned_program_can_have_such_a_table_when_it_stays_as_it_is() {
     i.files = check::files_of(&[&before, &after], &i.map).expect("list");
     assert_eq!(said(&i, &before, &after), Ok(()));
     for (name, at) in [(TABLE, 98), (TEXTS, 512), (TEXTS, 530)] {
-        let mut bad = after.clone();
-        bad.files.get_mut(name).expect("file")[at] ^= 1;
-        assert!(said(&i, &before, &bad).is_err(), "{name} {at}");
+        assert!(said(&i, &before, &harmed(&after, name, at)).is_err(), "{name} {at}");
     }
 }
 
+const ANOTHER: &str = "cannot say: a long text stands here in another form than the table says, so nobody can see if a word of it changed";
+
 /// dBASE III and Clipper end a text with 1a. FoxPro and dBASE IV write its length first, and that length can hold a 1a.
+/// A book where nothing changed is refused as well, and the answer says why.
 #[test]
 fn a_memo_file_of_another_kind_is_not_read() {
-    let (i, before, after) = save(0x83, b"WORD\x1a\x1a");
+    for version in [0x83, 0xfb] {
+        let (i, before, after) = save(version, b"WORD\x1a\x1a");
+        assert_eq!(said(&i, &before, &after), Ok(()));
+        assert!(said(&i, &before, &harmed(&after, TEXTS, 512)).is_err(), "this was refused before as well");
+        for block in [FOXPRO, DBASE4] {
+            let (i, before, after) = save(version, block);
+            for book in [&after, &harmed(&after, TEXTS, 530)] {
+                assert_eq!(said(&i, &before, book), Err(format!("file {TEXTS}: {ANOTHER}")));
+            }
+        }
+    }
+}
+
+/// What a person types never looks like the head of another kind: both heads hold a 00. ff is a letter of cp850 and cp437, in
+/// cp437 the hard blank. Each of these texts is read, and a change of its first byte is seen.
+#[test]
+fn a_typed_text_is_never_taken_for_another_kind() {
+    let typed: [&[u8]; 12] = [
+        b"1",
+        b"1 2 3",
+        b"   ",
+        b"    WORD",
+        b"\xff",
+        b"\xff\xff",
+        b"\xff\xff\xff\xff",
+        b"\xff\xff8 WORDS",
+        b"\xff\xff\x8d\nWORD",
+        b"\r\nWORD",
+        b"00000001",
+        b"",
+    ];
+    for text in typed {
+        for end in [&b"\x1a"[..], b"\x1a\x1a", b"\x1a\0"] {
+            let (i, before, after) = save(0x83, &[text, end].concat());
+            assert_eq!(said(&i, &before, &after), Ok(()), "{text:x?}");
+            assert!(said(&i, &before, &harmed(&after, TEXTS, 512)).is_err(), "{text:x?} changed");
+        }
+    }
+}
+
+/// The other direction. A FoxPro table with the texts of dBASE III or dBASE IV in it, with blocks of 64 and of 512 bytes. The head
+/// of the memo file says FoxPro too, so a typed text has to begin with the kind of a FoxPro text, and it does not.
+#[test]
+fn a_foxpro_table_does_not_take_the_texts_of_another_kind() {
+    for size in [64, 512] {
+        for (block, good) in [(FOXPRO, true), (DBASE4, false), (b"TWENTY SIX LETTERS IN HERE\x1a\x1a", false), (b"1\x1a\x1a", false)] {
+            let (i, before, after) = fox(size, block);
+            let whole = said(&i, &before, &after);
+            let why = if good { Ok(()) } else { Err(format!("file {FOXTEXTS}: {ANOTHER}")) };
+            assert_eq!(whole, why, "{size} {block:x?}");
+            // Each byte of the block that means something.
+            for n in 0..block.len() - usize::from(good) {
+                assert!(said(&i, &before, &harmed(&after, FOXTEXTS, 512 + n)).is_err(), "{size} byte {n} of {block:x?}");
+            }
+        }
+    }
+}
+
+/// Some Clipper programs write the dBASE III kind under the FoxPro name, like Camera 3. The head of the memo file has no block size.
+#[test]
+fn a_foxpro_table_with_plain_texts_says_so_in_the_head_of_its_memo_file() {
+    let (i, before, after) = fox(0, b"TWENTY SIX LETTERS IN HERE\x1a\x1a");
     assert_eq!(said(&i, &before, &after), Ok(()));
-    let mut bad = after.clone();
-    bad.files.get_mut(TEXTS).expect("texts")[512] ^= 1;
-    assert!(said(&i, &before, &bad).is_err(), "this was refused before as well");
+    for n in 0..27 {
+        assert!(said(&i, &before, &harmed(&after, FOXTEXTS, 512 + n)).is_err(), "byte {n}");
+    }
     for block in [FOXPRO, DBASE4] {
-        let (i, before, after) = save(0x83, block);
-        let mut bad = after.clone();
-        bad.files.get_mut(TEXTS).expect("texts")[530] ^= 1;
-        for book in [&after, &bad] {
-            let why = said(&i, &before, book).expect_err("another kind");
-            assert!(why.contains("cannot say: this memo file is of another kind than its table says"), "{why}");
+        let (i, before, after) = fox(0, block);
+        for book in [&after, &harmed(&after, FOXTEXTS, 530)] {
+            assert_eq!(said(&i, &before, book), Err(format!("file {FOXTEXTS}: {ANOTHER}")));
+        }
+    }
+}
+
+/// We do not read dBASE IV at all, whatever form its texts have. A learned program may have such a table when it stays as it is.
+#[test]
+fn a_dbase_4_table_is_not_judged() {
+    for block in [&b"WORD\x1a\x1a"[..], FOXPRO, DBASE4] {
+        let (mut i, before, after) = save(0x8b, block);
+        for book in [&after, &harmed(&after, TEXTS, 512), &harmed(&after, TEXTS, 530)] {
+            assert_eq!(said(&i, &before, book), Err(format!("file {TABLE}: this file version is unknown")));
+        }
+        i.map.side_changes.retain(|s| s.file != TEXTS);
+        i.files = check::files_of(&[&before, &after], &i.map).expect("list");
+        assert_eq!(said(&i, &before, &after), Ok(()));
+        for (name, at) in [(TABLE, 98), (TEXTS, 512), (TEXTS, 530)] {
+            assert!(said(&i, &before, &harmed(&after, name, at)).is_err(), "{name} {at}");
         }
     }
 }
