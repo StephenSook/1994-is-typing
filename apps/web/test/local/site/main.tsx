@@ -7,6 +7,7 @@ import { openPracticeLine } from '../../../src/app/practiceLine';
 import { Visit } from '../../../src/app/Visit';
 import { clearPractice, openPractice, whyNot, type Practice } from '../../../src/local';
 import { map } from '../../../src/local/sccv';
+import { fits } from '../../../src/phone/match';
 import { says } from '../../../src/phone/says';
 import { initial, receive, type Page } from '../../../src/phone/store';
 import { openSession } from '../../../src/session';
@@ -20,7 +21,8 @@ function check(e: LiveEvent) {
   const read = LiveEvent.safeParse(e);
   if (!read.success) wrong.push([e, read.error.issues]);
   events.push(e);
-  page = receive(page ?? initial(e.shopId), e, Date.now());
+  // The copy is the shop itself, so its words prove. Only the code says so, as in practiceLine.ts.
+  page = receive(page ?? { ...initial(e.shopId), local: (job) => fits(job, { mode: 'practice' }) }, e, Date.now());
 }
 /** The real one, and the test hears what it says. */
 const open: typeof openPractice = async (options) => {
