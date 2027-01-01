@@ -81,9 +81,9 @@ fn main() -> ExitCode {
     let place = Place {
         programs: setting("RUNNER_PROGRAMS", "/programs").into(),
         work: setting("RUNNER_WORK", "/work").into(),
-        owner: setting("RUNNER_OLD_USER", "").parse().ok(),
         starter: Starter {
             command: setting("RUNNER_EMULATOR", "dosbox").split_whitespace().map(String::from).collect(),
+            owner: setting("RUNNER_OLD_USER", "").parse().ok(),
             log: state.join("emulator.log"),
         },
     };

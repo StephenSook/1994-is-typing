@@ -5,6 +5,7 @@ use base64::{Engine, engine::general_purpose::STANDARD};
 use contract::ProgramManifest;
 use std::io::{self, Read, Write};
 use std::net::{Ipv4Addr, SocketAddr, TcpStream};
+use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
@@ -59,6 +60,8 @@ impl Memory for Web {
 #[derive(Debug, Clone)]
 pub struct Starter {
     pub command: Vec<String>,
+    /// The user that the command changes to.
+    pub owner: Option<u32>,
     /// The file for what the emulator says. It never holds a value of a customer.
     pub log: PathBuf,
 }
@@ -66,6 +69,7 @@ pub struct Starter {
 pub struct Emulator {
     child: Child,
     folder: PathBuf,
+    owner: Option<u32>,
     pub web: Web,
 }
 
@@ -111,7 +115,7 @@ impl Emulator {
             .stdout(log.try_clone()?)
             .stderr(log)
             .spawn()?;
-        let mut it = Self { child, folder: folder.to_owned(), web };
+        let mut it = Self { child, folder: folder.to_owned(), owner: starter.owner, web };
         let until = Instant::now() + Duration::from_secs(20);
         while it.web.read(0x449, 1).is_err() {
             if !it.runs() || Instant::now() > until {
@@ -134,7 +138,7 @@ impl Emulator {
     /// Waits until the old program has closed every file of the book. An open file can still change.
     pub fn closed(&self) -> io::Result<()> {
         let until = Instant::now() + Duration::from_secs(5);
-        while holds(self.child.id(), &self.folder)? {
+        while holds(self.child.id(), &self.folder, self.owner)? {
             if Instant::now() > until {
                 return Err(io::Error::new(io::ErrorKind::ResourceBusy, "the program keeps a file open"));
             }
@@ -152,22 +156,19 @@ impl Drop for Emulator {
 }
 
 /// Does this process hold a file of the folder open? The folder itself does not count: the mount holds that.
-#[cfg(target_os = "linux")]
-fn holds(process: u32, folder: &Path) -> io::Result<bool> {
-    for entry in std::fs::read_dir(format!("/proc/{process}/fd"))? {
-        match std::fs::read_link(entry?.path()) {
-            Ok(file) if file != folder && file.starts_with(folder) => return Ok(true),
-            // Closed between the list and the look.
-            Err(e) if e.kind() != io::ErrorKind::NotFound => return Err(e),
-            _ => {}
-        }
+/// The look runs as the user of the old program. Without a further right, Linux shows the open files of a process only to its own user.
+/// Whatever goes wrong here counts as held, because a wrong "closed" would freeze half a record.
+fn holds(process: u32, folder: &Path, owner: Option<u32>) -> io::Result<bool> {
+    let mut list = Command::new("/bin/ls");
+    list.args(["-l", &format!("/proc/{process}/fd")]).env_clear().stdin(Stdio::null()).stderr(Stdio::null());
+    if let Some(user) = owner {
+        list.uid(user).gid(user);
     }
-    Ok(false)
+    let list = list.output()?;
+    Ok(!list.status.success() || names_one(&String::from_utf8_lossy(&list.stdout), folder))
 }
-/// The machine is Linux. Here nobody can say, and a guess would freeze half a record.
-#[cfg(not(target_os = "linux"))]
-fn holds(_: u32, _: &Path) -> io::Result<bool> {
-    Err(io::ErrorKind::Unsupported.into())
+fn names_one(list: &str, folder: &Path) -> bool {
+    list.contains(&format!("-> {}/", folder.display()))
 }
 
 #[cfg(test)]
@@ -211,6 +212,15 @@ mod tests {
         let heard = heard.join().unwrap();
         assert!(heard[0].starts_with("GET /api/v1/memory/1097/2 HTTP/1.1\r\n"), "{}", heard[0]);
         assert!(heard[2].starts_with("PUT /api/v1/memory/1050 HTTP/1.1\r\n") && heard[2].contains("If-Match: AQI=\r\n"), "{}", heard[2]);
+    }
+
+    #[test]
+    fn an_open_file_of_the_book_is_seen_and_the_folder_alone_is_not() {
+        let list = |to: &str| format!("total 0\nlrwx------ 1 old old 64 Jan  1 20:00 7 -> {to}\n");
+        for (to, held) in [("/work/book/CVBCLIEN.DBF", true), ("/work/book", false), ("/work/bookshelf/A", false), ("socket:[1]", false)] {
+            assert_eq!(names_one(&list(to), Path::new("/work/book")), held, "{to}");
+        }
+        assert!(holds(u32::MAX, Path::new("/work/book"), None).unwrap(), "nobody could look, so nobody says closed");
     }
 
     #[test]

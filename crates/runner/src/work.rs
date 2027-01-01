@@ -77,8 +77,6 @@ pub struct Place {
     pub programs: PathBuf,
     /// Only for the working copies. It is emptied before each start.
     pub work: PathBuf,
-    /// The user of the old program. It may write into the working copy and nowhere else.
-    pub owner: Option<u32>,
     pub starter: Starter,
 }
 
@@ -288,7 +286,7 @@ fn sha_of(bytes: &[u8]) -> String {
 
 fn open(place: &Place, folder: &Path, manifest: &ProgramManifest, fixed: &Files, book: &Files, zone: &str) -> Result<Emulator, Stopped> {
     book::lay_out(folder, fixed, book)?;
-    if let Some(user) = place.owner {
+    if let Some(user) = place.starter.owner {
         book::give_to(folder, user).map_err(BookError::Disk)?;
     }
     Emulator::start(&place.starter, manifest, folder, zone).map_err(|e| Stopped::Ours(format!("no emulator: {}", e.kind())))
@@ -365,8 +363,8 @@ mod tests {
         .unwrap()
     }
     fn machine(told: Told) -> Machine<Told> {
-        let starter = Starter { command: vec![], log: PathBuf::new() };
-        Machine::new(told, Place { programs: PathBuf::new(), work: PathBuf::new(), owner: None, starter }, "r".into())
+        let starter = Starter { command: vec![], owner: None, log: PathBuf::new() };
+        Machine::new(told, Place { programs: PathBuf::new(), work: PathBuf::new(), starter }, "r".into())
     }
     fn names(m: &Machine<Told>) -> Vec<String> {
         m.cloud.said.borrow().iter().map(|(n, _)| n.clone()).collect()
