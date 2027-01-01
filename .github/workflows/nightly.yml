@@ -8,7 +8,7 @@ on:
   schedule: [{ cron: "37 8 * * *" }]
   workflow_dispatch:
     inputs:
-      days: { description: "Days in each part, at most 1500. 0 is the full night", type: number, default: 0 }
+      days: { description: "Days in each part, at most 2500. 0 is the full night", type: number, default: 0 }
       night: { description: "Play the days of an earlier night again. 0 is a new one", type: number, default: 0 }
   # A small night, only when the night itself changes.
   pull_request:
