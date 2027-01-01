@@ -57,13 +57,13 @@ One meaning for each, so two builders cannot read them in two ways.
 | counters, versions, revisions, places, sizes | whole numbers from 0 (or from 1, where the type says so) to 2147483647, written with digits only: `8`, never `8.0`, `8e0`, `08` or `"8"`. Where the platform of a client hides the point, it may take `8.0` for 8 |
 | the key of a field | `[a-z][A-Za-z0-9_]*`, at most 80 letters. The names of columns in a file are no such keys |
 | the JSON of an answer | the server builds it from `jsonb`, so no key comes twice and every number and word is plain JSON. The clients do not look for a key that comes twice: this is a promise of the server |
-| the size of a message | at most 1,048,576 bytes, counted in UTF-8 and not in letters. This is for every whole answer and every message on the live line, without an exception. No job and no preview can be larger, because of the next line |
-| the size of a form | a form is refused when it is published if its largest receipt or preview could be over 524,288 bytes, half a message. Count for each box 200 bytes and 18 bytes for each of its `maxBytes` (or of the letters of its pattern, when that is longer): the value stands there three times, and a letter takes at most 6 bytes in JSON. Add 100,000 bytes for the rest. SCCV needs far less than that |
-| the other texts of a receipt | the name of a device has at most 80 code points, and `notInIndex` at most 20 entries, the first ones by file and key |
-| a record of the old book | this one can be larger than a message, because nobody limits what stands there. `find_records` answers 422 with `answer_too_large` when the one record that it would give does not fit. The machine sends no `record` message for it. `seq` counts only the messages that are sent, so there is no gap |
+| the size of a message | at most 1,048,576 bytes, counted in UTF-8 and not in letters. This is for every whole answer and every message on the live line, without an exception |
+| a job that does not fit | before it sends, the server measures the whole message. When a job with its receipt does not fit, the same message goes out with the same numbers, without the receipt and with `receiptTooLarge: true` at that job. This holds for a `job` message, for one job in a picture and for every answer with a job. The phone then says could not tell, never Saved or Undone. It counts like an entry that nobody could read: a later word of the same version that has the receipt counts again. `receiptTooLarge` is left out everywhere else, and never stands beside a receipt (not on `main` yet) |
+| a record that does not fit | only one of the old book can be that large. `find_records` answers 422 with `answer_too_large` when exactly one record matches and it does not fit, whatever the word was. On the live line the machine sends a small `record` message in its place, with `op: "too_large"`, `rev`, `formId`, `key` and `rowVersion`, and the next `seq` as always. The phone stops showing the values that it had of this record. When the key is hidden from this person, no message goes out, because they never saw the record (not on `main` yet) |
+| the name of a device | at most 80 code points |
 | `reason` | at most 200 code points |
 | a full line | 60 waiting jobs in one shop. A new one on top is a 429 with `line_is_full`, and the client sends it again later with the same number. The limit is only for new jobs: an active job that goes back to waiting always has its place, so there can be 61. A shop never has more than 61 open jobs, and a picture has room for all of them: an open job carries no values, whatever the form, and is at most 1,357 bytes, together at most 82,777 bytes. The newest settled ones fill the rest, at most 50 and only as many as fit. `read_job` still knows the others |
-| a search that is too wide | `find_records` gives at most 50 records and never a cut list. When more fit, or when they are larger than a message, the answer is a 422 with `search_too_wide`, and the client asks for a longer word. When the query is then also exactly the key of a record, the answer is that one record instead of the refusal, or `answer_too_large` when it does not fit alone |
+| a search that is too wide | `find_records` gives at most 50 records and never a cut list. When more than one matches and they are more than 50 or larger than a message together, the answer is a 422 with `search_too_wide`, and the client asks for a longer word. When the query is then also exactly the key of a record, the answer is that one record instead of the refusal, or `answer_too_large` when it does not fit alone |
 | a field that is optional | it is left out. `null` is refused, except where the type says "or null" |
 | the length of a text | Unicode code points, as `char_length` in the database counts them |
 | a moment | `2027-01-08T20:15:00Z`: with seconds, at most 9 decimals, always `Z`, and a day that exists |
@@ -109,8 +109,8 @@ Every client takes these off in the same way before it compares `shown` with `as
 - **An add with a key that the person typed:** `changedRowKey` is that value.
 - **An edit:** `changedRowKey` is `editsRow.key` of the job, always. If the key box is in `fields` too, its `shown` and `found` are that key.
 - **A fixed box:** in an add its `asked`, `shown` and `found` are the fixed value.
-- **A box that was hidden from the sender:** the database wrote `""` for it, and after a change of rights the sender can see it. So the client takes a box of an add that it did not send when the form has a role in `hiddenFor` for that box, and its `asked`, `shown` and `found` are empty. With any other value the receipt proves nothing.
-- **Any other box that the client did not send** is no part of an add, and the receipt proves nothing.
+- **A box that was hidden from the sender under the rules when the job was taken:** the database wrote `""` for it, and after a change of rights the sender can see it. The client sends every box that it sees, so for its own add this is a box that it did not send. It takes such a box only when `asked`, `shown` and `found` are all empty. The `hiddenFor` of today says nothing about that time.
+- **Any other value in a box that the client did not send**, except the picked key and a fixed box, is no part of its add, and the receipt proves nothing.
 
 ## Who may do what
 
@@ -134,8 +134,10 @@ The database refuses everything that is not in this table, whatever the page sho
 |---|---|---|
 | `only_an_add`, `not_saved` | the entry is no saved add | it says that this entry cannot be undone |
 | `changed_later` | somebody touched the record after the add. Also when the checker says `conflict` about the trial book | the same |
-| `cannot_rebuild` | a later job cannot be made again exactly. The runner that holds the preview may say so itself, because then there is no trial book for the checker. Also when the checker says `undo`, or any other refusal that is not in this table | the same |
+| `cannot_rebuild` | a later job cannot be made again exactly. The runner that holds the preview may say so itself, because then there is no trial book for the checker. Also when the checker says `undo`, or refuses the trial book itself, because then it was not made again exactly | the same |
 | `index` | the checker cannot say whether an index of the trial book is right. Its own code is `index` too | the same |
+| `preview_too_large` | the record that would go does not fit into a message, so nobody can show it | the same |
+| `preview_failed` | our service failed: an input of the checker is missing or wrong, like the codes `day` and `map`. This says nothing about the entry | it says that it did not work this time, and a new tap asks for a new preview |
 | `book_moved` | the head is no longer the one that the phone named, or the one of the preview | it asks for a preview again with the new head, inside the same 2 minutes, and shows the new one |
 | `no_preview` | the preview was over before the person said yes, or there is none for this person | it asks for a new preview and shows that one |
 
@@ -283,7 +285,7 @@ Two lists, by what goes wrong when a point comes later.
 | the map for the checker of each program version | `programs.checker_form`, `programs.checker_map_version` | the first visit at the desk, restore or import |
 | the frozen copy of an accepted return: name, version, hash and evidence | `attempts` | the first visit at the desk |
 | who asked for a preview, its claim, its attempt and its days | `previews.asked_by`, `state`, `fence`, `runner`, `attempt`, `machine_days` | the first preview |
-| the preview that a taken undo keeps: the exact stored object and what the checker found | `previews.object`, `object_version`, `sha`, `row_changes`, `records`, and `undo_job_id` | the first undo |
+| the preview that a taken undo keeps: the exact stored object and what the checker found | `previews.object`, `object_version`, `sha`, `row_changes`, `records`. The undo job names it in its `previewId` | the first undo |
 
 ### Step 1: the shop and the caller
 
@@ -318,7 +320,7 @@ Two lists, by what goes wrong when a point comes later.
 | 3.1 | T | **One runner for each attempt** | Point 71 of `DATABASE.md` | - |
 | 3.2 | | **One version, one content** | Raise `stateVersion` with each change of the job itself: its state, its reason, its receipt | no |
 | 3.3 | | **A picture is one moment** | `headRev`, jobs, `paused` and `eventNo` from one state of the database | - |
-| 3.4 | | **Room in a message** | 60 waiting jobs, 50 records, and a named refusal above that. Room for a job that goes back to waiting. A form that could make a too large receipt is refused when it is published, and only `find_records` knows `answer_too_large` | they do not know `line_is_full`, `search_too_wide` and `answer_too_large` |
+| 3.4 | | **Room in a message** | 60 waiting jobs, 50 records, and a named refusal above that. Room for a job that goes back to waiting. `receiptTooLarge` for a job that does not fit, `op: "too_large"` and `answer_too_large` for a record | they do not know the three refusals, and they refuse the two new fields: an entry then reads "could not tell", and after the message about the record they ask for a new picture |
 | 3.5 | | **The end of a shop** | Waiting jobs are `dropped`, a job that has begun is `unsure`. Point 18 of `DATABASE.md` | - |
 | 3.6 | T | **Jobs that the database builds** | The device and the session of the caller, point 73 of `DATABASE.md`. The map for the checker, point 74 | - |
 | 3.7 | T | **A visit at the desk** | A return in time is kept with its frozen copy and may still be published. Without one it is `unsure` and never typed again. `DATABASE.md`, "Checks by kind" | - |
@@ -374,7 +376,7 @@ These come with `lane/fixcheck`. **They are not on `main` yet** and may still ch
 | `changedNotRead` | a list of file names, like `["IMPRESS.DBF"]`, in the same place. Only from a visit at the desk, left out when empty. This file changed, and nobody has read all of it | Keep it in `checks` and show it to the person |
 | `files`, `bookFiles` | the input gets an optional field `files`: the list of the files of the program with one role each (table, memo, index, counter, words, kept), in the form of `programs/<id>/files.json`. For the records of a book the same list goes beside `map` as `bookFiles` | Nothing for our five programs: the checker has their lists inside and refuses one that is handed in. For a learned program the list must be there, or the answer is the refusal `map` about `files` |
 | the refusal code `undo` | also for an undo that a later job made impossible to do exactly. `why` sends the person to the program at the shop | The same as with every refusal |
-| `notInIndex` | a list of `{file, key, index, sameAs, boxes}`, like `[{"file": "SOCIOS.DBF", "key": "24", "index": "SOCIOS01.CDX", "sameAs": "23", "boxes": ["name"]}]`, at the top of the answer beside `repaired`. Left out when empty. The record `key` is saved, but this index holds each name only once and has it for the record `sameAs` already. So the old program shows `sameAs` when somebody looks for the name. `boxes` is always there: the list of all boxes of the form that the index is made of, with at least one, or `null` when the checker does not know them all. It is never `[]`. It can come with every kind but a restore. It is a yes and no refusal | Keep it in `checks` and put it into the view of the receipt as the text below says |
+| `notInIndex` | a list of `{file, key, index, sameAs, boxes}`, like `[{"file": "SOCIOS.DBF", "key": "24", "index": "SOCIOS01.CDX", "sameAs": "23", "boxes": ["name"]}]`, at the top of the answer beside `repaired`. Left out when empty. The record `key` is saved, but this index holds each name only once and has it for the record `sameAs` already. So the old program shows `sameAs` when somebody looks for the name. `boxes` is always there: the list of all boxes of the form that the index is made of, with at least one, or `null` when the checker does not know them all. It is never `[]`. It can come with every kind but a restore. It is a yes and no refusal | Keep the whole list in `checks` and put it into the view of the receipt as the text below says |
 
 **`notInIndex` in the view of a receipt** (not on `main` yet, neither in the checker nor in `ReceiptView`):
 
@@ -390,4 +392,5 @@ These come with `lane/fixcheck`. **They are not on `main` yet** and may still ch
 | 4 | none of these | this person |
 
   Where a person does not get it, leave the whole entry out and say nothing about it. Look first if `boxes` is a list: a check like "is one of them hidden" says no for `null`, and then the note would go out.
+- A view holds at most 20 entries. Take out first what this person does not get. Then sort the rest by file, key, index and `sameAs`, and send the first 20. `notInIndexMore` is the number of the others that this person would get, left out when there are none. Never cut before you take out: then a missing entry would give a hidden key away.
 - The words for the person: "Saved. The old program lists this name only once, so look for it by its number."
