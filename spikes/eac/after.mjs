@@ -1,5 +1,6 @@
 // What do two old programs write later on? Two questions of the checker, answered by the unchanged programs on throw-away copies:
 //   pnpm exec node spikes/eac/after.mjs runs     the cash register counts something in KEYSHOP.POS at 0 and at 627: what comes after 255?
+//   pnpm exec node spikes/eac/after.mjs later    the same register: the number 10000, the day after a sale, and our entry after a sale
 //   pnpm exec node spikes/eac/after.mjs names    Camera 3, two members with one name: does the second get its key when the first goes away?
 // Each step is kept in crates/check/tests/saves/. `from` names the save before it, and `set` the bytes that we put in ourselves before the start.
 // `sizes` has the new length of a file that grew, shrank or is new. A name that ends with a slash is a folder.
@@ -16,16 +17,19 @@ function program(id) {
   const here = join(root, 'programs', id);
   const [map, manifest] = ['map', 'manifest'].map((n) => json(join(here, `${n}.json`)));
   const folder = (name, list) => list.map((n) => [n, readFileSync(join(here, name, n))]);
-  return { manifest, fixed: folder('files', Object.keys(manifest.fixedFiles)), clean: folder('book', manifest.bookFiles), clock: map.maskedCells.filter(([r]) => !map.boxes.some((b) => b.at[0] === r)) };
+  return { map, manifest, fixed: folder('files', Object.keys(manifest.fixedFiles)), clean: folder('book', manifest.bookFiles), clock: map.maskedCells.filter(([r]) => !map.boxes.some((b) => b.at[0] === r)) };
 }
 /** The book with the changes of a kept save. */
-function apply(files, { sha, changes }) {
-  const now = files.map(([name, bytes]) => [name, (changes[name] ?? []).reduce((b, [at, text]) => {
+function apply(files, { sha, set = [], sizes = {}, changes }) {
+  const old = new Map(files.map(([name, bytes]) => [name, Buffer.from(bytes)]));
+  for (const [file, at, bytes] of set) Buffer.from(bytes, 'hex').copy(old.get(file), at);
+  for (const name of Object.keys(changes)) if (!old.has(name)) old.set(name, Buffer.alloc(0));
+  const now = [...old].map(([name, bytes]) => [name, (changes[name] ?? []).reduce((b, [at, text]) => {
     const next = Buffer.alloc(Math.max(b.length, at + text.length / 2));
     b.copy(next);
     Buffer.from(text, 'hex').copy(next, at);
     return next;
-  }, bytes)]);
+  }, bytes).subarray(0, sizes[name])]);
   assert.equal(bookSha(now), sha);
   return now;
 }
@@ -51,8 +55,8 @@ const register = () => program('dhpos');
 const COUNTS = ['KEYSHOP.POS', [0, 627]];
 const counts = (files) => COUNTS[1].map((at) => hex(of(files, COUNTS[0]).subarray(at, at + 4)));
 /** Starts the program on these files and stands in front of its list of jobs. */
-async function open({ manifest, fixed, clock }, book) {
-  const pc = await computer([...fixed, ...book], manifest.start.command, { toByte, toLetter }, clock);
+async function open({ manifest, fixed, clock }, book, day) {
+  const pc = await computer([...fixed, ...book], manifest.start.command, { toByte, toLetter }, clock, day);
   await pc.until('Press any key');
   await pc.key('Enter');
   await pc.shows('Enter opening cash fund');
@@ -65,40 +69,55 @@ async function open({ manifest, fixed, clock }, book) {
   await wait(600);
   return pc;
 }
-/** Sells one tea cup for cash. */
-async function sell(pc) {
+/** The files, when two looks two seconds apart find the same. The register writes some of them again from the start, and a look can come in between. */
+async function settled(pc) {
+  let last = await pc.files();
+  for (let i = 0; i < 20; i++) {
+    await wait(2000);
+    const now = await pc.files();
+    if (bookSha(now) === bookSha(last)) return now;
+    console.log('the files still changed', last.filter(([n, b]) => !of(now, n)?.equals(b)).map(([n, b]) => `${n} ${b.length} to ${of(now, n)?.length}`).join());
+    last = now;
+  }
+  throw new Error('the files never stood still');
+}
+/** Sells tea cups for cash. */
+async function sell(pc, { quantity, cash }) {
   const press = async (key, ms = 900) => { await (key === 'Enter' ? pc.key(key) : pc.type(key)); await wait(ms); return pc.still(); };
   await press('1');
   const number = line(await press('Enter'), 'PURCHASE');
   await press('900001');
-  for (let i = 0; i < 3; i++) await press('Enter');
+  await press('Enter');
+  await press('Enter');
+  if (quantity !== '1') await press(quantity);
+  await press('Enter');
   const bill = line(await press('+'), 'TOTAL DUE:  ');
   await press('1');
   await press('Enter');
-  await press('200');
+  await press(cash);
   const change = line(await press('Enter', 3000), 'Change:');
   await press('Enter', 1500);
   await pc.shows('File Maintenance');
   return [number, bill, change];
 }
-async function runs() {
-  const p = register();
-  /** Starts again and again on the disk that the start before left. */
-  const row = async (name, [low, high], list) => {
+const START = 'start the program, Enter three times, until its list of jobs stands';
+/** Starts again and again on the disk that the start before left. */
+function rows(p) {
+  return async (name, start, list) => {
     let from = 'the clean book';
     let book = p.clean;
-    let set = COUNTS[1].flatMap((at) => [[COUNTS[0], at, hex([low, high])]]);
+    let set = start && COUNTS[1].map((at) => [COUNTS[0], at, hex(start)]);
     for (const [i, sells] of list.entries()) {
       const before = book.map(([n, b]) => [n, Buffer.from(b)]);
       for (const [file, at, bytes] of set ?? []) Buffer.from(bytes, 'hex').copy(of(before, file), at);
       const id = `dhpos-runs-${name}-${i + 1}`;
       const pc = await open(p, before);
       try {
-        const did = ['start the program, Enter three times, until its list of jobs stands'];
+        const did = [START];
         const saw = [];
-        if (sells) { saw.push(...await sell(pc)); did.push('sell one 900001 for cash: 1, Enter, 900001, Enter three times, +, 1, Enter, 200, Enter, Enter'); }
+        if (sells) { saw.push(...await sell(pc, sells)); did.push(`sell ${sells.quantity} of 900001 for cash: 1, Enter, 900001, Enter twice, ${sells.quantity === '1' ? '' : `${sells.quantity}, `}Enter, +, 1, Enter, ${sells.cash}, Enter, Enter`); }
         else { await pc.type('1'); await wait(600); }
-        let disk = await pc.files();
+        let disk = await settled(pc);
         if (!sells) { await pc.key('Enter'); await wait(900); saw.push(line(await pc.still(), 'PURCHASE')); did.push('the files are read here', 'then 1, Enter, only to see the number of the next sale'); }
         did.push('the computer is switched off');
         disk = disk.map(([n, b]) => [n, Buffer.from(b)]);
@@ -107,10 +126,50 @@ async function runs() {
       [from, set] = [id, undefined];
     }
   };
-  await row('254', [254, 0], [false, false, false, true, false]);
-  await row('767', [254, 2], [false, false, true]);
+}
+const ONE = { quantity: '1', cash: '200' };
+async function runs() {
+  const row = rows(register());
+  await row('254', [254, 0], [false, false, false, ONE, false]);
+  await row('767', [254, 2], [false, false, ONE]);
   await row('32766', [254, 127], [false, false]);
   await row('65534', [254, 255], [false, false]);
+}
+
+async function later() {
+  const p = register();
+  await rows(p)('9998', [0x0e, 0x27], [false, false, false]);
+  await rows(p)('sale-of-500', undefined, [{ quantity: '500', cash: '80000' }, false]);
+  await rows(p)('sale-of-2', undefined, [{ quantity: '2', cash: '500' }, false]);
+  let sold = p.clean;
+  for (let i = 1; i < 5; i++) sold = apply(sold, json(join(saves, `dhpos-runs-254-${i}.json`)));
+  const from = 'dhpos-runs-254-4';
+  const step = async (id, day, did, act) => {
+    const pc = await open(p, sold, day);
+    try {
+      const { saw, more } = await act(pc);
+      const disk = await settled(pc);
+      keep(id, { from, did: [...did, 'the computer is switched off'], saw }, p.fixed, sold, disk, { day, ...more, counter: { before: counts(sold), after: counts(disk) } });
+    } finally { await pc.close(); }
+  };
+  await step('dhpos-after-sale-next-day', '01-01-2027', [`the old computer says January 1, 2027, the sale was on December 31, 2026`, START], async (pc) => ({ saw: [line(await pc.still(), '2027')] }));
+  await step('dhpos-after-sale-entry', '12-31-2026', [START, 'our entry, with the keys of the map: 3, Enter, 2, Enter, End, Down, the five boxes, Esc'], async (pc) => {
+    const { values } = json(join(saves, 'dhpos.json')).run;
+    const inside = (s, [r, c, n]) => s.cursor[0] === r && s.cursor[1] >= c && s.cursor[1] <= c + n;
+    for (const { press, waitFor } of p.map.pathKeys) { if (waitFor) await pc.shows(waitFor); await wait(600); await (press.key ? pc.key(press.key) : pc.type(press.text)); }
+    for (const box of p.map.boxes) {
+      let s = await pc.still();
+      for (let i = 0; i < 9 && !inside(s, box.at); i++) { await pc.key('Enter'); s = await pc.still(); }
+      assert(inside(s, box.at), `${box.key}\n${s.lines.join('\n')}`);
+      await pc.type(values[box.key]);
+      if (inside(await pc.still(), box.at)) await pc.key('Enter');
+    }
+    const s = await pc.still();
+    const saw = [s.lines[p.map.boxes[0].at[0]], s.lines[p.map.boxes[0].at[0] - 1]].map((l) => l.replace(/[─-╿]+/g, ' ').replace(/\s+/g, ' ').trim());
+    await pc.key('Esc');
+    await pc.still(600);
+    return { saw, more: { values } };
+  });
 }
 
 // ---------- two members with one name ----------
@@ -190,6 +249,6 @@ async function names() {
 }
 
 let bad = 0;
-try { await { runs, names }[process.argv[2]](); } catch (error) { bad++; console.log('STOPPED', error.stack); }
+try { await { runs, later, names }[process.argv[2]](); } catch (error) { bad++; console.log('STOPPED', error.stack); }
 await end();
 process.exit(bad);

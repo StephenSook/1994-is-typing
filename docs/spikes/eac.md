@@ -106,8 +106,20 @@ A deletion takes the row out of the file at once: 24 becomes row 23, and `SOCIOS
 | 766 (`fe 02`) | 767, 768 (`00 03`), then a start with one sale: 770 | The same when the next byte is not 0 |
 | 32766 | **0**, 1 | It begins again |
 | 65534 | 0 and 65535, then 1 and 0 | The program never writes such a number itself. The two places then differ |
+| 9998 | 9999, then **0 at 0 and 10000 at 627**, and `KEYSHOP.POS` 79 becomes 1; then 1 and 10001 | The number at 0 is the one that is printed, with four digits. It never gets past 9999, so the two places are different from then on |
 
 The first sale also makes `KEYSHOP.HR`, `KEYSHOP.KIT`, `KEYSHOP.KT1` and a folder `FORKED` with a file in it. They stay.
+
+What a sale and the start after it write (`dhpos-runs-sale-of-500-*`, `dhpos-runs-sale-of-2-*`, `dhpos-after-sale-*`):
+
+- **The total** stands in cents at 280 and 316 of `KEYSHOP.POS`, the low byte first. 750.00 is `f8 24 01`, so it has three bytes at least. What comes after the third we did not see.
+- **346 and 360** count sales and not pieces: 1 after one sale of two cups, and after one of 500.
+- **The stock item** in `KEYSHOP.TBL` holds three numbers of four bytes at 114633: the pieces sold in thousandths, the total in cents, and the stock that is left in thousandths. 4 cups were there. After a sale of 500 the stock says 0.
+- **The slip** has the number of pieces and the total in columns that end at the same place for 1.50, 3.00 and 750.00. `NULL1` and `NULL2` get the sum of the cash sales and their number at the next start.
+- **A start on the next day** of the old computer changes the same files as one on the same day, and the sums stay. Only the clock on the slip is different.
+- **Our entry after a sale** changes the files that it changes without one, and `NULL1` and `NULL2`, which every start after a sale writes.
+
+`after.mjs` reads the disk only when two looks two seconds apart are the same. A start and a sale are not the same bytes each time: the clock in `WLSDFKJN.DRY` and `KEYSHOP.HR`, and all of `FORKED/AKLJHN.FGH`.
 
 ## The saves
 
@@ -117,7 +129,7 @@ The first sale also makes `KEYSHOP.HR`, `KEYSHOP.KIT`, `KEYSHOP.KT1` and a folde
 python3 spikes/eac/books.py FOLDER     # writes both whole books of each save, after both hashes are right
 ```
 
-`dhpos-runs-*.json` and `camera3-same-name-*.json` are steps of the last two parts, made by `spikes/eac/after.mjs`. They are no saves of our form, so they have no `values`. `from` names the step before, `set` the bytes that we put in ourselves, and `sizes` the length of each file that is new or has another length.
+`dhpos-runs-*.json`, `dhpos-after-sale-*.json` and `camera3-same-name-*.json` are steps of the last two parts, made by `spikes/eac/after.mjs`. They are no saves of our form, so they have no `values`. `from` names the step before, `set` the bytes that we put in ourselves, and `sizes` the length of each file that is new or has another length.
 
 It also prints the name and the key of each save. `camera3-eac.json` lists all saves, with what was typed, what the box showed and the order of the keys. In the saves `pair-2`, `pair-4`, `pair-5`, `pair-6`, `sign-pair-2`, `sign-pair-4`, `sign-pair-5` and `sign-pair-6` the book before is the one after another save, which `on` names. All others begin with the clean book of `programs/camera3/book`.
 
@@ -129,6 +141,7 @@ pnpm exec node spikes/eac/run.mjs write      # all saves, about 70 seconds each
 pnpm exec node spikes/eac/boxes.mjs          # small letters in every text box of the five programs
 pnpm exec node spikes/eac/after.mjs names    # two members with one name, in Camera 3
 pnpm exec node spikes/eac/after.mjs runs     # the counter of the cash register
+pnpm exec node spikes/eac/after.mjs later    # its number 10000, large sales, the next day, and our entry after a sale
 pnpm exec node spikes/eac/boxes.mjs keys     # signs, digits and accents in the name index of Alankar and fluxo-caixa
 ```
 
