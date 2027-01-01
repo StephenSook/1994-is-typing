@@ -3,6 +3,8 @@ import { READ_FIRST, readFirst } from './readFirst';
 
 /** It keeps its place, its words and the focus. Not in a style sheet, because it stands on the phone, on the desk and on the dark glass. */
 const QUIET = { background: '#eceff0', boxShadow: 'none', color: '#565b53', cursor: 'default', transform: 'none' };
+/** A timer that is later than this, in milliseconds, tells that the page was busy. */
+const LATE = 100;
 
 interface Props {
   /** The question that it answers. Another one, or the same one asked again, has another name. */
@@ -25,7 +27,14 @@ export function Careful({ what, className, busy, onAnswer, children }: Props) {
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout>;
     const again = () => draw((n) => n + 1);
-    const wait = (ms: number) => { timer = setTimeout(() => { if (!first.ripe(what)) wait(20); again(); }, ms); };
+    const wait = (ms: number, once = false) => {
+      const due = performance.now() + ms;
+      timer = setTimeout(() => {
+        // It comes late, so the page was busy. A tap from that time can still wait, and it has to find the button quiet.
+        const late = !once && performance.now() - due > LATE;
+        if (late || !first.ripe(what)) wait(20, late || once); else again();
+      }, ms);
+    };
     // Nobody reads a page that is not in front.
     const look = () => {
       clearTimeout(timer);

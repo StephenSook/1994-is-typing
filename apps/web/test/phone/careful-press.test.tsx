@@ -4,11 +4,17 @@ import { useState } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { Careful } from '../../src/phone/view/Careful';
 
-beforeEach(() => { vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] }); });
-afterEach(() => { vi.useRealTimers(); });
+/** How much later it is than the timers know: they could not run while the page was busy. */
+let behind = 0;
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+  const now = performance.now.bind(performance);
+  vi.spyOn(performance, 'now').mockImplementation(() => now() + behind);
+});
+afterEach(() => { vi.useRealTimers(); behind = 0; });
 const pass = (ms: number) => act(() => { vi.advanceTimersByTime(ms); });
 /** The page is busy: the clock goes on, and nothing of ours runs. */
-const blocked = (ms: number) => { vi.setSystemTime(Date.now() + ms); const now = performance.now() + ms; vi.spyOn(performance, 'now').mockImplementation(() => now); };
+const blocked = (ms: number) => { behind += ms; };
 function page() {
   const said = vi.fn(); let to!: (what: string) => void;
   function P() { const [what, set] = useState('q1'); to = set; return <Careful what={what} onAnswer={() => said(what)}>x</Careful>; }
@@ -32,6 +38,14 @@ it('a browser that gives such a tap the later time: the button was not drawn rea
   const { b, said, to } = page(); pass(1100); to('q2');
   blocked(1300); tap(b);
   expect(said).not.toHaveBeenCalled();
+});
+it('the page was busy, and its timer comes before the tap that waited: the button is not ready at once', () => {
+  const { b, said, to } = page(); pass(1100); to('q2');
+  blocked(1300); pass(1000); // the timer of this second runs now, more than a second late
+  tap(b);
+  expect(said).not.toHaveBeenCalled();
+  pass(40); tap(b, 2);
+  expect(said.mock.calls).toEqual([['q2']]);
 });
 it('the finger went down too early, and its click comes late', () => {
   const { b, said } = page(); pass(700); down(b); up(b); pass(900); click(b);
