@@ -50,7 +50,7 @@ class Visit {
     for (let count = -1; count !== this.heard.length;) { count = this.heard.length; await pause(ms); }
   }
   /**
-   * Goes on until the words are spoken, over this many places at most. VoiceOver sometimes says "Last form element" in the middle of the form and
+   * Goes on until the words are spoken, over this many places at most. VoiceOver sometimes says "Last form element" or "Last heading" in the middle and
    * stays where it is, and the next try goes on. That is no new place, so it is not counted, but it may not happen more often than there are places.
    */
   async until(words: string, how: 'nextHeading' | 'nextControl', most: number) {
@@ -265,8 +265,8 @@ test('the page of the proof', async ({ visit }) => {
   await visit.step('goes into the page', visit.reader.begin);
   const wanted = await visit.page.locator('h1, h2, h3').evaluateAll((all) => all.filter((el) => el.checkVisibility()).map((el) => ({ level: Number(el.tagName[1]), words: el.textContent! })));
   expect(wanted.length).toBeGreaterThan(5);
-  // The voice may already stand on the first one, so there is one step more than there are headings.
-  for (let i = 0; i <= wanted.length; i++) await visit.step('next heading', visit.reader.nextHeading);
+  // The voice may already stand on the first one, so there is one place more than there are headings.
+  await visit.until(wanted.at(-1)!.words, 'nextHeading', wanted.length + 1);
   visit.faults.push(...headings(wanted.map(({ level, words }) => ({ level, words: plain(words) })), visit.heard));
   expect(visit.faults).toEqual([]);
 });
