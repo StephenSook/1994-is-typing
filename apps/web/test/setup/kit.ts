@@ -64,3 +64,20 @@ export const judge = async (files: Files, pick?: string, known = KNOWN) => {
   const named = (point: string) => all.filter((f) => f.point === point).map((f) => `${f.when} ${f.values?.what ?? ''}`.trim());
   return { verdict: sheet.verdict, missing: sheet.missing, files: named('files'), system: named('system'), all };
 };
+
+/** A whole table that makes our fast reader break down: it looks for the next number of a counter, and behind this one there is none. */
+export function crash(): Uint8Array {
+  const rows = ['1', '18446744073709551615', '5'];
+  const b = new Uint8Array(32 + 32 + 2 + rows.length * 21 + 1);
+  const v = new DataView(b.buffer);
+  b.set([3, 99, 1, 1]);
+  v.setUint32(4, rows.length, true);
+  v.setUint16(8, 66, true);
+  v.setUint16(10, 21, true);
+  b.set(bytes('NUMBER\0\0\0\0\0C'), 32);
+  b[48] = 20;
+  b[64] = 13;
+  rows.forEach((row, i) => { b.set(bytes(` ${row.padEnd(20)}`), 66 + 21 * i); });
+  b[b.length - 1] = 26;
+  return b;
+}
