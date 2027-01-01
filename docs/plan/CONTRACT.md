@@ -80,6 +80,7 @@ Every client takes these off in the same way before it compares `shown` with `as
 
 - **Always:** `file` is the file of the form.
 - **An add with a picked key:** the key box is in `fields`, without `asked`, with `shown` and `found`. Both are the same plain whole number: digits only, no zero in front, not 0, no longer than `maxBytes` of the box. It equals `changedRowKey`. `notSeenOnScreen` is never allowed here, and a receipt with `hidden: true` has to hold it too. A receipt in which it is missing, empty or in words proves nothing.
+- **Where the server finds it:** the checker names it in the three row keys of its draft and in none of the lists (`asked`, `screenReadback`, `found` and the bytes), because nobody asked for it. For the view, `shown` is `screenRowKey` and `found` is `fileRowKey`. When the form has no box for the key (`rowKey` without `box`, Camera 3), `changedRowKey` alone names the record. Real drafts of five programs are in `packages/contract/recorded/drafts.json`.
 - **An add with a key that the person typed:** `changedRowKey` is that value.
 - **An edit:** `changedRowKey` is `editsRow.key` of the job, always. If the key box is in `fields` too, its `shown` and `found` are that key.
 - **A fixed box:** in an add its `asked`, `shown` and `found` are the fixed value.
@@ -115,7 +116,7 @@ An undo job carries `targetJobId`, `expectedHead` and `previewId`, and never cha
 
 The preview that a person sees has no hash. It is bound to the revision of the book (`expectedHead`) and to the row that goes (`gone`). The database keeps the hash of the trial book for itself, in `previews.sha`.
 
-The checker reads the parent book and the new book on its own. The hash of the new book must be the one in `previews.sha`. Only the added row may be gone, no later job may have touched it, and every later row must be there with the same values. Only then it writes `goneRowKey` and `laterJobsSame: true`.
+The checker reads the parent book and the new book on its own. Its input has no preview, so `publish` compares the hash that it found with `previews.sha` and refuses another one. Only the added row may be gone, no later job may have touched it, and every later row must be there with the same values. Only then it writes `goneRowKey` and `laterJobsSame: true`.
 
 The view of an undo receipt carries `targetJobId`, `goneRowKey`, `rowsBefore`, `rowsAfter` and `laterJobsSame: true`. The database takes the target from the job and the counts from the row in `checks`. A client says Undone about its own wish only when all of them fit: the target is the entry that the person took back, `goneRowKey` is the key of the row in the preview that the person said yes to, and `rowsAfter` is `rowsBefore` minus 1. The state `undone` of an entry is the word of the database, and a restore gives it too. It needs no receipt of its own.
 
@@ -144,16 +145,18 @@ The client takes that `id` as the one of its own entry when `draftId` is the dra
 
 What the server side has to do or to know, the most important first.
 
-1. **The key that the program picks.** `add_job` comes without it (SCCV: `code`). The view of the receipt must hold the key box in `fields`, without `asked`, with `shown` and `found`, and `changedRowKey` with the same number. Without it no client says Saved.
+1. **The key that the program picks.** `add_job` comes without it (SCCV: `code`). The view of the receipt must hold the key box in `fields`, without `asked`, with `shown` and `found`, and `changedRowKey` with the same number. Without it no client says Saved. The checker's draft has the number only in its row keys: `shown` is `screenRowKey`, `found` is `fileRowKey`.
 2. **Fixed boxes.** `add_job` comes without `group`. The database writes the `fixed` value from the form into the stored request before the job gets its place in line, and the receipt carries the box with `asked`, `shown` and `found`. A call that holds one is refused.
 3. **Empty boxes.** An add holds every other box of the form, an empty one as `""`. A box that is missing is a reason to refuse. An empty box is in the receipt too, with empty texts.
 4. **Every answer with a job is a `JobAnswer`:** the job with its `shopId`. Clients refuse an answer without it.
 5. **Two phones, one draft.** `add_job` with a draft that is already accepted answers with the accepted job and with `draftId`. Its `id` can be another one than the call had.
 6. **The receipt view of an undo** holds `targetJobId`, `goneRowKey`, `rowsBefore`, `rowsAfter` and `laterJobsSame: true`. Without them no client says Undone.
-7. **The form for a client** holds `file`, `rowKey` and, on a box, `fixed`.
-8. **`shop_id` in `read_job`, `keep_mine`, `request_undo`, `add_job` and `find_records`,** optional as in the five functions that had it. Calls of today keep working. Somebody in two shops who leaves it out gets `which_shop`.
-9. **No 404.** A shop that does not exist, is not yours or has ended answers 410. `read_job` answers `null` for a number that the shop does not have.
-10. **Undo rights.** Staff may take back their own adds, a guest the ones of the own guest shop, the owner all.
-11. **No hash in the preview.** It is bound to `expectedHead` and the row in `gone`. `previews.sha` stays inside the database.
-12. **Numbers and texts.** Counters, versions and revisions go to 2147483647. An optional field is left out and never `null`. Lengths count code points. `packages/contract/recorded/odd.json` has the odd cases.
-13. **No pages in a list.** A message is never larger than 1 MB, so a picture holds the open jobs and the newest settled ones.
+7. **What the checker needs again for an undo.** Its answer to an add has `otherRows` and `grew`. The server keeps both with the check, and gives them back in the input for the undo as `undoes.otherRows` and `undoes.grew`. Without `otherRows` the checker lets no row go out of a table that the map does not describe, and without `grew` no file that it cannot read gets shorter.
+8. **`machineDays {start, end}`** is the day of the old computer's own clock at the start and at the end of the typing. The machine that typed sends the two days with the files. The server keeps them with the attempt and passes them to the checker as they are, and never fills them in from another clock. Point 37 of DATABASE.md in `lane/fixcheck` says more.
+9. **The form for a client** holds `file`, `rowKey` and, on a box, `fixed`.
+10. **`shop_id` in `read_job`, `keep_mine`, `request_undo`, `add_job` and `find_records`,** optional as in the five functions that had it. Calls of today keep working. Somebody in two shops who leaves it out gets `which_shop`.
+11. **No 404.** A shop that does not exist, is not yours or has ended answers 410. `read_job` answers `null` for a number that the shop does not have.
+12. **Undo rights.** Staff may take back their own adds, a guest the ones of the own guest shop, the owner all.
+13. **No hash in the preview.** `UndoPreview` needs none. It is bound to `expectedHead` and the row in `gone`, and no client gets a hash. The input of the checker has no preview either, so `publish` has to compare the hash that the checker found with `previews.sha`, which stays inside the database.
+14. **Numbers and texts.** Counters, versions and revisions go to 2147483647. An optional field is left out and never `null`. Lengths count code points. `packages/contract/recorded/odd.json` has the odd cases.
+15. **No pages in a list.** A message is never larger than 1 MB, so a picture holds the open jobs and the newest settled ones.
