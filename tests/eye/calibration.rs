@@ -5,6 +5,8 @@ fn calibration_chart() {
     let mut leads = Vec::new();
     let mut dots = Vec::new();
     let mut errors = Vec::new();
+    let mut weakest = Vec::new();
+    let mut groups = Vec::new();
     let mut score = Score::default();
     for i in 0..24 {
         let mut p = page(shop(), Rows::R25, 820 + i);
@@ -41,12 +43,18 @@ fn calibration_chart() {
             leads.push(c.margin);
             dots.push(c.separation);
             errors.push(c.error);
+            weakest.push(c.weakest_dot);
+            groups.push(c.group);
         }
     }
     let count = errors.len();
     assert_eq!(count, 48000);
     leads.sort_unstable();
     dots.sort_by(f32::total_cmp);
+    weakest.sort_by(f32::total_cmp);
+    groups.sort_by(f32::total_cmp);
+    println!("group 0.1% {} 1% {} 10% {}", groups[count / 1000], groups[count / 100], groups[count / 10]);
+    println!("weakest dot 0.1% {} 1% {}", weakest[count / 1000], weakest[count / 100]);
     println!("lower 0.1% lead {} separation {}", leads[count / 1000], dots[count / 1000]);
     errors.sort_by(f32::total_cmp);
     println!("count {count}, 99% {} 99.9% {}", errors[count * 99 / 100], errors[count * 999 / 1000]);
@@ -54,7 +62,10 @@ fn calibration_chart() {
     // Use the outer 0.1% tails, rounding outwards. Include masked samples.
     assert_eq!(errors[count * 999 / 1000].ceil(), eye::Cell::MAX_ERROR);
     assert_eq!(leads[count / 1000], eye::Cell::MIN_LEAD);
-    assert_eq!((dots[count / 1000] * 100.).floor() / 100., eye::Cell::MIN_SEPARATION);
+    // These were measured against the sharp letter. Against the blurred one the tails lie higher, so there is room.
+    assert!(dots[count / 1000] >= eye::Cell::MIN_SEPARATION && groups[count / 1000] >= eye::Cell::MIN_GROUP);
+    // A dot past the middle is refused even when it costs a good letter.
+    assert_eq!(eye::Cell::MIN_DOT, 0.);
 }
 
 #[test]

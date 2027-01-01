@@ -53,6 +53,18 @@ pub fn alphabet(t: Table) -> Vec<u8> {
     (32..=255).filter(|&b| t.picture(b).and_then(glyph).is_some_and(|bits| b == 32 || bits != [0; 16])).collect()
 }
 
+/// Without the few line drawings that differ from another letter in one dot only. A chart with both is refused.
+pub fn apart(t: Table) -> Vec<u8> {
+    let bits = |b: u8| u128::from_be_bytes(t.picture(b).and_then(glyph).unwrap());
+    let mut out: Vec<u8> = Vec::new();
+    for b in alphabet(t) {
+        if out.iter().all(|&old| (bits(old) ^ bits(b)).count_ones() >= 2) {
+            out.push(b);
+        }
+    }
+    out
+}
+
 pub fn random(seed: u32) -> impl FnMut() -> u32 {
     let mut state = seed;
     move || {

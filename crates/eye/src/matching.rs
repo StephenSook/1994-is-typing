@@ -48,8 +48,12 @@ pub struct Cell {
     /// Grey RMS error and relative lead, in percent for the lead.
     pub error: f32,
     pub margin: u8,
-    /// Smallest signed separation at a one or two dot difference.
+    /// The weaker dot against a letter that differs in one or two dots. 1 is its own level, 0 is halfway to the other.
     pub separation: f32,
+    /// The weakest average over the dots that tell it from any other letter.
+    pub group: f32,
+    /// The worst single dot, on the same scale.
+    pub weakest_dot: f32,
 }
 
 pub(crate) fn glare(patch: &[u8; 128], inks: &[Ink], error: f32) -> bool {

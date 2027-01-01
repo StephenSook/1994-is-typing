@@ -2,6 +2,9 @@ use crate::{Grid, Ink, Reason};
 use contract::{GrayImage, Rows};
 use text::Table;
 
+/// Fewer dots than this between two letters are too few when a photo taught us both.
+const NEAR: u32 = 2;
+
 pub struct Font {
     pub(crate) table: Table,
     pub(crate) glyphs: Vec<(u8, u128)>,
@@ -17,7 +20,8 @@ impl Font {
             let item = include_bytes!("../spleen.dat").as_chunks::<20>().0.iter().find(|item| item[..4] == point).ok_or(Reason::Font)?;
             patterns[b as usize] = Some(u128::from_be_bytes(item[4..].try_into().map_err(|_| Reason::Font)?));
         }
-        Self::from_patterns(table, patterns)
+        // These dots are exact and not from a photo. Letters with the same dots stay in, and they never read as sure.
+        Self::from_patterns(table, patterns, 0)
     }
 
     /// Use a trusted chart of known bytes in one ink. Repeated examples must agree.
@@ -59,13 +63,29 @@ impl Font {
                 return Err(Reason::Font);
             }
         }
-        Self::from_patterns(table, patterns)
+        Self::from_patterns(table, patterns, NEAR)
     }
 
-    fn from_patterns(table: Table, patterns: [Option<u128>; 256]) -> Result<Self, Reason> {
+    fn from_patterns(table: Table, patterns: [Option<u128>; 256], least: u32) -> Result<Self, Reason> {
         let glyphs: Vec<_> = patterns.into_iter().enumerate().filter_map(|(i, bits)| Some((i as u8, bits?))).collect();
         if glyphs.len() < 2 {
             return Err(Reason::Font);
+        }
+        // A letter that is all ink or all paper, or nearly so, would be read from a lit wall. Only the table can say
+        // that there is such a letter. Two letters with nearly the same dots cannot be told apart by any picture.
+        let near = |a: u128, b: u128| (a ^ b).count_ones() < least;
+        for (i, &(byte, bits)) in glyphs.iter().enumerate() {
+            let letter = table.picture(byte).ok_or(Reason::Font)?;
+            let blank = letter.is_whitespace();
+            if (near(bits, 0) && !(blank && bits == 0)) || (near(bits, u128::MAX) && !(letter == '\u{2588}' && bits == u128::MAX)) {
+                return Err(Reason::Font);
+            }
+            // Some tables name one letter twice, and every empty byte is the same space.
+            let same = |b: u8| table.picture(b).is_some_and(|c| c == letter || (blank && c.is_whitespace()));
+            let other = glyphs[..i].iter().any(|&(b, old)| near(old, bits) && !(old == bits && same(b)));
+            if other {
+                return Err(Reason::Font);
+            }
         }
         Ok(Self { table, glyphs })
     }

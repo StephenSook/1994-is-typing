@@ -16,6 +16,9 @@ pub use grid::Grid;
 pub use matching::{Cell, Hidden, Ink};
 use screen::Screen;
 
+/// Equal pictures in a row before a screen counts.
+pub const EQUAL: u8 = 3;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Reason {
     Geometry,
@@ -81,7 +84,7 @@ impl Reader {
         for i in 0..self.rows.count() * 80 {
             let mut patch = grid.patch(frame, self.rows, i);
             let uncertainty = light.correct(&grid, self.rows.count(), i, &mut patch);
-            let cell = distance::recognize(&patch, &self.font, &self.inks, &model, uncertainty);
+            let cell = distance::recognize(&patch, &self.inks, &model, uncertainty);
             if matching::glare(&patch, &self.inks, cell.error) {
                 reflections.push(i);
             }
@@ -154,10 +157,10 @@ impl Reader {
         let screen = Screen::from_vram(&data, self.rows, &self.font.table).map_err(|_| Doubt::frame(Reason::Font))?;
         let reading = Reading { screen, hidden_foreground, hidden_background };
         let count = match last {
-            Some((old, n)) if old == reading => (n + 1).min(3),
+            Some((old, n)) if old == reading => (n + 1).min(EQUAL),
             _ => 1,
         };
         self.previous = Some((reading.clone(), count));
-        if count < 3 { Err(Doubt::frame(Reason::Waiting)) } else { Ok(reading) }
+        if count < EQUAL { Err(Doubt::frame(Reason::Waiting)) } else { Ok(reading) }
     }
 }
