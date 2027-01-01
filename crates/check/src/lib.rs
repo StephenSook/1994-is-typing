@@ -263,7 +263,8 @@ fn verify(i: &Input, parent: &BookSource, new: &BookSource, target: Option<&File
     let mut not_in_index = if kind == JobKind::Restore { Vec::new() } else { after.not_in_index(&list, map) };
     if !not_in_index.is_empty() {
         let known = before.not_in_index(&list, map);
-        not_in_index.retain(|n| !known.iter().any(|k| (&k.file, &k.key, &k.index) == (&n.file, &n.key, &n.index)));
+        let known: BTreeSet<_> = known.iter().map(|k| (&k.file, &k.key, &k.index)).collect();
+        not_in_index.retain(|n| !known.contains(&(&n.file, &n.key, &n.index)));
     }
     Ok(Answer {
         kind,

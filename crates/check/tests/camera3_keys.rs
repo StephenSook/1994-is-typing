@@ -38,12 +38,19 @@ fn every_real_name_is_accepted_and_the_answer_says_who_has_no_key() {
 #[test]
 fn a_record_that_had_no_key_before_is_not_named_again() {
     let (input, _, before) = replay("camera3-eac-pair-2");
-    let (mut third, parent, after) = replay("camera3-eac-pair-2");
-    third.parent_sha = check::book_sha(&before.files);
-    assert_eq!(check(&input, &parent, &after, None).expect("the save").not_in_index.len(), 1);
     // A visit at the desk that changes nothing starts from a book in which that record has no key.
     let answer = saves::on_the_book("desk", &input, &before, &before, &[]).expect("a visit");
     assert!(answer.not_in_index.is_empty());
+}
+
+/// A restore brings back a book that the shop knows, so nothing in it is new.
+#[test]
+fn a_restore_names_no_record() {
+    let (input, before, after) = replay("camera3-eac-pair-2");
+    for (kind, notes) in [("desk", 1), ("restore", 0)] {
+        let answer = saves::on_the_book(kind, &input, &before, &after, &["24"]).expect(kind);
+        assert_eq!(answer.not_in_index.len(), notes, "{kind}");
+    }
 }
 
 /// Every letter of each key counts. Without the one that holds the key, the second record may not go without.

@@ -9,7 +9,7 @@ use book::{cdx, ntx};
 use contract::{FormMap, Row, Table};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, btree_map::Entry};
 
 /// One index. A FoxPro file can hold more than one of them.
 struct Index {
@@ -120,35 +120,45 @@ pub struct NotInIndex {
 
 /// `table` and the index of it are proven.
 pub fn left_out(f: &BookFile, data: &[u8], table: &Table, map: &FormMap) -> Vec<NotInIndex> {
-    let mut all = Vec::new();
+    let mut all: BTreeMap<u32, NotInIndex> = BTreeMap::new();
     for index in open(data, table).unwrap_or_default().iter().filter(|i| i.unique) {
         let key = Key::parse(&index.rule, index.key_len, index.foxpro, table);
-        let named = named(&index.rule, table);
-        let same = |a: &Row, b: &Row| match key.as_ref().and_then(|k| k.of(a).zip(k.of(b))) {
-            Some((a, b)) => a == b,
-            None => named.iter().all(|name| a.bytes.get(*name) == b.bytes.get(*name)),
-        };
         let boxes = key.as_ref().filter(|_| table.file == map.file).and_then(|k| boxes_of(k, map));
+        let named = named(&index.rule, table);
+        // The key itself, or the cells that it is made of when nobody can say what the key is.
+        let under = |row: &Row| match key.as_ref().and_then(|k| k.of(row)) {
+            Some(key) => (key, Vec::new()),
+            None => (Vec::new(), named.iter().map(|name| row.bytes.get(*name).cloned()).collect()),
+        };
         let there: BTreeSet<u32> = index.entries.iter().map(|(n, _)| *n).collect();
-        for row in table.live().filter(|r| !there.contains(&r.number)) {
-            let Some(holder) = table.live().find(|r| there.contains(&r.number) && same(r, row)) else { continue };
-            // A file can hold two such lists. The record is named once, with the boxes of both. What is not known stays so.
-            if let Some(n) = all.iter_mut().find(|n: &&mut NotInIndex| n.key == row.key) {
-                n.boxes = n.boxes.take().zip(boxes.clone()).map(|(mut all, more)| {
-                    more.into_iter().for_each(|b| {
-                        if !all.contains(&b) {
-                            all.push(b)
-                        }
-                    });
-                    all
-                });
-                continue;
-            }
+        let (has, misses): (Vec<&Row>, Vec<&Row>) = table.live().partition(|r| there.contains(&r.number));
+        if misses.is_empty() {
+            continue;
+        }
+        // One look at each record. A book can have thousands that share one key.
+        let holders: BTreeMap<_, &Row> = has.into_iter().rev().map(|row| (under(row), row)).collect();
+        for row in misses {
+            let Some(holder) = holders.get(&under(row)) else { continue };
             let (file, index, same_as) = (table.file.clone(), f.file.clone(), holder.key.clone());
-            all.push(NotInIndex { file, key: row.key.clone(), index, same_as, boxes: boxes.clone() });
+            let new = NotInIndex { file, key: row.key.clone(), index, same_as, boxes: boxes.clone() };
+            match all.entry(row.number) {
+                Entry::Vacant(place) => drop(place.insert(new)),
+                // A file can hold two such lists. The record is named once, with the boxes of both. What is not known stays so.
+                Entry::Occupied(mut old) => {
+                    let boxes = old.get_mut().boxes.take().zip(new.boxes);
+                    old.get_mut().boxes = boxes.map(|(mut all, more)| {
+                        more.into_iter().for_each(|b| {
+                            if !all.contains(&b) {
+                                all.push(b)
+                            }
+                        });
+                        all
+                    });
+                }
+            }
         }
     }
-    all
+    all.into_values().collect()
 }
 
 /// The boxes of all columns of the key. None when one of the columns has no box.
@@ -222,8 +232,10 @@ mod tests {
     use super::*;
     use contract::Column;
 
+    type List<'a> = (&'a str, u16, &'a [(u16, &'a str)]);
+
     /// A FoxPro file with lists of different keys. Each has a rule, the length of its key, and its records with their keys.
-    fn file(lists: &[(&str, u16, &[(u16, &str)])]) -> Vec<u8> {
+    fn file(lists: &[List]) -> Vec<u8> {
         let names: Vec<String> = (0..lists.len()).map(|i| format!("LIST{i:02}")).collect();
         let places: Vec<(u16, &str)> = names.iter().enumerate().map(|(i, n)| (1536 * (i as u16 + 1), n.as_str())).collect();
         let mut d = Vec::new();
@@ -268,7 +280,7 @@ mod tests {
     }
 
     /// The word of the note about the boxes, when the table has the boxes `name` and `city` and none for SECRET.
-    fn told(table_name: &str, lists: &[(&str, u16, &[(u16, &str)])]) -> serde_json::Value {
+    fn told(table_name: &str, lists: &[List]) -> serde_json::Value {
         let mut map: serde_json::Value = serde_json::from_str(include_str!("../../../programs/camera3/map.json")).expect("map");
         map["file"] = "PEOPLE.DBF".into();
         let boxes = map["boxes"].as_array_mut().expect("boxes");
@@ -318,6 +330,24 @@ mod tests {
         assert!(told("PEOPLE.DBF", &[("NAME+HIDDEN()", 4, TWO)]).is_null());
         assert!(told("PEOPLE.DBF", &[("LEFT(NAME,4)", 4, TWO)]).is_null());
         assert!(told("PEOPLE.DBF", &[("NAME", 4, TWO), ("LEFT(NAME,4)", 4, TWO)]).is_null());
+    }
+
+    /// Every record is named, and the work grows with the book and not with its square.
+    #[test]
+    fn a_book_full_of_one_name_is_looked_at_once() {
+        let mut people = table("PEOPLE.DBF");
+        let row = people.rows[1].clone();
+        people.rows.extend((3..=40_000).map(|number| Row { number, key: number.to_string(), ..row.clone() }));
+        let map: FormMap = serde_json::from_str(include_str!("../../../programs/camera3/map.json")).expect("map");
+        let f: BookFile = serde_json::from_str(r#"{"file": "PEOPLE.CDX", "role": "index"}"#).expect("file");
+        // The one that holds the key is the last one.
+        const LAST: &[(u16, &str)] = &[(40_000, "ANNA")];
+        let data = file(&[("NAME", 4, LAST), ("LEFT(NAME,4)", 4, LAST)]);
+        let start = std::time::Instant::now();
+        let notes = left_out(&f, &data, &people, &map);
+        assert_eq!(notes.len(), 39_999);
+        assert!(notes.iter().all(|n| n.same_as == "40000"));
+        assert!(start.elapsed().as_secs() < 3, "{:?}", start.elapsed());
     }
 
     /// Also where nobody reads the rule: a record that lives is not left out for one that is gone.
