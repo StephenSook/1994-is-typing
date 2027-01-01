@@ -13,6 +13,7 @@ export interface Loudness { level: number; muted: boolean }
 interface Options {
   /** phones start muted. Without this: a screen that is touched. */
   phone?: boolean;
+  onEnd?: () => void;
   load?: () => Promise<{ Engine: typeof Engine }>;
 }
 
@@ -26,6 +27,7 @@ export class Sounds {
   private engine: Engine | null = null;
   private loading = false;
   private ended = false;
+  private sleep?: number;
   private running = false;
   private first: { name: SoundName; at: number } | null = null;
   private readonly heard = new Set<() => void>();
@@ -61,6 +63,8 @@ export class Sounds {
 
   end(): void {
     this.ended = true;
+    this.options.onEnd?.();
+    window.clearTimeout(this.sleep);
     for (const name of ['pointerup', 'keydown', 'click'] as const) window.removeEventListener(name, this.tap, true);
     document.removeEventListener('visibilitychange', this.seen);
     void this.ctx?.close();
@@ -108,8 +112,9 @@ export class Sounds {
     this.first = null;
     try { localStorage.setItem(KEPT, JSON.stringify(to)); } catch { /* a private window may refuse: then it is only for now */ }
     this.engine?.level(to.muted ? 0 : to.level);
+    window.clearTimeout(this.sleep);
     if (!to.muted) this.tap();
-    else window.setTimeout(() => { if (this.state.muted) void this.ctx?.suspend(); }, 60); // the speaker may sleep
+    else this.sleep = window.setTimeout(() => void this.ctx?.suspend(), 60); // the speaker may sleep
     for (const run of this.heard) run();
   }
 }

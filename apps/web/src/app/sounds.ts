@@ -29,9 +29,9 @@ export function hear(before: Now, now: Now, to: Player) {
 }
 
 export function openSounds(store: NowStore): Sounds {
-  const sounds = new Sounds();
+  const sounds = new Sounds({ onEnd: () => unsubscribe() });
   let last = store.get();
-  store.subscribe(() => {
+  const unsubscribe = store.subscribe(() => {
     const now = store.get();
     hear(last, now, sounds);
     last = now;

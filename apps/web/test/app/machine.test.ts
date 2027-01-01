@@ -61,3 +61,21 @@ it('a page that comes back hears nothing about the time it was away', () => {
   step(snapshot([{ id: ID, kind: 'add', state: 'saved', stateVersion: 9, receipt: { ...receiptFor(ID, mine().send), rev: 1 } }]));
   expect(played()).toEqual([]);
 });
+
+it('ending the desk stops the sound subscriber and its mute timer', async () => {
+  const { openSounds } = await import('../../src/app/sounds');
+  const store = openNow(atRest(true, [], 0));
+  const read = vi.spyOn(store, 'get');
+  vi.useFakeTimers();
+  try {
+    const sounds = openSounds(store);
+    store.set({ link: 'opening' });
+    expect(read).toHaveBeenCalledTimes(2);
+    sounds.mute(true);
+    expect(vi.getTimerCount()).toBe(1);
+    sounds.end();
+    store.set({ link: 'open' });
+    expect.soft(read).toHaveBeenCalledTimes(2);
+    expect(vi.getTimerCount()).toBe(0);
+  } finally { vi.useRealTimers(); }
+});
