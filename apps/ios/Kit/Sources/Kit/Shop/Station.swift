@@ -88,6 +88,8 @@ public struct Found: Sendable, Equatable, Identifiable {
   /// "Take it back" and "keep mine" that are under way.
   @ObservationIgnored private var wishes: [String: Task<String, any Error>] = [:]
   @ObservationIgnored private var deleting = false
+  /// The preview of an undo that is not there yet.
+  @ObservationIgnored private var undoing: UndoWait?
   /// Nothing goes out while the phone is offline, or while the person deletes everything.
   private var mayGoOut: Bool { !phone.offline && !deleting }
   /// The entry that the person looked at last. When the book changes it is asked about again.
@@ -330,12 +332,14 @@ public struct Found: Sendable, Equatable, Identifiable {
   /// The shop of this visitor is gone. It stays remembered until the person opens another one, so that its entries are never without
   /// an owner. Nobody can be asked any more, so nothing that was known is said as the state of now.
   private func end() {
+    stopUndo()
     live?.close()
     (link, askedAt, page) = (.ended, nil, page?.reconnected())
     Task { await reread() }
   }
 
   private func leave() {
+    stopUndo()
     turn += 1
     cancel?()
     live?.close()
@@ -369,6 +373,7 @@ public struct Found: Sendable, Equatable, Identifiable {
     guard !deleting else { return }
     deleting = true
     defer { deleting = false }
+    stopUndo()
     // An invitation that is still being answered is not wanted any more, and one that was just used is in the shop that is ended here.
     joins += 1
     await changing?.value
@@ -653,11 +658,26 @@ public struct Found: Sendable, Equatable, Identifiable {
     let id = next.id
     return try await asked(next) { try await backend.keepMine(id, over: entry.id, rowVersion: now.rowVersion, seenHash: now.hash) }
   }
-  public func previewUndo(_ id: String) async throws -> UndoPreview {
-    guard let backend, let page else { throw Misuse.noShop }
-    let turn = turn, preview = try await backend.previewUndo(id, head: page.headRev)
-    guard turn == self.turn else { throw Misuse.anotherShop }
-    return preview
+  /// What would go. A machine has to make it, so this waits and asks again, at most two minutes. nil = it was stopped: by the person, or
+  /// because the shop is another one or over.
+  public func previewUndo(_ id: String) async throws -> UndoPreview? {
+    if let undoing, undoing.id == id { return try await undoing.value() }
+    guard let backend, page != nil, link != .ended, !deleting else { throw Misuse.noShop }
+    stopUndo()
+    let wait = UndoWait(id, clock: clock, ask: { [weak self] in
+      // The book as this phone knows it now. It can have moved since the last question.
+      guard let head = self?.page?.headRev else { return nil }
+      return try await backend.previewUndo(id, head: head)
+    }, ring: { backend.wakeQuietly() })
+    undoing = wait
+    defer { if undoing === wait { undoing = nil } }
+    wait.look(seen)
+    return try await wait.value()
+  }
+  /// The person wants no undo any more, or has left the entry. An answer that is still on its way changes nothing.
+  public func stopUndo() {
+    undoing?.end(.success(nil))
+    undoing = nil
   }
   public func undo(_ preview: UndoPreview, of entry: Entry) async throws -> String { try await once("undo " + entry.id) { try await self.takeBack(preview, entry) } }
   private func takeBack(_ preview: UndoPreview, _ entry: Entry) async throws -> String {
@@ -733,6 +753,7 @@ public struct Found: Sendable, Equatable, Identifiable {
   /// Is the app on the screen?
   public func look(_ now: Bool) async {
     seen = now
+    undoing?.look(now)
     await live?.look(now)
   }
 

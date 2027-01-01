@@ -6,8 +6,6 @@ struct AnswerView: View {
   let entry: Entry, station: Station, form: FormModel
   /// Lives in the sheet: this view is made anew when the letters grow, and an open receipt must stay open.
   @Binding var proof: Bool
-  @State private var preview: UndoPreview?
-  @State private var asking = false
 
   var body: some View {
     let said = station.said(entry.id), saying = Words.say(said, form.program), tone = said.tone, job = station.job(entry.id)
@@ -19,14 +17,14 @@ struct AnswerView: View {
         }
       } else { fact(said, saying, tone, job) }
       if let trouble = form.trouble { Trouble(trouble: trouble) }
-      if let preview { undo(preview) } else { steps(said, job) }
+      if let preview = form.preview { undo(preview) } else if form.preparing { moment } else { steps(said, job) }
     }
     .frame(maxWidth: .infinity, alignment: .leading)
     .padding(.horizontal, 20).padding(.top, 16).padding(.bottom, 12)
     .background { Rectangle().fill(tone.sheet).ignoresSafeArea(edges: .bottom) }
     .overlay(alignment: .top) { if tone == .plain { Rectangle().fill(Paint.line).frame(height: 1) } }
     .accessibilityElement(children: .contain).accessibilityIdentifier("answer-" + said.status.name.rawValue)
-    .onChange(of: entry.id) { preview = nil }
+    .onChange(of: form.preparing) { if form.preparing { AccessibilityNotification.Announcement(Words.moment).post() } }
     .confirmationDialog(Words.twiceAsk, isPresented: Binding(get: { form.mayDouble }, set: { form.mayDouble = $0 }), titleVisibility: .visible) {
       Button(Words.buttonTwice, role: .destructive) { Task { await form.typeTwice(entry.id) } }.accessibilityIdentifier("twice")
     } message: { Text(Words.twiceHint) }
@@ -90,21 +88,18 @@ struct AnswerView: View {
       else { main(Words.buttonAnother) { form.another() } }
     case .saved:
       main(Words.buttonAnother) { form.another() }
-      if entry.kind == .add || entry.kind == .edit {
-        Button(Words.buttonUndo) {
-          asking = true
-          Task {
-            await form.run { preview = try await station.previewUndo(entry.id) }
-            asking = false
-          }
-        }
-        .buttonStyle(QuietButton()).disabled(asking).padding(.vertical, -6)
-      }
+      if form.mayUndo { Button(Words.buttonUndo) { Task { await form.askUndo() } }.buttonStyle(QuietButton()).padding(.vertical, -6) }
     case .undone, .read_back: main(Words.buttonAnother) { form.another() }
     default: second(Words.buttonAnother) { form.another() }
     }
   }
   private func note(_ noted: Entry.Noted) { Task { await form.note(noted) } }
+
+  /// A machine finds out what would go. The person can say no at once.
+  @ViewBuilder private var moment: some View {
+    Text(Words.moment).font(.headline).foregroundStyle(Paint.text).accessibilityIdentifier("moment")
+    second(Words.buttonKeep) { form.keepIt() }
+  }
 
   /// First what would go, from the shop's own answer. Then the question.
   @ViewBuilder private func undo(_ preview: UndoPreview) -> some View {
@@ -116,10 +111,7 @@ struct AnswerView: View {
       }
       if preview.laterJobs > 0 { Text(Words.undoLater(count: preview.laterJobs)).font(.subheadline).foregroundStyle(Paint.text) }
     }
-    pair((Words.buttonKeep, { self.preview = nil }), (Words.buttonUndo, {
-      self.preview = nil
-      Task { await form.undo(preview) }
-    }), mainLast: false)
+    pair((Words.buttonKeep, { form.keepIt() }), (Words.buttonUndo, { Task { await form.undo(preview) } }), mainLast: false)
   }
 
   private func main(_ label: String, _ run: @escaping () -> Void) -> some View { Button(label, action: run).buttonStyle(MainButton()).accessibilityIdentifier(label == Words.buttonAnother ? "another" : "") }

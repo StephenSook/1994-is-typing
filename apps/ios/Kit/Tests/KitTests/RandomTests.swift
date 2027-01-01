@@ -29,7 +29,8 @@ import Testing
     // A walk that never gets anywhere would find nothing either.
     #expect(steps >= runs * 25)
     if runs >= 60 { for what in ["saved", "join", "kill in a write", "lost answer", "full", "undone", "wrong receipt", "older snapshot", "asked before a second one", "old words asked first", "draft came back",
-                                  "a box twice", "a box too many", "receipt of another job", "answer before the first picture", "picture without a known job", "taken back by somebody else", "two taps on try again", "end in the pause", "looked before the first picture", "checking", "saved without proof", "saved without a receipt"] { #expect(seen[what, default: 0] > 0, "never happened: \(what)") } }
+                                  "a box twice", "a box too many", "receipt of another job", "answer before the first picture", "picture without a known job", "taken back by somebody else", "two taps on try again", "end in the pause", "looked before the first picture", "checking", "saved without proof", "saved without a receipt",
+                                  "preview not ready", "preview refused", "book moved", "kept while it waited", "out of sight while it waited"] { #expect(seen[what, default: 0] > 0, "never happened: \(what)") } }
   }
 }
 
@@ -40,6 +41,10 @@ import Testing
   struct Broken: Error { let what: String }
 
   var dice: Dice, steps = 0, seen: [String: Int] = [:]
+  /// For everything about the preview of an undo. So the other steps of a day stay as they were.
+  private var undos: Dice
+  /// How often the shop was asked for a preview.
+  private var questions = 0, under = 0
   private let seed: UInt64, talk: Bool, timers = Timers(now: moment(LiveTests.aws.endsAt)! - 100_000)
   private let folder = FileManager.default.temporaryDirectory.appending(path: "1994-day-" + newNumber())
   /// On every third day the machine stops while it checks, and can say saved without a receipt. The other days stay as they were, so the
@@ -72,7 +77,7 @@ import Testing
   private var here: ModelShop? { station.shop.flatMap { shops[$0.shopId] } }
 
   init(_ seed: UInt64, talk: Bool) throws {
-    (self.seed, self.talk, dice) = (seed, talk, Dice(seed))
+    (self.seed, self.talk, dice, undos) = (seed, talk, Dice(seed), Dice(seed ^ 0x1994))
     try start()
   }
   func clear() {
@@ -162,8 +167,10 @@ import Testing
     }
     if how == .callLost { saw("lost call"); throw URLError(.timedOut) }
     if how == .broken { return (Data(), 503) }
-    let (data, status, about) = try answer(call, how)
+    let (data, status, about) = try answer(call, how), asks = call.path == "preview_undo"
+    if asks { under += 1; if under > 1 { fail("C two questions about an undo at once") } }
     await Task.yield()
+    if asks { under -= 1 }
     if how == .answerLost { saw("lost answer"); throw URLError(.timedOut) }
     // From here on the phone knows it.
     if !fuse.dead {
@@ -233,7 +240,12 @@ import Testing
     case "find_records":
       return (json(shop.rows.filter { $0.key == text("query") || ($0.words["name"] ?? "").contains(text("query")) }.map { RecordRow(rev: shop.headRev, formId: "customer", key: $0.key, rowVersion: $0.version, hash: String(repeating: "a", count: 64), values: $0.words, copy: String(repeating: "b", count: 64)) }), 200, nil)
     case "preview_undo":
-      if text("target_job_id").isEmpty || shop.work[text("target_job_id")]?.job.state != .saved { return (no, 400, nil) }
+      guard case .number(let head)? = body["expected_head"] else { return (no, 400, nil) }
+      questions += 1
+      // The first answer is always null, as from the real one. Now and then the machine cannot build the book again.
+      let word = shop.mayUndo(text("target_job_id"), Int(head)) { 1 + undos.roll(3) } ?? (undos.chance(15) ? "cannot_rebuild" : nil)
+      if word == "" { saw("preview not ready"); return (Data("null".utf8), 200, nil) }
+      if let word { saw(word == "book_moved" ? "book moved" : "preview refused"); return (Data(#"{"code":"PT409","details":"\#(word)"}"#.utf8), 409, nil) }
       let preview = UndoPreview(previewId: newNumber(), targetJobId: text("target_job_id"), expectedHead: shop.headRev, gone: [], laterJobs: 0, endsAt: shop.shop.endsAt)
       previews[preview.previewId] = preview.targetJobId
       return (json(preview), 200, nil)
@@ -750,8 +762,49 @@ import Testing
     if let id = form.shown, let made = station.mine.first(where: { $0.id == id }) { took(made, saving!); draft = nil }
     (saving, replacing) = (nil, nil)
   }
+  /// The phone waits for the preview, and meanwhile the day goes on: the book moves, the app goes out of sight, the person keeps it.
+  private func waits(_ id: String) async -> UndoPreview? {
+    let station = station!
+    var out: Result<UndoPreview?, any Error>?
+    Task { do { out = .success(try await station.previewUndo(id)) } catch { out = .failure(error) } }
+    await rest()
+    for _ in 0..<12 where out == nil && !fuse.dead {
+      switch undos.roll(12) {
+      case 0: saw("kept while it waited"); say("keeps it"); station.stopUndo()
+      case 1:
+        saw("out of sight while it waited")
+        say("out of sight")
+        await station.look(false)
+        await rest()
+        let before = questions
+        await time()
+        if questions != before { fail("C it asks about an undo while nobody looks") }
+        if !fuse.dead { await station.look(true) }
+      case 2...5: await moves(id)
+      default: break
+      }
+      timers.now += 2
+      if !fuse.dead { await time() }
+    }
+    if out == nil { station.stopUndo(); await rest() }
+    if fuse.dead { return nil }
+    if out == nil { fail("C the waiting for a preview does not end") }
+    let before = questions
+    await time()
+    if questions != before { fail("C it asks about an undo after the end") }
+    return fuse.dead ? nil : (try? out?.get()) ?? nil
+  }
+  /// The book goes on, and the phone hears of it only after its next question.
+  private func moves(_ id: String) async {
+    guard let shop = here, !shop.over else { return }
+    if !shop.order.contains(where: { [.waiting, .typing, .checking].contains(shop.work[$0]!.job.state) }), let other = shop.order.filter({ $0 != id && shop.holds($0) }).randomElement(using: &undos) { takeBack(shop, other) }
+    let news = (0..<3).flatMap { _ in shop.step(.saved) }
+    timers.now += 2
+    await time()
+    if !fuse.dead { for job in news { line(.job(.init(headRev: shop.headRev, job: job))) } }
+  }
   private func undo() async {
-    guard let entry = station.mine.first(where: { station.said($0.id).status.name == .saved && $0.kind != .undo }), let preview = try? await station.previewUndo(entry.id) else { return }
+    guard let entry = station.mine.first(where: { station.said($0.id).status.name == .saved && $0.kind == .add }), let preview = await waits(entry.id) else { return }
     light()
     say("takes back \(entry.send["name"] ?? "")")
     let before = Set(wishes.keys)

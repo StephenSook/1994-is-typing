@@ -109,7 +109,16 @@ extension FormModel.Leaving {
 /// Something did not work, in one line.
 struct Trouble: View {
   let trouble: FormModel.Trouble
+  private var text: String {
+    switch trouble {
+    case .full: Words.phoneFull
+    case .failed: Words.didNotWork
+    case .elsewhere: Words.wordsElsewhere
+    case .undoSlow: Words.undoSlow
+    case .undoCannot: Words.undoCannot
+    }
+  }
   var body: some View {
-    Text(trouble == .full ? Words.phoneFull : trouble == .elsewhere ? Words.wordsElsewhere : Words.didNotWork).font(.subheadline.weight(.medium)).foregroundStyle(Paint.stop).frame(maxWidth: .infinity, alignment: .leading)
+    Text(text).font(.subheadline.weight(.medium)).foregroundStyle(Paint.stop).frame(maxWidth: .infinity, alignment: .leading)
   }
 }

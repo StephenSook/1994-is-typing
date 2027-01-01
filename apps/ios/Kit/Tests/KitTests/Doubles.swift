@@ -5,25 +5,37 @@ import Testing
 /// Timers that run only when the test says so.
 @MainActor final class Timers {
   final class Timer {
-    let seconds: TimeInterval, run: @MainActor () async -> Void
-    var cancelled = false
-    init(_ seconds: TimeInterval, _ run: @escaping @MainActor () async -> Void) { (self.seconds, self.run) = (seconds, run) }
+    let seconds: TimeInterval, due: Date, run: @MainActor () async -> Void
+    var cancelled = false, ran = false
+    init(_ seconds: TimeInterval, _ due: Date, _ run: @escaping @MainActor () async -> Void) { (self.seconds, self.due, self.run) = (seconds, due, run) }
   }
   var all: [Timer] = []
   var now: Date
   init(now: Date = Date(timeIntervalSince1970: 1_800_000_000)) { self.now = now }
   var later: Later {
     { seconds, run in
-      let timer = Timer(seconds, run)
+      let timer = Timer(seconds, self.now + seconds, run)
       self.all.append(timer)
       return { timer.cancelled = true }
     }
   }
   var clock: Clock { Clock(now: { self.now }, later: later) }
+  /// Lets time go by. Everything that began at place `from` of the list or later and is due runs, in its order. `rest` = wait until nothing moves.
+  func pass(_ seconds: TimeInterval, from: Int, rest: () async -> Void) async {
+    let end = now + seconds
+    await rest()
+    while let next = all.dropFirst(from).filter({ !$0.cancelled && !$0.ran && $0.due <= end }).min(by: { $0.due < $1.due }) {
+      now = max(now, next.due)
+      next.ran = true
+      await next.run()
+      await rest()
+    }
+    now = end
+  }
   func last(_ seconds: TimeInterval, _ place: SourceLocation = #_sourceLocation) -> Timer {
     if let timer = all.last(where: { $0.seconds == seconds }) { return timer }
     Issue.record("no timer of \(seconds) s, only \(all.map(\.seconds))", sourceLocation: place)
-    return Timer(seconds) {}
+    return Timer(seconds, now) {}
   }
 }
 

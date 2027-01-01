@@ -69,6 +69,19 @@ struct Dice: RandomNumberGenerator {
     case saved, refused, unsure, wrongFound, wrongAsked, missing, twice, extra, otherJob, noReceipt
     var wrong: Bool { ![.saved, .refused, .unsure].contains(self) }
   }
+  /// The previews that a machine still has to make, by the entry and the book it was asked with: how many questions still get nothing.
+  private var undoing: [String: Int] = [:]
+  /// What the shop says to one question about an undo: the word of a refusal, "" = not yet, or nil = here it is.
+  func mayUndo(_ target: String, _ head: Int, questions: () -> Int) -> String? {
+    guard let job = work[target]?.job else { return "not_saved" }
+    if job.kind != .add { return "only_an_add" }
+    if job.state != .saved { return "not_saved" }
+    if head != headRev { return "book_moved" }
+    let key = "\(target) \(head)", left = undoing[key] ?? questions()
+    undoing[key] = left - 1
+    return left > 0 ? "" : nil
+  }
+
   /// The machine takes the next job and goes one step on. It returns the jobs that have a new state.
   func step(_ end: End) -> [JobInSnapshot] {
     guard !over, let id = order.first(where: { [.waiting, .typing, .checking].contains(work[$0]!.job.state) }) else { return [] }

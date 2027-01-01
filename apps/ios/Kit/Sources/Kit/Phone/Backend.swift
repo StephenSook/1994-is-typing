@@ -17,8 +17,14 @@ public struct Addresses: Sendable, Equatable {
 public enum Unclear: Error, Equatable { case answer(String), noSuchJob }
 /// Refused by a server, or no server reached (status 0). Never holds the server's own text, because that can be private.
 public struct ServerError: Error, Equatable {
-  public var status: Int, code: String?
-  public init(status: Int, code: String? = nil) { (self.status, self.code) = (status, code) }
+  /// Why the shop does not take an entry back, in the `details` of its answer.
+  public enum Word: String, Sendable {
+    case only_an_add, not_saved, changed_later, cannot_rebuild, book_moved
+    /// Another question brings no other answer.
+    var isFinal: Bool { self != .book_moved }
+  }
+  public var status: Int, code: String?, word: Word?
+  public init(status: Int, code: String? = nil, word: Word? = nil) { (self.status, self.code, self.word) = (status, code, word) }
 }
 public enum Misuse: Error, Equatable { case noShop, wrongShop, wrongForm, wrongAnswer, anotherShop, sameNumberOtherBody, closed }
 
@@ -100,13 +106,16 @@ public struct Clock {
     return request
   }
 
-  /// The body of a good answer. A refusal keeps its status and its code and nothing else.
+  /// The body of a good answer. A refusal keeps its status, its code and a word that we know, and nothing else.
   /// One that is too long is not read at all, so it says nothing: neither yes nor no.
   nonisolated static func body(_ data: Data, _ status: Int) throws -> Data {
     guard data.count <= longest else { throw Unclear.answer("Too long") }
     if (200..<300).contains(status) { return data }
-    struct Refusal: Decodable { var code: String? }
-    throw ServerError(status: status, code: (try? JSONDecoder().decode(Refusal.self, from: data))?.code)
+    struct Code: Decodable { var code: String? }
+    struct Details: Decodable { var details: String? }
+    // Each by itself, so that details of another kind take nothing away from the code.
+    let read = JSONDecoder(), word = status == 409 ? (try? read.decode(Details.self, from: data))?.details.flatMap(ServerError.Word.init) : nil
+    throw ServerError(status: status, code: (try? read.decode(Code.self, from: data))?.code, word: word)
   }
 
   private func call(_ name: String, _ args: [String: JSON]) async throws -> Data {
@@ -192,8 +201,11 @@ public struct Clock {
   public func keepMine(_ id: String, over previous: String, rowVersion: Int, seenHash: String) async throws -> JobInSnapshot {
     try await job("keep_mine", ["request_id": .text(id), "job_id": .text(previous), "row_version": .number(Double(rowVersion)), "seen_hash": .text(seenHash)], id, .edit)
   }
-  public func previewUndo(_ target: String, head: Int) async throws -> UndoPreview {
-    let answer = try Contract.read(UndoPreview.self, from: try await call("preview_undo", ["target_job_id": .text(target), "expected_head": .number(Double(head))]))
+  /// One question. nil = the shop has asked a machine for it, and there is none yet.
+  public func previewUndo(_ target: String, head: Int) async throws -> UndoPreview? {
+    let data = try await call("preview_undo", ["target_job_id": .text(target), "expected_head": .number(Double(head))])
+    if String(decoding: data, as: UTF8.self).trimmed == "null" { return nil }
+    let answer = try Contract.read(UndoPreview.self, from: data)
     guard answer.expectedHead == head, answer.targetJobId == target else { throw Misuse.wrongAnswer }
     return answer
   }

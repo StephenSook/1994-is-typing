@@ -59,11 +59,26 @@ import Testing
     server.answer = { _ in throw URLError(.notConnectedToInternet) }
     await #expect(throws: ServerError(status: 0)) { try await backend().addJob(Recorded.add) }
   }
+  @Test func a_refusal_of_an_undo_keeps_its_word_and_no_other() async throws {
+    func refused(_ status: Int, _ body: String) async -> ServerError? {
+      server.answer = { _ in (Data(body.utf8), status) }
+      do { _ = try await backend().previewUndo(newNumber(), head: 1); return nil } catch { return error as? ServerError }
+    }
+    for word in ["only_an_add", "not_saved", "changed_later", "cannot_rebuild", "book_moved"] {
+      #expect(await refused(409, #"{"code":"PT409","details":"\#(word)","message":"private"}"#) == ServerError(status: 409, code: "PT409", word: .init(rawValue: word)!))
+    }
+    #expect(await refused(409, #"{"code":"PT409","details":"something private"}"#) == ServerError(status: 409, code: "PT409"))
+    #expect(await refused(409, #"{"code":"PT409","details":{"a":1}}"#) == ServerError(status: 409, code: "PT409"))
+    #expect(await refused(500, #"{"code":"X","details":"not_saved"}"#) == ServerError(status: 500, code: "X"), "only a 409 says it")
+  }
   @Test func maps_each_new_request_to_its_named_function_with_the_same_id() async throws {
     let api = backend(), preview = Recorded.read(UndoPreview.self, "shapes/undo-preview"), guest = JSON.text(Self.session.guestCredential!)
     server.answer = { _ in (json(preview), 200) }
     #expect(try await api.previewUndo(preview.targetJobId, head: preview.expectedHead) == preview)
     await #expect(throws: Misuse.wrongAnswer) { try await api.previewUndo(newNumber(), head: preview.expectedHead) }
+    // Not ready yet is no error, and it is one question.
+    (server.calls, server.answer) = ([], { _ in (Data("null".utf8), 200) })
+    #expect(try await api.previewUndo(preview.targetJobId, head: 4) == nil && server.paths == ["preview_undo"])
     server.calls = []
     server.answer = { call in
       if call.path == "wake" { return (json(Recorded.value("requests/wake-answer")), 200) }

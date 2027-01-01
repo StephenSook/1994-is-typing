@@ -4,7 +4,7 @@ import Foundation
 import Observation
 
 @MainActor @Observable public final class FormModel {
-  public enum Trouble: Sendable, Equatable { case full, failed, elsewhere }
+  public enum Trouble: Sendable, Equatable { case full, failed, elsewhere, undoSlow, undoCannot }
 
   public let form: Form, program: Program, fields: [Field], reader: Reader, site: Site?
   public private(set) var values: Vals = [:]
@@ -27,7 +27,13 @@ import Observation
   /// Goes up with every Save that could not go, so that the keyboard returns to the box each time.
   public private(set) var asks = 0
   /// The entry whose answer is on the screen.
-  public private(set) var shown: String?
+  public private(set) var shown: String? { didSet { if shown != oldValue { keepIt() } } }
+  /// The person tapped Undo, and what would go is not known yet.
+  public private(set) var preparing = false
+  /// What would go. The person still has to say yes.
+  public private(set) var preview: UndoPreview?
+  /// Goes up with every tap that starts or stops an undo, so that an answer to an older one is thrown away.
+  @ObservationIgnored private var undos = 0
   public var trouble: Trouble?
   /// This would go away with the shop. The person is asked, and `lose` goes on.
   public var wouldLose: Leaving?
@@ -263,8 +269,36 @@ import Observation
     guard let entry else { return }
     await run { try await self.station.note(noted, on: entry.id) }
   }
+  /// Only an entry that was added can be taken back. A change has an old record under it.
+  public var mayUndo: Bool { entry.map { $0.kind == .add && station.said($0.id).status.name == .saved } ?? false }
+  /// First what would go. A second tap while it waits changes nothing.
+  public func askUndo() async {
+    guard mayUndo, let id = shown, !preparing, preview == nil else { return }
+    undos += 1
+    let mine = undos
+    (preparing, trouble) = (true, nil)
+    do {
+      let found = try await station.previewUndo(id)
+      guard mine == undos else { return }
+      preview = found
+    } catch {
+      guard mine == undos else { return }
+      if let why = error as? UndoTrouble { trouble = why == .slow ? .undoSlow : .undoCannot } else {
+        station.onError(error)
+        trouble = .failed
+      }
+    }
+    preparing = false
+  }
+  /// "Keep it", also while it still waits.
+  public func keepIt() {
+    undos += 1
+    if preparing { station.stopUndo() }
+    (preparing, preview) = (false, nil)
+  }
   public func undo(_ preview: UndoPreview) async {
     guard let entry else { return }
+    self.preview = nil
     await run { self.shown = try await self.station.undo(preview, of: entry) }
   }
   /// A shop of one's own. When something of the shop before would go away, nothing happens until the person has seen what.

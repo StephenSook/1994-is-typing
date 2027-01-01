@@ -12,6 +12,8 @@ final class ContractServer: @unchecked Sendable {
   private var live: [ObjectIdentifier: NWConnection] = [:], seq = 0, frame = 0
   private var _jobs: [Object] = [], _calls: [(path: String, body: Object)] = [], _lost: [(path: String, body: Object)] = [], _extra: Object?
   private var _door = "aws", _down = false, _records: [Object] = []
+  /// The preview of an undo: it was asked for, a machine made it, no machine makes it, or the shop says this word.
+  private var _asked = false, _made = false, _slow = false, _undo: String?
   private var cells = [UInt8](repeating: 32, count: 2000), colours = [UInt8](repeating: 0x07, count: 2000), cursor = [9, 22]
   private(set) var port: UInt16 = 0
   var url: String { "http://127.0.0.1:\(port)" }
@@ -46,6 +48,10 @@ final class ContractServer: @unchecked Sendable {
   /// A box that the machine filled by itself. It stands in every receipt.
   var extra: Object? { get { queue.sync { _extra } } set { queue.sync { _extra = newValue } } }
   var jobs: [Object] { queue.sync { _jobs } }
+  /// No machine makes the preview of an undo.
+  var slowUndo: Bool { get { queue.sync { _slow } } set { queue.sync { _slow = newValue } } }
+  /// The word with which the shop says no to an undo.
+  var noUndo: String? { get { queue.sync { _undo } } set { queue.sync { _undo = newValue } } }
   var records: [Object] { get { queue.sync { _records } } set { queue.sync { _records = newValue } } }
 
   func job(_ state: String, at i: Int = -1, version: Int, position: Int? = nil, reason: String? = nil) {
@@ -199,7 +205,9 @@ final class ContractServer: @unchecked Sendable {
       if _door == "starting" { return (202, ["source": "starting", "waitingFor": "machine", "retryAfterSeconds": 1]) }
       if _door == "busy" { return (503, ["source": "practice", "reason": "full"]) }
       return (200, ["source": "aws", "url": "wss://machine.example.com/live", "token": "test", "port": 8080, "endsAt": later, "sees": "everything"])
-    case "wake": return (200, ["state": "starting"])
+    case "wake":
+      if _asked, !_slow { _made = true }
+      return (200, ["state": "starting"])
     case "add_job":
       guard let job = said["job"] as? Object, let id = job["id"] as? String else { return (400, ["code": "BAD"]) }
       if let known = _jobs.first(where: { $0["id"] as? String == id }) { return (200, Self.shown(known)) }
@@ -210,6 +218,9 @@ final class ContractServer: @unchecked Sendable {
       let query = (said["query"] as? String ?? "").lowercased()
       return (200, _records.filter { row in ((row["values"] as? [String: String])?.values.contains { $0.lowercased().contains(query) } ?? false) || row["key"] as? String == query })
     case "preview_undo":
+      // As the real one: the first answer is always null, and the machine makes the preview after the bell was rung.
+      if let word = _undo { return (409, ["code": "PT409", "details": word]) }
+      if !_made { _asked = true; return (200, NSNull()) }
       let values = _jobs.first { $0["id"] as? String == said["target_job_id"] as? String }?["values"] as? [String: String] ?? [:]
       return (200, ["previewId": "7d1e9a52-61c4-4b0e-9f0a-3c5b8e2d7f11", "targetJobId": said["target_job_id"]!, "expectedHead": said["expected_head"]!, "laterJobs": 0, "endsAt": later,
                     "gone": [["file": "CVBCLIEN.DBF", "rowNumber": 23, "key": "23", "before": NSNull(), "after": values, "beforeBytes": NSNull(), "afterBytes": values.mapValues { $0.utf8.map { String(format: "%02x", $0) }.joined() }]]])

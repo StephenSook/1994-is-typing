@@ -168,7 +168,7 @@ final class MainPath: ShopCase {
     XCTAssertTrue(app.staticTexts["1 waiting on this phone"].comes(8))
   }
 
-  func test_find_a_record_change_one_box_and_undo() {
+  func test_find_a_record_and_change_one_box() {
     server.records = [["formId": "customer", "key": "23", "rowVersion": 1, "hash": String(repeating: "a", count: 64), "copy": String(repeating: "b", count: 64), "rev": 8,
                        "values": ["name": "SAMPLE, MARIA", "city": "RECIFE", "phone": "00815550103"]]]
     launch(language: "en")
@@ -193,11 +193,54 @@ final class MainPath: ShopCase {
     XCTAssertEqual(job?["kind"] as? String, "edit")
     server.job("saved", version: 4)
     _ = see("answer-saved")
+    XCTAssertTrue(app.buttons["another"].firstMatch.comes(5))
+    XCTAssertFalse(app.buttons["Undo"].exists, "a change cannot be taken back")
+  }
+
+  /// An entry that is saved, with its answer on the screen.
+  private func saved() {
+    launch(language: "en")
+    app.buttons["Open your own shop"].tap()
+    _ = see("old-screen")
+    customer("Sample Maria")
+    app.buttons["Save"].firstMatch.tap()
+    _ = see("answer-waiting")
+    server.job("saved", version: 4)
+    _ = see("answer-saved")
+  }
+  private var questions: Int { server.calls.count { $0.path == "preview_undo" } }
+  func test_an_entry_is_taken_back_after_a_moment() {
+    saved()
     app.buttons["Undo"].tap()
-    XCTAssertTrue(app.staticTexts["Undo this entry?"].comes(5))
+    XCTAssertTrue(app.staticTexts["This takes a moment."].comes(5))
+    XCTAssertTrue(app.staticTexts["Undo this entry?"].comes(10))
+    XCTAssertFalse(app.staticTexts["This takes a moment."].exists)
+    XCTAssertGreaterThanOrEqual(questions, 2)
     app.buttons["Undo"].tap()
     _ = see("answer-waiting")
     XCTAssertTrue(server.calls.contains { $0.path == "request_undo" })
+  }
+  func test_keep_it_while_the_phone_waits() {
+    server.slowUndo = true
+    saved()
+    app.buttons["Undo"].tap()
+    XCTAssertTrue(app.staticTexts["This takes a moment."].comes(5))
+    let keep = app.buttons["Keep it"].firstMatch
+    XCTAssertGreaterThanOrEqual(keep.frame.height, 44)
+    shot("undo-moment")
+    keep.tap()
+    XCTAssertTrue(app.buttons["Undo"].comes(5))
+    XCTAssertFalse(app.staticTexts["This takes a moment."].exists)
+    let before = questions
+    Thread.sleep(forTimeInterval: 5)
+    XCTAssertEqual(questions, before, "nobody waits any more")
+    XCTAssertFalse(server.calls.contains { $0.path == "request_undo" })
+    // A refusal is said, and the entry stays as it is.
+    server.noUndo = "changed_later"
+    app.buttons["Undo"].tap()
+    XCTAssertTrue(app.buttons["Undo"].comes(5))
+    XCTAssertFalse(app.staticTexts["Undo this entry?"].exists)
+    shot("undo-refused")
   }
 
   /// Looks into every file that the system keeps for the app, before and after. The app's own memory is looked at by the Kit test of the same name.
