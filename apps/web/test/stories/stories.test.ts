@@ -10,15 +10,15 @@ import { loadWords } from '../../src/words';
 import { device, type Hears } from './device';
 
 /** A file with fewer stories than it had is not a file that we agree with. */
-const STORIES = 78;
-interface Step { do: string; hears?: Hears; seq?: number; headRev?: number; eventNo?: number; rightsVersion?: number; jobs?: unknown[]; job?: unknown; shop?: string; words?: Vals; text?: string; question?: number; hiddenFor?: Partial<Record<string, Role[]>> }
+const STORIES = 87;
+interface Step { do: string; hears?: Hears; seq?: number; headRev?: number; eventNo?: number; rightsVersion?: number; jobs?: unknown[]; job?: unknown; shop?: string; words?: Vals; text?: string; question?: number; seconds?: number; hiddenFor?: Partial<Record<string, Role[]>> }
 interface Story {
   name: string; about: string; words: Vals; send: Vals; steps: Step[]; say?: string; counts?: { never: number; unknown: number; refused: number };
-  asks?: boolean; sends?: number; form?: Vals; leftOut?: string; notWithout?: { has: string; why: string };
+  asks?: boolean; sends?: number; lines?: number; form?: Vals; leftOut?: string; notWithout?: { has: string; why: string };
 }
 const stories = file as unknown as Story[];
-const KEYS = ['name', 'about', 'words', 'send', 'steps', 'say', 'counts', 'asks', 'sends', 'form', 'leftOut', 'notWithout'];
-const STEP_KEYS = ['do', 'hears', 'seq', 'headRev', 'eventNo', 'rightsVersion', 'jobs', 'job', 'shop', 'words', 'text', 'hiddenFor', 'question'];
+const KEYS = ['name', 'about', 'words', 'send', 'steps', 'say', 'counts', 'asks', 'sends', 'lines', 'form', 'leftOut', 'notWithout'];
+const STEP_KEYS = ['do', 'hears', 'seq', 'headRev', 'eventNo', 'rightsVersion', 'jobs', 'job', 'shop', 'words', 'text', 'hiddenFor', 'question', 'seconds'];
 /** What a story can need that not every client has. This page has all of it. */
 const HAS = new Set(['old_shops']);
 /** The states of the page in the words of the file. */
@@ -89,6 +89,7 @@ it.each(stories)('$name', async (story) => {
         return own.does(() => own.tab.now.set({ form }));
       }
       case 'noise': return own.noise(real(step.text!));
+      case 'wait': return own.wait(step.seconds!);
       case 'shop_ends': return own.end();
       case 'join': return own.join();
       case 'close': return own.close();
@@ -118,6 +119,7 @@ it.each(stories)('$name', async (story) => {
   }
   if (story.counts) expect(session.unsent(), story.about).toEqual(story.counts);
   if (story.sends !== undefined) expect(own.sent, story.about).toHaveLength(story.sends);
+  if (story.lines !== undefined) expect(own.lines, story.about).toBe(story.lines);
   if (story.form) expect(Object.fromEntries(Object.entries(phone().draft.values).filter(([, value]) => value)), story.about).toEqual(story.form);
   for (const { values } of own.sent) expect(values).toEqual(story.send);
   if (story.asks !== undefined) {
