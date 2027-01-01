@@ -240,7 +240,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     count();
   }
 
-  /** The line ends, and what it knew goes on. That it ended can have hidden something. */
+  /** The line ends, and what it knew goes on. That it ended can have hidden something, and it counts once: one that ended before hides nothing more. */
   function shut() {
     const had = socket?.close();
     socket = undefined;
@@ -424,6 +424,20 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
   /** It has no words of a person, so nothing of it stays. */
   function notThere(id: string) { session.drop(id); mine(); }
 
+  /** A job without the form goes out, for the first time or once more. */
+  async function wish(entry: Mine, run: () => Promise<JobAnswer>): Promise<JobAnswer> {
+    if (!session.remember({ ...entry, ...NEW, tried: true }, (e) => mayLeave(now.get(), e))) throw noRoom();
+    mine();
+    try { return await sent(entry.id, run); } catch (error) {
+      // After a clear no the next try is a new one.
+      if (!(error instanceof UnclearAnswer) && permanentReason(error)) notThere(entry.id);
+      throw error;
+    }
+  }
+  /** False: the book went on, or this preview is over. Then the person has to see another one first. */
+  const undone = (going: Promise<unknown>) => going.then(() => true, (error: unknown) => { if (!['new_head', 'new_preview'].includes(refusedPreview((error as { details?: unknown } | null)?.details))) throw error; return false; });
+  const takeBack = (id: string, { of, preview }: Pick<Mine, 'of' | 'preview'>) => api.requestUndo(id, preview!).catch(notSaved(of!));
+
   /**
    * A job that this page asked for without the form. It is remembered under its own number before it goes.
    * The same wish again, after an answer that was lost, is the same number: the shop is asked about it before it goes once more.
@@ -441,15 +455,8 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     const id = before && !ended && before.preview === from?.preview ? before.id : crypto.randomUUID();
     if (!job) {
       may();
-      const entry: Mine = { formId: form.id, formVersion: form.version, values: {}, send: {}, ...from, ...NEW, id, kind, of, shopId: here, tried: true };
       inThisShop(here);
-      if (!session.remember(entry, (e) => mayLeave(now.get(), e))) throw noRoom();
-      mine();
-      try { job = await sent(id, () => run(id)); } catch (error) {
-        // After a clear no the next try is a new one.
-        if (!(error instanceof UnclearAnswer) && permanentReason(error)) notThere(id);
-        throw error;
-      }
+      job = await wish({ formId: form.id, formVersion: form.version, values: {}, send: {}, ...from, id, kind, of, shopId: here }, () => run(id));
     }
     // Also the number of an earlier yes, when that one was on its way all the time.
     return job.id;
@@ -458,6 +465,11 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
   async function ask(jobId: string) {
     const entry = entryOf(jobId);
     inThisShop(entry?.shopId);
+    if (entry!.kind === 'undo' && entry!.preview) {
+      // The person said yes to this preview. When the shop does not have that yes, it goes once more under its own number.
+      if (!(await questions.want(jobId, true))) await undone(wish(entry!, () => takeBack(jobId, entry!)));
+      return;
+    }
     if (entry!.of !== undefined) return settle(entry!, true);
     // From here on it can go out again, so nobody says any more that the shop does not have it.
     if (!session.mark(jobId, after(entry!, { it: 'retry', known: versionOf(jobId) }))) throw noRoom();
@@ -561,9 +573,8 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
       takes(preview);
       // The person read what goes in one version of the book. In a newer one it can be something else.
       const still = () => { if (head() !== preview.expectedHead) throw Error('The book went on after this preview'); };
-      // The book went on, or this preview is over. Then the person has to see another one first.
-      const another = (error: unknown) => { if (!['new_head', 'new_preview'].includes(refusedPreview((error as { details?: unknown } | null)?.details))) throw error; return null; };
-      return !!await asked('undo', preview.targetJobId, (id) => api.requestUndo(id, preview.previewId).catch(notSaved(preview.targetJobId)), { goneRow: preview.gone.find((r) => r.file === form.file)?.key, preview: preview.previewId, until: Date.parse(preview.endsAt) }, still).catch(another);
+      const from = { goneRow: preview.gone.find((r) => r.file === form.file)?.key, preview: preview.previewId, until: Date.parse(preview.endsAt) };
+      return undone(asked('undo', preview.targetJobId, (id) => takeBack(id, { ...from, of: preview.targetJobId }), from, still));
     },
     async restore(to) {
       // The person read what goes, in one version of the book. Over a newer one it would take out what nobody saw.

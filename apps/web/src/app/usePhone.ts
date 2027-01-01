@@ -238,7 +238,7 @@ export function usePhone({ store, now, session, line, practise, form, program, w
 
   // The buttons for these come with the same later parts, so nobody can tap one before it works.
   const more = later.parts?.afterEntry({
-    store, now, session, form, draft, entry, ended, key: status?.key, twice, numbers, here, run, fresh, post, throwAway, setTwice, setTrouble, written, another, practise, goOn: () => setMoves((n) => n + 1),
+    store, now, session, form, draft, entry, ended, key: status?.key, twice, numbers, here, run, fresh, post, throwAway, setTwice, setTrouble, written, another, practise, setShown, goOn: () => setMoves((n) => n + 1),
     noExample: () => setExample('gone'),
   });
 
@@ -273,8 +273,8 @@ export function usePhone({ store, now, session, line, practise, form, program, w
     missed, readAgain: () => { misses.current.key = undefined; setMissed(0); },
     useExample: () => void laterParts().then(({ exampleFor }) => setDraft((was) => (isEmpty(inPlace(was)) ? withOrders(EMPTY, { shopId: here(), values: exampleFor(form, fields, ++turn.current, reader), unsure: [], practice: practising(store.get()) }, fields, reader, true) : was))).catch(didNotWork),
     another,
-    /** Opens one entry of this phone again, with its answer. */
-    show: (jobId: string) => { setShown(jobId); setMoves((n) => n + 1); const old = now.mine.find((m) => m.id === jobId); if (old?.tried && !old.taken && !now.failed.has(jobId) && !shopEnded(now, old)) void run((l) => l.ask(jobId)); },
+    /** Opens one entry of this phone again, with its answer. One that the shop had and does not have any more goes only after a yes. */
+    show: (jobId: string) => { setShown(jobId); setMoves((n) => n + 1); const old = now.mine.find((m) => m.id === jobId); if (old?.tried && !old.taken && !old.gone && !now.failed.has(jobId) && !shopEnded(now, old)) void run((l) => l.ask(jobId)); },
     ended,
     /** Without the later parts there is no practice copy either, so then this only asks for them. */
     practise: (newBook?: boolean) => (more ? more.intoPractice(newBook) : practise(newBook)),

@@ -30,11 +30,15 @@ export interface Lent {
   noExample: () => void;
   another: () => void;
   practise: (newBook?: boolean) => void;
+  /** Opens the answer of another entry. */
+  setShown: (id?: string) => void;
   /** The keyboard goes to what comes next. */
   goOn: () => void;
 }
 
-export function afterEntry({ store, now, session, form, draft, entry, ended, key, twice, numbers, here, run, fresh, post, throwAway, setTwice, setTrouble, written, noExample, another, practise, goOn }: Lent) {
+export function afterEntry({ store, now, session, form, draft, entry, ended, key, twice, numbers, here, run, fresh, post, throwAway, setTwice, setTrouble, written, noExample, another, practise, setShown, goOn }: Lent) {
+  /** The number stays, so it can never go in twice. An undo whose preview is over goes away, and the entry that it was for stands there again. */
+  const ask = async (l: Line) => { await l.ask(entry!.id); if (entry!.kind === 'undo' && !session.mine().some((e) => e.id === entry!.id)) setShown(entry!.of); };
   return {
     /** An entry that no shop has is a form again, so its words are not lost. The person looks and taps Save. */
     intoPractice(newBook?: boolean) {
@@ -57,7 +61,7 @@ export function afterEntry({ store, now, session, form, draft, entry, ended, key
     tryAgain() {
       if (!entry) return;
       // The practice book itself knows what it has under this number, so there the same one is tried again.
-      void run(async (l) => { if (practising(now)) await l.send(entry); else if (await l.read(entry.id)) setTwice(entry.id); else await l.ask(entry.id); });
+      void run(async (l) => { if (practising(now)) await l.send(entry); else if (await l.read(entry.id)) setTwice(entry.id); else await ask(l); });
     },
     /** The person read that there can be two of it then, and wants it. Only here the same words get a new number. */
     sendTwice() {
@@ -66,8 +70,8 @@ export function afterEntry({ store, now, session, form, draft, entry, ended, key
       const origin = originOf(entry);
       post({ ...entry, ...origin, ...NEW, id: numbers.another(), of: undefined }, mayBeIn(store.get(), session, origin));
     },
-    /** Asks what became of it. The number stays, so it can never go in twice. */
-    askAgain: () => entry && void run((l) => l.ask(entry.id)),
+    /** Asks what became of it. */
+    askAgain: () => entry && void run(ask),
     /** The shop did not answer, and the person does not want to wait for the next question. */
     askNow: () => entry && void run((l) => l.read(entry.id).catch(() => undefined)),
     note(noted: 'there' | 'missing') {
