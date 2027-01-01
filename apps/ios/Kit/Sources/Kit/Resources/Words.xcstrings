@@ -23974,6 +23974,131 @@
     }
    }
   },
+  "noDetails": {
+   "extractionState": "manual",
+   "localizations": {
+    "ar": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "لم يعد بالإمكان عرض تفاصيله هنا."
+     }
+    },
+    "bg": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Подробностите вече не могат да се покажат тук."
+     }
+    },
+    "cs": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Podrobnosti už tady nelze zobrazit."
+     }
+    },
+    "de": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Die Einzelheiten können hier nicht mehr gezeigt werden."
+     }
+    },
+    "el": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Οι λεπτομέρειες δεν εμφανίζονται πια εδώ."
+     }
+    },
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Its details can no longer be shown here."
+     }
+    },
+    "es": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Sus detalles ya no se pueden mostrar aquí."
+     }
+    },
+    "fa": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "جزئیات آن دیگر اینجا نشان داده نمی‌شود."
+     }
+    },
+    "fr": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Les détails ne peuvent plus être affichés ici."
+     }
+    },
+    "he": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "אי אפשר עוד להציג כאן את הפרטים."
+     }
+    },
+    "hi": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "इसका विवरण अब यहाँ नहीं दिखाया जा सकता।"
+     }
+    },
+    "hu": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "A részletek itt már nem mutathatók meg."
+     }
+    },
+    "it": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "I dettagli non si possono più mostrare qui."
+     }
+    },
+    "nl": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "De details kunnen hier niet meer worden getoond."
+     }
+    },
+    "pl": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Szczegółów nie można już tu pokazać."
+     }
+    },
+    "pt-BR": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Os detalhes não podem mais ser mostrados aqui."
+     }
+    },
+    "ru": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Подробности здесь больше нельзя показать."
+     }
+    },
+    "sr": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Детаљи се овде више не могу приказати."
+     }
+    },
+    "tr": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Ayrıntıları artık burada gösterilemiyor."
+     }
+    },
+    "uk": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Подробиці тут більше не можна показати."
+     }
+    }
+   }
+  },
   "noInvitation": {
    "extractionState": "manual",
    "localizations": {
@@ -38639,6 +38764,131 @@
      "stringUnit": {
       "state": "needs_review",
       "value": "Не вдалося підтвердити (⁨Could not tell⁩)"
+     }
+    }
+   }
+  },
+  "unsureElse": {
+   "extractionState": "manual",
+   "localizations": {
+    "ar": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "يجب أن ينظر شخص يرى الشاشة."
+     }
+    },
+    "bg": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Трябва да погледне някой, който вижда екрана."
+     }
+    },
+    "cs": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Musí se podívat někdo, kdo vidí obrazovku."
+     }
+    },
+    "de": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Jemand, der den Bildschirm sieht, muss nachschauen."
+     }
+    },
+    "el": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Πρέπει να κοιτάξει κάποιος που βλέπει την οθόνη."
+     }
+    },
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Someone who sees the screen has to look."
+     }
+    },
+    "es": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Tiene que mirar alguien que vea la pantalla."
+     }
+    },
+    "fa": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "کسی که صفحه را می‌بیند باید نگاه کند."
+     }
+    },
+    "fr": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Une personne qui voit l'écran doit regarder."
+     }
+    },
+    "he": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "מישהו שרואה את המסך צריך להסתכל."
+     }
+    },
+    "hi": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "जिसे स्क्रीन दिखती है, उसे देखना होगा।"
+     }
+    },
+    "hu": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Olyasvalaki nézze meg, aki látja a képernyőt."
+     }
+    },
+    "it": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Deve guardare qualcuno che vede lo schermo."
+     }
+    },
+    "nl": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Iemand die het scherm ziet, moet kijken."
+     }
+    },
+    "pl": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Musi spojrzeć ktoś, kto widzi ekran."
+     }
+    },
+    "pt-BR": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Alguém que vê a tela precisa olhar."
+     }
+    },
+    "ru": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Посмотреть должен тот, кто видит экран."
+     }
+    },
+    "sr": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Треба да погледа неко ко види екран."
+     }
+    },
+    "tr": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Ekranı gören birinin bakması gerekiyor."
+     }
+    },
+    "uk": {
+     "stringUnit": {
+      "state": "needs_review",
+      "value": "Подивитися має той, хто бачить екран."
      }
     }
    }

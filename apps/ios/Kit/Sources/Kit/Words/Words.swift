@@ -380,6 +380,8 @@ public enum Words {
   public static var noAnswer: String { String(localized: "noAnswer", table: "Words", bundle: .module) }
   /// Nothing is changed yet.
   public static var noChange: String { String(localized: "noChange", table: "Words", bundle: .module) }
+  /// Its details can no longer be shown here.
+  public static var noDetails: String { String(localized: "noDetails", table: "Words", bundle: .module) }
   /// This is not an invitation.
   public static var noInvitation: String { String(localized: "noInvitation", table: "Words", bundle: .module) }
   /// This is an invitation, not a value for this box.
@@ -598,6 +600,8 @@ public enum Words {
   public static var unsupported: String { String(localized: "unsupported", table: "Words", bundle: .module) }
   /// Could not tell
   public static var unsure: String { String(localized: "unsure", table: "Words", bundle: .module) }
+  /// Someone who sees the screen has to look.
+  public static var unsureElse: String { String(localized: "unsureElse", table: "Words", bundle: .module) }
   /// Please look at the screen. Is it there?
   public static var unsureHint: String { String(localized: "unsureHint", table: "Words", bundle: .module) }
   /// Unused text
