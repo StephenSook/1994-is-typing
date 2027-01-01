@@ -17,10 +17,16 @@
       "rev": 8,
       "device": "yard",
       "file": "CVBCLIEN.DBF",
+      "changedRowKey": "23",
       "rowsBefore": 22,
       "rowsAfter": 23,
       "ms": 7420,
       "fields": [
+        {
+          "key": "code",
+          "shown": "23",
+          "found": "23"
+        },
         {
           "key": "name",
           "asked": "MARIA EXAMPLE",

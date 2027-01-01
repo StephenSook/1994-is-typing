@@ -55,12 +55,14 @@ it('SCCV shows the generated key and accounts for every submitted value', () => 
   expect(saved.id).toBe(job.id);
   expect(full.jobId).toBe(job.id);
   expect(job.values).not.toHaveProperty('code');
-  expect(job.values.group).toBe('N');
-  expect(full.asked).toEqual(job.values);
+  // The form has N for the group, and the database writes it into the stored request.
+  expect(job.values).not.toHaveProperty('group');
+  const stored = { ...job.values, group: 'N' };
+  expect(full.asked).toEqual(stored);
   expect([full.changedRowKey, full.fileRowKey, full.screenRowKey]).toEqual(['23', '23', '23']);
-  expect(saved.receipt.fields).toHaveLength(Object.keys(job.values).length + 1);
+  expect(saved.receipt.fields).toHaveLength(Object.keys(stored).length + 1);
   expect(saved.receipt.fields.filter(f => f.key === 'code')).toEqual([{ key: 'code', shown: '23', found: '23' }]);
-  for (const [key, value] of Object.entries(job.values)) {
+  for (const [key, value] of Object.entries(stored)) {
     expect(saved.receipt.fields.find(f => f.key === key)).toMatchObject({ asked: value, found: value });
   }
 });

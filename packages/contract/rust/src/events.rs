@@ -1,4 +1,4 @@
-use crate::{Checked, JobKind, JobState, Key, ReceiptView, Rules, Vals, is_hex};
+use crate::{Checked, JobKind, JobState, Key, ReceiptView, Rules, Vals, is_hex, vals_fit};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -179,6 +179,15 @@ fn job_rules(r: &mut Rules, id: &str, kind: JobKind, state: JobState, place: Opt
     }
 }
 
+impl Checked for JobInSnapshot {
+    fn problems(&self) -> Vec<String> {
+        let mut r = Rules::new();
+        r.uuid(&self.id).need(self.state_version > 0, "versions start at 1");
+        job_rules(&mut r, &self.id, self.kind, self.state, self.queue_position, self.receipt.as_ref());
+        r.done()
+    }
+}
+
 impl Checked for LiveEvent {
     fn problems(&self) -> Vec<String> {
         let mut r = Rules::new();
@@ -190,13 +199,13 @@ impl Checked for LiveEvent {
             Said::Snapshot { jobs, head_rev, .. } => {
                 for j in jobs {
                     r.need(j.receipt.as_ref().is_none_or(|v| v.rev <= *head_rev), "a receipt from after the head");
-                    r.uuid(&j.id);
-                    job_rules(&mut r, &j.id, j.kind, j.state, j.queue_position, j.receipt.as_ref());
+                    r.also(j.problems());
                 }
             }
-            Said::Screen { full: true, rows, cols, cells, colours, table, base_frame, changed, .. } => {
+            Said::Screen { full: true, frame, rows, cols, cells, colours, table, base_frame, changed, .. } => {
                 let want = usize::from(rows.unwrap_or(0)) * 80;
-                r.need(matches!(rows, Some(25 | 43 | 50)) && *cols == Some(80), "a screen has 25, 43 or 50 rows of 80")
+                r.need(*frame > 0, "frames start at 1")
+                    .need(matches!(rows, Some(25 | 43 | 50)) && *cols == Some(80), "a screen has 25, 43 or 50 rows of 80")
                     .need(
                         cells.as_deref().and_then(base64_len) == Some(want) && colours.as_deref().and_then(base64_len) == Some(want),
                         "a full screen has all its cells and colours",
@@ -204,10 +213,10 @@ impl Checked for LiveEvent {
                     .need(table.as_ref().is_some_and(|t| !t.is_empty()), "a screen names its letter table")
                     .need(base_frame.is_none() && changed.is_none(), "a full screen builds on nothing");
             }
-            Said::Screen { full: false, frame, base_frame, changed, rows, cells, colours, table, .. } => {
-                r.need(base_frame.is_some_and(|b| b < *frame), "a frame comes after the one it builds on")
+            Said::Screen { full: false, frame, base_frame, changed, rows, cols, cells, colours, table, .. } => {
+                r.need(base_frame.is_some_and(|b| b > 0 && b < *frame), "a frame comes after the one it builds on")
                     .need(
-                        rows.is_none() && cells.is_none() && colours.is_none() && table.is_none(),
+                        rows.is_none() && cols.is_none() && cells.is_none() && colours.is_none() && table.is_none(),
                         "a part of a screen holds only its rows",
                     )
                     .need(
@@ -218,13 +227,25 @@ impl Checked for LiveEvent {
                     );
             }
             Said::Box { job_id, key, .. } => {
-                r.uuid(job_id).need(!key.is_empty(), "which box");
+                r.uuid(job_id).id(key);
             }
-            Said::Job { id, kind, state, queue_position, receipt, head_rev, .. } => {
-                r.uuid(id).need(receipt.as_ref().is_none_or(|v| v.rev <= *head_rev), "a receipt from after the head");
+            Said::Job { id, kind, state, state_version, queue_position, reason, receipt, head_rev } => {
+                let waits = *state == JobState::Waiting;
+                r.uuid(id)
+                    .need(*state_version > 0, "versions start at 1")
+                    .need(waits || queue_position.is_none(), "only a waiting job has a place in line")
+                    .need(!waits || receipt.is_none(), "a waiting job has no receipt")
+                    .need(!(waits || *state == JobState::Saved) || reason.is_none(), "nothing went wrong, so there is no reason")
+                    .need(receipt.as_ref().is_none_or(|v| v.rev <= *head_rev), "a receipt from after the head");
                 job_rules(&mut r, id, *kind, *state, *queue_position, receipt.as_ref());
             }
-            Said::Record { op, hash, values, .. } => {
+            Said::Record { op, rev, form_id, row_version, hash, values, .. } => {
+                r.id(form_id)
+                    .need(*rev > 0 && *row_version > 0, "versions start at 1")
+                    .need(values.as_ref().is_none_or(vals_fit), "too many fields, or one too long");
+                if let Some(hash) = hash {
+                    r.sha(hash);
+                }
                 let has = hash.is_some() && values.is_some();
                 let none = hash.is_none() && values.is_none();
                 r.need(if *op == RecordOp::Upsert { has } else { none }, "a new record has its values, a deleted one has none");
@@ -239,7 +260,13 @@ impl Checked for LiveEvent {
                     (Holder::Person, false) => job_id.is_none() && lease.is_none() && until.is_some(),
                     (Holder::Person, true) => job_id.is_some() && lease.is_some() && until.is_some(),
                 };
-                r.need(ok, "the lease goes only to its holder");
+                r.need(ok, "the lease goes only to its holder").need(*lease != Some(0), "leases start at 1");
+                if let Some(id) = job_id {
+                    r.uuid(id);
+                }
+                if let Some(until) = until {
+                    r.moment(until);
+                }
             }
             Said::Power { .. } | Said::Line { .. } | Said::Here => {}
         }
@@ -276,13 +303,16 @@ impl Checked for ClientMessage {
     fn problems(&self) -> Vec<String> {
         let mut r = Rules::new();
         match self {
-            Self::GiveKeyboard { job_id, .. } => {
-                r.uuid(job_id);
+            Self::GiveKeyboard { job_id, lease } => {
+                r.uuid(job_id).need(*lease > 0, "leases start at 1");
             }
-            Self::Press { job_id, press, n, .. } => {
-                r.need(*n > 0, "presses count from 1").uuid(job_id).also(press.problems());
+            Self::Learn { program_id } => {
+                r.id(program_id);
             }
-            Self::Look | Self::NeedSnapshot | Self::NeedFullScreen | Self::Learn { .. } | Self::Here => {}
+            Self::Press { job_id, lease, press, n } => {
+                r.need(*n > 0 && *lease > 0, "presses and leases count from 1").uuid(job_id).also(press.problems());
+            }
+            Self::Look | Self::NeedSnapshot | Self::NeedFullScreen | Self::Here => {}
         }
         r.done()
     }
