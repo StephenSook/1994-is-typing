@@ -56,12 +56,14 @@ It begins with a client that has a shop, `S`, opened by this device and not by a
 | `save` | The person types `words` and taps Save |
 | `send` | The client sends the entry, and `hears` is what comes back. Let the time go on until it sends. A client that does not send fails here |
 | `read` | The client asks what became of the number, and `hears` is what comes back. Let the time go on until it asks. The same answer stands for more such questions until the next `send`, `snapshot` or `event`. After that a question waits for a `read` of its own, and at the end of a story it can still be waiting |
-| `read_starts` | The client asks what became of the number, and the answer is still on its way. Let the time go on until it asks. When a question of the story is on its way already, the client starts one more beside it. If nothing in the client does that by itself, the runner calls the function that asks |
-| `read_ends` | The answer to the oldest question on its way comes now, and `hears` is what comes back. It is the answer to that question alone. `question: 2` is the answer to the second oldest one |
+| `read_starts` | The client asks what became of the number, and the answer is still on its way. Let the time go on until it asks. The client has at most one question about an entry on its way. So a second one starts only when the first has its answer or when its time is over, and then a story has a `wait` of more than 25 seconds before it. The runner never asks in the place of the client |
+| `read_ends` | The answer to the oldest question on its way comes now, and `hears` is what comes back. It is the answer to that question alone. `question: 2` is the answer to the second oldest one. A question whose time is over stays on its way for the story |
 | `send_starts`, `send_ends` | The same two halves for the entry that goes out: it goes, and the answer is still on its way, and then `hears` is what comes back |
 | `snapshot`, `event` | The machine says this on the live line. A number that is left out in `seq` is a message that was lost. A `snapshot` that names no `rightsVersion` has 1. A job in it can have a body or a receipt that the contract refuses. A runner sends it all the same. `shop: other` is a word about a shop that this device is not in |
 | `form` | The shop changes its form: from now on it keeps these boxes from a role, as in `receipts.json`. The next `snapshot` brings the newer rights |
-| `noise` | The machine sends `text` on the live line, and nobody can read it |
+| `line` in a `snapshot` or an `event` | The number of the live line that brings it, 1 is the first one of the story. Without it that is the newest one. The step waits until the client has opened that line. An older line that the client has given up can still bring something |
+| `breaks` | The newest live line ends. The client opens a new one by itself |
+| `noise` | The machine sends `text` on the live line, and nobody can read it. It has no `seq` |
 | `wait` | `seconds` go by, and nothing else happens. A question or a send of the client in that time stays on its way until the story says more |
 | `shop_ends` | The door says that the shop is over, and its time is up |
 | `join` | The person follows an invitation to the shop of somebody else |
@@ -91,6 +93,7 @@ What has to be true at the end. A key that is not there is not asked, and `leftO
 | `asks` | The words are in the form again and the person taps Save. True: the client says first that they may be in already. If they are not in the form yet, the runner takes them there as in `take` |
 | `sends` | How often these words went out in the whole story |
 | `lines` | How often the client opened a live line in the whole story, the first one too |
+| `questions` | How often the client asked about the number in the whole story |
 | `form` | The words that stand in the form |
 
 `say` is one of these. Each client has its own words for them.

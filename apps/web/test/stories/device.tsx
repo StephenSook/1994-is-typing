@@ -43,6 +43,10 @@ export function device(words: Said) {
   let answered = 0;
   /** How often the page opened a live line. */
   let lines = 0;
+  /** All of them, the oldest first. */
+  const sockets: Wire[] = [];
+  /** How often the page asked about a number. */
+  let questions = 0;
   let tab!: Tab;
   const ticket = () => { const shopId = crypto.randomUUID(); return { shopId, guestCredential: shopId, endsAt: LATER }; };
 
@@ -63,6 +67,7 @@ export function device(words: Said) {
         sent.push({ id, values });
         waits.push({ name, id, shopId: args.shop_id, done: give });
       } else if (name === 'read_job') {
+        questions++;
         if (standing) { answered++; give(answerOf(standing, args.shop_id)); } else waits.push({ name, id: args.job_id as string, shopId: args.shop_id, done: give });
       } else throw Error(`Not in these stories: ${name}`);
     });
@@ -77,7 +82,7 @@ export function device(words: Said) {
       onclose: Wire['onclose'] = null;
       onerror: Wire['onerror'] = null;
       open = true;
-      constructor() { own.socket = this; lines++; }
+      constructor() { own.socket = this; sockets.push(this); lines++; }
       send() { /* The machine answers only what the story says. */ }
       close() { this.open = false; }
     }
@@ -116,7 +121,7 @@ export function device(words: Said) {
   }
 
   return {
-    get tab() { return tab; }, get lines() { return lines; }, kept, sent, open, close, does, quiet,
+    get tab() { return tab; }, get lines() { return lines; }, get questions() { return questions; }, kept, sent, open, close, does, quiet,
     async send(hears: Hears) { await this.sendStarts(); await this.sendEnds(hears); },
     /** The entry goes out, and the answer is on its way. */
     async sendStarts() {
@@ -139,10 +144,8 @@ export function device(words: Said) {
       await quiet();
     },
     /** The client asks, and the answer is on its way. */
-    async readStarts(id: string) {
+    async readStarts() {
       standing = undefined;
-      // One at a time is what the line to the shop does. A second one is asked beside it, as the page does for an entry that is in doubt.
-      if (away.length) void tab.line.read(id).catch(() => undefined);
       await until('the client asks about the number', () => waits.some((w) => w.name === 'read_job'));
       away.push(...waits.splice(waits.findIndex((w) => w.name === 'read_job'), 1));
     },
@@ -151,12 +154,23 @@ export function device(words: Said) {
       if (!one) throw Error('No question is on its way');
       await does(() => one.done(answerOf(hears, one.shopId)));
     },
-    async machine(event: object, other: boolean) { await this.noise(JSON.stringify({ ...event, shopId: other ? crypto.randomUUID() : tab.now.get().shopId, fence: 2 })); },
+    async machine(event: object, other: boolean, number?: number) { await this.noise(JSON.stringify({ ...event, shopId: other ? crypto.randomUUID() : tab.now.get().shopId, fence: 2 }), number); },
     /** Whatever the machine sends. The contract can refuse it, and the page gets it all the same. */
-    async noise(data: string) {
+    async noise(data: string, number?: number) {
       standing = undefined;
-      await until('the live line is open', () => !!tab.socket?.open && !!tab.socket.onmessage);
-      await does(() => tab.socket!.onmessage!.call(tab.socket as unknown as WebSocket, new MessageEvent('message', { data })));
+      if (number) await until(`live line ${number} is there`, () => sockets.length >= number);
+      // What an older line still brings reaches whatever the page left on it. That can be nothing.
+      const older = number && number < sockets.length ? sockets[number - 1] : undefined;
+      if (!older) await until('the live line is open', () => !!tab.socket?.open && !!tab.socket.onmessage);
+      const from = older ?? tab.socket!;
+      await does(() => from.onmessage?.call(from as unknown as WebSocket, new MessageEvent('message', { data })));
+    },
+    /** The line ends, and the door still knows the shop. */
+    async breaks() {
+      await until('the live line is open', () => !!tab.socket?.open && !!tab.socket.onclose);
+      const from = tab.socket!;
+      from.open = false;
+      await does(() => from.onclose!.call(from as unknown as WebSocket, new CloseEvent('close')));
     },
     /** The time goes on, and nothing else happens. */
     async wait(seconds: number) {
