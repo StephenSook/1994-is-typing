@@ -80,7 +80,7 @@ pub(crate) fn read(source: &BookSource, spec: &BookTable, data: &[u8], letters: 
     let width = u16::from_le_bytes([data[10], data[11]]) as usize;
     let header = data.get(..start).ok_or_else(|| short(file, data.len()))?;
     let columns = columns(file, header, letters)?;
-    // Each kind of table keeps its texts in another way, and 0x03 says that there are none.
+    // Each kind of table keeps its texts in another way, and 0x03 says that there are none. We do not guess their form.
     if data[0] == 0x03 && columns.iter().any(|c| c.kind == "M") {
         return Err(bad(file, 0, NO_TEXTS));
     }

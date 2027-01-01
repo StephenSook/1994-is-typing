@@ -88,7 +88,7 @@ fn said(i: &Input, before: &BookSource, after: &BookSource) -> Result<(), String
 const FOXPRO: &[u8] = b"\0\0\0\x01\0\0\0\x1aTWENTY SIX LETTERS IN HERE\x1a";
 const DBASE4: &[u8] = b"\xff\xff\x08\0\x1a\0\0\0EIGHTEEN  LETTERS.\x1a";
 
-/// Nothing says how the texts of such a table are kept, so nobody can say where one of them ends.
+/// The table says that it has no texts, so we do not guess their form. That holds for a plain text with its end mark too.
 #[test]
 fn a_table_that_says_it_has_no_texts_is_not_judged() {
     for (block, at) in [(&b"WORD\x1a\x1a"[..], 512), (FOXPRO, 530), (DBASE4, 530)] {
@@ -127,7 +127,8 @@ fn a_memo_file_of_another_kind_is_not_read() {
         let (i, before, after) = save(version, b"WORD\x1a\x1a");
         assert_eq!(said(&i, &before, &after), Ok(()));
         assert!(said(&i, &before, &harmed(&after, TEXTS, 512)).is_err(), "this was refused before as well");
-        for block in [FOXPRO, DBASE4] {
+        // The last two are whole texts of dBASE III by their form. But a 00 is no letter, so nobody typed them.
+        for block in [FOXPRO, DBASE4, b"\0\0\0A\x1a", b"\xff\xff\x08\0A\x1a"] {
             let (i, before, after) = save(version, block);
             for book in [&after, &harmed(&after, TEXTS, 530)] {
                 assert_eq!(said(&i, &before, book), Err(format!("file {TEXTS}: {ANOTHER}")));
@@ -171,12 +172,18 @@ fn a_foxpro_table_does_not_take_the_texts_of_another_kind() {
     for size in [64, 512] {
         for (block, good) in [(FOXPRO, true), (DBASE4, false), (b"TWENTY SIX LETTERS IN HERE\x1a\x1a", false), (b"1\x1a\x1a", false)] {
             let (i, before, after) = fox(size, block);
-            let whole = said(&i, &before, &after);
-            let why = if good { Ok(()) } else { Err(format!("file {FOXTEXTS}: {ANOTHER}")) };
-            assert_eq!(whole, why, "{size} {block:x?}");
-            // Each byte of the block that means something.
-            for n in 0..block.len() - usize::from(good) {
-                assert!(said(&i, &before, &harmed(&after, FOXTEXTS, 512 + n)).is_err(), "{size} byte {n} of {block:x?}");
+            if good {
+                assert_eq!(said(&i, &before, &after), Ok(()), "{size}");
+                // Each byte of the block that means something. The end mark behind the text means nothing here.
+                for n in 0..block.len() - 1 {
+                    assert!(said(&i, &before, &harmed(&after, FOXTEXTS, 512 + n)).is_err(), "{size} byte {n}");
+                }
+                continue;
+            }
+            // The book before the job is one that we accept, so the new one is the reason.
+            let (_, accepted, _) = fox(size, FOXPRO);
+            for before in [&before, &accepted] {
+                assert_eq!(said(&i, before, &after), Err(format!("file {FOXTEXTS}: {ANOTHER}")), "{size} {block:x?}");
             }
         }
     }
@@ -276,6 +283,7 @@ fn a_memo_file_with_blocks_of_another_size_is_refused() {
         ("dBASE IV, 1024", 1, 1032, blocks(2048, [2, 0, 0, 0], &[(20, &[0, 4]), (512, b"\x1a"), (1024, IV_TEXT)])),
         ("dBASE IV, 1024, nothing said of the size", 1, 1032, blocks(2048, [2, 0, 0, 0], &[(512, b"\x1a"), (1024, IV_TEXT)])),
         ("FoxPro, 64", 9, 584, blocks(5120, [0, 0, 0, 80], &[(7, &[64]), (576, fox), (4608, b"\x1a")])),
+        ("FoxPro, two bytes before the block", 1, 518, blocks(519, [0; 4], &[(510, &FOXPRO[..9])])),
         ("FoxPro, 1024", 1, 1032, blocks(2048, [0, 0, 0, 2], &[(6, &[4]), (512, b"\x1a"), (1024, fox)])),
     ];
     let why = "cannot say: the head of the memo file counts other blocks than the file has, so nobody knows where its long texts stand";
@@ -294,10 +302,14 @@ fn a_memo_file_with_blocks_of_another_size_is_refused() {
 }
 
 /// A limit, written down in docs/plan/DATABASE.md, point 37. This head was made by hand: it counts blocks of 512 bytes, and the
-/// text stands where only blocks of 1024 lead. No program that we know writes such a file, and we do not see this change.
+/// text stands where only blocks of 1024 lead, or two bytes before its block. No program that we know writes such a file, and we do not see this change.
 #[test]
 fn a_head_that_lies_about_its_blocks_is_believed() {
-    let (i, before, after) = beside(0x83, 1, TEXTS, &blocks(2048, [4, 0, 0, 0], &[(512, b"\x1a"), (1024, IV_TEXT)]));
-    assert_eq!(said(&i, &before, &after), Ok(()));
-    assert_eq!(said(&i, &before, &harmed(&after, TEXTS, 1032)), Ok(()));
+    let dbase_4 = blocks(2048, [4, 0, 0, 0], &[(512, b"\x1a"), (1024, IV_TEXT)]);
+    let two_bytes_before = blocks(519, [2, 0, 0, 0], &[(510, &FOXPRO[..9])]);
+    for (data, at) in [(dbase_4, 1032), (two_bytes_before, 518)] {
+        let (i, before, after) = beside(0x83, 1, TEXTS, &data);
+        assert_eq!(said(&i, &before, &after), Ok(()));
+        assert_eq!(said(&i, &before, &harmed(&after, TEXTS, at)), Ok(()), "{at}");
+    }
 }
