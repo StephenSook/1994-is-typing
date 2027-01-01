@@ -73,3 +73,19 @@ test('6 the centre stripe cannot stand for whole letters', async ({ page }) => {
   await page.locator('.answer-title').evaluate(el => { el.style.clipPath = 'inset(40% 0 40% 0)'; });
   expect(await verdict(page, 'en', 'unsure')).toContain('unsure words hidden');
 });
+
+for (const fault of ['middle', 'parent', 'word']) test('ink lost in ' + fault, async ({ page }) => {
+  const { verdict } = await import('../grid/verdict.ts');
+  await page.setContent('<main class="answer" data-key="unsure"><div class="answer-say">' +
+    '<p class="answer-title" style="font:32px/36px Arial;width:max-content">Could not tell</p></div></main>');
+  expect(await verdict(page, 'en', 'unsure')).toEqual([]);
+  await page.locator('.answer-title').evaluate((el, fault) => {
+    if (fault === 'word') el.innerHTML = 'Could <span style="opacity:0">not</span> tell';
+    else if (fault === 'middle') el.style.clipPath = 'polygon(0 0, 49% 0, 49% 100%, 77% 100%, 77% 0, 100% 0, 100% 100%, 0 100%)';
+    else {
+      el.style.margin = '-13px 0 0';
+      el.parentElement!.style.cssText = 'height:12px;overflow:hidden;margin-top:48px';
+    }
+  }, fault);
+  expect(await verdict(page, 'en', 'unsure')).toContain('unsure words hidden');
+});

@@ -33,15 +33,15 @@ async function exposure(el: Locator) {
       const rgb = color.match(/\d+/g)!.map(Number);
       const ink = light(rgb[0]!, rgb[1]!, rgb[2]!);
       let ratio = Infinity;
-      const rows = new Set<number>();
+      const pixels: number[] = [];
       for (let i = 0; i < a.length; i += 4) {
         if (a[i] === b[i] && a[i + 1] === b[i + 1] && a[i + 2] === b[i + 2]) continue;
-        rows.add(Math.floor(i / (4 * width)));
+        pixels.push(i);
         const paper = light(b[i]!, b[i + 1]!, b[i + 2]!);
         ratio = Math.min(ratio, (Math.max(ink, paper) + 0.05) / (Math.min(ink, paper) + 0.05));
       }
       // Invisible ink is a failure too.
-      return { ratio: isFinite(ratio) ? ratio : 1, rows: [...rows] };
+      return { ratio: isFinite(ratio) ? ratio : 1, pixels, width };
     }, { first, back, color });
   } finally {
     await el.evaluate(node => { const mask = node.firstElementChild!; mask.replaceWith(...mask.childNodes); });
@@ -53,18 +53,28 @@ export async function contrast(el: Locator) {
 }
 
 // A centre hit can survive when only a thin stripe of each letter remains.
-// Compare the scan lines with ink against the same type without its clips.
+// Compare each ink pixel against the same text without its clips.
 export async function verdictInk(el: Locator) {
   const actual = await exposure(el);
   const clips = await el.evaluateHandle(title => {
     const restore: (() => void)[] = [];
+    // Titles are plain words. A hidden inline run must contribute its ink
+    // to the reference even when its neighbours still reach both edges.
+    if (title.childElementCount) {
+      const children = [...title.childNodes];
+      restore.push(() => title.replaceChildren(...children));
+      title.replaceChildren(title.textContent ?? '');
+    }
     for (let node: HTMLElement | null = title as HTMLElement; node; node = node.parentElement) {
       const { style } = node;
-      for (const prop of ['clip-path', 'mask-image']) {
-        if (getComputedStyle(node).getPropertyValue(prop) === 'none') continue;
+      const css = getComputedStyle(node);
+      for (const prop of ['clip-path', 'mask-image', 'overflow-x', 'overflow-y']) {
+        const overflow = prop.startsWith('overflow');
+        const current = css.getPropertyValue(prop);
+        if (overflow ? !['hidden', 'clip'].includes(current) : current === 'none') continue;
         const value = style.getPropertyValue(prop), priority = style.getPropertyPriority(prop);
         restore.push(() => style.setProperty(prop, value, priority));
-        style.setProperty(prop, 'none', 'important');
+        style.setProperty(prop, overflow ? 'visible' : 'none', 'important');
       }
     }
     return restore;
@@ -72,7 +82,8 @@ export async function verdictInk(el: Locator) {
   try {
     if (await clips.evaluate(list => list.length)) {
       const whole = await exposure(el);
-      if (whole.rows.some(row => !actual.rows.includes(row))) return 'hidden';
+      const seen = new Set(actual.pixels);
+      if (whole.width !== actual.width || whole.pixels.some(i => !seen.has(i))) return 'hidden';
     }
     return actual.ratio <= 1 ? 'invisible' : undefined;
   } finally {
