@@ -32,8 +32,8 @@
     <string name="buttonUndo">Отменить</string>
     <string name="buttonUse">Взять %1$s</string>
     <string name="cameraOff">Приложению нельзя пользоваться камерой.</string>
-    <string name="capitals">%1$s знает только заглавные.</string>
-    <string name="century">Проверьте год целиком.</string>
+    <string name="capitals">%1$s превращает обычные буквы в заглавные.</string>
+    <string name="century">Проверьте все четыре цифры года.</string>
     <string name="checkFile">Совпадает в файле (%1$s/%2$s)</string>
     <string name="checkRows">Число строк совпадает</string>
     <string name="checkScreen">Совпадает на экране (%1$s/%2$s)</string>
@@ -48,13 +48,13 @@
     <string name="deleteAll">Удалить мой аккаунт</string>
     <string name="deleteAsk">Удалить всё?</string>
     <string name="deleteHint">Магазин этого телефона и все его записи исчезнут навсегда.</string>
-    <string name="desk">Изменения на рабочем столе учтены.</string>
+    <string name="desk">Изменения на рабочем столе зафиксированы.</string>
     <string name="didNotWork">Не получилось. Попробуйте ещё раз.</string>
     <string name="draft">Черновой перевод</string>
     <string name="dropped">Не введено</string>
     <string name="droppedHint">Эта копия магазина закончилась.</string>
     <string name="edit">Запись обновлена.</string>
-    <string name="editing">Изменить карточку</string>
+    <string name="editing">Изменить запись</string>
     <string name="empty">Пусто</string>
     <string name="failed">Не совпадает</string>
     <string name="fieldAddress">Адрес</string>
@@ -62,13 +62,13 @@
     <string name="fieldCity">Город</string>
     <string name="fieldCode">Номер клиента</string>
     <string name="fieldGroup">Группа накоплений</string>
-    <string name="fieldId">Удостоверение</string>
+    <string name="fieldId">Удостоверение личности</string>
     <string name="fieldName">Имя</string>
     <string name="fieldPhone">Телефон</string>
     <string name="fieldPostcode">Индекс</string>
     <string name="fieldState">Штат</string>
     <string name="fieldTax">Налоговый номер</string>
-    <string name="find">Найти карточку</string>
+    <string name="find">Найти запись</string>
     <string name="findLabel">Имя или номер</string>
     <string name="findNone">Ничего не найдено.</string>
     <string name="formCustomer">Новый клиент</string>
@@ -105,12 +105,12 @@
     <string name="mask">Следуйте образцу: %1$s</string>
     <string name="minus">Уберите минус.</string>
     <string name="moment">Это займёт минутку.</string>
-    <string name="next">Теперь ваша очередь.</string>
+    <string name="next">Ваша запись следующая в очереди.</string>
     <string name="no">Нет</string>
     <string name="noChange">Пока ничего не изменено.</string>
     <string name="notConnected">Старый компьютер ещё не подключён.</string>
     <string name="noted">Отмечено.</string>
-    <string name="nothing">Печатать нечего.</string>
+    <string name="nothing">Нечего вводить.</string>
     <string name="number">Введите число.</string>
     <string name="off">Сервис выключен.</string>
     <string name="offline">Телефон без сети</string>
@@ -121,7 +121,7 @@
     <string name="phoneSettings">Открыть настройки телефона</string>
     <string name="places">Слишком много знаков после запятой.</string>
     <string name="power_cut">Питание отключено</string>
-    <string name="preview">%1$s пишет</string>
+    <string name="preview">%1$s вводит</string>
     <string name="putDown">Телефон можно отложить.</string>
     <plurals name="queue" tools:ignore="ImpliedQuantity,MissingQuantity">
         <item quantity="one">Впереди %1$s запись</item>
@@ -155,8 +155,8 @@
     <string name="twiceAsk">Возможно, запись уже есть. Сохранить ещё раз?</string>
     <string name="twiceHint">Тогда их может быть две.</string>
     <string name="typed">Введено</string>
-    <string name="typing">Старая программа печатает</string>
-    <string name="typingYear">%1$s печатает</string>
+    <string name="typing">Старая программа вводит данные</string>
+    <string name="typingYear">%1$s вводит данные</string>
     <plurals name="unchanged" tools:ignore="ImpliedQuantity,MissingQuantity">
         <item quantity="one">%1$s старая строка без изменений.</item>
         <item quantity="few">%1$s старые строки без изменений.</item>
@@ -182,6 +182,6 @@
     <string name="windowProgram">Старая программа</string>
     <string name="wordsElsewhere">Эти слова писались не для этого магазина.</string>
     <string name="writeNow">Уже можно писать.</string>
-    <string name="wrote">%1$s записал</string>
+    <string name="wrote">Программа %1$s ввела</string>
     <string name="yes">Да</string>
 </resources>

@@ -119,7 +119,11 @@ for (const [locale, title] of [['he-IL', 'he'], ['fa-IR', 'fa']] as const) {
       const other = await (await browser.newContext({ ignoreHTTPSErrors: true, locale: 'en-US', viewport: page.viewportSize()!, reducedMotion: 'reduce', extraHTTPHeaders: { 'x-world': `${world}-en` } })).newPage();
       await other.goto('/');
       await expect(other.locator('.ph-foot [role=status]')).toContainText('Saved');
-      const picture = (p: Page) => p.locator('.old .crt').first().screenshot({ animations: 'disabled', style: '.bar { visibility: hidden }' });
+      // The page lets no style in from outside, so the bar is hidden through the element itself.
+      const picture = async (p: Page) => {
+        await p.locator('.bar').evaluateAll((bars) => bars.forEach((bar) => { (bar as HTMLElement).style.visibility = 'hidden'; }));
+        return p.locator('.old .crt').first().screenshot({ animations: 'disabled' });
+      };
       expect((await picture(page)).equals(await picture(other)), 'the old screen is the same').toBe(true);
       await other.context().close();
       void shop;

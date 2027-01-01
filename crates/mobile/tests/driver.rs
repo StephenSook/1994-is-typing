@@ -387,6 +387,9 @@ fn with_words(screen: &Screen, row: u8, col: u8, words: &str) -> Screen {
 #[path = "driver/questions.rs"]
 mod questions;
 
+#[path = "driver/last_box.rs"]
+mod last_box;
+
 /// A second key of the same step. It gets the same checks as the first.
 #[test]
 fn a_queued_key_is_checked_like_the_first() {

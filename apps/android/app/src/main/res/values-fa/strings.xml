@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Made by apps/android/words/strings.py. Change the words there or in apps/web/src/words. -->
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <string name="add">در پرونده فروشگاه پیدا شد.</string>
+    <string name="add">در فایل مغازه پیدا شد.</string>
     <plurals name="added" tools:ignore="ImpliedQuantity,MissingQuantity">
         <item quantity="one">%1$s سطر جدید.</item>
         <item quantity="other">%1$s سطر جدید.</item>
@@ -19,23 +19,23 @@
     <string name="buttonMissing">نیست</string>
     <string name="buttonMore">بیشتر</string>
     <string name="buttonNewShop">گذاشتن در مغازه جدید</string>
-    <string name="buttonOmit">حذف</string>
+    <string name="buttonOmit">نادیده گرفتن این حرف</string>
     <string name="buttonPaste">چسباندن پیام</string>
     <string name="buttonReload">بارگیری دوباره</string>
     <string name="buttonRetry">تلاش دوباره</string>
     <string name="buttonSave">ذخیره</string>
     <string name="buttonTheirs">نسخه آن‌ها</string>
     <string name="buttonThere">هست</string>
-    <string name="buttonTwice">دوباره ذخیره کن</string>
+    <string name="buttonTwice">ذخیرهٔ دوباره</string>
     <string name="buttonUndo">واگرد</string>
     <string name="buttonUse">استفاده از %1$s</string>
     <string name="cameraOff">این برنامه اجازه استفاده از دوربین را ندارد.</string>
-    <string name="capitals">%1$s فقط حروف بزرگ دارد.</string>
+    <string name="capitals">%1$s حروف معمولی را به حروف بزرگ تبدیل می‌کند.</string>
     <string name="century">سال کامل را بررسی کنید.</string>
-    <string name="checkFile">تطابق در پرونده (%1$s/%2$s)</string>
-    <string name="checkRows">تعداد ردیف‌ها درست است</string>
+    <string name="checkFile">تطابق در فایل (%1$s/%2$s)</string>
+    <string name="checkRows">تعداد سطرها مطابقت دارد</string>
     <string name="checkScreen">تطابق روی صفحه (%1$s/%2$s)</string>
-    <string name="checking">در حال بررسی پرونده</string>
+    <string name="checking">در حال بررسی فایل</string>
     <string name="checkingEntry">ثبت شما بررسی می‌شود.</string>
     <string name="choice">از فهرست انتخاب کنید.</string>
     <string name="code">کد</string>
@@ -51,8 +51,8 @@
     <string name="draft">پیش‌نویس ترجمه</string>
     <string name="dropped">تایپ نشد</string>
     <string name="droppedHint">این نسخه از مغازه تمام شد.</string>
-    <string name="edit">اطلاعات به‌روز شد.</string>
-    <string name="editing">تغییر پرونده</string>
+    <string name="edit">رکورد به‌روز شد.</string>
+    <string name="editing">تغییر رکورد</string>
     <string name="empty">خالی</string>
     <string name="failed">مطابقت ندارد</string>
     <string name="fieldAddress">نشانی</string>
@@ -66,11 +66,11 @@
     <string name="fieldPostcode">کد پستی</string>
     <string name="fieldState">ایالت</string>
     <string name="fieldTax">شماره مالیاتی</string>
-    <string name="find">یافتن پرونده</string>
+    <string name="find">یافتن رکورد</string>
     <string name="findLabel">نام یا شماره</string>
     <string name="findNone">چیزی پیدا نشد.</string>
     <string name="formCustomer">مشتری جدید</string>
-    <string name="found">محتوای پرونده</string>
+    <string name="found">محتوای فایل</string>
     <string name="full">همه رایانه‌ها مشغولند.</string>
     <string name="goesAsk">این فروشگاه را ترک می‌کنید؟</string>
     <string name="goesDraft">آنچه اکنون می‌نویسید حذف می‌شود.</string>
@@ -103,7 +103,7 @@
     <string name="mask">از الگو پیروی کنید: %1$s</string>
     <string name="minus">علامت منفی را بردارید.</string>
     <string name="moment">کمی طول می‌کشد.</string>
-    <string name="next">نوبت بعدی شما هستید.</string>
+    <string name="next">نفر بعدی شما هستید.</string>
     <string name="no">نه</string>
     <string name="noChange">هنوز چیزی تغییر نکرده است.</string>
     <string name="notConnected">رایانه قدیمی هنوز وصل نیست.</string>
@@ -122,8 +122,8 @@
     <string name="preview">%1$s می‌نویسد</string>
     <string name="putDown">می‌توانید گوشی را کنار بگذارید.</string>
     <plurals name="queue" tools:ignore="ImpliedQuantity,MissingQuantity">
-        <item quantity="one">پیش از شما %1$s مورد در صف است</item>
-        <item quantity="other">پیش از شما %1$s مورد در صف است</item>
+        <item quantity="one">پیش از شما %1$s ثبت در صف است</item>
+        <item quantity="other">پیش از شما %1$s ثبت در صف است</item>
     </plurals>
     <string name="read_back">از روی صفحه خوانده شد</string>
     <string name="receipt">رسید</string>
@@ -131,7 +131,7 @@
     <string name="refused">برنامه قدیمی نپذیرفت (⁨The old program said no⁩)</string>
     <string name="required">%1$s را پر کنید.</string>
     <string name="restore">نسخه بازیابی شد.</string>
-    <string name="reviewPaste">همه بخش‌ها را بررسی کنید.</string>
+    <string name="reviewPaste">هر خانه را بررسی کنید.</string>
     <string name="safe">ثبت شما امن است.</string>
     <string name="saved">ذخیره شد (⁨Saved⁩)</string>
     <string name="scan">اسکن کد</string>
@@ -143,10 +143,10 @@
     <string name="sendLater">با وصل شدن اینترنت ارسال می‌شود.</string>
     <string name="sent">گوشی فرستاد</string>
     <string name="sentNoAnswer">فرستاده شد، هنوز پاسخی نیست</string>
-    <string name="setAsideHint">دیگر تلاش نکردیم. ثبت بعدی ادامه دارد.</string>
+    <string name="setAsideHint">تلاش دوباره را متوقف کردیم. حالا نوبت ثبت بعدی است.</string>
     <string name="set_aside">کنار گذاشته شد</string>
     <string name="settings">تنظیمات</string>
-    <string name="shown">صفحه نشان می‌دهد</string>
+    <string name="shown">صفحهٔ قدیمی نشان می‌دهد</string>
     <string name="tooOld">این برنامه خیلی قدیمی است. آن را به‌روز کنید.</string>
     <string name="twiceAsk">شاید قبلاً ذخیره شده باشد. دوباره ذخیره شود؟</string>
     <string name="twiceHint">آن وقت شاید دو تا باشد.</string>
@@ -157,20 +157,20 @@
         <item quantity="one">%1$s سطر قدیمی بدون تغییر.</item>
         <item quantity="other">%1$s سطر قدیمی بدون تغییر.</item>
     </plurals>
-    <string name="undo">ثبت لغو شد.</string>
+    <string name="undo">ثبت واگرد شد.</string>
     <string name="undoAsk">این ثبت واگرد شود؟</string>
     <plurals name="undoLater" tools:ignore="ImpliedQuantity,MissingQuantity">
         <item quantity="one">%1$s ثبت جدیدتر دوباره تایپ می‌شود.</item>
         <item quantity="other">%1$s ثبت جدیدتر دوباره تایپ می‌شوند.</item>
     </plurals>
-    <string name="undone">ثبت لغو شد</string>
+    <string name="undone">این ثبت واگرد شد</string>
     <string name="unsupported">این قالب پشتیبانی نمی‌شود.</string>
-    <string name="unsure">تأیید نشد (⁨Could not tell⁩)</string>
+    <string name="unsure">مشخص نشد (⁨Could not tell⁩)</string>
     <string name="unsureHint">لطفاً به صفحه نگاه کنید. آنجاست؟</string>
     <string name="unused">متن استفاده نشده</string>
     <string name="waiting">در انتظار</string>
     <string name="waiting_on_phone">در انتظار ارسال روی این گوشی (%1$s)</string>
-    <string name="waits">ثبت شما منتظر است.</string>
+    <string name="waits">ثبت شما در صف است.</string>
     <string name="windowProgram">برنامه قدیمی</string>
     <string name="wordsElsewhere">این نوشته برای این مغازه نبود.</string>
     <string name="writeNow">همین حالا می‌توانید بنویسید.</string>
