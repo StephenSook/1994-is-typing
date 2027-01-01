@@ -1,5 +1,5 @@
-// Everything that the page knows about one shop, as one thing. A folder that is chosen, a folder that fails and "Start again" each put a new
-// one in its place. So no answer, screen or late reader of one shop can come to stand beside another.
+// Everything that the page knows about one shop, as one thing. A change from one folder to another and "Start again" each put a new one in its
+// place. So no answer, screen or late reader of one shop can come to stand beside another. What was said before the first folder stays.
 import { useEffect, useRef, useState } from 'react';
 import type { Answers, Finding } from '../extras/fit/verdict';
 import { MOST } from '../extras/fit/screen';
@@ -26,17 +26,21 @@ class Work {
 export function useShop(reader: Reader) {
   const [shop, set] = useState<Shop>(empty);
   const work = useRef<{ folder?: Work; screen?: Work }>({});
+  /** A folder was here. So the next one is another one. */
+  const had = useRef(false);
   const halt = (...parts: ('folder' | 'screen')[]) => { for (const part of parts) { work.current[part]?.stop(); work.current[part] = undefined; } };
   useEffect(() => () => { halt('folder', 'screen'); }, []);
 
-  const replace = (folder?: Shop['folder']) => { halt('folder', 'screen'); set(empty(folder)); };
+  const replace = (folder?: Shop['folder']) => { halt('folder', 'screen'); had.current = false; set(empty(folder)); };
   const change = (next: (s: Shop) => Partial<Shop>) => { set((s) => ({ ...s, ...next(s) })); };
   const begin = (part: 'folder' | 'screen') => { const mine = new Work(); work.current[part] = mine; return mine; };
 
   const chooseFolder = async (get: (gone: Gone) => Promise<Taken>) => {
-    replace({ state: 'reading' });
+    if (had.current) replace({ state: 'reading' });
+    else { halt('folder'); change(() => ({ folder: { state: 'reading' } })); }
+    had.current = true;
     const mine = begin('folder');
-    const fail = (problem: Problem) => { if (!mine.gone) replace({ state: 'problem', problem }); };
+    const fail = (problem: Problem) => { if (!mine.gone) { had.current = false; change(() => ({ folder: { state: 'problem', problem } })); } };
     try {
       const files = await get(() => mine.gone);
       if (mine.gone) return;
@@ -44,6 +48,8 @@ export function useShop(reader: Reader) {
       mine.asking = reader.ask({ folder: files });
       const answer = await mine.asking.answer;
       if (mine.gone) return;
+      // Fewer files read than found: then a fault can be in the ones that nobody read.
+      if ('examined' in answer && answer.examined.n !== files.length) { fail('cannotRead'); return; }
       if (!('examined' in answer)) { fail('problem' in answer ? answer.problem : 'cannotRead'); return; }
       const name = files[0]!.path.split('/').find(Boolean)!;
       change(() => ({ folder: { state: 'read', name, n: files.length, bytes: sizeOf(files), got: answer.examined } }));
@@ -64,8 +70,7 @@ export function useShop(reader: Reader) {
     shop, chooseFolder, chooseScreen,
     startAgain: () => { replace(); },
     takeOut: (part: 'folder' | 'screen') => { halt(part); change(() => (part === 'folder' ? { folder: { state: 'none' }, program: undefined } : { screen: { state: 'none' } })); },
-    /** The first choice keeps what was said before it. Another program is another thing to answer for. */
-    pick: (program: string) => { if (shop.program) { halt('screen'); set({ ...empty(shop.folder), program }); } else change(() => ({ program })); },
+    pick: (program: string) => { change(() => ({ program })); },
     answer: (next: Partial<Answers>) => { change((s) => ({ answers: { ...s.answers, ...next } })); },
     tellOwner: (next: Partial<Owner>) => { change((s) => ({ owner: { ...s.owner, ...next } })); },
   };

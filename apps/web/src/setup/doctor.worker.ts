@@ -6,12 +6,13 @@ import pack from '../learn/rules/watch_bg.wasm.pack?url';
 import startChecker, { decode, read_book } from '../local/checker/web.js';
 import checker from '../local/checker/web_bg.wasm.pack?url';
 import { examine, type Examined } from './doctor';
+import { KNOWN } from './known-lists';
 import { screen } from './screens';
 
 export type DoctorAsk = { folder: { path: string; file: File }[] } | { screen: File };
 export type DoctorAnswer = { examined: Examined } | { found: Finding[] } | { problem: 'notText' | 'noScreen' | 'cannotRead' | 'noReader' };
 export type DoctorSays = DoctorAnswer & { id: number };
-type Told = { id: number; ask: DoctorAsk } | { stop: number };
+type Told = { id: number; ask: DoctorAsk };
 
 async function wasm(url: string): Promise<WebAssembly.Module> {
   const answer = await fetch(url, { credentials: 'omit', redirect: 'error' });
@@ -27,15 +28,9 @@ async function readers(): Promise<Rules> {
 }
 const ready = readers().catch(() => undefined);
 
-const stopped = new Set<number>();
-/** Lets a stop come in between two files. */
-const pauseOf = (id: number) => async () => {
-  await new Promise<void>((go) => { const { port1, port2 } = new MessageChannel(); port1.onmessage = () => { port1.close(); go(); }; port2.postMessage(0); });
-  if (stopped.has(id)) throw new Error('stopped');
-};
 const read = async (file: File) => new Uint8Array(await file.arrayBuffer());
 
-async function answer(ask: DoctorAsk, rules: Rules, pause: () => Promise<void>): Promise<DoctorAnswer> {
+async function answer(ask: DoctorAsk, rules: Rules): Promise<DoctorAnswer> {
   if ('screen' in ask) {
     const got = readScreen(await read(ask.screen));
     return 'problem' in got ? got : { found: screen(got, rules) };
@@ -43,18 +38,16 @@ async function answer(ask: DoctorAsk, rules: Rules, pause: () => Promise<void>):
   const files: Files = [];
   for (let at = 0; at < ask.folder.length; at += 50) {
     files.push(...await Promise.all(ask.folder.slice(at, at + 50).map(async ({ path, file }): Promise<Files[number]> => [path, await read(file)])));
-    await pause();
   }
-  return { examined: await examine(files, rules, { read_book, decode }, pause) };
+  return { examined: await examine(files, rules, { read_book, decode }, KNOWN) };
 }
 
-async function tell(id: number, ask: DoctorAsk): Promise<DoctorAnswer> {
+async function tell(ask: DoctorAsk): Promise<DoctorAnswer> {
   const rules = await ready;
   if (!rules) return { problem: 'noReader' };
-  return answer(ask, rules, pauseOf(id)).catch((): DoctorAnswer => ({ problem: 'cannotRead' }));
+  return answer(ask, rules).catch((): DoctorAnswer => ({ problem: 'cannotRead' }));
 }
 
 self.onmessage = ({ data }: MessageEvent<Told>) => {
-  if ('stop' in data) { stopped.add(data.stop); return; }
-  void tell(data.id, data.ask).then((a) => { if (!stopped.delete(data.id)) self.postMessage({ ...a, id: data.id } satisfies DoctorSays); });
+  void tell(data.ask).then((a) => { self.postMessage({ ...a, id: data.id } satisfies DoctorSays); });
 };

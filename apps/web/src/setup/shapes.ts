@@ -33,6 +33,19 @@ function blocks(b: Uint8Array): [size: number, next: number] {
   return size && !b[4] && !b[5] ? [size, view(b).getUint32(0)] : [512, view(b).getUint32(0, true)];
 }
 
+/** Nothing but one sign, as a bad disk leaves it. */
+export const isBlank = (b: Uint8Array) => b.every((n) => n === b[0]);
+
+/** Does this table have a column whose words stand in a memo file? Its own head says so, also when it has no row yet. */
+export function wantsMemo(b: Uint8Array): boolean {
+  if (!isTable(b)) return false;
+  const head = Math.min(view(b).getUint16(8, true), b.length);
+  for (let at = 32; at + 32 <= head && b[at] !== 13; at += 32) if ('MGP'.includes(String.fromCharCode(b[at + 11]!))) return true;
+  return false;
+}
+/** Shorter than its own head says. */
+export const isShort = (b: Uint8Array) => b.length < view(b).getUint16(8, true) + view(b).getUint32(4, true) * view(b).getUint16(10, true);
+
 export type Shape = 'table' | 'index' | 'memo' | 'program' | 'part' | 'other';
 /** `tables`: the last parts of names that tables have in this folder. Alankar calls its tables .TRP, so a broken .TRP is a table too. */
 export function shapeOf(path: string, b: Uint8Array, tables: ReadonlySet<string>): Shape {
@@ -104,7 +117,7 @@ function cdxWhole(b: Uint8Array): boolean {
 /** Does all of this index or memo file seem to be there? It says nothing about whether an index fits its table. */
 export function isWhole(shape: 'index' | 'memo', path: string, b: Uint8Array): boolean {
   if (b.length < 512) return false;
-  if (shape === 'memo') { const [size, next] = blocks(b); return (next - 1) * size < b.length; }
+  if (shape === 'memo') { const [size, next] = blocks(b); return next > 0 && (next - 1) * size < b.length; }
   const kind = kindOf(path);
   if (kind === 'NTX' || isNtx(b)) return ntxWhole(b);
   if (kind === 'CDX' || isCdx(b)) return cdxWhole(b);
@@ -143,14 +156,17 @@ export function program(path: string, b: Uint8Array): Program {
   if (!pages || last >= 512 || head < 28 || whole > b.length || first >= whole || (places && (list < 28 || list + 4 * places > head))) return it;
   // Before it starts, the old computer mends one address at each of these places.
   for (let at = list; at < list + 4 * places; at += 4) if (head + word(at + 2) * 16 + word(at) + 2 > whole) return it;
+  // A head alone is no program.
+  if (isBlank(b.subarray(head, whole))) return it;
   it.needs = whole - head + least + 256;
   it.packed = /^(LZ09|LZ91)/.test(text.slice(28, 32)) || /PKLITE|UPX!/.test(text.slice(0, 1024));
-  // A new kind of program has a small DOS part in front that only says "not in DOS". Its head then names the place of a second head.
-  const next = head >= 64 || list >= 64 ? v.getUint32(Math.min(60, b.length - 4), true) : 0;
-  const sign = next && next + 64 <= b.length && next + secondHead(v, text, next) <= b.length ? text.slice(next, next + 4) : '';
+  // A new kind of program has a small DOS part in front that only says "not in DOS". Bytes 60 to 63 of it then name the place of a second head.
+  // In an old program they can belong to the list of places, or hold what was left in the memory of its maker's computer.
+  const next = head >= 64 && !(places && list < 64 && list + 4 * places > 60) ? v.getUint32(60, true) : 0;
+  const sign = next + 64 <= b.length && next + secondHead(v, text, next) <= b.length ? text.slice(next, next + 4) : '';
   if (/^(NE|PE\0\0)/.test(sign)) it.kind = 'windows';
   else if (/^(LE|LX)/.test(sign)) it.kind = 'above';
-  else if (list >= 64 && next) return it;
+  else if (list >= 64 ? next : between(next, 64, 0xffffff)) return it;
   else it.kind = EXTENDER.test(text) ? 'above' : 'dos';
   // Many programs bring more parts behind the first one, without a list of them in the head.
   it.tail = it.kind !== 'windows' && b.subarray(whole).some((n) => n);

@@ -1,8 +1,8 @@
 // One saved screen of an old program, as text. A file from an old computer, from Notepad, or the 4,000 bytes of the screen itself.
 /** The tallest screen that our reader knows has 50 rows of 80. What is larger is refused, never cut. */
 export const MOST = { bytes: 64 * 1024, rows: 50, cols: 80 };
-/** `old`: each letter is still one byte of the old computer, and nobody told us which table it is from. */
-export type Screen = { lines: string[]; old: boolean } | { problem: 'notText' | 'noScreen' };
+/** `behind`: there is more behind the end mark of the text. `old`: each letter is still one byte of the old computer, and nobody told us which table it is from. */
+export type Screen = { lines: string[]; old: boolean; behind?: true } | { problem: 'notText' | 'noScreen' };
 
 /** PNG, GIF, JPEG, BMP, PDF, a zip, a program. */
 const OTHER = [[0x89, 0x50, 0x4e, 0x47], [0x47, 0x49, 0x46, 0x38], [0xff, 0xd8, 0xff], [0x42, 0x4d], [0x25, 0x50, 0x44, 0x46], [0x50, 0x4b, 3, 4], [0x4d, 0x5a]];
@@ -51,10 +51,12 @@ function asText(b: Uint8Array): Screen {
   else try { text = new TextDecoder('utf-8', { fatal: true }).decode(b); } catch { text = plain(b); old = true; }
   // An old text file ends with sign 26, and a page with sign 12.
   const end = text.indexOf('\x1a');
+  const behind = end >= 0 && /[^\0\s\x1a]/.test(text.slice(end)); // eslint-disable-line no-control-regex
   text = (end < 0 ? text : text.slice(0, end)).replaceAll('\f', '');
   const odd = text.match(/[\0-\x08\x0e-\x1f]/g)?.length ?? 0; // eslint-disable-line no-control-regex
   if (odd > text.length / 50) return { problem: 'notText' };
-  return sized(bare(text).split(/\r\n|\r|\n/), old);
+  const got = sized(bare(text).split(/\r\n|\r|\n/), old);
+  return behind && !('problem' in got) ? { ...got, behind } : got;
 }
 function sized(all: string[], old: boolean): Screen {
   if (all.length > MOST.rows) return { problem: 'noScreen' };
@@ -66,8 +68,8 @@ function sized(all: string[], old: boolean): Screen {
 
 export function readScreen(b: Uint8Array): Screen {
   if (b.length > MOST.bytes || (OTHER.some((head) => starts(b, ...head)) && b.some((n) => n < 9))) return { problem: 'notText' };
-  // Text first. Only what is no text can be the bytes of the screen itself.
+  // Text first. Only what is no text, or what goes on behind its end mark, can be the bytes of the screen itself: there, sign 26 is an arrow.
   const text = asText(b);
-  const cells = 'problem' in text ? memory(b, text.problem === 'noScreen') : undefined;
+  const cells = 'problem' in text || text.behind ? memory(b, !('problem' in text) || text.problem === 'noScreen') : undefined;
   return cells ? sized(cells, true) : text;
 }

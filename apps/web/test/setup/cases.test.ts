@@ -5,10 +5,12 @@ import { program } from '../../src/setup/shapes';
 import { readScreen } from '../../src/extras/fit/screen';
 import type { Files } from '../../src/learn/rules';
 import { screen } from '../../src/setup/screens';
-import { bytes, change, exe, fileOf, found, judge, moved, readers, real } from './kit';
+import { bytes, change, exe, fileOf, judge, readers, real } from './kit';
 
 beforeAll(async () => { await readers(); });
 const no = 'unknown';
+/** The best that this page can say. */
+const best = 'nothing';
 const cut = (n: number) => (b: Uint8Array) => b.slice(0, n);
 
 describe('one file is one thing', () => {
@@ -24,7 +26,7 @@ describe('one file is one thing', () => {
     expect((await judge([['SHOP/BOOK.COM', fileOf(real('alankar'), 'CLIENT.CDX')], ['SHOP/A.DBF', fileOf(sccv, 'CVBCLIEN.DBF')]])).system).toEqual(['none']);
   });
   it('a .COM has no head, so nobody can see that it is whole', async () => {
-    for (const code of ['\xe8', '\xcd\x20', '\xb4\x09\xcd\x21']) expect(await judge([['SHOP/GO.COM', bytes(code)], ['SHOP/A.DBF', fileOf(sccv, 'CVBCLIEN.DBF')]])).toMatchObject({ verdict: no, system: ['com GO.COM'] });
+    for (const code of ['\xe8', '\xcd\x20', '\xb4\x09\xcd\x21']) expect(await judge([['SHOP/GO.COM', bytes(code)], ['SHOP/A.DBF', fileOf(sccv, 'CVBCLIEN.DBF')]])).toMatchObject({ verdict: best, system: ['com GO.COM'] });
   });
 });
 
@@ -34,30 +36,19 @@ describe('one answer for one program', () => {
     const two: Files = [['SHOP/A.EXE', exe()], ['SHOP/B.EXE', exe()], ['SHOP/A.DBF', table]];
     expect(await judge(two)).toMatchObject({ verdict: no, system: ['pick'] });
     expect((await judge(two, 'B.EXE')).system).toEqual(['dos B.EXE']);
-    expect((await judge(two, 'B.EXE')).verdict).toBe('works');
+    expect((await judge(two, 'B.EXE')).verdict).toBe(best);
   });
   it('a helper for DOS does not hide a program for Windows', async () => {
     const shop: Files = [['SHOP/SHOP.EXE', exe({ next: 'PE\0\0' })], ['SHOP/A.DBF', table]];
-    expect((await judge(shop)).verdict).toBe('leave');
+    expect((await judge(shop)).verdict).toBe('stops');
     const more: Files = [...shop, ['SHOP/HELP.COM', bytes('\xcd\x20')], ['SHOP/HELP.EXE', exe()]];
     expect((await judge(more)).verdict).toBe(no);
-    expect((await judge(more, 'SHOP.EXE')).verdict).toBe('leave');
+    expect((await judge(more, 'SHOP.EXE')).verdict).toBe('stops');
   });
-  it('the files of another program give no yes: in a backup below it, and beside it', async () => {
-    const backup = [...real('dhpos'), ...moved(real('sccv').filter(([p]) => !p.endsWith('.EXE')), 'DHPOS/BACKUP')];
-    const got = await judge(backup, 'POS.EXE');
-    expect(got.verdict).toBe(no);
-    expect(got.files).toEqual(['apart BACKUP']);
-    expect((await judge([['SHOPS/A/A.EXE', exe()], ['SHOPS/B/A.DBF', table]])).verdict).toBe(no);
-    // A folder with a program in it belongs to that program, also when the one above uses the same names.
-    expect((await judge([['SHOP/A.EXE', exe({ body: '\0CVBCLIEN\0' })], ['SHOP/OLD/B.EXE', exe()], ['SHOP/OLD/CVBCLIEN.DBF', table]], 'A.EXE')).verdict).toBe(no);
-  });
-  it('a folder below counts when the program names its files, and a second copy of them does not', async () => {
-    const data = real('sccv').map(([p, b]): Files[number] => [p.endsWith('.EXE') ? p : p.replace('SCCV/', 'SCCV/DATA/'), b]);
-    expect(await judge(data)).toMatchObject({ verdict: 'limits', files: ['dbase', expect.stringMatching(/^unchecked DATA\//)] });
-    const copied = [...real('sccv'), ...moved(real('sccv').filter(([p]) => p.endsWith('.DBF')), 'SCCV/BAK')];
-    expect((await judge(copied)).all.find((f) => f.when === 'dbase')!.values).toEqual({ n: 23 });
-    expect((await judge(copied)).files).toContain('apart BAK');
+  it('an answer about the program is never one about its files: that stands on the sheet every time', async () => {
+    // SCCV beside another program and a table of that one. Nobody can see from the files whose table it is.
+    const got = await judge([['SHOP/SCCV.EXE', fileOf(real('sccv'), 'SCCV.EXE')], ['SHOP/ALANKAR.EXE', fileOf(real('alankar'), 'ALANKAR.EXE')], ['SHOP/COLORS.DBF', fileOf(real('alankar'), 'COLORS.DBF')]], 'SCCV.EXE', []);
+    expect(got).toMatchObject({ verdict: best, files: ['opened COLORS.DBF'] });
   });
 });
 
@@ -68,7 +59,7 @@ describe('damage holds back the yes', () => {
     for (const [what, to] of Object.entries<[number, number][]>({ 'too many': [[6, 65535], [24, 65535]], 'behind the head': [[24, 30000]], 'one too many for the head': [[6, 6600]], 'a place outside': [[30, 0xffff], [32, 0xffff]] })) {
       expect(await judge(change(shop, 'SCCV.EXE', (b) => patch(b, ...to))), what).toMatchObject({ verdict: no, system: ['broken SCCV.EXE'] });
     }
-    expect((await judge(shop)).verdict).toBe('limits');
+    expect((await judge(shop)).verdict).toBe(best);
   });
   it('a program for Windows that ends before its own sign', async () => {
     const table = fileOf(real('sccv'), 'CVBCLIEN.DBF');
@@ -100,6 +91,7 @@ describe('damage holds back the yes', () => {
     const got = await judge(change(real('sccv'), 'CVBCLIEN.DBF', (b) => b.slice(0, -60)));
     expect(got.verdict).toBe(no);
     expect(got.files[0]).toBe('damaged CVBCLIEN.DBF');
+    expect(got.missing).toEqual(['files']);
   });
   it('an empty or cut index or memo file', async () => {
     const [sccv, alankar] = [real('sccv'), real('alankar')];
@@ -108,10 +100,8 @@ describe('damage holds back the yes', () => {
     expect((await judge(change(sccv, 'CVBFORNE.DBT', cut(0)))).verdict).toBe(no);
     expect((await judge(change(alankar, 'CLIENT.FPT', cut(100)))).verdict).toBe(no);
   });
-  it('a whole index is said to be unchecked, never nothing', async () => {
-    const got = await found(real('sccv'));
-    expect(got).toContainEqual({ point: 'files', when: 'unchecked', values: { n: 15, what: 'CVIALM1.NTX, CVICLI1.NTX, CVIFOR1.NTX, ...' } });
-    for (const id of ['alankar', 'camera3', 'fluxo']) expect((await judge(real(id))).files.filter((f) => f.startsWith('cut')), id).toEqual([]);
+  it('a whole index is not called a cut one', async () => {
+    for (const id of ['sccv', 'alankar', 'camera3', 'fluxo']) expect((await judge(real(id), undefined, [])).files.filter((f) => f.startsWith('cut')), id).toEqual([]);
   });
   it('a cut table of any name is named, however little is left', async () => {
     for (const n of [0, 5, 12, 32, 40, 200, 6000]) {
@@ -134,7 +124,7 @@ describe('names', () => {
   });
   it('a first column with an old letter in its name is no damage', async () => {
     const shop = change(real('sccv'), 'CVCLIENT.DBF', (b) => { const c = b.slice(); c[32] = 0x82; return c; });
-    expect((await judge(shop)).files[0]).toBe('dbase');
+    expect((await judge(shop)).files[0]).toMatch(/^opened .*CVCLIENT\.DBF/);
   });
 });
 

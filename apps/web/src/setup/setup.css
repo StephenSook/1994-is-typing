@@ -64,11 +64,9 @@ legend, .field > span { display: block; padding-block-end: var(--s-2); font-weig
 .sheet header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 var(--s-4); color: var(--ink-soft); font-size: var(--size-label); }
 .sheet h2 { font-size: inherit; }
 .verdict { margin-block: var(--s-2) var(--s-3); font: 400 clamp(2rem, 1.5rem + 1.8vw, 2.75rem)/1 var(--font-desk); text-wrap: balance; }
-[data-verdict='works'] .verdict { color: var(--good); }
-[data-verdict='limits'] .verdict { color: var(--warn); }
-[data-verdict='leave'] .verdict { color: var(--bad); }
-:is([data-verdict='open'], [data-verdict='unknown'], [data-verdict='reading']) .verdict { color: var(--ink-soft); }
-.person, .missing { margin-block-end: var(--s-4); }
+[data-verdict='stops'] .verdict { color: var(--bad); }
+:is([data-verdict='unknown'], [data-verdict='reading']) .verdict { color: var(--ink-soft); }
+.next { margin-block-end: var(--s-4); }
 .sheet dl { display: grid; gap: 0 var(--s-5); grid-template-columns: repeat(auto-fill, minmax(min(12rem, 100%), 1fr)); margin-block-end: var(--s-4); font-size: var(--size-label); }
 .sheet dl > div { padding-block: var(--s-1); }
 .sheet dt { color: var(--ink-soft); }
@@ -77,16 +75,17 @@ legend, .field > span { display: block; padding-block-end: var(--s-2); font-weig
 .grid { border-block-start: 2px solid var(--line); }
 .grid li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 0 var(--s-3); padding-block: var(--s-2); border-block-end: 1px solid var(--head); }
 .grid b { font-weight: var(--weight-strong); }
-.grid p { grid-column: 1 / -1; font-size: var(--size-label); overflow-wrap: anywhere; }
-.grid a, .person a { color: var(--ink-soft); font-size: var(--size-small); white-space: nowrap; }
-/* A link in a line of text is small, so the place to press is made higher. */
-.grid a, .person a { padding-block: 0.35rem; }
+.grid li > div { grid-column: 1 / -1; font-size: var(--size-label); overflow-wrap: anywhere; }
+.grid strong { font-weight: var(--weight-strong); }
+.grid strong::after { content: ' \b7'; }
+.grid a { color: var(--ink-soft); font-size: var(--size-small); }
+/* A small link, so the place to press is made higher. */
+.grid a { display: inline-block; padding-block: 0.35rem; margin-inline-end: var(--s-3); }
+.never { padding-inline-start: 1.25em; list-style: disc; font-size: var(--size-label); }
 .mark { display: inline-flex; align-items: baseline; gap: var(--s-1); font-size: var(--size-label); font-weight: var(--weight-strong); }
 .mark svg { flex: none; align-self: center; width: 1rem; height: 1rem; fill: none; stroke: currentcolor; stroke-width: 2; }
-[data-mark='works'] .mark { color: var(--good); }
-:is([data-mark='partly'], [data-mark='notTried']) .mark { color: var(--warn); }
-[data-mark='notFound'] .mark { color: var(--bad); }
-.not-seen { padding-block: var(--s-2); color: var(--ink-soft); font-size: var(--size-label); }
+[data-mark='stops'] .mark { color: var(--bad); }
+[data-mark='open'] .mark { color: var(--warn); }
 .sheet footer { display: none; }
 .print { display: flex; flex-wrap: wrap; gap: var(--s-3); margin-block-start: var(--s-4); }
 
@@ -107,7 +106,7 @@ legend, .field > span { display: block; padding-block-end: var(--s-2); font-weig
 .desk, .owner { container-type: inline-size; }
 @container (min-width: 38rem) {
   .grid li { grid-template-columns: 10rem 9rem minmax(0, 1fr); }
-  .grid p { grid-column: auto; }
+  .grid li > div { grid-column: auto; }
 }
 @container (min-width: 30rem) { .fields { grid-template-columns: 1fr 1fr; } }
 @media (min-width: 64rem) {
@@ -124,13 +123,15 @@ legend, .field > span { display: block; padding-block-end: var(--s-2); font-weig
   .top, .intro, .ask, .owner, .print { display: none; }
   html, body { background: #fff; }
   main, .desk, .sheet { display: block; max-width: none; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; position: static; }
-  body { font-size: 9pt; line-height: 1.25; }
-  .verdict { font-size: 24pt; margin-block: 1mm; }
-  .person, .missing, .sheet dl { margin-block-end: 2mm; }
-  .sheet header, .sheet dl, .grid p, .mark, .not-seen { font-size: inherit; }
-  .grid li { grid-template-columns: 32mm 30mm minmax(0, 1fr); padding-block: 0.4mm; break-inside: avoid; }
-  .grid p { grid-column: auto; }
-  .grid a, .person a { padding: 0; font-size: 8pt; text-decoration: none; }
+  body { font-size: 9pt; line-height: 1.17; }
+  .verdict { font-size: 20pt; margin-block: 1mm; }
+  .next, .sheet dl { margin-block-end: 2mm; }
+  .sheet header, .sheet dl, .grid li > div, .mark, .never { font-size: inherit; }
+  .grid li { grid-template-columns: 30mm 28mm minmax(0, 1fr); padding-block: 0.4mm; break-inside: avoid; }
+  .grid li > div { grid-column: auto; }
+  /* Nobody can press a link on paper. */
+  .grid a { display: none; }
+  .never { columns: 2; }
   .sheet h3 { margin-block: 2mm 0.5mm; font-size: 11pt; }
-  .sheet footer { display: block; margin-block-start: 4mm; color: var(--ink-soft); }
+  .sheet footer { display: block; margin-block-start: 2mm; color: var(--ink-soft); }
 }

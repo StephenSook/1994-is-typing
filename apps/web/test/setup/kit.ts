@@ -7,6 +7,7 @@ import { weigh } from '../../src/extras/fit/verdict';
 import { loadRules, type Files, type Rules } from '../../src/learn/rules';
 import * as checker from '../../src/local/checker/web.js';
 import { about, examine } from '../../src/setup/doctor';
+import { KNOWN } from '../../src/setup/known-lists';
 
 export const web = resolve(import.meta.dirname, '../..');
 export const programs = resolve(web, '../../programs');
@@ -38,15 +39,18 @@ export function exe({ needs = 100_000, body = '', next = '' } = {}): Uint8Array 
   v.setUint16(10, Math.ceil((needs - 256 - (1024 - 128)) / 16), true);
   if (next) { v.setUint16(24, 0x40, true); v.setUint32(60, 128, true); b.set(bytes(next), 128); }
   b.set(bytes(body), 512);
+  // Its last step. A program of zeros alone is no program.
+  b.set(bytes('\xb4\x4c\xcd\x21'), 1016);
   return b;
 }
 
 /** What the sheet says about a folder. `pick`: the program that the person starts. */
-export const found = async (files: Files, pick?: string): Promise<Finding[]> => about(await examine(files, await readers(), checker), pick);
+export const found = async (files: Files, pick?: string, known = KNOWN): Promise<Finding[]> => about(await examine(files, await readers(), checker, known), pick);
 export const good: Answers = { screen: 'letters', key: 'no', pcs: 'one', own: 'bought', job: 'add', years: 'no', letters: 'pt' };
-export const judge = async (files: Files, pick?: string) => {
-  const all = await found(files, pick);
+/** `known`: with an empty list, the program is one that we never saw. */
+export const judge = async (files: Files, pick?: string, known = KNOWN) => {
+  const all = await found(files, pick, known);
   const sheet = weigh(good, all);
   const named = (point: string) => all.filter((f) => f.point === point).map((f) => `${f.when} ${f.values?.what ?? ''}`.trim());
-  return { verdict: sheet.verdict, files: named('files'), system: named('system'), all };
+  return { verdict: sheet.verdict, missing: sheet.missing, files: named('files'), system: named('system'), all };
 };

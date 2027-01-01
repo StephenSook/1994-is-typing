@@ -10,7 +10,7 @@ import { dropped, LIMIT, picked, type Picked } from './folder';
 import { Own } from './Own';
 import { OwnerForm } from './OwnerForm';
 import { openReader } from './reader';
-import { nobody, useShop, type Read } from './shop';
+import { nobody, useShop, type Problem, type Read } from './shop';
 import { uploadStep, type Need } from './upload';
 import type { Key, Words } from './words';
 
@@ -31,27 +31,27 @@ export function Page({ words, draftWord }: { words: Words; draftWord?: string })
   const shown = screen.state === 'read' ? screen.got : screen.state === 'problem' ? FAILED : undefined;
   const sheet = weigh(answers, folder.state === 'read' ? about(folder.got, program) : undefined, shown);
   const reading = folder.state === 'reading' || screen.state === 'reading';
-  const step = uploadStep(answers, owner, folder.state === 'read', sheet, reading);
+  const step = uploadStep(answers, owner, folder.state === 'read', sheet.verdict);
 
   const again = () => { startAgain(); title.current?.focus(); };
   const start = nobody();
   const dirty = folder.state !== 'none' || screen.state !== 'none' || Object.keys(answers).length > 0 || OWNERS.some((key) => owner[key as keyof typeof owner] !== start[key as keyof typeof start]);
+  const why = (problem: Problem) => t(problem, { limit: size(LIMIT), rows: MOST.rows, cols: MOST.cols });
   const tell = (read: Read<unknown>, part: 'folder' | 'screen') => {
     if (read.state === 'none') return null;
     if (read.state === 'reading') return <p>{t('reading')}</p>;
     const remove = <button type="button" onClick={() => { takeOut(part); }}>{t(part === 'folder' ? 'removeFolder' : 'removeScreen')}</button>;
     // A failed screen holds back the answer, so there has to be a way to take it back.
-    if (read.state === 'problem') return <><p className="problem">{t(read.problem, { limit: size(LIMIT), rows: MOST.rows, cols: MOST.cols })}</p>{part === 'screen' && remove}</>;
+    if (read.state === 'problem') return <><p className="problem">{why(read.problem)}</p>{part === 'screen' && remove}</>;
     return <><p>{read.n === 1 ? <bdi className="own">{read.name}</bdi> : <Own text={t('read', { name: read.name, n: read.n, size: size(read.bytes) })} />}</p>{remove}</>;
   };
   const needs: Record<Need, string> = { folder: t('folder'), maker: t('maker'), own: t('pOwn'), letters: t('pLetters'), country: t('country'), zone: t('zone'), drive: t('drive'), pcs: t('pPcs') };
   const all: [key: Key, value: string, own?: true][] = [
-    ['folder', folder.state === 'read' ? folder.name : '', true], ['pSystem', (programs.length > 1 && program) || '', true], ['pOwn', answers.own ? t(answers.own) : ''],
-    ['pLetters', !answers.letters ? '' : answers.letters === 'other' ? t('other') : words.language(answers.letters)], ['maker', owner.maker.trim(), true], ['country', owner.country && words.country(owner.country)],
+    ['folder', folder.state === 'read' ? folder.name : '', true], ['pSystem', (programs.length > 1 && program) || '', true], ['maker', owner.maker.trim(), true], ['country', owner.country && words.country(owner.country)],
     // The browser filled in the zone. It says something only when the person went on.
     ['zone', owner.country && owner.zone.replaceAll('_', ' ')], ['drive', owner.drive && `${owner.drive}:`],
   ];
-  const facts = all.filter(([key, value]) => value && (step.state !== 'stopped' || !OWNERS.includes(key))).map(([key, value, own]): Fact => ({ name: t(key), value, own }));
+  const facts = all.filter(([key, value]) => value && (step !== 'stopped' || !OWNERS.includes(key))).map(([key, value, own]): Fact => ({ name: t(key), value, own }));
 
   return (
     <>
@@ -81,7 +81,7 @@ export function Page({ words, draftWord }: { words: Words; draftWord?: string })
           </div>
           <Questions words={words} answers={{ ...answers, screen: answers.screen ?? (screen.state === 'read' ? 'letters' : undefined) }} onAnswer={answer} />
         </div>
-        <div className="desk"><Sheet sheet={sheet} words={words} facts={facts} reading={reading} onAgain={dirty ? again : undefined} /></div>
+        <div className="desk"><Sheet sheet={sheet} answers={answers} words={words} facts={facts} reading={reading} reason={folder.state === 'problem' ? why(folder.problem) : undefined} onAgain={dirty ? again : undefined} /></div>
         <OwnerForm words={words} owner={owner} step={step} needs={needs} onChange={tellOwner} />
       </main>
     </>
