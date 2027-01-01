@@ -109,6 +109,7 @@
     <string name="no">Nem</string>
     <string name="noAnswer">A régi gép nem válaszol.</string>
     <string name="noChange">Még nem változott semmi.</string>
+    <string name="noDetails">A részletek itt már nem mutathatók meg.</string>
     <string name="notConnected">A régi gép még nincs csatlakoztatva.</string>
     <string name="noted">Feljegyezve.</string>
     <string name="nothing">Nincs mit beírni.</string>

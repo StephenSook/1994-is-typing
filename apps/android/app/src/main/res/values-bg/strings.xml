@@ -109,6 +109,7 @@
     <string name="no">Не</string>
     <string name="noAnswer">Старият компютър не отговаря.</string>
     <string name="noChange">Още нищо не е променено.</string>
+    <string name="noDetails">Подробностите вече не могат да се покажат тук.</string>
     <string name="notConnected">Старият компютър още не е свързан.</string>
     <string name="noted">Отбелязано.</string>
     <string name="nothing">Няма нищо за писане.</string>

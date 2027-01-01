@@ -42,6 +42,8 @@ class Refusal(val code: String?, val status: Int?, val word: Word? = null, /** T
     enum class TooMuch(val text: String) { Wide("search_too_wide"), Large("answer_too_large") }
     /** Does it say that this person may not see the book now? For a question about the book, not for a wish. */
     val isNo get() = isNo(status) && tooMuch == null
+    /** Nobody had time, or something in between answered. */
+    val isNoAnswer get() = isNoAnswer(status)
 }
 
 /**

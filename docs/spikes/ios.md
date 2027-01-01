@@ -87,7 +87,9 @@ Everything that is heard about an entry goes through one class, `Book`, and ever
 - The shop's values stand on the screen only while the right to see them was confirmed in the last 30 seconds. They are records, previews, receipts, the old screen, and what the shop put into a box that nobody touched.
 - A no from the shop hides them at once. Only a question or a line that began after the no confirms the right again, and never one of the session before.
 - A search, and the reading of a record, never repeat because of their own no. The person asks again with a tap. A search that is too wide says so and hides nothing.
-- A 401 or a 410 ends the shop, also at the preview of an undo. Two calls are left out: those around an invitation, and the one that wakes the machine. A late one from the session before ends nothing.
+- A 401 or a 410 ends the shop, also at the preview of an undo. The call that wakes the machine hears it too. Only the calls around an invitation are left out. A late one from the session before ends nothing.
+- When the network goes, or the line was silent for 25 seconds, plain Saved goes at once. Only the answer to a question from after that brings it back. This holds when the phone slept with its timers: the old line is given up before anything is drawn.
+- A record that is being changed is read again by itself when the right is back. No answer: again with the growing wait. A no: only with Save.
 - A record that is being changed loses its values with them. Its key, its version and the boxes that the person touched stay, and Save reads the record again first.
 - What was typed waits after a 401 for the same person. It goes when another person signs in. A guest is the session itself, so a guest who opens a new shop is another person, and the app asks before anything goes.
 - **No value of the shop is ever written to the disk.** The phone keeps the version, the state and the time of the proof. So a restart reads the receipt again, and a full disk leaves nothing behind.

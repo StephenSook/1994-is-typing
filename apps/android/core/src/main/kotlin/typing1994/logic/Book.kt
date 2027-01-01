@@ -171,8 +171,14 @@ class Book(
         calls { if (it.id in all) it.copy(late = true) else it }
         changeAll { it.copy(plain = false) }
     }
-    /** The network is gone. What is proven is true still, and has its time from now on. */
-    fun offline() = changeAll { it.copy(plain = false) }
+    /**
+     * The network is gone. What is proven is true still, and has its time from now on. The shop can go on meanwhile, so an answer to a question
+     * from before does not bring plain Saved back.
+     */
+    fun offline() {
+        calls { if (it.id in all) it.copy(late = true) else it }
+        changeAll { it.copy(plain = false) }
+    }
     /** Each message of a line that brought its picture confirms the right (rule 13). */
     fun speaks(now: Long) { if (wire == Wire.Open) right = right.confirm(wireBegan, now) }
 

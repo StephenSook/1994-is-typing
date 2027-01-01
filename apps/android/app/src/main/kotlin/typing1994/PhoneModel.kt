@@ -4,8 +4,11 @@ package typing1994
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import typing1994.contract.EditsRow
 import typing1994.contract.Field
@@ -36,6 +39,8 @@ import typing1994.logic.Refusal
 import typing1994.logic.Same
 import typing1994.logic.Say
 import typing1994.logic.Stake
+import typing1994.logic.Times
+import typing1994.logic.UnclearAnswer
 import typing1994.logic.UndoCannot
 import typing1994.logic.UndoSlow
 import typing1994.logic.WouldLose
@@ -117,7 +122,7 @@ class PhoneModel(val line: Line, val form: Form, val program: Program, private v
 
     init {
         line.onLetGo = ::letGo
-        line.onShow = { if (draft.isBare && !readRefused) readAgain() }
+        line.onShow = { if (draft.isBare && !readRefused) { readFails = 0; readAgain() } }
         line.inForm = { draft.takeUnless { it.isEmpty }?.shopId }
         if (!line.keeps()) trouble = Trouble.Full
         // What was being written when Android ended the app.
@@ -140,7 +145,10 @@ class PhoneModel(val line: Line, val form: Form, val program: Program, private v
         val row = draft.row ?: return
         readRefused = false
         launch { l ->
-            val now = try { l.again(row.key) } catch (e: Refusal) { if (!tapped && draft.row == row && e.isNo) readRefused = true; throw e }
+            val now = try { l.again(row.key) } catch (e: Exception) {
+                if (draft.row == row) { if (!tapped && e is Refusal && e.isNo) readRefused = true; readLater(e) }
+                throw e
+            }
             if (draft.row == row) draft = draft.readAgain(now, form)
         }
     }
@@ -149,6 +157,20 @@ class PhoneModel(val line: Line, val form: Form, val program: Program, private v
      * of its own no.
      */
     private var readRefused = false
+    /** How often in a row nobody answered that reading, and the next one that waits. */
+    private var readFails = 0
+    private var nextRead: Job? = null
+    /** Nobody answered, which says nothing about the record. So it is asked for again, a little later each time. */
+    private fun readLater(error: Exception) {
+        if (!(error is IOException || error is UnclearAnswer || error is Refusal && error.isNoAnswer)) return
+        readFails++
+        nextRead?.cancel()
+        nextRead = scope.launch {
+            do delay(maxOf((error as? Refusal)?.after ?: 0, Times.waitAfter(readFails))) while (!line.mayAsk)
+            // Without the right to see nobody asks. When it is there again the reading begins by itself.
+            if (draft.isBare && line.news.value.mayShow) readAgain()
+        }
+    }
     val writing get() = if (draft.row != null) Writing.Change else if (draft.isEmpty) Writing.Nothing else Writing.Words
     /** What goes away with the shop of now. Null = it cannot be counted, and then nothing may go. */
     fun leaving(now: Now = line.news.value): Leaving? = now.stake?.let { Leaving(it, writing) }

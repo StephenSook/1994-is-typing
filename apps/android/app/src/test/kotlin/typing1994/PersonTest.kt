@@ -8,6 +8,7 @@ import androidx.test.core.app.ApplicationProvider
 import java.io.IOException
 import java.time.Instant
 import java.util.UUID
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
@@ -58,6 +59,14 @@ class PersonTest {
     private val instead = mutableMapOf<String, () -> Reply>()
     private val sent = mutableListOf<JsonObject>()
     private var finds = 0
+    /** How often each call came, and how many lines were opened. */
+    private val asked = mutableMapOf<String, Int>()
+    private var lines = 0
+    /** The phone slept for so long: the clock went on and no timer ran. */
+    private var slept = 0L
+    private var looking = true
+    /** An answer to read_job that is long on its way. */
+    private var slow: CompletableDeferred<Reply>? = null
     private lateinit var scope: CoroutineScope
     private lateinit var db: Db
     private lateinit var line: Line
@@ -66,7 +75,7 @@ class PersonTest {
 
     private fun open() {
         val hands = StandardTestDispatcher(clock)
-        val time = { START + clock.currentTime }
+        val time = { START + clock.currentTime + slept }
         scope = CoroutineScope(SupervisorJob() + hands)
         db = Db(context, file)
         val keys = object : Safe { override fun seal(plain: String) = plain; override fun open(sealed: String) = sealed; override fun forget() = Unit }
@@ -74,8 +83,8 @@ class PersonTest {
         seq = 0
         line = Line(
             Addresses("https://db.example.org", "k", "https://gate.example.org"), Session(db, keys, time, db::store, newId, CUSTOMER), CUSTOMER, SCCV, scope,
-            { _, url, _, body -> called(url.substringAfterLast('/'), Contract.json.parseToJsonElement(body ?: "null") as? JsonObject ?: JsonObject(emptyMap())) },
-            { _, _, ears -> Socket(ears).also { socket = it } }, time, newId, disk = hands,
+            { _, url, _, body -> slow?.takeIf { url.endsWith("/read_job") }?.await() ?: called(url.substringAfterLast('/'), Contract.json.parseToJsonElement(body ?: "null") as? JsonObject ?: JsonObject(emptyMap())) },
+            { _, _, ears -> Socket(ears).also { socket = it; lines++ } }, time, newId, seen = { looking }, disk = hands,
         )
         phone = PhoneModel(line, CUSTOMER, SCCV, scope, newId)
         line.setOnline(true)
@@ -90,6 +99,7 @@ class PersonTest {
     @After fun end() { close(); context.deleteDatabase(file) }
 
     private fun called(name: String, body: JsonObject): Reply {
+        asked.merge(name, 1, Int::plus)
         if (name == "find_records") finds++
         if (name == "add_job") sent += body.getValue("job").jsonObject
         instead[name]?.let { return it() }
@@ -224,6 +234,117 @@ class PersonTest {
         assertEquals("the search of the person, and one reading", 2, finds)
         assertFalse(phone.save(Reader())); rest()
         assertEquals("a tap asks", 3, finds)
+    }
+
+    // ---------- the phone comes back ----------
+
+    private fun isPlain(id: String) = now.said(id).let { it.status.say == Say.Saved && it.before == null }
+    private fun provenEntry(): String {
+        open(); picture()
+        val id = save("Maria")
+        jobs[id] = saved(id)
+        picture(1, jobs.getValue(id)); goOn(2)
+        assertTrue("the control: ${now.said(id)}", isPlain(id))
+        return id
+    }
+    /** A question from before the network went can have its answer after it came back. The shop can have taken the entry back in between. */
+    @Test fun `plain Saved goes with the network and only a new question brings it back`() {
+        val id = provenEntry()
+        val old = Contract.json.encodeToString(JobInSnapshot.serializer(), jobs.getValue(id)).dropLast(1) + ""","shopId":"${now.shopId}","rightsVersion":$rights}"""
+        slow = CompletableDeferred()
+        does { line.ask(id) }
+        line.setOnline(false); rest()
+        assertEquals("with its time", Say.Saved to JobState.Saved, now.said(id).let { it.status.say to it.before })
+        val late = slow!!
+        slow = null
+        instead["read_job"] = { throw IOException("no network") }
+        line.setOnline(true); rest()
+        late.complete(Reply(200, old)); rest()
+        assertFalse("an answer from before the network went", isPlain(id))
+        instead.clear()
+        for (i in 0 until 5) { if (socket?.closed == true) nextLine(); goOn(1) }
+        assertTrue("the way is open: a new question brings it back", isPlain(id))
+    }
+    /** The timers sleep with the phone, and the clock goes on. */
+    @Test fun `eight minutes in a pocket leave nothing old on the screen`() = pocket(buffered = false)
+    @Test fun `a message that waited on the old line brings nothing back`() = pocket(buffered = true)
+    private fun pocket(buffered: Boolean) {
+        val id = provenEntry()
+        looking = false; line.look(); rest()
+        val (old, before) = socket!! to lines
+        slept = 480_000
+        instead["read_job"] = { throw IOException("no network") }
+        if (buffered) {
+            old.ears.message("""{"shopId":"${now.shopId}","fence":7,"seq":${++seq},"t":"here"}""")
+            assertFalse("before anybody looks", isPlain(id))
+        }
+        looking = true; line.look()
+        // Nothing ran since, so this is what the first picture shows.
+        assertEquals(Triple(false, false, true), Triple(now.mayShow, isPlain(id), old.closed))
+        rest()
+        if (buffered) goOn(2)
+        assertEquals("the next line is there, and it said nothing yet", Triple(false, false, before + 1), Triple(now.mayShow, isPlain(id), lines))
+    }
+    private fun bare() {
+        open(); picture()
+        var found: Found? = null
+        does { found = phone.find("ann")!!.single() }
+        phone.open(found!!)
+    }
+    @Test fun `a no to the record of a change makes no loop`() {
+        bare()
+        finds = 0; asked.clear(); lines = 0
+        instead["find_records"] = { Reply(403, "{}") }
+        does { phone.find("x") }
+        assertTrue(phone.draft.isBare && !now.mayShow)
+        // Every new line has its picture at once, for thirty seconds.
+        var pictured = 0
+        repeat(30) { goOn(1); if (lines > pictured) { pictured = lines; seq = 0; picture() } }
+        assertEquals("the search of the person, and one reading", 2, finds)
+        assertTrue("${asked["door"]} doors and $lines lines", asked.getValue("door") <= 3 && lines in 1..3)
+        assertTrue("the control: the right is there again", now.mayShow && phone.draft.isBare)
+    }
+    @Test fun `a record that nobody had time to read is asked for again with a growing wait`() {
+        bare()
+        line.setOnline(false); goOn(40)
+        assertTrue(phone.draft.isBare)
+        instead["find_records"] = { Reply(503, "") }
+        finds = 0
+        line.setOnline(true); rest()
+        nextLine()
+        assertEquals(1 to true, finds to phone.draft.isBare)
+        fun second() { socket!!.ears.message("""{"shopId":"${now.shopId}","fence":7,"seq":${++seq},"t":"here"}"""); goOn(1) }
+        val times = (1..20).filter { val before = finds; second(); finds > before }
+        assertTrue("asked at the seconds $times", times.size in 3..5)
+        assertTrue("the wait grows: $times", times.takeLast(2).let { it[1] - it[0] } >= 4)
+        instead.clear()
+        for (i in 0 until 40) if (phone.draft.isBare) second()
+        assertFalse("it is not stuck", phone.draft.isBare)
+    }
+    @Test fun `a no to the wake ends the shop only when the session is over`() {
+        for (status in listOf(401, 410, 403, 503)) {
+            instead["wake"] = { Reply(status, "{}") }
+            open(); if (socket?.closed == false) picture()
+            if (status in listOf(403, 503)) assertTrue("$status", now.link == Link.Open && now.mayShow)
+            else assertEquals("$status", Triple(Link.Ended, false, status == 410), Triple(now.link, now.mayShow, now.shopIsOver))
+            close(); context.deleteDatabase(file); socket = null
+        }
+        instead.clear(); open()
+    }
+    @Test fun `after a no nobody reads that the connection is lost`() {
+        open(); picture()
+        val words = Words(context)
+        instead["door"] = { Reply(403, "{}") }
+        line.again(); rest()
+        assertEquals(Link.Lost to context.getString(R.string.noDetails), now.link to words.hidden(now))
+        instead["door"] = { throw IOException("no network") }
+        line.again(); rest()
+        assertEquals(Link.Lost to context.getString(R.string.lostLine), now.link to words.hidden(now))
+    }
+    @Test fun `a copy that was put back says Restored`() {
+        val id = provenEntry()
+        val restored = now.copy(mine = now.mine.map { it.copy(kind = JobKind.Restore) })
+        assertEquals(context.getString(R.string.saved) to context.getString(R.string.restore), Words(context).told(now, id, SCCV).title to Words(context).told(restored, id, SCCV).title)
     }
 
     // ---------- the same person, and another one ----------

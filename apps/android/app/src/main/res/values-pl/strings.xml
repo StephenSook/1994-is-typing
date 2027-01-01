@@ -111,6 +111,7 @@
     <string name="no">Nie</string>
     <string name="noAnswer">Stary komputer nie odpowiada.</string>
     <string name="noChange">Nic jeszcze nie zmieniono.</string>
+    <string name="noDetails">Szczegółów nie można już tu pokazać.</string>
     <string name="notConnected">Stary komputer nie jest jeszcze podłączony.</string>
     <string name="noted">Zanotowano.</string>
     <string name="nothing">Nic do wpisania.</string>

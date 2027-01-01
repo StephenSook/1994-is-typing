@@ -109,6 +109,7 @@
     <string name="no">Hayır</string>
     <string name="noAnswer">Eski bilgisayar yanıt vermiyor.</string>
     <string name="noChange">Henüz değişiklik yok.</string>
+    <string name="noDetails">Ayrıntıları artık burada gösterilemiyor.</string>
     <string name="notConnected">Eski bilgisayar henüz bağlı değil.</string>
     <string name="noted">Not edildi.</string>
     <string name="nothing">Yazılacak bir şey yok.</string>

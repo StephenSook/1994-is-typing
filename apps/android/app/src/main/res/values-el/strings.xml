@@ -109,6 +109,7 @@
     <string name="no">Όχι</string>
     <string name="noAnswer">Ο παλιός υπολογιστής δεν απαντά.</string>
     <string name="noChange">Τίποτε δεν άλλαξε ακόμη.</string>
+    <string name="noDetails">Οι λεπτομέρειες δεν εμφανίζονται πια εδώ.</string>
     <string name="notConnected">Ο παλιός υπολογιστής δεν συνδέθηκε ακόμη.</string>
     <string name="noted">Σημειώθηκε.</string>
     <string name="nothing">Τίποτε για πληκτρολόγηση.</string>

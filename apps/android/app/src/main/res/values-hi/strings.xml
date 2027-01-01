@@ -109,6 +109,7 @@
     <string name="no">नहीं</string>
     <string name="noAnswer">पुराना कंप्यूटर जवाब नहीं दे रहा।</string>
     <string name="noChange">अभी कुछ नहीं बदला है।</string>
+    <string name="noDetails">इसका विवरण अब यहाँ नहीं दिखाया जा सकता।</string>
     <string name="notConnected">पुराना कंप्यूटर अभी जुड़ा नहीं है।</string>
     <string name="noted">नोट किया।</string>
     <string name="nothing">टाइप करने को कुछ नहीं।</string>

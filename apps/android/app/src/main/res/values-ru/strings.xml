@@ -111,6 +111,7 @@
     <string name="no">Нет</string>
     <string name="noAnswer">Старый компьютер не отвечает.</string>
     <string name="noChange">Пока ничего не изменено.</string>
+    <string name="noDetails">Подробности здесь больше нельзя показать.</string>
     <string name="notConnected">Старый компьютер ещё не подключён.</string>
     <string name="noted">Отмечено.</string>
     <string name="nothing">Нечего вводить.</string>

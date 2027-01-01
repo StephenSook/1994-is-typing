@@ -127,13 +127,16 @@ class Live(
         }
     }
 
+    /** Nothing came for so long that this line counts as gone, also when the timer that looks for that slept with the phone. */
+    private val isSilent get() = wire != null && firstSnapshot == null && steady() - heardAt >= Times.LOST_AFTER
+
     /** The app came back to the screen or went away from it. */
     fun looked() {
         if (closed) return
         if (!seen()) { away = away ?: steady(); return }
         val slept = away?.let { steady() - it > SHORT_LOOK } == true
         away = null
-        if (resting) { failures = 0; open() } else if (page.seq > 0 && send(ClientMessage("here"))) {
+        if (resting || isSilent) { failures = 0; open() } else if (page.seq > 0 && send(ClientMessage("here"))) {
             sayHere()
             // Nothing old is shown as the present until the machine has told it all again.
             if (slept) { update(page.copy(needSnapshot = true)); askSnapshot() }
@@ -220,7 +223,7 @@ class Live(
             override fun message(text: String) {
                 if (wire !== current) return
                 // A phone that slept may get old messages before the timer of the new key runs.
-                if (now() >= endsAt) again() else message(current, text)
+                if (now() >= endsAt || isSilent) again() else message(current, text)
             }
             override fun gone() { if (wire === current) again() }
         })

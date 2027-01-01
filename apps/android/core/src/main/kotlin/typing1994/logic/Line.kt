@@ -45,6 +45,8 @@ data class Now(
     val rights: Long = 0,
     /** May the shop's values stand there now? See Right. Whoever shows one of them asks here, and when this ends all of them go. */
     val mayShow: Boolean = false,
+    /** The last word about that was a no, so the line is not lost. The shop says that this person may not see it. */
+    val saysNo: Boolean = false,
     /** The shop itself is over, so nobody can ever be asked about its entries. False = only this session is. */
     val shopIsOver: Boolean = false,
     val phone: Phone = Phone(),
@@ -246,7 +248,7 @@ class Line(
         if (left > 0) {
             hides = scope.launch { delay(left); hides = null; lookAtRight() }
             if (state.value.mayShow) return
-            state.update { it.copy(mayShow = true).typed() }
+            state.update { it.copy(mayShow = true, saysNo = false).typed() }
             onShow()
         } else if (state.value.mayShow) hide()
     }
@@ -264,6 +266,7 @@ class Line(
         book.refused()
         stopUndo()
         hide()
+        state.update { it.copy(saysNo = true) }
         live?.giveUp()
     }
     /**
@@ -519,6 +522,13 @@ class Line(
         book.rests(!online || !seen(), steady())
         settle()
     }
+    /** Without a network and with the app away nobody asks. */
+    val mayAsk get() = online && seen()
+    /** Only the wakes of the session of now come here. A 401 or a 410 says the same there as everywhere. */
+    private fun wakeFailed(error: Exception) {
+        onError(error)
+        if (error is Refusal && error.status in SHOP_OVER && shop != null) over(error.status!!)
+    }
     /** The app is on the screen, or the network came back. */
     fun look() {
         if (addresses == null) return
@@ -560,7 +570,7 @@ class Line(
                 val left = !session.stake(old.shopId).isNone || session.mine().any { it.shopId == old.shopId } || session.held()?.draft?.shopId == old.shopId || inForm() == old.shopId
                 if (left) { over(410); return null }
             }
-            val client = Backend(checkNotNull(addresses), http, scope, kept?.let { DoorRequest(CONTRACT_VERSION, it.shopId, it.guestCredential) }, onError)
+            val client = Backend(checkNotNull(addresses), http, scope, kept?.let { DoorRequest(CONTRACT_VERSION, it.shopId, it.guestCredential) }, ::wakeFailed)
             if (kept != null) return openLine(client, kept)
             enter(client, client.openGuestShop(), asked) { session.enter(it, takesDraft = true) }
         }
@@ -662,7 +672,7 @@ class Line(
         val was = state.value.link
         try {
             opening.withLock {
-                val client = Backend(at, http, scope, null, onError)
+                val client = Backend(at, http, scope, null, ::wakeFailed)
                 enter(client, next(client), asked, write)
             }
         } catch (e: Exception) {
@@ -702,7 +712,7 @@ class Line(
             // A slow failure from before the end, or from before the last no, says nothing about now.
             if (here == visit && turn == state.value.turn) {
                 heardNo(e)
-                state.update { if (it.link == Link.Ended) it else it.copy(link = Link.Lost) }
+                state.update { if (it.link == Link.Ended) it else it.copy(link = Link.Lost, saysNo = it.saysNo && e is Refusal && e.isNo) }
             }
             throw e
         }
@@ -1027,7 +1037,7 @@ class Line(
         sending.clear()
         mayLook = null
         hides?.cancel()
-        state.update { it.copy(page = null, entries = emptyMap(), mayShow = false, shopIsOver = false, typed = null, mine = it.mine.map(Mine::letGo), turn = it.turn + 1) }
+        state.update { it.copy(page = null, entries = emptyMap(), mayShow = false, saysNo = false, shopIsOver = false, typed = null, mine = it.mine.map(Mine::letGo), turn = it.turn + 1) }
     }
 
     private fun closeLine() {

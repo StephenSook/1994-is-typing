@@ -1,6 +1,6 @@
 // The phone comes back: from a place without a network, from eight minutes in a pocket, from a shop that said no or had no time. Nothing old may
 // stand there as the present, and nothing may ask without an end or wait for ever. The same cases as
-// apps/android/app/src/test/kotlin/typing1994/BackTest.kt.
+// apps/android/app/src/test/kotlin/typing1994/PersonTest.kt.
 import Foundation
 import Testing
 @testable import Kit

@@ -110,6 +110,7 @@
     <string name="no">No</string>
     <string name="noAnswer">The old computer does not answer.</string>
     <string name="noChange">Nothing is changed yet.</string>
+    <string name="noDetails">Its details can no longer be shown here.</string>
     <string name="notConnected">The old computer is not connected yet.</string>
     <string name="noted">Noted.</string>
     <string name="nothing">Nothing to type.</string>

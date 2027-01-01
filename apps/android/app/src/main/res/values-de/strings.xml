@@ -109,6 +109,7 @@
     <string name="no">Nein</string>
     <string name="noAnswer">Der alte Rechner antwortet nicht.</string>
     <string name="noChange">Noch nichts geändert.</string>
+    <string name="noDetails">Die Einzelheiten können hier nicht mehr gezeigt werden.</string>
     <string name="notConnected">Der alte Rechner ist noch nicht verbunden.</string>
     <string name="noted">Notiert.</string>
     <string name="nothing">Nichts zu tippen.</string>

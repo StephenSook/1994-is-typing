@@ -110,6 +110,7 @@
     <string name="no">No</string>
     <string name="noAnswer">El ordenador antiguo no responde.</string>
     <string name="noChange">Aún no hay cambios.</string>
+    <string name="noDetails">Sus detalles ya no se pueden mostrar aquí.</string>
     <string name="notConnected">El ordenador antiguo aún no está conectado.</string>
     <string name="noted">Anotado.</string>
     <string name="nothing">Nada que escribir.</string>

@@ -110,6 +110,7 @@
     <string name="no">Не</string>
     <string name="noAnswer">Стари рачунар не одговара.</string>
     <string name="noChange">Још ништа није измењено.</string>
+    <string name="noDetails">Детаљи се овде више не могу приказати.</string>
     <string name="notConnected">Стари рачунар још није повезан.</string>
     <string name="noted">Забележено.</string>
     <string name="nothing">Нема шта да се куца.</string>

@@ -110,6 +110,7 @@
     <string name="no">לא</string>
     <string name="noAnswer">המחשב הישן לא עונה.</string>
     <string name="noChange">עוד לא השתנה דבר.</string>
+    <string name="noDetails">אי אפשר עוד להציג כאן את הפרטים.</string>
     <string name="notConnected">המחשב הישן עדיין לא מחובר.</string>
     <string name="noted">נרשם.</string>
     <string name="nothing">אין מה להקליד.</string>
