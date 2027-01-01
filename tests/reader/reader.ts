@@ -56,7 +56,7 @@ export async function standIn(page: Page): Promise<Reader> {
     const before = new Map<Element, string>();
     new MutationObserver(() => {
       for (const el of document.querySelectorAll('[role=status], [role=alert]')) {
-        const now = el.checkVisibility() ? [...el.querySelectorAll('p')].map(text).join('. ') || text(el) : '';
+        const now = el.checkVisibility() ? [...el.querySelectorAll('p, .old-words')].map(text).join('. ') || text(el) : '';
         if (before.get(el) !== now) { before.set(el, now); if (now) speak(now); }
       }
     }).observe(document, { subtree: true, childList: true, characterData: true });

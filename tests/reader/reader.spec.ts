@@ -27,6 +27,8 @@ class Visit {
   readonly reader: Reader;
   constructor(page: Page, reader: Reader) { this.page = page; this.reader = reader; }
 
+  /** The state of the entry. Under it there can be a second place, which speaks about an undo. */
+  get answer() { return this.page.locator('.ph-foot [role=status]').first(); }
   get heard() { return this.reader.heard; }
   since = (at: number) => this.heard.filter((one) => one.at >= at);
   async rules(set: object) { return (await this.page.context().request.post('/control', { data: { set } })).json() as Promise<{ jobs: { state: string }[] }>; }
@@ -60,7 +62,7 @@ class Visit {
    */
   async arrive() {
     await this.page.goto('/');
-    await expect(this.page.locator('.ph-foot [role=status]')).toContainText('Saved', { timeout: 60000 });
+    await expect(this.answer).toContainText('Saved', { timeout: 60000 });
     await this.quiet(SETTLE * 2);
     expect(this.reader.beats(), 'somebody listens').toBeGreaterThan(0);
     await this.step('goes into the page', this.reader.begin);
@@ -170,8 +172,7 @@ test('one save', async ({ visit }) => {
   await visit.arrive();
   await visit.firstBox();
   const from = await visit.fill('Sample, Ann', () => visit.rules({ hold: true }));
-  const answer = visit.page.locator('.ph-foot [role=status]');
-  await expect(answer).toContainText('Checking the file', { timeout: 60000 });
+  await expect(visit.answer).toContainText('Checking the file', { timeout: 60000 });
   // The check has the file, and nobody lets it answer. For six seconds there is no receipt, so nobody may say Saved.
   const beats = visit.reader.beats();
   await pause(real ? 6000 : 1800);
@@ -180,7 +181,7 @@ test('one save', async ({ visit }) => {
   expect(visit.reader.beats(), 'somebody listened all the time').toBeGreaterThan(beats);
   const receipt = Date.now();
   await visit.rules({ hold: false });
-  await expect(answer).toContainText('Saved');
+  await expect(visit.answer).toContainText('Saved');
   await pause(real ? 6000 : 1800);
   const end = Date.now();
   visit.faults.push(...states(visit.answers(from), visit.since(from), end), ...savedAfter(receipt, visit.since(from)));
@@ -224,7 +225,7 @@ test('a no of the old program is spoken with its reason', async ({ visit }) => {
   await visit.arrive();
   await visit.firstBox();
   const from = await visit.fill('Sample, Bob', () => visit.rules({ end: 'refused' }));
-  await expect(visit.page.locator('.ph-foot [role=status]')).toContainText('The old program said no', { timeout: 60000 });
+  await expect(visit.answer).toContainText('The old program said no', { timeout: 60000 });
   await pause(real ? 10000 : 1800);
   const spoken = visit.since(from);
   // The reason is in the words of the old program, which is Portuguese.
