@@ -753,3 +753,22 @@ it('an entry that the shop did not find is asked about again when a new picture 
   await vi.waitFor(() => expect(page.key()).toBe('saved'));
   page.line.close();
 });
+
+it('a page that cannot tell what became of an undo asks the shop about it, and sends no second one for the next yes', async () => {
+  const page = await open();
+  await page.picture([J]);
+  const row = { ...goneRow, key: J.receipt.changedRowKey!, before: { code: J.receipt.changedRowKey! } };
+  const yes = (previewId: string) => page.line.undo({ previewId, targetJobId: J.id, expectedHead: 8, gone: [row], laterJobs: 0, endsAt: LATER });
+  const asked: string[] = [];
+  const waiting = (id: string) => waitingJob({ id, kind: 'undo' });
+  page.others.request_undo = async ({ request_id: id }) => { asked.push(id as string); return waiting(id as string); };
+  page.database.read_job = async (id) => (id === J.id ? J : waiting(id));
+  await yes(S);
+  // Two things under one version: here it is a word that nobody can use.
+  await page.picture([J, { ...waiting(asked[0]!), state: 'typing' }]);
+  await page.picture([J, { ...waiting(asked[0]!), state: 'checking' }]);
+  expect(page.now.get().page!.jobs.get(asked[0]!)?.state).toBe('unsure');
+  await yes(crypto.randomUUID()).catch(quiet);
+  expect(asked).toHaveLength(1);
+  page.line.close();
+});

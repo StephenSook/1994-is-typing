@@ -473,13 +473,15 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     const here = shop!.shopId;
     // What was taken back in the meantime is not taken back a second time.
     const done = (job: JobInSnapshot | undefined) => settled(job) && !(job?.state === 'saved' && kind === 'undo');
-    const before = session.mine().find((e) => e.kind === kind && e.of === of && e.shopId === here && e.tried && !done(jobOf(now.get(), e.id)));
+    // A page that cannot tell knows nothing of it. Then the shop is asked below.
+    const over = (id: string) => { const job = jobOf(now.get(), id); return job?.state !== 'unsure' && done(job); };
+    const before = session.mine().find((e) => e.kind === kind && e.of === of && e.shopId === here && e.tried && !over(e.id));
     let job = before ? await known(before) : null;
     // That one had its answer and is over, so this is a new wish.
-    const over = !!before?.taken && !!job && done(job);
-    if (over) job = null;
+    const ended = !!before?.taken && !!job && done(job);
+    if (ended) job = null;
     // A yes to another preview is another request. The first one can still arrive, so it keeps its own number.
-    const id = before && !over && before.preview === from?.preview ? before.id : crypto.randomUUID();
+    const id = before && !ended && before.preview === from?.preview ? before.id : crypto.randomUUID();
     if (!job) {
       may();
       const entry: Mine = { formId: form.id, formVersion: form.version, values: {}, send: {}, ...from, ...NEW, id, kind, of, shopId: here, tried: true };
