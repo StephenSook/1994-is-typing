@@ -18,6 +18,8 @@ const loop = new MessageChannel(); // js-dos sleeps by sending itself a message 
 let M: Engine;
 let base = 0;
 let video = 0;
+/** 80 letters in a row, in colour. The cash register sets mode 2, which is the same on this card. */
+const letters = (mode: number | undefined) => mode === 2 || mode === 3;
 
 function places(want: Uint8Array, from: number, size: number) {
   const hits: number[] = [];
@@ -37,7 +39,7 @@ function find() {
   const from = M.memoryContents.memBase;
   const copy = M.HEAPU8.slice(from, from + 0x100000);
   const cells = copy.subarray(0xb8000, 0xb8fa0);
-  if (copy[0x449] !== 3 || cells.filter((b, i) => !(i & 1) && b > 32).length < 80) return false; // a picture, or nearly nothing
+  if (!letters(copy[0x449]) || cells.filter((b, i) => !(i & 1) && b > 32).length < 80) return false; // a picture, or nearly nothing
   const bios = places(copy.subarray(0x400, 0x500), from, 0x100000);
   const screen = places(cells, from, 0x100000);
   if (bios.length !== 1 || screen.length !== 1) return false;
@@ -77,9 +79,9 @@ const jobs = {
     for (const [name, bytes] of files) M.FS.writeFile(`${BOOK}/${name}`, bytes);
     M.messageHandler({ data: { name: 'wc-run', props: { sessionId: 'eac' } } });
   },
-  /** The letters as bytes, where the cursor stands, and how many keys still wait. Nothing while there is only a picture. */
-  look: () => (find() && M.HEAPU8[base + 0x449] === 3
-    ? { cells: Array.from({ length: 2000 }, (_, i) => M.HEAPU8[video + 2 * i]!), cursor: [M.HEAPU8[base + 0x451]!, M.HEAPU8[base + 0x450]!], waiting: ((word(0x41c) - word(0x41a) + 32) % 32) / 2 }
+  /** The letters as bytes, their colours, where the cursor stands, and how many keys still wait. Nothing while there is only a picture. */
+  look: () => (find() && letters(M.HEAPU8[base + 0x449])
+    ? { cells: Array.from({ length: 2000 }, (_, i) => M.HEAPU8[video + 2 * i]!), colours: Array.from({ length: 2000 }, (_, i) => M.HEAPU8[video + 2 * i + 1]!), cursor: [M.HEAPU8[base + 0x451]!, M.HEAPU8[base + 0x450]!], waiting: ((word(0x41c) - word(0x41a) + 32) % 32) / 2 }
     : undefined),
   /** Puts a key where the BIOS keeps waiting keys. A keyboard program for Brazil does the same. */
   press({ letter, scan }: Extract<Ask, { op: 'press' }>) {

@@ -1,13 +1,13 @@
 # What Camera 3 keeps of a name with accents
 
-Camera 3 keeps an index by name in `SOCIOS01.CDX`, made by the rule `EAC(NOME_SOCIO)`. `EAC` is a function of the program itself. This page says only what its bytes show in 37 saves of December 31, 2026. Nobody read the program's code for it.
+Camera 3 keeps an index by name in `SOCIOS01.CDX`, made by the rule `EAC(NOME_SOCIO)`. `EAC` is a function of the program itself. This page says only what its bytes show in 37 saves of December 31, 2026. Two more, `maria` and `jose`, belong to the small letters below. Nobody read the program's code for it.
 
 ## What came out
 
 1. **All 26 letters go in as their own byte of code page 860**, at the first place and in the middle. The box, the record shown again and the customer file hold the same byte. None was refused or changed.
 2. **The key has the plain letter instead, and keeps small and capital apart.** `Á` (86) becomes `A` (41), `á` (a0) becomes `a` (61).
 3. **Each key stands in the index only once.** When the book has JOSE and somebody adds JOSÉ, or the other way round, the second person is in the customer file but gets **no key**: 23 keys for 24 rows. The file `SOCIOS01.CDX` stays as it was. The same happens with the same name twice. The save goes on as always. With `JOSé`, one small letter, it gets a key of its own (`JOSe`).
-4. **The name box makes capitals of a to z, but not of letters with accents.** `José` would become `JOSé`.
+4. **The name box makes capitals of a to z, but not of letters with accents.** `José` typed as it is would become `JOSé`.
 
 | Letter | Byte in the file | Byte in the key | With two presses |
 |---|---|---|---|
@@ -35,7 +35,29 @@ Measured with our own code on December 31, 2026, before any change for this.
 
 - **The form** (`check` in `apps/web/src/phone/rules.ts`, with `programs/camera3/form.json`) lets all 26 letters through as they are. It refuses `'`, `` ` ``, `^` and `~`.
 - **The key gate** gets its bytes from `encode_proven` with `programs/camera3/map.json`. For all these names that gives exactly the bytes that stand in the customer file (`crates/check/tests/camera3_eac.rs`).
-- **Small letters from a to z are a fault in the map.** It says that the name box takes them as typed, and the program makes capitals. Both let `Maria` through. Read in the code and not run: the box then shows something else than what was asked, so the gate stops in the middle of the form and asks a person. The box should say `capitals`, and then `é` would be sent as `É`. Only the name box was tried with small letters here.
+- **Small letters from a to z were a fault in the map.** It said that the name box takes them as typed, and the program makes capitals. Repaired on January 1, 2027, see below.
+
+## Small letters in every text box of our five programs
+
+January 1, 2027. In each text box without a pattern each letter from a to z and the accented small letters of its code page were typed one by one, read from the screen and wiped again. Then the box got a to z and `é` (82), as far as it is long, the record was saved, and the file was read. A box that the program checks itself (`state`, `stock`) got a right value there, and only the single letters before it. All bytes are in `spikes/eac/boxes.json`.
+
+| Program | a to z become capitals | a to z stay small |
+|---|---|---|
+| S.C.C.V. | name, address, city, state | |
+| Camera 3 | name, city, state, identity card, the four persons | address, part of town |
+| Alankar | department, name, part of town, city, what it is | the three address lines, phone, fax |
+| fluxo-caixa | account | |
+| DHPOS | | description. The stock number takes no letter at all |
+
+**No box of any program changes an accented small letter.** `é` stays 82 everywhere, on the screen and in the file.
+
+**The rule.** The boxes of the middle column say `capitals` in the map and the form. Then our own form makes capitals of the whole value, with accents, and says so before Save: `Maria` goes in as `MARIA` and `José` as `JOSÉ`. Before, 13 boxes of Camera 3 and Alankar said `as_typed`. For a name that is also better for the shop: `JOSé` gets the key `JOSe`, which is not found under `JOSE`, and `JOSÉ` gets `JOSE`.
+
+**What it costs.** Code page 437 of Alankar has no `Á À Â Ê Í Ó Ô Ú` and some others. In its five boxes with capitals the form now refuses a small `á`, `í`, `ó` or `ú`, because its capital cannot be kept, and names the letter. `é`, `ä`, `ö`, `ü`, `ç` and `ñ` have their capitals there.
+
+**Tried through the gate.** `crates/mobile/tests/camera3.rs` lets the phone's gate type `SAMPLE, MARIA` and `SAMPLE, JOSÉ` against the screens of the real program, recorded after each key. All 30 keys are the same and the names are read back. The files hold `4d 41 52 49 41` and `4a 4f 53 90` (`camera3-eac-maria.json`, `camera3-eac-jose.json`). With the old rule the gate typed `Maria`, saw `MARIA` and stopped.
+
+**What this does not show.** With the real map the gate does not work in Camera 3 yet. Three steps of its way back to the record wait for no words, so no session starts. And the word of its danger key, `Exclusões`, stands in the menu in front of the form, so no key goes out. The test puts the words in and takes the danger key out, in its own copy only.
 
 ## The saves
 
@@ -52,6 +74,7 @@ It also prints the name and the key of each save. `camera3-eac.json` lists all s
 ```sh
 pnpm exec node spikes/eac/run.mjs control    # one save that we have from the other emulator, once more
 pnpm exec node spikes/eac/run.mjs write      # all saves, about 70 seconds each
+pnpm exec node spikes/eac/boxes.mjs          # small letters in every text box of the five programs
 ```
 
 - The unchanged `CAM3.EXE` runs in js-dos in a headless Chromium, on a copy of the book that is thrown away. All people are invented.
