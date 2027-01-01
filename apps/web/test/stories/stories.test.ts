@@ -1,24 +1,24 @@
 // The shared stories: what this page says after the same things happened. The phones answer the same file. See packages/contract/stories/README.md.
-import type { JobInSnapshot, Vals } from '@1994/contract';
+import type { Form, JobInSnapshot, Role, Vals } from '@1994/contract';
 import { createHash } from 'node:crypto';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import file from '../../../../packages/contract/stories/stories.json';
-import { sccv } from '../../src/app/programs/sccv';
+import { customer, sccv } from '../../src/app/programs/sccv';
 import { statusOf } from '../../src/app/usePhone';
 import { receiptIds } from '../../src/desk/roomFacts';
 import { loadWords } from '../../src/words';
 import { device, type Hears } from './device';
 
 /** A file with fewer stories than it had is not a file that we agree with. */
-const STORIES = 54;
-interface Step { do: string; hears?: Hears; seq?: number; headRev?: number; eventNo?: number; rightsVersion?: number; jobs?: unknown[]; job?: unknown; shop?: string; words?: Vals; text?: string }
+const STORIES = 60;
+interface Step { do: string; hears?: Hears; seq?: number; headRev?: number; eventNo?: number; rightsVersion?: number; jobs?: unknown[]; job?: unknown; shop?: string; words?: Vals; text?: string; hiddenFor?: Partial<Record<string, Role[]>> }
 interface Story {
   name: string; about: string; words: Vals; send: Vals; steps: Step[]; say?: string; counts?: { never: number; unknown: number; refused: number };
   asks?: boolean; sends?: number; form?: Vals; leftOut?: string; notWithout?: { has: string; why: string };
 }
 const stories = file as unknown as Story[];
 const KEYS = ['name', 'about', 'words', 'send', 'steps', 'say', 'counts', 'asks', 'sends', 'form', 'leftOut', 'notWithout'];
-const STEP_KEYS = ['do', 'hears', 'seq', 'headRev', 'eventNo', 'rightsVersion', 'jobs', 'job', 'shop', 'words', 'text'];
+const STEP_KEYS = ['do', 'hears', 'seq', 'headRev', 'eventNo', 'rightsVersion', 'jobs', 'job', 'shop', 'words', 'text', 'hiddenFor'];
 /** What a story can need that not every client has. This page has all of it. */
 const HAS = new Set(['old_shops']);
 /** The states of the page in the words of the file. */
@@ -79,6 +79,10 @@ it.each(stories)('$name', async (story) => {
       case 'event': {
         if (step.shop && step.shop !== 'other') throw Error(`A shop that this runner does not know: ${step.shop}`);
         return own.machine({ t: 'job', seq: step.seq, headRev: step.headRev, ...jobOf(step.job) }, !!step.shop);
+      }
+      case 'form': {
+        const form: Form = { ...customer, fields: customer.fields.map((f) => ({ ...f, hiddenFor: step.hiddenFor![f.key] ?? f.hiddenFor })) };
+        return own.does(() => own.tab.now.set({ form }));
       }
       case 'noise': return own.noise(real(step.text!));
       case 'shop_ends': return own.end();
