@@ -82,11 +82,11 @@ describe('H2: two files with one name for DOS', () => {
       expect(got.looked).not.toContain(SAME);
       expect(got.open).toContain('CAMERA3/CAM3.HLP, camera3/cam3.hlp');
     }
-    // JavaScript makes MASS out of both of these. For DOS they are two folders, so the help file is missing in the one.
+    // JavaScript makes MASS out of both of these. For DOS they are two folders, so nobody can say that all is the same. It is in the shop, so it is not missing.
     const apart = camera.map(([path, b]): Files[number] => [`SHOP/${path.endsWith('/CAM3.HLP') ? 'MA\u00df' : 'MASS'}/${path.split('/')[1]!}`, b]);
     const got = sheet(await found(apart, 'MASS/CAM3.EXE'));
     expect(got.looked).not.toContain(SAME);
-    expect(got.open).toContain('but not here: CAM3.HLP.');
+    expect(got.open).not.toContain('but not here');
     expect(got.open).not.toContain('same name');
     // A table that stands there twice is no table in two folders.
     const table = fileOf(camera, 'FITAS.DBF');
