@@ -62,6 +62,7 @@ It begins with a client that has a shop, `S`, opened by this device and not by a
 | `snapshot`, `event` | The machine says this on the live line. A number that is left out in `seq` is a message that was lost. A `snapshot` that names no `rightsVersion` has 1. A job in it can have a body or a receipt that the contract refuses. A runner sends it all the same. `shop: other` is a word about a shop that this device is not in |
 | `form` | The shop changes its form: from now on it keeps these boxes from a role, as in `receipts.json`. The next `snapshot` brings the newer rights |
 | `noise` | The machine sends `text` on the live line, and nobody can read it |
+| `wait` | `seconds` go by, and nothing else happens. A question or a send of the client in that time stays on its way until the story says more |
 | `shop_ends` | The door says that the shop is over, and its time is up |
 | `join` | The person follows an invitation to the shop of somebody else |
 | `close`, `open` | The app is closed at this moment, and opened again. A new live line has no word on it yet |
@@ -89,6 +90,7 @@ What has to be true at the end. A key that is not there is not asked, and `leftO
 | `counts` | The entries that no shop said yes to, apart: `never` went out, `unknown` went out and nobody can say, `refused` by the shop. They are what a person reads before everything is deleted |
 | `asks` | The words are in the form again and the person taps Save. True: the client says first that they may be in already. If they are not in the form yet, the runner takes them there as in `take` |
 | `sends` | How often these words went out in the whole story |
+| `lines` | How often the client opened a live line in the whole story, the first one too |
 | `form` | The words that stand in the form |
 
 `say` is one of these. Each client has its own words for them.

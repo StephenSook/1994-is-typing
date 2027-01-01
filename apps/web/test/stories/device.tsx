@@ -41,6 +41,8 @@ export function device(words: Said) {
   /** What each question about a number hears, until the machine or the shop says something newer. */
   let standing: Hears | undefined;
   let answered = 0;
+  /** How often the page opened a live line. */
+  let lines = 0;
   let tab!: Tab;
   const ticket = () => { const shopId = crypto.randomUUID(); return { shopId, guestCredential: shopId, endsAt: LATER }; };
 
@@ -75,7 +77,7 @@ export function device(words: Said) {
       onclose: Wire['onclose'] = null;
       onerror: Wire['onerror'] = null;
       open = true;
-      constructor() { own.socket = this; }
+      constructor() { own.socket = this; lines++; }
       send() { /* The machine answers only what the story says. */ }
       close() { this.open = false; }
     }
@@ -114,7 +116,7 @@ export function device(words: Said) {
   }
 
   return {
-    get tab() { return tab; }, kept, sent, open, close, does, quiet,
+    get tab() { return tab; }, get lines() { return lines; }, kept, sent, open, close, does, quiet,
     async send(hears: Hears) { await this.sendStarts(); await this.sendEnds(hears); },
     /** The entry goes out, and the answer is on its way. */
     async sendStarts() {
@@ -155,6 +157,10 @@ export function device(words: Said) {
       standing = undefined;
       await until('the live line is open', () => !!tab.socket?.open && !!tab.socket.onmessage);
       await does(() => tab.socket!.onmessage!.call(tab.socket as unknown as WebSocket, new MessageEvent('message', { data })));
+    },
+    /** The time goes on, and nothing else happens. */
+    async wait(seconds: number) {
+      for (let n = 0; n < seconds; n++) { await act(async () => { vi.advanceTimersByTime(1000); }); await quiet(); }
     },
     async end() {
       over.add(tab.now.get().shopId!);
