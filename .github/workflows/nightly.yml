@@ -1,12 +1,14 @@
 name: nightly
 # Random days that nobody tried before, four kinds side by side: both phone apps, the page, and the checker of the saves.
 # The start numbers move with the number of the run. A red part names the one number that repeats it (see nightly.py).
-# Standard runners only: they are free for a public repo, a "larger" one never is. It ends by itself after the judging, on February 13, 2027.
+# Standard runners only: they are free for a public repo, a "larger" one never is.
+# The last day is February 13, 2027, the end of the judging. After it the plan stops before its checkout and no part starts, so a run is
+# two jobs of some seconds. The owner of this repo turns it off for good that day: gh workflow disable nightly.yml
 on:
   schedule: [{ cron: "37 8 * * *" }]
   workflow_dispatch:
     inputs:
-      days: { description: "Days in each part. 0 is the full night", type: number, default: 0 }
+      days: { description: "Days in each part, at most 2500. 0 is the full night", type: number, default: 0 }
       night: { description: "Play the days of an earlier night again. 0 is a new one", type: number, default: 0 }
   # A small night, only when the night itself changes.
   pull_request:
@@ -26,16 +28,19 @@ jobs:
     outputs:
       play: ${{ steps.day.outputs.play }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - run: python3 .github/workflows/nightly.py --selftest
       - id: day
         run: |
-          if [ "$(date -u +%Y%m%d)" -le 20270213 ]; then echo "play=yes" >> "$GITHUB_OUTPUT"
-          else echo "::notice::The judging is over. Turn this workflow off."; fi
+          today=$(date -u +%Y%m%d)
+          if [ "$today" -gt 20270213 ]; then echo "play=retired" >> "$GITHUB_OUTPUT"
+          else echo "play=yes" >> "$GITHUB_OUTPUT"; fi
+      - if: steps.day.outputs.play == 'yes'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - if: steps.day.outputs.play == 'yes'
+        run: python3 .github/workflows/nightly.py --selftest
   # An account has 20 jobs at a time, and 5 of them on a Mac. The night takes 11 and 2, so a push in the night still gets its checks.
   android:
     needs: plan
-    if: needs.plan.outputs.play
+    if: needs.plan.outputs.play == 'yes'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     strategy:
@@ -54,7 +59,7 @@ jobs:
         env: { PART: "${{ matrix.part }}" }
   iphone:
     needs: plan
-    if: needs.plan.outputs.play
+    if: needs.plan.outputs.play == 'yes'
     runs-on: xcode-27
     timeout-minutes: 25
     env: { DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer }
@@ -68,7 +73,7 @@ jobs:
         env: { PART: "${{ matrix.part }}" }
   web:
     needs: plan
-    if: needs.plan.outputs.play
+    if: needs.plan.outputs.play == 'yes'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     strategy:
@@ -86,7 +91,7 @@ jobs:
   # One "day" here is one damaged save, and it takes far less than a thousandth of a second, so a small night has more of them.
   saves:
     needs: plan
-    if: needs.plan.outputs.play
+    if: needs.plan.outputs.play == 'yes'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     strategy:
@@ -99,12 +104,18 @@ jobs:
         with: { save-if: false }
       - run: python3 .github/workflows/nightly.py rust --part "$PART" --parts 4 --night "$NIGHT" --runs "$((DAYS * 100))"
         env: { PART: "${{ matrix.part }}" }
-  # One answer for the night. A part that was cancelled or never ran is no pass.
+  # One answer for the night, also when the plan itself is red. A part that was cancelled or never ran is no pass.
   nightly:
     needs: [plan, android, iphone, web, saves]
-    if: always() && needs.plan.outputs.play
+    if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:
-      - run: test "$ALL" = "success success success success success"
-        env: { ALL: "${{ needs.plan.result }} ${{ needs.android.result }} ${{ needs.iphone.result }} ${{ needs.web.result }} ${{ needs.saves.result }}" }
+      - name: verdict
+        run: |
+          case "$PLAY: $ALL" in
+            "yes: success success success success success") ;;
+            "retired: success skipped skipped skipped skipped") echo "::notice::The judging is over. Turn this workflow off." ;;
+            *) echo "::error::No good night. The plan said '$PLAY', and plan, android, iphone, web, saves ended: $ALL"; exit 1 ;;
+          esac
+        env: { PLAY: "${{ needs.plan.outputs.play }}", ALL: "${{ needs.plan.result }} ${{ needs.android.result }} ${{ needs.iphone.result }} ${{ needs.web.result }} ${{ needs.saves.result }}" }
