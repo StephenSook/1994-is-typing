@@ -31,10 +31,10 @@ export function Differences({ found, older, newer, form, say }: Props) {
         return (
           <section key={e.id}>
             <h4><span aria-hidden="true">{sign}</span>{say(word)}: <bdi>{e.title}</bdi></h4>
-            <table>
+            {e.boxes.length > 0 && <table>
               <thead><tr><th scope="col">{say('box')}</th>{e.what !== 'new' && <th scope="col">{copy(older)}</th>}{e.what !== 'gone' && <th scope="col">{copy(newer)}</th>}</tr></thead>
               <tbody>{e.boxes.map((b) => <tr key={b.key}><th scope="row">{label(b.key)}</th>{e.what !== 'new' && <td>{cell(b.before)}</td>}{e.what !== 'gone' && <td>{cell(b.after)}</td>}</tr>)}</tbody>
-            </table>
+            </table>}
             {e.same > 0 && <p>{say('otherBoxes', { n: e.same })}</p>}
             {e.hidden && <p>{say('hidden')}</p>}
           </section>

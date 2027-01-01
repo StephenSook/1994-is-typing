@@ -170,7 +170,8 @@ export function compare(moments: readonly Moment[], older: number, newer: number
     const has = order.filter((k) => before?.[k] !== undefined || after?.[k] !== undefined);
     const moved = has.filter((k) => !before || !after || before[k] !== after[k]);
     const hidden = edits.some((m) => m.hidden);
-    if (!moved.length) continue;
+    // Something that this person may not see can be different, so this is not the same as no difference.
+    if (!moved.length && !hidden) continue;
     entries.push({
       id, what: 'changed', title: titleOf(before ?? after ?? {}, form), same: has.length - moved.length, hidden,
       boxes: moved.map((k) => ({ key: k, before: before?.[k] ?? null, after: after?.[k] ?? null })),

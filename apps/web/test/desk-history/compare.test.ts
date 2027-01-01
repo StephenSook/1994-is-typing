@@ -2,7 +2,8 @@
 import { describe, expect, it } from 'vitest';
 import { compare, momentsOf } from '../../src/desk/history/moments';
 import { boxesFor, isHidden, may } from '../../src/desk/history/rights';
-import { done, form, id, now, sent } from './facts';
+import { initial, receive } from '../../src/phone/store';
+import { done, form, id, now, sent, SHOP } from './facts';
 
 const ana = { name: 'SAMPLE, ANA', postcode: '50010000', state: 'PE' };
 const ben = { name: 'SAMPLE, BEN', postcode: '13010000', state: 'SP' };
@@ -26,7 +27,7 @@ describe('compare_any_two_moments', () => {
   });
   it('a change shows only the boxes that changed, and counts the others', () => {
     const jobs = [...base, done(4, { kind: 'edit', found: moved })];
-    expect(between(jobs, [sent(4, { kind: 'edit', row, was: ana })], 3, 4).entries).toEqual([{ id: 'row:901', what: 'changed', title: 'SAMPLE, ANA', boxes: [{ key: 'postcode', before: '50010000', after: '99999000' }], same: 2, hidden: false }]);
+    expect(between(jobs, [sent(4, { kind: 'edit', row, was: ana })], 3, 4).entries).toEqual([{ id: 'row:customer 901', what: 'changed', title: 'SAMPLE, ANA', boxes: [{ key: 'postcode', before: '50010000', after: '99999000' }], same: 2, hidden: false }]);
   });
   it('two changes of one record are one difference, from the first to the last', () => {
     const jobs = [...base, done(4, { kind: 'edit', found: moved }), done(5, { kind: 'edit', found: { ...moved, state: 'SP' } })];
@@ -62,6 +63,35 @@ describe('compare_any_two_moments', () => {
   });
 });
 
+describe('one_record_is_one_entry', () => {
+  const [ann, bea] = [{ name: 'ANN', state: 'PE' }, { name: 'BEA', state: 'PE' }];
+  const jobs = [done(2, { found: ann }), done(3, { kind: 'edit', found: bea })];
+  const change = [sent(3, { kind: 'edit', row, was: ann })];
+  const named = (rows: [number, string][]) => { const n = now(jobs, change); return momentsOf({ ...n, page: { ...n.page!, rows: new Map(rows) } }, form); };
+  it('added and then changed is new, with the words of the newer copy', () => {
+    const all = named([[2, 'customer 901']]);
+    expect(compare(all, 1, 3, form).entries.map((e) => [e.what, e.title, e.boxes.map((b) => b.after)])).toEqual([['new', 'BEA', ['BEA', 'PE']]]);
+    expect(compare(all, 1, 2, form).entries.map((e) => [e.what, e.title])).toEqual([['new', 'ANN']]);
+    expect(compare(all, 2, 3, form).entries.map((e) => [e.what, e.title, e.boxes.length])).toEqual([['changed', 'ANN', 1]]);
+  });
+  it('without the name of the added record it cannot be told, and that is said', () => {
+    expect(compare(named([]), 1, 3, form)).toMatchObject({ entries: [], unclear: [{ rev: 3, kind: 'edit' }], unknown: [] });
+    // With the entry in both copies there is only the change.
+    expect(compare(named([]), 2, 3, form).entries).toHaveLength(1);
+  });
+  it('changed and then gone shows what stood there last', () => {
+    const n = now([...jobs, done(4, { kind: 'undo' })], [...change, sent(4, { kind: 'undo', of: id(2) })]);
+    const all = momentsOf({ ...n, page: { ...n.page!, rows: new Map([[2, 'customer 901']]) } }, form);
+    expect(compare(all, 3, 4, form).entries.map((e) => [e.what, e.title])).toEqual([['gone', 'BEA']]);
+    expect(compare(all, 1, 4, form)).toEqual({ entries: [], unclear: [], unknown: [] });
+  });
+  it('the live line tells what the shop calls a record', () => {
+    const start = { ...initial(SHOP), needSnapshot: false, fence: 1, headRev: 1 };
+    const event = { t: 'record', op: 'upsert', rev: 2, formId: 'customer', key: '901', rowVersion: 1, hash: 'a'.repeat(64), values: ann, shopId: SHOP, fence: 1, seq: 1 } as const;
+    expect(receive(start, event, 0).rows?.get(2)).toBe('customer 901');
+  });
+});
+
 describe('hidden_fields_stay_hidden', () => {
   const secret = { fields: form.fields.map((f) => (f.key === 'postcode' ? { ...f, hiddenFor: ['guest' as const] } : f)) };
   it('not one letter of a hidden box is in a moment or in a comparison', () => {
@@ -70,6 +100,11 @@ describe('hidden_fields_stay_hidden', () => {
     expect(JSON.stringify([moments, compare(moments, 1, 4, secret)])).not.toMatch(/50010000|13010000|99999000|postcode/);
     // The same words are there for somebody who may read them.
     expect(JSON.stringify(momentsOf(now(jobs), form))).toMatch(/50010000/);
+  });
+  it('a change of only a hidden box is still a change', () => {
+    const jobs = [...base, done(4, { kind: 'edit', found: { name: ana.name, state: ana.state }, hidden: true })];
+    const found = compare(momentsOf(now(jobs, [sent(4, { kind: 'edit', row, was: ana })]), secret), 3, 4, secret);
+    expect(found.entries).toEqual([{ id: 'row:customer 901', what: 'changed', title: 'SAMPLE, ANA', boxes: [], same: 2, hidden: true }]);
   });
   it('a column of the file is hidden with its box', () => {
     const box = secret.fields.find((f) => f.key === 'postcode')!;
