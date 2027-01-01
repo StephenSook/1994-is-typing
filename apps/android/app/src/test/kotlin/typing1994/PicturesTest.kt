@@ -64,8 +64,9 @@ class PicturesTest(private val name: String, private val phone: String, private 
         go("typing", ""","stop_at":"city","stop_after":4"""); says(Say.Typing)
         rule.until("four letters") { now.typed == "CAMP" }; keep("05-typing")
         go("checking"); says(Say.Checking); keep("06-checking")
-        go("saved"); says(Say.Saved); keep("07-saved")
+        go("saved", ""","hide":"city""""); says(Say.Saved); keep("07-saved")
         tap(R.string.receipt); keep("08-checks")
+        rule.onNodeWithText(word(R.string.hidden, "1")).performScrollTo(); keep("08-hidden")
         tap(R.string.receipt)
         tap(R.string.buttonUndo); rule.until("the moment") { rule.onAllNodesWithTextCount(word(R.string.moment)) == 1 }; keep("09-moment"); rule.until("preview") { rule.onAllNodesWithTextCount(word(R.string.undoAsk)) == 1 }; keep("09-undo")
         tap(R.string.buttonKeep)
@@ -95,6 +96,9 @@ class PicturesTest(private val name: String, private val phone: String, private 
         keep("14-offline")
         fill(); tap(R.string.buttonSave); says(Say.WaitingOnPhone); keep("15-waiting-on-phone")
         shop.set("""{"net":"good"}"""); rule.runOnUiThread { parts.line.setOnline(true) }; says(Say.Saved); again()
+        // The phone thinks that there is a network, and no answer comes.
+        shop.set("""{"net":"down"}"""); fill(); tap(R.string.buttonSave); says(Say.Unsure); keep("15-checking")
+        shop.set("""{"net":"good"}"""); says(Say.Saved); again()
 
         tap(R.string.buttonMore); keep("16-more")
         for ((label, picture) in listOf(R.string.buttonPaste to "17-paste", R.string.find to "18-find", R.string.lastJobs to "19-history", R.string.settings to "20-settings")) {

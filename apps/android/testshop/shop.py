@@ -26,7 +26,7 @@ START = {
     "stop_after": 6,     # after so many letters
     "undo": "soon",      # soon: null until the bell was rung after the first question, as the real one. never: always null. Or the word of a refusal
     "hide": None,        # the box that the old screen does not show
-    "wish": "good",      # the yes to an undo. held: it is taken, and the answer waits. lost: it is taken, and the answer is lost. refuse: it is not taken
+    "wish": "good",      # the yes to an undo. held: the shop thinks about it. lost: it is taken, and the answer is lost. refuse: it is not taken
 }
 control = dict(START)
 shops, asked, lines = {}, [], {}
@@ -280,12 +280,12 @@ async def client(reader, writer):
                     for s in shops.values():
                         if s.id == data["shopId"]: s.made = {k: True for k in s.made}
                 elif control["net"] == "refuse" and path.endswith("_job") and "job" in data: status, answer = 400, {"code": "23514"}
-                elif path.startswith("/rest/rpc/"): status, answer = rpc(path[10:], data)
+                elif path.startswith("/rest/rpc/"):
+                    while control["wish"] == "held" and path.endswith("/request_undo"): await asyncio.sleep(0.05)
+                    status, answer = rpc(path[10:], data)
                 else: status, answer = 404, {}
                 if control["net"] == "slow": await asyncio.sleep(control["slow"])
-                if path.endswith("/request_undo"):
-                    while control["wish"] == "held": await asyncio.sleep(0.05)
-                    if control["wish"] == "lost": return
+                if control["wish"] == "lost" and path.endswith("/request_undo"): return
                 if control["net"] == "unclear" and path.endswith("/add_job"): return
             text = json.dumps(answer).encode()
             if control["net"] == "garbled" and path.endswith("/add_job"): text = text[:20]

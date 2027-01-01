@@ -45,13 +45,18 @@ final class Pictures: ShopCase {
     server.job("checking", version: 3)
     _ = see("answer-checking")
     take("09-checking")
+    // One box that the old screen does not show.
+    server.extra = ["key": "code", "asked": "23", "found": "23", "notSeenOnScreen": true]
     server.job("saved", version: 4)
     _ = see("answer-saved")
+    server.extra = nil
     take("10-saved")
     app.buttons["checks"].firstMatch.tap()
     take("11-proof")
     app.swipeUp()
     take("12-proof-cards")
+    for _ in 0..<4 { app.swipeUp() }
+    take("12-proof-hidden")
     app.buttons["close"].firstMatch.tap()
     app.buttons["another"].firstMatch.tap()
     app.buttons["example"].firstMatch.tap()
@@ -89,6 +94,19 @@ final class Pictures: ShopCase {
     app.navigationBars.buttons.element(boundBy: 0).tap()
     app.buttons["scan"].firstMatch.tap()
     take("20-scan")
+  }
+
+  /// Saved, and no answer comes.
+  func test_no_answer() {
+    launch()
+    XCTAssertTrue(app.buttons["open-shop"].comes(10))
+    open()
+    _ = see("old-screen")
+    server.down = true
+    app.buttons["example"].firstMatch.tap()
+    save()
+    _ = see("answer-unsure")
+    take("21-checking-whether")
   }
 
   /// "1994 is typing" on the lock screen, as far as the simulator shows it.
