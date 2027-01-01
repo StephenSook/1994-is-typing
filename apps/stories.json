@@ -1,7 +1,7 @@
 [
   {
     "name": "the shop is asked, and the machine is behind it",
-    "about": "The shop said that the entry was taken back. The first picture of the machine is older and still has it as saved. The highest version that was heard is not forgotten.",
+    "about": "The shop said that the entry was taken back. The first picture of the machine is older and still has it as saved. The highest version that was heard is not forgotten. Nobody was asked again yet, so it has its time.",
     "words": {"name": "ANN SAMPLE", "address": "RUA 1, N. 2-B", "postcode": "13010000", "state": "SP", "phone": "00195550101"},
     "send": {
       "name": "ANN SAMPLE",
@@ -59,7 +59,7 @@
         ]
       }
     ],
-    "say": "undone",
+    "say": "undone_at",
     "counts": {"never": 0, "unknown": 0, "refused": 0}
   },
   {
