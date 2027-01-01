@@ -31,6 +31,7 @@ fn sccv_inks() -> Vec<Ink> {
     inks
 }
 
+mod faint;
 mod score;
 use score::Score;
 

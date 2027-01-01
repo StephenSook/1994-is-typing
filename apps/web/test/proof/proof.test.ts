@@ -37,7 +37,7 @@ describe('the numbers', () => {
   const lies: [string, (n: Numbers) => void, RegExp][] = [
     ['a result that is one too high', (n) => { entry(n, 'plug').result = entry(n, 'plug').result.replace('110 tries', '111 tries'); }, /111 has no source/],
     ['a count that is one too high', (n) => { entry(n, 'wake').counts.wakes = 21; }, /wake\.wakes: the page has 21, the source has 20/],
-    ['a line that says something else', (n) => { entry(n, 'eye').sources[0]!.line += 1; }, /eye\.md:20 does not say/],
+    ['a line that says something else', (n) => { entry(n, 'eye').sources[0]!.line += 1; }, /eye\.md:63 does not say/],
     ['a quote nobody wrote', (n) => { entry(n, 'access').sources[0]!.text = '311 answers'; }, /nowhere in that file/],
     ['a wrong year', (n) => { n.programs[3]!.year = 1994; }, /dhpos\.year: the page has 1994, the source has 2001/],
     ['a wrong day', (n) => { const { when } = entry(n, 'wake'); if ('text' in when) when.text = 'Measured on December 29, 2026'; }, /nowhere in that file/],
