@@ -136,6 +136,17 @@ test.describe('room', () => {
     await expect(page.locator('.win[data-front]')).toHaveId('win-proof');
   });
 
+  test('Power cancels the pending drawer, so nothing opens behind its question', async ({ page, shop }) => {
+    await shop.afterExample();
+    await page.locator('[data-thing=drawer]').evaluate(el => {
+      (el as HTMLElement).click();
+      document.querySelector<HTMLElement>('[data-thing=power]')!.click();
+    });
+    await page.waitForTimeout(500);
+    await expect(page.locator('#win-files')).toHaveCount(0);
+    await expect(page.getByRole('alertdialog')).toBeVisible();
+  });
+
   test('sitting down cancels the drawer and it can be opened again', async ({ page, shop }) => {
     await shop.afterExample();
     const drawer = page.locator('[data-thing=drawer]');

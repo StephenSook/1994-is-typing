@@ -104,7 +104,7 @@ export default function RoomView(p: RoomViewProps) {
     pending.current = setTimeout(() => open('files'), room?.stats().mode === 'live' ? DRAWER_MS : 0);
   };
   const act: Partial<Record<RoomAction, (() => void) | undefined>> = {
-    cat: () => { room?.touchCat(); pet(); }, night: () => p.onNight(!night), power: p.onCut, drawer: openDrawer,
+    cat: () => { room?.touchCat(); pet(); }, night: () => p.onNight(!night), power: p.onCut && (() => { closeDrawer(); p.onCut?.(); }), drawer: openDrawer,
     receipt: () => open('proof'), papers: () => open('line'), bell: () => { room?.ring(); p.onBell(); },
     clock: () => setSays({ thing: 'clock', words: new Date().toLocaleString(said.lang, { weekday: 'long', hour: 'numeric', minute: '2-digit' }) }),
   };
