@@ -13,7 +13,7 @@ Today that whole path works in your browser, as a practice copy. The path throug
 
 ## Try it in 60 seconds, no account
 
-1. Open the link and press **Start practice**. The real program starts in your browser, about 1.0 MB.
+1. Open the link and press **Start practice**. The real program starts in your browser, about 1 MB.
 2. One example types itself in first. Press **Your turn**, **Use an example** and **Save**. Watch the old program's boxes fill.
 3. Read the answer: "Saved in this browser". It comes after the file check, not before.
 4. Open `/proof/` on the same address. Every result and the worked cost estimate show with scripts off. Turn scripts on to change the estimate or compare two DBF files in your browser.

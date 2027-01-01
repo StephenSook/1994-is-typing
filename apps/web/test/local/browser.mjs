@@ -62,7 +62,7 @@ const tests = {
     await context.route('**/*', (route) => { asked.push(route.request().url()); return route.request().url().startsWith(site) ? route.continue() : route.abort(); });
     const page = await context.newPage();
     await page.goto(site);
-    const button = page.getByRole('button', { name: /^Start practice, \d\.\d MB$/ });
+    const button = page.getByRole('button', { name: /^Start practice, \d(\.\d)? MB$/ });
     await button.waitFor();
     assert.deepEqual(asked.filter((u) => ENGINE.test(u)), [], 'nothing of the practice copy comes before the tap');
     await button.click();
