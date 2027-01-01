@@ -62,7 +62,13 @@ extension XCUIElement {
   }
   func fill(_ key: String, _ text: String) {
     let box = see("box-" + key)
+    write(box, text)
+  }
+  /// The app decides which box is being written in. So the letters wait until it says that it is this one.
+  func write(_ box: XCUIElement, _ text: String, file: StaticString = #filePath, line: UInt = #line) {
     box.tap()
+    let writes = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hasKeyboardFocus == true"), object: box)
+    XCTAssertEqual(XCTWaiter.wait(for: [writes], timeout: 8 * Self.slow), .completed, "the tap did not open the box", file: file, line: line)
     box.typeText(text)
   }
 }
@@ -186,8 +192,7 @@ final class MainPath: ShopCase {
     app.buttons["Find a record"].firstMatch.tap()
     let field = app.searchFields.firstMatch
     XCTAssertTrue(field.comes(5))
-    field.tap()
-    field.typeText("maria")
+    write(field, "maria")
     let row = app.buttons.containing(NSPredicate(format: "label CONTAINS 'SAMPLE, MARIA'")).firstMatch
     XCTAssertTrue(row.comes(5))
     shot("find")
@@ -218,8 +223,7 @@ final class MainPath: ShopCase {
     app.buttons["Find a record"].firstMatch.tap()
     let field = app.searchFields.firstMatch
     XCTAssertTrue(field.comes(5))
-    field.tap()
-    field.typeText("maria")
+    write(field, "maria")
     let found = app.buttons.containing(NSPredicate(format: "label CONTAINS 'SAMPLE, MARIA'")).firstMatch
     XCTAssertTrue(found.comes(5))
     found.tap()
@@ -372,8 +376,7 @@ final class MainPath: ShopCase {
     _ = see("old-screen")
     app.buttons["Scan"].tap()
     let code = see("code")
-    code.tap()
-    code.typeText("https://1994.example/join#good-invitation-0123456789\n")
+    write(code, "https://1994.example/join#good-invitation-0123456789\n")
     XCTAssertTrue(app.staticTexts["This is an invitation, not a value for this box."].comes(5))
     shot("scan-invitation")
     app.buttons["close"].tap()
@@ -381,8 +384,7 @@ final class MainPath: ShopCase {
     app.buttons["Settings"].tap()
     app.buttons["Join a shop"].firstMatch.tap()
     let other = see("code")
-    other.tap()
-    other.typeText("https://other.example/join#good-invitation-0123456789\n")
+    write(other, "https://other.example/join#good-invitation-0123456789\n")
     XCTAssertTrue(app.staticTexts["This is not an invitation."].comes(5))
     XCTAssertFalse(app.buttons["join-yes"].exists)
     shot("join-other-site")
@@ -399,8 +401,7 @@ final class MainPath: ShopCase {
       app.buttons["Settings"].tap()
       app.buttons["Join a shop"].firstMatch.tap()
       let code = see("code")
-      code.tap()
-      code.typeText("good-invitation-0123456789\n")
+      write(code, "good-invitation-0123456789\n")
       XCTAssertTrue(app.staticTexts["This phone leaves your own shop."].comes(5))
       XCTAssertTrue(app.staticTexts["From now on, new entries go to the other shop."].exists)
       XCTAssertFalse(server.calls.contains { $0.path == "join_guest_shop" })
@@ -419,8 +420,7 @@ final class MainPath: ShopCase {
     _ = see("old-screen")
     app.buttons["Scan"].tap()
     let code = see("code")
-    code.tap()
-    code.typeText("7891000100103")
+    write(code, "7891000100103")
     app.buttons["Next field"].firstMatch.tap()
     XCTAssertTrue(app.staticTexts["Which box is it for?"].comes(5))
     shot("scan-asks")
