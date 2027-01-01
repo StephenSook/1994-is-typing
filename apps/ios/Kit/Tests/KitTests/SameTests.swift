@@ -434,6 +434,58 @@ import Testing
     await until { form.shown == nil }
     #expect(form.values["address"] == "NEW STREET" && form.values["name"] == "ANN" && form.row?.rowVersion == 1)
   }
+  /// There is no room on the phone while the rights go up. The copies go from memory at once, and from the disk at the next picture with room.
+  @Test func a_full_phone_wipes_at_the_next_picture_that_finds_room() async throws {
+    let (two, secret) = (try Two(), "HIDDEN STREET 9")
+    try await two.station.openGuestShop()
+    func picture(_ seq: Int, rights: Int) {
+      two.world.say(.snapshot(.init(headRev: 41, eventNo: 200 + seq, rightsVersion: rights, power: .on, paused: false, jobs: [])), seq)
+    }
+    picture(1, rights: 1)
+    _ = await two.station.draft()
+    let form = FormModel(two.station)
+    var row = Recorded.read(RecordRow.self, "shapes/record-row")
+    row.values["address"] = secret
+    form.open(Found(row: row, shopId: two.world.guest.shopId, rights: 1))
+    form.change(Form.sccvCustomer.fields.first { $0.key == "name" }!, to: "ANN")
+    await form.save()
+    let id = try #require(form.shown)
+    await two.taken(id)
+    #expect(two.station.mine.map(\.record) == [row] && two.world.onDisk(secret), "the control")
+    var raises = 0
+    two.station.onRaise.append { raises += 1 }
+
+    await two.station.storage.full(true)
+    let errors = two.world.errors.count
+    picture(2, rights: 2)
+    await until { two.world.errors.count > errors }
+    for _ in 0..<5 { _ = await two.station.draft() }
+    #expect(two.world.errors.count > errors && two.world.onDisk(secret), "the control")
+    #expect(two.station.mine.count == 1 && two.station.mine[0].record == nil)
+    await two.station.storage.full(false)
+    picture(3, rights: 2)
+    await until { !two.world.onDisk(secret) }
+    #expect(!two.world.onDisk(secret) && two.station.mine[0].record == nil)
+    #expect(raises == 1, "the open form is asked once")
+  }
+  /// The number of an undo is remembered without the record of the entry that it takes back.
+  @Test func an_undo_keeps_no_copy_of_the_record() async throws {
+    let two = try Two()
+    try await two.station.openGuestShop()
+    two.world.snapshot()
+    _ = await two.station.draft()
+    let form = FormModel(two.station), row = Recorded.read(RecordRow.self, "shapes/record-row")
+    form.open(Found(row: row, shopId: two.world.guest.shopId, rights: 1))
+    form.change(Form.sccvCustomer.fields.first { $0.key == "name" }!, to: "ANN")
+    await form.save()
+    let entry = try #require(two.station.mine.first { $0.id == form.shown })
+    #expect(entry.record == row, "the control")
+    two.instead["request_undo"] = { _ in throw URLError(.timedOut) }
+    let preview = UndoPreview(previewId: newNumber(), targetJobId: entry.id, expectedHead: 41, gone: [], laterJobs: 0, endsAt: two.world.guest.endsAt)
+    _ = try? await two.station.undo(preview, of: entry)
+    let undo = try #require(two.station.mine.first { $0.kind == .undo })
+    #expect(undo.record == nil && undo.over == entry.id)
+  }
   /// What the shop finds. Nothing = no network.
   @MainActor final class Rows { var row: RecordRow?; init(_ row: RecordRow?) { self.row = row } }
   @Test func an_old_answer_about_an_entry_on_its_way_ends_with_the_next_picture() async throws {

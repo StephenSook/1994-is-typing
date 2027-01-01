@@ -330,7 +330,7 @@ public struct Found: Sendable, Equatable, Identifiable {
     // Version 0 is the first one of a new book, so the head alone does not tell that there was a picture.
     answers = first || page?.headRev != next.headRev ? [:] : answers.filter { !old($1) && $1.stateVersion >= next.omitted[$0] ?? 0 && !(picture && !$1.state.isSettled) }
     page = next
-    if rights < next.rights { letGo(next.shopId, next.rights) }
+    letGo(next.shopId, next.rights)
     for id in early where id != looked { askQuietly(id) }
     if let looked, before[looked] != nil || raised && line[looked] == nil, answers[looked] == nil, next.jobs[looked] == nil { askQuietly(looked) }
     if next.screen != nil || !sees { askedAt = nil }
@@ -360,7 +360,7 @@ public struct Found: Sendable, Equatable, Identifiable {
     for stop in asking.values { stop() }
     asking = [:]
     (live, outbox, page, answers, failed, line, loose, looked, askedAt, withheld) = (nil, nil, nil, [:], [:], [:], [], nil, nil, [])
-    rights = 0
+    (rights, wiped, wiping) = (0, 0, 0)
     phone = PhoneState(offline: phone.offline)
   }
   /// A shop that is over, and nothing of it is left.
@@ -508,12 +508,14 @@ public struct Found: Sendable, Equatable, Identifiable {
       // Two reads can come back in another order than they were made.
       guard turn == self.turn, life == self.life, kept.moment > readAt else { return }
       readAt = kept.moment
-      rights = max(rights, kept.rights)
+      (rights, wiped) = (max(rights, kept.rights), max(wiped, kept.rights))
       let before = Dictionary(mine.map { ($0.id, $0) }) { a, _ in a }
       mine = kept.mine.map { entry in
+        var entry = entry
+        // The disk still owes the wipe, so what it gives back goes here again.
+        if kept.rights < rights { entry.letGo(under: rights) }
         // What was heard a moment ago may still be on its way to the disk.
         guard let last = before[entry.id]?.last, last.stateVersion > entry.last?.stateVersion ?? 0 else { return entry }
-        var entry = entry
         (entry.last, entry.lastAt) = (last, before[entry.id]?.lastAt)
         // Or the phone had no room for it at that moment. Without it an old answer could count again after the next start.
         write(last, entry.lastAt ?? clock.now())
@@ -538,20 +540,33 @@ public struct Found: Sendable, Equatable, Identifiable {
   /// What counts of the word of the machine and that of the database. An answer that is still there beside a word that nobody could read came later.
   /// The rights of this person in this shop, as the last picture said, also the last one before the app was closed.
   private var rights = 0
+  /// The same for the disk. It goes up only after the wipe worked.
+  private var wiped = 0
+  /// The wipe that runs now.
+  private var wiping = 0
   /// Goes up each time when the rights do. Whoever reads a record and writes it down looks if it did in between.
   private(set) var raises = 0
   /// The open forms. They let the record go too.
   var onRaise: [() -> Void] = []
-  /// The rights of this person went up. Every copy of a record that this phone read goes, in memory and on the disk, and every receipt.
+  /// When the rights of this person went up, every copy of a record that this phone read goes, in memory and on the disk, and every receipt.
+  /// Each picture asks. So a wipe that found no room is tried again, and the open forms hear it only once.
   private func letGo(_ shop: String, _ rights: Int) {
-    (self.rights, raises) = (rights, raises + 1)
-    for i in mine.indices where mine[i].shopId == shop { mine[i].letGo(under: rights) }
-    wipe(shop, rights)
-    for form in onRaise { form() }
+    if self.rights < rights {
+      (self.rights, raises) = (rights, raises + 1)
+      for i in mine.indices where mine[i].shopId == shop { mine[i].letGo(under: rights) }
+      for form in onRaise { form() }
+    }
+    if max(wiped, wiping) < rights { wipe(shop, rights) }
   }
   private func wipe(_ shop: String, _ rights: Int) {
+    let turn = turn
+    wiping = rights
     Task {
-      do { try await storage.letGo(shop: shop, under: rights) } catch { onError(error) }
+      do {
+        try await storage.letGo(shop: shop, under: rights)
+        if turn == self.turn { wiped = max(wiped, rights) }
+      } catch { onError(error) }
+      if turn == self.turn, wiping == rights { wiping = 0 }
       // The list can have been read a moment before.
       await reread()
     }
@@ -722,7 +737,7 @@ public struct Found: Sendable, Equatable, Identifiable {
     var next = entry
     (next.id, next.kind, next.last, next.lastAt, next.noted, next.at) = (number(for: "undo", preview.previewId), .undo, nil, nil, nil, clock.now())
     (next.over, next.goneRow) = (entry.id, preview.gone.first { row in Form.of(entry).map { same($0.file, row.file) } ?? false }?.key)
-    (next.replaces, next.kin, next.heirs) = (nil, nil, nil)
+    (next.replaces, next.kin, next.heirs, next.record) = (nil, nil, nil, nil)
     let id = next.id
     return try await asked(next) { try await backend.requestUndo(id, previewId: preview.previewId) }
   }
