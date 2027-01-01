@@ -777,8 +777,8 @@ public struct Found: Sendable, Equatable, Identifiable {
   public func shows(_ found: Found) -> Bool { mayShow && found.shopId == shop?.shopId && found.turn == turn && found.rights == book.rights }
   /// What a no to a question about the book means: the session is over, or this person may not see it now.
   private func heardNo(_ error: any Error) {
-    guard link != .ended, let status = (error as? ServerError)?.status else { return }
-    if Outcome.shopOver.contains(status) { end(status) } else if Outcome.isNo(status) { refused() }
+    guard link != .ended, let error = error as? ServerError else { return }
+    if Outcome.shopOver.contains(error.status) { end(error.status) } else if error.isNo { refused() }
   }
   /// One record as it is now.
   func again(_ formId: String, _ row: Job.Row) async throws -> RecordRow {
@@ -978,9 +978,9 @@ public struct Found: Sendable, Equatable, Identifiable {
       // A new picture is on its way. The head of the old one brings nothing, so the next question waits for it. Without a line the old
       // head is the best that there is.
       if page.needSnapshot, page.seq > 0 { throw ServerError(status: 409, word: .book_moved) }
-      let found: UndoPreview?
+      let found: UndoPreview?, session = session
       do { found = try await backend.previewUndo(id, head: page.headRev) } catch {
-        refusedUndo(of: id, error)
+        if session == self.session { refusedUndo(of: id, error) }
         throw error
       }
       // One for a book that has moved meanwhile, or that shows nothing, is not one to ask the person about.
@@ -994,9 +994,12 @@ public struct Found: Sendable, Equatable, Identifiable {
     wait.look(seen)
     return try await wait.value()
   }
-  /// The shop can say at that moment that the entry is not saved any more. Then that is asked about.
+  /// The shop can say at that moment that the entry is not saved any more. Then that is asked about. Or the shop is over. Any other no is
+  /// only the answer to this wish, and hides nothing.
   private func refusedUndo(of id: String, _ error: any Error) {
-    guard (error as? ServerError)?.word == .not_saved else { return }
+    guard let error = error as? ServerError, link != .ended else { return }
+    if Outcome.shopOver.contains(error.status) { return end(error.status) }
+    guard error.word == .not_saved else { return }
     book.notSaved(id)
     settle()
   }

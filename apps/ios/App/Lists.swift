@@ -5,13 +5,17 @@ import SwiftUI
 struct FindView: View {
   let form: FormModel, station: Station, done: () -> Void
   @State private var query = ""
-  @State private var rows: [Found]?
-  @State private var broken = false
+  @State private var search: Search
+
+  init(form: FormModel, station: Station, done: @escaping () -> Void) {
+    (self.form, self.station, self.done) = (form, station, done)
+    _search = State(initialValue: Search(station: station, form: form.form))
+  }
 
   var body: some View {
     List {
-      if broken, station.mayShow { Text(Words.didNotWork).foregroundStyle(Paint.stop) }
-      ForEach((rows ?? []).filter(station.shows)) { found in
+      if let trouble = search.trouble, station.mayShow { Trouble(trouble: trouble) }
+      ForEach((search.rows ?? []).filter(station.shows)) { found in
         let row = found.row
         Button {
           form.open(found)
@@ -30,24 +34,19 @@ struct FindView: View {
     .listStyle(.plain)
     .overlay {
       // Without a word of the shop in the last half minute nobody may see what was found.
-      if !station.mayShow, rows != nil || broken { ContentUnavailableView(Words.lostLine, systemImage: "wifi.slash") }
-      else if rows?.isEmpty == true, !broken { ContentUnavailableView(Words.findNone, systemImage: "magnifyingglass") }
-      else if rows == nil, !broken { ContentUnavailableView(Words.findLabel, systemImage: "magnifyingglass") }
+      if !station.mayShow, search.rows != nil || search.trouble != nil { ContentUnavailableView(Words.lostLine, systemImage: "wifi.slash") }
+      else if search.rows?.isEmpty == true, search.trouble == nil { ContentUnavailableView(Words.findNone, systemImage: "magnifyingglass") }
+      else if search.rows == nil, search.trouble == nil { ContentUnavailableView(Words.findLabel, systemImage: "magnifyingglass") }
     }
     .navigationTitle(Words.find)
     // The shop is over, or this person may see less now. So what was found is not theirs to see any more.
-    .onChange(of: station.turn) { rows = nil }
+    .onChange(of: "\(station.turn) \(station.mayShow)") { Task { await search.again() } }
     .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: Words.findLabel)
     .autocorrectionDisabled()
-    .task(id: [query, "\(station.turn)"]) {
-      let text = query.trimmingCharacters(in: .whitespaces)
-      if text.isEmpty { (rows, broken) = (nil, false); return }
-      try? await Task.sleep(for: .milliseconds(300))
-      if Task.isCancelled { return }
-      do {
-        let found = try await station.find(form.form.id, text)
-        if !Task.isCancelled { (rows, broken) = (found, false) }
-      } catch { if !Task.isCancelled { (rows, broken) = (nil, true) } }
+    .onSubmit(of: .search) { Task { await search.look(query) } }
+    .task(id: query) {
+      if !query.isEmpty { try? await Task.sleep(for: .milliseconds(300)) }
+      if !Task.isCancelled { await search.look(query) }
     }
   }
 }

@@ -95,7 +95,7 @@ extension UndoPreview {
         guard let error = error as? ServerError else { return end(answer) }
         if error.word?.isFinal == true { return end(.failure(UndoTrouble.cannot)) }
         // The book has moved, or the question or its answer got lost. The next one can bring it.
-        guard error.word?.isFinal == false || error.status == 0 || error.status >= 500 else { return end(answer) }
+        guard error.word?.isFinal == false || Outcome.isNoAnswer(error.status) else { return end(answer) }
       }
       askAgain()
     }

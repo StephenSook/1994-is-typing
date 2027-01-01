@@ -4,7 +4,16 @@ import Foundation
 import Observation
 
 @MainActor @Observable public final class FormModel {
-  public enum Trouble: Sendable, Equatable { case full, failed, elsewhere, undoSlow, undoCannot }
+  public enum Trouble: Sendable, Equatable {
+    case full, failed, elsewhere, undoSlow, undoCannot, tooWide, tooLarge
+    init(_ error: any Error) {
+      switch (error as? ServerError)?.word {
+      case .search_too_wide: self = .tooWide
+      case .answer_too_large: self = .tooLarge
+      default: self = .failed
+      }
+    }
+  }
 
   public let form: Form, program: Program, fields: [Field], reader: Reader, site: Site?
   public private(set) var values: Vals = [:]
@@ -70,7 +79,7 @@ import Observation
     fields = form.fields(for: .guest)
     station.onLetGo.append { [weak self] in self?.letGo() }
     station.onShow.append { [weak self] in
-      guard let self, self.bare else { return }
+      guard let self, self.bare, !self.readRefused else { return }
       Task { await self.readAgain() }
     }
   }
@@ -83,12 +92,20 @@ import Observation
     row?.values = [:]
     Task { if held { await hold() } }
   }
+  /// The shop said no to the last reading that went out by itself. The next one is the person's own, with Save, so that no reading repeats
+  /// because of its own no.
+  @ObservationIgnored private var readRefused = false
   /// Reads the record that is open here again, with what the person typed on top. It stays the version that they opened, so the shop can
   /// still tell when somebody else changed it. When nobody can be asked, the form says so and stays as it is.
-  private func readAgain() async {
+  private func readAgain(tapped: Bool = false) async {
     guard let row, bare else { return }
+    readRefused = false
     await run {
-      var now = try await self.station.again(self.form.id, .init(row))
+      var now: RecordRow
+      do { now = try await self.station.again(self.form.id, .init(row)) } catch {
+        if !tapped, self.row == row, (error as? ServerError)?.isNo == true { self.readRefused = true }
+        throw error
+      }
       guard self.row == row else { return }
       (now.rowVersion, now.hash) = (row.rowVersion, row.hash)
       (self.values, self.row) = (asRead(now, self.form, for: self.reader.order).merging(self.values) { $1 }, now)
@@ -148,7 +165,7 @@ import Observation
     // These words were written for a shop that is over. The person says whether they come along, before they go anywhere.
     if station.link == .ended, wordsShop != nil { return await openShop() }
     // The person sees the record before a change of it goes out.
-    if bare { return await readAgain() }
+    if bare { return await readAgain(tapped: true) }
     if let bad = fields.first(where: { checked($0)?.problems.isEmpty == false }) {
       (ask, asks) = (bad.key, asks + 1)
       return
@@ -513,7 +530,7 @@ import Observation
     trouble = nil
     do { try await work() } catch {
       station.onError(error)
-      if here == opened { trouble = .failed }
+      if here == opened { trouble = Trouble(error) }
     }
   }
   /// Runs something that needs the old computer. When it fails the app says so, once, in words.
@@ -521,7 +538,7 @@ import Observation
     trouble = nil
     do { try await work() } catch {
       station.onError(error)
-      trouble = .failed
+      trouble = Trouble(error)
     }
   }
 }

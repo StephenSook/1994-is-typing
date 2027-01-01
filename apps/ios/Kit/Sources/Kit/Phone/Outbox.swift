@@ -18,7 +18,9 @@ public enum Outcome: Sendable {
   /// The shop does not know this phone any more. That tells nothing about an entry which went out before.
   static let shopOver: Set<Int> = [401, 410]
   /// The shop says that this person may not ask for this now. A 404 comes from something in between, and the others say that nobody had time.
-  static func isNo(_ status: Int) -> Bool { (400..<500).contains(status) && !shopOver.contains(status) && ![404, 408, 429].contains(status) }
+  static func isNo(_ status: Int) -> Bool { !isNoAnswer(status) && !shopOver.contains(status) }
+  /// Nobody had time, or something in between answered.
+  static func isNoAnswer(_ status: Int) -> Bool { !(400..<500).contains(status) || [404, 408, 429].contains(status) }
 
   /// The meaning of an error for one job. `step` = how far the job was before this try.
   public init(_ error: any Error, step: Step) {

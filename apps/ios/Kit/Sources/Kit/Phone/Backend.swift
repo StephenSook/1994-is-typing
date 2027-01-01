@@ -25,10 +25,15 @@ public struct ServerError: Error, Equatable {
     case only_an_add, not_saved, changed_later, cannot_rebuild, index, preview_too_large
     /// The preview does not stand any more, and a new one can.
     case book_moved, no_preview
+    /// To a search: more records match than one answer holds, or the one that matches is too large. This is about what was typed, never about the right to see.
+    case search_too_wide, answer_too_large
     /// Another question brings no other answer. A word that this app does not know is none of these: then it did not work, and nothing more is said.
     var isFinal: Bool { self != .book_moved && self != .no_preview }
+    var isOfSearch: Bool { self == .search_too_wide || self == .answer_too_large }
   }
   public var status: Int, code: String?, word: Word?
+  /// Does it say that this person may not see the book now? For a question about the book, not for a wish.
+  var isNo: Bool { Outcome.isNo(status) && !(status == 422 && word?.isOfSearch == true) }
   /// So many seconds the shop wants to be left alone.
   public var after: TimeInterval = 0
   public init(status: Int, code: String? = nil, word: Word? = nil, after: TimeInterval = 0) { (self.status, self.code, self.word, self.after) = (status, code, word, after) }
@@ -149,7 +154,7 @@ public struct Clock {
     struct Code: Decodable { var code: String? }
     struct Details: Decodable { var details: String? }
     // Each by itself, so that details of another kind take nothing away from the code.
-    let read = JSONDecoder(), word = status == 409 ? (try? read.decode(Details.self, from: data))?.details.flatMap(ServerError.Word.init) : nil
+    let read = JSONDecoder(), word = status == 409 || status == 422 ? (try? read.decode(Details.self, from: data))?.details.flatMap(ServerError.Word.init) : nil
     throw ServerError(status: status, code: (try? read.decode(Code.self, from: data))?.code, word: word)
   }
 

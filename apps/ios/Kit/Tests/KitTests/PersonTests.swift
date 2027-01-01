@@ -66,6 +66,34 @@ import Testing
     #expect(change.send == ["city": "OLINDA"] && change.row?.rowVersion == 3)
   }
 
+  /// The record in the form is read again by itself when the right is back. After its own no only Save reads it once more.
+  @Test func a_record_that_the_shop_refuses_to_read_is_not_asked_for_without_an_end() async throws {
+    let two = try Two(), reads = Reads()
+    try await two.station.openGuestShop()
+    let ann = Recorded.read(RecordRow.self, "shapes/record-row")
+    two.instead["find_records"] = { _ in
+      reads.count += 1
+      return reads.allowed ? (json([ann]), 200) : (Data("{}".utf8), 403)
+    }
+    two.world.snapshot()
+    let form = FormModel(two.station, reader: Reader(order: .dmy))
+    form.open(try #require(try await two.station.find("customer", "ann").first))
+    (reads.count, reads.allowed) = (0, false)
+    _ = try? await two.station.find("customer", "x")
+    #expect(form.bare)
+    for _ in 0..<4 {
+      if two.world.sockets.last!.closed == 0 { two.world.sockets.last!.onClose?() }
+      await two.station.again()
+      let turn = two.station.turn
+      two.world.snapshot()
+      await settled()
+      #expect(two.station.mayShow || two.station.turn > turn, "the control: the line confirmed the right again")
+    }
+    #expect(reads.count == 2, "the search of the person, and one reading")
+    await form.save()
+    #expect(reads.count == 3, "a tap asks")
+  }
+
   // MARK: The same person, and another one
 
   /// A 401 says that the session is over. Nobody else is here, so nothing of the person goes: not in memory and not on the disk.

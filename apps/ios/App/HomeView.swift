@@ -113,13 +113,15 @@ extension FormModel.Leaving {
 /// Something did not work, in one line.
 struct Trouble: View {
   let trouble: FormModel.Trouble
-  private var text: String {
+  var text: String {
     switch trouble {
     case .full: Words.phoneFull
     case .failed: Words.didNotWork
     case .elsewhere: Words.wordsElsewhere
     case .undoSlow: Words.undoSlow
     case .undoCannot: Words.undoCannot
+    case .tooWide: Words.findWide
+    case .tooLarge: Words.findLarge
     }
   }
   var body: some View {

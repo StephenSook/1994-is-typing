@@ -5,7 +5,7 @@ import Testing
 private let token = "abcdefghij_KLMNOPQRST-0123"
 
 /// A name, and the two other boxes that the old program needs.
-@MainActor private func fillIn(_ form: FormModel, _ name: String) {
+@MainActor func fillIn(_ form: FormModel, _ name: String) {
   for (key, value) in [("name", name), ("postcode", "13010-000"), ("state", "SP")] { form.change(form.fields.first { $0.key == key }!, to: value) }
 }
 
