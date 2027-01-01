@@ -19,11 +19,15 @@ const TYPES = { html: 'text/html', js: 'text/javascript', css: 'text/css', png: 
 // As strict as our site can be: only its own files, and WebAssembly. No eval, no blob.
 const rules = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; object-src 'none'";
 const measuring = process.argv.at(-1) === 'measure';
+/** What a test puts in front of the worker's file: so many starts of js-dos fail in it. */
+let failing = 0;
+const BROKEN = (n) => `{ let left = ${n}; const real = WebAssembly.instantiate; WebAssembly.instantiate = (...a) => (left-- > 0 ? Promise.reject(new RangeError('no memory for it')) : real.apply(WebAssembly, a)); }\n`;
 const server = createServer((req, res) => {
   const name = new URL(req.url, 'http://x').pathname;
   try {
-    const body = readFileSync(join(out, name === '/' ? 'index.html' : name));
-    res.writeHead(200, { ...(!measuring && { 'content-security-policy': rules }), 'content-type': TYPES[name.split('.').at(-1)] ?? (name === '/' ? 'text/html' : 'application/octet-stream') }).end(body);
+    const file = readFileSync(join(out, name === '/' ? 'index.html' : name));
+    const body = failing && name.includes('pc.worker') ? BROKEN(failing) + file : file;
+    res.writeHead(200, { ...(!measuring && { 'content-security-policy': rules, 'cache-control': 'no-store' }), 'content-type': TYPES[name.split('.').at(-1)] ?? (name === '/' ? 'text/html' : 'application/octet-stream') }).end(body);
   } catch { res.writeHead(404).end(); }
 });
 await new Promise((done) => { server.listen(0, '127.0.0.1', done); });
@@ -177,6 +181,31 @@ const tests = {
     }
     assert.deepEqual((await kept(page)).names.slice(START_ROWS), ['CUT TYPING 0', 'CUT TYPING 700', 'CUT CHECKING 0', 'CUT CHECKING 30'], 'each once, not twice');
     await clean(page);
+  },
+
+  async failing_start_is_said({ context }) {
+    try {
+      // js-dos gets no memory. Without a word from the worker the page would wait three minutes.
+      failing = Infinity;
+      const page = await context.newPage();
+      await page.goto(site);
+      await page.getByRole('button', { name: /^Start practice/ }).click();
+      await page.getByText('The practice copy did not start').first().waitFor({ timeout: 20000 });
+      // The next tap finds a healthy computer.
+      failing = 0;
+      await page.getByRole('button', { name: 'Try again' }).click();
+      await page.locator('.ph-foot').getByText('Saved in this browser').waitFor({ timeout: 60000 });
+
+      // After the plug the same start fails once. The entry waits, and then it goes on.
+      const id = await save(page, { ...JOAO, name: 'After the plug' });
+      await reached(page, id, ['typing']);
+      failing = 1;
+      await page.evaluate(() => void window.practice.cut());
+      assert.equal((await reached(page, id, DONE)).state, 'saved');
+      await clean(page);
+      const last = (await kept(page)).names.at(-1);
+      assert.equal(last, 'AFTER THE PLUG');
+    } finally { failing = 0; }
   },
 
   async practice_never_sends({ context }) {

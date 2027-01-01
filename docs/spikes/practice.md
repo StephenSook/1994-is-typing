@@ -76,11 +76,11 @@ says(page, id, { mode: 'practice', storedJobId: practice.stored().has(id) ? id :
 
 I broke the code in seven ways to see the tests fail: no hash check, no checker, a storage error ignored, book and receipt in two steps, no write at all, a request with the entry in it, and loading before the tap. All seven went red. The one without the checker passed at first, so I made that test stricter.
 
-These tests need browsers, so `pnpm test` does not run them. CI runs them in all three browsers.
+One more, `failing_start_is_said`: js-dos gets no memory. The page says that the copy did not start, and the next tap starts it. After the plug an entry waits for a good start and goes on. Before, the page waited three minutes without a word. These tests need browsers, so `pnpm test` does not run them. CI runs them in all three browsers.
 
 ## Numbers
 
-Download: **916,102 bytes** with gzip. That is the emulator (501,023 and 30,681), the checker (212,744), SCCV with its book (159,716) and our code (about 12,000). The three big files are packed by us, so the size is the same on a host that does not pack WebAssembly.
+Download: **981,618 bytes** with gzip. That is the emulator (501,023 and 30,681), the checker (276,676), SCCV with its book (159,716) and our code (about 13,500). The three big files are packed by us, so the size is the same on a host that does not pack WebAssembly.
 
 Middle of 3 starts and 9 saves, on an Apple M5 Pro, files from the same Mac:
 

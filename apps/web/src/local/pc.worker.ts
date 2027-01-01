@@ -92,7 +92,7 @@ async function loadEngine(url: string): Promise<Load> {
 }
 
 async function start({ engine, wasm, files, today, seconds }: Start) {
-  const load = await (engineOnce ??= loadEngine(engine));
+  const load = await (engineOnce ??= loadEngine(engine).catch((error: unknown) => { engineOnce = undefined; throw error; }));
   const own = session = `practice ${++count}`;
   base = video = nights = 0;
   clock = Math.max(0, seconds - 10) * 18.2; // so a midnight while it starts counts too
@@ -109,16 +109,21 @@ async function start({ engine, wasm, files, today, seconds }: Start) {
   };
   let ready = () => {};
   const waits = new Promise<void>((done) => { ready = done; });
-  M = await load({
+  // js-dos asks us for its program and then waits for ever. So when that fails we have to say it ourselves.
+  let broke: (error: unknown) => void = () => {};
+  const fails = new Promise<never>((_, fail) => { broke = fail; });
+  fails.catch(() => undefined); // it can break when nobody waits for it any more
+  M = await Promise.race([fails, load({
+    onAbort: (why: unknown) => { broke(new Error(`js-dos stopped: ${String(why)}`)); },
     postMessage: (name: string) => { if (name === 'ws-ready') ready(); },
     instantiateWasm: (imports: WebAssembly.Imports, done: (i: WebAssembly.Instance, m: WebAssembly.Module) => void) => {
-      void WebAssembly.instantiate(wasm, imports).then((instance) => done(instance, wasm));
+      WebAssembly.instantiate(wasm, imports).then((instance) => done(instance, wasm)).catch(broke);
       return {};
     },
-  });
+  })]);
   tell = (name) => M.messageHandler({ data: { name, props: { sessionId: own } } });
   M.callMain([own]);
-  await waits;
+  await Promise.race([fails, waits]);
   M.FS.mkdirTree('/home/web_user/.jsdos');
   M.FS.writeFile('/home/web_user/.jsdos/dosbox.conf', conf(today));
   M.FS.mkdirTree(BOOK);
