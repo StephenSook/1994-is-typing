@@ -48,13 +48,17 @@ private val boxRule = shape(
     "letters" to one("as_typed", "capitals"), "date" to maybe(dateRule), "number" to maybe(numberRule), "choices" to maybe(list(any, 1)),
     "mask" to maybe(any), "readBack" to one("same", "trimmed", "masked"),
 )
-private val fieldRule = shape("key" to id, "label" to some, "oldLabel" to any, "hint" to maybe(any), "kind" to one("text", "number", "date", "choice"), "box" to boxRule, "hiddenFor" to list(role))
+private val fieldRule = shape("key" to id, "label" to some, "oldLabel" to any, "hint" to maybe(any), "kind" to one("text", "number", "date", "choice"), "box" to boxRule, "hiddenFor" to list(role), "fixed" to maybe(text(1, 2000)))
 private val formRule = shape(
-    "id" to id, "programId" to id, "version" to fromOne, "name" to some, "oldLanguage" to text(2), "text" to textRule, "fields" to list(fieldRule, 1),
+    "id" to id, "programId" to id, "version" to fromOne, "name" to some, "oldLanguage" to text(2), "text" to textRule,
+    "file" to some, "rowKey" to shape("box" to maybe(id), "picked" to yesNo), "fields" to list(fieldRule, 1),
 ).and { form, wrong ->
     val keys = form.all("fields").map { it.jsonObject.say("key") }
     if (keys.toSet().size != keys.size) wrong("fields", "two fields have the same key")
     form.all("fields").forEachIndexed { i, f -> if (f.jsonObject.say("key") != f.jsonObject.obj("box").say("key")) wrong("fields[$i].box.key", "a field and its box need the same key") }
+    val key = form.obj("rowKey")["box"]?.jsonPrimitive?.content
+    val filled = if (key == null) form.obj("rowKey").getValue("picked").jsonPrimitive.boolean else form.all("fields").any { it.jsonObject.say("key") == key && "fixed" !in it.jsonObject }
+    if (!filled) wrong("rowKey.box", "the key has a box that somebody fills, or the program picks it")
 }
 
 private val namedKey = one(
@@ -103,7 +107,7 @@ private val bookTableRule = shape("file" to some, "reader" to one("dbf", "fixed"
 private val programManifestRule = shape(
     "id" to id, "version" to fromOne, "name" to some, "maker" to some, "year" to orNull(whole(1975, 2015)), "yearProof" to any, "country" to text(2, 2),
     "language" to text(2), "licence" to some, "source" to address(), "mayShare" to yesNo, "mayHost" to yesNo, "mayFilm" to yesNo,
-    "start" to shape("command" to some, "dosCountry" to whole(), "keyboard" to any, "machine" to any, "conf" to vals),
+    "start" to shape("command" to some, "dosCountry" to count, "keyboard" to any, "machine" to any, "conf" to vals),
     "typing" to one("scan_code", "zero_scan_code", "space_scan_code", "screen_keys"), "fixedFiles" to record(any, sha), "bookFiles" to list(any, 1),
     "tables" to list(bookTableRule, 1), "originalSha" to sha, "cleanBookSha" to sha,
 )
@@ -171,11 +175,22 @@ private val receiptRule = receipts(*draftSeen, "shopId" to uuid, "rev" to fromOn
     .and { r, wrong -> if (r.num("rev") <= r.num("parentRev")) wrong("rev", "a revision comes after its parent") }
 
 private val receiptViewRule = shape(
-    "jobId" to uuid, "place" to place, "kind" to jobKind, "rev" to fromOne, "device" to any, "file" to maybe(any), "rowsBefore" to maybe(count),
-    "rowsAfter" to maybe(count), "ms" to count,
+    "jobId" to uuid, "place" to place, "kind" to jobKind, "rev" to fromOne, "device" to any, "file" to maybe(any), "changedRowKey" to maybe(some),
+    "targetJobId" to maybe(uuid), "goneRowKey" to maybe(some), "laterJobsSame" to maybe(onlyTrue), "rowsBefore" to maybe(count), "rowsAfter" to maybe(count), "ms" to count,
     "fields" to list(shape("key" to id, "asked" to maybe(any), "shown" to maybe(any), "found" to maybe(any), "notSeenOnScreen" to maybe(yesNo))),
     "hidden" to yesNo,
-)
+).and { r, wrong ->
+    val kind = r.say("kind")
+    val typed = kind == "add" || kind == "edit"
+    if (typed && "changedRowKey" !in r && r.say("place") != "old_pc") wrong("changedRowKey", "it names the record that changed")
+    if (!typed && "changedRowKey" in r) wrong("changedRowKey", "only an add or an edit changes one record")
+    val undo = listOf("targetJobId", "goneRowKey", "laterJobsSame")
+    if (kind != "undo") { if (undo.any { it in r }) wrong("targetJobId", "only an undo takes something back") }
+    else {
+        if (undo.any { it !in r }) wrong("targetJobId", "an undo names the entry, the record that is gone, and that the later ones are the same")
+        if ("rowsBefore" !in r || "rowsAfter" !in r || r.num("rowsAfter") != r.num("rowsBefore") - 1) wrong("rowsAfter", "an undo leaves one row less")
+    }
+}
 private val recordRowRule = shape("rev" to count, "formId" to id, "key" to some, "rowVersion" to fromOne, "hash" to sha, "values" to vals, "copy" to sha)
 
 // ---------- the socket ----------
@@ -187,13 +202,16 @@ private fun ownReceipt(j: JsonObject, wrong: (String, String) -> Unit) {
     val r = j["receipt"]?.jsonObject ?: return
     if (r.say("jobId") != j.say("id") || r.say("kind") != j.say("kind")) wrong("receipt", "the receipt of another job or kind")
 }
-internal val JOB_IN_SNAPSHOT = shape(
+private val jobParts = arrayOf<Pair<String, Any>>(
     "id" to uuid, "kind" to jobKind, "state" to jobState, "stateVersion" to fromOne, "queuePosition" to maybe(count), "reason" to maybe(any), "receipt" to maybe(receiptViewRule),
-).and { j, wrong ->
+)
+private fun Rule.ofJob() = and { j, wrong ->
     if (j.say("state") == "saved" && "receipt" !in j) wrong("receipt", "saved needs its receipt")
     if (j.say("state") == "waiting" && "queuePosition" !in j) wrong("queuePosition", "waiting needs its place in line")
     ownReceipt(j, wrong)
 }
+internal val JOB_IN_SNAPSHOT = shape(*jobParts).ofJob()
+private val jobAnswerRule = shape(*jobParts, "shopId" to uuid, "draftId" to maybe(uuid)).ofJob()
 
 private fun event(t: String, vararg more: Pair<String, Any>) = shape("shopId" to uuid, "fence" to fromOne, "seq" to fromOne, "t" to one(t), *more)
 private fun jobEvent(state: Rule, vararg more: Pair<String, Any>) =
@@ -279,7 +297,7 @@ val SCHEMAS: Map<String, Rule> = mapOf(
     "LetterMap" to letterMapRule, "TextRule" to textRule, "DateRule" to dateRule, "NumberRule" to numberRule, "BoxRule" to boxRule, "Field" to fieldRule, "Form" to formRule,
     "Key" to keyRule, "KeyStep" to keyStepRule, "SideChange" to sideChangeRule, "FormMap" to formMapRule, "FixedLayout" to fixedLayoutRule, "BookTable" to bookTableRule, "ProgramManifest" to programManifestRule,
     "CloudJob" to jobs("cloud"), "PracticeJob" to jobs("practice"), "OldPcJob" to jobs("old_pc"),
-    "Receipt" to receiptRule, "ReceiptDraft" to receipts(*draftSeen), "ReceiptView" to receiptViewRule, "RecordRow" to recordRowRule, "LiveEvent" to liveEventRule, "ClientMessage" to clientMessageRule,
+    "Receipt" to receiptRule, "ReceiptDraft" to receipts(*draftSeen), "ReceiptView" to receiptViewRule, "JobAnswer" to jobAnswerRule, "RecordRow" to recordRowRule, "LiveEvent" to liveEventRule, "ClientMessage" to clientMessageRule,
     "DoorRequest" to shape("contract" to fromOne, "shopId" to uuid, "guestCredential" to maybe(credential)), "DoorAnswer" to doorAnswerRule,
     "CutRequest" to shape("shopId" to uuid, "when" to one("now", "typing", "after_save_key", "before_copy"), "jobId" to maybe(uuid), "guestCredential" to maybe(credential)),
     "CutAnswer" to shape("cutId" to uuid),
@@ -292,10 +310,15 @@ val SCHEMAS: Map<String, Rule> = mapOf(
         "side" to list(shape("file" to any, "kind" to sideKind, "column" to maybe(any), "at" to count, "len" to count)),
         "refused" to list(shape("file" to any, "why" to any)), "rowsBefore" to count, "rowsAfter" to count,
     ),
-    // What a visitor asks of the database, before the credential is added. Without shop_id it is about the only shop.
+    // What a visitor asks of the database, before the credential is added. Every function takes the shop, and our clients always send it.
+    "AddJob" to shape("shop_id" to maybe(uuid), "job" to jobs("cloud")).and { a, wrong -> if (a["shop_id"].let { it != null && it != a.obj("job")["shopId"] }) wrong("job.shopId", "the job of another shop") },
+    "ReadJob" to shape("shop_id" to maybe(uuid), "job_id" to uuid),
+    "FindRecords" to shape("shop_id" to maybe(uuid), "form_id" to id, "query" to text(max = 2000)),
+    "KeepMine" to shape("shop_id" to maybe(uuid), "request_id" to uuid, "job_id" to uuid, "row_version" to fromOne, "seen_hash" to sha),
     "TakeKeyboard" to shape("shop_id" to maybe(uuid), "request_id" to uuid),
-    "RestoreCopy" to shape("shop_id" to maybe(uuid), "request_id" to uuid, "rev" to count, "expected_head" to count),
     "PreviewUndo" to shape("shop_id" to maybe(uuid), "target_job_id" to uuid, "expected_head" to count),
+    "RequestUndo" to shape("shop_id" to maybe(uuid), "request_id" to uuid, "preview_id" to uuid),
+    "RestoreCopy" to shape("shop_id" to maybe(uuid), "request_id" to uuid, "rev" to count, "expected_head" to count),
     "PauseLine" to shape("shop_id" to maybe(uuid), "reason" to any),
     "ResumeLine" to shape("shop_id" to maybe(uuid)),
     "UndoPreview" to shape("previewId" to uuid, "targetJobId" to uuid, "expectedHead" to fromOne, "gone" to list(rowChange), "laterJobs" to count, "endsAt" to moment),

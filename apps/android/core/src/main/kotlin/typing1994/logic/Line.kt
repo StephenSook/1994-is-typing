@@ -334,7 +334,7 @@ class Line(
         for (entry in session.waiting()) {
             if (entry.held || entry.shopId != null && entry.shopId != here || session.unasked(entry)) continue
             // The old program would stop at an empty box that it needs. So it is never asked, and the person sees that nothing was typed.
-            session.intoLine(entry, here, incomplete = missing(entry, form, program) != null)
+            session.intoLine(entry, here, incomplete = missing(entry, form) != null)
         }
         refresh()
         line.drain()
@@ -425,13 +425,23 @@ class Line(
         if (link == Link.Busy) later(20_000) { open() }
     }
 
-    private fun onPage(page: Page) {
+    /** The entries in the last picture that nobody could read, just as the line gave them. */
+    private var marks: Map<String, JobInSnapshot> = emptyMap()
+
+    private fun onPage(said: Page) {
         if (state.value.link == Link.Ended) return
-        val before = state.value
+        val seen = marks
+        marks = (said.early + said.jobs).filterValues { it.unread }
+        // What the database said before this counts no more. What it says from now on does.
+        val fresh = marks.filter { (id, job) -> seen[id] !== job }.keys
+        val before = state.value.let { it.copy(answers = it.answers - fresh) }
+        fun known(job: JobInSnapshot) = if (!job.unread) job else job.copy(stateVersion = maxOf(job.stateVersion, state.value.highest(job.id), state.value.answers[job.id]?.stateVersion ?: 0))
+        val page = said.copy(jobs = said.jobs.mapValues { known(it.value) })
+        state.update { it.copy(answers = it.answers - fresh) }
         onPageNow(page)
         // The shop of somebody else runs after all. So what was written when it seemed to be over stays here until the person sends it.
         if (state.value.link == Link.Open && state.value.joined && state.value.loose > 0) try { session.holdBack(); refresh() } catch (e: Exception) { onError(e) }
-        for (job in page.jobs.values + page.early.values) heard(job)
+        for (job in page.jobs.values + page.early.values) if (!job.unread || job.id in fresh) heard(job)
         // Something that a full phone heard, and this picture leaves the entry out or knows less of it. There may be room again.
         if (unwritten.isNotEmpty()) refresh()
         // Every answer from before the first picture was only for the time being, and one about an entry on its way counts until the next
@@ -461,7 +471,7 @@ class Line(
      * An entry without a box that the old program needs is a mistake of the app. The form asks for it first.
      */
     fun post(new: Mine): Boolean {
-        require(missing(new, form, program) == null) { "A box that the old program needs is empty" }
+        require(missing(new, form) == null) { "A box that the old program needs is empty" }
         require(new.kind == JobKind.Add || new.kind == JobKind.Edit) { "Only an entry of the form goes this way" }
         session.mine().find { it.id == new.id }?.let { old ->
             // A second tap. The same number never carries other words.
@@ -608,7 +618,7 @@ class Line(
 
     suspend fun undo(preview: UndoPreview): String = once("undo ${preview.targetJobId}") {
         askedBefore(JobKind.Undo, preview.targetJobId)?.let { return@once it }
-        val entry = Mine(numberFor("undo", preview.previewId), JobKind.Undo, form.id, form.version, shopId = checkNotNull(shop).shopId, over = preview.targetJobId)
+        val entry = Mine(numberFor("undo", preview.previewId), JobKind.Undo, form.id, form.version, shopId = checkNotNull(shop).shopId, over = preview.targetJobId, goneRow = preview.gone.find { it.file == form.file }?.key)
         wish(entry) { it.requestUndo(entry.id, preview.previewId) }
     }
 

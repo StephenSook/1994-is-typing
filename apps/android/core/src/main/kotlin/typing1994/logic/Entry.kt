@@ -32,6 +32,8 @@ import typing1994.contract.*
     val replaces: String? = null,
     /** The entry that this one takes back or insists on. So a second tap finds the first try, also under another number. */
     val over: String? = null,
+    /** The key of the record that goes away with the entry it takes back, from the preview that the person said yes to. */
+    val goneRow: String? = null,
     /** The first entry with these words, and every number under which they may be in a book. Set when they were taken up again. */
     val kin: String? = null,
     val heirs: List<String>? = null,
@@ -72,7 +74,7 @@ data object Same : Ready
  * The first box that the old program needs and that this entry would leave empty. Null = it can be typed.
  * A change of a record sends only some boxes, so there only an emptied one counts.
  */
-fun missing(entry: Mine, form: Form, program: Program): String? = form.fields.filter { it.box.required && it.key !in program.byMachine }.find { f ->
+fun missing(entry: Mine, form: Form): String? = form.fields.filter { it.box.required && form.asks(it) }.find { f ->
     when (entry.kind) {
         JobKind.Add -> entry.send[f.key].isNullOrBlank()
         JobKind.Edit -> entry.send[f.key]?.isBlank() == true
@@ -80,19 +82,16 @@ fun missing(entry: Mine, form: Form, program: Program): String? = form.fields.fi
     }
 }?.key
 
-/** An entry ready to go, or the first box that needs the person. */
-fun ready(draft: DraftEntry, form: Form, fields: List<Field>, checks: Map<String, Checked>, id: String, fixed: Vals = emptyMap()): Ready {
+/** An entry ready to go, or the first box that needs the person. The shop fills the boxes that nobody is asked for, so they never go out. */
+fun ready(draft: DraftEntry, form: Form, fields: List<Field>, checks: Map<String, Checked>, id: String): Ready {
     fields.find { checks[it.key]?.problems?.isNotEmpty() == true }?.let { return Fix(it.key) }
     val values = linkedMapOf<String, String>()
     val send = linkedMapOf<String, String>()
-    // What nobody is asked for goes only into a new record.
-    if (draft.row == null) send += fixed
     for (f in sends(draft, fields)) {
         val raw = draft.values[f.key].orEmpty()
-        // An emptied box of an old record is a change too. An empty box of a new one is nothing.
-        if (raw.isBlank() && draft.row == null) continue
-        values[f.key] = raw
+        // Every box goes out, also an empty one, so that the shop knows that the person left it empty. In the list of words it is nothing.
         send[f.key] = checks.getValue(f.key).send.orEmpty()
+        if (raw.isNotBlank() || draft.row != null) values[f.key] = raw
     }
     if (draft.row != null && send.isEmpty()) return Same
     return Go(Mine(id, if (draft.row == null) JobKind.Add else JobKind.Edit, form.id, form.version, values, send, draft.row?.let { EditsRow(it.key, it.rowVersion, it.hash) }, shopId = draft.shopId, record = draft.row, replaces = draft.replaces))
@@ -110,7 +109,10 @@ class JobNumbers(private val next: () -> String) {
 /** Every box that must be filled in, or the first four when there is none. The others wait behind "More". */
 fun firstBoxes(fields: List<Field>): List<Field> = fields.filter { it.box.required }.ifEmpty { fields.take(4) }
 
-fun fieldsFor(form: Form, role: Role) = form.fields.filter { role !in it.hiddenFor }
+/** Nobody is asked for a fixed value, or for a key that the program picks. */
+private fun Form.asks(field: Field) = field.fixed == null && !isPicked(field.key)
+/** The boxes that this person fills. */
+fun fieldsFor(form: Form, role: Role) = form.fields.filter { role !in it.hiddenFor && form.asks(it) }
 
 /** A number pad has no slash. So the app puts it in while the person types, and never when they take letters away. */
 fun dateTyped(before: String, now: String, order: String): String {

@@ -58,8 +58,10 @@ class Backend(private val at: Addresses, private val http: Http, private val sco
     }
 
     private suspend fun call(name: String, args: JsonObject): JsonElement {
-        val guest = if (name == "open_guest_shop" || name == "join_guest_shop") null else current().guestCredential
-        val body = if (guest == null) args else JsonObject(args + ("guest_credential" to JsonPrimitive(guest)))
+        // These two are asked by somebody who has no shop yet. Every other question names its shop.
+        val shop = if (name == "open_guest_shop" || name == "join_guest_shop") null else current()
+        val who = listOfNotNull(shop?.let { "shop_id" to it.shopId }, shop?.guestCredential?.let { "guest_credential" to it })
+        val body = JsonObject(args + who.associate { (key, value) -> key to JsonPrimitive(value) })
         val headers = mapOf("apikey" to at.key, "Content-Type" to "application/json")
         val reply = http.call("POST", "${at.url}/rest/rpc/$name", headers, body.toString())
         readable(reply)
@@ -113,9 +115,10 @@ class Backend(private val at: Addresses, private val http: Http, private val sco
         return sent
     }
 
-    private suspend fun job(name: String, id: String, kind: JobKind?, args: JsonObject): JobInSnapshot {
+    private suspend fun job(name: String, id: String, kind: JobKind?, args: JsonObject, draftId: String? = null): JobInSnapshot {
         val generation = wakeGeneration
-        val answer = cloudAnswer(call(name, args), id, kind)
+        val shopId = current().shopId
+        val answer = cloudAnswer(call(name, args), id, shopId, kind, draftId)
         // A wake that fails must not put an accepted job back on the phone. A job whose first answer was lost
         // is only seen here by reading it back, and it needs the machine just as much.
         if (generation == wakeGeneration && answer.state == JobState.Waiting) sendWake(id, 1000).start()
@@ -149,7 +152,7 @@ class Backend(private val at: Addresses, private val http: Http, private val sco
     suspend fun addJob(job: Job): JobInSnapshot {
         val body = Contract.JOB.write(job)
         check(job.shopId == current().shopId) { "Wrong shop" }
-        return job("add_job", job.id, job.kind, buildJsonObject { put("job", body) })
+        return job("add_job", job.id, job.kind, buildJsonObject { put("job", body) }, job.draft?.id)
     }
 
     suspend fun readJob(id: String, shopId: String = current().shopId): JobInSnapshot {
@@ -158,7 +161,7 @@ class Backend(private val at: Addresses, private val http: Http, private val sco
     }
 
     suspend fun findRecords(formId: String, query: String): List<RecordRow> {
-        val rows = Contract.rows(call("find_records", buildJsonObject { put("shop_id", current().shopId); put("form_id", formId); put("query", query) }))
+        val rows = Contract.rows(call("find_records", buildJsonObject { put("form_id", formId); put("query", query) }))
         check(rows.all { it.formId == formId }) { "Wrong form" }
         return rows
     }

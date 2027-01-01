@@ -104,8 +104,14 @@ class Live(
     }
 
     private fun message(from: Wire, text: String) {
-        val event = if (text.length > LONGEST_ANSWER) null else Contract.liveEventOrNull(text)
-        if (event == null || event.shopId != shopId) { badMessages++; return }
+        val heard = hear(text, page)
+        if (heard !is Event || !heard.whole) badMessages++
+        if (heard is Lost) {
+            // What it said can be anything, so nothing good is said any more until the machine has told it all again.
+            update(page.copy(needSnapshot = true))
+            if (wire === from) askSnapshot()
+        }
+        val event = (heard as? Event)?.event ?: return
         val next = receive(page, event, now())
         if (next === page) return
         update(next)
