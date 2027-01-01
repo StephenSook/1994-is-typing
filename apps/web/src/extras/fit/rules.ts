@@ -23,8 +23,7 @@ export const RULES: readonly Rule[] = [
   { point: 'screen', when: 'letters', mark: 'said', why: 'wLetters', from: from(TYPING, 'It reads the screen and writes keys only through the emulator') },
   { point: 'screen', when: 'pictures', mark: 'stops', why: 'wPictures', from: WONT('pictures instead of text') },
   { point: 'screen', when: 'unsure', mark: 'said', why: 'wUnsure', from: WONT('pictures instead of text') },
-  { point: 'screen', when: 'error', mark: 'stops', why: 'wErrorShown', from: WONT('A start-up doctor names known failures in plain words') },
-  { point: 'screen', when: 'named', mark: 'open', why: 'wErrorMaybe', from: WONT('A start-up doctor names known failures in plain words') },
+  { point: 'screen', when: 'error', mark: 'open', why: 'wErrorShown', from: WONT('A start-up doctor names known failures in plain words') },
   { point: 'screen', when: 'failed', mark: 'open', why: 'wScreenFailed', from: from(TYPING, 'It reads the screen and writes keys only through the emulator') },
 
   { point: 'key', when: 'no', mark: 'said', why: 'wNoKey', from: from(TYPING, 'The text came out right in four programs') },

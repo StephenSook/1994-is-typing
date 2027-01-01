@@ -74,17 +74,31 @@ describe('H2: two files with one name for DOS', () => {
     expect(apart.looked).toContain(SAME);
     expect(apart.open).not.toContain('same name');
   });
+  it('a folder is the same for DOS too, in large and small letters', async () => {
+    const shop = camera.map(([path, b]): Files[number] => [`SHOP/${path}`, b]);
+    for (const b of [none, help]) {
+      const got = sheet(await found([...shop, ['SHOP/camera3/cam3.hlp', b]], 'CAMERA3/CAM3.EXE'));
+      expect(got.looked).not.toContain(SAME);
+      expect(got.open).toContain('CAMERA3/CAM3.HLP, camera3/cam3.hlp');
+    }
+    // A table that stands there twice is no table in two folders.
+    const table = fileOf(camera, 'FITAS.DBF');
+    expect(sheet(await found([...shop, ['SHOP/camera3/fitas.dbf', table]], 'CAMERA3/CAM3.EXE')).open).not.toContain('In more than one folder');
+  });
 });
 
-describe('H3: only an error that stands there as the old runtime prints it stops', () => {
-  it.each(['F1 Help: How to fix Runtime error 200', 'Last Runtime error 200 resolved. Ready.', 'Runtime error 200 resolved. Ready.', 'Runtime error 200 at the desk', 'Runtime error 200 at 0D3A'])('%s', async (line) => {
-    const got = sheet(await found(real('alankar')), await shown(bytes(`${line}\r\n`)));
-    expect(got).toMatchObject({ verdict: 'onlyTry', stops: '' });
-    expect(got.open).toContain('Runtime error 200');
-  });
-  it.each(['Runtime error 200 at 0D3A:0091.', 'Runtime error 200', '  Runtime error 200 at 0000:0000', 'C:\\SHOP>GO\r\nRuntime error 200 at 0D3A:0091.\r\nC:\\SHOP>', 'F1 Help: Runtime error 200\r\nRuntime error 200 at 0D3A:0091.'])('a live one: %s', async (text) => {
+describe('H3: a saved text can be a live error, a history or a help page, so an error in it never stops', () => {
+  const history = 'Error history\r\nRuntime error 200\r\nResolved\x1aMenu';
+  it.each([
+    history, history.padEnd(4000, ' '), history.padEnd(4096, ' '), 'F1 Help: How to fix\r\nRuntime error 200', 'F1 Help: How to fix Runtime error 200', 'Last Runtime error 200 resolved. Ready.',
+    'Runtime error 200 at 0D3A:0091.', 'Runtime error 200', 'C:\\SHOP>GO\r\nRuntime error 200 at 0D3A:0091.\r\nC:\\SHOP>',
+  ])('%j', async (text) => {
     const got = sheet(await found(real('alankar')), await shown(bytes(text)));
-    expect(got).toMatchObject({ verdict: 'stops', stops: expect.stringContaining('Runtime error 200') as string });
+    expect(got).toMatchObject({ verdict: 'onlyTry', stops: '' });
+    expect(got.open).toContain('Your saved screen says: Runtime error 200. Find out why before a try.');
+  });
+  it('two errors are both named, each once', async () => {
+    expect(sheet([], await shown(bytes('Runtime error 200\r\nRuntime error 6\r\nRuntime error 200'))).open).toContain('says: Runtime error 200, Runtime error 6.');
   });
 });
 
@@ -95,13 +109,23 @@ describe('H4: two letters are no program for Windows', () => {
     expect(got).toMatchObject({ verdict: 'onlyTry', stops: '' });
     expect(got.open).toMatch(/POS\.EXE.*Windows/);
   });
+  it('the cash register with a whole second head whose one part is empty', async () => {
+    const files = change(real('dhpos'), 'POS.EXE', (b) => {
+      const c = b.slice();
+      for (const [at, n] of [[60, 0x40], [64, 0x4e], [65, 0x45], [68, 0x48], [92, 1], [98, 0x40], [100, 0x48], [102, 0x48], [104, 0x48], [106, 0x48], [118, 2]] as const) c[at] = n;
+      return c;
+    });
+    const got = sheet(await found(files, 'POS.EXE'));
+    expect(got).toMatchObject({ verdict: 'onlyTry', stops: '' });
+    expect(got.open).toContain('POS.EXE may be for Windows. We could not tell.');
+  });
 });
 
 describe('what was only likely was said as if it was sure', () => {
   it.each([4000, 4096])('M1: an error before the end mark, padded to %i bytes', async (size) => {
     const b = bytes('Runtime error 200\x1aMenu'.padEnd(size, ' '));
     const got = sheet([], await shown(b));
-    expect(got).toMatchObject({ verdict: 'stops', stops: expect.stringContaining('Runtime error 200') as string });
+    expect(got).toMatchObject({ verdict: 'onlyTry', open: expect.stringContaining('Runtime error 200') as string });
     // With so many letters that they fit in no line, nothing is made up out of every second one.
     const long = readScreen(bytes(`Runtime error 200\x1aMenu${'x'.repeat(100)}`.padEnd(size, ' ')));
     expect(long).toEqual({ problem: 'noScreen' });

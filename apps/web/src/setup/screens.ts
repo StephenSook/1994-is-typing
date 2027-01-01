@@ -20,10 +20,8 @@ function cellsOf({ lines, old }: { lines: string[]; old: boolean }, rows: number
   return { lacks: (none.length ? none : odd).slice(0, 6).join(' ') };
 }
 
-/** As the old runtime prints it: at the start of a line, a number, and then an address or the end of the line. It can go over two lines. */
-const LIVE = /^\s*(run-?time\s+error:?\s*\d{1,3})(\s+at\s+[0-9a-f]{4}:[0-9a-f]{4})?\.?[^\S\n]*$/im;
-/** The same words anywhere else, as in a help text. */
-const NAMED = /run-?time error:? ?\d{1,3}\b/i;
+/** A saved text can be a live error, a history or a help page. Nobody can see which, so these words never stop a program. */
+const ERROR = /run-?time error:? ?\d{1,3}\b/gi;
 
 /** One saved screen: is it an error that we know, and does it tell its keys? */
 export function screen(got: { lines: string[]; old: boolean }, rules: Rules): Finding[] {
@@ -31,10 +29,8 @@ export function screen(got: { lines: string[]; old: boolean }, rules: Rules): Fi
   const text = got.lines.join(' ').replace(/\s+/g, ' ');
   const rows = [25, 43, 50].find((n) => got.lines.length <= n)!;
   const out: Finding[] = [{ point: 'screen', when: 'seen' }];
-  const error = LIVE.exec(got.lines.join('\n'))?.[1]?.replace(/\s+/g, ' ');
-  const named = NAMED.exec(text)?.[0];
-  if (error) out.push({ point: 'screen', when: 'error', values: { what: error } });
-  else if (named) out.push({ point: 'screen', when: 'named', values: { what: named } });
+  const errors = [...new Set(text.match(ERROR))];
+  if (errors.length) out.push({ point: 'screen', when: 'error', values: { what: errors.join(', ') } });
   if (/(not enough|insufficient|out of) memory|too big to fit in memory/i.test(text)) out.push({ point: 'memory', when: 'said' });
   const key = KEY.exec(text)?.[1];
   if (key) out.push({ point: 'key', when: 'seen', values: { what: key } });

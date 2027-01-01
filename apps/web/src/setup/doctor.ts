@@ -32,6 +32,7 @@ export interface Examined { n: number; programs: Candidate[]; rest: Finding[] }
 /** The two doors of the checker that the doctor uses (crates/checker). */
 export interface Book { read_book(meta: string, bytes: Uint8Array): string; decode(name: string, bytes: Uint8Array): string }
 
+/** `folder`: in capitals, for DOS makes no difference between large and small letters in a name. */
 interface One { path: string; folder: string; name: string; bytes: Uint8Array; shape: Shape }
 /** What the words in one file tell. Looked up once, however many programs stand beside it. */
 interface Traces { key?: string; serial?: string; crt: boolean; prints: boolean }
@@ -43,7 +44,7 @@ const paths = (files: One[]) => files.map((f) => f.path).join(', ');
 /** The same, with the name of a folder only once for all that is in it. */
 function inFolders(files: One[]): string {
   const by = new Map<string, string[]>();
-  for (const f of files) by.set(f.folder, [...by.get(f.folder) ?? [], f.name]);
+  for (const f of files) by.set(folderOf(f.path), [...by.get(folderOf(f.path)) ?? [], f.name]);
   return [...by].map(([folder, names]) => (!folder ? names.join(', ') : names.length > 1 ? `${folder}/ (${names.join(', ')})` : `${folder}/${names[0]!}`)).join(', ');
 }
 
@@ -61,7 +62,7 @@ type State = 'opened' | 'some' | 'damaged';
 export async function examine(given: Files, rules: Rules, checker: Book, known: readonly Known[]): Promise<Examined> {
   const files = inside(given);
   const kinds = tableNames(files);
-  const all = files.map(([path, bytes]): One => ({ path, folder: folderOf(path), name: base(path), bytes, shape: shapeOf(path, bytes, kinds) }));
+  const all = files.map(([path, bytes]): One => ({ path, folder: folderOf(path).toUpperCase(), name: base(path), bytes, shape: shapeOf(path, bytes, kinds) }));
   const programs = all.filter((f) => f.shape === 'program');
 
   const heads = new Map<One, Program>();
@@ -79,8 +80,7 @@ export async function examine(given: Files, rules: Rules, checker: Book, known: 
   const found = async (me: One): Promise<Finding[]> => {
     const near = all.filter((f) => f.folder === me.folder);
     const ours = await compare(me, near, known);
-    const twice = new Set(near.map((f) => f.name.toUpperCase())).size < near.length;
-    return [...(ours ? knownOf(ours, twice) : []), ...book, ...startOf(me, near, heads, traces)];
+    return [...(ours ? knownOf(ours, book.some((f) => f.when === 'twice')) : []), ...book, ...startOf(me, near, heads, traces)];
   };
   return {
     n: files.length,
@@ -122,7 +122,7 @@ function bookOf(all: One[], states: Map<One, State>): Finding[] {
   say('noMemo', tables.filter((f) => wantsMemo(f.bytes) && !beside(f, memos)));
   say('noTable', memos.filter((f) => !beside(f, [...tables, ...maybe])));
   say('twice', all.filter((f) => all.some((o) => o !== f && o.path.toUpperCase() === f.path.toUpperCase())));
-  say('twins', tables.filter((f) => tables.some((o) => o !== f && o.name.toUpperCase() === f.name.toUpperCase())));
+  say('twins', tables.filter((f) => tables.some((o) => o.folder !== f.folder && o.name.toUpperCase() === f.name.toUpperCase())));
   say('some', at('some'));
   const opened = at('opened');
   if (opened.length) out.push({ point: 'files', when: 'opened', values: { what: inFolders(opened) } });

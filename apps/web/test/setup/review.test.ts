@@ -141,7 +141,7 @@ describe('damage that hid', () => {
     expect(got.lines).toEqual(['Menu', 'Runtime error 200']);
     const found = screen(got, await readers());
     expect(found).toContainEqual({ point: 'screen', when: 'error', values: { what: 'Runtime error 200' } });
-    expect(weigh(good, [], found).verdict).toBe('stops');
+    expect(weigh(good, [], found)).toMatchObject({ verdict: 'onlyTry', rows: { open: [{ point: 'screen' }] } });
   });
   it('M7: a start file full of blanks does not hold up the reader', async () => {
     const from = performance.now();

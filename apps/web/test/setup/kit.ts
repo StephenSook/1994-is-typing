@@ -49,8 +49,8 @@ export function second(b: Uint8Array, sign: string, at: number) {
   b.set(bytes(sign), at);
   const v = new DataView(b.buffer);
   const word = (n: number, to: number) => { if (at + n + 2 <= b.length) v.setUint16(at + n, to, true); };
-  if (sign.startsWith('PE')) { word(6, 1); word(20, 224); word(24, 0x10b); word(248 + 16, 512); word(248 + 20, 512); }
-  if (sign.startsWith('NE')) { word(28, 1); word(34, 64); for (const n of [36, 38, 40, 42, 4]) word(n, 72); word(50, 4); word(54, 2); word(64, 32); word(66, 512); }
+  if (sign.startsWith('PE')) { word(6, 1); word(20, 224); word(24, 0x10b); word(40, 0x1000); word(248 + 12, 0x1000); word(248 + 16, 512); word(248 + 20, 512); }
+  if (sign.startsWith('NE')) { word(22, 1); word(28, 1); word(34, 64); for (const n of [36, 38, 40, 42, 4]) word(n, 72); word(50, 4); word(54, 2); word(64, 32); word(66, 512); }
   if (sign.startsWith('LE')) { word(8, 2); word(20, 1); word(40, 4096); word(64, 176); word(68, 1); }
 }
 

@@ -87,6 +87,13 @@ describe('damage is named', () => {
     expect(at('PE\0\0', 128, (v) => { v.setUint16(128 + 24, 0, true); })).toBe('unsure');
     expect(at('NE', 128)).toBe('windows');
     expect(at('NE', 128, (v) => { v.setUint16(128 + 66, 513, true); })).toBe('unsure');
+    // No part that holds bytes, and a first step that stands in none.
+    expect(at('NE', 128, (v) => { v.setUint16(128 + 64, 0, true); })).toBe('unsure');
+    expect(at('NE', 128, (v) => { v.setUint16(128 + 22, 2, true); })).toBe('unsure');
+    expect(at('NE', 128, (v) => { v.setUint16(128 + 20, 512, true); })).toBe('unsure');
+    expect(at('PE\0\0', 128, (v) => { v.setUint32(128 + 248 + 16, 0, true); })).toBe('unsure');
+    expect(at('PE\0\0', 128, (v) => { v.setUint32(128 + 40, 0x1200, true); })).toBe('unsure');
+    expect(at('PE\0\0', 128, (v) => { v.setUint32(128 + 40, 0xfff, true); })).toBe('unsure');
     // Made for OS/2, and lists in the wrong order.
     expect(at('NE', 128, (v) => { v.setUint8(128 + 54, 1); })).toBe('unsure');
     expect(at('NE', 128, (v) => { v.setUint16(128 + 38, 70, true); })).toBe('unsure');

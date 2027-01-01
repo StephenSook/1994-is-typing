@@ -138,8 +138,8 @@ test('one screen saved as text shows its keys and answers nothing for the owner,
   await expect(page.locator('.questions input:checked')).toHaveCount(0);
   await expect(page.locator('.missing')).toContainText('Screens');
   await file(page).setInputFiles({ name: 'ERROR.TXT', mimeType: 'text/plain', buffer: Buffer.from('C:\\SHOP>GO\r\nRuntime error 200 at 0D3A:0091.\r\n') });
-  await expect(page.locator('[data-mark="stops"]')).toContainText('Runtime error 200');
-  await expect(verdict(page)).toHaveText('This stops it');
+  await expect(row(page, 'screen', 'open')).toContainText('Your saved screen says: \u2068Runtime error 200\u2069.');
+  await expect(verdict(page)).toHaveText(ONLY);
   await file(page).setInputFiles(join(repo, 'apps/web/public/room/room-day-phone.avif'));
   await expect(page.getByText('This is not text.')).toBeVisible();
   await expect(page.locator('[data-mark="stops"]')).toHaveCount(0);
@@ -284,7 +284,7 @@ test('a screen can be dropped as a file', async ({ page }) => {
     data.items.add(new File(['C:\\SHOP>GO\r\nRuntime error 200 at 0D3A:0091.\r\n'], 'ERROR.TXT', { type: 'text/plain' }));
     drop.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: data }));
   });
-  await expect(page.locator('[data-mark="stops"]')).toContainText('Runtime error 200');
+  await expect(row(page, 'screen', 'open')).toContainText('Your saved screen says: \u2068Runtime error 200\u2069.');
 });
 
 test('the policy of the page stops nothing that the page does', async ({ page }) => {

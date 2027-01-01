@@ -84,8 +84,7 @@ export const en = {
   wSeen: "One saved screen: letters.",
 
   wLetters: "We can read a screen of letters.",
-  wErrorShown: "Your saved screen shows an error that stops the program: {what}.",
-  wErrorMaybe: "One saved screen has the words {what}. We cannot tell if an error stopped the program.",
+  wErrorShown: "Your saved screen says: {what}. Find out why before a try.",
   wScreenFailed: "One saved screen could not be read, so we do not know what it says.",
   wPictures: "We cannot read a screen that is drawn as a picture.",
   wUnsure: "Find this out first.",

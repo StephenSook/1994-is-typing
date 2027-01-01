@@ -35,7 +35,7 @@ describe('the table', () => {
   it('says "we looked" only from a result, never from the plan', () => { for (const r of RULES) if (r.mark === 'looked') expect(r.from.file, `${r.point} ${r.when}`).not.toMatch(/^docs\/plan/); });
 
   // Each line of the table alone, in a shop where nothing else is wrong.
-  const stops = ['screen pictures', 'screen error', 'key yes', 'pcs several', 'own rent', 'job change', 'letters rtl', 'letters other', 'system windows', 'memory tooMuch'];
+  const stops = ['screen pictures', 'key yes', 'pcs several', 'own rent', 'job change', 'letters rtl', 'letters other', 'system windows', 'memory tooMuch'];
   it('only these lines stop a program, and every other one leads to the one other answer', () => {
     expect(RULES.filter((r) => r.mark === 'stops').map((r) => `${r.point} ${r.when}`).sort()).toEqual(stops.toSorted());
     expect(new Set(RULES.map((r) => `${r.point} ${r.when}`)).size).toBe(RULES.length);

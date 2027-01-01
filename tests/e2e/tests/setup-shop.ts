@@ -70,6 +70,6 @@ export async function fillAll(page: Page) {
 /** The same sheet with two things that stop the program. Then the facts of the owner are gone from it. */
 export async function stopAll(page: Page) {
   await file(page).setInputFiles({ name: 'ERROR.TXT', mimeType: 'text/plain', buffer: Buffer.from(`${TROUBLES}Runtime error 200 at 0D3A:0091.\r\n`) });
-  await page.locator('[data-point="job"] input[value="change"]').check();
+  for (const [point, value] of [['job', 'change'], ['key', 'yes']]) await page.locator(`.questions [data-point="${point}"] input[value="${value}"]`).check();
   await expect(page.locator('[data-mark="stops"] li')).toHaveCount(2);
 }

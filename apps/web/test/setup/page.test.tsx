@@ -125,7 +125,7 @@ it('H5: the time limit of a screen that was let go does not touch the next one',
   await tell(shot, { found: ERROR });
   expect(aloud()).toContain('B.TXT');
   expect(aloud()).not.toContain('Our reader did not start');
-  expect(verdict()).toBe(STOPS);
+  expect(rows('screen').join()).toContain('Runtime error 200');
 });
 it('a folder that the browser never finishes to list is given up, and what comes later is dropped', async () => {
   show();
@@ -148,7 +148,7 @@ it('a screen that cannot be read is said on the sheet', async () => {
   await give(0, 'SHOP1', whole);
   answer();
   await give(1, 'ERROR.TXT', ERROR);
-  expect(verdict()).toBe(STOPS);
+  expect(verdict()).toBe(ONLY);
   expect(rows('screen').join()).toContain('Runtime error 200');
   await tell(await put(1, 'WORSE.TXT'), { problem: 'notText' });
   expect(verdict()).toBe(ONLY);
