@@ -3,7 +3,7 @@
 import { CONTRACT_VERSION, type CloudJob, type DoorAnswer, type Form, type GuestShop, type JobAnswer, type JobInSnapshot, type UndoPreview } from '@1994/contract';
 import { backend } from '../phone/backend';
 import { live } from '../phone/live';
-import { answer, forget, initial } from '../phone/store';
+import { answer, forget, initial, saysNew } from '../phone/store';
 import { eraseRows, openOutbox } from '../phone/outbox';
 import { fromDoor } from '../phone/door';
 import type { Page } from '../phone/store';
@@ -128,7 +128,13 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
       const job = await next().catch((error: unknown) => { if (!(error instanceof NoSuchJob)) throw error; return error; });
       // Somebody said something newer meanwhile, so this can be from before it. It proves nothing. A clear no to the call itself is no such
       // answer: that one is thrown, and it counts.
-      if (heardAt.get(job) !== words(id)) { if (!(job instanceof NoSuchJob)) weigh(job, true); continue; }
+      if (heardAt.get(job) !== words(id)) {
+        if (job instanceof NoSuchJob) continue;
+        // It is no proof, but the shop named this number, so it has the entry.
+        if (!now.get().page || saysNew(now.get().page!, job)) { learn(id, { it: 'answer' }); mine(); }
+        weigh(job, true);
+        continue;
+      }
       if (job instanceof NoSuchJob) {
         answers.set(id, (answers.get(id) ?? 0) + 1);
         // What was heard of this number is over, also that two things were said about it. The next job under it begins at its first version.

@@ -3,6 +3,7 @@ import './match';
 import { emptied, initial, settled, type EventOf, type Page } from './page';
 import type { Unread } from './hear';
 import { note } from './note';
+import { neither } from './proofs';
 
 export { initial, type Page };
 
@@ -38,20 +39,32 @@ function screenUpdate(page: Page, e: EventOf<'screen'>): Page {
   return { ...page, screen: { ...prior, frame, cursor, cells, colours } };
 }
 
+/** One more word about this entry. */
+const more = ({ words }: Page, id: string) => new Map(words).set(id, (words.get(id) ?? 0) + 1);
+
+/** It has a higher version than anybody named here, or another state under the same one. */
+export function saysNew({ book, rights }: Page, { id, state, stateVersion, rightsVersion }: JobAnswer): boolean {
+  const known = book.get(id);
+  return rightsVersion >= rights && (!known || stateVersion > known.version || (stateVersion === known.version && !known.torn && state !== known.state));
+}
+
 /**
  * An answer of the database goes into the same list as what the machine says. One from before this person could see more or less says nothing.
- * A late one, which was on its way while a newer word came, can take Saved away and never give it. Nothing of it is kept but the number of the rights.
+ * A late one, which was on its way while a newer word came, can take Saved away and never give it. When it holds something new, its version and its
+ * state are known from then on and it counts as a word. Its receipt is thrown away.
  */
 export function answer(page: Page, job: JobAnswer, late = false): Page {
   if (job.shopId !== page.shopId || job.rightsVersion < page.rights) return page;
   const now = under(page, job.rightsVersion);
-  if (late) {
-    const [known, shown] = [now.book.get(job.id), now.jobs.get(job.id)];
-    const newer = !known || job.stateVersion > known.version || (job.stateVersion === known.version && job.state !== known.state);
-    // Saved without its receipt is "checking again", until the next word or the next answer.
-    return newer && shown?.state === 'saved' ? { ...now, jobs: new Map(now.jobs).set(job.id, { ...shown, receipt: undefined }) } : now;
-  }
   const book = new Map(now.book);
+  if (late) {
+    if (!saysNew(page, job)) return now;
+    const { id, kind, stateVersion } = job;
+    note(book, job, { state: job.state });
+    // Saved without its receipt is "checking again", until the next word or the next answer.
+    const word = book.get(id)!.torn ? neither(job) : { id, kind, state: 'saved' as const, stateVersion };
+    return { ...now, book, words: more(now, id), jobs: new Map(now.jobs).set(id, word) };
+  }
   const word = note(book, job);
   return word ? { ...now, book, jobs: new Map(now.jobs).set(job.id, word) } : now;
 }
@@ -81,7 +94,7 @@ function take(before: Page, e: LiveEvent, now: number, unread?: Unread): Page {
   const gap = e.seq !== base.seq + 1;
   const needFullScreen = base.needFullScreen || (gap && !!base.screen);
   const next = { ...base, fence: e.fence, seq: e.seq, lastSignal: now, needFullScreen };
-  if (e.t === 'job') next.words = new Map(page.words).set(e.id, (page.words.get(e.id) ?? 0) + 1);
+  if (e.t === 'job') next.words = more(page, e.id);
   const book = new Map(page.book);
   // A message about one entry has one word.
   const damaged = e.t === 'job' ? unread?.values().next().value : undefined;

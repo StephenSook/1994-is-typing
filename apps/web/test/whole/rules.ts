@@ -61,8 +61,12 @@ export function broken({ worker, denied, shops, live, out, wrongs, written, wait
     const copies = new Set(copiesOf(now).map((r: ReceiptView) => r.jobId));
     // E. Nothing of another shop is on this page.
     for (const id of now.page?.jobs.keys() ?? []) if (!shops.get(now.shopId ?? '')?.jobs.has(id)) say('E', `an entry of another shop is on the page: ${id}`);
-    // P. No version is believed that came only with an answer from before the newest picture.
-    for (const { id, since = 0, torn = 0 } of now.mine) if (versionOf(now, id) > Math.max(since, torn, tab.named.get(id) ?? 0)) say('P', `a version that nobody named in time: ${id}`);
+    // P. Nobody made a version up, and one that only a late answer named brings no receipt.
+    for (const { id, since = 0, torn = 0 } of now.mine) {
+      const inTime = Math.max(since, torn, tab.named.get(id) ?? 0);
+      if (versionOf(now, id) > Math.max(inTime, tab.hinted.get(id) ?? 0)) say('P', `a version that nobody named: ${id}`);
+      if (versionOf(now, id) > inTime && jobOf(now, id)?.receipt) say('P', `a receipt, and only a late answer named this version: ${id}`);
+    }
     for (const { id, kind, proven: mark } of now.mine) {
       const { key, marked } = statusOf(now, id, words, sccv);
       // N. Two things were said under one version, and nothing newer came. So nobody can tell, whatever this person may see now.

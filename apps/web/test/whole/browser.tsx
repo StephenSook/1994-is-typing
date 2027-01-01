@@ -40,6 +40,8 @@ export interface Tab {
   heard: Map<string, number>;
   /** The highest version of each entry that a picture, a message or an answer in time named to this tab. */
   named: Map<string, number>;
+  /** The same for the answers that came late. They are no proof. */
+  hinted: Map<string, number>;
   /** How many answers about each entry counted here. */
   counted: Map<string, number>;
 }
@@ -225,7 +227,7 @@ export function browser(by: Chance, words: Said, { lasting = true } = {}) {
   function drop(tab: Tab) { const wire = tab.socket; if (wire?.open) { wire.open = false; wire.onclose?.call(wire as unknown as WebSocket, new CloseEvent('close')); } }
 
   function open(): Tab {
-    const tab = { dead: false, heard: new Map(), named: new Map(), counted: new Map(), doubts: new Map(), told: new Map(), torn: new Map() } as unknown as Tab;
+    const tab = { dead: false, heard: new Map(), named: new Map(), hinted: new Map(), counted: new Map(), doubts: new Map(), told: new Map(), torn: new Map() } as unknown as Tab;
     if (!kept.has('1994:sample')) kept.set('1994:sample', '"none"');
     tab.one = oneTab(() => storeOf(tab) as Storage, withLocks ? locksOf(tab) : undefined);
     const session = openSession(() => storeOf(tab), Date.now, by.uuid, '1994', { over: false, may: tab.one.may });
@@ -253,7 +255,7 @@ export function browser(by: Chance, words: Said, { lasting = true } = {}) {
         stirs++;
         if (tab.dead) return done(BROKEN);
         // It was asked for before the newest word came in. So it proves nothing and ends no doubt, and the page has to ask again.
-        if (id && !answer.error && name !== 'preview_undo' && before !== words()) { happened.add(now.get().page?.forAll ? 'an answer from before a newer word' : 'an old answer and no picture'); return done(answer); }
+        if (id && !answer.error && name !== 'preview_undo' && before !== words()) { happened.add(now.get().page?.forAll ? 'an answer from before a newer word' : 'an old answer and no picture'); const late = answer.data as JobAnswer | null; if (late) tab.hinted.set(id, Math.max(late.stateVersion, tab.hinted.get(id) ?? 0)); return done(answer); }
         const own = answer.data as JobAnswer | null;
         if (id && !answer.error && name !== 'preview_undo' && !(own && own.rightsVersion < (now.get().page?.rights ?? 0)) && !(own?.state === 'saved' && head !== (now.get().page?.headRev ?? 0))) tab.counted.set(id, (tab.counted.get(id) ?? 0) + 1);
         if (name === 'preview_undo' && answer.data) { const { previewId, expectedHead } = answer.data as { previewId: string; expectedHead: number }; heads.set(previewId, expectedHead); }

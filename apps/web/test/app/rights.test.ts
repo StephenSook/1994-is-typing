@@ -418,11 +418,11 @@ const reads = async (page: Awaited<ReturnType<typeof open>>) => {
 };
 const typing = { t: 'job', ...bareJ, state: 'typing', stateVersion: 2 };
 it.each([
-  ['a higher version', { ...U5, rightsVersion: 1 }, typing, 'typing'],
+  ['a higher version', { ...U5, rightsVersion: 1 }, typing, 'refreshing'],
   ['no such entry', null, typing, 'typing'],
-  ['a higher version after a word that was said before', { ...U5, rightsVersion: 1 }, { ...typing, state: 'waiting', stateVersion: 1, queuePosition: 0 }, 'waiting'],
-  ['a higher version after a word that nobody can read', { ...U5, rightsVersion: 1 }, { ...typing, state: 'saved' }, 'unsure'],
-])('an answer that is older than a message about its entry proves nothing: %s', async (_, old, word, key) => {
+  ['a higher version after a word that was said before', { ...U5, rightsVersion: 1 }, { ...typing, state: 'waiting', stateVersion: 1, queuePosition: 0 }, 'refreshing'],
+  ['a higher version after a word that nobody can read', { ...U5, rightsVersion: 1 }, { ...typing, state: 'saved' }, 'refreshing'],
+])('an answer that is older than a message about its entry is no proof: %s', async (_, old, word, key) => {
   const page = await open();
   await page.picture([{ ...bareJ, state: 'waiting', stateVersion: 1, queuePosition: 0 }]);
   const { waits, asked } = await reads(page);
@@ -447,21 +447,29 @@ const late = async (job: object | null, word: object = { t: 'job', ...J }) => {
   return { ...page, waits };
 };
 it.each([
-  ['a higher version', { ...U5, rightsVersion: 1 }],
-  ['a higher version that is Saved as well', { ...J, stateVersion: J.stateVersion + 1, rightsVersion: 1 }],
-  ['another state under the same version', { ...U5, stateVersion: J.stateVersion, rightsVersion: 1 }],
-])('a late answer takes Saved away and gives nothing, and nothing of it is kept: %s', async (_, job) => {
+  ['a higher version', { ...U5, rightsVersion: 1 }, 'refreshing'],
+  ['a higher version that is Saved as well', { ...J, stateVersion: J.stateVersion + 1, rightsVersion: 1 }, 'refreshing'],
+  ['another state under the same version', { ...U5, stateVersion: J.stateVersion, rightsVersion: 1 }, 'unsure'],
+] as const)('a late answer takes Saved away and gives nothing, and its version is known from then on: %s', async (_, job, key) => {
   const page = await late(job);
-  expect(page.key()).toBe('refreshing');
-  expect(page.now.get().page!.book.get(J.id)).toMatchObject({ version: J.stateVersion, state: 'saved' });
-  page.waits[1]!({ ...J, rightsVersion: 1 });
-  await vi.waitFor(() => expect(page.key()).toBe('saved'));
+  expect(page.key()).toBe(key);
+  expect(page.now.get().page!.book.get(J.id)!.version).toBe(job.stateVersion);
+  expect(page.now.get().page!.jobs.get(J.id)).not.toHaveProperty('receipt');
+  // The same word as before, from before that answer. It cannot bring Saved back.
+  await page.hear({ headRev: 8, t: 'job', ...J } as never);
+  expect(page.key()).toBe(key);
+  page.line.close();
+});
+it('after a late answer the next answer in time says what is true', async () => {
+  const page = await late({ ...U5, rightsVersion: 1 });
+  page.waits[1]!({ ...U5, rightsVersion: 1 });
+  await vi.waitFor(() => expect(page.key()).toBe('undone'));
   page.line.close();
 });
 it('what a late answer made doubtful is asked about again, also when the next question gets no answer', async () => {
   const page = await late({ ...U5, rightsVersion: 1 });
   expect(unread(page.now.get(), J.id)).toBe(true);
-  page.waits[1]!({ ...J, rightsVersion: 1 });
+  page.waits[1]!({ ...U5, rightsVersion: 1 });
   await vi.waitFor(() => expect(unread(page.now.get(), J.id)).toBe(false));
   page.line.close();
 });
@@ -472,11 +480,11 @@ it.each([
   expect(page.key()).toBe('saved');
   page.line.close();
 });
-it('a higher number of rights counts in a late answer too, and the rest of that answer does not', async () => {
+it('a higher number of rights counts in a late answer too, and nothing of its content does', async () => {
   const page = await late({ ...U5, rightsVersion: 2 });
   expect(page.now.get().page).toMatchObject({ rights: 2, needSnapshot: true });
-  expect(page.now.get().page!.jobs.size).toBe(0);
-  expect(page.now.get().page!.book.get(J.id)!.version).toBe(J.stateVersion);
+  expect(page.key()).toBe('refreshing');
+  expect(page.now.get().page!.book.get(J.id)!.version).toBe(U5.stateVersion);
   page.line.close();
 });
 it('a line that is closed asks nothing more, and what was on its way to it counts for nothing', async () => {
@@ -532,7 +540,8 @@ it('of two questions on their way only the one that is answered first counts, al
   await vi.waitFor(() => expect(page.key()).toBe('unsure'));
   waits[1]!({ ...J, rightsVersion: 1 });
   await vi.waitFor(() => expect(waits).toHaveLength(3));
-  expect(page.key()).toBe('unsure');
+  // It is late and gives no Saved. But it says that the shop has the entry, so the doubt is over and it is asked about.
+  expect(page.key()).toBe('refreshing');
   waits[2]!({ ...J, rightsVersion: 1 });
   await vi.waitFor(() => expect(page.key()).toBe('saved'));
   page.line.close();
