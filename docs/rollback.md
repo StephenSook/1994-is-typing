@@ -9,6 +9,8 @@ aws amplifygen3 rollback --app 1994-is-typing --env preview --id <the one that i
 scripts/deploy --check <address> --commit <commit of the earlier version>
 ```
 
+The check compares the bytes of every file with the list that the build wrote (`target/deploys/`). Without that list it builds the commit again in a clean copy. Settings such as `VITE_BACKEND_URL` must then be the same as at the deploy.
+
 To go forward again, or to pick one version:
 
 ```bash
