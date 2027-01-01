@@ -1,6 +1,7 @@
 // What do two old programs write later on? Two questions of the checker, answered by the unchanged programs on throw-away copies:
 //   pnpm exec node spikes/eac/after.mjs runs     the cash register counts something in KEYSHOP.POS at 0 and at 627: what comes after 255?
 //   pnpm exec node spikes/eac/after.mjs later    the same register: the number 10000, the day after a sale, and our entry after a sale
+//   pnpm exec node spikes/eac/after.mjs rounds   the same register after 19999 and after 32766 starts and sales
 //   pnpm exec node spikes/eac/after.mjs names    Camera 3, two members with one name: does the second get its key when the first goes away?
 // Each step is kept in crates/check/tests/saves/. `from` names the save before it, and `set` the bytes that we put in ourselves before the start.
 // `sizes` has the new length of a file that grew, shrank or is new. A name that ends with a slash is a folder.
@@ -106,7 +107,7 @@ function rows(p) {
   return async (name, start, list) => {
     let from = 'the clean book';
     let book = p.clean;
-    let set = start && COUNTS[1].map((at) => [COUNTS[0], at, hex(start)]);
+    let set = start && (Array.isArray(start[0]) ? start : COUNTS[1].map((at) => [at, start])).map(([at, bytes]) => [COUNTS[0], at, hex(bytes)]);
     for (const [i, sells] of list.entries()) {
       const before = book.map(([n, b]) => [n, Buffer.from(b)]);
       for (const [file, at, bytes] of set ?? []) Buffer.from(bytes, 'hex').copy(of(before, file), at);
@@ -136,6 +137,14 @@ async function runs() {
   await row('65534', [254, 255], [false, false]);
 }
 
+/** Books that a shop has after many starts: the printed number, the round that it is in, and the number that goes on. */
+async function rounds() {
+  const row = rows(register());
+  await row('round-2', [[0, [0x0f, 0x27]], [79, [1]], [627, [0x1f, 0x4e]]], [false, false]);
+  const round = of(apply(register().clean, json(join(saves, 'dhpos-runs-round-2-1.json'))), 'KEYSHOP.POS')[79];
+  console.log('the round after 19999:', round);
+  await row('round-3', [[0, [0xce, 0x0a]], [79, [round === 2 ? 3 : round]], [627, [0xfe, 0x7f]]], [false, false]);
+}
 async function later() {
   const p = register();
   await rows(p)('9998', [0x0e, 0x27], [false, false, false]);
@@ -249,6 +258,6 @@ async function names() {
 }
 
 let bad = 0;
-try { await { runs, later, names }[process.argv[2]](); } catch (error) { bad++; console.log('STOPPED', error.stack); }
+try { await { runs, later, rounds, names }[process.argv[2]](); } catch (error) { bad++; console.log('STOPPED', error.stack); }
 await end();
 process.exit(bad);

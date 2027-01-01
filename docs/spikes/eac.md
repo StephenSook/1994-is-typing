@@ -107,6 +107,8 @@ A deletion takes the row out of the file at once: 24 becomes row 23, and `SOCIOS
 | 32766 | **0**, 1 | It begins again |
 | 65534 | 0 and 65535, then 1 and 0 | The program never writes such a number itself. The two places then differ |
 | 9998 | 9999, then **0 at 0 and 10000 at 627**, and `KEYSHOP.POS` 79 becomes 1; then 1 and 10001 | The number at 0 is the one that is printed, with four digits. It never gets past 9999, so the two places are different from then on |
+| 9999 at 0, 1 at 79, 19999 at 627 | 0, **2 at 79**, 20000; then 1, 2, 20001 | 79 counts the rounds of the printed number |
+| 2766 at 0, 3 at 79, 32766 at 627 | 2767, 3, **0**; then 2768, 3, 1 | So the number at 627 begins again after 32766. The one at 0 and the round go on |
 
 The first sale also makes `KEYSHOP.HR`, `KEYSHOP.KIT`, `KEYSHOP.KT1` and a folder `FORKED` with a file in it. They stay.
 
@@ -141,6 +143,7 @@ pnpm exec node spikes/eac/run.mjs write      # all saves, about 70 seconds each
 pnpm exec node spikes/eac/boxes.mjs          # small letters in every text box of the five programs
 pnpm exec node spikes/eac/after.mjs names    # two members with one name, in Camera 3
 pnpm exec node spikes/eac/after.mjs runs     # the counter of the cash register
+pnpm exec node spikes/eac/after.mjs rounds   # the same after 19999 and after 32766
 pnpm exec node spikes/eac/after.mjs later    # its number 10000, large sales, the next day, and our entry after a sale
 pnpm exec node spikes/eac/boxes.mjs keys     # signs, digits and accents in the name index of Alankar and fluxo-caixa
 ```
