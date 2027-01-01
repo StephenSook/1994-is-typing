@@ -1,13 +1,14 @@
 import type { Field, Form } from '@1994/contract';
 import { useId, type ReactNode } from 'react';
 import { dateTyped, keysFor, latinDigits, yesOrNo, type Order } from '../../app/reader';
-import { PixelText } from '../../desk/PixelText';
+import type { PixelText } from '../../desk/PixelText';
 import { input } from '../../words';
 import { useWords } from '../../words/use';
 import type { Checked } from '../rules';
 import { replaceAt, twinOf } from './letters';
 
 interface Props {
+  preview?: typeof PixelText;
   field: Field;
   form: Pick<Form, 'oldLanguage'>;
   value: string;
@@ -24,7 +25,7 @@ interface Props {
 }
 
 /** One box of the form while it can still be changed. */
-export function InputRow({ field, form, value, checked, problem, old, order, last, unsure, onChange }: Props) {
+export function InputRow({ preview: Preview, field, form, value, checked, problem, old, order, last, unsure, onChange }: Props) {
   const { t } = useWords();
   const id = useId();
   const more = `${id}-more`;
@@ -86,7 +87,7 @@ export function InputRow({ field, form, value, checked, problem, old, order, las
       ) : other ? (
         <p className="row-more row-pattern" id={more}>
           {/* A date is shown with its month as a word, so nobody reads the day as the month. */}
-          {kind === 'date' ? <strong>{other}</strong> : <><span>{t('preview', { program: old })}</span> <PixelText text={other} cell={8} /></>}
+          {kind === 'date' ? <strong>{other}</strong> : <><span>{t('preview', { program: old })}</span> {Preview ? <Preview text={other} cell={8} /> : other}</>}
         </p>
       ) : field.hint && <p className="row-more row-pattern" id={more}>{field.hint}</p>}
     </div>

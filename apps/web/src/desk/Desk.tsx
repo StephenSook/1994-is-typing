@@ -129,25 +129,56 @@ function useFocusOnMove(root: RefObject<HTMLElement | null>, standing: boolean) 
 // Save without moving focus. Scroll only the form, never the whole room.
 function useVisibleField(root: RefObject<HTMLElement | null>) {
   useEffect(() => {
-    const form = root.current?.querySelector<HTMLElement>('.ph');
-    if (!form || typeof ResizeObserver === 'undefined') return;
+    const desk = root.current;
+    const form = desk?.querySelector<HTMLElement>('.ph');
+    if (!desk || !form || typeof ResizeObserver === 'undefined') return;
+    const viewport = window.visualViewport;
     const show = () => {
       const field = form.querySelector<HTMLElement>('input:focus, select:focus, textarea:focus');
       if (!field) return;
       const box = form.getBoundingClientRect();
+      if (!box.height) return;
       const r = field.getBoundingClientRect();
       const footer = form.querySelector<HTMLElement>('.ph-foot');
-      const end = footer && getComputedStyle(footer).position === 'sticky'
-        ? Math.min(box.bottom, footer.getBoundingClientRect().top) : box.bottom;
-      const delta = r.bottom > end ? r.bottom - end + 4 : r.top < box.top ? r.top - box.top - 4 : 0;
-      if (delta) form.scrollTop += delta * form.offsetHeight / box.height;
+      const top = viewport?.offsetTop ?? 0;
+      const start = Math.max(top, box.top);
+      const end = Math.min(box.bottom, top + (viewport?.height ?? innerHeight),
+        footer && getComputedStyle(footer).position === 'sticky' ? footer.getBoundingClientRect().top : Infinity);
+      // When both edges cannot fit, always choose the same edge. Rounding
+      // once in form pixels avoids oscillation at fractional zoom levels.
+      const scale = form.offsetHeight / box.height;
+      const move = (end - start - r.height) * scale < 1 || r.top < start
+        ? Math.floor((r.top - start) * scale)
+        : Math.max(0, Math.ceil((r.bottom - end) * scale));
+      if (move) form.scrollTop += move;
+    };
+    const resize = () => {
+      const small = viewport && viewport.height < innerHeight && viewport.scale === 1;
+      desk.toggleAttribute('data-keyboard', !!small);
+      if (small) {
+        desk.style.setProperty('--visible', viewport.height + 'px');
+      } else desk.style.removeProperty('--visible');
+      show();
     };
     const observer = new ResizeObserver(show);
-    observer.observe(form);
-    for (const child of form.children) observer.observe(child);
+    const watch = () => {
+      observer.disconnect();
+      observer.observe(form);
+      for (const child of form.children) observer.observe(child);
+    };
+    const changes = new MutationObserver(watch);
+    changes.observe(form, { childList: true });
+    watch();
+    resize();
+    viewport?.addEventListener('resize', resize);
+    viewport?.addEventListener('scroll', show);
     form.addEventListener('focusin', show);
     return () => {
       observer.disconnect();
+      changes.disconnect();
+      viewport?.removeEventListener('resize', resize);
+      viewport?.removeEventListener('scroll', show);
+      desk.style.removeProperty('--visible');
       form.removeEventListener('focusin', show);
     };
   }, [root]);

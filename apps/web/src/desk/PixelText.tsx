@@ -1,30 +1,42 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTextScale } from './useSize';
 import './pixel-text.css';
 
 /** Scripts that the old letters cannot write: from right to left, or with letters that join. */
 const JOINED = /[\u0530-\u1cff\u2c00-\uffff]|[\u{10000}-\u{10ffff}]/u;
 
-/** Words in the letters of the old program. Screen readers get the plain words, and so does everybody whose script the old letters cannot write. */
+/** Measure the space the line really got, including the effect of its neighbours.
+ * Keep its preferred width even in text mode so enlarging the page can restore the dots. */
 export function PixelText({ text, cell = 12, colour = '#15181a', className }: { text: string; cell?: number; colour?: string; className?: string }) {
+  const line = useRef<HTMLSpanElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
-  const length = [...text].length;
+  const width = [...text].length * cell;
   const scale = useTextScale();
-  const plain = JOINED.test(text);
+  const [narrow, setNarrow] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const joined = JOINED.test(text);
+  useLayoutEffect(() => {
+    if (joined || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(([size]) => {
+      if (size) setNarrow(size.contentRect.width < width * parseFloat(getComputedStyle(document.documentElement).fontSize) / 16);
+    });
+    observer.observe(line.current!);
+    return () => observer.disconnect();
+  }, [width, scale, joined]);
   useEffect(() => {
-    if (plain) return;
+    if (joined) return;
     let old = false;
-    // The dots come from the same files as the old screen. Without them the words are still there for everybody who hears the page.
     void import('./pixelLetters').then(({ drawWords }) => {
       if (!old && canvas.current) return drawWords(canvas.current, text, Math.round(cell * scale * devicePixelRatio), colour, () => old);
-    }).catch(() => canvas.current?.parentElement?.setAttribute('data-plain', ''));
+    }).then(() => { if (!old) setFailed(false); }, () => { if (!old) setFailed(true); });
     return () => { old = true; };
-  }, [text, cell, colour, scale, plain]);
-  if (plain) return <span className={className} style={{ color: colour }}>{text}</span>;
+  }, [text, cell, colour, scale, joined]);
+  if (joined) return <span className={className} style={{ color: colour }}>{text}</span>;
   return (
-    <span className={`pixel-text ${className ?? ''}`} style={{ color: colour, height: `${cell / 8}rem`, width: `${(length * cell) / 16}rem` }}>
-      <canvas ref={canvas} aria-hidden="true" />
-      <span className="sr-only">{text}</span>
+    <span ref={line} className={`pixel-text ${className ?? ''}`} data-plain={narrow || failed || undefined}
+      style={{ color: colour, width: `${width / 16}rem` }}>
+      <canvas ref={canvas} aria-hidden="true" style={{ height: `${cell / 8}rem` }} />
+      <span className="pixel-copy">{text}</span>
     </span>
   );
 }

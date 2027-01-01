@@ -19,7 +19,7 @@ const TONES: Partial<Record<Key, Tone>> = {
 /** A code such as strange_screen is for us. Everything else is what the old program really said. */
 const isCode = (reason: string) => /^[a-z0-9_]+$/.test(reason);
 
-/** Long words take the small letters, so they stay on one line. */
+/** Prefer smaller cells for long messages. PixelText wraps when they still do not fit. */
 const cellFor = (words: string) => (words.length > 22 ? 8 : 12);
 
 /** The foot of the phone after Save. One fact, one next step. */

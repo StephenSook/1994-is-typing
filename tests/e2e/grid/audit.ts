@@ -84,9 +84,68 @@ export async function audit(page: Page, lang: string, scale: number, state: stri
           if (r.width < 44 || r.height < 44) failures.add('target ' + name(e) + ' ' + r.width + 'x' + r.height);
         }
       }
+      // Read the actual opaque dots, not the accessible copy or the empty
+      // space at either end of a canvas. DOS screen frames are pictures.
+      function luminance(r: number, g: number, b: number) {
+        const linear = (c: number) => c <= 10 ? c / 3294.6 : ((c / 255 + 0.055) / 1.055) ** 2.4;
+        return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
+      }
+      for (const canvas of document.querySelectorAll<HTMLCanvasElement>('.pixel-text canvas')) {
+        if (!canvas.checkVisibility({ visibilityProperty: true, opacityProperty: true })) continue;
+        const { width, height } = canvas;
+        const pixels = canvas.getContext('2d')?.getImageData(0, 0, width, height).data;
+        const label = name(canvas);
+        if (!pixels) { failures.add('empty canvas ' + label); continue; }
+        const box = canvas.getBoundingClientRect();
+        let left = width, right = 0, top = height, bottom = 0;
+        let paper: number | undefined;
+        const clips = [];
+        let scrollX = false, scrollY = false;
+        for (let p = canvas.parentElement; p; p = p.parentElement) {
+          const css = getComputedStyle(p);
+          // PixelText uses solid paper. A transparent wrapper inherits the backing.
+          if (paper === undefined && css.backgroundColor.startsWith('rgb(')) {
+            const rgb = css.backgroundColor.match(/\d+/g)!.map(Number);
+            paper = luminance(rgb[0]!, rgb[1]!, rgb[2]!);
+          }
+          if (css.display === 'inline') continue;
+          // A scroll port can bring its ink into view. Continue checking the
+          // other axis and any permanent clipping of the port itself.
+          const x = !scrollX && /hidden|clip/.test(css.overflowX);
+          const y = !scrollY && /hidden|clip/.test(css.overflowY);
+          if (x || y) clips.push({ x, y, rect: p.getBoundingClientRect(), at: name(p) });
+          scrollX ||= /auto|scroll/.test(css.overflowX);
+          scrollY ||= /auto|scroll/.test(css.overflowY);
+        }
+        paper ??= 1;
+        let ratio = Infinity;
+        for (let i = 3; i < pixels.length; i += 4) {
+          if (!pixels[i]) continue;
+          const dot = (i - 3) / 4, x = dot % width, y = Math.floor(dot / width);
+          left = Math.min(left, x); right = Math.max(right, x + 1);
+          top = Math.min(top, y); bottom = Math.max(bottom, y + 1);
+          if (pixels[i] === 255) {
+            const ink = luminance(pixels[i - 3]!, pixels[i - 2]!, pixels[i - 1]!);
+            ratio = Math.min(ratio, (Math.max(ink, paper) + 0.05) / (Math.min(ink, paper) + 0.05));
+          }
+        }
+        if (!right || !box.width || !box.height) { failures.add('empty canvas ' + label); continue; }
+        if (ratio < 4.5 || !isFinite(ratio)) failures.add('contrast canvas ' + label);
+        const dx = box.width / width, dy = box.height / height;
+        for (const { x, y, rect, at } of clips)
+          if ((x && (box.left + left * dx < rect.left || box.left + right * dx > rect.right)) ||
+              (y && (box.top + top * dy < rect.top || box.top + bottom * dy > rect.bottom)))
+            failures.add('clip canvas ' + label + ' in ' + at);
+      }
       const active = document.activeElement;
       if (active?.matches('.ph input,.ph textarea,.ph select')) {
         const r = active.getBoundingClientRect();
+        const start = visualViewport?.offsetTop ?? 0;
+        const end = start + (visualViewport?.height ?? innerHeight);
+        const foot = active.closest('.ph')?.querySelector('.ph-foot');
+        const sticky = foot && getComputedStyle(foot).position === 'sticky' && foot.getBoundingClientRect();
+        if (r.top < start || r.bottom > end || (sticky && r.bottom > sticky.top && r.top < sticky.bottom))
+          failures.add('focus covered ' + name(active));
         for (const y of [r.top + 1, r.bottom - 1])
           if (document.elementFromPoint(r.left + r.width / 2, y) !== active) failures.add('focus covered ' + name(active));
       }

@@ -45,17 +45,34 @@ export function PhoneView({ phone, onLanguage }: Props) {
     page.current?.scrollTo?.({ top: 0 });
   }, [moves, entry]);
 
+  const [compact, setCompact] = useState(false);
+  useEffect(() => later?.watchSize(page.current!, setCompact), [later]);
+  const first = compact && status?.key === 'saved';
+  const tag = sample && <span className="ph-tag">{t('example')}</span>;
+  const foot = (
+    <footer key="foot" className="ph-foot" tabIndex={-1}>
+      {first && tag}
+      {entry && status ? (later ? <later.Answer phone={phone} /> : <p className="answer-title" role="status">{status.title}</p>) : (
+        <>
+          <Note note={noteFor(phone, t)} />
+          <button type="submit" className="ph-main">{t('buttonSave')}</button>
+        </>
+      )}
+      {entry && phone.trouble && <p className="ph-note" role="alert">{t(phone.trouble)}</p>}
+    </footer>
+  );
   return (
     <form
       ref={page} className="ph" noValidate autoComplete="off" aria-label={t('phone')}
       onSubmit={(e: FormEvent) => { e.preventDefault(); if (!entry) phone.save(); }} onKeyDown={nextBox}
     >
+      {first && foot}
       <header className="ph-head">
         <div>
           <h2 tabIndex={-1}>{(entry ? entry.row : draft.row) ? t('editing') : phone.form.name}</h2>
           {(phone.practising || draftLabel) && <small>{[phone.practising ? t('practiceCopy') : '', draftLabel].filter(Boolean).join(', ')}</small>}
         </div>
-        {sample && <span className="ph-tag">{t('example')}</span>}
+        {!first && tag}
         {!entry && isEmpty(draft) && <button type="button" className="ph-quiet" onClick={phone.useExample}>{t('buttonExample')}</button>}
       </header>
       {entry ? (
@@ -65,15 +82,7 @@ export function PhoneView({ phone, onLanguage }: Props) {
           ))}
         </div>
       ) : <OpenForm phone={phone} onLanguage={onLanguage} ask={ask} later={later} />}
-      <footer className="ph-foot" tabIndex={-1}>
-        {entry && status ? (later ? <later.Answer phone={phone} /> : <p className="answer-title" role="status">{status.title}</p>) : (
-          <>
-            <Note note={noteFor(phone, t)} />
-            <button type="submit" className="ph-main">{t('buttonSave')}</button>
-          </>
-        )}
-        {entry && phone.trouble && <p className="ph-note" role="alert">{t(phone.trouble)}</p>}
-      </footer>
+      {!first && foot}
     </form>
   );
 }
@@ -111,7 +120,7 @@ function OpenForm({ phone, onLanguage, ask, later }: Props & { ask: PhoneModel['
           const quiet = issue && ask.key !== field.key && !['letter', 'length'].includes(issue.code);
           return (
             <InputRow
-              key={field.key} field={field} form={phone.form} value={draft.values[field.key] ?? ''} old={phone.old} order={phone.reader.order} last={i === seen.length - 1} unsure={draft.unsure.includes(field.key)}
+              key={field.key} preview={later?.PixelText} field={field} form={phone.form} value={draft.values[field.key] ?? ''} old={phone.old} order={phone.reader.order} last={i === seen.length - 1} unsure={draft.unsure.includes(field.key)}
               checked={quiet ? undefined : checked} problem={issue && !quiet ? problem(issue, field, phone.program) : undefined} onChange={(value) => phone.change(field.key, value)}
             />
           );

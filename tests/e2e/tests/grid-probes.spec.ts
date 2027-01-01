@@ -93,6 +93,8 @@ test('the Saved check turns red when the footer goes back below the fields', asy
   await page.locator('.answer[data-key=saved]').waitFor();
   expect(await audit(page, 'en', 200, 'saved')).toEqual([]);
   await page.evaluate(() => {
+    const form = document.querySelector(".ph")!;
+    form.append(form.querySelector(".ph-foot")!);
     const original = new CSSStyleSheet();
     original.replaceSync('.ph-foot { order: 0 !important } .strip-glass { height: 200px !important }');
     document.adoptedStyleSheets.push(original);
