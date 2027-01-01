@@ -14,7 +14,7 @@ mod undo;
 mod unread;
 mod values;
 pub use indexes::NotInIndex;
-pub use list::{BookFile, Role, Tag, files_of, has_list};
+pub use list::{BookFile, Role, Tag, files_of};
 pub use own::{DAY_UNKNOWN, HEAD_KEPT, MachineDays};
 pub use records::{FormRecord, Record, Records, records};
 pub use undo::Undoes;

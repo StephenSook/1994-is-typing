@@ -195,9 +195,11 @@ pub fn saved(map: &FormMap, before: &Files, after: &Files, asked: &Vals, reopene
         rows_before: rows,
         rows_after: rows + 1,
     };
-    // Nobody described a program that we are learning. Its files are taken as they were before the save, and a tag that the save
-    // changed does not count as known.
-    let files = if check::has_list(&map.program_id) { Ok(Vec::new()) } else { check::files_of(&[&parent, &saved], map) };
+    // Nobody described a program that we are learning, also when it is one of ours: the learner has to find the same by itself.
+    // Its files are taken as they were before the save, the program itself among them, and a tag that the save changed does not
+    // count as known. The lists inside the checker know only the files of the book.
+    let map = &FormMap { program_id: format!("learned-{}", map.program_id), ..map.clone() };
+    let files = check::files_of(&[&parent, &saved], map);
     let files = match files {
         Ok(files) => files,
         Err(r) => return no(said, &format!("the checker: {} {}: {}", r.code, r.about, r.why)),

@@ -70,11 +70,6 @@ fn known(program: &str) -> Option<&'static str> {
     })
 }
 
-/// Does the checker have its own list for this program?
-pub fn has_list(program: &str) -> bool {
-    known(program).is_some()
-}
-
 /// The list of this program. `given` is for a program that we learned.
 pub fn of(map: &FormMap, given: &[BookFile]) -> Result<Vec<BookFile>, Reason> {
     let bad = |file: &str, why| Err(reason("map", file, why));
