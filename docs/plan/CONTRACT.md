@@ -360,7 +360,7 @@ The server does nothing for these. They say what an app on `main` makes of a rig
 | A starting record has `rev: 0` | yes | yes | yes |
 | A refusal has its word in `details` | in part, it keeps the word and does not say it yet | no, the same | no, the same |
 | The fill and the pattern of a box | yes | yes | yes |
-| A higher `rightsVersion`: old views go, open numbers stay | in part: an older answer and an older picture do not count. What was read before, like found records, stays | in part: old answers, found records and the receipts on the disk go, and the open entry is asked about again. A record that is open in the form stays, also on the disk | in part, as on the iPhone |
+| A higher `rightsVersion`: old views go, open numbers stay | in part: an older answer and an older picture do not count. What was read before, like found records, stays | yes, but for an open question about an undo: old answers, found records, the receipts and every copy of a record go, in memory and on the disk. What the person typed stays. The form, "Change it" and "keep mine" read the record again first, and the open entry is asked about again | as on the iPhone |
 | A missing box is measured against the role of the person who gets the receipt, and an empty box that the database wrote is taken | yes | yes | yes |
 | A draft that another phone finished with other values is followed, and is not called Saved for these values | yes | yes | yes |
 | `restricted`, `search_too_wide`, `answer_too_large` and the refusals of an undo have words | no | no | no |
