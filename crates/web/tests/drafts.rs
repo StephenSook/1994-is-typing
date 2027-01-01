@@ -19,7 +19,6 @@ fn question(input: &Input, parent: &BookSource, new: &BookSource) -> (Value, Vec
 }
 
 fn sccv() -> (Value, Vec<u8>) {
-    std::env::set_current_dir("../check").expect("the captures");
     let (input, parent, after) = saves::replay("sccv");
     let (mut meta, bytes) = question(&input, &parent, &after);
     // The capture typed the number that the program offered. Nobody is asked for it today, so no request has it.
@@ -69,5 +68,30 @@ fn the_checker_gives_what_the_contract_says_and_takes_nothing_that_it_refuses() 
         let mut one = meta.clone();
         change(&mut one);
         assert!(refused(&one, &bytes).starts_with(&format!("{about}: ")), "{about}: {}", refused(&one, &bytes));
+    }
+}
+
+/// The draft that goes in is what the runner saw, and the old program can do something else than it was asked. That is a refusal of the
+/// checker, with its code and its box, and not a packet that nobody can read.
+#[test]
+fn what_the_runner_saw_goes_to_the_checker_also_when_it_is_not_what_was_asked() {
+    let (meta, bytes) = sccv();
+    let seen = [
+        ("/found/name", json!("ANA"), "draft"),
+        ("/foundBytes/name", json!("414e41"), "draft"),
+        ("/askedBytes/name", json!("414e41"), "bytes"),
+        ("/screenReadback/name", json!("ANA"), "screen"),
+        ("/screenReadback", json!({}), "screen"),
+        ("/screenRowKey", json!("1"), "key"),
+        ("/reopenedSame", json!(false), "screen"),
+        ("/oldRowsSame", json!(false), "draft"),
+        ("/rowsAfter", json!(1), "draft"),
+    ];
+    for (at, value, code) in seen {
+        let mut one = meta.clone();
+        *one["input"]["draft"].pointer_mut(at).expect(at) = value;
+        let answer: Value = serde_json::from_str(&web::check(&one.to_string(), &bytes).expect(at)).expect("json");
+        assert_eq!(answer["Err"][0]["code"], code, "{at}: {answer}");
+        assert!(answer["Err"][0]["about"].is_string() && answer["Err"][0]["why"].is_string(), "{at}: {answer}");
     }
 }
