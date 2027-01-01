@@ -71,11 +71,12 @@ export function useShop(reader: Reader) {
     const end = (screen: Shop['screen']) => { if (at.current.screen.n === n) change({ screen }); };
     end({ state: 'reading' });
     const [one] = files;
-    if (files.length !== 1 || one!.file.size > MOST.bytes) { end({ state: 'problem', problem: files.length === 1 ? 'notText' : 'noScreen' }); return; }
-    const asking = reader.ask({ screen: one!.file });
+    const file = one?.file;
+    if (!file || files.length !== 1 || file.size > MOST.bytes) { end({ state: 'problem', problem: files.length === 1 ? 'notText' : 'noScreen' }); return; }
+    const asking = reader.ask({ screen: file });
     Object.assign(at.current.screen, { stop: asking.stop, leave: asking.leave });
     const answer = await asking.answer;
-    end('found' in answer ? { state: 'read', name: one!.path, n: 1, bytes: one!.file.size, got: answer.found } : { state: 'problem', problem: 'problem' in answer ? answer.problem : 'cannotRead' });
+    end('found' in answer ? { state: 'read', name: one.path, n: 1, bytes: file.size, got: answer.found } : { state: 'problem', problem: 'problem' in answer ? answer.problem : 'cannotRead' });
   };
   return {
     shop, chooseFolder, chooseScreen,

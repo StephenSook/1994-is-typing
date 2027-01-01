@@ -78,6 +78,7 @@ export const RULES: readonly Rule[] = [
   { point: 'system', when: 'dos', mark: 'looked', why: 'wDos', from: from(TYPING, 'The text came out right in four programs') },
   { point: 'system', when: 'windows', mark: 'stops', why: 'wWindows', from: WONT('pictures instead of text') },
   { point: 'system', when: 'maybeWindows', mark: 'open', why: 'wMaybeWindows', from: WONT('pictures instead of text') },
+  { point: 'system', when: 'unread', mark: 'open', why: 'wUnread', from: from(LEARNER, 'How the program starts, and its letter table.') },
   { point: 'system', when: 'none', mark: 'looked', why: 'wNoProgram', from: from(LEARNER, 'How the program starts, and its letter table.') },
   { point: 'system', when: 'pick', mark: 'open', why: 'wPick', from: from(LEARNER, 'How the program starts, and its letter table.') },
   { point: 'system', when: 'com', mark: 'open', why: 'wCom', from: from(LEARNER, 'How the program starts, and its letter table.') },

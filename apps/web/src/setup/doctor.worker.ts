@@ -1,15 +1,18 @@
 // Reads the person's files on their own computer. The only thing it fetches is our own reader, and that at once, before any file is there.
 import { readScreen } from '../extras/fit/screen';
 import type { Finding } from '../extras/fit/verdict';
-import { loadRules, type Files, type Rules } from '../learn/rules';
+import type { Rules } from '../learn/rules';
 import pack from '../learn/rules/watch_bg.wasm.pack?url';
 import startChecker, { decode, read_book } from '../local/checker/web.js';
 import checker from '../local/checker/web_bg.wasm.pack?url';
 import { examine, type Examined } from './doctor';
+import { readAll, type Picked } from './folder';
 import { KNOWN } from './known-lists';
+import { steadyRules } from './readers';
 import { screen } from './screens';
+import { UNOPENED } from './shapes';
 
-export type DoctorAsk = { folder: { path: string; file: File }[] } | { screen: File };
+export type DoctorAsk = { folder: Picked[] } | { screen: File };
 export type DoctorAnswer = { examined: Examined } | { found: Finding[] } | { problem: 'notText' | 'noScreen' | 'cannotRead' | 'noReader' };
 export type DoctorSays = DoctorAnswer & { id: number };
 type Told = { id: number; ask: DoctorAsk };
@@ -24,7 +27,7 @@ async function wasm(url: string): Promise<WebAssembly.Module> {
 async function readers(): Promise<Rules> {
   const [rules, book] = await Promise.all([wasm(pack), wasm(checker)]);
   await startChecker({ module_or_path: book });
-  return loadRules(rules);
+  return steadyRules(rules);
 }
 const ready = readers().catch(() => undefined);
 
@@ -35,10 +38,9 @@ async function answer(ask: DoctorAsk, rules: Rules): Promise<DoctorAnswer> {
     const got = readScreen(await read(ask.screen));
     return 'problem' in got ? got : { found: screen(got, rules) };
   }
-  const files: Files = [];
-  for (let at = 0; at < ask.folder.length; at += 50) {
-    files.push(...await Promise.all(ask.folder.slice(at, at + 50).map(async ({ path, file }): Promise<Files[number]> => [path, await read(file)])));
-  }
+  const files = await readAll(ask.folder);
+  // Not one of them could be opened. Then there is nothing to say about this folder.
+  if (files.every(([, bytes]) => bytes === UNOPENED)) return { problem: 'cannotRead' };
   return { examined: await examine(files, rules, { read_book, decode }, KNOWN) };
 }
 

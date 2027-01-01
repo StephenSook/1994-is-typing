@@ -2,6 +2,8 @@
 // so the same bytes can never count twice. Nothing is run.
 
 const latin = new TextDecoder('latin1');
+/** Stands for the bytes of a file that the browser could not open. Only this one thing, for an empty file is a file too. */
+export const UNOPENED = new Uint8Array(0);
 const view = (b: Uint8Array) => new DataView(b.buffer, b.byteOffset, b.byteLength);
 export const base = (path: string) => path.split('/').at(-1)!;
 /** A name as DOS compares it. Only a to z: JavaScript would make MASS out of Maß too. A letter with an accent stays as it is, so at worst a file
@@ -131,8 +133,8 @@ export function isWhole(shape: 'index' | 'memo', path: string, b: Uint8Array): b
 }
 
 const EXTENDER = /DOS\/4GW?|DOS\/16M|DPMI16BI|PMODE\/W|CWSDPMI|Phar Lap/;
-/** `broken`: a part of it is not there, or its head lies. `unsure`: it has the letters of a second head, but not a whole one. `com`: it has no head, so nobody can see if it is whole. */
-export interface Program { text: string; kind: 'dos' | 'windows' | 'above' | 'com' | 'unsure' | 'broken'; needs: number; packed: boolean; tail: boolean }
+/** `broken`: a part of it is not there, or its head lies. `unsure`: it has the letters of a second head, but not a whole one. `com`: it has no head, so nobody can see if it is whole. `unread`: we have not looked inside. */
+export interface Program { text: string; kind: 'dos' | 'windows' | 'above' | 'com' | 'unsure' | 'broken' | 'unread'; needs: number; packed: boolean; tail: boolean }
 
 /** Do these parts stand behind `from`, in any order, none over another, and all inside the file? One without bytes has no place to check. */
 function apart(parts: { from: number; size: number }[], from: number, end: number): boolean {

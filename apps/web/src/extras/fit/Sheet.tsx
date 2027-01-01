@@ -39,6 +39,9 @@ export interface Fact { name: string; value: string; own?: true }
 /** `note`: a file is still being read, or why the folder could not be read. `onAgain`: empties the whole page. */
 export function Sheet({ sheet: { verdict, rows, missing }, answers, words, facts, note, onAgain }: { sheet: Weighed; answers: Answers; words: Words; facts: Fact[]; note?: string; onAgain?: () => void }) {
   const { t, list } = words;
+  // Nobody could open the program itself. That is the first thing to say under the answer.
+  const closed = rows.open.flatMap(({ lines }) => lines).find(({ rule }) => rule.point === 'system' && rule.when === 'unread');
+  const shown = { ...rows, open: closed ? rows.open.filter(({ point }) => point !== 'system') : rows.open };
   return (
     <section className="sheet" aria-labelledby="answer" data-verdict={verdict}>
       <header>
@@ -48,17 +51,18 @@ export function Sheet({ sheet: { verdict, rows, missing }, answers, words, facts
       {/* One piece for a screen reader, so the answer is never heard without what we did not check. */}
       <div role="status">
         <p className="verdict">{t(verdict)}</p>
+        {closed && <p className="closed" data-point="system"><Own text={t(closed.rule.why, closed.values)} /></p>}
         {verdict === 'onlyTry' ? <p>{t('next')}</p> : <ul className="grid" data-mark="stops"><Rows rows={rows.stops} answers={answers} words={words} /></ul>}
         <h3>{t('notChecked')}</h3>
         <ul className="never">{NEVER.map((key) => <li key={key}>{t(key)}</li>)}</ul>
       </div>
       {note && <p className="note">{note}</p>}
       {facts.length > 0 && <dl>{facts.map(({ name, value, own }) => <div key={name}><dt>{name}</dt><dd><bdi className={own && 'own'}>{value}</bdi></dd></div>)}</dl>}
-      {PARTS.map(([mark, title]) => (rows[mark].length > 0 || (mark === 'open' && missing.length > 0)) && (
+      {PARTS.map(([mark, title]) => (shown[mark].length > 0 || (mark === 'open' && missing.length > 0)) && (
         <section key={mark} data-mark={mark}>
           <h3>{t(title)}</h3>
           {mark === 'open' && missing.length > 0 && <p className="missing">{t('missing', { list: list(missing.map((p) => t(p === 'folder' ? 'folder' : POINT[p]))) })}</p>}
-          {rows[mark].length > 0 && <ul className="grid"><Rows rows={rows[mark]} answers={answers} words={words} /></ul>}
+          {shown[mark].length > 0 && <ul className="grid"><Rows rows={shown[mark]} answers={answers} words={words} /></ul>}
         </section>
       ))}
       <footer><bdi dir="ltr">{brand}</bdi></footer>

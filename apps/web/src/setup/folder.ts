@@ -1,14 +1,31 @@
 // What a person picked or dropped. Nothing of it leaves this computer: only a worker of this page gets the files.
+import type { Files } from '../learn/rules';
+import { UNOPENED } from './shapes';
 
 /** 20 MB, counted in thousands, so no server that says 20 MB can be smaller. */
 export const LIMIT = 20_000_000;
 export const MOST_FILES = 5_000;
-export interface Picked { path: string; file: File }
+/** Without `file`, the browser named it but could not open it: it is locked, or a cloud disk has not brought it yet. */
+export interface Picked { path: string; file?: File }
 /** Is the person gone on to something else? Then nobody waits for this walk. */
 export type Gone = () => boolean;
 export type Taken = Picked[] | 'tooBig' | 'twoFolders' | 'cannotRead';
 
-export const sizeOf = (files: Picked[]) => files.reduce((n, { file }) => n + file.size, 0);
+export const sizeOf = (files: Picked[]) => files.reduce((n, { file }) => n + (file?.size ?? 0), 0);
+
+/** The bytes of all of them, for the worker. One that cannot be opened stays in the list as UNOPENED, so the others can still be read. What is
+    not there after `ms` counts as not opened too, for a cloud disk without a line can wait for ever. */
+export async function readAll(picked: Picked[], ms = 30_000): Promise<Files> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<Uint8Array>((done) => { timer = setTimeout(() => { done(UNOPENED); }, ms); });
+  const open = async (file?: File) => { try { return file ? new Uint8Array(await file.arrayBuffer()) : UNOPENED; } catch { return UNOPENED; } };
+  const out: Files = [];
+  for (let at = 0; at < picked.length; at += 50) {
+    out.push(...await Promise.all(picked.slice(at, at + 50).map(async ({ path, file }): Promise<Files[number]> => [path, await Promise.race([open(file), late])])));
+  }
+  clearTimeout(timer);
+  return out;
+}
 
 /** Counts while it takes, and stops at the limit. */
 export function picked(list: FileList): Taken {
@@ -50,16 +67,18 @@ export async function walk(entries: FileSystemEntry[], gone: Gone = () => false)
     check();
     if (entry.isFile) {
       const one = entry as FileSystemFileEntry;
-      const file = await new Promise<File>((done, fail) => { one.file(done, fail); });
-      bytes += file.size;
+      const file = await new Promise<File | undefined>((done) => { one.file(done, () => { done(undefined); }); });
+      bytes += file?.size ?? 0;
       if (bytes > LIMIT) return 'tooBig';
       out.push({ path: entry.fullPath, file });
     } else {
       const reader = (entry as FileSystemDirectoryEntry).createReader();
       // Chrome gives at most 100 at a time, and an empty list at the end.
       for (;;) {
-        const more = await new Promise<FileSystemEntry[]>((done, fail) => { reader.readEntries(done, fail); });
+        const more = await new Promise<FileSystemEntry[] | undefined>((done) => { reader.readEntries(done, () => { done(undefined); }); });
         check();
+        // A folder that cannot be listed is named too, as one thing.
+        if (!more) { out.push({ path: entry.fullPath }); break; }
         if (!more.length) break;
         if (over(more)) return 'tooBig';
         todo.push(...more);
