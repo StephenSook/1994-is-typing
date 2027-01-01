@@ -207,7 +207,9 @@ class Line(
             val waiting = session.waiting()
             val beside = waiting.count { !it.held && it.id !in line }
             val goes = beside + line.count { !it.value.wentOut }
-            val mine = session.mine().map { m -> unwritten[m.id]?.let { m.heard(it.first, it.second) } ?: m }
+            // While the disk still owes the wipe, what it gives back goes here again.
+            val rights = state.value.page?.takeIf { it.shopId == last?.shopId && session.rights(it.shopId) < it.rights }?.rights
+            val mine = session.mine().map { m -> unwritten[m.id]?.let { m.heard(it.first, it.second) } ?: m }.map { m -> if (rights != null && m.shopId == last?.shopId) m.letGo(rights) else m }
             state.update {
                 it.copy(
                     shopId = last?.shopId, shopName = session.shopName(), joined = session.joined(), mine = mine, line = line, beside = waiting.map { w -> w.id }.toSet(),
@@ -447,14 +449,15 @@ class Line(
         fun known(job: JobInSnapshot) = if (!job.unread) job else job.copy(stateVersion = maxOf(job.stateVersion, state.value.highest(job.id), state.value.answers[job.id]?.stateVersion ?: 0))
         val page = said.copy(jobs = said.jobs.mapValues { known(it.value) })
         state.update { it.copy(answers = it.answers - fresh) }
-        val raised = before.page?.rights != page.rights && session.rights(page.shopId) < page.rights
-        if (raised) {
+        // Each picture asks. So a wipe that found no room is tried again, and the open form hears it only once.
+        val owes = session.rights(page.shopId) < page.rights
+        if (owes) {
             unwritten.replaceAll { id, said -> before.mine.find { it.id == id }?.copy(last = said.first)?.under(page.rights)?.last?.let { it to said.second } ?: said }
             try { session.letGo(page.shopId, page.rights) } catch (e: NoRoom) { onError(e) }
             state.update { it.copy(mine = it.mine.map { m -> if (m.shopId == page.shopId) m.letGo(page.rights) else m }) }
         }
         onPageNow(page)
-        if (raised) onRaise()
+        if (owes && before.page?.rights != page.rights) onRaise()
         // The shop of somebody else runs after all. So what was written when it seemed to be over stays here until the person sends it.
         if (state.value.link == Link.Open && state.value.joined && state.value.loose > 0) try { session.holdBack(); refresh() } catch (e: Exception) { onError(e) }
         for (job in page.jobs.values + page.early.values) if (!job.unread || job.id in fresh) heard(job)

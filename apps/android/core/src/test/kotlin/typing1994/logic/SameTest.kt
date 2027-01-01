@@ -362,6 +362,36 @@ class SameTest {
         }
     }
 
+    /** There is no room on the phone while the rights go up. The copies go from memory at once, and from the disk at the next picture with room. */
+    @Test fun `a full phone wipes at the next picture that finds room`() = runTest {
+        server()
+        val line = line()
+        val secret = "HIDDEN STREET 9"
+        line.post(entry("BOB", "00000000-0000-4000-8000-00000000000b")); settle()
+        fun picture(seq: Long, rights: Long) =
+            wires.last().say(Recorded.snapshot.copy(shopId = shop.shopId, seq = seq, headRev = 41, eventNo = 100 + seq, rightsVersion = rights, jobs = emptyList()))
+        fun onDisk() = keep.all.values.any { secret in it }
+        answers["read_job"] = { throw OFFLINE }
+        var raises = 0
+        line.onRaise = { raises++ }
+        picture(1, 1); settle()
+        line.post(entry().copy(record = RecordRow(8, "customer", "23", 1, "0".repeat(64), mapOf("address" to secret), "0".repeat(64)))); settle()
+        fun record() = line.news.value.mine.single { it.id == entry().id }.record
+        assertTrue("the control", onDisk() && record() != null)
+        val before = raises
+        keep.full = true
+        picture(2, 2); settle()
+        assertTrue("the control", onDisk())
+        line.sendWaiting(); settle() // It reads the lists from the disk again.
+        assertEquals(null, record())
+        keep.full = false
+        picture(3, 2); settle()
+        assertFalse(onDisk())
+        assertEquals(null, record())
+        assertEquals("the open form is asked once", 1, raises - before)
+        line.close()
+    }
+
     // ---------- while everything is deleted ----------
 
     /** The network comes back, or the work in the background starts, while the server is still asked to end the shop. */
