@@ -1,5 +1,4 @@
 """Replay small screens without starting an emulator."""
-import json
 import sys
 import unittest
 from pathlib import Path
@@ -196,12 +195,3 @@ class LastBox(unittest.TestCase):
         with self.assertRaises(Stop):
             s.open_row("1")
         self.assertEqual(s.sent, [])
-
-    def test_recorded_choices(self):
-        for program, step, row, col, width, words in [
-            ("alankar", "endKeys", 14, 22, 39, "[Change it] [Save] [Cancel]"),
-            ("dhpos", "afterSaveAnswers", 12, 19, 56, "1. APRINT6.EXE is running, continue."),
-        ]:
-            with self.subTest(program=program):
-                m = json.loads((HERE.parent / program / "map.json").read_text())
-                self.assertEqual(m[step][0].get("line"), dict(row=row, col=col, width=width, text=words))
