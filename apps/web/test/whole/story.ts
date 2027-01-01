@@ -1,6 +1,7 @@
 // One random story: a person, a browser with faults, and a shop. After every step the rules are checked against the shop.
 import { act } from 'react';
 import { JobInSnapshot, type Vals } from '@1994/contract';
+import type { Found } from '../../src/app/afterEntry';
 import type { Mine } from '../../src/session';
 import type { Said } from '../../src/words/use';
 import { sccv } from '../../src/app/programs/sccv';
@@ -189,15 +190,16 @@ export async function story(seed: number, words: Said, other: Said, steps = 32) 
   const yes = new Map<string, Parameters<Tab['phone']['undo']>[0]>();
   /** The shop of the record in the form. */
   const opened = new WeakMap<Tab, string>();
-  const found = new WeakMap<Tab, { shopId: string; at?: number; rows: Parameters<Tab['phone']['open']>[0][] }>();
+  const found = new WeakMap<Tab, Found>();
   async function find(tab: Tab) {
     const had = found.get(tab);
     if (had?.rows.length && !tab.phone.entry && !Object.values(tab.phone.draft.values).some(Boolean)) {
       found.delete(tab);
-      if (had.shopId === tab.now.get().shopId) opened.set(tab, had.shopId);
+      const counts = had.shopId === tab.now.get().shopId && had.epoch === tab.now.get().epoch;
+      if (counts) opened.set(tab, had.shopId);
       const row = by.of(had.rows);
-      if (had.shopId === tab.now.get().shopId) person.set(tab, row.values.name!);
-      await does(() => tab.phone.open(row, had.shopId, had.at));
+      if (counts) person.set(tab, row.values.name!);
+      await does(() => tab.phone.open(row, had));
       if (tab.phone.draft.row && opened.get(tab) !== had.shopId) throw Error('E: a record of another shop was opened');
       return undefined;
     }

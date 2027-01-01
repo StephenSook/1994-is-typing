@@ -1,5 +1,5 @@
-import type { RecordRow } from '@1994/contract';
 import { useId, useState } from 'react';
+import type { Found } from '../../app/afterEntry';
 import { latinDigits } from '../../app/reader';
 import type { PhoneModel } from '../../app/usePhone';
 import { isOld } from '../page';
@@ -62,7 +62,7 @@ function Find({ phone, onDone }: { phone: PhoneModel; onDone: () => void }) {
   const { t } = useWords();
   const id = useId();
   const [query, setQuery] = useState('');
-  const [found, setFound] = useState<{ shopId: string; rows: readonly RecordRow[]; at?: number }>();
+  const [found, setFound] = useState<Found>();
   const rows = found?.rows.filter((row) => !isOld(phone.now.page, row.key, found.at));
   const [busy, setBusy] = useState(false);
   const look = () => {
@@ -83,7 +83,7 @@ function Find({ phone, onDone }: { phone: PhoneModel; onDone: () => void }) {
       {rows && rows.length > 0 && (
         <ul className="found">
           {rows.slice(0, 8).map((row) => (
-            <li key={row.key}><button type="button" onClick={() => { phone.open(row, found!.shopId, found!.at); onDone(); }}><bdi>{row.values[name] ?? row.key}</bdi><small><bdi>{row.key}</bdi></small></button></li>
+            <li key={row.key}><button type="button" onClick={() => { phone.open(row, found!); onDone(); }}><bdi>{row.values[name] ?? row.key}</bdi><small><bdi>{row.key}</bdi></small></button></li>
           ))}
         </ul>
       )}
