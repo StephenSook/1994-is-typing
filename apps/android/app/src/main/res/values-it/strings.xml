@@ -70,7 +70,9 @@
     <string name="fieldTax">Codice fiscale</string>
     <string name="find">Trova una scheda</string>
     <string name="findLabel">Nome o numero</string>
+    <string name="findLarge">Questa scheda è troppo grande per essere mostrata qui.</string>
     <string name="findNone">Non trovato.</string>
+    <string name="findWide">Troppe schede corrispondono. Scriva più lettere del nome.</string>
     <string name="formCustomer">Nuovo cliente</string>
     <string name="found">Nel file</string>
     <string name="full">Tutti i computer sono occupati.</string>

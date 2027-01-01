@@ -34,10 +34,15 @@ class Refusal(val code: String?, val status: Int?, val word: Word? = null, /** T
     enum class Word(val text: String) {
         OnlyAnAdd("only_an_add"), NotSaved("not_saved"), ChangedLater("changed_later"), CannotRebuild("cannot_rebuild"), Index("index"), PreviewTooLarge("preview_too_large"),
         /** The preview does not stand any more, and a new one can. */
-        BookMoved("book_moved"), NoPreview("no_preview");
+        BookMoved("book_moved"), NoPreview("no_preview"),
+        /** To a search: more records match than one answer holds, or the one that matches is too large. This is about what was typed, never about the right to see. */
+        SearchTooWide("search_too_wide"), AnswerTooLarge("answer_too_large");
         /** Another question brings no other answer. A word that this app does not know is none of these: then it did not work, and nothing more is said. */
         val isFinal get() = this != BookMoved && this != NoPreview
+        internal val isOfSearch get() = this == SearchTooWide || this == AnswerTooLarge
     }
+    /** Does it say that this person may not see the book now? For a question about the book, not for a wish. */
+    val isNo get() = isNo(status) && !(status == 422 && word?.isOfSearch == true)
 }
 
 /**

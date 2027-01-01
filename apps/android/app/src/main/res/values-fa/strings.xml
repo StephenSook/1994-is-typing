@@ -69,7 +69,9 @@
     <string name="fieldTax">شماره مالیاتی</string>
     <string name="find">یافتن رکورد</string>
     <string name="findLabel">نام یا شماره</string>
+    <string name="findLarge">این رکورد برای نمایش در اینجا بیش از حد بزرگ است.</string>
     <string name="findNone">چیزی پیدا نشد.</string>
+    <string name="findWide">رکوردهای زیادی پیدا شد. حروف بیشتری از نام را بنویسید.</string>
     <string name="formCustomer">مشتری جدید</string>
     <string name="found">محتوای فایل</string>
     <string name="full">همه رایانه‌ها مشغولند.</string>

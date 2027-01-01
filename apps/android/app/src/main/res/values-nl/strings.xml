@@ -69,7 +69,9 @@
     <string name="fieldTax">Belastingnummer</string>
     <string name="find">Zoek een record</string>
     <string name="findLabel">Naam of nummer</string>
+    <string name="findLarge">Dit record is te groot om hier te tonen.</string>
     <string name="findNone">Niets gevonden.</string>
+    <string name="findWide">Te veel records passen. Typ meer van de naam.</string>
     <string name="formCustomer">Nieuwe klant</string>
     <string name="found">Bestand bevat</string>
     <string name="full">Alle computers zijn bezet.</string>

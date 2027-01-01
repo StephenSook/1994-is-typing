@@ -69,7 +69,9 @@
     <string name="fieldTax">Данъчен номер</string>
     <string name="find">Намиране на запис</string>
     <string name="findLabel">Име или номер</string>
+    <string name="findLarge">Този запис е твърде голям, за да се покаже тук.</string>
     <string name="findNone">Нищо не е намерено.</string>
+    <string name="findWide">Съвпадат твърде много записи. Напишете повече букви от името.</string>
     <string name="formCustomer">Нов клиент</string>
     <string name="found">Във файла</string>
     <string name="full">Всички компютри са заети.</string>

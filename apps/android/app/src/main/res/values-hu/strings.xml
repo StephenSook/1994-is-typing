@@ -69,7 +69,9 @@
     <string name="fieldTax">Adószám</string>
     <string name="find">Bejegyzés keresése</string>
     <string name="findLabel">Név vagy szám</string>
+    <string name="findLarge">Ez a rekord túl nagy ahhoz, hogy itt megjelenjen.</string>
     <string name="findNone">Nincs találat.</string>
+    <string name="findWide">Túl sok rekord felel meg. Írjon be többet a névből.</string>
     <string name="formCustomer">Új ügyfél</string>
     <string name="found">A fájl tartalma</string>
     <string name="full">Minden gép foglalt.</string>

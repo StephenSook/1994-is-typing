@@ -70,7 +70,9 @@
     <string name="fieldTax">Tax number</string>
     <string name="find">Find a record</string>
     <string name="findLabel">Name or number</string>
+    <string name="findLarge">This record is too large to show here.</string>
     <string name="findNone">Nothing found.</string>
+    <string name="findWide">Too many records match. Type more of the name.</string>
     <string name="formCustomer">New customer</string>
     <string name="found">File holds</string>
     <string name="full">All computers are busy.</string>

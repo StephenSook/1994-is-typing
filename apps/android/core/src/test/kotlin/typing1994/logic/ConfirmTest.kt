@@ -169,4 +169,63 @@ class ConfirmTest : TwoShops() {
         assertEquals("two different words under two different rights are no two contents", JobState.Refused to reason, phone.now.state(one.id) to phone.now.reason(one.id))
         phone.kill()
     }
+
+    // ---------- a no to a search, and a no to the preview of an undo ----------
+
+    private fun said(status: Int, word: String? = null) = Reply(status, if (word == null) "{}" else "{\"details\":\"$word\"}")
+
+    /** These two words are about what was typed. The person may see the book as before. */
+    @Test fun `a search that is too wide hides nothing`() = runTest {
+        for (word in Refusal.Word.entries.filter { it.isOfSearch }) {
+            val phone = phone(Servers())
+            picture(phone, rights = 1)
+            val (turn, lines) = phone.now.turn to phone.wires.size
+            phone.at.instead["find_records"] = { said(422, word.text) }
+            var heard: Exception? = null
+            phone.does { try { phone.line.find("a") } catch (e: Refusal) { heard = e } }; runCurrent()
+            assertEquals(word, (heard as Refusal).word)
+            assertTrue(phone.now.mayShow)
+            assertEquals(listOf(turn, lines, 0), listOf(phone.now.turn, phone.wires.size, phone.wires.last().closed))
+            // Any other word is a no as every other one.
+            phone.at.instead["find_records"] = { said(422, "a_word_of_tomorrow") }
+            phone.does { phone.line.find("a") }; runCurrent()
+            assertTrue(!phone.now.mayShow && phone.wires.last().closed > 0)
+            phone.kill()
+        }
+    }
+
+    /** A 401 and a 410 end the shop, whatever was asked. A 403 to this wish is only its answer. */
+    @Test fun `a no to the preview of an undo`() = runTest {
+        for (status in listOf(401, 410, 403, 429)) {
+            val phone = phone(Servers())
+            picture(phone, rights = 1)
+            val one = entry()
+            phone.line.post(one); runCurrent()
+            phone.at.instead["preview_undo"] = { said(status) }
+            var end: Any? = "still waiting"
+            phone.does { end = try { phone.line.previewUndo(one.id) } catch (e: Refusal) { e.status } }; runCurrent()
+            val over = status == 401 || status == 410
+            assertEquals("$status", over, phone.now.link == Link.Ended)
+            assertEquals("$status", !over, phone.now.mayShow)
+            assertEquals(when (status) { 403 -> 403; 429 -> "still waiting"; else -> null }, end)
+            if (status == 429) { settle(2_000); assertEquals("nobody had time, so it is asked again", 2, phone.at.asked.count { it == "preview_undo" }) }
+            assertTrue("the entry of the person stays", phone.now.mine.any { it.id == one.id })
+            phone.kill()
+        }
+    }
+
+    @Test fun `a late 401 to a preview of the session before ends nothing`() = runTest {
+        val phone = phone(Servers())
+        picture(phone, rights = 1)
+        val gate = CompletableDeferred<Unit>()
+        phone.at.instead["preview_undo"] = { gate.await(); said(401) }
+        phone.at.instead["join_guest_shop"] = { Reply(200, Contract.GUEST.write(shopA.copy(guestCredential = "c".repeat(shopA.guestCredential.length))).toString()) }
+        phone.does { phone.line.previewUndo(UUID.randomUUID().toString()) }; runCurrent()
+        assertTrue("the control: it is on its way", "preview_undo" in phone.at.asked)
+        phone.line.join(token, sendLoose = false); runCurrent()
+        picture(phone, rights = 1)
+        gate.complete(Unit); runCurrent()
+        assertEquals(Link.Open to true, phone.now.link to phone.now.mayShow)
+        phone.kill()
+    }
 }

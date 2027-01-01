@@ -200,7 +200,7 @@ private fun Twice(entry: Mine) {
     }
 }
 
-private fun sayOf(trouble: Trouble) = when (trouble) { Trouble.Full -> R.string.phoneFull; Trouble.Failed -> R.string.didNotWork; Trouble.Elsewhere -> R.string.wordsElsewhere; Trouble.UndoSlow -> R.string.undoSlow; Trouble.UndoCannot -> R.string.undoCannot }
+internal fun sayOf(trouble: Trouble) = when (trouble) { Trouble.Full -> R.string.phoneFull; Trouble.Failed -> R.string.didNotWork; Trouble.Elsewhere -> R.string.wordsElsewhere; Trouble.UndoSlow -> R.string.undoSlow; Trouble.UndoCannot -> R.string.undoCannot; Trouble.TooWide -> R.string.findWide; Trouble.TooLarge -> R.string.findLarge }
 
 /** An entry that the person did not want to send to the shop of somebody else. It stays until they send it or throw it away. */
 @Composable

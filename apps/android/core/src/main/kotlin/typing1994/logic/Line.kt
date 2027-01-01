@@ -288,8 +288,8 @@ class Line(
     }
     /** What a no to a question about the book means: the session is over, or this person may not see it now. */
     private fun heardNo(error: Exception) {
-        val status = (error as? Refusal)?.status ?: return
-        if (status in SHOP_OVER) over(status) else if (isNo(status)) refused()
+        val no = error as? Refusal ?: return
+        if (no.status in SHOP_OVER) over(no.status!!) else if (no.isNo) refused()
     }
     /**
      * The one gate after every wait, for somebody who goes on with an entry. It gives the entry as this phone keeps it now. Null = the shop said
@@ -869,8 +869,13 @@ class Line(
         wait.look(front)
         return try { wait.value() } finally { if (undoing === wait) undoing = null }
     }
-    /** The shop can say at that moment that the entry is not saved any more. Then that is asked about. */
-    private fun refusedUndo(of: String, error: Refusal) { if (error.word == Refusal.Word.NotSaved) { book.notSaved(of); settle() } }
+    /**
+     * The shop can say at that moment that the entry is not saved any more. Then that is asked about. Or the shop is over. Any other no is only the
+     * answer to this wish, and hides nothing.
+     */
+    private fun refusedUndo(of: String, error: Refusal) {
+        if (error.status in SHOP_OVER) over(error.status!!) else if (error.word == Refusal.Word.NotSaved) { book.notSaved(of); settle() }
+    }
     /** The person wants no undo any more, or has left the entry. An answer that is still on its way changes nothing. */
     fun stopUndo() { undoing?.end(null); undoing = null }
 

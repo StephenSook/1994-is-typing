@@ -70,7 +70,9 @@
     <string name="fieldTax">מספר מס</string>
     <string name="find">חיפוש רשומה</string>
     <string name="findLabel">שם או מספר</string>
+    <string name="findLarge">הרשומה הזאת גדולה מדי להצגה כאן.</string>
     <string name="findNone">לא נמצא דבר.</string>
+    <string name="findWide">יותר מדי רשומות מתאימות. הקלידו עוד אותיות מהשם.</string>
     <string name="formCustomer">לקוח חדש</string>
     <string name="found">נמצא בקובץ</string>
     <string name="full">כל המחשבים עסוקים.</string>

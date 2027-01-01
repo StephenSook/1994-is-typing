@@ -69,7 +69,9 @@
     <string name="fieldTax">Steuernummer</string>
     <string name="find">Eintrag suchen</string>
     <string name="findLabel">Name oder Nummer</string>
+    <string name="findLarge">Dieser Datensatz ist zu groß, um ihn hier zu zeigen.</string>
     <string name="findNone">Nichts gefunden.</string>
+    <string name="findWide">Zu viele Datensätze passen. Schreiben Sie mehr vom Namen.</string>
     <string name="formCustomer">Neuer Kunde</string>
     <string name="found">In der Datei</string>
     <string name="full">Alle Rechner sind belegt.</string>

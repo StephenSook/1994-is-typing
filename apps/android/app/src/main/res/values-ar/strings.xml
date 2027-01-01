@@ -73,7 +73,9 @@
     <string name="fieldTax">الرقم الضريبي</string>
     <string name="find">ابحث عن سجل</string>
     <string name="findLabel">الاسم أو الرقم</string>
+    <string name="findLarge">هذا السجل أكبر من أن يُعرض هنا.</string>
     <string name="findNone">لم يُعثر على شيء.</string>
+    <string name="findWide">سجلات كثيرة جدًا مطابقة. اكتب مزيدًا من أحرف الاسم.</string>
     <string name="formCustomer">عميل جديد</string>
     <string name="found">يحتوي الملف</string>
     <string name="full">كل الحواسيب مشغولة.</string>

@@ -69,7 +69,9 @@
     <string name="fieldTax">ΑΦΜ</string>
     <string name="find">Εύρεση εγγραφής</string>
     <string name="findLabel">Όνομα ή αριθμός</string>
+    <string name="findLarge">Αυτή η εγγραφή είναι πολύ μεγάλη για να εμφανιστεί εδώ.</string>
     <string name="findNone">Δεν βρέθηκε τίποτε.</string>
+    <string name="findWide">Ταιριάζουν πάρα πολλές εγγραφές. Γράψτε περισσότερα γράμματα του ονόματος.</string>
     <string name="formCustomer">Νέος πελάτης</string>
     <string name="found">Περιέχει το αρχείο</string>
     <string name="full">Όλοι οι υπολογιστές είναι απασχολημένοι.</string>

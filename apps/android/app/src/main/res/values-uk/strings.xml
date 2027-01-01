@@ -71,7 +71,9 @@
     <string name="fieldTax">Податковий номер</string>
     <string name="find">Знайти запис</string>
     <string name="findLabel">Ім\'я або номер</string>
+    <string name="findLarge">Цей запис завеликий, щоб показати його тут.</string>
     <string name="findNone">Нічого не знайдено.</string>
+    <string name="findWide">Підходить забагато записів. Введіть більше літер імені.</string>
     <string name="formCustomer">Новий клієнт</string>
     <string name="found">У файлі</string>
     <string name="full">Усі комп\'ютери зайняті.</string>

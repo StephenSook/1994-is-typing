@@ -70,7 +70,9 @@
     <string name="fieldTax">CPF</string>
     <string name="find">Buscar um registro</string>
     <string name="findLabel">Nome ou número</string>
+    <string name="findLarge">Este registro é grande demais para ser mostrado aqui.</string>
     <string name="findNone">Nada encontrado.</string>
+    <string name="findWide">Muitos registros combinam. Digite mais letras do nome.</string>
     <string name="formCustomer">Novo cliente</string>
     <string name="found">O arquivo contém</string>
     <string name="full">Todos os computadores estão ocupados.</string>

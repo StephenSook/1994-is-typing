@@ -162,6 +162,70 @@ class PersonTest {
         now.mine.single { it.kind == JobKind.Edit }.let { assertEquals(mapOf("city" to "OLINDA") to 3L, it.send to it.row?.rowVersion) }
     }
 
+    // ---------- a search, and a reading, that the shop said no to ----------
+
+    /** The next line, and its picture. */
+    private fun nextLine() {
+        for (i in 0 until 40) if (socket?.closed != false) goOn(1)
+        seq = 0
+        val turn = now.turn
+        picture()
+        assertTrue("the control: the line confirmed the right again, and what was asked then can have taken it once more", now.mayShow || now.turn > turn)
+    }
+
+    /** What was found goes with the no. That is no reason to ask for it once more, also when the next line confirms the right. */
+    @Test fun `a search that was refused is not asked again by itself`() {
+        open(); picture()
+        val search = Search(line, scope)
+        instead["find_records"] = { Reply(403, "{}") }
+        search.look("ann"); rest()
+        assertEquals(Triple(false, null, Trouble.Failed), Triple(now.mayShow, search.rows, search.trouble))
+        repeat(5) { search.again(); rest(); nextLine(); search.again(); rest() }
+        assertEquals(1, finds)
+        instead.clear()
+        search.look("ann"); rest()
+        assertEquals("a tap asks", Triple(2, 1, null), Triple(finds, search.rows?.size, search.trouble))
+    }
+    /** Somebody else heard the no. What was found went with it, and the person did nothing wrong, so it is asked for once when the right is there again. */
+    @Test fun `a search is asked again when something else took the right and gave it back`() {
+        open(); picture()
+        val search = Search(line, scope)
+        search.look("ann"); rest()
+        assertEquals(1, search.rows!!.count(now::shows))
+        instead["read_job"] = { Reply(403, "{}") }
+        does { line.ask(UUID.randomUUID().toString()) }
+        search.again(); rest()
+        assertEquals("nobody asks while nobody may see it", Triple(false, null, 1), Triple(now.mayShow, search.rows, finds))
+        nextLine()
+        search.again(); rest(); search.again(); rest()
+        assertEquals(2 to 1, finds to search.rows!!.count(now::shows))
+    }
+    @Test fun `a search that is too wide asks for a longer word`() {
+        open(); picture()
+        val search = Search(line, scope)
+        for ((word, trouble) in listOf("search_too_wide" to Trouble.TooWide, "answer_too_large" to Trouble.TooLarge)) {
+            finds = 0
+            instead["find_records"] = { Reply(422, """{"details":"$word"}""") }
+            search.look("a"); rest(); search.again(); rest()
+            assertEquals(Triple(1, trouble, true), Triple(finds, search.trouble, now.mayShow))
+        }
+    }
+    /** The record in the form is read again by itself when the right is back. After its own no only Save reads it once more. */
+    @Test fun `a record that the shop refuses to read is not asked for without an end`() {
+        open(); picture()
+        var found: Found? = null
+        does { found = phone.find("ann")!!.single() }
+        phone.open(found!!)
+        finds = 0
+        instead["find_records"] = { Reply(403, "{}") }
+        does { phone.find("x") }
+        assertTrue(phone.draft.isBare)
+        repeat(5) { nextLine() }
+        assertEquals("the search of the person, and one reading", 2, finds)
+        assertFalse(phone.save(Reader())); rest()
+        assertEquals("a tap asks", 3, finds)
+    }
+
     // ---------- the same person, and another one ----------
 
     private fun halfTyped() {

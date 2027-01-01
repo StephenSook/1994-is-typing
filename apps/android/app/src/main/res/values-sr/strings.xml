@@ -70,7 +70,9 @@
     <string name="fieldTax">Порески број</string>
     <string name="find">Пронађите запис</string>
     <string name="findLabel">Име или број</string>
+    <string name="findLarge">Овај запис је превелик да би се овде приказао.</string>
     <string name="findNone">Ништа није нађено.</string>
+    <string name="findWide">Одговара превише записа. Укуцајте више слова имена.</string>
     <string name="formCustomer">Нови купац</string>
     <string name="found">У датотеци</string>
     <string name="full">Сви рачунари су заузети.</string>

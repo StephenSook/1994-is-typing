@@ -71,7 +71,9 @@
     <string name="fieldTax">Налоговый номер</string>
     <string name="find">Найти запись</string>
     <string name="findLabel">Имя или номер</string>
+    <string name="findLarge">Эта запись слишком большая, чтобы показать её здесь.</string>
     <string name="findNone">Ничего не найдено.</string>
+    <string name="findWide">Подходит слишком много записей. Введите больше букв имени.</string>
     <string name="formCustomer">Новый клиент</string>
     <string name="found">В файле</string>
     <string name="full">Все компьютеры заняты.</string>

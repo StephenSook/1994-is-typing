@@ -32,6 +32,7 @@ import typing1994.logic.OldPreview
 import typing1994.logic.Origin
 import typing1994.logic.Program
 import typing1994.logic.Reader
+import typing1994.logic.Refusal
 import typing1994.logic.Same
 import typing1994.logic.Say
 import typing1994.logic.Stake
@@ -50,7 +51,13 @@ import typing1994.logic.paste
 import typing1994.logic.ready
 import typing1994.logic.turned
 
-enum class Trouble { Full, Failed, /** These words are of another shop. */ Elsewhere, /** Nobody made the preview of an undo in time. */ UndoSlow, /** The shop does not take it back. */ UndoCannot }
+enum class Trouble { Full, Failed, /** These words are of another shop. */ Elsewhere, /** Nobody made the preview of an undo in time. */ UndoSlow, /** The shop does not take it back. */ UndoCannot, /** More records match than one answer holds. */ TooWide, /** The one that matches is too large. */ TooLarge }
+internal fun troubleOf(error: Exception) = when {
+    error is NoRoom -> Trouble.Full
+    error is Refusal && error.word == Refusal.Word.SearchTooWide -> Trouble.TooWide
+    error is Refusal && error.word == Refusal.Word.AnswerTooLarge -> Trouble.TooLarge
+    else -> Trouble.Failed
+}
 /** The box that needs the person after a tap on Save. n changes with each tap, so the keyboard goes there again. */
 data class Ask(val key: String? = null, val same: Boolean = false, val n: Int = 0)
 
@@ -110,7 +117,7 @@ class PhoneModel(val line: Line, val form: Form, val program: Program, private v
 
     init {
         line.onLetGo = ::letGo
-        line.onShow = { if (draft.isBare) readAgain() }
+        line.onShow = { if (draft.isBare && !readRefused) readAgain() }
         line.inForm = { draft.takeUnless { it.isEmpty }?.shopId }
         if (!line.keeps()) trouble = Trouble.Full
         // What was being written when Android ended the app.
@@ -129,10 +136,19 @@ class PhoneModel(val line: Line, val form: Form, val program: Program, private v
      * Reads the record that is open here again, with what the person typed on top. It stays the version that they opened, so the shop can still
      * tell when somebody else changed it. When nobody can be asked, the form says so and stays as it is.
      */
-    private fun readAgain() {
+    private fun readAgain(tapped: Boolean = false) {
         val row = draft.row ?: return
-        launch { l -> l.again(row.key).let { now -> if (draft.row == row) draft = draft.readAgain(now, form) } }
+        readRefused = false
+        launch { l ->
+            val now = try { l.again(row.key) } catch (e: Refusal) { if (!tapped && draft.row == row && e.isNo) readRefused = true; throw e }
+            if (draft.row == row) draft = draft.readAgain(now, form)
+        }
     }
+    /**
+     * The shop said no to the last reading that went out by itself. The next one is the person's own, with Save, so that no reading repeats because
+     * of its own no.
+     */
+    private var readRefused = false
     val writing get() = if (draft.row != null) Writing.Change else if (draft.isEmpty) Writing.Nothing else Writing.Words
     /** What goes away with the shop of now. Null = it cannot be counted, and then nothing may go. */
     fun leaving(now: Now = line.news.value): Leaving? = now.stake?.let { Leaving(it, writing) }
@@ -165,14 +181,14 @@ class PhoneModel(val line: Line, val form: Form, val program: Program, private v
     /** Something that needs the old computer. When it fails the app says so, once, in words. */
     suspend fun <T> run(work: suspend (Line) -> T): T? {
         trouble = null
-        return try { work(line) } catch (e: CancellationException) { throw e } catch (e: Exception) { trouble = if (e is NoRoom) Trouble.Full else Trouble.Failed; null }
+        return try { work(line) } catch (e: CancellationException) { throw e } catch (e: Exception) { trouble = troubleOf(e); null }
     }
 
     /** The same for the entry on the screen. When another one is there meanwhile, nothing is said on it. */
     private fun about(work: suspend (Line) -> Unit) = scope.launch {
         val here = opened
         trouble = null
-        try { work(line) } catch (e: CancellationException) { throw e } catch (e: Exception) { if (here == opened) trouble = if (e is NoRoom) Trouble.Full else Trouble.Failed }
+        try { work(line) } catch (e: CancellationException) { throw e } catch (e: Exception) { if (here == opened) trouble = troubleOf(e) }
     }
 
     private val over get() = line.news.value.link == Link.Ended
@@ -195,7 +211,7 @@ class PhoneModel(val line: Line, val form: Form, val program: Program, private v
         // These words were written for a shop that is over. The person says whether they come along, before they go anywhere.
         if (over && draft.shopId != null) { openShop(); return false }
         // The person sees the record before a change of it goes out.
-        if (draft.isBare) { readAgain(); return false }
+        if (draft.isBare) { readAgain(tapped = true); return false }
         return when (val next = ready(draft, form, fields, checkAll(draft, form, fields, reader), numbers.save())) {
             is Go -> {
                 val origin = draft.origin ?: return post(next.entry)

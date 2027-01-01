@@ -71,7 +71,9 @@
     <string name="fieldTax">Daňové číslo</string>
     <string name="find">Najít záznam</string>
     <string name="findLabel">Jméno nebo číslo</string>
+    <string name="findLarge">Tento záznam je příliš velký, nelze ho tu zobrazit.</string>
     <string name="findNone">Nic nenalezeno.</string>
+    <string name="findWide">Odpovídá příliš mnoho záznamů. Napište více písmen jména.</string>
     <string name="formCustomer">Nový zákazník</string>
     <string name="found">V souboru</string>
     <string name="full">Všechny počítače jsou obsazené.</string>

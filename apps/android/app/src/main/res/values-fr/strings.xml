@@ -70,7 +70,9 @@
     <string name="fieldTax">Numéro fiscal</string>
     <string name="find">Trouver une fiche</string>
     <string name="findLabel">Nom ou numéro</string>
+    <string name="findLarge">Cette fiche est trop grande pour être affichée ici.</string>
     <string name="findNone">Rien trouvé.</string>
+    <string name="findWide">Trop de fiches correspondent. Tapez plus de lettres du nom.</string>
     <string name="formCustomer">Nouveau client</string>
     <string name="found">Dans le fichier</string>
     <string name="full">Tous les ordinateurs sont occupés.</string>

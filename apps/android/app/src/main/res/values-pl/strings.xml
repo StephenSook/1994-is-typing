@@ -71,7 +71,9 @@
     <string name="fieldTax">Numer podatkowy</string>
     <string name="find">Znajdź wpis</string>
     <string name="findLabel">Imię i nazwisko lub numer</string>
+    <string name="findLarge">Ten rekord jest za duży, by go tu pokazać.</string>
     <string name="findNone">Nic nie znaleziono.</string>
+    <string name="findWide">Pasuje zbyt wiele rekordów. Wpisz więcej liter nazwy.</string>
     <string name="formCustomer">Nowy klient</string>
     <string name="found">Plik zawiera</string>
     <string name="full">Wszystkie komputery są zajęte.</string>

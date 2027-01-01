@@ -69,7 +69,9 @@
     <string name="fieldTax">Vergi numarası</string>
     <string name="find">Kayıt bul</string>
     <string name="findLabel">Ad veya numara</string>
+    <string name="findLarge">Bu kayıt burada gösterilemeyecek kadar büyük.</string>
     <string name="findNone">Bir şey bulunamadı.</string>
+    <string name="findWide">Çok fazla kayıt eşleşiyor. Adın daha fazla harfini yazın.</string>
     <string name="formCustomer">Yeni müşteri</string>
     <string name="found">Dosyadaki değer</string>
     <string name="full">Tüm bilgisayarlar meşgul.</string>

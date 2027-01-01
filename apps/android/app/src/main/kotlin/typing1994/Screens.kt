@@ -83,23 +83,10 @@ fun FindScreen(now: Now, onBack: () -> Unit) {
     val focus = remember { FocusRequester() }
     val keyboard = LocalFocusManager.current
     var query by rememberSaveable { mutableStateOf("") }
-    // When the shop is over, or this person may see less now, what was found is not theirs to see any more.
-    var rows by remember(now.turn) { mutableStateOf<List<Found>?>(null) }
-    var asking by remember { mutableStateOf<Job?>(null) }
-    /** The shop where somebody asked for something. */
-    var asked by remember { mutableStateOf<String?>(null) }
+    val search = remember { Search(parts.line, scope) }
     // The box that names a record: the first one that must be filled in.
     val name = (parts.phone.fields.find { it.box.required } ?: parts.phone.fields.first()).key
-    fun look() {
-        if (query.isBlank()) return
-        asking?.cancel()
-        asked = now.shopId
-        val next = scope.launch(start = CoroutineStart.LAZY) { rows = parts.phone.find(query.trim()) }
-        asking = next
-        next.invokeOnCompletion { if (asking === next) asking = null }
-        next.start()
-    }
-    val busy = asking != null
+    val rows = search.rows
     Screen(words.t(R.string.find), onBack) {
         // The records are in the shop. Without a way there the screen says so and asks for nothing.
         if (now.link == Link.Off) return@Screen Say(words.t(R.string.notConnected), modifier = Modifier.padding(20.dp), colour = LocalLook.current.muted)
@@ -107,15 +94,15 @@ fun FindScreen(now: Now, onBack: () -> Unit) {
         Column(Modifier.padding(horizontal = 20.dp, vertical = 14.dp), Arrangement.spacedBy(14.dp)) {
             Column {
                 Say(words.t(R.string.findLabel), Type.label, colour = LocalLook.current.muted)
-                TextBox(query, Modifier.focusRequester(focus), words.t(R.string.findLabel), action = ImeAction.Search, onDone = { if (!busy) { keyboard.clearFocus(); look() } }, onChange = { query = it })
+                TextBox(query, Modifier.focusRequester(focus), words.t(R.string.findLabel), action = ImeAction.Search, onDone = { if (!search.busy) { keyboard.clearFocus(); search.look(query) } }, onChange = { query = it })
             }
-            if (busy) Reading()
-            if (rows != null && !now.mayShow) Say(words.t(R.string.lostLine), modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }, colour = LocalLook.current.muted)
+            if (search.busy) Reading()
+            if ((rows != null || search.trouble != null) && !now.mayShow) Say(words.t(R.string.lostLine), modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }, colour = LocalLook.current.muted)
             else if (rows?.isEmpty() == true) Say(words.t(R.string.findNone), modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }, colour = LocalLook.current.muted)
-            if (parts.phone.trouble != null) Say(words.t(R.string.didNotWork), colour = LocalLook.current.stop)
+            else search.trouble?.let { Say(words.t(sayOf(it)), modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }, colour = LocalLook.current.stop) }
         }
-        // The rights of this person changed. What was found is gone, and an answer that was still on its way counts no more, so it is asked for again.
-        LaunchedEffect(now.turn) { if (asked != null && asked == now.shopId && now.link != Link.Ended) look() }
+        // The shop is over, or the rights of this person changed. What was found is not theirs to see any more.
+        LaunchedEffect(now.turn, now.mayShow) { search.again() }
         rows.orEmpty().filter(now::shows).take(20).forEach { found -> GoRow(found.row.values[name] ?: found.row.key, found.row.key) { parts.phone.open(found); onBack() } }
     }
 }

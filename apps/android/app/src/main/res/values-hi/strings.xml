@@ -69,7 +69,9 @@
     <string name="fieldTax">कर संख्या</string>
     <string name="find">रिकॉर्ड खोजें</string>
     <string name="findLabel">नाम या नंबर</string>
+    <string name="findLarge">यह रिकॉर्ड यहाँ दिखाने के लिए बहुत बड़ा है।</string>
     <string name="findNone">कुछ नहीं मिला।</string>
+    <string name="findWide">बहुत सारे रिकॉर्ड मिल रहे हैं। नाम के और अक्षर लिखें।</string>
     <string name="formCustomer">नया ग्राहक</string>
     <string name="found">फ़ाइल में</string>
     <string name="full">सभी कंप्यूटर व्यस्त हैं।</string>
