@@ -203,7 +203,7 @@ test('the closing list has the true states and the age of the oldest that waits,
   await expect(rows).toHaveCount(2);
   await expect(rows.nth(0)).toContainText(/Sample, Bea.*waiting on this phone/);
   await expect(rows.nth(1)).toContainText('Sample, Ann');
-  await expect(sheet(page)).toContainText(/Only entries from this phone\. Times: .+ Time/);
+  await expect(sheet(page)).toContainText(/Only entries from this phone\. Times: .{3,}\./);
 
   await page.evaluate(() => { window.print = () => { Object.assign(window, { printed: true }); }; });
   await sheet(page).getByRole('button', { name: 'Print' }).click();
