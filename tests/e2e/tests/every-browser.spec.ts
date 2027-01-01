@@ -60,7 +60,7 @@ const whileTyping = (page: Page, act: 'cut' | 'reload') => page.evaluate((what) 
   };
   let asked = false;
   const look = () => {
-    if (!asked && !document.querySelector('.ph-foot [role=status]')?.textContent.includes('is typing')) return;
+    if (!asked && !document.querySelector('.answer-say')?.textContent.includes('is typing')) return;
     if (what === 'reload') { seen.disconnect(); done(); location.reload(); return; }
     asked ||= press('Power strip');
     if (asked && press('Cut it')) { seen.disconnect(); done(); }
@@ -110,8 +110,9 @@ test('a second tab leaves the practice book alone, and a tab whose book is gone 
   await page.keyboard.press('Shift');
   const other = await context.newPage();
   await other.goto(NO_ADDRESS);
-  await other.getByRole('button', { name: /^Start practice/ }).click();
-  await expect(other.locator('.offer')).toContainText('It is open in another tab.');
+  // It is quiet, and does not ask for the book.
+  await expect(other.getByRole('button', { name: 'Use it here' })).toBeVisible();
+  await expect(other.getByRole('button', { name: /^Start practice/ })).toHaveCount(0);
   await expect(shop.answer).toContainText('Saved in this browser');
   // A browser that cannot lock would let the other tab begin a new book. This is what the page writes then.
   await other.evaluate(() => new Promise<void>((done) => {
@@ -146,7 +147,7 @@ test('an undo waits for its preview, and the keyboard alone is enough', async ({
   await expect(page.locator('.undo-say')).toBeEmpty();
   await shop.set({ preview: 'cannot' });
   await page.keyboard.press('Enter');
-  await expect(page.locator('.ph-foot').getByRole('alert')).toHaveText('This entry cannot be undone.');
+  await expect(page.locator('.ph-foot > .ph-note')).toHaveText('This entry cannot be undone.');
   await expect(undo).toBeFocused();
   await shop.set({ preview: 'made' });
   await page.keyboard.press('Enter');
