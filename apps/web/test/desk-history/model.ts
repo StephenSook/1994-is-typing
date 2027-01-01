@@ -113,12 +113,15 @@ interface Yes { kind: Way; shop: string; target: string; head: number; entry?: s
 /** What the person had before their eyes when the question opened, read without the code that is tested. */
 interface Seen { shop?: string; mode?: string; fence?: number; head?: number; entry?: string; v?: number }
 
-export async function run(seed: number, show: Show, steps = 45): Promise<string[]> {
+/** Gives back what was wrong. `met` counts what the page said, so a page that says nothing is no good page. */
+export async function run(seed: number, show: Show, met = new Map<string, number>(), steps = 45): Promise<string[]> {
   const roll = dice(seed * 7919);
   const often = (percent: number) => roll(100) < percent;
   const one = <T,>(all: readonly T[]): T | undefined => all[roll(all.length)];
   const wrong = new Set<string>();
-  const clock = timers();
+  const time = timers();
+  /** As in the browser: what is due starts, and nobody waits until it is done. */
+  const clock = { ...time, later: (ms: number, run: () => Promise<void>) => time.later(ms, async () => { void run(); }) };
   const shops = new Map<string, Shop>();
   const shopOf = (id: string) => { if (!shops.has(id)) shops.set(id, new Shop(id)); return shops.get(id)!; };
   const sees = new Map<string, boolean>();
@@ -127,8 +130,9 @@ export async function run(seed: number, show: Show, steps = 45): Promise<string[
   const gave: Yes[] = [];
   /** Every request that reaches the shop is the one that a person said yes to. */
   const asked = (kind: Way, shop: string, target: string, id: string, head?: number) => {
+    // A request that got lost never came here, so a new one belongs to the newest yes.
     const same = (y: Yes) => y.kind === kind && y.shop === shop && y.target === target && (head === undefined || y.head === head);
-    const yes = gave.find((y) => same(y) && y.id === id) ?? gave.find((y) => same(y) && !y.id);
+    const yes = gave.find((y) => same(y) && y.id === id) ?? gave.findLast((y) => same(y) && !y.id);
     if (yes) yes.id = id; else wrong.add(`request: ${kind} came without a yes to exactly that (seed ${seed})`);
   };
   /** An answer comes now, comes later, is lost on its way back, or the question never arrives. */
@@ -218,7 +222,7 @@ export async function run(seed: number, show: Show, steps = 45): Promise<string[
       const shop = this.now().shopId && (this.book ?? shopOf(this.now().shopId!));
       if (!shop || this.heard.has(shop)) return;
       this.heard.add(shop);
-      shop.hears.push((e) => this.queue.push({ shop: shop.id, fence: shop.fence, e: clone(e) }));
+      shop.hears.push((e) => (this.book ?? this.shop()) === shop && this.queue.push({ shop: shop.id, fence: shop.fence, e: clone(e) }));
     }
     deliver(all = 1) {
       for (let i = 0; i < all && this.queue.length; i++) this.receive(this.queue.shift()!);
@@ -290,6 +294,7 @@ export async function run(seed: number, show: Show, steps = 45): Promise<string[
       }
     }
     for (const c of tab.face.claims()) {
+      met.set(`${c.kind} ${c.says}`, (met.get(`${c.kind} ${c.says}`) ?? 0) + 1);
       const shop = (c.id && [...shops.values()].find((s) => s.find(c.id))) || tab.shop();
       const job = shop?.find(c.id);
       const mine = tab.gave.some((y) => y.kind === c.kind && (c.kind === 'cut' || !y.id || y.id === c.id));
@@ -402,13 +407,15 @@ export async function run(seed: number, show: Show, steps = 45): Promise<string[
     await clock.pass(i ? 8000 : 700000);
     await check('the end');
   }
-  for (const tab of tabs) {
+  // A page that is just finding its line again gets a few more pictures.
+  const noEnd = (tab: Tab) => tab.gave.filter((y) => !tab.face.claims().some((c) => c.kind === y.kind && c.says !== 'open'));
+  for (let i = 0; i < 5 && tabs.some((tab) => noEnd(tab).length); i++) {
+    await clock.pass(2000);
     for (const done of open.splice(0)) done();
     await settle();
-    tab.picture();
-    const claims = tab.face.claims();
-    for (const y of tab.gave) if (!claims.some((c) => c.kind === y.kind && c.says !== 'open')) wrong.add(`end: ${y.kind} was asked, and the page names no end (seed ${seed})`);
+    for (const tab of tabs) tab.picture();
   }
+  for (const tab of tabs) for (const y of noEnd(tab)) wrong.add(`end: ${y.kind} was asked, and the page names no end (seed ${seed})`);
   for (const tab of tabs) { tab.line.close(); if (tab.book) tab.at.line.close(); }
   return [...wrong];
 }

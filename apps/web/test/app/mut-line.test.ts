@@ -55,7 +55,7 @@ it('a lost restore reply is checked under the original number before repeating i
   const { line, hear, now } = open();
   try {
     await hear(table([], 7));
-    const question = { kind: 'restore', shopId: opened[0]!, mode: 'cloud', visit: now.get().visit ?? 0, fence: 2, head: 7, target: '4' } as const;
+    const question = { kind: 'restore', shopId: opened[0]!, mode: 'cloud', epoch: now.get().epoch ?? 0, fence: 2, head: 7, target: '4' } as const;
     others.restore_copy = async () => { throw { status: 503 }; };
     await expect(line.restore(question)).rejects.toThrow();
     const first = calls.find(([name]) => name === 'restore_copy')![1].request_id;

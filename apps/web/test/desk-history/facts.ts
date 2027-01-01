@@ -28,5 +28,5 @@ export const page = (jobs: JobInSnapshot[], more: Partial<Page> = {}): Page => (
   ...initial(SHOP), needSnapshot: false, power: 'on', fence: 1, seq: 1, headRev: Math.max(1, ...jobs.map((j) => ('receipt' in j && j.receipt ? j.receipt.rev : 1))), jobs: new Map(jobs.map((j) => [j.id, j])), ...more,
 });
 export const now = (jobs: JobInSnapshot[], mine: Mine[] = [], more: Partial<Now> = {}): Now => ({ ...atRest(true, mine, 0), shop: true, shopId: SHOP, link: 'open', page: page(jobs), ...more });
-export const question = (q: Partial<Question> & Pick<Question, 'kind' | 'target'>): Question => ({ shopId: SHOP, mode: 'cloud', visit: 0, fence: 1, head: 3, ...q });
+export const question = (q: Partial<Question> & Pick<Question, 'kind' | 'target'>): Question => ({ shopId: SHOP, mode: 'cloud', epoch: 0, fence: 1, head: 3, ...q });
 export const ask = (rev: number, q: Question, said: Ask['said'] = 'accepted', more: Partial<Ask> = {}): Ask => ({ id: id(rev), q, said, ...more });

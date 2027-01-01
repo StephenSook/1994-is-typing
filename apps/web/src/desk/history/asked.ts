@@ -9,7 +9,7 @@ export interface Question {
   shopId: string;
   mode?: Mode;
   /** How often the page let go of a shop before. */
-  visit: number;
+  epoch: number;
   fence: number;
   head: number;
   /** The entry it is about. For a cut: the one in the computer, or the next in the line. */
@@ -43,9 +43,9 @@ export function nextEntry({ page }: Pick<Now, 'page'>): JobInSnapshot | undefine
 
 /** Everything that has to stay the same. */
 function seen(now: Now, kind: Question['kind'], jobId?: string): Omit<Question, 'target'> | undefined {
-  const { page, phone: { mode }, visit = 0 } = now;
+  const { page, phone: { mode }, epoch = 0 } = now;
   const job = kind === 'cut' ? nextEntry(now) : jobId === undefined ? undefined : jobOf(now, jobId);
-  return page ? { kind, shopId: now.shopId ?? page.shopId, mode, visit, fence: page.fence, head: page.headRev, jobId: job?.id, stateVersion: job?.stateVersion, device: job?.receipt?.device } : undefined;
+  return page ? { kind, shopId: now.shopId ?? page.shopId, mode, epoch, fence: page.fence, head: page.headRev, jobId: job?.id, stateVersion: job?.stateVersion, device: job?.receipt?.device } : undefined;
 }
 /** A question about the shop as it is now. None while the page waits for a new picture of it. */
 export function open(now: Now, kind: Question['kind'], target: string, jobId?: string): Question | undefined {
@@ -54,7 +54,7 @@ export function open(now: Now, kind: Question['kind'], target: string, jobId?: s
 }
 /** "waits" = nothing is known to be different, and the next picture of the shop has to say so first. Until then no yes goes out. */
 export function stands(q: Question, now: Now): 'yes' | 'waits' | 'no' {
-  const is = seen(now, q.kind, q.jobId) ?? { ...q, shopId: now.shopId, mode: now.phone.mode, visit: now.visit ?? 0 };
+  const is = seen(now, q.kind, q.jobId) ?? { ...q, shopId: now.shopId, mode: now.phone.mode, epoch: now.epoch ?? 0 };
   if ((Object.keys(is) as (keyof typeof is)[]).some((key) => is[key] !== q[key])) return 'no';
   return !now.page || now.page.needSnapshot ? 'waits' : 'yes';
 }

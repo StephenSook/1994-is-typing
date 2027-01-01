@@ -13,7 +13,7 @@ describe('a question', () => {
   it.each(['restore', 'undo', 'cut'] as const)('to %s stands as long as everything is the same, and no longer', (kind) => {
     const q = open(was, kind, 'x', id(2))!;
     expect(stands(q, at({}))).toBe('yes');
-    for (const more of [{ shopId: id(9) }, { visit: 1 }, { phone: { mode: 'practice' as const } }, { page: page([done(2), done(3)], { fence: 2 }) }, { page: page([done(2), done(3), done(4)]) }]) expect(stands(q, at(more)), JSON.stringify(more)).toBe('no');
+    for (const more of [{ shopId: id(9) }, { epoch: 1 }, { phone: { mode: 'practice' as const } }, { page: page([done(2), done(3)], { fence: 2 }) }, { page: page([done(2), done(3), done(4)]) }]) expect(stands(q, at(more)), JSON.stringify(more)).toBe('no');
   });
   it('waits for the next picture, and is over when that one is another', () => {
     const q = open(was, 'undo', '', id(2))!;

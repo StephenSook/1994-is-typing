@@ -35,7 +35,9 @@ const show: Show = (now, line) => {
   return {
     ask(kind, at) {
       preview = undefined;
-      const own = q = open(now(), kind, kind === 'cut' ? 'now' : kind === 'restore' ? String(copiesOf(now()).find((c) => c.jobId === at)?.rev) : '', kind === 'cut' ? undefined : at);
+      const rev = copiesOf(now()).find((c) => c.jobId === at)?.rev;
+      // A copy that is not in the list has no button.
+      const own = q = kind === 'restore' && rev === undefined ? undefined : open(now(), kind, kind === 'cut' ? 'now' : kind === 'restore' ? String(rev) : '', kind === 'cut' ? undefined : at);
       if (own && kind === 'undo') quiet(line().previewUndo(at, undefined, own.shopId).then((p) => { if (q === own && p.expectedHead === own.head) { preview = p; own.target = p.gone[0]!.key; } }));
     },
     changed() { if (q && stands(q, now()) === 'no') q = undefined; },
@@ -64,6 +66,9 @@ it('in no order does the page say what is not so', async () => {
   vi.spyOn(console, 'warn').mockImplementation(() => undefined);
   const [from, to] = [Number(process.env.MODEL_FROM ?? 1), Number(process.env.MODEL_TO ?? 3000)];
   const wrong: string[] = [];
-  for (let seed = from; seed <= to; seed++) wrong.push(...await run(seed, show));
+  const met = new Map<string, number>();
+  for (let seed = from; seed <= to; seed++) wrong.push(...await run(seed, show, met));
   expect(wrong.slice(0, 20)).toEqual([]);
+  // Each end was reached.
+  expect([...met.keys()]).toEqual(expect.arrayContaining(['file done', ...['undo', 'restore', 'cut'].flatMap((kind) => ['done', 'no', 'unknown'].map((says) => `${kind} ${says}`))]));
 }, 600000);

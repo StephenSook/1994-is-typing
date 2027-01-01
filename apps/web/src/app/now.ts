@@ -39,7 +39,7 @@ export interface Now {
   /** What this tab asked of the shop: put back, undo and cut, the oldest first. */
   asks?: readonly Ask[];
   /** One more each time the page lets go of a shop. */
-  visit?: number;
+  epoch?: number;
   /** The shop cannot be reached since then. */
   lostAt?: number;
   /** The copy in this browser: it starts, it runs, or why it did not. Nothing until somebody asked for it. */
@@ -149,7 +149,7 @@ export const versionOf = ({ page, answers, heard }: Pick<Now, 'page' | 'answers'
  * Nothing that it was told stays. Only the versions do, so that an older picture is not believed later. What is shown next comes out of the next picture.
  */
 export const letGo = (now: Now) => ({
-  page: null, answers: new Map(), typed: undefined, asks: [], cut: undefined, visit: (now.visit ?? 0) + 1,
+  page: null, answers: new Map(), typed: undefined, asks: [], cut: undefined, epoch: (now.epoch ?? 0) + 1,
   heard: new Map([...now.heard ?? [], ...now.page?.omitted ?? [], ...now.page?.jobs ?? [], ...now.answers].map(([id]) => [id, versionOf(now, id)])),
 } satisfies Partial<Now>);
 export const settled = (job: JobInSnapshot | undefined) => !!job && SETTLED.has(job.state);

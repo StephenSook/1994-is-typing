@@ -62,12 +62,12 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
   let cancel: (() => void) | undefined;
 
   const mine = () => now.set({ mine: session.list(shop?.shopId) });
-  /** An answer that is older than another one about the same entry is thrown away. `visit`: and so is one that was asked for before the page let go. */
-  const answered = (job: JobInSnapshot, visit: number | undefined) => {
+  /** An answer that is older than another one about the same entry is thrown away. `epoch`: and so is one that was asked for before the page let go. */
+  const answered = (job: JobInSnapshot, epoch: number | undefined) => {
     learn(job.id, { it: 'answer' });
     mine();
     const { answers } = now.get();
-    if (visit !== now.get().visit) return;
+    if (epoch !== now.get().epoch) return;
     if (job.stateVersion >= (answers.get(job.id)?.stateVersion ?? 0)) now.set({ answers: new Map(answers).set(job.id, job) });
   };
   const head = () => now.get().page?.headRev ?? 0;
@@ -227,7 +227,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
       shopId, onError, readJob: readOwn,
       // The machine can have named it while it waited here. Then it is there already, and is only asked about.
       send: (job) => (entryOf(job.id)?.taken ? readOwn(job.id) : fresh(job.id, () => api.addJob(job))),
-      onChange: (_, answer) => { if (answer) answered(answer, now.get().visit); count(); void refused(); },
+      onChange: (_, answer) => { if (answer) answered(answer, now.get().epoch); count(); void refused(); },
       mayGo(id) {
         const entry = entryOf(id);
         if (session.shop()?.shopId !== shopId || (entry && !session.mark(id, after(entry, { it: 'goes' })))) return false;
@@ -324,9 +324,9 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
     }
   }
   async function settle(entry: Mine) {
-    const { visit } = now.get();
+    const { epoch } = now.get();
     const job = await known(entry);
-    if (job) answered(job, visit);
+    if (job) answered(job, epoch);
     // The first request for an undo can still be on its way, so its number lives as long as its preview does.
     else if (!(entry.until! > clock.now())) notThere(entry);
   }
@@ -344,7 +344,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
    */
   async function asked(kind: Mine['kind'], of: string, run: (id: string) => Promise<JobInSnapshot>, from?: Partial<Mine>, may: () => void = () => undefined, own?: string): Promise<string> {
     const here = shop!.shopId;
-    const { visit } = now.get();
+    const { epoch } = now.get();
     // What was taken back or kept in the meantime is not done a second time.
     const done = (job: JobInSnapshot | undefined) => settled(job) && !(job?.state === 'saved' && (kind === 'undo' || kind === 'edit'));
     const before = session.mine().find((e) => (own ? e.id === own : e.kind === kind && e.of === of && e.shopId === here && e.tried && !done(jobOf(now.get(), e.id))));
@@ -366,7 +366,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
         throw error;
       }
     }
-    answered(job, visit);
+    answered(job, epoch);
     // Also the number of an earlier yes, when that one was on its way all the time.
     return job.id;
   }
@@ -423,12 +423,12 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
 
   async function readNow(jobId: string) {
     const here = shop?.shopId;
-    const { visit } = now.get();
+    const { epoch } = now.get();
     const entry = entryOf(jobId);
     inThisShop(entry ? entry.shopId : here);
     const job = await known({ id: jobId, shopId: here });
     // A page that went to another shop meanwhile shows nothing of this one.
-    if (job) answered(job, visit);
+    if (job) answered(job, epoch);
     else if (entry && !job) { missing(jobId); mine(); }
     return !!job;
   }
@@ -478,7 +478,7 @@ export function openLine({ addresses, session, now, form, onError = () => undefi
       inThisShop(q.shopId);
       if (q.kind !== 'cut') {
         const job = await known({ id, shopId: q.shopId });
-        if (job && told(now, id, { said: 'accepted' })) answered(job, now.get().visit);
+        if (job && told(now, id, { said: 'accepted' })) answered(job, now.get().epoch);
         return;
       }
       if (said === 'unknown' && cutId) { told(now, id, { said: 'accepted' }); return followCut(id, cutId); }

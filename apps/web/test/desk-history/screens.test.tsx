@@ -191,7 +191,7 @@ describe('an undo', () => {
 });
 
 describe('what was asked', () => {
-  const q: Question = { kind: 'undo', shopId: '', mode: 'cloud', visit: 0, fence: 1, head: 3, jobId: ID, target: '24' };
+  const q: Question = { kind: 'undo', shopId: '', mode: 'cloud', epoch: 0, fence: 1, head: 3, jobId: ID, target: '24' };
   const asks = (said: Ask['said'], more: Partial<Question> = {}): Ask[] => [{ id: WISH, said, q: { ...q, ...more } }];
   it('has a title that says only that, and the state after it', async () => {
     const { store, hear, line } = await twoSaved();
@@ -242,7 +242,7 @@ describe('the power', () => {
   it('after it the card shows the one entry of the question, and nothing of it to who may not look', async () => {
     const { hear, store } = await openPage({ entries: [mine()] });
     await hear(job(ID, 'typing'), box(ID, 'name', 'started'), screen('box-address'));
-    const q: Question = { kind: 'cut', shopId: '', mode: 'cloud', visit: 0, fence: 1, head: 1, jobId: ID, target: 'now' };
+    const q: Question = { kind: 'cut', shopId: '', mode: 'cloud', epoch: 0, fence: 1, head: 1, jobId: ID, target: 'now' };
     await act(async () => store.set({ asks: [{ id: WISH, said: 'proven', q }] }));
     const card = await page.findByRole('region', { name: 'Power' });
     expect(card).toRead('SAMPLE, MARIA');
