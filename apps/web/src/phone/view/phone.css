@@ -179,6 +179,8 @@ input.row-value, select.row-value { width: 100%; height: 48px; border: 0; backgr
 .forget-lost { color: var(--warn); font-weight: 580; }
 .undo { display: grid; gap: 8px; }
 .undo-ask { font-weight: 620; }
+/* It is there before it says something, because only then is it heard. */
+.undo-say:empty { position: absolute; }
 
 /* The answer and Save stay in view while the boxes scroll. Not with very large text: then they would cover the boxes. */
 @container phone (width >= 18rem) {

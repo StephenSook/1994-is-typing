@@ -1,0 +1,107 @@
+// Somebody takes an entry back: the wait for the preview, the way out of it, and the keyboard in every step.
+import type { ReceiptView, UndoPreview } from '@1994/contract';
+import { act, screen as page } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { expect, it, vi } from 'vitest';
+import { NoPreview } from '../../src/app/preview';
+import { receiptFor } from '../../src/draft-assets/recorded';
+import { ID, mine, openPage } from './open-page';
+import { table, waitingJob } from './real-line';
+
+const user = userEvent.setup();
+const later = <T,>() => { let done!: (v: T) => void; let fail!: (e: Error) => void; const promise = new Promise<T>((a, b) => { done = a; fail = b; }); return { promise, done, fail }; };
+const preview: UndoPreview = {
+  previewId: crypto.randomUUID(), targetJobId: ID, expectedHead: 8, laterJobs: 0, endsAt: '2099-01-01T00:00:00Z',
+  gone: [{ file: 'CVBCLIEN.DBF', rowNumber: 23, key: '923', before: null, after: { name: 'SAMPLE, MARIA' }, beforeBytes: null, afterBytes: null }],
+};
+const saved = (kind: 'add' | 'edit' = 'add') => ({ ...waitingJob({ id: ID, kind }), state: 'saved' as const, stateVersion: 4, queuePosition: undefined, receipt: { ...receiptFor(ID, mine().send), ...(kind === 'edit' && { kind, rowsBefore: 23, rowsAfter: 23 }), rev: 8 } as ReceiptView });
+const button = (name: string) => page.getByRole('button', { name });
+
+async function open(kind: 'add' | 'edit' = 'add') {
+  const asked: { signal: AbortSignal; wait: ReturnType<typeof later<UndoPreview>> }[] = [];
+  const previewUndo = vi.fn((_: string, signal: AbortSignal) => { const wait = later<UndoPreview>(); asked.push({ signal, wait }); return wait.promise; });
+  const all = await openPage({ entries: [mine(undefined, { kind, shopId: '1994', taken: true, ...(kind === 'edit' && { row: { key: '900', rowVersion: 1, seenHash: 'a'.repeat(64) } }) })], line: { previewUndo: previewUndo as never } });
+  await user.click(document.querySelector<HTMLElement>('.last button')!);
+  await all.hear(table([saved(kind)], 8) as never);
+  return { ...all, asked, previewUndo };
+}
+
+it('undo is only offered on an entry that was added', async () => {
+  const { unmount } = await open('add');
+  expect(button('Undo')).toBeTruthy();
+  unmount();
+  await open('edit');
+  expect(document.querySelector<HTMLElement>('.answer')!.dataset.key).toBe('saved');
+  expect(page.queryByRole('button', { name: 'Undo' })).toBeNull();
+});
+
+it('says that it takes a moment, once, and shows then what would go', async () => {
+  const { asked } = await open();
+  // The place for the words is there before the words are, because only then does a screen reader hear them.
+  const place = document.querySelector('.undo-say')!;
+  expect(place.getAttribute('role')).toBe('status');
+  const heard: string[] = [];
+  const watch = new MutationObserver(() => heard.push(place.textContent));
+  watch.observe(place, { childList: true, characterData: true, subtree: true });
+  button('Undo').focus();
+  await user.keyboard('{Enter}');
+  expect(place.textContent).toBe('This takes a moment.');
+  expect(document.activeElement).toBe(button('Keep it'));
+  await act(async () => { asked[0]!.wait.done(preview); });
+  expect(page.getByRole('group', { name: 'Undo this entry?' }).textContent).toContain('SAMPLE, MARIA');
+  expect(document.activeElement).toBe(button('Keep it'));
+  expect(document.querySelector('.undo-say')).toBe(place);
+  expect(heard).toEqual(['This takes a moment.', '']);
+  watch.disconnect();
+});
+
+it('Keep it ends the wait, and a preview that comes later is thrown away', async () => {
+  const { asked, line } = await open();
+  await user.click(button('Undo'));
+  await user.click(button('Keep it'));
+  expect(asked[0]!.signal.aborted).toBe(true);
+  expect(document.activeElement).toBe(button('Undo'));
+  await act(async () => { asked[0]!.wait.done(preview); });
+  expect(page.queryByRole('group', { name: 'Undo this entry?' })).toBeNull();
+  // No fault is said for something that the person wanted.
+  await user.click(button('Undo'));
+  await user.click(button('Keep it'));
+  await act(async () => { asked[1]!.wait.fail(new DOMException('no', 'AbortError')); });
+  expect(page.queryByRole('alert')).toBeNull();
+  expect(line.undo).not.toHaveBeenCalled();
+});
+
+it.each([['undoSlow', 'Not ready yet. Nothing was changed.'], ['undoCannot', 'This entry cannot be undone.']] as const)('%s is said in words, and the keyboard goes on', async (says, words) => {
+  const { asked } = await open();
+  await user.click(button('Undo'));
+  await act(async () => { asked[0]!.wait.fail(new NoPreview(says)); });
+  expect(page.getByRole('alert').textContent).toBe(words);
+  expect(page.queryByRole('button', { name: 'Keep it' })).toBeNull();
+  expect(document.activeElement).toBe(button('Undo'));
+});
+
+it('the keyboard is not taken away from somebody who went on in the meantime', async () => {
+  const { asked } = await open();
+  await user.click(button('Undo'));
+  const other = button('Add another');
+  other.focus();
+  await act(async () => { asked[0]!.wait.done(preview); });
+  expect(document.activeElement).toBe(other);
+});
+
+it('a machine that starts for the preview does not end the wait for it', async () => {
+  const { asked, hear, store } = await open();
+  await user.click(button('Undo'));
+  await act(async () => { store.set({ phone: { ...store.get().phone, machine: 'starting' } }); });
+  expect(document.querySelector<HTMLElement>('.answer')!.dataset.key).toBe('machine_starting');
+  expect(asked[0]!.signal.aborted).toBe(false);
+  await act(async () => { store.set({ phone: { ...store.get().phone, machine: undefined } }); });
+  await act(async () => { asked[0]!.wait.done(preview); });
+  expect(page.getByRole('group', { name: 'Undo this entry?' })).toBeTruthy();
+  // Another entry on the page ends it.
+  await user.click(button('Keep it'));
+  await user.click(button('Undo'));
+  await user.click(button('Add another'));
+  expect(asked[1]!.signal.aborted).toBe(true);
+  await hear();
+});

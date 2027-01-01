@@ -162,7 +162,7 @@ it('Saved shows one new row, and the checks of its receipt behind one tap', asyn
   const { hear } = await openPage({ entries: [mine()] });
   await openLast();
   await hear(job(ID, 'typing'), job(ID, 'saved', { receipt: receiptFor(ID, mine().send) }));
-  expect(answer().getByRole('status')).toRead("SavedFound in the shop's file. 1 new row. 22 old rows the same.");
+  expect(answer().getAllByRole('status')[0]!).toRead("SavedFound in the shop's file. 1 new row. 22 old rows the same.");
   expect(answer().getByText('Row count matches').closest('[hidden]')).not.toBeNull();
   await user.click(page.getByRole('button', { name: 'Receipt' }));
   for (const line of ['Screen matches (7/7)', 'File matches (7/7)', 'Row count matches']) expect(answer().getByText(line)).toBeSeen();
@@ -235,7 +235,7 @@ it('an entry that was set aside and is there now is shown as it is, and nothing 
   await openLast();
   await user.click(page.getByRole('button', { name: 'Try again' }));
   await hear(job(ID, 'saved', { receipt: receiptFor(ID, mine().send) }));
-  expect(answer().getByRole('status')).toRead(/^Saved/);
+  expect(answer().getAllByRole('status')[0]!).toRead(/^Saved/);
   expect(page.queryByRole('group', { name: 'It may be in already. Save it again?' })).toBeNull();
   expect(line.send).not.toHaveBeenCalled();
 });
