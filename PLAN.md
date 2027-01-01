@@ -331,6 +331,9 @@ None yet.
     - While it waits, the person reads "This takes a moment." and can say no. After 2 minutes it stops and says that nothing was changed. A new tap goes on with the same preview, because yours counts for 10 minutes
     - We read the word in `details` of the 409, so please keep those words. `book_moved` is asked again with the new head, `cannot_rebuild` and `changed_later` say that this entry cannot be undone
     - Found on the way: our three pages also offered Undo on an edit, which `why_no_undo` rightly refuses. We take that button away
+- [ ] **Q6, for rows 5, 7a, 8a and 17:** Deem, `docs/plan/SQL_DIFFERENCES.md` lists 32 places where your SQL at 43dbd53 and `CONTRACT.md` or `DATABASE.md` say different things, the most harmful first. A `T` marks what touches the tables, so it is cheaper before the first deploy
+  - The last table there has five places where the new text asks more than our answers of Dec 31. Say no where it does not fit, and we talk about it
+  - It also has a proposal which tests have to be green for which step. Your tasks and dates are not changed
 - [x] **Q2:** Which hours can each of you not work before Jan 13? Both answered, Dec 31
   - **Deem:** off the evening of Dec 31 and on Jan 1, busy on weekdays in the day, free otherwise
   - **Stephen:** no hours blocked. Works on it every day, also after our side is done, so ask any time
