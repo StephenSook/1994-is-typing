@@ -309,7 +309,7 @@
         {
           "id": "spec",
           "asked": "Can the order of steps itself lose an entry?",
-          "result": "The order we build passed in all 324,802 states of the model. The 5 orders we dropped each failed: 3 lost a sale, 1 doubled it and 1 made two jobs of one entry.",
+          "result": "The order we build passed in all 324,802 states of the model. The 5 other designs each failed: 3 lost a sale, 1 doubled it and 1 made two jobs of one entry.",
           "tries": "Every state inside the limits",
           "ran": "A model checker on one Mac",
           "when": {
